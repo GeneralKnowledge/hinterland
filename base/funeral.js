@@ -6,6 +6,7 @@
 //     halt   how many metres along it is set down and somebody speaks. pace: metres a second. says: seconds that the speech takes
 //     dais   { x, z, yaw, high } where the speaker stands meanwhile
 //     bearers six ids; front, back: ids of those who go before and behind in ranks, soldiers (armed) or those of the same faith (sings); kin, court: ids; speaker: one id
+//     lines  [{ id, x, z, yaw }] soldiers who stand along the way; honours: whether all soldiers honour the dead together, when they are set down and when it goes on (drill.js)
 //     watch  [{ id, x, z, joins, fond }] who stands along the way and round the halt: joins: goes along behind once it is past; fond: 0..1 how much they mind
 //   f.long               seconds from beginning to end;  f.T  when each part begins: { out, halt, lit, on, open, over }
 //   f.at(id, t)          { x, y, z, yaw, go, act, ... } as people.js and crowd.js want it, or null: they are where they always are
@@ -26,6 +27,7 @@ const { atan2, floor, sin, cos, min, max, hypot, PI } = Math,
   WAIT = 25, // until they set out
   AFTER = 30, // that they stand there when it is over
   GAIN = 3, // seconds in which they come up to pace
+  SALUTE = 12,
   STEP = 3.5; // seconds in which somebody steps from where they stood into a rank
 export const HIGH = { shoulders: 1.47, stand: 0.92, pyre: 1.5 };
 
@@ -65,11 +67,14 @@ export class Funeral {
     watch = [],
     armed = true,
     burns = 240,
+    lines = [],
+    honours = false,
+    abreast = 4,
   }) {
-    Object.assign(this, { id, way, up, wide, kind, pace, says, dais, armed, watch, burns });
+    Object.assign(this, { id, way, up, wide, kind, pace, says, dais, armed, watch, burns, honours });
     const L = (this.line = new Line(way)),
       pyre = kind === 'pyre';
-    this.files = max(2, min(4, floor(1 + (2 * (this.#room() - 0.4)) / FILE)));
+    this.files = max(2, min(abreast, floor(1 + (2 * (this.#room() - 0.4)) / FILE)));
     this.who = new Map();
     const rank = (l, from, sign, role, files = this.files) => {
       l.forEach((id, i) => {
@@ -99,17 +104,19 @@ export class Funeral {
     const walk = d => (d > 0.01 ? d / pace + GAIN : 0),
       T = (this.T = { out: WAIT });
     T.halt = T.out + walk(this.to - this.from);
-    T.says = T.halt + SET + 4;
-    T.lit = T.says + says + 2;
+    T.says = T.halt + SET + 4 + (honours ? SALUTE : 0);
+    T.lit = T.says + (says ? says + 2 : 0);
+    T.up = T.lit + (honours && !pyre ? SALUTE + 1 : 0); // then it is lifted again
     if (pyre) T.on = T.open = T.over = T.lit + burns;
     else {
-      T.on = T.lit + SET + 2;
+      T.on = T.up + SET + 2;
       T.open = T.on + walk(this.stop - this.to);
       T.over = T.open + 5 + walk(L.long - this.stop);
     }
     this.long = T.over + AFTER;
     // those who go along behind: whoever stood nearest to the beginning comes first
     const l = watch.filter(w => w.joins).map(w => ({ w, at: L.of(w.x, w.z, 14) })).filter(o => o.at && o.at[0] < this.to - 4).sort((a, b) => a.at[0] - b.at[0]); // prettier-ignore
+    for (const w of lines) this.who.set(w.id, { role: 'lines', w });
     for (const w of watch) if (!this.who.has(w.id)) this.who.set(w.id, { role: 'watch', w });
     l.forEach(({ w, at }, i) => {
       const q = this.who.get(w.id);
@@ -167,9 +174,21 @@ export class Funeral {
   // How far it has been set down, 0 on the shoulders, 1 on whatever it stands on.
   #down(t) {
     const { T, kind } = this;
-    return kind === 'pyre' ? smooth((t - T.halt - 1) / (SET - 1)) : min(smooth((t - T.halt - 1) / (SET - 1)), 1 - smooth((t - T.lit) / SET)); // prettier-ignore
+    return kind === 'pyre' ? smooth((t - T.halt - 1) / (SET - 1)) : min(smooth((t - T.halt - 1) / (SET - 1)), 1 - smooth((t - T.up) / SET)); // prettier-ignore
   }
   body(t) {
+    // everybody who looks on asks for it, many of them in the same moment
+    if (this.last?.t !== t) this.last = { t, b: this.#body(t) };
+    return this.last.b;
+  }
+  // The soldiers do it together, or not at all: how far into it they are, or null.
+  salutes(t) {
+    if (!this.honours) return null;
+    for (const from of [this.T.halt + SET + 1, this.T.lit])
+      if (t >= from && t < from + SALUTE) return t - from;
+    return null;
+  }
+  #body(t) {
     const { T, kind } = this,
       [c, v] = this.#gone(t),
       [x, z, fx, fz] = this.#on(c),
@@ -214,6 +233,14 @@ export class Funeral {
     const q = this.who.get(id);
     if (!q || t < 0 || t > this.long) return null;
     if (q.role === 'watch') return this.#watches(id, q, t);
+    if (q.role === 'lines') {
+      // the point goes down before it as it comes by, and up again behind it
+      const { x, z, yaw } = q.w,
+        B = this.body(t),
+        s = this.salutes(t),
+        near = B.on === 'shoulders' ? smooth((8.5 - hypot(B.x - x, B.z - z)) / 4.5) : 0;
+      return { x, z, y: this.up(x, z), yaw, go: 0, exact: true, doing: 'funeral', march: true, act: s !== null || (this.honours && near > 0) ? 'honours' : 'atrest', time: s ?? (near > 0 ? 6.96 + 2.2 * near : undefined) }; // prettier-ignore
+    }
     const [c, v] = this.#gone(t),
       { T, kind } = this;
     let [x, z, fx, fz, open] = this.#place(q, c, t),
@@ -285,8 +312,11 @@ export class Funeral {
           if (k > 0.95) o.act = 'lights';
           if (t > T.lit + 4 && k < 1) yaw += PI;
         } else o.act = halts ? (h(5) < 0.4 ? 'weeps' : h(5) < 0.65 && t > T.says ? 'kneel' : 'bowed') : 'bowed'; // prettier-ignore
-      } else if (this.armed && (q.role === 'front' || q.role === 'back')) o.act = halts ? 'atrest' : 'march';
-      else if (halts) o.act = kind === 'pyre' && h(6) < 0.35 ? 'pray' : 'bowed';
+      } else if (this.armed && (q.role === 'front' || q.role === 'back')) {
+        const s = this.salutes(t);
+        o.act = s !== null ? 'honours' : halts ? 'atrest' : 'march';
+        if (s !== null) o.time = s;
+      } else if (halts) o.act = kind === 'pyre' && h(6) < 0.35 ? 'pray' : 'bowed';
       else if (q.role !== 'court') o.act = h(6) < 0.3 ? undefined : 'bowed';
       if (this.armed && (q.role === 'front' || q.role === 'back')) o.march = true;
     }
@@ -329,15 +359,12 @@ export class Funeral {
   }
   // What somebody does who has come to see it. It changes now and then, for each at another moment.
   #minds(id, t, fond, here, fire) {
-    const n = floor(t / 17 + hash(id, 1, 2614)),
+    const n = floor(t / 38 + hash(id, 1, 2614)),
       h = hash(id, n, 2615),
-      m = fond * (here ? 1 : 0.55) + 0.25 * (hash(id, 2, 2614) - 0.5);
-    if (m < 0.22)
-      return h < 0.4 ? 'idle-foldarms' : h < 0.7 ? 'idle-talking' : h < 0.78 ? 'laughs' : 'idle-subtle';
-    if (m < 0.45)
-      return h < 0.3 ? 'idle-listening' : h < 0.45 ? 'idle-talking' : h < 0.7 ? 'bowed' : 'idle-subtle';
-    if (fire)
-      return h < 0.3 ? 'weeps' : h < 0.5 ? 'pray' : h < 0.6 ? 'singing' : h < 0.72 ? 'kneel' : 'bowed';
-    return h < 0.22 ? 'weeps' : h < 0.3 ? 'kneel' : h < 0.36 ? 'pray' : 'bowed';
+      m = fond * (here ? 1 : 0.62) + 0.3 * (hash(id, 2, 2614) - 0.5);
+    if (m < 0.2) return h < 0.3 ? 'idle-foldarms' : h < 0.55 ? 'idle-talking' : h < 0.6 ? 'laughs' : 'hushed';
+    if (m < 0.42) return h < 0.8 ? 'hushed' : 'bowed';
+    if (fire) return h < 0.36 ? 'mourns' : h < 0.5 ? 'wails' : h < 0.62 ? 'pray' : h < 0.7 ? 'singing' : h < 0.78 ? 'kneel' : 'bowed'; // prettier-ignore
+    return h < 0.42 ? 'mourns' : h < 0.42 + 0.16 * m ? 'wails' : h < 0.63 ? 'kneel' : h < 0.7 ? 'pray' : h < 0.86 ? 'hushed' : 'bowed'; // prettier-ignore
   }
 }

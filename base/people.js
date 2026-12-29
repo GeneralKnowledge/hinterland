@@ -473,7 +473,7 @@ export class People {
     )
       return f.fit;
     if (!f) {
-      if (this.fits.size > 3000) this.fits.clear();
+      if (this.fits.size > 12000) this.fits.clear();
       this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
     }
     const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));

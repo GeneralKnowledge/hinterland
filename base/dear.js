@@ -8,10 +8,12 @@
 //   rite    { id, died, on: day on which they are carried, of: 'ruler' | 'mate' | 'child' | 'post' | 'loved' | 'preacher', title, name, age, house, reigned,
 //             how: null | 'slain' | 'killed' | 'condemned', by: who did it, known: whether people know, dear, gave: how often they gave bread,
 //             kind: 'coffin' | 'bier' | 'pyre', turn: how much of the city comes, 0..1, army: 0..1, plain: how many have put on the same cloth, cloth: its colour, 0xrrggbb,
+//             pomp: what is spent on it and what there is for it (pomp.js),
 //             rage: 0..1, at: null | 'judge' | 'seat', level: 0 none, 1 stones and shouting, 2 a house burns, 3 they go for the seat, held: the guard was stronger, done }
 import { YEAR } from './world.js';
 import { sexOf } from './clothes.js';
 import { hash } from './random.js';
+import { pomp, rule } from './pomp.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   tidy = v => Math.round(v * 1000) / 1000,
@@ -252,6 +254,7 @@ export class Dear {
         level: !at ? 0 : at === 'judge' ? Math.min(2, level) : level,
         e,
       };
+    rite.pomp = this.#pays(p, what, dear);
     if (rite.level === 3) {
       // so many of them against so many who can stand in a line, and would, for this ruler
       const G = C.holder('guard'),
@@ -264,6 +267,25 @@ export class Dear {
     this.#told(rite, C.mind(p), hand ? C.mind(hand) : by === 'you' ? 'you' : null);
     trade.onMourns?.(C.side, rite);
     return rite;
+  }
+  // How grand it is, and it is paid for: whoever ruled out of the city's chest, everybody else out of their house's.
+  #pays(p, of, dear) {
+    const { court: C } = this,
+      { trade, S, c, side } = C,
+      { nodes } = trade.set,
+      h = C.house(p),
+      years = (trade.day - (C.reigns.at(-1)?.from ?? trade.day)) / YEAR,
+      all = rule({ held: nodes.filter(n => trade.s.nodes[n.id]?.side === side).length / nodes.length, men: S.men, years }), // prettier-ignore
+      own = ['ruler', 'mate', 'child'].includes(of),
+      P = pomp({ of, power: of === 'ruler' ? all : own ? 0.6 * all : 0.25 * all, coin: own ? c.chest + (h?.coin ?? 0) : (h?.coin ?? 20), taste: c.style?.pomp ?? 0.4, dear }); // prettier-ignore
+    let left = P.spent;
+    if (own) {
+      const n = Math.min(left, c.chest * 0.6);
+      c.chest = tidy(c.chest - n);
+      left -= n;
+    }
+    if (h) h.coin = tidy(Math.max(0, h.coin - left));
+    return P;
   }
   // Those of the streets who were fond of them, and will remember it.
   #told(R, mind, by) {

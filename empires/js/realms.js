@@ -187,6 +187,7 @@ function succeed(w, r, old) {
     const l = crown(w, r, 0, 'coup', w.person(r.folk, { bold: 1, age: c.int(32, 50), female: false }));
     w.log('coup', { realm: r.id, who: l.id, to: old?.id ?? 0 }, [], 2);
     r.crisis = 0.7;
+    r.shaken = w.year;
     return;
   }
   if (!heirs) {
@@ -224,6 +225,7 @@ function turn(w, r, rule, how) {
   r.rule = rule;
   const l = crown(w, r, 0, how, w.person(r.seat.folk, { ...(rule === 'priests' ? { pious: 1.3 } : rule === 'council' ? { keen: 0.9, just: 0.6 } : { bold: 0.9 }), age: w.c('rule').int(35, 58) }));
   r.regent = 0;
+  r.shaken = w.year;
   w.log('turn', { realm: r.id, who: l.id, what: rule, was }, [], r.places.length > 4 ? 3 : 1);
   r.crisis = max(r.crisis, 0.4);
 }
@@ -254,6 +256,9 @@ function purse(w, r) {
   }
   // every town answers to somebody, who answers to somebody: the ladder grows faster than the realm
   officials *= (1 + n / (lore ? 60 : 28)) * (knows(seat, 'print') ? 0.85 : 1);
+  // and it never gets shorter by itself: only an upheaval clears it out
+  r.ladder = min(1.5, (w.year - (r.shaken ?? r.since)) / 230);
+  officials *= 1 + r.ladder;
   if (r.rule === 'elders') officials *= 0.2;
   if (r.rule === 'league') officials *= 0.55;
   // soldiers: for the border, and against the strongest who might come
@@ -282,7 +287,7 @@ function purse(w, r) {
     worlds = min(1, seat.close.filter(q => q.to.folk !== seat.folk).length / 8), // how many strangers come by
     pull = {
       court: max(0.05, 0.42 + 0.5 * l.vain - 0.25 * l.just + 0.25 * min(1, r.calm / 40) + 0.12 * r.wins - 0.5 * dread) * (r.rule === 'council' || r.rule === 'league' ? 0.5 : r.rule === 'priests' ? 0.6 : 1),
-      temple: max(0.05, 0.25 + 0.4 * l.pious + 0.75 * dread + 0.35 * (seat.zeal ?? 0)) * (r.rule === 'priests' ? 1.9 : 1),
+      temple: max(0.05, 0.19 + 0.4 * l.pious + 0.75 * dread + 0.35 * (seat.zeal ?? 0)) * (r.rule === 'priests' ? 1.9 : 1),
       school: max(0.03, 0.06 + 0.35 * l.keen + 0.4 * worlds + 0.25 * lore + 0.25 * knows(seat, 'print') + min(0.35, officials / 1500) - 0.3 * max(0, (seat.zeal ?? 0) - 0.7)) * (lore ? 1 : 0.15) * (r.rule === 'council' ? 1.6 : 1),
       works: max(0.1, 0.35 + 0.3 * l.just + 0.25 * l.able + (r.edge > 4 ? 0.15 : 0)),
     };
@@ -333,7 +338,7 @@ function purse(w, r) {
   // taxes creep up when money is short or tastes are dear, and down when people have had enough
   const mean = r.places.reduce((s, p) => s + p.loyal * p.pop, 0) / max(1, r.pop);
   r.mean = mean;
-  const aim = r.rule === 'elders' ? 0.04 : r.rule === 'league' ? 0.1 : 0.15 + (r.paid < 0.95 ? 0.07 : 0) + 0.04 * l.vain - 0.035 * l.just + (r.wars.length ? 0.04 : 0) - 0.14 * max(0, 0.5 - mean) + 0.05 * (r.titled ? 1 : 0);
+  const aim = r.rule === 'elders' ? 0.04 : r.rule === 'league' ? 0.1 : 0.15 + (r.paid < 0.95 ? 0.07 : 0) + 0.04 * l.vain - 0.035 * l.just + (r.wars.length ? 0.04 : 0) - 0.14 * max(0, 0.5 - mean) + 0.05 * (r.titled ? 1 : 0) + 0.32 * max(0, max(r.had.court, r.had.temple, r.had.school) - 0.5); // what has grown large asks for more
   r.tax += clamp(aim - r.tax, -0.012, 0.012);
 }
 function walls(w, r, p) {
@@ -367,7 +372,7 @@ function mood(w, r) {
     lore = knows(r.seat, 'letters') ? 1.6 : 1,
     learned = min(0.08, 0.02 * ln(1 + r.seat.school / 600)),
     // with nobody left to fear, people ask what the ruler is for; and the more there are, the less each of them counts
-    ease = 0.13 * min(1, r.calm / 90) * (1 - min(1, r.edge / 12)) + 0.045 * ln(1 + r.places.length / 12);
+    ease = 0.2 * min(1, r.calm / 90) * (1 - min(1, r.edge / 12)) + 0.045 * ln(1 + r.places.length / 12);
   const angry = [];
   for (const p of r.places) {
     if (p === r.seat) {
@@ -441,6 +446,7 @@ function split(w, r, p, how) {
   r.grudge.set(n.id, 0.9);
   r.lost += 0.3;
   r.calm = 0;
+  if (o.length > was * 0.3) r.shaken = w.year;
   w.events[e].by = n.id;
   w.events[e].who = n.ruler;
   if (r.places.length > 2 || r.army > 40) war(w, r, n, e, how === 'heir' ? 'throne' : 'rising');
@@ -658,7 +664,7 @@ function look(w, r, all) {
     r.titled = 0;
   }
   // when does one thing outweigh everything else? Counted in the hands that live by it
-  if (n > 2 && r.spare > 0) {
+  if (n > 2 && r.pop > 2000 && r.spare > 0) {
     const [k, v] = ['court', 'temple', 'school'].map(k => [k, r.had[k]]).sort((a, b) => b[1] - a[1])[0],
       hands = r.glory[k] / r.pop,
       deep = v > 0.5 && hands > 0.012 ? k : '';
@@ -668,7 +674,12 @@ function look(w, r, all) {
     if (r.years === 20 && r.bent !== deep) {
       r.bent = deep;
       w.log('bent', { realm: r.id, what: deep, n: round(1 / hands), who: r.ruler }, [], 3);
-    } else if (r.bent && v < 0.4) r.bent = '';
+    } else if (r.bent && v < 0.4) ((r.bent = ''), (r.further = 0));
+    // and some do not stop there
+    if (r.bent === k && hands > 0.036 && !r.further && r.years > 25) {
+      r.further = w.year;
+      w.log('further', { realm: r.id, what: k, n: round(1 / hands), who: r.ruler }, [], 3);
+    }
   } else r.leans = '';
   const t = title(w, r);
   if (r.names.at(-1)?.[1] !== t) r.names.push([w.year, t]);

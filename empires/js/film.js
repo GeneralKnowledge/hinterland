@@ -5,9 +5,9 @@ const lvl = v => Math.min(255, Math.round(18 * Math.log2(1 + v / 40)));
 export const EVERY = 2;
 
 export class Film {
-  constructor(isle, seed) {
+  constructor(isle, seed, placed) {
     this.isle = isle;
-    this.w = new Ages(isle, seed);
+    this.w = new Ages(isle, seed, placed);
     this.frames = []; // one every EVERY years
     this.links = []; // every way there ever was: { way, wet }
     this.byYear = []; // the events of a year

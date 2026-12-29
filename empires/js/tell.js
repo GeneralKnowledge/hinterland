@@ -88,6 +88,8 @@ export function tell(w, e) {
       return `${who(e.who)} gives ${P(e.place)} ${BUILT[e.what][e.n - 1]}.`;
     case 'bent':
       return { court: `${cap(R(e.realm))} lives for splendour: one in ${num(e.n)} of its people works for the palace.`, temple: `${cap(R(e.realm))} lives for its faith: one in ${num(e.n)} of its people serves the temples.`, school: `${cap(R(e.realm))} lives for learning: one in ${num(e.n)} of its people works for its schools.` }[e.what]; // prettier-ignore
+    case 'further':
+      return { court: `${cap(R(e.realm))} cannot stop: one in ${num(e.n)} of its people now gilds, cooks, sings or serves for the palace.`, temple: `${cap(R(e.realm))} prays harder still: one in ${num(e.n)} of its people is now a priest, or feeds and builds for them.`, school: `${cap(R(e.realm))} wants to know everything: one in ${num(e.n)} of its people now studies, copies, measures or builds for those who do.` }[e.what]; // prettier-ignore
     case 'empire':
       return `${w.realms[e.realm].name} rules ${e.places} towns, several peoples and ${about(e.n)} heads. Others begin to call it an empire.`;
     case 'faded':

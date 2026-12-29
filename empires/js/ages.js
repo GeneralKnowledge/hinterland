@@ -17,7 +17,8 @@ const has = (p, k) => (p.known >> minds.KNOW[k]) & 1;
 export { has };
 
 export class Ages {
-  constructor(isle, seed = 1) {
+  // placed: first landings at squares of somebody else's choosing, [{ at, name, n }], for the film "from birth to battle"
+  constructor(isle, seed = 1, placed = []) {
     this.isle = isle;
     this.seed = seed;
     this.year = 0;
@@ -40,6 +41,7 @@ export class Ages {
     this.rows = []; // the island as a whole, one a year
     this.tongues = tongues(this.c('folk'));
     this.#arrivals();
+    placed.forEach((p, k) => (this.boats[k] = { year: 0, folk: k, ...p }));
   }
   c(k) {
     return (this.streams[k] ??= stream(this.isle.seed, this.seed, k));
@@ -87,8 +89,8 @@ export class Ages {
     this.first ??= folk;
     const creed = this.folks[folk].creed ?? (this.folks[folk].creed = minds.oldWays(this, folk));
     // they follow the coast until they see a good place
-    let best = null;
-    for (let k = 0; k < 260; k++) {
+    let best = b.at === undefined ? null : { i: b.at };
+    for (let k = 0; k < 260 && b.at === undefined; k++) {
       const i = c.int(0, isle.N - 1);
       if (!isle.shore[i] || isle.shore[i] === 2 || !isle.dry[i]) continue;
       const v = (isle.rich[i] + (isle.fresh[i] ? 120 : 0)) * (0.7 + 0.6 * c()) * (this.far[i] > 1 ? 1 : 0.1);
@@ -96,7 +98,7 @@ export class Ages {
     }
     if (!best) return;
     const why = this.log('arrive', { folk, n: b.n, text: this.folks[folk].from, at: best.i }, [], 3),
-      host = this.far[best.i] < 1 ? this.places[this.region[best.i]] : null;
+      host = b.at === undefined && this.far[best.i] < 1 ? this.places[this.region[best.i]] : null;
     if (host && host.end === null) {
       const strong = b.n * 0.3 > host.pop * 0.12 * (1 + host.wall);
       if (!strong || this.folks[folk].bold < 0) {
@@ -105,7 +107,10 @@ export class Ages {
       } else {
         realms.seize(this, host, folk, b.n, why);
       }
-    } else this.found(best.i, b.n, { [folk]: 1 }, { [creed]: 1 }, 0, why);
+    } else {
+      const p = this.found(best.i, b.n, { [folk]: 1 }, { [creed]: 1 }, 0, why);
+      if (b.name) this.realms[p.realm].name = p.name = b.name;
+    }
   }
   // Adds people to a place: how many, and which shares of them belong to which people and belief.
   settle(p, n, folks, creeds) {
@@ -471,11 +476,11 @@ export class Ages {
       all += p.pop;
       ways += p.trade;
     }
-    if (c() < 0.002 + 0.02 * min(1, ways / 12000)) {
+    if (c() < 0.001 + 0.004 * min(1, all / 30000) + 0.005 * min(1, ways / 12000)) {
       // it comes with goods, so to the busiest first
-      const from = this.alive.reduce((a, b) => (b.trade * c() > a.trade * c() ? b : a)),
+      const from = [...this.alive].sort((a, b) => b.trade + b.pop / 20 - a.trade - a.pop / 20)[c.int(0, 5)] ?? this.alive[0],
         kills = 0.07 + 0.3 * c() ** 2;
-      if (from.pop > 700) this.ill = { kills, id: this.log('plague', { place: from.id, n: 0 }, [], 3), on: new Map([[from, 0]]), had: new Set([from]) };
+      if (from.pop > 450) this.ill = { kills, id: this.log('plague', { place: from.id, n: 0 }, [], 3), on: new Map([[from, 0]]), had: new Set([from]) };
     }
     const i = this.ill;
     if (!i) return;

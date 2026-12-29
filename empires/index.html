@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Empires of the island</title>
+<meta name="claude:search" content="A 3D island seen from above on which a thousand years of history play by themselves. Settlers land, towns and roads spread, kingdoms, republics and holy lands form, fight and break apart, and some grow into empires that live for splendour, faith or learning. Drag along the years, tap a town or realm to ask about it. A civilization simulation, like a living history map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&family=Grenze+Gotisch:wght@600&display=swap">
+<link rel="stylesheet" href="empires.css">
+<script type="importmap">{"imports":{"base/":"../base/","history/":"../history/","empires/":"./"}}</script>
+</head><body>
+<canvas id="view" aria-label="The island from above. Drag to move, pinch or scroll to come closer, tap a town to ask about it"></canvas>
+<div id="names" aria-hidden="true"></div>
+<p id="wait" role="status">The island comes out of the sea</p>
+<aside id="card" hidden aria-live="polite"></aside>
+<section id="strip" hidden>
+<div class="top"><output id="year">Year 0</output><p id="said" aria-live="off"></p></div>
+<div id="line"><canvas id="shares" aria-hidden="true"></canvas><input id="to" type="range" min="0" max="1000" value="0" aria-label="The year"></div>
+<div class="row"><button id="play" class="go">Stop</button><button id="told">What happened</button><button id="world">Island</button>
+<label for="shows">Colours <select id="shows"><option value="realm">Realms</option><option value="creed">Beliefs</option><option value="folk">Peoples</option></select></label>
+<label class="tick" for="follow"><input type="checkbox" id="follow" checked> Follow events</label></div>
+</section>
+<dialog id="sheet"><button id="shut" aria-label="Close">×</button><div id="page"></div></dialog>
+<script type="module" src="js/main.js"></script>
+</body></html>

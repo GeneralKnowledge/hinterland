@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { open } from '../js/isle.js';
 import { Ages } from '../js/ages.js';
-const [, , land = 'isle12', a = 1, b = 4, years = 900] = process.argv,
+const [, , land = 'forest', a = 1, b = 4, years = 900] = process.argv,
   isle = await open(JSON.parse(fs.readFileSync(new URL(`../lands/${land}.json`, import.meta.url))));
 for (let s = +a; s <= +b; s++) {
   const t = performance.now(),

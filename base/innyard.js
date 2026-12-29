@@ -483,7 +483,7 @@ export function spotsOf(plan) {
   };
 }
 export const way = (plan, a, b) => route(plan.houses, a, b);
-const WELLS = {
+export const WELLS = {
   roof(W, k) {
     for (const e of [-1, 1]) W.block(e * 0.72, 0, 0, 0.12, 2.1, 0.12, { mat: WOOD, seed: q(k, 2 + e) });
     stick(W, [-0.85, 1.35, 0], [1.0, 1.36, 0], 0.055);

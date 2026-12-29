@@ -228,7 +228,7 @@ export class Bounties {
         label: on.how === 'beaten' ? `Tie ${on.G.boss}’s hands` : `Put a hand over ${on.G.boss}’s mouth`,
         act: () => this.#takes(on),
       });
-    if (this.cap && D(this.cap, st) < 3)
+    if (this.cap && D(this.cap, st) < 3.5)
       l.push({ d: 1.5, label: `Talk to ${this.cap.name}`, act: () => g.errands.talk(() => this.#captive()) });
     const G = this.#camp(st, CALL);
     if (!G || G.held || g.life?.pals(G.id) || s.grudge[G.id]) return l;
@@ -428,7 +428,7 @@ export class Bounties {
     const [x, z] = t[max(0, t.length - 1 - round(LEASH / 0.5))],
       d = hypot(x - C.x, z - C.z),
       near = D(C, st) < LEASH * 0.8,
-      want = d < 0.3 || near ? 0 : min(5.4, max(0.8, d * 1.1));
+      want = d < 0.3 || near ? 0 : min(6, max(0.8, d * 2));
     this.v += (want - this.v) * (1 - exp(-dt * 5));
     const go = min(d, this.v * dt);
     if (d > 0.01) {

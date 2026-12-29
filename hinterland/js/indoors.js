@@ -64,7 +64,10 @@ export function indoors(g) {
     },
     // what those who draw have hung up there (artists.js)
     drawn = (id, who, f) => {
-      const w = g.artists?.wall(id, f);
+      const w = g.artists?.wall(id, () => {
+        const o = f();
+        return { ...o, at: { means: who.means, trade: who.trade, ...o.at } };
+      });
       return w?.shown.length
         ? Object.assign(who, { shown: w.shown, pictures: w.pictures, drawn: w.sign })
         : who;
@@ -174,6 +177,8 @@ export function indoors(g) {
         }
         who.years = min(who.years, max(0.5, (Q.fabric.s.year ?? 40) - h.since));
         if (known) lived(who, S.past(d.i));
+        // of those whom nobody knows by name there hangs what anybody may buy
+        else drawn(id, who, () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }));
         const top = up ? aloft(h, Q.fabric.top(h)) : null,
           own = top?.house ?? h,
           y = Q.level(h),
@@ -262,6 +267,7 @@ export function indoors(g) {
         const who = { seed: p.seed, trade: 'farmer', ...folk(h.folk, q => farms.life.age(q)), means: h.hall ? 0.9 : min(0.7, 0.18 + 0.14 * h.has.length), years: h.hall ? 40 : max(0.3, (farms.life.s.day - h.since) / YEAR), short: h.thin, faith: hash(round(p.x), 1, 2024) < 0.4 ? 'mother' : null }; // prettier-ignore
         if (!h.hall) lived(who, farms.life.past(o, p.i));
         if (h.hall) Object.assign(who, { heads: 3, kids: 0, women: some(3, p.seed), trade: 'landlord' });
+        if (h.hall) drawn(`${o.id}/${p.i}`, who, () => ({ kin: [], at: { x: o.x, z: o.z, place: A.name } }));
         else
           drawn(`${o.id}/${p.i}`, who, () => ({
             kin: g.artists.farm(h),
@@ -291,7 +297,7 @@ export function indoors(g) {
             who,
             folk(mine, p => g.date() / YEAR - p.born),
           );
-        if (mine.length && o.kind !== 'heal') drawn(`lone ${o.id}`, who, () => ({ kin: mine.map(p => g.artists.alone(edge.loners.world, p)), at: { x: o.x, z: o.z } })); // prettier-ignore
+        if (o.kind !== 'heal') drawn(`lone ${o.id}`, who, () => ({ kin: mine.map(p => g.artists.alone(edge.loners.world, p)), at: { x: o.x, z: o.z } })); // prettier-ignore
         if (e.lodge) {
           const by = now({ ...who, means: 0.4 + 0.2 * u(3) }),
             room = given(e.lodge, (a, b) => g.sample(...e.to(a, b)) - o.y, by);

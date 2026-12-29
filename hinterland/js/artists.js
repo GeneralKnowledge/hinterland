@@ -16,6 +16,8 @@ const { floor, hypot, min, max, round } = Math,
   ONE = 0.085, // so many of all people can
   LEAVES = 7,
   MOST = 90, // of those who draw, so many are kept
+  BLANK = { a: 0.66, lines: [], wash: null },
+  HANDS = 24, // of those who go from door to door and draw for a meal
   NEXT = 45, // days until there is something new, and up to twice that
   FAR = 900,
   any = (l, u) => l[floor(u * l.length) % l.length],
@@ -86,11 +88,11 @@ export class Artists {
     return d;
   }
   // The same on a wall, and as a leaf one holds in one's hands: of what was really there, if there is a picture of that (gallery.js).
-  #line = (o, key) => this.g.gallery?.lines(o, key) ?? this.of(o, key);
+  #line = (o, key) => this.g.gallery?.lines(o, key) ?? (o.view || o.m ? BLANK : this.of(o, key));
   leaf(o, key, more) {
     const w = this;
     let pic;
-    return { d: () => w.of(o, key), get pic() { return (pic ??= w.g.gallery?.sheet(o, key) ?? undefined); }, set pic(v) { pic = v; }, line: o.line, ...more }; // prettier-ignore
+    return { d: () => (o.view || o.m ? w.#line(o, key) : w.of(o, key)), a: o.m ? 0.8 : undefined, get pic() { return (pic ??= w.g.gallery?.sheet(o, key) ?? undefined); }, set pic(v) { pic = v; }, line: o.line, ...more }; // prettier-ignore
   }
   // Everything somebody has drawn: { name, l }. at: { x, z, place: what it is called there, home: an id for the walls it may hang on }.
   book(me, kin, at) {
@@ -191,6 +193,9 @@ export class Artists {
     if (mill) put('mill ' + mill.id, 'mill', 0.45, any(['The mill', 'The mill, when it stood still'], h(33)), { wind: +(mill.kind === 'mill') }); // prettier-ignore
     if (fish) put('shore ' + fish.lake?.id, 'shore', 0.5, any(['The lake, early', 'The lake. One can hear the other side'], h(34)), { stage: 1, boat: +(h(35) < 0.7) }); // prettier-ignore
     if (!at.city) put('house', 'farm', 0.4, any(['Our house', 'Where I live', 'The house, from where the washing hangs'], h(36)), { wood }); // prettier-ignore
+    // and the places round about that everybody knows (views.js), as they really look from there
+    const FOND = { church: 0.6, bridge: 0.62, mill: 0.5, water: 0.55, wood: 0.45, land: 0.5, old: 0.55, castle: 0.42, village: 0.5, town: 0.45 }; // prettier-ignore
+    for (const v of g.gallery?.known(x, z) ?? []) if (FOND[v.kind] && v.far < 0.55) put('view ' + v.view, 'view', FOND[v.kind] - 0.3 * v.far, any(v.says, h(70 + l.length)), {}, { view: v.view }); // prettier-ignore
     for (const of of ['hen', ...(/shep/.test(me.trade ?? '') ? ['sheep', 'dog'] : /farm/.test(me.trade ?? '') ? ['cow'] : /hunt/.test(me.trade ?? '') ? ['dog'] : [])]) // prettier-ignore
       put('beast ' + of, 'beast', 0.32, { hen: 'One of the hens. It would not stop', cow: 'The cow. She held still', sheep: 'A sheep, thinking', goat: 'The goat, before it ate the other drawing', dog: 'The dog' }[of], { of }); // prettier-ignore
     return l;
@@ -225,7 +230,59 @@ export class Artists {
       }
     }
     for (const p of g.journal?.hung(at.home) ?? []) l.unshift({ mine: p });
+    if (l.length < 2) l.push(...this.bought(kin, at).slice(0, 3 - l.length));
     return l.slice(0, 3);
+  }
+  // What people have on the wall whom nobody has drawn for: it was bought on a market, or somebody came through and drew it for a meal. Where they have been, where
+  // they would like to have been, a beast they had, one of themselves if they have the coin; and a map, if they live by the road. at: { x, z, home, means: 0 to 1, trade }
+  bought(kin, { x, z, home, means = 0.3, trade }) {
+    const { gallery, papermaps } = this.g,
+      n = num(home ?? 0),
+      u = i => hash(n, i, 2935),
+      l = [],
+      there = gallery?.known(x, z) ?? [];
+    if (!home || !there.length) return l;
+    const many = u(1) < 0.16 + 0.75 * means ? (u(2) < means - 0.2 ? (u(3) < means - 0.55 ? 3 : 2) : 1) : 0,
+      put = (o, i) => {
+        const by = floor(HANDS * u(i + 50));
+        l.push({ o: { k: floor(1e6 * u(i + 60)), f: {}, ...o }, key: `passing ${by}`, by: null });
+      };
+    for (let i = 0; i < many; i++) {
+      const face = kin.filter(p => p.body && p.age > 12);
+      if (
+        papermaps &&
+        /trader|carter|hawker|innkeeper|landlord|reckoner|captain/.test(trade ?? '') &&
+        !i &&
+        u(4) < 0.55
+      ) {
+        const { m } = papermaps.of({ trade, name: '', id: n }, null, { x, z });
+        put({ kind: 'map', m, line: 'The land round here' }, i);
+      } else if (face.length && u(i + 10) < 0.12 + 0.35 * means) {
+        const p = any(face, u(i + 20));
+        if (!l.some(e => e.o.b)) put({ kind: 'portrait', b: p.body, f: p.look, line: p.name ?? '' }, i);
+      } else {
+        const v = there
+          .filter(v => !l.some(e => e.o.view === v.view))
+          .map((v, j) => [
+            v,
+            hash(n, 100 + j + 211 * i, 2936) *
+              ({
+                church: 1.35,
+                beast: 0.95,
+                bridge: 1.2,
+                water: 1.15,
+                old: 1.05,
+                castle: means > 0.5 ? 1.2 : 0.8,
+                work: 0.7,
+                town: 0.95,
+              }[v.kind] ?? 1) -
+              0.25 * v.far,
+          ]) // prettier-ignore
+          .sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (v) put({ kind: 'view', view: v.view, line: any(v.says, u(i + 30)) }, i);
+      }
+    }
+    return l;
   }
   // The same for whoever furnishes the house (indoors.js), asked every moment that somebody stands near its door: { shown, pictures as household.js wants them, sign }.
   // who: () => ({ kin, at, all }).
@@ -234,7 +291,7 @@ export class Artists {
     const day = floor(this.g.date()),
       given = this.g.journal?.hung(id).length ?? 0;
     let w = this.walls.get(id);
-    if (w?.day === day && w.given === given) return w;
+    if (w?.day === day && w.given === given && w.views === !!this.g.gallery?.look()) return w;
     const { kin, at, all } = who(),
       shown = this.hangs(kin, { ...at, home: id }, all),
       pictures = shown.map(
@@ -244,7 +301,7 @@ export class Artists {
       );
     this.g.gallery?.wants(shown.filter(e => e.o));
     if (this.walls.size > 200) this.walls.clear();
-    this.walls.set(id, (w = { day, given, shown, pictures, get sign() { return shown.map(({ o, key, mine }) => (o ? o.k + (g.gallery?.lines(o, key) ? 'd' : '') : mine.day)).join(); } })); // prettier-ignore
+    this.walls.set(id, (w = { day, given, views: !!g.gallery?.views, shown, pictures, get sign() { return shown.map(({ o, key, mine }) => (o ? o.k + (g.gallery?.lines(o, key) ? 'd' : '') : mine.day)).join(); } })); // prettier-ignore
     return w;
   }
   // To look at one closely.
@@ -255,7 +312,7 @@ export class Artists {
       l.map(({ o, key, by, mine }) =>
         mine
           ? { d: journal.sheet(mine), line: mine.line, small: 'Drawn by you.' }
-          : this.leaf(o, key, { small: `Drawn by ${by}. ${journal.when(o.day)}` }),
+          : this.leaf(o, key, { small: by ? `Drawn by ${by}. ${journal.when(o.day)}` : 'It is not signed.' }),
       ),
       i,
     );

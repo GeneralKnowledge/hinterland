@@ -62,6 +62,7 @@ export function saving(g) {
     g.evening.clear();
     g.artists.clear();
     g.gallery.clear();
+    g.papermaps.clear();
     g.bounties.clear();
     g.quarry.clear();
     g.drives.end();

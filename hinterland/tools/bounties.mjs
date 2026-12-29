@@ -44,7 +44,8 @@ await p.addInitScript(() => {
   window.camp = (d, hour = 0.3) => {
     const g = game,
       { trade } = g.roads,
-      side = trade.sides[0];
+      // whichever city has most people it can send
+      side = [...trade.sides].sort((a, b) => trade.s.sides[b].men - trade.s.sides[a].men)[0];
     g.life.now?.end?.();
     g.st.life = null;
     g.st.book.bounties = undefined;
@@ -127,9 +128,10 @@ await part('fire: warned', () => {
   };
 });
 await part('fire: one of them', () => {
-  const { G } = camp(4),
+  const { G } = camp(60),
     g = game;
   g.bounties.s.owes[G.id] = 1;
+  stand(G.x + 2.8, G.z + 2.8, 0.78);
   hand(/^Talk/)?.act();
   const asked = press(/^Ask whether/);
   const text = page().text;

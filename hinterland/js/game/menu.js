@@ -181,6 +181,7 @@ export function menu(g) {
       ['What you have', page('gear'), 'In your hands, and on your back'],
       ['The map', page('chart')],
       ['Your journal', () => g.journal.open(), 'Draw what you see, and what you have seen'],
+      ['Your maps', () => g.papermaps.open(), 'On paper, as somebody has drawn them for you'],
       [
         'The books of legends',
         () => {

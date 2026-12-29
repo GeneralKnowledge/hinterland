@@ -41,6 +41,7 @@ import { Evening } from './evening.js';
 import { Journal } from './journal.js';
 import { Artists } from './artists.js';
 import { Gallery } from './gallery.js';
+import { PaperMaps } from './papermaps.js';
 import { Bounties } from './bounties.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
@@ -255,6 +256,7 @@ join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled
 join(g, { angling: new Angling(g) }); // a rod and a line, for whoever has made one
 join(g, { journal: new Journal(g) }); // what one has drawn
 join(g, { artists: new Artists(g) }); // and what others have
+join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way
 join(g, { gallery: new Gallery(g) }); // what that looks like
 join(g, { bounties: new Bounties(g) }); // who is wanted, and what to do about it
 join(g, { evening: new Evening(g) }); // one's own fire, and whoever happens upon it

@@ -1,6 +1,7 @@
 // Pictures of people using things, from close by, for looking at after a change to held.js, uses.js, grips.js or atwork.js:
-//   node base/tools/hands.mjs [out=/tmp/hands] [only=sweep,hoe] [look=4] [side=38] [close=3 at=doer|crowd]
+//   node base/tools/hands.mjs [out=/tmp/hands] [only=sweep,hoe] [look=4] [side=38] [close=3 at=doer|crowd|me] [bare=1: no cloak]
 // One row for each use, one picture for each of `look` moments of it: on the left one of the few (doer.js), on the right one of a crowd.
+// Weapons: calm-, wary- and blow- before sword, axe, dagger, spear, longsword, mace, bow, crossbow, javelin; on the left whoever plays (at=me: at their fist).
 // It also measures, over a whole round, how far each hand is from the handle it should be on, and says so if that is ever more than 2 cm.
 import path from 'path';
 import fs from 'fs';
@@ -27,8 +28,8 @@ const names = (await p.evaluate(() => bench.names)).filter(n => !o.only || o.onl
   rows = [];
 for (const n of names) {
   const r = await p.evaluate(
-    ([n, look, side, w, h, close, at]) => bench.show(n, look, { side, w, h, close, at }),
-    [n, look, o.side && +o.side, w, h, o.close && +o.close, o.at],
+    ([n, look, side, w, h, close, at, bare]) => bench.show(n, look, { side, w, h, close, at, bare }),
+    [n, look, o.side && +o.side, w, h, o.close && +o.close, o.at, !!o.bare],
   );
   const f = path.join(out, n + '.jpg');
   fs.writeFileSync(f, Buffer.from(r.jpg, 'base64'));

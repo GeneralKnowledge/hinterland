@@ -218,3 +218,45 @@ test('whoever sits at a table or prays has it before them, not behind', () => {
   });
   assert.ok(n > 200, `only ${n}`);
 });
+
+const HALLS = {
+    throne: { use: 'throne', pts: box(9, 17), high: 7.5, door: { x: 0, z: -8.5, wide: 1.6 }, windows: [{ x: -4.5, z: 0, wide: 0.9, sill: 2.2, tall: 2.4 }], place: [{ kind: 'throne', x: 0, z: 7.6, yaw: 0 }] },
+    chamber: { use: 'chamber', pts: box(7, 5.4), high: 3.3, door: { x: 2, z: -2.7, wide: 1 }, windows: [{ x: -1.5, z: 2.7, wide: 0.7, sill: 0.95 }] },
+    council: { use: 'council', pts: box(9, 6), high: 3.3, door: { x: 0, z: -3, wide: 1 }, windows: [{ x: 4.5, z: 0, wide: 0.7, sill: 0.95 }] },
+    study: { use: 'study', pts: box(4.5, 5.4), high: 3.3, door: { x: 0, z: -2.7, wide: 1 } },
+  }, // prettier-ignore
+  rich = (i, use, pomp) => ({ ...who(i), means: 1, lit: true, pomp, grand: [{ n: 0, kind: 'painting', a: 1.4, in: use }, { n: 1, kind: 'tapestry', a: 0.78, in: use }] }); // prettier-ignore
+
+test('where somebody makes much of themselves it is seen, nothing stands before a painting, and one still gets through', () => {
+  let hung = 0;
+  for (const [use, room] of Object.entries(HALLS))
+    for (let i = 0; i < 12; i++) {
+      const plan = arrange({ ...room }, rich(i, use, 0.9)),
+        has = k => plan.items.filter(p => p.kind === k);
+      assert.equal(wrong(plan), null, use);
+      assert.ok(plan.lamps.length > 0, `dark in ${use}`);
+      if (use !== 'study') assert.ok(has('chandelier').length, `no light from above in ${use}`);
+      if (use === 'throne') assert.ok(has('runner').length, 'no carpet to the throne');
+      if (use === 'chamber') assert.ok(has('stateBed').length, 'no bed of state');
+      hung += has('painting').length;
+      for (const p of has('painting')) {
+        assert.equal(p.n, 0);
+        if (use === 'throne') continue; // in a high hall it hangs above everything
+        for (const o of plan.items.filter(o =>
+          ['bust', 'harness', 'library', 'plateBuffet'].includes(o.kind),
+        ))
+          assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > 0.6, `${o.kind} before the painting in ${use}`);
+      }
+      const b = new Mason();
+      furnish(b, plan);
+      assert.ok(b.n ?? b.count ?? true);
+    }
+  assert.ok(hung > 30, `only ${hung} of 48 paintings found a wall`);
+});
+test('and where nobody does, none of it is there', () => {
+  for (const [use, room] of Object.entries(HALLS))
+    for (let i = 0; i < 6; i++) {
+      const { items } = arrange({ ...room }, { ...rich(i, use, 0), grand: undefined });
+      assert.ok(!items.some(p => ['chandelier', 'stateBed', 'harness', 'curtains', 'painting', 'wainscot'].includes(p.kind))); // prettier-ignore
+    }
+});

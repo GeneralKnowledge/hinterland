@@ -672,7 +672,7 @@ export function fight() {
     sword7 = falls(hand(seven), q + 0.34, 0.46, [2.9, 2.6], [0.8, 0.5], 0),
     spear = new Fling(d + 0.03, { ...shaft(d + 0.03), edge: [1, 0, 0] }, d + 0.55, { to: [-0.1, 0.03, 3.1], way: unit([-0.35, 0, -1]), turns: 0, deep: 0, long: 1.44, balance: 0.3 }),
     drinksUp = cupShape(),
-    broad = broadAxe(),
+    broad = shape(AXE),
     drop = dropShape(),
     DROPS = 58,
     cupAt = t => {
@@ -1029,15 +1029,6 @@ function bloody() {
     if (k) c.setXYZ(i, ...[0.13, 0.006, 0.005].map((v, j) => [c.getX, c.getY, c.getZ][j].call(c, i) * (1 - k) + v * k)); // prettier-ignore
   }
   return (red = g);
-}
-// A woodman's axe with a broad blade: the game's own, but cold.
-let cold;
-function broadAxe() {
-  if (cold) return cold;
-  const g = shape(AXE).clone(),
-    { array: c, count } = g.attributes.aCol;
-  for (let i = 0; i < count; i++) if (c[3 * i] > 1) c.set([0.3, 0.3, 0.3], 3 * i);
-  return (cold = g);
 }
 // A copper cup on a foot, wine in it: +y up, its foot at 0.
 function cupShape() {

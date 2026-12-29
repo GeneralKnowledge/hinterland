@@ -16,7 +16,7 @@ The notes come from the pages at the foot; what is marked * is Claude's own know
 - **Stone that water builds.** A drop leaves a little lime where it hangs and where it lands. Stalagmites grow by up to 0.7 mm a year, so a tall one is older than
   any city. They stand in lines because the drops come down along cracks*, and only where it drips: the old level is mostly bare.
 - **Light.** Ferns at the mouth, then moss, then a green film, then nothing. How much day reaches each bit of rock is worked out once from what it sees of the doors.
-  Past the second bend it is black, and a torch (the burning axe) is the only light.
+  Past the second bend it is black, and a torch is the only light. Whoever plays lights one by themselves there, in the left hand, if what they hold leaves it free (`dark` in `base/fight.js`).
 - **Air** is steady deep inside, cold in winter near a low mouth. Not in the game.
 - No sea caves, because there is no sea yet, and no lava caves.
 

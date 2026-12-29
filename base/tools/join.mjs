@@ -37,7 +37,7 @@ export function join(out, names) {
     execFileSync(
       'npx',
       [
-        '--yes', ESBUILD, path.join(src, 'js/main.js'), '--bundle', '--splitting', '--format=esm', '--charset=utf8', '--log-level=warning', '--log-override:duplicate-case=error', '--log-override:duplicate-object-key=error',
+        '--yes', ESBUILD, path.join(src, 'js/main.js'), '--bundle', '--splitting', '--format=esm', '--charset=utf8', '--log-level=warning', '--log-override:duplicate-case=error', '--log-override:duplicate-object-key=error', '--log-override:duplicate-class-member=error',
         ...names.map(n => `--alias:${n}=${path.join(src, n)}`),
         `--outdir=${made}`, '--entry-names=[name]', '--chunk-names=part-[name]-[hash]', `--metafile=${meta}`,
       ],

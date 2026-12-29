@@ -100,6 +100,13 @@ float snowOn(vec2 rel,float y,float up){
   float n=${look('w/16.')}.x*.55+${look('w/64.')}.y*.45-.5,c=45.*sin(W.x/1730.+2.*sin(W.y/2900.))+45.*sin(W.y/1490.+1.7*sin(W.x/2350.+1.));
   float a=smoothstep(uSnow.x,uSnow.x+260.,y+n*200.),b=uSnow.z*smoothstep(uSnow.y-12.,uSnow.y+26.,y+c+n*110.);
   a=max(a,b);return a<=0.?0.:a*smoothstep(.34,.66,up+n*.3)*(1.-sat(-clipTex(tA,rel).w*2.));
+}
+// The snow itself: soft heaps, ridges the wind has drawn across them, and close by its grain. Its colour, bluer in the hollows, and how it slopes there.
+vec3 snowSkin(vec2 rel,float d,out vec2 slope){
+  vec2 w=uCam.xz+rel,q=mat2(.8,.6,-.6,.8)*w;vec4 a=${look('w/17.')},b=${look('q/5.3')},r=${look('mat2(.95,.31,-.31,.95)*w*vec2(.83,.29)+a.x*.35')},g=${look('mat2(.6,.8,-.8,.6)*w*2.7')}; // each turned its own way, or the same patch would be seen over and over
+  float near=1.-smoothstep(2.,11.,d),mid=1.-smoothstep(12.,60.,d),h=a.x*.42+mix(.5,b.y,.35+.65*mid)*.33+mix(.5,r.x,mid)*.25;
+  slope=(a.zw-.5)*.9+(b.zw-.5)*mat2(.8,.6,-.6,.8)*.8*mid+(r.zw-.5)*vec2(1.5,.5)*mid*smoothstep(.35,.65,a.y+.2*(b.x-.5))+(g.zw-.5)*.4*near;
+  return WHITE*mix(vec3(.50,.52,.56),vec3(.69,.675,.65),smoothstep(.30,.66,h))*(1.+(g.x-.5)*.24*near);
 }`;
 export const SNOW = text(at => `texture2D(tN,${at})`),
   SNOW_V = text(at => `textureLod(tN,${at},0.)`);

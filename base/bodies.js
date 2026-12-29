@@ -426,8 +426,8 @@ export const KINDS = {
             line(
               1,
               [s * 0.05, y, -0.22, 0.0016],
-              [s * 0.1, y * 1.5 - 0.012, -0.235, 0.0014],
-              [s * 0.145, y * 2 - 0.045, -0.215, 0.0008],
+              [s * 0.1, y * 1.5 - 0.008, -0.219, 0.0013],
+              [s * 0.145, y * 2 - 0.026, -0.206, 0.0008],
             ),
           ),
         ),
@@ -2232,6 +2232,7 @@ export class Bodies {
     this.stage = stage;
     this.coats = coats;
     this.h = h; // how high the ground is
+    (stage.herds ??= []).push(this);
     this.at = { x: 0, y: 0, z: 0 };
     this.sets = {};
     this.plain = {};
@@ -2535,6 +2536,7 @@ export class Bodies {
   // bow, roll, paddle, splay: for a back that bends (bowed, above); pitch, nod: how the body and the head lie, when whoever moves it knows better;
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
+    this.list = list;
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
       now = performance.now();
     at.x = Math.round(this.stage.eye.x);
@@ -2722,6 +2724,50 @@ export class Bodies {
     this.#show();
     if (list.length || this.drawn) this.drawn++;
     this.#build();
+  }
+  // One animal by itself for whoever makes a picture of it (studio.js), on level ground and in the light of a room: look(meshes) is called while nobody else of its kind
+  // is there, and then everybody is back. False while its skin is not made yet; ask again, it comes.
+  // step(i): 1/30 of a second goes by, before each of n times that it is moved.
+  sits(o, look, step = null, n = 2) {
+    const { stage, list = [], h } = this,
+      { frustum, ripples, hooves } = stage,
+      B = this.bent[o.kind],
+      f = B && (B.forms[o.head ?? 0] ?? B.forms[0]),
+      gait = f?.gait;
+    if (f && !f.fine) {
+      this.asked.push(((f.jobs ??= {}).fine ??= { k: o.kind, f, what: 'fine', coarse: false, work: skinning(f.rig, { coarse: false }) })); // prettier-ignore
+      this.#build();
+      if (!f.fine) return false;
+    }
+    this.lamplit ??= new Map();
+    const lit = m => {
+      let l = this.lamplit.get(m);
+      if (!l) this.lamplit.set(m, (l = stage.mat(m.vertexShader, m.fragmentShader, { ...m.uniforms, ...stage.deepU }, { side: THREE.DoubleSide, defines: { ...m.defines, DEEP: 1, WITHIN: 1 } }))); // prettier-ignore
+      return l;
+    };
+    const own = [];
+    try {
+      Object.assign(stage, { frustum: null, ripples: null, hooves: null });
+      this.h = () => o.y;
+      if (f) f.gait = new Gait(f.rig, this.h);
+      for (let i = 0; i < n; i++) {
+        step?.(i);
+        this.draw([o]);
+      }
+      const l = f ? [f.fine.mesh] : this.#meshes(o.kind).filter(M => M.visible);
+      for (const M of l) {
+        own.push([M, M.material]);
+        M.material = lit(M.material);
+      }
+      look(l);
+    } finally {
+      for (const [M, mat] of own) M.material = mat;
+      if (f) f.gait = gait;
+      this.h = h;
+      this.draw(list);
+      Object.assign(stage, { frustum, ripples, hooves });
+    }
+    return true;
   }
   #show() {
     for (const k in this.bent)

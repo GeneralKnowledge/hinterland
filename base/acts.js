@@ -199,12 +199,12 @@ export const ACTS = {
     { t: 1.6, hips: [0, 0.95, 0.44], up: AT, bend: [4, 0, 0], head: [8, 0, 0], handL: 'free', handR: 'free', footL: [-0.12, 0, 0.44], footR: [0.12, 0, 0.46] },
   ] },
   // ---- a funeral
-  // under a coffin, which lies on the right shoulder: that hand is up at its edge, the head leans away
-  shoulders: { only: 'up', loop: true, in: 0.4, out: 0.4, keys: [
-    { t: 0, bend: [3, -5, 0], head: [6, -9, -4], handR: [0.2, 1.62, 0.17], handL: [-0.24, 0.92, 0.12] },
-    { t: 1.3, bend: [5, -4, 2], head: [10, -8, 0], handR: [0.2, 1.63, 0.16], handL: [-0.25, 0.93, 0.02] },
-    { t: 2.7, bend: [2, -6, -1], head: [4, -10, -5], handR: [0.21, 1.62, 0.18], handL: [-0.24, 0.92, 0.14] },
-    { t: 4, bend: [3, -5, 0], head: [6, -9, -4], handR: [0.2, 1.62, 0.17], handL: [-0.24, 0.92, 0.12] },
+  // under a coffin: the back upright, eyes on the ground ahead, slow. What the shoulder and the hand of that side do is touch.js
+  bearing: { only: 'up', loop: true, in: 0.4, out: 0.4, keys: [
+    { t: 0, bend: [1, 0, 0], head: [9, 0, -3] },
+    { t: 1.3, bend: [3, 0, 0], head: [13, 0, 0] },
+    { t: 2.7, bend: [0, 0, 0], head: [7, 0, 3] },
+    { t: 4, bend: [1, 0, 0], head: [9, 0, -3] },
   ] },
   // turned towards it, both hands under it, from the shoulder to whatever it is to stand on
   setsdown: { only: 'up', stays: true, in: 0.3, out: 0.6, keys: [

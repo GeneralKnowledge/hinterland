@@ -35,6 +35,7 @@ import { USES as TOYS } from './playthings.js';
 import { USES as DRILL } from './drill.js';
 import { USES as MEALS } from './mealtools.js';
 import { USES as BEES } from './beetools.js';
+import { USES as POSING } from './posing.js';
 import { USES as STREET } from './streettools.js';
 import { USES as ROAD } from './onroad.js';
 
@@ -244,6 +245,7 @@ export const USES = {
   ...DRILL,
   ...MEALS,
   ...BEES,
+  ...POSING,
   ...STREET,
   ...ROAD,
 };

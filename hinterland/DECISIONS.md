@@ -238,6 +238,16 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Seven parts each had a search of their own for the easiest way** (trade roads, village roads, caves, city streets, city plans, farm lanes, winding paths). There is one now, `base/easiest.js`,
   with the same answers. The net of a city's streets is `base/net.js` and knows heights, so that streets can cross above each other. Bands that went home to a city walked through its
   wall and houses, because the way across country ended in the middle of the city; now they go through a gate and by the streets, as citizens and guards do.
+- **A hit breaks off whatever somebody is doing** (Reuben: "animations shouldn't just continue ticking by when new information's there"). The pose they are in is kept and blended from, the longer the further it has to go; the
+  blow turns them and pushes them its own way. A mace on a raised shield can still floor them. No movement may lock anybody.
+- **A long battle is slow.** Two equal walls press for half a minute, draw apart because neither has breath, change rows file by file and press again. It wears on everybody's courage after some minutes, most on the side that has
+  lost more, and that ends it, after 3 to 9 minutes. Shield stops on shield; the fresher wall pushes the other back.
+- **Nobody who is hurt is left on the road** (Reuben, 29 December 2026). A little more than half of those who go down there are alive. Whoever has won puts them on the cart, two at the most, or
+  carries them between two at 1.23 m/s, where a walk is 1.32. Whoever had to run comes back when the others have gone. Whoever has nobody is found by the next who come by, or fetched by two out of the
+  nearest town, once they are missed, five hours later. They are nursed there for days and may still die. Robbers mostly lie where they fell: hardly anybody looks for them.
+- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. In 36 battles one in seven of the fallen was brought out alive, equally on both sides.
+- **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
+- **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.
 
 ## Thieves (29 December 2026)
 
@@ -297,9 +307,14 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
   A drawing that was given to a neighbour hangs in their house.
 - **About one in twelve can draw** (`artists.js`). What they draw follows from their own life: whoever they share a house with, looking as they do in the street, the nearest real bridge, mill or lake, the day the sun
   went dark, somebody they buried. No list of pictures that the world hands out. It hangs in their home, stays there when they are gone, and a neighbour may have been given one.
-- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
+- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real beasts stand on some grass for it, in the game, at that moment (Reuben, 15:21: nothing made beforehand); only places are still taken beforehand, out of the same land, and the same shader draws them. Everybody has a hand of their own, so no two drawings
   of one bridge are alike. Hinterland has no pictures drawn by us.
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
+- **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they
+  work with, not only in how steady they are: most with a pen, some with charcoal, some with a brush and water; what is bought off a tray is often a woodcut.
+- **Rulers and rich houses have themselves painted** (Reuben, 13:38): in their best, in a chair of state or beside it, with the family, velvet and a land behind them. It is the real person with the real clothes of that court; those who ruled
+  before hang there too. Nobody is a painter by trade yet, that waits.
+- **How a house shows what it has follows from one number**, `who.pomp`, from the court's own fashion or from means. A modest court has less of all of it. Tapestries, chandeliers, plate and beds of state stand only where it is high.
 - **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
 - **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
 - **A hide is worth what the season makes of it**, and lasts five days unless it is scraped and dried by a fire. Feathers lie where large birds really stood.

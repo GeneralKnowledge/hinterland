@@ -8,7 +8,7 @@ import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
-import { PART, PARTS, LANDS, Jolts } from './moves.js';
+import { PART, PARTS, LANDS, Jolts, Broken } from './moves.js';
 import { crown, GILT, JEWEL } from './finery.js';
 import { strike, TAKES } from './swing.js';
 import { Seated, home as homed } from './seat.js';
@@ -308,25 +308,31 @@ export class Traveller {
   // A recorded movement, once: a blow, a stagger. lands: in how many seconds a blow should arrive. hold: stay as it ends, until place() or play() again.
   // loop: go round and round, as somebody does who sits by a fire.
   // from, to: which stretch of it, 0 to 1. whole: the legs too, also on the move.
+  // Another movement in the middle of one: on from where that had got to.
+  #breaks() {
+    if (this.act) (this.broken ??= new Broken()).breaks(this.yaw, this.jolts);
+  }
   play(
     name,
     { lands, hold = false, loop = false, rate = 1, arms = false, from = 0, to = 1, whole = false } = {},
   ) {
-    if (this.moves?.has(name))
-      this.act = {
-        name,
-        t: from * this.moves.long(name),
-        whole,
-        rate: lands && LANDS[name] ? LANDS[name] / lands : rate,
-        long: to * this.moves.long(name),
-        hold: hold || loop,
-        loop,
-        since: 0,
-        arms,
-      };
+    if (!this.moves?.has(name)) return;
+    this.#breaks();
+    this.act = {
+      name,
+      t: from * this.moves.long(name),
+      whole,
+      rate: lands && LANDS[name] ? LANDS[name] / lands : rate,
+      long: to * this.moves.long(name),
+      hold: hold || loop,
+      loop,
+      since: 0,
+      arms,
+    };
   }
   // A blow through a chosen spot (swing.js), which may still be moved while it is under way.
   blow(swing) {
+    if (this.moves) this.#breaks();
     if (this.moves) this.act = { swing, t: 0, since: 0, rate: 1, long: swing.lands + TAKES };
   }
   // A blow is felt. hit: { part, side } (solid.js); dx, dz: which way it went; force: 1 is a good one.
@@ -944,6 +950,11 @@ export class Traveller {
     if (this.act?.swing) {
       w = swings?.w ?? 0;
       legs = Math.max(legs, w * (1 - Math.min(1, go * 1.5)));
+    }
+    if (this.act || this.broken?.t < 0.3) {
+      this.broken ??= new Broken();
+      this.broken.joins(A, dt);
+      this.broken.keeps(A, this.yaw);
     }
     this.jolts?.bend(M, A, dt);
     // a movement made of key poses (acts.js), as others have them: plays { name, t, ... }

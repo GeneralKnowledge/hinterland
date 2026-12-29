@@ -246,7 +246,7 @@ export class StreetLife {
     const t = this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
       end = performance.now() + (all ? 1e9 : ms);
     let done = false;
-    while (!(done = this.street.advance(t, 4)) && performance.now() < end);
+    while (!(done = this.street.advance(t, 1)) && performance.now() < end);
     this.today = done;
     if (done && this.day !== this.street.s.d + ':' + Object.keys(this.street.s.people).length) this.#bodies();
     return done;
@@ -336,7 +336,7 @@ export class StreetLife {
       u = street.s.u,
       way = street.s.way[m.id],
       p = street.s.people[m.id];
-    if (!way || !p || city.g.errands?.kinds?.needs?.stands(`${city.name}:${FIRST + m.id}`)) {
+    if (!way?.length || !p || city.g.errands?.kinds?.needs?.stands(`${city.name}:${FIRST + m.id}`)) {
       o.hid = true;
       o.go = 0;
       o.x = C.x;
@@ -344,7 +344,7 @@ export class StreetLife {
       o.y = C.y;
       return o;
     }
-    let i = Math.max(0, m.leg);
+    let i = Math.max(0, Math.min(m.leg, way.length - 1)); // a new day may have fewer
     if (m.leg < 0 || !(way[i][0] <= u)) i = 0;
     while (i < way.length - 1 && way[i + 1][0] <= u) i++;
     const [t0, t1, X, Z, act, more] = way[i];

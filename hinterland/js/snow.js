@@ -84,7 +84,7 @@ export class Snow {
         if (o.seen === crowd.tick && o.go > 0.1 && close(o)) marks.go(`${k} ${id}`, o.x, o.z);
       (carts ?? []).forEach((c, i) => this.#cart(`${k} cart ${i}`, c, close));
     }
-    (g.roads.carts ?? []).forEach((c, i) => this.#cart(`road ${i}`, c, close));
+    (g.roads.carts ?? []).forEach((c, i) => c.litter || this.#cart(`road ${i}`, c, close));
     (g.haulage.carts ?? []).forEach((c, i) => this.#cart(`load ${i}`, c, close));
   }
   #cart(id, c, close) {

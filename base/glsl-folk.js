@@ -1,6 +1,6 @@
 // What people make and wear, and the people themselves when there are many of them.
 import { SNOW } from './snow.js';
-import { COMMON, FRAG, SIGNS } from './glsl.js';
+import { COMMON, FRAG, SIGNS, RANK } from './glsl.js';
 import { BENT } from './rig.js';
 import { goreV, goreF } from './glsl-gore.js';
 
@@ -76,6 +76,10 @@ void main(){
   #endif
   #endif
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
+  #ifndef COATS
+  // stone and mud, then straw, wood, cloth, windows and iron
+  float rank=aMat.x>9.5?.75:aMat.x>8.5?.12:aMat.x>7.5?.0:aMat.x>6.5?.9:aMat.x>5.5?.45:aMat.x>4.5?.82:aMat.x>3.5?.6:aMat.x>2.5?.38:aMat.x>1.5?.6:aMat.x>.5?.24:.12;rank+=.1*fract(aMat.z*7.31);${RANK}
+  #endif
 }`;
 // Coloured glass at uv of a window: its colour, and in w how much of it is not lead. w: how much of the window one dot covers.
 export const GLASS = /* glsl */ `
@@ -145,6 +149,12 @@ float signOf(vec2 p,float k){ // what each people paints on its cloth
   if(k>8.5)return handSign(p*1.05);
   return min(min(length(p-vec2(0.,.34)),length(p-vec2(-.32,-.2))),length(p-vec2(.32,-.2)))-.13;
 }
+#ifndef COATS
+// The figure in dear cloth and on a painted wall: a pomegranate in a net of leaves, over and over, every other row moved by half. d < 0: on it
+float figure(vec2 p){p.x+=.5*mod(floor(p.y),2.);p=fract(p)-.5;p.x=abs(p.x);float w=.5*cos(p.y*3.1416),net=abs(p.x-w*.98)-.026,a=length(p*vec2(1.5,1.)-vec2(0.,-.02)),fruit=max(a-.20,.045-abs(a-.135)),leaf=max(length(p-vec2(.12,-.13))-.17,.13-length(p-vec2(.03,-.21))),stem=max(p.x-.014,abs(p.y+.29)-.10),tip=max(p.x*1.6+abs(p.y-.29)-.085,-9.);return min(min(net,fruit),min(leaf,min(stem,tip)));}
+vec3 stencil(vec3 c,vec2 uv,float near,float n){float w=.012+fwidth(uv.x)*3.,k=1.-smoothstep(-w,w,figure(uv/vec2(.34,.46)));vec3 to=dot(c,vec3(.33))>.33?c*vec3(.70,.50,.42):mix(c,vec3(.62,.46,.20),.62);c=mix(c,to,k*(.45+.5*near)*smoothstep(.20,.42,n));return c;}
+vec3 brocade(vec3 c,vec2 uv,vec3 V,vec3 n,float near,float g){float w=.012+fwidth(uv.x)*3.,k=(1.-smoothstep(-w,w,figure(uv/vec2(.30,.40))))*(.35+.65*near);float sh=pow(sat(dot(V,n)),2.);return mix(c*(.80+.35*sh),mix(c*1.7+.02,vec3(.60,.40,.13),.72)*(.62+.6*sh)*(.8+.4*g),k);}
+#endif
 void main(){
   #ifdef CUT
   if(cutAway(vP))discard;
@@ -164,11 +174,19 @@ void main(){
     alb=mix(vec3(.13,.12,.10),vec3(.33,.30,.25),h)*(.7+.6*n3.x);alb*=.35+.65*smoothstep(.0,.13,e);bump=((f-.5)*smoothstep(.34,.0,e)*2.1+(vec2(h,fract(h*37.))-.5)*.35+(n3.zw-.5)*.7)*near;
     if(in1>0.){float lime=in1*smoothstep(.17,.07,e+.16*(n3.x-.5))*smoothstep(.30,.44,n1.y+.35*(n2.x-.5));alb=mix(alb*mix(1.,.90,in1),uDaub*(.52+.40*n3.x),lime*.8);bump=mix(bump,(n3.zw-.5)*1.1*near,lime*.75);} // in a room the joints are filled, most of them
     alb=mix(alb,vec3(.075,.10,.035),smoothstep(.45,.75,n1.x+foot*.35)*.7*(1.-in1)*step(-5.5,vM.w));
-  }else if(id<1.5){vec4 m1=texture2D(tN,mat2(.8,.6,-.6,.8)*uv/5.3+sd*11.);float gone1=uBare*smoothstep(.60,.63,m1.x*.62+n1.y*.38+.10*foot+(n2.x-.5)*.10);alb=uDaub*mix(.80,1.2,n1.x)*(.86+.22*n2.x)*mix(.86,1.1,m1.y);alb*=1.-.45*foot*smoothstep(.3,.7,n2.y+.2);alb*=1.-.16*smoothstep(.5,.75,texture2D(tN,vec2(uv.x/1.3+sd,uv.y/11.)).x);if(vM.y>1.5){float k=vM.y-2.,i=floor(k),on=mix(1.,smoothstep(.02,-.02,uv.y-1.06-.05*(n1.y-.5)-.03*(n2.y-.5)),step(.25,fract(k)))*mix(.35,1.,smoothstep(.80,.55,n1.x*.55+n2.x*.45+.12*foot));vec3 c=i<.5?vec3(.60,.565,.49):i<1.5?vec3(.50,.27,.20):i<2.5?vec3(.52,.36,.14):i<3.5?vec3(.24,.31,.37):i<4.5?vec3(.28,.34,.22):vec3(.31,.11,.075);alb=mix(alb,c*mix(.86,1.1,n2.x)*clamp(dot(alb,vec3(1.))/dot(uDaub,vec3(1.)),.5,1.3),on*.9);}else alb*=1.+.3*vM.y;bump=(n1.zw-.5)*.9+(n2.zw-.5)*1.1+(n3.zw-.5)*.7*near;
+    if(vM.y>4.5&&vM.y<5.5){ // slabs of two colours, laid cornerwise and rubbed smooth
+      vec2 c=mat2(.7071,.7071,-.7071,.7071)*uv/.46,k=floor(c),z=min(fract(c),1.-fract(c));float o=mod(k.x+k.y,2.),j=smoothstep(.008,.030+.02*fwidth(c.x),min(z.x,z.y)),v=smoothstep(.06,.0,abs(n1.y+.25*(n2.x-.5)+.1*(hash12(k)-.5)-.5));
+      alb=o>.5?mix(vec3(.40,.365,.30),vec3(.30,.26,.21),v):mix(vec3(.085,.060,.052),vec3(.17,.13,.11),v);alb*=(.86+.28*hash12(k+7.))*(.88+.24*n3.x)*mix(.45,1.,j);bump=(vec2(hash12(k),hash12(k+3.))-.5)*.16*near;}
+  }else if(id<1.5){vec4 m1=texture2D(tN,mat2(.8,.6,-.6,.8)*uv/5.3+sd*11.);float gone1=uBare*smoothstep(.60,.63,m1.x*.62+n1.y*.38+.10*foot+(n2.x-.5)*.10);alb=uDaub*mix(.80,1.2,n1.x)*(.86+.22*n2.x)*mix(.86,1.1,m1.y);alb*=1.-.45*foot*smoothstep(.3,.7,n2.y+.2);alb*=1.-.16*smoothstep(.5,.75,texture2D(tN,vec2(uv.x/1.3+sd,uv.y/11.)).x);if(vM.y>1.5){float gr=step(9.5,vM.y),k=vM.y-2.-10.*gr,i=floor(k),on=mix(mix(1.,smoothstep(.02,-.02,uv.y-1.06-.05*(n1.y-.5)-.03*(n2.y-.5)),step(.25,fract(k)))*mix(.35,1.,smoothstep(.80,.55,n1.x*.55+n2.x*.45+.12*foot)),1.,gr);vec3 c=i<.5?vec3(.60,.565,.49):i<1.5?vec3(.50,.27,.20):i<2.5?vec3(.52,.36,.14):i<3.5?vec3(.24,.31,.37):i<4.5?vec3(.28,.34,.22):vec3(.31,.11,.075);alb=mix(alb,c*mix(.86,1.1,n2.x)*clamp(dot(alb,vec3(1.))/dot(uDaub,vec3(1.)),mix(.5,.86,gr),1.3),on*.9);
+    #ifndef COATS
+    if(gr>0.)alb=stencil(alb,uv,near,n2.x);
+    #endif
+    }else alb*=1.+.3*vM.y;bump=(n1.zw-.5)*.9+(n2.zw-.5)*1.1+(n3.zw-.5)*.7*near;
     // put on by hand: a little of it thicker, a little thinner, and fine cracks where it dried
     alb*=.90+.20*smoothstep(.35,.65,n2.y);alb*=1.-.42*near*smoothstep(.022,.0,abs(m1.y-.5))*smoothstep(.50,.62,n1.y+.2*(n2.x-.5));
     #ifndef COATS
-    if(vF.w>150.){float y=uv.y/.021+n2.x*.7;alb*=1.-.10*fine*smoothstep(.75,1.,fract(y));bump.y+=(fract(y)-.5)*.32*fine;alb*=mix(vec3(1.),mix(vec3(.80,.62,.48),vec3(1.05,.98,.9),smoothstep(.35,.65,n1.x+.4*(fract(sd*13.)-.5))),.75);glint=.25;} // thrown on a wheel, with the marks of the fingers going round
+    if(vM.y>19.){alb=vec3(.80);bump=vec2(0.);} // canvas, for a picture that is laid over it
+    else if(vF.w>150.){float y=uv.y/.021+n2.x*.7;alb*=1.-.10*fine*smoothstep(.75,1.,fract(y));bump.y+=(fract(y)-.5)*.32*fine;alb*=mix(vec3(1.),mix(vec3(.80,.62,.48),vec3(1.05,.98,.9),smoothstep(.35,.65,n1.x+.4*(fract(sd*13.)-.5))),.75);glint=.25;} // thrown on a wheel, with the marks of the fingers going round
     else if(fine>0.){ // the strokes of whoever smoothed it, now one way and now another, and the chopped straw in it
       float w1=smoothstep(.46,.54,m1.x+.3*(n2.y-.5));mat2 M=mat2(.83,.56,-.56,.83);vec2 q=mix(M*uv,uv*M,w1);vec4 s1=texture2D(tN,q*vec2(.55,3.4)+sd*5.);bump+=(s1.zw-.5)*vec2(.25,.95)*fine;alb*=1.+(s1.x-.5)*.26*fine;
       float st=in1>0.?straw(uv+sd,.13,.0016+.0007*d)*fine*(vM.y>1.5?.35:1.-.5*vM.y):0.;alb=mix(alb,uDaub*vec3(1.22,1.02,.62),st*.55);bump+=vec2(st)*.12;}
@@ -194,7 +212,7 @@ void main(){
     if(along)bump=bump.yx;
     if(id<3.&&g.y>.3&&g.y<.97&&vF.z>.6&&vF.w>1.2){ // a roof of split shingles, each row over the one below
       float y=uv.y/.34+n2.x*.12,r=floor(y),l=fract(y),x=uv.x/.19+hash11(r+sd*7.)*9.,c=fract(x);h=hash12(vec2(floor(x),r)+sd*19.);l=fract(y+.16*(h-.5));gr=texture2D(tN,vec2(uv.x*2.4+h,uv.y*.14+sd)).x;alb=mix(vec3(.10,.070,.042),vec3(.25,.185,.115),gr*.6+n1.x*.4);alb*=(.45+.55*smoothstep(.0,.09,min(c,1.-c)))*(1.-.6*smoothstep(.80,1.,l));e=1.;bump=vec2((c-.5)*.45+(h-.5)*.25+(gr-.5)*.5,-.9*smoothstep(.12,.0,l));}
-    alb*=mix(.80,1.18,h)*(.50+.50*smoothstep(.0,.10,e));alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.15,.45*(1.-max(vM.y,0.)));alb*=1.+.75*max(vM.y,0.);bump*=near;if(id>3.)alb=vec3(.018,.016,.015)*(.6+1.2*gr);}
+    alb*=mix(.80,1.18,h)*(.50+.50*smoothstep(.0,.10,e));alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.15,.45*(1.-max(vM.y,0.)));alb*=1.+.75*max(vM.y,0.);if(vM.y<0.)alb*=mix(vec3(1.),vec3(.40,.22,.14),-vM.y);bump*=near;if(id>3.)alb=vec3(.018,.016,.015)*(.6+1.2*gr);}
   else if(id<3.5){float s=texture2D(tN,vec2(uv.x*1.9+sd*3.,uv.y*.16+sd)).x,y=uv.y/.62+n2.x*.22,l=fract(y),x=uv.x/.36+.5*mod(floor(y),2.)+(n2.y-.5)*.7+sd*5.,c=fract(x),h=hash12(vec2(floor(x),floor(y))+sd*23.);alb=mix(vec3(.15,.115,.060),vec3(.40,.315,.165),s*.75+n1.x*.3);
     alb*=mix(.86,1.12,h)*(1.-.22*smoothstep(.13,.0,min(c,1.-c)))*(1.-.58*smoothstep(.72,1.,l)*mix(.6,1.,near))*(.80+.20*smoothstep(.0,.12,l)); // bundles in rows: each row lies over the one below and keeps the light off it
     alb=mix(alb,vec3(.09,.115,.035),smoothstep(.55,.85,n1.y+.15*n2.x)*.75*(1.-max(vM.y,0.))*(1.-in1));alb*=1.+.35*vM.y;bump=vec2((s-.5)*1.5+(c-.5)*.55,-.95*smoothstep(.16,.0,l)+(h-.5)*.2)*near;soft=.3;}
@@ -232,6 +250,8 @@ void main(){
     vec2 q=uv/vec2(1.3,1.05),f=fract(q);float e=min(min(f.x,1.-f.x)*1.3,min(f.y,1.-f.y)*1.05),rv=1.-smoothstep(.018,.03,length(vec2(fract(uv.x/.26)-.5,min(f.y,1.-f.y)*4.-.32)*.26));alb=mix(vec3(.20,.195,.19)*mix(.8,1.15,hash12(floor(q)+sd)*big+.5*(1.-big)),mix(vec3(.24,.115,.055),vec3(.13,.06,.035),n3.x),ru);alb*=1.-big*near*(.55*(1.-smoothstep(.0,.022,e))+.3*rv);alb*=1.-.3*smoothstep(.45,.8,texture2D(tN,vec2(uv.x*1.1+sd,uv.y/9.)).x);bump=(n2.zw-.5)*(.15+.5*ru)*near;glint=.7*(1.-ru);
     #ifndef COATS
     if(fine>0.){vec2 a=uv/.034+n2.xy;vec2 i=floor(a);float h=hash12(i+sd*31.);bump+=(vec2(h,fract(h*57.))-.5)*.30*(1.-big*.7)*fine;alb*=(1.+(fract(h*19.)-.5)*.16*fine)*mix(.62,1.,max(big,ru));} // every blow of the hammer
+    if(vM.y>1.5){ // course 2: leaf of gold laid over wood or plaster, rubbed through here and there. It shows what stands round it, so it is bright on one side and dark on the other
+      vec3 R=reflect(-V,normalize(n+t*(n3.z-.5)*.35+b*(n3.w-.5)*.35));float up=.5+.5*R.y,e=min(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));alb=mix(vec3(.30,.155,.030),vec3(.92,.62,.20),smoothstep(.15,.95,up*.75+.35*n3.x))*(.80+.3*n2.x);alb=mix(alb,vec3(.20,.055,.030),smoothstep(.66,.80,n2.y*.5+n3.y*.5)*.5);bump=(n3.zw-.5)*.5*near;glint=1.2;soft=.35;}
     #endif
     }
   else if(id>8.5&&id<9.5){ // squared, laid without mortar, and handled for a thousand years since
@@ -276,7 +296,11 @@ void main(){
     #ifdef FLAG
     q=vec2(vL.x/.5,(vL.y+1.15)/.5);
     #endif
-    float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;
+    float s=vM.w>0.?signOf(q,kf):1.;alb=mix(alb,dot(alb,vec3(.33))<.085&&kf>.5&&kf<1.5?vec3(.40,.17,.06):dot(alb,vec3(.33))>.3?vec3(.10,.07,.06):vec3(.55,.50,.36),1.-smoothstep(-.02,.02,s));
+    #ifndef COATS
+    if(vM.y>.5&&vM.y<1.5)alb=brocade(alb,uv,V,n,near,n3.x);
+    #endif
+    alb*=.75+.5*n1.x;alb*=.94+.10*sin(uv.x*300.)*sin(uv.y*300.)*near;soft=1.;
     if(fine>0.){vec4 f1=texture2D(tN,vec2(uv.x*.9+sd*5.,uv.y*.30+sd));bump+=((f1.zw-.5)*vec2(1.5,.6)+(n2.zw-.5)*.5)*fine;alb*=(1.+(f1.x-.5)*.35*fine)*(.86+.24*n2.x); // how it falls, and where the sun has bleached it
       vec2 e=vec2(vF.z-abs(uv.x),min(uv.y,vF.w-uv.y));float m=min(e.x,e.y);if(min(vF.z,vF.w)>.12)alb*=1.-fine*(.25*smoothstep(.007,.0,abs(m-.022))+.3*smoothstep(.0045,.002,abs(m-.013))*step(.45,fract((e.x<e.y?uv.y:uv.x)/.017)));}} // a hem, sewn by hand
   #endif
@@ -305,9 +329,14 @@ void main(){
   #endif
   #ifndef COATS
   #ifndef WITHIN
-  if(uSnow.w>0.){float s=snowOn(vP.xz,vP.y+uCam.y,g.y)*(1.-in1);alb=mix(alb,WHITE,s);bump*=1.-.8*s;} // what falls on roofs, walls and stones
+  if(uSnow.w>0.){ // what falls on roofs, walls and stones, and what the wind heaps against their feet, higher in one place than in the next
+    float s=snowOn(vP.xz,vP.y+uCam.y,g.y)*(1.-in1),up=vP.y+uCam.y;vec2 sl;if(s>0.){alb=mix(alb,snowSkin(vP.xz+vP.y,d,sl)*1.35,s);bump=mix(bump,sl*.5,s);soft=mix(soft,0.,s);}
+    if(d<150.&&abs(g.y)<.5&&in1<=0.){float h=up-groundAt(vP.xz,int(lodAt(vP.xz)));if(h<.7){vec2 w=uCamMod+vP.xz;
+      float hi=.13+.26*smoothstep(.25,.75,texture2D(tN,w/16.).x)+.05*(texture2D(tN,w/4.).y-.5)+.025*(n3.x-.5);hi*=smoothstep(.12,.7,vF.z);float k=snowOn(vP.xz,up,1.)*smoothstep(.03,-.02,h-hi)*step(.03,hi);
+      if(k>0.){alb=mix(alb,snowSkin(vP.xz+vP.y*vec2(.7,.5),d,sl)*mix(vec3(.86,.82,.77),vec3(.78,.74,.69),sat(h/hi)),k);bump=mix(bump,sl,k);n=normalize(mix(n,vec3(g.x*.55,1.,g.z*.55),k));foot*=1.-k;}}}}
   #endif
   #endif
+  if(g.y<-.5&&in1<=0.&&id<9.5&&abs(id-5.)>.5)alb*=mix(1.,.55,smoothstep(-.5,-.9,g.y)); // the underside of what juts out: only light from the ground gets there
   if(in1>0.)alb*=1.-(id<2.5||id>8.5&&id<9.5||id>2.5&&id<3.5?.42:.0)*smoke;
   n=normalize(n+t*bump.x+b*bump.y);vec3 c=lit(alb,n,g,vP,soft)*(1.-.35*foot*step(id,4.));
   #ifndef COATS
@@ -410,20 +439,35 @@ bool pose(out vec3 P,out vec3 N){
   #else
   int row=int(aRow+.5);
   #endif
+  if(gown&&b>49.5&&b<50.5)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
+  vec3 p0=p,n0=n;
+  #ifdef GORE
+  bool mash=texelFetch(tGore,ivec2(4,row),0).y>.5&&texelFetch(tGore,ivec2(3,row),0).w>.5&&(b<9.5||b>19.5);if(mash)mashed(row,aTwo.x,p0,p,n);
+  #define SECOND(k) vec3 p3=p,n3=n;if(mash){p3=p0;n3=n0;mashed(row,k,p0,p3,n3);}
+  #else
+  #define SECOND(k) vec3 p3=p,n3=n;
+  #endif
   #ifdef CLEFT
   int piece=int(fract(aRow)*10.+.5),cuts=int(texelFetch(tGore,ivec2(4,row),0).x+.5);vIn=vec3(0.);vWho=vec4(aAt.xyz+uFrom,aAt.w);vYaw=aHow.x;
   if(b<-.5){float g=texelFetch(tGore,ivec2(5,row),0).z;if(piece>0||g<.01)return false;vec3 o=vec3(.02,1.08,-.105);p=o+(p-o)*smoothstep(0.,1.,g*1.5-.5*aSkin.w);p.x+=.006*sin(uTime*1.7+p.y*9.)*(1.08-p.y)*3.;}
   for(int i=0;i<3;i++)if(i<cuts)vIn[i]=whether(row,i,b,aTwo.x,p);if(piece>0&&vIn[piece-1]<.5)return false;
-  part(aTwo.x,row,p,n,q,m);opened(row,piece,p,ofArm(aTwo.x),q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);opened(row,piece,p,ofArm(aTwo.y),q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  part(aTwo.x,row,p,n,q,m);opened(row,piece,p,ofArm(aTwo.x),q,m);if(aTwo.z>0.){vec3 q2,m2;SECOND(aTwo.y)part(aTwo.y,row,p3,n3,q2,m2);opened(row,piece,p,ofArm(aTwo.y),q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #else
-  part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;SECOND(aTwo.y)part(aTwo.y,row,p3,n3,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #endif
   #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
+  float sat=gown&&b>49.5&&b<50.5&&p.y<.97?bits(aFit.x,18.,3.)/7.*smoothstep(.97,.62,p.y)*(1.-smoothstep(0.,.075,abs(p.x)))*smoothstep(.05,-.05,p.z)*smoothstep(.36,.52,p.y):0.;
+  if(sat>0.){vec3 l,r,m2;part(1.,row,p,n,l,m2);part(2.,row,p,n,r,m2);q=mix(q,.5*(l+r),sat);} // and between two knees it is stretched, not hung down
   #endif
-  vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
+  #ifdef GORE
+  vL=mash?p0:p;
+  #else
+  vL=p;
+  #endif
+  q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
 }
 #else
 bool pose(out vec3 P,out vec3 N){
@@ -564,7 +608,7 @@ void main(){
     if(id<15.5)alb=metal();
     else if(id<16.5){vec2 q=vec2(atan(vL.x,vL.z)*4.6,vL.y*13.);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q)-.5;alb=vec3(.60,.57,.50)*(.8+.35*n2.x);alb=mix(alb,vec3(.03),step(abs(f.x)*1.6+abs(f.y)*.5,.13)*step(f.y,.24));}
     else if(id<17.5)alb=vRich.rgb*(.86+.28*n1.x);
-    else alb=mix(vec3(.45,.02,.03),vec3(.03,.10,.42),step(.5,fract(tone*17.3+bits(vRich.w,0.,3.)*.31)));}if(id>5.5&&id<6.5)alb=vec3(.16,.155,.15);if(vPart.x>38.5&&vPart.x<39.5&&id>3.5&&id<4.5)alb=mix(alb,folk*(.75+.5*n1.x),.8);
+    else alb=mix(vec3(.45,.02,.03),vec3(.03,.10,.42),step(.5,fract(tone*17.3+bits(vRich.w,0.,3.)*.31)));}if(id>5.5&&id<6.5)alb=vec3(.16,.155,.15);if((vPart.x>38.5&&vPart.x<39.5||vPart.x>22.5&&vPart.x<23.5)&&id>3.5&&id<4.5)alb=mix(alb,folk*(.75+.5*n1.x),.8);
   if(id>9.5&&id<10.5){float stag=mod(floor(vM.w/2.),2.),crow=mod(floor(vM.w/4.),2.),dark=mod(floor(vM.w/8.),2.),clump=texture2D(tN,vec2(vL.x*1.7+vL.z*1.3,vL.y*1.1)+tone*3.).x,hair=mix(texture2D(tN,vec2((vL.x+vL.z)*13.,vL.y*3.4)+tone).x,texture2D(tN,vec2((vL.x-vL.z)*31.,vL.y*8.)+tone).y,.45);hair=clamp(.5+(hair-.5)*.75+(clump-.5)*.8,0.,1.); // an animal's hide: lighter towards the edge, hair lying downwards
     alb=mix(vec3(.105,.10,.095),vec3(.27,.255,.235),fract(tone*4.3)*.6+.4*hair);alb=mix(alb,vec3(.21,.125,.06)*(.7+.6*hair),stag);alb=mix(alb,vec3(.07,.045,.03)*(.7+.7*hair),dark);alb=mix(alb,vec3(.014,.015,.02)*(.6+hair),crow);alb*=.35+.7*hair;}
   if(kind>4.5){ // somebody who has lived outside: bare arms or no shirt at all, a jerkin of skins, and paint, each in their own way

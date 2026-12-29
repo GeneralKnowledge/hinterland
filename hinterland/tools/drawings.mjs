@@ -46,6 +46,13 @@ const work = async () => {
           g.tend(1, true);
           const c = stage.carried.map(o => [o, o.visible]);
           for (const [o] of c) o.visible = false;
+          // from a roof across the way, for what is too large to be seen from its own square
+          if (V.from) {
+            const { back, up, side = 0, pitch } = V.from,
+              { eye } = stage,
+              [s, c] = [Math.sin(eye.yaw), Math.cos(eye.yaw)];
+            Object.assign(eye, { x: eye.x + back * s + side * c, y: eye.y + up, z: eye.z + back * c - side * s, pitch, yaw: eye.yaw + (V.from.yaw ?? 0) }); // prettier-ignore
+          }
           pen.open();
           stage.draw(g.landT, { full: true });
           const p = pen.take({ wide: 800, a: 0.66, mid: V.mid, tall: V.tall });

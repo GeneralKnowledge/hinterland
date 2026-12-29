@@ -16,7 +16,7 @@ export const FLOWERS = {
   primrose: { high: 0.13, from: 0, till: 0.13, petal: [[0.72, 0.5, 0.05], [0.76, 0.72, 0.3]], heart: [0.4, 0.42, 0.06], patch: 0.6, far: 0.032, heads: 5 },
   bluebell: { high: 0.36, from: 0.06, till: 0.2, petal: [[0.09, 0.09, 0.4], [0.12, 0.11, 0.5]], heart: [0.5, 0.48, 0.4], patch: 1, far: 0.035, deep: 0.12, heads: 3 },
   campion: { high: 0.62, from: 0.12, till: 0.5, petal: [[0.62, 0.3, 0.42], [0.56, 0.06, 0.2]], heart: [0.68, 0.5, 0.55], patch: 0.5, far: 0.03, heads: 5 },
-  foxglove: { high: 1.25, from: 0.2, till: 0.42, petal: [[0.55, 0.3, 0.4], [0.44, 0.045, 0.21]], heart: [0.3, 0.05, 0.12], patch: 0.7, far: 0.045, deep: 0.45, heads: 2 },
+  foxglove: { high: 1.25, from: 0.2, till: 0.42, petal: [[0.55, 0.3, 0.4], [0.44, 0.045, 0.21]], heart: [0.3, 0.05, 0.12], patch: 0.7, far: 0.045, deep: 0.45, heads: 2, near: [4.5, 7] },
   oxeye: { high: 0.55, from: 0.16, till: 0.5, petal: [[0.74, 0.74, 0.68], [0.82, 0.82, 0.78]], heart: [0.68, 0.42, 0.02], patch: 0.75, far: 0.05, heads: 3 },
   buttercup: { high: 0.5, from: 0.08, till: 0.38, petal: [[0.62, 0.42, 0.01], [0.76, 0.58, 0.02]], heart: [0.5, 0.42, 0.03], patch: 0.55, far: 0.027, heads: 4 },
   clover: { high: 0.27, from: 0.12, till: 0.55, petal: [[0.68, 0.5, 0.54], [0.54, 0.13, 0.3]], heart: [0.5, 0.16, 0.3], patch: 0.6, far: 0.034, heads: 4 },
@@ -287,8 +287,8 @@ const f = v => v.toFixed(3),
   // Stands: where one kind is, others are fewer, and between them they mix.
   stand = (i, patch) => `mix(1.,1.7*smoothstep(.42,.62,textureLod(tN,W/41.+vec2(${f((i * 0.37) % 1)},${f((i * 0.61) % 1)}),0.).x*.7+m2.y*.3),${f(patch)})`; // prettier-ignore
 // want: a line of shader that sets want for all of them; more: { name: a line that says more of one }. per: how many to four metres square.
-// near: [until where they have their shape, and where the last one is gone].
-export function beds(make, { kinds, want, more = {}, per = 12, near = [4.5, 7], far = [34, 48], prefix = '', ...o }) {
+// near: [until where they have their shape, and where the last one is gone]; a tall kind may say its own (FLOWERS).
+export function beds(make, { kinds, want, more = {}, per = 12, near = [3, 5], far = [34, 48], prefix = '', ...o }) {
   const all = kinds.map(n => FLOWERS[n]),
     K = kinds.length,
     head = `uniform float uBloom[${NAMES.length}];`,
@@ -303,7 +303,7 @@ export function beds(make, { kinds, want, more = {}, per = 12, near = [4.5, 7], 
       cell: CELL,
       per,
       every: [K, i],
-      reach: [0, 0, ...near],
+      reach: [0, 0, ...(F.near ?? near)],
       size,
       tell: 0.8,
       also: head,
@@ -325,7 +325,7 @@ export function beds(make, { kinds, want, more = {}, per = 12, near = [4.5, 7], 
     uniforms: { uBloom },
     grows: `${want}{int q=k%${K};${kinds.map((n, i) => `${i ? 'else ' : ''}if(q==${i}){${says(n, i)}}`).join('')}}`,
     // where its heads are, and how wide: written over what the shape says
-    bend: `{float wide=${pick(all, F => F.far)}*(1.+.02*d),deep=max(wide*.7,${pick(all, F => F.deep ?? 0)}),many=${pick(all, F => F.heads)};p.xz=p.xz/max(s,.001)*(.05+.16*tall);float e=uv.y;vec2 side=vec2(-rel.y,rel.x)/max(d,.1);if(uv.x>=many)p*=0.;else{p.xz+=side*cos(e*1.5708)*wide*.55;p.y+=(sin(e*1.5708)-.8)*deep*.5;}}`, // prettier-ignore
+    bend: `{float wide=${pick(all, F => F.far)}*(1.+.02*d),deep=max(wide*.7,${pick(all, F => F.deep ?? 0)}),many=${pick(all, F => F.heads)};p.xz=p.xz/max(s,.001)*(.05+.16*tall);float e=uv.y;vec2 side=vec2(-rel.y,rel.x)/max(d,.1);if(uv.x>=many||d<${pick(all, F => (F.near ? F.near[0] + 0.5 : 0))})p*=0.;else{p.xz+=side*cos(e*1.5708)*wide*.55;p.y+=(sin(e*1.5708)-.8)*deep*.5;}}`, // prettier-ignore
     petal: `alb=${pick(all, F => rgb(F.petal[1].map(v => v * (F.deep > 0.2 ? 0.42 : 0.85))), 'vC.x')};`, // prettier-ignore
   });
   // One that is not in flower costs nothing.

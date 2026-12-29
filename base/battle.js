@@ -417,7 +417,8 @@ export class Battle {
       wet: this.wet,
       r: this.r,
       what: (n, part, by) => {
-        q.health -= n;
+        // people do not step on somebody who moves and cries out if they can help it: most of those who lie there are only bruised by it
+        q.health -= hurt ? n * 0.15 : n;
         this.onTrod?.(q, n, part, by);
         if (q.health > 0.02) return;
         q.trampled = true; // that, and not iron, was the end of them

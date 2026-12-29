@@ -659,6 +659,7 @@ export class Within {
           i = n.parts.findIndex(o => holds(o.plan.room.pts, x, z));
         if (i >= 0 && i !== n.part) {
           n.part = i;
+          n.shine = null;
           this.#seen();
         }
       }
@@ -697,7 +698,13 @@ export class Within {
       win = wins[0],
       by = (n.h.open ? 0.7 : n.part ? 0 : n.open) * 2.2 + 0.9 * min(3, wins.length),
       m = (n.part ? !win : n.open > 0.3 || !win) ? here.door : win;
-    n.shine ??= { hall: { c: [n.mid[0], room.high / 2, n.mid[1]], h: [n.half[0] * 0.98, room.high / 2 + 0.1, n.half[1] * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: this.#lamps(n) }; // prettier-ignore
+    if (!n.shine) {
+      // of a house of several blocks: the one they are in, for between two of them it is open sky
+      const X = here.pts.reduce((v, p) => v + p[0], 0) / here.pts.length,
+        Z = here.pts.reduce((v, p) => v + p[1], 0) / here.pts.length,
+        [x0, z0, x1, z1, high] = (n.part && n.h.hollow?.length && n.h.hollow.find(b => X > b[0] && X < b[2] && Z > b[1] && Z < b[3])) || n.h.hollow?.[0] || [n.mid[0] - n.half[0], n.mid[1] - n.half[1], n.mid[0] + n.half[0], n.mid[1] + n.half[1], room.high]; // prettier-ignore
+      n.shine = { hall: { c: [(x0 + x1) / 2, high / 2, (z0 + z1) / 2], h: [((x1 - x0) / 2) * 0.98, high / 2 + 0.1, ((z1 - z0) / 2) * 0.98], dark: 1, mouth: [0, 1.4, 0] }, lamps: this.#lamps(n) }; // prettier-ignore
+    }
     n.shine.hall.mouth[0] = m.x;
     n.shine.hall.mouth[2] = m.z;
     // Eyes made for the dark outside would see nothing but glare here: by night candles and the fire count for as much less as the picture is brighter.

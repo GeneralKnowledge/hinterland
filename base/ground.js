@@ -53,6 +53,23 @@ export class Clip {
     const s = this.lv[l].s;
     return this.H[l * N * N + (Math.round(z / s) & M) * N + (Math.round(x / s) & M)];
   }
+  // Whether the land itself hides something from the eye: a hill or a mountain stands before all of it. at: { x, y, z } and how wide and how high it is.
+  // Far off the ground is only known roughly, so it is taken to be lower than it seems, and the thing larger.
+  hides(eye, at, wide, tall) {
+    const dx = at.x - eye.x,
+      dz = at.z - eye.z,
+      d = Math.hypot(dx, dz) || 1,
+      top = at.y + tall * 1.1 + 2 - eye.y;
+    return [-1.2, -0.6, 0, 0.6, 1.2].every(k => {
+      const x = dx - (dz / d) * wide * k,
+        z = dz + (dx / d) * wide * k;
+      for (let s = 30; s < d - wide * 1.2; s += Math.max(15, s * 0.04)) {
+        const t = s / d;
+        if (this.h(eye.x + x * t, eye.z + z * t) - eye.y - 3 - 0.012 * s > top * t) return true;
+      }
+      return false;
+    });
+  }
   // What the ground is like at one of its points, as the plants' shader sees it (coverV): [how thick the wood, how wet, how stony, how level].
   ground(l, x, z, to) {
     const { H, RK } = this,

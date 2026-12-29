@@ -123,10 +123,10 @@
       return { long: 1.1, size: 3.6, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
     }
     // twelve who stand about, talk and so on, or do the same work or strike the same blow
-    if (SPELLS.includes(n) || BLOWS.includes(n) || n === 'chop-tree' || n === 'hammering') {
+    if (kind === 'does' || SPELLS.includes(n) || BLOWS.includes(n) || n === 'chop-tree' || n === 'hammering') {
       let clock = 0;
       const blow = BLOWS.includes(n);
-      list = Array.from({ length: 12 }, (_, i) => man(60 + i, { x: ((i % 6) - 2.5) * 1.05, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, act: blow ? 'idle-a' : n, gear: blow && n !== 'punch-cross' ? 4 : -1 })); // prettier-ignore
+      list = Array.from({ length: 12 }, (_, i) => man(60 + i, { x: ((i % 6) - 2.5) * 1.05, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, act: blow ? 'idle-a' : kind === 'does' ? n.slice(5) : n, down: /^death/.test(n.slice(5)), dead: /^death/.test(n.slice(5)), seat: /sitting|drink|sup|whittle/.test(n) ? 'bench' : undefined, gear: blow && n !== 'punch-cross' ? 4 : -1 })); // prettier-ignore
       tick = dt => {
         clock += dt;
         if (blow) for (const m of list) if (clock > 1 && !m.blow) m.blow = { name: n, lands: 0.5 };
@@ -178,7 +178,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),

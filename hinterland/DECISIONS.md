@@ -245,9 +245,19 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Nobody who is hurt is left on the road** (Reuben, 29 December 2026). A little more than half of those who go down there are alive. Whoever has won puts them on the cart, two at the most, or
   carries them between two at 1.23 m/s, where a walk is 1.32. Whoever had to run comes back when the others have gone. Whoever has nobody is found by the next who come by, or fetched by two out of the
   nearest town, once they are missed, five hours later. They are nursed there for days and may still die. Robbers mostly lie where they fell: hardly anybody looks for them.
-- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. In 36 battles one in seven of the fallen was brought out alive, equally on both sides.
+- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. They never go before their own front row or between the two walls (Reuben, 15:14).
+- **Those in the rows hand the fallen back themselves**, one hand each and without leaving their place, and only while there is a gap: whoever leans out with swords over him ends up worse off (Reuben, 15:19). Somebody very bold
+  does it anyway, twice in eight battles. The hand he uses is the one with the weapon, which is not drawn meanwhile. In eight battles 60 of 70 came through the rows and about one in five of the fallen was brought out.
+- **Bystanders who step in use their fists**, unless whoever is playing has a weapon out. From the third on they hang on to the arms; that is thrown off by striking, not waited out.
+- **Whoever runs away runs somewhere.** To a door, by the streets, never past whoever they flee from; they lean against it, and it takes more shoves the more they are and the longer they had. Then some jump from the window above or
+  let themselves down by the hands, and from high up some land badly, which their leg remembers. The nimble climb a low roof or a wall if that is nearer. Guards do not hide.
 - **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
 - **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.
+- **Nobody is made a hero.** A medal, a name and a command come of having been in front when it went well, or of what was left there; whether a ruler thinks of it depends on the ruler. A commander from the ranks leads a war in person,
+  and can fall in it. In three worlds one or two rose that far in twelve years; a world at peace has hardly any medals.
+- **Work hurts people seldom, and nobody is meant for it.** A miller about once in seven years, a farmer or somebody of a street far less. Whoever it has happened to warns the next, and it happens to them less often.
+- **A miracle is one throw, once, for somebody everybody has given up**, and better hands throw better: at most three in ten, and none with a torn shirt. It is told as a miracle because nobody could have known.
+- **What the family binds still has to be looked at.** It used to count as seen to, so that nobody outside a street ever sent for a barber.
 
 ## Thieves (29 December 2026)
 
@@ -312,6 +322,9 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
 - **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they
   work with, not only in how steady they are: most with a pen, some with charcoal, some with a brush and water; what is bought off a tray is often a woodcut.
+- **One sees how well somebody can draw** (Reuben, 29 December, 16:25 and 16:26). Where a child lives, drawings lie on the floor: their own family with the hats and beards they have, their own beasts, what happened to them,
+  and nobody under four can be asked what it is. Most grown people draw plainly; one in six of those who draw is gifted, and masters are paid by houses that have a little over: a fine pen, crossed lines, shade on the face,
+  in a frame. Above that there is only oil, for rulers and the rich.
 - **Rulers and rich houses have themselves painted** (Reuben, 13:38): in their best, in a chair of state or beside it, with the family, velvet and a land behind them. It is the real person with the real clothes of that court; those who ruled
   before hang there too. Nobody is a painter by trade yet, that waits.
 - **How a house shows what it has follows from one number**, `who.pomp`, from the court's own fashion or from means. A modest court has less of all of it. Tapestries, chandeliers, plate and beds of state stand only where it is high.

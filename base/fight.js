@@ -167,6 +167,17 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       }
       this.held = h;
     };
+    // several of them have them by the arms (piles.js)
+    people.onPiled = p => {
+      if (p && !this.piled) {
+        shake(0.5, 120);
+        this.aims = null;
+        this.again = null;
+        if (!this.warned) this.hint?.('They have you by the arms. Strike to throw them off.', 3); // said once
+        this.warned = true;
+      }
+      this.piled = p;
+    };
     people.onSeized = (...a) => {
       shake(0.8, 200);
       this.held = null;
@@ -306,7 +317,15 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   strike(at) {
     const { arm } = this;
     if (this.st.out || this.rolls || this.dive) return;
-    if (arm.shot && !at && !(arm.shot.throws && this.#close())) return this.#draw();
+    if (!at && this.piled) {
+      if (this.wrung > 0) return;
+      this.wrung = 0.28;
+      this.piled.wrench();
+      shake(0.35, 90);
+      this.one.feel?.({ part: 'chest', side: Math.random() < 0.5 ? -1 : 1 }, Math.sin(this.one.yaw + 1.6), Math.cos(this.one.yaw + 1.6), 0.5); // prettier-ignore
+      this.sound.swish?.();
+      return;
+    }
     if (!at && this.#gripped) {
       // what they would strike with is in somebody else's hand
       this.held.wrench();
@@ -314,6 +333,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       this.sound.swish?.();
       return;
     }
+    if (arm.shot && !at && !(arm.shot.throws && this.#close())) return this.#draw();
     if (this.reel > 0) return void (this.again = { at }); // still finding their feet
     if (!at && this.t >= this.time && this.#tackle()) return;
     if (this.t < this.time) {
@@ -832,6 +852,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     return (
       !!this.guards &&
       !this.held &&
+      !this.piled &&
       (!this.arm.shot || this.arm.shot.throws) &&
       !this.aims &&
       !this.st.out &&
@@ -854,7 +875,12 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   // They are pulled about by whoever hangs on it.
   #hauled(dt) {
-    const { held, one, st } = this;
+    const { held, one, st, piled } = this;
+    this.wrung = (this.wrung ?? 0) - dt;
+    if (piled) {
+      if (st.out) this.piled = null;
+      else one.shove = [0, 1].map(i => (one.shove?.[i] ?? 0) + piled.v[i] * Math.min(1, dt * 7));
+    }
     if (!held) return;
     if (st.out) return void (this.held = null);
     const k = Math.min(1, dt * 7);
@@ -1162,7 +1188,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     one.wary = this.people.hunted > 0 || wards;
     one.armed = !!st.sword && !(this.worn.t < 1);
     one.stance = arm.wary;
-    one.slow = wards || aims || this.reel > 0 || this.burden >= 1;
+    one.slow = !!this.piled || wards || aims || this.reel > 0 || this.burden >= 1;
     Object.assign((one.grip ??= {}), {
       guard: this.shut * (1 - 0.35 * this.jolt),
       shield: this.shielded,

@@ -536,7 +536,8 @@ export class Battle {
     // brawl.js counts for those it moves
     if (!m.near) m.t += dt;
     for (const k of m.near ? [] : ['shy', 'stung', 'open']) if (m[k] > 0) m[k] -= dt;
-    if (m.aid) {
+    // whoever fetches the wounded, or hands them back through the rows, strikes at nobody
+    if (m.aid || m.pulls) {
       m.foe = null;
       return;
     }
@@ -721,6 +722,11 @@ export class Battle {
     out[0] = out[1] = 0;
     out[2] = m.yaw;
     out[3] = 6;
+    if (m.pulls) {
+      // he stays where he is, and leans
+      out[2] = m.pulls.yaw;
+      return out;
+    }
     if (m.aid && !m.takes) {
       const [x, z, yaw] = this.relief.wants(m);
       out[0] = x;

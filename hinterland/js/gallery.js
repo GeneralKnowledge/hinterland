@@ -9,7 +9,7 @@
 import { Studio } from 'base/studio.js';
 import { Drawn, WAYS } from 'base/drawn.js';
 import * as THREE from 'base/vendor/three.module.min.js';
-import { frameOf } from 'base/homely.js';
+import { frameOf, scrapOf } from 'base/homely.js';
 import { paintingOf, tapestryOf } from 'base/regal.js';
 import { weave } from 'base/tapestry.js';
 import { unpack, ink } from 'base/pen.js';
@@ -36,13 +36,19 @@ const { floor, max, min } = Math,
   // what they are at, as base/uses.js has it
   WORK = { knit: 'knit', sew: 'sew', carve: 'whittle', mend: 'mend', spin: 'spin', doze: 'sitting-idle', sup: 'sup', drink: 'drink' }; // prettier-ignore
 // How somebody draws: heavy or light, sure or not, how much they shade; most with a pen, some with charcoal out of the hearth, a few with a brush and water. What nobody here has
-// drawn was bought off a tray, and half of that is cut in wood.
+// drawn was bought off a tray, and half of that is cut in wood. One in six of those who draw has it in them: a fine pen, and shade that goes round things. Those who live by it (a
+// key that begins with 'master') all have.
+export const gifted = key =>
+  /^master/.test(key ?? '') || (!/^passing/.test(key ?? '') && hash(num(key), 8, 3021) < 0.17);
 export const handOf = key => {
   const n = num(key),
     u = i => hash(n, i, 3021);
+  if (gifted(key)) return { way: WAYS.fine, k: 1 + (n % 89), press: 0.88 + 0.2 * u(1), shake: 0.16 + 0.2 * u(2), hatch: 0.85 + 0.35 * u(3), wash: 0, bare: 0.8 + 0.8 * u(6), detail: 0.8 }; // prettier-ignore
   const way = key?.startsWith?.('passing') ? (u(7) < 0.5 ? WAYS.wood : u(7) < 0.8 ? WAYS.pen : WAYS.wash) : u(7) < 0.58 ? WAYS.pen : u(7) < 0.83 ? WAYS.coal : WAYS.wash; // prettier-ignore
   return { way, k: 1 + (n % 89), press: 0.78 + 0.4 * u(1), shake: 0.5 + 1.5 * u(2) * u(2), hatch: 0.55 + 0.75 * u(3), wash: u(4) < 0.4 && way !== WAYS.wash ? 0 : 0.9 * u(5), bare: 0.7 + 1.1 * u(6) }; // prettier-ignore
 };
+// what household.js puts there for something of `shown` to be laid on
+export const ONWALL = ['picture', 'painting', 'tapestry', 'pinned', 'scrap'];
 export class Gallery {
   constructor(g) {
     this.g = g;
@@ -82,9 +88,9 @@ export class Gallery {
   }
   posed = o => !!o.b && (o.kind === 'portrait' || o.kind === 'home');
   // What stands before whoever draws, or null: { px, wide, high }
-  #plate(o, wide) {
+  #plate(o, wide, key) {
     if (!this.posed(o) || !this.g.stage?.renderer || this.g.stage.deep) return null;
-    const p = this.#tools.studio.take({ kind: o.kind === 'home' ? 'home' : 'face', k: o.k, who: [o.b], does: WORK[o.f?.does] ?? 'sitting-idle', room: o.room, wide, face: o.f && { k: o.f.face, age: o.f.age, she: o.f.she } }); // prettier-ignore
+    const p = this.#tools.studio.take({ kind: o.kind === 'home' ? 'home' : 'face', k: o.k, who: [o.b], does: WORK[o.f?.does] ?? 'sitting-idle', room: o.room, wide, face: o.f && { k: o.f.face, age: o.f.age, she: o.f.she, fine: +gifted(key) } }); // prettier-ignore
     this.pen.close();
     return p;
   }
@@ -116,8 +122,16 @@ export class Gallery {
     }
     if (o.m) return this.#keep(this.sheets, id, paper(this.g.papermaps.drawn(o.m), 1000, undefined, o.k), KEPT); // prettier-ignore
     if (o.view) return this.#keep(this.sheets, id, this.#fetched(o, key), KEPT);
-    const p = this.#plate(o, 820);
-    return p && this.#keep(this.sheets, id, this.pen.sheet(p, { wide: 1000, hand: handOf(key) }), KEPT);
+    const p = this.#plate(o, gifted(key) ? 1000 : 820, key);
+    return (
+      p &&
+      this.#keep(
+        this.sheets,
+        id,
+        this.pen.sheet(p, { wide: gifted(key) ? 1150 : 1000, hand: handOf(key) }),
+        KEPT,
+      )
+    );
   }
   // One beast, as it stands there just now: another k, another beast. Its skin may still have to be made, a little at a time.
   async #beast(name, k, wide, bare = false) {
@@ -206,7 +220,7 @@ export class Gallery {
         ink(c.getContext('2d'), d, { x: 10, y: 10, w: c.width - 20, h: c.height - 20 });
         return c;
       },
-      wide = { wide: WIDE, hand: mine ? undefined : handOf(key) };
+      wide = { wide: !mine && gifted(key) ? GREAT : WIDE, hand: mine ? undefined : handOf(key) };
     if (mine) {
       const pic = this.g.journal.picture(mine);
       return pic?.then ? pic.then(q => (q ? this.#white(q) : plain(mine.d))) : pic ? this.#white(pic) : plain(this.g.journal.sheet(mine)); // prettier-ignore
@@ -214,11 +228,14 @@ export class Gallery {
     if (o.bs || o.beasts) return this.#great(o, key, GREAT) ?? null;
     if (o.m) return this.#white(paper(this.g.papermaps.drawn(o.m), 900, undefined, o.k));
     if (o.view) return this.#fetched(o, key, wide).then(c => this.#white(c));
-    const p = this.#plate(o, 620);
-    return p ? this.#white(this.pen.sheet(p, wide)) : plain(this.g.artists.of(o, key));
+    const p = this.#plate(o, gifted(key) ? GREAT : 620, key);
+    if (p) return this.#white(this.pen.sheet(p, wide));
+    const d = this.g.artists.of(o, key);
+    // charcoal, that one sees from above
+    return plain(o.kind === 'child' ? { ...d, lines: d.lines.map(l => ({ ...l, w: 1.7 * l.w })) } : d);
   }
-  #sized(a) {
-    const c = Object.assign(document.createElement('canvas'), { width: WIDE, height: Math.round(WIDE * a) }),
+  #sized(a, wide = WIDE) {
+    const c = Object.assign(document.createElement('canvas'), { width: wide, height: Math.round(wide * a) }),
       q = c.getContext('2d', { willReadFrequently: true });
     q.fillStyle = '#fff';
     q.fillRect(0, 0, c.width, c.height);
@@ -226,7 +243,7 @@ export class Gallery {
   }
   // Only what is on the paper, for the paper on the wall is there already, in whatever light falls on it.
   #white(from) {
-    const c = this.#sized(from.height / from.width),
+    const c = this.#sized(from.height / from.width, max(WIDE, min(from.width, GREAT))),
       q = c.getContext('2d');
     q.drawImage(from, 0, 0, c.width, c.height);
     const im = q.getImageData(0, 0, c.width, c.height),
@@ -254,7 +271,7 @@ export class Gallery {
     this.up ??= { now, l: [], done: new Set() };
     for (const part of now.parts)
       for (const p of part.solids ? part.plan.items : []) {
-        if (!['picture', 'painting', 'tapestry'].includes(p.kind) || this.up.done.has(p)) continue;
+        if (!ONWALL.includes(p.kind) || p.n === undefined || this.up.done.has(p)) continue;
         const id = this.#name(shown[p.n]),
           c = this.small.get(id);
         if (!c) {
@@ -276,7 +293,8 @@ export class Gallery {
 // at: where homely.js puts the paper, in the frame of the thing itself
 function film(c, p, rich) {
   // a drawing is held by a peg, and never quite straight; a painting stands out from the wall by the depth of its frame
-  const big = p.kind !== 'picture',
+  const big = p.kind === 'painting' || p.kind === 'tapestry',
+    flat = p.kind === 'scrap',
     {
       W,
       H,
@@ -284,11 +302,18 @@ function film(c, p, rich) {
       lean = 0,
     } = big
       ? (p.kind === 'painting' ? paintingOf : tapestryOf)(p.k, p.a, p.room)
-      : frameOf(p.k, c.height / c.width, rich),
+      : flat || p.kind === 'pinned'
+        ? scrapOf(p.k)
+        : frameOf(p.k, c.height / c.width, rich),
     [s, k] = [Math.sin(lean), Math.cos(lean)],
     [sy, cy] = [Math.sin(p.yaw), Math.cos(p.yaw)],
     // seen from the room, left is where x is greater
     P = [[1, 0], [-1, 0], [-1, -1], [1, -1]].flatMap(([a, b]) => {
+      if (flat) {
+        // on the floor, with its upper edge away from whoever drew it
+        const [x, z] = [(a * W) / 2, (b + 0.5) * H];
+        return [p.x + x * cy + z * sy, (p.y ?? 0) + 0.0155, p.z - x * sy + z * cy];
+      }
       const u = (a * W) / 2,
         v = b * H,
         x = u * k - v * s,

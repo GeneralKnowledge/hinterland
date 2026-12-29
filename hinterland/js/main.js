@@ -30,7 +30,7 @@ import { cities } from './cities.js';
 import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
-import { ground as cover } from './shade.js';
+import { ground as cover, FOOT } from './shade.js';
 import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
@@ -80,6 +80,7 @@ import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
+import { hiding } from './hiding.js';
 import { Snow } from './snow.js';
 import { Ice } from './ice.js';
 import { Haulage } from './haulage.js';
@@ -166,6 +167,7 @@ const stage = new Stage(document.getElementById('view'), {
     land: cover,
     tall: 1500,
     torch: true,
+    foot: FOOT,
     dust: [0.5, 0.55, 0.58],
     haze: 0.009,
     gain: 1.8,
@@ -328,6 +330,7 @@ join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, { indoors: indoors(g) }); // the houses one can go into
 join(g, walking(g));
+hiding(g); // where people run to
 join(g, taking(g));
 join(g, frame(g));
 join(g, hearing(g));

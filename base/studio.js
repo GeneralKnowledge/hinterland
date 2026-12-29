@@ -24,6 +24,7 @@ import { stateroom } from './stateroom.js';
 import { Likeness, headOf, upright } from './likeness.js';
 import { Bodies, KINDS } from './bodies.js';
 import { hash } from './random.js';
+import { KIT } from './clothes.js';
 
 const { sin, cos, tan, atan2, hypot, min, PI, floor } = Math,
   FEW = 4;
@@ -95,7 +96,7 @@ export class Studio {
       }
       this.crowd.settle();
       // in state everybody gets a face of their own
-      const faces = face ? [[list[0], face]] : kind === 'state' ? list.map(o => [o, { k: o.id, age: o.age ?? 40, she: !!o.she }]) : []; // prettier-ignore
+      const faces = face ? [[list[0], { lit: -set.side, ...face }]] : kind === 'state' ? list.map(o => [o, { k: o.id, age: o.age ?? 40, she: !!o.she }]) : []; // prettier-ignore
       like = faces
         .map(([o, f]) => (this.like ??= new Likeness()).on(this.crowd, o.id, f, eye, o.tall))
         .filter(Boolean);
@@ -226,7 +227,7 @@ export class Studio {
       from = side * (0.12 + 0.55 * q(2)),
       tall = o.tall ?? 1,
       h = 1.6 * tall,
-      far = (0.92 + 0.35 * q(3)) * (0.35 + 0.65 * tall);
+      far = (0.92 + 0.35 * q(3)) * (0.35 + 0.65 * tall) * (o.fit?.[0] & KIT.straw ? 1.4 : 1); // the whole of the hat, too
     return {
       folk: [{ ...o, x: 0, y: 0, z: 0, yaw: PI, act: q(4) < 0.4 ? 'idle-subtle' : undefined }],
       at: [sin(from) * far, h + 0.05 - 0.12 * q(5), cos(from) * far],

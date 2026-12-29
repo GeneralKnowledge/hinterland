@@ -591,6 +591,7 @@ export class People {
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
+    for (let i = list.length; i--;) if (list[i].unseen) list.splice(i, 1); // behind a door (refuge.js)
     for (const l of this.lying)
       if (l.ends) {
         const { x, z, done } = l.ends.update(dt);

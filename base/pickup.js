@@ -122,7 +122,7 @@ export function holds(l, o) {
 // Whoever lies on it goes with it. on: a litter, or a cart ({ x, y, z, yaw }) with slot; flip: the head to the front.
 export const lying = (on, slot = 0, flip = false) =>
   slot
-    ? { x: on.x + cos(on.yaw) * slot * 0.21 - sin(on.yaw) * 0.06, y: on.y + BED, z: on.z - sin(on.yaw) * slot * 0.21 - cos(on.yaw) * 0.06, yaw: on.yaw + (flip ? PI : 0) } // prettier-ignore
+    ? { x: on.x + cos(on.yaw) * slot * 0.32 - sin(on.yaw) * 0.06, y: on.y + BED, z: on.z - sin(on.yaw) * slot * 0.32 - cos(on.yaw) * 0.06, yaw: on.yaw + (flip ? PI : 0) } // prettier-ignore
     : { x: on.x, y: on.y - SAG, z: on.z, yaw: on.yaw };
 
 export class Pickup {

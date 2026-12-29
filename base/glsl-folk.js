@@ -2,6 +2,7 @@
 import { SNOW } from './snow.js';
 import { COMMON, FRAG, SIGNS, RANK } from './glsl.js';
 import { BENT } from './rig.js';
+import { EARTH } from './street-ground.js';
 import { goreV, goreF } from './glsl-gore.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
@@ -154,6 +155,10 @@ float signOf(vec2 p,float k){ // what each people paints on its cloth
 float figure(vec2 p){p.x+=.5*mod(floor(p.y),2.);p=fract(p)-.5;p.x=abs(p.x);float w=.5*cos(p.y*3.1416),net=abs(p.x-w*.98)-.026,a=length(p*vec2(1.5,1.)-vec2(0.,-.02)),fruit=max(a-.20,.045-abs(a-.135)),leaf=max(length(p-vec2(.12,-.13))-.17,.13-length(p-vec2(.03,-.21))),stem=max(p.x-.014,abs(p.y+.29)-.10),tip=max(p.x*1.6+abs(p.y-.29)-.085,-9.);return min(min(net,fruit),min(leaf,min(stem,tip)));}
 vec3 stencil(vec3 c,vec2 uv,float near,float n){float w=.012+fwidth(uv.x)*3.,k=1.-smoothstep(-w,w,figure(uv/vec2(.34,.46)));vec3 to=dot(c,vec3(.33))>.33?c*vec3(.70,.50,.42):mix(c,vec3(.62,.46,.20),.62);c=mix(c,to,k*(.45+.5*near)*smoothstep(.20,.42,n));return c;}
 vec3 brocade(vec3 c,vec2 uv,vec3 V,vec3 n,float near,float g){float w=.012+fwidth(uv.x)*3.,k=(1.-smoothstep(-w,w,figure(uv/vec2(.30,.40))))*(.35+.65*near);float sh=pow(sat(dot(V,n)),2.);return mix(c*(.80+.35*sh),mix(c*1.7+.02,vec3(.60,.40,.13),.72)*(.62+.6*sh)*(.8+.4*g),k);}
+#endif
+#ifdef HEAPS
+//#foot
+${EARTH}
 #endif
 void main(){
   #ifdef CUT
@@ -329,6 +334,9 @@ void main(){
   #endif
   #ifndef COATS
   #ifndef WITHIN
+  #ifdef HEAPS
+  if(d<90.&&uv.y<2.6&&abs(g.y)<.5&&in1<=0.&&(id<4.5||id>5.5&&id<9.5))heaped(vP.xz,vP.y+uCam.y-groundAt(vP.xz,int(lodAt(vP.xz))),d,g,vF.z,vF.w,alb,bump,n,foot);
+  #endif
   if(uSnow.w>0.){ // what falls on roofs, walls and stones, and what the wind heaps against their feet, higher in one place than in the next
     float s=snowOn(vP.xz,vP.y+uCam.y,g.y)*(1.-in1),up=vP.y+uCam.y;vec2 sl;if(s>0.){alb=mix(alb,snowSkin(vP.xz+vP.y,d,sl)*1.35,s);bump=mix(bump,sl*.5,s);soft=mix(soft,0.,s);}
     if(d<150.&&abs(g.y)<.5&&in1<=0.){float h=up-groundAt(vP.xz,int(lodAt(vP.xz)));if(h<.7){vec2 w=uCamMod+vP.xz;

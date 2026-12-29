@@ -389,7 +389,7 @@ export function picture(b, k, d, rich = 0) {
   const slab = (x0, x1, lo, hi, z0, z1, o) =>
     b.hex([at(x0, lo, z0), at(x1, lo, z0), at(x1, lo, z1), at(x0, lo, z1), at(x0, hi, z0), at(x1, hi, z0), at(x1, hi, z1), at(x0, hi, z1)], { ...no, seed: k, ...o }); // prettier-ignore
   slab(-W / 2, W / 2, y1 - H, y1, -0.007, -0.003, { mat: DAUB });
-  if (rich > 0.5) {
+  if (rich > 0.5 || d.framed) {
     const e = 0.022;
     for (const x of [-1, 1])
       slab((x * W) / 2 - e / 2, (x * W) / 2 + e / 2, y1 - H - e / 2, y1 + e / 2, -0.02, -0.002, w);
@@ -415,6 +415,23 @@ export function picture(b, k, d, rich = 0) {
       b.flat(up < 0 ? P : P.reverse(), { mat: BURNT });
     }
   }
+}
+// What a child has drawn on: the pale side of birch bark, or paper that somebody has finished with. It lies on the floor (up: null), or is held to the wall by a splinter as high
+// as they reach. As with picture() the drawing itself is laid over it: scrapOf says where.
+export const scrapOf = k => {
+  const W = 0.25 + 0.09 * q(k, 1);
+  return { W, H: 0.74 * W, y1: 0.86 + 0.14 * q(k, 2), lean: 0.22 * off(k, 3, 1), top: 0.0145 };
+};
+export function scrap(b, k, up = false) {
+  const { W, H, y1, lean, top } = scrapOf(k),
+    bark = { ...C, seed: k };
+  if (up) {
+    b.block(0, y1 - H, -0.005, W, H, 0.004, { ...bark, roll: -lean });
+    return stick(b, [0, y1 - 0.02, 0], [0, y1 - 0.016, -0.03], 0.005, w);
+  }
+  b.block(0, top - 0.004, 0, W, 0.0035, H, bark);
+  // the burnt stick, where it was dropped
+  if (q(k, 5) < 0.45) { const [x, z] = [W * (0.62 + 0.2 * q(k, 6)), H * off(k, 7, 0.8)]; stick(b, [x, 0.008, z], [x + 0.03, 0.008, z + 0.06], 0.006, { mat: BURNT, ...no }); } // prettier-ignore
 }
 export const TREASURES = {
   shell(b, k) {

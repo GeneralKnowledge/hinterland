@@ -14,9 +14,18 @@ const change = (s, ...p) => {
   return s;
 };
 // The streets of the cities, as their plan and their money made them (paving.js, base/street-ground.js). The first city lies in the dry land: there it is dust, no mud.
-const PAVED = /* glsl */ `
+const PLAN = /* glsl */ `
 uniform vec2 uPave[2]; // the middles of the cities, as seen from the eye
-uniform sampler2D tPave;
+uniform sampler2D tPave;`;
+// The same for whatever is built there: what lies against its foot.
+export const FOOT = /* glsl */ `${PLAN}
+vec4 underfoot(vec2 rel){
+  for(int i=0;i<2;i++){vec2 q=rel-uPave[i];if(max(abs(q.x),abs(q.y))>350.)continue;
+    vec4 m=texture2D(tPave,vec2(q.x/${SIDE}.+.5,(q.y/${SIDE}.+.5+float(i))*.5));if(m.x+m.y<.02)continue;
+    return vec4(smoothstep(.34,.60,m.y+(texture2D(tN,(uCamMod+rel)/4.).y-.5)*.20),m.z,m.w*smoothstep(.36,.50,m.x),i>0?0.:1.);}
+  return vec4(-1.);
+}`;
+const PAVED = /* glsl */ `${PLAN}
 ${STREET}
 float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover,inout float pool){
   for(int i=0;i<2;i++){vec2 q=rel-uPave[i];if(max(abs(q.x),abs(q.y))>350.)continue;

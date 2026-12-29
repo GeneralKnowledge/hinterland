@@ -13,6 +13,8 @@ import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
 import { BOUTS } from '../arena.js';
+import { choices } from '../lines.js';
+import { Leaf } from 'base/leaf.js';
 import { Friends } from '../friends.js';
 import { PRESETS } from 'base/quality.js';
 import { VERSION, sound as sane } from './state.js';
@@ -126,6 +128,13 @@ export function menu(g) {
     };
   const page = name => () => shell.aside(g[name]),
     book = vellum();
+  // Two lines against each other: how, and what came of it the last time.
+  const setup = new Leaf({
+    title: 'Two lines',
+    onShut: () => shell.play(),
+    lines: () =>
+      choices(g.arena.lines, () => shell.blink(() => (shell.play(), g.arena.start('lines'))), g.arena.tale),
+  });
   let shelf = null; // the books of legends, for the world there is
   const shell = new Shell({
     id: 'hinterland-1',
@@ -138,7 +147,7 @@ export function menu(g) {
     touchHow:
       'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
     padHow:
-      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies. On the map the right stick moves the land, and what is in the ring is chosen.',
+      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks, the right one pushes whoever is in your way. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies. On the map the right stick moves the land, and what is in the ring is chosen.',
     pad: {
       hurry: [6],
       toggle: 10,
@@ -153,7 +162,7 @@ export function menu(g) {
       },
     },
     keysHow:
-      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. X changes weapons and I shows what you have. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
+      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
       look.since = 0;
       st.yaw -= dx;
@@ -221,9 +230,18 @@ export function menu(g) {
         icon: 'sword',
         key: 'KeyX',
         round: true,
-        pad: [5],
         hidden: true,
         press: () => g.life.aboard || g.swap(),
+      },
+      {
+        id: 'push',
+        label: 'Push',
+        icon: 'hands',
+        key: 'KeyC',
+        round: true,
+        pad: [5],
+        hidden: true,
+        press: () => g.life.aboard || g.flight.on || fight.push(),
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
@@ -233,9 +251,9 @@ export function menu(g) {
       {
         label: 'Try the fighting',
         buttons: [
-          ...Object.entries(BOUTS).map(([k, { name }]) => [
+          ...Object.entries(BOUTS).map(([k, { name, lines }]) => [
             name,
-            () => shell.blink(() => g.arena.start(k)),
+            () => (lines ? (shell.aside(setup), 'stay') : shell.blink(() => g.arena.start(k))),
             () => g.arena.bout === k,
           ]),
           ['That is enough', () => g.arena.on && shell.blink(() => g.arena.stop())],

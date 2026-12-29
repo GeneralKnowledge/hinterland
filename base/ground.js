@@ -92,14 +92,26 @@ export class Clip {
       t.needsUpdate = true;
     }
   }
-  row(l, iz, x0, x1, T, H, R, o) {
+  // finer: the square inside this one has just been made, for the same moment. Every second point of it is a point of this one too.
+  row(l, iz, x0, x1, T, H, R, o, finer = false) {
     const { sample, out } = this,
       s = this.lv[l].s,
       z = iz * s,
-      r = (iz & M) * N;
+      r = (iz & M) * N,
+      f = finer && s >= 32 === s / 2 >= 32 && this.lv[l - 1], // from 32 on the land is asked for more roughly
+      e = N / 2,
+      had = f && 2 * iz >= f.cz - e && 2 * iz < f.cz + e,
+      p = o - N * N + ((2 * iz) & M) * N;
     far.on = far.eye = s >= 32;
     for (let ix = x0; ix < x1; ix++) {
       const k = r + (ix & M);
+      if (had && 2 * ix >= f.cx - e && 2 * ix < f.cx + e) {
+        const q = p + ((2 * ix) & M);
+        H[o + k] = H[q];
+        R[(o + k) * 2] = R[q * 2];
+        R[(o + k) * 2 + 1] = R[q * 2 + 1];
+        continue;
+      }
       H[o + k] = sample(ix * s, z, T);
       R[(o + k) * 2] = out.rock;
       R[(o + k) * 2 + 1] = out.hue;
@@ -120,10 +132,10 @@ export class Clip {
         A[k * 4 + 3] = half(RK[k * 2 + 1]);
       }
   }
-  fill(l, x0, x1, z0, z1) {
+  fill(l, x0, x1, z0, z1, finer = false) {
     const o = l * N * N,
       T = this.lv[l].T;
-    for (let iz = z0; iz < z1; iz++) this.row(l, iz, x0, x1, T, this.H, this.RK, o);
+    for (let iz = z0; iz < z1; iz++) this.row(l, iz, x0, x1, T, this.H, this.RK, o, finer);
     this.slopes(l, x0 - 1, x1 + 1, z0 - 1, z1 + 1);
     this.touch(l);
   }
@@ -173,8 +185,20 @@ export class Clip {
       if (this.job?.l === l) v.old = true; // what is being made in the background may still have it as it was
     }
   }
+  // Whether everything is there already for somebody who stands at x, z: what is missing at the edges is then made up by update().
+  stands(x, z, T) {
+    return this.lv.every(
+      (v, l) =>
+        l < this.low ||
+        l >= this.top ||
+        (!v.old &&
+          v.T === T &&
+          Math.abs(Math.round(x / v.s) - v.cx) < 90 &&
+          Math.abs(Math.round(z / v.s) - v.cz) < 90),
+    );
+  }
   // Everything at once: used when the walker arrives somewhere new.
-  reset(l, x, z, T) {
+  reset(l, x, z, T, finer = false) {
     const v = this.lv[l],
       h = N / 2;
     v.cx = Math.round(x / v.s);
@@ -183,7 +207,7 @@ export class Clip {
     v.old = false;
     if (this.job?.l === l) this.job = null;
     if (this.#recall(l)) return;
-    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h);
+    this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h, finer);
     this.#keep(l);
   }
   #keep(l) {

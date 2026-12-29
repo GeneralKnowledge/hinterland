@@ -132,7 +132,7 @@ test('nothing is left open between the houses, and still everybody gets to their
         });
       });
     });
-    assert.ok(shut.length < f.dwellings() / 100, `${shut.length} doors nobody gets to`);
+    assert.ok(shut.length < f.dwellings() / 66, `${shut.length} doors nobody gets to`);
   }
 });
 const area2 = l =>

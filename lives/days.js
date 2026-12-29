@@ -64,7 +64,9 @@ const FEASTED = [
   'keptword',
   'stinted',
 ];
-const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
+// What somebody holds against somebody, and what of it goes before whoever judges.
+export const REPORT = ['theft', 'squeezed', 'waived', 'hushed'];
+export const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
 
 export class Lives {
   // book: a world that is open. Without `rest.lives` in it, sixty are chosen and given what they need to begin.
@@ -1172,7 +1174,7 @@ export class Lives {
       key = p + ' ' + this.root(k.of),
       ways = [
         ['forgive', 0.45 * t.kind + 0.6 * f + 0.1 + 0.15 * this.feasts.glad(b.place(p))],
-        ['report', judge && judge !== who && judge !== p && ['theft', 'squeezed', 'waived', 'hushed'].includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - 0.1 : -1], // prettier-ignore
+        ['report', judge && judge !== who && judge !== p && REPORT.includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - 0.1 : -1], // prettier-ignore
         ['confront', 0.5 * t.bold + 0.15 * t.open + 0.15 * k.sure - 0.1],
         ['hush', who !== rest.you && !this.victim(d)?.includes?.(p) && !Object.keys(rest.tried ?? {}).some(x => x.startsWith(this.root(k.of) + ' ')) && this.has(this.home(who) ?? this.home(p), 'coin') > 30 && d.kind !== 'slighted' ? 0.65 * t.greedy + 0.3 * t.bold - 0.55 * t.dutiful - 0.4 * f - 0.05 : -1], // prettier-ignore
         ['back', d.kind !== 'waived' && this.home(who) && b.place(who) === b.place(p) ? 0.5 * t.bold + 0.35 * t.greedy - 0.6 * t.dutiful - 0.5 * f - 0.15 : -1], // prettier-ignore

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { run } from '../../lives/tools/dealings.mjs';
 import { Dealings } from '../../lives/dealings.js';
+import { Slots } from '../../lives/slots.js';
 import { Lives } from '../../lives/days.js';
 import { Book } from '../../record/book.js';
 import { check } from '../../record/form.js';
@@ -53,4 +54,35 @@ test('somebody missing: the search follows what is believed, and the books still
     }
   }
   assert(searched > 2 && wrong > 0);
+});
+test('open places: what was taken decides how it goes on, the truth may come out, and the books still add up', () => {
+  const what = new Set(),
+    n = {};
+  for (const seed of [1, 14, 19, 20]) {
+    const { L } = run(seed, 2, [], false, false, 0, []),
+      { b } = L,
+      s = L.rest.sums;
+    assert.deepEqual(check(b.w), []);
+    assert.equal(L.coin(), L.rest.coin);
+    assert.equal(L.food(), s.begun + s.grown + s.given - s.eaten);
+    for (const e of b.w.events) {
+      n[e.kind] = (n[e.kind] ?? 0) + 1;
+      if (e.kind === 'theft' && e.day > 0) what.add(e.what);
+      if (e.kind === 'affair')
+        for (const p of [e.by, ...e.who]) assert(e.day / 96 - b.get(p).born / 96 >= 18);
+      if (e.kind === 'tookblame' && b.get(e.why[0]).kind === 'affair') assert((e.day - b.get(e.by).born) / 96 >= 18); // prettier-ignore
+      if (e.kind === 'threw') assert.equal(b.get(e.why[0]).kind, 'punished');
+      if (e.kind === 'spokeup') assert.notEqual(b.get(e.why[1]).by, e.who[0]); // it was somebody else
+    }
+  }
+  assert(what.size > 8);
+  for (const k of ['threw', 'sentaway', 'played', 'affair', 'knewagain']) assert(n[k] > 0, k);
+});
+test('open places: put away and taken out again, it goes on the same way', () => {
+  const { L, D, S } = run(14, 1, [], false, false, 0, []),
+    M = new Lives(new Book(JSON.parse(JSON.stringify(L.b.w)))),
+    E = new Dealings(M),
+    T = new Slots(M, E);
+  for (let i = 0; i < 60; i++) for (const [x, d, s] of [[L, D, S], [M, E, T]]) x.step(), d.step(), s.step(); // prettier-ignore
+  assert.equal(JSON.stringify(M.b.w.events), JSON.stringify(L.b.w.events));
 });

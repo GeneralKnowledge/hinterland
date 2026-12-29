@@ -121,7 +121,7 @@ export class Law {
   // ---- the verdict. Asked by days.js once somebody has been found guilty of `deed`; what comes back is only an opinion until passes().
   finds(to, deed, judge, lean = 0) {
     const { L, b, s } = this,
-      worth = (WORTH[deed.what] ?? 1) * (deed.n ?? 0),
+      worth = deed.more?.worth ?? (WORTH[deed.what] ?? 1) * (deed.n ?? 0),
       w = weight(deed.kind, worth),
       t = L.temper(judge),
       // whatever else whoever judges has heard of them since the last time

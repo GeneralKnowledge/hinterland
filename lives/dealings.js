@@ -19,6 +19,8 @@ const { max, min, round, floor } = Math,
   cap = (v, a = 0, b = 1) => min(b, max(a, v)),
   num = x => +x.slice(1),
   id = (x, y) => num(x) - num(y);
+// What somebody can be sorry for, and how old whoever takes the blame for it has to be.
+export const SORRY = { broke: 9, spoiled: 9, theft: 9, keptit: 9 };
 export const THREADS = ['want', 'differ', 'swap', 'later', 'cover', 'slip', 'mark', 'among'];
 // What can need doing in a house: the hand it takes, a tool, how much work, and what comes of leaving it.
 const JOBS = {
@@ -578,7 +580,7 @@ export class Dealings {
   // ---- what somebody did and wishes they hadn't
   #sorry(p, t) {
     const { L, b } = this,
-      e = L.known(p).map(k => b.get(k.of)).find(e => e.by === p && ['broke', 'spoiled', 'theft', 'keptit'].includes(e.kind) && b.day - e.day > 1 && b.day - e.day < 50 && !this.r.asked['sorry' + e.id]); // prettier-ignore
+      e = L.known(p).map(k => b.get(k.of)).find(e => e.by === p && SORRY[e.kind] && b.day - e.day > 1 && b.day - e.day < 50 && !this.r.asked['sorry' + e.id]); // prettier-ignore
     if (!e) return false;
     const to = e.to?.[0] === 'h' ? L.head(e.to) : e.to;
     if (!to || !b.is(to) || !L.home(to)) return false;
@@ -608,7 +610,7 @@ export class Dealings {
         .sort((x, y) => y[1] - x[1]);
     this.r.asked['sorry' + e.id] = b.day;
     // somebody at home who has less to fear from them says it was they, and wants something for it
-    const mate = this.on('swap') && this.on('cover') && L.feel(to, p) < 0.25 && b.members(L.home(p)).find(q => q !== p && L.age(q) > 8 && L.feel(q, p) > 0.6 && L.feel(to, q) > L.feel(to, p) + 0.1); // prettier-ignore
+    const mate = this.on('swap') && this.on('cover') && L.feel(to, p) < 0.25 && b.members(L.home(p)).find(q => q !== p && L.age(q) >= SORRY[e.kind] && L.feel(q, p) > 0.6 && L.feel(to, q) > L.feel(to, p) + 0.1); // prettier-ignore
     if (mate && this.proud(p) + 0.3 * this.c('sorry') > 0.55) {
       const x = b.tell('tookblame', {
         by: mate,
@@ -630,7 +632,10 @@ export class Dealings {
       what = ['bread', 'grain', 'meat', 'flour', 'eggs', 'coin'].find(k => L.has(h, k) > 8),
       tell = { by: p, to, place: b.place(p), why: [e.id], w: 1 };
     if (way === 'nothing') return false;
+    // the thing itself goes back, if they still have it
+    if (way === 'quiet' && this.slots?.back(e, p)) return true;
     if (way === 'own') {
+      this.slots?.back(e, p, true);
       const x = b.tell('owned', { ...tell, what: e.what });
       L.hear(to, e.id, { how: 'told', from: p, sure: 1 });
       this.#both(p, to, x);

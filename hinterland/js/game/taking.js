@@ -2,7 +2,7 @@
 import { GEAR, WEAR } from 'base/crowd.js';
 import { ARMS, SWORD, SPEAR, MACE, DARTS, SHEAF } from 'base/arms.js';
 import { ICON } from '../life.js';
-import { CLOTHES, arm, dress, cloakLike } from '../wares.js';
+import { CLOTHES, arm, dress, owns, cloakLike } from '../wares.js';
 
 const LABEL = {
   sword: 'Take the sword',
@@ -60,9 +60,9 @@ export function taking(g) {
         : k === 'spear'
           ? !st.arms.includes(SPEAR)
           : k === 'helmet'
-            ? !(st.wear & WEAR.helmet)
+            ? !owns(st, WEAR.helmet)
             : k === 'armour'
-              ? !(st.wear & WEAR.plates)
+              ? !owns(st, WEAR.plates)
               : false;
     let best = 2.4;
     for (const { things } of [sands, woods].filter(here))
@@ -167,6 +167,7 @@ export function taking(g) {
       ...roads.hands(st),
       ...g.indoors.hands(st),
       ...g.salvage.hands(st),
+      ...g.lying.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...g.traps.hands(st),

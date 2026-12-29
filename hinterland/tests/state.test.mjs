@@ -50,3 +50,19 @@ test('a game with a hole in it is not gone on with', () => {
   assert.equal(read({ ...played, version: VERSION, x: null }), null);
   assert.equal(read({ ...played, version: VERSION, T: 'soon' }), null);
 });
+test('armour that is taken off is in the pack, and can be put on again; what is lost is gone from both', async () => {
+  const { don, doff, owns, strip } = await import('hinterland/js/wares.js'),
+    st = fresh(),
+    [HELMET, PLATES] = [16, 32];
+  assert.equal(st.spare, 0);
+  Object.assign(st, { wear: HELMET | PLATES, coat: { name: 'a coat', soft: 0.7 } });
+  doff(st, PLATES);
+  assert.deepEqual([st.wear, st.spare, owns(st, PLATES), st.coat.name], [HELMET, PLATES, true, 'a coat']);
+  don(st, PLATES);
+  assert.deepEqual([st.wear, st.spare], [HELMET | PLATES, 0]);
+  don(st, PLATES); // twice is once
+  assert.equal(st.wear, HELMET | PLATES);
+  doff(st, HELMET);
+  strip(st, HELMET | PLATES);
+  assert.deepEqual([st.wear, st.spare, owns(st, HELMET | PLATES), st.coat], [0, 0, false, null]);
+});

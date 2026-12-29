@@ -4,6 +4,7 @@
 // two places and what they are at (tended, abouts), and it says who was struck or killed. Nothing else of theirs is kept in two places.
 import { dwells, marked, past } from 'base/dwelt.js';
 import { Leaf } from 'base/leaf.js';
+import { standing } from 'base/homes.js';
 import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
 import { terse, wordy } from 'record/keep.js';
@@ -118,12 +119,30 @@ export class Village {
   at(place) {
     return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
   }
+  // Before the door of a household, as somebody stands who looks at it: { x, z, yaw }; before the place itself while nobody is near enough for its
+  // houses to stand.
+  door(h) {
+    const { L, b } = this,
+      s = b.place(h),
+      id = s === L.at.town ? TOWN : FARM,
+      v = this.g.woods.villages?.find(o => o.id === id),
+      i = L.rest.house?.[s]?.[h],
+      m = i !== undefined && v?.plots[i % standing(v)];
+    if (!m) return { ...this.#stands(L.head(h)), yaw: 0, rough: true };
+    const d = m.d / 2 + 1.6;
+    return { x: v.x + m.x - Math.sin(m.yaw) * d, z: v.z + m.z - Math.cos(m.yaw) * d, yaw: m.yaw };
+  }
   // Which of the two places somebody at x, z is at, by its number in the book, or null.
   within(x, z, far = 120) {
     if (!this.L) return null;
     const { set } = shire(-1, 1),
       k = [TOWN, FARM].find(p => Math.hypot(set.places[p].at[0] - x, set.places[p].at[1] - z) < far);
     return k ? this.at(k) : null;
+  }
+  // The record of the two places, begun or taken up again if nobody has looked yet.
+  get book() {
+    if (!this.L) this.#begin();
+    return this.L;
   }
   get today() {
     return Math.floor(this.g.living?.day ?? this.g.date()) - this.from;
@@ -269,7 +288,7 @@ export class Village {
       const q = world.s.places[place];
       world.tended(
         place,
-        homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
+        homes.flatMap(h => b.members(h)).filter(p => p !== rest.you).map(p => this.#body(p, house)), // whoever is played walks about by themselves
       );
       q.graves = 0; // their dead have names, and lie in the churchyard: churchyard.js
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
@@ -375,7 +394,7 @@ export class Village {
         bold: t.bold,
         kind: t.kind,
         greed: t.greedy,
-        partner: wed ? id(wed) : null,
+        partner: wed && wed !== L.rest.you ? id(wed) : null,
         parents: L.kin.parents(p).map(id),
         house: house[L.home(p)],
         dye: L.job(p) ? undefined : L.poor.is(p) ? [5, 8, 1][id(p) % 3] : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
@@ -497,6 +516,7 @@ export class Village {
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
     else l.push(...(g.healing?.offers(p, again) ?? []));
     l.push(...(g.fields?.offers(trade, again) ?? []));
+    l.push(...(g.life?.now?.lines?.(p, again) ?? [])); // what there is between the two of them, if one is of this place oneself
     if (st.bag.food >= 1)
       l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
         st.bag.food--;
@@ -554,10 +574,11 @@ export class Village {
     l.push(...(g.creed?.lines(p, again) ?? []));
     const news = said.news(p);
     if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
+    if (L.played) for (const { k } of news) L.tellTo(p, k, you);
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
     this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
     // What the traveller has been told elsewhere and this one does not know: said to the right person, it has consequences.
-    const tell = this.heard
+    const tell = (L.played ? L.known(you).filter(k => b.day - k.day < 40).map(k => k.of) : this.heard)
       .filter(e => !b.knows(p, e))
       .map(e => ({ e, v: L.hurt(p, b.get(e)) }))
       .filter(x => x.v > 0.3)
@@ -567,7 +588,8 @@ export class Village {
       l.push({ head: 'You could tell them' });
       for (const { e, v } of tell)
         l.push({ quiet: true, act: [`${cap(said.what(null, b.get(e)))}.`, () => {
-          L.say(p, e);
+          if (L.played) L.tellTo(you, b.knows(you, e), p);
+          else L.say(p, e);
           L.shift(p, you, 0.04, null, 0.05);
           again(v > 0.6 ? 'Is that so? I did not know that. I will not forget it.' : 'Nobody told me that. I am glad you did.');
         }] }); // prettier-ignore

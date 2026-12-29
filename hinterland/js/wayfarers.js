@@ -137,6 +137,7 @@ export class Wayfarers extends Part {
     const t = this.trade;
     t.land = this.g.quarry?.living() ?? t.land; // the trees and the deer the towns live on are those one can fell and shoot
     this.wrecks = new Wrecks(this.g.ledger, t, this.g.salvage?.ways);
+    if (this.g.salvage) Object.assign(t.lies.ways, { people: this.g.salvage.ways.people, busy: this.g.salvage.ways.busy });
     t.near = (x, z) => this.watching && Math.hypot(x - this.g.st.x, z - this.g.st.z) < SEEN;
     t.advance(this.g.date());
     t.onDeath = (p, m) => {
@@ -149,7 +150,7 @@ export class Wayfarers extends Part {
     };
     t.onDown = (p, m) => this.hurts.falls(p, m);
     t.onOver = (f, won, lost) => {
-      if (lost.kind === 'cart') this.#wreck(f.x, f.z, {}, lost);
+      if (lost.kind === 'cart') this.#wreck(f.x, f.z, lost);
       const E = this.busy.get(lost.id);
       if (lost.gang && E && !won.gang) {
         this.#thanked(won, 0.1);
@@ -540,10 +541,10 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? []);
+    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? [], this.g.lying?.standing(at) ?? []); // prettier-ignore
   }
-  #wreck(x, z, load, p) {
-    this.wrecks.leave(x + 2.6, z + 1.4, { load, of: p?.side, from: p?.from });
+  #wreck(x, z, p) {
+    this.wrecks.leave(x + 2.6, z + 1.4, { of: p?.side, from: p?.from });
   }
 
   // ---- what is done to them
@@ -659,7 +660,10 @@ export class Wayfarers extends Part {
       )
     ) {
       const load = { ...p.load };
-      if (GOODS.some(k => load[k] > 0.5)) this.#wreck(p.x, p.z, load, p);
+      if (GOODS.some(k => load[k] > 0.5)) {
+        this.#wreck(p.x, p.z, p);
+        trade.lies.leave(p.x + 0.8, p.z + 1.4, { goods: load, of: p.side, from: p.from });
+      }
       for (const k of GOODS) p.load[k] = 0;
     }
     if (p.wild) {
@@ -912,12 +916,6 @@ export class Wayfarers extends Part {
     for (const o of this.works.near) {
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if (d > 7) continue;
-      if (o.kind === 'wreck' && d < 3.2 && GOODS.some(k => o.load?.[k] >= 1))
-        add(o, 'Take what is on the cart', () => {
-          this.gain(o.load);
-          o.load = {};
-          g.ledger.touch();
-        });
       if (o.kind === 'camp') {
         const G = this.trade.gang(o.id);
         if (

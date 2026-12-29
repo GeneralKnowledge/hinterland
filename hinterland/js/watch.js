@@ -47,6 +47,8 @@ const $ = id => document.getElementById(id),
 #watch .hush{position:absolute;z-index:1;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:44px;padding:6px 14px;font-size:15px;background:#1b121066}
 #watch .soon{display:block;margin:-4px 0 10px;font-size:15px;color:#e3b27c;text-shadow:0 1px 3px #000}#watch .soon:empty{display:none}
 #watch .rows{display:grid;gap:8px}#watch .row{display:flex;gap:8px;pointer-events:auto}#watch .row button[aria-pressed=true]{background:#e3b27c;color:#1b1210}#watch .row button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 4px;font-size:16px}
+#watch .foot,#watch .hush,#watch .rows,#watch h2,#watch .soon{transition:opacity .8s}#watch.still .rows,#watch.still h2,#watch.still .soon,#watch.still .hush{opacity:0;pointer-events:none}#watch.still .row{pointer-events:none}
+#watch.still .foot{background:none}#watch.still p{text-align:center;text-shadow:0 1px 3px #000c,0 0 14px #0009;transform:translateY(108px)}#watch p{transition:transform .8s}
 @media (max-height:480px){#watch p{min-height:1.5em;margin-bottom:6px}#watch h2{font-size:17px}#watch .foot{padding-top:24px}#watch .rows{grid-template-columns:4fr 3fr}}`;
 
 export class Watch {
@@ -73,6 +75,9 @@ export class Watch {
     this.paces = [0, 1, 2].map(k => el.querySelector(`[data-k="${k}"]`));
     this.pace(0);
     this.#fingers(el);
+    // A film that nobody is steering has the picture to itself; whatever is touched brings the buttons back.
+    for (const k of ['pointerdown', 'pointermove', 'keydown', 'focusin', 'click'])
+      el.ownerDocument.addEventListener(k, () => this.touched(), true);
     this.leaf = new Leaf({ title: 'Watch', lines: () => this.#lines(), onShut: () => this.leave() });
     // Whatever means to go on playing goes back to the game that was set aside.
     const { shell } = g,
@@ -86,6 +91,10 @@ export class Watch {
       e.stopImmediatePropagation();
       f();
     }, true); // prettier-ignore
+  }
+  touched() {
+    this.calm = 0;
+    this.sheet.el.classList.remove('still');
   }
   get list() {
     return (this.all ??= [nature, ...SCENES, ...FOUND])
@@ -155,6 +164,7 @@ export class Watch {
   #over() {
     this.pace(0);
     this.film?.end();
+    this.touched();
     this.film = null;
     this.now?.end?.(this.g, this);
     this.now = null;
@@ -436,6 +446,7 @@ export class Watch {
     if (film) {
       this.speed += (PACE[this.fast] - this.speed) * (1 - Math.exp(-dt * 4));
       const words = film.step(dt * this.speed);
+      if ((this.calm += dt) > 4) this.sheet.el.classList.add('still');
       if (words !== this.text.textContent) this.text.textContent = words;
       this.#picture(false);
       if (film.over) this.step(1);

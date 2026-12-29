@@ -4,10 +4,14 @@ import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
 import { shares, WEALD } from './lands.js';
 import { loneNear } from './lone.js';
+import { DAM } from './beavers/pond.js';
 import { gathered } from './map.js'; // which also tells lone.js where the roads go
 
 export const SQUARE = 420;
+// One herd lives by the beavers' brook, and drinks at their pond: up the valley from the dam, where the bank is flat.
+const POND = { x: DAM.x - 84, z: DAM.z - 46 };
 export function herdAt(i, j) {
+  if (i === Math.floor(DAM.x / SQUARE) && j === Math.floor(DAM.z / SQUARE)) return { ...POND };
   if (hash(i, j, 951) > 0.6) return null;
   for (let k = 0; k < 12; k++) {
     const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * SQUARE,

@@ -4,6 +4,7 @@
 // A stop: { place(g, w) → what it is about, or null to leave it out, with x and z; day: of the year; T: the hour, from sunrise; sky; secs; say: [[after secs, words]];
 //   set(g, it, f): when the camera is on its way and still far off; each(g, it, f, dt); done(g, it, f): true once there is nothing more to wait for;
 //   aside(g, it): { x, z } where the traveller stands meanwhile, whom animals would run from: they are only there for whoever is near;
+//   passes(t): how many days have gone by after t seconds there;
 //   shots: [{ secs, wide, eye(it, f, u) → { x, y, z }, look(it, f, u) → the same }], u 0..1, one flowing into the next;
 //   over: { days, aurora, high, say, by: [{ x, z }] }: the way from here to the next: how many days to see go by, and places to pass over }
 import { sample, water } from '../map.js';
@@ -56,7 +57,7 @@ export class Flow {
       .map(s => ({ ...s, it: s.place(g, w) }))
       .filter(s => s.it)
       .map(s => ({ ...s, long: s.shots.reduce((a, q) => a + q.secs, 0) }));
-    this.was = { wide: [...g.stage.wide], patience: g.stage.patience };
+    this.was = { wide: [...g.stage.wide], patience: g.stage.patience, eyes: g.stage.eyes };
     g.stage.patience = 5;
     // the day of the first, and from then on each a little later in the same year, or in the next
     let day = floor(g.date() / YEAR) * YEAR - g.st.era;
@@ -120,9 +121,11 @@ export class Flow {
   step(dt) {
     const { g } = this;
     this.t += dt;
+    const T = g.st.T;
     if (this.mode === 'stop') this.#stay(dt);
     else this.#cross(dt);
     this.#eye(dt);
+    g.stage.eyes = 1.6 + (45 * (g.st.T - T)) / max(dt, 0.01); // for the next: whoever sees days rush by is not dazzled by each morning
     g.stage.wide = [this.wide, this.wide];
     g.stage.cam.fov = this.wide * (innerHeight > innerWidth ? 1.35 : 1);
     g.stage.cam.updateProjectionMatrix();
@@ -139,6 +142,10 @@ export class Flow {
   }
   #stay(dt) {
     const { g, stop: s } = this;
+    if (s.passes) {
+      g.st.T = max(g.st.T, s.at + s.passes(this.t)); // days that go by while it stays
+      this.w.day = floor(g.st.T);
+    }
     this.#live(dt, this.#beside(s));
     s.each?.(g, s.it, this, dt);
     this.pose = this.#shot(this.t);
@@ -225,8 +232,8 @@ export class Flow {
       whole = seen + (to.at % 1) - hour0,
       s = soft((u - 0.06) / 0.86) * whole + hour0,
       // the others are left out in the deep of the first night, a few each frame
-      deep = s > 0.8 ? soft((s - 0.8) / 0.12) : 0,
-      T = floor(this.T0) + s + Math.round((part - seen) * (whole + hour0 > 1 ? deep : soft(u)));
+      skip = s > 0.8 ? soft((s - 0.8) / 0.12) : 0,
+      T = floor(this.T0) + s + Math.round((part - seen) * (whole + hour0 > 1 ? skip : soft(u)));
     g.st.T = max(g.st.T, T);
     w.day = floor(g.st.T);
     if (o.aurora) g.air.aurora(o.aurora * soft((0.05 - g.sky.sun.y) / 0.12));
@@ -249,7 +256,7 @@ export class Flow {
       end = this.#shot(0, to),
       out = soft(u / 0.2),
       into = soft((u - 0.62) / 0.38),
-      turn = soft((u - 0.1) / 0.22),
+      turn = soft((u - 0.03) / 0.2),
       rise = {
         x: mix(this.first.eye.x, a.x, out),
         y: max(mix(this.first.eye.y, a.y, out), p.y + 1.2),
@@ -260,6 +267,10 @@ export class Flow {
       look: mix3(turned(rise, this.first.look, ahead, turn), end.look, soft((u - 0.55) / 0.35)),
       wide: mix(mix(this.first.wide, 58, soft(u / 0.25)), end.wide, soft((u - 0.7) / 0.3)),
     };
+    // up there it looks ahead, not straight down on what it has just left
+    const { eye: e, look: l } = this.pose,
+      deep = mix(3, 0.5, soft(u / 0.12) * soft((0.8 - u) / 0.25)) * hypot(l.x - e.x, l.z - e.z);
+    l.y = max(l.y, e.y - deep);
     this.words =
       o.say && u > 0.12 && u < 0.85 ? (typeof o.say === 'function' ? o.say(g, to.it, this) : o.say) : '';
     if (u >= 1) {
@@ -301,6 +312,7 @@ export class Flow {
       ((this.mode === 'cross' && dt ? max(-0.22, min(0.22, (by / dt) * 0.35)) : 0) - (this.lean ?? 0)) *
         (1 - exp(-dt * 1.4));
     eye.roll = this.lean;
+    g.looks = { x: eye.x, y: eye.y, z: eye.z, yaw, pitch: eye.pitch, roll: this.lean };
     const lift = eye.y - top(eye.x, eye.z) - 14;
     g.stage.rise(lift > 0 ? lift : 0); // low down everything is there as for somebody on foot
   }
@@ -313,9 +325,11 @@ export class Flow {
   }
   end() {
     const { g, was } = this;
+    g.looks = null;
     g.air.aurora(null);
     g.stage.wide = was.wide;
     g.stage.patience = was.patience;
+    g.stage.eyes = was.eyes;
     g.stage.cam.fov = was.wide[innerWidth > innerHeight ? 0 : 1];
     g.stage.cam.updateProjectionMatrix();
     g.stage.rise(0, true);

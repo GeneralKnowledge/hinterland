@@ -112,6 +112,7 @@ export class Evening {
     if (best) l.push({ d: 1.1, label: `Roast the ${best}`, act: () => this.#begin('roast', best) });
     else if (bag.food >= 1 && (st.hp < 0.95 || !sit)) l.push({ d: 1.5, label: 'Roast some of your food', act: () => this.#begin('roast', 'food') }); // prettier-ignore
     if (!sit) l.push({ d: 1.9, label: 'Sit down by the fire', act: () => this.#begin('sits') });
+    else if (!on) l.push({ d: 2.4, label: 'Take out your journal', act: () => g.journal.open() });
     return l;
   }
   // The finest fish in the bag.

@@ -303,6 +303,45 @@ await part('fire: talk', () => {
     left: [...document.querySelectorAll('.leaf:not([hidden]) button')].map(b => b.textContent),
   };
 });
+await part('fire: a drawing of them', () => {
+  const g = game,
+    { evening, journal } = g,
+    n = journal.s.pages.length,
+    press = like =>
+      [...document.querySelectorAll('.leaf:not([hidden]) button')]
+        .find(b => like.test(b.textContent))
+        ?.click();
+  if (g.shell.playing) hand(/^Talk/)?.act();
+  press(/^Draw /);
+  const { folio } = journal;
+  cancelAnimationFrame(folio.raf);
+  folio.open(folio.at);
+  return {
+    ok: !folio.el.hidden && journal.s.pages.length === n + 1,
+    line: journal.s.pages.at(-1).line,
+    on: evening.on?.phase,
+  };
+});
+await part('fire: given away', () => {
+  const g = game,
+    { journal } = g,
+    said = () => document.querySelector('.leaf:not([hidden]) p').textContent,
+    press = like =>
+      [...document.querySelectorAll('.leaf:not([hidden]) button')]
+        .find(b => like.test(b.textContent))
+        ?.click();
+  g.shell.play();
+  hand(/^Talk/)?.act();
+  press(/^Show them/);
+  const a = said();
+  press(/^Tear it out/);
+  return {
+    ok: journal.s.given.length === 1 && !journal.s.pages.length,
+    a,
+    b: said(),
+    home: journal.s.given[0]?.home,
+  };
+});
 await part('fire: the morning after', async () => {
   const g = game,
     { on } = g.evening;

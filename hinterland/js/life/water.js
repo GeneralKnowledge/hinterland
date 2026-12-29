@@ -205,17 +205,17 @@ export class Water {
   cast() {
     const { st, one } = this.g;
     if (count(this.o.s.fish) >= BASKET) return this.o.say('There is no room for another fish.', 4);
-    // a little to the right, or one's own back is in the way of seeing the float
-    const yaw = st.yaw - (st.first ? 0.05 : 0.3);
-    for (const d of this.o.casts ?? [CAST, 5.5, 4]) {
-      const x = st.x - Math.sin(yaw) * d,
-        z = st.z - Math.cos(yaw) * d;
-      if (deep(x, z) < (this.o.least ?? 0.45) || this.o.blocked(x, z)) continue;
-      this.line = { x, z, yaw, state: 'fly', t: 0 };
-      if (!this.aboard) one.play('interact', { arms: true });
-      this.g.sound.swish();
-      return true;
-    }
+    // a little to the right, or one's own back is in the way of seeing the float; straight ahead where the water is narrow
+    for (const yaw of [st.yaw - (st.first ? 0.05 : 0.3), st.yaw])
+      for (const d of this.o.casts ?? [CAST, 5.5, 4]) {
+        const x = st.x - Math.sin(yaw) * d,
+          z = st.z - Math.cos(yaw) * d;
+        if (deep(x, z) < (this.o.least ?? 0.45) || this.o.blocked(x, z)) continue;
+        this.line = { x, z, yaw, state: 'fly', t: 0 };
+        if (!this.aboard) one.play('interact', { arms: true });
+        this.g.sound.swish();
+        return true;
+      }
     return this.o.say('There is no water deep enough there.', 3);
   }
   reel() {

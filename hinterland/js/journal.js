@@ -146,10 +146,10 @@ export class Journal {
     if (here) return here.name;
     const there = l.filter(p => ahead(p) > 0.86 && far(p) < 900).sort((a, b) => far(a) - far(b))[0];
     if (there) return `${there.name}, from the ${wind(there, st)}`;
-    for (const d of [6, 14, 30, 60]) {
+    for (const d of [6, 14, 30, 60, 100, 160, 240]) {
       const X = x - sin(yaw) * d,
         Z = z - cos(yaw) * d;
-      if (water(X, Z) > sample(X, Z)) return ['The water, and what is behind it', 'By the water', 'Where the ground stops'][floor(hash(round(x), round(z), 2901) * 3)]; // prettier-ignore
+      if (water(X, Z) > sample(X, Z)) return d > 60 ? ['Water, a way off', 'As far as the water', 'The water, before I went there'][floor(hash(round(x), round(z), 2901) * 3)] : ['The water, and what is behind it', 'By the water', 'Where the ground stops'][floor(hash(round(x), round(z), 2901) * 3)]; // prettier-ignore
     }
     const land = atlas.about(x, z);
     return `${land}, looking ${wind(st, { x: x - 50 * sin(yaw), z: z - 50 * cos(yaw) })}`;

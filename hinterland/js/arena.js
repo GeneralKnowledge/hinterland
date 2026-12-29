@@ -9,6 +9,7 @@ import { Battlefield } from 'base/battlefield.js';
 import { TOUCH } from 'base/stage.js';
 import { Part } from './part.js';
 import { START } from './visit.js';
+import { Throngs, MANY } from './throngs.js';
 
 const TAG = 931,
   FAR = 75, // whoever walks further off has had enough
@@ -81,6 +82,8 @@ export const BOUTS = {
     watch: true,
     arms: { sword: 0, shield: 0 },
   },
+  // no fight at all: how a crowd goes through itself (throngs.js)
+  street: { name: 'Watch a packed street', street: true, watch: true, sizes: [0, 0] },
 };
 export class Arena extends Part {
   constructor(g, homes, day) {
@@ -138,10 +141,11 @@ export class Arena extends Part {
     this.people = new People(
       this.stage,
       homes,
-      { up: (x, z) => this.stage.clip.h(x, z), clear: () => true },
-      { day, max: 160 },
+      { up: (x, z) => this.throng?.city.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true },
+      { day, max: Math.max(160, MANY) },
     );
     this.people.more = add => {
+      if (this.throng) return this.throng.show(add, this.world);
       if (this.field) return this.field.show(add);
       for (const p of Object.values(s.people))
         if (!p.dead) add(this.world, p, { x: p.at[0], z: p.at[1], yaw: p.at[2], gear: p.kit.gear });
@@ -180,7 +184,8 @@ export class Arena extends Part {
   // kind: one of BOUTS.
   start(kind) {
     const { g } = this,
-      { st } = g;
+      { st } = g,
+      { s } = this.world;
     if (st.out) g.fight.wake();
     this.was ??= Object.fromEntries(LENT.map(k => [k, st[k]]));
     this.bout = kind;
@@ -196,6 +201,18 @@ export class Arena extends Part {
     this.world.s.people = {};
     this.people.fray.clear();
     this.people.lying.length = 0;
+    if (BOUTS[kind].street) {
+      this.#clears();
+      const city = g.cities[0];
+      this.throng = new Throngs(city);
+      const { stand } = this.throng;
+      this.at = [stand.x, stand.z];
+      g.visit(stand);
+      while (!city.built) city.tend(0, true);
+      s.people = this.throng.folk();
+      return;
+    }
+    this.#clears();
     if (this.at) to(this.at);
     else
       // what stands about there is only known once one is there
@@ -283,7 +300,8 @@ export class Arena extends Part {
   }
   #clears() {
     this.field?.stop();
-    this.battle = this.field = null;
+    if (this.throng) this.at = null; // the fights want open ground
+    this.battle = this.field = this.throng = null;
   }
   // Two sides who mean it. Everybody is somebody new each time.
   #musters(many) {
@@ -388,7 +406,8 @@ export class Arena extends Part {
       this.stage.show(false);
       return;
     }
-    if (this.field) {
+    if (this.throng) this.throng.t += dt;
+    else if (this.field) {
       this.field.update(dt);
       if (this.battle.after > 90) this.#begin();
     } else if (this.over) {

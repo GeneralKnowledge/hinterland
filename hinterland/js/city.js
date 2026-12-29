@@ -1636,11 +1636,13 @@ export class City extends Part {
       habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
       people.crowd.known.get(id)?.mover,
     );
+    // a little beside their place, as their body is (base/weave.js)
+    const [dx, dz, turn] = people.weave?.far(m, id, o.x, o.z, o.yaw, o.go > 0.35) ?? [0, 0, 0];
     throng.add(
-      o.x,
+      o.x + dx,
       o.y,
-      o.z,
-      o.yaw,
+      o.z + dz,
+      o.yaw + turn,
       m.tall,
       q.clip,
       q.t,

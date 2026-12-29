@@ -349,7 +349,7 @@ export class Wild {
     for (const o of this.pack) {
       const p = this.#person(o.b, o.m),
         { able: _, ...d } = this.dress(o.b.ways, p.id);
-      add(this.world, p, { ...d, x: o.x, z: o.z, yaw: o.yaw, fours: true, wind: o.wind, gear: GEAR.none, doing: 'pack', net: { pack: true } }); // prettier-ignore
+      add(this.world, p, { ...d, x: o.x, z: o.z, yaw: o.yaw, fours: true, wind: o.wind, gear: GEAR.none, exact: true, doing: 'pack', net: { pack: true } }); // prettier-ignore
     }
   }
   // Where they go every day the ground shows it: to the water, up to whoever keeps watch, and out to where they set off to hunt.

@@ -110,7 +110,7 @@ export class Faith {
     this.#credits(news);
     for (const x of this.beliefs) this.#judged(x, news);
     this.#blames(news);
-    for (const p of this.L.grown()) if (this.b.is(p) && !this.b.get(p).ill) this.#does(p);
+    for (const p of this.L.movers()) if (this.b.is(p) && !this.b.get(p).ill) this.#does(p);
     for (const x of this.beliefs) this.#gathers(x);
     if (this.b.day % 8 === 0) for (const x of this.beliefs) this.#grows(x);
     if (this.b.day % 24 === 0) this.#season();

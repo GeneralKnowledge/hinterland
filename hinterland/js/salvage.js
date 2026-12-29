@@ -132,6 +132,7 @@ export class Salvage {
       ...wrecks.visits(day, SPAN).map(({ o, at }) => ({ x: o.x, z: o.z, at, wood: true })),
       ...[g.edge, g.woods, g.sands].filter(p => g.here(p)).flatMap(p => p.things.near(st.x, st.z, NEAR).filter(o => o.ends && Math.abs(day - o.ends) < SPAN)
         .map(o => ({ x: o.x, z: o.z, at: o.ends, wood: sortOf(o.kind.split(' ')[0]) !== 'trash' }))),
+      ...(g.lying?.visits(day, SPAN) ?? []),
       ...this.leaving(day),
     ]; // prettier-ignore
     for (const v of l) {
@@ -144,7 +145,7 @@ export class Salvage {
       this.known.set(id, v);
       const p = (world.s.people[id] ??= {
         id,
-        name: any(roads.set.names[0], k, 1) + any(roads.set.names[1], k, 2),
+        name: (v.who && trade.residents.person(v.who)?.name) || any(roads.set.names[0], k, 1) + any(roads.set.names[1], k, 2),
         folk: trade.s.nodes[trade.nearNode(v).id].side,
         job: 'farmer',
         home: null,
@@ -156,14 +157,15 @@ export class Salvage {
         keeps: 'salvage',
       });
       if (p.dead) continue;
-      const t = (day - v.at) * DAY,
+      const work = v.finds ? 6 : WORK, // to pick something up takes no time
+        t = (day - v.at) * DAY,
         [ux, uz] = way,
-        off = t < -WORK ? (-WORK - t) * PACE : t > 0 ? t * PACE : 0;
+        off = t < -work ? (-work - t) * PACE : t > 0 ? t * PACE : 0;
       if (off > way[2]) continue;
       const x = v.x + ux * (off + 1.2),
         z = v.z + uz * (off + 1.2),
         yaw = t > 0 ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz);
-      add(world, p, { x, z, yaw, gear: t < 0 ? GEAR.tool : GEAR.none, act: t >= -WORK && t < 0 ? 'chop-wood' : undefined, doing: 'salvage' }); // prettier-ignore
+      add(world, p, { x, z, yaw, gear: v.guard ? GEAR.spear : t < 0 && !v.finds ? GEAR.tool : GEAR.none, act: t >= -work && t < 0 ? (v.finds ? 'pick-up' : 'chop-wood') : undefined, doing: 'salvage' }); // prettier-ignore
       const load = t > 0 && v.wood && !roads.people.fray.has(roads.people.id(world, p)) && this.loads[n];
       if (load) {
         n++;
@@ -221,7 +223,6 @@ export class Salvage {
     for (const o of g.roads.works.near) {
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if (o.kind !== 'wreck' || d > 3.2 || o.stage > 1 || !g.ledger.s.made[o.id] || this.needed(o)) continue;
-      if (Object.values(o.load ?? {}).some(v => v >= 1)) continue; // first what is on it
       const n = o.stage ? 2 : 4;
       l.push({
         d: 1.4,

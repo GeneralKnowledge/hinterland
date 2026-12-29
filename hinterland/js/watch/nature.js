@@ -14,6 +14,10 @@ import { glade } from 'weald/js/land.js';
 import { LAKE } from '../lands.js';
 import { beds } from '../underwater.js';
 import { passing } from '../journeys.js';
+import { sealed } from '../seals.js';
+import { turn } from '../coast.js';
+import { pupAge } from 'base/seals.js';
+import { own } from 'base/herds.js';
 import { copse, copsesNear, meresNear } from 'weald/js/shire.js';
 import { DAM, now, on } from '../beavers/pond.js';
 import { Flow, round, open } from './flow.js';
@@ -357,6 +361,58 @@ const cranes = {
     { secs: 12, wide: 44, eye: (it, f, u) => spot(it.x + 1.5 * u, it.z, 0.7 + 0.5 * u), look: it => spot(it.x, it.z - 14, 4) },
     { secs: 14, wide: 34, eye: (it, f, u) => spot(it.x + 1.5 + u, it.z, 1.2 + 0.4 * u), look: it => it.mid ?? { ...spot(it.x, it.z - 60, 60) } },
     { secs: 30, wide: 42, soft: 0.002, eye: (it, f, u) => { const p = it.first ?? spot(it.x, it.z, 60), a = (p.yaw ?? PI) + 2.4 - 1.5 * u, d = 15 - 4 * u; return { x: p.x + sin(a) * d, y: p.y + 1 + 3 * u, z: p.z + cos(a) * d }; }, look: it => (it.first ? { ...mix3(it.first, it.mid, 0.4) } : spot(it.x, it.z, 60)) },
+  ], // prettier-ignore
+};
+// At the sea, on one of the first days that a white pup lies on the sand, while the tide is out.
+const seals = {
+  place() {
+    const banks = new Map();
+    for (let z = -1500; z < 3000; z += 300) for (const p of sealed(-5200, z, 420)) if (p.kind === 'bank') banks.set(p.id, p); // prettier-ignore
+    let best = null;
+    for (let d = 57.8; d < 61.9; d += 0.1) {
+      const { date } = turn(d, false),
+        T = date - floor(date);
+      if (T < 0.16 || T > 0.44) continue;
+      for (const p of banks.values()) {
+        const white = Array.from({ length: p.n - 1 }, (_, i) => pupAge(own(`${p.id}:${i + 1}`, 3311), date, YEAR)).filter(a => a !== null && a > 0.3 && a < 4.5).length, // prettier-ignore
+          k = p.n + 4 * white;
+        if (!best || k > best.k) best = { k, day: date - 0.01, id: p.id, x: p.x, z: p.z, a: p.yaw };
+      }
+    }
+    return best;
+  },
+  T: 0,
+  sky: 'fair',
+  aside: (g, it) => ({ x: it.x + sin(it.a) * 105, z: it.z + cos(it.a) * 105 }), // behind the dunes, or they would go
+  each(g, it, f, dt) {
+    const all = g.seals.groups.get(it.id)?.list.filter(b => b.mode === 'ashore') ?? [],
+      l = all.filter(b => hypot(b.x - it.x, b.z - it.z) < 16 && !b.young);
+    it.n = l.length;
+    if (!l.length) return;
+    follow(it, 'mid', mean(l), dt, 0.8);
+    const one = keep(it, 'one', l, b => !b.bull),
+      pup = all.find(b => b.coat === 4);
+    follow(
+      it,
+      'near',
+      { x: one.x - sin(one.yaw) * 0.5, y: one.y + 0.3, z: one.z - cos(one.yaw) * 0.5 },
+      dt,
+      2,
+    );
+    it.way ??= one.yaw;
+    if (!pup) return;
+    it.pup = follow(it, 'small', { x: pup.x, y: pup.y + 0.14, z: pup.z }, dt, 2);
+    it.turned ??= pup.yaw;
+  },
+  say: [
+    [2, 'Where the land ends, the tide has gone out.'],
+    [13, (g, it) => (it.n ? 'They sleep on the sand until it comes back.' : null)],
+    [27, (g, it) => (it.pup ? 'This one was born here, a few days ago. It does not go into the sea yet.' : null)],
+  ], // prettier-ignore
+  shots: [
+    { secs: 12, wide: 40, eye: (it, f, u) => { const p = round(17 - 4 * u, 0, it.a + 0.75, 0.35)(it.mid ?? it, u); return spot(p.x, p.z, 1.5 - 0.5 * u); }, look: it => ({ ...(it.mid ?? spot(it.x, it.z)), y: (it.mid ?? spot(it.x, it.z)).y + 0.7 }) },
+    { secs: 13, wide: 24, eye: (it, f, u) => { const p = round(4.6 - 0.8 * u, 0, (it.way ?? it.a) + PI + 0.75, 0.3)(it.near ?? it, u); return spot(p.x, p.z, 0.65); }, look: it => it.near ?? spot(it.x, it.z, 0.3) },
+    { secs: 15, wide: 21, eye: (it, f, u) => { const p = round(3.4 - 0.7 * u, 0, (it.turned ?? it.way ?? it.a) + PI - 0.5, 0.35)(it.pup ?? it.near ?? it, u); return spot(p.x, p.z, 0.5); }, look: it => it.pup ?? it.near ?? spot(it.x, it.z, 0.3) },
   ], // prettier-ignore
 };
 // Under the lake in summer: down among the weed, to whichever shoal is there, and a look up at the light.
@@ -870,6 +926,7 @@ export const nature = {
       desert,
       starlings,
       cranes,
+      seals,
       toadstools,
       bear,
       wolves,

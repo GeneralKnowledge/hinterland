@@ -145,3 +145,76 @@ test('the coffin lies on the shoulders of those who carry it, and beside their h
     assert.ok(touch.w.some(w => w > 0.95), `${id}: no hand on it`); // prettier-ignore
   });
 });
+
+const { Places, Comers } = await import('hinterland/js/comers.js');
+test('soldiers along the way honour the dead as one, and lower their points only while it passes; whoever looks on does everything in their own time', () => {
+  const lines = ids(300, 12).map((id, i) => ({ id, x: 2.6 * (i % 2 ? 1 : -1), z: 6 + i, yaw: 0 })),
+    watch = ids(400, 160).map((id, i) => ({ id, x: 20 + (i % 13), z: 20 + Math.floor(i / 13), fond: 0.8 })),
+    f = new Funeral({ id: 5, way, up: flat, wide: () => 6, halt: 40, honours: true, lines, watch, bearers: ids(1, 6), front: ids(20, 12), back: ids(40, 8) }); // prettier-ignore
+  const t = f.T.halt + 9,
+    all = [...f.who]
+      .filter(([, q]) => ['front', 'back', 'lines'].includes(q.role))
+      .map(([id]) => f.at(id, t));
+  assert.ok(all.length > 30 && all.every(o => o.act === 'honours' && o.time === all[0].time));
+  assert.ok(lines.some(o => f.at(o.id, 1).act === 'atrest'));
+  let least = 1;
+  for (let u = f.T.out; u < f.T.halt; u += 5) {
+    const does = {};
+    for (const { id } of watch) does[f.at(id, u).act] = (does[f.at(id, u).act] ?? 0) + 1;
+    least = Math.min(least, 1 - Math.max(...Object.values(does)) / watch.length);
+  }
+  assert.ok(least > 0.35, `never more than two in three do the same: ${least}`);
+  // and they do not all change at once
+  let most = 0;
+  for (let u = 40; u < 80; u += 0.5) most = Math.max(most, watch.filter(({ id }) => f.at(id, u).act !== f.at(id, u + 0.5).act).length); // prettier-ignore
+  assert.ok(most < 14, `${most} change in the same half second`);
+});
+test('two carry somebody at two corners, and four at four', () => {
+  for (const n of [2, 4]) {
+    const f = new Funeral({ way, up: flat, halt: 40, bearers: ids(1, n) }),
+      B = f.body(60),
+      l = ids(1, n).map(id => f.at(id, 60));
+    const [x, z] = ['x', 'z'].map(k => l.reduce((s, o) => s + o[k], 0) / n);
+    assert.ok(Math.hypot(x - B.x, z - B.z) < 0.15, 'it is held up at its middle');
+  }
+});
+test('places in a crowd: the nearest first, nobody on top of anybody, and none where nobody can stand', () => {
+  const p = new Places([5, 5], x => x < 20),
+    l = Array.from({ length: 1500 }, () => p.next());
+  assert.ok(l.every(q => q && q[0] < 20));
+  const far = (a, b) => l.slice(a, b).reduce((s, q) => s + Math.hypot(q[0] - 5, q[1] - 5), 0) / (b - a);
+  assert.ok(far(0, 200) < far(600, 800) && far(600, 800) < far(1300, 1500));
+  let least = 9;
+  for (let i = 0; i < 400; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.hypot(l[i][0] - l[j][0], l[i][1] - l[j][1])); // prettier-ignore
+  assert.ok(least > 0.4, `${least}`);
+});
+test('whoever comes in from the country walks to their place and home again, and never jumps', () => {
+  const site = {
+      gates: [{ at: (v, u) => [60 + v, u] }, { at: (v, u) => [u, -60 - v] }],
+      net: { way: (a, b) => [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b] },
+      place: () => ({ x: 0, z: 0 }),
+    },
+    town = { site, at: { x: 0, z: 0 }, up: flat, kind: { dyes: [1, 2], look: 3, def: { dye: 2 } }, folk: [{ p: { folk: 1 } }], funerals: { middle: [0, 0] } }, // prettier-ignore
+    c = new Comers(town),
+    l = c.come(40);
+  assert.equal(new Set(l.map(m => m.p.id)).size, 40);
+  assert.ok(l.every(m => m.p.id > 4000));
+  l.forEach((m, i) => c.sets(m, (i % 8) - 4, Math.floor(i / 8) - 2));
+  for (const m of l) {
+    let was = null,
+      there = 0;
+    for (let t = -500; t < 1200; t += 0.5) {
+      const o = {},
+        on = c.on(m, t, o, 600);
+      if (on === false) Object.assign(o, { x: m.trip.x, z: m.trip.z });
+      if (on === null) was = null;
+      else {
+        if (was) assert.ok(Math.hypot(o.x - was.x, o.z - was.z) < 1.6, `${m.i} at ${t}`);
+        was = o;
+      }
+      if (on === false) there++;
+    }
+    assert.ok(there > 1200 && was === null, 'they were there all the while, and are gone in the end');
+    assert.equal(c.on(m, -10, {}, 600), false);
+  }
+});

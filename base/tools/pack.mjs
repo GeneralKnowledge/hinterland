@@ -38,7 +38,7 @@ function reach(game) {
     base = path.join(root, 'base'),
     names = others(game),
     go = f => {
-      if (seen.has(f) || !fs.existsSync(f)) return;
+      if (seen.has(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isFile()) return; // words in a text can look like an import, too
       seen.add(f);
       const s = fs.readFileSync(f, 'utf8');
       for (const m of s.matchAll(

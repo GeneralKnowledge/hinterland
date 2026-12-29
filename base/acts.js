@@ -232,6 +232,23 @@ export const ACTS = {
     { t: 9.8, bend: [0, 0, 2], head: [-10, 0, 6], handL: [-0.3, 1.04, 0.3], handR: [0.34, 1.82, 0.36] },
     { t: 11, bend: [2, 0, 0], head: [-6, 0, -14], handL: 'free', handR: [0.3, 1.1, 0.34] },
   ] },
+  // what `honours` (drill.js) is for those far off, who have no hands to hold it with: one 12-second round
+  honour: { only: 'up', loop: true, clock: true, in: 0.3, out: 0.3, keys: [
+    { t: 0, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], head: [0, 0, 0], bend: [0, 0, 0] },
+    { t: 0.84, handR: [0.32, 1.52, 0.3], shaft: [0, 1, 0], bend: [-3, 0, 0] },
+    { t: 1.26, handR: [0.31, 1.0, 0.25], shaft: [0, 1, 0], bend: [1, 0, 0] },
+    { t: 2.3, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], bend: [0, 0, 0] },
+    { t: 3, handR: [0.32, 1.52, 0.3], shaft: [0, 1, 0], bend: [-3, 0, 0] },
+    { t: 3.42, handR: [0.31, 1.0, 0.25], shaft: [0, 1, 0], bend: [1, 0, 0] },
+    { t: 4.44, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], bend: [0, 0, 0] },
+    { t: 5.16, handR: [0.32, 1.52, 0.3], shaft: [0, 1, 0], bend: [-3, 0, 0] },
+    { t: 5.58, handR: [0.31, 1.0, 0.25], shaft: [0, 1, 0], bend: [1, 0, 0] },
+    { t: 6.96, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], head: [0, 0, 0], bend: [0, 0, 0] },
+    { t: 8.2, handR: [0.27, 1.0, 0.3], shaft: [0, -0.45, 0.9], head: [24, 0, 0], bend: [9, 0, 0] },
+    { t: 10.3, handR: [0.27, 1.0, 0.3], shaft: [0, -0.45, 0.9], head: [24, 0, 0], bend: [9, 0, 0] },
+    { t: 11.4, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], head: [0, 0, 0], bend: [0, 0, 0] },
+    { t: 12, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], head: [0, 0, 0], bend: [0, 0, 0] },
+  ] },
   // ---- when they have had enough
   // a fist in the air, and again, and shouting
   shakesfist: { only: 'up', loop: true, in: 0.25, out: 0.4, keys: [

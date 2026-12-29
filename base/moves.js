@@ -6,6 +6,8 @@ import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
 import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
+import { Player, highstep } from './acting.js';
+import { ACTS } from './acts.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -365,7 +367,7 @@ export class Moves {
   }
 }
 // The turn that takes the axes to X, Y and Z.
-function turned(X, Y, Z) {
+export function turned(X, Y, Z) {
   const t = X[0] + Y[1] + Z[2];
   if (t > 0) {
     const s = 0.5 / Math.sqrt(t + 1);
@@ -460,7 +462,7 @@ export function habit(p, v, t, uses) {
           ? 'walk-carry'
           : bad || p.lame
             ? 'walk-injured'
-            : p.act === 'march'
+            : /^(march|display)$/.test(p.act)
               ? 'walk-formal'
               : of(id, 2, ['walk', 'walk-relaxed', 'walk-relaxed', 'walk-female', 'walk']),
       k = s / CLIPS[c][3],
@@ -866,7 +868,8 @@ export class Mover {
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
   // kneel, lame. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
-  // above; whoever asks also moves them.
+  // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
+  // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
     if (p.down && !this.fell) {
@@ -995,6 +998,10 @@ export class Mover {
         (this.turns ?? 0) + dt * (name === 'hurt' || name === 'crawls' ? v / DRAGS : 0.45 + v * 0.8);
       f(moves, a, w, how[name], how[name].at ?? this.turns, out, o);
     }
+    this.high1 = ease(this.high1 ?? 0, p.highstep ?? 0, 14, 6);
+    if (this.high1 > 0.02) highstep(a, this.high1);
+    // a movement made of key poses: acts.js
+    if (this.player || p.plays || p.act in ACTS) (this.player ??= new Player()).bend(moves, a, p, dt, time);
     this.jolts?.bend(moves, a, dt);
     if (this.roar > 0.02 && !p.down) {
       const r = this.roar;
@@ -1036,6 +1043,7 @@ export class Mover {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }
+    if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     return moves.at;
   }
 }

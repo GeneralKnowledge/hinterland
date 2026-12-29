@@ -1,0 +1,157 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Acts</title>
+<style>
+  body { margin: 0; background: #888; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="view"></canvas>
+<script type="importmap">
+  { "imports": { "base/": "../" } }
+</script>
+<script type="module">
+  import * as THREE from 'base/vendor/three.module.min.js';
+  import { Stage } from 'base/stage.js';
+  import { Moves } from 'base/moves.js';
+  import { Homes } from 'base/homes.js';
+  import { Crowd } from 'base/crowd.js';
+  import { Mason } from 'base/blocks.js';
+  import { ACTS, SCENES } from 'base/acts.js';
+  import { Actor, Scene, longOf } from 'base/acting.js';
+
+  const out = { h: 0, rock: 0.2, hue: 0.5 },
+    sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
+    stage = new Stage(document.getElementById('view'), { sample, out });
+  stage.moves = new Moves();
+  const homes = new Homes(stage, { homes: [], road: () => 99, sample, dry: () => 1 }),
+    { uFolk, uFire, uBounce } = homes.U,
+    crowd = new Crowd(stage, { max: 12, uFolk, uFire, uBounce, mat: homes.mat }),
+    mesh = f => {
+      const b = new Mason(0.4);
+      f(b);
+      const m = new THREE.Mesh(b.geometry(), homes.mat);
+      stage.put(m, { x: 0, y: 0, z: 0 });
+      return m;
+    },
+    horse = mesh(b => b.block(0, 0, 0, 0.42, 1.25, 1.5, { mat: 3 })),
+    door = mesh(b => b.block(0, 0, -0.78, 1, 2, 0.1, { mat: 3 }));
+  const man = (id, o) => ({ id, y: 0, x: 0, z: 0, yaw: 0, tall: 1, folk: id % 4, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act: 'idle-a', ...o }); // prettier-ignore
+  let list, tick;
+  // name of a movement, of a scene, or 'trample' and 'over'
+  const begin = n => {
+    crowd.known.clear();
+    horse.visible = n === 'rides';
+    door.visible = n === 'bangs';
+    let t = -0.4;
+    if (n === 'trample') {
+      // four who march on over somebody who has just been pushed out in front of them
+      const a = new Actor('fallsforward', { x: -1.2, z: -0.4, yaw: -Math.PI / 2 }, 'curls'),
+        men = [0, 1, 2, 3].map(i => man(11 + i, { gear: 1, act: 'march', x: (i % 2) * 0.5 - 0.25, z: 3 + (i >> 1) * 1.3, trod: false })); // prettier-ignore
+      let hits = 0;
+      list = [man(7), ...men];
+      tick = dt => {
+        for (const m of men) {
+          m.z -= 1.35 * dt;
+          const near = Math.max(a.over(m.x, m.z), a.over(m.x, m.z - 0.3), a.over(m.x, m.z - 0.5)); // prettier-ignore
+          m.y += (0.8 * a.over(m.x, m.z) - m.y) * Math.min(1, dt * 14);
+          m.highstep = near > 0.05 ? 1 : 0;
+          if (!m.trod && Math.abs(m.z - a.z) < 0.25) {
+            m.trod = true;
+            a.bump(m.x, m.z, 1);
+            if (++hits === 3) a.now('lies');
+          }
+        }
+        Object.assign(list[0], a.update(dt).look);
+      };
+      return { long: 5.4, size: 3.6, side: 60, high: 0.7 };
+    }
+    if (SCENES[n]) {
+      const S = SCENES[n],
+        one = man(11, { gear: S.first === 'pushes' ? -1 : 1, act: S.first === 'pushes' ? 'idle-a' : 'march', x: 0, z: 0 }),
+        where = [Scene.near(n)[0], -Scene.near(n)[1] - (S.first === 'pushes' ? 0 : 1.2 * ACTS[S.first].hits), { shove: 0.3, shovedown: 2.9, cuff: 1.7, push: 0 }[n]],
+        other = man(7, { x: where[0], z: where[1], yaw: where[2] }),
+        s = new Scene(n, one, other, { then: S.hard ? ['curls'] : [] });
+      list = [one, other];
+      tick = dt => {
+        if ((t += dt) < 0) return;
+        if (S.first !== 'pushes' && t > 0) one.z -= 1.2 * dt;
+        s.update(dt);
+        one.plays = s.mine;
+        if (s.theirs) Object.assign(other, s.theirs);
+        if (s.other?.done && !s.other.lies) other.plays = null;
+      };
+      return { long: 2.4, size: 2.9, side: n === 'push' ? 75 : 30 };
+    }
+    const A = ACTS[n],
+      p = man(7, { gear: n === 'drill' ? 1 : -1 });
+    list = [p];
+    if (A.loop) {
+      p.act = n;
+      if (n === 'rides') p.y = 1.25;
+      tick = dt => A.only && (p.z -= 1.35 * dt);
+      return { long: longOf(n), size: 2.3, side: n === 'curls' ? 60 : n === 'bangs' ? 120 : 35, high: n === 'rides' ? 1.4 : n === 'curls' ? 0.4 : 1, wait: 1, follow: !!A.only };
+    }
+    const lying = { getsup: 1, lies: 1 }[n],
+      a = new Actor(lying ? (n === 'getsup' ? 'fallsforward' : 'curls') : n, p);
+    if (lying) a.t = 2;
+    let on = false;
+    tick = dt => {
+      if ((t += dt) < 0 && !lying) return;
+      if (lying && !on && t > 0) (on = true), a.now(n);
+      if (A.only) return void ((p.z -= 1.35 * dt), (p.plays = t < longOf(n) ? { name: n, t } : null));
+      Object.assign(p, a.update(dt).look);
+      if (a.done && !a.lies) p.plays = null;
+    };
+    return { long: longOf(n) + (A.ends ? 0.4 : 0.6), size: 2.6, side: n === 'staggers' ? 10 : n === 'fallsaside' ? 20 : 62, high: 0.8, follow: !!A.only };
+  };
+  const eye = (x, z, size, high, side) => {
+    const a = (side * Math.PI) / 180,
+      fov = 24,
+      d = size / 2 / Math.tan((fov * Math.PI) / 360),
+      rise = 0.2;
+    Object.assign(stage.eye, { x: x - Math.sin(a) * d * Math.cos(rise), y: high + Math.sin(rise) * d, z: z - Math.cos(a) * d * Math.cos(rise), yaw: a + Math.PI, pitch: -rise }); // prettier-ignore
+    const c = stage.camera ?? stage.cam;
+    if (c.fov !== fov) {
+      c.fov = fov;
+      c.updateProjectionMatrix();
+    }
+  };
+  stage.settle(0);
+  window.bench = {
+    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS)],
+    crowd,
+    show(n, look, { side, w, h, size, from = 0, to, film }) {
+      const s = begin(n),
+        c = document.createElement('canvas'),
+        x = c.getContext('2d'),
+        one = !!film, // a film: every picture by itself
+        rows = one ? 1 : Math.ceil(look / 6),
+        cols = one ? 1 : Math.min(6, look),
+        dt = 1 / 60,
+        end = to ?? s.long,
+        frames = [];
+      if (one) look = Math.round((end - from) * film) + 1;
+      c.width = w * cols;
+      c.height = h * rows;
+      const go = t => {
+        for (let k = 0; k < Math.round(t / dt); k++) {
+          tick(dt);
+          stage.U.uTime.value += dt;
+          crowd.show(list, dt);
+        }
+      };
+      go(0.4 + (s.wait ?? 0) + from);
+      for (let i = 0; i < look; i++) {
+        if (i) go((end - from) / (look - 1));
+        const mid = s.follow ? list[0].z : -0.35;
+        eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side);
+        stage.light(0.36, 60);
+        if (!i) stage.draw(0, { full: true }); // the lens has only just been changed
+        stage.draw(0, { full: true });
+        x.drawImage(stage.renderer.domElement, one ? 0 : w * (i % 6), one ? 0 : h * Math.floor(i / 6), w, h);
+        if (one) frames.push(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
+      }
+      return one ? frames : c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    },
+  };
+</script>

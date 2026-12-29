@@ -35,6 +35,7 @@ import { USES as TOYS } from './playthings.js';
 import { USES as DRILL } from './drill.js';
 import { USES as MEALS } from './mealtools.js';
 import { USES as BEES } from './beetools.js';
+import { USES as POSING } from './posing.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -233,6 +234,7 @@ export const USES = {
   ...DRILL,
   ...MEALS,
   ...BEES,
+  ...POSING,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.

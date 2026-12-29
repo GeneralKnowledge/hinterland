@@ -7,12 +7,15 @@
 // who   { seed, trade, means 0..1, heads, kids, babes, old, faith (a key of SHRINE in homely.js, or null), sand: a dry warm country, years: how long they
 //         have lived here, season 0 spring … 3 winter, lit: a fire and lights burn, short 0..1: how hungry they are, lost: how many they buried, dyes,
 //         before: { kids, trade } those who lived here before them, if anybody remembers: their children's heights beside the door, a tool nobody has fetched,
+//         pomp 0..1: how much of it is there to be seen, for a court or whoever would like to be one (regal.js); grand: [{ n, kind: 'painting' or 'tapestry', a: high for 1 across, in: the
+//         use of the room }] what hangs there in gold frames, n being whatever number the game knows it by,
 //         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
 // A room of a larger house (chambers.js) also has use: one of USES below, ways: further doorways to keep free, and thin: which of its walls are between rooms.
 // plan  { items, spots: where people cook, sit, sleep and work, route(from, to): the way there on foot, start: just inside the door, lamps: [[x, y, z, strength]…], room, who }
 import { hash } from './random.js';
 import * as F from './furniture.js';
 import * as M from './homely.js';
+import * as R from './regal.js';
 import { antlers, stick } from './goods.js';
 import { cask, woven, FRUIT } from './stores.js';
 import { HABITS, habitsOf, PIECES as ODD, HANGS as ODDHUNG } from './habits.js';
@@ -296,6 +299,20 @@ const PIECES = {
   armsRack: { w: 1.9, d: 0.85, draw: (b, k, h, p) => F.rack(put(b, 0, 0, 0), 1.7, Array.from({ length: p.n }, (_, i) => ['spear', 'sword', 'shield', 'spear', 'axe', 'long', 'helmet', 'mace'][floor(hash(i, floor(k * 999), 5) * 8)])) }, // prettier-ignore
   strongbox: { w: 1.05, d: 0.62, draw: strongbox },
   throne: { w: 3, d: 1.9, tall: true, draw: throne },
+  // and what is only there to be looked at (regal.js)
+  stateBed: { w: 2.15, d: 2.36, tall: true, draw: (b, k, h, p) => R.stateBed(b, k, { dye: dye(h, 0), two: dye(h, 1), sign: h.sign, H: p.top - 0.42 }) }, // prettier-ignore
+  stateChair: { w: 0.8, d: 0.9, draw: (b, k, h) => R.stateChair(b, k, { dye: dye(h, 0), tall: 1.4 }) },
+  stateTable: { w: 3.7, d: 2.9, free: true, draw: stateTable },
+  plateBuffet: { w: 1.78, d: 0.66, tall: true, draw: (b, k, h) => R.plateBuffet(b, k, { dye: dye(h, 1), much: 0.35 + 0.65 * h.pomp }) }, // prettier-ignore
+  harness: { w: 0.7, d: 0.62, tall: true, draw: (b, k, h) => R.harness(b, k, { dye: dye(h, 0) }) },
+  bust: { w: 0.5, d: 0.5, draw: (b, k) => R.bust(b, k) },
+  library: {
+    w: 1.5,
+    d: 0.46,
+    tall: true,
+    draw: (b, k, h, p) => R.library(b, k, { H: min(2.5, p.top - 0.5) }),
+  },
+  candelabrum: { w: 0.5, d: 0.5, draw: (b, k, h) => R.candelabrum(b, k, { lit: h.lit }) },
   // by trade
   loom: { w: 1.55, d: 0.62, tall: true, reach: 0.6, draw: (b, k, h) => M.loom(b, k, dye(h, 1)) },
   wool: { w: 0.46, d: 0.46, draw: (b, k) => M.wool(b, k) },
@@ -363,6 +380,8 @@ const HANGS = {
     draw: (b, k, h, p) =>
       M.picture(b, k, [h.pictures[p.n]].map(d => (typeof d === 'function' ? d() : d))[0], h.means),
   },
+  painting: { w: 1, lo: 1, hi: 3, draw: (b, k, h, p) => R.painting(b, k, p.a, p.room) },
+  tapestry: { w: 1, lo: 1, hi: 3, draw: (b, k, h, p) => R.tapestry(b, k, p.a, p.room) },
   drawings: { w: 0.95, lo: 0.4, hi: 1.05, draw: (b, k, h) => M.drawings(b, k, h.kids) },
   lowPegs: { w: 0.8, lo: 0.45, hi: 1.12, draw: (b, k, h) => M.lowPegs(b, k, h.kids) },
   arms: { w: 1.1, lo: 1, hi: 1.9, sharp: true, draw: (b, k, h) => M.arms(put(b, -0.15, 0, 0), k, dye(h, 0)) },
@@ -597,7 +616,17 @@ function washstand(b, k, h) {
   F.bowl(put(b, 0.12, F.TOP, -0.02), k, true);
   if (h.home > 0.5) M.folded(put(b, 0.05, F.TOP * 0.4, 0), k, 2);
 }
+// A table under a carpet, chairs with arms round it, and what counsel is taken over.
+function stateTable(b, k, h) {
+  const y = R.clothTable(b, k, { L: 2.5, D: 1.15, dye: dye(h, 1) }),
+    q = i => hash(floor(k * 7919), i, 2044);
+  for (const e of [-1, 1]) for (const x of [-0.8, 0, 0.8]) R.stateChair(put(b, x, 0, e * 0.93, e > 0 ? 0 : PI), q(1), { dye: dye(h, 0), tall: 1.2, W: 0.62 }); // prettier-ignore
+  R.heavens(put(b, 0.85, y, 0.1), k, 1.1);
+  for (let i = 0; i < 5; i++) b.block(-0.7 + 0.32 * i, y, 0.2 * (q(9 + i) - 0.5), 0.21, 0.003, 0.3, { mat: DAUB, course: 2, solid: false, yaw: q(20 + i) - 0.5 }); // prettier-ignore
+  for (const x of [-0.95, 0.25]) F.candle(put(b, x, y, 0.05), q(30 + x));
+}
 function trestle(b, k, h) {
+  if (h.pomp > 0.3 && h.trade !== 'innkeeper') return feast(b, k, h);
   const q = i => hash(floor(k * 7919), i, 2043),
     y = F.TOP;
   F.table(b, 'trestle', { L: 2.7, W: 0.82, k });
@@ -612,12 +641,42 @@ function trestle(b, k, h) {
   F.candle(put(b, 0.62, y + 0.007, 0.03), k);
   if (h.short < 0.6) F.loaf(put(b, -0.5, y + 0.007, 0.02, q(71)), k);
 }
+// The same for a hall where people are seen eating: white linen, and gold to drink out of at one end.
+function feast(b, k, h) {
+  const q = i => hash(floor(k * 7919), i, 2042);
+  for (const e of [-1, 1]) F.bench(put(b, 0, 0, e * 0.76, 0.01 * e), 2.4, k + e);
+  const y = R.clothTable(b, k, { L: 2.7, D: 0.84, H: F.TOP, dye: 5 });
+  b.block(0, y, 0, 2.68, 0.004, 0.3, { ...R.brocade(dye(h, 0)), up: true });
+  for (let i = 0; i < 6; i++) {
+    const o = put(
+      b,
+      -0.9 + 0.9 * (i % 3) + 0.06 * (q(i) - 0.5),
+      y + 0.004,
+      i < 3 ? -0.28 : 0.28,
+      i < 3 ? 0 : PI,
+    );
+    o.round(
+      [0, 0, 0],
+      [0, 0.012, 0],
+      0.09,
+      0.12,
+      q(50 + i) < h.pomp ? R.GILT : { mat: IRON, solid: false },
+      12,
+    );
+    o.round([0.2, 0, 0.03], [0.2, 0.05, 0.03], 0.035, 0.012, R.GILT, 8);
+    o.round([0.2, 0.05, 0.03], [0.2, 0.13, 0.03], 0.02, 0.045, R.GILT, 9);
+  }
+  R.candelabrum(put(b, 0.45, y, 0), k, { H: 0.5, lit: h.lit, n: 4 });
+  F.jug(put(b, -0.45, y, 0.02), k);
+  if (h.short < 0.6) M.fruitBowl(put(b, 0, y, 0), fruit(h, k), k);
+}
 function strongbox(b, k) {
   F.chest(b, k, 0.98);
   for (const x of [-0.34, 0, 0.34]) b.block(x, 0.02, 0, 0.05, 0.57, 0.5, { mat: IRON, solid: false });
   b.block(0, 0.3, -0.25, 0.14, 0.16, 0.05, { mat: IRON, solid: false });
 }
 function throne(b, k, h) {
+  if (h.pomp > 0.3) return R.seatOfState(b, k, { dye: dye(h, 0), two: dye(h, 1), sign: h.sign, sun: h.pomp > 0.7 }); // prettier-ignore
   b.block(0, 0, 0, 3, 0.16, 1.9, { mat: STONE, seed: k });
   b.block(0, 0.16, 0.15, 2.1, 0.16, 1.5, { mat: STONE, seed: 1 - k });
   const o = put(b, 0, 0.32, 0.35);
@@ -736,6 +795,17 @@ const ALL = ['fire', 'sleep', 'work', 'eat', 'sit', 'pray', 'own', 'wall', 'clot
     guard: { does: ['fire', 'mess'], stand: ['armsRack', 'armsRack', 'trestle', 'wallBench', 'casks', 'pallet', 'pallet', 'pallet', 'bucket'], hang: ['arms', 'pegs', 'arms', 'pegs'] }, // prettier-ignore
     treasury: { does: [], stand: ['strongbox', 'strongbox', 'strongbox', 'desk', 'chest', 'scales', 'strongbox', 'chest'], hang: ['keeps'] }, // prettier-ignore
   };
+// The same rooms where somebody means to be looked up to.
+const REGAL = {
+  throne: { ...USES.throne, stand: ['plateBuffet', 'candelabrum', 'candelabrum', 'harness', 'harness', 'bust', 'bust', 'settle', 'candelabrum', 'wallBench', 'candelabrum'], hang: ['banner', 'banner', 'banner', 'banner', 'arms', 'antlers', 'arms'], cloth: 0 }, // prettier-ignore
+  council: { ...USES.council, stand: ['stateTable', 'library', 'bust', 'candelabrum', 'library', 'chest', 'candelabrum', 'stateChair'], hang: ['arms', 'keeps'], cloth: 1 }, // prettier-ignore
+  chamber: { ...USES.chamber, stand: ['stateChair', 'chest', 'candelabrum', 'washstand', 'chest', 'stateChair'], hang: ['keeps'] }, // prettier-ignore
+  study: { ...USES.study, stand: ['desk', 'library', 'stateChair', 'candelabrum', 'library', 'bust'] },
+  guests: { ...USES.guests, stand: ['chest', 'candelabrum', 'washstand', 'stateChair'] },
+  hall: { ...USES.hall, stand: ['plateBuffet', 'settle', 'candelabrum', 'chest', 'bust', 'harness'], hang: ['arms', 'antlers', 'hanging'] }, // prettier-ignore
+  chapel: { ...USES.chapel, stand: ['candelabrum', 'candelabrum', 'wallBench', 'wallBench'] },
+  porch: { ...USES.porch, stand: ['harness', 'harness', 'wallBench'] },
+};
 // What colour the plaster was washed in, as homeF (glsl-folk.js) takes it: 0 for bare earth, 2 white, 3 rose, 4 ochre, 5 blue, 6 green, 7 ox blood; .5 more when they only
 // did it as high as one leans. Chalk costs next to nothing, blue a great deal; and it takes somebody who minds.
 export function washed({ means = 0.4, home = 0.5, sand, seed = 0.5 }, room = 0) {
@@ -748,7 +818,9 @@ export function washed({ means = 0.4, home = 0.5, sand, seed = 0.5 }, room = 0) 
 export function arrange(room, facts = {}) {
   room = { windows: [], posts: [], high: 2.2, ...room };
   room.top ??= room.high;
-  const use = USES[room.use ?? 'all'],
+  const pomp = facts.pomp ?? 0,
+    regal = (pomp > 0.15 && REGAL[room.use]) || null, // one of the rooms that are shown to people, in a house that has something to show
+    use = regal ?? USES[room.use ?? 'all'],
     whole = !room.use,
     // A house without a kitchen cooks in the hall, and one without a study keeps its trade there.
     does = k => use.does.includes(k) || (room.use === 'hall' && (['under', 'wash', 'own'].includes(k) ? !has('kitchen') : k === 'work' && !has('study'))) || (room.use === 'chamber' && k === 'toys' && !has('children') && !!facts.kids), // prettier-ignore
@@ -774,6 +846,13 @@ export function arrange(room, facts = {}) {
   if (!who.dyes) {
     const from = who.means > 0.6 ? [3, 4, 13, 7, 0, 6] : who.means > 0.3 ? [3, 0, 2, 9, 12, 11, 4] : [9, 14, 10, 5, 12, 11]; // prettier-ignore
     who.dyes = from.map((d, i) => [q(134, i), d]).sort((a, b) => a[0] - b[0]).slice(0, 4).map(o => o[1]); // prettier-ignore
+  }
+  who.pomp = regal ? pomp : 0;
+  if (regal) {
+    // plaster with a figure stencilled on it, and slabs of two colours underfoot, if it is stone they walk on
+    const u = hash(s, 7, 1981);
+    room.paint = pomp > 0.25 ? 10 + (room.use === 'throne' ? [7, 5, 7][floor(3 * u)] : [7, 6, 4, 5, 3][floor(5 * u)]) : null; // prettier-ignore
+    room.tiles = pomp > 0.4 && ['throne', 'council', 'chapel', 'porch'].includes(room.use);
   }
   const items = [],
     spots = [],
@@ -895,8 +974,8 @@ export function arrange(room, facts = {}) {
     }
     return null;
   };
-  const hang = (kind, k, want = () => 0) => {
-    let P = HANGS[kind];
+  const hang = (kind, k, want = () => 0, more = null) => {
+    let P = { ...HANGS[kind], ...more?.size };
     // what is sharp hangs higher where there are little ones, as high as the room lets it
     const up = who.kids && P.sharp ? clamp(room.high - P.hi - 0.02, 0, 0.3) : 0;
     P = { ...P, lo: P.lo + up, hi: P.hi + up };
@@ -905,7 +984,7 @@ export function arrange(room, facts = {}) {
     E.forEach((e, i) => {
       for (let t = P.w / 2 + 0.05; t <= e.L - P.w / 2 - 0.05; t += 0.17) {
         if (!clear(i, t - P.w / 2, t + P.w / 2, P.lo, P.hi)) continue;
-        const p = { x: e.x + e.ux * t - e.ox * 0.01, z: e.z + e.uz * t - e.oz * 0.01, y: up, yaw: atan2(e.ox, e.oz), kind, k, wall: i, t, hangs: true }; // prettier-ignore
+        const p = { x: e.x + e.ux * t - e.ox * 0.01, z: e.z + e.uz * t - e.oz * 0.01, y: up, yaw: atan2(e.ox, e.oz), kind, k, wall: i, t, hangs: true, ...more }; // prettier-ignore
         p.good = want(p) + hash(s + floor(k * 999), i * 40 + round(t * 6), 1993);
         if (!best || p.good > best.good) best = p;
       }
@@ -946,9 +1025,66 @@ export function arrange(room, facts = {}) {
     const { w, d, free } = PIECES[o.kind],
       p = there({ w, d, free, k: q(120, i), seats: 6, ...o }, o.kind);
     items.push(p);
-    if (o.kind === 'throne') spot('rule', p, 0, -0.1, PI, { seat: 0.75 });
+    if (o.kind === 'throne')
+      spot('rule', p, 0, pomp > 0.3 ? 0.18 : -0.1, PI, { seat: pomp > 0.3 ? 0.42 + R.SEATED[0] : 0.75 });
     if (o.kind === 'trestle') benches(p);
     if (o.kind === 'candles' && who.lit) lamps.push([p.x, 1.2, p.z, 0.5]);
+  }
+  // ---------------------------------------------------------------- what is to be seen first by whoever comes in
+  if (regal) {
+    const seat = (room.place ?? []).find(o => o.kind === 'throne'),
+      tall = room.high > 5;
+    if (seat) {
+      // a carpet from the steps to the door, or as far as it goes
+      const f = [-sin(seat.yaw), -cos(seat.yaw)];
+      let L = 0;
+      while (L < 16 && fits(room.pts, { x: seat.x + f[0] * (1.2 + L), z: seat.z + f[1] * (1.2 + L), yaw: seat.yaw, w: 1.2, d: 0.5 })) L += 0.2; // prettier-ignore
+      if (L > 2) items.push({ kind: 'runner', x: seat.x + f[0] * (0.98 + L / 2), z: seat.z + f[1] * (0.98 + L / 2), yaw: seat.yaw, k: q(180), L }); // prettier-ignore
+      const n = L > 9 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const t = 1 + L * (n > 1 ? 0.28 + 0.46 * i : 0.5),
+          p = { x: seat.x + f[0] * t, z: seat.z + f[1] * t };
+        items.push({ kind: 'chandelier', ...p, y: room.high - 0.04, yaw: q(181), k: q(182), drop: room.high - 3.9, R: 0.95 }); // prettier-ignore
+        if (who.lit) lamps.unshift([p.x, 3.6, p.z, 0.95]);
+      }
+    } else if (room.high > 2.9 && A > 14 && pomp > 0.35) {
+      const c = [0, 1].map(i => room.pts.reduce((v, p) => v + p[i], 0) / room.pts.length);
+      items.push({ kind: 'chandelier', x: c[0], z: c[1], y: room.high - 0.04, yaw: q(181), k: q(182), drop: 0.72, R: 0.5 }); // prettier-ignore
+      if (who.lit) lamps.unshift([c[0], room.high - 0.75, c[1], 0.7]);
+    }
+    // velvet before the windows
+    if (pomp > 0.3)
+      for (const v of room.windows) {
+        const o = E.map((e, i) => ({ e, i, t: (v.x - e.x) * e.ux + (v.z - e.z) * e.uz, far: abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz) })).filter(o => o.t > 0 && o.t < o.e.L).sort((a, b) => a.far - b.far)[0]; // prettier-ignore
+        if (!o || o.far > 0.6) continue;
+        const W = v.wide ?? 0.6,
+          half = W / 2 + 0.5,
+          H = min((v.sill ?? 0.95) + (v.tall ?? 0.75) + 0.18, room.high - 0.12);
+        if (o.t < half || o.t > o.e.L - half || !clear(o.i, o.t - half, o.t - W / 2 - 0.1, 0, H) || !clear(o.i, o.t + W / 2 + 0.1, o.t + half, 0, H)) continue; // prettier-ignore
+        for (const e of [-1, 1]) high[o.i].push([o.t + (e < 0 ? -half : W / 2), o.t + (e < 0 ? -W / 2 : half), 0, H]); // prettier-ignore
+        items.push({ kind: 'curtains', x: o.e.x + o.e.ux * o.t - o.e.ox * 0.03, z: o.e.z + o.e.uz * o.t - o.e.oz * 0.03, yaw: atan2(o.e.ox, o.e.oz), k: q(183), W, H }); // prettier-ignore
+        (room.dressed ??= new Set()).add(v);
+      }
+    // the family, in gold frames; and a wall of wool. The largest of them where one looks on the way in.
+    for (const o of who.grand ?? []) {
+      if (o.in !== room.use) continue;
+      const k = q(184, o.n),
+        z = (o.kind === 'painting' ? R.paintingOf : R.tapestryOf)(k, o.a, room.high),
+        size = { w: z.W + 0.42, lo: z.y1 - z.H - 0.2, hi: min(room.high, z.y1 + 0.35) };
+      hang(o.kind, k, p => (seat ? 0.12 * from(p, seat) : 0.25 * from(p, door)) - 0.5 * abs(p.t / E[p.wall].L - 0.5), { size, n: o.n, a: o.a, room: room.high }); // prettier-ignore
+    }
+    // panels along the foot of the walls, except where somebody goes through
+    if (pomp > 0.25)
+      E.forEach((e, i) => {
+        const low = tall ? 1.3 : min(1.1, ...room.windows.map(v => (v.sill ?? 0.95) - 0.08)),
+          gaps = [...high[i].filter(h => h[2] === 0 && h[3] === 3), [e.L, e.L]].sort((a, b) => a[0] - b[0]);
+        let t = 0;
+        for (const [a, c] of gaps) {
+          const u = e.ux * e.oz - e.uz * e.ox > 0 ? t : a; // it is drawn towards its own right
+          if (a - t > 0.3) items.push({ kind: 'wainscot', x: e.x + e.ux * u, z: e.z + e.uz * u, yaw: atan2(e.ox, e.oz), k: q(185, i), L: a - t, H: low }); // prettier-ignore
+          t = max(t, c);
+        }
+      });
   }
   // ---------------------------------------------------------------- the fire, about which a house is built
   const small = A < 9,
@@ -1004,12 +1140,19 @@ export function arrange(room, facts = {}) {
       const a = PIECES[p.kind].along;
       spot('sleep', p, a ? t : u, a ? -u : t, PI + (a ? PI / 2 : 0), o);
     };
-  const two = who.means > 0.7 && room.high > 2.1 ? 'postBed' : who.means > 0.22 ? 'greatBed' : null,
+  const two =
+      regal && who.pomp > 0.3 && room.high > 2.9 && room.use === 'chamber'
+        ? 'stateBed'
+        : who.means > 0.7 && room.high > 2.1
+          ? 'postBed'
+          : who.means > 0.22
+            ? 'greatBed'
+            : null,
     dark = p => far * away(p) + (p.end < 0.12 ? 2.4 * like(3) : 0) + (cosy + 0.3 * !!who.old) * warm(p);
   while (left > 0 && pairs.length < 3) {
     let p =
       left > 1 && two && A > (whole ? 11 : 7)
-        ? (two === 'postBed' ? stand(two, q(20, pairs.length), dark) : laid(two, q(20, pairs.length), dark)) ?? laid('pallet', q(21, pairs.length), dark)
+        ? (two === 'stateBed' && !pairs.length ? stand(two, q(20), dark, { top: room.high }) ?? stand('postBed', q(20), dark) : two === 'postBed' || two === 'stateBed' ? stand('postBed', q(20, pairs.length), dark) : laid(two, q(20, pairs.length), dark)) ?? laid('pallet', q(21, pairs.length), dark)
         : ((who.means > 0.35 && !(small && whole) && laid('bed', q(22, pairs.length), dark)) || laid('pallet', q(22, pairs.length), dark)); // prettier-ignore
     p ??=
       pairs.length || left < big ? null : (stand('smallPallet', q(23), dark) ?? stand('roll', q(23), dark));
@@ -1145,8 +1288,11 @@ export function arrange(room, facts = {}) {
       longTable(q(141, i), p => -0.3 * away(p));
       continue;
     }
-    const p = stand(kind, q(141, i), wants[kind] ?? (p => 0.25 * away(p)), kind === 'armsRack' ? { n: 3 + floor(5 * q(142, i)) } : {}); // prettier-ignore
+    const p = stand(kind, q(141, i), wants[kind] ?? (p => 0.25 * away(p)), kind === 'armsRack' ? { n: 3 + floor(5 * q(142, i)) } : kind === 'library' ? { top: room.high } : {}); // prettier-ignore
     if (!p) continue;
+    if (kind === 'candelabrum' && who.lit && lamps.length < 4) lamps.push([p.x, 1.65, p.z, 0.45]);
+    if (kind === 'stateTable') for (const e of [-1, 1]) for (const x of [-0.8, 0, 0.8]) spot('sit', p, x, e * 0.93, e < 0 ? PI : 0, { seat: R.SEATED[0], table: true }); // prettier-ignore
+    if (kind === 'stateChair') spot('sit', p, 0, 0, 0, { seat: R.SEATED[0] });
     if (kind === 'candles' && who.lit) lamps.push([p.x, 1.2, p.z, 0.4]);
     if (kind === 'desk') spot('work', p, 0, -0.32, PI, { trade: who.trade, seat: F.SEAT });
     if (kind === 'dough') spot('work', p, 0, -PIECES.dough.d / 2 - 0.3, PI, { trade: 'baker' });
@@ -1213,6 +1359,7 @@ export function arrange(room, facts = {}) {
     hang('hanging', q(66, i), p => 0.2 * away(p));
   if (who.home > 0.5 + 0.25 * q(108) && who.short < 0.7)
     for (const v of room.windows) {
+      if (room.dressed?.has(v)) continue;
       const e = E.map(e => ({ e, t: (v.x - e.x) * e.ux + (v.z - e.z) * e.uz, far: abs((v.x - e.x) * e.ox + (v.z - e.z) * e.oz) })).filter(o => o.t > 0 && o.t < o.e.L).sort((a, b) => a.far - b.far)[0]; // prettier-ignore
       if (!e || e.far > 0.6) continue;
       const H = (v.tall ?? 0.75) + 0.16,
@@ -1346,7 +1493,11 @@ const SMALL = {
   hung: (b, p) => M.HUNG[p.what](b, p.k),
   washing: (b, p, h) => M.washing(b, p.k, p.L, p.sizes, [5, 5, 14, ...h.dyes]),
   rushes: (b, p) => M.rushes(b, p.k, 2.2, 2.2),
-  rug: (b, p, h) => M.rug(b, p.k, p.W, p.D, cloths(h)),
+  rug: (b, p, h) => (h.pomp > 0.2 ? R.carpet(b, p.k, p.W * 1.15, p.D * 1.15, cloths(h)) : M.rug(b, p.k, p.W, p.D, cloths(h))), // prettier-ignore
+  runner: (b, p, h) => R.runner(b, p.k, p.L, [dye(h, 0), 0]),
+  chandelier: (b, p, h) => R.chandelier(b, p.k, { drop: p.drop, R: p.R, lit: h.lit }),
+  curtains: (b, p, h) => R.curtains(b, p.k, { W: p.W, H: p.H, dye: dye(h, 1), rich: h.pomp }),
+  wainscot: (b, p) => R.wainscot(b, p.L, p.k, p.H),
   toy: (b, p) => M.toy(b, p.k),
   mess: (b, p) =>
     [M.folded, F.beaker, b => stick(b, [0, 0.02, 0], [0.4, 0.02, 0.1], 0.02), F.plate, (b, k) => M.shoes(b, k, 1, 0)][floor(p.k * 5)](b, p.k, 1), // prettier-ignore

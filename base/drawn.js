@@ -31,7 +31,17 @@ function lit(rgb) {
       { length: 256 },
       (_, v) => 250 * Math.min(1, Math.max(0, (v - lo) / (hi - lo))) ** bent,
     );
-  return rgb.map((v, i) => (i % 4 === 3 ? 255 : to[v]));
+  // and has earths and a few dear pigments, not every colour there is
+  const out = new Uint8Array(rgb.length);
+  for (let i = 0; i < rgb.length; i += 4) {
+    const [r, g, b] = [to[rgb[i]], to[rgb[i + 1]], to[rgb[i + 2]]],
+      m = r * 0.32 + g * 0.55 + b * 0.13;
+    out[i] = Math.min(255, m + (r - m) * 0.8 + 3);
+    out[i + 1] = m + (g - m) * 0.8;
+    out[i + 2] = Math.max(0, m + (b - m) * 0.78 - 3);
+    out[i + 3] = 255;
+  }
+  return out;
 }
 
 export class Drawn {

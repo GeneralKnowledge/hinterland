@@ -4,6 +4,7 @@
 //   const s = new Studio(stage, homes, new Drawn(stage))
 //   s.take({ kind: 'face', k, who: [body] })                 a plate of a head and shoulders, nothing behind it, or null while the eye is in a room of its own
 //   s.take({ …, face: { k, age, she } })                     the first of them with the small things of a face: see likeness.js
+//   s.take({ kind: 'state', k, who: [body, …], room })      in state, for a painting: see stateroom.js; the plate has colours, for Drawn.paint()
 //   s.take({ kind: 'home', k, who: [body, …], does, room })   at home, at some work: the first of them is who it is of. does: knit, sew, whittle, mend, drink, sup, spin, sitting-idle and so on, as uses.js has it; room: { seed, means, trade, faith, sand, kids … } as household.js knows a home
 // body: what People.look() gives. The same k is the same picture; another k another chair, another window, another moment of the same work.
 import * as THREE from './vendor/three.module.min.js';
@@ -16,6 +17,7 @@ import { rough } from './handmade.js';
 import { put } from './goods.js';
 import { chair, stool, settle } from './furniture.js';
 import * as M from './homely.js';
+import { stateroom } from './stateroom.js';
 import { Likeness, headOf, upright } from './likeness.js';
 import { hash } from './random.js';
 
@@ -33,15 +35,25 @@ export class Studio {
     this.group = new THREE.Group();
     this.crowd = new Crowd(stage, { max: FEW, uFolk: U.uFolk, uFire: U.uFire, uBounce: U.uBounce, mat: homes.deep, into: this.group }); // prettier-ignore
   }
-  take({ kind = 'face', k = 1, who, does = 'sitting-idle', room = {}, wide = 760, face = null }) {
+  take({
+    kind = 'face',
+    k = 1,
+    who,
+    does = 'sitting-idle',
+    room = {},
+    wide = 760,
+    face = null,
+    colour = kind === 'state',
+  }) {
+    // prettier-ignore
     const { stage } = this;
     if (stage.deep || !who?.length) return null;
     this.#ready();
     const q = n => hash(floor(k) % 999983, n, 3011),
       { eye, cam, carried } = stage,
       was = { eye: { ...eye }, fov: cam.fov, wide: stage.wide, time: stage.U.uTime.value, night: stage.U.uNight.value }, // prettier-ignore
-      set = kind === 'face' ? this.#face(who, q) : this.#home(who, does, room, q),
-      { at, look, fov, a, lamps, mesh, folk, far, close, ambient = [0.05, 0.05, 0.05] } = set,
+      set = kind === 'face' ? this.#face(who, q) : kind === 'state' ? this.#state(who, room, k) : this.#home(who, does, room, q), // prettier-ignore
+      { at, look, fov, a, lamps, mesh, extra = [], folk, far, close, ambient = [0.05, 0.05, 0.05] } = set,
       O = { x: was.eye.x, y: was.eye.y, z: was.eye.z };
     let plate = null,
       like = null;
@@ -49,10 +61,11 @@ export class Studio {
       stage.carried = [];
       stage.scene.add(this.group);
       stage.enter({ objects: [this.group], ambient, fog: [0, 0, 0], thick: 0, lamps: lamps.map(l => ({ ...l, at: l.at.map((v, i) => v + [O.x, O.y, O.z][i]) })) }); // prettier-ignore
-      if (mesh) this.group.add(mesh);
+      if (mesh) this.group.add(mesh, ...extra);
       const d = [look[0] - at[0], look[1] - at[1], look[2] - at[2]];
       Object.assign(eye, { x: O.x + at[0], y: O.y + at[1], z: O.z + at[2], yaw: atan2(-d[0], -d[2]), pitch: atan2(d[1], hypot(d[0], d[2])), roll: 0.03 * (q(90) - 0.5) }); // prettier-ignore
       mesh?.position.set(-at[0], -at[1], -at[2]);
+      for (const m of extra) m.position.set(m.position.x - at[0], m.position.y - at[1], m.position.z - at[2]);
       cam.fov = fov;
       cam.updateProjectionMatrix();
       // nobody is as they were for whoever was drawn before them
@@ -75,12 +88,12 @@ export class Studio {
       if (face) like = (this.like ??= new Likeness()).on(this.crowd, list[0].id, face, eye, list[0].tall);
       this.pen.open();
       stage.draw(0);
-      plate = this.pen.take({ wide, a, far, close, over: like });
+      plate = this.pen.take({ wide, a, far, close, over: like, colour });
     } finally {
       this.crowd.show([], 0);
       like?.geometry.dispose();
       if (mesh) {
-        this.group.remove(mesh);
+        this.group.remove(mesh, ...extra);
         mesh.geometry.dispose();
       }
       stage.enter(null);
@@ -116,6 +129,11 @@ export class Studio {
       ambient: [0.05, 0.05, 0.05],
       lamps: [{ at: [-side * 1.6, h + 0.9, 1.5], c: [0.7, 0.7, 0.7], r: 2.4 }],
     };
+  }
+  // In state: whoever can have themselves painted, in what they have, before what they have (stateroom.js). room: { as, rich, dyes, sign, crowned, keen, sand }.
+  #state(who, room, k) {
+    const { b, ...set } = stateroom({ k, who: who.slice(0, FEW), ...room });
+    return { ...set, mesh: new THREE.Mesh(b.geometry(), this.homes.deep) };
   }
   #home([o, ...others], does, facts, q) {
     const seed = facts.seed ?? q(10),

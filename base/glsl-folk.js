@@ -71,11 +71,13 @@ varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FO
 varying vec4 vS;flat varying vec4 vC;uniform vec3 uMarks[16];
 #endif
 #ifdef CUT
-// What is left out of a house while its door is open (within.js): a box round the doorway, and the room, whose upper part may narrow with the roof.
-uniform vec4 uCutA,uCutB,uCutC,uCutD;
+// What is left out of a house while its door is open (within.js): a box round the doorway, and the room, whose upper part may narrow with the roof;
+// or, for a house of several blocks, a box of its own for each (uCutE: x0, z0, x1, z1 from the middle; uCutF: how high).
+uniform vec4 uCutA,uCutB,uCutC,uCutD,uCutE[6];uniform float uCutF[6];
 bool cutAway(vec3 p){
   float c=cos(uCutA.w),s=sin(uCutA.w);vec3 q=p-uCutA.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);if(all(lessThan(abs(q),uCutB.xyz)))return true;
-  if(uCutD.x<=0.)return false;c=cos(uCutC.w);s=sin(uCutC.w);q=p-uCutC.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
+  if(uCutD.x==0.)return false;c=cos(uCutC.w);s=sin(uCutC.w);q=p-uCutC.xyz;q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
+  if(uCutD.x<0.){if(q.y>-uCutD.z)for(int i=0;i<6;i++)if(q.y<uCutF[i]&&q.x>uCutE[i].x&&q.z>uCutE[i].y&&q.x<uCutE[i].z&&q.z<uCutE[i].w)return true;return false;}
   return abs(q.x)<uCutD.x&&abs(q.z)<uCutD.y&&q.y>-uCutD.z&&q.y<max(0.,uCutD.w*(1.-abs(q.z)/uCutD.y));
 }
 #endif

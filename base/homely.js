@@ -375,17 +375,20 @@ export function lowPegs(b, k = 0, kids = 2) {
     b.block(x, 1.05 - H, -0.05, 0.2, H, 0.07, { ...rag(floor(q(k, 5 + i) * 13)), tx: 0.4, tz: 0.5 });
   }
 }
-// A drawing, held by a peg at the top, or in a frame if they can. d as pen.js has it, simplified until it is what one sees from across the room. at 1.4 its middle.
+// Where the paper of a drawing hangs, for whoever has a picture to put on it: how wide, how high, its upper edge, how crooked. a: high for 1 across.
+export function frameOf(k, a, rich = 0) {
+  const W = (a > 1 ? 0.36 : 0.46) + 0.08 * q(k, 1) + (rich > 0.7 ? 0.07 : 0);
+  return { W, H: W * a, y1: 1.44 + (W * a) / 2, lean: 0.05 * off(k, 2, 1) };
+}
+// A drawing, held by a peg at the top, or in a frame if they can. d as pen.js has it, simplified until it is what one sees from across the room; a game
+// that has the drawing as a picture gives { a, lines: [] } and puts it over the paper itself.
 export function picture(b, k, d, rich = 0) {
-  const W = 0.34 + 0.06 * q(k, 1),
-    H = W * d.a,
-    y1 = 1.42 + H / 2,
-    lean = 0.05 * off(k, 2, 1),
+  const { W, H, y1, lean } = frameOf(k, d.a, rich),
     [c, s] = [cos(lean), sin(lean)],
     at = (u, v, z) => [u * c - (v - y1) * s, y1 + u * s + (v - y1) * c, z];
   const slab = (x0, x1, lo, hi, z0, z1, o) =>
     b.hex([at(x0, lo, z0), at(x1, lo, z0), at(x1, lo, z1), at(x0, lo, z1), at(x0, hi, z0), at(x1, hi, z0), at(x1, hi, z1), at(x0, hi, z1)], { ...no, seed: k, ...o }); // prettier-ignore
-  slab(-W / 2, W / 2, y1 - H, y1, -0.007, -0.003, rag(DYE.bone));
+  slab(-W / 2, W / 2, y1 - H, y1, -0.007, -0.003, { mat: DAUB });
   if (rich > 0.5) {
     const e = 0.022;
     for (const x of [-1, 1])

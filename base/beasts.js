@@ -380,7 +380,8 @@ export class Beasts {
     if (!c.hid || c.fall) return (b.calls = null);
     if (b.doing === 'nurse') return null;
     if (c.fed) return [0, b.yaw, 0.3, 0]; // she waits for it
-    if (d > 1.7) return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
+    if (d > 1.7)
+      return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
     // there: it gets up
     begin(b, 'look', { long: 14 });
     c.fed = 0.01;
@@ -875,7 +876,15 @@ export class Beasts {
     who.hp = (who.hp ?? (who.kind === 'wolf' ? 0.7 : 0.5)) - hurt;
     if (who.mind) Object.assign(who.mind, { rush: false, wind: 0, away: 1.2 });
     who.off = 1.8;
-    if (who.hp > 0) return who;
+    if (who.hp > 0) {
+      // a deer that was hit bleeds, and is off with all the others, however far away it came from
+      if (who.kind === 'deer') {
+        who.hurt = Math.max(who.hurt ?? 0, 0.5);
+        for (const h of this.herds.values())
+          if (h.list.includes(who)) Object.assign(h, { mood: 'flee', t: 8, way: Math.atan2(st.x - who.x, st.z - who.z) }); // prettier-ignore
+      }
+      return who;
+    }
     this.kill(who);
     return who;
   }

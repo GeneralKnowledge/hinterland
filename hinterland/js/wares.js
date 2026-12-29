@@ -1,5 +1,5 @@
 // What can be owned: weapons (base/arms.js says what they do), armour and clothes; what they cost, and who sells what.
-import { ARMS, SWORD, AXE, DAGGER, SPEAR, LONG, MACE, BOW, CROSSBOW } from 'base/arms.js';
+import { ARMS, SWORD, AXE, DAGGER, SPEAR, LONG, MACE, BOW, CROSSBOW, DARTS, SHEAF } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 
 // Kept in saves by these names (st.dress says what is worn, st.closet what is owned). soft: how much of a blow gets through. hush: how much softer one treads.
@@ -41,16 +41,19 @@ const COST = {
   [MACE]: 17,
   [BOW]: 16,
   [CROSSBOW]: 32,
+  [DARTS]: 9,
 };
 
 // ---- having things
-// A weapon is owned from now on, and in the hand.
-export function arm(st, i) {
+// A weapon is owned from now on, and in the hand. n: how many throwing spears.
+export function arm(st, i, n = SHEAF) {
   if (!st.arms.includes(i)) st.arms.push(i);
   st.sword = i;
+  if (i === DARTS) st.darts = Math.min(SHEAF, (st.darts ?? 0) + n);
 }
 export function disarm(st, i) {
   st.arms = st.arms.filter(k => k !== i);
+  if (i === DARTS) st.darts = 0;
   if (i === SWORD) st.blade = null; // a sword with a name does not come back with the next one
   if (st.sword === i) st.sword = st.arms.includes(AXE) ? AXE : (st.arms[0] ?? 0);
 }
@@ -155,6 +158,14 @@ const W = {
   bow: weapon(BOW, 'Hold to draw, let go to shoot. For deer too. Arrows never run out.'),
   crossbow: weapon(CROSSBOW, 'Hits harder than anything else, and takes its time over the next one.'),
 };
+W.darts = {
+  ...weapon(
+    DARTS,
+    'Three of them, and they can be picked up again. One that sticks in a shield drags it down.',
+  ),
+  name: 'three throwing spears',
+  has: st => st.arms.includes(DARTS) && st.darts >= SHEAF,
+};
 export const SHOPS = {
   smith: { title: 'The smith', stock: [W.sword, W.dagger, W.mace, W.long, SHIELD, HELMET, PLATES] },
   bowyer: {
@@ -163,6 +174,7 @@ export const SHOPS = {
       W.bow,
       W.crossbow,
       W.spear,
+      W.darts,
       W.dagger,
       cloth('tunic', 'leather', 'Takes some of the sting out of a blow.'),
     ],

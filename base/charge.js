@@ -5,6 +5,7 @@
 //   Tale      looks on, changes nothing, and can say afterwards what happened in the first moments: who fell, where it gave way, who came out at the back
 // Nothing here knows who will win. Speed, weight, courage, slope, breath and who stands behind whom are all there is.
 import { GEAR, WEAR } from './crowd.js';
+import { ACTS } from './acts.js';
 
 const { hypot, sin, cos, min, max, abs, sqrt, atan, atan2, floor } = Math,
   clamp = (x, a, b) => max(a, min(b, x)),
@@ -147,6 +148,7 @@ export function clash(battle, m, q, dx, dz, c) {
 
 // How far off somebody can hit with a bow that throws at v, when the mark is h metres higher up than they are.
 export const range = (v, h) => (v * sqrt(max(0, v * v - 2 * G * h))) / G;
+const HURL = ACTS.throws.flings; // seconds: when a throwing spear leaves the hand, and how long it all takes
 const THROWS = 31; // metres a second: a hunting bow in an ordinary hand
 export class Volleys {
   constructor(battle) {
@@ -155,6 +157,7 @@ export class Volleys {
     this.fell = []; // and those that stand in the ground, for whoever draws them
     this.shot = [0, 0];
     this.hits = [0, 0];
+    this.cast = [0, 0]; // throwing spears
   }
   // Somebody with a bow: how far they are with the next one, and at whom.
   aims(m, dt) {
@@ -207,6 +210,74 @@ export class Volleys {
     this.shot[m.side]++;
     return face;
   }
+  // Somebody with a throwing spear in the hand: drawn back when the others are near enough, thrown over or past whoever stands in front, and then the blade comes out.
+  hurls(m, dt) {
+    const { battle } = this,
+      { r } = battle;
+    if (m.hurl) {
+      m.hurl.t += dt;
+      if (m.hurl.t > HURL.lets && !m.hurl.gone) this.#lets(m);
+      if (m.hurl.t < HURL.long) return;
+      m.hurl = null;
+      if (!m.darts) m.gear = m.own;
+      return;
+    }
+    if (m.mode !== 'fight' || m.flat > 0 || m.gear !== GEAR.spear) return void (m.darts = 0);
+    m.cast = (m.cast ?? 0.5 * r()) - dt;
+    if (m.stun > 0 || m.lands > 0 || m.cast > 0) return;
+    m.cast = 0.15 + 0.15 * r();
+    const q = this.#target(m);
+    if (!q) return;
+    if (q.d < 3.2) {
+      // too close by now: it is let fall, and they draw
+      this.fell.push({ kind: 'dart', x: m.x, y: battle.up(m.x, m.z), z: m.z, yaw: m.yaw + r(), flat: true });
+      Object.assign(m, { darts: 0, gear: m.own });
+      return;
+    }
+    if (q.d < 12 + 7 * m.hand) m.hurl = { t: 0, at: q.o };
+  }
+  #target(m) {
+    let best = null,
+      least = 20;
+    for (const o of this.battle.men) {
+      if (o.side === m.side || o.mode !== 'fight') continue;
+      const d = hypot(o.x - m.x, o.z - m.z);
+      if (d < least && abs(wrap(atan2(m.x - o.x, m.z - o.z) - m.yaw)) < 0.7) ((least = d), (best = o));
+    }
+    return best && { o: best, d: least };
+  }
+  #lets(m) {
+    const { battle } = this,
+      { r } = battle,
+      { at: q } = m.hurl,
+      most = 16.5 + 2 * m.skill,
+      from = battle.up(m.x, m.z) + 1.75;
+    m.hurl.gone = true;
+    m.darts--;
+    m.cast = 1 + r();
+    let { x, z } = q,
+      a = 0,
+      v = most,
+      face = m.yaw;
+    for (let i = 0; i < 2; i++) {
+      const d = hypot(x - m.x, z - m.z),
+        h = battle.up(x, z) + 1.15 - from,
+        k = most ** 4 - G * (G * d * d + 2 * h * most * most),
+        // over the heads of their own
+        high = battle.about(m.x - sin(face) * 1.6, m.z - cos(face) * 1.6, 0.8).some(o => o.side === m.side && o !== m); // prettier-ignore
+      a = max(atan((most * most - sqrt(max(0, k))) / (G * max(1, d))), high ? 0.24 : -1);
+      v = min(most, d * sqrt(G / (2 * cos(a) ** 2 * max(0.1, d * Math.tan(a) - h))));
+      const t = d / (v * cos(a));
+      x = q.x + (q.vx ?? 0) * t;
+      z = q.z + (q.vz ?? 0) * t;
+      face = atan2(m.x - x, m.z - z);
+    }
+    const err = 0.12 + 0.1 * (1 - m.skill), // at a run, over the others: hardly half of them meet anybody
+      yaw = face + (r() + r() - 1) * err,
+      p = a + (r() + r() - 1) * err;
+    this.list.push({ kind: 'dart', x: m.x - sin(yaw) * 0.5, y: from, z: m.z - cos(yaw) * 0.5, vx: -sin(yaw) * cos(p) * v + (m.vx ?? 0) * 0.5, vy: sin(p) * v, vz: -cos(yaw) * cos(p) * v + (m.vz ?? 0) * 0.5, side: m.side, by: m, t: 0 }); // prettier-ignore
+    this.cast[m.side]++;
+  }
   update(dt) {
     const { battle } = this;
     this.list = this.list.filter(o => {
@@ -226,6 +297,7 @@ export class Volleys {
         }
         if (y > 1.95 || o.t < 0.15) continue;
         for (const q of battle.about(o.x, o.z, 0.5)) {
+          if (o.kind && q.side === o.side && o.t < 0.35) continue; // past the ears of those in front
           if (hypot(q.x - o.x, q.z - o.z) > 0.32 || (q.flat > 0 && y > 0.4)) continue;
           this.#into(q, o, y);
           return false;
@@ -242,8 +314,8 @@ export class Volleys {
       hit = { side: r() < 0.5 ? -1 : 1, square: 1, dx: o.vx / v, dy: o.vy / v, dz: o.vz / v, fx: o.vx / l, fz: o.vz / l, x: o.x, y: o.y, z: o.z }, // prettier-ignore
       from = abs(wrap(atan2(o.vx, o.vz) - q.yaw)), // 0: right into their face
       tall = q.wear & WEAR.tall;
-    // whoever has a shield and sees them come gets it up, sooner when they stand than when they run
-    if (battle.boarded(q) && !(q.stun > 0) && from < 1.2 && r() < (tall ? 0.9 : 0.62) * (hypot(q.vx, q.vz) > 2.5 ? 0.6 : 1)) hit.part = 'shield'; // prettier-ignore
+    // whoever has a shield and sees them come gets it up, sooner when they stand than when they run; a spear is seen from the moment it is drawn back
+    if (battle.boarded(q) && !(q.stun > 0) && from < 1.2 && r() < (tall ? 0.9 : 0.62) * (hypot(q.vx, q.vz) > 2.5 && o.kind !== 'dart' ? 0.6 : 1) * (o.kind === 'dart' ? 1.25 : 1)) hit.part = 'shield'; // prettier-ignore
     else hit.part = y > 1.62 ? 'head' : y > 1.5 ? 'neck' : y > 1.1 ? (r() < 0.3 ? 'arm' : 'chest') : y > 0.85 ? 'belly' : 'leg'; // prettier-ignore
     if (hit.part !== 'shield') this.hits[o.side]++;
     battle.shotAt(q, hit, o);

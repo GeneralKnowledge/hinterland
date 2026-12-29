@@ -103,6 +103,7 @@ export class Wayfarers extends Part {
     });
     this.up = (x, z) => deck(x, z, stage.clip.h(x, z));
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
+    this.people.throwers = 0.3;
     // whoever is on the road goes by a plain number in the book; one's own soldiers have it from the court
     this.minds = new Minds(
       this.people,

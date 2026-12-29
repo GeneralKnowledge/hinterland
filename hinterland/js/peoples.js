@@ -82,6 +82,7 @@ export class Sands extends Part {
     this.homes = new Towns(stage);
     this.things = only(new Relics(stage, this.homes.mat, g.st.taken.ashlar), 'ashlar');
     this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z) }, { day: DAY, max: 80 });
+    this.people.throwers = 0.3;
     this.ruined = new Map();
     this.looking = 0;
     this.old = new THREE.Color();

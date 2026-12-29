@@ -375,6 +375,14 @@ export const ACTS = {
     { t: 2.7, hips: [0.05, 0.9, 0.02], bend: [9, 4, 14], head: [-4, 0, 30], handL: [-0.62, 1.2, 0.14], handR: [0.54, 1.32, 0.48] },
     { t: 3.5, hips: [0, 0.91, 0], up: AT, bend: [6, 0, -10], head: [-4, 0, -24], handL: [-0.62, 1.3, 0.34], handR: [0.62, 1.22, 0.24] },
   ] },
+  // a throwing spear: drawn back over the shoulder with the other arm out in front, and flung; it leaves the hand at half a second
+  throws: { only: 'up', in: 0.12, out: 0.3, hits: 0.5, flings: { lets: 0.5, long: 1 }, keys: [
+    { t: 0.12, bend: [-2, 4, 18], head: [0, 0, -14], handR: [0.4, 1.5, 0.02], handL: [-0.26, 1.28, 0.36], shaft: [0, 0.2, 1] },
+    { t: 0.34, bend: [-12, 6, 40], head: [6, 0, -34], handR: [0.44, 1.64, -0.36], handL: [-0.2, 1.42, 0.46], shaft: [-0.04, 0.22, 1] },
+    { t: 0.5, bend: [12, -4, -16], head: [-6, 0, 12], handR: [0.24, 1.74, 0.46], handL: [-0.34, 1.16, 0.2], shaft: [0, 0.08, 1] },
+    { t: 0.66, bend: [22, -8, -34], head: [-10, 0, 26], handR: [-0.02, 1.12, 0.6], handL: [-0.36, 1.02, 0], shaft: [-0.1, -0.5, 1] },
+    { t: 1, bend: [0, 0, 0], head: [0, 0, 0], handR: 'free', handL: 'free' },
+  ] },
 }; // prettier-ignore
 
 // Two at once. first: what the one does; way: which way that pushes the other, as the first one sees it, [to the right, forwards]; hard: the other falls; pulls: over that way, however they were facing; what

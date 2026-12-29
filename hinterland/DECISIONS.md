@@ -221,6 +221,12 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
   is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
+- Arrows and spears stay where they hit (Reuben, 29 December 2026), and nobody may ever look like a hedgehog: four in a body, two in plate, five in a shield, three in an animal, 160 in people and 240 in the ground.
+  One more still wounds and falls down. Three in four that meet iron slide off. Who lives pulls them out after the fight, the dead keep them. They are drawn all together, so their number costs next to nothing:
+  a step of a battle with 50 archers took 9.2 ms before and after (`hinterland/tools/shafts.mjs`), with 280 of them in view.
+- A throwing spear in a shield cannot be got out in a hurry. Three in four let go of such a shield within two and a half seconds, with two in it everybody; nobody picks it up until the spear is out.
+  Throwing spears are worth a lot, and not everything: of fifty against fifty who all have shields, a side won 9 of 10 when all of them threw, and 6 of 10 when half of them did and only half had shields.
+- An arrow in an animal is not a dice roll. It goes a little astray, more from further off, and what lies on its way decides: heart and lungs seconds, liver a minute or two, belly some minutes, haunch, leg and skin heal.
 - **Houses did not know who had lived in them.** Now each door has an entry in one kind of book (`base/dwelt.js`), on city streets, in the two villages and on farms: who, for how
   long, why they left, and who was killed, starved or lay ill there. Nobody hurries into a house where that happened, and whoever does pays less for it. Those who live there tell
   of those before them, the children's heights stay beside the door, one tool of the old trade hangs on the wall. **A farmhouse went away with its family**; it now stands for two

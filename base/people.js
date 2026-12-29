@@ -21,6 +21,7 @@ import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
 import { Gore } from './gore.js';
 import { Drops } from './drops.js';
+import { stuckIn } from './stuck.js';
 import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
@@ -98,6 +99,8 @@ export class People {
       uBounce: homes.U.uBounce,
       mat: homes.mat,
     });
+    // what has hit them, or the ground beside them, and stays there
+    this.stuck = this.crowd.held && stage.before ? stuckIn(stage, homes.mat) : null;
     this.wounds = new Wounds();
     this.gore = new Gore();
     this.pieces = new Pieces();
@@ -982,7 +985,7 @@ export class People {
   }
   // Something from whoever is playing has met one of these: hit says what and where (solid.js), with fx, fz the way from them. The same answer as struck(), and
   // part; stopped: it did no harm; rung: it struck iron.
-  landed(who, hit, hurt, { weight = 1, blunt = false, arrow = false } = {}) {
+  landed(who, hit, hurt, { weight = 1, blunt = false, arrow = false, kind } = {}) {
     const { world, p } = who,
       led = Object.values(world.s.folks).some(F => F.leader === p.id),
       wear = Math.max(0, who.wear ?? 0),
@@ -996,7 +999,7 @@ export class People {
       hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
-      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, off, k });
+      const { out } = who.man.battle.struck(who.man, hit, { weight, blunt, arrow, kind, off, k });
       if (out) this.fray.delete(who.id);
       return {
         who,
@@ -1070,6 +1073,12 @@ export class People {
     const n = hurt * through(hit.part, Math.max(0, who.wear ?? 0), false);
     if (hit.part !== 'shield' && hit.part !== 'blade') who.p.health = Math.max(0.3, who.p.health - n);
     this.brawls.feel(who, hit, { weight: 0.6, n, arrow: true });
+  }
+  // Something has stuck in their shield. A throwing spear in it drags it down, and before long they let go of it.
+  laden(who, kind) {
+    const f = this.fray.get(who.id);
+    if (kind === 'dart' && f && !who.man)
+      f.ditch = Math.min(f.ditch > 0 ? f.ditch : 9, 0.5 + 1.6 * Math.random());
   }
   // Somebody throws themselves at mark, going that way. Whether they went down.
   tackled(mark, dx, dz) {

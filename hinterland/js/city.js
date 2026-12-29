@@ -25,6 +25,7 @@ import { Minster } from './minster.js';
 import { Places } from './places.js';
 import { Clubs } from './clubs.js';
 import { Hall, COURT } from './court.js';
+import { Garrison } from './garrison.js';
 import { Rampart } from './rampart.js';
 import { crooked, rough } from 'base/handmade.js';
 import { raising, court, THRONE } from './greats.js';
@@ -461,10 +462,13 @@ function spot(m, k, city, from) {
 // Guards on the wall: half of them walk from tower to tower, the others stand where they can see something, looking out.
 function aloft(m, k, { site }) {
   const { round: w, i } = m,
-    stands = i % 4 < 2,
+    stands = i % 8 < 4,
     n = w.length - 1,
     u = stands
-      ? hash(i, floor(k / 4), 966)
+      ? // most of those who stand do it near a gate, where somebody may come
+        hash(i, 7, 966) < 0.7
+        ? abs(+(hash(i, 8, 966) < 0.5) - 0.02 - 0.05 * hash(i, floor(k / 4), 966))
+        : hash(i, floor(k / 4), 966)
       : (k + (i >> 2)) & 1
         ? 0.03 + 0.1 * m.q(23)
         : 0.97 - 0.1 * m.q(23),
@@ -477,7 +481,7 @@ function aloft(m, k, { site }) {
     s = site.plan.inside(x + out[0] * 6, z + out[1] * 6) ? -1 : 1;
   return at(x, z, stands ? 'idle-a' : 'idle-listening', {
     yaw: atan2(-out[0] * s, -out[1] * s),
-    gear: GEAR.spear,
+    gear: GEAR.bow,
     j,
   });
 }
@@ -613,6 +617,7 @@ export class City extends Part {
           if (fresh > 0) world.wrong(FOLK, armed ? -0.3 : -0.35);
           if (!armed && world.you(FOLK) > -0.95) bearing.of?.wicked(p.health < 0.05 ? 0.25 : 0.06);
           this.alert = 40;
+          if (armed) this.garrison.worry(p.health > 0.05 ? 0.03 : 0.3);
           if (p.health > 0.05) {
             if (p.street) this.street.struck(p, false);
             return false;
@@ -652,6 +657,8 @@ export class City extends Part {
     });
     this.quarter = new Quarter(this, this.site);
     this.rampart = new Rampart(this, { site: this.site });
+    this.garrison = new Garrison(this);
+    this.people.onRoused = (o, f) => o.world === this.world && this.garrison.joins(o, f);
     this.minster = kind.minster
       ? new Minster(this, { place: this.site.place('church'), names: [A, B] })
       : null;
@@ -874,13 +881,13 @@ export class City extends Part {
       };
     }
   }
-  // Which guards have the wall: every third of those who otherwise go round the streets.
+  // Which guards have the wall, with their bows: every other of those who otherwise go round the streets.
   #walls() {
     const { ways } = this.rampart;
     this.drawn = ways;
     for (const m of this.folk)
-      if (m.job === 'guard' && m.i >= 64 && !m.role && m.i % 3 === 0) {
-        m.round = ways[Math.floor(m.i / 3) % ways.length];
+      if (m.job === 'guard' && m.i >= 64 && !m.role && m.i % 2 === 0) {
+        m.round = ways[Math.floor(m.i / 2) % ways.length];
         m.k = NaN;
       }
   }
@@ -995,7 +1002,7 @@ export class City extends Part {
     o.yaw = yaw ?? m.q(22) * TAU;
     o.go = go;
     o.act = go ? null : B.act;
-    o.gear = go || B.act !== 'in' ? B.gear : GEAR.none;
+    o.gear = m.bow ? GEAR.bow : go || B.act !== 'in' ? B.gear : GEAR.none;
     o.hid = !go && B.in;
     o.seat = !go && B.seat;
     o.high = go ? undefined : B.high;
@@ -1063,12 +1070,12 @@ export class City extends Part {
       else if (d < 70 || this.#seen(dx, o.y + 1 - eye.y, dz, d)) this.#afar(m, o);
     };
     for (const m of this.folk) {
-      if (m.moved || m.gone || (reign && m.role === 'ruler')) continue;
+      if (m.moved || m.gone || m.called || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
             ? this.office(m.role) && this.office(m.role).since > (this.dead[m.i] ?? 0)
-            : day - (this.dead[m.i] ?? 0) > 25
+            : day - (this.dead[m.i] ?? 0) > (m.job === 'guard' && !m.role ? Garrison.AGAIN : 25)
         ) {
           m.p.dead = false;
           m.p.health = 1;
@@ -1120,7 +1127,7 @@ export class City extends Part {
   office(what) {
     return this.books?.[what];
   }
-  // Whether this city's guards go after whoever is playing. Never while they rule here: then it is for the court to have had enough of them.
+  // Whether this city's guards go after whoever is playing. Never while they rule here: then it is for the court to have had enough of them. Everything that calls guards or lets them shoot asks this.
   hunts() {
     return !this.trade?.yours(this.side);
   }
@@ -1434,10 +1441,17 @@ export class City extends Part {
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
     if (far < this.site.most + 60) this.clubs.update(dt);
     this.minster?.update(dt, day);
+    this.garrison.update(dt, st, you, playing);
     this.people.update(dt, day, st, playing);
     this.street?.draw(dt);
     this.homes.update(dt, day, [], [], { x: 0, y: 0 });
-    if (playing && you < -0.45 && this.rampart.within(st.x - CITY.x, st.z - CITY.z) && !st.out)
+    if (
+      playing &&
+      you < -0.45 &&
+      this.hunts() &&
+      this.rampart.within(st.x - CITY.x, st.z - CITY.z) &&
+      !st.out
+    )
       for (const o of this.people.list)
         if (o.p.job === 'guard' && !o.dead && o.d < (this.alert ? 46 : 30) && Math.abs(o.y - st.y) < 4)
           this.people.rouse(o, 'fight'); // inside the walls and not wanted
@@ -1450,7 +1464,7 @@ export class City extends Part {
       const x = st.x - g.at.x,
         z = st.z - g.at.z,
         d = hypot(x, z);
-      g.want = you < -0.15 && d < 60 && (outside || you < -0.45) ? 1 : 0;
+      g.want = you < -0.15 && d < 60 && (outside || you < -0.45) && !this.garrison.opens(g) ? 1 : 0;
       g.shut += Math.max(-dt * 0.5, Math.min(dt * 1.4, g.want - g.shut));
       g.at.y = g.low + 10.2 * (1 - g.shut);
       g.told = Math.max(0, g.told - dt);
@@ -1468,11 +1482,13 @@ export class City extends Part {
     return {
       ...this.world.s.you,
       quarter: this.quarter?.save(),
+      watch: this.garrison.save(),
       ...(this.street && { street: this.street.save() }),
     };
   }
   load(y) {
-    const { quarter, street, ...you } = y ?? {};
+    const { quarter, street, watch, ...you } = y ?? {};
+    this.garrison.load(watch);
     this.world.s.you = you;
     this.street?.load(street);
     if (this.quarter) {

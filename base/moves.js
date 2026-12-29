@@ -410,6 +410,7 @@ export function poses(d, rows) {
 // ---- what somebody does with themselves
 const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % list.length],
   SPEAR = 1,
+  BOW = 7,
   SWORD = 4,
   MACE = 5,
   TOOL = 0,
@@ -494,11 +495,13 @@ export function habit(p, v, t, uses) {
     return [
       g === SPEAR
         ? 'polearm-idle'
-        : g === SWORD || g === MACE
-          ? 'idle-sword'
-          : g === TOOL
-            ? 'one-hand-weapon-idle'
-            : 'fighting-idle',
+        : g === BOW
+          ? 'idle-a'
+          : g === SWORD || g === MACE
+            ? 'idle-sword'
+            : g === TOOL
+              ? 'one-hand-weapon-idle'
+              : 'fighting-idle',
       1,
       1,
       0,

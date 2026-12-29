@@ -222,9 +222,11 @@ export class Wayfarers extends Part {
     return b;
   }
   #dress(m, party) {
+    // the guards of a city have archers with them, a third of those who are sent; the same ones as long as they are out
+    const bow = m.tier > 2 && !m.boss && party.kind === 'hunters' && m.i % 3 === 2;
     return {
       armed: m.tier > 0,
-      gear: m.tier > 0 ? (m.tier > 2 && !m.boss ? GEAR.spear : GEAR.sword) : GEAR.none,
+      gear: bow ? GEAR.bow : m.tier > 0 ? (m.tier > 2 && !m.boss ? GEAR.spear : GEAR.sword) : GEAR.none,
     };
   }
   #show(add, day) {

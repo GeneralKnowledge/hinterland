@@ -15,6 +15,9 @@ export const COATS = {
   goat: [[0xb9ae98, 0xd6cfbf, 0x5d5345, 0x1c1814], [0x4a3524, 0xa99b83, 0x5d5345, 0x1c1814], [0x2a2622, 0x8d8371, 0x5d5345, 0x14110f]], // prettier-ignore
   donkey: [[0x6f665c, 0xb8ae9d, 0x4a4038, 0x1b1715], [0x4e3d2f, 0xa8977f, 0x4a4038, 0x14100e], [0x8b7f70, 0xc8bfae, 0x4a4038, 0x2a231f]], // prettier-ignore
   pack: [[0x8a6d42, 0x9b8b6a, 0x4b3421, 0x1a120c]],
+  // bay, black, grey, chestnut
+  horse: [[0x5a3420, 0x5a3420, 0x2a1a12, 0x120c0a], [0x241c19, 0x2a211d, 0x1a1412, 0x0c0908], [0x9a958c, 0xb8b3a8, 0x5e5a55, 0x2a2624], [0x7a4424, 0x8a5430, 0x5a3018, 0x4a2814]], // prettier-ignore
+  saddle: [[0x4a2c1a, 0x7a1f1c, 0x2a1d14, 0x1a120c]],
   collar: [[0x3a2618, 0x3a2618, 0x2a1d14, 0x1a120c]],
   ox: [[0x7a4a28, 0xb8a88c, 0xb9a58a, 0x1a1410], [0xa89a80, 0xcfc6b2, 0x8f7f68, 0x2a221a]], // prettier-ignore
   pig: [[0x6b4a38, 0x8d6a55, 0xa8766a, 0x17110e], [0xa98470, 0xb9968a, 0xb98078, 0x3a2a24], [0x35302c, 0x5a4c44, 0x6a4c46, 0x120f0d]], // prettier-ignore
@@ -33,6 +36,7 @@ export const COATS = {
   ],
   mouse: [[0x54483c]],
 };
+// (a horse is only ever ridden or led: see `team`)
 const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
   FOWL = new Set(['hen', 'cock', 'chick', 'goose']),
   IN_ARMS = new Set(['hen', 'cock', 'chick', 'goose', 'cat']),
@@ -40,6 +44,7 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
   HOW = {
     cow: { walk: 0.65, run: 4.2, roam: 10, shy: 1.3, wide: 0.7, hp: 2.2, meat: 14, high: 1.0, size: [0.92, 1.08] },
     donkey: { walk: 0.85, run: 6, roam: 8, shy: 0.9, wide: 0.45, hp: 1.3, meat: 8, high: 0.85, size: [0.94, 1.08] },
+    horse: { walk: 1.1, run: 9, roam: 10, shy: 1, wide: 0.6, hp: 2.4, meat: 12, high: 1.3, size: [0.97, 1.05] },
     ox: { walk: 0.6, run: 3.6, roam: 10, shy: 1, wide: 0.75, hp: 2.8, meat: 18, high: 1.05, size: [1.08, 1.2] },
     pig: { walk: 0.7, run: 4.8, roam: 12, shy: 1.4, wide: 0.35, hp: 0.9, meat: 8, high: 0.55, size: [0.85, 1.12] },
     goose: { walk: 0.45, run: 3, roam: 7, shy: 1.0, wide: 0.17, hp: 0.25, meat: 2, high: 0.4, size: [0.94, 1.08] },
@@ -56,6 +61,8 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
     cow: 10,
     donkey: 14,
     pack: 10,
+    horse: 8,
+    saddle: 8,
     collar: 10,
     ox: 6,
     pig: 12,

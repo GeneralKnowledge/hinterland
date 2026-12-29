@@ -5,11 +5,12 @@ import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
 import { Homes } from 'base/homes.js';
+import { WOOD, STRAW, EARTH } from 'base/stuff.js';
 import { Things } from 'base/things.js';
-import { KINDS, household, yard } from 'base/goods.js';
+import { KINDS } from 'base/goods.js';
 import { crooked, rough } from 'base/handmade.js';
-import { WORN, reuse } from 'base/leftovers.js';
-import { fisherman, hunter, healer, boat } from 'base/cabins.js';
+import { WORN } from 'base/leftovers.js';
+import { fisherman, hunter, healer, boat, INNER } from 'base/cabins.js';
 import { crag, cairn } from 'base/crag.js';
 import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
@@ -22,7 +23,7 @@ import { road as woodRoad, waysNear as woodWays } from 'weald/js/land.js';
 import { shiresNear } from 'weald/js/shire.js';
 import { lived } from 'valley/js/land.js';
 import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
-import { sample, out, water, linkRoad, linkWays } from './map.js';
+import { sample, out, water, linkRoad, linkWays, gathered } from './map.js';
 import { Water } from 'base/water.js';
 import { loneNear, hallowed } from './lone.js';
 import { edge, place, GATE, FACE } from './millpond.js';
@@ -34,8 +35,12 @@ import { Watering } from './watering.js';
 import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 import { Customs } from './customs.js';
+import { Yards } from './yards.js';
+import { dweller, ageOf } from './dweller.js';
 import { Middens } from './middens.js';
 import { Privies } from './privies.js';
+import { trodden } from './offland.js';
+import { sexOf } from 'base/clothes.js';
 import { lodge, LODGE } from './lodge.js';
 import { doorway, DOOR } from 'base/shaped.js';
 import { Outside } from './outsideview.js';
@@ -183,8 +188,36 @@ export const settled = (x, z, r) =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 3),
   ) || lived.homes.some(h => Math.hypot(h.x - x, h.z - z) < r);
+const ruined = (x, z) => [...realmsNear(x, z, 9), ...shiresNear(x, z, 9)].some(o => o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 5)); // prettier-ignore
 export const taken = { test: () => false }; // where a farm or a field is, for whoever settles outside the gates: country.js says
 export const nobody = { test: () => false }; // a place where somebody else has things of their own: main.js may say
+// What is left of trees that were cut for good. fresh: the wood is still pale.
+const cut = (r, high, fresh) => ({
+  far: 1,
+  make: b => {
+    for (const yaw of [0, 0.785])
+      b.block(0, -0.35, 0, 1.85 * r, 0.35 + high, 1.85 * r, { mat: WOOD, yaw, tx: 0.88, tz: 0.88 });
+    b.block(0, high - 0.01, 0, 1.55 * r, 0.03, 1.55 * r, {
+      mat: fresh ? STRAW : EARTH,
+      yaw: 0.4,
+      solid: false,
+    });
+    // it was cut from two sides, and what was between them tore
+    b.block(0.1 * r, high, 0, 0.25 * r, 0.1, 1.3 * r, { mat: WOOD, solid: false, tx: 0.3, tz: 0.8 });
+    for (let i = 0; i < 5; i++)
+      b.block(Math.cos(i * 1.26) * r * 1.1, -0.2, Math.sin(i * 1.26) * r * 1.1, r * 1.3, 0.34, r * 0.5, { mat: WOOD, yaw: -i * 1.26, tx: 0.4, tz: 0.7, solid: false }); // prettier-ignore
+    if (fresh)
+      for (let i = 0; i < 12; i++)
+        b.block((hash(i, 1, 2415) - 0.5) * 2.2, -0.02, (hash(i, 2, 2415) - 0.5) * 2.2, 0.17, 0.04, 0.09, { mat: STRAW, yaw: i, solid: false }); // prettier-ignore
+  },
+});
+const STUMPS = {
+    'stump new': cut(0.4, 0.95, true),
+    'stump old': cut(0.38, 0.75, false),
+    'stump large': cut(0.62, 0.95, false),
+    'stump small': cut(0.22, 0.7, true),
+  },
+  CUT = often({ 'stump new': 4, 'stump old': 6, 'stump large': 3, 'stump small': 5, faggot: 1 });
 function choose(i, j, x, z) {
   if (Math.hypot(x - RING.x, z - RING.z) < RING.flat + 18 || settled(x, z, 46) || nobody.test(x, z))
     return null;
@@ -209,6 +242,9 @@ function choose(i, j, x, z) {
     return n ? [n, h => l[Math.floor(h(2) * l.length)]] : null;
   }
   sample(x, z);
+  const used = gathered.at(x, z);
+  if (used > 0.12 && w[WEALD] > 0.6 && out.hue / (1 - 0.75 * used) > 0.35)
+    return [Math.floor(8 * used + 2 * a), h => CUT[Math.floor(h(2) * CUT.length)]];
   const wood = out.hue,
     l = w[ERG] > 0.6 ? LISTS.waste : sand > 0.5 ? LISTS.sand : wood > 0.45 ? LISTS.wood : LISTS.meadow,
     k = w[ERG] > 0.6 ? 0.13 : sand > 0.5 ? 0.5 : wood > 0.45 ? 0.75 : 0.6;
@@ -221,7 +257,7 @@ class Litter extends Things {
       mat,
       {},
       {
-        kinds: { ...KINDS, ...WORN },
+        kinds: { ...KINDS, ...WORN, ...STUMPS },
         choose,
         sample,
         road,
@@ -266,8 +302,13 @@ export class Outskirts extends Part {
     this.privies = new Privies(g, this.homes, road);
     this.outside = new Outside(this.homes, {
       ways: waysNear,
-      free: (x, z) =>
-        !settled(x, z, 40) && !loneNear(x, z, 14).length && !hallowed(x, z, 3) && !taken.test(x, z),
+      villages: homes,
+      // h: the village at whose edge it is
+      free: (x, z, h) =>
+        (h ? !ruined(x, z) : !settled(x, z, 40)) &&
+        !loneNear(x, z, 14).length &&
+        !hallowed(x, z, 3) &&
+        !taken.test(x, z),
       date: g.date,
       book: id => g.roads?.trade?.outside(id),
       changed: (x, z, r) => {
@@ -277,6 +318,7 @@ export class Outskirts extends Part {
     });
     this.lone = new Map();
     this.yards = new Map();
+    this.belongings = new Yards();
     this.looking = 0;
     this.boats = this.#boats(9);
     this.vanes = this.#vanes(3, sails);
@@ -410,12 +452,56 @@ export class Outskirts extends Part {
     this.homes.thing(o.id, o, b, { reach: 24, green: green ?? e.stack?.green });
     if (o.kind === 'crag') e.piles = this.#cairns(o);
     e.privy = this.privies.lone(e, b.solids);
+    this.#left(e, b.solids);
     if (e.lodge) {
       const d = doorway(e.lodge, g),
         [x, z] = e.to(d.x, d.z);
       this.g.roads.works.doors.set(o.id, { x, y: o.y + d.y, z, yaw: o.yaw + d.yaw, wide: DOOR.wide, high: DOOR.high }); // prettier-ignore
     }
     return e;
+  }
+  // What those who had a lone house before left beside it, and what is done with it now. solids: what stands there already.
+  #left(e, solids) {
+    const { o } = e,
+      I = INNER[o.kind]?.(o.k),
+      q = e.end ?? e.stack;
+    if (!I || o.kind === 'crag' || !q) return;
+    const u = n => hash(o.k, n, 2110),
+      p = { x: 0, z: 0, yaw: 0, w: I.L + 0.3, d: I.D + 0.2 },
+      day = this.g.date(),
+      who = [0, 1].slice(0, this.loners.pair(e) ? 2 : 1).map(i => this.loners.who(e, i, day)).filter(Boolean), // prettier-ignore
+      age = 12 + 55 * u(1),
+      ways = trodden(e).map(([, l]) => l),
+      stands = ['door', 'seat', 'chop', 'chopAt', 'hide', 'hideAt', 'net', 'rack', 'rackAt', 'saw', 'rake', 'pot', 'potAt', 'bed', 'bedAt', 'sacks', 'pole', 'wood', 'yard', 'herbs', 'herbsAt'].map(k => q[k]).filter(Array.isArray), // prettier-ignore
+      near = (l, x, z) => l.reduce((v, a, i) => (i ? Math.min(v, off([...l[i - 1], ...a], x, z)) : v), 99),
+      free = (x, z, r) => {
+        const [X, Z] = e.to(x, z);
+        return (
+          !solids.some(s => x > s.lo[0] - r && x < s.hi[0] + r && z > s.lo[2] - r && z < s.hi[2] + r && s.lo[1] < 1.9 && s.hi[1] > 0.12 && !(s.hi[0] - s.lo[0] > I.L * 0.8)) &&
+          !(e.lodge && Math.abs(x) < I.L / 2 + 1.2 && z > -I.D / 2 - 2.6 && z < (q.back ?? I.D / 2) + 1) &&
+          !(o.kind === 'fish' && z < -I.D / 2) && // the deck before the door
+          !(o.kind === 'wheel' && x * o.up > 0) && // the pond and the wheel
+          stands.every(s => Math.hypot(s[0] - x, s[1] - z) > r + 0.8) &&
+          ways.every(l => near(l, X, Z) > r + 0.7) &&
+          (!e.privy || (near(e.privy.way, X, Z) > r + 0.8 && e.privy.l.every(a => Math.hypot(a.x - X, a.z - Z) > r + 1.8))) &&
+          road(X, Z) > r + 1.5 &&
+          water(X, Z) < sample(X, Z) - 0.15
+        );
+      }, // prettier-ignore
+      b = new Mason(hash(o.k, 4, 2110));
+    this.belongings.drop(o.id);
+    this.belongings.house(b, p, (x, z) => sample(...e.to(x, z)) - o.y, o, {
+      seed: hash(o.k, Math.floor(this.g.st.seed ?? 1), 2110),
+      age,
+      now: who.length ? { trade: { fish: 'fisher', hunt: 'hunter', heal: 'healer', wheel: 'miller' }[o.kind], means: 0.15 + 0.3 * u(2), heads: who.length, women: +who.some(v => sexOf(v) === 1), years: Math.min(age, 2 + 30 * u(3)) } : null, // prettier-ignore
+      // out here a house goes from one lone trade to another
+      local: ['hunter', 'woodcutter', 'charcoal', 'shepherd', o.kind === 'fish' ? 'fisher' : 'hunter'],
+      free,
+      door: I.door,
+      wood: false, // theirs is part of the house
+      work: false,
+    });
+    this.homes.thing('left ' + o.id, o, b, { reach: 14 });
   }
   // Piles of stones beside the way up, one at every bend.
   #cairns(o) {
@@ -504,36 +590,45 @@ export class Outskirts extends Part {
       y = (x, z) => sample(h.x + x, h.z + z) - h.y,
       K = Math.round(Math.abs(h.x) + Math.abs(h.z));
     if (!n || h.sort === 'old' || h.sort === 'machine') return b;
+    const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z), this.g.date()),
+      sand = shares(h.x, h.z)[ASHLAR] > 0.5,
+      took = [
+        ...shared,
+        ...(h.spots ?? []),
+        { ...h.pole, r: 1.2 },
+        ...(h.well ? [{ ...h.well, r: 2.2 }] : []),
+      ],
+      all = h.plots.slice(0, n).map((_, i) => dweller(this.g, h, i, sand)),
+      local = all.map(o => o.trade).filter(Boolean),
+      got = this.g.salvage.fetched(h.id);
+    this.belongings.drop(h.id);
     h.plots.slice(0, n).forEach((p, i) => {
-      if (hash(K, i, 1512) < 0.8) rough(b, p.seed, q => household(q, p.x, y, p.z, p.yaw, p, K + i * 13));
+      const now = all[i],
+        free = (x, z, r) =>
+          h.plots.every((q, j) => j === i || Math.hypot(q.x - x, q.z - z) > q.r - 0.6 + r) &&
+          h.fields.every(f => {
+            const { c = 1, s = 0 } = f, u = x - f.x, v = z - f.z; // prettier-ignore
+            return Math.abs(u * c - v * s) > f.w + r || Math.abs(u * s + v * c) > f.d + r;
+          }) &&
+          took.every(q => Math.hypot(q.x - x, q.z - z) > q.r + r) &&
+          road(h.x + x, h.z + z) > r + 1.9 &&
+          Math.hypot(x, z) > r + 3.6;
+      rough(b, p.seed, q =>
+        took.push(
+          ...this.belongings.house(q, p, y, h, {
+            i,
+            seed: hash(Math.floor(p.seed * 1e6), Math.floor(this.g.st.seed ?? 1), 2109),
+            age: ageOf(h, i),
+            now: now.heads ? now : null,
+            local,
+            sand,
+            free,
+            got: Math.floor(got / n) + (i < got % n),
+            door: Math.max(-0.5, Math.min(0.5, p.seed - 0.5)) * p.w * 0.35,
+          }),
+        ),
+      );
     });
-    const shared = this.commons.village(b, h, n, y, K, (x, z) => road(h.x + x, h.z + z), this.g.date());
-    // Boards, wheels and barrels in their second life: some at any time, and more where carts have been fetched home.
-    for (
-      let i = 0, m = Math.min(n, 1 + Math.round(n * 0.25) + this.g.salvage.fetched(h.id)), a = K % n;
-      i < m;
-      i++
-    ) {
-      const p = h.plots[(a + i) % n];
-      reuse(b, p.x, y, p.z, p.yaw, p, K + i * 29);
-    }
-    for (let i = 0, k = 0; i < 40 && k < 5 + n; i++) {
-      const a = hash(K, i, 1513) * 6.283,
-        r = 9 + 25 * hash(K, i, 1514),
-        x = Math.cos(a) * r,
-        z = Math.sin(a) * r;
-      if (
-        h.plots.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.6) ||
-        h.fields.some(f => Math.hypot(f.x - x, f.z - z) < Math.max(f.w, f.d) + 2) ||
-        (h.spots ?? []).concat(shared).some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1.6) ||
-        road(h.x + x, h.z + z) < 4.5 ||
-        Math.hypot(h.pole.x - x, h.pole.z - z) < 2.5 ||
-        (h.well && Math.hypot(h.well.x - x, h.well.z - z) < 4)
-      )
-        continue;
-      rough(b, hash(K, i, 1515), q => yard(q, x, y(x, z), z, K + i * 17));
-      k++;
-    }
     return b;
   }
   tend(dt, all) {
@@ -552,6 +647,8 @@ export class Outskirts extends Part {
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
         homes.drop(id);
         this.privies.drop(id);
+        homes.drop('left ' + id);
+        this.belongings.drop(id);
         for (const k of e.piles ?? []) homes.drop(k);
         if (e.lodge) this.g.roads.works.doors.drop(id);
         for (const w of e.wet ? [...e.wet.all, ...e.wet.wheel] : []) {
@@ -570,6 +667,7 @@ export class Outskirts extends Part {
     for (const [id, e] of yards)
       if (!ids.has(id) && Math.hypot(e.x - eye.x, e.z - eye.z) > YARDS + 90) {
         homes.drop('yard ' + id);
+        this.belongings.drop(id);
         yards.delete(id);
       }
     left = this.middens.tend(eye, left);
@@ -587,7 +685,11 @@ export class Outskirts extends Part {
   hands(st) {
     return this.commons
       .hands(st)
-      .concat(this.customs.hands(st, this.g.date()), this.g.wayside?.hands(st) ?? []);
+      .concat(
+        this.customs.hands(st, this.g.date()),
+        this.belongings.hands(st, this.g.hint),
+        this.g.wayside?.hands(st) ?? [],
+      );
   }
   around(x, z, r) {
     const l = this.things.around(x, z, r).concat(this.habitats.around(x, z, r), this.homes.around(x, z, r), this.g.wayside?.around(x, z, r) ?? []); // prettier-ignore

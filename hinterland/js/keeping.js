@@ -176,7 +176,7 @@ export class Keeping {
   }
   // The donkeys before the carts on the roads, and those that traders and couriers lead: anybody may add to `teams`, functions that give
   // [{ id, x, y, z, yaw, gear: 'collar', 'pack' or null, rest: true while it stands and eats }], where they are at this moment.
-  teams = [];
+  teams = [() => (this.g.arena?.on && this.g.arena.throng?.troops?.horses) || []];
   #team() {
     const { g } = this,
       l = this.teams.flatMap(f => f());
@@ -186,7 +186,13 @@ export class Keeping {
     return l;
   }
   #loose(o) {
-    return { ...o, room: o.pound ? 1.7 : 0, led: () => this.#leader(o) };
+    return {
+      ...o,
+      room: o.pound
+        ? (this.g.commons.near('pound', o.x, o.z, 12).find(p => p.id === o.pound)?.room ?? 1.3)
+        : 0,
+      led: () => this.#leader(o),
+    };
   }
 
   // ---- what happens without anybody: now and then one gets out, and most find home again by themselves

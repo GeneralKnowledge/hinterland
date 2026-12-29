@@ -99,8 +99,8 @@ export function divide(room, who) {
   const A = areaOf(room.pts),
     q = (i, n = 0) => hash(floor((who.seed ?? 0.5) * 65521) + n * 37, i, 2041),
     { door, windows = [], posts = [], hearth } = room;
-  // one more room for every dozen steps of floor and more, and sooner for whoever is rich
-  const many = min(8, floor((A - 11) / (who.means > 0.7 ? 10.5 : 13.5)));
+  // one more room for every dozen steps of floor and more, and sooner for whoever is rich: in a narrow street they would rather have two small rooms than one
+  const many = min(8, who.means > 0.7 ? floor((A - 6.5) / 10.5) : floor((A - 11) / 13.5));
   const poor = (who.means ?? 0) < 0.48;
   if (many < 1 || (poor ? A < 40 : who.means < 0.62 && A < 32) || room.taken?.length) return null;
   const want = wishes(who, A).slice(0, poor ? min(3, floor((A - 24) / 14)) : many),

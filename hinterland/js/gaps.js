@@ -1,6 +1,6 @@
 // What fills the gaps between the houses of a city (base/townfill.js, gaps): what somebody put there because the corner was free. Each is drawn in its
 // own frame, its front towards +z, no wider and no deeper than its gap. b: what is seen from far off and bumped into, f: what only matters near by.
-import { STONE, DAUB, WOOD, THATCH, GLOW, STRAW, IRON, EARTH, OLD } from 'base/homes.js';
+import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, windowOf } from 'base/homes.js';
 import { put, stick, barrel, bucket, basket, sack, stool, rag, chopping } from 'base/goods.js';
 import { heap } from 'base/handmade.js';
 import { sign } from 'base/oldways.js';
@@ -175,7 +175,7 @@ const DRAW = {
       g = put(f, 0, 0, z);
     hut(p, g, { wide, deep, H: 2.25, mat: q(1) < 0.6 ? DAUB : WOOD, q, roof: dry ? DAUB : THATCH });
     sign(put(f, wide * 0.38, -0.55, z + deep / 2, PI), 'ale', 2.75, k);
-    f.block(-wide * 0.32, 1.1, z + deep / 2 + 0.01, 0.4, 0.42, 0.05, { mat: GLOW, ...no });
+    f.block(-wide * 0.32, 1.1, z + deep / 2 + 0.01, 0.4, 0.42, 0.05, { ...windowOf(q(7), 0.3), ...no });
     barrel(put(f, -wide / 2 + 0.3, 0, z + deep / 2 + 0.36), false);
     stool(put(f, 0.1, 0, z + deep / 2 + 0.5, q(6)));
   },

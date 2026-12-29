@@ -27,6 +27,7 @@ import { THINGS as FARM } from './farmtools.js';
 import { THINGS as HOUSE } from './housework.js';
 import { THINGS as CAMP } from './camptools.js';
 import { THINGS as TOYS } from './playthings.js';
+import { THINGS as DRILL } from './drill.js';
 import { THINGS as MEALS } from './mealtools.js';
 import { THINGS as BOWS } from './archery.js';
 
@@ -279,6 +280,7 @@ export const THINGS = {
   ...HOUSE,
   ...CAMP,
   ...TOYS,
+  ...DRILL,
   ...MEALS,
   ...BOWS,
 };

@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Cover, blades } from './plants.js';
 import { corn, season } from './season.js';
-import { BENT, COURSE, seedOf, within } from './strips.js';
+import { BENT, COURSE, courseOf, seedOf, within } from './strips.js';
 
 const STRAIGHT = [0, 0, 0, 0];
 export class Crops {
@@ -37,17 +37,31 @@ export class Crops {
     this.cover = new Cover(stage, { ...kind, geometry: blades(ear), reach: [0, 0, 13, 20] });
     this.far = new Cover(stage, {
       ...kind,
-      geometry: blades({ ...ear, joints: 1, plain: true }),
+      geometry: blades({ ...ear, n: 4, w: 0.036, joints: 1, plain: true }), // fewer and wider: as much corn, half the triangles
       reach: [12, 19, 60, 95],
     });
-    // Only where there is a field: the squares between them would be worked out for nothing.
+    // Only where there is a field with something standing on it: anywhere else the squares would be worked out for nothing. From further off,
+    // shoots of a hand's breadth are a colour of the ground.
     const by = 8 * 0.71;
-    this.cover.wants = this.far.wants = (x, z) =>
+    const wants = least => (x, z) =>
       this.field?.fields.some(f => {
         if (!f.used) return false;
         const [u, v] = within(f, x - this.field.x - f.x, z - this.field.z - f.z);
-        return Math.abs(u) < f.w + by * 1.3 && Math.abs(v) < f.d + by * 1.3;
+        if (Math.abs(u) > f.w + by * 1.3 || Math.abs(v) > f.d + by * 1.3) return false;
+        const stands = c => {
+            const { x: tall, z: thick } = this.F.uStand.value[c];
+            return thick > 0.01 && tall > least;
+          },
+          seed = seedOf(this.field, f);
+        if (this.alone) return stands(3);
+        if (!f.strips) return stands(courseOf(0, seed));
+        const to = Math.floor((u + by * 1.3 + f.w) / f.strips);
+        for (let n = Math.max(0, Math.floor((u - by * 1.3 + f.w) / f.strips)); n <= to; n++)
+          if (stands(courseOf(n, seed))) return true;
+        return false;
       });
+    this.cover.wants = wants(0);
+    this.far.wants = wants(0.17);
     stage.before.push(() => this.#rows());
   }
   update(day) {

@@ -407,7 +407,8 @@ export class StreetLife {
     const C = this.city.at;
     for (const e of l) {
       const { m, o } = e;
-      if (o.hid || m.rank === 'seat' || o.load || e.tray || o.act === 'in') continue;
+      if (o.hid || m.rank === 'seat' || o.load || e.tray || o.act === 'in' || (!o.go && o.more?.toss))
+        continue;
       for (const b of big) {
         if (b === e) continue;
         const d = Math.hypot(b.o.x - o.x, b.o.z - o.z);

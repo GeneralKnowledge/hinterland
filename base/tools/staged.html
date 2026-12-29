@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Staged</title>
+<style>
+  body { margin: 0; background: #888; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="view"></canvas>
+<script type="importmap">
+  { "imports": { "base/": "../" } }
+</script>
+<script type="module">
+  import { Stage } from 'base/stage.js';
+  import { Moves } from 'base/moves.js';
+  import { Homes } from 'base/homes.js';
+  import { Crowd } from 'base/crowd.js';
+  import { Traveller } from 'base/traveller.js';
+  import { Fight } from 'base/fight.js';
+  import { FRAG } from 'base/glsl.js';
+  import { Staged } from 'base/staged.js';
+  const q = new URLSearchParams(location.search),
+    out = { h: 0, rock: 0.2, hue: 0.5 },
+    ground = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
+    stage = new Stage(document.getElementById('view'), { sample: ground, out });
+  stage.moves = new Moves();
+  const homes = new Homes(stage, { homes: [], road: () => 99, sample: ground, dry: () => 1 }),
+    { uFolk, uFire, uBounce } = homes.U,
+    crowd = new Crowd(stage, { max: 12, uFolk, uFire, uBounce, mat: homes.mat }),
+    st = { x: 0, y: 0, z: 90, yaw: 0 },
+    mat = new Fight(stage, { list: [], lying: [], hunted: 1, fray: new Map(), struck: () => null }, st, { sword: null, shut: [0, 0] }, { frag: FRAG, sound: {} }).mesh.material,
+    film = await import(q.get('fight')),
+    fight = film.fight(),
+    staged = new Staged(stage, fight, { mat, at: { x: 0, z: 0, yaw: 0 }, ground, dress: film.DRESS });
+  stage.settle(0);
+  void Traveller;
+  // [x, up, f] in the fight's own places
+  window.bench = {
+    T: fight.T,
+    look(times, { at, look, on, fov = 30, w, h, cols = 6, film }) {
+      const c = document.createElement('canvas'),
+        g = c.getContext('2d'),
+        n = Math.min(cols, times.length),
+        frames = [];
+      c.width = film ? w : w * n;
+      c.height = film ? h : h * Math.ceil(times.length / n);
+      times.forEach((t, i) => {
+        for (let k = 3; k >= 0; k--) {
+          stage.U.uTime.value += 0.01;
+          crowd.show(staged.show(t - k * 0.01), 0.01);
+        }
+        const p = on ? fight.men[on].spot(t) : [0, 0, 0],
+          a = [at[0] + p[0], at[1], at[2] + p[2]],
+          b = [look[0] + p[0], look[1], look[2] + p[2]],
+          d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        Object.assign(stage.eye, { x: a[0], y: a[1], z: -a[2], yaw: Math.atan2(-d[0], d[2]), pitch: Math.atan2(d[1], Math.hypot(d[0], d[2])) });
+        if (stage.cam.fov !== fov) {
+          stage.wide = [fov, fov];
+          stage.cam.fov = fov;
+          stage.cam.updateProjectionMatrix();
+        }
+        stage.light(0.36, 60);
+        if (!i) stage.draw(0, { full: true });
+        stage.draw(0, { full: true });
+        const x = film ? 0 : w * (i % n),
+          y = film ? 0 : h * Math.floor(i / n);
+        g.drawImage(stage.renderer.domElement, x, y, w, h);
+        g.fillStyle = '#fff';
+        g.font = '16px sans-serif';
+        g.fillText(t.toFixed(2), x + 6, y + 18);
+        if (film) frames.push(c.toDataURL('image/jpeg', 0.9).split(',')[1]);
+      });
+      return film ? frames : c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    },
+  };
+</script>

@@ -1240,21 +1240,46 @@ export class Grove {
     m.renderOrder = 1;
     return m;
   }
+  // Where a crown ends against the sky: the upper side of every spray that has none above it, the highest first.
+  #outside(kind) {
+    this.edges ??= [];
+    if (this.edges[kind]) return this.edges[kind];
+    const { leaves, wood, k } = this.bones[kind],
+      up = leaves.map(([m, size]) => ({ x: m.x, y: m.y + size * 0.34, z: m.z, r: size * 0.3 })),
+      l = up
+        .filter(p => !up.some(q => q !== p && q.y > p.y && Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.r))
+        .sort((a, b) => b.y - a.y)
+        .filter((p, i) => i < 24 && p.y > k.high * 0.72);
+    return (this.edges[kind] = l.length && !k.fronds ? l : [wood[Math.min(6, wood.length - 1)][1]]);
+  }
+  // Places for n birds in the tops of a few trees near there, several to a tree and the higher ones first, each with room for itself: { x, y, z }.
   tops(x, z, r, n, rand = Math.random) {
     const L = [];
     for (const c of this.cells.values())
       if (Math.abs((c.i + 0.5) * CELL - x) < r + 48 && Math.abs((c.j + 0.5) * CELL - z) < r + 48)
         for (const t of c.list) if (Math.hypot(t.x - x, t.z - z) < r) L.push(t);
     const o = [];
-    for (let i = 0; i < n && L.length; i++) {
-      const t = L[Math.floor(rand() * L.length)],
-        a = rand() * 6.28,
-        w = this.shape[t.kind].x * t.s * 0.45 * rand();
-      o.push({
-        x: t.x + Math.cos(a) * w,
-        y: t.y + this.kinds[t.kind].high * t.s * (0.97 - 0.1 * rand()),
-        z: t.z + Math.sin(a) * w,
-      });
+    if (!L.length) return o;
+    const high = t => t.y + this.kinds[t.kind].high * t.s,
+      few = [];
+    // whichever is the tallest of a handful, a tree for every five or six of them
+    for (let k = 0; k < Math.ceil(n / 5.5); k++) {
+      let best = null;
+      for (let i = 0; i < 5; i++) {
+        const t = L[Math.floor(rand() * L.length)];
+        if (!best || high(t) > high(best)) best = t;
+      }
+      few.push(best);
+    }
+    for (let i = 0; i < n; i++) {
+      const t = few[i % few.length],
+        l = this.#outside(t.kind);
+      let p = null;
+      for (let k = 0; k < 8; k++) {
+        p = this.#place(t, l[Math.floor(rand() ** 1.6 * l.length)]);
+        if (!o.some(q => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.55)) break;
+      }
+      o.push(p);
     }
     return o;
   }

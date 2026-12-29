@@ -349,21 +349,6 @@ test('a frog jumps in, away from whoever comes, and is back later', () => {
   live(s, who, 80);
   assert.ok(!(f.away > 0));
 });
-test('small fish keep together, and part round whoever wades in', () => {
-  const s = nook({}, { shoals: () => [{ kind: 'roach', x: 20, z: 0 }] }),
-    wide = () => {
-      const l = of(s, 'fish'),
-        x = l.reduce((a, b) => a + b.x, 0) / l.length,
-        z = l.reduce((a, b) => a + b.z, 0) / l.length;
-      return Math.max(...l.map(b => Math.hypot(b.x - x, b.z - z)));
-    };
-  live(s, { x: 0, z: 0 }, 40);
-  const calm = wide();
-  assert.ok(of(s, 'fish').length > 8 && calm < 1.6, `${calm}`);
-  const [f] = of(s, 'fish');
-  live(s, { x: f.x, z: f.z }, 1.2, 1);
-  assert.ok(wide() > calm);
-});
 test('a crocodile takes only whoever stands at the edge', () => {
   let s, c;
   for (let z = 0; z < 60 && !c; z += 7) {

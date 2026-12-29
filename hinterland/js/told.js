@@ -76,12 +76,14 @@ export function told(e, name, when) {
     case 'claimed':
       return up(`${by} took a ${e.what === 'shaped' ? 'cabin' : e.what} that was yours.`);
     case 'burnt':
+      if (e.node) return up(`the men of ${by} burnt ${to}.`); // by an army, and not a cabin
       return up(
         `${e.by ?? 'somebody'} set fire to ${e.to === 'you' ? 'your cabin' : 'a cabin'}. The walls still stand.`,
       );
     case 'mended':
       return up(`${by} mended an old cabin.`);
     case 'cleared':
+      if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'judged':
       return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away' }[e.what]}.`); // prettier-ignore
@@ -214,8 +216,6 @@ export function told(e, name, when) {
       return up(`guards of ${to} found their own spears in a robbers' camp.`);
     case 'hanged':
       return up(`${e.name} was hanged in ${to} for selling the city's spears${e.wrong ? '. Not everybody believes it' : ''}.`); // prettier-ignore
-    case 'cleared':
-      return up(`${e.name} was let go in ${to}. It had been somebody else.`);
     case 'arms stolen':
       return up(`arms were stolen from ${to}.`);
     case 'armoury burnt':
@@ -236,8 +236,6 @@ export function told(e, name, when) {
       return up(`you said ${e.name}'s name to somebody who wrote it down.`);
     case 'taken away':
       return up(`${e.name}, who baked in ${to}, was taken away for sending bread to ${name(e.node)}.`);
-    case 'burnt':
-      return up(`the men of ${by} burnt ${to}.`);
     case 'foraged':
       return up(`the men of ${by} took all there was at ${to}.`);
     case 'set out':

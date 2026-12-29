@@ -1,6 +1,7 @@
 // What a long fight between two walls is made of, besides blows. Both press until their arms are heavy; then they draw apart a few steps, without anybody having
 // said so, and stand and breathe. In that pause a drilled wall lets its next row through to the front. And behind each side a few without a shield wait for
-// somebody to lie there with no enemy over them any more: they run in, take hold of them and drag them out. Belongs to battle.js; no drawing here.
+// somebody to lie there with no enemy over them any more: they run in, take hold of them and drag them out. They stay behind their own front row: whoever lies
+// before it, between the two walls, lies there until the wall has gone on over them, or has crawled back, or until it is over (Reuben, 29 December 2026). Belongs to battle.js; no drawing here.
 //   relief.update(dt)          every step
 //   aids(battle, side, men)    those who wait behind: people of battle.add() with { aid: true }
 //   grind(battle, how)         two walls against each other, each with a few behind it
@@ -238,6 +239,22 @@ export class Relief {
     }
     return to;
   }
+  // How far behind the front of their own a place is, in metres; less than 0 is before it, where only those with a shield and a place in the row have any business.
+  behind(q, side) {
+    const b = this.back?.[side];
+    if (!b) return -9;
+    const [s, c] = [sin(b.yaw), cos(b.yaw)],
+      deep = o => o.x * s + o.z * c,
+      across = o => abs((o.x - q.x) * c - (o.z - q.z) * s),
+      near = this.battle.men
+        .filter(m => m.side === side && m.mode === 'fight' && !m.aid)
+        .sort((a, b) => across(a) - across(b))
+        .slice(0, 5)
+        .map(deep)
+        .sort((a, b) => a - b);
+    // somebody who stands out there by themselves is not a front
+    return near.length ? deep(q) - near[min(1, near.length - 1)] : -9;
+  }
   enemy(q, side) {
     let least = 99;
     for (const m of this.battle.men) if (m.side !== side && m.mode === 'fight' && !m.aid) least = min(least, D(m, q)); // prettier-ignore
@@ -246,8 +263,8 @@ export class Relief {
   #goes(m) {
     const { battle } = this;
     if (m.takes) {
-      // somebody is upon them: they let go and run
-      if (this.enemy(m, m.side) > 1.7) return;
+      // somebody is upon them, or their own have gone back past them: they let go and run
+      if (this.enemy(m, m.side) > 1.7 && this.behind(m, m.side) > -0.6) return;
       this.fled = (this.fled ?? 0) + 1;
       const { q } = m.takes;
       q.led = null;
@@ -258,7 +275,7 @@ export class Relief {
     }
     if (m.helps) {
       const T = m.helps;
-      if (T.q.led?.takes === T && this.enemy(m, m.side) > 1.7) return;
+      if (T.q.led?.takes === T && this.enemy(m, m.side) > 1.7 && this.behind(m, m.side) > -0.6) return;
       if (T.with === m) T.with = null;
       m.helps = null;
       m.waits = battle.between(2, 5);
@@ -272,7 +289,7 @@ export class Relief {
       const back = this.back?.[m.side];
       if (back && D(q, back) < 4) continue;
       const d = D(q, m);
-      if (d < least && this.enemy(q, m.side) > CLEAR && !this.under(q)) ((least = d), (best = q));
+      if (d < least && this.enemy(q, m.side) > CLEAR && this.behind(q, m.side) > 0.4 && !this.under(q)) ((least = d), (best = q));
     }
     // it takes some of them a moment to dare
     if (!best || battle.r() > 0.35 + 0.5 * m.brave) return;

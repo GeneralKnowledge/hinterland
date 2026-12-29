@@ -353,12 +353,8 @@ export class Within {
     const { homes } = this.at[0].h;
     if (this.mats.has(homes)) return;
     const { mat, cut } = this.of(homes),
-      { renderer, cam: camera } = this.stage;
-    if (!renderer?.compileAsync || !camera) return;
-    const g = new Mason(0.5).block(0, 0, 0, 1, 1, 1, { mat: WOOD }).geometry(),
-      s = new THREE.Scene();
-    for (const m of [mat, cut]) s.add(new THREE.Mesh(g, m));
-    renderer.compileAsync(s, camera).finally(() => g.dispose());
+      none = new THREE.BufferGeometry();
+    for (const m of [mat, cut]) this.stage.soon?.(new THREE.Mesh(none, m));
   }
   // The doors near by, nearest first.
   doors(st, r = NEAR) {

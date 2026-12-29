@@ -11,6 +11,8 @@ import { handed } from './handed.js';
 import { spare } from './spare.js';
 import { stored, known } from './shapes.js';
 
+const NONE = new THREE.BufferGeometry();
+
 const SKINS = new WeakMap(); // each is made once, whoever draws it
 const DYE = 10,
   SLOTS = 4; // colours each coat has, at least: 0 back, 1 belly or second colour, 2 horn, muzzle or comb, 3 dark: eyes, hooves, bare skin
@@ -2293,6 +2295,8 @@ export class Bodies {
     this.skin = stage.mat(homeV, homeF, { ...this.mat.uniforms, ...uni }, { defines });
     this.dark = stage.mat(bentShade, 'void main(){gl_FragColor=vec4(1.);}', uni, { side: THREE.DoubleSide, defines: { BONES: 1 } }); // prettier-ignore
     stage.shadeFor ??= () => {};
+    stage.soon?.(new THREE.Mesh(NONE, this.skin));
+    stage.soon?.(new THREE.Mesh(NONE, this.dark), { shade: true });
     for (const k in this.coats) {
       const forms = MENAGERIE[k];
       if (!forms) continue;

@@ -858,6 +858,36 @@ export class Stage extends Frame {
     if (!this.warmed) this.#dress();
     r.clear();
     r.render(this.scene, cam);
+    if (this.warmed) this.#ahead();
+  }
+  // What will be wanted later, but not at the start: `o` is a mesh with the material and is not drawn. shade: only in shadows; to: drawn onto that, by itself.
+  soon(o, { shade = false, to = null } = {}) {
+    (this.later ??= []).push({ o, m: o.material, all: shade ? this.shade : to ? o : this.scene, to });
+  }
+  // What has come since then, such as a city that is built while somebody walks towards it, gets its programs before it is seen: the graphics chip's driver makes
+  // them beside the game. Whoever draws with a program that is not ready has to wait for it, and on a phone that was most of a second.
+  #ahead() {
+    const { renderer: r, scene, shade, warm, casc, cam } = this,
+      list = (this.unready ??= []);
+    if (this.frame % 30 === 0 && !list.length)
+      for (const all of [scene, shade, warm])
+        all.traverse(o => {
+          if (!o.material) return;
+          for (const m of [].concat(o.material))
+            if (!r.properties.get(m).currentProgram && !list.some(l => l.m === m)) list.push({ o, m, all });
+        });
+    if (!list.length && this.later?.length) list.push(this.later.shift());
+    if (!list.length) return;
+    spare.work('programs', 1, () => {
+      const { o, m, all, to } = list.pop();
+      if (r.properties.get(m).currentProgram) return !list.length; // drawn in the meantime
+      const was = r.getRenderTarget(),
+        cast = all === shade;
+      r.setRenderTarget(cast ? casc[0].rt : (to ?? this.target));
+      r.compile({ traverse: f => f(o), traverseVisible() {} }, cast ? casc[0].cam : cam, all);
+      r.setRenderTarget(was);
+      return !list.length;
+    });
   }
   // Off to one side, so that nothing waits for it; the light comes up over half a second when it is ready.
   #bake({ things, lamps }) {

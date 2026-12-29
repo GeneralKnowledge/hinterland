@@ -16,7 +16,7 @@ const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
 export const COATS = {
   rabbit: [[0x5c4c38, 0xb3a48c, 0x3a2c24, 0x0c0a08], [0x6b5a42, 0xb8aa92, 0x3a2c24, 0x0c0a08]], // prettier-ignore
   frog: [[0x3f4f1f, 0x9a9a62, 0xa88a2a, 0x080806], [0x5a4526, 0x9c8c62, 0xa88a2a, 0x080806]], // prettier-ignore
-  lizard: [[0x5a5136, 0x8c8258, 0x2f2a1c, 0x0a0906], [0x46562a, 0x8a8c52, 0x26301a, 0x0a0906]], // prettier-ignore
+  lizard: [[0x5a5136, 0x8c8258, 0x2f2a1c, 0x0a0906], [0x46562a, 0x8a8c52, 0x26301a, 0x0a0906], [0x9a7a4c, 0xc4aa7c, 0x5a4428, 0x0a0906]], // prettier-ignore
   dragonfly: [[0x2c5668, 0x6a7a74, 0, 0x14181a], [0x7a3a26, 0x7a6a5c, 0, 0x1a1412]], // prettier-ignore
   fly: [[0x0d0c0b]],
   fish: [[0x1c2a26, 0x33443c, 0x24302a, 0x0a0a0a], [0x222c1e, 0x3a4434, 0x30281e, 0x0a0a0a], [0x28281e, 0x42403a, 0x2a261e, 0x0a0a0a]], // prettier-ignore
@@ -27,7 +27,7 @@ const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, fish: 36, 
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
-  //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1),
+  //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1),
   //   level(x, z): how high the water stands there, shoals(): [{ kind, x, z }], reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
@@ -263,7 +263,7 @@ export class Small {
   #sits(kind, p) {
     const r = Math.min(p.r ?? 0.2, kind === 'frog' ? 0.2 : 0.7) * 0.6,
       a = R(0, 6.28);
-    return this.#beast(kind, p.x + Math.sin(a) * r, p.y, p.z + Math.cos(a) * r, R(0, 6.28), { p, home: { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }, coat: +(Math.random() < 0.4), away: 0 }); // prettier-ignore
+    return this.#beast(kind, p.x + Math.sin(a) * r, p.y, p.z + Math.cos(a) * r, R(0, 6.28), { p, home: { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }, coat: p.sand > 0.5 ? 2 : +(Math.random() < 0.4), away: 0 }); // prettier-ignore
   }
   #frog(b, dt, who, speed, dark, out) {
     const { land, t } = this,

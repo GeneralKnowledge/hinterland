@@ -1,8 +1,8 @@
 // Pubs with three seats, tucked into a lane, and what is behind one: of an evening the great cask by the counter rolls aside for those who belong there, and a
 // wee hallway and some stairs lead to a vault under the houses. How it is built is in base/backroom.js; here is where one stands, who goes there and when,
 // and what can be done. Nobody says that it is there. It is seen: people go in, one after the other, and the three stools stay empty.
-// One for each city (city.js): city.clubs. Where they stand comes as { kind: 'snug', x, z, yaw } from the middle of the city, yaw looking out to the lane, as a
-// plan of the city gives it; until every city has a plan of its own, wedge() makes room for one in a row of Meridian.
+// One for each city (city.js): city.clubs. Where they stand comes from the plan of the city (base/townfill.js, snugs): { kind: 'snug', x, z, yaw } from the
+// middle of the city, yaw looking out to the lane.
 // Which society it is (SORTS) is drawn from the world's own seed for now. Who may join, what it costs and what they are up to waits for the people (review and tidy).
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
@@ -16,8 +16,7 @@ const { sin, cos, abs, hypot, floor, min, max, atan2, PI } = Math,
   NEAR = 40, // from how far one sees what is inside
   OPEN = 0.64, // when the first come, and when the last go home
   LATE = 0.93,
-  MEMBERS = 42,
-  AT = { meridian: { r: 160.5, lane: 5, i: 1, wide: 4.6 } }; // in which row, and which of its houses gives up half its ground
+  MEMBERS = 42;
 const SAYS = {
   day: [
     'Three seats. Two, if you do not trust that one.',
@@ -47,24 +46,22 @@ export class Clubs {
   get g() {
     return this.city.g;
   }
-  // A house of a row is about to be built, W wide at the angle `at`: it keeps what is left when one of these has been squeezed in beside it.
-  wedge(r, lane, i, at, W, wide) {
-    const q = AT[this.city.name];
-    if (!q || q.r !== r || q.lane !== lane || q.i !== i) return null;
-    const a = at + (wide - q.wide) / 2 / r,
-      R = r - 1; // its front in line with the others
-    this.all.push({ kind: 'snug', x: cos(a) * R, z: sin(a) * R, yaw: atan2(-cos(a), -sin(a)), street: 150 });
-    return { at: at - q.wide / 2 / r, W: W - q.wide };
-  }
-  raise(thing, list, rise) {
+  raise(thing, list) {
+    const { site } = this.city;
+    this.all = site.fill.snugs.map(p => ({ ...p }));
     for (const [n, p] of this.all.entries()) {
-      const r = hypot(p.x, p.z),
-        a = atan2(p.z, p.x);
       Object.assign(p, { n, k: hash(n, this.city.kind.look, 2302), turn: p.yaw + PI, plan: snug.plan(), open: 0, wait: 0 }); // prettier-ignore
-      thing(r, a, p.turn, rise(r, a), b => snug.shell(b, { gable: !!this.city.kind.gable, k: p.k }), {
-        fine: true,
-        askew: { seed: p.k, years: 1, means: 0.25, much: 0.3, W: snug.W, D: snug.D, H: 2.4, top: 6 },
-      });
+      thing(
+        p.x,
+        p.z,
+        p.turn,
+        site.y(...site.from(p, 0, p.deep / 2 + 0.6)),
+        b => snug.shell(b, { gable: !!this.city.kind.gable, k: p.k }),
+        {
+          fine: true,
+          askew: { seed: p.k, years: 1, means: 0.25, much: 0.3, W: snug.W, D: snug.D, H: 2.4, top: 6 },
+        },
+      );
       p.shell = list.at(-1);
       p.d = p.shell.d;
       p.shell.rooms = [{ c: p.plan.hall.c, h: p.plan.hall.h }];
@@ -84,9 +81,10 @@ export class Clubs {
       z = Z - p.d.z;
     return [c * x - s * z, s * x + c * z];
   }
-  polar(p, x, z) {
+  // The same from the middle of the city.
+  on(p, x, z) {
     const [X, Z] = this.world(p, x, z);
-    return [hypot(X - this.city.at.x, Z - this.city.at.z), atan2(Z - this.city.at.z, X - this.city.at.x)];
+    return [X - this.city.at.x, Z - this.city.at.z];
   }
   // What is behind it in this world.
   sort(p) {
@@ -129,8 +127,8 @@ export class Clubs {
       { spots, door } = p.plan,
       h = i => hash(m.i, k, 2305 + i),
       at = (q, act, more = {}) => {
-        const [r, a] = this.polar(p, q.x, q.z);
-        return { r, a, act, yaw: (q.yaw ?? 0) + p.turn, gear: GEAR.none, street: p.street, place: 'snug' + p.n, via: p.in ??= door.map(q => this.polar(p, ...q)), ...more }; // prettier-ignore
+        const [x, z] = this.on(p, q.x, q.z);
+        return { x, z, act, yaw: (q.yaw ?? 0) + p.turn, gear: GEAR.none, place: 'snug' + p.n, via: p.in ??= door.map(q => this.on(p, ...q)), ...more }; // prettier-ignore
       };
     if (as === 'keeper') return part < 0.95 ? at(spots.keeper[floor(h(1) * 2)], h(2) < 0.5 ? 'idle-listening' : 'idle-subtle') : null; // prettier-ignore
     if (as === 'by day') {
@@ -143,7 +141,7 @@ export class Clubs {
     if (part < OPEN + 0.1 * m.q(31) || part > LATE - 0.05 * m.q(32) || hash(m.i, night, 2306) > 0.82)
       return null;
     const [x, z] = spots.through.at(-1);
-    return at({ x, z }, 'in', { in: true, place: 'behind' + p.n, via: (p.on ??= [...door, ...spots.through].map(q => this.polar(p, ...q))) }); // prettier-ignore
+    return at({ x, z }, 'in', { in: true, place: 'behind' + p.n, via: (p.on ??= [...door, ...spots.through].map(q => this.on(p, ...q))) }); // prettier-ignore
   }
   says(m, n) {
     const o = this.of?.is.get(m.i);

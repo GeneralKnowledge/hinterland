@@ -2,7 +2,10 @@
 // what the traveller does, and offers what the traveller can do there. Nothing is kept here but what is drawn.
 import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
-import { Street, BEGIN, DAWN, SHUT, PENCE } from './rules.js';
+import { beside } from 'base/townplan.js';
+import { HALF } from 'base/townfill.js';
+import { within } from '../cities.js';
+import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
 import { Look } from './look.js';
@@ -10,18 +13,18 @@ import { Slops } from './slops.js';
 
 const TAU = Math.PI * 2,
   FIRST = 3000, // their ids in the city begin here, far from its thousand
+  REACH = 26, // metres from its middle: whoever lives on it, and in the lanes and yards beside it
   PAST = 192, // how many days they have behind them when a game begins
   MEANS = { seat: 1, key: 0.65, tenant: 0.45, hand: 0.25, doorless: 0 }, // what each rank can spend on clothes (base/clothes.js)
-  out = a => Math.PI / 2 - a,
+  key = (x, z) => Math.round(x * 100) + ',' + Math.round(z * 100),
   BARE = { gear: GEAR.none, wear: WEAR.helmet }, // a lantern wants a free hand
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const WHAT = { grain: 'a sack of grain', wood: 'firewood', yarn: 'a bale of yarn', leather: 'hides', clay: 'a sack of clay', tallow: 'tallow', staves: 'staves' }; // prettier-ignore
 
 export class StreetLife {
-  // span: from which direction to which, r: how far from the middle the street is
-  constructor(city, { r, span, path, ...opts }) {
-    Object.assign(this, { city, r, span, path });
-    this.opts = opts;
+  // gate: which of the city's, along: the street from it (Site.street in ../cities.js), names: what people are called
+  constructor(city, { gate, along, names }) {
+    Object.assign(this, { city, along, names, gate: city.site.gates[gate] });
     this.street = null;
     this.kept = null;
     this.bodies = new Map();
@@ -32,14 +35,9 @@ export class StreetLife {
   }
   // Is somebody of the city's thousand one of those who live here? Then they are somebody now, and no longer a number.
   mine(m) {
-    return (
-      m.home.street === this.r &&
-      m.home.a > this.span[0] &&
-      m.home.a < this.span[1] &&
-      m.job !== 'guard' &&
-      !m.role &&
-      !(m.i >= 700 && m.i < 729)
-    ); // those work in the city's taverns and smithies
+    this.homes();
+    // guards and rulers live where they like, and some work in the city's taverns and smithies
+    return this.at.has(m.home.i) && m.job !== 'guard' && !m.role && !(m.i >= 700 && m.i < 729);
   }
   // The doors are there: the street can begin. day: the day of the whole world.
   begin(day) {
@@ -47,22 +45,28 @@ export class StreetLife {
       { st } = city.g,
       T = city.trade;
     this.set = {
-      ...this.opts,
+      names: this.names,
+      along: this.along,
       homes: this.homes(),
-      squares: city.quarter?.fabric?.open().squares,
-      span: this.span,
-      r: this.r,
       secs: city.secs,
-      far: (id, [, , r, a], [q, b]) =>
-        this.path({ q: () => this.side(id) }, this.#at([0, 0, r, a]), this.#at([0, 0, q, b])).long,
-      stands: (city.stand ?? []).map(o => [o.r, o.a, 1.2]),
+      gate: [this.gate.x, this.gate.z, Math.sin(this.gate.yaw), Math.cos(this.gate.yaw)],
+      inside: (n, u) => this.gate.at(-n, u),
+      hire: this.gate.at(-16, 1.5),
+      store: this.#before(city.places.source('granary')),
+      rest: i => this.#rest(i),
+      town: n => {
+        const { x, z } = city.crowd(k => hash(Math.floor(n * 1e4), k, 963));
+        return [x, z];
+      },
+      far: (id, [, , x, z], [u, v]) => city.path(this.#at(x, z), this.#at(u, v), this.side(id)).long,
+      stands: city.site.fill.gaps.map(g => [g.x, g.z, Math.max(g.wide, g.deep) / 2]),
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
       // What the rest of the world does to the street, once it has caught up with today.
       dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
       rain: () => !this.late() && (city.g.air?.rain ?? 0) > 0.3,
       // What the city's tavern, smithy and stable lack (../places.js), for those who carry.
       haul: {
-        wants: () => (this.late() ? [] : city.places.wants()),
+        wants: () => (this.late() ? [] : city.places.wants().map(q => ({ ...q, at: this.#before(q.at), door: this.#before(q.door) }))), // prettier-ignore
         takes: id => (city.places.load(id).by = 'porter'),
         lift: id => {
           const l = city.places.load(id);
@@ -100,12 +104,64 @@ export class StreetLife {
   #built() {
     return new Map(this.city.quarter?.fabric?.s.houses.map(h => [h.id + 1000, h]));
   }
-  // The doors of this street as the city has them now.
+  // The doors of this street as the city has them now: those on it, and those one comes to from it. Looked for again when the city has other doors.
   homes() {
+    const { city, along } = this;
+    if (this.doors === city.doors) return this.list;
+    this.doors = city.doors;
     const l = this.#built();
-    return this.city.doors
-      .filter(d => d.street === this.r && d.a > this.span[0] && d.a < this.span[1])
-      .map(({ i, r, a, via, by, high }) => ({ i, r, a, via, by, fx: l.get(i)?.fx, fz: l.get(i)?.fz, up: l.has(i) ? l.get(i).floors > 1 : !!high })); // prettier-ignore
+    this.list = [];
+    this.at = new Map();
+    this.spot = new Map(); // by place: whose door it is, or the place beside it
+    for (const { i, x, z, yaw, via, by, h } of city.doors ?? []) {
+      const q = via?.[0] ?? [x, z],
+        [far, s] = along.near(...q);
+      if (far > REACH || s < 0.5 || s > along.long - 0.5) continue;
+      const [u, v, dx, dz] = along.at(s, 0, true),
+        o = {
+          i,
+          x,
+          z,
+          yaw,
+          via,
+          by,
+          h,
+          s,
+          side: (q[0] - u) * dz - (q[1] - v) * dx,
+          up: l.get(i)?.floors > 1,
+        };
+      this.list.push(o);
+      this.at.set(i, o);
+      this.spot.set(key(x, z), o);
+      if (by) this.spot.set(key(...by), o);
+    }
+    return this.list;
+  }
+  // A place with the direction of whatever house of the city it lies before.
+  #before([x, z]) {
+    const p = this.city.site.plan.places.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); // prettier-ignore
+    return [x, z, Math.atan2(p.x - x, p.z - z)];
+  }
+  // Where those without a door sleep: near the gate, off the way, where nothing stands or can be built.
+  #rest(i) {
+    if (!this.nooks) {
+      const { gate, city } = this,
+        { site, quarter } = city,
+        { plan, fill } = site,
+        l = [];
+      for (let u = -44; u <= 44; u += 2.2)
+        for (let n = 2; n < 46; n += 2.2) {
+          const [x, z] = gate.at(-n, u);
+          if (site.outside(x, z) > 0 || beside([...plan.line, plan.line[0]], x, z)[0] < 4.5) continue;
+          if ([...plan.ways, ...fill.alleys].some(w => beside(w.pts, x, z)[0] < (HALF[w.kind] ?? HALF.alley) + 0.6)) continue; // prettier-ignore
+          if (l.some(q => Math.hypot(q[0] - x, q[1] - z) < 2)) continue;
+          if (fill.gaps.some(g => Math.hypot(g.x - x, g.z - z) < Math.max(g.wide, g.deep) / 2 + 1)) continue;
+          if ([...quarter.fabric.plots.at(x, z, 2)].some(p => within(p.out, x, z, 1))) continue;
+          l.push([x, z, Math.hypot(x - gate.x, z - gate.z)]);
+        }
+      this.nooks = l.sort((a, b) => a[2] - b[2]).map(q => q.slice(0, 2));
+    }
+    return this.nooks[i] ?? this.gate.at(-6 - 1.8 * (i - this.nooks.length), this.gate.half - 0.6);
   }
   // The city says that houses have come or gone.
   moved() {
@@ -119,9 +175,9 @@ export class StreetLife {
     });
     this.day = null;
   }
-  // Beside the gutter, not in it: which side of the street somebody keeps to, 0 to 1. The same for a life long.
+  // Beside the gutter, not in it: which side of the street somebody keeps to, -1 to 1. The same for a life long.
   side(id) {
-    return 0.5 + (hash(id, 20, 962) < 0.5 ? -1 : 1) * (0.32 + 0.16 * hash(id, 21, 962));
+    return (hash(id, 20, 962) < 0.5 ? -1 : 1) * (0.4 + 0.4 * hash(id, 21, 962));
   }
   // Whose a door is, by its number in city.doors: { house, owner } as they are in rules.js, null for a door that is not on this street.
   owner(i) {
@@ -142,7 +198,8 @@ export class StreetLife {
     return s ? pack(s) : null;
   }
   load(s) {
-    this.kept = unpack(s) ?? null;
+    s = unpack(s) ?? null;
+    this.kept = s?.v === VERSION ? s : null; // an older one knew other places
     this.street = null;
     this.bodies.clear();
     this.members = [];
@@ -178,7 +235,7 @@ export class StreetLife {
             i: FIRST + p.id,
             id: p.id,
             street: this,
-            q: n => (n === 20 ? this.side(p.id) : q(n)),
+            q,
             tone: q(9),
             p: {
               id: FIRST + p.id,
@@ -217,18 +274,18 @@ export class StreetLife {
       });
     for (const id of this.bodies.keys()) if (!s.people[id]) this.bodies.delete(id);
   }
-  // Which way somebody turns who stands at (r, a).
-  turn(how, r, a, k = 0) {
-    const inward = out(a) + (r > this.r ? 0 : Math.PI);
-    return how === 'gutter'
-      ? inward
-      : how === 'in'
-        ? inward + Math.PI
-        : how === 'out'
-          ? this.slops.out(r, a)
-          : how === 'along'
-            ? out(a) + Math.PI / 2
-            : k * TAU;
+  // Which way somebody turns who stands at (x, z). how: the direction they look in, as a number, or a word for it.
+  turn(how, x, z, k = 0) {
+    if (typeof how === 'number') return how + Math.PI;
+    const { along } = this,
+      [far, s] = along.near(x, z),
+      [u, v, dx, dz] = along.at(s, 0, true);
+    if (far > along.half + 2) return k * TAU;
+    return how === 'gutter' && far > 0.1
+      ? Math.atan2(x - u, z - v)
+      : how === 'gutter' || how === 'along'
+        ? Math.atan2(-dx, -dz)
+        : k * TAU;
   }
   // Where somebody is now: on the stretch of the day that rules.js laid out for them.
   where(m, o) {
@@ -248,35 +305,41 @@ export class StreetLife {
     let i = Math.max(0, m.leg);
     if (m.leg < 0 || !(way[i][0] <= u)) i = 0;
     while (i < way.length - 1 && way[i + 1][0] <= u) i++;
-    const [t0, t1, R, A, act, more] = way[i];
+    const [t0, t1, X, Z, act, more] = way[i];
     if (m.leg !== i || !m.way) {
       m.leg = i;
       const q = way[i - 1];
-      m.way = q ? this.path(m, this.#at(q), this.#at(way[i])) : { L: [], long: 0 };
+      m.to = this.#at(X, Z);
+      m.way = q ? city.path(this.#at(q[2], q[3]), m.to, this.side(m.id)) : { L: [], long: 0 };
     }
-    let r = R,
-      a = A,
+    let x = X,
+      z = Z,
+      h = m.to.h ?? 0,
       go = 0,
-      yaw = this.turn(more?.yaw, R, A, m.q(22));
+      yaw = this.turn(more?.yaw, X, Z, m.q(22));
     if (u < t1 && m.way.long > 0.05) {
       const { L, long } = m.way,
         d = ((u - t0) / (t1 - t0)) * long;
       let j = 0;
       while (j < L.length - 1 && d > L[j + 1][4]) j++;
-      const [r0, a0, r1, a1, s, e] = L[j],
-        k = Math.min(1, (d - s) / e);
-      r = lerp(r0, r1, k);
-      a = lerp(a0, a1, k);
+      const [x0, z0, x1, z1, s, e, h0, h1] = L[j],
+        k = Math.min(1, (d - s) / e),
+        n = L[j + 1],
+        near = s + e - d;
+      x = lerp(x0, x1, k);
+      z = lerp(z0, z1, k);
+      h = lerp(h0, h1, k);
       go = long / ((t1 - t0) * city.secs);
-      const dr = r1 - r0,
-        da = (a1 - a0) * r;
-      yaw = Math.atan2(-(Math.cos(a) * dr - Math.sin(a) * da), -(Math.sin(a) * dr + Math.cos(a) * da));
+      yaw = Math.atan2(x0 - x1, z0 - z1);
+      // nobody turns on the spot at every corner
+      if (n && near < 0.7) {
+        const t = Math.atan2(n[0] - n[2], n[1] - n[3]) - yaw;
+        yaw += 0.5 * (1 - near / 0.7) * (t - TAU * Math.round(t / TAU));
+      }
     }
-    o.r = r;
-    o.a = a;
-    o.x = C.x + Math.cos(a) * r;
-    o.z = C.z + Math.sin(a) * r;
-    o.y = city.up(o.x, o.z);
+    o.x = C.x + x;
+    o.z = C.z + z;
+    o.y = city.up(o.x, o.z) + h;
     o.yaw = yaw;
     if (!go && more?.toss === 'window') {
       // up there, behind the sill; a house that is not drawn yet shows nobody
@@ -324,21 +387,18 @@ export class StreetLife {
         full: next?.at === 1,
         up: (x, z) => city.up(x, z),
         at: o => {
-          const [r, a] = d.tie;
+          const [x, z] = d.tie;
           return s.u >= d.from && s.u < d.to && m
             ? this.where(m, o)
-            : Object.assign(o, { x: city.at.x + Math.cos(a) * r, z: city.at.z + Math.sin(a) * r, yaw: out(a), go: 0, hid: false }); // prettier-ignore
+            : Object.assign(o, { x: city.at.x + x, z: city.at.z + z, yaw: this.turn('along', x, z), go: 0, hid: false }); // prettier-ignore
         },
       };
     });
   }
-  #at([, , r, a]) {
-    // a door in a yard or an alley is come to by its corners, however far from the street it is
-    // so is the place beside it, where they work
-    const near = (q, b) => Math.abs(q - r) < 0.01 && Math.abs(b - a) < 1e-4,
-      o = this.set.homes.find(o => o.via && (near(o.r, o.a) || (o.by && near(...o.by))));
-    if (o) return { r, a, street: this.r, via: o.via };
-    return { r, a, street: r > 176 ? (r > 205 ? 219 : this.r) : r > 112 ? 128 : r > 90 ? 97 : 84 };
+  // A place as the city wants it for a way there. A door in a yard, an alley or on top of a house is come to by its corners, and so is the place beside it.
+  #at(x, z) {
+    const o = this.spot.get(key(x, z));
+    return o ? { x, z, via: o.via, h: o.h } : { x, z };
   }
   // Whoever has least makes way for whoever has most, and anybody for a sack. Those who are passed step back and nod.
   aside(l) {
@@ -352,11 +412,15 @@ export class StreetLife {
         if (b === e) continue;
         const d = Math.hypot(b.o.x - o.x, b.o.z - o.z);
         if (d > 3.4) continue;
+        // to that side of them where one is already, unless a wall is there
         const k = smooth(3.4, 1.3, d),
-          side = Math.sign(o.r - this.r) || 1,
-          r = o.r + side * 0.9 * k;
-        o.x = C.x + Math.cos(o.a) * r;
-        o.z = C.z + Math.sin(o.a) * r;
+          rx = Math.cos(b.o.yaw),
+          rz = -Math.sin(b.o.yaw),
+          by = (Math.sign((o.x - b.o.x) * rx + (o.z - b.o.z) * rz) || 1) * 0.9 * k;
+        if (this.along.near(o.x + rx * by - C.x, o.z + rz * by - C.z)[0] < this.along.half - 0.5) {
+          o.x += rx * by;
+          o.z += rz * by;
+        }
         if (!o.go && b.m.rank === 'seat' && k > 0.5 && !o.more?.begs) {
           o.yaw = Math.atan2(-(b.o.x - o.x), -(b.o.z - o.z));
           o.act = 'head-nod';
@@ -388,11 +452,7 @@ export class StreetLife {
   draw(dt) {
     if (!this.street || !this.today) return;
     const { eye, at: C } = this.city,
-      m = (this.span[0] + this.span[1]) / 2,
-      q = Math.atan2(eye.z - C.z, eye.x - C.x) - m,
-      a = m + q - TAU * Math.round(q / TAU),
-      b = Math.max(this.span[0], Math.min(this.span[1], a)),
-      near = Math.hypot(C.x + Math.cos(b) * this.r - eye.x, C.z + Math.sin(b) * this.r - eye.z, eye.y - C.y),
+      near = Math.hypot(this.along.near(eye.x - C.x, eye.z - C.z)[0], eye.y - C.y),
       l = this.walk.filter(e => !e.o.hid),
       { st } = this.city.g,
       { you } = this.street.s;
@@ -430,7 +490,7 @@ export class StreetLife {
       hint = (t, s = 5) => city.g.hint(t, s);
     if (!street || !this.today) return l;
     const { s } = street,
-      dist = ([r, a]) => Math.hypot(C.x + Math.cos(a) * r - st.x, C.z + Math.sin(a) * r - st.z);
+      dist = ([x, z]) => Math.hypot(C.x + x - st.x, C.z + z - st.z);
     const buy = (d, id) => {
       if (st.bag.coin >= 1)
         l.push({ d, label: 'Buy bread, 1 coin', act: () => {
@@ -459,13 +519,13 @@ export class StreetLife {
         } }); // prettier-ignore
       }
     } else {
-      const d = dist(this.opts.store),
+      const d = dist(this.set.store),
         o = d < 3.5 && s.u > DAWN && s.u < SHUT && street.offers();
       if (o)
         l.push({ d: d * 0.5, label: `Carry ${WHAT[o.what]} for a coin`, act: () => {
           street.takes();
           const h = s.houses[o.to];
-          hint(`For ${street.head(h).name}, ${this.said.call(h)}. The outer street, down the ramp and towards the gate.`, 9);
+          hint(`For ${street.head(h).name}, ${this.said.call(h)}. The street inside the first gate.`, 9);
         } }); // prettier-ignore
     }
     for (const { m, o } of this.walk) {

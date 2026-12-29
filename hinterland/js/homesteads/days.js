@@ -328,7 +328,8 @@ class Place {
       yield;
       this.to(s, d, 0.003, { l: [a, b, c, d], carry: 'sow', act: 'sow', speed: 0.8, yaw: ahead });
       on(2);
-    } else if (job.work === 'plough' && no === 1) {
+    } else if (job.work === 'plough' && no === 1 && s.t < 0.5) {
+      // begun later, it would last until after supper
       const a = place(u, -F.d + 1),
         l = [a];
       // furrow beside furrow, and at each end a wide turn inside the wall, since two oxen cannot go about on the spot
@@ -427,7 +428,7 @@ class Place {
       if (cook) this.home(s, 'cook', 0.004);
       else if (s.r(304) < 0.4) this.home(s, 'hearth', 0.002);
       this.bench(s, s.r(305) < 0.8 ? 'sup' : 'bread', cook ? 'tray' : undefined, 'table');
-      s.t += 0.022;
+      s.t = max(s.t + 0.006, min(s.t + 0.022, 0.892)); // whoever comes home late eats up quickly
     } else this.home(s, 'table', 0.032);
     yield;
   }

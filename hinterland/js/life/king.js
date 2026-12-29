@@ -7,7 +7,8 @@ import { seatOn } from 'base/seat.js';
 import { Leaf } from 'base/leaf.js';
 import { dress } from '../wares.js';
 import { CITIES } from '../lands.js';
-import { THRONE } from '../city.js';
+import { cities } from '../cities.js';
+import { THRONE, court } from '../greats.js';
 import { D, wind } from '../asking.js';
 import { told } from '../told.js';
 import { POSTS } from 'base/court.js';
@@ -19,7 +20,6 @@ const TAX = [0.12, 0.45, 0.9], // how greedy that makes one, as base/trade.js co
   RIDE = 3, // what it costs a day to have guards on every road
   ARMS = 20,
   GIFT = 25,
-  SEAT = Math.PI / 4,
   COURT = [0.02, 0.62]; // the hours in which people come up
 const rand = (k, n = 1) => hash(k, n, 1551),
   clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -151,17 +151,23 @@ export class King {
     this.trade.onFallen = null;
     this.leaf.el.remove();
   }
-  // A place on the hill, so far from its middle and so far round.
-  #spot(r, a) {
-    return { x: this.at.x + Math.cos(a) * r, z: this.at.z + Math.sin(a) * r };
+  // A place in the court before the seat: u metres to its left as whoever sits there sees it, v before the throne.
+  #spot(u, v) {
+    const { site, S } = this.#lies,
+      [x, z] = site.from(S, u, court(S).throne + v);
+    return { x: this.at.x + x, z: this.at.z + z };
+  }
+  get #lies() {
+    const site = cities[this.at.id];
+    return { site, S: site.place('seat') };
   }
   start() {
-    const p = this.#spot(33, SEAT + 0.05);
+    const p = this.#spot(0.9, 1.2);
     return {
       ...p,
-      y: this.at.y + 14,
+      y: this.at.y + this.#lies.S.y + 1,
       drop: true,
-      yaw: Math.atan2(p.x - this.at.x, p.z - this.at.z) + Math.PI,
+      yaw: this.#lies.S.yaw + Math.PI,
       pitch: 0,
     };
   }
@@ -951,7 +957,7 @@ export class King {
     const { s } = this,
       l = [];
     if (s.fallen) return l;
-    const d = D(this.#spot(31, SEAT), st);
+    const d = D(this.#spot(0, 0), st);
     if (d < 7)
       l.push({
         d: 0.3,
@@ -967,9 +973,9 @@ export class King {
     return seatOn(THRONE, st);
   }
   #sit() {
-    const p = this.#spot(31, SEAT),
+    const p = this.#spot(0, 0),
       { st, one } = this.g;
-    Object.assign(st, { x: p.x, z: p.z, yaw: Math.atan2(this.at.x - p.x, this.at.z - p.z) });
+    Object.assign(st, { x: p.x, z: p.z, yaw: this.#lies.S.yaw + Math.PI });
     one.place(st, st.yaw);
     this.sits = true;
     this.room = null;
@@ -1006,10 +1012,12 @@ export class King {
       { st } = this.g;
     if (!p) return (this.s.suite = null);
     if (p.fight || p.homeward) return;
-    if (D(st, this.at) < 262) {
+    const { site } = this.#lies,
+      out = p => Math.hypot(p.x - st.x + this.at.x, p.z - st.z + this.at.z);
+    if (D(st, this.at) < site.most + 40 && site.outside(st.x - this.at.x, st.z - this.at.z) < 30) {
       // inside the walls there are guards enough: these wait at the gate that is nearest
-      const a = Math.round(Math.atan2(st.z - this.at.z, st.x - this.at.x) / (Math.PI / 2)) * (Math.PI / 2),
-        q = this.#spot(268, a);
+      const [x, z] = site.gates.reduce((a, b) => (out(b) < out(a) ? b : a)).at(36),
+        q = { x: this.at.x + x, z: this.at.z + z };
       Object.assign(p, { x: q.x, z: q.z, goal: [q.x, q.z], legs: null, wait: 2 });
       return;
     }
@@ -1129,10 +1137,10 @@ export class King {
   // ---------------------------------------------------------------- what others see and say of it
   // Whoever is waiting, standing on the steps before the seat; for city.js.
   guests(add) {
-    const { s, at } = this;
+    const { s } = this;
     if (!this.open || s.fallen) return;
     s.court.forEach((q, i) => {
-      const { x, z } = this.#spot(37 + 1.6 * (i >> 1), SEAT + ((i % 2 ? 1 : -1) * (i ? 1.3 : 0)) / 37),
+      const { x, z } = this.#spot((i % 2 ? 1 : -1) * (i ? 1.3 : 0), 4.2 + 1.6 * (i >> 1)),
         id = 2000 + i;
       this.folk ??= {};
       const p = (this.folk[i] ??= { id, folk: 'city', job: 'guest', home: null, health: 1, bold: 0, grudge: {}, parents: [] }); // prettier-ignore
@@ -1141,7 +1149,7 @@ export class King {
       add(p, {
         x,
         z,
-        yaw: Math.atan2(x - at.x, z - at.z),
+        yaw: this.#lies.S.yaw,
         act: i ? 'idle-foldarms' : 'idle-talking',
         gear: q.kind === 'arms' ? GEAR.sword : GEAR.none,
       });

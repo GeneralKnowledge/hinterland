@@ -115,7 +115,7 @@ class Lodge extends Places {
     this.sand = at.sand; // where it never rains nobody thatches
     this.spots = spotsOf(at.plan);
     this.beds = { fine: BEDS.fine.name, bed: BEDS.bed.name, barn: this.of.barn ? BEDS.barn.name : 'the hay in the stable', shed: this.of.barn ? BEDS.shed.name : 'a place under the brewing roof' }; // prettier-ignore
-    Object.assign(this, { side, at, drawn: {}, on: new Map(), t: 0 });
+    Object.assign(this, { side, at, drawn: {}, about: new Map(), t: 0 });
     for (const p of this.all) p.d = { ...p.spot, yaw: p.yaw };
   }
   plots() {
@@ -164,7 +164,7 @@ class Lodge extends Places {
     return barn ? this.part(barn, -3.4, 5.6) : this.to(...(B ? [B.x, B.z] : this.at.plan.fire));
   }
   // For places.js, whose spots are a place's own: here they become places in the world.
-  polar(p, x, z) {
+  on(p, x, z) {
     return this.world(p, x, z);
   }
   get dead() {
@@ -233,7 +233,7 @@ class Lodge extends Places {
   clear() {
     for (const k in this.drawn) this.side.g.edge.homes.drop(`${this.at.id} ${k}`);
     this.drawn = {};
-    this.on.clear();
+    this.about.clear();
     this.city.folk = [];
     lightOff(this);
   }
@@ -339,7 +339,7 @@ class Lodge extends Places {
     }
     const q = this.spot({ i, p: this.person(i) }, k, h, day);
     if (!q) return null;
-    return { ...q, x: q.r, z: q.a, key: `${q.r} ${q.a}`, place: q.via ? q.place : null };
+    return { ...q, key: `${q.x} ${q.z}`, place: q.via ? q.place : null };
   }
   // The way from where somebody is to where they are going: out by one door, round whatever stands between, and in by the other.
   #way(from, to) {
@@ -363,7 +363,7 @@ class Lodge extends Places {
       dt = Math.max(0, t - this.t),
       still = dt > 1.5;
     this.t = t;
-    const { on } = this,
+    const { about: on } = this,
       l = [HOST, SERVER, OSTLER, ...W.w.guards.map((_, i) => GUARD + i)];
     for (let i = 0; i < REGULARS; i++) l.push(REGULAR + i);
     for (const i of l) {

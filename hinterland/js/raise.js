@@ -6,14 +6,14 @@ import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, EARTH, OLD } from 'base/
 import { hash } from 'base/random.js';
 import { put } from 'base/goods.js';
 import { keepsakes, prop, skew } from 'base/handmade.js';
-import { sides, area, LIFT } from './fabric.js';
+import { sides, area, middle, LIFT } from './fabric.js';
 
 const { hypot, max, min, abs, floor, round, PI, cos, sin } = Math,
   mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u),
   up = (p, y) => [p[0], y, p[1]],
-  ROOF = { thatch: THATCH, shingle: WOOD, turf: THATCH, slab: STONE },
+  ROOF = { thatch: THATCH, shingle: WOOD, turf: THATCH, slab: STONE, flat: DAUB },
   WALL = { wood: WOOD, daub: DAUB, stone: STONE },
-  THICK = { thatch: 0.34, shingle: 0.12, turf: 0.3, slab: 0.14 },
+  THICK = { thatch: 0.34, shingle: 0.12, turf: 0.3, slab: 0.14, flat: 0.1 },
   STEEP = { thatch: 1.05, shingle: 0.85, turf: 0.5, slab: 0.62 };
 
 // One face: a, b along the bottom, c, d back along the top; `to` is roughly where it looks.
@@ -90,6 +90,64 @@ function ends(o) {
       if (!best || v < best.v) best = { i, j, v };
     }
   return best;
+}
+// A flat roof with a low wall round it, where people sit in the evening. One can step onto it from a stair, so that wall is only to be seen.
+// used: somebody lives on top of it.
+function terrace(b, f, h, W, y, q, used) {
+  const n = W.length,
+    S = sides(W),
+    I = grown(W, () => -0.24),
+    high = used ? 0.3 : 0.42 + 0.5 * q(80),
+    top = y + high;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n,
+      o = [S[i][0], 0, S[i][1]];
+    face(b, up(W[i], y - 0.02), up(W[j], y - 0.02), up(W[j], top), up(W[i], top), o, h.wall);
+    face(b, up(I[i], y), up(I[j], y), up(I[j], top), up(I[i], top), [-o[0], 0, -o[2]], h.wall);
+    face(b, up(W[i], top), up(W[j], top), up(I[j], top), up(I[i], top), [0, 1, 0], h.wall);
+    if (i && i < n - 1) face(b, up(I[0], y + 0.06), up(I[i], y + 0.06), up(I[j], y + 0.06), up(I[0], y + 0.06), [0, 1, 0], { mat: DAUB, seed: q(81) }); // prettier-ignore
+  }
+  if (used || h.kind !== 'house') return top;
+  // what one finds up there: a shade of cloth on four poles, the washing, jars, wood for the oven
+  const L = I.map((p, i) => hypot(I[(i + 1) % n][0] - p[0], I[(i + 1) % n][1] - p[1])),
+    k = L.indexOf(max(...L)),
+    yaw = Math.atan2(-(I[(k + 1) % n][1] - I[k][1]), I[(k + 1) % n][0] - I[k][0]),
+    room = Math.sqrt(area(I)),
+    has = q(82);
+  if (room < 2.6) return top;
+  if (has < 0.3) {
+    const w = room * 0.55,
+      d = room * 0.42,
+      c = cos(yaw),
+      s = sin(yaw);
+    for (const e of [-1, 1])
+      for (const g of [-1, 1])
+        f.block((e * w * c) / 2 + (g * d * s) / 2, y, (-e * w * s) / 2 + (g * d * c) / 2, 0.08, 1.95 + 0.12 * q(83 + e + 2 * g), 0.08, { mat: WOOD, solid: false }); // prettier-ignore
+    b.block(0, y + 2, 0, w + 0.3, 0.05, d + 0.3, { mat: 10 + floor(15 * q(84)), yaw, roll: 0.07 * (q(85) - 0.5), pitch: 0.08 * (q(86) - 0.5), solid: false }); // prettier-ignore
+  } else if (has < 0.55) {
+    const a = mix(I[k], [0, 0], 0.25),
+      c = mix(I[(k + 1) % n], [0, 0], 0.25),
+      l = hypot(c[0] - a[0], c[1] - a[1]);
+    for (const p of [a, c]) f.block(p[0], y, p[1], 0.07, 1.75, 0.07, { mat: WOOD, solid: false });
+    for (let i = 0; i < 4; i++) {
+      const p = mix(a, c, (i + 0.6 + 0.3 * q(87 + i)) / 4.4);
+      f.block(p[0], y + 0.85, p[1], (l / 6) * (0.7 + 0.6 * q(91 + i)), 0.8, 0.03, { mat: 10 + floor(15 * q(95 + i)), yaw, solid: false }); // prettier-ignore
+    }
+  } else if (has < 0.75 && room > 4) {
+    // a small room up there, or on a rich house a dome
+    const w = room * 0.42,
+      m = mix(I[k], [0, 0], 0.55);
+    b.block(m[0], y, m[1], w, 1.9, w * 0.9, { mat: h.wall.mat, seed: q(99), yaw, course: h.wall.course });
+    if (h.means > 0.6)
+      for (const [i, r] of [0.94, 0.72, 0.4].entries())
+        b.block(m[0], y + 1.9 + i * w * 0.17, m[1], w * r, w * 0.17, w * r * 0.9, { mat: DAUB, yaw, seed: 0.2, tx: [0.77, 0.56, 0.1][i], tz: [0.77, 0.56, 0.1][i], solid: false }); // prettier-ignore
+  }
+  for (let i = 0; i < 4 * q(100); i++) {
+    const p = mix(I[floor(q(101 + i) * n)], [0, 0], 0.2 + 0.15 * q(105 + i)),
+      t = 0.25 + 0.25 * q(109 + i);
+    f.block(p[0], y + 0.05, p[1], t, t * 1.2, t, { mat: q(113 + i) < 0.5 ? DAUB : WOOD, tx: 0.7, tz: 0.7, yaw: i, solid: false }); // prettier-ignore
+  }
+  return top;
 }
 // A roof over any convex outline. O: the outline with its eaves, W: the walls under it, y: how high the walls are.
 function roof(b, h, O, W, y, q) {
@@ -337,6 +395,74 @@ function burnt(b, f, h, o, q, near) {
     });
   }
 }
+// How far the roof of a house lies above its threshold.
+export const tall = h => storey(h) * (1 + 0.94 * (h.floors - 1));
+// The wooden house on top of one of stone. t: how one gets up there (Fabric.top). { house: a record like any other, but round the middle of its own outline
+// and with y, how high it stands; at: [x, z] before its door, null if one comes up through the floor; head: [x, z, how high] where the stair ends }
+export function aloft(h, t) {
+  const S = sides(h.out),
+    y = tall(h) + 0.06,
+    q = i => hash(floor(h.look * 1e6), i, 966),
+    hole = t.how === 'hole';
+  let k = 0;
+  if (!hole) {
+    // it stands back on the side where one comes up
+    let far = -1e9;
+    S.forEach(([a, b, c], i) => {
+      const d = a * t.head[0] + b * t.head[1] - c;
+      if (d > far) ((far = d), (k = i));
+    });
+  }
+  const o = grown(h.out, i => (i === k && !hole ? -1.15 : -0.12 - 0.5 * q(i) ** 2)),
+    out = area(o) > 7 ? o : grown(h.out, i => (i === k && !hole ? -1 : -0.1)),
+    [nx, nz] = S[k],
+    a = out[k],
+    b = out[(k + 1) % out.length],
+    l = hypot(b[0] - a[0], b[1] - a[1]) || 1,
+    u = hole ? 0.5 : max(0.7 / l, min(1 - 0.7 / l, ((t.head[0] - a[0]) * (b[0] - a[0]) + (t.head[1] - a[1]) * (b[1] - a[1])) / l / l)), // prettier-ignore
+    p = mix(a, b, u);
+  return {
+    y,
+    at: hole ? null : [p[0] + nx * 0.6, p[1] + nz * 0.6],
+    head: hole ? null : [t.head[0] - nx * 0.75, t.head[1] - nz * 0.75],
+    house: { ...h, out, mid: middle(out), fx: nx, fz: nz, door: hole ? null : u, kind: 'back', floors: 1, top: 0, jetty: 0, over: 0, foot: false, reused: false, mat: q(20) < 0.75 ? 'wood' : 'daub', roof: q(21) < 0.7 ? 'shingle' : 'thatch', flues: false, means: h.means * 0.6, look: q(22), up: 0, down: -0.85 }, // prettier-ignore
+  };
+}
+// The outside stair to a house on top of another, round the middle of the one below: treads between two boards, a post under them, a rail.
+export function stair(b, f, h, t, foot) {
+  const rise = tall(h) + 0.06 - foot, // foot: how high the ground is where it begins
+    a = [t.x - h.mid[0], t.z - h.mid[1]],
+    dx = sin(t.yaw),
+    dz = cos(t.yaw),
+    n = max(4, round(rise / 0.21)),
+    run = t.long - 0.9,
+    W = t.wide,
+    q = i => hash(floor(h.look * 1e6), i, 967),
+    at = (s, w) => [a[0] + dx * s + dz * w, a[1] + dz * s - dx * w];
+  for (let i = 0; i < n; i++) {
+    const y = foot + ((i + 1) * rise) / n,
+      p = at(((i + 0.5) * run) / n, 0);
+    b.block(p[0], y - 0.09, p[1], W, 0.09, run / n + 0.05, { mat: WOOD, yaw: t.yaw, seed: q(i), roll: 0.03 * (q(30 + i) - 0.5) }); // prettier-ignore
+  }
+  const m = at(run + 0.45, 0);
+  b.block(m[0], foot + rise - 0.1, m[1], W, 0.1, 0.95, { mat: WOOD, yaw: t.yaw, seed: q(60) });
+  for (const w of [-W / 2, W / 2]) {
+    const p = at(run / 2, w);
+    f.block(p[0], foot + rise / 2 - 0.28, p[1], 0.07, 0.2, hypot(run, rise), { mat: WOOD, yaw: t.yaw, pitch: -Math.atan2(rise, run), solid: false }); // prettier-ignore
+  }
+  // which side of it is not the wall
+  const e = at(run / 2, 1),
+    w = hypot(...e) > hypot(...at(run / 2, -1)) ? 1 : -1;
+  for (const s of [run * 0.5, run, t.long - 0.06]) {
+    const p = at(s, (w * W) / 2),
+      y = foot + rise * min(1, s / run);
+    f.block(p[0], foot - 0.3, p[1], 0.1, y - foot + 1.2, 0.1, { mat: WOOD, solid: false });
+  }
+  const p = at(run * 0.75, (w * W) / 2),
+    g = at(run + 0.45, (w * W) / 2);
+  f.block(p[0], foot + rise * 0.75 + 0.8, p[1], 0.06, 0.07, hypot(run, rise) / 2, { mat: WOOD, yaw: t.yaw, pitch: -Math.atan2(rise, run), solid: false }); // prettier-ignore
+  f.block(g[0], foot + rise + 0.82, g[1], 0.06, 0.07, 0.95, { mat: WOOD, yaw: t.yaw, solid: false });
+}
 // How high the ground floor of a house is.
 export const storey = h => {
   const u = hash(floor(h.look * 1e6), 4, 963);
@@ -411,6 +537,7 @@ export function raise(b, f, h, near, high) {
     small = h.kind !== 'house' && h.kind !== 'court',
     worn = 0.75 - 0.55 * h.means, // how much of it has been mended
     y0 = h.kind === 'court' ? LIFT : 0, // a court lies higher than the street
+    deep = -0.9 - (h.down ?? 0), // the ground may fall away under it
     H = storey(h),
     raw = h.stage !== undefined && h.stage < 1,
     // floors put on later: boards, or mud between posts, never quite above what they stand on
@@ -487,8 +614,8 @@ export function raise(b, f, h, near, high) {
       if (L < 0.1 || hid) continue;
       const to = [s[0], 0, s[1]];
       if (!l && y0)
-        face(b, up(p, -0.9), up(e, -0.9), up(e, y0), up(p, y0), to, { mat: OLD, seed: q(1), course: 0.36 });
-      const low = l || y0 ? y : -0.9;
+        face(b, up(p, deep), up(e, deep), up(e, y0), up(p, y0), to, { mat: OLD, seed: q(1), course: 0.36 });
+      const low = l || y0 ? y : deep;
       if (!raw) face(b, up(p, low), up(e, low), up(e, y1), up(p, y1), to, look);
       if (!l && h.foot && look.mat !== OLD && look.mat !== STONE)
         beam(
@@ -513,11 +640,13 @@ export function raise(b, f, h, near, high) {
         open = air > 0.9,
         T = 0.05,
         d =
-          i === h.front && !l && h.kind !== 'shed' && h.kind !== 'lean'
-            ? h.door * L
-            : i === h.front && !l
-              ? L * 0.5
-              : null;
+          i === h.front && h.door === null
+            ? null
+            : i === h.front && !l && h.kind !== 'shed' && h.kind !== 'lean'
+              ? h.door * L
+              : i === h.front && !l
+                ? L * 0.5
+                : null;
       if (framed || raw || look.mat === WOOD) {
         // posts at the corners, a beam under each floor; on mud walls the rest of the frame as well
         const M = raw ? b : f;
@@ -574,7 +703,7 @@ export function raise(b, f, h, near, high) {
         if (h.kind === 'house' && air > 1.5 && h.state === 'stands' && q(65) < 0.6)
           keepsakes(put(f, c[0], y0, c[1], Math.atan2(-s[0], -s[1])), { seed: q(66), at: 0, z: -0.12, H: 2, eaves: 2.1, out: 0.1, half: min(a + wide / 2, L - a - wide / 2), busy: 0.5 }); // prettier-ignore
         if (h.kind === 'house')
-          f.block(c[0] + s[0] * 0.35, y0 - 0.3, c[1] + s[1] * 0.35, wide + 0.3, 0.45, 0.6, {
+          f.block(c[0] + s[0] * 0.35, y0 - 0.5, c[1] + s[1] * 0.35, wide + 0.3, 0.6, 0.6, {
             mat: OLD,
             yaw: Math.atan2(s[0], s[1]),
             solid: false,
@@ -653,8 +782,11 @@ export function raise(b, f, h, near, high) {
     const e = h.fall ? 0.2 : 0.42 + 0.15 * q(50),
       O = grown(W, i => (near[i].free < 0.35 ? 0.03 : min(e, near[i].free * 0.4)));
     if (h.mat === 'stone' && q(51) < 0.5) h.gable = { mat: WOOD, seed: q(52) };
-    const top = roof(b, h, O, W, y, q);
-    if (h.flues && !small) {
+    const top =
+      h.roof === 'flat' && !h.fall
+        ? terrace(b, f, h, W, y, q, h.up && h.state === 'stands')
+        : roof(b, h, O, W, y, q);
+    if (h.flues && !small && !h.up) {
       const g = ends(W),
         A = g
           ? mix(
@@ -696,7 +828,7 @@ export function raise(b, f, h, near, high) {
         });
     }
   }
-  solid(b, o, -1, y + (h.fall ? 0.4 : 0.7), wall.mat);
+  solid(b, o, deep - 0.1, y + (h.roof === 'flat' ? 0.06 : h.fall ? 0.4 : 0.7), wall.mat);
   // It leans, but one that stands against another has no wall there to show, so it hardly does.
   const xs = o.map(p => p[0]),
     zs = o.map(p => p[1]);
@@ -710,54 +842,27 @@ export function raise(b, f, h, near, high) {
     H: y,
   });
 }
-// The ground of the paths and yards (soil: base/soil.js), and what divides one yard from the next.
-export function ground(b, f, fab, mine, soil) {
-  const flat = (o, seed, y) => {
-      for (let i = 1; i < o.length - 1; i++)
-        face(f, up(o[0], y), up(o[i], y), up(o[i + 1], y), up(o[0], y), [0, 1, 0], { mat: EARTH, seed });
-      soil.fray(o, y);
-    },
-    { s } = fab;
-  for (const w of fab.alleys)
-    w.strips.forEach((o, i) => {
-      if (mine(o[0])) flat(o, 0.31, 0.05 + 0.002 * (i % 2));
-    });
-  if (mine(fab.well)) {
-    flat(fab.court, 0.31, 0.056);
-    const [x, z] = fab.well;
-    for (let i = 0; i < 8; i++) {
-      const a = (i * PI) / 4;
-      b.block(x + cos(a) * 0.95, -0.3, z + sin(a) * 0.95, 0.34, 1.15, 0.82, {
-        mat: OLD,
-        yaw: -a,
-        course: 0.3,
-        seed: 0.1 * i,
-      });
-    }
-    for (const e of [-1, 1]) b.block(x + e * 1.15, 0, z, 0.16, 2.5, 0.16, { mat: WOOD, solid: false });
-    f.block(x, 2.2, z, 2.4, 0.16, 0.16, { mat: WOOD, solid: false });
-    for (const e of [-1, 1])
-      b.block(x, 2.75, z + e * 0.62, 3, 0.1, 1.5, { mat: WOOD, pitch: e * 0.62, solid: false });
-    f.block(x, 0.5, z, 0.03, 1.8, 0.03, { mat: STRAW, solid: false });
-  }
+// What divides one yard from the next, and the raised courts. mine(p): whether it is to be drawn now; y(x, z): how high the ground is.
+export function ground(b, f, fab, mine, y) {
+  const { s } = fab;
   for (const { p, court, ways, steps, along } of fab.closes()) {
     if (!mine(p.mid)) continue;
     const yaw = Math.atan2(-along[1], along[0]),
       stone = { mat: OLD, yaw, seed: hash(p.id, 6, 964) },
       m = mix(court[0], court[2], 0.5),
+      low = y(...p.mid),
       long = o => abs((o[2][0] - o[0][0]) * along[0] + (o[2][1] - o[0][1]) * along[1]),
       deep = o => abs((o[2][1] - o[0][1]) * along[0] - (o[2][0] - o[0][0]) * along[1]);
-    for (const o of ways) flat(o, 0.31, 0.06);
-    b.block(m[0], -0.3, m[1], long(court), LIFT + 0.3, deep(court), { ...stone, course: 0.5 });
+    b.block(m[0], low - 0.6, m[1], long(court), LIFT + 0.6, deep(court), { ...stone, course: 0.5 });
     for (const { at, run, wide, high } of steps)
-      b.block(at[0], -0.2, at[1], run + 0.02, high + 0.2, wide, stone);
+      b.block(at[0], low - 0.4, at[1], run + 0.02, high + 0.4, wide, stone);
   }
   for (const p of s.plots) {
     if (!mine(p.mid) || p.against) continue;
     const S = sides(p.out),
-      own = s.houses.filter(h => h.plot === p.id),
-      q = i => hash(p.id, i, 964);
-    flat(p.out, 0.31, 0.042);
+      own = fab.at(p.id),
+      q = i => hash(p.id, i, 964),
+      by = [...fab.plots.at(...p.mid, 14)];
     p.out.forEach((A, i) => {
       const B = p.out[(i + 1) % p.out.length],
         L = hypot(B[0] - A[0], B[1] - A[1]),
@@ -780,31 +885,28 @@ export function ground(b, f, fab, mine, soil) {
             w = Math.max(...house.out.map(e => (e[0] * -p.fz + e[1] * p.fx) * p.side));
           if (v > min(...l) - 1.6 && v < max(...l) + 1.2 && u > w - 0.2 && u < w + 1.7) continue;
         }
-        const other = s.plots.find(
-          e => e !== p && sides(e.out).every(([a, b, c]) => a * on[0] + b * on[1] < c),
-        );
+        const other = by.find(e => e !== p && sides(e.out).every(([a, b, c]) => a * on[0] + b * on[1] < c));
         if (
           other &&
           (other.id < p.id ||
-            s.houses.some(
-              h => h.plot === other.id && sides(h.out).every(([a, b, c]) => a * on[0] + b * on[1] < c + 0.2),
-            ))
+            fab.at(other.id).some(h => sides(h.out).every(([a, b, c]) => a * on[0] + b * on[1] < c + 0.2)))
         )
           continue;
         if (front && (p.gap ? L / n > 1 : k === floor(q(4) * n)))
           if (p.free === null && (p.gap || n > 1))
             if (p.gap ? abs((k + 0.5) / n - 0.5) > 0.5 - 1.1 / L : true) continue; // the way in
         if (q(20 + k + 9 * i) < (p.free !== null ? 0.35 : 0.06)) continue;
-        const yaw = Math.atan2(-(B[1] - A[1]), B[0] - A[0]);
+        const yaw = Math.atan2(-(B[1] - A[1]), B[0] - A[0]),
+          g = y(...at);
         if (stone)
-          b.block(at[0], -0.3, at[1], L / n + 0.05, high + 0.3 - 0.2 * q(40 + k), 0.36, {
+          b.block(at[0], g - 0.5, at[1], L / n + 0.05, high + 0.5 - 0.2 * q(40 + k), 0.36, {
             mat: STONE,
             yaw,
             tz: 0.8,
           });
         else {
-          b.block(at[0], 0.05, at[1], L / n, high - 0.1, 0.06, { mat: WOOD, yaw, seed: q(5) + k * 0.13 });
-          f.block(at[0], -0.2, at[1], 0.1, high + 0.35, 0.1, { mat: WOOD, yaw, solid: false });
+          b.block(at[0], g + 0.02, at[1], L / n, high - 0.1, 0.06, { mat: WOOD, yaw, seed: q(5) + k * 0.13 });
+          f.block(at[0], g - 0.3, at[1], 0.1, high + 0.45, 0.1, { mat: WOOD, yaw, solid: false });
         }
       }
     });

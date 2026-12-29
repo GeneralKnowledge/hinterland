@@ -23,6 +23,8 @@ import { Ledger } from 'base/ledger.js';
 import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
+import { cities } from './cities.js';
+import { paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';
@@ -36,6 +38,8 @@ import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Herons } from './herons.js';
+import { Colonies } from './marmots.js';
+import { Sandgrouse } from './sandgrouse.js';
 import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
 import { Waterfowl } from './waterfowl.js';
@@ -76,6 +80,7 @@ import { Hunts } from './hunts.js';
 import { Drives } from './drives.js';
 import { inn } from './game/inn.js';
 import { menu } from './game/menu.js';
+import { facing } from './game/facing.js';
 import { pages } from './game/pages.js';
 import { news } from './game/news.js';
 import { Wild } from './wild.js';
@@ -103,6 +108,7 @@ const stage = new Stage(document.getElementById('view'), {
     moss: 'mixed',
     uniforms: {
       uPave: { value: CITIES.map(() => new Vector2()) },
+      tPave: { value: paving(CITIES.map(c => cities[c.id])) },
       ...Ways.uniforms(),
       ...greenery({ snow: 900, litter: true }),
     },
@@ -115,7 +121,7 @@ const sound = new Sound(),
   prints = new Prints(stage),
   scatter = Object.assign(new Scatter(stage, sample, out), {
     bare: (x, z) =>
-      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 268) ||
+      CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345 && cities[c.id].outside(x - c.x, z - c.z) < 20) ||
       tidy(x, z) ||
       swept(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||
@@ -190,6 +196,7 @@ const g = {
 join(g, country(g));
 join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
+join(g, { marmots: new Colonies(g) }); // on the mountain meadows
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
@@ -213,6 +220,7 @@ join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by t
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
@@ -232,6 +240,7 @@ join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
 join(g, having(g));
+join(g, facing(g)); // whom one talks to is looked in the face
 join(g, {
   inn: inn(g),
   stables: { pens: () => [...g.cities.flatMap(c => c.places.pens()), ...g.wayside.pens()] },
@@ -344,6 +353,7 @@ async function begin() {
     };
   shell.open({
     saved,
+    told: saved && g.life.now ? `${g.life.now.name}, day ${Math.floor(st.T) + 1}` : '',
     go: choice ? 'Begin' : 'Walk',
     home: 'Back to where you began',
     onGo: () => {

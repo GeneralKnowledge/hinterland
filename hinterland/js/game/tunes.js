@@ -7,6 +7,7 @@ import { cities as sites } from '../cities.js';
 import { CITIES, LAKE, ERG, ASHLAR } from '../lands.js';
 
 const LOOK = 1.5, // seconds
+  NATURE = 0.7, // how loud nature is to begin with: Reuben found it too loud beside music (29 December 2026)
   BY = { fall: 30, river: 24, brook: 11, shore: 20 }; // metres to water that one is still beside
 
 // Which place it is here, by the names tools/songs.mjs knows. Whatever is most itself comes first: a road through a village is the village.
@@ -33,6 +34,7 @@ export function tunes(g) {
     from: new URL('../../music/songs.js', import.meta.url).href.replace(/[^/]*$/, ''),
     instead: { desert: ['road'], river: ['woods'], road: ['woods'], village: ['road'], city: ['village'] },
     quick: ['city', 'village'],
+    turned: () => g.nature.loud / NATURE,
   });
   let due = 0,
     place = null;
@@ -69,7 +71,7 @@ export function tunes(g) {
       play(0.12, deep, room);
     }, 120);
   }
-  g.nature.loud = 0.7; // Reuben found it too loud beside music (29 December 2026)
+  g.nature.loud = NATURE;
   return { tunes: play, music, listen };
 }
 // Their lines on the page of settings. put(name, value) keeps what is chosen; none about music while there is no song.

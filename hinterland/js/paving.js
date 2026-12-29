@@ -149,7 +149,7 @@ function* pave(d, s, { seed, rich, feet }) {
 // The picture, and who paints it again when something changes: another world, another plan, a richer city, or because it is known by now where people walk.
 export class Paving {
   // of(i): { fabric: the houses of that city as soon as they are known, ease: how well off it is }
-  constructor(sites, { seed, of }) {
+  constructor(sites, { of }) {
     this.sites = sites;
     this.of = of;
     const d = new Uint8Array(N * N * 4 * sites.length),
@@ -163,9 +163,7 @@ export class Paving {
     t.minFilter = t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = false;
     this.state = sites.map(() => ({}));
-    sites.forEach((_, i) => {
-      for (const _ of this.#paint(i, seed));
-    });
+    // Painted at the first update(). A game that begins has a seed of its own by then, and to paint before that was a second and a half for nothing.
   }
   // Into a picture of its own, and shown when it is finished.
   *#paint(i, seed, rich = riches(this.sites[i], seed, AGE)) {

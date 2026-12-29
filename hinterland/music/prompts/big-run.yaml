@@ -1,0 +1,1692 @@
+# Written by hinterland/tools/prompts.mjs: change it there. The big run of songs for Hinterland, for JewGrass kaggle/plan.py.
+tracks:
+  - slug: hinterland-woods-harp-moss
+    title: "soft moss under old oaks"
+    status: generate
+    seconds: 180
+    bpm: 60
+    key: D major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo celtic harp, single notes left to ring, soft moss under old oaks, hushed and tender, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-woods-flute-birches
+    title: "sun between birch trees"
+    status: generate
+    seconds: 170
+    bpm: 72
+    key: F major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, wooden flute with a light harp beneath, simple folk tune, sun between birch trees, easy and glad, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-woods-bassviol-roots
+    title: "great roots and deep shade"
+    status: generate
+    seconds: 150
+    bpm: 63
+    key: E minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, solo bass viol, low long notes, great roots and deep shade, grave but comforting, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-woods-vielle-ferns
+    title: "ferns after a storm has gone"
+    status: generate
+    seconds: 160
+    bpm: 78
+    key: G minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo vielle, medieval fiddle, over a faint fiddle drone, slow winding melody, ferns after a storm has gone, thoughtful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-woods-recorders-three
+    title: "a clearing at noon"
+    status: generate
+    seconds: 220
+    bpm: 84
+    key: Bb major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, three wooden recorders in slow harmony, close and round, a clearing at noon, innocent, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-woods-lute-harp-dusk
+    title: "trees at dusk"
+    status: generate
+    seconds: 210
+    bpm: 70
+    key: B minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, lute and harp answering each other, sparse and slow, trees at dusk, a little secretive, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-woods-psaltery-frost
+    title: "frost on branches"
+    status: generate
+    seconds: 200
+    bpm: 66
+    key: D minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, bowed psaltery, thin silver notes far apart, frost on branches, cold and lovely, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-woods-fiddles-canopy
+    title: "light high in the leaves"
+    status: generate
+    seconds: 190
+    bpm: 69
+    key: G major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, small group of viols and fiddles, very long quiet chords, light high in the leaves, weightless, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-woods-dulcimer-acorns
+    title: "autumn leaves and acorns"
+    status: generate
+    seconds: 180
+    bpm: 80
+    key: E major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, soft hammered dulcimer alone, small round tune, autumn leaves and acorns, playful but quiet, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-woods-alto-flute-mist
+    title: "mist between trunks"
+    status: generate
+    seconds: 170
+    bpm: 60
+    key: C minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, low alto flute alone, breathy long phrases with silences, mist between trunks, mysterious, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-woods-fiddle-oldtune
+    title: "a lonely hut among trees"
+    status: generate
+    seconds: 150
+    bpm: 86
+    key: F# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, one fiddle played very softly, an old lullaby without words, a lonely hut among trees, homesick, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-woods-gittern-path
+    title: "a narrow path under leaves"
+    status: generate
+    seconds: 160
+    bpm: 72
+    key: Eb major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, plucked gittern, gentle turning pattern, a narrow path under leaves, relaxed, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-woods-violas-winter
+    title: "snow on a silent wood"
+    status: generate
+    seconds: 220
+    bpm: 63
+    key: A minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, viola da gamba duo, slow plain chords, snow on a silent wood, austere and calm, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-woods-harp-bassviol-spring
+    title: "first green leaves"
+    status: generate
+    seconds: 210
+    bpm: 78
+    key: A major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, harp and bass viol duet, a tune that opens slowly, first green leaves, hopeful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-woods-reedpipe-owl
+    title: "an owl somewhere"
+    status: generate
+    seconds: 200
+    bpm: 84
+    key: F minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, low chalumeau reed pipe alone, dark round tone, slow night tune, an owl somewhere, dreamy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-woods-lyre-dew
+    title: "dew at sunrise"
+    status: generate
+    seconds: 190
+    bpm: 70
+    key: C major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, soft plucked lyre and faint viol drone, small falling patterns, dew at sunrise, curious, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-woods-choir-pines
+    title: "tall pines like pillars"
+    status: generate
+    seconds: 180
+    bpm: 66
+    key: C# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, small wordless choir humming very softly, slow chords, tall pines like pillars, reverent, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-woods-lute-hunter
+    title: "footsteps on needles"
+    status: generate
+    seconds: 170
+    bpm: 80
+    key: E minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, solo lute, sober slow tune, footsteps on needles, patient and watchful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-woods-wireharp-fireflies
+    title: "fireflies at night"
+    status: generate
+    seconds: 150
+    bpm: 69
+    key: Ab major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, plucked wire harp and harp, tiny notes far apart, fireflies at night, full of wonder, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-woods-reed-stag
+    title: "a stag at the edge of the trees"
+    status: generate
+    seconds: 160
+    bpm: 86
+    key: D major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, gentle soft reed pipe over soft low viols, noble slow melody, a stag at the edge of the trees, proud and still, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-village-lute-bread
+    title: "bread in the oven"
+    status: generate
+    seconds: 160
+    bpm: 78
+    key: F major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, renaissance lute, cheerful small tune played softly, bread in the oven, cosy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-village-fiddle-harvest
+    title: "carts coming home"
+    status: generate
+    seconds: 220
+    bpm: 84
+    key: Bb major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, soft fiddle and gittern, slow harvest song, carts coming home, tired and happy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-village-hurdygurdy-green
+    title: "the green at evening"
+    status: generate
+    seconds: 210
+    bpm: 63
+    key: G minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, very soft hurdy-gurdy drone with a slow recorder tune, the green at evening, old as the hills, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-village-harp-cradle
+    title: "a child falling asleep"
+    status: generate
+    seconds: 200
+    bpm: 70
+    key: G major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo harp lullaby, rocking and simple, a child falling asleep, loving, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-village-recorder-children
+    title: "children by the well"
+    status: generate
+    seconds: 190
+    bpm: 80
+    key: E major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, two small wooden recorders chasing each other gently, children by the well, light and sweet, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-village-cittern-wash
+    title: "washing on the line"
+    status: generate
+    seconds: 180
+    bpm: 86
+    key: Eb major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, plucked cittern and low bass viol, lilting tune, washing on the line, breezy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-village-bassviol-widow
+    title: "an empty chair by the hearth"
+    status: generate
+    seconds: 170
+    bpm: 72
+    key: B minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, solo bass viol, plain sorrowful tune, an empty chair by the hearth, dignified, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-village-dulcimer-snow
+    title: "snow on thatched roofs"
+    status: generate
+    seconds: 150
+    bpm: 66
+    key: D minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, hammered dulcimer, few slow notes, snow on thatched roofs, silent and snug, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-village-gittern-porch
+    title: "sitting on a doorstep"
+    status: generate
+    seconds: 160
+    bpm: 78
+    key: A major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, gittern alone, unhurried and warm, sitting on a doorstep, content, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-village-flute-geese
+    title: "geese on the pond"
+    status: generate
+    seconds: 220
+    bpm: 84
+    key: C major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, wooden flute over plucked strings, wandering little tune, geese on the pond, amused, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-village-psaltery-chapel
+    title: "a small wooden chapel"
+    status: generate
+    seconds: 210
+    bpm: 69
+    key: C minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, plucked psaltery and faint organ, slow chant-like tune, a small wooden chapel, humble, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-village-vielle-lantern
+    title: "one lantern in a window"
+    status: generate
+    seconds: 200
+    bpm: 70
+    key: F# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, vielle and lute taking turns, soft evening talk, one lantern in a window, intimate, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-village-accordion-old
+    title: "old couple dancing in a kitchen"
+    status: generate
+    seconds: 190
+    bpm: 80
+    key: Ab major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, very soft small reed organ, slow old round dance, old couple dancing in a kitchen, fond, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-village-harp-lute-may
+    title: "May blossom"
+    status: generate
+    seconds: 180
+    bpm: 86
+    key: D major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, harp and lute together, graceful dance played slowly, May blossom, shy and glad, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-village-reedpipe-smith
+    title: "the smithy after work"
+    status: generate
+    seconds: 170
+    bpm: 72
+    key: A minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, low chalumeau reed pipe and plucked bass viol, steady calm tune, the smithy after work, earthy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-village-fiddles-hearth
+    title: "glowing embers"
+    status: generate
+    seconds: 150
+    bpm: 60
+    key: F major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, small group of viols and fiddles with mutes, close slow chords, glowing embers, safe, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-village-fiddle-farewell
+    title: "someone leaving at dawn"
+    status: generate
+    seconds: 160
+    bpm: 78
+    key: F minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo fiddle, slow farewell tune, someone leaving at dawn, tender and sad, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-village-lyre-kitchen
+    title: "herbs drying from the beams"
+    status: generate
+    seconds: 220
+    bpm: 63
+    key: Bb major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, soft plucked lyre and harp, scattered little notes, herbs drying from the beams, dreamy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-village-recorder-shepherd
+    title: "sheep on the hill above"
+    status: generate
+    seconds: 210
+    bpm: 84
+    key: C# minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, solo alto recorder, shepherd tune with long rests, sheep on the hill above, solitary, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-village-gittern-bassviol-table
+    title: "supper at a long table"
+    status: generate
+    seconds: 200
+    bpm: 70
+    key: G major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, gittern and bass viol in quiet conversation, supper at a long table, friendly, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-river-harp-source
+    title: "a spring among stones"
+    status: generate
+    seconds: 200
+    bpm: 84
+    key: Bb major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, flowing harp in small waves, a spring among stones, fresh and delicate, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-river-fiddles-lake
+    title: "a wide lake without wind"
+    status: generate
+    seconds: 190
+    bpm: 66
+    key: G major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, consort of viols, broad quiet chords, a wide lake without wind, serene, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-river-bassviol-ferry
+    title: "crossing in fog"
+    status: generate
+    seconds: 180
+    bpm: 70
+    key: B minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, bass viol over slow plucked lute, a ferryman's tune, crossing in fog, patient, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-river-flute-reeds
+    title: "reeds along the bank"
+    status: generate
+    seconds: 170
+    bpm: 69
+    key: D minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, low wooden flute, long notes and silences, reeds along the bank, lonely, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-river-gittern-current
+    title: "easy current in the sun"
+    status: generate
+    seconds: 150
+    bpm: 80
+    key: E major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, gittern in constant soft arpeggios, easy current in the sun, carefree, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-river-viols-tide
+    title: "grey sea shore"
+    status: generate
+    seconds: 160
+    bpm: 60
+    key: C minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, viola da gamba consort, chords that swell and sink like a tide, grey sea shore, solemn, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-river-harp-flute-otter
+    title: "otters playing"
+    status: generate
+    seconds: 220
+    bpm: 86
+    key: Eb major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, harp and wooden flute, quick little turns kept very quiet, otters playing, merry, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-river-lyre-felt
+    title: "evening"
+    status: generate
+    seconds: 210
+    bpm: 63
+    key: A major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, bowed lyre, single notes over still water, evening, intimate, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-river-lyre-pebbles
+    title: "pebbles under clear shallow water"
+    status: generate
+    seconds: 200
+    bpm: 72
+    key: C major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, plucked lyre and harp patterns, pebbles under clear shallow water, sparkling but soft, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-river-choir-sea
+    title: "the sea at night"
+    status: generate
+    seconds: 190
+    bpm: 66
+    key: F# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, distant wordless women's choir, slow open chords, the sea at night, vast, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-river-vielle-bridge
+    title: "leaning on a stone bridge"
+    status: generate
+    seconds: 180
+    bpm: 78
+    key: Ab major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo vielle, medieval fiddle, simple singing tune, leaning on a stone bridge, at peace, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-river-dulcimer-mill
+    title: "a water mill in the distance"
+    status: generate
+    seconds: 170
+    bpm: 84
+    key: D major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, hammered dulcimer, turning round and round, a water mill in the distance, cheerful and drowsy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-river-wireharp-ice
+    title: "thin ice at the edge of a pond"
+    status: generate
+    seconds: 150
+    bpm: 69
+    key: A minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, wire harp and a high bowed lyre, thin ice at the edge of a pond, fragile, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-river-reed-heron
+    title: "a heron standing in the shallows"
+    status: generate
+    seconds: 160
+    bpm: 70
+    key: F minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo soft reed pipe over a low string drone, a heron standing in the shallows, watchful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-river-lute-angler
+    title: "fishing all afternoon"
+    status: generate
+    seconds: 220
+    bpm: 80
+    key: F major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, solo lute, lazy little tune, fishing all afternoon, unbothered, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-river-bassviol-harp-deep
+    title: "dark slow water under trees"
+    status: generate
+    seconds: 210
+    bpm: 86
+    key: C# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, bass viol and harp, dark slow water under trees, deep and wistful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-river-fiddles-dawn
+    title: "first light on the water"
+    status: generate
+    seconds: 200
+    bpm: 72
+    key: Bb major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, fiddles that enter one by one, first light on the water, quietly hopeful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-river-reedpipe-boat
+    title: "moored for the night"
+    status: generate
+    seconds: 190
+    bpm: 78
+    key: G major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, soft low chalumeau reed pipe and gittern, rocking boat tune, moored for the night, sleepy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-river-psaltery-drops
+    title: "wide pauses"
+    status: generate
+    seconds: 180
+    bpm: 60
+    key: E minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, plucked psaltery, drops falling from oars, wide pauses, meditative, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-river-fiddle-shore
+    title: "nets drying on the shore"
+    status: generate
+    seconds: 170
+    bpm: 84
+    key: G minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, soft fiddle, slow sea song without words, nets drying on the shore, longing, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-organ-morning
+    title: "morning light through coloured glass"
+    status: generate
+    seconds: 170
+    bpm: 70
+    key: G major
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, small quiet pipe organ, simple warm chords, morning light through coloured glass, hopeful and calm, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-city-lute-courtyard
+    title: "a fountain in a courtyard"
+    status: generate
+    seconds: 150
+    bpm: 80
+    key: E major
+    timesig: "3"
+    caption: "old medieval and renaissance instrumental, solo renaissance lute, elegant slow dance, a fountain in a courtyard, refined, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-viols-lament
+    title: "a royal tomb"
+    status: generate
+    seconds: 160
+    bpm: 86
+    key: D minor
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, viola da gamba consort, slow lament, a royal tomb, noble grief, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-city-clavichord-study
+    title: "a scholar by candlelight"
+    status: generate
+    seconds: 220
+    bpm: 72
+    key: C minor
+    timesig: "3"
+    caption: "old medieval and renaissance instrumental, very soft clavichord, small intimate piece, a scholar by candlelight, absorbed, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-choir-vespers
+    title: "evening in a cathedral"
+    status: generate
+    seconds: 210
+    bpm: 69
+    key: F# minor
+    timesig: "6"
+    caption: "old medieval and renaissance instrumental, small choir without words, slow plainchant, evening in a cathedral, holy and distant, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-city-recorders-court
+    title: "painted ceilings"
+    status: generate
+    seconds: 200
+    bpm: 78
+    key: Eb major
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, recorder quartet, polite old dance played slowly, painted ceilings, courteous, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-city-harp-tower
+    title: "looking down from a tower at night"
+    status: generate
+    seconds: 190
+    bpm: 60
+    key: A major
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, solo harp, few high notes, looking down from a tower at night, lonely and proud, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-city-bassviol-lanes
+    title: "narrow lanes after the crowds have gone"
+    status: generate
+    seconds: 180
+    bpm: 84
+    key: A minor
+    timesig: "6"
+    caption: "old medieval and renaissance instrumental, solo bass viol, slow walking tune, narrow lanes after the crowds have gone, weary, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-lute-viol-tavern
+    title: "soft friendly tune heard through a tavern wall"
+    status: generate
+    seconds: 170
+    bpm: 70
+    key: C major
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, lute and viol, soft friendly tune heard through a tavern wall, warm company, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-city-gittern-market
+    title: "an early market being set up"
+    status: generate
+    seconds: 150
+    bpm: 80
+    key: Ab major
+    timesig: "3"
+    caption: "old medieval and renaissance instrumental, gittern, light picked pattern, an early market being set up, busy but gentle, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-city-fiddles-snow
+    title: "snow falling on roofs and spires"
+    status: generate
+    seconds: 160
+    bpm: 63
+    key: F minor
+    timesig: "3"
+    caption: "old medieval and renaissance instrumental, muted viols, long pale chords, snow falling on roofs and spires, hushed, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-city-dulcimer-clock
+    title: "an old clockmaker"
+    status: generate
+    seconds: 220
+    bpm: 86
+    key: C# minor
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, soft hammered dulcimer, small ticking pattern and slow tune, an old clockmaker, curious, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-organ-night
+    title: "an empty church at midnight"
+    status: generate
+    seconds: 210
+    bpm: 66
+    key: E minor
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, faint organ, single held notes, an empty church at midnight, awed, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-city-fiddle-beggar
+    title: "cold steps of a church"
+    status: generate
+    seconds: 200
+    bpm: 72
+    key: G minor
+    timesig: "3"
+    caption: "old medieval and renaissance instrumental, lone soft fiddle, a poor musician's tune, cold steps of a church, touching, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-harp-viols-wedding
+    title: "a wedding procession long ago"
+    status: generate
+    seconds: 190
+    bpm: 78
+    key: D major
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, harp with viola da gamba, stately and tender, a wedding procession long ago, loving, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-city-reed-gardens
+    title: "walled gardens in bloom"
+    status: generate
+    seconds: 180
+    bpm: 84
+    key: F major
+    timesig: "6"
+    caption: "old medieval and renaissance instrumental, soft reed pipe and lute, graceful melody, walled gardens in bloom, sunny and polite, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-city-psaltery-monks
+    title: "monks copying books"
+    status: generate
+    seconds: 170
+    bpm: 69
+    key: B minor
+    timesig: "6"
+    caption: "old medieval and renaissance instrumental, plucked psaltery and low humming men's voices, monks copying books, focused, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-city-recorder-roofs
+    title: "swallows above the roofs"
+    status: generate
+    seconds: 150
+    bpm: 60
+    key: Bb major
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, solo recorder, free slow phrases, swallows above the roofs, airy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-city-vielle-letters
+    title: "a letter read by a window"
+    status: generate
+    seconds: 160
+    bpm: 70
+    key: D minor
+    timesig: "4"
+    caption: "old medieval and renaissance instrumental, vielle and lute, unspoken love, a letter read by a window, yearning, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-city-wireharp-toymaker
+    title: "a toymaker's window"
+    status: generate
+    seconds: 220
+    bpm: 80
+    key: G major
+    timesig: "3"
+    caption: "old medieval and renaissance instrumental, plucked wire harp like a small music box, slow old round dance, a toymaker's window, charming, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-gittern-morning
+    title: "setting out at sunrise"
+    status: generate
+    seconds: 220
+    bpm: 80
+    key: E major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, fingerplucked gittern, steady easy pattern, setting out at sunrise, light-hearted, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-road-fiddle-gittern-miles
+    title: "long gentle hills"
+    status: generate
+    seconds: 210
+    bpm: 86
+    key: Eb major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, soft fiddle and gittern, open folk tune, long gentle hills, free, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-road-flute-larks
+    title: "larks over a field"
+    status: generate
+    seconds: 200
+    bpm: 72
+    key: A major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, wooden flute and lute, rising little phrases, larks over a field, glad, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-lute-dust
+    title: "dry dust and a long way still"
+    status: generate
+    seconds: 190
+    bpm: 78
+    key: C minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo lute, plain walking tune, dry dust and a long way still, steady, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-bassviol-crossroads
+    title: "an old stone at a crossroads"
+    status: generate
+    seconds: 180
+    bpm: 60
+    key: F# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, solo bass viol, questioning phrases with pauses, an old stone at a crossroads, uncertain, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-road-cittern-pedlar
+    title: "a pedlar with a pack"
+    status: generate
+    seconds: 170
+    bpm: 84
+    key: C major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, cittern and recorder, jaunty tune played very quietly, a pedlar with a pack, good-humoured, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-fiddles-horizon
+    title: "plains to the horizon"
+    status: generate
+    seconds: 150
+    bpm: 63
+    key: Ab major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, soft bowed fiddles, slow open chords, plains to the horizon, spacious, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-road-vielle-gittern-late
+    title: "long shadows on the way home"
+    status: generate
+    seconds: 160
+    bpm: 70
+    key: A minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, vielle and gittern, long shadows on the way home, reflective, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-road-harp-wayside
+    title: "resting by a wayside shrine"
+    status: generate
+    seconds: 220
+    bpm: 80
+    key: D major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, harp with a faint fiddle drone, resting by a wayside shrine, thankful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-road-recorder-pilgrim
+    title: "pilgrims far ahead"
+    status: generate
+    seconds: 210
+    bpm: 86
+    key: F minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, alto recorder, chant-like walking melody, pilgrims far ahead, devout, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-dulcimer-wheels
+    title: "cart wheels turning"
+    status: generate
+    seconds: 200
+    bpm: 72
+    key: F major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, soft hammered dulcimer over bass viol, rolling pattern, cart wheels turning, drowsy, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-road-reedpipe-evening
+    title: "smoke from an inn"
+    status: generate
+    seconds: 190
+    bpm: 78
+    key: C# minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, low chalumeau reed pipe and lute, tune for the last mile, smoke from an inn, weary and warm, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-fiddle-moor
+    title: "wind over a high moor"
+    status: generate
+    seconds: 180
+    bpm: 66
+    key: E minor
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, lone fiddle, bare long notes, wind over a high moor, desolate but beautiful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-road-gittern-stars
+    title: "sleeping under stars beside the way"
+    status: generate
+    seconds: 170
+    bpm: 69
+    key: G minor
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, sparse gittern and low drone, sleeping under stars beside the way, quiet wonder, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-road-harp-flute-orchard
+    title: "orchards in blossom on both sides"
+    status: generate
+    seconds: 150
+    bpm: 84
+    key: Bb major
+    timesig: "6"
+    caption: "traditional medieval folk instrumental, harp and wooden flute, orchards in blossom on both sides, sweet, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-road-psaltery-milestones
+    title: "counting milestones"
+    status: generate
+    seconds: 160
+    bpm: 70
+    key: G major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, plucked psaltery, simple repeating tune, counting milestones, patient and mild, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-road-viols-exile
+    title: "leaving home for ever"
+    status: generate
+    seconds: 220
+    bpm: 80
+    key: B minor
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, two viola da gamba, slow sad march-like tune without any beat, leaving home for ever, dignified, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-road-reed-valley
+    title: "a valley from the pass"
+    status: generate
+    seconds: 210
+    bpm: 86
+    key: E major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, soft reed pipe over a soft fiddle drone, melody that opens like a view, a valley from the pass, moved, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-road-lyre-puddles
+    title: "puddles full of sky"
+    status: generate
+    seconds: 200
+    bpm: 60
+    key: Eb major
+    timesig: "4"
+    caption: "traditional medieval folk instrumental, plucked lyre and soft gittern, puddles full of sky, idle and fresh, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-road-lute-fiddle-return
+    title: "seeing one's own chimney again"
+    status: generate
+    seconds: 190
+    bpm: 72
+    key: A major
+    timesig: "3"
+    caption: "traditional medieval folk instrumental, lute and soft fiddle, familiar tune, seeing one's own chimney again, heartfelt, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-desert-oud-well
+    title: "an old well in the shade"
+    status: generate
+    seconds: 190
+    bpm: 86
+    key: F# minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, solo oud, slow winding melody, an old well in the shade, ancient and calm, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-desert-ney-dunes
+    title: "endless dunes"
+    status: generate
+    seconds: 180
+    bpm: 63
+    key: A minor
+    timesig: "3"
+    caption: "traditional medieval middle eastern folk instrumental, low reed flute, long bending notes with silences, endless dunes, solitary, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-desert-qanun-stars
+    title: "a sky full of stars"
+    status: generate
+    seconds: 170
+    bpm: 72
+    key: F minor
+    timesig: "3"
+    caption: "traditional medieval middle eastern folk instrumental, plucked qanun, soft falling patterns, a sky full of stars, enchanted, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-desert-fiddles-heat
+    title: "heat at midday"
+    status: generate
+    seconds: 150
+    bpm: 66
+    key: C# minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, low viols, one slowly shifting chord, heat at midday, motionless, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-desert-oud-bassviol-caravan
+    title: "a caravan far away"
+    status: generate
+    seconds: 160
+    bpm: 78
+    key: E minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, oud and bass viol, slow swaying tune, a caravan far away, stately, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-desert-harp-oasis
+    title: "relief"
+    status: generate
+    seconds: 220
+    bpm: 84
+    key: Eb major
+    timesig: "6"
+    caption: "traditional medieval middle eastern folk instrumental, harp and faint reed flute, water and palm leaves, relief, gentle, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-desert-santur-lamps
+    title: "oil lamps in a courtyard"
+    status: generate
+    seconds: 210
+    bpm: 70
+    key: G minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, very soft santur, delicate tune, oil lamps in a courtyard, intimate, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-desert-rebab-ruins
+    title: "broken pillars in the sand"
+    status: generate
+    seconds: 200
+    bpm: 80
+    key: B minor
+    timesig: "3"
+    caption: "traditional medieval middle eastern folk instrumental, rebab, bowed and plaintive, broken pillars in the sand, forgotten kings, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-desert-choir-temple
+    title: "a buried temple"
+    status: generate
+    seconds: 190
+    bpm: 69
+    key: D minor
+    timesig: "6"
+    caption: "traditional medieval middle eastern folk instrumental, low wordless voices, slow bare chords, a buried temple, sacred, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-desert-oud-market
+    title: "spices and awnings"
+    status: generate
+    seconds: 180
+    bpm: 86
+    key: A major
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, oud and light plucked strings, easy friendly tune, spices and awnings, at leisure, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-desert-ney-dawn
+    title: "slow sunrise over sand"
+    status: generate
+    seconds: 170
+    bpm: 72
+    key: C major
+    timesig: "3"
+    caption: "traditional medieval middle eastern folk instrumental, reed flute over a soft fiddle drone, slow sunrise over sand, tender, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-desert-qanun-harp-pool
+    title: "moon in a still pool"
+    status: generate
+    seconds: 150
+    bpm: 60
+    key: Ab major
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, qanun and harp, scattered notes, moon in a still pool, dreamlike, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-desert-bassviol-bones
+    title: "white bones by the way"
+    status: generate
+    seconds: 160
+    bpm: 63
+    key: C minor
+    timesig: "3"
+    caption: "traditional medieval middle eastern folk instrumental, solo bass viol, very low and sparse, white bones by the way, bleak and quiet, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-desert-oud-lullaby
+    title: "a mother humming"
+    status: generate
+    seconds: 220
+    bpm: 78
+    key: F# minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, solo oud lullaby, tents at night, a mother humming, close and warm, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - simple tune]
+      [Interlude - sparse]
+      [Main Theme - simple tune]
+      [Outro - gentle ending]
+  - slug: hinterland-desert-santur-ney-wind
+    title: "wind drawing lines in the sand"
+    status: generate
+    seconds: 210
+    bpm: 84
+    key: A minor
+    timesig: "6"
+    caption: "traditional medieval middle eastern folk instrumental, santur and reed flute, wind drawing lines in the sand, wandering, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-desert-fiddles-dusk
+    title: "cool air at last"
+    status: generate
+    seconds: 200
+    bpm: 66
+    key: D major
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, soft bowed fiddles, sky turning violet, cool air at last, peaceful, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - very quiet]
+      [Main Theme - long held notes]
+      [Outro - very quiet]
+  - slug: hinterland-desert-rebab-oud-elders
+    title: "slow old story told by a fire"
+    status: generate
+    seconds: 190
+    bpm: 70
+    key: F minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, rebab and oud, slow old story told by a fire, wise, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Main Theme - first instrument alone]
+      [Main Theme - second instrument answers]
+      [Interlude - both together]
+      [Outro - first instrument alone]
+  - slug: hinterland-desert-lyre-salt
+    title: "white salt flats"
+    status: generate
+    seconds: 180
+    bpm: 69
+    key: F major
+    timesig: "6"
+    caption: "traditional medieval middle eastern folk instrumental, plucked lyre alone, few round notes, white salt flats, empty and strange, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - one note at a time]
+      [Interlude - slowly changing]
+      [Interlude - almost nothing]
+      [Outro - fading]
+  - slug: hinterland-desert-qanun-gardens
+    title: "a walled garden behind mud walls"
+    status: generate
+    seconds: 170
+    bpm: 80
+    key: Bb major
+    timesig: "3"
+    caption: "traditional medieval middle eastern folk instrumental, qanun with low viols, a walled garden behind mud walls, delighted, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]
+  - slug: hinterland-desert-bassviol-ney-farewell
+    title: "tracks being covered by sand"
+    status: generate
+    seconds: 150
+    bpm: 86
+    key: C# minor
+    timesig: "4"
+    caption: "traditional medieval middle eastern folk instrumental, bass viol and reed flute, slow parting, tracks being covered by sand, resigned, old modal melody, played plainly and very quietly on old handmade instruments, sparse, intimate, very soft dynamics, no drums, no percussion, warm blended mix"
+    lyrics: |
+      [Instrumental]
+      [Intro - sparse]
+      [Main Theme - quiet]
+      [Variation - a little fuller]
+      [Main Theme - quiet]
+      [Outro - fading]

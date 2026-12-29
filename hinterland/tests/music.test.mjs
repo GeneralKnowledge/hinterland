@@ -3,7 +3,8 @@ import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { Music, FORM, meant, pick, cut, lasts, level, IN } = await import('base/music.js'),
+const { Music, FORM, meant, pick, cut, lasts, level, IN, around, beside, SONG, MOST, LEAST } =
+    await import('base/music.js'),
   { SONGS } = await import('hinterland/music/songs.js'),
   { named, PLACES } = await import('hinterland/tools/songs.mjs');
 
@@ -45,6 +46,14 @@ test('a song comes and goes without a jump, also when it is told to go while it 
     assert.ok(was < 0.03);
   }
   assert.equal(level(IN, 180), 1);
+});
+test('music is level with what is around or a little above, and never drowns it', () => {
+  for (const l of [0.005, 0.01, 0.018])
+    assert.ok((beside(l) * SONG) / l >= 1 && (beside(l) * SONG) / l < 1.4);
+  assert.equal(beside(1), MOST);
+  assert.equal(beside(0), LEAST);
+  assert.ok(Math.abs(around(0.05, 0.04, null) - 0.03) < 1e-9, 'its own sound does not make it louder');
+  assert.ok(around(0.9, 0, 0.01) < 0.04, 'nor does one blow');
 });
 test('the name says where', () => {
   assert.deepEqual(named('/x/hinterland-woods-4101.mp3'), { places: ['woods'], name: 'woods-4101.mp3' });

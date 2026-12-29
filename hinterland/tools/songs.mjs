@@ -11,7 +11,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import '../tests/hooks.mjs';
-const { FORM, lasts } = await import('base/music.js');
+const { FORM, LOW, lasts } = await import('base/music.js');
 export const PLACES = ['woods', 'village', 'river', 'city', 'road', 'desert'];
 const AS_LOUD = -20, // LUFS
   ALSO = { wood: 'woods', forest: 'woods', town: 'city', sand: 'desert' },
@@ -34,6 +34,11 @@ async function take(from, to) {
     by = AS_LOUD - said.split('Summary').pop().match(/I:\s+([-\d.]+)/)[1]; // prettier-ignore
   await ff('-i', from, '-map', '0:a:0', '-map_metadata', '-1', '-af', `${TRIM},${EVEN},volume=${by.toFixed(2)}dB,alimiter=limit=0.8:level=false`, // prettier-ignore
     '-ar', String(FORM.rate), '-ac', '2', '-c:a', 'libmp3lame', '-b:a', FORM.kbps + 'k', '-reservoir', '0', '-write_xing', '0', '-id3v2_version', '0', to); // prettier-ignore
+}
+// How strong it is above LOW, as base/music.js hears it: a low organ has little there though it is as loud as a flute.
+async function strength(f) {
+  const said = await ff('-i', f, '-af', `pan=mono|c0=0.5*c0+0.5*c1,highpass=f=${LOW},volumedetect`, '-f', 'null', '-'); // prettier-ignore
+  return +(10 ** (said.match(/mean_volume: ([-\d.]+)/)[1] / 20)).toFixed(3);
 }
 // Every piece has to begin where base/music.js will look for it.
 function whole(f) {
@@ -65,16 +70,21 @@ export async function run(dir, given, instead) {
     };
   await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, one));
   if (instead) for (const f of old) if (!fresh.has(f)) fs.rmSync(path.join(dir, f));
-  const list = fs.readdirSync(dir).filter(f => f.endsWith('.mp3')).sort().map(file => {
+  const list = [];
+  for (const file of fs
+    .readdirSync(dir)
+    .filter(f => f.endsWith('.mp3'))
+    .sort()) {
     const f = path.join(dir, file),
       { places } = named(file);
-    if (!whole(f)) throw Error(`${file} was not made by this tool: give it as a song to take in, from another folder`);
+    if (!whole(f))
+      throw Error(`${file} was not made by this tool: give it as a song to take in, from another folder`);
     if (!places.length) throw Error(`No place in the name of ${file}`);
-    return { file, places, seconds: Math.round(lasts(fs.statSync(f).size)) };
-  }); // prettier-ignore
+    list.push({ file, places, seconds: Math.round(lasts(fs.statSync(f).size)), strong: await strength(f) });
+  }
   fs.writeFileSync(
     path.join(dir, 'songs.js'),
-    `// Written by tools/songs.mjs from the songs in this folder. Where a song is played is the beginning of its name.\nexport const SONGS = [${list.length ? '\n' : ''}${list.map(s => `  { file: '${s.file}', places: [${s.places.map(p => `'${p}'`).join(', ')}], seconds: ${s.seconds} },\n`).join('')}];\n`,
+    `// Written by tools/songs.mjs from the songs in this folder. Where a song is played is the beginning of its name.\nexport const SONGS = [${list.length ? '\n' : ''}${list.map(s => `  { file: '${s.file}', places: [${s.places.map(p => `'${p}'`).join(', ')}], seconds: ${s.seconds}, strong: ${s.strong} },\n`).join('')}];\n`,
   );
   return list;
 }

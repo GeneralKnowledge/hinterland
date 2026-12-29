@@ -1,17 +1,20 @@
 // Honey bees near the walker: on the flowers, in and out of their nests, and after whoever breaks one open.
 // As they are: they fly when it is warm, dry and light, and in winter hang together inside. A wild swarm wants a hollow trunk with a small way in, some
 // way off the ground. A few guards sit at the entrance and warn whoever stays too close, by flying at them. A bee that stings dies of it, and the
-// smell calls the others; after some forty metres they turn back. Smoke quiets them. They do not follow into water or the dark.
+// smell calls the others; after some forty metres they turn back. What one sees from afar is the coming and going before a nest, tens of them at a time, so that is
+// drawn as such (swarm.js); only those on the flowers near by, and the angry ones, are followed one by one. Humble bees go about alone, from flower to flower.
+// Smoke quiets them. They do not follow into water or the dark.
 // Nests in woods: https://peerj.com/articles/4602 (one to a square kilometre where there are many; a game may want more).
 import { Bodies } from './bodies.js';
+import { Swarm, DOES } from './swarm.js';
 
 const COATS = {
-    bee: [[0x8a5a1c, 0x1c140c, 0, 0x0d0a07]],
     skep: [[0x96804f, 0x7d6234, 0x5b4a33, 0x120d08], [0x857048, 0x6e582f, 0x5b4a33, 0x120d08]],
     comb: [[0xa87a30, 0x7a5822, 0x5a4630, 0x120c08]],
   }, // prettier-ignore
-  MANY = { bee: 64, skep: 10, comb: 6 },
-  NEAR = 18, // from here on a nest has bees about it
+  MANY = { skep: 14, comb: 6 },
+  NEAR = 14, // so near they are followed one by one as well
+  GOING = 44, // how many are in the air before a nest at noon in summer
   SHY = 1.7, // closer than this the guards mind
   TURN = 42, // here they give up
   FAST = 6.2,
@@ -33,16 +36,18 @@ export const jars = (kind, day, taken = -1e9) => Math.floor(MOST[kind] * ripe(da
 export class Bees {
   // land: { h(x, z), warm(): 0..1 how gladly insects fly, nests(x, z, r): [{ id, kind: 'skep' | 'comb', x, y, z, yaw, coat }] where y is its foot,
   //   mouth(nest): { x, y, z } the way in, flower(x, z): whether anything blooms there, smoke(x, z): true where smoke hangs, safe(who): true in water or indoors }
-  // sting(n): one of them has stung; warn(nest): the guards mind; say('buzz', bee)
+  // sting(n): one of them has stung; warn(nest): the guards mind; say('buzz', bee); busy(): 0..1 by the season; swarms(x, z, r): [{ x, y, z, long, gone }] that hang somewhere (gone: 0..1, on their way)
   constructor(
     stage,
     uniforms,
     land,
-    { share = 1, say = () => {}, sting = () => {}, warn = () => {}, bodies } = {},
+    { share = 1, say = () => {}, sting = () => {}, warn = () => {}, bodies, cloud } = {},
   ) {
     Object.assign(this, { land, say, sting, warn, share });
     this.bodies = bodies ?? new Bodies(stage, uniforms, COATS, { many: MANY, h: land.h });
+    this.cloud = cloud ?? (stage ? new Swarm(stage, Math.round(560 * share)) : null);
     this.nests = [];
+    this.swarms = [];
     this.bees = [];
     this.anger = new Map(); // by nest: 0..1
     this.wait = 0;
@@ -67,6 +72,8 @@ export class Bees {
   }
   hide() {
     this.bodies.draw([]);
+    this.cloud?.begin();
+    this.cloud?.end();
   }
   update(dt, who, speed = 0) {
     const { land } = this;
@@ -74,6 +81,7 @@ export class Bees {
     if ((this.wait -= dt) < 0) {
       this.wait = 0.8;
       this.nests = land.nests(who.x, who.z, 60);
+      this.swarms = land.swarms?.(who.x, who.z, 60) ?? [];
       this.#fill(who);
     }
     for (const n of this.nests) this.#mind(n, who, dt, speed);
@@ -83,35 +91,60 @@ export class Bees {
     }
     this.bees = this.bees.filter(b => this.#fly(b, who, dt));
     if ((this.hum -= dt) < 0) {
-      const l = this.bees.filter(b => b.nest && Math.hypot(b.x - who.x, b.z - who.z) < 9);
       this.hum = 0.9;
-      if (l.length > 2)
-        this.say(
-          'buzz',
-          l.find(b => b.after) ?? l[0],
-          l.some(b => b.after),
-        );
+      const angry = this.bees.find(b => b.after),
+        n = [...this.swarms, ...this.nests].filter(n => !n.empty && far(n, who) < 16).sort((a, b) => far(a, who) - far(b, who))[0];
+      if (angry) this.say('buzz', angry, true);
+      else if (n && land.warm() > 0.05) this.say('buzz', { x: n.x, z: n.z, seed: n.seed ?? 0.5 }, false);
     }
-    this.shown = [...this.nests, ...this.bees.filter(b => far(b, who) < 15)];
+    this.shown = this.nests;
     this.bodies.draw(this.shown);
+    this.#show(who);
+  }
+  // Everything that flies, in one drawing: the traffic before each nest, whoever circles there to learn where home is, swarms, and those one by one.
+  #show(who) {
+    const { cloud: c, land, share } = this;
+    if (!c) return;
+    c.begin();
+    c.warm.value = land.warm();
+    for (const b of this.bees) c.put(b.x, b.y, b.z, b.seed, b.yaw, b.big ? 0.05 * b.size : 0.034 * b.size, 1, DOES.told);
+    for (const s of this.swarms) {
+      if (far(s, who) > 60) continue;
+      if (s.gone) for (let i = 0; i < 150 * share; i++) c.put(s.x, s.y, s.z, (0.3 + i * 0.61803) % 1, 0, 0.036, 2.6, DOES.flies); // prettier-ignore
+      else c.hang(s, s.long, Math.round(130 * share));
+    }
+    const busy = land.busy?.() ?? 1;
+    for (const n of this.nests) {
+      const m = land.mouth(n),
+        k = GOING * share * (n.kind === 'comb' ? 0.7 : 1);
+      if (n.empty || far(n, who) > 56) continue;
+      for (let i = 0; i < k; i++) c.put(m.x, m.y, m.z, ((n.seed ?? 0.5) + i * 0.61803 + 0.01 * i) % 1, n.yaw, 0.034, busy, i % 4 ? DOES.fields : DOES.looks); // prettier-ignore
+    }
+    c.end();
   }
   // As many as belong here now: on the flowers round the walker, and to and fro at each nest.
   #fill(who) {
     const { land, share } = this,
       warm = land.warm(),
       count = f => this.bees.filter(f).length;
-    for (let n = count(b => !b.nest), k = 0; n < 9 * share * warm && k < 12; k++) {
-      const p = this.#bloom(who, 2, 8);
-      if (p) (this.#bee(p.x, p.y + 0.5, p.z, { goal: p }), n++);
+    for (let n = count(b => !b.nest), k = 0; n < 24 * share * warm * (land.busy?.() ?? 1) && k < 20; k++) {
+      const p = this.#bloom(who, 1.5, 11);
+      if (p) (this.#bee(p.x, p.y + 0.5, p.z, { goal: p, big: Math.random() < 0.3 }), n++);
     }
     for (const nest of this.nests) {
-      if (far(nest, who) > NEAR) continue;
+      if (nest.empty || far(nest, who) > NEAR) continue;
       const m = land.mouth(nest);
       for (let n = count(b => b.nest === nest.id && !b.after); n < 9 * share * warm; n++) {
         const a = nest.yaw + R(-0.9, 0.9);
         this.#bee(m.x - Math.sin(a) * R(1, 5), m.y + R(0, 1.5), m.z - Math.cos(a) * R(1, 5), { nest: nest.id, m, way: a, home: Math.random() < 0.5 }); // prettier-ignore
       }
     }
+  }
+  // The nearest nest, swarm or bee on a flower, for a film: what is 'nest', 'swarm' or 'flower'.
+  nearest(what, x, z) {
+    const at = { x, z },
+      l = what === 'nest' ? this.nests : what === 'swarm' ? this.swarms : this.bees.filter(b => !b.nest && b.rest > 0);
+    return [...l].sort((a, b) => far(a, at) - far(b, at))[0] ?? null;
   }
   #bloom(who, a, b) {
     const q = R(0, TAU),
@@ -122,6 +155,7 @@ export class Bees {
   }
   // The guards at the way in.
   #mind(nest, who, dt, speed) {
+    if (nest.empty) return;
     const d = far(nest, who),
       { land } = this;
     nest.near = d < SHY && land.warm() > 0.1 && !land.smoke?.(nest.x, nest.z) ? (nest.near ?? 0) + dt * (1 + speed * 0.4) : 0; // prettier-ignore
@@ -169,7 +203,7 @@ export class Bees {
       this.#to(b, { x: p.x + wob(3.1, 0.12), y: p.y + wob(4.7, 0.1), z: p.z + wob(3.7, 0.12) }, b.home ? 1.5 : 2.4, dt); // prettier-ignore
       return Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) > 0.25 && far(b.m, who) < NEAR + 6; // gone in, or off to the fields
     }
-    if (this.land.warm() < 0.05 || far(b, who) > 13) return false;
+    if (this.land.warm() < 0.05 || far(b, who) > 16) return false;
     if (b.rest > 0) {
       b.rest -= dt;
       b.yaw += wob(2, dt);

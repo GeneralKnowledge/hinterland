@@ -17,6 +17,7 @@ import { mere, fen, brook } from 'weald/js/shire.js';
 import { downstream, middle } from './downstream.js';
 import { KINDS, BASKET, feeds, named, count as heads } from './life/fish.js';
 import { LAKE } from './lands.js';
+import { skep } from 'base/beetools.js';
 import { sample, water, out } from './map.js';
 
 const CELL = 150,
@@ -30,6 +31,7 @@ export const MAKES = {
   snare: { name: 'two snares', one: 'a snare', many: 'snares', wood: 1, n: 2, long: 6, says: 'Bent hazel, a cord, a peg with a notch in it. It has to go where rabbits already walk: along the edge of the wood.' },
   box: { name: 'a box trap', one: 'a box trap', many: 'box traps', wood: 2, n: 1, long: 9, says: 'Split boards and a gate that drops. No fox gets at what is in it.' },
   creel: { name: 'a fish trap', one: 'a fish trap', many: 'fish traps', wood: 2, n: 1, long: 9, says: 'A bottle of woven willow. Fish find the way in. It wants water to the knee or the waist.' },
+  skep: { name: 'an empty hive', one: 'an empty hive', many: 'empty hives', wood: 2, n: 1, long: 12, says: 'Rope of dry grass, coiled up and sewn round with split bramble. For a swarm, in late spring.' },
   spoon: { name: 'a spoon', one: 'a spoon', many: 'spoons', wood: 1, n: 1, long: 7, says: 'Everybody can make a spoon. Not everybody can make a second one like it.' },
   cup: { name: 'a cup', one: 'a cup', many: 'cups', wood: 1, n: 1, long: 8, says: 'With a handle, more or less.' },
   bird: { name: 'a small bird', one: 'a wooden bird', many: 'wooden birds', wood: 1, n: 1, long: 9, says: 'It sits well in the hand.' },
@@ -40,6 +42,7 @@ const DONE = {
     snare: 'Two of them. The rest is patience.',
     box: 'It drops when you breathe on it. Good.',
     creel: 'You can get a hand in. You cannot get it out again. That is how it should be.',
+    skep: 'It looks like a loaf. Bees are not particular.',
     spoon: 'A little thick at the neck, but it is a spoon.',
     cup: 'It leaks for a day, and then the wood swells.',
     bird: 'You cannot say which bird. It looks back at you all the same.',
@@ -582,7 +585,7 @@ export class Traps {
       if (to) l.push({ act: [`Give the ${k} to ${to.name}`, play(() => this.#give(k, to))] });
     }
     for (const [head, of] of [
-      ['For catching something', ['snare', 'box', 'creel']],
+      ['For catching something', ['snare', 'box', 'creel', 'skep']],
       ['For no particular reason', Object.keys(CARVED)],
     ]) {
       l.push({ head });
@@ -605,6 +608,8 @@ export class Traps {
       draw =
         what in CARVED
           ? (b, k) => carving(b, what, k)
+          : what === 'skep'
+            ? (b, k) => skep(b, 0, -0.05, -0.12, 0.35 + 0.65 * k)
           : what === 'creel'
             ? (b, k) => creel(put(b, 0, 0.1, -0.1), Math.max(0.1, k), { L: 0.7, R: 0.14 })
             : (b, k) => (k > 0.7 ? CATCH(b) : carving(b, 'spoon', Math.min(0.6, k)));
@@ -663,9 +668,10 @@ export class Traps {
     g.hint(`${to.name}: ${any(['“You made this? With a knife?” It is turned over twice, and kept.', '“That goes on the shelf. There was nothing on the shelf.”', '“Nobody has given me a thing since the winter before last.”'], g.date() * 5)}`, 6); // prettier-ignore
   }
   loads() {
-    return Object.keys(MAKES)
-      .filter(k => this.kit[k] > 0)
-      .map(k => (this.kit[k] === 1 ? MAKES[k].one : `${this.kit[k]} ${MAKES[k].many}`));
+    const { hive } = this.kit,
+      bees = hive > 0 ? [hive === 1 ? 'a hive with bees in it' : `${hive} hives with bees in them`] : [];
+    const own = Object.keys(MAKES).filter(k => this.kit[k] > 0);
+    return [...bees, ...own.map(k => (this.kit[k] === 1 ? MAKES[k].one : `${this.kit[k]} ${MAKES[k].many}`))];
   }
 
   // ------------------------------------------------------------------ every frame, before the figure moves

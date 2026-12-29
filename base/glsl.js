@@ -1,4 +1,5 @@
 // Everything the graphics card draws with.
+import { splatF } from './glsl-gore.js';
 import { LEVELS } from './ground.js';
 
 export const COMMON = /* glsl */ `
@@ -641,6 +642,7 @@ uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
+${splatF}
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
@@ -651,7 +653,7 @@ void main(){
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
   float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
-  float cloth=step(id,1.5);
+  float cloth=step(id,1.5),lustre=1.;splat(alb,uv,uGore.x*(id<.5?.6:1.),step(id,3.5),lustre);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
   if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
   #ifdef DEEP

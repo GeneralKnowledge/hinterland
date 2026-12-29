@@ -8,6 +8,7 @@
 //   loads   [{ id, what, n, from, to, by: which of the city's carriers, or a name for whoever else carries it, out: day, there: day, taken: whether it has left, you }]
 //   got     { tavern: day of the last load, ... }
 import { Tavern } from './tavern.js';
+import { Pupils } from './pupils.js';
 
 // What a smith can make: how much iron it takes, what it costs, and who it is for. want: how many of them are on the shelf when nothing is lacking.
 export const RECIPES = {
@@ -61,6 +62,7 @@ export class Works {
     };
     this.own = false; // true: somebody else sees to all the carrying (wants, send, arrive)
     this.tavern = new Tavern(this);
+    this.pupils = new Pupils(this); // who learns there
   }
   r() {
     return this.trade.r('works');
@@ -162,7 +164,8 @@ export class Works {
       B.brew.push(Math.floor(day) + 3);
     }
     // the smith: what is most lacking on the shelf, one after another, for as long as there is iron, fire and day
-    this.#forge(PACE);
+    this.pupils.dawn();
+    this.#forge(PACE * (1 + 0.3 * this.pupils.skill('smithy')));
     const M = S.smithy;
     for (const k in RECIPES) {
       const R = RECIPES[k];

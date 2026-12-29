@@ -13,6 +13,7 @@ import { Held } from './held.js';
 import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
+import { WIDE, apart, cleft, hangs, write as bloods } from './gore.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -870,6 +871,7 @@ const FEW = 10, // how many have fingers at once
   NEAR = 10, // metres: beyond that a finger is thinner than a dot or two
   OFF = 22, // from here on nobody can count the corners of a sleeve
   DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
+  APART = 6, // how many of those a blade has opened can be drawn so, at once
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
   ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'],
   BALL = new THREE.Sphere();
@@ -935,11 +937,16 @@ export class Crowd {
     if (this.moves) {
       this.pose = new Float32Array(max * PARTS * 8);
       this.uniforms.tPose = { value: (this.poses = poses(this.pose, max)) };
+      this.gore = new Float32Array(max * WIDE * 4);
+      this.uniforms.tGore = { value: (this.gores = poses(this.gore, max, WIDE)) };
     }
     const see = [
         G.crowdV,
         G.crowdF,
-        { side: THREE.DoubleSide, defines: { FOLKS: uFolk.value.length, ...(into && { DEEP: 1 }) } },
+        {
+          side: THREE.DoubleSide,
+          defines: { FOLKS: uFolk.value.length, ...(into && { DEEP: 1 }), ...(this.moves && { GORE: 1 }) },
+        },
       ],
       room = into ?? stage.scene, // a room of its own has no sun, and so no shadows of it
       dark = [G.crowdShadeV, 'void main(){gl_FragColor=vec4(1.);}', { side: THREE.DoubleSide, defines: {} }];
@@ -953,7 +960,12 @@ export class Crowd {
       this.gloom = !into && this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
     } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
     this.rest = this.#layer(shape(!!this.moves), max, see, room);
-    this.layers = [this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(Boolean);
+    // and those who have come apart (gore.js)
+    this.cleft = this.moves && this.#layer(cleft(this.few.g), Math.min(APART, max), [see[0], see[1], { ...see[2], defines: { ...see[2].defines, CLEFT: 1 } }], room); // prettier-ignore
+    this.open = new Set();
+    this.layers = [this.cleft, this.few, this.rest, this.off, this.dim, this.shadow, this.gloom].filter(
+      Boolean,
+    );
     this.base = { x: 0, y: 0, z: 0 };
     if (!into) stage.before.push(() => this.settle());
   }
@@ -985,7 +997,7 @@ export class Crowd {
   }
   // Before every picture: who is in it, and how closely one can look at them.
   #sort() {
-    const { stage, row, layers, few, rest, off, dim, shadow, gloom } = this,
+    const { stage, row, layers, few, rest, off, dim, shadow, gloom, open } = this,
       { x, y, z } = this.from.value,
       A = row.aAt,
       zoom = Math.tan((stage.cam.fov * Math.PI) / 360) / 0.7, // through a long lens what is far is near
@@ -1010,7 +1022,15 @@ export class Crowd {
     if (few && far.length > 1) far.sort((a, b) => a[0] - b[0]);
     for (const [d, i, fur] of far)
       put(
-        few && d < NEAR && few.n < FEW ? few : dim && d > DIM && !fur ? dim : off && d > OFF ? off : rest,
+        open.has(i) && d < OFF * 2 && this.cleft.n < this.cleft.max
+          ? this.cleft
+          : few && d < NEAR && few.n < FEW
+            ? few
+            : dim && d > DIM && !fur
+              ? dim
+              : off && d > OFF
+                ? off
+                : rest,
         i,
       );
     for (const o of layers) {
@@ -1024,6 +1044,8 @@ export class Crowd {
     const { eye } = this.stage;
     this.tick++;
     this.n = 0;
+    this.open.clear();
+    let bloody = false;
     this.held?.begin();
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
@@ -1150,6 +1172,8 @@ export class Crowd {
           this.pose,
           n * PARTS * 8,
         );
+        if (p.gore) hangs(this.pose, n * PARTS * 8, p.gore.split);
+        if (this.bleeds(n, p.gore)) bloody = true;
         if (held) this.#things(k, tall, D, H, n);
       }
       this.n++;
@@ -1158,8 +1182,15 @@ export class Crowd {
     for (const { g } of this.layers)
       g.setDrawRange(0, wild ? Infinity : rich ? g.userData.plain : g.userData.poor);
     if (this.moves) this.poses.needsUpdate = true;
+    if (bloody || this.bloody) this.gores.needsUpdate = true;
+    this.bloody = bloody;
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
+  }
+  // What is on the one in this row (gore.js). Whether there is anything.
+  bleeds(n, g) {
+    if (apart(g)) this.open.add(n);
+    return bloods(this.gore, n * WIDE * 4, g);
   }
   // What somebody holds, out in the world; and it is then no longer part of their body's shape.
   #things(k, tall, D, H, n) {
@@ -1184,7 +1215,12 @@ export class Crowd {
     const shed = SHED[p.gear];
     if (shed && !k.has) {
       const o = n * PARTS * 8,
-        [u, v, w, z] = [[0, 0, 0], [1, 0, 0], [0, 0, -1], [0, 1, 0]].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.23 + a, 0.84 + b, c]))),
+        [u, v, w, z] = [
+          [0, 0, 0],
+          [1, 0, 0],
+          [0, 0, -1],
+          [0, 1, 0],
+        ].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.23 + a, 0.84 + b, c]))),
         off = q => q.map((e, i) => (e - u[i]) / tall);
       this.held.add(shed.thing, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
     }
@@ -1248,21 +1284,23 @@ export class Crowd {
     const k = this.known.get(id);
     if (!this.moves || !k || k.row === undefined) return null;
     const part =
-        name === 'shield'
-          ? PART.foreL
-          : name === 'arm'
-            ? side < 0
-              ? PART.foreL
-              : PART.foreR
-            : name === 'neck'
-              ? PART.chest
-              : name === 'leg'
-                ? side < 0
-                  ? PART.thighL
-                  : PART.thighR
-                : name === 'belly'
-                  ? PART.hips
-                  : PART[name],
+        typeof name === 'number' // one of PART, as solid.js says it (bone)
+          ? name
+          : name === 'shield'
+            ? PART.foreL
+            : name === 'arm'
+              ? side < 0
+                ? PART.foreL
+                : PART.foreR
+              : name === 'neck'
+                ? PART.chest
+                : name === 'leg'
+                  ? side < 0
+                    ? PART.thighL
+                    : PART.thighR
+                  : name === 'belly'
+                    ? PART.hips
+                    : PART[name],
       q = k.row * PARTS * 8 + part * 8,
       d = k.pose,
       t = k.p.tall ?? 1,

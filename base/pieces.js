@@ -86,7 +86,10 @@ export class Pieces {
         between(0.7, 1.15),
       yaw = o.yaw ?? 0;
     const at = l.what === 'waist' ? [o.x, (o.y ?? hit.y - 1) + 1.32 * (o.tall ?? 1), o.z] : [hit.x, hit.y + (l.what === 'head' ? 0.08 : 0), hit.z]; // prettier-ignore
-    return this.throw(o, kind, at, [hit.dx * k, hit.dy * k + between(0.8, 2), hit.dz * k], [0, sin(yaw / 2), 0, cos(yaw / 2)]); // prettier-ignore
+    // it has blood on it, and an end
+    const gone = this.throw(o, kind, at, [hit.dx * k, hit.dy * k + between(0.8, 2), hit.dz * k], [0, sin(yaw / 2), 0, cos(yaw / 2)]); // prettier-ignore
+    if (gone && this.ended) gone.gore = this.ended(o, l);
+    return gone;
   }
   // up(x, z): how high the ground is; stops(x, y, z): whether there is something solid; people: whoever stands about.
   update(dt, up, stops, people) {
@@ -214,7 +217,7 @@ export class Pieces {
       const { look: L, K } = o,
         board = o.kind === 'board',
         thing = board || K.parts[0] === PART.grip;
-      add({ id: o.id, d, p: L.p, world: L.world, folk: L.folk, tone: L.tone, hood: L.hood, fit: board ? ONLY : L.fit, build: L.build, stoop: 0, tall: L.tall ?? 1, x: o.x, y: o.y, z: o.z, yaw: 0, work: 0, sit: 0, look: 0, gear: thing ? o.gear : -1, wear: board ? o.wear : o.kind === 'head' ? (L.wear ?? 0) : 0, dead: true, piece: { K, q: o.q } }); // prettier-ignore
+      add({ id: o.id, d, p: L.p, world: L.world, folk: L.folk, tone: L.tone, hood: L.hood, fit: board ? ONLY : L.fit, build: L.build, stoop: 0, tall: L.tall ?? 1, x: o.x, y: o.y, z: o.z, yaw: 0, work: 0, sit: 0, look: 0, gear: thing ? o.gear : -1, wear: board ? o.wear : o.kind === 'head' ? (L.wear ?? 0) : 0, dead: true, piece: { K, q: o.q }, gore: o.gore ?? null }); // prettier-ignore
     }
   }
 }

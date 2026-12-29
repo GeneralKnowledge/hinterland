@@ -116,3 +116,40 @@ test('spears are thrown before two lines meet, and those who have one in their s
   assert.ok(!heavy || men[1].some(m => !(m.wear & WEAR.shield)));
   assert.ok(KINDS.dart.long > 1);
 });
+
+// Somebody who stands there at rest, looking along -z.
+const { Solid } = await import('base/solid.js'),
+  { PART, PARTS } = await import('base/moves.js');
+test('an arrow goes in anywhere on somebody, never at a few places', () => {
+  const pose = new Float32Array(PARTS * 8);
+  for (let i = 0; i < PARTS; i++) pose[i * 8 + 3] = 1;
+  const S = Solid.from(pose, 0, { x: 0, y: 0, z: 0, yaw: 0 }, { board: true }),
+    seen = new Set(),
+    bones = new Set(),
+    parts = {};
+  for (let i = 0; i < 2000; i++) {
+    const a = (i % 7) * 0.9,
+      h = S.anywhere([Math.sin(a), 0, Math.cos(a)]);
+    if (!h) continue;
+    seen.add([h.x, h.y, h.z].map(v => v.toFixed(2)).join());
+    bones.add(h.bone);
+    parts[h.part] = (parts[h.part] ?? 0) + 1;
+  }
+  assert.ok(seen.size > 1200, `${seen.size} places`);
+  assert.equal(bones.size, 15, 'every part of the body, hands and feet as well');
+  assert.ok(parts.chest + parts.belly > parts.head * 3, 'mostly the large parts');
+  const on = S.anywhere([0, 0, 1], 'shield'),
+    off = Math.hypot(...['x', 'y', 'z'].map((k, i) => on[k] - S.shield.at[i]));
+  assert.ok(on.part === 'shield' && off < S.shield.r);
+});
+test('what is in an arm that comes off falls down with it', () => {
+  const s = new Stuck({ eye: { x: 0, y: 0, z: 0 } }),
+    people = { ...crowd(), land: { up: () => 0 } };
+  people.crowd.fix = (id, part, side, at, way) => ({ part, at: [at.x, at.y, at.z], way });
+  people.crowd.known.set(1, { x: 0, z: 0 });
+  s.body(people, 1, { ...hit('arm'), bone: PART.foreR }, { way });
+  s.body(people, 1, { ...hit('chest'), bone: PART.chest }, { way });
+  s.loses(people, 1, { what: 'arm', side: 1, low: true });
+  assert.equal(s.count(people, 1), 1);
+  assert.equal(s.still.length, 1);
+});

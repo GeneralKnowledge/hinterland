@@ -9,7 +9,7 @@ import { marks, wants, stirred, strain, breaks, DID } from '../base/lived.js';
 const YEAR = 96,
   MUCH = 1.8, // how much of somebody is what happened to them, against how they were born
   EVERY = 3, // days between two looks at the same person
-  KINDNESS = { fed: 0.8, takenin: 0.9, healed: 0.6, helped: 0.7, gave: 0.6, tookon: 0.7, brought: 0.6, foundkey: 0.5, forgave: 0.5, lent: 0.3, lentcow: 0.5, broughtout: 0.8, pardoned: 0.7, sat: 0.6 }, // prettier-ignore
+  KINDNESS = { fed: 0.8, takenin: 0.9, healed: 0.6, shown: 0.4, ranhome: 0.8, helped: 0.7, gave: 0.6, tookon: 0.7, brought: 0.6, foundkey: 0.5, forgave: 0.5, lent: 0.3, lentcow: 0.5, broughtout: 0.8, pardoned: 0.7, sat: 0.6 }, // prettier-ignore
   TAKEN = {
     keptit: 0.35,
     broke: 0.3,
@@ -23,7 +23,7 @@ const YEAR = 96,
     defaulted: 0.3,
   },
   // in front of everybody. Above 0: well
-  LOOKS = { banished: -1, dismissed: -0.7, punished: -0.7, ousted: -0.8, slighted: -0.45, shunned: -0.8, accused: -0.4, sentoff: -0.5, refusedhome: -0.5, appointed: 0.5, cleared: 0.3 }, // prettier-ignore
+  LOOKS = { banished: -1, dismissed: -0.7, punished: -0.7, ousted: -0.8, slighted: -0.45, shunned: -0.8, accused: -0.4, sentoff: -0.5, refusedhome: -0.5, sentback: -0.6, appointed: 0.5, cleared: 0.3 }, // prettier-ignore
   BEASTS = { lostcow: 0.45, fox: 0.2, strayed: 0.25 },
   one = (l, p, k) => l[Math.floor(l.length * hash(+p.slice(1), k, 2081))], // the same somebody does the same again
   round = v => Math.round(v * 100) / 100 + 0,
@@ -70,6 +70,12 @@ export class Marked {
       const near = to === p ? 1 : 0.25 + 0.6 * Math.max(0, to ? L.feel(p, to) : 0);
       return is(who, { did: one(['ran', 'stood', 'watched', 'shouted'], p, 2), living: true, danger: (kind === 'killed' ? 0.8 : 0.6) * near * k.sure, hurt: to === p ? 0.6 : 0 }); // prettier-ignore
     }
+    if (kind === 'beat') {
+      if (who === p) return is(to, { did: 'struck', wrong: 0.25, to, living: true });
+      return is(who, { did: to === p ? one(['stood', 'kept quiet', 'ran', 'wept'], p, 6) : 'watched', living: true, hurt: to === p ? 0.45 : 0, danger: to === p ? 0.45 : 0.1, seen: 0.3, well: to === p ? -0.4 : 0 }); // prettier-ignore
+    }
+    if (kind === 'bound') return who === p ? is('home', { did: 'left', loss: 0.3, alone: 1, place: undefined }) : null; // prettier-ignore
+    if (kind === 'learned' || kind === 'tookshop') return who === p ? is('the trade', { did: 'held', good: 0.6, seen: 0.6, well: 0.8 }) : null; // prettier-ignore
     if (TAKEN[kind]) {
       if (who === p) return is(d.what ?? 'coin', { did: 'kept quiet', wrong: round(TAKEN[kind] * (0.5 + (b.get(p).temper.dutiful ?? 0.5))), to }); // prettier-ignore
       // in the night, where they sleep; and it is worst not to know who

@@ -466,8 +466,8 @@ export function turned(X, Y, Z) {
   const s = 2 * Math.sqrt(1 + Z[2] - X[0] - Y[1]);
   return [(Z[0] + X[2]) / s, (Z[1] + Y[2]) / s, 0.25 * s, (X[1] - Y[0]) / s];
 }
-export function poses(d, rows) {
-  const t = new THREE.DataTexture(d, PARTS * 2, rows, THREE.RGBAFormat, THREE.FloatType);
+export function poses(d, rows, wide = PARTS * 2) {
+  const t = new THREE.DataTexture(d, wide, rows, THREE.RGBAFormat, THREE.FloatType);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
   t.needsUpdate = true;

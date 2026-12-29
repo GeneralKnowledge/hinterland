@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Wounds</title>
+<style>
+  body { margin: 0; background: #888; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="view"></canvas>
+<script type="importmap">
+  { "imports": { "base/": "../" } }
+</script>
+<script type="module">
+  import { Stage } from 'base/stage.js';
+  import { Moves } from 'base/moves.js';
+  import { Homes } from 'base/homes.js';
+  import { Crowd, WEAR } from 'base/crowd.js';
+  import { outfit } from 'base/clothes.js';
+  import { Gore } from 'base/gore.js';
+  import { Drops } from 'base/drops.js';
+  const out = { h: 0, rock: 0.2, hue: 0.5 },
+    sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
+    stage = new Stage(document.getElementById('view'), { sample, out });
+  stage.moves = new Moves();
+  const homes = new Homes(stage, { homes: [], road: () => 99, sample, dry: () => 1 }),
+    { uFolk, uFire, uBounce } = homes.U,
+    crowd = new Crowd(stage, { max: 12, uFolk, uFire, uBounce, mat: homes.mat }),
+    gore = new Gore(),
+    drops = new Drops(stage),
+    down = [0, -1, 0];
+  const CASES = {
+    shoulder: { does: (g, p) => g.struck(p, { part: 'chest', edge: true, side: 1 }, { at: [0.12, 1.42, -0.05], way: down, n: 0.5, deep: 'shoulder' }) },
+    left: { does: (g, p) => g.struck(p, { part: 'chest', edge: true, side: -1 }, { at: [-0.12, 1.42, -0.05], way: down, n: 0.5, deep: 'shoulder' }) },
+    skull: { does: (g, p) => g.struck(p, { part: 'head', edge: true, side: 0 }, { at: [0, 1.75, 0], way: down, n: 0.5, deep: 'skull' }) },
+    belly: { does: (g, p) => g.struck(p, { part: 'belly', edge: true, side: 0 }, { at: [0.02, 1.08, -0.11], way: [1, -0.2, 0], n: 0.3, deep: 'belly' }) },
+    gashes: { does: (g, p) => { g.struck(p, { part: 'chest', edge: true }, { at: [-0.04, 1.28, -0.11], way: [1, -0.7, 0], n: 0.24 }); g.struck(p, { part: 'arm', edge: true, side: -1 }, { at: [-0.224, 1.22, -0.054], way: [1, -0.3, 0], n: 0.2 }); g.struck(p, { part: 'leg', side: 1 }, { at: [0.09, 0.7, -0.08], way: [0, 0, 1], n: 0.2 }); g.struck(p, { part: 'head', edge: true, side: 1 }, { at: [0.03, 1.66, -0.09], way: [0.5, -0.8, 0], n: 0.08 }); } },
+    stab: { does: (g, p) => { g.struck(p, { part: 'chest' }, { at: [0.06, 1.3, -0.11], way: [0, 0, 1], n: 0.3 }); g.struck(p, { part: 'belly' }, { at: [-0.05, 1.05, -0.11], way: [0, 0, 1], n: 0.2 }); } },
+    arm: { lost: [{ what: 'arm', side: 1, low: true }], does: (g, p) => g.struck(p, { part: 'arm', side: 1, low: true, edge: true }, { n: 0.4, off: { what: 'arm', side: 1, low: true } }) },
+    leg: { lost: [{ what: 'leg', side: -1, low: true }], does: (g, p) => g.struck(p, { part: 'leg', side: -1, low: true, edge: true }, { n: 0.4, off: { what: 'leg', side: -1, low: true } }) },
+    near: { gear: 4, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR']) g.on(p, k, 0.22); g.on(p, 'head', 0.12); g.on(p, 'weapon', 0.35); } },
+    butcher: { gear: 4, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'armL', 'foreL', 'belly', 'head', 'thighR', 'thighL']) g.on(p, k, 0.5); g.on(p, 'weapon', 0.9); } },
+    armoured: { gear: 4, wear: WEAR.plates + WEAR.helmet + WEAR.shield, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'head', 'shield']) g.on(p, k, 0.4); g.on(p, 'weapon', 0.6); } },
+    bound: { frail: { legL: 0.5 }, does: (g, p) => { g.struck(p, { part: 'arm', edge: true, side: 1 }, { at: [0.224, 1.05, -0.054], way: [1, -0.3, 0], n: 0.2 }); g.shows(p, [{ key: 'armR', deep: 0.5, worst: 0.5, how: 'cut', care: 0.6, fest: 0.1 }, { key: 'legL', deep: 0.7, worst: 0.7, how: 'cut', care: 0.6, fest: 0.5 }, { key: 'belly', deep: 0.5, worst: 0.5, how: 'cut', care: 0.6, fest: 0.2 }, { key: 'head', deep: 0.4, worst: 0.4, how: 'cut', care: 0.6, fest: 0.1 }]); } },
+    boundstump: { lost: [{ what: 'arm', side: 1, low: true }], does: (g, p) => { g.stump(p, { what: 'arm', side: 1, low: true }); g.shows(p, [{ key: 'armR', deep: 0.9, worst: 1, how: 'cut', care: 0.6, fest: 0.2 }, { key: 'back', deep: 0.7, worst: 1, how: 'cut', care: 0.6, fest: 0.4 }]); } },
+    old: { does: (g, p) => g.shows(p, [{ key: 'armR', deep: 0.5, worst: 0.6, how: 'cut', care: 0, fest: 0.1 }, { key: 'back', deep: 0.5, worst: 0.6, how: 'cut', care: 0, fest: 0.1 }]) },
+    dried: { gear: 5, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'belly']) g.on(p, k, 0.45); g.on(p, 'weapon', 0.6); } },
+  };
+  window.bench = {
+    names: Object.keys(CASES),
+    show(n, { look = 2, after = 4, side = 20, size = 1.9, high = 1.1, w, h, act = 'idle-a' } = {}) {
+      crowd.known.clear();
+      gore.drops.length = 0;
+      const C = CASES[n],
+        i = Object.keys(CASES).indexOf(n),
+        p = {},
+        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, lost: C.lost, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
+      if (!C.wear) o.fit = [0, ...[...o.fit].slice(1)]; // nothing over the tunic, so that one can see it
+      const c = document.createElement('canvas'),
+        x = c.getContext('2d'),
+        dt = 1 / 60,
+        at = (id, part, q) => crowd.stuck(id, { part, at: q, way: [0, 0, 0] });
+      c.width = w * look;
+      c.height = h;
+      const go = t => {
+        for (let k = 0; k < t / dt; k++) {
+          stage.U.uTime.value += dt;
+          gore.update(dt, [o], { up: () => 0, at });
+          o.gore = gore.get(p);
+          crowd.show([o], dt);
+        }
+      };
+      go(0.5);
+      C.does(gore, p);
+      go(after);
+      if (n === 'dried') gore.get(p).wet = 0;
+      go(0.05);
+      stage.cam.fov = 24;
+      stage.cam.updateProjectionMatrix();
+      stage.draw(0, { full: true });
+      for (let j = 0; j < look; j++) {
+        const a = ((side + 180 + (j * 360) / Math.max(look, 3)) * Math.PI) / 180,
+          fov = 24,
+          d = size / 2 / Math.tan((fov * Math.PI) / 360);
+        Object.assign(stage.eye, { x: -Math.sin(a) * d, y: high + 0.15 * d, z: -Math.cos(a) * d, yaw: a + Math.PI, pitch: -0.15 });
+        stage.cam.fov = fov;
+        stage.cam.updateProjectionMatrix();
+        drops.show(gore.drops);
+        stage.light(0.36, 60);
+        stage.draw(0, { full: true });
+        stage.draw(0, { full: true });
+        x.drawImage(stage.renderer.domElement, w * j, 0, w, h);
+      }
+      return c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    },
+  };
+  stage.settle(0);
+</script>

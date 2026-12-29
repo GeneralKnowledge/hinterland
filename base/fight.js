@@ -1,5 +1,6 @@
 // Fighting, for the one who is playing: striking, shooting and warding off with whatever is in the hand (arms.js), being hurt, being knocked out and waking up later. There is no dying and no
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
+import { splatF } from './glsl-gore.js';
 import { arm as armTo, second, curl, add, mix } from './grips.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { smooth } from './random.js';
@@ -32,7 +33,7 @@ const TIME = 0.55,
   },
   ROLL = 0.72,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
-const V = `attribute vec3 aCol;varying vec3 vP,vN,vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const V = `attribute vec3 aCol;varying vec3 vP,vN,vC,vL;void main(){vL=position;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export class Fight {
   // people: People. st: where the player is; keeps hp (0 to 1), sword (which of ARMS), shield (whether there is one), blade: { hit } for a sword better than others, wear (helmet, plates),
   // coat: { soft }. one: Traveller. onOut(): goes dark; the game moves time on and calls wake(). stops(x, y, z): whether an arrow would be stuck in something there; without it nothing is shot.
@@ -60,8 +61,8 @@ export class Fight {
     const mat = stage.mat(
         V,
         `${frag}
-varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;float in0=indoors(vP);if(in0>0.){c=mix(c,k*uLightCol*sh*sat(dot(n,uLight))*.33+hallLight(k*mix(1.,.34,shine),n,vP)+hallShine(n,V,vP)*shine,in0*uHallC.w);gBlue*=1.-in0;}gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`,
-        {},
+varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;float hot=sat((vC.x-.5)*.7);vec3 k=min(vC,vec3(.4));float shine=smoothstep(.02,.0,vC.x-vC.z*1.35)*mix(.45,1.,smoothstep(.1,.3,vC.x));splat(k,vL.xz*1.3+vL.y*vec2(.7,1.),uGore.y*step(.01,shine)+uGore.x*.5*step(shine,.01),0.,shine);float sh=softSand(vP.xz,vP.y+uCam.y);vec3 c=k*uLightCol*sh*sat(dot(n,uLight))*.33+k*mix(uAmbSide,uAmbUp,n.y*.5+.5)*.4+uLightCol*sh*pow(sat(dot(n,normalize(uLight+V))),40.)*.3*shine+skyAt(reflect(-V,n))*.10*shine;float in0=indoors(vP);if(in0>0.){c=mix(c,k*uLightCol*sh*sat(dot(n,uLight))*.33+hallLight(k*mix(1.,.34,shine),n,vP)+hallShine(n,V,vP)*shine,in0*uHallC.w);gBlue*=1.-in0;}gl_FragColor=vec4(film(air(c,vP))+hot*hot*vec3(1.,.42,.10),1.);}`,
+        { uGore: (this.uGore = stage.goreOfMine ??= { value: new THREE.Vector4() }) },
         { side: THREE.DoubleSide },
       ),
       thing = geometry => {
@@ -689,10 +690,17 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     this.sore = 1;
     this.#lose(o.hurt * Math.min(2.2, reaches(hit.part, st.wear, false)), o.by);
     if (rings(hit.part, st.wear) && Math.random() < 0.8) return { what: 'bounce' };
-    const { J } = one;
-    if (!J?.chest || !['chest', 'belly', 'neck'].includes(hit.part)) return { what: 'gone' };
-    // it stays in them, for a while
-    const frame = () => [J.chest, [J.cr, J.Up, J.cf]],
+    // it stays in them, for a while, wherever that is: along the bone it is in, which has the same place in every one of these lists
+    const i = solid.caps.indexOf(hit.cap);
+    if (i < 0) return { what: 'gone' };
+    const { J } = one,
+      frame = () => {
+        const { a, b } = this.solid.caps[i],
+          Y = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]),
+          k = J.cr[0] * Y[0] + J.cr[1] * Y[1] + J.cr[2] * Y[2],
+          X = unit(J.cr.map((v, j) => v - k * Y[j]));
+        return [a, [X, Y, [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]]];
+      },
       [C, axes] = frame(),
       dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
       tail = [hit.x, hit.y, hit.z].map(
@@ -701,12 +709,12 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       at = axes.map(e => dot(e, tail)),
       to = axes.map(e => dot(e, way)),
       until = this.age + 25,
-      out = k => [0, 1, 2].map(i => frame()[1].reduce((s, e, j) => s + e[i] * k[j], 0));
+      out = (k, axes) => [0, 1, 2].map(i => axes.reduce((s, e, j) => s + e[i] * k[j], 0));
     return { what: 'stick', group: 'you', most: 3, at: () => {
       if (this.age > until || st.out) return null;
       if (!one.mesh.visible) return undefined;
-      const a = out(at), [c] = frame();
-      return { x: c[0] + a[0], y: c[1] + a[1], z: c[2] + a[2], way: out(to) };
+      const [c, axes] = frame(), a = out(at, axes);
+      return { x: c[0] + a[0], y: c[1] + a[1], z: c[2] + a[2], way: out(to, axes) };
     } }; // prettier-ignore
   }
   // Where the end of an arrow is that is stuck in something carried, from now on.
@@ -874,6 +882,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   }
   #lose(n, o) {
     const { st } = this;
+    this.people.gore?.bled(Math.min(1, 1.6 * n));
     st.hp -= n * ((st.wear && st.coat?.soft) || 1) * (st.soft ?? 1);
     if (st.hp <= 0) {
       st.hp = 0;
@@ -1020,6 +1029,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   }
   // Tells the figure how to stand and what its arms are busy with.
   #stance(dt) {
+    const g = this.people.gore?.mine;
+    if (g) {
+      this.people.gore.ages(g, dt, 0, this.st.under ? 0 : (this.stage.rain ?? 0));
+      this.uGore.value.set(...this.people.gore.sum(g));
+    }
     const { st, one, arm, aims } = this,
       { shot } = arm,
       ease = k => 1 - Math.exp(-dt * k),
@@ -1363,3 +1377,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     );
   }
 }
+const unit = v => {
+  const l = Math.hypot(...v) || 1;
+  return v.map(e => e / l);
+};

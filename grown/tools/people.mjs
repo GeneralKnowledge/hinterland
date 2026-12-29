@@ -1,15 +1,13 @@
-// Who lives where after 150 years: node grown/tools/people.mjs from to ['{"rain":0.5}']
+// Who lives where after 150 years: node grown/tools/people.mjs from to ['{"rain":0.5}'] [km across]
 import '../tests/hooks.mjs';
-const { Ground, STEPS } = await import('grown/js/ground.js'),
+const { whole } = await import('grown/js/ground.js'),
   { COVER } = await import('grown/js/cover.js'),
   { begin, places, SPAN } = await import('grown/js/people.js'),
   names = Object.keys(COVER),
-  [, , from = 1, to = 3, dials = '{}'] = process.argv;
+  [, , from = 1, to = 3, dials = '{}', km = 25] = process.argv;
 for (let seed = +from; seed <= +to; seed++) {
-  const g = new Ground(seed, JSON.parse(dials));
-  for (let i = 0; i < STEPS; i++) g.grow();
-  g.settle();
-  const t = performance.now(),
+  const g = whole(seed, JSON.parse(dials), +km),
+    t = performance.now(),
     y = begin(g);
   for (let i = 0; i < SPAN; i++) y.step();
   const l = places(y.s),

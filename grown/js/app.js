@@ -1,7 +1,7 @@
 // The page: turns the dials into a land while one watches, and says of any place why it is as it is.
-import { Ground, STEPS, DIALS, lies } from './ground.js';
+import { growing, STEPS, DIALS, SIZES, lies } from './ground.js';
 import { COVER } from './cover.js';
-import { paint, rivers, TINT } from './paint.js';
+import { paint, rivers, LEAST, TINT } from './paint.js';
 import { begin, places, roads, SPAN } from './people.js';
 import { PRESETS } from './presets.js';
 
@@ -11,9 +11,9 @@ const $ = id => document.getElementById(id),
   under = document.createElement('canvas'),
   KIND = Object.keys(COVER),
   FROM = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'],
-  RANGE = ['rain', 'warm', 'high', 'sea', 'wind-d'],
+  RANGE = ['rain', 'warm', 'high', 'sea', 'lively', 'wind-d'],
   soon = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
-let set = { seed: 5, people: true, ...DIALS },
+let set = { seed: 5, km: 60, people: true, ...DIALS },
   g = null, // the land on the map
   water = [],
   lived = null, // { list, ways, s, land }
@@ -25,6 +25,7 @@ const eye = { x: 0, y: 0, k: 1 }; // the corner that is seen, 0 to 1, and how cl
 try {
   const o = JSON.parse(localStorage.getItem('grown') ?? '{}');
   for (const k in set) if (typeof o[k] === typeof set[k]) set[k] = o[k];
+  if (!SIZES[set.km]) set.km = 60;
   if (!lies.includes(set.lie)) set.lie = DIALS.lie;
 } catch {
   /* nothing kept, or not allowed to look */
@@ -33,7 +34,7 @@ try {
 // ------------------------------------------------------------------ growing
 async function grow() {
   const me = ++job,
-    { seed, people, ...dials } = set;
+    { seed, km, people, ...dials } = set;
   try {
     localStorage.setItem('grown', JSON.stringify(set));
   } catch {
@@ -44,23 +45,22 @@ async function grow() {
   why();
   await soon();
   if (me !== job) return;
-  const l = new Ground(seed, dials);
-  let t = performance.now();
-  while (l.step < STEPS) {
-    l.grow();
-    if (performance.now() - t < 130 && l.step < STEPS) continue;
-    show(l, 2, []);
+  let l,
+    t = performance.now();
+  lived = null;
+  for (l of growing(seed, dials, km)) {
+    if (performance.now() - t < (l.n > 400 ? 400 : 130) || l.step === STEPS) continue;
+    show(l, l.n > 300 ? 1 : 2, []);
     say(`Rain is carving: ${((l.step * 40000) / 1e6).toFixed(1)} million years`);
     await soon();
     if (me !== job) return;
     t = performance.now();
   }
   l.settle();
-  lived = null;
-  show(l, 4, rivers(l));
+  show(l, l.n > 700 ? 2 : l.n > 300 ? 3 : 4, rivers(l));
   tell();
   why();
-  if (people) {
+  if (people && peopled()) {
     await soon();
     if (me !== job) return;
     const y = begin(l),
@@ -82,14 +82,15 @@ async function grow() {
     tell();
     why();
   }
-  say(`Seed ${seed}, 25 km across`);
+  say(`Seed ${seed}, ${km} km across`);
   cv.dataset.ready = seed;
 }
+// history/ counts in squares of 100 m; three times that is too coarse to say who can walk where
+const peopled = () => SIZES[set.km].size < 200;
 const say = t => ($('now').textContent = t);
 function show(l, S, w) {
   g = l;
   water = w;
-  if (S === 2) lived = null;
   colour(S);
   draw();
 }
@@ -122,7 +123,7 @@ function scene(c, W, dpr, at, folk) {
   c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = '#2b6f8d';
   for (const { q, line } of water) {
-    c.lineWidth = Math.max(0.5 * d, Math.min(1.1, 0.12 + 0.5 * Math.sqrt(q)) * z);
+    c.lineWidth = Math.max(0.5 * d, Math.min(1.1, 0.12 + 0.09 * Math.sqrt(q / LEAST(g))) * z * Math.max(1, n / 500));
     c.beginPath();
     c.moveTo(X(line[0][0]), Y(line[0][1]));
     for (let k = 1; k < line.length - 1; k++) c.quadraticCurveTo(X(line[k][0]), Y(line[k][1]), X((line[k][0] + line[k + 1][0]) / 2), Y((line[k][1] + line[k + 1][1]) / 2)); // prettier-ignore
@@ -131,7 +132,7 @@ function scene(c, W, dpr, at, folk) {
   }
   if (folk && layer === 'land') {
     const step = [1, n, n + 1, n - 1],
-      wet = i => g.h[i] <= g.sea || g.pool[i] === 1,
+      wet = i => g.ocean[i] || g.pool[i] === 1 || g.pool[i] === 3,
       mid = i => [X((i % n) + 0.5), Y(((i / n) | 0) + 0.5)];
     for (const [least, wide, col] of [[2, 2.6, '#4a3320'], [2, 1.2, '#f3e2b8']]) { // prettier-ignore
       c.beginPath();
@@ -150,7 +151,7 @@ function scene(c, W, dpr, at, folk) {
     const big = folk.list.filter(p => !p.small);
     for (const p of [...folk.list].reverse()) {
       const [x, y] = mid(p.at),
-        r = (p.small ? 1.5 : 1.8 + 0.23 * Math.sqrt(p.n)) * d * Math.sqrt(at.k);
+        r = (p.small ? 1.5 : 1.8 + 0.23 * Math.sqrt(p.n)) * d * Math.sqrt(at.k) * (n > 300 ? 0.7 : 1);
       c.beginPath();
       c.arc(x, y, r, 0, 7);
       c.fillStyle = p.small ? '#4a1c12' : '#c4351b';
@@ -161,7 +162,7 @@ function scene(c, W, dpr, at, folk) {
         c.stroke();
       }
     }
-    for (const p of big.slice(0, Math.round(7 * at.k * at.k))) {
+    for (const p of big.slice(0, Math.round((n > 300 ? 10 : 7) * at.k * at.k))) {
       const [x, y] = mid(p.at),
         f = (12.5 + Math.min(5, p.n / 130)) * d;
       c.font = `800 ${f}px Overpass, system-ui, sans-serif`;
@@ -194,7 +195,7 @@ function scene(c, W, dpr, at, folk) {
   }
 }
 function zoom(k, u = 0.5, v = 0.5) {
-  k = Math.max(1, Math.min(6, k));
+  k = Math.max(1, Math.min(g ? 6 * Math.max(1, g.n / 250) : 6, k));
   eye.x += u / eye.k - u / k;
   eye.y += v / eye.k - v / k;
   eye.k = k;
@@ -261,7 +262,7 @@ function ask(u, v) {
   mark = y * g.n + x;
   // a finger is wide: a town under it is what is meant
   const near = lived?.list.filter(p => !p.small).map(p => [Math.hypot((p.at % g.n) - x, ((p.at / g.n) | 0) - y), p]).sort((a, b) => a[0] - b[0])[0]; // prettier-ignore
-  if (near && near[0] < 7 / eye.k) mark = near[1].at;
+  if (near && near[0] < (7 * g.n) / 250 / eye.k) mark = near[1].at;
   draw();
   why();
   // on a phone the map stays at the top while the page goes by under it: bring the answer back into sight
@@ -269,6 +270,7 @@ function ask(u, v) {
     from = innerWidth < 980 ? $('top').getBoundingClientRect().bottom : 0;
   if (top < from) scrollBy({ top: top - from - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+const area = l => { const a = l.all.reduce((s, c) => s + (g.pool[c] === 1 || g.pool[c] === 3 ? 1 : 0), 0) * (g.size / 1000) ** 2; return `${a < 10 ? a.toFixed(1) : Math.round(a).toLocaleString('en-GB')} km²`; }; // prettier-ignore
 const tens = v => (Math.round(v / 10) * 10).toLocaleString('en-GB');
 function why() {
   const out = [],
@@ -282,6 +284,7 @@ function why() {
   const i = mark,
     kind = KIND[g.cover[i]],
     up = Math.max(0, g.h[i] - g.sea),
+    pond = g.lakes[g.pool_[i] - 1],
     mm = g.mm[i],
     dry = g.dry[i],
     town = lived?.list.find(p => p.at === i && !p.small),
@@ -292,10 +295,10 @@ function why() {
     add('p', `Founded in year ${town.since}${BECAUSE[town.why] ? `, for ${BECAUSE[town.why]}` : ''}. Nobody chose the spot for them.`);
   } else add('h3', kind === 'sea' ? 'The sea' : `${CALLED[kind]}, ${tens(up)} m up`);
   const led = g.over[i] < 5 && g.by[i] > 0.02,
-    // the highest ground the wind has come over in the last 9 km
+    // the highest ground the wind has come over in the last stretch: 9 km on the smallest land, more on a wider one
     a = (g.dials.wind * Math.PI) / 180;
   let ridge = 0;
-  for (let k = 2; k < 90; k++) {
+  for (let k = 2; k < 90 * Math.min(2, Math.sqrt((g.n * g.size) / 25000)); k++) {
     const x = Math.round((i % g.n) + Math.sin(a) * k),
       y = Math.round(((i / g.n) | 0) - Math.cos(a) * k);
     if (x < 0 || y < 0 || x >= g.n || y >= g.n) break;
@@ -305,8 +308,10 @@ function why() {
     faces = !behind && mm > 1300 && up > 150 ? ' The wind has to climb here, and lets its rain fall.' : '';
   add('p', {
     sea: `${tens(g.sea - g.h[i])} m deep. ${g.sea > 2 ? `It rose ${Math.round(g.sea)} m when the last ice melted, and filled the lowest valleys.` : 'This side of the land lies lowest.'}`,
-    lake: `Water gathers in a hollow${g.ice[i] > 30 ? ' that ice dug out' : ''}, and more runs in than the sun takes.`,
-    salt: 'A lake stood here. The sun takes more than runs in, so only its salt is left.',
+    lake: !pond ? '' : pond.runs
+      ? `Water fills a hollow${g.ice[i] > 30 ? ' that ice dug out' : g.late[i] < -2e-4 ? ' where the ground has been sinking' : ''} until it runs over the lowest edge, ${tens(pond.high - g.sea)} m up. It covers ${area(pond)} and is ${tens(g.flat[i] - g.h[i])} m deep here.`
+      : `A salt lake of ${area(pond)}. Rivers run in and none runs out: it spreads until the sun takes as much as comes in, and never reaches its lowest edge.`,
+    salt: 'Water ran in here and found no way out. The sun took it, and left its salt.',
     snow: `The mean of a year is ${g.cold[i].toFixed(0)} °C, and ${rain} fall. It never all melts.`,
     rock: 'Too steep for soil to stay.',
     heath: `The mean of a year is ${g.cold[i].toFixed(0)} °C. No tree gets through that.`,
@@ -340,10 +345,16 @@ function tell() {
       return d;
     }),
   );
+  const wet = g.lakes.map(l => [l.all.filter(c => g.pool[c] === 1 || g.pool[c] === 3).length, l]).filter(l => l[0] * (g.size / 1000) ** 2 >= 0.5).sort((a, b) => b[0] - a[0]), // prettier-ignore
+    salt = wet.filter(l => !l[1].runs).length,
+    most = g.q.reduce((a, b) => Math.max(a, b)),
+    wide = Math.round(3.4 * Math.sqrt(9 * most));
+  $('water').textContent = `${wet.length ? `${wet.length} ${wet.length === 1 ? 'lake' : 'lakes'} of half a square kilometre or more${salt ? `, ${salt} of them salt and without a way out` : ''}. The largest covers ${area(wet[0][1])}.` : 'No large lake.'} The greatest river is about ${wide} m wide when full. On foot it takes some ${Math.round(set.km / 7.5)} hours to cross this land.`;
   const l = lived?.list ?? [],
     all = l.reduce((a, p) => a + p.n, 0),
     towns = l.filter(p => !p.small);
-  $('folk').textContent = !set.people ? 'Shares of the dry land. Nobody lives here yet.'
+  $('folk').textContent = !peopled() ? 'Shares of the dry land. Its squares are too large to say where people could live.'
+    : !set.people ? 'Shares of the dry land. Nobody lives here yet.'
     : !lived ? 'Shares of the dry land.'
     : !all ? 'Shares of the dry land. People came, and nobody could stay.'
     : `Shares of the dry land. After ${lived.y} years ${all.toLocaleString('en-GB')} people live here, in ${towns.length} ${towns.length === 1 ? 'place' : 'places'} and ${l.length - towns.length} farms and huts.${towns[0] ? ` The largest is ${towns[0].name}, with ${towns[0].n}.` : ''}`; // prettier-ignore
@@ -355,6 +366,7 @@ const WORD = {
   warm: v => `${v} °C`,
   high: v => (v < 0.05 ? 'none' : v < 0.45 ? 'low' : v < 0.85 ? 'middling' : v < 1.1 ? 'high' : 'very high'),
   sea: v => `${Math.round(v * 100)}%`,
+  lively: v => (v < 0.05 ? 'at rest' : v < 0.35 ? 'a little' : v < 0.7 ? 'some' : 'much'),
   'wind-d': v => FROM[Math.round(v / 45) % 8],
 };
 const key = id => (id === 'wind-d' ? 'wind' : id);
@@ -365,6 +377,8 @@ function dials() {
   }
   $('seed').value = set.seed;
   $('lie').value = set.lie;
+  $('km').value = set.km;
+  $('people').disabled = !peopled();
   $('people').checked = set.people;
   $('from').textContent = `Wind from the ${WORD['wind-d'](set.wind)}`;
   $('arrow').setAttribute('transform', `rotate(${set.wind} 12 12)`);
@@ -389,18 +403,19 @@ for (const id of RANGE) {
   $(id).oninput = () => ($(id + '-o').textContent = WORD[id](+$(id).value));
   $(id).onchange = () => change({ [key(id)]: +$(id).value });
 }
+$('km').onchange = () => ((eye.k = 1), (eye.x = eye.y = 0), change({ km: +$('km').value }));
 $('lie').onchange = () => change({ lie: $('lie').value });
 $('people').onchange = () => change({ people: $('people').checked });
 $('seed').onchange = () => change({ seed: Math.max(1, Math.min(999999, Math.floor(+$('seed').value) || 1)) });
 const dice = (a, b, s = 1) => +(a + Math.floor((Math.random() * (b - a)) / s + 0.5) * s).toFixed(2);
 $('another').onclick = () => change({ seed: dice(1, 9999) });
-$('any').onclick = () => change({ seed: dice(1, 9999), rain: dice(0.1, 0.96, 0.02), warm: dice(4, 26, 0.5), high: dice(0.2, 1.2, 0.05), sea: dice(0.05, 0.5, 0.01), wind: dice(0, 315, 45), lie: 'seed' }); // prettier-ignore
+$('any').onclick = () => change({ seed: dice(1, 9999), rain: dice(0.1, 0.96, 0.02), warm: dice(4, 26, 0.5), high: dice(0.2, 1.2, 0.05), sea: dice(0.05, 0.5, 0.01), lively: dice(0, 1, 0.05), wind: dice(0, 315, 45), lie: 'seed' }); // prettier-ignore
 $('layers').onclick = e => {
   const l = e.target.dataset?.l;
   if (!l || !g?.cover) return;
   layer = l;
   for (const b of $('layers').children) b.setAttribute('aria-pressed', b.dataset.l === l);
-  colour(4);
+  colour(g.n > 700 ? 2 : g.n > 300 ? 3 : 4);
   draw();
 };
 new ResizeObserver(draw).observe(cv);

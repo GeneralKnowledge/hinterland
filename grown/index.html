@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>A land from rules</title>
-<meta name="claude:search" content="A map of an invented land, 25 km across, that makes itself from a number and a few sliders. Set the rain, warmth, wind, mountains and sea, and watch rock rise, rain carve rivers, forest and desert follow, and people settle. Tap anywhere to ask why it is like that. A procedural terrain, climate and biome simulator.">
+<meta name="claude:search" content="A map of an invented land, 25 to 300 km across, that makes itself from a number and a few sliders. Set the rain, warmth, wind, mountains and sea, and watch rock rise, rain carve rivers, lakes fill and spill, forest and desert follow, and people settle. Tap anywhere to ask why it is like that. A procedural terrain, climate and biome simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <script type="importmap">{"imports":{"base/":"../base/","weir/":"../weir/","history/":"../history/","grown/":"./"}}</script>
@@ -15,7 +15,7 @@ h2{font:800 25px/1.15 Overpass,system-ui,sans-serif;margin:0 0 12px;text-wrap:ba
 h3{font:800 18px/1.25 Overpass,system-ui,sans-serif;margin:0 0 4px}
 p{margin:0 0 10px;max-width:66ch}
 main{display:grid;grid-template-columns:minmax(0,1fr);background:var(--sea)}
-#top{background:var(--sea);position:sticky;top:0;z-index:1}
+#wind,#now{z-index:1}#top{background:var(--sea);position:sticky;top:0;z-index:1}
 figure{margin:0}
 #map{position:relative;width:min(100vw,55svh);margin:0 auto;aspect-ratio:1}
 canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
@@ -56,10 +56,11 @@ dl{margin:0}dt{font-weight:800}dd{margin:0 0 12px;max-width:62ch}
 <div id="wind"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="arrow"><path d="M12 3v18M6 15l6 6 6-6"/></g></svg><span id="from">Wind from the west</span></div></div></figure>
 <aside>
 <h1>A land from rules</h1>
-<p>You set the dials. Height, wind and rain do the rest: nobody places a forest, a desert, a river or a town.</p>
+<p>You set the dials. Height, wind and rain do the rest: nobody places a forest, a desert, a lake, a river or a town.</p>
 <div id="why" aria-live="polite"><h3>Why is it like that here?</h3><p>Tap anywhere on the map.</p></div>
 <div class="row" id="presets" role="group" aria-label="Setups"></div>
 <div class="row"><button class="go" id="another">Another seed</button><input type="number" id="seed" inputmode="numeric" min="1" max="999999" aria-label="Seed" style="width:112px"><button id="any">Surprise me</button></div>
+<label class="pick" for="km">How wide the land is<select id="km"><option value="25">25 km, the first test</option><option value="60">60 km</option><option value="150">150 km, slow to make</option><option value="300">300 km, without people</option></select></label>
 <label class="dial" for="rain">Rain in the wind <output id="rain-o"></output><input type="range" id="rain" min="0" max="1" step="0.02"></label>
 <label class="dial" for="warm">Warmth at the coast <output id="warm-o"></output><input type="range" id="warm" min="-2" max="29" step="0.5"></label>
 <label class="dial" for="high">Mountains <output id="high-o"></output><input type="range" id="high" min="0" max="1.3" step="0.05"></label>
@@ -67,17 +68,19 @@ dl{margin:0}dt{font-weight:800}dd{margin:0 0 12px;max-width:62ch}
 <label class="dial" for="sea">Sea <output id="sea-o"></output><input type="range" id="sea" min="0" max="0.85" step="0.01"></label>
 <label class="dial" for="wind-d">Wind from <output id="wind-d-o"></output><input type="range" id="wind-d" min="0" max="315" step="45"></label>
 </div>
+<label class="dial" for="lively">Sinking and rising ground <output id="lively-o"></output><input type="range" id="lively" min="0" max="1" step="0.05"></label>
 <label class="pick" for="lie">Where the rock is pushed up<select id="lie"><option value="today">Two ranges in the north, as today</option><option value="across">One range from west to east</option><option value="coast">Along the west coast</option><option value="ring">Around a basin</option><option value="seed">Wherever the seed says</option></select></label>
 <label class="check" for="people"><input type="checkbox" id="people">Let people settle for 150 years</label>
 <h3>What came of it</h3>
 <div id="shares"></div>
+<p id="water"></p>
 <p id="folk" style="color:var(--soft)"></p>
 <div class="row" id="layers" role="group" aria-label="What the map shows"><button data-l="land" aria-pressed="true">Land</button><button data-l="rain" aria-pressed="false">Rain</button><button data-l="height" aria-pressed="false">Height</button></div>
 </aside></main>
 <section class="band" style="background:var(--sea)"><div>
 <h2>Today’s layout comes out by itself</h2>
 <p>Forest in the west, mountains in the north, desert in the east. In the game that is written down by hand. Here it is a rain shadow: the wind from the west drops its rain on the mountains and arrives dry on the other side.</p>
-<div class="pair"><figure><img src="today.jpg" alt="Hinterland today from above: forest on the left, a short strip of mountains in the middle, sand on the right with a nearly straight border" width="512" height="512"><figcaption>Hinterland today, 25.6 km around the start. The borders are lines in the code.</figcaption></figure><figure><img src="grown.jpg" alt="A land grown by the rules with the setup Like today: forest in the west, ranges in the north, desert behind them in the east, rivers down to a sea in the south" width="750" height="750"><figcaption>Grown by the rules, setup “Like today”, seed 5.</figcaption></figure></div>
+<div class="pair"><figure><img src="today.jpg" alt="Hinterland today from above: forest on the left, a short strip of mountains in the middle, sand on the right with a nearly straight border" width="512" height="512"><figcaption>Hinterland today, 25.6 km around the start. The borders are lines in the code.</figcaption></figure><figure><img src="grown.jpg" alt="A land grown by the rules with the setup Like today: forest in the west, ranges in the north, desert behind them in the east, lakes, and a sea in the south" width="750" height="750"><figcaption>Grown by the rules, 60 km across, setup “Like today”, seed 5.</figcaption></figure></div>
 </div></section>
 <section class="band"><div class="cols">
 <div><h2>Rules: the same in every land</h2><dl>
@@ -85,18 +88,21 @@ dl{margin:0}dt{font-weight:800}dd{margin:0 0 12px;max-width:62ch}
 <dt>Air that rises gets colder and loses its rain</dt><dd>So the side of a mountain that faces the wind is wet, and the land behind it is dry.</dd>
 <dt>Rain against drying decides what grows</dt><dd>Below a fifth of what the warmth could dry out: desert. Above about two thirds: closed forest. Between them steppe and grassland. Too cold for trees higher up.</dd>
 <dt>Ground water helps</dt><dd>Low ground beside a river stays green in dry land. Flat, wet ground turns to marsh.</dd>
-<dt>Ice digs lakes</dt><dd>In an ice age ten degrees colder, glaciers hollow out valleys. A lake that loses more to the sun than runs in becomes a salt flat.</dd>
+<dt>Water fills every hollow</dt><dd>It rises until it runs over the lowest edge. The river that leaves cuts that edge down, so in time it drains its own lake.</dd>
+<dt>New hollows keep coming</dt><dd>Ground sinks along cracks and swells across rivers, and ice digs out valleys in an ice age ten degrees colder. Where that goes faster than rivers cut and mud settles, a lake stays.</dd>
+<dt>The sun drinks too</dt><dd>In dry land a lake may lose as much as runs in before it is full. It then has no river out and turns salt, or dries to a salt flat.</dd>
 <dt>People go where they can live</dt><dd>Families look for soil, water, fish, game, wood, ore and trade. Roads are the ways they walk most.</dd>
 </dl></div>
 <div><h2>Dials: what you or the seed decide</h2><dl>
 <dt>The seed</dt><dd>Where bays, hard rock, small hills and good soil lie, and which families come. The same seed and dials give the same land.</dd>
-<dt>Rain, warmth, wind, mountains, sea</dt><dd>“All forest” and “All sand” are only positions of these. No rule is switched off for them.</dd>
-<dt>Where the rock is pushed up</dt><dd>The one thing given by hand in “Like today”: two ranges with a valley between them. “Wherever the seed says” leaves that to the seed too.</dd>
+<dt>Rain, warmth, wind, mountains, sea, sinking ground</dt><dd>“All forest” and “All sand” are only positions of these. No rule is switched off for them.</dd>
+<dt>Where the rock is pushed up</dt><dd>The one thing given by hand in “Like today”: two ranges with a valley between them. “Wherever the seed says” leaves that to the seed too. On wider lands the seed adds smaller ranges.</dd>
 </dl>
 <h2 style="margin-top:30px">Where it isn’t true to life</h2><dl>
-<dt>Small and squeezed</dt><dd>Forest and desert 10 km apart are rare, but real: on Kauai in Hawaii the summit gets nearly 9 m of rain a year and the west coast about half a metre.</dd>
+<dt>Small and squeezed</dt><dd>On the smallest land forest and desert are 10 km apart. That is rare, but real: on Kauai in Hawaii the summit gets nearly 9 m of rain a year and the west coast about half a metre.</dd>
 <dt>Chosen, not measured</dt><dd>How strongly rock rises, how fast it is cut, and how quickly air dries out were set by eye until lands looked right.</dd>
-<dt>Left out</dt><dd>Seasons, river beds that wander, moving dunes, waves on the coast and caves. Squares are 100 m, so nothing smaller shows.</dd>
+<dt>People on 150 km</dt><dd>They reckon with squares of 100 m, so distances there count for less than they should. After 150 years most of so large a land is still empty.</dd>
+<dt>Left out</dt><dd>Seasons, river beds that wander, moving dunes, waves on the coast and caves. Squares are 100 m on lands of 25 and 60 km, 150 m on 150 km and 300 m on 300 km, so nothing smaller shows.</dd>
 </dl></div></div></section>
 <script type="module" src="./js/app.js"></script>
 </body></html>

@@ -31,9 +31,12 @@ await Promise.all([
     await p.click('[data-p=sand]');
     await ready();
     await p.screenshot({ path: out + '/sand.png' });
+    await p.evaluate(() => { delete document.querySelector('#view').dataset.ready; window.grown.change({ rain: 0.54, warm: 18, high: 1, lie: 'today', km: 300 }); }); // prettier-ignore
+    await ready();
+    await p.screenshot({ path: out + '/300.png' });
   }),
   one('phone', { viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, async p => {
-    const at = await p.evaluate(() => { const g = window.grown, t = g.lived.list[1].at, b = document.querySelector('#view').getBoundingClientRect(); return [b.left + (t % 250 + 0.5) / 250 * b.width, b.top + (((t / 250) | 0) + 0.5) / 250 * b.height]; }); // prettier-ignore
+    const at = await p.evaluate(() => { const g = window.grown, t = g.lived.list[1].at, n = g.land.n, b = document.querySelector('#view').getBoundingClientRect(); return [b.left + (t % n + 0.5) / n * b.width, b.top + (((t / n) | 0) + 0.5) / n * b.height]; }); // prettier-ignore
     await p.touchscreen.tap(...at);
     await p.waitForTimeout(300);
     console.log('phone, a tap says:', (await p.textContent('#why')).slice(0, 160));

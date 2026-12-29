@@ -12,11 +12,11 @@ const { min, max, round } = Math,
   neat = (a, k, top) => Float32Array.from(a, v => min(top, round(v * k) / k));
 
 export function forYears(g) {
-  const { n, sea, pool, cover, q, to, mm, moist, trees, soil, steep, seed } = g,
+  const { n, sea, ocean, pool, cover, q, to, mm, moist, trees, soil, steep, seed } = g,
     N = n * n,
     s = seed * 7,
     h = Float32Array.from(g.h, v => v - sea),
-    kind = Uint8Array.from(h, (v, i) => (v <= 0 ? SEA : pool[i] === 1 ? LAKE : q[i] > 0.15 ? RIVER : q[i] > 0.015 ? STREAM : LAND)),
+    kind = Uint8Array.from(h, (v, i) => (ocean[i] || pool[i] === 3 ? SEA : pool[i] === 1 ? LAKE : q[i] > 0.15 ? RIVER : q[i] > 0.015 ? STREAM : LAND)),
     flow = Float32Array.from(q, v => v * 3500), // it counts squares that rain falls on
     rain = neat(moist.map((m, i) => clamp(min(m, mm[i] / 700) * 0.8, 0.03, 1.3)), 190, 1.3),
     ford = neat(q.map((v, i) => (kind[i] === RIVER ? clamp(4 - 6 * noise((i % n) / 3.1, i / n / 3.1, s + 30) + 2 * v, 1.2, 9) : 0)), 25, 9),

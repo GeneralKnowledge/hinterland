@@ -13,7 +13,7 @@ export { TINT };
 
 // before settle(): bare rock and earth, as it still is while the rain is at work
 export function paint(g, S = 3, into = null, layer = 'land') {
-  const { n, h, sea, size, cover, trees, brim, seed, mm, dials } = g,
+  const { n, h, sea, size, cover, trees, flat, ocean, seed, mm, dials } = g,
     W = n * S,
     D = into ?? new Uint8ClampedArray(W * W * 4),
     a = (dials.wind * Math.PI) / 180,
@@ -36,7 +36,8 @@ export function paint(g, S = 3, into = null, layer = 'land') {
         at = A => (A[q] * (1 - u) + A[q + 1] * u) * (1 - v) + (A[q + n] * (1 - u) + A[q + n + 1] * u) * v,
         H = at(h) - sea;
       let R, G, B;
-      if (H <= 0) {
+      const here = min(n - 1, Math.round(fy)) * n + min(n - 1, Math.round(fx));
+      if (H <= 0 && ocean[here]) {
         const d = min(1, -H / 70);
         R = 96 - 58 * d;
         G = 160 - 62 * d;
@@ -58,7 +59,7 @@ export function paint(g, S = 3, into = null, layer = 'land') {
         } else if (!done) {
           const t = min(1, H / 700);
           c = [186 - 30 * t, 170 - 24 * t, 138 - 4 * t];
-          if (at(brim) > at(h) + 1.5) c = [96, 146, 160];
+          if (flat[here] > h[here] + 1.5) c = [96, 146, 160];
         } else {
           // the edge between two kinds is never a row of squares
           const e = 0.9,
@@ -98,13 +99,15 @@ export function paint(g, S = 3, into = null, layer = 'land') {
   return D;
 }
 // Where the rivers run, as lines that round their corners: [{ q, line: [[x, y] ...] }], thin ones first; x and y in squares.
-export function rivers(g, least = 0.03) {
-  const { n, order, count, to, q, h, sea, pool } = g,
+export const LEAST = g => 0.03 * ((g.n * g.size) / 25000) ** 1.5;
+export function rivers(g, least = LEAST(g)) {
+  const { n, order, count, to, q, ocean, pool } = g,
     into = new Uint8Array(n * n),
     done = new Uint8Array(n * n),
-    on = i => i >= 0 && q[i] >= least && h[i] > sea,
+    on = i => i >= 0 && q[i] >= least && !ocean[i],
     px = i => (i % n) + 0.5 + 0.55 * (hash(i, 1, 9) - 0.5),
     py = i => ((i / n) | 0) + 0.5 + 0.55 * (hash(i, 2, 9) - 0.5),
+    wet = i => pool && (pool[i] === 1 || pool[i] === 3),
     l = [];
   for (let a = 0; a < count; a++) if (on(order[a]) && to[order[a]] >= 0) into[to[order[a]]] = 1;
   for (let a = count - 1; a >= 0; a--) {
@@ -119,13 +122,13 @@ export function rivers(g, least = 0.03) {
       part.push([px(r), py(r)]);
       // a new line where it has grown by half, or a lake begins or ends
       if (q[r] > 1.5 * size || pool?.[r] !== pool?.[i]) {
-        if (pool?.[i] !== 1) l.push({ q: size, line: part });
+        if (!wet(i)) l.push({ q: size, line: part });
         part = [part.at(-2), part.at(-1)];
         size = q[r];
       }
       i = r;
     }
-    if (part.length > 1 && !(pool && pool[i] === 1)) l.push({ q: size, line: part });
+    if (part.length > 1 && !wet(i)) l.push({ q: size, line: part });
   }
   return l.sort((a, b) => a.q - b.q);
 }

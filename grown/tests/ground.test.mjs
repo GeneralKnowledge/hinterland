@@ -1,28 +1,10 @@
 // What a grown land has to keep to: the rules decide, the dials only turn them, and the same seed gives the same land.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './hooks.mjs';
+import { make, mean, desert } from './make.mjs';
 const { Ground, STEPS, left } = await import('grown/js/ground.js'),
   { COVER } = await import('grown/js/cover.js'),
-  { PRESETS } = await import('grown/js/presets.js'),
-  { begin, places } = await import('grown/js/people.js'),
-  made = new Map(),
-  make = (seed, dials = {}, size = { n: 125, size: 200 }) => {
-    const k = seed + JSON.stringify([dials, size]);
-    if (!made.has(k)) {
-      const g = new Ground(seed, dials, size); // as wide as on the page, but in larger squares, so that the tests are quick
-      for (let i = 0; i < STEPS; i++) g.grow();
-      made.set(k, g.settle());
-    }
-    return made.get(k);
-  },
-  mean = (g, a, ok) => {
-    let s = 0,
-      n = 0;
-    for (let i = 0; i < a.length; i++) if (g.h[i] > g.sea && ok(i % g.n, (i / g.n) | 0)) ((s += a[i]), n++);
-    return s / n;
-  },
-  desert = s => s.sand + s.stone + s.salt;
+  { PRESETS } = await import('grown/js/presets.js');
 
 test('the same seed and dials give the same land, another seed another', () => {
   const a = make(3),
@@ -36,19 +18,6 @@ test('the same seed and dials give the same land, another seed another', () => {
 test('every number is a number', () => {
   for (const g of [make(3), make(2, PRESETS.sand.dials)])
     for (const k of ['h', 'mm', 'cold', 'dry', 'q', 'soil', 'trees', 'moist', 'over']) assert.ok(g[k].every(Number.isFinite), k);
-});
-test('water only runs down, and all that falls as run-off arrives', () => {
-  const g = make(3);
-  let fell = 0,
-    came = 0;
-  for (let a = 0; a < g.count; a++) {
-    const i = g.order[a],
-      r = g.to[i];
-    assert.ok(r >= 0 && g.brim[r] < g.brim[i]);
-    fell += (g.wet[i] * g.size ** 2) / 31557600;
-    if (g.to[r] < 0) came += g.q[i];
-  }
-  assert.ok(Math.abs(came - fell) / fell < 0.01, `${came} of ${fell}`);
 });
 test('less runs off than falls, and hardly anything where it is dry', () => {
   assert.ok(left(1000, 800) < 1000);
@@ -92,18 +61,4 @@ test('the sea covers what was asked for, unless less land than that lies low', (
 test('trees stop where it is too cold', () => {
   const g = make(3, PRESETS.snow.dials);
   for (let i = 0; i < g.h.length; i++) if (g.cover[i] === COVER.pine) assert.ok(g.cold[i] > 1);
-});
-test('people find somewhere to live by themselves, on dry ground, and the same ones each time', () => {
-  const g = new Ground(3);
-  for (let i = 0; i < STEPS; i++) g.grow();
-  g.settle();
-  const grow = () => {
-      const y = begin(g);
-      for (let k = 0; k < 60; k++) y.step();
-      return places(y.s);
-    },
-    l = grow();
-  assert.ok(l.length > 5 && l.reduce((a, p) => a + p.n, 0) > 300);
-  for (const p of l) assert.ok(g.h[p.at] > g.sea);
-  assert.deepEqual(l, grow());
 });

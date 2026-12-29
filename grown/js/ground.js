@@ -17,7 +17,10 @@ const YEAR = 31557600,
 // ------------------------------------------------------------------ what one sets
 // rain: 0 to 1, how much water the wind carries. warm: degrees at the coast, the mean of a year. wind: where it comes from, in degrees, 270 is
 // west. high: how hard the rock is pushed up. sea: how much of the map lies under water. lie: along which lines it is pushed up.
-export const DIALS = { rain: 0.54, warm: 18, wind: 270, high: 1, sea: 0.12, lie: 'today' };
+// lively: how much the ground still sinks and swells, which is what makes most large lakes.
+export const DIALS = { rain: 0.54, warm: 18, wind: 270, high: 1, sea: 0.12, lively: 0.5, lie: 'today' };
+// How wide a land can be, in km: how many squares, and how large each is.
+export const SIZES = { 25: { n: 250, size: 100 }, 60: { n: 600, size: 100 }, 150: { n: 1000, size: 150 }, 300: { n: 1000, size: 300 } };
 // Each line: from, to (-1 to 1 across the map, v to the south), how high at either end, how wide. slope: which way the whole land leans to the sea.
 const LIES = {
   // two ranges with a valley between them that opens to the south, and the eastern one goes on, lower
@@ -51,8 +54,14 @@ export class Ground extends Land {
     this.cold = new Float32Array(N); // degrees, the mean of a year
     this.dry = new Float32Array(N); // what the warmth could dry out in a year, mm
     this.ice = new Float32Array(N); // how thick the ice lay in the last ice age
+    this.flat = new Float32Array(N); // the height of the water where there is any, else of the ground
+    this.late = new Float32Array(N); // how fast it sinks or swells of late, metres a year
+    this.main = new Uint8Array(N); // where the sea was from the start
+    this.ocean = new Uint8Array(N); // where it is now. Ground below the sea's height with hills round it is a lake, or dry
+    this.lakes = [];
     this.#shape();
     this.ready = true;
+    this.route();
     this.weather();
     this.route();
   }
@@ -61,7 +70,18 @@ export class Ground extends Land {
     const { n, h, up, hard, seed, dials } = this,
       s = seed * 7,
       { slope, lines } = LIES[dials.lie](seed),
+      w = (n * this.size) / 25000, // how many times as wide as the first of these lands
       raw = new Float32Array(n * n);
+    // a wider land has room for more, smaller ranges between the great ones
+    for (let k = 0; k < min(9, Math.round(1.3 * (w - 1))); k++) {
+      const q = 6.283 * hash(s, k, 40),
+        x = 1.7 * (hash(s, k, 41) - 0.5),
+        z = 1.7 * (hash(s, k, 42) - 0.5),
+        l = 0.08 + 0.2 * hash(s, k, 43);
+      lines.push([x - l * cos(q), z - l * sin(q), x + l * cos(q), z + l * sin(q), 0.2 + 0.4 * hash(s, k, 44), 0.2 + 0.5 * hash(s, k, 45), 0.03 + 0.04 * hash(s, k, 46)]);
+    }
+    const fine = 0.12 * min(1, (w - 1) / 3), // and more bays and hills
+      more = 3 * sqrt(w);
     for (let j = 0, i = 0; j < n; j++)
       for (let k = 0; k < n; k++, i++) {
         const x = (k / n) * 2 - 1,
@@ -82,7 +102,7 @@ export class Ground extends Land {
         }
         const lean = slope ? -(x * slope[0] + y * slope[1]) : 0.75 - 1.5 * hypot(x, y);
         push *= 0.86 + 0.4 * b + 0.3 * c; // and no range is of one height
-        raw[i] = lean + 0.34 * a + 0.17 * b + 0.05 * c + 0.9 * push;
+        raw[i] = lean + 0.34 * a + 0.17 * b + 0.05 * c + 0.9 * push + (fine ? fine * (noise(X * more, Y * more + 8, s + 14) + 0.5 * noise(X * more * 2.3 + 4, Y * more * 2.3, s + 15) + 0.3 * noise(x * more * 6, y * more * 6 + 2, s + 11)) : 0);
         up[i] = max(0, push);
         // beds of harder and softer rock, tilted
         hard[i] = 6e-6 * (1 + 0.45 * sin((x * 9 + y * 5 + 1.6 * b) * 2.2) + 0.35 * (hash(j, k, s + 5) - 0.5));
@@ -90,32 +110,101 @@ export class Ground extends Land {
     const level = Float32Array.from(raw).sort()[Math.floor(n * n * clamp(dials.sea, 0, 0.95))] - (dials.sea ? 0 : 0.1);
     for (let i = 0; i < n * n; i++) {
       const in_ = raw[i] - level,
-        x = i % n,
-        y = (i / n) | 0,
+        x = ((i % n) * this.size) / 100,
+        y = (((i / n) | 0) * this.size) / 100,
         b = noise((0.8 * x + 0.6 * y) / 27, (0.8 * y - 0.6 * x) / 27, s + 2) + 0.5 * noise(x / 9, y / 9, s + 10);
       h[i] = in_ > 0 ? 4 + 55 * smooth(0, 1.6, in_) + 500 * dials.high * up[i] * (0.8 + 0.5 * noise(x / 6, y / 6, s + 9)) + 9 * hash(x, y, s) : max(-120, in_ * 190 - 5);
       up[i] = in_ > 0 ? 1e-3 * ((0.014 + 0.02 * smooth(0, 0.8, in_) * (1 + b)) * (0.25 + 0.75 * min(1, dials.high)) + PUSH * dials.high * up[i]) : 0;
     }
     this.start = h.slice();
+    for (let i = 0; i < n * n; i++) this.main[i] = h[i] <= 0 ? 1 : 0;
+    this.#stir(s, w);
+  }
+  // The ground is never quite at rest. Along a few lines it is pulled apart and a long floor sinks between shoulders that rise, and all of it
+  // swells and sags a little. A strong river cuts through what rises across its way; a weak one is held up, and there is a lake.
+  #stir(s, w) {
+    const { n, late, main, dials } = this,
+      cracks = Array.from({ length: Math.round(dials.lively * 2 * min(9, w ** 0.75)) }, (_, k) => {
+        const q = 6.283 * hash(s, k, 50),
+          l = (0.1 + 0.16 * hash(s, k, 51)) / w ** 0.25;
+        return [1.5 * (hash(s, k, 52) - 0.5), 1.5 * (hash(s, k, 53) - 0.5), cos(q), sin(q), l, l * (0.16 + 0.14 * hash(s, k, 54)), 0.35 + 0.65 * hash(s, k, 55)];
+      }),
+      f = 1.7 * w ** 0.4;
+    for (let j = 0, i = 0; j < n; j++)
+      for (let k = 0; k < n; k++, i++) {
+        if (main[i]) continue;
+        const x = (k / n) * 2 - 1,
+          y = (j / n) * 2 - 1,
+          bend = 0.4 * noise(x * 5 * sqrt(w), y * 5 * sqrt(w), s + 17) + 0.25 * noise(x * 13 * sqrt(w), y * 13 * sqrt(w), s + 19);
+        let v = SWELL * noise(x * f * 0.8 + y * f * 0.6 + 3, y * f * 0.8 - x * f * 0.6, s + 16);
+        for (const [cx, cy, a, b, l, wide, much] of cracks) {
+          const u = ((x - cx) * a + (y - cy) * b) / l,
+            c = (((y - cy) * a - (x - cx) * b) / wide + bend) / sqrt(max(0.15, 1 - 0.7 * u * u)), // narrow towards its ends
+            end = smooth(1.2, 0.4, abs(u + 0.6 * bend));
+          if (end) v += much * end * SINK * (0.35 * exp(-(((abs(c) - 1.7) / 0.6) ** 2)) - exp(-((c / 0.9) ** 4)));
+        }
+        late[i] = 1e-3 * v * min(1, dials.lively * 2);
+      }
+  }
+  // The same land in squares half as wide, to go on with: the great valleys are there already, the rain finds the small ones.
+  finer() {
+    const { n, h, seed, dials, size, step } = this,
+      o = new Ground(seed, dials, { n: n * 2, size: size / 2 }),
+      m = n * 2;
+    for (let j = 0, i = 0; j < m; j++)
+      for (let k = 0; k < m; k++, i++) {
+        const x = clamp(k / 2 - 0.25, 0, n - 1.001),
+          y = clamp(j / 2 - 0.25, 0, n - 1.001),
+          a = x | 0,
+          b = y | 0,
+          u = x - a,
+          v = y - b,
+          q = b * n + a,
+          z = (h[q] * (1 - u) + h[q + 1] * u) * (1 - v) + (h[q + n] * (1 - u) + h[q + n + 1] * u) * v;
+        o.h[i] = z + (z > 0 ? 0.02 * o.size * hash(k, j, seed + 18) : 0);
+        o.main[i] = this.main[(j >> 1) * n + (k >> 1)];
+      }
+    o.step = step;
+    o.route();
+    o.weather();
+    o.route();
+    return o;
   }
   // ---------------------------------------------------------------- the weather
   // Air holds less water the higher it has to climb. What it cannot hold falls, so behind a range it comes down dry; over the sea it drinks again.
   weather() {
-    const { n, h, sea, mm, cold, dry, dials } = this,
+    const { n, h, sea, mm, cold, dry, dials, size, ocean } = this,
       N = n * n,
-      even = soft(h, n, 3, (v, i) => max(sea, h[i]));
-    mm.fill(0);
-    // most days it blows from where it is set to, on others from a little to either side
-    for (const [turn, share] of [[-28, 0.25], [0, 0.5], [28, 0.25]]) this.#blow(dials.wind + turn, share, even); // prettier-ignore
-    const fall = soft(mm, n, 4);
+      // clouds are large: on a wide land four squares by four are one to them
+      c = n > 400 ? 4 : 1,
+      m = n / c,
+      air = { n: m, size: size * c, h: new Float32Array(m * m), wet: new Float32Array(m * m), mm: new Float32Array(m * m) };
     for (let i = 0; i < N; i++) {
-      mm[i] = fall[i];
+      const k = (((i / n) | 0) / c | 0) * m + (((i % n) / c) | 0); // prettier-ignore
+      air.h[k] += max(sea, h[i]) / (c * c);
+      air.wet[k] += ocean[i] / (c * c); // lakes are too small to fill the air again
+    }
+    air.even = soft(air.h, m, c > 1 ? 1 : 3);
+    // most days it blows from where it is set to, on others from a little to either side
+    const turns = n * size > 30000 ? [[-45, 0.07], [-32, 0.12], [-21, 0.14], [-10, 0.16], [0, 0.17], [10, 0.14], [21, 0.1], [32, 0.06], [45, 0.04]] : [[-28, 0.25], [0, 0.5], [28, 0.25]]; // prettier-ignore
+    for (const [turn, share] of turns) this.#blow(dials.wind + turn, share, air);
+    const fall = soft(air.mm, m, c > 1 ? 2 : 4);
+    for (let i = 0; i < N; i++) {
+      if (c === 1) mm[i] = fall[i];
+      else {
+        const x = clamp(((i % n) + 0.5) / c - 0.5, 0, m - 1.001),
+          y = clamp((((i / n) | 0) + 0.5) / c - 0.5, 0, m - 1.001),
+          u = x % 1,
+          v = y % 1,
+          k = (y | 0) * m + (x | 0);
+        mm[i] = (fall[k] * (1 - u) + fall[k + 1] * u) * (1 - v) + (fall[k + m] * (1 - u) + fall[k + m + 1] * u) * v;
+      }
       cold[i] = dials.warm - 0.0065 * max(0, h[i] - sea);
       dry[i] = 58.93 * clamp(cold[i], 0, 30);
     }
   }
-  #blow(from, share, even) {
-    const { n, mm, dials, sea, h, size } = this,
+  #blow(from, share, { n, size, even, wet: water, mm }) {
+    const { dials, sea } = this,
       lost = 1 - 0.78 ** (size / 100), // of what is too much, in one square
       a = (from * Math.PI) / 180,
       // the way it goes: from the west (270) to the east
@@ -151,7 +240,7 @@ export class Ground extends Land {
           rain += ((over * lost) / (size / 100)) * 130000 * carries;
           w -= over * lost;
         }
-        const wet = at(h, x, y) <= sea; // beyond the edge of the map the land, or the sea, goes on as it is at the edge
+        const wet = at(water, x, y) > 0.5; // beyond the edge of the map the land, or the sea, goes on as it is at the edge
         w += (START - w) * (wet ? 0.03 : 0.0007) * (size / 100);
         V[r] = w;
         falls[s * M + r] = rain;
@@ -174,18 +263,82 @@ export class Ground extends Land {
   }
   // Water finds its way as in carve.js, but only what the sun and the plants leave over runs off.
   route() {
+    if (!this.ready) return super.route();
+    const { n, h, sea, ocean, main, dirs, order, to, q, wet, mm, dry, size, brim, flat } = this,
+      N = n * n,
+      // the sea reaches as far as it can run in; ground lower than that behind hills keeps out of it
+      run = [],
+      low = [];
+    ocean.fill(0);
+    for (let i = 0; i < N; i++) if (h[i] <= sea && (main[i] || i < n || i >= N - n || i % n === 0 || i % n === n - 1)) ((ocean[i] = 1), run.push(i));
+    while (run.length) {
+      const i = run.pop();
+      for (const d of dirs) {
+        const o = i + d;
+        if (o >= 0 && o < N && !ocean[o] && h[o] <= sea && abs((o % n) - (i % n)) < 2) ((ocean[o] = 1), run.push(o));
+      }
+    }
+    for (let i = 0; i < N; i++) if (h[i] <= sea && !ocean[i]) (low.push(i, h[i]), (h[i] = sea + 0.01));
     super.route();
-    if (!this.ready) return;
-    const { order, count, to, q, wet, mm, dry, size } = this;
+    for (let k = 0; k < low.length; k += 2) h[low[k]] = low[k + 1];
+    const count = this.count;
+    this.#pools();
     q.fill(0);
     for (let a = 0; a < count; a++) {
       const i = order[a];
       wet[i] = left(mm[i], dry[i]) / 1000;
       q[i] = (wet[i] * size * size) / YEAR;
     }
+    flat.set(h);
+    // Every hollow fills until it runs over its lowest edge, or until its face is so wide that the sun takes all that runs in.
+    const { lakes, pool_: of } = this;
+    this.dried = 0;
     for (let a = count - 1; a >= 0; a--) {
-      const i = order[a];
+      const i = order[a],
+        l = lakes[of[i] - 1];
+      if (l && i !== l.mouth) {
+        q[of[to[i]] === of[i] ? to[i] : l.mouth] += q[i];
+        continue;
+      }
+      if (l) {
+        const at = l.all,
+          had = q[i] * YEAR;
+        let sun = 0,
+          k = 0;
+        for (; k < at.length; k++) {
+          sun += (max(0, dry[at[k]] * 1.1 - mm[at[k]]) / 1000) * size * size;
+          if (sun > had) break;
+        }
+        l.runs = k === at.length;
+        l.high = l.runs ? brim[i] : h[at[k]];
+        l.fed = q[i];
+        for (let e = 0; e < k; e++) flat[at[e]] = l.high;
+        q[i] = l.out = l.runs ? (had - sun) / YEAR : 0;
+        this.dried += l.fed - q[i];
+      }
       if (to[i] >= 0) q[to[i]] += q[i];
+    }
+  }
+  // The hollows: { all: their squares from the deepest up, mouth: where they run over }.
+  #pools() {
+    const { n, h, brim, order, count, dirs, ocean } = this,
+      of = (this.pool_ ??= new Uint32Array(n * n)).fill(0),
+      lakes = (this.lakes = []);
+    for (let a = 0; a < count; a++) {
+      const m = order[a]; // the lowest water of its hollow, so where it leaves
+      if (of[m] || brim[m] < h[m] + 0.5 || this.to[m] < 0) continue;
+      const all = [m],
+        id = lakes.length + 1;
+      of[m] = id;
+      for (let k = 0; k < all.length; k++)
+        for (const d of dirs) {
+          const o = all[k] + d;
+          if (o < 0 || o >= n * n || of[o] || ocean[o] || brim[o] < h[o] + 0.5 || this.to[o] < 0 || abs((o % n) - (all[k] % n)) > 1) continue;
+          of[o] = id;
+          all.push(o);
+        }
+      all.sort((x, y) => h[x] - h[y] || x - y);
+      lakes.push({ all, mouth: m });
     }
   }
   grow(years = STEP) {
@@ -196,9 +349,24 @@ export class Ground extends Land {
     const ease = CUT * (0.3 / max(0.01, run / this.count)) ** 0.3;
     this.rock ??= this.hard.slice();
     for (let i = 0; i < this.hard.length; i++) this.hard[i] = this.rock[i] * ease;
+    const { n, h, to, order, count, size, dials, up, late, brim, flat, lakes } = this,
+      N = n * n,
+      was = h.slice(),
+      stirs = this.step >= STEPS - LATE;
+    if (stirs) for (let i = 0; i < N; i++) up[i] += late[i];
     super.grow(years);
-    const { n, h, to, order, count, size, dials } = this,
-      N = n * n;
+    if (stirs) for (let i = 0; i < N; i++) up[i] -= late[i];
+    // carve.js lets every lake silt up alike. But it is the land above that fills it: a wide lake with little land behind it stays.
+    for (const l of lakes) {
+      const much = clamp((l.fed * YEAR) / (l.all.length * size * size) / 4, 0.12, 2) - 1;
+      for (const i of l.all) h[i] = min(max(h[i], brim[i]), h[i] + much * min(brim[i] - was[i], 1.2e-4 * years));
+    }
+    // And a river that comes to a lake cuts no deeper than its water.
+    for (let a = 0; a < count; a++) {
+      const i = order[a],
+        r = to[i];
+      if (r >= 0 && flat[r] > was[r] + 0.5 && flat[i] === was[i]) h[i] = max(h[i], min(was[i], flat[r]));
+    }
     // Nothing stands steeper than rubble lies: what does, comes down.
     for (let a = 0; a < count; a++) {
       const i = order[a],
@@ -221,11 +389,12 @@ export class Ground extends Land {
   // So a hollow is left where a valley opens, and fills with water. In a warm land there is no ice, and hardly a lake.
   #freeze() {
     const { n, order, count, to, mm, cold, ice, h, sea } = this;
+    const acre = (this.size / 100) ** 2;
     ice.fill(0);
     for (let a = count - 1; a >= 0; a--) {
       const i = order[a],
         t = cold[i] - 10;
-      ice[i] = max(0, ice[i] + (t < 0 ? (mm[i] / 1000) * min(1, -t / 5) : -1.3 * t));
+      ice[i] = max(0, ice[i] + acre * (t < 0 ? (mm[i] / 1000) * min(1, -t / 5) : -1.3 * t));
       if (to[i] >= 0) ice[to[i]] += ice[i];
     }
     const deep = new Float32Array(n * n);
@@ -236,33 +405,31 @@ export class Ground extends Land {
   }
   // ---------------------------------------------------------------- what comes of it
   settle() {
-    const { n, h, sea, brim, to, order, count, q, mm, dry, cold, size, seed } = this,
+    const { n, h, brim, to, order, count, q, mm, dry, cold, size, seed } = this,
       N = n * n,
       s = seed * 7;
-    // A lake lives if more runs in than the sun takes off it; if not, only salt is left on its bed.
-    const pool = (this.pool = new Uint8Array(N)), // 1 lake, 2 salt
-      seen = new Uint8Array(N);
-    for (let i = 0; i < N; i++) {
-      if (seen[i] || h[i] <= sea || brim[i] < h[i] + 1.5) continue;
-      const all = [i];
-      seen[i] = 1;
-      let most = 0,
-        sun = 0;
-      for (let k = 0; k < all.length; k++) {
-        const c = all[k];
-        most = max(most, q[c]);
-        sun += (max(0, dry[c] * 1.1 - mm[c]) / 1000) * size * size;
-        for (const d of this.dirs) {
-          const o = c + d;
-          if (o < 0 || o >= N || abs((o % n) - (c % n)) > 1 || seen[o] || h[o] <= sea || brim[o] < h[o] + 1.5) continue;
-          seen[o] = 1;
-          all.push(o);
-        }
+    // What the hollows hold in the end: water, or where the sun takes it all, a floor of salt. One without a way out is an end for its rivers.
+    const pool = (this.pool = new Uint8Array(N)), // 1 lake, 2 salt, 3 a salt lake
+      { flat, ocean, lakes } = this,
+      ends = [];
+    for (const l of lakes) {
+      if (l.all.length < 3) continue;
+      const deep = l.all.filter(c => flat[c] > h[c] + (l.runs ? 1.5 : 0.7));
+      if (l.runs) for (const c of deep) pool[c] = deep.length > 2 ? 1 : 0;
+      else {
+        const floor = h[l.all[0]];
+        l.wet = deep.length > 2;
+        for (const c of l.all) if (l.wet ? flat[c] > h[c] : h[c] < floor + 1) pool[c] = l.wet ? 3 : 2;
+        // a dent that dries up in summer is no salt flat
+        const salty = l.all.filter(c => pool[c]),
+          c0 = l.all[0];
+        if (salty.length < 6 || mm[c0] > 0.5 * dry[c0]) for (const c of salty) if (!l.wet || salty.length < 6) pool[c] = 0;
+        if (l.wet && pool[c0]) for (const c of l.all) if (!pool[c] && h[c] < l.high + 1 && mm[c] < 0.4 * dry[c]) pool[c] = 2;
+        l.ends = pool[c0] > 0; // or it is only a dent that dries up
+        if (l.ends) ends.push(l);
       }
-      if (all.length < 3) continue;
-      const lives = most * YEAR > sun;
-      for (const c of all) pool[c] = lives ? 1 : 2;
     }
+    if (ends.length) this.#ends(ends);
     // How far above the water it drains to, how steep, and how big that water is.
     const over = (this.over = new Float32Array(N).fill(99)),
       by = (this.by = new Float32Array(N)),
@@ -274,11 +441,12 @@ export class Ground extends Land {
     for (let a = 0; a < count; a++) {
       const i = order[a],
         r = to[i];
-      if (q[i] > 0.03 || pool[i] === 1 || r < 0) {
+      if (pool[i] > 1) by[i] = 0; // nothing drinks salt
+      else if (q[i] > 0.03 || pool[i] === 1 || r < 0) {
         over[i] = 0;
         by[i] = pool[i] === 1 ? 1 : q[i];
       } else {
-        over[i] = h[r] <= sea ? 99 : over[r] + max(0, brim[i] - brim[r]);
+        over[i] = ocean[r] || pool[r] > 1 ? 99 : over[r] + max(0, flat[i] - flat[r]);
         by[i] = by[r];
       }
     }
@@ -290,12 +458,12 @@ export class Ground extends Land {
     for (let i = 0; i < N; i++) {
       const x = i % n,
         y = (i / n) | 0;
-      if (h[i] <= sea) {
+      if (ocean[i]) {
         cover[i] = COVER.sea;
         continue;
       }
       if (pool[i]) {
-        cover[i] = pool[i] === 1 ? COVER.lake : COVER.salt;
+        cover[i] = pool[i] === 2 ? COVER.salt : COVER.lake;
         continue;
       }
       const t = cold[i],
@@ -325,6 +493,79 @@ export class Ground extends Land {
     }
     return this;
   }
+  // Rivers that never reach the sea: inside such a hollow they run to what water or salt is left at the bottom, not to the edge it never fills to.
+  #ends(ends) {
+    const { n, h, to, q, wet, size, order, count, dirs, pool, pool_: of } = this;
+    for (const l of ends) {
+      const id = of[l.all[0]],
+        sink = l.all.filter(c => (l.wet ? pool[c] === 3 : pool[c])),
+        done = new Set(sink),
+        heap = [];
+      for (const c of sink) to[c] = -1;
+      // from the bottom up, always the lowest ground next to what is done (l.all is sorted, so a simple sweep would leave gaps)
+      const push = v => {
+          let k = heap.push(v) - 1;
+          while (k && heap[(k - 1) >> 1][0] > v[0]) ((heap[k] = heap[(k - 1) >> 1]), (k = (k - 1) >> 1));
+          heap[k] = v;
+        },
+        pop = () => {
+          const t = heap[0],
+            v = heap.pop();
+          if (!heap.length) return t;
+          let k = 0;
+          for (;;) {
+            let d = 2 * k + 1;
+            if (d >= heap.length) break;
+            if (d + 1 < heap.length && heap[d + 1][0] < heap[d][0]) d++;
+            if (heap[d][0] >= v[0]) break;
+            heap[k] = heap[d];
+            k = d;
+          }
+          heap[k] = v;
+          return t;
+        },
+        look = (c, v) => {
+          for (const d of dirs) {
+            const o = c + d;
+            if (of[o] !== id || done.has(o) || abs((o % n) - (c % n)) > 1) continue;
+            done.add(o);
+            to[o] = c;
+            push([max(v, h[o]), o]);
+          }
+        };
+      for (const c of sink) look(c, h[c]);
+      while (heap.length) {
+        const [v, c] = pop();
+        look(c, v);
+      }
+    }
+    // the order and the flow once more, from the springs down
+    const into = new Uint8Array(n * n),
+      on = new Uint8Array(n * n),
+      run = [];
+    for (let a = 0; a < count; a++) on[order[a]] = 1;
+    // a lake that runs over does so in one place, whichever of its squares touch lower ground
+    const next = i => {
+      const l = this.lakes[of[i] - 1];
+      return l && !l.ends && i !== l.mouth && of[to[i]] !== of[i] ? l.mouth : to[i];
+    };
+    for (let a = 0; a < count; a++) if (next(order[a]) >= 0) into[next(order[a])]++;
+    for (let a = 0; a < count; a++) if (!into[order[a]]) run.push(order[a]);
+    const keep = new Map(this.lakes.filter(l => !l.ends).map(l => [l.mouth, l]));
+    q.fill(0);
+    for (let k = 0; k < run.length; k++) {
+      const i = run[k],
+        r = next(i),
+        l = keep.get(i);
+      q[i] += (wet[i] * size * size) / YEAR;
+      if (l) q[i] = max(0, q[i] - max(0, l.fed - l.out));
+      if (r < 0) continue;
+      q[r] += q[i];
+      if (!--into[r] && !this.ocean[r] && on[r]) run.push(r);
+    }
+    for (let k = 0; k < run.length; k++) order[k] = run[run.length - 1 - k];
+    this.count = run.length;
+  }
   // How much of the dry land each kind covers, 0 to 1, by name; and water by itself, of the whole map.
   shares() {
     const o = Object.fromEntries(Object.keys(COVER).map(k => [k, 0])),
@@ -338,6 +579,9 @@ export class Ground extends Land {
 }
 const CUT = 0.34,
   PUSH = 1.25, // millimetres a year at the most
+  LATE = 12, // steps, so about half a million years
+  SINK = 0.85, // millimetres a year in the middle of a crack
+  SWELL = 0.13,
   START = 0.96, // how full of water the air is when it comes in
   DRYING = 6; // how much less it rains out of air that is less than full
 // What runs off, out of so much rain where so much could dry.
@@ -371,4 +615,21 @@ function soft(a, n, r, f = v => v) {
     [A, B] = [B, A];
   }
   return A;
+}
+
+// A land of any of the SIZES, a step at a time: each time it hands over the land as it is. A wide one starts in squares four times as wide.
+export function* growing(seed, dials = {}, km = 25) {
+  const { n, size } = SIZES[km],
+    much = n > 400 ? 4 : 1;
+  let g = new Ground(seed, dials, { n: n / much, size: size * much });
+  while (g.step < STEPS) {
+    if (much > 1 && (g.step === 54 || g.step === 74)) g = g.finer();
+    g.grow();
+    yield g;
+  }
+}
+export function whole(seed, dials, km) {
+  let g;
+  for (g of growing(seed, dials, km));
+  return g.settle();
 }

@@ -316,9 +316,11 @@ export class Man {
     return this.#from(k.v, F);
   }
   #from(v, { q, o }) {
-    const pole = v.slice(6, 9);
+    const pole = v.slice(6, 9),
+      at = add(o, rot(q, own(v.slice(0, 3))));
+    at[1] = max(at[1], 0.05); // a hand lies on the ground, not in it
     return {
-      at: add(o, rot(q, own(v.slice(0, 3)))),
+      at,
       way: unit(rot(q, own(v.slice(3, 6)))),
       pole: hypot(...pole) > 0.05 ? rot(q, own(pole)) : null,
       w: v[9],
@@ -499,7 +501,8 @@ export function aim(from, to, speed) {
 }
 // An arrow, by where its point is. glance(t, ...) turns it aside there.
 export class Shot {
-  constructor(t0, from, v) {
+  constructor(t0, from, v, long = LONG) {
+    this.long = long;
     this.legs = [{ t: t0, p: from, v }];
     this.#land();
   }
@@ -525,18 +528,19 @@ export class Shot {
   }
   // As a thing: where its end is, and which way it points.
   at(t) {
-    const { p, v, l, s } = this.tip(t);
+    const { p, v, l, s } = this.tip(t),
+      { long } = this;
     if (!l.spin) {
       const way = unit(v),
         deep = t >= this.end ? 0.16 : 0;
-      return { at: add(p, way, deep - LONG), way, edge: turnedBy(way, t * 30) };
+      return { at: add(p, way, deep - long), way, edge: turnedBy(way, t * 30) };
     }
     // about its middle, and at last flat on the ground
     const flat = smooth((s - (this.end - l.t) + 0.25) / 0.25),
       w = rot(about(l.about, l.spin * s), l.way),
       way = unit([w[0], w[1] * (1 - flat) + 0.03 * flat, w[2]]),
-      mid = add(p, l.way, -(LONG / 2) * (1 - smooth(s / 0.1)));
-    return { at: add(mid, way, -LONG / 2), way, edge: turnedBy(way, l.t * 30) };
+      mid = add(p, l.way, -(long / 2) * (1 - smooth(s / 0.1)));
+    return { at: add(mid, way, -long / 2), way, edge: turnedBy(way, l.t * 30) };
   }
 }
 const turnedBy = (way, a) => {

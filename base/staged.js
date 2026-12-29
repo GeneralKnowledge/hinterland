@@ -2,15 +2,25 @@
 // sums have them. Any moment can be asked for in any order.
 //   const s = new Staged(stage, fight, { mat, at: { x, z, yaw }, ground: (x, z) => y, dress: { hero: { folk, tone, wear, fit, ... } } });
 //   list.push(...s.show(t)); crowd.show(list, dt); ... s.end();
-// fight: { men: { name: Man }, things(t): [{ kind: 'sword' | 'bow' | 'arrow', id, at, way, edge, aims, k }], bursts: [[t, place, way, 1 iron or 0 cloth]], mouths: { name: [[t, how far open]] } }.
+// fight: { men: { name: Man }, things(t): [{ kind: 'bow', 'arrow', 'bolt' or one of HELD, id, at, way, edge, aims, k }], bursts: [[t, place, way, 1 iron or 0 cloth]], mouths: { name: [[t, how far open]] } }.
 // mat: what weapons are drawn with, as Fight has it.
 import * as THREE from 'base/vendor/three.module.min.js';
-import { SWORD, BOW, STRINGS, shape, arrow, Cord } from './arms.js';
+import { SWORD, SPEAR, LONG, MACE, AXE, DAGGER, CROSSBOW, BOW, STRINGS, shape, arrow, Cord } from './arms.js';
 import { Burst } from './burst.js';
 import { cross, add, sub, unit, rot, own } from './staging.js';
 
-let arrows, quiver;
-const ID = 9.3e6;
+const HELD = {
+  sword: SWORD,
+  spear: SPEAR,
+  long: LONG,
+  mace: MACE,
+  axe: AXE,
+  dagger: DAGGER,
+  crossbow: CROSSBOW,
+};
+let arrows, bolts, quiver;
+const ID = 9.3e6,
+  UP = new THREE.Vector3(0, 1, 0);
 // What an archer has on their back, with what is left in it. Along +y, the back at -z.
 function sheath() {
   const P = [],
@@ -69,6 +79,7 @@ export class Staged {
     this.s = Math.sin(at.yaw);
     this.made = new Map();
     this.M = new THREE.Matrix4();
+    this.Q = new THREE.Quaternion();
     this.sparks = fight.bursts.map(() => null);
   }
   // From the fight's own places into the world, and directions the same way.
@@ -110,9 +121,17 @@ export class Staged {
     const { fight } = this;
     this.tick = (this.tick ?? 0) + 1;
     for (const q of fight.things(t)) {
-      if (q.kind === 'sword') this.#turn(this.#mesh(q.id, shape(SWORD)), q.at, q.way, q.edge);
+      if (q.kind in HELD) this.#turn(this.#mesh(q.id, shape(HELD[q.kind])), q.at, q.way, q.edge);
       else if (q.kind === 'arrow') this.#turn(this.#mesh(q.id, (arrows ??= arrow())), q.at, q.way, q.edge);
-      else {
+      else if (q.kind === 'bolt') this.#turn(this.#mesh(q.id, (bolts ??= arrow(true))), q.at, q.way, q.edge);
+      if (q.kind === 'crossbow') {
+        // edge: to the left of whoever aims it
+        const o = this.#mesh(q.id, shape(CROSSBOW));
+        o.cord ??= new Cord();
+        o.cord.set(STRINGS[CROSSBOW], q.k);
+        this.#turn(this.#mesh(q.id + ' string', o.cord.geometry), q.at, q.way, q.edge);
+      }
+      if (q.kind === 'bow') {
         // held in the left hand, its owner on the +z side of it
         const side = cross(unit(q.way), unit(q.aims)),
           o = this.#mesh(q.id, shape(BOW));
@@ -131,6 +150,13 @@ export class Staged {
           to = v => add(b.at, own(rot(b.q, own(v)))),
           low = to([-0.1, 0.02, -0.19]);
         this.#turn(this.#mesh(name + ' quiver', (quiver ??= sheath())), to([0, 0.2, -0.195]), sub(to([0.13, 0.42, -0.17]), low), sub(to([1, -0.4, 0]), to([0, 0, 0]))); // prettier-ignore
+      }
+      // plate, or whatever else is a thing of its own on each part of them
+      for (const [part, g] of Object.entries(d.suit ?? {})) {
+        const b = m.part(t, part),
+          o = this.#mesh(`${name} ${part}`, g);
+        Object.assign(o.at, this.place(b.at));
+        o.mesh.quaternion.setFromAxisAngle(UP, this.at.yaw).multiply(this.Q.set(...b.q));
       }
       return {
         id: ID + i,

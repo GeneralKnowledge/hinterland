@@ -68,6 +68,27 @@ export const BOUTS = {
   },
   two: { name: 'One against two', sizes: [0, 2], arms: ARMED },
   five: { name: 'Five against five', sizes: [4, 5], arms: ARMED },
+  // those who have learnt to fight together: guards of a city (brawl.js, archery.js)
+  ten: {
+    name: 'One against ten guards',
+    sizes: [0, 10],
+    arms: ARMED,
+    apart: 9,
+    skill: 0.7,
+    kits: [
+      [GEAR.spear, WEAR.helmet],
+      [GEAR.spear, WEAR.helmet],
+      [GEAR.sword, WEAR.helmet + WEAR.shield],
+    ],
+  },
+  archers: {
+    name: 'One against three archers',
+    sizes: [0, 3],
+    arms: ARMED,
+    apart: 13,
+    skill: 0.7,
+    kits: [[GEAR.bow, WEAR.helmet]],
+  },
   watch: { name: 'Watch five against five', sizes: [5, 5], watch: true },
   // many: a battle (base/battle.js), to the death, and then the wounded are seen to
   uprising: {
@@ -243,7 +264,7 @@ export class Arena extends Part {
   #begin() {
     this.#clears();
     if (BOUTS[this.bout].many) return this.#musters(BOUTS[this.bout].many);
-    const { sizes, watch, apart = 5, kits, leg } = BOUTS[this.bout],
+    const { sizes, watch, apart = 5, kits, leg, skill } = BOUTS[this.bout],
       { st, body, one } = this.g,
       { s } = this.world,
       [X, Z] = this.at;
@@ -278,7 +299,7 @@ export class Arena extends Part {
             grudge: {},
             parents: [],
             kit: { gear, wear },
-            skill: 0.45 + 0.35 * hash(id, 2, 1601),
+            skill: skill ?? 0.45 + 0.35 * hash(id, 2, 1601),
             at: [x, z, side ? Math.PI : 0],
           });
         this.people.fray.set(this.people.id(this.world, p), {

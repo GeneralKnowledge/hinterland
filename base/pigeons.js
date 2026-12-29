@@ -19,7 +19,7 @@ const YEAR = 96,
   AWAY = 3, // of one city's birds, how many wait in one town
   CORN = 0.004,
   { hypot, floor, min } = Math;
-export const KEEPER = 637; // whose body the keeper has, among the city's thousand
+export const KEEPER = 641; // whose body the keeper has, among the city's thousand
 const NAMES = 'Button Ash Soot Thimble Dusk Bramble Pepper Linen Barley Flint Plum Mouse Candle Rust Clover Needle Fennel Pebble Tansy Copper Hazel Minnow Sorrel Wick Acorn Nettle Slate Parsley Ember Teasel Oat Cobble'.split(' '); // prettier-ignore
 
 export class Loft {

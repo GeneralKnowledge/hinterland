@@ -16,6 +16,7 @@
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
+import { crop } from './climate.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Memory } from './memory.js';
@@ -1370,9 +1371,9 @@ export class Trade {
       d = Math.floor(this.day),
       season = Math.floor((d % YEAR) / (YEAR / 4));
     this.onDawn?.(d);
-    if (d % YEAR === YEAR / 4 || s.sky === undefined) {
-      const v = this.r('gangs');
-      s.sky = v < 0.2 ? 0.45 + 0.2 * this.r('gangs') : v < 0.45 ? 1.2 : 1;
+    const first = s.sky === undefined;
+    s.sky = crop(d, s.seed); // what the fields give, under the one sky of the land (climate.js)
+    if (d % YEAR === YEAR / 2 || first) {
       if (s.sky < 0.7) this.note('bad harvest', this.node[this.set.sides[this.sides[0]].seat], { w: 2 });
     }
     for (const n of this.set.nodes) this.#live(n, season);

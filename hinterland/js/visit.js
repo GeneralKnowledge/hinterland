@@ -837,7 +837,7 @@ export function tour(g) {
       flash: true,
       seconds: 9,
     }),
-    go(WOOD, 'Deep', 0.8, { name: 'The flaming axe in the dark' }),
+    go(WOOD, 'Deep', 0.8, { name: 'The deep forest at night' }),
     go(WOOD, 'Deep', 0.8, {
       name: 'A thunderstorm in the forest at night',
       sky: 'storm',

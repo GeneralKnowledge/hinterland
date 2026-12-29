@@ -125,30 +125,31 @@ export function tenure(o) {
       }
     things = things.filter((t, q) => t.job || STUFF[t.what].last > 1e3 || r(50 + q) > 0.18 + 0.4 * p.neat * p.means); // prettier-ignore
     // their own things come with them; what they had out of doors is there to be used as well
-    const mine = kit.filter((e, q) => r(70 + q) < e[1]).map(([what]) => make(what, p, p.from + 0.5 + 0.6 * (end - p.from) * r(80), 'made', p.trade)); // prettier-ignore
+    const mine = kit.filter((e, q) => r(70 + q) < e[1]).map(([what]) => make(what, p, p.from + 0.7 * (end - p.from) * r(80), 'made', p.trade)); // prettier-ignore
     for (let q = 0; q < (p.to === null ? (o.got ?? 0) : 0); q++)
       make(['cartside', 'wheel', 'shaft', 'plank'][floor(r(90 + q) * 4)], p, 0, 'took', null, 'from a cart that broke down'); // prettier-ignore
     for (const job of wants) {
       if (things.some(t => t.job === job)) continue;
       const good = t => (STUFF[t.what].does[job] ?? 0) * (0.75 + 0.5 * r(100 + t.id));
       let best = null;
-      for (const t of things) if (!t.job && good(t) > (best ? good(best) : 0.2 + 0.2 * p.means)) best = t;
+      for (const t of things)
+        if (!t.job && t.gone === undefined && good(t) > (best ? good(best) : 0.2 + 0.2 * p.means)) best = t;
       if (best) {
         best.job = job;
-        say(best, 'used', job, max(p.from, best.past.at(-1).year) + 0.3);
+        say(best, 'used', job, min(end, max(p.from, best.past.at(-1).year) + 0.3));
       } else if (JOBS[job].make && r(140 + job.length * 7 + job.charCodeAt(0)) < 0.34 + 0.45 * p.means)
         make(JOBS[job].make, p, p.from + min(end - p.from, 1 + 5 * r(150)) * r(151), 'made', job).job = job;
     }
     // what the weather did to it all by the time they left
     for (const t of things) {
-      if (t.last > end) continue;
+      if (t.last > end || t.gone !== undefined) continue;
       if (t.job && r(160 + t.id) < 0.4) {
         // propped, tied and nailed, it holds a few years more
-        say(t, 'mended', t.job, t.last);
+        say(t, 'mended', t.job, max(t.last, t.past.at(-1).year));
         t.last = end + 2 + 9 * r(170 + t.id);
         t.mended = (t.mended ?? 0) + 1;
       } else {
-        say(t, 'broke', null, t.last);
+        say(t, 'broke', null, max(t.last, t.past.at(-1).year));
         t.job = null;
         t.gone = t.last;
       }

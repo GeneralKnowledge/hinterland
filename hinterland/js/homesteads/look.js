@@ -5,7 +5,7 @@ import { house, cart, STONE, WOOD, EARTH, STRAW, THATCH, GLOW, BURNT, IRON } fro
 import { pegs, logs } from 'base/works.js';
 import { fence, rick, rough, crooked, boards } from 'base/handmade.js';
 import { YEAR } from 'base/world.js';
-import { bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
+import { firestones, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
 import { sheaves, standing } from 'base/fieldwork.js';
 import { place } from 'base/strips.js';
 import { hash } from 'base/random.js';
@@ -172,16 +172,7 @@ export function commons(o, { cut, day }, g) {
 }
 function green(b, o, cut, day, g) {
   const y = (x, z) => g(o.x + x, o.z + z) - g(o.x, o.z);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 6.283;
-    b.block(Math.cos(a) * 0.62, -0.1, Math.sin(a) * 0.62, 0.34, 0.27, 0.26, {
-      mat: STONE,
-      yaw: -a,
-      tx: 0.8,
-      tz: 0.8,
-      ...soft,
-    });
-  }
+  firestones(b, 0.62, o.k);
   for (let i = 0; i < 4; i++)
     b.block(0, 0.04 + i * 0.05, 0, 0.8, 0.1, 0.11, { mat: i % 2 ? GLOW : BURNT, yaw: i * 0.8, ...soft });
   for (const a of BENCHES)

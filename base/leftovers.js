@@ -1,6 +1,5 @@
-// How things look when most of them has gone, when the grass has had them, and when somebody has made something else out of them: carts that were
-// picked over, rubbish heaps, and the wheel, the boards and the barrel that turn up again beside a house. salvage.js says when. Built with a
-// Mason in the stuff of homes.js, like goods.js.
+// How things look when most of them has gone, and when the grass has had them: carts that were picked over, and rubbish heaps. salvage.js says when.
+// What turns up again beside a house is tenure.js and belongings.js. Built with a Mason in the stuff of homes.js, like goods.js.
 import { hash } from './random.js';
 import { STONE, DAUB, WOOD, BURNT, STRAW, IRON, EARTH, cart } from './homes.js';
 import { KINDS, put, stick, rag, wheel, chips, stool, skull, barrel } from './goods.js';
@@ -340,79 +339,3 @@ export const heaped = (day, year, k) => {
     cart = 0.04 + 0.06 * hash(k, 9, 1741);
   return part < cart ? 1 : 0.12 + 0.88 * ((part - cart) / (1 - cart));
 };
-
-// ------------------------------------------------------------------ made into something else
-// Each stands against a wall that is 34 cm off towards +z, as the things of household() in goods.js do. back: for the back of the house, being wide.
-export const REUSED = [
-  {
-    // two boards of a wagon over a hole in the wall, one of them still painted
-    make: (b, k) => {
-      const dye = [3, 4, 0, 11][k % 4];
-      b.block(0, 0.62, 0.33, 1.05, 0.17, 0.05, { ...w, roll: 0.05, seed: 0.9 });
-      b.block(0.06, 0.82, 0.32, 0.92, 0.17, 0.05, { ...w, roll: -0.07, seed: 0.15 });
-      b.block(0.06, 0.845, 0.29, 0.9, 0.1, 0.01, rag(dye, { roll: -0.07 }));
-      for (const x of [-0.38, 0.42]) b.block(x, 0.6, 0.29, 0.05, 0.42, 0.02, I);
-    },
-  },
-  {
-    // a wheel for beans to climb
-    make: (b, k) => {
-      wheel(put(b, 0.1, 0.1, 0.12, 1.5708), 0.52, 0.14);
-      for (let i = 0; i < 7; i++) {
-        const x = -0.4 + i * 0.14,
-          y = 0.5 + 0.6 * hash(i, k, 1751);
-        stick(b, [x * 0.7, -0.05, 0.05], [x, y, 0.16], 0.011, rag(2, { thin: 0.6 }));
-        for (let j = 0; j < 3; j++) b.block(x * (0.75 + 0.09 * j), y * (0.4 + 0.25 * j), 0.08, 0.1, 0.09, 0.02, rag(2, { yaw: i + j, roll: 0.6 }));
-      }
-    }, // prettier-ignore
-  },
-  {
-    // the bed of a cart, tipped up for the hens to sit under
-    back: 1,
-    make: b => {
-      b.block(0, 0.3, 0.02, 1.5, 0.07, 1.0, { mat: WOOD, pitch: -0.75 });
-      for (const x of [-0.74, 0.74]) b.block(x, 0.32, 0.0, 0.05, 0.22, 0.98, { ...w, pitch: -0.75 });
-      b.block(0, -0.02, 0, 1.2, 0.09, 0.55, { ...T, tx: 0.8, tz: 0.7 });
-      stick(b, [-0.36, 0.45, -0.3], [-0.42, 0.02, -1.3], 0.027);
-    },
-  },
-  {
-    // two shafts and some rungs: a ladder
-    back: 1,
-    make: b => {
-      for (const x of [-0.2, 0.2]) stick(b, [x, -0.05, -0.35], [x * 0.85, 2.15, 0.28], 0.028);
-      for (let i = 0; i < 6; i++) {
-        const u = (i + 0.7) / 6.6;
-        stick(b, [-0.23, 2.15 * u, -0.35 + 0.63 * u], [0.23, 2.15 * u + 0.02, -0.35 + 0.63 * u], 0.016);
-      }
-    },
-  },
-  {
-    // half a barrel with something green in it
-    make: b => {
-      for (const yaw of [0, 0.785]) b.block(0, 0, 0, 0.5, 0.36, 0.5, { mat: WOOD, yaw, tx: 1.14, tz: 1.14, solid: !yaw });
-      b.block(0, 0.2, 0, 0.56, 0.05, 0.56, { ...I, yaw: 0.4 });
-      b.block(0, 0.33, 0, 0.46, 0.05, 0.46, E);
-      tufts(put(b, 0, 0.36, 0), 7, 0.2, 3, 0.34);
-    }, // prettier-ignore
-  },
-  {
-    // the tailboard on two stones: somewhere to sit
-    make: b => {
-      for (const x of [-0.42, 0.42]) b.block(x, -0.1, 0, 0.26, 0.45, 0.3, { mat: STONE, course: -1, tx: 0.8, tz: 0.8 });
-      b.block(0, 0.34, 0, 1.25, 0.07, 0.36, { ...w, roll: 0.03 });
-      b.block(0.3, 0.405, 0, 0.05, 0.015, 0.36, I);
-    }, // prettier-ignore
-  },
-];
-// Against a house at (x, z), front to -z of its own frame, as household() has it. k: which, and where; y(x, z): the ground.
-export function reuse(b, x, y, z, yaw, { w: W, d: D }, k) {
-  const o = REUSED[Math.floor(hash(k, 1, 1752) * REUSED.length)],
-    c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    e = hash(k, 2, 1752) < 0.5 ? -1 : 1,
-    [u, v, a] = o.back ? [e * W * 0.2, D / 2 + 0.34, Math.PI] : [e * (W / 2 + 0.34), -D * 0.27, -e * 1.5708],
-    X = x + u * c + v * s,
-    Z = z - u * s + v * c;
-  o.make(put(b, X, y(X, Z), Z, yaw + a), Math.floor(hash(k, 3, 1752) * 97));
-}

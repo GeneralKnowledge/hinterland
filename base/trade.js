@@ -19,6 +19,7 @@ import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Memory } from './memory.js';
 import { Bands } from './bands.js';
+import { Residents } from './residents.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
@@ -74,6 +75,7 @@ export class Trade {
     this.you = null;
     this.near = () => false;
     this.sides = Object.keys(set.sides);
+    this.residents = new Residents(); // who really lives in a place, where a game knows it
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
     if (set.glades) (this.bands = new Bands(this)).troubles = new Troubles(this);

@@ -1322,11 +1322,27 @@ export class Street {
     for (const d of s.debts) if (d.owed === h.id) d.owed = to.id;
     s.debts = s.debts.filter(d => d.owed !== d.owes);
   }
+  // Somebody goes away for good by themselves; with the last grown one goes the household. why: a word for it
+  goes(id, why) {
+    const { s } = this,
+      p = s.people[id],
+      h = p && this.of(p);
+    if (!h || this.houses.length < 3) return false;
+    if (!this.grown(h).some(q => q !== p)) return this.#leaves(h, null, why);
+    this.tell('went away', { by: id, name: p.name, place: h.home, what: why, w: 2 });
+    const o = s.orders.find(o => o.id === s.loads[id]);
+    if (o) this.#spill(id, o, []);
+    delete s.people[id];
+    delete s.way[id];
+    delete s.trays[id];
+    this.#sheds(id);
+    h.folk = h.folk.filter(i => i !== id);
+  }
   // Doors change hands, and empty houses do not stay empty.
   // A whole household goes to look for something better somewhere else.
-  #leaves(h, why) {
+  #leaves(h, why, what) {
     const { s } = this;
-    this.tell('went away', { by: this.head(h).id, name: this.head(h).name, place: h.home, w: 2, why: why ? [why] : [] }); // prettier-ignore
+    this.tell('went away', { by: this.head(h).id, name: this.head(h).name, place: h.home, what, w: 2, why: why ? [why] : [] }); // prettier-ignore
     for (const i of h.folk) (delete s.people[i], delete s.way[i]);
     h.folk = [];
     s.debts = s.debts.filter(d => d.owes !== h.id && d.owed !== h.id);

@@ -84,6 +84,8 @@ export class Troubles {
   folk(node, n = 3) {
     const F = this.needs?.people;
     if (!F) return [];
+    const l = F.at(node);
+    if (l[0]?.real) return l;
     while (F.at(node).length < n) F.join(node);
     return F.at(node);
   }
@@ -207,7 +209,7 @@ export class Troubles {
     if (!n) return null;
     const wary = b.shuns[n.id] > this.day - 20,
       t = this.#new(b, 'raid', 1.6, { node: n.id, warned: wary ? 0.4 : 0.12 });
-    this.#asks(t, 'watch', this.one(this.folk(n.id)));
+    this.#asks(t, 'watch', this.needs?.people.whose(this.folk(n.id), 'guard'));
     return t;
   }
   hides(b) {
@@ -228,7 +230,9 @@ export class Troubles {
       node: town.id,
       why: b.shuns[town.id] > this.day ? 'grain' : 'noise',
     });
-    this.#asks(t, 'elder', this.one(this.folk(town.id)), { pay: 10 + Math.floor(8 * this.r()) });
+    this.#asks(t, 'elder', this.needs.people.whose(this.folk(town.id), 'leader'), {
+      pay: 10 + Math.floor(8 * this.r()),
+    });
     return t;
   }
   join(b) {
@@ -236,7 +240,9 @@ export class Troubles {
     if (!town) return null;
     const F = this.needs.people,
       l = this.folk(town.id),
-      p = l.reduce((a, q) => (F.poor(q) + F.hungry(q) + 0.3 * this.r() > F.poor(a) + F.hungry(a) ? q : a)),
+      may = l.filter(p => !p.real || p.free);
+    if (!may.length) return null;
+    const p = may.reduce((a, q) => (F.poor(q) + F.hungry(q) + 0.3 * this.r() > F.poor(a) + F.hungry(a) ? q : a)),
       q = l.filter(q => q !== p).sort((a, b) => F.tie(p, b) - F.tie(p, a))[0],
       t = this.#new(b, 'join', 5, { node: town.id, who: p.id, name: p.name, why: F.hungry(p) > 0.3 || F.poor(p) > 0.6 ? 'hungry' : b.ways.call > 0.2 ? 'heard' : 'alone' }); // prettier-ignore
     this.#asks(t, 'kin', q, { pay: 4 });

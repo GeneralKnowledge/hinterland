@@ -19,6 +19,7 @@ export const DITCH = 22, // so far out the ditch and its bank go: nobody builds 
 const SIZE = {
   wagons: h => [17 + 7 * h(1), 12 + 4 * h(2), 0.09, 1.2],
   wash: () => [6.6, 4.6, 0.12, 0.8],
+  pits: h => [7.6 + 1.6 * h(1), 5.6, 0.12, 0.9], // where hides become leather
   stall: h => [2.5 + 0.7 * h(1), 2.2, 0.14, 0.5],
   ale: h => [5.2 + h(1), 4.2, 0.12, 0.8],
   shelter: h => [9 + 3 * h(1), 4.4, 0.1, 1],
@@ -36,6 +37,7 @@ const WANTED = {
   wagons: (n, busy) => 0.9 * busy + n.stall / 11,
   stall: (n, busy) => 1.5 * busy + 0.3 * n.hut,
   wash: (n, busy) => 0.8 * busy + n.hut / 26,
+  pits: n => (n.hut < 9 ? 0 : n.pits ? n.hut / 60 : 4), // one there must be, and nobody wants two
   hut: (n, busy, i) => 0.6 + 0.62 * i,
   fire: n => n.hut / 5.5,
   ale: n => (n.hut + 2 * n.stall) / 17,
@@ -167,7 +169,7 @@ export function* settling(
       const p = to((u * w) / 2, (v * d) / 2),
         o = off(...p);
       if (o < least || o > far + (kind === 'rest' ? 120 : 0) || !free(...p)) return 0;
-      if (wet(...p) < (kind === 'wash' ? 1.5 : 4)) return 0;
+      if (wet(...p) < (kind === 'wash' || kind === 'pits' ? 1.5 : 4)) return 0;
       const y = ground(...p);
       lo = min(lo, y);
       hi = max(hi, y);
@@ -265,6 +267,8 @@ export function* settling(
       if (kind === 'stall') v += 0.3 * min(3, beside('stall', 8)) + 0.4 * min(1, beside('wagons', 26));
       if (kind === 'wagons') v -= 1.5 * beside('wagons', 70);
       if (kind === 'wash') v += wet(x, z) < 40 ? 2.6 * exp(-wet(x, z) / 14) : 0.9 * min(1, beside('wagons', 22)) - beside('wash', 60); // prettier-ignore
+      if (kind === 'pits') v += 2.2 * exp(-wet(x, z) / 18) - 0.35 * beside('hut', 12) - 0.6 * min(2, beside('stall', 16)) - 0.8 * beside('wash', 22) - 1.4 * pull; // prettier-ignore
+      if (kind === 'hut') v -= 0.7 * min(1, beside('pits', 11));
       if (kind === 'hut') v += 0.22 * min(5, beside('hut', 8)) + 0.3 * min(1, beside('fire', 9)) - 0.045 * way.long - 0.5 * min(1, beside('heap', 6)); // prettier-ignore
       if (kind === 'fire') v += 0.4 * min(5, beside('hut', 9)) - 2 * beside('fire', 13);
       if (kind === 'ale') v += 0.4 * min(3, beside('stall', 18)) + 0.6 * min(1, beside('wagons', 26)) - 2 * beside('ale', 50); // prettier-ignore

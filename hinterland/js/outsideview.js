@@ -6,6 +6,7 @@ import { TOUCH } from 'base/stage.js';
 import { hash } from 'base/random.js';
 import { hut, narrow, well, booth, alebench, shelter, hearth, rest, wagons } from 'base/shanty.js';
 import { washplace, line } from 'base/housework.js';
+import { tannery } from 'base/tannery.js';
 import { midden, coop } from 'base/barns.js';
 import { fence } from 'base/handmade.js';
 import { tufts } from 'base/leftovers.js';
@@ -172,7 +173,7 @@ export class Outside {
       const to = this.#frame(o);
       if (o.kind === 'wagons') for (const v of [-0.3, 0, 0.28]) lay(`out ${c.id} w${j} ${v}`, [to(-o.wide * 0.4, v * o.deep), to(0, v * o.deep), to(o.wide * 0.4, v * o.deep)], 0.8, 2); // prettier-ignore
       if (['hut', 'shelter', 'line'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.35, -o.deep / 2 - 0.6), to(o.wide * 0.35, -o.deep / 2 - 0.6)], 0.5, 0.5); // prettier-ignore
-      if (['stall', 'ale', 'fire', 'wash'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.3, -o.deep * 0.45), to(o.wide * 0.3, -o.deep * 0.45)], 0.7, 0.8); // prettier-ignore
+      if (['stall', 'ale', 'fire', 'wash', 'pits'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.3, -o.deep * 0.45), to(o.wide * 0.3, -o.deep * 0.45)], 0.7, 0.8); // prettier-ignore
     });
     const t = { c, state, huts: state.had?.length, ...s, parts, laid, bare: this.#bare(s.things) },
       { many, years } = state;
@@ -320,6 +321,7 @@ export class Outside {
     else if (o.kind === 'shelter') shelter(b, { W, D, seed, years: age }, g);
     else if (o.kind === 'fire') hearth(b, { seed }, g);
     else if (o.kind === 'rest') rest(b, { seed }, g);
+    else if (o.kind === 'pits') tannery(b, { W, D, seed }, g);
     else if (o.kind === 'wash') washplace(b, seed, { g, busy: true });
     else if (o.kind === 'line')
       line(b, seed, { g, has: [0, 1, 2, 4, 5, 6].filter(i => hash(floor(seed * 999), i, 2323) < 0.75), which: floor(seed * 7) }); // prettier-ignore

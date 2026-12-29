@@ -63,3 +63,28 @@ test('saved and opened again, it goes on the same', () => {
   u.advance(290);
   assert.deepEqual(copy(u.s.nodes), copy(t.s.nodes));
 });
+test('hands are taken on in the morning, more of them at harvest than in the snow, and hides take most of a year', () => {
+  const asked = [0, 0, 0, 0],
+    n = [0, 0, 0, 0];
+  let took = 0,
+    not = 0,
+    long = 0,
+    pits = 0;
+  for (const seed of [2, 3, 5]) {
+    const t = world(seed);
+    for (let d = 202; d < 202 + 192; d++) {
+      t.advance(d);
+      for (const G of Object.values(t.gates)) {
+        const k = Math.floor((d % 96) / 24);
+        if (G.edge.folk > 20) ((asked[k] += G.homes.filter(h => h.does === 'hire' && h.took === d).length), n[k]++); // prettier-ignore
+        for (const h of G.homes) {
+          if (h.does === 'hire') h.took === d ? took++ : not++;
+          for (const p of h.pits ?? []) ((long = Math.max(long, d - p)), pits++);
+        }
+      }
+    }
+  }
+  assert.ok(took > 100 && not > 50, `${took} taken, ${not} not`);
+  assert.ok(asked[2] / n[2] > 1.4 * (asked[3] / n[3]), `${asked} of ${n}`);
+  assert.ok(pits > 100 && long >= 60 && long <= 73, `${pits} ${long}`);
+});

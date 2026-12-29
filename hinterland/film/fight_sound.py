@@ -2,7 +2,7 @@
 When everything happens is asked of the film itself: a blow is worked out in <film>_fight.js, and the shot that shows it says how slowly it goes by. So
 the sound is right again whenever it is made anew after a change. Drums, iron and voices are made here; the folder holds the game's own recordings
 (wind, leaves, song0..7, grass0..4, earth0..4 out of base/nature-data.js, CC0). Without it there is only made sound."""
-import json, os, subprocess, sys, wave
+import functools, json, os, subprocess, sys, wave
 import numpy as np
 
 SR = 44100
@@ -21,7 +21,8 @@ for (const [name, m] of Object.entries(fight().men)) for (const f of ['footL', '
   top = Math.max(top, was - y), was = y;
 }
 console.log(JSON.stringify({ T, feet, shots: shots.map((s, i) => ({ name: s.name, long: s.seconds - (i ? cut.fade?.[s.name] ?? 1 / 24 : 0), when: Array.from({ length: 401 }, (_, i) => s.when((i / 400) * s.seconds)) })) }));"""
-F = json.loads(subprocess.run(["node", "--input-type=module", "-e", ASK, HERE, FILM], capture_output=True, text=True, check=True).stdout)
+# another film, whose shots are known already, hands them over: SHOTS='{"T":{},"feet":[],"shots":[{"name","long","when":[0,long]}]}'
+F = json.loads(os.environ["SHOTS"]) if "SHOTS" in os.environ else json.loads(subprocess.run(["node", "--input-type=module", "-e", ASK, HERE, FILM], capture_output=True, text=True, check=True).stdout)
 T, at, end, S = F["T"], {}, 0.0, {}
 for s in F["shots"]:
     at[s["name"]], S[s["name"]] = end, s
@@ -70,6 +71,7 @@ def swell(n, up, down):
     return np.clip(u / up, 0, 1) ** 1.5 * np.clip((1 - u) / down, 0, 1) ** 1.2
 
 
+@functools.cache
 def rec(name):
     if not REC or not os.path.exists(f"{REC}/{name}.mp3"):
         return None

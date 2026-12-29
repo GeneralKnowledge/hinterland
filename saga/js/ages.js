@@ -73,6 +73,7 @@ const SHOTS = [
 const DUSK = {
   name: 'spread',
   seconds: 11,
+  air: 420000,
   keys: [
     [0, 2, 1500, 5200, 15500, 300, 0, 1500, 38, 0.16, 5.15, 1.15, 0, 0.2],
     [5.5, 2, -5200, 9800, 18500, 200, 0, 700, 39, 0.04, 5.2, 2.1, 0, 0.18],
@@ -99,7 +100,7 @@ export class Ages {
       // held upright there is less room at the sides
       wide = w < h ? lerp(1, 1.5, smooth(1, 0.5, w / h)) : 1;
     birth.set(when);
-    birth.light({ high, side, exposure, ash, cloud, air: 115000 });
+    birth.light({ high, side, exposure, ash, cloud, air: shot.air ?? 115000 });
     // a hand holds it
     const k = 0.0012 * Math.hypot(X - x, Y - y, Z - z);
     birth.look([x, y, z], [X + k * Math.sin(clock * 0.7), Y + k * Math.sin(clock * 0.53 + 1), Z + k * Math.cos(clock * 0.61)], fov * wide); // prettier-ignore

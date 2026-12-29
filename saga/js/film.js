@@ -151,14 +151,14 @@ const WAR = [
   war({ name: 'them', seconds: 4, from: [[1.0, 1.95, -3.2], [-1.5, 1.7, 40], 15], to: [[0.9, 1.95, -3.0], [-1.5, 1.7, 40], 13], stop: 5, focus: (w, e) => 60 }), // prettier-ignore
   war({ name: 'go', seconds: 4.5, from: [[2.6, 1.4, 3.6], [0, 1.15, 0], 44], to: [[2.2, 1.2, 4.4], [0, 1.2, 0], 46], shake: 0.045, begin: w => w.war.charge(), rate: t => 1, focus: onHim }), // prettier-ignore
   war({ name: 'behind', seconds: 3.6, from: [[0.9, 2.15, -2.9], [0, 1.4, 9], 52], to: [[0.8, 2.0, -2.5], [0, 1.4, 7], 54], shake: 0.06, stop: 9 }), // prettier-ignore
-  war({ name: 'beside', seconds: 3, from: [[-3.4, 1.35, 1.6], [0, 1.2, 0.4], 46], to: [[-2.7, 1.3, 0.9], [0, 1.25, 0.8], 46], shake: 0.05, focus: onHim }), // prettier-ignore
+  war({ name: 'beside', seconds: 2.1, from: [[-3.4, 1.35, 1.6], [0, 1.2, 0.4], 46], to: [[-2.7, 1.3, 0.9], [0, 1.25, 0.8], 46], shake: 0.05, focus: onHim }), // prettier-ignore
   war({ name: 'crash', seconds: 4.4, from: [[4.6, 1.9, 1.9], [0, 1.1, 2.2], 52], to: [[3.6, 1.7, 0.9], [0, 1.15, 1.2], 50], shake: 0.05, rate: t => lerp(1, 0.42, smooth(0.5, 1, t) * smooth(3.6, 3, t)), stop: 7 }), // prettier-ignore
   war({ name: 'fight', seconds: 6.5, on: 'face', from: [[2.1, 2.0, -0.5], [0, 1.2, 0.7], 52], to: [[1.9, 1.75, 1.0], [0, 1.2, 0.5], 48], shake: 0.075, stop: 6, focus: onHim }), // prettier-ignore
   {
-    ...war({ name: 'swing', seconds: 4, on: 'face', from: [[0.95, 1.7, 1.35], [0, 1.35, 0], 46], to: [[0.8, 1.62, 1.25], [0, 1.38, 0], 44], shake: 0.05, stop: 4, focus: onHim }), // prettier-ignore
+    ...war({ name: 'swing', seconds: 2.6, on: 'face', from: [[0.95, 1.7, 1.35], [0, 1.35, 0], 46], to: [[0.8, 1.62, 1.25], [0, 1.38, 0], 44], shake: 0.05, stop: 4, focus: onHim }), // prettier-ignore
     done(w, t) {
-      if (t > 1.6) w.war.hero.next = min(w.war.hero.next, 0);
-      return t > 1.6 && w.war.swings;
+      if (t > 1.3) w.war.hero.next = min(w.war.hero.next, 0);
+      return t > 1.3 && w.war.swings;
     },
   },
 ];

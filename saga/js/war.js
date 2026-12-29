@@ -27,6 +27,8 @@ const SPOT = {
   arm: s => [0.21 * s, 1.22, -0.05],
   leg: s => [0.1 * s, 0.7, -0.08],
 };
+// Whoever limps away stands still now and then; the one the camera goes with (-9) doesn't.
+const halts = (o, t) => o.stops >= 0 && sin(t * 0.7 + 9 * o.stops) > 0.75;
 export class War {
   constructor(town, { touch = false } = {}) {
     this.town = town;
@@ -64,7 +66,9 @@ export class War {
     stage.stains = this.stains = new Stains(stage, { up });
     this.day = 0.4;
     this.people.more = add => {
-      this.field?.show(add);
+      // whoever stands right before the lens is left out of the picture, but for him
+      const { eye } = this.town.stage;
+      this.field?.show((w, p, o) => (o.man === this.hero || hypot(o.x - eye.x, o.z - eye.z) > (this.goes ? 1.35 : 0.5)) && add(w, p, o));
       this.#others(add);
     };
     // what stands in the ground and in people, drawn with the rest of what lies about
@@ -166,7 +170,7 @@ export class War {
       const a = PI + 0.42 * (i - 4),
         R = 6.5 + 1.9 * i;
       m.wear &= ~(WEAR.shield | WEAR.tall);
-      return { m, x: him.x + cos(a) * R, z: him.z + sin(a) * R, yaw: (m.side ? -PI / 2 : PI / 2) + 0.7 * (r(m.id) - 0.5), v: 0.34 + 0.3 * r(m.id + 1), lame: r(m.id + 2) < 0.5 ? -1 : 1, stops: r(m.id + 3) }; // prettier-ignore
+      return { m, holds: i % 3 === 0, x: him.x + cos(a) * R, z: him.z + sin(a) * R, yaw: (m.side ? -PI / 2 : PI / 2) + 0.7 * (r(m.id) - 0.5), v: i === 1 ? 0.52 : 0.4 + 0.25 * r(m.id + 1), lame: r(m.id + 2) < 0.5 ? -1 : 1, stops: i === 1 ? -9 : r(m.id + 3) }; // prettier-ignore
     });
     const gone = new Set([him, ...up2.slice(5, 14)]);
     // the rest have gone after those who ran, or home
@@ -285,6 +289,7 @@ export class War {
     this.after = true;
     Object.assign(this.town.stage.U.uMire.value, { x: FIELD.x, y: FIELD.z, z: 75, w: 1 });
     this.hero = this.him;
+    this.eye = null; // the camera is with him at once
     this.t = 0;
     people.pieces.list = this.parts;
     const { him } = this,
@@ -334,8 +339,8 @@ export class War {
     if (!this.after) return;
     const { world, him, t } = this;
     for (const o of this.limps) {
-      const stops = sin(t * 0.7 + 9 * o.stops) > 0.75;
-      add(world, o.m.p, { x: o.x, z: o.z, yaw: o.yaw, gear: GEAR.none, lame: stops ? 0 : o.lame, manner: { tired: 1, belly: 0.7, limp: 0.9 * o.lame } });
+      const stops = halts(o, t);
+      add(world, o.m.p, { x: o.x, z: o.z, yaw: o.yaw, gear: GEAR.none, act: stops ? 'idle-subtle' : undefined, lame: stops ? 0 : o.lame, manner: { tired: 1, old: 0.55, belly: o.holds ? 0.8 : 0, limp: 0.9 * o.lame } });
     }
     add(world, him.p, { x: him.x, z: him.z, yaw: him.yaw, armed: true, plays: { made: this.#pants(t) }, mouth: 0.35 + 0.3 * sin(t * 4.6), fists: 3 });
   }
@@ -368,12 +373,17 @@ export class War {
     if (this.after) {
       this.t += dt;
       for (const o of this.limps) {
-        if (sin(this.t * 0.7 + 9 * o.stops) > 0.75) continue;
+        if (halts(o, this.t)) continue;
         o.x -= sin(o.yaw) * o.v * dt;
         o.z -= cos(o.yaw) * o.v * dt;
+        // round whoever lies there: to the side, never back
         for (const q of this.lie) {
-          const d = hypot(q.x - o.x, q.z - o.z);
-          if (d < 0.9 && d > 0.01) ((o.x += ((o.x - q.x) / d) * dt * 0.6), (o.z += ((o.z - q.z) / d) * dt * 0.6));
+          const dx = o.x - q.x,
+            dz = o.z - q.z;
+          if (hypot(dx, dz) > 0.9) continue;
+          const k = (dx * cos(o.yaw) - dz * sin(o.yaw) < 0 ? -1 : 1) * dt * 0.45;
+          o.x += cos(o.yaw) * k;
+          o.z -= sin(o.yaw) * k;
         }
       }
       for (const J of this.jobs) {

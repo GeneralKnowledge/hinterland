@@ -116,6 +116,27 @@ test('what they have is what their house has, and both ways', () => {
   p.care = care - 0.2;
   assert.ok(trade.lives.own(p.id).some(m => m.by === 'you'));
 });
+test('whoever has died since is given nothing and robbed of nothing, and what they had hidden stays there', async () => {
+  const { Residents } = await import('base/residents.js'),
+    { trade } = world(3),
+    all = { a: { name: 'Ama', node: 'x', house: 1, coin: 4, bread: 2 } },
+    R = new Residents(trade);
+  R.add('x', {
+    at: () => Object.keys(all),
+    of: id => all[id] ?? null,
+    pay: (id, n) => (all[id].coin += n),
+    feed: (id, n) => (all[id].bread += n),
+    hurt: id => all[id].coin,
+  });
+  const p = R.person('a');
+  p.coin += 3;
+  assert.equal(all.a.coin, 7);
+  delete all.a;
+  p.coin += 3;
+  p.bread += 1;
+  p.care = -1;
+  assert.deepEqual([p.coin, p.bread, p.name, !!p.gone], [0, 0, 'Ama', true]);
+});
 test('whoever goes away for good is gone from their house, and nobody small is left alone', () => {
   const { F, V, street } = world(4),
     free = F.at(TOWN).filter(p => p.free),

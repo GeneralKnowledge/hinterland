@@ -252,6 +252,7 @@ export function country(g) {
         ...g.rovers.marks(...a),
         ...g.ibex.marks(...a),
         ...g.marmots.marks(...a),
+        ...g.pigeons.marks(...a),
       );
       if (here(woods)) l.push(...woods.beasts.marks(...a));
       l.push(...g.edge.watering.herd.marks(...a));
@@ -276,6 +277,7 @@ export function country(g) {
           ((!of || of === g.rovers) && g.rovers.struck(...a)) ||
           ((!of || of === g.ibex) && g.ibex.struck(...a)) ||
           ((!of || of === g.marmots) && g.marmots.struck(...a)) ||
+          (of === g.pigeons && g.pigeons.struck(...a)) ||
           ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);

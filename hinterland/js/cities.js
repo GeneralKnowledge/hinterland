@@ -6,6 +6,7 @@ import { lerp, smooth } from 'base/random.js';
 import { TownPlan, along, beside, long } from 'base/townplan.js';
 import { TownFill, HALF } from 'base/townfill.js';
 import { takeIn } from 'base/district.js';
+import { yard } from './gaps.js';
 import { linesOf, standing } from './wall.js';
 
 const { min, max, hypot, floor, round, abs, sin, cos } = Math,
@@ -271,6 +272,8 @@ export class Site {
       const f = (this.filled = l.at(-1)),
         steps = linesOf(this).at(-1).keeps(); // of the city wall: nobody puts a shed or a hen run on them
       f.gaps = f.gaps.filter(g => !steps.some(k => laps(g, k, 0.4)));
+      const loft = yard(f.gaps, this.plan, this.id.length); // in one of them they keep the messenger birds
+      f.gaps = f.gaps.map(g => (g === loft ? { ...g, kind: 'loft' } : g));
     }
     return this.filled;
   }

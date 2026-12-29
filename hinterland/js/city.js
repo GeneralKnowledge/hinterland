@@ -27,6 +27,8 @@ import { Minster } from './minster.js';
 import { Funerals } from './funerals.js';
 import { Places } from './places.js';
 import { Clubs } from './clubs.js';
+import { KEEPER } from 'base/pigeons.js';
+import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
 import { Rampart } from './rampart.js';
@@ -385,6 +387,7 @@ function spot(m, k, city, from) {
     work =
       places.spot(m, k, part, from) ??
       city.clubs.spot(m, k, part) ??
+      city.pigeons.spot(m, k, part) ??
       city.minster?.spot(m, from ?? k * SLOT, SLOT) ??
       city.hall.row(m, part, at);
   if (work) return work;
@@ -601,6 +604,7 @@ export class City extends Part {
     this.things = [];
     this.places = new Places(this);
     this.clubs = new Clubs(this);
+    this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
     this.grid = new Map();
     this.built = false;
@@ -919,7 +923,8 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home;
       this.world.s.people[m.p.id] = m.p;
     }
-    if (this.street) this.folk.forEach(m => (m.moved = this.street.mine(m) && !Places.has(m.i)));
+    if (this.street)
+      this.folk.forEach(m => (m.moved = this.street.mine(m) && !Places.has(m.i) && m.i !== KEEPER));
     this.built = true;
   }
   #grilles() {
@@ -1415,7 +1420,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.#hears(m, n);
+    const T = this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pigeons.says(m, n) ?? this.#hears(m, n);
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

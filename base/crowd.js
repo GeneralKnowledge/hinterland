@@ -1140,7 +1140,7 @@ export class Crowd {
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
-    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display)$/.test(p.act))) gear += -1 - p.gear;
+    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display|bears)$/.test(p.act))) gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
     H[n * 4 + 1] = (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }

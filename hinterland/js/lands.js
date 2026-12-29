@@ -132,6 +132,12 @@ export const most = (x, z) => {
   return b;
 };
 
+// How much rain comes down, against what the sun takes back: 1 in the forest, next to nothing in the sand, and everything between on the way there.
+where.rain = (x, z) => {
+  const w = reach(x, z);
+  return Math.max(0.06, 1 - 1.3 * (w[ERG] + w[ASHLAR]));
+};
+
 where.at = AT;
 where.more = {
   verdure: { end: LAKE.z - 120, open: [1250, 2050] },

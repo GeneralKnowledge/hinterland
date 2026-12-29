@@ -143,13 +143,18 @@ export class Trade {
     };
   }
   // Two books of one store, for a place whose people somebody else looks after (own): that one says, in meals, how much could be sold and for how many days
-  // there is food (15 or more: enough). Says how many meals have come on carts since the last time, or gone.
+  // there is food (15 or more: enough). Says how many meals have come on carts up to this morning, or gone, since the last time: ask once a day. At which hour makes no difference.
   stores(id, { sale, days }) {
     const N = this.s.nodes[id],
       K = N.stock,
-      came = this.day - N.told < 2 && N.lay !== undefined ? (K.food - N.lay) / RATION : 0;
-    N.told = this.day;
-    K.food = N.lay = days < 15 ? days / 2 : Math.min(58, 8 + (sale + came) * RATION);
+      known = this.day - N.told < 2,
+      came = known ? (N.came ?? 0) / RATION : 0,
+      lies = days < 15 ? days / 2 : Math.min(58, 8 + (sale + came) * RATION);
+    // what has come or gone since this morning is told tomorrow
+    K.food = Math.max(0, lies + (known ? K.food - N.lay : 0));
+    N.lay = lies;
+    N.came = 0;
+    N.told = Math.floor(this.day);
     return came;
   }
   // The book of a town, as the country round it reads it and writes in it (share() in world.js): the same numbers, in what a household counts in.
@@ -592,9 +597,15 @@ export class Trade {
   advance(day, most = 1e9) {
     const to = Math.floor(day * STEPS);
     let n = 0;
-    while (this.s.t < to && n < most) {
-      this.#step();
-      n++;
+    if (this.running) return false; // somebody who is asked something in the middle of a step asks back
+    this.running = true;
+    try {
+      while (this.s.t < to && n < most) {
+        this.#step();
+        n++;
+      }
+    } finally {
+      this.running = false;
     }
     return this.s.t >= to;
   }
@@ -1442,6 +1453,10 @@ export class Trade {
       N = s.nodes[n.id],
       K = N.stock;
     if (!N) return;
+    if (n.own && this.day - N.told < 2) {
+      N.came = (N.came ?? 0) + K.food - N.lay; // stores()
+      N.lay = K.food;
+    }
     if (N.out && !s.parties.some(p => p.id === N.out)) N.out = 0;
     const side = s.sides[N.side],
       safe = 1 + Math.round(2.4 * (side?.fear ?? 0) + this.r('places') * 0.6),

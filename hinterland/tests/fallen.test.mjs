@@ -71,6 +71,47 @@ test('somebody comes, takes hold of them and drags them off, and goes back', () 
   assert.ok(Math.hypot(was.x, was.z) < 0.5, 'where they would have been');
 });
 
+test('out of a narrow lane across which they lie, without going through its walls or wringing them', () => {
+  const wall = (x, z) => Math.abs(z) > 1.6 && Math.abs(x) < 9;
+  for (const [n, yaw] of [
+    [1, 0.1],
+    [2, 0],
+    [1, 3],
+    [2, 3.1],
+  ]) {
+    // prettier-ignore
+    const P = crowdless(),
+      l = body(100011 + n, 0, 0, { yaw });
+    // the middle of them in the middle of the lane
+    const mid = moved(l.pose, 0, PART.hips, [0, 0.95, 0]);
+    l.x -= Math.cos(yaw) * mid[0] + Math.sin(yaw) * mid[2];
+    l.z -= Math.cos(yaw) * mid[2] - Math.sin(yaw) * mid[0];
+    P.stage.inWall = (x, y, z) => wall(x, z);
+    P.lying.push(l);
+    const ids = [100021, 100022].slice(0, n),
+      all = () => ids.map((id, i) => one(id, -6, i - 0.5));
+    let done = 0;
+    assert.ok(P.laid.fetch(all(), l, { x: 14, z: 6 }, { done: () => done++ }), 'they find a way');
+    const pose = new Float32Array(N);
+    for (let i = 0; i < 20 * 90 && !done; i++) {
+      const now = all();
+      P.errands.lead(now, 0.05);
+      for (const o of now)
+        assert.ok(
+          !(wall(o.x, o.z) && Math.abs(o.z) > 1.8 && Math.abs(o.x) < 8.7),
+          `${n}: in the wall at ${o.x.toFixed(1)} ${o.z.toFixed(1)}`,
+        );
+      const limp = P.errands.teams[0]?.limp;
+      if (!limp?.ready) continue;
+      limp.write(pose, 0);
+      const right = [PART.hips, PART.chest].map(p => moved(pose, 0, p, [1, 1, 0]).map((v, c) => v - moved(pose, 0, p, [0, 1, 0])[c])); // prettier-ignore
+      assert.ok(right[0].reduce((s, v, c) => s + v * right[1][c], 0) > 0.8, 'wrung');
+    }
+    assert.equal(done, 1, `${n}: they arrive`);
+    assert.ok(Math.hypot(l.x - 14, l.z - 6) < 3);
+  }
+});
+
 test('whoever is struck at lets go, and the dead stay where they are', () => {
   const P = crowdless(),
     l = body(100001, 2, 0);

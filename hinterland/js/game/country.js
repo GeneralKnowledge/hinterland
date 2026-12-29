@@ -8,7 +8,7 @@ import { builtNear } from 'desert/js/world.js';
 import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
 import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shire.js';
 import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from '../lands.js';
-import { sample, clock as dunes } from '../map.js';
+import { sample, clock as dunes, counted } from '../map.js';
 import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
@@ -18,7 +18,8 @@ import { tidy } from '../steading.js';
 import { swept as yarded } from '../crossings.js';
 import { pastured } from '../homesteads/bounds.js';
 import { cities as sites } from '../cities.js';
-import { felled } from '../grows.js';
+import { FUEL } from 'base/gathered.js';
+import { felled, carried } from '../grows.js';
 import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
 import { within } from 'base/blocks.js';
@@ -121,12 +122,20 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
+  counted.of = id => roads.trade?.s.nodes[id]?.folk ?? null;
   felled.test = (x, z, r) => edge.outside.test(x, z, r);
   taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4);
-  swept.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z) || edge.outside.test(x, z, 1.4);
+  swept.test = (x, z, kind) =>
+    (FUEL.has(kind) && carried(x, z)) ||
+    tidy(x, z) ||
+    pastured(x, z) ||
+    yarded(x, z) ||
+    edge.outside.test(x, z, 1.4);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
-    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < sites[c.id].most + 25) ||
+    CITIES.some(
+      c => Math.hypot(x - c.x, z - c.z) < sites[c.id].most + 25 && sites[c.id].outside(x - c.x, z - c.z) < 14,
+    ) ||
     roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
     yarded(x, z, 12);
 

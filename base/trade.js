@@ -1424,8 +1424,8 @@ export class Trade {
         return;
       }
       K.food = Math.min(
-        60,
-        K.food + [4, 5.4, 7.2, 2][season] * s.sky * Math.min(1.5, N.folk / (n.hands ?? 8)),
+        60 * Math.max(0.5, n.size ?? 1),
+        K.food + [4, 5.4, 7.2, 2][season] * (n.size ?? 1) * s.sky * Math.min(1.5, N.folk / (n.hands ?? 8)),
       );
       N.folk += K.food > 4 && N.folk < (n.room ?? 13) ? 0.012 : 0;
       // A full town, and room on the land: a family leaves the one for the other.

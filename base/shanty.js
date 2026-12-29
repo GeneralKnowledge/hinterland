@@ -10,10 +10,8 @@ import {
   rag,
   sack,
   bucket,
-  basket,
   billets,
   stacked,
-  barrel,
   stool,
   bench,
   wheel,
@@ -23,6 +21,7 @@ import { crooked, rough, boards, prop, trinket, TRINKETS } from './handmade.js';
 import { patch } from './patches.js';
 import { trough, hayheap, straw, loaf, jug, bowls, mug, casks } from './furniture.js';
 import { cart } from './homes.js';
+import { cask, woven } from './stores.js';
 
 const { sin, cos, floor, min, max, PI } = Math,
   no = { solid: false },
@@ -264,7 +263,7 @@ export function hut(b, { W = 3, D = 2.6, seed = 0.5, years = 0.4 } = {}, g = fla
     if (h(16) < 0.55) trinket(o, pick(Object.keys(TRINKETS).filter(k => ['horseshoe', 'wreath', 'horns', 'herbs', 'onions', 'chime'].includes(k)), h(17)), door[1] + 0.3, F - 0.32, -D / 2 - 0.14, 0, h(18)); // prettier-ignore
   }
   // what stands about: more of it the longer they have been here
-  const things = [q => bucket(q, h(20) < 0.2), q => basket(q), q => sack(q), q => billets(q, 6, 0.25, 3), q => stool(q), q => barrel(q), q => jug(q, h(21)), q => stacked(q, 1.1, 0.5)]; // prettier-ignore
+  const things = [q => bucket(q, h(20) < 0.2), q => woven(q, h(41), { form: pick(['bushel', 'flat', 'back', 'trug'], h(42)), holds: pick([null, 'onions', 'turnips', 'nuts'], h(43)), full: 0.5 }), q => sack(q), q => billets(q, 6, 0.25, 3), q => stool(q), q => cask(q, h(44), { holds: 'water', full: h(45) }), q => jug(q, h(21)), q => stacked(q, 1.1, 0.5)]; // prettier-ignore
   for (let i = 0; i < 1 + 3.6 * years + h(22); i++) {
     const e = i % 2 ? 1 : -1,
       x = e * (W / 2 - 0.25 - 0.5 * h(23 + i)),
@@ -431,7 +430,7 @@ export function narrow(
       stick(q, [x + s * 0.26, 0.8, z(0)], [x + s * 0.26, tall[0] + 0.85, z(n)], 0.026);
     }
   });
-  const near = [q => bucket(q), q => barrel(q), q => stacked(q, 1, 0.6), q => stool(q), q => basket(q)];
+  const near = [q => bucket(q), q => cask(q, h(136), { holds: 'water', full: h(137) }), q => stacked(q, 1, 0.6), q => stool(q), q => woven(q, h(138), { form: 'bushel', holds: h(139) < 0.5 ? 'turnips' : null, full: 0.6 })];
   for (let i = 0; i < 2 + h(125); i++) {
     const x = (i ? 1 : -1) * (W / 2 - 0.4),
       z = -D / 2 - 0.35;
@@ -465,7 +464,7 @@ const SELLS = {
   greens: (b, h, y) => {
     for (let i = 0; i < 5; i++) {
       const o = put(b, -0.9 + i * 0.45, y, 0.05 * (h(i) - 0.5));
-      basket(o);
+      woven(o, h(i + 60), { form: 'market', size: 0.9 });
       for (let k = 0; k < 5; k++) o.block(0.1 * cos(k * 1.3), 0.17 + 0.03 * k, 0.1 * sin(k * 1.3), 0.15, 0.12, 0.15, { ...rag([2, 10, 3, 9][i % 4]), tx: 0.6, tz: 0.6, yaw: k }); // prettier-ignore
     }
   },
@@ -514,7 +513,7 @@ export function booth(b, { W = 2.8, seed = 0.5, sells = 'bread' } = {}, g = flat
     for (const e of [-1, 1]) {
       const x = e * L * 0.36,
         q = put(o, x, g(x, 0), 0);
-      if (h(12 + e) < 0.4) barrel(q, false);
+      if (h(12 + e) < 0.4) cask(q, h(18 + e), { holds: 'meal', solid: false });
       else if (h(12 + e) < 0.6)
         for (let k = 0; k < 2; k++) q.block(0, k * 0.37, 0, 0.6 - 0.05 * k, 0.37, 0.55, { ...w, seed: h(14 + k) }); // prettier-ignore
       else
@@ -539,7 +538,7 @@ export function booth(b, { W = 2.8, seed = 0.5, sells = 'bread' } = {}, g = flat
   });
   sack(put(b, W / 2 - 0.35, g(W / 2 - 0.35, 0.6), 0.6));
   if (h(31) < 0.6) stool(put(b, -0.3, g(-0.3, 0.85), 0.85, h(32)));
-  if (h(33) < 0.5) basket(put(b, -W / 2 + 0.3, g(-W / 2 + 0.3, 0.55), 0.55));
+  if (h(33) < 0.6) woven(put(b, -W / 2 + 0.3, g(-W / 2 + 0.3, 0.55), 0.55), h(34), { form: h(35) < 0.5 ? 'back' : 'hamper' }); // what it was all carried here in
 }
 // Casks on a trestle under a sail, and somewhere to sit that is mostly logs.
 export function alebench(b, { W = 5.6, D = 4.2, seed = 0.5 } = {}, g = flat) {
@@ -555,7 +554,7 @@ export function alebench(b, { W = 5.6, D = 4.2, seed = 0.5 } = {}, g = flat) {
     cloth(o, ...p.map(([x, z], i) => [x, top[i], z]), dye, { sag: 0.3, n: 6, seed: h(8) });
     // a door for a counter
     o.block(-0.9, y + 0.78, 0.65, 2, 0.06, 0.62, { ...w, seed: h(9) });
-    for (const x of [-1.6, -0.2]) barrel(put(o, x, y - 0.05, 0.65), false);
+    for (const x of [-1.6, -0.2]) cask(put(o, x, y - 0.05, 0.65), h(60 + x), { holds: 'beer', solid: false });
     bump(o, -1.95, 0.15, y, y + 0.8, 0.35, 0.95);
     for (let i = 0; i < 4; i++)
       mug(put(o, -1.6 + 0.4 * i, y + 0.84, 0.5 + 0.25 * h(10 + i)), h(14 + i), i === 1);

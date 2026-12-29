@@ -5,14 +5,17 @@ import { house, cart, STONE, WOOD, EARTH, STRAW, THATCH, GLOW, BURNT, IRON } fro
 import { pegs, logs } from 'base/works.js';
 import { fence, rick, rough, crooked, boards } from 'base/handmade.js';
 import { YEAR } from 'base/world.js';
-import { firestones, bucket, basket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
+import { firestones, bucket, bench, chopping, stick, put, spade, sack } from 'base/goods.js';
 import { sheaves, standing } from 'base/fieldwork.js';
 import { place } from 'base/strips.js';
 import { hash } from 'base/random.js';
 import { BEDS, PEN } from '../steading.js';
 import { WELL } from './spots.js';
+import { cartshed } from 'base/barns.js';
+import { stock, woven } from 'base/stores.js';
 
 export const HEAP = 0.14; // how high a bed is over the ground
+const LEAVES = ['cabbages', 'tea'];
 const soft = { solid: false },
   part = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
 
@@ -141,7 +144,19 @@ function draw(b, p, h, g, left) {
   heaps(b, BEDS.slice(0, n), g);
   if (k >= 0.6 && !h.you) hurdles(b, g, how);
   if (h.has?.includes('plough')) plough(b, p.w / 2 + 1.6, g(p.w / 2 + 1.6, 1.4), 1.4, 0.5);
-  if (h.has?.includes('cart')) cart(b, p.w / 2 + 2, g(p.w / 2 + 2, -2.8), -2.8, 0.25, { load: 2 });
+  if (h.has?.includes('cart')) {
+    const X = p.w / 2 + 2,
+      Y = g(X, -2.8),
+      r = q => hash(Math.floor(p.seed * 999), q, 1643);
+    cart(b, X, Y, -2.8, 0.25, { load: 2 });
+    // before long somebody is tired of a wet load
+    if (k >= 1 && (h.has.length > 2 || r(1) < 0.45)) {
+      const o = put(b, X, Y, -2.5, 0.25),
+        [c, s] = [Math.cos(0.25), Math.sin(0.25)];
+      cartshed(o, { ...how, seed: r(2), w: 2.6 + 0.4 * r(3), d: 3.4 + 0.5 * r(4), sand: p.dry }, (u, v) => g(X + u * c + v * s, -2.5 - u * s + v * c) - Y); // prettier-ignore
+      stock(put(o, 0, 0, 1.35), r(5), { W: 2.2, D: 0.62, of: [['meal', 'back', 'crate'][Math.floor(3 * r(6))], 'sack', ['oil', 'hamper', 'meal'][Math.floor(3 * r(7))]], fruit: ['turnips', 'onions'] }); // prettier-ignore
+    }
+  }
   if (h.has?.includes('loom')) {
     // cloth, bleaching on a line
     const y = g(-p.w / 2 - 1, 4.3);
@@ -157,7 +172,11 @@ function draw(b, p, h, g, left) {
   }
   if (Object.keys(h.store ?? {}).length && k >= 1) {
     const f = -p.d / 2 - 0.7;
-    basket(put(b, p.w / 2 - 0.6, g(p.w / 2, f), f));
+    // one basket of each thing they have most of
+    Object.keys(h.store)
+      .sort((x, y) => h.store[y] - h.store[x])
+      .slice(0, 2)
+      .forEach((c, i) => woven(put(b, p.w / 2 - 0.5 + 0.62 * i, g(p.w / 2, f), f - 0.15 * i), hash(p.i, i, 1644), { form: ['bushel', 'flat', 'back', 'trug'][Math.floor(4 * hash(p.i, 4 + i, 1644))], holds: LEAVES.includes(c) ? 'greens' : c, full: Math.min(1, 0.35 + h.store[c] / 16) })); // prettier-ignore
     if (Object.values(h.store).reduce((a, v) => a + v, 0) > 12)
       sack(put(b, p.w / 2 - 1.2, g(p.w / 2, f), f + 0.1, 0.4), 14);
   }

@@ -15,6 +15,7 @@ import { standing, turn as harvest } from 'base/fieldwork.js';
 import { hash, smooth } from 'base/random.js';
 import { sites, turn, inside, BEDS, PEN } from './steading.js';
 import { road } from './outskirts.js';
+import { Minds } from './minds.js';
 import { Farms, pick, season, RENT, HOUSE } from './homesteads/life.js';
 import { Days } from './homesteads/days.js';
 import { AtHome } from 'base/athome.js';
@@ -106,10 +107,16 @@ export class Homesteads extends Part {
       talk: ({ p }, n) => {
         const { o, h, who } = p.at,
           l = this.said.lines(o, h, who);
-        return l[n % l.length];
+        return this.minds.says(p, n) ?? l[n % l.length];
       },
     };
     this.people = new People(stage, this.homes, { up: (x, z) => deck(x, z, stage.clip.h(x, z)), clear: () => true }, { day, max: TOUCH ? 26 : 40 }); // prettier-ignore
+    this.minds = new Minds(
+      this.people,
+      this.world,
+      p => 'farm:' + p.id,
+      () => this.roads.trade?.lives,
+    );
     this.people.more = (add, now) => (this.#show(add, now), this.#within(add, now));
     this.inside = new AtHome();
     this.homes.also = () => this.#smoke();
@@ -336,6 +343,7 @@ export class Homesteads extends Part {
     crops.update(day);
     this.world.s.hour = day * 24;
     this.people.update(dt, day, this.g.st, playing);
+    if (playing) this.minds.shy(dt);
     this.gates.update(dt, [this.g.st, ...this.people.list.filter(q => q.world === this.world && !q.dead)]);
     const part = day % 1,
       fires = part > 0.6 && part < 0.93 ? (this.near ?? []).slice(0, 3).filter(o => D(o, eye) < 400 && this.places[o.id].folk) : []; // prettier-ignore
@@ -459,6 +467,7 @@ export class Homesteads extends Part {
     this.world.wrong(p.folk, -0.25);
     bearing.of?.wicked(p.health < 0.05 ? 0.2 : 0.05);
     h.regard = Math.min(h.regard, -0.6);
+    this.minds.struck(p, hurt, p.health <= 0.05, o.id);
     if (p.health > 0.05) return false;
     N.folk = Math.max(0, N.folk - 1);
     this.life.killed(o, who.id);
@@ -642,7 +651,14 @@ export class Homesteads extends Part {
       { st } = g,
       A = life.s.at[o.id],
       bag = (st.bag.goods ??= {}),
-      l = [{ text: this.reply ?? said.hail(o, h, who), small: said.who(o, h, who), mark: h.regard }],
+      day = Math.floor(life.s.day),
+      l = [
+        {
+          text: this.reply ?? this.minds.says(p, day) ?? said.hail(o, h, who),
+          small: said.who(o, h, who),
+          mark: h.regard,
+        },
+      ],
       again = text => {
         this.reply = text;
         this.leaf.start();

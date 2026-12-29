@@ -436,7 +436,7 @@ export const smithy = {
           i < 4 && F.WARES[n] && F.WARES.pot && F.jug(at(x0 + 0.9 + i * 0.6, -D / 2 + 0.1, 0, 1.01), k + i),
       );
     // in the yard: what is waiting to be mended
-    F.casks(at(x1 + 4.9, 2.9), 1, k, 1);
+    F.casks(at(x1 + 4.9, 2.9), 1, k, 1, 'oil'); // blades are quenched in it
     for (let i = 0; i < 3; i++)
       drum(
         b,

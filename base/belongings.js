@@ -2,9 +2,10 @@
 // there, and what lies about where somebody works at a trade. settle() finds the places, set() draws them. The frame is the house's own: front to -z.
 import { hash } from './random.js';
 import { STONE, DAUB, WOOD, BURNT, STRAW, IRON, EARTH } from './stuff.js';
-import { put, stick, rag, wheel, barrel, bucket, basket, sack, stool, stacked, chopping, horse, hide, billets, spade, chips, KINDS } from './goods.js'; // prettier-ignore
+import { put, stick, rag, wheel, bucket, sack, stool, stacked, chopping, horse, hide, billets, spade, chips, KINDS } from './goods.js'; // prettier-ignore
 import { ODD, plate } from './patches.js';
 import { WORN, tufts } from './leftovers.js';
+import { cask, woven } from './stores.js';
 
 const { cos, sin, hypot, min, max, floor, PI } = Math,
   no = { solid: false },
@@ -171,8 +172,7 @@ const AT = {
   },
   rain(b, t, k) {
     if (t.what === 'barrel') {
-      barrel(b);
-      b.round([0, 0.83, 0], [0, 0.845, 0], 0.235, 0.235, { mat: BURNT, ...no, caps: 2 });
+      cask(b, hash(k, 2, 2098), { holds: 'water', full: hash(k, 3, 2098) });
       if (hash(k, 1, 2098) < 0.5) stick(b, [-0.1, 0.85, 0.25], [0.14, 2, 0.1], 0.03, { ...w, thin: 1 }); // a split pole that leads the rain in
       return;
     }
@@ -257,12 +257,12 @@ const AT = {
   },
   table(b, t, k) {
     if (t.what === 'millstone') {
-      barrel(b);
+      cask(b, hash(k, 4, 2098), { high: 0.84 });
       return mill(b, 0.98);
     }
     for (const e of [-1, 1]) {
       const q = put(b, e * 0.45, 0, 0, hash(k, e + 2, 2102) * 0.5);
-      if (hash(k, 5 + e, 2102) < 0.4) barrel(put(q, 0, -0.12, 0), false);
+      if (hash(k, 5 + e, 2102) < 0.4) cask(put(q, 0, -0.14, 0), hash(k, 7 + e, 2102), { solid: false, high: 0.86 });
       else for (const u of [-1, 1]) stick(q, [0, -0.1, u * 0.3], [0, 0.72, -u * 0.16], 0.035, w);
     }
     if (t.what === 'wheel') wheel(put(b, 0.5, 0.74, 0), 0.5, 1.5708);
@@ -312,7 +312,7 @@ function lies(b, t, k, sand) {
     if (h(2) < 0.6) stone(put(b, 0.55, 0, -0.15, 0.7), k + 1, 0.5, 0.28, 0.36);
   } else if (what === 'boat') put(b, 0, 0.44, -0.1).bend(([x, y, z]) => [x, -y * 0.98, z], HOLDS.boat);
   else if (what === 'stump') stump(b, k);
-  else if (what === 'barrel') (h(3) < 0.5 ? barrel : KINDS.staves.make)(b);
+  else if (what === 'barrel') h(3) < 0.5 ? cask(b, h(5), { holds: ['beer', 'meal', 'water'][floor(3 * h(6))], full: 0 }) : KINDS.staves.make(b); // prettier-ignore
   else (HOLDS[what] ?? stump)(b, k);
   if (grown) tufts(b, floor(4 + 9 * grown), 0.55, k % 90, 0.25 + 0.25 * grown);
 }
@@ -320,7 +320,7 @@ const LIES = { boat: [1.7, 0.8], plough: [1.6, 0.9], net: [0.7, 0.6], shaft: [0.
 
 // What lies about where somebody is at work, by trade: [along, away, draw]. Nobody works at a trade that needs none of it.
 const WORK = {
-  farmer: [1.2, 0.7, (b, k) => { spade(b, 0.3); basket(put(b, 0.45, 0, -0.1)); if (k % 2) sack(put(b, -0.4, 0, 0.05), k); }], // prettier-ignore
+  farmer: [1.2, 0.7, (b, k) => { spade(b, 0.3); woven(put(b, 0.45, 0, -0.1), hash(k, 1, 2104), { form: 'bushel', holds: k % 3 ? 'turnips' : 'onions', full: 0.7 }); if (k % 2) sack(put(b, -0.4, 0, 0.05), k); }], // prettier-ignore
   woodcutter: [1.8, 1.2, b => horse(b)],
   carpenter: [1.8, 1.2, b => { horse(b); KINDS.planks.make(put(b, 0.4, 0, -0.6, 0.4)); }], // prettier-ignore
   hunter: [1.7, 0.4, b => { hide(b); box(b, 1.5, 1.6, 0.1); }], // prettier-ignore
@@ -330,12 +330,12 @@ const WORK = {
   cooper: [1.4, 0.9, b => { KINDS.staves.make(put(b, 0, 0, -0.2)); HOLDS.barrel(put(b, 0.55, 0, 0.1)); }], // prettier-ignore
   smith: [1.2, 0.8, (b, k) => { for (let i = 0; i < 6; i++) b.block((hash(k, i, 2106) - 0.5) * 0.9, 0.03 * i, (hash(k, i + 9, 2106) - 0.5) * 0.5, 0.4, 0.05, 0.07, { ...I, yaw: i * 1.3, roll: 0.2 * (i % 2) }); stick(b, [0.4, 0, -0.1], [0.5, 1.1, 0.25], 0.02, I); }], // prettier-ignore
   mason: [1.4, 1, (b, k) => { stone(put(b, -0.3, 0, 0), k, 0.6, 0.35, 0.4); stone(put(b, 0.4, 0, -0.1, 0.5), k + 1, 0.45, 0.3, 0.35); chips(b, 8, 0.7, k % 30); }], // prettier-ignore
-  baker: [1.1, 0.6, (b, k) => { sack(b, k); sack(put(b, 0.46, 0, 0.05), 3); basket(put(b, -0.5, 0, 0)); }], // prettier-ignore
+  baker: [1.1, 0.6, (b, k) => { sack(b, k); sack(put(b, 0.46, 0, 0.05), 3); woven(put(b, -0.5, 0, 0), hash(k, 2, 2104), { form: 'market', holds: 'loaves' }); }], // prettier-ignore
   miller: [1.1, 0.6, (b, k) => { sack(b, k); sack(put(b, 0.46, 0, 0.05), 3); sack(put(b, 0.23, 0.4, 0.05), 5); }], // prettier-ignore
-  fisher: [1.2, 0.7, b => { basket(b); basket(put(b, 0.5, 0, 0.1)); stick(b, [-0.4, 0, -0.1], [-0.3, 2.3, 0.28], 0.013); stick(b, [-0.5, 0, -0.1], [-0.46, 2.1, 0.28], 0.012); }], // prettier-ignore
+  fisher: [1.2, 0.7, (b, k) => { woven(b, hash(k, 3, 2104), { form: 'creel', holds: 'fish' }); woven(put(b, 0.5, 0, 0.1), hash(k, 4, 2104), { form: 'flat' }); stick(b, [-0.4, 0, -0.1], [-0.3, 2.3, 0.28], 0.013); stick(b, [-0.5, 0, -0.1], [-0.46, 2.1, 0.28], 0.012); }], // prettier-ignore
   weaver: [1.7, 0.4, (b, k) => { for (const x of [-0.75, 0.75]) stick(b, [x, -0.3, 0], [x, 1.35, 0], 0.035); b.block(0, 0.42, 0, 1.4, 0.75, 0.016, rag([5, 14, 0, 12][k % 4])); }], // cloth, stretched to dry. prettier-ignore
   shepherd: [1, 0.6, b => { bucket(b); stool(put(b, 0.5, 0, 0)); }], // prettier-ignore
-  brewer: [1.4, 0.7, b => { barrel(b); barrel(put(b, 0.62, 0, 0.05)); }], // prettier-ignore
+  brewer: [1.4, 0.7, (b, k) => { cask(b, hash(k, 5, 2104)); cask(put(b, 0.64, 0, 0.05), hash(k, 6, 2104)); }], // prettier-ignore
   trader: [1.4, 0.8, b => { HOLDS.crate(b); HOLDS.crate(put(b, 0.75, 0, 0.05, 0.2)); sack(put(b, 0.1, 0.36, 0), 7); }], // prettier-ignore
   charcoal: [1, 0.7, b => { sack(b, 0); sack(put(b, 0.44, 0, 0), 0); spade(put(b, -0.4, 0, 0), 0.3); }], // prettier-ignore
 }; // prettier-ignore

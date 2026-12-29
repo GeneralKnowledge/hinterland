@@ -17,8 +17,8 @@ export function milk(o, h, day) {
   return full * kinds(`farm ${o.id}/${h.i} the ${h.line}s`).reduce((n, k) => n + (GIVES[k] ?? 0), 0);
 }
 export const ripe = (h, day) => (h.cheese ?? []).filter(d => day - d >= RIPE).length;
-// One day of one house. market: somebody of it walks to town today. Returns how many wheels were sold there.
-export function dairy(o, h, day, market) {
+// One day of one house. market: somebody of it walks to town today; paid(n): how much of a price the town can pay. Returns how many wheels were sold there.
+export function dairy(o, h, day, market, paid = n => n) {
   const got = milk(o, h, day);
   h.cheese ??= [];
   h.milk ??= WHEEL * own(`${o.id}/${h.i}`, 65); // not all on the same day
@@ -35,7 +35,7 @@ export function dairy(o, h, day, market) {
     h.cheese.shift();
     sold++;
   }
-  h.coin += Math.round(sold * GOODS.cheese.coin * 0.8);
+  h.coin += paid(sold * GOODS.cheese.coin * 0.8);
   return sold;
 }
 // One of the ripe ones, for whoever buys or takes it.

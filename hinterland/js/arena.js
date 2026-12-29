@@ -99,6 +99,13 @@ export const BOUTS = {
     watch: true,
     arms: { sword: 0, shield: 0 },
   },
+  // spears and shields against a crowd that takes hold of them (base/grapple.js)
+  mob: {
+    name: 'Watch ten soldiers with spears against a hundred peasants',
+    many: { soldiers: 10, peasants: 100, spears: true },
+    watch: true,
+    arms: { sword: 0, shield: 0 },
+  },
   army: {
     name: 'Watch fifty soldiers against five hundred peasants',
     many: { soldiers: 50, peasants: 500, spears: true, apart: 40 },

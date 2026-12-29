@@ -42,9 +42,28 @@ export function beaten(g) {
     sound.clang(0.8);
     g.shell.hint(`Your ${ARMS[k].short.toLowerCase()} is struck out of your hand.`, 3);
   };
+  // Pulled out of their hand, or off their arm, by whoever had hold of it (base/grapple.js). gets: they have it now.
+  const seized = (o, what, { gets, u, at }) => {
+    const k = st.sword,
+      of = g.folk().find(p => p.people.list.some(q => q.id === o.id))?.people,
+      from = at ?? [st.x, st.y + 1.1, st.z],
+      way = [u[0] * 2.4, 1.6, u[1] * 2.4];
+    if (what === 'shield') {
+      st.shield = 0;
+      of?.pieces.drop(o, { wear: WEAR.shield }, from, way);
+      g.shell.hint('Your shield is torn off your arm.', 3);
+      return;
+    }
+    if (!k || k === AXE) return;
+    disarm(st, k);
+    st.sword = 0;
+    if (!gets && of) of.pieces.drop(o, { gear: GEARS[k] ?? GEAR.sword }, from, way).own = k;
+    g.shell.hint(`Your ${ARMS[k].short.toLowerCase()} is pulled out of your hand${gets ? ', and now they have it' : ''}.`, 3); // prettier-ignore
+  };
   const fight = new Fight(stage, crowd, st, one, {
     frag: FRAG,
     sound,
+    hint: (...a) => g.shell.hint(...a),
     stops: (x, y, z) => g.solidAt(x, y, z),
     onOut: o => {
       const c = guards(o);
@@ -112,5 +131,6 @@ export function beaten(g) {
 
   fight.onAir = (yaw, hands, more) => craft.chop(yaw, hands, more);
   fight.onBeaten = slips;
+  fight.onSeized = seized;
   return { fight };
 }

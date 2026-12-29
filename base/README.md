@@ -223,9 +223,14 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `stir.js` | What a crowd makes of a shove, a beating or somebody lying there: most walk on and are held up, some step back, gape, stand round it, join in, or drag them apart, by who they are; whoever is shoved shoves back, fights or goes. On where a game has `weave` and `brawls`; `world.bold(p)` and `world.bond(p, q)` say more of its people, `people.rough` is how often it begins by itself |
 | `heaved.js` | A cart that soldiers push aside, tip over or fling away, its load in the road, until its owner has set it up again. `makeway.js` decides which and `homes.js` draws it |
 | `late.js` | Somebody's own way, kept for a while, so that they can be late on it (`makeway.js`, `stir.js`) |
-| `sheathed.js` | Weapons nobody is using: sword in its scabbard, mace at the belt, shield on the back, bow over the shoulder, and how each is drawn and put away. `calm: true` on somebody in the crowd's list |
+| `sheathed.js` | Weapons nobody is using: sword in its scabbard, mace at the belt, shield on the back, bow over the shoulder, and how each is drawn and put away: always in a hand, the shield first. `calm: true` on somebody in the crowd's list |
 | `doorway.js` | Going in and out by a door: the first opens it, the last shuts it. `people.doorAt = (x, z) => door` for doors that people.js does not know |
 | `together.js` | Those at the same task in the same place each have a part of it: a side of the heap, a lane in the field |
+| `crafttools.js` | 48 more kinds of work for `uses.js`: masons, carpenters, weavers, potters, cooks, porters. `act: 'weaves'`; what is not carried (a loom, a chopping table) comes with it |
+| `gestures.js` | What people do whatever their trade: yawn, point, whisper, shake hands. `act: 'yawns'` |
+| `trades.js` | Which of these a trade does, `atWork('mason', r)`, and how goods are carried, `carrying('casks')` |
+| `dealings.js` | Coin and then goods from hand to hand, between a seller and whoever stands before them |
+| `fidgets.js` | What those with nothing to do pass the time with |
 | `drill.js` | What soldiers do with a spear on the march: `act: 'march'` and `'display'` |
 | `festoon.js` | A street decked out: cloths on the houses, strings of flags, petals thrown on whoever goes by. Two draw calls, all of it moved by the shaders |
 | `standards.js` | What an army carries on poles: cloths with a device on them, long flags, and arms taken from those who lost. Two draw calls; whoever carries one has `act: 'bears'` |

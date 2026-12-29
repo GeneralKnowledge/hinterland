@@ -41,6 +41,9 @@ is never on the map and nothing says where it is.
   Everything else is shown for now; later it is meant to be found by going there.
 - `js/outskirts.js` is the country between the places: what lies about in every land (`LISTS`; the busier a road, the more lies beside it), what each
   household keeps in its yard, and the houses and boats of those who live alone. `nobody.test` keeps it off ground where something else has its own things.
+- `js/outside.js` works out what settles before a city's gates and along its roads: huts, a market, alebenches, washing places, fires, wagon ground. It grows one comer after
+  another, so a smaller settlement is the beginning of a larger one; paths become streets and huts become houses. `js/outsideview.js` keeps the state of each and draws it
+  with `base/shanty.js`. Nobody lives there yet.
 - `js/caves/` is the valley's natural caves (`g.caves`): `plan.js` lays them out, `where.js` places them and cuts the ground at their mouths, `caves.js` builds them and
   says who could live there: `CAVES.md`.
 - `js/habitats.js` is where animals could live, and why there: `HABITATS.md`. Marshes themselves are ground, `fenOf` in `weald/js/shire.js`.

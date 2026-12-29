@@ -95,6 +95,6 @@ export class Purses {
   get all() {
     const { s } = this.trade,
       sum = l => l.reduce((n, o) => n + (o.coin ?? 0), 0);
-    return sum(Object.values(s.nodes)) + sum(s.parties) + sum(s.gangs) + sum(Object.values(s.nodes).flatMap(N => N.edge?.homes ?? [])); // prettier-ignore
+    return sum(Object.values(s.nodes)) + sum(s.parties) + sum(s.gangs) + sum(Object.values(s.nodes).flatMap(N => N.edge?.homes ?? [])) + sum(s.pedlars?.list ?? []); // prettier-ignore
   }
 }

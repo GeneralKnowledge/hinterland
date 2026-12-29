@@ -257,7 +257,13 @@ export class Inns {
     const e = this.all.get(node);
     if (!e || p.gang) return;
     e.w.today += p.kind === 'cart' ? 1 : 0.4;
-    if (e.inn?.open && ['cart', 'patrol', 'host'].includes(p.kind) && !p.after && !p.job && !p.fight)
+    if (
+      e.inn?.open &&
+      (['cart', 'patrol', 'host'].includes(p.kind) || p.rover) &&
+      !p.after &&
+      !p.job &&
+      !p.fight
+    )
       e.inn.stop(p);
   }
   step() {

@@ -12,6 +12,7 @@
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
+//   pedlars: true if people live on the road and go from village to village (pedlars.js),
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { easiest } from './easiest.js';
@@ -30,6 +31,7 @@ import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
 import { Inns } from './inns.js';
+import { Pedlars } from './pedlars.js';
 import { Court, POSTS } from './court.js';
 const STEPS = 96,
   PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
@@ -85,6 +87,7 @@ export class Trade {
     this.residents = new Residents(this); // who really lives in a place, where a game knows it
     if (set.needs) this.needs = new Needs(this);
     if (set.jobs) this.jobs = new Jobs(this);
+    if (set.pedlars) this.pedlars = new Pedlars(this); // those who live on the road
     if (set.glades) (this.bands = new Bands(this)).troubles = new Troubles(this);
     if (state) {
       this.s = state;
@@ -787,6 +790,7 @@ export class Trade {
   #arrive(p) {
     const { s } = this;
     if (p.job && this.jobs?.arrive(p)) return;
+    if (p.rover && this.pedlars?.arrive(p)) return;
     if (p.after && !p.homeward) {
       p.goal = null;
       return;
@@ -905,7 +909,23 @@ export class Trade {
       return;
     }
     if (this.gang(g.gang)?.spares?.includes(o.homeward ? o.to : o.from)) return; // somebody asked them not to
+    if (o.rover) {
+      if (d < 42 && (lying || !g.homeward) && !o.stripped) this.#strip(g, o);
+      return;
+    }
     if (d < 42 && (lying || !g.homeward) && us > them * 0.75) this.fight(g, o);
+  }
+  // Somebody alone who has a pack and no weapon puts it down and lives.
+  #strip(g, o) {
+    o.stripped = true;
+    this.purses.won(g, o);
+    for (const k of GOODS) {
+      g.load[k] = (g.load[k] ?? 0) + (o.load[k] ?? 0);
+      o.load[k] = 0;
+    }
+    this.note('stripped', o, { by: g.gang, name: o.men[0]?.n, w: 1 });
+    const q = this.nearest(o.x, o.z);
+    if (q.d < 80) this.#risky(q.i);
   }
   // Two companies of different cities, each with its own opinion of the other.
   #eye(a, b, d) {
@@ -1424,6 +1444,7 @@ export class Trade {
     if (this.set.leaks) for (const id of this.sides) this.#leak(id);
     this.inns?.dawn(season);
     this.jobs?.dawn();
+    this.pedlars?.dawn();
     this.needs?.dawn();
     this.#avenge();
     this.#war();

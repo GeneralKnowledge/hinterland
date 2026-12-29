@@ -14,6 +14,7 @@
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
+import { easiest } from './easiest.js';
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { crop } from './climate.js';
@@ -302,31 +303,15 @@ export class Trade {
     const key = a + '>' + b,
       was = this.known.get(key);
     if (was !== undefined) return was;
-    const best = new Map([[a, 0]]),
-      by = new Map(),
-      todo = [a];
-    while (todo.length) {
-      let k = 0;
-      for (let i = 1; i < todo.length; i++) if (best.get(todo[i]) < best.get(todo[k])) k = i;
-      const n = todo.splice(k, 1)[0];
-      if (n === b) break;
-      for (const [i, o] of this.ends[n] ?? []) {
-        const c = best.get(n) + this.ways[i].long * (1 + 1.6 * (this.s.risk?.[i] ?? 0));
-        if (c < (best.get(o) ?? 1e9)) {
-          best.set(o, c);
-          by.set(o, [n, i]);
-          if (!todo.includes(o)) todo.push(o);
-        }
-      }
-    }
-    let l = null;
-    if (by.has(b)) {
-      l = [];
-      for (let n = b; n !== a; n = by.get(n)[0]) {
-        const i = by.get(n)[1];
-        l.unshift([i, this.ways[i].b === n ? 1 : 0]);
-      }
-    }
+    const found = easiest(
+        a,
+        (n, go) => {
+          for (const [i, o] of this.ends[n] ?? [])
+            go(o, this.ways[i].long * (1 + 1.6 * (this.s.risk?.[i] ?? 0)), i);
+        },
+        { to: b },
+      ),
+      l = a === b ? null : (found.steps(b)?.map(({ by: i, n }) => [i, this.ways[i].b === n ? 1 : 0]) ?? null);
     this.known.set(key, l);
     return l;
   }
@@ -1611,7 +1596,9 @@ export class Trade {
     const W = this.works[n.id];
     // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is what a winter takes and a little over, never the harvest of ten years
     const plenty = 1 + clamp((K.food - 600) / 300, 0, 3),
-      need = Math.max(0, (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0));
+      need =
+        Math.max(0, (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0)) +
+        this.courts[N.side].soft.given;
     const local = [5, 7, 9, 3][season] * s.sky; // from the fields under the walls
     K.food += local - this.courts[N.side].keeps(local);
     const short = need > 1 ? 1 - K.food / need : 0; // how much of the day's bread was not there
@@ -1877,15 +1864,26 @@ export class Trade {
     const { s } = this,
       S = s.sides[id],
       court = this.courts[id];
+    if (what === 'preacher') {
+      const { dear } = court;
+      return dear.lead && dear.dies(dear.lead, 'slain', by);
+    }
     if (what === 'regent' || (what in POSTS && what !== 'guard')) {
       const p = what === 'regent' ? court.regent : court.holder(what);
       if (!p) return;
-      court.dies(p, 'slain');
+      court.dies(p, 'slain', by);
       return this.note('slain', this.node[this.set.sides[id].seat], { by, to: id, what: POSTS[what]?.title ?? what, name: p.name, w: 2 }); // prettier-ignore
+    }
+    if (what === 'giver' || what === 'mate') {
+      // somebody without a post, whom the city knows all the same (softly.js)
+      const p = court.soft[what];
+      if (!p) return;
+      court.dies(p, 'slain', by);
+      return this.note('slain', this.node[this.set.sides[id].seat], { by, to: id, what: 'house', of: court.house(p)?.name, name: p.name, w: 2 }); // prettier-ignore
     }
     const was = S[what];
     if (!was) return;
-    if (court.who(was.id)) court.dies(court.who(was.id), 'slain');
+    if (court.who(was.id)) court.dies(court.who(was.id), 'slain', by);
     S[what] = null;
     S.uproar = Math.min(1, S.uproar + (what === 'ruler' ? 1 : 0.6));
     (S.empty ??= {})[what] = this.day;

@@ -1,6 +1,7 @@
 // Whoever is on the roads, or lying beside them: the trade of the whole map (base/trade.js) where it can be seen, met, helped and robbed.
 // Trade says who is where and what they want; here they get bodies, and what is done to them goes back to it. Camps, broken carts
 // and what the traveller has built are drawn here too (base/works.js), because they belong to no village.
+import { Minds } from './minds.js';
 import { deck } from './bridges.js';
 import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
@@ -102,6 +103,13 @@ export class Wayfarers extends Part {
     });
     this.up = (x, z) => deck(x, z, stage.clip.h(x, z));
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
+    // whoever is on the road goes by a plain number in the book; one's own soldiers have it from the court
+    this.minds = new Minds(
+      this.people,
+      world,
+      p => (!this.trade?.yours(p.folk) && this.bodies.get(p.id)?.m?.i) || null,
+      () => this.trade?.lives,
+    );
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
     this.works = new Works(this.homes, () => g.ledger, g.sample, g.sound);
@@ -506,6 +514,7 @@ export class Wayfarers extends Part {
       was = m.hp,
       gang = !!party.gang;
     const dead = trade.hit(party, m, hurt);
+    this.minds.struck(p, hurt, dead, 'the road');
     p.health = Math.max(0, m.hp / TIERS[m.tier].hp);
     if (trade.yours(party.side)) {
       const court = trade.court(party.side),
@@ -880,9 +889,14 @@ export class Wayfarers extends Part {
   #say(o, n) {
     const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
-    const own = o.net && this.g.life?.says(o.p, n, o.net);
-    if (own) return own;
-    if (!o.net) return 'Fair walking to you.';
+    return this.minds.talk(
+      o.p,
+      n,
+      () => o.net && this.g.life?.says(o.p, n, o.net),
+      () => (o.net ? this.#own(o, n) : 'Fair walking to you.'),
+    );
+  }
+  #own(o, n) {
     const p = o.net,
       { trade } = this,
       name = id => this.name1(id),
@@ -968,6 +982,22 @@ export class Wayfarers extends Part {
             'everybody knows',
             'would not go',
             'dismissed',
+            'fed the poor',
+            'feeds the poor',
+            'talked round',
+            'would not hear of it',
+            'sent from court',
+            'no more bread',
+            'riot',
+            'gave them bread',
+            'would not strike',
+            'put down',
+            'spoke against',
+            'condemned',
+            'carried to the grave',
+            'burnt in the market',
+            'threw stones',
+            'burnt down',
             'opened the granary',
             'fought over the seat',
             'died',

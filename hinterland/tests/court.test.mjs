@@ -59,7 +59,7 @@ test('a treasurer who is obeyed more than the ruler decides about the taxes', ()
   assert.ok(c.will('coin').greed > 0.3);
 });
 test('the guard gives the seat to whoever pays for it, and keeps what was paid', () => {
-  const c = court(1, 5);
+  const c = court(2, 5);
   rid(c);
   const G = c.holder('guard'),
     rich = c.houses.find(h => h !== c.house(G) && c.head(h) && c.age(c.head(h)) < 70);

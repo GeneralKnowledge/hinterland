@@ -9,6 +9,7 @@
 //   pillar:  { pillar: [x, z], r }                                rock left standing
 // Everything is in metres and in the frame of the space itself, which has +y up. Anything else that has the same questions
 // (open, floor, roof, fits, way, doors, push, clear) can be walked in just as well.
+import { easiest } from './easiest.js';
 import { noise3 } from './random.js';
 
 const CELL = 2,
@@ -255,31 +256,22 @@ export class Under {
       near = p => ids.reduce((a, b) => (gap(nodes[a], p) <= gap(nodes[b], p) ? a : b)),
       A = near(from),
       B = near(to),
-      dist = { [A]: 0 },
-      by = {},
-      done = new Set();
-    for (;;) {
-      let u = null;
-      for (const i in dist) if (!done.has(i) && (u === null || dist[i] < dist[u])) u = i;
-      if (u === null) return null;
-      if (u === B) break;
-      done.add(u);
-      for (const l of links) {
-        if ((l.a !== u && l.b !== u) || l.w < wide || l.h < tall) continue;
-        const v = l.a === u ? l.b : l.a,
-          D = dist[u] + l.pts.reduce((s, p, i) => (i ? s + gap(l.pts[i - 1], p) : 0), 0);
-        if (D < (dist[v] ?? 1e9)) {
-          dist[v] = D;
-          by[v] = [u, l];
-        }
-      }
-    }
-    const legs = [];
-    for (let v = B; v !== A;) {
-      const [u, l] = by[v];
-      legs.unshift(l.a === u ? l.pts : [...l.pts].reverse());
-      v = u;
-    }
+      steps = easiest(
+        A,
+        (u, go) => {
+          for (const l of links) {
+            if ((l.a !== u && l.b !== u) || l.w < wide || l.h < tall) continue;
+            go(
+              l.a === u ? l.b : l.a,
+              (l.long ??= l.pts.reduce((s, p, i) => (i ? s + gap(l.pts[i - 1], p) : 0), 0)),
+              l,
+            );
+          }
+        },
+        { to: B },
+      ).steps(B);
+    if (!steps) return null;
+    const legs = steps.map(({ from: u, by: l }) => (l.a === u ? l.pts : [...l.pts].reverse()));
     const out = [from, ...(legs.length ? legs.flatMap((p, i) => (i ? p.slice(1) : p)) : [nodes[A]]), to];
     // no going back to the first node, or past the last one, when one stands between two
     while (out.length > 3 && gap(out[0], out[2]) < gap(out[1], out[2])) out.splice(1, 1);

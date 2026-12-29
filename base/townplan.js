@@ -2,6 +2,7 @@
 // No plan is laid out. A few houses stood by the water first; the roads found their own way there; whatever came later took the place that suited it
 // then. So nothing has a place because of the middle, and what stands in one city says nothing about the next.
 // Everything is in metres from the point on the map where the city is put down, x to the east and z to the south. A way is a line of points.
+import { easiest } from './easiest.js';
 import { hash, lerp, noise, smooth } from 'base/random.js';
 
 const TAU = Math.PI * 2,
@@ -315,65 +316,30 @@ export class TownPlan {
         this.half,
       ends = new Set(to instanceof Set ? to : to.map(at)),
       s = at(from),
-      G = new Float64Array(this.n * this.n).fill(1e9),
-      back = new Int32Array(this.n * this.n).fill(-1),
-      heap = [[0, s]],
-      up = e => {
-        let i = heap.push(e) - 1;
-        while (i && heap[(i - 1) >> 1][0] > e[0]) ((heap[i] = heap[(i - 1) >> 1]), (i = (i - 1) >> 1));
-        heap[i] = e;
-      },
-      down = () => {
-        const t = heap[0],
-          e = heap.pop();
-        if (heap.length) {
-          let i = 0;
-          for (;;) {
-            let c = 2 * i + 1;
-            if (c >= heap.length) break;
-            if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
-            if (heap[c][0] >= e[0]) break;
-            heap[i] = heap[c];
-            i = c;
+      found = easiest(
+        s,
+        (i, go, g, best) => {
+          const cx = i % this.n,
+            cz = floor(i / this.n);
+          for (const [dx, dz] of STEPS) {
+            const x = cx + dx,
+              z = cz + dz;
+            if (x < 0 || z < 0 || x >= this.n || z >= this.n) continue;
+            const j = z * this.n + x;
+            if (best(j) <= g) continue; // nothing costs less than nothing
+            const c = cost(
+              (x - this.half) * CELL,
+              (z - this.half) * CELL,
+              (cx - this.half) * CELL,
+              (cz - this.half) * CELL,
+            );
+            go(j, hypot(dx, dz) * CELL * (used && this.used[j] ? c * used : c));
           }
-          heap[i] = e;
-        }
-        return t;
-      };
-    G[s] = 0;
-    while (heap.length) {
-      const [g, i] = down();
-      if (g > G[i]) continue;
-      if (g > limit) return null;
-      if (ends.has(i)) {
-        const l = [];
-        for (let k = i; k >= 0; k = back[k])
-          l.push([((k % this.n) - this.half) * CELL, (floor(k / this.n) - this.half) * CELL]);
-        return l.reverse();
-      }
-      const cx = i % this.n,
-        cz = floor(i / this.n);
-      for (const [dx, dz] of STEPS) {
-        const x = cx + dx,
-          z = cz + dz;
-        if (x < 0 || z < 0 || x >= this.n || z >= this.n) continue;
-        const j = z * this.n + x;
-        if (G[j] <= g) continue; // nothing costs less than nothing
-        const c = cost(
-          (x - this.half) * CELL,
-          (z - this.half) * CELL,
-          (cx - this.half) * CELL,
-          (cz - this.half) * CELL,
-        );
-        const v = g + hypot(dx, dz) * CELL * (used && this.used[j] ? c * used : c);
-        if (v < G[j]) {
-          G[j] = v;
-          back[j] = i;
-          up([v, j]);
-        }
-      }
-    }
-    return null;
+        },
+        { to: i => ends.has(i), size: this.n * this.n, limit },
+      ),
+      cell = k => [((k % this.n) - this.half) * CELL, (floor(k / this.n) - this.half) * CELL];
+    return found.at === null ? null : [s, ...found.steps(found.at).map(q => q.n)].map(cell);
   }
   // What walking somewhere costs: a slope is climbed aslant, water only where it can be waded.
   #tread = (x, z, x0, z0) => {

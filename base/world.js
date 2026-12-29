@@ -4,6 +4,7 @@
 //
 // Three levels of detail. Once a day: stores, work, hunger, births, weather, what each people decides. Once an hour: whoever is on a road.
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
+import { easiest } from './easiest.js';
 import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
 import { quarter } from './climate.js';
@@ -343,33 +344,25 @@ export class World {
   }
   // The way somewhere, as roads, for people of one folk. Broken crossings and those who would turn them back are gone round.
   way(from, to, folk, force = false) {
-    const best = new Map([[from, 0]]),
-      by = new Map(),
-      todo = [from];
-    while (todo.length) {
-      todo.sort((a, b) => best.get(a) - best.get(b));
-      const n = todo.shift();
-      if (n === to) break;
-      for (const r of this.set.roads) {
-        const o = r.a === n ? r.b : r.b === n ? r.a : null;
-        if (!o) continue;
-        const q = this.s.roads[r.id];
-        if (this.stopped(r.id) || (!force && this.barred(r.id, folk))) continue;
-        const c =
-          best.get(n) +
-          this.ways.get(r.id).long * (r.rough ?? 1) +
-          (q.holder && q.holder !== folk ? q.toll * 60 : 0);
-        if (c < (best.get(o) ?? 1e9)) {
-          best.set(o, c);
-          by.set(o, [n, r.id]);
-          if (!todo.includes(o)) todo.push(o);
+    if (from === to) return null;
+    const l = easiest(
+      from,
+      (n, go) => {
+        for (const r of this.set.roads) {
+          const o = r.a === n ? r.b : r.b === n ? r.a : null;
+          if (!o) continue;
+          const q = this.s.roads[r.id];
+          if (this.stopped(r.id) || (!force && this.barred(r.id, folk))) continue;
+          go(
+            o,
+            this.ways.get(r.id).long * (r.rough ?? 1) + (q.holder && q.holder !== folk ? q.toll * 60 : 0),
+            r.id,
+          );
         }
-      }
-    }
-    if (!by.has(to)) return null;
-    const l = [];
-    for (let n = to; n !== from; n = by.get(n)[0]) l.unshift({ road: by.get(n)[1], to: n });
-    return l;
+      },
+      { to },
+    ).steps(to);
+    return l && l.map(({ by, n }) => ({ road: by, to: n }));
   }
   stopped(id) {
     const r = this.set.roads.find(q => q.id === id),

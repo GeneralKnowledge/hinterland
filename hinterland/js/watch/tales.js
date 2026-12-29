@@ -1,7 +1,9 @@
 // Turns a story that tools/seek-stories.mjs found into a scene. What is kept of a story is the seed of its world, whom it is about and which events it is made
 // of; the words come from the world itself, on the day, out of its own record. If an event is not there any more, because the rules have changed since, the
 // story is over at once and the next scene comes: nothing is ever shown that did not happen.
-//   { id, seed, title, about, tells: [[day of the game, kind, by, to], ...], who: 'p32', name }
+//   { id, seed, title, about, tells: [[day of the game, kind, by, to], ...], who: 'p32', name, carts }
+// carts: what came to the two villages and left them, 'day:to one:to the other ...', in meals. What the roads bring hangs on every city and every war of that
+// world; with this, only a change to the lives of the villagers themselves makes a story untrue. `seek-stories.mjs carts` writes it down.
 // who and name: somebody of the two villages, whom the camera follows; the events are those of lives/. Without them it is a story of the whole land, out of
 // base/ledger.js, and the camera goes to where each event was.
 // [76, 'sun'] or [40, 'moon'] is that day's eclipse, looked at in the sky, where base/moon.js has it.
@@ -59,7 +61,14 @@ const SKY = {
   moon: { T: 0.765, says: 'The full moon is red.' },
 };
 
-export const tale = ({ id, seed, title, about, who, name, tells }) => {
+const loads = l =>
+  new Map(
+    l.split(' ').map(t => {
+      const [day, ...n] = t.split(':').map(Number);
+      return [day, n];
+    }),
+  );
+export const tale = ({ id, seed, title, about, who, name, tells, carts }) => {
   const book = BOOKS[who ? 'lives' : 'land'],
     shown = d => Math.max(0, d + (who ? 0 : 1)); // the land's book is written in the course of a day, so it is read the morning after
   return {
@@ -72,6 +81,7 @@ export const tale = ({ id, seed, title, about, who, name, tells }) => {
     once: true,
     set(g, w) {
       w.hour(0.02);
+      if (carts) g.village.fed = loads(carts);
       g.village.who();
       return !who || g.village.b?.w.people.find(p => p.id === who)?.name === name ? {} : null;
     },

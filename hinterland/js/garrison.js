@@ -186,25 +186,11 @@ export class Garrison {
     this.aloft(m, f, w, u);
   }
   // ---------------------------------------------------------------- in the streets
-  // From one place in the city to whoever is playing: by the streets, and out through a gate if need be. In the world's own metres.
+  // From one place in the city to whoever is playing: by the streets, and out through a gate if need be.
   #route(x, z, st) {
-    const { site, rampart, at } = this.city,
-      a = [x - at.x, z - at.z],
-      b = [st.x - at.x, st.z - at.z],
-      ins = rampart.within(...a, -1),
-      outs = rampart.within(...b, -1);
-    let l;
-    if (ins === outs) l = ins ? [...site.net.way(a, b), b] : [b];
-    else {
-      const g = site.gates.reduce((p, q) => (hypot(q.x - b[0], q.z - b[1]) + 0.3 * hypot(q.x - a[0], q.z - a[1]) < hypot(p.x - b[0], p.z - b[1]) + 0.3 * hypot(p.x - a[0], p.z - a[1]) ? q : p)), // prettier-ignore
-        i = g.at(-16),
-        o = g.at(18);
-      l = ins ? [...site.net.way(a, i), i, o, b] : [o, i, ...site.net.way(i, b), b];
-      l.gate = g;
-    }
-    const r = l.map(p => [p[0] + at.x, p[1] + at.z]);
-    r.gate = l.gate;
-    return r;
+    const l = this.city.route({ x, z }, st);
+    l.push([st.x, st.z]);
+    return l;
   }
   afoot(f) {
     const { city } = this;

@@ -21,6 +21,7 @@ export const fresh = () => ({
   weak: -1, // until when they are not themselves again after guards had them (beaten.js)
   axe: 1,
   wear: 0, // helmet and armour: WEAR in base/crowd.js
+  spare: 0, // the same, what is in the pack and not worn
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through

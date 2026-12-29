@@ -27,6 +27,7 @@ const HELD = {
   crossbow: CROSSBOW,
 };
 let arrows, bolts, quiver;
+const known = new WeakMap();
 const ID = 9.3e6,
   UP = new THREE.Vector3(0, 1, 0);
 // What an archer has on their back, with what is left in it. Along +y, the back at -z.
@@ -142,23 +143,30 @@ export class Staged {
     this.#sheds(fight);
   }
   // Everything that is shed and every breath, from its place in the fight into the world, and where it comes down.
-  #sheds({ sheds, puffs, floor }) {
-    const { x, z } = this.at,
+  // Worked out once for a fight in a place, since a film begins it anew at every cut.
+  #sheds(fight) {
+    const { sheds, puffs, floor } = fight,
+      { x, z, yaw } = this.at,
       origin = { x, y: this.y, z },
-      rel = p => [p.x - x, p.y - this.y, p.z - z];
-    if (sheds?.length)
-      this.spray = new Spray(this.stage, origin, sheds.map(o => {
-        const p = rel(this.place(o.at)),
-          [, v] = o.v,
-          f = add(o.at, o.v, 0.3),
-          // the ground there, a little further on; asked again for where it really comes down
-          lies = q => { const l = floor?.(q[0], q[2]); return rel(this.place([q[0], l?.[0] ?? 0, q[2]], l?.[1]))[1]; },
-          falls = y => (v + Math.sqrt(Math.max(0, v * v + 19.62 * (p[1] - y)))) / 9.81;
-        const s = falls(lies(f));
-        return { ...o, p, v: this.way(o.v), lands: Math.max(0.01, falls(lies(add(o.at, o.v, s)))) };
-      })); // prettier-ignore
-    if (puffs?.length)
-      this.vapour = new Vapour(this.stage, origin, puffs.map(o => ({ ...o, p: rel(this.place(o.at)), v: this.way(o.way) }))); // prettier-ignore
+      rel = p => [p.x - x, p.y - this.y, p.z - z],
+      there = `${x} ${this.y} ${z} ${yaw}`;
+    let k = known.get(fight);
+    if (k?.there !== there) {
+      const drops = (sheds ?? []).map(o => {
+          const p = rel(this.place(o.at)),
+            [, v] = o.v,
+            f = add(o.at, o.v, 0.3),
+            // the ground there, a little further on; asked again for where it really comes down
+            lies = q => { const l = floor?.(q[0], q[2]); return rel(this.place([q[0], l?.[0] ?? 0, q[2]], l?.[1]))[1]; },
+            falls = y => (v + Math.sqrt(Math.max(0, v * v + 19.62 * (p[1] - y)))) / 9.81;
+          const s = falls(lies(f));
+          return { ...o, p, v: this.way(o.v), lands: Math.max(0.01, falls(lies(add(o.at, o.v, s)))) };
+        }), // prettier-ignore
+        air = (puffs ?? []).map(o => ({ ...o, p: rel(this.place(o.at)), v: this.way(o.way) }));
+      known.set(fight, (k = { there, drops, air }));
+    }
+    if (k.drops.length) this.spray = new Spray(this.stage, origin, k.drops);
+    if (k.air.length) this.vapour = new Vapour(this.stage, origin, k.air);
   }
   // From the fight's own places into the world, and directions the same way.
   way([x, y, f]) {

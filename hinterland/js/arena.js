@@ -5,7 +5,7 @@ import { People } from 'base/people.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
 import { Battle, uprising } from 'base/battle.js';
-import { start as lines, muster, said, ended, orders, remember } from './lines.js';
+import { VILLAGES, start as lines, muster, said, ended, orders, remember } from './lines.js';
 import { Battlefield } from 'base/battlefield.js';
 import { TOUCH } from 'base/stage.js';
 import { Part } from './part.js';
@@ -104,6 +104,7 @@ export const BOUTS = {
     watch: true,
     arms: { sword: 0, shield: 0 },
   },
+  peasants: { name: 'Watch fifty peasants against fifty peasants', as: VILLAGES },
   // two lines who run at each other, set up on a page (lines.js)
   lines: {
     name: 'Set two lines against each other',
@@ -301,6 +302,10 @@ export class Arena extends Part {
   }
   // kind: one of BOUTS.
   start(kind) {
+    if (BOUTS[kind].as) {
+      this.lines = BOUTS[kind].as();
+      kind = 'lines';
+    }
     const { g } = this,
       { st } = g,
       { s } = this.world;
@@ -500,7 +505,7 @@ export class Arena extends Part {
           id,
           name: NAMES[id % NAMES.length],
           folk: SIDES[side].id,
-          job: 'guard',
+          job: this.lines.sides[side].drill === 'peasants' ? 'farmer' : 'guard',
           home: null,
           health: 1,
           bold: 0.6,

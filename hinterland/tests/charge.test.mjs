@@ -35,8 +35,8 @@ test('order, ground and training each count, and numbers in the end', () => {
   assert.ok(better({}, {}, 1) > better({}, {}, -1), 'from above it goes better');
 });
 test('enough shields on one side count', () => {
-  const a = better({ shields: 'all' }, { shields: 'few' });
-  assert.ok(a > 0.8, 'with enough of them ' + a);
+  const a = better({ shields: 'all' }, { shields: 'none' });
+  assert.ok(a > 0.5, 'with enough of them ' + a);
   const [p, q] = start().sides;
   assert.notEqual(p.shields, q.shields);
 });

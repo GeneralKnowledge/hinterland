@@ -15,6 +15,7 @@ import { lifts, quick } from './frail.js';
 import { choose, follow } from './aiming.js';
 import { speed, during, kindOf, ways, placed, stops } from './swing.js';
 import { shoots, NEAR as CLOSE } from './archery.js';
+import { SHED } from './shed.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   chance = () => Math.random(),
@@ -33,6 +34,7 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   ];
 const LOW = ['chest', 0.25];
 const RING = 8; // how many who have learnt it can get at one at the same time
+for (const k in SHED) ARMED[k] = SHED[k].blow;
 export const armed = gear => ARMED[gear] ?? ARMED[GEAR.none];
 // How much of a blow comes through to somebody: by the part, and what is worn there.
 export function through(part, wear, blunt) {
@@ -417,7 +419,7 @@ export class Brawl {
     if (f.gear === undefined) {
       f.gear = f.fists
         ? GEAR.none
-        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear)
+        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear

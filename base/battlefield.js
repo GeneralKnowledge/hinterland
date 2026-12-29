@@ -302,7 +302,7 @@ export class Battlefield {
       o.folk,
       o.tone,
       o.hood,
-      gear + wear,
+      (gear > 7 ? GEAR.tool : gear) + wear,
       o.fit ?? undefined,
       w,
     );

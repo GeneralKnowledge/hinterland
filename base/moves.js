@@ -9,6 +9,7 @@ import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
 import { Player, highstep } from './acting.js';
 import { ACTS } from './acts.js';
+import { SHED } from './shed.js';
 import { MEDLEYS } from './medleys.js';
 import { strike, parries, TAKES } from './swing.js';
 import { Own, Spell, spellOf, piece, has } from './takes.js';
@@ -563,7 +564,7 @@ export function habit(p, v, t, uses) {
           ? 'idle-a'
           : g === SWORD || g === MACE
             ? 'idle-sword'
-            : g === TOOL
+            : g === TOOL || g in SHED
               ? 'one-hand-weapon-idle'
               : 'fighting-idle',
       1,
@@ -592,6 +593,7 @@ export const BLOWS = {
   [TOOL]: ['two-handed-overhead-slam', 'two-handed-horizontal-swing'],
   '-1': ['punch-cross', 'melee-hook', 'kick-front'],
 };
+for (const [k, { clips }] of Object.entries(SHED)) BLOWS[k] = clips;
 // ---- what a body does about being hit, on top of whatever it is doing
 const HIGH = [10, 5, 6, 7, 8, 11, 12, 9],
   LEGS = Array(N).fill(0),

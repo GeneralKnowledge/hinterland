@@ -13,7 +13,7 @@ float a=aAt.w*37.+t*(6.+9.*fract(aAt.w*91.)),c=cos(a),s=sin(a);vec2 q=position.x
 vQ=position.xy;vC=aCol;vec4 w=viewMatrix*vec4(p,1.);w.xy+=vec2(c*q.x-s*q.y,s*q.x+c*q.y);if(vA<=0.)w=vec4(0.,0.,9.,1.);gl_Position=projectionMatrix*w;}`,
   F = `${FRAG}
 varying vec2 vQ;varying vec4 vC;varying float vA;
-void main(){float r=length(vQ);if(r>1.)discard;float drop=step(1.5,vC.w);vec3 l=mix(uAmbUp*.95+uLightCol*.3,uAmbUp*1.5+uLightCol*.32,drop);
+void main(){float r=length(vQ);float drop=step(1.5,vC.w),a=atan(vQ.y,vQ.x);if(r>mix(.78+.14*sin(a*3.+vC.r*90.)+.08*sin(a*5.),1.,drop))discard;vec3 l=mix(uAmbUp*.62+uLightCol*.045,uAmbUp*1.5+uLightCol*.32,drop);
 gl_FragColor=vec4(film(vC.rgb*l*(1.+.25*vQ.y)),vA*mix(1.,.75*(1.-smoothstep(.25,1.,r)),drop));}`;
 const { random, min, max, sin, cos, sqrt } = Math;
 export class Clods {
@@ -50,7 +50,7 @@ export class Clods {
         // earth is thrown back from under the foot, water goes out all round and a little along
         way = wet === undefined ? -0.12 * v : 0.22 * v;
       this.#bit(x, wet ?? y + 0.02, z, cos(a) * k + ahead[0] * way, (wet === undefined ? 0.9 + 0.12 * v : 0.7 + 0.22 * v) * (0.5 + 0.8 * random()) * sqrt(max(0.3, tall)), sin(a) * k + ahead[1] * way, // prettier-ignore
-        wet !== undefined ? [0.006 + 0.012 * random() * min(1.4, 0.5 + tall), [0.85, 0.95, 1], 2] : blade ? [0.017 + 0.01 * random(), [0.13 + 0.06 * random(), 0.2, 0.05], 1] : [(0.006 + 0.016 * random() ** 2) * min(1.4, 0.55 + tall), col, 0]); // prettier-ignore
+        wet !== undefined ? [0.006 + 0.012 * random() * min(1.4, 0.5 + tall), [0.85, 0.95, 1], 2] : blade ? [0.017 + 0.01 * random(), [0.08 + 0.05 * random(), 0.14, 0.035], 1] : [(0.005 + 0.013 * random() ** 2) * min(1.4, 0.55 + tall), col, 0]); // prettier-ignore
     }
     if (wet !== undefined) this.rings.add(x, wet, z, 0.25 + 0.35 * tall, min(0.9, 0.35 + 0.1 * v), 1.3);
   }

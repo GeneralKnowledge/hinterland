@@ -11,6 +11,7 @@ the small ones are still stiff parts in `bodies.js`.
 | `fourlegs.js` | how they go, each moment: feet, legs, back, neck, tail, and `manner`, how one differs from the next |
 | `doings.js` | what they do with themselves: `doing`, `did`, `long`, `side` on an animal (`DOINGS` lists them) |
 | `paces.js` | walk, trot, top speed, how fast they get there; `paceOf(kind, seed)`, `within` caps a mover's change of speed |
+| `clods.js` | earth, grass and drops thrown up by each foot; a game switches it on with `stage.hooves` |
 | `tools/beasts.mjs` | pictures and films of any kind doing anything; the head of the file says how |
 
 A new kind is one entry in `menagerie.js`, one in `paces.js`, and one in `KINDS` (`bodies.js`: how tall and wide it counts as, from where it is not seen) with its coat.
@@ -22,6 +23,10 @@ A new kind is one entry in `menagerie.js`, one in `paces.js`, and one in `KINDS`
 - What looks like a backward knee behind is the heel (hock); the real knee is up at the belly and points forward. What looks like a knee in front is a wrist; the elbow is up at the chest and points back.
 - Thigh and shank turn together, as the tendons of a real leg make them; a wrist folds only while the foot is in the air. That is what plain inverse kinematics leaves out.
 
+- Nothing changes at once. What an animal was at, and how fast, dies away into the new thing (inertialisation); a body told to face another way swings round.
+- Whoever drinks or grazes lowers its chest between bent, spread forelegs, one of them forward, for as much as its neck does not reach. A short thick neck (`goes.stiff`) folds less. A test holds
+  that no head goes into its body and that the lips touch.
+
 ## What was measured, and by whom
 | what | used as | source |
 | --- | --- | --- |
@@ -31,6 +36,8 @@ A new kind is one entry in `menagerie.js`, one in `paces.js`, and one in `KINDS`
 | a bear has no trot: walk under 2 m/s, a running walk to 3, then a canter; forepaws turned inwards, 31° at a walk | `SOLE`, `turnsIn` | Shine and others, grizzly bears |
 | wolves and foxes set the hind foot into the print of the fore, all in one line | `goes.line` | wolf.org |
 | which foot stands how: whole foot, toes, or tips of the toes | `SOLE`, `PAW`, `HOOF` | Animal Diversity Web |
+| a wolf's skull is 239 mm long and 138 wide in males, wide 0.58 of its length; a goat's 187 long, 96 high, 89 wide | how wide and deep the heads are | Government of Nunavut, wolf morphology; Markhoz goats, PMC4052618 |
+| a red fox's snout is just over half its skull | `FACE.fox` | PMC7843644 |
 | top speeds | `paces.js` | Hirt and others 2017, Nature Ecol. Evol. 1; Garland 1983, J. Zool. 199 |
 | greyhounds gain about 10 m/s each second, polo ponies 6; above some 5 m/s power is the limit | `paces.js`, `sped` | Williams and others 2009, Biol. Lett. 5 |
 | hunters gain speed 37 % and lose it 72 % quicker than what they hunt | wolf against deer | Wilson and others 2018, Nature 554 |

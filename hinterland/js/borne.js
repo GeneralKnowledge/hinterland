@@ -150,7 +150,17 @@ export class Hurts {
         K.job?.men ?? (K.leg === 'litter' && !K.down ? K.how.who : K.leg === 'walks' ? K.how.who : null);
       who?.forEach((a, i) => {
         const o = K.job ? K.job.P.who.find(q => q.m === a) : K.leg === 'litter' && K.l ? ends(K.l)[K.turned ? 1 - i : i] : at; // prettier-ignore
-        put(p, a, { x: o.x, z: o.z, y: up(o.x, o.z), yaw: o.yaw, gear: -1, exact: true, helps: K, end: i });
+        put(p, a, {
+          x: o.x,
+          z: o.z,
+          y: up(o.x, o.z),
+          yaw: o.yaw,
+          gear: -1,
+          armed: false,
+          exact: true,
+          helps: K,
+          end: i,
+        });
       });
     }
     return free;
@@ -203,7 +213,15 @@ export class Hurts {
       return { m, id: o.id, x: o.x, z: o.z, yaw: o.yaw, tall: o.tall ?? 1 };
     });
     K.leg = 'lifted';
-    K.job = { men: two, P: new Pickup(l, who, up, { cart: cart || null, slot: how.slot ?? 1, life: 0.35 }) };
+    K.job = {
+      men: two,
+      P: new Pickup(l, who, up, {
+        cart: cart || null,
+        slot: how.slot ?? 1,
+        life: 0.35,
+        shuns: this.#cart(K.p, this.last),
+      }),
+    };
   }
   #cart(p, among = this.roads.carts) {
     return among?.find(c => c.id === `road ${p.id}`);

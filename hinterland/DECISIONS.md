@@ -242,6 +242,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   blow turns them and pushes them its own way. A mace on a raised shield can still floor them. No movement may lock anybody.
 - **A long battle is slow.** Two equal walls press for half a minute, draw apart because neither has breath, change rows file by file and press again. It wears on everybody's courage after some minutes, most on the side that has
   lost more, and that ends it, after 3 to 9 minutes. Shield stops on shield; the fresher wall pushes the other back.
+- **Nobody who is hurt is left on the road** (Reuben, 29 December 2026). A little more than half of those who go down there are alive. Whoever has won puts them on the cart, two at the most, or
+  carries them between two at 1.23 m/s, where a walk is 1.32. Whoever had to run comes back when the others have gone. Whoever has nobody is found by the next who come by, or fetched by two out of the
+  nearest town, once they are missed, five hours later. They are nursed there for days and may still die. Robbers mostly lie where they fell: hardly anybody looks for them.
 - **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. In 36 battles one in seven of the fallen was brought out alive, equally on both sides.
 - **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
 - **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.

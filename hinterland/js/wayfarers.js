@@ -137,7 +137,8 @@ export class Wayfarers extends Part {
     const t = this.trade;
     t.land = this.g.quarry?.living() ?? t.land; // the trees and the deer the towns live on are those one can fell and shoot
     this.wrecks = new Wrecks(this.g.ledger, t, this.g.salvage?.ways);
-    if (this.g.salvage) Object.assign(t.lies.ways, { people: this.g.salvage.ways.people, busy: this.g.salvage.ways.busy });
+    if (this.g.salvage)
+      Object.assign(t.lies.ways, { people: this.g.salvage.ways.people, busy: this.g.salvage.ways.busy });
     t.near = (x, z) => this.watching && Math.hypot(x - this.g.st.x, z - this.g.st.z) < SEEN;
     t.advance(this.g.date());
     t.onDeath = (p, m) => {

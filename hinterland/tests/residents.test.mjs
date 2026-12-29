@@ -104,6 +104,30 @@ test('whoever asks for something really lives there, for a year in two worlds', 
     assert.ok(Math.abs(L.coin() - L.rest.coin) < 1e-6, `${L.coin()} coins, and ${L.rest.coin} in the books`);
   }
 });
+test('a village lives the same days whether somebody watches every hour or looks in once a day', () => {
+  const [a, b] = [world(8), world(8)];
+  a.V.who();
+  b.V.who();
+  const { L } = a.V,
+    farm = L.b.members(L.at.village).filter(h => L.b.members(h).length)[0];
+  for (const w of [a, b]) w.V.L.lose(farm, 'bread', w.V.L.has(farm, 'bread')); // somebody there is short, so that carts matter
+  for (let d = 1; d <= 40; d++) {
+    // one asks the village first, once a day; for the other the roads go on a little at a time, and the village after them
+    a.g.day = START + d + 0.02;
+    a.V.who();
+    a.trade.advance(a.g.day);
+    for (let t = 0; t < 1; t += 0.13) {
+      b.g.day = START + d + t;
+      b.trade.advance(b.g.day, 160);
+      b.V.who();
+    }
+  }
+  a.g.day = b.g.day;
+  a.trade.advance(a.g.day);
+  a.V.who();
+  assert.equal(a.V.save(), b.V.save());
+  assert.equal(JSON.stringify(a.trade.s), JSON.stringify(b.trade.s));
+});
 test('what they have is what their house has, and both ways', () => {
   const { F, V, street, life, trade } = world(5);
   const [p] = F.at(TOWN),

@@ -87,7 +87,7 @@ export function told(e, name, when) {
       if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'judged':
-      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away' }[e.what]}.`); // prettier-ignore
+      return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away', cleared: 'let go, since nobody could say for certain that it was you' }[e.what]}.`); // prettier-ignore
     case 'let back':
       return up(`${by} let you in again.`);
     case 'murdered':

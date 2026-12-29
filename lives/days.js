@@ -13,6 +13,7 @@ import { Graves } from './graves.js';
 import { Animals, PRICE } from './animals.js';
 import { Faith } from './faith.js';
 import { Poor } from './poor.js';
+import { Larder } from './larder.js';
 import { blood, hungry } from '../base/stature.js';
 import { Company } from './company.js';
 import { Feasts } from './feasts.js';
@@ -90,6 +91,7 @@ export class Lives {
     this.faith = new Faith(this);
     this.healer = new Healer(this);
     this.poor = new Poor(this);
+    this.larder = new Larder(this);
     this.company = new Company(this);
     this.feasts = new Feasts(this);
     this.signs = new Signs(this);
@@ -406,6 +408,7 @@ export class Lives {
     this.#work();
     this.animals.day();
     this.#market();
+    this.larder.mice();
     this.#eat();
     for (const p of this.grown()) if (b.is(p) && !b.get(p).ill && !this.marked.low(p)) this.#act(p);
     this.#talk();

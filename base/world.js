@@ -6,6 +6,7 @@
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
 import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
+import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
@@ -27,8 +28,8 @@ export class World {
   //   roam: { spots: [[x, z], ...], solid: [[x, z, radius], ...] } where bands go when they leave the roads, and what they walk round. Without it they keep to the roads.
   //     box: [x, z, size], folks: [ids of those in folks who live nowhere] and these come in at one edge, cross, and go out at another },
   //   roads: [{ id, a, b, way: [[x, z], ...], crossing, weak }], ruins: { id: { at, iron } }, mouth: id of the place the rest of the world is reached by, names: [first parts, last parts] }
-  constructor(setting, seed = 1, state = null, from = 0) {
-    // from: the day it all begins
+  constructor(setting, seed = 1, state = null, from = 0, over = seed) {
+    // from: the day it all begins. over: the number of the sky it lies under (climate.js), if that is over other places too
     this.set = setting;
     this.books = {}; // towns that are counted elsewhere too, and where: share()
     this.kept = {}; // places whose people somebody else looks after: tended() says who lives there, and nobody is born, marries, moves or falls ill by itself
@@ -53,7 +54,7 @@ export class World {
               state.folks[o].regard[id] = this.def(o).regard?.[id] ?? 0;
             }
         }
-    } else this.#begin(seed, from);
+    } else this.#begin(seed, from, over);
   }
   save() {
     return JSON.stringify(this.s);
@@ -140,7 +141,7 @@ export class World {
   }
 
   // ---------------------------------------------------------------- the start
-  #begin(seed, from) {
+  #begin(seed, from, over) {
     const { set } = this,
       s = (this.s = {
         seed,
@@ -158,7 +159,7 @@ export class World {
         parties: [],
         log: [],
         marks: [],
-        sky: { rain: 1, cold: 1, why: null },
+        sky: { rain: 1, cold: 1, why: null, of: over },
       });
     for (const [id, f] of Object.entries(set.folks)) {
       s.folks[id] = { leader: null, regard: {}, shut: {}, truce: {}, why: {}, weary: 0 };
@@ -608,15 +609,14 @@ export class World {
   #weather() {
     const { s } = this,
       k = this.season,
-      r = this.#r('weather'),
-      sky = s.sky;
+      sky = s.sky,
+      is = quarter(this.day, sky.of);
     sky.why = null;
-    sky.rain = 0.85 + 0.3 * this.#r('weather');
-    sky.cold = 0.8 + 0.5 * this.#r('weather');
-    if ((k === 1 && r < 0.17) || (k === 2 && r < 0.07)) {
-      sky.rain = 0.35 + 0.2 * this.#r('weather');
+    sky.rain = is.rain;
+    sky.cold = is.cold;
+    if (is.dry) {
       sky.why = this.#log('drought', { season: k }, [], 2);
-    } else if ((k === 0 && r < 0.42) || (k === 2 && r < 0.16)) {
+    } else if (is.flood) {
       sky.high = 8 + Math.floor(this.#r('weather') * 12);
       const e = (sky.why = this.#log('flood', { season: k }, [], 1));
       for (const x of this.set.roads)
@@ -629,8 +629,7 @@ export class World {
             q.why = this.#log('bridge fell', { road: x.id }, [e, q.why], 3);
           }
         }
-    } else if (k === 3 && r < 0.2) {
-      sky.cold = 2;
+    } else if (is.hard) {
       sky.why = this.#log('hard winter', {}, [], 2);
     }
     for (const id in s.places)

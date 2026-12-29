@@ -10,6 +10,7 @@ import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
 import { bearing, YEAR } from 'base/world.js';
+import { drought, dry, crop, wet } from 'base/climate.js';
 import { about, hash } from 'base/random.js';
 import { net } from './roads.js';
 import { shares, WEALD } from './lands.js';
@@ -138,6 +139,8 @@ export class Wayfarers extends Part {
         this.onBroken?.(gang);
       }
     };
+    t.onAccused = (side, c) => this.g.law?.accused(side, c);
+    t.onOwnedUp = (side, c) => this.g.law?.righted(side, c);
     t.onWanted = (side, by, W, w, e) => {
       if (by !== 'you') return;
       this.g.law?.heard(side, w, e);
@@ -923,8 +926,26 @@ export class Wayfarers extends Part {
         ? `${k.join(' and ')[0].toUpperCase()}${k.join(' and ').slice(1)}, for ${name(p.to)}.`
         : `Going home, to ${name(p.to)}.`,
       S.fear > 0.35 ? 'I would not do this road alone, not now.' : 'Same road, same stones, twenty years.',
+      this.weather(),
       this.news(n),
     ]);
+  }
+  // The one thing everybody on a road has an opinion on.
+  weather() {
+    const day = this.g.date(),
+      { seed } = this.g.st,
+      is = drought(day, seed);
+    if (is)
+      return is.day > 18
+        ? `${is.day} days without a drop. The corn is standing there like straw.`
+        : `Not a drop for ${is.day} days. It had better rain soon.`;
+    if ([0, 1, 2].every(k => wet(day - k, seed).length))
+      return 'Rain, and rain, and rain. The wheels go in to the axle.';
+    if (!dry(day, seed) && dry(day - 1, seed) > 8)
+      return 'Rain at last. I had forgotten what it smells like.';
+    return crop(day, seed) < 0.7
+      ? 'A bad year for corn. You will see what bread costs by spring.'
+      : this.news(1);
   }
   // Something that really happened lately, as people pass it on.
   news(n = 0) {

@@ -6,12 +6,12 @@
 // Nothing here makes it rain, or anybody well. Whether it helps is never decided by a rite: `step` first looks at what has happened, and then people
 // draw their conclusions. The parts of a rite are in base/rites.js. Only after begin(): the sixty of lives/ were measured without it.
 import { now } from '../record/form.js';
+import { drought, dry, lost, wet, DRY } from '../base/climate.js';
 import { FOR, TO, alter, apart, begin, cost, named, odd, ways, wild } from '../base/rites.js';
 
 const YEAR = 96,
   MOST = 2, // how many such things one person has room for
-  MOON = 8, // days from full to full, as base/sky.js has it
-  DRY = 8; // from so many days without rain people speak of a drought
+  MOON = 8; // days from full to full, as base/sky.js has it
 // How much it says when it comes: a harvest or the end of a drought is seen by everybody, and most who are ill get well anyway, as they know.
 const SAYS = { rain: 1, harvest: 0.8, illness: 0.3, hunger: 0.5, child: 1, beasts: 0.25, grief: 0.5 };
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
@@ -29,12 +29,13 @@ export class Faith {
   get on() {
     return !!this.L.rest?.faith;
   }
-  // moon: the day of the game that day 0 here was, so that both have the same moon.
-  begin(moon = 0) {
+  // moon: the day of the game that day 0 here was, so that both have the same moon. from: the day of the land's calendar that day 0 here was; the year here begins with
+  // the harvest, that one in spring. over: the number of the sky they live under (base/climate.js).
+  begin(moon = 0, from = YEAR / 2, over = this.b.w.made?.seed ?? 1) {
     this.L.rest.faith ??= {
       n: 0,
       moon,
-      sky: { rain: 0, dry: 0, until: null, why: null, lost: 0 }, // rain: today; until: the day a drought ends; lost: days of drought this year
+      sky: { from, over, rain: 0, dry: 0, until: null, why: null, lost: 0 }, // rain: today; until: the day a drought ends; lost: days of drought this year
       tries: [], // what somebody does by themselves: { by, for, day, until, rite }
       beliefs: [],
       blames: [],
@@ -120,20 +121,17 @@ export class Faith {
   #sky() {
     const { b, s } = this,
       { sky } = s,
-      dryish = this.season >= 2;
+      day = sky.from + b.day,
+      was = sky.dry,
+      is = drought(day, sky.over);
+    sky.rain = +(wet(day, sky.over).length > 0);
+    sky.dry = dry(day, sky.over);
+    sky.until = is?.until ? is.until - sky.from : null;
     if (b.day % YEAR === 1) sky.lost = 0;
-    if (sky.until === null && dryish && this.chance('sky') < 0.014) sky.until = b.day + 12 + Math.floor(34 * this.chance('sky') ** 1.5); // prettier-ignore
-    if (sky.until !== null && b.day >= sky.until) sky.until = null;
-    const was = sky.dry,
-      ends = was >= DRY && sky.until === null;
-    sky.rain = +(sky.until === null && this.chance('sky') < (ends ? 0.6 : sky.rain ? 0.45 : 0.26));
-    sky.dry = sky.rain ? 0 : was + 1;
-    if (!sky.rain && sky.dry > DRY && dryish) {
-      sky.lost++;
+    if (is) {
+      sky.lost = lost(day, sky.over);
       this.L.rest.dear += 0.006; // what is left of last year's grain is worth more
-    }
-    if (sky.dry === DRY + 1 && dryish) {
-      sky.why = b.tell('drought', { place: this.L.at.village, w: 2 }); // nobody has to be told of it
+      sky.why ??= b.tell('drought', { place: this.L.at.village, w: 2 }); // nobody has to be told of it
     }
     if (sky.rain && was > DRY && sky.why) {
       const e = b.tell('rain', { place: this.L.at.village, n: was, why: [sky.why], w: 1 });

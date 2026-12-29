@@ -2,6 +2,7 @@
 // what the traveller does, and offers what the traveller can do there. Nothing is kept here but what is drawn.
 import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
+import { AtHome } from 'base/athome.js';
 import { beside } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
 import { within } from '../cities.js';
@@ -34,6 +35,9 @@ export class StreetLife {
     this.walk = [];
     this.look = new Look(city, this);
     this.slops = new Slops(city, this);
+    this.inside = new AtHome();
+    this.up = new Map(); // who has been woken, and until when
+    this.you = null; // has whoever is playing been about? (../thieving.js)
   }
   // Is somebody of the city's thousand one of those who live here? Then they are somebody now, and no longer a number.
   mine(m) {
@@ -72,6 +76,7 @@ export class StreetLife {
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
+      you: () => !!this.you?.(),
       // the days before the game are not news any more
       news: (e, name) => city.trade && !this.late() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
       date: now => now - 1 + BEGIN,
@@ -469,8 +474,46 @@ export class StreetLife {
     });
     l.length = this.members.length;
     this.aside(l);
+    this.#home(l);
     this.slops.duck(l);
     for (const e of l) if (!e.o.hid) f(e.m, e.o);
+  }
+  // Is somebody behind their own door now?
+  home(id) {
+    const { s } = this.street,
+      p = s.people[id],
+      at = p && this.at.get(this.street.of(p).home),
+      w = at && s.way[id]?.findLast(w => w[0] <= s.u);
+    return !!at && (p.held > 0 || (!!w && w[1] <= s.u && !!w[5]?.in && Math.hypot(w[2] - at.x, w[3] - at.z) < 0.6)); // prettier-ignore
+  }
+  sleeps(id) {
+    const p = this.street?.s.people[id];
+    if (!p || (this.up.get(id) ?? -1) > this.street.now || !this.home(id)) return false;
+    return p.held > 0 || this.u < 0.13 || this.u > 0.905;
+  }
+  wakes(id) {
+    this.up.set(id, this.street.now + 0.02);
+  }
+  // Behind the door that is open those are to be seen who are at home, at what the hour has them do.
+  #home(l) {
+    const { city, street, u } = this,
+      now = city.g.indoors?.now,
+      t = street.now * city.secs,
+      dt = Math.max(0, Math.min(0.2, t - (this.saw ?? t))),
+      [name, i] = now?.h.id.split(':') ?? [];
+    this.saw = t;
+    const h = name === city.name ? this.owner(+i)?.house : null;
+    if (!h) return;
+    const meal = (u > DAWN && u < 0.19) || (u > 0.7 && u < 0.79),
+      e = new Map(l.filter(e => h.folk.includes(e.m.id) && this.home(e.m.id)).map(e => [e.m.id, e])),
+      cook = [...e.keys()].find(i => street.age(street.s.people[i]) > 13),
+      at = [...e.keys()].map(id => ({ id, at: this.sleeps(id) ? 'sleep' : u > 0.64 && u < 0.7 && id === cook ? 'cook' : meal ? 'table' : 'hearth', secs: 99, eats: !h.hungry })); // prettier-ignore
+    for (const { id, ...q } of this.inside.update(now, dt, at)) {
+      const { o } = e.get(id);
+      Object.assign(o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { hid: false, exact: true }); // prettier-ignore
+      e.get(id).load = null;
+      e.get(id).m.p.kit = undefined;
+    }
   }
   // Called once a frame, after the city has placed everybody.
   draw(dt) {

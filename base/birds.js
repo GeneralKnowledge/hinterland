@@ -16,6 +16,7 @@ export const LOOKS = {
   sand: 8,
   starling: 9,
   gull: 13,
+  pigeon: 14,
   crane: 10,
   goose: 11,
   swallow: 12,

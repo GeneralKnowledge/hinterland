@@ -2,7 +2,7 @@
 // record is not said.
 import { now } from '../record/form.js';
 import { YEAR, SEASONS } from './days.js';
-import { BROKE } from './marked.js';
+import { WORDS } from './words.js';
 
 export const plural = (n, a, b = a + 's') => `${Number(n).toLocaleString('en')} ${n === 1 ? a : b}`;
 export const date = d => (d < 1 ? ago(1 - d) : `day ${((d - 1) % YEAR) + 1} of ${SEASONS[Math.floor(((d - 1) % YEAR) / 24)]}${d > YEAR ? `, year ${Math.floor((d - 1) / YEAR) + 1}` : ''}`).replace(/^day (\d+) of/, (_, n) => `day ${((n - 1) % 24) + 1} of`); // prettier-ignore
@@ -94,8 +94,6 @@ export class Teller {
           e.by
             ? [W(e.by), ` takes ${n()} from `, W(e.to), ' to get even.']
             : [`${cap(n())} is missing at `, W(e.to), '.'],
-        broke: () => [W(e.to), ` ${BROKE[e.what] ?? BROKE.wept}. It was too much.`],
-        satwith: () => [W(e.by), ' sits with ', W(e.to), ' until it is better.'],
         hungry: () => [W(e.who[0]), ' does not have enough to eat.'],
         refused: () => [
           W(e.by),
@@ -260,6 +258,7 @@ export class Teller {
         leave: () => ['People leave ', W(e.place), ' for ', W(e.to), '.'],
         sky: () => [e.what === 'drought' ? 'There is a drought.' : 'The summer is cold and wet.'],
       }[e.kind];
+    if (!s && WORDS[e.kind]) return [...WORDS[e.kind](e).map(x => (x === 'S' ? W(e.by) : x === 'O' ? W(e.to) : x)), '.'].filter(x => x !== ''); // prettier-ignore
     return s ? s().filter(x => x !== '') : [e.kind, ...place, '.'];
   }
   // Why somebody decided as they did, from what they weighed at that moment.

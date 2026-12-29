@@ -1,33 +1,19 @@
 // What it did to them. What somebody knows of is already in the book (`knows`), and nothing is written down a second time: here it is weighed as base/lived.js
 // wants it, so that whoever was robbed at night, buried a child or went hungry for a winter is changed by it, and somebody who was not, is not.
 // Three things come of it. How somebody is (`mood`): the temper they were born with, moved by what they carry. What they lie awake over. And, for a few, the
-// day it is too much (`broke`): they do no work and see nobody for a while, it shows, and whoever is fond of them comes and sits with them, or it ends in words.
+// day it is too much (`undone`): they do no work and see nobody for a while, it shows, and whoever is fond of them comes and sits with them, or it ends in words.
 // Only after begin(). Kept in rest.marked: { of: { p: { bold, kind, greedy, dutiful, open: how far moved, awake, low: { until, does, about }, broke: { n, day } } } }
 import { hash } from '../base/random.js';
 import { marks, wants, stirred, strain, breaks, DID } from '../base/lived.js';
 
-// It was too much, in words: what somebody did, and did not stop doing. How it looked to the others.
-export const BROKE = {
-  wept: 'could not stop weeping',
-  'kept quiet': 'did not say a word any more',
-  held: 'would not let go of whoever was nearest',
-  watched: 'stood and stared, and did not hear anybody',
-  dug: 'dug in the garden all night, and could not say what for',
-  shouted: 'shouted at everybody until there was no voice left',
-  stood: 'stood in the door with a stick, and let nobody in',
-  hid: 'crept away somewhere, and was not found until evening',
-  ran: 'ran out of the house in the night',
-  struck: 'beat the table to pieces',
-  counted: 'counted everything in the house, over and over',
-  'lay still': 'would not get up any more',
-  shared: 'gave away what there was in the house',
-  sang: 'sang the same few words the whole night',
-};
 const YEAR = 96,
   MUCH = 1.8, // how much of somebody is what happened to them, against how they were born
   EVERY = 3, // days between two looks at the same person
-  KINDNESS = { fed: 0.8, takenin: 0.9, healed: 0.6, helped: 0.7, gave: 0.6, tookon: 0.7, brought: 0.6, foundkey: 0.5, forgave: 0.5, lent: 0.3, lentcow: 0.5, broughtout: 0.8, pardoned: 0.7, satwith: 0.6 }, // prettier-ignore
+  KINDNESS = { fed: 0.8, takenin: 0.9, healed: 0.6, helped: 0.7, gave: 0.6, tookon: 0.7, brought: 0.6, foundkey: 0.5, forgave: 0.5, lent: 0.3, lentcow: 0.5, broughtout: 0.8, pardoned: 0.7, sat: 0.6 }, // prettier-ignore
   TAKEN = {
+    keptit: 0.35,
+    broke: 0.3,
+    spoiled: 0.25,
     theft: 0.45,
     tookback: 0.35,
     squeezed: 0.3,
@@ -47,6 +33,7 @@ export class Marked {
   constructor(L) {
     this.L = L;
     this.b = L.b;
+    this.known = new Map();
   }
   get s() {
     return this.L.rest?.marked;
@@ -92,18 +79,19 @@ export class Marked {
     if (KINDNESS[kind]) {
       const w = KINDNESS[kind];
       if (ours(to) && who && who !== p) return is(who, { did: 'shared', living: true, danger: 0.4 * w, relief: 0.9, good: 0.7 * w }); // prettier-ignore
-      if (who === p && ['fed', 'takenin', 'healed', 'satwith'].includes(kind)) return is(to ?? d.who[0], { did: 'shared', living: true, good: 0.35 * w }); // prettier-ignore
+      if (who === p && ['fed', 'takenin', 'healed', 'sat'].includes(kind)) return is(to ?? d.who[0], { did: 'shared', living: true, good: 0.35 * w }); // prettier-ignore
       return null;
     }
     if (LOOKS[kind]) return to === p ? is(who ?? 'the others', { did: LOOKS[kind] < 0 ? one(['hid', 'kept quiet', 'shouted', 'stood'], p, 4) : 'stood', living: true, seen: 0.8, well: LOOKS[kind] }) : null; // prettier-ignore
     if (BEASTS[kind]) return ours(to) || ours(d.who[0]) ? is('the animals', { did: 'counted', loss: BEASTS[kind], place: 'the pen' }) : null; // prettier-ignore
+    if (kind === 'fell') return who === p ? is({ ladder: 'the ladder', well: 'the well', ice: 'ice' }[d.more?.at] ?? 'the dark', { did: 'kept quiet', hurt: 0.55, danger: 0.5, place: undefined }) : null; // prettier-ignore
     if (kind === 'refused') return ours(to) && who ? is(who, { did: 'kept quiet', living: true, loss: 0.3, seen: 0.3, well: -0.5 }) : null; // prettier-ignore
     if (kind === 'quarrel') return (who === p || to === p) ? is(who === p ? to : who, { did: 'shouted', living: true, hurt: 0.25, seen: 0.4, well: -0.3 }) : null; // prettier-ignore
     if (kind === 'wed') return who === p || to === p ? is(who === p ? to : who, { did: 'held', living: true, good: 0.7 }) : null; // prettier-ignore
     if (kind === 'born') return d.by === p || b.get(d.to).father === p ? is(d.to, { did: 'held', living: true, good: 0.6, danger: d.by === p ? 0.45 : 0.2, relief: 0.9 }) : null; // prettier-ignore
     if (kind === 'leader') return who === p ? is('this place', { did: 'stood', seen: 0.9, well: 0.7 }) : null;
     if (kind === 'darksun' || kind === 'redmoon') return is(kind === 'darksun' ? 'the sun' : 'the moon', { did: one(['watched', 'kept quiet', 'sang', 'hid'], p, 5), wonder: 0.85, danger: 0.4, relief: 0.6, common: 0.7, when: kind === 'darksun' ? 'noon' : 'dark' }); // prettier-ignore
-    if (kind === 'broke') return to !== p && to && L.feel(p, to) > 0.4 ? is(to, { did: 'held', living: true, loss: 0.25, danger: 0.15 }) : null; // prettier-ignore
+    if (kind === 'undone') return to !== p && to && L.feel(p, to) > 0.4 ? is(to, { did: 'held', living: true, loss: 0.25, danger: 0.15 }) : null; // prettier-ignore
     return null;
   }
   // also: (p) => moments of theirs that are written down somewhere else, as a wound is in base/memory.js, with days as they are here.
@@ -125,14 +113,41 @@ export class Marked {
         if (m) moments.push(m);
       }
     }
+    for (const s of this.s?.ate ?? []) if (s.who.includes(p)) spells.push({ id: s.thing, way: 'ate', thing: s.thing, from: s.from, until: s.until, share: 1, usual: 0.1, hard: s.hard }); // prettier-ignore
     const { bold = 0.5, open = 0.5 } = b.get(p).temper;
     return { id: +p.slice(1), temper: { bold, open, broods: hash(+p.slice(1), 1, 2061) }, moments, spells };
   }
   #hunger(h) {
     return this.b.w.events.findLast(e => e.kind === 'hungry' && e.who[0] === h)?.id;
   }
+  // The same all day, unless something happens to them.
   marks(p) {
-    return marks(this.life(p), this.b.day);
+    const had = this.known.get(p);
+    if (had?.day === this.b.day) return had.l;
+    const l = marks(this.life(p), this.b.day);
+    this.known.set(p, { day: this.b.day, l });
+    return l;
+  }
+  heard(p) {
+    this.known.delete(p);
+  }
+  // What there was to eat when there was hardly anything else, and for how long. Some never want to see it again, and some are thankful to it for ever.
+  #only() {
+    const { L, b, s } = this;
+    s.only ??= {};
+    s.ate ??= [];
+    for (const h in s.only) if (!b.is(h)) delete s.only[h];
+    for (const h of L.rest.homes) {
+      if (!b.is(h)) continue;
+      const all = L.meals(h),
+        top = ['milk', 'eggs', 'bread', 'meat', 'cheese', 'grain', 'flour'].find(k => all > 0 && L.has(h, k) > 0.8 * all) ?? null, // prettier-ignore
+        o = (s.only[h] ??= { k: top, from: b.day, hard: 0 });
+      o.hard = Math.max(o.hard, cap(0.25 * (L.rest.hungry[h] ?? 0), 0, 1));
+      if (o.k === top || (!all && o.k)) continue;
+      if (o.k && b.day - o.from > 20 && o.hard > 0.4) s.ate.push({ who: b.members(h).filter(p => L.age(p) > 5), thing: o.k, from: o.from, until: b.day, hard: o.hard }); // prettier-ignore
+      s.only[h] = { k: top, from: b.day, hard: 0 };
+    }
+    if (s.ate.length > 24) s.ate.splice(0, s.ate.length - 24);
   }
   wants(p) {
     return wants(this.marks(p));
@@ -174,6 +189,7 @@ export class Marked {
     if (!this.s) return;
     const { L, b } = this,
       here = L.people();
+    this.#only();
     for (const p in this.s.of) if (!b.is(p)) delete this.s.of[p];
     for (const p of here) {
       if ((b.day + +p.slice(1)) % EVERY || !b.is(p) || L.age(p) < 7) continue;
@@ -212,7 +228,7 @@ export class Marked {
   #broke(p, s, out) {
     const { L, b } = this,
       why = [...new Set(out.from)].filter(e => e[0] === 'e').slice(0, 3),
-      e = b.tell('broke', { to: p, what: out.does, place: b.place(p), w: 2, why, more: { about: out.about, most: out.most } }); // prettier-ignore
+      e = b.tell('undone', { to: p, what: out.does, place: b.place(p), w: 1, why, more: { about: out.about, most: out.most } }); // prettier-ignore
     s.low = { until: b.day + out.days, does: out.does, about: out.about };
     s.broke = { n: (s.broke?.n ?? 0) + 1, day: b.day };
     delete s.awake;
@@ -233,7 +249,7 @@ export class Marked {
     }
     const q = by(grown.filter(q => b.knows(q, e) && L.feel(q, p) + 0.5 * L.temper(q).kind > 0.7), q => L.feel(q, p)); // prettier-ignore
     if (q) {
-      const w = b.tell('satwith', { by: q, to: p, place: b.place(p), why: [e], w: 1 });
+      const w = b.tell('sat', { by: q, to: p, place: b.place(p), why: [e], w: 1 });
       for (const x of [p, q]) L.hear(x, w);
     }
   }

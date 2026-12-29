@@ -107,6 +107,7 @@ const { shire } = await import('weald/js/shire.js'),
     const o = found({ seed, town: set.places['-1,1:2'], village: set.places['-1,1:3'] }),
       L = new Lives(new Book(o.world), o.at);
     L.marked.begin();
+    L.dealings.begin();
     return L;
   };
 test('in the village somebody is changed by what was done to them, and their neighbour who only heard of it is not', () => {
@@ -136,10 +137,10 @@ test('four years in two villages: it is whole, goes on after saving, some break,
     const c = new Lives(new Book(copy(L.b.w)));
     for (let i = 0; i < 12; i++) (L.step(), c.step());
     assert.deepEqual(copy(c.b.w), copy(L.b.w));
-    for (const e of L.b.w.events.filter(e => ['broke', 'satwith'].includes(e.kind))) {
-      broke += e.kind === 'broke';
+    for (const e of L.b.w.events.filter(e => ['undone', 'sat'].includes(e.kind))) {
+      broke += e.kind === 'undone';
       assert.ok(!/undefined|null/.test(S.what(null, e) + S.what(e.to, e)));
-      if (e.kind === 'broke') assert.ok(e.why.every(w => L.b.get(w).day <= e.day));
+      if (e.kind === 'undone') assert.ok(e.why.every(w => L.b.get(w).day <= e.day));
     }
     for (const p of L.grown()) for (const t of S.lines(p)) assert.ok(!/undefined|null/.test(t), t);
   }

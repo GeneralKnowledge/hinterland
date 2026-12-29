@@ -18,6 +18,7 @@ import { Feasts } from './feasts.js';
 import { Signs } from './signs.js';
 import { Omens } from './omens.js';
 import { Marked } from './marked.js';
+import { Dealings } from './dealings.js';
 
 export const YEAR = 96;
 export const SEASONS = ['autumn', 'winter', 'spring', 'summer']; // the year begins with the harvest
@@ -48,7 +49,8 @@ export const DEEDS = {
   waived: -0.15, squeezed: -0.55, theft: -0.6, refused: -0.12, defaulted: -0.35, spared: -0.4, slighted: -0.3, hushed: -0.3, tookback: -0.35,
   helped: 0.3, lentcow: 0.25, tookcow: -0.4, foundkey: 0.25, keptkey: -0.3, lent: 0.15, returned: 0.15, repaid: 0.08, forgave: 0.2, punished: 0, appointed: 0,
   healed: 0.4, lostone: -0.35, // healer.js
-  satwith: 0.3, // marked.js
+  // dealings.js
+  did: 0.25, dealt: 0.12, kept: 0.15, keptlate: 0.05, forgot: -0.3, broke: -0.25, spoiled: -0.2, left: 0.35, owned: 0.1, pretended: -0.35, found: 0.2, sat: 0.3, together: 0.12, declined: -0.05,
   fed: 0.3, tookon: 0.3, bribed: -0.35, ousted: 0, // poor.js, company.js
   present: 0.1, stinted: -0.05, // feasts.js
   broughtout: 0.2, pardoned: 0.1, refusedhome: -0.1, // law.js
@@ -66,7 +68,11 @@ const FEASTED = [
   'keptword',
   'stinted',
 ];
-const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
+const DAILY = ['dealt', 'round', 'cameby', 'did', 'together', 'kept', 'keptlate', 'declined', 'managed', 'sentword', 'sat', 'spoiled', 'letstand', 'found', 'dropped', 'taught', 'notme']; // prettier-ignore
+// What somebody holds against somebody, and what of it goes before whoever judges.
+export const REPORT = ['theft', 'squeezed', 'waived', 'hushed'];
+export const PETTY = ['slighted']; // nobody would pay to have it kept quiet
+export const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
 
 export class Lives {
   // book: a world that is open. Without `rest.lives` in it, sixty are chosen and given what they need to begin.
@@ -88,6 +94,7 @@ export class Lives {
     this.signs = new Signs(this);
     this.omens = new Omens(this);
     this.marked = new Marked(this);
+    this.dealings = new Dealings(this);
     this.law = new Law(this);
     this.graves = new Graves(this);
     if (!book.w.rest.lives) {
@@ -228,6 +235,7 @@ export class Lives {
       was = old && { by: this.believed(old).by, sure: old.sure };
     if (old && old.sure >= sure) return old;
     const k = this.b.learn(p, e, { how, from, sure, as });
+    this.marked.heard(p);
     if (!old) this.#mine(p).push(k);
     const d = this.believed(k),
       size = DEEDS[d.kind];
@@ -405,6 +413,7 @@ export class Lives {
     this.healer.step();
     this.law.step();
     this.graves.step();
+    this.dealings.step();
     this.marked.step();
     this.#month();
     this.rest.homes = this.rest.homes.filter(
@@ -1177,9 +1186,9 @@ export class Lives {
       key = p + ' ' + this.root(k.of),
       ways = [
         ['forgive', 0.45 * t.kind + 0.6 * f + 0.1 + 0.15 * this.feasts.glad(b.place(p))],
-        ['report', judge && judge !== who && judge !== p && ['theft', 'squeezed', 'waived', 'hushed'].includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - 0.1 : -1], // prettier-ignore
+        ['report', judge && judge !== who && judge !== p && REPORT.includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - 0.1 : -1], // prettier-ignore
         ['confront', 0.5 * t.bold + 0.15 * t.open + 0.15 * k.sure - 0.1],
-        ['hush', who !== rest.you && !this.victim(d)?.includes?.(p) && !Object.keys(rest.tried ?? {}).some(x => x.startsWith(this.root(k.of) + ' ')) && this.has(this.home(who) ?? this.home(p), 'coin') > 30 && d.kind !== 'slighted' ? 0.65 * t.greedy + 0.3 * t.bold - 0.55 * t.dutiful - 0.4 * f - 0.05 : -1], // prettier-ignore
+        ['hush', who !== rest.you && !this.victim(d)?.includes?.(p) && !Object.keys(rest.tried ?? {}).some(x => x.startsWith(this.root(k.of) + ' ')) && this.has(this.home(who) ?? this.home(p), 'coin') > 30 && !PETTY.includes(d.kind) ? 0.65 * t.greedy + 0.3 * t.bold - 0.55 * t.dutiful - 0.4 * f - 0.05 : -1], // prettier-ignore
         ['back', d.kind !== 'waived' && this.home(who) && b.place(who) === b.place(p) ? 0.5 * t.bold + 0.35 * t.greedy - 0.6 * t.dutiful - 0.5 * f - 0.15 : -1], // prettier-ignore
       ].map(([w, v]) => [w, v + 0.15 * this.chance('ways')]);
     const [way] = ways.sort((x, y) => y[1] - x[1])[0];
@@ -1188,8 +1197,9 @@ export class Lives {
     if (home) this.trips.push({ who: p, to: way === 'report' ? this.home(judge) : home });
     if (way === 'report') this.#bring(p, k, who);
     else if (way === 'forgive') {
-      const e = b.tell('forgave', { by: p, to: who, place: b.place(p), why: [k.of], w: 1 });
-      this.hear(p, e);
+      // what was done to somebody else is not theirs to forgive: they let it be, and nobody hears of it
+      const e = this.hurt(p, d) < 1 ? k.of : b.tell('forgave', { by: p, to: who, place: b.place(p), why: [k.of], w: 1 }); // prettier-ignore
+      if (e !== k.of) this.hear(p, e);
       if (f > 0) this.shift(p, who, 0.15, e);
     } else if (way === 'hush') this.#hush(p, k, who);
     else if (way === 'back')
@@ -1779,6 +1789,8 @@ export class Lives {
         mine = [e.by, e.to, ...e.who].includes(k.who);
       // Where people come and go (poor.js), what was settled between others is old news after a year: a wedding, a sentence, a toll let go.
       if (this.poor.on && !mine && old > YEAR && SETTLED.includes(e.kind) && !open.has(e.id)) return true;
+      // What neighbours do for each other all day is soon old news, and for the two of them a season later.
+      if (DAILY.includes(e.kind) && old > (mine ? YEAR / 2 : YEAR / 12) && !open.has(e.id)) return true;
       if (old > YEAR / 4 && FEASTED.includes(e.kind) && !open.has(e.id)) return true; // by then there is the next one
       if (e.w >= 3 || open.has(e.id) || k.day < 1) return !b.is(k.who) && old > 2 * YEAR;
       // Where there is more to talk about (faith.js), somebody else's cow or loan is forgotten within the year.

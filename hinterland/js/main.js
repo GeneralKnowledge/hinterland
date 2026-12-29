@@ -62,6 +62,7 @@ import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
+import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Creed } from './creed.js';
@@ -206,6 +207,7 @@ join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
+join(g, { butterflies: butterfliesOf(g) });
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { following: new Following(g) }); // who goes with the traveller

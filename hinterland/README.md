@@ -69,6 +69,7 @@ is never on the map and nothing says where it is.
 - `js/finds.js` is what there is to come across in the woods: the trails deer wear from their glade to the thicket and the brook (`haunts`), a deer the wolves
   killed in the night with crows on it, its bones for a week after, and the cold fire where a hunter halts. All of it follows from the square and the date.
 - `js/crows.js` (`g.crows`) is the crows and magpies. They come to whatever has died (`carrion()`: deer, bears, farm animals with meat left, fresh battlefields),
+  and to a camp nobody has been at for five minutes (`camps()`, `LEFT`): first into the trees, then down, and off with a piece each.
   a while after it did, go round high over it, so that it can be seen from afar, and sit down by it; magpies come last. By day they are on the fields, at dusk all of
   them, and others from further off, fly to one wood for the night (`roost`). None in the dry lands. Nobody else makes crows.
 - `js/rovers.js` (`g.rovers`, on `base/rovers.js`) is the foxes and wild boar: which warrens have a fox (`earths`), where boar lie up (`sounders`), where they
@@ -77,6 +78,9 @@ is never on the map and nothing says where it is.
 - `js/marmots.js` (`g.marmots`, on `base/marmots.js`): marmots on the mountain meadows, at the burrows `g.habitats.near('colony')` gives. One killed is missing from its family as a rabbit is from its warren.
 - `js/sandgrouse.js` (`g.grouse`): a flock on the ground somewhere in the dry lands (`feeds(i, j, day)`), which flies to the nearest oasis at sunrise and drinks on its bare shore (`beach` in `js/oasis.js`).
   Somebody lost in the sand sees them go over towards the water.
+- `js/shoals.js` (`g.shoals`, on `base/shoals.js` and `base/run.js`) is every fish one can see: which kind lives in which water, and the salmon that go up the falls in autumn
+  (`runs`, `leap`, `near`, `take`). A kind of fish is a line of dials in `KINDS`; the salmon's are in `WAYS`.
+- `js/starlings.js` (`g.starlings`) is one flock of a thousand over a marsh or a wood before dark, from autumn to spring (`tonight(place, day)`).
 - `js/herons.js` (`g.herons`, on `base/waders.js`): one heron to a stretch of shore; on the lake it stands where the shoals of `life/fish.js` are nearest to the bank.
 - `js/waterfowl.js` (`g.fowl`, on `base/fowl.js`): where ducks and swans are: `waters()` gives the bays of the lake and the meres, marsh pools, slow pools in brooks, millponds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
@@ -250,7 +254,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   `g.smalls` there does the same for rabbits, frogs, lizards, fish and crocodiles (`base/small.js`): on the lake's edge, and wherever `g.habitats.near()`
   names a burrow, a sunny stone or a marsh, once that exists. Saved is only how many rabbits were caught in a warren (`st.book.wild.warrens`).
 - `js/bees.js` puts wild bees into thick trunks here and there and straw hives behind a house in every third village (`base/bees.js`). Honey and wax are
-  goods like eggs (`base/needs.js`), and a village with hives makes them. Saved is the day somebody last emptied a nest: `st.book.bees`.
+  goods like eggs (`base/needs.js`), and a village with hives makes them. Saved is the day somebody last emptied a nest: `st.book.bees`. A jar costs what the village's larder says.
+- `js/beekeeping.js` (`g.bees.care`) is what somebody can do with bees: in late spring a nest parts and the swarm hangs in a tree near by (`leaves(nest, year)`), an empty hive
+  catches it, and one's own hives stand where they were set down (`st.book.bees.own`, empty and full ones in `st.kit.skep` and `st.kit.hive`). `js/customs/hives.js` has villagers do the same.
+- `js/butterflies.js` (`g.butterflies`, on `base/butterflies.js`) says where butterflies may be and when; each kind is a line of dials in `KINDS`.
 - Everybody who dies in the two places gets a grave with their own name, beside their family where there is room, and those who miss them come: often in the first
   weeks, then on the day of it each year (`lives/graves.js`). A stone costs a house six coins; the others get a board, which rots. Seven worn stones in each yard are from
   before the record. The church belongs to an old custom of the place (`keeps` in `lives/faith.js`), different in every world: what it is for, who began it, how many

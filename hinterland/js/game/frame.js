@@ -193,6 +193,7 @@ export function frame(g) {
       g.herons.hide();
       g.fowl.hide();
       g.bees.hide();
+      g.butterflies.hide();
     } else {
       g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);
@@ -204,6 +205,7 @@ export function frame(g) {
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
       g.bees.update(dt * Math.min(rate, 3), st, v);
+      g.butterflies.update(dt * Math.min(rate, 3), st);
     }
     const was = stage.exposure;
     stage.light(now, dt, { inside: Math.max(look.inside, 0.6 * look.shade), storm: air.storm });

@@ -31,13 +31,14 @@ export const VIEWS = {
     at(30, 0.25);
     const { LAKE } = await import('./js/lands.js');
     stand(LAKE.x + 100, LAKE.z);
-    const s = g.smalls.land.shoals();
-    const q = s.at(-1);
-    let a = look(q, LAKE);
-    let d = 0;
-    while (g.sample(q.x + Math.sin(a) * d, q.z + Math.cos(a) * d) < g.smalls.land.level(q.x, q.z) && d < 30) d += 0.5;
+    run(3);
+    const q = g.shoals.nearest(g.st.x, g.st.z);
+    if (!q) return { none: 1 };
+    let a = look(q, LAKE),
+      d = 0;
+    while (g.sample(q.x + Math.sin(a) * d, q.z + Math.cos(a) * d) < LAKE.y && d < 30) d += 0.5;
     stand(q.x + Math.sin(a) * (d + 0.5), q.z + Math.cos(a) * (d + 0.5), a, -0.3);
     run(8);
-    return { s: s.length, d, shoals: g.smalls.shoals.size };
+    return { d, kind: q.kind };
   },
 };

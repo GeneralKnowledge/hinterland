@@ -125,7 +125,7 @@ export function growing(stage) {
 }
 // What the forest drops and what lives on it, in the forest's own land. lying: the things of the wood, for its dead trunks and stumps.
 export function floorOf(g, lying) {
-  const { stage, grove, sky, eye, U } = g,
+  const { stage, grove, eye, U } = g,
     year = () => yearOf(g.date()),
     under = new Understorey(stage, {
       grove,
@@ -134,7 +134,6 @@ export function floorOf(g, lying) {
       out,
       dead: (x, z, r) => (shares(x, z)[WEALD] > 0 ? lying.near(x, z, r) : []),
       year,
-      day: () => Math.min(1, Math.max(0, sky.sun.y * 5 - 0.5)) * (1 - g.air.rain),
       clear: (x, z) => !swept.test(x, z) && !tidy(x, z) && !carried(x, z),
     });
   stage.before.push(() => {

@@ -7,6 +7,8 @@ const { default: WORLD } = await import('../worlds/2.js'),
   { Growth } = await import('../js/grow.js'),
   { Film, ANGLES, curve } = await import('../js/film.js'),
   { speech } = await import('../js/kings.js'),
+  { rites, carried } = await import('../js/rites.js'),
+  { within } = await import('../js/edge.js'),
   { works } = await import('../js/works.js'),
   past = new Past(WORLD);
 
@@ -78,4 +80,22 @@ test('a curve goes through its points and not past them', () => {
   const f = curve([0, 1, 2, 5], [0, 4, 4, 5]);
   for (const [x, y] of [[0, 0], [1, 4], [2, 4], [5, 5]]) assert.ok(Math.abs(f(x) - y) < 1e-9); // prettier-ignore
   for (let x = 1; x <= 2; x += 0.1) assert.ok(Math.abs(f(x) - 4) < 1e-9);
+});
+
+test('whoever is carried through the city goes round the houses, through gates and over the market', () => {
+  const l = rites(past);
+  assert.ok(l.length > 12);
+  let n = 0;
+  for (const r of l.filter((r, i) => i % 3 === 0 || r.kind === 'martyr')) {
+    const c = carried(past, r);
+    if (!c) continue;
+    n++;
+    for (const pts of [c.pts, c.then ?? []])
+      pts.forEach((p, i) => {
+        if (i) assert.ok(Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) < 6, `${r.year}: a jump`);
+        for (const q of past.around(...p, 20, r.year)) for (const h of past.on(q, r.year)) assert.ok(!within(h.out, ...p), `${r.year}: through a house`); // prettier-ignore
+      });
+    assert.ok(c.halt > 40 && c.long < 900);
+  }
+  assert.ok(n > 5);
 });

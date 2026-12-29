@@ -320,7 +320,8 @@ export class Birds {
     }
     f.birds.forEach((b, i) => {
       b.spot = P[i % P.length];
-      b.spot = { ...b.spot, x: b.spot.x + R(-0.4, 0.4), z: b.spot.z + R(-0.4, 0.4) };
+      // beside it, unless it is the very place that matters (`exact`: the rim of a nest)
+      if (!b.spot.exact) b.spot = { ...b.spot, x: b.spot.x + R(-0.4, 0.4), z: b.spot.z + R(-0.4, 0.4) };
       b.wait = R(0, 3);
       if (now) {
         Object.assign(b, {
@@ -442,7 +443,9 @@ export class Birds {
       if (f.mood === 'sit') {
         let near = 1e9;
         for (const b of B) near = Math.min(near, Math.hypot(b.x - p.x, (b.y - p.y) * 0.8, b.z - p.z));
-        const other = f.wary?.().find(q => B.some(b => Math.hypot(b.x - q.x, b.z - q.z) < f.shy));
+        const other = f
+          .wary?.()
+          .find(q => B.some(b => Math.hypot(b.x - q.x, b.z - q.z) < f.shy * (q.speed > 4 ? 1.8 : 1))); // whoever comes running is not waited for
         if (other) this.#startle(f, other);
         else if (near < f.shy * (0.6 + 0.4 * Math.min(1, (p.v ?? 2) / 4))) this.#startle(f, p);
         else if (f.left < 0 && Math.random() < busy) {
@@ -648,7 +651,10 @@ export class Birds {
         if (!this.stage.frustum.intersectsSphere(v)) continue;
         A.set([b.x, b.y, b.z, f.size * (0.9 + 0.2 * b.seed)], k * 4);
         H.set([b.yaw, b.pitch, b.roll, b.beat], k * 4);
-        F.set([Math.max(b.fold, b.down ? 0 : (b.shut ?? 0) * 0.8), (b.look ?? f.look) + (b.loot ? 0.25 : 0)], k * 2); // one of them may look different from its flock
+        F.set(
+          [Math.max(b.fold, b.down ? 0 : (b.shut ?? 0) * 0.8), (b.look ?? f.look) + (b.loot ? 0.25 : 0)],
+          k * 2,
+        ); // one of them may look different from its flock
         k++;
         // `each`: so many more fly with it, each at a place of its own beside it that drifts about, for a flock of a thousand
         for (let j = 1; j < f.each && k < most; j++, k++) {

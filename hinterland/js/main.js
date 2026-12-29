@@ -43,6 +43,8 @@ import { Pigeons } from './pigeons.js';
 import { Herons } from './herons.js';
 import { Colonies } from './marmots.js';
 import { Blackbirds } from './nests.js';
+import { Treetops } from './treetops.js';
+import { Underwater } from './underwater.js';
 import { Sandgrouse } from './sandgrouse.js';
 import { Goats } from './ibex.js';
 import { Vultures } from './vultures.js';
@@ -64,6 +66,7 @@ import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
 import { Snow } from './snow.js';
+import { Ice } from './ice.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { butterfliesOf } from './butterflies.js';
@@ -216,8 +219,10 @@ join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { ibex: new Goats(g) }); // wild goats on the ledges of the mountains
 join(g, { marmots: new Colonies(g) }); // on the mountain meadows
 join(g, { nests: new Blackbirds(g) }); // on the stools of a wood that was cut
+join(g, { treetops: new Treetops(g) }); // dreys, and owls in hollow trees
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
 join(g, { shoals: new Fishes(g) }); // fish one can see, and salmon in autumn
+join(g, { underwater: new Underwater(g) }); // weed, and the eye that goes under
 join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
 join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { beavers: new BeaverPlace(g) }); // in the wood west of the lake
@@ -277,6 +282,7 @@ join(g, pages(g));
 join(g, { life: new Life(g) });
 air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
 join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
+join(g, { ice: new Ice(g) }); // on still water in winter
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires

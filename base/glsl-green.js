@@ -2,6 +2,7 @@
 import { COMMON, FRAG, heat, AURORA } from './glsl.js';
 import { BENT, COURSE } from './strips.js';
 import { SNOW, SNOW_V } from './snow.js';
+import { ICE } from './frost.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
@@ -441,6 +442,8 @@ void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vF=aFlow;vR=aRun;float d=leng
 export const waterF = /* glsl */ `
 ${FRAG}
 ${AURORA}
+${SNOW}
+${ICE}
 varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform sampler2D tGlass;uniform vec4 uGlass; // the picture so far, which water gives back and lets through: its size in dots, how much of it, 1 / tan of half the view
 uniform vec2 uTrees; // how high the woods stand round about, how much of the sky they take
 uniform sampler2D tStir;uniform vec4 uStir;uniform float uDrops; // ripples.js: rings and wakes, the square they are in, whether there are any; how hard it rains
@@ -462,7 +465,15 @@ void main(){
   if(uStir.w>0.){vec2 q=(rel-uStir.xy)/uStir.z+.5,m=min(q,1.-q);float in1=smoothstep(0.,.10,min(m.x,m.y));if(in1>0.){float e=1./float(textureSize(tStir,0).x);
     vec4 s0=texture2D(tStir,q),s1=texture2D(tStir,q+vec2(e,0.)),s2=texture2D(tStir,q+vec2(0.,e));vec2 g=vec2(s1.x-s0.x,s2.x-s0.x)/(e*uStir.z)*6.;bp-=g/(1.+3.*length(g))*in1*mix(.35,1.,smoothstep(.02,.40,V.y)); // looked at along the water a small slope already turns the mirror far
     white=s0.z*in1;}}
+  vec3 ice=vec3(0.);if(uIce.z*uFreeze>0.){ice=iceAt(uCam.xz+rel,w,y,dep,go);bp=mix(bp,(B.zw-.5)*.05*near,ice.x);white*=1.-ice.x;}
   float ring=0.;if(uDrops>0.&&d<26.){vec3 q=drops(w)*(1.-smoothstep(12.,26.,d));bp+=q.xy*.5;ring=q.z;}
+  if(uUnder.x>0.){ // from below: a round window with all the sky and the trees in it, wobbling, and past its edge the water sees itself
+    vec3 v=-V,m=-normalize(vec3(bp.x*1.3,1.,bp.y*1.3));if(dot(m,v)>-.02)m=normalize(m-v*(dot(m,v)+.02));vec3 q=refract(v,m,1.333),b=reflect(v,m);b.y=-abs(b.y);
+    float open=dot(q,q)>.5?1.-(.03+.97*pow(1.-sat(dot(q,-m)),4.)):0.;vec3 c=waterCol(normalize(b*vec3(1.,.35,1.)))*1.15;
+    if(open>0.){q=normalize(vec3(q.x,abs(q.y)+.02,q.z));float edge=uTrees.x*(.55+.9*textureLod(tN,normalize(q.xz+1e-5)*.9,0.).x);
+      vec3 up=mix(vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16),skyAt(q)+uLightCol*(pow(sat(dot(q,uLight)),420.)*7.+pow(sat(dot(q,uLight)),24.)*.10),smoothstep(edge-.12,edge+.15,q.y));
+      c=mix(c,up*mix(vec3(.62,.95,.98),vec3(.86,.95,.72),uPond),open);}
+    c=mix(c,vec3(.10,.15,.15)*(uAmbUp*.6+uLightCol*.1),ice.x*.75);c+=skyAt(vec3(0.,1.,0.))*(ring*.2+white*.3);gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   vec3 n=normalize(vec3(bp.x,1.,bp.y));
   float nv=max(dot(n,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks
@@ -485,12 +496,15 @@ void main(){
   else{vec4 g=texture(tM,vec3((w+V.xz/max(V.y,.2)*dep*.4)/4.,3.));bed=mix(vec3(.075,.070,.055),vec3(.22,.205,.165),g.y)*(.4+.8*g.x)*(uAmbUp*.40+uLightCol*s*(.17+.40*ca)*max(uLight.y,.1));c=mix(body,bed,tr);}
   c=mix(c,mir,fr*(1.-gl));
   float sg=sat(dot(r,uLight));c+=uLightCol*s*(pow(sg,mix(6000.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough)+pow(sg,240.)*.05*(.3+1.4*B.y)); // the sun as itself, and round it what the ripples scatter
-  c+=skyAt(vec3(0.,1.,0.))*ring*.30; // the lit side of each ring
+  c+=skyAt(vec3(0.,1.,0.))*ring*.30*(1.-ice.x); // the lit side of each ring
   // white where it drops, behind stones, and in threads where it runs thin and fast
-  float want=sat(vF.w*.95+white+riff*.42+smoothstep(.10,.0,dep)*sat(go*.7-.15)*.4);
+  float want=sat(vF.w*.95+white+riff*.42+smoothstep(.10,.0,dep)*sat(go*.7-.15)*.4)*(1.-ice.x);
   if(want>.02&&d<160.){float o=vF.z*2.2;fo=mix(lace(vec2(vR.y-o*p0,vR.x),want),lace(vec2(vR.y-o*p1,vR.x)+4.7,want),k)*sat(want*2.2);}
   else fo=want*.5;
   vec3 fc=vec3(.62,.66,.66)*(uAmbUp*.46+uAmbSide*.15+uLightCol*s*.26*max(uLight.y,.18));
+  // ice: clear and dark, then white with air and trodden snow, whitest at an edge
+  if(ice.x>0.){float lie=snowOn(rel,y,1.)*.9,wh=sat(max(ice.y,ice.z*.8)*(1.-lie)+lie);vec3 lit=uAmbUp*.46+uAmbSide*.15+uLightCol*s*.26*max(uLight.y,.18);
+    fc=mix(mix(vec3(.10,.17,.19),vec3(.50,.58,.63),wh),WHITE,lie)*lit;fo=max(fo*(1.-ice.x),ice.x*(.42+.58*wh)/.88);}
   if(uGlass.z>0.){vec3 o=film(air(c,vP))+bed*pow(tr,vec3(.55))*(1.-fr);o=mix(o,seen*.96,fr*gl);gl_FragColor=vec4(mix(o,film(air(fc,vP)),fo*.88),smoothstep(-.02,.06,dep+.05*fo));}
   else gl_FragColor=vec4(film(air(mix(c,fc,fo*.88),vP)),smoothstep(-.02,.10,dep+.05*fo));
 }`;

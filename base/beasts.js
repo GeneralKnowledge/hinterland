@@ -9,7 +9,7 @@ import { fresh, run, best, tired } from './breath.js';
 import { relay } from './chase.js';
 import { crosses, NET } from './drive.js';
 import { hunt } from './pack.js';
-import { habit, begin, bout, busy, drop, post, CLOSE } from './atease.js';
+import { habit, begin, bout, busy, drop, post, CLOSE, SOAKS } from './atease.js';
 
 export const COATS = {
     deer: [
@@ -18,11 +18,13 @@ export const COATS = {
     ],
     wolf: [[0x3b3a38, 0x857d6e, 0xb8912c, 0x0b0a09]],
   },
-  PACE = { deer: { walk: 0.9, run: 9.5 } };
+  PACE = { deer: { walk: 0.9, run: 9.5 } },
+  ROUGH = 15, // nearer than this to wild boar, and deer go
+  PATIENT = 420; // seconds they wait for rain to end
 export class Beasts {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1 how dark it is, home(i, j): whether a herd lives in that square of 420 m, or where: { x, z },
   //   season(): 0 spring to 3 winter, if a game has them; warm(), snow(): for breath.js; ground(x, z): for trail.js; fewer(i, j): how many of a herd have
-  //   been killed, lost(i, j): one more is; part(): the hour, 0 at sunrise: without it they do the same all day; shore(x, z, r, n): as shore.js gives it,
+  //   been killed, lost(i, j): one more is; rain(): 0..1, lee(): the yaw of whoever has the wind behind him; part(): the hour, 0 at sunrise: without it they do the same all day; shore(x, z, r, n): as shore.js gives it,
   //   where they can drink; they go there at dawn and at dusk }. trail: a Trail, for a game where deer that were put to flight can be followed. onCry(what, beast): 'deer' for the bark of one that has seen something, 'stag' in autumn.
   // hunt, for a game where wolves are to be feared and deer can be hunted: { fire(x, z): how far the nearest fire is, bite(b, n), brave: 0..1 how
   // quickly they dare, or a function of the pack that gives it: a pack for which it is less than nothing only watches for a while and goes its way, smell(): whether the walker carries meat }. Then struck() hits what is near, and `dead` holds what lies there, with `meat` on it.
@@ -248,7 +250,11 @@ export class Beasts {
     let parts = null;
     const part = land.part?.();
     h.now = part === undefined ? 'graze' : bout(part, this.time, hash(h.i, h.j, 934));
-    if (h.mood === 'graze') this.#thirst(h, dt, up, part);
+    if (h.mood === 'graze') {
+      this.#cover(h, dt, lead);
+      this.#yields(h, up);
+      if (!h.cover) this.#thirst(h, dt, up, part);
+    }
     for (const b of list) {
       const K = PACE.deer;
       let how = null;
@@ -328,9 +334,12 @@ export class Beasts {
             walk: K.walk,
             mum: b.mum && !b.mum.fall && (land.season?.() ?? 1) < 3 ? b.mum : null, // until the first winter
             tall: 0.98,
-            home: { x: c.x, z: c.z, r: b.mum ? 4 : b === lead ? 12 : 11 },
+            home: h.cover ? { x: h.cover.x, z: h.cover.z, r: 2.4 } : { x: c.x, z: c.z, r: b.mum ? 4 : b === lead ? 12 : 11 }, // prettier-ignore
+            wet: h.cover ? 1 : 0,
+            lee: h.cover?.lee,
           });
           ({ v, yaw: to, low, lie } = how);
+          if (h.cover && v > K.walk && Math.hypot(b.x - h.cover.x, b.z - h.cover.z) > 7) v *= 1.7; // at a trot
           const call = b.role !== 'stag' && !b.mum && this.#visits(b, list, dt);
           if (call) [v, to, low, lie] = call;
           // not into one another
@@ -367,6 +376,26 @@ export class Beasts {
     }
     if (parts) this.#part(h, parts);
   }
+  // Heavy rain they sit out under the biggest tree there is close by. When it won't end they go on eating in it.
+  #cover(h, dt, lead) {
+    const { land } = this,
+      hard = (land.rain?.() ?? 0) > SOAKS;
+    h.rained = hard ? (h.rained ?? 0) + dt : 0;
+    if (!hard || h.rained > PATIENT) return (h.cover = null);
+    if (h.cover) return;
+    if (h.drink) this.#leave(h, 300);
+    let best = 0;
+    for (const t of land.trunks(lead.x, lead.z, 90)) {
+      const v = (t.girth ?? 0.3) * (1 - Math.hypot(t.x - lead.x, t.z - lead.z) / 110);
+      if (v > best && !(land.wet?.(t.x, t.z) > 0)) [best, h.cover] = [v, t];
+    }
+    h.cover = {
+      x: (h.cover ?? lead).x,
+      z: (h.cover ?? lead).z,
+      lee: land.lee?.() ?? lead.yaw,
+      tree: best > 0,
+    };
+  }
   // A hind goes to the calf she has left lying in the fern, when her udder is full, and not by day only: it is a few minutes here, some hours in life.
   #visits(b, list, dt) {
     if (b.calls === undefined || b.calls === null) {
@@ -380,7 +409,8 @@ export class Beasts {
     if (!c.hid || c.fall) return (b.calls = null);
     if (b.doing === 'nurse') return null;
     if (c.fed) return [0, b.yaw, 0.3, 0]; // she waits for it
-    if (d > 1.7) return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
+    if (d > 1.7)
+      return [PACE.deer.walk * Math.min(1.5, 0.6 + d / 8), Math.atan2(b.x - c.x, b.z - c.z), 0.25, 0];
     // there: it gets up
     begin(b, 'look', { long: 14 });
     c.fed = 0.01;
@@ -392,7 +422,10 @@ export class Beasts {
     const { land } = this;
     if (part === undefined || !land.shore) return;
     const f = part - Math.floor(part),
-      due = f > 0.93 || f < 0.05 || (f > 0.55 && f < 0.69);
+      due =
+        f > 0.93 ||
+        f < 0.05 ||
+        (f > 0.55 + 0.045 * hash(h.i * 7 + Math.floor(this.land.day?.() ?? 0), h.j, 936) && f < 0.69); // not on the stroke of the hour
     // where it was is under water: a brook that has been dammed, or has risen
     if (h.pool?.at && land.wet?.(h.pool.at[0].x, h.pool.at[0].z) > 0.25) {
       if (h.drink) [h.x, h.z] = [h.drink.from.x, h.drink.from.z];
@@ -427,6 +460,36 @@ export class Beasts {
     return row
       ? { x: p.x + Math.sin(p.yaw) * row, z: p.z + Math.cos(p.yaw) * row, yaw: p.yaw, water: p.water }
       : p;
+  }
+  // Wild boar come to where they are: they do not run from them, but they go away, thirsty or not, and come back when the others have gone.
+  #yields(h, up) {
+    if (this.time < (h.asks ?? 0)) return;
+    h.asks = this.time + 1;
+    let near = ROUGH,
+      by = null;
+    for (const r of this.land.rough?.() ?? [])
+      for (const b of up) {
+        const d = Math.hypot(b.x - r.x, b.z - r.z);
+        if (d < near) [near, by] = [d, r];
+      }
+    if (!by) return;
+    this.#leave(h, 45);
+    const [lead] = up,
+      a = Math.atan2(lead.x - by.x, lead.z - by.z);
+    // away from them, on dry ground
+    for (const t of [0, 0.7, -0.7, 1.4, -1.4]) {
+      const x = by.x + Math.sin(a + t) * 34,
+        z = by.z + Math.cos(a + t) * 34;
+      if (this.land.wet?.(x, z) > 0) continue;
+      [h.x, h.z] = [x, z];
+      break;
+    }
+    h.sated = Math.max(h.sated ?? 0, this.time + 45);
+    h.yielded = this.time;
+    for (const b of up) {
+      b.goal = null;
+      drop(b);
+    }
   }
   #leave(h, dry) {
     if (!h.drink) return;

@@ -19,6 +19,7 @@ const {
   shore,
   snags,
   drowned,
+  flood,
   marshy,
   schools,
   swamp,
@@ -157,4 +158,16 @@ test('fish have deep water, and flat ground beside the pond turns to marsh', () 
   set(0.2);
   assert.equal(count()[0], 0);
   assert.ok(schools(DAM.x, DAM.z, 300).length < l.length);
+});
+test('after much rain, and most of all while the snow melts, more comes down than the dam lets through', () => {
+  const rain = day => (day >= 40 && day < 42 ? [{ from: 0.1, to: 0.6, hard: 1 }] : []);
+  assert.equal(
+    flood(39.9, () => []),
+    0,
+  );
+  assert.ok(flood(41.6, rain) > 0.8);
+  assert.ok(flood(43.9, rain) < 0.2);
+  assert.ok(flood(1, () => []) > 0.3 && flood(1, () => []) < 0.5);
+  const one = () => [{ from: 0, to: 0.2, hard: 0 }];
+  assert.ok(flood(3.2, one) > flood(43.2, one));
 });

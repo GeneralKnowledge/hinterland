@@ -120,7 +120,7 @@ export class Fishes extends Shoals {
     this.known.set(id, q);
     return q;
   }
-  // Along the shore of a lake or a mere, where it gets deep: small fry in the shallows, and others in the bays.
+  // Along the shore of a lake or a mere, where it gets deep.
   #shore(m) {
     const key = 'shore ' + m.id;
     let l = this.known.get(key);
@@ -129,7 +129,7 @@ export class Fishes extends Shoals {
     const n = max(5, round((6.28 * m.r) / 34));
     for (let i = 0; i < n; i++) {
       const a = 6.283 * ((i + 0.7 * h(m, i)) / n),
-        want = i % 2 ? 0.38 : 0.85;
+        want = i % 2 ? 0.38 : i % 4 ? 0.85 : 2.1; // small fry in the shallows, others in the bays, and some out where the weed stands
       for (let d = m.r * 1.9; d > m.r * 0.3; d -= 0.7) {
         const [x, z] = [m.x + sin(a) * d, m.z + cos(a) * d];
         if (depth(x, z) < want) continue;

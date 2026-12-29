@@ -264,7 +264,7 @@ export class Valley extends Part {
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
     // no owls and squirrels of its own; a few bears, and bats where there is a cave for them to come out of
     this.wild = new Wilds({ __proto__: g, stage }, this.homes, {
-      ...{ owls: null, squirrels: null, wet: rough },
+      ...{ owls: null, holes: null, squirrels: null, wet: rough },
       bats: () => (this.wild.season < 3 && this.caves.roost(st.x, st.z) ? 1 - (g.air?.rain ?? 0) : 0),
       den: (i, j) => this.caves.den(i, j),
       roost: (x, z) => this.caves.roost(x, z),
@@ -493,6 +493,7 @@ export class Forest extends Part {
     this.homes = new Steads(stage);
     this.things = only(new Litter(stage, this.homes.mat, g.st.taken.weald), 'weald');
     this.brooks = new Brooks(stage);
+    this.brooks.water.freezes.value = 1;
     this.mist = new Puffs(stage, 26);
     this.people = new People(
       stage,
@@ -529,6 +530,10 @@ export class Forest extends Part {
       part: () => g.date() % 1,
       shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
       wet: deep,
+      day: g.date,
+      rain: () => g.air?.rain ?? 0,
+      lee: () => Math.atan2(-stage.U.uWind.value.x, -stage.U.uWind.value.y), // down the wind
+      rough: () => g.rovers?.rough() ?? [],
     });
     this.beasts.onCry = (what, b) => this.wild.hear(what, b);
     // what a paw or a leap throws up

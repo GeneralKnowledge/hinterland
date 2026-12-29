@@ -85,8 +85,12 @@ test('it looks for the side with no tree in the way, and goes round one that is'
 test('it is never inside a trunk, wherever a shot would have it', () => {
   const p = { x: -2320, z: 3850 },
     trees = [];
-  for (let a = 0.7; a < 1.4; a += 0.1) trees.push({ x: p.x + Math.sin(a) * 12, z: p.z + Math.cos(a) * 12, s: 1 });
-  const g = world(27, trees.filter((_, i) => i % 2)),
+  for (let a = 0.7; a < 1.4; a += 0.1)
+    trees.push({ x: p.x + Math.sin(a) * 12, z: p.z + Math.cos(a) * 12, s: 1 });
+  const g = world(
+      27,
+      trees.filter((_, i) => i % 2),
+    ),
     f = new Flow(g, {}, stops([]));
   for (let t = 0; t < 5; t += 0.1) {
     f.step(0.1);
@@ -94,5 +98,25 @@ test('it is never inside a trunk, wherever a shot would have it', () => {
     const { eye } = g.stage,
       near = Math.min(...trees.filter((_, i) => i % 2).map(d => Math.hypot(d.x - eye.x, d.z - eye.z)));
     assert.ok(near > 0.55, `${near.toFixed(2)} m from the middle of a trunk after ${t.toFixed(1)} s`);
+  }
+});
+
+test('the camera goes under water only where a stop says so, and never into the bed', () => {
+  // the first spot in the lake with two metres of water
+  let p = null;
+  for (let d = 0; !p && d < 400; d += 3) if (water(92 + d, 2150) - sample(92 + d, 2150) > 2) p = { x: 92 + d, z: 2150 }; // prettier-ignore
+  assert.ok(p);
+  for (const dives of [true, false]) {
+    const down = y => () => ({ ...p, y: water(p.x, p.z) + y }),
+      g = world(3),
+      f = new Flow(g, {}, [{ place: () => p, day: 27, T: 0.2, dives, shots: [{ secs: 9, eye: down(-9), look: down(1) }] }]); // prettier-ignore
+    let least = Infinity;
+    for (let t = 0; !f.over && t < 200; t += 0.1) {
+      f.step(0.1);
+      const { eye } = g.stage;
+      assert.ok(eye.y > sample(eye.x, eye.z) + 0.2, 'in the bed');
+      if (Math.hypot(eye.x - p.x, eye.z - p.z) < 3) least = Math.min(least, eye.y - water(eye.x, eye.z));
+    }
+    assert.ok(dives ? least < -1 : least > 0.2, `${dives}: ${least}`);
   }
 });

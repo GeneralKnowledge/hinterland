@@ -290,8 +290,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   built a shrine, where followers then gather. Whether anybody believes them is `lives/faith.js` as for everybody else; it never makes it rain.
   The same page lets them foretell something, pay somebody to be on their side, join what others began and ask to lead it (`lives/omens.js`, `lives/company.js`).
   Beggars and orphans come to the two places (`lives/poor.js`); whoever is fed often enough can be asked along, and `js/following.js` has them walk where the traveller walked.
-  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What is not joined yet: what lies in the households'
-  own stores and purses is only in `lives/`, and what the roads bring there is only the market's.
+  How many they are and how many of them go hungry is written into the book of the roads (`#told`). What lies there for sale is the same on both sides (`lives/larder.js`); the coin of their
+  households and what lies in their own stores is only in `lives/`.
 - `js/nerve.js` has the year of the wild animals: who is heard when, and how few packs of wolves dare to come at people.
 - `js/wilds.js` says where in the forest there are bears (one square of 900 m in four, far from houses and the lake, asleep in winter), and brings owls,
   bats and squirrels to wherever the traveller is (`base/wild.js`). A dead bear is remembered in `st.book.wild.bears`; another comes after two years.

@@ -27,6 +27,11 @@ const { hypot, floor, min, max, sin, cos, PI, sqrt, atan2 } = Math,
   TORCHES = 6,
   NEAR = 420;
 
+// What somebody touches, out of the city's own frame into the world.
+const moved = ({ hands, load, ...more }, C) => {
+  const at = p => p && { ...p, x: p.x + C.x, z: p.z + C.z };
+  return { ...more, hands: hands?.map(at), load: at(load) };
+};
 // How many there is room for besides the thousand; and what they do as those see it who are far off, a few ways for each (Moves.table).
 export const GUESTS = 7000;
 const LONG = { mourns: 6, wails: 4, hushed: 5 },
@@ -182,6 +187,7 @@ export class Funerals {
         return { ...o, y: up(o.x, o.z), go: 0, act: angry ? 'shakesfist' : 'idle-listening', exact: true };
       },
       body: () => ({ x, z, y: 0, yaw: 0, on: 'gone', fire: 0, burnt: 1 }),
+      along: () => 0,
       T: { on: from, halt: 0, says: 1e9 },
       says: 1,
     }; // prettier-ignore
@@ -274,6 +280,7 @@ export class Funerals {
       honours: P.honours && !far,
       dais: D,
       bearers,
+      tall: i => city.tall(folk[i]),
       front,
       back,
       kin,
@@ -700,6 +707,7 @@ export class Funerals {
     o.go = q.go ?? 0;
     o.act = q.torch && !q.plays && q.act !== 'lights' ? 'torch' : (q.act ?? null);
     o.plays = q.plays;
+    o.touch = q.touch && moved(q.touch, C);
     o.kneel = undefined;
     o.gear = soldier ? GEAR.spear : GEAR.none;
     o.hid = false;
@@ -908,7 +916,7 @@ export class Funerals {
     if (t > -45 && t < f.long && B.on !== 'gone' && !(B.burnt > 0.35)) {
       const q = this.#put('body', b => (R.kind === 'coffin' && R.pomp?.box !== 0 ? coffin(b, { dye: ['ruler', 'mate'].includes(R.of) ? 6 : 15, edge: 14, rank: (R.pomp?.box ?? 2) / 3, crown: R.of === 'ruler' }) : bier(b, { dye: 5, edge: R.of === 'child' ? 14 : undefined, small: R.age < 14 ? 1 - R.age / 16 : 0 })), W(B.x, B.y, B.z, B.yaw)); // prettier-ignore
       Object.assign(q.d, W(B.x, B.y, B.z, B.yaw));
-      this.#turns('body', B.yaw, B.roll);
+      this.#turns('body', B.yaw, B.pitch);
     } else this.#drop('body');
     if (t > -1200 && t < this.f.long + 300) {
       const D = f.dais;
@@ -934,10 +942,10 @@ export class Funerals {
     if (R.pomp) this.keening.update(t, { f, R, P: R.pomp, mid: [mx + C.x, mz + C.z], n: this.crowd ??= [...f.who.values()].filter(q => q.role === 'watch').length }); // prettier-ignore
     if (b && R.at === 'judge' && R.level > 1 && !R.razed && t > b.from + b.lit + 150) this.#raze(R);
   }
-  #turns(id, yaw, roll = 0) {
+  #turns(id, yaw, pitch = 0) {
     for (const o of this.meshes.get(id)?.on ?? []) {
       o.rotation.order = 'YXZ';
-      o.rotation.set(0, yaw, roll);
+      o.rotation.set(pitch, yaw, 0);
     }
   }
   // What one cannot walk through.

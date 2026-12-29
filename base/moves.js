@@ -1207,7 +1207,8 @@ export class Mover {
         if (this.sw) {
           this.sw.held = this.held;
           this.sw.back = p.caught.back;
-        } else if (p.caught.back) {
+        } else if (p.caught.back && this.now) {
+          // whoever comes into sight at this moment has no blow yet that could be turned aside
           this.rate = -Math.abs(this.rate) * 0.55;
           this.back = 0.16;
           this.busy = 9;

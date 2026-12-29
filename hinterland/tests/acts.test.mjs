@@ -135,3 +135,8 @@ test('those far off have them too', () => {
   const T = M.table(['idle-a', ...rows('lies', 'curls', 'rides', 'drill')]);
   assert.ok(T.at.curls[1] > 2);
 });
+test('somebody who comes into sight at the moment their blow is turned aside is drawn all the same', () => {
+  const body = new Mover(5);
+  body.show(M, { id: 5, yaw: 0, caught: { back: true } }, 0, 1 / 60, 0, out, 0);
+  assert.ok([...M.at.slice(0, 45)].every(Number.isFinite));
+});

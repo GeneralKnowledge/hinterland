@@ -177,7 +177,7 @@ export function shell(
     Z1 = max(...zs),
     P = room.pts,
     tri = THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(...p)), []); // prettier-ignore
-  for (const t of tri) pane(b, t.map(i => [P[i][0], 0, P[i][1]]), [0, 1, 0], { mat: room.floor ?? (means > 0.5 ? WOOD : EARTH), seed: q(50), uv: p => [p[0], p[2]] }); // prettier-ignore
+  for (const t of tri) pane(b, t.map(i => [P[i][0], 0, P[i][1]]), [0, 1, 0], { mat: room.floor ?? (means > 0.5 ? WOOD : EARTH), course: room.tiles && room.floor === STONE ? 5 : 0, seed: q(50), uv: p => [p[0], p[2]] }); // prettier-ignore
   const D = room.door,
     dw = (D.wide ?? 1) / 2,
     thick = outer;
@@ -265,7 +265,7 @@ export function shell(
     }
   }
   // poles along the walls, on which things are hung (household.js hangs them there)
-  if (poles && high > 1.8)
+  if (poles && !room.paint && high > 1.8)
     for (const [i, e] of E.entries()) {
       if (e.L < 1.4) continue;
       const y = min(high - 0.04, 2.35),
@@ -491,7 +491,7 @@ export class Within {
       const o = n.parts[i];
       if (o.solids) continue;
       const b = new Mason(o.plan.who.seed);
-      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: h.wall ?? DAUB, wash: washed({ ...plan.who, seed: plan.who.seed }, i), means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
+      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: o.plan.room.paint ? DAUB : (h.wall ?? DAUB), wash: o.plan.room.paint ?? washed({ ...plan.who, seed: plan.who.seed }, i), means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
       rough(b, o.plan.who.seed, m => furnish(m, o.plan), 0.012 * (1.3 - plan.who.means));
       o.solids.push(...b.solids);
       const m = new THREE.Mesh(b.geometry(), this.of(h.homes).mat);

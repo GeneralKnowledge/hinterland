@@ -48,6 +48,18 @@ export function told(e, name, when) {
             ? `${by} fetched the wheels and the good boards of a broken cart, and left the rest to the grass.`
             : `${by} fetched home what was left of a broken cart.`,
       );
+    case 'taken up':
+      return up(
+        {
+          kept: `${by} took in what was lying there. It is kept for ${to}, for a while.`,
+          stolen: `${by} took what ${to} had left lying, and did not ask.`,
+          back: `${to} fetched back what had been left lying.`,
+        }[e.what] ?? `${by} found something worth having, and nobody came back for it.`,
+      );
+    case 'given back':
+      return up(`${by} gave ${to} back what had been found on the road.`);
+    case 'nobody asked for it':
+      return up(`nobody came for what had been found, and ${to} has kept it.`);
     case 'fight':
       return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
     case 'gathered':

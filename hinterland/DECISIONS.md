@@ -296,6 +296,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **A coffin for those who rule, a pyre for a preacher whom people loved.** The guard carries the first and the faithful the second. The army does not come for somebody the ruler had killed.
 - **Rage goes to somebody.** To the judge who signed, else to the seat. The house that burns is a real house of the city, which has a gap there afterwards; a ruler may lose the seat over it.
 - **The preacher can be met.** Twice a day on the market; the dearer they are, the more people stand there. They speak against a ruler who lets the city starve, and whether that ruler dares to do something about it is up to what the ruler is like.
+- **One scale for every burial** (Reuben, 12:45: "things expand depending on how powerful they were, how rich they were, how much money was spent on it"). `base/pomp.js` makes one number out of power, coin, taste and love, and everything follows from it: bearers, box, soldiers, standards, cloth, windows, guests, fires, the speech. Coin alone gets the richest merchant about half-way; soldiers and the roof of cloth belong to those who rule. It is really paid for, out of the city's chest or the house.
+- **As many people as there is room for.** A great ruler brings 1,000 to 1,500 people in from the country, with names from the villages as long as there are any. They walk in through the gates, stand where the nearest free place is, and go home. The stalls are packed up for the day. No limit was found in the rules: 6,600 stood in Hartholm and the streets round its market; what gives up first is the machine, and the scene "How many people fit into one square?" shows when.
+- **Only the soldiers do anything together.** Everybody else weeps, wails, stands or leans out of a window in their own way and at their own moment; those far off in one of fifteen ways, each at their own pace.
+- **The speech is a voice and no words** (Reuben: "we don't have any words in it, so we could just do noises"). What is said is still written below for those who stand near.
 - **Crowds without bread use the same streets and the same stones** as crowds after a funeral, only by day and without fire.
 
 ## A lone traveller's evening (29 December 2026)
@@ -313,6 +317,11 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 - **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
   of one bridge are alike. Hinterland has no pictures drawn by us.
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
+- **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they
+  work with, not only in how steady they are: most with a pen, some with charcoal, some with a brush and water; what is bought off a tray is often a woodcut.
+- **Rulers and rich houses have themselves painted** (Reuben, 13:38): in their best, in a chair of state or beside it, with the family, velvet and a land behind them. It is the real person with the real clothes of that court; those who ruled
+  before hang there too. Nobody is a painter by trade yet, that waits.
+- **How a house shows what it has follows from one number**, `who.pomp`, from the court's own fashion or from means. A modest court has less of all of it. Tapestries, chandeliers, plate and beds of state stand only where it is high.
 - **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
 - **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
 - **A hide is worth what the season makes of it**, and lasts five days unless it is scraped and dried by a fire. Feathers lie where large birds really stood.
@@ -346,6 +355,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A fever is one share for each place, not a list of who has it.** Where people are known by name some of them are ill; deaths are always somebody's. It burns itself out, because whoever has had it is safe. Without that every town would be ill for ever.
 - **Graves close the city for a few days, not for a season.** At the most nine of ten stay indoors, and trade goes on, or a fever would always be followed by a famine.
 - **The first blow is between two people.** Who hits somebody again who does not hit back has the street on them, and whoever is first makes it easier for the next. Children never step in.
+- **Nothing of worth stays lying where people come by.** It is somebody's while one of theirs is with it. In a city, before its gates and where a patrol passes, the guards take it in and keep it eight days for its owner's next cart; then it is the city's. Elsewhere it counts as abandoned after a day and a third. Whoever is hungry does not wait, robbers never do, and if somebody sees that, it is theft. What robbers lose is nobody's.
+- **A dead shopkeeper without family.** An apprentice who knows the trade goes on. Else whoever is owed is paid, the door is sealed for six days, and then a relation has come from far away or the coin is the ruler's. Either way somebody opens the same shop again.
+- **A gang carries off what its people can carry.** The rest stays on the road, and that is where most of what lies about comes from.
 
 ## Next
 

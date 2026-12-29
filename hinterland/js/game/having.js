@@ -3,7 +3,7 @@ import { ARMS, AXE } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 import { Leaf } from 'base/leaf.js';
 import { CROPS, named as goods } from 'base/garden.js';
-import { CLOTHES, SHOPS, SHELF, arm, disarm, dress, strip, looks, worth } from '../wares.js';
+import { CLOTHES, SHOPS, SHELF, arm, disarm, dress, don, doff, owns, looks, worth } from '../wares.js';
 
 const shopped = i => [...SHELF.keys()].find(o => o.i === i);
 const big = s => s[0].toUpperCase() + s.slice(1);
@@ -88,16 +88,13 @@ export function having(g) {
           act(big(CLOTHES[k][id].name), () => dress(st, k, id), st.dress[k] === id),
         ),
       ]),
-      ...(st.wear ? [{ head: 'Armour' }] : []),
-      ...(st.wear & WEAR.helmet
-        ? [{ text: 'A helmet.' }, act('Leave the helmet here', () => strip(st, WEAR.helmet))]
-        : []),
-      ...(st.wear & WEAR.plates
-        ? [
-            { text: big(st.coat?.name ?? 'plate armour') + '.' },
-            act('Leave the armour here', () => strip(st, WEAR.plates)),
-          ]
-        : []),
+      ...(owns(st, WEAR.helmet | WEAR.plates) ? [{ head: 'Armour' }] : []),
+      ...[
+        [WEAR.helmet, 'a helmet'],
+        [WEAR.plates, st.coat?.name ?? 'plate armour'],
+      ]
+        .filter(([bit]) => owns(st, bit))
+        .map(([bit, name]) => act(big(name), () => (st.wear & bit ? doff : don)(st, bit), !!(st.wear & bit))),
       ...g.thieving.lines(),
     ];
   });

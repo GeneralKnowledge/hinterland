@@ -1,4 +1,4 @@
-// Goes into houses of every kind and out again on foot: node hinterland/tools/indoors.mjs [city] [row] [village] [farm] [lone] [mill] [crag] [many]
+// Goes into houses of every kind and out again on foot: node hinterland/tools/indoors.mjs [city] [castle] [row] [village] [farm] [lone] [mill] [crag] [many]
 // Says of each whether the door opened, whether one gets in and stands on its floor, whether a shut door stops one, and whether one gets out. many: ten of each.
 import http from 'http';
 import fs from 'fs';
@@ -25,7 +25,9 @@ p.on('pageerror', e => (bad++, console.log('PAGE', e.stack)));
 await p.addInitScript(() => (window.BASE_TEST = true));
 await p.goto(`http://localhost:${srv.address().port}/hinterland/index.html`);
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 120000 }); // prettier-ignore
-for (const kind of only.length ? only : ['city', 'row', 'village', 'farm', 'lone', 'mill', 'crag']) {
+for (const kind of only.length
+  ? only
+  : ['city', 'castle', 'row', 'village', 'farm', 'lone', 'mill', 'crag']) {
   const r = await p.evaluate(
     async ([kind, many]) => {
       const g = game,
@@ -38,6 +40,11 @@ for (const kind of only.length ? only : ['city', 'row', 'village', 'farm', 'lone
         town = shire(-1, 1).places.find(o => o.id === '-1,1:2');
       g.shell.playing = false;
       if (kind === 'city') g.visit(g.cities[1].front('in tavern'));
+      if (kind === 'castle') {
+        const c = g.cities[1],
+          p = c.site.place('seat');
+        g.visit({ x: c.at.x + p.x, z: c.at.z + p.z });
+      }
       if (kind === 'row') g.visit(g.cities[0].front('in tavern'));
       if (kind === 'village') g.visit({ x: town.x + 5, z: town.z + 5 });
       if (kind === 'farm') {
@@ -57,7 +64,7 @@ for (const kind of only.length ? only : ['city', 'row', 'village', 'farm', 'lone
       const all = I.from
           .flatMap(f => f(st.x, st.z, 120) ?? [])
           .filter(
-            h => !['lone', 'mill', 'crag'].includes(kind) || h.id.startsWith({ mill: 'lone wheel', lone: 'lone', crag: 'lone crag' }[kind]), // prettier-ignore
+            h => (kind === 'castle') === h.id.endsWith(':throne') && (!['lone', 'mill', 'crag'].includes(kind) || h.id.startsWith({ mill: 'lone wheel', lone: 'lone', crag: 'lone crag' }[kind])), // prettier-ignore
           ),
         out = [];
       for (let n = 0; n < Math.min(many, all.length); n++) {

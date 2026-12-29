@@ -18,7 +18,7 @@ import {
 import { dens, siteOf, DRUMS, yard } from './camp.js';
 import { camps, built } from './camps.js';
 import { about, hash } from './random.js';
-import { firestones } from './goods.js';
+import { firestones, KINDS, put } from './goods.js';
 import { brewing } from './homestead.js';
 import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
@@ -663,6 +663,28 @@ export const WORKS = {
           yaw: i * 1.7,
           solid: false,
         });
+    },
+  },
+  // What somebody has lost, dropped or put down (lies.js): goods, coin, weapons, a cart that is still whole.
+  left: {
+    name: 'something somebody has left',
+    wood: 0,
+    room: 1,
+    draw(b, k, o) {
+      const { food = 0, wood = 0, wares = 0, iron = 0 } = o.goods ?? {},
+        n = food + wood + wares + iron;
+      if (o.cart) cart(b, 0, 0, 0, 0, { load: Math.min(1, n / 25) });
+      const at = o.cart ? 1.5 : 0,
+        lies = (kind, n, x, z) => {
+          for (let i = 0; i < Math.min(3, Math.ceil(n / 7)); i++)
+            KINDS[kind].make(put(b, at + x + 0.75 * (i % 2) * Math.sign(x), 0, z + 0.7 * i * Math.sign(z), 0.7 * i + x));
+        };
+      if (food > 0.4) food < 5 ? KINDS.sack.make(put(b, at + 0.2, 0, 0.2, 0.4)) : lies('sacks', food, 0.45, 0.4);
+      if (wares > 0.4) lies('crate', wares * 1.5, -0.5, 0.4);
+      if (wood > 0.4) lies('billets', wood, 0.5, -0.6);
+      for (let i = 0; i < Math.min(5, Math.ceil(iron / 3)); i++) b.block(at - 0.6 + 0.1 * (i % 2), 0.07 * i, -0.5, 0.09, 0.07, 0.5, { mat: IRON, yaw: 0.25 * i, solid: false }); // prettier-ignore
+      for (let i = 0; i < Math.min(4, Math.ceil(o.arms ?? 0)); i++) b.block(at + 0.1 * i, 0.02 + 0.03 * i, 0.9, 0.05, 0.03, 0.95, { mat: IRON, yaw: 0.9 * i, solid: false }); // prettier-ignore
+      if (o.coin > 0.5) b.block(at, 0, 0, 0.17, 0.12, 0.14, { mat: 12, yaw: 0.6, solid: false });
     },
   },
   // A cart with something long on it, wrapped so that nobody asks.

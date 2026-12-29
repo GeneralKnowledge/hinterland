@@ -71,6 +71,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `snow.js` | When it snows, how far down and how long it lies, from the date and the seed alone: `snows(date, seed)`, `lying(s, x, z, y)`; `fallen(date, seed, x, z, y)` gives how deep and how hard it snows at one place now; `uSnow` puts it on ground, plants and roofs. Left alone there is none |
 | `frost.js` | Ice on standing water, from the date and the seed alone: `frosts(date, seed)`, `frozen(s, x, z, y)`, `thick(k, deep, hole)`. Water freezes only where a game sets `water.freezes.value = 1` and calls `iced(stage).set(frosts, holes)` |
 | `below.js`, `waterweed.js` | The eye under water: `new Below(stage, { pond })`, `under(level, sees)` before each picture. Shafts of light, specks that drift, water that takes the colour out of everything, and the surface from below with its round window of sky; `pond: 0` is the clear blue sea, `1` a lake in a wood. Pondweed and ribbons that sway on the bed, seen from above too |
+| `seals.js` | Seals on a shore: up when the tide has left their places dry, down to the water one after another when somebody comes too near, heads out of the water to look, white pups in autumn. `land.places(x, z, r)` says where, `land.level(date)` how high the water is. Their backs bend: `spine` in `KINDS` of `bodies.js`, for any animal that should |
 | `skeins.js` | A line of geese or cranes on a long journey: each goes by the one before it, so the V, its uneven arms and the wave that runs through it in a turn come by themselves; the one in front tires and falls back to the end. `birds.lines.push(new Skein({ ... }))` in `Birds` draws it |
 | `overwater.js` | Midges in columns over water, and dragonflies that hang and dart |
 | `where.js` | Several games on one map: where each begins, what ground is its own, and whose ground runs into it |
@@ -109,6 +110,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `coarser.js` | `coarser(shape, size)`: the same shape with a quarter of the triangles or less, for when it is far away. Animals (bodies.js) make theirs by themselves |
 | `clothes.js` | What everybody wears, from their work, means, household, sex, age and the weather, and from their own number: no two alike, and the same person always the same. Off until a game sets `stage.clothes`, a function that says what else it knows of somebody. The pieces are in `crowd.js` (bones 50 to 59), the cloth, patches and seams in `glsl-folk.js` |
 | `wears.js` | Which pieces of the one shape everybody has are drawn for whom. A new piece in `shape()` with a number of its own needs a place in `LOTS` and its rule in `has` (`hinterland/tests/wears.test.mjs`) |
+| `rooted.js` | Which places of a tile really have a plant, asked of the graphics card with the plants' own shader. What `grows` says may turn on the ground, the year (`uFloor`) and the uniforms handed to the `Cover`; anything else that changes quickly has to be named in `changed`. |
 | `looks.js`, `fashion.js`, `finery.js` | From the neck up, and what is put on to be looked at: hair that goes grey or goes, beards, glasses; tastes of a court that spread by hope, fondness and fear, or are refused, and orders about them; crowns, sabres, badges, chains, sashes, ruffs, mantles, plumes, braid. `clothes.js` asks `looks.js` for everybody; fashions are off until a world has a `style`. |
 | `anatomy.js` | Heads, hair, beards and hands with fingers. In a crowd only the ten nearest have the fine ones (`FEW`, `NEAR` in `crowd.js`); beyond `OFF`, and in every shadow, a shape with fewer corners |
 | `stature.js` | How tall somebody stands, from their parents (`grows`), how hungry they grew up (`thin`) and their age; how far they bend under a low door |
@@ -146,6 +148,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `onroad.js` | What they have with them, drawn: the painted wagon with its stage (no two alike), a pedlar's blanket, a tinker's fire, a grindstone, a box to stand on; and packs, pans and a grindstone on a wheel for the road |
 | `streettools.js` | A crier's bell, a spit with its turner, baskets of fruit and herbs on the arm |
 | `purses.js` | Coin that goes round (`trade.purses`): each place of `trade.js` has a purse, carts take their pay home, robbers get that too. `take(node, n)` and `put(node, n)` for a game that knows its people; `pay(from, to, n)`. No coin is made after the start. |
+| `lies.js` | What lies there and is worth having (`trade.lies`): who takes it, when it counts as abandoned, what guards keep for its owner. `trade.withit(L)` may say that somebody it belongs to is still with it |
 | `residents.js` | Real people in place of the few that `folk.js` makes up: `trade.residents.add(name, { at, of, pay, feed, goes, … })` for a game that knows who lives where. What they have is what their house has. Does nothing until something is added. `leaves` and `comes`: whoever leaves a place for good can arrive in another, with coin and memories. |
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
@@ -168,9 +171,12 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `sketch.js` | The sheet on which a building is drawn with a thumb or a mouse. It knows no rules: the game says what is allowed (`judge`) and what it costs |
 | `pen.js` | Drawings as lines of ink and a little wash: `seen` makes one of a picture (what the eye sees), `Pen` one line by line out of the head; `ink` puts it on a canvas, `pack` into a save (about 15 KB for a view, 5 for a face) |
 | `sitters.js` | What people draw out of their head: a face, somebody on a chair at their work, a bridge, a mill, a beast, and so on, from facts about what really is there and from the hand that draws |
-| `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper. Off unless a game asks |
+| `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper, with a pen, charcoal, water or cut in wood (`WAYS`); or, taken with `colour`, in oil (`paint`). Off unless a game asks |
 | `likeness.js` | The small things of a face in such a drawing (lids, brows, nose, mouth, what the years do), drawn in a few strokes over somebody's own head, no two alike. Not used unless a `face` is given to `studio.js` |
 | `studio.js` | Sits real people of `crowd.js` on a chair in a furnished room, or before nothing, and takes a plate of them between two pictures of the game |
+| `stateroom.js`, `posing.js` | What is behind somebody who has themselves painted (a chair of state, a column, velvet, land that is all theirs), and how they stand and sit for it: `studio.take({ kind: 'state', k, who, room })`. `sort()` says beforehand which kind of picture it becomes and how high |
+| `tapestry.js` | Wool for a wall: a thousand flowers, trees, and beasts out of plates of `drawn.js`. `weave({ k, a, wide, beasts })` |
+| `regal.js` | What great houses have and others do not: chairs and canopies of state, chandeliers, plate, plate armour on a stand, busts, libraries, beds of state, gold frames. `household.js` uses it where `who.pomp` is above 0 |
 | `album.js` | Keeps pictures in the browser's own store, beside the save |
 | `scrawl.js` | A map drawn by hand on folded paper, as wrong as whoever drew it |
 | `folio.js` | A book of such drawings to leaf through, on which one can draw by hand. Off unless a game makes one |
@@ -250,7 +256,9 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `graves.js` | Graves, a churchyard wall with its gate, a church to walk into (size, what it is for, how far it is built and how well it is kept are all handed over), a mound for many, and what lies about where people fought |
 | `laid.js` | The dead who stay where they fell. Off unless a game sets `stage.laid = true` before it makes its `People`: then whoever has come to rest is copied out of the crowd once and costs almost nothing after that. `people.laid.fetch(o, l, to)` sends one or two of those about to take them away, by `land.route(a, b)` if there is one, and by a limb they still have (`haul.js`); `written(l)` and `read(o)` for the save; the game says how old each is (`l.age`) and when they are `bones` (then `skeleton` in `graves.js` draws them from `joints`) |
 | `dear.js` | How dear the great ones of a city are to it, the preacher who speaks for the poor and may pay for it, and what the city makes of a death: `court.dear` (`of(p)`, `dies(p, how, by)` gives the rite: kind, turnout, cloth, whom they blame and how far they go). `comes`, `wears`, `rages` say it person by person |
-| `funeral.js`, `bier.js` | A coffin, bier or pyre carried through given streets: `new Funeral({ way, bearers, front, back, kin, court, speaker, watch, ... })`, then `at(id, t)` for everybody and `body(t)`, for any second in any order. The things themselves are made with a Mason: `coffin`, `bier`, `stand`, `dais`, `pyre` |
+| `pomp.js` | How grand somebody's burial is, out of power, coin, taste and love: `pomp({ of, power, coin, taste, dear })` gives how many carry, march, come and look out of windows. For everybody, poor or rich |
+| `voices.js` | People's voices without words: `utter(sound, { kind: 'speaks' \| 'wails' \| 'sobs', own, she, near, pan, strong })`. Nothing recorded |
+| `funeral.js`, `bier.js` | A coffin, bier or pyre carried through given streets: `new Funeral({ way, bearers, front, back, kin, court, speaker, watch, ... })`, then `at(id, t)` for everybody and `body(t)`, for any second in any order. `lines` stand along the way, and `honours` has all soldiers salute as one. The things themselves are made with a Mason: `coffin`, `bier`, `stand`, `dais`, `pyre` |
 | `backlash.js` | A crowd that goes to a house, shouts, throws, may burn it, and is driven off or goes home; the guard before it: `new Backlash({ way, who, guard, at, level, held, free })`, `at(id, t)`, `thrown(t)`, `fire(t)` |
 | `errands.js` | Somebody leaves their day, does something elsewhere and goes back to it: `people.errands.send(o, steps, { done, left })`, each step a place to go to, what they have with them on the way, and what they do there for how long. While they are at it nothing else moves them; struck at, they drop it. `around` finds a way round walls |
 | `stains.js` | Blood on the ground: `new Stains(stage, { up })`, `add(x, z, r)`, `wash(q, k)`; one draw call, at most 160 patches, those that touch become one, and days and rain take them off. A game that gives `stage.stains` gets them from whoever is struck |
@@ -284,6 +292,10 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `net/` | Many players on one server: the page kept in step, others drawn smoothly, who is near, voices nearby. See below |
 | `settings.js` | The page of settings and the sound switch: `settings: { sound, rows, begin }` in `new Shell()` |
 | `tour.js` | The automatic test: one button plays through every place and effect, times it, looks for faults and sends what it found |
+| `probe.js` | What costs what: every thing on screen in triangles, calls and shadows, every part of the game in milliseconds, called by the way to it from the game's own object (`plants.sets.grass`). Nothing has to be marked for it |
+| `listen.js` | Whether the sound stands still or falls silent in the middle, and how many sounds there are at once |
+| `findings.js` | What to repair first, worked out from the results of a test; two results against each other |
+| `examine.js` | One shape by itself: triangles, size, those without any area or there twice; and what is too much |
 | `random.js` | Seeded noise and chance. A simulation that is saved uses `draw(s, 'weather')`: each kind of thing has a stream of its own, so that a change to one leaves the others alone |
 
 For something held down (Jump, Throw) use `buttons`, on touchscreens only. Buttons of a game's own (Strike, Take) that are pressed once are `acts` in `new Shell({ acts })`; `shell.offer(id, label)` shows or hides one.
@@ -297,10 +309,16 @@ One press on the title or in the pause menu, and nobody has to hold the phone. A
 frame, page errors, black or flickering pictures, and being stuck. The first stop is played again last, to see heat.
 
 A published game sends its results if its page declares `{"db":{"rules":[{"path":"runs","read":"admin","write":"admin"}]},"assets":{},"ui":{"claims":"all"}}`.
-The button offers the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
+Each row also has `parts` (which parts of the game took longest, a frame and at most), `things` (the heaviest on screen), `waste` (what share of the picture a heavy
+thing makes), `sent` (MB given to the graphics chip a frame), `sound`, and in each of its `spikes` the parts that took longest in that very frame. Names are numbers into
+`names`. `first` is what to repair first, the worst at the top, in milliseconds that somebody had to wait. All rows in full are in `runs/<id>/rows/0`, `1` and so on, `more` of them.
+The button offers "Just here" (`here`), which looks closely at where one stands, the main places (`main(stop)`, else every fifth), every place, and to go on after the place where the page went away.
 They are in the document `runs/<time it began>`: `device`, `rows` (one a stop), `faults`, `done`, `doing` (where it was, if the page closed half
 way), `hidden` (when the page was not in front), `again` (where the page went away, and whether it was in front) and `sheet`, the id of an uploaded picture of every stop. Anywhere else there is a button that copies them.
-`node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go.
+`node base/tools/tour.mjs game [from to]` plays it here, with a stand-in for where results go, and `node base/tools/tour.mjs against old.json new.json` holds two results against each other.
+
+`node base/tools/weigh.mjs game --out folder` makes a gallery of everything a game makes, each with its picture and what it weighs, and ends with 1 if something is new
+and heavy or has grown by a quarter against the game's `weights.json`; `--save` writes that anew. Run it before a version goes on the link, and after adding anything that is drawn.
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;
 `tools/pack.mjs game out-folder` puts a game and the parts of the base it uses in one folder that can be shared.

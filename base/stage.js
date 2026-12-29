@@ -1,6 +1,7 @@
 // The stage every game stands on: open ground, sky, light, shadows, haze, and a
 // steady frame rate. A game gives it a height function and tells it where the eye is.
 import * as THREE from 'base/vendor/three.module.min.js';
+import { signed } from './probe.js';
 import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
@@ -122,6 +123,7 @@ export class Stage extends Frame {
     this.clip = new Clip(sample, out);
     this.sky = new Sky(haze);
     this.shade = new THREE.Scene();
+    for (const o of [this.scene, this.solid, this.shade]) signed(o);
     this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
     this.placed = new Set();
@@ -225,6 +227,7 @@ export class Stage extends Frame {
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn
+    this.ready = []; // and these when the shadows are there as well
     this.#ground();
     this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -283,7 +286,7 @@ export class Stage extends Frame {
   // A part of the world that can be switched off whole, with show(false): give it to whatever is built there in place of the stage.
   part() {
     const g = [this.scene, this.solid, this.shade].map(o => {
-        const q = new THREE.Group();
+        const q = signed(new THREE.Group());
         o.add(q);
         return q;
       }),
@@ -768,6 +771,7 @@ export class Stage extends Frame {
     this.#layGround();
     for (const f of this.before) f(full);
     this.#shadows(full);
+    for (const f of this.ready) f();
     this.stars.visible = U.uNight.value > 0.01;
     this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(this.target); // null: straight to the screen; otherwise a picture that lens.js develops

@@ -33,7 +33,7 @@ function year(y, seed) {
     const inside = spell && d >= spell.from && d < spell.to,
       ends = spell && d >= spell.to && d < spell.to + 2, // when it breaks, it pours
       l = [];
-    if ((was = !inside && h(d, 4) < (ends ? 0.8 : was ? 0.45 : 0.29)))
+    if ((was = !inside && h(d, 4) < (ends ? 0.8 : was ? 0.45 : d < half() ? 0.34 : 0.28)))
       for (let k = 0, n = 1 + (h(d, 5) < 0.4), at = 0.6 * h(d, 6); k < n && at < 0.95; k++) {
         const to = min(1, at + 0.12 + 0.3 * h(d, 7 + k));
         l.push({

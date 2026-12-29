@@ -325,6 +325,11 @@ export class Trade {
     this.known.set(key, l);
     return l;
   }
+  // Something bad has happened on that road, and whoever sets out from now on would rather go round.
+  #risky(i) {
+    this.s.risk[i] = Math.min(1.5, (this.s.risk[i] ?? 0) + 0.35);
+    this.known.clear(); // or a world that was put away and taken up again would go other ways than one that was not
+  }
   // The roads as they are, in a word; and what to do with a save from when they went somewhere else.
   #net() {
     return this.ways.map(w => Math.round(w.long)).join(' ');
@@ -1048,7 +1053,7 @@ export class Trade {
     if (lost.kind === 'cart') {
       s.tally.lost++;
       const q = this.nearest(f.x, f.z);
-      if (q.d < 80) s.risk[q.i] = Math.min(1.5, (s.risk[q.i] ?? 0) + 0.35);
+      if (q.d < 80) this.#risky(q.i);
     }
     if (lost.kind === 'cart' && lost.from && s.nodes[lost.from]) {
       this.#mourn(lost, who(won), at, left.length > 0, e);
@@ -2251,7 +2256,7 @@ export class Trade {
       this.#mourn({ ...p, men: p.men }, 'you', at, left.length > 0 || seen, e);
     if (p.robbed || p.slain) {
       const q = this.nearest(at.x, at.z);
-      if (q.d < 80) this.s.risk[q.i] = Math.min(1.5, (this.s.risk[q.i] ?? 0) + 0.35);
+      if (q.d < 80) this.#risky(q.i);
     }
     p.slain = p.hurt = 0;
   }

@@ -33,7 +33,7 @@ import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
 import { Panic, onlooker } from './panic.js';
-import { PEOPLE, Thousand, jobOf } from './thousand.js';
+import { PEOPLE, Thousand, jobOf, beds } from './thousand.js';
 import { Rampart } from './rampart.js';
 import { AGE } from './fabric.js';
 import { taken, pack, unpack } from './districts.js';
@@ -319,24 +319,22 @@ const CLIPS = [
   'shovel-dig',
   ...FARS, // what those do who mourn (funerals.js)
 ];
-const homeOf = ({ i, q }, doors) => doors[(i * 7 + floor(q(1) * 5)) % doors.length];
 export const SLOT = 0.06;
 const FAR_OFF = 50; // metres: nobody sees there whether a step is a tenth of a second old
 const FAR = 1.15; // how much faster than they like people go on a long way
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
 // dice(i): what each is made with, and name(i): whoever has come by the road brings their own (thousand.js).
-export function* settle(doors, kind, dice, name = () => null) {
+export function* settle(homes, kind, dice, name = () => null) {
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
-    l.push(one(i, doors, kind, dice?.(i), name(i)));
+    l.push(one(i, homes[i], kind, dice?.(i), name(i)));
     if (i % 250 === 249) yield;
   }
   return l;
 }
 export const called = q => A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)];
-function one(i, doors, { dyes, look, def }, q, name) {
+function one(i, home, { dyes, look, def }, q, name) {
   const born = n => hash(i + look, n, 946), // whoever comes after somebody has their bed, too
-    home = homeOf({ i, q: born }, doors),
     job = jobOf(i),
     child = job === 'child';
   q ??= born;
@@ -955,9 +953,7 @@ export class City extends Part {
   }
   // The number of the door one of the thousand lives behind, or null for one whose place somebody of the street has.
   #door(i) {
-    const m = this.folk[i];
-    if (m) return m.moved ? null : (m.home?.i ?? null);
-    return this.doors?.length ? homeOf({ i, q: n => hash(i + this.kind.look, n, 946) }, this.doors).i : null;
+    return this.doors?.length && !this.#given(i) ? this.beds[i].i : null;
   }
   // Somebody else has come to be the i-th of them.
   #another(i) {
@@ -966,7 +962,7 @@ export class City extends Part {
     const { home } = m,
       { p, q, pace, tone, hood } = one(
         i,
-        this.doors,
+        home,
         this.kind,
         this.thousand.dice(i),
         this.thousand.s.name[i],
@@ -1060,19 +1056,15 @@ export class City extends Part {
         }
     }
     this.folk = yield* settle(
-      this.doors,
+      this.beds,
       this.kind,
       i => (this.thousand.s.gen[i] ? this.thousand.dice(i) : undefined),
       i => this.thousand.s.name[i],
     );
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
     this.#walls();
-    for (const m of this.folk) {
-      if (m.i & 1) m.pair = this.folk[m.i - 1].home;
-      this.world.s.people[m.p.id] = m.p;
-    }
-    if (this.street)
-      this.folk.forEach(m => (m.moved = this.street.mine(m) && !Places.has(m.i) && m.i !== KEEPER));
+    for (const m of this.folk) this.world.s.people[m.p.id] = m.p;
+    this.#lodges();
     this.built = true;
   }
   #grilles() {
@@ -1121,56 +1113,37 @@ export class City extends Part {
         m.k = NaN;
       }
   }
-  // Houses have come or gone. Whoever lost theirs moves in where there is room, and a new house is taken by the two who live most crowded.
+  // Houses have come or gone, and some have to move.
   moved(added, gone) {
-    const { folk } = this,
-      out = new Set(gone.map(d => d.i));
-    this.doors = this.quarter.list;
-    const at = new Map(this.doors.map(d => [d.i, d]));
-    this.#clear();
-    if (!folk.length) return void this.street?.moved(); // nobody has come near yet, and nothing of it is drawn
-    const many = new Map(this.doors.map(d => [d.i, 0]));
-    for (const m of folk) if (many.has(m.home.i)) many.set(m.home.i, many.get(m.home.i) + 1);
-    const move = (m, d) => {
-      many.set(m.home.i, (many.get(m.home.i) ?? 1) - 1);
-      many.set(d.i, many.get(d.i) + 1);
-      m.home = d;
-      m.k = NaN;
-    };
-    const free = [...added];
-    for (const m of folk) {
-      if (!out.has(m.home.i)) {
-        m.home = at.get(m.home.i) ?? m.home;
-        continue;
-      }
-      const l = free.length ? free : this.quarter.list,
-        d = l.reduce((b, d) => (many.get(d.i) < many.get(b.i) ? d : b));
-      move(m, d);
-    }
-    for (const d of added)
-      while (many.get(d.i) < 2) {
-        const m = folk.reduce((b, m) => (many.get(m.home.i) > many.get(b.home.i) ? m : b));
-        if (many.get(m.home.i) < 3) break;
-        move(m, d);
-      }
-    for (const m of folk) if (m.i & 1) m.pair = folk[m.i - 1].home;
-    if (this.street) {
-      for (const m of folk) m.moved = this.street.mine(m);
-      this.street.moved();
-    }
+    this.#resettle();
+    this.street?.moved();
     this.onDoors?.(added, gone);
   }
-  // Another world: everybody lives where they would have lived in it from the start.
+  // Everybody lives where they belong as the city stands now.
   #resettle() {
-    if (!this.folk.length) return;
     this.doors = this.quarter.list;
     this.#clear();
+    const { beds } = this;
     for (const m of this.folk) {
-      m.home = homeOf(m, this.doors);
-      m.k = NaN;
+      if (m.home?.i !== beds[m.i].i) m.k = NaN;
+      m.home = beds[m.i];
     }
-    for (const m of this.folk) if (m.i & 1) m.pair = this.folk[m.i - 1].home;
-    if (this.street) for (const m of this.folk) m.moved = this.street.mine(m);
+    this.#lodges();
+  }
+  // Who their other half is, and whose place somebody of the street has.
+  #lodges() {
+    for (const m of this.folk) {
+      if (m.i & 1) m.pair = this.folk[m.i - 1].home;
+      m.moved = this.#given(m.i);
+    }
+  }
+  #given(i) {
+    return !!this.street && !Places.has(i) && i !== KEEPER && this.street.mine({ i, home: this.beds[i], job: jobOf(i), role: ROLES[i] }); // prettier-ignore
+  }
+  // Behind which door each of the thousand lives.
+  get beds() {
+    if (this.made?.of !== this.doors) this.made = { of: this.doors, l: beds(this.doors, this.kind.look) };
+    return this.made.l;
   }
   around(x, z, r) {
     const C = 24,

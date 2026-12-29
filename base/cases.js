@@ -29,8 +29,9 @@ export class Cases {
   get lives() {
     return this.trade.lives;
   }
+  // Each city has its own, so that it does not matter which of them has its night first.
   r() {
-    return this.trade.r('cases');
+    return this.trade.r(`cases ${this.city}`);
   }
   // Whoever has that post at court, by name, or the ruler: { name, just, bold, greed }.
   get judge() {

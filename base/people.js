@@ -411,7 +411,7 @@ export class People {
     let gear = o.gear ?? GEAR.none,
       wear = 0;
     if (arms || o.armed) {
-      if ((gear === GEAR.none && o.armed) || gear === GEAR.spear)
+      if ((gear === GEAR.none && o.armed) || (gear === GEAR.spear && !o.ranks)) // ranks: they march, and all carry the same
         gear =
           hash(p.id, 5, 897) < steel * 0.7
             ? this.brawls && hash(p.id, 8, 897) < 0.22

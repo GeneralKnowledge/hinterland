@@ -154,6 +154,20 @@ export function told(e, name, when) {
       return up(`${name(e.by)} found its dead, and the men of ${to} standing over them.`);
     case 'slain':
       return up(`${e.name}, ${SEAT[e.what] ?? e.what} of ${to}, was killed by ${by}.`);
+    case 'fed the poor':
+      return up(`${e.name}, the ${e.what} in ${to}, gave bread to those who had none.`);
+    case 'spoke against':
+      return up(`${e.by}, who preaches in ${to}, said aloud what ${e.name} ought to be ashamed of. It was about ${{ bread: 'bread', blood: 'those who had been struck down', coin: 'coin' }[e.what]}.`); // prettier-ignore
+    case 'condemned':
+      return up(`${e.by}, the judge of ${to}, had ${e.name} put to death, who preached there.`);
+    case 'carried to the grave':
+      return up(`${e.n} people of ${to} went with ${e.name} to the grave.`);
+    case 'burnt in the market':
+      return up(`${e.n} people stood in the market of ${to} while the fire took ${e.name}.`);
+    case 'threw stones':
+      return up(`stones flew in ${to} on the day of ${e.name}. Nobody would say afterwards who had begun.`);
+    case 'burnt down':
+      return up(`those who had come for ${e.name} set fire to ${e.what === 'judge' ? 'the judge’s house' : 'the seat'} in ${to}.${e.held ? ' The guard drove them off.' : ''}`); // prettier-ignore
     case 'died':
       return up(`${e.name}, ${SEAT[e.what] ?? e.what} of ${to}, died at ${e.age}.`);
     case 'overthrown':

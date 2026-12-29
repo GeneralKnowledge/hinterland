@@ -132,8 +132,19 @@ test('a wet hollow lies inside a bend: the road stays dry, and whoever is on foo
 });
 test('people on foot cut through, and carts do not', () => {
   assert.ok(N.cuts.length);
-  const t = new Trade(N, null, 5),
-    [{ way }] = N.cuts,
+  // straight over a bend of a road, because a farm may stand between the two ends of the cuts this land has
+  const over = N.roads
+      .flatMap(r =>
+        r.way
+          .slice(12)
+          .map((q, i) => ({
+            way: [r.way[i], [(r.way[i][0] + q[0]) / 2, (r.way[i][1] + q[1]) / 2], q],
+            off: r.way[i + 6],
+          })),
+      ) // prettier-ignore
+      .find(c => D(c.off, c.way[1]) > 25),
+    t = new Trade({ ...N, cuts: [over] }, null, 5),
+    { way } = over,
     a = t.nearest(...way[0]),
     b = t.nearest(...way.at(-1)),
     mid = way[way.length >> 1],

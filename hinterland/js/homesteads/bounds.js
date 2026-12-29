@@ -492,6 +492,9 @@ export function way(o, a, b, g = grown(o)) {
     for (let j = 0; j < into.length; j++)
       if (long(out[i], into[j]) < 1.4 && !barred(g, out[i], into[j]))
         return tidy([...out.slice(0, i + 1), ...into.slice(0, j + 1).reverse()]);
+  // the corner of a garden may stand out into the green just there: then a few steps further in
+  if (barred(g, out.at(-1), into.at(-1)))
+    for (const l of [out, into]) l.push([o.x + (l.at(-1)[0] - o.x) * 0.7, o.z + (l.at(-1)[1] - o.z) * 0.7]);
   return tidy([...out, ...past(o, out.at(-1), into.at(-1)), ...into.reverse()]);
 }
 export const barred = (g, a, b) =>

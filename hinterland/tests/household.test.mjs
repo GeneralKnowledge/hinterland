@@ -204,7 +204,6 @@ test('everybody who is at home has somewhere to be, and nobody is where somebody
   });
   assert.ok(left < all * 0.08, `${left} of ${all} found no place`);
 });
-
 test('whoever sits at a table or prays has it before them, not behind', () => {
   let n = 0;
   every((name, room, h, { spots, items }) => {

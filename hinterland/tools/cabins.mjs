@@ -1,8 +1,9 @@
-// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed] [mended]
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed] [mended] [privy] [rooms]
 // draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
 // slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. camp: bare earth in a camp, grass round it.
 // old: two cabins left alone for years. robbed: a ruin raised again, then found by robbers.
 // mended: two cabins that leak, burn and fall in, one after the other, and are mended each time (0 or 1: only that one). LOOK=folder keeps pictures.
+// privy: what stands behind the lone houses, and behind a cabin somebody has moved into. rooms: a hunter's lodge, and a fine cabin with several rooms, built and walked through.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -639,7 +640,166 @@ async function mended() {
     }
   await p.close();
 }
-for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed, mended }))
+async function privy() {
+  const p = await open({ viewport: { width: 900, height: 600 } });
+  const l = await p.evaluate(async () => {
+    const { loneNear } = await import('./js/lone.js'),
+      { lodge } = await import('./js/lodge.js'),
+      { st } = game,
+      all = [];
+    // the nearest ones of every kind
+    for (const kind of ['hunt', 'hunt', 'hunt', 'hunt', 'fish', 'fish', 'heal', 'coal']) {
+      const o = loneNear(-1500, 2500, 6000).filter(o => o.kind === kind && !all.some(e => e.id === o.id)).sort((a, b) => Math.hypot(a.x + 1500, a.z - 2500) - Math.hypot(b.x + 1500, b.z - 2500))[0]; // prettier-ignore
+      if (o) all.push({ id: o.id, kind, x: o.x, z: o.z, lodge: !!(kind === 'hunt' && lodge(o.k)) });
+    }
+    st.T = Math.floor(st.T) + 1.3;
+    return all;
+  });
+  for (const [i, o] of l.entries()) {
+    if (only.includes(i < 4 ? '1' : '0')) continue; // 0 or 1: only half of it
+    const r = await p.evaluate(o => {
+      put(o.x + 20, o.z + 20);
+      game.jumped();
+      run(20);
+      game.edge.tend(1, true);
+      game.view(true);
+      const e = game.edge.lone.get(o.id),
+        v = e.privy;
+      for (let i = 0; i < 30; i++) game.paths.update(9, false);
+      game.jumped();
+      run(2);
+      game.view(true);
+      if (!v) return null;
+      const mid = [(v.x + o.x) / 2, (v.z + o.z) / 2],
+        a = Math.atan2(v.x - o.x, v.z - o.z) + 1.1,
+        dry = [0, 1, 2, 3, 4, 5, 6, 7].every(i => game.water(v.x + 8.5 * Math.cos(i * 0.785), v.z + 8.5 * Math.sin(i * 0.785)) < game.sample(v.x + 8.5 * Math.cos(i * 0.785), v.z + 8.5 * Math.sin(i * 0.785))), // prettier-ignore
+        w = v.way[1];
+      const f = v.yaw + 0.5;
+      return { lives: !!game.edge.loners.who(e, 0, game.date()), sort: v.sort, far: Math.hypot(v.x - o.x, v.z - o.z), dry, worn: Math.max(...[0.2, 0.35, 0.5, 0.65, 0.8].map(u => game.paths.worn(v.way[0][0] * (1 - u) + w[0] * u, v.way[0][1] * (1 - u) + w[1] * u))), n: v.l.length, wide: { x: mid[0] + Math.sin(a) * 15, z: mid[1] + Math.cos(a) * 15, y: game.sample(...mid) + 5.5, yaw: a, pitch: -0.33 }, near: { x: v.x - Math.sin(f) * 4.6, z: v.z - Math.cos(f) * 4.6, y: game.sample(v.x, v.z) + 1.7, yaw: f + Math.PI, pitch: -0.13 } }; // prettier-ignore
+    }, o);
+    if (!r) {
+      say(true, `${o.id}: no place for one`);
+      continue;
+    }
+    say(r.dry && r.far > 6 && r.worn > 0.2 === r.lives, `${o.id}${o.lodge ? ' (lodge)' : ''}: ${r.sort}, ${r.far.toFixed(1)} m off, one of ${r.n} places, path worn ${r.worn.toFixed(2)}${r.lives ? '' : ', nobody lives here now'}`); // prettier-ignore
+    await look(p, `privy-${i}-${r.sort}`, r.near);
+    await look(p, `privy-${i}-yard`, r.wide);
+  }
+  if (only.includes('0')) return p.close();
+  // somebody moves into a cabin; nothing happens while one looks on, and later it is moved
+  const at = await place(p, { x: -2500, z: 3600, plain: true, fall: [0, 1.6] }),
+    r = await p.evaluate(at => {
+      const { st, ledger, edge } = game,
+        o = ledger.make({ kind: 'cabin', x: at.x, z: at.z, yaw: 1, by: 'you', owner: 'folk', done: 1, day: game.date(), lives: ['Anna', 'Bert'] }), // prettier-ignore
+        see = (days, off) => {
+          st.T += days;
+          put(o.x + off, o.z);
+          run(10);
+          edge.tend(1, true);
+          for (let i = 0; i < 8; i++) game.paths.update(9, false);
+          const e = edge.privies.shown.get(o.id);
+          return (
+            e && {
+              at: e.at,
+              sort: e.sort,
+              x: e.x,
+              z: e.z,
+              way: e.way,
+              worn: game.paths.worn(...e.way.at(-1)),
+            }
+          );
+        };
+      o.lives = ['Anna', 'Bert'];
+      return [see(1, 90), see(8, 10), see(0.1, 90), (o.day = game.date(), see(96 * 3.2, 90))]; // prettier-ignore
+    }, at);
+  say(!r[0] && !r[1] && r[2]?.way.length > 1, `moved in: nothing on the first day, nothing while watched, then ${JSON.stringify(r[2]?.sort)}`); // prettier-ignore
+  say(r[3] && r[3].at !== r[2].at, `three years on it stands ${Math.hypot(r[3].x - r[2].x, r[3].z - r[2].z).toFixed(1)} m from where it was, path worn ${r[3].worn.toFixed(2)}`); // prettier-ignore
+  await p.close();
+}
+async function rooms() {
+  const p = await open({ viewport: { width: 900, height: 600 } });
+  await p.evaluate(async () => {
+    window.shaped = await import('../base/shaped.js');
+    // in by the first door, and into every other room by its own
+    window.through = (plan, d) => {
+      const g = (a, b) => game.sample(...to(a, b)) - d.y,
+        to = (a, b) => [d.x + a * Math.cos(d.yaw) + b * Math.sin(d.yaw), d.z - a * Math.sin(d.yaw) + b * Math.cos(d.yaw)], // prettier-ignore
+        l = shaped.rooms(plan, g);
+      return l.map((r, i) => {
+        const e = r.doors[0],
+          back = i ? 0.75 : 1.1,
+          [x, z] = to(e.x - Math.sin(e.yaw) * back, e.z - Math.cos(e.yaw) * back),
+          y = i ? d.y + r.floor + 0.05 : undefined;
+        game.set({ x, z, y, yaw: 0, pitch: 0 });
+        if (!i) hand(/^Open the door/)?.act();
+        run(i ? 3 : 40);
+        for (let k = 0; k < 20; k++) game.walk(1 / 30, { x: 0, z: 0 }); // comes to a stand first
+        game.set({ x, z, y });
+        const far = go(d.yaw + e.yaw + Math.PI, 1.6);
+        return { area: r.area, far, doors: r.doors.length, windows: r.windows.length, eye: ((x, z) => ({ x, z, y: d.y + r.floor + 1.65, yaw: d.yaw + e.yaw + Math.PI - 0.35, pitch: -0.14 }))(...to(e.x + Math.sin(e.yaw) * 0.45, e.z + Math.cos(e.yaw) * 0.45)) }; // prettier-ignore
+      });
+    };
+  });
+  const report = async (name, r) => {
+    say(r.length > 1 && r.every(q => q.far > 1.1), `${name}: ${r.map(q => `${q.area.toFixed(0)} m2, ${q.doors} doors, ${q.windows} windows, ${q.far.toFixed(1)} m in`).join('; ')}`); // prettier-ignore
+    for (const [i, q] of r.entries()) await look(p, `${name}-room-${i}`, q.eye);
+  };
+  const L = await p.evaluate(async () => {
+    const { loneNear } = await import('./js/lone.js'),
+      { lodge } = await import('./js/lodge.js'),
+      o = loneNear(-1500, 2500, 9000).filter(o => o.kind === 'hunt' && lodge(o.k)?.fine).sort((a, b) => Math.hypot(a.x + 1500, a.z - 2500) - Math.hypot(b.x + 1500, b.z - 2500))[0]; // prettier-ignore
+    if (!o) return null;
+    game.st.T = Math.floor(game.st.T) + 1.3;
+    put(o.x + 20, o.z);
+    game.jumped();
+    run(20);
+    game.edge.tend(1, true);
+    game.view(true);
+    const at = (a, r, h) => ({ x: o.x - Math.sin(o.yaw + a) * r, z: o.z - Math.cos(o.yaw + a) * r, y: o.y + h, yaw: o.yaw + a + Math.PI, pitch: -0.2 }); // prettier-ignore
+    window.LODGE = o;
+    return { a: at(0.5, 11, 4), b: at(2.6, 15, 5.5), c: at(0.25, 6.5, 2) };
+  });
+  say(!!L, 'a hunter in a lodge');
+  if (L) {
+    await look(p, 'lodge-front', L.a);
+    await look(p, 'lodge-behind', L.b);
+    await look(p, 'lodge-door', L.c);
+    await report(
+      'lodge',
+      await p.evaluate(async () => through((await import('./js/lodge.js')).lodge(LODGE.k), LODGE)),
+    );
+  }
+  const at = await place(p, { x: -2500, z: 3600, fall: [0, 1.2] }),
+    r = await p.evaluate(at => {
+      const { craft } = game;
+      let best = null;
+      for (let k = 0; k < 60 && !best; k++) {
+        const c = [at.x + 3 * Math.sqrt(k) * Math.cos(k * 2.4), at.z + 3 * Math.sqrt(k) * Math.sin(k * 2.4)],
+          plan = { pts: [[-5, -4], [5, -3.6], [5.2, 1], [0.4, 1.2], [0.5, 5.6], [-4.8, 6]].map(q => [q[0] + c[0], q[1] + c[1]]), trees: [0, 0, 0, 0, 0, 0], door: { i: 0, t: 3 }, roof: 'grass', ends: 'gable', floor: 'boards', hearth: 'yes', inside: 'several', make: 'fine' }; // prettier-ignore
+        put(...c);
+        if (!craft.judge(plan).why) best = plan;
+      }
+      if (!best) return null;
+      const plain = craft.judge({ ...best, inside: 'one', make: 'plain' }),
+        fine = craft.judge(best);
+      window.O = craft.peg(best);
+      const b = build();
+      game.view(true);
+      game.st.T = Math.floor(game.st.T) + 1.4;
+      game.jumped();
+      run(4);
+      game.view(true);
+      const from = (a, r) => ({ x: O.x - Math.sin(a) * r, z: O.z - Math.cos(a) * r, y: game.sample(O.x, O.z) + 4, yaw: a + Math.PI, pitch: -0.2 }); // prettier-ignore
+      return { plain: plain.wood, fine: fine.wood, line: fine.line, b, y: game.sample(O.x, O.z), a: from(0.5, 12) }; // prettier-ignore
+    }, at);
+  say(r && r.fine > r.plain && r.b.wood === r.fine, `drawn: ${r?.line} plain it would be ${r?.plain}`);
+  if (r) {
+    await look(p, 'fine-front', r.a);
+    await report('fine', await p.evaluate(y => through(O.plan, { x: O.x, y: O.y ?? y, z: O.z, yaw: O.yaw }), r.y)); // prettier-ignore
+  }
+  await p.close();
+}
+for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed, mended, privy, rooms }))
   if (!only.length || only.includes(k)) await f();
 await b.close();
 s.close();

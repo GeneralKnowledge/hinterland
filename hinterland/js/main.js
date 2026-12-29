@@ -34,6 +34,10 @@ import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Salvage } from './salvage.js';
+import { Crows } from './crows.js';
+import { Herons } from './herons.js';
+import { Vultures } from './vultures.js';
+import { Waterfowl } from './waterfowl.js';
 import { Finds } from './finds.js';
 import { Errands } from './errands.js';
 import { Life } from './life.js';
@@ -45,8 +49,10 @@ import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
 import { Smalls } from './wilds.js';
+import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
+import { Snow } from './snow.js';
 import { Haulage } from './haulage.js';
 import { Hives } from './bees.js';
 import { Paths } from './paths.js';
@@ -78,6 +84,10 @@ import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
+// The places of the short automatic test: one of each kind there is, and the heaviest.
+const MAIN =
+  /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
+
 const st = fresh();
 const stage = new Stage(document.getElementById('view'), {
     sample,
@@ -177,7 +187,10 @@ const g = {
 
 // ------------------------------------------------------------------ the parts, in the order they need each other
 join(g, country(g));
+join(g, { rovers: new Foragers(g) }); // foxes and wild boar
 join(g, { smalls: new Smalls(g) }); // frogs, rabbits, fish and the like
+join(g, { herons: new Herons(g) }); // one to a stretch of shore, where the fish are
+join(g, { fowl: new Waterfowl(g) }); // ducks and swans on still water
 join(g, { under: floorOf(g, g.woods.things) }); // what lies on the forest floor
 join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
@@ -197,6 +210,8 @@ g.standing.mood = (a, b) => {
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
+join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
+join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together
@@ -222,6 +237,7 @@ join(g, {
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
+join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
@@ -256,6 +272,7 @@ const { shell, inside, quality, keep } = g,
       clouds: +quality.now('clouds').toFixed(2),
     }),
     stops: () => tour(g),
+    main: s => MAIN.test(s.name),
     wrong: () =>
       !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch)
         ? 'where the traveller is has stopped being a number'

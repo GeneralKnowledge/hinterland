@@ -34,6 +34,9 @@ import { Lads } from './lads.js';
 import { Commons } from './commons.js';
 import { Customs } from './customs.js';
 import { Middens } from './middens.js';
+import { Privies } from './privies.js';
+import { lodge, LODGE } from './lodge.js';
+import { doorway, DOOR } from 'base/shaped.js';
 
 // ------------------------------------------------------------------ every road there is, whoever's land it runs through
 const valeRows = setting.roads.flatMap(r => {
@@ -250,13 +253,14 @@ export class Outskirts extends Part {
     });
     this.over = new OverWater(stage, this.habitats);
     this.watering = new Watering(g, stage, this.homes);
-    this.customs = new Customs(g, this.homes, homes);
+    this.customs = new Customs(g, this.homes, homes, { secs: day, road });
     this.middens = new Middens(this.homes, {
       villages: homes,
       road,
       date: g.date,
       built: id => this.commons.there.get(id),
     });
+    this.privies = new Privies(g, this.homes, road);
     this.lone = new Map();
     this.yards = new Map();
     this.looking = 0;
@@ -349,6 +353,7 @@ export class Outskirts extends Part {
       g = (x, z) => sample(o.x + x * c + z * s, o.z - x * s + z * c) - o.y,
       e = { o, at: null };
     // whoever lives out here built it alone, and mends it alone
+    let green;
     const own = {
       seed: hash(o.k, 2, 1511),
       years: 0.6 + 0.4 * hash(o.k, 3, 1511),
@@ -375,8 +380,12 @@ export class Outskirts extends Part {
           })),
         0.03,
       );
-    else
-      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k }));
+    else {
+      e.lodge = o.kind === 'hunt' ? lodge(o.k) : null;
+      const house = e.lodge && LODGE(e.lodge, o.k, g);
+      green = house?.draw(b);
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k, house })); // prettier-ignore
+    }
     if (o.kind === 'wheel') e.wet = this.#pond(o);
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
     e.from = (x, z) => [(x - o.x) * c - (z - o.z) * s, (x - o.x) * s + (z - o.z) * c];
@@ -384,7 +393,13 @@ export class Outskirts extends Part {
       const [x, z] = e.to(...q);
       return Math.atan2(p[0] - x, p[1] - z);
     };
-    this.homes.thing(o.id, o, b, { reach: 24 });
+    this.homes.thing(o.id, o, b, { reach: 24, green });
+    e.privy = this.privies.lone(e, b.solids);
+    if (e.lodge) {
+      const d = doorway(e.lodge, g),
+        [x, z] = e.to(d.x, d.z);
+      this.g.roads.works.doors.set(o.id, { x, y: o.y + d.y, z, yaw: o.yaw + d.yaw, wide: DOOR.wide, high: DOOR.high }); // prettier-ignore
+    }
     return e;
   }
   // The pond of a watermill, what goes over the boards, and what goes down the trough to the wheel as long as that gate is open.
@@ -499,6 +514,8 @@ export class Outskirts extends Part {
     for (const [id, e] of lone)
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
         homes.drop(id);
+        this.privies.drop(id);
+        if (e.lodge) this.g.roads.works.doors.drop(id);
         for (const w of e.wet ? [...e.wet.all, ...e.wet.wheel] : []) {
           this.stage.take(w);
           w.object.geometry.dispose();
@@ -518,6 +535,7 @@ export class Outskirts extends Part {
         yards.delete(id);
       }
     left = this.middens.tend(eye, left);
+    if (this.g.ledger) this.privies.tend(eye);
     for (const h of here) {
       const q = h.world.s.places[h.id],
         sig = `${q.folk ? Math.min(q.houses, h.plots.length) : 0},${h.world.tag ?? 0},${turn(this.g.date())},${this.g.salvage.fetched(h.id)}`;
@@ -644,6 +662,7 @@ export class Outskirts extends Part {
     this.near4 = [...(this.g.wayside?.chimneys(eye) ?? []), ...all.filter(e => (e.end ?? e.stack).pipe)].slice(0, 4); // prettier-ignore
     this.#turn(dt, day, all);
     this.commons.update(dt, day);
+    this.customs.update(this.g.date(), eye);
     let n = 0;
     const show = (x, z, y, yaw, kind, k) => {
       const b = this.boats[n++];
@@ -693,8 +712,8 @@ export class Outskirts extends Part {
         ...this.lads.lit,
         ...this.#lit(day),
         ...(this.g.churchyard?.lit(day) ?? []),
-        ...(this.g.wayside?.lit(day) ?? []),
         ...(this.g.feastday?.lit(day) ?? []),
+        ...(this.g.wayside?.lit(day) ?? []),
       ],
       { x: 0.5, y: 0.2 },
     );

@@ -136,7 +136,6 @@ export function country(g) {
       );
     grove.far = FAR[1] + (FAR[0] - FAR[1]) * b;
     U.uTurf.value.x = grove.far * 0.91;
-    U.uTurf.value.y = vale.snow();
     plants.share(share, quality.now('plants'));
     if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
   }
@@ -193,8 +192,9 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      l.push(...g.smalls.marks(...a));
+      l.push(...g.smalls.marks(...a), ...g.rovers.marks(...a));
       if (here(woods)) l.push(...woods.beasts.marks(...a));
+      l.push(...g.edge.watering.herd.marks(...a));
       for (const p of [woods, vale]) if (here(p)) l.push(...p.wild.marks(...a));
       return l;
     },
@@ -208,10 +208,12 @@ export function country(g) {
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
       const w =
         !b &&
-        ([woods, vale].reduce(
-          (hit, p) => hit || (here(p) && (!of || of === p.wild) && p.wild.struck(...a)),
-          null,
-        ) ||
+        (((!of || of === g.edge.watering.herd) && g.edge.watering.herd.struck(...a)) ||
+          [woods, vale].reduce(
+            (hit, p) => hit || (here(p) && (!of || of === p.wild) && p.wild.struck(...a)),
+            null,
+          ) ||
+          ((!of || of === g.rovers) && g.rovers.struck(...a)) ||
           ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);

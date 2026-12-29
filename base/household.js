@@ -1135,7 +1135,7 @@ export function arrange(room, facts = {}) {
   if (lean.length) stand('rakes', q(54), p => -0.4 * away(p) + (p.end < 0.1 ? 1 : 0), { with: lean });
   // ---------------------------------------------------------------- on the walls
   for (const [i, kind] of (W.hang ?? []).entries()) hang(kind, q(60, i), p => -0.3 * away(p));
-  for (const [i, kind] of (use.hang ?? []).entries()) if (kind !== 'antlers' || who.home < 0.6) hang(kind, q(143, i), p => (kind === 'arms' ? 0.3 * warm(p) : 0.1 * away(p))); // prettier-ignore
+  for (const [i, kind] of (use.hang ?? []).entries()) if ((kind !== 'antlers' || who.home < 0.6) && !(room.use === 'hall' && q(145, i) < 0.55)) hang(kind, q(143, i), p => (kind === 'arms' ? 0.3 * warm(p) : 0.1 * away(p))); // prettier-ignore
   // A room of a larger house that has no window, or is wide, has lights on its walls: far from the others.
   if (!whole)
     for (let i = 0; i < min(3, floor(A / 26) + +!room.windows.length); i++) {

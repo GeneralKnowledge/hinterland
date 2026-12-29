@@ -308,6 +308,35 @@ export function finish(room, parts, doors, cuts) {
   });
 }
 
+// Rooms somebody else has built (base/shaped.js, rooms()), each given a use: nobody likes to go through where another sleeps, and the family wants the larger ones.
+//   given(l, who) → parts for room.parts. l: [{ pts, floor, top, doors: [{ x, z, yaw (looking out of that room), wide }] the first the way in, windows, posts, hearth }…]
+export function given(l, who, as = R => R) {
+  const from = l.map((R, i) => (i ? l.findIndex((o, j) => j < i && o.doors.some(d => hypot(d.x - R.doors[0].x, d.z - R.doors[0].z) < 0.1)) : -1)), // prettier-ignore
+    want = wishes(
+      { ...who, means: max(0.5, who.means ?? 0) },
+      l.reduce((v, R) => v + areaOf(R.pts), 0),
+    );
+  while (want.length < l.length - 1) want.push(['guests', 10]);
+  let best = null;
+  const give = (i, uses, rest) => {
+    if (i === l.length) {
+      let v = 0;
+      for (let j = 1; j < i; j++) {
+        v += 0.15 * abs(areaOf(l[j].pts) - (want.find(w => w[0] === uses[j])?.[1] ?? 9));
+        for (let k = from[j]; k > 0; k = from[k]) v += THROUGH[uses[k]];
+      }
+      if (!best || v < best.v) best = { v, uses };
+      return;
+    }
+    for (const u of new Set(rest)) give(i + 1, [...uses, u], rest.toSpliced(rest.indexOf(u), 1));
+  };
+  give(1, ['hall'], want.slice(0, l.length - 1).map(w => w[0])); // prettier-ignore
+  return l.map((R, i) => {
+    const [d, ...ways] = R.doors,
+      yaw = d.yaw + Math.PI; // out of the room before, into this one
+    return { ...as(R), use: best.uses[i], ways, door: i ? { ...d, yaw, x: d.x + HALF * Math.sin(yaw), z: d.z + HALF * Math.cos(yaw), high: 2, a: from[i], b: i, leaf: false } : d }; // prettier-ignore
+  });
+}
 export function home(room, who) {
   const parts = room.parts ?? divide(room, { ...who, seed: who.seed ?? 0.5, means: who.means ?? 0.35 });
   if (!parts) {

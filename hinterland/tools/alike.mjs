@@ -116,7 +116,7 @@ if (process.argv[1] === import.meta.filename) {
   console.log(`What is in them, wherever it stands: two at random have ${pct(r.stuff)} in common, and the likest other of each ${pct(r.have[r.have.length >> 1])} (half of them), ${pct(r.have.at(-1))} (the worst). The very same things: ${r.have.filter(v => v === 1).length} homes.`); // prettier-ignore
   const often = [...r.kinds].map(k => [k, r.has(k)]).sort((a, b) => b[1] - a[1]);
   console.log(`In most homes: ${often.filter(o => o[1] > 0.6).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}.`); // prettier-ignore
-  const beds = ['bed', 'greatBed', 'postBed', 'pallet'],
+  const beds = ['bed', 'greatBed', 'postBed', 'pallet', 'roll', 'bedAlong', 'greatBedAlong', 'palletAlong'],
     tables = ['board', 'smallBoard', 'wallBoard', 'nook', 'lowTable', 'trestle'];
   console.log(`A table: ${pct(r.share(o => tables.some(k => o.kinds.has(k))))}, somewhere to wash: ${pct(r.share(o => ['washstand', 'sink', 'tub'].some(k => o.kinds.has(k))))}, several rooms: ${pct(r.share(o => o.plan.parts.length > 1))}, a bed or pallet: ${pct(r.share(o => beds.some(k => o.kinds.has(k))))}.`); // prettier-ignore
   const cloth = new Map();

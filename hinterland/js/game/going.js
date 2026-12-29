@@ -65,6 +65,7 @@ export function going(g) {
     g.flight.lift = st.y - g.flight.ground(x, z);
     stage.bodySeen = one.mesh.visible = false;
     prints.n = 0;
+    g.snow.marks.clear();
     stage.rise(g.flight.lift, true);
     arrive();
     named = 0;
@@ -148,6 +149,7 @@ export function going(g) {
     Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true, bob: 0, dip: 0, slide: 0 });
     one.yaw = st.yaw;
     prints.n = 0;
+    g.snow.marks.clear();
     arrive();
     if (p.y === undefined) {
       // trees stand where they like: one step aside, if somebody has been put down inside one

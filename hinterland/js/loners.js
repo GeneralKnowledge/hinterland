@@ -405,7 +405,7 @@ export class Loners {
     const [a, b] = e.from(x, z),
       q = e.end ?? e.stack,
       W = q.half + 0.7,
-      H = q.deep + 0.7;
+      H = (b > 0 ? (q.back ?? q.deep) : q.deep) + 0.7;
     if (Math.abs(a) < W && Math.abs(b) < H && !(b < 0 && Math.abs(a - q.door[0]) < 0.9))
       [x, z] =
         H - Math.abs(b) < W - Math.abs(a) ? e.to(a, Math.sign(b || 1) * H) : e.to(Math.sign(a || 1) * W, b); // round the house, not through it

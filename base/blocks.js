@@ -46,10 +46,38 @@ const laid = ([x, y, z], nx, ny, nz) => {
   return [((x * -nz + z * nx) / l) * s, y, 90, 90];
 };
 
+// Where each stretch of a shape lies, seen from above: x0, z0, x1, z1 for every RUN corners in the order they are drawn. What is built together is drawn together,
+// so whoever wants something of one house (within.js) finds it by this, also when the shape itself is no longer in memory. Kept in g.userData.runs.
+export const RUN = 384;
+export function whereabouts(g) {
+  if (g.userData.runs) return g.userData.runs;
+  const P = g.attributes.position,
+    p = P.array,
+    w = P.itemSize,
+    I = g.index?.array,
+    n = I ? I.length : P.count,
+    runs = (g.userData.runs = new Float32Array(4 * Math.ceil(n / RUN)));
+  for (let k = 0; k * RUN < n; k++) {
+    let [a, b, c, d] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = k * RUN, e = Math.min(n, i + RUN); i < e; i++) {
+      const j = (I ? I[i] : i) * w,
+        x = p[j],
+        z = p[j + 2];
+      if (x < a) a = x;
+      if (x > c) c = x;
+      if (z < b) b = z;
+      if (z > d) d = z;
+    }
+    runs.set([a, b, c, d], 4 * k);
+  }
+  return runs;
+}
+
 // For a shape that is drawn until it is thrown away and never read again: once the graphics card has it, the page lets go of its own copy, so it is in
 // memory once and not twice. It can't be drawn again after dispose(). Should the card lose everything, stage.js begins the page anew. Gives the shape back.
 export const GIVEN = { any: false };
 export function given(g) {
+  whereabouts(g);
   for (const a of [g.index, ...Object.values(g.attributes)])
     a.onUpload(function () {
       GIVEN.any = true;

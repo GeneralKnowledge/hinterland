@@ -114,3 +114,34 @@ test('one cloth for all of them, and still everybody’s own', () => {
   for (const f of in1) for (const s of [16, 8, 0]) assert.ok(((f[1] >> s) & 255) < 60, 'dark');
   assert.equal(inOne(1, l[0][1], 0x1b191e), in1[0], 'kept, not made again in each frame');
 });
+test('the coffin lies on the shoulders of those who carry it, and beside their heads', async () => {
+  const { TOP, Touch } = await import('base/touch.js'),
+    { Moves, Mover, PARTS } = await import('base/moves.js'),
+    { AtWork, shoulder } = await import('base/atwork.js'),
+    tall = [1.05, 1.03, 1.01, 1, 0.97, 0.96],
+    ids = [3, 14, 15, 92, 65, 35],
+    f = new Funeral({ way: [[0, 0], [0, -60]], up: (x, z) => z * 0.05, halt: 50, bearers: ids, tall: i => tall[ids.indexOf(i)] }), // prettier-ignore
+    t = f.T.out + 12,
+    M = new Moves();
+  ids.forEach((id, i) => {
+    const m = new Mover(id),
+      work = new AtWork(id),
+      touch = new Touch();
+    let at, sh;
+    for (let u = t - 1.5; u < t; u += 1 / 30) {
+      const p = { id, tall: tall[i], gear: -1, ...f.at(id, u) };
+      m.hands = (M, a, dt) => {
+        touch.pose(M, a, dt, p.touch, p, p.tall, work.arm);
+        sh = shoulder(a, p.touch.load.x > p.x ? 1 : 0).map(v => v * p.tall);
+      };
+      m.show(M, p, 0.75, 1 / 30, u, new Float32Array(PARTS * 8), 0);
+      at = p;
+    }
+    const { load } = at.touch,
+      side = Math.hypot(load.x - at.x, load.z - at.z),
+      over = load.y - load.r - (at.y + sh[1] + (TOP - 1.42) * at.tall);
+    assert.ok(Math.abs(over) < 0.035, `${id}: the pole is ${(over * 100).toFixed(1)} cm over the shoulder`);
+    assert.ok(side > 0.11 && side < 0.19, `${id}: ${side.toFixed(2)} from the middle of them`);
+    assert.ok(touch.w.some(w => w > 0.95), `${id}: no hand on it`); // prettier-ignore
+  });
+});

@@ -21,6 +21,11 @@ const { hypot, floor, min, max, sin, cos, PI, sqrt, atan2 } = Math,
   TORCHES = 6,
   NEAR = 420;
 
+// What somebody touches, out of the city's own frame into the world.
+const moved = ({ hands, load, ...more }, C) => {
+  const at = p => p && { ...p, x: p.x + C.x, z: p.z + C.z };
+  return { ...more, hands: hands?.map(at), load: at(load) };
+};
 export class Funerals {
   constructor(city) {
     this.city = city;
@@ -216,6 +221,7 @@ export class Funerals {
       says: 78,
       dais: D,
       bearers,
+      tall: i => city.tall(folk[i]),
       front,
       back,
       kin,
@@ -524,6 +530,7 @@ export class Funerals {
     o.go = q.go ?? 0;
     o.act = q.torch && !q.plays && q.act !== 'lights' ? 'torch' : (q.act ?? null);
     o.plays = q.plays;
+    o.touch = q.touch && moved(q.touch, C);
     o.kneel = undefined;
     o.gear = soldier ? GEAR.spear : GEAR.none;
     o.hid = false;
@@ -647,7 +654,7 @@ export class Funerals {
     if (t > -45 && t < f.long && B.on !== 'gone' && !(B.burnt > 0.35)) {
       const q = this.#put('body', b => (R.kind === 'coffin' ? coffin(b, { dye: ['ruler', 'mate'].includes(R.of) ? 6 : 15, edge: 14, rank: R.army > 0.5 ? 1 : 0.3, crown: R.of === 'ruler' }) : bier(b, { dye: 5, edge: R.of === 'child' ? 14 : undefined, small: R.age < 14 ? 1 - R.age / 16 : 0 })), W(B.x, B.y, B.z, B.yaw)); // prettier-ignore
       Object.assign(q.d, W(B.x, B.y, B.z, B.yaw));
-      this.#turns('body', B.yaw, B.roll);
+      this.#turns('body', B.yaw, B.pitch);
     } else this.#drop('body');
     if (f.dais && t > -1200 && t < this.f.long + 300) {
       const D = f.dais;
@@ -668,10 +675,10 @@ export class Funerals {
     this.#hear(t, far);
     if (b && R.at === 'judge' && R.level > 1 && !R.razed && t > b.from + b.lit + 150) this.#raze(R);
   }
-  #turns(id, yaw, roll = 0) {
+  #turns(id, yaw, pitch = 0) {
     for (const o of this.meshes.get(id)?.on ?? []) {
       o.rotation.order = 'YXZ';
-      o.rotation.set(0, yaw, roll);
+      o.rotation.set(pitch, yaw, 0);
     }
   }
   // What one cannot walk through.

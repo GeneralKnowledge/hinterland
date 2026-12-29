@@ -9,8 +9,8 @@ import { hold } from './archery.js';
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   HEAD = [9],
   LEGS = [1, 2, 3, 4, 13, 14],
-  len = p => Math.hypot(...OFF[p]),
-  BODY = {
+  len = p => Math.hypot(...OFF[p]);
+export const BODY = {
     upper: len(PART.foreR),
     fore: len(PART.handR),
     palm: 0.062, // from the joint of the hand to the middle of its fist
@@ -18,8 +18,8 @@ const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
     up: [0, 1, 0],
     ahead: [0, 0, -1],
   },
-  REACH = BODY.upper + BODY.fore + BODY.palm,
-  { hypot, min, max, sin, cos } = Math;
+  REACH = BODY.upper + BODY.fore + BODY.palm;
+const { hypot, min, max, sin, cos } = Math;
 const rot = (a, i, [x, y, z]) => {
   const p = 3 + i * 4,
     X = a[p],

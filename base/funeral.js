@@ -5,7 +5,7 @@
 //     kind   'coffin' shut, on six shoulders | 'bier' open, under a cloth | 'pyre' open, and burnt where they halt, which is then the end of the way
 //     halt   how many metres along it is set down and somebody speaks. pace: metres a second. says: seconds that the speech takes
 //     dais   { x, z, yaw, high } where the speaker stands meanwhile
-//     bearers six ids; front, back: ids of those who go before and behind in ranks, soldiers (armed) or those of the same faith (sings); kin, court: ids; speaker: one id
+//     bearers six ids, best sorted by height, the tallest first, two and two; tall(id): how tall each of them is, 1 for 1.8 m: it lies on their shoulders; front, back: ids of those who go before and behind in ranks, soldiers (armed) or those of the same faith (sings); kin, court: ids; speaker: one id
 //     watch  [{ id, x, z, joins, fond }] who stands along the way and round the halt: joins: goes along behind once it is past; fond: 0..1 how much they mind
 //   f.long               seconds from beginning to end;  f.T  when each part begins: { out, halt, lit, on, open, over }
 //   f.at(id, t)          { x, y, z, yaw, go, act, ... } as people.js and crowd.js want it, or null: they are where they always are
@@ -13,6 +13,7 @@
 //   f.part(t)            'gathers' | 'goes' | 'speech' | 'burns' | 'goes on' | 'goes in' | 'over'
 import { Line } from './makeway.js';
 import { hash, noise } from './random.js';
+import { TOP, ASIDE, on as spots } from './touch.js';
 
 const { atan2, floor, sin, cos, min, max, hypot, PI } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
@@ -27,7 +28,9 @@ const { atan2, floor, sin, cos, min, max, hypot, PI } = Math,
   AFTER = 30, // that they stand there when it is over
   GAIN = 3, // seconds in which they come up to pace
   STEP = 3.5; // seconds in which somebody steps from where they stood into a rank
-export const HIGH = { shoulders: 1.47, stand: 0.92, pyre: 1.5 };
+export const HIGH = { shoulders: 1.5, stand: 0.92, pyre: 1.5 },
+  POLE = { x: 0.36, r: 0.032 }; // where the two poles of bier.js run, and how thick they are
+const APART = 0.74; // from one pair of bearers to the next
 
 // A place on a way and which way it goes there, the bends drawn rounder than they are; before its beginning and past its end it goes straight on.
 export function round(line, s, by = 1.6) {
@@ -63,6 +66,7 @@ export class Funeral {
     court = [],
     speaker = null,
     watch = [],
+    tall = () => 1,
     armed = true,
     burns = 240,
   }) {
@@ -85,7 +89,8 @@ export class Funeral {
       });
       return from + sign * Math.ceil(l.length / files) * ROW;
     };
-    bearers.slice(0, 6).forEach((id, i) => this.who.set(id, { role: 'bears', i, off: 0.74 * (1 - (i >> 1)), v: i & 1 ? 0.43 : -0.43 })); // prettier-ignore
+    bearers.slice(0, 6).forEach((id, i) => this.who.set(id, { role: 'bears', i, off: APART * (1 - (i >> 1)), v: (i & 1 ? 1 : -1) * (POLE.x + ASIDE * tall(id)) })); // prettier-ignore
+    this.rest = this.#rests(bearers.slice(0, 6).map(tall));
     this.ahead = rank(front, LEAD, 1, 'front');
     let b = rank(kin, -LEAD, -1, 'kin', min(3, this.files));
     b = rank(court, b - 0.4, -1, 'court', min(3, this.files));
@@ -164,6 +169,12 @@ export class Funeral {
     if (this.kind === 'pyre') return t < T.over ? 'burns' : 'over';
     return t < T.open ? 'goes on' : t < T.over ? 'goes in' : 'over';
   }
+  // How high it lies, and how it slopes: on the lower shoulder of each pair, and along them as evenly as goes. Whoever stands higher gives a little in the knees.
+  #rests(tall) {
+    const h = [0, 1, 2].map(j => min(tall[2 * j] ?? 1, tall[2 * j + 1] ?? tall[2 * j] ?? 1) * TOP),
+      slope = clamp((h[0] - h[2]) / (2 * APART), -0.06, 0.06);
+    return { slope, high: min(...h.map((v, j) => v - slope * APART * (1 - j))) + POLE.r };
+  }
   // How far it has been set down, 0 on the shoulders, 1 on whatever it stands on.
   #down(t) {
     const { T, kind } = this;
@@ -178,12 +189,15 @@ export class Funeral {
       last = kind !== 'pyre' && t > T.over;
     // six people never step at the same moment
     const bob = v > 0 ? 0.014 * sin(t * 5.1) + 0.008 * sin(t * 3.3 + 1) : 0;
+    // up and down hill with those who carry it
+    const [a, b] = [1, -1].map(e => this.up(x + e * fx * APART, z + e * fz * APART));
     return {
       x,
       z,
-      y: this.up(x, z) + mix(HIGH.shoulders + bob, HIGH[on], d),
+      y: mix((a + b) / 2 + this.rest.high + bob, this.up(x, z) + HIGH[on], d),
+      pitch: Math.atan(this.rest.slope + (a - b) / (2 * APART)) * (1 - d),
       yaw: atan2(-fx, -fz),
-      roll: v > 0 ? 0.012 * sin(t * 2.5) : 0,
+      roll: 0,
       on: last ? 'gone' : d > 0.98 ? on : 'shoulders',
       fire: kind === 'pyre' ? smooth((t - T.lit - 6) / 35) * (1 - 0.85 * smooth((t - T.lit - this.burns * 0.7) / (this.burns * 0.5))) : 0, // prettier-ignore
       burnt: kind === 'pyre' ? clamp((t - T.lit - 30) / (this.burns * 0.8)) : 0,
@@ -238,7 +252,9 @@ export class Funeral {
     }
     if (q.role === 'bears') {
       const d = this.#down(t),
-        back = kind === 'pyre' ? smooth((t - T.says) / 4) : 0;
+        P = spots(B, [[q.v, 0, -q.off]])[0];
+      [x, z, yaw] = [P.x, P.z, B.yaw];
+      const back = kind === 'pyre' ? smooth((t - T.says) / 4) : 0;
       if (back > 0) {
         const s = q.v < 0 ? -1 : 1,
           r = 1.9 * back;
@@ -250,7 +266,13 @@ export class Funeral {
         yaw = turn(yaw, yaw + (q.v < 0 ? -1 : 1) * 1.35, smooth(d * 1.6));
         Object.assign(o, { plays: { name: 'setsdown', t: d * 2, n: 1 } });
         if (d >= 1 && t > T.says) Object.assign(o, { plays: undefined, act: 'bowed' });
-      } else o.plays = { name: 'shoulders', t: t + 9 * h(3), mirror: q.v > 0, n: 1 };
+      } else o.act = 'bearing';
+      // the pole itself: on the shoulder that is next to it, and between both hands on its way down
+      const s = q.v < 0 ? -1 : 1,
+        place = u => spots(B, [[s * POLE.x, 0, -q.off - u]], [0, 0, -1], { r: POLE.r })[0];
+      if (d <= 0) o.touch = { load: place(0) };
+      else if (d < 1 && !back)
+        o.touch = { hands: s < 0 ? [place(-0.2), place(0.2)] : [place(0.2), place(-0.2)] };
       o.bier = true;
     } else if (id === this.speaker && this.dais && t > T.halt && (kind === 'pyre' || t < T.on + 8)) {
       // up on to it, and down again before the coffin goes on

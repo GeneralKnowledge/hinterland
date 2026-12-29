@@ -13,6 +13,7 @@ import { Seated, home } from './seat.js';
 import { Held } from './held.js';
 import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
+import { Touch } from './touch.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
 import { WIDE, apart, body, hangs, write as bloods } from './gore.js';
 const CLOTH = 0,
@@ -1219,6 +1220,11 @@ export class Crowd {
                 k.busy.by1 = k.seat.by;
               }
               k.busy.pose(M, a, dt, k.has, k.p, k, Math.hypot(k.x - eye.x, k.z - eye.z));
+              if (k.p.touch || k.touch) {
+                (k.touch ??= new Touch()).pose(M, a, dt, k.p.touch, k, k.p.tall ?? 1, k.busy.arm);
+                k.touch.shut.forEach((r, i) => r >= 0 && k.touch.w[i] > 0.4 && (k.busy.shut[i] = true));
+                if (!k.p.touch && !k.touch.still) k.touch = null;
+              }
             };
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }

@@ -31,6 +31,7 @@ export const MAKES = {
   snare: { name: 'two snares', one: 'a snare', many: 'snares', wood: 1, n: 2, long: 6, says: 'Bent hazel, a cord, a peg with a notch in it. It has to go where rabbits already walk: along the edge of the wood.' },
   box: { name: 'a box trap', one: 'a box trap', many: 'box traps', wood: 2, n: 1, long: 9, says: 'Split boards and a gate that drops. No fox gets at what is in it.' },
   creel: { name: 'a fish trap', one: 'a fish trap', many: 'fish traps', wood: 2, n: 1, long: 9, says: 'A bottle of woven willow. Fish find the way in. It wants water to the knee or the waist.' },
+  rod: { name: 'a fishing rod', one: 'a fishing rod', many: 'fishing rods', wood: 1, n: 1, long: 7, says: 'A long hazel stick, a line of twisted flax, a hook. Any water with fish in it will do.' },
   skep: { name: 'an empty hive', one: 'an empty hive', many: 'empty hives', wood: 2, n: 1, long: 12, says: 'Rope of dry grass, coiled up and sewn round with split bramble. For a swarm, in late spring.' },
   spoon: { name: 'a spoon', one: 'a spoon', many: 'spoons', wood: 1, n: 1, long: 7, says: 'Everybody can make a spoon. Not everybody can make a second one like it.' },
   cup: { name: 'a cup', one: 'a cup', many: 'cups', wood: 1, n: 1, long: 8, says: 'With a handle, more or less.' },
@@ -42,6 +43,7 @@ const DONE = {
     snare: 'Two of them. The rest is patience.',
     box: 'It drops when you breathe on it. Good.',
     creel: 'You can get a hand in. You cannot get it out again. That is how it should be.',
+    rod: 'It bends without breaking. Now for some water.',
     skep: 'It looks like a loaf. Bees are not particular.',
     spoon: 'A little thick at the neck, but it is a spoon.',
     cup: 'It leaks for a day, and then the wood swells.',
@@ -137,6 +139,19 @@ export class Traps {
     const o = this.book[key];
     return o ? breed(o.rabbits, this.g.date() - o.day) : MOST;
   }
+  // How many of each kind are left in a pool, as shares of what could live there: { n, take(kind) }.
+  stock(p) {
+    const { n, own } = this.#fish(p),
+      day = this.g.date();
+    return {
+      n,
+      take: k => {
+        if (own) own[k] = Math.max(0, own[k] - 1);
+        n[k] = Math.max(0, n[k] - 1 / (KINDS[k].most * p.big));
+        if (!own) this.book[p.key] = { day, fish: { ...n } };
+      },
+    };
+  }
   #fish(p) {
     const { life } = this.g,
       own = life.now?.kind === 'fisher' && life.now.hut.lake.id === (p.id ?? p.key) ? life.now.s.lake : null,
@@ -173,17 +188,8 @@ export class Traps {
     }
     const p = this.pool(t.x, t.z);
     if (!p) return { fish: {} };
-    const { n, own } = this.#fish(p);
-    return {
-      fish: n,
-      ...(!free && {
-        take: k => {
-          if (own) own[k] = Math.max(0, own[k] - 1);
-          n[k] = Math.max(0, n[k] - 1 / (KINDS[k].most * p.big));
-          if (!own) this.book[p.key] = { day, fish: { ...n } };
-        },
-      }),
-    };
+    const { n, take } = this.stock(p);
+    return { fish: n, ...(!free && { take }) };
   }
 
   // ------------------------------------------------------------------ those of hunters and fishermen
@@ -461,7 +467,7 @@ export class Traps {
     this.#stoop();
     this.g.st.bag.food += 2;
   }
-  // Fish go into a fisherman's basket, to be sold; everybody else eats them.
+  // Fish go into a fisherman's basket, to be sold; everybody else carries them until there is a fire (js/angling.js).
   #keep(got) {
     const { g } = this,
       { now } = g.life;
@@ -472,7 +478,7 @@ export class Traps {
           if (heads(now.s.fish) < BASKET) now.s.fish[k] = (now.s.fish[k] ?? 0) + 1;
           else rest[k] = (rest[k] ?? 0) + 1;
       g.st.bag.food += feeds(rest);
-    } else g.st.bag.food += feeds(got);
+    } else g.angling.keep(got);
     g.hint(`${cap(named(got))}. They were alive until now.`, 5);
   }
   // Somebody else's. Taking what is in it is stealing, and there may be somebody looking.
@@ -585,7 +591,7 @@ export class Traps {
       if (to) l.push({ act: [`Give the ${k} to ${to.name}`, play(() => this.#give(k, to))] });
     }
     for (const [head, of] of [
-      ['For catching something', ['snare', 'box', 'creel', 'skep']],
+      ['For catching something', ['snare', 'box', 'rod', 'creel', 'skep']],
       ['For no particular reason', Object.keys(CARVED)],
     ]) {
       l.push({ head });

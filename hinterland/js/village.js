@@ -98,6 +98,13 @@ export class Village {
       small = l.flatMap(p => b.members(L.home(p)).filter(q => L.age(q) < 7 && !l.includes(q))); // who is carried or led by the hand
     return [...new Set([...l, ...small])].filter(p => !b.get(p).ill && b.place(p)).map(p => FIRST + +p.slice(1)); // prettier-ignore
   }
+  // Under which name one of base/world.js is in the book of what happened to people, and the other way round.
+  mind(id) {
+    return id >= FIRST ? 'p' + (id - FIRST) : id;
+  }
+  number(p) {
+    return FIRST + +p.slice(1);
+  }
   // The place in the book for one of base/world.js.
   at(place) {
     return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];

@@ -36,6 +36,10 @@ import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
+import { Angling } from './angling.js';
+import { Evening } from './evening.js';
+import { Journal } from './journal.js';
+import { Artists } from './artists.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
@@ -246,6 +250,10 @@ join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from 
 join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
+join(g, { angling: new Angling(g) }); // a rod and a line, for whoever has made one
+join(g, { journal: new Journal(g) }); // what one has drawn
+join(g, { artists: new Artists(g) }); // and what others have
+join(g, { evening: new Evening(g) }); // one's own fire, and whoever happens upon it
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together
 join(g, { hunts: new Hunts(g) }); // a hunter who does the same, to be watched

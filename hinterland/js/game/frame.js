@@ -166,6 +166,7 @@ export function frame(g) {
         calm: sky.sun.y > 0 ? (1 - 0.8 * air.rain) * (1 - 0.9 * stage.eclipse) : 0.1,
       };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
+    if (!inside()) g.angling.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
     if (playing && !inside()) g.feastday.hears();
@@ -181,6 +182,7 @@ export function frame(g) {
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
+    g.evening.update(dt, { playing: playing && !g.flight.on && !inside(), rate });
     g.hunts.update(dt * Math.min(rate, 3));
     g.drives.update(dt * Math.min(rate, 3), playing && !g.flight.on && !inside());
     g.quarry.update(dt, { playing: playing && !g.flight.on && !inside() });

@@ -208,7 +208,7 @@ export class Wants {
   }
   get fisher() {
     const now = this.g.life?.now;
-    return now?.fishes ? now : null;
+    return now?.fishes ? now : (this.g.angling ?? null);
   }
   have(g) {
     const { st } = this.g;

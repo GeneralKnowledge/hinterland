@@ -226,6 +226,20 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Creeping is a choice, not a skill that grows.** Speed, ground, noise, darkness and which way somebody looks decide. Purses are only offered to somebody who creeps, so that nobody robs anybody by mistake.
 - People of the streets are now to be seen in their rooms when a door stands open, asleep at night.
 
+## A lone traveller's evening (29 December 2026)
+
+Out of a comparison with Red Dead Redemption 2 (Reuben, 08:58 and 09:00): fishing for everybody, an evening at one's own fire, a journal one sketches in instead of taking photographs, and
+villagers with a talent who draw what mattered to them. Not wanted for now: deer that smell whoever hunts them, treasure maps, painters as a trade.
+
+- **A rod is whittled, and fish only bite where they swim.** Nothing says where: one sees them, or tries. A catch keeps for two days.
+- **Nobody is made up for the fire.** Whoever comes was on the way somewhere, and goes on there in the morning. If there is nobody near, nobody comes. What they tell has happened, what the traveller can tell has too, and
+  a killing told by the fire makes the guest leave.
+- **The journal sees what the eye sees.** A sketch is made of the picture before the traveller, by the same rules for every view; nothing is recognised, scored or collected. It has 24 leaves: then one has to be torn out, or given away.
+  A drawing that was given to a neighbour hangs in their house.
+- **About one in twelve can draw** (`artists.js`). What they draw follows from their own life: whoever they share a house with, looking as they do in the street, the nearest real bridge, mill or lake, the day the sun
+  went dark, somebody they buried. No list of pictures that the world hands out. It hangs in their home, stays there when they are gone, and a neighbour may have been given one.
+- Kept is what a drawing is of, some 150 bytes, not its lines. The traveller's own are kept as lines, for what was seen cannot be seen again.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

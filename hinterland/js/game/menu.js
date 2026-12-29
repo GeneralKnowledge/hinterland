@@ -162,7 +162,7 @@ export function menu(g) {
       },
     },
     keysHow:
-      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. In a city Z makes you creep. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
+      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. In a city Z makes you creep. V changes the view, M is the map, J your journal, and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
       look.since = 0;
       st.yaw -= dx;
@@ -180,6 +180,7 @@ export function menu(g) {
       ['You, and the world', page('leaf'), 'Your life, what you owe, who thinks what of you, and the news'],
       ['What you have', page('gear'), 'In your hands, and on your back'],
       ['The map', page('chart')],
+      ['Your journal', () => g.journal.open(), 'Draw what you see, and what you have seen'],
       [
         'The books of legends',
         () => {
@@ -210,7 +211,7 @@ export function menu(g) {
         key: 'KeyE',
         click: true,
         pad: [2, 7],
-        press: () => g.life.strike() || fight.strike(),
+        press: () => g.life.strike() || g.angling.strike() || fight.strike(),
         release: () => fight.loose(),
       },
       {
@@ -402,6 +403,7 @@ export function menu(g) {
     if (!shell.playing || e.repeat) return;
     if (e.code === 'KeyI') shell.aside(g.gear);
     if (e.code === 'KeyM') shell.aside(g.chart);
+    if (e.code === 'KeyJ') g.journal.open();
     if (e.code === 'KeyG' && !flight.on) up();
     if (e.code === 'KeyV') view(!st.first);
   });

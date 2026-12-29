@@ -58,6 +58,9 @@ export function saving(g) {
     g.feastday.clear();
     g.wayside.clear();
     g.traps.clear();
+    g.angling.clear();
+    g.evening.clear();
+    g.artists.clear();
     g.quarry.clear();
     g.drives.end();
     vale.load(l.verdure);

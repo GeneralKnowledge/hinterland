@@ -31,6 +31,7 @@ import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover, FOOT } from './shade.js';
+import { tell } from 'base/surely.js';
 import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
@@ -185,6 +186,7 @@ const stage = new Stage(document.getElementById('view'), {
   { eye, U, sky } = stage;
 U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0);
 stage.before.push(() => CITIES.forEach((c, i) => U.uPave.value[i].set(c.x - eye.x, c.z - eye.z)));
+if (!window.BASE_TEST) stage.onSure = said => setTimeout(() => tell(stage.renderer, said), 6000);
 stage.before.push(() => paving.update(st.seed, window.BASE_TEST ? 1e9 : 3));
 const sound = new Sound(),
   body = new Walker(st),

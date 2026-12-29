@@ -4,6 +4,7 @@ import { turfF } from 'base/glsl-green.js';
 import { littered } from 'base/plants.js';
 import { trodden } from 'base/ways.js';
 import { SHORED } from 'base/ocean.js';
+import { SNOW } from 'base/snow.js';
 import { STREET, LEANS, streets } from 'base/street-ground.js';
 import { SIDE } from './paving.js';
 const change = (s, ...p) => {
@@ -41,31 +42,53 @@ float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover,ino
     [LEANS, `  float wetted=shored(rel,vP.y+uCam.y,d,n,${sandy}.,alb,bump,cover);\n${LEANS}`],
     [LAST, `  c=gleam(c,wetted,sh,n,V);\n${LAST}`],
   ];
-const sand = change(
-    trodden().f,
-    ['void main(){', `${PAVED}${SHORED}\nvoid sandy(){`],
-    ['hue=a.w', 'hue=sat(-a.w-1.)'],
-    ...streets(ASKS),
-    ...shore(1),
-  ),
-  turf = change(
-    turfF,
-    [FRAG, ''],
-    ['varying vec3 vP;', ''],
-    ['void main(){', 'void grassy(){'],
-    ['wood=a.w', 'wood=sat(a.w)'],
-    ...streets(ASKS, true),
-    // on the streets it lies in the joints and in heaps, since people walk there
-    [`${ASKS};`, `${ASKS};alb=mix(alb,WHITE,laid*snow*(1.-pool)*smoothstep(.42,.62,n2.x*.6+n3.y*.4)*.85);`],
-    ...shore(0),
-  );
-export const ground = {
-  v: sandV,
-  f: littered(`${sand}${turf}
+
+// Sand and turf are two programs, laid one over the other where the land changes: both in one was more than an iPhone would take, and it drew no ground at all.
+// How dry it is there, 0 to 1. What is wholly the other's is left out before anything else is worked out.
+const DRY = /* glsl */ `
+float dryness(){
+  float dry=sat(-clipTex(tA,vP.xz).w);if(dry<.02)return 0.;if(dry>.98)return 1.;vec2 w=uCamMod+vP.xz;
+  return smoothstep(.22,.78,dry+(texture2D(tN,w/8.).x-.5)*.5+(texture2D(tN,w/2.).y-.5)*.35);
+}`,
+  sand = by =>
+    change(
+      trodden().f,
+      ['void main(){', `${PAVED}${by ? SHORED : ''}\nvoid sandy(){`],
+      ['hue=a.w', 'hue=sat(-a.w-1.)'],
+      ...streets(ASKS),
+      ...(by ? shore(1) : []),
+    ),
+  turf = by =>
+    change(
+      turfF,
+      ['void main(){', `${PAVED}${by ? SHORED : ''}\nvoid grassy(){`],
+      ['wood=a.w', 'wood=sat(a.w)'],
+      ...streets(ASKS, true),
+      // on the streets it lies in the joints and in heaps, since people walk there
+      [`${ASKS};`, `${ASKS};alb=mix(alb,WHITE,laid*snow*(1.-pool)*smoothstep(.42,.62,n2.x*.6+n3.y*.4)*.85);`],
+      ...(by ? shore(0) : []),
+    ),
+  both = (by, plain = '') => [
+    { f: littered(`${plain}${turf(by)}${DRY}\nvoid main(){if(dryness()>=1.)discard;grassy();}`) },
+    {
+      f: `${plain}${sand(by)}${DRY}\nvoid main(){float dry=dryness();if(dry<=0.)discard;sandy();gl_FragColor.a=dry;}`,
+      over: true,
+    },
+  ],
+  // Next to nothing, for a machine that takes neither: the colours of the same ground, its light and its snow.
+  few = /* glsl */ `#define PLAIN
+${FRAG}
+${SNOW}
+uniform vec4 uTurf;uniform vec2 uPave[2];uniform sampler2D tPave;varying vec3 vP;
 void main(){
-  float dry=sat(-clipTex(tA,vP.xz).w);if(dry<.02){grassy();return;}if(dry>.98){sandy();return;}
-  vec2 w=uCamMod+vP.xz;dry=smoothstep(.22,.78,dry+(texture2D(tN,w/8.).x-.5)*.5+(texture2D(tN,w/2.).y-.5)*.35);
-  if(dry<=0.){grassy();return;}if(dry>=1.){sandy();return;}
-  sandy();vec4 s=gl_FragColor;grassy();gl_FragColor=mix(gl_FragColor,s,dry);
-}`),
-};
+  vec2 rel=vP.xz,w=uCamMod+rel;float d=length(vP),y=vP.y+uCam.y;vec3 V=-vP/d;vec4 a=clipTex(tA,rel),n1=texture2D(tN,w/64.),n2=texture2D(tN,w/8.),n3=texture2D(tN,w/2.);
+  vec3 n=normalize(vec3(a.x,sqrt(max(.04,1.-a.x*a.x-a.y*a.y)),a.y));float dry=sat(-a.w),wood=sat(a.w),bare=sat(a.z);
+  vec3 alb=mix(mix(vec3(.052,.092,.026),vec3(.165,.165,.055),n1.x*.6+n2.y*.4),mix(vec3(.075,.050,.027),vec3(.070,.110,.020),n1.y),smoothstep(.18,.55,wood))*(.6+.8*n3.x);
+  alb=mix(alb,vec3(.59,.37,.20)*(.8+.4*n2.x),dry);alb=mix(alb,mix(vec3(.105,.098,.088),vec3(.335,.315,.275),n2.x)*(.6+.8*n3.y),max(smoothstep(.22,.55,bare),smoothstep(.70,.52,n.y)));
+  for(int i=0;i<2;i++){vec2 q=rel-uPave[i];if(max(abs(q.x),abs(q.y))>350.)continue;vec4 m=texture2D(tPave,vec2(q.x/${SIDE}.+.5,(q.y/${SIDE}.+.5+float(i))*.5));
+    vec3 e=(i>0?vec3(.120,.090,.060):vec3(.330,.255,.170))*(.55+.9*n3.x);alb=mix(alb,e,smoothstep(.34,.60,m.y));alb=mix(alb,(i>0?vec3(.150,.135,.115):vec3(.285,.255,.215))*(.6+.8*n3.y),smoothstep(.48,.53,m.x));}
+  if(uSnow.w>0.)alb=mix(alb,WHITE*vec3(.62,.62,.62),snowOn(rel,y,n.y));
+  n=normalize(n+vec3(n2.z-.5,0.,n2.w-.5)*.5*(1.-smoothstep(40.,220.,d)));float nl=dot(n,uLight),sh=softSand(rel,y);if(sh>0.)sh*=builtShadow(vP,vec3(a.x,n.y,a.y));
+  vec3 c=alb*uLightCol*sh*sat(nl)*.33+alb*mix(uAmbSide,uAmbUp,sat(n.y*.5+.5*n.y*n.y))*.42*under(vP)+alb*flash(n);gl_FragColor=vec4(film(air(c,vP)),1.);
+}`;
+export const ground = { v: sandV, steps: [both(true), both(false, '#define PLAIN\n'), [{ f: few }]] };

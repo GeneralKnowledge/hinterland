@@ -76,10 +76,12 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
           people,
           onHit: (...a) => this.#arrived(...a),
           onTouch: (...a) => this.#touched(...a),
+          onSelf: (...a) => this.#pierced(...a),
         })
       : null;
     this.up = 0; // how far a guard is raised, or a bow
     this.wait = 0;
+    this.age = 0;
     this.flame = new Flame(stage);
     stage.carried.push(this.mesh, this.board, this.string, this.flame.mesh);
     this.bursts = people.marks ? [0, 1, 2, 3].map(() => new Burst(stage)) : [];
@@ -96,6 +98,14 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
     // what is held up goes where the blow is coming: nobody has to steer that with a thumb
     people.onWind = b => this.warding && this.#covers(b.x, b.z) && (this.comes = { ...b, t: b.secs + 0.15 });
     people.guarded = (x, z) => this.warding && this.#covers(x, z);
+    if (this.arrows) {
+      people.sees = (a, b) => this.arrows.free(a, b);
+      people.onLoose = (o, from, to, how) => {
+        this.arrows.cast(o, from, to, how);
+        const d = Math.hypot(from.x - st.x, from.z - st.z);
+        this.sound.twang?.(1 / (1 + (d / 16) ** 2));
+      };
+    }
     people.onMeet = (o, hit, how) => this.#met(o, hit, how);
     people.onClash = (x, z, k = 0.5) => this.#ring(x, z, k);
     this.y = new THREE.Vector3(0, 1, 0);
@@ -413,6 +423,10 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   }
   // An arrow has met somebody: what it met says what comes of it.
   #touched({ of, who, hit }, o, [dx, dy, dz]) {
+    if (o.by) {
+      of.grazed(who, { ...hit, dx, dy, dz }, o.hurt);
+      return hit.part === 'blade' ? 'bounce' : 'stick';
+    }
     const l = Math.hypot(dx, dz) || 1,
       r = of.landed(who, { ...hit, dx, dy, dz, fx: dx / l, fz: dz / l }, o.hurt, {
         weight: o.bolt ? 0.95 : 0.6,
@@ -420,6 +434,74 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       });
     this.#lands(r);
     return r.part === 'blade' || r.rung ? 'bounce' : 'stick';
+  }
+  // Somebody else's arrow, on its way from p to q: whether it meets whoever is playing. A shield that is held up covers whatever is behind it, a blade nothing.
+  #pierced(p, q, o) {
+    const { st } = this;
+    if (st.out || this.gone || Math.abs(q[0] - st.x) > 2 || Math.abs(q[2] - st.z) > 2) return null;
+    if (this.rolls?.t < 0.5) return null; // over their head
+    const { solid, one } = this,
+      hit = solid?.line(p, q);
+    if (!hit) return null;
+    const v = Math.hypot(o.vx, o.vy, o.vz) || 1,
+      way = [o.vx / v, o.vy / v, o.vz / v],
+      l = Math.hypot(way[0], way[2]) || 1,
+      dx = way[0] / l,
+      dz = way[2] / l,
+      board =
+        hit.part === 'shield' ||
+        (this.warding && this.shielded && this.#covers(q[0] - dx * 4, q[2] - dz * 4) && hit.part !== 'leg');
+    one.feel({ ...hit, part: board ? 'shield' : hit.part }, dx, dz, board ? 0.4 : 0.6);
+    if (board) {
+      this.sound.knock?.(0.9);
+      this.jolt = 1;
+      shake(0.35, 70);
+      return { what: 'stick', at: this.#carries(this.board, this.boardAt, [hit.x, hit.y, hit.z], way, 0.6, () => this.board.visible) }; // prettier-ignore
+    }
+    if (hit.part === 'blade' || rings(hit.part, st.wear)) {
+      this.#ring(hit.x, hit.z, 0.8);
+      this.#sparks(hit.x, hit.y, hit.z, dx, dz, true);
+      if (hit.part === 'blade') return { what: 'bounce' };
+    }
+    this.sound.thud?.(0.5);
+    shake(0.7, 160);
+    this.reel = Math.max(this.reel ?? 0, 0.25);
+    this.aims = null;
+    if (hit.part === 'leg') this.limp = Math.min(9, (this.limp ?? 0) + 4);
+    one.play(hit.part === 'head' ? 'hit-head' : 'hit-chest', { arms: true });
+    this.sore = 1;
+    this.#lose(o.hurt * Math.min(2.2, reaches(hit.part, st.wear, false)), o.by);
+    if (rings(hit.part, st.wear)) return { what: 'bounce' };
+    const { J } = one;
+    if (!J?.chest || !['chest', 'belly', 'neck'].includes(hit.part)) return { what: 'gone' };
+    // it stays in them, for a while
+    const frame = () => [J.chest, [J.cr, J.Up, J.cf]],
+      [C, axes] = frame(),
+      dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      tail = [hit.x, hit.y, hit.z].map((e, i) => e - way[i] * 0.6 - C[i]),
+      at = axes.map(e => dot(e, tail)),
+      to = axes.map(e => dot(e, way)),
+      until = this.age + 25,
+      out = k => [0, 1, 2].map(i => frame()[1].reduce((s, e, j) => s + e[i] * k[j], 0));
+    return { what: 'stick', at: () => {
+      if (this.age > until || st.out) return null;
+      if (!one.mesh.visible) return undefined;
+      const a = out(at), [c] = frame();
+      return { x: c[0] + a[0], y: c[1] + a[1], z: c[2] + a[2], way: out(to) };
+    } }; // prettier-ignore
+  }
+  // Where the end of an arrow is that is stuck in something carried, from now on.
+  #carries(mesh, at, p, way, deep, there) {
+    const back = mesh.quaternion.clone().invert(),
+      tail = new THREE.Vector3(p[0] - way[0] * deep - at.x, p[1] - way[1] * deep - at.y, p[2] - way[2] * deep - at.z).applyQuaternion(back), // prettier-ignore
+      to = new THREE.Vector3(...way).applyQuaternion(back),
+      until = this.age + 40;
+    return () => {
+      if (this.age > until || !this.st.shield) return null;
+      if (!there()) return undefined;
+      const a = tail.clone().applyQuaternion(mesh.quaternion);
+      return { x: at.x + a.x, y: at.y + a.y, z: at.z + a.z, way: to.clone().applyQuaternion(mesh.quaternion).toArray() }; // prettier-ignore
+    };
   }
   // An arrow has reached somebody without a pose of their own: the same as a blow, from afar.
   #arrived(mark, yaw, hurt) {
@@ -584,6 +666,7 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
   update(dt) {
     const { st, one, arm } = this;
     this.t += dt;
+    this.age += dt;
     this.reel = Math.max(0, (this.reel ?? 0) - dt);
     this.limp = Math.max(0, (this.limp ?? 0) - dt);
     this.since2 = (this.since2 ?? 9) + dt;
@@ -784,11 +867,11 @@ varying vec3 vP,vN,vC;void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n
       }
     }
   }
-  // Getting over it, sooner when nobody is after you.
+  // Getting over it, sooner when nobody is after you. most(), given by a game: how far, for now.
   feel(dt, hunted) {
     const { st } = this;
     this.sore = Math.max(0, this.sore - dt * 0.7);
-    if (!st.out) st.hp = Math.min(1, st.hp + dt * (hunted ? 0.004 : 0.022));
+    if (!st.out) st.hp = Math.min(Math.max(st.hp, this.most?.() ?? 1), st.hp + dt * (hunted ? 0.004 : 0.022));
     const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9);
     if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
   }

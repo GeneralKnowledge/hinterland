@@ -844,7 +844,7 @@ const FEW = 10, // how many have fingers at once
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
   ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit'],
   BALL = new THREE.Sphere();
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6 },
+export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6, bow: 7 },
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
   // no shirt, fresh wounds across the face or the chest, an old one.
   WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304, tall: 8388608 }, // prettier-ignore
@@ -1134,6 +1134,10 @@ export class Crowd {
         open,
       );
     }
+    for (const { thing, T } of k.mover.props ?? []) {
+      const at = way(T.at);
+      this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
+    }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
     if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display)$/.test(p.act))) gear += -1 - p.gear;
@@ -1164,7 +1168,7 @@ export class Crowd {
   // Where something fixed to one of their parts is now: at and way as `fix` gave them.
   stuck(id, { part, at, way }) {
     const k = this.known.get(id);
-    if (!this.moves || !k || k.seen !== this.tick) return null;
+    if (!this.moves || !k || k.seen !== this.tick) return this.laid?.stuck(id, { part, at, way }) ?? null; // or they have come to rest
     const o = k.row * PARTS * 8,
       t = k.p.tall ?? 1,
       c = Math.cos(k.yaw),

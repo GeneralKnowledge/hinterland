@@ -4,7 +4,7 @@
 import { hash, rng } from 'base/random.js';
 import { bare, out as dune } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
-import { township } from 'base/township.js';
+import { township, acre } from 'base/township.js';
 import { settle, households } from 'base/worth.js';
 import { wind, around } from 'base/winding.js';
 import { origin, fits, holds, where as map } from 'base/where.js';
@@ -597,8 +597,18 @@ export function realm(i, j) {
   }
   // And the towns on them, each house where it suited somebody. Those who want nothing from anybody live as they always have.
   const lanes = [];
-  for (const p of places)
+  for (const p of places) {
     if (!p.old) lanes.push(...township(p, lines, { height: raw, wet: () => 999 }, { most: 64, use: 0.45, small: { w: [4.9, 6.8], d: [4, 5.1], h: [1.9, 2.4] } })); // prettier-ignore
+    // What they water by hand lies where it is level and out of the way, one plot long, another nearly square.
+    p.acres = [];
+    const own = (q, k) => hash(Math.round(p.x) + q, Math.round(p.z), k);
+    for (let q = 0; q < p.fields && p.homes; q++) {
+      const yaw = 3.1416 * own(q, 702),
+        w = 9 + 7 * own(q, 704),
+        f = acre(p, { w, d: 170 / w, yaw, c: Math.cos(yaw), s: Math.sin(yaw) }, q, [...lines, ...lanes].map(l => l.way), p.acres); // prettier-ignore
+      if (f) p.acres.push(f);
+    }
+  }
   set.roam = {
     box: [X, Z, SIZE],
     folks: pass.map(k => 'x' + k),

@@ -525,6 +525,11 @@ const MOMENTS = [
     set(g, w) {
       const c = g.cities[1];
       w.go(c.front('seat'), 0.2);
+      // while the seat is empty: on, until somebody has it again
+      for (let d = 0; d < 20 && !c.office('ruler'); d++) {
+        w.day++;
+        w.later(0.2);
+      }
       const m = c.folk[999]; // the ruler, once the city is there
       return m && c.office('ruler') ? { c, m, S: c.books } : null;
     },

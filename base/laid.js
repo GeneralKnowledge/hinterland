@@ -43,6 +43,9 @@ const darker = (tone, k) => {
   return best;
 };
 
+// Whoever has been lying there since before the game was opened may have their name's number in use again; so much more, and they look the same all the same.
+const drawnAs = l => l.how.id + (l.old ? 1e9 : 0);
+
 class Still extends Crowd {
   constructor(stage, o) {
     super(stage, { ...o, max: ROWS });
@@ -99,6 +102,7 @@ export class Laid {
     this.people = people;
     this.trips = new Map(); // by who is on the way: see fetch()
     this.t = 0;
+    if (people.crowd) people.crowd.laid = this;
   }
   // Those not yet at rest, or not yet drawn, still belong to the crowd; the others are only looked after.
   show(list, seen) {
@@ -117,7 +121,7 @@ export class Laid {
       const y = l.y ?? up(l.x, l.z);
       if (l.pose && this.#still().put(l, y)) continue;
       if (l.pose) continue; // more of them than can be drawn: the last ones wait until there is room
-      list.push({ ...l.how, d, x: l.x, y, z: l.z, yaw: l.yaw, work: 0, sit: 0, down: true, dead: true, old: l.old }); // prettier-ignore
+      list.push({ ...l.how, id: drawnAs(l), d, x: l.x, y, z: l.z, yaw: l.yaw, work: 0, sit: 0, down: true, dead: true, old: l.old }); // prettier-ignore
     }
   }
   #still() {
@@ -134,7 +138,7 @@ export class Laid {
     this.t += dt;
     for (const l of lying) {
       if (l.pose || l.bones) continue;
-      const k = crowd.known.get(l.how.id);
+      const k = crowd.known.get(drawnAs(l));
       if (!k || k.seen !== crowd.tick) continue;
       l.rest = (l.rest ?? 0) + dt;
       if (l.rest < (l.old ? 0.2 : REST) || this.t < (l.look ?? 0)) continue;
@@ -206,6 +210,24 @@ export class Laid {
       c = cos(l.yaw),
       s = sin(l.yaw);
     return [l.x + (c * a + s * b) * t, l.z + (c * b - s * a) * t];
+  }
+  // An arrow stays in them: crowd.stuck(), for those who are no longer in the crowd.
+  stuck(id, { part, at, way }) {
+    const l = this.people.lying.find(l => l.row !== undefined && drawnAs(l) === id);
+    if (!l) return null;
+    const { still } = this,
+      t = l.how.tall ?? 1,
+      c = cos(l.yaw),
+      s = sin(l.yaw),
+      a = moved(still.pose, l.row * N, part, at),
+      b = moved(still.pose, l.row * N, part, at.map((v, i) => v + way[i])), // prettier-ignore
+      v = b.map((e, i) => e - a[i]);
+    return {
+      x: l.x + (c * a[0] + s * a[2]) * t,
+      y: (l.y ?? this.people.land.up(l.x, l.z)) + a[1] * t,
+      z: l.z + (c * a[2] - s * a[0]) * t,
+      way: [c * v[0] + s * v[2], v[1], c * v[2] - s * v[0]],
+    };
   }
   #head(l) {
     return this.#part(l, PART.chest, 1.42);

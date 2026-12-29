@@ -11,7 +11,7 @@
 //   P.catch           'deer' | 'small' | null, what the hunt brings home; P.kill: { u, x, z, up: when it is lifted, hung, skinned, gone }
 // land, all of it from the fire and turned with the camp, and any of it may be missing: dry(x, z), high(x, z), water: [x, z] the nearest there is.
 import { hash } from './random.js';
-import { AT, by, onTrunk, way, dens, DRUMS } from './camp.js';
+import { AT, by, onTrunk, way, dens, siteOf, DRUMS } from './camp.js';
 
 const SECS = 2100, // in a day
   DONE = 0.612, // when work is over
@@ -20,7 +20,8 @@ const SECS = 2100, // in a day
   LADEN = 1.05,
   LOPE = 5.2,
   { sin, cos, atan2, hypot, PI, min, max, round, floor, ceil } = Math;
-export const number = i => (typeof i === 'number' ? i : 5e4 + (parseInt(String(i).replace(/\D/g, ''), 10) || 0));
+export const number = i =>
+  typeof i === 'number' ? i : 5e4 + (parseInt(String(i).replace(/\D/g, ''), 10) || 0);
 // How a band with these ways comes by its food.
 export const living = ({ sign } = {}) => (sign === 'stag' ? 'gather' : sign === 'raven' ? 'seek' : 'hunt');
 // What a day with this much luck in it (0.45 .. 1.55) brings home.
@@ -32,8 +33,8 @@ export const loads = b => max(0, min(ceil(PILE - (b.wood ?? 4)), 2 * max(1, floo
 
 const look = (x, z, X, Z) => atan2(x - X, z - Z); // the yaw that looks from one place at another
 class Track {
-  constructor(id, x, z, t, many, more) {
-    Object.assign(this, { id, x, z, t: 0, many, legs: [] });
+  constructor(id, x, z, t, many, site, more) {
+    Object.assign(this, { id, x, z, t: 0, many, site, legs: [] });
     this.until(t, more);
   }
   #leg(secs, x, z, more) {
@@ -43,7 +44,7 @@ class Track {
   }
   // To a place, at v metres a second, round what stands in the way.
   go([x, z], v = WALK, more = {}) {
-    for (const [X, Z] of [...way([this.x, this.z], [x, z], this.many), [x, z]]) {
+    for (const [X, Z] of [...way([this.x, this.z], [x, z], this.many, this.site), [x, z]]) {
       const d = hypot(X - this.x, Z - this.z);
       if (d > 0.05) this.#leg(d / v, X, Z, { ...more, yaw: look(this.x, this.z, X, Z), going: true });
     }
@@ -86,7 +87,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
       return [sin(a) * 3.1, cos(a) * 3.1, a];
     },
     bed = i => {
-      const l = dens(many),
+      const l = dens(many, siteOf(b)),
         [x, z, y] = l[i % l.length],
         s = i < l.length ? -0.5 : 0.5;
       return [x + cos(y) * s, z - sin(y) * s, { act: 'sleeping', yaw: y + PI / 2, asleep: true }];
@@ -127,7 +128,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
     const id = number(m.i);
     if (m.out) return;
     const [x, z, more] = bed(i),
-      t = new Track(id, x, z, wake + 0.012 * hash(id, 1, 1546), many, more);
+      t = new Track(id, x, z, wake + 0.012 * hash(id, 1, 1546), many, siteOf(b), more);
     P.who.set(id, t);
   });
   const sit = (t, u, more) => {
@@ -143,7 +144,9 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
     far = out(2, how === 'hunt' ? 190 : 120),
     armed = fours ? { fours: true } : how === 'hunt' ? { gear: 1 } : {},
     v = fours ? LOPE : 1.45,
-    [dx, dz] = [far[0] - meet[0], far[1] - meet[1]].map(q => q / (hypot(far[0] - meet[0], far[1] - meet[1]) || 1)),
+    [dx, dz] = [far[0] - meet[0], far[1] - meet[1]].map(
+      q => q / (hypot(far[0] - meet[0], far[1] - meet[1]) || 1),
+    ),
     set = wake + 0.034; // when they all go
   let home = 0;
   hunters.forEach((id, j) => {
@@ -185,7 +188,8 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
         }
     });
   }
-  const load = got && { hunt: ['hares', 'hares'], gather: ['basket', 'hamper'], seek: ['sack', 'basket'] }[how];
+  const load =
+    got && { hunt: ['hares', 'hares'], gather: ['basket', 'hamper'], seek: ['sack', 'basket'] }[how];
   if (got === 'deer' && hunters.length > 1) {
     const [first, second, ...rest] = hunters,
       F = T(first),
@@ -249,7 +253,9 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
       P.framed = t.t - 0.012;
     }
     // and the meat to the fire
-    T(help).go([2.1, 2.2], LADEN, { act: 'armful' }).stay(0.006, { ...kneel, yaw: look(2.1, 2.2, 0, 0) });
+    T(help)
+      .go([2.1, 2.2], LADEN, { act: 'armful' })
+      .stay(0.006, { ...kneel, yaw: look(2.1, 2.2, 0, 0) });
   } else if (tanner.length) {
     const t = T(tanner[0]),
       raw = racks.findIndex(r => day - r.since < 2);
@@ -298,9 +304,11 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
     for (let k = 0; k <= 14; k++) {
       const a = a0 + (turn * k * 2 * PI) / 14;
       let p = [sin(a) * r, cos(a) * r];
-      for (let q = 1; q < 6 && !dry(...p); q++) p = [sin(a) * r * (1 - 0.12 * q), cos(a) * r * (1 - 0.12 * q)];
+      for (let q = 1; q < 6 && !dry(...p); q++)
+        p = [sin(a) * r * (1 - 0.12 * q), cos(a) * r * (1 - 0.12 * q)];
       t.go(p, fours ? LOPE : 1.5, armed);
-      if (k % 4 === 2) t.stay(0.008, { ...armed, act: fours ? undefined : 'idle-listening', yaw: h(id, 20 + k) * 6 });
+      if (k % 4 === 2)
+        t.stay(0.008, { ...armed, act: fours ? undefined : 'idle-listening', yaw: h(id, 20 + k) * 6 });
     }
     // and tells it to somebody
     t.go([1.2, 4.4], WALK).stay(0.014, { act: 'idle-talking', yaw: look(1.2, 4.4, 0, 0) });
@@ -338,7 +346,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
     },
     roof = (t, q) => {
       // a shelter wants new branches
-      const l = dens(many),
+      const l = dens(many, siteOf(b)),
         [x, z, a] = l[floor(h(t.id, q) * l.length)],
         p = [x + sin(a) * 2.4, z + cos(a) * 2.4];
       t.go(out(240 + q, 30, 0.3)).stay(0.006, kneel);
@@ -366,7 +374,8 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
   });
   // ---- needle and awl
   const sewn = (b.hides ?? 0) > 0 || b.men.some(m => m.made === undefined && day - (m.since ?? -99) < 20),
-    piece = k => ((sewn && skins > 0.2) || !k ? (skins > 0.2 ? 'sew' : 'whittle') : skins > 0.4 ? 'mask' : 'whittle'),
+    piece = k =>
+      (sewn && skins > 0.2) || !k ? (skins > 0.2 ? 'sew' : 'whittle') : skins > 0.4 ? 'mask' : 'whittle',
     seated = (t, k, u, act) => {
       const p = onTrunk(k, k ? 0.5 : -0.6);
       return t.go(p).until(u, { act, seat: 'trunk', yaw: p[2] });
@@ -381,7 +390,7 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
   const small = kids.map((m, i) => {
     const id = number(m.i),
       [x, z, more] = bed(i + 1),
-      t = new Track(id, x + 0.5, z, wake + 0.03 + 0.01 * i, many, more);
+      t = new Track(id, x + 0.5, z, wake + 0.03 + 0.01 * i, many, siteOf(b), more);
     P.who.set(id, t);
     P.job.set(id, 'child');
     return t;
@@ -395,7 +404,11 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
         const s = (k * 1.5) / R;
         w.go([sin(a0 - s) * R, cos(a0 - s) * R], WALK);
         w.until(max(P.lesson, w.t), { yaw: a0 });
-        return w.along(days, q => [sin(a0 - s + (q * speed) / R) * R, cos(a0 - s + (q * speed) / R) * R], more);
+        return w.along(
+          days,
+          q => [sin(a0 - s + (q * speed) / R) * R, cos(a0 - s + (q * speed) / R) * R],
+          more,
+        );
       };
     P.lesson = wake + 0.07;
     const crawl = fours ? { fours: true } : {};
@@ -409,12 +422,17 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
       for (let q = 0; q < 4; q++)
         w.stay(0.003, { yaw: 0.2 + PI }).stay(0.0024, { yaw: 0.2 + PI, call: call > 0.15 && (k ? q % 2 : !(q % 2)) ? 1 : 0, act: call > 0.15 ? undefined : 'clapping' }); // prettier-ignore
     });
-    P.howls = call > 0.15 ? [0, 1, 2, 3].map(q => ({ u: P.lesson + 0.003 + q * 0.0054, small: q % 2 === 1 })) : [];
+    P.howls =
+      call > 0.15 ? [0, 1, 2, 3].map(q => ({ u: P.lesson + 0.003 + q * 0.0054, small: q % 2 === 1 })) : [];
     small.forEach((w, k) => {
       const s = (k * 2.2) / R,
         a = atan2(w.x, w.z);
       w.go([sin(a) * R, cos(a) * R], 2);
-      w.along(0.03, q => [sin(a - s + (q * 2.8) / R) * R, cos(a - s + (q * 2.8) / R) * R], fours ? { fours: true } : {});
+      w.along(
+        0.03,
+        q => [sin(a - s + (q * 2.8) / R) * R, cos(a - s + (q * 2.8) / R) * R],
+        fours ? { fours: true } : {},
+      );
       w.go(out(300 + k, 21, 0)).stay(0.02, kneel);
       w.go(by(AT.pile, 0.9, k * 0.4), 1, { act: 'armful' }).stay(0.004, kneel);
     });

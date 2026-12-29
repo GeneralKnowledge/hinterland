@@ -1,6 +1,7 @@
 // What people have in their hands who live in the wild, by the fire of base/camp.js: entries for THINGS in held.js and USES in uses.js, where the form of
 // both is explained. A kill carried between two, its hide from there to a coat, water in skins, meat, and the paint for the night.
 import { WOOD, DAUB, EARTH, BURNT } from './homes.js';
+import { GLOW, STRAW } from './stuff.js';
 import { drum } from './homestead.js';
 import { stick, rag } from './goods.js';
 import { hash } from './random.js';
@@ -42,6 +43,70 @@ const hare = (b, x, z, k) => {
   for (const s of [-1, 1]) stick(b, [x + s * 0.016, -0.53, z], [x + s * 0.03, -0.66, z + 0.015], 0.011, H);
 };
 export const THINGS = {
+  // ---- of peoples with ways of their own (camps.js)
+  // strapped to a shin (gaits.js), from the knee, which is at 0, down past the foot to the ground
+  stilt: {
+    build(b) {
+      drum(b, [0.0, 0.0, 0.075], [0.0, -1.39, 0.0], 0.034, { ...w, thin: 0.75 }, 7);
+      b.block(0, -0.485, -0.03, 0.12, 0.04, 0.27, w);
+      stick(b, [0, -0.6, 0.02], [0, -0.48, -0.12], 0.016, w);
+      for (const y of [-0.07, -0.13, -0.33, -0.38])
+        drum(b, [0, y, 0.012], [0, y - 0.028, 0.012], 0.078, rag(14), 8);
+    },
+    grips: [],
+    end: [0, -1.39, 0],
+  },
+  // fire from the one that never goes out, in clay
+  ember: {
+    build(b) {
+      drum(b, [0, -0.075, 0], [0, 0.0, 0], 0.075, { ...H, seed: 0.3, thin: 1.75 }, 10);
+      drum(b, [0, 0.0, 0], [0, 0.03, 0], 0.132, { ...H, seed: 0.3 }, 10);
+      drum(b, [0, 0.02, 0], [0, 0.045, 0], 0.112, { mat: BURNT, ...no }, 10);
+      for (let i = 0; i < 5; i++) drum(b, [0.05 * Math.sin(i * 2.5), 0.03, 0.05 * Math.cos(i * 2.5)], [0.035 * Math.sin(i * 2.5 + 0.6), 0.1 + 0.05 * hash(i, 1, 1971), 0.035 * Math.cos(i * 2.5 + 0.6)], 0.028, { mat: GLOW, ...no, thin: 0.2 }, 5); // prettier-ignore
+    },
+    grips: [
+      { at: [0.125, -0.02, 0], way: [1, 0, 0], flat: true },
+      { at: [-0.125, -0.02, 0], way: [-1, 0, 0], flat: true },
+    ],
+    end: [0, 0.03, 0],
+    glow: [0, 0.12, 0],
+  },
+  // a small boat of reeds with a light in it
+  reedboat: {
+    build(b) {
+      for (const s of [-1, 0, 1]) line(b, [[s * 0.035, 0.17, -0.34], [s * 0.05, 0.04, -0.22], [s * 0.065, 0, 0], [s * 0.05, 0.04, 0.22], [s * 0.035, 0.17, 0.34]], 0.036, { mat: STRAW, ...no }); // prettier-ignore
+      for (const z of [-0.24, 0.24]) drum(b, [-0.07, 0.03, z], [0.07, 0.03, z], 0.043, rag(4), 6);
+      drum(b, [0, 0.03, 0], [0, 0.08, 0], 0.045, { ...H, seed: 0.4, thin: 1.4 }, 8);
+      drum(b, [0, 0.07, 0], [0, 0.17, 0], 0.03, { mat: GLOW, ...no, thin: 0.15 }, 6);
+    },
+    grips: [
+      { at: [0.09, 0, 0], way: [1, 0, 0], flat: true },
+      { at: [-0.09, 0, 0], way: [-1, 0, 0], flat: true },
+    ],
+    end: [0, 0.03, 0],
+    glow: [0, 0.16, 0],
+  },
+  // sharpened, on its way to the others
+  stake: {
+    build(b) {
+      drum(b, [0, 0, -0.9], [0, 0, 1.15], 0.047, { ...w, thin: 0.9, seed: 0.8, course: 1 }, 7);
+      drum(b, [0, 0, -0.9], [0, 0, -1.25], 0.045, { ...B, thin: 0.06, seed: 0.9 }, 7);
+    },
+    grips: [{ at: [0, 0, -0.3], way: [0, 0, -1], r: 0.045, free: [-0.1, 0.12] }],
+    end: [0, 0, 0],
+  },
+  // a year of days, each a knot
+  cord: {
+    build(b) {
+      const at = i => [-0.3 + 0.05 * i, -0.16 * Math.sin(((i + 0.0) / 12) * Math.PI), 0];
+      for (let i = 0; i < 12; i++) { stick(b, at(i), at(i + 1), 0.007, { mat: STRAW, ...no }); b.block(at(i)[0], at(i)[1] - 0.013, 0, 0.026, 0.026, 0.026, { mat: STRAW, ...no, yaw: i }); if (i % 3 === 1) stick(b, at(i), [at(i)[0] + 0.01, at(i)[1] - 0.2, 0.01], 0.011, rag(i === 7 ? 4 : 5, { seed: 0.9 })); } // prettier-ignore
+    },
+    grips: [
+      { at: [0.3, 0, 0], way: [1, 0, 0], r: 0.01 },
+      { at: [-0.3, 0, 0], way: [1, 0, 0], r: 0.01 },
+    ],
+    end: [0, 0, 0],
+  },
   // on the shoulder of whoever goes first, a deer hanging from it; whoever goes second has the other end (`under`)
   slung: {
     build(b) {
@@ -218,6 +283,11 @@ export const USES = {
       { u: 0.8, end: [-0.01, 1.14, 0.58], from: [0.08, 1.12, 0.3] },
     ] },
   ] }, // prettier-ignore
+  // ---- of peoples with ways of their own
+  ember: { long: 1, walks: true, lean: -0.05, things: [{ thing: 'ember', keys: [{ u: 0, end: [0, 1.17, 0.4], from: [0, 0, 0.4], face: FWD }] }] }, // prettier-ignore
+  reedboat: { long: 1, walks: true, things: [{ thing: 'reedboat', keys: [{ u: 0, end: [0, 1.08, 0.38], from: [0, 0, 0.38], face: FWD }] }] }, // prettier-ignore
+  stake: { long: 1, walks: true, lean: 0.06, things: [{ thing: 'stake', hands: [1], keys: [{ u: 0, end: [0.2, 1.52, 0], from: [0.2, 0.6, 0], face: FWD }] }] }, // prettier-ignore
+  cord: { long: 1, walks: true, things: [{ thing: 'cord', keys: [{ u: 0, end: [0, 1.22, 0.42], from: [0, 0, 0.42], face: FWD }] }] }, // prettier-ignore
   // ---- carried
   slung: { long: 1, walks: true, lean: 0.07, things: [{ thing: 'slung', hands: [1], keys: [
     { u: 0, end: [0.2, 1.52, 0], from: [0.2, 0, 0], face: FWD },

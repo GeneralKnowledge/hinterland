@@ -2,7 +2,7 @@
 // off, a plainer tree with a tenth of the parts; far away, a photograph of the first one, taken from eight sides when the game starts.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
-import { BROAD, FINE, FROND, LARCH, NEEDLE, WILLOW } from './plants.js';
+import { BROAD, FINE, FROND, IVY, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
 import { FarWood } from './farwood.js';
 
@@ -185,6 +185,116 @@ export const ACACIA = {
   roof: 0.8,
   tint: [0x2c3a18, 0x8d9650],
   bark: [1.15, 0.95, 0.8],
+};
+// The rest of what niche.js knows, each as it looks where it does well.
+const [BROADLEAF, , FIR] = KINDS;
+export const OAK = {
+  ...BROADLEAF,
+  name: 'oak',
+  roots: 7,
+  high: 21,
+  trunk: 0.66,
+  bare: 0.27,
+  limbs: 10,
+  reach: 0.48,
+  tint: [0x15260c, 0x5f7c2e],
+  bark: [0.62, 0.62, 0.62],
+};
+export const BEECH = {
+  ...KINDS[1],
+  name: 'beech',
+  roots: 8,
+  high: 31,
+  trunk: 0.5,
+  bare: 0.46,
+  limbs: 14,
+  reach: 0.22,
+  tint: [0x1d3410, 0x86983e],
+  bark: [0.86, 0.95, 0.98],
+};
+export const SPRUCE = { ...FIR, roots: 5, high: 32, bare: 0.2, bark: [0.66, 0.56, 0.5] };
+export const BIRCH = {
+  ...BEECH,
+  name: 'birch',
+  roots: 4,
+  high: 17,
+  trunk: 0.19,
+  bare: 0.34,
+  limbs: 13,
+  reach: 0.19,
+  spray: 2.2,
+  sprays: 4,
+  droop: 0.05,
+  tint: [0x2a3f14, 0x9aa94a],
+  bark: [3.2, 3.6, 3.7],
+};
+// Scots pine: a tall bare trunk, foxy red, and a flat broken crown on top of it.
+export const PINE = {
+  name: 'pine',
+  roots: 5,
+  high: 24,
+  trunk: 0.36,
+  bare: 0.56,
+  limbs: 13,
+  out: [0.8, 1.35],
+  reach: 0.21,
+  turns: 2,
+  layer: NEEDLE,
+  spray: 2.3,
+  sprays: 4,
+  droop: 0,
+  tint: [0x16281a, 0x587a4a],
+  bark: [1.4, 0.93, 0.66],
+};
+// Alder: a narrow dark tree with its feet in the water, often from an old stool, and still green when the others turn.
+export const ALDER = {
+  name: 'alder',
+  roots: 5,
+  high: 16,
+  trunk: 0.27,
+  bare: 0.2,
+  limbs: 15,
+  out: [0.7, 1.25],
+  reach: 0.2,
+  turns: 2,
+  layer: BROAD,
+  spray: 2.1,
+  sprays: 4,
+  droop: 0,
+  tint: [0x12240c, 0x4a6c26],
+  bark: [0.5, 0.5, 0.48],
+};
+// Holm oak: low and round, grey-green, and never bare. The picture of ivy is small, dark and stays all year, as its leaves do.
+export const HOLM = {
+  name: 'holm oak',
+  roots: 5,
+  high: 8.5,
+  trunk: 0.42,
+  bare: 0.24,
+  limbs: 11,
+  out: [0.6, 1.3],
+  reach: 0.52,
+  turns: 3,
+  layer: IVY,
+  spray: 1.9,
+  sprays: 5,
+  droop: 0.02,
+  tint: [0x1c2716, 0x74804e],
+  bark: [0.7, 0.66, 0.6],
+};
+// Tamarisk: many thin stems out of one foot and leaves like feathers, where there is water under the sand.
+export const TAMARISK = {
+  name: 'tamarisk',
+  high: 4.6,
+  trunk: 0.16,
+  cut: { at: 0.12, rods: 13, long: 4.6, lean: 1.0, thick: 0.05 },
+  limbs: 0,
+  layer: WILLOW,
+  spray: 1.25,
+  sprays: 8,
+  droop: 0.03,
+  tint: [0x333f2a, 0x8a9670],
+  bark: [1.2, 0.85, 0.7],
 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   UP = V(0, 1, 0);
@@ -752,7 +862,7 @@ export class Grove {
     if (!shot) return;
     if (!album.length && Math.max(Math.abs(now.x - shot.x), Math.abs(now.y - shot.y), 0.4 * Math.abs(now.w - shot.w)) > 0.06) {
       shot.copy(now);
-      kinds.forEach((k, i) => (k.cone && k.layer !== LARCH) || album.push(i));
+      kinds.forEach((k, i) => [NEEDLE, IVY, FROND].includes(k.layer) || album.push(i));
     } // prettier-ignore
     while (album.length) {
       this.shoot(album.pop(), true);

@@ -593,7 +593,7 @@ export class Brawl {
               vz += (b / e) * 1.6 * (1.25 - e);
             }
           }
-      const k = 1 - Math.exp(-dt * 9);
+      const k = 1 - Math.exp(-dt * (f.line ? 3.2 : 9)); // whoever runs with others does not stop at once
       f.vx += (vx - f.vx) * k;
       f.vz += (vz - f.vz) * k;
       f.x += f.vx * dt;
@@ -879,7 +879,8 @@ export class Brawl {
   #land(o, f, foe, at, how, st) {
     const hit = this.#meets(o, f, foe, at, how, st),
       { D, A } = how,
-      weight = A.weight * this.#force(f.blow?.swing, A) * (f.weak ?? 1);
+      weight =
+        A.weight * this.#force(f.blow?.swing, A) * (f.weak ?? 1) * (f.battle ? f.battle.brings(f, foe) : 1);
     // whoever has thrown themselves into it and met nothing, or a shield, stands open for a moment
     const S = f.blow?.swing,
       s = this.skill(o);

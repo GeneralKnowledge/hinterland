@@ -4,6 +4,7 @@ import { GEAR, WEAR, Throng } from './crowd.js';
 import { ward } from './moves.js';
 import { some } from './acting.js';
 import { ROUND } from './medley.js';
+import { Held } from './held.js';
 
 const FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
   BOARDS = WEAR.shield | WEAR.tall,
@@ -62,6 +63,16 @@ export class Battlefield {
     this.look = 0;
     battle.things = people.pieces.list;
     battle.onDrop = (m, it, hit) => this.#drops(m, it, hit);
+    // an arrow has come down on somebody who can be seen
+    battle.onShot = (m, hit, o) => {
+      const q = m.near && people.list.find(q => q.id === m.id),
+        stops = hit.part === 'shield';
+      if (!q) return false;
+      if (!stops) people.wounds.struck(m.p, hit, { n: 0.15, weight: 0.9, wear: Math.max(0, m.wear) });
+      people.brawls.feel(q, hit, { weight: 0.9, n: stops ? 0 : 0.15, arrow: true });
+      if (battle.struck(m, hit, { weight: 0.9, arrow: true, by: o.by }).out) people.fray.delete(m.id);
+      return true;
+    };
     battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
     battle.onFalls = (m, x, z) => {
       const o = people.list.find(o => o.id === m.id);
@@ -83,6 +94,26 @@ export class Battlefield {
       uBounce,
     }));
   }
+  // The arrows in the air, and those that stand in the ground.
+  #flying() {
+    const { list, fell } = this.battle.volleys,
+      { stage, crowd } = this.people;
+    if (!list.length && !fell.length) return;
+    const held = (this.people.shafts ??= new Held(stage, crowd.held.mat, 320));
+    this.shafts = held;
+    held.begin();
+    for (const l of [list, fell])
+      for (const o of l) {
+        const v = Math.hypot(o.vx, o.vy, o.vz),
+          Y = [o.vx / v, o.vy / v, o.vz / v],
+          h = Math.hypot(Y[0], Y[2]) || 1,
+          X = [Y[2] / h, 0, -Y[0] / h],
+          // its head is where it is, and in the ground a hand's breadth further
+          b = l === fell ? 0.62 : 0.74;
+        held.add('shaft', { at: [o.x - Y[0] * b, o.y - Y[1] * b, o.z - Y[2] * b], X, Y, Z: [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]] }); // prettier-ignore
+      }
+    held.end();
+  }
   // What somebody has let go of falls where they are. Far off nobody sees it fly.
   #drops(m, it, hit) {
     const { people } = this,
@@ -95,6 +126,8 @@ export class Battlefield {
     this.battle.update(dt);
   }
   stop() {
+    this.shafts?.begin();
+    this.shafts?.end();
     this.throng?.begin();
     this.throng?.end();
   }
@@ -116,6 +149,7 @@ export class Battlefield {
       this.look = 8;
       this.#choose(stage.eye);
     }
+    this.#flying();
     throng?.begin();
     for (const m of battle.men) {
       const up = (m.mode === 'fight' || m.mode === 'flee') && !m.takes;

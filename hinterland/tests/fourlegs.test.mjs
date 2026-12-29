@@ -144,3 +144,21 @@ test('each has its own pace, near that of its kind', () => {
   for (let t = 0; t < 1; t += DT) v = sped(PACES.wolf, v, 99, DT);
   assert.ok(v > 5 && v < 9.1, `a wolf at ${v} after a second`);
 });
+
+test('no skin has a hole in it, near or far', () => {
+  for (const kind in MENAGERIE)
+    for (const rig of MENAGERIE[kind])
+      for (const coarse of [false, true]) {
+        const g = skinned(rig, { coarse }),
+          I = g.index.array,
+          sides = new Map();
+        for (let t = 0; t < g.userData.closed; t += 3)
+          for (let j = 0; j < 3; j++) {
+            const a = I[t + j],
+              b = I[t + ((j + 1) % 3)],
+              q = min(a, b) * 1e6 + max(a, b);
+            sides.set(q, (sides.get(q) ?? 0) + (a < b ? 1 : -1));
+          }
+        assert.equal([...sides.values()].filter(v => v).length, 0, `${kind} ${coarse ? 'far' : 'near'}`);
+      }
+});

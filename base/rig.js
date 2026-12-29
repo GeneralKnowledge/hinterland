@@ -189,6 +189,7 @@ export function* skinning(rig, { coarse = false } = {}) {
     bone = [],
     much = [],
     index = [];
+  let closed = 0; // how much of index is the one skin, without a gap (see the tests)
   const all = (L, x, y, z) => {
       let d = 1e9;
       for (const q of L) {
@@ -260,6 +261,7 @@ export function* skinning(rig, { coarse = false } = {}) {
       if (++k % 16 === 0) yield;
     }
     for (const i of I) index.push(o + i);
+    closed = I.length;
   }
   if (rig.rough) {
     // wool: the light falls on the locks themselves
@@ -305,6 +307,7 @@ export function* skinning(rig, { coarse = false } = {}) {
   g.setAttribute('aBone', new THREE.BufferAttribute(new Uint8Array(bone), 4));
   f('aMuch', much, 4);
   g.setIndex(index);
+  g.userData.closed = closed;
   return g;
 }
 // One skin over all the parts together. Space is cut into boxes, and those again, the smaller the thinner the body is there; every box the skin goes through
@@ -345,13 +348,13 @@ function* hull(lofts, all, { melt, H, coarse }) {
       d = min(d, e);
       if (abs(e) < far * 1.5) want = min(want, sqrt(q.t * H * 0.02) * (coarse ? 4.4 : 1.6) * (q.crisp ?? 1), coarse ? 1e9 : 1.25 * q.t); // never wider than what it has to show
     }
-    if (!close.length || d > far * 1.4 + melt * 0.3 || d < -far * 2.2 - melt) return { v: -1 };
+    if (!close.length || d > far * 1.4 + melt * 0.3 || d < -far * 2.2 - melt) return { n, o: [i, j, k], L, v: -1 };
     if ((s > want || s > size / 9) && n > 1) {
       const h = n / 2,
         kids = [];
       for (let c = 0; c < 8; c++) kids.push(n > 128 ? yield* grow(i + (c & 1) * h, j + ((c >> 1) & 1) * h, k + (c >> 2) * h, h, close) : whole(grow(i + (c & 1) * h, j + ((c >> 1) & 1) * h, k + (c >> 2) * h, h, close))); // prettier-ignore
       if (n > 64) yield;
-      return kids.every(q => !q.kids && q.v < 0) ? { v: -1 } : { kids };
+      return kids.every(q => !q.kids && q.v < 0) ? { n, o: [i, j, k], L, v: -1 } : { kids };
     }
     // the middle of where its edges are crossed, then onto the skin
     const at = [];
@@ -366,7 +369,7 @@ function* hull(lofts, all, { melt, H, coarse }) {
         for (let b = 0; b < 3; b++) p[b] += b === a ? t : (c >> b) & 1;
         m++;
       }
-    if (!m) return { n, at, v: -1 };
+    if (!m) return { n, o: [i, j, k], L, at, v: -1 };
     p = [x, y, z].map((v, a) => v - half + (p[a] / m) * s);
     // which way is out, from the corners, is good enough to get there by
     const g = [0, 1, 2].map(a => { let v = 0; for (let c = 0; c < 8; c++) v += (c >> a) & 1 ? at[c] : -at[c]; return v / 4 / s; }), // prettier-ignore
@@ -376,7 +379,7 @@ function* hull(lofts, all, { melt, H, coarse }) {
       if (abs(d) < s * 0.012) break;
       p = p.map((v, a) => v - max(-s / 3, min(s / 3, (g[a] * d) / l)));
     }
-    return { n, at, v: P.push({ p, near: close, s }) - 1 };
+    return { n, o: [i, j, k], L: close, at, v: P.push({ p, near: close, s }) - 1 };
   };
   const kid = (q, a, x, b, y, c, z) => (q.kids ? q.kids[(x << a) | (y << b) | (z << c)] : q),
     edge = (q, e) => {
@@ -386,13 +389,24 @@ function* hull(lofts, all, { melt, H, coarse }) {
         for (const h of [0, 1]) edge(q.map((c, j) => kid(c, u, 1 - (j & 1), v, 1 - (j >> 1), e, h)), e); // prettier-ignore
         return;
       }
-      let b = -1;
-      q.forEach((c, j) => c.at && (b < 0 || c.n < q[b].n) && (b = j));
-      if (b < 0) return;
-      const c = ((1 - (b & 1)) << u) | ((1 - (b >> 1)) << v),
-        inside = q[b].at[c] < 0;
-      if (inside === q[b].at[c | (1 << e)] < 0) return;
-      const l = [q[0], q[1], q[3], q[2]].map(c => c.v).filter((v, i, l) => v >= 0 && v !== l[(i + 1) % l.length]);
+      // the smallest of the four says where this edge is
+      if (q.every(c => c.v < 0)) return;
+      let b = 0;
+      q.forEach((c, j) => c.n < q[b].n && (b = j));
+      const m = q[b],
+        c = ((1 - (b & 1)) << u) | ((1 - (b >> 1)) << v),
+        end = c => m.at?.[c] ?? value(m.o[0] + (c & 1) * m.n, m.o[1] + ((c >> 1) & 1) * m.n, m.o[2] + (c >> 2) * m.n, m.L), // prettier-ignore
+        A = end(c),
+        B = end(c | (1 << e)),
+        inside = A < 0;
+      if (inside === B < 0) return;
+      // a large box beside a small one may have missed that the skin just dips into it: without a corner of its own there would be a hole
+      for (const g of q)
+        if (g.v < 0) {
+          const { near, s } = P[q.find(c => c.v >= 0).v];
+          g.v = P.push({ p: from.map((f, a) => f + ((m.o[a] + (((c >> a) & 1) + (a === e ? A / (A - B) : 0)) * m.n) / N) * size), near, s }) - 1; // prettier-ignore
+        }
+      const l = [q[0], q[1], q[3], q[2]].map(c => c.v).filter((v, i, l) => v !== l[(i + 1) % l.length]);
       if (l.length < 3) return;
       if (!inside) l.reverse();
       // the shorter way across, so that nothing thin is cut

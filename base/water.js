@@ -3,6 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
 import { stirred } from './ripples.js';
+import { iced } from './frost.js';
 
 const attr = (g, name, d, n) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(d), n));
 function strip(rows, cols) {
@@ -72,11 +73,12 @@ export class Water {
   constructor(stage) {
     this.stage = stage;
     this.trees = { value: new THREE.Vector2(0.16, 0) };
+    this.freezes = { value: 0 }; // 1: it can turn to ice (frost.js)
     const stir = (this.stir = stirred(stage));
     this.mat = stage.mat(
       G.waterV,
       G.waterF,
-      { uTrees: this.trees, tGlass: glass(stage).tex, uGlass: glass(stage).how, tStir: stir.tex, uStir: stir.how, uDrops: stir.rain }, // prettier-ignore
+      { uTrees: this.trees, tGlass: glass(stage).tex, uGlass: glass(stage).how, tStir: stir.tex, uStir: stir.how, uDrops: stir.rain, uIce: iced(stage).how, uHoles: iced(stage).holes, uFreeze: this.freezes }, // prettier-ignore
       { transparent: true, depthWrite: true, side: THREE.DoubleSide },
     );
     this.sheet = stage.mat(

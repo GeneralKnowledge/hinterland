@@ -36,7 +36,7 @@ const HOW = {
 export class Fowl {
   // land: { h(x, z), level(x, z): how high the water stands, dark(): 0..1, year(): 0..1 since the first day of spring,
   //   pools(x, z, r): [{ id, x, z, r, ducks: how many, swans: 0 or 2, young: how many of each may be hatched there }] }
-  // prowl(x, z, r): whoever else they fear, a fox or a wolf, as [{ x, z, speed }]
+  // open(x, z): whether there is no ice there, in a land that has any. prowl(x, z, r): whoever else they fear, a fox or a wolf, as [{ x, z, speed }]
   // say(what, bird): 'quack', 'hiss'. ring(x, z, size): on the water. onBusk(swan): it is coming.
   constructor(
     stage,
@@ -57,7 +57,7 @@ export class Fowl {
   }
   // Water enough to swim in.
   #wet(x, z, deep = 0.14) {
-    return this.land.level(x, z) - this.land.h(x, z) > deep;
+    return this.land.level(x, z) - this.land.h(x, z) > deep && (this.land.open?.(x, z) ?? true);
   }
   #place(p, clear = 0) {
     for (let i = 0; i < 24; i++) {

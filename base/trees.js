@@ -1139,7 +1139,7 @@ export class Grove {
     planes.push([0, 1, 0, 9], [0, -1, 0, 1]);
     return {
       tree: true,
-      d: { x: t.x, y: t.y, z: t.z, yaw: 0 },
+      d: { x: t.x, y: t.y, z: t.z, yaw: 0, girth: r },
       solids: [{ planes, lo: [-r, -1, -r], hi: [r, 9, r] }],
     };
   }

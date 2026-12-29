@@ -5,6 +5,7 @@
 //   bto.org/learn/about-birds/birdfacts/blackbird. Where they land, how often they come and how fast is Claude's own choice.
 import { Bodies } from './bodies.js';
 import { wrap } from './kin.js';
+import { SOAKS } from './atease.js';
 import { hash } from './random.js';
 import { stick } from './goods.js';
 import { STRAW, WOOD, EARTH } from './stuff.js';
@@ -138,7 +139,16 @@ export class Nests {
       e.wary = 6;
     }
     e.wary = max(0, e.wary - dt);
+    const wet = (this.land.rain?.() ?? 0) > SOAKS && !e.wary;
     for (const b of e.old) {
+      // in heavy rain she spreads herself over them, and he waits where he is
+      if (wet && b.at !== 'air' && !(b.at === 'rim' && b.has)) {
+        if (b.coat === 1 && b.at !== 'rim') this.#fly(b, { x: n.x, y: n.y + HIGH - 0.055, z: n.z }, 'rim');
+        else if (b.coat === 1) {
+          this.#night(e, out);
+          continue;
+        } else b.t = max(b.t, 3);
+      }
       this.#one(e, b, dt, who);
       out.push(b);
     }
@@ -155,7 +165,7 @@ export class Nests {
       const w = comes ? way(c, comes) : c.yaw;
       if (begs) c.yaw += wrap(w - c.yaw) * (1 - exp(-dt * 6));
       c.look = c.up > 0.4 ? 0.16 * sin(this.t * (13 + 5 * c.seed)) : 0;
-      if (far(n, who) < 25) out.push(c);
+      if (far(n, who) < 25 && !(wet && e.old[1].at === 'rim')) out.push(c);
     }
     if (comes && (e.cheep = (e.cheep ?? 0) - dt) < 0) {
       e.cheep = R(0.5, 1.1);

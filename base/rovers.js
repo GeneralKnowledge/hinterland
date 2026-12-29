@@ -10,7 +10,7 @@ import { within } from './paces.js';
 import { Bodies } from './bodies.js';
 import { among, wrap } from './kin.js';
 import { hash, smooth } from './random.js';
-import { habit, drop, post, busy } from './atease.js';
+import { habit, drop, post, busy, SOAKS } from './atease.js';
 
 const { sin, cos, atan2, hypot, min, max, floor, abs, PI } = Math,
   R = (a, b) => a + (b - a) * Math.random(),
@@ -156,7 +156,7 @@ export class Rovers {
     const { land } = this,
       { b } = e,
       d = far(b, who),
-      night = land.abroad?.() ?? dark > 0.1;
+      night = (land.abroad?.() ?? dark > 0.1) && !((land.rain?.() ?? 0) > SOAKS); // in heavy rain it stays below ground
     this.#cubs(e, dt, who, dark, out);
     if (b.in) {
       b.in = max(0.01, b.in - dt);

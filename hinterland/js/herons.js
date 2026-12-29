@@ -27,7 +27,7 @@ export class Herons extends Waders {
       },
       {
         many: TOUCH ? 1 : 2,
-        ring: (x, z, size) => g.life?.play?.water?.ring?.(x, z, size),
+        ring: (x, z, size) => g.life?.now?.water?.ring?.(x, z, size),
         call: (what, x, y, z) => {
           const { eye } = g.stage,
             [dx, dz] = [x - eye.x, z - eye.z];

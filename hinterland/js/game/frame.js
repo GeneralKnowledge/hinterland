@@ -167,6 +167,9 @@ export function frame(g) {
         calm: sky.sun.y > 0 ? (1 - 0.8 * air.rain) * (1 - 0.9 * stage.eclipse) : 0.1,
       };
     if (playing && !g.flight.on && !inside()) errands.update(dt);
+    if (!inside()) g.skins.update(dt);
+    if (!inside() && playing) g.hound.update(dt);
+    if (!inside()) g.angling.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
     if (playing && !inside()) g.feastday.hears();
@@ -183,6 +186,8 @@ export function frame(g) {
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
+    g.bounties.update(dt, { playing: playing && !g.flight.on && !inside() });
+    g.evening.update(dt, { playing: playing && !g.flight.on && !inside(), rate });
     g.hunts.update(dt * Math.min(rate, 3));
     g.drives.update(dt * Math.min(rate, 3), playing && !g.flight.on && !inside());
     g.quarry.update(dt, { playing: playing && !g.flight.on && !inside() });
@@ -248,11 +253,14 @@ export function frame(g) {
       fresh = false;
     }
     if (!inside()) g.tend(1 / 60, false);
-    stage.draw(g.landT, {
-      full,
-      budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
-      fast: rate > 3,
-    });
+    if (!g.journal.sight && !g.crowd.hunted) g.gallery.update();
+    g.journal.drawn(() =>
+      stage.draw(g.landT, {
+        full,
+        budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
+        fast: rate > 3,
+      }),
+    );
   }
   // The hour has jumped: the sky is there at once, and the next picture is a complete one.
   function jumped() {

@@ -51,6 +51,12 @@ export function told(e, name, when) {
       return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
     case 'gathered':
       return up(`${e.name ?? 'a gang'} took to the wild.`);
+    case 'price set':
+      return up(`${by} has put ${e.n} coin on ${e.name}.`);
+    case 'brought in':
+      return up(`${e.name} was brought to ${to} on a rope${{ hanged: ', and hanged', bought: ', and was out again before the rope was dry' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'warned':
+      return up(`somebody warned ${e.name}, and when they came there were only ashes.`);
     case 'broken':
       return up(`${e.name ?? 'a gang'} was broken up${e.by ? ` by ${by}` : ' by hunger'}.`);
     case 'asked':

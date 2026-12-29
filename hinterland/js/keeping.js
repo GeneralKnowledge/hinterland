@@ -393,6 +393,11 @@ export class Keeping {
     if (seen) this.g.hint(`Somebody saw you take ${this.#the(o)}.`, 5);
     return true;
   }
+  // One that comes from nobody's yard: a hunter's (hound.js).
+  adopt(o) {
+    this.s.away.push(o);
+    this.#changed();
+  }
   #room() {
     if (this.s.away.filter(o => o.yours).length < MOST) return true;
     this.g.hint('You have more animals already than you can look after.', 5);

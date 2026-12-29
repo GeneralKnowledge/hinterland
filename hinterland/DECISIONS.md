@@ -277,6 +277,30 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **The preacher can be met.** Twice a day on the market; the dearer they are, the more people stand there. They speak against a ruler who lets the city starve, and whether that ruler dares to do something about it is up to what the ruler is like.
 - **Crowds without bread use the same streets and the same stones** as crowds after a funeral, only by day and without fire.
 
+## A lone traveller's evening (29 December 2026)
+
+Out of a comparison with Red Dead Redemption 2 (Reuben, 08:58 and 09:00): fishing for everybody, an evening at one's own fire, a journal one sketches in instead of taking photographs, and
+villagers with a talent who draw what mattered to them. Not wanted for now: deer that smell whoever hunts them, hidden treasure all over the map, painters as a trade.
+
+- **A rod is whittled, and fish only bite where they swim.** Nothing says where: one sees them, or tries. A catch keeps for two days.
+- **Nobody is made up for the fire.** Whoever comes was on the way somewhere, and goes on there in the morning. If there is nobody near, nobody comes. What they tell has happened, what the traveller can tell has too, and
+  a killing told by the fire makes the guest leave.
+- **The journal is a camera that draws** (Reuben, 10:25). One looks, and what the eye sees is put on paper by one shader, for every view alike; nothing is recognised, scored or collected, and it can be saved as a picture. It has 24 leaves: then one has to be torn out, or given away.
+  A drawing that was given to a neighbour hangs in their house.
+- **About one in twelve can draw** (`artists.js`). What they draw follows from their own life: whoever they share a house with, looking as they do in the street, the nearest real bridge, mill or lake, the day the sun
+  went dark, somebody they buried. No list of pictures that the world hands out. It hangs in their home, stays there when they are gone, and a neighbour may have been given one.
+- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
+  of one bridge are alike. Hinterland has no pictures drawn by us.
+- **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
+- **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
+- Kept is what a drawing is of, some 150 bytes. Of the traveller's own the sheet itself is kept in the browser's store, and its lines in the save, in case the store is emptied.
+
+## Bounties (29 December 2026)
+
+- **Nobody makes up a price.** A city wants a gang for what it did and for as long as it is angry, and pays out of its own purse; an empty purse pays late.
+- **The same three facts serve every side**: who is wanted, where their fire is, who knows. So whoever has read a notice can hunt them, say where they are, warn them, or ask to be one of them, and each of these is found out.
+- Where they are stands on no map. One has seen the fire, or asks.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

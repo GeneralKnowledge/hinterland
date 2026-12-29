@@ -84,7 +84,7 @@ export class Waterfowl extends Fowl {
       },
       {
         many: TOUCH ? 14 : 28,
-        ring: (x, z, size) => g.life?.play?.water?.ring?.(x, z, size),
+        ring: (x, z, size) => g.life?.now?.water?.ring?.(x, z, size),
         say: (what, b) => {
           const { eye } = g.stage,
             [dx, dz] = [b.x - eye.x, b.z - eye.z],

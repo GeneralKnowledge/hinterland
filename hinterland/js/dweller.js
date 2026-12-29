@@ -19,7 +19,8 @@ export const ageOf = (h, i) => {
   const old = 28 + 80 * hash(round(h.x), round(h.z), 2107);
   return max(3, old * (1 - (i / h.plots.length) * (0.7 + 0.3 * hash(round(h.x + x), 3, 2107))));
 };
-// { seed, trade, means, heads (0: it stands empty), kids, babes, old, women, years: how long they have been there, faith, sign, sand }
+// { seed, trade, means, heads (0: it stands empty), kids, babes, old, women, years: how long they have been there, faith, sign, sand,
+// people: they themselves, as base/world.js has them }
 export function dweller(g, h, i, sand) {
   const q = h.world.s.places[h.id],
     p = h.plots[i],
@@ -34,14 +35,14 @@ export function dweller(g, h, i, sand) {
       home = Object.keys(house).find(k => house[k] % max(1, min(h.plots.length, q.houses)) === i);
     if (home && b.is(home)) {
       const l = b.members(home);
-      Object.assign(who, folk(l.map(p => b.get(p)), p => L.age(p.id)), { trade: b.get(home).trade }); // prettier-ignore
+      Object.assign(who, folk(l.map(p => b.get(p)), p => L.age(p.id)), { trade: b.get(home).trade, people: l.map(p => h.world.s.people[V.number(p)]).filter(Boolean) }); // prettier-ignore
       lived(who, V.past(home));
       if (!l.length) who.heads = 0;
     } else who.heads = 0;
   } else {
     const all = h.world.at(h.id),
       mine = all.filter(p => (p.house ?? (p.partner ? min(p.id, p.partner) : p.parents[0] ? min(...p.parents) : p.id)) % max(1, min(h.plots.length, h.drawn ?? q.houses)) === i); // prettier-ignore
-    Object.assign(who, folk(mine, p => h.world.age(p)), { trade: mine.find(p => p.job !== 'child')?.job ?? null }); // prettier-ignore
+    Object.assign(who, folk(mine, p => h.world.age(p)), { trade: mine.find(p => p.job !== 'child')?.job ?? null, people: mine }); // prettier-ignore
     if (!mine.length) who.heads = 0;
   }
   return who;

@@ -184,6 +184,7 @@ export class Loners {
       this.gatefolk.show(add, now);
       this.#within(add, now);
       this.g.hunts?.show(add, this.world);
+      this.g.evening?.show(add, this.world);
       this.g.drives?.show(add, this.world);
     };
     void world;
@@ -428,7 +429,8 @@ export class Loners {
     e.home = false;
     for (let i = 0; i < (this.pair(e) ? 2 : 1); i++) {
       const p = this.who(e, i, day);
-      if (!p || p === this.g.hunts?.on?.p || p === this.g.drives?.party?.p) continue;
+      if (!p || p === this.g.hunts?.on?.p || p === this.g.drives?.party?.p || p === this.g.evening?.on?.p)
+        continue;
       const o = this.where(e, i, day);
       if (!o || !o.boat) e.home = true;
       if (!o) continue;
@@ -497,6 +499,8 @@ export class Loners {
   }
   #say({ p }, n) {
     if (p.of) return this.g.village.line(p.of, n);
+    const guest = this.g.evening?.says(p, n);
+    if (guest) return guest;
     const o = this.#talking(p);
     return this.minds.talk(
       p,

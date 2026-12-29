@@ -5,6 +5,7 @@ import { hash } from './random.js';
 import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, OLD } from './homes.js';
 import * as F from './furniture.js';
 import { billets } from './goods.js';
+import { simpler } from './pen.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -372,6 +373,44 @@ export function lowPegs(b, k = 0, kids = 2) {
       H = 0.34 + 0.12 * q(k, i);
     stick(b, [x, 1.06, 0], [x, 1.08, -0.07], 0.009);
     b.block(x, 1.05 - H, -0.05, 0.2, H, 0.07, { ...rag(floor(q(k, 5 + i) * 13)), tx: 0.4, tz: 0.5 });
+  }
+}
+// A drawing, held by a peg at the top, or in a frame if they can. d as pen.js has it, simplified until it is what one sees from across the room. at 1.4 its middle.
+export function picture(b, k, d, rich = 0) {
+  const W = 0.34 + 0.06 * q(k, 1),
+    H = W * d.a,
+    y1 = 1.42 + H / 2,
+    lean = 0.05 * off(k, 2, 1),
+    [c, s] = [cos(lean), sin(lean)],
+    at = (u, v, z) => [u * c - (v - y1) * s, y1 + u * s + (v - y1) * c, z];
+  const slab = (x0, x1, lo, hi, z0, z1, o) =>
+    b.hex([at(x0, lo, z0), at(x1, lo, z0), at(x1, lo, z1), at(x0, lo, z1), at(x0, hi, z0), at(x1, hi, z0), at(x1, hi, z1), at(x0, hi, z1)], { ...no, seed: k, ...o }); // prettier-ignore
+  slab(-W / 2, W / 2, y1 - H, y1, -0.007, -0.003, rag(DYE.bone));
+  if (rich > 0.5) {
+    const e = 0.022;
+    for (const x of [-1, 1])
+      slab((x * W) / 2 - e / 2, (x * W) / 2 + e / 2, y1 - H - e / 2, y1 + e / 2, -0.02, -0.002, w);
+    for (const y of [y1 - H, y1])
+      slab(-W / 2 - e / 2, W / 2 + e / 2, y - e / 2, y + e / 2, -0.022, -0.002, w);
+  } else stick(b, [0, y1 - 0.015, 0], [0, y1 - 0.012, -0.03], 0.006, w);
+  // the ink: flat strokes. Seen from the room, left is where x is greater.
+  const all = d.lines,
+    keep =
+      all.length > 260 ? all.filter((l, i) => i < 150 || i % Math.ceil((all.length - 150) / 110) === 0) : all;
+  for (const { p, w: thick } of keep) {
+    const l = [];
+    for (let i = 0; i < p.length; i += 2) l.push([p[i], p[i + 1]]);
+    const m = simpler(l, 0.006),
+      r = max(0.0009, 0.0011 * thick);
+    for (let i = 1; i < m.length; i++) {
+      const [x0, v0] = m[i - 1],
+        [x1, v1] = m[i],
+        L = Math.hypot(x1 - x0, v1 - v0) || 1,
+        [ex, ey] = [(-(v1 - v0) / L) * r, ((x1 - x0) / L) * r],
+        P = [[x0, v0, 1], [x1, v1, 1], [x1, v1, -1], [x0, v0, -1]].map(([x, v, e]) => at((0.5 - x) * W + ex * e, y1 - v * W - ey * e, -0.0078)); // prettier-ignore
+      const up = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[0][0]);
+      b.flat(up < 0 ? P : P.reverse(), { mat: BURNT });
+    }
   }
 }
 export const TREASURES = {

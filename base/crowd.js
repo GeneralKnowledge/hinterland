@@ -1061,7 +1061,7 @@ export class Crowd {
             ph: p.id * 1.7,
             go: 0,
             work: p.work,
-            sit: p.sit,
+            sit: p.sit || +!!p.seat,
             look: 0,
           }),
         );
@@ -1096,7 +1096,7 @@ export class Crowd {
       k.yaw += wrap(p.yaw - k.yaw) * e(p.fray ? 14 : 5);
       const still = k.go < 0.25 ? 1 : 0;
       k.work += ((p.down ? 2 : p.work * still) - k.work) * e(p.down ? 9 : 5);
-      k.sit += (p.sit * still - k.sit) * e(3);
+      k.sit += ((p.sit || +!!p.seat) * still - k.sit) * e(3); // on a seat a gown goes with the knees
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       set(A, n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
       set(H, n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));

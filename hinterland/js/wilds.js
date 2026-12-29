@@ -240,7 +240,7 @@ export class Smalls extends Small {
       {
         share: TOUCH ? 0.6 : 1,
         say: (what, b) => this.#say(what, b),
-        ring: (x, z, size) => g.life?.play?.water?.ring?.(x, z, size),
+        ring: (x, z, size) => g.life?.now?.water?.ring?.(x, z, size),
       },
     );
     this.g = g;

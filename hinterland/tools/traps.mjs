@@ -134,7 +134,7 @@ await part('a fish trap', () => {
   set.act();
   run(20);
   const t = g.roads.works.near.find(o => o.kind === 'creel' && o.by === 'you'),
-    food = st.bag.food;
+    food = g.angling.fishes();
   // some days nothing goes in, and some nights an otter is there first
   for (let d = 0; d < 12 && !Object.keys(t.got ?? {}).length; d++) {
     if (t.stage === 'robbed') hand(/again$/)?.act();
@@ -152,9 +152,9 @@ await part('a fish trap', () => {
   hand(/^Lift/).act();
   run(5);
   return {
-    ok: Object.keys(got).length > 0 && st.bag.food > food,
+    ok: Object.keys(got).length > 0 && g.angling.fishes() > food,
     got,
-    food: st.bag.food - food,
+    food: g.angling.fishes() - food,
     near: traps.pool(t.x, t.z)?.key,
   };
 });

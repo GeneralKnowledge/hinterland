@@ -33,6 +33,13 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
+      flat(q, m) {
+        b.flat(
+          q.map(p => P(...p)),
+          m,
+        );
+        return o;
+      },
       solidOnly(q, m) {
         b.solidOnly(
           q.map(p => P(...p)),

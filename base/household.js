@@ -355,6 +355,14 @@ const HANGS = {
   ...ODDHUNG,
   sconce: { w: 0.3, lo: 1.5, hi: 2.05, draw: sconce },
   antlers: { w: 1.0, lo: 1.35, hi: 2.05, draw: b => antlers(b, 0, 1.52, -0.05) },
+  // who.pictures: [drawing (pen.js) or a function that gives one]; n: which of them
+  picture: {
+    w: 0.5,
+    lo: 1.1,
+    hi: 1.75,
+    draw: (b, k, h, p) =>
+      M.picture(b, k, [h.pictures[p.n]].map(d => (typeof d === 'function' ? d() : d))[0], h.means),
+  },
   drawings: { w: 0.95, lo: 0.4, hi: 1.05, draw: (b, k, h) => M.drawings(b, k, h.kids) },
   lowPegs: { w: 0.8, lo: 0.45, hi: 1.12, draw: (b, k, h) => M.lowPegs(b, k, h.kids) },
   arms: { w: 1.1, lo: 1, hi: 1.9, sharp: true, draw: (b, k, h) => M.arms(put(b, -0.15, 0, 0), k, dye(h, 0)) },
@@ -1178,6 +1186,12 @@ export function arrange(room, facts = {}) {
   if (rough && q(102) < 0.7) hang('antlers', q(103), p => 0.6 * warm(p));
   if (rough && !who.sand && !W.hang?.includes('hides') && q(104) < 0.45) hang('hides', q(105), p => 0.1 * away(p)); // prettier-ignore
   if (rough && !W.hang?.includes('toolwall') && q(106) < 0.55) hang('toolwall', q(107), p => -0.3 * away(p));
+  // Whoever draws, or was given a drawing, hangs it where one sees it on coming in, or from the table.
+  if (whole || does('eat') || (does('sleep') && !has('hall')))
+    (who.pictures ?? []).forEach((_, n) => {
+      const p = hang('picture', q(118, n), p => (table ? -0.35 * from(p, table) : 0.15 * away(p)));
+      if (p) p.n = n;
+    });
   // Children have their own corner of the wall, as high as they reach.
   if (who.kids && (whole || (does('toys') && room.use !== 'children'))) {
     hang('lowPegs', q(113), p => -0.5 * away(p));

@@ -56,7 +56,8 @@ export function shoals(at, lake, day, deep = () => true) {
   return l;
 }
 // ---- the line. How many bites a second there are at (x, z), and of what: { rate, of: { kind: share } }.
-export function bites(x, z, near, lake, day, rain = 0) {
+// far: where a shoal begins to be too far off to notice the hook, and where it no longer does.
+export function bites(x, z, near, lake, day, rain = 0, far = [3, 13]) {
   const w = lively(day, rain),
     of = {};
   let rate = 0;
@@ -67,7 +68,7 @@ export function bites(x, z, near, lake, day, rain = 0) {
   }
   for (const s of near) {
     const v =
-      (0.15 * (lake[s.kind] / KINDS[s.kind].most) * (1 - smooth(3, 13, Math.hypot(s.x - x, s.z - z)))) /
+      (0.15 * (lake[s.kind] / KINDS[s.kind].most) * (1 - smooth(...far, Math.hypot(s.x - x, s.z - z)))) /
       KINDS[s.kind].pulls ** 0.5;
     of[s.kind] += v;
     rate += v;

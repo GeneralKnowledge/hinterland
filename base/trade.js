@@ -59,6 +59,8 @@ export const RANKS = [
   { heat: 8, n: 10, tier: 4, name: "the king's guards", city: true },
   { heat: 13, n: 20, tier: 4, name: 'half the garrison', city: true },
 ];
+// What a city gives for somebody, in coin: nothing until it would send somebody of its own accord.
+export const price = heat => (heat < RANKS[0].heat ? 0 : Math.round(6 + 5 * heat));
 const ARMED = new Set(['patrol', 'hunters', 'host']);
 
 export class Trade {
@@ -753,7 +755,9 @@ export class Trade {
   #track(p) {
     const { s } = this,
       W = s.wanted[p.side]?.[p.after];
+    if (p.tip && (Math.hypot(p.tip[0] - p.x, p.tip[1] - p.z) < 45 || !W)) return this.#finds(p);
     if (!W || this.day - p.since > 4) return this.back(p);
+    if (p.tip) return; // on the way there
     const at = this.whereis(p.after),
       near = at && Math.hypot(at.x - p.x, at.z - p.z) < 260 + 25 * W.heat;
     if (near) {
@@ -1208,9 +1212,11 @@ export class Trade {
   want(side, by, w, x, z, e) {
     const L = this.s.wanted[side];
     if (!L || (by === 'you' && this.yours(side))) return;
-    const W = (L[by] ??= { heat: 0, last: [x, z], since: this.day });
+    const W = (L[by] ??= { heat: 0, last: [x, z], since: this.day }),
+      was = price(W.heat);
     W.heat = Math.min(24, W.heat + w);
     W.last = [x, z];
+    if (!was && price(W.heat) && this.gang(by)) this.note('price set', this.node[this.set.sides[side].seat], { by: side, to: by, name: this.gang(by).boss, n: price(W.heat), w: 1 }); // prettier-ignore
     this.onWanted?.(side, by, W, w, e);
   }
   regard(a, b, by) {
@@ -1271,15 +1277,81 @@ export class Trade {
     this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
     return g;
   }
+  // ---- a price on somebody. What every city gives for a gang now: [{ side, coin }]. Nobody can give more than there is.
+  prices(id) {
+    const l = [];
+    for (const side of this.sides) {
+      const coin = Math.min(price(this.s.wanted[side][id]?.heat ?? 0), Math.floor(this.purses.of(this.set.sides[side].seat) / 4)); // prettier-ignore
+      if (coin > 0) l.push({ side, coin });
+    }
+    return l;
+  }
+  // Somebody has said where a gang has its fire. A city sends enough people for it, and they go there and nowhere else. Gives back who went, or null.
+  tip(side, id, { x, z }) {
+    const W = this.s.wanted[side]?.[id],
+      g = this.gang(id);
+    if (!W || !g) return null;
+    const { seat } = this.set.sides[side],
+      p = this.fitOut(side, Math.max(4, Math.min(12, g.men.length + 3)), 3, 'hunters', this.node[seat], { after: id, goal: [x, z], since: this.day + 3, rank: 1, tip: [x, z] }); // prettier-ignore
+    W.last = [x, z];
+    if (!p) return null;
+    W.next = this.day + 3;
+    this.note('sent', this.node[seat], { by: side, to: id, rank: 1, w: 1 });
+    return p;
+  }
+  // They stand where they were told that the fire is: somebody is there, or the ashes are cold. onFound(p, g, whether they were there).
+  #finds(p) {
+    const g = this.gang(p.after),
+      [x, z] = p.tip,
+      out = g && s_party(this.s, g),
+      there = !!g && !out && Math.hypot(g.x - x, g.z - z) < 80;
+    delete p.tip;
+    this.onFound?.(p, g, there);
+    if (!there) return this.back(p);
+    const q = this.#send('gang', 'gang', { id: null, x: g.x, z: g.z }, { gang: g.id, men: g.men, homeward: true, goal: [g.x, g.z] }); // prettier-ignore
+    q.from = null;
+    this.fight(p, q);
+  }
+  // Somebody is taken away from a gang alive. The next one is boss, if anybody is left who wants to be led; if not, there is no gang any more, and it is null.
+  loses(g, m, by) {
+    g.men = g.men.filter(o => o !== m && o.i !== m.i);
+    const p = s_party(this.s, g);
+    if (p) p.men = g.men;
+    if (this.alive(g).length < 2) {
+      if (p) this.#end(p);
+      this.#broken(g, by);
+      return null;
+    }
+    if (m.n === g.boss) {
+      const next = this.alive(g).reduce((a, b) => (b.tier > a.tier ? b : a));
+      next.boss = true;
+      g.boss = next.n;
+      g.name = (this.s.names ??= {})[g.id] = `${next.n}'s band`;
+    }
+    return g;
+  }
+  // And comes back to it, one way or another.
+  rejoins(g, m) {
+    if (!this.gang(g.id) || g.men.some(o => o.i === m.i)) return false;
+    m.hp = Math.max(1, m.hp);
+    g.men.unshift(m);
+    if (m.boss) {
+      for (const o of g.men) if (o !== m) delete o.boss;
+      g.boss = m.n;
+      g.name = this.s.names[g.id] = `${m.n}'s band`;
+    }
+    return true;
+  }
   #broken(g, by) {
-    const { s } = this;
+    const { s } = this,
+      paid = this.prices(g.id);
     s.gangs = s.gangs.filter(o => o !== g);
     if (g.coin)
       this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
     this.note('broken', g, { by, to: g.id, name: g.name, w: 2 });
     if (this.sides.includes(by)) this.#recover(g, by);
-    this.onBroken?.(g, by);
+    this.onBroken?.(g, by, paid);
   }
   // What guards find in a camp: half goes to whoever was robbed last, and half to the city that sent them.
   #recover(g, by) {

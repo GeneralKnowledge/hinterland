@@ -125,6 +125,8 @@ export class Growth {
       this.edge[k] = f.edge < 4.5;
       this.bush[k] = 0.5 * (1 + noise(x / 31, z / 31, 4122 + (this.seed % 79))) ** 1.5;
     }
+    this.steps = new Near(); // from every door to its way
+    this.outs = new Map();
     this.on = new Int32Array(n); // which way goes there, counted from 1
     this.built = new Uint8Array(n);
     this.barred = new Uint8Array(n); // 1: a wall in force, 2: one that is only in the way
@@ -423,9 +425,10 @@ export class Growth {
     const { r } = this,
       o = this.towns[1 - t.i].first,
       age = this.year - g.done,
-      { free, lots } = this,
+      { free, lots, steps } = this,
       near = function* (x, z, R) {
         yield* free.at(x, z, R);
+        yield* steps.at(x, z, R);
         for (const p of lots.at(x, z, R)) yield p.out;
       },
       what = (x, z) => {
@@ -556,7 +559,7 @@ export class Growth {
     return p;
   }
   // The ground there is for somebody who would like so much at that threshold: cut back by everybody who was there first.
-  #piece({ x, z, fx, fz }, wide, deep, keep = 0.75) {
+  #piece({ x, z, fx, fz }, wide, deep, keep = 0.75, own = null) {
     const r = this.r,
       put = (u, v) => [x - fz * u - fx * v, z + fx * u - fz * v],
       off = (r() - 0.5) * 0.3,
@@ -568,6 +571,8 @@ export class Growth {
     for (const b of this.free.at(...o.mid, o.R)) if (!(o = giveWay(o, b, 0, door))) return null;
     const m = middle(o),
       R = max(...o.map(p => hypot(p[0] - m[0], p[1] - m[1])));
+    for (const b of this.steps.at(...m, R))
+      if (b.plot !== own && !(o = giveWay(o, b, 0.02, door))) return null;
     for (const p of this.lots.at(...m, R)) if (!(o = giveWay(o, p.out, 0.02, door))) return null;
     return o.length > 2 && inside(o, ...door, 0.3) ? o : null;
   }
@@ -664,9 +669,45 @@ export class Growth {
       why,
     });
   }
+  // Where the door goes: to whatever place on the front has the shortest way out that nobody's house is in. That way stays free from then on.
+  #doorway(h) {
+    const o = h.out,
+      own = q => q.id === h.plot,
+      F = this.front(o, h.fx, h.fz),
+      l = sides(o).map(([x, z], i) => ({ x, z, i, long: hypot(o[(i + 1) % o.length][0] - o[i][0], o[(i + 1) % o.length][1] - o[i][1]) })); // prettier-ignore
+    let best = null;
+    this.#shut(h.plot);
+    for (const s of l.sort((a, b) => (b.i === F?.i) - (a.i === F?.i) || b.long - a.long)) {
+      if (s.long < 1.5 || (h.up && s.i !== F?.i)) continue;
+      for (const t of h.up ? [h.door] : [h.door, 0.5, 0.36, 0.64, 0.25, 0.75]) {
+        if (min(t, 1 - t) * s.long < 0.6) continue;
+        const e = o[(s.i + 1) % o.length],
+          x = o[s.i][0] + (e[0] - o[s.i][0]) * t,
+          z = o[s.i][1] + (e[1] - o[s.i][1]) * t,
+          p = [x + s.x * 0.75, z + s.z * 0.75],
+          w = this.nearest(...p, 9);
+        if (!w || (best && best.d <= w.d + 0.4)) continue;
+        const way = [ringed(strip([x + s.x * 0.1, z + s.z * 0.1], [x + s.x, z + s.z], 0.5, 0)), ringed(strip(p, [w.x, w.z], 0.45, 0))]; // prettier-ignore
+        if (way.some(a => [...this.lots.at(...a.mid, a.R)].some(q => !own(q) && !apart(q.out, a, 0.06)) || !apart(clip(o, -s.x, -s.z, -(x * s.x + z * s.z) - 0.02), way[1], 0.12))) continue; // prettier-ignore
+        best = { d: w.d, t, s, way };
+      }
+      if (best) break; // the front if it can be done there
+    }
+    if (!best) return false;
+    if (best.s.i !== F?.i) ((h.fx = best.s.x), (h.fz = best.s.z));
+    h.door = cut(best.t);
+    for (const a of best.way) this.steps.add(Object.assign(a, { plot: h.plot }));
+    this.outs.set(h.plot, best.way);
+    return true;
+  }
+  #shut(plot) {
+    for (const a of this.outs.get(plot) ?? []) this.steps.del(a);
+    this.outs.delete(plot);
+  }
   // A house, or a house in another form, stands from this year on.
   #stand(h) {
     h = { ...h, id: this.next++, born: this.year, died: null };
+    if (h.kind === 'house' && h.state === 'stands' && !this.#doorway(h)) this.lost = (this.lost ?? 0) + 1;
     this.houses.push(h);
     let l = this.live.get(h.plot);
     if (!l) this.live.set(h.plot, (l = { more: [] }));
@@ -691,6 +732,7 @@ export class Growth {
     for (const h of [l.h, ...l.more]) if (h) ((h.died = this.year), (h.end = why));
     p.died = this.year;
     this.live.delete(p.id);
+    this.#shut(p.id);
     this.lots.del(p);
     this.#mark(p, -1);
     this.#unlist(p);
@@ -1688,6 +1730,8 @@ export class Growth {
           { x, z, fx: p.fx, fz: p.fz },
           (tight ? 6 : 5) + 3 * this.r(),
           (tight ? 9 : 6.5) + 5 * this.r(),
+          0.75,
+          p.id,
         );
       const back = p.out;
       if (o && area(o) > area(back) * (tight ? 1.12 : 1)) {
@@ -1700,6 +1744,7 @@ export class Growth {
         n.mid = n.out.mid;
         n.R = n.out.R;
         this.live.delete(p.id);
+        this.#shut(p.id);
         for (const e of [l.h, ...l.more]) if (e) e.died = this.year;
         const list = this.towns[p.town].list;
         if (list[i] === p) ((list[i] = n), (n.at = i));

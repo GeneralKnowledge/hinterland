@@ -81,6 +81,7 @@ test('nobody comes any more, and it falls into disrepair; then others take it ov
   }
   assert.ok(church.empty);
   assert.ok(L.b.w.events.some(e => e.kind === 'fellempty'));
+  for (const y of faith.beliefs) y.minds = {}; // nobody else is about who would take it
   const by = L.grown().filter(p => L.b.place(p) === town),
     x = faith.keeps({ by: by[0], place: town, day: L.b.day, rite: { ...old.rite, to: 'lake', where: 'shore' }, minds: Object.fromEntries(by.map(p => [p, 0.8])) }); // prettier-ignore
   for (let i = 0; i < 9; i++) L.step();

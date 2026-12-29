@@ -8,8 +8,7 @@ The test for every new system (Reuben): *if something happens in the world, can 
 ## The three big questions
 
 **One world or several?** One world, kept by separate systems. Each fact has one owner ("Who keeps what" in `README.md`), and the others ask it.
-Not reached yet: villagers (`base/world.js`) and trade (`base/trade.js`) both know what a village holds, and do not tell each other. They are joined
-when the finite world gives settlements their final form, not before, because both would be rewritten again then.
+Villagers (`base/world.js`) and trade (`base/trade.js`) each knew what a village holds; since the tidy after 0.1 (below) they share one book.
 
 **What is remembered for ever?** Deaths of named people, crimes, wars, who owned a place, and buildings. Everything else fades: quarrels between
 strangers within a week, small things within half a year, talk within two years. A browser keeps about 5 MB for a page. A new game takes
@@ -188,6 +187,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **In the cities nobody ever stole anything, and the judge judged only the traveller.** The villages had a law; now the cities have it too, with the same rules (`base/law.js`) and one named judge, who has the
   post at court. Nobody is a thief by nature: hunger, no door, a grudge against whoever put them out, or having got away with it before. Whoever saw it tells, or likes the thief, or is afraid. If nobody
   tells, the one who was robbed thinks of somebody, and may be wrong. About one theft a season on a street, more after a bad year; some worlds hardly have any. A theft by the traveller in a city is not in it yet.
+- **There were four weathers.** The sky over the traveller, the trade, the villages and the woods each threw dice of their own, so a village prayed for rain while it poured. Now there is one, `base/climate.js`,
+  worked out from the date and the number of the world like the snow, and everybody asks it. Nothing of it is saved, and nothing anybody does changes it. About two years in ten are bad for the corn. A season in
+  `base/world.js` still counts as a whole; the sand storms of the desert are still a matter of chance.
+- **Birchholt's grain was counted twice, and one of the two grew without end**: 12,000 meals after four years that nobody ate or sold. What the carts find there is now what can really be spared until the harvest
+  (`lives/larder.js`), and what they take, bring or lose to robbers is gone or there. What is left for more than a year the mice get. Coin is not joined yet: the villages count theirs in smaller money.
+- **Nobody away from a village heard what became of anybody in it.** What happens to people with names on a street or in a village is told on the road like everything else (`js/wordof.js`):
+  somebody has opened a shop, run from a master, stood before the judge, been sent away. Everybody on the road knows it at once; how far and how fast word travels is not worked out yet.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from

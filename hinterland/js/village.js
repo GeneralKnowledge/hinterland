@@ -70,7 +70,7 @@ export class Village {
     this.L.animals.begin(); // a game from before there were any gets them now
     this.stock = new Stock(this);
     this.L.tempt.begin(); // unwatched food and lost keys (lives/tempt.js)
-    this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0))); // what they make of droughts, illness and graves (lives/faith.js), under the moon that is in the sky
+    this.L.faith.begin(Math.floor(this.from - (this.g.st.era ?? 0)), this.from, this.g.st.seed); // what they make of droughts, illness and graves (lives/faith.js), under the moon and the weather that are in the sky
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
@@ -119,8 +119,10 @@ export class Village {
   #catch(ms = Infinity) {
     if (!this.L) this.#begin();
     const end = performance.now() + ms;
+    if (this.owes) this.#tells();
     while (this.b.day < this.today && performance.now() < end) {
       this.L.step();
+      this.#tells();
       this.names.look();
       this.#gone();
       this.#late();
@@ -137,6 +139,16 @@ export class Village {
     const x = this.b.get(p),
       t = this.L.temper(p);
     trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, mind: p }] }); // prettier-ignore
+  }
+  // Once a day, whoever is near or not: the carts and the villages tell each other, always as things stand in the morning.
+  #tells() {
+    const { trade } = this.g.roads ?? {},
+      day = this.b.day + this.from;
+    this.owes = false;
+    if (!trade || this.b.day < this.today - 2) return;
+    if (trade.running) return void (this.owes = true); // it was the trade that asked: as soon as it is done
+    trade.advance(day);
+    for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
   }
   // What the carters take along from here.
   #news() {
@@ -163,20 +175,8 @@ export class Village {
     if (e && e.world !== this.world) this.#meet(e.world);
     if (!e) this.world = null;
     const caught = this.#catch(BUDGET);
-    if (caught) this.#sky();
     if (!caught || !e?.ready || this.done === this.b.day) return;
     this.#bodies();
-  }
-  // One sky for all: in their drought no rain comes by itself, and on the day it breaks it rains. Otherwise the weather goes its own way.
-  #sky() {
-    const skies = this.g.air?.skies,
-      { faith } = this.L;
-    if (!skies || this.skied === this.b.day) return;
-    const first = this.skied === undefined;
-    this.skied = this.b.day;
-    const was = skies.dry;
-    skies.dry = faith.drought > 0;
-    if (was && !skies.dry && !first && !skies.held) skies.set('rain', false);
   }
   // Somebody is near enough for the forest there to be awake.
   #meet(world) {
@@ -229,7 +229,6 @@ export class Village {
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
       const q = world.s.places[place];
-      this.#told(place, homes);
       world.tended(
         place,
         homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
@@ -249,7 +248,7 @@ export class Village {
     this.#visits();
   }
   // How many they are, and how many of them go hungry, for the book the roads keep of the same two places (base/trade.js).
-  // What lies in it for sale is the market's; what is in a household's own store is only here, until both are one (people step of the tidy).
+  // And one store: what can be spared here is what the carts find there, and what they take or bring is gone or eaten here (lives/larder.js).
   #told(place, homes) {
     const { L, b } = this,
       { trade } = this.g.roads ?? {},
@@ -260,7 +259,8 @@ export class Village {
     N.folk = all;
     N.hunger =
       homes.reduce((n, h) => n + ((L.rest.hungry[h] ?? 0) > 3 ? people(h) : 0), 0) / Math.max(1, all);
-    N.told = trade.day;
+    const s = place === TOWN ? L.at.town : L.at.village;
+    L.larder.moved(s, trade.stores('wood:' + place, L.larder.lies(s)));
   }
   #body(p, house) {
     const { L, b, world } = this,

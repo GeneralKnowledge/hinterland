@@ -16,6 +16,7 @@
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
+import { crop } from './climate.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
 import { Memory } from './memory.js';
@@ -140,6 +141,21 @@ export class Trade {
       trader: null,
       wary: 0,
     };
+  }
+  // Two books of one store, for a place whose people somebody else looks after (own): that one says, in meals, how much could be sold and for how many days
+  // there is food (15 or more: enough). Says how many meals have come on carts up to this morning, or gone, since the last time: ask once a day. At which hour makes no difference.
+  stores(id, { sale, days }) {
+    const N = this.s.nodes[id],
+      K = N.stock,
+      known = this.day - N.told < 2,
+      came = known ? (N.came ?? 0) / RATION : 0,
+      lies = days < 15 ? days / 2 : Math.min(58, 8 + (sale + came) * RATION);
+    // what has come or gone since this morning is told tomorrow
+    K.food = Math.max(0, lies + (known ? K.food - N.lay : 0));
+    N.lay = lies;
+    N.came = 0;
+    N.told = Math.floor(this.day);
+    return came;
   }
   // The book of a town, as the country round it reads it and writes in it (share() in world.js): the same numbers, in what a household counts in.
   book(id) {
@@ -313,6 +329,11 @@ export class Trade {
     }
     this.known.set(key, l);
     return l;
+  }
+  // Something bad has happened on that road, and whoever sets out from now on would rather go round.
+  #risky(i) {
+    this.s.risk[i] = Math.min(1.5, (this.s.risk[i] ?? 0) + 0.35);
+    this.known.clear(); // or a world that was put away and taken up again would go other ways than one that was not
   }
   // The roads as they are, in a word; and what to do with a save from when they went somewhere else.
   #net() {
@@ -576,9 +597,15 @@ export class Trade {
   advance(day, most = 1e9) {
     const to = Math.floor(day * STEPS);
     let n = 0;
-    while (this.s.t < to && n < most) {
-      this.#step();
-      n++;
+    if (this.running) return false; // somebody who is asked something in the middle of a step asks back
+    this.running = true;
+    try {
+      while (this.s.t < to && n < most) {
+        this.#step();
+        n++;
+      }
+    } finally {
+      this.running = false;
     }
     return this.s.t >= to;
   }
@@ -1037,7 +1064,7 @@ export class Trade {
     if (lost.kind === 'cart') {
       s.tally.lost++;
       const q = this.nearest(f.x, f.z);
-      if (q.d < 80) s.risk[q.i] = Math.min(1.5, (s.risk[q.i] ?? 0) + 0.35);
+      if (q.d < 80) this.#risky(q.i);
     }
     if (lost.kind === 'cart' && lost.from && s.nodes[lost.from]) {
       this.#mourn(lost, who(won), at, left.length > 0, e);
@@ -1370,9 +1397,9 @@ export class Trade {
       d = Math.floor(this.day),
       season = Math.floor((d % YEAR) / (YEAR / 4));
     this.onDawn?.(d);
-    if (d % YEAR === YEAR / 4 || s.sky === undefined) {
-      const v = this.r('gangs');
-      s.sky = v < 0.2 ? 0.45 + 0.2 * this.r('gangs') : v < 0.45 ? 1.2 : 1;
+    const first = s.sky === undefined;
+    s.sky = crop(d, s.seed); // what the fields give, under the one sky of the land (climate.js)
+    if (d % YEAR === YEAR / 2 || first) {
       if (s.sky < 0.7) this.note('bad harvest', this.node[this.set.sides[this.sides[0]].seat], { w: 2 });
     }
     for (const n of this.set.nodes) this.#live(n, season);
@@ -1426,6 +1453,10 @@ export class Trade {
       N = s.nodes[n.id],
       K = N.stock;
     if (!N) return;
+    if (n.own && this.day - N.told < 2) {
+      N.came = (N.came ?? 0) + K.food - N.lay; // stores()
+      N.lay = K.food;
+    }
     if (N.out && !s.parties.some(p => p.id === N.out)) N.out = 0;
     const side = s.sides[N.side],
       safe = 1 + Math.round(2.4 * (side?.fear ?? 0) + this.r('places') * 0.6),
@@ -1522,7 +1553,8 @@ export class Trade {
         }
         return;
       }
-      const eat = N.folk * RATION,
+      const told = n.own && this.day - N.told < 2, // somebody else keeps the book of who lives and eats there, and what is left (stores)
+        eat = N.folk * RATION,
         room = N.houses * HOME + N.huts * HUT,
         gone =
           (N.hunger > 0.6 ? 0.12 : N.hunger > 0.2 ? 0.02 : 0) +
@@ -1534,15 +1566,16 @@ export class Trade {
           N.folk - gone + (N.hunger <= 0.2 && K.food > 20 && N.folk < room + 2 ? 0.05 : 0),
         );
         if (gone) this.#seek(n, N, gone * 0.7); // the rest are dead
-      } else if (!(this.day - N.told < 2)) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
+      } else if (!told) N.folk += (n.folk - N.folk) * 0.01; // nobody has looked for a while: they manage
       this.#roofs(n, N);
       this.#huts(n, N);
-      K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
-      K.food -= Math.min(K.food, eat);
-      K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
+      if (!told) {
+        K.food -= Math.max(0, K.food - 60) * 0.03; // what no barn holds the mice have
+        K.food -= Math.min(K.food, eat);
+        K.food += [1.5, 2.2, 3, 0.6][season] * s.sky;
+      }
       K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger));
-      if (!n.own || !(this.day - N.told < 2))
-        N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
+      if (!told) N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
       for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
       if (!N.out && K.food > 26) {
         const need = this.nearNode(
@@ -2238,7 +2271,7 @@ export class Trade {
       this.#mourn({ ...p, men: p.men }, 'you', at, left.length > 0 || seen, e);
     if (p.robbed || p.slain) {
       const q = this.nearest(at.x, at.z);
-      if (q.d < 80) this.s.risk[q.i] = Math.min(1.5, (this.s.risk[q.i] ?? 0) + 0.35);
+      if (q.d < 80) this.#risky(q.i);
     }
     p.slain = p.hurt = 0;
   }

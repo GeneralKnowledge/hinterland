@@ -39,6 +39,7 @@ function game() {
           set: { sides: { free: { seat: 'town' } } },
           s: { nodes: { town: { stock: { wares: 0 } } }, sides: { free: { ruler: { name: 'Bren', just: 0.5, bold: 0.5, greed: 0.5, since: 0 } } }, wanted: { free: { you: { heat: 2 } } } }, // prettier-ignore
           caught() {},
+          advance() {},
         },
       },
     };

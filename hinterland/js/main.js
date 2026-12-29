@@ -8,6 +8,7 @@ import { Stage } from 'base/stage.js';
 import { Walker } from 'base/walker.js';
 import { Prints } from 'base/prints.js';
 import { Scatter } from 'base/scatter.js';
+import { heaven } from 'base/climate.js';
 import { Sound } from 'base/sound.js';
 import { Traveller } from 'base/traveller.js';
 import { Follow } from 'base/follow.js';
@@ -268,6 +269,7 @@ join(g, {
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
 join(g, { life: new Life(g) });
+air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
 join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it
 join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;

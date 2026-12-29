@@ -225,6 +225,7 @@ export class Gait {
         wide = (side ? -1 : 1) * (q.X * (1 + own.toes) * (1 - K.line * 0.75 * max(trot * 0.8, run * (bound && part === 'hind' ? -0.4 : 1))) + (part === 'fore' ? soft(0.7, 1, down) * (m.stoop * 0.22 + S.deep * 0.45 * H) : 0)); // prettier-ignore
       return [wide + A1[0] * H, q.Z + graze + A1[2] * H];
     };
+    S.trod = 0; // which feet have just come down (1, 2, 4, 8) or just pushed off (16 to 128)
     for (let i = 0; i < 4; i++) {
       const f = S.feet[i],
         p = frac(ph - S.off[i]);
@@ -274,6 +275,7 @@ export class Gait {
         pz = o.z - c * S.v * left + (-s * X + c * (Z - (stand ? 0 : ahead) * min(1, v / max(0.05, going)))) * k;
       if (f.t >= 1) {
         Object.assign(f, { down: true, t: 1, up: 0 });
+        S.trod |= 1 << i;
         f.y = this.#at(f.x, f.z, o);
         continue;
       }
@@ -291,6 +293,7 @@ export class Gait {
       f.y = base;
     }
     function lift(f) {
+      S.trod |= 16 << S.feet.indexOf(f);
       Object.assign(f, { down: false, t: 0, fx: f.x, fz: f.z, fy: f.y });
     }
 

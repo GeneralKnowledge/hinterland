@@ -2128,6 +2128,13 @@ export class Bodies {
       this.named.set(o.id, p);
     }
     this.poses.set(o, p);
+    const { hooves } = this.stage;
+    if (hooves && p.trod && d * zoom < 45)
+      for (let i = 0; i < 4; i++) {
+        const down = (p.trod >> i) & 1,
+          { x, y, z } = p.feet[i];
+        if (down || (p.trod >> (4 + i)) & 1) hooves.step(x, y, z, { v: o.v ?? 0, yaw: o.yaw, tall: f.rig.H * (o.size ?? 1), down: !!down }); // prettier-ignore
+      }
     this.rowOf.set(o, row);
     f.gait.write(this.bones, row * COUNT * 8, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
     const coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0];

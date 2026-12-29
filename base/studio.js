@@ -3,7 +3,7 @@
 // of that (drawn.js). It happens between two pictures of the game, at the spot of the eye, and nothing of it is ever on the screen.
 //   const s = new Studio(stage, homes, new Drawn(stage))
 //   s.take({ kind: 'face', k, who: [body] })                 a plate of a head and shoulders, nothing behind it, or null while the eye is in a room of its own
-//   s.take({ …, face })                                      the first of them with a face from a picture: see likeness.js
+//   s.take({ …, face: { k, age, she } })                     the first of them with the small things of a face: see likeness.js
 //   s.take({ kind: 'home', k, who: [body, …], does, room })   at home, at some work: the first of them is who it is of. does: knit, sew, whittle, mend, drink, sup, spin, sitting-idle and so on, as uses.js has it; room: { seed, means, trade, faith, sand, kids … } as household.js knows a home
 // body: what People.look() gives. The same k is the same picture; another k another chair, another window, another moment of the same work.
 import * as THREE from './vendor/three.module.min.js';
@@ -65,14 +65,14 @@ export class Studio {
         this.crowd.show(list, 0.11 + 0.05 * q(92));
       }
       // Nobody holds their head as they were told to: whoever draws sits down where they see the face
-      const h = set.from !== undefined && headOf(this.crowd, list[0].id);
+      const h = set.from !== undefined && headOf(this.crowd, list[0].id, list[0].tall);
       if (h) {
         const to = atan2(h.way[0], h.way[2]) + set.from,
           f = hypot(at[0], at[2]);
         Object.assign(eye, { x: h.x + sin(to) * f, y: h.y + set.up, z: h.z + cos(to) * f, yaw: to + 0.04 * set.side, pitch: atan2(-set.up - 0.07, f) }); // prettier-ignore
       }
       this.crowd.settle();
-      if (face) like = (this.like ??= new Likeness()).on(this.crowd, list[0].id, face, eye);
+      if (face) like = (this.like ??= new Likeness()).on(this.crowd, list[0].id, face, eye, list[0].tall);
       this.pen.open();
       stage.draw(0);
       plate = this.pen.take({ wide, a, far, close, over: like });

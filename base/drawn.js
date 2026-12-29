@@ -2,7 +2,7 @@
 // really there, so whoever sits there is who they are and the bridge has as many posts as it has. Quick enough to look through while one walks about.
 //   const e = new Drawn(stage); e.open(); stage.draw(...); e.show({ hand })          before and after the game draws: the whole screen is the sheet
 //   e.open(); stage.draw(...); const p = e.take({ a: 0.66 })      what is there, as a plate; e.sheet(p, { hand }) draws it on a canvas, by as many hands as one likes
-//   take({ over })         with a face from a picture: see likeness.js
+//   take({ over })         and what a mesh of likeness.js has to say of a face
 //   hand: { k: a number of its own, press, shake, hatch, wash, bare }          whose hand it is, see HAND; everything may be left out
 // In order: `look` puts down, for each point, how light it is, how near, and how much changes there; `soft` does that with the eyes half shut; `plate` finds the lines; `ink` draws. A
 // line is where the distance bends (1 / distance is flat over anything flat, so a wall has none and its corners do), and, more lightly, where the colour does.
@@ -244,7 +244,7 @@ void main(){
     stage.target = null;
     return { px, wide, high };
   }
-  // What a mesh of likeness.js knows better than the picture: how light, how much ink, and how far it counts.
+  // What a mesh of likeness.js draws better than the plate has it: how much ink, and how far it counts.
   #over(mesh, { px, wide, high }, [x, y, cw, ch]) {
     const { stage, w, h } = this,
       { cam, renderer: r } = stage,
@@ -275,10 +275,6 @@ void main(){
           on = at(2) / 255,
           k = (j * wide + i) * 4;
         if (on < 0.01) continue;
-        px[k] = Math.min(
-          255,
-          px[k] * (1 - on) + on * px[k] * Math.min(1.15, 0.05 + (1.9 * at(0)) / 255 / on),
-        );
         px[k + 1] = px[k + 1] * (1 - on) + at(1);
       }
   }

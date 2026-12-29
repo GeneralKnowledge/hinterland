@@ -17,6 +17,7 @@ import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
+import { Memory } from './memory.js';
 import { Bands } from './bands.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
@@ -369,6 +370,12 @@ export class Trade {
   // For jobs.js: somebody sets out, or is done with it.
   out(...o) {
     return this.#send(...o);
+  }
+  // What happened to whom (memory.js), for everybody here who is somebody.
+  get lives() {
+    this.s.lives ??= {};
+    if (this.minds?.s !== this.s.lives) this.minds = new Memory(this.s.lives, () => this.day);
+    return this.minds;
   }
   man(tier, o) {
     return this.#man(tier, o);
@@ -1131,9 +1138,13 @@ export class Trade {
     this.want(c.side, c.by, c.w, c.x, c.z, c.e);
   }
   // e: the number of what they did in the ledger, if it is there.
+  // Whether whoever is playing rules there. Nobody is sent after their own ruler.
+  yours(side) {
+    return !!this.s.sides[side]?.ruler?.you;
+  }
   want(side, by, w, x, z, e) {
     const L = this.s.wanted[side];
-    if (!L) return;
+    if (!L || (by === 'you' && this.yours(side))) return;
     const W = (L[by] ??= { heat: 0, last: [x, z], since: this.day });
     W.heat = Math.min(24, W.heat + w);
     W.last = [x, z];
@@ -2088,6 +2099,7 @@ export class Trade {
   enthrone(id, who) {
     const S = this.s.sides[id];
     S.sour = 0;
+    delete this.s.wanted[id].you;
     const pid = this.courts[id].enthrone(who);
     return (S.ruler = { age: 34, skill: 0.5, ...who, id: pid, since: this.day, you: true });
   }

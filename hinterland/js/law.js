@@ -266,7 +266,8 @@ export class Law {
   takes(o) {
     const { g } = this,
       side = this.#catcher(o);
-    if (!side || this.reigns(side)) return null;
+    if (side && this.reigns(side)) return () => g.life.now.carried?.(o);
+    if (!side) return null;
     const c = this.#home(side);
     if (!c) return null;
     if (this.city(side).out && !this.city(side).known.length)

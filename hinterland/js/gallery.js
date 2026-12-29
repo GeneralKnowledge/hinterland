@@ -4,11 +4,14 @@
 //   gallery.sheet(o, key)     the drawing on paper: a canvas, a promise of one, or null where there is nothing better than base/sitters.js; key: who drew it
 //   gallery.lines(o, key)     of a place, a beast or a map: roughly the same in lines, at once, until the sheet has come; otherwise null
 //   gallery.wants(l)          has made ready, one by one, what hangs in a house near by; update() hangs it up once somebody has the door open
+//   what is painted in oil or woven (o.kind 'state', 'woven') comes in colours, larger, and covers what it is laid over
 // o: as artists.js keeps it: { kind, k, f, b: the body of whoever it is of, room, view: one of drawings/, m: a map (papermaps.js) }
 import { Studio } from 'base/studio.js';
 import { Drawn } from 'base/drawn.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { frameOf } from 'base/homely.js';
+import { paintingOf, tapestryOf } from 'base/regal.js';
+import { weave } from 'base/tapestry.js';
 import { unpack, ink } from 'base/pen.js';
 import { hash } from 'base/random.js';
 import { paper } from 'base/scrawl.js';
@@ -17,6 +20,7 @@ import { VIEWS, BEASTS } from './views.js';
 const { floor, max, min } = Math,
   KEPT = 14, // sheets
   WIDE = 512, // points across, on a wall
+  GREAT = 820, // of a painting as tall as whoever is on it
   HUNG = 26, // of those
   num = key => [...String(key)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 999983, 7),
   // what they are at, as base/uses.js has it
@@ -77,10 +81,27 @@ export class Gallery {
     if (map.size > most) map.delete(map.keys().next().value);
     return v;
   }
+  // Whoever has themselves painted, in state; or what the weavers made. wide: how many points across, about.
+  #great(o, key, wide) {
+    if (o.kind === 'woven') return this.#woven(o, wide);
+    if (!this.g.stage?.renderer || this.g.stage.deep) return null;
+    const p = this.#tools.studio.take({ kind: 'state', k: o.k, who: o.bs, room: o.room, wide });
+    this.pen.close();
+    const age = o.day ? min(1, (this.g.date() - o.day) / 3000) : 0.7;
+    return p && this.pen.paint(p, { wide, k: 1 + (num(key) % 89), old: 0.2 + 0.6 * age });
+  }
+  async #woven(o, wide) {
+    const l = await Promise.all((o.beasts ?? []).filter(b => this.look()?.[b]).map(b => this.#plates(b)));
+    return weave({ k: o.k, a: 0.78, wide, beasts: l, sand: o.sand });
+  }
   sheet(o, key) {
     const id = this.#id(o, key),
       had = this.sheets.get(id);
     if (had) return had;
+    if (o.bs || o.beasts) {
+      const c = this.#great(o, key, 1100);
+      return c && this.#keep(this.sheets, id, c, KEPT);
+    }
     if (o.m) return this.#keep(this.sheets, id, paper(this.g.papermaps.drawn(o.m), 1000, undefined, o.k), KEPT); // prettier-ignore
     if (o.view) return this.#keep(this.sheets, id, this.#fetched(o, key), KEPT);
     const p = this.#plate(o, 820);
@@ -88,14 +109,16 @@ export class Gallery {
   }
   // Out of drawings/: the four parts of the picture are put together again, bottom row first. Beasts face either way.
   async #fetched(o, key, how = { wide: 1000, hand: handOf(key) }) {
+    return this.#tools.pen.sheet(await this.#plates(o.view, this.turned(o)), how);
+  }
+  async #plates(name, turned) {
     const im = new Image();
-    im.src = new URL('../drawings/', import.meta.url) + o.view + '.webp';
+    im.src = new URL('../drawings/', import.meta.url) + name + '.webp';
     await im.decode();
     const [w, h] = [im.width / 2, im.height / 2],
       c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }),
       q = c.getContext('2d', { willReadFrequently: true }),
-      px = new Uint8Array(w * h * 4),
-      turned = this.turned(o);
+      px = new Uint8Array(w * h * 4);
     q.drawImage(im, 0, 0);
     const { data } = q.getImageData(0, 0, im.width, im.height);
     for (let y = 0; y < h; y++)
@@ -103,7 +126,7 @@ export class Gallery {
         const i = 4 * ((h - 1 - y) * w + (turned ? w - 1 - x : x));
         for (let n = 0; n < 4; n++) px[i + n] = data[4 * ((y + (n >> 1) * h) * 2 * w + x + (n & 1) * w)];
       }
-    return this.#tools.pen.sheet({ px, wide: w, high: h }, how);
+    return { px, wide: w, high: h };
   }
   turned = o => o.view in BEASTS && hash(o.k, 3, 3022) < 0.5;
   // The same view on a wall: whoever is quick leaves lines out, whoever is heavy leans on them.
@@ -147,6 +170,7 @@ export class Gallery {
     if (!this.todo.length || this.g.stage.deep || (this.rest = (this.rest ?? 0) + 1) % 8) return;
     const { id, e } = this.todo.shift(),
       c = this.#small(e);
+    if (!c) return;
     this.#keep(this.small, id, c.then ? null : c, HUNG);
     c.then?.(v => this.small.set(id, v)).catch(() => {});
   }
@@ -161,6 +185,7 @@ export class Gallery {
       const pic = this.g.journal.picture(mine);
       return pic?.then ? pic.then(q => (q ? this.#white(q) : plain(mine.d))) : pic ? this.#white(pic) : plain(this.g.journal.sheet(mine)); // prettier-ignore
     }
+    if (o.bs || o.beasts) return this.#great(o, key, GREAT) ?? null;
     if (o.m) return this.#white(paper(this.g.papermaps.drawn(o.m), 900, undefined, o.k));
     if (o.view) return this.#fetched(o, key, wide).then(c => this.#white(c));
     const p = this.#plate(o, 620);
@@ -203,7 +228,7 @@ export class Gallery {
     this.up ??= { now, l: [], done: new Set() };
     for (const part of now.parts)
       for (const p of part.solids ? part.plan.items : []) {
-        if (p.kind !== 'picture' || this.up.done.has(p)) continue;
+        if (!['picture', 'painting', 'tapestry'].includes(p.kind) || this.up.done.has(p)) continue;
         const id = this.#name(shown[p.n]),
           c = this.small.get(id);
         if (!c) {
@@ -224,7 +249,16 @@ export class Gallery {
 }
 // at: where homely.js puts the paper, in the frame of the thing itself
 function film(c, p, rich) {
-  const { W, H, y1, lean } = frameOf(p.k, c.height / c.width, rich),
+  // a drawing is held by a peg, and never quite straight; a painting stands out from the wall by the depth of its frame
+  const big = p.kind !== 'picture',
+    {
+      W,
+      H,
+      y1,
+      lean = 0,
+    } = big
+      ? (p.kind === 'painting' ? paintingOf : tapestryOf)(p.k, p.a, p.room)
+      : frameOf(p.k, c.height / c.width, rich),
     [s, k] = [Math.sin(lean), Math.cos(lean)],
     [sy, cy] = [Math.sin(p.yaw), Math.cos(p.yaw)],
     // seen from the room, left is where x is greater
@@ -233,7 +267,7 @@ function film(c, p, rich) {
         v = b * H,
         x = u * k - v * s,
         y = y1 + u * s + v * k,
-        z = -0.0105;
+        z = big ? -0.054 : -0.0105;
       return [p.x + x * cy + z * sy, (p.y ?? 0) + y, p.z - x * sy + z * cy];
     }), // prettier-ignore
     g = new THREE.BufferGeometry(),

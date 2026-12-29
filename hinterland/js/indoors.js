@@ -15,6 +15,7 @@ import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
 import { roomOf, aloft } from './raise.js';
 import { palace } from './palace.js';
+import { near } from './artists.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
@@ -63,13 +64,17 @@ export function indoors(g) {
       return { season: s, ...o, lit };
     },
     // what those who draw have hung up there (artists.js)
-    drawn = (id, who, f) => {
-      const w = g.artists?.wall(id, () => {
-        const o = f();
-        return { ...o, at: { means: who.means, trade: who.trade, ...o.at } };
-      });
+    drawn = (id, who, f, grand) => {
+      const w = g.artists?.wall(
+        id,
+        () => {
+          const o = f();
+          return { ...o, at: { means: who.means, trade: who.trade, ...o.at } };
+        },
+        grand,
+      );
       return w?.shown.length
-        ? Object.assign(who, { shown: w.shown, pictures: w.pictures, drawn: w.sign })
+        ? Object.assign(who, { shown: w.shown, pictures: w.pictures, grand: w.grand, drawn: w.sign })
         : who;
     },
     tell = (id, who) =>
@@ -94,6 +99,14 @@ export function indoors(g) {
   };
 
   // ---------------------------------------------------------------- the cities
+  // How much is made of it, in this court's own colours: by whoever rules, and what they think of themselves (base/fashion.js).
+  const state = c => {
+    const court = c.trade?.court(c.side),
+      R = court?.ruler;
+    if (!R) return { pomp: 0.5 };
+    const W = court.fashion.set(R);
+    return { pomp: 0.5 + 0.5 * (court.fashion.s.pomp ?? 0.3), dyes: [...near([W.colour, W.hue]), 0, 13].filter((d, i, l) => l.indexOf(d) === i) }; // prettier-ignore
+  };
   const castles = {},
     cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
   within.from.push((x, z, r) => {
@@ -121,7 +134,7 @@ export function indoors(g) {
             ),
           ),
         );
-        add(l, { id: `${c.name}:throne`, d: { x: c.at.x + p.x, y: c.at.y + p.y + seat.floor, z: c.at.z + p.z, yaw: p.yaw }, room: seat.room, thick: seat.thick, hollow: seat.hollow, wall: STONE, proud: 0.75, homes: c.homes, who: now({ seed: q(1), sand, faith: cityFaith(c), years: 60, short: 0, sign: sand ? 4 : 6, trade: 'landlord', means: 1, heads: 5, kids: 2, babes: 0, women: 1, old: 0 }) }); // prettier-ignore
+        add(l, { id: `${c.name}:throne`, d: { x: c.at.x + p.x, y: c.at.y + p.y + seat.floor, z: c.at.z + p.z, yaw: p.yaw }, room: seat.room, thick: seat.thick, hollow: seat.hollow, wall: STONE, proud: 0.75, homes: c.homes, who: drawn(`${c.name}:throne`, now({ ...state(c), seed: q(1), sand, faith: cityFaith(c), years: 60, short: 0, sign: sand ? 4 : 6, trade: 'landlord', means: 1, heads: 5, kids: 2, babes: 0, women: 1, old: 0 }), () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), () => g.artists.reigning(c)) }); // prettier-ignore
       }
       for (const d of c.doors) {
         if (abs(d.x - X) > r + 2 || abs(d.z - Z) > r + 2) continue;
@@ -149,8 +162,9 @@ export function indoors(g) {
             { trade: known.trade },
           );
           who.means = min(1, { seat: 0.85, key: 0.5, tenant: 0.32, hand: 0.2 }[S.rank(known)] + 0.05 * own); // prettier-ignore
+          who.pomp = max(0, 1.4 * (who.means - 0.62));
           who.short = known.coin < 4 ? 0.6 : 0;
-          drawn(id, who, () => ({ kin: g.artists.street(c, known), at: { x: c.at.x, z: c.at.z, place: c.name, city: true } })); // prettier-ignore
+          drawn(id, who, () => ({ kin: g.artists.street(c, known), at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (o => g.artists.wealthy(o.kin, { home: id, means: who.means, sand }))); // prettier-ignore
         } else {
           const grand = d.means > 0.85,
             n = 1 + floor(4.5 * q(3)),
@@ -178,7 +192,10 @@ export function indoors(g) {
         who.years = min(who.years, max(0.5, (Q.fabric.s.year ?? 40) - h.since));
         if (known) lived(who, S.past(d.i));
         // of those whom nobody knows by name there hangs what anybody may buy
-        else drawn(id, who, () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }));
+        else {
+          who.pomp = max(0, 1.4 * (who.means - 0.62));
+          drawn(id, who, () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (() => g.artists.wealthy([], { home: id, means: who.means, sand }))); // prettier-ignore
+        }
         const top = up ? aloft(h, Q.fabric.top(h)) : null,
           own = top?.house ?? h,
           y = Q.level(h),

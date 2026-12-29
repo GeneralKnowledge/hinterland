@@ -63,6 +63,8 @@ export class Shell {
 <p id="report"></p></section>`,
     );
     $('title').querySelector('h1').textContent = title;
+    $('still')?.querySelector('h1')?.remove(); // the title says it from here on
+    if ($('still')) $('fade').style.opacity = 0;
     $('title').querySelector('p').textContent = line;
     if (test) {
       const b = $('test'),
@@ -270,7 +272,9 @@ export class Shell {
         b.onclick = () => s.open();
         if (page === 'title') this.doors.push(b);
         b.disabled = page === 'title'; // until the game is there
-        $(page).querySelector('.row').append(b, s.button());
+        const q = s.button();
+        b.dataset.free = q.dataset.free = 1; // these need no world
+        $(page).querySelector('.row').append(b, q);
       }
     }
     if (aside) {
@@ -322,7 +326,9 @@ export class Shell {
     if (this.unkept && this.unkept !== was && this.playing) this.hint(p.textContent, 12);
   }
   // told: a line under Keep going, about the game that is kept.
-  open({ saved, told, go, home, onGo, onAgain, onHome }) {
+  // world: the title is up before there is a world. A function that makes it and gives a promise; whatever is touched that needs one waits for it, and says so.
+  // now: false if the big button needs no world, for something is chosen first. touched: called at once, while the finger still counts for the browser.
+  open({ saved, told, go, home, onGo, onAgain, onHome, world, now = true, touched }) {
     // the title is up and the world is ready behind it
     this.ready = true;
     this.settings?.begin();
@@ -354,6 +360,35 @@ export class Shell {
     $('home').onclick = () => {
       if (onHome() !== false) this.play();
     }; // any of the three that returns false has gone somewhere of its own, such as the title or a page to choose from
+    if (world) this.#waits(world, now ? [] : [g], touched);
+  }
+  // Every button of the title that is not one of `free` waits until the world is there, and then does what it does.
+  #waits(world, free, touched) {
+    const page = $('title');
+    let there = false,
+      waiting = false;
+    const f = async e => {
+      const b = e.target.closest?.('button');
+      if (!b || free.includes(b) || b.dataset.free) return;
+      if (there) return void page.removeEventListener('click', f, true);
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (waiting) return;
+      waiting = true;
+      touched?.();
+      const words = [...b.childNodes];
+      b.textContent = 'One moment';
+      try {
+        await world();
+      } finally {
+        there = true;
+        waiting = false;
+        b.replaceChildren(...words);
+      }
+      this.live();
+      b.click();
+    };
+    page.addEventListener('click', f, true);
   }
   // The extras on a page of their own.
   #apart(words) {
@@ -388,10 +423,18 @@ export class Shell {
   play() {
     this.#shut();
     $('title').hidden = $('menu').hidden = true;
+    this.live();
     this.playing = true;
     document.body.classList.add('play');
     this.hands.start();
     this.onPlay?.();
+  }
+  // The picture from before the game goes, and the game is seen.
+  live() {
+    const s = $('still');
+    if (!s) return;
+    s.id = '';
+    s.remove();
   }
   pause() {
     if (!this.playing || this.busy) return; // busy: a test is playing and must not be stopped by the page being left for a moment

@@ -315,6 +315,9 @@ and heavy or has grown by a quarter against the game's `weights.json`; `--save` 
 
 Tools (most need Playwright): `tools/check.mjs` and `tools/release.mjs` as above; `tools/shot.mjs` takes stills of any game;
 `tools/pack.mjs game out-folder` puts a game and the parts of the base it uses in one folder that can be shared.
+`tools/home.mjs game out-folder` does the same for an address of one's own: on a phone's home screen it keeps all files there and opens without fetching them again.
+
+The title need not wait for a world: `shell.open({ world, now, touched })` puts it up over a still picture (`<div id="still">` in the page), and what needs a world waits for it.
 
 Before and after any change to how things are drawn: `tools/look.mjs game out` pictures every scene, `tools/ab.mjs game old-root new-root` compares
 the cost of a frame old against new, turn by turn, and `tools/bench.mjs game` times every scene. The cloud has no graphics card, so only

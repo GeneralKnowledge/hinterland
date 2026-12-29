@@ -40,6 +40,21 @@ canvas {
   transition: opacity 2.4s;
   pointer-events: none;
 }
+/* A picture that is there before the game is: <div id="still"><img><h1></h1></div> in the page itself. The title comes up over it. */
+#still,
+#still img {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.8s;
+}
+#still h1 {
+  position: absolute;
+  left: clamp(20px, 6vmin, 64px);
+  bottom: calc(clamp(20px, 6vmin, 64px) + 130px);
+}
 #title,
 #menu {
   position: fixed;

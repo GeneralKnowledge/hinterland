@@ -6,6 +6,7 @@
 //         place of a fire in a wall that was built with the house; door: { x, z, wide }, a point on the outline; windows: [{ x, z, wide, sill }]; posts: [[x, z, r]] }
 // who   { seed, trade, means 0..1, heads, kids, babes, old, faith (a key of SHRINE in homely.js, or null), sand: a dry warm country, years: how long they
 //         have lived here, season 0 spring … 3 winter, lit: a fire and lights burn, short 0..1: how hungry they are, lost: how many they buried, dyes,
+//         before: { kids, trade } those who lived here before them, if anybody remembers: their children's heights beside the door, a tool nobody has fetched,
 //         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
 // A room of a larger house (chambers.js) also has use: one of USES below, ways: further doorways to keep free, and thin: which of its walls are between rooms.
 // plan  { items, spots: where people cook, sit, sleep and work, route(from, to): the way there on foot, start: just inside the door, lamps: [[x, y, z, strength]…], room, who }
@@ -317,7 +318,11 @@ const PIECES = {
     },
   },
   kegs: { w: 1.0, d: 0.5, draw: (b, k, h) => { for (let i = 0; i < 2; i++) cask(put(b, -0.24 + 0.48 * i, 0, 0.02 * i), (k + 0.31 * i) % 1, { holds: h.means > 0.5 && (k * 5) % 1 < 0.6 ? 'spirit' : 'oil' }); } }, // prettier-ignore
-  casks: { w: 1.4, d: 0.95, draw: (b, k, h) => F.casks(b, 2, k, 1, h.means > 0.6 && k < 0.6 ? 'wine' : h.sand ? 'oil' : 'beer') },
+  casks: {
+    w: 1.4,
+    d: 0.95,
+    draw: (b, k, h) => F.casks(b, 2, k, 1, h.means > 0.6 && k < 0.6 ? 'wine' : h.sand ? 'oil' : 'beer'),
+  },
   anvil: { w: 0.6, d: 0.6, free: true, draw: (b, k) => F.anvil(b, k) },
   millstones: {
     w: 2.1,
@@ -1146,6 +1151,10 @@ export function arrange(room, facts = {}) {
     ...(!whole || W.lean?.includes('broom') || q(53) > 0.8 ? [] : ['broom']),
     ...(use.lean ?? []),
   ].slice(0, 4);
+  // one thing of the trade that was done here before: nobody has come for it, and nobody has thrown it out
+  const was = whole && who.before?.trade !== who.trade ? WORK[who.before?.trade] : null;
+  const up = was?.hang && !W.hang?.includes(was.hang[0]) && hang(was.hang[0], q(59), p => 0.3 * away(p));
+  if (!up && was?.lean && lean.length < 4) lean.push(was.lean[0]);
   if (lean.length) stand('rakes', q(54), p => -0.4 * away(p) + (p.end < 0.1 ? 1 : 0), { with: lean });
   // ---------------------------------------------------------------- on the walls
   for (const [i, kind] of (W.hang ?? []).entries()) hang(kind, q(60, i), p => -0.3 * away(p));
@@ -1277,9 +1286,10 @@ export function arrange(room, facts = {}) {
     if (t < 0.15 || t > D.L - 0.15 || solid.some(o => touch(o, p))) continue;
     items.push({ ...p, kind: 'shoes', k: q(95, i), s: i < big ? 1 : 0.65 });
   }
-  if (who.kids && who.years > 2 && does('shoes')) {
+  const cut = who.kids && who.years > 2 ? who.kids : (who.before?.kids ?? 0); // nobody planes them off, whoever's they were
+  if (cut && does('shoes')) {
     const t = near.t - side * (wide / 2 + 0.16);
-    if (t > 0.05 && t < D.L - 0.05) items.push({ kind: 'heights', x: D.x + D.ux * t, z: D.z + D.uz * t, yaw: atan2(D.ox, D.oz), k: q(96) }); // prettier-ignore
+    if (t > 0.05 && t < D.L - 0.05) items.push({ kind: 'heights', x: D.x + D.ux * t, z: D.z + D.uz * t, yaw: atan2(D.ox, D.oz), k: q(96), n: cut }); // prettier-ignore
   }
   // ---------------------------------------------------------------- on what stands about: a chest has a top, and tops fill up
   for (const p of [...solid]) {
@@ -1329,7 +1339,7 @@ const SMALL = {
   shoes: (b, p, h) => M.shoes(b, p.k, p.s, h.neat),
   curtain: (b, p, h) => M.curtain(b, p.k, p.W, p.H, dye(h, 1)),
   flowers: (b, p) => M.flowers(b, p.k),
-  heights: (b, p, h) => M.heights(b, p.k, h.kids),
+  heights: (b, p, h) => M.heights(b, p.k, p.n ?? h.kids),
   folded: (b, p) => M.folded(b, p.k, 1 + floor(p.k * 4)),
   treasure: (b, p) => M.treasure(b, p.k),
   candle: (b, p) => F.candle(b, p.k),

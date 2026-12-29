@@ -493,7 +493,7 @@ export class Watch {
       { stage, one } = g;
     one.mesh.visible = stage.bodySeen = false;
     stage.U.uMan.value.w = 0;
-    g.draw(full);
+    (this.film ?? g).draw(full);
   }
   // How far a line from the head of whoever it is goes, at this angle, before something is in the way: 0 to 1.
   #free(p, a, rise, d, near) {

@@ -114,6 +114,16 @@ The young are grey until winter*. Nobody can hunt either yet.
 
 While they are small, up to three cygnets at a time climb on to a parent's back and ride there, in life to sleep and when passing other swans; here for half a minute to a minute and a half*, and all night*.
 
+## Those that travel
+
+Cranes and geese go over the land towards the south in autumn and come back when winter ends, in lines, by day. In life cranes leave from August to October, and are on the way back from February on; here most of them
+pass from the middle of October to early November, and in late February and March*, a line or two of each kind a day at most*, and on the same roads every year*. They fly in a V because each finds the air lifted where the wingtip of the one before
+has pushed it up, and beats in time with that. Here nobody is told to make a V: each goes by the one before it, and whoever leads falls back to the end after a minute or so*, in life far less often. They fly 45 to 150 m up*, lower than
+most in life, so that they can be seen, and call to each other. They do not come down to rest yet.
+
+Swallows come early in April and go in the last days of September. They hunt low over the lake, over meres and marsh pools and round the villages. After midsummer, when the young ones fly, there are more. Their nests in
+barns are not built yet.
+
 ## Under the lake
 
 Where the water is some half a metre to four metres deep, weed stands in drifts on the bed*: pondweed with leaves that clasp the stem, few of them low down where it is dark, and long ribbons. It is highest late in
@@ -208,6 +218,7 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
 - Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
 - Meetings: [ravens and wolves](https://www.washington.edu/news/2026/03/12/instead-of-tracking-wolves-to-prey-ravens-remember-and-revisit-common-kill-sites) · [roe deer and wild boar](https://stud.epsilon.slu.se/19591/)
+- Travellers: [cranes](https://en.wikipedia.org/wiki/Common_crane) · [how a V works](https://www.nature.com/articles/nature12939) · [swallows](https://bto.org/understanding-birds/birdfacts/swallow)
 - Under water: [weed that reaches the surface](https://pmc.ncbi.nlm.nih.gov/articles/PMC10907357) · [where small fish are by day](https://lup.lub.lu.se/record/941600)
 - Weather: [deer](https://thedeerinitiative.co.uk/wp-content/uploads/2024/07/deer-behaviour.pdf) · [goats](https://stir.ac.uk/research/hub/publication/642895) · [swans and ice](https://theswansanctuary.org.uk/cause/swan-stuck-in-the-ice/) · [beavers in winter](https://www.nps.gov/gaar/learn/nature/beaver-natures-engineer.htm) · [water over beaver dams](https://pubs.aina.ucalgary.ca/arctic/Arctic43-3-223.pdf)
 - Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)

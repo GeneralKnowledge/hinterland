@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './hooks.mjs';
+const { PerspectiveCamera } = await import('base/vendor/three.module.min.js');
 const { sample, water } = await import('hinterland/js/map.js');
 const { Flow, open, round } = await import('hinterland/js/watch/flow.js');
 globalThis.innerWidth = 1600;
@@ -119,4 +120,40 @@ test('the camera goes under water only where a stop says so, and never into the 
     }
     assert.ok(dives ? least < -1 : least > 0.2, `${dives}: ${least}`);
   }
+});
+
+test('the lens is sharp where the camera looks, soft behind it only when long, and draws out nothing while it stays', () => {
+  const g = world(3),
+    p = { x: 92, z: 2350 },
+    y = Math.max(sample(p.x, p.z), water(p.x, p.z)),
+    shot = (d, wide, secs) => ({ secs, wide, eye: () => ({ x: p.x + d, y: y + 3, z: p.z }), look: () => ({ ...p, y: y + 3 }) }); // prettier-ignore
+  g.stage.renderer = {};
+  g.stage.cam = new PerspectiveCamera(50, 16 / 9, 0.2, 26000);
+  g.stage.cam.fov = 50;
+  // what it would draw on
+  let drawn = 0;
+  g.draw = () => drawn++;
+  const open = Flow.prototype.draw;
+  Flow.prototype.draw = function (full) {
+    this.g.draw(full);
+  };
+  const f = new Flow(g, {}, [
+    { place: () => p, day: 27, T: 0.2, shots: [shot(40, 55, 10), shot(12, 24, 14)] },
+  ]);
+  Flow.prototype.draw = open;
+  const run = secs => {
+    for (let t = 0; t < secs; t += 0.05) f.step(0.05);
+    const { focus, stop, shutter } = f.lens.now;
+    return { focus, stop, shutter };
+  };
+  const wide = run(8),
+    long = run(14);
+  assert.ok(drawn > 0);
+  assert.ok(Math.abs(wide.focus - 40) < 1, `${wide.focus}`);
+  assert.ok(Math.abs(long.focus - 12) < 0.5, `${long.focus}`);
+  assert.ok(wide.stop > 15, `${wide.stop}: all sharp`);
+  assert.ok(long.stop > 0 && long.stop < 5, `${long.stop}`);
+  assert.equal(wide.shutter + long.shutter, 0);
+  f.end();
+  assert.equal(g.stage.target, null);
 });

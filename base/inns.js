@@ -28,7 +28,7 @@ const ENOUGH = 0.6, // so many a day can keep a house going
   WHY = ['fine', 'cart', 'river', 'winter', 'army', 'born'],
   tidy = v => Math.round(v * 100) / 100,
   round = o => {
-    for (const k in o) if (typeof o[k] === 'number') o[k] = tidy(o[k]);
+    for (const k in o) if (k !== 'coin' && typeof o[k] === 'number') o[k] = tidy(o[k]);
   };
 
 export class Inn {
@@ -41,6 +41,10 @@ export class Inn {
   get name() {
     return this.at.name;
   }
+  // The nearest place: those who come of an evening have their coin from there, and what the house needs is bought there (purses.js).
+  get purse() {
+    return (this.town ??= this.trade.nearNode(this.at, q => q.kind !== 'farm').id);
+  }
   // How much of a crowd there is in the evenings: drovers, pedlars and whoever else is on foot come where the carts come.
   get comes() {
     return Math.min(1, 0.32 * this.w.seen);
@@ -48,9 +52,11 @@ export class Inn {
   get open() {
     return this.w.since !== null && this.w.shut === null;
   }
-  take(n, of) {
+  // from: the place whose people pay it; without one somebody has already handed it over
+  take(n, of, from) {
     const { w } = this;
-    w.store.coin += n;
+    if (from) n = this.trade.purses.gives(from, w.store, n);
+    else w.store.coin += n;
     w.took[of] = (w.took[of] ?? 0) + n;
   }
   // ---- beds. A new night is counted from a while after sunrise: whoever pays in the morning pays for the evening.
@@ -82,7 +88,9 @@ export class Inn {
       late = h > LATE,
       r = () => trade.r('inns'),
       men = trade.alive(p).length,
-      cart = p.kind === 'cart';
+      cart = p.kind === 'cart',
+      from = p.from ?? this.purse, // whoever sent them pays for the road
+      { purses } = trade;
     if (p.kind === 'host') {
       // an army is not asked to pay
       S.food = Math.max(0, S.food - 0.05 * men);
@@ -94,20 +102,20 @@ export class Inn {
     p.wait = late ? Math.ceil((1.01 - h) * STEPS) : 2;
     // what they eat, drink and sleep on
     for (let i = 0; i < men; i++) {
-      this.take(this.tavern.draw(late ? 1 + (r() < 0.5) : 1), 'drink');
+      this.take(this.tavern.draw(late ? 1 + (r() < 0.5) : 1), 'drink', from);
       if ((late || r() < 0.4) && S.food > 0.1) {
         S.food -= 0.08;
-        this.take(1.5, 'food');
+        this.take(1.5, 'food', from);
       }
       if (!late) continue;
       const kind = !cart || i ? 'barn' : r() < 0.3 ? 'fine' : 'bed',
         got = [kind, 'bed', 'barn', 'shed'].find(k => BEDS[k].coin <= BEDS[kind].coin && this.bed(k));
-      if (got) this.take(cart ? BEDS[got].coin : 1, 'beds'); // guards sleep at the city's price
+      if (got) this.take(cart ? BEDS[got].coin : 1, 'beds', from); // guards sleep at the city's price
     }
     if (!cart) return;
     if (S.hay > 0.5 && (late || r() < 0.4)) {
       S.hay -= late ? 0.5 : 0.2;
-      this.take(late ? 1.5 : 0.5, 'stable');
+      this.take(late ? 1.5 : 0.5, 'stable', from);
     }
     // and what she buys off the cart, for less than it would fetch in town, but at once
     const has = p.load.food ?? 0,
@@ -117,11 +125,11 @@ export class Inn {
     if (n < 0.1) {
       if (S.grain < 0.8 && S.coin > 25) {
         S.grain += 1.6;
-        S.coin -= 6;
+        purses.gives(this.purse, S, -6);
       }
       if (S.food < 0.6 && S.coin > 25) {
         S.food += 1.2;
-        S.coin -= 5;
+        purses.gives(this.purse, S, -5);
       }
       return;
     }
@@ -129,7 +137,7 @@ export class Inn {
     p.load.food -= n;
     S.grain += g;
     S.food += n - g;
-    S.coin -= n * 0.8;
+    purses.gives(from, S, -n * 0.8);
   }
   dawn(season) {
     const { trade, w } = this,
@@ -152,7 +160,7 @@ export class Inn {
     // everybody's wages, and nails, candles and straw
     const costs = 1.4 * w.guards.length + 1.6 * w.help + 1.8;
     if (S.coin >= costs) {
-      S.coin -= costs;
+      trade.purses.gives(this.purse, S, -costs);
       w.lean = Math.max(0, w.lean - 2);
       w.kept = Math.min(1, w.kept + 0.01);
       if (w.help < 2 && S.coin > 30 && r() < 0.15) w.help++;
@@ -160,10 +168,10 @@ export class Inn {
       // The help goes first. Nobody has ever seen one of the guards ask for money.
       w.lean++;
       w.kept = Math.max(0, w.kept - 0.02);
-      S.coin = Math.max(0, S.coin - 1);
+      trade.purses.gives(this.purse, S, -1);
       if (w.lean > 6 && w.help > 0 && r() < 0.2) w.help--;
     }
-    if (S.coin > 160) S.coin -= 0.2 * (S.coin - 160); // a sister in the city has the rest
+    if (S.coin > 90) trade.purses.gives(this.purse, S, -0.2 * (S.coin - 90)); // a sister in the city has the rest
     for (const k in w.took) w.took[k] *= 0.93;
     this.tavern.dawn();
     // years
@@ -198,6 +206,7 @@ export class Inn {
     const { trade, w } = this;
     w.shut = day;
     w.brew = [];
+    for (const o of [w.store, ...this.tavern.s.folk]) trade.purses.gives(this.purse, o, -o.coin);
     trade.note('inn shut', this.at, { who: w.host.name, what: this.name, w: 1 });
   }
 }
@@ -230,13 +239,14 @@ export class Inns {
       help: 2,
       host: { name: name(), age: 54 + Math.floor(12 * r()), since: day - ago },
       guards: Array.from({ length: GUARDS }, (_, i) => ({ name: name(), since: day - Math.floor(ago * (1 - 0.3 * i)), why: WHY[Math.floor(r() * WHY.length)] })), // prettier-ignore
-      store: { casks: 2, beer: 20, grain: 3, wood: 2, food: 1.6, hay: 8, coin: 60 },
+      store: { casks: 2, beer: 20, grain: 3, wood: 2, food: 1.6, hay: 8, coin: 0 },
       brew: [day + 2],
       beds: null,
       took: {},
       inn: undefined,
     });
     e.inn = new Inn(trade, e.at, w);
+    trade.purses.gives(e.inn.purse, w.store, 60);
     if (!ago) trade.note('inn opened', e.at, { who: w.host.name, what: e.at.name, w: 1 });
   }
   // For whoever is on the road and wants a bed: every house that is open, { id, name, x, z, door: [x, z], free(kind), bed(kind, purse) }.

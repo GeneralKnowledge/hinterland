@@ -208,7 +208,8 @@ export class GateFolk {
     purses.put(this.id, paid);
     if (paid < costs * 0.8) this.#short(h);
     else h.thin = Math.max(0, h.thin - 1);
-    const kept = Math.floor(h.coin * 100) / 100; // nothing is made by rounding
+    const more = Math.max(0, h.coin - 12) * 0.05, // a pot, a blanket, a cup of beer
+      kept = Math.floor((h.coin - more) * 100) / 100; // nothing is made by rounding
     purses.put(this.id, h.coin - kept);
     h.coin = kept;
     if (h.thin > 7) return this.#enough(h);

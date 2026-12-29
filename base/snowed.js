@@ -146,7 +146,7 @@ export class Snowed {
           far,
           from,
           due: this.day + (far * (1 + s.deep) * (1 + 0.12 * k)) / PACE,
-          coin: driver ? 8 + floor(9 * this.r()) : 2 + floor(5 * this.r()),
+          coin: trade.purses.take(p.from ?? inn.purse, driver ? 8 + floor(9 * this.r()) : 2 + floor(5 * this.r())),
         });
         if (known) this.#before(p.from, m.n);
       });
@@ -477,6 +477,7 @@ export class Snowed {
       if (g.id.startsWith('man:')) lives.forget(g.id);
       const p = g.party && trade.party(g.party);
       if (p) p.wait = 1;
+      if (g.i >= REGULARS && g.coin > 0) trade.purses.put(g.node ?? inn.purse, g.coin); // they take home what they have left
     }
     // what is owed to the regulars' own book stays there: purses, grudges, beatings
     if (inn.tavern.s.night) inn.tavern.s.night.fight = null;

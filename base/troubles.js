@@ -380,7 +380,7 @@ export class Troubles {
       return this.end(t, 'given');
     }
     const p = this.who(t);
-    if (p) p.coin += 4 * t.n;
+    if (p) this.trade.purses.gives(t.node, p, 4 * t.n);
     b.ways.guests = clamp(b.ways.guests - 0.15, -1, 1);
     this.#note(t, 'hides stolen', { by: t.node, to: b.id, n: t.n });
     this.end(t, 'sold');

@@ -3,7 +3,7 @@
 // A cart that has sold takes the pay home in p.coin, and whoever robs it has that too, not only the goods. A game that knows its people pays them out of the
 // purse of the place they sell in (take), and what they spend goes back into one (put). So a town nobody buys from has nothing left to buy with.
 export const WORTH = { food: 1, wood: 1, iron: 1.5, wares: 3 }; // in coin, of what a cart carries
-const HEAD = { farm: 3, town: 5, city: 3 }, // how much there is for each of them at the start
+const HEAD = { farm: 3, town: 8, city: 5 }, // how much there is for each of them at the start
   DUES = 0.035, // of what a town has, a day, to whoever rules it, and more to somebody greedy; it goes with the next cart to the city
   OUT = { farm: 0.05, city: 0.01 }, // of what a place has, a day, spent in the town its food goes to, or in all the towns that bring something to the city
   STOLEN = 0.1; // of what a gang has, a day: spent in the nearest town, on whoever asks no questions
@@ -34,6 +34,13 @@ export class Purses {
     const had = this.take(from, n);
     this.put(to, had);
     return had;
+  }
+  // Out of the purse of a place into somebody's own, o: { coin }, or with n below 0 the other way: what they live on goes to those who live round them.
+  gives(id, o, n) {
+    const had = n < 0 ? -Math.min(-n, Math.max(0, o.coin)) : this.take(id, n);
+    o.coin += had;
+    if (had < 0) this.put(id, -had);
+    return Math.abs(had);
   }
   // How well off a place is: coin for each of them, where 1 is what they had when the world began.
   ease(n) {
@@ -94,7 +101,18 @@ export class Purses {
   // Everything there is, wherever it is: for tests. What the people of a game have at home it does not know.
   get all() {
     const { s } = this.trade,
-      sum = l => l.reduce((n, o) => n + (o.coin ?? 0), 0);
-    return sum(Object.values(s.nodes)) + sum(s.parties) + sum(s.gangs) + sum(Object.values(s.nodes).flatMap(N => N.edge?.homes ?? [])) + sum(s.pedlars?.list ?? []); // prettier-ignore
+      sum = l => l.reduce((n, o) => n + (o?.coin ?? 0), 0);
+    let n = sum(Object.values(s.nodes)) + sum(s.parties) + sum(s.gangs) + sum(s.pedlars?.list ?? []) + sum(s.road ?? []);
+    for (const N of Object.values(s.nodes)) {
+      const { tavern, smithy, stable } = N.works?.store ?? {};
+      n += sum(N.edge?.homes ?? []) + sum([tavern, smithy, stable]) + sum(N.works?.inn?.folk ?? []);
+    }
+    for (const id in this.trade.courts) {
+      const { c } = this.trade.courts[id];
+      n += c.chest + sum(Object.values(c.houses));
+    }
+    for (const { inn } of this.trade.inns?.all.values() ?? []) if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
+    const { folk = {}, sheds = [] } = s.needs ?? {};
+    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => Object.values(c.homes ?? {}))); // prettier-ignore
   }
 }

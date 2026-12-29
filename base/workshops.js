@@ -42,6 +42,10 @@ const tidy = v => Math.round(v * 100) / 100,
 export const NAMES = { grain: 'grain', wood: 'firewood', casks: 'a cask of beer', food: 'bread and meat', iron: 'iron', charcoal: 'charcoal', hay: 'hay' }; // prettier-ignore
 
 export class Works {
+  // Out of whose purse people drink and buy here, and into which goes what the house spends.
+  get purse() {
+    return this.node;
+  }
   constructor(trade, node) {
     this.trade = trade;
     this.node = node;
@@ -52,9 +56,9 @@ export class Works {
       next: 1,
       store: {
         brewhouse: { grain: 3, wood: 1, casks: 2, brew: [] },
-        tavern: { casks: 2, beer: 30, food: 1.4, wood: 0.8, coin: 40 },
-        smithy: { iron: 9, charcoal: 2.5, coin: 60, shelf: { sickle: 2, hoe: 2, axe: 2, pot: 1, dagger: 2, spear: 2, shield: 1, mace: 1, helmet: 1, sword: 1 }, doing: null }, // prettier-ignore
-        stable: { hay: 11, coin: 20 },
+        tavern: { casks: 2, beer: 30, food: 1.4, wood: 0.8, coin: trade.purses.take(node, 40) },
+        smithy: { iron: 9, charcoal: 2.5, coin: trade.purses.take(node, 60), shelf: { sickle: 2, hoe: 2, axe: 2, pot: 1, dagger: 2, spear: 2, shield: 1, mace: 1, helmet: 1, sword: 1 }, doing: null }, // prettier-ignore
+        stable: { hay: 11, coin: trade.purses.take(node, 20) },
       },
       loads: [],
       got: {},
@@ -171,11 +175,11 @@ export class Works {
       const R = RECIPES[k];
       if (M.shelf[k] > 0 && this.r() < R.folk * 0.55) {
         M.shelf[k]--;
-        M.coin += R.coin;
+        this.trade.purses.gives(this.purse, M, R.coin);
       }
     }
     // Of what comes in, most goes out again: on iron, on wages, on bread. What is left is what there is to buy with.
-    M.coin = Math.min(M.coin, 140 + 0.6 * (M.coin - 140));
+    if (M.coin > 140) this.trade.purses.gives(this.purse, M, -0.4 * (M.coin - 140));
     // the stable: what stands there eats, more of it in winter, when nobody can be out at grass
     const H = S.stable;
     H.hay = Math.max(0, H.hay - [1.6, 1.3, 1.6, 2.2][season]);
@@ -190,7 +194,7 @@ export class Works {
       if (++k > 5) break;
     }
     this.tavern.dawn();
-    for (const id in S) for (const k in S[id]) if (typeof S[id][k] === 'number') S[id][k] = tidy(S[id][k]);
+    for (const id in S) for (const k in S[id]) if (k !== 'coin' && typeof S[id][k] === 'number') S[id][k] = tidy(S[id][k]);
   }
   #forge(left) {
     const M = this.store.smithy;

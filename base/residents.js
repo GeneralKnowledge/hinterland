@@ -126,7 +126,7 @@ export class Residents {
       from: o.from,
       why: o.why ?? null,
       ...(o.to && { to: o.to }), // they know where they are going
-      coin: Math.round((o.coin ?? 0) * 10) / 10,
+      coin: o.coin ?? 0,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
         if (mind !== undefined) trade.lives.becomes(mind, to);

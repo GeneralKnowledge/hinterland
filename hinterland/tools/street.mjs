@@ -234,7 +234,7 @@ async function hands() {
         `handed over and paid (${sacks} sacks, then ${S().s.shop.sacks})`,
       );
     }
-    go(mid(55), mid(75), 0.2);
+    go(mid(55), mid(75), 0.32);
     let porter;
     for (let i = 0; i < 600 && !porter; i++) {
       run(5, 0.2);

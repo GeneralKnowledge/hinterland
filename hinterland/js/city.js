@@ -18,7 +18,7 @@ import { cities, within } from './cities.js';
 import { SWORD, SPEAR } from 'base/arms.js';
 import { arm } from './wares.js';
 import { USES } from 'base/uses.js';
-import { StreetLife } from './stand-in.js';
+import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
 import { Places } from './places.js';

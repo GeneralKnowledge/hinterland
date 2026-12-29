@@ -1,4 +1,4 @@
-// Until the walls and the street people of the new plans are here: the same calls, and nothing behind them.
+// Until the walls of the new plans are here: the same calls, and nothing behind them.
 import { along, long } from 'base/townplan.js';
 export class Rampart {
   constructor(city, { site }) {
@@ -25,27 +25,4 @@ export class Rampart {
   }
   update() {}
   look() {}
-}
-export class StreetLife {
-  look = { lamps: [] };
-  today = true;
-  mine() {
-    return false;
-  }
-  hauls() {
-    return [];
-  }
-  around() {
-    return [];
-  }
-  hands() {
-    return [];
-  }
-  each() {}
-  draw() {}
-  tend() {}
-  moved() {}
-  load() {}
-  save() {}
-  says() {}
 }

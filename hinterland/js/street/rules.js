@@ -12,11 +12,12 @@
 // set: { homes: [{ i, x, z, yaw, s, side, via, by, up }] the doors. yaw: which way one looks who comes out, x = sin, z = cos; s, side: where on the street and
 //   how far across it lies; via: the corners on the way to one that does not lie on the street; by: a place to work beside it; up: it has an upper window,
 //   see also `moved`,
-//   along: { long, half: how wide it is to either side, at(s, across): [x, z, dx, dz] with the way it goes there },
+//   along: { long, half: how wide it is to either side, at(s, across): [x, z], at(s, across, true): [x, z, dx, dz] with the way it goes there },
 //   gate: [x, z, dx, dz] the last two the way out of the city, store: [x, z] the granary, secs: seconds in a day,
 //   town(n), n 0 to 1: places where people stand about further in, hire: where one stands who looks for work, rest(i): where one can sleep out of the wind,
 //   squares: [[x, z, yaw]] places for stalls, stands: [[x, z, r]] what is in the way of one,
 //   names: [first parts, last parts], from: [names of places people come from],
+//   inside(n, u): n metres inside the gate and u to the side, where the way through it bends,
 //   far: (id, leg, [x, z]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
 // Money is counted in pence here, PENCE of them to a coin.
 import { draw, hash } from 'base/random.js';
@@ -282,7 +283,7 @@ export class Street {
   on(across, s) {
     const { along } = this.set,
       w = Math.max(0.4, along.half - 0.7);
-    return along.at(cap(s, 0, along.long), cap(across, -w, w)).slice(0, 2);
+    return along.at(cap(s, 0, along.long), cap(across, -w, w));
   }
   door(h, out = 0.5) {
     const o = this.home[typeof h === 'number' ? h : h.home] ?? this.gone;
@@ -310,6 +311,7 @@ export class Street {
   }
   // So far inside the gate, and to one side of the way through it.
   within(inward, aside) {
+    if (this.set.inside) return this.set.inside(inward, aside);
     const [x, z, dx, dz] = this.set.gate;
     return [x - dx * inward - dz * aside, z - dz * inward + dx * aside];
   }
@@ -334,15 +336,17 @@ export class Street {
   // Somebody sets out at u for a place and stays until they set out again. Gives back when they get there.
   // Each stretch: [when they leave, when they are there, x, z, what they do there, more]. more: { yaw: a number as of a door, or 'gutter', gear, load, in, light, slow }
   #go(p, u, at, act, more = null) {
+    at = at.map(near2); // the way is reckoned from what is kept
     const l = this.s.way[p.id],
       last = l.at(-1),
       from = Math.max(u, last[1] + 0.002),
-      v =
-        from +
-        (this.set.far?.(p.id, last, at) ?? this.far([last[2], last[3]], at)) /
-          ((more?.slow ?? 1.25) * this.set.secs);
-    l.push([from, v, at[0], at[1], act, more].map((x, i) => (i < 2 ? Math.round(x * 1e5) / 1e5 : i < 4 ? near2(x) : x))); // prettier-ignore
+      v = from + this.#long(p.id, last, at) / ((more?.slow ?? 1.25) * this.set.secs);
+    l.push([from, v, at[0], at[1], act, more].map((x, i) => (i < 2 ? Math.round(x * 1e5) / 1e5 : x))); // prettier-ignore
     return v;
+  }
+  // How many metres it is from the end of a stretch to a place.
+  #long(id, last, at) {
+    return this.set.far?.(id, last, at) ?? this.far([last[2], last[3]], at);
   }
   #in(p, u) {
     const h = this.of(p);
@@ -668,7 +672,7 @@ export class Street {
       for (let i = 0; i < 40 * this.k && l.length < Math.round(12 * this.k); i++) {
         const s = along.long * (0.08 + 0.84 * ((i * 0.618) % 1)),
           side = i % 2 ? 1 : -1,
-          [x, z, dx, dz] = along.at(s, side * Math.max(1.5, along.half - 1.6));
+          [x, z, dx, dz] = along.at(s, side * Math.max(1.5, along.half - 1.6), true);
         if (set.homes.some(o => !this.off(o) && sign(o.side) === side && Math.abs(o.s - s) < 2.5)) continue;
         if (set.stands?.some(q => hypot(q[0] - x, q[1] - z) < (q[2] ?? 1) + 2.4)) continue;
         if (l.some(q => hypot(q[0] - x, q[1] - z) < 5)) continue;
@@ -717,7 +721,7 @@ export class Street {
       p = h && this.fit(h).find(p => this.free(p));
     if (!p) return;
     const l = this.houses.filter(q => q.home !== null && q !== h).sort((x, y) => this.home[x.home].s - this.home[y.home].s)
-        .filter((q, i) => (i + Math.floor(s.d / WEEK)) % Math.round(this.k) === 0), // on a long street half of them one week, half the next
+        .filter((q, i, l) => (i + Math.floor(s.d / WEEK)) % Math.max(1, Math.ceil(l.length / 26)) === 0), // of many doors half of them one week, half the next
       men = this.houses.filter(q => q.trade === 'guard').map(q => this.fit(q).find(p => this.free(p))).filter(Boolean).slice(0, 2); // prettier-ignore
     for (const q of [p, ...men]) s.busy[q.id] = 1;
     let u = 0.19;
@@ -773,7 +777,17 @@ export class Street {
       for (let k = i + 1; u < 0.1; k++) u = this.#go(p, u + 0.006, end(k), 'idle-a', more);
       this.#in(p, u);
       // what they had to do by day comes after that
-      for (const e of day) if (e[0] > w.at(-1)[1]) w.push(e);
+      for (const [j, e] of day.entries()) {
+        const last = w.at(-1);
+        if (e[0] <= last[1]) continue;
+        // where some of it is left out they come from somewhere else, and set out in time
+        if (w.length > 1 && last !== day[j - 1]) {
+          const from = e[1] - this.#long(p.id, last, e.slice(2, 4)) / (1.25 * set.secs);
+          if (from <= last[1]) continue;
+          e[0] = Math.min(e[0], Math.round(from * 1e5) / 1e5);
+        }
+        w.push(e);
+      }
       u = BELL - 0.015;
       if (w.at(-1)[1] > u) return;
       for (let k = i; u < 0.985; k++) {

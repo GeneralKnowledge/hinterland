@@ -180,6 +180,7 @@ export const settled = (x, z, r) =>
       o.places.some(p => Math.hypot(p.x - x, p.z - z) < r) ||
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 3),
   ) || lived.homes.some(h => Math.hypot(h.x - x, h.z - z) < r);
+const ruined = (x, z) => [...realmsNear(x, z, 9), ...shiresNear(x, z, 9)].some(o => o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 5)); // prettier-ignore
 export const taken = { test: () => false }; // where a farm or a field is, for whoever settles outside the gates: country.js says
 export const nobody = { test: () => false }; // a place where somebody else has things of their own: main.js may say
 // What is left of trees that were cut for good. fresh: the wood is still pale.
@@ -292,8 +293,13 @@ export class Outskirts extends Part {
     });
     this.outside = new Outside(this.homes, {
       ways: waysNear,
-      free: (x, z) =>
-        !settled(x, z, 40) && !loneNear(x, z, 14).length && !hallowed(x, z, 3) && !taken.test(x, z),
+      villages: homes,
+      // h: the village at whose edge it is
+      free: (x, z, h) =>
+        (h ? !ruined(x, z) : !settled(x, z, 40)) &&
+        !loneNear(x, z, 14).length &&
+        !hallowed(x, z, 3) &&
+        !taken.test(x, z),
       date: g.date,
       changed: (x, z, r) => {
         g.grove.renew(x, z, r);

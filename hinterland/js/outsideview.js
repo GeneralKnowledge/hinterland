@@ -1,4 +1,4 @@
-// The settlement outside the gates of both cities, as outside.js reckons it, drawn with the pieces of base/shanty.js. outskirts.js keeps one of these.
+// The settlement outside the gates of both cities, and the few who stop at the edge of a village (fringe.js), as outside.js reckons it, drawn with the pieces of base/shanty.js. outskirts.js keeps one of these.
 // Everything stands together with what is within some thirty metres of it in one piece, which is built when somebody comes near.
 import { Mason } from 'base/blocks.js';
 import { put } from 'base/goods.js';
@@ -15,6 +15,7 @@ import { linesOf } from './wall.js';
 import { crowds } from 'base/gathered.js';
 import { sample, water, treads, cleared, gathered } from './map.js';
 import { settling, grown } from './outside.js';
+import { fringe } from './fringe.js';
 
 const { hypot, floor, cos, sin, max, min, round, abs } = Math,
   CHUNK = 30,
@@ -28,12 +29,15 @@ const { hypot, floor, cos, sin, max, min, round, abs } = Math,
 export class Outside {
   // ways(x, z, r): the roads, as outskirts.js has them; free(x, z): whether nobody else has anything there; date(): today
   // changed(x, z, r): what grows there has to be planted again
-  constructor(homes, { ways, free, date, changed }) {
-    Object.assign(this, { homes, ways, free, date, changed, towns: [], work: [], shown: new Map() });
+  // villages(): every one that is awake
+  constructor(homes, { ways, free, date, changed, villages = () => [] }) {
+    Object.assign(this, { homes, ways, free, date, changed, villages, towns: new Map(), work: new Map(), shown: new Map() }); // prettier-ignore
     this.state = structuredClone(NOW);
     cleared.at = (x, z) => this.cleared(x, z);
   }
+  // What is there already, and how many come: { place, state }.
   #place(c) {
+    if (!cities[c.id]) return this.#edge(c);
     const site = cities[c.id],
       line = linesOf(site).at(-1),
       { use } = this.state[c.id],
@@ -52,7 +56,7 @@ export class Outside {
     // from the gates by the city's own ways, and on by the roads of the country
     for (const w of site.plan.ways) if (w.kind === 'road') w.pts.forEach((p, i) => i && along(...w.pts[i - 1], ...p, 3, 0.8)); // prettier-ignore
     for (const [x0, z0, x1, z1, half, busy] of this.ways(c.x, c.z, 460)) along(x0 - c.x, z0 - c.z, x1 - c.x, z1 - c.z, half, busy); // prettier-ignore
-    return {
+    const place = {
       off: (x, z) => line.off(x, z),
       near: 13, // no wall has a ditch now, but the guards want to see who comes
       gates: line.gates.map((g, i) => ({ x: g.x, z: g.z, use: use[i] ?? 0.5 })),
@@ -64,6 +68,29 @@ export class Outside {
         site.water(x, z, 3) === null &&
         water(x + c.x, z + c.z) < sample(x + c.x, z + c.z) - 0.3,
     };
+    return { place, state: this.state[c.id] };
+  }
+  #edge({ x: X, z: Z, h }) {
+    const { state, ...place } = fringe(h, h.world.s.places[h.id].houses, this.ways(X, Z, 170));
+    return {
+      state,
+      place: {
+        ...place,
+        ground: (x, z) => sample(x + X, z + Z),
+        free: (x, z) =>
+          !h.fields.some(f => hypot(f.x - x, f.z - z) < max(f.w, f.d) + 1.5) &&
+          this.free(x + X, z + Z, h) &&
+          water(x + X, z + Z) < sample(x + X, z + Z) - 0.3,
+      },
+    };
+  }
+  // Everywhere somebody may have settled within r of there: { id, x, z, h }, h for a village.
+  #where(x, z, r) {
+    const near = o => hypot(o.x - x, o.z - z) < r;
+    return [
+      ...CITIES.filter(c => hypot(c.x - x, c.z - z) < r + 420),
+      ...this.villages().filter(h => near(h) && h.sort !== 'machine' && h.world?.s.places[h.id]?.folk).map(h => ({ id: `by ${h.id}`, x: h.x, z: h.z, h })), // prettier-ignore
+    ];
   }
   // Another world, or another day on which it looks different: it is all reckoned again.
   begin(seed) {
@@ -74,10 +101,13 @@ export class Outside {
   clear() {
     for (const id of this.shown.keys()) this.homes.drop(id);
     this.shown.clear();
-    for (const t of this.towns) for (const id of t?.laid ?? []) treads.lay(id, null, 0, this.date());
-    for (const c of CITIES) gathered.put(`outside ${c.id}`, null);
-    this.towns = [];
-    this.work = [];
+    for (const id of [...this.towns.keys()]) this.#gone(id);
+    this.work.clear();
+  }
+  #gone(id) {
+    for (const l of this.towns.get(id).laid) treads.lay(l, null, 0, this.date());
+    gathered.put(`outside ${id}`, null);
+    this.towns.delete(id);
   }
   // More have come, or fewer are left; it is another year.
   set(id, state) {
@@ -87,22 +117,25 @@ export class Outside {
     this.begin(seed);
   }
   // Who lives there and where, as soon as that is known: at once with `all`, or some of it each time this is asked.
-  town(i, all) {
-    if (this.towns[i]) return this.towns[i];
-    const c = CITIES[i];
-    this.work[i] ??= settling(
-      round(hash(this.seed | 0, c.id.length, 2321) * 1e6),
-      this.#place(c),
-      this.state[c.id],
-    );
+  town(c, all) {
+    if (this.towns.has(c.id)) return this.towns.get(c.id);
+    let w = this.work.get(c.id);
+    if (!w) {
+      const { place, state } = this.#place(c),
+        key = round(hash(this.seed | 0, c.h ? round(c.x * 3 + c.z) : c.id.length, 2321) * 1e6);
+      this.work.set(c.id, (w = { state, it: settling(key, place, state) }));
+    }
     const from = performance.now();
     for (;;) {
-      const { done, value } = this.work[i].next();
-      if (done) return this.#laid(i, c, value);
+      const { done, value } = w.it.next();
+      if (done) {
+        this.work.delete(c.id);
+        return this.#laid(c, w.state, value);
+      }
       if (!all && performance.now() - from > 2) return null;
     }
   }
-  #laid(i, c, s) {
+  #laid(c, state, s) {
     const parts = new Map(),
       day = this.date(),
       laid = [];
@@ -121,12 +154,13 @@ export class Outside {
       if (['hut', 'shelter', 'line'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.35, -o.deep / 2 - 0.6), to(o.wide * 0.35, -o.deep / 2 - 0.6)], 0.5, 0.5); // prettier-ignore
       if (['stall', 'ale', 'fire', 'wash'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.3, -o.deep * 0.45), to(o.wide * 0.3, -o.deep * 0.45)], 0.7, 0.8); // prettier-ignore
     });
-    this.towns[i] = { c, ...s, parts, laid, bare: this.#bare(s.things) };
-    const { many, years } = this.state[c.id];
+    const t = { c, state, ...s, parts, laid, bare: this.#bare(s.things) },
+      { many, years } = state;
+    this.towns.set(c.id, t);
     gathered.put(`outside ${c.id}`, crowds(s.things.filter(o => o.kind === 'hut' || o.kind === 'shelter').map(o => ({ x: o.x + c.x, z: o.z + c.z, people: 2.5 + 2 * max(0, grown(o, many, years) - 1) })))); // prettier-ignore
     if (s.things.length)
-      this.changed(c.x, c.z, linesOf(cities[c.id]).at(-1).most + 240 + max(...s.things.map(o => o.off)));
-    return this.towns[i];
+      this.changed(c.x, c.z, max(...s.things.map(o => hypot(o.x, o.z))) + (c.h ? 90 : 240)); // prettier-ignore
+    return t;
   }
   // How much of a wood is left round them, in squares of 3 m: nothing beside a door, all of it again some fifteen metres off.
   #bare(l) {
@@ -148,8 +182,8 @@ export class Outside {
     return { x0, z0, w, h, a };
   }
   cleared(x, z) {
-    for (const t of this.towns) {
-      const b = t?.bare;
+    for (const t of this.towns.values()) {
+      const b = t.bare;
       if (!b) continue;
       const u = (x - t.c.x - b.x0) / 3,
         v = (z - t.c.z - b.z0) / 3,
@@ -170,17 +204,13 @@ export class Outside {
   }
   // Whether anything of it stands at a place of the world, or somebody walks there all day: no tree grows and nothing else lies about.
   test(x, z, r = 0.6) {
-    for (let i = 0; i < CITIES.length; i++) {
-      const c = CITIES[i],
-        d = hypot(x - c.x, z - c.z);
-      if (d > 900) continue;
-      const t = this.towns[i];
-      if (!t) continue;
+    for (const { c, parts } of this.towns.values()) {
+      if (!parts.size || hypot(x - c.x, z - c.z) > 900) continue;
       const X = x - c.x,
         Z = z - c.z;
       for (let i = -1; i < 2; i++)
         for (let j = -1; j < 2; j++)
-          for (const o of t.parts.get(`${floor(X / CHUNK) + i},${floor(Z / CHUNK) + j}`) ?? []) {
+          for (const o of parts.get(`${floor(X / CHUNK) + i},${floor(Z / CHUNK) + j}`) ?? []) {
             const u = X - o.x,
               v = Z - o.z;
             if (hypot(u, v) > hypot(o.wide, o.deep) / 2 + r) continue;
@@ -193,15 +223,14 @@ export class Outside {
   }
   tend(eye, left, all) {
     const want = new Map();
-    CITIES.forEach((c, i) => {
-      if (hypot(c.x - eye.x, c.z - eye.z) > SEEN + 420) return;
-      const t = this.town(i, all);
-      if (!t) return;
+    for (const c of this.#where(eye.x, eye.z, SEEN + 40)) {
+      const t = this.town(c, all);
+      if (!t) continue;
       for (const [k, l] of t.parts) {
         const [a, b] = k.split(',').map(v => (+v + 0.5) * CHUNK);
         if (hypot(a + c.x - eye.x, b + c.z - eye.z) < SEEN) want.set(`outside ${c.id} ${k}`, [t, l, a, b]);
       }
-    });
+    }
     for (const id of this.shown.keys())
       if (!want.has(id)) {
         const [x, z] = this.shown.get(id);
@@ -209,6 +238,9 @@ export class Outside {
         this.homes.drop(id);
         this.shown.delete(id);
       }
+    // a village one has long left behind is reckoned again when one comes back
+    for (const [id, { c }] of this.towns)
+      if (c.h && hypot(c.x - eye.x, c.z - eye.z) > SEEN + 500) this.#gone(id);
     for (const [id, [t, l, a, b]] of want) {
       if (this.shown.has(id) || left < 1) continue;
       left--;
@@ -229,7 +261,7 @@ export class Outside {
         },
         y = high(0, 0),
         g = (u, v) => high(u, v) - y;
-      this.#draw(put(m, o.x - a, y - at.y, o.z - z0, o.yaw), o, g, this.state[t.c.id]);
+      this.#draw(put(m, o.x - a, y - at.y, o.z - z0, o.yaw), o, g, t.state);
     }
     m.stretch = 6;
     this.homes.thing(id, at, m, { reach: CHUNK * 0.75 + 12 });

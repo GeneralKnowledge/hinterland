@@ -14,7 +14,7 @@ const { min, max, hypot, floor, round, atan2, cos, sin, abs, exp, PI } = Math,
 export const DITCH = 22, // so far out the ditch and its bank go: nobody builds there, unless there is none (`near` of the place)
   // How far from the line one still counts oneself as living by the city, when so many have come already. It has no end: where hundreds live there is work
   // for hundreds more.
-  reach = i => 62 + 5.6 * Math.sqrt(i + 1);
+  reach = (i, about = 62) => about + 5.6 * Math.sqrt(i + 1);
 // How wide and deep each is, how much of a slope it can stand on, and how much room it wants round it.
 const SIZE = {
   wagons: h => [17 + 7 * h(1), 12 + 4 * h(2), 0.09, 1.2],
@@ -64,7 +64,13 @@ export function settle(...a) {
   }
 }
 // The same a little at a time: it yields after everyone who has found a place.
-export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {}) {
+// kinds: who comes at all and how many of each, when it is not a city they come to; sizes: how much room those need; about: how far out the first of
+// them still count as beside it; bench: how far out the road is long already.
+export function* settling(
+  key,
+  place,
+  { many = 60, back = 0, dare = 0.35, kinds = WANTED, sizes = SIZE, about = 62, bench = 150 } = {},
+) {
   const { off, ground, wet = () => 99, free = () => true, near: least0 = DITCH } = place,
     gates = place.gates.map((g, i) => ({ ...g, i })),
     things = [],
@@ -80,7 +86,7 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
   }
   if (!roads.length) return { things, ways };
   // ---- the ground, in squares
-  const wide = 40 + 0.6 * reach(many),
+  const wide = 40 + 0.6 * reach(many, about),
     lowest = k => roads.reduce((a, p) => min(a, p[k]), 1e9) - wide,
     most = k => roads.reduce((a, p) => max(a, p[k]), -1e9) + wide,
     X0 = floor(lowest('x')),
@@ -105,7 +111,8 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
   // What is near a place, without looking at all there is.
   const near = (map, x, z, r, f) => {
       for (let i = floor((x - r) / 12); i <= floor((x + r) / 12); i++)
-        for (let j = floor((z - r) / 12); j <= floor((z + r) / 12); j++) for (const o of map.get(i * 4096 + j) ?? []) f(o);
+        for (let j = floor((z - r) / 12); j <= floor((z + r) / 12); j++)
+          for (const o of map.get(i * 4096 + j) ?? []) f(o);
     },
     add = (map, o) => {
       const k = floor(o.x / 12) * 4096 + floor(o.z / 12);
@@ -116,17 +123,17 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
   // The points one can walk to from a door: of the roads, and of the ways that others have trodden.
   for (const p of roads) add(trod, { x: p.x, z: p.z, edge: p.half + 0.6, way: null });
   const nearest = (x, z) => {
-      let b = null,
-        d = 1e9;
-      for (const r of [14, 40]) {
-        near(trod, x, z, r, s => {
-          const e = hypot(s.x - x, s.z - z) - s.edge;
-          if (e < d) ((d = e), (b = s));
-        });
-        if (b) break;
-      }
-      return [b, d];
-    };
+    let b = null,
+      d = 1e9;
+    for (const r of [14, 40]) {
+      near(trod, x, z, r, s => {
+        const e = hypot(s.x - x, s.z - z) - s.edge;
+        if (e < d) ((d = e), (b = s));
+      });
+      if (b) break;
+    }
+    return [b, d];
+  };
   const frame = (x, z, yaw) => {
     const c = cos(yaw),
       s = sin(yaw);
@@ -181,17 +188,18 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
     const busy = gates.reduce((s, g) => s + g.use, 0);
     let kind = null,
       most = -1e9;
-    for (const k in WANTED) {
-      const w = (WANTED[k](n, busy, came) - n[k]) / (k === 'hut' ? 1 : 0.6) + 0.35 * h(k.length + k.charCodeAt(0));
+    for (const k in kinds) {
+      const w =
+        (kinds[k](n, busy, came) - n[k]) / (k === 'hut' ? 1 : 0.6) + 0.35 * h(k.length + k.charCodeAt(0));
       if (w > most) ((most = w), (kind = k));
     }
     // a place that nobody finds is not looked for again and again
     if (miss > 6) kind = 'hut';
-    const size = SIZE[kind](q => h(q + 40)),
+    const size = (sizes[kind] ?? SIZE[kind])(q => h(q + 40)),
       [w, d] = size,
       least = nearer(h(3)),
       along = !!ALONG[kind],
-      edge = reach(came) + back;
+      edge = reach(came, about) + back;
     // ---- where: as many as somebody would look at in a morning
     let best = null;
     for (let t = 0; t < (kind === 'wagons' ? 220 : 90); t++) {
@@ -200,7 +208,7 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
       if (along || !things.length || q(1) < 0.3) {
         const n = floor(q(2) * roads.length);
         road = roads[n];
-        if (kind === 'rest' ? road.off < 85 + back : road.off > edge) continue;
+        if (kind === 'rest' ? road.off < bench - 65 + back : road.off > edge) continue;
         const o = roads[min(roads.length - 1, n + 1)],
           p = hypot(o.x - road.x, o.z - road.z) < 9 && o !== road ? o : null,
           b = p ? atan2(p.z - road.z, p.x - road.x) : q(3) * 6.283,
@@ -227,17 +235,22 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
         door = to(0, -d / 2 - 0.5),
         way = path(...door);
       if (!way || way.long > 16) continue;
-      const g = roads.reduce((a, b) => ((b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a)),
+      const g = roads.reduce((a, b) =>
+          (b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a,
+        ),
         beside = (k, r) => {
           let c = 0;
           near(there, x, z, r, o => (c += o.kind === k && hypot(o.x - x, o.z - z) < r));
           return c;
         };
       // what goes by: most at the gate, and it thins out along the road
-      const pull = (0.35 + 0.65 * g.g.use) * (0.4 + 0.6 * g.use) * exp(-max(0, g.off - least) / ((along ? 55 : 42) * (1 + came / 260)));
+      const pull =
+        (0.35 + 0.65 * g.g.use) *
+        (0.4 + 0.6 * g.use) *
+        exp(-max(0, g.off - least) / ((along ? 55 : 42) * (1 + came / 260)));
       if ((kind === 'rest' && beside('rest', 110)) || (kind === 'wagons' && beside('wagons', 60))) continue;
       let v = 0.35 * flat + 0.5 * q(7);
-      if (kind === 'rest') v += 1.2 * (1 - min(1, abs(g.off - 150 - back) / 60)) - 2 * beside('rest', 130);
+      if (kind === 'rest') v += 1.2 * (1 - min(1, abs(g.off - bench - back) / 60)) - 2 * beside('rest', 130);
       else v += 2.4 * pull;
       if (kind === 'stall') v += 0.3 * min(3, beside('stall', 8)) + 0.4 * min(1, beside('wagons', 26));
       if (kind === 'wagons') v -= 1.5 * beside('wagons', 70);
@@ -246,9 +259,11 @@ export function* settling(key, place, { many = 60, back = 0, dare = 0.35 } = {})
       if (kind === 'fire') v += 0.4 * min(5, beside('hut', 9)) - 2 * beside('fire', 13);
       if (kind === 'ale') v += 0.4 * min(3, beside('stall', 18)) + 0.6 * min(1, beside('wagons', 26)) - 2 * beside('ale', 50); // prettier-ignore
       if (kind === 'shelter') v += 0.1 * min(6, beside('hut', 18)) - 2 * beside('shelter', 60);
-      if (kind === 'well') v += 0.12 * min(8, beside('hut', 16)) - 2 * beside('well', 45) - 1.5 * beside('heap', 14);
+      if (kind === 'well')
+        v += 0.12 * min(8, beside('hut', 16)) - 2 * beside('well', 45) - 1.5 * beside('heap', 14);
       if (kind === 'heap') v += 0.05 * way.long - 0.35 * beside('hut', 5) + 0.25 * min(3, beside('hut', 14)) - beside('heap', 20); // prettier-ignore
-      if (['line', 'pen', 'patch'].includes(kind)) v += 0.5 * min(2, beside('hut', 6)) - 0.6 * beside(kind, 9);
+      if (['line', 'pen', 'patch'].includes(kind))
+        v += 0.5 * min(2, beside('hut', 6)) - 0.6 * beside(kind, 9);
       if (!best || v > best.v) best = { v, x, z, yaw, way, door, off: off(x, z), gate: g.g.i, use: g.use };
     }
     if (!best) {
@@ -296,7 +311,10 @@ function trail(a, b, h) {
   return Array.from({ length: n + 1 }, (_, i) => {
     const t = i / n,
       s = bow * sin(t * PI);
-    return [a[0] + (b[0] - a[0]) * t - ((b[1] - a[1]) / l) * s, a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / l) * s];
+    return [
+      a[0] + (b[0] - a[0]) * t - ((b[1] - a[1]) / l) * s,
+      a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / l) * s,
+    ];
   });
 }
 // The carts on a wagon ground, in its own frame: along the back and the two sides as each drove in, the shafts to the middle; the front stays open to

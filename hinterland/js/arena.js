@@ -232,7 +232,12 @@ export class Arena extends Part {
     const { g } = this,
       { hill } = this.lines,
       { x, z } = START(),
-      l = [];
+      l = [],
+      kept = (this.fields ??= {})[hill]; // found once, and kept
+    if (kept) {
+      this.ground = kept;
+      return void to((this.at = [kept.x, kept.z]));
+    }
     for (let k = 0; k < 420; k++) {
       const a = k * 2.4,
         r = 40 + 30 * Math.sqrt(k),
@@ -260,12 +265,6 @@ export class Arena extends Part {
       }
       l.push([bad, { x: X, z: Z, yaw }]);
     }
-    // found once, and kept
-    const kept = (this.fields ??= {})[hill];
-    if (kept) {
-      this.ground = kept;
-      return void to((this.at = [kept.x, kept.z]));
-    }
     let best = null;
     for (const [bad, o] of l.sort((a, b) => a[0] - b[0]).slice(0, 4)) {
       this.ground = o;
@@ -288,7 +287,7 @@ export class Arena extends Part {
   #beside() {
     const { x, z, yaw } = this.ground,
       r =
-        9 +
+        6 +
         Math.max(
           ...this.lines.sides.map(
             s =>
@@ -345,6 +344,8 @@ export class Arena extends Part {
       return;
     }
     this.#clears();
+    this.over = true; // nobody has won while nobody is there yet
+    this.wait = 1e9;
     if (BOUTS[kind].lines) this.#lay(to);
     else if (this.at) to(this.at);
     else

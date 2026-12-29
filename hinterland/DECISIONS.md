@@ -250,6 +250,11 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   let themselves down by the hands, and from high up some land badly, which their leg remembers. The nimble climb a low roof or a wall if that is nearer. Guards do not hide.
 - **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
 - **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.
+- **Nobody is made a hero.** A medal, a name and a command come of having been in front when it went well, or of what was left there; whether a ruler thinks of it depends on the ruler. A commander from the ranks leads a war in person,
+  and can fall in it. In three worlds one or two rose that far in twelve years; a world at peace has hardly any medals.
+- **Work hurts people seldom, and nobody is meant for it.** A miller about once in seven years, a farmer or somebody of a street far less. Whoever it has happened to warns the next, and it happens to them less often.
+- **A miracle is one throw, once, for somebody everybody has given up**, and better hands throw better: at most three in ten, and none with a torn shirt. It is told as a miracle because nobody could have known.
+- **What the family binds still has to be looked at.** It used to count as seen to, so that nobody outside a street ever sent for a barber.
 
 ## Thieves (29 December 2026)
 

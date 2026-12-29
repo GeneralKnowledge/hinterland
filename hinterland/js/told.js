@@ -1,5 +1,6 @@
 // What is written in the book of what happened (base/ledger.js), said in words. name(id): what a place, a side or a gang is called.
 import { RANKS } from 'base/trade.js';
+import { LOSS } from 'base/honours.js';
 import { TALES } from './wordof.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
@@ -94,7 +95,9 @@ export function told(e, name, when) {
       if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'beaten':
-      return up(`${by} beat ${e.name} in ${to}${e.stood ? `, until ${e.stood} and others stepped in` : ', and nobody did anything'}.`);
+      return up(
+        `${by} beat ${e.name} in ${to}${e.stood ? `, until ${e.stood} and others stepped in` : ', and nobody did anything'}.`,
+      );
     case 'judged':
       return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away', cleared: 'let go, since nobody could say for certain that it was you' }[e.what]}.`); // prettier-ignore
     case 'let back':
@@ -124,7 +127,9 @@ export function told(e, name, when) {
     case 'road given up':
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'sickness':
-      return up(`a fever went through ${name(e.to)}${e.from ? `, and they say it came from ${e.from}` : ''}.`);
+      return up(
+        `a fever went through ${name(e.to)}${e.from ? `, and they say it came from ${e.from}` : ''}.`,
+      );
     case 'sickness over':
       return up(`the fever in ${name(e.to)} burnt itself out.`);
     case 'many died':
@@ -230,7 +235,20 @@ export function told(e, name, when) {
       if (e.what === 'ruler' && e.child !== undefined)
         return up(`${e.name}, who is ${e.child}, became ruler of ${name(e.by)}.`);
       if (e.what === 'ruler' && e.maker) return up(`${e.name} became ruler of ${name(e.by)}. ${{ coin: `${e.maker} was paid for that, they say.`, kin: `${e.maker} saw to it, for the family.`, secret: `${e.maker} saw to it, and nobody knows why.` }[e.for] ?? HEIR.ruler[e.sort]}`); // prettier-ignore
+      if (e.because === 'ranks') return up(`${e.name} commands the guard of ${name(e.by)} now, and was once an ordinary man in it.`); // prettier-ignore
       return up(`${e.name} became ${SEAT[e.what]} of ${name(e.by)}. ${HEIR[e.what][e.sort]}`);
+    case 'maimed':
+      return up(`${e.name} lost ${LOSS[e.what] ?? `a ${e.what}`} ${e.how === 'a blade' ? `in the fighting near ${e.place}` : e.how === 'the barber' ? `under the saw in ${e.place}` : `to ${e.how} near ${e.place}`}, and lived.`); // prettier-ignore
+    case 'led to victory':
+      return up(`${e.rank ? 'Commander ' : ''}${e.name}${e.what ? `, who had lost ${LOSS[e.what]},` : ''} led the men of ${by} to victory over ${to} near ${e.place}.${e.n > 2 ? ` That makes ${e.n}.` : ''}`); // prettier-ignore
+    case 'honoured':
+      return up(`${e.from} hung a medal on ${e.name} for what happened near ${e.place}.`);
+    case 'fell in battle':
+      return up(`${e.name} of ${by} fell near ${e.place}, with the medal on.`);
+    case 'accident':
+      return up(`${e.says}, near ${e.place}.`);
+    case 'came through':
+      return up(`everybody had given ${e.name} up, near ${e.place}. ${e.by ?? 'The barber'} had not, and ${e.name} is up again.`); // prettier-ignore
     case 'regent':
       return up(`${e.name} is ${e.n}, so ${e.by} rules ${to} until that is old enough.`);
     case 'gave it back':

@@ -177,6 +177,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Bystanders who hang on to whoever keeps beating somebody | who steps in: `js/panic.js`, `js/city.js`; the holding: `base/piles.js` |
 | Who has hold of whose weapon or shield | `base/grapple.js`; tests in `tests/grabs.test.mjs` |
 | What an old wound is worth: skill, courage, how others hesitate | `tells()` in `base/wounds.js` |
+| Who came back from a battle: who leads, medals, who rises to command the guard | `base/honours.js`: `trade.s.sides[id].roll`, and `chief` for a commander from the ranks. Written as `maimed`, `led to victory`, `honoured`, `fell in battle` (the person is `mind`, never `id`, which is the deed's own number) |
+| What work does to people: mills, carts, scythes, barrels, beams | `js/mishaps.js`, once a day out of `js/surgeons.js`, as `accident`; the wound is in the one book. The hopeless who live after all: `wonder` in `tend()` of `base/wounds.js`, told as `came through` |
 | A hit in the middle of any movement | `Broken` and `Jolts` in `base/moves.js`, `feel()` in `base/brawl.js`; tests in `tests/reacts.test.mjs`, also to be extended for any new movement |
 | One man in full plate against many: cuts through several in one swing, boot, headbutt, lifts them by the throat; they hang on to him and look for the gaps | `base/plated.js` (`Plated`, `MOVES`, `alone`): each movement is made from key poses for who stands where, and hits whoever is really in the way; `battlefield.js` puts `base/suit.js` on him | `g.arena.start('plate')` (fifty) or `'plates'` (a hundred) |
 | Staffs, hoes, forks, flails, clubs, rakes and spades as weapons | `base/shed.js` (`SHED`) | `gear` 8 to 14; `js/lines.js` `arms: 'shed'` |

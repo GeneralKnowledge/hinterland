@@ -25,7 +25,12 @@ const at = (name, city, kind, cam, look, fov = 55, T = 0.3, pick = 0, state) => 
   ],
 });
 const BIG = { many: 620, years: 45 }; // what it may come to when nobody minds
+// The wood round a village of the forest.
+const village = (name, x, z, cam, look, fov = 60) => ({ ...at(name, 'hartholm', 'hut', cam, look, fov), from: () => ({ x, z, yaw: 0 }) }); // prettier-ignore
 export const shots = [
+  village('birchholt', -800, 4640, [0, 70, 150], [0, 0, 20]),
+  at('hart-wood', 'hartholm', 'hut', [16, 2.2, -14], [40, 3, -40], 65, 0.3, 14),
+  at('hart-stumps', 'hartholm', 'hut', [26, 2.4, -34], [48, 0.4, -50], 60, 0.3, 14),
   at('hart-above', 'hartholm', 'wagons', [0, 42, 62], [0, 0, 4], 60),
   at('hart-wagons', 'hartholm', 'wagons', [-13, 2.6, 15], [2, 1, 0]),
   at('hart-road', 'hartholm', 'stall', [6, 2, 8], [-14, 1, -3], 62, 0.3, 3),

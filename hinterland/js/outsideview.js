@@ -12,7 +12,8 @@ import { tufts } from 'base/leftovers.js';
 import { CITIES } from './lands.js';
 import { cities } from './cities.js';
 import { linesOf } from './wall.js';
-import { sample, water, treads, cleared } from './map.js';
+import { crowds } from 'base/gathered.js';
+import { sample, water, treads, cleared, gathered } from './map.js';
 import { settling, grown } from './outside.js';
 
 const { hypot, floor, cos, sin, max, min, round, abs } = Math,
@@ -74,6 +75,7 @@ export class Outside {
     for (const id of this.shown.keys()) this.homes.drop(id);
     this.shown.clear();
     for (const t of this.towns) for (const id of t?.laid ?? []) treads.lay(id, null, 0, this.date());
+    for (const c of CITIES) gathered.put(`outside ${c.id}`, null);
     this.towns = [];
     this.work = [];
   }
@@ -120,8 +122,10 @@ export class Outside {
       if (['stall', 'ale', 'fire', 'wash'].includes(o.kind)) lay(`out ${c.id} f${j}`, [to(-o.wide * 0.3, -o.deep * 0.45), to(o.wide * 0.3, -o.deep * 0.45)], 0.7, 0.8); // prettier-ignore
     });
     this.towns[i] = { c, ...s, parts, laid, bare: this.#bare(s.things) };
+    const { many, years } = this.state[c.id];
+    gathered.put(`outside ${c.id}`, crowds(s.things.filter(o => o.kind === 'hut' || o.kind === 'shelter').map(o => ({ x: o.x + c.x, z: o.z + c.z, people: 2.5 + 2 * max(0, grown(o, many, years) - 1) })))); // prettier-ignore
     if (s.things.length)
-      this.changed(c.x, c.z, linesOf(cities[c.id]).at(-1).most + 60 + max(...s.things.map(o => o.off)));
+      this.changed(c.x, c.z, linesOf(cities[c.id]).at(-1).most + 240 + max(...s.things.map(o => o.off)));
     return this.towns[i];
   }
   // How much of a wood is left round them, in squares of 3 m: nothing beside a door, all of it again some fifteen metres off.

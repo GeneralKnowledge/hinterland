@@ -10,16 +10,24 @@ import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } fro
 import { near } from './steading.js';
 import { yards } from './homesteads/yard.js';
 import { shares, ASHLAR, VERDURE, WEALD } from './lands.js';
-import { sample, out } from './map.js';
+import { copse } from 'weald/js/shire.js';
+import { sample, out, gathered } from './map.js';
 import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';
 import { FAR, steppe } from './steppe.js';
 
-const N = VALE.length;
+const N = VALE.length,
+  LOPPED = WOOD.findIndex(k => k.name === 'pollard'),
+  SHOOTS = WOOD.findIndex(k => k.name === 'coppice');
 const BLOOMS = ['flowers', 'flowersFar', 'spring', 'springFar']; // what is only there while it is warm
 export const yearOf = date => (((date % YEAR) + YEAR) % YEAR) / YEAR; // 0..1 from the first of spring
 // Where trees have been cut down for good, because people live there: country.js says. r: how far round.
 export const felled = { test: () => false };
+// Whether somebody has picked up and carried home what fell or came up there.
+export const carried = (x, z) => {
+  const k = gathered.at(x, z);
+  return k > 0.04 && hash(Math.round(x * 5), Math.round(z * 5), 2414) < 1.5 * k;
+};
 function plant(x, z, a, b) {
   if (felled.test(x, z, 1.3 + 3.4 * a)) return null; // most went into the fires; a few were left for the shade
   const w = shares(x, z),
@@ -29,7 +37,19 @@ function plant(x, z, a, b) {
   const inValley = f <= 0 || (v > 0 && hash(Math.round(x * 3), Math.round(z * 3), 720) < v / (v + f));
   if (inValley) return vale(x, z, a, b);
   const t = wood(x, z, a, b);
-  if (t) t.kind += N;
+  if (!t) return t;
+  t.kind += N;
+  // The nearer to people, the fewer trees. What stands is small, cut for its poles again and again, or comes up from an old stump; their worked woods have a bank round them.
+  const k = gathered.at(x, z);
+  if (k > 0.04 && !copse(x, z).c) {
+    const luck = hash(Math.round(x * 9), Math.round(z * 9), 2411),
+      more = hash(Math.round(x * 9), Math.round(z * 9), 2412);
+    if (luck < 0.95 * k ** 0.8)
+      return more < 0.16 ? { ...t, kind: N + SHOOTS, size: 0.3 + 0.3 * more } : null;
+    if (more < 0.75 * k)
+      return { ...t, kind: N + LOPPED, size: 0.75 + 0.5 * hash(Math.round(x * 9), 3, 2413) };
+    t.size *= 1 - 0.35 * k;
+  }
   return t;
 }
 const palms = (x, z, size) =>
@@ -104,7 +124,7 @@ export function floorOf(g, lying) {
       dead: (x, z, r) => (shares(x, z)[WEALD] > 0 ? lying.near(x, z, r) : []),
       year,
       day: () => Math.min(1, Math.max(0, sky.sun.y * 5 - 0.5)) * (1 - g.air.rain),
-      clear: (x, z) => !swept.test(x, z) && !tidy(x, z),
+      clear: (x, z) => !swept.test(x, z) && !tidy(x, z) && !carried(x, z),
     });
   stage.before.push(() => {
     const w = shares(eye.x, eye.z);

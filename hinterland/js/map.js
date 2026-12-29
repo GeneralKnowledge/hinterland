@@ -21,10 +21,11 @@ import {
 import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, shiresNear, raw as hills, rough, SIZE as SHIRE } from 'weald/js/shire.js'; // prettier-ignore
 import { out as dune } from 'base/dunes.js';
 import { spots } from 'valley/js/folk.js';
+import { Gathered, crowds } from 'base/gathered.js';
 import { found as city } from './cities.js';
 import { shares, reach, bend, LAKE, RING, CITIES, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { lived, pond, L as lone, ask } from './lone.js';
-import { stood, G as stead } from './steading.js';
+import { stood, G as stead, sites } from './steading.js';
 import { lodged } from './crossings.js';
 import { sunk, pool, G as spring } from './oasis.js';
 import { cut, cutting } from './caves/where.js';
@@ -408,6 +409,18 @@ export const treads = new Treads();
 export const today = { day: 0 };
 // Where a wood has been cut down because people live there now: how much of it is gone, 0 to 1 (outsideview.js).
 export const cleared = { at: null };
+// What people have taken from the country round where they live (base/gathered.js): everybody who has a house. Those outside the gates come and go (outsideview.js).
+let citizens = null;
+export const gathered = new Gathered((x, z, r) => {
+  citizens ??= [...SITES].flatMap(([c, s]) => crowds(s.fill.houses.map(h => ({ x: c.x + h.x, z: c.z + h.z, people: 2 })), 50)); // prettier-ignore
+  return [
+    // by the fields they live on, until every village has one count that all go by
+    ...shiresNear(x, z, r).flatMap(o => o.places.filter(p => p.folk).map(p => ({ x: p.x, z: p.z, people: 10 + 7 * p.fields.length }))), // prettier-ignore
+    ...verdure.lived.homes.map(h => ({ x: h.x, z: h.z, people: 4 })),
+    ...sites.map(o => ({ x: o.x, z: o.z, people: 5 })),
+    ...citizens,
+  ];
+});
 const feet = (x, z, rock) => {
   const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
   if (!(k > 0)) return rock;
@@ -436,7 +449,24 @@ export function sample(x, z, T = clock.T) {
     const red = Math.max(0, Math.min(1, s.red));
     out.hue = wood * thin(x, z, 0.5) * (1 - smooth(0, 0.3, q)) - q * (1 + red * q);
   }
-  if (cleared.at && out.hue > 0) out.hue *= 1 - cleared.at(x, z);
+  const doors = cleared.at?.(x, z) ?? 0;
+  if (doors > 0) {
+    if (out.hue > 0) out.hue *= 1 - doors;
+    // between the huts it is mostly mud
+    if (sand < 0.5 && rock > -0.05) rock = Math.max(rock, 0.2 * smooth(0.4, 0.75, 0.5 + 0.5 * noise(x / 7, z / 7, 2403) + 0.8 * (doors - 0.65))); // prettier-ignore
+  }
+  if (out.hue > 0 && !far.on) {
+    // light comes in where trees were cut, and where most go for wood every day the earth is trodden in patches
+    const k = gathered.at(x, z);
+    if (k > 0) {
+      out.hue *= 1 - 0.75 * k;
+      if (k > 0.3 && rock > -0.05)
+        rock = Math.max(
+          rock,
+          0.2 * smooth(0.42, 0.72, 0.5 + 0.5 * noise(x / 11, z / 11, 2402) + 0.6 * (k - 0.62)),
+        );
+    }
+  }
   h = level(x, z, h);
   if (bare.k > 0) {
     if (out.hue > 0) out.hue *= 1 - bare.k;

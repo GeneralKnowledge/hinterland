@@ -1,6 +1,7 @@
 // The small things of a face, for a drawing of somebody. The heads of the game are plain, with two dots and a line; whoever draws looks longer than that. This draws
 // lids, brows, a nose, a mouth and what the years have done, in a few strokes of the pen, no two people alike, and lays them on the very surface of the head,
 // wherever it is turned. Hair, hat, beard and light stay as they are.
+// fine: with the shade in it as well, for whoever can draw that: under the brows, beside the nose, below the lip. lit: which side the light is on, 1 or -1
 //   const l = new Likeness();  const m = l.on(crowd, id, { k, age, she }, eye, tall)      a mesh over their face, as seen from the eye; drawn.take({ over: m }) has it on the plate; m.geometry.dispose() when done
 // k: who it is; the same k is always the same face.
 import * as THREE from './vendor/three.module.min.js';
@@ -30,7 +31,7 @@ export const upright = (crowd, id) => {
 };
 
 // One face, as ink on black: how much of it there is. Everything in metres from the middle of the head; to the right as whoever draws sees it.
-function strokes({ k = 1, age = 30, she = 0 }) {
+function strokes({ k = 1, age = 30, she = 0, fine = 0, lit: side }) {
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(WIDE * FINE), height: Math.round((HIGH - LOW) * FINE) }), // prettier-ignore
     q = c.getContext('2d'),
     u = n => hash(k, n, 3041),
@@ -70,7 +71,7 @@ function strokes({ k = 1, age = 30, she = 0 }) {
     mouth = 0.0215 + 0.0025 * v(6) - 0.004 * young,
     glad = 0.0022 * v(7) - 0.0012 * old,
     nose = 0.0125 + 0.0018 * v(8) - 0.003 * young,
-    lit = u(9) < 0.5 ? -1 : 1; // of the bridge of a nose one draws one side
+    lit = side ?? (u(9) < 0.5 ? -1 : 1); // of the bridge of a nose one draws one side
   for (const s of [-1, 1]) {
     const x = d => s * d,
       E = 0.0112;
@@ -206,6 +207,44 @@ function strokes({ k = 1, age = 30, she = 0 }) {
       0.7,
       0.35,
     );
+  return shaded(c, fine, lit, old);
+}
+// Red is for the shade, so that it can be hatched and not drawn.
+function shaded(c, fine, lit, old) {
+  const q = c.getContext('2d'),
+    im = q.getImageData(0, 0, c.width, c.height),
+    s = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }),
+    g = s.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, s.width, s.height);
+  g.globalCompositeOperation = 'lighter';
+  const round = (x, y, a, b, dark) => {
+    g.save();
+    g.translate((x + WIDE / 2) * FINE, (HIGH - y) * FINE);
+    g.scale(a * FINE, b * FINE);
+    const w = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const u of [0, 0.35, 0.7, 1]) w.addColorStop(u, `rgba(255,255,255,${dark * (1 - u * u) ** 1.5})`);
+    g.fillStyle = w;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  };
+  if (fine) {
+    for (const e of [-1, 1]) {
+      round(e * 0.026, 0.0195, 0.02, 0.0105, 0.5);
+      round(e * 0.031, 0.002, 0.017, 0.006, 0.18 + 0.25 * old);
+      round(e * 0.011, -0.031, 0.007, 0.005, 0.4);
+      round(e * 0.046, -0.035, 0.018, 0.028, (e === lit ? 0.1 : 0.5) + 0.2 * old); // the cheek
+      round(e * 0.062, 0.025, 0.016, 0.034, e === lit ? 0.08 : 0.5);
+    }
+    round(-lit * 0.0115, -0.006, 0.009, 0.03, 0.62);
+    round(0, -0.0375, 0.014, 0.0065, 0.5);
+    round(0, -0.0535, 0.019, 0.004, 0.34); // the upper lip lies in the shade
+    round(0, -0.0705, 0.015, 0.0055, 0.6);
+    round(-lit * 0.02, -0.088, 0.03, 0.014, 0.5);
+  }
+  const { data } = g.getImageData(0, 0, s.width, s.height);
+  for (let i = 0; i < data.length; i += 4) im.data[i] = data[i];
+  q.putImageData(im, 0, 0);
   return c;
 }
 
@@ -214,12 +253,12 @@ export class Likeness {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tF: { value: null }, tZ: { value: null }, uNF: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() } }, // prettier-ignore
       vertexShader: `attribute float aOn;varying vec2 vU;varying vec3 vP;varying float vOn;void main(){vU=uv;vOn=aOn;vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`,
-      // green: how much ink; blue: how much of what was there before counts for nothing. Nothing where hair, a beard or a hat is
+      // red: how much shade; green: how much ink; blue: how much of what was there before counts for nothing. Nothing where hair, a beard or a hat is
       // before it, and at the edge of the face, where the line of the cheek is that of the head
       fragmentShader: `precision highp float;uniform sampler2D tF,tZ;uniform vec2 uNF,uSize;varying vec2 vU;varying vec3 vP;varying float vOn;
 void main(){float z=texture2D(tZ,gl_FragCoord.xy/uSize).x,d=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));if(-vP.z-d>mix(.016,.0075,smoothstep(.40,.50,vU.y)))discard; // the brows of the head itself stand out
 
-vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float on=vOn*smoothstep(.12,.42,abs(dot(n,normalize(vP))));gl_FragColor=vec4(0.,texture2D(tF,vU).g,on,1.);}`,
+vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float on=vOn*smoothstep(.12,.42,abs(dot(n,normalize(vP))));vec4 f=texture2D(tF,vU);gl_FragColor=vec4(f.r,f.g,on,1.);}`,
       side: THREE.DoubleSide,
     });
   }

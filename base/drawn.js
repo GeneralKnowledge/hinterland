@@ -15,8 +15,8 @@ float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fr
 float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}`,
   // press: how dark the ink; shake: how far a line strays; hatch: how much shade; wash: thin brown under it; bare: how much of the sheet is left empty round about
   HAND = { k: 1, press: 1, shake: 1, hatch: 1, wash: 0.5, bare: 1, detail: 1, way: 0 };
-// Those who draw go about it differently. way: 0 with a pen, 1 charcoal, 2 pen and water, 3 cut in wood
-export const WAYS = { pen: 0, coal: 1, wash: 2, wood: 3 };
+// Those who draw go about it differently. way: 0 with a pen, 1 charcoal, 2 pen and water, 3 cut in wood, 4 a fine pen and the patience of somebody who has learnt it
+export const WAYS = { pen: 0, coal: 1, wash: 2, wood: 3, fine: 4 };
 
 // Whoever paints takes the light as it should be: neither night nor glare.
 function lit(rgb) {
@@ -160,11 +160,18 @@ void main(){
   vec3 c=mix(paper,vec3(.45,.32,.19),brown);
   float blot=clamp(max(ink,h)*press*all*(.90+.2*grain),0.,1.);
   gl_FragColor=vec4(mix(c,vec3(.165,.115,.075),blot*.93),1.);}`);
-    // Other ways of putting the same plate on paper: way 1 charcoal, smudged with a thumb; 2 a thin pen and brown water in three strengths; 3 cut in wood and printed.
+    // Other ways of putting the same plate on paper: way 1 charcoal, smudged with a thumb; 2 a thin pen and brown water in three strengths; 3 cut in wood and printed;
+    // 4 a fine pen: lines close together that bend with whatever they lie on, crossed once, twice, three times, the darker it is.
     this.other =
       mat(/* glsl */ `uniform sampler2D tP;uniform vec4 uHand,uHand2;uniform float uA,uDetail,uWay;${NOISE}
 vec4 at(vec2 p){return textureLod(tP,vec2(p.x,1.-p.y/uA),0.);}
+float v0(vec2 p,vec2 c){return dot(p,vec2(-c.y,c.x));}
 vec4 soft(vec2 p,float r){vec4 c=at(p)*2.;for(int i=0;i<8;i++){float a=float(i)*.785;c+=at(p+r*vec2(cos(a),sin(a)))+.6*at(p+1.9*r*vec2(sin(a+.4),cos(a+.4)));}return c/14.8;}
+// One way of such lines. They fade out where the light begins, and thicken into the dark.
+float engraved(vec2 p,float way,float gap,float form,float dark,float n){
+  vec2 c=vec2(cos(way),sin(way));float s=dot(p,c),v=dot(p,vec2(-c.y,c.x))+.026*form+gap*.5*(n1(vec2(s*7.,v0(p,c)*5.+n))-.5),i=floor(v/gap),f=abs(fract(v/gap)-.5)*gap,
+    d=dark*(.86+.28*n1(vec2(s*26.,i*1.7+n))),thick=gap*(.045+.23*d),K=.62/uHand2.w;
+  return smoothstep(.04,.16,d)*smoothstep(thick+K,thick-K,f)*(.50+.45*d);}
 void main(){
   vec2 p=vec2(vU.x,(1.-vU.y)*uA);float k=uHand2.z,press=uHand.x,shake=uHand.y;
   float grain=n1(p*vec2(420.,390.)+k)*.5+n1(p*vec2(130.,900.))*.3+n1(p*31.)*.6,tooth=.6*n1(p*780.+k)+.4*n1(p*vec2(330.,410.));
@@ -188,6 +195,15 @@ void main(){
     vec3 tint=mix(vec3(.47,.33,.20),vec3(.30,.29,.30),.35+.4*n1(p*2.3+k));
     c=mix(paper,paper*tint*1.35,clamp(wet*uHand2.x*1.7*(.85+.3*grain)*all,0.,.86));
     c=mix(c,vec3(.17,.12,.085),clamp(line*.82*press*(.6+.5*n1(p*23.+k))*all,0.,.93));
+  }else if(uWay>3.5){
+    float form=soft(p,.016).x,t=clamp((1.-soft(p,.0035).x)*haze*(1.-sky)*uHand.w+.05*(rag-.5),0.,1.),h=0.,lean=.10*(fract(k*.61)-.5);
+    h=max(h,engraved(p,-.92+lean,.0050,form,smoothstep(.10,.85,t),k));
+    h=max(h,engraved(p,-.30+lean,.0054,form,smoothstep(.36,1.,t),k+3.));
+    h=max(h,engraved(p,.62+lean,.0052,form,smoothstep(.58,1.05,t),k+7.));
+    h=max(h,engraved(p,1.45+lean,.0050,form,smoothstep(.76,1.1,t),k+13.));
+    // the outline swells and thins, and is gone over where something lies in the shade
+    float o=smoothstep(.42-.16*t,1.02,A.y)*(.60+.45*n1(p*17.+k)+.35*t),twice=.4*smoothstep(.6,1.,at(q+vec2(.0016,.0011)).y)*smoothstep(.4,.8,t);
+    c=mix(paper+.012,vec3(.135,.095,.065),clamp(max(max(o,twice),h)*press*all,0.,.95));
   }else{
     // wood: the knife leaves ridges; they run with the slope of the light, and are as thick as it is dark
     float form=soft(p,.012).x,tilt=.19+.2*(fract(k*.37)-.5),v=p.y*cos(tilt)-p.x*sin(tilt)+.012*form+.0024*(n1(p*vec2(13.,22.)+k)-.5),gap=mix(.0082,.0066,step(.5,A.w)),
@@ -393,6 +409,7 @@ void main(){
           k = (j * wide + i) * 4;
         if (on < 0.01) continue;
         px[k + 1] = px[k + 1] * (1 - on) + at(1);
+        px[k] *= 1 - 0.8 * (at(0) / 255);
         // in oil the same strokes are a darker red of the skin itself
         if (rgb) for (let n = 0; n < 3; n++) rgb[k + n] *= 1 - (at(1) / 255) * [0.62, 0.74, 0.78][n];
       }

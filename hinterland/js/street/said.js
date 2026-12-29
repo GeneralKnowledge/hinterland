@@ -55,6 +55,50 @@ export class Said {
       why = e?.why.map(i => street.event(i)).find(w => w && WHY[w.kind]);
     return [e && this.tale(e, FELL), why && this.tale(why, WHY)].filter(Boolean);
   }
+  // Somebody who is learning. They say how it is with the master when the master is not listening, and that is never quite loud.
+  learns(p, h) {
+    const { street } = this,
+      { learn } = street,
+      m = street.head(h),
+      f = learn.feels(p, m),
+      n = learn.skill(p, h.trade),
+      hit = street.event(p.learns.why),
+      home = street.s.houses[p.learns.from],
+      l = [];
+    if (p.learns.done) {
+      l.push(
+        `I know the trade now. ${Math.floor(p.learns.saves ?? 0)} pence put by, and I am waiting for a door.`,
+      );
+      if (!street.empty().length) l.push('There is not one house empty on this street. Somebody would have to move, or worse.'); // prettier-ignore
+      l.push(f < -0.1 ? `The day I have my own door I will never say ${m.name}’s name again.` : `${m.name} pays me now. It is odd, to be paid by the one who taught you to hold a needle.`); // prettier-ignore
+      return l;
+    }
+    if (hit && street.s.d - hit.day < 12) l.push('It is nothing. I walked into the door.', `I spoiled one. Only one. ${m.name} does not count like that.`); // prettier-ignore
+    if (f < -0.25) l.push('Do not tell anybody that I asked, but how far is it to the next city?');
+    else if (f > 0.2) l.push(`${m.name} showed me again, and did not even sigh.`);
+    l.push(n < 0.25 ? 'I sweep. I carry. I watch. Mostly I sweep.' : n < 0.6 ? 'Last year I was not allowed to touch it. Now I am not allowed to stop.' : 'That one there is mine. Nobody can tell. I can tell.'); // prettier-ignore
+    if (home)
+      l.push(home.home === null ? 'My people have no door any more. I give them my crust when nobody looks.' : `My people live just over there. I see ${street.head(home).name} go by. We nod.`); // prettier-ignore
+    else if (p.learns.place) l.push(`I am from ${p.learns.place}. I walked here by myself.`);
+    else l.push('There is nobody I could go home to. So I had better learn this.');
+    return l;
+  }
+  // What there is to say in a house where somebody learns, or from which a child has gone to learn.
+  house(h) {
+    const { street } = this,
+      { s } = street,
+      l = [],
+      [q] = street.learn.of(h);
+    if (q && !q.learns.done) {
+      const f = street.learn.feels(street.head(h), q),
+        good = street.learn.skill(q, h.trade);
+      l.push(f > 0.15 ? `${q.name} has better hands than I had. I have not said so.` : good < 0.3 ? `${q.name} spoils more than they make. I did too, they say.` : `${q.name} is learning it. One day I will be in the way.`); // prettier-ignore
+    }
+    const c = Object.values(s.people).find(p => p.learns?.from === h.id && !p.learns.done);
+    if (c)
+      l.push(`Our ${c.name} is learning with ${street.head(street.of(c)).name}. It is quieter at table.`);
+    return l;
+  }
   // now: { u } the hour, what: what they are at (the last entry of their stretch), n: how often they have been spoken to
   line(id, n, { u, what = {}, liked = 0 }) {
     const { street } = this,
@@ -70,6 +114,7 @@ export class Said {
       lord = own && street.head(own);
     if (p.held) return 'Keep away from me.';
     if (h.likes.you < -0.3) return any(['I know who you are. Go on walking.', 'Not with you.']);
+    if (p.learns) return any(this.learns(p, h));
     if (age < 14) {
       if (street.foul > 0.6) l.push('The stream goes all the way to the gate now. I sent a boat.');
       if (h.hungry > 1) l.push('Is that bread? Do you have bread?');
@@ -143,6 +188,7 @@ export class Said {
       l.push(
         `${street.head(s.houses[c.owes])?.name} owes me ${Math.ceil(c.n)} pence. You would think that made me the happier one.`,
       );
+    l.push(...this.house(h));
     // what they are
     if (h.trade === 'baker')
       l.push(
@@ -168,8 +214,8 @@ export class Said {
     if (rank === 'key') l.push('This door is mine. Nobody can put me out of it but me.');
     if (rank === 'tenant' && lord)
       l.push(`The house is ${lord.name}’s. The nails I put in it are ${lord.name}’s now, too.`);
-    const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined', 'went away', 'took other work'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
-    if (e) l.push({ 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.`, 'went away': `${e.name ?? 'Somebody'} has gone, with the whole family. There was nothing to do here that anybody pays for.`, 'took other work': `${this.name(e.by)} carries stones at the wall now. The old work did not feed them.` }[e.kind]); // prettier-ignore
+    const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined', 'went away', 'took other work', 'ran away', 'ran home', 'opened their own door', 'took over the workshop', 'took the trade along'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
+    if (e) l.push({ 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.`, 'went away': `${e.name ?? 'Somebody'} has gone, with the whole family. There was nothing to do here that anybody pays for.`, 'took other work': `${this.name(e.by)} carries stones at the wall now. The old work did not feed them.` , 'ran away': `${this.name(e.to)}’s ${e.name} is gone, in the middle of the night. Nobody asks why. Everybody looks at ${this.name(e.to)}.`, 'ran home': `${this.name(e.by)} has run home from learning. ${this.name(e.to)} opened the door and said nothing.`, 'opened their own door': `${this.name(e.by)} has a door of their own now, and does what ${this.name(e.to)} does, one street end further.`, 'took over the workshop': `${this.name(e.by)} came to sweep there once. Now it is their name on the door.`, 'took the trade along': `${e.name} has gone to look for a place where there is no ${e.what} yet.` }[e.kind]); // prettier-ignore
     if (!l.length)
       l.push(
         'One gets by.',

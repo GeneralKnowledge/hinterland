@@ -1,0 +1,121 @@
+import './hooks.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { Street, YEAR } = await import('../js/street/rules.js');
+const { Said } = await import('../js/street/said.js');
+
+// Twenty-four doors on a straight street: nothing here depends on where they stand.
+const along = { long: 150, half: 5, at: (s, a, way) => (way ? [a, s, 0, 1] : [a, s]) },
+  homes = Array.from({ length: 24 }, (_, i) => ({ i, x: i % 2 ? 4.6 : -4.6, z: 6 + 6 * i, yaw: i % 2 ? -Math.PI / 2 : Math.PI / 2, s: 6 + 6 * i, side: i % 2 ? 4.6 : -4.6 })), // prettier-ignore
+  street = (seed, more) => new Street({ homes, along, gate: [0, 170, 0, 1], store: [0, 0, 1], secs: 2100, names: [['Ser', 'Mar', 'Il', 'Tov'], ['ana', 'ek', 'is', 'a']], from: ['Birchholt'], ...more }, { seed, day: 0, past: 0 }), // prettier-ignore
+  live = (S, days, each) => {
+    for (let d = S.s.d + 1, end = d + days; d < end; d++) {
+      S.advance(d + 0.5);
+      each?.(d);
+    }
+  },
+  crafts = ['weaver', 'cobbler', 'potter', 'chandler', 'cooper'];
+
+test('children go to a master, some learn the trade and some run away, and what they became has a beginning', () => {
+  const kinds = {},
+    end = [];
+  for (const seed of [1, 2, 3, 4]) {
+    const S = street(seed),
+      seen = new Set();
+    live(S, YEAR * 7, () => {
+      for (const e of S.s.log) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
+        if (e.kind === 'ran away' || e.kind === 'ran home' || e.kind === 'sent back') end.push(!!S.event(e.why[0]) && S.event(e.why[0]).kind === 'beaten'); // prettier-ignore
+      }
+      for (const p of Object.values(S.s.people)) {
+        if (!p.learns) continue;
+        const h = S.of(p);
+        assert.ok(h.folk.includes(p.id));
+        assert.ok(S.head(h) !== p || !h.folk.some(i => !S.s.people[i].learns), 'the house is the master’s');
+      }
+    });
+  }
+  for (const k of ['went to learn', 'learned the trade', 'beaten', 'opened their own door']) assert.ok(kinds[k] > 2, `${k}: ${kinds[k]}`); // prettier-ignore
+  assert.ok(end.length > 2 && end.every(Boolean), 'nobody runs without having been beaten');
+});
+test('it is a hard master from whom they run, and with a kind one they stay', () => {
+  const ran = kind => {
+    let n = 0,
+      all = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const S = street(seed),
+        seen = new Set();
+      live(S, YEAR * 4, () => {
+        for (const h of S.houses) if (S.teaches(h)) S.head(h).kind = kind;
+        for (const e of S.s.log) {
+          if (seen.has(e.id)) continue;
+          seen.add(e.id);
+          if (e.kind === 'went to learn') all++;
+          if (['ran away', 'ran home', 'sent back'].includes(e.kind)) n++;
+        }
+      });
+    }
+    return n / all;
+  };
+  const hard = ran(0.05),
+    good = ran(0.95);
+  assert.ok(hard > 3 * good && hard > 0.15, `${hard} and ${good}`);
+});
+test('whoever knows a trade goes on with it where they arrive, and a child by itself is taken in to learn', () => {
+  const arrivals = [{ coin: 30, why: 'own door', from: 'Hartholm', folk: [{ name: 'Orsa', age: 22 }] }],
+    children = [{ coin: 2, why: 'to learn', from: 'Birchholt', folk: [{ name: 'Wim', age: 13 }] }];
+  let S = null;
+  const taught = { Orsa: 'potter' },
+    settles = q => ({ ...q, settles: id => taught[q.name] && S.lives.learns(id, taught[q.name], 0.9) }),
+    one = l => {
+      const m = l.shift();
+      return m && { ...m, folk: m.folk.map(settles) };
+    };
+  let ready = false;
+  S = street(3, { road: { goes: () => {}, comes: () => (ready ? one(arrivals) : null), child: () => (ready ? one(children) : null) } }); // prettier-ignore
+  ready = true;
+  live(S, YEAR * 2);
+  const by = name => S.s.log.find(e => e.kind === 'came' && e.from === 'Hartholm' && name);
+  assert.equal(by('Orsa')?.what, 'potter');
+  const e = S.s.log.find(e => e.kind === 'went to learn' && e.from === 'Birchholt');
+  assert.ok(e, 'the child has found a master');
+});
+test('when a master without a family dies, whoever has learned there goes on', () => {
+  let n = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const S = street(seed);
+    for (let k = 0; k < 40 && !n; k++) {
+      live(S, 20);
+      const p = Object.values(S.s.people).find(p => p.learns && crafts.includes(p.learns.of) && S.age(p) >= 15 && S.learn.skill(p, p.learns.of) > 0.6); // prettier-ignore
+      if (!p) continue;
+      const h = S.of(p),
+        { trade } = h;
+      for (const q of S.learn.family(h)) S.dies(q.id, 'illness');
+      assert.equal(S.of(p), h);
+      assert.equal(h.trade, trade);
+      assert.equal(S.head(h), p);
+      assert.ok(!p.learns);
+      assert.ok(S.s.log.some(e => e.kind === 'took over the workshop' && e.by === p.id));
+      n++;
+    }
+  }
+  assert.ok(n > 0);
+});
+test('they say how it is, and what they say is so', () => {
+  const S = street(2),
+    T = new Said(S);
+  let said = 0;
+  live(S, YEAR * 4, () => {
+    for (const p of Object.values(S.s.people)) {
+      if (!p.learns || p.held) continue;
+      for (let n = 0; n < 6; n++) {
+        const l = T.line(p.id, n, { u: 0.3 });
+        assert.ok(l && !/undefined|NaN|null/.test(l), l);
+        said++;
+      }
+    }
+  });
+  assert.ok(said > 50);
+});

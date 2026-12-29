@@ -52,7 +52,18 @@ function world(seed) {
       woods: { people: { list: [] } },
       roads: { trade },
       farms: { life },
-      cities: [{ name: CITY, street: { street: street(seed, { road: road(() => trade, CITY) }) } }],
+      cities: [
+        {
+          name: CITY,
+          street: {
+            street: street(seed, {
+              road: road(() => trade, CITY),
+              lives: () => trade.lives,
+              mind: id => `${CITY}:${3000 + id}`,
+            }),
+          },
+        },
+      ],
     };
   g.village = new Village(g, { live: new Map() });
   trade.advance(START);
@@ -172,6 +183,31 @@ test('whoever leaves one place is the same person in the next, with their coin a
   street.goes(street.grown(h)[0].id, 'debts');
   assert.equal(R.road[0].folk.length, n);
   assert.ok(R.road[0].coin >= 0);
+});
+test('a child from a farm goes to the city to learn, and is still that child', () => {
+  const { g, trade, life, street } = world(5),
+    { residents: R, lives } = trade,
+    o = sites.find(o => life.s.at[o.id].homes.length),
+    p = life.s.at[o.id].homes[0].folk[0];
+  lives.happened({ who: ['farm:' + p.id], thing: 'the flood', did: 'climbed', danger: 0.9, hurt: 0.4 });
+  R.road.length = 0;
+  R.leaves({ from: o.id, to: CITY, why: 'to learn', coin: 2, folk: [{ name: 'Wendel', age: 12.5, mind: 'farm:' + p.id }] }); // prettier-ignore
+  const who = () => Object.values(street.s.people).find(q => q.name === 'Wendel' && q.learns);
+  for (let i = 0; i < 60 && !who(); i++) g.go(1);
+  const q = who(),
+    id = `${CITY}:${3000 + q.id}`;
+  assert.equal(q.learns.from, null);
+  assert.ok(q.learns.place);
+  assert.ok(lives.own(id).some(m => m.thing === 'the flood'));
+  g.go(40);
+  assert.ok(Object.values(lives.knows(id))[0] > 0.05, 'and learns something');
+  // what they know goes with them, wherever they go
+  const { of } = q.learns,
+    n = lives.knows(id)[of];
+  street.goes(q.id, 'ran away');
+  const m = R.road.find(m => m.folk[0].name === 'Wendel');
+  assert.equal(lives.knows(m.folk[0].mind)[of], n);
+  assert.deepEqual(lives.knows(id), {});
 });
 test('in a few years several people have moved from one place to another, and none is in two', () => {
   const { g, trade, life } = world(6),

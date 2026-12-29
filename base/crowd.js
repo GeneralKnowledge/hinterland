@@ -6,6 +6,7 @@ import { STUFF, head, locks, hand } from './anatomy.js';
 import { Mover, PART, PARTS, poses } from './moves.js';
 import { Solid, BOARD, TALL, moved } from './solid.js';
 import { hash } from './random.js';
+import { finery } from './finery.js';
 import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
 import { Held } from './held.js';
@@ -26,7 +27,7 @@ const CLOTH = 0,
   SECOND = 11, // cloth of the second colour; clothes.js says which
   PLAITED = 12, // straw
   LINEN = 13,
-  APRON = 14, // linen or leather
+  APRON = 14, // linen or leather; 15 to 18 are in finery.js
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
 // What the ready-made heads and hands (anatomy.js) are of, in these numbers; and the numbers of the pieces of which everybody has some: a cut of hair or a hood,
@@ -39,7 +40,21 @@ const OF = {
     [STUFF.lips]: LIPS,
     [STUFF.mouth]: IRIS,
   },
-  OWN = { short: 40, long: 41, bald: 42, stubble: 43, full: 44, open: 45, shut: 46, openL: 47, shutL: 48 },
+  OWN = {
+    short: 40,
+    long: 41,
+    bald: 42,
+    stubble: 43,
+    full: 44,
+    open: 45,
+    shut: 46,
+    openL: 47,
+    shutL: 48,
+    thin: 80,
+    point: 81,
+    lip: 82,
+    great: 83,
+  },
   FACE = [0, 1.655, -0.012],
   WRIST = [0.23, 0.9, 0];
 
@@ -209,7 +224,7 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
       8,
     );
     piece(9, head(fine), FACE);
-    for (const style of ['short', 'long', 'bald', 'stubble', 'full'])
+    for (const style of ['short', 'long', 'bald', 'thin', 'stubble', 'full', 'point', 'lip', 'great'])
       piece(OWN[style], locks(style, fine), FACE);
   } else {
     tube(
@@ -505,7 +520,10 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     9,
   );
   if (moved && !far) garments(tube, { P, N, S, I }, fine);
-  const plain = I.length; // what only the wild wear comes last, and is left out of the draw while nobody there has any of it
+  // What only the rich wear, and after it what only the wild do, come last, and are left out of the draw while nobody there has any of it.
+  const poor = I.length;
+  if (moved && !far) finery(tube, { P, N, S, I }, fine);
+  const plain = I.length;
   if (moved && !far) worn(tube, { P, N, S, I }, fine);
   const g = new THREE.InstancedBufferGeometry(),
     a = (d, k) => new THREE.BufferAttribute(new Float32Array(d), k);
@@ -514,6 +532,7 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
   g.setAttribute('aSkin', a(S, 4));
   g.setIndex(I);
   g.userData.plain = plain;
+  g.userData.poor = poor;
   if (moved) g.setAttribute('aTwo', a(carried(P, S), 3));
   return g;
 }
@@ -792,7 +811,7 @@ function carried(P, S) {
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
     else if (b === OWN.open || b === OWN.shut) q = [PART.foreR, PART.handR, r(0.93, 0.88, y)];
     else if (b === OWN.openL || b === OWN.shutL) q = [PART.foreL, PART.handL, r(0.93, 0.88, y)];
-    else if (b >= 40 && b < 50) q = [PART.head, 0, 0];
+    else if ((b >= 40 && b < 50) || b >= 80) q = [PART.head, 0, 0];
     else if (b === 23 || b === 39) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
@@ -809,9 +828,18 @@ function carried(P, S) {
         0,
         0,
       ];
-    if (b === 22 || b === 31 || b === 32 || b === 52 || b === 53 || b === 59) {
+    if (b >= 60 && b < 80) {
+      const on = b - 60;
+      if (on < 2 || on === 5 || on === 9) q = [PART.head, 0, 0];
+      else if (on === 2) q = [PART.hips, PART.thighL, 0.3];
+      else if (on === 7) q = [PART.head, PART.chest, 0.75];
+      else if (on === 10) q = [PART.chest, PART.armL + R, 0.4];
+      else if (on !== 8) q = y > 1.36 && Math.abs(x) > 0.1 ? [PART.chest, PART.armL + R, 0.25] : [PART.hips, PART.chest, r(0.98, 1.32, y)]; // prettier-ignore
+    }
+    if (b === 22 || b === 31 || b === 32 || b === 52 || b === 53 || b === 59 || b === 68) {
       // over the back it bends with it, at the shoulders with the arms, and what hangs lower goes with the legs
-      const leg = b === 22 || b === 52 ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x))) : 0;
+      const leg =
+        b === 22 || b === 52 || b === 68 ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x))) : 0;
       q = leg
         ? [PART.hips, PART.thighL + R, leg]
         : y > 1.5
@@ -836,14 +864,14 @@ function carried(P, S) {
   }
   return o;
 }
-const NONE = [0, 0, 0, 0], // nobody in particular's clothes
+const NONE = [0, 0, 0, 0, 0, 0, 0, 0], // nobody in particular's clothes
   SITS = 2 ** 18; // with the first number of `fit`, above what clothes.js has in it: how far they have sat down, in 7 steps
 const FEW = 10, // how many have fingers at once
   NEAR = 10, // metres: beyond that a finger is thinner than a dot or two
   OFF = 22, // from here on nobody can count the corners of a sleeve
   DIM = 46, // from here on a tenth of the points will do, and a hat is a colour
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
-  ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit'],
+  ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'],
   BALL = new THREE.Sphere();
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6, bow: 7 },
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
@@ -980,14 +1008,18 @@ export class Crowd {
       if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
     }
     if (few && far.length > 1) far.sort((a, b) => a[0] - b[0]);
-    for (const [d, i, fur] of far) put(few && d < NEAR && few.n < FEW ? few : dim && d > DIM && !fur ? dim : off && d > OFF ? off : rest, i);
+    for (const [d, i, fur] of far)
+      put(
+        few && d < NEAR && few.n < FEW ? few : dim && d > DIM && !fur ? dim : off && d > OFF ? off : rest,
+        i,
+      );
     for (const o of layers) {
       o.g.instanceCount = o.n;
       o.mesh.visible = o.n > 0;
       if (o.n) for (const k in o.at) o.at[k].needsUpdate = true;
     }
   }
-  // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look, fit (clothes.js) }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
+  // list: [{ id, x, y, z, yaw, tall, build (0; -1 lean .. 1 stout), folk, tone, hood, stoop, work, sit, gear, look, fit (clothes.js: 4 numbers for what they have on, 4 for hair and finery) }]. dt in seconds. Returns nothing; what each is doing now is in `known`.
   show(list, dt) {
     const { eye } = this.stage;
     this.tick++;
@@ -995,6 +1027,7 @@ export class Crowd {
     this.held?.begin();
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
+      rich = list.some(p => p.fit?.[5] > 0),
       set = (l, n, a, b, c, d) => (
         (l[n * 4] = a),
         (l[n * 4 + 1] = b),
@@ -1005,7 +1038,7 @@ export class Crowd {
     for (const p of list) {
       if (this.n >= this.max) break;
       const n = this.n,
-        { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F } = this.row,
+        { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F, aLook: K } = this.row,
         fit = p.fit ?? NONE;
       let k = this.known.get(p.id);
       if (!k || Math.hypot(p.x - k.x, p.z - k.z) > 5)
@@ -1069,6 +1102,7 @@ export class Crowd {
       );
       set(W, n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
       set(F, n, fit[0] + Math.round(k.sit * 7) * SITS, fit[1], fit[2], fit[3]);
+      set(K, n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
       k.row = n;
       k.pose = this.pose;
       k.p = p;
@@ -1080,7 +1114,12 @@ export class Crowd {
             k.busy = new AtWork(p.id);
             k.mover.hands = (M, a, dt) => {
               const { mover: m } = k;
-              k.has = holding(k.p, k.go * 1.35, m.busy > 0 || m.player?.full ? '' : m.now, m.busy > 0 ? undefined : m.does);
+              k.has = holding(
+                k.p,
+                k.go * 1.35,
+                m.busy > 0 || m.player?.full ? '' : m.now,
+                m.busy > 0 ? undefined : m.does,
+              );
               const { eye } = this.stage,
                 sits = /^sitting/.test(m.now) ? 'seat' : m.now === 'sit-ground-idle' ? 'ground' : null;
               if (sits || k.seat) {
@@ -1100,7 +1139,8 @@ export class Crowd {
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }
         }
-        if (begins?.clip) Object.assign(k.mover, { now: begins.clip, t: begins.t, was: null, fade: 1, busy: 0 });
+        if (begins?.clip)
+          Object.assign(k.mover, { now: begins.clip, t: begins.t, was: null, fade: 1, busy: 0 });
         k.mover.show(
           this.moves,
           p,
@@ -1115,7 +1155,8 @@ export class Crowd {
       this.n++;
     }
     this.held?.end();
-    for (const { g } of this.layers) g.setDrawRange(0, wild ? Infinity : g.userData.plain);
+    for (const { g } of this.layers)
+      g.setDrawRange(0, wild ? Infinity : rich ? g.userData.plain : g.userData.poor);
     if (this.moves) this.poses.needsUpdate = true;
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
@@ -1149,7 +1190,12 @@ export class Crowd {
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
-    if (k.has && k.sit <= 0.5 && (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display|bears)$/.test(p.act))) gear += -1 - p.gear;
+    if (
+      k.has &&
+      k.sit <= 0.5 &&
+      (p.gear === GEAR.tool || p.gear === GEAR.basket || /^(march|display|bears)$/.test(p.act))
+    )
+      gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
     H[n * 4 + 1] = p.fists ?? (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
@@ -1267,7 +1313,7 @@ export class Throng {
       defines = { FOLKS: uFolk.value.length };
     this.bodies = this.#layer(
       shape(true, armed ? 'armed' : true),
-      ['aAt', 'aHow', 'aDo', 'aWho', 'aFit'],
+      ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'],
       stage.mat(G.crowdV, G.crowdF, { ...u, tPose: { value: this.table.texture } }, { side: THREE.DoubleSide, defines: { ...defines, MOVES: 1, TABLE: 1, PLAIN: 1 } }), // prettier-ignore
     );
     const g = new THREE.InstancedBufferGeometry();
@@ -1275,16 +1321,21 @@ export class Throng {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this.flat = this.#layer(
       g,
-      ['aAt', 'aDo', 'aWho', 'aFit', 'aCell', 'aBox'],
-      stage.mat(G.pictureV, G.pictureF, { ...u, ...this.pictures.uniforms }, {
-        defines,
-        alphaToCoverage: true, // how much of a dot they fill goes there, and must not end up in the page's own see-through
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.ZeroFactor,
-        blendSrcAlpha: THREE.ZeroFactor,
-        blendDstAlpha: THREE.OneFactor,
-      }),
+      ['aAt', 'aDo', 'aWho', 'aFit', 'aLook', 'aCell', 'aBox'],
+      stage.mat(
+        G.pictureV,
+        G.pictureF,
+        { ...u, ...this.pictures.uniforms },
+        {
+          defines,
+          alphaToCoverage: true, // how much of a dot they fill goes there, and must not end up in the page's own see-through
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.ZeroFactor,
+          blendSrcAlpha: THREE.ZeroFactor,
+          blendDstAlpha: THREE.OneFactor,
+        },
+      ),
     );
     this.base = { x: 0, y: 0, z: 0 };
     stage.before.push(() =>
@@ -1344,7 +1395,8 @@ export class Throng {
       legs = /^walk|^jog|^sprint|-run$/;
     if (from) {
       if (from.now === clip) q.t = from.t;
-      else if (legs.test(clip) && legs.test(from.now)) q.t = (from.t / this.moves.long(from.now)) * at[clip][2];
+      else if (legs.test(clip) && legs.test(from.now))
+        q.t = (from.t / this.moves.long(from.now)) * at[clip][2];
     } else if (!had) q.t = hash(who.i ?? who.id ?? 0, 8, 931) * at[clip][2];
     if (!(from && from === mover)) q.t += this.dt * rate;
     q.clip = clip;
@@ -1388,11 +1440,18 @@ export class Throng {
     at.aDo.setXYZW(n, 0, 0, gear, tone);
     at.aWho.setXYZW(n, folk, tone, hood, 0);
     at.aFit.setXYZW(n, fit[0], fit[1], fit[2], fit[3]);
+    at.aLook.setXYZW(n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
     if (o === this.bodies) return void at.aHow.setXYZW(n, yaw, first + Math.floor(u * rows), 0, 0);
     const s = p.strips[Math.floor(u * p.strips.length)],
       away = yaw - Math.atan2(-X, -Z), // 0: they turn their back
       side = Math.round((away / 6.2831853) * SIDES);
-    at.aCell.setXYZW(n, (s % ACROSS) * SIDES + (((side % SIDES) + SIDES) % SIDES), Math.floor(s / ACROSS), w, Math.cos(away));
+    at.aCell.setXYZW(
+      n,
+      (s % ACROSS) * SIDES + (((side % SIDES) + SIDES) % SIDES),
+      Math.floor(s / ACROSS),
+      w,
+      Math.cos(away),
+    );
     at.aBox.setXYZW(n, p.box[0], p.box[1], p.box[2], Pictures.stretch(p, high));
   }
   end() {

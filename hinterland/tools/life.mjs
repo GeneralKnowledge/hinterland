@@ -271,10 +271,28 @@ async function king() {
     `${sat.n} waiting before the seat, and ${sat.seen} of them to be seen`,
   );
   say(sat.sits, `sitting: ${sat.says.join(' / ')}`);
+  // what is worn at court: an order, taken back again; and the crown is on one's own head once there is the coin for it
+  const worn = await p.evaluate(() => {
+    const f = game.life.now,
+      F = f.C.fashion;
+    while (f.s.court.length) f.leaf.body.querySelector('button').click();
+    reply(/What is worn at your court/).click();
+    const page = [...f.leaf.body.children].map(e => e.textContent);
+    reply(/Nobody may wear a beard/).click();
+    const law = F.mode.law;
+    reply(/Take it back/).click();
+    reply(/Gold, and fur/).click();
+    F.s.pomp = 0.8;
+    F.s.crown = { form: 3, day: 0, by: f.name };
+    reply(/^Back/).click();
+    game.clothe();
+    return { page, law, after: F.mode.law, show: F.s.you.show, head: game.one.worn.head };
+  });
+  say(worn.law === 'shaven' && !worn.after && worn.show === 1, `orders about beards: ${worn.page.join(' / ')}`); // prettier-ignore
+  say(worn.head === 'crown3', `on one's own head: ${worn.head}`);
   const out = await p.evaluate(() => {
     const f = game.life.now,
       { trade } = f;
-    while (f.s.court.length) f.leaf.body.querySelector('button').click();
     reply(/four guards/).click();
     const said = f.answer;
     f.leaf.el.querySelector('.shut').click();

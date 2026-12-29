@@ -188,6 +188,20 @@ export function told(e, name, when) {
       );
     case 'appointed':
       return up(`${e.name} became ${e.what} of ${to}${{ kin: `. ${e.by ?? 'Somebody'} is a relative`, promise: ', as had been promised', paid: ', and it was not cheap' }[e.because] ?? ''}.`); // prettier-ignore
+    case 'looked at':
+      return up(`in ${to} they all look at what ${e.by} has on now, and not at ${e.name}.`);
+    case 'had a crown made':
+      return up(`${e.by} of ${to} had a crown made. It is said to be heavy.`);
+    case 'sold the crown':
+      return up(`${e.by} sold the crown of ${to}. The hat is warmer.`);
+    case 'dressed in bread':
+      return up(`there was no bread in ${to}, and ${e.by} came out in gold thread.`);
+    case 'decreed':
+      return up(`${by} ordered that ${{ shaven: 'nobody', 'guard bearded': 'every guard', 'guard only': 'only the ruler’s own guard', colour: 'nobody else' }[e.what]} in ${to} ${{ shaven: 'may wear a beard', 'guard bearded': 'is to have a beard', 'guard only': 'may wear a beard', colour: `may wear ${e.hue}` }[e.what]}.${e.of ? ` ${e.of} had ${e.what === 'shaven' ? 'had' : 'never had'} one.` : ''}`); // prettier-ignore
+    case 'kept the beard':
+      return up(e.what === 'guard bearded' ? `${e.by} of ${to} was told to grow a beard, and shaves every morning.` : e.what === 'colour' ? `${e.by} of ${to} goes on wearing the ruler's colour.` : `${e.by} of ${to} was told to shave, and has not.`); // prettier-ignore
+    case 'order lifted':
+      return up(`${{ shaven: 'people may have beards again', 'guard bearded': 'the guards may shave again', 'guard only': 'anybody may have a beard again', colour: 'people may wear what colour they like again' }[e.what]} in ${to}. ${e.name ?? 'Whoever ruled before'} had wanted it otherwise.`); // prettier-ignore
     case 'bribed':
       return up(`${by} gave ${e.name} of ${to} ${e.n} in coin.`);
     case 'held back':

@@ -705,7 +705,7 @@ export function parts({ first, also = [] }, all = [], land = {}) {
   if (first.about !== 'fire' && HELD(first.about)) (o.hang = first.about), (o.out = first.feel === 'fear'), say('hang', first);
   if (legs) say('gait', legs);
   return { ...o, why };
-}; // prettier-ignore
+} // prettier-ignore
 // Draws that. names: how many dead of theirs there are.
 export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}, h) {
   const part = (of, ...only) => camps[of](b, { many, shore, only, site }, h);
@@ -843,8 +843,8 @@ export function dressed(o, id, { first = false } = {}) {
     gait = { ...(o.gait && o.gait !== 'fours' && { gait: o.gait }) };
   delete d.gait;
   if (o.edge !== 'stakes' && !arms) delete d.gear;
-  if (l && !o.out && h(1) < 0.55) d.fit = [d.fit[0], h(2) < 0.5 ? dyed(DYES[l[1]]) : d.fit[1], dyed(DYES[l[1]]), d.fit[3]];
+  if (l && !o.out && h(1) < 0.55) d.fit = [d.fit[0], h(2) < 0.5 ? dyed(DYES[l[1]]) : d.fit[1], dyed(DYES[l[1]]), ...d.fit.slice(3)];
   const skin = !o.out && { 'a wolf': SKINS.wolf, 'a bear': SKINS.bear, 'a stag': SKINS.stag, 'a raven': SKINS.raven }[o.about];
   if (skin && (first || h(3) < 0.5)) d.worn = skin;
   return { ...d, ...gait };
-}; // prettier-ignore
+} // prettier-ignore

@@ -57,15 +57,22 @@ export function strip(st, bit) {
   st.wear &= ~bit;
   if (bit & WEAR.plates) st.coat = null;
 }
-// How the figure is to be dressed (Traveller.dress).
-export function looks(st) {
+// How the figure is to be dressed (Traveller.dress). crown: which one they rule in, if they do; it needs a bare head.
+export function looks(st, crown = null) {
   const cloak = CLOTHES.cloak[st.dress.cloak],
     tunic = CLOTHES.tunic[st.dress.tunic];
   return {
     cloth: cloak.dye ?? undefined,
     cloak: st.dress.cloak !== 'none' || st.cult,
     tunic: tunic.dye,
-    head: st.wear & WEAR.helmet && !st.cult ? 'helmet' : st.cult ? 'hood' : st.dress.head,
+    head:
+      st.wear & WEAR.helmet && !st.cult
+        ? 'helmet'
+        : st.cult
+          ? 'hood'
+          : crown !== null && st.dress.head === 'bare'
+            ? 'crown' + crown
+            : st.dress.head,
     body: st.wear & WEAR.plates ? (st.coat ? 'mail' : 'plates') : (tunic.over ?? null),
   };
 }

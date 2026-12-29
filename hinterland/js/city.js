@@ -9,6 +9,7 @@ import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
 import { Homes, IRON } from 'base/homes.js';
+import { TOUCH } from 'base/stage.js';
 import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
@@ -24,7 +25,7 @@ import { habit } from 'base/moves.js';
 import { StreetLife } from './street/street.js';
 import { Quarter } from './quarter.js';
 import { Minster } from './minster.js';
-import { Funerals } from './funerals.js';
+import { Funerals, FARS, GUESTS } from './funerals.js';
 import { Places } from './places.js';
 import { Clubs } from './clubs.js';
 import { Hall, COURT } from './court.js';
@@ -308,6 +309,7 @@ const CLIPS = [
   'singing',
   'farm-watering',
   'shovel-dig',
+  ...FARS, // what those do who mourn (funerals.js)
 ];
 const homeOf = ({ i, q }, doors) => doors[(i * 7 + floor(q(1) * 5)) % doors.length];
 const SLOT = 0.06,
@@ -699,7 +701,8 @@ export class City extends Part {
     );
     this.people.more = (add, now) => this.#near(add, now);
     this.throng = new Throng(stage, g.stage.moves, CLIPS, {
-      max: PEOPLE,
+      max: PEOPLE + GUESTS,
+      clad: TOUCH ? 120 : 420,
       uFolk: this.homes.U.uFolk,
       uFire: this.homes.U.uFire,
       uBounce: this.homes.U.uBounce,
@@ -1197,6 +1200,7 @@ export class City extends Part {
       show(m, o);
     }
     this.street?.each(show);
+    this.funerals.each(day, show); // those who have come in for a great funeral
     near.sort((a, b) => a[0] - b[0]);
     const most = 78 * share;
     near.forEach(([, m, q, off], i) => {
@@ -1394,9 +1398,10 @@ export class City extends Part {
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
-    const q = throng.step(
+    const mourns = this.funerals.far(m, o),
+      q = throng.step(
       m,
-      habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
+      mourns ?? habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
       people.crowd.known.get(id)?.mover,
     );
     // a little beside their place, as their body is (base/weave.js)
@@ -1408,7 +1413,7 @@ export class City extends Part {
       o.yaw + turn,
       this.tall(m),
       q.clip,
-      q.t,
+      mourns?.[2] ?? q.t, // whoever does it together with others
       m.p.dye,
       m.tone,
       m.hood,
@@ -1421,6 +1426,7 @@ export class City extends Part {
     const me = n % 2 ? null : this.minds.says(o.p, n);
     if (me) return me;
     if (o.p.street) return this.street.says(o.p, n) ?? 'Hm.';
+    if (o.p.guest) return this.funerals.says(o.p.guest, n) ?? this.funerals.away(o.p.guest, n);
     const m = this.folk[o.p.id - 1],
       mourns = m && this.funerals.says(m, n),
       own = this.g.life?.says(o.p, n, m, this);

@@ -10,7 +10,7 @@ import { Flame } from 'base/flame.js';
 import { Puffs } from 'base/water.js';
 import { GEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
-import { COURT } from './court.js';
+import { COURT, ROW, STEP } from './court.js';
 import { court } from './greats.js';
 
 const { hypot, floor, min, max, sin, cos, PI, sqrt, atan2 } = Math,
@@ -99,10 +99,60 @@ export class Funerals {
   }
   begins(day) {
     if (this.R && day > this.R.on + START - EARLY - 0.001 && day < this.end) return;
-    const R = this.dear?.s.rites.find(R => day >= R.on + START - EARLY && day < R.on + 0.95 && !R.off);
-    if (R === this.R) return;
+    const { city } = this,
+      R = this.dear?.s.rites.find(R => day >= R.on + START - EARLY && day < R.on + 0.95 && !R.off);
+    if (R && R === this.R) return;
+    // no bread is reason enough, without anybody dead (base/softly.js), as long as there are enough of them
+    const c = city.trade?.court(city.side)?.c,
+      today = floor(day),
+      riot = !R && c?.riot?.heat > 0.12 && day % 1 > START - EARLY && day % 1 < 0.6 && today;
+    if (riot && this.R?.on === riot) return;
+    if (!R && !riot && !this.R) return;
     this.clear();
     if (R) this.#plan(R);
+    else if (riot) this.#crowd(c.riot, riot);
+  }
+  // They come together on the market, and go from there to the gate of whoever rules, to shout and to throw what lies about. The guard stands before it.
+  #crowd({ heat, name, since }, on) {
+    const { city } = this,
+      { folk } = city,
+      n = 26 + 120 * heat,
+      M = city.site.place('market'),
+      [x, z] = (this.middle = this.#middle(M, 3.6)),
+      R = { id: 7000 + floor(since), on, of: 'bread', kind: 'riot', at: 'seat', level: 1, name, dear: 0, crowd: true }, // prettier-ignore
+      up = (x, z) => city.up(x + city.at.x, z + city.at.z),
+      l = folk
+        .filter(m => fit(m) && !m.role && !['guard', 'child'].includes(m.job))
+        .sort((a, b) => hash(a.i, R.id, 2670) - hash(b.i, R.id, 2670))
+        .slice(0, n),
+      who = new Map();
+    for (const m of l)
+      for (let i = 0; i < 8 && !who.has(m.i); i++) {
+        const a = 6.283 * hash(m.i, i, 2671),
+          r = 1 + sqrt(hash(m.i, i, 2672) * n) * 0.8,
+          [X, Z] = [x + cos(a) * r, z + sin(a) * r];
+        if (this.free(X, Z)) who.set(m.i, { role: 'watch', x: X, z: Z, yaw: atan2(X - x, Z - z) });
+      }
+    const from = 100 + 60 * hash(R.id, on, 2673);
+    // as much of a procession as the rest of this needs to know about
+    this.f = {
+      who, up, long: from, armed: false,
+      at: (id, t) => {
+        const o = who.get(id);
+        if (!o || t > from) return null;
+        const angry = hash(id, floor((t + 9 * hash(id, 1, 2674)) / 9), 2675) < 0.35;
+        return { ...o, y: up(o.x, o.z), go: 0, act: angry ? 'shakesfist' : 'idle-listening', exact: true };
+      },
+      body: () => ({ x, z, y: 0, yaw: 0, on: 'gone', fire: 0, burnt: 1 }),
+      T: { on: from, halt: 0, says: 1e9 },
+      says: 1,
+    }; // prettier-ignore
+    this.R = R;
+    this.wears = new Map();
+    this.taken = new Set();
+    this.speech = { l: [] };
+    this.#angry(R);
+    this.end = on + START + (from + (this.b?.long ?? 0)) / city.secs + 2.2 * SLOT;
   }
 
   // ---------------------------------------------------------------- where it goes, and who is who
@@ -127,7 +177,7 @@ export class Funerals {
       halt = long(clean(first)),
       wide = this.#widths(way, [[M, 7], [S, 5], [C, 5]]); // prettier-ignore
     const h = (m, n) => hash(m.i, R.id, 2640 + n),
-      up = m => !m.p.dead && !m.moved && !m.gone && !m.called,
+      up = fit,
       some = (test, n, k) => folk.filter(m => up(m) && !this.taken.has(m.i) && test(m)).sort((a, b) => h(a, k) - h(b, k)).slice(0, n).map(m => (this.taken.add(m.i), m.i)), // prettier-ignore
       hall = city.hall;
     this.taken = new Set();
@@ -204,18 +254,26 @@ export class Funerals {
     if (!f || o.hid || was.has(m.i)) return;
     const t = this.secs(this.city.now),
       C = this.city.at;
-    if (t < -30 || t > f.long) return;
+    if (R.crowd || t < -30 || t > f.long) return;
     const pyred = R.kind === 'pyre';
     if (pyred) round(o, C.x + this.middle[0], C.z + this.middle[1], 2.6);
     const B = f.body(max(0, t));
     if (B.on !== 'gone' && !(pyred && t > f.T.halt)) round(o, C.x + B.x, C.z + B.z, min(1.7, (t + 30) / 15));
+  }
+  // The row for bread, which nobody walks through (court.js).
+  #inRow(x, z) {
+    const { dole: D } = this.city;
+    if (!D) return false;
+    const [a, b] = [x - D.x, z - D.z],
+      s = -a * sin(D.yaw) - b * cos(D.yaw);
+    return s > -1.5 && s < ROW * STEP + 0.6 && Math.abs(a * cos(D.yaw) - b * sin(D.yaw)) < 0.8;
   }
   // Whether somebody could stand there: no wall, no shed, no heap, no water.
   free(x, z) {
     const { quarter, at, site } = this.city,
       X = x + at.x,
       Z = z + at.z;
-    if (quarter.over(x, z) || site.water(x, z, 0.3) !== null) return false;
+    if (quarter.over(x, z) || site.water(x, z, 0.3) !== null || this.#inRow(x, z)) return false;
     const y = this.city.up(X, Z);
     return !this.city.around(X, Z, 0.5).some(({ d, solids }) => {
       const [c, s, a, b] = [cos(d.yaw), sin(d.yaw), X - d.x, Z - d.z];
@@ -351,19 +409,19 @@ export class Funerals {
     const { city, f } = this,
       { site, folk } = city,
       T = f.T,
-      from = R.kind === 'pyre' ? T.lit + 110 : T.on + 4,
+      from = R.crowd ? T.on : R.kind === 'pyre' ? T.lit + 110 : T.on + 4,
       at = R.at === 'judge' ? this.#judge(R) : this.#seat();
     if (!at) return;
     const who = [];
     for (const [id, q] of f.who) {
-      if (q.role !== 'watch' || folk[id].job === 'child' || !this.dear.rages(R, id)) continue;
+      if (q.role !== 'watch' || folk[id].job === 'child' || !(R.crowd || this.dear.rages(R, id))) continue;
       const o = f.at(id, from);
       if (o) who.push({ id, x: o.x, z: o.z, yaw: o.yaw });
     }
     if (who.length < 5) return;
     const front = [at.x + sin(at.yaw) * (at.deep / 2 + 3), at.z + cos(at.yaw) * (at.deep / 2 + 3)],
       way = clean([this.middle, ...site.net.way(this.middle, front), front]),
-      up = m => !m.p.dead && !m.moved && !m.gone && !m.called,
+      up = fit,
       guard = R.at === 'seat' || R.level > 1 ? folk.filter(m => m.job === 'guard' && !m.role && !m.round && up(m) && m.i > 31 && !this.taken.has(m.i)).sort((a, b) => hash(a.i, R.id, 2647) - hash(b.i, R.id, 2647)).slice(0, R.at === 'seat' ? 16 : 5).map(m => m.i) : []; // prettier-ignore
     this.b = Object.assign(new Backlash({ id: R.id, way, up: f.up, who, guard, at, free: (x, z) => this.free(x, z), level: R.level, held: R.level < 3 ? R.at === 'seat' : !!R.held, tall: at.tall }), { from, front: at }); // prettier-ignore
   }
@@ -475,6 +533,7 @@ export class Funerals {
       one = l => l[floor(hash(m.i, n, 2645) * l.length)],
       { name } = R;
     if (t < -200 || t > this.f.long + (b?.long ?? 0)) return null;
+    if (R.crowd) return role || b?.who.get(m.i)?.role === 'mob' ? one(['Bread. It is not a long word.', 'They gave it, and then they stopped giving it.', ...(name && name !== 'you' ? [`${name} fed us. What have they done?`] : []), 'I have never thrown anything before. It goes further than you think.']) : null; // prettier-ignore
     if (b && t > b.from && b.who.get(m.i)?.role === 'mob')
       return one([`For ${name}!`, 'They thought we would go home.', R.at === 'judge' ? 'Let the judge come out and say it again.' : 'Let them come out and look at us.', 'Who did it? Everybody knows who did it.']); // prettier-ignore
     if (role === 'bears') return one(['Not now. Mind the step.', 'Heavier than you would think.']);
@@ -578,7 +637,7 @@ export class Funerals {
       Object.assign(q.d, W(B.x, B.y, B.z, B.yaw));
       this.#turns('body', B.yaw, B.roll);
     } else this.#drop('body');
-    if (t > -1200 && t < this.f.long + 300) {
+    if (f.dais && t > -1200 && t < this.f.long + 300) {
       const D = f.dais;
       this.#put('dais', b => dais(b, HIGH, R.of === 'preacher' ? 5 : 15), W(D.x, D.y, D.z, D.yaw));
       if (!pyred) this.#put('stand', b => stand(b), W(mx, my, mz, f.body(f.T.halt + 6).yaw));
@@ -687,6 +746,13 @@ export class Funerals {
     const { city, f, R, speech, middle } = this,
       { st, shell } = city.g,
       { T } = f;
+    if (R.crowd) {
+      if (this.told !== R.on && t > 0 && t < T.on && far < 260 && shell?.hint) {
+        this.told = R.on;
+        shell.hint(R.name && R.name !== 'you' ? `There is shouting on the market. They want bread, and they want ${R.name}.` : 'There is shouting on the market. They want bread.', 7); // prettier-ignore
+      }
+      return;
+    }
     if (!this.told && t > -200 && t < T.on && far < 260 && shell?.hint) {
       this.told = R.id;
       const what = R.title ?? 'one of the court';
@@ -723,6 +789,8 @@ const // pushed out of a circle, and the less the further out they are, so that 
     o.z = z + b * k;
   },
   smooth = v => ((v = max(0, min(1, v))), v * v * (3 - 2 * v)),
+  // whoever can be asked to come: those who stand in the row for bread have something better to do
+  fit = m => !m.p.dead && !m.moved && !m.gone && !m.called && !(m.i > 929 && m.i < 939),
   speaks = part => (part > 0.2 && part < 0.31) || (part > 0.44 && part < 0.55),
   skill = p => (p ? p.skill + 0.3 * p.just : -1),
   long = l => l.reduce((s, p, i) => s + (i ? hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0),

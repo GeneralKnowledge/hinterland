@@ -69,6 +69,24 @@ ducklings with her, in late spring and summer; in winter there are more ducks, f
 Swans live in pairs and are fierce about their water: one pair to a lake*. With young beside them the cob raises his wings, hisses and comes on. Here he never does more than that*, and they do not fly*.
 The young are grey until winter*. Nobody can hunt either yet.
 
+## Up the mountains
+
+What grows changes with height, as in the Alps, squeezed into a land whose highest peak is 1,719 m*. `belt(x, z)` in `valley/js/grows.js` says how far up a place is; slopes that face the sun are up to 70 m ahead*.
+
+| Belt | From about | What stands there |
+| --- | --- | --- |
+| 0 to 1 | the valley floor | leafy wood |
+| 1 to 2 | 240 m | dark firs |
+| 2 to 3 | 470 m | larch and stone pine, smaller and further apart as one climbs; heath with alpine roses begins |
+| 3 to 4 | 690 m | mountain pine lying low, heath, juniper; no trees |
+| 4 to 5 | 830 m | short turf with drifts of blue, yellow, white and pink flowers |
+| 5 and up | 1,020 m | stone and snow |
+
+- Larches go gold in autumn and stand bare in winter; stone pines and mountain pines stay green. Bilberry goes red.
+- Green alder has the gullies, where avalanches slide and break anything stiffer, and the banks of water.
+- Cotton grass and kingcups stand on wet ground above 230 m, wherever `out.rock` is just below 0. There is none up there yet: it waits for the springs and streams of `weir/`.
+- Mountain land that is counted to the forest follows the same rule from 300 m up. Before that, oaks stood in the snow there.
+
 ## The year
 
 `base/foliage.js` says how far on the year is, and everything green is drawn by it. A year is 96 days.
@@ -80,6 +98,8 @@ The young are grey until winter*. Nobody can hunt either yet.
 
 ## From
 
+[Belts of the Alps and the last trees](https://microsite.geo.uzh.ch/alpecole/static/course/lessons/12/12b.htm) ·
+[Green alder](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Alnus_viridis.pdf) ·
 [Moss](https://www.naturalnavigator.com/the-library/the-truth-about-moss/) ·
 [Lowland fen](https://www.wildlifetrusts.org/node/3150) ·
 [Steep cold streams](https://www.mass.gov/info-details/steep-cold-streams) ·

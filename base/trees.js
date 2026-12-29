@@ -2,7 +2,7 @@
 // off, a plainer tree with a tenth of the parts; far away, a photograph of the first one, taken from eight sides when the game starts.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
-import { BROAD, FINE, FROND, NEEDLE, WILLOW } from './plants.js';
+import { BROAD, FINE, FROND, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
 import { FarWood } from './farwood.js';
 
@@ -108,6 +108,65 @@ export const PALM = {
   tint: [0x1c2a14, 0x7d8a48],
   bark: [1.5, 1.25, 1.0],
 };
+// Four that stand high up in the mountains: larch, bare in winter, and stone pine as the last trees; above them mountain pine, all boughs
+// and no trunk, and green alder, whose stems lie down under the snow and get up again.
+export const HIGH = [
+  {
+    name: 'larch',
+    high: 23,
+    trunk: 0.42,
+    bare: 0.16,
+    limbs: 44,
+    out: [1.3, 1.7],
+    reach: 0.21,
+    turns: 1,
+    layer: LARCH,
+    spray: 3.0,
+    sprays: 2,
+    droop: 0.07,
+    cone: true,
+    tint: [0x2c4417, 0x93a84a],
+  },
+  {
+    name: 'stone pine',
+    high: 15,
+    trunk: 0.5,
+    bare: 0.14,
+    limbs: 26,
+    out: [0.6, 1.25],
+    reach: 0.21,
+    turns: 2,
+    layer: NEEDLE,
+    spray: 2.3,
+    sprays: 4,
+    droop: 0,
+    tint: [0x12221a, 0x4a6a48],
+  },
+  {
+    name: 'mountain pine',
+    high: 2.3,
+    trunk: 0.13,
+    cut: { at: 0.1, rods: 17, long: 2.5, lean: 1.25, thick: 0.05 },
+    limbs: 0,
+    layer: NEEDLE,
+    spray: 1.15,
+    sprays: 6,
+    droop: 0,
+    tint: [0x12240f, 0x4d6e30],
+  },
+  {
+    name: 'green alder',
+    high: 3.6,
+    trunk: 0.15,
+    cut: { at: 0.1, rods: 15, long: 3.7, lean: 0.95, thick: 0.045 },
+    limbs: 0,
+    layer: BROAD,
+    spray: 1.25,
+    sprays: 6,
+    droop: 0,
+    tint: [0x1d3a12, 0x6f9638],
+  },
+];
 // An umbrella thorn: short bare trunk, limbs that lean far out, and all its leaf in one flat roof at the height where nothing can reach it.
 // `roof`: how thick that is, in metres; the sprays of a kind that has one all end up there.
 export const ACACIA = {
@@ -693,7 +752,7 @@ export class Grove {
     if (!shot) return;
     if (!album.length && Math.max(Math.abs(now.x - shot.x), Math.abs(now.y - shot.y), 0.4 * Math.abs(now.w - shot.w)) > 0.06) {
       shot.copy(now);
-      kinds.forEach((k, i) => k.cone || album.push(i));
+      kinds.forEach((k, i) => (k.cone && k.layer !== LARCH) || album.push(i));
     } // prettier-ignore
     while (album.length) {
       this.shoot(album.pop(), true);

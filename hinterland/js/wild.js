@@ -342,7 +342,12 @@ export class Wild {
         if (!o) return;
         const p = this.#person(b, m);
         p.born = -(m.age + (day - m.since) / YEAR);
-        const { wear: _w, tall: _t, build: _b, ...d } = guise(p.id, { sign: b.ways.sign, skins: 0.4 * (b.ways.skins ?? 0) });
+        const {
+          wear: _w,
+          tall: _t,
+          build: _b,
+          ...d
+        } = guise(p.id, { sign: b.ways.sign, skins: 0.4 * (b.ways.skins ?? 0) });
         add(this.world, p, { gear: GEAR.none, ...d, ...o, fours: !!o.fours, doing: 'wild' });
       });
     }
@@ -393,8 +398,18 @@ export class Wild {
         ['round', ring(4.7, 0, 6.283)],
         ...dens(b.men.length).map(([X, Z], i) => ['den ' + i, [0.4, 0.62, 0.84].map(q => this.#out(b, X * q, Z * q))]), // prettier-ignore
         ['yard', ring(13.1, -0.75, 0.5)],
-        ['work', [AT.frames[1], AT.kill, AT.beam, AT.skins, AT.pile].map(q => this.#out(b, q[0], q[1] - 0.9))],
-        ['in', [[0, 13.1], [0.4, 8.4], [0, 3.3]].map(q => this.#out(b, ...q))],
+        [
+          'work',
+          [AT.frames[1], AT.kill, AT.beam, AT.skins, AT.pile].map(q => this.#out(b, q[0], q[1] - 0.9)),
+        ],
+        [
+          'in',
+          [
+            [0, 13.1],
+            [0.4, 8.4],
+            [0, 3.3],
+          ].map(q => this.#out(b, ...q)),
+        ],
       ]) {
         const id = `wild ${b.id} ${x} ${k}`;
         treads.lay(id, l, 0.9, day);
@@ -807,7 +822,8 @@ export class Wild {
       herd = close([...woods.beasts.herds.values()].map(h => h.list[0]).filter(Boolean), 420),
       other = close(this.bands.list.filter(o => o !== b), 1600); // prettier-ignore
     if (gang) return `Nothing moves for a long time. Then a thread of smoke, to the ${side(gang)}: somebody who lives off the road has a fire there. The camp will want to know.`; // prettier-ignore
-    if (herd) return `You sit so still that the wood forgets you. To the ${side(herd)}, not far, there are deer.`;
+    if (herd)
+      return `You sit so still that the wood forgets you. To the ${side(herd)}, not far, there are deer.`;
     if (other) return `When the wind turns you smell another fire, a long way to the ${side(other)}. You are not the only ones out here.`; // prettier-ignore
     return 'You sit so still that a wren lands on your boot. Nobody comes. That is what a good watch is like.';
   }
@@ -1106,12 +1122,16 @@ export class Wild {
             : 'Nothing today. We lay there until our knees were wet, and then a jay told everybody.',
       gather: back && !P.catch ? 'Somebody has been there before us. Boar, or people.' : 'The wood is full of things to eat. Most of them make you ill once.', // prettier-ignore
       seek: back && !P.catch ? 'We walked all morning and found a shoe.' : 'Everybody leaves something behind. You only have to go and look.', // prettier-ignore
-      scout: u > 0.36 ? 'I go all the way round, every morning. If there is somebody, I see them before they see us.' : null,
+      scout:
+        u > 0.36
+          ? 'I go all the way round, every morning. If there is somebody, I see them before they see us.'
+          : null,
       hides: (b.racks?.length ?? 0) > 0 ? 'Scrape it while it is wet, or you may as well throw it away. Then five days on the frame. Do not hurry it.' : 'I do the hides. When there are any.', // prettier-ignore
       watch: 'Somebody has to look the other way while the others sleep.',
       water: 'Water is heavier in the afternoon. Try it, if you do not believe me.',
       needle: skins > 0.4 ? 'Every one of them comes to me in the end. Nobody here has two sleeves that are alike.' : 'Give me that. No, take it off first. There is a hole in it.', // prettier-ignore
-      wood: (b.wood ?? 4) < 3 ? 'The pile is low. It is always low.' : 'I fetch wood. We burn it. I fetch wood.',
+      wood:
+        (b.wood ?? 4) < 3 ? 'The pile is low. It is always low.' : 'I fetch wood. We burn it. I fetch wood.',
       young: fours > 0.3 ? 'They learn it faster than we did. They never had to forget how to walk.' : 'They ask me things all day long. Where does the fire sleep, and so on.', // prettier-ignore
     }[job];
   }

@@ -11,7 +11,10 @@ const { min, max, hypot, floor, round, abs } = Math,
   SEED = 7,
   // The sand has a river bed that is dry all year but for a day or two.
   // In the forest they built a cathedral, with a square before its door (minster.js).
-  KNOWN = { meridian: { water: 'river', dry: true }, hartholm: { water: 'brook', sizes: { church: [21, 48] } } };
+  KNOWN = {
+    meridian: { water: 'river', dry: true },
+    hartholm: { water: 'brook', sizes: { church: [21, 48] } },
+  };
 export const cities = {};
 
 export class Site {
@@ -222,11 +225,64 @@ export class Site {
   place(kind) {
     return this.plan.place(kind);
   }
+  // The gates, each where a road goes through the line: { x, z, yaw (straight out), way, half, at(v, u): v metres out along the road (in, if less than 0), u to its left }
+  get gates() {
+    return (this.through ??= this.plan.gates.map(g => {
+      const way = this.plan.ways
+          .filter(w => w.kind === 'road')
+          .reduce((a, b) => (beside(b.pts, g.x, g.z)[0] < beside(a.pts, g.x, g.z)[0] ? b : a)),
+        L = long(way.pts),
+        [, near] = beside(way.pts, g.x, g.z),
+        inside = t => this.plan.inside(...along(way.pts, min(L, max(0, t))));
+      // where exactly it goes through the line, and which way along the road is out
+      let s = near,
+        on = 1;
+      for (let i = 0, d = 1e9; i <= 120; i++) {
+        const t = near - 30 + i / 2;
+        if (inside(t) !== inside(t + 0.5) && abs(t - near) < d)
+          ((d = abs(t - near)), (s = t + 0.25), (on = inside(t) ? 1 : -1));
+      }
+      const [x, z, dx, dz] = along(way.pts, s),
+        far = (v, u = 0) => {
+          const t = s + v * on,
+            c = min(L, max(0, t)),
+            [a, b, e, f] = along(way.pts, c),
+            more = t - c;
+          return [a + e * more + f * on * u, b + f * more - e * on * u];
+        };
+      return { x, z, yaw: Math.atan2(dx * on, dz * on), way, half: HALF.road, at: far };
+    }));
+  }
+  // One street as people live on it: from a gate inwards, so many metres of the road there. at(s, across): s metres along it, across to the left of
+  // whoever goes that way; with true it also says which way the street runs there: [x, z, dx, dz]. It goes straight on past its ends.
+  street(gate, from, to) {
+    const n = max(2, round((to - from) / 4)),
+      pts = Array.from({ length: n + 1 }, (_, i) => gate.at(-from - ((to - from) * i) / n)),
+      L = long(pts);
+    return {
+      pts,
+      long: L,
+      half: gate.half,
+      near: (x, z) => beside(pts, x, z),
+      at: (s, across = 0, dir = false) => {
+        const c = min(L, max(0, s)),
+          [x, z, dx, dz] = along(pts, c),
+          p = [x + dx * (s - c) + dz * across, z + dz * (s - c) - dx * across];
+        return dir ? [...p, dx, dz] : p;
+      },
+    };
+  }
   // From a place's own frame to the city's: x to its left as one looks out of its door, z out of the door.
   from(p, x, z) {
     const c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
     return [p.x + x * c + z * s, p.z - x * s + z * c];
+  }
+  // And back.
+  to(p, x, z) {
+    const c = Math.cos(p.yaw),
+      s = Math.sin(p.yaw);
+    return [(x - p.x) * c - (z - p.z) * s, (x - p.x) * s + (z - p.z) * c];
   }
 }
 export function found(at, land, roads) {
@@ -400,11 +456,28 @@ export class Net {
     if (this.trees.size > 220) this.trees.delete(this.trees.keys().next().value);
     return t;
   }
+  // Somewhere on the ways, some thirty steps or so from there: n turns at random. pick(i) is a number from 0 to 1.
+  stroll(x, z, n, pick) {
+    let k = this.near(x, z),
+      was = -1;
+    for (let i = 0; i < n; i++) {
+      const l = this.knots[k].to.filter(t => t[0] !== was && this.main.has(t[0]));
+      if (!l.length) break;
+      was = k;
+      k = l[floor(pick(i) * l.length)][0];
+    }
+    const q = this.knots[k],
+      t = this.knots[q.to[0]?.[0]] ?? q,
+      d = hypot(t.x - q.x, t.z - q.z) || 1;
+    return { x: q.x, z: q.z, half: q.half, dx: (t.x - q.x) / d, dz: (t.z - q.z) / d };
+  }
   // side: -1 to 1, how far to one side of the way somebody keeps, seen the way they go. Gives points between a and b, without either.
   way(a, b, side = 0) {
     const s = this.near(...a),
-      e = this.near(...b),
-      { on } = this.#tree(e),
+      e = this.near(...b);
+    // it is the same way back, and that may be known already
+    if (!this.trees.has(e) && this.trees.has(s) && s !== e) return this.way(b, a, -side).reverse();
+    const { on } = this.#tree(e),
       l = [];
     for (let k = s, n = 0; k >= 0 && n < 900; k = on[k], n++) {
       l.push(k);

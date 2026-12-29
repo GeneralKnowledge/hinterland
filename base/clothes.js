@@ -128,6 +128,7 @@ export function outfit(
     set,
   } = {},
 ) {
+  if (set?.rich > 0.16 && !(set.pieces & FINERY.badge)) armed = false; // whoever carries a spear for show is not dressed for it
   const h = k => hash(id, k, 1561),
     f = k => hash(family, k, 1562),
     of = (l, v) => l[Math.floor(v * l.length) % l.length],

@@ -117,9 +117,7 @@ export class People {
       : null;
     // Where people mind each other, they also mind it when one of them is shoved, beaten or left lying (stir.js).
     this.stir =
-      this.weave && this.brawls
-        ? new Stir(this, { shut: (x, z, y) => !!stage.inWall?.(x, y, z) })
-        : null;
+      this.weave && this.brawls ? new Stir(this, { shut: (x, z, y) => !!stage.inWall?.(x, y, z) }) : null;
     // stage.laid, given by a game that wants it: whoever dies stays where they fell until somebody fetches them (laid.js), however many they are. Without it
     // the last sixteen are left lying until the next day.
     this.laid = stage.laid && this.crowd.moves ? new Laid(this) : null;
@@ -406,7 +404,9 @@ export class People {
       kin = world.kin(p),
       d = world.def(p.folk),
       tall = stature(p, a, kin),
-      arms = p.job === 'guard' || (p.job === 'leader' && d.chooses === 'strength'),
+      arms =
+        (p.job === 'guard' && !o.plain) || // plain: a guard by their work, who carries nothing
+        (p.job === 'leader' && d.chooses === 'strength'),
       steel = d.arms ?? 0.5;
     let gear = o.gear ?? GEAR.none,
       wear = 0;
@@ -684,15 +684,19 @@ export class People {
           });
     }
     for (const { id, x, z, r } of this.stage.others(this)) weave.put(id, x, z, { r });
-    for (const h of this.makeway?.carts ?? []) if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
+    for (const h of this.makeway?.carts ?? [])
+      if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
     // nobody walks through the ring round a fight (stir.js)
     for (const s of this.stir?.scenes ?? [])
-      if (s.kind === 'beating' && !s.over && this.clock - s.t > 1.5) weave.put(`ring ${s.id}`, s.x, s.z, { r: 1.7 });
+      if (s.kind === 'beating' && !s.over && this.clock - s.t > 1.5)
+        weave.put(`ring ${s.id}`, s.x, s.z, { r: 1.7 });
     // nobody treads on the dead
     for (const l of this.lying)
       if (!l.bones && Math.hypot(l.x - this.stage.eye.x, l.z - this.stage.eye.z) < CLOSE)
         for (const k of [-0.45, 0.45])
-          weave.put(`lies ${l.how.id} ${k}`, l.x + k * Math.sin(l.yaw), l.z + k * Math.cos(l.yaw), { r: 0.35 });
+          weave.put(`lies ${l.how.id} ${k}`, l.x + k * Math.sin(l.yaw), l.z + k * Math.cos(l.yaw), {
+            r: 0.35,
+          });
     weave.step();
     for (const o of at) {
       const [x, z, turn] = weave.of(o.id),

@@ -32,6 +32,67 @@ export class Funerals {
     const { city } = this;
     return city.trade?.court(city.side)?.dear;
   }
+  // ---------------------------------------------------------------- the preacher, while they live
+  // Which of the thousand they are is always the same; who they are is not.
+  dress(m) {
+    const L = this.dear?.lead;
+    if (!m) return;
+    m.gone = !L && !m.p.dead;
+    if (!L || m.p.name === L.name) return;
+    Object.assign(m.p, { name: L.name, trade: 'faithful', rank: 0.4, dye: 5, born: (L.born - this.city.now) / 96, health: 1, dead: false }); // prettier-ignore
+    delete this.city.dead[m.i];
+  }
+  // Where one stands to be heard: on the market, not in the middle of it.
+  get mound() {
+    const M = this.city.site.place('market');
+    return (this.stands ??= this.#middle(M, 3.2, [M.wide * 0.22, -M.deep * 0.2]));
+  }
+  // Twice a day they speak on the market. In between they are at the church, or on their way to somebody.
+  preaches(m, k, make) {
+    const { site } = this.city,
+      part = (((k * SLOT) % 1) + 1) % 1,
+      C = site.place('church'),
+      M = site.place('market'),
+      door = site.from(C, 1.8, C.deep / 2 + 2.2);
+    if (part > 0.64 && part < 0.97) return make(...site.from(C, 0, C.deep / 2 - 2), 'in', { in: true });
+    if (!speaks(part)) return make(...door, 'idle-listening', { yaw: C.yaw + PI });
+    const [x, z] = this.mound;
+    return make(x, z, 'speaks', { yaw: atan2(x - M.x, z - M.z), exact: true });
+  }
+  // Those who go to hear it: more of them, the dearer they are to the city, and more when there is something to be angry about.
+  listens(m, k) {
+    const part = (((k * SLOT) % 1) + 1) % 1;
+    if (!speaks(part) || m.role || m.round || m.job === 'guard') return null;
+    const L = this.dear?.lead;
+    if (!L || this.city.folk[983]?.p.dead) return null;
+    const most = 0.12 * L.dear * (1 + L.quarrel);
+    if (hash(m.i, 7, 2660) > most) return null; // always the same people, and more of them
+    const h = n => hash(m.i, k, 2661 + n),
+      M = this.city.site.place('market'),
+      [x, z] = this.mound,
+      to = atan2(M.x - x, M.z - z);
+    for (let i = 0; i < 6; i++) {
+      const a = to + 2.4 * (hash(m.i, k * 7 + i, 2666) - 0.5),
+        r = 2.4 + 5.5 * sqrt(h(1)) * sqrt(most * 9) + 0.5 * i,
+        X = x + sin(a) * r,
+        Z = z + cos(a) * r;
+      if (this.free(X, Z)) return { x: X, z: Z, act: 'idle-listening', yaw: atan2(X - x, Z - z), gear: GEAR.none, h: 0 }; // prettier-ignore
+    }
+    return null;
+  }
+  sermon(n) {
+    const { dear, city } = this,
+      L = dear.lead,
+      R = city.office('ruler');
+    if (!L) return null;
+    const l = [];
+    if (L.quarrel > 0.25 && R) l.push(`${R.name} has a full table. I only said so. I said it loudly.`, 'They have asked me to speak about something else. The weather, perhaps.'); // prettier-ignore
+    if (L.quarrel > 0.45) l.push('If I am not here tomorrow, you will know why. Tell the others.');
+    if (L.gave) l.push('The church gave what was in the store. It is empty now. It looks better empty.');
+    if (L.dear > 0.5) l.push('I used to talk to four people and a dog. The dog still comes.');
+    l.push('You came to look, or to listen? Both are allowed.', 'I say the same thing every day. One day somebody will have heard it.'); // prettier-ignore
+    return l[n % l.length];
+  }
   // Seconds since it began.
   secs(day) {
     return (day - this.R.on - START) * this.city.secs;
@@ -122,7 +183,7 @@ export class Funerals {
     this.end = R.on + START + secs / city.secs + 2.2 * SLOT;
   }
   // Where it halts: as near to the middle of the market as there is room between the stalls, or wherever there is most.
-  #middle(M, room) {
+  #middle(M, room, [mu, mv] = [0, 0]) {
     const { site, stalls } = this.city;
     let best = null,
       most = -99;
@@ -130,7 +191,7 @@ export class Funerals {
       for (let v = -M.deep / 2 + 4; v <= M.deep / 2 - 4; v += 1) {
         const [x, z] = site.from(M, u, v),
           r = min(...stalls.map(s => hypot(s.x - x, s.z - z)), 99);
-        const k = min(r, room) * 6 - hypot(u, v);
+        const k = min(r, room) * 6 - hypot(u - mu, v - mv);
         if (k <= most) continue;
         if (site.water(x, z, room) !== null || ![0, 1, 2, 3, 4, 5, 6, 7, 8].every(k => this.free(x + (k && (room - 1.6) * cos(k * 0.785)), z + (k && (room - 1.6) * sin(k * 0.785))))) continue; // prettier-ignore
         [most, best] = [k, [x, z]];
@@ -662,6 +723,7 @@ const // pushed out of a circle, and the less the further out they are, so that 
     o.z = z + b * k;
   },
   smooth = v => ((v = max(0, min(1, v))), v * v * (3 - 2 * v)),
+  speaks = part => (part > 0.2 && part < 0.31) || (part > 0.44 && part < 0.55),
   skill = p => (p ? p.skill + 0.3 * p.just : -1),
   long = l => l.reduce((s, p, i) => s + (i ? hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0),
   // no two points on the same spot, and no step back at a corner

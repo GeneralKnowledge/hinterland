@@ -57,6 +57,51 @@ const alone = (g, { it }) => {
   },
   home = (g, { it }) => ({ x: it.o.x, z: it.o.z, yaw: it.o.yaw });
 
+// ---------------------------------------------------------------- a day on which a city buries somebody (js/funerals.js, base/dear.js)
+// Day by day through that world until somebody dies there whom it fits: it did happen, or the scene is passed over.
+const carried = (fits, most) => (g, w) => {
+    const today = () => Math.floor(g.date()),
+      next = () => {
+      for (const c of g.cities) {
+        const R = c.funerals.dear?.s.rites.find(R => R.on >= today() && fits(R));
+        if (R) return { c, R };
+      }
+    };
+    let it = next();
+    for (let d = 0; d < most && !it; d++) {
+      w.until(w.day + 1);
+      it = next();
+    }
+    if (!it) return null;
+    w.until(w.day + it.R.on - today());
+    w.go(it.c.front('market'), 0.27);
+    const F = it.c.funerals;
+    F.begins(g.date());
+    return F.f ? { ...it, F, f: F.f, b: F.b } : null;
+  },
+  spoken = (it, g) => {
+    const { F, f, R } = it,
+      l = F.speech.l,
+      n = Math.floor(((F.secs(g.date()) - f.T.says) / f.says) * l.length);
+    return l[n] ? `${F.speech.by ? F.speech.by + ': ' : ''}“${l[n]}”` : `${R.name} is lifted down.`;
+  },
+  // t: seconds into it, out of the times of the procession (base/funeral.js), or b: out of those of what came after (base/backlash.js).
+  carry = ({ t, b, say, ...o }) => ({
+    ...o,
+    T: (g, { it }) => 0.3 + (b ? it.b.from + b(it.b) : t(it.f)) / it.c.secs,
+    who(g, { it }) {
+      if (b) return null;
+      const B = it.f.body(Math.max(0, it.F.secs(g.date())));
+      return { x: B.x + it.c.at.x, y: B.y, z: B.z + it.c.at.z, yaw: B.yaw };
+    },
+    at(g, { it }) {
+      if (!b) return this.who(g, { it });
+      const { front: a } = it.b;
+      return { x: a.x + Math.sin(a.yaw) * a.in + it.c.at.x, z: a.z + Math.cos(a.yaw) * a.in + it.c.at.z, yaw: a.yaw + Math.PI }; // prettier-ignore
+    },
+    say: (g, { it }) => say(it, g),
+  });
+
 // ---------------------------------------------------------------- two people who run into each other (meetings.js)
 const meets = (g, w) => {
     // the first day on which it happens somewhere by daylight
@@ -620,6 +665,40 @@ const MOMENTS = [
         },
       })),
     ],
+  },
+  {
+    id: 'ruler-buried',
+    title: 'A ruler is carried through the streets',
+    about: 'The coffin, the guard, the court, and everybody who came to see it go by.',
+    seed: 3,
+    own: true,
+    once: true,
+    set: carried(R => R.of === 'ruler' && R.dear > 0.6 && !R.level, 110),
+    beats: [
+      { t: f => f.T.out + 14, secs: 26, far: 8, high: 16, side: 25, say: it => `${it.R.name}, ${it.R.title} of ${it.c.title}, is dead at ${it.R.age}. ${it.f.who.size} people have come out.` }, // prettier-ignore
+      { t: f => f.T.halt * 0.6, secs: 28, far: 6, high: 22, side: -40, say: it => it.R.dear > 0.7 ? 'Those who put on black were not asked to.' : 'Some have put on black. Others came as they were.' }, // prettier-ignore
+      { t: f => f.T.says + 2, secs: 74, far: 7, high: 14, side: 150, say: spoken },
+      { t: f => f.T.on + 30, secs: 26, far: 9, high: 24, side: 20, say: it => `Then on, to the church. Whoever stood nearest falls in behind.` }, // prettier-ignore
+      { t: f => f.T.open - 6, secs: 24, far: 9, high: 20, side: 160, say: it => it.R.gave ? `${it.R.name} gave away bread ${it.R.gave} times when there was little. People counted.` : 'Tomorrow there will be another. Today there is this.' }, // prettier-ignore
+    ].map(carry),
+  },
+  {
+    id: 'preacher-burnt',
+    title: 'They burn their preacher, and go on from there',
+    about: 'Somebody spoke against whoever rules. This is what the city does about it.',
+    seed: 63,
+    own: true,
+    once: true,
+    set: carried(R => R.of === 'preacher' && R.level > 1, 130),
+    beats: [
+      { t: f => f.T.halt * 0.5, secs: 28, far: 6, high: 24, side: 20, say: it => `${it.R.name} preached here. ${it.R.how === 'condemned' ? `${it.R.by} signed the paper.` : it.R.how ? (it.R.known ? `Everybody knows it was ${it.R.by}'s doing.` : 'Nobody says who did it.') : 'It was an illness, they say.'}` }, // prettier-ignore
+      { t: f => f.T.halt * 0.8, secs: 24, far: 9, high: 28, side: -30, say: it => `${it.F.wears.size} of them agreed on one cloth, so that they could be counted.` }, // prettier-ignore
+      { t: f => f.T.says + 2, secs: 74, far: 9, high: 16, side: 140, say: spoken },
+      { t: f => f.T.lit + 30, secs: 30, far: 11, high: 20, side: 60, say: () => 'In the middle of the city, where nobody can say they did not see it.' }, // prettier-ignore
+      { b: b => b.there * 0.55, secs: 26, far: 14, high: 24, side: 10, say: it => it.R.at === 'judge' ? `Nobody goes home. They go to the house of the judge.` : `Nobody goes home. They go to where ${it.c.office('ruler')?.name ?? 'the ruler'} lives.` }, // prettier-ignore
+      { b: b => b.there + 4, secs: 26, far: 17, high: 22, side: 25, say: () => 'They want somebody to come out. Nobody comes out.' }, // prettier-ignore
+      { b: b => b.lit + 34, secs: 34, far: 19, high: 20, side: -20, say: () => '' },
+    ].map(carry),
   },
   {
     id: 'wolfmen',

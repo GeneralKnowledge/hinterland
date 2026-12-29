@@ -184,6 +184,7 @@ export class Loners {
   }
   // Who lives there: one, and by the water often two. Somebody else moves in some time after one was killed.
   who(e, i, day) {
+    if (e.o.kind === 'crag') return null; // stands empty for now
     if (e.o.kind === 'heal') return i ? null : this.g.healing.body(); // one of the village, who has a life there: healer.js
     if (e.o.kind === 'mill' && OWN.includes(e.o.of)) return null; // their miller is one of theirs: village.js
     // in the hut of whoever is playing there is only the other one

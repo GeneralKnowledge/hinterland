@@ -232,7 +232,7 @@ export function indoors(g) {
     return l;
   });
   // ---------------------------------------------------------------- the woods and the lakes: whoever lives alone, and cabins somebody built
-  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer', wheel: 'mill' };
+  const trade = { fish: 'fisher', hunt: 'hunter', heal: 'healer', wheel: 'mill', crag: 'hunter' };
   within.from.push((x, z, r) => {
     const l = [];
     if (here(edge))
@@ -261,7 +261,7 @@ export function indoors(g) {
           x1 = X - (o.up < 0 ? 0 : wet),
           panes = [{ x: I.pane, z: -Z, wide: 0.42, tall: 0.42, sill: 1 }].filter(v => v.x < x1 - 0.3),
           room = { pts: [[x0, -Z], [x1, -Z], [x1, Z], [x0, Z]], high: I.high - I.floor - 0.05, top: I.top - I.floor - 0.25, door: { x: I.door, z: -Z, wide: 0.88, high: 1.72 }, windows: panes }; // prettier-ignore
-        add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: o.kind === 'heal' ? DAUB : WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
+        add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: { heal: DAUB, crag: STONE }[o.kind] ?? WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
       }
     // What the traveller builds stays as empty as they leave it. Whoever moves in brings their things.
     const { works } = g.roads;

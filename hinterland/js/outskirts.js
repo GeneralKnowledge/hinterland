@@ -10,6 +10,7 @@ import { KINDS, household, yard } from 'base/goods.js';
 import { crooked, rough } from 'base/handmade.js';
 import { WORN, reuse } from 'base/leftovers.js';
 import { fisherman, hunter, healer, boat } from 'base/cabins.js';
+import { crag, cairn } from 'base/crag.js';
 import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/oldways.js';
 import { TOUCH } from 'base/stage.js';
 import { turn } from 'base/fieldwork.js';
@@ -384,7 +385,7 @@ export class Outskirts extends Part {
       e.lodge = o.kind === 'hunt' ? lodge(o.k) : null;
       const house = e.lodge && LODGE(e.lodge, o.k, g);
       green = house?.draw(b);
-      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner })[o.kind] ?? hunter)(q, { g, k: o.k, house })); // prettier-ignore
+      e.stack = crooked(b, own, q => (({ heal: healer, coal: burner, crag })[o.kind] ?? hunter)(q, { g, k: o.k, house })); // prettier-ignore
     }
     if (o.kind === 'wheel') e.wet = this.#pond(o);
     e.to = (x, z) => [o.x + x * c + z * s, o.z - x * s + z * c];
@@ -393,7 +394,8 @@ export class Outskirts extends Part {
       const [x, z] = e.to(...q);
       return Math.atan2(p[0] - x, p[1] - z);
     };
-    this.homes.thing(o.id, o, b, { reach: 24, green });
+    this.homes.thing(o.id, o, b, { reach: 24, green: green ?? e.stack?.green });
+    if (o.kind === 'crag') e.piles = this.#cairns(o);
     e.privy = this.privies.lone(e, b.solids);
     if (e.lodge) {
       const d = doorway(e.lodge, g),
@@ -401,6 +403,28 @@ export class Outskirts extends Part {
       this.g.roads.works.doors.set(o.id, { x, y: o.y + d.y, z, yaw: o.yaw + d.yaw, wide: DOOR.wide, high: DOOR.high }); // prettier-ignore
     }
     return e;
+  }
+  // Piles of stones beside the way up, one at every bend.
+  #cairns(o) {
+    const l = [];
+    o.trail.forEach((p, i) => {
+      if (!i) return;
+      // on the outside of the bend, where nobody has to go round it
+      const [u, v] = [o.trail[i - 1], o.trail[i + 1] ?? o.trail[i - 1]].map(q => {
+          const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          return [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
+        }),
+        on = Math.hypot(u[0] + v[0], u[1] + v[1]) < 0.3, // nearly straight on: to one side
+        a = on || !o.trail[i + 1] ? Math.atan2(u[1], -u[0]) : Math.atan2(-u[0] - v[0], -u[1] - v[1]),
+        x = p[0] + 2.1 * Math.sin(a),
+        z = p[1] + 2.1 * Math.cos(a),
+        b = new Mason(hash(o.k, i, 1724)),
+        id = `${o.id} pile ${i}`;
+      cairn(b, o.k + i, 0.5 + 0.9 * hash(o.k, i, 1725));
+      this.homes.thing(id, { x, y: sample(x, z), z, yaw: 6 * hash(o.k, i, 1726) }, b, { reach: 1.5 });
+      l.push(id);
+    });
+    return l;
   }
   // The pond of a watermill, what goes over the boards, and what goes down the trough to the wheel as long as that gate is open.
   #pond(o) {
@@ -515,6 +539,7 @@ export class Outskirts extends Part {
       if (!keep.has(id) && Math.hypot(e.o.x - eye.x, e.o.z - eye.z) > SEEN + 60) {
         homes.drop(id);
         this.privies.drop(id);
+        for (const k of e.piles ?? []) homes.drop(k);
         if (e.lodge) this.g.roads.works.doors.drop(id);
         for (const w of e.wet ? [...e.wet.all, ...e.wet.wheel] : []) {
           this.stage.take(w);

@@ -9,9 +9,10 @@ import { BLOWS, LANDS } from './moves.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { hash } from './random.js';
 import { severs } from './wounds.js';
+import { opens, skin } from './gore.js';
 import { ROUND } from './medley.js';
 import { tread } from './tread.js';
-import { lifts, quick } from './frail.js';
+import { lifts, quick, strong } from './frail.js';
 import { choose, follow } from './aiming.js';
 import { speed, during, kindOf, ways, placed, stops } from './swing.js';
 import { shoots, NEAR as CLOSE } from './archery.js';
@@ -58,6 +59,8 @@ const playing = (st, x, z) => x !== undefined && Math.hypot(st.x - x, st.z - z) 
 
 const BOARDS = WEAR.shield | WEAR.tall;
 const FALLEN = 1.9; // seconds until they have come to lie there
+// How much worse than any other a blow is that opens somebody up: opens in gore.js.
+const DEEP = { shoulder: 4, skull: 9, belly: 1.8 };
 export class Brawl {
   constructor(people) {
     this.people = people;
@@ -95,6 +98,10 @@ export class Brawl {
   quick(o) {
     const w = this.people.wounds.now(o.p);
     return w ? quick(w) : 1;
+  }
+  strong(o) {
+    const w = this.people.wounds.now(o.p);
+    return w ? strong(w) : 1;
   }
   leg(p, more = 0) {
     const { wounds } = this.people;
@@ -917,7 +924,7 @@ export class Brawl {
         name: f.name,
         long: A.long,
         high,
-        weight: A.weight * heavy,
+        weight: A.weight * heavy * this.strong(o),
         blunt: A.blunt,
         yaw: f.yaw,
         swing: S,
@@ -957,7 +964,11 @@ export class Brawl {
     const hit = this.#meets(o, f, foe, at, how, st),
       { D, A } = how,
       weight =
-        A.weight * this.#force(f.blow?.swing, A) * (f.weak ?? 1) * (f.battle ? f.battle.brings(f, foe) : 1);
+        A.weight *
+        this.strong(o) *
+        this.#force(f.blow?.swing, A) *
+        (f.weak ?? 1) *
+        (f.battle ? f.battle.brings(f, foe) : 1);
     // whoever has thrown themselves into it and met nothing, or a shield, stands open for a moment
     const S = f.blow?.swing,
       s = this.skill(o);
@@ -1029,14 +1040,17 @@ export class Brawl {
         return;
       }
       const off = stops ? null : (gone ?? severs(hit, weight, wear));
+      hit.deep = stops || off ? null : this.#opens(q, hit, weight, wear);
       if (!stops) this.marks(q, hit, { n, weight: weight * bite, blunt, by: o, off });
       if (f) this.feel(q, hit, { weight: weight * bite, n });
-      if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man, off }).out) people.fray.delete(q.id);
+      if (q.man.battle.struck(q.man, hit, { weight, blunt, by: o.man, off, k: DEEP[hit.deep] ?? 1 }).out) people.fray.delete(q.id); // prettier-ignore
       people.onMeet?.(q, hit, { hard: stops || rings(hit.part, wear), wood: hit.part === 'shield', weight });
       return;
     }
     const off = !stops && real ? severs(hit, weight, wear) : null;
     Object.assign(hit, { weight, blunt: !!blunt, off });
+    hit.deep = stops || off || !real ? null : this.#opens(q, hit, weight, wear);
+    n *= DEEP[hit.deep] ?? 1;
     if (off) n = Math.max(n, off.what === 'head' ? 9 : 0.35);
     if (!stops) this.marks(q, hit, { n: real ? n : n * 0.3, weight: weight * bite, blunt, by: o, off });
     this.feel(q, hit, { weight: weight * bite, n: real ? n : 0 });
@@ -1050,15 +1064,56 @@ export class Brawl {
   // What stays of a blow (wounds.js), and what flies off (pieces.js). off: from severs().
   marks(q, hit, { n, weight, blunt, by, off }) {
     const { people } = this,
+      { gore } = people,
       f = people.fray.get(q.id),
       wear = Math.max(0, q.wear ?? 0);
     people.wounds.struck(q.p, hit, { n, weight, wear, blunt, gone: off });
+    this.#stains(q, hit, { n, blunt, by, off });
     // some of it on the ground, behind them as the blow went
     if (off || (!blunt && n > 0.12)) people.stage.stains?.add(q.x + (hit.dx ?? 0) * 0.5, q.z + (hit.dz ?? 0) * 0.5, off ? 0.42 : Math.min(0.3, 0.08 + 0.3 * n)); // prettier-ignore
+    // an arm that hangs by a shoulder holds nothing
+    if (hit.deep === 'shoulder' && f) {
+      const right = (gore.get(q.p)?.split?.side ?? 1) > 0;
+      this.loses(q, q.man ?? f, hit, !right);
+      if (!q.man) ((f.bleeds = 0.06), (f.reels = between(0.6, 2.2)));
+    }
     if (!off) return;
     people.pieces.sever({ ...q, wear }, off, hit);
     if (f && off.what !== 'head') this.maims(q, f, off, hit);
     people.onMaimed?.(q, off, by);
+  }
+  // Where on them a blow has gone in, as they are at rest, or null for somebody who is not drawn.
+  #place(q, hit) {
+    const s = hit.side > 0 ? 'R' : 'L',
+      { part } = hit,
+      name = part === 'arm' ? (hit.low ? 'fore' : 'arm') + s : part === 'leg' ? (hit.low ? 'shin' : 'thigh') + s : part, // prettier-ignore
+      at = this.people.crowd.fix(q.id, name, hit.side, hit, [hit.dx ?? 0, hit.dy ?? 0, hit.dz ?? 0]);
+    return at && at.at.every(Number.isFinite) ? at : null;
+  }
+  // Whether it opens them up, and how much worse that makes it.
+  deep(q, hit, weight, wear) {
+    hit.deep = this.#opens(q, hit, weight, wear);
+    return DEEP[hit.deep] ?? 1;
+  }
+  #opens(q, hit, weight, wear) {
+    const e = this.#place(q, hit);
+    return e && opens(hit, e.at, e.way, weight, wear);
+  }
+  // What one sees of it (gore.js): on them, on the blade, and on whoever stands near.
+  #stains(q, hit, { n, blunt, by, off }) {
+    const { gore, list } = this.people,
+      e = this.#place(q, hit),
+      much = off ? 1 : Math.min(1, (hit.deep ? 0.9 : 0) + n * (blunt ? 0.5 : 1.7));
+    gore.struck(q.p, hit, { at: e && skin(e.at, e.way), way: e?.way, n, blunt, off, deep: hit.deep });
+    if (blunt && hit.part !== 'head') return;
+    const from = [hit.x ?? q.x, hit.y ?? q.y + 1.2, hit.z ?? q.z];
+    if (by?.p) gore.on(by.p, 'weapon', 0.12 + 0.6 * much);
+    else if (!hit.arrow) gore.mineOn('weapon', 0.12 + 0.6 * much);
+    gore.flies(list, from, [hit.dx ?? 0, hit.dy ?? 0, hit.dz ?? 0], much, {
+      by,
+      of: q.p,
+      st: hit.arrow ? null : this.people.st,
+    });
   }
   // They have just lost an arm or a leg: what was in that hand falls, and nobody stays on their feet for long.
   maims(q, f, off, hit) {

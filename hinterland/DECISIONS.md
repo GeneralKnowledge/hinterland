@@ -210,6 +210,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
 - The deaths of the planned fights are used everywhere, but only where a blow leads to them (`base/ends.js`): doubled over by one in the belly, spun by a heavy cut from the side, a leg gone from under them. About half
   still simply fall, so that none of it becomes a habit.
+- Reuben, 10:31: "each limb kind of needs to be treated individually. We don't actually want to add that to gameplay". So nobody who plays is shown a list of limbs. Each limb has its own state underneath
+  and shapes how somebody moves, how fast and how hard they strike; people who live here go and have it seen to.
+- A shoulder splits only under an edge that comes straight down, with weight, on somebody without plates. The body is cut along the seams once, beforehand, so it costs nothing for those who are whole.
+- Whether a wound festers is one sum for everybody: how dirty, how deep, where, who sees to it and how soon. Out of a hundred with a very deep wound and nobody to help, about half die of an arm and four
+  in five of a belly; a barber on the next day saves nearly every arm and more than half of the bellies.
+- The barber-surgeon is whoever on the street has the nerve for it, and gets better with every wound. The healer in the wood stays what they are.
+- Not in it: those at court (their deaths belong to `base/court.js`), and wounds of the traveller by limb.
 - Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he

@@ -69,6 +69,7 @@ import { Hives } from './bees.js';
 import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
+import { Surgeons } from './surgeons.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
@@ -226,6 +227,7 @@ join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { butterflies: butterfliesOf(g) });
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
+join(g, { surgeons: new Surgeons(g) }); // everybody's wounds, and who sees to them
 join(g, { following: new Following(g) }); // who goes with the traveller
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead

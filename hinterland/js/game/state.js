@@ -18,6 +18,7 @@ export const fresh = () => ({
   sword: 2, // what is in the hand: 0 nothing, or one of ARMS in base/arms.js
   arms: [2], // which of those are owned
   shield: 0,
+  weak: -1, // until when they are not themselves again after guards had them (beaten.js)
   axe: 1,
   wear: 0, // helmet and armour: WEAR in base/crowd.js
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js

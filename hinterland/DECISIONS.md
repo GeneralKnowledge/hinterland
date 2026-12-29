@@ -161,6 +161,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **What stood round a house was drawn from a list by chance, and every village had the same round pen** (Reuben, 29 December 2026: "History to inform everything"). Now a house has had
   households before this one. Each made or took what it needed, used what lay there already even where it does the job badly, and left what was too heavy. The list, the round pound
   and the wheel, boards and barrel that turned up again from nowhere are gone.
+- **Ten guards stood in a queue, and whoever kept swinging won; whoever lost came straight back to the same tired guards** (Reuben, 29 December 2026). Now those who know what
+  they do stand round somebody and thrust at the same moment, so the way to live is to back off, use a bow, or not begin. A city remembers trouble for a few days: the guards who were
+  hurt have been seen to by the time one wakes up, more are called and sooner, some with bows, on the wall and on the towers of the gates. Nobody is made up for it: who is called is
+  missing where they were (`hinterland/js/garrison.js`). They keep the weapons, and it takes most of a day to be whole again. Right below a gate the archers can't see anybody.
 - **Every town had two farm hamlets, each of seven homesteads in a ring in a round clearing, and the landlords' estates came from a list.** Now a town has as many as it takes to
   feed it and the land allows, each as large as its soil and water let it be; houses go where whoever comes likes it best of what is left, the clearing has the shape of what they
   use, and a landlord sits where there is much to own (`hinterland/js/roads.js`, `steading.js`). A farm brings in as much as its size (`size` in `base/trade.js`).
@@ -172,6 +176,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **A house of work grows into free ground, never into a neighbour** (same day: a roof out the back of a stable for a wagon). The plan of a city looks for that ground last of all, when every great building has its place, so nothing else moves for it; houses and gaps come after and keep off it.
 - **Stories at an inn are never written, only told** (Reuben, 29 December 2026: twenty people crammed in by a storm, each with something to tell). Whoever tells one had it happen to them:
   it is a moment in `trade.lives`, and `js/yarns.js` only finds the words. Nobody is invented to fill the room either. If few were on the road, it is a quiet night. They keep fewer moments than others do, so a save after six years is about 45 KB longer.
+- **Coin came out of nothing and went into nothing.** What is in the land at the start is now all there is (`base/purses.js`). A cart brings home what the buyer could pay, a robbed cart loses
+  that too, towns owe their city a share, and a sacked city loses two fifths of what it had. A town with hardly any left can't buy from the farms round it, and people move away. How much there is and how fast
+  it goes round was set by looking at four years in two worlds: a homestead ends up with about 25 coins, a town with 50 to 500, a city with 1,000 to 4,000.
+- **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 
 ## Next
 

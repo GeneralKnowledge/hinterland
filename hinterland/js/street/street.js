@@ -5,6 +5,7 @@ import { smooth, lerp, hash } from 'base/random.js';
 import { beside } from 'base/townplan.js';
 import { HALF } from 'base/townfill.js';
 import { within } from '../cities.js';
+import { road } from '../residents.js';
 import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
@@ -61,6 +62,12 @@ export class StreetLife {
       far: (id, [, , x, z], [u, v]) => city.path(this.#at(x, z), this.#at(u, v), this.side(id)).long,
       stands: city.site.fill.gaps.map(g => [g.x, g.z, Math.max(g.wide, g.deep) / 2]),
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
+      // The purse of the city; the years before the game are not its business.
+      purse: {
+        take: n => (T && !this.late() ? T.purses.take(city.name, n / PENCE) * PENCE : n),
+        put: n => T && !this.late() && T.purses.put(city.name, n / PENCE),
+      },
+      road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive
       // What the rest of the world does to the street, once it has caught up with today.
       dear: () => (this.late() ? 0 : (city.trade?.s.nodes[city.name]?.hunger ?? 0)),
       rain: () => !this.late() && (city.g.air?.rain ?? 0) > 0.3,
@@ -254,11 +261,12 @@ export class StreetLife {
         m.rank = rank;
         m.job = guard ? 'guard' : 'townsman';
         m.leg = -1;
-        m.tall = age < 16 ? 0.42 + 0.56 * smooth(0, 16, age) : 0.93 + 0.13 * m.q(3);
         m.hood = rank === 'doorless' && m.q(10) < 0.5 ? 1 : 0;
         Object.assign(m.p, {
           name: p.name,
           born: -age,
+          grows: p.grows,
+          thin: p.thin,
           job: m.job,
           bold: p.bold * 0.4,
           dye: city.kind.def.dye, // their people's
@@ -442,7 +450,7 @@ export class StreetLife {
       e.load = e.o.load;
       e.tray = street.s.trays[m.id];
       e.more = e.o.more;
-      e.tall = m.tall;
+      e.tall = this.city.tall(m);
     });
     l.length = this.members.length;
     this.aside(l);

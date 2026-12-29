@@ -17,7 +17,11 @@
   import { Crowd } from 'base/crowd.js';
   import { Mason } from 'base/blocks.js';
   import { ACTS, SCENES } from 'base/acts.js';
+  import { MEDLEYS } from 'base/medleys.js';
   import { Actor, Scene, longOf } from 'base/acting.js';
+  import { dialsOf } from 'base/takes.js';
+  const SPELLS = ['stands', 'talks', 'argues', 'laughs', 'weeps', 'shivers'],
+    BLOWS = ['sword-regular-a', 'sword-regular-c', 'two-handed-overhead-slam', 'punch-cross'];
 
   const out = { h: 0, rock: 0.2, hue: 0.5 },
     sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
@@ -68,7 +72,7 @@
     if (SCENES[n]) {
       const S = SCENES[n],
         one = man(11, { gear: S.first === 'pushes' ? -1 : 1, act: S.first === 'pushes' ? 'idle-a' : 'march', x: 0, z: 0 }),
-        where = [Scene.near(n)[0], -Scene.near(n)[1] - (S.first === 'pushes' ? 0 : 1.2 * ACTS[S.first].hits), { shove: 0.3, shovedown: 2.9, cuff: 1.7, push: 0 }[n]],
+        where = [Scene.near(n)[0], -Scene.near(n)[1] - (S.first === 'pushes' ? 0 : 1.2 * ACTS[S.first].hits), { shove: 0.3, shovedown: 2.9, cuff: 1.7, push: 0, haul: 0.6 }[n]],
         other = man(7, { x: where[0], z: where[1], yaw: where[2] }),
         s = new Scene(n, one, other, { then: S.hard ? ['curls'] : [] });
       list = [one, other];
@@ -81,6 +85,61 @@
         if (s.other?.done && !s.other.lies) other.plays = null;
       };
       return { long: 2.4, size: 2.9, side: n === 'push' ? 75 : 30 };
+    }
+    // ten who do the same, each hurt somewhere else; 'belly-on': as they get along; 'back-gone': as it ends for them
+    const [kind, more] = n.split('-');
+    if (MEDLEYS[kind]) {
+      const parts = ['belly', 'arm', 'leg', 'head', 'chest', 'arm', 'neck', 'leg', 'arm', 'belly'],
+        up = MEDLEYS[kind].stands;
+      let clock = 0;
+      list = parts.map((part, i) =>
+        man(20 + i * 3, { x: ((i % 5) - 2) * (up ? 1.1 : 1.5), z: i > 4 ? -0.5 : 1.9, yaw: up ? 0 : (i % 5) * 0.3 - 0.6 + (/belly|sits/.test(kind) ? 0 : Math.PI), exact: true, mixes: up ? undefined : { kind, sore: { part, side: i % 2 ? 1 : -1, cut: i === 5 || i === 8 }, weak: (i * 0.37) % 0.8 } }),
+      ); // prettier-ignore
+      if (up) list.forEach(m => (m.act = kind));
+      else for (const m of list) if (m.mixes.sore.cut) m.cut = m.mixes.sore.side;
+      const way = kind === 'belly' ? 1 : -1;
+      tick = dt => {
+        clock += dt;
+        for (const m of list) {
+          if (more === 'on') {
+            m.mixes.moves = 1;
+            m.mixes.round = (m.mixes.round ?? m.id) + (0.2 * dt) / 0.42;
+            m.x -= way * Math.sin(m.yaw) * 0.2 * dt;
+            m.z -= way * Math.cos(m.yaw) * 0.2 * dt;
+          }
+          if (more === 'gone') m.mixes.limp = Math.max(0, Math.min(1, (clock - 2) / 1.5));
+        }
+      };
+      return { long: 5, size: up ? 3.4 : 4.4, side: 0, high: up ? 0.9 : 0.2, tilt: up ? 0.12 : 0.4, wait: 0.6, mid: 0.5 };
+    }
+    // sixteen who go somewhere, everybody in their own way; 'walk-drunk': all of them drunk
+    if (/^(walk|run)\b/.test(n)) {
+      const go = kind === 'run' ? 3 : 1.25;
+      list = Array.from({ length: more === 'one' ? 1 : 12 }, (_, i) =>
+        man(40 + i, { x: ((i % 6) - 2.5) * 0.95, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, manner: more && more !== 'all' ? { [more]: 1 } : undefined }),
+      ); // prettier-ignore
+      if (more === 'all') list.forEach((m, i) => (m.manner = { [dialsOf('walk')[i + 1]]: 1 }));
+      tick = dt => list.forEach(m => (m.z -= dt * go));
+      return { long: 1.1, size: 3.6, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
+    }
+    // twelve who stand about, talk and so on, or do the same work or strike the same blow
+    if (kind === 'does' || SPELLS.includes(n) || BLOWS.includes(n) || n === 'chop-tree' || n === 'hammering') {
+      let clock = 0;
+      const blow = BLOWS.includes(n);
+      list = Array.from({ length: 12 }, (_, i) => man(60 + i, { x: ((i % 6) - 2.5) * 1.05, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, act: blow ? 'idle-a' : kind === 'does' ? n.slice(5) : n, down: /^death/.test(n.slice(5)), dead: /^death/.test(n.slice(5)), seat: /sitting|drink|sup|whittle/.test(n) ? 'bench' : undefined, gear: blow && n !== 'punch-cross' ? 4 : -1 })); // prettier-ignore
+      tick = dt => {
+        clock += dt;
+        if (blow) for (const m of list) if (clock > 1 && !m.blow) m.blow = { name: n, lands: 0.5 };
+      };
+      return { long: blow ? 0.5 : 2, size: 3.8, side: 0, high: 0.95, tilt: 0.12, wait: blow ? 0.8 : 1 };
+    }
+    // the same person, worse and worse hurt from left to right: 'frail-legL', 'lost-leg'
+    if (kind === 'frail' || kind === 'lost') {
+      list = Array.from({ length: 6 }, (_, i) => man(80 + i, { x: (i - 2.5) * 1.1, yaw: 0, exact: true, gear: /arm/.test(more) ? 4 : -1, wear: more === 'armL' ? 8 : 0, frail: kind === 'frail' ? { [more]: i / 5 } : undefined, lost: kind === 'lost' ? [{ what: more, side: i % 2 ? 1 : -1 }] : undefined })); // prettier-ignore
+      if (/arm/.test(more)) list.forEach(m => (m.ward = { shield: more === 'armL', side: 0, high: 1 }));
+      const go = /arm/.test(more) ? 0 : 0.9;
+      tick = dt => list.forEach(m => (m.z -= dt * go));
+      return { long: 0.7, size: 2.8, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
     }
     const A = ACTS[n],
       p = man(7, { gear: n === 'drill' ? 1 : -1 });
@@ -104,11 +163,11 @@
     };
     return { long: longOf(n) + (A.ends ? 0.4 : 0.6), size: 2.6, side: n === 'staggers' ? 10 : n === 'fallsaside' ? 20 : 62, high: 0.8, follow: !!A.only };
   };
-  const eye = (x, z, size, high, side) => {
+  const eye = (x, z, size, high, side, tilt) => {
     const a = (side * Math.PI) / 180,
       fov = 24,
       d = size / 2 / Math.tan((fov * Math.PI) / 360),
-      rise = 0.2;
+      rise = tilt ?? 0.2;
     Object.assign(stage.eye, { x: x - Math.sin(a) * d * Math.cos(rise), y: high + Math.sin(rise) * d, z: z - Math.cos(a) * d * Math.cos(rise), yaw: a + Math.PI, pitch: -rise }); // prettier-ignore
     const c = stage.camera ?? stage.cam;
     if (c.fov !== fov) {
@@ -116,17 +175,19 @@
       c.updateProjectionMatrix();
     }
   };
+  eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS)],
+    names: ['trample', ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),
         c = document.createElement('canvas'),
         x = c.getContext('2d'),
         one = !!film, // a film: every picture by itself
-        rows = one ? 1 : Math.ceil(look / 6),
-        cols = one ? 1 : Math.min(6, look),
+        across = w > 500 ? 2 : 6,
+        rows = one ? 1 : Math.ceil(look / across),
+        cols = one ? 1 : Math.min(across, look),
         dt = 1 / 60,
         end = to ?? s.long,
         frames = [];
@@ -143,12 +204,12 @@
       go(0.4 + (s.wait ?? 0) + from);
       for (let i = 0; i < look; i++) {
         if (i) go((end - from) / (look - 1));
-        const mid = s.follow ? list[0].z : -0.35;
-        eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side);
+        const mid = s.mid ?? (s.follow ? list[0].z : -0.35);
+        eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side, s.tilt);
         stage.light(0.36, 60);
         if (!i) stage.draw(0, { full: true }); // the lens has only just been changed
         stage.draw(0, { full: true });
-        x.drawImage(stage.renderer.domElement, one ? 0 : w * (i % 6), one ? 0 : h * Math.floor(i / 6), w, h);
+        x.drawImage(stage.renderer.domElement, one ? 0 : w * (i % across), one ? 0 : h * Math.floor(i / across), w, h);
         if (one) frames.push(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
       }
       return one ? frames : c.toDataURL('image/jpeg', 0.9).split(',')[1];

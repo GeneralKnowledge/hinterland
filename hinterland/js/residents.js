@@ -42,8 +42,9 @@ export function residents(g, trade) {
       const o = farms().somebody(+id.slice(5));
       if (o) o.h.coin = Math.max(0, o.h.coin + n);
     },
-    free: () => false, // how many live there, the map says
+    free: id => farms().mayGo(+id.slice(5)),
     goes(id, why) {
+      if (why === 'wild') return farms().goes(+id.slice(5));
       const o = why === 'dead' && farms().somebody(+id.slice(5)),
         N = o && trade.s.nodes[o.node];
       if (!o) return;
@@ -86,10 +87,28 @@ export function residents(g, trade) {
         const h = S().of(person(id));
         h.bread = Math.max(0, h.bread + n * h.folk.length);
       },
-      goes: (id, why) => (why === 'dead' ? S().dies(person(id).id) : S().goes(person(id).id, why)),
+      // into the wild, or with a band: then they are there, and not on the road
+      goes: (id, why) => (why === 'dead' ? S().dies(person(id).id) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
       hurt,
     });
   }
 }
+// The road, as a street sees it (street/rules.js): in pence, and by the numbers its people have there.
+export const road = (trade, name) => ({
+  goes: (folk, pence, why) =>
+    trade()?.residents.leaves({ from: name, why, coin: pence / PENCE, folk: folk.map(({ id, ...p }) => ({ ...p, mind: `${name}:${BODY + id}` })) }), // prettier-ignore
+  comes(most) {
+    const R = trade()?.residents,
+      m = R?.comes(name, { most });
+    return (
+      m && {
+        coin: m.coin * PENCE,
+        why: m.why,
+        from: trade().node[m.from]?.name ?? 'the hills',
+        folk: m.folk.map(q => ({ ...q, settles: id => R.settles(q, `${name}:${BODY + id}`) })),
+      }
+    );
+  },
+});
 // How many days for one what lies in the store of a homestead would last.
 const fed = h => 2 + Object.entries(h.store).reduce((n, [c, k]) => n + k * (CROPS[c]?.feeds ?? 0.2), 0);

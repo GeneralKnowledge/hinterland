@@ -4,7 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 const root = path.resolve(import.meta.dirname, '../..'),
-  LEAVE = ['tools', 'server', 'starter', 'bench', 'game.json'];
+  LEAVE = ['tools', 'server', 'starter', 'bench', 'tests', 'game.json'],
+  MOST = 512; // files a published page may have
 
 // Which base this is: the last commit that touched it, and its day. "+" means it has changed since.
 export function baseStamp() {
@@ -61,6 +62,8 @@ export function pack(game, out) {
           /^\./.test(e.name) ||
           LEAVE.includes(e.name) ||
           e.name.endsWith('.md') ||
+          // of a game's film/ only what it shows itself, not what trailers are shot with
+          (!e.isDirectory() && a.startsWith(path.join(root, game, 'film') + path.sep) && !used.has(a)) ||
           (used &&
             !e.isDirectory() &&
             from !== path.join(root, game) &&
@@ -79,6 +82,18 @@ export function pack(game, out) {
     };
   copy(path.join(root, game), out);
   for (const o of others(game)) copy(path.join(root, o), path.join(out, o));
+  // whatever was made by others goes with its licence, all of them in one file
+  const from = path.join(root, 'base/licences'),
+    to = path.join(out, 'base/licences.txt');
+  fs.writeFileSync(
+    to,
+    fs
+      .readdirSync(from)
+      .sort()
+      .map(f => `==== ${f}\n\n${fs.readFileSync(path.join(from, f), 'utf8').trim()}\n`)
+      .join('\n'),
+  );
+  files.push(to);
   const i = path.join(out, 'index.html'),
     s = fs
       .readFileSync(i, 'utf8')
@@ -95,5 +110,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
     console.error('Give a game and a folder that does not exist yet');
     process.exit(1);
   }
-  console.log(JSON.stringify(pack(game, out)));
+  const l = pack(game, out);
+  if (l.length > MOST) console.error(`${l.length} files, and only ${MOST} can be published`);
+  console.log(JSON.stringify(l));
 }

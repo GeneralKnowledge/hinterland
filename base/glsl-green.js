@@ -147,7 +147,7 @@ void main(){
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=0.;
   if(uSnow.w>0.){snow=snowOn(rel,y-n.z*30.,n.y);if(snow>0.){ // less of it on trodden ways, under trees, and on the crowns of a far forest than between them
-    snow*=1.-.55*smoothstep(.09,.17,bare1)*(1.-smoothstep(.33,.45,bare1))*(.6+.8*n3.x);snow*=1.-.30*shadeW*(1.-crowns);snow*=1.-.55*crowns*smoothstep(.10,.42,wood);}}
+    float feet=smoothstep(.09,.17,bare1)*(1.-smoothstep(.33,.45,bare1))*smoothstep(.26,.44,n3.x*.6+bare1);snow*=1.-.92*feet;alb*=1.-.45*feet;snow*=1.-.30*shadeW*(1.-crowns);snow*=1.-.55*crowns*smoothstep(.10,.42,wood);}}
   else snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);
   cover=max(cover,smoothstep(uTurf.y-150.,uTurf.y+110.,y+(n0.x-.5)*420.+(n1.y-.5)*160.-max(n.y-.72,0.)*300.)); // stones win slowly, last where it is flat
   if(cover>.003){

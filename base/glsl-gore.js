@@ -4,6 +4,14 @@
 export const goreV = /* glsl */ `
 #ifdef GORE
 uniform highp sampler2D tGore;flat varying float vGore; // whose row, or below 0 for somebody who is clean
+// A bone that is broken where there is no joint (crushed.js): what is beyond the break of the bone that carries this point turns away, and it swells round it.
+void mashed(int row,float host,vec3 p0,inout vec3 p,inout vec3 n){
+  int m=int(texelFetch(tGore,ivec2(4,row),0).y+.5);for(int i=0;i<2;i++){if(i>=m)return;vec4 C=texelFetch(tGore,ivec2(36+i*3,row),0);
+    vec4 A=texelFetch(tGore,ivec2(37+i*3,row),0),K=texelFetch(tGore,ivec2(38+i*3,row),0);if(p0.x*C.x<0.||C.y>.86&&abs(p0.x)<.165)continue;float y=p0.y-C.y,s=K.x*exp(-y*y/(y>0.?.003:.0075));
+    p+=n*A.w*.42*s*(1.+.35*sin(p0.y*61.+p0.z*40.+C.y*90.));
+    if(K.z>.5){vec3 u=vec3(cos(K.w),0.,sin(K.w));vec3 e=p0-C.xyz-u*A.w;p+=u*.022*exp(-dot(e,e)/.0002);}
+    if(abs(host-C.w)<.5){float a=A.z*smoothstep(.022,-.022,y),c=cos(a);vec3 H=vec3(A.x,0.,A.y),v=p-C.xyz;p=C.xyz+v*c+cross(H,v)*sin(a)+H*dot(H,v)*(1.-c);n=n*c+cross(H,n)*sin(a)+H*dot(H,n)*(1.-c);}
+  }}
 #endif
 #ifdef CLEFT
 flat varying vec3 vIn;flat varying vec4 vWho;flat varying float vYaw; // for each cut: 0 it has nothing to do with this, 1 it goes through it, 2 all of this is beyond it
@@ -127,6 +135,11 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
     if(N.w<0.)continue; // that one is open
     #endif
     N.w=abs(N.w);bool arm=b>4.5&&b<8.5||b>44.5&&b<48.5;if(abs(d.x)>.34||I.w<2.99&&arm!=(abs(A.x)>.185&&A.y>.75)||d.x*A.x<-.2||arm&&p.x*A.x<0.)continue;
+    if(I.w>4.99){ // long healed: a pale line, or an eye that is not there any more
+      if(!(id>1.5&&id<2.5||I.w>5.99&&b<9.5)||iron||dot(d,I.xyz)>.05)continue;vec3 T=cross(N.xyz,I.xyz);float nz=texture2D(tN,p.xy*6.).x-.5,s=dot(d,N.xyz)+.006*nz,l=dot(d,T);
+      if(I.w<5.99){float x=1.-l*l/(A.w*A.w),e=x>0.?abs(s)/(N.w*(.35+.65*sqrt(x))):9.;alb=mix(alb,alb*.62,(1.-smoothstep(1.2,2.6,e))*.6);alb=mix(alb,alb*1.35+vec3(.05,.025,.02),1.-smoothstep(.6,1.2,e));}
+      else{float e=length(vec2(l/A.w,s/N.w));alb=mix(alb,vec3(.24,.115,.085),(1.-smoothstep(.55,1.2,e))*.88);alb=mix(alb,vec3(.06,.024,.02),(1.-smoothstep(.0008,.002,abs(s+.001+4.*l*l)))*(1.-smoothstep(A.w*.45,A.w*.6,abs(l))));}
+      continue;}
     if(I.w>3.99){ // bound up: linen wound round it, over the sleeve, and what comes through
       if(arm!=(abs(A.x)>.185)||abs(A.x)>.05&&(p.x*A.x<0.||!arm&&(b<.5||b>4.5)))continue;
       float r=fract(I.w),fold=texture2D(tN,p.xy*5.+p.z*4.).x-.5,s=d.y+.10*(abs(A.x)>.05?p.z:p.x*.35)+.010*fold,q1=fract(s/.024+.5),cov=1.-smoothstep(N.w-.003,N.w,abs(s)+.006*fold);
@@ -145,6 +158,15 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
     float o=1.-smoothstep(.93,1.05,e);if(o>0.){ // it gapes: the skin, the pale fat under it, the meat, and dark further in
       vec3 m=mix(vec3(.035,.001,.001),vec3(.24,.016,.012),smoothstep(.10,.62,e+.5*j));m=mix(m,vec3(.24,.115,.055),smoothstep(.70,.76,e+.6*j2)*(1.-smoothstep(.84,.9,e+.4*j2))*step(.008,w));m=mix(m,vec3(.21,.05,.035),smoothstep(.9,.95,e));
       alb=mix(alb,m,o);open=max(open,o);n=normalize(n-N.xyz*sign(s)*smoothstep(1.,.55,e)*.6*o*(kind<1.5?1.:0.)+(vec3(j,j2,j)*.5)*o);if(dot(n,V)<0.)n=normalize(n-1.1*dot(n,V)*V);glint=mix(glint,.35*max(wet,.25),o);}
+  }
+  // broken inside: dark and tight, yellow round the edge; and where the bone has come through, that
+  int broken=int(texelFetch(tGore,ivec2(4,row),0).y+.5);
+  if(!held)for(int i=0;i<2;i++){if(i>=broken)break;vec4 C=texelFetch(tGore,ivec2(36+i*3,row),0),A=texelFetch(tGore,ivec2(37+i*3,row),0),K=texelFetch(tGore,ivec2(38+i*3,row),0);
+    if(p.x*C.x<0.||C.y>.86&&abs(p.x)<.165)continue;vec3 d=p-C.xyz;float j=texture2D(tN,p.xy*5.+p.z*4.).x-.5,j2=texture2D(tN,p.xy*17.+p.z*13.).y-.5,l=abs(d.y)*(d.y>0.?1.25:.75)+.10*j+.03*j2;
+    if(id>1.5&&id<2.5&&!iron){float k=K.x*(.35+.65*K.y);alb=mix(alb,vec3(.20,.135,.045),.6*k*(1.-smoothstep(.10,.17,l)));alb=mix(alb,mix(vec3(.115,.020,.030),vec3(.030,.012,.034),smoothstep(-.1,.15,j2+j)),.88*k*(1.-smoothstep(.03,.125,l)));glint=max(glint,.3*k*(1.-smoothstep(.0,.1,l)));}
+    if(K.z>.5&&!iron){vec3 u=vec3(cos(K.w),0.,sin(K.w)),e=d-u*A.w,s=cross(vec3(0.,1.,0.),u);float a1=dot(e,s),b1=e.y+.35*a1;if(dot(d,u)>0.){float r=length(vec2(a1,b1*.62))+.010*j2+.006*j;
+      alb=mix(alb,mix(vec3(.045,.002,.002),vec3(.21,.014,.011),smoothstep(-.12,.12,j2)),1.-smoothstep(.019,.023,r));float bn=1.-smoothstep(.0065,.0085,length(vec2(a1,b1*.45))+.004*j2);alb=mix(alb,vec3(.52,.44,.31),bn);
+      B=max(B,(1.-smoothstep(.02,.06,r)));B*=smoothstep(.017,.022,r);glint=mix(glint,.35,1.-smoothstep(.02,.03,r));}}
   }
   B*=1.-open;
   #endif

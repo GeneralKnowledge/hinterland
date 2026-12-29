@@ -35,7 +35,7 @@ export class Sickness {
     if (trade.residents.ails(id) !== null) return this.of(id) < MANY && trade.residents.catches(id, 1, from);
     const S = (this.s[id] ??= { n: 0, had: 0, day: 0 });
     if (S.n > 0 || S.had > 0.4) return false;
-    Object.assign(S, { n: max(0.01, 1.5 / N.folk), day: trade.day, from: trade.node[from]?.name, told: false });
+    Object.assign(S, { n: max(0.01, 1.5 / N.folk), day: trade.day, from: trade.node[from]?.name ?? null, told: false });
     return !!n;
   }
   // Whoever sets out, and whoever arrives. p: a party of trade.js.

@@ -17,7 +17,7 @@ import { Touch } from './touch.js';
 import { Worn } from './sheathed.js';
 import { BODY, shoulder, rot } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
-import { WIDE, apart, body, hangs, write as bloods } from './gore.js';
+import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -1256,7 +1256,7 @@ export class Crowd {
           this.pose,
           n * PARTS * 8,
         );
-        if (p.gore) hangs(this.pose, n * PARTS * 8, p.gore.open);
+        if (p.gore) (hangs(this.pose, n * PARTS * 8, p.gore.open), bends(this.pose, n * PARTS * 8, p.gore.broken));
         if (this.bleeds(n, p.gore)) bloody = true;
         if (held) this.#things(k, tall, D, H, n);
       }
@@ -1325,7 +1325,7 @@ export class Crowd {
     )
       gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
-    H[n * 4 + 1] = p.fists ?? (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
+    H[n * 4 + 1] = p.fists ?? (B.shut[0] || p.tug?.some(T => T.holds && !T.right) ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {

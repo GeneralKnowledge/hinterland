@@ -5,9 +5,9 @@
 // How it goes on from there is the same sum for everybody, day by day (#goes): a wound that is open and dirty may fester, all the more the deeper it is; whoever
 // is in good health fights it off, and whoever is washed, sewn and bound (tend) has it easier. It ends closed, or in a fever that kills, and nobody knows which
 // beforehand: hope() is what somebody who knows about these things would say.
-//   list   [{ key, deep, worst, day, how: 'cut' | 'stab' | 'blunt', dirt, fest: how far it has festered, 0 to 1, care: how well it was seen to, 0 to 1, luck }]
+//   list   [{ key, deep, worst, day, how: 'cut' | 'stab' | 'blunt' | 'crush', dirt, fest: how far it has festered, 0 to 1, care: how well it was seen to, 0 to 1, luck }]
 //   frail.fever   0 to 1, from the worst of them
-//   lost   [{ what: 'arm' | 'leg' | 'head' | 'eye' | 'scar', side: -1 left | 1 right, low: at the elbow or the knee and not further up, day }]
+//   lost   [{ what: 'arm' | 'leg' | 'head' | 'eye' | 'ear' | 'finger' | 'scar', side: -1 left | 1 right, part: where a scar is, n: how many fingers, low: at the elbow or the knee and not further up, day }]
 import { WEAR } from './crowd.js';
 import { hash } from './random.js';
 
@@ -19,7 +19,8 @@ const { min, max, exp, abs } = Math,
 const THROUGH = { arm: [0.8, 0.7], neck: [0.75, 0.75], leg: [1.15, 0.9] }, // the upper part of it, and the lower
   HEALS = 7, // days in which two thirds of it get better
   STAYS = 0.28, // of a bad wound, for life
-  SOIL = { stab: 0.75, cut: 0.55, blunt: 0 }, // what gets in with it: a blade is not clean, and a point takes a piece of the shirt with it
+  CROOKED = 0.55, // the same of a limb that was crushed (crushed.js): nobody could put all of that back where it was
+  SOIL = { stab: 0.75, cut: 0.55, blunt: 0, crush: 0.2 }, // what gets in with it: a blade is not clean, and a point takes a piece of the shirt with it
   WORSE = { belly: 1.75, back: 1.15, head: 1.05 }, // there it goes further in than anybody can wash
   LUCK = [0.3, 1.7], // who fights it off and who does not: nobody can tell beforehand
   STEP = 0.25; // days
@@ -71,7 +72,7 @@ export class Wounds {
     return hash(n, Math.floor(this.day * 4), 2501);
   }
   // One more. key: of frail; deep: how much of it is of no use for now.
-  add(p, key, deep, how = 'blunt') {
+  add(p, key, deep, how = 'blunt', soil = SOIL[how] ?? 0.4) {
     const q = this.#its(p),
       was = q.list.find(w => w.key === key);
     this.#goes(q);
@@ -80,22 +81,31 @@ export class Wounds {
       was.worst = max(was.worst, was.deep);
       was.day = this.day;
       if (how !== 'blunt' || !was.dirt) was.how = how;
-      was.dirt = max(was.dirt, SOIL[how] ?? 0.4);
+      was.dirt = max(was.dirt, soil);
       was.care *= 0.4; // whatever was sewn has come open again
-    } else q.list.push({ key, deep: min(1, deep), worst: min(1, deep), day: this.day, how, dirt: SOIL[how] ?? 0.4, fest: 0, care: 0, luck: LUCK[0] + (LUCK[1] - LUCK[0]) * this.#luck(p, key) }); // prettier-ignore
+    } else q.list.push({ key, deep: min(1, deep), worst: min(1, deep), day: this.day, how, dirt: soil, fest: 0, care: 0, luck: LUCK[0] + (LUCK[1] - LUCK[0]) * this.#luck(p, key) }); // prettier-ignore
     this.#sums(q);
     return q.frail[key];
   }
   lose(p, l) {
     const q = this.#its(p);
-    if (q.lost.some(o => o.what === l.what && o.side === l.side && l.what !== 'scar' && (!o.low || l.low)))
+    if (
+      q.lost.some(
+        o => o.what === l.what && o.side === l.side && !/scar|finger/.test(l.what) && (!o.low || l.low),
+      )
+    )
       return q;
+    // nobody has more fingers than five, and after so many scars one more is not told apart
+    const of = q.lost.filter(o => o.what === l.what && o.side === l.side);
+    if (l.what === 'finger' && of.length)
+      return ((of[0].n = min(5, (of[0].n ?? 1) + (l.n ?? 1))), (of[0].day = this.day), q);
+    if (l.what === 'scar' && of.length > 4) return q;
     q.lost = q.lost.filter(o => !(o.what === l.what && o.side === l.side && l.what !== 'scar'));
     q.lost.push({ day: this.day, ...l });
     return q;
   }
   #now(w, day = this.day) {
-    const stays = w.worst > 0.6 ? w.worst * STAYS * (1 - 0.35 * w.care) : 0;
+    const stays = w.worst > 0.6 ? w.worst * (w.how === 'crush' ? CROOKED : STAYS) * (1 - 0.35 * w.care) : 0;
     return stays + max(0, w.deep - stays) * exp(-max(0, day - w.day) / HEALS);
   }
   // How much of what a barber knows is of use here: what is deep in the body nobody can reach.
@@ -164,6 +174,15 @@ export class Wounds {
   has(p, what, side) {
     return !!this.get(p)?.lost.some(l => l.what === what && (!side || l.side === side));
   }
+  // What somebody carries who has been through it and lived: { knows: 0 to 1, what it has taught them about fighting; grim: 0 to 1, how others feel who have to
+  // stand against somebody who looks like that; lost }. What happened today has taught nobody anything yet.
+  tells(p) {
+    const q = this.get(p);
+    if (!q?.lost.length) return null;
+    let sum = 0;
+    for (const l of q.lost) if (this.day - l.day > 0.5) sum += { eye: 0.4, arm: 0.45, leg: 0.35, ear: 0.2, finger: 0.12, scar: l.part === 'head' || l.part === 'neck' ? 0.25 : 0.12 }[l.what] ?? 0; // prettier-ignore
+    return sum ? { knows: 1 - exp(-1.1 * sum), grim: 1 - exp(-1.3 * sum), lost: q.lost } : null;
+  }
   // ---- seeing to them
   // What somebody who knows about wounds would say: { worst: the wound that matters most, hope: 0 to 1, how likely they are to live, fever, needs: whether it
   // is worth anybody's while }, or null for somebody who has nothing that has to be seen to.
@@ -207,7 +226,7 @@ export class Wounds {
         w.care = skill;
         w.dirt *= 1 - 0.4 * this.#helps(w, open, skill);
         w.fest *= 1 - 0.2 * skill;
-        did.push({ key: w.key, did: w.how === 'blunt' ? 'set' : open > 0.3 && skill > 0.5 ? 'sewn' : 'bound' }); // prettier-ignore
+        did.push({ key: w.key, did: w.how === 'blunt' || w.how === 'crush' ? 'set' : open > 0.3 && skill > 0.5 ? 'sewn' : 'bound' }); // prettier-ignore
       }
     }
     this.#sums(q);
@@ -253,16 +272,23 @@ export class Wounds {
       how = blunt ? 'blunt' : hit.edge ? 'cut' : 'stab';
     if (gone) {
       this.lose(p, gone);
-      if (gone.what !== 'head') this.add(p, gone.what + LR(gone.side), 1, 'cut');
+      // cut in two at the waist, as only the one in plate does it
+      if (gone.what === 'waist') this.add(p, 'belly', 1, 'cut');
+      else if (gone.what !== 'head') this.add(p, gone.what + LR(gone.side), 1, 'cut');
       return gone;
     }
-    if (hit.deep === 'shoulder') {
+    if (hit.crush)
+      this.add(p, hit.part + LR(hit.crush.side), 0.7 + 0.3 * hit.crush.much, 'crush', hit.crush.bone ? 0.75 : 0.2); // prettier-ignore
+    else if (hit.deep === 'shoulder') {
       this.add(p, 'arm' + LR(hit.side || 1), 1, 'cut');
       this.add(p, 'back', 0.9, 'cut');
     } else if (hit.deep === 'arm' || hit.deep === 'leg')
       this.add(p, hit.deep + side, 0.7 + 0.3 * (hit.far ?? 1), 'cut');
-    else if (hit.deep === 'hand') this.add(p, 'arm' + side, between(0.45, 0.65), 'cut');
-    else if (hit.deep === 'neck') this.add(p, 'head', 1, 'cut');
+    else if (hit.deep === 'hand') {
+      this.add(p, 'arm' + side, between(0.45, 0.65), 'cut');
+      if (chance() < 0.6)
+        this.lose(p, { what: 'finger', side: hit.side > 0 ? 1 : -1, n: chance() < 0.3 ? 2 : 1 });
+    } else if (hit.deep === 'neck') this.add(p, 'head', 1, 'cut');
     else if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
     else if (hit.part === 'arm') this.add(p, 'arm' + side, n * 1.6 + 0.08 * weight, how);
     // an edge that goes across it, or a point that goes in deep: then it has to be held shut
@@ -277,6 +303,7 @@ export class Wounds {
     else if (hit.part === 'head') {
       this.add(p, 'head', n * 1.2, how);
       if (!blunt && n > 0.12 && !(wear & WEAR.helmet) && chance() < 0.12) this.lose(p, { what: 'eye', side: hit.side || (chance() < 0.5 ? -1 : 1) }); // prettier-ignore
+      else if (hit.edge && !blunt && n > 0.06 && !(wear & WEAR.helmet) && chance() < 0.12) this.lose(p, { what: 'ear', side: hit.side || (chance() < 0.5 ? -1 : 1) }); // prettier-ignore
     }
     if (!blunt && n > 0.08 && chance() < 0.3)
       this.lose(p, { what: 'scar', side: hit.side || 1, part: hit.part });

@@ -624,7 +624,7 @@ export class People {
       if (w)
         ((o.frail = w.frail),
           (o.lost = w.lost.length ? w.lost : null),
-          o.d < 60 && this.gore.shows(o.p, w.list));
+          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -644,8 +644,11 @@ export class People {
     for (const o of list)
       if (!o.piece)
         o.calm = (!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act)));
+    this.onPlaced?.(list, dt);
     this.crowd.show(list, dt);
+    this.onDrawn?.();
     this.laid?.settle(dt);
+    this.shown?.(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;
@@ -834,6 +837,7 @@ export class People {
       this.lying.at(-1).how.mixes = { ...mixes, asks: 0, moves: 0 };
     if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
+  // onPlaced(list, dt), onDrawn(): for a game that has the last word on where somebody is, and on their pose once it is worked out (hinterland/js/borne.js).
   // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
@@ -917,6 +921,7 @@ export class People {
     }
     if (!who) return null;
     const hit = how && this.#strikes(who, st, yaw, best, how);
+    if (hit && (hit.part === 'shield' || hit.part === 'blade')) this.brawls?.seizes(who);
     if (hit)
       return this.landed(who, hit, hurt, {
         weight:
@@ -1004,7 +1009,7 @@ export class People {
     if (who.man) {
       // one of many: battle.js knows what becomes of them
       const off = stopped || arrow ? null : severs(hit, weight, wear),
-        k = stopped || arrow || off || blunt ? 1 : this.brawls.deep(who, hit, weight, wear);
+        k = stopped || arrow || off ? 1 : this.brawls.deep(who, hit, weight, wear, blunt);
       hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
@@ -1025,7 +1030,7 @@ export class People {
       return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
-      k = stopped || arrow || off || blunt || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear),
+      k = stopped || arrow || off || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear, blunt),
       dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n * k);
     hit.arrow = arrow;
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });

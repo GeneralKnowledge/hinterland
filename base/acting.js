@@ -565,7 +565,7 @@ export function pose(name, t, a, how = {}) {
   return a;
 }
 // The whole of a pose turned about the upright line through where they are.
-function spun(a, by) {
+export function spun(a, by) {
   const q = about(UP, by),
     [x, , z] = rot(q, [a[0], 0, a[2]]);
   a[0] = x;
@@ -661,6 +661,11 @@ export class Player {
     this.w = 0;
     this.t = 0;
   }
+  // Broken off: nothing of it is left.
+  stops() {
+    this.now = this.kept = this.last = null;
+    this.w = 0;
+  }
   // Whether the whole body is taken up by it.
   get full() {
     return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
@@ -696,7 +701,7 @@ export class Player {
         if (by) {
           spun(this.kept, -by);
         }
-      } else this.w = 0;
+      } else this.w = p.mixes && (p.rides || p.sprawls) && this.yaw === undefined ? 1 : 0; // who is lying when they come into sight has not just lain down
       this.t = 0;
       this.age = 0;
     }
@@ -977,5 +982,38 @@ export class Scene {
         return [r / ta, (v[1] * tb) / ta, -f / ta];
       },
     };
+  }
+}
+
+// Down on a knee with a leg that does not carry them, each another way and never still (kneels in medleys.js). As long as they fight, only what the arms leave
+// free goes with it: the legs, and the trunk and the head half; otherwise a hand is on the wound.
+let BELOW, ARMS;
+export class Knees {
+  constructor(id) {
+    const P = PART;
+    BELOW ??= [P.hips, P.thighL, P.thighR, P.shinL, P.shinR, P.footL, P.footR];
+    ARMS ??= [[P.armL, P.foreL, P.handL], [P.armR, P.foreR, P.handR]]; // prettier-ignore
+    this.id = id;
+    this.t = 9 * hash(id, 3, 5611);
+    this.rest = 0;
+    this.of = {};
+  }
+  // k: how far down they are, 0 to 1. how: { side: which leg hurts, weak }. busy: whether the arms have something to do; full: [left, right], hands with something in them.
+  bend(moves, a, k, how, busy, full, dt) {
+    const side = how?.side || this.side || 1;
+    if (!this.medley || side !== this.side) {
+      this.side = side;
+      this.medley = new Medley('kneels', this.id, { part: 'leg', side });
+    }
+    this.t += dt;
+    this.rest += ((busy ? 0 : 1) - this.rest) * (1 - Math.exp(-dt * (busy ? 14 : 2.5)));
+    const m = (this.m ??= new Float64Array(a.length));
+    pose(this.medley.now(this.t, { weak: how?.weak ?? 0 }), this.t, m, {});
+    const w = this.weights ?? (this.weights = Array(a.length).fill(0));
+    w.fill(0);
+    for (const i of BELOW) w[i] = 1;
+    w[PART.chest] = w[PART.head] = 0.35 + 0.5 * this.rest;
+    ARMS.forEach((l, i) => l.forEach(q => (w[q] = full[i] ? 0 : this.rest)));
+    return moves.mix(a, m, k, w);
   }
 }

@@ -46,6 +46,74 @@ const darker = (tone, k) => {
 // Whoever has been lying there since before the game was opened may have their name's number in use again; so much more, and they look the same all the same.
 const drawnAs = l => l.how.id + (l.old ? 1e9 : 0);
 
+// A way from a to b round whatever stands there: [[x, z], ..] without a, or null. shut(x, z): whether one cannot stand there. It looks no further than it must:
+// where the straight way is free it asks for nothing else.
+export function around(a, b, shut, { most = 1500 } = {}) {
+  const free = (x0, z0, x1, z1) => {
+    const n = Math.ceil(hypot(x1 - x0, z1 - z0) / 0.6);
+    for (let i = 1; i < n; i++) if (shut(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+    return true;
+  };
+  if (free(a.x, a.z, b.x, b.z)) return [[b.x, b.z]];
+  // squares of a metre, the most promising first
+  const X = Math.round(b.x - a.x),
+    Z = Math.round(b.z - a.z),
+    key = (i, j) => `${i} ${j}`,
+    left = (i, j) => 1.2 * hypot(X - i, Z - j),
+    open = [{ i: 0, j: 0, g: 0, f: left(0, 0), of: null }],
+    seen = new Map([[key(0, 0), 0]]);
+  for (let n = 0; open.length && n < most; n++) {
+    let k = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[k].f) k = i;
+    const q = open[k];
+    open[k] = open.at(-1);
+    open.pop();
+    if (abs(q.i - X) < 2 && abs(q.j - Z) < 2 && free(a.x + q.i, a.z + q.j, b.x, b.z)) {
+      const way = [[b.x, b.z]];
+      for (let p = q; p.of; p = p.of) way.unshift([a.x + p.i, a.z + p.j]);
+      // only the corners
+      const out = [];
+      let at = [a.x, a.z],
+        i = 0;
+      while (i < way.length) {
+        let j = min(way.length - 1, i + 12);
+        while (j > i && !free(...at, ...way[j])) j--;
+        out.push((at = way[j]));
+        i = j + 1;
+      }
+      return out;
+    }
+    for (const [u, v] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ]) {
+      // prettier-ignore
+      const i = q.i + u,
+        j = q.j + v,
+        g = q.g + hypot(u, v),
+        was = seen.get(key(i, j));
+      if (was !== undefined && was <= g) continue;
+      if (
+        shut(a.x + i, a.z + j) ||
+        (u && v && (shut(a.x + q.i + u, a.z + q.j) || shut(a.x + q.i, a.z + q.j + v)))
+      ) {
+        // prettier-ignore
+        seen.set(key(i, j), -1);
+        continue;
+      }
+      seen.set(key(i, j), g);
+      open.push({ i, j, g, f: g + left(i, j), of: q });
+    }
+  }
+  return null;
+}
+
 class Still extends Crowd {
   constructor(stage, o) {
     super(stage, { ...o, max: ROWS });
@@ -161,21 +229,26 @@ export class Laid {
 
   // ---- somebody comes for them
   // o: one of people.list, who goes to l and drags them to `to` ({ x, z }), by land.route(from, to) if there is one, [[x, z], ..]. done(l): they are there.
-  // left(l): it came to nothing, and they lie where they lie.
+  // left(l): it came to nothing, and they lie where they lie. Comes back false where there is no way to them, or from there.
   fetch(o, l, to, { done, left } = {}) {
     if (!l.pose || l.held || this.trips.has(o.id)) return false;
     const [x, z] = this.#head(l),
       [X, Z] = this.#hips(l),
       a = atan2(x - X, z - Z),
-      t = { id: o.id, l, to, done, left, x: o.x, z: o.z, yaw: o.yaw, leg: 'go', t: 0, lost: 0 }; // prettier-ignore
-    t.way = this.#route(o, { x: x + sin(a) * ARM, z: z + cos(a) * ARM });
+      at = { x: x + sin(a) * ARM, z: z + cos(a) * ARM },
+      way = this.#route(o, at),
+      then = way && this.#route(at, to);
+    if (!then) return false;
+    const t = { id: o.id, way, then, l, to, done, left, x: o.x, z: o.z, yaw: o.yaw, leg: 'go', t: 0, lost: 0 }; // prettier-ignore
     l.held = o.id;
     this.trips.set(o.id, t);
     return t;
   }
   #route(a, b) {
-    const { land } = this.people;
-    return [...(land.route?.(a, b) ?? []), [b.x, b.z]];
+    const { land, stage } = this.people;
+    if (land.route) return [...land.route(a, b), [b.x, b.z]];
+    if (!stage.inWall) return [[b.x, b.z]];
+    return around(a, b, (x, z) => stage.inWall(x, land.up(x, z), z));
   }
   // Their head and shoulders off the ground by k, 0 to 1, and the feet still on it: all of them turned about the line their feet are on.
   #raise(l, k) {
@@ -315,7 +388,7 @@ export class Laid {
     if (t.leg === 'bends') {
       this.#raise(l, max(0, min(1, (t.t - 0.6) / 0.9)));
       if (t.t < 1.5) return;
-      Object.assign(t, { leg: 'drags', way: this.#route(t, t.to) });
+      Object.assign(t, { leg: 'drags', way: t.then });
     }
     const there = this.#on(t, DRAG, dt);
     // The head comes after whoever has them by the shoulders, and the rest of them after the head, as a sack would on a rope.
@@ -331,7 +404,7 @@ export class Laid {
     turn(a, 3);
     this.again(l);
     if (!there) return;
-    Object.assign(t, { leg: 'home', way: this.#route(t, o) });
+    Object.assign(t, { leg: 'home', way: this.#route(t, o) ?? [[o.x, o.z]] });
     l.held = undefined;
     this.#raise(l, 0);
     t.done?.(l);

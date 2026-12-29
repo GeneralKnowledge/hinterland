@@ -1343,7 +1343,7 @@ export class Throng {
   add(x, y, z, yaw, tall, clip, t, folk, tone, hood, gear, fit = NONE, w = 1) {
     const { base: b, table, pictures } = this;
     if (this.n >= this.max) return;
-    const [first, rows, long] = table.at[clip] ?? table.at['idle-a'],
+    const [row, rows, long] = table.at[clip] ?? table.at['idle-a'],
       X = x - b.x,
       Y = y - b.y,
       Z = z - b.z,
@@ -1365,7 +1365,10 @@ export class Throng {
     let o = this.bodies;
     if (p && (this.px * tall) / d < p.sharp * FAR) o = this.flat;
     else if (w < 0.5) return;
-    const n = o.n++,
+    // near enough to see it, not everybody walks in the same way
+    const many = o === this.bodies && table.many[clip],
+      first = many ? many[Math.floor(tone * 997) % many.length] : row,
+      n = o.n++,
       { at } = o;
     this.n++;
     at.aAt.setXYZW(n, X, Y, Z, tall);

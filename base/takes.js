@@ -6,6 +6,9 @@
 //   own.set({ old: 0.7, limp: -0.5 }, dt);              // how much of each dial; it goes over to that by itself. limp, hop, belly ...: below 0 the left side
 //   own.pose(moves.a, u, v);                            // the pose at u, 0 to 1 round, at v metres a second
 //   u += (v * dt) / own.far(v);                         // so the feet stay where they are put
+//
+// What has no round (standing about, talking, weeping) is a handful of pieces of recordings, and people go from one to another in an order of their own:
+//   const s = new Spell('talks', id); s.pose(moves.a, dt);
 import { KINDS, KEYS } from './takes-data.js';
 import { hash } from './random.js';
 
@@ -15,6 +18,7 @@ const P = 15,
 const HEAD = j => j > 29 && j < 33;
 let data;
 const rows = new Map();
+// kind: with a - behind it, it is the same with left and right changed over.
 // The rows of a kind of movement: the middle, what a metre a second more does, the ways, the dials; each T keys, and then how long and how far.
 function open(kind) {
   if (rows.has(kind)) return rows.get(kind);
@@ -24,14 +28,21 @@ function open(kind) {
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     data = new Int16Array(b.buffer);
   }
-  const K = KINDS[kind],
+  const other = kind.endsWith('-'),
+    K = KINDS[other ? kind.slice(0, -1) : kind],
     n = K.T * W + 2,
-    row = i => Float32Array.from(data.subarray(K.at + i * n, K.at + (i + 1) * n), x => x * K.by),
-    all = { ...K, n, names: K.dials, middle: row(0), quicker: row(1), ways: Array.from({ length: K.m }, (_, i) => row(2 + i)), dials: {}, others: {} }; // prettier-ignore
-  K.dials.forEach((d, i) => {
-    all.dials[d] = row(2 + K.m + i);
-    all.others[d] = mirror(all.dials[d], K);
-  });
+    row = i => {
+      const r = Float32Array.from(data.subarray(K.at + i * n, K.at + (i + 1) * n), x => x * K.by);
+      return other ? mirror(r, K) : r;
+    },
+    all = K.pieces
+      ? { ...K, n, row }
+      : { ...K, n, names: K.dials, middle: row(0), quicker: row(1), ways: Array.from({ length: K.m }, (_, i) => row(2 + i)), dials: {}, others: {} }; // prettier-ignore
+  if (!K.pieces)
+    K.dials.forEach((d, i) => {
+      all.dials[d] = row(2 + K.m + i);
+      all.others[d] = mirror(all.dials[d], K);
+    });
   rows.set(kind, all);
   return all;
 }
@@ -62,6 +73,42 @@ const bell = (id, i) => {
   return x * 2 * 0.95;
 };
 
+// Where the heel and the toes of a foot are in a key: x, y, z of each into out.
+function foot(keys, o, s, out, at) {
+  let x = keys[o],
+    y = 0.95 + keys[o + 1],
+    z = keys[o + 2];
+  const go = (part, a, b, c) => {
+    const p = o + 3 + part * 3,
+      X = keys[p],
+      Y = keys[p + 1],
+      Z = keys[p + 2],
+      l = Math.sqrt(X * X + Y * Y + Z * Z) || 1e-9,
+      S = Math.sin(l) / l,
+      C = (1 - Math.cos(l)) / (l * l),
+      cx = Y * c - Z * b,
+      cy = Z * a - X * c,
+      cz = X * b - Y * a;
+    return [
+      a + S * cx + C * (Y * cz - Z * cy),
+      b + S * cy + C * (Z * cx - X * cz),
+      c + S * cz + C * (X * cy - Y * cx),
+    ];
+  };
+  for (const v of [go(0, s ? 0.09 : -0.09, -0.02, 0), go(1 + s, 0, -0.46, 0), go(3 + s, 0, -0.385, 0)]) {
+    x += v[0];
+    y += v[1];
+    z += v[2];
+  }
+  const heel = go(13 + s, 0, -0.085, 0.065),
+    toes = go(13 + s, 0, -0.085, -0.13);
+  out[at] = x + heel[0];
+  out[at + 1] = y + heel[1];
+  out[at + 2] = z + heel[2];
+  out[at + 3] = x + toes[0];
+  out[at + 4] = y + toes[1];
+  out[at + 5] = z + toes[2];
+}
 export class Own {
   // spread: how far apart people are, 1 as in the recordings.
   constructor(kind, id, spread = 1) {
@@ -117,7 +164,7 @@ export class Own {
       feet = (this.feet ??= new Float64Array(T * 12)); // for each key: left heel, left toes, right heel, right toes
     let low = 1e9;
     for (let k = 0; k < T; k++) {
-      for (const s of [0, 1]) this.#foot(k * W, s, feet, k * 12 + s * 6);
+      for (const s of [0, 1]) foot(keys, k * W, s, feet, k * 12 + s * 6);
       for (let i = 1; i < 12; i += 3) low = Math.min(low, feet[k * 12 + i]);
     }
     const go = new Float64Array(T * 4); // for each key: how the ground goes by, aside and back, how much is carried, and the lowest point
@@ -144,7 +191,9 @@ export class Own {
       }
       go[k * 4] = x / w;
       go[k * 4 + 1] = z / w;
-      const on = run ? Math.exp(-(((Math.min(feet[a + 1], feet[a + 4], feet[a + 7], feet[a + 10]) - low) / 0.03) ** 2)) : 1;
+      const on = run
+        ? Math.exp(-(((Math.min(feet[a + 1], feet[a + 4], feet[a + 7], feet[a + 10]) - low) / 0.03) ** 2))
+        : 1;
       sum += on * (z / w);
       aside += on * (x / w);
       part += on;
@@ -173,43 +222,6 @@ export class Own {
       keys[k * W] -= mx;
       keys[k * W + 2] -= mz;
     }
-  }
-  // Where the heel and the toes of a foot are in a key: x, y, z of each into out.
-  #foot(o, s, out, at) {
-    const { keys } = this;
-    let x = keys[o],
-      y = 0.95 + keys[o + 1],
-      z = keys[o + 2];
-    const go = (part, a, b, c) => {
-      const p = o + 3 + part * 3,
-        X = keys[p],
-        Y = keys[p + 1],
-        Z = keys[p + 2],
-        l = Math.sqrt(X * X + Y * Y + Z * Z) || 1e-9,
-        S = Math.sin(l) / l,
-        C = (1 - Math.cos(l)) / (l * l),
-        cx = Y * c - Z * b,
-        cy = Z * a - X * c,
-        cz = X * b - Y * a;
-      return [
-        a + S * cx + C * (Y * cz - Z * cy),
-        b + S * cy + C * (Z * cx - X * cz),
-        c + S * cz + C * (X * cy - Y * cx),
-      ];
-    };
-    for (const v of [go(0, s ? 0.09 : -0.09, -0.02, 0), go(1 + s, 0, -0.46, 0), go(3 + s, 0, -0.385, 0)]) {
-      x += v[0];
-      y += v[1];
-      z += v[2];
-    }
-    const heel = go(13 + s, 0, -0.085, 0.065),
-      toes = go(13 + s, 0, -0.085, -0.13);
-    out[at] = x + heel[0];
-    out[at + 1] = y + heel[1];
-    out[at + 2] = z + heel[2];
-    out[at + 3] = x + toes[0];
-    out[at + 4] = y + toes[1];
-    out[at + 5] = z + toes[2];
   }
   // How far once round goes, in metres. v: metres a second.
   far(v = this.K.pace) {
@@ -262,3 +274,116 @@ export class Own {
     return out;
   }
 }
+
+// The key between those of a row at f, into out.
+function between(row, f, T, out) {
+  const i = Math.max(0, Math.min(T - 2, Math.floor(f))),
+    k = Math.max(0, Math.min(1, f - i)),
+    k2 = k * k,
+    k3 = k2 * k,
+    a = (2 * k2 - k3 - k) / 2,
+    b = (3 * k3 - 5 * k2 + 2) / 2,
+    c = (4 * k2 - 3 * k3 + k) / 2,
+    d = (k3 - k2) / 2,
+    A = Math.max(0, i - 1) * W,
+    B = i * W,
+    C = B + W,
+    D = Math.min(T - 1, i + 2) * W;
+  for (let j = 0; j < W; j++) out[j] = a * row[A + j] + b * row[B + j] + c * row[C + j] + d * row[D + j];
+  return out;
+}
+const flat = new Map(), // the pieces, and each with left and right changed over
+  piecesOf = kind => {
+    if (!flat.has(kind)) {
+      const K = open(kind),
+        rows = Array.from({ length: K.m }, (_, i) => K.row(i));
+      flat.set(kind, [...rows, ...rows.map(r => mirror(r, K))]);
+    }
+    return flat.get(kind);
+  },
+  key = new Float32Array(W),
+  old = new Float32Array(W),
+  soles = new Float64Array(12),
+  LEFT = new Set([1, 3, 13]),
+  RIGHT = new Set([2, 4, 14]),
+  ease = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)),
+  CHANGE = 0.9; // seconds from one piece to the next: first one foot is put somewhere else, then the other
+export class Spell {
+  constructor(kind, id) {
+    this.kind = kind;
+    this.K = open(kind);
+    this.id = id;
+    this.n = 0;
+    this.#next();
+    this.at = this.long * 0.8 * hash(id, 3, 5511);
+    this.was = null;
+  }
+  #next() {
+    const { K, id } = this,
+      h = i => hash(id, this.n, 5520 + i),
+      all = piecesOf(this.kind);
+    this.was = this.row && { row: this.row, at: this.at, rate: this.rate, large: this.large };
+    let i = Math.floor(h(0) * all.length);
+    if (all[i] === this.row) i = (i + 1) % all.length;
+    this.row = all[i];
+    this.rate = 0.82 + 0.36 * h(1);
+    this.large = 0.8 + 0.45 * h(2);
+    this.at = K.long * 0.35 * h(3);
+    this.long = this.at + (K.long - this.at) * (0.6 + 0.4 * h(4)) - CHANGE * this.rate;
+    this.since = 0;
+    this.n++;
+  }
+  // The pose after another dt seconds, into out: as Moves.sample() leaves it.
+  pose(out, dt) {
+    const { K } = this,
+      { T, long } = K;
+    this.at += dt * this.rate;
+    this.since += dt;
+    if (this.was) this.was.at = Math.min(long, this.was.at + dt * this.was.rate);
+    if (this.at > this.long && this.since > CHANGE) this.#next();
+    between(this.row, (this.at / long) * (T - 1), T, key);
+    const k = this.was ? this.since / CHANGE : 1;
+    if (k >= 1) this.was = null;
+    else {
+      between(this.was.row, (this.was.at / long) * (T - 1), T, old);
+      const all = ease(k),
+        l = ease(k * 2),
+        r = ease(k * 2 - 1);
+      for (let j = 0; j < 3; j++) key[j] = old[j] + (key[j] - old[j]) * all;
+      for (let p = 0; p < P; p++) {
+        const w = LEFT.has(p) ? l : RIGHT.has(p) ? r : all;
+        for (let j = 3 + p * 3; j < 6 + p * 3; j++) key[j] = old[j] + (key[j] - old[j]) * w;
+      }
+      // the foot that goes is lifted
+      for (const s of [0, 1]) {
+        const up = Math.sin(Math.PI * Math.max(0, Math.min(1, k * 2 - s)));
+        key[3 + (1 + s) * 3] += 0.22 * up;
+        key[3 + (3 + s) * 3] -= 0.3 * up;
+      }
+    }
+    foot(key, 0, 0, soles, 0);
+    foot(key, 0, 1, soles, 6);
+    key[1] -= Math.min(soles[1], soles[4], soles[7], soles[10]);
+    turns(key, out);
+    return out;
+  }
+}
+// A key, which has a turn for each part as axis times angle, as Moves.sample() leaves a pose.
+function turns(key, out) {
+  for (let j = 0; j < 3; j++) out[j] = key[j];
+  for (let p = 0; p < P; p++) {
+    const x = key[3 + p * 3],
+      y = key[4 + p * 3],
+      z = key[5 + p * 3],
+      l = Math.sqrt(x * x + y * y + z * z),
+      s = l < 1e-6 ? 0.5 : Math.sin(l / 2) / l,
+      o = 3 + p * 4;
+    out[o] = x * s;
+    out[o + 1] = y * s;
+    out[o + 2] = z * s;
+    out[o + 3] = Math.cos(l / 2);
+  }
+}
+// Which kind of these somebody is at who is in the clip `name` and was asked to do `act` (which may be one of the kinds itself), if any.
+export const spellOf = (name, act) =>
+  name.startsWith('idle') && KINDS[act]?.pieces ? act : { 'idle-a': 'stands', 'idle-subtle': 'stands', 'idle-listening': 'stands', 'idle-talking': 'talks' }[name]; // prettier-ignore

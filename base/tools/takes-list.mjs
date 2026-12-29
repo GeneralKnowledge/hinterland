@@ -41,4 +41,15 @@ export const KINDS = {
     m: 8,
     from: d => /run|jog/i.test(d) && !/obstacle|circle|turn|veer|stop|start|wide|cross|leap|jump|figure|scramble|navigate|vignette|walk|tight|ball|careful|sneak|left|right/i.test(d), // prettier-ignore
   },
+  // on the left leg alone, for whoever has lost the other
+  hops: { T: 16, cut: 'steps', run: true, slow: 0.6, quick: 3, m: 3, from: '132_23 132_24 132_25 132_26 132_27 132_28'.split(' ') }, // prettier-ignore
+  // standing about, waiting, looking round
+  stands: { T: 30, cut: 'pieces', long: 6, m: 10, each: 4, upright: 0.35, from: '137_28 137_32 137_41 137_23 137_19 137_15 40_10 40_11 141_20 140_06 140_07 139_01 139_02 139_03 111_28 113_21 77_02 77_01 22_18 82_08'.split(' ') }, // prettier-ignore
+  talks: { T: 36, cut: 'pieces', long: 4.5, m: 11, each: 4, from: '18_08 19_08 18_09 19_09 80_14 139_25 138_11 138_12 138_13 138_15 138_18 138_20 138_24 138_28 138_33 138_40 138_45 138_50 56_02'.split(' ') }, // prettier-ignore
+  argues: { T: 32, cut: 'pieces', long: 3.6, m: 7, each: 5, from: '18_10 18_11 19_10 19_11 80_48 22_21 79_74'.split(' ') }, // prettier-ignore
+  laughs: { T: 28, cut: 'pieces', long: 3.2, m: 4, each: 3, from: '13_14 13_15 13_16 14_17 14_18 14_19 79_70 80_44'.split(' ') }, // prettier-ignore
+  weeps: { T: 28, cut: 'pieces', long: 4, m: 4, each: 3, from: '79_72 80_45 80_46 79_71'.split(' ') }, // prettier-ignore
+  shivers: { T: 36, cut: 'pieces', long: 3, m: 3, each: 3, from: '79_68 80_41 80_42'.split(' ') }, // prettier-ignore
+  // a blow with the right fist
+  punch: { T: 16, cut: 'strokes', by: 'front', before: 0.42, after: 0.45, m: 6, each: 5, from: '143_23 14_01 14_02 14_03 13_17 13_18 79_08 80_10 02_05 141_14 144_20 144_21 111_19 113_13 17_10'.split(' ') }, // prettier-ignore
 };

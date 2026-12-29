@@ -30,7 +30,7 @@ const ankle = (r, f, s) =>
     return Math.min(a[1] + turn(q, [0, -0.085, 0.065])[1], a[1] + turn(q, [0, -0.085, -0.13])[1]);
   };
 // One round or stroke of a recording, from frame a to b, as T keys; yaw: which way they face or go, which becomes straight ahead.
-function keys(r, a, b, T, { yaw, far = 0, round, floor = true }) {
+function keys(r, a, b, T, { yaw, far = 0, round, centre = round, floor = true }) {
   const c = new Float64Array(T * W + 2),
     R = [0, -Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
   for (let k = 0; k < T; k++) {
@@ -52,7 +52,7 @@ function keys(r, a, b, T, { yaw, far = 0, round, floor = true }) {
       l.forEach((x, j) => (c[o + j] = x));
     }
   }
-  for (const j of round ? [0, 2] : []) {
+  for (const j of centre ? [0, 2] : []) {
     let m = 0;
     for (let k = 0; k < T; k++) m += c[k * W + j] / T;
     for (let k = 0; k < T; k++) c[k * W + j] -= m;
@@ -186,34 +186,50 @@ function strokes(r, { T, by, hand = 1, before, after, rest = before + after, mos
   });
   return out;
 }
-// Standing, sitting, talking: pieces of `long` seconds that end about as they begin.
-function pieces(r, { T, long, still = 0.35 }) {
+// Standing, sitting, talking: pieces of `long` seconds in which they stay where they are and face one way. They have no round: one is faded into the next.
+function pieces(r, { T, long, roam = 0.3, turns = 0.6, upright = 9 }) {
   const { n, fps } = r,
     L = Math.round(long * fps),
     out = [];
-  for (let a = 30; a + L < n - 10; a += Math.round(L * 0.6)) {
-    let best = 1e9,
-      b = 0;
-    for (let e = a + Math.round(L * 0.7); e <= Math.min(n - 5, a + L * 1.25); e += 3) {
-      let d = 0;
-      for (let i = 0; i < 60; i++) d += (r.turns[a * 60 + i] - r.turns[e * 60 + i]) ** 2;
-      if (d < best) [best, b] = [d, e];
-    }
-    const far = Math.hypot(r.hips[b * 3] - r.hips[a * 3], r.hips[b * 3 + 2] - r.hips[a * 3 + 2]);
-    if (best > still || far > 0.25) continue;
+  for (let a = 20; a + L < n - 5; a += Math.round(L * 0.5)) {
+    const b = a + L;
     let x = 0,
-      z = 0;
-    for (let f = a; f < b; f++) {
+      z = 0,
+      far = 0;
+    const way = [];
+    for (let f = a; f < b; f += 3) {
       const d = turn(part(r, f, 0), [0, 0, -1]);
       x -= d[0];
       z -= d[2];
+      way.push(d);
+      far = Math.max(far, Math.hypot(r.hips[f * 3] - r.hips[a * 3], r.hips[f * 3 + 2] - r.hips[a * 3 + 2]));
     }
-    const c = keys(r, a, b, T, { yaw: Math.atan2(x, z), round: true });
-    // what is left between the end and the beginning is spread over the whole
-    c[T * W] = (b - a) / fps;
+    const l = Math.hypot(x, z);
+    if (far > roam || way.some(d => -(d[0] * x + d[2] * z) / l / Math.hypot(d[0], d[2]) < Math.cos(turns))) continue; // prettier-ignore
+    const c = keys(r, a, b, T, { yaw: Math.atan2(x, z), centre: true });
+    c[T * W] = long;
+    // whoever stands about bent over, hands on their knees, is not wanted here
+    let bent = 0;
+    for (let k = 0; k < T; k++) bent = Math.max(bent, -c[k * W + 3 + 10 * 3]);
+    if (bent > upright) continue;
+    c.stir = moved(c, T);
     out.push(c);
   }
   return out;
+}
+// How much goes on in it.
+const moved = (c, T) => {
+  let s = 0;
+  for (let i = W; i < T * W; i++) s += Math.abs(c[i] - c[i - W]);
+  return s / T;
+};
+// So many of them, each as unlike those before it as can be.
+function unlike(L, m) {
+  const D = (a, b) => a.reduce((s, x, i) => s + (x - b[i]) ** 2, 0),
+    got = [[...L].sort((a, b) => a.stir - b.stir)[L.length >> 1]];
+  while (got.length < Math.min(m, L.length))
+    got.push(L.reduce((best, c) => { const d = Math.min(...got.map(g => D(g, c))); return d > best[0] ? [d, c] : best; }, [-1])[1]); // prettier-ignore
+  return got;
 }
 // Of all the rounds of one recording, what the middle one and its nearest companions have in common.
 function middle(L, most = 12) {
@@ -296,7 +312,7 @@ const CUT = { steps, strokes, pieces },
   blobs = [];
 let at = 0;
 for (const [name, K] of Object.entries(KINDS)) {
-  const { T, cut, round = cut !== 'strokes', both, dials = {}, m } = K,
+  const { T, cut, round = cut === 'steps', both, dials = {}, m } = K,
     take = (ids, how = K) =>
       ids.flatMap(id => {
         const left = id.startsWith('-'),
@@ -313,9 +329,10 @@ for (const [name, K] of Object.entries(KINDS)) {
         if (!L.length) return [];
         const c = middle(L);
         // of strokes, which are few, each is kept
-        return (cut === 'steps' ? [c] : L.slice(0, K.each ?? 6)).map(
-          c => ((c = left ? mirror(c, T, cut === 'steps' ? T / 2 : 0) : c), (c.id = one), c),
-        );
+        return (cut === 'steps' ? [c] : L.slice(0, K.each ?? 6)).map(c => {
+          const o = left ? mirror(c, T, cut === 'steps' ? T / 2 : 0) : c;
+          return Object.assign(o, { id: one, stir: c.stir });
+        });
       }),
     ids = typeof K.from === 'function' ? Object.keys(names).filter(i => K.from(names[i], i)) : K.from;
   if (look) console.log(name);
@@ -330,6 +347,16 @@ for (const [name, K] of Object.entries(KINDS)) {
       d = L.map(c => Math.sqrt(c.reduce((s, x, i) => s + (x - M[i]) ** 2, 0) / T)),
       mid = [...d].sort((a, b) => a - b)[d.length >> 1];
     L = L.filter((_, i) => d[i] < mid * 1.9);
+  }
+  if (cut === 'pieces') {
+    // these are not laid over one another: people go from one to the next
+    const got = unlike(L, m),
+      top = Math.max(...got.flatMap(r => [...r].map(Math.abs))) / 32767;
+    out[name] = { T, m: got.length, round: 0, pieces: 1, long: K.long, dials: [], at, by: top };
+    for (const r of got) blobs.push(Int16Array.from(r, x => Math.round(x / top)));
+    at += got.length * got[0].length;
+    console.log(name.padEnd(8), `${ids.length} recordings, ${L.length} pieces, ${got.length} kept: ${got.map(c => c.id).join(' ')}`); // prettier-ignore
+    continue;
   }
   const X = both ? L.flatMap(c => [c, mirror(c, T, cut === 'steps' ? T / 2 : 0)]) : L,
     M = avg(X),

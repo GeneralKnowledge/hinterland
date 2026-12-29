@@ -16,3 +16,17 @@ A game asks for them with `stage.moves ??= new Moves()` before it makes its peop
 - `Mover`: one body going from clip to clip without a jolt. `once(name, lands)` plays a blow that lands after `lands` seconds, whatever its own length.
 - `habit(p, v, t)`: which clip suits what somebody is doing. Give a person `act: 'chop-wood'` (any clip's name) to choose it yourself.
 - Crowds read the same frames from a texture, so a thousand people cost no more sums than ten.
+
+## One movement in many versions
+
+`takes-data.js` (270 KB) holds what about 220 recordings have in common and how they differ, for `takes.js`.
+
+- **Where they come from:** Carnegie Mellon University's [motion capture library](http://mocap.cs.cmu.edu), free to use and change, also in something that is
+  sold; only the recordings themselves may not be sold. The words of thanks it asks for are in `licences/carnegie-mellon-motion-capture.txt`; keep that file with the game.
+- **What was done to them:** `node base/tools/takes.mjs <folder with the .bvh files>` puts each on our body, cuts it into rounds from step to step (or into pieces of
+  a few seconds), and takes from all of them together the middle one, how it changes with the pace, the ways in which people differ most, and dials. A dial is
+  what the recordings of drunk people, say, have that the others have not. `tools/takes-list.mjs` says which recording is what. `look` at the end prints what came out.
+- **In the game:** the pose is the middle one, plus each way times a number of the person's own, plus the dials. The foot that carries is then held still on
+  the ground. It costs less than a millionth of a second for one person, and 3 when a dial changes.
+- **A new dial or movement:** name its recordings in `takes-list.mjs`, make the data again, look at `tools/acts.mjs only=walk-<dial>`.
+- Crowds far off have six walks and six runs, made in the same way (`FAR_WAYS` in `moves.js`).

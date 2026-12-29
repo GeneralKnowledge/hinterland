@@ -418,7 +418,9 @@ export class People {
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
       hood,
-      stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
+      stoop: 0,
+      // how they hold themselves and go: the dials of takes.js
+      manner: kin === 'human' && a > 52 ? { old: 0.9 * smooth(52, 76, a) } : undefined,
       work: 0,
       sit: 0,
       ...o,

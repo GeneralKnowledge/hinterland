@@ -13,6 +13,7 @@ import { MEDLEYS } from './medleys.js';
 import { Own, Spell, spellOf, piece, has } from './takes.js';
 import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
+import { drags, carries, grip } from './heaves.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -815,14 +816,6 @@ function leans(moves, a, k, { side, hurt }, t, out, o) {
     k,
   );
 }
-// Bent over somebody on the ground whom they pull along by the shoulders, or are only looking at.
-function drags(moves, a, k, _, t, out, o) {
-  moves.turn(a, [PART.chest], -0.85 * k);
-  moves.turn(a, [PART.hips], -0.25 * k);
-  moves.turn(a, [PART.thighL, PART.thighR], 0.3 * k);
-  for (const s of [-1, 1])
-    moves.reach(a, s < 0 ? 0 : 1, [s * 0.2, 0.52, -0.66], [s * 0.5, 0.3, 0.6], out, o, k);
-}
 // Arms that hold something in the way of a blow, by k: a shield on the left, or what is in the right hand. side: -1 to 1, where the blow comes from as they see
 // it (1 is their right); high: -1 at the legs, 1 at the head.
 export function ward(moves, a, k, { shield, both }, side, high) {
@@ -904,7 +897,11 @@ const HOLDS = [
   ['sits', sits],
   ['leans', leans],
   ['drags', drags],
+  ['lifts', drags],
+  ['bears', carries],
 ];
+// in time with their steps, once round for two
+const STEPPED = { drags, lifts: drags, bears: carries };
 const BACK = Array.from({ length: 15 }, (_, i) => (i === PART.chest || i === PART.head ? 1 : 0)),
   ONE = [0, 1].map(s => Array.from({ length: 15 }, (_, i) => (i === PART.armL + s || i === PART.foreL + s || i === PART.handL + s ? 1 : 0))); // prettier-ignore
 // How far an arm of pose b is lifted, 0 to 1: hanging down it is not saying anything. i: 0 left, 1 right.
@@ -1022,7 +1019,7 @@ export class Mover {
   }
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
-  // kneel, lame. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
+  // kneel, lame. drags, lifts, bears: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
@@ -1113,12 +1110,12 @@ export class Mover {
     const pace = v / (p.tall ?? 1),
       get = (name, t, out) => this.#own(moves, name, t, p, pace, dt, out),
       steps = STEPS.test(this.now) ? this.now : this.fade < 1 && STEPS.test(this.was) ? this.was : null;
-    // once round for as far as two of their steps go
-    if (steps)
-      this.step =
-        ((this.step ?? hash(this.id, 11, 931)) +
-          (dt * Math.max(0.2, pace)) / this.#legs(p, steps).far(pace)) %
-        1;
+    // once round for as far as two of their steps go; whoever drags somebody backwards takes them the other way round
+    if (steps) {
+      const back = p.drags && grip(p.drags, this.id).way < 0 ? -1 : 1,
+        step = (this.step ?? hash(this.id, 11, 931)) + (back * dt * Math.max(0.2, pace)) / this.#legs(p, steps).far(pace); // prettier-ignore
+      this.step = step - Math.floor(step);
+    }
     let a = get(this.now, this.t, moves.a);
     if (this.fade < 1) {
       const b = get(this.was, this.wt, moves.b),
@@ -1159,7 +1156,16 @@ export class Mover {
       if (p[name]) how[name] = p[name];
       this.turns =
         (this.turns ?? 0) + dt * (name === 'hurt' || name === 'crawls' ? v / DRAGS : 0.45 + v * 0.8);
-      f(moves, a, w, how[name], how[name].at ?? this.turns, out, o);
+      f(
+        moves,
+        a,
+        w,
+        how[name],
+        how[name].at ?? (name in STEPPED ? (this.step ?? 0) : this.turns),
+        out,
+        o,
+        this.id,
+      );
     }
     this.high1 = ease(this.high1 ?? 0, p.highstep ?? 0, 14, 6);
     if (this.high1 > 0.02) highstep(a, this.high1);

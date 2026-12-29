@@ -33,6 +33,13 @@ const { sin, cos, hypot, PI, max, min, floor } = Math,
     return it[k];
   };
 
+// Goes after somebody slowly, as a hand does that holds a camera: it[k] is where it has got to.
+const follow = (it, k, p, dt, quick) => {
+  const at = (it[k] ??= { x: p.x, y: p.y, z: p.z }),
+    q = hypot(p.x - at.x, p.z - at.z) > 60 ? 1 : 1 - Math.exp(-dt * quick);
+  for (const c of ['x', 'y', 'z']) at[c] += (p[c] - at[c]) * q;
+  return at;
+};
 // Up or down the middle of a brook, a metre at a time.
 const line = (p, n, up = false) => {
     const l = [];
@@ -113,7 +120,7 @@ const deer = {
     {
       secs: 10,
       wide: 36,
-      eye: (it, f, u) => { const p = upon(it.way, it.n - 5 - 6 * u); return spot(p.x, p.z, 0.9 + 3 * u * u); }, // prettier-ignore
+      eye: (it, f, u) => { const p = upon(it.way, it.n + 5 + 7 * u); return spot(p.x, p.z, 0.9 + 3.4 * u * u); }, // prettier-ignore
       look: (it, f) => {
         const p = mean(deer.herd(f.g, it));
         return p.x ? { ...p, y: p.y + 0.6 } : spot(it.x, it.z, 0.6);
@@ -208,24 +215,27 @@ const goats = {
     return m && { h, x: m.x, z: m.z, y: sample(m.x, m.z), a: 0 };
   },
   day: 41,
-  T: 0.1,
+  T: 0.5, // the slope looks west: it has the sun in the evening
   herd: (g, it) => (g.ibex.shown ?? []).filter(b => b.of === it.h.id && !b.fall),
-  set(g, it) {
-    // they choose the meadow, half a day at a time
-    const go = () => {
-      const l = goats.herd(g, it);
-      if (l.length) Object.assign(it, mean(l));
-      return l.length;
-    };
-    it.go = go;
-  },
   each(g, it, f, dt) {
     const l = goats.herd(g, it);
     if (!l.length) return;
-    const p = mean(l),
-      k = it.found ? 1 - Math.exp(-dt * 0.3) : 1;
-    for (const c of ['x', 'y', 'z']) it[c] += (p[c] - it[c]) * k;
-    if (!it.found) it.a = open(g, it, 2.4, 13);
+    if (!it.found) {
+      // from above them, and the whole land behind
+      const m = mean(l);
+      it.a = Math.atan2(
+        sample(m.x + 9, m.z) - sample(m.x - 9, m.z),
+        sample(m.x, m.z + 9) - sample(m.x, m.z - 9),
+      );
+    }
+    Object.assign(it, follow(it, 'all', mean(l), dt, 0.3));
+    follow(
+      it,
+      'kid',
+      keep(it, 'one', l, b => b.kid && !(b.lie > 0.5)),
+      dt,
+      0.8,
+    );
     it.found = true;
   },
   aside: (g, it) => ({ x: it.x + sin(it.a + 0.7) * 40, z: it.z + cos(it.a + 0.7) * 40 }),
@@ -234,18 +244,12 @@ const goats = {
     [10, (g, it) => (goats.herd(g, it).some(b => b.kid) ? 'The kids were born in spring. By winter they will climb like their mothers.' : 'Up here the grass is short and good, and nothing can follow them onto the ledges.')],
   ], // prettier-ignore
   shots: [
-    { secs: 12, wide: 40, eye: (it, f, u) => { const p = round(17 - 5 * u, 0, it.a, 0.5)(it, u); return spot(p.x, p.z, 1.6); }, look: it => ({ x: it.x, y: it.y + 0.6, z: it.z }) },
+    { secs: 13, wide: 46, eye: (it, f, u) => { const p = round(17 - 5 * u, 0, it.a, 0.6)(it, u); return spot(p.x, p.z, 1.9); }, look: it => ({ x: it.x, y: it.y + 1.2, z: it.z }) },
     {
       secs: 15,
-      wide: 24,
-      eye: (it, f, u) => {
-        const p = round(10, 0, it.a + 0.5, 0.35)(it, u);
-        return spot(p.x, p.z, 1);
-      },
-      look: (it, f) => {
-        const b = keep(it, 'one', goats.herd(f.g, it), b => b.kid);
-        return b ? { x: b.x, y: b.y + 0.5 * b.size, z: b.z } : { x: it.x, y: it.y + 0.5, z: it.z };
-      },
+      wide: 27,
+      eye: (it, f, u) => { const p = round(7, 0, it.a + 0.7, 0.5)(it.kid ?? it, u); return spot(p.x, p.z, 1.1); },
+      look: it => { const p = it.kid ?? it; return { x: p.x, y: p.y + 0.55, z: p.z }; },
     },
   ], // prettier-ignore
   over: {
@@ -274,12 +278,12 @@ const desert = {
     [10, g => (desert.herd(g).some(b => b.doing === 'drink') ? 'They walk for hours to stand here for a few minutes, and one keeps watch.' : 'Everything for a day’s walk around knows the way to it.')],
   ], // prettier-ignore
   shots: [
-    { secs: 12, wide: 50, eye: (it, f, u) => { const p = round(it.o.r + 13 - 6 * u, 0, it.a + PI - 0.6, 0.5)(it, u); return spot(p.x, p.z, 2.4 - u); }, look: it => (it.b ? { ...it.b, y: it.b.y + 0.4 } : spot(it.x, it.z, 0.5)) },
+    { secs: 12, wide: 50, eye: (it, f, u) => { const p = round(it.o.r + 5 - 6 * u, 0, it.a + PI - 0.5, 0.5)(it, u); return spot(p.x, p.z, 2.4 - u); }, look: it => (it.b ? { ...it.b, y: it.b.y + 0.4 } : spot(it.x, it.z, 0.5)) },
     {
       secs: 13,
       wide: 22,
       eye: (it, f, u) => {
-        const p = round(it.o.r * 0.35, 0, it.a + 0.5, 0.7)(it, u);
+        const p = round(it.o.r * 0.55, 0, it.a + 0.35, 0.4)(it, u);
         return spot(p.x, p.z, 0.7);
       },
       look: (it, f) => {
@@ -321,6 +325,7 @@ const bear = {
       b = e?.b;
     if (!b) return;
     it.b = b;
+    b.calm = true; // nobody walks here
     it.kids = e.kids;
     // where it stands to fish, and the side it is seen from: from below the fall, over the water
     const w = b.fish?.run ?? b.fish?.at;
@@ -481,7 +486,7 @@ const beavers = {
       eye: (it, f, u) => { const x = DAM.x - 42 - 20 * u, z = DAM.z + 12 - 12 * u; return spot(x, z, 1.1); },
       look: (it, f) => { const l = beavers.herd(f.g), p = mean(l); return l.length ? { ...p, y: p.y + 0.7 } : { x: DAM.x - 80, y: now.level + 0.6, z: DAM.z - 32 }; },
     },
-    { secs: 15, wide: 46, eye: (it, f, u) => ({ x: DAM.x - 62 + 70 * u, y: now.level + 1.1 + 62 * u ** 1.7, z: DAM.z + 70 * u }), look: (it, f, u) => ({ x: DAM.x - 72 + 30 * u, y: now.level + 0.6, z: DAM.z - 30 + 26 * u }) },
+    { secs: 17, wide: 48, eye: (it, f, u) => ({ x: DAM.x - 62 + 74 * u, y: now.level + 1.1 + 52 * u ** 1.8, z: DAM.z + 34 * u }), look: (it, f, u) => ({ x: DAM.x - 76 - 60 * u, y: now.level + 0.7 + 34 * soft(u * 1.1 - 0.25), z: DAM.z - 30 + 26 * u }) }, // into the evening
   ], // prettier-ignore
 };
 export const nature = {

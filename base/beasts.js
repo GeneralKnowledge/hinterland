@@ -383,7 +383,9 @@ export class Beasts {
     const { at } = h.drink,
       p = at[i % at.length],
       row = Math.floor(i / at.length) * 1.9; // no room at the edge: behind the others
-    return row ? { x: p.x + Math.sin(p.yaw) * row, z: p.z + Math.cos(p.yaw) * row, yaw: p.yaw } : p;
+    return row
+      ? { x: p.x + Math.sin(p.yaw) * row, z: p.z + Math.cos(p.yaw) * row, yaw: p.yaw, water: p.water }
+      : p;
   }
   #leave(h, dry) {
     if (!h.drink) return;
@@ -411,18 +413,19 @@ export class Beasts {
         0.25,
       ];
     }
-    if (d > (b.at ? 0.8 : 0.3)) {
-      b.at = false;
+    if (d > (b.there ? 0.8 : 0.3)) {
+      b.there = false;
       busy(b, 'walk', dt);
       return [Math.min(1.15, 0.25 + d * 0.6), Math.atan2(b.x - p.x, b.z - p.z), 0.2];
     }
-    b.at = true;
+    b.there = true;
     b.sip = (b.sip ?? 2 * Math.random()) - dt;
     if (b.sip < 0) {
       b.sips = !b.sips;
       b.sip = b.sips ? 5 + 9 * Math.random() : 1.5 + 4 * Math.random() ** 2;
     }
     if (b.sips) b.drank = (b.drank ?? 0) + dt;
+    b.water = p.water; // where the lips go
     busy(b, b.sips ? 'drink' : 'look', dt);
     return [0, p.yaw, b.sips ? 1 : 0];
   }

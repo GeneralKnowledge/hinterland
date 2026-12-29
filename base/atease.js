@@ -4,7 +4,7 @@
 //
 //   const h = habit(b, dt, { way: 'deer', mood: 'graze', mates, trunk })
 // gives { v, yaw, low, lie, look, tip, bank, hop }: how fast it would go, which way, and how it holds itself. On b it leaves what it is at, for whoever
-// draws it (bodies.js): doing, a name; did, the seconds since; long, how many it will take; side, -1 or 1; and near: { x, y, z } of whoever it nuzzles.
+// draws it (bodies.js): doing, a name; did, the seconds since; long, how many it will take; side, -1 or 1; and at: { x, y, z } of whoever it nuzzles.
 //
 // What is behind the numbers: grazers eat in bouts of a few hours, a step to every handful of bites, and lift their heads now and then, the less the more
 // they are; between the bouts they lie down and chew, for about as long. Whoever lifts its head makes its neighbours do so too. Red deer and roe eat most at
@@ -241,7 +241,7 @@ export function habit(b, dt, o) {
       if (d <= reach) b.tries = 0;
       r.low = k === 'rub' ? 0.35 + 0.22 * sin(t * 3.1) : 0.3 + 0.12 * sin(t * 1.3);
       r.look = (k === 'rub' ? 0.35 : 0.2) * sin(t * 2.3 + s);
-      b.near = p;
+      b.at = p;
     }
   } else if (k === 'play') {
     // after one another, round and back, with leaps
@@ -312,5 +312,5 @@ export function busy(b, k, dt, long = 20) {
 }
 // It has been frightened, or called away: next time it begins afresh.
 export const drop = b => {
-  if (b.doing) b.doing = b.near = b.mood_ = null;
+  if (b.doing) b.doing = b.at = b.mood_ = null;
 };

@@ -1,8 +1,8 @@
 // Where an animal can get at water from dry land: the nearest edge that is not too steep, and places side by side along it.
 //   shore(x, z, r, { wet(x, z): how deep the water is there, less than 0 on dry land; h(x, z) }, n)
-// gives up to n of { x, z, yaw: looking at the water }, the middle one first, or null if there is none within r.
+// gives up to n of { x, z, yaw: looking at the water, water: how high it stands }, the middle one first, or null if there is none within r.
 export function shore(x, z, r, { wet, h }, n = 1, apart = 1.6) {
-  const { sin, cos, abs } = Math;
+  const { sin, cos, abs, max } = Math;
   if (wet(x, z) > 0) return null;
   // along (dx, dz) from (x, z), dry at a and wet at b
   const edge = (x, z, dx, dz, a, b) => {
@@ -40,7 +40,14 @@ export function shore(x, z, r, { wet, h }, n = 1, apart = 1.6) {
           pz = Z - gx * s - gz * 5;
         if (wet(px, pz) > 0 || !(wet(px + gx * 10, pz + gz * 10) > 0)) continue;
         const f = edge(px, pz, gx, gz, 0, 10) - 0.25;
-        list.push({ x: px + gx * f, z: pz + gz * f, yaw: Math.atan2(-gx, -gz) });
+        const qx = px + gx * (f + 1),
+          qz = pz + gz * (f + 1);
+        list.push({
+          x: px + gx * f,
+          z: pz + gz * f,
+          yaw: Math.atan2(-gx, -gz),
+          water: h(qx, qz) + max(0, wet(qx, qz)),
+        });
       }
       if (list.length) return list;
     }

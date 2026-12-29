@@ -87,11 +87,12 @@ const NOWHERE = { L: [], long: 0 };
 function* build(city) {
   const { things: list, site, kind, at: CITY } = city,
     S = Array.from({ length: 4 }, () => ({ near: new Mason(0.5), fine: new Mason(0.3) })),
-    great = new Mason(0.7);
+    great = new Mason(0.7),
+    stalls = { near: new Mason(0.5), fine: new Mason(0.3) }; // on their own: they are cleared away for a great day
   const thing = (x, z, yaw, y, make, o = {}) => {
     const b = new Mason(hash(list.length, 1, 944)),
       small = new Mason(0.6),
-      part = S[(x > 0) + 2 * (z > 0)];
+      part = o.stall ? stalls : S[(x > 0) + 2 * (z > 0)];
     if (o.fine)
       for (const how of ['block', 'hex']) {
         const real = b[how];
@@ -128,7 +129,7 @@ function* build(city) {
     let R = 0;
     for (const h of b.solids)
       for (const a of [h.lo[0], h.hi[0]]) for (const c of [h.lo[2], h.hi[2]]) R = max(R, hypot(a, c));
-    if (b.solids.length) list.push({ d, solids: b.solids, rooms: [], R, reach: R });
+    if (b.solids.length) list.push({ d, solids: b.solids, rooms: [], R, reach: R, stall: o.stall });
     return got;
   };
   city.ruled = city.g.st.seed; // who lived in the great buildings depends on the world
@@ -144,13 +145,13 @@ function* build(city) {
   city.stalls.forEach((s, i) => {
     if (s.gap) return;
     const make = (b, f) => fill(b, f, { kind: 'stall', wide: 3, deep: 3.4 }, { k: 7000 + i + kind.look, dyes: kind.dyes }); // prettier-ignore
-    thing(s.x, s.z, s.yaw, site.y(s.x, s.z), make);
+    thing(s.x, s.z, s.yaw, site.y(s.x, s.z), make, { stall: true });
   });
   yield;
   const stand = streets({ thing, site, kind });
   yield;
   if (site.brook) brook(city, thing);
-  return { sectors: S, great, stand };
+  return { sectors: S, great, stand, stalls };
 }
 const RAISED = { seat: true, church: true, armoury: false, granary: false, brewhouse: false };
 // Where things are sold: [{ x, z, yaw (it looks that way), gap }]. The market first, then whoever has set up in a gap between two houses.
@@ -430,7 +431,8 @@ function spot(m, k, city, from) {
       return { ...p, x: p.x + p.dz * s, z: p.z - p.dx * s };
     };
   if (job === 'trader') {
-    const s = city.stalls[(i * 5) % city.stalls.length],
+    const l = city.stalls.length ? city.stalls : city.open.stalls,
+      s = l[(i * 5) % l.length],
       v = s.gap?.kind === 'booth' ? s.gap.deep / 2 + 0.75 : s.gap ? max(-s.gap.deep / 2 + 1.3, s.gap.deep / 2 - 0.9) - 0.85 : -0.05, // prettier-ignore
       u = s.gap?.kind === 'booth' ? s.gap.wide / 2 - 0.3 : (q(12) - 0.5) * 1.2;
     return by(site, s, u, v, h(4) < 0.4 ? 'idle-talking' : stand);
@@ -795,8 +797,15 @@ export class City extends Part {
   #clear() {
     const free = o => !this.quarter.over(o.x, o.z);
     this.open ??= { stalls: this.stalls, holy: this.holy };
-    this.stalls = this.open.stalls.filter(s => free(s.gap ? { x: s.x + Math.sin(s.yaw), z: s.z + cos(s.yaw) } : s) && (!s.gap || this.quarter.fabric.still(s.gap))); // prettier-ignore
+    this.stalls = this.open.stalls.filter(s => (s.gap || !this.bare) && free(s.gap ? { x: s.x + Math.sin(s.yaw), z: s.z + cos(s.yaw) } : s) && (!s.gap || this.quarter.fabric.still(s.gap))); // prettier-ignore
     this.holy = this.open.holy.filter(free);
+  }
+  // The stalls on the market are packed up, or stand there again.
+  packs(up) {
+    if (!this.built || up === !!this.bare) return;
+    this.bare = up;
+    for (const o of this.market) o.visible = !up;
+    this.#clear();
   }
   // Somewhere among the people on the market. h: what chance says.
   crowd(h) {
@@ -903,6 +912,7 @@ export class City extends Part {
       yield;
     }
     put(b.great);
+    this.market = [b.stalls.near, b.stalls.fine].filter(m => m.p.length).map((m, i) => put(m, !i));
     this.#grilles();
     for (const t of this.things) {
       const C = 24,
@@ -1023,7 +1033,7 @@ export class City extends Part {
   around(x, z, r) {
     const C = 24,
       l = this.grid.get(Math.floor(x / C) * 4096 + Math.floor(z / C)) ?? [],
-      o = l.filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R);
+      o = l.filter(t => hypot(t.d.x - x, t.d.z - z) < r + t.R && !(t.stall && this.bare));
     for (const g of this.gates)
       if (g.shut > 0.5 && g.thing && hypot(g.at.x - x, g.at.z - z) < r + 6) o.push(g.thing);
     if (this.quarter) o.push(...this.quarter.around(x, z, r));

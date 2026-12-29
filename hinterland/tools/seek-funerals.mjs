@@ -34,7 +34,7 @@ await p.evaluate(() => {
   };
 });
 if (a === 'check')
-  console.log(await p.evaluate(id => window.check(id), 'preacher-burnt')); // prettier-ignore
+  for (const id of ['ruler-buried', 'preacher-burnt']) console.log(await p.evaluate(id => window.check(id), id));
 else
   for (let i = from; i <= to; i++)
     for (const l of await p.evaluate(([i, d]) => window.seek(i, d), [i, +days])) console.log(l);

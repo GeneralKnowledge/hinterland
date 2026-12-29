@@ -165,6 +165,11 @@ export const INNER = {
     const L = 4.6 + 0.5 * hash(k, 1, 1335);
     return { L, D: 3.7, floor: 0.26, high: 1.98, top: 3.8, thick: 0.16, door: -L * 0.16, pane: L * 0.24 };
   },
+  // crag.js: of stone, and a step down into it
+  crag(k) {
+    const L = 5 + 0.6 * hash(k, 1, 1720);
+    return { L, D: 4, floor: 0.06, high: 2.06, top: 3.15, thick: 0.5, door: -L * 0.17, pane: L * 0.24 };
+  },
   // the watermill of oldways.js
   wheel: () => ({ L: 6.4, D: 4.6, floor: 0.36, high: 2.48, top: 4.6, thick: 0.12, door: -0.5, pane: 1.75 }),
 };

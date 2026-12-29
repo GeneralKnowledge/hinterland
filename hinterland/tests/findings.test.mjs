@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 const { Probe, maker, signed, wander } = await import('base/probe.js'),
   { Listen } = await import('base/listen.js'),
   { findings, said, against } = await import('base/findings.js');
-const wait = ms => {
-  const t = performance.now();
-  while (performance.now() - t < ms);
-};
-test('each part gets its own time, and not that of the parts it calls', () => {
+// a clock of its own, so that a busy machine changes nothing
+let clock = 0;
+const wait = ms => (clock += ms);
+test('each part gets its own time, and not that of the parts it calls', t => {
+  t.mock.method(performance, 'now', () => clock);
   const inner = { update: () => wait(6) },
     outer = { inner, update() { inner.update(); wait(2); } }, // prettier-ignore
     game = { outer },
@@ -20,7 +20,7 @@ test('each part gets its own time, and not that of the parts it calls', () => {
   const f = p.frame(),
     ms = Object.fromEntries(f.parts.map(([n, v]) => [p.names[n], v]));
   assert.equal(p.names[f.parts[0][0]], 'outer.inner');
-  assert.ok(ms.outer < ms['outer.inner']);
+  assert.deepEqual([ms.outer, ms['outer.inner']], [2, 6]);
   assert.equal(p.take().parts.length, 2);
   p.end();
   assert.equal(outer.update, was);
@@ -126,4 +126,21 @@ test('sound that stands still, or falls silent in the middle, is heard; a page t
   l.frame();
   assert.equal(l.take().stood, 0);
   assert.equal(new Listen(undefined).take(), null);
+});
+test('a shape is weighed: what has no area, what is there twice, and what is too fine or has grown', async () => {
+  const { examine, judge } = await import('base/examine.js'),
+    THREE = await import('base/vendor/three.module.min.js'),
+    g = new THREE.BufferGeometry();
+  g.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]), 3),
+  );
+  g.setIndex([0, 1, 2, 1, 2, 0, 0, 2, 1, 0, 0, 1, 0, 1, 3]);
+  const x = examine(g);
+  assert.deepEqual([x.triangles, x.flat, x.twice], [5, 1, 1]); // the back of a leaf is not the leaf again
+  assert.equal(examine(g.clone()).print, x.print);
+  const t = { seen: 60000, sun: 0, dots: 10, of: 80000, shapes: [{ ...x, triangles: 9000, size: 0.4 }] };
+  assert.deepEqual(judge(t, 40000).map(w => w.split(':')[0]), ['mostly unseen', 'very fine for its size', 'has grown from 40,000 to 60,000 triangles']); // prettier-ignore
+  assert.deepEqual(judge({ seen: 900, sun: 0, shapes: [] }, 100), []);
+  assert.equal(judge({ seen: 50000, sun: 0, shapes: [] }, null).length, 1);
 });

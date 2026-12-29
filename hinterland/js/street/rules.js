@@ -950,7 +950,8 @@ export class Street {
       this.#at(u + 0.003, 'bring', p.id, o.id);
       u += 0.01;
     }
-    if (h.trade in CRAFTS && h.stuff > 0) {
+    // beside a door in a yard there is room for one, and the other works indoors
+    if (h.trade in CRAFTS && h.stuff > 0 && !this.off(this.home[h.home])) {
       const well = this.lives.knows(this.mind(p.id))[h.trade] > 0.4;
       u = this.#go(p, u, this.front(h, 1.3, -3.5), well ? 'fixing-kneeling' : 'sit-ground-idle', { yaw });
       // an hour at noon belongs to nobody

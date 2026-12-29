@@ -1,6 +1,7 @@
 // What a place has in common: the oven, the dovecote, the stocks, a pen for strays, hay and a scarecrow in the village; signposts where roads
 // part, which can be read; the notice board in the cities; and the bells that end the day. outskirts.js draws it with the yards.
 // The things themselves are in base/oldways.js. Others may ask where any of it stands: near(kind, x, z, r).
+import { wallOf } from 'base/homes.js';
 import { Mason } from 'base/blocks.js';
 import { put } from 'base/goods.js';
 import { oven, dovecote, haystack, scarecrow, stocks, pound, signpost } from 'base/oldways.js';
@@ -39,7 +40,8 @@ export class Commons {
       took = [],
       all = [],
       sand = shares(h.x, h.z)[ASHLAR] > 0.5,
-      strict = h.sort === 'hold' || h.sort === 'zealot';
+      strict = h.sort === 'hold' || h.sort === 'zealot',
+      wall = sand && wallOf(h);
     const free = (x, z, r) =>
       !h.plots.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r) &&
       !h.fields.some(f => Math.hypot(f.x - x, f.z - z) < Math.max(f.w, f.d) + r) &&
@@ -56,6 +58,7 @@ export class Commons {
           x = Math.cos(a) * d,
           z = Math.sin(a) * d,
           v = y(x, z);
+        if (wall && Math.abs(d - wall(Math.atan2(z, x))) < r + 1.4) continue; // a wall may stand there, now or later
         if (d > 41 || !free(x, z, r) || water(h.x + x, h.z + z) > sample(h.x + x, h.z + z) - 0.3) continue;
         if (
           [0, 1, 2, 3].some(

@@ -39,6 +39,7 @@ function free(o, r, n, taken) {
       if (R > 11 && !o.lay(x, z)) continue;
       // and nothing between it and where people walk
       const l = walk(o, [o.x, o.z], [x, z]);
+      if (l.reduce((v, q, i) => v + (i && D(q, l[i - 1])), 0) > 2 * R + 25) continue; // a stone's throw off, but all the way round the gardens
       if (cells.some(c => l.some((q, i) => i && [0.25, 0.5, 0.75, 1].some(t => away(c.line, l[i - 1][0] + (q[0] - l[i - 1][0]) * t, l[i - 1][1] + (q[1] - l[i - 1][1]) * t) < 0.35)))) continue; // prettier-ignore
       return [x, z, r];
     }

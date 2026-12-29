@@ -147,6 +147,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Villages stood on the flattest spots**, whatever was there. Now the ways across a land come first, and people stay where it is good to: where ways meet, by a brook or a lake
   with fish, where a well needn't be dug deep, on level ground (`settle()` in `base/worth.js`, the same for forest and desert). How many houses a place has follows from the
   same reasons, from three to thirteen. Marshes are looked for afterwards and keep away. The villages of the valley are still written down by hand.
+- **A village had its own way of placing houses** (`plots()`), beside the one the cities grow by. Forest and desert villages are now laid out by `base/townplan.js` too, joined to
+  the land and the roads by `base/township.js`; the clearing in the forest and the trodden ground follow what stands there. `plots()` is left for the villages of the valley, until they do the same.
+- **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
 
 ## Next

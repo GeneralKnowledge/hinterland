@@ -235,6 +235,7 @@ export class Solid {
           t = this.touch(along(a0, a1, u), along(b0, b1, u), thick);
         if (!t) continue;
         const v = sub(b1, b0),
+          edge = sub(b1, a1),
           x = t.cap && sub(t.cap.b, t.cap.a),
           n = x && Math.hypot(...x),
           l = Math.hypot(...v) || 1,
@@ -248,6 +249,7 @@ export class Solid {
           dx: v[0] / l,
           dy: v[1] / l,
           dz: v[2] / l,
+          lie: edge.map(c => c / (Math.hypot(...edge) || 1)), // and how the weapon lay
           when: at ? at(i - 1 + u) : ((i - 1 + u) / (STEPS - 1)) * (BEFORE + AFTER) - BEFORE,
         };
       }

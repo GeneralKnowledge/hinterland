@@ -919,6 +919,9 @@ export class Battle {
       this.falls(q, hit.dx, hit.dz);
     if (hit.part === 'leg') q.leg = Math.min(1.2, q.leg + n * 0.9 + (arrow ? 0.45 : 0.1 * bite));
     if (hit.part === 'arm') q.arm += n;
+    // half through a leg nobody stands on it, half through an arm nobody holds anything with it
+    if (hit.deep === 'leg') q.leg = 1.2;
+    if (hit.deep === 'arm') q.arm += 0.4;
     hit.edge = !blunt && !arrow && bite > 0.6;
     Object.assign(hit, { weight, arrow });
     if (off) {
@@ -932,7 +935,8 @@ export class Battle {
       return { stopped, out: true };
     }
     // an edge across the throat, or iron on a bare head: that is the end of it, however well they were before
-    if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
+    if (hit.deep === 'neck') this.fell(q, hit, this.r() < 0.9 ? 0 : 0.06, by);
+    else if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
     else if (q.health <= 0) this.fell(q, hit, this.r() < 0.4 ? 0 : 0.15, by);
     else if (q.leg > 0.75) this.fell(q, hit, Math.max(0.3, q.health), by);
     else if (q.health < 0.28 && this.r() < 0.6) this.fell(q, hit, q.health, by);
@@ -965,6 +969,7 @@ export class Battle {
             : 0.0005 + 0.001 * this.r();
     // an arm or a leg gone: few live to tell of it, if nobody binds it
     if (hit?.off) q.bleeds = this.r() < 0.12 ? 0.0002 : 0.003 + 0.006 * this.r();
+    else if (/arm|leg/.test(hit?.deep)) q.bleeds = this.r() < 0.3 ? 0.0002 : 0.002 + 0.004 * this.r();
     q.moves = left > 0.1 ? 1 : 0;
     // How they lie there: face down, dragging themselves along by the elbows (one struck in the back may have no use of the legs at all), sitting up over a
     // leg that no longer carries, bent round a belly wound, or on the back.

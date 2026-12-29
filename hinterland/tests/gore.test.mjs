@@ -3,7 +3,9 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { Gore, opens, ON, WIDE, write } = await import('base/gore.js'),
-  { Wounds } = await import('base/wounds.js'),
+  { through, adds, hangs, beyond } = await import('base/partway.js'),
+  { PART, PARTS } = await import('base/moves.js'),
+  { severs, Wounds } = await import('base/wounds.js'),
   { strong } = await import('base/frail.js'),
   { WEAR } = await import('base/crowd.js');
 const edge = o => ({ part: 'chest', edge: true, square: 1, side: 1, ...o }),
@@ -124,4 +126,97 @@ test('a hurt arm, a hole in the chest or a fever takes the strength out of a blo
   assert.ok(arm < 0.7 && strong({ frail: { armL: 0.8 } }, 1) > arm);
   assert.ok(strong({ frail: { fever: 0.9 } }, 1) < 0.7);
   assert.ok(strong({ frail: { armR: 1, back: 1, fever: 1 } }, 1) >= 0.2);
+});
+
+// ---- cuts that go only part of the way
+const spots = {
+    arm: [0.25, 1.2, -0.03],
+    leg: [-0.1, 0.5, -0.06],
+    neck: [0.04, 1.51, -0.02],
+    skull: [0.03, 1.72, -0.05],
+    shoulder: [0.1, 1.42, -0.04],
+    hand: [0.23, 0.82, 0.01],
+  },
+  sq = v => Math.hypot(...v),
+  dots = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0),
+  rand = () => [0, 0, 0].map(() => Math.random() * 2 - 1);
+test('a cut may be anywhere and lie any way, and what is beyond it is always the far end', () => {
+  const past = { arm: [0.23, 0.78, 0], leg: [-0.09, 0.05, 0], neck: [0, 1.7, 0], shoulder: [0.19, 1.4, 0] },
+    near = { arm: [0.17, 1.42, 0], leg: [-0.09, 0.95, 0], neck: [0, 1.4, 0], shoulder: [-0.1, 1.3, 0] };
+  for (const [k, at] of Object.entries(spots)) {
+    const all = Array.from({ length: 60 }, () => through(k, { at, way: rand(), lie: rand(), side: Math.sign(at[0]), far: 0.7 })); // prettier-ignore
+    for (const c of all) {
+      assert.ok([...c.h, ...c.N, ...c.I].every(Number.isFinite), k);
+      assert.ok(
+        Math.abs(sq(c.N) - 1) < 1e-6 && Math.abs(sq(c.I) - 1) < 1e-6 && Math.abs(dots(c.N, c.I)) < 1e-6,
+        k,
+      );
+      if (past[k]) assert.ok(beyond(c, past[k]) && !beyond(c, near[k]), `${k} ${JSON.stringify(c)}`);
+    }
+    // no two alike
+    for (let i = 1; i < all.length; i++) assert.ok(sq(all[i].N.map((v, j) => v - all[0].N[j])) > 1e-3, k);
+  }
+  // and where the blade came in is where it is cut
+  const high = y =>
+    through('arm', { at: [0.25, y, 0], way: [-1, 0, 0], lie: [0, 0, 1], side: 1, far: 0.5 }).h[1];
+  assert.ok(high(1.3) > 1.2 && high(0.95) < 1.05);
+});
+test('the deeper it goes the further it falls open, a second blow goes further, and never more than can be drawn', () => {
+  const d = new Float32Array(PARTS * 8);
+  for (let i = 0; i < PARTS; i++) d[i * 8 + 3] = 1; // at rest
+  const to = far => {
+    const c = through('neck', { at: spots.neck, way: [-1, 0, 0], lie: [0, 0, 1], far });
+    hangs(d, 0, [c]);
+    return c.to;
+  };
+  assert.ok(to(0.9) > 1.2 && to(0.4) < 0.7, 'a head falls over on what is left of the neck');
+  const list = [],
+    a = adds(list, through('leg', { at: spots.leg, way: [1, 0, 0], side: -1, far: 0.5 })),
+    was = a.far;
+  assert.equal(adds(list, through('leg', { at: spots.leg, way: [0, 0, 1], side: -1, far: 0.5 })), a);
+  assert.ok(a.far > was && list.length === 1);
+  for (const k of ['arm', 'skull', 'neck', 'shoulder'])
+    adds(list, through(k, { at: spots[k], way: [0, -1, 0] }));
+  assert.equal(list.length, 3);
+  // written for the card, and an arrow hole keeps the place where the arrow went in
+  const G = new Gore(),
+    p = {},
+    row = new Float32Array(WIDE * 4);
+  for (const [k, at] of Object.entries(spots)) G.struck(p, edge({ part: k, far: 0.8 }), { at, way: rand(), lie: rand(), n: 0.4, deep: k }); // prettier-ignore
+  assert.ok(write(row, 0, G.get(p), d, 0) && row.every(Number.isFinite) && row[16] === 3);
+  for (let i = 0; i < 20; i++) {
+    const q = {},
+      at = [0.15 * rand()[0], 1.2 + 0.1 * rand()[0], -0.11];
+    G.struck(q, { part: 'chest', arrow: true }, { at, way: [0, 0, 1], n: 0.2 });
+    assert.deepEqual(G.get(q).cuts[0].at, at);
+    assert.equal(G.get(q).cuts[0].kind, 'stab');
+  }
+});
+test('what is short of going through goes part of the way, a barber can save that limb, and nobody the neck', () => {
+  const n = 4000,
+    of = { off: 0, part: 0, none: 0 };
+  for (let i = 0; i < n; i++) {
+    const hit = { part: 'arm', edge: true, square: Math.random(), side: 1, dx: 1, dy: 0, dz: 0 },
+      off = severs(hit, 0.4 + 0.6 * Math.random());
+    if (off) of.off++;
+    else if (opens(hit, spots.arm, [-1, 0, 0], 0.7) === 'arm') of.part++;
+    else of.none++;
+  }
+  assert.ok(of.part > of.off && of.none > of.part, JSON.stringify(of));
+  const w = new Wounds(),
+    p = {};
+  w.struck(p, { part: 'leg', edge: true, side: -1, deep: 'leg', far: 0.8 }, { n: 0.3, weight: 1 });
+  assert.ok(w.leg(p) > 0.7);
+  assert.ok(share(200, () => lives('legL', 0.94, 0.7)) > share(200, () => lives('legL', 0.94)) + 0.2);
+  // sewn, and it is where it was
+  const G = new Gore();
+  G.struck(p, edge({ part: 'leg', side: -1, far: 0.8 }), {
+    at: spots.leg,
+    way: [1, 0, 0],
+    n: 0.4,
+    deep: 'leg',
+  });
+  assert.equal(G.get(p).open.length, 1);
+  G.shows(p, [{ key: 'legL', deep: 0.9, worst: 1, how: 'cut', care: 0.6, fest: 0 }]);
+  assert.equal(G.get(p).open.length, 0);
 });

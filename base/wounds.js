@@ -31,7 +31,9 @@ export function severs(hit, weight, wear = 0) {
       ? 1 - abs(hit.dx * hit.axis[0] + hit.dy * hit.axis[1] + hit.dz * hit.axis[2]) ** 2
       : 1,
     n = weight * min(1, 0.35 + 0.75 * (hit.square ?? 1)) * across * between(0.8, 1.12);
-  if (n < need[hit.low ? 1 : 0] * (wear & WEAR.plates ? 1.25 : 1)) return null;
+  // what is short of that goes part of the way (partway.js)
+  hit.far = n / (need[hit.low ? 1 : 0] * (wear & WEAR.plates ? 1.25 : 1));
+  if (hit.far < 1) return null;
   return { what: hit.part === 'neck' ? 'head' : hit.part, side: hit.side || 1, low: !!hit.low };
 }
 export class Wounds {
@@ -251,7 +253,11 @@ export class Wounds {
     if (hit.deep === 'shoulder') {
       this.add(p, 'arm' + LR(hit.side || 1), 1, 'cut');
       this.add(p, 'back', 0.9, 'cut');
-    } else if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
+    } else if (hit.deep === 'arm' || hit.deep === 'leg')
+      this.add(p, hit.deep + side, 0.7 + 0.3 * (hit.far ?? 1), 'cut');
+    else if (hit.deep === 'hand') this.add(p, 'arm' + side, between(0.45, 0.65), 'cut');
+    else if (hit.deep === 'neck') this.add(p, 'head', 1, 'cut');
+    else if (hit.part === 'leg') this.add(p, 'leg' + side, n * 0.9 + 0.12 * weight, how);
     else if (hit.part === 'arm') this.add(p, 'arm' + side, n * 1.6 + 0.08 * weight, how);
     // an edge that goes across it, or a point that goes in deep: then it has to be held shut
     else if (hit.part === 'belly')

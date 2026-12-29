@@ -1,9 +1,10 @@
-// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed] [mended] [privy] [rooms]
+// Can somebody draw a cabin with a thumb, build it, live in it and find it again? node hinterland/tools/cabins.mjs [draw] [slope [triangle] [bent] [long] [round]] [plain] [camp] [old] [robbed] [mended] [privy] [rooms] [crag]
 // draw: on a phone held upright, a stroke round some trees in the wood, a corner pulled, the door put in, built, walked into, shut, slept in, saved.
 // slope: other shapes on falling ground. plain: the cabin of one size, with its door and floor. camp: bare earth in a camp, grass round it.
 // old: two cabins left alone for years. robbed: a ruin raised again, then found by robbers.
 // mended: two cabins that leak, burn and fall in, one after the other, and are mended each time (0 or 1: only that one). LOOK=folder keeps pictures.
 // privy: what stands behind the lone houses, and behind a cabin somebody has moved into. rooms: a hunter's lodge, and a fine cabin with several rooms, built and walked through.
+// crag: the stone hut up by the wild goats: walked up to from the valley floor, and into.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -799,7 +800,77 @@ async function rooms() {
   }
   await p.close();
 }
-for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed, mended, privy, rooms }))
+async function crag() {
+  const p = await open({ viewport: { width: 900, height: 600 } }),
+    r = await p.evaluate(async () => {
+      const o = (await import('./js/lone.js')).loneNear(752, 998, 9).find(o => o.kind === 'crag'),
+        { st } = game,
+        l = o.trail;
+      window.C = o;
+      st.T = Math.floor(st.T) + 1.35;
+      put(...l.at(-1));
+      game.jumped();
+      run(20);
+      let secs = 0,
+        stuck = [];
+      for (let i = l.length - 2; i >= 1; i--)
+        for (let n = 0; n < 2400 && Math.hypot(l[i][0] - st.x, l[i][1] - st.z) > 2.5; n++) {
+          st.yaw = game.one.yaw = Math.atan2(st.x - l[i][0], st.z - l[i][1]);
+          game.walk(1 / 15, { x: 0, z: -1, jog: true });
+          if (n % 10 === 0) game.update(1 / 15);
+          secs += 1 / 15;
+          if (n === 2399) stuck.push([i, Math.round(st.x), Math.round(st.z)]);
+        }
+      const far = Math.hypot(st.x - o.x, st.z - o.z);
+      game.edge.tend(1, true);
+      const e = game.edge.lone.get(o.id),
+        d = e.to(...e.stack.door);
+      put(...d);
+      run(20);
+      const open = game.craft.hands(st, 0).map(h => h.label).concat(game.indoors?.hands?.(st)?.map(h => h.label) ?? []); // prettier-ignore
+      game.view(true);
+      const at = (a, r, h) => ({ x: o.x - Math.sin(o.yaw + a) * r, z: o.z - Math.cos(o.yaw + a) * r, y: o.y + h, yaw: o.yaw + a + Math.PI, pitch: -0.16 }); // prettier-ignore
+      return { secs, stuck, far, open, privy: e.privy?.sort, a: at(0.45, 11, 3.2), b: at(2.5, 16, 6.5), c: at(-1.1, 13, 3), way: { x: l[2][0] + 9, z: l[2][1] + 1, y: game.sample(...l[2]) + 4, yaw: Math.atan2(l[2][0] + 9 - l[4][0], l[2][1] + 1 - l[4][1]), pitch: -0.25 } }; // prettier-ignore
+    });
+  say(!r.stuck.length && r.far < 60, `hurried up in ${(r.secs / 60).toFixed(1)} minutes, ${r.far.toFixed(0)} m from the door at the last bend${r.stuck.length ? `, stuck at ${r.stuck.join(' | ')}` : ''}; ${r.privy}; at the door: ${r.open}`); // prettier-ignore
+  for (const k of ['a', 'b', 'c', 'way']) await look(p, 'crag-' + k, r[k]);
+  // in, and a cabin of one's own near by
+  const q = await p.evaluate(() => {
+    const { st, craft } = game,
+      e = game.edge.lone.get(C.id),
+      hands = () => game.indoors.hands(st).concat(craft.hands(st, 0));
+    put(...e.to(...e.stack.door), C.yaw + Math.PI);
+    run(10);
+    hands()
+      .find(h => /Open the door/.test(h.label))
+      ?.act();
+    run(60);
+    const far = go(C.yaw + Math.PI, 2.2);
+    run(5);
+    let ok = 0,
+      all = 0,
+      why = {};
+    for (let k = 0; k < 160; k++) {
+      const x = C.x + 9 * Math.sqrt(k) * Math.cos(k * 2.4),
+        z = C.z + 9 * Math.sqrt(k) * Math.sin(k * 2.4);
+      const r = craft.judge({ pts: [[-3, -2.5], [3, -2.5], [3, 2.5], [-3, 2.5]].map(p => [p[0] + x, p[1] + z]), trees: [0, 0, 0, 0], door: { i: 0, t: 3 } }); // prettier-ignore
+      all++;
+      if (r.why) why[r.why] = (why[r.why] ?? 0) + 1;
+      else ok++;
+    }
+    return {
+      far,
+      ok,
+      all,
+      why,
+      eye: { x: st.x, z: st.z, y: C.y + 1.65, yaw: C.yaw + Math.PI - 0.5, pitch: -0.15 },
+    };
+  });
+  say(q.far > 1.5 && q.ok > 0, `in by ${q.far.toFixed(1)} m; a cabin of one's own could stand in ${q.ok} of ${q.all} places near by: ${JSON.stringify(q.why)}`); // prettier-ignore
+  await look(p, 'crag-inside', q.eye);
+  await p.close();
+}
+for (const [k, f] of Object.entries({ draw, slope, plain, camp, old, robbed, mended, privy, rooms, crag }))
   if (!only.length || only.includes(k)) await f();
 await b.close();
 s.close();

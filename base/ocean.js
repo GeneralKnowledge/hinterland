@@ -9,7 +9,7 @@ import { COMMON, FRAG } from './glsl.js';
 import { smooth } from './random.js';
 import { veil, runs } from './skyline.js';
 
-const { sin, cos, max, min, floor, exp, sqrt, PI, hypot } = Math,
+const { sin, cos, max, min, floor, exp, sqrt, PI, hypot, asin, tan } = Math,
   LONG = 44, // metres from one breaker to the next
   BEAT = 8.2, // seconds between them
   N = 128,
@@ -106,7 +106,7 @@ void main(){
 
 const FRUSTUM = new THREE.Frustum(),
   VP = new THREE.Matrix4(),
-  AT = Array.from({ length: 6 }, () => new THREE.Vector3());
+  AT = Array.from({ length: 8 }, () => new THREE.Vector3());
 export class Ocean {
   constructor(stage, { drift, shelter = () => 0, east, slope = 0.042 }) {
     Object.assign(this, { stage, drift, shelter, slope, east, level: 0, swell: 0.7, clock: 0, turning: 0 });
@@ -175,14 +175,18 @@ export class Ocean {
     FRUSTUM.setFromProjectionMatrix(VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const lo = this.level - eye.y - 12,
       hi = this.level - eye.y + 12,
-      long = (WIDE * 1.1) / cos(PI / PIES);
+      long = (WIDE * 1.1) / cos(PI / PIES),
+      // no water is seen nearer than where the lower edge of the picture meets it; without this every slice begins right below the eye, and is seen from it
+      e = cam.matrixWorld.elements,
+      down = asin(max(-1, min(1, e[9]))) + (cam.fov * PI) / 360,
+      near = hi < 0 && down > 0 && down < 1.5 ? (-hi / tan(down)) * 0.9 : hi < 0 && down <= 0 ? -hi * 50 : 0,
+      shore = max(near, eye.x - this.east - 20); // and none on land
     for (const [, , e] of pies) {
       e.hid = e.behind;
       if (e.hid) continue;
       let n = 0;
       for (const v of [lo, hi]) {
-        AT[n++].set(0, v, 0);
-        for (const a of [e.a0, e.a1]) AT[n++].set(cos(a) * long, v, sin(a) * long);
+        for (const a of [e.a0, e.a1]) for (const d of [shore, long]) AT[n++].set(cos(a) * d, v, sin(a) * d);
       }
       // the four sides of the picture; one of them has all of the slice behind it
       e.hid = [0, 1, 2, 3].some(i => AT.every(p => FRUSTUM.planes[i].distanceToPoint(p) < 0));
@@ -193,8 +197,9 @@ export class Ocean {
   // eye before it comes to where the sea begins. (The sea is lower than the eye, so it is never seen over such ground.)
   #shut(clip, eye, { a0, a1 }) {
     const { east } = this;
-    if (eye.x < east + 50 || eye.y < this.level + 12) return false;
-    const reach = clip.lv[clip.top - 1].s * 110;
+    if (eye.x < east + 50) return false;
+    const crest = max(3, this.level + 15 - eye.y), // where the eye is hardly above the sea, the highest wave is above the eye
+      reach = clip.lv[clip.top - 1].s * 110;
     for (let a = a0; a <= a1 + 1e-6; a += (a1 - a0) / 36) {
       const c = cos(a),
         s = sin(a);
@@ -202,7 +207,7 @@ export class Ocean {
       const most = min(reach, (eye.x - east) / -c);
       let up = false;
       for (let d = 30; d < most && !up; d += max(12, d * 0.03))
-        up = clip.h(eye.x + c * d, eye.z + s * d) - eye.y > 3 + 0.012 * d;
+        up = clip.h(eye.x + c * d, eye.z + s * d) - eye.y > crest + 0.012 * d;
       if (!up) return false;
     }
     return true;

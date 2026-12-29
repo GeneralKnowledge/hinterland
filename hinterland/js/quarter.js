@@ -429,12 +429,19 @@ export class Quarter {
   }
   // Houses that stand wholly behind others are not drawn. eye: where one looks from; walls: what else hides them (rampart.js).
   veils(eye, walls) {
+    this.eyes = eye;
     const e = this.eye;
     if (!this.parts || (e && !this.anew && hypot(e.x - eye.x, e.y - eye.y, e.z - eye.z) < STEP)) return;
     this.anew = false;
     this.eye = { x: eye.x, y: eye.y, z: eye.z };
     this.sky.look(eye, this.parts, walls);
     for (const c of this.cells.values()) for (const [o, l] of c.veiled ?? []) o.runs = runs(l);
+  }
+  // Whether somebody at (x, z), `tall` metres high from y up, stands wholly behind houses for whoever looked last.
+  hides(x, y, z, tall) {
+    const { eye } = this,
+      now = this.eyes ?? eye;
+    return !!eye && hypot(now.x - eye.x, now.z - eye.z) < STEP * 2 && this.sky.hides(x, z, 0.8, y + tall);
   }
   // What the wind and the rain leave along the foot of a wall, on whatever slope that stands.
   #foot(soil, out) {

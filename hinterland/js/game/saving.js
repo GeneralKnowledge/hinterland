@@ -61,6 +61,8 @@ export function saving(g) {
     g.angling.clear();
     g.evening.clear();
     g.artists.clear();
+    g.gallery.clear();
+    g.bounties.clear();
     g.quarry.clear();
     g.drives.end();
     vale.load(l.verdure);

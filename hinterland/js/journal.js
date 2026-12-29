@@ -1,8 +1,11 @@
-// The traveller's journal: no list of anything, only what they have drawn in it. "Draw what is before you" looks once through their own eyes and turns that into
-// ink (base/pen.js); on every page one can go on with a finger or the mouse, and an empty page is an empty page. A journal has so many leaves and no more: then
+// The traveller's journal: no list of anything, only what they have drawn in it. "Draw what is before you" is a sheet held up before their eyes: everything on it
+// is drawn as it stands there (base/drawn.js), one walks and turns until it is right, and keeps it. The picture lies in an album beside the saved game, and a plainer
+// one, in lines (base/pen.js), in the game itself, for a wall and for where the album is gone. On every page one can go on with a finger or the mouse, and an empty page is an empty page. A journal has so many leaves and no more: then
 // something has to be torn out, or given away. What is given hangs on somebody's wall afterwards (artists.js).
 //   st.book.journal     { pages: [{ d: packed, line, day, x, z, by?, hand? }], given: [{ d, line, day, to, home }] }
 import { Folio } from 'base/folio.js';
+import { Album } from 'base/album.js';
+import { Drawn } from 'base/drawn.js';
 import { seen, pack, unpack } from 'base/pen.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
@@ -21,8 +24,11 @@ export class Journal {
   constructor(g) {
     this.g = g;
     this.known = new WeakMap();
+    this.album = new Album('hinterland drawings');
+    this.sight = null; // while the sheet is held up: { was: whether they looked through their own eyes before, k }
     this.folio = new Folio({
       title: 'Your journal',
+      share: 'Save it as a picture',
       empty: 'There is nothing in it yet.',
       pages: () => this.s.pages.map(p => this.#leaf(p, true)),
       acts: i => this.#acts(i),
@@ -33,6 +39,7 @@ export class Journal {
     // somebody else's, or a picture on a wall
     this.other = new Folio({
       title: () => this.shown?.title ?? '',
+      share: 'Save it as a picture',
       pages: () => this.shown?.pages ?? [],
       onShut: () => g.shell.play(),
     });
@@ -44,6 +51,7 @@ export class Journal {
   #leaf(p, own = false) {
     let l = this.known.get(p);
     if (!l) this.known.set(p, (l = { of: p, own, d: unpack(p.d), hand: p.hand ?? 0 }));
+    if (p.pic && !l.pic) Object.assign(l, { pic: this.album.now(p.pic) ?? this.album.get(p.pic), a: p.a });
     return Object.assign(l, {
       line: p.line,
       small: `${this.when(p.day)}${p.by ? ` Drawn by ${p.by}.` : ''}`,
@@ -58,12 +66,13 @@ export class Journal {
     const { pages } = this.s,
       full = pages.length >= LEAVES,
       l = [];
-    if (!full) l.push(['Draw what is before you', () => this.draw()], ['An empty page', () => this.#new({ a: 0.66, lines: [], wash: null }, ''), true]); // prettier-ignore
+    if (!full) l.push(['Draw what is before you', () => this.aim()], ['An empty page', () => this.#new({ a: 0.66, lines: [], wash: null }, ''), true]); // prettier-ignore
     if (pages[i])
       l.push([
         full ? 'Tear this one out, there is no leaf left' : 'Tear it out',
         () => {
-          pages.splice(i, 1);
+          const [p] = pages.splice(i, 1);
+          if (p.pic) this.album.drop(p.pic);
           this.folio.open(max(0, i - 1));
         },
         true,
@@ -83,40 +92,88 @@ export class Journal {
     this.other.at = i;
     this.g.shell.aside(this.other);
   }
-  // What is before one's eyes, as RGBA: { px, w, h }. part: [from, to] across the screen, all of it if it is left out.
-  look(part) {
+  // ---- the sheet held up
+  get #hand() {
+    const { st } = this.g;
+    return { k: (st.seed % 89) + 3 * this.s.pages.length };
+  }
+  aim() {
+    const { g, s } = this;
+    if (s.pages.length >= LEAVES) return void this.open();
+    this.sight = { was: !!g.st.first };
+    if (!g.st.first) g.view(true);
+    g.shell.play();
+  }
+  // Down again; to whichever eyes one had before.
+  lower() {
+    const { sight, g } = this;
+    if (!sight) return;
+    this.sight = null;
+    this.pen?.close();
+    if (!sight.was) g.view(false);
+  }
+  // Round the game's own drawing (game/frame.js): what is on the screen meanwhile is the sheet.
+  drawn(draw) {
+    if (!this.sight) return draw();
+    this.pen ??= new Drawn(this.g.stage);
+    this.pen.open();
+    draw();
+    this.pen.show({ hand: this.#hand });
+  }
+  // What is before one's eyes: { plate, px, w, h }, the last three for lines. part: [from, to] across the screen, all of it if it is left out.
+  #look(part) {
     const { g } = this,
       { st, stage } = g,
-      { first } = st;
+      first = st.first,
+      held = this.sight,
+      [a, b] = part ?? [0, 1];
     if (!first) g.view(true);
     g.update(0);
+    this.pen ??= new Drawn(stage);
+    this.sight = null;
+    this.pen.open();
     g.draw(true);
-    const from = stage.renderer.domElement,
-      [a, b] = part ?? [0, 1],
-      // a page lies across; on an upright telephone it is a square out of the middle
-      W = from.width * (b - a),
-      ratio = min(1, max(0.62, from.height / W)),
-      w = min(W, from.height / ratio),
-      c = Object.assign(document.createElement('canvas'), { width: WIDE, height: round(WIDE * ratio) }),
-      q = c.getContext('2d', { willReadFrequently: true });
-    q.imageSmoothingQuality = 'high';
-    q.drawImage(from, from.width * a + (W - w) / 2, (from.height - w * ratio) / 2, w, w * ratio, 0, 0, c.width, c.height); // prettier-ignore
+    const { width: W, height: H } = stage.renderer.domElement,
+      // a page lies across; on an upright telephone it is nearly square
+      ratio = round(100 * min(1.1, max(0.6, H / (W * (b - a))))) / 100,
+      plate = this.pen.take({ wide: 1100, a: ratio, mid: [(a + b) / 2, 0.5], tall: min(1, (ratio * W * (b - a)) / H) }), // prettier-ignore
+      w = WIDE,
+      h = round(WIDE * ratio),
+      px = new Uint8Array(w * h * 4);
+    // how light it is, and in the place of colour how far away
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (floor(((h - 1 - y) / h) * plate.high) * plate.wide + floor((x / w) * plate.wide)),
+          t = plate.px[i];
+        px.set([min(255, t + 90 * (plate.px[i + 2] > 245)), t, t, 255], 4 * (y * w + x));
+      }
+    this.sight = held;
     if (!first) {
       g.view(false);
       g.update(0);
-      g.draw(true);
     }
-    return { px: q.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+    g.draw(true);
+    return { plate, px, w, h, a: ratio };
   }
+  // Puts it down. Straight from what is before one (by the fire), or from the sheet that is held up.
   draw({ part, line } = {}) {
-    if (this.s.pages.length >= LEAVES) return void this.open();
-    const { px, w, h } = this.look(part);
-    this.#new(seen(px, w, h, this.s.pages.length + 1), line ?? this.what(), true);
+    const { g, s } = this;
+    if (s.pages.length >= LEAVES) return void this.open();
+    const { plate, px, w, h, a } = this.#look(part),
+      hand = this.#hand,
+      id = `${g.st.seed}/${Date.now().toString(36)}`,
+      words = line ?? this.what();
+    this.album.put(id, this.pen.sheet(plate, { wide: 1400, hand }));
+    this.lower();
+    this.pen.close();
+    g.draw(true);
+    g.sound.swish?.();
+    this.#new(seen(px, w, h, s.pages.length + 1), words, true, { pic: id, a });
   }
-  #new(d, line, slowly = false) {
+  #new(d, line, slowly = false, more = {}) {
     const { g, s } = this,
       { st } = g;
-    s.pages.push({ d: pack(d), line, day: round(g.date() * 100) / 100, x: round(st.x), z: round(st.z) });
+    s.pages.push({ d: pack(d), line, day: round(g.date() * 100) / 100, x: round(st.x), z: round(st.z), ...more }); // prettier-ignore
     if (this.folio.el.hidden) g.shell.aside(this.folio);
     this.folio.open(s.pages.length - 1, slowly);
   }
@@ -210,7 +267,7 @@ export class Journal {
     const { g, s } = this,
       day = g.date();
     s.pages.splice(s.pages.indexOf(p), 1);
-    s.given.push({ d: p.d, line: p.line, day: p.day, to: on.id, home: on.to && on.sort === 'neighbour' ? `lone ${on.to.id}` : null }); // prettier-ignore
+    s.given.push({ d: p.d, ...(p.pic && { pic: p.pic, a: p.a }), line: p.line, day: p.day, to: on.id, home: on.to && on.sort === 'neighbour' ? `lone ${on.to.id}` : null }); // prettier-ignore
     if (s.given.length > GIVEN) s.given.shift();
     g.roads.trade.lives.happened({ day, who: [on.id], to: 'you', thing: 'drawing', did: 'was given', good: 0.6, facts: { kind: 'drawing', what: p.line ?? null } }); // prettier-ignore
   }
@@ -222,6 +279,7 @@ export class Journal {
     return this.s.given.filter(p => p.home === home);
   }
   clear() {
+    this.lower();
     this.shown = null;
   }
 }

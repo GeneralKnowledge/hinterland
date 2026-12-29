@@ -133,7 +133,9 @@ export class Wayfarers extends Part {
       }
     };
     t.onGood = (side, v) => bearing.of?.add(side, v);
-    t.onBroken = (gang, by) => {
+    t.onFound = (p, gang, there) => this.g.bounties?.found(p, gang, there);
+    t.onBroken = (gang, by, paid) => {
+      this.g.bounties?.broken(gang, by, paid);
       if (by === 'you') {
         this.onNews?.(`${gang.name} will not trouble anybody again.`);
         this.onBroken?.(gang);
@@ -200,7 +202,7 @@ export class Wayfarers extends Part {
   #body(party, m) {
     let b = this.bodies.get(m.i);
     if (!b) {
-      const gang = !!party.gang;
+      const gang = !!party.gang || !!party.bound; // bounties.js: whoever is led on a rope
       b = {
         p: {
           id: m.i,
@@ -366,6 +368,7 @@ export class Wayfarers extends Part {
         });
       });
     }
+    this.g.bounties?.show(put);
     this.#lurkers(put, day);
     this.g.wayside?.show(add, day);
     this.g.wild?.show(add, day);
@@ -701,7 +704,7 @@ export class Wayfarers extends Part {
   // Who goes for the traveller, and who has finished with them.
   // A gang that has a reason of its own to leave the traveller alone: a promise made on an errand, or because they are one of them.
   friendly(gang) {
-    return !!(this.pals?.(gang) || this.g.life?.pals(gang));
+    return !!(this.pals?.(gang) || this.g.life?.pals(gang) || this.g.bounties?.pals(gang));
   }
   #watch(dt, st) {
     const day = this.g.date(),
@@ -738,19 +741,20 @@ export class Wayfarers extends Part {
           (!p.lying || !this.#cartComes(p));
         if (go && !E)
           this.onNews?.(
-            p.lying
-              ? any(
-                  [
-                    'They were waiting among the trees.',
-                    'Somebody whistles, and they are all round you.',
-                    'You walked past the first of them already.',
-                  ],
-                  p.id,
-                  1,
-                )
-              : p.home
-                ? 'They have seen you.'
-                : 'They want whatever you have.',
+            this.g.bounties?.cry(p.gang) ??
+              (p.lying
+                ? any(
+                    [
+                      'They were waiting among the trees.',
+                      'Somebody whistles, and they are all round you.',
+                      'You walked past the first of them already.',
+                    ],
+                    p.id,
+                    1,
+                  )
+                : p.home
+                  ? 'They have seen you.'
+                  : 'They want whatever you have.'),
           );
         if (go) p.lying = false;
       } else if (hunting) {
@@ -972,6 +976,8 @@ export class Wayfarers extends Part {
             'fought over the seat',
             'died',
             'broken',
+            'price set',
+            'brought in',
             'went over',
             'hungry',
             'trader killed',

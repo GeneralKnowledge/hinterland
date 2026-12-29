@@ -274,7 +274,7 @@ export class Commons {
       for (const o of c.boards ?? []) {
         const d = Math.hypot(o.x - st.x, o.z - st.z);
         if (d < 2.6)
-          l.push({ d, label: 'Read the notice board', act: () => this.g.hint(this.notices(), 11) });
+          l.push({ d, label: 'Read the notice board', act: () => (this.g.bounties?.any(c) ? this.g.bounties.board(c, this.notices()) : this.g.hint(this.notices(), 11)) }); // prettier-ignore
       }
     return l;
   }

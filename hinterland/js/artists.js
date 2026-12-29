@@ -8,7 +8,7 @@ import { hash } from 'base/random.js';
 import { outfit, sexOf, KIT } from 'base/clothes.js';
 import { FINERY, CUT } from 'base/looks.js';
 import { drawing } from 'base/sitters.js';
-import { WEALD, shares } from './lands.js';
+import { ERG, WEALD, shares } from './lands.js';
 import { spansNear } from './bridges.js';
 import { loneNear } from './lone.js';
 
@@ -85,6 +85,13 @@ export class Artists {
     if (!d) this.known.set(o, (d = drawing({ ...o, hand: num(key) })));
     return d;
   }
+  // The same on a wall, and as a leaf one holds in one's hands: of what was really there, if there is a picture of that (gallery.js).
+  #line = (o, key) => this.g.gallery?.lines(o, key) ?? this.of(o, key);
+  leaf(o, key, more) {
+    const w = this;
+    let pic;
+    return { d: () => w.of(o, key), get pic() { return (pic ??= w.g.gallery?.sheet(o, key) ?? undefined); }, set pic(v) { pic = v; }, line: o.line, ...more }; // prettier-ignore
+  }
   // Everything somebody has drawn: { name, l }. at: { x, z, place: what it is called there, home: an id for the walls it may hang on }.
   book(me, kin, at) {
     const { s, g } = this,
@@ -122,18 +129,25 @@ export class Artists {
         1,
       );
   }
+  // The room they are drawn in: that of a household like theirs.
+  #room(kin, at) {
+    const age = f => kin.filter(p => f(p.age)).length;
+    return { seed: (num(at.home ?? kin[0].key) % 9973) / 9973, trade: kin.find(p => p.trade && p.age > 14)?.trade ?? null, kids: age(a => a >= 2 && a < 13), babes: age(a => a < 2), heads: kin.length, means: at.city ? 0.45 : 0.3, sand: +(shares(at.x, at.z)[ERG] > 0.5) }; // prettier-ignore
+  }
   subjects(me, kin, at, day, h) {
     const l = [],
       { g } = this,
       { trade } = g.roads,
       others = kin.filter(p => p.key !== me.key && p.name),
-      put = (of, kind, w, line, f = {}) => l.push({ of, kind, line, f, w: w + 0.45 * h(l.length + 40) });
+      put = (of, kind, w, line, f = {}, more = {}) =>
+        l.push({ of, kind, line, f, ...more, w: w + 0.45 * h(l.length + 40) });
     // those they live with
     for (const p of others) {
       const near = p.key === me.partner || p.partner === me.key ? 0.75 : p.age < 14 ? 0.55 : 0.4,
-        { look: f, name } = p;
+        { look: f, name } = p,
+        b = p.body;
       if (p.age > 2.5)
-        put('face ' + p.key, 'portrait', near, words(p, day, h(20 + l.length), h(60 + l.length)), f); // prettier-ignore
+        put('face ' + p.key, 'portrait', near, words(p, day, h(20 + l.length), h(60 + l.length)), f, { b }); // prettier-ignore
       if (p.age > 13) {
         const does =
           p.age > 60 && h(21) < 0.4
@@ -146,7 +160,7 @@ export class Artists {
                   : 'spin'
                 : any(['carve', 'mend', 'doze'], h(24));
         const words = { knit: ['knitting', 'with the grey wool', 'counting stitches'], spin: ['spinning'], mend: ['mending the net'], carve: ['making a spoon'], doze: ['asleep, or nearly', 'only resting the eyes'] }[does]; // prettier-ignore
-        put('home ' + p.key, 'home', near - 0.05, `${name}, ${any(words, h(25))}`, { ...f, does, window: +(h(26) < 0.45), cat: +(h(27) < 0.35), babe: +kin.some(q => q.age < 1.5) }); // prettier-ignore
+        put('home ' + p.key, 'home', near - 0.05, `${name}, ${any(words, h(25))}`, { ...f, does, window: +(h(26) < 0.45), cat: +(h(27) < 0.35), babe: +kin.some(q => q.age < 1.5) }, { b, room: this.#room(kin, at) }); // prettier-ignore
       }
     }
     // what has happened to them
@@ -216,6 +230,7 @@ export class Artists {
   // The same for whoever furnishes the house (indoors.js), asked every moment that somebody stands near its door: { shown, pictures as household.js wants them, sign }.
   // who: () => ({ kin, at, all }).
   wall(id, who) {
+    const { g } = this;
     const day = floor(this.g.date()),
       given = this.g.journal?.hung(id).length ?? 0;
     let w = this.walls.get(id);
@@ -225,10 +240,11 @@ export class Artists {
       pictures = shown.map(
         ({ o, key, mine }) =>
           () =>
-            mine ? this.g.journal.sheet(mine) : this.of(o, key),
+            mine ? this.g.journal.sheet(mine) : this.#line(o, key),
       );
+    this.g.gallery?.wants(shown.filter(e => e.o));
     if (this.walls.size > 200) this.walls.clear();
-    this.walls.set(id, (w = { day, given, shown, pictures, sign: shown.map(({ o, mine }) => o?.k ?? mine.day).join() })); // prettier-ignore
+    this.walls.set(id, (w = { day, given, shown, pictures, get sign() { return shown.map(({ o, key, mine }) => (o ? o.k + (g.gallery?.lines(o, key) ? 'd' : '') : mine.day)).join(); } })); // prettier-ignore
     return w;
   }
   // To look at one closely.
@@ -239,7 +255,7 @@ export class Artists {
       l.map(({ o, key, by, mine }) =>
         mine
           ? { d: journal.sheet(mine), line: mine.line, small: 'Drawn by you.' }
-          : { d: () => this.of(o, key), line: o.line, small: `Drawn by ${by}. ${journal.when(o.day)}` },
+          : this.leaf(o, key, { small: `Drawn by ${by}. ${journal.when(o.day)}` }),
       ),
       i,
     );
@@ -250,7 +266,7 @@ export class Artists {
       { journal } = this.g;
     journal.read(
       `${me.name}’s journal`,
-      e.l.map(o => ({ d: () => this.of(o, me.key), line: o.line, small: journal.when(o.day) })),
+      e.l.map(o => this.leaf(o, me.key, { small: journal.when(o.day) })),
       e.l.length - 1,
     );
   }
@@ -267,6 +283,13 @@ export class Artists {
       partner,
       get look() {
         return w.g && sitter(world, p, age);
+      },
+      // as base/crowd.js draws them, without what they carry
+      get body() {
+        const { people } = w.g?.cities?.[0] ?? {};
+        if (!people) return undefined;
+        const { id, tall, folk, tone, hood, manner, stoop, fit } = people.look(world, p, { plain: true });
+        return { id, tall: round(1e3 * tall) / 1e3, folk, tone: round(1e3 * tone) / 1e3, hood: +hood, manner, stoop, fit, gear: -1, wear: 0, work: 0, sit: 0 }; // prettier-ignore
       },
     };
   }

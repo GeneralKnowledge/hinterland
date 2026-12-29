@@ -182,6 +182,7 @@ export function frame(g) {
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
+    g.bounties.update(dt, { playing: playing && !g.flight.on && !inside() });
     g.evening.update(dt, { playing: playing && !g.flight.on && !inside(), rate });
     g.hunts.update(dt * Math.min(rate, 3));
     g.drives.update(dt * Math.min(rate, 3), playing && !g.flight.on && !inside());
@@ -246,11 +247,14 @@ export function frame(g) {
       fresh = false;
     }
     if (!inside()) g.tend(1 / 60, false);
-    stage.draw(g.landT, {
-      full,
-      budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
-      fast: rate > 3,
-    });
+    if (!g.journal.sight && !g.crowd.hunted) g.gallery.update();
+    g.journal.drawn(() =>
+      stage.draw(g.landT, {
+        full,
+        budget: stage.patience ?? (g.shell.hands.resting ? 6 : 2.5),
+        fast: rate > 3,
+      }),
+    );
   }
   // The hour has jumped: the sky is there at once, and the next picture is a complete one.
   function jumped() {

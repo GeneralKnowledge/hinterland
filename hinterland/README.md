@@ -180,7 +180,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   (the traveller, donkeys, carts, the people of other parts). The packed street under "Try the fighting" is `js/throngs.js`; `tools/weave.mjs` measures how straight everybody walks and how often
   through somebody. Whoever must be on their exact spot while they move has `exact: true`.
 - Soldiers in a street: `js/column.js` says where each of a column is (closer together where it is narrow, fewer abreast where it is narrower), and whoever has one pushes it on `g.marches`,
-  a function that gives `[column.march(metres)]`; everybody in every part then makes way by `base/makeway.js`. `cheer` and `hard` are its mood: a triumph, a show of force, a riot put down.
+  a function that gives `[column.march(metres)]`; everybody in every part then makes way by `base/makeway.js`. `most` is how many go abreast where there is room, and `bears` who carries a standard (`base/standards.js`). `cheer` and `hard` are its mood: a triumph, a show of force, a riot put down.
 - A search from door to door is a plan (`js/search.js`), made once when it is ordered from a list of houses and how each will end: who is where at any second is looked up, and `passed(a, b)` says
   what has happened, for the world to remember. A house not yet reached can still be changed. `js/sweep.js` draws one, only where somebody is near. To see all this: the triumph, the show of force and
   the search under "Try the fighting" (`js/throngs.js`, `js/raided.js`); `tools/film.mjs soldiers live=1`; `tests/soldiers.test.mjs`.

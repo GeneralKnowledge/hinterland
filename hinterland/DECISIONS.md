@@ -166,6 +166,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   go up where there is room and stay there when more people come (`dens()` in `base/camp.js`). The yard where a camp works still lies the same in every camp.
 - **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
+- **Stories at an inn are never written, only told** (Reuben, 29 December 2026: twenty people crammed in by a storm, each with something to tell). Whoever tells one had it happen to them:
+  it is a moment in `trade.lives`, and `js/yarns.js` only finds the words. Nobody is invented to fill the room either. If few were on the road, it is a quiet night. The price is about 100 KB in a save after six years.
 
 ## Next
 

@@ -279,3 +279,22 @@ test('what was cut off somebody is missing from their bones, and stays missing i
     }
   assert.equal(size([{ what: 'scar', side: 1 }]), whole);
 });
+
+test('those who carry do not walk through others who drag somebody along the same way', () => {
+  const P = crowdless(),
+    a = body(100001, 0, 6, { yaw: 0 }),
+    b = body(100002, 0, 0, { yaw: Math.PI });
+  P.lying.push(a, b);
+  const at = [[100011, 1, 6], [100012, 1, 0], [100013, -1, 0]]; // prettier-ignore
+  const list = () => at.map(([id, x, z]) => one(id, x, z));
+  assert.ok(P.laid.fetch(list()[0], a, { x: 0, z: 60 }, { how: { by: 'shoulders' } }));
+  assert.ok(P.laid.fetch(list().slice(1), b, { x: 0, z: 60 }, { how: 'lifts' }));
+  let least = 9;
+  for (let i = 0; i < 20 * 150 && P.errands.teams.length > 1; i++) {
+    P.errands.lead(list(), 0.05);
+    const [s, t] = P.errands.teams;
+    if (s?.leg === 'drags' && t?.leg === 'drags') for (const w of t.who) for (const q of [s.l, ...s.who]) least = Math.min(least, Math.hypot(w.x - q.x, w.z - q.z)); // prettier-ignore
+  }
+  assert.ok(least > 0.8, `they come as near as ${least.toFixed(2)} m`);
+  assert.equal(P.errands.teams.length, 1, 'and nobody waits for ever');
+});

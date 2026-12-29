@@ -12,6 +12,7 @@
 //   at(x, z, r)             the party of somebody who lies there alive, or null: what lies about beside them is not anybody's to take
 //   minds(x, z, side)       the party that is still with a cart that stands there, or on its way back to it, or null
 //   trade.s.abed            [{ m, side, from, at: node, day, ends, dies }], those who are being nursed
+import { TIERS } from './trade.js';
 const { min, max, hypot, floor } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   SEATS = 2, // on a cart, beside what else is on it
@@ -89,7 +90,9 @@ export class Borne {
     if (!men.length) return null;
     p.men = this.able(p);
     p.count = max(0, (p.count ?? 0) - men.length);
-    return trade.out('left', p.side, { id: p.from, x: p.x, z: p.z }, { men, of: p.id, foe: foe?.id, band: p.gang, was: p.ran ?? p.kind }); // prettier-ignore
+    const L = trade.out('left', p.side, { id: p.from, x: p.x, z: p.z }, { men, of: p.id, foe: foe?.id, band: p.gang, was: p.ran ?? p.kind }); // prettier-ignore
+    if (L) p.fit = max(0, (p.fit ?? 0) - L.fit); // what they have on them stays on them (lies.js)
+    return L;
   }
   // They have won, and see to their own before anything else.
   sees(p) {
@@ -126,6 +129,7 @@ export class Borne {
     p.men = this.able(p);
     p.count = max(0, (p.count ?? 0) - l.length);
     p.wait = max(p.wait ?? 0, 1);
+    trade.lies.sheds(p, TIERS);
     for (const m of l) this.#beds(p, m, id);
     trade.note('brought in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, n: l.length, w: 1 });
     return true;
@@ -171,6 +175,7 @@ export class Borne {
     p.men.push(...L.men.filter(m => m.hp > 0));
     p.count = (p.count ?? 0) + L.men.length;
     if (L.news) (p.news ??= []).push(...L.news);
+    this.trade.lies.joins(p, L);
     L.men = [];
     this.trade.drop(L);
     this.sees(p);
@@ -239,6 +244,7 @@ export class Borne {
       this.#buries(m, m.from ?? p.from, m.side ?? p.side, m.was ?? p.was ?? p.ran ?? p.kind, p);
       p.count = max(0, (p.count ?? 0) - 1);
       p.men = p.men.filter(o => o !== m);
+      trade.lies.sheds(p, TIERS);
       trade.onDeath?.(p, m);
     }
   }

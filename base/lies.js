@@ -93,7 +93,7 @@ export class Lies {
     return p.gang ? p.gang === L.of : p.side === L.of && (!L.from || p.from === L.from || p.to === L.from);
   }
   #able(p) {
-    return p.men.some(m => m.hp > 0);
+    return p.men.some(m => m.hp > 0 && m.down === undefined); // whoever has to be carried picks nothing up (borne.js)
   }
   #gone(L) {
     this.trade.s.lies = this.list.filter(o => o !== L);
@@ -165,7 +165,7 @@ export class Lies {
     const { trade } = this,
       mine = this.#own(p, L),
       city = !p.gang && p.kind === 'patrol' && !mine && this.lawful(L) && !!trade.s.sides[p.side],
-      men = p.men.filter(m => m.hp > 0).length,
+      men = trade.borne.able(p).length,
       to = city ? { goods: {}, coin: 0, arms: 0, of: L.of, from: L.from } : null,
       load = to?.goods ?? p.load,
       e = { by: p.gang ?? p.side, to: L.from ?? L.of, n: Math.round(this.worth(L)), what: mine ? 'back' : city ? 'kept' : 'found', w: 0 }; // prettier-ignore
@@ -285,7 +285,7 @@ export class Lies {
       this.fits(p, tiers);
       arms += max(0, was - p.fit);
     }
-    const men = won.men.filter(m => m.hp > 0).length,
+    const men = this.trade.borne.able(won).length,
       goods = {};
     if (!men) {
       won.fit += arms; // nobody is left to pick it up: it lies with the rest (fell)
@@ -321,6 +321,18 @@ export class Lies {
     p.load = {};
     p.coin = p.fit = p.spoils = 0;
     p.found = undefined;
+  }
+  // q's people go on with p, with all they have.
+  joins(p, q) {
+    p.fit = (p.fit ?? 0) + (q.fit ?? 0);
+    p.spoils = (p.spoils ?? 0) + (q.spoils ?? 0);
+    q.fit = q.spoils = 0;
+  }
+  // Some of p stay behind in a bed, or have died on the way: their weapons go on with the others.
+  sheds(p, tiers) {
+    const was = p.fit ?? 0;
+    this.fits(p, tiers);
+    p.spoils = (p.spoils ?? 0) + max(0, was - p.fit);
   }
   // They are home: what they picked up is handed in.
   home(p) {

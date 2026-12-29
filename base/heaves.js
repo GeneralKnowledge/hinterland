@@ -24,14 +24,14 @@ export function grip(how, id) {
     two = (x, y, z) => [-1, 1].map(s => [s * x, y, z]);
   if (how.end === 'feet') g = { way: 1, hands: two(0.27 + 0.02 * h(1), 0.9 + 0.04 * h(2), -0.02) };
   else if (how.end) g = { way: 1, hands: two(0.19, 0.97 + 0.05 * h(2), -0.31) };
-  else if (how.both) g = { way: 1, one: true, hands: two(0.27, 0.96 + 0.04 * h(2), 0.12) };
+  else if (how.both) g = { way: 1, one: true, hands: two(0.27, 0.89 + 0.03 * h(2), 0.12) };
   else if (how.by === 'shoulders') g = { way: -1, hands: two(0.19, 0.66 + 0.14 * h(2), -0.46 - 0.04 * h(3)) };
   else if (how.by === 'legs')
     g =
       own(id, 4) < 0.4
         ? { way: 1, hands: two(0.25, 0.78 + 0.05 * h(2), 0.04) } // like the shafts of a barrow
         : { way: -1, hands: two(0.13 + 0.03 * h(1), 0.76 + 0.1 * h(2), -0.48) };
-  else if (how.by !== 'arms' && own(id, 5) < 0.5) g = { way: 1, one: true, hands: two(0.28, 0.95 + 0.05 * h(2), 0.12) };
+  else if (how.by !== 'arms' && own(id, 5) < 0.5) g = { way: 1, one: true, hands: two(0.28, 0.89 + 0.04 * h(2), 0.12) };
   else g = { way: -1, hands: two(how.by === 'arms' ? 0.14 + 0.03 * h(1) : 0.05, 0.76 + 0.1 * h(2), -0.5) }; // prettier-ignore
   g.right = own(id, 6) < 0.62; // which hand, if it is one
   g.pace = (how.end ? 0.85 : how.both ? 0.8 : g.way > 0 ? 0.7 : 0.6) * (1 + 0.12 * h(7));

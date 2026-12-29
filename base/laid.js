@@ -350,7 +350,32 @@ class Team {
     c.face = yaw;
     return false;
   }
+  // Whether others who take somebody away are just ahead on the same way: nobody walks through them. Of two who are each in the other's way, the first goes.
+  #waits(dt) {
+    const { c, people } = this,
+      { teams } = people.errands,
+      [x, z] = c.way[0] ?? [c.x, c.z],
+      l = hypot(x - c.x, z - c.z) || 1,
+      ahead = (a, X, Z, q) => {
+        const dx = q.x - a.x,
+          dz = q.z - a.z,
+          on = dx * X + dz * Z;
+        return on > 0 && on < 2 && abs(dx * Z - dz * X) < 0.9;
+      },
+      stops = teams.some((t, i) => {
+        if (t === this || !t.c || t.leg === 'go') return false;
+        if (![t.l, ...t.who].some(q => ahead(c, (x - c.x) / l, (z - c.z) / l, q))) return false;
+        const [u, v] = t.c.way[0] ?? [t.c.x, t.c.z],
+          m = hypot(u - t.c.x, v - t.c.z) || 1,
+          back = [this.l, ...this.who].some(q => ahead(t.c, (u - t.c.x) / m, (v - t.c.z) / m, q));
+        return !back || i < teams.indexOf(this);
+      });
+    this.stood = stops ? (this.stood ?? 0) + dt : max(0, (this.stood ?? 0) - dt);
+    // and not for ever
+    return stops && this.stood < 15;
+  }
   #moves(dt) {
+    if (this.#waits(dt)) return false;
     const { c, who, lifts, l } = this,
       [t, u] = who,
       // the first metre is slow

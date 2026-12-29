@@ -184,6 +184,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Nobody learned anything.** A trade was a word on a household. On the two streets a child of twelve or so now goes to live with a master (`js/street/apprentices.js`), from a house there,
   from a farm or from the road. What comes of it is asked of the one book, not drawn: a hard master in a bad week strikes, a master who was once struck goes on with it or has sworn never to, and only
   those who were beaten run away. It takes two to three years. Then they wait for an empty house, take over from a master who dies, or carry the trade to another city. Not yet: villages, the wild, taverns and smithies.
+- **In the cities nobody ever stole anything, and the judge judged only the traveller.** The villages had a law; now the cities have it too, with the same rules (`base/law.js`) and one named judge, who has the
+  post at court. Nobody is a thief by nature: hunger, no door, a grudge against whoever put them out, or having got away with it before. Whoever saw it tells, or likes the thief, or is afraid. If nobody
+  tells, the one who was robbed thinks of somebody, and may be wrong. About one theft a season on a street, more after a bad year; some worlds hardly have any. A theft by the traveller in a city is not in it yet.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from

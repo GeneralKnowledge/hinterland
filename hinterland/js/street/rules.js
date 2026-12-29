@@ -24,6 +24,7 @@ import { draw, hash } from 'base/random.js';
 import { blood, hungry } from 'base/stature.js';
 import { Memory } from 'base/memory.js';
 import { Apprentices } from './apprentices.js';
+import { Thefts } from './thefts.js';
 
 export const BEGIN = 0.86,
   DAWN = 0.14,
@@ -63,6 +64,7 @@ const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
 export class Street {
   constructor(set, { seed = 1, state = null, day = 0, past = YEAR * 2 } = {}) {
     this.set = set;
+    this.thefts = new Thefts(this);
     this.#homes(set.homes);
     if (state) {
       this.s = state;
@@ -886,6 +888,13 @@ export class Street {
         this.#in(p, 0.76);
         continue;
       }
+      if (p.shamed === s.d) {
+        // in the square until noon, where everybody can see them
+        s.busy[p.id] = 1;
+        this.#go(p, 0.26, this.town(0.31), 'idle-subtle', { yaw: 'any', slow: 0.9 });
+        this.#in(p, 0.47);
+        continue;
+      }
       if (p.learns && !p.learns.done) {
         this.#helps(h, p, u);
         continue;
@@ -1259,6 +1268,7 @@ export class Street {
     this.#debts();
     this.#lives();
     this.learn.day();
+    this.thefts.day();
     this.#moves();
     this.#bares();
     s.shop.open = false;
@@ -1313,6 +1323,8 @@ export class Street {
           if (q !== own && q !== h && this.head(q).kind > 0.6)
             q.likes[own.id] = cap((q.likes[own.id] ?? 0) - 0.15, -1, 1);
         h.likes[own.id] = -1;
+        for (const q of this.grown(h))
+          this.learn.between(p, q, { did: 'watched', wrong: 0.3, hurt: 0.4, loss: 0.7 });
       }
     }
   }

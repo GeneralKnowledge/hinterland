@@ -112,6 +112,27 @@ export class Said {
       l.push(`Our ${c.name} is learning with ${street.head(street.of(c)).name}. It is quieter at table.`);
     return l;
   }
+  // What they have to say about what was stolen: whoever lost it, whoever stood before the judge, and the others, who heard of it.
+  stolen(p, h) {
+    const { street } = this,
+      { s } = street,
+      l = [],
+      late = kind => s.log.findLast(e => e.kind === kind && s.d - e.day < 20),
+      mine = kind =>
+        s.log.findLast(e => e.kind === kind && s.d - e.day < 24 && s.people[e.by]?.home === h.id),
+      it = w => (w === 'bread' ? 'bread' : 'coin'),
+      lost = mine('something is missing'),
+      went = mine('went to the judge'),
+      j = late('judged'),
+      own = late('owned up');
+    if (p.shamed && s.d - p.shamed < 30) return ['Yes. It is me. You can stop looking now.', 'You learn a great deal about people, standing in the square. They all have the same shoes.']; // prettier-ignore
+    if (went) l.push(`I went to the judge about ${this.name(went.to)}. One does not like to. One does it.`);
+    else if (lost) l.push(`Somebody has been in our house. ${it(lost.what) === 'bread' ? 'They took bread. Who takes bread?' : `${Math.round(lost.n)} pence gone, and the door was shut.`} I look at everybody now.`); // prettier-ignore
+    if (j && j.to === p.id) l.push(j.what === 'cleared' ? 'They had me before the judge for something I never did. I was let go. People still move their purse when I sit down.' : 'I have paid for it. Ask the judge, if you must.'); // prettier-ignore
+    else if (j) l.push({ cleared: `${j.by} let ${j.name} go. Somebody took it, though. Somebody who is standing here somewhere.`, warned: `${j.name} was before ${j.by} over some ${it(j.of)}. Gave it back. That is all it was, this time.`, fined: `${j.by} made ${j.name} pay, and more than it was worth.`, shamed: `They stood ${j.name} in the square until noon, for some ${it(j.of)}. I went to look. I wish I had not.`, banished: `${j.name} has been sent out of the city. ${j.by} did not even look up.` }[j.what]); // prettier-ignore
+    if (own && own.by !== p.id) l.push(`It was never ${this.name(own.to)}. ${this.name(own.by)} went to the judge and said so. I could not have done that.`); // prettier-ignore
+    return l.filter(Boolean);
+  }
   // now: { u } the hour, what: what they are at (the last entry of their stretch), n: how often they have been spoken to
   line(id, n, { u, what = {}, liked = 0 }) {
     const { street } = this,
@@ -201,7 +222,7 @@ export class Said {
       l.push(
         `${street.head(s.houses[c.owes])?.name} owes me ${Math.ceil(c.n)} pence. You would think that made me the happier one.`,
       );
-    l.push(...this.house(h));
+    l.push(...this.house(h), ...this.stolen(p, h));
     // what they are
     if (h.trade === 'baker')
       l.push(

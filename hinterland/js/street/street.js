@@ -69,6 +69,8 @@ export class StreetLife {
       },
       lives: () => city.trade?.lives,
       mind: id => `${city.name}:${FIRST + id}`,
+      local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
+      cases: () => city.trade?.cases[city.name],
       date: now => now - 1 + BEGIN,
       name: city.name,
       road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive

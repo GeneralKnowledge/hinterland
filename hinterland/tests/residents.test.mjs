@@ -59,6 +59,8 @@ function world(seed) {
             street: street(seed, {
               road: road(() => trade, CITY),
               lives: () => trade.lives,
+              cases: () => trade.cases[CITY],
+              local: id => +String(id).split(':')[1] - 3000,
               mind: id => `${CITY}:${3000 + id}`,
             }),
           },

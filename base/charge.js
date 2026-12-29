@@ -42,7 +42,9 @@ export const runs = (m, up = 0) =>
 export class Line {
   // pace: how fast they mean to go, metres a second; from: how many metres before the others they begin to run (until then they walk).
   // keeps: 0 to 1, how well they have learnt to stay beside each other.
-  constructor(battle, men, { x, z, yaw, form = 'line', pace = 4.4, from = 30, keeps = 0.6 }) {
+  constructor(battle, men, { x, z, yaw, form = 'line', pace = 4.4, from = 30, keeps = 0.6, waits = false }) {
+    // waits: held back until the others have met, then sent to where their own give way
+    this.waits = waits;
     Object.assign(this, { battle, men, x, z, yaw, pace, from, keeps, v: 0, met: 0 });
     // whoever is the best of them stands in front
     const l = [...men].sort((a, b) => b.heart + b.skill - a.heart - a.skill);
@@ -61,6 +63,17 @@ export class Line {
     const foes = this.battle.men.filter(
       q => q.side !== l[0].side && q.mode === 'fight' && q.gear !== GEAR.bow,
     );
+    if (this.waits) {
+      const T = this.battle.tale;
+      if (!(T?.at >= 0) || T.at === null || this.battle.t < T.at + 2.5) return;
+      const b = T.buckled();
+      if (b?.side === l[0].side && this.battle.t < T.at + 9) {
+        const [X, Z] = T.place(b.at);
+        this.yaw = atan2(this.x - X, this.z - Z);
+      } else if (this.battle.t < T.at + 5) return;
+      this.waits = false;
+      this.from = 99;
+    }
     let least = 1e9,
       fx = 0,
       fz = 0;
@@ -248,6 +261,10 @@ export class Tale {
     const x = m.x - this.x,
       z = m.z - this.z;
     return [-x * sin(this.yaw) - z * cos(this.yaw), x * cos(this.yaw) - z * sin(this.yaw)];
+  }
+  // A place on the front, so far to the right of the middle.
+  place(right) {
+    return [this.x + cos(this.yaw) * right, this.z - sin(this.yaw) * right];
   }
   // Where the two stand against each other now, for every five metres of the front: [how far to the right, how far forward it is].
   front() {

@@ -50,6 +50,7 @@ export class Pieces {
       K,
       kind,
       look,
+      of: look.p, // whose it was
       x: at[0],
       y: at[1],
       z: at[2],
@@ -75,7 +76,7 @@ export class Pieces {
   update(dt, up, stops, people) {
     for (const o of this.list) {
       o.t += dt;
-      if (o.still > 0.4) continue;
+      if (o.held || o.still > 0.4) continue;
       const { v, w, K } = o,
         n = max(1, Math.ceil((hypot(...v) * dt) / 0.12)),
         h = dt / n;
@@ -175,6 +176,17 @@ export class Pieces {
     const i = this.list.indexOf(o);
     if (i >= 0) this.list.splice(i, 1);
     return i >= 0;
+  }
+  // Somebody carries it: it goes where they hold it, at: [x, y, z], turned q, until it is let go (with a push, v) or taken off the list.
+  hold(o, at, q) {
+    o.held = true;
+    [o.x, o.y, o.z] = at;
+    if (q) o.q = q;
+  }
+  letGo(o, v = [0, 0, 0]) {
+    o.held = false;
+    o.still = 0;
+    o.v = v.slice();
   }
   // Puts them among those the crowd draws.
   show(add, eye, far = 70) {

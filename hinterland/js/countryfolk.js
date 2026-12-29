@@ -48,7 +48,7 @@ export class Countryfolk {
       leaves: (p, place, why) => {
         const id = mind(p);
         if (!id || !this.trade || !this.told(world)) return;
-        this.trade.residents.leaves({ from: this.node(world, place), why, coin: this.trade.purses.take(this.node(world, place), 1 + 4 * hash(p.id, 3, 2401)), folk: [{ name: p.name, sex: hash(p.id, 1, 2401) < 0.5 ? 'f' : 'm', age: world.age(p), kind: p.kind, bold: p.bold, mind: id }] }); // prettier-ignore
+        this.trade.residents.leaves({ from: this.node(world, place), why, coin: this.trade.purses.take(this.node(world, place), 1 + 4 * hash(p.id, 3, 2401)), folk: [{ name: p.name, sex: +(hash(p.id, 1, 2401) < 0.5), age: world.age(p), kind: p.kind, bold: p.bold, mind: id }] }); // prettier-ignore
       },
       comes: place => {
         const m = this.told(world) && this.trade?.residents.comes(this.node(world, place), { most: 1, fits: m => m.why !== 'to learn' && (this.trade.day - m.folk[0].born) / 96 > 15 }); // prettier-ignore

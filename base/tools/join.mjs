@@ -37,11 +37,11 @@ export function join(out, names) {
     execFileSync(
       'npx',
       [
-        '--yes', ESBUILD, path.join(src, 'js/main.js'), '--bundle', '--splitting', '--format=esm', '--charset=utf8', '--log-level=error',
+        '--yes', ESBUILD, path.join(src, 'js/main.js'), '--bundle', '--splitting', '--format=esm', '--charset=utf8', '--log-level=warning',
         ...names.map(n => `--alias:${n}=${path.join(src, n)}`),
         `--outdir=${made}`, '--entry-names=[name]', '--chunk-names=part-[name]-[hash]', `--metafile=${meta}`,
       ],
-      { cwd: from, stdio: ['ignore', 'ignore', 'pipe'] },
+      { cwd: from, stdio: ['ignore', 'ignore', 'inherit'] },
     ); // prettier-ignore
     for (const e of scripts) {
       if (beside.has(e)) continue;
@@ -75,13 +75,7 @@ export function join(out, names) {
     );
     return true;
   } catch (e) {
-    console.error(
-      `The files were not joined: ${String(e.stderr ?? e.message)
-        .trim()
-        .split('\n')
-        .slice(0, 4)
-        .join(' ')}`,
-    );
+    console.error(`The files were not joined: ${String(e.message).trim().split('\n').slice(0, 4).join(' ')}`);
     return false;
   } finally {
     fs.rmSync(from, { recursive: true, force: true });

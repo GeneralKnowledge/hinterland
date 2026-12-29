@@ -280,6 +280,23 @@ export const ACTS = {
     { t: 0.7, hips: [-0.03, 0.93, 0.08], up: AT, bend: [6, 0, 0], head: [6, 0, 0], footL: [-0.1, 0, 0.1], footR: [0.14, 0, -0.04], handL: 'free', handR: 'free' },
     { t: 1.05, hips: [0, 0.95, 0.04], up: AT, bend: [3, 0, 0], head: [4, 0, 0] },
   ] },
+  // the sole of a boot in somebody's chest, at arm's length: Two Swords
+  boots: { in: 0.12, out: 0.3, hits: 0.4, keys: [
+    { t: 0.1, hips: [-0.05, 0.93, 0], up: [-0.02, 1, 0.02], bend: [8, 0, 0], head: [2, 0, 0], footL: [-0.1, 0, 0.12], footR: [0.12, 0, -0.14], handL: 'free', handR: 'free' },
+    { t: 0.24, hips: [-0.08, 0.93, 0.12], up: [-0.04, 1, -0.06], bend: [14, 0, -4], head: [4, 0, 0], footL: [-0.1, 0, 0.14], footR: [0.1, 0.62, 0.34], handL: [-0.4, 1.14, 0.3], handR: 'free' },
+    { t: 0.4, hips: [-0.07, 0.94, 0.24], up: [-0.04, 0.98, -0.2], bend: [8, 0, 8], head: [10, 0, 0], footL: [-0.1, 0, 0.14], footR: [0.05, 0.98, 0.94], handL: [-0.52, 1.1, 0.12], handR: 'free' },
+    { t: 0.5, hips: [-0.06, 0.94, 0.28], up: [-0.04, 0.98, -0.18], bend: [8, 0, 8], head: [10, 0, 0], footR: [0.05, 0.95, 0.98] },
+    { t: 0.8, hips: [0, 0.91, 0.36], up: [0, 0.99, 0.08], bend: [6, 0, 0], head: [2, 0, 0], footL: [-0.1, 0, 0.14], footR: [0.13, 0, 0.6], handL: 'free' },
+    { t: 1.15, hips: [0, 0.95, 0.3], up: AT, bend: [3, 0, 0], head: [2, 0, 0], footL: [-0.11, 0, 0.3] },
+  ] },
+  // their blade round the other's, and up and away with it: Two Swords
+  wrests: { only: 'up', in: 0.06, out: 0.3, hits: 0.08, keys: [
+    { t: 0.04, bend: [4, 0, 12], head: [0, 0, -6], handR: [0.12, 1.28, 0.5] },
+    { t: 0.14, bend: [8, 0, 2], head: [0, 0, 0], handR: [-0.06, 1.1, 0.52] },
+    { t: 0.24, bend: [2, 0, -10], head: [0, 0, 6], handR: [0.16, 1.02, 0.54] },
+    { t: 0.38, bend: [-4, 0, -20], head: [0, 0, 14], handR: [0.46, 1.36, 0.36] },
+    { t: 0.62, bend: [2, 0, -6], head: [0, 0, 4], handR: [0.4, 1.2, 0.34] },
+  ] },
   // the heel, from above
   stamps: { in: 0.15, out: 0.3, hits: 0.5, keys: [
     { t: 0.08, hips: [-0.04, 0.93, 0], up: [0, 1, 0.03], bend: [8, 0, 0], head: [24, 0, 0], footL: [-0.1, 0, 0], footR: [0.12, 0, 0.02], handL: 'free', handR: 'free' },

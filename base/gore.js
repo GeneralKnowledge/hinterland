@@ -1,14 +1,16 @@
-// What blades do to a body, as one sees it: gashes and stabs where they were struck, a shoulder split down into the chest so that the arm hangs away with it, a
-// skull that has come apart, a belly that no longer holds what is in it; and blood, which gathers on whoever is bleeding, on what struck them and on
+// What blades do to a body, as one sees it: gashes and stabs where they were struck, limbs, necks, shoulders and skulls cut part of the way through (partway.js),
+// a belly that no longer holds what is in it; and blood, which gathers on whoever is bleeding, on what struck them and on
 // whoever stands near, runs down, drips, dries and goes brown, and comes off in rain or when they wash.
-//   const g = gore.of(p)      what is on somebody: { on: how much on each part (ON), cuts, split, skull, guts, wet }
+//   const g = gore.of(p)      what is on somebody: { on: how much on each part (ON), cuts, open, guts, wet }
 //   gore.met(...)             after a blow; brawl.js says so.      gore.update(dt, list, ...)    every frame, from people.js
-// The numbers for the graphics card are in one row of a texture for a person (write); glsl-gore.js draws with them, and cleft() here is the body that can come apart.
+// The numbers for the graphics card are in one row of a texture for a person (write); glsl-gore.js draws with them, and body() here is the one that can come apart.
 import * as THREE from './vendor/three.module.min.js';
 import { WEAR } from './crowd.js';
 import { PART } from './moves.js';
+import { LIMB, MOST, TEXELS, PARTLY, adds, cross, opening, through, writes } from './partway.js';
+export { hangs } from './partway.js';
 
-const { min, max, exp, hypot, sin, cos, abs, sqrt } = Math,
+const { min, max, exp, hypot, sin, cos, abs } = Math,
   chance = () => Math.random(),
   between = (a, b) => a + (b - a) * Math.random(),
   clamp = (x, a, b) => max(a, min(b, x)),
@@ -23,13 +25,9 @@ const N = 14,
   DRIES = 240, // seconds until what is on somebody no longer shines
   HOURS = 40, // hours until two thirds of it have worn off, if nobody washes
   KIND = { slash: 1, stab: 2, stump: 3, bound: 4 };
-export const WIDE = 6 + CUTS * 3; // texels to a row
-// Where the shoulder is cut: down beside the neck, a little inwards. How far out that is at a height, at rest.
-export const seam = y => 0.075 + 0.07 * (y - 1.1);
-const SKULL = 0.012,
-  NECK = 1.545;
+export const WIDE = 6 + CUTS * 3 + MOST * TEXELS; // texels to a row
 
-const zero = () => ({ on: new Float32Array(N), cuts: [], split: null, skull: null, guts: 0, wet: 0, any: false, seed: Math.random() }); // prettier-ignore
+const zero = () => ({ on: new Float32Array(N), cuts: [], open: [], guts: 0, wet: 0, any: false, seed: Math.random() }); // prettier-ignore
 const ALL = new WeakMap(), // by who they are, wherever they are
   ME = {}; // whoever is playing
 export class Gore {
@@ -114,29 +112,42 @@ export class Gore {
     return g;
   }
   // A blow has met somebody. at, way: the place and the way it went, as they are at rest (Crowd.fix), or null if nobody can see them; n: what harm it did;
-  // blunt; off: what it took off; deep: 'shoulder', 'skull' or 'belly' if it opened that (opens below).
-  struck(p, hit, { at, way, n, blunt, off, deep }) {
+  // blunt; off: what it took off; deep: what of them that opened, if it did (opens in partway.js); lie: which way the edge lay, at rest.
+  struck(p, hit, { at, way, n, blunt, off, deep, lie }) {
     const g = this.of(p),
       side = hit.side > 0 ? 'R' : 'L',
       k = clamp(n * 1.6, 0.03, 0.6);
     if (off) {
       this.stump(p, off);
+      // what was half through there before is gone now
+      g.open = g.open.filter(c => !(off.what === 'head' ? /neck|skull/ : off.what === 'arm' ? /arm|hand/ : /leg/).test(c.group) || (c.side && c.side !== (off.side || 1))); // prettier-ignore
       this.#runs(g, off.what === 'head' ? 'head' : off.what + (off.side > 0 ? 'R' : 'L'), 0.8);
     } else if (at && !blunt && n > 0.02) {
       const edge = hit.edge;
-      if (deep !== 'shoulder' && deep !== 'skull')
+      if (!deep || deep === 'belly')
         this.cut(p, { at, way, kind: edge ? 'slash' : 'stab', long: edge ? clamp(0.05 + n * 0.55, 0.05, 0.19) * (deep ? 1.25 : 1) * between(0.8, 1.2) : 0.05, wide: edge ? clamp(0.004 + n * 0.045, 0.004, 0.019) * (deep ? 1.5 : 1) : clamp(0.007 + 0.025 * n, 0.007, 0.018) }); // prettier-ignore
     }
     if (blunt && hit.part !== 'head') return g;
-    if (deep === 'shoulder' && !g.split) g.split = { side: at[0] < 0 ? -1 : 1, to: between(0.36, 0.62), now: 0, v: 0, low: between(1.08, 1.22), t: 0 }; // prettier-ignore
-    if (deep === 'skull' && !g.skull) g.skull = { to: between(0.13, 0.24), now: 0, t: 0 };
     if (deep === 'belly') g.guts = max(g.guts, 0.001);
-    const part = { neck: 'chest', leg: 'thigh' + side, arm: 'arm' + side }[hit.part] ?? hit.part;
-    this.#runs(g, part, k * (deep ? 2.2 : 1));
+    else if (deep && at) this.parts(p, deep, { at, way, lie, side: hit.side, far: hit.far });
+    const part =
+      { neck: 'chest', leg: 'thigh' + side, arm: (deep === 'hand' ? 'fore' : 'arm') + side }[hit.part] ??
+      hit.part;
+    this.#runs(g, part, k * (deep ? 1.5 : 1));
     if (deep === 'shoulder') this.#runs(g, 'arm' + side, 0.7);
     g.wet = 1;
     g.any = true;
     return g;
+  }
+  // Somebody is cut part of the way through. group: of partway.js; far: 0 to 1 of what would have gone right through.
+  parts(p, group, { at, way, lie, side, far }) {
+    const g = this.of(p),
+      c = adds(g.open, through(group, { at, way, lie, side, far: far === undefined ? undefined : clamp(0.25 + ((far - PARTLY) / (1 - PARTLY)) * 0.65, 0.25, 0.9) })); // prettier-ignore
+    if (!c) return null;
+    // from further off, and for whoever cannot be drawn open, there is a gash
+    this.cut(p, { at, way: lie ?? way, long: { hand: 0.04, arm: 0.07, neck: 0.08 }[group] ?? 0.12, wide: 0.012 }).of = c; // prettier-ignore
+    g.any = true;
+    return c;
   }
   // On a part, and less of it on what is below.
   #runs(g, part, k) {
@@ -249,17 +260,10 @@ export class Gore {
         g.wet = max(g.wet, 0.8 * exp(-c.t / 40));
       }
     }
-    const s = g.split;
-    if (s) {
-      // it opens under its own weight, goes a little too far and comes back
-      s.t += dt;
-      const h = min(0.03, dt);
-      s.v += ((s.to - s.now) * 130 - s.v * 11) * h;
-      s.now = max(0, s.now + s.v * h);
-    }
-    if (g.skull) g.skull.now += (g.skull.to - g.skull.now) * min(1, dt * 9);
+    // it opens under its own weight, goes a little too far and comes back
+    if (g.open.length) opening(g.open, dt);
     if (g.guts) g.guts = min(1, g.guts + dt * (o.down ? 0.25 : 0.12) * (1.02 - g.guts));
-    g.any = any > 0.015 || g.cuts.length > 0 || !!s || !!g.skull;
+    g.any = any > 0.015 || g.cuts.length > 0 || g.open.length > 0;
   }
   // What falls off them: off the point of what they hold, and out of what is open.
   #drips(o, g, dt, at) {
@@ -278,8 +282,16 @@ export class Gore {
     for (const c of g.cuts)
       if (c.t < 45 && chance() < dt * 5 * c.flows * exp(-c.t / 18) * (o.dead ? 0.3 : 1))
         drop(carrier(c), [c.at[0], c.at[1] - 0.02, c.at[2]]);
-    if (g.split && g.split.t < 40 && chance() < dt * 22 * exp(-g.split.t / 9))
-      drop(PART.chest, [(seam(1.2) + 0.03) * g.split.side, between(1.1, 1.3), -0.09], between(0.005, 0.011));
+    for (const c of g.open)
+      if (
+        c.t < 40 &&
+        chance() < dt * 20 * (c.group === 'hand' ? 0.3 : 1) * exp(-c.t / 9) * (o.dead ? 0.4 : 1)
+      )
+        drop(
+          carrier({ at: c.h }),
+          c.h.map((v, i) => v - c.I[i] * between(0, 0.05)),
+          between(0.005, 0.011),
+        );
   }
   // They wash: k of it goes. Without p, whoever is playing.
   washes(p = ME, k = 1) {
@@ -291,7 +303,7 @@ export class Gore {
   // Bound up or healed over: no wound is to be seen any more.
   closes(p = ME) {
     const g = this.all.get(p);
-    if (g) ((g.cuts = g.cuts.filter(c => c.kind === 'stump')), (g.guts = 0));
+    if (g) ((g.cuts = g.cuts.filter(c => c.kind === 'stump')), (g.open = []), (g.guts = 0));
   }
   // What somebody has had for longer, as wounds.js keeps it (list): open where nobody has seen to it yet, and under a strip of linen, that lets some of it through,
   // where somebody has. Asked every frame, and only done when something is different.
@@ -314,8 +326,8 @@ export class Gore {
           y = end?.at[1] ?? mine[0]?.at[1] ?? { arm: 1.02 + 0.26 * g.seed, leg: 0.3 + 0.35 * g.seed, bel: 1.06, bac: 1.26, hea: 1.71 }[w.key.slice(0, 3)]; // prettier-ignore
         g.cuts = g.cuts.filter(c => !mine.includes(c));
         if (w.key === 'belly') g.guts = 0;
-        if (limb || w.key === 'back') g.split = null;
-        if (w.key === 'head') g.skull = null;
+        // sewn, or bound tight: it is where it was
+        g.open = g.open.filter(c => (c.group === 'shoulder' ? !(limb && w.key[0] === 'a' && c.side === side) && w.key !== 'back' : region(c.h) !== w.key)); // prettier-ignore
         g.cuts.push({ kind: 'bound', what: end && (end.what ?? w.key), side, at: [limb ? (w.key[0] === 'a' ? 0.224 : 0.09) * side : 0, w.key === 'head' ? 1.71 : y, 0], long: 0.2, wide: limb ? (end ? 0.1 : 0.062) : w.key === 'head' ? 0.026 : 0.085, I: mine[0]?.I && !end ? mine[0].I : [0, 0, 1], N: [0, 1, 0], ran: min(1, 0.25 + 0.5 * w.deep + 0.5 * w.fest), t: 999, flows: 0 }); // prettier-ignore
         while (g.cuts.length > CUTS) g.cuts.shift();
       } else if (fresh && !mine.length && w.how !== 'blunt') {
@@ -331,14 +343,32 @@ export class Gore {
     return g?.any ? { on: [...g.on].map(v => +v.toFixed(2)) } : undefined;
   }
 }
-// Whether a blow opens somebody up, and where. at: the place on them at rest; way: which way it went there; weight: what was behind it; as for severs in wounds.js.
+// Whether a blow opens somebody up, and where: 'shoulder', 'skull', 'belly', 'arm', 'leg', 'neck', 'hand' or null. at: the place on them at rest; way: which way it
+// went there; weight: what was behind it. hit.far: how much of what it takes to go right through that limb it had (severs in wounds.js).
 export function opens(hit, at, way, weight, wear = 0) {
-  if (!at || !hit.edge || weight * (0.4 + 0.7 * (hit.square ?? 1)) < 0.55) return null;
-  const down = -way[1];
-  if (hit.part === 'head' && at[1] > 1.62 && down > 0.7 && weight > 0.8 && !(wear & WEAR.helmet))
+  if (!at || !hit.edge) return null;
+  const down = -way[1],
+    iron = wear & WEAR.plates;
+  // between two fingers: only somebody who parries with their hand gets that
+  if (hit.part === 'arm' && at[1] < 0.93 && !iron && weight > 0.5 && chance() < 0.4) return 'hand';
+  if ((hit.far ?? 0) > PARTLY && LIMB[hit.part]) return hit.part;
+  if (weight * (0.4 + 0.7 * (hit.square ?? 1)) < 0.55) return null;
+  if (
+    hit.part === 'head' &&
+    at[1] > 1.6 &&
+    weight > 1 &&
+    !(wear & WEAR.helmet) &&
+    (down > 0.55 || at[1] > 1.68)
+  )
     return 'skull';
-  if (wear & WEAR.plates) return null;
-  if (down > 0.5 && at[1] > 1.32 && abs(at[0]) > 0.03 && abs(at[0]) < 0.26 && /neck|chest|arm/.test(hit.part))
+  if (iron) return null;
+  if (
+    down > 0.45 &&
+    at[1] > 1.32 &&
+    abs(at[0]) > 0.03 &&
+    abs(at[0]) < 0.26 &&
+    /neck|chest|arm/.test(hit.part)
+  )
     return 'shoulder';
   if ((hit.part === 'belly' || (hit.part === 'chest' && at[1] < 1.2)) && abs(down) < 0.85 && at[2] < 0.06)
     return 'belly';
@@ -346,7 +376,6 @@ export function opens(hit, at, way, weight, wear = 0) {
 }
 // Which of the parts of wounds.js a place is on.
 const region = ([x, y]) => abs(x) > 0.185 && y > 0.75 && y < 1.5 ? (x < 0 ? 'armL' : 'armR') : y < 0.93 ? (x < 0 ? 'legL' : 'legR') : y > 1.5 ? 'head' : y > 1.15 ? 'back' : 'belly'; // prettier-ignore
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // Which way is in, from a place on the skin of somebody at rest.
 function inward([x, y, z]) {
   const m = abs(x) > 0.19 && y > 0.75 ? 0.224 * Math.sign(x) : y < 0.93 ? 0.09 * Math.sign(x) : 0;
@@ -369,8 +398,8 @@ export function skin([x, y, z], way = [0, 0, -1]) {
 }
 const carrier = ({ at: [x, y] }) => abs(x) > 0.19 && y > 0.75 ? (y > 1.13 ? PART.armL : PART.foreL) + (x > 0) : y < 0.93 ? (y > 0.47 ? PART.thighL : PART.shinL) + (x > 0) : y > 1.52 ? PART.head : y > 1.15 ? PART.chest : PART.hips; // prettier-ignore
 
-// One row for the graphics card. o: where it begins; g: from gore.of, or undefined. Returns whether there is anything to see.
-export function write(d, o, g) {
+// One row for the graphics card. o: where it begins; g: from gore.of, or undefined; pose, at: how they stand. Returns whether there is anything to see.
+export function write(d, o, g, pose, at) {
   if (!g?.any) {
     d[o + 15] = 0;
     return false;
@@ -378,13 +407,7 @@ export function write(d, o, g) {
   d.set(g.on, o);
   d[o + 14] = g.wet;
   d[o + 15] = 1 + g.seed;
-  const s = g.split;
-  d[o + 16] = s ? s.side : 0;
-  d[o + 17] = s ? s.now : 0;
-  d[o + 18] = s ? s.low : 0;
-  d[o + 19] = 0;
-  d[o + 20] = g.skull?.now ?? 0;
-  d[o + 21] = NECK;
+  d[o + 16] = pose ? g.open.length : 0;
   d[o + 22] = g.guts;
   d[o + 23] = g.cuts.length;
   const n = min(CUTS, g.cuts.length);
@@ -393,139 +416,36 @@ export function write(d, o, g) {
       k = o + 24 + i * 12;
     for (let j = 0; j < 3; j++) ((d[k + j] = c.at[j]), (d[k + 4 + j] = c.N[j]), (d[k + 8 + j] = c.I[j]));
     d[k + 3] = c.long;
-    d[k + 7] = c.wide;
+    d[k + 7] = c.of && g.open.includes(c.of) ? -c.wide : c.wide;
     d[k + 11] = KIND[c.kind] + 0.98 * c.ran;
   }
+  if (pose && g.open.length) writes(d, o + (6 + CUTS * 3) * 4, g.open, pose, at);
   return true;
 }
-export const apart = g => !!(g?.any && (g.split || g.skull || g.guts > 0.01));
+// How many pieces they are in: 0 for whoever is whole.
+export const apart = g => (g?.any && (g.open.length || g.guts > 0.01) ? 1 + g.open.length : 0);
 
 // ---- the body that comes apart
-// g: the finest shape of crowd.js, cut along the seams beforehand, so that nothing has to be stretched or left out when somebody is. aFlap says of every point
-// what it goes with: 1, 2 the right and the left shoulder, 3, 4 the two halves of the head, 5 what hangs out of a belly; what is inside is there too, as stuff FLESH.
+// g: the finest shape of crowd.js, with every triangle facing out of them, so that the card can tell when one looks into somebody; and what hangs out of a
+// belly, as stuff FLESH.
 export const FLESH = 19;
-export function cleft(src) {
+export function body(src) {
   const names = ['position', 'normal', 'aSkin', 'aTwo'],
     size = { position: 3, normal: 3, aSkin: 4, aTwo: 3 },
     A = names.map(k => src.getAttribute(k).array),
-    V = [], // [flap, ...values]
-    out = { idx: [] },
-    index = src.index.array,
-    rims = [new Map(), new Map(), new Map()], // for each cut: how far forward and back the skin goes, by height
-    known = new Map();
-  const of = i => {
-    let v = known.get(i);
-    if (!v)
-      known.set(i, (v = names.map((k, j) => Array.from(A[j].subarray(i * size[k], (i + 1) * size[k])))));
-    return v;
-  };
-  const mix = (a, b, t) => a.map((l, j) => (j < 2 || j === 2 ? l.map((v, i) => (j === 2 && i < 2 ? v : v + (b[j][i] - v) * t)) : two(l, b[j], t))); // prettier-ignore
-  const put = (v, flap) => {
-    V.push([flap, v]);
-    return V.length - 1;
-  };
-  const trunk = b => b < 0.5 || b === 9 || b === 21 || b === 22 || b === 31 || b === 32 || (b > 49.5 && b < 60) || (b > 66 && b < 80), // prettier-ignore
-    skull = b => b === 9 || (b >= 40 && b < 45) || b >= 80 || (b >= 54 && b <= 57);
-  const f = [
-    v => v[0][0] - seam(v[0][1]),
-    v => -v[0][0] - seam(v[0][1]),
-    v => v[0][0] - SKULL - 0.006 * sin(v[0][1] * 90),
-  ];
-  const marks = [src.userData.poor, src.userData.plain];
-  const ends = [];
-  // a polygon on one side of a cut
-  const clip = (poly, F, sign) => {
-    const o = [],
-      n = poly.length;
-    for (let i = 0; i < n; i++) {
-      const a = poly[i],
-        b = poly[(i + 1) % n],
-        x = F(a) * sign,
-        y = F(b) * sign;
-      if (x >= 0) o.push(a);
-      if (x >= 0 !== y >= 0) o.push(mix(a, b, x / (x - y)));
-    }
-    return o;
-  };
+    index = Array.from(src.index.array),
+    m0 = A[0].length / 3,
+    V = [],
+    inside = [],
+    [P, M] = A;
   for (let t = 0; t < index.length; t += 3) {
-    if (marks.includes(t)) ends[marks.indexOf(t)] = out.idx.length;
-    const tri = [of(index[t]), of(index[t + 1]), of(index[t + 2])],
-      b = tri[0][2][0],
-      ys = tri.map(v => v[0][1]),
-      top = max(...ys);
-    let parts = [[tri, 0]];
-    const arm = (b > 4.5 && b < 8.5) || (b > 44.5 && b < 48.5);
-    if (arm) parts = [[tri, tri[0][0][0] > 0 ? 1 : 2]];
-    else if (skull(b) && min(...ys) > 1.52)
-      parts = [[clip(tri, f[2], 1), 3], [clip(tri, f[2], -1), 4]]; // prettier-ignore
-    else if (trunk(b) && top > 1.03 && !(b === 9 && top > 1.52)) {
-      const mid = clip(clip(tri, f[0], -1), f[1], -1);
-      parts = [[clip(tri, f[0], 1), 1], [clip(tri, f[1], 1), 2], [mid, 0]]; // prettier-ignore
-    }
-    for (const [poly, flap] of parts) {
-      if (poly.length < 3) continue;
-      const at = poly.map(v => put(v, flap));
-      for (let i = 1; i < at.length - 1; i++) out.idx.push(at[0], at[i], at[i + 1]);
-      // the rim of the skin itself, for what is inside
-      if (flap && !arm && (b === 0 || (b === 9 && flap > 2)))
-        for (const v of poly) {
-          const k = flap > 2 ? 2 : flap - 1;
-          if (abs(f[k](v)) > 1e-5) continue;
-          const y = Math.round(v[0][1] / (k === 2 ? 0.02 : 0.05)),
-            r = rims[k].get(y) ?? [9, -9];
-          rims[k].set(y, [min(r[0], v[0][2]), max(r[1], v[0][2])]);
-        }
-    }
+    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3],
+      f = cross([P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]); // prettier-ignore
+    let d = 0;
+    for (let j = 0; j < 3; j++) d += f[j] * (M[a + j] + M[b + j] + M[c + j]);
+    if (d < 0) [index[t + 1], index[t + 2]] = [index[t + 2], index[t + 1]];
   }
-  const inside = [];
-  const face = (k, flap, step, y0, X, two) => {
-    const rows = [...rims[k]].filter(([y]) => y * step >= y0 - 1e-6).sort((a, b) => a[0] - b[0]),
-      n = 8,
-      side = flap === 1 || flap === 3 ? -1 : 1, // which way it looks: out of the wound
-      s = k === 1 ? -1 : 1;
-    const first = V.length;
-    for (const [q, [a, b]] of rows)
-      for (let i = 0; i <= n; i++) {
-        const y = q * step,
-          z = a + ((b - a) * i) / n,
-          x = X(y),
-          bulge = 0.006 * sin(i * 2.1 + q * 1.7) * sin((i / n) * 3.14);
-        put([[x + bulge * side, y, z * 0.97], [side, 0, 0].map((v, j) => (j ? 0 : v * (flap < 3 ? (flap === 2 ? -1 : 1) : 1))), [0, FLESH, (i / n) * 2 - 1, y], two(y)], flap ? flap : 0); // prettier-ignore
-      }
-    void s;
-    for (let j = 0; j < rows.length - 1; j++)
-      for (let i = 0; i < n; i++) {
-        const a = first + j * (n + 1) + i,
-          c = a + n + 1;
-        inside.push(a, a + 1, c, a + 1, c + 1, c);
-      }
-  };
-  const chest = y =>
-    y > 1.36 ? [PART.chest, PART.chest, 0] : [PART.hips, PART.chest, smooth(0.98, 1.32, y)];
-  // a face on each side of each cut. Those that stay with the body have flap 0, and are only there when it is open: aSkin.x says for which
-  for (const k of [0, 1]) {
-    const X = y => (k ? -1 : 1) * seam(y);
-    face(k, k + 1, 0.05, 1.05, X, chest);
-    const m = V.length;
-    face(k, 0, 0.05, 1.05, X, chest);
-    for (let i = m; i < V.length; i++) V[i][1][2][0] = -1 - k;
-  }
-  face(
-    2,
-    3,
-    0.02,
-    1.53,
-    () => SKULL,
-    () => [PART.head, 0, 0],
-  );
-  face(
-    2,
-    4,
-    0.02,
-    1.53,
-    () => SKULL,
-    () => [PART.head, 0, 0],
-  );
+  const put = v => m0 + V.push(v) - 1;
   // What a belly holds: one long gut in loops, from the wound down over the lap.
   {
     const line = [],
@@ -537,7 +457,7 @@ export function cleft(src) {
       line.push([0.02 + sin(a) * wide * (1 + 0.35 * sin(u * 23)) + 0.03 * sin(u * 9), 1.08 - 0.25 * u ** 1.2 + 0.034 * cos(a * 1.37 + 1) + 0.012 * sin(u * 41), -0.125 - 0.05 * sin(min(1, u * 1.6) * 1.57) - 0.022 * cos(a * 0.5) - 0.05 * u]); // prettier-ignore
     }
     const m = 7,
-      first = V.length;
+      first = m0 + V.length;
     line.forEach((p, i) => {
       const q = line[min(n, i + 1)],
         o = line[max(0, i - 1)],
@@ -552,7 +472,7 @@ export function cleft(src) {
       for (let j = 0; j <= m; j++) {
         const a = (j / m) * 6.283,
           e = u.map((v, c) => v * cos(a) + w[c] * sin(a));
-        put([p.map((v, c) => v + e[c] * r), e, [-3, FLESH, j / m, i / n], [PART.hips, PART.chest, smooth(0.98, 1.32, p[1]) * 0.6]], 5); // prettier-ignore
+        put([p.map((v, c) => v + e[c] * r), e, [-3, FLESH, j / m, i / n], [PART.hips, PART.chest, smooth(0.98, 1.32, p[1]) * 0.6]]); // prettier-ignore
       }
     });
     for (let i = 0; i < n; i++)
@@ -562,68 +482,16 @@ export function cleft(src) {
         inside.push(a, a + 1, c, a + 1, c + 1, c);
       }
   }
-  // what is inside goes first, so that it is there however much of the rest is left out
-  const g = new THREE.InstancedBufferGeometry(),
-    n = V.length;
+  // that goes first, so that it is there however much of the rest is left out
+  const g = new THREE.InstancedBufferGeometry();
   names.forEach((k, j) => {
-    const a = new Float32Array(n * size[k]);
-    V.forEach(([, v], i) => a.set(v[j], i * size[k]));
+    const a = new Float32Array((m0 + V.length) * size[k]);
+    a.set(A[j]);
+    V.forEach((v, i) => a.set(v[j], (m0 + i) * size[k]));
     g.setAttribute(k, new THREE.BufferAttribute(a, size[k]));
   });
-  g.setAttribute('aFlap', new THREE.BufferAttribute(new Float32Array(V.map(v => v[0])), 1));
-  g.setIndex([...inside, ...out.idx]);
-  g.userData.poor = (ends[0] ?? out.idx.length) + inside.length;
-  g.userData.plain = (ends[1] ?? out.idx.length) + inside.length;
+  g.setIndex([...inside, ...index]);
+  g.userData.poor = src.userData.poor + inside.length;
+  g.userData.plain = src.userData.plain + inside.length;
   return g;
 }
-// The two parts that carry a point between two others: they are the same two nearly always.
-const two = (a, b, t) => {
-  if (a[0] === b[0] && (a[1] === b[1] || !a[2] || !b[2])) return [a[0], a[2] ? a[1] : b[1], a[2] + (b[2] - a[2]) * t]; // prettier-ignore
-  return t < 0.5 ? a : b;
-};
-
-// ---- the arm that hangs with a split shoulder. Call it after Moves.write(). d, o: the pose; s: { side, now, low }.
-export function hangs(d, o, s) {
-  if (!s || s.now < 1e-3) return;
-  const R = s.side > 0,
-    H = [seam(s.low) * s.side, s.low, 0],
-    a = -s.now * s.side, // outwards
-    f = [0, 0, sin(a / 2), cos(a / 2)],
-    c = o + PART.chest * 8,
-    qc = [d[c], d[c + 1], d[c + 2], d[c + 3]],
-    tc = [d[c + 4], d[c + 5], d[c + 6]],
-    q0 = mul(qc, f),
-    // where the shoulder comes to be, and what hangs from it as at rest
-    S = [0.19 * s.side, 1.4, 0],
-    e = turn(f, S.map((v, i) => v - H[i])).map((v, i) => v + H[i]), // prettier-ignore
-    W = turn(qc, e).map((v, i) => v + tc[i]),
-    way = turn(q0, [0, -1, 0]),
-    upright = smooth(0.2, 0.7, turn(qc, [0, 1, 0])[1]);
-  // down is down: it swings to where its weight takes it, as long as they are upright
-  let q = q0;
-  if (upright > 0) {
-    const to = way.map((v, i) => v + (([0, -1, 0][i] - v) * 0.85) * upright), // prettier-ignore
-      l = hypot(...to) || 1,
-      m = to.map(v => v / l),
-      x = cross(way, m),
-      w = 1 + way[0] * m[0] + way[1] * m[1] + way[2] * m[2],
-      n = sqrt(x[0] ** 2 + x[1] ** 2 + x[2] ** 2 + w * w) || 1;
-    q = mul([x[0] / n, x[1] / n, x[2] / n, w / n], q0);
-  }
-  const p = turn(q, S),
-    t = W.map((v, i) => v - p[i]);
-  for (const i of R ? [PART.armR, PART.foreR, PART.handR, PART.grip] : [PART.armL, PART.foreL, PART.handL])
-    d.set([...q, ...t], o + i * 8);
-}
-const mul = (a, b) => [
-    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-  ],
-  turn = ([x, y, z, w], v) => {
-    const a = 2 * (y * v[2] - z * v[1]),
-      b = 2 * (z * v[0] - x * v[2]),
-      c = 2 * (x * v[1] - y * v[0]);
-    return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
-  };

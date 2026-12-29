@@ -79,7 +79,8 @@ export class Villager {
   // Out of one's own door, looking at the place.
   start() {
     const d = this.g.village.door(this.h);
-    return { x: d.x, z: d.z, yaw: d.yaw, pitch: 0 };
+    const out = d.rough ? 0 : 2.8; // so far that there is room behind one's back to look from
+    return { x: d.x - Math.sin(d.yaw) * out, z: d.z - Math.cos(d.yaw) * out, yaw: d.yaw, pitch: 0 };
   }
   opening() {
     const { L, me, h } = this,
@@ -100,7 +101,7 @@ export class Villager {
     return stakes(L, me)
       .slice(0, n)
       .map(({ text, who }) => {
-        const q = who.find(x => !seen.has(x) && L.home(x) && L.home(x) !== this.h);
+        const q = who.find(x => !seen.has(x) && text.includes(b.get(x).name) && L.home(x) && L.home(x) !== this.h);
         if (!q) return text;
         seen.add(q);
         return `${text} ${this.#where(q)}`;

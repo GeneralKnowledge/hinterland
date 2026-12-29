@@ -161,13 +161,22 @@ export class Life {
       { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]))], quiet: true }, // prettier-ignore
     ]);
   }
-  #as(p, o) {
+  async #as(p, o) {
+    if (this.busy) return;
+    this.busy = true;
     const { g } = this;
+    this.#page(called(g.village.L, p), [{ text: 'A moment, while the others get up.' }]);
+    await new Promise(r => setTimeout(r, 60));
     g.st.life = Villager.begin(g, p);
     const { now } = this;
     g.visit(now.start(), { unseen: true });
-    g.village.lives();
-    g.visit(now.start(), { again: true }); // the houses stand now, so the door can be found
+    // until the houses stand, and it is settled which of them is whose
+    for (const end = Date.now() + 9000; g.village.door(now.h).rough && Date.now() < end;) {
+      g.update(1 / 60);
+      await new Promise(r => setTimeout(r));
+    }
+    g.visit(now.start(), { again: true });
+    this.busy = false;
     this.#page(now.name, [
       ...now.opening().map(text => ({ text })),
       { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },

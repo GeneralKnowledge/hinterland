@@ -56,6 +56,7 @@ export class Said {
     if (id === L.rest.you) return 'you';
     if (id[0] === 'h') {
       if (me && id === L.home(me)) return how === 'by' ? 'we' : 'us';
+      if (L.played && id === L.home(L.played)) return 'your house';
       return b.members(id).length ? `${this.name(me, L.head(id))}’s house` : 'a house that stands empty now';
     }
     if (id[0] === 's') return b.get(id).name;

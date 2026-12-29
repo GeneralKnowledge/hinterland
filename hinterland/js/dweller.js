@@ -2,6 +2,7 @@
 // are the same family's. Nothing is kept here: it comes from village.js for Birchholt and Ashcote, elsewhere from base/world.js.
 import { hash } from 'base/random.js';
 import { sexOf } from 'base/clothes.js';
+import { lived } from 'base/dwelt.js';
 import { colours } from 'base/homes.js';
 
 const { floor, max, min, round } = Math;
@@ -34,6 +35,7 @@ export function dweller(g, h, i, sand) {
     if (home && b.is(home)) {
       const l = b.members(home);
       Object.assign(who, folk(l.map(p => b.get(p)), p => L.age(p.id)), { trade: b.get(home).trade }); // prettier-ignore
+      lived(who, V.past(home));
       if (!l.length) who.heads = 0;
     } else who.heads = 0;
   } else {

@@ -144,7 +144,9 @@ export class Homesteads extends Part {
     let near = null;
     for (const o of sites) {
       const A = this.life.s.at[o.id],
-        gone = o.plots.map(p => !p.hall && A.you?.i !== p.i && !A.homes.some(h => h.i === p.i));
+        gone = o.plots.map(
+          p => !p.hall && A.you?.i !== p.i && !A.empty?.[p.i] && !A.homes.some(h => h.i === p.i),
+        );
       if (o.gone && gone.every((v, i) => v === o.gone[i])) continue;
       if (o.gone && D(o, this.eye) < 900) near = o;
       o.gone = gone;
@@ -180,7 +182,7 @@ export class Homesteads extends Part {
       if (D(o, eye) > SEEN && !shown.has('green ' + o.id)) continue;
       const A = life.s.at[o.id],
         f = season(day);
-      if (!A.homes.length && !A.you) continue;
+      if (!A.homes.length && !A.you && !Object.keys(A.empty ?? {}).length) continue;
       put(
         'green ' + o.id,
         o,
@@ -202,10 +204,17 @@ export class Homesteads extends Part {
           ? { built: 1 }
           : A.you?.i === p.i
             ? { ...A.you, you: true }
-            : A.homes.find(h => h.i === p.i);
-        if (!h) continue;
+            : (A.homes.find(h => h.i === p.i) ??
+              (A.empty?.[p.i] && { ...A.empty[p.i], built: 1, gone: Math.round(7 * life.fell(A, p.i)) / 7 }));
+        if (!h) continue; // prettier-ignore
         const n = h.store ? Object.values(h.store).reduce((a, v) => a + v, 0) : 0,
-          sig = [Math.floor(h.built * 9), h.has?.join('') ?? '', n > 12 ? 2 : +(n > 0), !!h.you].join();
+          sig = [
+            Math.floor(h.built * 9),
+            h.has?.join('') ?? '',
+            n > 12 ? 2 : +(n > 0),
+            !!h.you,
+            h.gone,
+          ].join();
         put(`${o.id}/${p.i}`, p, p.yaw, sig, y => homestead(p, { ...h, day, few: o.estate && !h.you ? 3 : undefined }, (u, v) => g.sample(...turn(p, u, v)) - y, b => this.#left(o, p, h, day, y, b)), 15); // prettier-ignore
       }
       this.#bounds(o, A, day, put, gates);

@@ -3,6 +3,7 @@
 import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
 import { hash } from 'base/random.js';
+import { tells } from 'base/dwelt.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
 import { OMENS } from 'lives/omens.js';
 import { WORDS, good } from 'lives/words.js';
@@ -477,6 +478,18 @@ export class Said {
     };
     return L.marked.marks(me).filter(m => m.strength > 0.3 && (open > 0.35 || near > 0.1 || m.strength > 0.7)).map(say).filter(Boolean).slice(0, most); // prettier-ignore
   }
+  // What they know of the house they live in, and those who lived in it before them.
+  walls(me) {
+    const { L, b } = this,
+      h = b.home(me),
+      p = h && L.past?.(h);
+    return p
+      ? tells(
+          p,
+          b.members(h).some(q => L.age(q) < 14),
+        )
+      : [];
+  }
   // One after the other for somebody who only stands beside them.
   lines(me) {
     const { L, b } = this,
@@ -503,6 +516,7 @@ export class Said {
     if (been) l.push(`I was at the grave of ${this.name(me, been.p)}${b.day === been.last[1] ? ' today' : ''}. ${L.temper(me).open > 0.5 ? 'I tell them what has happened. Then I go home.' : 'It is quiet there.'}`); // prettier-ignore
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
     l.push(...this.heavy(me, 1));
+    l.push(...this.walls(me).slice(0, 1));
     l.push(...bad.slice(0, 1).map(x => `${x.text} ${x.small}`.trim()), ...this.news(me, 3).slice(1).map(x => x.text)); // prettier-ignore
     return l;
   }

@@ -214,6 +214,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
   is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
+- **Houses did not know who had lived in them.** Now each door has an entry in one kind of book (`base/dwelt.js`), on city streets, in the two villages and on farms: who, for how
+  long, why they left, and who was killed, starved or lay ill there. Nobody hurries into a house where that happened, and whoever does pays less for it. Those who live there tell
+  of those before them, the children's heights stay beside the door, one tool of the old trade hangs on the wall. **A farmhouse went away with its family**; it now stands for two
+  years and falls in slowly. Whoever comes in that time mends it, rather than begin with a peg and a string.
 
 ## Thieves (29 December 2026)
 

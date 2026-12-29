@@ -451,6 +451,7 @@ function spot(m, k, city, from) {
       r = play ? 0.9 : ring,
       x = c.x + cos(b) * r,
       z = c.z + sin(b) * r;
+    if (city.quarter.over(x, z)) return city.crowd(h);
     return at(x, z, play ? ['drumming', 'guitar-playing', 'singing'][j] : h(7) < 0.3 ? 'dance-simple' : h(7) < 0.65 ? 'clapping' : 'idle-listening', { yaw: play ? atan2(-cos(b), -sin(b)) : atan2(cos(b), sin(b)) }); // prettier-ignore
   }
   if (w < 0.64) return city.crowd(h);

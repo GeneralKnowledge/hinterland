@@ -45,6 +45,7 @@ export class Quarter {
   begin(seed, day, kept, now) {
     this.start = { seed, day };
     this.growing = null;
+    this.drawing = null;
     this.fabric = null;
     this.kept = kept ?? null;
     this.list = [];
@@ -139,14 +140,24 @@ export class Quarter {
     return !!this.fabric;
   }
   get ready() {
-    return this.grown && ![...this.cells.values()].some(c => c.dirty);
+    return this.grown && !this.drawing && ![...this.cells.values()].some(c => c.dirty);
   }
-  // One square, if any has to be built or built again: the nearest to whoever is there first. True while there is more to do.
+  // A little of one square, if any has to be built or built again: the nearest to whoever is there first. True while there is more to do.
   tend() {
     if (!this.start) return false;
     if (!this.grown) {
       this.growing ??= this.#grow();
       this.growing.next();
+      return true;
+    }
+    if (this.drawing) {
+      // house by house, and never so many at once that a picture has to wait for it
+      const t = performance.now();
+      while (performance.now() - t < 5) {
+        if (!this.drawing.next().done) continue;
+        this.drawing = null;
+        break;
+      }
       return true;
     }
     const { eye, at: CITY } = this.city;
@@ -158,10 +169,11 @@ export class Quarter {
       if (d < least) ((least = d), (key = k));
     }
     if (key === null) return false;
-    this.#draw(key, this.cells.get(key));
+    this.drawing = this.#draw(key, this.cells.get(key));
     return true;
   }
-  #draw(key, cell) {
+  // What stood there before is to be seen until the new is ready.
+  *#draw(key, cell) {
     const { city, site, fabric: f } = this,
       { at: CITY, stage, homes, kind } = city,
       dry = !!kind.sand,
@@ -169,12 +181,7 @@ export class Quarter {
       near = new Mason(0.5),
       fine = new Mason(0.3),
       soil = new Soil((key % 7) / 7 + 0.1, { sand: kind.sand });
-    for (const o of cell.meshes) {
-      stage.take(o);
-      o.object.geometry.dispose();
-    }
-    cell.meshes = [];
-    cell.things = [];
+    const things = [];
     cell.dirty = false;
     // b, built round a place of its own, into what is drawn in one go
     const add = (b, g, x, y, z, yaw = 0) => {
@@ -196,10 +203,11 @@ export class Quarter {
       let R = 0;
       for (const h of b.solids)
         for (const a of [h.lo[0], h.hi[0]]) for (const c of [h.lo[2], h.hi[2]]) R = max(R, hypot(a, c));
-      cell.things.push({ d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y + y, yaw }, solids: b.solids, rooms: [], R, reach: R }); // prettier-ignore
+      things.push({ d: { x: CITY.x + x, z: CITY.z + z, y: CITY.y + y, yaw }, solids: b.solids, rooms: [], R, reach: R }); // prettier-ignore
     };
     for (const h of f.s.houses) {
       if (!mine(h.mid)) continue;
+      yield;
       const b = new Mason(h.look),
         s = new Mason(h.look),
         y = this.level(h),
@@ -262,6 +270,7 @@ export class Quarter {
       add(s, fine, g.x, y, g.z, g.yaw);
       thing(b, g.x, y, g.z, g.yaw);
     }
+    yield;
     const b = new Mason(0.4),
       low = new Mason(0.4);
     rough(b, ((key % 13) + 1) / 14, q => ground(q, low, f, mine, (x, z) => site.y(x, z)), 0.03);
@@ -273,16 +282,25 @@ export class Quarter {
         z = (s.lo[2] + s.hi[2]) / 2;
       thing({ solids: [{ planes: s.planes.map(p => [p[0], p[1], p[2], p[3] - p[0] * x - p[2] * z]), lo: [s.lo[0] - x, s.lo[1], s.lo[2] - z], hi: [s.hi[0] - x, s.hi[1], s.hi[2] - z], mat: s.mat }] }, x, 0, z); // prettier-ignore
     }
-    for (const [m, casts] of [
-      [near, true],
-      [fine, false],
-    ]) {
-      if (!m.p.length) continue;
-      const o = new THREE.Mesh(given(m.geometry()), homes.mat);
+    const made = [];
+    for (const m of [near, fine]) {
+      yield;
+      if (m.p.length) made.push([given(m.geometry()), m === near]);
+    }
+    yield;
+    for (const o of cell.meshes) {
+      stage.take(o);
+      o.object.geometry.dispose();
+    }
+    cell.meshes = [];
+    cell.things = things;
+    cell.fine = null;
+    for (const [m, casts] of made) {
+      const o = new THREE.Mesh(m, homes.mat);
       o.renderOrder = 1;
       cell.meshes.push(stage.put(o, CITY, casts));
       if (casts) continue;
-      const g = o.geometry.boundingSphere;
+      const g = m.boundingSphere;
       cell.fine = [o, CITY.x + g.center.x, CITY.z + g.center.z, g.radius];
     }
     if (soil.p.length) cell.meshes.push(stage.put(soilMesh(soil, stage, homes), CITY, false));
@@ -305,7 +323,6 @@ export class Quarter {
     soil.foot(out, 0, { wide: this.city.kind.sand ? 0.9 : 0.5, full: 0.7, moss: 0.75 });
     for (let i = from; i < soil.p.length; i += 3) soil.p[i + 1] = this.site.y(soil.p[i], soil.p[i + 2]) + 0.065; // prettier-ignore
   }
-  // How far the ground there lies above the street: x, z from the middle of the city.
   // Whether somebody has a house just there.
   over(x, z) {
     return this.fabric.s.houses.some(
@@ -316,6 +333,7 @@ export class Quarter {
         inside(h.out, x, z, -0.25),
     );
   }
+  // How far the ground there lies above the street: x, z from the middle of the city.
   lift(x, z) {
     return this.fabric?.lift(x, z) ?? 0;
   }

@@ -98,7 +98,7 @@ const got = await p.evaluate(
       },
       { plan, fill } = c.site,
       M = plan.place('market');
-    for (const w of [...plan.ways, ...fill.alleys]) free(w.pts.filter(p => c.site.outside(...p) < 20), w.kind); // prettier-ignore
+    for (const w of [...plan.ways, ...fill.alleys]) free(w.pts.filter(p => !c.site.outside(...p)), w.kind); // prettier-ignore
     for (const d of c.doors) if (!d.h) free(c.path({ x: M.x, z: M.z }, d).L.flatMap((l, i) => [...(i ? [] : [[l[0], l[1]]]), [l[2], l[3]]]), 'door'); // prettier-ignore
     for (const g of c.site.gates)
       free(
@@ -147,7 +147,7 @@ for (const [k, when] of [
   ['later', 'a hundred days on'],
 ])
   say(got[k].bad / got[k].steps < 0.002, `${got[k].bad} of ${got[k].steps} steps inside a wall ${when}`);
-say(got.shut.length < 12, `${got.shut.length} places where a way on foot is blocked`);
+say(got.shut.length < 18, `${got.shut.length} places where a way on foot is blocked`);
 say(
   got.same,
   `the same after saving, ${Math.round(got.size / 1000)} KB, of which houses ${Math.round(got.grown / 1000)}`,

@@ -63,7 +63,7 @@ test('every place is what it says it is', () => {
     seen = {};
   for (const [, , f] of fens.slice(0, 12))
     for (const k of KINDS)
-      for (const s of h.near(k, f.x, f.z, 150)) {
+      for (const s of h.near(k, f.x, f.z, k === 'burrow' ? 300 : 150)) {
         seen[k] = (seen[k] ?? 0) + 1;
         const y = M.sample(s.x, s.z),
           w = M.water(s.x, s.z);

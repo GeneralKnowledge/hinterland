@@ -12,6 +12,7 @@
 //   names: [first parts, last parts], jobs: true if people of the towns should see to their own troubles (jobs.js),
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
+//   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
@@ -21,6 +22,7 @@ import { Memory } from './memory.js';
 import { Bands } from './bands.js';
 import { Residents } from './residents.js';
 import { Purses } from './purses.js';
+import { GateFolk } from './gatefolk.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
@@ -94,6 +96,10 @@ export class Trade {
     // the houses of work in the cities (workshops.js), by the city's node
     this.works = set.works
       ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
+      : {};
+    // those who live before the gates of a city, by its node (gatefolk.js)
+    this.gates = set.gatefolk
+      ? Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new GateFolk(this, set.sides[id].seat)]))
       : {};
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
   }
@@ -1368,6 +1374,7 @@ export class Trade {
     }
     for (const n of this.set.nodes) this.#live(n, season);
     this.purses.dawn();
+    for (const id in this.gates) this.gates[id].dawn();
     for (const g of [...s.gangs]) {
       const share = 0.9 * g.men.length;
       g.loot -= share;
@@ -1663,18 +1670,21 @@ export class Trade {
     if (E.since === null || E.folk < 50 || this.r('outside') > 0.02) return;
     const R = this.courts[N.side].will('coin');
     if (!R) return;
+    const boss = this.courts[N.side].regent ?? S.ruler;
     const trouble = E.folk / 600 + 0.5 * S.fear + 0.5 * S.uproar + N.hunger,
       hard = 0.75 * (1 - R.just) + 0.35 * R.bold;
     if (trouble * hard > 0.35 + 0.3 * R.greed) {
       const k = E.folk * (0.6 + 0.35 * this.r('outside'));
-      E.folk -= k;
+      const many = E.folk;
+      this.gates[n.id]?.torn(k / many);
+      E.folk = many - k;
       E.huts *= 0.2;
       E.since = Math.floor(this.day); // whoever still stays begins again
       E.wild = (E.wild ?? 0) + k / 2; // half of them take to the wood
       const near = this.set.nodes.filter(q => q.kind === 'town' && !q.own && !q.lone && this.s.nodes[q.id].side === N.side && this.s.nodes[q.id].folk > 5); // prettier-ignore
       for (const q of near) this.s.nodes[q.id].folk += Math.min(6, k / 2 / near.length); // and the others to the towns
       S.uproar = Math.min(1, S.uproar + 0.15);
-      this.note('torn down', n, { by: N.side, name: R.name, to: n.id, n: Math.round(k), w: 3 });
+      this.note('torn down', n, { by: N.side, name: boss?.name, to: n.id, n: Math.round(k), w: 3 });
     } else if (
       E.folk > 120 &&
       this.day - E.since > 96 &&
@@ -1684,8 +1694,9 @@ export class Trade {
       const k = E.folk * 0.5;
       E.folk -= k;
       E.huts *= 0.5;
+      this.gates[n.id]?.taken(0.5);
       N.folk += k;
-      this.note('joined the city', n, { by: N.side, name: R.name, to: n.id, n: Math.round(k), w: 2 });
+      this.note('joined the city', n, { by: N.side, name: boss?.name, to: n.id, n: Math.round(k), w: 2 });
     }
   }
   // Houses go up where people lie too close, on the ashes first. It takes hands, and timber: a town that fells its own is sooner done.

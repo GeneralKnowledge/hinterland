@@ -231,6 +231,9 @@ export class Arena extends Part {
       g.visit(stand);
       while (!city.built) city.tend(0, true);
       this.throng.settle();
+      const on = this.throng.scaffold();
+      this.at = [on.x, on.z];
+      g.visit({ ...on, y: on.y + 0.3, drop: true });
       return;
     }
     this.#clears();
@@ -411,6 +414,11 @@ export class Arena extends Part {
         `${mine ? (sizes[0] ? 'Your side wins' : 'You win') : 'You are beaten'}. Won ${this.won}, lost ${this.lost}. The menu ends it.`,
         4,
       );
+  }
+  // The boards one looks on from are there to stand on.
+  around(x, z, r) {
+    const e = this.throng?.board;
+    return e && Math.hypot(e.d.x - x, e.d.z - z) < r + 3 ? [e] : [];
   }
   update(dt, { day, playing }) {
     if (!this.on) return;

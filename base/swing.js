@@ -8,6 +8,10 @@
 //   lands   seconds from the first movement until it is there
 //   hard    0 to 1, how much of them they put into it: hard ones are wound up further, come faster and take longer to get back from
 //   both    both hands on it
+//   after   { hand, blade } where the weapon is as it begins, held against something (held() below): there is no winding up then, it goes on from there
+//   butt    true: not the blade but the end of the hilt; `thrust` belongs to it. palm: where their left hand goes meanwhile, if it can reach that
+//   round   1 or -1: they turn once round, to the left or to the right, before it lands
+//   low     0 to 1: down on bent legs for it
 //   from    seconds after the first movement from which nothing about it can be changed any more; made here
 // }
 import { PART, OFF } from './moves.js';
@@ -26,7 +30,8 @@ const SHOULDER = [0.185, 1.42, 0],
   HIP = [0, 0.95, 0],
   ARM = 0.52, // from the shoulder to the fist, nearly straight
   AFTER = 0.17, // seconds it still goes on for
-  BACK = 0.34; // and until they stand as before
+  BACK = 0.34, // and until they stand as before
+  END = 0.13; // from the fist to the end of the hilt
 // asked for when it is needed, because moves.js needs this file too
 let up;
 const upper = () => [
@@ -52,10 +57,10 @@ function plan(s) {
   s.key = key;
   const { hard } = s,
     // down to whatever is low: the back bends, and the knees with it
-    lean = clamp((1.12 - s.at[1]) * 0.62, -0.08, 0.6) + 0.06 + 0.1 * hard,
+    lean = clamp((1.12 - s.at[1]) * (0.62 - 0.3 * (s.low ?? 0)), -0.08, 0.6) + 0.06 + 0.1 * hard,
     across = s.thrust ? -0.55 : cos(s.way),
-    ahead = 0.1 + 0.12 * hard, // their weight goes onto the front foot
-    S = shoulder(s.thrust ? 0.35 : 0, lean, [ahead, sinks(lean)]),
+    ahead = 0.1 + 0.12 * hard + (s.butt ? 0.1 : 0), // their weight goes onto the front foot
+    S = shoulder(s.thrust ? 0.35 : 0, lean, [ahead, sinks(lean, s.low)]),
     v = plus(s.at, S, -1),
     D = hypot(...v),
     u = unit(v);
@@ -74,11 +79,12 @@ function plan(s) {
     arm: (1.05 + 0.4 * hard) * room,
     lag: (1.0 + 0.55 * hard) * room,
     // the part of the blade that bites is some three quarters out; whoever is nearer than that is met nearer the hand
-    r: clamp(D - (s.thrust ? s.long - 0.12 : s.long * 0.72), 0.24, ARM),
-    reach: D - ARM - s.long, // more than 0: too far off
+    r: clamp(D - (s.butt ? END : s.thrust ? s.long - 0.12 : s.long * 0.72), 0.24, s.butt ? ARM - 0.03 : ARM),
+    reach: D - ARM - (s.butt ? END : s.long), // more than 0: too far off
   });
 }
-const sinks = lean => 0.03 + 0.2 * max(0, lean - 0.1);
+const ROOM = 1.55;
+const sinks = (lean, low = 0) => 0.03 + 0.2 * max(0, lean - 0.1) + 0.26 * low;
 // The right shoulder of somebody who has turned (more than 0: to the left), leans forward and has moved their hips [ahead, down].
 function shoulder(turn, lean, [ahead, down]) {
   const y = SHOULDER[1] - HIP[1],
@@ -89,6 +95,20 @@ function shoulder(turn, lean, [ahead, down]) {
 // How they stand t seconds after it began: { hand, tip, blade, edge, turn, lean, w }: where the fist is and which way what it holds and its edge point, how far the
 // trunk has turned and leans, and how much of all that there is, 0 to 1, the rest being whatever they stand in otherwise.
 export function during(s, t) {
+  const q = inside(s, t),
+    a = about(s, t);
+  if (a) for (const k of ['hand', 'blade', 'tip', 'edge', 'side']) q[k] = turned(q[k], a);
+  return q;
+}
+// How far they have yet to turn before they face whoever it is meant for again: most of the way round goes by before the blade comes.
+function about(s, t) {
+  if (!s.round || t <= 0 || t >= s.lands) return 0;
+  const p = t / s.lands;
+  return s.round * 2 * PI * (ease(p) * 0.75 + ease(min(1, p * 1.15)) * 0.25 - (p > 0.5 ? 1 : 0));
+}
+const turned = ([x, y, z], a) => [x * cos(a) + z * sin(a), y, -x * sin(a) + z * cos(a)];
+// The same, for somebody who does not turn round.
+function inside(s, t) {
   const p = plan(s),
     F = fast(s),
     k = t - s.lands,
@@ -102,22 +122,26 @@ export function during(s, t) {
     n = -1 + ease(clamp((k + F) / (F + AFTER), 0, 1)) / e0;
     if (k > AFTER) w = 1 - ease(clamp((k - AFTER) / BACK, 0, 1));
   }
-  const turn = s.thrust ? clamp(0.35 + 0.8 * n, -0.45, 0.45) : -p.across * p.turns * n,
+  let turn = s.thrust ? clamp(0.35 + 0.8 * n, -0.45, 0.45) : -p.across * p.turns * n,
     lean = p.lean * (n < 0 ? 1 + 0.75 * n : 1),
-    go = [p.ahead * (n < 0 ? 1 + 1.4 * n : 1), sinks(lean)],
-    S = shoulder(turn, lean, go),
+    go = [p.ahead * (n < 0 ? 1 + 1.4 * n : 1), sinks(lean, (s.low ?? 0) * (n < 0 ? 1 + 0.4 * n : 1))];
+  const S = shoulder(turn, lean, go),
     { u, d } = p;
   let hand, blade;
   if (s.thrust) {
-    const r = n < 0 ? p.r + (p.r - 0.06) * n : p.r + 0.08 * min(1, n);
+    const r = n < 0 ? p.r + (p.r - (s.butt ? 0.27 : 0.06)) * n : p.r + (s.butt ? 0.02 : 0.08) * min(1, n);
     hand = plus(S, u, r);
     // drawn back beside the ribs
-    if (n < 0) hand = plus(hand, [0.06, -0.24, 0], -n);
+    if (n < 0) hand = plus(hand, s.butt ? [0.12, -0.52, -0.05] : [0.06, -0.24, 0], -n);
     blade = unit(plus(s.at, hand, -1));
     if (n > 0) blade = u;
+    // the point back over the shoulder, the end of the hilt ahead
+    if (s.butt) blade = unit(plus([0.5, 0.6, 0], u, -0.8 - 0.25 * n));
   } else {
     const a = p.arm * n,
-      b = (p.arm + p.lag) * n + 0.05 * (1 - n * n),
+      far = (p.arm + p.lag) * n,
+      // on the left there is no room for the blade behind them: it would lie through their own chest
+      b = (n < 0 && p.across > 0.3 ? ROOM * Math.tanh(far / ROOM) : far) + 0.05 * (1 - n * n),
       r = n < 0 ? p.r + (0.36 - p.r) * n * n : p.r + (0.42 - p.r) * min(1, n * n * 2);
     hand = plus(plus(S, u, r * cos(a)), d, r * sin(a));
     blade = plus(plus([0, 0, 0], u, cos(b)), d, sin(b));
@@ -126,8 +150,35 @@ export function during(s, t) {
       off = hypot(hand[0] - mid[0], hand[2] - mid[2]);
     if (hand[1] < 1.85 && off < 0.3) hand[2] -= (0.3 - off) * min(1, 4 * n * n);
   }
+  if (s.after) {
+    // on from where it was held, over in one go
+    const e = ease(clamp(t / max(0.05, s.lands - F * 0.45), 0, 1));
+    hand = plus(s.after.hand, plus(hand, s.after.hand, -1), e);
+    // round in front of their own face
+    hand[2] -= 0.26 * sin(PI * e);
+    blade = unit(plus(s.after.blade, plus(blade, s.after.blade, -1), e));
+    if (k <= AFTER) w = 1;
+    turn *= e;
+    lean *= e;
+    go = go.map(v => v * e);
+    // no further than the arm is long
+    const from = shoulder(turn, lean, go),
+      v = plus(hand, from, -1);
+    hand = plus(from, v, min(1, (ARM + 0.03) / hypot(...v)));
+  }
   const side = s.thrust ? cross(blade, d) : cross(d, blade);
-  return { hand, blade, tip: plus(hand, blade, s.long), edge: d, side: unit(side), turn, lean, go, n, w };
+  return {
+    hand,
+    blade,
+    tip: plus(hand, blade, s.butt ? -END : s.long),
+    edge: d,
+    side: unit(side),
+    turn,
+    lean,
+    go,
+    n,
+    w,
+  };
 }
 // How fast the tip goes as it lands, metres a second.
 export function speed(s) {
@@ -144,10 +195,15 @@ export function ways(s, n = 12) {
 }
 // Puts it on a body: a a pose of moves.js that already stands somehow, out, o where it is written to. t: seconds since it began. w: how much of it.
 export function strike(moves, a, s, t, out, o, w = 1) {
-  const q = during(s, t),
+  const q = inside(s, t),
     k = q.w * w,
+    a0 = about(s, t),
     UPPER = (up ??= upper());
   if (k < 0.005) return null;
+  // which way round the arm goes is settled once, as it sets out (point() in moves.js)
+  if (!s.keep || t < s.keep.t || t > s.keep.t + 0.25) s.keep = {};
+  s.keep.t = t;
+  const { keep } = s;
   // the feet stay where they are, the hips go with it
   moves.write(a, out, o);
   const feet = [PART.footL, PART.footR].map(i => [0, 1, 2].map(c => moves.at[i * 3 + c]));
@@ -155,6 +211,8 @@ export function strike(moves, a, s, t, out, o, w = 1) {
   a[2] -= q.go[0] * k;
   moves.turn(a, [PART.hips], q.turn * 0.45 * k, 1);
   moves.write(a, out, o);
+  // turning on one foot, the other is off the ground
+  if (a0) feet[s.round > 0 ? 1 : 0][1] += 0.13 * sin(PI * clamp(t / s.lands, 0, 1)) * k;
   feet.forEach((f, i) => stand(moves, a, i, f));
   moves.turn(a, UPPER, q.turn * k, 1);
   moves.turn(a, UPPER, -q.lean * k);
@@ -162,16 +220,36 @@ export function strike(moves, a, s, t, out, o, w = 1) {
   moves.turn(a, [PART.head], -q.turn * 0.85 * k, 1);
   moves.turn(a, [PART.head], q.lean * 0.5 * k);
   const pole = [0.75, -0.75 + max(0, (q.hand[1] - 1.35) * 1.8), 0.45];
-  moves.reach(a, 1, q.hand, pole, out, o, k);
+  moves.reach(a, 1, q.hand, pole, out, o, k, keep);
   // the hand closes on it so that the edge goes first
   const X = cross(plus([0, 0, 0], q.edge, 1), q.blade);
-  moves.point(a, PART.handR, plus(q.edge, q.blade, -dot(q.edge, q.blade)), X, k);
-  if (s.both) moves.reach(a, 0, plus(q.hand, q.blade, -0.26), [-0.75, -0.6, 0.3], out, o, k);
+  moves.point(a, PART.handR, plus(q.edge, q.blade, -dot(q.edge, q.blade)), X, k, keep);
+  if (s.both) moves.reach(a, 0, plus(q.hand, q.blade, -0.26), [-0.75, -0.6, 0.3], out, o, k, keep);
+  else if (s.palm) {
+    // no further than the arm is long
+    moves.write(a, out, o);
+    const j = PART.armL * 3,
+      v = plus(s.palm, [moves.at[j], moves.at[j + 1], moves.at[j + 2]], -1),
+      l = hypot(...v);
+    moves.reach(a, 0, plus(s.palm, v, -max(0, l - ARM) / l), [-0.75, -0.7, 0.2], out, o, k * ease(clamp((q.n + 1) * 1.4, 0, 1)), keep); // prettier-ignore
+  }
   // the other arm balances it
-  else if (!s.keeps)
-    moves.spin(a, [PART.armL, PART.foreL, PART.handL], [0, 0, 1], -0.35 * k * (1 - Math.abs(q.n) * 0.4));
+  else if (!s.keeps) {
+    const arm = [PART.armL, PART.foreL, PART.handL];
+    moves.spin(a, arm, [0, 0, 1], -0.35 * k * (1 - Math.abs(q.n) * 0.4));
+    // and gets out of its way on the left
+    moves.spin(a, arm, [1, 0, 0], -0.9 * clamp(0.05 - q.hand[0], 0, 0.6) * k);
+  }
+  if (a0) {
+    moves.turn(a, ALL, a0, 1);
+    const [x, , z] = turned([a[0], 0, a[2]], a0);
+    a[0] = x;
+    a[2] = z;
+    return { ...during(s, t), w: k };
+  }
   return { ...q, w: k };
 }
+const ALL = Array.from({ length: 15 }, (_, i) => i);
 // ---- turning one away
 // Where something has to be held to stop a blow, in the space of whoever holds it: { at, way, comes }: the place it will come through, how the weapon lies there, and
 // which way it goes. blow: a swing of somebody at from, who faces yaw; o: whoever it is meant for, facing oyaw. early: how far before it gets there it is met, metres.
@@ -206,15 +284,19 @@ export function parries(moves, a, q, { shield, long = 0.93, both }, w, out, o) {
     moves.point(a, PART.foreL, along, face.map(v => -v), w); // prettier-ignore
     return;
   }
-  // square to the blade that comes, the point up, or across to the left when it comes down
-  let B = unit(cross(way, comes));
-  if (B[1] * 1.0 - B[0] * 0.7 < 0) B = B.map(v => -v);
-  const hand = plus(at, B, -min(0.42, long * 0.45));
-  hand[2] = min(hand[2], -0.24);
-  const edge = comes.map(v => -v);
+  const { hand, blade: B } = held(q, long),
+    edge = comes.map(v => -v);
   moves.reach(a, 1, hand, [0.8, -0.7, 0.3], out, o, w);
   moves.point(a, PART.handR, edge.map((v, i) => v - B[i] * dot(edge, B)), cross(edge, B), w); // prettier-ignore
   if (both) moves.reach(a, 0, plus(hand, B, 0.6), [-0.7, -0.7, 0.2], out, o, w);
+}
+// Where hand and blade are then: square to the blade that comes, the point up, or across to the left when it comes down.
+export function held({ at, way, comes }, long = 0.93) {
+  let blade = unit(cross(way, comes));
+  if (blade[1] * 1.0 - blade[0] * 0.7 < 0) blade = blade.map(v => -v);
+  const hand = plus(at, blade, -min(0.42, long * 0.45));
+  hand[2] = min(hand[2], -0.24);
+  return { hand, blade };
 }
 // Bends a leg so that its ankle is at `to` again. side: 0 left, 1 right. After write().
 function stand(moves, a, side, to) {

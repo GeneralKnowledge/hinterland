@@ -201,7 +201,9 @@ export class Moves {
     return a;
   }
   // Points a part somewhere, by weight w: what hangs down at rest goes along down, what lies towards x at rest turns as near to out as it can.
-  point(a, part, down, out, w = 1) {
+  // keep: an object that stays the same while something fades in or out. A part that has to go nearly half round could go either way, and without this it
+  // changes its mind in the middle of it: the hand jumps.
+  point(a, part, down, out, w = 1, keep = null) {
     const l = Math.hypot(...down) || 1,
       Y = down.map(v => -v / l),
       k = out[0] * Y[0] + out[1] * Y[1] + out[2] * Y[2],
@@ -211,13 +213,17 @@ export class Moves {
     const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]],
       q = turned(X, Y, Z),
       p = 3 + part * 4,
-      s = a[p] * q[0] + a[p + 1] * q[1] + a[p + 2] * q[2] + a[p + 3] * q[3] < 0 ? -w : w;
-    for (let c = 0; c < 4; c++) a[p + c] = a[p + c] * (1 - w) + q[c] * s;
+      was = w < 0.999 && keep?.[part],
+      g = was ? 0 : p,
+      by = was || a,
+      s = by[g] * q[0] + by[g + 1] * q[1] + by[g + 2] * q[2] + by[g + 3] * q[3] < 0 ? -1 : 1;
+    if (keep) keep[part] = q.map(v => v * s);
+    for (let c = 0; c < 4; c++) a[p + c] = a[p + c] * (1 - w) + q[c] * s * w;
     return a;
   }
   // An arm bends so that its hand gets to `to`, in the body's own space, or as near as it can. side: 0 left, 1 right; elbow: which way that points.
   // out, o: where the pose is written to, to find the shoulder; it has to be written once more afterwards.
-  reach(a, side, to, elbow, out, o, w = 1) {
+  reach(a, side, to, elbow, out, o, w = 1, keep = null) {
     this.write(a, out, o);
     const { at } = this,
       up = PART.armL + side,
@@ -236,7 +242,7 @@ export class Moves {
       e = elbow.map((q, i) => q - n[i] * k),
       m = Math.hypot(...e) || 1,
       E = n.map((q, i) => q * along + (e[i] / m) * off);
-    this.point(a, up, E, [1, 0, 0], w);
+    this.point(a, up, E, [1, 0, 0], w, keep);
     for (const i of [low, hand])
       this.point(
         a,
@@ -244,6 +250,7 @@ export class Moves {
         n.map((q, c) => q * d - E[c]),
         [1, 0, 0],
         w,
+        keep,
       );
   }
   // Whatever strikes in a recorded blow goes higher, or lower, by turning at the shoulder.

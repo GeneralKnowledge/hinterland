@@ -109,6 +109,7 @@ is never on the map and nothing says where it is.
   `brewing.js`: a different house brews every week or so; in Birchholt and Ashcote that household then has `holds.ale`.
   `thatching.js`: from spring to autumn some roof is always being mended, and what was laid stays brighter for most of a year.
   `children.js`: the older ones lead the oxen, keep the geese or goats, scare crows, mind a small one or fetch wood; the rest play, and in the evening all do.
+- `js/customs/water.js` is who fetches water from the village's well, morning and afternoon: somebody from each house, a child if one can carry it. `js/commons.js` draws the well.
 - `js/customs/meals.js` is when and where a village eats while the year is warm: round a pot before the door, and at noon at the edge of the field, where somebody brings
   the basket. On the farms `js/homesteads/days.js` does it, with milking (`stock.js` says who gives milk and where the stool stands) and feeding the hens. Who is behind the
   door of a farmhouse or hut, and at what: `Days.inside` and `Loners`, seated by `base/athome.js`.
@@ -142,6 +143,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Lines that charge: speed, weight, who stands behind whom, the slope, arrows that really fly; and what is told of it afterwards | `base/charge.js` (`Line`, `Volleys`, `Tale`); the page and the field, `js/lines.js` | `battle.line(men, { form, pace })` |
 | How a side fights | `base/commander.js`: whoever leads tries each order out in small battles by the same rules; the better they are, the more orders and the truer. What went other than hoped stays with them (`learns`) | `decide(who, us, them, hill, tries)` |
 | Many people fighting: the shield wall, who loses heart and runs, who lies there hurt, crawls, or is carried off | `base/battle.js` (the rules, no drawing), `base/battlefield.js` (how it is seen: the nearest 64, 40 on a phone, have bodies and real blows, the others are drawn by a `Throng` and follow the same rules in simpler form) | started by `g.arena.start('uprising')` or `'army'`; anybody else makes a `Battle`, fills it with `add` and `wall`, or calls `uprising`, and hears of it by `onFell`, `onDies` and `onOver` |
+| One man in full plate against many: cuts through several in one swing, boot, headbutt, lifts them by the throat; they hang on to him and look for the gaps | `base/plated.js` (`Plated`, `MOVES`, `alone`): each movement is made from key poses for who stands where, and hits whoever is really in the way; `battlefield.js` puts `base/suit.js` on him | `g.arena.start('plate')` (fifty) or `'plates'` (a hundred) |
+| Staffs, hoes, forks, flails, clubs, rakes and spades as weapons | `base/shed.js` (`SHED`) | `gear` 8 to 14; `js/lines.js` `arms: 'shed'` |
 | The order of one frame, how fast time goes, the hour the sky shows | `frame.js` | calls `jumped()` after changing the hour, `dazzle()` after a doorway |
 | What is being watched | `js/watch.js` | `g.watch.on`; while it is true the traveller is wherever the camera's subject is, unseen, and nothing is saved |
 | Whose life one is living (`st.life`), and choosing it | `js/life.js`; each kind of life in `js/life/` | asks `g.life.now`: null for nobody in particular, else `{ kind, name, home, side }` |

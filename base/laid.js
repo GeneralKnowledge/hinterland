@@ -10,7 +10,7 @@ import { PART, PARTS } from './moves.js';
 import { moved } from './solid.js';
 import { hash } from './random.js';
 import { around, turn, wrap } from './errands.js';
-import { APART, Limp, beside, lifted, pace, stands, way, ways } from './haul.js';
+import { APART, Limp, beside, choose, lifted, pace, stands, way, ways } from './haul.js';
 export { around };
 
 const ROWS = 64,
@@ -214,36 +214,36 @@ class Team {
   get people() {
     return this.laid.people;
   }
-  // Which way they take hold: one of those that what is left of them allows. The same two would do it the same way again.
-  #how(os, how) {
-    const { l } = this,
+  // The ways in which they could take hold, the best first: what is asked for, if what is left of them allows it; then at the end that points the way they are going,
+  // so that nobody is pulled round over themselves; and then at the other, if there is no getting to that one.
+  #hows(os, how) {
+    const { l, to, people } = this,
       { lost } = l.how,
       all = ways(lost),
-      two = os.length > 1 && lifted(lost),
-      q = hash(os[0].id % 65521, l.how.id % 65521, 2431);
-    if (how === 'lifts' && two) return ['lifts'];
-    const f = how && all.find(w => w.by === how.by && (w.side ?? 0) === (how.side ?? 0));
-    if (f && os.length < 2) return [f];
-    if (os.length > 1) {
-      const arms = all.filter(w => w.by === 'arm').map(w => ({ ...w, both: true }));
-      if (two && (how || q < 0.7 || arms.length < 2)) return ['lifts'];
-      if (arms.length > 1) return arms.slice(0, 2);
-    }
-    return all.length ? [all[Math.floor(q * 0.999 * all.length)]] : null;
+      two = os.length > 1,
+      first = people.errands.route(l, to) ?? [[to.x, to.z]],
+      p = first.find(([x, z]) => hypot(x - l.x, z - l.z) > 1.5) ?? first.at(-1),
+      way = { x: p[0], z: p[1] },
+      f = how && all.find(w => w.by === how.by && (w.side ?? 0) === (how.side ?? 0)),
+      list = [way, { x: 2 * l.x - way.x, z: 2 * l.z - way.z }].map(q => choose(l, q, os[0].id, two));
+    if (how === 'lifts' && two && lifted(lost)) list.unshift([{ end: 'feet' }, { end: 'head' }]);
+    else if (f && !two) list.unshift([f]);
+    return list;
   }
   goes(os, how) {
     const { people, l } = this,
-      { errands, land } = people,
-      hold = this.#how(os, how);
-    if (!hold) return false;
-    this.lifts = hold[0] === 'lifts';
-    const as = this.lifts ? [{ end: 'feet' }, { end: 'head' }] : hold;
-    this.as = as;
-    const n = min(os.length, as.length),
-      at = as.slice(0, n).map((h, i) => stands(l, h, os[i].id, os[i].tall)),
-      out = os.slice(0, n).map((o, i) => errands.route(o, at[i])),
+      { errands } = people;
+    let as, n, at, out, then;
+    for (as of this.#hows(os, how)) {
+      n = min(os.length, as.length);
+      at = as.slice(0, n).map((h, i) => stands(l, h, os[i].id, os[i].tall));
+      out = os.slice(0, n).map((o, i) => errands.route(o, at[i]));
       then = out.every(Boolean) && errands.route(at[0], this.to);
+      if (then) break;
+    }
     if (!then) return false;
+    this.lifts = !!as[0].end;
+    this.as = as;
     this.then = then;
     this.who = os.slice(0, n).map((o, i) => {
       const was = errands.trips.get(o.id);
@@ -272,7 +272,7 @@ class Team {
       const { by, side } = o.how;
       o.how = this.lifts ? { by: o.how.end === 'feet' && ways(this.l.how.lost).some(w => w.by === 'legs') ? 'legs' : 'shoulders' } : { by, side }; // prettier-ignore
       this.lifts = false;
-      if (this.c) Object.assign(this.c, { x: o.x, z: o.z });
+      if (this.c) Object.assign(this.c, { x: o.x, z: o.z, yaw: undefined, face: undefined });
       return;
     }
     if (o && this.goes([{ id: o.id, x: o.x, z: o.z, yaw: o.yaw }])) return;
@@ -332,12 +332,57 @@ class Team {
     const [a, b] = this.who;
     return !b || this.lifts ? { x: a.x, z: a.z } : { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
   }
+  // One step along the way, but only as far round as the body can come after them; near a corner or the end, and where there is a wall, the way itself counts.
+  #along(v, dt) {
+    const { c, limp, people } = this,
+      { land, stage } = people;
+    while (c.way.length && hypot(c.way[0][0] - c.x, c.way[0][1] - c.z) < (c.way.length > 1 ? 0.4 : 0.12)) c.way.shift(); // prettier-ignore
+    if (!c.way.length) return true;
+    const [x, z] = c.way[0],
+      d = hypot(x - c.x, z - c.z),
+      want = atan2(c.x - x, c.z - z),
+      ahead = limp.steer(want);
+    let yaw = ahead + wrap(want - ahead) * max(0, 1 - d / 1.5);
+    const X = c.x - sin(yaw) * 0.45,
+      Z = c.z - cos(yaw) * 0.45;
+    if (stage.inWall?.(X, land.up(X, Z), Z)) yaw = want;
+    const far = min(d, v * dt);
+    c.x -= sin(yaw) * far;
+    c.z -= cos(yaw) * far;
+    c.face = yaw;
+    return false;
+  }
+  // Whether others who take somebody away are just ahead on the same way: nobody walks through them. Of two who are each in the other's way, the first goes.
+  #waits(dt) {
+    const { c, people } = this,
+      { teams } = people.errands,
+      [x, z] = c.way[0] ?? [c.x, c.z],
+      l = hypot(x - c.x, z - c.z) || 1,
+      ahead = (a, X, Z, q) => {
+        const dx = q.x - a.x,
+          dz = q.z - a.z,
+          on = dx * X + dz * Z;
+        return on > 0 && on < 2 && abs(dx * Z - dz * X) < 0.9;
+      },
+      stops = teams.some((t, i) => {
+        if (t === this || !t.c || t.leg === 'go') return false;
+        if (![t.l, ...t.who].some(q => ahead(c, (x - c.x) / l, (z - c.z) / l, q))) return false;
+        const [u, v] = t.c.way[0] ?? [t.c.x, t.c.z],
+          m = hypot(u - t.c.x, v - t.c.z) || 1,
+          back = [this.l, ...this.who].some(q => ahead(t.c, (u - t.c.x) / m, (v - t.c.z) / m, q));
+        return !back || i < teams.indexOf(this);
+      });
+    this.stood = stops ? (this.stood ?? 0) + dt : max(0, (this.stood ?? 0) - dt);
+    // and not for ever
+    return stops && this.stood < 15;
+  }
   #moves(dt) {
+    if (this.#waits(dt)) return false;
     const { c, who, lifts, l } = this,
       [t, u] = who,
       // the first metre is slow
       v = pace(t.how, t.id) * min(1, 0.3 + 0.7 * this.t),
-      there = this.people.errands.on(c, v, dt),
+      there = this.#along(v, dt),
       on = way(t.how, t.id) > 0 ? 0 : Math.PI;
     if (lifts) {
       [t.x, t.z] = [c.x, c.z];

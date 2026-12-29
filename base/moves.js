@@ -9,6 +9,7 @@ import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
 import { Player, highstep } from './acting.js';
 import { ACTS } from './acts.js';
+import { SHED } from './shed.js';
 import { MEDLEYS } from './medleys.js';
 import { strike, parries, TAKES } from './swing.js';
 import { Own, Spell, spellOf, piece, has } from './takes.js';
@@ -360,6 +361,7 @@ export class Moves {
   lacks(out, o, { what, side, low }) {
     const s = side > 0 ? 1 : 0;
     if (what === 'head') this.#ends(out, o, PART.head, [PART.head]);
+    else if (what === 'waist') this.#ends(out, o, PART.chest, [PART.chest, PART.head, PART.armL, PART.armR, PART.foreL, PART.foreR, PART.handL, PART.handR, PART.grip]); // prettier-ignore
     else if (what === 'arm') this.#ends(out, o, (low ? PART.foreL : PART.armL) + s, [...(low ? [] : [PART.armL + s]), PART.foreL + s, PART.handL + s, ...(s ? [PART.grip] : [])]); // prettier-ignore
     else if (what === 'leg') this.#ends(out, o, (low ? PART.shinL : PART.thighL) + s, [...(low ? [] : [PART.thighL + s]), PART.shinL + s, PART.footL + s]); // prettier-ignore
   }
@@ -564,7 +566,7 @@ export function habit(p, v, t, uses) {
           ? 'idle-a'
           : g === SWORD || g === MACE
             ? 'idle-sword'
-            : g === TOOL
+            : g === TOOL || g in SHED
               ? 'one-hand-weapon-idle'
               : 'fighting-idle',
       1,
@@ -593,6 +595,7 @@ export const BLOWS = {
   [TOOL]: ['two-handed-overhead-slam', 'two-handed-horizontal-swing'],
   '-1': ['punch-cross', 'melee-hook', 'kick-front'],
 };
+for (const [k, { clips }] of Object.entries(SHED)) BLOWS[k] = clips;
 // ---- what a body does about being hit, on top of whatever it is doing
 const HIGH = [10, 5, 6, 7, 8, 11, 12, 9],
   LEGS = Array(N).fill(0),

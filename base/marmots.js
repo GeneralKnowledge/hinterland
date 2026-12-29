@@ -189,3 +189,4 @@ export class Marmots {
     return who;
   }
 }
+export { COATS };

@@ -14,6 +14,8 @@ const arm = (s, i) => ({ mid: [0.226 * s, 1.0, 0], parts: [PART.foreL + i, PART.
 export const KINDS = {
   board: { mid: [-0.3, 1, 0], parts: [PART.foreL], r: 0.04, rolls: 0.12, long: 0.3 },
   head: { mid: [0, 1.62, 0], parts: [PART.head], r: 0.1, rolls: 0.8, long: 0.03 },
+  // all of somebody from the belt up
+  waist: { mid: [0, 1.3, 0], parts: [PART.chest, PART.head, PART.armL, PART.armR, PART.foreL, PART.foreR, PART.handL, PART.handR], r: 0.15, rolls: 0.1, long: 0.3 }, // prettier-ignore
   weapon: { mid: [0.23, 0.84, -0.35], parts: [PART.grip], r: 0.02, rolls: 0.15, long: 0.45 },
   spear: { mid: [0.25, 1.15, -0.03], parts: [PART.grip], r: 0.02, rolls: 0.3, long: 1 },
   armLlow: arm(-1, 0),
@@ -67,10 +69,17 @@ export class Pieces {
   // The arm, leg or head that a blow has just taken off somebody. o: their entry; hit: from solid.js, with fast, how fast the edge came; l: { what, side, low }.
   // It leaves at a part of that speed, the way the edge was going and a little up out of the wound.
   sever(o, l, hit) {
-    const kind = l.what === 'head' ? 'head' : l.what + (l.side > 0 ? 'R' : 'L') + (l.low ? 'low' : ''),
-      k = (l.what === 'head' ? 0.24 : l.what === 'arm' ? 0.3 : 0.13) * (hit.fast ?? 12) * between(0.7, 1.15),
+    const kind =
+        l.what === 'head' || l.what === 'waist'
+          ? l.what
+          : l.what + (l.side > 0 ? 'R' : 'L') + (l.low ? 'low' : ''),
+      k =
+        (l.what === 'head' ? 0.24 : l.what === 'arm' ? 0.3 : l.what === 'waist' ? 0.1 : 0.13) *
+        (hit.fast ?? 12) *
+        between(0.7, 1.15),
       yaw = o.yaw ?? 0;
-    return this.throw(o, kind, [hit.x, hit.y + (l.what === 'head' ? 0.08 : 0), hit.z], [hit.dx * k, hit.dy * k + between(0.8, 2), hit.dz * k], [0, sin(yaw / 2), 0, cos(yaw / 2)]); // prettier-ignore
+    const at = l.what === 'waist' ? [o.x, (o.y ?? hit.y - 1) + 1.32 * (o.tall ?? 1), o.z] : [hit.x, hit.y + (l.what === 'head' ? 0.08 : 0), hit.z]; // prettier-ignore
+    return this.throw(o, kind, at, [hit.dx * k, hit.dy * k + between(0.8, 2), hit.dz * k], [0, sin(yaw / 2), 0, cos(yaw / 2)]); // prettier-ignore
   }
   // up(x, z): how high the ground is; stops(x, y, z): whether there is something solid; people: whoever stands about.
   update(dt, up, stops, people) {

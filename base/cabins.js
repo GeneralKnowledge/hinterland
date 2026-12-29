@@ -11,9 +11,7 @@ import {
   horse,
   hide,
   antlers,
-  barrel,
   bucket,
-  basket,
   stool,
   bench,
   twigs,
@@ -26,6 +24,7 @@ import {
   rock,
 } from './goods.js';
 import { CARVED } from './whittle.js';
+import { cask, woven } from './stores.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -231,9 +230,9 @@ export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
   net(Q(side * (L / 2 + 3.2), -1.6, 0.35 * side), 4.4, () => 0);
   drying(Q(-side * (L / 2 + 2.5), -0.4, 1.2), k);
   pots(Q(side * (L / 2 + 0.8), 1.2, 0.6));
-  barrel(Q(-side * (L / 2 + 0.5), 1.1));
+  cask(Q(-side * (L / 2 + 0.5), 1.1), h(4), { holds: 'fish' });
   bucket(Q(-L * 0.18 + 0.95, -D / 2 - 1.7));
-  basket(Q(-side * (L / 2 + 1.6), -2.2));
+  woven(Q(-side * (L / 2 + 1.6), -2.2), h(5), { form: 'creel', holds: 'fish' });
   bench(Q(L * 0.2, -D / 2 - 1.75));
   const home = {
     half: L / 2,
@@ -322,7 +321,7 @@ export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
     w,
   );
   bucket(put(b, X + 0.38, y + 0.05, z1 + 1.1));
-  basket(put(b, X - 0.36, y + 0.05, z1 + 2.7));
+  woven(put(b, X - 0.36, y + 0.05, z1 + 2.7), 0.35, { form: 'creel' });
   const E = { ...T, thin: 1 };
   for (let i = 0; i < 8; i++) {
     const a = i * 0.785;
@@ -402,7 +401,7 @@ export function boat(b, { out = false, bare = false, k = 0 } = {}) {
     b.block(0, 0.36, z, a * 2, 0.045, 0.24, w);
   stick(b, [0, 0.0, -2.2], [0, 0.86, -2.36], 0.04);
   b.block(-0.2, 0.15, 0.85, 0.5, 0.12, 0.4, { ...T, tx: 0.7, tz: 0.7 });
-  basket(put(b, 0.18, 0.15, -0.5));
+  woven(put(b, 0.18, 0.15, -0.5), 0.6, { form: 'creel', holds: 'fish' });
   bucket(put(b, -0.22, 0.15, -1.35));
   if (out) {
     stick(b, [0.5, 0.5, -0.15], [2.6, 1.65, -0.55], 0.016, { ...w, thin: 0.35 });
@@ -523,7 +522,7 @@ export function hunter(b, { g, k = 0, house }) {
   made.forEach((k, i) =>
     CARVED[k](put(seat, -0.62 + 0.17 * i, 0.44, 0.08 * (h(85 + i) - 0.5), h(90 + i) * 3)),
   );
-  barrel(Q(L / 2 - 0.1, F - 0.5));
+  cask(Q(L / 2 - 0.1, F - 0.5), h(94), { holds: 'water' });
   bucket(Q(L / 2 - 0.75, F - 0.75));
   spade(Q(X - 0.85, F - 0.12), 0.1);
   stool(Q(0.3, -5.2, 0.6));
@@ -708,9 +707,9 @@ export function healer(b, { g, k = 0 }) {
       ...no,
     }); // jars
   stacked(Q(0.2, D / 2 + 0.55), 2.4, 0.9);
-  barrel(Q(L / 2 - 0.05, F - 0.5));
+  cask(Q(L / 2 - 0.05, F - 0.5), h(94), { holds: 'water' });
   bucket(Q(px + 1.1, pz - 0.5));
-  for (const [x, z] of [[X + 1.05, F - 0.8], [rx + 1.5, rz - 0.7], [bx - 1.7, bz + 1.6]]) basket(Q(x, z)); // prettier-ignore
+  for (const [x, z] of [[X + 1.05, F - 0.8], [rx + 1.5, rz - 0.7], [bx - 1.7, bz + 1.6]]) woven(Q(x, z), h(95 + x), { form: 'trug' }); // prettier-ignore
   mushrooms(put(b, rx + 1.5, g(rx + 1.5, rz - 0.7) + 0.24, rz - 0.7), 1, 7, 0.12);
   for (let i = 0; i < 5; i++) {
     const a = h(90 + i) * 6.283,

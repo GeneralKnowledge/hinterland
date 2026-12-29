@@ -1,16 +1,17 @@
-// What people build on to a house that has grown too small: a store, a room for the sun, a stair, a roof on posts. innplan.js says which house has which
-// (`annexes`); here they are drawn, each in its own frame: the wall it leans on is z 0, the doorway in it x 0, and it goes out towards +z.
+// What people build on to a house that has grown too small: a store, a room for the sun, a stair, a roof on posts for a wagon, for charcoal or
+// for wood. innplan.js says which house of an inn has which (`annexes`), `addition` which one in a city; here they are drawn, each in its own frame: the wall it leans on is z 0, the doorway in it x 0, and it goes out towards +z.
 //   shell(b, a, { W, D, k, mat, gable })   walls, floor and roof on to a house W by D whose middle is 0, 0
 //   fit(b, a, { W, D, k, food, beer, witchy, gives, sand })   what stands in it: food 0..4 and beer 0..4: how much there is
 //   spots(a, { W, D })                     { sun: where she sits, tend: where she stands, steps: [{ x, z, y, yaw }] to sit or lie on }, in the house's frame
 //   within(a, { W, D })                    { c, h } its inside, as `rooms` of homes.js
 import { STONE, DAUB, WOOD, THATCH, OLD, EARTH, BURNT } from './homes.js';
 import * as F from './furniture.js';
-import { wall, frame, WAY } from './hall.js';
+import { wall, frame, WAY, PLACES, taproom } from './hall.js';
 import { HUNG, DYE, cheese, crates, cushion, tub, treasure, rug } from './homely.js';
 import { plants } from './belongings.js';
-import { skull, stacked, wheel, basket } from './goods.js';
+import { skull, stacked, wheel } from './goods.js';
 import { hash } from './random.js';
+import { cask, woven, stock, wagon } from './stores.js';
 
 const { put, stick, drum, rag } = F,
   { PI, floor, abs } = Math,
@@ -19,6 +20,7 @@ const { put, stick, drum, rag } = F,
   T = 0.22, // how thick its walls are
   RISE = 0.26,
   UP = 3.39, // the floor upstairs (hall.js)
+  INSIDE = ['store', 'sun', 'stair'], // the others are only roofs on posts
   q = (k, i) => hash(floor(k * 7919) + i, i, 1997);
 
 // Where it leans on the house, and from where to where it goes along that wall, as seen from there.
@@ -74,7 +76,7 @@ export function shell(b, a, { W, D, k, mat = { mat: OLD, course: 0.42 }, gable =
     L = a.deep,
     s = (a.top - a.low) / L,
     seed = q(k, 1),
-    cover = !gable ? DAUB : a.kind === 'shed' || q(k, 2) < 0.4 ? WOOD : THATCH,
+    cover = !gable ? DAUB : a.kind === 'shed' || a.kind === 'coal' || q(k, 2) < 0.4 ? WOOD : THATCH,
     y = z => a.top - s * z;
   // the roof, leaning on the house
   const R = (x0, x1, z0, z1, up, th, m) => {
@@ -86,6 +88,7 @@ export function shell(b, a, { W, D, k, mat = { mat: OLD, course: 0.42 }, gable =
     const X = x0 + 0.1 + ((x1 - x0 - 0.2) * i) / n;
     stick(o, [X, y(0) - 0.07, 0], [X, y(L + 0.3) - 0.07, L + 0.3], 0.05, { ...w, seed: q(k, 5 + i), thin: 0.9 }); // prettier-ignore
   }
+  if (a.kind === 'wagon' || a.kind === 'coal') return posted(o, a, p, k, y);
   if (a.kind === 'shed') {
     const n = Math.max(2, Math.round((x1 - x0) / 2.1));
     for (let i = 0; i <= n; i++) {
@@ -143,6 +146,35 @@ export function shell(b, a, { W, D, k, mat = { mat: OLD, course: 0.42 }, gable =
   for (const h of [0.35, 1.5]) o.block(X, UP + h, 0.11, 0.8, 0.1, 0.03, { ...w, seed: q(k, 63) });
   stick(o, [0.5, 0.9, L - T - 0.06], [TOP, UP + 0.85, L - T - 0.06], 0.028);
 }
+// Which end of such a roof one drives in at: where the street or the yard is, if it stands beside the house, and otherwise either.
+const mouth = (a, k) => a.mouth ?? (a.side === 'back' ? (q(k, 370) < 0.5 ? -1 : 1) : a.side === 'right' ? 1 : -1);
+// A roof on posts that is deep enough to drive a wagon in under it, or to keep charcoal dry: open at one end, boarded at the other, and a low wall or
+// rails along the outside, so that nobody helps themselves in passing.
+function posted(o, a, { x0, x1 }, k, y) {
+  const L = a.deep,
+    e = mouth(a, k),
+    far = e > 0 ? x0 + 0.06 : x1 - 0.06,
+    n = Math.max(2, Math.round((x1 - x0) / 2.5)),
+    X = i => x0 + 0.1 + ((x1 - x0 - 0.2) * i) / n + (i % n ? 0.3 * (q(k, 20 + i) - 0.5) : 0),
+    low = q(k, 371);
+  o.block((x0 + x1) / 2, -1.2, L / 2, x1 - x0, 1.22, L, { mat: EARTH, seed: q(k, 6) });
+  for (let i = 0; i <= n; i++) {
+    o.block(X(i), -0.6, L, 0.16, 0.6 + a.low - 0.04, 0.16, { mat: WOOD, seed: q(k, 24 + i) });
+    for (const d of [-1, 1]) if (i + d >= 0 && i + d <= n) stick(o, [X(i), a.low - 0.6, L], [X(i) + d * 0.5, a.low - 0.1, L], 0.04); // prettier-ignore
+  }
+  o.block((x0 + x1) / 2, a.low - 0.14, L, x1 - x0 + 0.3, 0.15, 0.15, { mat: WOOD, seed: q(k, 23) });
+  // the far end, as high as the boards would go
+  for (let i = 0, m = Math.round(L / 0.27); i < m; i++) {
+    const z = ((i + 0.5) * L) / m;
+    if (q(k, 372 + i) > 0.05) o.block(far, -0.1, z, 0.045, y(z) - 0.02 - 0.25 * q(k, 390 + i) * low, L / m - 0.015, { mat: WOOD, seed: q(k, 45 + i), roll: 0.015 * (q(k, 57 + i) - 0.5) }); // prettier-ignore
+  }
+  if (low < 0.4) {
+    const u = e > 0 ? x0 : x0 + 1.4,
+      v = e > 0 ? x1 - 1.4 : x1;
+    o.block((u + v) / 2, -0.5, L, v - u, 1.15 + 0.5 * low, 0.26, { mat: STONE, seed: q(k, 410) });
+  } else
+    for (const h of [0.35, 0.72, 1.08]) for (let i = 0; i < n; i++) if (q(k, 411 + i * 3 + h * 9) < 0.86) stick(o, [X(i), h + 0.05 * q(k, 420 + i), L], [X(i + 1), h + 0.05 * q(k, 421 + i), L], 0.045, { mat: WOOD }); // prettier-ignore
+}
 // The three-cornered piece of a side wall under the roof.
 function gusset(o, x, z0, z1, low, y, m) {
   const A = [[x - T / 2, low, z0], [x + T / 2, low, z0], [x + T / 2, low, z1], [x - T / 2, low, z1]]; // prettier-ignore
@@ -188,7 +220,7 @@ const pot = (b, k, big = 1) => {
   drum(b, [0, 0, 0], [0, h, 0], r, { ...rag(q(k, 1) < 0.75 ? DYE.clay : DYE.rust), thin: 1.25 }, 9);
   plants(b, k, r * 2, r * 2, h);
 };
-export function fit(b, a, { W, D, k, food = 2, beer = 2, witchy = false, gives = {}, sand = false }) {
+export function fit(b, a, { W, D, k, food = 2, beer = 2, witchy = false, gives = {}, sand = false, hay = 0.5 }) {
   const p = place(a, { W, D }),
     o = put(b, p.x, 0.05, p.z, p.yaw),
     { x0, x1 } = p,
@@ -201,14 +233,17 @@ export function fit(b, a, { W, D, k, food = 2, beer = 2, witchy = false, gives =
       e = abs(x0) > abs(x1) ? x0 : x1,
       far = x => e - Math.sign(e) * x,
       other = e === x0 ? x1 : x0;
+    // beer on its stand, and beside it what fewer people ask for: wine, and something stronger in small ones
     F.casks(at(far(0.55 + 0.34 * n), L - 0.75, 0), n, k, 2);
+    cask(at(far(2.05), 0.45), k, { holds: q(k, 211) < 0.6 ? 'wine' : 'fish' });
+    if (q(k, 212) < 0.6) for (let i = 0; i < 2; i++) cask(at(far(2.6 + 0.44 * i), 0.4), q(k, 213 + i), { holds: i ? 'oil' : 'spirit' });
     if (other - Math.sign(other) * 0.9 !== 0 && abs(other) > 0.95) F.shelf(at(other - Math.sign(other) * (T + 0.13), L / 2, (Math.sign(other) * PI) / 2, 1.3), Math.min(1.7, L - 0.9), k + 0.1); // prettier-ignore
     for (const [i, y] of [0.75, 1.25, 1.7].entries())
       F.shelf(at(far(T + 0.14), L / 2 - 0.35, (Math.sign(e) * PI) / 2, y), Math.min(1.9, L - 1.1), k + 0.2 + i * 0.1, i === 1 && food > 1 ? (b, j, k) => cheese(b, k + j * 0.17) : undefined); // prettier-ignore
     for (let i = 0; i < Math.round(food * 1.7); i++)
       F.sack(at(0.75 + 0.42 * (i % 3) * 0.9, L - 0.55 - 0.42 * floor(i / 3), i * 1.7));
     crates(at(far(1.15), 0.5, 0.1), k);
-    basket(at(far(2), 0.45));
+    for (let i = 0; i < 2; i++) woven(at(0.5 + 0.7 * i, L - 1.35), q(k, 215 + i), { form: i ? 'crate' : 'bushel', holds: food > 0.5 ? (sand ? ['dates', 'onions'] : ['apples', 'turnips'])[i] : null });
     const hang = [
       ...(food > 0.8 ? ['ham', 'onions'] : []),
       ...(food > 2 ? ['sausages', 'ham'] : []),
@@ -242,7 +277,7 @@ export function fit(b, a, { W, D, k, food = 2, beer = 2, witchy = false, gives =
     F.stool(at(s.x - e * 0.15, s.z + 0.62, 1), k + 0.2);
     F.mug(at(s.x - e * 0.15, s.z + 0.62, 0, F.SEAT + 0.02), k, true);
     if (q(k, 311) < 0.6) rug(at(s.x - e * 0.5, s.z, PI / 2), k, 1.1, 0.8, [2, 0, 9]);
-    basket(at(s.x + e * 0.1, s.z - 0.75));
+    woven(at(s.x + e * 0.1, s.z - 0.75), k, { form: 'trug', holds: 'greens' });
     F.bucket(at(X - e * 0.95, L - 0.6));
     // bunches of it drying under the roof
     for (let x = x0 + 0.5, i = 0; x < x1 - 0.4; x += 0.42, i++) {
@@ -266,8 +301,91 @@ export function fit(b, a, { W, D, k, food = 2, beer = 2, witchy = false, gives =
       drum(c, [0, 0.39, 0], [0, 0.4, 0], 0.245, rag(DYE.moss), 11);
       treasure(at(s.x - e * 0.05, s.z + 0.5, 0, F.SEAT + 0.02), k);
     }
+  } else if (a.kind === 'wagon') {
+    // the wagon backed in as far as it goes, and along the wall of the house what must not get wet
+    const e = mouth(a, k),
+      end = e > 0 ? x0 : x1,
+      long = x1 - x0,
+      out = q(k, 430) < 0.2, // it is on the road
+      z = L - 1.15;
+    if (!out) wagon(at(end + e * 1.75, z, (-e * PI) / 2 + 0.04 * (q(k, 431) - 0.5), -0.05), k, { full: q(k, 432) < 0.35 ? 0 : 0.35 + 0.65 * q(k, 433) }); // prettier-ignore
+    else for (let i = 0; i < 2; i++) wheel(at(end + e * 0.35, z - 0.7 + i, 0.2 * i), 0.45, e * 0.2);
+    const W = long - 1.2,
+      goods = sand ? ['jar', 'sack', 'jar', 'hamper', 'oil', 'sack', 'crate', 'jar', 'sack', 'back'] : ['meal', 'sack', 'hamper', 'beer', 'sack', 'crate', 'oil', 'back', 'sack', 'wine', 'meal', 'crate']; // prettier-ignore
+    stock(at((x0 + x1) / 2 + e * -0.3, 0.52, 0), k + 0.1, { W, D: 0.8, of: goods.slice(floor(3 * q(k, 434))), fruit: sand ? ['dates', 'onions'] : ['apples', 'turnips', 'nuts'] }); // prettier-ignore
+    // harness, rope, a lantern to unload by, and a wheel to spare
+    F.pegs(at(end + e * 2.2, 0.06, PI, 0.15), 1.5, k + 0.4);
+    F.lantern(at((x0 + x1) / 2, L * 0.55, 0, top(L * 0.55)));
+    wheel(at(end + e * 0.45, L - 0.25, PI / 2), 0.46, 0.18);
+    if (hay > 0.2 && q(k, 435) < 0.55) F.hayheap(at(out ? end + e * 1.8 : x0 + x1 - end - e * 1.1, out ? z : 0.95), k, 0.8, 0.3 + 0.5 * hay); // prettier-ignore
+  } else if (a.kind === 'coal') {
+    // charcoal must be dry or it spits; with it the oil for quenching, bars that would rust, and baskets to carry it all in
+    const e = mouth(a, k),
+      end = e > 0 ? x0 : x1,
+      n = Math.min(4, 2 + floor(3 * q(k, 440)));
+    F.charcoal(at(end + e * 1, L / 2), k, 1.35);
+    F.charcoal(at(end + e * 1.75, L * 0.45), k + 0.3, 0.9);
+    for (let i = 0; i < n; i++) woven(at(end + e * (2.5 + 0.62 * (i % 2)), 0.4 + 0.65 * floor(i / 2)), q(k, 441 + i), { form: i % 2 ? 'back' : 'bushel' }); // prettier-ignore
+    F.casks(at(x0 + x1 - end - e * 0.9, 0.5, PI), 2, k, 1, 'oil');
+    F.bars(at(end + e * 3.6, 0.35, PI / 2), 6, k);
+    cask(at(x0 + x1 - end - e * 0.35, L + 0.45), k, { holds: 'water' }); // under the edge of the roof
   } else if (a.kind === 'stair') {
     F.lantern(at(-0.2, L - 0.55, 0, 2.6));
     if (q(k, 350) < 0.5) F.bucket(at(-0.35, L - 0.5));
   }
+}
+
+// A house with what was built on to it later : their rooms and places are added to its own.
+export const grown = (P, list, { k, walls, ...how }) => {
+  const size = { W: P.W, D: P.D },
+    seed = i => (k * (1 + 0.31 * i)) % 1;
+  return {
+    ...P,
+    shell(b, o) {
+      P.shell(b, o);
+      list.forEach((a, i) => shell(b, a, { ...size, k: seed(i), mat: walls, gable: o.gable }));
+    },
+    fit(b, o) {
+      P.fit(b, o);
+      list.forEach((a, i) => fit(b, a, { ...size, ...how, k: seed(i), food: o.food, beer: 4 * (o.beer ?? 0.5), hay: o.hay })); // prettier-ignore
+    },
+    plan() {
+      const p = P.plan();
+      return {
+        ...p,
+        more: list.filter(a => INSIDE.includes(a.kind)).map(a => within(a, size)),
+        spots: Object.assign({ ...p.spots }, ...list.map(a => spots(a, size))),
+      };
+    },
+  };
+};
+// The houses of work of a city (hall.js) with what was added to them, where the plan of the city found room for it (townplan.js, `add`: { side, deep }).
+export function addition(kind, add, k, { sand = false } = {}) {
+  const P = PLACES[kind];
+  if (!add) return P;
+  const h = i => q(k, 400 + i),
+    deep = add.deep - 0.35,
+    along = add.side === 'back' ? P.W : P.D, // how long that wall is
+    put = (lo, hi) => ({ side: add.side, at: 0, lo, hi, deep }),
+    list = [];
+  if (kind === 'stable') {
+    const L = Math.min(along - 0.3, 6.6 + 1.6 * h(1)),
+      back = add.side === 'back',
+      e = h(2) < 0.5 ? -1 : 1, // at which end of the back wall
+      lo = !back || e < 0 ? -along / 2 + 0.1 : along / 2 - 0.2 - L;
+    list.push({ kind: 'wagon', ...put(lo, lo + L), top: 2.75, low: 2.2, ...(back && { mouth: e }) });
+    if (back) list.push({ kind: 'shed', ...(e < 0 ? put(lo + L + 0.7, along / 2 - 0.4) : put(-along / 2 + 0.4, lo - 0.7)), deep: deep * 0.6, top: 2.3, low: 1.8 }); // prettier-ignore
+  } else if (kind === 'smithy') {
+    const L = add.side === 'back' ? 5 + 3 * h(1) : 5.5,
+      lo = add.side === 'back' ? -along / 2 + 0.2 + 1.2 * h(2) : -along / 2 + 1.6;
+    list.push({ kind: 'coal', ...put(lo, lo + L), top: 2.55, low: 1.95 });
+  } else {
+    // what is drunk behind the hearth, and at the other end the room with the windows
+    const lo = -6.2 + 0.9 * h(1),
+      x = 0.6 + 0.8 * h(2);
+    if (h(3) > 0.1) list.push({ kind: 'store', ...put(lo, lo + 4.4 + h(4)), at: -2.55, top: 2.85, low: 2.05 });
+    if (h(3) < 0.8) list.push({ kind: 'sun', ...put(x, x + 4 + 1.4 * h(5)), at: 3, top: 2.9, low: 2.25 });
+  }
+  const open = list.filter(a => INSIDE.includes(a.kind)).map(({ side, at }) => ({ side, at }));
+  return grown(open.length ? taproom({ open }) : P, list, { k, walls: { mat: sand ? DAUB : OLD, course: 0.42 }, sand, gives: {} }); // prettier-ignore
 }

@@ -2,7 +2,7 @@
 import { ARMS, SWORD, AXE, DAGGER, SPEAR, LONG, MACE, BOW, CROSSBOW } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 
-// Kept in saves by these names (st.dress says what is worn, st.closet what is owned). soft: how much of a blow gets through.
+// Kept in saves by these names (st.dress says what is worn, st.closet what is owned). soft: how much of a blow gets through. hush: how much softer one treads.
 export const CLOTHES = {
   cloak: {
     red: { name: 'the red-brown cloak', dye: null }, // the one everybody starts in
@@ -19,6 +19,13 @@ export const CLOTHES = {
     blue: { name: 'a blue tunic', dye: [0.085, 0.11, 0.155], cost: 6 },
     russet: { name: 'a russet tunic', dye: [0.24, 0.095, 0.05], cost: 5 },
     leather: { name: 'a leather jerkin', dye: [0.3, 0.24, 0.17], over: 'leather', soft: 0.82, cost: 16 },
+    soft: {
+      name: 'the soft dark leathers',
+      dye: [0.05, 0.042, 0.036],
+      over: 'leather',
+      soft: 0.9,
+      hush: 0.1,
+    },
   },
   head: {
     hood: { name: 'your hood up' },

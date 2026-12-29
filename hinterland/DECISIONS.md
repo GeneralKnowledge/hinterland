@@ -205,6 +205,17 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
   is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
 
+## Thieves (29 December 2026)
+
+- **Nobody founds a guild.** Somebody on a street took something and got away with it, somebody else is hungry or saw it and said nothing, and with the third of them there is a box under a floor. In a first
+  count three of eight streets had one within two to five years; others never do. It pays for bread, for a guard who looks away, and to have one of its own let go; it falls apart when the judge, the road or better times take its people.
+  When whoever is playing takes things and is not caught, others think: so it can be done.
+- **Nothing it asks for is made up.** Somebody really is to be judged, somebody really is blamed for what another did, the book of debts is the one the street is in, and burning it frees whoever is in it. If it settles itself first, the work is gone.
+- **Whoever is playing is one of the people in the city's book of cases**, accused, believed or not, and may be blamed for what they did not do. They stand before the same judge, who asks them; the coin of a fine goes first to
+  whoever lost something. A guard asks once, politely.
+- **Creeping is a choice, not a skill that grows.** Speed, ground, noise, darkness and which way somebody looks decide. Purses are only offered to somebody who creeps, so that nobody robs anybody by mistake.
+- People of the streets are now to be seen in their rooms when a door stands open, asleep at night.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

@@ -176,6 +176,8 @@ export function frame(g) {
     g.grouse.update(dt * Math.min(rate, 4), how);
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
+    g.thieving.update(dt, playing && !g.flight.on && !inside());
+    g.company.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });

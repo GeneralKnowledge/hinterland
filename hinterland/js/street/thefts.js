@@ -35,16 +35,18 @@ export class Thefts {
         pays: (id, coin, to, back) => this.#pays(id, coin, to, back),
       });
   }
-  // Who might have been there: those near, and those without a door.
+  // Who might have been there: those near, those without a door, and whoever is playing, if they have been about.
   #around(id) {
     const { street } = this,
+      you = street.set.you?.() ? ['you'] : [],
       p = street.s.people[this.local(id)],
       h = p && street.of(p),
       at = h?.home !== null && h ? street.home[h.home].s : null;
     return street.houses
       .filter(q => q !== h && (q.home === null || at === null || Math.abs(street.home[q.home].s - at) < 30))
       .flatMap(q => q.folk.filter(i => street.age(street.s.people[i]) >= 10))
-      .map(i => street.mind(i));
+      .map(i => street.mind(i))
+      .concat(you);
   }
   // The judge knows who has houses to let.
   #lean(id) {
@@ -92,7 +94,7 @@ export class Thefts {
     else ((q.coin -= n), (h.coin += n));
     const saw = [
       ...q.folk.filter(i => street.age(street.s.people[i]) > 6 && this.r() < eyes / q.folk.length),
-      ...this.#around(street.mind(head.id)).map(id => this.local(id)).filter(i => i !== p.id && street.s.people[i].home !== p.home && this.r() < 0.02), // prettier-ignore
+      ...this.#around(street.mind(head.id)).filter(id => id !== 'you').map(id => this.local(id)).filter(i => i !== p.id && street.s.people[i].home !== p.home && this.r() < 0.02), // prettier-ignore
     ];
     // what the family sees the head of it hears
     const minds = saw.map(i => street.mind(i));
@@ -105,7 +107,7 @@ export class Thefts {
   #heard(kind, { c, by, who, judge, end }) {
     const { street } = this,
       { s } = street,
-      is = id => s.people[this.local(id)],
+      is = id => (id === 'you' ? { id } : s.people[this.local(id)]),
       to = is(c.to)?.id ?? null,
       thought = is(who ?? c.thinks);
     switch (kind) {
@@ -132,6 +134,7 @@ export class Thefts {
         return;
       case 'judged': {
         if (!thought) return;
+        if (who === 'you') return void street.tell('judged', { by: judge?.name, to: 'you', name: 'you', what: end, of: c.what, w: 1, why: [c.e] }); // prettier-ignore
         const h = street.of(thought);
         c.e = street.tell('judged', { by: judge.name, to: thought.id, name: thought.name, what: end, of: c.what, w: end === 'banished' ? 3 : 2, why: [c.e] }); // prettier-ignore
         if (end === 'shamed') {

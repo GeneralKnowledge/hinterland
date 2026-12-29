@@ -639,7 +639,9 @@ export class People {
     this.#bleed(dt, day, list);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
+    this.onPlaced?.(list, dt);
     this.crowd.show(list, dt);
+    this.onDrawn?.();
     this.laid?.settle(dt);
     this.list = list;
     this.carts = carts;
@@ -829,6 +831,7 @@ export class People {
       this.lying.at(-1).how.mixes = { ...mixes, asks: 0, moves: 0 };
     if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
+  // onPlaced(list, dt), onDrawn(): for a game that has the last word on where somebody is, and on their pose once it is worked out (hinterland/js/borne.js).
   // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {

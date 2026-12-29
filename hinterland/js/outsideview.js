@@ -141,6 +141,10 @@ export class Outside {
       if (!all && performance.now() - from > 2) return null;
     }
   }
+  // Where its gates are, in metres from its middle.
+  gates(c) {
+    return linesOf(cities[c.id]).at(-1).gates;
+  }
   // Who has been taken into the city: whoever stood before its gates when there were n of them.
   settled(c, { n, day }) {
     const { place, state } = this.#place(c),

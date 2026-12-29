@@ -412,7 +412,9 @@ export class Farms {
       h.has.push(want.id);
       h.bought = { what: want.name, day };
     } else if (market && h.coin > 12) this.#spend(o, h, (h.coin - 12) * (want ? 0.12 : 0.3)); // whoever has everything lives a little better
-    h.coin = Math.round(h.coin * 100) / 100;
+    const kept = Math.floor(h.coin * 100) / 100; // nothing is made by rounding
+    this.trade()?.purses.put(o.id, h.coin - kept);
+    h.coin = kept;
   }
   #paid(o, n) {
     return this.trade()?.purses.take(o.node.to, n) ?? n;

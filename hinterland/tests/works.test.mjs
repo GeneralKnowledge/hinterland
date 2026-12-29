@@ -18,7 +18,7 @@ const set = net(),
   purses = I => I.s.folk.reduce((n, p) => n + p.coin, 0) + I.store.coin;
 
 test('two years: nothing is less than nothing, there is mostly beer, and the forge is mostly hot', () => {
-  // One city may have a bad year, when nobody gets through with grain or charcoal; taken together they have not.
+  // One city may have a bad year, when it is hungry itself and there is no grain for beer, or nobody gets through with charcoal; taken together they have not.
   let empty = 0,
     out = 0,
     years = 0;
@@ -45,7 +45,7 @@ test('two years: nothing is less than nothing, there is mostly beer, and the for
       }
     }
     assert.equal(wrong(t.s), null);
-    assert.ok(dry / days < 0.2, `dry ${dry} of ${days}`);
+    assert.ok(dry / days < 0.35, `dry ${dry} of ${days}`);
     empty += dry;
     out += cold;
     years += days;

@@ -93,7 +93,7 @@ const land = () => {
   g.edge = { homes: { thing: (id, d, b) => g.drawn.set(id, b), drop: id => g.drawn.delete(id) }, outside: { test: () => false } }; // prettier-ignore
   g.fields = { s: { list: [] } };
   g.roads = { name: 'roads', people: crowdless() };
-  g.town = { name: 'town', people: crowdless(), at: { x: 0, y: 0, z: 0 }, gates: [], up: () => 0, rampart: { within: () => true } }; // prettier-ignore
+  g.town = { name: 'town', people: crowdless(), at: { x: 0, y: 0, z: 0 }, gates: [], up: () => 0, rampart: { within: (x, z) => Math.hypot(x, z) < 200 } }; // prettier-ignore
   g.cities = [g.town];
   g.peopled = [g.town, g.roads];
   g.fallen = new Fallen(g);
@@ -118,6 +118,9 @@ test('a city sees to all of its own, and never has more graves than there is roo
   assert.equal(list.length, 48);
   assert.equal(new Set(list.map(o => o.n % 48)).size, 48);
   assert.ok(list.every(o => /^N\d/.test(o.name)));
+  g.town.rampart.within = (x, z) => Math.hypot(x, z) < 400;
+  g.go(0.05);
+  assert.equal(g.fallen.grounds.town, undefined, 'built over');
   for (let i = 0; i < 48; i++)
     for (let j = 0; j < i; j++) {
       const [a, b] = [plotAt(i), plotAt(j)];

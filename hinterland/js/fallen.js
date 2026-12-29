@@ -131,7 +131,12 @@ export class Fallen {
       const { people } = p;
       all += people.lying.length;
       for (const l of [...people.lying]) this.#one(p, kind, l, now, slept, playing);
-      if (kind === 'city') for (const l of people.lying) l.y = undefined;
+      // the city has grown over them: nobody is moved, and the next ones lie outside again
+      const G = this.grounds[this.#name(p)];
+      if (kind === 'city' && G && !G.none && p.rampart?.within(G.x - p.at.x, G.z - p.at.z, 6)) {
+        delete this.grounds[this.#name(p)];
+        for (const l of people.lying) l.plot = undefined;
+      }
     }
     if (all > MOST) this.#fewer(all - MOST);
     this.#draw(now);

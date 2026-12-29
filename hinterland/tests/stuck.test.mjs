@@ -118,7 +118,7 @@ test('spears are thrown before two lines meet, and those who have one in their s
 });
 
 // Somebody who stands there at rest, looking along -z.
-const { Solid } = await import('base/solid.js'),
+const { Solid, entry } = await import('base/solid.js'),
   { PART, PARTS } = await import('base/moves.js');
 test('an arrow goes in anywhere on somebody, never at a few places', () => {
   const pose = new Float32Array(PARTS * 8);
@@ -138,6 +138,10 @@ test('an arrow goes in anywhere on somebody, never at a few places', () => {
   assert.ok(seen.size > 1200, `${seen.size} places`);
   assert.equal(bones.size, 15, 'every part of the body, hands and feet as well');
   assert.ok(parts.chest + parts.belly > parts.head * 3, 'mostly the large parts');
+  // the red mark is on the skin, on the side it came from
+  const at = S.line([0.05, 1.3, -2], [0.05, 1.3, 2]),
+    e = entry({ ...at, dx: 0, dy: 0, dz: 1 });
+  assert.ok(Math.abs(Math.hypot(e.x, e.z) - 0.17) < 1e-6 && e.z < 0);
   const on = S.anywhere([0, 0, 1], 'shield'),
     off = Math.hypot(...['x', 'y', 'z'].map((k, i) => on[k] - S.shield.at[i]));
   assert.ok(on.part === 'shield' && off < S.shield.r);

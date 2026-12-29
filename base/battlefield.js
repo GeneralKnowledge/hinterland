@@ -153,7 +153,7 @@ export class Battlefield {
           : S.anywhere([dx, dy, dz], board && part);
     if (!p) return;
     const { x, y, z } = p;
-    if (!board) Object.assign(hit, { part: p.part, side: p.side, low: p.low, bone: p.bone });
+    if (!board) Object.assign(hit, { part: p.part, side: p.side, low: p.low, bone: p.bone, cap: p.cap });
     Object.assign(hit, { x, y, z });
     const way = [dx, dy, dz],
       wear = Math.max(0, m.wear);

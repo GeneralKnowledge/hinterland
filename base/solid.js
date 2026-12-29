@@ -267,6 +267,25 @@ export class Solid {
   }
 }
 
+// Where something that flies along dx, dy, dz and has met a part (hit, from line) has come through the skin: back from there, to where that part begins.
+export function entry({ x, y, z, dx, dy, dz, cap }) {
+  const u = cap && sub(cap.b, cap.a),
+    l = u && Math.hypot(...u),
+    way = [dx, dy, dz];
+  if (!l) return { x, y, z };
+  const c = u.map(v => v / l),
+    e = sub([x, y, z], cap.a),
+    flat = v => v.map((a, i) => a - dot(v, c) * c[i]), // across the bone
+    E = flat(e),
+    W = flat(way),
+    A = dot(W, W),
+    B = dot(E, W),
+    D = B * B - A * (dot(E, E) - cap.r ** 2);
+  if (A < 0.02 || D < 0) return { x, y, z };
+  const t = clamp((B + Math.sqrt(D)) / A, 0, 2.5 * cap.r);
+  return { x: x - t * dx, y: y - t * dy, z: z - t * dz };
+}
+
 // ---- the way a weapon goes in a recorded blow
 const LIMB = {
   'punch-cross': [PART.foreR, [0.222, 1.13, 0], [0.23, 0.79, 0]],

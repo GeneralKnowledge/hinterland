@@ -753,6 +753,11 @@ export class City extends Part {
       { day, max: 80 },
     );
     this.people.more = (add, now) => this.#near(add, now);
+    // just before each picture, when it is known where the eye is
+    stage.before.push(() => {
+      const { eye } = this;
+      if (this.built && hypot(eye.x - this.at.x, eye.z - this.at.z) < 900) this.quarter?.veils(eye, this.rampart.solid);
+    });
     this.throng = new Throng(stage, g.stage.moves, CLIPS, {
       max: PEOPLE + GUESTS,
       clad: TOUCH ? 120 : 420,

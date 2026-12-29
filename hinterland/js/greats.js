@@ -2,8 +2,9 @@
 // has and where it lies comes from the plan (cities.js); it is built to fit that, so no two cities have the same. Each in its own frame: the front towards
 // +z, y = 0 the ground before its door. (The tavern, the smithy and the stable are made in base/hall.js, the cathedral in minster.js.)
 import { STONE, DAUB, WOOD, THATCH, GLOW, OLD, IRON, windowOf } from 'base/homes.js';
-import { put, sack, barrel } from 'base/goods.js';
+import { put, sack } from 'base/goods.js';
 import { shape, palace, chance, court } from './palace.js';
+import { stock, woven } from 'base/stores.js';
 
 const { max, min, round, floor } = Math,
   no = { solid: false },
@@ -187,6 +188,8 @@ export const GREAT = {
     for (let i = 0; i < 3; i++) b.block(-2.2 - 0.3 * i, -0.3, z + 0.7, 0.32, 0.3 + 0.22 * (3 - i), 1.2, { mat: WOOD }); // prettier-ignore
     b.block(0, H * 0.75, z + 0.7, 0.16, 0.16, 1.6, { mat: WOOD, ...no }).block(0, H * 0.4, z + 1.35, 0.03, H * 0.36, 0.03, { mat: WOOD, ...no }); // prettier-ignore
     for (let i = 0; i < 7; i++) sack(put(b, 1.2 + 0.45 * (i % 4), 0.8 * (i < 3) + (i > 4 ? 0.4 : 0), z + (i < 3 ? 0.5 : 1.8), i), 14); // prettier-ignore
+    // measured out by the bushel, and carried off on somebody's back
+    for (let i = 0; i < 4; i++) woven(put(b, -1.5 - 0.7 * (i % 2) - 0.1 * i, 0.8 * (i < 2), z + (i < 2 ? 0.55 : 1.9)), q(20 + i), { form: ['bushel', 'flat', 'back', 'bushel'][i], holds: i % 2 ? 'nuts' : null }); // prettier-ignore
   },
   brewhouse(b, p, { q, dry }) {
     const { wide: w, deep: d } = p,
@@ -200,7 +203,12 @@ export const GREAT = {
     const z = d / 2 - 1.6;
     b.block(-w * 0.12, 0, z + 0.04, 1.9, 2.3, 0.12, { mat: WOOD, course: 0.3, ...no });
     b.block(w * 0.22, 1, z + 0.03, 1, 0.8, 0.1, { ...windowOf(0.3, 0.5), ...no });
-    for (let i = 0; i < 4; i++) barrel(put(b, w * 0.18 + 0.64 * i, 0, z + 0.55 + 0.2 * (i % 2)));
+    // what goes out stands under a roof of its own until somebody fetches it, and what has come back empty beside it
+    const e = w * 0.18 + 1;
+    b.block(e, 2.05, z + 0.62, 3.2, 0.1, 1.5, { mat: WOOD, pitch: 0.22, seed: q(5), ...no });
+    for (const x of [-1.45, 1.45])
+      b.block(e + x, -0.3, z + 1.2, 0.13, 2.3, 0.13, { mat: WOOD, seed: q(6 + x) });
+    stock(put(b, e, 0, z + 0.62, Math.PI), q(9), { W: 2.7, D: 1.15, of: ['beer', 'beer', 'beer', 'meal', 'sack', 'spirit', 'sack', 'bushel'], fruit: ['nuts'] }); // prettier-ignore
   },
   // In the sand: a long low hall, a dome over its far end, and columns before the door.
   church(b, p, { q, flag }) {

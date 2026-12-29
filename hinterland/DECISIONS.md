@@ -168,6 +168,8 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   go up where there is room and stay there when more people come (`dens()` in `base/camp.js`). The yard where a camp works still lies the same in every camp.
 - **The old prototypes are no longer checked** (Reuben, 29 December 2026: "completely silly"). `base/tools/check.mjs` plays Hinterland. They stay as they are; nothing is kept for them.
 - **Farmhands bound sheaves in one field that had been cut in another**, and a farm could have a field 250 m away by its lanes. Both are gone.
+- **A barrel or basket always says what it holds** (Reuben, 29 December 2026: barrels for pubs, oil, water, whiskey, wine; woven baskets for fruit). Nobody draws a plain "barrel" any more: `base/stores.js` asks what is in it, and size, hoops, stains and tap follow from that. Whoever puts one down says why it is there.
+- **A house of work grows into free ground, never into a neighbour** (same day: a roof out the back of a stable for a wagon). The plan of a city looks for that ground last of all, when every great building has its place, so nothing else moves for it; houses and gaps come after and keep off it.
 - **Stories at an inn are never written, only told** (Reuben, 29 December 2026: twenty people crammed in by a storm, each with something to tell). Whoever tells one had it happen to them:
   it is a moment in `trade.lives`, and `js/yarns.js` only finds the words. Nobody is invented to fill the room either. If few were on the road, it is a quiet night. They keep fewer moments than others do, so a save after six years is about 45 KB longer.
 

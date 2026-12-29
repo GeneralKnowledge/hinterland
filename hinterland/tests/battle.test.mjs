@@ -25,6 +25,13 @@ test('nobody is lost count of, and nobody is somewhere that is no place', () => 
   for (const s of b.tally()) assert.equal(s.stand + s.ran + s.hurt + s.dead, s.of);
   for (const m of b.men) assert.ok(Number.isFinite(m.x + m.z + m.yaw + m.health));
 });
+test('a first step that takes no time loses nobody', () => {
+  const b = new Battle({ seed: 5 });
+  let id = 0;
+  uprising(b, { x: 0, z: 0, who: () => ({ id: ++id }) });
+  for (const dt of [0, 0, 1 / 30, 1 / 30]) b.update(dt);
+  for (const m of b.men) assert.ok(Number.isFinite(m.x + m.z + m.yaw));
+});
 test('some of those who are down are alive, a minute later fewer are', () => {
   const now = fight(5, {}).tally()[1],
     then = fight(5, {}, 60).tally()[1];

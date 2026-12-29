@@ -59,6 +59,7 @@ export class Flow {
       .map(s => ({ ...s, day: s.it.day ?? s.day, long: s.shots.reduce((a, q) => a + q.secs, 0) }));
     this.was = { wide: [...g.stage.wide], patience: g.stage.patience, eyes: g.stage.eyes };
     g.stage.patience = 5;
+    g.stage.wilderness = true; // no city is made for it that it does not fly right over (country.js), and none is changed (city.js)
     // the day of the first, and from then on each a little later in the same year, or in the next
     let day = floor(g.date() / YEAR) * YEAR - g.st.era;
     for (const s of this.stops) {
@@ -376,6 +377,7 @@ export class Flow {
   end() {
     const { g, was } = this;
     g.stage.looks = null;
+    g.stage.wilderness = false;
     g.air.aurora(null);
     g.stage.wide = was.wide;
     g.stage.patience = was.patience;

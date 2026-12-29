@@ -2,7 +2,7 @@
 import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { marks, stirred, strain, breaks, shared } = await import('base/marks.js'),
+const { marks, stirred, strain, breaks, shared, custom } = await import('base/marks.js'),
   { FIVE, OTHERS, comes } = await import('../tools/origins.mjs');
 const wolf = (more, temper) => ({ id: 1, temper, moments: [{ id: 'e1', day: 0, thing: 'a wolf', did: 'hid', when: 'dusk', danger: 0.9, ...more }] }); // prettier-ignore
 
@@ -73,4 +73,21 @@ test('other events make other peoples, and all of them can be drawn', async () =
   }
   assert.equal(seen.size, Object.keys(OTHERS).length);
   assert.equal(shared([{ id: 1 }, { id: 2 }], 10), null, 'nothing happened, so there is no custom');
+});
+test('what the whole village saw weighs less than what it took from one of them, and sets nobody apart', () => {
+  const sky = common => marks({ id: 1, moments: [{ id: 's', day: 0, thing: 'the dark sun', did: 'watched', danger: 0.4, wonder: 0.8, common }] }, 5, { least: 0 })[0].strength, // prettier-ignore
+    lost = common => marks({ id: 1, moments: [{ id: 'l', day: 0, thing: 'p7', did: 'wept', loss: 0.8, common }] }, 5)[0].strength; // prettier-ignore
+  assert.ok(sky(1) < 0.4 * sky(0));
+  assert.equal(lost(1), lost(0));
+  const ill = id => ({ id, day: 0, thing: 'the fever', did: 'lay still', danger: 0.75, hurt: 0.5 }),
+    village = Array.from({ length: 30 }, (_, i) => ({ id: 50 + i, moments: [ill('v' + i)] })),
+    few = Array.from({ length: 6 }, (_, i) => ({ id: i, moments: [ill('f' + i), { id: 'k' + i, day: 3, thing: 'a key', did: 'carried it', danger: 0.6, relief: 1, wonder: 0.4 }] })); // prettier-ignore
+  assert.equal(shared(few, 20).first.about, 'the fever');
+  assert.equal(shared(few, 20, { around: village }).first.about, 'a key');
+  assert.equal(shared(village.slice(0, 6), 20, { around: village.slice(6) }), null);
+});
+test('a people around somebody living keeps them safe', () => {
+  const kept = living => custom(shared([1, 2, 3].map(id => ({ id, moments: [{ id: 'h' + id, day: 0, thing: 'p12', did: 'held', danger: 0.8, relief: 1, wonder: 0.4, living }] })), 5)).rule.keep; // prettier-ignore
+  assert.equal(kept(1), 'safe');
+  assert.equal(kept(0), 'last');
 });

@@ -86,7 +86,7 @@ export const OTHERS = {
     says: 'One of them met a wolf alone at night. It stood over him, and went. The others had only heard it told.',
     land: { stone: 0.1 },
     now: 60,
-    lives: all(6, i => ({ moments: i ? [e('told' + i, 20, 'a wolf', 'followed', 'the wood', 'dusk', { wonder: 0.5 })] : [e('wolf', 0, 'a wolf', 'called back', 'the wood', 'full moon', { alone: 1, danger: 0.95, relief: 1, wonder: 0.8 })] })),
+    lives: all(6, i => ({ moments: i ? [e('told' + i, 20, 'a wolf', 'followed', 'the wood', 'dusk', { wonder: 0.5, living: 1 })] : [e('wolf', 0, 'a wolf', 'called back', 'the wood', 'full moon', { alone: 1, danger: 0.95, relief: 1, wonder: 0.8, living: 1 })] })),
   },
   wolves: {
     says: 'In the same wood, other wolves came into the camp and took two of them.',

@@ -152,6 +152,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `pen.js` | Drawings as lines of ink and a little wash: `seen` makes one of a picture (what the eye sees), `Pen` one line by line out of the head; `ink` puts it on a canvas, `pack` into a save (about 15 KB for a view, 5 for a face) |
 | `sitters.js` | What people draw out of their head: a face, somebody on a chair at their work, a bridge, a mill, a beast, and so on, from facts about what really is there and from the hand that draws |
 | `drawn.js` | What the eye sees, as somebody would draw it: a plate (lightness, lines, distance, ground) and any number of hands that put it on paper. Off unless a game asks |
+| `likeness.js` | Lays what a picture of a face has in it (lids, wrinkles, a beard) over somebody's own head in such a drawing: hair, hat and light stay. Not used unless a `face` is given to `studio.js` |
 | `studio.js` | Sits real people of `crowd.js` on a chair in a furnished room, or before nothing, and takes a plate of them between two pictures of the game |
 | `album.js` | Keeps pictures in the browser's own store, beside the save |
 | `scrawl.js` | A map drawn by hand on folded paper, as wrong as whoever drew it |

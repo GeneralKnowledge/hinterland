@@ -36,6 +36,7 @@ import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Sickness } from './sickness.js';
 import { Follows } from './follows.js';
+import { Honours } from './honours.js';
 import { Court, POSTS } from './court.js';
 const STEPS = 96,
   PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
@@ -92,6 +93,7 @@ export class Trade {
     this.purses = new Purses(this); // coin, and who has it
     this.residents = new Residents(this); // who really lives in a place, where a game knows it
     this.sickness = new Sickness(this);
+    this.honours = new Honours(this); // who came back from it, and with what
     this.follows = new Follows(this); // what the others make of what happens
     // How much of the wood round a town still stands, and of its game, 0 to 1. A game with trees and deer that can be gone says so itself.
     this.land = { woods: () => 1, game: () => 1 };
@@ -476,7 +478,9 @@ export class Trade {
   // How well the land round a place is worked: by those who live on its farms, as far as they are well and not at war. What hunters and fishermen bring is a fifth of it.
   #fields(n) {
     const { s } = this,
-      l = (this.farmsOf ??= new Map()).get(n.id) ?? this.set.nodes.filter(q => q.kind === 'farm' && q.to === n.id);
+      l =
+        (this.farmsOf ??= new Map()).get(n.id) ??
+        this.set.nodes.filter(q => q.kind === 'farm' && q.to === n.id);
     this.farmsOf.set(n.id, l);
     let hands = 1;
     if (l.length) hands = l.reduce((v, q) => v + Math.min(1, s.nodes[q.id].folk / (0.6 * (q.hands ?? 8))) * this.sickness.hands(q.id), 0) / l.length; // prettier-ignore
@@ -504,7 +508,9 @@ export class Trade {
   }
   skill(p) {
     const S = this.s.sides[p.side];
-    return S ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) : 1;
+    return S
+      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) * this.honours.skill(p)
+      : 1;
   }
   might(p) {
     let v = 0;
@@ -1110,6 +1116,7 @@ export class Trade {
       S = s.sides[lost.side],
       n = lost.men.length - left.length,
       W = s.sides[won.side];
+    this.honours.over(won, lost, f);
     const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     lost.men = left;
     const fell = won.men.length - this.alive(won).length;
@@ -1596,6 +1603,7 @@ export class Trade {
     this.jobs?.dawn();
     this.pedlars?.dawn();
     this.needs?.dawn();
+    this.honours.dawn();
     this.#avenge();
     this.#war();
     this.bands?.dawn();
@@ -1623,9 +1631,14 @@ export class Trade {
         }
         if (N.wary > this.day) return;
         // nobody goes where everybody lies ill, unless they are starving there or at home
-        if (this.sickness.of(to) > 0.12 + 0.2 * N.trader.brave && s.nodes[to].hunger < 0.3 && N.hunger < 0.3) {
+        if (
+          this.sickness.of(to) > 0.12 + 0.2 * N.trader.brave &&
+          s.nodes[to].hunger < 0.3 &&
+          N.hunger < 0.3
+        ) {
           N.wary = this.day + 4;
-          if (!(this.day - N.kept < 24)) this.note('kept away', n, { by: n.id, to, name: N.trader.name, w: 0 });
+          if (!(this.day - N.kept < 24))
+            this.note('kept away', n, { by: n.id, to, name: N.trader.name, w: 0 });
           N.kept = Math.floor(this.day);
           return;
         }
@@ -1676,7 +1689,12 @@ export class Trade {
       }
       K.food = Math.min(
         60 * Math.max(0.5, n.size ?? 1),
-        K.food + [4, 5.4, 7.2, 2][season] * (n.size ?? 1) * s.sky * Math.min(1.5, N.folk / (n.hands ?? 8)) * this.sickness.hands(n.id),
+        K.food +
+          [4, 5.4, 7.2, 2][season] *
+            (n.size ?? 1) *
+            s.sky *
+            Math.min(1.5, N.folk / (n.hands ?? 8)) *
+            this.sickness.hands(n.id),
       );
       N.folk += K.food > 4 && N.folk < (n.room ?? 13) ? 0.012 : 0;
       // A full town, and room on the land: a family leaves the one for the other.
@@ -2036,6 +2054,7 @@ export class Trade {
     if (n > 5) men[0].boss = true;
     const p = this.#send(kind, id, node, { men, ...o });
     if (!p) return null;
+    this.honours.leads(p);
     S.men -= n;
     S.arms -= TIERS[tier].arms * n;
     p.short = TIERS[tier].arms < need;

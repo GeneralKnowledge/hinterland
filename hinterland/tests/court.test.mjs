@@ -280,3 +280,16 @@ test('whoever goes on killing their own is put out by somebody who asked round f
     });
   assert.ok(new Set(took).size > 4, `${took}`);
 });
+test('whoever was struck by a ruler remembers it, and so does the ruler', () => {
+  const { t, c, side } = reigning(3),
+    P = c.holder('coin');
+  c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', hurt: 0.3, seen: 5 });
+  const once = t.lives.feels('meridian:12', 'you');
+  c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', hurt: 0.3, seen: 5 });
+  assert.ok(t.lives.feels('meridian:12', 'you') < Math.min(once, -0.05), 'a beating is worse than a blow');
+  c.wronged({ name: P.name, post: 'coin', hurt: 0.6, seen: 5 });
+  assert.ok(t.lives.feels(`${side}:${P.id}`, 'you') < 0);
+  assert.equal(t.lives.life('you').moments.length, 3);
+  c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', dead: true, seen: 5 });
+  assert.equal(t.lives.life('meridian:12').moments.length, 0);
+});

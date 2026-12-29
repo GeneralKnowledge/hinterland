@@ -17,6 +17,7 @@ import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
+import { Memory } from './memory.js';
 import { Bands } from './bands.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
@@ -369,6 +370,12 @@ export class Trade {
   // For jobs.js: somebody sets out, or is done with it.
   out(...o) {
     return this.#send(...o);
+  }
+  // What happened to whom (memory.js), for everybody here who is somebody.
+  get lives() {
+    this.s.lives ??= {};
+    if (this.minds?.s !== this.s.lives) this.minds = new Memory(this.s.lives, () => this.day);
+    return this.minds;
   }
   man(tier, o) {
     return this.#man(tier, o);

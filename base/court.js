@@ -576,9 +576,9 @@ export class Court {
 
   // ---------------------------------------------------------------- what a ruler does to their own
   // Whoever rules has struck or killed (dead) one of their own people. name, job: who; post: which they have, if any; hurt: 0..1; seen: how many saw it; e: the
-  // event, where there is one. Nobody rises for it there and then: they are afraid, somebody finds an excuse, and what is left over they remember.
+  // event, where there is one; mind: under which id they are in trade.lives. Nobody rises for it there and then: they are afraid, somebody finds an excuse, and what is left over they remember.
   // The only place where such a deed becomes numbers. Gives back { e, by: who spoke for the ruler, believed }.
-  wronged({ name, job, post, hurt = 0, dead = false, seen = 0, e }) {
+  wronged({ name, job, post, mind, hurt = 0, dead = false, seen = 0, e }) {
     const { c, S, trade } = this,
       R = this.ruler;
     if (!R) return null;
@@ -586,7 +586,9 @@ export class Court {
       day = Math.floor(trade.day),
       known = seen / (seen + 2),
       last = c.struck,
-      again = !dead && !last?.dead && last?.name === name && last.day === day;
+      again = !dead && !last?.dead && last?.name === name && last.day === day,
+      had = again ? last.hurt : 0,
+      me = P ? this.mind(P) : mind;
     if (again) {
       // the same quarrel, and not another one
       const was = trade.ledger?.s.deeds.findLast(x => x.id === last.e);
@@ -594,7 +596,11 @@ export class Court {
     } else e ??= this.#note(dead ? 'murdered' : 'struck', { by: R.you ? 'you' : R.name, name, job, hurt: tidy(hurt), seen, quiet: seen ? undefined : 1, w: 1 }); // prettier-ignore
     const id = e?.id ?? last?.e,
       E = [job === 'guard' ? 'guard' : 'ear', 'ear', 'guard', 'judge'].map(k => this.holder(k)).find(p => p && p !== P); // prettier-ignore
-    c.struck = { name, day, e: id, job, dead: dead || undefined };
+    c.struck = { name, day, e: id, job, dead: dead || undefined, hurt: tidy(had + hurt) };
+    // both of them remember it: the first blow, and once more when it has become a beating
+    if (dead || !again || (had < 0.5 && had + hurt >= 0.5))
+      trade.lives.happened({ who: [R.you ? 'you' : this.mind(R)], to: dead ? undefined : me, thing: dead ? name : undefined, did: 'struck', living: 1, wrong: dead ? 1 : clamp(0.3 + had + hurt), hurt: dead ? 0 : clamp(had + hurt), danger: dead ? 0 : clamp(0.6 * (had + hurt)), seen: seen / (seen + 4), well: -0.5, place: this.seat }); // prettier-ignore
+    if (dead && me) trade.lives.forget(me);
     if (dead) c.grave = c.struck; // the last of them who died of it
     if (P) this.angers(this.house(P), dead ? 1.2 : 0.25 + 0.5 * hurt, id);
     if (!seen) return { e, by: null, believed: false }; // somebody will be missed, and that is all
@@ -612,6 +618,10 @@ export class Court {
     }
     return { e, by: speaks ? E : null, believed };
   }
+  // Under which name somebody of this court is in the book of what happened to people (memory.js).
+  mind(p) {
+    return `${this.side}:${p.id}`;
+  }
   // Whether anybody who has a post has had enough of a ruler who does such things. First they ask round, which can be heard; they do it when enough of the
   // others would stand with them, or when they are too bold and too foolish to have counted. now: it has just been done in front of them.
   // Gives back { plot: who began to ask round today }, { fell: who did it } or { failed: who tried }, or null.
@@ -621,7 +631,7 @@ export class Court {
     if (!R || this.regent || !(c.wrong > 0.15)) return (delete c.plot, null);
     const l = Object.keys(POSTS).map(k => ({ k, p: this.holder(k) })).filter(o => o.p && o.p !== R).map(({ k, p }) => {
       const { mood } = this.house(p),
-        push = 0.26 * c.wrong * (0.3 + p.just) + (k === 'guard' ? 1 : 0.3) * (S.sour ?? 0) + 0.6 * Math.max(0, -mood) + 0.4 * (0.5 - c.trust), // prettier-ignore
+        push = 0.26 * c.wrong * (0.3 + p.just) + (k === 'guard' ? 1 : 0.3) * (S.sour ?? 0) + 0.6 * Math.max(0, -mood) + 0.4 * (0.5 - c.trust) + 0.6 * Math.max(0, -this.trade.lives.feels(this.mind(p), R.you ? 'you' : this.mind(R))), // prettier-ignore
         holds = 0.25 + (1 - p.bold) * (0.45 + (c.dread ?? 0)) + 0.5 * Math.max(0, mood) + (this.kin(p, R) ? 0.5 : 0); // prettier-ignore
       return { k, p, v: push - holds };
     }); // prettier-ignore

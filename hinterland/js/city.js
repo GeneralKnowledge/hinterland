@@ -597,7 +597,7 @@ export class City extends Part {
           return (o, who) =>
             o === who
               ? o.p.job === 'guard'
-                ? { how: 'fight', end: 9, spares: !(o.p.health < 0.5 && hash(o.p.id, 3, 953) < 0.35) }
+                ? { how: 'fight', end: 9, spares: !city.#hitsBack(o.p) }
                 : { how: 'flee' }
               : o.p.job !== 'guard' && hypot(o.x - who.x, o.z - who.z) < 9
                 ? { how: 'flee', end: 4 }
@@ -1122,6 +1122,16 @@ export class City extends Part {
   hunts() {
     return !this.trade?.yours(this.side);
   }
+  // One who fears for their life, is bold enough, and has come to think badly of whoever does this.
+  #hitsBack(p) {
+    const { lives } = this.trade,
+      id = this.mind(p);
+    return p.health < 0.5 && lives.temper(id).bold > 0.55 && lives.feels(id, 'you') < -0.12;
+  }
+  // Under which name somebody here is in the book of what happened to people (base/memory.js).
+  mind(p) {
+    return `${this.name}:${p.id}`;
+  }
   // Whoever rules here has struck one of their own. The court makes of it what it does (base/court.js), and the king's life says what one sees of that.
   #wronged(p, hurt) {
     const { trade, side } = this,
@@ -1131,7 +1141,15 @@ export class City extends Part {
       seen = this.people.list.filter(o => !o.dead && o.p !== p && o.d < 45).length;
     p.health -= hurt;
     const dead = p.health <= 0.05,
-      w = court.wronged({ name: p.name, job: p.job, post, hurt: Math.min(1, hurt), dead, seen });
+      w = court.wronged({
+        name: p.name,
+        job: p.job,
+        post,
+        mind: this.mind(p),
+        hurt: Math.min(1, hurt),
+        dead,
+        seen,
+      });
     if (dead) {
       p.dead = true;
       if (m) this.dead[p.id - 1] = this.now;

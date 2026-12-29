@@ -22,8 +22,10 @@ const WALK = 1.05,
   };
 
 // Free floor where somebody can sit down who has found no seat: near the table or the fire, and with room about them.
-function floors(plan) {
-  const { room, spots, items } = plan,
+function floors(all) {
+  // in a house of several rooms only in the one behind the front door
+  const plan = all.parts?.[0] ?? all,
+    { room, spots, items } = plan,
     xs = room.pts.map(p => p[0]),
     zs = room.pts.map(p => p[1]),
     [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)],
@@ -122,6 +124,7 @@ export class AtHome {
         go -= d;
         if (m === 1) k.way.shift();
       }
+      if (k.way?.length) now.pass?.(k.x, k.z);
       const walks = k.way?.length > 0,
         { act, seat, up = 0, turn = 0 } = walks || !g ? {} : doing(g, o.id, o.eats),
         [x, z] = toWorld(h.d, k.x, k.z);

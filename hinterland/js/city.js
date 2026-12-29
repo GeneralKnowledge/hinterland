@@ -4,6 +4,7 @@
 // cost less than one village, and only what has been done to them is remembered. Those near by are full people (base/people.js) who talk,
 // flee and fight; the rest are drawn by a Throng (base/crowd.js).
 // Everything in it is given as r and a: how far from the middle, and in which direction.
+import { TOWER, FLOOR, DOOR, STEPS } from './palace.js';
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
@@ -258,14 +259,14 @@ function stall(b, k) {
     });
 }
 // The room behind the door of one of these houses (js/indoors.js): its ground floor, in the house's own frame.
-export function roomOf({ W, dep, h, k, dx }) {
+export function roomOf({ W, dep, h, k, dx, grand }) {
   const q = i => hash(k, i, 941),
     H = (h - 0.7) / Math.max(1, Math.round(h / 3)),
     F = 0.45 - dep / 2,
-    // a big house has several rooms: this is the one behind the door, and the others stay shut
-    left = Math.max(0.45 - W / 2, dx - 2.9 - 0.8 * q(60)),
-    right = Math.min(W / 2 - 0.45, left + 5.6 + q(61)),
-    back = Math.min(dep / 2 - 0.45, F + 4.3 + 0.9 * q(62));
+    // Whoever can pay for it has all of the ground floor, in several rooms (base/chambers.js); in the others this is what is theirs, and the rest is somebody else's.
+    left = grand ? 0.45 - W / 2 : Math.max(0.45 - W / 2, dx - 2.9 - 0.8 * q(60)),
+    right = grand ? W / 2 - 0.45 : Math.min(W / 2 - 0.45, left + 5.6 + q(61)),
+    back = grand ? dep / 2 - 0.45 : Math.min(dep / 2 - 0.45, F + 4.3 + 0.9 * q(62));
   return {
     pts: [[left, F], [right, F], [right, back], [left, back]],
     high: Math.min(2.7, 0.4 + H),
@@ -540,6 +541,19 @@ function* build(list, CITY, kind, places) {
           });
         }
         y += h;
+      }
+      // the door, and the way up to it (js/palace.js has what is behind)
+      const w = DOOR.wide,
+        z = TOWER / 2;
+      b.block(0, FLOOR, z - 0.02, w, DOOR.high, 0.3, { mat: WOOD, solid: false });
+      for (const e of [-1, 1]) {
+        b.block(e * (w / 2 + 0.45), FLOOR, z, 0.8, DOOR.high + 0.1, 1.1, { mat: OLD, course: 0.5 });
+        b.block(e * 2.9, -1, z + 6.4, 0.7, 4.1, 5, { mat: OLD, course: 0.6 });
+      }
+      b.block(0, FLOOR + DOOR.high, z, w + 2.1, 0.7, 1.25, { mat: OLD, course: 0.7 });
+      for (let i = 0; i < STEPS; i++) {
+        const y = FLOOR - 0.02 - (FLOOR / (STEPS + 1)) * (i + 1);
+        b.block(0, -1, z + 4 + 0.43 * i + 0.2, 5.1, y + 1, 0.46, { mat: OLD, course: 0.8 });
       }
       b.ring(0, y + 15, 0, 15, 2.2, 2.2, { mat: OLD, gap: 0.16, n: 56, solid: false });
       b.block(0, y - 1, 0, 3, 5, 3, { mat: OLD, tx: 0.5, tz: 0.5 });

@@ -5,11 +5,14 @@ import { Splash, Flung } from 'base/splash.js';
 import { FRAG } from 'base/glsl.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
+import { Mason } from 'base/blocks.js';
+import { WOOD, BURNT, windowOf } from 'base/homes.js';
 import { TOSS } from './rules.js';
 
 const TINT = [0.03, 0.031, 0.019],
   WET = 28, // so many patches at once, the nearest
   DRY = 260, // seconds until one has dried
+  OPEN = [-3.8, -2.7, 2.9, 4.1], // and the window is pushed open, before anybody is at it, and pulled to when they have gone
   WARN = 1.9, // seconds before it flies, somebody calls
   { sin, cos, hypot, atan2, sign, abs, min } = Math;
 
@@ -29,6 +32,7 @@ export class Slops {
     Object.assign(this, { city, life });
     this.list = []; // today's: { u, id, h, high, from, to }
     this.flying = [];
+    this.wide = new Map(); // windows that stand open now
     this.reek = 0;
   }
   // The upper window of the house somebody lives in, and where one stands behind it; nothing if there is none, or it is not drawn yet.
@@ -36,7 +40,7 @@ export class Slops {
     const h = this.life.street.of(p),
       w = h && this.city.window(h.home);
     // the window is in the wall, and they lean out of it
-    return w && { x: w.x + 0.24 * sin(w.yaw), y: w.y, z: w.z + 0.24 * cos(w.yaw), yaw: w.yaw };
+    return w && { x: w.x + 0.02 * sin(w.yaw), y: w.y + 0.1, z: w.z + 0.02 * cos(w.yaw), yaw: w.yaw };
   }
   get reeks() {
     return this.reek > 0;
@@ -97,6 +101,44 @@ export class Slops {
     }
     return far;
   }
+  // A window that is being opened, or shut again: two halves on their hinges, and the dark of the room behind them.
+  #casement(e, on) {
+    const { city, life } = this,
+      t = on && e.high ? this.#since(e) : 1e9,
+      had = this.wide.get(e);
+    if (t < OPEN[0] || t > OPEN[3]) {
+      if (had) had.forEach(m => life.look.drop(m));
+      return void this.wide.delete(e);
+    }
+    let l = had;
+    if (!l) {
+      const p = life.street.s.people[e.id],
+        w = p && city.window(life.street.of(p).home);
+      if (!w?.size || hypot(w.x - city.eye.x, w.z - city.eye.z) > 60) return;
+      const { w: W, t: H, sill, out, whose, means } = w.size,
+        hole = new Mason(whose),
+        at = u => ({ x: w.x - sin(w.yaw) * (out + 0.02) + cos(w.yaw) * u, y: w.y + sill, z: w.z - cos(w.yaw) * (out + 0.02) - sin(w.yaw) * u }); // prettier-ignore
+      hole.block(0, 0, 0, W, H, 0.02, { mat: BURNT, solid: false });
+      l = [life.look.mesh(hole, at(0))];
+      for (const s of [-1, 1]) {
+        const b = new Mason(whose),
+          wood = { mat: WOOD, solid: false, seed: 0.4 },
+          half = W / 2;
+        b.block(-s * half * 0.5, 0.03, -0.03, half - 0.06, H - 0.06, 0.012, { ...windowOf(whose, means, 0.5 + s * 0.2), solid: false }); // prettier-ignore
+        for (const u of [0.03, half - 0.03]) b.block(-s * u, 0, -0.03, 0.06, H, 0.035, wood);
+        for (const v of [0, H - 0.06]) b.block(-s * half * 0.5, v, -0.03, half, 0.06, 0.035, wood);
+        const m = life.look.mesh(b, at(s * half));
+        m.s = s;
+        l.push(m);
+      }
+      l[0].o.rotation.y = w.yaw;
+      l.yaw = w.yaw;
+      this.wide.set(e, l);
+    }
+    const a =
+      smooth(OPEN[0], OPEN[1], t) * (1 - smooth(OPEN[2], OPEN[3], t)) * (1.75 + 0.3 * hash(e.id, 4, 981));
+    for (const m of l.slice(1)) m.o.rotation.y = l.yaw - m.s * a;
+  }
   // Seconds since each of them flew, for those that matter to whoever is in the street now.
   #since(e) {
     return (this.life.u - e.u) * this.life.street.set.secs;
@@ -132,6 +174,8 @@ export class Slops {
       { u } = this.life;
     this.reek = Math.max(0, this.reek - dt);
     this.#today();
+    for (const e of this.wide.keys()) if (!this.list.includes(e)) (this.wide.get(e).forEach(m => this.life.look.drop(m)), this.wide.delete(e)); // prettier-ignore
+    for (const e of this.list) if (e.high) this.#casement(e, on);
     const was = this.was ?? u;
     this.was = u;
     for (const f of this.flying) {

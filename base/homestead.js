@@ -2,7 +2,7 @@
 // a cabin of logs, a landing stage, a kitchen garden, baskets, and beer. All of it is built with a Mason in the stuff of homes.js, in a frame of
 // its own, front to -z, y 0 at the ground. g(x, z): how high the ground is there, from the frame.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './homes.js';
+import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, windowOf } from './homes.js';
 import {
   put,
   stick,
@@ -299,7 +299,7 @@ export function logCabin(b, k, g) {
   door.block(0, 1.82, -0.04, 1.24, 0.14, 0.34, w);
   door.block(0, -0.25, -0.5, 1.35, 0.3, 0.66, { mat: STONE });
   const pane = put(b, P, 0.93, F);
-  pane.block(0, 0, 0.02, 0.68, 0.68, 0.05, { mat: GLOW, ...no });
+  pane.block(0, 0, 0.02, 0.68, 0.68, 0.05, { ...windowOf(0.37, 0.6), ...no });
   for (const e of [-1, 1]) {
     pane.block(e * 0.38, -0.05, -0.05, 0.09, 0.8, 0.3, w);
     pane.block(e * 0.63, -0.02, -0.18, 0.36, 0.72, 0.045, { ...w, yaw: e * 0.12, seed: 0.7 });

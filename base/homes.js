@@ -8,7 +8,7 @@ import { Puffs } from './water.js';
 import { hash, smooth } from './random.js';
 import { YEAR } from './world.js';
 import { plate } from './patches.js';
-import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD } from './stuff.js';
+import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf } from './stuff.js';
 import { put, stick, rock } from './goods.js';
 import {
   heap,
@@ -28,7 +28,7 @@ import {
 } from './handmade.js';
 import { lasting, PICKED } from './salvage.js';
 
-export { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD };
+export { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf };
 // Dyes there are to be had: ochre, slate, moss, madder, indigo, bone, plum, teal, soot, clay, olive, rust, ash blue, wine, straw, black.
 export const DYES = [
   0x85693a, 0x4a5058, 0x2f4a26, 0x6e2a1f, 0x262f52, 0xa39a84, 0x4a2a44, 0x1f4c4a, 0x2c2a28, 0x9a5f45,
@@ -317,7 +317,7 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
           boards(b, x, y + s / 2, F - 0.02, s + 0.25, s + 0.12, H(79 + i)); // it broke in some storm, and glass or horn costs money
           continue;
         }
-        b.block(x, y, F, s, s, 0.12, { mat: GLOW, ...no });
+        b.block(x, y, F, s, s, 0.12, { ...windowOf(H(70), means, H(68 + i)), ...no });
         b.block(x, y + s * 0.45, F - 0.03, s + 0.04, 0.05, 0.14, timber);
         b.block(x + 0.02, y, F - 0.03, 0.045, s, 0.14, timber);
         b.block(x, y - 0.08, F - 0.06, s + 0.3, 0.08, 0.2, timber);
@@ -537,6 +537,7 @@ export class Homes {
       uBounce: { value: new THREE.Vector3(...(land.bounce ?? [0.035, 0.035, 0.035])) },
       uFire: { value: new THREE.Vector4(0, 0, 0, 0) },
       uHome: { value: 0 },
+      uEven: { value: new THREE.Vector2() },
     };
     this.mat = stage.mat(homeV, homeF, this.U, { defines: { FOLKS: 16 } });
     this.flag = stage.mat(homeV, homeF, this.U, { side: THREE.DoubleSide, defines: { FLAG: 1, FOLKS: 16 } });
@@ -987,6 +988,7 @@ export class Homes {
     near.sort((a, b) => a[0] - b[0]);
     const ask = lamps.map(l => [Math.hypot(l[0] - eye.x, l[2] - eye.z), l]).sort((a, b) => a[0] - b[0])[0];
     this.fire = ask && ask[0] < 160 ? ask[1] : null;
+    this.U.uEven.value.set(part, dark);
     this.U.uHome.value = 0.12 + dark * (part > 0.74 && part < 0.97 ? 0.35 : 1.4);
     for (const p of this.puffs) {
       const h = near[Math.floor(p.i / 5)]?.[1];

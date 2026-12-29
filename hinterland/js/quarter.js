@@ -219,12 +219,13 @@ export class Quarter {
         }),
         t = f.top(h);
       this.high.delete(1000 + h.id);
-      raise(b, s, { ...h, stage: f.stage(h), down: max(0, y - low) }, air, (u, v, w) =>
+      raise(b, s, { ...h, stage: f.stage(h), down: max(0, y - low) }, air, (u, v, w, size) =>
         this.high.set(1000 + h.id, {
           x: CITY.x + h.mid[0] + u,
           y: CITY.y + y + v,
           z: CITY.z + h.mid[1] + w,
           yaw: Math.atan2(-h.fx, -h.fz),
+          size: { ...size, whose: h.look, means: h.means },
         }),
       );
       if (t && f.stage(h) === 2) {

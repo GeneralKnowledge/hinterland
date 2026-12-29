@@ -6,6 +6,7 @@ import { THINGS } from './held.js';
 
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   HEAD = [9],
+  LEGS = [1, 2, 3, 4, 13, 14],
   len = p => Math.hypot(...OFF[p]),
   BODY = {
     upper: len(PART.foreR),
@@ -64,6 +65,7 @@ export function holding(p, v, clip, use) {
 export function lean(M, a, w, k = 1) {
   const l = w.lean * k;
   M.turn(a, UPPER, -l);
+  if (w.use.sill) M.turn(a, LEGS, -1.75);
   M.turn(a, UPPER, -w.turn * k, 1);
   if (w.use.walks) return;
   M.turn(a, HEAD, l * 0.35 + (w.use.mouth ? 0.2 * (w.sip ?? 0) : -0.16 * k));

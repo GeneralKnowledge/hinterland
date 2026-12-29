@@ -4,6 +4,7 @@
 // USES.name = {
 //   long     seconds once round; it goes on for ever, and nobody is quite in step with anybody else
 //   clip     the recorded movement underneath (moves.js), which has the legs and the head; 'idle-a' unless said. walks: also done on the move
+//   once     begun at its first moment and not begun again
 //   seat     they sit on something 0.45 m high
 //   rests    a share of the time now and then in which they stop: the things stay where the first moment has them
 //   high     the height of what they work at, in metres, for uses that can be done at another height
@@ -35,6 +36,7 @@ const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
   { sin, cos, max, min, hypot } = Math;
 
+export const TOSS = 2.5; // seconds until it flies
 export const USES = {
   sweep: { long: 1.9, lean: 0.06, things: [{ thing: 'broom', keys: [
     { u: 0, end: [0.55, 0.01, 0.6], from: [-0.1, 1.13, 0.3], face: [0, -0.3, 1] },
@@ -153,6 +155,28 @@ export const USES = {
     { u: 0.45, end: [0, 0.96, 0.62], from: [0, 1.04, 0.1] },
     { u: 0.75, end: [0, 0.96, 0.62], from: [0, 1.08, 0.1] },
   ] }] }, // prettier-ignore
+  // flung out with a swing: held, drawn back, thrown at 0.55, shaken out
+  toss: { long: TOSS / 0.55, once: true, lean: 0.12, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.16, 0.36], from: [0, 0.3, 0.33], face: FWD },
+    { u: 0.3, end: [0, 1.18, 0.38], from: [0, 0.3, 0.36] },
+    { u: 0.45, end: [0.1, 1.12, 0.22], from: [0.08, 0.5, 0.42] },
+    { u: 0.55, end: [0, 1.3, 0.78], from: [0, 1.1, 0.2] },
+    { u: 0.68, end: [0, 1.08, 0.84], from: [0, 1.4, 0.3] },
+    { u: 0.9, end: [0, 1.06, 0.7], from: [0, 1.36, 0.24] },
+    { u: 1, end: [0, 1.06, 0.68], from: [0, 1.36, 0.24] },
+  ] }] }, // prettier-ignore
+  // the same leaning out of a window, with the sill before them
+  tossdown: { long: TOSS / 0.55, once: true, lean: 0.62, most: 0.75, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.36, 0.72], from: [0, 0.5, 0.7], face: FWD },
+    { u: 0.3, end: [0, 1.38, 0.74], from: [0, 0.5, 0.72] },
+    { u: 0.45, end: [0.06, 1.38, 0.62], from: [0.05, 0.7, 0.72] },
+    { u: 0.55, end: [0, 1.32, 1.06], from: [0, 1.34, 0.5] },
+    { u: 0.68, end: [0, 1.1, 1.02], from: [0, 1.6, 0.66] },
+    { u: 0.9, end: [0, 1.1, 0.96], from: [0, 1.6, 0.6] },
+    { u: 1, end: [0, 1.1, 0.95], from: [0, 1.6, 0.6] },
+  ] }] }, // prettier-ignore
   // ---- carried
   bucket: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }] },
   buckets: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'bucket', hands: [-1], hang: true }] }, // prettier-ignore
@@ -266,12 +290,12 @@ export class Worker {
     const U = USES[name];
     if (name !== this.name) {
       this.name = name;
-      this.t = U.rests || U.mouth ? 0 : this.t % 1;
+      this.t = U.rests || U.mouth || U.once ? 0 : this.t % 1;
       this.arms = [null, null];
       this.round = 0;
     }
-    const long = (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
-    if (o.time !== undefined) this.t = (o.time / long) % 1;
+    const long = U.once ? U.long : (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
+    if (o.time !== undefined) this.t = U.once ? min(0.999, o.time / long) : (o.time / long) % 1;
     else if (dt > 0) {
       // now and then a breath, before the next one is begun
       const rest = U.rests && this.t === 0 && noise(this.round * 0.77, this.id, 1951) > 0.72 - U.rests * 0.3;
@@ -279,6 +303,7 @@ export class Worker {
       else {
         this.stop = 0;
         this.t += dt / long;
+        if (U.once) this.t = min(this.t, 0.999);
         if (this.t >= 1) {
           this.t = U.rests ? 0 : this.t % 1;
           this.round++;

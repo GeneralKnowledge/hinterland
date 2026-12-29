@@ -12,6 +12,8 @@ const CALLS = {
   dog: { n: [1, 1], gap: 0.3, len: 0.13, f: 260, bend: [0.8, 1.5, 0.7], form: [[620, 2.5, 1], [1400, 3, 0.7]], air: 0.35, v: 0.9 }, // prettier-ignore
   bark: { n: [1, 2], gap: 0.27, len: 0.14, f: 250, bend: [0.8, 1.55, 0.65], form: [[600, 2.5, 1], [1350, 3, 0.7]], air: 0.35, v: 1 }, // prettier-ignore
   cat: { n: [1, 1], gap: 0, len: 0.62, f: 520, bend: [0.9, 1.35, 1.2, 0.8], form: [[1100, 3, 1], [2400, 4, 0.5]], air: 0.04, v: 0.3 }, // prettier-ignore
+  // two syllables from a window, before a bucket is emptied out of it
+  below: { parts: [[0, 0.3, [0.9, 1.15, 1.05]], [0.34, 0.5, [1.35, 1.3, 0.9]]], f: 205, form: [[620, 4, 1], [1150, 5, 0.6], [2600, 5, 0.2]], air: 0.1, v: 0.5 }, // prettier-ignore
   // of the woods (beasts.js, wild.js, small.js)
   deer: {
     n: [1, 1],

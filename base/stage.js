@@ -64,7 +64,7 @@ function noiseTexture() {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  t.anisotropy = 2; // it is noise: with 4 nothing looks better, and the ground costs a twentieth more
   t.needsUpdate = true;
   return t;
 }

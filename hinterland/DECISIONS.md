@@ -178,6 +178,14 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from
   `about()` in `base/random.js`. Left round on purpose: the storm circle and other old monuments, dances, millstones, ricks. A new village thing is drawn unevenly or it is a fault.
 
+### Fighting, 29 December 2026
+
+- No fixed set of blows. A recorded cut or thrust is bent so that it goes through a chosen point; the recorded movement stays, so nobody flails. The one record of injuries decides how well arm and leg do it.
+- Limbs come off by an edge only, with enough speed and at an uncovered place, so they are uncommon: about 2 in 150 wounds.
+- Nothing about a formation is written down as a bonus. Two lines are people with weight and speed; a wedge, a wall or a slope is good or bad because of who meets whom. In 36 to 50 a side, standing
+  in a wall, a deep block and a wedge do better against a charging line; a quarter held back does worse, because the front is thinner.
+- A commander does not look up what is good. They fight it out in their head, small, by the same rules. With equal numbers a good one beat a hothead 14 of 14; against 80 the same fifty won 1 of 10, against 120 none.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

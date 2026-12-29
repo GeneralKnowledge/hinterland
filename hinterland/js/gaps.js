@@ -6,7 +6,7 @@ import { dug, drawWell } from 'base/wells.js';
 import { heap } from 'base/handmade.js';
 import { sign } from 'base/oldways.js';
 import { about, hash } from 'base/random.js';
-import { face } from './raise.js';
+import { face } from 'base/towers.js';
 
 const { min, max, floor, round, PI } = Math,
   no = { solid: false },

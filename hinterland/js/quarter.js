@@ -7,6 +7,7 @@ import { rough } from 'base/handmade.js';
 import { sign, TRADES } from 'base/oldways.js';
 import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
+import { ageAt } from 'base/ages.js';
 import { Fabric, AGE, inside } from './fabric.js';
 import { raise, ground, aloft, stair, tall } from './raise.js';
 import { fill } from './gaps.js';
@@ -219,14 +220,19 @@ export class Quarter {
         }),
         t = f.top(h);
       this.high.delete(1000 + h.id);
-      raise(b, s, { ...h, stage: f.stage(h), down: max(0, y - low) }, air, (u, v, w, size) =>
-        this.high.set(1000 + h.id, {
-          x: CITY.x + h.mid[0] + u,
-          y: CITY.y + y + v,
-          z: CITY.z + h.mid[1] + w,
-          yaw: Math.atan2(-h.fx, -h.fz),
-          size: { ...size, whose: h.look, means: h.means },
-        }),
+      raise(
+        b,
+        s,
+        { ...h, family: h.faced && ageAt(f.folk, h.faced), stage: f.stage(h), down: max(0, y - low) },
+        air,
+        (u, v, w, size) =>
+          this.high.set(1000 + h.id, {
+            x: CITY.x + h.mid[0] + u,
+            y: CITY.y + y + v,
+            z: CITY.z + h.mid[1] + w,
+            yaw: Math.atan2(-h.fx, -h.fz),
+            size: { ...size, whose: h.look, means: h.means },
+          }),
       );
       if (t && f.stage(h) === 2) {
         const top = aloft(h, t),

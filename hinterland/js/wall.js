@@ -6,6 +6,7 @@
 // Places are given in metres from the middle of the city, x and z; along a side of the wall one counts from its first corner (u), and outwards from its middle (v).
 import { hash, lerp, smooth } from 'base/random.js';
 import { along, beside, long as length } from 'base/townplan.js';
+import { ages, ageAt, bare } from 'base/ages.js';
 import { HALF as WAYS, squareOf } from 'base/townfill.js';
 
 const { min, max, cos, sin, hypot, round, floor, ceil, abs, atan2, tan } = Math;
@@ -398,9 +399,10 @@ export function linesOf(site) {
 }
 
 // ------------------------------------------------------------------ what happened to it
-// How a piece was built. old: great squared stones, most of the first wall. field: whatever stones the fields gave. cut: small squared stone, paid for by good years.
-// brick: what one builds with when there is neither stone nor time. new: cut last month.
-export const STYLES = ['old', 'field', 'cut', 'brick', 'new'];
+// How a piece was built. old0 to old3: great squared stones, most of the first wall. cut0 to cut3: small squared stone, paid for by good years. The number is the
+// quarry, and so the family that ruled then (base/ages.js). field: whatever stones the fields gave. brick: what one builds with when there is neither stone nor
+// time. new: cut last month.
+export const STYLES = ['field', 'brick', 'new', ...[0, 1, 2, 3].flatMap(i => [`old${i}`, `cut${i}`])];
 const SAYS = {
   begun: 'The first wall is built, of great stones, all the way round',
   siege: 'An army lies before the wall',
@@ -408,6 +410,7 @@ const SAYS = {
   held: 'The wall is broken, and held by those who stand in the gap',
   rich: 'A good year: the wall is raised and given a better tower',
   poor: 'A bad year: stones fall from the wall and nobody puts them back',
+  front: 'Another family rules, and puts a new front on the wall where people arrive',
 };
 // Everything about a wall follows from the city, the seed of the world and what has been done to it since the game began, so nothing of it is saved.
 // years: how old the city is. since: [{ day, from }], each time it was stormed in this game; from: the direction the army came from. day: today.
@@ -420,15 +423,19 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     END = line.left ?? years, // nobody looks after it from then on
     h = (i, q) => hash(K + i * 7, q, 2203),
     log = [{ year: line.begun, what: 'begun', text: SAYS.begun }],
+    folk = ages(seed, line.id, max(years, 1)), // which family ruled when, and how it built
     parts = line.parts.map(p => ({ ...p })),
     // none where a corner goes in sharply: it would stand in the way along the top
     towers = line.nodes.filter(o => !o.gate && !(o.corner && line.sides[o.side].turn < -0.45) && !line.gates.some(g => hypot(g.x - o.x, g.z - o.z) < GATE + 1)).map(o => ({ x: o.x, z: o.z, y: o.y, corner: o.corner, side: o.side })); // prettier-ignore
   // ---- as it was laid out
-  const N = parts.length;
+  const N = parts.length,
+    first = ageAt(folk, line.begun),
+    gates = line.gates.map(g => ({ i: g.i, x: g.x, z: g.z, first, front: null }));
+  for (const t of towers) t.shaft = [{ kind: first.tower, style: `old${first.stone}`, year: line.begun, to: 1, tip: 'flat' }]; // prettier-ignore
   parts.forEach((p, i) => {
     p.high = lerp(5.4, 8.6, p.easy) + max(0, p.up - 0.8); // how high one walks on it, above the line of the ground
     p.low = 0; // how much of that is not of the first wall
-    p.style = hash(K + floor((i + 2 * h(0, 3)) / 3), 5, 2203) < 0.34 ? 'field' : 'old'; // several gangs built it, each with the stone it had
+    p.style = hash(K + floor((i + 2 * h(0, 3)) / 3), 5, 2203) < 0.34 ? 'field' : `old${first.stone}`; // several gangs built it, each with the stone it had
     p.top = p.style;
     p.worn = 0.35 + 0.25 * h(i, 2);
     p.mends = [];
@@ -447,17 +454,61 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
       }
       return b;
     };
-  let wealth = 0.5;
+  // a tower as somebody of a later age leaves it. Rarely all of it is new: they build on what stands, or put their own shape round it
+  const again = (t, y, a) => {
+    const q = i => hash(K + i, y + 31 * towers.indexOf(t), 2223),
+      own = { kind: a.tower, style: `cut${a.stone}`, tip: a.tip, year: y },
+      top = t.shaft.at(-1);
+    t.open = false;
+    t.steep = a.roof;
+    if (top.kind === own.kind && top.style === own.style) return void (top.year = y); // it is theirs already
+    if (q(1) < 0.2) [t.shaft, t.coat] = [[{ ...own, to: 1 }], null];
+    else if (q(1) < 0.62) {
+      const at = 0.45 + 0.3 * q(2);
+      t.shaft = [...t.shaft.filter((s, i) => !i || t.shaft[i - 1].to < at - 0.12), { ...own, to: 1 }];
+      t.shaft.at(-2).to = min(t.shaft.at(-2).to, at);
+    } else t.coat = { ...own, to: 0.6 + 0.4 * q(3), r: q(4) };
+  };
+  // a new front, from piece i so far to either side: it hides older stone and older repairs, as far as the money goes
+  const hide = (i, n, y, a, rich) => {
+    for (let d = -n; d <= n; d++) {
+      const p = near(i, d + N);
+      if (p.u1 - p.u0 < 6) continue;
+      const q = k => hash(p.no + k, y, 2224),
+        last = abs(d) === n && n > 0;
+      p.skin = { style: `cut${a.stone}`, year: y, to: rich > 0.6 && !last ? 1 : 0.55 + 0.35 * q(1), r: q(2), short: last || q(3) > rich + 0.3 }; // prettier-ignore
+      p.worn *= 0.7;
+      const t = towers.find(t => line.nodes[p.node].x === t.x && line.nodes[p.node].z === t.z);
+      if (t && q(4) < 0.35 + 0.5 * rich) again(t, y, a);
+    }
+  };
+  let wealth = 0.5,
+    rules = first;
   for (let y = line.begun + 18; y < END; y += 9 + floor(8 * hash(K, y, 2205))) {
-    const c = hash(K, y, 2206);
+    const c = hash(K, y, 2206),
+      now = ageAt(folk, y);
     wealth = min(1, max(0, wealth + 0.5 * (hash(K, y, 2207) - 0.5)));
+    // whoever is new wants it to be seen, first of all where people arrive. Who is poor waits for better years
+    if (now !== rules && wealth > 0.26 && gates.length && hash(K, y, 2225) < now.hides) {
+      rules = now;
+      const n = wealth > 0.7 && gates.length > 1 ? 2 : 1,
+        k = floor(hash(K, y, 2226) * gates.length);
+      for (let j = 0; j < n; j++) {
+        const g = gates[(k + j) % gates.length],
+          i = parts.findIndex(p => p.gate0 === g.i || p.gate1 === g.i);
+        if (i < 0) continue;
+        g.front = { kind: now.tower, style: `cut${now.stone}`, tip: now.tip, year: y, r: hash(K + j, y, 2227), to: 0.62 + 0.3 * wealth }; // prettier-ignore
+        hide(i, floor(1 + 4 * wealth * now.hides), y, now, wealth);
+      }
+      log.push({ year: y, what: 'front', gate: gates[k].i, text: SAYS.front });
+    }
     if (c < 0.3) {
       const i = weakest(y),
         p = parts[i],
         broke = hash(K, y, 2208) < 0.62;
       log.push({ year: y, what: 'siege', part: i, text: SAYS.siege });
       if (broke) {
-        const style = wealth > 0.62 ? 'cut' : wealth > 0.3 ? 'field' : 'brick',
+        const style = wealth > 0.62 ? `cut${now.stone}` : wealth > 0.3 ? 'field' : 'brick',
           long = p.u1 - p.u0;
         p.mends.push({ year: y, style, at: lerp(0.28, 0.72, hash(K, y, 2209)) * long, w: min(long * 0.5, 6 + 7 * hash(K, y, 2210)), why: 'breach' }); // prettier-ignore
         log.push({ year: y, what: hash(K, y, 2211) < 0.4 ? 'breach' : 'held', part: i, text: SAYS[hash(K, y, 2211) < 0.4 ? 'breach' : 'held'] }); // prettier-ignore
@@ -467,7 +518,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
       p.hoard = y; // the wooden gallery that was put up for it
       p.high = min(p.high + 0.9, 10.6);
       p.low += 0.9;
-      p.top = broke && wealth < 0.35 ? 'field' : 'cut';
+      p.top = broke && wealth < 0.35 ? 'field' : `cut${now.stone}`;
     } else if (wealth > 0.55) {
       const i = floor(hash(K, y, 2212) * N);
       for (let d = 0; d < 3 + floor(4 * wealth); d++) {
@@ -475,14 +526,12 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
           more = 0.5 + p.easy * 0.8;
         p.high = min(p.high + more, 10.6);
         p.low = min(3.6, p.low + more);
-        p.top = 'cut';
+        p.top = `cut${now.stone}`;
         p.worn *= 0.45;
+        const t = towers.find(t => line.nodes[p.node].x === t.x && line.nodes[p.node].z === t.z);
+        if (t && (!d || hash(K + d, y, 2213) < 0.45)) again(t, y, now);
       }
       log.push({ year: y, what: 'rich', part: i, text: SAYS.rich });
-      const t = towers[floor(hash(K, y, 2213) * towers.length)];
-      t.kind = 'round';
-      t.style = 'cut';
-      t.year = y;
     } else if (wealth < 0.42) {
       const i = floor(hash(K, y, 2214) * N);
       for (let d = 0; d < 4; d++) {
@@ -515,14 +564,20 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
       gap = { at: long * lerp(0.35, 0.65, hash(K, round(e.day), 2222)), w: min(9, long * 0.36), day: e.day };
     if (old < MENDED)
       b.breach = { ...gap, stage: old < 12 ? 0 : old < 45 ? 1 : 2, high: old < 45 ? 0.3 : lerp(0.3, 0.92, (old - 45) / (MENDED - 45)) }; // prettier-ignore
-    else b.mends.push({ ...gap, year: years, style: old < 720 ? 'new' : 'cut', why: 'breach' });
+    else
+      b.mends.push({
+        ...gap,
+        year: years,
+        style: old < 720 ? 'new' : `cut${folk.at(-1).stone}`,
+        why: 'breach',
+      });
     log.push({ year: years, day: e.day, what: 'breach', part: b.i, text: SAYS.breach });
   }
   if (was)
     for (const p of parts) {
       const o = was.parts.find(o => hypot(o.x - p.x, o.z - p.z) < 1);
       if (o) {
-        for (const k of ['high', 'low', 'style', 'top', 'worn', 'props', 'hoard', 'no']) p[k] = o[k];
+        for (const k of ['high', 'low', 'style', 'top', 'worn', 'props', 'hoard', 'no', 'skin']) p[k] = o[k];
         p.mends = [...o.mends, ...p.mends];
         p.breach ??= o.breach;
       } else if (years - line.begun < 3) [p.style, p.top, p.worn] = ['new', 'new', 0];
@@ -550,7 +605,7 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
       by = [next, next - 1].map(k => parts[(k + N) % N]),
       l = by.map(p => p.high);
     const o = was?.towers.find(o => hypot(o.x - t.x, o.z - t.z) < 0.5);
-    if (o) [t.kind, t.style, t.year] = [o.kind, o.style, o.year];
+    if (o) [t.shaft, t.coat, t.open, t.steep] = [o.shaft, o.coat, o.open, o.steep];
     t.i = next;
     t.a = atan2(t.z - line.about[1], t.x - line.about[0]);
     t.easy = max(...by.map(p => p.easy));
@@ -562,8 +617,8 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
         : 'stands';
     t.walk = max(...l);
     t.foot = min(...l);
-    t.kind ??= h(i, 21) < 0.2 ? 'open' : 'square';
-    t.style ??= 'old';
+    t.open ??= h(i, 21) < 0.2; // only as high as the wall: a place to stand
+    t.steep ??= first.roof;
     t.high = t.walk + lerp(3.4, 5.4, t.easy) + (t.corner ? 1.4 : 0) + 1.2 * h(i, 22);
     t.wide = lerp(5.6, 7.6, t.easy) + (t.corner ? 1 : 0);
     t.roof = line.left === null && h(i, 23) < (line.dry ? 0.12 : 0.42);
@@ -577,7 +632,15 @@ export function history(line, seed, { years = 320, since = [], day = 0 } = {}) {
     }
     if (!line.alone(t.x, t.z)) t.left = 'gone';
   }
-  return { id: line.id, line, parts, towers, log, wealth, seed: K };
+  for (const g of gates) g.front ??= was?.gates.find(o => hypot(o.x - g.x, o.z - g.z) < 1)?.front ?? null;
+  // where the new fronts have holes, now that everything is as high as it is
+  for (const p of parts)
+    if (p.skin) {
+      const s = p.skin,
+        q = i => hash(p.no + i, floor(s.r * 9973), 2228);
+      s.gaps = bare(p.u1 - p.u0, p.high * s.to, q, min(1, (years - s.year) / 220), s.short);
+    }
+  return { id: line.id, line, parts, towers, gates, folk, log, wealth, seed: K };
 }
 // An old wall that a newer one stands round. Nobody mends it. First the wood goes, then the battlements, then whole pieces of it into houses, and people break
 // through wherever that saves them a walk. for how many years this has gone on: `n`. A piece stands, or is a stump, or is gone.

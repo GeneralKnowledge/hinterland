@@ -1,8 +1,8 @@
 // Fighting, and being laid out: who takes what, where one wakes, and what is said about it.
 import { FRAG } from 'base/glsl.js';
 import { Fight } from 'base/fight.js';
-import { ARMS, AXE } from 'base/arms.js';
-import { WEAR } from 'base/crowd.js';
+import { ARMS, AXE, SPEAR, MACE } from 'base/arms.js';
+import { GEAR, WEAR } from 'base/crowd.js';
 import { disarm, strip } from '../wares.js';
 import { most, ERG, ASHLAR, VERDURE, WEALD } from '../lands.js';
 
@@ -28,6 +28,20 @@ export function beaten(g) {
       }
       return had;
     };
+  // A blow too many against what was held up: it is struck out of the hand, and lies some steps away.
+  const GEARS = { [SPEAR]: GEAR.spear, [MACE]: GEAR.mace };
+  const slips = (o, dx, dz) => {
+    const k = st.sword,
+      of = crowd.list.includes(o) && g.folk().find(p => p.people.list.includes(o))?.people;
+    if (!of || !k || k === AXE || st.shield || Math.random() > 0.55) return;
+    disarm(st, k);
+    st.sword = 0;
+    const side = Math.random() < 0.5 ? -1 : 1,
+      it = of.pieces.drop(o, { gear: GEARS[k] ?? GEAR.sword }, [st.x, st.y + 1.2, st.z], [dx * 1.5 + dz * side * 1.6, 2.4, dz * 1.5 - dx * side * 1.6]); // prettier-ignore
+    it.own = k;
+    sound.clang(0.8);
+    g.shell.hint(`Your ${ARMS[k].short.toLowerCase()} is struck out of your hand.`, 3);
+  };
   const fight = new Fight(stage, crowd, st, one, {
     frag: FRAG,
     sound,
@@ -97,5 +111,6 @@ export function beaten(g) {
   fight.most = () => (st.T < (st.weak ?? -1) ? 0.6 : 1);
 
   fight.onAir = (yaw, hands, more) => craft.chop(yaw, hands, more);
+  fight.onBeaten = slips;
   return { fight };
 }

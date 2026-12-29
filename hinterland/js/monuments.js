@@ -6,6 +6,7 @@ import { TO } from 'base/rites.js';
 import { YEAR } from 'base/world.js';
 import { heavens } from 'base/moon.js';
 import { past, aim, tell } from 'base/great-past.js';
+import { reigns, clanOf } from 'base/ages.js';
 import { AGE } from './fabric.js';
 
 const { floor, min, max } = Math,
@@ -18,29 +19,11 @@ export const yearOf = day => AGE + day / YEAR,
 // ---------------------------------------------------------------- who ruled
 // Everybody who ruled before the first day of play: { name, k, house, from, to, end: 'died' | 'overthrown', just }. names: [beginnings, endings].
 // A house rules until somebody takes it from them.
-export function forebears(seed, names, until = AGE) {
-  const h = (i, j) => hash(floor(seed * 9973) + i, j, 2101),
-    l = [];
-  let y = 0,
-    house = 0;
-  for (let i = 0; y < until; i++) {
-    const to = y + 9 + 27 * h(i, 1),
-      end = h(i, 2) < 0.2 ? 'overthrown' : 'died',
-      name = names[0][floor(h(i, 3) * names[0].length)] + names[1][floor(h(i, 4) * names[1].length)];
-    l.push({
-      name,
-      k: h(i, 5),
-      house,
-      from: floor(y),
-      to: floor(min(to, until)),
-      end: to >= until ? 'died' : end,
-      just: h(i, 6),
-    });
-    y = to;
-    if (end === 'overthrown') house++;
-  }
-  return l;
-}
+export const forebears = (seed, names, until = AGE) =>
+  reigns(seed, until).map(({ call, ...r }) => ({
+    name: call.map((v, i) => names[i][floor(v * names[i].length)]).join(''),
+    ...r,
+  }));
 // Those since. reigns: everybody who has ruled, as the court keeps them, if there is one: they end with whoever rules now.
 // Without it, from what the world remembers (trade.js notes them). side: the city's; ruler: who rules now, or null.
 export function since(deeds, side, ruler, reigns) {
@@ -112,7 +95,7 @@ export function minster(seed, axis, names) {
       from: first,
       to: AGE - 4,
       size: SIZE,
-      clans: reigns.map(r => ({ clan: hash(floor(seed * 9973), r.house, 2104), name: r.house, from: r.from, pray: of(r.from).prays })), // prettier-ignore
+      clans: reigns.map(r => ({ clan: clanOf(seed, r.house), name: r.house, from: r.from, pray: of(r.from).prays })), // prettier-ignore
       who: y => at(y).name,
       poor: y => 0.5 * hash(floor(y / 40), floor(seed * 9973), 2105),
     });
@@ -122,7 +105,7 @@ export function minster(seed, axis, names) {
   rec.kings = reigns
     .filter(r => r.from >= first && r.from < from)
     .slice(-6)
-    .map(r => ({ of: 'ruler', k: r.k, clan: hash(floor(seed * 9973), r.house, 2104), years: AGE - r.to, ...(r.end === 'overthrown' ? { head: false } : {}) })); // prettier-ignore
+    .map(r => ({ of: 'ruler', k: r.k, clan: clanOf(seed, r.house), years: AGE - r.to, ...(r.end === 'overthrown' ? { head: false } : {}) })); // prettier-ignore
   const look = aim(faiths[0].prays, axis),
     now = faiths.at(-1);
   return {

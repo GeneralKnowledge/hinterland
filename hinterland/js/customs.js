@@ -11,6 +11,7 @@ import { hash } from 'base/random.js';
 import { sample } from './map.js';
 import { Brewing } from './customs/brewing.js';
 import { Thatching } from './customs/thatching.js';
+import { Hivework } from './customs/hives.js';
 import { Children } from './customs/children.js';
 import { Water } from './customs/water.js';
 import { Meals } from './customs/meals.js';
@@ -25,6 +26,7 @@ export class Customs {
       brewing,
       new Thatching(g, (v, date) => brewing.at(v, date)),
       this.children,
+      new Hivework(g), // on a few mornings in the year, and nobody else knows how
       new Water(g),
       new Meals(g, (v, date) => brewing.at(v, date)), // last: they eat when nothing else is on
     ];

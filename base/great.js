@@ -27,10 +27,11 @@ const QUARRIES = [
   { stone: { mat: OLD, course: 0.17, glyph: -3 }, trim: { mat: OLD, glyph: -4 } }, // brick, with pale stone where it matters
   { stone: { mat: OLD, course: 0.36, glyph: -4 }, trim: { mat: OLD, glyph: -5 } }, // pale, trimmed with grey
 ];
+export const quarry = clan => floor(hash(floor(clan * 9973), 2, 1901) * QUARRIES.length); // whose stone it is
 export function manner(clan, skill) {
   const h = i => hash(floor(clan * 9973), i, 1901),
     rounds = h(1) < 0.3, // some keep to round arches for ever
-    q = QUARRIES[floor(h(2) * QUARRIES.length)];
+    q = QUARRIES[quarry(clan)];
   return {
     clan,
     skill,

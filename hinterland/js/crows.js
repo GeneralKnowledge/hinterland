@@ -2,6 +2,8 @@
 // where something has died they come over it one party after another, go round high above for a while and come down, so circling crows say where to
 // look. When the sun goes down they all fly to one wood, others from further off join them there, and they go round over it until it is dark. Magpies
 // keep to people's houses in twos and threes, and come to a carcass after the crows. In the dry lands there are none.
+// A camp that nobody has been at for five minutes draws them as well (camps()): they sit in the trees and look for a while, one comes down and then the others, and
+// each carries off a piece to a branch, with somebody after it who would rather have that one. Whoever comes back sends them up.
 // What they do follows from the hour and from what lies there; nothing is saved.
 //   carrion()   { id, x, z, y, n, r } for each: what lies there now, how many parties it is worth, how far round it they sit. finds.js and fields.js have
 //               more than what was killed just now: a deer that wolves had in the night, and a place where people fought.
@@ -10,12 +12,15 @@ import { cry } from 'base/calls.js';
 import { hash } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
+import { loneNear } from './lone.js';
 import { shares, VERDURE, WEALD } from './lands.js';
 import { sample, water } from './map.js';
 
 const SMELL = 420, // from how far off they come to it
   AWAY = 170, // whoever is further off than this did not see how they got there
   NOTICE = 14, // seconds until the first of them has seen it
+  LEFT = 300, // seconds until they dare to come to a camp
+  ROOM = 15, // nearer than this somebody is there
   { sin, cos, floor, hypot, random, sqrt } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   // look, how many, how near one may come
@@ -52,6 +57,7 @@ export class Crows {
     this.g = g;
     this.t = 0;
     this.seen = new Map(); // what lies there: when it was first seen
+    this.alone = new Map(); // camps, and for how many seconds nobody has been there
     this.told = null;
     const { stage } = g.edge;
     this.birds = new Birds(stage, {
@@ -74,6 +80,13 @@ export class Crows {
   #spots(f, n) {
     const { at } = f,
       { x, z } = f.home;
+    if (at?.camp) {
+      // first into the trees, to look
+      f.pecks = false;
+      const l = this.g.grove.tops(at.x, at.z, 30, n);
+      f.ready = this.now + 9 + 12 * random();
+      return l.length ? l : null;
+    }
     f.pecks = !(f.asleep || (!at && (!f.field || random() < 0.35)));
     if (!f.pecks) return null;
     return Array.from({ length: n }, (_, i) => {
@@ -103,10 +116,105 @@ export class Crows {
       l = [];
     for (const b of [...g.woods.beasts.dead, ...g.woods.wild.dead, ...(g.vale.wild?.dead ?? []), ...g.yard.farm.dead, ...(g.rovers?.dead ?? []), ...(g.ibex?.dead ?? [])])
       if (b.meat !== 0 && (b.meat > 1 || b.kind === 'sheep' || b.kind === 'goat'))
-        l.push({ id: (b.crow ??= {}), x: b.x, z: b.z, y: b.kind === 'cow' || b.kind === 'ox' || b.kind === 'bear' ? 0.6 : 0.42, n: 2, r: 0.3 }); // prettier-ignore
+        l.push({ id: (b.crow ??= {}), x: b.x, z: b.z, y: b.kind === 'cow' || b.kind === 'ox' || b.kind === 'bear' ? 0.6 : 0.42, n: 2, r: 0.3, eat: () => this.#eat(b) }); // prettier-ignore
     const o = g.fields.fresh;
     if (o) l.push({ id: o, x: o.x, z: o.z, y: 0, n: 3, r: Math.min(9, 2 + o.n * 0.4) });
     return l;
+  }
+  // What they carry off is gone: a piece of meat for every ninety beakfuls, about a quarter of an hour, unless somebody stands by it.
+  #eat(b) {
+    if (!(b.meat > 0) || D(b, this.g.st) < 30) return;
+    b.pecked = (b.pecked ?? 0) + 1;
+    if (b.pecked % 90 === 0) b.meat--;
+  }
+  // Where somebody has eaten and gone away: the traveller's own fires, those of people on the road, the yards of whoever lives alone. [{ id, x, z, food }]
+  camps() {
+    const { g } = this,
+      { st } = g,
+      day = g.date(),
+      l = g.ledger.made(st.x, st.z, 330, 'fire').filter(o => o.by === 'you' && day - (o.day ?? 0) < 3).map(o => ({ id: 'yours ' + o.id, x: o.x, z: o.z, mine: true })); // prettier-ignore
+    for (const o of loneNear(st.x, st.z, 330))
+      if (o.kind === 'hunt' || o.kind === 'fish' || o.kind === 'coal' || o.kind === 'lads') l.push({ id: o.id, x: o.x - sin(o.yaw) * 6, z: o.z - cos(o.yaw) * 6 }); // prettier-ignore
+    for (const p of g.folk()) for (const c of p.people?.camps ?? []) l.push({ id: `fire ${c.x.toFixed(0)},${c.z.toFixed(0)}`, x: c.x, z: c.z }); // prettier-ignore
+    return l;
+  }
+  attended(p, r = ROOM) {
+    const { g } = this;
+    if (!g.watch?.on && D(p, g.st) < r) return true;
+    return g.folk().some(f => f.people?.list.some(o => !o.dead && Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r));
+  }
+  // How long each camp has been left alone, and which of them is worth a visit now.
+  #left() {
+    const { st } = this.g,
+      l = [],
+      seen = new Set();
+    for (const c of this.camps()) {
+      seen.add(c.id);
+      let e = this.alone.get(c.id);
+      // nobody knows how long the ones have been empty that one has only just come near
+      if (!e) this.alone.set(c.id, (e = { ...c, camp: true, r: 0.7, n: 1, food: 7, t: c.mine || D(c, st) < 60 ? 0 : LEFT * 1.4 * random() })); // prettier-ignore
+      Object.assign(e, { x: c.x, z: c.z });
+      if (this.attended(e)) {
+        if (e.robbed && e.mine && this.g.shell?.playing && D(e, st) < ROOM) this.g.hint('Crows have been at your camp. There is not a crumb left.', 5); // prettier-ignore
+        Object.assign(e, { t: 0, food: 7, robbed: false });
+      } else e.t++;
+      if (e.t > LEFT && e.food > 0) l.push(e);
+    }
+    for (const k of this.alone.keys()) if (!seen.has(k)) this.alone.delete(k);
+    return l.sort((a, b) => D(a, st) - D(b, st)).slice(0, 2);
+  }
+  // A party at a camp or on something dead, once a second.
+  #feast(f) {
+    const { at } = f,
+      { birds } = f;
+    if (at.camp && !f.pecks) {
+      if (f.mood !== 'sit' || this.now < f.ready) return;
+      // one goes first, then the bold ones, then the rest
+      f.pecks = true;
+      const P = birds.map((_, i) => {
+        const a = i * 2.4 + at.x,
+          d = 0.5 + 0.33 * i,
+          [x, z] = [at.x + sin(a) * d, at.z + cos(a) * d];
+        return { x, y: sample(x, z) + 0.01, z };
+      });
+      this.birds.to(f, P, i => (i ? 4 + 1.3 * i + 2 * random() : 0.5));
+      return;
+    }
+    for (const b of birds)
+      if (b.back && b.down && this.now > b.back) {
+        b.loot = b.back = 0;
+        if (at.food > 0 || !at.camp) {
+          const a = 6.28 * random(),
+            d = at.r + 0.6 + 2 * random();
+          Object.assign(b, { spot: { x: at.x + sin(a) * d, y: sample(at.x + sin(a) * d, at.z + cos(a) * d) + 0.01, z: at.z + cos(a) * d }, down: false }); // prettier-ignore
+        }
+      }
+    const on = birds.filter(b => b.down && !b.back && D(b, at) < at.r + 3.4);
+    if (!on.length || random() > 0.3 || !(at.camp ? at.food > 0 : random() < 0.3)) return;
+    const b = on[floor(random() * on.length)],
+      [p, q] = this.g.grove.tops(b.x, b.z, 32, 2);
+    if (at.camp) {
+      at.food--;
+      at.robbed = true;
+    } else at.eat?.();
+    if (!p) return;
+    Object.assign(b, { loot: true, back: this.now + 14 + 10 * random(), spot: p, down: false, hop: null, up: 0.3, away: null });
+    // and somebody would rather have that one
+    const o = birds.find(o => o !== b && o.down && !o.back && random() < 0.4);
+    if (o) Object.assign(o, { spot: q ?? p, down: false, hop: null, wait: 0.35, up: 0, away: null, back: this.now + 9 + 6 * random() });
+    if (o && random() < 0.6) this.#call('alarm', o.x, o.y, o.z, f);
+  }
+  // The nearest of their doings to a place, for a film: what is 'tree', 'dead' or 'camp'. { x, y, z, n }
+  nearest(what, x, z) {
+    let best = null;
+    for (const f of [...this.parties, ...this.strangers]) {
+      const is = f.at?.camp ? 'camp' : f.at ? 'dead' : f.mood === 'sit' && !f.pecks ? 'tree' : '';
+      if (is !== what || f.home.z > 1e5) continue;
+      const [b] = f.birds,
+        d = hypot(b.x - x, b.z - z);
+      if (!best || d < best.d) best = { d, x: b.x, y: b.y, z: b.z, n: f.birds.length };
+    }
+    return best;
   }
   // Where a party spends an hour or two when nobody has died: by the houses, on the fields, at the edge of the wood.
   #haunt(f) {
@@ -210,6 +318,12 @@ export class Crows {
     for (const k of this.seen.keys()) if (!ids.has(k)) this.seen.delete(k);
     for (const c of dead)
       if (!this.seen.has(c.id)) this.seen.set(c.id, { t: now, old: D(c, st) > AWAY * 0.6 });
+    for (const c of this.#left()) {
+      dead.push(c);
+      ids.add(c.id);
+      this.seen.set(c.id, { t: -1e9, old: false });
+    }
+    for (const f of this.parties) if (f.at && ids.has(f.at.id)) this.#feast(f);
     const left = [...dead];
     for (const f of this.parties) {
       f.asleep = false;
@@ -224,12 +338,18 @@ export class Crows {
           : left.find(c => {
               const s = this.seen.get(c.id),
                 n = this.parties.filter(o => o.at?.id === c.id && (o.kind === 'pied') === pied).length;
+              if (c.camp && (pied || n || D(c, st) > 330)) return false;
               return n < (pied ? 1 : c.n) && (s.old || now - s.t > NOTICE + n * 16 + (pied ? 30 : 0));
             });
       if (c) {
         const there = this.seen.get(c.id).old && D(c, st) > 60;
         f.at = c;
         f.field = false;
+        if (c.camp) {
+          f.pecks = false;
+          this.#to(f, { x: c.x, z: c.z, r: 20 }, { high: 17, round: 5 });
+          continue;
+        }
         this.#to(f, over(c), { high: pied ? 24 : 36, round: pied ? 4 : 26, there });
       } else if (!f.at && (now > (f.until ?? 0) || D(f.home, st) > 420)) {
         const h = this.#haunt(f);

@@ -306,7 +306,7 @@ attribute vec4 aSkin; // bone, stuff, across, along
 #ifdef SITS
 attribute vec4 aHow;
 #else
-attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting (with MOVES: how far the mouth is open, 0..1), what is carried, seed | people, tone, hood, turn of the head
+attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting (with MOVES: how far the mouth is open, 0..1; below 0 how grim they look), what is carried, seed | people, tone, hood, turn of the head
 attribute vec4 aFit; // clothes.js: which pieces, first and second colour, how they are made
 #endif
 ${BITS}varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
@@ -349,6 +349,9 @@ bool pose(out vec3 P,out vec3 N){
     if(aDo.y>.01){ // calling or roaring: the jaw drops, the dark line between the lips opens with it, and the brows come down
       float Y=p.y-1.655,X=abs(p.x),lips=1.-smoothstep(.018,.03,X),front=smoothstep(-.02,-.07,c.z)*aDo.y,o=mix(smoothstep(-.056,-.115,Y),smoothstep(-.0569,-.0587,Y),lips)*front;c.y-=.036*o;c.z+=.012*o;c.x*=1.-.12*o;
       c.y-=front*smoothstep(.017,.027,Y)*(1.-smoothstep(.038,.055,Y))*(.012*(1.-smoothstep(.008,.045,X))-.003);}
+    else if(aDo.y<-.01){ // set: the brows low and drawn together, the lips pressed
+      float Y=p.y-1.655,X=abs(p.x),front=smoothstep(-.02,-.07,c.z)*-aDo.y,l=(1.-smoothstep(.006,.013,abs(Y+.0567)))*(1.-smoothstep(.022,.034,X));
+      c.y-=front*(l*(Y+.0567)*.75+smoothstep(.014,.024,Y)*(1.-smoothstep(.038,.055,Y))*(.0085*(1.-smoothstep(.006,.05,X))));}
     p=c+vec3(0.,1.655,-.012);}
   #endif
   if(aFit.w>0.&&b<.5&&aSkin.y<.5&&p.y<.95){float l=gown?.8:.62+.115*bits(aFit.w,4.,3.); // how long the tunic is

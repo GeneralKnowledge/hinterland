@@ -58,6 +58,12 @@ is never on the map and nothing says where it is.
 - `js/lads.js` is Dag and Fenn, two friends on the south shore of the lake. What stands there follows from how many days they have been there
   (`after`), what they do from the hour; nothing of it is saved. `lads.direct` lets a film ask for a moment. Their film is `film/lads.js`, its music
   `film/lads_sound.py`; `tools/film.mjs` takes it.
+- A fight for a film is worked out beforehand, moment by moment, and not played by the fighting: `film/duel_fight.js` lets the arrows fly first, puts the sword
+  where one of them will be, and turns the throw so that the point arrives (`base/staging.js`); `film/duel.js` is where it is seen from and how slowly;
+  `film/duel_sound.py` asks both when everything happens (what it is made of, for every fight: `film/fight_sound.py`). `tests/duel.test.mjs` measures that every
+  blow arrives and that nobody jerks. `film/plate_fight.js`, `plate.js` and `plate_sound.py` are the same for The Man in Plate, whose corridor stands nowhere in
+  the world but only while the film plays. On bare ground, quickly:
+  `node base/tools/staged.mjs hinterland/film/duel_fight.js from=2.2 to=3.4 look=12 at=4,1.4,1 see=0,1,0.5`.
 - `js/cinema.js` (`g.cinema`, `g.films`) plays films live in the game: `js/films.js` lists them, `film/<name>.js` holds the shots, `film/sound/` their finished
   sound (`tools/film-sound.mjs`). The sound leads and the picture follows. The game is set aside with `keep()` and comes back as it was; whoever was indoors
   stands at the door. `tools/films.mjs` plays them as somebody would and checks both. `tools/film.mjs name live=1 look=2 size=390x844` shows stills as a phone has them;

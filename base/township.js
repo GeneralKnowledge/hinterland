@@ -137,11 +137,11 @@ export function built(p, x, z) {
   return d;
 }
 // Finds a field a place clear of houses and ways, as near as it can: f { w, d }, turned any way. ways: [[[x, z], ...], ...]. Sets its x, z, c, s.
-export function acre(p, f, k, ways, others, ok = () => true) {
+export function acre(p, f, k, ways, others, ok = () => true, from = 26) {
   const big = hypot(f.w, f.d);
   for (let i = 0; i < 220; i++) {
     const a = 6.283 * hash(Math.round(p.x) + k * 31, Math.round(p.z), 835) + i * 2.399,
-      r = 26 + big * 0.5 + i * 0.32,
+      r = from + big * 0.5 + i * 0.32,
       x = Math.cos(a) * r,
       z = Math.sin(a) * r;
     if (p.homes.some(q => hypot(q.x - x, q.z - z) < q.r + big * 0.8)) continue;

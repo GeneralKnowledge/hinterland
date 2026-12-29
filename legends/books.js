@@ -8,7 +8,19 @@ import { Scribe, Page, YEAR, num, many, times, up, join, lot } from './scribe.js
 import { Teller } from './matters.js';
 import { now } from '../record/form.js';
 
-const EARLY = ['found', 'split', 'rift', 'lone', 'camp', 'seized', 'claim', 'build', 'mixed', 'fallen', 'wayside'],
+const EARLY = [
+    'found',
+    'split',
+    'rift',
+    'lone',
+    'camp',
+    'seized',
+    'claim',
+    'build',
+    'mixed',
+    'fallen',
+    'wayside',
+  ],
   s = who => ({ who, as: 's' }),
   o = who => ({ who, as: 'o' });
 
@@ -67,7 +79,7 @@ export class Library {
       had = {},
       out = [];
     for (const m of this.T.all()) {
-      const who = m.who.filter(p => mine.has(p) );
+      const who = m.who.filter(p => mine.has(p));
       if (!who.length || !(mine.has(m.who[0]) || mine.has(m.who[1]))) continue;
       const k = m.who[0] + (m.kind === 'faith' || m.kind === 'seat' ? m.kind : '');
       if ((had[k] ?? 0) > 1 || ['secret', 'name'].includes(m.kind)) continue;
@@ -108,8 +120,14 @@ export class Library {
       far = S.w.events.find(e => e.kind === 'beyond' && e.more?.folk === root.folk),
       came = root.came && S.get(root.came);
     if (far) a.push([`the ${F.name} came from beyond the map, because ${far.more.text}`]);
-    if (came) a.push([o(first), ` ${line} was one of the ${num(came.n)} who came over in the year ${S.year(came.day)}, ${num(S.age(first, came.day))} years old`]); // prettier-ignore
-    else a.push([`the oldest of the family anybody can name is `, o(first), `, born in the year ${S.year(root.born)}`]);
+    if (came)
+      a.push([o(first), ` ${line} was one of the ${num(came.n)} who came over in the year ${S.year(came.day)}, ${num(S.age(first, came.day))} years old`]); // prettier-ignore
+    else
+      a.push([
+        `the oldest of the family anybody can name is `,
+        o(first),
+        `, born in the year ${S.year(root.born)}`,
+      ]);
     const all = kin.filter(p => p.dead === null).length;
     a.push([`${up(num(living.length))} ${living.length === 1 ? 'of the family lives' : `${line} live`} here now`, all > living.length + 5 ? `, and there are ${all - living.length} more in the rest of the land` : '']); // prettier-ignore
     blocks.push({ t: 'p', say: pg.p(a, 0) });
@@ -167,15 +185,23 @@ export class Library {
   }
   #handed(e, line, l, pg) {
     const { S, T } = this,
-      way = this.chain(e.by, l) ?? S.kin.parents(e.by).map(p => this.chain(p, l)).find(Boolean) ?? null, // or through a brother or sister
+      way =
+        this.chain(e.by, l) ??
+        S.kin
+          .parents(e.by)
+          .map(p => this.chain(p, l))
+          .find(Boolean) ??
+        null, // or through a brother or sister
       when = T.when(e.day).replace(/in the \w+ of the year/, 'in the year'),
       real = S.tell(e);
-    if (!way) return { t: 'p', say: pg.p([[when, ...real]], 0), by: ['Nobody in the family tells this any more.'] };
+    if (!way)
+      return { t: 'p', say: pg.p([[when, ...real]], 0), by: ['Nobody in the family tells this any more.'] };
     // Told once more: numbers grow, and what is hard to say of one's own is said more gently.
     let n = e.n,
       kind = e.kind;
     for (const [i] of way.slice(1).entries()) {
-      if (n && ['found', 'split', 'camp', 'seized'].includes(e.kind) && lot(e.id, line, i) < 0.55) n = Math.round(n * (1.2 + 0.5 * lot(e.id, i)));
+      if (n && ['found', 'split', 'camp', 'seized'].includes(e.kind) && lot(e.id, line, i) < 0.55)
+        n = Math.round(n * (1.2 + 0.5 * lot(e.id, i)));
       if (['camp', 'seized'].includes(e.kind) && lot(e.id, line, 'shame', i) < 0.6) kind = 'soft' + e.kind;
     }
     const soft = {
@@ -292,10 +318,13 @@ export class Library {
   #dead(line, l) {
     const { S } = this,
       pg = new Page(S, { line }),
-      items = l.filter(p => S.get(p).dead !== null).sort((x, y) => S.get(x).dead - S.get(y).dead).map(p => {
-        const e = S.events(p).find(e => e.kind === 'died');
-        return { say: pg.p([[s(p), ' ', ...(e ? S.tell(e).slice(1).map(x => (typeof x === 'string' ? x.trim() : x)) : ['died']), ` in the ${S.season(S.get(p).dead)} of the year ${S.year(S.get(p).dead)}, ${S.age(p, S.get(p).dead) ? `${num(S.age(p, S.get(p).dead))} years old` : 'not yet a year old'}`]]) }; // prettier-ignore
-      });
+      items = l
+        .filter(p => S.get(p).dead !== null)
+        .sort((x, y) => S.get(x).dead - S.get(y).dead)
+        .map(p => {
+          const e = S.events(p).find(e => e.kind === 'died');
+          return { say: pg.p([[s(p), ' ', ...(e ? S.tell(e).slice(1).map(x => (typeof x === 'string' ? x.trim() : x)) : ['died']), ` in the ${S.season(S.get(p).dead)} of the year ${S.year(S.get(p).dead)}, ${S.age(p, S.get(p).dead) ? `${num(S.age(p, S.get(p).dead))} years old` : 'not yet a year old'}`]]) }; // prettier-ignore
+        });
     return { title: 'Those they have buried', blocks: items.length ? [{ t: 'list', items }] : [] };
   }
 
@@ -330,7 +359,9 @@ export class Library {
           return x.length ? [`${f(times(x.length))}, in the year${x.length > 1 ? 's' : ''} `, ...join(x.map(String))] : null;
         }), // prettier-ignore
         grew = here.filter(e => e.kind === 'grow').at(-1),
-        now_ = S.w.people.filter(q => q.dead === null && now(q.homes) && S.get(now(q.homes)).place === p).length;
+        now_ = S.w.people.filter(
+          q => q.dead === null && now(q.homes) && S.get(now(q.homes)).place === p,
+        ).length;
       chapters.push({ title: `How ${name} came to be`, blocks: [...paras(few, pg), ...(again.some(Boolean) ? [{ t: 'p', say: pg.p(again, 0) }] : []), ...(grew ? [{ t: 'p', say: pg.p([[yr(grew), ...S.tell(grew)], now_ > 50 ? `${now_} live there today` : null], 0) }] : [])] }); // prettier-ignore
     }
     const pg = new Page(S),
@@ -372,8 +403,16 @@ export class Library {
         ['dutiful', 'dutiful', 'careless of rules'],
         ['open', 'talkative', 'close-mouthed'],
       ].map(([k, hi, lo]) => [Math.abs((t[k] ?? 0.5) - 0.5), (t[k] ?? 0.5) > 0.62 ? hi : (t[k] ?? 0.5) < 0.38 ? lo : null]).filter(x => x[1]).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]), // prettier-ignore
-      posts = S.w.posts.flatMap(x => x.held.filter(y => y.who === p).map(y => ({ what: `${x.what} of ${S.get(x.of).name}`.replace('of the gate of', 'of the gate at'), from: S.year(y.from), until: y.until === null ? null : S.year(y.until) })));
-    const W = { theft: 5, punished: 2, banished: 6, pardoned: 3, stood: 6, leader: 5, founded: 5, raised: 5, wentwild: 5, takenin: 4, withdrew: 5, shunned: 6, wed: 3, split: 5, found: 5, seized: 6, camp: 6, rift: 5, lone: 3, build: 4, ruled: 5, keptkey: 3, killed: 6, hushed: 4, bribed: 3, camebegging: 5, died: 9, claim: 4, mixed: 3, tookover: 4, cametrue: 1, lostone: 3, ousted: 5, blamed: 3, dismissed: 1, forbade: 3, farm: 1, fishery: 1 }, // prettier-ignore
+      posts = S.w.posts.flatMap(x =>
+        x.held
+          .filter(y => y.who === p)
+          .map(y => ({
+            what: `${x.what} of ${S.get(x.of).name}`.replace('of the gate of', 'of the gate at'),
+            from: S.year(y.from),
+            until: y.until === null ? null : S.year(y.until),
+          })),
+      );
+    const W = { theft: 5, punished: 2, banished: 6, pardoned: 3, stood: 6, leader: 5, founded: 5, raised: 5, wentwild: 5, takenin: 4, bound: 3, beat: 2, ranhome: 4, sentback: 4, learned: 3, tookshop: 5, withdrew: 5, shunned: 6, wed: 3, split: 5, found: 5, seized: 6, camp: 6, rift: 5, lone: 3, build: 4, ruled: 5, keptkey: 3, killed: 6, hushed: 4, bribed: 3, camebegging: 5, died: 9, claim: 4, mixed: 3, tookover: 4, cametrue: 1, lostone: 3, ousted: 5, blamed: 3, dismissed: 1, forbade: 3, farm: 1, fishery: 1 }, // prettier-ignore
       seen = {},
       ev = (met ? S.events(p) : S.w.events.filter(e => e.by === p || e.to === p)).filter(e => W[e.kind] && !(e.who.includes(p) && ![e.by, e.to].includes(p) && !['takenin', 'wentwild'].includes(e.kind)) && !(e.kind === 'leader' && e.day > 0)),
       best = ev.map(e => ({ e, v: W[e.kind] - 1.5 * ((seen[e.kind] = (seen[e.kind] ?? 0) + 1) - 1) })).sort((x, y) => y.v - x.v).slice(0, 10).map(x => x.e).sort((x, y) => x.day - y.day), // prettier-ignore
@@ -397,7 +436,10 @@ export class Library {
       parents: S.kin.parents(p).map(N),
       wed: r.wed.map(x => N(x.who)),
       kids: kids.map(N),
-      posts: posts.length > 4 ? [...posts.slice(0, 1), { what: `${num(posts.length - 1)} more posts after that`, from: null }] : posts,
+      posts:
+        posts.length > 4
+          ? [...posts.slice(0, 1), { what: `${num(posts.length - 1)} more posts after that`, from: null }]
+          : posts,
       life,
     };
   }

@@ -95,7 +95,7 @@ export function herdsNear(x, z, r) {
 
 export class Goats extends Ibex {
   constructor(g) {
-    super(g.stage, g.vale.homes.U, { h: sample, date: g.date, year: YEAR, herds: herdsNear }, { say: (what, b) => this.#say(what, b) }); // prettier-ignore
+    super(g.stage, g.vale.homes.U, { h: sample, date: g.date, year: YEAR, rain: () => g.air?.rain ?? 0, herds: herdsNear }, { say: (what, b) => this.#say(what, b) }); // prettier-ignore
     this.g = g;
     this.hunt = true;
     this.gone = id => this.#lost(id).length;

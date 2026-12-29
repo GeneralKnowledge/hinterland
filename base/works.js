@@ -902,7 +902,7 @@ export const WORKS = {
   },
 };
 // The skin of a beast, spread out: at(across, along, off its back) gives where. A bear's is about 1.6 across.
-function pelt(b, at, size = 1, mat = EARTH) {
+export function pelt(b, at, size = 1, mat = EARTH) {
   const seed = b.r(),
     part = (...q) => {
       const c = [0, 0.05].flatMap(w => q.map(([u, v]) => at(u * size, v * size, w)));

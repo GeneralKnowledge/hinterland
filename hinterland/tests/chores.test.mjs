@@ -74,7 +74,7 @@ test('on a washing day several come together, what hangs on the line was washed 
         H = all.house;
       for (const { l } of all.values()) l.forEach(e => acts.add(e.act).add(e.carry));
       if (!H?.cloths.length) continue;
-      const rubs = [...all.values()].flatMap(({ l }) => l.filter(e => e.act === 'rub').map(e => [e.from + e.long / e.speed / SECS, l[l.indexOf(e) + 1].from])); // prettier-ignore
+      const rubs = [...all.values()].flatMap(({ l }) => l.filter(e => e.act === 'rub').map(e => [e.t + e.long / e.speed / SECS, l[l.indexOf(e) + 1].t])); // prettier-ignore
       met += rubs.some((a, i) => rubs.some((b, j) => j > i && a[0] < b[1] && b[0] < a[1]));
       for (const c of H.cloths) assert.ok(c.up < c.down && c.up > 0.1, `${c.up} ${c.down}`);
       for (let p = 0; p < 1; p += 0.05) most = Math.max(most, seen(all, o, homes(o), d, p).cloths.length);

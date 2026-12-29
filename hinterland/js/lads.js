@@ -2,6 +2,7 @@
 // many days they have been there: the first nights under branches, then a cabin that goes up a few logs a day, a landing stage, a small garden,
 // baskets for the fish, and after two weeks the first beer. What they do follows from the hour. Nothing is saved: it all comes from the date.
 //   lads.at(i): { head, hand, x, y, z, yaw } of either, for a camera; lads.direct: what a film wants of them instead of the day's own plan
+import { stage } from 'base/daily.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Doer, DOES } from 'base/doer.js';
 import { Mason } from 'base/blocks.js';
@@ -364,16 +365,9 @@ export class Lads {
     const date = floor(day),
       part = day - date,
       l = this.#plan(i, date);
-    let k = l.length - 1;
-    while (k > 0 && l[k].t > part) k--;
-    const s = l[k],
-      w = l[k - 1] ?? s,
-      far = hypot(w.p[0] - s.p[0], w.p[1] - s.p[1]),
-      gone = (part - s.t) * this.secs,
-      u = far < 0.05 ? 1 : min(1, (gone * WALK) / far),
-      sec = gone - far / WALK,
+    const { s, w, u, there, since: sec } = stage(l, part, this.secs, WALK),
       way = atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]);
-    if (u < 1) {
+    if (!there) {
       let [x, z] = [lerp(w.p[0], s.p[0], u), lerp(w.p[1], s.p[1], u)];
       // round the fire, the trunk and the garden, not through them
       for (const [cx, cz, r] of [[...PLACE.fire, 1.25], [0, 0.45, 1.6], [PLACE.garden[0], PLACE.garden[1], 3.1]]) {

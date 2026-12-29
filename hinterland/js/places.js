@@ -9,6 +9,7 @@ import { addition } from 'base/annex.js';
 import { house } from 'base/townplan.js';
 import { NAMES } from 'base/workshops.js';
 import { SHUT } from 'base/tavern.js';
+import { PUPILS } from 'base/pupils.js';
 import { GEAR } from 'base/crowd.js';
 import { rough } from 'base/handmade.js';
 import { hash } from 'base/random.js';
@@ -17,6 +18,7 @@ import { told } from './told.js';
 const cap = s => s[0].toUpperCase() + s.slice(1),
   // the nth of the city's thousand, and what they do there. Regulars of the tavern follow on from REGULAR.
   STAFF = { 700: ['tavern', 'keeper'], 701: ['tavern', 'server'], 702: ['smithy', 'smith'], 703: ['smithy', 'striker'], 704: ['stable', 'ostler'] }, // prettier-ignore
+  LEARNS = Object.fromEntries(Object.entries(PUPILS).map(([kind, q]) => [q.is, kind])), // whose body it is, if there is somebody who learns
   LOADED = ['granary', 'brewhouse'],
   REGULAR = 705,
   NEAR = 52; // from how far one sees what is inside
@@ -80,7 +82,7 @@ export class Places {
   get works() {
     const { trade, city } = { trade: this.city.trade, city: this.city };
     const W = trade?.works[trade.set.sides[city.side].seat];
-    if (W && !W.tavern.names) W.tavern.names = i => city.folk[REGULAR + i]?.p.name;
+    if (W && !W.tavern.names) W.tavern.names = i => city.thousand?.nameOf(REGULAR + i);
     return W;
   }
   // What the city's carriers were to bring to the houses of work today and have not set out with, for porters who are somebody (street/rules.js):
@@ -106,7 +108,7 @@ export class Places {
   }
   // Whether the nth of the city's people works in one of these, or drinks there.
   static has(i) {
-    return i >= 700 && i < REGULAR + 24;
+    return (i >= 700 && i < REGULAR + 24) || i in LEARNS;
   }
   // Walls and roofs, once. thing: as city.js builds everything.
   raise(thing, list) {
@@ -170,7 +172,8 @@ export class Places {
     const { i } = m,
       W = this.works;
     if (!W) return null;
-    const job = STAFF[i],
+    const learns = i in LEARNS && this.learner(m) && [LEARNS[i], 'pupil'],
+      job = STAFF[i] ?? learns,
       late = part > SHUT && part < 0.965,
       h = n => hash(i, k, 972 + n);
     if (job) {
@@ -178,6 +181,11 @@ export class Places {
         l = this.of[kind].plan.spots[as];
       if (kind === 'tavern') {
         if (late) return null;
+        if (learns) {
+          if (part > 0.6 && part < 0.965) return null; // the evening is no place for a child
+          const q = l[Math.floor(h(1) * l.length)];
+          return this.#in(kind, q, q.act);
+        }
         return as === 'keeper'
           ? this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.5 ? 'idle-listening' : 'interact')
           : this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.4 ? 'idle-listening' : 'interact');
@@ -544,8 +552,43 @@ export class Places {
         ? 'The forge is cold. There is no iron.'
         : 'The forge is cold. There is no charcoal.';
   }
+  // Whoever learns in the tavern or at the smith's (base/pupils.js), with the body m has: their own name and size. Null where nobody does.
+  learner(m) {
+    const p = this.works?.pupils.of(LEARNS[m.i]) ?? null;
+    if (!p) return null;
+    m.p.name = p.name;
+    m.p.born = -p.age;
+    return p;
+  }
+  #learns(m, n) {
+    const p = this.learner(m);
+    if (!p) return null;
+    const smith = LEARNS[m.i] === 'smithy',
+      { trade, pupils: P } = this.works,
+      f = trade.lives.feels(P.mind(LEARNS[m.i]), P.master(LEARNS[m.i])),
+      from = trade.node[p.from]?.name,
+      l = p.done
+        ? ['I know it now. I am looking for somewhere that has no smith yet.', 'I know it now. I am looking for a house by a road, with a good roof.'].filter((_, i) => i === +!smith) // prettier-ignore
+        : p.skill < 0.3
+          ? smith
+            ? [
+                'I am allowed to sweep. I am not allowed to touch.',
+                'Everything here is hot. Also what does not look it.',
+              ]
+            : [
+                'I wash the jugs. There are always more jugs.',
+                'I am not to listen to what they say. It is very loud, though.',
+              ]
+          : smith
+            ? ['I made a nail. A whole one.', 'You must hit it before you have finished thinking about it.']
+            : ['I can carry six. Seven, once.', 'You learn who pays by their shoes.'];
+    if (from && !p.done) l.push(`I walked here from ${from}. By myself.`);
+    if (f < -0.12) l.unshift(smith ? 'Do not ask me about my hand. Please.' : 'Not so loud. I am supposed to be downstairs.'); // prettier-ignore
+    return l[n % l.length];
+  }
   // What somebody here says, or nothing.
   says(m, n) {
+    if (m.i in LEARNS) return this.#learns(m, n);
     const W = this.works,
       job = STAFF[m.i]?.[1];
     if (!W) return null;

@@ -79,6 +79,7 @@ const NEEDS = {
   hawker: [0.55, 0, 0.35, 0.3, 0.25, 0.7, 0.05, 0.2, 0.25],
   spinner: [0.35, 0, 0.3, 0.02, 0.1, 0.35, 0.03, 0.05, 0.28],
   weaver: [0.45, 0, 0.6, 0, 0.3, 0.25, 0.03, 0.05, 0.45],
+  tanner: [1, 1, 0.85, 0.05, 0.3, 0.05, 0, 0.6, 0.28],
   cobbler: [0.95, 1, 0.5, 0, 0.35, 0.2, 0, 0.05, 0.42],
   potter: [0.95, 0.2, 0.9, 0.05, 0.25, 0.05, 0, 0.1, 0.4],
   chandler: [0.9, 0.5, 0.6, 0, 0.3, 0.2, 0, 0.05, 0.45],
@@ -100,6 +101,34 @@ const ANY = [0.12, 0, 0.2, 0.08, 0.22, 0.35, 0.1, 0.2, 0.42],
 
 // A colour as it is in `fit`, for whoever dresses people by hand.
 export const dyed = c => pack(root(c).map(Math.round));
+
+// The same clothes for a day on which everybody has agreed on one cloth: long, plain and in that colour, and still each cut and dyed in their own house.
+// fit: theirs, as outfit() gives it; colour: 0xrrggbb. What comes back is kept, so it may be asked for in every frame.
+const alike = new WeakMap();
+export function inOne(id, fit, colour) {
+  if (!fit) return fit;
+  let l = alike.get(fit);
+  if (l?.colour === colour) return l.fit;
+  const v = root(colour),
+    pot = k => pack(v.map(x => clamp(x * (0.86 + 0.26 * hash(id, k, 1563)), 0, 255))),
+    [kit, , , how, ...rest] = fit,
+    // how worn, how long and how it is shut stay theirs
+    own = how % 2 ** 7,
+    shut = Math.floor(how / 2 ** 9) % 4,
+    sex = Math.floor(how / 2 ** 19) % 4;
+  l = {
+    colour,
+    fit: [
+      (kit & (KIT.cloak | KIT.shawl | KIT.kerchief | KIT.coif | KIT.cowl | KIT.rope)) | KIT.gown | (kit & (KIT.cloak | KIT.shawl | KIT.cowl) || hash(id, 3, 1563) < 0.4 ? 0 : KIT.cowl), // prettier-ignore
+      pot(1),
+      pot(2),
+      told({ worn: Math.min(6, own % 16), cut: Math.max(4, own >> 4), shut, sex, on: 1 }),
+      ...rest,
+    ],
+  };
+  alike.set(fit, l);
+  return l.fit;
+}
 
 // Whether somebody is a woman, 1 or 0: said, or as their name has it.
 export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);

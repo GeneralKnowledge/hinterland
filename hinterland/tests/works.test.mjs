@@ -163,3 +163,34 @@ test('what is bought from the smith is gone from the shelf until another is made
   }
   assert.ok(again);
 });
+test('a child from the road learns in the tavern or at the smith’s, and goes with what they know', () => {
+  let came = 0,
+    knew = 0,
+    left = 0;
+  for (const seed of [1, 2, 3]) {
+    const t = begun(seed);
+    const was = new Map();
+    for (let d = 1; d <= 500; d++) {
+      if (d % 30 === 0) t.residents.leaves({ from: t.set.nodes.find(n => n.kind === 'town').id, why: 'to learn', coin: 0, folk: [{ name: `Child ${d}`, sex: 0, age: 13, mind: `x${d}` }] }); // prettier-ignore
+      t.advance(d);
+      for (const W of all(t))
+        for (const kind of ['tavern', 'smithy']) {
+          const p = W.pupils.of(kind),
+            k = `${W.node} ${kind}`,
+            q = was.get(k);
+          if (p && q?.name !== p.name) came++;
+          if (p?.done) assert.ok(p.skill >= 1);
+          if (p) assert.ok(p.age >= 12 && p.skill >= 0 && p.skill <= 1);
+          if (q && !p) {
+            left++;
+            const o = t.residents.road.flatMap(m => m.folk).find(o => o.name === q.name);
+            assert.ok(o, 'they are on the road');
+            if (q.done) knew += Object.values(t.lives.knows(o.mind)).some(n => n >= 1);
+          }
+          was.set(k, p);
+        }
+    }
+    assert.equal(wrong(t.s), null);
+  }
+  assert.ok(came > 5 && left > 1 && knew > 0, `${came} came, ${left} left, ${knew} knew it`);
+});

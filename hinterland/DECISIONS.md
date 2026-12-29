@@ -210,14 +210,34 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Shields are chosen for each side. With all of them carrying one, fifty beat fifty with few in 16 of 20.
 - The deaths of the planned fights are used everywhere, but only where a blow leads to them (`base/ends.js`): doubled over by one in the belly, spun by a heavy cut from the side, a leg gone from under them. About half
   still simply fall, so that none of it becomes a habit.
+- Reuben, 10:31: "each limb kind of needs to be treated individually. We don't actually want to add that to gameplay". So nobody who plays is shown a list of limbs. Each limb has its own state underneath
+  and shapes how somebody moves, how fast and how hard they strike; people who live here go and have it seen to.
+- A shoulder splits only under an edge that comes down, with weight, on somebody without plates.
+- Nothing is cut along seams made beforehand (Reuben, 29 December, 11:55: partly through an arm, a leg, a neck, between the fingers, at many angles, so that everything stays unique). A cut is a plane through the place where the
+  blade came in, lying as the blade lay, that ends where the blow had no more behind it. Whoever has one is drawn once for each piece, up to three cuts; everybody else costs what they did.
+- A blow with more than half of what takes a limb off goes that far through it (`hit.far`, from `severs`). What is beyond the cut turns by its own weight about what still holds it. Half a leg carries nobody, half an arm holds
+  nothing, half a neck kills nine in ten at once. A barber can sew the first two, or take them off.
+- Whether a wound festers is one sum for everybody: how dirty, how deep, where, who sees to it and how soon. Out of a hundred with a very deep wound and nobody to help, about half die of an arm and four
+  in five of a belly; a barber on the next day saves nearly every arm and more than half of the bellies.
+- The barber-surgeon is whoever on the street has the nerve for it, and gets better with every wound. The healer in the wood stays what they are.
+- Not in it: those at court (their deaths belong to `base/court.js`), and wounds of the traveller by limb.
 - Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
   is down on a knee. He beat fifty in 16 of 18, a hundred in 4 of 9, a hundred and fifty never, after some ninety of them.
+- Arrows and spears stay where they hit (Reuben, 29 December 2026), and nobody may ever look like a hedgehog: four in a body, two in plate, five in a shield, three in an animal, 160 in people and 240 in the ground.
+  One more still wounds and falls down. Three in four that meet iron slide off. Who lives pulls them out after the fight, the dead keep them. They are drawn all together, so their number costs next to nothing:
+  a step of a battle with 50 archers took 9.2 ms before and after (`hinterland/tools/shafts.mjs`), with 280 of them in view.
+- A throwing spear in a shield cannot be got out in a hurry. Three in four let go of such a shield within two and a half seconds, with two in it everybody; nobody picks it up until the spear is out.
+  Throwing spears are worth a lot, and not everything: of fifty against fifty who all have shields, a side won 9 of 10 when all of them threw, and 6 of 10 when half of them did and only half had shields.
+- An arrow in an animal is not a dice roll. It goes a little astray, more from further off, and what lies on its way decides: heart and lungs seconds, liver a minute or two, belly some minutes, haunch, leg and skin heal.
 - **Houses did not know who had lived in them.** Now each door has an entry in one kind of book (`base/dwelt.js`), on city streets, in the two villages and on farms: who, for how
   long, why they left, and who was killed, starved or lay ill there. Nobody hurries into a house where that happened, and whoever does pays less for it. Those who live there tell
   of those before them, the children's heights stay beside the door, one tool of the old trade hangs on the wall. **A farmhouse went away with its family**; it now stands for two
   years and falls in slowly. Whoever comes in that time mends it, rather than begin with a peg and a string.
+- **Seven parts each had a search of their own for the easiest way** (trade roads, village roads, caves, city streets, city plans, farm lanes, winding paths). There is one now, `base/easiest.js`,
+  with the same answers. The net of a city's streets is `base/net.js` and knows heights, so that streets can cross above each other. Bands that went home to a city walked through its
+  wall and houses, because the way across country ended in the middle of the city; now they go through a gate and by the streets, as citizens and guards do.
 
 ## Thieves (29 December 2026)
 
@@ -229,6 +249,37 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   whoever lost something. A guard asks once, politely.
 - **Creeping is a choice, not a skill that grows.** Speed, ground, noise, darkness and which way somebody looks decide. Purses are only offered to somebody who creeps, so that nobody robs anybody by mistake.
 - People of the streets are now to be seen in their rooms when a door stands open, asleep at night.
+
+## One way to spend a day and to speak (29 December 2026)
+
+- **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
+- **Missing roles come out of what is missing** (Reuben asked for apprentices in almost every job and for messenger birds with a keeper, 28 December 2026). None of them is there to be looked at: a pupil makes the forge
+  quicker, a bird makes hunters set out sooner, puts more men behind a fence or brings bread, leather is wares in the city's store, and the washers have a reason not to like the tanner.
+- **A bird only flies home.** So nobody can send one anywhere. It is out there because a cart took it along, and whoever shoots it has silenced it.
+- **Work at the gate is a matter of being known.** How much is asked for follows the season and the weather; who gets it, mostly who had it before.
+  theirs: they have no end of the day, and somebody who is late there walks faster.
+- **Whoever was struck speaks of that first**, wherever they live, and not of the weather next. Before, a city, a farm and a lone house each had an order of their own, and on the road nobody remembered
+  anything. How much of a blow it takes until somebody is afraid still depends on who they are.
+
+## Those who command nobody (29 December 2026)
+
+- **Reuben's wish**: hard power is force, authority and law; soft power is charity, which makes everybody love somebody, and talking other women into talking to their husbands. Princes, princesses and queens who are missed, with a riot at the least.
+- **One rule for everybody, and a custom on top.** Whoever has no post gives bread, visits and persuades; whoever has one decides. That it is mostly women comes from how far a city gives posts to women (`open`), which moves with how those do who get one.
+  A husband whose wife is judge does the same as a wife whose husband is.
+- **Nobody is persuaded by a number.** A wish goes from one person to the next, by who is married, related or a guest at whose table, and each of them agrees or does not by what they are like. Who told whom is kept, so it can be told where it began. The ruler thinks that it was their own idea.
+- **Bread given away is real bread**, or real coin of that house, and ends when it runs out. Love moves slowly back when nothing is done for it.
+- **What was given and is taken away is worse than what was never given.** That is where crowds come from, in proportion to how long it was given, how many are poor and how loved the giver is. In 240 years of city life there were 33 crowds and one ruler talked out of the seat.
+- **As the king one is asked, never decided for.** One after another comes up with the same thought. One can ask who began it.
+
+## Funerals (29 December 2026)
+
+- **Reuben's wish**: the king's coffin through the streets with the army and the court, and a speech; a religious leader who is martyred, a crowd in matching clothes who burn the body in the middle of the city and then the judge's house or the seat; a city that mourns a young prince or a queen who fed the poor, with "minor rioting at least".
+- **Nothing is staged.** Whoever is dead was somebody of the court or the church, with years in which they gave bread or did not. How many come, how many put on the same cloth and whom they blame follows from how dear they were and how they died. Hardly anybody comes for a ruler nobody liked, and those who do may say so.
+- **They are the city's own thousand.** Who carries, marches, weeps or throws has left their work for it, walks there and goes back to it. What the speaker says is out of the city's own book of events.
+- **A coffin for those who rule, a pyre for a preacher whom people loved.** The guard carries the first and the faithful the second. The army does not come for somebody the ruler had killed.
+- **Rage goes to somebody.** To the judge who signed, else to the seat. The house that burns is a real house of the city, which has a gap there afterwards; a ruler may lose the seat over it.
+- **The preacher can be met.** Twice a day on the market; the dearer they are, the more people stand there. They speak against a ruler who lets the city starve, and whether that ruler dares to do something about it is up to what the ruler is like.
+- **Crowds without bread use the same streets and the same stones** as crowds after a funeral, only by day and without fire.
 
 ## A lone traveller's evening (29 December 2026)
 
@@ -256,6 +307,28 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 - **Nobody makes up a price.** A city wants a gang for what it did and for as long as it is angry, and pays out of its own purse; an empty purse pays late.
 - **The same three facts serve every side**: who is wanted, where their fire is, who knows. So whoever has read a notice can hunt them, say where they are, warn them, or ask to be one of them, and each of these is found out.
 - Where they are stands on no map. One has seen the fire, or asks.
+
+## The city's hours, and those who live on the road (29 December 2026)
+
+- **Reuben's wishes**: water carried about at a certain time of day and other things at others, always people coming and going with their tasks; children who repeat the crier and live off tips; pedlars, tinkers and
+  knife grinders who go from village to village, not as a caravan, with news, snake oil and false prophets, and a showy wagon that gets people going.
+- **The hours belong to the city, not to a scene.** Whoever carries water is one of the thousand and does something else the rest of the day. Nobody appears for it.
+- **Repeating the crier for a coin is made up.** Criers in Paris were paid by the cry; that children lived off repeating them is not in any source we found.
+- **Nobody is a quack by birth.** Bold and hungry people begin to sell chalk; somebody who brooded and lived through a robbery begins to hear what the sky will do; whoever was driven off often enough mends pots.
+- **A robbed pedlar lives.** Somebody alone with a pack puts it down. Before that the road killed them all within a year.
+- **The prophet knows nothing.** They look at the sky like anybody else and are right about half of the time. One who has been right often is paid better and forgiven less.
+
+## One living world (29 December 2026)
+
+Reuben asked for a review of how the simulations hang together, and then for the core before anything new.
+
+- **Nothing lives only near the traveller.** Before, the streets of a city and the villages of the valley went on only while somebody was near, and caught up with less than the others had. Now everything goes by one clock, whether it is drawn or not.
+- **There is one kind of person.** Whoever the roads speak of is somebody who lives there. For the thousand of a city this is only true from the moment something happens to them: until then who they are follows from a number, and costs nothing.
+- **Systems do not reach into each other.** They write down what happened, and `base/follows.js` says what follows. A new link is a line there.
+- **What nobody writes down is noticed anyway.** Each morning a place compares itself with yesterday. So a new way of dying does not need to know who mourns.
+- **A fever is one share for each place, not a list of who has it.** Where people are known by name some of them are ill; deaths are always somebody's. It burns itself out, because whoever has had it is safe. Without that every town would be ill for ever.
+- **Graves close the city for a few days, not for a season.** At the most nine of ten stay indoors, and trade goes on, or a fever would always be followed by a famine.
+- **The first blow is between two people.** Who hits somebody again who does not hit back has the street on them, and whoever is first makes it easier for the next. Children never step in.
 
 ## Next
 

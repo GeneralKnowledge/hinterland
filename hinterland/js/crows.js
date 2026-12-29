@@ -13,15 +13,19 @@ import { hash } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
 import { loneNear } from './lone.js';
+import { herdAt, SQUARE } from './deer.js';
+import { kill } from './finds.js';
 import { shares, VERDURE, WEALD } from './lands.js';
 import { sample, water } from './map.js';
+import { rooks } from './treetops.js';
 
 const SMELL = 420, // from how far off they come to it
   AWAY = 170, // whoever is further off than this did not see how they got there
+  MEMORY = 40, // days that they know a place where wolves have killed
   NOTICE = 14, // seconds until the first of them has seen it
   LEFT = 300, // seconds until they dare to come to a camp
   ROOM = 15, // nearer than this somebody is there
-  { sin, cos, floor, hypot, random, sqrt } = Math,
+  { sin, cos, floor, hypot, max, min, random, sqrt } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   // look, how many, how near one may come
   PARTIES = [
@@ -80,6 +84,17 @@ export class Crows {
   #spots(f, n) {
     const { at } = f,
       { x, z } = f.home;
+    if (f.nests) {
+      // two to a nest, one on it and one beside it
+      f.pecks = false;
+      const { nests } = f.nests;
+      return Array.from({ length: n }, (_, i) => {
+        const o = nests[floor(i / 2) % nests.length],
+          a = 6.283 * hash(i, floor(o.k * 999), 2320),
+          d = i % 2 ? 0.33 : 0.05;
+        return { x: o.x + sin(a) * d, y: o.y + (i % 2 ? 0.06 : 0.02), z: o.z + cos(a) * d, exact: true };
+      });
+    }
     if (at?.camp) {
       // first into the trees, to look
       f.pecks = false;
@@ -143,7 +158,9 @@ export class Crows {
   attended(p, r = ROOM) {
     const { g } = this;
     if (!g.watch?.on && D(p, g.st) < r) return true;
-    return g.folk().some(f => f.people?.list.some(o => !o.dead && Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r));
+    return g
+      .folk()
+      .some(f => f.people?.list.some(o => !o.dead && Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r));
   }
   // How long each camp has been left alone, and which of them is worth a visit now.
   #left() {
@@ -200,10 +217,27 @@ export class Crows {
       at.robbed = true;
     } else at.eat?.();
     if (!p) return;
-    Object.assign(b, { loot: true, back: this.now + 14 + 10 * random(), spot: p, down: false, hop: null, up: 0.3, away: null });
+    Object.assign(b, {
+      loot: true,
+      back: this.now + 14 + 10 * random(),
+      spot: p,
+      down: false,
+      hop: null,
+      up: 0.3,
+      away: null,
+    });
     // and somebody would rather have that one
     const o = birds.find(o => o !== b && o.down && !o.back && random() < 0.4);
-    if (o) Object.assign(o, { spot: q ?? p, down: false, hop: null, wait: 0.35, up: 0, away: null, back: this.now + 9 + 6 * random() });
+    if (o)
+      Object.assign(o, {
+        spot: q ?? p,
+        down: false,
+        hop: null,
+        wait: 0.35,
+        up: 0,
+        away: null,
+        back: this.now + 9 + 6 * random(),
+      });
     if (o && random() < 0.6) this.#call('alarm', o.x, o.y, o.z, f);
   }
   // The nearest of their doings to a place, for a film: what is 'tree', 'dead' or 'camp'. { x, y, z, n }
@@ -219,6 +253,23 @@ export class Crows {
     return best;
   }
   // Where a party spends an hour or two when nobody has died: by the houses, on the fields, at the edge of the wood.
+  // They do not follow the wolves. They know the places where wolves have killed before, and look in there again.
+  #known() {
+    const { st } = this.g,
+      day = floor(this.g.date()),
+      [i, j] = [floor(st.x / SQUARE), floor(st.z / SQUARE)],
+      key = `${day} ${i},${j}`;
+    if (this.kills?.key !== key) {
+      const l = [];
+      for (let a = i - 1; a <= i + 1; a++)
+        for (let b = j - 1; b <= j + 1; b++) {
+          const h = herdAt(a, b);
+          if (h) for (let k = 1; k <= MEMORY; k++) l.push(kill({ i: a, j: b }, [h.x, h.z], day - k));
+        }
+      this.kills = { key, l: l.filter(Boolean) };
+    }
+    return this.kills.l.filter(p => D(p, st) < 330);
+  }
   #haunt(f) {
     const { g } = this,
       { st } = g,
@@ -228,6 +279,12 @@ export class Crows {
         ...g.woods.villages.filter(h => D(h, st) < 380).map(h => ({ x: h.x, z: h.z, r: pied ? 45 : 95 })),
         ...g.farms.closes(300).map(c => ({ x: c.x, z: c.z, r: pied ? c.r + 6 : c.r * 0.6 })),
       ];
+    const known = pied ? [] : this.#known();
+    if (known.length && hash(k, f.i, 2313) < 0.35) {
+      const p = known[floor(hash(k, f.i, 2314) * known.length)];
+      f.field = false;
+      return { x: p.x, z: p.z, r: 24 };
+    }
     for (let i = 0; i < 12; i++) {
       const c = by.length && i < 7 ? by[floor(hash(k, f.i + i, 2310) * by.length)] : null,
         a = 6.283 * hash(k, f.i + i, 2311),
@@ -265,6 +322,7 @@ export class Crows {
       all = [...this.parties, ...this.strangers];
     if (!green || g.inside()) return all.forEach(f => f.home.z < 1e5 && this.#away(f));
     if (what !== 'out') {
+      for (const f of this.strangers) f.nests = null;
       const thick = (x, z) => Math.min(1, g.grove.about(x, z, 24).length / 7);
       if (!this.night || D(this.night, st) > 520) this.night = roost(st.x, st.z, thick);
       const n = this.night;
@@ -303,7 +361,22 @@ export class Crows {
       return;
     }
     this.night = this.dusk = null;
+    // from the end of winter until the young are out, those that sleep here stay by day too, at their nests; a few are always off for a stick or for food
+    const wood = rooks(g.date() % YEAR) ? g.treetops?.rookery : null;
     for (const f of this.strangers) {
+      if (wood && D(wood, st) < 420) {
+        f.asleep = false;
+        if (f.nests !== wood) {
+          const here = D(f.home, wood) < 5;
+          f.nests = wood;
+          f.home = here ? wood : f.home;
+          f.left = min(f.left, 5);
+          if (!here) this.#to(f, wood, { high: 26, round: 6 });
+        } else if (f.mood === 'sit') f.left = random() < 0.01 ? 0 : max(f.left, 5);
+        else if ((f.left = min(f.left, 9)) && random() < 0.4) this.#call('song', f.birds[0].x, f.birds[0].y, f.birds[0].z, f); // prettier-ignore
+        continue;
+      }
+      f.nests = null;
       if (f.home.z > 1e5) continue;
       if (f.asleep) {
         // at first light they go back where they came from

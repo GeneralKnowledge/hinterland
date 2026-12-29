@@ -2,6 +2,7 @@
 import { COMMON, FRAG, heat, AURORA } from './glsl.js';
 import { BENT, COURSE } from './strips.js';
 import { SNOW, SNOW_V } from './snow.js';
+import { ICE } from './frost.js';
 
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
@@ -441,6 +442,8 @@ void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vF=aFlow;vR=aRun;float d=leng
 export const waterF = /* glsl */ `
 ${FRAG}
 ${AURORA}
+${SNOW}
+${ICE}
 varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform sampler2D tGlass;uniform vec4 uGlass; // the picture so far, which water gives back and lets through: its size in dots, how much of it, 1 / tan of half the view
 uniform vec2 uTrees; // how high the woods stand round about, how much of the sky they take
 uniform sampler2D tStir;uniform vec4 uStir;uniform float uDrops; // ripples.js: rings and wakes, the square they are in, whether there are any; how hard it rains
@@ -462,7 +465,15 @@ void main(){
   if(uStir.w>0.){vec2 q=(rel-uStir.xy)/uStir.z+.5,m=min(q,1.-q);float in1=smoothstep(0.,.10,min(m.x,m.y));if(in1>0.){float e=1./float(textureSize(tStir,0).x);
     vec4 s0=texture2D(tStir,q),s1=texture2D(tStir,q+vec2(e,0.)),s2=texture2D(tStir,q+vec2(0.,e));vec2 g=vec2(s1.x-s0.x,s2.x-s0.x)/(e*uStir.z)*6.;bp-=g/(1.+3.*length(g))*in1*mix(.35,1.,smoothstep(.02,.40,V.y)); // looked at along the water a small slope already turns the mirror far
     white=s0.z*in1;}}
+  vec3 ice=vec3(0.);if(uIce.z*uFreeze>0.){ice=iceAt(uCam.xz+rel,w,y,dep,go);bp=mix(bp,(B.zw-.5)*.05*near,ice.x);white*=1.-ice.x;}
   float ring=0.;if(uDrops>0.&&d<26.){vec3 q=drops(w)*(1.-smoothstep(12.,26.,d));bp+=q.xy*.5;ring=q.z;}
+  if(uUnder.x>0.){ // from below: a round window with all the sky and the trees in it, wobbling, and past its edge the water sees itself
+    vec3 v=-V,m=-normalize(vec3(bp.x*1.3,1.,bp.y*1.3));if(dot(m,v)>-.02)m=normalize(m-v*(dot(m,v)+.02));vec3 q=refract(v,m,1.333),b=reflect(v,m);b.y=-abs(b.y);
+    float open=dot(q,q)>.5?1.-(.03+.97*pow(1.-sat(dot(q,-m)),4.)):0.;vec3 c=waterCol(normalize(b*vec3(1.,.35,1.)))*1.15;
+    if(open>0.){q=normalize(vec3(q.x,abs(q.y)+.02,q.z));float edge=uTrees.x*(.55+.9*textureLod(tN,normalize(q.xz+1e-5)*.9,0.).x);
+      vec3 up=mix(vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16),skyAt(q)+uLightCol*(pow(sat(dot(q,uLight)),420.)*7.+pow(sat(dot(q,uLight)),24.)*.10),smoothstep(edge-.12,edge+.15,q.y));
+      c=mix(c,up*mix(vec3(.62,.95,.98),vec3(.86,.95,.72),uPond),open);}
+    c=mix(c,vec3(.10,.15,.15)*(uAmbUp*.6+uLightCol*.1),ice.x*.75);c+=skyAt(vec3(0.,1.,0.))*(ring*.2+white*.3);gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   vec3 n=normalize(vec3(bp.x,1.,bp.y));
   float nv=max(dot(n,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks
@@ -485,12 +496,15 @@ void main(){
   else{vec4 g=texture(tM,vec3((w+V.xz/max(V.y,.2)*dep*.4)/4.,3.));bed=mix(vec3(.075,.070,.055),vec3(.22,.205,.165),g.y)*(.4+.8*g.x)*(uAmbUp*.40+uLightCol*s*(.17+.40*ca)*max(uLight.y,.1));c=mix(body,bed,tr);}
   c=mix(c,mir,fr*(1.-gl));
   float sg=sat(dot(r,uLight));c+=uLightCol*s*(pow(sg,mix(6000.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough)+pow(sg,240.)*.05*(.3+1.4*B.y)); // the sun as itself, and round it what the ripples scatter
-  c+=skyAt(vec3(0.,1.,0.))*ring*.30; // the lit side of each ring
+  c+=skyAt(vec3(0.,1.,0.))*ring*.30*(1.-ice.x); // the lit side of each ring
   // white where it drops, behind stones, and in threads where it runs thin and fast
-  float want=sat(vF.w*.95+white+riff*.42+smoothstep(.10,.0,dep)*sat(go*.7-.15)*.4);
+  float want=sat(vF.w*.95+white+riff*.42+smoothstep(.10,.0,dep)*sat(go*.7-.15)*.4)*(1.-ice.x);
   if(want>.02&&d<160.){float o=vF.z*2.2;fo=mix(lace(vec2(vR.y-o*p0,vR.x),want),lace(vec2(vR.y-o*p1,vR.x)+4.7,want),k)*sat(want*2.2);}
   else fo=want*.5;
   vec3 fc=vec3(.62,.66,.66)*(uAmbUp*.46+uAmbSide*.15+uLightCol*s*.26*max(uLight.y,.18));
+  // ice: clear and dark, then white with air and trodden snow, whitest at an edge
+  if(ice.x>0.){float lie=snowOn(rel,y,1.)*.9,wh=sat(max(ice.y,ice.z*.8)*(1.-lie)+lie);vec3 lit=uAmbUp*.46+uAmbSide*.15+uLightCol*s*.26*max(uLight.y,.18);
+    fc=mix(mix(vec3(.10,.17,.19),vec3(.50,.58,.63),wh),WHITE,lie)*lit;fo=max(fo*(1.-ice.x),ice.x*(.42+.58*wh)/.88);}
   if(uGlass.z>0.){vec3 o=film(air(c,vP))+bed*pow(tr,vec3(.55))*(1.-fr);o=mix(o,seen*.96,fr*gl);gl_FragColor=vec4(mix(o,film(air(fc,vP)),fo*.88),smoothstep(-.02,.06,dep+.05*fo));}
   else gl_FragColor=vec4(film(air(mix(c,fc,fo*.88),vP)),smoothstep(-.02,.10,dep+.05*fo));
 }`;
@@ -519,14 +533,14 @@ void main(){
 }`;
 export const puffF = /* glsl */ `
 ${FRAG}
-varying vec2 vQ;varying vec3 vP;varying vec4 vH;varying float vS;
+varying vec2 vQ;varying vec3 vP;varying vec4 vH;varying float vS;uniform float uSoot;
 void main(){
   float d=length(vP);vec2 q=vQ,s=vec2(vH.z,vH.w)/260.;vec2 dr=uTime*vec2(.0021,.0004);
   float n=texture2D(tN,q*s*1.1+vH.x*3.+dr).x*.60+texture2D(tN,q*s*3.7+vH.x*5.-dr*1.7).y*.28+texture2D(tN,q*s*10.+vH.x).x*.12;
   float e=1.-smoothstep(.15,1.,length(q)+(n-.5)*.9),a=e*smoothstep(.26,.70,n+.22*e)*vH.y;
   float gy=vP.y+uCam.y-groundAt(vP.xz,int(lodAt(vP.xz)));a*=smoothstep(0.,vH.w*.35,gy)*smoothstep(vH.z*.12,vH.z*.9,d);if(a<.004)discard;
   float up=texture2D(tN,(q+normalize(uLight.xz+1e-4)*.0+vec2(0.,.12))*s*1.1+vH.x*3.+dr).x,lit=sat(.62+(n-up)*2.4+.30*q.y),to=pow(sat(dot(vP/d,uLight)),6.);
-  vec3 c=vec3(.86,.88,.90)*(uAmbUp*.46+uAmbSide*.24+uLightCol*vS*(.07+.17*lit+.30*to*(1.-a)));
+  vec3 c=vec3(.86,.88,.90)*(uAmbUp*.46+uAmbSide*.24+uLightCol*vS*(.07+.17*lit+.30*to*(1.-a)))*(1.-uSoot*(.55+.35*n));
   gl_FragColor=vec4(film(air(c,vP)),a);
 }`;
 // Sun coming down through gaps in the leaves.
@@ -583,7 +597,10 @@ void main(){
   vec3 p=position,n=normal,vB=vec3(p.z,n.y,p.y);if(abs(aFold.y-3.)<.5&&p.z>.15&&aWing.x==0.&&abs(p.y-.01)<1e-4)p.z=.17+(p.z-.17)*2.9;bool loot=fract(aFold.y+.05)>.2;float look=floor(aFold.y+.05);if(loot&&p.z<-.28&&aWing.x==0.)p.xy=p.xy*3.4+vec2(0.,-.03);
   // a heron's wings are broad, its neck is drawn in and its legs trail; a vulture is all wing, with hardly a tail
   if(aFold.y>3.5&&aFold.y<5.5){bool her=aFold.y<4.5;if(aWing.x>0.)p.z*=her?1.45:1.8;else if(p.z<-.28)p.z-=her?.07:.0;else if(her&&p.z>.15&&abs(p.y-.01)<1e-4){p.x*=.3;p.z=.17+(p.z-.17)*2.;}else if(!her&&p.z>.3)p.z-=.07;}
-  float k=aWing.x,b=sin(aHow.w)*.95,b2=sin(aHow.w-.9)*.7;float open=1.-aFold.x;
+  // a crane's wings are long and broad, neck and legs stretched out; a goose has only the neck; a swallow is all wingtip, swept back like a sickle
+  if(aFold.y>9.5){bool crane=aFold.y<10.5,small=aFold.y>11.5;if(aWing.x>0.)p.z=small?p.z*.62+.36*aWing.x*aWing.x-.04:p.z*(crane?1.35:1.12);else if(p.z<-.28)p.z-=crane?.25:small?-.05:.15;
+    else if(p.z>.15&&abs(p.y-.01)<1e-4){if(crane)p.x*=.3;if(!crane&&!small)p.x*=1.3;p.z=.17+(p.z-.17)*(crane?1.9:small?1.7:.8);}}
+  float k=aWing.x,b=sin(aHow.w)*(aFold.y>9.5&&aFold.y<11.5?.62:.95),b2=sin(aHow.w-.9)*.7;float open=1.-aFold.x;
   vec3 w=p;k*=.82;float m=min(k,.45),o=max(0.,k-.45);w.x=aWing.y*(.05+m*cos(b)*1.+o*cos(b+b2*.6));w.y+=m*sin(b)+o*sin(b+b2*.6);
   vec3 f=vec3(aWing.y*(.055-.02*k),.045-.05*k,p.z*.6+.10+k*.34);if(k>0.)p=mix(f,w,open);n=k>0.?normalize(vec3(-sin(b)*aWing.y,cos(b),0.)):n;
   // Sitting down it is another shape: rounder, breast up, the head drawn in above it with the bill level, on two legs.
@@ -596,7 +613,8 @@ void main(){
 export const birdF = /* glsl */ `
 ${FRAG}
 varying vec3 vN,vP;varying vec2 vK;varying vec3 vC;
-void main(){vec3 vB=vC;bool loot=vB.x<-.55;if(loot)vB.x+=1.;vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x>8.5?mix(vec3(.012,.012,.016),vec3(.030,.022,.016),vK.y):vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.030,.031,.038),vec3(.015),vK.y):vK.x<2.5?mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y):vK.x>7.5?(vK.y>0.?mix(vec3(.47,.30,.14),vec3(.08,.055,.04),smoothstep(.52,.66,vK.y)):vB.x<-.2?vec3(.50,.32,.12):vB.x>.17?vec3(.36,.24,.12):vB.x>-.02&&vB.y<.2?vec3(.07,.045,.03):vec3(.44,.31,.16)):vK.x>5.5?(vK.y>0.?mix(vec3(.20,.17,.13),vec3(.05,.045,.04),smoothstep(.55,.7,vK.y))+vec3(.0,.03,.22)*step(.03,vB.x)*step(.2,vK.y)*step(vK.y,.5):vB.x<-.28?vec3(.45,.36,.06):vB.x<-.17?(vK.x>6.5?vec3(.20,.14,.08):vec3(.015,.09,.045)):vK.x>6.5?vec3(.22,.155,.09):vB.x<-.08?vec3(.12,.05,.03):vB.x>.17?vec3(.05):vec3(.36,.35,.33)):vK.x>4.5?(vK.y>0.?mix(vec3(.20,.125,.065),vec3(.035,.027,.022),max(smoothstep(.5,.62,vK.y),smoothstep(.03,.07,vB.x))):vB.x<-.2?vec3(.55,.48,.38):vB.x>.18?vec3(.04,.03,.025):vec3(.19,.12,.065)):vK.x>3.5?(vK.y>0.?mix(vec3(.21,.24,.27),vec3(.035,.04,.05),smoothstep(.42,.56,vK.y)):vB.x>.18?vec3(.16,.13,.09):vB.x<-.29?vec3(.42,.30,.10):vec3(.36,.38,.40)):mix(vec3(.02,.026,.035),vec3(.66,.65,.61),vK.y>0.?max(smoothstep(.60,.66,vK.y)*(1.-smoothstep(.90,.96,vK.y)),1.-smoothstep(.10,.16,vK.y)):vB.y<.2?smoothstep(-.17,-.14,vB.x)*(1.-smoothstep(.07,.10,vB.x)):0.);
+void main(){vec3 vB=vC;bool loot=vB.x<-.55;if(loot)vB.x+=1.;vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x>12.5?(vK.y>0.?mix(vec3(.36,.385,.42),vec3(.035),smoothstep(.70,.78,vK.y)):vB.x<-.27?vec3(.62,.40,.05):vB.x<-.1||vB.x>.19?vec3(.72,.72,.70):mix(vec3(.72,.72,.70),vec3(.36,.385,.42),step(.02,vB.z))):vK.x>11.5?(vK.y>0.||vB.y>.0?vec3(.018,.026,.062):vB.x<-.17?vec3(.20,.035,.015):vec3(.52,.46,.38)):vK.x>10.5?(vK.y>0.?mix(vec3(.27,.26,.245),vec3(.075,.062,.05),max(smoothstep(.4,.6,vK.y),smoothstep(.0,.06,vB.x))):vB.x<-.29?vec3(.46,.20,.06):vB.x>.12?vec3(.55,.54,.52):vec3(.22,.185,.15))
+  :vK.x>9.5?(vK.y>0.?mix(vec3(.34,.35,.365),vec3(.03,.032,.038),max(smoothstep(.45,.6,vK.y),smoothstep(.05,.10,vB.x))):vB.x>.18||vB.x<-.24?vec3(.05,.05,.055):vec3(.33,.34,.355)):vK.x>8.5?mix(vec3(.012,.012,.016),vec3(.030,.022,.016),vK.y):vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.030,.031,.038),vec3(.015),vK.y):vK.x<2.5?mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y):vK.x>7.5?(vK.y>0.?mix(vec3(.47,.30,.14),vec3(.08,.055,.04),smoothstep(.52,.66,vK.y)):vB.x<-.2?vec3(.50,.32,.12):vB.x>.17?vec3(.36,.24,.12):vB.x>-.02&&vB.y<.2?vec3(.07,.045,.03):vec3(.44,.31,.16)):vK.x>5.5?(vK.y>0.?mix(vec3(.20,.17,.13),vec3(.05,.045,.04),smoothstep(.55,.7,vK.y))+vec3(.0,.03,.22)*step(.03,vB.x)*step(.2,vK.y)*step(vK.y,.5):vB.x<-.28?vec3(.45,.36,.06):vB.x<-.17?(vK.x>6.5?vec3(.20,.14,.08):vec3(.015,.09,.045)):vK.x>6.5?vec3(.22,.155,.09):vB.x<-.08?vec3(.12,.05,.03):vB.x>.17?vec3(.05):vec3(.36,.35,.33)):vK.x>4.5?(vK.y>0.?mix(vec3(.20,.125,.065),vec3(.035,.027,.022),max(smoothstep(.5,.62,vK.y),smoothstep(.03,.07,vB.x))):vB.x<-.2?vec3(.55,.48,.38):vB.x>.18?vec3(.04,.03,.025):vec3(.19,.12,.065)):vK.x>3.5?(vK.y>0.?mix(vec3(.21,.24,.27),vec3(.035,.04,.05),smoothstep(.42,.56,vK.y)):vB.x>.18?vec3(.16,.13,.09):vB.x<-.29?vec3(.42,.30,.10):vec3(.36,.38,.40)):mix(vec3(.02,.026,.035),vec3(.66,.65,.61),vK.y>0.?max(smoothstep(.60,.66,vK.y)*(1.-smoothstep(.90,.96,vK.y)),1.-smoothstep(.10,.16,vK.y)):vB.y<.2?smoothstep(-.17,-.14,vB.x)*(1.-smoothstep(.07,.10,vB.x)):0.);
   if(loot&&vK.y==0.&&vB.x<-.27)alb=vec3(.46,.30,.13);float s=softSand(vP.xz,vP.y+uCam.y),nl=dot(n,uLight);vec3 c=alb*(uLightCol*s*(sat(nl)*.34+sat(-nl)*.10*vK.y)+mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40);gl_FragColor=vec4(film(air(c,vP)),1.);}`;
 
 // Small still things on the forest floor, each put down once: fallen boughs, mushrooms, ant hills. aTint: colour, and how willingly it grows moss. aCol: a colour of its own, and how much of the other it takes instead.

@@ -3,13 +3,13 @@
 // road to be sold. Every load comes from somewhere and is put down somewhere. What they do follows from the date alone, as in loners.js, which asks
 // plan() for the day of each of them; paths.js asks trodden() for the ways they wear.
 //   place in a day: { t: when they set off for it, p: [x, z], act: what they do there, carry: what they have in their hands on the way, yaw, seat, gear, in }
+import { Day } from 'base/daily.js';
 import { GEAR } from 'base/crowd.js';
 import { hash, noise } from 'base/random.js';
 import { sample, out, water } from './map.js';
 import { place, rim } from './millpond.js';
 
-const WALK = 1.25,
-  FAR = 130, // as far as anybody goes for water
+const FAR = 130, // as far as anybody goes for water
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   { cos, sin, max, min, floor, ceil } = Math;
 
@@ -93,36 +93,6 @@ export function trodden(e) {
 }
 
 // ------------------------------------------------------------------ a day, one thing after another
-class Day {
-  constructor(secs, at) {
-    this.l = [{ t: -1, p: at, in: true }];
-    this.at = at;
-    this.t = 0;
-    this.speed = WALK * secs; // metres in a day of walking
-  }
-  // Goes there and does something for so long, a share of the day. more.till: until then instead.
-  go(p, stay = 0, { till, ...more } = {}) {
-    this.l.push({ t: this.t, p, ...more });
-    this.t += D(this.at, p) / this.speed + stay;
-    if (till) this.t = max(this.t, till);
-    this.at = p;
-    return this;
-  }
-  along(l, more) {
-    for (const p of l) this.go(p, 0, more);
-    return this;
-  }
-  wait(t) {
-    this.t = max(this.t, t);
-    return this;
-  }
-  // Is there time for it before then?
-  fits(l, till, stay = 0.02) {
-    let d = 0;
-    for (let i = 1; i < l.length; i++) d += D(l[i], l[i - 1]);
-    return this.t + (2 * d) / this.speed + stay < till;
-  }
-}
 const back = l => [...l].reverse();
 
 export function plan(loners, e, i, date) {
@@ -134,7 +104,7 @@ export function plan(loners, e, i, date) {
     face = (p, s) => e.yawTo(p, s),
     door = spot(q.door),
     { front, water: W, wood } = ground(e),
-    d = new Day(loners.secs, door),
+    d = new Day(door, loners.secs),
     seat = q.seat && spot(q.seat),
     sit = (stay, act = 'sitting-idle', more = {}) =>
       d.go(seat, stay, { act, seat: 'bench', yaw: o.yaw, ...more });
@@ -429,7 +399,7 @@ export function within(l, k, part, since, secs) {
 // Before the healer goes out in the morning: { l, t: when that is done }
 export function morning(loners, e) {
   const { water: W } = ground(e),
-    d = new Day(loners.secs, e.to(...e.stack.door));
+    d = new Day(e.to(...e.stack.door), loners.secs);
   d.t = 0.012;
   if (!W || !d.fits(W.l, 0.12)) return { l: [], t: 0.03 };
   d.along(W.l, { carry: 'bucket' });

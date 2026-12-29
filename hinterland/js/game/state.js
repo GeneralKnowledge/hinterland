@@ -29,7 +29,6 @@ export const fresh = () => ({
   cult: false,
   fame: {},
   evil: 0,
-  cityDead: {},
   kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
   bag: { food: 0, wood: 0, coin: 0, goods: {}, fish: {}, fresh: 0, skins: [], plumes: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js; fish: js/angling.js; skins, plumes: js/skins.js
   herds: {}, // the day of each gazelle or wild goat killed, by oasis or herd: js/watering.js, js/ibex.js
@@ -74,6 +73,6 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes, or the land does (other towns, other roads): VERSION one up. While the land is still being
 // made, older games are not brought up to it: base/keep.js puts them aside and a new one begins.
-export const VERSION = 19;
+export const VERSION = 25;
 // Can somebody go on from here?
 export const sound = s => ['x', 'z', 'T', 'era', 'seed', 'played'].every(k => Number.isFinite(s[k]));

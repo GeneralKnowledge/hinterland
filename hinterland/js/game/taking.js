@@ -1,6 +1,6 @@
 // Whatever lies or stands within reach, and the one button that does something with it; and the other that builds.
 import { GEAR, WEAR } from 'base/crowd.js';
-import { ARMS, SWORD, SPEAR, MACE } from 'base/arms.js';
+import { ARMS, SWORD, SPEAR, MACE, DARTS, SHEAF } from 'base/arms.js';
 import { ICON } from '../life.js';
 import { CLOTHES, arm, dress, cloakLike } from '../wares.js';
 
@@ -15,7 +15,7 @@ const FELL = { [GEAR.sword]: SWORD, [GEAR.spear]: SPEAR, [GEAR.mace]: MACE };
 
 const MAKE = { fire: 'Light a fire', tent: 'Pitch your tent', whittle: 'Whittle', any: 'Build' };
 export function taking(g) {
-  const { st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
+  const { stage, st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
   let hand = null,
     grasp = 0; // how long until the next look round
   function within(dt) {
@@ -39,7 +39,7 @@ export function taking(g) {
       g.shell.offer('take', o?.label ?? null);
       return g.shell.offer('make', 'Howl');
     }
-    g.shell.offer('block', shot ? null : 'Block');
+    g.shell.offer('block', shot && !shot.throws ? null : g.fight.burden >= 1 ? 'Let go' : 'Block');
     // what one would hold next
     const l = [...st.arms].sort((a, b) => a - b),
       next = l[(l.indexOf(st.sword) + 1) % l.length] ?? 0;
@@ -126,8 +126,40 @@ export function taking(g) {
         act: () => {
           if (!of.take(it)) return;
           sound.clang(0.4);
-          if (it.wear) st.shield = 1;
+          if (it.wear) ((st.shield = 1), stage.stuck?.bares(it));
           else arm(st, k);
+        },
+      };
+    }
+    // a throwing spear that stands or lies about, or is stuck in a shield that does
+    const store = stage.stuck,
+      dart = (st.arms.includes(DARTS) ? st.darts : 0) < SHEAF && store?.near('dart', st.x, st.z, Math.min(best, 1.9)); // prettier-ignore
+    if (dart) {
+      best = dart.d;
+      hand = {
+        kind: 'do',
+        label: dart.o.piece ? 'Pull the spear out' : 'Take the throwing spear',
+        act: () => {
+          const { piece } = dart.o;
+          if (!store.take(dart.o)) return;
+          // the shield is of use again
+          if (piece && !store.list.some(o => o.piece === piece && o.kind === 'dart')) piece.broken = piece.keeps = false; // prettier-ignore
+          sound.knock?.(0.4);
+          arm(st, DARTS, 1);
+        },
+      };
+    }
+    // one's own shield, with a spear in it
+    if (g.fight.burden >= 0.5) {
+      const fights = crowd.hunted > 0;
+      best = 0.3;
+      hand = {
+        kind: 'do',
+        label: fights ? 'Throw the shield down' : 'Pull the spear out of your shield',
+        act: () => {
+          if (fights) return g.fight.sheds();
+          const n = g.fight.frees();
+          if (st.arms.includes(DARTS) || n) arm(st, DARTS, n);
         },
       };
     }

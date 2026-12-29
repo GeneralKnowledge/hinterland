@@ -71,6 +71,7 @@ export function frame(g) {
     rate += ((resting && !cult.kneeling ? 70 : 1) - rate) * (1 - Math.exp(-dt * 0.9));
     st.T += (dt * rate) / DAY;
     dunes.T = stage.clip.lv[0].T;
+    if (g.living.settle(4)) g.living.advance(g.date(), 12); // first what is left of the past of places nobody has been to yet
     if (playing) {
       st.played += dt;
       g.walk(dt);
@@ -110,6 +111,8 @@ export function frame(g) {
       level: g.share[VERDURE] > 0.5 ? level(Math.min(st.z, LAKE.z - 200)) + 2 : st.y + 1 - g.flight.lift,
     });
     g.snow.update(dt, { inside: inside(), rate });
+    g.ice.update(dt);
+    g.sea.update(dt, { rate });
     if (g.flight.on) {
       const h = g.flight.lift,
         k = smooth(20, 900, h);
@@ -175,6 +178,8 @@ export function frame(g) {
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
+    g.pigeons.update(dt * Math.min(rate, 4), how);
+    g.journeys.update(dt * Math.min(rate, 4), dt, how);
     g.vultures.update(dt * Math.min(rate, 4), how);
     g.grouse.update(dt * Math.min(rate, 4), how);
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
@@ -213,6 +218,8 @@ export function frame(g) {
       g.ibex.step(dt * Math.min(rate, 3), v);
       g.marmots.step(dt * Math.min(rate, 3), v);
       g.nests.step(dt * Math.min(rate, 3));
+      g.treetops.step(dt);
+      g.underwater.step(dt);
       g.herons.step(dt * Math.min(rate, 3), v);
       g.fowl.step(dt * Math.min(rate, 3), v);
       g.beavers.step(dt * Math.min(rate, 3));

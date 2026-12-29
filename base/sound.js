@@ -42,8 +42,8 @@ export class Sound {
     const lim = c.createDynamicsCompressor();
     lim.threshold.value = -10;
     out.connect(lim);
-    lim.connect(c.destination);
     this.lim = lim;
+    this.#lead();
     const n = c.sampleRate * 7,
       nb = (this.noise = c.createBuffer(2, n, c.sampleRate));
     for (let k = 0; k < 2; k++) {
@@ -82,6 +82,8 @@ export class Sound {
     this.wash = loop('bandpass', 620, 0.35);
     this.spray = loop('highpass', 1900, 0.2);
     this.leaves = loop('bandpass', 2600, 0.5);
+    this.roar = loop('lowpass', 340, 0.3); // the sea: what a wave does when it falls, and when it runs up the sand
+    this.foam = loop('bandpass', 1900, 0.25);
     this.drops = loop('highpass', 2600, 0.1);
     // the hum a dune makes when its face slides: real sand does this
     this.humG = c.createGain();
@@ -122,6 +124,18 @@ export class Sound {
     this.verbG.connect(out);
     this.steps = new Steps(c, out, this.verb);
   }
+  // Sound that is heard somewhere else, such as on a television, and not here: far(track) is called with it, now or as soon as there is any. null: here again.
+  send(far) {
+    this.far = far;
+    if (this.lim) this.#lead();
+  }
+  #lead() {
+    const { lim, far } = this,
+      c = lim.context;
+    lim.disconnect();
+    lim.connect(far ? (this.tape ??= c.createMediaStreamDestination()) : c.destination);
+    far?.(this.tape.stream.getAudioTracks()[0]);
+  }
   setVolume(v) {
     this.vol = v;
     if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
@@ -161,13 +175,15 @@ export class Sound {
     set(this.humG.gain, 0.1 * s.hum, 0.9);
   }
   // Water and weather, each 0..1: a river near by, a fall, leaves in the wind, rain.
-  outdoors({ river = 0, fall = 0, leaves = 0, rain = 0 }) {
+  outdoors({ river = 0, fall = 0, leaves = 0, rain = 0, roar = 0, foam = 0 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
       set = (p, v) => p.setTargetAtTime(v, t, 0.5);
     set(this.wash.g, 0.16 * river + 1.1 * fall);
     set(this.wash.f, 700 - 330 * fall);
     set(this.spray.g, 0.018 * river + 0.13 * fall);
+    this.roar.g.setTargetAtTime(0.5 * roar, t, 0.16);
+    this.foam.g.setTargetAtTime(0.07 * foam, t, 0.35);
     set(this.leaves.g, 0.11 * leaves);
     set(this.drops.g, 0.16 * rain);
   }

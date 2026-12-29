@@ -36,6 +36,8 @@ import { USES as DRILL } from './drill.js';
 import { USES as MEALS } from './mealtools.js';
 import { USES as BEES } from './beetools.js';
 import { USES as POSING } from './posing.js';
+import { USES as STREET } from './streettools.js';
+import { USES as ROAD } from './onroad.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
@@ -160,6 +162,15 @@ export const USES = {
     { u: 0.45, end: [0, 0.96, 0.62], from: [0, 1.04, 0.1] },
     { u: 0.75, end: [0, 0.96, 0.62], from: [0, 1.08, 0.1] },
   ] }] }, // prettier-ignore
+  // a pail let down into a basin that comes up to one's waist, held under and lifted out full; dip: the same into a brook, from the bank
+  ...Object.fromEntries([['scoop', 0.78, 0.86, 0.34], ['dip', 0.34, 0.72, 0.85]].map(([name, y, z, lean]) => [name, { long: 4.6, lean, high: y, most: 0.9, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, y + 0.34, 0.5], from: [0, 0.2, 0.42], face: FWD },
+    { u: 0.22, end: [0, y + 0.12, z], from: [0, y + 0.3, 0.3] },
+    { u: 0.42, end: [0, y, z], from: [0, y + 0.05, 0.3] },
+    { u: 0.62, end: [0, y + 0.1, z], from: [0, y - 0.6, z - 0.1] },
+    { u: 0.82, end: [0, y + 0.36, 0.48], from: [0, 0.2, 0.42] },
+  ] }] }])), // prettier-ignore
   // flung out with a swing: held, drawn back, thrown at 0.55, shaken out
   toss: { long: TOSS / 0.55, once: true, lean: 0.12, things: [{ thing: 'bucket',
     grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
@@ -235,6 +246,8 @@ export const USES = {
   ...MEALS,
   ...BEES,
   ...POSING,
+  ...STREET,
+  ...ROAD,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.

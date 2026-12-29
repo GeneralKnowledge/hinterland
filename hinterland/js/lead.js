@@ -1,6 +1,8 @@
 // How a band that has somewhere to be goes there: by the road where that is quicker, and from the road on through the wood, round what is in the way.
 // base/trade.js asks for it (set.lead) when somebody is near enough to see them; far from everybody it goes by the straight distance, which costs nothing.
+import { CITIES } from './lands.js';
 import { over } from './map.js';
+import { cities } from './cities.js';
 
 const { hypot } = Math,
   SLOW = 1.5, // a metre through the wood takes as long as so many on a road (PATH and WOOD in base/trade.js)
@@ -9,7 +11,18 @@ const { hypot } = Math,
 const D = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
 
 // from, to: [x, z]. Comes back as [x, z, 1 if the piece that ends here is a road], the first being `from`.
+// Whoever sets out from inside a city, or wants to get into one, goes by its streets and through a gate.
 export function lead(trade, from, to) {
+  const [a, b] = [from, to].map(q => CITIES.find(c => cities[c.id] && cities[c.id].outside(q[0] - c.x, q[1] - c.z) <= 0)); // prettier-ignore
+  if (a === b) return country(trade, from, to);
+  const by = (c, here, far) => cities[c.id].leave([here[0] - c.x, here[1] - c.z], [far[0] - c.x, far[1] - c.z]).map(([x, z]) => [x + c.x, z + c.z]), // prettier-ignore
+    out = a ? by(a, from, to) : [],
+    into = b ? by(b, to, from).reverse() : [],
+    l = country(trade, out.at(-1) ?? from, into[0] ?? to);
+  // over paving one goes as on a road
+  return [...(a ? [[...from, 0]] : []), ...out.slice(0, -1).map(q => [...q, 1]), ...(a ? [[...l[0].slice(0, 2), 1], ...l.slice(1)] : l), ...into.slice(1).map(q => [...q, 1]), ...(b ? [[...to, 1]] : [])]; // prettier-ignore
+}
+function country(trade, from, to) {
   const wood = (a, b) => {
       if (D(a, b) < 25) return [[...b, 0]];
       const n = Math.ceil(D(a, b) / FAR),

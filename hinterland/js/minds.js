@@ -42,6 +42,12 @@ export class Minds {
       if (m) this.people.rouse(o, 'flee', { end: 3 + 6 * m.fear });
     }
   }
+  // The order in which anybody anywhere says things, the n-th time they are spoken to: what the traveller did to them or before their eyes; what they
+  // know of whoever is played (js/life.js); and only then what they would tell anybody. life, own: () => a line, or nothing.
+  talk(p, n, life, own) {
+    const me = this.says(p, n);
+    return (!(n % 2) && me) || life?.() || me || own();
+  }
   // What they say to the traveller's face, or null when it is about something else.
   says(p, n) {
     if (!this.afraid(p)) return null;

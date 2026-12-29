@@ -4,6 +4,7 @@
 //
 // Three levels of detail. Once a day: stores, work, hunger, births, weather, what each people decides. Once an hour: whoever is on a road.
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
+import { easiest } from './easiest.js';
 import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
 import { quarter } from './climate.js';
@@ -32,6 +33,7 @@ export class World {
     // from: the day it all begins. over: the number of the sky it lies under (climate.js), if that is over other places too
     this.set = setting;
     this.books = {}; // towns that are counted elsewhere too, and where: share()
+    this.tells = null; // whoever keeps a book of people for the whole game: { hurt(p, hurt, dead), dies(p, of, by), leaves(p, place, why), comes(place) }
     this.kept = {}; // places whose people somebody else looks after: tended() says who lives there, and nobody is born, marries, moves or falls ill by itself
     this.ways = new Map();
     for (const r of setting.roads) {
@@ -212,7 +214,7 @@ export class World {
           c.parents = [a.id, a.partner];
           c.grows = this.#blood(c.id, c.parents);
         }
-      q.houses = Math.ceil(p.people / 4) + 1;
+      q.houses = p.houses ?? Math.ceil(p.people / 4) + 1;
       q.coin = 60;
       const use = this.uses(id);
       for (const g of WORTH) q.stock[g] = use[g] * KEEP[g] * 0.8;
@@ -343,33 +345,25 @@ export class World {
   }
   // The way somewhere, as roads, for people of one folk. Broken crossings and those who would turn them back are gone round.
   way(from, to, folk, force = false) {
-    const best = new Map([[from, 0]]),
-      by = new Map(),
-      todo = [from];
-    while (todo.length) {
-      todo.sort((a, b) => best.get(a) - best.get(b));
-      const n = todo.shift();
-      if (n === to) break;
-      for (const r of this.set.roads) {
-        const o = r.a === n ? r.b : r.b === n ? r.a : null;
-        if (!o) continue;
-        const q = this.s.roads[r.id];
-        if (this.stopped(r.id) || (!force && this.barred(r.id, folk))) continue;
-        const c =
-          best.get(n) +
-          this.ways.get(r.id).long * (r.rough ?? 1) +
-          (q.holder && q.holder !== folk ? q.toll * 60 : 0);
-        if (c < (best.get(o) ?? 1e9)) {
-          best.set(o, c);
-          by.set(o, [n, r.id]);
-          if (!todo.includes(o)) todo.push(o);
+    if (from === to) return null;
+    const l = easiest(
+      from,
+      (n, go) => {
+        for (const r of this.set.roads) {
+          const o = r.a === n ? r.b : r.b === n ? r.a : null;
+          if (!o) continue;
+          const q = this.s.roads[r.id];
+          if (this.stopped(r.id) || (!force && this.barred(r.id, folk))) continue;
+          go(
+            o,
+            this.ways.get(r.id).long * (r.rough ?? 1) + (q.holder && q.holder !== folk ? q.toll * 60 : 0),
+            r.id,
+          );
         }
-      }
-    }
-    if (!by.has(to)) return null;
-    const l = [];
-    for (let n = to; n !== from; n = by.get(n)[0]) l.unshift({ road: by.get(n)[1], to: n });
-    return l;
+      },
+      { to },
+    ).steps(to);
+    return l && l.map(({ by, n }) => ({ road: by, to: n }));
   }
   stopped(id) {
     const r = this.set.roads.find(q => q.id === id),
@@ -790,7 +784,7 @@ export class World {
           set: v => void (of()[k] = v),
         });
     this.books[id] = book;
-    for (const k of ['hunger', 'houses', 'burnt', 'huts', 'more']) link(q, k, book);
+    for (const k of ['hunger', 'houses', 'burnt', 'huts', 'more', 'coin']) if (k in book()) link(q, k, book);
     for (const g of WORTH) if (g in book().stock) link(q.stock, g, () => book().stock);
     if (this.kept[id]) return;
     q.count = null;
@@ -850,9 +844,14 @@ export class World {
           const o = this.s.people[p.partner];
           return o && !o.dead && o.home === id && this.kin(p) === 'human' && this.age(p) < 43 && this.age(o) < 43 && p.id < o.id && !this.at(id).some(c => c.parents.includes(p.id) && this.age(c) < 1.5); // prettier-ignore
         });
+        const known = m ? null : this.tells?.comes(id); // somebody who has a name already, from where they lived before
         const p = m
           ? this.#person(id, m.folk, 0, [m.id, m.partner])
-          : this.#person(id, f, 18 + this.#r('births') * 16);
+          : this.#person(id, f, known?.age ?? 18 + this.#r('births') * 16);
+        if (known) {
+          Object.assign(p, { name: known.name, kind: known.kind ?? p.kind, bold: known.bold ?? p.bold });
+          known.settles(p);
+        }
         if (m) this.#log('born', { who: [p.id, m.id, m.partner], place: id }, [], 0);
         else this.#log('newcomers', { place: id, who: [p.id] }, [], 0);
       }
@@ -882,6 +881,26 @@ export class World {
       go = p => p.bold + (p.partner ? 0 : 0.6) - Math.abs(this.age(p) - 22) * 0.03,
       p = free.length ? free.reduce((a, o) => (go(o) > go(a) ? o : a)) : l[0];
     if (!quiet) this.#log('left', { place: id, who: [p.id], n: 1 }, [q.why.hunger, q.why.raid], 0);
+    if (!quiet) this.tells?.leaves(p, id, q.why.raid ? 'raid' : q.hunger > 0.3 ? 'hunger' : 'work');
+    this.#gives(p);
+  }
+  // Somebody is gone for a reason that lies elsewhere: 'dead', or away for good, with whoever why says or by the road.
+  // How many of a place lie ill, 0 to 1; and somebody has brought it there.
+  ails(id) {
+    const n = this.s.places[id].sick;
+    return n ? 0.06 + 0.24 * Math.sin((Math.PI * clamp(n, 0, 24)) / 25) : 0;
+  }
+  catches(id, from) {
+    const q = this.s.places[id];
+    if (q.sick || q.safe > this.day || !this.at(id).length) return false;
+    q.sick = 12 + Math.floor(this.#r('places') * 8);
+    q.why.sick = this.#log('sickness', { place: id, brought: true, from }, [], 2);
+    return true;
+  }
+  parts(p, why, how = 'violence') {
+    if (why === 'dead') return void this.#die(p, { illness: 'sickness', cold: 'sickness', hunger: 'hunger' }[how] ?? 'violence');
+    if (!['wild', 'robber'].includes(why)) this.tells?.leaves(p, p.home, why);
+    this.#log('left', { place: p.home, who: [p.id], n: 1 }, [], 0);
     this.#gives(p);
   }
   // Somebody goes out of this country altogether.
@@ -1141,6 +1160,7 @@ export class World {
     const { s } = this;
     if (p.dead) return;
     p.dead = this.day;
+    this.tells?.dies(p, of, by);
     const led = Object.keys(s.folks).find(f => s.folks[f].leader === p.id),
       q = s.places[p.home],
       e = this.#log(
@@ -1328,6 +1348,7 @@ export class World {
       bearing.of.wicked(p.health - hurt <= 0.05 ? 0.22 : 0.05);
     p.health -= hurt;
     if (this.kept[p.home] && fresh > 0) this.onStruck?.(p);
+    this.tells?.hurt(p, hurt, p.health <= 0.05);
     this.wrong(p.folk, fresh > 0 ? -0.22 : 0);
     if (p.health > 0.05) return false;
     const f = p.folk,
@@ -2791,7 +2812,7 @@ export class World {
         for (const p of stay) {
           p.home = c.to;
           p.job = 'guard';
-          p.away = null;
+          this.#fetch(p); // from the road they held, too
         }
         c.who = c.who.filter(i => !stay.some(p => p.id === i));
         for (const p of this.here(c.to))

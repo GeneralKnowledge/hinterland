@@ -1,6 +1,7 @@
-// The court of a city as somebody meets it: node hinterland/tools/court.mjs [stand] [talk] [child]
+// The court of a city as somebody meets it: node hinterland/tools/court.mjs [stand] [talk] [child] [soft]
 // stand: every minister at their place, on the ground and clear of others. talk: a gift, a letter, a secret, an accusation. child: a child on the seat, a
-// regent beside it, and backing somebody while the seat is empty. The king's side of it is lived in life.mjs king. LOOK=folder keeps pictures; SIZE=1280x720; CITY=1 does it in Hartholm.
+// regent beside it, and backing somebody while the seat is empty. soft: whoever gives out bread, and whoever is married to the ruler, to talk to; and what one
+// is asked and can order as king about it. The king's side of it is lived in life.mjs king. LOOK=folder keeps pictures; SIZE=1280x720; CITY=1 does it in Hartholm.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -30,6 +31,8 @@ await p.evaluate(CITY => {
   window.H = C.hall;
   window.K = H.court;
   window.BODY = {
+    mate: 981,
+    giver: 982,
     regent: 984,
     ear: 985,
     coin: 986,
@@ -87,7 +90,7 @@ const look = async name => {
       e?.click();
       return !!e;
     }, t), // prettier-ignore
-  parts = { stand, talk, child };
+  parts = { stand, talk, child, soft };
 
 async function stand() {
   for (const role of ['ruler', 'guard', 'ear', 'coin', 'judge', 'grain', 'roads']) {
@@ -104,6 +107,63 @@ async function stand() {
     say(r && r.d < 4 && !r.others, `${role}: ${JSON.stringify(r)} ${role === 'ruler' ? '' : l}`);
     if (role !== 'ruler') say(l.some(t => t.includes(r?.name)), `${role} can be spoken to`); // prettier-ignore
     await look('stand-' + role);
+  }
+}
+async function soft() {
+  await p.evaluate(() => {
+    const free = K.folk.filter(q => q !== K.ruler && !K.post(q) && K.age(q) >= 18 && q !== K.regent);
+    if (!K.soft.giver) {
+      const q = free.find(q => q.id !== K.ruler.mate);
+      Object.assign(q, { alms: { since: K.trade.day - 100, n: 0.5 }, dear: 0.62 });
+      K.house(q).coin = 60;
+    }
+    if (!K.soft.mate) {
+      const q = free.find(q => q !== K.soft.giver && K.age(q) < 60);
+      if (q) (Object.assign(q, { mate: K.ruler.id }), (K.ruler.mate = q.id));
+    }
+    game.st.bag.coin = 60;
+    game.st.bag.food = 9;
+  });
+  for (const role of ['giver', 'mate']) {
+    if (!(await p.evaluate(role => K.soft[role]?.name, role))) {
+      say(true, `${role}: nobody today`);
+      continue;
+    }
+    const r = await p.evaluate(role => before(role), role),
+      l = await p.evaluate(() => labels());
+    say(r && r.d < 4 && l.some(t => t.includes(r.name)), `${role}: ${JSON.stringify(r)} ${l}`);
+    if (role === 'giver')
+      await p.evaluate(() => {
+        // from the side, with those who have come for it
+        const o = C.people.list.find(o => o.p === C.folk[982].p);
+        game.set({ x: o.x + 5 * Math.sin(o.yaw) + 5 * Math.cos(o.yaw), z: o.z + 5 * Math.cos(o.yaw) - 5 * Math.sin(o.yaw), yaw: 0, pitch: -0.1 }); // prettier-ignore
+        game.st.yaw = Math.atan2(
+          game.st.x - o.x - 2 * Math.sin(o.yaw),
+          game.st.z - o.z - 2 * Math.cos(o.yaw),
+        );
+        run(5);
+      });
+    await look('soft-' + role);
+    await p.evaluate(role => H.meet(role), role);
+    await p.waitForTimeout(300);
+    await look(`soft-${role}-page`);
+    say(await press('in coin, for bread'), 'bread can be paid for');
+    say(await press('of your own food'), 'or brought');
+    await p.evaluate(role => {
+      K.yours.likes[K.soft[role].id] = 0.7;
+      K.trade.want(C.side, 'you', 2, 0, 0);
+      K.soft.s.plea = null;
+      K.soft.s.dole = null;
+      K.soft.s.rest = 0;
+      H.meet(role);
+    }, role);
+    await p.waitForTimeout(300);
+    await look(`soft-${role}-friend`);
+    for (const t of ['talked about', 'good word', 'the city itself could give bread']) {
+      say(await press(t), `“${t}”`);
+      await p.waitForTimeout(150);
+      console.log('      ' + (await words()).split('\n').filter(l => l.length > 45).slice(1, 3).join(' / ')); // prettier-ignore
+    }
   }
 }
 async function talk() {

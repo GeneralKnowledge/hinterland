@@ -21,7 +21,7 @@ const woodland = grove => ({
   trunk: (...a) => grove.trunk(...a),
 });
 const RANGE = 900,
-  HEARD = { stag: 90, deer: 40, roar: 60, huff: 22, chuck: 18, squeak: 6 },
+  HEARD = { stag: 90, deer: 40, roar: 60, huff: 22, chuck: 18, squeak: 6, owlet: 26, kewick: 60 },
   SAID = {
     seen: 'A bear. It has seen you too. Stand still, or go back the way you came.',
     warns: 'It is telling you to go. Go slowly.',
@@ -46,6 +46,11 @@ export class Wilds extends Wild {
         owls: still,
         bats: () => (winter() ? 0 : still()),
         squirrels: () => (winter() ? 0.34 : 1) * still(),
+        holes: (x, z, r) => g.treetops?.owls(x, z, r) ?? [],
+        dreys: (x, z, r) => g.treetops?.dreys(x, z, r) ?? [],
+        // nuts are hidden in autumn and dug up in winter; from midwinter into spring one runs after another
+        stores: () => [0, 0, 1, -1][this.season],
+        courts: () => ((g.date() % YEAR) / YEAR > 0.68 || (g.date() % YEAR) / YEAR < 0.06 ? 0.4 : 0.06),
         den: (i, j) => this.#den(i, j),
         roost: (x, z) => this.#roost(x, z),
         deep,

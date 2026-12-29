@@ -280,6 +280,13 @@ export class Commons {
   }
   // What has really happened lately, as far as somebody would nail it to a board. What the traveller did is not for them to know.
   notices() {
+    const l = this.news();
+    return l.length
+      ? l.join(' ')
+      : 'A lost dog, a room to let, and a notice about notices. Nothing has happened lately.';
+  }
+  // The same one by one, for whoever cries it (urchins.js).
+  news() {
     const { g } = this,
       day = g.date(),
       name = id => (id === 'you' ? 'somebody on foot' : g.roads.name1(id)),
@@ -296,9 +303,7 @@ export class Commons {
       l.push(`${t} (${ago < 1 ? 'today' : ago < 2 ? 'yesterday' : `${ago} days ago`})`);
       if (l.length === 3) break;
     }
-    return l.length
-      ? l.join(' ')
-      : 'A lost dog, a room to let, and a notice about notices. Nothing has happened lately.';
+    return l;
   }
 
   // ------------------------------------------------------------------ the end of the day

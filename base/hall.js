@@ -182,6 +182,11 @@ export const taproom = ({
         bar: [-1.3, -0.35, 0.6].map(z => ({ x: 3.55, z: z + 0.4, yaw: -PI / 2 })),
         keeper: [{ x: 5.15, z: 0.3, yaw: PI / 2 }, { x: 5.3, z: 1.4, yaw: -PI / 2 }, { x: 5.2, z: -0.9, yaw: PI / 2 }], // prettier-ignore
         server: [{ x: 3.2, z: 1.9, yaw: -2.4 }, { x: -2.4, z: 1.5, yaw: -2.6 }, { x: -2.6, z: -1.2, yaw: 0.8 }, { x: 0.6, z: -1.3, yaw: 0.1 }], // prettier-ignore
+        pupil: [
+          { x: 1.4, z: 0.4, yaw: 2.2, act: 'sweep' },
+          { x: -2.4, z: 1.5, yaw: -2.6, act: 'interact' },
+          { x: 0.6, z: -1.3, yaw: 0.1, act: 'interact' },
+        ],
         brawl: [
           { x: -0.6, z: -0.5 },
           { x: 0.9, z: 0.1 },
@@ -193,7 +198,9 @@ export const taproom = ({
       },
     };
   },
-  shell(b, { gable = true, k = 0.3, cloth = 3 } = {}) {
+  // up: how far its floor lies above the ground before it, where the hill behind is higher than the yard: the bench stays down there, and steps lead to the door;
+  // foot: what it stands on
+  shell(b, { gable = true, k = 0.3, cloth = 3, up = 0, foot = { mat: OLD, course: 0.5 } } = {}) {
     const { W, D, H, door } = TAVERN,
       th = 0.34,
       stone = { ...walls, seed: q(k, 1) },
@@ -202,11 +209,15 @@ export const taproom = ({
     const bush = () => {
       stick(b, [door + 1.05, 2.75, -D / 2], [door + 1.05, 3.0, -D / 2 - 1.7], 0.035);
       for (let i = 0; i < 9; i++) stick(b, [door + 1.05, 2.95, -D / 2 - 1.55], [door + 1.05 + 0.4 * (q(k, 80 + i) - 0.5), 2.45 + 0.75 * q(k, 90 + i), -D / 2 - 1.55 + 0.4 * (q(k, 100 + i) - 0.5)], 0.035, rag(2)); // prettier-ignore
-      F.bench(put(b, 2.6, 0, -D / 2 - 0.95), 1.9, k);
+      F.bench(put(b, 2.6, -up, -D / 2 - 0.95), 1.9, k);
     };
     const way = side => open.filter(o => o.side === side).map(o => ({ x: o.at, w: WAY, y0: 0, y1: 2 })),
       ends = [way('left'), way('right')];
-    b.block(0, -1.5, 0, W + 0.1, 1.53, D + 0.1, { mat: OLD, course: 0.5, seed: q(k, 2) });
+    b.block(0, -1.5, 0, W + 0.1, 1.53, D + 0.1, { ...foot, seed: q(k, 2) });
+    for (let y = 0, i = 1; y > 0.12 - up; i++) {
+      y -= 0.16;
+      b.block(door + 0.05 * (q(k, 20 + i) - 0.5), y - 0.6, -D / 2 - 0.3 * i + 0.1, 1.45 + 0.25 * i, 0.6, 0.5, { mat: STONE, ...no, seed: q(k, 24 + i) }); // prettier-ignore
+    }
     b.block(0, 0.02, 0, W - 0.5, 0.03, D - 0.5, { ...w, seed: q(k, 3) }); // floor boards
     wall(b, -W / 2, W / 2, -D / 2 + th / 2, th, 0, H, holes, stone);
     wall(b, -W / 2, W / 2, D / 2 - th / 2, th, 0, H, way('back'), stone);
@@ -371,6 +382,12 @@ export const smithy = {
         striker: [
           { x: FORGE.x + 2.62, z: FORGE.z + 0.12, yaw: PI / 2, act: 'bellows', high: 1.1 },
           { x: 0.45, z: 0.75, yaw: PI / 2, act: 'fixing-kneeling' },
+        ],
+        // whoever learns there: the broom, and near enough to see how it is done
+        pupil: [
+          { x: -1.5, z: -2.2, yaw: 0.6, act: 'sweep' },
+          { x: -2.0, z: 1.5, yaw: 0.9, act: 'idle-listening' },
+          { x: -0.4, z: 1.9, yaw: PI, act: 'fixing-kneeling' },
         ],
         look: [{ x: 4.4, z: -1.35, yaw: PI }, { x: 0.2, z: -5.3, yaw: PI }], // prettier-ignore
       },

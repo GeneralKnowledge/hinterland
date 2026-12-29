@@ -20,6 +20,23 @@ const BODY = [
   ['leg', -1, PART.shinL, [-0.09, 0.47, 0], [-0.09, 0.06, 0], 0.075],
   ['leg', 1, PART.shinR, [0.09, 0.47, 0], [0.09, 0.06, 0], 0.075],
 ];
+const LOW = new Set([
+  PART.foreL,
+  PART.foreR,
+  PART.shinL,
+  PART.shinR,
+  PART.handL,
+  PART.handR,
+  PART.footL,
+  PART.footR,
+]);
+// Too small to be aimed at with a blade, but something small that flies can go through a hand or a foot.
+const ENDS = [
+  ['arm', -1, PART.handL, [-0.23, 0.84, 0], [-0.232, 0.73, -0.01], 0.042],
+  ['arm', 1, PART.handR, [0.23, 0.84, 0], [0.232, 0.73, -0.01], 0.042],
+  ['leg', -1, PART.footL, [-0.09, 0.04, 0.02], [-0.09, 0.035, -0.15], 0.042],
+  ['leg', 1, PART.footR, [0.09, 0.04, 0.02], [0.09, 0.035, -0.15], 0.042],
+];
 // Where the shield sits on the left forearm at rest, facing outwards; crowd.js draws it there.
 export const BOARD = { at: [-0.3, 1.0, 0], out: [-1, 0, 0], r: 0.33 };
 // A tall one hangs there across the arm: how far it goes up and down from the middle of the arm when that is held in front, and half its width.
@@ -85,8 +102,8 @@ function near(a, b, c, d) {
 }
 export class Solid {
   // caps: [{ part, side, a, b, r }]; blade: { a, b } or null, guard: whether it is held in the way; shield: { at, out, r } or null.
-  constructor({ caps, blade = null, shield = null, guard = 0 }) {
-    Object.assign(this, { caps, blade, shield, guard });
+  constructor({ caps, ends = [], blade = null, shield = null, guard = 0 }) {
+    Object.assign(this, { caps, ends, blade, shield, guard });
   }
   // Out of a pose. o: { x, y, z, yaw, tall }; gear: what is in the hand; board: whether there is a shield on the arm.
   static from(d, at, { x, y, z, yaw, tall = 1 }, { gear = -1, board = false, guard = 0 } = {}) {
@@ -96,14 +113,16 @@ export class Solid {
         const q = moved(d, at, part, p);
         return [x + c * q[0] + s * q[2], y + q[1] * tall, z - s * q[0] + c * q[2]];
       },
-      caps = BODY.map(([name, side, part, a, b, r]) => ({
+      cap = ([name, side, part, a, b, r]) => ({
         part: name,
         side,
-        low: part === PART.foreL || part === PART.foreR || part === PART.shinL || part === PART.shinR,
+        bone: part,
+        low: LOW.has(part),
         a: w(part, a),
         b: w(part, b),
         r: r * tall,
-      })),
+      }),
+      caps = BODY.map(cap),
       h = HELD[gear];
     let shield = null;
     if (board) {
@@ -117,7 +136,13 @@ export class Solid {
         shield.k = tall;
       }
     }
-    return new Solid({ caps, blade: h && { a: w(PART.grip, h[0]), b: w(PART.grip, h[1]) }, shield, guard });
+    return new Solid({
+      caps,
+      ends: ENDS.map(cap),
+      blade: h && { a: w(PART.grip, h[0]), b: w(PART.grip, h[1]) },
+      shield,
+      guard,
+    });
   }
   // Whether the piece of line from a to b goes through the shield; where.
   #board(a, b, thick) {
@@ -137,7 +162,7 @@ export class Solid {
     return dot(e, e) < (S.r + thick) ** 2 ? m : null;
   }
   // What a thing that lies from a to b touches now: { part, side, x, y, z }, or null. wide: how far away a weapon held up still catches it.
-  touch(a, b, thick = 0.02, wide = this.guard > 0.4 ? 0.13 : 0.035) {
+  touch(a, b, thick = 0.02, wide = this.guard > 0.4 ? 0.13 : 0.035, small = false) {
     const m = this.#board(a, b, thick);
     if (m) return { part: 'shield', side: -1, x: m[0], y: m[1], z: m[2] };
     if (this.blade) {
@@ -146,12 +171,12 @@ export class Solid {
     }
     let best = null,
       least = 1e9;
-    for (const c of this.caps) {
+    for (const c of small ? [...this.caps, ...this.ends] : this.caps) {
       const [dd, p, m] = near(a, b, c.a, c.b),
         k = Math.sqrt(dd) - c.r - thick;
       if (k < 0 && k < least) {
         least = k;
-        best = { part: c.part, side: c.side, low: c.low, cap: c, x: p[0], y: p[1], z: p[2], m };
+        best = { part: c.part, side: c.side, low: c.low, bone: c.bone, cap: c, x: p[0], y: p[1], z: p[2], m };
       }
     }
     return best;
@@ -160,8 +185,41 @@ export class Solid {
   line(p, q) {
     const n = Math.max(1, Math.ceil(Math.hypot(...sub(q, p)) / 0.09));
     for (let i = 0; i < n; i++) {
-      const t = this.touch(along(p, q, i / n), along(p, q, (i + 1) / n), 0.015);
+      const t = this.touch(along(p, q, i / n), along(p, q, (i + 1) / n), 0.015, undefined, true);
       if (t) return { ...t, k: (i + 0.5) / n };
+    }
+    return null;
+  }
+  // The same for something that is known to reach them, but not where: somewhere on the side it comes from, the larger parts more often. way: one long.
+  // on: 'shield' for somewhere on that, or null if they hold none.
+  anywhere(way, on, chance = Math.random) {
+    const S = this.shield;
+    if (on === 'shield') {
+      if (!S) return null;
+      const across = S.across ?? [S.out[2], 0, -S.out[0]],
+        l = Math.hypot(...across) || 1,
+        a = across.map(v => v / l),
+        n = Math.hypot(...S.out) || 1,
+        o = S.out.map(v => v / n),
+        up = [o[1] * a[2] - o[2] * a[1], o[2] * a[0] - o[0] * a[2], o[0] * a[1] - o[1] * a[0]],
+        t = chance() * 6.283,
+        k = Math.sqrt(chance()) * S.r * 0.85,
+        [x, y, z] = S.at.map((v, i) => v + k * (Math.cos(t) * a[i] + Math.sin(t) * up[i]));
+      return { part: 'shield', side: -1, x, y, z };
+    }
+    const all = [...this.caps, ...this.ends],
+      large = c => c.r * (Math.hypot(...sub(c.b, c.a)) + c.r),
+      sum = all.reduce((n, c) => n + large(c), 0),
+      bare = new Solid({ caps: this.caps, ends: this.ends });
+    for (let i = 0; i < 8; i++) {
+      let u = chance() * sum;
+      const c = all.find(c => (u -= large(c)) < 0) ?? all[2],
+        m = along(c.a, c.b, chance()).map(v => v + (chance() - 0.5) * 1.6 * c.r),
+        hit = bare.line(
+          m.map((v, i) => v - way[i] * 1.2),
+          m.map((v, i) => v + way[i] * 0.4),
+        );
+      if (hit) return hit;
     }
     return null;
   }
@@ -177,6 +235,7 @@ export class Solid {
           t = this.touch(along(a0, a1, u), along(b0, b1, u), thick);
         if (!t) continue;
         const v = sub(b1, b0),
+          edge = sub(b1, a1),
           x = t.cap && sub(t.cap.b, t.cap.a),
           n = x && Math.hypot(...x),
           l = Math.hypot(...v) || 1,
@@ -190,6 +249,7 @@ export class Solid {
           dx: v[0] / l,
           dy: v[1] / l,
           dz: v[2] / l,
+          lie: edge.map(c => c / (Math.hypot(...edge) || 1)), // and how the weapon lay
           when: at ? at(i - 1 + u) : ((i - 1 + u) / (STEPS - 1)) * (BEFORE + AFTER) - BEFORE,
         };
       }
@@ -207,6 +267,25 @@ export class Solid {
   get head() {
     return along(this.caps[0].a, this.caps[0].b, 0.85);
   }
+}
+
+// Where something that flies along dx, dy, dz and has met a part (hit, from line) has come through the skin: back from there, to where that part begins.
+export function entry({ x, y, z, dx, dy, dz, cap }) {
+  const u = cap && sub(cap.b, cap.a),
+    l = u && Math.hypot(...u),
+    way = [dx, dy, dz];
+  if (!l) return { x, y, z };
+  const c = u.map(v => v / l),
+    e = sub([x, y, z], cap.a),
+    flat = v => v.map((a, i) => a - dot(v, c) * c[i]), // across the bone
+    E = flat(e),
+    W = flat(way),
+    A = dot(W, W),
+    B = dot(E, W),
+    D = B * B - A * (dot(E, E) - cap.r ** 2);
+  if (A < 0.02 || D < 0) return { x, y, z };
+  const t = clamp((B + Math.sqrt(D)) / A, 0, 2.5 * cap.r);
+  return { x: x - t * dx, y: y - t * dy, z: z - t * dz };
 }
 
 // ---- the way a weapon goes in a recorded blow

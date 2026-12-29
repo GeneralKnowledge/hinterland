@@ -51,7 +51,7 @@ export class Clearing {
       now = g.date(),
       slept = this.last !== null && now - this.last > 0.06;
     this.last = now;
-    this.stains.update(dt, now, g.air?.rain ?? 0);
+    this.stains.update(dt, now, (g.stage.rain = g.air?.rain ?? 0));
     this.#flies(dt);
     if ((this.t -= dt) > 0 && !slept) return;
     this.t = 0.4;

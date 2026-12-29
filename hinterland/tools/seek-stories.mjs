@@ -3,8 +3,11 @@
 //       prints each story with its events, ready to be copied into js/watch/found.js
 //   node hinterland/tools/seek-stories.mjs check [from the n-th]
 //       lives through every story of js/watch/found.js again and says which are no longer so; run it after any change to the rules
+//   node hinterland/tools/seek-stories.mjs carts
+//       writes into js/watch/found.js what the carts brought in each story that does not have it yet; run it once after adding one, before anything else changes
 // Nothing is made up here or later: a story is a choice of events out of the world's own record, and the words are that record's (js/watch/tales.js).
 // A story counts for more the more different things happen to one person, the rarer they are, and if they happen while one could be looking on.
+import fs from 'node:fs';
 import path from 'node:path';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const [a = '1-20', days = '100', kind = 'people', most = '2'] = process.argv.slice(2),
@@ -65,6 +68,12 @@ const load = async () => {
     g.afresh(s.seed);
     w.day = 0;
     w.it = {};
+    const carts = new Map();
+    g.village.onCart = (day, town, n) => {
+      if (!n) return;
+      if (!carts.has(day)) carts.set(day, [0, 0]);
+      carts.get(day)[+!town] = n;
+    };
     if (s.set(g, w) === null) return { id: s.id, wrong: 'nobody of that name' };
     const said = [];
     for (const b of s.beats) {
@@ -74,7 +83,12 @@ const load = async () => {
         return { id: s.id, wrong: `not so on day ${b.day}, after ${said.length} of ${s.beats.length}` };
       said.push(`${b.day}: ${typeof b.say === 'function' ? b.say(g, w) : b.say}`);
     }
-    return { id: s.id, title: s.title, said };
+    return {
+      id: s.id,
+      title: s.title,
+      said,
+      carts: [...carts].map(([d, n]) => [d, ...n].join(':')).join(' '),
+    };
   };
 };
 // ----------------------------------------------------------------
@@ -92,7 +106,24 @@ const open = async () => {
   await p.evaluate(load);
   return p;
 };
-if (a === 'check') {
+if (a === 'carts') {
+  const p = await open(),
+    file = path.resolve(import.meta.dirname, '../js/watch/found.js');
+  for (let i = 0, r; (r = await p.evaluate(i => window.check(i), i)); i++) {
+    const t = fs.readFileSync(file, 'utf8'),
+      at = t.indexOf(`id: '${r.id}'`),
+      end = t.indexOf('    tells: [', at);
+    if (r.wrong || t.slice(at, end).includes('carts:'))
+      console.log(r.wrong ? `GONE  ${r.id}` : `had   ${r.id}`);
+    else {
+      fs.writeFileSync(
+        file,
+        `${t.slice(0, end)}    carts: // prettier-ignore\n      '${r.carts}',\n${t.slice(end)}`,
+      );
+      console.log(`wrote ${r.id}: ${r.carts.length} letters`);
+    }
+  }
+} else if (a === 'check') {
   const p = await open();
   for (let i = +(process.argv[3] ?? 0), r; (r = await p.evaluate(i => window.check(i), i)); i++) {
     console.log(

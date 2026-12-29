@@ -9,7 +9,9 @@ import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
 import { EARTH } from 'base/stuff.js';
 import { YEAR } from 'base/season.js';
-import { sample, water, linkRoad } from './map.js';
+import { sample, water, linkRoad, deep } from './map.js';
+import { shore } from 'base/shore.js';
+import { herdAt, SQUARE } from './deer.js';
 import { road as woodRoad } from 'weald/js/land.js';
 import { ask } from './lone.js';
 import { near as farmsNear } from './steading.js';
@@ -37,6 +39,7 @@ export class Foragers extends Rovers {
         h: sample,
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
         day: g.date,
+        rain: () => g.air?.rain ?? 0,
         trunks: (x, z, r) => [g.grove].flatMap(q => q.around(x, z, r).map(e => e.d)),
         wet: (x, z) => water(x, z) > sample(x, z) - 0.05,
         // from the last of the light until it has come back, and earlier while there are cubs to feed
@@ -52,9 +55,13 @@ export class Foragers extends Rovers {
         dogs: (x, z, r) => beasts(b => b.kind === 'dog' && !b.in && !b.fall && hypot(b.x - x, b.z - z) < r),
         bay: (dog, fox) => g.yard.farm.bay(dog, fox),
         take: hen => g.yard.eaten(hen.id, 'fox'),
+        // ducks on the water that a fox could get near to
+        fowl: (x, z, r) => [...(g.fowl?.on.values() ?? [])].flatMap(e => [...(e.ducks ?? []).filter(d => d.b.down), ...e.families.flatMap(f => (f.kind === 'duck' ? f.old : []))]).filter(b => hypot(b.x - x, b.z - z) < r), // prettier-ignore
         carrion: (x, z, r) => g.crows.carrion().filter(o => hypot(o.x - x, o.z - z) < r),
         warrens: (x, z, r) => g.smalls.warrens(x, z, r),
         feed: e => this.feed(e, floor(g.date())),
+        wallow: e => this.wallow(e),
+        evening: () => g.date() % 1 > 0.565, // a little before the sun goes down, while the deer are drinking
         empty: id => {
           this.killed[id] = floor(g.date());
         },
@@ -168,6 +175,24 @@ export class Foragers extends Rovers {
     if (this.lairs.size > 400) this.lairs.clear();
     this.lairs.set(key, o);
     return o;
+  }
+  // The water where they are when it gets dark: the place where deer drink too, if there is one near, since a flat bank is good for both; or else the nearest.
+  wallow(e) {
+    this.pools ??= new Map();
+    if (!this.pools.has(e.id)) {
+      const land = { wet: deep, h: sample },
+        [i, j] = [floor(e.x / SQUARE), floor(e.z / SQUARE)];
+      let p = null;
+      for (let a = i - 1; a <= i + 1; a++)
+        for (let b = j - 1; b <= j + 1; b++) {
+          const h = herdAt(a, b),
+            q = h && shore(h.x, h.z, 260, land, 1)?.[0];
+          if (q && D(q, e) < (p ? D(p, e) : 340)) p = q;
+        }
+      p ??= shore(e.x, e.z, 240, land, 1)?.[0];
+      this.pools.set(e.id, p ? { x: p.x, z: p.z, r: 4 } : null);
+    }
+    return this.pools.get(e.id);
   }
   // Where they turn the ground over in the night after a day: a field, two nights in three if there is one near enough, or the floor of the wood.
   feed(e, day) {

@@ -2,6 +2,7 @@
 // morning and come home in the afternoon to mend their nets. Hunters go off into the woods by a different way every morning, and are back
 // before dark to chop wood. Nobody has to be watching: where each of them is follows from the hour alone.
 // outskirts.js has their houses and boats; here is only who lives in them.
+import { stage, WALK } from 'base/daily.js';
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
 import { Minds } from './minds.js';
@@ -57,7 +58,6 @@ const NAMES = [
 ];
 const TAG = 922,
   EMPTY = 45,
-  WALK = 1.25,
   OWN = ['-1,1:2', '-1,1:3'],
   JOBS = {
     fish: ['fisher', 'mate'],
@@ -174,7 +174,7 @@ export class Loners {
       edge.stage,
       edge.homes,
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
-      { day, max: TOUCH ? 20 : 30 },
+      { day, max: TOUCH ? 24 : 36 },
     );
     this.minds = new Minds(this.people, this.world, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null), () => g.roads.trade?.lives); // prettier-ignore
     this.gatefolk = new GateLife(g, edge, this.people, day); // those before the gates of a city are drawn with them, for it is never both at once
@@ -186,6 +186,7 @@ export class Loners {
       this.g.hunts?.show(add, this.world);
       this.g.evening?.show(add, this.world);
       this.g.drives?.show(add, this.world);
+      this.g.sea?.harbour.people(add, this.world, now); // those who live by the tide
     };
     void world;
   }
@@ -366,12 +367,9 @@ export class Loners {
     const date = Math.floor(day),
       part = day - date,
       l = this.#plan(e, i, date);
-    let k = l.length - 1;
-    while (k > 0 && l[k].t > part) k--;
-    if (!l[k].in) return null;
-    const since = l[k].t + (k ? D(l[k - 1].p, l[k].p) / WALK / this.secs : 0);
-    if (part < since) return null;
-    return { at: within(l, k, part, since, this.secs), secs: (part - since) * this.secs };
+    const { k, s, there, since } = stage(l, part, this.secs);
+    if (!s.in || !there) return null;
+    return { at: within(l, k, part, part - since / this.secs, this.secs), secs: since };
   }
   // Behind the door that is open.
   #within(add, day) {
@@ -389,14 +387,9 @@ export class Loners {
   }
   // Where a list of places puts somebody at that time of day.
   #along(e, l, part) {
-    let k = l.length - 1;
-    while (k > 0 && l[k].t > part) k--;
-    const s = l[k],
-      w = l[k - 1] ?? s,
-      far = D(w.p, s.p),
-      u = far < 0.1 ? 1 : Math.min(1, ((part - s.t) * this.secs * WALK) / far);
+    const { k, s, w, u, there } = stage(l, part, this.secs);
     if (s.boat) return { boat: true };
-    if (u >= 1)
+    if (there)
       return s.in
         ? null
         : {
@@ -509,14 +502,18 @@ export class Loners {
     if (p.of) return this.g.village.line(p.of, n);
     const guest = this.g.evening?.says(p, n);
     if (guest) return guest;
-    const me = this.minds.says(p, n);
-    if (me) return me;
-    const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
-    if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
+    if (p.sea) return this.minds.says(p, n) ?? (this.world.s.you.alone < -0.2 ? 'Go away. Please.' : this.g.sea.harbour.says(p, n));
     const o = this.#talking(p);
-    if (o) return aside(o.m, p === o.v, n, o.h.name, o.v.name);
-    const own = this.g.life?.says(p, n);
-    if (own) return own;
+    return this.minds.talk(
+      p,
+      n,
+      () => (o ? aside(o.m, p === o.v, n, o.h.name, o.v.name) : this.g.life?.says(p, n)),
+      () => this.#own(p, n),
+    );
+  }
+  #own(p, n) {
+    if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
+    const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     const caught = this.g.traps.says(p, n);
     if (caught) return caught;
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';

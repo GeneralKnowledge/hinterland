@@ -33,8 +33,25 @@ const got = w => DONE[w] ?? good(w) ?? 'something',
       ? ['S', ' kept a promise to ', 'O']
       : ['S', ` brought ${good(e.what)} back to `, 'O'],
   cake = e => (e.more?.cake ? `, with ${good(e.more.cake)}` : '');
+// What somebody learns with a master (learning.js), after 'learned' and 'is learning'.
+export const TRADE = { smith: 'to work iron', weaver: 'to weave', miller: 'to keep a mill', innkeeper: 'to keep an inn', builder: 'to build', woodcutter: 'to fell trees', fisher: 'to fish', baker: 'to bake' }; // prettier-ignore
 export const WORDS = {
-  wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear' }[e.what] ?? ' went away for good'], // prettier-ignore
+  bound: e => ['S', ' went to live with ', 'O', ` and learn ${TRADE[e.what] ?? 'a trade'}`],
+  beat: () => ['S', ' beat ', 'O', ' for something that was spoiled at work'],
+  shown: () => ['S', ' showed ', 'O', ' once more how it is done, and did not shout'],
+  ranhome: () => ['O', ' ran away from the master in the night, and ', 'S', ' opened the door'],
+  sentback: () => ['O', ' ran away from the master in the night, and ', 'S', ' sent the child back'],
+  learned: e => [
+    'S',
+    ` had learned ${TRADE[e.what] ?? 'a trade'}, and `,
+    'O',
+    ' said so in front of the others',
+  ],
+  tookshop: e => [
+    'S',
+    ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
+  ],
+  wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again' }[e.what] ?? ' went away for good'], // prettier-ignore
   undone: e => ['O', ` ${UNDONE[e.what] ?? UNDONE.wept}`],
   sat: () => ['S', ' sat with ', 'O', ' for an evening, and did not say much'],
   managed: e => ['S', ` said that ${NEED[e.what]} could wait, and that no help was needed`],

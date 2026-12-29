@@ -58,6 +58,17 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
+      // something from forms.js
+      skin(g) {
+        const { position: p, normal: m } = g.attributes;
+        for (let i = 0; i < p.count; i++) {
+          const [u, t, v, w] = [p.getX(i), p.getZ(i), m.getX(i), m.getZ(i)];
+          p.setXYZ(i, x + u * c + t * n, y + p.getY(i), z - u * n + t * c);
+          m.setXYZ(i, v * c + w * n, m.getY(i), -v * n + w * c);
+        }
+        b.skin(g);
+        return o;
+      },
       round: b.round && ((p, q, r, R, m, k) => (b.round(P(...p), P(...q), r, R, m, k), o)),
       // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
       bend(f, draw, slip) {

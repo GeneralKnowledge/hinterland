@@ -20,7 +20,9 @@
   import { Mason } from 'base/blocks.js';
   import { swing, stops } from 'base/swing.js';
   import { FLOWS, flow } from 'base/flows.js';
-  import { ACTS, SCENES } from 'base/acts.js';
+  import { ACTS, SCENES, climb, drop } from 'base/acts.js';
+  for (const h of [1.1, 1.8, 2.4]) (climb(h), drop(h)); // written when somebody needs them
+  drop(2.7, true);
   import { MEDLEYS } from 'base/medleys.js';
   import { Actor, Scene, longOf } from 'base/acting.js';
   import { dialsOf } from 'base/takes.js';

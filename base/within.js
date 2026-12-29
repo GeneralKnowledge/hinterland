@@ -8,6 +8,7 @@
 //                                             six boxes [x0, z0, x1, z1, how high]), homes: the Homes that draws it, open: it has a real room already, which only
 //                                             wants furniture, sig: changes when what
 //                                             is to be seen in there does }
+//   within.held = id => { push() } or null    somebody holds the door of that house shut from the inside (refuge.js); push() is true when it gives way
 //   within.update(dt, st), within.hands(st) for the button, within.hollow(list) for whatever is bumped into.
 import * as THREE from './vendor/three.module.min.js';
 import { Mason, RUN, whereabouts } from './blocks.js';
@@ -616,6 +617,19 @@ export class Within {
     if (o !== this.now) to && this.#seen();
     else if (to) this.onOpen?.(o);
   }
+  // A shoulder against a door that somebody holds shut: it gives by a hand's breadth and falls to again, or flies open.
+  #pushes(h) {
+    if (this.now?.h.id !== h.id) this.build(h);
+    const n = this.now,
+      gives = this.held?.(h.id)?.push() ?? true;
+    this.sound?.thud?.(1);
+    n.to = 1;
+    n.bursts = gives;
+    n.open = gives ? 0.2 : 0.045;
+    if (!gives) n.to = 0;
+    else this.onOpen?.(n);
+    return gives ? '' : null;
+  }
   // The button for whoever stands at a door: [{ d, label, act }]. The room is only built when somebody opens. In a narrow lane two doors are in reach:
   // then it is the one they look at.
   hands(st, reach = 1.9) {
@@ -628,7 +642,7 @@ export class Within {
       const [x, z] = n.door,
         far = hypot(x - st.x, z - st.z);
       if (far < deep(n.h) && abs(n.h.d.y - st.y) < 1.5)
-        l.push({ d: far, by: look(x, z, far), label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }); // prettier-ignore
+        l.push({ d: far, by: look(x, z, far), ...(!n.to && this.held?.(n.h.id) ? { label: 'Push the door in', act: () => this.#pushes(n.h) } : { label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }) }); // prettier-ignore
     }
     if (n && this.inside)
       for (const o of n.inner) {
@@ -639,7 +653,7 @@ export class Within {
     if (!this.inside)
       for (const { h, far } of this.at)
         if (!h.open && far <= deep(h) && h.id !== n?.h.id)
-          l.push({ d: far, by: look(...toWorld(h.d, h.room.door.x, h.room.door.z), far), label: 'Open the door', act: () => (this.build(h), this.turn(1)) }); // prettier-ignore
+          l.push({ d: far, by: look(...toWorld(h.d, h.room.door.x, h.room.door.z), far), ...(this.held?.(h.id) ? { label: 'Push the door in', act: () => this.#pushes(h) } : { label: 'Open the door', act: () => (this.build(h), this.turn(1)) }) }); // prettier-ignore
     return l
       .sort((a, b) => a.by - b.by)
       .slice(0, 1)
@@ -674,7 +688,9 @@ export class Within {
     }
     if (!n) return;
     if (n.open !== n.to) {
-      n.open += Math.sign(n.to - n.open) * min(abs(n.to - n.open), dt * 1.8);
+      n.open +=
+        Math.sign(n.to - n.open) *
+        min(abs(n.to - n.open), dt * (n.bursts && n.to ? 6 : n.to || n.open > 0.05 ? 1.8 : 0.25));
       const k = n.open * (2 - n.open);
       n.leaf.rotation.y = n.yaw0 + n.swing * SWING * k;
       this.#solid();

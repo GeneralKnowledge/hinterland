@@ -29,7 +29,7 @@ class Man {
 }
 function lifted(yaw, cart, seed, slot = 1) {
   const id = 71 + seed,
-    sore = { kind: 'back', sore: { part: ['leg', 'belly', 'chest'][seed % 3], side: 1 }, weak: 0.9, moves: 0, asks: 0, round: 0, limp: 0 }, // prettier-ignore
+    sore = { kind: 'borne', sore: { part: ['leg', 'belly', 'chest'][seed % 3], side: 1 }, weak: 0.9, moves: 0, asks: 0, round: 0, limp: 0 }, // prettier-ignore
     him = new Man(id, { mixes: sore, yaw, x: 0, z: 0 });
   for (let t = 0; t < 4; t += DT) him.draw({});
   const l = { x: 0, z: 0, yaw, how: { id, tall: 1, lost: [] }, pose: Float32Array.from(him.out) },
@@ -121,4 +121,34 @@ test('two walk a long way with him: hands on the poles, their arms as long as ev
   if (show) console.log('way', worst.toFixed(3));
   assert.ok(worst < 0.1, `${worst} m off the poles`);
   assert.ok(lying(L).y < L.y);
+});
+test('two on one cart, for a minute: their arms may touch, but neither lies in the other nor hangs over the side', () => {
+  const near = (p, a, b) => {
+    const d = b.map((v, i) => v - a[i]),
+      u = max(
+        0,
+        Math.min(1, d.reduce((n, v, i) => n + v * (p[i] - a[i]), 0) / d.reduce((n, v) => n + v * v, 1e-9)),
+      );
+    return far(p, a.map((v, i) => v + d[i] * u)); // prettier-ignore
+  };
+  for (let i = 0; i < 8; i++) {
+    const C = { x: 0, y: 0, z: 0, yaw: 0 },
+      two = [-1, 1].map(slot => {
+        const mixes = { kind: 'borne', sore: { part: ['belly', 'leg', 'chest'][(i + slot + 3) % 3], side: slot }, weak: 0.95, moves: 0, asks: 0, round: i, limp: 0 }; // prettier-ignore
+        return { slot, o: new Man(300 + i * 2 + slot, { mixes, ...lying(C, slot), rides: true }) };
+      });
+    let gap = 9,
+      out = 0;
+    for (let t = 0; t < 60; t += DT) {
+      const [A, B] = two.map(q => {
+        q.o.draw({});
+        const J = JOINT.slice(0, 15).map((j, b) => world(q.o.out, q.o, b, j));
+        for (const [x] of J) out = max(out, x * q.slot);
+        return J;
+      });
+      for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (const [a, b] of BONES) gap = Math.min(gap, near(p, Q[a], Q[b])); // prettier-ignore
+    }
+    if (show) console.log('side by side', gap.toFixed(3), out.toFixed(3));
+    assert.ok(gap > 0.03 && out < 0.72, `${gap} m apart, ${out} from the middle`);
+  }
 });

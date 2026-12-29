@@ -37,6 +37,7 @@ import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Sickness } from './sickness.js';
 import { Follows } from './follows.js';
+import { Honours } from './honours.js';
 import { Court, POSTS } from './court.js';
 import { Borne, lies } from './borne.js';
 const STEPS = 96,
@@ -94,6 +95,7 @@ export class Trade {
     this.purses = new Purses(this); // coin, and who has it
     this.residents = new Residents(this); // who really lives in a place, where a game knows it
     this.sickness = new Sickness(this);
+    this.honours = new Honours(this); // who came back from it, and with what
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
     this.follows = new Follows(this); // what the others make of what happens
     // How much of the wood round a town still stands, and of its game, 0 to 1. A game with trees and deer that can be gone says so itself.
@@ -516,7 +518,9 @@ export class Trade {
   }
   skill(p) {
     const S = this.s.sides[p.side];
-    return S ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) : 1;
+    return S
+      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) * this.honours.skill(p)
+      : 1;
   }
   might(p) {
     let v = 0;
@@ -1138,6 +1142,7 @@ export class Trade {
     if (won) won.fight = null;
     if (!lost) return;
     lost.fight = null;
+    this.honours.over(won, lost, f); // before those who lie there are taken out of it
     const n = lost.men.length - this.alive(lost).length, // dead; whoever only lies there is another matter (borne.js)
       down = this.borne.parts(lost, both ? null : won),
       left = this.borne.able(lost),
@@ -1640,6 +1645,7 @@ export class Trade {
     this.jobs?.dawn();
     this.pedlars?.dawn();
     this.needs?.dawn();
+    this.honours.dawn();
     this.#avenge();
     this.#war();
     this.bands?.dawn();
@@ -2090,6 +2096,7 @@ export class Trade {
     if (n > 5) men[0].boss = true;
     const p = this.#send(kind, id, node, { men, ...o });
     if (!p) return null;
+    this.honours.leads(p);
     S.men -= n;
     S.arms -= TIERS[tier].arms * n;
     p.short = TIERS[tier].arms < need;

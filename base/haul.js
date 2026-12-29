@@ -10,6 +10,7 @@
 //   beside(l, how)           for two who drag, an arm each: how far to the right of the way each of them walks
 //   new Limp(l, up, life)    life: 0 to 1, how much of it is still in them: they take hold of whoever has them, if an arm is free for it. l: somebody lying there, as laid.js has them; up(x, z): how high the ground is
 //     step(dt, helpers)      those who have hold: entries of the crowd with x, z, yaw and `drags` or `lifts`. Says in them where their hands are
+//                            `hand` in it: where that hand is to be, in their own frame, for somebody who stays where they are and pulls with one arm (passes.js)
 //     ready                  they have it off the ground and can go. until then they bend down and lift
 //     steer(yaw)             which way they may go now if they want to go that way: along the body to begin with, and round only as fast as it comes after them
 //     lower()                they put it down; low: it is down, and they can let go
@@ -298,6 +299,9 @@ export class Limp {
   // Where a hand of theirs wants to be, in their own frame: ahead of them, or behind once they have turned round to go forwards.
   #wants(o, h, i) {
     const { g } = h;
+    // somebody who stands still and pulls with one hand says where it is
+    const hand = (o.drags ?? o.lifts).hand;
+    if (hand) return hand;
     if (!g.one) return g.hands[i];
     const c = cos(o.yaw),
       s = sin(o.yaw),

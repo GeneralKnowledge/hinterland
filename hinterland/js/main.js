@@ -80,6 +80,7 @@ import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
+import { hiding } from './hiding.js';
 import { Snow } from './snow.js';
 import { Ice } from './ice.js';
 import { Haulage } from './haulage.js';
@@ -311,6 +312,7 @@ join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, { indoors: indoors(g) }); // the houses one can go into
 join(g, walking(g));
+hiding(g); // where people run to
 join(g, taking(g));
 join(g, frame(g));
 join(g, hearing(g));

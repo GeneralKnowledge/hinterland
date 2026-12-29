@@ -23,6 +23,8 @@ import { SHED } from './shed.js';
 import { Grapples, held } from './grapple.js';
 import { Pains } from './pains.js';
 import { Gives } from './gives.js';
+import { Piles } from './piles.js';
+import { Refuge } from './refuge.js';
 import { open as openings, flow } from './flows.js';
 import { mangles } from './crushed.js';
 
@@ -78,7 +80,9 @@ export class Brawl {
     this.flowed = {}; // how often each of flows.js was done
     this.gives = new Gives(this); // arms that go from one to another
     this.pains = new Pains(this); // what a hurt leg does to each
-    this.grips = new Grapples(this); // who has hold of whose weapon or shield
+    this.grips = new Grapples(this);
+    this.piles = new Piles(people); // who has whoever is playing by the arms
+    this.refuge = new Refuge(people); // where those go who run away
   }
   get moves() {
     return this.people.crowd.moves;
@@ -464,10 +468,13 @@ export class Brawl {
         if (!p.dead && !people.wounds.has(p, 'arm')) p.kit = was;
       }
     this.grips.update(dt, at, st);
+    this.piles.update(dt, st);
+    this.refuge.update(dt, st);
     this.gives.update(dt, at);
     for (const [id, f] of fray) this.#one(id, f, at.get(id), at, dt, st);
     this.grips.after();
     this.gives.after();
+    this.piles.after(dt, at, st);
     for (const [id, f] of fray)
       if (!f.battle && (f.flat > 0 || f.mode === 'down')) this.#trodden(at.get(id), f, dt, st);
   }
@@ -548,13 +555,16 @@ export class Brawl {
       return;
     }
     if (f.gear === undefined) {
+      // somebody from the street who steps in has their hands, and what they had in them; against bare hands nobody of them needs more
+      const comes = f.does === 'step in' && o.p.job !== 'guard';
+      if (comes && !((people.me?.().gear ?? GEAR.none) > GEAR.none)) f.fists = true;
       f.gear = f.fists
         ? GEAR.none
         : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear
-            : o.world.def(o.p.folk).unarmed
+            : comes || o.world.def(o.p.folk).unarmed
               ? GEAR.none
               : hash(o.p.id, 5, 897) < 0.5
                 ? GEAR.sword
@@ -571,6 +581,9 @@ export class Brawl {
     if (f.reels > 0 && (f.reels -= dt) <= 0) this.drop(f, f.hit);
     if (f.bleeds > 0 && !f.battle) this.#bleeds(o, f, dt);
     for (const k of ['stun', 'open', 'sees', 'stung', 'hold', 'hop', 'shy']) if (f[k] > 0) f[k] -= dt;
+    if (this.refuge.moves(id, f, o, st, dt)) return;
+    // whoever was hit up there comes down
+    if (f.lift > 0 && !f.battle) f.lift = Math.max(0, f.lift - (f.sinks = (f.sinks ?? 0) + 9.8 * dt) * dt);
     if (this.packs.has(f)) return this.#hunts(f, o, this.packs.get(f), land);
     let foe = this.#foe(f, st, at);
     if (f.pick && !f.tug && f.mode === 'fight' && (!foe || (f.look = (f.look ?? 0) - dt) < 0)) {
@@ -723,8 +736,9 @@ export class Brawl {
         tz = f.z + ((f.z - st.z) / (D || 1)) * 9;
         const d = Math.hypot(tx - f.x, tz - f.z) || 1,
           v = f.lame ? 1.4 : 4.7;
-        vx = ((tx - f.x) / d) * v;
-        vz = ((tz - f.z) / d) * v;
+        // to a door that can be held shut, or up on something, if they know of any
+        [vx, vz] = this.refuge.flees(id, f, o, st, dt) ?? [((tx - f.x) / d) * v, ((tz - f.z) / d) * v];
+        if (f.mode !== 'flee') vx = vz = 0;
       }
     }
     if (f.mode === 'down') {

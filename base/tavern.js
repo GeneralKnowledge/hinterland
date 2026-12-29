@@ -20,7 +20,7 @@ export class Tavern {
     this.s = w.inn ??= {
       folk: Array.from({ length: REGULARS }, (_, i) => ({
         i,
-        coin: works.trade.purses.take(works.purse, 4 + Math.floor(14 * r())),
+        coin: works.trade.purses.coins(works.purse, 4 + Math.floor(14 * r())),
         thirst: 0.35 + 0.6 * r(),
         dice: r(),
         cheat: r() < 0.14 ? 0.4 + 0.5 * r() : 0,

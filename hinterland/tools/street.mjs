@@ -45,6 +45,9 @@ await p.evaluate(n => {
       while (T <= st.T) T++;
       st.T = T;
     }
+    // everything else lives until then too: it goes at its own pace otherwise, some hours in a frame (js/living.js)
+    game.living.settle();
+    game.living.advance(game.date());
     game.set({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch: up });
     while (!C.built) C.tend(0, true);
     game.shell.play();

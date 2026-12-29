@@ -267,6 +267,7 @@ export class Borne {
         s.dead++;
         trade.note('died of wounds', n, { by: b.side, to: b.at, name: b.m.n, w: 1 });
         this.#buries(b.m, b.from, b.side, b.was, n);
+        trade.honours.dies(b.side, b.m, n);
       } else {
         const S = s.sides[b.side];
         // a soldier is a soldier again

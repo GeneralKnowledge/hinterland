@@ -45,6 +45,13 @@ function floors(all) {
   for (const s of l) if (out.every(q => hypot(q.x - s.x, q.z - s.z) > 0.8)) out.push(s);
   return out;
 }
+// Where somebody would be found who hides in here: the free places furthest from the door, [{ x, z, yaw towards it }] in the house's own frame.
+export function corners(plan) {
+  const [x, z] = plan.start;
+  return floors(plan)
+    .map(s => ({ x: s.x, z: s.z, yaw: atan2(s.x - x, s.z - z), d: hypot(s.x - x, s.z - z) }))
+    .sort((a, b) => b.d - a.d);
+}
 const places = new WeakMap();
 // Who has which place: [{ ...spot, does }] in the order of l, or null where there is none left. A place somebody has already is theirs for as long as it suits.
 export function seated(plan, l, had = new Map()) {

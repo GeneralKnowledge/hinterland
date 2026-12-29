@@ -219,6 +219,7 @@ export class Loners {
         dye: pick([0, 6, 9, 10, 11, 12, 2, 14], id, 5),
         seat: e.o.id + '/' + i,
       };
+    p.spot ??= [Math.round(e.o.x), Math.round(e.o.z)];
     if (own) Object.assign(p, own);
     return p;
   }
@@ -481,6 +482,13 @@ export class Loners {
     this.heard = key;
     this.g.hint(`${o[s.by].name}: “${s.text}”`, 6);
   }
+  // Somebody of here has died of something, and nobody did it (surgeons.js).
+  dies(seat, how) {
+    const p = Object.values(this.world.s.people).findLast(p => p.seat === seat && !p.dead);
+    if (!p?.spot) return;
+    p.dead = this.g.date();
+    this.g.ledger.note('killed alone', Math.floor(p.dead), ...p.spot, { to: seat, name: p.name, how, w: 2 });
+  }
   #struck(p, hurt) {
     p.health -= hurt;
     this.world.wrong('alone', -0.3);
@@ -502,7 +510,11 @@ export class Loners {
     if (p.of) return this.g.village.line(p.of, n);
     const guest = this.g.evening?.says(p, n);
     if (guest) return guest;
-    if (p.sea) return this.minds.says(p, n) ?? (this.world.s.you.alone < -0.2 ? 'Go away. Please.' : this.g.sea.harbour.says(p, n));
+    if (p.sea)
+      return (
+        this.minds.says(p, n) ??
+        (this.world.s.you.alone < -0.2 ? 'Go away. Please.' : this.g.sea.harbour.says(p, n))
+      );
     const o = this.#talking(p);
     return this.minds.talk(
       p,
@@ -516,6 +528,8 @@ export class Loners {
     const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
     const caught = this.g.traps.says(p, n);
     if (caught) return caught;
+    const lost = this.g.roads.trade?.lives.lost('alone:' + p.seat).find(l => /cogs|millstone/.test(l.how));
+    if (lost && n < 2) return n ? 'Tie your sleeves. I say it to everybody who carries a sack in here. Nobody said it to me.' : `It took the ${lost.what === 'arm' ? 'hand' : 'foot'} and went on turning. We had flour that evening. Nobody would eat it.`; // prettier-ignore
     if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];

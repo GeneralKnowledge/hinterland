@@ -4,7 +4,7 @@
 //
 // The wounds themselves are not here. set.wounds, if there is one (../surgeons.js, out of base/wounds.js), by the numbers people have on this street:
 //   ails(id)          null, or { needs: they ought to be seen to, lame: they cannot go there, fever, hope, worst: { key, deep, how } }
-//   tends(id, skill)  somebody sees to them. Gives [{ key, did: 'bound' | 'sewn' | 'set' | 'off' }]
+//   tends(id, skill, name)  somebody sees to them. Gives [{ key, did: 'bound' | 'sewn' | 'set' | 'off', wonder: nobody had thought that they would live }]
 //   hurts(id, key, deep, how)   a day's work has cut them
 const FEE = { bound: 1, sewn: 3, set: 2, off: 8 }, // pence
   LONG = 0.028, // of a day, for one of them
@@ -70,7 +70,7 @@ export class Barber {
     const l = Object.values(s.people).map(p => [p, W.ails(p.id)]).filter(e => e[1]).sort((x, y) => x[1].hope - y[1].hope); // prettier-ignore
     for (const [p, a] of l) {
       // in the evening, whoever lives with them has bound it up as well as they could
-      if (street.of(p).folk.length > 1) W.tends(p.id, 0.3);
+      if (street.of(p).folk.length > 1) W.tends(p.id, 0.28);
       if (a.fever > FEVER) p.ill = Math.max(p.ill, 1);
       if (!a.needs || !b || b === p || s.busy[b.id] === 1 || b.ill > 0 || b.held || u > 0.62) continue;
       const h = street.of(b),
@@ -103,7 +103,7 @@ export class Barber {
       b = this.who,
       W = street.set.wounds?.();
     if (!p || !b || !W) return;
-    const did = W.tends(id, this.skill),
+    const did = W.tends(id, this.skill, b.name),
       h = street.of(p),
       to = street.of(b),
       pays = Math.min(this.fee(did), Math.max(0, h.coin));
@@ -111,10 +111,11 @@ export class Barber {
     h.coin -= pays;
     to.coin += pays;
     street.lives.learns(street.mind(b.id), 'wounds', 0.02 * did.length);
-    const off = did.find(d => d.did === 'off');
-    if (h !== to) h.likes[to.id] = cap((h.likes[to.id] ?? 0) + (off ? 0.02 : 0.12), -1, 1);
+    const off = did.find(d => d.did === 'off'),
+      wonder = did.some(d => d.wonder);
+    if (h !== to) h.likes[to.id] = cap((h.likes[to.id] ?? 0) + (wonder ? 0.5 : off ? 0.02 : 0.12), -1, 1);
     delete p.held;
-    street.tell('was sewn up', { by: b.id, to: id, what: off ? off.key : did[0].key, off: !!off, w: off ? 3 : 1, why: h.sick ? [h.sick] : [] }); // prettier-ignore
+    street.tell('was sewn up', { by: b.id, to: id, what: off ? off.key : did[0].key, off: !!off, ...(wonder && { wonder }), w: off || wonder ? 3 : 1, why: h.sick ? [h.sick] : [] }); // prettier-ignore
   }
   // What there is to be said about it: by whoever does it, by whoever was under their hands, and by everybody else.
   says(p, h) {
@@ -130,6 +131,9 @@ export class Barber {
       if (last?.off) l.push(`I took ${s.people[last.to] ? s.people[last.to].name + '’s' : 'somebody’s'} ${LIMB[last.what]} off. It was that or all of them.`); // prettier-ignore
       return l;
     }
+    const saved = s.log.findLast(e => e.kind === 'was sewn up' && e.wonder && s.d - e.day < 60);
+    if (saved?.to === p.id) l.push(`They had already opened the window for me. ${b?.name ?? 'The barber'} shut it again, and asked for hot water.`); // prettier-ignore
+    else if (saved && s.people[saved.to]) l.push(`${s.people[saved.to].name} should be in the ground. ${b?.name ?? 'The barber'} sat there for a night and a day, and will not say what was done.`); // prettier-ignore
     if (a?.needs || a?.fever > 0.12) {
       const part = LIMB[a.worst.key];
       l.push(a.fever > 0.4 ? 'I am hot, and then I am cold. It smells, under the cloth. Do not look at it.' : a.fever > 0.12 ? `It throbs. My ${part}. It was only a cut, last week.` : `Look at that. My ${part}. I am not going to look at it myself.`); // prettier-ignore

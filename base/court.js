@@ -216,6 +216,11 @@ export class Court {
     p.grows ??= blood(c.next, p.of.map(i => this.who(i)?.grows), 2); // prettier-ignore
     return (c.folk[p.id] = p);
   }
+  // Somebody from outside, who is taken into the house of whoever chooses, for want of one of their own.
+  joins(name, age, o) {
+    const h = this.house(this.chooser) ?? most(this.houses, h => h.coin);
+    return this.person(h, age, { name, ...o });
+  }
   // As many daughters as sons. not: whom they are to marry, who is mostly of the other kind.
   #named(names, not, name) {
     if (name) return name;
@@ -746,8 +751,9 @@ export class Court {
       const since = (k === 'guard' ? S.empty?.commander : c.empty[k]) ?? trade.day - 9;
       if (trade.day < since + 3) continue;
       if (this.lord.you && k !== 'guard' && trade.day < since + 12) continue; // whoever plays may choose, and has a while for it
-      const p = this.#pick(k);
-      if (p) this.appoint(k, p.id);
+      const up = k === 'guard' && trade.honours.raises(this), // one of those who were there
+        p = up || this.#pick(k);
+      if (p) this.appoint(k, p.id, up ? 'ranks' : undefined);
       else if (k === 'guard') this.appoint(k, this.person(most(this.houses, h => -this.members(h).length), 28 + 20 * this.r()).id); // prettier-ignore
     }
   }
@@ -801,7 +807,7 @@ export class Court {
     p.took = 0;
     c.grip[k] = tidy(c.grip[k] * 0.3);
     if (k === 'guard') {
-      S.commander = { id: p.id, name: p.name, age: this.age(p), bold: p.bold, just: p.just, greed: p.greed, skill: p.skill, since: trade.day }; // prettier-ignore
+      S.commander = { id: p.id, name: p.name, age: this.age(p), bold: p.bold, just: p.just, greed: p.greed, skill: p.skill, since: trade.day, ...(p.ranks && { ranks: p.ranks }) }; // prettier-ignore
       this.#note('crowned', { to: undefined, by: this.side, name: p.name, what: 'commander', from: by?.name, because, why: debt?.why ? [debt.why] : [], sort: p.skill > 0.6 ? 'good' : p.skill < 0.33 ? 'bad' : 'middling', w: 3 }); // prettier-ignore
     } else {
       c.posts[k] = p.id;

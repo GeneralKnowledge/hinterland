@@ -8,8 +8,9 @@ import { Wounds, NAMES } from 'base/wounds.js';
 import { COURT } from './court.js';
 import { BODY } from './residents.js';
 import { water } from './map.js';
+import { Mishaps } from './mishaps.js';
 
-const HOME = 0.3, // how well somebody in the family binds it
+const HOME = 0.28, // how well somebody in the family binds it: not so well that nobody has to look at it any more (hope().needs)
   SENT = 0.6, // how well somebody does it who had to come a long way
   FEE = 2, // coins, for that
   LAME = 0.6;
@@ -18,6 +19,7 @@ export class Surgeons {
   constructor(g) {
     this.g = g;
     this.wounds = new Wounds();
+    this.mishaps = new Mishaps(g, this); // what work does to people
     this.wait = 0;
   }
   get trade() {
@@ -41,12 +43,26 @@ export class Surgeons {
     give(g.farms?.people?.wounds, p => (p.at?.who ? 'farm:' + p.id : null));
     give(g.edge?.loners?.people?.wounds, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null));
   }
+  named(city, i) {
+    return `${city}:${BODY + i}`;
+  }
+  // The best of those who sew, in all the cities: for somebody of whom everybody else has said that there is nothing to be done. { skill, name, learns() }
+  best() {
+    let b = null;
+    for (const c of this.g.cities ?? []) {
+      const s = c.street?.street,
+        p = s?.barber.who,
+        skill = p ? s.barber.skill : 0;
+      if (skill > (b?.skill ?? SENT)) b = { skill, name: p.name, learns: () => s.lives.learns(s.mind(p.id), 'wounds', 0.03) }; // prettier-ignore
+    }
+    return b;
+  }
   // For the street of one city, by the numbers people have there (street/barber.js).
   street(name) {
-    const id = i => `${name}:${BODY + i}`;
+    const id = i => this.named(name, i);
     return {
       ails: i => this.ails(id(i)),
-      tends: (i, skill) => this.tends(id(i), skill),
+      tends: (i, skill, by) => this.tends(id(i), skill, by),
       hurts: (i, key, deep, how) => {
         this.wounds.day = this.g.date();
         this.wounds.add({ id: id(i) }, key, deep, how);
@@ -68,12 +84,36 @@ export class Surgeons {
     const a = this.ails(id);
     return a?.needs ? { to: 'barber', why: `the ${NAMES[a.worst.key]}` } : null;
   }
-  tends(id, skill) {
-    const { trade, wounds } = this,
+  // name: whose hands they are.
+  tends(id, skill, name) {
+    const { wounds } = this,
       did = this.book.of[id] ? wounds.tends(id, skill) : [];
-    for (const d of did)
-      if (d.off) trade.lives.maimed(id, { what: d.off.what, side: d.off.side, how: 'the barber', place: String(id).split(':')[0] }); // prettier-ignore
+    if (did.length) this.#told(id, did, name);
     return did;
+  }
+  // What came of it that people speak of: a limb that is gone for good, and somebody who is up again after everybody had taken their leave of them.
+  #told(id, did, name) {
+    const { trade } = this,
+      was = this.book.by?.[id],
+      who = trade.residents.person(id),
+      n = trade.node[who?.node] ?? trade.node[String(id).split(':')[0]],
+      at = was ?? n,
+      o = {
+        mind: id,
+        name: was?.name ?? who?.name,
+        place: was?.place ?? n?.name,
+        why: was?.e ? [was.e] : [],
+      };
+    for (const d of did) {
+      if (d.off) {
+        trade.lives.maimed(id, { what: d.off.what, side: d.off.side, how: was?.how ?? 'the barber', place: o.place }); // prettier-ignore
+        if (at && o.name) trade.note('maimed', at, { ...o, what: d.off.what === 'arm' ? 'hand' : 'leg', how: was?.how ?? 'the barber', w: 1 }); // prettier-ignore
+      }
+      if (d.wonder) {
+        trade.lives.happened({ who: [id], thing: 'the needle', did: 'held', relief: 0.9, wonder: 0.7, place: o.place }); // prettier-ignore
+        if (at && o.name) trade.note('came through', at, { ...o, by: name, w: 2 });
+      }
+    }
   }
   update(dt) {
     if ((this.wait -= dt) > 0 || !this.trade) return;
@@ -87,6 +127,7 @@ export class Surgeons {
     if (!this.trade || Math.round(day * 24) % 12) return;
     this.#opens();
     this.wounds.day = this.book.day = day;
+    if (Math.round(day * 24) % 24 === 12) this.mishaps.day();
     this.#nursed();
     this.wounds.passes((id, { of }) => this.#dies(id, of));
   }
@@ -97,14 +138,15 @@ export class Surgeons {
       if (/:\d+$/.test(id) && +id.split(':')[1] >= BODY && !/^(farm|gate|alone)/.test(id)) continue; // the street sees to its own
       this.tends(id, HOME);
       const h = wounds.hope({ id });
-      if (!h?.needs || h.hope > 0.85) continue;
-      const who = trade.residents.person(id);
-      if (!who)
-        this.tends(id, SENT); // the city's own men: the guard has somebody for that
-      else if (who.coin >= FEE) {
-        who.coin -= FEE;
-        this.tends(id, SENT);
-      }
+      if (!h?.needs || (h.hope > 0.85 && !(h.worst.how === 'crush' && h.worst.worst > 0.85))) continue;
+      const who = trade.residents.person(id),
+        // for somebody who is as good as dead the whole house goes begging, and fetches whoever is said to have hands
+        pulp = h.worst.how === 'crush' && h.worst.worst > 0.85,
+        b = h.hope < 0.5 || pulp ? this.best() : null;
+      if (who && who.coin < FEE && !b) continue;
+      if (who) who.coin -= Math.min(who.coin, b ? 2 * FEE : FEE);
+      this.tends(id, b?.skill ?? SENT, b?.name); // of the city's own men the guard sees to it
+      b?.learns();
     }
   }
   #dies(id, of) {
@@ -118,7 +160,9 @@ export class Surgeons {
     } else if (c) {
       const i = c.thousand.at(id);
       if (i >= 0 && !(i in c.dead)) c.dies(i, 'a wound');
-    } else trade.residents.person(id)?.dies('a wound');
+    } else if (/^alone:/.test(id)) g.edge.loners.dies(String(id).slice(6), 'a wound');
+    else trade.residents.person(id)?.dies('a wound');
+    if (this.book.by) delete this.book.by[id];
     this.last = { id, of, day: g.date() };
   }
   // Behind their own door people wash, and whoever is playing gets clean where the water is deep enough.

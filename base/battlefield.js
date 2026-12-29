@@ -237,6 +237,7 @@ export class Battlefield {
       const up =
         (m.mode === 'fight' || m.mode === 'flee') &&
         !m.takes &&
+        !m.pulls &&
         !m.iron &&
         !m.held &&
         !m.hangs &&
@@ -255,7 +256,11 @@ export class Battlefield {
       if (m.iron) this.#suited(m);
       const how = up ? null : this.#does(m);
       // nobody lies there with a shield up, or carries somebody with a sword in the hand
-      m.p.kit = how?.bare ? (m.stripped ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
+      m.p.kit = how?.boarded
+        ? (m.handed ??= { gear: GEAR.none, wear: m.wear }) // the other hand is wanted, the shield stays on his arm
+        : how?.bare
+          ? (m.stripped ??= { gear: GEAR.none, wear: m.wear & ~BOARDS })
+          : m;
       // while they change from a body to a picture of one, or back, they are both for a moment
       const over = !m.body,
         body = !over || throng?.lingers(m),
@@ -375,6 +380,7 @@ export class Battlefield {
       };
     if (m.held || m.hangs) return {};
     const mark = Math.floor(m.hand * 65000);
+    if (m.pulls && m.mode === 'fight') return { ...m.pulls.look, bare: true, boarded: true };
     if (m.helps && m.mode === 'fight') return m.helps.looks?.[1] ?? runs(mark, { board: m.wear > 0 });
     if (!m.takes && m.mode === 'fight') return waits(mark, this.battle.t, m.aid ? {} : { tired: 1 });
     const { battle } = this,

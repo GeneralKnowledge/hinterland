@@ -198,11 +198,12 @@ export function country(g) {
     if (here(woods)) g.cult.tend(dt, all);
   }
   // Everything round the eye at once, for somebody who has just been put down there.
-  function arrive() {
+  // again: somebody has only just been put here, so the ground is there unless it has changed.
+  function arrive(again = false) {
     if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T;
     dunes.T = landT;
     wake(0, true);
-    stage.settle(landT);
+    if (!again || !stage.clip.stands(eye.x, eye.z, landT)) stage.settle(landT);
     tend(0, true);
   }
   // Before a game begins: the days everybody has behind them are lived a little at a time, so that the page never stands still.
@@ -217,7 +218,7 @@ export function country(g) {
     }
     stage.mark('people');
     for (const p of [vale, woods]) if (here(p)) p.homes.ground();
-    for (let l = stage.clip.lv.length - 1; l >= 0; l--) {
+    for (let l = 0; l < stage.clip.lv.length; l++) {
       stage.settle(landT, l);
       yield;
     }

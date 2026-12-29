@@ -340,7 +340,7 @@ async function begin() {
   stage.mark('programs');
   stage.frame = 0;
   if (saved) g.settle(true);
-  else g.visit();
+  else g.visit(undefined, { again: true });
   stage.mark('first picture');
   // Friends walk in one world that is already there, and the tests want the same beginning every time.
   const choice = !friends && !window.BASE_TEST,

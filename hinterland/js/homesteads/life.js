@@ -215,6 +215,7 @@ export class Farms {
         N = trade?.s.nodes[o.id];
       if (!N) continue;
       this.#people(o, A, N, day);
+      this.#learns(o, A, N);
       // What the cart brought home for the grain of the big fields: the landlord's, or shared by those whose fields they are.
       const own = A.homes.filter(h => h.built >= 1),
         paid = o.estate || own.length ? trade.purses.take(o.id, trade.purses.of(o.id)) : 0;
@@ -300,10 +301,26 @@ export class Farms {
     }
   }
   // One of them goes to look for something else, with their share, and may be found again where they went (base/residents.js).
-  #sets(o, h, p, why) {
+  #sets(o, h, p, why, to) {
     const coin = Math.floor(h.coin / (h.folk.length + 1));
     h.coin -= coin;
-    this.trade()?.residents.leaves({ from: o.id, why, coin, folk: [{ name: p.name, sex: p.sex, age: this.age(p), mind: 'farm:' + p.id }] }); // prettier-ignore
+    this.trade()?.residents.leaves({ from: o.id, to, why, coin, folk: [{ name: p.name, sex: p.sex, age: this.age(p), mind: 'farm:' + p.id }] }); // prettier-ignore
+  }
+  // A child of a full house, old enough to be of use somewhere else, is sent to a city to learn something: there is land for one of them.
+  #learns(o, A, N) {
+    const T = this.trade();
+    if (!T || N.folk < 10 || N.hunger > 0.05) return; // where hands are short nobody can be spared
+    for (const h of A.homes) {
+      if (h.folk.length < 4) continue;
+      const p = h.folk.slice(2).find(p => this.age(p) >= 12 && this.age(p) < 15);
+      if (!p || h.folk.slice(2).filter(q => this.age(q) >= 12).length < 2 || this.r('learning') > 0.01) continue; // prettier-ignore
+      const to = T.set.nodes.filter(n => n.kind === 'city').sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[0]; // prettier-ignore
+      if (!to) return;
+      this.#sets(o, h, p, 'to learn', to.id);
+      this.#gone(o, A, h, p);
+      N.folk = Math.max(0, N.folk - 1);
+      h.sent = { name: p.name, to: to.id };
+    }
   }
   // And one of those has come here, and is taken in.
   #arrives(o, h, day) {

@@ -9,6 +9,7 @@ import { smooth, lerp } from './random.js';
 import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
 import { PART, PARTS, LANDS, Jolts } from './moves.js';
+import { crown, GILT, JEWEL } from './finery.js';
 import { strike, TAKES } from './swing.js';
 import { Seated, home as homed } from './seat.js';
 
@@ -22,7 +23,9 @@ const CLOAK = 0,
   HAIR = 7,
   STRAW = 8,
   LIPS = 9,
-  TEETH = 10;
+  TEETH = 10,
+  GOLD = 11,
+  STONE = 12;
 const THIGH = 0.44,
   SHIN = 0.43,
   HIP = 0.967,
@@ -56,6 +59,8 @@ const OF = {
     [STUFF.iris]: LEATHER,
     [STUFF.lips]: LIPS,
     [STUFF.mouth]: LEATHER,
+    [GILT]: GOLD,
+    [JEWEL]: STONE,
   },
   made = {},
   ready = (name, make) =>
@@ -175,7 +180,7 @@ export class Traveller {
     const twin = new THREE.Mesh(g, this.within);
     stage.rehearse(twin);
   }
-  // Other clothes. cloth, tunic: colours as [r, g, b]. cloak: whether there is one. head: 'hood', 'bare', 'straw' or 'helmet'. body: what is worn over the tunic: 'leather', 'mail', 'plates' or null.
+  // Other clothes. cloth, tunic: colours as [r, g, b]. cloak: whether there is one. head: 'hood', 'bare', 'straw', 'helmet', or 'crown' and which one. body: what is worn over the tunic: 'leather', 'mail', 'plates' or null.
   // beard: 'full', 'short' or null. locks: how the hair is cut, 'short', 'long' or 'bald'. skin, hair: colours.
   dress({
     cloth,
@@ -1476,7 +1481,15 @@ export class Traveller {
         STRAW,
         { seg: 18 },
       );
-    if (on === 'bare' || on === 'straw' || (on === 'hood' && !cloak))
+    if (on.startsWith('crown'))
+      this.#solid(
+        ready(on, () => crown(+on.slice(5))),
+        head,
+        hR,
+        Hu,
+        hf,
+      );
+    if (on === 'bare' || on.startsWith('crown') || on === 'straw' || (on === 'hood' && !cloak))
       this.#solid(
         ready(this.worn.hair, () => locks(this.worn.hair)),
         head,

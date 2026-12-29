@@ -14,11 +14,13 @@
 //   owed    [{ to: house, by: house, what: 'post', day, why }]   secrets [{ of, by, n, why, day }]   held  grain that is kept back on purpose
 //   reigns  [{ name, id, house, from, to, means: how they came to it, maker: who put them there, paid, regent, went: how they lost it, by, trust: what was thought
 //            of them at the end }]  everybody who ever ruled here, the last one last; to and went are missing for whoever rules now
+//   style   what they wear and whose taste it is (fashion.js)
 //   backers anybody else who has a say when a ruler is chosen, as `#backers` lists them: a faith, a guild, whoever is playing
 // Chance comes from the stream 'court'. Events are in the ledger; `quiet` marks what happened behind a door, and is not talked about.
 import { YEAR } from './world.js';
 import { blood } from './stature.js';
 import { tries } from './law.js';
+import { Fashion } from './fashion.js';
 
 export const POSTS = {
   guard: { title: 'commander', of: 'the guard', w: 0.3 },
@@ -45,6 +47,7 @@ export class Court {
     this.trade = trade;
     this.side = side;
     this.S.court ?? this.#begin();
+    this.fashion = new Fashion(this);
   }
   get S() {
     return this.trade.s.sides[this.side];
@@ -233,6 +236,7 @@ export class Court {
     this.#ofAge();
     this.#vacant();
     this.#moods();
+    this.fashion.dawn();
   }
   #lives() {
     const { c, S } = this;

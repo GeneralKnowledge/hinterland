@@ -1,9 +1,9 @@
 // Who really lives where, for everything in the trade of the map that deals with "somebody from there" (base/residents.js): the people of the two villages
 // (village.js), the families of the homesteads (homesteads/life.js), and in each city those of the street whose people are somebody (street/rules.js).
-import { PENCE } from './street/rules.js';
+import { PENCE, YEAR } from './street/rules.js';
 import { CROPS } from 'base/garden.js';
 
-const BODY = 3000; // street/street.js: a body in the city has the number of its person and this
+export const BODY = 3000; // street/street.js: a body in the city has the number of its person and this
 
 export function residents(g, trade) {
   const R = trade.residents,
@@ -121,9 +121,16 @@ export function residents(g, trade) {
 export const road = (trade, name) => ({
   goes: (folk, pence, why) =>
     trade()?.residents.leaves({ from: name, why, coin: pence / PENCE, folk: folk.map(({ id, ...p }) => ({ ...p, mind: `${name}:${BODY + id}` })) }), // prettier-ignore
-  comes(most) {
+  // A child by itself, of an age between these two, who wants to learn something.
+  child(from, to) {
+    return this.comes(1, m => {
+      const age = (trade().day - m.folk[0].born) / YEAR;
+      return m.folk.length === 1 && age >= from && age < to;
+    });
+  },
+  comes(most, fits = m => m.folk.some(p => (trade().day - p.born) / YEAR >= 17)) {
     const R = trade()?.residents,
-      m = R?.comes(name, { most });
+      m = R?.comes(name, { most, fits });
     return (
       m && {
         coin: m.coin * PENCE,

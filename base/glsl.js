@@ -637,15 +637,15 @@ void main(){
 export const figF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth
+uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth, 11 gold, 12 a red stone
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):vec3(.42,.39,.32);
-  float iron=step(4.5,id)*step(id,6.5);
+  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):id<10.5?vec3(.42,.39,.32):id<11.5?vec3(.62,.39,.075):vec3(.45,.02,.03);
+  float iron=step(4.5,id)*step(id,6.5)+step(10.5,id);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
   float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}

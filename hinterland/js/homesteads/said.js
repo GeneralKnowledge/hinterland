@@ -51,6 +51,7 @@ export class Said {
         `The house will take us another ${Math.max(1, Math.ceil((1 - h.built) * 14))} days, if the weather holds.`,
       );
     if (h.born && day - h.born.day < 60) l.push(`${h.born.name} was born this ${day - h.born.day < 12 ? 'week' : 'season'}. Nobody has slept since.`); // prettier-ignore
+    if (h.sent) l.push(`Our ${h.sent.name} went to ${this.farms.trade()?.node[h.sent.to]?.name ?? 'the city'} to learn something. There is land for one of them, and there are more than one of them.`); // prettier-ignore
     if (h.took && day - h.took.day < 60 && h.folk.some(p => p.name === h.took.name)) l.push(`${h.took.name} has come to us from ${this.farms.trade()?.node[h.took.from]?.name ?? 'somewhere else'}, and works for bed and bread.`); // prettier-ignore
     if (h.bought && day - h.bought.day < 40)
       l.push(`We have bought ${h.bought.what}. It took us long enough.`);

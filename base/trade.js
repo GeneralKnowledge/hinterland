@@ -23,6 +23,7 @@ import { Bands } from './bands.js';
 import { Residents } from './residents.js';
 import { Purses } from './purses.js';
 import { GateFolk } from './gatefolk.js';
+import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
 import { Works } from './workshops.js';
@@ -101,6 +102,8 @@ export class Trade {
     this.gates = set.gatefolk
       ? Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new GateFolk(this, set.sides[id].seat)]))
       : {};
+    // what was done to whom in each city, and what its judge made of it, by its node (cases.js)
+    this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
   }
   // Chance, a stream for each kind of thing (random.js).
@@ -1750,10 +1753,13 @@ export class Trade {
     S.weary = Math.max(0, S.weary - 0.012);
     const court = this.courts[id],
       p = S.ruler;
+    // It brews for some days before anybody gets up: whoever is told of it in time, and does something about it, keeps the seat.
+    if (p && this.restless(id)) S.brews ??= d;
+    else delete S.brews;
     if (
-      p &&
-      this.restless(id) &&
-      (!p.you || d - p.since > 6) &&
+      S.brews !== undefined &&
+      d - S.brews > (p.you ? 7 : 2) &&
+      (!p.you || d - p.since > 10) &&
       this.r('rulers') < (p.you ? 0.08 : 0.02 * (1.2 - court.c.trust))
     )
       court.falls(court.holder('guard'));

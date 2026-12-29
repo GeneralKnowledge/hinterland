@@ -16,7 +16,7 @@ const { hypot, max, min, atan2, cos, sin } = Math,
     slab: [OLD, 0.4],
     flat: [WOOD, 0.3],
   },
-  MOST = 9000;
+  MOST = 20000;
 
 // Where a corner of the shape lies: s, v across and along the house, how much of the wall's height and of the roof's; and metres outwards.
 const shape = () => {
@@ -143,15 +143,15 @@ void main(){vec3 n;vec4 f;vec3 p=lay(n,f);vL=p;vP=p+aAt.xyz+uFrom;vN=n;vF=f;
     const across = (long(1, 2) + long(3, 0)) / 2,
       low = h.kind === 'shed',
       down = h.state === 'burnt' || h.state === 'ruin',
-      wall = storey(h) * (1 + 0.94 * (h.floors - 1)),
-      [roof, course] = ROOF[h.roof];
+      wall = storey(h) * (1 + 0.94 * (h.floors - 1 + !!h.up)),
+      [roof, course] = ROOF[h.up ? 'shingle' : h.roof];
     const f = max(...h.out.map(p => (p[0] - mid[0]) * fx + (p[1] - mid[1]) * fz)) + 0.6;
     return {
       h,
       c,
       y: this.past.y(mid[0] + fx * f, mid[1] + fz * f),
       wall: down ? min(1.4, wall * 0.5) : wall,
-      rise: down ? 0.02 : h.roof === 'flat' ? 0.05 : min(4.2, across * (h.hut || low ? 0.36 : h.roof === 'slab' ? 0.42 : 0.52)), // prettier-ignore
+      rise: down ? 0.02 : h.roof === 'flat' && !h.up ? 0.05 : min(4.2, across * (h.hut || low ? 0.36 : h.roof === 'slab' ? 0.42 : 0.52)), // prettier-ignore
       what: [down && h.mat !== 'stone' ? BURNT : h.mat === 'stone' && (h.reused || h.means > 0.72) ? OLD : WALL[h.mat], down ? BURNT : roof, course, h.means], // prettier-ignore
     };
   }
@@ -174,7 +174,10 @@ void main(){vec3 n;vec4 f;vec3 p=lay(n,f);vL=p;vP=p+aAt.xyz+uFrom;vN=n;vF=f;
       aOne.array.set([c[0][0], c[0][1], c[1][0], c[1][1]], k);
       aTwo.array.set([c[2][0], c[2][1], c[3][0], c[3][1]], k);
       aAt.array.set([h.mid[0], o.y, h.mid[1], h.look], k);
-      aHow.array.set([o.wall, o.rise, h.state === 'stands' && h.kind === 'house' ? h.floors : 0, up], k);
+      aHow.array.set(
+        [o.wall, o.rise, h.state === 'stands' && h.kind === 'house' ? h.floors + !!h.up : 0, up],
+        k,
+      );
       aWhat.array.set(o.what, k);
       n++;
     }

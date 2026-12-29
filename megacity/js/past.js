@@ -9,7 +9,7 @@ import { within } from './edge.js';
 
 const { hypot, max, min, round, abs } = Math,
   lerp = (a, b, t) => a + (b - a) * t,
-  KINDS = ['house', 'shed'],
+  KINDS = ['house', 'shed', 'wing'],
   WAYS = ['road', 'street', 'lane', 'alley'],
   MATS = ['wood', 'daub', 'stone'],
   ROOFS = ['thatch', 'shingle', 'turf', 'slab', 'flat'],
@@ -35,12 +35,31 @@ export function pack(g) {
     ruler: g.ruler,
     count: g.count,
     towns: g.towns.map(t => ({ i: t.i, id: t.id, name: t.name, first: t.first })),
-    houses: g.houses.map(h => [h.id, h.plot, h.town, at(KINDS, h.kind), +h.hut, flat(h.out), k(h.fx), k(h.fz), at(WAYS, h.way), h.since, at(STATES, h.state), at(MATS, h.mat), +h.foot, +h.reused, at(ROOFS, h.roof), h.floors, k(h.jetty), k(h.door), k(h.look), k(h.means), +h.flues, h.top, h.faced, h.born, end(h.died)]), // prettier-ignore
+    houses: g.houses.map(h => [h.id, h.plot, h.town, at(KINDS, h.kind), +h.hut, flat(h.out), k(h.fx), k(h.fz), at(WAYS, h.way), h.since, at(STATES, h.state), at(MATS, h.mat), +h.foot, +h.reused, at(ROOFS, h.roof), h.floors, k(h.jetty), k(h.door), k(h.look), k(h.means), +h.flues, h.top, h.faced, h.born, end(h.died), h.up | 0]), // prettier-ignore
     plots: [...plots.values()].map(p => [p.id, p.town, flat(p.out), k(p.fx), k(p.fz), at(WAYS, p.way), k(p.means), p.side, p.born, end(p.died)]), // prettier-ignore
-    ways: g.ways.map(w => [w.id, at(WAYS, w.kind), w.born, end(w.died), w.why ?? 0, flat(w.pts)]),
+    ways: g.ways.map(w => [w.id, at(WAYS, w.kind), w.born, end(w.died), w.why ?? 0, flat(w.pts), k(w.half)]),
     places: g.places.map(({ ground, ...p }) => ({ ...p, x: round(p.x * 100) / 100, z: round(p.z * 100) / 100, out: p.out && flat(p.out), ground: flat(ground) })), // prettier-ignore
     rings: g.rings.map(r => ({ id: r.id, town: r.town, line: flat(r.line), gates: r.gates, born: r.born, done: r.done, left: end(r.left), over: r.over })), // prettier-ignore
     tale: g.tale,
+  };
+}
+// The stair up the front of a house that has another on top (up: at which end it arrives), as aloft() and stair() in hinterland/js/raise.js want it.
+export function climb(h) {
+  const [[nx, nz], i] = sides(h.out).map((s, i) => [s, i]).reduce((a, b) => (b[0][0] * h.fx + b[0][1] * h.fz > a[0][0] * h.fx + a[0][1] * h.fz ? b : a)), // prettier-ignore
+    p = h.out[i],
+    q = h.out[(i + 1) % h.out.length],
+    L = hypot(q[0] - p[0], q[1] - p[1]),
+    long = min(4.7, L - 0.1),
+    at = u => [lerp(p[0], q[0], u / L) + nx * 0.46, lerp(p[1], q[1], u / L) + nz * 0.46],
+    [a, b] = h.up === 1 ? [at(L - long), at(L)] : [at(long), at(0)];
+  return {
+    how: 'stair',
+    x: a[0],
+    z: a[1],
+    yaw: Math.atan2(b[0] - a[0], b[1] - a[1]),
+    head: b,
+    wide: 0.8,
+    long,
   };
 }
 export class Past {
@@ -74,10 +93,12 @@ export class Past {
         faced,
         born,
         died,
+        up,
       ]) => {
         // prettier-ignore
         out = open(out);
-        return { id, plot, town, kind: KINDS[kind], hut: !!hut, out, mid: middle(out), fx: fx / 1000, fz: fz / 1000, way: WAYS[way], since, state: STATES[state], mat: MATS[mat], foot: !!foot, reused: !!reused, roof: ROOFS[roof], floors, jetty: jetty / 1000, door: door / 1000, look: look / 1000, means: means / 1000, flues: !!flues, size: area(out), turn: 0, over: 0, top, up: 0, faced, born, died: back(died) }; // prettier-ignore
+        const wing = KINDS[kind] === 'wing'; // a room of the house beside it: no door of its own
+        return { id, plot, town, wing, kind: wing ? 'house' : KINDS[kind], hut: !!hut, out, mid: middle(out), fx: fx / 1000, fz: fz / 1000, way: WAYS[way], since, state: STATES[state], mat: MATS[mat], foot: !!foot, reused: !!reused, roof: ROOFS[roof], floors, jetty: jetty / 1000, door: wing ? null : door / 1000, look: look / 1000, means: means / 1000, flues: !!flues, size: area(out), turn: 0, over: 0, top, up, faced, born, died: back(died) }; // prettier-ignore
       },
     );
     this.plots = d.plots.map(([id, town, out, fx, fz, way, means, side, born, died]) => {
@@ -88,7 +109,7 @@ export class Past {
     const byId = new Map(this.plots.map(p => [p.id, p]));
     for (const h of this.houses) byId.get(h.plot)?.houses.push(h);
     this.lots = new Near(this.plots); // of all years
-    this.ways = d.ways.map(([id, kind, born, died, why, pts]) => ({ id, kind: WAYS[kind], born, died: back(died), why: why || null, pts: open(pts), half: { road: 3, street: 2, lane: 1.3, alley: 0.75 }[WAYS[kind]] })); // prettier-ignore
+    this.ways = d.ways.map(([id, kind, born, died, why, pts, half]) => ({ id, kind: WAYS[kind], born, died: back(died), why: why || null, pts: open(pts), half: half / 1000 })); // prettier-ignore
     this.places = d.places.map(p => ({ ...p, out: p.out && open(p.out), ground: open(p.ground), mid: [p.x, p.z], R: hypot(p.wide, p.deep) / 2 + 1 })); // prettier-ignore
     this.rings = d.rings.map(r => ({ ...r, line: open(r.line), left: back(r.left) }));
     this.kings = d.towns.map(t => rulers(d.seed, t.id, t.i, d.years));
@@ -133,6 +154,10 @@ export class Past {
       years: year,
       plan: { id, line, gates: ring.gates, walled: ring.born, old: old.map(r => ({ line: r.line, gates: r.gates, year: r.born })), ways: this.ways.filter(w => alive(w, year)), river: this.land.river, dry: false, about: middle(line), inside: (x, z) => within(line, x, z) }, // prettier-ignore
     };
+  }
+  // Whether that is behind a wall in force.
+  inner(x, z, year) {
+    return this.rings.some(r => r.done <= year && (r.left === null || r.left > year) && within(r.line, x, z));
   }
   // What a town is called that year.
   called(town, year) {

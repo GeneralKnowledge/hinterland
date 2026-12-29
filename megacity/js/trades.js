@@ -10,27 +10,27 @@ export const SERVES = [
 export const TRADES = {
   smith: {
     called: ['A smith at home', 'A smithy', 'The great smithy', 'The royal smithy'],
-    size: [[4.4, 3.4], [16, 8.4], [25, 21], [38, 32]], // prettier-ignore
+    size: [[4.4, 3.4], [16, 8.4], [19, 16], [31, 26]], // prettier-ignore
   },
   baker: {
     called: ['An oven in a yard', 'A bakehouse', 'The great bakery', 'The royal bakehouse'],
-    size: [[3.8, 3.4], [11, 9], [23, 19], [34, 28]], // prettier-ignore
+    size: [[3.8, 3.4], [11, 9], [18, 15], [30, 25]], // prettier-ignore
   },
   weaver: {
     called: ['A loom beside a door', 'A weaver’s shop', 'The dyers’ yard', 'The royal weaving hall'],
-    size: [[4, 3], [10, 9], [24, 22], [36, 30]], // prettier-ignore
+    size: [[4, 3], [10, 9], [18, 16], [30, 26]], // prettier-ignore
   },
   ale: {
     called: ['An ale bench', 'A tavern', 'The great inn', 'The court wine house'],
-    size: [[5.6, 4.2], [14, 9], [26, 22], [34, 28]], // prettier-ignore
+    size: [[5.6, 4.2], [14, 9], [21, 17], [30, 25]], // prettier-ignore
   },
   healer: {
     called: ['A herb woman’s door', 'An apothecary', 'The hospital', 'The royal physic garden'],
-    size: [[3.8, 3], [9, 8], [24, 20], [36, 32]], // prettier-ignore
+    size: [[3.8, 3], [9, 8], [18, 15], [30, 26]], // prettier-ignore
   },
   joiner: {
     called: ['A carver on a doorstep', 'A joiner’s shop', 'The timber yard', 'The royal joinery'],
-    size: [[4, 3], [11, 8.5], [26, 20], [36, 28]], // prettier-ignore
+    size: [[4, 3], [11, 8.5], [19, 16], [31, 25]], // prettier-ignore
   },
 };
 // Where people meet, and how many homes near by it takes before somebody pays for it.

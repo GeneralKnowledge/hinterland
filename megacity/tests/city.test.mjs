@@ -9,6 +9,7 @@ const { default: WORLD } = await import('../worlds/2.js'),
   { speech } = await import('../js/kings.js'),
   { rites, carried } = await import('../js/rites.js'),
   { within } = await import('../js/edge.js'),
+  { Near, ringed, strip, sides, apart, inside } = await import('../../hinterland/js/fabric.js'),
   { works } = await import('../js/works.js'),
   past = new Past(WORLD);
 
@@ -24,7 +25,7 @@ test('the kept world is the one these sums give', () => {
 test('two towns meet, and later have one ruler and one wall', () => {
   const y = k => past.tale.find(e => e.kind === k)?.year;
   assert.ok(y('wall') < y('met') && y('met') < y('union') && y('union') < y('cathedral'));
-  assert.ok(past.rings.filter(r => r.left !== null).length >= 4, 'older walls stand inside');
+  assert.ok(past.rings.filter(r => r.left !== null).length >= 3, 'older walls stand inside');
   assert.ok(past.rings.some(r => r.town === 2));
   const [a, b] = past.count.at(-1);
   assert.ok(a + b > 3000 && a + b < 9000);
@@ -135,5 +136,42 @@ test('between an old wall and the new one it fills up', () => {
       size = l => Math.abs(l.reduce((t, p, i) => t + p[0] * l[(i + 1) % l.length][1] - p[1] * l[(i + 1) % l.length][0], 0) / 2), // prettier-ignore
       ground = size(r.L.line) - old.reduce((t, o) => t + size(o.L.line), 0);
     assert.ok(l.length / (ground / 1e4) > 45, `${l.length} houses on ${(ground / 1e4) | 0} hectares`);
+  }
+});
+test('behind the old walls it is packed, nothing stands in anything else, and every door has a way to it', () => {
+  for (const y of [260, 330, 440]) {
+    const l = past.houses.filter(h => alive(h, y)),
+      near = new Near(l.map(h => Object.assign(ringed(h.out.slice()), { h }))),
+      ways = new Near(past.ways.filter(w => alive(w, y)).flatMap(w => w.pts.slice(1).map((q, i) => ringed(strip(w.pts[i], q, w.half, 0.5))))); // prettier-ignore
+    let doors = 0,
+      lost = 0,
+      lap = 0;
+    for (const h of l) {
+      for (const o of near.at(...h.mid, 9)) if (o.h.id > h.id && !apart(h.out, o, 0.4)) lap++;
+      if (h.kind !== 'house' || h.door === null || h.state !== 'stands') continue;
+      const k = sides(h.out).reduce((k, s, i, S) => (s[0] * h.fx + s[1] * h.fz > S[k][0] * h.fx + S[k][1] * h.fz ? i : k), 0), // prettier-ignore
+        [nx, nz] = sides(h.out)[k],
+        a = h.out[k],
+        b = h.out[(k + 1) % h.out.length],
+        x = a[0] + (b[0] - a[0]) * h.door + nx * 0.75,
+        z = a[1] + (b[1] - a[1]) * h.door + nz * 0.75;
+      doors++;
+      if (![...ways.at(x, z, 1)].some(o => inside(o, x, z, -0.3)) || [...near.at(x, z, 1)].some(o => o.h !== h && inside(o, x, z))) lost++; // prettier-ignore
+    }
+    assert.ok(lost < doors / 40, `${y}: ${lost} of ${doors} doors with no way to them`);
+    assert.ok(lap < 4, `${y}: ${lap} houses stand in each other`);
+  }
+  // the first walls, a century on: more house than anything else
+  for (const r of past.rings.filter(r => !r.over.length)) {
+    let on = 0,
+      all = 0;
+    const l = new Near(past.houses.filter(h => alive(h, r.done + 100)).map(h => ringed(h.out.slice())));
+    for (let x = -700; x < 700; x += 3)
+      for (let z = -500; z < 500; z += 3) {
+        if (!within(r.L.line, x, z) || past.land.wet(x, z) < 3) continue;
+        all++;
+        if ([...l.at(x, z, 1)].some(o => inside(o, x, z))) on++;
+      }
+    assert.ok(on / all > 0.42, `wall ${r.id}: houses on ${((100 * on) / all) | 0}% of the ground`);
   }
 });

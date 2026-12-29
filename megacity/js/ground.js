@@ -81,6 +81,19 @@ export function* paint(past) {
     if (++n % 700 === 0) yield;
   }
   yield;
+  // behind a wall there is no meadow left: whatever lies between two houses is walked on, but for a green corner here and there
+  const seen = new Map();
+  for (const h of past.houses) {
+    const key = `${round(h.mid[0] / 2)},${round(h.mid[1] / 2)}`,
+      ring = past.rings.reduce((y, r) => (r.done !== null && r.done < y && within(r.L.line, ...h.mid) ? r.done : y), 1e9); // prettier-ignore
+    if (ring > 1e8 || hash(round(h.mid[0]), round(h.mid[1]), 4207) < 0.1) continue;
+    const y = max(h.born, ring) + 4;
+    if (seen.get(key) <= y) continue;
+    seen.set(key, y);
+    piece(h.out, 1, 3, y);
+    if (++n % 500 === 0) yield;
+  }
+  yield;
   // the fields: how their furrows run, what is on them, and from when on somebody ploughs so far out
   const S = 2.5,
     FW = round((2 * EAST) / S),

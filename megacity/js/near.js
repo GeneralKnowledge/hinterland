@@ -10,8 +10,8 @@ import { Soil, soilMesh } from 'base/soil.js';
 import { ageAt } from 'base/ages.js';
 import { EARTH, STRAW, WOOD } from 'base/stuff.js';
 import { sides, inside } from 'hinterland/js/fabric.js';
-import { raise, ground } from 'hinterland/js/raise.js';
-import { alive } from './past.js';
+import { raise, ground, aloft, stair } from 'hinterland/js/raise.js';
+import { alive, climb } from './past.js';
 
 const { floor, hypot, max, min, cos, sin, atan2, abs } = Math,
   C = 16;
@@ -181,6 +181,18 @@ export class NearBy {
         down: max(0, y - low),
       };
       raise(b, s, o, past.near(h, walls));
+      if (h.up && h.state === 'stands') {
+        const t = climb(h),
+          top = aloft(h, t),
+          b2 = new Mason(h.look),
+          s2 = new Mason(h.look),
+          [x, z] = top.house.mid;
+        raise(b2, s2, top.house, top.house.out.map(() => ({ free: 9, other: null, high: 0 }))); // prettier-ignore
+        add(b2, near, x, y + top.y, z);
+        add(s2, fine, x, y + top.y, z);
+        thing(b2.solids, x, y + top.y, z);
+        stair(b, s, h, t, past.y(t.x, t.z) - y);
+      }
       add(b, near, h.mid[0], y, h.mid[1]);
       add(s, fine, h.mid[0], y, h.mid[1]);
       thing(b.solids, h.mid[0], y, h.mid[1]);
@@ -201,10 +213,12 @@ export class NearBy {
     // yards: walls between them, and what somebody has there
     const b = new Mason(0.4),
       low = new Mason(0.4),
+      inner = p =>
+        (p.within ??= new Map()).get(year) ?? p.within.set(year, past.inner(...p.mid, year)).get(year), // behind a wall nobody has ground to fence
       by = new Map(plots.map(p => [p.id, past.on(p, year)])),
       fab = {
         closes: () => [],
-        s: { plots: plots.filter(p => !by.get(p.id).some(h => h.hut)) },
+        s: { plots: plots.filter(p => !by.get(p.id).some(h => h.hut) && !inner(p)) },
         plots: { at: (x, z, r) => lots.filter(p => hypot(p.mid[0] - x, p.mid[1] - z) < r + p.R) },
         at: id =>
           by.get(id) ??
@@ -233,7 +247,7 @@ export class NearBy {
         if (!inside(p.out, x, z, -0.9) || own.some(h => inside(h.out, x, z, 0.9))) continue;
         const m = new Mason(q(3)),
           y = past.y(x, z),
-          what = q(4);
+          what = inner(p) ? 0.5 + 0.5 * q(4) : q(4); // no beds or ricks behind a wall
         if (what < 0.3)
           for (let k = 0; k < 3; k++) {
             m.block(0, -0.2, -0.55 + 0.55 * k, 1.5, 0.32, 0.4, { mat: EARTH, solid: false });

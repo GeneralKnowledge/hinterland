@@ -81,26 +81,26 @@ export function growing(stage) {
   const set = {
     tussocks: g({
       ...grass,
-      geometry: blades({ n: 22, w: 0.016, lean: 0.85, r: 0.1, joints: 2, seed: 0.37 }),
+      geometry: blades({ n: 15, w: 0.02, lean: 0.85, r: 0.1, joints: 2, seed: 0.37 }),
       per: 60,
-      reach: [0, 0, 22, 31],
+      reach: [0, 0, 18, 26],
     }),
     tussocksFar: g({
       ...grass,
-      geometry: blades({ n: 9, w: 0.05, lean: 0.85, r: 0.12, joints: 1, seed: 0.37 }),
+      geometry: blades({ n: 5, w: 0.085, lean: 0.85, r: 0.12, joints: 1, seed: 0.37 }),
       per: 60,
-      reach: [21, 30, 62, 88],
+      reach: [17, 25, 52, 74],
     }),
     // Wormwood, saltbush: grey, so that the sun does not burn them.
     greybush: g({
       ...bushes,
-      geometry: blades({ n: 46, w: 0.055, lean: 1.15, r: 0.16, joints: 2, seed: 0.53 }),
-      reach: [0, 0, 34, 46],
+      geometry: blades({ n: 36, w: 0.065, lean: 1.15, r: 0.16, joints: 2, seed: 0.53 }),
+      reach: [0, 0, 26, 36],
     }),
     greybushFar: g({
       ...bushes,
-      geometry: blades({ n: 15, w: 0.17, lean: 1.15, r: 0.16, joints: 1, seed: 0.53 }),
-      reach: [33, 45, 120, 160],
+      geometry: blades({ n: 9, w: 0.26, lean: 1.15, r: 0.16, joints: 1, seed: 0.53 }),
+      reach: [25, 35, 105, 140],
     }),
   }; // prettier-ignore
   return {

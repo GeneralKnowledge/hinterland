@@ -1,13 +1,17 @@
 // The dead when somebody takes hold of them: a limp body that hangs from the hands it is held by, trails over the ground behind them, sags between two who
-// carry it, and gives way in every joint, but only as far as a joint does. Nothing here is a recording, so any grip works, also with an arm or a leg missing.
+// carry it, and gives way in every joint, but only as far as a joint does.
+// Whoever lies face down is turned on their back first and stays that way up, so that nothing is ever bent or twisted over itself (Reuben, 29 December 2026). Nothing here is a recording, so any grip works, also with an arm or a leg missing.
 // How the living do it is heaves.js; who comes, and where to, is for whoever asks (laid.js).
 //   ways(lost)               what is left to take hold of, as [{ by, side }] for `drags` on a person; lifted(lost): whether two can carry them
 //   stands(l, how, id, tall) { x, z, yaw }: where whoever wants to take hold like that has to stand first
 //   way(how, id), pace(how, id)   1 if they then walk forwards, -1 backwards; metres a second
+//   choose(l, to, id, two)   how to take them there without pulling them round over themselves: the grips at the end that points towards `to`. A list: one for
+//                            one, one for each of two who drag, or [{ end: 'feet' }, { end: 'head' }] for `lifts`
 //   beside(l, how)           for two who drag, an arm each: how far to the right of the way each of them walks
 //   new Limp(l, up)          l: somebody lying there, as laid.js has them; up(x, z): how high the ground is
 //     step(dt, helpers)      those who have hold: entries of the crowd with x, z, yaw and `drags` or `lifts`. Says in them where their hands are
 //     ready                  they have it off the ground and can go. until then they bend down and lift
+//     steer(yaw)             which way they may go now if they want to go that way: along the body to begin with, and round only as fast as it comes after them
 //     lower()                they put it down; low: it is down, and they can let go
 //     write(out, o)          the pose, for the row at o; l.x and l.z go along
 //     rest()                 how they lie now is how they lie from now on
@@ -19,7 +23,7 @@ import { grip } from './heaves.js';
 import { hash } from './random.js';
 export { APART, heldAt } from './heaves.js';
 
-const { min, max, abs, hypot, sin, cos, atan2, exp, sqrt } = Math,
+const { min, max, abs, hypot, sin, cos, atan2, exp, PI } = Math,
   gone = (lost, what, side, low) =>
     !!lost?.some(l => l.what === what && (l.side === side || !l.side) && (low || !l.low));
 // low: whether what is only cut off at the elbow or the knee also counts
@@ -70,7 +74,7 @@ const BONES = [
     ...[0, 1].flatMap(i => [[3 + i, 7 + R * i], [7 + R * i, 8 + R * i], [i, 9 + R * i], [9 + R * i, 10 + R * i], [10 + R * i, 11 + R * i]]),
   ].map(([i, j]) => [i, j, apart(i, j), apart(i, j)]), // prettier-ignore
   JOINTS = [
-    [0, 3, 0.4, 0.5], [1, 4, 0.4, 0.5], [0, 4, 0.44, 0.585], [1, 3, 0.44, 0.585], // the back
+    [0, 3, 0.43, 0.505], [1, 4, 0.43, 0.505], [0, 4, 0.5, 0.572], [1, 3, 0.5, 0.572], // the back
     [2, 6, 0.46, 0.57], [3, 6, 0.2, 0.36], [4, 6, 0.2, 0.36], // the neck
     ...[0, 1].flatMap(i => [
       [3 + i, 8 + R * i, 0.2, 9], [2, 8 + R * i, 0.17, 9], [6, 8 + R * i, 0.14, 9], [2, 7 + R * i, 0.19, 9], [4 - i, 7 + R * i, 0.3, 9],
@@ -81,7 +85,9 @@ const BONES = [
 const STEP = 1 / 90,
   FAST = 2.6 * STEP,
   LIFTS = 0.95, // seconds from the ground up
-  BENDS = 0.55; // and before that, until the hands are there
+  BENDS = 0.55, // and before that, until the hands are there
+  ROLLS = 2.1, // how fast they are turned on their back, in radians a second
+  BOW = 0.6; // how far aside of the body's own line whoever pulls may go
 const qy = a => [0, sin(a / 2), 0, cos(a / 2)],
   back = q => [-q[0], -q[1], -q[2], q[3]],
   one = q => q.map(v => v / (hypot(...q) || 1)),
@@ -127,7 +133,31 @@ export function stands(l, how, id, tall = 1) {
     legs = how.end === 'feet' || how.by === 'legs' || how.by === 'leg',
     // away from the middle of them, along the line on which they lie there
     chest = legs ? lies(l, PART.chest, [0, 1.42, 0]) : lies(l, PART.hips, [0, 0.93, 0]);
-  let out = sub(mid, how.by === 'arm' ? root : chest);
+  // who is still to be turned over has that hand or foot on the other side by then
+  if (
+    how.side &&
+    moved(l.pose, 0, PART.chest, [0, 1.3, -1])[1] < moved(l.pose, 0, PART.chest, [0, 1.3, 0])[1]
+  ) {
+    // prettier-ignore
+    const [x, z] = headed(l),
+      a = sub(mid, root),
+      k = a[0] * -z + a[2] * x;
+    mid[0] += 2 * k * z;
+    mid[2] -= 2 * k * x;
+  }
+  let out = sub(mid, chest);
+  if (/arm/.test(how.by)) {
+    // at the head, on the side of that hand
+    const [x, z] = headed(l),
+      a = sub(mid, root),
+      aside =
+        how.by === 'arm'
+          ? [a[0] - x * (a[0] * x + a[2] * z), 0, a[2] - z * (a[0] * x + a[2] * z)]
+          : [0, 0, 0],
+      n = max(0.12, hypot(aside[0], aside[2]));
+    out = [x + aside[0] / n, 0, z + aside[2] / n];
+    if (how.by === 'arms') Object.assign(mid, lies(l, PART.chest, [0, 1.75, 0]));
+  }
   if (hypot(out[0], out[2]) < 0.1) out = [sin(l.yaw), 0, cos(l.yaw)];
   const face = how.end === 'feet' || (how.by === 'legs' && g.way > 0) ? -1 : 1, // the others look at whom they take hold of
     yaw = atan2(face * out[0], face * out[2]),
@@ -135,12 +165,37 @@ export function stands(l, how, id, tall = 1) {
     s = sin(yaw);
   return { x: mid[0] - s * front * tall, z: mid[2] - cos(yaw) * front * tall, yaw };
 }
-export function beside(l, how) {
-  const [a, y] = moved(l.pose, 0, PART.chest, [0, 1.3, -1]);
-  void a;
-  const up = y > moved(l.pose, 0, PART.chest, [0, 1.3, 0])[1] ? 1 : -1; // face up or face down
-  return -0.42 * how.side * up;
+// Which way their head lies, on the ground, as seen from the hips.
+const headed = l => {
+  const [a, , b] = lies(l, PART.chest, [0, 1.42, 0]),
+    [c, , d] = lies(l, PART.hips, [0, 0.93, 0]),
+    n = hypot(a - c, b - d) || 1;
+  return [(a - c) / n, (b - d) / n];
+};
+export function choose(l, to, id, two = false) {
+  const { lost } = l.how,
+    all = ways(lost),
+    [x, z] = headed(l),
+    [px, , pz] = lies(l, PART.hips, [0, 1.1, 0]),
+    d = hypot(to.x - px, to.z - pz) || 1,
+    along = (x * (to.x - px) + z * (to.z - pz)) / d, // 1: straight on over their head, -1: over their feet
+    q = hash(id % 65521, l.how.id % 65521, 5613),
+    arms = all.filter(w => w.by === 'arm'),
+    legs = all.filter(w => /leg/.test(w.by));
+  if (two) {
+    const both = arms.length > 1 ? arms.map(w => ({ ...w, both: true })) : null;
+    // two who carry go feet first
+    if (lifted(lost) && (along < 0.3 || !both) && !(both && along > -0.2 && q < 0.4)) return [{ end: 'feet' }, { end: 'head' }]; // prettier-ignore
+    if (both) return both;
+  }
+  // by one arm or one leg only if that is nearly the way they lie: it pulls them aside
+  const straight = abs(along) > 0.6,
+    from = along < 0 && legs.length ? legs : all.filter(w => !/leg/.test(w.by)),
+    list = from.filter(w => straight || !w.side);
+  return [(list.length ? list : [{ by: 'shoulders' }])[Math.floor(q * 0.999 * (list.length || 1))]];
 }
+// They lie on their back by then, head first: their right is on the left of whoever walks ahead of them.
+export const beside = (l, how) => -0.42 * how.side;
 
 export class Limp {
   constructor(l, up) {
@@ -165,7 +220,7 @@ export class Limp {
     this.hold = new Map();
     this.t = 0;
     this.k = 0;
-    this.over = 0;
+    this.turned = false; // on their back
     this.downs = false;
     this.left = 0; // seconds not yet gone through
     this.#keeps();
@@ -209,9 +264,14 @@ export class Limp {
   }
   // Takes hold: which hand has which point, and where that was.
   #takes(o) {
-    const how = o.drags ?? o.lifts,
-      g = grip(how, o.id),
-      of = held(how).filter(i => this.there[i]),
+    const how = o.drags ?? o.lifts;
+    // to turn somebody over from the head end one takes them by the shoulders
+    if (!this.turned && /arm/.test(how.by)) return this.#gets(o, how, { by: 'shoulders' });
+    return this.#gets(o, how, how);
+  }
+  #gets(o, how, by) {
+    const g = grip(by, o.id),
+      of = held(by).filter(i => this.there[i]),
       c = cos(o.yaw),
       s = sin(o.yaw),
       x = i => c * (this.at[i][0] * this.tall - o.x) - s * (this.at[i][2] * this.tall - o.z);
@@ -219,7 +279,7 @@ export class Limp {
     let hands;
     if (g.one) hands = g.right ? [null, of[0]] : [of[0], null];
     else hands = of.length > 1 ? of : [of[0], of[0]];
-    if (how.both) {
+    if (how.both && by === how) {
       // the hand on the side of the one who lies there
       const mid = c * (this.at[BELLY][0] * this.tall - o.x) - s * (this.at[BELLY][2] * this.tall - o.z);
       hands = mid > 0 ? [null, of[0]] : [of[0], null];
@@ -251,7 +311,15 @@ export class Limp {
     const goes = this.hold.size + helpers.length ? dt : 0;
     this.t += goes;
     // all together: down to them, then up
-    const off = helpers.length && this.t > BENDS;
+    let laid = null;
+    if (!this.turned && helpers.length) {
+      laid = this.#rolls(dt);
+      if (this.turned) {
+        this.hold.clear();
+        this.t = max(this.t, BENDS);
+      }
+    }
+    const off = helpers.length && this.t > BENDS && this.turned;
     this.k = max(0, min(1, this.k + (this.downs ? -dt / LIFTS : off ? dt / LIFTS : 0)));
     const k = this.k * this.k * (3 - 2 * this.k),
       pins = new Map();
@@ -259,13 +327,14 @@ export class Limp {
       let h = this.hold.get(o.id);
       // whoever is left alone lets go of the end they carried and drags
       if (h && (o.drags ?? o.lifts).by !== h.how.by) h = null;
+      if (!this.turned) (this.hold.delete(o.id), (h = null));
       h ??= this.#takes(o);
       h.t += dt;
       const t = o.tall ?? 1,
         c = cos(o.yaw),
         s = sin(o.yaw);
       h.hands.forEach((i, n) => {
-        if (i === null || (h.two && n)) return;
+        if (i === null || (h.two && n) || !this.turned) return;
         const w = this.#wants(o, h, n),
           x = h.two ? 0 : w[0],
           to = [(o.x + (c * x + s * w[2]) * t) / T, (o.y ?? this.ground(o.x / T, o.z / T) * T) / T + (w[1] * t) / T, (o.z + (c * w[2] - s * x) * t) / T], // prettier-ignore
@@ -277,6 +346,7 @@ export class Limp {
         pins.set(i, mix(low, to, this.downs ? k : k * e * e * (3 - 2 * e)));
       });
     }
+    if (laid) for (const [i, p] of laid) if (!pins.has(i)) pins.set(i, p);
     this.left = min(0.12, this.left + dt);
     const n = Math.floor(this.left / STEP + 1e-6);
     this.left -= n * STEP;
@@ -300,9 +370,79 @@ export class Limp {
         return [(c * dx - s * dz) / t + (h.two ? (n ? 0.035 : -0.035) : 0), max(0.04, (p[1] * T - y0) / t - under), (s * dx + c * dz) / t]; // prettier-ignore
       });
     }
+    // while somebody is turned over, the hands stay side by side on them
+    if (!this.turned)
+      for (const o of helpers) {
+        const how = o.drags ?? o.lifts,
+          [a, b] = how.grips;
+        if (!a || !b) continue;
+        const mid = mix(a, b, 0.5),
+          near = min(1, 0.62 / (hypot(mid[0], mid[2]) || 1)); // as far as arms go
+        how.grips = [-0.15, 0.15].map(x => [mid[0] * near + x, mid[1], mid[2] * near]);
+      }
     const m = mix(this.at[0], this.at[1], 0.5);
     l.x = (m[0] + this.off[0]) * T;
     l.z = (m[2] + this.off[1]) * T;
+  }
+  // How far hips and chest are from having their front up, about their own line; more than 0: over their right side.
+  #tilts() {
+    return this.#frames().map(q => {
+      const f = rot(q, [0, 0, -1]),
+        r = rot(q, [1, 0, 0]);
+      return atan2(r[1], f[1]);
+    });
+  }
+  // Turned on their back: hips, chest and head go round together, over whichever side they lie on, and arms and legs come after. Gives the places of those.
+  #rolls(dt) {
+    if (!this.roll) {
+      const tilts = this.#tilts();
+      if (max(...tilts.map(abs)) < 0.35) return new Map(void (this.turned = true));
+      // both the same way round
+      const round = tilts[1] > 0 ? 1 : -1;
+      this.roll = { u: 0, t: 0, by: tilts.map(a => (a * round < -1 ? a + 2 * PI * round : a)), at: this.at.map(p => [...p]) }; // prettier-ignore
+    }
+    const { roll } = this;
+    if (roll.t < BENDS) roll.at = this.at.map(p => [...p]); // they are still bending down to them
+    const { at, by } = roll,
+      h = mix(at[0], at[1], 0.5),
+      c = mix(at[3], at[4], 0.5),
+      axis = unit([c[0] - h[0], 0, c[2] - h[2]]),
+      long = max(...by.map(abs)) / ROLLS;
+    roll.t += dt;
+    if (roll.t < BENDS) return new Map();
+    roll.u = min(1, (roll.t - BENDS) / long);
+    const u = roll.u * roll.u * (3 - 2 * roll.u),
+      to = new Map();
+    [
+      [HIP, HIP + 1, BELLY, 17],
+      [SHOULDER, SHOULDER + 1, NECK, HEAD, 18],
+    ].forEach((list, n) => {
+      // prettier-ignore
+      const a = -by[n] * u,
+        w = [...axis.map(v => v * sin(a / 2)), cos(a / 2)],
+        mid = n ? c : h,
+        flat = this.ground(mid[0], mid[2]) + (n ? 0.08 : 0.1),
+        up = mid[1] + (flat - mid[1]) * u + 0.09 * abs(sin(a));
+      for (const i of list) {
+        const p = rot(w, sub(at[i], mid));
+        to.set(i, [mid[0] + p[0], max(this.ground(mid[0], mid[2]) + 0.03, up + p[1]), mid[2] + p[2]]);
+      }
+    });
+    if (roll.u >= 1) this.turned = true;
+    return to;
+  }
+  // Which way they may go, as a yaw, if they want to go to `yaw`.
+  steer(yaw) {
+    const ends = [...this.hold.values()].map(h => h.hands.filter(i => i !== null)),
+      mean = list => list.reduce((s, i) => add(s, this.at[i], 1 / list.length), [0, 0, 0]);
+    if (!ends.length) return yaw;
+    const feet = [...this.hold.values()].findIndex(h => h.how.end === 'feet'),
+      lift = feet >= 0 && ends.length > 1,
+      a = lift ? mean(ends[1 - feet]) : this.at[BELLY],
+      b = lift ? mean(ends[feet]) : mean(ends.flat()),
+      line = atan2(-(b[0] - a[0]), -(b[2] - a[2])),
+      off = atan2(sin(yaw - line), cos(yaw - line));
+    return line + max(-BOW, min(BOW, off));
   }
   // One small step of the points: they fall, are held together by bones and joints, and rub on the ground.
   #go(pins) {
@@ -355,6 +495,46 @@ export class Limp {
         const bend = dot(sub(at[kn], mix(at[h], at[an], 0.545)), front);
         if (bend < 0) both(front, (-bend / 3) * firm, [kn, 1], [h, -0.45], [an, -0.55]);
       }
+      // the back is not wrung, and their front stays up
+      const G = frame(at[3], at[4], sub(mix(at[3], at[4], 0.5), at[2])),
+        h = mix(at[0], at[1], 0.5),
+        c = mix(at[3], at[4], 0.5),
+        u = unit(sub(c, h)),
+        [r1, r2] = [rot(F, [1, 0, 0]), rot(G, [1, 0, 0])],
+        wrung = dot(cross(r1, r2), u),
+        spin = (list, mid, a) => {
+          for (const i of list) if (m(i)) at[i] = add(at[i], cross(u, sub(at[i], mid)), a);
+        },
+        chest = [SHOULDER, SHOULDER + 1, 18],
+        hips = [HIP, HIP + 1, 17];
+      if (abs(wrung) > 0.25) {
+        const a = (wrung - 0.25 * Math.sign(wrung)) * 0.35 * firm;
+        spin(chest, c, -a);
+        spin(hips, h, a);
+      }
+      if (this.turned)
+        for (const [r, list, mid] of [
+          [r1, hips, h],
+          [r2, chest, c],
+        ])
+          // prettier-ignore
+          if (abs(r[1]) > 0.2) spin(list, mid, (r[1] - 0.2 * Math.sign(r[1])) * -0.25 * firm);
+      // no leg over the other, no arm over the chest
+      const right = r1,
+        across = r2;
+      for (const [i, w] of [
+        [KNEE, 0.1],
+        [ANKLE, 0.08],
+      ]) {
+        // prettier-ignore
+        const d = w - dot(sub(at[i + R], at[i]), right);
+        if (d > 0 && there[i] && there[i + R]) both(right, (d / 3) * firm, [i + R, 1], [i, -1]);
+      }
+      for (const x of [0, 1])
+        for (const i of [ELBOW, WRIST]) {
+          const d = (dot(sub(at[i + R * x], at[SHOULDER + x]), across) * (x ? 1 : -1) + 0.04) * -1;
+          if (d > 0 && there[i + R * x]) both(across, (d / 3) * firm * (x ? 1 : -1), [i + R * x, 1], [SHOULDER + x, -0.3]); // prettier-ignore
+        }
       at.forEach((p, i) => {
         if (!there[i]) return;
         const g = this.ground(p[0], p[2]) + P[i][2];

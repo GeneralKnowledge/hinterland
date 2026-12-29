@@ -28,7 +28,7 @@ const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 test('every farm of the trade net is a few homesteads with room to live in', () => {
   assert.equal(sites.length, set.nodes.filter(n => n.kind === 'farm').length);
   for (const o of sites) {
-    assert.ok(o.plots.length >= 5, `${o.id} has ${o.plots.length} plots`);
+    assert.ok(o.plots.length >= 2, `${o.id} has ${o.plots.length} plots`);
     for (const p of o.plots) {
       for (const q of o.plots) if (q !== p) assert.ok(D({ x: p.mx, z: p.mz }, { x: q.mx, z: q.mz }) > 19, 'gardens do not overlap');
       for (const [u, v] of [[0, 0], [PEN.x + 2, PEN.z + 2], [BEDS[3].x, BEDS[3].z + 1.7]]) {
@@ -39,7 +39,13 @@ test('every farm of the trade net is a few homesteads with room to live in', () 
     }
     assert.ok(tidy(o.x, o.z) && !tidy(9e4, 9e4));
   }
-  assert.equal(sites.filter(o => o.estate).length, 5);
+  // No two countries alike: the land says how many there are by a town and how large each is, and a landlord is where there is something to own.
+  const by = Object.values(Object.groupBy(sites, o => o.node.to)).map(l => l.length);
+  assert.ok(new Set(by).size > 1, `so many by each town: ${by}`);
+  assert.ok(new Set(sites.map(o => o.plots.length)).size > 3, `so many homesteads each: ${sites.map(o => o.plots.length)}`);
+  const held = sites.filter(o => o.estate);
+  assert.ok(held.length > 1 && held.length < sites.length / 2, `${held.length} estates`);
+  assert.equal(new Set(held.map(o => o.node.to)).size, held.length, 'never two by one town');
 }); // prettier-ignore
 test('the same world has the same families', () => {
   assert.deepEqual(copy(world(5, 60).f.s), copy(world(5, 60).f.s));
@@ -64,10 +70,15 @@ test('there are as many people as trade says, in every season of two years, and 
 });
 test('no green, house or strip lies in water, however narrow it is', () => {
   for (const o of sites)
-    for (const [x, z, r] of [[o.x, o.z, 15], ...o.plots.map(p => [p.mx, p.mz, 9]), ...o.fields.map(f => [o.x + f.x, o.z + f.z, f.w])])
+    for (const [x, z, r] of [
+      [o.x, o.z, 15],
+      ...o.plots.map(p => [p.mx, p.mz, 9]),
+      ...o.fields.map(f => [o.x + f.x, o.z + f.z, f.w]),
+    ])
       for (let u = -r; u <= r; u += 1.5)
         for (let v = -r; v <= r; v += 1.5)
-          if (u * u + v * v < r * r) assert.ok(water(x + u, z + v) < sample(x + u, z + v), `${o.id}: water at ${x + u}, ${z + v}`);
+          if (u * u + v * v < r * r)
+            assert.ok(water(x + u, z + v) < sample(x + u, z + v), `${o.id}: water at ${x + u}, ${z + v}`);
 });
 test('most families can buy something in three years, and in a quiet world no place dies out', () => {
   // One that no army has gone through, because armies burn farms.

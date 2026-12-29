@@ -4,7 +4,7 @@ import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
 import { shares, WEALD } from './lands.js';
 import { loneNear } from './lone.js';
-import './map.js'; // tells lone.js where the roads go
+import { gathered } from './map.js'; // which also tells lone.js where the roads go
 
 export const SQUARE = 420;
 export function herdAt(i, j) {
@@ -14,6 +14,7 @@ export function herdAt(i, j) {
       z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * SQUARE;
     if (
       glade(x, z) > 0.8 &&
+      gathered.at(x, z) < 0.05 && // hunted out
       shares(x, z)[WEALD] > 0.9 &&
       brook(x, z).d > 25 &&
       shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))

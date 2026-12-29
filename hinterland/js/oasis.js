@@ -5,6 +5,7 @@ import { hash, noise, smooth, lerp } from 'base/random.js';
 import { where, fits } from 'base/where.js';
 import { mine, realm, SIZE } from 'ashlar/js/realm.js';
 import { own, out, waysNear } from 'ashlar/js/land.js';
+import { far } from 'base/lanes.js';
 import { sites, dens } from './steading.js';
 
 let li = NaN,
@@ -108,6 +109,8 @@ const here = (x, z) => {
   const i = Math.floor(x / SIZE),
     j = Math.floor(z / SIZE);
   if (i !== li || j !== lj || !sites.length) {
+    // more than 2 km off nobody makes out a pool, and to look for it every village there would have to be laid out first
+    if (far.on && !found.has(i + ',' + j)) return null;
     last = oasisOf(i, j);
     li = i;
     lj = j;

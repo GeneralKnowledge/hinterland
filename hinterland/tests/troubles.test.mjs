@@ -13,14 +13,18 @@ const set = net(),
     t.advance(days);
     return t;
   },
-  // A band with nothing on its mind, and a trouble of that kind for it.
+  // A band with nothing on its mind, the largest that such a trouble can befall, and the trouble. Not every band has a house near enough, nor
+  // every world such a band: then the next world is taken.
   given = (seed, kind, f) => {
     const t = begun(seed, 30),
-      T = t.bands.troubles,
-      b = t.bands.list.toSorted((p, q) => q.men.length - p.men.length)[0];
+      T = t.bands.troubles;
     for (const o of T.list) T.end(o, 'gone');
-    b.food = b.men.length * 5;
-    return { t, T, b, o: f ? f(T, b) : T[kind](b) };
+    for (const b of t.bands.list.toSorted((p, q) => q.men.length - p.men.length)) {
+      b.food = b.men.length * 5;
+      const o = f ? f(T, b) : T[kind](b);
+      if (o) return { t, T, b, o };
+    }
+    return given(seed + 1, kind, f);
   },
   ends = [];
 

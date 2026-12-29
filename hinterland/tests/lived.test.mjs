@@ -1,9 +1,9 @@
-// What a life leaves in somebody (base/marks.js), and the five peoples of base/camps.js out of nothing but what happened to them (hinterland/tools/origins.mjs).
+// What a life leaves in somebody (base/lived.js), and the five peoples of base/camps.js out of nothing but what happened to them (hinterland/tools/origins.mjs).
 import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { marks, stirred, strain, breaks, shared, custom } = await import('base/marks.js'),
-  { FIVE, OTHERS, comes } = await import('../tools/origins.mjs');
+const { marks, wants, stirred, strain, breaks, shared, custom } = await import('base/lived.js'),
+  { FIVE, OTHERS, STORIES, comes } = await import('../tools/origins.mjs');
 const wolf = (more, temper) => ({ id: 1, temper, moments: [{ id: 'e1', day: 0, thing: 'a wolf', did: 'hid', when: 'dusk', danger: 0.9, ...more }] }); // prettier-ignore
 
 test('the same meeting frightens one and draws another, by how it went', () => {
@@ -90,4 +90,21 @@ test('a people around somebody living keeps them safe', () => {
   const kept = living => custom(shared([1, 2, 3].map(id => ({ id, moments: [{ id: 'h' + id, day: 0, thing: 'p12', did: 'held', danger: 0.8, relief: 1, wonder: 0.4, living }] })), 5)).rule.keep; // prettier-ignore
   assert.equal(kept(1), 'safe');
   assert.equal(kept(0), 'last');
+});
+test('people out of the hundred stories want what their story needs, from their past alone', () => {
+  for (const [n, { life, now, want }] of Object.entries(STORIES)) {
+    const [w] = wants(marks(life, now));
+    want.forEach((v, i) => assert.equal([w.want, w.of, w.to, w.quietly][i], v, `story ${n}`));
+    assert.ok(w.from.length);
+  }
+});
+test('the same things seen or unseen, once or every day, leave something else', () => {
+  const m = more =>
+    marks({ id: 1, moments: [{ id: 'a', day: 0, thing: 'the jug', did: 'hid', ...more }] }, 3);
+  assert.equal(wants(m({ wrong: 0.7, to: 'p4' }))[0].quietly, true);
+  assert.equal(wants(m({ wrong: 0.7, to: 'p4', seen: 0.3, well: -0.2 }))[0].quietly, false);
+  assert.equal(m({ seen: 0.9, well: 0.9 })[0].feel, 'pride');
+  assert.equal(m({ seen: 0.9, well: -0.9 })[0].feel, 'shame');
+  assert.deepEqual(m({ seen: 0, well: -0.9 }), [], 'nobody saw it');
+  assert.deepEqual(m({ good: 0.4 }), [], 'an ordinary good supper is soon forgotten');
 });

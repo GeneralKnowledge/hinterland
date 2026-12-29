@@ -17,7 +17,7 @@ import { dens } from './camp.js';
 import { KIT, dyed, told } from './clothes.js';
 import { DYES } from './homes.js';
 import { WEAR, GEAR, WILD, SKINS } from './crowd.js';
-import { DID } from './marks.js';
+import { DID } from './lived.js';
 
 const { sin, cos, PI, max, hypot, atan2, round } = Math,
   no = { solid: false },
@@ -670,7 +670,7 @@ export function token(b, thing, [x, y, z], a = 0, i = 0, k = 1) {
     if (shape === 'bundle') drum(b, q(0, -0.03, 0), q(0, 0.02, 0), 0.05 * k + L * 0.12, reed, 7);
   }
 }
-// What a camp is made of, out of what its people share (marks.js: shared) and what is to be had there. all: every mark of every one of them. land as for style().
+// What a camp is made of, out of what its people share (lived.js: shared) and what is to be had there. all: every mark of every one of them. land as for style().
 // Every line is a reason, and none of them asks what the thing is, but for fire, which has to be somewhere anyway. Comes back as
 //   { edge, homes, fire, more: [parts], hang, about, out, gait, up, why: { part: [events] } }
 //   edge: 'stakes' ...: whose way of closing off a camp it is like, or 'hoard', or null. hang: what is hung up where they sit; out: it hangs outside, to keep it off.

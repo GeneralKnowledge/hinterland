@@ -1,9 +1,10 @@
 // A tool to find things out with. The peoples of base/camps.js were written by hand; here each is worked back into what must have happened to them, as plain
-// events of single people, and base/marks.js is given only the events. Where the same people does not come out again, a rule or a kind of event is missing.
+// events of single people, and base/lived.js is given only the events. Where the same people does not come out again, a rule or a kind of event is missing.
 //   node hinterland/tools/origins.mjs            the five, and what differs
 //   node hinterland/tools/origins.mjs others     events nobody wrote a people for
+//   node hinterland/tools/origins.mjs stories    people out of the hundred stories: what their past makes them want
 //   node hinterland/tools/origins.mjs nights     one person each: what stirs them later, and when it is too much
-import { marks, shared, custom, stirred, strain, breaks, DID } from '../../base/marks.js';
+import { marks, wants, shared, custom, stirred, strain, breaks, DID } from '../../base/lived.js';
 
 // n people to whom the same happened, each a little otherwise. Each of f(i) gives { moments, spells }.
 const all = (n, f) =>
@@ -108,6 +109,26 @@ export const OTHERS = {
   },
 }; // prettier-ignore
 
+// Single people out of the hundred stories (their numbers there), each with what the story needs them to want. An animal has a life as well.
+const one = (says, now, temper, moments, spells, want) => ({
+  says,
+  now,
+  life: { id: 7, temper, moments, spells },
+  want,
+});
+export const STORIES = {
+  1: one('The guard who once had some of that sweet bread', 40, { broods: 0.6 }, [e('bite', 10, 'sweet bread', 'ate', 'the gate', 'noon', { good: 0.95 })], [s('gruel', 'gruel', 'ate', 0, 40, 0.9, 0.9, 0.3)], ['have', 'sweet bread']),
+  36: one('The man in the pear tree, whose ladder is gone', 1, { broods: 0.5 }, [e('stuck', 0, 'the pear tree', 'kept quiet', 'the pear tree', 'noon', { danger: 0.2, seen: 0.7, well: -0.9 })], [], ['hide', 'the pear tree']),
+  49: one('The boy who heard a wolf last week, on the way to the kiln', 7, { broods: 0.5, bold: 0.3 }, [e('howl', 0, 'a wolf', 'ran', 'the path', 'dusk', { danger: 0.6, alone: 1 })], [], ['away', 'a wolf']),
+  51: one('The woman whose thief turned out to have been hungry', 30, { broods: 0.6 }, [e('stocks', 0, 'the stocks', 'shouted', 'the square', 'noon', { wrong: 0.7, to: 'the thief' })], [], ['mend', 'the stocks', 'the thief', true]),
+  63: one('The dog whose master went to the war', 200, { broods: 0.9 }, [], [s('gone', 'the master', 'without', 20, 200, 1, 0, 1, { living: 1, did: 'watched', place: 'the crossroads', when: 'dusk' })], ['near', 'the master']),
+  64: one('The boy who took a wooden horse', 3, { broods: 0.8 }, [e('took', 0, 'a wooden horse', 'hid', 'the step', 'dusk', { good: 0.4, wrong: 0.6, alone: 1, to: 'the other boy' })], [], ['mend', 'a wooden horse', 'the other boy', true]),
+  81: one('Old Ymma, whom soldiers once carried out of her house', 2400, { broods: 0.8, bold: 0.8 }, [e('carried', 0, 'the house', 'held', 'the house', 'dawn', { loss: 0.95, hurt: 0.4 })], [], ['keep', 'the house']),
+  83: one('Dagmar, for whom the battle isn’t over', 900, { broods: 0.8, bold: 0.6 }, [0, 3, 8].map(d => e('fight' + d, d, 'battle', 'struck', 'the field', 'dawn', { danger: 0.95, hurt: 0.6, loss: 0.3 })), [], ['away', 'battle']),
+  89: one('The hunter whose arrow it was', 960, { broods: 0.7 }, [e('arrow', 0, 'the arrow', 'carried it', 'the next valley', 'dawn', { wrong: 1, loss: 0.2, alone: 1, to: 'the widow' })], [], ['mend', 'the arrow', 'the widow', true]),
+  93: one('The healer who gave the wrong leaves', 1500, { broods: 0.6 }, [e('leaves', 0, 'the leaves', 'kept quiet', 'the hut', 'night', { wrong: 0.95, alone: 1, to: 'the apprentices' })], [], ['mend', 'the leaves', 'the apprentices', true]),
+}; // prettier-ignore
+
 export async function comes(o) {
   const { parts } = await import('../../base/camps.js'),
     got = shared(o.lives, o.now);
@@ -123,7 +144,14 @@ const line = ({ got, custom: c, parts: p }) =>
 if (globalThis.process?.argv[1]?.endsWith('origins.mjs')) {
   await import('../tests/hooks.mjs');
   const what = process.argv[2] ?? 'five';
-  if (what === 'nights') {
+  if (what === 'stories')
+    for (const [n, { says, now, life, want }] of Object.entries(STORIES)) {
+      const m = marks(life, now),
+        [w] = wants(m),
+        got = w && [w.want, w.of, w.to, w.quietly];
+      console.log(`${n}. ${says}\n   ${m.map(x => `${x.about}: ${x.feel} ${x.strength.toFixed(2)}`).join(', ') || 'nothing'} | wants to ${got?.slice(0, 3).filter(Boolean).join(', ')}${w?.quietly ? ', quietly' : ''}${want.every((v, i) => got?.[i] === v) ? '' : '   DIFFERENT: ' + want}`); // prettier-ignore
+    }
+  else if (what === 'nights') {
     const [bit, war, spider] = [
       { id: 1, temper: { broods: 0.7, bold: 0.25 }, moments: [e('bite', 0, 'a wolf', 'hid', 'the hut', 'dusk', { came: 1, alone: 1, danger: 0.95, hurt: 0.6 })] },
       { id: 2, temper: { broods: 0.5, bold: 0.95 }, moments: [0, 9, 20, 41].map(d => e('fight' + d, d, 'battle', 'struck', 'the field', 'dawn', { danger: 0.9, relief: 0.95, wonder: 0.4 })) },

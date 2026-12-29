@@ -5,11 +5,12 @@
 //
 // A life, as much of it as is known (days; everything from 0 to 1 unless said):
 //   { id, temper: { broods, bold, open }, moments, spells }
-//   moments: [{ id, day, thing, did, place, when, alone, came, danger, hurt, loss, relief, wonder, common, living }]
+//   moments: [{ id, day, thing, did, place, when, alone, came, danger, hurt, loss, relief, wonder, good, wrong, to, seen, well, common, living }]
+//      good: it was simply good, as sweet bread is. wrong: what they did to somebody else (`to`) by it. seen: how many saw whose opinion counts; well: how it looked, -1 to 1.
 //      common: how many of those around had it too, 0 to 1. living: the thing is somebody, or an animal; then `thing` is best an id, for names come twice.
 //      thing: what it was about. did: what they did, a word of DID. place, when: words. came: it came to where they lay or lived.
 //      danger, hurt, loss: how near it came to killing them, what it did to them, what it took. relief: how well it ended against what they feared.
-//   spells: [{ id, thing, way, from, until, share, usual, hard }]      something that went on for weeks: ate carrots, slept in reeds, was without salt
+//   spells: [{ id, thing, way, from, until, share, usual, hard, living }]      something that went on for weeks: ate carrots, slept in reeds, was without salt
 //      way: 'ate' | 'slept' | 'worked' | 'heard' | 'without' ...; share: how much of that was this; usual: how much of it is so for everybody around;
 //      hard: how bad things were otherwise, so that it was this that kept them going (or, for 'without', how much they needed it)
 import { hash } from './random.js';
@@ -48,10 +49,10 @@ const known = did => DID[did] ?? DID.watched;
 const YEAR = 96;
 // How much a moment weighs on somebody on day `now`. Being alone with it makes it more. A small thing is gone in weeks, a great one never quite.
 function moment(m, now, broods) {
-  const { hurt = 0, loss = 0, common = 0 } = m,
+  const { hurt = 0, loss = 0, common = 0, good = 0, wrong = 0, seen = 0, well = 0 } = m,
     // what everybody around saw is talked out among them; what it took from somebody is still theirs
     [danger, relief, wonder] = [m.danger, m.relief, m.wonder].map(v => (v ?? 0) * (1 - 0.7 * common)),
-    force = clamp(or([0.75 * danger ** 1.5, 0.7 * hurt, 0.95 * loss, 0.8 * wonder ** 1.5, 0.45 * relief * danger]) * (m.alone ? 1.2 : 1)),
+    force = clamp(or([0.75 * danger ** 1.5, 0.7 * hurt, 0.95 * loss, 0.8 * wonder ** 1.5, 0.45 * relief * danger, 0.6 * good ** 1.5, 0.85 * wrong, 0.75 * seen * abs(well)]) * (m.alone ? 1.2 : 1)),
     age = max(0, now - m.day),
     stays = force ** 2 * (0.35 + 0.6 * broods),
     half = 6 + 2.2 * YEAR * force ** 2 * (0.5 + broods);
@@ -74,7 +75,15 @@ const feels = v => {
   const [[k]] = Object.entries(v).sort((a, b) => b[1] - a[1]);
   return (k === 'pull' || k === 'fear') && v.pull > 0.15 && v.fear > 0.15 && abs(v.pull - v.fear) < 0.3 ? 'awe' : FEEL[k]; // prettier-ignore
 };
-const FEEL = { pull: 'longing', fear: 'fear', grief: 'grief', want: 'craving' };
+const FEEL = {
+  pull: 'longing',
+  fear: 'fear',
+  grief: 'grief',
+  want: 'craving',
+  guilt: 'guilt',
+  shame: 'shame',
+  pride: 'pride',
+};
 // The same small thing over and over is noticed less each time. What nearly killed them is not.
 const dulled = f => f.map(x => x[0]).sort((a, b) => b - a).map((v, i) => v * min(1, v * v * 0.9 + 0.4 ** i)); // prettier-ignore
 export function marks(life, now, { least = 0.22 } = {}) {
@@ -82,20 +91,35 @@ export function marks(life, now, { least = 0.22 } = {}) {
     by = new Map(),
     to = about =>
       by.get(about) ??
-      by.set(about, { about, f: [], pull: [], fear: [], grief: [], want: [], top: 0 }).get(about);
+      by
+        .set(about, {
+          about,
+          f: [],
+          pull: [],
+          fear: [],
+          grief: [],
+          want: [],
+          guilt: [],
+          shame: [],
+          pride: [],
+          top: 0,
+        })
+        .get(about);
   for (const m of life.moments ?? []) {
     if (m.day > now) continue;
     const f = moment(m, now, broods);
     if (f < 0.02) continue;
     for (const thing of [m.thing].flat()) {
       const o = to(thing),
-        { danger = 0, hurt = 0, loss = 0, relief = 0, wonder = 0 } = m;
+        { danger = 0, hurt = 0, loss = 0, relief = 0, wonder = 0, good = 0, wrong = 0, seen = 0, well = 0 } = m;
       o.f.push([f, m.id]);
       // it could have, and did not: that is what makes somebody go back to it
-      o.pull.push(f * clamp(wonder + relief * (0.4 + 0.6 * bold) * (danger > 0.3 ? 1.1 : 0.7) - 0.7 * hurt - 0.5 * loss));
+      o.pull.push(f * clamp(wonder + good + relief * (0.4 + 0.6 * bold) * (danger > 0.3 ? 1.1 : 0.7) - 0.7 * hurt - 0.5 * loss));
       o.fear.push(f * clamp(danger * (1.15 - 0.55 * bold) * (1 - 0.65 * relief) + 0.6 * hurt));
       o.grief.push(f * loss);
-      if (f > o.top) Object.assign(o, { top: f, did: m.did, place: m.place, when: m.when, came: !!m.came, living: !!m.living, since: m.day });
+      o.guilt.push(f * wrong);
+      (well < 0 ? o.shame : o.pride).push(f * seen * abs(well));
+      if (f > o.top) Object.assign(o, { top: f, did: m.did, place: m.place, when: m.when, came: !!m.came, living: !!m.living, to: m.to, known: m.seen > 0, since: m.day });
     }
   } // prettier-ignore
   for (const s of life.spells ?? []) {
@@ -113,11 +137,20 @@ export function marks(life, now, { least = 0.22 } = {}) {
       else o.fear.push(0.6 * f);
     }
     o.way ??= s.way;
+    o.living ||= !!s.living;
     if (f > o.top) Object.assign(o, { top: f, did: s.did ?? { ate: 'ate', slept: 'held', worked: 'counted', without: 'shared', heard: 'watched' }[s.way], place: s.place, when: s.when, since: s.from }); // prettier-ignore
   }
   return [...by.values()]
     .map(({ f, top: _, ...o }) => {
-      const v = { pull: or(o.pull), fear: or(o.fear), grief: or(o.grief), want: or(o.want) };
+      const v = {
+        pull: or(o.pull),
+        fear: or(o.fear),
+        grief: or(o.grief),
+        want: or(o.want),
+        guilt: or(o.guilt),
+        shame: or(o.shame),
+        pride: or(o.pride),
+      };
       return { ...o, ...v, strength: or(dulled(f)) ** (1.35 - 0.7 * broods), feel: feels(v), from: f.sort((a, b) => b[0] - a[0]).map(x => x[1]) }; // prettier-ignore
     })
     .filter(o => o.strength >= least)
@@ -165,6 +198,25 @@ export function breaks(load, list, { bold = 0.5, broods = 0.5 } = {}, id = 0, da
   return { does, turn: known(does).turn, about: m?.about ?? null, days: 1 + Math.round(5 * load.much * (0.5 + broods)), most: load.most, from: m?.from ?? [] }; // prettier-ignore
 }
 
+// What a mark makes somebody want, the strongest first: { want, of, to, much, quietly, place, when, from }. This is where a deal, a favour, a lie or a journey can begin;
+// how they go about it is not decided here. want:
+//   'have' more of it; 'store' it, never to be without; 'near' it, for it lives; 'see' it again; 'keep' what is left of it; 'away' from it, or somebody beside them;
+//   'mend' what they did, to `to`; 'show' it once more; 'hide' that it was so, or prove otherwise. quietly: they would rather nobody knew why.
+export function wants(list) {
+  const what = m =>
+    ({
+      longing: m.living ? 'near' : 'have',
+      craving: m.living ? 'near' : 'store',
+      awe: 'see',
+      grief: 'keep',
+      fear: 'away',
+      guilt: 'mend',
+      pride: 'show',
+      shame: 'hide',
+    })[m.feel];
+  return list.map(m => ({ want: what(m), of: m.about, to: m.to ?? null, much: m.strength, quietly: m.feel === 'shame' || (m.feel === 'guilt' && !m.known), place: m.place ?? null, when: m.when ?? null, from: m.from })); // prettier-ignore
+}
+
 // ---------------------------------------------------------------- several of them
 // What people who live together share. lives: the first is whoever they gathered round, whose voice counts for more. Things nobody else has a mark of stay
 // that person's own; what several have, or one so strongly that the others hear of it every night, becomes everybody's. Null while there is nothing.
@@ -195,7 +247,7 @@ export function shared(lives, now, { around = [] } = {}) {
         for (const { f, m } of o.who) if (m[k] !== undefined) c.set(m[k], (c.get(m[k]) ?? 0) + f);
         return [...c].sort((a, b) => b[1] - a[1])[0]?.[0];
       },
-      v = { pull: sum('pull'), fear: sum('fear'), grief: sum('grief'), want: sum('want') },
+      v = { pull: sum('pull'), fear: sum('fear'), grief: sum('grief'), want: sum('want'), guilt: sum('guilt'), shame: sum('shame'), pride: sum('pride') },
       { m, who } = o.who[0];
     return { ...m, ...v, did: most('did'), place: most('place'), when: most('when'), way: most('way'), living: !!most('living'), came: !!most('came'), feel: feels(v), much: clamp(o.much), who, with: o.who.length, from: o.who.flatMap(x => x.m.from) }; // prettier-ignore
   };
@@ -207,6 +259,9 @@ export function shared(lives, now, { around = [] } = {}) {
 export function custom(s) {
   const { first: m } = s,
     keep = {
+      guilt: 'equal',
+      shame: 'none',
+      pride: 'last',
       fear: 'none',
       grief: 'names',
       craving: m.living ? 'safe' : 'equal',

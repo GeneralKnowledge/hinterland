@@ -514,7 +514,8 @@ export function roomOf(h, near, thick) {
 }
 // One building. b: what is seen from far off, f: what only matters near by. near: for each side { free, other, high } (Fabric.near).
 // Drawn round its own middle, which is given back by whoever keeps the record.
-export function raise(b, f, h, near) {
+// high: told where the upper windows over the door are, if somebody wants to look out of one: (x, y of that floor, z).
+export function raise(b, f, h, near, high) {
   const q = i => hash(floor(h.look * 1e6), i, 963),
     o = h.out.map(p => [p[0] - h.mid[0], p[1] - h.mid[1]]),
     n = o.length,
@@ -728,6 +729,11 @@ export function raise(b, f, h, near) {
       const tight = air < 2.2; // a passage: light, but nobody looking in
       for (const { u, v, w, t, sill: up } of windows(h, i, l, L, tight, d)) {
         const sill = y + up;
+        const nailedUp = q(800 + v + 7 * i + 31 * l) < 0.3 * worn;
+        if (l === 1 && i === h.front && h.state !== 'empty' && !nailedUp) {
+          const m = mix(p, e, u / L);
+          high?.(m[0], y, m[1]);
+        }
         const lit = h.state === 'stands' && q(400 + v + 7 * i + 31 * l) < 0.75;
         beam(f, p, e, s, u - w / 2 - 0.09, u + w / 2 + 0.09, sill - 0.1, sill + t + 0.1, T + 0.02, q(40));
         patch(f, p, e, s, u - w / 2, u + w / 2, sill, sill + t, T + 0.035, {
@@ -748,7 +754,7 @@ export function raise(b, f, h, near) {
             { mat: WOOD, seed: q(42) },
             0.05,
           );
-        else if (q(800 + v + 7 * i + 31 * l) < 0.3 * worn)
+        else if (nailedUp)
           for (let k = 0; k < 3; k++) nailed(f, p, e, s, u, sill + (t * (k + 0.5)) / 3, w + 0.25 + 0.2 * q(801 + v + k), t / 3.4, 0.24 * (q(810 + v + k) - 0.5), 0.1 + 0.008 * k, q(820 + v + k)); // prettier-ignore
         else if (!tight && q(500 + v + 7 * i + 31 * l) < 0.6)
           for (const z of [-1, 1]) {

@@ -6,6 +6,7 @@ import { Street, BEGIN, DAWN, SHUT, PENCE } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
 import { Look } from './look.js';
+import { Slops } from './slops.js';
 
 const TAU = Math.PI * 2,
   FIRST = 3000, // their ids in the city begin here, far from its thousand
@@ -27,6 +28,7 @@ export class StreetLife {
     this.members = [];
     this.walk = [];
     this.look = new Look(city, this);
+    this.slops = new Slops(city, this);
   }
   // Is somebody of the city's thousand one of those who live here? Then they are somebody now, and no longer a number.
   mine(m) {
@@ -103,7 +105,7 @@ export class StreetLife {
     const l = this.#built();
     return this.city.doors
       .filter(d => d.street === this.r && d.a > this.span[0] && d.a < this.span[1])
-      .map(({ i, r, a, via, by }) => ({ i, r, a, via, by, fx: l.get(i)?.fx, fz: l.get(i)?.fz }));
+      .map(({ i, r, a, via, by, high }) => ({ i, r, a, via, by, fx: l.get(i)?.fx, fz: l.get(i)?.fz, up: l.has(i) ? l.get(i).floors > 1 : !!high })); // prettier-ignore
   }
   // The city says that houses have come or gone.
   moved() {
@@ -222,9 +224,11 @@ export class StreetLife {
       ? inward
       : how === 'in'
         ? inward + Math.PI
-        : how === 'along'
-          ? out(a) + Math.PI / 2
-          : k * TAU;
+        : how === 'out'
+          ? this.slops.out(r, a)
+          : how === 'along'
+            ? out(a) + Math.PI / 2
+            : k * TAU;
   }
   // Where somebody is now: on the stretch of the day that rules.js laid out for them.
   where(m, o) {
@@ -274,6 +278,13 @@ export class StreetLife {
     o.z = C.z + Math.sin(a) * r;
     o.y = city.up(o.x, o.z);
     o.yaw = yaw;
+    if (!go && more?.toss === 'window') {
+      // up there, behind the sill; a house that is not drawn yet shows nobody
+      const w = this.slops.window(p);
+      if (w) Object.assign(o, w);
+    }
+    o.exact = false;
+    o.time = !go && more?.toss ? (u - t1) * city.secs : undefined; // so that the arm and what flies keep together
     o.go = go;
     o.act = go ? null : act;
     o.gear = { spear: GEAR.spear, tool: GEAR.tool }[more?.gear] ?? GEAR.none;
@@ -288,9 +299,9 @@ export class StreetLife {
     else if (o.load) o.act = 'sack';
     else if (street.s.trays[m.id]) o.act = 'tray';
     else if (more?.light) o.act = 'lantern';
-    else if (go && more?.barrow) o.act = 'barrow';
+    else if (go && (more?.barrow || more?.night)) o.act = 'barrow';
     else if (go && more?.bucket) o.act = 'bucket';
-    o.hid = (!go && !!more?.in) || p.held > 0;
+    o.hid = (!go && !!more?.in) || p.held > 0 || (!go && more?.toss === 'window' && !this.slops.window(p));
     o.more = more;
     return o;
   }
@@ -370,6 +381,7 @@ export class StreetLife {
     });
     l.length = this.members.length;
     this.aside(l);
+    this.slops.duck(l);
     for (const e of l) if (!e.o.hid) f(e.m, e.o);
   }
   // Called once a frame, after the city has placed everybody.
@@ -387,6 +399,7 @@ export class StreetLife {
     if (you)
       l.push({ o: { x: st.x, y: st.y, z: st.z, yaw: this.city.g.one.yaw, go: 1 }, load: you.what, tall: 1 });
     this.look.show(l, near, this.u, dt);
+    this.slops.show(near < 190, dt);
   }
   // Stalls can be bumped into.
   around(x, z, r) {
@@ -396,6 +409,7 @@ export class StreetLife {
   }
   says(p, n) {
     if (!this.street) return null;
+    if (n === 0 && this.slops.reeks) return ['You were standing under a window, weren’t you.', 'Not so close, please. Not today.', 'They shout first. That is the whole trick. They shout, and you move.'][p.street % 3]; // prettier-ignore
     const h = this.street.of(this.street.s.people[p.street] ?? {});
     return this.said.line(p.street, n, {
       u: this.u,

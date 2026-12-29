@@ -153,7 +153,7 @@ class Lodge extends Places {
     return turned(this.at, this.at.hand * x, z);
   }
   // For places.js, whose spots are a place's own: here they become places in the world.
-  polar(p, x, z) {
+  on(p, x, z) {
     return this.world(p, x, z);
   }
   get dead() {
@@ -329,7 +329,7 @@ class Lodge extends Places {
     }
     const q = this.spot({ i, p: this.person(i) }, k, h, day);
     if (!q) return null;
-    return { ...q, x: q.r, z: q.a, key: `${q.r} ${q.a}`, place: q.via ? q.place : null };
+    return { ...q, key: `${q.x} ${q.z}`, place: q.via ? q.place : null };
   }
   // The way from where somebody is to where they are going: out by one door and in by the other.
   #way(from, to) {

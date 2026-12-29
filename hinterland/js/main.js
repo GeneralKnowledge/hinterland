@@ -23,6 +23,8 @@ import { Ledger } from 'base/ledger.js';
 import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
+import { cities } from './cities.js';
+import { paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
 import { ground as cover } from './shade.js';

@@ -13,7 +13,7 @@ import { ERG } from '../lands.js';
 import { BOUTS } from '../arena.js';
 import { Friends } from '../friends.js';
 import { PRESETS } from 'base/quality.js';
-import { VERSION, STEPS, sound as sane } from './state.js';
+import { VERSION, sound as sane } from './state.js';
 
 export function menu(g) {
   const { stage, st, sound, weather, skies, air, look, old, quality, fight, places } = g,
@@ -107,7 +107,7 @@ export function menu(g) {
   const shell = new Shell({
     id: 'hinterland-1',
     version: VERSION,
-    steps: STEPS,
+    since: VERSION,
     sound: sane,
     title: 'Hinterland',
     line: 'Every road you have not taken starts here. This is 0.1 alpha, a first test.',

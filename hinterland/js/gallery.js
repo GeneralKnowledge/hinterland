@@ -1,11 +1,11 @@
 // What the drawings of the people here look like. Nothing is made up for them: whoever is drawn is stood or sat somewhere as they are, at their work, and seen through
-// base/drawn.js (base/studio.js does it, between two pictures of the game); churches, bridges, beasts and views were taken in the land itself beforehand, by
+// base/drawn.js (base/studio.js does it, between two pictures of the game), and so is a beast; churches, bridges and views were taken in the land itself beforehand, by
 // tools/drawings.mjs, and lie in drawings/. Who draws has a hand of their own, so the same bridge hangs in ten houses and no two of them are alike.
 //   gallery.sheet(o, key)     the drawing on paper: a canvas, a promise of one, or null where there is nothing better than base/sitters.js; key: who drew it
-//   gallery.lines(o, key)     of a place, a beast or a map: roughly the same in lines, at once, until the sheet has come; otherwise null
+//   gallery.lines(o, key)     of a place or a map: roughly the same in lines, at once, until the sheet has come; otherwise null
 //   gallery.wants(l)          has made ready, one by one, what hangs in a house near by; update() hangs it up once somebody has the door open
 //   what is painted in oil or woven (o.kind 'state', 'woven') comes in colours, larger, and covers what it is laid over
-// o: as artists.js keeps it: { kind, k, f, b: the body of whoever it is of, room, view: one of drawings/, m: a map (papermaps.js) }
+// o: as artists.js keeps it: { kind, k, f, b: the body of whoever it is of, room, view: one of views.js, m: a map (papermaps.js) }
 import { Studio } from 'base/studio.js';
 import { Drawn, WAYS } from 'base/drawn.js';
 import * as THREE from 'base/vendor/three.module.min.js';
@@ -16,8 +16,18 @@ import { unpack, ink } from 'base/pen.js';
 import { hash } from 'base/random.js';
 import { paper } from 'base/scrawl.js';
 import { VIEWS, BEASTS } from './views.js';
+import { COATS as YARD } from 'base/farmyard.js';
+import { COATS as DEER } from 'base/beasts.js';
+import { COATS as WILD } from 'base/wild.js';
+import { COATS as ROVERS } from 'base/rovers.js';
+import { COATS as SMALL } from 'base/small.js';
+import { COATS as DRINKERS } from 'base/drinkers.js';
+import { COATS as IBEX } from 'base/ibex.js';
+import { COATS as MARMOTS } from 'base/marmots.js';
 
 const { floor, max, min } = Math,
+  COATS = { ...MARMOTS, ...IBEX, ...DRINKERS, ...SMALL, ...ROVERS, ...WILD, ...DEER, ...YARD },
+  LONG = 200, // times one asks for a beast before one gives up
   KEPT = 14, // sheets
   WIDE = 512, // points across, on a wall
   GREAT = 820, // of a painting as tall as whoever is on it
@@ -53,11 +63,11 @@ export class Gallery {
   // Places and beasts one may have a picture of who lives at x, z: [{ view, kind, far: 0 to 1, says }]
   known(x, z) {
     const v = this.look(),
-      l = [];
+      l = Object.entries(BEASTS).map(([view, { says }]) => ({ view, kind: 'beast', far: 0, says }));
     for (const k in v ?? {}) {
-      const V = VIEWS[k],
-        far = V && Math.hypot(v[k].at[0] - x, v[k].at[1] - z) / V.near;
-      if (V ? far < 1 : BEASTS[k]) l.push({ view: k, kind: V?.kind ?? 'beast', far: V ? far : 0, says: (V ?? BEASTS[k]).says }); // prettier-ignore
+      const { near, kind, says } = VIEWS[k],
+        far = Math.hypot(v[k].at[0] - x, v[k].at[1] - z) / near;
+      if (far < 1) l.push({ view: k, kind, far, says });
     }
     return l;
   }
@@ -93,8 +103,8 @@ export class Gallery {
     return p && this.pen.paint(p, { wide, k: 1 + (num(key) % 89), old: 0.2 + 0.6 * age });
   }
   async #woven(o, wide) {
-    const l = await Promise.all((o.beasts ?? []).filter(b => this.look()?.[b]).map(b => this.#plates(b)));
-    return weave({ k: o.k, a: 0.78, wide, beasts: l, sand: o.sand });
+    const l = await Promise.all((o.beasts ?? []).map((b, i) => this.#beast(b, o.k + i, 640, true)));
+    return weave({ k: o.k, a: 0.78, wide, beasts: l.filter(Boolean), sand: o.sand });
   }
   sheet(o, key) {
     const id = this.#id(o, key),
@@ -109,11 +119,27 @@ export class Gallery {
     const p = this.#plate(o, 820);
     return p && this.#keep(this.sheets, id, this.pen.sheet(p, { wide: 1000, hand: handOf(key) }), KEPT);
   }
-  // Out of drawings/: the four parts of the picture are put together again, bottom row first. Beasts face either way.
-  async #fetched(o, key, how = { wide: 1000, hand: handOf(key) }) {
-    return this.#tools.pen.sheet(await this.#plates(o.view, this.turned(o)), how);
+  // One beast, as it stands there just now: another k, another beast. Its skin may still have to be made, a little at a time.
+  async #beast(name, k, wide, bare = false) {
+    const { of = name, do: does, side, size } = BEASTS[name],
+      coats = COATS[of.split('+')[0]];
+    for (let i = 0; i < LONG; i++) {
+      if (this.g.stage?.renderer && !this.g.stage.deep) {
+        const p = this.#tools.studio.beast({ k, of, does, side, size, wide, bare, coats });
+        this.pen.close();
+        if (p) return p;
+      }
+      await new Promise(r => setTimeout(r, 40));
+    }
+    return null;
   }
-  async #plates(name, turned) {
+  // Out of drawings/: the four parts of the picture are put together again, bottom row first.
+  async #fetched(o, key, how = { wide: 1000, hand: handOf(key) }) {
+    const p = await (BEASTS[o.view] ? this.#beast(o.view, o.k, min(820, how.wide * 1.2)) : this.#plates(o.view)); // prettier-ignore
+    if (!p) throw new Error('nobody came'); // asked for again another time
+    return this.#tools.pen.sheet(p, how);
+  }
+  async #plates(name) {
     const im = new Image();
     im.src = new URL('../drawings/', import.meta.url) + name + '.webp';
     await im.decode();
@@ -125,19 +151,17 @@ export class Gallery {
     const { data } = q.getImageData(0, 0, im.width, im.height);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const i = 4 * ((h - 1 - y) * w + (turned ? w - 1 - x : x));
+        const i = 4 * ((h - 1 - y) * w + x);
         for (let n = 0; n < 4; n++) px[i + n] = data[4 * ((y + (n >> 1) * h) * 2 * w + x + (n & 1) * w)];
       }
     return { px, wide: w, high: h };
   }
-  turned = o => o.view in BEASTS && hash(o.k, 3, 3022) < 0.5;
   // The same view on a wall: whoever is quick leaves lines out, whoever is heavy leans on them.
   #viewed(o, key) {
     const v = this.look()?.[o.view];
     if (!v) return null;
     const { press, shake, hatch } = handOf(key),
       d = unpack(v.d),
-      turned = this.turned(o),
       out = 0.3 - 0.25 * min(1, hatch);
     return {
       ...d,
@@ -145,7 +169,7 @@ export class Gallery {
         .filter((_, i) => i < 12 || hash(i, o.k, 3023) > out)
         .map(({ p, w }, i) => {
           const [dx, dy] = [1, 2].map(n => 0.004 * shake * (hash(i, o.k + n, 3024) - 0.5));
-          return { p: p.map((q, j) => (j % 2 ? q + dy : (turned ? 1 - q : q) + dx)), w: w * press };
+          return { p: p.map((q, j) => (j % 2 ? q + dy : q + dx)), w: w * press };
         }),
     };
   }
@@ -174,7 +198,7 @@ export class Gallery {
       c = this.#small(e);
     if (!c) return;
     this.#keep(this.small, id, c.then ? null : c, HUNG);
-    c.then?.(v => this.small.set(id, v)).catch(() => {});
+    c.then?.(v => this.small.set(id, v)).catch(() => this.small.delete(id));
   }
   #small({ o, key, mine }) {
     const plain = d => {

@@ -6,11 +6,14 @@
 //   s.take({ …, face: { k, age, she } })                     the first of them with the small things of a face: see likeness.js
 //   s.take({ kind: 'state', k, who: [body, …], room })      in state, for a painting: see stateroom.js; the plate has colours, for Drawn.paint()
 //   s.take({ kind: 'home', k, who: [body, …], does, room })   at home, at some work: the first of them is who it is of. does: knit, sew, whittle, mend, drink, sup, spin, sitting-idle and so on, as uses.js has it; room: { seed, means, trade, faith, sand, kids … } as household.js knows a home
+//   s.beast({ k, of, does, side, size, wide })       an animal of bodies.js by itself: of: its kind, '+1' behind it for the second form (a stag); does: stand, looks, grazes, lies, walk or trot;
+//                                             side: seen from, 270 its left; size: metres across the picture; bare: no grass; coats: as bodies.js has them, for a kind that nobody in the game
+//                                             has made yet. false while its skin is still being made: ask again a moment later
 // body: what People.look() gives. The same k is the same picture; another k another chair, another window, another moment of the same work.
 import * as THREE from './vendor/three.module.min.js';
 import { Crowd } from './crowd.js';
 import { Mason } from './blocks.js';
-import { DAUB } from './homes.js';
+import { DAUB, BURNT } from './homes.js';
 import { shell } from './within.js';
 import { arrange, furnish, washed } from './household.js';
 import { rough } from './handmade.js';
@@ -19,9 +22,10 @@ import { chair, stool, settle } from './furniture.js';
 import * as M from './homely.js';
 import { stateroom } from './stateroom.js';
 import { Likeness, headOf, upright } from './likeness.js';
+import { Bodies, KINDS } from './bodies.js';
 import { hash } from './random.js';
 
-const { sin, cos, atan2, hypot, PI, floor } = Math,
+const { sin, cos, tan, atan2, hypot, min, PI, floor } = Math,
   FEW = 4;
 export class Studio {
   constructor(stage, homes, pen) {
@@ -114,6 +118,105 @@ export class Studio {
       stage.U.uTime.value = was.time;
       stage.U.uNight.value = was.night;
       cam.updateProjectionMatrix();
+    }
+    return plate;
+  }
+  beast({
+    k = 1,
+    of = 'horse',
+    does = 'stand',
+    side = 280,
+    size = 4,
+    wide = 760,
+    a = 0.66,
+    coats,
+    bare = false,
+  }) {
+    const { stage } = this,
+      [kind, head = 0] = of.split('+');
+    if (stage.deep) return null;
+    this.#ready();
+    const all = stage.herds?.find(B => B.coats[kind]) ?? (coats && new Bodies(stage, this.homes.U, { [kind]: coats }, { many: 1, h: () => 0 })); // prettier-ignore
+    if (!all) return null;
+    const q = n => hash(floor(k) % 999983, n, 3012),
+      S = new Mason(),
+      { eye, cam, carried } = stage,
+      { tall } = KINDS[kind],
+      was = { eye: { ...eye }, fov: cam.fov, wide: stage.wide, time: stage.U.uTime.value, night: stage.U.uNight.value }, // prettier-ignore
+      O = was.eye,
+      goes = { walk: 0.9, trot: 3 }[does] ?? 0,
+      v = goes * Math.sqrt(tall),
+      way = q(1) < 0.5 ? 1 : -1, // which way it stands
+      from = (way * (side + 16 * (q(2) - 0.5)) * PI) / 180,
+      b = { kind, head: +head, x: O.x, y: O.y, z: O.z, yaw: 0, v, step: 6 * q(3), low: +(does === 'grazes'), look: does === 'looks' ? (0.55 + 0.4 * q(4)) * way : 0, size: 0.95 + 0.1 * q(5), seed: q(6), coat: floor(q(7) * all.coats[kind].length), bank: 0, lie: +(does === 'lies'), tip: 0, hop: 0, tail: 0.1 + 0.3 * q(8) }, // prettier-ignore
+      tilt = 0.06 + 0.08 * q(9),
+      fov = 20,
+      far = size / 2 / tan((fov * PI) / 360) / min(1 / a, cam.aspect);
+    let plate = null,
+      mesh = null;
+    // some grass, and a line or two for the ground
+    const lies = (x, z, L, r) => S.block(x * tall, 0.001 * tall, z * tall, 0.012 * tall, 0.004 * tall, L * tall, { mat: BURNT, yaw: r }); // prettier-ignore
+    for (let i = 0; i < (bare ? 0 : 9); i++) lies(way * (1.1 * q(20 + i) - 0.5), 2.3 * (q(30 + i) - 0.5), 0.15 + 0.7 * q(40 + i) * q(50 + i), 0.24 * (q(60 + i) - 0.5)); // prettier-ignore
+    for (let i = 0; i < (bare ? 0 : 5); i++)
+      for (let n = 0; n < 6; n++) {
+        const u = j => q(100 + 40 * i + 5 * n + j);
+        S.block(way * tall * (1.3 * q(70 + i) - 0.4 + 0.1 * u(0)), 0, tall * (2.6 * (q(80 + i) - 0.5) + 0.12 * u(1)), 0.006 * tall, tall * (0.05 + 0.09 * u(2)), 0.01 * tall, { mat: BURNT, pitch: 0.9 * (u(3) - 0.5), tx: 0.3 }); // prettier-ignore
+      }
+    try {
+      stage.carried = [];
+      stage.scene.add(this.group);
+      if (!bare) this.group.add((mesh = new THREE.Mesh(S.geometry(), this.homes.deep)));
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+      const look = () => {
+        const fz = b.z - tall * 0.12;
+        Object.assign(eye, { x: b.x - sin(from) * far * cos(tilt), y: b.y + (0.8 + 0.12 * (does !== 'grazes' && does !== 'lies')) * tall + sin(tilt) * far, z: fz - cos(from) * far * cos(tilt), yaw: from + PI, pitch: -tilt, roll: 0.03 * (q(10) - 0.5) }); // prettier-ignore
+      };
+      const done = all.sits(
+        b,
+        meshes => {
+          const at = (x, y, z) => [b.x + x, b.y + y, b.z + z];
+          // out of doors, on a bright day without sun
+          stage.enter({ objects: [this.group], ambient: [0.04, 0.04, 0.04], fog: [0, 0, 0], thick: 0, lamps: [{ at: at(-2.5 * way * tall, 4 * tall, -3 * tall), c: [1, 1, 1], r: 3 * tall }] }); // prettier-ignore
+          const from = meshes.map(m => m.parent);
+          this.group.add(...meshes);
+          mesh?.position.set(b.x - eye.x, b.y - eye.y, b.z - eye.z);
+          this.pen.open();
+          stage.draw(0);
+          plate = this.pen.take({ wide, a, far: far + size * 0.75, close: 1.1 });
+          meshes.forEach((m, i) => from[i].add(m));
+        },
+        () => {
+          stage.U.uTime.value += 1 / 30;
+          b.z -= v / 30;
+          b.step += (v < 3 ? v * 4.2 : 11 + v * 0.4) / 30;
+          look();
+        },
+        goes ? 40 + floor(30 * q(11)) : 12,
+      );
+      if (!done) return false;
+    } finally {
+      if (mesh) {
+        this.group.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      stage.enter(null);
+      this.group.removeFromParent();
+      stage.carried = carried;
+      Object.assign(eye, was.eye);
+      cam.fov = was.fov;
+      stage.wide = was.wide;
+      stage.U.uTime.value = was.time;
+      stage.U.uNight.value = was.night;
+      cam.updateProjectionMatrix();
+    }
+    // a brown coat is not drawn brown: its light parts are paper, and what is darker than they are is drawn as it is
+    if (plate) {
+      const { px } = plate,
+        l = [];
+      for (let i = 0; i < px.length; i += 28) if (px[i + 2] < 236) l.push(px[i]);
+      const top = Math.max(40, l.sort((a, b) => a - b)[floor(0.82 * l.length)] ?? 255);
+      for (let i = 0; i < px.length; i += 4) px[i] = 255 * min(1, (px[i] / top) ** 1.6);
     }
     return plate;
   }

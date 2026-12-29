@@ -108,3 +108,13 @@ test('the same things seen or unseen, once or every day, leave something else', 
   assert.deepEqual(m({ seen: 0, well: -0.9 }), [], 'nobody saw it');
   assert.deepEqual(m({ good: 0.4 }), [], 'an ordinary good supper is soon forgotten');
 });
+test('grief eases over the seasons, less for the nearest and least for what was torn away', () => {
+  const at = (more, day) => marks({ id: 1, moments: [{ id: 'l', day: 0, thing: 'p7', did: 'wept', ...more }] }, day, { least: 0 })[0]?.strength ?? 0; // prettier-ignore
+  assert.ok(
+    at({ loss: 0.95 }, 192) < 0.55 * at({ loss: 0.95 }, 3),
+    'two years on it no longer fills every day',
+  );
+  assert.ok(at({ loss: 0.95 }, 960) > 0.22, 'and ten years on it is still there');
+  assert.ok(at({ loss: 0.5 }, 192) < 0.1);
+  assert.ok(at({ loss: 0.95, danger: 0.9 }, 192) > at({ loss: 0.95 }, 192) + 0.2);
+});

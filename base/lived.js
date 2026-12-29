@@ -47,16 +47,22 @@ const known = did => DID[did] ?? DID.watched;
 
 // ---------------------------------------------------------------- one person
 const YEAR = 96;
+// The dead are missed less sharply after a season or two, or nobody could go on. Not so where it was torn from them: that stays as it was for much longer.
+const eased = ({ loss = 0, danger = 0, hurt = 0, day }, now, broods) => {
+  const torn = min(1, 0.25 + 0.3 * loss ** 2 + 0.5 * max(danger, hurt));
+  return loss * (torn + (1 - torn) * 2 ** (-max(0, now - day) / (25 + 60 * broods)));
+};
 // How much a moment weighs on somebody on day `now`. Being alone with it makes it more. A small thing is gone in weeks, a great one never quite.
 function moment(m, now, broods) {
   const { hurt = 0, loss = 0, common = 0, good = 0, wrong = 0, seen = 0, well = 0 } = m,
     // what everybody around saw is talked out among them; what it took from somebody is still theirs
     [danger, relief, wonder] = [m.danger, m.relief, m.wonder].map(v => (v ?? 0) * (1 - 0.7 * common)),
-    force = clamp(or([0.75 * danger ** 1.5, 0.7 * hurt, 0.95 * loss, 0.8 * wonder ** 1.5, 0.45 * relief * danger, 0.6 * good ** 1.5, 0.85 * wrong, 0.75 * seen * abs(well)]) * (m.alone ? 1.2 : 1)),
+    whole = l => clamp(or([0.75 * danger ** 1.5, 0.7 * hurt, 0.95 * l, 0.8 * wonder ** 1.5, 0.45 * relief * danger, 0.6 * good ** 1.5, 0.85 * wrong, 0.75 * seen * abs(well)]) * (m.alone ? 1.2 : 1)),
+    force = whole(loss),
     age = max(0, now - m.day),
     stays = force ** 2 * (0.35 + 0.6 * broods),
     half = 6 + 2.2 * YEAR * force ** 2 * (0.5 + broods);
-  return force * (stays + (1 - stays) * 2 ** (-age / half));
+  return whole(eased(m, now, broods)) * (stays + (1 - stays) * 2 ** (-age / half));
 } // prettier-ignore
 // What everybody has all the time is not noticed; what is there day after day, and only that, gets into the head.
 function spell(s, now, broods) {
@@ -111,7 +117,8 @@ export function marks(life, now, { least = 0.22 } = {}) {
     if (f < 0.02) continue;
     for (const thing of [m.thing].flat()) {
       const o = to(thing),
-        { danger = 0, hurt = 0, loss = 0, relief = 0, wonder = 0, good = 0, wrong = 0, seen = 0, well = 0 } = m;
+        loss = eased(m, now, broods),
+        { danger = 0, hurt = 0, relief = 0, wonder = 0, good = 0, wrong = 0, seen = 0, well = 0 } = m;
       o.f.push([f, m.id]);
       // it could have, and did not: that is what makes somebody go back to it
       o.pull.push(f * clamp(wonder + good + relief * (0.4 + 0.6 * bold) * (danger > 0.3 ? 1.1 : 0.7) - 0.7 * hurt - 0.5 * loss));

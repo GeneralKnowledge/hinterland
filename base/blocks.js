@@ -557,6 +557,28 @@ export class Mason {
     this.#thin(box, from);
     return this;
   }
+  // Everything drawn so far, the other way round: what was on +x is on -x. For a house whose plan is somebody else's, seen in a mirror.
+  mirror() {
+    const { p, n, f, m } = this,
+      swap = (l, k, i) => {
+        for (let q = 0; q < k; q++) [l[(i + 1) * k + q], l[(i + 2) * k + q]] = [l[(i + 2) * k + q], l[(i + 1) * k + q]]; // prettier-ignore
+      };
+    for (let i = 0; i < p.length; i += 3) {
+      p[i] = -p[i];
+      n[i] = -n[i];
+    }
+    for (let i = 0; i < p.length / 3; i += 3) {
+      swap(p, 3, i);
+      swap(n, 3, i);
+      swap(f, 4, i);
+      swap(m, 4, i);
+    }
+    for (const o of [...this.solids, ...this.covers]) {
+      for (const q of o.planes) q[0] = -q[0];
+      [o.lo[0], o.hi[0]] = [-o.hi[0], -o.lo[0]];
+    }
+    return this;
+  }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).
   skin(g) {
     const { position: p, normal: n, aFace: f, aMat: m } = g.attributes;

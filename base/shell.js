@@ -63,7 +63,7 @@ export class Shell {
 <p id="report"></p></section>`,
     );
     $('title').querySelector('h1').textContent = title;
-    $('still')?.querySelector('h1')?.remove(); // the title says it from here on
+    for (const e of $('still')?.querySelectorAll('h1,p') ?? []) e.remove(); // the title says it from here on
     if ($('still')) $('fade').style.opacity = 0;
     $('title').querySelector('p').textContent = line;
     if (test) {

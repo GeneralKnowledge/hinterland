@@ -30,6 +30,18 @@ const FELL = {
   LOAD = { grain: 'Grain', wood: 'Firewood', yarn: 'Yarn', leather: 'Hides', clay: 'Clay', tallow: 'Tallow', staves: 'Staves' },
   CALL = { landlord: 'who has houses to let', reckoner: 'the reckoner', baker: 'the baker', guard: 'of the guard', porter: 'a porter', hawker: 'who sells bread in the street', labourer: 'who works by the day', raker: 'the raker', spinner: 'who spins', weaver: 'the weaver', cobbler: 'the cobbler', potter: 'the potter', chandler: 'the candle maker', cooper: 'the cooper' }; // prettier-ignore
 
+// What one takes in one's hand there, and what one learns first.
+const HOLD = { weaver: 'a shuttle', cobbler: 'an awl', potter: 'wet clay', chandler: 'a wick', cooper: 'a drawknife', baker: 'a peel', reckoner: 'a pen' }, // prettier-ignore
+  LEARN = {
+    weaver: 'You find the one wrong thread, and then you take out everything that came after it.',
+    cobbler: 'A left one and a right one. It sounds easy until you have made two left ones.',
+    potter: 'If there is air in the clay it bursts, and takes the one beside it along.',
+    chandler: 'You dip it, you wait, you dip it. I dream of it. Everything smells of sheep.',
+    cooper: 'It holds water or it does not. There is no saying that it nearly does.',
+    baker: 'I get up when the watch goes by for the second time. They laugh at me. I laugh when it rains.',
+    reckoner: 'I write down what others owe. It is odd how friendly they are to me since.',
+  };
+
 export class Said {
   constructor(street) {
     this.street = street;
@@ -70,13 +82,14 @@ export class Said {
         `I know the trade now. ${Math.floor(p.learns.saves ?? 0)} pence put by, and I am waiting for a door.`,
       );
       if (!street.empty().length) l.push('There is not one house empty on this street. Somebody would have to move, or worse.'); // prettier-ignore
-      l.push(f < -0.1 ? `The day I have my own door I will never say ${m.name}’s name again.` : `${m.name} pays me now. It is odd, to be paid by the one who taught you to hold a needle.`); // prettier-ignore
+      l.push(f < -0.1 ? `The day I have my own door I will never say ${m.name}’s name again.` : `${m.name} pays me now. It is odd, to be paid by the one who taught you to hold ${HOLD[h.trade] ?? 'your tongue'}.`); // prettier-ignore
       return l;
     }
     if (hit && street.s.d - hit.day < 12) l.push('It is nothing. I walked into the door.', `I spoiled one. Only one. ${m.name} does not count like that.`); // prettier-ignore
     if (f < -0.25) l.push('Do not tell anybody that I asked, but how far is it to the next city?');
     else if (f > 0.2) l.push(`${m.name} showed me again, and did not even sigh.`);
     l.push(n < 0.25 ? 'I sweep. I carry. I watch. Mostly I sweep.' : n < 0.6 ? 'Last year I was not allowed to touch it. Now I am not allowed to stop.' : 'That one there is mine. Nobody can tell. I can tell.'); // prettier-ignore
+    if (LEARN[h.trade]) l.push(LEARN[h.trade]);
     if (home)
       l.push(home.home === null ? 'My people have no door any more. I give them my crust when nobody looks.' : `My people live just over there. I see ${street.head(home).name} go by. We nod.`); // prettier-ignore
     else if (p.learns.place) l.push(`I am from ${p.learns.place}. I walked here by myself.`);

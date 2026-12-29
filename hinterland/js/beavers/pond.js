@@ -108,11 +108,25 @@ export const drowned = (x, z) =>
   near(x, z) &&
   find() &&
   (when(x, z) < DAM.full + 0.2 || (abs(across(x, z)[0]) < 8 && top(...across(x, z)) !== null));
+// Where the land beside the pond lies hardly higher than the water it soaks full: hummocks, with shallows and reeds between them, as in the fens (weald/js/land.js).
+const SOFT = 0.5, // so much higher than the water, at the most
+  soft = () => smooth(0.25, 0.6, now.built);
+export function marshy(x, z) {
+  if (busy || !near(x, z) || now.built < 0.25 || !find()) return 0;
+  const [s] = across(x, z),
+    w = s < -2 ? when(x, z) - now.level : 9;
+  return w > SOFT
+    ? 0
+    : soft() *
+        smooth(-2, -6, s) *
+        smooth(SOFT, 0.24, w + 0.12 * noise(x / 6, z / 6, 2951)) *
+        smooth(-0.42, -0.18, bed[cell(x, z)] - now.level);
+}
 // How high the pond stands there, or null where it is not.
 export function held(x, z) {
   if (busy || !near(x, z) || now.built < 0.02 || !find()) return null;
   const [s] = across(x, z);
-  return s < 0.6 && when(x, z) < now.level ? now.level : null;
+  return s < 0.6 && when(x, z) < now.level + (s < -3 ? soft() * SOFT : 0) ? now.level : null;
 }
 // How deep it is; below nothing on the shore. Quick, for those who swim there all day.
 export function deep(x, z) {
@@ -177,9 +191,20 @@ export function dammed(o, x, z, h) {
       o.hue *= smooth(DAM.full + 0.25, DAM.full + RIM, max(h, w) + 0.2 * noise(x / 6, z / 6, 2936)) * 0.9;
   }
   if (now.built < 0.02) return h;
-  // the brook's stones stay where they are; what grew on the meadow has gone from where it is deep, and stands in the shallows as sedge does
+  // what grew on the meadow has gone from where it is deep, and stands in the shallows as sedge does
   if (s < 0.6 && w < now.level)
-    o.rock = min(o.rock, -0.06 * smooth(0.35, 0.7, now.level - h + 0.2 * noise(x / 1.7, z / 1.7, 2937)));
+    o.rock = min(o.rock, -0.7 * smooth(0.45, 0.8, now.level - h + 0.2 * noise(x / 1.7, z / 1.7, 2937)));
+  const k = marshy(x, z);
+  if (k > 0) {
+    h = lerp(
+      h,
+      now.level + 0.01 + 0.27 * noise(x / 7.5, z / 7.5, 2952) + 0.15 * noise(x / 2.9, z / 2.9, 2953),
+      0.85 * k,
+    );
+    // as wet as reeds like it
+    o.rock = min(o.rock, -k * lerp(0.26, 0.09, smooth(-0.05, 0.22, h - now.level)));
+    if (o.hue > 0) o.hue *= 1 - 0.85 * k;
+  }
   if (s > -4.5 && s < 7) {
     const y = top(s, t);
     if (y !== null && y > h) {
@@ -248,20 +273,20 @@ export function shore(a, back = 0.5) {
 export const middle = () => on(-24, 0);
 
 // The outline of all that will be under water, for whoever draws it: [x, z, how far it goes in each direction].
-let rim = null;
-const edge = () => {
-  if (!rim) {
-    find();
-    rim = [];
-    for (let c = N; c < N * N - N; c++)
-      if (sill[c] < DAM.full && [c - 1, c + 1, c - N, c + N].some(d => !(sill[d] < DAM.full)))
-        rim.push([X0 + (c % N) * S, Z0 + floor(c / N) * S]);
-  }
-  return rim;
+let rim = null,
+  verge = null;
+const line = by => {
+  find();
+  const l = [];
+  for (let c = N; c < N * N - N; c++)
+    if (sill[c] < DAM.full + by && [c - 1, c + 1, c - N, c + N].some(d => !(sill[d] < DAM.full + by)))
+      l.push([X0 + (c % N) * S, Z0 + floor(c / N) * S]);
+  return l;
 };
+const edge = () => (rim ??= line(0));
 export function shores() {
   const [x, z] = middle(),
-    l = edge();
+    l = (verge ??= line(SOFT));
   return [x, z, a => {
     let far = 8;
     for (const p of l) {
@@ -294,4 +319,49 @@ export function snags(n = 10) {
     l.push({ x, y: ask.ground(x, z), z, k: hash(i, 3, 2948) });
   }
   return l;
+}
+
+// Where fish can live by now: [{ id, x, z, r, deep: how deep it is there }]. Shoals in the deep, small fry in the shallows.
+let holes = null;
+export function schools(x, z, r) {
+  if (now.built < 0.12 || hypot(x - DAM.x, z - DAM.z) > r + 100 || !find()) return [];
+  if (!holes) {
+    holes = [];
+    for (let i = 0; i < 2600 && holes.length < 13; i++) {
+      const p = on(-4 - 72 * hash(i, 1, 2954), -40 + 82 * hash(i, 2, 2954)),
+        c = cell(...p),
+        d = c < 0 || !(sill[c] < DAM.full) ? 0 : DAM.full - bed[c],
+        fry = holes.length % 3 === 2;
+      if (fry ? d < 0.52 || d > 0.75 : d < 0.95) continue;
+      if (
+        hypot(p[0] - lodge().x, p[1] - lodge().z) < 6 ||
+        holes.some(q => hypot(q.x - p[0], q.z - p[1]) < 11)
+      )
+        continue;
+      holes.push({ id: `beavers ${holes.length}`, x: p[0], z: p[1], r: fry ? 2.5 : 5, fry });
+    }
+  }
+  return holes
+    .map(p => ({ ...p, deep: deep(p.x, p.z) }))
+    .filter(p => p.deep > 0.34 && hypot(p.x - x, p.z - z) < r + p.r);
+}
+
+// The middle of the widest piece of marsh beside the full pond.
+let widest = null;
+export function swamp() {
+  if (widest || !find()) return widest ?? { x: DAM.x, z: DAM.z };
+  let best = -1;
+  for (let c = 0; c < N * N; c++) {
+    if (!(sill[c] < DAM.full + 0.35)) continue;
+    const i = c % N,
+      j = floor(c / N);
+    let n = 0;
+    for (let a = -6; a <= 6; a++)
+      for (let b = -6; b <= 6; b++) {
+        const q = (j + b) * N + i + a;
+        n += +(sill[q] > DAM.full - 0.2 && sill[q] < DAM.full + 0.35);
+      }
+    if (n > best) [best, widest] = [n, { x: X0 + i * S, z: Z0 + j * S }];
+  }
+  return widest;
 }

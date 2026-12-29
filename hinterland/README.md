@@ -82,6 +82,8 @@ is never on the map and nothing says where it is.
 - `js/beavers/` (`g.beavers`): the beavers' pond in the wood west of the lake. `pond.js`: a dam of sticks across the brook, and what is under water behind it on the land as it is
   (asked by `map.js`, so everybody who asks `water()` knows it); how high it is follows the day (`byDay`), or `g.beavers.built` for a film. `works.js`: how dam, lodge, stumps and
   felled trees look. `family.js`: six beavers from dusk to dawn, each choosing what to do next. `place.js`: all of it as one part of the game, `spots()` to look from, `drink()` for deer.
+  Where the land beside the full pond is nearly flat it turns to marsh (`marshy()`), so reeds, lilies, frogs and dragonflies come by the rules in `js/habitats.js`; `schools()` tells
+  `js/shoals.js` where fish live, `LIVE.beavers` there which kinds.
 - `js/vultures.js` (`g.vultures`): over the dry lands by day, and down one after another to what has died there; a dozen of them eat the meat off it (`meat`). `aged(id, rest, day)` says
   where an old gazelle has died in the night.
 - `js/lone.js` says where fishermen, hunters, charcoal burners and millers live, and clears the ground and treads the paths there. `js/loners.js` is who they are and

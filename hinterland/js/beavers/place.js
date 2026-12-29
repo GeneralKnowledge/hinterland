@@ -10,14 +10,29 @@ import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { START } from '../peoples.js';
 import { sample, water } from '../map.js';
-import { DAM, now, set, byDay, across, on, reach, deep, lodge, shore, middle, homely } from './pond.js';
+import {
+  DAM,
+  now,
+  set,
+  byDay,
+  across,
+  on,
+  reach,
+  deep,
+  lodge,
+  shore,
+  middle,
+  homely,
+  swamp,
+} from './pond.js';
 import { Works } from './works.js';
 import { Family } from './family.js';
 
 const { hypot, sin, cos, atan2, abs, max, min, floor, random } = Math,
   SEEN = 420, // from here on the dam is there
   LIVE = 170, // and from here on they move
-  STEP = 0.02; // how much more of the dam before the ground is made again
+  STEP = 0.02, // how much more of the dam before the ground is made again
+  LIFE = 0.12; // and before lilies, reeds and whoever sits in them look for their places again
 
 export class BeaverPlace {
   constructor(g) {
@@ -45,6 +60,11 @@ export class BeaverPlace {
     const k = this.own ?? byDay(this.g.date(), START);
     if (abs(k - now.built) < STEP && !(k === 1 && now.built < 1)) return;
     set(k);
+    if (abs(k - this.laid) > LIFE || (k === 1 && this.laid < 1)) {
+      this.laid = k;
+      const { things } = this.g.habitats ?? {};
+      things?.afresh(things.green);
+    }
     if (hypot(this.g.stage.eye.x - DAM.x, this.g.stage.eye.z - DAM.z) < 900) this.g.stage.clip.stale();
   }
   #begin() {
@@ -85,7 +105,12 @@ export class BeaverPlace {
             ? this.family.land.dam()
             : { x: o.x + sin(a) * (o.r + 0.1), z: o.z + cos(a) * (o.r + 0.1) };
         },
-        bank: () => some(open(0.05, 0.17, 4, 60), 200),
+        bank: () =>
+          some(() => {
+            const p = open(0.02, 0.4, 4, 60)(),
+              d = p ? now.level - sample(p.x, p.z) : 0;
+            return d > 0.03 && d < 0.15 ? p : null;
+          }, 300),
         pool: () => some(open(0.45, 9, 5, 55)),
         near: (x, z) => {
           for (let r = 2; r < 60; r += 2)
@@ -230,8 +255,10 @@ export class BeaverPlace {
       side = shore(atan2(sin(DAM.way + 1.5), cos(DAM.way + 1.5)), 1.5),
       w = this.works?.wood() ?? [],
       tree = w.find(q => !q.lies) ?? w[0],
-      d = this.drink();
+      d = this.drink(),
+      wet = swamp();
     return [
+      at('marsh', wet.x + 9, wet.z + 5, wet.x - 6, wet.z - 4, now.level + 0.2, 1.6),
       at('dam', ...on(15, 1), ...on(0, -1), now.level - 0.7, 0.9),
       at('crest', ...on(-1.5, reach()[1] - 3), ...on(-3, -8), now.level, 1.1),
       at('pond', far.x, far.z, ...on(-6, 0), now.level, 1.7),

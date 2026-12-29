@@ -4,8 +4,25 @@ import assert from 'node:assert/strict';
 import { wrong } from './hooks.mjs';
 const { rng } = await import('base/random.js');
 const { sample, water } = await import('hinterland/js/map.js');
-const { DAM, now, set, byDay, deep, held, across, on, reach, lodge, pools, shore, snags, drowned } =
-  await import('hinterland/js/beavers/pond.js');
+const {
+  DAM,
+  now,
+  set,
+  byDay,
+  deep,
+  held,
+  across,
+  on,
+  reach,
+  lodge,
+  pools,
+  shore,
+  snags,
+  drowned,
+  marshy,
+  schools,
+  swamp,
+} = await import('hinterland/js/beavers/pond.js');
 const { Family } = await import('hinterland/js/beavers/family.js');
 const { ask } = await import('hinterland/js/lone.js');
 
@@ -115,4 +132,29 @@ test('in one night every kind of work is done, and by day they are at home', () 
   assert.ok(b.do === 'flee' && b.under > 0.7);
   for (let i = 0; i < 4000; i++) f.update(0.1, 0, null);
   assert.equal(f.out.length, 0);
+});
+test('fish have deep water, and flat ground beside the pond turns to marsh', () => {
+  set(1);
+  const l = schools(DAM.x, DAM.z, 300);
+  assert.ok(l.length > 8 && l.some(p => p.fry), `${l.length} shoals`);
+  for (const p of l)
+    assert.ok(water(p.x, p.z) - sample(p.x, p.z) > 0.3, `${p.id}: ${water(p.x, p.z) - sample(p.x, p.z)}`);
+  const count = () => {
+    let soft = 0,
+      wet = 0;
+    for (let x = DAM.x - 140; x < DAM.x + 40; x += 1.5)
+      for (let z = DAM.z - 120; z < DAM.z + 120; z += 1.5)
+        if (marshy(x, z) > 0.5) {
+          soft += 2.25;
+          if (water(x, z) > sample(x, z)) wet += 2.25;
+        }
+    return [soft, wet];
+  };
+  const [soft, wet] = count();
+  assert.ok(soft > 900 && soft < 5000, `${soft} square metres of marsh`);
+  assert.ok(wet / soft > 0.2 && wet / soft < 0.8, `${wet / soft} of it under water`);
+  assert.ok(marshy(swamp().x, swamp().z) > 0.3);
+  set(0.2);
+  assert.equal(count()[0], 0);
+  assert.ok(schools(DAM.x, DAM.z, 300).length < l.length);
 });

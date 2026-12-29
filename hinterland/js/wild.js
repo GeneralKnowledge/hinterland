@@ -342,7 +342,11 @@ export class Wild {
         if (!o) return;
         const p = this.#person(b, m);
         p.born = -(m.age + (day - m.since) / YEAR);
-        const { wear: _w, build: _b, ...d } = guise(p.id, { sign: b.ways.sign, skins: 0.4 * (b.ways.skins ?? 0) });
+        const {
+          wear: _w,
+          build: _b,
+          ...d
+        } = guise(p.id, { sign: b.ways.sign, skins: 0.4 * (b.ways.skins ?? 0) });
         add(this.world, p, { gear: GEAR.none, ...d, ...o, fours: !!o.fours, doing: 'wild' });
       });
     }

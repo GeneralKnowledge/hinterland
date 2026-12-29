@@ -213,7 +213,15 @@ const flowers = {
   say: [
     [2, 'Where the woodcutters were, the light gets in.'],
     [9, 'Flowers come that had waited years for it, and whatever lives by flowers.'],
-    [27, (g, it) => { const n = it.nest && g.nests.on.get(it.nest.id)?.young.length; return n ? `On a stump, a pair of blackbirds with ${n === 3 ? 'three' : 'four'} mouths to fill.` : null; }],
+    [
+      27,
+      (g, it) => {
+        const n = it.nest && g.nests.on.get(it.nest.id)?.young.length;
+        return n
+          ? `On a stump, a pair of blackbirds with ${n === 3 ? 'three' : 'four'} mouths to fill.`
+          : null;
+      },
+    ],
   ],
   shots: [
     { secs: 10, wide: 46, eye: (it, f, u) => { const p = round(13 - 6 * u, 0, it.a, 0.7)(it, u); return spot(p.x, p.z, 0.7); }, look: it => spot(it.x, it.z, 0.3) },
@@ -386,7 +394,15 @@ const toadstools = {
     const l = it.one ? [] : g.under.near(it.x, it.z, 1.6).filter(o => o.name === 'agaric');
     if (l.length) it.one = l.reduce((a, o) => (o.s > a.s ? o : a));
   },
-  say: [[2, (g, it) => (it.one ? 'When the year grows old the wood sends these up in a night, always beside a birch, a fir or a pine.' : null)]],
+  say: [
+    [
+      2,
+      (g, it) =>
+        it.one
+          ? 'When the year grows old the wood sends these up in a night, always beside a birch, a fir or a pine.'
+          : null,
+    ],
+  ],
   shots: [
     { secs: 7, wide: 42, eye: (it, f, u) => { const p = round(5.5 - 2.6 * u, 0, it.a - 0.2, 0.3)(it, u); return spot(p.x, p.z, 0.85 - 0.45 * u); }, look: it => spot(it.x, it.z, 0.1) },
     { secs: 14, wide: 31, eye: (it, f, u) => { const p = round(1.65 - 0.4 * u, 0, it.a + 0.25, 0.75)(it, u); return spot(p.x, p.z, 0.2 - 0.04 * u); }, look: it => spot(it.x, it.z, 0.1) },
@@ -618,5 +634,18 @@ export const nature = {
   about: 'One flight through a year in the wild: who drinks, who hunts, and what holds them all together.',
   sky: 'clear',
   own: true,
-  flow: (g, w) => new Flow(g, w, [deer, stream, flowers, meadow, goats, desert, starlings, toadstools, bear, wolves, beavers]),
+  flow: (g, w) =>
+    new Flow(g, w, [
+      deer,
+      stream,
+      flowers,
+      meadow,
+      goats,
+      desert,
+      starlings,
+      toadstools,
+      bear,
+      wolves,
+      beavers,
+    ]),
 };

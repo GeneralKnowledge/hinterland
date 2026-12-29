@@ -116,7 +116,18 @@ export class Nests {
   #night(e, out) {
     const [, hen] = e.old,
       { n } = e;
-    Object.assign(hen, { at: 'rim', t: 1, x: n.x, y: n.y + HIGH - 0.055, z: n.z, low: 0.25, look: 1.6, fold: 1, flap: 0, v: 0 });
+    Object.assign(hen, {
+      at: 'rim',
+      t: 1,
+      x: n.x,
+      y: n.y + HIGH - 0.055,
+      z: n.z,
+      low: 0.25,
+      look: 1.6,
+      fold: 1,
+      flap: 0,
+      v: 0,
+    });
     out.push(hen);
   }
   #keep(e, dt, who, out) {
@@ -139,7 +150,8 @@ export class Nests {
       c.up = to(c.up, begs, dt * (begs ? 9 + 5 * c.seed : 3));
       c.head = +(c.up < 0.35);
       c.y = n.y + 0.022 + 0.022 * c.up * c.size;
-      c.low = 0.55 * (1 - c.up) + (c.up > 0.4 ? 0.05 + 0.06 * sin(this.t * (17 + 4 * c.seed) + c.seed * 9) : 0);
+      c.low =
+        0.55 * (1 - c.up) + (c.up > 0.4 ? 0.05 + 0.06 * sin(this.t * (17 + 4 * c.seed) + c.seed * 9) : 0);
       const w = comes ? way(c, comes) : c.yaw;
       if (begs) c.yaw += wrap(w - c.yaw) * (1 - exp(-dt * 6));
       c.look = c.up > 0.4 ? 0.16 * sin(this.t * (13 + 5 * c.seed)) : 0;
@@ -232,15 +244,24 @@ export class Nests {
     b.y = land.h(b.x, b.z);
     b.step += dt * b.v * 26;
     b.look = to(b.look, b.does === 'hears' ? b.ear : 0, dt * 10);
-    b.low = to(b.low, b.does === 'pulls' ? 0.95 - 0.35 * max(0, sin(this.t * 6)) : runs ? 0.25 : 0.12, dt * 10);
+    b.low = to(
+      b.low,
+      b.does === 'pulls' ? 0.95 - 0.35 * max(0, sin(this.t * 6)) : runs ? 0.25 : 0.12,
+      dt * 10,
+    );
     if (b.t < 0 && !e.wary) {
       const goes = e.young.length ? true : b.coat === 1;
       // not both at once, and nobody flies with an empty beak
-      if (!goes || e.old.some(o => o !== b && (o.at === 'rim' || o.then === 'rim') && o.at !== 'ground')) b.t = R(4, 12);
+      if (!goes || e.old.some(o => o !== b && (o.at === 'rim' || o.then === 'rim') && o.at !== 'ground'))
+        b.t = R(4, 12);
       else {
         b.has = e.young.length > 0;
         const a = way(b, n) + R(-0.5, 0.5);
-        this.#fly(b, { x: n.x + sin(a) * WIDE * 1.02, y: n.y + HIGH - 0.004, z: n.z + cos(a) * WIDE * 1.02 }, 'rim');
+        this.#fly(
+          b,
+          { x: n.x + sin(a) * WIDE * 1.02, y: n.y + HIGH - 0.004, z: n.z + cos(a) * WIDE * 1.02 },
+          'rim',
+        );
       }
     }
   }

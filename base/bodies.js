@@ -377,10 +377,7 @@ export const KINDS = {
     tail: {
       at: [0, 0.14, 0.34],
       turn: [-0.28, 1.0],
-      parts: [
-        cap([0, 0, 0], [0, 0, 0.06], 0.05, 0.04),
-        egg([0, 0, 0.19], [0.075, 0.016, 0.16]),
-      ],
+      parts: [cap([0, 0, 0], [0, 0, 0.06], 0.05, 0.04), egg([0, 0, 0.19], [0.075, 0.016, 0.16])],
     },
     cell: 0.036,
     fine: 0.021,
@@ -2197,8 +2194,9 @@ export class Bodies {
     if (f[what] || !this.stage.shade) return f[what]; // no light, no picture: only somebody who counts them
     const made = SKINS.get(f.rig)?.[what];
     if (made) return (f[what] = this.#skin(made, this.bent[k].n, coarse));
-    const job = (f.jobs ??= {})[what] ??= { k, f, what, coarse, work: skinning(f.rig, { coarse }) };
-    if (this.drawn < 3) while (!this.#step(job)); // prettier-ignore
+    const job = ((f.jobs ??= {})[what] ??= { k, f, what, coarse, work: skinning(f.rig, { coarse }) });
+    if (this.drawn < 3)
+      while (!this.#step(job)); // prettier-ignore
     else if (!this.asked.includes(job)) this.asked.push(job);
     return f[what] ?? null;
   }
@@ -2222,26 +2220,26 @@ export class Bodies {
   }
   #skin(g, n, coarse) {
     const put = (g, mat, into) => {
-        const q = new THREE.InstancedBufferGeometry();
-        for (const a in g.attributes) q.setAttribute(a, g.attributes[a]);
-        q.setIndex(g.index);
-        q.instanceCount = 0;
-        const row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1),
-          coat = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-        q.setAttribute('aRow', row);
-        q.setAttribute('aCoat', coat);
-        const mesh = new THREE.Mesh(q, mat);
-        mesh.frustumCulled = false;
-        mesh.visible = false;
-        if (into === this.stage.shade) {
-          into.add(mesh);
-          this.stage.placed.add({ object: mesh, at: this.at });
-        } else {
-          mesh.renderOrder = 1;
-          this.stage.put(mesh, this.at, false);
-        }
-        return { mesh, q, row, coat, count: 0, tris: g.index.count / 3 };
-      };
+      const q = new THREE.InstancedBufferGeometry();
+      for (const a in g.attributes) q.setAttribute(a, g.attributes[a]);
+      q.setIndex(g.index);
+      q.instanceCount = 0;
+      const row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1),
+        coat = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+      q.setAttribute('aRow', row);
+      q.setAttribute('aCoat', coat);
+      const mesh = new THREE.Mesh(q, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      if (into === this.stage.shade) {
+        into.add(mesh);
+        this.stage.placed.add({ object: mesh, at: this.at });
+      } else {
+        mesh.renderOrder = 1;
+        this.stage.put(mesh, this.at, false);
+      }
+      return { mesh, q, row, coat, count: 0, tris: g.index.count / 3 };
+    };
     return coarse ? { ...put(g, this.skin), shade: put(g, this.dark, this.stage.shade) } : put(g, this.skin);
   }
   #bend(o, d, zoom, t) {
@@ -2274,7 +2272,12 @@ export class Bodies {
       }
     this.rowOf.set(o, row);
     f.gait.write(this.bones, row * COUNT * 8, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
-    const coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0];
+    const coat = [
+      this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
+      o.pied ?? 0,
+      (o.mark ?? -1) + 1,
+      o.seed ?? 0,
+    ];
     const plain = this.#want(o.kind, f, true),
       fine = far ? null : this.#want(o.kind, f, false);
     for (const M of [fine ?? plain, plain?.shade]) {
@@ -2301,7 +2304,7 @@ export class Bodies {
   // Under its chin, in the world: where a halter is tied. Nothing for who is not drawn, or has no bones.
   chin(o, into = new THREE.Vector3()) {
     const f = this.bent[o.kind]?.forms[0],
-      B = f && this.bone(o, 'head', this.b2 ??= new THREE.Matrix4());
+      B = f && this.bone(o, 'head', (this.b2 ??= new THREE.Matrix4()));
     if (!B) return null;
     const { J, nose } = f.rig;
     return into.set(0, J.jaw[1] * 0.7 + nose[1] * 0.3 - 0.05 * f.rig.H, J.jaw[2] * 0.7 + nose[2] * 0.3).applyMatrix4(B).add(this.at); // prettier-ignore

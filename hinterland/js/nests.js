@@ -23,7 +23,9 @@ export function brood(k, day) {
     u = t - i * AGAIN,
     n = 3 + +(mod(k * 71.3 + i * 0.37, 1) < 0.5);
   if (t < 0 || i > 2 || u > WARM + GROW) return { eggs: 0, chicks: 0, size: 0 };
-  return u < WARM ? { eggs: n, chicks: 0, size: 0 } : { eggs: 0, chicks: n, size: 0.5 + (0.5 * (u - WARM)) / GROW };
+  return u < WARM
+    ? { eggs: n, chicks: 0, size: 0 }
+    : { eggs: 0, chicks: n, size: 0.5 + (0.5 * (u - WARM)) / GROW };
 }
 export class Blackbirds extends Nests {
   constructor(g) {

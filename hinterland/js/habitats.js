@@ -297,7 +297,8 @@ class Places extends Things {
         this.#put(it, 'poles', x, y, z, h(k, 53) * 6.283, slope);
       else {
         this.#put(it, 'stool', x, y, z, h(k, 53) * 6.283, slope);
-        if (!nest && h(k, 54) < 0.12) this.#offer(it, 'nest', x, y + 0.275, z, { yaw: h(k, 53) * 6.283, r: 0.3 });
+        if (!nest && h(k, 54) < 0.12)
+          this.#offer(it, 'nest', x, y + 0.275, z, { yaw: h(k, 53) * 6.283, r: 0.3 });
         nest ||= h(k, 54) < 0.12;
       }
     }

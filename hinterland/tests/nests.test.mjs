@@ -45,7 +45,10 @@ test('all the chicks are fed, by both, and they gape only when there is somebody
     assert.ok(e.old.filter(b => b.at === 'rim').length < 2);
   });
   assert.equal(fed.size, 4);
-  assert.ok([...fed.values()].every(k => k > 1), [...fed.values()].join());
+  assert.ok(
+    [...fed.values()].every(k => k > 1),
+    [...fed.values()].join(),
+  );
   assert.equal(by.size, 2);
   assert.ok(open / n > 0.02 && open / n < 0.4, `${open / n}`);
   assert.ok(alone / n < 0.02, `${alone / n}`);
@@ -76,7 +79,8 @@ test('she sits on the eggs for most of the day, and all night', () => {
   run(5, { x: 14, z: 0 }, l => assert.ok(l.length === 1 && l[0].coat === 1 && l[0].y < 0.3 + HIGH));
 });
 test('the two kinds have what drawing them needs', () => {
-  for (const k of ['blackbird', 'nestling']) assert.ok(KINDS[k].trunk.length && KINDS[k].beads.length === KINDS[k].heads.length);
+  for (const k of ['blackbird', 'nestling'])
+    assert.ok(KINDS[k].trunk.length && KINDS[k].beads.length === KINDS[k].heads.length);
 });
 test('three broods a year, one after the other, and an empty nest before the winter', async () => {
   const { brood } = await import('hinterland/js/nests.js');

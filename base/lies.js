@@ -250,9 +250,10 @@ export class Lies {
     if (S) S.arms = min(170, S.arms + L.arms);
     else N.stock.iron = (N.stock.iron ?? 0) + 0.5 * L.arms; // to be beaten into something of use
     if (!L.coin) return;
+    // whole coins into their own pocket, and what they get for the rest is spent
     const had = p?.coin ?? 0;
-    if (p && !p.gone) p.coin += L.coin;
-    if (!p || p.coin === had) trade.purses.put(id, L.coin);
+    if (p && !p.gone) p.coin += floor(L.coin);
+    trade.purses.put(id, L.coin - (p ? p.coin - had : 0));
   }
 
   // ---- what the guards look after

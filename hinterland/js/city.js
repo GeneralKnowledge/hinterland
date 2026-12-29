@@ -546,11 +546,12 @@ function office(m, k, city) {
     T = court(S).throne,
     walks = part > 0.3 && part < 0.5 ? (floor(k) % 3) - 1 : 0, // to one side of the court or the other
     u = walks * S.wide * 0.3,
-    before = { via: [site.from(S, 0, S.deep / 2 + 0.8)], place: 'seat' };
+    before = { via: [site.from(S, 0, S.deep / 2 + 0.8)], place: 'seat' },
+    bare = { gear: -1 }; // others carry the spears
   if (m.role === 'ruler')
     return night
       ? by(site, S, 0, T - 1.4, 'in', { in: true, ...before })
-      : by(site, S, u, walks ? T + 2 : T, walks ? 'idle-foldarms' : 'sitting-idle', { seat: !walks && THRONE, ...before }); // prettier-ignore
+      : by(site, S, u, walks ? T + 2 : T, walks ? 'idle-foldarms' : 'sitting-idle', { seat: !walks && THRONE, ...before, ...bare }); // prettier-ignore
   if (m.role === 'by the ruler')
     return by(site, S, u + j * (back ? 3.4 : 2.3), T + (back ? -1.4 : 0.9) + (walks ? 1.6 : 0), 'idle-a', { ...before, ...guard }); // prettier-ignore
   if (m.role === 'commander')
@@ -1169,7 +1170,8 @@ export class City extends Part {
         add(W, m.p, {
           ...q,
           act: q.act ?? undefined,
-          armed: m.job === 'guard' && q.act !== 'lantern',
+          armed: m.job === 'guard' && m.role !== 'ruler' && q.act !== 'lantern',
+          plain: m.role === 'ruler',
           hood: m.hood,
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
@@ -1346,7 +1348,7 @@ export class City extends Part {
   #afar(m, o, w = 1) {
     const { throng, people, world } = this,
       id = people.id(world, m.p),
-      guard = m.job === 'guard',
+      guard = m.job === 'guard' && m.role !== 'ruler',
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore

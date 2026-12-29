@@ -26,7 +26,7 @@ export function having(g) {
   // Whatever changes in what is worn is seen at once, whoever changed it.
   function clothe() {
     const { robe } = g.cult,
-      crown = g.life?.crown ?? null,
+      crown = g.life?.now?.crown ?? null,
       now = [crown, st.cult, st.wear, !!st.coat, ...Object.values(st.dress)].join();
     if (now === worn) return;
     worn = now;

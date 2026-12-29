@@ -107,4 +107,18 @@ export const shots = [
     },
     cam: move.orbit({ on: 'one', part: 'chest', size: 2.4, side: 195, by: 12, rise: 6, fov: 38 }),
   })),
+  {
+    // a crown of one's own
+    name: 'own',
+    seconds: 2,
+    T: 0.42,
+    sky: 'fair',
+    from: AT,
+    ease: 'even',
+    hand: 0,
+    stop: 8,
+    who: true,
+    set: g => g.one.dress({ head: 'crown3', tunic: [0.09, 0.02, 0.16], cloth: [0.34, 0.215, 0.05] }),
+    cam: move.orbit({ on: 'hero', part: 'face', size: 1.6, side: 160, by: 20, rise: 4, fov: 36 }),
+  },
 ];

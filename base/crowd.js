@@ -1072,7 +1072,7 @@ export class Crowd {
       }
       k.x = p.x;
       k.z = p.z;
-      k.y += (p.y - k.y) * (far > 0 ? e(12) : 1);
+      k.y += (p.y - k.y) * (far > 0 && !p.piece ? e(12) : 1);
       k.go += (Math.min(this.moves ? 4 : 1.6, v / (1.35 * tall)) - k.go) * e(7);
       k.ph += (far / (0.68 * tall * (0.55 + 0.45 * Math.max(0.6, k.go)))) * 3.14159 * (v > 0.05 ? 1 : 0);
       // flips: how often they have rolled over, for which a pose does the turning
@@ -1094,7 +1094,7 @@ export class Crowd {
         D,
         n,
         k.work,
-        this.moves ? Math.max(k.mover?.roar ?? 0, 0.6 * (k.mover?.call ?? 0)) : k.sit,
+        this.moves ? (p.mouth ?? Math.max(k.mover?.roar ?? 0, 0.6 * (k.mover?.call ?? 0))) : k.sit,
         (this.moves && k.sit > 0.5 && p.gear !== GEAR.sword && p.gear !== GEAR.drum ? -1 : (p.gear ?? -1)) +
           (p.wear ?? 0),
         (p.id * 0.618) % 1,
@@ -1188,7 +1188,7 @@ export class Crowd {
     )
       gear += -1 - p.gear;
     D[n * 4 + 2] = gear;
-    H[n * 4 + 1] = (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
+    H[n * 4 + 1] = p.fists ?? (B.shut[0] ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {

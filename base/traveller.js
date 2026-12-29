@@ -2,6 +2,7 @@
 // Unless a game has recorded movement (`stage.moves`, see moves.js), nothing is a recorded animation; and even then the feet are not. They land where the ground is and stay there until they lift,
 // the legs reach for them, the rest of the body answers, and the cloak is cloth.
 // Heading: yaw 0 looks along -z. Forward is (-sin, -cos), right is (cos, -sin), as for the eye.
+import { Player } from './acting.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
@@ -9,6 +10,7 @@ import { STUFF, head as skull, locks, hand } from './anatomy.js';
 import { ANKLE, TIP, HIGH, along, rolled } from './stride.js';
 import { PART, PARTS, LANDS, Jolts } from './moves.js';
 import { crown, GILT, JEWEL } from './finery.js';
+import { strike, TAKES } from './swing.js';
 import { Seated, home as homed } from './seat.js';
 
 const CLOAK = 0,
@@ -321,6 +323,10 @@ export class Traveller {
         since: 0,
         arms,
       };
+  }
+  // A blow through a chosen spot (swing.js), which may still be moved while it is under way.
+  blow(swing) {
+    if (this.moves) this.act = { swing, t: 0, since: 0, rate: 1, long: swing.lands + TAKES };
   }
   // A blow is felt. hit: { part, side } (solid.js); dx, dz: which way it went; force: 1 is a good one.
   feel(hit, dx, dz, force) {
@@ -900,7 +906,7 @@ export class Traveller {
       if (!act.hold && end <= 0) {
         this.act = null;
         w = 0;
-      } else {
+      } else if (!act.swing) {
         legs = act.arms ? 0 : act.whole ? w : w * (1 - Math.min(1, go * 1.5));
         M.sample(act.name, act.t, B);
         if (act.up) M.raise(B, act.name, act.up * Math.min(1, act.t / 0.15));
@@ -933,7 +939,14 @@ export class Traveller {
       );
       legs = Math.max(legs, sat, this.on.k);
     }
+    const swings = this.act?.swing && strike(M, A, this.act.swing, this.act.t, out, 0, 1 - sat);
+    if (this.act?.swing) {
+      w = swings?.w ?? 0;
+      legs = Math.max(legs, w * (1 - Math.min(1, go * 1.5)));
+    }
     this.jolts?.bend(M, A, dt);
+    // a movement made of key poses (acts.js), as others have them: plays { name, t, ... }
+    if (this.plays || this.player) (this.player ??= new Player()).bend(M, A, { plays: this.plays }, dt, this.clock);
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     const at = M.write(A, out, 0),
       y = this.yaw,

@@ -153,6 +153,13 @@ vec3 hallLight(vec3 alb,vec3 n,vec3 p){
   for(int i=0;i<4;i++){q=uHallL[i].xyz-p;r2=dot(q,q);w+=uHallL[i].w*(.3+.7*sat(dot(n,q/sqrt(r2+.01))))/(.35+r2*(.5+.035*r2))*vec3(1.,.50,.19);}
   w+=vec3(.016,.010,.006);return c+alb*w*4./uExp;
 }
+// What polished iron gives back of the same: each flame and the door as a spot of light on it, and a little of the walls round about. V: towards the eye.
+vec3 hallShine(vec3 n,vec3 V,vec3 p){
+  vec3 q=uHallD.xyz-p,r=reflect(-V,n);float r2=dot(q,q),k=sat(dot(n,normalize(normalize(q)+V)));vec3 c=(uAmbSide*.8+uLightCol*.05)*uHallD.w*(pow(k,24.)*.12+pow(k,120.)*.6)/(1.+r2*.05),w=vec3(0.);
+  for(int i=0;i<4;i++){q=uHallL[i].xyz-p;r2=dot(q,q);k=sat(dot(n,normalize(q/sqrt(r2+.01)+V)));w+=uHallL[i].w*(pow(k,22.)*.09+pow(k,130.)*1.5)/(.5+r2*.16)*vec3(1.,.56,.24);}
+  float wall=smoothstep(-.35,.05,r.y)*(1.-.75*smoothstep(.25,.75,r.y)); // the lit walls between a dark floor and a dark vault
+  return c+(w+vec3(.030,.017,.0075)*(.12+wall))*4./uExp;
+}
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
   float l=dot(c,vec3(.25,.65,.1));

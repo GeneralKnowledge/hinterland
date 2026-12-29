@@ -1,24 +1,23 @@
 // The dead who lie where they fell. Somebody who has come to rest is taken out of the crowd as they were drawn last: their pose and what they have on are copied
 // once and never worked out again, so that forty of them cost hardly more than one. They get older, and paler, and in the end they are bones; or somebody
-// comes, takes them under the arms and drags them off. people.js makes one of these for itself where a game has set `stage.laid`; who comes, where to, and
+// comes and takes them away (Team), alone or with somebody else. people.js makes one of these for itself where a game has set `stage.laid`; who comes, where to, and
 // what is kept is the game's affair (hinterland/js/fallen.js).
 // One of them, in people.lying: { how: what they look like (People.look), x, z, yaw, day } and here
 //   age      in days, told by the game          bones    whether there is nothing left but those: then they are not drawn here
-//   pose     the bones as they came to rest     held     by whom they are being dragged just now
+//   pose     the bones as they came to rest     held     by whom they are being taken away just now
 import { Crowd } from './crowd.js';
 import { PART, PARTS } from './moves.js';
 import { moved } from './solid.js';
 import { hash } from './random.js';
+import { around, turn, wrap } from './errands.js';
+import { APART, Limp, beside, lifted, pace, stands, way, ways } from './haul.js';
+export { around };
 
 const ROWS = 64,
   N = PARTS * 8,
   REST = 2.2, // seconds on the ground before anybody looks whether they still move
   WALK = 1.35,
-  DRAG = 0.62,
-  ARM = 0.6,
-  LIFT = 0.24, // how steeply their back leaves the ground while somebody has them under the arms // metres between whoever drags and the head of the one they drag
-  { sin, cos, hypot, atan2, min, max, abs } = Math,
-  wrap = a => atan2(sin(a), cos(a));
+  { sin, cos, hypot, atan2, min, max, abs } = Math;
 
 // Clothes lose their colour, and skin goes dark.
 const pale = (v, k) => {
@@ -45,74 +44,6 @@ const darker = (tone, k) => {
 
 // Whoever has been lying there since before the game was opened may have their name's number in use again; so much more, and they look the same all the same.
 const drawnAs = l => l.how.id + (l.old ? 1e9 : 0);
-
-// A way from a to b round whatever stands there: [[x, z], ..] without a, or null. shut(x, z): whether one cannot stand there. It looks no further than it must:
-// where the straight way is free it asks for nothing else.
-export function around(a, b, shut, { most = 1500 } = {}) {
-  const free = (x0, z0, x1, z1) => {
-    const n = Math.ceil(hypot(x1 - x0, z1 - z0) / 0.6);
-    for (let i = 1; i < n; i++) if (shut(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
-    return true;
-  };
-  if (free(a.x, a.z, b.x, b.z)) return [[b.x, b.z]];
-  // squares of a metre, the most promising first
-  const X = Math.round(b.x - a.x),
-    Z = Math.round(b.z - a.z),
-    key = (i, j) => `${i} ${j}`,
-    left = (i, j) => 1.2 * hypot(X - i, Z - j),
-    open = [{ i: 0, j: 0, g: 0, f: left(0, 0), of: null }],
-    seen = new Map([[key(0, 0), 0]]);
-  for (let n = 0; open.length && n < most; n++) {
-    let k = 0;
-    for (let i = 1; i < open.length; i++) if (open[i].f < open[k].f) k = i;
-    const q = open[k];
-    open[k] = open.at(-1);
-    open.pop();
-    if (abs(q.i - X) < 2 && abs(q.j - Z) < 2 && free(a.x + q.i, a.z + q.j, b.x, b.z)) {
-      const way = [[b.x, b.z]];
-      for (let p = q; p.of; p = p.of) way.unshift([a.x + p.i, a.z + p.j]);
-      // only the corners
-      const out = [];
-      let at = [a.x, a.z],
-        i = 0;
-      while (i < way.length) {
-        let j = min(way.length - 1, i + 12);
-        while (j > i && !free(...at, ...way[j])) j--;
-        out.push((at = way[j]));
-        i = j + 1;
-      }
-      return out;
-    }
-    for (const [u, v] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ]) {
-      // prettier-ignore
-      const i = q.i + u,
-        j = q.j + v,
-        g = q.g + hypot(u, v),
-        was = seen.get(key(i, j));
-      if (was !== undefined && was <= g) continue;
-      if (
-        shut(a.x + i, a.z + j) ||
-        (u && v && (shut(a.x + q.i + u, a.z + q.j) || shut(a.x + q.i, a.z + q.j + v)))
-      ) {
-        // prettier-ignore
-        seen.set(key(i, j), -1);
-        continue;
-      }
-      seen.set(key(i, j), g);
-      open.push({ i, j, g, f: g + left(i, j), of: q });
-    }
-  }
-  return null;
-}
 
 class Still extends Crowd {
   constructor(stage, o) {
@@ -170,7 +101,6 @@ class Still extends Crowd {
 export class Laid {
   constructor(people) {
     this.people = people;
-    this.trips = new Map(); // by who is on the way: see fetch()
     this.t = 0;
     if (people.crowd) people.crowd.laid = this;
   }
@@ -233,53 +163,15 @@ export class Laid {
   }
 
   // ---- somebody comes for them
-  // o: one of people.list, who goes to l and drags them to `to` ({ x, z }), by land.route(from, to) if there is one, [[x, z], ..]. done(l): they are there.
-  // left(l): it came to nothing, and they lie where they lie. Comes back false where there is no way to them, or from there.
-  fetch(o, l, to, { done, left } = {}) {
-    if (!l.pose || l.held || this.trips.has(o.id)) return false;
-    const [x, z] = this.#head(l),
-      [X, Z] = this.#hips(l),
-      a = atan2(x - X, z - Z),
-      at = { x: x + sin(a) * ARM, z: z + cos(a) * ARM },
-      way = this.#route(o, at),
-      then = way && this.#route(at, to);
-    if (!then) return false;
-    const t = { id: o.id, way, then, l, to, done, left, x: o.x, z: o.z, yaw: o.yaw, leg: 'go', t: 0, lost: 0 }; // prettier-ignore
-    l.held = o.id;
-    this.trips.set(o.id, t);
-    return t;
-  }
-  #route(a, b) {
-    const { land, stage } = this.people;
-    if (land.route) return [...land.route(a, b), [b.x, b.z]];
-    if (!stage.inWall) return [[b.x, b.z]];
-    return around(a, b, (x, z) => stage.inWall(x, land.up(x, z), z));
-  }
-  // Their head and shoulders off the ground by k, 0 to 1, and the feet still on it: all of them turned about the line their feet are on.
-  #raise(l, k) {
-    if (l.row === undefined) return;
-    const { pose } = l,
-      { still } = this,
-      [a, , b] = moved(pose, 0, PART.chest, [0, 1.42, 0]),
-      [c, , d] = [PART.shinL, PART.shinR].map(p => moved(pose, 0, p, [0, 0.08, 0])).reduce((p, q) => p.map((v, i) => (v + q[i]) / 2)), // prettier-ignore
-      n = hypot(a - c, b - d) || 1,
-      u = [-(b - d) / n, 0, (a - c) / n], // lies across them
-      s = sin((LIFT * k) / 2),
-      w = cos((LIFT * k) / 2),
-      [X, , Z] = [u[0] * s, 0, u[2] * s],
-      o = l.row * N,
-      to = still.pose;
-    for (let i = 0; i < N; i += 8) {
-      const [x, y, z, e, p, q, r] = pose.subarray(i, i + 7),
-        P = p - c,
-        R = r - d,
-        // q' = turn * q, and what it moves by turns with it
-        f = -Z * q,
-        g = Z * P - X * R,
-        h = X * q;
-      to.set([w * x + X * e - Z * y, w * y + Z * x - X * z, w * z + Z * e + X * y, w * e - X * x - Z * z, P + 2 * (w * f - Z * g) + c, q + 2 * (w * g + Z * f - X * h), R + 2 * (w * h + X * g) + d], o + i); // prettier-ignore
-    }
-    still.poses.needsUpdate = true;
+  // l: the dead; who: one or two of people.list, who go to them and take them to `to` ({ x, z }). how: { by, side } of haul.js's `ways`, or 'lifts' for two who
+  // carry them off the ground; if it is not given, or cannot be done with what is left of them, one is chosen. done(l): they are there. left(l): it came to
+  // nothing, and they lie where they are by then. false where there is no way to them, or from there.
+  fetch(who, l, to, { how, done, left } = {}) {
+    const os = [who].flat(),
+      { errands } = this.people;
+    if (!l.pose || l.held || !os.length || os.some(o => errands.has(o.id))) return false;
+    const T = new Team(this, l, to, { done, left });
+    return T.goes(os, how) && T;
   }
   // Where a part of somebody lying there is in the world.
   #part(l, part, y) {
@@ -307,117 +199,175 @@ export class Laid {
       way: [c * v[0] + s * v[2], v[1], c * v[2] - s * v[0]],
     };
   }
-  #head(l) {
-    return this.#part(l, PART.chest, 1.42);
-  }
-  #hips(l) {
-    return this.#part(l, PART.hips, 0.95);
-  }
-  drop(id) {
-    const t = this.trips.get(id);
-    if (!t) return;
-    this.trips.delete(id);
-    if (t.leg === 'home') return;
-    t.l.held = undefined;
-    this.#raise(t.l, 0);
-    t.left?.(t.l);
-  }
-  // Those who are on the way are where that takes them, whatever else they would be doing. Before the crowd is drawn.
-  lead(list, dt) {
-    const { trips, people } = this,
-      { up } = people.land;
-    if (!trips.size) return;
-    const at = new Map(list.map(o => [o.id, o]));
-    for (const t of [...trips.values()]) {
-      const o = at.get(t.id);
-      if (!o || people.fray.has(t.id) || (t.leg !== 'home' && !people.lying.includes(t.l)) || o.p.dead) {
-        // struck at, or gone from here
-        if (!o && (t.lost += dt) < 2) continue;
-        this.drop(t.id);
-        continue;
-      }
-      t.lost = 0;
-      this.#step(t, dt, o);
-      if (t.leg === 'over') {
-        // the last few steps to where they would be by now
-        trips.delete(t.id);
-        people.fray.set(t.id, {
-          x: t.x,
-          z: t.z,
-          yaw: t.yaw,
-          mode: 'back',
-          foe: 'you',
-          t: 0,
-          next: 1,
-          end: 90,
-        });
-      }
-      Object.assign(o, { x: t.x, z: t.z, y: up(t.x, t.z), yaw: t.yaw, sit: 0, work: 0, act: undefined, gear: -1, exact: true, seat: undefined, plays: undefined, clip: undefined, floor: false, doing: 'carries' }); // prettier-ignore
-      if (t.leg === 'bends' || t.leg === 'drags') o.drags = {};
-    }
-  }
-  #on(t, v, dt) {
-    let left = v * dt;
-    while (t.way.length) {
-      const [x, z] = t.way[0],
-        d = hypot(x - t.x, z - t.z);
-      if (d > left) {
-        t.x += ((x - t.x) / d) * left;
-        t.z += ((z - t.z) / d) * left;
-        t.face = atan2(-(x - t.x), -(z - t.z));
-        return false;
-      }
-      [t.x, t.z] = [x, z];
-      left -= d;
-      t.way.shift();
-    }
-    return true;
-  }
-  // o: them, as they would be if they had not gone.
-  #step(t, dt, o) {
-    const { l } = t,
-      turn = (to, v) => (t.yaw += max(-v * dt, min(v * dt, wrap(to - t.yaw))));
-    t.t += dt;
-    if (t.leg === 'home') {
-      if (this.#on(t, WALK, dt)) t.leg = 'over';
-      turn(t.face ?? t.yaw, 5);
-      return;
-    }
-    const [hx, hz] = this.#head(l);
-    if (t.leg === 'go') {
-      const there = this.#on(t, WALK, dt);
-      turn(there ? atan2(t.x - hx, t.z - hz) : (t.face ?? t.yaw), 5);
-      if (there && abs(wrap(atan2(t.x - hx, t.z - hz) - t.yaw)) < 0.1) Object.assign(t, { leg: 'bends', t: 0 }); // prettier-ignore
-      return;
-    }
-    if (t.leg === 'bends') {
-      this.#raise(l, max(0, min(1, (t.t - 0.6) / 0.9)));
-      if (t.t < 1.5) return;
-      Object.assign(t, { leg: 'drags', way: t.then });
-    }
-    const there = this.#on(t, DRAG, dt);
-    // The head comes after whoever has them by the shoulders, and the rest of them after the head, as a sack would on a rope.
-    const [px, pz] = this.#hips(l),
-      a = atan2(t.x - px, t.z - pz),
-      nx = t.x - sin(a) * ARM,
-      nz = t.z - cos(a) * ARM,
-      was = atan2(hx - px, hz - pz);
-    l.yaw += max(-1.2 * dt, min(1.2 * dt, wrap(a - was)));
-    const [qx, qz] = this.#head(l);
-    l.x += nx - qx;
-    l.z += nz - qz;
-    turn(a, 3);
-    this.again(l);
-    if (!there) return;
-    Object.assign(t, { leg: 'home', way: this.#route(t, o) ?? [[o.x, o.z]] });
-    l.held = undefined;
-    this.#raise(l, 0);
-    t.done?.(l);
-  }
   // Without anybody seeing it.
   clear() {
-    this.trips.clear();
+    this.people.errands.clear();
     for (const l of this.people.lying) l.held = undefined;
+  }
+}
+// One or two of them with somebody who is dead, from when they set out until they let go: they go to where they have to stand, wait for each other, take hold, and
+// go to where it is to be. What becomes of the body in their hands is haul.js.
+class Team {
+  constructor(laid, l, to, o) {
+    Object.assign(this, { laid, l, to, ...o, who: [], leg: 'go', t: 0 });
+  }
+  get people() {
+    return this.laid.people;
+  }
+  // Which way they take hold: one of those that what is left of them allows. The same two would do it the same way again.
+  #how(os, how) {
+    const { l } = this,
+      { lost } = l.how,
+      all = ways(lost),
+      two = os.length > 1 && lifted(lost),
+      q = hash(os[0].id % 65521, l.how.id % 65521, 2431);
+    if (how === 'lifts' && two) return ['lifts'];
+    const f = how && all.find(w => w.by === how.by && (w.side ?? 0) === (how.side ?? 0));
+    if (f && os.length < 2) return [f];
+    if (os.length > 1) {
+      const arms = all.filter(w => w.by === 'arm').map(w => ({ ...w, both: true }));
+      if (two && (how || q < 0.7 || arms.length < 2)) return ['lifts'];
+      if (arms.length > 1) return arms.slice(0, 2);
+    }
+    return all.length ? [all[Math.floor(q * 0.999 * all.length)]] : null;
+  }
+  goes(os, how) {
+    const { people, l } = this,
+      { errands, land } = people,
+      hold = this.#how(os, how);
+    if (!hold) return false;
+    this.lifts = hold[0] === 'lifts';
+    const as = this.lifts ? [{ end: 'feet' }, { end: 'head' }] : hold;
+    this.as = as;
+    const n = min(os.length, as.length),
+      at = as.slice(0, n).map((h, i) => stands(l, h, os[i].id, os[i].tall)),
+      out = os.slice(0, n).map((o, i) => errands.route(o, at[i])),
+      then = out.every(Boolean) && errands.route(at[0], this.to);
+    if (!then) return false;
+    this.then = then;
+    this.who = os.slice(0, n).map((o, i) => {
+      const was = errands.trips.get(o.id);
+      return Object.assign(was ?? errands.start(o, {}), { team: this, l, way: out[i], at: at[i], how: { ...as[i] }, beside: undefined, leg: 'go', t: 0, has: undefined, does: undefined }); // prettier-ignore
+    });
+    Object.assign(this, { leg: 'go', t: 0 });
+    l.held = this.who[0].id;
+    if (!errands.teams.includes(this)) errands.teams.push(this);
+    return true;
+  }
+  #ends() {
+    const { teams } = this.people.errands,
+      i = teams.indexOf(this);
+    if (i >= 0) teams.splice(i, 1);
+    this.limp?.rest();
+    this.limp = null;
+    this.l.held = undefined;
+    this.laid.again(this.l);
+  }
+  // One of them is gone. The other does it alone, or it is left.
+  leaves(t) {
+    this.who = this.who.filter(o => o !== t);
+    const [o] = this.who;
+    if (o && this.limp) {
+      // they keep hold of the end they have
+      const { by, side } = o.how;
+      o.how = this.lifts ? { by: o.how.end === 'feet' && ways(this.l.how.lost).some(w => w.by === 'legs') ? 'legs' : 'shoulders' } : { by, side }; // prettier-ignore
+      this.lifts = false;
+      if (this.c) Object.assign(this.c, { x: o.x, z: o.z });
+      return;
+    }
+    if (o && this.goes([{ id: o.id, x: o.x, z: o.z, yaw: o.yaw }])) return;
+    if (o) this.people.errands.home(o);
+    this.#ends();
+    this.left?.(this.l);
+  }
+  // at: those of people.list who are on an errand, by id.
+  step(dt, at) {
+    const { l, who, people } = this,
+      { errands, land } = people,
+      os = who.map(t => at.get(t.id));
+    if (!people.lying.includes(l)) {
+      for (const t of who) errands.home(t);
+      return this.#ends();
+    }
+    this.t += dt;
+    if (this.leg === 'go') {
+      let ready = true;
+      for (const t of who) {
+        const there = errands.on(t, WALK, dt),
+          to = there ? t.at.yaw : (t.face ?? t.yaw);
+        turn(t, to, 5, dt);
+        if (!there || abs(wrap(to - t.yaw)) > 0.12) ready = false;
+      }
+      if (!ready) return;
+      this.limp = new Limp(l, land.up);
+      this.leg = 'bends';
+    }
+    if (this.leg === 'bends' && this.limp.ready) {
+      Object.assign(this, { leg: 'drags', c: this.#middle(), t: 0 });
+      this.c.way = this.then.map(p => p.slice());
+    }
+    if (this.leg === 'drags' && this.#moves(dt)) {
+      this.leg = 'lowers';
+      this.limp.lower();
+    }
+    who.forEach((t, i) => {
+      t.leg = this.leg;
+      t.does = this.lifts ? { lifts: t.how } : { drags: t.how };
+      Object.assign(os[i], { x: t.x, z: t.z, y: land.up(t.x, t.z), yaw: t.yaw }, t.does);
+    });
+    this.limp.step(dt, os);
+    if (l.row !== undefined) {
+      const { still } = this.laid;
+      this.limp.write(still.pose, l.row * N);
+      still.poses.needsUpdate = true;
+      this.laid.again(l);
+    }
+    if (this.leg !== 'lowers' || !this.limp.low) return;
+    this.#ends();
+    for (const t of who) errands.home(t);
+    this.done?.(l);
+  }
+  // The point that goes along the way: whoever is alone, the one in front of two who carry, the middle between two who drag.
+  #middle() {
+    const [a, b] = this.who;
+    return !b || this.lifts ? { x: a.x, z: a.z } : { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  }
+  #moves(dt) {
+    const { c, who, lifts, l } = this,
+      [t, u] = who,
+      // the first metre is slow
+      v = pace(t.how, t.id) * min(1, 0.3 + 0.7 * this.t),
+      there = this.people.errands.on(c, v, dt),
+      on = way(t.how, t.id) > 0 ? 0 : Math.PI;
+    if (lifts) {
+      [t.x, t.z] = [c.x, c.z];
+      const d = hypot(t.x - u.x, t.z - u.z) || 1;
+      // the one behind comes after the one in front
+      u.x = t.x - ((t.x - u.x) / d) * APART;
+      u.z = t.z - ((t.z - u.z) / d) * APART;
+      const a = atan2(-(t.x - u.x), -(t.z - u.z));
+      turn(t, a, 3, dt);
+      turn(u, a, 3, dt);
+      return there;
+    }
+    c.yaw ??= t.yaw - on;
+    turn(c, c.face ?? c.yaw, 1.8, dt);
+    if (!u) {
+      [t.x, t.z] = [c.x, c.z];
+      turn(t, c.yaw + on, 2.2, dt);
+      return there;
+    }
+    for (const q of who) {
+      const s = (q.beside ??= beside(l, q.how)),
+        x = c.x + cos(c.yaw) * s,
+        z = c.z - sin(c.yaw) * s,
+        d = hypot(x - q.x, z - q.z),
+        k = d ? min(1, ((v + 0.5) * dt) / d) : 1;
+      q.x += (x - q.x) * k;
+      q.z += (z - q.z) * k;
+      turn(q, c.yaw + on, 2.2, dt);
+    }
+    return there;
   }
 }
 // How somebody lying there is written down, and read again. p is lost: only their name is kept.

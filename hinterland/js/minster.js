@@ -8,6 +8,7 @@ import { monument } from 'base/statues.js';
 import { Light } from 'base/light.js';
 import { Leaf } from 'base/leaf.js';
 import { hash } from 'base/random.js';
+import { lineage } from 'base/ages.js';
 import { minster, since, statues, service, pages, SIZE } from './monuments.js';
 
 const FLOOR = 0.34, // over the ground
@@ -38,7 +39,7 @@ export class Minster {
     this.clear();
     this.seed = seed;
     const { place, along, names, city } = this,
-      s = hash(Math.floor(seed) % 1e6, Math.floor((seed % 1) * 1e6), 2100),
+      s = lineage(seed, city.name),
       m = (this.m = minster(s, along, names)),
       P = (this.P = plan(m.rec)),
       C = city.at;

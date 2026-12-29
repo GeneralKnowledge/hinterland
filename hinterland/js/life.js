@@ -12,7 +12,7 @@ import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
 import { Bandit } from './life/bandit.js';
 import { Merchant } from './life/merchant.js';
-import { seek } from './life/seek.js';
+import { seek, Ahead } from './life/seek.js';
 
 const KINDS = [Fisher, Merchant, Bandit, King];
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -47,6 +47,7 @@ export class Life {
   }
   // o: { nobody(): to begin as nobody in particular, back(): when it is shut again, done(): one is there }
   choose(o) {
+    this.#look();
     this.#page(
       'Who will you be?',
       [
@@ -54,11 +55,27 @@ export class Life {
           { act: [K.title, () => this.begin(K, o)], icon: K.id },
           { text: '', small: K.about },
         ]),
-        { act: ['Nobody in particular', () => o.nobody()], quiet: true, icon: 'nobody' },
+        { act: ['Nobody in particular', () => (this.#forget(), o.nobody())], quiet: true, icon: 'nobody' },
         { text: '', small: 'A cloak, an axe, and every road there is.' },
       ],
-      o.back,
+      () => (this.#forget(), o.back?.()),
     );
+  }
+  // Worlds are lived through as soon as somebody reads who they could be, so that they wait less when they have chosen.
+  #look() {
+    const { g } = this,
+      { set, trade } = g.roads;
+    this.#forget();
+    this.ahead = new Ahead({
+      set,
+      date: g.era0 + 0.09,
+      scores: Object.fromEntries(KINDS.map(K => [K.id, K.score(set, trade)])),
+      seed: () => 1 + Math.random() * 1e6,
+    });
+  }
+  #forget() {
+    if (this.ahead) this.ahead.on = null;
+    this.ahead = null;
   }
   async begin(K, o = {}) {
     if (this.busy) return;
@@ -70,6 +87,8 @@ export class Life {
       const { set, trade } = g.roads;
       show('Looking for a world where something is going on.');
       await wait();
+      const had = o.seed ? null : await this.ahead?.for(K.id);
+      this.ahead = null;
       const best = o.seed
         ? { seed: o.seed, seen: 1 }
         : await seek({
@@ -78,6 +97,7 @@ export class Life {
             score: K.score(set, trade),
             seed: () => 1 + Math.random() * 1e6,
             wait,
+            ...had,
             on: n =>
               show(
                 'Looking for a world where something is going on.',
@@ -89,9 +109,9 @@ export class Life {
       g.afresh(best.seed);
       g.st.life = K.begin(g);
       const { now } = this;
-      g.visit(now.start());
+      g.visit(now.start(), { unseen: true });
       now.update(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
-      g.visit(now.start()); // the house stands now, so its door can be found
+      g.visit(now.start(), { again: true }); // the house stands now, so its door can be found
       this.#page(now.name, [
         ...now.opening().map(text => ({ text })),
         { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },

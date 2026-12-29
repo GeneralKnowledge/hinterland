@@ -120,7 +120,8 @@ export function going(g) {
     g.settled();
   }
   // Going somewhere at once. p: { x, z, yaw, pitch }, and y where it is not the ground; drop: down onto whatever is under y; inside: the end of the valley's one room.
-  function visit(p) {
+  // again: they have only just been put there; unseen: nobody looks yet, for they are put somewhere again at once.
+  function visit(p, { again = false, unseen = false } = {}) {
     land();
     old.quit();
     vale.rooms.empty();
@@ -150,7 +151,8 @@ export function going(g) {
     one.yaw = st.yaw;
     prints.n = 0;
     g.snow.marks.clear();
-    arrive();
+    arrive(again);
+    if (unseen) return;
     if (p.y === undefined) {
       // trees stand where they like: one step aside, if somebody has been put down inside one
       if (shares(st.x, st.z)[ERG] < 0.5) {

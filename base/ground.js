@@ -290,6 +290,30 @@ export class Clip {
     this.slopes(l, a - 1, c + 1, b - 1, d + 1);
     this.touch(l);
   }
+  // Only sand that the wind drives is another a little later. Where hardly anything of a square moves, as in a city or a wood, it is looked at again less often, up to
+  // eight times; until the walker has gone an eighth of it, for what comes in at the edge may be a dune.
+  #calm(l) {
+    const v = this.lv[l],
+      c = v.calm;
+    return c && Math.abs(v.cx - c.cx) < N / 8 && Math.abs(v.cz - c.cz) < N / 8 ? c.k : 1;
+  }
+  // What a square that has been made anew because of the hour differs by from what it was.
+  #moved(j, o) {
+    const v = this.lv[j.l],
+      { cx, cz } = j;
+    if (v.T === j.T) return;
+    let most = 0;
+    if (Math.abs(cx - v.cx) < N / 8 && Math.abs(cz - v.cz) < N / 8)
+      for (let z = cz - N / 2 + N / 8; z < cz + N / 2 - N / 8; z += 3)
+        for (let x = cx - N / 2 + N / 8; x < cx + N / 2 - N / 8; x += 3) {
+          const k = (z & M) * N + (x & M);
+          most = Math.max(most, Math.abs(this.H[o + k] - this.bH[k]));
+        }
+    else most = 1;
+    // so much at once is not seen: a square is drawn from 64 of its own points off, and there it is less than a dot of the screen
+    const k = (0.02 + 0.08 * v.s) / Math.max(1e-6, (most * 0.0016 * 1.7 ** j.l) / Math.abs(j.T - v.T));
+    v.calm = { cx, cz, k: Math.max(1, Math.min(8, k)) };
+  }
   update(x, z, T, ms) {
     const h = N / 2,
       t0 = performance.now();
@@ -335,7 +359,9 @@ export class Clip {
         pick = -1;
       for (let l = low; l < top; l++) {
         const q =
-          this.lv[l].old || this.lv[l].part ? 1e9 - l : Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l);
+          this.lv[l].old || this.lv[l].part
+            ? 1e9 - l
+            : Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l * this.#calm(l));
         if (q > worst) {
           worst = q;
           pick = l;
@@ -376,6 +402,7 @@ export class Clip {
       if (++j.i === 2 * N) {
         const o = j.l * N * N,
           v = this.lv[j.l];
+        this.#moved(j, o);
         this.H.set(this.bH, o);
         this.RK.set(this.bR, o * 2);
         this.A.set(this.bA, o * 4);

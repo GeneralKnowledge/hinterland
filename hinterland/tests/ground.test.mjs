@@ -54,3 +54,21 @@ test('a part made again in the background is the same as all of it made again', 
       }
   }
 });
+
+test('ground that the wind does not move is looked at less often, dunes as often as ever', async () => {
+  const { Clip } = await import('base/ground.js'),
+    out = { rock: 0, hue: 0 },
+    times = (speed, walks) => {
+      let n = 0;
+      const c = new Clip((x, z, T) => (n++, Math.sin(x * 0.2 - T * speed) * 2), out);
+      c.top = c.low + 1;
+      c.reset(0, 0, 0, 0);
+      n = 0;
+      for (let i = 1; i <= 4000; i++) c.update(walks * i * 0.01, 0, i * 0.00001, 50);
+      return n / (256 * 256);
+    };
+  const [still, dune, walking] = [times(0, 0), times(60, 0), times(0, 1)];
+  assert.ok(dune > 15, `dunes ${dune}`);
+  assert.ok(still < dune / 4, `still ${still}, dunes ${dune}`);
+  assert.ok(walking < dune / 2, `walking ${walking}`);
+});

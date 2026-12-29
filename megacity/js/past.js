@@ -165,11 +165,21 @@ export class Past {
       plan: { id, line, gates: ring.gates, walled: ring.born, old: old.map(r => ({ line: r.line, gates: r.gates, year: r.born })), ways: this.ways.filter(w => alive(w, year)), river: this.land.river, dry: false, about: middle(line), inside: (x, z) => within(line, x, z) }, // prettier-ignore
     };
   }
-  // How long the side with the door is.
-  front(h) {
+  // The side with the door: which, and how long.
+  face(h) {
     const i = sides(h.out).reduce((b, s, i, S) => (s[0] * h.fx + s[1] * h.fz > S[b][0] * h.fx + S[b][1] * h.fz ? i : b), 0), // prettier-ignore
       q = h.out[(i + 1) % h.out.length];
-    return hypot(q[0] - h.out[i][0], q[1] - h.out[i][1]);
+    return [i, hypot(q[0] - h.out[i][0], q[1] - h.out[i][1])];
+  }
+  front(h) {
+    return this.face(h)[1];
+  }
+  // So far before the door.
+  door(h, off) {
+    const [i] = this.face(h),
+      [a, b] = [h.out[i], h.out[(i + 1) % h.out.length]],
+      [nx, nz] = sides(h.out)[i];
+    return [a[0] + (b[0] - a[0]) * h.door + nx * off, a[1] + (b[1] - a[1]) * h.door + nz * off];
   }
   // Whether that is behind a wall in force.
   inner(x, z, year) {

@@ -13,7 +13,8 @@ import { smooth } from 'base/random.js';
 import WORLD from '../worlds/2.js';
 import { Past, alive } from './past.js';
 import { EAST, SOUTH } from './land.js';
-import { paint, ground, asker } from './ground.js';
+import { paint, ground, asker, trodden } from './ground.js';
+import { Treads } from './treads.js';
 import { Model } from './model.js';
 import { NearBy } from './near.js';
 import { Walls } from './walls.js';
@@ -85,7 +86,9 @@ const ask = asker(past, painted),
   walls = new Walls(stage, past, homes),
   places = new Places(stage, past, homes, { near: TOUCH ? 110 : 150, fine: TOUCH ? 42 : 60 }),
   near = new NearBy(stage, past, homes, model, { reach: TOUCH ? 78 : 125, fine: TOUCH ? 34 : 58 }),
-  trees = new Trees(stage, past, ask);
+  trees = new Trees(stage, past, ask),
+  treads = new Treads(past);
+near.treads = treads;
 // the grove would have the shadows to itself
 {
   const grove = stage.shadeFor;
@@ -124,11 +127,26 @@ function show(year, now) {
 // The year stands still, and there is somebody down there: now the houses themselves.
 function settleYear() {
   settled = floor(st.year);
+  if (treads.year !== settled) pace = treads.of(settled);
   if (st.air) return;
   free();
   near.rest(false);
   near.begin(settled);
   walls.begin(settled);
+}
+// Works out for some milliseconds where people walk. True while there is something to do.
+let pace = null;
+function tread(ms) {
+  if (!pace) return false;
+  for (const t = performance.now(); performance.now() - t < ms;)
+    if (pace.next().done) {
+      pace = null;
+      trodden(U, treads);
+      near.dress();
+      stage.dirty();
+      break;
+    }
+  return true;
 }
 // Out of whatever has been built where one stands.
 function free() {
@@ -405,7 +423,13 @@ function update(dt) {
   book.hour(U.uNight.value);
   // what is still to be drawn, a little at a time
   if (settled !== null && !st.air)
-    near.tend(window.BASE_TEST ? 1e9 : 5) || walls.tend(rite?.films ? eye : st);
+    near.tend(window.BASE_TEST ? 1e9 : 5) ||
+      walls.tend(rite?.films ? eye : st) ||
+      tread(window.BASE_TEST ? 1e9 : 6);
+  else if (settled !== null) tread(4);
+  const worn = treads.year !== null && treads.year === settled ? 1 : 0;
+  if (U.uWorn.value !== worn)
+    ((U.uWorn.value += max(-dt * 2, min(dt * 2, worn - U.uWorn.value))), stage.dirty());
   places.tend(st.air ? { x: st.ax, z: st.az, air: true } : rite?.films ? eye : st);
   sound.update({ gust: st.air ? 0.53 : 0.25, storm: 0, inside: 0, slide: 0, hum: 0, high: st.air ? 1 : 0.5 });
 }
@@ -419,8 +443,12 @@ function ready() {
   if (!st.air) {
     while (near.tend(1e9));
     while (walls.tend(st));
+    tread(1e9);
+    while (near.tend(1e9));
   }
   places.all_(st.air ? { x: st.ax, z: st.az, air: true } : st);
+  tread(1e9);
+  U.uWorn.value = 1;
   update(0);
   draw(true);
 }

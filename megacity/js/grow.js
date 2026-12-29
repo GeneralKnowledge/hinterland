@@ -447,6 +447,8 @@ export class Growth {
       if (this.land.wet(x, z) < 4 || this.steep(x, z) > 0.5) continue;
       const by = this.nearest(x, z, 40),
         yaw = by ? atan2(by.dx, by.dz) : 6.28 * r();
+      // now and then a small court is left, because everybody round it would shout
+      if (this.#court0(x, z)) continue;
       let l = odd([x, z], yaw, near, { wide: all ? 9 + 3 * r() : 7 + 7 * r(), thin: all ? 4 : 1.3 });
       if (!l || (all && (area(l) < 24 || narrow(l) < 4))) continue;
       const on = bounds(l, what),
@@ -478,6 +480,14 @@ export class Growth {
       if (l.length < 3 || area(l) < 5 || narrow(l) < 1.3) continue;
       this.#wing(t, l, at);
     }
+  }
+  #court0(x, z) {
+    const S = 23,
+      [i, j] = [floor(x / S), floor(z / S)],
+      h = k => hash(i * 977 + j, k, 4503 + this.seed);
+    return (
+      h(1) < 0.3 && hypot((i + 0.3 + 0.4 * h(2)) * S - x, (j + 0.3 + 0.4 * h(3)) * S - z) < 3 + 1.6 * h(4)
+    );
   }
   #wing(t, out, { nx, nz, on: { p: host } }) {
     const q = this.#plot(t, out, { fx: nx, fz: nz, way: 'alley' }, host.means),
@@ -1709,7 +1719,7 @@ export class Growth {
         h.size < 75 &&
         v > 0.12 &&
         year > 110 &&
-        r() < 0.008
+        r() < 0.014
       ) {
         // somebody else's home on top of it, and a stair up the front
         const F = this.front(h.out, p.fx, p.fz);
@@ -1734,7 +1744,7 @@ export class Growth {
         else this.#better(p, h, p.means + 0.25 * (r() - 0.35));
         continue;
       }
-      if (h.floors < 4 && !h.hut && !h.up && h.size > 20 && v > 0.3 && h.floors < (v > 0.55 ? 4 : 3) && r() < 0.004 * (0.3 + 2 * v) * smooth(80, 200, year) * (1 + min(3, this.towns[p.town].crowd / 25))) { // prettier-ignore
+      if (h.floors < 4 && !h.hut && !h.up && h.size > 20 && v > 0.2 && h.floors < (v > 0.42 ? 4 : 3) && r() < 0.007 * (0.3 + 2 * v) * smooth(80, 200, year) * (1 + min(3, this.towns[p.town].crowd / 25))) { // prettier-ignore
         const late = year - h.since > 12;
         this.#change(h, { floors: h.floors + 1, top: late ? h.top + 1 : h.top, roof: late && h.roof === 'slab' ? 'shingle' : h.roof }); // prettier-ignore
       } else if (!h.faced && !h.up && p.means > 0.45 && h.way !== 'alley' && year - h.since > 25 && r() < 0.012 * p.means) this.#change(h, { faced: year }); // prettier-ignore

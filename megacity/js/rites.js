@@ -24,13 +24,13 @@ export function rites(past) {
     }));
 }
 // Between which places: [from, over, to], each a place of the city.
-export function stations(past, { year, town, e }) {
+export function stations(past, { year, town, e }, nth = 0) {
   const one = past.union !== null && year >= past.union,
     l = past.places.filter(p => alive(p, year) && (one || p.town === town)),
     seat = l.find(p => p.kind === 'seat' || p.kind === 'castle'),
     from = seat ?? { mid: past.towns[town].first, R: 8 },
-    near = (kind, o, f = () => true) => l.filter(p => p.kind === kind && f(p)).sort((a, b) => hypot(a.x - o.mid[0], a.z - o.mid[1]) - hypot(b.x - o.mid[0], b.z - o.mid[1]))[0], // prettier-ignore
-    market = l.find(p => p.id === e.market) ?? near('market', from),
+    near = (kind, o, f = () => true, n = 0) => l.filter(p => p.kind === kind && f(p)).sort((a, b) => hypot(a.x - o.mid[0], a.z - o.mid[1]) - hypot(b.x - o.mid[0], b.z - o.mid[1]))[n], // prettier-ignore
+    market = (!nth && l.find(p => p.id === e.market)) || near('market', from, undefined, max(0, nth - 1)),
     church =
       near('cathedral', market ?? from, p => year - p.born >= 58) ??
       near('church', market ?? from, p => year - p.born >= 7);
@@ -40,11 +40,11 @@ export function stations(past, { year, town, e }) {
 }
 // A piece of the city as squares: what it costs to cross each, 0 where nobody can.
 class Squares {
-  constructor(past, year, [x0, z0, x1, z1]) {
+  constructor(past, year, [x0, z0, x1, z1], elbow = 0.7) {
     const W = (this.W = ceil((x1 - x0) / STEP)),
       H = (this.H = ceil((z1 - z0) / STEP)),
       a = (this.a = new Float32Array(W * H).fill(4));
-    Object.assign(this, { x0, z0 });
+    Object.assign(this, { x0, z0, past, year });
     const over = new Uint8Array(W * H);
     for (let k = 0; k < a.length; k++) if (past.land.wet(...this.spot(k)) < 1) a[k] = 0;
     // walls, except at their gates
@@ -68,7 +68,7 @@ class Squares {
     const shut = (out, mid, R) => {
       this.box(mid, R + 1, k => {
         const [x, z] = this.spot(k);
-        if (!over[k] && (within(out, x, z) || edge(out, x, z) < 0.7)) a[k] = 0;
+        if (!over[k] && (within(out, x, z) || edge(out, x, z) < elbow)) a[k] = 0;
       });
     };
     for (const p of past.around((x0 + x1) / 2, (z0 + z1) / 2, hypot(x1 - x0, z1 - z0) / 2 + 20, year))
@@ -101,6 +101,10 @@ class Squares {
     const b = a.slice();
     for (let k = W; k < a.length - W; k++)
       if (b[k] > 0 && (!b[k - 1] || !b[k + 1] || !b[k - W] || !b[k + W])) a[k] += 1.6;
+  }
+  // A free square may still have the corner of a house in it.
+  indoors(x, z) {
+    return this.past.around(x, z, 20, this.year).some(p => this.past.on(p, this.year).some(h => within(h.out, x, z))); // prettier-ignore
   }
   // Metres free to either side of somebody who goes in that direction, up to most.
   wide(x, z, fx, fz, most) {
@@ -268,7 +272,7 @@ function eased(sq, pts) {
     l = l.map((p, i) => {
       if (!i || i === l.length - 1) return p;
       const q = [(l[i - 1][0] + p[0] + l[i + 1][0]) / 3, (l[i - 1][1] + p[1] + l[i + 1][1]) / 3];
-      return sq.a[sq.at(...q)] > 0 ? q : p;
+      return sq.a[sq.at(...q)] > 0 && !sq.indoors(...q) ? q : p;
     });
   const o = [l[0]];
   l.forEach((p, i) => {
@@ -280,18 +284,30 @@ function eased(sq, pts) {
 }
 // The way of one funeral: { pts, halt (metres until the market), long, then (from the market to the hall, after a murder) }, or null when there is none.
 export function carried(past, rite) {
-  const [from, over, to] = stations(past, rite),
+  // An old wall may stand between the castle and that market, with its gate far round: then it goes over another one.
+  let best = null;
+  for (let nth = 0; nth < 4; nth++) {
+    const c = way(past, rite, nth);
+    if (c && (!best || c.long < best.long)) best = c;
+    if (rite.kind === 'martyr' || (best && best.halt < 450 && best.long < 850)) break;
+  }
+  return best;
+}
+function way(past, rite, nth) {
+  const [from, over, to] = stations(past, rite, nth),
     stops = [from, over, to].filter(Boolean);
   if (!over || stops.length < 2) return null;
   const X = stops.map(p => p.mid[0]),
     Z = stops.map(p => p.mid[1]);
-  for (const more of [ROUND, 260]) {
-    const sq = new Squares(past, rite.year, [
-        min(...X) - more,
-        min(...Z) - more,
-        max(...X) + more,
-        max(...Z) + more,
-      ]),
+  let some = null;
+  // round the church it can be so packed that they only just get through
+  for (const [more, elbow] of [
+    [ROUND, 0.7],
+    [ROUND, 0.25],
+    [260, 0.25],
+  ]) {
+    const box = [min(...X) - more, min(...Z) - more, max(...X) + more, max(...Z) + more],
+      sq = new Squares(past, rite.year, box, elbow),
       best = over.out && sq.roomiest(over, rite.kind === 'martyr' ? 6 : 4.5),
       centre = best ? [best] : sq.beside(over).slice(0, 1),
       a = sq.way(sq.beside(from), centre);
@@ -303,7 +319,8 @@ export function carried(past, rite) {
       halt = len(one);
     if (rite.kind === 'martyr') return { pts: one, halt, long: halt, then: two, from, over, to, sq };
     const pts = two ? [...one, ...two.slice(1)] : one;
-    return { pts, halt, long: len(pts), then: null, from, over, to, sq };
+    some ??= { pts, halt, long: len(pts), then: null, from, over, to, sq };
+    if (two || !to) return two ? { pts, halt, long: len(pts), then: null, from, over, to, sq } : some;
   }
-  return null;
+  return some;
 }

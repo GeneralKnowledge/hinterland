@@ -12,6 +12,7 @@ import { EARTH, STRAW, WOOD } from 'base/stuff.js';
 import { sides, inside } from 'hinterland/js/fabric.js';
 import { raise, ground, aloft, stair } from 'hinterland/js/raise.js';
 import { alive, climb } from './past.js';
+import { clutter } from './clutter.js';
 
 const { floor, hypot, max, min, cos, sin, atan2, abs } = Math,
   C = 16;
@@ -29,9 +30,8 @@ export class NearBy {
     for (const p of past.plots) put(this.#cell(...p.mid), 'plots', p);
     stage.before.push(() => {
       for (const c of this.cells.values()) {
-        if (!c.small || this.resting) continue;
-        const near = this.#off(c.key) < this.fine;
-        if (c.small.visible !== near) ((c.small.visible = near), stage.dirty());
+        if (this.resting) continue;
+        for (const [o, far] of [[c.small, 1], [c.extra?.object, 0.6]]) { const near = this.#off(c.key) < this.fine * far; if (o && o.visible !== near) ((o.visible = near), stage.dirty()); } // prettier-ignore
       }
     });
   }
@@ -123,7 +123,13 @@ export class NearBy {
         if (has && e > this.reach + 40) return (this.#drop(k), this.#hide(), true);
         if (!has && e < d) ((d = e), (key = k));
       }
-      if (key === null) return false;
+      if (key === null) {
+        // the houses stand: now what lies about between them, nearest first
+        key = this.treads?.year === this.year ? [...this.cells.values()].filter(c => !c.dressed).sort((a, b) => this.#off(a.key) - this.#off(b.key))[0]?.key : undefined; // prettier-ignore
+        if (key === undefined) return false;
+        this.drawing = this.#dress(key);
+        return true;
+      }
       this.drawing = this.#draw(key);
     }
     while (performance.now() - t < ms)
@@ -132,6 +138,34 @@ export class NearBy {
         break;
       }
     return true;
+  }
+  // Where people walk has been worked out anew.
+  dress() {
+    for (const c of this.cells.values()) c.dressed = false;
+  }
+  *#dress(key) {
+    const c = this.cells.get(key),
+      { stage, homes } = this;
+    c.dressed = true;
+    if (c.extra) {
+      stage.take(c.extra);
+      c.extra.object.geometry.dispose();
+      c.meshes.splice(c.meshes.indexOf(c.extra), 1);
+      c.things = c.things.filter(t => !t.loose);
+      c.small = c.small === c.extra.object ? null : c.small;
+      c.extra = null;
+    }
+    const b = new Mason(0.4);
+    yield* clutter(b, (key % 97) / 97, { past: this.past, year: this.year, treads: this.treads, houses: c.houses, thing: t => c.things.push({ ...t, loose: true }) }); // prettier-ignore
+    if (this.cells.get(key) !== c) return;
+    if (b.p.length) {
+      const o = new THREE.Mesh(given(b.geometry()), homes.mat);
+      o.renderOrder = 1;
+      c.meshes.push((c.extra = stage.put(o, { x: 0, y: 0, z: 0 }, false)));
+      o.visible = !this.resting && this.#off(key) < this.fine;
+      c.tris[2] = b.p.length / 9;
+    }
+    this.#hide();
   }
   *#draw(key) {
     const { past, year, stage, homes } = this,
@@ -199,7 +233,7 @@ export class NearBy {
       thing(b.solids, h.mid[0], y, h.mid[1]);
       if (h.state === 'stands') {
         const from = soil.p.length;
-        soil.foot(h.out, 0, { wide: 0.5, full: 0.7, moss: 0.75 });
+        soil.foot(h.out, 0, { wide: 0.45, full: 0.6, moss: past.inner(...h.mid, year) ? 0 : 0.7 });
         for (let i = from; i < soil.p.length; i += 3)
           soil.p[i + 1] = past.y(soil.p[i], soil.p[i + 2]) + 0.065;
         if (

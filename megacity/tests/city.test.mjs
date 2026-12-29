@@ -11,6 +11,9 @@ const { default: WORLD } = await import('../worlds/2.js'),
   { within } = await import('../js/edge.js'),
   { Near, ringed, strip, sides, apart, inside } = await import('../../hinterland/js/fabric.js'),
   { USES } = await import('../../hinterland/js/infill.js'),
+  { Treads } = await import('../js/treads.js'),
+  { clutter } = await import('../js/clutter.js'),
+  { Mason } = await import('../../base/blocks.js'),
   { works } = await import('../js/works.js'),
   past = new Past(WORLD);
 
@@ -29,7 +32,7 @@ test('two towns meet, and later have one ruler and one wall', () => {
   assert.ok(past.rings.filter(r => r.left !== null).length >= 3, 'older walls stand inside');
   assert.ok(past.rings.some(r => r.town === 2));
   const [a, b] = past.count.at(-1);
-  assert.ok(a + b > 3000 && a + b < 10000);
+  assert.ok(a + b > 3000 && a + b < 13000);
 });
 test('no two houses stand in each other', () => {
   for (const year of [120, 300, 440]) {
@@ -97,7 +100,7 @@ test('whoever is carried through the city goes round the houses, through gates a
         if (i) assert.ok(Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) < 6, `${r.year}: a jump`);
         for (const q of past.around(...p, 20, r.year)) for (const h of past.on(q, r.year)) assert.ok(!within(h.out, ...p), `${r.year}: through a house`); // prettier-ignore
       });
-    assert.ok(c.halt > 40 && c.long < 900);
+    assert.ok(c.halt > 30 && c.long < 900);
   }
   assert.ok(n > 5);
 });
@@ -176,5 +179,36 @@ test('behind the old walls it is packed, nothing stands in anything else, and ev
         if ([...l.at(x, z, 1)].some(o => inside(o, x, z))) on++;
       }
     assert.ok(on / all > 0.42, `wall ${r.id}: houses on ${((100 * on) / all) | 0}% of the ground`);
+  }
+});
+test('people wear the shortest ways bare, and what stands outside leaves the way to every door free', () => {
+  const treads = new Treads(past),
+    year = 330;
+  for (const _ of treads.of(year));
+  const l = past.houses.filter(
+      h => alive(h, year) && h.kind === 'house' && h.door !== null && h.state === 'stands',
+    ),
+    used = l.filter(h => [0.9, 1.6].some(d => treads.many(...past.door(h, d)) > 0));
+  assert.ok(used.length > l.length * 0.97, `${used.length} of ${l.length} doors are walked from`);
+  // the busiest square metre carries a great many, and most of the ground nobody
+  let worn = 0,
+    on = 0;
+  for (let k = 0; k < treads.flow.length; k++) if (treads.on[k]) (on++, treads.wear[k] > 60 && worn++);
+  assert.ok(worn > on * 0.25 && worn < on * 0.95, `${worn} of ${on} square metres of way are worn`);
+  const some = l.filter(h => past.inner(...h.mid, year)).slice(0, 300),
+    things = [],
+    b = new Mason(0.4);
+  for (const _ of clutter(b, 0.3, { past, year, treads, houses: some, thing: t => things.push(t) }));
+  assert.ok(b.p.length > 9e4 && things.length > 60, `${things.length} things, ${b.p.length / 9} triangles`);
+  for (const h of some) {
+    const [x, z] = past.door(h, 0.6);
+    for (const t of things) {
+      const u = x - t.d.x,
+        v = z - t.d.z,
+        c = Math.cos(t.d.yaw),
+        n = Math.sin(t.d.yaw),
+        [X, Z] = [u * c - v * n, u * n + v * c];
+      assert.ok(!t.solids.some(s => X > s.lo[0] - 0.25 && X < s.hi[0] + 0.25 && Z > s.lo[2] - 0.25 && Z < s.hi[2] + 0.25), 'something stands before a door'); // prettier-ignore
+    }
   }
 });

@@ -15,6 +15,8 @@ of them, and watch the growth as a film that is played live.
 | `js/ground.js` | the ground of all years at once; a year is one number for the graphics card |
 | `js/model.js` | every house of a year in one draw, for the air and for the far end of a street |
 | `js/near.js`, `walls.js`, `yards.js`, `places.js` | the real houses, walls and premises near whoever walks, with Hinterland's own building code |
+| `js/treads.js` | where people really walk: everybody from their door to market, church, water, work and gate by the shortest way. The ground wears by it, and what stands outside keeps out of it |
+| `js/clutter.js` | what lies about between the houses: washing across the lane, things against the walls, something in every corner nobody passes through |
 | `js/works.js` | great buildings go up over years, cut off where the masons are, in scaffolding |
 | `js/rites.js`, `js/burial.js` | the way a funeral takes through the streets of its year; the people, the camera and the words of it, with `base/funeral.js`, `base/backlash.js` and `base/bier.js` |
 | `js/film.js` | the camera: which moments to slow down for comes from what happened, not from a list |

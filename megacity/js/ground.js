@@ -58,10 +58,14 @@ export function* paint(past) {
         for (let z = (floor(min(...zs) / K) + 0.5) * K; z < max(...zs); z += K)
           if (within(out, x, z)) px(x, z, ch, 1.4 + more, y);
     };
-  // a way is paved some time after there are enough houses beside it for somebody to pay for stones
+  // a way is paved some time after there are enough houses beside it for somebody to pay for stones, and where they have the means. The road through the
+  // town is everybody's; the back ways, where nobody of worth ever sets foot, stay earth for good
   const paved = w => (x, z) => {
     const l = [...past.lots.at(x, z, 15)].map(p => p.born).sort((a, b) => a - b);
-    return l.length < 6 ? null : max(w.born, l[5]) + { road: 25, street: 45, lane: 90 }[w.kind];
+    if (l.length < 6) return null;
+    const rich = [...past.lots.at(x, z, 15)].filter(p => p.means > { road: 0.2, street: 0.36, lane: 0.46 }[w.kind]).map(p => p.born).sort((a, b) => a - b); // prettier-ignore
+    const need = max(3, l.length * { road: 0.12, street: 0.3, lane: 0.42 }[w.kind]);
+    return rich.length < need ? null : max(w.born, l[5], rich[floor(need) - 1]) + { road: 25, street: 30, lane: 40 }[w.kind]; // prettier-ignore
   };
   let n = 0;
   for (const w of past.ways) {
@@ -162,6 +166,9 @@ export function* paint(past) {
     tHedge: { value: tex(hedge, FW, FH, THREE.RedFormat, THREE.LinearFilter) },
     tTown: { value: tex(town, FW, FH, THREE.RedFormat, THREE.NearestFilter) },
     uYearNow: { value: 0 },
+    tTread: { value: tex(new Uint8Array(4), 2, 2, THREE.RedFormat, THREE.LinearFilter) },
+    uTread: { value: new THREE.Vector4(0, 0, 0, 0) }, // where that lies, and one over how wide
+    uWorn: { value: 0 },
   };
 }
 const change = (s, ...p) => {
@@ -173,20 +180,26 @@ const change = (s, ...p) => {
 };
 // Stones as in Hinterland's streets (hinterland/js/shade.js); fields before there were streets.
 const PAVED = /* glsl */ `
-uniform sampler2D tPave,tSince,tField,tHedge,tTown;uniform float uYearNow;
-float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover){
+uniform sampler2D tPave,tSince,tField,tHedge,tTown,tTread;uniform float uYearNow;uniform vec4 uTread;uniform float uWorn;
+float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover,inout float pool){
   vec2 q=rel+uCam.xz,at=q/vec2(${(2 * EAST).toFixed(1)},${(2 * SOUTH).toFixed(1)})+.5;if(any(lessThan(at,vec2(.001)))||any(greaterThan(at,vec2(.999))))return 0.;
   vec2 w=uCamMod+rel;vec4 b=texture2D(tN,w/4.),f=texture2D(tN,w*.75),g=texture2D(tN,w/32.);float near=1.-smoothstep(22.,80.,d);
   vec2 since=texture2D(tSince,at+(b.zw-.5)*.0012+(f.zw-.5)*.0004).xy*255.*2.,m=texture2D(tPave,at).xy;if(since.x>uYearNow||since.x>505.)m.x=0.;m.x-=.14*(1.-clamp((uYearNow-since.x)/40.,0.,1.));if(since.y>uYearNow||since.y>505.)m.y=0.;
-  float bare=smoothstep(.40,.60,m.y+(b.y-.5)*.16+(g.x-.5)*.1);
+  float bare=smoothstep(.40,.60,m.y+(b.y-.5)*.16+(g.x-.5)*.1),trod=0.;
+  if(uWorn>0.){vec2 u=(q-uTread.xy)*uTread.zw;if(all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.))))trod=texture2D(tTread,u+(b.zw-.5)*.9*uTread.zw).x*uWorn;}
+  bare=max(bare,smoothstep(.10,.30,trod+(b.x-.5)*.16+(f.x-.5)*.08));
   vec4 F=texture2D(tField,at+(b.zw-.5)*.0012);
   if(F.a*510.<=uYearNow&&F.a<.99&&texture2D(tTown,at+(b.zw-.5)*.004).x*510.>uYearNow){float a=F.r*3.14159265,s=texture2D(tHedge,at+(b.zw-.5)*.0008).x*255./25.,in1=smoothstep(1.2,2.4,s+(b.x-.5)*1.2)*(1.-bare);
     float across=dot(q,vec2(-sin(a),cos(a))),h=F.g,row=1.-smoothstep(40.,170.,d),ridge=.5+.5*sin(across*(h<.3?5.2:3.1)+b.x*1.4),strip=floor(across/9.+h*7.);h=fract(h+.37*hash12(vec2(strip,floor(F.g*255.))));
     vec3 e=vec3(.098,.070,.044)*(.75+.5*f.x),crop=h<.34?vec3(.300,.225,.080):h<.60?vec3(.085,.130,.034):h<.80?vec3(.180,.170,.058):e*1.15;crop*=.78+.44*b.x;
     vec3 c=mix(crop,mix(e,crop,smoothstep(.2,.65,ridge+(f.x-.5)*.5)),row*.8);alb=mix(alb,c,in1*mix(.9,.6,smoothstep(150.,900.,d)));cover*=1.-in1*.85;bump=mix(bump,bump+vec2(-sin(a),cos(a))*cos(across*3.1+b.x*1.4)*.35*row,in1);}
-  if(m.x+m.y<.02)return 0.;
-  vec3 earth=vec3(.112,.088,.056)*(.6+.8*f.x)*(.8+.4*b.x);alb=mix(alb,earth,bare*.88);cover*=1.-bare*.92;
-  float edge0=(m.x-.5)*8.+(b.z-.5)*.7+(f.w-.5)*.3;if(edge0<-.2)return 0.;
+  if(m.x+m.y<.02&&trod<.02)return 0.;
+  // trodden earth: paler and dusty at the sides, dark and beaten where most go, and there the rain stands in it
+  float mud=smoothstep(.25,.75,trod+(b.x-.5)*.3),edge0=(m.x-.5)*8.+(b.z-.5)*.7+(f.w-.5)*.3;
+  vec3 earth=mix(vec3(.150,.112,.074),vec3(.086,.060,.040),mud)*(.55+.9*f.x)*(.75+.5*b.x);alb=mix(alb,earth,bare*.96);cover*=1.-bare*.92;bump=mix(bump,(f.zw-.5)*1.1*near+(b.zw-.5)*.9,bare);
+  if(edge0<.3&&near>0.){float low=g.y*.38+texture2D(tN,w/5.3).x*.62+(b.y-.5)*.12,p=smoothstep(.655,.68,low+.03*mud)*bare*smoothstep(.22,.42,trod)*near;
+    alb*=1.-.45*smoothstep(.57,.66,low+.03*mud)*bare*near;alb=mix(alb,vec3(.030,.026,.020),p);bump*=1.-p*.985;pool=p*smoothstep(.3,-.1,edge0);}
+  if(edge0<-.2)return bare;
   q=w+(g.zw-.5)*3.+(b.zw-.5)*.30;q=mat2(.82,.57,-.57,.82)*q;
   float row=floor(q.y/.62),a=q.x/(1.05+.5*hash12(vec2(row,3.)))+hash12(vec2(row,7.)),h=hash12(vec2(row,floor(a))),h2=fract(h*57.3);
   vec2 uv=vec2(fract(a),fract(q.y/.62)),e=min(uv,1.-uv)*vec2(1.3,.62),k=1.-smoothstep(vec2(0.),vec2(.085+.05*h2),e);
@@ -195,17 +208,24 @@ float pave(vec2 rel,float d,inout vec3 alb,inout vec2 bump,inout float cover){
   vec3 stone=mix(vec3(.225,.205,.180),vec3(.345,.310,.260),h)*mix(vec3(1.),vec3(.88,.96,1.08),h2*.6)*(.66+.68*f.x)*(.72+.56*b.x)*.50;
   vec2 lean=k*k*sign(uv-.5)*.95+(vec2(h2,fract(h*91.7))-.5)*.16;lean=(lean*mat2(.82,.57,-.57,.82)+(f.zw-.5)*.75+(b.zw-.5)*.35)*near;
   alb=mix(alb*mix(1.,.62,near*(1.-stands)*(1.-smoothstep(.5,1.2,lies))),stone,on);bump=mix(bump,lean,on);cover*=1.-on;
-  return on;
+  return max(on,bare);
 }`,
   LEANS = '  n=normalize(mix(normalize(n+vec3(bump.x,0.,bump.y)),nr,',
-  LIT = '  vec3 L=uLight;float nl=dot(n,L)';
+  LIT = '  vec3 L=uLight;float nl=dot(n,L)',
+  BOUNCE = 'vec3(.045,.060,.020)', // what grass throws back; earth and stone do not
+  SEEN = '  gl_FragColor=vec4(film(air(c,vP)),1.);';
 export const ground = {
   v: sandV,
   f: change(
     turfF,
     ['void main(){', `${PAVED}\nvoid main(){`],
-    [LEANS, `  float laid=pave(rel,d,alb,bump,cover);\n${LEANS}`],
+    [LEANS, `  float pool=0.,laid=pave(rel,d,alb,bump,cover,pool);\n${LEANS}`],
     [LIT, `  cover=max(cover,laid);\n${LIT}`],
+    [BOUNCE, `mix(${BOUNCE},vec3(.056,.049,.040),laid)`],
+    [
+      SEEN,
+      `  if(pool>0.)c=mix(c,skyAt(reflect(-V,n))*vec3(.42,.40,.37),pool*(.12+.70*pow(1.-sat(dot(n,V)),3.)));\n${SEEN}`,
+    ],
   ),
 };
 // Whether that ground is trodden, ploughed or built on that year: grass and trees ask.
@@ -235,4 +255,19 @@ export function asker(past, U) {
     return itself && edge > 2.2 && (round(x * 7) + round(z * 7)) % 23 ? min(bare, dug) : bare;
   };
   return ask;
+}
+// Where people walk that year (treads.js), for the shader above.
+export function trodden(U, t) {
+  U.tTread.value.dispose();
+  const T = (U.tTread.value = new THREE.DataTexture(
+    t.wear,
+    t.W,
+    t.H,
+    THREE.RedFormat,
+    THREE.UnsignedByteType,
+  ));
+  T.minFilter = T.magFilter = THREE.LinearFilter;
+  T.unpackAlignment = 1;
+  T.needsUpdate = true;
+  U.uTread.value.set(t.x0, t.z0, 1 / t.W, 1 / t.H);
 }

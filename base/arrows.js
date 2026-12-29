@@ -4,12 +4,13 @@
 import { Vector3, Mesh } from 'base/vendor/three.module.min.js';
 import { arrow } from './arms.js';
 const FALL = 9.8,
-  MOST = 24, // how many there are before the oldest is used again
+  MOST = 32, // how many there are before the oldest is used again
   STAYS = 45;
 export class Arrows {
+  // onSelf(p, q, o): the same for whoever is playing, for arrows that others shoot (cast): null, or { what, at(): where it is from then on }.
   // onTouch(t, o): one has met somebody (People.touch); gives 'stick', 'bounce' or 'gone'. Without people.touch() onHit is asked when one gets there.
-  constructor(stage, mat, { stops, people, onHit, onTouch }) {
-    Object.assign(this, { stage, stops, people, onHit, onTouch, next: 0 });
+  constructor(stage, mat, { stops, people, onHit, onTouch, onSelf }) {
+    Object.assign(this, { stage, stops, people, onHit, onTouch, onSelf, next: 0 });
     this.shapes = [arrow(), arrow(true)];
     const make = () => {
       const o = { x: 0, y: 0, z: 0, mesh: new Mesh(this.shapes[0], mat), left: 0 };
@@ -55,6 +56,7 @@ export class Arrows {
       bolt: !!bolt,
       mark: sure ? mark : null,
       t: 0,
+      by: null,
     });
     o.on = o.spin = null;
     o.mesh.geometry = this.shapes[+!!bolt];
@@ -75,6 +77,17 @@ export class Arrows {
     }
     this.#show(o);
   }
+  // One that somebody else shoots, to where they think their mark will be; it follows nobody. by: who.
+  cast(by, from, to, { speed, hurt }) {
+    const o = this.list[this.next++ % MOST];
+    Object.assign(o, from, { left: STAYS, stuck: false, hurt, bolt: false, mark: null, t: 0, by });
+    o.on = o.spin = null;
+    o.mesh.geometry = this.shapes[0];
+    o.due = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) / speed;
+    this.#steer(o, to.x, to.y, to.z);
+    o.due = 1e9;
+    this.#show(o);
+  }
   // So fast, and so high, that it gets there in the time it has left.
   #steer(o, x, y, z) {
     const t = Math.max(0.01, o.due - o.t);
@@ -86,6 +99,16 @@ export class Arrows {
     o.mesh.visible = true;
     o.mesh.quaternion.setFromUnitVectors(this.y, this.v.set(o.vx, o.vy, o.vz).normalize());
   }
+  // It bounces off something hard.
+  #off(o) {
+    const back = -(0.08 + 0.1 * Math.random());
+    o.vx = o.vx * back + (Math.random() - 0.5) * 3;
+    o.vz = o.vz * back + (Math.random() - 0.5) * 3;
+    o.vy = 1.5 + 2 * Math.random();
+    o.spin = 14 + 10 * Math.random();
+    o.left = 12;
+    return true;
+  }
   // It has met somebody. Whether it goes no further.
   #met(o, t) {
     const v = Math.hypot(o.vx, o.vy, o.vz) || 1,
@@ -93,15 +116,7 @@ export class Arrows {
       what = this.onTouch(t, o, way);
     o.mark = null;
     Object.assign(o, { x: t.hit.x, y: t.hit.y, z: t.hit.z });
-    if (what === 'bounce') {
-      const back = -(0.08 + 0.1 * Math.random());
-      o.vx = o.vx * back + (Math.random() - 0.5) * 3;
-      o.vz = o.vz * back + (Math.random() - 0.5) * 3;
-      o.vy = 1.5 + 2 * Math.random();
-      o.spin = 14 + 10 * Math.random();
-      o.left = 12;
-      return true;
-    }
+    if (what === 'bounce') return this.#off(o);
     const crowd = t.of.crowd,
       deep = o.bolt ? 0.28 : t.hit.part === 'shield' ? 0.6 : 0.56,
       fixed =
@@ -129,7 +144,8 @@ export class Arrows {
       }
       if (o.on) {
         // it goes along with whoever it is stuck in
-        const s = o.on.crowd.stuck(o.on.id, o.on);
+        const s = o.on.crowd ? o.on.crowd.stuck(o.on.id, o.on) : o.on.at();
+        if (s === null && !o.on.crowd) o.left = 0;
         o.mesh.visible = !!s;
         if (s) {
           Object.assign(o, { x: s.x, y: s.y, z: s.z });
@@ -157,7 +173,15 @@ export class Arrows {
         o.vy -= FALL * h;
         if (!o.spin && this.onTouch && this.people.touch) {
           const t = this.people.touch(was, [o.x, o.y, o.z]);
-          if (t && this.#met(o, t)) break;
+          if (t && !(o.by && (t.who.id === o.by.id || o.t < 0.06)) && this.#met(o, t)) break;
+          const s = o.by && this.onSelf?.(was, [o.x, o.y, o.z], o);
+          if (s) {
+            if (s.what === 'bounce') this.#off(o);
+            else if (s.at) o.on = { at: s.at };
+            else o.left = 0;
+            if (!(o.left > 0)) o.mesh.visible = false;
+            break;
+          }
         }
         if (o.t + i * h > 0.03 && this.stops(o.x, o.y, o.z)) o.stuck = true;
       }

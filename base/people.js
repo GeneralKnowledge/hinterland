@@ -9,8 +9,10 @@ import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
+import { stature, ducks } from './stature.js';
 import { hunt } from './pack.js';
 import { hash, smooth } from './random.js';
+import { Laid } from './laid.js';
 import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
@@ -62,6 +64,7 @@ export const houseOf = (p, n) =>
 
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
   CLOSE = 60; // or through somebody else
+const LINTEL = 1.72; // how high the doors of a village are (door() in handmade.js)
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -105,6 +108,9 @@ export class People {
           trodden: (o, c) => this.trodden?.(o, c),
         })
       : null;
+    // stage.laid, given by a game that wants it: whoever dies stays where they fell until somebody fetches them (laid.js), however many they are. Without it
+    // the last sixteen are left lying until the next day.
+    this.laid = stage.laid && this.crowd.moves ? new Laid(this) : null;
     this.clock = 0;
   }
   // A place to be, for someone doing something during one stretch of the day.
@@ -266,7 +272,8 @@ export class People {
         const d = Math.hypot(x - o.x, z - o.z);
         if (d < o.r) [x, z] = [o.x + ((x - o.x) * o.r) / (d || 1), o.z + ((z - o.z) * o.r) / (d || 1)];
       }
-    const inside = now === 'asleep' || now === 'ill';
+    const inside = now === 'asleep' || now === 'ill',
+      door = Math.min(inside ? far - u * far : 9, was === 'asleep' || was === 'ill' ? u * far : 9); // how far from the door they go in or come out by
     if (u >= 1 && inside) {
       if (!this.fray.has(this.id(world, p))) return null;
       return { x: h.x + x, z: h.z + z, yaw: 0, gear: (LOOK[p.job] ?? [0, 0, GEAR.none])[2], doing: now };
@@ -339,6 +346,8 @@ export class People {
       says: there ? at.says : undefined,
       lift: n?.up,
       exact: n?.exact,
+      low: door < 1.5 ? LINTEL : undefined,
+      under: smooth(1.5, 0.6, door),
     };
   }
   // On the way to where their people go at night, or back from it; nobody sees them while they are there.
@@ -383,11 +392,7 @@ export class People {
     const a = world.age(p),
       kin = world.kin(p),
       d = world.def(p.folk),
-      old = kin === 'old',
-      tall =
-        a < 16
-          ? 0.42 + 0.56 * smooth(0, 16, a)
-          : (old ? 1.22 : kin === 'machine' ? 1.04 : 0.94) + 0.12 * hash(p.id, 2, 897),
+      tall = stature(p, a, kin),
       arms = p.job === 'guard' || (p.job === 'leader' && d.chooses === 'strength'),
       steel = d.arms ?? 0.5;
     let gear = o.gear ?? GEAR.none,
@@ -400,7 +405,8 @@ export class People {
               ? GEAR.mace
               : GEAR.sword
             : GEAR.spear;
-      if (this.brawls && gear !== GEAR.spear && hash(p.id, 9, 897) < 0.25 + steel * 0.6) wear += WEAR.shield;
+      if (this.brawls && gear !== GEAR.spear && gear !== GEAR.bow && hash(p.id, 9, 897) < 0.25 + steel * 0.6)
+        wear += WEAR.shield;
       if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet;
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
@@ -418,10 +424,13 @@ export class People {
       folk: p.dye ?? colours(world, p.folk).dye,
       tone: hash(p.id, 3, 897),
       hood,
-      stoop: kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0,
+      // how they hold themselves and go: the dials of takes.js
+      manner: kin === 'human' && a > 52 ? { old: 0.9 * smooth(52, 76, a) } : undefined,
       work: 0,
       sit: 0,
       ...o,
+      // under a door as low as `low`, in metres, even the young bend
+      stoop: Math.max(o.stoop ?? 0, kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0, o.low ? ducks(o.tall ?? tall, o.low) * (o.under ?? 1) : 0), // prettier-ignore
       gear,
       wear,
       fit: o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
@@ -544,11 +553,13 @@ export class People {
     this.#round(list, dt);
     this.makeway?.update(list, this.stage.marches(), this.clock, eye);
     this.#weave(list);
+    this.laid?.lead(list, dt);
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
-    this.lying = this.lying.filter(l => day - l.day < 1.2);
-    for (const l of this.lying) {
+    if (this.laid) this.laid.show(list, seen);
+    else this.lying = this.lying.filter(l => day - l.day < 1.2);
+    for (const l of this.laid ? [] : this.lying) {
       const d = Math.hypot(l.x - eye.x, l.z - eye.z);
       if (d < seen)
         list.push({
@@ -567,6 +578,7 @@ export class People {
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
     this.crowd.show(list, dt);
+    this.laid?.settle(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;
@@ -724,10 +736,12 @@ export class People {
   }
   lie(world, p, x, z, day = world.day, yaw = hash(p.id, 9, 899) * 6.283) {
     this.fray.delete(this.id(world, p));
-    if (!this.lying.some(l => l.how.p === p && l.how.world === world))
+    // whoever is at rest already is somebody else: a game may give the place of one who died to the next
+    if (!this.lying.some(l => l.how.p === p && l.how.world === world && !l.pose && !l.bones && !l.old))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
-    if (this.lying.length > 16) this.lying.shift();
+    if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
+  // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
     if (world.calm?.(x, z)) return; // nobody minds, here
@@ -763,6 +777,7 @@ export class People {
       end,
       spares,
     });
+    this.onRoused?.(o, this.fray.get(k)); // a game may know more about how that one fights
   }
   // Whoever a blow could be meant for within r: [{ of, id, x, y, z, high: the middle of them above y, yaw, foe: means harm, low: has given up }]. Children are not among them.
   marks(st, r) {
@@ -935,6 +950,12 @@ export class People {
       if (hit && hit.k < (best?.hit.k ?? 9)) best = { of: this, who: o, hit };
     }
     return best;
+  }
+  // An arrow that was not meant for them, from one of their own: it hurts, and nobody is blamed.
+  grazed(who, hit, hurt) {
+    const n = hurt * through(hit.part, Math.max(0, who.wear ?? 0), false);
+    if (hit.part !== 'shield' && hit.part !== 'blade') who.p.health = Math.max(0.3, who.p.health - n);
+    this.brawls.feel(who, hit, { weight: 0.6, n, arrow: true });
   }
   // Somebody throws themselves at mark, going that way. Whether they went down.
   tackled(mark, dx, dz) {

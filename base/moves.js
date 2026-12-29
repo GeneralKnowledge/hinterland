@@ -9,6 +9,10 @@ import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
 import { Player, highstep } from './acting.js';
 import { ACTS } from './acts.js';
+import { MEDLEYS } from './medleys.js';
+import { Own, Spell, spellOf, piece, has } from './takes.js';
+import { Vary, bears, sprawl, turnOver } from './vary.js';
+import { dials, hold, hops, frail, lacks } from './frail.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -69,6 +73,15 @@ export const LANDS = {
   'melee-hook': 0.27,
   'kick-front': 0.37,
   'chop-tree': 0.15,
+};
+const FAR_WAYS = {
+  walk: ['walk', 1.2],
+  'walk-relaxed': ['walk', 1.1, { tired: 0.3 }],
+  'walk-female': ['walk', 1.1],
+  'walk-formal': ['walk', 1.2, { march: 0.75 }],
+  'walk-injured': ['walk', 0.7, { limp: 0.8 }],
+  jog: ['run', 2.8],
+  sprint: ['run', 4],
 };
 const LEFT = [PART.armL, PART.foreL, PART.handL],
   RIGHT = [PART.armR, PART.foreR, PART.handR],
@@ -328,6 +341,19 @@ export class Moves {
       at[j + 2],
     );
   }
+  // An arm that ends at the elbow. side: 0 left, 1 right. What is below shrinks to a point there: a turn that is none does that in the shader. After write().
+  cut(out, o, side) {
+    const j = (PART.foreL + side) * 3,
+      { at } = this;
+    for (const i of [PART.foreL + side, PART.handL + side]) {
+      const q = o + i * 8;
+      out.fill(0, q, q + 7);
+      out[q] = Math.SQRT1_2;
+      out[q + 4] = at[j] - JOINT[i][0];
+      out[q + 5] = at[j + 1];
+      out[q + 6] = at[j + 2];
+    }
+  }
   #put(out, q, x, y, z, w, r, X, Y, Z) {
     const tx = 2 * (y * r[2] - z * r[1]),
       ty = 2 * (z * r[0] - x * r[2]),
@@ -348,12 +374,34 @@ export class Moves {
     const kept = (this.tables ??= new Map()).get(names);
     if (kept) return kept;
     const rows = [];
-    const at = {};
+    const at = {},
+      many = {};
     for (const n of names) {
       const long = n.long ?? CLIPS[n][2],
         k = Math.max(2, Math.round(long * rate));
       at[n.name ?? n] = [rows.length, k, long];
       for (let i = 0; i < k; i++) rows.push([n, (i / k) * long]);
+      // those who walk or run far off do it in a few ways too: many[clip] are the first rows of each
+      if (FAR_WAYS[n]) {
+        const [kind, v, dials] = FAR_WAYS[n];
+        many[n] = Array.from({ length: 6 }, (_, w) => {
+          const own = new Own(kind, w * 17 + 5).set({ ...dials, ...(w === 5 ? { old: 0.6 } : {}) }),
+            first = rows.length,
+            by = { pose: (M, t) => own.pose(M.a, CLIPS[n][4] + t / long, v), level: 1 };
+          for (let i = 0; i < k; i++) rows.push([by, (i / k) * long]);
+          return first;
+        });
+      } else if (!n.pose && !LIES.test(n) && rows.length < 3400) {
+        // (a picture may be no more than 4,096 high on some telephones)
+        const spell = !n.startsWith('sitting') && spellOf(n);
+        many[n] = Array.from({ length: spell ? 5 : 3 }, (_, w) => {
+          const first = rows.length,
+            own = new Vary(w * 31 + 7),
+            by = { pose: (M, t) => (spell ? piece(spell, w * 3 + 1, t / long, M.a) : own.pose(M, n, t, M.a, { n: 0 })), level: 1 }; // prettier-ignore
+          for (let i = 0; i < k; i++) rows.push([by, (i / k) * long]);
+          return first;
+        });
+      }
     }
     const d = new Float32Array(rows.length * PARTS * 8);
     rows.forEach(([n, t], i) => {
@@ -362,7 +410,7 @@ export class Moves {
       if (/^walk/.test(n)) this.stretch(a, 1.25);
       this.write(a, d, i * PARTS * 8, /^polearm/.test(n) ? 0 : 1);
     });
-    const o = { at, rows: rows.length, texture: poses(d, rows.length) };
+    const o = { at, many, rows: rows.length, texture: poses(d, rows.length) };
     this.tables.set(names, o);
     return o;
   }
@@ -396,6 +444,7 @@ export function poses(d, rows) {
 // ---- what somebody does with themselves
 const of = (id, k, list) => list[Math.floor(hash(id, k, 931) * list.length) % list.length],
   SPEAR = 1,
+  BOW = 7,
   SWORD = 4,
   MACE = 5,
   TOOL = 0,
@@ -463,7 +512,7 @@ export function habit(p, v, t, uses) {
           ? 'walk-carry'
           : bad || p.lame
             ? 'walk-injured'
-            : /^(march|display)$/.test(p.act)
+            : /^(march|display|bears)$/.test(p.act)
               ? 'walk-formal'
               : of(id, 2, ['walk', 'walk-relaxed', 'walk-relaxed', 'walk-female', 'walk']),
       k = s / CLIPS[c][3],
@@ -480,11 +529,13 @@ export function habit(p, v, t, uses) {
     return [
       g === SPEAR
         ? 'polearm-idle'
-        : g === SWORD || g === MACE
-          ? 'idle-sword'
-          : g === TOOL
-            ? 'one-hand-weapon-idle'
-            : 'fighting-idle',
+        : g === BOW
+          ? 'idle-a'
+          : g === SWORD || g === MACE
+            ? 'idle-sword'
+            : g === TOOL
+              ? 'one-hand-weapon-idle'
+              : 'fighting-idle',
       1,
       1,
       0,
@@ -805,6 +856,45 @@ export function ward(moves, a, k, { shield, both }, side, high) {
     moves.point(a, PART.foreL, [0.35, 0.65 + lift, -0.6], [1, 0, 0], k);
   }
 }
+// How somebody goes about: what is known of them as dials of takes.js. p.manner may give any of them (old, drunk, sad, proud, tired ...), 0 to 1; what
+// injuries do (frail.js) comes on top.
+export function manner(p, name = '') {
+  const m = { ...p.manner };
+  if (p.lame) m.limp ??= p.lame < 0 ? -1 : 1;
+  else if ((p.p?.health ?? 1) < 0.5) m.belly ??= 0.8;
+  if (name === 'walk-formal') m.march ??= 0.75;
+  return dials(p, m);
+}
+// A hand on their own belly. side: 0 left, 1 right.
+function shuts(moves, a, side, k, out, o) {
+  moves.write(a, out, o);
+  const [x, y, z] = moves.at,
+    q = [a[3], a[4], a[5], a[6]],
+    v = [side ? 0.05 : -0.04, 0.1 + 0.05 * side, -0.165],
+    tx = 2 * (q[1] * v[2] - q[2] * v[1]),
+    ty = 2 * (q[2] * v[0] - q[0] * v[2]),
+    tz = 2 * (q[0] * v[1] - q[1] * v[0]);
+  moves.reach(
+    a,
+    side,
+    [
+      x + v[0] + q[3] * tx + q[1] * tz - q[2] * ty,
+      y + v[1] + q[3] * ty + q[2] * tx - q[0] * tz,
+      z + v[2] + q[3] * tz + q[0] * ty - q[1] * tx,
+    ],
+    [side ? 0.9 : -0.9, -0.5, 0.3],
+    out,
+    o,
+    k,
+  );
+}
+const STEPS = /^walk(?!-backwards)|^jog|^sprint|-run$/,
+  ARMS = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0],
+  LEGLESS = [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0].map((w, i) => (i ? w : 0)),
+  // whoever does this lies in the end: vary.js has them lie differently each time. Everything else is done a little differently at every stroke
+  LIES = /^(death|sleeping|laytoidle|roll)/,
+  // half of all people do these the other way round, if there is nothing in their hands
+  EITHER = /^(death|sleeping|hit|sit-|sitting|kneel|insult|reject|angry|cheer|dance|idle-foldarms|fixing)/;
 // One body going from one thing to the next. show() is called once a frame with what they do now.
 const HOLDS = [
   ['braced', braced],
@@ -815,6 +905,19 @@ const HOLDS = [
   ['leans', leans],
   ['drags', drags],
 ];
+const BACK = Array.from({ length: 15 }, (_, i) => (i === PART.chest || i === PART.head ? 1 : 0)),
+  ONE = [0, 1].map(s => Array.from({ length: 15 }, (_, i) => (i === PART.armL + s || i === PART.foreL + s || i === PART.handL + s ? 1 : 0))); // prettier-ignore
+// How far an arm of pose b is lifted, 0 to 1: hanging down it is not saying anything. i: 0 left, 1 right.
+function says(b, i) {
+  let most = 0;
+  for (const part of [PART.armL + i, PART.foreL + i]) {
+    const p = 3 + part * 4,
+      l = b[p] ** 2 + b[p + 1] ** 2 + b[p + 2] ** 2 + b[p + 3] ** 2 || 1;
+    most = Math.max(most, (2 * (b[p] ** 2 + b[p + 2] ** 2)) / l); // 1 - cos of how far it is from hanging
+  }
+  const k = Math.max(0, Math.min(1, (most - 0.12) / 0.6));
+  return k * k * (3 - 2 * k);
+}
 export class Mover {
   constructor(id) {
     this.id = id;
@@ -832,6 +935,56 @@ export class Mover {
     this.ph = hash(id, 7, 931);
     this.reach = 1;
   }
+  // What they do at t seconds of a clip, in their own way: walking and running (their clips' names only say which of the two), standing about and talking are
+  // takes.js, work and blows are vary.js.
+  #own(moves, name, t, p, v, dt, out) {
+    const m = (this.manners = manner(p, name)),
+      // whoever holds something keeps the arms of the clip
+      arms = () => moves.mix(out, moves.sample(name, t, (moves.d1 ??= new Float64Array(WIDE))), 1, ARMS);
+    if (STEPS.test(name)) {
+      const own = this.#legs(p, name);
+      own.set(m, dt).pose(out, this.step, v);
+      if (name === 'walk-carry' || name === 'polearm-run') arms();
+      return out;
+    }
+    const spell = spellOf(name, p.act),
+      free = (p.gear ?? -1) < 0;
+    if (spell && has(spell) && !p.down) {
+      const sits = name.startsWith('sitting');
+      if (this.spell?.kind !== spell) this.spell = new Spell(spell, this.id);
+      if (sits) return this.#seated(moves, name, t, p, dt, out, m);
+      this.spell.pose(out, name === this.now ? dt : 0);
+      if (!free) arms();
+      return bears(moves, out, m);
+    }
+    const blow = name in LANDS,
+      once = blow || !LOOPS.test(name),
+      n = p.down || !once ? 0 : (this.strokes ?? 0), // whoever is dead lies as they lie
+      over = free && !(p.wear & 8) && EITHER.test(name) && hash(this.id, n, 5604) < 0.5;
+    if (LIES.test(name)) sprawl(moves, moves.sample(name, t, out), this.id, n, name === 'sleeping' ? 0.35 : 1);
+    else (this.vary ??= new Vary(this.id)).pose(moves, name, t, out, { lands: LANDS[name], n: once ? n : undefined, manner: m }); // prettier-ignore
+    return over ? turnOver(out) : out;
+  }
+  // Sitting: the hips and legs as recorded, which seat.js then puts on whatever it is; back, head and arms from the recordings of people who sit. Those who
+  // talk do it as others do standing, and in between their hands go back to where those of somebody sitting are. Whoever has something in their hands only sits differently.
+  #seated(moves, name, t, p, dt, out, m) {
+    const way = (this.vary ??= new Vary(this.id)).pose(moves, name, t, out, { manner: m }),
+      own = this.spell.pose((moves.d1 ??= new Float64Array(WIDE)), name === this.now ? dt : 0);
+    if (p.act && p.act !== name) moves.mix(way, own, 0.35, BACK);
+    else if (this.spell.kind === 'sits') moves.mix(way, own, 1, LEGLESS);
+    else {
+      moves.mix(way, own, 0.6, BACK);
+      for (const i of [0, 1]) moves.mix(way, own, says(own, i), ONE[i]);
+    }
+    return way;
+  }
+  // Their own legs: a walk, a run, or hopping on the one that is left.
+  #legs(p, name) {
+    const hop = hops(p),
+      kind = hop ? (hop < 0 ? 'hops' : 'hops-') : name.startsWith('walk') ? 'walk' : 'run',
+      all = (this.legs ??= {});
+    return (all[kind] ??= new Own(kind, this.id).set(manner(p, name)));
+  }
   #go(name, quick) {
     this.was = this.now;
     this.wt = this.t;
@@ -844,6 +997,7 @@ export class Mover {
   // fast, and which stretch of it, 0 to 1; stay: it ends there and is held until something else is asked for.
   once(name, lands, { rate, from = 0, to = 1, stay = false } = {}) {
     const long = CLIPS[name][2];
+    this.strokes = (this.strokes ?? 0) + 1;
     this.#go(name, 0.09);
     this.t = from * long;
     this.busy = (to - from) * long;
@@ -870,6 +1024,7 @@ export class Mover {
   // they have felt; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
   // kneel, lame. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
+  // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
@@ -955,12 +1110,19 @@ export class Mover {
     this.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - this.look) * (1 - Math.exp(-dt * 4));
     this.call += ((p.call ?? 0) - this.call) * (1 - Math.exp(-dt * 3));
     this.roar += ((p.roar ?? 0) - this.roar) * (1 - Math.exp(-dt * 7));
-    let a = moves.sample(this.now, this.t, moves.a);
-    if (/^walk|^jog|^sprint|-run$/.test(this.now)) moves.stretch(a, this.reach);
+    const pace = v / (p.tall ?? 1),
+      get = (name, t, out) => this.#own(moves, name, t, p, pace, dt, out),
+      steps = STEPS.test(this.now) ? this.now : this.fade < 1 && STEPS.test(this.was) ? this.was : null;
+    // once round for as far as two of their steps go
+    if (steps)
+      this.step =
+        ((this.step ?? hash(this.id, 11, 931)) +
+          (dt * Math.max(0.2, pace)) / this.#legs(p, steps).far(pace)) %
+        1;
+    let a = get(this.now, this.t, moves.a);
     if (this.fade < 1) {
-      const b = moves.sample(this.was, this.wt, moves.b),
+      const b = get(this.was, this.wt, moves.b),
         k = this.fade;
-      if (/^walk|^jog|^sprint|-run$/.test(this.was)) moves.stretch(b, this.reach);
       moves.mix(b, a, k * k * (3 - 2 * k));
       a = b;
     }
@@ -1002,7 +1164,8 @@ export class Mover {
     this.high1 = ease(this.high1 ?? 0, p.highstep ?? 0, 14, 6);
     if (this.high1 > 0.02) highstep(a, this.high1);
     // a movement made of key poses: acts.js
-    if (this.player || p.plays || p.act in ACTS) (this.player ??= new Player()).bend(moves, a, p, dt, time);
+    if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
+      (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
     this.jolts?.bend(moves, a, dt);
     if (this.roar > 0.02 && !p.down) {
       const r = this.roar;
@@ -1036,6 +1199,17 @@ export class Mover {
       }
       if (p.stoop > 0.03 && this.four < 0.5) moves.turn(a, [10, 5, 6, 7, 8, 11, 12], -p.stoop);
     }
+    if (p.frail || p.lost) {
+      hold(moves, a, p, PART);
+      // an open belly is held shut with whichever hand has nothing else to do, or with both
+      const open =
+        p.down || this.busy > 0 || this.wards > 0.05 || p.mixes || p.plays ? 0 : (frail(p).belly ?? 0);
+      this.shut = ease(this.shut ?? 0, open > 0.3 ? 1 : 0, 5);
+      if (this.shut > 0.02)
+        for (const side of [0, 1])
+          if (!lacks(p, 'arm', side ? 1 : -1) && (side ? (p.gear ?? -1) < 0 && open > 0.6 : !(p.wear & 8)))
+            shuts(moves, a, side, this.shut, out, o);
+    }
     this.does = use;
     this.hands?.(moves, a, dt); // things held, if the crowd draws them: atwork.js
     moves.write(a, out, o, this.level);
@@ -1048,6 +1222,7 @@ export class Mover {
     }
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     this.props = this.gait?.props(moves, a, PART);
+    if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
     return moves.at;
   }
 }

@@ -344,7 +344,6 @@ export class Wild {
         p.born = -(m.age + (day - m.since) / YEAR);
         const {
           wear: _w,
-          tall: _t,
           build: _b,
           ...d
         } = guise(p.id, { sign: b.ways.sign, skins: 0.4 * (b.ways.skins ?? 0) });

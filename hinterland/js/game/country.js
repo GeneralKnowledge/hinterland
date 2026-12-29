@@ -40,6 +40,7 @@ export function country(g) {
       [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
       edge.habitats.around(x, z, r),
     );
+  stage.laid = true; // whoever dies stays where they fell: js/fallen.js
   // And who is about besides people, whom they find their way round as they do round each other (base/weave.js): whoever is playing, and carts.
   stage.others = me => {
     const l = [{ id: 'you', x: st.x, z: st.z, r: 0.3 }].concat(g.haulage?.about ?? []);
@@ -126,8 +127,8 @@ export function country(g) {
   ]);
   const lands = [...near.keys()];
   counted.of = id => roads.trade?.s.nodes[id]?.folk ?? null;
-  felled.test = (x, z, r) => edge.outside.test(x, z, r);
-  taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4);
+  felled.test = (x, z, r) => edge.outside.test(x, z, r) || g.fallen?.holds(x, z);
+  taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4) || g.fallen?.holds(x, z);
   swept.test = (x, z, kind) =>
     (FUEL.has(kind) && carried(x, z)) ||
     tidy(x, z) ||
@@ -228,10 +229,10 @@ export function country(g) {
     else stage.clip.stale();
     for (const h of homes) if (Math.hypot(h.x - eye.x, h.z - eye.z) < 2000) grove.renew(h.x, h.z, 95);
   }
-  // Every fight is over, and nobody lies about.
+  // Every fight is over.
   function hush() {
     for (const p of peopled) {
-      p.people.lying.length = 0;
+      if (!p.people.laid) p.people.lying.length = 0;
       p.people.fray.clear();
     }
   }
@@ -324,6 +325,12 @@ export function country(g) {
     },
     set onWind(f) {
       for (const p of peopled) p.people.onWind = f;
+    },
+    set onLoose(f) {
+      for (const p of peopled) p.people.onLoose = f;
+    },
+    set sees(f) {
+      for (const p of peopled) p.people.sees = f;
     },
     set guarded(f) {
       for (const p of peopled) p.people.guarded = f;

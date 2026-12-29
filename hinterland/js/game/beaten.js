@@ -15,26 +15,45 @@ const WAKE = {
 
 export function beaten(g) {
   const { stage, st, one, sound, crowd, roads, cities, here, folk, villages, craft } = g;
+  // Knocked out by the guards of a city: they are ready for the next time, they keep whatever one fought with, and it takes until the next day to be oneself again.
+  const guards = o => cities.find(c => c.world === o?.world && o.p?.job === 'guard'),
+    taken = () => {
+      const l = [...new Set([...st.arms, st.sword])].filter(k => k && k !== AXE);
+      for (const k of l) disarm(st, k);
+      const had = [...l.map(k => ARMS[k].short.toLowerCase()), ...(st.shield ? ['shield'] : [])];
+      st.shield = 0;
+      if (st.wear) {
+        strip(st, WEAR.helmet | WEAR.plates);
+        had.push('armour');
+      }
+      return had;
+    };
   const fight = new Fight(stage, crowd, st, one, {
     frag: FRAG,
     sound,
     stops: (x, y, z) => g.solidAt(x, y, z),
-    onOut: o =>
-      (o?.world?.out ?? g.law.takes(o))
+    onOut: o => {
+      const c = guards(o);
+      if (c) {
+        c.garrison.won();
+        st.weak = st.T + 0.6;
+      }
+      return (o?.world?.out ?? g.law.takes(o))
         ? g.shell.blink(o?.world?.out ?? g.law.takes(o))
         : g.shell.blink(() => {
             // whoever did it takes what they want and leaves
             st.T += 0.35 + 0.3 * Math.random();
-            const lost = [];
-            if (st.sword && st.sword !== AXE && Math.random() < 0.6) {
+            const by = guards(o),
+              lost = by ? taken() : [];
+            if (!by && st.sword && st.sword !== AXE && Math.random() < 0.6) {
               lost.push(ARMS[st.sword].short.toLowerCase());
               disarm(st, st.sword);
             }
-            if (st.shield && Math.random() < 0.3) {
+            if (!by && st.shield && Math.random() < 0.3) {
               st.shield = 0;
               lost.push('shield');
             }
-            if (st.wear && Math.random() < 0.4) {
+            if (!by && st.wear && Math.random() < 0.4) {
               strip(st, WEAR.helmet | WEAR.plates);
               lost.push('armour');
             }
@@ -62,7 +81,7 @@ export function beaten(g) {
               o?.says
                 ? o.says
                 : gate
-                  ? 'You wake outside the gate, in the dust. Nobody has come to help you up.'
+                  ? `You wake outside the gate, in the dust. ${lost.length && by ? `The guards have kept your ${lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ${lost.at(-1)}` : lost[0]}, and there are more of them on the wall.` : 'Nobody has come to help you up.'}`
                   : words
                     ? `You wake where they left you. ${words}`
                     : lost.length
@@ -72,8 +91,10 @@ export function beaten(g) {
                         : WAKE[most(st.x, st.z)],
               7,
             );
-          }),
+          });
+    },
   });
+  fight.most = () => (st.T < (st.weak ?? -1) ? 0.6 : 1);
 
   fight.onAir = (yaw, hands, more) => craft.chop(yaw, hands, more);
   return { fight };

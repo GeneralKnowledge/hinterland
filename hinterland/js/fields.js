@@ -88,6 +88,22 @@ export function called(o, day, near) {
   return up(l[Math.floor(h * l.length)]);
 }
 
+// Whether the dead can be put there: dry and level, off the road, and not among houses. town: just outside a city's wall is as good.
+export function digs(x, z, r, open = 1, town = false) {
+  if (road(x, z) < r + 3 || tidy(x, z) || hallowed(x, z, r + 6) || loneNear(x, z, 22 + r).length)
+    return false;
+  if (!town && (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345) || settled(x, z, 62 + r))) return false;
+  const y = sample(x, z);
+  if (out.hue > open) return false;
+  for (let i = 0; i < 8; i++) {
+    const X = x + r * Math.cos(i * 0.785),
+      Z = z + r * Math.sin(i * 0.785),
+      e = sample(X, Z);
+    if (Math.abs(e - y) > 0.25 + 0.16 * r || e < water(X, Z) + 0.35) return false;
+  }
+  return true;
+}
+
 export class Fields {
   constructor(g) {
     this.g = g;
@@ -110,22 +126,6 @@ export class Fields {
       near = roads.trade?.nearNode?.(o, plain);
     return called(o, this.g.date(), near && D(near, o) < 900 ? roads.name1(near.id) : null);
   }
-  // Whether the dead can be put there: dry and level, off the road, and not among houses.
-  #free(x, z, r, open = 1) {
-    if (road(x, z) < r + 3 || tidy(x, z) || hallowed(x, z, r + 6) || loneNear(x, z, 22 + r).length)
-      return false;
-    if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345)) return false;
-    if (settled(x, z, 62 + r)) return false;
-    const y = sample(x, z);
-    if (out.hue > open) return false;
-    for (let i = 0; i < 8; i++) {
-      const X = x + r * Math.cos(i * 0.785),
-        Z = z + r * Math.sin(i * 0.785),
-        e = sample(X, Z);
-      if (Math.abs(e - y) > 0.25 + 0.16 * r || e < water(X, Z) + 0.35) return false;
-    }
-    return true;
-  }
   // Another game has been taken up, and the roads of its world are known: all that has happened so far.
   begin() {
     this.clear();
@@ -135,8 +135,8 @@ export class Fields {
   #gather() {
     const { g, s } = this,
       day = g.date();
-    gather(s, g.ledger.deeds({ kind: ['fight', 'robbed'] }, 999).reverse(), (...a) => this.#free(...a));
-    if (!s.old) ancient(s, g.st.seed, day, (x, z, r) => road(x, z) < 45 && this.#free(x, z, r, 0.3));
+    gather(s, g.ledger.deeds({ kind: ['fight', 'robbed'] }, 999).reverse(), digs);
+    if (!s.old) ancient(s, g.st.seed, day, (x, z, r) => road(x, z) < 45 && digs(x, z, r, 0.3));
     fades(s, day);
     clearings(s.list.filter(o => o.n >= MANY).map(o => ({ x: o.x, z: o.z, r: Math.round(broad(o.n) * 1.45 + 5), bare: Math.max(0, 0.8 - 0.2 * Math.floor((2 * (day - o.day)) / YEAR)) }))); // prettier-ignore
   }
@@ -159,12 +159,17 @@ export class Fields {
       if (d > SEEN) continue;
       here.add(o.k);
       if (!g.flight.on && d < 30 && o.n >= MANY) o.found = true;
-      const old = day - o.day;
+      const old = day - o.day,
+        n = old < 90 ? Math.max(0, o.n - (g.fallen?.unburied(o, CLOSE) ?? 0)) : o.n; // whoever still lies there is in no grave
+      if (!n) {
+        here.delete(o.k);
+        continue;
+      }
       if (old < CROWS && o.n >= MANY && (!fresh || d < D(fresh, eye))) fresh = o;
-      const sig = [o.n, o.taken.length, old < 2 ? 0 : old < 48 ? 1 + Math.floor(old / 4) : 14 + Math.floor((6 * old) / YEAR), !!this.name(o)].join(); // prettier-ignore
+      const sig = [n, o.taken.length, old < 2 ? 0 : old < 48 ? 1 + Math.floor(old / 4) : 14 + Math.floor((6 * old) / YEAR), !!this.name(o)].join(); // prettier-ignore
       if (drawn.get(o.k)?.sig === sig || left < 1) continue;
       left--;
-      drawn.set(o.k, { sig, lies: this.#draw(o, old) });
+      drawn.set(o.k, { sig, lies: this.#draw(n === o.n ? o : { ...o, n }, old) });
     }
     for (const k of drawn.keys())
       if (!here.has(k)) {

@@ -88,6 +88,7 @@ export class Water {
     this.stage.show(on);
   }
   ring(x, z, size = 1) {
+    if (this.stage.ripples?.drop(x, z, size)) return;
     const r = this.rings.reduce((a, b) => (b.t > a.t ? b : a));
     Object.assign(r, { t: 0, size });
     r.at.x = x;

@@ -621,18 +621,21 @@ export class Forest extends Part {
           b = brook(x, z),
           over = pooled(x, z), // still water breathes more of it than any brook
           low = over ? 1.6 : b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
-        if (low)
-          l.push({
-            x,
-            z,
-            low,
-            y: sample(x, z) + 1.4,
-            w: 15 + 14 * hash(i, j, 957),
-            h: 2.6 + 2 * hash(i, j, 958),
-            seed: hash(i, j, 959),
-            thick: 0,
-            far: 230,
-          });
+        if (!low) continue;
+        const y = sample(x, z),
+          wet = water(x, z),
+          h = 2.6 + 2 * hash(i, j, 958);
+        l.push({
+          x,
+          z,
+          low,
+          y: wet > y + 0.7 ? wet + h : y + 1.4, // over deep water it lies on it, and is not cut by it
+          w: 15 + 14 * hash(i, j, 957),
+          h,
+          seed: hash(i, j, 959),
+          thick: 0,
+          far: 230,
+        });
       }
     mist.add(...l);
   }

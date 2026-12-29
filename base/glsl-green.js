@@ -441,34 +441,57 @@ void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vF=aFlow;vR=aRun;float d=leng
 export const waterF = /* glsl */ `
 ${FRAG}
 ${AURORA}
-varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform sampler2D tGlass;uniform vec4 uGlass; // the picture so far, which still water gives back: its size in dots, how much of it, 1 / tan of half the view
+varying vec3 vP;varying vec4 vF;varying vec2 vR;uniform sampler2D tGlass;uniform vec4 uGlass; // the picture so far, which water gives back and lets through: its size in dots, how much of it, 1 / tan of half the view
 uniform vec2 uTrees; // how high the woods stand round about, how much of the sky they take
+uniform sampler2D tStir;uniform vec4 uStir;uniform float uDrops; // ripples.js: rings and wakes, the square they are in, whether there are any; how hard it rains
+// White water: threads and lace that break up, never a sheet. p: metres along and across the current, k: how much of it is white
+float lace(vec2 p,float k){vec4 a=texture2D(tN,p/vec2(5.2,1.3)),b=texture2D(tN,p/vec2(1.5,.40)+a.zw*.12+.37);
+  float web=1.-abs(a.x+b.y-1.)*2.4,bub=b.x*.6+texture2D(tN,p/vec2(.42,.2)).y*.4;return smoothstep(1.02-k*.95,1.30-k*.62,web*.62+bub*.55);}
+// Rings where drops fall: every little square has one now and then.
+vec3 drops(vec2 w){vec3 o=vec3(0.);for(int i=0;i<2;i++){vec2 q=w*(1.9+1.3*float(i))+float(i)*7.3,c=floor(q);float h=hash12(c),t=uTime*(1.2+.5*h)+h*9.,n=floor(t);t-=n;
+  if(hash12(c+n*1.7)>uDrops*.8)continue;vec2 r=q-c-.5-.3*(vec2(hash12(c+n+.3),hash12(c-n))-.5);float d=length(r),e=(d-.05-.32*t)*20.,k=exp(-e*e*.22)*(1.-t);o+=vec3(r/max(d,.01)*sin(e)*k,k*max(cos(e*1.3),0.)*sat(.25-r.y*2.5+.4));}return o;}
 void main(){
   float d=length(vP);vec3 V=-vP/d;vec2 w=uCamMod+vP.xz,rel=vP.xz;float y=vP.y+uCam.y;
   int l=int(lodAt(rel));float dep=y-groundAt(rel,l);if(dep<-.4)discard;
   // two sheets of ripples carried along, swapping before they stretch
-  vec2 v=vF.xy*vF.z;float t=uTime*.45,p0=fract(t),p1=fract(t+.5),k=abs(p0*2.-1.);
+  vec2 v=vF.xy*vF.z;float go=abs(vF.z),t=uTime*.45,p0=fract(t),p1=fract(t+.5),k=abs(p0*2.-1.);
   vec4 a0=texture2D(tN,(w-v*p0*2.2)/7.+.13*floor(t)),a1=texture2D(tN,(w-v*p1*2.2)/7.+.13*floor(t+.5)+.5),b0=texture2D(tN,(w-v*p0*2.2)/1.9),b1=texture2D(tN,(w-v*p1*2.2)/1.9+.4);
-  vec4 A=mix(a0,a1,k),B=mix(b0,b1,k);float near=1.-smoothstep(12.,90.,d),mid=1.-smoothstep(90.,600.,d),rough=.10+.34*sat(vF.z*.28)+.5*vF.w;
-  vec2 bp=((A.zw-.5)*mid*.9+(B.zw-.5)*near*.8)*rough;vec3 n=normalize(vec3(bp.x,1.,bp.y));
-  float nv=max(dot(n,V),.02),fr=.025+.975*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
+  float riff=smoothstep(.30,.06,dep)*sat(go*1.3-.35);
+  vec4 A=mix(a0,a1,k),B=mix(b0,b1,k);float near=1.-smoothstep(12.,90.,d),mid=1.-smoothstep(90.,600.,d),rough=.08+.30*sat(go*.45)+.30*riff+.5*vF.w;
+  vec2 bp=((A.zw-.5)*mid*.9+(B.zw-.5)*near*.8)*rough;float white=0.;
+  if(uStir.w>0.){vec2 q=(rel-uStir.xy)/uStir.z+.5,m=min(q,1.-q);float in1=smoothstep(0.,.10,min(m.x,m.y));if(in1>0.){float e=1./float(textureSize(tStir,0).x);
+    vec4 s0=texture2D(tStir,q),s1=texture2D(tStir,q+vec2(e,0.)),s2=texture2D(tStir,q+vec2(0.,e));vec2 g=vec2(s1.x-s0.x,s2.x-s0.x)/(e*uStir.z)*6.;bp-=g/(1.+1.9*length(g))*in1;white=s0.z*in1;}}
+  float ring=0.;if(uDrops>0.&&d<26.){vec3 q=drops(w)*(1.-smoothstep(12.,26.,d));bp+=q.xy*.5;ring=q.z;}
+  vec3 n=normalize(vec3(bp.x,1.,bp.y));
+  float nv=max(dot(n,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   // what it mirrors: sky, or the woods and slopes along the banks
   float line=uTrees.x*(.55+.9*textureLod(tN,vec2(atan(r.z,r.x)*.9+uCam.z*.0006,uCam.x*.0004),0.).x);
   vec3 sky=skyAt(normalize(r));if(uAur>0.)sky+=aurora(normalize(vec3(r.x,max(r.y,.031),r.z)));vec3 woods=vec3(.020,.036,.013)*(uAmbUp*1.6+uAmbSide+uLightCol*.16);vec3 mir=mix(woods,sky*vec3(.86,.90,.86),smoothstep(line-.05,line+.07,r.y));
   float s=softSand(rel,y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
-  // what is under it
-  float thick=max(dep,0.)/max(nv,.25);vec3 tr=exp(-thick*vec3(.95,.42,.55));vec4 g=texture(tM,vec3((w+V.xz/max(V.y,.2)*dep*.4)/4.,3.));
-  float ca=pow(sat(1.-abs(A.x+B.y-1.)*2.6),4.)*near;vec3 bed=mix(vec3(.075,.070,.055),vec3(.22,.205,.165),g.y)*(.4+.8*g.x)*(uAmbUp*.40+uLightCol*s*(.17+.40*ca)*max(uLight.y,.1));
-  vec3 body=vec3(.012,.036,.030)*(uAmbUp*.7+uLightCol*s*.22*(max(uLight.y,.1)+pow(sat(dot(-V,uLight)),4.)));
-  vec3 c=mix(body,bed,tr);
-  // far things stand in the picture where the mirrored look would find them; what lies outside it is made up as above
-  float gl=0.;vec3 seen=vec3(0.);if(uGlass.z>0.){vec3 q=mat3(viewMatrix)*normalize(r);if(q.z<-.05){vec2 e=q.xy/-q.z*uGlass.w*vec2(uGlass.y/uGlass.x,1.);e.x=clamp(e.x,-.995,.995);gl=uGlass.z*(1.-smoothstep(.80,.99,abs(e.y)))*smoothstep(.0,.03,r.y);seen=texture2D(tGlass,e*.5+.5).rgb;}}
+  // what is under it. Light bends down as it goes in, so even far off one looks at the bed and not along the water; a brook is clear, a pond holds more
+  float thick=max(dep,0.)/sqrt(1.-(1.-nv*nv)*.565);vec3 dim=mix(vec3(.78,.50,.72),vec3(.44,.25,.36),sat(go*1.6-.25)),tr=exp(-thick*dim);
+  float ca=pow(sat(1.-abs(A.x+B.y-1.)*2.6),4.)*near;
+  vec3 body=vec3(.014,.032,.024)*(uAmbUp*.7+uLightCol*s*.22*(max(uLight.y,.1)+pow(sat(dot(-V,uLight)),4.)));
+  float gl=0.;vec3 seen=vec3(0.),bed=vec3(0.);
+  vec3 bent=normalize(vec3(r.x,r.y,r.z));
+  if(uGlass.z>0.){
+    // far things stand in the picture where the mirrored look would find them; what lies outside it is made up as above
+    vec3 q=mat3(viewMatrix)*bent;if(q.z<-.05){vec2 e=q.xy/-q.z*uGlass.w*vec2(uGlass.y/uGlass.x,1.);e.x=clamp(e.x,-.995,.995);gl=uGlass.z*(1.-smoothstep(.80,.99,abs(e.y)))*smoothstep(.0,.03,r.y);seen=texture2D(tGlass,e*.5+.5).rgb;}
+    // and what lies in the water, stones, weed and fish, is seen where it is, bent by the ripples
+    vec2 at=gl_FragCoord.xy/vec2(textureSize(tGlass,0));at+=clamp((mat3(viewMatrix)*vec3(bp.x,0.,bp.y)).xy*min(dep,1.)*.22*uGlass.w/max(d,1.),-.03,.03);bed=texture2D(tGlass,at).rgb*(1.+.42*ca*s*sat(dep*3.));}
+  vec3 c;float fo=0.;
+  if(uGlass.z>0.)c=body*(1.-tr.g);
+  else{vec4 g=texture(tM,vec3((w+V.xz/max(V.y,.2)*dep*.4)/4.,3.));bed=mix(vec3(.075,.070,.055),vec3(.22,.205,.165),g.y)*(.4+.8*g.x)*(uAmbUp*.40+uLightCol*s*(.17+.40*ca)*max(uLight.y,.1));c=mix(body,bed,tr);}
   c=mix(c,mir,fr*(1.-gl));
   float sg=sat(dot(r,uLight));c+=uLightCol*s*(pow(sg,mix(6000.,140.,sat(rough*1.4)))*3.2*mix(1.,.3,rough)+pow(sg,240.)*.05*(.3+1.4*B.y)); // the sun as itself, and round it what the ripples scatter
-  // foam: at the edge, over stones, below a fall
-  float f0=A.x*.55+B.x*.45,fo=sat(smoothstep(.20,.0,dep)*(.10+.75*smoothstep(.45,.7,A.y)*sat(vF.z*.6))+vF.w);fo=smoothstep(1.-fo*.92,1.12-fo*.75,f0+.22*fo);
-  c=mix(c,vec3(.62,.66,.66)*(uAmbUp*.50+uAmbSide*.15+uLightCol*s*.30*max(uLight.y,.18)),fo*.92);
-  vec3 o=mix(film(air(c,vP)),seen*.94,fr*gl*(1.-sat(fo)));gl_FragColor=vec4(o,smoothstep(-.02,.10,dep+.05*fo));
+  c+=skyAt(vec3(0.,1.,0.))*ring*.30; // the lit side of each ring
+  // white where it drops, behind stones, and in threads where it runs thin and fast
+  float want=sat(vF.w*.95+white+riff*.42+smoothstep(.10,.0,dep)*sat(go*.7-.15)*.4);
+  if(want>.02&&d<160.){float o=vF.z*2.2;fo=mix(lace(vec2(vR.y-o*p0,vR.x),want),lace(vec2(vR.y-o*p1,vR.x)+4.7,want),k)*sat(want*2.2);}
+  else fo=want*.5;
+  vec3 fc=vec3(.62,.66,.66)*(uAmbUp*.46+uAmbSide*.15+uLightCol*s*.26*max(uLight.y,.18));
+  if(uGlass.z>0.){vec3 o=film(air(c,vP))+bed*pow(tr,vec3(.55))*(1.-fr);o=mix(o,seen*.96,fr*gl);gl_FragColor=vec4(mix(o,film(air(fc,vP)),fo*.88),smoothstep(-.02,.06,dep+.05*fo));}
+  else gl_FragColor=vec4(film(air(mix(c,fc,fo*.88),vP)),smoothstep(-.02,.10,dep+.05*fo));
 }`;
 export const fallF = /* glsl */ `
 ${FRAG}

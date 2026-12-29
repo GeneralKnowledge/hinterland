@@ -269,7 +269,7 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum.pad .offer.round[data-icon]{display:none!important}
 
 /* Beside a held mouse: what can be done here, and the key for it. */
-.vellum.play.held:not(.pad) .offer[data-key]:is(#act-take,#act-make):not([hidden]){display:block;opacity:1}
+.vellum.play.held:not(.pad) .offer[data-key]:is(#act-take,#act-make,#act-creep):not([hidden]){display:block;opacity:1}
 .vellum.held:not(.pad) .offer[data-key]::before{content:attr(data-key);display:inline-block;min-width:28px;margin-right:12px;border-radius:5px 7px 4px 6px;line-height:28px;font-size:18px;text-align:center;color:#24170e;background:#f6ead0}
 
 @media(orientation:portrait){.vellum.thumbs #hint{top:calc(max(14px,env(safe-area-inset-top)) + 66px);bottom:auto}}

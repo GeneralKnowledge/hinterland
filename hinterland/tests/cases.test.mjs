@@ -101,3 +101,49 @@ test('whoever is kind and sees that it was hunger leaves it at that', () => {
   assert.ok(kinds().includes('forgave'));
   assert.ok(lives.feels('thief', 'owner', 3) > 0);
 });
+
+test('whoever is playing answers for themselves, is believed or not, and may be blamed for what they did not do', () => {
+  const told = [],
+    make = o => {
+      const a = city({ luck: 0.01, ...o });
+      a.people.you = { id: 'you', name: 'you', coin: 0, bread: 0 };
+      a.trade.onAccused = (side, c) => told.push(c.id);
+      return a;
+    },
+    a = make();
+  const c = a.C.done({
+    day: 1,
+    by: 'you',
+    to: 'owner',
+    what: 'coin',
+    worth: 5,
+    saw: ['owner'],
+    place: 'here',
+  });
+  for (let d = 2; d < 9; d++) a.C.night(d);
+  assert.deepEqual(told, [c.id]);
+  a.C.sits(9);
+  assert.equal(a.C.find(c.id), c, 'the judge waits until they stand there');
+  assert.ok(a.C.stands(c), 'somebody saw them');
+  a.C.settled(c.id, 'fined', 10, 1.03);
+  assert.equal(a.C.find(c.id), null);
+  assert.equal(a.C.record('you').length, 1);
+  // nobody saw it, and they are the first one thinks of
+  const b = make({ just: 1 });
+  b.C.s.record.you = [{ day: 0, w: 1 }];
+  steals(b.C);
+  for (let d = 2; d < 20; d++) b.C.night(d, () => ['you', 'rich']);
+  const [k] = b.C.s.open;
+  assert.equal(k.thinks, 'you');
+  assert.ok(!b.C.stands(k), 'a judge who wants to be sure is not');
+  b.C.settled(k.id, 'cleared', 21);
+  assert.equal(b.C.s.last.at(-1).end, 'cleared');
+  assert.equal(b.C.record('you').length, 1);
+  // or it is made good before anybody has to decide
+  const e = make(),
+    q = steals(e.C, { saw: ['owner'] });
+  e.C.brings(q.id, 1);
+  e.C.rests(q.id, 2);
+  e.C.sits(3);
+  assert.equal(e.C.s.last.at(-1).end, 'forgiven');
+});

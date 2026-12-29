@@ -436,22 +436,25 @@ export class Lives {
     );
   }
 
+  falls(p, why = []) {
+    const { b } = this,
+      r = b.get(p);
+    r.ill = b.tell('ill', { to: p, place: b.place(p), w: 1, why });
+    for (const q of b.members(this.home(p))) this.hear(q, r.ill);
+  }
   // Births, illness, death.
   #bodies() {
-    const { b } = this;
+    const { b } = this,
+      about = {}; // how much of it there is in a house, and in a place
+    for (const p of this.people())
+      if (b.is(p) && b.get(p).ill) for (const at of [this.home(p), b.place(p)]) about[at] = (about[at] ?? 0) + 1;
     for (const p of this.people()) {
       if (!b.is(p)) continue;
       const r = b.get(p),
         age = this.age(p),
         thin = (this.rest.hungry[this.home(p)] ?? 0) > 5 ? 4 : 1;
-      if (!r.ill && this.chance('illness') < ((0.2 + (age < 4 || age > 60 ? 0.25 : 0)) / YEAR) * thin) {
-        r.ill = b.tell('ill', {
-          to: p,
-          place: b.place(p),
-          w: 1,
-          why: thin > 1 ? [this.#hunger(this.home(p))].filter(Boolean) : [],
-        });
-        for (const q of b.members(this.home(p))) this.hear(q, r.ill);
+      if (!r.ill && this.chance('illness') < ((0.2 + (age < 4 || age > 60 ? 0.25 : 0)) / YEAR) * thin * (1 + 2 * (about[this.home(p)] ?? 0) + 0.1 * (about[b.place(p)] ?? 0))) {
+        this.falls(p, thin > 1 ? [this.#hunger(this.home(p))].filter(Boolean) : []);
       } else if (r.ill) {
         const days = b.day - b.get(r.ill).day,
           { ill } = r,

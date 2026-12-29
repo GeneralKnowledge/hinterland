@@ -60,6 +60,7 @@ export class Folk {
       not = [this.trade.node[node].name, ...this.at(node).map(p => p.name)],
       id = '~' + s.next++,
       p = { id, name: this.trade.name('folk', not), node, care: this.r(), coin: Math.floor(4 + 30 * this.r() ** 2), bread: 4 + Math.floor(4 * this.r()), ...o }; // prettier-ignore
+    p.coin = this.trade.purses.take(node, p.coin); // it was in the place already
     s.folk[id] = p;
     (this.home[node] ??= []).push(p);
     return p;
@@ -181,7 +182,8 @@ export class Folk {
       trade.note('hoard found', node, { by, to: o.node, name: owner?.name, w: 1 });
     } else if (o.holds === 'loot') {
       const q = this.person(o.from);
-      if (q) q.coin += o.n;
+      if (q && !q.gone) q.coin += o.n;
+      else trade.purses.put(o.node, o.n);
       if (owner) {
         owner.gone = 'caught';
         // there are people who will still have them
@@ -217,11 +219,13 @@ export class Folk {
 
   // ---------------------------------------------------------------- once a day
   dawn() {
-    const { s, needs, trade } = this;
+    const { s, needs, trade } = this,
+      { purses } = trade,
+      lost = o => (o.holds === 'savings' || o.holds === 'loot') && !o.over && purses.put(o.node, o.n);
     // where it is known by now who lives there, those who were made up before had never been there, unless the traveller has spoken to one
     const made = (id, node) => id?.[0] === '~' && !!trade.residents.at(node)?.length;
     s.asks = s.asks.filter(a => a.met || a.taken || a.kind === 'wild' || !made(a.who, a.node));
-    s.sheds = s.sheds.filter(o => !made(o.who, o.node) || s.asks.some(a => a.shed === o.id));
+    s.sheds = s.sheds.filter(o => !made(o.who, o.node) || s.asks.some(a => a.shed === o.id) || lost(o));
     for (const n of trade.set.nodes) {
       if (n.kind === 'farm') continue;
       const N = trade.s.nodes[n.id],
@@ -233,29 +237,31 @@ export class Folk {
       // those who really live there earn and eat where they live
       for (const p of here) {
         if (p.real) continue;
-        p.coin = Math.min(60, p.coin + 0.5 + 1.6 * hash(num(p.id), 7, 1612));
+        purses.gives(n.id, p, Math.min(60 - p.coin, 0.5 + 1.6 * hash(num(p.id), 7, 1612)));
         for (let i = 0; i < 2 && p.bread < 6 && full && p.coin >= price; i++) {
           p.bread++;
-          p.coin -= price;
+          purses.gives(n.id, p, -price);
         }
+        if (p.coin > 12) purses.gives(n.id, p, -0.15 * (p.coin - 12)); // whoever has more finds things to buy with it
         p.bread = Math.round(Math.max(0, p.bread - 1) * 10) / 10;
-        p.coin = Math.round(p.coin * 10) / 10;
       }
       this.#hoard(n, N, here, price);
     }
     for (const o of s.sheds) if (!o.over) this.#day(o);
+    for (const o of s.sheds) if (o.n < 1) lost(o);
     s.sheds = s.sheds.filter(o => (o.over ? needs.day - o.over < KEEPS : o.n >= 1 || s.asks.some(a => a.shed === o.id))); // prettier-ignore
     const used = new Set([...s.sheds.flatMap(o => [o.who, o.from, o.thief]), ...s.asks.flatMap(a => [a.who, a.thief, a.foeId, a.holder])]); // prettier-ignore
     for (const p of Object.values(s.folk))
       if (p.gone && !used.has(p.id)) {
+        purses.put(p.node, p.coin);
         delete s.folk[p.id];
         this.of = null;
       }
   }
   // Grain is getting dear. Whoever has coin and no scruples buys it up; whoever has been hungry before puts some away.
   #hoard(n, N, here, price) {
-    const { s, needs } = this,
-      mine = s.sheds.filter(o => o.node === n.id && !o.over);
+    const { s, needs } = this;
+    let mine = s.sheds.filter(o => o.node === n.id && !o.over);
     if (price > 0.95 && needs.spare(n.id, 'food') > 4 && !mine.some(o => o.holds === 'grain')) {
       const can = here.filter(p => p.coin > 7 * price && !mine.some(o => o.who === p.id)),
         rich = can.filter(p => p.care < 0.45).sort((a, b) => b.coin - a.coin)[0],
@@ -263,7 +269,7 @@ export class Folk {
       if (p) {
         const k = Math.min(20, Math.floor(p.coin / price), needs.spare(n.id, 'food'));
         needs.put(n.id, 'food', -k);
-        p.coin -= k * price;
+        this.trade.purses.gives(n.id, p, -k * price);
         this.#put(p, 'grain', k, { why: rich ? 'price' : 'family' });
       }
     }
@@ -277,6 +283,7 @@ export class Folk {
         const k = Math.floor(p.coin * (p.real ? 0.4 : 0.7)); // a real house has rent to pay
         p.coin -= k;
         this.#put(p, 'savings', k);
+        mine = s.sheds.filter(o => o.node === n.id && !o.over); // two in a place are enough
       }
   }
   #day(o) {
@@ -289,7 +296,7 @@ export class Folk {
       if (o.why === 'price' && (price > 2.3 || (price < 1 && needs.day - o.day > 6))) {
         // worth selling now, or not worth keeping any more
         needs.put(o.node, 'food', o.n);
-        if (owner) owner.coin += o.n * price;
+        if (owner) this.trade.purses.gives(o.node, owner, o.n * price);
         o.n = 0;
       } else if (o.why === 'family' && owner && owner.bread < 3) {
         const k = o.n < 6 ? o.n : 3;
@@ -300,7 +307,12 @@ export class Folk {
       const k = Math.min(2, o.n);
       o.n -= k;
       owner.coin += k; // spent, a little at a time, and people see the new coat
-    } else if (o.holds === 'savings' && owner?.real && owner.coin < 10) {
+    } else if (o.holds === 'savings' && (!owner || needs.day - o.day > 90)) {
+      // whoever clears out the place finds it; and nobody saves for ever
+      if (owner) owner.coin += o.n;
+      else this.trade.purses.put(o.node, o.n);
+      o.n = 0;
+    } else if (o.holds === 'savings' && owner.coin < 10) {
       const k = Math.min(10, o.n);
       o.n -= k;
       owner.coin += k; // that is what they were put away for

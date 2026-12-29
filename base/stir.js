@@ -237,11 +237,13 @@ export class Stir {
       if (was) was.hit = null;
       if (this.#temper(o, 'you', 0.45) < 0.42) {
         this.push('you', o, hit.fx ?? hit.dx, hit.fz ?? hit.dz, 0.55);
+        o.world.beaten?.(o);
         return true;
       }
       this.beat(o.id, 'you');
       this.#says('fights', o);
     }
+    o.world.beaten?.(o); // whoever stands there may have something to say about it
     people.brawls.feel(o, hit, { weight });
     const g = people.fray.get(o.id);
     if (g && !stopped && --g.takes <= 0) {

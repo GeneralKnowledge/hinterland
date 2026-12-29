@@ -39,11 +39,12 @@ test('whoever is driven off feels it, and goes to different places', () => {
       { ruler } = G;
     if (!who.length) continue;
     assert.ok(ruler && !/undefined/.test(ruler));
+    const before = new Set(t.residents.road.map(m => m.id));
     G.torn(1);
     kept.push(...G.homes);
     went.push(...t.residents.road.filter(m => m.why === 'driven off'));
     for (const h of G.homes) assert.ok(t.lives.own(G.mind(G.grown(h)[0])).some(m => m.thing === ruler));
-    for (const m of t.residents.road.filter(m => m.why === 'driven off')) assert.ok(t.lives.own(m.folk[0].mind).some(o => o.thing === ruler)); // prettier-ignore
+    for (const m of t.residents.road.filter(m => m.why === 'driven off' && !before.has(m.id))) assert.ok(t.lives.own(m.folk[0].mind).some(o => o.thing === ruler)); // prettier-ignore
   }
   assert.ok(kept.length && went.length, `${kept.length} came back, ${went.length} went`);
 });
@@ -62,4 +63,29 @@ test('saved and opened again, it goes on the same', () => {
   t.advance(290);
   u.advance(290);
   assert.deepEqual(copy(u.s.nodes), copy(t.s.nodes));
+});
+test('hands are taken on in the morning, more of them at harvest than in the snow, and hides take most of a year', () => {
+  const asked = [0, 0, 0, 0],
+    n = [0, 0, 0, 0];
+  let took = 0,
+    not = 0,
+    long = 0,
+    pits = 0;
+  for (const seed of [2, 3, 5]) {
+    const t = world(seed);
+    for (let d = 202; d < 202 + 192; d++) {
+      t.advance(d);
+      for (const G of Object.values(t.gates)) {
+        const k = Math.floor((d % 96) / 24);
+        if (G.edge.folk > 20) ((asked[k] += G.homes.filter(h => h.does === 'hire' && h.took === d).length), n[k]++); // prettier-ignore
+        for (const h of G.homes) {
+          if (h.does === 'hire') h.took === d ? took++ : not++;
+          for (const p of h.pits ?? []) ((long = Math.max(long, d - p)), pits++);
+        }
+      }
+    }
+  }
+  assert.ok(took > 100 && not > 50, `${took} taken, ${not} not`);
+  assert.ok(asked[2] / n[2] > 1.4 * (asked[3] / n[3]), `${asked} of ${n}`);
+  assert.ok(pits > 100 && long >= 60 && long <= 73, `${pits} ${long}`);
 });

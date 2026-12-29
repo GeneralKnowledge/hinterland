@@ -7,7 +7,7 @@
 // hunt, marks(), struck(), dead, gone(id) and onDead(b) as in drinkers.js. One that is killed on a steep place comes down it.
 import { within } from './paces.js';
 import { Bodies } from './bodies.js';
-import { habit, busy, drop, CLOSE } from './atease.js';
+import { habit, busy, drop, CLOSE, SOAKS } from './atease.js';
 import { hash } from './random.js';
 
 const { hypot, sin, cos, atan2, abs, min, max, floor, exp, sqrt } = Math,
@@ -135,7 +135,8 @@ export class Ibex {
     const { land } = this,
       now = land.date(),
       part = now % 1,
-      what = at(part),
+      hour = at(part),
+      what = hour === 'graze' && (land.rain?.() ?? 0) > SOAKS ? 'lie' : hour, // goats hate to get wet: up to the rocks
       k = r => 1 - exp(-dt * r);
     if ((this.wait -= dt) < 0) {
       this.wait = 1.5;
@@ -205,8 +206,7 @@ export class Ibex {
           if (m) {
             ({ v, yaw: to } = how);
             const o = h.list.find(o => o !== b && hypot(o.x - b.x, o.z - b.z) < 0.9);
-            if (o && !lie && !CLOSE.has(b.doing))
-              [v, to] = [max(v, 0.5), atan2(o.x - b.x, o.z - b.z)];
+            if (o && !lie && !CLOSE.has(b.doing)) [v, to] = [max(v, 0.5), atan2(o.x - b.x, o.z - b.z)];
           } else {
             if (low > 0.6 && !lie) low = 0.3; // there is nothing to eat up here
             if (b.doing === 'walk' || b.doing === 'play') b.did = 1e9;

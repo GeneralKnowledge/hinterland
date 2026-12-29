@@ -115,7 +115,7 @@ test('a wet hollow lies inside a bend: the road stays dry, and whoever is on foo
   const { bogOf, shire } = await import('weald/js/shire.js');
   let n = 0;
   for (let i = -4; i <= 0; i++)
-    for (let j = -1; j <= 4; j++) {
+    for (let j = -1; j <= 9; j++) {
       const f = bogOf(i, j);
       if (!f) continue;
       n++;

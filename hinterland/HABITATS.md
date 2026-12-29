@@ -114,6 +114,23 @@ The young are grey until winter*. Nobody can hunt either yet.
 
 While they are small, up to three cygnets at a time climb on to a parent's back and ride there, in life to sleep and when passing other swans; here for half a minute to a minute and a half*, and all night*.
 
+## Those that travel
+
+Cranes and geese go over the land towards the south in autumn and come back when winter ends, in lines, by day. In life cranes leave from August to October, and are on the way back from February on; here most of them
+pass from the middle of October to early November, and in late February and March*, a line or two of each kind a day at most*, and on the same roads every year*. They fly in a V because each finds the air lifted where the wingtip of the one before
+has pushed it up, and beats in time with that. Here nobody is told to make a V: each goes by the one before it, and whoever leads falls back to the end after a minute or so*, in life far less often. They fly 45 to 150 m up*, lower than
+most in life, so that they can be seen, and call to each other. They do not come down to rest yet.
+
+Swallows come early in April and go in the last days of September. They hunt low over the lake, over meres and marsh pools and round the villages. After midsummer, when the young ones fly, there are more. Their nests in
+barns are not built yet.
+
+## Under the lake
+
+Where the water is some half a metre to four metres deep, weed stands in drifts on the bed*: pondweed with leaves that clasp the stem, few of them low down where it is dark, and long ribbons. It is highest late in
+summer and nearly gone in winter*. In life such weed is known to reach the surface in water of 1.7 m; here it stays a hand's breadth under it*, so that boats and swimmers keep the look of the water. Small
+fish keep to the shallows and edges by day; some shoals of roach, perch and bream live out among the weed*. From below, all the sky fits into one round window, and past its edge the
+water mirrors its own bed: that is how light goes from air into water, not a choice.
+
 ## Young ones and their mothers
 
 A calf, kid or young gazelle goes to its mother every few minutes*, about every four hours in life, stands at her flank with its head to her tail and pushes for more. She stands still, turns her head to it, and ends it
@@ -123,6 +140,25 @@ by walking on. It drinks for 14 to 38 seconds*; water deer were timed at one to 
 
 Where a wood was cut last, a pair of blackbirds builds on a stump*, one pair to 45 m*. The first eggs come late in April, three or four; she sits on them for about thirteen days, and two weeks later the young are
 gone. Real ones raise two or three broods a year, these three*. Both parents bring worms, each about once a minute in the game*, to the chick that is hungriest*. Whoever comes within 5.5 m* is scolded, and nothing is brought until they have gone.
+
+## Animals that meet
+
+- **Fox and ducks.** In the hours when foxes are about, one with ducks on still water within 130 m* of its earth goes for them now and then: at a trot, then flat through the grass, then the last metres to the bank at a run. They have always gone up in time*, and it stands there and looks after them. Ducklings and their mother swim to the far side.
+- **Boar and deer.** Before they go to feed, wild boar go to the water a little before sunset*, to the same flat banks where deer drink. Deer do not run from them; they walk off, and come back when the boar have gone. Roe deer were found to keep out of the way of wild boar and to come to feeding places at other hours the more boar there were; that they leave the water to them is Claude's reading*.
+- **Crows and wolves.** Crows do not follow the wolves. Of 69 ravens watched for two and a half years only one ever followed a wolf for long; they fly straight to where wolves often kill. So parties of crows here look in at places where wolves had a deer in the last 40 days*, whether anything lies there or not.
+
+## Homes in the trees
+
+- **Tawny owls.** A pair keeps a hollow tree and the wood round it, here 190 m* of it. Two or three eggs late in March, thirty days on them; the young leave the hole before they can fly and climb about on the boughs, and one that falls goes up a trunk again with its claws. They are fed for months after that and call for it without end; in autumn the old ones send them off. By day one of the pair dozes in the hole and the other on a bough*. The hen comes over the head of whoever stands near her young at night, and touches nobody*. In some years nothing comes of a nest*.
+- **Red squirrels.** Three quarters of their day in the trees. They sleep in dreys, balls of twigs some 30 cm across, six metres up and more against the trunk; here one tree in seventy* has one. Two or three young, once or twice a year, out of the nest at seven weeks; here two that play round the trunk early in summer or late*. Noisy chases round the trunks from December to March. In autumn they hide nuts one at a time. On the ground one sits up at a walker about 18 m off*, runs for a tree at 10 m* and up it, and scolds from above*. They leap 3.3 m* at most from bough to bough.
+- **Crows.** Nine to fourteen* nests close together in the tops of the wood where they sleep. From the end of winter until the young are out they stay there by day too, one on the nest and one beside it. Young crows are not drawn, as nobody can see into a nest from below.
+- **Herons.** Two to four* nests in tree tops by the water they fish in, the same ones every year. Eggs in the middle of March, 27 days, and then more than fifty days in the nest. The old one goes to and fro between water and nest, and the young stand up for what it brings.
+
+## In rain, ice and high water
+
+- **Heavy rain.** Deer shelter from it, and come out if it lasts; here under the thickest trunk within 90 m*, tails to the wind*, for up to seven minutes*. Feral goats use shelter more when it rains, so the wild goats go up to their rocks. Foxes stay below ground* and a blackbird covers her chicks*. Ducks don't mind. When it is over, whoever stood in it shakes itself. In light rain all goes on as before*.
+- **Ice.** Every snowfall brings frost with it, which freezes the meres, the fens and the beavers' pond down to a height of its own and stays three days longer than the snow*. The shallows freeze first and running water stays open. Swans and ducks keep a patch of water for themselves, here by swimming in it*. Beavers stay under the ice, in and about the lodge, and live on the branches they sank there. Thick ice carries people*; when it breaks up it carries nobody.
+- **High water.** After much rain, and in the first two weeks of spring*, the brook brings more than the beavers' dam lets through, and it runs over the top all along it. A dam holds water back only until its lowest places are overtopped.
 
 ## Wolves at home
 
@@ -181,6 +217,10 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 
 - Young ones: [water deer, with red deer compared](https://www.wildlifeonline.me.uk/animals/article/water-deer-reproduction-suckling-behaviour) · [cygnets](https://birdfact.com/articles/baby-swans)
 - Blackbirds: [the numbers](https://bto.org/learn/about-birds/birdfacts/blackbird) · [nest and food](https://www.songbird-survival.org.uk/songbirds/blackbird)
+- Meetings: [ravens and wolves](https://www.washington.edu/news/2026/03/12/instead-of-tracking-wolves-to-prey-ravens-remember-and-revisit-common-kill-sites) · [roe deer and wild boar](https://stud.epsilon.slu.se/19591/)
+- Travellers: [cranes](https://en.wikipedia.org/wiki/Common_crane) · [how a V works](https://www.nature.com/articles/nature12939) · [swallows](https://bto.org/understanding-birds/birdfacts/swallow)
+- Under water: [weed that reaches the surface](https://pmc.ncbi.nlm.nih.gov/articles/PMC10907357) · [where small fish are by day](https://lup.lub.lu.se/record/941600)
+- Weather: [deer](https://thedeerinitiative.co.uk/wp-content/uploads/2024/07/deer-behaviour.pdf) · [goats](https://stir.ac.uk/research/hub/publication/642895) · [swans and ice](https://theswansanctuary.org.uk/cause/swan-stuck-in-the-ice/) · [beavers in winter](https://www.nps.gov/gaar/learn/nature/beaver-natures-engineer.htm) · [water over beaver dams](https://pubs.aina.ucalgary.ca/arctic/Arctic43-3-223.pdf)
 - Wolves: [families](https://www.wolf.org/wolf-info/wild-kids/wolf-families) · [what they do when people come](https://www.frontiersin.org/articles/10.3389/fevo.2022.792916/full)
 
 [Alder](https://www.forestresearch.gov.uk/tools-and-resources/tree-species-database/common-or-black-alder-car/) ·
@@ -220,4 +260,11 @@ What grows changes with height, as in the Alps, squeezed into a land whose highe
 [Swarming](https://en.wikipedia.org/wiki/Swarming_(honey_bee)) ·
 [Beekeeping in the Middle Ages](https://www.beekeepclub.com/medieval-beekeeping/) ·
 [What wax was worth](https://kclpure.kcl.ac.uk/ws/files/88269533/) ·
+[Tawny owl: eggs and young](https://www.bto.org/learn/about-birds/birdfacts/tawny-owl) ·
+[Tawny owl: holes and boughs](https://hawkandowltrust.org/learn-and-discover/about-birds-of-prey/tawny-owl) ·
+[Tawny owlets](https://sussexwildlifetrust.org.uk/news/tawny-owlets-branching-out) ·
+[Red squirrel](https://mammal.org.uk/british-mammals/red-squirrel) ·
+[Red squirrel: the year](https://www.discoverwildlife.com/animal-facts/mammals/facts-about-red-squirrels/) ·
+[Rooks](https://www.bto.org/sites/default/files/shared_documents/gbw/associated_files/bird-table-75-rook-species-focus.pdf) ·
+[Grey heron: eggs and young](https://bto.org/understanding-birds/birdfacts/grey-heron) ·
 [Speckled woods and their sunspots](https://pmc.ncbi.nlm.nih.gov/articles/PMC1914333/)

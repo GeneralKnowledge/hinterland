@@ -69,7 +69,8 @@ test('where something has just died the crows come after a while, go round over 
   const there = w.c.parties.filter(f => f.at);
   assert.equal(there.filter(f => f.kind === 'dark').length, 2);
   for (const f of there)
-    if (f.mood === 'sit') for (const o of f.birds) if (o.down && !o.back) assert.ok(Math.hypot(o.x - b.x, o.z - b.z) < 8); // not one that has gone up a tree with its piece
+    if (f.mood === 'sit')
+      for (const o of f.birds) if (o.down && !o.back) assert.ok(Math.hypot(o.x - b.x, o.z - b.z) < 8); // not one that has gone up a tree with its piece
   assert.ok(sat);
   // and when the meat is gone, so are they
   b.meat = 0;
@@ -153,6 +154,27 @@ test('a camp left alone for five minutes is robbed: they look from the trees fir
   assert.ok(carried > 0, 'somebody took a piece up into a tree');
   Object.assign(w.g.st, { x: at[0] + 45, z: at[1] });
   w.run(5);
-  assert.ok(w.said.some(l => /crumb/.test(l)), 'whoever comes back is told');
-  assert.ok(w.c.parties.every(f => f.birds.every(b => !b.down || Math.hypot(b.x - w.g.st.x, b.z - w.g.st.z) > 5 || b.y > sample(b.x, b.z) + 4)));
+  assert.ok(
+    w.said.some(l => /crumb/.test(l)),
+    'whoever comes back is told',
+  );
+  assert.ok(
+    w.c.parties.every(f =>
+      f.birds.every(
+        b => !b.down || Math.hypot(b.x - w.g.st.x, b.z - w.g.st.z) > 5 || b.y > sample(b.x, b.z) + 4,
+      ),
+    ),
+  );
+});
+test('in spring those that sleep in a wood are at their nests in it by day, and nowhere near them in summer', () => {
+  const w = world(wood, 0.2),
+    nests = Array.from({ length: 10 }, (_, i) => ({ x: wood[0] + 40 + i, y: sample(...wood) + 12, z: wood[1] + (i % 3), k: i / 10 })); // prettier-ignore
+  w.g.treetops = { rookery: { x: wood[0] + 44, z: wood[1], r: 38, nests } };
+  w.g.day = 96 + 4.2;
+  w.run(120);
+  const on = () => w.c.strangers.flatMap(f => f.birds).filter(b => b.down && nests.some(n => Math.hypot(n.x - b.x, n.y - b.y, n.z - b.z) < 0.6)).length; // prettier-ignore
+  assert.ok(on() > 15, `${on()}`);
+  w.g.day = 96 + 40.2;
+  w.run(5);
+  assert.ok(w.c.strangers.every(f => !f.nests));
 });

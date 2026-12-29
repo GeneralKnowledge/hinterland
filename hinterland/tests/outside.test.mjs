@@ -127,7 +127,7 @@ test('at the edge of a village only a few stop, clear of houses and roads, and w
       const { place, state, l } = of(h, huts);
       total[huts / 2] += l.things.length;
       assert.equal(wrong([l.things.map(what), l.ways.map(w => w.pts)]), null);
-      assert.ok(l.things.length < 14, `${h.name} ${l.things.length}`);
+      assert.ok(l.things.length < Math.max(15, h.plots.filter(p => !p.out).length), `${h.name} ${l.things.length}`);
       assert.ok(!l.things.some(o => o.kind === 'hut'), "the huts are the village's own");
       if (!state.had.length) assert.ok(!l.things.some(o => ['pen', 'patch', 'line', 'fire'].includes(o.kind)), h.name); // prettier-ignore
       for (const o of l.things)

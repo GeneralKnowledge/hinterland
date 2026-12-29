@@ -16,6 +16,7 @@ import { Said, WORK } from './village/said.js';
 import { TRADE } from 'lives/words.js';
 import { Stock } from './village/stock.js';
 import { ofVillage } from './wordof.js';
+import { hash } from 'base/random.js';
 
 const KEY = '-1,1';
 export const TOWN = KEY + ':2',
@@ -27,6 +28,8 @@ const FIRST = 50000, // their ids in base/world.js begin here, far from any it g
 const JOB = { farmer: 'farmer', merchant: 'merchant', woodcutter: 'woodcutter', fisher: 'gatherer' };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
+// Two places in that square are nobody's but these people's, from the first day of it.
+export const keeps = world => (world.kept[TOWN] = world.kept[FARM] = true);
 export class Village {
   constructor(g, realms) {
     Object.assign(this, { g, realms });
@@ -69,6 +72,7 @@ export class Village {
       this.b = new Book(o.world);
       this.L = new Lives(this.b, o.at);
     }
+    this.born = Math.floor(this.g.st.era ?? today); // what they lived before that is nobody else's business
     this.L.rest.sway = true; // wealth brings influence (lives/sway.js)
     this.L.animals.begin(); // a game from before there were any gets them now
     this.stock = new Stock(this);
@@ -103,6 +107,13 @@ export class Village {
       small = l.flatMap(p => b.members(L.home(p)).filter(q => L.age(q) < 7 && !l.includes(q))); // who is carried or led by the hand
     return [...new Set([...l, ...small])].filter(p => !b.get(p).ill && b.place(p)).map(p => FIRST + +p.slice(1)); // prettier-ignore
   }
+  // Under which name one of base/world.js is in the book of what happened to people, and the other way round.
+  mind(id) {
+    return id >= FIRST ? 'p' + (id - FIRST) : id;
+  }
+  number(p) {
+    return FIRST + +p.slice(1);
+  }
   // The place in the book for one of base/world.js.
   at(place) {
     return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
@@ -115,10 +126,18 @@ export class Village {
     return k ? this.at(k) : null;
   }
   get today() {
-    return Math.floor(this.g.date()) - this.from;
+    return Math.floor(this.g.living?.day ?? this.g.date()) - this.from;
   }
   get ready() {
     return !!this.L && this.b.day >= this.today;
+  }
+  // And the forest has been told who lives there.
+  get told() {
+    return this.ready && this.done === this.b.day && this.world === this.realms.world(KEY);
+  }
+  // The years behind them when the traveller comes: nothing of that is news, and no cart of today's brings them anything then.
+  #before() {
+    return this.b.day + this.from < this.born;
   }
   // Lives the days that have gone by; no longer than ms at a time, if that is given.
   #catch(ms = Infinity) {
@@ -146,7 +165,7 @@ export class Village {
     // prettier-ignore
     const { trade } = this.g.roads ?? {},
       p = e?.by;
-    if (!p || !trade?.residents || this.b.day < this.today - 2) return; // long ago, and nobody knows
+    if (!p || !trade?.residents || this.#before()) return; // long ago, and nobody knows
     this.#known();
     const x = this.b.get(p),
       t = this.L.temper(p);
@@ -158,7 +177,7 @@ export class Village {
     const { trade } = this.g.roads ?? {},
       day = this.b.day + this.from;
     this.owes = false;
-    if (!trade || this.b.day < this.today - 2) return;
+    if (!trade || this.#before()) return;
     if (trade.running) return void (this.owes = true); // it was the trade that asked: as soon as it is done
     trade.advance(day);
     for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
@@ -167,7 +186,7 @@ export class Village {
   #news() {
     const { b, L } = this,
       { trade } = this.g.roads ?? {};
-    if (!trade || b.day < this.today - 2) return;
+    if (!trade || this.#before()) return;
     for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
       const e = b.w.events[i],
         node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
@@ -184,23 +203,28 @@ export class Village {
       }
   }
   tend() {
-    const e = this.realms.live.get(KEY);
-    if (e && e.world !== this.world) this.#meet(e.world);
-    if (!e) this.world = null;
-    const caught = this.#catch(BUDGET);
-    if (!caught || !e?.ready || this.done === this.b.day) return;
-    this.#bodies();
+    this.lives(BUDGET);
+  }
+  // Up to today, and tells the forest of it. True when they have caught up. The clock of the whole world asks every midnight (living.js).
+  lives(ms) {
+    const world = this.realms.world(KEY);
+    if (world && world !== this.world) this.#meet(world);
+    if (!world) this.world = null;
+    const caught = this.#catch(ms);
+    if (caught && world && this.realms.awake(KEY) && this.done !== this.b.day) this.#bodies();
+    return caught;
   }
   // Somebody is near enough for the forest there to be awake.
   #meet(world) {
     this.world = world;
     this.done = -1;
-    world.kept[TOWN] = world.kept[FARM] = true;
+    keeps(world);
     const mine =
       f =>
       (p, ...a) =>
         p.id >= FIRST && this.L ? f('p' + (p.id - FIRST), ...a) : null;
-    world.talk = ({ p }, n) => mine(id => this.#line(id, n))(p);
+    const others = world.talk; // the other towns of that square (countryfolk.js)
+    world.talk = (o, n) => (o.p.id >= FIRST ? mine(id => this.#line(id, n))(o.p) : others?.(o, n));
     world.abouts = mine((id, day) => this.#abouts(id, day));
     world.onStruck = mine(id => this.b.is(id) && this.L.did('struck', id, { seen: 0.6 }));
     world.onDie = mine((id, of, by) => {
@@ -302,8 +326,32 @@ export class Village {
     const s = place === TOWN ? L.at.town : L.at.village;
     const came = trade.stores('wood:' + place, L.larder.lies(s)),
       n = Math.round(this.fed ? (this.fed.get(b.day)?.[+(place !== TOWN)] ?? 0) : came);
+    // how many of them lie ill, for the roads (base/sickness.js); and somebody has it from a cart that came yesterday
+    const l = homes.flatMap(h => b.members(h)),
+      ail = ((trade.s.sick ??= {})['wood:' + place] ??= { n: 0, had: 0, day: b.day + this.from });
+    if (ail.brought) {
+      const well = l.filter(p => !b.get(p).ill && p !== L.rest.you);
+      if (well.length) L.falls(well[Math.floor(hash(b.day, well.length, 2621) * well.length)]);
+      delete ail.brought;
+    }
+    ail.n = l.length ? l.filter(p => b.get(p).ill).length / l.length : 0;
     this.onCart?.(b.day, place === TOWN, n);
     L.larder.moved(s, n);
+    if (place === TOWN) this.#purse(trade, 'wood:' + place);
+  }
+  // What the households sold outside and spent outside since yesterday, out of the purse of the town and into it (base/purses.js). In their own book
+  // the town has a till of its own, which stays as it is.
+  #purse(trade, node) {
+    const { L, b } = this,
+      { holds } = b.get(L.at.town),
+      till = (L.rest.till ??= holds.coin ?? 0),
+      more = Math.round((holds.coin ?? 0) - till);
+    if (!more) return;
+    const n = Math.max(more, -Math.floor(trade.purses.of(node)));
+    if (n > 0) trade.purses.put(node, n);
+    else trade.purses.take(node, -n);
+    holds.coin -= n;
+    L.rest.coin -= n;
   }
   #body(p, house) {
     const { L, b, world } = this,
@@ -694,7 +742,12 @@ export class Village {
     if (n > 0) L.brings(h, what, n);
     else if (n < 0 && L.has(h, what)) L.leaves(h, what, Math.min(-n, L.has(h, what)));
   }
-  goes(id, why) {
+  goes(id, why, how = null) {
+    if (why === 'dead' && how) {
+      if (this.#is(id)) this.L.die(id, how, []);
+      this.done = -1;
+      return;
+    }
     if (why === 'dead') return this.back(id, { by: 'you', dead: true });
     const e = this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
     if (e && why !== 'wild') this.#gone(this.b.get(e));

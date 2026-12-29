@@ -1,8 +1,10 @@
 // The people before the gates of a city, one household at a time. How many there are in all, and when somebody has their huts torn down, trade.js works out
 // (N.edge); here are those of them who have a name. They came for a reason, live off whatever they can, and what happens to them there decides what they
 // do next: whoever was cheated keeps away, whoever was helped helps back, whoever was driven off comes back, or goes, or takes to the wood with a grudge.
-// Plain data in N.edge: homes: [{ id, day (since when), coin, thin: days without enough, does, dared: when they last cheated, caught, from, why, folk: [{ id, name, sex, born }] }]
+// Plain data in N.edge: asked: how many hands are still wanted this morning; homes: [{ id, day (since when), coin, thin: days without enough, does, dared: when they last cheated, caught, known (how well the foremen know them),
+// waits (days in a row that nobody took them), took (the day somebody last did), pits: [the day each was filled], from, why, folk: [{ id, name, sex, born }] }]
 // In the book of what happened to whom (memory.js) they are `gate:<city>:<number>`.
+import { heaven } from './climate.js';
 import { YEAR } from './world.js';
 import { hash } from './random.js';
 
@@ -17,10 +19,19 @@ export const WORK = {
   sell: { pay: 0.7, needs: 6, room: n => 1 + n / 40 },
   brew: { pay: 0.9, needs: 14, room: n => n / 70 },
   wood: { pay: 0.34, room: () => 5 },
+  tan: { pay: 0.86, needs: 10, room: n => (n < 24 ? 0 : 1 + n / 90) }, // out here, because nobody inside can bear the smell
+  hire: { pay: 0.4, room: n => 1 + n / 30 }, // stands there at dawn, and somebody comes who needs a pair of hands, or nobody
   cheat: { pay: 0.95, needs: 1, room: n => 1 + n / 80 },
   beg: { pay: 0.2, room: () => 99 },
 };
 export const WHY = ['no land', 'hunger', 'debt', 'kin', 'fire', 'work'];
+
+const PITS = 4, // of one house of tanners
+  LAID = 0.75 * YEAR, // days a hide lies in bark and water before it is leather
+  BARK = 3, // coin for a pitful of raw hides, and the bark
+  LEATHER = 17,
+  // how much there is to do in and round a city for whoever has no trade, by the season: most when the harvest comes in, hardly anything under snow
+  ASKED = [1, 1.2, 1.9, 0.45];
 
 export class GateFolk {
   constructor(trade, id) {
@@ -134,7 +145,9 @@ export class GateFolk {
     }
     const want = Math.min(MOST, Math.floor(edge.folk / 5));
     if (this.homes.length < want && this.r() < 0.25) this.#comes(day);
-    const taken = {};
+    const taken = {},
+      wet = ['storm', 'rain'].includes(heaven(Math.floor(day) + 0.1, trade.s.seed));
+    edge.asked = (edge.folk / 42) * ASKED[Math.floor((day % YEAR) / (YEAR / 4))] * (wet ? 0.5 : 1) * (0.7 + 0.6 * this.r()); // prettier-ignore
     for (const h of [...this.homes].sort((a, b) => a.day - b.day)) this.#day(h, taken);
     // when many have gone from there, nobody asks which of them had a name
     while (this.homes.length > want + 2) this.leaves(this.homes.reduce((a, h) => (h.thin > a.thin || (h.thin === a.thin && h.day > a.day) ? h : a)), 'work'); // prettier-ignore
@@ -160,6 +173,8 @@ export class GateFolk {
         if (this.trade.day - (h.cheated ?? -99) < 60) v -= 0.6; // they know now how that feels
       }
       if (k === 'beg') v -= 0.15 * bold;
+      if (k === 'tan') v += 0.4 * (h.pits?.length ? 1 : 0) - 0.3 * open; // nobody walks away from hides that are not done
+      if (k === 'hire') v += 0.3 * (h.known ?? 0) - 0.03 * Math.min(8, h.waits ?? 0);
       if (k === 'wood')
         v -= this.trade.lives.marks(me).some(m => m.fear > 0.4 && /wolf|wood/.test(String(m.about)))
           ? 0.4
@@ -180,7 +195,10 @@ export class GateFolk {
       h.since = Math.floor(trade.day);
     }
     taken[does] = (taken[does] ?? 0) + 1;
+    if (h.pits?.length) this.#opens(h);
     if (does === 'cheat') this.#cheats(h);
+    else if (does === 'tan') this.#tans(h);
+    else if (does === 'hire') this.#waits(h, hands);
     else
       h.coin += purses.take(this.id, WORK[does].pay * Math.min(2.5, hands.length) * (0.7 + 0.6 * this.r()));
     if (!this.homes.includes(h)) return;
@@ -190,7 +208,8 @@ export class GateFolk {
     purses.put(this.id, paid);
     if (paid < costs * 0.8) this.#short(h);
     else h.thin = Math.max(0, h.thin - 1);
-    const kept = Math.floor(h.coin * 100) / 100; // nothing is made by rounding
+    const more = Math.max(0, h.coin - 12) * 0.05, // a pot, a blanket, a cup of beer
+      kept = Math.floor((h.coin - more) * 100) / 100; // nothing is made by rounding
     purses.put(this.id, h.coin - kept);
     h.coin = kept;
     if (h.thin > 7) return this.#enough(h);
@@ -238,6 +257,56 @@ export class GateFolk {
         hurt: 0.6,
         danger: 0.4,
       });
+  }
+  // What is ready is taken out and sold, whatever they live off by now.
+  #opens(h) {
+    const { trade } = this,
+      done = h.pits.filter(d => Math.floor(trade.day) - d >= LAID);
+    if (!done.length) return;
+    h.pits = h.pits.filter(d => !done.includes(d));
+    h.coin += trade.purses.take(this.id, LEATHER * done.length);
+    trade.s.nodes[this.id].stock.wares += 2 * done.length;
+  }
+  // One pit after another is filled, and a good part of a year later it is leather. In between there is little coin, and the washers complain.
+  #tans(h) {
+    const { trade } = this,
+      { purses } = trade,
+      day = Math.floor(trade.day);
+    h.pits ??= [];
+    // the pits are filled one by one, most when the beasts are killed before winter
+    const killed = Math.floor((day % YEAR) / (YEAR / 4)) === 2;
+    if (
+      h.pits.length < PITS &&
+      h.coin > BARK + 1 &&
+      !h.pits.includes(day) &&
+      this.r() < (killed ? 0.3 : 0.1)
+    ) {
+      h.coin -= BARK;
+      purses.put(this.id, BARK);
+      h.pits.push(day);
+    }
+    h.coin += purses.take(this.id, 0.35); // scraping what others bring
+    const wash = this.homes.find(q => q.does === 'wash' && this.grown(q).length);
+    if (wash && this.r() < 0.02)
+      this.#tell({ who: [this.mind(this.grown(h)[0])], to: this.mind(this.grown(wash)[0]), did: 'fouled', living: 1, wrong: 0.2, loss: 0.25, facts: { name: this.grown(h)[0].name } }); // prettier-ignore
+  }
+  // At dawn, before the gate. Whoever needs somebody takes the faces they know, and then whoever looks strong.
+  #waits(h, hands) {
+    const { edge, trade } = this,
+      day = Math.floor(trade.day),
+      known = (h.known ??= 0);
+    if (edge.asked >= 0.5 && this.r() < 0.45 + 0.55 * known) {
+      edge.asked -= 1;
+      h.coin += trade.purses.take(this.id, 0.95 * Math.min(2, hands.length) * (0.8 + 0.4 * this.r()));
+      if (h.waits > 5) this.#tell({ who: hands.map(p => this.mind(p)), thing: 'work', did: 'stood', relief: 0.5, good: 0.3 }); // prettier-ignore
+      h.known = Math.min(1, known + 0.05);
+      h.waits = 0;
+      h.took = day;
+      return;
+    }
+    h.known = known * 0.985;
+    h.waits = (h.waits ?? 0) + 1;
+    if (h.waits === 5) this.#tell({ who: hands.map(p => this.mind(p)), thing: 'work', did: 'held', hurt: 0.3, loss: 0.3, common: 0.4 }); // prettier-ignore
   }
   // They sell somebody a cure for everything, or a sack that is mostly chaff. Whoever it was remembers, and now and then the watch is standing behind them.
   #cheats(h) {
@@ -321,6 +390,8 @@ export class GateFolk {
       this.#tell({ who: hands.map(q => this.mind(q)), thing: by ?? 'the guards', living: 1, did: bold > 0.6 ? 'stood' : bold > 0.3 ? 'held' : 'ran', loss: 0.75, danger: 0.4, came: 1, common: 0.6 }); // prettier-ignore
       h.torn = Math.floor(trade.day);
       if (h.coin > 1) h.coin *= 0.7; // what was lost under it
+      if (h.pits?.length > 1) this.#tell({ who: hands.map(q => this.mind(q)), thing: by ?? 'the guards', living: 1, did: 'held', loss: 0.9, wrong: 0.2, facts: { pits: h.pits.length } }); // prettier-ignore
+      h.pits = [];
       // whoever has lived there for long, or has nothing else, puts it up again the week after
       if (0.35 * Math.min(2, years) + 0.5 * bold + 0.3 * this.r() > 0.85) continue;
       if (hands.length === h.folk.length && bold > 0.55) wild.push({ h, p });

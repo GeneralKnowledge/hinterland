@@ -26,10 +26,12 @@ export const start = () => ({
     arms: 'mixed',
     shields: side ? 'few' : 'all', // one side has enough of them
     bows: 0,
+    darts: 'none', // throwing spears, for the moment before they meet
     lead: 'you',
   })),
   hill: 0, // more than 0: blue stands above
 });
+const THROWS = { none: 0, half: 0.5, all: 1 };
 // Who has a shield: every so many of them. Whoever leads puts those in front.
 const SHIELDS = { none: 0, few: 0.2, half: 0.5, all: 1, tall: 1 };
 const ARMS = {
@@ -42,7 +44,7 @@ const ARMS = {
 // Two villages who have had enough of each other: nobody has learnt anything, and each has what was in the shed.
 export const VILLAGES = () => {
   const set = start();
-  for (const S of set.sides) Object.assign(S, { form: 'loose', comes: 'runs', drill: 'peasants', arms: 'shed', shields: 'none' }); // prettier-ignore
+  for (const S of set.sides) Object.assign(S, { form: 'loose', comes: 'runs', drill: 'peasants', arms: 'shed', shields: 'none', darts: 'none' }); // prettier-ignore
   return set;
 };
 // Who leads them. Each keeps what they have seen from one time to the next.
@@ -103,8 +105,8 @@ export function muster(battle, set, { x, z, yaw }, who) {
         x: x + cos(face) * right + sin(face) * (far / 2 + back) + sin(yaw) * on,
         z: z - sin(face) * right + cos(face) * (far / 2 + back) + cos(yaw) * on,
       }),
-      add = (i, gear, wear, right = 0, back = 0) =>
-        battle.add({ ...who(side, i), side, gear, wear, heart: heart + 0.3 * (r() - 0.5), skill: skill + 0.3 * (r() - 0.5), yaw: face, home: Object.values(at(0, 60)), ...at(right, back) }), // prettier-ignore
+      add = (i, gear, wear, right = 0, back = 0, darts = 0) =>
+        battle.add({ ...who(side, i), side, gear, wear, darts, heart: heart + 0.3 * (r() - 0.5), skill: skill + 0.3 * (r() - 0.5), yaw: face, home: Object.values(at(0, 60)), ...at(right, back) }), // prettier-ignore
       wall = S.form === 'wall',
       men = Array.from({ length: S.n }, (_, i) => {
         const board = i < round(S.n * SHIELDS[S.shields ?? 'half']),
@@ -112,7 +114,7 @@ export function muster(battle, set, { x, z, yaw }, who) {
           // nobody swings a long axe with a shield on their arm
           gear = board && armed(own).both && own !== GEAR.spear ? (own === GEAR.tool ? GEAR.mace : 12) : own,
           iron = S.drill !== 'peasants';
-        return add(i, gear, (iron && i % 5 ? WEAR.helmet : 0) + (iron && !(i % 3) ? WEAR.plates : 0) + (board ? (S.shields === 'tall' ? WEAR.tall : WEAR.shield) : 0)); // prettier-ignore
+        return add(i, gear, (iron && i % 5 ? WEAR.helmet : 0) + (iron && !(i % 3) ? WEAR.plates : 0) + (board ? (S.shields === 'tall' ? WEAR.tall : WEAR.shield) : 0), 0, 0, (i * 7) % 10 < 10 * THROWS[S.darts ?? 'none'] ? 2 : 0); // prettier-ignore
       }),
       place = { ...at(0, 0), yaw: face },
       pace = COMES[S.comes];
@@ -189,6 +191,7 @@ export function choices(set, go, last) {
     if (S.lead === 'you') l.push(pick(S, 'form', 'In', [['two ranks', 'line'], ['a deep block', 'deep'], ['a wedge', 'wedge'], ['loose order', 'loose'], ['a shield wall', 'wall']])); // prettier-ignore
     l.push(pick(S, 'shields', 'Shields', [['none', 'none'], ['a few', 'few'], ['half of them', 'half'], ['everybody', 'all'], ['everybody, tall ones', 'tall']])); // prettier-ignore
     l.push(pick(S, 'arms', 'With', [['a mixture', 'mixed'], ['spears', 'spears'], ['swords', 'swords'], ['sticks and hoes', 'shed'], ['axes and maces', 'heavy']])); // prettier-ignore
+    l.push(pick(S, 'darts', 'Throwing spears', [['none', 'none'], ['half of them', 'half'], ['everybody', 'all']])); // prettier-ignore
     l.push(
       pick(S, 'drill', 'They are', [
         ['peasants', 'peasants'],

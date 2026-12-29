@@ -69,6 +69,8 @@ export function yarn({ facts, ...o }, call, day) {
       return mine
         ? `I put ${they} out into the snow ${when}. It cools them.`
         : `They put me out ${when}, into snow ${deep(m.deep)}. She let me into the straw afterwards. I have been in worse company.`; // prettier-ignore
+    case 'fire':
+      return `I sat at a fire that was not mine, ${when}${m.what ? `, and was given ${m.what === 'food' ? 'something to eat' : `a ${m.what}`}` : ''}. I do not know who it was. One knows enough.`;
     case 'friends':
       return `${they} and I sat in here snowed in, ${when}. You learn what somebody is like when nobody can leave.`;
   }

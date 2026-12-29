@@ -17,8 +17,9 @@ const GIFT = 10,
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`,
   cap = s => s[0].toUpperCase() + s.slice(1);
 // In how long a row people stand for bread on the market in the morning: the poor of the city's thousand, from FIRST on.
-const FIRST = 930,
-  ROW = 9,
+const FIRST = 930;
+// The row for bread: how many places it is long, and how far apart they stand.
+export const ROW = 9,
   STEP = 0.85;
 // Which of the city's thousand they are, what they wear, and where they are by day: at which place of the plan, how far across it and how far out from its
 // front (for the seat: from the throne), and what they do there.

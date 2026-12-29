@@ -144,6 +144,7 @@ export function having(g) {
     for (const [c, n] of Object.entries(bag.goods ?? {}))
       if (n > 0 && CROPS[c])
         sell(`Sell ${goods(c, n)}, ${Math.max(1, Math.floor(n * CROPS[c].coin))} coin`, Math.max(1, Math.floor(n * CROPS[c].coin)), () => delete bag.goods[c]); // prettier-ignore
+    for (const [what, coin, f] of g.skins.sales()) sell(`Sell ${what}, ${coin} coin`, coin, f);
     if (bag.wood) sell(`Sell all your wood, ${bag.wood} coin`, bag.wood, () => (bag.wood = 0));
     for (const i of st.arms)
       if (i !== AXE && worth(i) && (!shelf || shelf.coin() >= worth(i)))
@@ -154,7 +155,7 @@ export function having(g) {
     if (l.at(-1).head)
       l.push({
         text: 'Nothing you have.',
-        small: 'Deer give meat and trees give wood, and people pay for both.',
+        small: 'Deer give meat and a hide, trees give wood, and people pay for all of it.',
       });
     return l;
   });

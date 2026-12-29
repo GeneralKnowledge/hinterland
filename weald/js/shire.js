@@ -56,7 +56,7 @@ export function mereOf(i, j) {
       const c = o.x,
         d = o.z,
         y = o.even;
-      if (!fits('weald', c, d, r + 260) || where.taken?.(c, d, r + 160)) continue;
+      if (tideless(c, d) < 350 + r || !fits('weald', c, d, r + 260) || where.taken?.(c, d, r + 160)) continue;
       let v = 0;
       for (let q = 0; q < 8; q++)
         v = Math.max(
@@ -571,6 +571,10 @@ const WORDS = {
 
 const inCity = (x, z) => where.taken?.(x, z, 160);
 const cults = where.more.weald?.cult;
+// A map with a coast may put a place of its own there: where.more.weald.haven(i, j) gives { x, z, y, name, plots, most: how far it may spread, folk: what
+// its people are called, fields: how many } or nothing. It is one more place of its shire. where.wet(x, z): metres to the water of the map itself.
+const haven = (i, j) => where.more.weald?.haven?.(i, j) ?? null,
+  tideless = (x, z) => where.wet?.(x, z) ?? 1e9;
 export function shire(i, j) {
   const key = i + ',' + j,
     was = cache.get(key);
@@ -643,13 +647,16 @@ export function shire(i, j) {
       },
       { r: 48, apart: 720, cares: { fork: 1.8 } },
     ).map(({ x, z, why, from }) => ({ x, z, why, from }));
+  const port = haven(i, j);
+  if (port) places.push({ x: port.x, z: port.z, why: {}, from: [], port });
   while (places.length < 2) {
     const p = { x: X + (0.25 + 0.5 * r()) * SIZE, z: Z + (0.25 + 0.5 * r()) * SIZE };
-    if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125)) places.push({ ...p, why: {}, from: [] });
+    if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125) && tideless(p.x, p.z) > 200) places.push({ ...p, why: {}, from: [] });
   }
-  if (lake)
+  if (lake || port)
     for (let v = 0; v <= N; v++)
-      for (let u = 0; u <= N; u++) if (!ashore(X + u * CELL, Z + v * CELL, 48)) H[v * (N + 1) + u] -= 90; // roads go round
+      for (let u = 0; u <= N; u++)
+        if (!ashore(X + u * CELL, Z + v * CELL, 48) || tideless(X + u * CELL, Z + v * CELL) < 20) H[v * (N + 1) + u] -= 90; // roads go round
   const sorts = first
       ? ['free', 'hold', 'brothers', 'wood']
       : ['free', 'hold', 'brothers', 'wood', 'free']
@@ -669,6 +676,7 @@ export function shire(i, j) {
     f.regard = {};
     folks[s[0] + k] = f;
   });
+  if (port) folks[Object.keys(folks)[places.length - 1]] = Object.assign(folks[Object.keys(folks)[places.length - 1]], { ...SORTS.free(r), ...port.people, sort: 'free' }); // prettier-ignore
   const ids = Object.keys(folks);
   for (const a of ids)
     for (const b of ids)
@@ -700,7 +708,8 @@ export function shire(i, j) {
     p.name = pick(r, NEAR) + pick(r, END);
     p.R = 42;
     p.plots = households(p.why, 3, 11, hash(i - I0, j - J0, 330 + k)); // so many houses the place has a living for
-    p.folk = !first && k && r() < 0.18 && k !== held ? undefined : ids[k];
+    p.folk = !first && k && r() < 0.18 && k !== held && !p.port ? undefined : ids[k];
+    if (p.port) Object.assign(p, { y: p.port.y, name: p.port.name, plots: p.port.plots });
     p.side = r() < 0.5 ? 1 : -1;
     const s = folks[p.folk]?.sort,
       n = s === 'wood' ? 1 : s === 'free' ? 3 : 2,
@@ -724,6 +733,7 @@ export function shire(i, j) {
       at: [p.x, p.z],
       folk: p.folk,
       people: p.folk ? Math.round(1.6 * p.plots) + Math.floor(3 * r()) + (k === held ? 7 : 0) : 0,
+      ...(p.port && { houses: p.port.houses }),
       soil: s === 'free' ? 0.95 : 0.55 + 0.35 * r(),
       woods: 1,
       herbs: s === 'wood' ? 1 : 0.6,
@@ -893,12 +903,12 @@ export function shire(i, j) {
   // And the villages on them, each house where it suited somebody.
   const lanes = [];
   for (const p of places) {
-    const wet = (x, z) => Math.min(brook(x, z).d, lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : 1e9); // prettier-ignore
-    lanes.push(...township(p, lines, { height: raw, wet }, { most: Math.min(60, wet(p.x, p.z) - 42), small: { w: [4.9, 6.8], d: [4, 5.1], h: [1.9, 2.4] } })); // prettier-ignore
+    const wet = (x, z) => Math.min(brook(x, z).d, lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : 1e9, tideless(x, z)); // prettier-ignore
+    lanes.push(...township(p, lines, { height: p.port?.height ?? raw, wet }, { most: p.port?.most ?? Math.min(60, wet(p.x, p.z) - 42), small: { w: [4.9, 6.8], d: [4, 5.1], h: p.port?.high ?? [1.9, 2.4] }, ...(p.port && { keep: p.port.keep }) })); // prettier-ignore
     const ways = [...lines, ...lanes].map(l => l.way),
       had = [];
     for (const [k, f] of p.fields.entries())
-      had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + 8) ?? f);
+      had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + (p.port ? 45 : 8), p.port ? 90 : 26) ?? f); // a harbour keeps them behind its houses
   }
   set.roam.spots.push(...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])));
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'],
@@ -982,7 +992,7 @@ export function fenOf(i, j) {
       if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + free + 60) continue;
       if (o.places.some(p => D(p, { x, z }) < free + 190)) continue;
       if (o.ruins.some(q => D(q, { x, z }) < free + q.r * 1.6 + 26)) continue;
-      if (!fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
+      if (tideless(x, z) < 350 + free || !fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
         continue;
       let y = 0,
         low = 1e9,
@@ -1064,7 +1074,7 @@ function bog(i, j, key) {
     if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
     if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
     if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
-    if (!fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
+    if (tideless(x, z) < 350 + c || !fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
     let low = 1e9,
       high = -1e9;
     for (let q = 0; q < 8; q++) {
@@ -1167,7 +1177,7 @@ export function copsesOf(i, j) {
       if (o.places.some(q => D(q, { x, z }) < all + 60)) continue;
       if (p.fields.some(q => Math.hypot(p.x + q.x - x, p.z + q.z - z) < all + Math.hypot(q.w, q.d))) continue;
       if (o.ruins.some(q => D(q, { x, z }) < all + q.r * 1.6 + 26)) continue;
-      if (!fits('weald', x, z, all + 60) || where.taken?.(x, z, all) || where.crossed?.(x, z, all)) continue;
+      if (tideless(x, z) < 350 + all || !fits('weald', x, z, all + 60) || where.taken?.(x, z, all) || where.crossed?.(x, z, all)) continue;
       const way = w => w.some((q, m) => m && gap(w[m - 1], q, x, z) < all + 9);
       if (o.lines.some(q => way(q.way)) || o.ruins.some(q => q.way && way(q.way))) continue;
       const y = [0, 1, 2, 3, 4, 5].map(q => raw(x + Math.cos(q * 1.047) * r, z + Math.sin(q * 1.047) * r));

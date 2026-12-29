@@ -38,6 +38,7 @@ export const stead = (p, world, r) => {
     world,
     sort: r.folks[p.folk]?.sort,
     wild: p.folk ? 0 : 1,
+    open: p.port?.open, // (x, z) => true where it never puts up a fence
     fields: p.fields.map(f => ({ ...f, used: false })),
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];

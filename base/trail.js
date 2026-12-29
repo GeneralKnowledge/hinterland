@@ -33,7 +33,7 @@ export class Trail {
     this.fresh = true;
     return m;
   }
-  step(id, { x, z, yaw, v }, now, { tired = 0, hurt = 0, ground = 0 } = {}) {
+  step(id, { x, z, yaw, v }, now, { tired = 0, hurt = 0, ground = 0, from } = {}) {
     let run = this.runs.get(id);
     if (!run)
       this.runs.set(
@@ -64,7 +64,7 @@ export class Trail {
     run.bled += stride * hurt;
     if (run.bled > 5) {
       run.bled = 0;
-      this.#add(run, 'blood', x, z, yaw, now, more);
+      this.#add(run, 'blood', x, z, yaw, now, { ...more, from });
     }
     if (ground > 0.35) return null;
     const c = Math.cos(yaw) * 0.13 * run.side,
@@ -111,6 +111,7 @@ export class Trail {
       water: best.kind === 'in' || on.find(m => m.kind === 'in' || m.kind === 'out')?.kind === 'in',
       bed: best.kind === 'bed' || on.some(m => m.kind === 'bed'),
       blood: best.kind === 'blood' || on.some(m => m.kind === 'blood'),
+      from: [best, ...on].find(m => m.from)?.from, // where the blood comes from, if whoever leaves it knows (shot.js)
       others: others.size,
       last: !on.length,
     };

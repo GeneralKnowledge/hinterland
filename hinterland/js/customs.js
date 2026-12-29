@@ -15,6 +15,7 @@ import { Hivework } from './customs/hives.js';
 import { Children } from './customs/children.js';
 import { Water } from './customs/water.js';
 import { Meals } from './customs/meals.js';
+import { Strangers } from './customs/strangers.js';
 
 const NEAR = TOUCH ? 170 : 230;
 export class Customs {
@@ -22,12 +23,14 @@ export class Customs {
     Object.assign(this, { g, homes, villages, known: new Map(), up: new Map(), looking: 0 });
     const brewing = new Brewing(g);
     this.children = new Children(g, how);
+    this.strangers = new Strangers(g);
     this.all = [
       brewing,
       new Thatching(g, (v, date) => brewing.at(v, date)),
       this.children,
       new Hivework(g), // on a few mornings in the year, and nobody else knows how
       new Water(g),
+      this.strangers, // whoever has come by on the road, and those who go to look
       new Meals(g, (v, date) => brewing.at(v, date)), // last: they eat when nothing else is on
     ];
   }

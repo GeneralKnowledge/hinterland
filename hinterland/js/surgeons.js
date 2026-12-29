@@ -78,15 +78,17 @@ export class Surgeons {
   update(dt) {
     if ((this.wait -= dt) > 0 || !this.trade) return;
     this.wait = 1;
-    const { g, wounds } = this,
-      now = g.date();
     this.#opens();
-    wounds.day = now;
+    this.wounds.day = this.g.date();
     this.#washes();
-    if (now - (this.book.day ??= now) < 0.5) return;
-    this.book.day = now;
+  }
+  // Morning and evening, whether anybody is near or not (living.js).
+  goes(day) {
+    if (!this.trade || Math.round(day * 24) % 12) return;
+    this.#opens();
+    this.wounds.day = this.book.day = day;
     this.#nursed();
-    wounds.passes((id, { of }) => this.#dies(id, of));
+    this.wounds.passes((id, { of }) => this.#dies(id, of));
   }
   // Those who have no barber round the corner.
   #nursed() {
@@ -114,11 +116,9 @@ export class Surgeons {
         p = s?.s.people[n - BODY];
       if (p) s.dies(p.id, 'a wound', [s.of(p).sick].filter(Boolean));
     } else if (c) {
-      const m = c.folk[n - 1];
-      if (!m || m.p.dead) return;
-      m.p.dead = true;
-      c.dead[n - 1] = c.now;
-    } else if (trade.residents.person(id)) trade.residents.goes(id, 'dead');
+      const i = c.thousand.at(id);
+      if (i >= 0 && !(i in c.dead)) c.dies(i, 'a wound');
+    } else trade.residents.person(id)?.dies('a wound');
     this.last = { id, of, day: g.date() };
   }
   // Behind their own door people wash, and whoever is playing gets clean where the water is deep enough.

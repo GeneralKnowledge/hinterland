@@ -50,7 +50,7 @@ class Still extends Crowd {
   constructor(stage, o) {
     super(stage, { ...o, max: ROWS });
     this.of = []; // who is in which row
-    for (const { g } of this.layers) g.setDrawRange(0, g.userData.poor);
+    for (const { g, lots } of this.layers) if (!lots) g.setDrawRange(0, g.userData.poor);
   }
   // Written once, and again when they are dragged about or have grown older.
   put(l, y) {
@@ -84,7 +84,7 @@ class Still extends Crowd {
     this.open.delete(l.row);
     if (this.bleeds(l.row, l.how.gore) || l.stained) this.gores.needsUpdate = true;
     l.stained = !!l.how.gore;
-    if (f[5] > 0) for (const { g } of this.layers) g.setDrawRange(0, g.userData.plain);
+    if (f[5] > 0) for (const { g, lots } of this.layers) if (!lots) g.setDrawRange(0, g.userData.plain);
   }
   drop(l) {
     const { of } = this,

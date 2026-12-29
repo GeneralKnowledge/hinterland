@@ -11,22 +11,20 @@ const world = seed => {
   const t = new Trade(net(), new Ledger({}), seed, null, 200);
   return t;
 };
-test('no coin is made in two years of trade and farming, and little is lost with those who die alone', () => {
+test('no coin is made or lost in two years of trade, farming, courts and inns: it only goes round', () => {
   const t = world(4),
     f = new Farms(sites, () => t);
   t.advance(201);
   f.begin(4, 201);
   const there = () =>
       t.purses.all +
-      sites.reduce((n, o) => n + f.s.at[o.id].purse + f.s.at[o.id].homes.reduce((a, h) => a + h.coin, 0), 0) +
-      t.residents.road.reduce((n, m) => n + m.coin, 0),
+      sites.reduce((n, o) => n + f.s.at[o.id].purse + f.s.at[o.id].homes.reduce((a, h) => a + h.coin, 0), 0),
     was = there();
   for (let d = 202; d <= 201 + 192; d++) {
     t.advance(d);
     f.advance(d);
-    assert.ok(there() < was + 1, `day ${d}: ${there()} of ${was}`);
+    assert.ok(Math.abs(there() - was) < 1, `day ${d}: ${there()} of ${was}`);
   }
-  assert.ok(there() > was * 0.95);
   for (const n of t.set.nodes) assert.ok(t.purses.of(n.id) >= 0, n.name);
   // and it does not all end up in one place
   for (const n of t.set.nodes) if (n.kind === 'city') assert.ok(t.purses.of(n.id) < was * 0.6);

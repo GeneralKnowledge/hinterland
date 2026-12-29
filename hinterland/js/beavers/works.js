@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { WOOD, OLD, STRAW } from 'base/stuff.js';
-import { hash } from 'base/random.js';
+import { hash, smooth, lerp } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { Water } from 'base/water.js';
 import { DAM, now, across, on, top, reach, lodge, homely, mound, deep, shores, snags } from './pond.js';
@@ -54,6 +54,7 @@ export class Works {
     });
     this.at = { x: DAM.x, y: DAM.low, z: DAM.z };
     this.water = new Water(stage);
+    this.water.freezes.value = 1;
     this.water.trees.value.set(0.62, 0);
     const shape = m => {
         const b = new Mason(0.3);
@@ -170,22 +171,28 @@ export class Works {
     }
     this.runs = [];
     if (now.built < 0.15) return;
-    for (const [i, t] of [0.4, -3.1, 4.6, 11.5, -9.8].entries()) {
+    // when the brook is high it goes over in many places at once, and broader
+    const { flood } = now,
+      [a, b] = reach(),
+      more = Array.from({ length: round(11 * smooth(0.25, 0.9, flood)) }, (_, i) => lerp(a + 3, b - 3, (i + 0.3 + 0.4 * hash(i, 2, 2944)) / 11)), // prettier-ignore
+      full = smooth(0.2, 0.8, flood);
+    for (const [i, t] of [0.4, -3.1, 4.6, 11.5, -9.8, ...more].entries()) {
       const rows = [];
       for (let s = -1.1; s < 6.4; s += 0.35) {
-        const T = t + 0.35 * sin(s * 1.9 + i * 2),
+        const T = t + 0.35 * (1 - 0.65 * full) * sin(s * 1.9 + i * 2),
           [x, z] = on(s, T),
           [x1, z1] = on(s + 0.3, T),
-          y = s < 0 ? now.level + 0.02 : sample(x, z) + 0.075;
+          over = full && s < 0.9 ? top(s, T) : null,
+          y = max(s < 0 ? now.level + 0.02 : sample(x, z) + 0.075 + 0.05 * full, over === null ? -99 : lerp(now.level, over + 0.05, full)); // prettier-ignore
         rows.push({
           x,
           z,
           y: () => y,
-          half: (0.24 - 0.035 * i) * (0.75 + 0.1 * s),
+          half: (0.24 - 0.035 * min(i, 4)) * (0.75 + 0.1 * s) * (1 + 3.2 * full),
           dx: x1 - x,
           dz: z1 - z,
-          speed: s < 0 ? 0.5 : 2.2,
-          white: u => (s < 0.2 ? 0 : 0.05 + 0.08 * sin(s * 5 + u * 7 + i)),
+          speed: s < 0 ? 0.5 + full : 2.2 + 1.2 * full,
+          white: u => (s < 0.2 ? 0 : 0.05 + 0.5 * full + (0.08 + 0.15 * full) * sin(s * 5 + u * 7 + i)),
         });
       }
       this.runs.push(this.water.ribbon(rows, 5, 0.12));
@@ -325,8 +332,9 @@ export class Works {
     if ((this.wait -= dt) < 0) {
       this.wait = 0.8;
       this.#trees();
-      if (Math.abs((this.ran ?? -9) - now.level) > 0.03) {
+      if (Math.abs((this.ran ?? -9) - now.level) > 0.03 || Math.abs(this.high - now.flood) > 0.08) {
         this.ran = now.level;
+        this.high = now.flood;
         this.#overflow();
       }
     }

@@ -476,8 +476,7 @@ export class Street {
       s.way[p.id] = [[0, 0, ...(h.home === null ? this.nook(h) : this.door(h))  .map(near2), h.home === null ? 'sit-ground-idle' : 'in', h.home === null ? null : { in: true }]]; // prettier-ignore
       if (p.ill > 0) p.ill--;
       else if (this.r('ills') < 0.0011 + 0.0045 * this.foul ** 2 + (h.hungry > 3 ? 0.006 : 0)) {
-        p.ill = 4 + Math.floor(this.r('ills') * 14);
-        h.sick = this.tell('fell ill', { by: p.id, w: 1, why: h.hungry > 3 ? [] : s.brim ? [s.brim] : [] });
+        this.falls(p.id, h.hungry > 3 ? [] : s.brim ? [s.brim] : []);
       }
     }
     this.#night();
@@ -1436,6 +1435,12 @@ export class Street {
       )
         this.tell('born', { who: this.#born(h, 0).id, by: l[0].id, w: 1 });
     }
+  }
+  falls(id, why = []) {
+    const p = this.s.people[id];
+    if (!p || p.ill > 0) return;
+    p.ill = 4 + Math.floor(this.r('ills') * 14);
+    this.of(p).sick = this.tell('fell ill', { by: id, w: 1, why });
   }
   dies(id, of = 'violence', why = []) {
     const { s } = this,

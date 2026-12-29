@@ -60,6 +60,12 @@ class Somebody {
   get post() {
     return this.#now?.post ?? null;
   }
+  // how: 'illness', 'war', 'hunger', 'cold'. Nobody's fault, or at least nobody's here.
+  dies(how) {
+    if (!this.#now) return;
+    this.why = 'dead';
+    this.#at.goes?.(this.id, 'dead', how);
+  }
   // Can they leave without leaving small children behind?
   get free() {
     return !!this.#now && (this.#at.free?.(this.id) ?? true);
@@ -111,6 +117,29 @@ export class Residents {
     }
     return null;
   }
+  // Any one of them, also of those who are too many for a list: u: 0 to 1, whom chance has picked. Undefined where nobody is known.
+  // how: what they die of, for in war it is the guards.
+  any(node, u, how) {
+    for (const { at } of this.from) {
+      const id = at.any?.(node, u, how);
+      if (id) return this.person(id);
+      if (id === false) return undefined; // one of those nobody knows
+    }
+    const l = this.at(node);
+    return l?.[Math.floor(u * l.length)];
+  }
+  // Which share of a place lies ill, where it keeps a book of that itself; null where sickness.js does. catches: so many more of them have it now, or, for a
+  // place without a book of its own, that share of those one can meet.
+  ails(node) {
+    for (const { at } of this.from) {
+      const n = at.ails?.(node);
+      if (typeof n === 'number') return n;
+    }
+    return null;
+  }
+  catches(node, n, from) {
+    return this.from.some(({ at }) => at.catches?.(node, n, from));
+  }
   get road() {
     return (this.trade.s.road ??= []);
   }
@@ -126,7 +155,7 @@ export class Residents {
       from: o.from,
       why: o.why ?? null,
       ...(o.to && { to: o.to }), // they know where they are going
-      coin: Math.round((o.coin ?? 0) * 10) / 10,
+      coin: o.coin ?? 0,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
         if (mind !== undefined) trade.lives.becomes(mind, to);

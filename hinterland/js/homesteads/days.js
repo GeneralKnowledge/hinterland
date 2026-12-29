@@ -642,7 +642,7 @@ class Place {
     yield;
     // who has far to go does not stay long, to be home before dark
     s.t = max(s.t + max(0.02, min(0.06, 0.8 - s.t - T)), min(0.44, 0.7 - T));
-    this.to(s, [o.x + 1.5, o.z + 7], 0.03, { l: [stand, ...[...o.way].reverse(), [o.x + 1.5, o.z + 7]], way: -1, carry: 'basket', act: 'idle-talking', yaw: s.r(4) * 6.283 }); // prettier-ignore
+    this.to(s, [o.x + 1.5, o.z + 7], T > 0.3 ? 0.008 : 0.03, { l: [stand, ...[...o.way].reverse(), [o.x + 1.5, o.z + 7]], way: -1, carry: 'basket', act: 'idle-talking', yaw: s.r(4) * 6.283 }); // prettier-ignore
     yield;
     this.to(s, s.home.door, 0.01, { carry: 'basket', in: true });
     yield;

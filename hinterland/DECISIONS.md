@@ -238,6 +238,16 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Seven parts each had a search of their own for the easiest way** (trade roads, village roads, caves, city streets, city plans, farm lanes, winding paths). There is one now, `base/easiest.js`,
   with the same answers. The net of a city's streets is `base/net.js` and knows heights, so that streets can cross above each other. Bands that went home to a city walked through its
   wall and houses, because the way across country ended in the middle of the city; now they go through a gate and by the streets, as citizens and guards do.
+- **A hit breaks off whatever somebody is doing** (Reuben: "animations shouldn't just continue ticking by when new information's there"). The pose they are in is kept and blended from, the longer the further it has to go; the
+  blow turns them and pushes them its own way. A mace on a raised shield can still floor them. No movement may lock anybody.
+- **A long battle is slow.** Two equal walls press for half a minute, draw apart because neither has breath, change rows file by file and press again. It wears on everybody's courage after some minutes, most on the side that has
+  lost more, and that ends it, after 3 to 9 minutes. Shield stops on shield; the fresher wall pushes the other back.
+- **Nobody who is hurt is left on the road** (Reuben, 29 December 2026). A little more than half of those who go down there are alive. Whoever has won puts them on the cart, two at the most, or
+  carries them between two at 1.23 m/s, where a walk is 1.32. Whoever had to run comes back when the others have gone. Whoever has nobody is found by the next who come by, or fetched by two out of the
+  nearest town, once they are missed, five hours later. They are nursed there for days and may still die. Robbers mostly lie where they fell: hardly anybody looks for them.
+- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. In 36 battles one in seven of the fallen was brought out alive, equally on both sides.
+- **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
+- **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.
 
 ## Thieves (29 December 2026)
 

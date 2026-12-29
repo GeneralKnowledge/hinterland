@@ -106,7 +106,9 @@ export function told(e, name, when) {
       if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'beaten':
-      return up(`${by} beat ${e.name} in ${to}${e.stood ? `, until ${e.stood} and others stepped in` : ', and nobody did anything'}.`);
+      return up(
+        `${by} beat ${e.name} in ${to}${e.stood ? `, until ${e.stood} and others stepped in` : ', and nobody did anything'}.`,
+      );
     case 'judged':
       return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away', cleared: 'let go, since nobody could say for certain that it was you' }[e.what]}.`); // prettier-ignore
     case 'let back':
@@ -136,7 +138,9 @@ export function told(e, name, when) {
     case 'road given up':
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'sickness':
-      return up(`a fever went through ${name(e.to)}${e.from ? `, and they say it came from ${e.from}` : ''}.`);
+      return up(
+        `a fever went through ${name(e.to)}${e.from ? `, and they say it came from ${e.from}` : ''}.`,
+      );
     case 'sickness over':
       return up(`the fever in ${name(e.to)} burnt itself out.`);
     case 'many died':
@@ -359,6 +363,10 @@ export function told(e, name, when) {
       return up(`${e.who} in ${to} got well. ${e.by === 'you' ? 'You' : e.name} brought the medicine.`);
     case 'died waiting':
       return up(`${e.name} died in ${to}. ${e.of} had gone for medicine.`);
+    case 'brought in':
+      return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} more` : ''} could not walk any more, and ${e.n > 1 ? 'were' : 'was'} brought in to ${to} from the road.`); // prettier-ignore
+    case 'died of wounds':
+      return up(`${e.name}, who was hurt on the road, has died of it in ${to}.`);
     case 'waylaid':
       return up(`${e.name} of ${to} was robbed on the road by ${by}, and left sitting there.`);
     case 'joined them':

@@ -7,15 +7,16 @@ import { CLIPS, FRAMES } from './moves-data.js';
 import { hash } from './random.js';
 import { stepping } from './stride.js';
 import { fours, strideOf } from './fours.js';
-import { Player, highstep } from './acting.js';
+import { Player, Knees, highstep, spun } from './acting.js';
 import { ACTS } from './acts.js';
 import { SHED } from './shed.js';
 import { MEDLEYS } from './medleys.js';
-import { strike, parries, TAKES } from './swing.js';
+import { strike, parries, own, TAKES } from './swing.js';
+import { tugs } from './tugs.js';
 import { Own, Spell, spellOf, piece, has } from './takes.js';
 import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
-import { drags, carries, grip } from './heaves.js';
+import { drags, carries, grip, ducks } from './heaves.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -201,7 +202,9 @@ export class Moves {
     return a;
   }
   // Points a part somewhere, by weight w: what hangs down at rest goes along down, what lies towards x at rest turns as near to out as it can.
-  point(a, part, down, out, w = 1) {
+  // keep: an object that stays the same while something fades in or out. A part that has to go nearly half round could go either way, and without this it
+  // changes its mind in the middle of it: the hand jumps.
+  point(a, part, down, out, w = 1, keep = null) {
     const l = Math.hypot(...down) || 1,
       Y = down.map(v => -v / l),
       k = out[0] * Y[0] + out[1] * Y[1] + out[2] * Y[2],
@@ -211,13 +214,17 @@ export class Moves {
     const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]],
       q = turned(X, Y, Z),
       p = 3 + part * 4,
-      s = a[p] * q[0] + a[p + 1] * q[1] + a[p + 2] * q[2] + a[p + 3] * q[3] < 0 ? -w : w;
-    for (let c = 0; c < 4; c++) a[p + c] = a[p + c] * (1 - w) + q[c] * s;
+      was = w < 0.999 && keep?.[part],
+      g = was ? 0 : p,
+      by = was || a,
+      s = by[g] * q[0] + by[g + 1] * q[1] + by[g + 2] * q[2] + by[g + 3] * q[3] < 0 ? -1 : 1;
+    if (keep) keep[part] = q.map(v => v * s);
+    for (let c = 0; c < 4; c++) a[p + c] = a[p + c] * (1 - w) + q[c] * s * w;
     return a;
   }
   // An arm bends so that its hand gets to `to`, in the body's own space, or as near as it can. side: 0 left, 1 right; elbow: which way that points.
   // out, o: where the pose is written to, to find the shoulder; it has to be written once more afterwards.
-  reach(a, side, to, elbow, out, o, w = 1) {
+  reach(a, side, to, elbow, out, o, w = 1, keep = null) {
     this.write(a, out, o);
     const { at } = this,
       up = PART.armL + side,
@@ -236,7 +243,7 @@ export class Moves {
       e = elbow.map((q, i) => q - n[i] * k),
       m = Math.hypot(...e) || 1,
       E = n.map((q, i) => q * along + (e[i] / m) * off);
-    this.point(a, up, E, [1, 0, 0], w);
+    this.point(a, up, E, [1, 0, 0], w, keep);
     for (const i of [low, hand])
       this.point(
         a,
@@ -244,6 +251,7 @@ export class Moves {
         n.map((q, c) => q * d - E[c]),
         [1, 0, 0],
         w,
+        keep,
       );
   }
   // Whatever strikes in a recorded blow goes higher, or lower, by turning at the shoulder.
@@ -601,12 +609,79 @@ const HIGH = [10, 5, 6, 7, 8, 11, 12, 9],
   LEGS = Array(N).fill(0),
   over = (x, z) => [z, 0, -x]; // the line about which something upright leans towards x, z
 for (const i of ['hips', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) LEGS[PART[i]] = 1;
+// Somebody is hit in the middle of something: a blow, a spin, a parry, a kick. None of that goes on. Where they are at that moment is kept, and what they do about
+// being hit comes out of it, quickly. keeps() after every frame; breaks() when it happens; joins() while the new comes in.
+export class Broken {
+  constructor() {
+    this.t = 9;
+  }
+  keeps(a, yaw = 0) {
+    (this.last ??= new Float64Array(a.length)).set(a);
+    this.yaw = yaw;
+  }
+  breaks(yaw = 0, jolts = null, least = 0.12) {
+    if (!this.last) return false;
+    (this.from ??= new Float64Array(this.last.length)).set(this.last);
+    // turned round as they are hit, they stay where they were in the world, and come round from there
+    const by = this.yaw - yaw - 6.2831853 * Math.round((this.yaw - yaw) / 6.2831853);
+    if (Math.abs(by) > 0.02) spun(this.from, by);
+    this.t = 0;
+    this.secs = 0;
+    this.fresh = true;
+    this.least = least;
+    jolts?.settles();
+    return true;
+  }
+  joins(a, dt) {
+    if (this.t > 0 && this.t >= (this.secs ?? 0)) return;
+    // the further it is, the longer that takes, or it would be a jump after all
+    if (!this.secs) {
+      let most = 0;
+      for (let p = 3; p < a.length; p += 4) {
+        const f = this.from,
+          c = Math.abs(f[p] * a[p] + f[p + 1] * a[p + 1] + f[p + 2] * a[p + 2] + f[p + 3] * a[p + 3]) / (Math.hypot(f[p], f[p + 1], f[p + 2], f[p + 3]) * Math.hypot(a[p], a[p + 1], a[p + 2], a[p + 3]) || 1); // prettier-ignore
+        most = Math.max(most, 2 * Math.acos(Math.min(1, c)));
+      }
+      this.secs = this.least + 0.1 * most;
+    }
+    this.t += dt;
+    const u = Math.min(1, this.t / this.secs),
+      k = u * u * (3 - 2 * u),
+      f = this.from,
+      // which way round each part comes is settled as it begins, or half way somebody upside down would change their mind
+      was = (this.goes ??= new Float64Array(a.length));
+    for (let c = 0; c < 3; c++) a[c] = f[c] + (a[c] - f[c]) * k;
+    for (let p = 3; p < a.length; p += 4) {
+      const by = this.fresh ? f : was,
+        s = by[p] * a[p] + by[p + 1] * a[p + 1] + by[p + 2] * a[p + 2] + by[p + 3] * a[p + 3] < 0 ? -1 : 1;
+      let d = 0,
+        n = 0,
+        m = 0;
+      for (let c = p; c < p + 4; c++) {
+        was[c] = a[c] * s;
+        d += f[c] * was[c];
+        n += f[c] * f[c];
+        m += was[c] * was[c];
+      }
+      // at an even pace, however far round it is
+      const w = Math.acos(Math.max(-0.9999, Math.min(1, d / (Math.sqrt(n * m) || 1)))),
+        A = w < 0.05 ? 1 - k : Math.sin((1 - k) * w) / Math.sin(w),
+        B = w < 0.05 ? k : Math.sin(k * w) / Math.sin(w);
+      for (let c = p; c < p + 4; c++) a[c] = (f[c] * A) / Math.sqrt(n) + (was[c] * B) / Math.sqrt(m);
+    }
+    this.fresh = false;
+  }
+}
 // Head, chest and legs each give way to a blow and come back, a little past where they were. push() is one blow; bend() is called every frame.
 export class Jolts {
   constructor() {
     this.s = { head: [0, 0, 0, 0, 0, 0], chest: [0, 0, 0, 0, 0, 0], leg: [0, 0, 0, 0, 0, 0] }; // towards x, towards z, turned about, and how fast each
     this.side = 1;
     this.on = false;
+  }
+  // How far they lean is in the pose they are left in; only how fast goes on.
+  settles() {
+    for (const k in this.s) this.s[k].fill(0, 0, 3);
   }
   // part, side: from Solid; x, z: which way it pushes, as seen from the front of the body (-z is forwards); force: 1 is a good blow.
   push({ part, side = 0 }, x, z, force) {
@@ -929,6 +1004,7 @@ const HOLDS = [
   ['curls', curls],
   ['sits', sits],
   ['leans', leans],
+  ['ducks', ducks],
   ['drags', drags],
   ['lifts', drags],
   ['bears', carries],
@@ -1056,7 +1132,14 @@ export class Mover {
       k = 1 - Math.exp(-dt * 16);
     this.lays = (this.lays ?? 0) + ((on ? 1 : 0) - (this.lays ?? 0)) * (1 - Math.exp(-dt * 9));
     const g = this.wards,
-      to = thrust ? hand : g > 0.3 ? hand : [0, 0.3, -0.95];
+      held = this.pulls > 0.3 && this.tug.find(T => T.owns === 'weapon'),
+      to = held
+        ? held.way
+        : this.pulls > 0.3 && !thrust
+          ? [0.2, 0.93, -0.3]
+          : thrust || g > 0.3
+            ? hand
+            : [0, 0.3, -0.95];
     this.lie ??= [0, 1, 0];
     for (let i = 0; i < 3; i++) this.lie[i] += (to[i] - this.lie[i]) * (thrust ? 1 - Math.exp(-dt * 30) : k);
     const l = this.lays;
@@ -1064,14 +1147,15 @@ export class Mover {
   }
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; blow { swing, lands }: one of swing.js; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
-  // kneel, lame. drags, lifts, bears: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
+  // kneel, lame. drags, lifts, bears, ducks { deep }: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
     if (p.piece) return moves.piece(out, o, p.piece);
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
-    if (p.down && !this.fell) {
+    const falls = p.down && !this.fell;
+    if (falls) {
       this.busy = 0; // falling comes before anything else, also before feeling the blow that did it
       this.stay = false;
     }
@@ -1081,6 +1165,17 @@ export class Mover {
       this.busy -= dt * this.rate;
       if (this.busy < (this.stay ? 0.001 : 0.12)) this.busy = this.stay ? 0.001 : 0;
       if (this.back && (this.back -= dt) <= 0) this.busy = this.back = 0;
+    }
+    // something has got through to them, or they have been turned about by it: whatever they were doing is over
+    const hit = !!p.jolt && p.jolt !== this.felt && !/^(shield|blade)$/.test(p.jolt.part) && p.jolt.force > 0.12,
+      about = this.broken?.last && (p.fray || p.down) && !this.player?.now && Math.abs(Math.sin((p.yaw - this.broken.yaw) / 2)) > 0.24; // prettier-ignore
+    if ((hit || about || falls) && !p.dead && this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)) {
+      this.sw = null;
+      this.held = this.back = 0;
+      if (!(this.stay && p.once === this.did)) this.busy = 0;
+      if (!p.ward) this.wards = 0;
+      if (this.player && !p.plays && !p.mixes && !(p.act in ACTS)) this.player.stops();
+      if (hit) this.stung = false; // also straight after another
     }
     if (!p.down) {
       if (p.once !== this.did) {
@@ -1134,7 +1229,7 @@ export class Mover {
     this.struck = p.blow;
     this.wound = !!p.wind;
     this.stung = !!p.stung;
-    if (!(this.busy > 0) && name !== this.now) {
+    if ((!(this.busy > 0) || !this.now) && name !== this.now) {
       const keep = /^walk|^jog|^sprint|-run$/,
         step = keep.test(name) && this.now && keep.test(this.now),
         u = step ? this.t / CLIPS[this.now][2] : 0;
@@ -1145,7 +1240,9 @@ export class Mover {
           ? hash(this.id, 8, 931) * CLIPS[name][2]
           : p.dead && p.old
             ? 99
-            : 0;
+            : falls && this.head < 0.95
+              ? 0.7 * CLIPS[name][2] // low already, in a roll or half up: they do not stand up first to fall
+              : 0;
     }
     if (!(this.busy > 0)) this.rate = rate;
     if (!(this.held > 0) && !(this.stay && this.busy <= 0.001)) this.t += dt * this.rate;
@@ -1184,7 +1281,12 @@ export class Mover {
     );
     if (Math.abs(this.raise) > 0.01) moves.raise(a, this.now, this.raise);
     this.kneels = ease(this.kneels ?? 0, p.kneel && !p.down ? 1 : 0, 7, 3);
-    if (this.kneels > 0.01) moves.mix(a, moves.sample('kneel', 2.9, moves.c), this.kneels, LEGS);
+    if (this.kneels > 0.01) {
+      const T = p.tug,
+        g = p.gear ?? -1,
+        busy = this.busy > 0 || !!this.sw || !!p.ward || !!T || this.wards > 0.05;
+      (this.knees ??= new Knees(p.id)).bend(moves, a, this.kneels, p.kneel || null, busy, [g in SHED || g === SPEAR || !!(p.wear & 8388736), g >= 0], dt); // prettier-ignore
+    }
     this.wards = ease(
       this.wards ?? 0,
       p.ward && !p.down && !((this.busy > 0 || this.sw) && !p.ward.through) ? 1 : 0,
@@ -1234,8 +1336,11 @@ export class Mover {
     // a movement made of key poses: acts.js
     if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
       (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
+    this.broken?.joins(a, dt);
     this.jolts?.bend(moves, a, dt);
     const struck = this.sw && this.#swings(moves, a, p, dt, out, o);
+    if (p.fray || p.down) (this.broken ??= new Broken()).keeps(a, p.yaw);
+    else this.broken = null;
     if (this.roar > 0.02 && !p.down) {
       const r = this.roar;
       moves.turn(a, [PART.chest], -0.5 * r);
@@ -1281,12 +1386,24 @@ export class Mover {
     }
     this.does = use;
     this.hands?.(moves, a, dt); // things held, if the crowd draws them: atwork.js
+    // a hand on a blade, a spear or a shield, and somebody else at the other end of it
+    this.pulls = ease(this.pulls ?? 0, p.tug && !p.down ? 1 : 0, 13, 8);
+    if (this.pulls > 0.01) {
+      if (p.tug)
+        this.tug = p.tug.map(T => {
+          const q = { ...T, at: own(T.at, p, p.yaw) };
+          for (const k of ['way', 'up']) if (T[k]) q[k] = own(T[k], { x: 0, y: 0, z: 0 }, p.yaw);
+          return q;
+        });
+      for (const T of this.tug) tugs(moves, a, T, this.pulls, out, o, PART, (this.tugged ??= {}));
+    } else this.tugged = null;
+    const busy = this.pulls > 0.3 && this.tug.some(T => (T.holds && !T.right) || T.owns === 'shield'); // that hand is somewhere else
     moves.write(a, out, o, this.level);
     const hurls = p.plays?.name === 'throws',
       spear = p.gear === SPEAR && !hurls && (p.fray === 'fight' || this.lays > 0.01);
     if (spear) this.#spear(moves, a, p, dt, out, o);
     // the other hand on what takes both: atwork.js again
-    if (!hurls && this.second?.(moves, a, dt, out, o)) {
+    if (!busy && !hurls && this.second?.(moves, a, dt, out, o)) {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }
@@ -1294,6 +1411,7 @@ export class Mover {
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
     if (p.lost) for (const l of p.lost) moves.lacks(out, o, l);
+    this.head = moves.at[PART.head * 3 + 1];
     this.props = this.gait?.props(moves, a, PART);
     return moves.at;
   }

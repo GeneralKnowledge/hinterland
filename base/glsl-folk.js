@@ -433,20 +433,32 @@ bool pose(out vec3 P,out vec3 N){
   if(gown&&b>49.5&&b<50.5)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
+  vec3 p0=p,n0=n;
+  #ifdef GORE
+  bool mash=texelFetch(tGore,ivec2(4,row),0).y>.5&&texelFetch(tGore,ivec2(3,row),0).w>.5&&(b<9.5||b>19.5);if(mash)mashed(row,aTwo.x,p0,p,n);
+  #define SECOND(k) vec3 p3=p,n3=n;if(mash){p3=p0;n3=n0;mashed(row,k,p0,p3,n3);}
+  #else
+  #define SECOND(k) vec3 p3=p,n3=n;
+  #endif
   #ifdef CLEFT
   int piece=int(fract(aRow)*10.+.5),cuts=int(texelFetch(tGore,ivec2(4,row),0).x+.5);vIn=vec3(0.);vWho=vec4(aAt.xyz+uFrom,aAt.w);vYaw=aHow.x;
   if(b<-.5){float g=texelFetch(tGore,ivec2(5,row),0).z;if(piece>0||g<.01)return false;vec3 o=vec3(.02,1.08,-.105);p=o+(p-o)*smoothstep(0.,1.,g*1.5-.5*aSkin.w);p.x+=.006*sin(uTime*1.7+p.y*9.)*(1.08-p.y)*3.;}
   for(int i=0;i<3;i++)if(i<cuts)vIn[i]=whether(row,i,b,aTwo.x,p);if(piece>0&&vIn[piece-1]<.5)return false;
-  part(aTwo.x,row,p,n,q,m);opened(row,piece,p,ofArm(aTwo.x),q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);opened(row,piece,p,ofArm(aTwo.y),q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  part(aTwo.x,row,p,n,q,m);opened(row,piece,p,ofArm(aTwo.x),q,m);if(aTwo.z>0.){vec3 q2,m2;SECOND(aTwo.y)part(aTwo.y,row,p3,n3,q2,m2);opened(row,piece,p,ofArm(aTwo.y),q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #else
-  part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;part(aTwo.y,row,p,n,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
+  part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;SECOND(aTwo.y)part(aTwo.y,row,p3,n3,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #endif
   #ifndef PLAIN
   if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
   float sat=gown&&b>49.5&&b<50.5&&p.y<.97?bits(aFit.x,18.,3.)/7.*smoothstep(.97,.62,p.y)*(1.-smoothstep(0.,.075,abs(p.x)))*smoothstep(.05,-.05,p.z)*smoothstep(.36,.52,p.y):0.;
   if(sat>0.){vec3 l,r,m2;part(1.,row,p,n,l,m2);part(2.,row,p,n,r,m2);q=mix(q,.5*(l+r),sat);} // and between two knees it is stretched, not hung down
   #endif
-  vL=p;q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
+  #ifdef GORE
+  vL=mash?p0:p;
+  #else
+  vL=p;
+  #endif
+  q*=aAt.w;float y=aHow.x,cy=cos(y),sy=sin(y);P=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z)+aAt.xyz+uFrom;N=vec3(cy*m.x+sy*m.z,m.y,-sy*m.x+cy*m.z);return true;
 }
 #else
 bool pose(out vec3 P,out vec3 N){

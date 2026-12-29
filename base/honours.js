@@ -12,7 +12,7 @@ import { YEAR } from './world.js';
 
 const { min, max, floor } = Math,
   MOST = 10, // of a side; the others are remembered at home
-  BLOODY = 5, // so many who went down, and one speaks of a battle
+  BLOODY = 8, // so many who went down, and one speaks of a battle
   OLD = 60,
   GONE = [['arm', 0.34], ['leg', 0.2], ['eye', 0.2], ['finger', 0.16], ['ear', 0.1]]; // prettier-ignore
 export const LOSS = { arm: 'an arm', leg: 'a leg', eye: 'an eye', finger: 'two fingers', ear: 'an ear', hand: 'a hand' }; // prettier-ignore
@@ -92,7 +92,7 @@ export class Honours {
         if (v) v.fought++;
         if (n < BLOODY) continue;
         // whoever came through it badly hurt may have left something there
-        if (m.hp < 0.45 * TIERS[m.tier].hp && this.r() < 0.16) this.#loses(p, m, f, place);
+        if (m.hp < 0.45 * TIERS[m.tier].hp && this.r() < 0.05) this.#loses(p, m, f, place);
       }
       if (p !== won || n < BLOODY) continue;
       const m = p.men.find(m => m.boss && m.hp > 0) ?? p.men.find(m => m.v && m.hp > 0);
@@ -102,7 +102,11 @@ export class Honours {
       if (!v.won) v.fought ||= 1;
       v.won++;
       v.knows = min(1, v.knows + 0.2);
-      const was = v.lost.findLast(l => trade.day - l.day > 1);
+      const was = v.lost.findLast(l => trade.day - l.day > 1),
+        fresh = was && !was.led;
+      // what is told is the first one, the first since they lost something, every fifth, and whatever a commander does in person
+      if (!m.chief && !fresh && v.won !== 1 && v.won % 5) continue;
+      if (was) was.led = 1;
       trade.note('led to victory', f, { mind: v.id, by: p.side, to: lost.gang ?? lost.side, name: v.n, place, n: v.won, ...(m.chief && { rank: 'commander' }), ...(was && { what: was.what, why: [was.e].filter(Boolean) }), w: 2 }); // prettier-ignore
       this.#medal(p.side, v, f, place, n);
     }
@@ -130,7 +134,7 @@ export class Honours {
       what = 'arm';
     for (const [k, w] of GONE) if ((u -= w) < 0) { what = k; break; } // prettier-ignore
     const side = this.r() < 0.5 ? -1 : 1;
-    if (v.lost.some(l => l.what === what && l.side === side)) return;
+    if (v.lost.length > 1 || v.lost.some(l => l.what === what && l.side === side)) return; // nobody goes on for ever
     const e = trade.note('maimed', f, { mind: v.id, by: p.side, name: v.n, what: what === 'arm' ? 'hand' : what, how: 'a blade', place, w: 1 }); // prettier-ignore
     v.lost.push({ what, side, day: trade.day, at: place, e: e?.id ?? e });
     v.knows = min(1, v.knows + 0.15);

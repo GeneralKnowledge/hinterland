@@ -24,16 +24,16 @@ test('whoever led a band that won is known for it, loses a hand, and leads the n
     node = t.node[set.sides[a].seat];
   S.men = 900;
   S.arms = 9000;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 100; i++) {
     const p = t.fitOut(a, 9, 3, 'patrol', node, { to: node.id, goal: [node.x, node.z] }),
-      q = { ...p, id: -1, side: b, men: Array.from({ length: 6 }, () => t.man(1, { hp: 0 })) };
+      q = { ...p, id: -1, side: b, men: Array.from({ length: 9 }, () => t.man(1, { hp: 0 })) };
     p.men.forEach((m, k) => (m.hp = k && i % 2 ? 1 : 0.1));
     t.honours.over(p, q, { x: node.x, z: node.z });
     t.drop(p);
     t.s.t += 96;
   }
   const won = seen.filter(e => e.kind === 'led to victory');
-  assert.equal(won.length, 60);
+  assert.ok(won.length > 10 && won.length < 80, `${won.length} of a hundred are told`);
   assert.ok(won.some(e => e.n > 5), 'the same one again and again'); // prettier-ignore
   assert.ok(seen.some(e => e.kind === 'maimed') && seen.some(e => e.kind === 'honoured'));
   const after = won.find(e => e.what);

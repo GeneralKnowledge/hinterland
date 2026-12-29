@@ -187,7 +187,7 @@ function strokes(r, { T, by, hand = 1, before, after, rest = before + after, mos
   return out;
 }
 // Standing, sitting, talking: pieces of `long` seconds in which they stay where they are and face one way. They have no round: one is faded into the next.
-function pieces(r, { T, long, roam = 0.3, turns = 0.6, upright = 9 }) {
+function pieces(r, { T, long, roam = 0.3, turns = 0.6, upright = 9, seated }) {
   const { n, fps } = r,
     L = Math.round(long * fps),
     out = [];
@@ -212,6 +212,12 @@ function pieces(r, { T, long, roam = 0.3, turns = 0.6, upright = 9 }) {
     let bent = 0;
     for (let k = 0; k < T; k++) bent = Math.max(bent, -c[k * W + 3 + 10 * 3]);
     if (bent > upright) continue;
+    // sitting is where both thighs lie more flat than not, all the time
+    if (
+      seated &&
+      Array.from({ length: T }, (_, k) => Math.min(c[k * W + 6], c[k * W + 9])).some(v => v < 0.8)
+    )
+      continue;
     c.stir = moved(c, T);
     out.push(c);
   }

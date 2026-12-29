@@ -6,6 +6,7 @@ import { BROAD, FINE, FROND, IVY, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
 import { FarWood } from './farwood.js';
 import { handed } from './handed.js';
+import { spare } from './spare.js';
 
 export const KINDS = [
   {
@@ -1005,16 +1006,18 @@ export class Grove {
         }
       this.queue.sort((p, q) => q[0] - p[0]);
     }
-    const t = performance.now();
     let did = 0;
-    while (
-      this.queue.length &&
-      (all || performance.now() - t < 1.6 || this.queue[this.queue.length - 1][0] < 2.2)
-    ) {
-      const q = this.queue.pop();
-      this.#cell(q[1], q[2]);
-      did++;
-    }
+    const one = () => {
+        const q = this.queue.pop();
+        this.#cell(q[1], q[2]);
+        did++;
+      },
+      left = () => this.queue.length;
+    // those right in front of somebody can't wait
+    spare.takes(() => {
+      while (left() && (all || this.queue[left() - 1][0] < 2.2)) one();
+    });
+    if (left()) spare.work('trees', 1.6, () => (one(), !left()));
     if (did) this.stage.dirty();
   }
   #put(g, t, z, w) {

@@ -638,6 +638,7 @@ export class People {
     this.#meet(list, dt, st, playing);
     this.crowd.show(list, dt);
     this.laid?.settle(dt);
+    this.shown?.(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;

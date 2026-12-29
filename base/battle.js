@@ -732,15 +732,18 @@ export class Battle {
       out[1] = z;
       out[2] = yaw;
     } else if (p) {
-      const x = p.x - m.x,
-        z = p.z - m.z,
+      // changing places with the one behind or before: step by step
+      const to = m.steps ?? p,
+        x = to.x - m.x,
+        z = to.z - m.z,
         d = Math.hypot(x, z),
-        v = Math.min(d > 3 ? 3.2 : 1.7, d * 3.2);
+        v = Math.min(d > 3 ? 3.2 : 1.7, d * (m.steps ? 9 : 3.2));
       if (d > 0.06) {
         out[0] = (x / d) * v;
         out[1] = (z / d) * v;
       }
-      out[2] = p.yaw;
+      out[2] = to.yaw;
+      if (m.steps) return out;
       if (d > 3) out[2] = Math.atan2(-x, -z);
       else if (foe && D(foe, m) < 3.4) {
         // towards whoever they strike at, but never so far that the shield leaves the line
@@ -1171,9 +1174,10 @@ export class Battle {
       return d;
     };
     if (!T.there) {
-      const d = D(m, q);
-      m.yaw += clamp(wrap(Math.atan2(m.x - q.x, m.z - q.z) - m.yaw), -5 * dt, 5 * dt);
-      if (d > 0.95) go(q.x, q.z, T.runs ?? 1.9);
+      const d = D(m, q),
+        to = T.to ? this.relief.round(m.side, m.x, m.z, q) : q;
+      m.yaw += clamp(wrap(Math.atan2(m.x - to.x, m.z - to.z) - m.yaw), -5 * dt, 5 * dt);
+      if (d > 0.95) go(to.x, to.z, T.runs ?? 1.9);
       else {
         T.there = true;
         T.t = 0;
@@ -1187,10 +1191,20 @@ export class Battle {
       }
       return;
     }
+    const ends = () => {
+      if (T.to) this.relief.saved[q.side]++;
+      q.safe = true;
+      q.bleeds = 0;
+      q.up = false;
+      m.takes = null;
+    };
+    // those who can be seen do it with their hands: rescues.js moves them, and says when it is done
+    if (T.shown) return T.done ? ends() : undefined;
     if (T.t < 1.6 || q.rolls) return; // bending down to them
     if (q.lies !== 'back') return this.turns(q, 'back');
     const h = (T.to && [T.to.x, T.to.z]) ?? q.home ?? [q.x, q.z + 20],
-      a = Math.atan2(h[0] - q.x, h[1] - q.z),
+      by = T.to ? this.relief.round(m.side, q.x, q.z, T.to) : { x: h[0], z: h[1] },
+      a = Math.atan2(by.x - q.x, by.z - q.z),
       // where they stand to it: at the head, or at their side. They walk round to it, and nobody is pulled before somebody has hold of them.
       stand = (turn, far) => {
         const e = D(m, q) || 0.01,
@@ -1227,13 +1241,7 @@ export class Battle {
       q.z -= Math.cos(q.yaw) * v * dt;
       stand(Math.PI / 2, 0.46);
     }
-    if (Math.hypot(h[0] - q.x, h[1] - q.z) < (T.to ? 1.5 + 2 * m.hand : 3) || T.t > 60) {
-      if (T.to) this.relief.saved[q.side]++;
-      q.safe = true;
-      q.bleeds = 0;
-      q.up = false;
-      m.takes = null;
-    }
+    if (Math.hypot(h[0] - q.x, h[1] - q.z) < (T.to ? 1.5 + 2 * m.hand : 3) || T.t > 60) ends();
   }
   // How it stands: of each side, how many there were, stand, ran, lie hurt and are dead.
   tally() {

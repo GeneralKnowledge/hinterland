@@ -28,10 +28,14 @@ export class Wrecks {
     const stays =
         hash(Math.round(x), Math.round(z), 1766) < staying('cart', { people: this.people(x, z), busy: this.busy(x, z) }) &&
         !this.all.some(o => o.stays && Math.hypot(o.x - x, o.z - z) < APART),
-      o = { kind: 'wreck', x, z, yaw: hash(Math.round(x), 2, 978) * 6.283, by: null, done: 1, day: this.trade.day, of, from }; // prettier-ignore
+      o = { kind: 'wreck', x, z, yaw: hash(Math.round(x), 2, 978) * 6.283, by: null, done: 1, day: this.trade.day, of, from, to: this.#nearest(x, z) }; // prettier-ignore
     if (stays) o.stays = 1;
     if (this.dry(x, z)) o.dry = 1;
     return this.book.make(o);
+  }
+  // The place whose people come for it: the nearest where anybody lives.
+  #nearest(x, z) {
+    return this.trade.nearNode({ x, z }, n => this.trade.s.nodes[n.id].folk !== 0)?.id;
   }
   // { picked: when the first of it goes, ends: when the last does, how, to: the place that fetches it }
   plan(o) {
@@ -48,7 +52,7 @@ export class Wrecks {
         h(2),
       ),
       picked = byDay(from + 1 + PICKED * days, h(3)),
-      to = (o.to ??= this.trade.nearNode(o, n => this.trade.s.nodes[n.id].folk !== 0)?.id); // whoever saw it first; kept, or a farm that empties meanwhile would leave it to another only after the game was put away
+      to = (o.to ??= this.#nearest(o.x, o.z)); // settled as it is left (leave): a farm may empty meanwhile
     p = { kept: o.kept, picked, ends: Math.max(picked + 1, byDay(from + 1 + days, h(4))), how, to };
     this.plans.set(o.id, p);
     return p;

@@ -891,6 +891,7 @@ export class Trade {
     if (this.borne.arrives(p)) return;
     if (p.job && this.jobs?.arrive(p)) return;
     if (p.rover && this.pedlars?.arrive(p)) return;
+    if (p.rescue && !p.turned && this.bands?.arrives(p)) return; // they came to free a farm, and the gate was open (bands.js)
     if (p.after && !p.homeward) {
       p.goal = null;
       return;
@@ -920,7 +921,18 @@ export class Trade {
     if (p.homeward || p.kind === 'flight') {
       bringBirds(p, N, this.lofts);
       const S = s.sides[p.side];
-      if (S && ARMED.has(p.ran ?? p.kind) && !p.feud && !p.militia) {
+      if (p.maimed) {
+        // nobody of them will hold a spear or a plough again: they are home, and somebody has to feed them
+        if (N) N.folk += this.alive(p).length;
+        this.#fallen(p);
+        this.note('came home maimed', n ?? p, {
+          by: p.maimed,
+          to: p.to,
+          side: p.side,
+          n: this.alive(p).length,
+          w: 3,
+        });
+      } else if (S && ARMED.has(p.ran ?? p.kind) && !p.feud && !p.militia) {
         S.men += this.alive(p).length;
         for (const m of this.alive(p)) S.arms += TIERS[m.tier].arms;
         this.#fallen(p);

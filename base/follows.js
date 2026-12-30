@@ -55,6 +55,31 @@ const TABLE = {
       place: n.name,
     });
   },
+  // the men who went to fetch them out did not come out either
+  'gave themselves up'(T, e, n, N, S) {
+    hush(T, n, 14, 0.6, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.15);
+  },
+  // they come in at the gate on carts and on foot, and everybody sees it. Fear first, then anger at whoever sent them, and a town that has to feed them
+  'came home maimed'(T, e, n, N, S) {
+    const k = clamp(e.n / 20);
+    hush(T, n, 3 + 6 * k, 0.5, 'mourning');
+    if (S) {
+      S.fear = clamp((S.fear ?? 0) + 0.2 + 0.2 * k);
+      S.uproar = clamp(S.uproar + 0.15 * k);
+      S.weary = clamp(S.weary + 0.2 * k);
+      const c = T.courts[N.side]?.c;
+      if (c) c.trust = clamp(c.trust - 0.1 * k);
+    }
+    T.lives.happened({
+      who: T.some(n.id, 6),
+      thing: 'the men who came back',
+      did: 'saw',
+      danger: 0.6,
+      loss: 0.5,
+      place: n.name,
+    });
+  },
   // men are called up, and those who stay behind count their stores
   war(T, e) {
     for (const n of T.set.nodes)

@@ -601,7 +601,62 @@ export class Bands {
       N.stock.food -= k;
       b.food += k;
     }
-    if (day >= holds.till || b.men.length < 3) this.gone(b, day);
+    const { trade } = this,
+      coming = trade.s.parties.some(q => q.rescue === b.id && !q.turned);
+    // A feast, the third day or after: fires, noise that carries, and the gate left standing open. Somebody is let run, to say so where there are soldiers.
+    // Whoever rules the farm sends men to fetch its people out, and the ring stays up until they have come.
+    if (!holds.feast && day - holds.since >= 2 && b.men.length > 3 && this.r() < 0.5) {
+      holds.feast = day;
+      holds.till = Math.max(holds.till, day + 4);
+      const e = this.#note(b, 'blood feast', { by: b.id, to: holds.id, n: b.men.length, w: 2 }, day),
+        side = N?.side,
+        seat = trade.set.sides?.[side]?.seat,
+        p =
+          seat &&
+          trade.fitOut(side, 10 + Math.floor(12 * this.r()), 2, 'patrol', trade.node[seat], { to: holds.id });
+      if (p) {
+        p.rescue = b.id;
+        trade.note('went to free', trade.node[seat], {
+          by: side,
+          to: holds.id,
+          n: p.men.length,
+          why: [e?.id],
+          w: 2,
+        });
+      }
+      return;
+    }
+    if ((day >= holds.till && !coming) || day > holds.since + 40 || b.men.length < 3) this.gone(b, day);
+  }
+  // For trade.js: men who were sent to free a farm have come to it (p.rescue: the band). The gate stands open and they go in. It is shut behind them, and
+  // from the roofs they are told what burns if they do not lay their arms down: the houses, with those who live in them. They lay them down. What is
+  // done to them then is never seen; it is told, and it walks home (p.maimed, and `maimed` on each of them).
+  arrives(p, day = this.day) {
+    const b = this.of(p.rescue);
+    if (!b?.holds || b.holds.id !== p.to || !b.holds.feast) return false;
+    const { trade } = this,
+      men = trade.alive(p);
+    for (const m of men) {
+      m.maimed = this.r() < 0.12 ? 'arms' : 'arm';
+      m.hp = Math.min(m.hp, 0.4);
+    }
+    p.maimed = b.id;
+    for (const k in p.load) p.load[k] = 0;
+    b.ways.cruel = (b.ways.cruel ?? 0) + 1;
+    b.ways.guests = -1;
+    const e = this.#note(
+      b,
+      'gave themselves up',
+      { by: b.id, to: b.holds.id, side: p.side, n: men.length, why: [b.ways.because.holds], w: 3 },
+      day,
+    );
+    b.ways.because.cruel = e?.id;
+    b.holds.till = Math.min(b.holds.till, day + 2);
+    p.turned = true;
+    p.wait = 6;
+    trade.back(p);
+    this.onChange(b, 'ways');
+    return true;
   }
   gone(b, day = this.day) {
     const { holds } = b;

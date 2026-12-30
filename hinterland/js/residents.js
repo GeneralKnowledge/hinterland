@@ -31,6 +31,7 @@ export function residents(g, trade) {
       hurt,
     });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
+  for (const c of g.cities ?? []) c.pit?.tells(trade.works[trade.set.sides[c.side].seat]?.pit);
   // Whoever is playing, for those who have lost something and wonder (base/cases.js). They live nowhere in particular.
   R.add('you', {
     at: () => null,
@@ -132,7 +133,9 @@ export function residents(g, trade) {
         if (node !== city.name) return null;
         const l = this.at(node) ?? [],
           k = Math.floor(u * (l.length + 990));
-        return how !== 'war' && k < l.length ? l[k] : (city.thousand?.any((u * 7919) % 1, how === 'war', city.thousand.office) ?? false);
+        return how !== 'war' && k < l.length
+          ? l[k]
+          : (city.thousand?.any((u * 7919) % 1, how === 'war', city.thousand.office) ?? false);
       },
       // As many of the street lie ill as in the rest of the city.
       catches(node, n) {

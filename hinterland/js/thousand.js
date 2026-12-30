@@ -103,11 +103,17 @@ export class Thousand {
     const r = l.reduce((n, i) => n + RICH[jobOf(i)] * (0.3 + 1.4 * this.dice(i)(41)), 0);
     return { coin: floor(r * 10) / 10, bread: 1 + floor(5 * hash(min(...l), 42, 946)) };
   }
+  // No more than the city could really give them (real()): in a poor year nobody has what they would have.
+  #has(l) {
+    const h = this.#worth(l),
+      T = this.tradeOf();
+    return T ? { ...h, coin: min(h.coin, max(0, T.purses.of(this.name))) } : h;
+  }
   of(id) {
     const i = this.at(id);
     if (i < 0 || i in this.s.dead) return null;
     const l = this.family(i),
-      h = this.home(i) ?? this.#worth(l);
+      h = this.home(i) ?? this.#has(l);
     return { name: this.nameOf(i), node: this.name, house: `${this.name}/${min(...l)}`, coin: h.coin, bread: h.bread, post: jobOf(i) === 'guard' ? 'guard' : null }; // prettier-ignore
   }
   // From now on that household is written down. What it has was in the purse of the city until then, for that is what those have whom nobody knows one by one.
@@ -229,6 +235,12 @@ export class Thousand {
         buys = min(l.length, h.coin / price);
       h.coin -= buys * price;
       T.purses.put(this.name, buys * price);
+      // and of what is more than such people have, some is spent again. Otherwise everybody who is written down only ever saves, until the city has nothing left
+      const more =
+        0.1 *
+        max(0, h.coin - this.#worth(l).coin * min(1, 0.1 + T.purses.ease({ id: this.name, kind: 'city' }))); // the less, the less there is
+      h.coin -= more;
+      T.purses.put(this.name, more);
       h.bread = min(12, max(0, h.bread + buys / l.length - 1 + (h.bread < 4 && h.coin > 2 ? 0.2 : 0)));
     }
   }

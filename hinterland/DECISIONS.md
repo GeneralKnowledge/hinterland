@@ -392,6 +392,8 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **Nothing of worth stays lying where people come by.** It is somebody's while one of theirs is with it. In a city, before its gates and where a patrol passes, the guards take it in and keep it eight days for its owner's next cart; then it is the city's. Elsewhere it counts as abandoned after a day and a third. Whoever is hungry does not wait, robbers never do, and if somebody sees that, it is theft. What robbers lose is nobody's.
 - **A dead shopkeeper without family.** An apprentice who knows the trade goes on. Else whoever is owed is paid, the door is sealed for six days, and then a relation has come from far away or the coin is the ruler's. Either way somebody opens the same shop again.
 - **A gang carries off what its people can carry.** The rest stays on the road, and that is where most of what lies about comes from.
+- **A fight in the pit ends as it would have ended with nobody there.** Its winner is reckoned from what both are like. When somebody watches, a bout that really ends that way is looked for beforehand and shown, blow by blow. Only whoever climbs into the ring changes it.
+- **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.
 
 ## Next
 

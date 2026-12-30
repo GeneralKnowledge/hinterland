@@ -50,6 +50,12 @@ const TABLE = {
     if (S) S.uproar = clamp(S.uproar + (n.kind === 'city' ? 0.15 : 0.03));
     T.lives.happened({ who: T.some(n.id, 4), thing: 'the empty granary', did: 'feared', danger: 0.3, loss: 0.2, place: n.name }); // prettier-ignore
   },
+  // the fighting pit (pit.js): whoever sat there that evening saw it, and those who have coin on the next one think twice
+  'pit death'(T, e, n, N, S) {
+    if (S) S.uproar = clamp(S.uproar + 0.01);
+    T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'saw somebody die', loss: 0.2, danger: 0.3, wrong: 0.3, place: n.name }); // prettier-ignore
+  },
+  'pit sold': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.15, wrong: 0.4, place: n.name }), // prettier-ignore
   // hunters without anything to hunt, woodcutters without a wood
   'no game': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the empty wood', did: 'lost', loss: 0.3, place: n.name }), // prettier-ignore
   'wood gone': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the wood', did: 'lost', loss: 0.35, place: n.name }), // prettier-ignore

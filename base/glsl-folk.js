@@ -582,6 +582,9 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
       alb*=1.-.3*near*step(abs(abs(a)-1.57+.03*(n1.x-.5)),.016); // the seams down the sides
     }else if(arm&&near>0.&&bits(how,15.,2.)>1.5&&bare<.5&&x*(mine-.5)>0.){float o=length(vec2(q.x-.03,(y-1.11)*.8))-.042;alb=mix(alb,mix(two,vec3(.17,.12,.08),.5),step(o,0.));alb=mix(alb,vec3(.42,.36,.25),near*step(abs(o+.005),.0018)*step(.45,fract(y*55.+q.x*30.)));}
     if(bare<.5){alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.1,.22*worn);alb*=1.+worn*.7*(n1.y-.5);}
+    if(bits(kit,14.,1.)>.5&&(arm||y>.955+.012*n1.x)){alb=skin*(.9+.25*n1.x); // stripped to the waist
+      if(!arm&&vL.z<0.)alb*=1.-.24*smoothstep(.014,.0,abs(x))*step(1.03,y)-.24*smoothstep(.016,.0,abs(y-1.27+2.*x*x))-.12*smoothstep(.010,.0,abs(fract(y*11.)-.5)*.09)*step(y,1.2)*step(abs(x),.06);
+      else if(!arm)alb*=1.-.25*smoothstep(.016,.0,abs(x))-.14*smoothstep(.02,.0,abs(abs(x)-.075-.06*(y-1.2)))*step(1.2,y);}
     #ifdef PLAIN
     if(bits(kit,2.,1.)>.5)alb=mix(alb,two,step(.02,vL.z)*step(.36,y)); // a cloak
     #endif

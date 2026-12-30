@@ -63,6 +63,7 @@ function draw() {
       z: c.z,
       side: c.id === 'meridian' ? 'throne' : 'free',
       r: 370,
+      pit: c.pit, // whether there is a house where people box for money (base/pit.js)
     });
   for (const [land, R] of [
     ['sand', realm(0, 1)],

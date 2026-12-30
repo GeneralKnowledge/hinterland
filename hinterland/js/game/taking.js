@@ -46,6 +46,12 @@ export function taking(g) {
     g.shell.offer('swap', l.length > 1 && !g.life.aboard ? ARMS[next].short : null, ICON[next]);
     g.shell.offer('push', !g.life.aboard && g.fight.shovable() ? 'Push' : null);
     if (inside()) {
+      if (g.vale.rooms.now?.club?.boxing) {
+        g.shell.offer('block', 'Cover up');
+        g.shell.offer('swap', null);
+        g.shell.offer('push', 'Swing');
+        g.shell.offer('make', null);
+      }
       // whoever lives in a cave can be spoken to there
       const club = g.vale.rooms.now?.club, // or in a cellar behind a pub
         [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort(

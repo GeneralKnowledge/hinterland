@@ -115,7 +115,11 @@ export class Purses {
       sum(s.road ?? []);
     for (const N of Object.values(s.nodes)) {
       const { tavern, smithy, stable } = N.works?.store ?? {};
-      n += sum(N.edge?.homes ?? []) + sum([tavern, smithy, stable]) + sum(N.works?.inn?.folk ?? []);
+      n +=
+        sum(N.edge?.homes ?? []) +
+        sum([tavern, smithy, stable]) +
+        sum(N.works?.inn?.folk ?? []) +
+        (N.pit ? N.pit.house.coin + N.pit.you.due : 0);
     }
     for (const id in this.trade.courts) {
       const { c } = this.trade.courts[id];

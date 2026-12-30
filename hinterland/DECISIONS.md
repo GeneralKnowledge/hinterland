@@ -212,6 +212,11 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   `style()` what such a life makes of them (`reeds`), and they are dressed by `clad()`: plaited reeds, straw, blue faces, on stilts. In 40 lands about half have such a people, and
   the wolf people are as common as before (35 of 40 lands on arrival, with and without). The other four ways of camps.js still wait for a reason in the land (an old battlefield,
   standing stones), and those who leave the two villages over a belief still camp in glades only. Nothing is scripted about them: what they do all day is what every band does.
+- **Those who lived in a cave lived there as anybody would in a glade** (30 December 2026). Whoever is sent away from the two villages and has lived in a dry cave for a season
+  (`way` of a camp in `js/outcasts.js`) has come to live as the cave lets them: `style()` of `base/camps.js` is asked, with the fire they turn to and the cold that drove them in,
+  and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
+  the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
+  It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
 - **Nothing the traveller did ever brought anybody to them** (30 December 2026). Where a place within two days' walk tells of something done by somebody on foot, one of those who live
   there may come to the traveller's fire in the evening (`js/sent.js`), before whoever merely happens by: somebody thankful with a loaf where bread was left, somebody hooded where carts
   were robbed and nobody harmed, somebody paid to look where there were dead, and from the seat of a side, once there is a name or four places tell it, somebody in good boots who has

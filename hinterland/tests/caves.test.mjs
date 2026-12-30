@@ -243,3 +243,34 @@ test('the bats of a cave leave as one, clear of the ground, and are gone after a
   assert.equal(b.streams.length, 0);
   assert.equal(b.g.instanceCount, 0);
 });
+test('whoever has lived a season under stone keeps out of the sun, and still goes out when it is low', async () => {
+  const { Caves } = await import('hinterland/js/caves/caves.js'),
+    { Outcasts } = await import('hinterland/js/outcasts.js'),
+    { style, clad } = await import('base/camps.js'),
+    caves = new Caves({}, {}, {}),
+    o = new Outcasts({ caves, village: { b: { get: () => ({}) } } }),
+    [x, z] = caves.camps()[0],
+    cave = caves.behind(x, z),
+    men = ['p11', 'p12', 'p13', 'p14'],
+    way = style({ to: 'fire', why: 'cold' }, { wood: 0 });
+  assert.equal(way, 'embers', 'the fire is what they have in there');
+  const count = c => {
+    let sun = 0,
+      low = 0;
+    men.forEach((_, i) => {
+      for (let t = 0; t < 600; t++) {
+        const h = t / 600,
+          q = o.where(c, i, 40 + h);
+        if (q && !q.in) h > 0.18 && h < 0.48 ? sun++ : low++; // whoever was out at sunrise needs a while to get back in
+      }
+    });
+    return { sun, low };
+  };
+  const fresh = count({ id: 's1', x, z, men, cave }),
+    old = count({ id: 's1', x, z, men, cave, way });
+  assert.ok(fresh.sun > 20, 'whoever has just come goes out by day like anybody');
+  assert.equal(old.sun, 0, 'out in the sun');
+  assert.ok(old.low > 10, 'they never come out at all');
+  const d = clad(way, 60011, { first: true });
+  assert.ok(d.fit && d.gait === 'bearer' && d.worn > 0, 'and they are dressed as nobody else is');
+});

@@ -141,7 +141,7 @@ export class Tales {
       at = this.place(e),
       hour = trade.day - floor(trade.day);
     if (!at) return;
-    if (e.by === 'you' && (hour < 0.22 || hour > 0.85)) e.night = 1; // only the traveller has an hour
+    if (e.by === 'you' && hour > 0.6) e.night = 1; // only the traveller has an hour, and a day begins at sunrise
     this.#takes(at, { id: e.id, got: floor(e.day), hops: 0, heard: 3 });
     const seat = trade.set.sides[trade.s.nodes[at]?.side]?.seat;
     if (seat && seat !== at && this.sure(seat)) this.#takes(seat, { id: e.id, got: floor(e.day) + 1, hops: 1, heard: 9, from: at, bird: 1 }); // prettier-ignore

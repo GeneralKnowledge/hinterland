@@ -6,6 +6,7 @@ import { stage } from 'base/daily.js';
 import { GEAR } from 'base/crowd.js';
 import { site } from 'base/bands.js';
 import { dens, siteOf } from 'base/camp.js';
+import { style, clad } from 'base/camps.js';
 import { bearing } from 'base/world.js';
 import { about, hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
@@ -15,6 +16,7 @@ import { Bandit } from './life/bandit.js';
 const TAG = 924,
   SEEN = 255,
   SLOT = 0.05, // how long somebody keeps at one thing, in days
+  SEASON = 24,
   FROM = [0.04, 0.64, 0.8], // up, back at the fire, asleep
   num = p => 6e4 + +p.slice(1),
   part = d => d - Math.floor(d),
@@ -69,14 +71,18 @@ export class Outcasts {
     }
     return null;
   }
-  // Every fire that has somebody at it: { id, x, z, men: [who], cave: the one they live in, or null }.
+  // Every fire that has somebody at it: { id, x, z, men: [who], cave: the one they live in, or null, way: how they have come to live there }.
+  // Whoever has lived under stone for a season lives as that lets them (base/camps.js): the fire is all the light there is and must not go out, the
+  // sun hurts, and what they wear is the colour of what they sit in. Nothing says so here: style() is asked, with the cold that drove them in and
+  // the rock over them.
   camps() {
     const { sim } = this;
     if (!sim) return [];
     const { b } = this.g.village;
     return sim.s.camps
-      .map(id => ({ id, x: b.get(id).at[0], z: b.get(id).at[1], men: b.members(id).flatMap(h => b.members(h)), cave: this.g.caves?.behind(...b.get(id).at) ?? null }))
-      .filter(c => c.men.length); // prettier-ignore
+      .map(id => ({ id, x: b.get(id).at[0], z: b.get(id).at[1], men: b.members(id).flatMap(h => b.members(h)), cave: this.g.caves?.behind(...b.get(id).at) ?? null, old: b.day - (b.get(id).since ?? b.day) }))
+      .filter(c => c.men.length)
+      .map(c => (c.cave && c.old > SEASON ? { ...c, way: style({ to: 'fire', why: 'cold' }, { wood: 0 }) } : c)); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- where each of them is
@@ -131,7 +137,9 @@ export class Outcasts {
       seat = home.seats[i];
     if (this.g.village.b.get(c.men[i]).ill || p < FROM[0] || p > FROM[2])
       return at(bed, { act: 'sleeping', asleep: true });
-    if (p > FROM[1] || h(1) < 0.35) return at(seat, { act: 'sit-ground-idle', sit: 1 });
+    // whoever has lived in there for a season keeps out of the sun, and goes out for wood when it is low
+    if (p > FROM[1] || h(1) < 0.35 || (c.way && p > 0.12 && p < 0.5))
+      return at(seat, { act: 'sit-ground-idle', sit: 1 });
     if (h(1) > 0.6 && h(1) < 0.8 && !bed.shared) {
       // something of theirs to mend, beside where they sleep
       const [x, , z] = home.fire,
@@ -232,7 +240,19 @@ export class Outcasts {
   bodies(c, day, inside = false) {
     return c.men.flatMap((p, i) => {
       const o = !this.world.s.people[num(p)]?.dead && this.where(c, i, day);
-      return o && !!o.in === inside ? [[this.#body(p), { gear: GEAR.none, ...o, doing: 'outcast' }]] : [];
+      return o && !!o.in === inside
+        ? [
+            [
+              this.#body(p),
+              {
+                gear: GEAR.none,
+                ...(c.way && clad(c.way, num(p), { first: i === 0 })),
+                ...o,
+                doing: 'outcast',
+              },
+            ],
+          ]
+        : [];
     });
   }
   // Their fires, for base/works.js.
@@ -257,7 +277,9 @@ export class Outcasts {
       if (this.smelt === this.near.id || met.includes(this.near.id) || flat(this.near, st) > 14) return;
       this.smelt = this.near.id;
       return g.hint(
-        'Smoke comes out under the top of the hole, and somebody has swept before it. People live in there.',
+        this.near.way
+          ? 'The rock over the hole is black a long way up, and the path to it is trodden hard. Nobody is about by day. People have lived in there for a good while.'
+          : 'Smoke comes out under the top of the hole, and somebody has swept before it. People live in there.',
         6,
       );
     }
@@ -266,9 +288,11 @@ export class Outcasts {
     g.hint(
       sim.out(g.village.L.rest.you)
         ? 'A small fire. They look up, and see that you have nowhere to go either, and make room.'
-        : this.near.men.length > 1
-          ? `A small fire, and ${this.near.men.length} people living at it. They have stopped talking, and look at you.`
-          : 'A small fire, and somebody who lives at it. They look up, and wait for what you will do.',
+        : this.near.way
+          ? 'A fire that has not been out for a long time, and people the colour of it. They look at you with their eyes half shut, as one looks into the light.'
+          : this.near.men.length > 1
+            ? `A small fire, and ${this.near.men.length} people living at it. They have stopped talking, and look at you.`
+            : 'A small fire, and somebody who lives at it. They look up, and wait for what you will do.',
       7,
     );
   }

@@ -103,7 +103,7 @@ Three things, kept apart:
 
 ## Saving
 
-A save has a number (`VERSION` in `js/game/state.js`) and one step from each number to the next, each with a test. What can't be read, or comes from a newer page, is put
+A save has a number (`VERSION` in `js/game/state.js`). Old saves need not open (Reuben), so no steps from one number to the next are written or tested. What can't be read, or comes from another version, is put
 aside and not written over. A state with a hole in it never replaces a good one. Whoever plays is told when nothing is being kept.
 
 ## How it works now, point by point

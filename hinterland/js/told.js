@@ -460,6 +460,12 @@ export function told(e, name, when) {
       return up(
         `${e.name} died of hunger in the snow, among ${by}, and was not buried. ${e.n} of them saw the thaw, and none of them says on what.`,
       );
+    case 'took the place':
+      return up(
+        `${by} walked into ${to} by day, ${e.n} of them, and stayed. They have put stakes round it, taller than the roofs.`,
+      );
+    case 'left the place':
+      return up(`${by} are gone from ${to}, after ${e.n} days. The stakes are still standing.`);
     case 'stole food':
       return up(`${by} took food from ${to} in the night.`);
     case 'caught stealing':

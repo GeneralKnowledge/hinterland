@@ -226,3 +226,60 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
   u.advance(96);
   assert.ok(none.length <= 1, 'it is the rarest thing there is');
 });
+
+test('the marked, enough of them and hungry, walk into a farm, put stakes round it and go again', async () => {
+  const { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    { net } = await import('hinterland/js/roads.js'),
+    { told } = await import('hinterland/js/told.js'),
+    { style, clad } = await import('base/camps.js');
+  let done = null;
+  for (let seed = 1; seed < 9 && !done; seed++) {
+    const t = new Trade(net(), new Ledger(), seed),
+      heard = [];
+    t.ledger.on(['took the place', 'left the place'], e => heard.push(e));
+    t.advance(20);
+    const b = t.bands.list.find(o => o.men.length > 5 && !o.wet);
+    if (!b) continue;
+    // a band that is hungry but not marked steals at night, and no more
+    for (let d = 21; d < 31; d++) {
+      b.food = 0;
+      t.advance(d);
+    }
+    assert.equal(heard.length, 0, 'nobody who has not done that walks into a farm');
+    b.ways.ate = 1;
+    for (let d = 31; d < 80 && !heard.length && t.bands.list.includes(b); d++) {
+      b.food = 0;
+      t.advance(d);
+    }
+    if (!heard.length) continue;
+    const [e] = heard,
+      n = t.node[e.to],
+      g = t.s.bands.rings[0];
+    assert.equal(n.kind, 'farm');
+    assert.deepEqual([b.x, b.z], [n.x, n.z], 'they are there');
+    assert.ok(b.holds.id === n.id && g.id === n.id && !g.left);
+    assert.ok(t.s.nodes[n.id].stock.food <= 1 && b.food > 0, 'what was in the barn is theirs');
+    assert.equal(t.bands.move(b), false, 'and they stay');
+    const till = b.holds.till,
+      from = [...b.back];
+    assert.ok(till - e.day >= 6 && till - e.day < 16);
+    for (let d = e.day + 1; d <= till + 1 && t.bands.list.includes(b); d++) t.advance(d);
+    done = { t, b, heard, from, g, n };
+  }
+  assert.ok(done, 'in eight lands no marked band of six, hungry for seven weeks, took a farm');
+  const { t, b, heard, from, g } = done;
+  assert.ok(
+    heard.some(e => e.kind === 'left the place'),
+    'it is for a while only',
+  );
+  assert.ok(!b.holds && g.left, 'the stakes stay standing behind them');
+  if (t.bands.list.includes(b)) assert.deepEqual([b.x, b.z], from, 'they are back where they were');
+  for (const e of heard) {
+    const s = told(e, id => t.node[id]?.name ?? t.bands.of(id)?.name ?? String(id));
+    assert.ok(/stakes/.test(s) && !/undefined/.test(s), s);
+  }
+  // what they look like from then on: behind stakes, red, and nobody unarmed
+  assert.equal(style({ why: 'marked' }), 'stakes');
+  for (let i = 0; i < 20; i++) assert.ok(clad('stakes', 'm' + i, { grim: true }).gear > 0);
+});

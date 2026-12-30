@@ -12,6 +12,7 @@ import { gathers, site, BEASTS } from 'base/bands.js';
 import { heavens } from 'base/moon.js';
 import { dens, siteOf, DRUMS, AT } from 'base/camp.js';
 import { style, clad } from 'base/camps.js';
+import { sites as steads } from './steading.js';
 import { plan, at as during, yardAt, living } from 'base/campday.js';
 import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
@@ -102,6 +103,11 @@ export class Wild {
   // they turn to, what drove them out and how near the water is, and once they have one they keep it. shore: where the open water begins, seen from
   // the fire and turned with the camp. The other ways of camps.js still wait: nothing in the land tells yet of an old battlefield or standing stones.
   #way(b) {
+    // those who are marked (ways.ate) live behind stakes from then on, whatever they were before, and show what they are (grim)
+    if (b.ways.ate && !b.wet && !b.grim) {
+      b.style = style({ to: b.ways.sign, why: 'marked' });
+      b.grim = true;
+    }
     if (!b.wet || b.style !== undefined) return b;
     b.style = style({ to: b.ways.sign, why: 'hunger' }, { water: 0 });
     const [cx, cz] = b.wet,
@@ -345,7 +351,7 @@ export class Wild {
       if (far > SEEN + 270) continue; // whoever hunts or scouts goes that far from the fire
       const gather = this.gathering(b, day),
         big = this.big(b);
-      if (far < SEEN + 60 && b.ways.fire !== false && (!b.home || gather))
+      if (far < SEEN + 60 && b.ways.fire !== false && !b.holds && (!b.home || gather))
         roads.fires.push({ x: b.x, y: roads.up(b.x, b.z) + (gather ? 0.5 * big : 0), z: b.z, wide: gather ? 1.4 + 1.3 * big : 1.2, hot: gather ? 1.2 : 0.8 }); // prettier-ignore
       b.men.forEach((m, i) => {
         if (this.pack.some(o => o.m === m)) return;
@@ -356,7 +362,7 @@ export class Wild {
         const p = this.#person(b, m),
           { able, ...d } = this.dress(b.ways, p.id, m.since, day, i === this.first(b), m.made),
           worn = d.worn | (m.pelt ? SKINS[m.pelt] : 0) | (m.scar ? WEAR.scar : 0);
-        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...(b.style && !b.film && clad(b.style, p.id, { first: i === this.first(b) })), ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
+        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...(b.style && !b.film && clad(b.style, p.id, { first: i === this.first(b), grim: b.grim })), ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
       });
       if (b.home || b.film) continue;
       (b.young ?? []).forEach((m, i) => {
@@ -473,13 +479,32 @@ export class Wild {
   // The camps themselves, for base/works.js.
   standing(at) {
     const day = this.day ?? this.g.date();
+    return [...this.#rings(at), ...this.#camps(at, day)];
+  }
+  // Stakes round a farm that marked people took (base/bands.js `rings`): as wide as the farm, the way in towards its lane. Open while they are there by
+  // day; once they are gone it stands and falls in over a year.
+  #rings(at) {
+    const day = this.day ?? this.g.date();
+    return (this.bands?.s.rings ?? [])
+      .filter(g => flat(g, at) < 700)
+      .map(g => {
+        const f = steads.find(o => o.node === g.id || o.id === g.id),
+          R = Math.round(Math.max(30, ...(f?.plots ?? []).map(p => Math.hypot(p.x - f.x, p.z - f.z))) + 11), // round the houses, not the fields
+          lane = f?.way?.find(([x, z]) => Math.hypot(x - f.x, z - f.z) > 12),
+          left = g.left ? Math.min(1, Math.round(((day - g.left) / 96) * 5) / 5 + 0.2) : 0,
+          held = !g.left,
+          shut = held && part(day) > 0.5;
+        return { id: 'ring' + g.id + g.since, kind: 'ring', x: f?.x ?? g.x, z: f?.z ?? g.z, yaw: 0, done: 1, R, gate: lane ? +Math.atan2(lane[0] - f.x, lane[1] - f.z).toFixed(2) : 0, shut, left, grim: true, sig: [R, +shut, left].join('.') };
+      }); // prettier-ignore
+  }
+  #camps(at, day) {
     return this.cards()
-      .filter(b => !b.home && flat(b, at) < 420)
+      .filter(b => !b.home && !b.holds && flat(b, at) < 420) // whoever holds a farm sleeps in its beds
       .flatMap(b => {
         const big = Math.round(this.big(b) * 4) / 4,
           sign = b.ways.sign ?? null,
           drums = b.ways.drums > 0.3;
-        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, grim: b.grim, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, +!!b.grim, sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
         if (b.film) return [camp];
         const y = yardAt(this.plan(b, day), b, part(day));
         return [camp, { id: 'yard' + b.id, kind: 'yard', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, ...y, sig: [y.kill, y.beam, y.wood, y.skins, y.racks.map(r => (r === undefined ? '-' : +(r > 0.34))).join(''), Math.round(b.x)].join('.') }]; // prettier-ignore

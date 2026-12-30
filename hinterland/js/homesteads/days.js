@@ -702,6 +702,7 @@ export class Days {
   }
   // Where somebody is now, or null when they are indoors.
   where(o, h, who, day) {
+    if (this.farms.held?.(o)) return null;
     const date = floor(day),
       part = day - date,
       l = this.plan(o, h, who, date);

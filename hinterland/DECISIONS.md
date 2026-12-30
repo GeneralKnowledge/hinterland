@@ -217,6 +217,14 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
   the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
   It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
+- **The marked had nothing to show for it** (30 December 2026, Reuben 04:17: "build a wooden palisade around the town to take over it. And they only do this temporarily").
+  A band that has eaten its dead (`ways.ate`), five or more of them and hungry, may walk into a farm and stay 6 to 14 days (`takes`, `gone` in `base/bands.js`; `b.holds`,
+  `b.back`; deeds `took the place` weight 3 and `left the place`). They eat what is there. Round the houses stands a ring of pointed trunks taller than the eaves, with one
+  gate towards the lane, open by day and shut from dusk, and poles with skulls beside it (`palisade` in `base/camps.js`, kind `ring` in `base/works.js`, placed by `#rings`
+  in `js/wild.js`). The ring is kept (`s.rings`, three at most) and falls in over a year after they have gone. While they are there nobody of the farm is seen out of doors
+  (`held` in `js/homesteads/life.js`); what happens to them is not decided and nothing of it is shown. From then on such a band lives behind stakes and is dressed for it:
+  red on the face, teeth on a string, nobody unarmed (`clad(..., { grim })`). Farms only so far, not the towns: a town's 130 m would need a ring of 800 m. One land in forty
+  over six years. Not there yet: the feast for which the ring stays, luring anybody in, the gate as a trap, and anything done to those who give up.
 - **Hunger in the wood only ever sent people home** (30 December 2026). A band with nothing to eat for three days running in winter, and no barn it could take from that night,
   may live on the one who died (`#eats` in `base/bands.js`): a deed `ate the dead`, weight 2, so it is told and travels; a mark on each who was there (`m.ate`); a way they have from
   then on (`ways.ate`), which makes the next time come sooner; no more guests; and a name that does not wear off (the Eaters, the Winter People, the Hollow Bellies). The town they
@@ -411,6 +419,10 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A fight in the pit ends as it would have ended with nobody there.** Its winner is reckoned from what both are like. When somebody watches, a bout that really ends that way is looked for beforehand and shown, blow by blow. Only whoever climbs into the ring changes it.
 - **A great night is beside the ordinary evenings, not instead of them** (Reuben, 30 December 2026). People are the ropes: they shove a boxer back in and never knock him down. The hundreds who come from outside are nameless and pay out of the city's purse; most of them only sway, so that a full house costs about twice what an ordinary evening costs to draw.
 - **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.
+- **Judgement and paper** (Reuben, 30 December 2026: "Yes please", to step 3 of the plan for more buildings and jobs). Five houses that stood empty are the city's own: courthouse,
+  hall, record house, scribe and post. They add no second record of anything. The debts, the doors and the judgements of a street *are* its papers, and only what is wrong with one is
+  kept, with who paid for it; so a false deed really moves a house, and the copy really moves it back. Hands count only in a city that is ruled by many; elsewhere they are held up
+  and somebody else decides. A letter is as quick as the cart that has it, and is lost with it, coin and all.
 - **A feud is what two families tell, and nothing else.** No list says who is an enemy of whom. When nobody tells it any more, or the two families marry, it is over. Most families have none.
 - **A plan can fail in every way a real one can.** Who is asked can say no, talk, or be let down afterwards. Nobody plans anything around whoever plays; being asked into one is for later.
 - **Small things are forgotten.** What nobody remembers and nothing goes back to is let go of after a year, so that a saved game stays small.

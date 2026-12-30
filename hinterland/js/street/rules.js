@@ -18,6 +18,7 @@
 //   squares: [[x, z, yaw]] places for stalls, stands: [[x, z, r]] what is in the way of one,
 //   names: [first parts, last parts], from: [names of places people come from],
 //   inside(n, u): n metres inside the gate and u to the side, where the way through it bends,
+//   offices: () => the public houses of the city and who is in them (offices.js), null where there are none,
 //   stories: () => (e, name, id) whoever is told of what goes on between them (stories.js), null while nothing of it goes on,
 //   far: (id, leg, [x, z]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
 // Money is counted in pence here, PENCE of them to a coin.
@@ -29,6 +30,7 @@ import { Apprentices } from './apprentices.js';
 import { Thefts } from './thefts.js';
 import { Guild } from './guild.js';
 import { Barber } from './barber.js';
+import { Offices } from './offices.js';
 import { Stories } from './stories.js';
 
 export const BEGIN = 0.86,
@@ -74,6 +76,7 @@ export class Street {
     this.thefts = new Thefts(this);
     this.guild = new Guild(this);
     this.barber = new Barber(this);
+    this.offices = new Offices(this);
     this.#homes(set.homes);
     if (state) {
       this.s = state;
@@ -226,7 +229,7 @@ export class Street {
     return h.folk.map(i => this.s.people[i]).filter(p => this.age(p) >= 14);
   }
   fit(h) {
-    return this.grown(h).filter(p => p.ill <= 0);
+    return this.grown(h).filter(p => p.ill <= 0 && !p.jail);
   }
   owns(h) {
     return this.set.homes.filter(o => this.s.doors[o.i] === h.id);
@@ -941,6 +944,16 @@ export class Street {
         this.#in(p, 0.47);
         continue;
       }
+      const c = this.offices.calls(p);
+      if (c) {
+        // before the courthouse or the hall, and then home
+        s.busy[p.id] = 1;
+        const n = p.id * 2.4,
+          v = 1.2 + 0.32 * (p.id % 8);
+        this.#go(p, Math.max(u, c.from), [c.at[0] + v * cos(n), c.at[1] + v * sin(n)], c.act, { yaw: 'any' });
+        this.#in(p, Math.max(c.till, w.at(-1)[1] + 0.02));
+        continue;
+      }
       if (p.learns && !p.learns.done) {
         this.#helps(h, p, u);
         continue;
@@ -1319,6 +1332,7 @@ export class Street {
     this.#lives();
     this.learn.day();
     this.thefts.day();
+    this.offices.day();
     this.guild.day();
     this.stories?.day();
     this.#moves();
@@ -1365,7 +1379,7 @@ export class Street {
       h.late++;
       // How long one is waited for: by whether they are liked, and by who is waiting.
       const p = this.head(own),
-        wait = 3 + 4 * p.kind + 3 * (own.likes[h.id] ?? 0);
+        wait = 3 + 4 * p.kind + 3 * (own.likes[h.id] ?? 0) + this.offices.mercy;
       if (h.late > wait) {
         h.was = this.rank(h);
         h.fell = this.tell('put out', { by: p.id, to: this.head(h).id, place: h.home, n: h.late * RENT, w: 3, why: [h.sick, h.owing].filter(i => i && this.event(i)) }); // prettier-ignore

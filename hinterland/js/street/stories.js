@@ -337,6 +337,27 @@ export class Stories extends Lives {
   unhouse() {}
   emptied() {}
 
+  // From the hall and the record house (offices.js): somebody has done something in secret to somebody. knows: how sure the one it was done to is that it was them.
+  wrongs(kind, by, to, { who = [], what = null, n = 0, knows = 0 }) {
+    const { b } = this,
+      [p, q] = ['p' + by, 'p' + to];
+    this.#here();
+    if (!b.is(p) || !b.is(q)) return;
+    const e = b.tell(kind, { by: p, to: q, who: who.map(i => 'p' + i), what, n, place: CITY, w: 2, more: { quiet: true, grave: kind === 'forged' ? 0.75 : 0.5 } }); // prettier-ignore
+    for (const x of [p, ...who.map(i => 'p' + i)]) this.hear(x, e);
+    for (const x of b.members(this.home(p))) if (x !== p && this.age(x) > 11 && this.chance('eyes') < 0.4) this.hear(x, e, { sure: 0.8 }); // prettier-ignore
+    if (knows) this.hear(q, e, { how: 'worked out', sure: knows });
+  }
+  // Two have had words in front of the others.
+  quarrels(by, to, over) {
+    const { b } = this,
+      l = ['p' + by, 'p' + to];
+    this.#here();
+    if (!l.every(p => b.is(p))) return;
+    const e = b.tell('quarrel', { by: l[0], to: l[1], place: CITY, w: 1, more: { over } });
+    for (const p of l) this.hear(p, e);
+  }
+
   // ---- one evening
   day() {
     const { street, b, rest } = this;

@@ -4,6 +4,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, given } from 'base/blocks.js';
 import { rough } from 'base/handmade.js';
+import { OVER_DOOR } from './desks.js';
 import { sign, TRADES } from 'base/oldways.js';
 import { hash } from 'base/random.js';
 import { Soil, soilMesh } from 'base/soil.js';
@@ -123,6 +124,11 @@ export class Quarter {
   }
   #half(h) {
     return max(...h.out.map(p => (p[0] - h.mid[0]) * h.fx + (p[1] - h.mid[1]) * h.fz)) + 0.6;
+  }
+  // Whether it stands on even ground, so that one gets in and the floor is not under the hill (indoors.js).
+  even(i) {
+    const h = this.fabric.s.houses.find(h => h.id === i - 1000);
+    return !!h && h.kind === 'house' && h.out.every(([x, z]) => this.site.y(h.mid[0] + 0.85 * (x - h.mid[0]), h.mid[1] + 0.85 * (z - h.mid[1])) - this.level(h) < 0.4); // prettier-ignore
   }
   house(i) {
     return this.records?.get(i - 1000);
@@ -339,13 +345,15 @@ export class Quarter {
         this.#foot(soil, h.out);
         // a sign over the door: many where many go by, and none where a carter would take it with him
         const [k, r] = [1, 2].map(i => hash(h.id, i, 2310)),
-          d = h.kind === 'house' && r < (SIGNS[h.way] ?? 0) && f.door(h);
+          own = OVER_DOOR[city.doors?.length && city.lodging.offices.get(1000 + h.id)],
+          d = h.kind === 'house' && (own || r < (SIGNS[h.way] ?? 0)) && f.door(h);
         if (d && !(city.along?.near(d.x, d.z)[0] < 9)) {
           const b = new Mason(h.look),
             yaw = Math.atan2(h.fx, h.fz),
+            back = 0.8 - 1.5 * (h.jetty ?? 0), // and never inside a floor that juts out
             side = Math.sign((d.by[0] - d.x) * h.fz - (d.by[1] - d.z) * h.fx) || 1;
-          sign(b, TRADES[floor(k * TRADES.length)], 2.7, h.id);
-          add(b, fine, d.x - h.fx * 0.8 + h.fz * side * 0.9, y, d.z - h.fz * 0.8 - h.fx * side * 0.9, yaw + Math.PI); // prettier-ignore
+          sign(b, own ?? TRADES[floor(k * TRADES.length)], 2.7, h.id);
+          add(b, fine, d.x - h.fx * back + h.fz * side * 0.9, y, d.z - h.fz * back - h.fx * side * 0.9, yaw + Math.PI); // prettier-ignore
         }
       }
       const part = seal();

@@ -42,6 +42,19 @@ const TABLE = {
       place: n.name,
     });
   },
+  // a farm with stakes round it and those people inside: nobody goes that way, and every door near it is barred at dusk
+  'took the place'(T, e, n, N, S) {
+    hush(T, n, 10, 0.5, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.2);
+    T.lives.happened({
+      who: T.some(n.id, 4),
+      thing: 'the farm',
+      did: 'feared',
+      danger: 0.7,
+      loss: 0.3,
+      place: n.name,
+    });
+  },
   // men are called up, and those who stay behind count their stores
   war(T, e) {
     for (const n of T.set.nodes)

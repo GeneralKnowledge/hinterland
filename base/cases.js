@@ -7,10 +7,12 @@
 //           sure, told: by whom, brought: day, end, done }
 //   done(o)    somebody has done something: { kind, by, to, what, worth, saw: [ids], place }
 //   night()    who tells whom, who guesses, who lets it be, who goes to the judge. sits(): the judge hears whatever has been brought.
+//   heard(c, day)  before that, whoever saw it may stand up and say so, where a game holds its hearings in front of everybody (sits, `open`)
+//   speaks(id, who, for)  somebody puts in a word: for = 1 for whoever is accused, -1 against them
 //   rests(id, end)  it goes no further: 'forgiven' by whoever lost something, because they have it back, or for some other reason
 // Whoever is playing ('you') is one of these people too, but answers for themselves: once somebody goes to the judge over them, trade.onAccused(side, case) is told (and trade.onOwnedUp, should it have been somebody else),
 // the case waits in `open`, and settled(id, end) closes it when it has been heard. stands(c): would the judge believe it, if they deny it?
-// on(kind, o) is called for whatever happens, so that whoever draws or tells the city can say so: 'missed', 'named', 'forgave', 'accused', 'judged', 'owned up'.
+// on(kind, o) is called for whatever happens, so that whoever draws or tells the city can say so: 'missed', 'named', 'forgave', 'accused', 'spoke', 'judged', 'owned up'.
 import { hash } from './random.js';
 import { tries } from './law.js';
 
@@ -50,7 +52,14 @@ export class Cases {
   }
   stands(c, lean = 0) {
     const { just = 0.5, greed = 0.5 } = this.judge ?? {};
-    return c.sure + 0.12 * Math.min(3, this.record(c.thinks).length) - 0.5 * greed * Math.max(0, lean) >= 0.36 + 0.4 * just; // prettier-ignore
+    const word = Object.values(c.words ?? {}).reduce((n, v) => n + v, 0);
+    return c.sure - 0.2 * Math.max(-1, Math.min(1, word)) + 0.12 * Math.min(3, this.record(c.thinks).length) - 0.5 * greed * Math.max(0, lean) >= 0.36 + 0.4 * just; // prettier-ignore
+  }
+  speaks(id, who, on) {
+    const c = this.find(id);
+    if (!c || c.brought === undefined || c.thinks === who || c.words?.[who]) return null;
+    (c.words ??= {})[who] = on;
+    return c;
   }
   rests(id, day, end = 'forgiven') {
     const c = this.find(id);
@@ -169,9 +178,29 @@ export class Cases {
     s.open = s.open.filter(x => x !== c);
     s.last = [...s.last, { ...c, end, done: day }].slice(-LAST);
   }
+  // Those who saw it are there, and it is said aloud. If somebody else is standing there for it, that is harder to sit through.
+  heard(c, day) {
+    const { lives } = this;
+    if (c.sure >= 0.95 && c.thinks === c.by) return;
+    for (const id of this.#witnesses(c)) {
+      if (id === c.by || id === c.thinks) continue;
+      const wrong = c.thinks !== c.by,
+        fear = lives.marks(id, day).find(m => m.about === c.by)?.fear ?? 0,
+        says = 0.25 + (wrong ? 0.25 : 0) + 0.3 * lives.feels(id, wrong ? c.thinks : c.to, day) - 0.6 * Math.max(0, lives.feels(id, c.by, day)) - 0.5 * fear; // prettier-ignore
+      if (this.r() > says) continue;
+      this.on('spoke', { c, by: id, wrong });
+      if (!wrong) return void (c.sure = Math.max(c.sure, 0.9 * c.knows[id]));
+      lives.happened({ day, who: [c.thinks], to: id, did: 'shared', living: 1, good: 0.8, relief: 0.9, place: this.city, keep: 9 }); // prettier-ignore
+      this.#anew({ ...c, thinks: c.by, sure: 0.9 * c.knows[id], told: id, brought: day, words: undefined });
+      c.id = this.s.next++; // what is left of it is only that they stood there
+      c.sure = 0;
+      c.words = undefined;
+      return;
+    }
+  }
   // What the judge is told, and what follows. Somebody just wants to be sure; somebody greedy hears those better who can pay. pays(id, coin) takes a fine and
   // says how much there was.
-  sits(day, { lean = () => 0, pays = () => 0 } = {}) {
+  sits(day, { lean = () => 0, pays = () => 0, open = false } = {}) {
     const { s, judge } = this,
       { name: by } = judge ?? {};
     for (const c of s.open.filter(c => c.brought !== undefined && c.brought < day && c.thinks !== 'you')) {
@@ -181,6 +210,7 @@ export class Cases {
         this.#ends(c, 'gone', day);
         continue;
       }
+      if (open) this.heard(c, day);
       if (!this.stands(c, lean(who))) {
         this.#suffers(c, who, day, 0.25);
         this.#ends(c, 'cleared', day);
@@ -227,6 +257,11 @@ export class Cases {
   #turns(c, day) {
     this.s.record[c.thinks] = this.record(c.thinks).filter(r => r.e !== c.id);
     if (c.thinks === 'you') this.trade.onOwnedUp?.(this.side, c);
-    this.s.open.push({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } }); // prettier-ignore
+    this.#anew({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } });
+  }
+  // The judge wants whoever it really was. Should that be whoever is playing, they are told.
+  #anew(c) {
+    this.s.open.push(c);
+    if (c.thinks === 'you') this.trade.onAccused?.(this.side, c);
   }
 }

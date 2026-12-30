@@ -85,6 +85,8 @@ export class StreetLife {
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
+      // the court, the hall and the papers of the city (../offices.js); the years before the game are not their business
+      offices: () => (city.trade && !this.before() ? city.offices.gives() : null),
       you: () => !!this.you?.(),
       // the days before the game are not news any more
       news: (e, name) => city.trade && !this.before() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore

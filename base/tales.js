@@ -24,6 +24,7 @@ export const WAYS = {
   takes: ['robbed', 'robbed a trap', 'waylaid', 'stripped', 'arms stolen', 'stole food'],
   kills: ['killed', 'trader killed', 'murdered', 'killed at an inn', 'wild one killed'],
   gives: ['fed', 'gave', 'goods returned', 'helped', 'brought back', 'bread given', 'mended'],
+  hurts: ['beaten', 'pit fighter hurt'], // with the hands, and everybody lived
 };
 export const CALLED = {
   softly: ['the Soft Hand', 'the Quiet One', 'the Grey Guest', 'the Polite One'],
@@ -31,6 +32,7 @@ export const CALLED = {
   bloody: ['the Red Hand', 'the Butcher', 'the Reaper of the Road'],
   kills: ['the Long Knife', 'the Crow’s Friend', 'the One Who Leaves None'],
   gives: ['the Kind Stranger', 'the Friend on the Road', 'the One Who Leaves Bread'],
+  hurts: ['the Knuckles', 'the One Who Waits Outside', 'the Back Lane'],
   both: ['the Fair Thief', 'the Even Hand', 'the Tithe'],
 };
 const KIN = { softly: ['bynight'], bynight: ['softly'] }, // which ways one name covers
@@ -40,7 +42,7 @@ export function manner(e) {
   if (e.by !== 'you' && !(e.by === undefined && WAYS.kills.includes(e.kind))) return null;
   if (WAYS.takes.includes(e.kind)) return e.dead > 0 ? 'bloody' : e.night ? 'bynight' : 'softly';
   if (WAYS.kills.includes(e.kind)) return 'kills';
-  return WAYS.gives.includes(e.kind) ? 'gives' : null;
+  return WAYS.gives.includes(e.kind) ? 'gives' : WAYS.hurts.includes(e.kind) ? 'hurts' : null;
 }
 // A name half heard: Hobb for Robb, Marta for Merta.
 function misheard(name, r) {

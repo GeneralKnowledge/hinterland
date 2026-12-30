@@ -136,3 +136,16 @@ test('what is done after dark is the doing of somebody else than what is done by
   const f = t.tales.figure(n.id, 'bynight');
   assert.ok(f && f.way === 'bynight' && CALLED.bynight.includes(f.called), JSON.stringify(f));
 });
+test('whoever leaves people lying in a lane, three times, gets a name too, and somebody is paid to look', async () => {
+  const { sent } = await import('hinterland/js/sent.js'),
+    t = begun(2, 40.25),
+    n = t.set.nodes.find(o => o.kind === 'town');
+  for (let i = 0; i < 3; i++) t.note('pit fighter hurt', n, { by: 'you', to: n.id, who: 'Somebody', w: 1 });
+  const f = t.tales.figure(n.id, 'hurts');
+  assert.ok(f && CALLED.hurts.includes(f.called));
+  assert.match(
+    told(f, id => t.node[id]?.name ?? id),
+    /lane/,
+  );
+  assert.equal(sent(t, n.x, n.z, t.day).find(o => o.from === n)?.sort, 'seeker');
+});

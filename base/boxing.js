@@ -34,6 +34,7 @@ const { sin, cos, min, max, abs, hypot, atan2, exp, PI } = Math,
   seen = (yaw, x, z) => [cos(yaw) * x - sin(yaw) * z, -sin(yaw) * x - cos(yaw) * z];
 export const HALF = 2.45, // from the middle of the ring to the ropes
   REST = 20, // seconds between two rounds
+  LONG = 300, // seconds in one round, after which others stop it: two who are both spent can go on for ever without either falling
   BARS = 10, // of breath
   STEP = 1 / 50,
   PROUD = 5.5; // for how long whoever has won holds an arm up
@@ -1485,6 +1486,7 @@ export class Bout {
       this.tells('round', null);
     } else if (this.stage === 'boxes') {
       if (a.clinch && b.clinch && a.clinch.t > a.clinch.long) this.#parts();
+      if (this.since > LONG) this.#stopped();
     } else if (this.stage === 'falls' && this.since > 0.9) {
       const up = this.men.find(m => m.mode === 'box');
       up?.goes('corner');
@@ -1494,7 +1496,7 @@ export class Bout {
       if (lost) this.#ends(1 - lost.i, 'knocked out');
       else {
         // somebody who has had enough says so; and after so many rounds others say it for them
-        const worse = a.worn - 0.4 * a.o.heart > b.worn - 0.4 * b.o.heart ? a : b,
+        const worse = this.#worse(),
           paid = this.how.throws?.who;
         const blind = this.men.find(m => m.hurt.eyeL > 0.8 && m.hurt.eyeR > 0.8);
         if (blind && paid === undefined)
@@ -1502,7 +1504,7 @@ export class Bout {
         else if (worse.i !== undefined && worse.worn > 1.05 + 0.75 * worse.o.heart && paid === undefined)
           this.#ends(1 - worse.i, 'given up');
         else if (this.round >= this.how.rounds)
-          this.#ends(paid !== undefined ? 1 - paid : 1 - worse.i, 'stopped');
+          this.#stopped();
         else {
           for (const m of this.men) {
             m.goes('line');
@@ -1512,6 +1514,13 @@ export class Bout {
         }
       }
     }
+  }
+  #worse() {
+    const [a, b] = this.men;
+    return a.worn - 0.4 * a.o.heart > b.worn - 0.4 * b.o.heart ? a : b;
+  }
+  #stopped() {
+    this.#ends(1 - (this.how.throws?.who ?? this.#worse().i), 'stopped');
   }
   #is(stage) {
     this.stage = stage;

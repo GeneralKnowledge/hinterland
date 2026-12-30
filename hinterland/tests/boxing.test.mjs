@@ -68,3 +68,14 @@ test('one who is paid to go down goes down', () => {
   assert.equal(b.run().won, 1);
   assert.ok(b.over.fixed);
 });
+test('two who cannot knock each other down any more are stopped', () => {
+  let stopped = 0;
+  for (let s = 0; s < 6; s++) {
+    const [a, b] = [{ strong: 0.05, tough: 1, heart: 1, skill: 0.2 }, { strong: 0.05, tough: 1, heart: 1, skill: 0.15 }].map(like), // prettier-ignore
+      B = new Bout(s + 70, a, b);
+    while (!B.over && B.t < 6000) (B.step(0.1), (B.news.length = 0));
+    assert.ok(B.over, `still at it after ${B.t} s, in round ${B.round}`);
+    stopped += B.over.how === 'stopped';
+  }
+  assert.ok(stopped > 0);
+});

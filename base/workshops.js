@@ -9,6 +9,7 @@
 //   got     { tavern: day of the last load, ... }
 import { Tavern } from './tavern.js';
 import { Pupils } from './pupils.js';
+import { Pit } from './pit.js';
 
 // What a smith can make: how much iron it takes, what it costs, and who it is for. want: how many of them are on the shelf when nothing is lacking.
 export const RECIPES = {
@@ -67,6 +68,7 @@ export class Works {
     this.own = false; // true: somebody else sees to all the carrying (wants, send, arrive)
     this.tavern = new Tavern(this);
     this.pupils = new Pupils(this); // who learns there
+    this.pit = trade.node?.[node]?.pit ? new Pit(this) : null; // two people with their fists, where the set of the places says there is one
   }
   r() {
     return this.trade.r('works');
@@ -147,6 +149,7 @@ export class Works {
       } else if (l.taken && day >= l.there) this.arrive(l);
     }
     this.tavern.step();
+    this.pit?.step();
   }
   // What of the day's use of a thing has already gone to the houses of work.
   spent(k) {
@@ -194,7 +197,9 @@ export class Works {
       if (++k > 5) break;
     }
     this.tavern.dawn();
-    for (const id in S) for (const k in S[id]) if (k !== 'coin' && typeof S[id][k] === 'number') S[id][k] = tidy(S[id][k]);
+    this.pit?.dawn();
+    for (const id in S)
+      for (const k in S[id]) if (k !== 'coin' && typeof S[id][k] === 'number') S[id][k] = tidy(S[id][k]);
   }
   #forge(left) {
     const M = this.store.smithy;

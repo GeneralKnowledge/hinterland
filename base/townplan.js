@@ -87,7 +87,10 @@ const NEEDS = {
   tavern: 70,
   brewhouse: 90,
   granary: 140,
+  // Two people with their fists and a crowd that bets on them (pithouse.js): an option. A big enough town has one or has not; `has` and `not` settle it.
+  pit: 900,
 };
+const MAY = { pit: 0.6 }; // of the towns big enough for it, this many have one
 
 // A place with so much more ground on one side of it. Its front is +z, so whoever comes out of its door has their right hand at -x.
 const more = (p, side, deep) => {
@@ -142,8 +145,8 @@ export class TownPlan {
     this.n = this.half * 2 + 1;
     this.far = this.half * CELL;
     this.sea = wet;
-    this.with = kind => !not.includes(kind) && (has.includes(kind) || people >= NEEDS[kind]);
     this.key = (named(id) + seed * 7919) % 1e9;
+    this.with = kind => !not.includes(kind) && (has.includes(kind) || (people >= NEEDS[kind] && !(hash(this.key, NEEDS[kind], 2107) > MAY[kind]))); // prettier-ignore
     let n = 0;
     this.r = () => hash(this.key, ++n, 2101);
     this.dry = dry;
@@ -879,6 +882,12 @@ export class TownPlan {
         (x, z) => -min(...this.gates.map(q => to(q)(x, z))) / 40 + min(130, T2 ? to(T2)(x, z) : 0) / 60,
         'at the other end of town',
       );
+    }
+    // not where whoever preaches or rules would have to hear it, and near enough to drink
+    if (this.with('pit')) {
+      const T3 = this.places.filter(p => p.kind === 'tavern'),
+        drink = (x, z) => min(120, ...T3.map(p => to(p)(x, z)));
+      this.#put('pit', 16, 16, (x, z) => -drink(x, z) / 60 - 1.5 * smooth(80, 30, c(x, z)) - 1.5 * smooth(90, 40, s(x, z)) - g(x, z) / 300, 'behind the taverns, where the church does not hear it'); // prettier-ignore
     }
     if (!this.loose) this.#grown();
   }

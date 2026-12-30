@@ -4,18 +4,7 @@
 // quite the same. Where any of it stands is the game's business.
 import { hash } from './random.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf } from './homes.js';
-import {
-  put,
-  stick,
-  rag,
-  bucket,
-  sack,
-  stool,
-  billets,
-  chips,
-  stacked,
-  axe,
-} from './goods.js';
+import { put, stick, rag, bucket, sack, stool, billets, chips, stacked, axe } from './goods.js';
 import { roof, door, pane } from './cabins.js';
 import { cask, woven } from './stores.js';
 
@@ -631,6 +620,21 @@ const PICTURES = {
     b
       .block(0, 0.08, 0.03, 0.06, 0.22, 0.46, { ...B, tz: 0.7 })
       .block(0, 0.06, -0.29, 0.05, 0.26, 0.12, { ...B, tz: 0.5 }),
+  // two of them, knuckle to knuckle
+  fists: b => {
+    for (const e of [-1, 1]) {
+      b.block(0, 0.02, e * 0.13, 0.12, 0.2, 0.2, { ...T, seed: 0.35 }).block(
+        0,
+        0.06,
+        e * 0.31,
+        0.08,
+        0.12,
+        0.2,
+        { ...rag(3) },
+      );
+      for (let i = 0; i < 4; i++) b.block(0, 0.03 + i * 0.045, e * 0.022, 0.1, 0.036, 0.03, T);
+    }
+  },
   key: b =>
     b
       .block(0, 0.14, -0.08, 0.06, 0.06, 0.42, I)
@@ -790,7 +794,10 @@ export function handcart(b, k = 0) {
   if (hash(k, 1, 1623) < 0.5)
     for (let i = 0; i < 3; i++) sack(put(b, 0.2 * (i - 1), 0.68, -0.3 + i * 0.35, i), 14);
   else {
-    cask(put(b, 0, 0.66, 0.2), hash(k, 2, 1623), { holds: hash(k, 3, 1623) < 0.5 ? 'beer' : 'fish', solid: false });
+    cask(put(b, 0, 0.66, 0.2), hash(k, 2, 1623), {
+      holds: hash(k, 3, 1623) < 0.5 ? 'beer' : 'fish',
+      solid: false,
+    });
     woven(put(b, 0.05, 0.6, -0.5), hash(k, 4, 1623), { form: 'hamper' });
   }
 }

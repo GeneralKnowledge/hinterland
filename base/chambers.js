@@ -403,7 +403,10 @@ export function home(room, who) {
     };
   return {
     items: l.flatMap(p => p.items),
-    spots: l.flatMap((p, i) => p.spots.map(s => ({ ...s, room: i }))),
+    // a chair in the hall can stand in the way of a whole chamber, which arrange() does not see from in there
+    spots: l
+      .flatMap((p, i) => p.spots.map(s => ({ ...s, room: i })))
+      .filter(s => !s.room || route(l[0].start, [s.x, s.z])),
     lamps: l.flatMap(p => p.lamps),
     room,
     who: { ...l[0].who, dyes },

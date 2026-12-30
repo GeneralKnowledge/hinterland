@@ -63,8 +63,8 @@ own up, leave something at the door, let another be blamed, take the blame for s
 
 `slots.js` (things, wrongs, a crowd and roads that anything fitting can fill), `ripples.js` (something gives way, it reaches somebody, they think they know
 why, and do something about it) and `missing.js` (somebody young is not at home) go on from it. `more.js` hangs all three on every `Lives`, and they
-live inside its day, but only after `begin(L)` from `more.js`, as Hinterland's village calls it. `OFTEN` there (0.4) says how often something of it
-begins: at 1, as the trials ran, a village of 55 had 9 punishments a year against 2.7 without; at 0.4 it is between 4 and 5, and most days stay ordinary.
+live inside its day, but only after `begin(L)` from `more.js`, as Hinterland's village calls it. `OFTEN` there (0.3) says how often something of it
+begins: at 1, as the trials ran, a village of 55 had 9 punishments a year against 2.7 without; at 0.3 it is about 4, and most days stay ordinary. A saved village is about a fifth bigger for it.
 What helps as much: `L.grave(deed)`, how much of a matter something is. A crust, a thrown turnip or a few coins lost at dice are seldom taken to the
 leader, and whoever was not hurt by it goes there less than whoever was. Each kind of event has its words in `words.js`.
 `node lives/tools/network.mjs 1 4 3 all` counts which part of life leads into which (the tools there still begin them by hand, at 1).

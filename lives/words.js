@@ -214,6 +214,7 @@ Object.assign(WORDS, {
   grumbled: () => ['S', ' said aloud that ', 'O', ' had gone too far'],
   scar: () => ['S', ' came back with a scar, and tells it differently every time'],
   escaped: () => ['S', ' told everybody of an escape'],
+  wasback: e => ['S', e.more?.found ? ' was brought home to ' : ' came home to ', 'O'], // not 'cameback', which is somebody home from the wood (faith.js)
   ownedup: () => ['S', ' told ', 'O', ' where they had really been'],
   saidnothing: () => ['S', ' never told ', 'O', ' where they had been'],
 });

@@ -7,7 +7,7 @@
 import { now } from '../record/form.js';
 import { hash } from '../base/random.js';
 import { CRIMES } from '../base/law.js';
-import { DEEDS, REPORT, WRONG } from './days.js';
+import { DAILY, DEEDS, REPORT, WRONG } from './days.js';
 import { SORRY } from './dealings.js';
 
 const { max, min, floor, round } = Math,
@@ -61,6 +61,7 @@ export const THROWN = {
   'crust of bread': { hurt: 0.1, from: 'bread', name: 'Crust' },
   mud: { hurt: 0.02, name: 'Muddy' },
 };
+DAILY.push('played', 'laughedat', 'stoodby'); // soon old news, like what neighbours do for each other all day
 const WHERE = ['eye', 'ear', 'nose', 'hat', 'chest', 'back'];
 for (const [k, w] of Object.entries(WRONGS)) {
   DEEDS[k] = w.deed;
@@ -577,7 +578,7 @@ export class Slots {
       );
     if (way === 'stays') return;
     const to = way === 'brothers' ? this.#abbey(h) : way === 'learns' ? crafts[1] : kin,
-      e = this.#tell('sentaway', { by: says, to: p, what: { brothers: 'to the brothers', learns: b.get(to).trade, kin: 'to their own' }[way], why: [why], w: 3, more: { innocent } }, b.members(h), b.members(to)); // prettier-ignore
+      e = this.#tell('sentaway', { by: says, to: p, what: { brothers: 'to the brothers', learns: b.get(to).trade, kin: 'to their own' }[way], why: [why], w: 2, more: { innocent } }, b.members(h), b.members(to)); // prettier-ignore
     for (const q of this.#near(p)) if (this.c('road') < 0.6) L.hear(q, e, { sure: 0.95 });
     // Whoever is sent for something they never did does not forget who sent them.
     if (says !== p) L.shift(p, says, innocent ? -0.3 : 0.1 * t.dutiful, e, innocent ? -0.3 : 0);
@@ -615,7 +616,7 @@ export class Slots {
         home = b.is(x.from) && b.members(x.from).length ? x.from : this.#kin(p, r.house);
       if (!home) continue; // nobody is left: they stay
       const priest = L.age(p) >= 14 && 0.5 * t.dutiful + 0.3 * t.kind + 0.4 * this.c('road') > 0.5,
-        e = this.#tell('camehome', { by: p, to: L.head(home), what: priest ? 'priest' : null, why: [x.e], w: 3, place: b.place(home) }, p, b.members(home)); // prettier-ignore
+        e = this.#tell('camehome', { by: p, to: L.head(home), what: priest ? 'priest' : null, why: [x.e], w: 2, place: b.place(home) }, p, b.members(home)); // prettier-ignore
       b.settle(p, home, e, 'home');
       for (const q of this.#near(p)) L.hear(q, e, { sure: 0.95 });
       if (priest) {

@@ -13,7 +13,7 @@ MORE.push(L => {
 });
 // All of it, where there is none yet. often: how often something of it begins. 1 is as the trials were, and that is a village where something is
 // always the matter; OFTEN leaves most days ordinary.
-export const OFTEN = 0.4;
+export const OFTEN = 0.3;
 export function begin(L, { often = OFTEN } = {}) {
   if (!L.missing.r) L.missing.begin({ often });
   if (!L.slots.r) L.slots.begin({ often });

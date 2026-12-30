@@ -192,18 +192,19 @@ export class Law {
     const go = [to];
     if (wed && b.is(wed) && L.home(wed) === was && !small(wed) && !L.job(wed) && L.feel(wed, to) > 0.45) go.push(wed); // prettier-ignore
     const camp = this.#fire(from, to, e),
-      left = b.members(was).filter(p => !go.includes(p));
-    if (left.length) {
+      left = was ? b.members(was).filter(p => !go.includes(p)) : [];
+    // Whoever has no roof at that hour (sent away, or not at home: slots.js, missing.js) has nothing to carry and no house to leave.
+    if (left.length || !was) {
       const h = b.household({ line: b.get(to).line, folk: b.get(to).folk, from: was, trade: 'outcast' }, camp, e, 'banished'), // prettier-ignore
         n = left.length + go.length;
       L.rest.homes.push(h);
       // what one can carry
-      for (const what of ['coin', 'grain', 'bread', 'cheese', 'meat']) {
+      for (const what of was ? ['coin', 'grain', 'bread', 'cheese', 'meat'] : []) {
         const k = Math.min(12, Math.floor((L.has(was, what) * go.length) / n));
         if (k > 0) b.take(was, h, what, k);
       }
       for (const p of go) b.settle(p, h, e, 'banished');
-      L.emptied(was, h, e);
+      if (was) L.emptied(was, h, e);
     } else {
       b.move(was, camp, e, 'banished');
       b.get(was).trade = 'outcast';

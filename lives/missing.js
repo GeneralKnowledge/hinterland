@@ -279,7 +279,7 @@ export class Missing {
       L.hear(p, s);
     }
     if (!x.missed || !f) return;
-    const e = this.#tell('cameback', { by: p, to: f, why: [x.gone], w: 2, more: { found: !!x.found } });
+    const e = this.#tell('wasback', { by: p, to: f, why: [x.gone], w: 2, more: { found: !!x.found } });
     for (const q of [p, ...b.members(L.home(p))]) L.hear(q, e);
     for (const q of this.#near(p)) if (this.c() < 0.4) L.hear(q, e, { sure: 0.95 });
     if (x.why === 'taken') {
@@ -330,7 +330,7 @@ export class Missing {
 }
 // It comes out when somebody who was neither there nor told learns how it was, after another story had gone round.
 export const TWISTS = [
-  ['Home again the same day, and nobody had missed them', x => x.of('sneaked').filter(e => !x.led(e).some(o => ['cameback', 'died'].includes(o.kind)) && !x.gone(e))],
+  ['Home again the same day, and nobody had missed them', x => x.of('sneaked').filter(e => !x.led(e).some(o => ['wasback', 'died'].includes(o.kind)) && !x.gone(e))],
   ['A friend gives them away, and nothing comes of it', x => x.of('gaveaway')],
   ['The neighbours go looking together', x => x.of('lookedfor')],
   ['Somebody innocent is suspected', x => x.of('suspected').filter(e => !e.more.right)],

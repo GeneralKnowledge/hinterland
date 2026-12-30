@@ -10,7 +10,7 @@
 // Whom they think it of is an event they believe wrongly (days.js), so grudges, justice, gossip and the truth coming out go on from there by themselves.
 import { now } from '../record/form.js';
 import { hash } from '../base/random.js';
-import { DEEDS, PETTY, WRONG } from './days.js';
+import { DAILY, DEEDS, PETTY, WRONG } from './days.js';
 import { SORRY } from './dealings.js';
 
 const { max, min, floor, round } = Math,
@@ -119,6 +119,18 @@ Object.assign(DEEDS, {
   setrule: 0,
   madeuse: 0,
 });
+// What it did to a neighbour, what they made of it and who mended it is old news within weeks, and for those it happened to within a season.
+DAILY.push(
+  'reached',
+  'thoughtit',
+  'spokeofit',
+  'keptquiet',
+  'mendedit',
+  'madeuse',
+  'madedo',
+  'cametoolate',
+  'leftsomething',
+);
 for (const k of ['damaged', 'turnedaside']) {
   WRONG.push(k);
   PETTY.push(k);
@@ -250,7 +262,7 @@ export class Ripples {
       gone = () => (r.bad = r.bad.filter(y => y !== x));
     if ((x.of && (!b.is(x.of) || !b.members(x.of).length)) || b.day - x.day > 3 * YEAR) return gone();
     if (b.day < x.next) return;
-    x.next = b.day + 5 + floor(12 * this.c('next'));
+    x.next = b.day + 9 + floor(20 * this.c('next')); // not every week: it is the same leak, and the same neighbour
     const homes = this.#houses(x.place),
       owner = x.of ? L.head(x.of) : (L.judge() ?? null),
       reach =

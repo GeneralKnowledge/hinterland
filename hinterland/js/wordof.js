@@ -30,7 +30,7 @@ const STREET = {
 // e: an event as either of them has it; name(id): what somebody there is called; id(who): their name in residents.js; node: of the trade net.
 function word(table, trade, node, e, name, id) {
   const o = table[e.kind]?.(e, name);
-  if (!o || !trade?.node[node]) return null;
+  if (!o || !trade?.node?.[node]) return null;
   const { who, ...more } = o,
     called = more.name ?? name(who);
   return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, id: id(who) }) : null; // prettier-ignore

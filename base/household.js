@@ -9,7 +9,7 @@
 //         before: { kids, trade } those who lived here before them, if anybody remembers: their children's heights beside the door, a tool nobody has fetched,
 //         pomp 0..1: how much of it is there to be seen, for a court or whoever would like to be one (regal.js); grand: [{ n, kind: 'painting' or 'tapestry', a: high for 1 across, in: the
 //         use of the room }] what hangs there in gold frames, n being whatever number the game knows it by,
-//         sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
+//         shared: how many households live in the house (chambers.js), sign, worn 0..1 how far the house itself has gone, women: how many of the grown are, if that is known }
 // A room of a larger house (chambers.js) also has use: one of USES below, ways: further doorways to keep free, and thin: which of its walls are between rooms.
 // plan  { items, spots: where people cook, sit, sleep and work, route(from, to): the way there on foot, start: just inside the door, lamps: [[x, y, z, strength]…], room, who }
 import { hash } from './random.js';
@@ -794,6 +794,9 @@ const ALL = ['fire', 'sleep', 'work', 'eat', 'sit', 'pray', 'own', 'wall', 'clot
       cloth: 3,
     },
     guard: { does: ['fire', 'mess'], stand: ['armsRack', 'armsRack', 'trestle', 'wallBench', 'casks', 'pallet', 'pallet', 'pallet', 'bucket'], hang: ['arms', 'pegs', 'arms', 'pegs'] }, // prettier-ignore
+    // one room in which many sleep who are nothing to each other, and one in which nobody does
+    dormitory: { does: ['fire', 'sleep', 'shoes', 'cloth'], rows: true, stand: ['trestle', 'smallChest', 'bucket', 'smallChest', 'wallBench'], hang: ['pegs', 'pegs', 'pegs'], lean: ['broom'] }, // prettier-ignore
+    workshop: { does: ['work', 'under', 'mess'], stand: ['stool', 'crates', 'sacks', 'chest', 'casks'], hang: ['shelf', 'pegs'], lean: ['broom'] }, // prettier-ignore
     treasury: { does: [], stand: ['strongbox', 'strongbox', 'strongbox', 'desk', 'chest', 'scales', 'strongbox', 'chest'], hang: ['keeps'] }, // prettier-ignore
   };
 // The same rooms where somebody means to be looked up to.
@@ -1151,6 +1154,20 @@ export function arrange(room, facts = {}) {
             ? 'greatBed'
             : null,
     dark = p => far * away(p) + (p.end < 0.12 ? 2.4 * like(3) : 0) + (cosy + 0.3 * !!who.old) * warm(p);
+  // Many in one room: berths over each other along the walls, and straw on the floor for whoever came too late.
+  let little = does('sleep') ? who.kids : 0;
+  for (let i = 0; use.rows && i < 16 && left + little > 0; i++) {
+    const p = stand('bunk', q(170, i), p => 0.3 * away(p)) ?? laid('pallet', q(171, i), dark);
+    if (!p) break;
+    for (const high of p.kind === 'bunk' ? [0.41, 1.19] : [0.16]) {
+      if (left + little <= 0) break;
+      const small = little > 0;
+      small ? little-- : left--;
+      if (p.kind === 'bunk') spot('sleep', p, 0.1, 0, -PI / 2, { high, small });
+      else asleep(p, 0, 0.1, { high, small, bed: p.kind });
+    }
+  }
+  if (use.rows) left = 0;
   while (left > 0 && pairs.length < 3) {
     let p =
       (left > 1 || two === 'stateBed') && two && A > (whole ? 11 : 7)
@@ -1168,7 +1185,7 @@ export function arrange(room, facts = {}) {
   const by = pairs[0] ?? room.taken?.find(p => p.bed);
   for (let i = 0; i < min(2, does('sleep') ? who.babes : 0); i++)
     stand('cradle', q(24, i), p => (by ? -2 * from(p, by) : 0));
-  let kids = does('sleep') ? who.kids : 0;
+  let kids = does('sleep') && !use.rows ? who.kids : 0;
   if (kids > 1 && who.means > 0.2 && like(4) < 0.55) {
     const p = stand('bunk', q(148), p => (by ? -0.5 * from(p, by) : 0) + 0.2 * warm(p));
     if (p) {
@@ -1314,7 +1331,7 @@ export function arrange(room, facts = {}) {
   if (lean.length) stand('rakes', q(54), p => -0.4 * away(p) + (p.end < 0.1 ? 1 : 0), { with: lean });
   // ---------------------------------------------------------------- on the walls
   for (const [i, kind] of (W.hang ?? []).entries()) hang(kind, q(60, i), p => -0.3 * away(p));
-  for (const [i, kind] of (use.hang ?? []).entries()) if ((kind !== 'antlers' || who.home < 0.6) && !(room.use === 'hall' && q(145, i) < 0.55)) hang(kind, q(143, i), p => (kind === 'arms' ? 0.3 * warm(p) : 0.1 * away(p))); // prettier-ignore
+  for (const [i, kind] of (use.hang ?? []).entries()) if ((kind !== 'antlers' || who.home < 0.6) && !(['hall', who.means < 0.48 && 'chamber'].includes(room.use) && q(145, i) < 0.55)) hang(kind, q(143, i), p => (kind === 'arms' ? 0.3 * warm(p) : 0.1 * away(p))); // prettier-ignore
   // A room of a larger house that has no window, or is wide, has lights on its walls: far from the others.
   if (!whole)
     for (let i = 0; i < min(3, floor(A / 26) + +!room.windows.length); i++) {

@@ -8,6 +8,7 @@
 // Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
 import { hash } from 'base/random.js';
 import { KEEPER } from 'base/pigeons.js';
+import { households, lodge } from './lodgings.js';
 
 export const PEOPLE = 1000,
   AGAIN = 25, // days until somebody else has their place
@@ -30,28 +31,10 @@ export const jobOf = i =>
             : i < 640
               ? 'child'
               : 'townsman';
-// Behind which of the doors each of the thousand lives. It follows from the doors alone, so that it is the same whether the city was ever drawn or not. Everybody has
-// three they would like, and takes the one with the fewest in it: when a house comes or goes only a few move.
-export function beds(doors, look) {
-  const many = new Uint16Array(doors.length),
-    l = [];
-  for (let i = 0; i < PEOPLE && doors.length; i++) {
-    const best = [-1, -1, -1],
-      v = [-1, -1, -1];
-    for (let k = 0; k < doors.length; k++) {
-      const u = hash(i + look, doors[k].i, 947);
-      if (u <= v[2]) continue;
-      const at = u > v[0] ? 0 : u > v[1] ? 1 : 2;
-      best.splice(at, 0, k);
-      v.splice(at, 0, u);
-      best.length = v.length = 3;
-    }
-    const k = best.reduce((a, b) => (b >= 0 && many[b] < many[a] ? b : a));
-    many[k]++;
-    l.push(doors[k]);
-  }
-  return l;
-}
+// Who lives with whom (lodgings.js), and behind which of the doors.
+export const homes = look => households(look, jobOf, PEOPLE);
+export const lodgings = (doors, look, taken) => lodge(doors, look, homes(look), { taken, jobOf });
+export const beds = (doors, look) => lodgings(doors, look).beds;
 export class Thousand {
   constructor({ name, trade, door, called, look = 0 }) {
     Object.assign(this, { name, tradeOf: trade, door, called, look });
@@ -88,16 +71,15 @@ export class Thousand {
     for (const k in this.s.homes) if (this.s.homes[k].folk.includes(i)) return this.s.homes[k];
     return null;
   }
-  // Who lives behind the same door, or did when they were written down.
+  // Whoever belongs to the same household, or did when it was written down. Who only sleeps under the same roof is no family.
   family(i) {
     const { dead } = this.s,
       h = this.home(i),
-      d = this.door(i),
-      l = [];
+      d = this.door(i);
     if (h) return h.folk.filter(k => k === i || !(k in dead));
     if (d === null || d === undefined) return [i];
-    for (let k = 0; k < PEOPLE; k++) if (this.door(k) === d && (k === i || !(k in dead))) l.push(k);
-    return l;
+    const { list, of } = homes(this.look);
+    return list[of[i]].folk.filter(k => k === i || (!(k in dead) && this.door(k) === d && !this.home(k)));
   }
   #worth(l) {
     const r = l.reduce((n, i) => n + RICH[jobOf(i)] * (0.3 + 1.4 * this.dice(i)(41)), 0);
@@ -232,7 +214,10 @@ export class Thousand {
       h.coin += T.purses.take(this.name, l.reduce((n, i) => n + EARNS[jobOf(i)], 0)); // prettier-ignore
       // what they eat, dearer when there is little
       const price = 0.3 * (1 + 2 * min(1, N.hunger ?? 0)),
-        buys = min(l.length, h.coin / price);
+        eat = l.reduce((n, i) => n + (jobOf(i) === 'child' ? 0.5 : 1), 0);
+      // the city pays for the children who have nobody, as long as it has anything
+      if (homes(this.look).list[homes(this.look).of[l[0]]].kind === 'orphans') h.coin += T.purses.take(this.name, max(0, eat * price - h.coin)); // prettier-ignore
+      const buys = min(eat, h.coin / price);
       h.coin -= buys * price;
       T.purses.put(this.name, buys * price);
       // and of what is more than such people have, some is spent again. Otherwise everybody who is written down only ever saves, until the city has nothing left
@@ -241,7 +226,7 @@ export class Thousand {
         max(0, h.coin - this.#worth(l).coin * min(1, 0.1 + T.purses.ease({ id: this.name, kind: 'city' }))); // the less, the less there is
       h.coin -= more;
       T.purses.put(this.name, more);
-      h.bread = min(12, max(0, h.bread + buys / l.length - 1 + (h.bread < 4 && h.coin > 2 ? 0.2 : 0)));
+      h.bread = min(12, max(0, h.bread + buys / eat - 1 + (h.bread < 4 && h.coin > 2 ? 0.2 : 0)));
     }
   }
 }

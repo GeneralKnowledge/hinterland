@@ -12,6 +12,13 @@ const C = 96,
   cell = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C),
   spot = (x, z) => x.toFixed(1) + ',' + z.toFixed(1),
   KEEP = [0.25, 2, 10, Infinity];
+// What a deed came of, as its `why`: the ids that are known, as a list; nothing if none is. because(j.out, e?.id)
+export const because = (...ids) => {
+  const l = [...new Set(ids.filter(i => i != null))];
+  return l.length ? l : undefined;
+};
+// The same read back, whatever an old deed wrote.
+export const whys = e => [].concat(e.why ?? []);
 export class Ledger {
   ears = new Map(); // who wants to hear of what happens: { name: f }
   constructor(store = {}) {
@@ -69,7 +76,7 @@ export class Ledger {
   deeds({ kind, by, to, since = -Infinity, x, z, r } = {}, most = 20) {
     const l = [],
       K = kind && [].concat(kind);
-    for (let i = this.s.deeds.length; i-- && l.length < most;) {
+    for (let i = this.s.deeds.length; i-- && l.length < most; ) {
       const e = this.s.deeds[i];
       if (
         e.day >= since &&

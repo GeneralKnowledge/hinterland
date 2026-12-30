@@ -5,7 +5,8 @@
 // the one who is missing is late, the village gets used to the noise. Whoever plays may come across it from either side, and may be too late.
 //
 // Part of base/trade.js, kept with the bands in trade.s.bands.troubles, plain data. A trouble:
-//   { id, kind, band, day, until, over: the day it ended, how: which way, by: 'you' or who else, ask: the id of who asks for help over it (needs.js) }
+//   { id, kind, band, day, until, over: the day it ended, how: which way, by: 'you' or who else, ask: the id of who asks for help over it (needs.js),
+//     cause: the deed it began from, where one is known, e: its own first deed. The first deed names the cause, every later one the first (why). }
 //   'lost'   somebody is not back: name, i (their number), fact 'late' | 'hurt' | 'held' | 'home', node (who holds them, or where home is), way, far (hurt: from the fire)
 //   'child'  one of their young is not where it sleeps: name, i, fact 'asleep' (under the skins) | 'wood' | 'kept' (node, where somebody has taken it in), way, far
 //   'raid'   they mean to take food: node. warned: how likely it is that somebody sits up for them; with: whoever plays keeps watch for them
@@ -17,6 +18,7 @@
 // A band has friends: { node: person } where a child of theirs was looked after: they take nothing there, and nobody there wants them gone.
 import { YEAR } from './world.js';
 import { plan, number } from './campday.js';
+import { because } from './ledger.js';
 
 const KEPT = 6, // days one that is over is still talked about
   NEAR = 1900, // how far away a place has anything to do with them
@@ -65,8 +67,10 @@ export class Troubles {
     return this.needs?.s.asks.find(a => a.id === t.ask) ?? null;
   }
   #note(t, kind, o = {}) {
-    const b = this.band(t) ?? { x: 0, z: 0 };
-    return this.trade.ledger?.note(kind, Math.floor(this.day), b.x, b.z, { by: t.band, w: 1, ...o });
+    const b = this.band(t) ?? { x: 0, z: 0 },
+      e = this.trade.ledger?.note(kind, Math.floor(this.day), b.x, b.z, { by: t.band, w: 1, ...o, why: because(t.e ?? t.cause) }); // prettier-ignore
+    t.e ??= e?.id;
+    return e;
   }
   // Places that have to do with them, the nearest first.
   places(b, kind, to = NEAR) {
@@ -176,6 +180,7 @@ export class Troubles {
   }
   miss(b, m, fact, node = null) {
     const t = this.#new(b, 'lost', { late: 1.5, hurt: 5, held: 6, home: 6 }[fact], { name: m.n, i: m.i, fact, node, way: Math.round(628 * this.r()) / 100, far: 170 + Math.floor(230 * this.r()) }); // prettier-ignore
+    if (fact === 'held') t.cause = this.bands.shunned(b, node); // what they did there, that made them keep away
     m.out = t.id;
     if (fact === 'held') {
       const p = this.one(this.folk(node));
@@ -230,6 +235,7 @@ export class Troubles {
       fire: [b.x, b.z], // where they sat when it began
       node: town.id,
       why: b.shuns[town.id] > this.day ? 'grain' : 'noise',
+      cause: this.bands.shunned(b, town.id),
     });
     this.#asks(t, 'elder', this.needs.people.whose(this.folk(town.id), 'leader'), {
       pay: 10 + Math.floor(8 * this.r()),
@@ -246,6 +252,7 @@ export class Troubles {
     const p = may.reduce((a, q) => (F.poor(q) + F.hungry(q) + 0.3 * this.r() > F.poor(a) + F.hungry(a) ? q : a)),
       q = l.filter(q => q !== p).sort((a, b) => F.tie(p, b) - F.tie(p, a))[0],
       t = this.#new(b, 'join', 5, { node: town.id, who: p.id, name: p.name, why: F.hungry(p) > 0.3 || F.poor(p) > 0.6 ? 'hungry' : b.ways.call > 0.2 ? 'heard' : 'alone' }); // prettier-ignore
+    if (t.why === 'hungry') t.cause = this.trade.s.nodes[town.id].hungry;
     this.#asks(t, 'kin', q, { pay: 4 });
     return t;
   }
@@ -285,7 +292,7 @@ export class Troubles {
     }
     if (t.fact === 'held' && late) {
       this.#note(t, 'let go', { by: t.node, to: b.id, name: m.n });
-      b.shuns[t.node] = this.day + 40;
+      this.bands.shun(b, t.node, this.day + 40, { id: t.cause ?? t.e }); // for what began it, not a new reason each time
       return this.end(t, 'freed', t.node);
     }
     if (t.fact === 'home' && late) return this.stays(t);
@@ -328,7 +335,7 @@ export class Troubles {
   friends(t, by) {
     const b = this.band(t);
     (b.friends ??= {})[t.node] = this.ask(t)?.who ?? null;
-    delete b.shuns[t.node];
+    this.bands.unshun(b, t.node);
     b.ways.guests = clamp(b.ways.guests + 0.3, -1, 1);
     this.#note(t, 'friends', { by: t.node, to: b.id, name: this.ask(t)?.name, w: 2 });
     this.end(t, 'friends', by);
@@ -359,16 +366,15 @@ export class Troubles {
       // somebody was sitting in the dark there, with a rope
       const m = this.one(b.men.slice(1).filter(m => !m.out));
       this.end(t, 'caught', t.warner);
-      b.shuns[t.node] = this.day + 30;
-      if (m) this.miss(b, m, 'held', t.node);
+      const held = m && this.miss(b, m, 'held', t.node);
+      this.bands.shun(b, t.node, this.day + 30, held && { id: held.e });
       return;
     }
     const k = Math.min(Math.max(0, N.stock.food - 3), b.men.length * 1.6, 12);
     N.stock.food -= k;
     b.food += k;
-    b.shuns[t.node] = this.day + 9;
     if (t.with) b.own = clamp(b.own + 0.2, -1, 1); // whoever plays stood by the road for them
-    this.#note(t, 'stole food', { to: t.node, n: Math.round(k) });
+    this.bands.shun(b, t.node, this.day + 9, this.#note(t, 'stole food', { to: t.node, n: Math.round(k) }));
     this.end(t, 'took');
   }
   #areGone(t, b) {
@@ -442,7 +448,7 @@ export class Troubles {
       k = Math.min(6, Math.max(0, N.stock.food - 6));
     N.stock.food -= k;
     b.food += k;
-    delete b.shuns[t.node];
+    this.bands.unshun(b, t.node);
     b.ways.guests = clamp(b.ways.guests + 0.25, -1, 1);
     this.#note(t, 'terms', { by: t.node, to: b.id, n: Math.round(k), w: 2 });
     this.end(t, t.kind === 'raid' ? 'given' : 'peace', by);

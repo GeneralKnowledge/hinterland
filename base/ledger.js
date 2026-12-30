@@ -62,7 +62,7 @@ export class Ledger {
   // What a weighty deed that stays came of (its why) stays with it, so that it can still be told why; never more than HOLD of those.
   #thin(day) {
     const { s } = this,
-      old = e => day - e.day >= YEAR * KEEP[e.w],
+      old = e => this.past(e, day),
       held = new Set();
     for (let i = s.deeds.length; i-- && held.size < HOLD; ) {
       const e = s.deeds[i];
@@ -84,6 +84,10 @@ export class Ledger {
       }
       s.deeds.splice(at, 1);
     }
+  }
+  // Whether its time is over, and it is only here because something weighty names it: then nobody talks about it any more.
+  past(e, day) {
+    return day - e.day >= YEAR * KEEP[e.w];
   }
   // The deed with that id, while the ledger still has it. Ids grow, so the list is in their order.
   get(id) {

@@ -97,18 +97,11 @@ export class Tales {
       return a;
     });
   }
-  // The deed with that number, as the ledger has it: they are written in order.
+  // The deed with that number, as long as it is of an age to be talked about.
   #deed(id) {
-    const l = this.trade.ledger?.s.deeds ?? [];
-    let a = 0,
-      b = l.length - 1;
-    while (a <= b) {
-      const m = (a + b) >> 1;
-      if (l[m].id === id) return l[m];
-      if (l[m].id < id) a = m + 1;
-      else b = m - 1;
-    }
-    return null;
+    const { ledger, day } = this.trade,
+      e = ledger?.get(id);
+    return e && !ledger.past(e, day) ? e : null;
   }
   // What is kept of a tale, as the deed it is told as.
   #told(t) {

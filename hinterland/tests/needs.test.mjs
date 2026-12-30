@@ -161,3 +161,18 @@ test('a lost animal is asked for until its time is over, and saved like the rest
   assert.equal(a.how, 'late');
   assert.equal(wrong(t.needs.s), null);
 });
+test('what somebody asks for ends once', () => {
+  let ended = 0;
+  for (let seed = 1; seed < 5; seed++) {
+    const t = new Trade(set, new Ledger(), seed);
+    t.advance(4);
+    const was = t.needs.end.bind(t.needs);
+    t.needs.end = (a, how) => {
+      assert.ok(!a.over, `${a.kind} ended as ${a.how}, and again as ${how}`);
+      ended++;
+      return was(a, how);
+    };
+    t.advance(60);
+  }
+  assert.ok(ended > 50);
+});

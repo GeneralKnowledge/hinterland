@@ -214,3 +214,22 @@ test('hunters may beat a gang nobody is looking for any more', () => {
   }
   assert.ok(ran > 0, 'some of a gang got away');
 });
+test('whoever fell is named, also when others lie there wounded', () => {
+  let seen = 0;
+  for (let k = 0; k < 40 && !seen; k++) {
+    const t = quiet(begun(5, 10)),
+      G = gang(t, 12, 2, {}),
+      p = t.fitOut(SIDE, 6, 2, 'patrol', t.node[seat], { goal: [0, 0] }),
+      men = [...p.men];
+    let e;
+    t.s.luck.fights = k * 7919;
+    t.s.luck.borne = k * 104729;
+    t.onOver = (f, won, lost, note) => lost === p && (e = note);
+    beaten(t, p, G);
+    const dead = men.filter(m => !(m.hp > 0)).map(m => m.n);
+    if (!e || !dead.length || !men.some(m => m.hp > 0 && m.down !== undefined)) continue;
+    seen++;
+    assert.ok(e.names?.includes(dead[0]), `${dead} fell, and ${e.names} are named`);
+  }
+  assert.ok(seen, 'there was such a fight');
+});

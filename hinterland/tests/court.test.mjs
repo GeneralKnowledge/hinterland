@@ -281,3 +281,30 @@ test('whoever was struck by a ruler remembers it, and so does the ruler', () => 
   c.wronged({ name: 'Bero', job: 'guard', mind: 'meridian:12', dead: true, seen: 5 });
   assert.equal(t.lives.life('meridian:12').moments.length, 0);
 });
+test('bread that was kept back is there again when whoever kept it is gone', () => {
+  const t = begun(2, 6),
+    c = t.court(t.sides[0]),
+    p = c.holder('grain'),
+    K = t.s.nodes[t.set.sides[t.sides[0]].seat].stock;
+  K.food = 5;
+  c.c.held = { by: p.id, n: 200, day: t.day, ruler: c.ruler.id };
+  c.dies(p);
+  t.advance(t.day + 1.1);
+  assert.equal(c.holder('grain'), null, 'nobody has the keys yet');
+  assert.equal(c.c.held, null);
+  assert.ok(K.food > 150, `${K.food}`);
+});
+test('nobody is paid for grain that is not there', () => {
+  const t = begun(2, 6),
+    c = t.court(t.sides[0]),
+    p = c.holder('grain'),
+    N = t.s.nodes[t.set.sides[t.sides[0]].seat];
+  Object.assign(p, { greed: 1, just: 0, skill: 0, took: 0 });
+  c.house(p).grain = 0;
+  for (let d = 7; d < 11 && c.holder('grain') === p; d++) {
+    t.advance(d - 0.005);
+    N.stock.food = 0;
+    t.advance(d + 0.005);
+  }
+  assert.ok(p.took <= c.house(p).grain + 0.05, `took ${p.took}, has ${c.house(p).grain}`);
+});

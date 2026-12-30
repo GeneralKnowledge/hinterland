@@ -147,3 +147,18 @@ test('whoever is playing answers for themselves, is believed or not, and may be 
   e.C.sits(3);
   assert.equal(e.C.s.last.at(-1).end, 'forgiven');
 });
+test('whoever is playing answers for themselves, and does not own up by chance', () => {
+  const { C, kinds, trade } = city({ just: 0, folk: { poor: { coin: 0 } } }),
+    was = trade.residents.person;
+  trade.residents.person = id => (id === 'you' ? { id, name: id, coin: 5, bread: 3 } : was(id));
+  C.s.record.poor = [
+    { day: 0, w: 1.1 },
+    { day: 0.5, w: 1.1 },
+  ];
+  steals(C, { by: 'you' });
+  for (let d = 2; d < 12; d++) C.night(d, () => ['poor', 'rich']);
+  C.sits(12, { pays: (id, coin) => coin });
+  assert.ok(kinds().includes('judged'), 'somebody else stood there for it');
+  assert.ok(!kinds().includes('owned up'));
+  assert.ok(!C.s.open.some(c => c.thinks === 'you'));
+});

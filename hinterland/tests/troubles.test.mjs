@@ -132,3 +132,9 @@ test('everything that befalls them can be told', () => {
     // prettier-ignore
     assert.ok(!told(e, id => id).toLowerCase().startsWith(e.kind + '.'), e.kind);
 });
+test('a band that found nowhere else to go has not moved', () => {
+  const { T, b, o, t } = given(3, 'drive');
+  b.moved = t.day + 0.5; // they looked, and there was no glade
+  t.advance(Math.floor(t.day) + 1.1);
+  assert.notEqual(o.how, 'moved');
+});

@@ -72,12 +72,14 @@ const FEASTED = [
   'keptword',
   'stinted',
 ];
-const DAILY = ['dealt', 'round', 'cameby', 'did', 'together', 'kept', 'keptlate', 'declined', 'managed', 'sentword', 'sat', 'spoiled', 'letstand', 'found', 'dropped', 'taught', 'notme', 'shown']; // prettier-ignore
+export const DAILY = ['dealt', 'round', 'cameby', 'did', 'together', 'kept', 'keptlate', 'declined', 'managed', 'sentword', 'sat', 'spoiled', 'letstand', 'found', 'dropped', 'taught', 'notme', 'shown']; // prettier-ignore
 // What somebody holds against somebody, and what of it goes before whoever judges.
 export const REPORT = ['theft', 'squeezed', 'waived', 'hushed'];
 export const PETTY = ['slighted']; // nobody would pay to have it kept quiet
 export const WRONG = ['waived', 'squeezed', 'theft', 'spared', 'slighted', 'hushed', 'tookback'];
 
+// What goes on from all of it, in files that need this one first (lives/more.js): each is given every new Lives, and hangs what it brings on it.
+export const MORE = [];
 export class Lives {
   // book: a world that is open. Without `rest.lives` in it, sixty are chosen and given what they need to begin.
   // at: which ones, where somebody knows already: { town, village, homes, street, mill, seat }, as choose() would say it.
@@ -103,6 +105,7 @@ export class Lives {
     this.dealings = new Dealings(this);
     this.law = new Law(this);
     this.graves = new Graves(this);
+    for (const f of MORE) f(this);
     if (!book.w.rest.lives) {
       at ??= choose(book);
       if (!at) return;
@@ -286,6 +289,14 @@ export class Lives {
     if (l.includes(p) || l.some(q => this.home(q) && this.home(q) === this.home(p))) return 1;
     return Math.max(0.12 + 0.2 * this.temper(p).kind, 0.8 * Math.max(0, ...l.map(q => this.feel(p, q))));
   }
+  // How much of a matter it is, 0..1: a crust, a thrown turnip or a lost throw of dice is seldom worth going to the leader for. Whoever tells of a deed
+  // may say so (more.grave), or what it was worth in coin (more.worth); where nothing is said it is as it always was.
+  grave(d) {
+    const m = d.more ?? {};
+    if (m.grave != null) return m.grave;
+    if (m.worth != null && (d.kind === 'theft' || d.kind === 'cheated')) return Math.min(1, 0.2 + m.worth / 15);
+    return 0.6;
+  }
   victim(d) {
     if (d.kind === 'waived') return this.rival(d.to); // whoever sells against somebody who pays no toll
     if (d.kind === 'spared') return d.more?.wronged ?? null;
@@ -440,6 +451,7 @@ export class Lives {
     this.dealings.step();
     this.marked.step();
     this.#month();
+    for (const k of ['missing', 'slots', 'ripples']) this[k]?.step(); // each only where it was begun (lives/more.js)
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
     );
@@ -1215,9 +1227,10 @@ export class Lives {
       t = this.temper(p),
       f = this.feel(p, who),
       judge = this.judge(p),
+      // report: where more goes on between them (more.js), one goes to the leader for what touches one's own, and seldom for a small matter (grave)
       ways = [
         ['forgive', 0.45 * t.kind + 0.6 * f + 0.1 + 0.15 * this.feasts.glad(b.place(p))],
-        ['report', judge && judge !== who && judge !== p && REPORT.includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - 0.1 : -1], // prettier-ignore
+        ['report', judge && judge !== who && judge !== p && REPORT.includes(d.kind) ? 0.35 * t.dutiful + 0.35 * this.trust(p, judge) + 0.25 * k.sure - (rest.slots ? 0.05 + 0.35 * (1 - this.hurt(p, d)) : 0.1) + 1.2 * (this.grave(d) - 0.6) : -1], // prettier-ignore
         ['confront', 0.5 * t.bold + 0.15 * t.open + 0.15 * k.sure - 0.1],
         ['hush', who !== rest.you && !this.victim(d)?.includes?.(p) && !Object.keys(rest.tried ?? {}).some(x => x.startsWith(this.root(k.of) + ' ')) && this.has(this.home(who) ?? this.home(p), 'coin') > 30 && !PETTY.includes(d.kind) ? 0.65 * t.greedy + 0.3 * t.bold - 0.55 * t.dutiful - 0.4 * f - 0.05 : -1], // prettier-ignore
         ['back', d.kind !== 'waived' && this.home(who) && b.place(who) === b.place(p) ? 0.5 * t.bold + 0.35 * t.greedy - 0.6 * t.dutiful - 0.5 * f - 0.15 : -1], // prettier-ignore

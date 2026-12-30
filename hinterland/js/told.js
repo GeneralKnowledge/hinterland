@@ -456,6 +456,10 @@ export function told(e, name, when) {
         does = { ran: 'ran out into the dark', 'lay still': 'would not get up any more', struck: 'beat on whatever was within reach', shouted: 'shouted until it was light', hid: 'crept under a blanket and stayed there', wept: 'could not stop weeping', watched: 'stood staring at the trees and did not hear anybody', held: 'held on to somebody and would not let go' }[e.how]; // prettier-ignore
       return up(`${e.name} of ${to}${dread} ${does ?? 'could bear no more'}.`);
     }
+    case 'ate the dead':
+      return up(
+        `${e.name} died of hunger in the snow, among ${by}, and was not buried. ${e.n} of them saw the thaw, and none of them says on what.`,
+      );
     case 'stole food':
       return up(`${by} took food from ${to} in the night.`);
     case 'caught stealing':

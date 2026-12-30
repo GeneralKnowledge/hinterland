@@ -227,3 +227,43 @@ Object.assign(WORDS, {
   ownedup: () => ['S', ' told ', 'O', ' where they had really been'],
   saidnothing: () => ['S', ' never told ', 'O', ' where they had been'],
 });
+// ---- what families keep, who courts whom, and what is planned (houses.js, suitors.js, plots.js)
+const AIM = { seat: 'to have the place of ', blame: 'to put the blame on ' };
+Object.assign(WORDS, {
+  handeddown: e => [
+    'S',
+    ' told ',
+    'O',
+    e.more?.no
+      ? ' of an old wrong, and was not believed'
+      : ' of something that is not forgotten in the family',
+  ],
+  buried: e => ['S', ' and ', 'O', ` let the old quarrel between the ${e.more?.side ?? 'two'} and the ${e.more?.against ?? 'others'} rest`], // prettier-ignore
+  expected: () => ['S', ' asked ', 'O', ' for a share of what was left to the family'],
+  sharedout: e => ['S', ` gave ${e.n ? `${e.n} coins` : 'a share'} of what was left to the family to `, 'O'],
+  keptall: () => ['S', ' kept everything that was left to the family, and gave nothing of it to ', 'O'],
+  clearedname: () => [
+    'S',
+    ' stood up and said that ',
+    'O',
+    ' had been found guilty of what somebody else did',
+  ],
+  rivals: () => ['S', ' and ', 'O', ' are after the same person, and both know it'],
+  refusedhand: () => ['S', ' told ', 'O', ' to stop coming by'],
+  forbadematch: e => ['S', ' forbade ', 'O', { 'the family': ' to marry into that family', 'the purse': ' to marry into a house with nothing in it' }[e.more?.for] ?? ' to marry somebody'], // prettier-ignore
+  relented: () => ['S', ' gave way, and let ', 'O', ' marry after all'],
+  eloped: () => ['S', ' and ', 'O', ' went off in the night and married, and asked nobody'],
+  passedover: () => ['S', ' married somebody else, and ', 'O', ' had hoped for it'],
+  plotted: e => ['S', ` began to ask round, ${AIM[e.what] ?? 'against '}`, 'O'],
+  joinedin: e => ['S', ' said yes to ', 'O', e.what === 'coin' ? ', for coin' : e.what === 'the debt' ? ', to be rid of a debt' : e.what === 'a word' ? ', for the promise of a post' : ''], // prettier-ignore
+  warnedof: () => ['S', ' told ', 'O', ' what was being planned behind closed doors'],
+  cametonothing: () => ['S', ' had meant to do something about ', 'O', ', and it came to nothing'],
+  gotshare: () => ['S', ' gave ', 'O', ' what had been promised'],
+  brokefaith: () => ['S', ' did not give ', 'O', ' what had been promised for standing by'],
+  framed: () => ['S', ' and some others agreed to say that it was ', 'O', ', and it was not'],
+  heldover: e => ['S', (e.more?.times ?? 1) > 1 ? ' came to ' : ' let ', 'O', (e.more?.times ?? 1) > 1 ? ' once more, and wanted something for keeping quiet' : ' see what could be told, and wanted something for keeping quiet'], // prettier-ignore
+  gavein: () => ['S', ' gave ', 'O', ' what was wanted, so that nothing would be said'],
+  stoodup: () => ['S', ' told ', 'O', ' to say it aloud, then, and gave nothing'],
+  cameclean: () => ['S', ' went to ', 'O', ' and told what nobody had known'],
+  deathbed: () => ['S', ' was dying, and told ', 'O', ' something that had been kept for years'],
+});

@@ -377,6 +377,12 @@ export class Law {
     if (p !== L.rest.you) L.shift(p, judge, -0.15, e);
     return e;
   }
+  // Somebody else did it, after all (plots.js). If they were sent away for it they may come home; otherwise it is struck out.
+  wronged(p, judge, why) {
+    if (this.out(p) && !this.out(p).town) return this.#pardons(p, judge, 'wronged', [why]);
+    this.s.record[p]?.pop();
+    return null;
+  }
   #pardons(p, by, how, why, because) {
     const { L, b, s } = this,
       o = s.out[p],

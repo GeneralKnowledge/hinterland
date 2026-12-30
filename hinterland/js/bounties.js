@@ -150,8 +150,10 @@ export class Bounties {
   }
   #pays(side, n) {
     const { bag } = this.g.st,
+      { due } = this.s,
       got = floor(this.trade.purses.take(this.trade.set.sides[side].seat, n));
     bag.coin += got;
+    if (got < floor(n)) due[side] = (due[side] ?? 0) + n - got; // an empty purse pays late
     return got >= floor(n)
       ? `${many(got, 'coin')}, counted twice, and you sign for it with a cross next to a great many other crosses.`
       : `${many(got, 'coin')}. “That is what there is. You can see the box, if you like.” You can see the box.`;

@@ -39,10 +39,11 @@ const open = async key => {
     u => u.hostname !== '127.0.0.1',
     r => r.abort(),
   );
-  await p.addInitScript(() => {
+  await p.addInitScript(drawn => {
     window.BASE_DETAIL = 64;
+    if (!drawn) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; // nobody looks
     HTMLCanvasElement.prototype.requestPointerLock = undefined;
-  });
+  }, !!pics);
   await p.goto(url + (key ? '#k=' + key : ''));
   await p.waitForFunction(() => window.game && document.getElementById('go')?.disabled === false);
   await p.evaluate(() => {

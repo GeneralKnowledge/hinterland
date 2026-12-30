@@ -30,6 +30,18 @@ const TABLE = {
     if (S) S.fear = clamp((S.fear ?? 0) + 0.05);
   },
   'sickness over': (T, e, n, N) => delete N.hush,
+  // nobody says it aloud, and nobody goes into the wood alone
+  'ate the dead'(T, e, n, N, S) {
+    hush(T, n, 6, 0.3, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.1);
+    T.lives.happened({
+      who: T.some(n.id, 3),
+      thing: 'the people in the wood',
+      did: 'feared',
+      danger: 0.5,
+      place: n.name,
+    });
+  },
   // men are called up, and those who stay behind count their stores
   war(T, e) {
     for (const n of T.set.nodes)

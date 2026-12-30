@@ -623,7 +623,6 @@ export class Armoury extends Story {
     if (J?.how === 'done' && this.open) this.#clear(J.name);
     // A cart full of spears is not something one keeps.
     if (t.load && day > t.got + 7) {
-      t.load = 0;
       t.lost = day;
       this.#like(t.side, -0.2);
       this.want(t.side, 1.5, g.st);

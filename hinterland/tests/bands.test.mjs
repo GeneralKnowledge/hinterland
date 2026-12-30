@@ -121,6 +121,14 @@ test('a pack that kills a bear has somebody in its skin', () => {
   assert.equal(b.food, food + 14);
   assert.equal(e?.kind, 'killed a bear');
 });
+test('a band whose paint is wearing off is not called after a colour it has given up', async () => {
+  const { called } = await import('base/bands.js');
+  for (let r = 0; r < 1; r += 0.1)
+    assert.doesNotMatch(
+      called({ sign: 'wolf', night: 'full', ink: null, paint: 0.6 }, [], 'X', () => r),
+      /undefined/,
+    );
+});
 
 // ---- those who live by the water
 test('where there is still water within a day, the hungry go to live beside it, and are known by it', async () => {
@@ -176,4 +184,53 @@ test('where there is still water within a day, the hungry go to live beside it, 
   const dry = new Trade({ ...set, wet: undefined }, new Ledger(), 2);
   dry.advance(96);
   assert.ok(!dry.bands.list.some(b => b.wet));
+});
+
+test('a band with nothing to eat for days in winter may live on its dead, is marked by it, and it is told', async () => {
+  const { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    { net } = await import('hinterland/js/roads.js'),
+    { told } = await import('hinterland/js/told.js'),
+    { called } = await import('base/bands.js');
+  let done = null;
+  for (let seed = 1; seed < 9 && !done; seed++) {
+    const t = new Trade(net(), new Ledger(), seed),
+      heard = [];
+    t.ledger.on(['ate the dead'], e => heard.push(e));
+    t.advance(73); // winter
+    const b = t.bands.list.find(o => o.men.length > 4);
+    if (!b) continue;
+    const men = b.men.length,
+      weakest = b.men.reduce((a, q) => (q.hp < a.hp ? q : a)).n;
+    for (let d = 74; d < 94 && !heard.length; d++) {
+      // nothing in the pot, and nothing in any barn within reach
+      b.food = 0;
+      for (const N of Object.values(t.s.nodes)) N.stock.food = Math.min(N.stock.food, 3);
+      t.advance(d);
+    }
+    if (heard.length && t.bands.list.includes(b)) done = { t, b, e: heard[0], men, weakest };
+  }
+  assert.ok(done, 'in eight lands no band came to it, with nothing to eat for three weeks of winter');
+  const { t, b, e } = done;
+  assert.ok(
+    b.men.length < done.men && b.men.every(m => m.ate),
+    'one is gone, and all who are left were there',
+  );
+  assert.equal(b.ways.ate, 1);
+  assert.ok(b.ways.guests < 0, 'they want nobody near them now');
+  assert.ok(b.food > 0);
+  assert.equal(e.w, 2);
+  const s = told(e, id => t.node[id]?.name ?? t.s.names?.[id] ?? String(id));
+  assert.ok(/was not buried/.test(s) && !/undefined/.test(s), s);
+  assert.ok(t.tales.as(t.tales.place(e), e.id), 'and it is told where they came from');
+  assert.match(
+    called({ ate: 1 }, 5, 'Anywhere', () => 0.1),
+    /Eaters|Winter People|Hollow Bellies/,
+  );
+  // a band that has enough never comes to it
+  const u = new Trade(net(), new Ledger(), 3),
+    none = [];
+  u.ledger.on(['ate the dead'], e => none.push(e));
+  u.advance(96);
+  assert.ok(none.length <= 1, 'it is the rarest thing there is');
 });

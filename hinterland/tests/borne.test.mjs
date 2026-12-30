@@ -123,3 +123,19 @@ test('a year of it: nobody is carried about for ever, most who were not robbers 
   two.advance(215);
   assert.equal(JSON.stringify(t.s), JSON.stringify(two.s));
 });
+test('one with a name in the ranks who dies on the road does not lead the next patrol', () => {
+  const t = new Trade(set, new Ledger(), 1);
+  t.advance(10);
+  Object.assign(t.s, { gangs: [], parties: [], scenes: [] });
+  const side = t.sides[0],
+    at = t.node[t.set.sides[side].seat],
+    S = t.s.sides[side];
+  S.roll = [{ id: 'man:1', n: 'Oldgrim', born: t.day - 30 * 96, won: 3, fought: 3, lost: [], medals: [], knows: 0.4 }]; // prettier-ignore
+  const p = t.fitOut(side, 6, 3, 'patrol', at, { goal: [at.x + 3000, at.z] }),
+    m = p.men.find(m => m.v === 'man:1');
+  m.hp = -0.1;
+  while (!t.borne.falls(p, m));
+  t.advance(t.day + 2.5);
+  assert.ok(!(m.hp > 0));
+  assert.ok(!S.roll.some(v => v.id === 'man:1'));
+});

@@ -184,3 +184,13 @@ test('what the traveller did to somebody comes before anything else they say, an
   assert.equal(m.talk(hurt, 1, life, own), 'life');
   for (const n of [0, 1, 2, 3]) assert.equal(m.talk(hurt, n, undefined, own), m.says(hurt, n), 'and they do not chat'); // prettier-ignore
 });
+test('somebody long forgotten can go by another name when the book is full', () => {
+  let day = 0;
+  const M = new Memory({}, () => day);
+  for (; day < 900; day++) M.happened({ day, who: ['p' + day], thing: 'wolf', did: 'hid', danger: 0.6 });
+  M.becomes('p0', 'new');
+  assert.equal(M.own('new')[0]?.thing, 'wolf');
+  assert.equal(M.own('p0').length, 0);
+  for (const { m } of Object.values(M.s.of))
+    for (const [key] of m) assert.ok(M.s.ev[key], 'what is remembered is there');
+});

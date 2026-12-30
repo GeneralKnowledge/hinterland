@@ -6,9 +6,10 @@ const { haunts, kill } = await import('hinterland/js/finds.js'),
   { sample, water } = await import('hinterland/js/map.js'),
   { glade } = await import('weald/js/land.js');
 
+// Many, because brooks are not everywhere in the forest.
 const homes = [];
-for (let i = -8; i < 8 && homes.length < 24; i++)
-  for (let j = -8; j < 8 && homes.length < 24; j++) {
+for (let i = -12; i < 8 && homes.length < 80; i++)
+  for (let j = -10; j < 16 && homes.length < 80; j++) {
     const x = (i + 0.4) * 420,
       z = (j + 0.6) * 420;
     if (glade(x, z) > 0.8 && water(x, z) < sample(x, z)) homes.push([{ i, j }, [x, z]]);

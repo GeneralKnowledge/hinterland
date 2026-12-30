@@ -13,7 +13,7 @@
 //   glades: [[x, z], ...] and sky where people may go to live in the wild (bands.js),
 //   works: true if the cities have a tavern, a smithy and a stable that are run (workshops.js);
 //   pedlars: true if people live on the road and go from village to village (pedlars.js),
-//   birds: true if each city has a loft of messenger birds (pigeons.js);
+//   birds: true if each city has a loft of messenger birds (pigeons.js); tales: true if what happened is told from place to place, and changes (tales.js);
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { easiest } from './easiest.js';
@@ -36,6 +36,7 @@ import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js
 import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Sickness } from './sickness.js';
+import { Tales } from './tales.js';
 import { Follows } from './follows.js';
 import { Honours } from './honours.js';
 import { Court, POSTS } from './court.js';
@@ -95,6 +96,7 @@ export class Trade {
     this.purses = new Purses(this); // coin, and who has it
     this.residents = new Residents(this); // who really lives in a place, where a game knows it
     this.sickness = new Sickness(this);
+    this.tales = new Tales(this); // what is told of a deed, place by place (set.tales)
     this.honours = new Honours(this); // who came back from it, and with what
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
     this.follows = new Follows(this); // what the others make of what happens
@@ -425,6 +427,7 @@ export class Trade {
     }
     p.count = p.men.length;
     this.sickness.sets(p);
+    this.tales.sets(p);
     this.lies.fits(p, TIERS);
     this.s.parties.push(p);
     return p;
@@ -913,6 +916,7 @@ export class Trade {
     const n = this.node[p.to],
       N = s.nodes[p.to];
     if (n) this.sickness.meets(p, n.id);
+    if (n) this.tales.meets(p, n.id);
     if (p.homeward || p.kind === 'flight') {
       bringBirds(p, N, this.lofts);
       const S = s.sides[p.side];
@@ -1605,6 +1609,7 @@ export class Trade {
     this.onDawn?.(d);
     this.follows.dawn();
     this.sickness.dawn(season);
+    this.tales.dawn();
     const first = s.sky === undefined;
     s.sky = crop(d, s.seed); // what the fields give, under the one sky of the land (climate.js)
     if (d % YEAR === YEAR / 2 || first) {

@@ -83,6 +83,18 @@ function parts(a, b, at = [], out = []) {
   } else out.push([at, a, b]);
   return out;
 }
+// What a street writes down, without the order within a day: where somebody watches, a note is made at its minute, elsewhere at the end of the hour, and one from outside,
+// such as a letter, comes before or after it. What is in the notes has to be the same.
+if (!process.env.EXACT)
+  for (const w of PLACES)
+    for (const o of [got[w].first, got[w].all])
+      for (const c of Object.values(o.cities ?? {})) {
+        const log = c?.street?.log;
+        if (!log?.rows) continue;
+        const l = log.rows.map(([k, ...v]) => Object.fromEntries(log.kinds[k].map((n, i) => [n, v[i]]))),
+          kind = new Map(l.map(e => [e.id, e.kind]));
+        c.street.log = l.map(({ id, day, why, ...e }) => JSON.stringify({ day: Math.floor(day), ...e, why: why.map(i => kind.get(i)) })).sort(); // prettier-ignore
+      }
 let bad = 0;
 for (const w of PLACES.slice(1)) {
   const l = parts(got[PLACES[0]].first, got[w].first);

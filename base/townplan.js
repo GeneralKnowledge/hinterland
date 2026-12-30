@@ -488,11 +488,11 @@ export class TownPlan {
     return true;
   }
   // Puts something beside a way, where it suits best. like(x, z, w, s): how well.
-  #put(kind, wide, deep, like, why, { set = 4, ways = this.ways, within = true } = {}) {
+  #put(kind, wide, deep, like, why, { set = 4, ways = this.ways, within = true, step = 7 } = {}) {
     const { r } = this;
     let b = null;
     for (const w of ways)
-      for (let s = 6; s < w.long - 4; s += 7) {
+      for (let s = 6; s < w.long - 4; s += step) {
         const [x, z, dx, dz] = along(w.pts, s);
         if (within && !this.inside(x, z, 6)) continue;
         for (const k of [-1, 1]) {
@@ -887,7 +887,10 @@ export class TownPlan {
     if (this.with('pit')) {
       const T3 = this.places.filter(p => p.kind === 'tavern'),
         drink = (x, z) => min(120, ...T3.map(p => to(p)(x, z)));
-      this.#put('pit', 16, 16, (x, z) => -drink(x, z) / 60 - 1.5 * smooth(80, 30, c(x, z)) - 1.5 * smooth(90, 40, s(x, z)) - g(x, z) / 300, 'behind the taverns, where the church does not hear it'); // prettier-ignore
+      const like = (x, z) => -drink(x, z) / 60 - 1.5 * smooth(80, 30, c(x, z)) - 1.5 * smooth(90, 40, s(x, z)) - g(x, z) / 300, // prettier-ignore
+        why = 'behind the taverns, where the church does not hear it';
+      // where the lanes are close together, right up against one of them
+      for (const o of [{}, { step: 2 }, { step: 2, set: 2.6 }, { step: 2, set: 1.2 }]) if (this.#put('pit', 16, 16, like, why, o)) break; // prettier-ignore
     }
     if (!this.loose) this.#grown();
   }

@@ -10,7 +10,7 @@ import { now, upgrade } from 'record/form.js';
 import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
 import { Names } from 'legends/names.js';
-import { shire } from './land.js';
+import { shire, HOME } from './land.js';
 import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
@@ -20,7 +20,7 @@ import { Stock } from './village/stock.js';
 import { ofVillage } from './wordof.js';
 import { hash } from 'base/random.js';
 
-const KEY = '-1,1';
+const KEY = String(HOME.shire);
 export const TOWN = KEY + ':2',
   FARM = KEY + ':3'; // where they are, as weald/js/shire.js numbers its places
 const FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
@@ -54,7 +54,7 @@ export class Village {
   // ---------------------------------------------------------------- their days
   // The first look at them, or a game taken up again: a year of theirs lies behind them when the traveller comes.
   #begin() {
-    const { set } = shire(-1, 1),
+    const { set } = shire(...HOME.shire),
       today = Math.floor(this.g.date());
     if (this.kept)
       try {
@@ -137,7 +137,7 @@ export class Village {
   // Which of the two places somebody at x, z is at, by its number in the book, or null.
   within(x, z, far = 120) {
     if (!this.L) return null;
-    const { set } = shire(-1, 1),
+    const { set } = shire(...HOME.shire),
       k = [TOWN, FARM].find(p => Math.hypot(set.places[p].at[0] - x, set.places[p].at[1] - z) < far);
     return k ? this.at(k) : null;
   }

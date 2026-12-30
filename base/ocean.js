@@ -1,7 +1,7 @@
 // An open sea with a coast: swell that comes in from far out, turns towards the shore, stands up over the shallows and breaks, runs up the beach and
 // back. For a map whose sea lies on one side. The tide is whatever `level` is set to. The ground under it is the stage's own.
 //   new Ocean(stage, { drift(x, z): metres inland, less than 0 at sea, without the smallest bends; shelter(x, z): 1 where no swell comes;
-//     east: no water is drawn beyond this x; slope: how steep the beaches are })
+//     east: no water is drawn beyond this x; coast(x, z): how far the nearest water is at least, for a sea that lies on every side (instead of east); slope: how steep the beaches are })
 // It is drawn on a net of rings round the eye. How deep the water is, the graphics card takes from the ground; which way the land lies, from a small
 // picture of `drift` that follows the eye. height(x, z, bed) says the same in JavaScript, for whatever floats.
 import * as THREE from './vendor/three.module.min.js';
@@ -108,7 +108,9 @@ const FRUSTUM = new THREE.Frustum(),
   VP = new THREE.Matrix4(),
   AT = Array.from({ length: 8 }, () => new THREE.Vector3());
 export class Ocean {
-  constructor(stage, { drift, shelter = () => 0, east, slope = 0.042 }) {
+  constructor(stage, { drift, shelter = () => 0, coast, east = 1e6, slope = 0.042 }) {
+    this.coast = coast ?? (x => x - east);
+    this.round = !!coast;
     Object.assign(this, { stage, drift, shelter, slope, east, level: 0, swell: 0.7, clock: 0, turning: 0 });
     const data = new Uint16Array(N * N * 4),
       tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -180,7 +182,7 @@ export class Ocean {
       e = cam.matrixWorld.elements,
       down = asin(max(-1, min(1, e[9]))) + (cam.fov * PI) / 360,
       near = hi < 0 && down > 0 && down < 1.5 ? (-hi / tan(down)) * 0.9 : hi < 0 && down <= 0 ? -hi * 50 : 0,
-      shore = max(near, eye.x - this.east - 20); // and none on land
+      shore = max(near, this.coast(eye.x, eye.z) - 20); // and none on land
     for (const [, , e] of pies) {
       e.hid = e.behind;
       if (e.hid) continue;
@@ -196,18 +198,21 @@ export class Ocean {
   // Whether no water of a slice can be seen past the land: every line of sight in it goes either away from the sea, or into ground that is higher than the
   // eye before it comes to where the sea begins. (The sea is lower than the eye, so it is never seen over such ground.)
   #shut(clip, eye, { a0, a1 }) {
-    const { east } = this;
-    if (eye.x < east + 50) return false;
+    const { east, round } = this,
+      here = this.coast(eye.x, eye.z);
+    if (here < 50) return false;
     const crest = max(3, this.level + 15 - eye.y), // where the eye is hardly above the sea, the highest wave is above the eye
       reach = clip.lv[clip.top - 1].s * 110;
     for (let a = a0; a <= a1 + 1e-6; a += (a1 - a0) / 36) {
       const c = cos(a),
         s = sin(a);
-      if (c > -1e-3) continue; // it goes inland, or along the coast
-      const most = min(reach, (eye.x - east) / -c);
+      if (!round && c > -1e-3) continue; // it goes inland, or along the coast
+      const most = round ? reach : min(reach, (eye.x - east) / -c);
       let up = false;
-      for (let d = 30; d < most && !up; d += max(12, d * 0.03))
+      for (let d = 30; d < most && !up; d += max(12, d * 0.03)) {
+        if (round && d > here && this.coast(eye.x + c * d, eye.z + s * d) <= 0) break;
         up = clip.h(eye.x + c * d, eye.z + s * d) - eye.y > crest + 0.012 * d;
+      }
       if (!up) return false;
     }
     return true;
@@ -298,7 +303,7 @@ float shored(vec2 rel,float y,float d,vec3 n,float sandy,inout vec3 alb,inout ve
   vec2 w=uCamMod+rel;vec4 a=texture2D(tN,w/8.),b=texture2D(tN,w/2.),c=texture2D(tN,w/64.),e=texture2D(tN,w*.7);float near=1.-smoothstep(25.,110.,d);
   float o=y-uShore.w,wet=1.-smoothstep(uShore.y-.02,uShore.y+.42,y+(a.x-.5)*.34+(c.y-.5)*.3);
   if(sandy>.5){
-    float l=dot(alb,vec3(.3,.5,.2));alb=mix(alb,l*mix(vec3(1.24,1.06,.80),vec3(1.16,1.05,.90),c.x)*1.12,.86*(1.-cover*.8)); // pale, for it is mostly shells and white stones
+    float l=dot(alb,vec3(.3,.5,.2));alb=mix(alb,l*mix(vec3(1.24,1.06,.80),vec3(1.16,1.05,.90),c.x)*1.12,.86*(1.-cover*.8)*(1.-smoothstep(12.,21.,o))); // pale, for it is mostly shells and white stones
     float low=(1.-cover)*(1.-smoothstep(-.2,1.5,o));
     if(low>0.){float p=dot(w,vec2(3.9,.7))+a.y*5.+c.x*13.,r=smoothstep(.40,.58,c.z*.5+a.w*.5);bump=mix(bump*(1.-.6*low),vec2(cos(p)*.30,.05*cos(p))*(1.-smoothstep(12.,45.,d)),low*r);} // the ribs the ebb leaves
     bump*=mix(.42,.30,wet)+.58*max(cover,smoothstep(5.,12.,o)); // no wind combs it as it does a desert

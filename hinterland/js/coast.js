@@ -2,17 +2,22 @@
 // The coast runs from north to south, some three kilometres west of Hartholm, and beyond it there is only water. Where the country behind is low it ends
 // in dunes and a beach, where it is high in a cliff with a shelf of rock before it. Twice in a day, or nearly, the water comes up and goes away again.
 import { noise, smooth, lerp, hash } from 'base/random.js';
+import { isle } from './isle/kept.js';
 
+// On the island (js/isle/) there is sea all round, and the harbour with all that belongs to it is moved to the town that has it.
+const G = isle.ground,
+  [MX, MZ] = G ? [isle.famous.haven.x, isle.famous.haven.z] : [0, 0];
+export const moved = ([x, z]) => [x + MX, z + MZ];
 const { hypot, abs, max, min, floor, cos, exp, PI } = Math;
 export const MEAN = -56, // the height of the sea halfway between high and low water, on the map's own scale
-  EDGE = -5150, // where the coast runs, more or less
-  LAST = -4450; // east of this nothing knows of the sea
+  EDGE = -5150 + MX, // where the coast runs, more or less
+  LAST = G ? 1e6 : -4450; // east of this nothing knows of the sea
 // The harbour: the sea has cut a bay into the land, and two moles close it. quay: the line of its front, from north to south.
 export const HAVEN = {
   id: 'saltwick',
   name: 'Saltwick',
-  x: -4894,
-  z: 2890,
+  x: -4894 + MX,
+  z: 2890 + MZ,
   y: 5.2, // how high its middle lies above the sea
   homes: 36,
   houses: 33, // stand on the first day
@@ -24,16 +29,39 @@ export const HAVEN = {
     'The water waits for nobody, so talk while you walk.',
     'If the boats are lying on their sides, sit down. Nobody goes anywhere for hours.',
   ],
-  quay: { x: -4948, from: 2822, to: 2932, wide: 13, y: 2.9 },
+  quay: { x: -4948 + MX, from: 2822 + MZ, to: 2932 + MZ, wide: 13, y: 2.9 },
   moles: [
-    { half: 2.7, y: 3.5, way: [[-4934, 3052], [-4985, 3066], [-5055, 3052], [-5104, 3008], [-5118, 2958]] }, // prettier-ignore
-    { half: 2.2, y: 3.2, way: [[-4934, 2804], [-4990, 2796], [-5046, 2812], [-5080, 2846]] },
+    { half: 2.7, y: 3.5, way: [[-4934, 3052], [-4985, 3066], [-5055, 3052], [-5104, 3008], [-5118, 2958]].map(moved) }, // prettier-ignore
+    {
+      half: 2.2,
+      y: 3.2,
+      way: [
+        [-4934, 2804],
+        [-4990, 2796],
+        [-5046, 2812],
+        [-5080, 2846],
+      ].map(moved),
+    },
   ],
 };
+const A = G ? 1 : 0; // there the coast runs every way, so what changes along it has to change with x too
 const bump = (d, a, b) => 1 - smooth(a, b, abs(d));
 
+// The island's own shore, with the bends that are too small for its map; before the harbour the coast it was built for.
+function round(x, z, fine) {
+  let c = G.inland(x, z);
+  if (c > 700 || c < -900) return c > 0 ? 900 : c;
+  const dx = abs(x - HAVEN.x),
+    dz = abs(z - HAVEN.z),
+    home = dx < 1200 && dz < 800 ? smooth(800, 420, dz) * smooth(1200, 700, dx) : 0,
+    here = x - EDGE - 200 * bump(z - HAVEN.z, 60, 330);
+  c += 60 * noise(x / 280, z / 280, 2902);
+  if (fine) c += 22 * noise(x / 85, z / 85, 2903) + 6 * noise(x / 25, z / 25, 2904);
+  return home > 0 ? lerp(c, here + (fine ? 1.8 * noise(x / 25, z / 25, 2904) : 0), home) : c;
+}
 // How far inland a place is, in metres; less than 0 out at sea. No nearer than 900 when it is not near at all.
 export function shore(x, z) {
+  if (G) return round(x, z, 1);
   if (x > LAST) return 900;
   const calm = bump(z - HAVEN.z, 190, 460),
     n =
@@ -44,6 +72,7 @@ export function shore(x, z) {
 }
 // The same without the small bends, for how the waves turn towards the land.
 export function drift(x, z) {
+  if (G) return round(x, z, 0);
   if (x > LAST) return 900;
   const calm = bump(z - HAVEN.z, 190, 460);
   return (
@@ -63,10 +92,14 @@ function along(way, x, z) {
 }
 // How far from the middle of the nearer mole, 99 where there is none near.
 export const mole = (x, z) =>
-  abs(z - HAVEN.z) > 230 || x > -4900 || x < -5160 ? 99 : min(...HAVEN.moles.map(m => along(m.way, x, z)));
+  abs(z - HAVEN.z) > 230 || x > MX - 4900 || x < MX - 5160
+    ? 99
+    : min(...HAVEN.moles.map(m => along(m.way, x, z)));
 // How much shelter there is from the swell: 1 behind the moles.
 export function shelter(x, z) {
-  if (abs(z - HAVEN.z) > 200 || x < -5140 || x > -4800) return 0;
+  if (abs(z - HAVEN.z) > 200 || x < MX - 5140 || x > MX - 4800) return 0;
+  x -= MX;
+  z -= MZ;
   return smooth(-5122, -5078, x) * smooth(2788, 2816, z) * smooth(3074, 3036, z);
 }
 
@@ -92,17 +125,19 @@ function stack(i, j) {
 // The ground where the sea has been at work. N: how high the land would be if there were no sea. Fills in and returns `at`:
 // h, rock and sand as map.js has them; wood: how much of the wood is left; cliff: 0 on a beach, 1 under a cliff; c: how far inland.
 export const at = { h: 0, rock: 0, sand: 0, wood: 1, cliff: 0, c: 900 };
-export const touched = x => x < LAST;
+let river = null; // of the island: it has to get out through the dunes
+export const touched = (x, z) => (G ? G.inland(x, z) < 560 : x < LAST);
 export function carve(x, z, N) {
   const c = (at.c = shore(x, z));
   if (c >= 430) return null;
+  if (G) river = G.stream(x, z);
   const dz = z - HAVEN.z,
     home = bump(dz, 125, 260) * smooth(-330, -200, c),
     head = exp(-(((abs(dz) - 345) / 95) ** 2)) * smooth(330, 60, c);
   N += 24 * head;
   N = lerp(MEAN + 3.2 + noise(x / 90, z / 90, 2925), N, smooth(-1, 7, N - MEAN));
   const u = N - MEAN,
-    k = (at.cliff = smooth(30, 47, u + 9 * noise(z / 330, 9, 2905) + 14 * head) * (1 - home));
+    k = (at.cliff = smooth(30, 47, u + 9 * noise(z / 330, 9 + (A * x) / 330, 2905) + 14 * head) * (1 - home));
   let low = 0,
     rockL = 0,
     sandL = 1,
@@ -113,25 +148,30 @@ export function carve(x, z, N) {
       const d = -c;
       low = d < 110 ? -0.036 * d : -3.96 - 0.022 * (d - 110);
       low = max(low, -32 + 5 * noise(x / 420, z / 420, 2906));
-      low += (1 - home) * (0.7 + 0.5 * noise(z / 130, 5, 2907)) * exp(-(((d - 84 - 14 * noise(z / 170, 6, 2907)) / 21) ** 2)); // prettier-ignore
+      low += (1 - home) * (0.7 + 0.5 * noise(z / 130, 5 + A * x / 130, 2907)) * exp(-(((d - 84 - 14 * noise(z / 170, 6 + A * x / 170, 2907)) / 21) ** 2)); // prettier-ignore
     } else low = 0.042 * min(c, 62) + 0.012 * max(0, c - 62);
     if (c > -70 && c < 60) {
       // cusps where the last tides ran out, and runnels with water left in them
-      low += 0.16 * noise(z / 13, c / 40, 2908) * smooth(60, 25, abs(c - 12));
-      low -= 0.42 * smooth(0.25, 0.7, noise(z / 70, c / 13, 2909)) * smooth(-60, -30, c) * smooth(22, -6, c) * (1 - home); // prettier-ignore
+      low += 0.16 * noise(z / 13, c / 40 + (A * x) / 13, 2908) * smooth(60, 25, abs(c - 12));
+      low -= 0.42 * smooth(0.25, 0.7, noise(z / 70, c / 13 + A * x / 70, 2909)) * smooth(-60, -30, c) * smooth(22, -6, c) * (1 - home); // prettier-ignore
     }
     if (c > 60) {
-      const ridge = exp(-(((c - 98 - 9 * noise(z / 60, 7, 2915)) / 17) ** 2)),
-        gap = smooth(-0.55, -0.2, noise(z / 47, 8, 2916)),
+      const ridge = exp(-(((c - 98 - 9 * noise(z / 60, 7 + (A * x) / 60, 2915)) / 17) ** 2)),
+        gap = smooth(-0.55, -0.2, noise(z / 47, 8 + (A * x) / 47, 2916)),
         back = smooth(95, 130, c) * smooth(255, 170, c) * (0.5 + 0.5 * noise(x / 33, z / 41, 2917)) ** 1.6;
-      low += (1 - home) * ((3.6 + 1.8 * noise(z / 90, 4, 2918)) * ridge * gap + 8 * back);
+      low += (1 - home) * ((3.6 + 1.8 * noise(z / 90, 4 + (A * x) / 90, 2918)) * ridge * gap + 8 * back);
       const land = home > 0 ? lerp(N, min(N, MEAN + 2.9 + 0.066 * max(0, c - 18)), home) : N;
       low = lerp(MEAN + low, land, home > 0 ? lerp(smooth(125, 420, c), smooth(45, 100, c), home) : smooth(125, 420, c)) - MEAN; // prettier-ignore
     }
-    rockL = c > 20 ? 0.21 * smooth(0.15, 0.4, noise(z / 60, c / 22, 2919)) * smooth(36, 48, c) * smooth(78, 62, c) : 0; // prettier-ignore
+    rockL = c > 20 ? 0.21 * smooth(0.15, 0.4, noise(z / 60, c / 22 + A * x / 60, 2919)) * smooth(36, 48, c) * smooth(78, 62, c) : 0; // prettier-ignore
     sandL = 1 - smooth(118 - 30 * home, 235 - 130 * home, c + 26 * noise(x / 19, z / 19, 2920));
     // where the dunes are higher grass holds them
-    sandL *= 1 - 0.8 * (1 - home) * smooth(88, 104, c) * smooth(-0.15, 0.35, noise(x / 17, z / 17, 2932) + 0.25 * smooth(3, 8, low));
+    sandL *=
+      1 -
+      0.8 *
+        (1 - home) *
+        smooth(88, 104, c) *
+        smooth(-0.15, 0.35, noise(x / 17, z / 17, 2932) + 0.25 * smooth(3, 8, low));
     woodL = smooth(200, 420, c) * (1 - home) + home * smooth(170, 300, c);
   }
   let high = 0,
@@ -174,6 +214,14 @@ export function carve(x, z, N) {
   at.sand = lerp(sandL, sandH, k);
   at.wood = lerp(woodL, woodH, k);
   if (home > 0) ({ h, rock } = harbour(x, z, h, rock));
+  if (river && c > -60) {
+    const { d, w } = river,
+      y = max(river.level - MEAN, -0.6),
+      k = smooth(w + 26, w + 2, d) * smooth(-60, 0, c);
+    if (k > 0) h = lerp(h, min(h, y + 0.5), k);
+    if (d < w + 2)
+      h = lerp(h, min(h, y - 0.35 - 0.3 * w ** 0.6), smooth(w + 1.5, w * 0.4, d) * smooth(-60, 0, c));
+  }
   at.h = MEAN + h;
   at.rock = rock;
   return at;
@@ -216,7 +264,8 @@ export function level(date) {
   return MEAN + springs * cos(2 * PI * TURNS * date + 0.8);
 }
 // Which way it is going: above 0 it comes in. 1 is as fast as it ever does.
-export const running = date => ((level(date + 0.004) - level(date - 0.004)) / 0.008 / (2 * PI * TURNS * 1.9)) || 0;
+export const running = date =>
+  (level(date + 0.004) - level(date - 0.004)) / 0.008 / (2 * PI * TURNS * 1.9) || 0;
 // The next high or low water after a time: { date, high, y }.
 export function turn(date, high = true) {
   const f = TURNS * date + 0.8 / (2 * PI),
@@ -232,6 +281,8 @@ export function mark(date, back) {
 export const sea = { y: MEAN, level, near: null, hues: 0 };
 // Whether a place is the sea's, and not a hollow behind the dunes.
 export const reaches = (x, z) => x < LAST && shore(x, z) < 66;
+// How far the nearest water of the sea is at least.
+export const offshore = (x, z) => (G ? G.offshore(x, z) : x - LAST - 60);
 
 // Places at the water's edge, the same ones always: 'ledge', a flat rock just above high water; 'bank', sand that is dry for only a few hours.
 // h(x, z): the ground. Gives { id, x, y, z, yaw, r }, nearest first; yaw looks out to sea.

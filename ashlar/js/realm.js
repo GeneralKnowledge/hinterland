@@ -18,7 +18,7 @@ const cache = new Map(),
 const [OX, OZ] = origin('ashlar'),
   I0 = OX / SIZE,
   J0 = OZ / SIZE; // whole squares
-export const raw = (x, z) => bare(x - OX, z - OZ, 0, 0.35, 0.42); // lower and gentler dunes than Erg's: people have to live here
+export const raw = (x, z) => (map.ground ? map.ground.dry(x, z) : bare(x - OX, z - OZ, 0, 0.35, 0.42)); // lower and gentler dunes than Erg's: people have to live here
 
 // ------------------------------------------------------------------ names
 const ON = ['b', 'd', 'g', 'h', 'k', 'm', 'n', 'r', 's', 't', 'v', 'z', 'sh', 'th', 'kh', 'dr', 'br', 'st'],

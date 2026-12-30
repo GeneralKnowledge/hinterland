@@ -1,8 +1,9 @@
 // The people of the towns in the valley, the desert and the forest (base/world.js), as the rest of Hinterland knows them: the same somebodies as in the two villages, on the
 // farms and in the cities. Each has a name in the one book of what happened to whom (base/memory.js), can be asked for something or go missing (base/residents.js), is
 // remembered by their own when they die, and is the same person when they come to live somewhere else. Nothing is kept here.
-//   g.countryfolk.joins(world, land)   a world has been made or read back: 'vale', or 'sand:0,1' as the roads call that square
+//   g.countryfolk.joins(world, land)   a world has been made or read back: 'vale', or 'sand:' + HOME.realm as the roads call that square
 //   mind(world, p)                     under which name somebody is in the book
+import { HOME } from './land.js';
 import { hash } from 'base/random.js';
 import { Minds } from './minds.js';
 
@@ -55,7 +56,13 @@ export class Countryfolk {
         if (!m) return null;
         const [q] = m.folk;
         this.trade.purses.put(this.node(world, place), m.coin);
-        return { name: q.name, age: q.age, kind: q.kind, bold: q.bold, settles: p => this.trade.residents.settles(q, `${land}#${p.id}`) };
+        return {
+          name: q.name,
+          age: q.age,
+          kind: q.kind,
+          bold: q.bold,
+          settles: p => this.trade.residents.settles(q, `${land}#${p.id}`),
+        };
       },
     };
   }
@@ -118,7 +125,11 @@ export class Countryfolk {
       },
       free: id => {
         const { world, p } = this.#find(id) ?? {};
-        return !!p && p.job !== 'leader' && !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12);
+        return (
+          !!p &&
+          p.job !== 'leader' &&
+          !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12)
+        );
       },
       goes: (id, why, how) => {
         const { world, p } = this.#find(id) ?? {};

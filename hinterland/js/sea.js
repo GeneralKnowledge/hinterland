@@ -5,7 +5,8 @@ import { smooth } from 'base/random.js';
 import { Harbour } from './harbour/place.js';
 import { Gulls } from './harbour/gulls.js';
 import { Wrack } from './harbour/wrack.js';
-import { drift, shelter, shore, level, mark, sea, MEAN, LAST } from './coast.js';
+import { isle } from './isle/kept.js';
+import { drift, shelter, shore, level, mark, sea, MEAN, LAST, offshore } from './coast.js';
 
 // What the ground shader asks for (shade.js).
 export const uniforms = { uShore: { value: new Vector4(-1e4, -1e4, -1e4, MEAN) }, uShoreX: { value: LAST } };
@@ -13,7 +14,11 @@ export const uniforms = { uShore: { value: new Vector4(-1e4, -1e4, -1e4, MEAN) }
 export class Sea {
   constructor(g) {
     this.g = g;
-    this.ocean = new Ocean(g.stage, { drift, shelter, east: LAST + 60 });
+    this.ocean = new Ocean(g.stage, {
+      drift,
+      shelter,
+      ...(isle.of ? { coast: offshore } : { east: LAST + 60 }),
+    });
     this.ocean.mean = MEAN;
     this.swell = null;
     this.seen = 0;
@@ -25,7 +30,9 @@ export class Sea {
   #blows() {
     const { skies, air } = this.g,
       { storm = 0, rain = 0 } = skies.now ?? {};
-    return 0.55 + 0.45 * Math.sin(this.g.date() * 1.3) ** 2 + 0.5 * rain + 0.4 * (air.gust ?? 0) + 1.7 * storm;
+    return (
+      0.55 + 0.45 * Math.sin(this.g.date() * 1.3) ** 2 + 0.5 * rain + 0.4 * (air.gust ?? 0) + 1.7 * storm
+    );
   }
   update(dt, { rate = 1 } = {}) {
     const { g, ocean } = this,
@@ -37,7 +44,7 @@ export class Sea {
     ocean.level = sea.y;
     ocean.swell = this.swell;
     ocean.update(dt);
-    const near = g.eye.x < LAST + 5000 || g.flight.on;
+    const near = offshore(g.eye.x, g.eye.z) < 4940 || g.flight.on;
     ocean.mesh.visible = near && !g.inside();
     this.harbour.update(dt, near && !g.inside());
     this.gulls.update(dt * Math.min(rate, 4), { ...g.st, v: Math.hypot(g.body.vx ?? 0, g.body.vz ?? 0) });
@@ -54,7 +61,10 @@ export class Sea {
     const at = n ** 1.6 * (1 - 0.6 * shelter(eye.x, eye.z)) * k,
       wave = this.ocean.crash(eye.z),
       big = 0.35 + 0.45 * this.swell;
-    return { roar: at * big * (0.3 + 0.7 * wave), foam: at * n * (0.25 + 0.75 * this.ocean.crash(eye.z + 40)) * Math.min(1.4, big + 0.3) };
+    return {
+      roar: at * big * (0.3 + 0.7 * wave),
+      foam: at * n * (0.25 + 0.75 * this.ocean.crash(eye.z + 40)) * Math.min(1.4, big + 0.3),
+    };
   }
   // How near the shore the ear is: 0 far inland, 1 at the water.
   near(x, z) {

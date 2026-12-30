@@ -1,6 +1,7 @@
 // The ground of the whole map: the four games' own grounds, run into each other at the borders, with the lake and the roads between them.
 import './lands.js';
 import { where } from 'base/where.js';
+import { isle } from './isle/kept.js';
 import { noise, smooth, lerp } from 'base/random.js';
 import { Lanes, far } from 'base/lanes.js';
 import { Treads } from 'base/treads.js';
@@ -23,14 +24,14 @@ import { out as dune } from 'base/dunes.js';
 import { spots } from 'valley/js/folk.js';
 import { Gathered, crowds } from 'base/gathered.js';
 import { found as city } from './cities.js';
-import { shares, reach, bend, LAKE, RING, CITIES, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
+import { shares, reach, bend, LAKE, RING, CITIES, ERG, ASHLAR, VERDURE, WEALD, HOME } from './lands.js';
 import { lived, pond, L as lone, ask } from './lone.js';
 import { stood, G as stead, sites } from './steading.js';
 import { lodged } from './crossings.js';
 import { dammed, held } from './beavers/pond.js';
 import { sunk, pool, G as spring } from './oasis.js';
 import { cut, cutting } from './caves/where.js';
-import { carve, touched, reaches, sea, edges } from './coast.js';
+import { carve, touched, reaches, sea, edges, HAVEN } from './coast.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
@@ -56,6 +57,13 @@ function valley(x, z) {
   }
   o.hue *= smooth(r + 10, r + 70, e);
   return (o.h = h);
+}
+// On the island (js/isle/) the forest thins out towards the heights, and rock comes through.
+const I = isle.ground;
+function dress(o, x, z) {
+  const { trees, bare } = I.dress(x, z);
+  o.hue *= trees;
+  if (o.rock > -0.05) o.rock = Math.max(o.rock, bare > 0.12 ? bare : 0);
 }
 const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0, vale: 0 };
 // The land without the roads that join one part to another.
@@ -83,6 +91,7 @@ function land(x, z, T) {
   }
   if (w[WEALD] > 0) {
     h += w[WEALD] * weald.own(x, z);
+    if (I) dress(weald.out, x, z);
     rock += w[WEALD] * weald.out.rock;
     wood += w[WEALD] * weald.out.hue;
   }
@@ -92,7 +101,7 @@ function land(x, z, T) {
   S.wood = s < 1 ? wood / (1 - s) : 0;
   S.red = s > 0 ? red / s : 0;
   S.sand = s;
-  if (touched(x)) coastal(x, z);
+  if (touched(x, z)) coastal(x, z);
   return S;
 }
 // Where the sea has been at work (coast.js).
@@ -135,6 +144,7 @@ function found(x, z) {
     h += w[WEALD] * hills(x, z);
     c += w[WEALD] * rough(x, z, true);
   }
+  if (I && (touched(x, z) ? reaches(x, z) : I.lake(x, z) > h - 1)) c += 25;
   W.hard = c;
   return h;
 }
@@ -142,8 +152,11 @@ function found(x, z) {
 // then one to every place that is not already on the way to a nearer one.
 const SITES = new Map(
     CITIES.map(C => {
-      const { places } = C === CITIES[0] ? realm(0, 1) : shire(-1, 1),
-        to = C === CITIES[0] ? sandZ(0, 1) : { x: woodZ(-1, 1).x + 330, z: woodZ(-1, 1).z - 60 },
+      const { places } = C === CITIES[0] ? realm(...HOME.realm) : shire(...HOME.shire),
+        to =
+          C === CITIES[0]
+            ? sandZ(...HOME.realm)
+            : { x: woodZ(...HOME.shire).x + 330, z: woodZ(...HOME.shire).z - 60 },
         turn = o => Math.atan2(o.z - C.z, o.x - C.x),
         roads = [turn(to)];
       for (const p of places
@@ -197,8 +210,8 @@ function inward(o, land, g) {
 const g = o => [o.x, o.z],
   E = (z, d) => [verdure.river(z) + verdure.half(z) + d, z],
   fork = [LAKE.x + 262, LAKE.z - 40],
-  toSand = g(sandZ(0, 1)),
-  toWood = g(woodZ(-1, 1));
+  toSand = g(sandZ(...HOME.realm)),
+  toWood = g(woodZ(...HOME.shire));
 // The King's Road joins the two cities, and from their other gates there are roads to whoever lives nearest on that side.
 const [SAND, WOOD] = CITIES;
 function cityRoads(C, { places, set }) {
@@ -237,45 +250,77 @@ function cityRoads(C, { places, set }) {
   }
   return l;
 }
+// On the island the two cities lie some thirty kilometres apart, and people have worn the way between them already. What the valley, the harbour and the
+// towns by the cities need is joined to it where it passes nearest.
+function islands() {
+  const at = c => gateway(c, 0, 30),
+    laid = (use, way, king) => ({
+      a: { x: way[0][0], z: way[0][1] },
+      b: { x: way.at(-1)[0], z: way.at(-1)[1] },
+      way,
+      use,
+      king,
+    }),
+    great = laid(0.85, [gateway(SAND, 0), ...I.path(at(SAND), at(WOOD)), gateway(WOOD, 0)], true),
+    all = [great],
+    join = (use, from, head = []) => {
+      let b = null,
+        e = 1e9;
+      for (const l of all)
+        for (const q of l.way)
+          if (Math.hypot(q[0] - from[0], q[1] - from[1]) < e)
+            ((e = Math.hypot(q[0] - from[0], q[1] - from[1])), (b = q));
+      if (e > 60) all.push(laid(use, [...head, ...I.path(from, b)]));
+    };
+  join(0.8, [HAVEN.x + 150, HAVEN.z]);
+  join(0.6, fork);
+  join(0.7, toSand, inward(realm(...HOME.realm), ASHLAR, sandZ(...HOME.realm)).reverse());
+  join(0.7, toWood, inward(shire(...HOME.shire), WEALD, woodZ(...HOME.shire)).reverse());
+  return all;
+}
 export const FORK = fork,
   home = {
     lines: [
       line(0.9, {}, spots.mouth, E(1200, 62), E(1500, 66), E(1800, 74), [LAKE.x + 215, LAKE.z - 190], fork),
-      line(
-        0.85,
-        { tail: inward(realm(0, 1), ASHLAR, sandZ(0, 1)) },
-        fork,
-        [LAKE.x + 300, LAKE.z + 170, true],
-        [LAKE.x + 420, LAKE.z + 460],
-        [toSand[0] - 260, toSand[1] - 330],
-        toSand,
-      ),
-      line(
-        0.75,
-        { tail: inward(shire(-1, 1), WEALD, woodZ(-1, 1)) },
-        [LAKE.x + 300, LAKE.z + 170],
-        [LAKE.x + 90, LAKE.z + 262],
-        [LAKE.x - 190, LAKE.z + 300],
-        [toWood[0] + 330, toWood[1] - 60, true],
-        toWood,
-      ),
-      line(
-        0.85,
-        { free: 0.2, tail: [gateway(SAND, 0)] },
-        toSand,
-        [lerp(toSand[0], SAND.x, 0.5), 3420],
-        gateway(SAND, 0, 30),
-      ),
-      line(
-        0.85,
-        { free: 0.2, tail: [gateway(WOOD, 0)] },
-        [toWood[0] + 330, toWood[1] - 60],
-        [lerp(toWood[0] + 330, WOOD.x + 330, 0.5), WOOD.z - 50],
-        gateway(WOOD, 0, 30),
-      ),
-      ...cityRoads(SAND, realm(0, 1)),
-      ...cityRoads(WOOD, shire(-1, 1)),
-      line(0.4, {}, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
+      ...(I
+        ? islands()
+        : [
+            line(
+              0.85,
+              { tail: inward(realm(...HOME.realm), ASHLAR, sandZ(...HOME.realm)) },
+              fork,
+              [LAKE.x + 300, LAKE.z + 170, true],
+              [LAKE.x + 420, LAKE.z + 460],
+              [toSand[0] - 260, toSand[1] - 330],
+              toSand,
+            ),
+            line(
+              0.75,
+              { tail: inward(shire(...HOME.shire), WEALD, woodZ(...HOME.shire)) },
+              [LAKE.x + 300, LAKE.z + 170],
+              [LAKE.x + 90, LAKE.z + 262],
+              [LAKE.x - 190, LAKE.z + 300],
+              [toWood[0] + 330, toWood[1] - 60, true],
+              toWood,
+            ),
+            line(
+              0.85,
+              { free: 0.2, tail: [gateway(SAND, 0)] },
+              toSand,
+              [lerp(toSand[0], SAND.x, 0.5), 3420],
+              gateway(SAND, 0, 30),
+            ),
+            line(
+              0.85,
+              { free: 0.2, tail: [gateway(WOOD, 0)] },
+              [toWood[0] + 330, toWood[1] - 60],
+              [lerp(toWood[0] + 330, WOOD.x + 330, 0.5), WOOD.z - 50],
+              gateway(WOOD, 0, 30),
+            ),
+          ]),
+      ...cityRoads(SAND, realm(...HOME.realm)),
+      ...cityRoads(WOOD, shire(...HOME.shire)),
+      ...(I ? [] : [line(0.4, {}, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480])]),
     ],
   };
 // Whether one of these roads comes within r: a marsh keeps clear of them.
@@ -343,9 +388,31 @@ export function across(i, j) {
   joined.set(key, o);
   return o;
 }
+// A road across half the island is asked for in pieces, or every place would have to look at all of it.
+const parts = I
+    ? home.lines.flatMap(l => {
+        const o = [];
+        for (let i = 0; i < l.way.length - 1; i += 24) {
+          const way = l.way.slice(i, i + 25),
+            [u, v] = [way.map(q => q[0]), way.map(q => q[1])];
+          o.push({
+            lines: [{ a: { x: u[0], z: v[0] }, b: { x: u.at(-1), z: v.at(-1) }, way, use: l.use }],
+            box: [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)],
+          });
+        }
+        return o;
+      })
+    : [],
+  crossed = new Set();
+const CELL = 128;
+for (const p of parts)
+  for (const [x, z] of p.lines[0].way)
+    for (let a = -1; a < 2; a++)
+      for (let b = -1; b < 2; b++) crossed.add((Math.floor(x / CELL) + a) * 65536 + Math.floor(z / CELL) + b);
 const links = new Lanes({
   raw: (x, z) => land(x, z, 0).h,
   near(x, z, r) {
+    if (I) return parts.filter(({ box: b }) => x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r);
     const l = x > -3000 && x < 5600 && z > 700 && z < 6700 ? [home] : [];
     if (border(x, z, r + 2300))
       for (let i = Math.floor((x - r - 2300) / REALM); i <= Math.floor((x + r + 2300) / REALM); i++)
@@ -359,7 +426,9 @@ const border = (x, z, r) => {
     r *= 1.9;
     return Math.abs(U - 12800 * Math.round(U / 12800)) < r || Math.abs(V - 12800 * Math.round(V / 12800)) < r;
   }, // bent as much as this, a border may be nearer than it counts
-  linked = (x, z) => border(x, z, 1300) || (x > -2700 && x < 5300 && z > 900 && z < 6500); // where any can be
+  linked = I
+    ? (x, z) => crossed.has(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL))
+    : (x, z) => border(x, z, 1300) || (x > -2700 && x < 5300 && z > 900 && z < 6500); // where any can be
 export const linkWays = (x, z, r) => (linked(x, z) ? links.ways(x, z, r) : []);
 export const linkRoad = (x, z) => (linked(x, z) ? links.road(x, z) : 99);
 const L = { k: 0, worn: 0, off: 99 };
@@ -546,7 +615,8 @@ where.over = (game, x, z, h, T) => {
     g = game === 'erg' ? ERG : game === 'ashlar' ? ASHLAR : game === 'verdure' ? VERDURE : WEALD,
     near = g === VERDURE && z > LAKE.z - 700;
   const o = g < 2 ? erg.out : g === VERDURE ? verdure.out : weald.out;
-  if (touched(x) && carve(x, z, h)) return (o.h = beside(o, x, z, T));
+  if (I && g === WEALD) dress(o, x, z);
+  if (touched(x, z) && carve(x, z, h)) return (o.h = beside(o, x, z, T));
   if (w[g] >= 1 && !near && !linked(x, z)) return home1(o, x, z, h, g);
   const { rock, hue } = o;
   let y = h;
@@ -625,6 +695,14 @@ export function water(x, z) {
       if (y !== null) return c.y + y;
     }
   const w = shares(x, z);
+  if (I && w[VERDURE] <= 0.5) {
+    const y = I.lake(x, z);
+    if (y > -1e8 && I.raw(x, z) < y + 1) return y;
+    if (w[WEALD] <= 0.99) {
+      const b = I.stream(x, z);
+      if (b && b.d < b.w + 1) return b.level;
+    }
+  }
   if (w[VERDURE] > 0.5) {
     const d = Math.hypot(x - LAKE.x, z - LAKE.z);
     if (d < LAKE.r + 45) return LAKE.y;

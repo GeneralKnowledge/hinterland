@@ -9,10 +9,10 @@ import { TOUCH } from 'base/stage.js';
 import { some } from 'base/needs.js';
 import { YEAR } from 'base/world.js';
 import { Beecare } from './beekeeping.js';
-import { shares, ERG, ASHLAR } from './land.js';
+import { shares, ERG, ASHLAR, ASHCOTE } from './land.js';
 import { sample, water } from './map.js';
 
-const ASHCOTE = 'wood:-1,1:3', // the village that sells to Birchholt always has some
+const VILLAGE = 'wood:' + ASHCOTE, // the village that sells to Birchholt always has some
   CELL = 200, // one piece of forest in three this wide has a nest: far more than in life, or nobody would ever find one
   HIGH = 1.55,
   up = s => s[0].toUpperCase() + s.slice(1);

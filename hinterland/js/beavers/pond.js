@@ -1,6 +1,7 @@
 // The beavers' pond in the wood west of the lake: where the dam stands, how high it is by now, how far the water has come up behind it.
 // The valley is as it always was. A dam of sticks lies across it where it is narrowest, and the water does the rest: a place is under water as soon
 // as the water can get there without going over anything higher. No drawing in it; works.js draws, family.js says what they do all day.
+import { isle } from '../isle/kept.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
 import { ask } from '../lone.js';
 
@@ -54,7 +55,7 @@ const cell = (x, z) => {
   return i < 1 || j < 1 || i > N - 2 || j > N - 2 ? -1 : j * N + i;
 };
 function find() {
-  if (sill || busy || !ask.ground) return !!sill;
+  if (sill || busy || !ask.ground || isle.of) return !!sill; // on the island there are none yet
   busy = true;
   const l = new Float64Array(N * N).fill(1e9),
     b = new Float64Array(N * N).fill(1e9),

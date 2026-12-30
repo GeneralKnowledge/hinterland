@@ -2,6 +2,7 @@
 // the people themselves, what they say, a stall outside every town, whatever lies about because of it, and what one can do.
 //
 // An errand kind like the others (errands.js), but of many at once: st.task keeps { stalls: { node: seat } }, all the rest is in the asks.
+import { ASHCOTE, BIRCHHOLT } from './land.js';
 import { bearing } from 'base/world.js';
 import { GEAR } from 'base/crowd.js';
 import { SWORD } from 'base/arms.js';
@@ -17,7 +18,7 @@ import * as load from './life/goods.js'; // grain and wood cost the same here as
 
 const FAR = 520, // from here on somebody has a place to stand
   SEEN = 170,
-  LOCKED = ['wood:-1,1:2', 'wood:-1,1:3'],
+  LOCKED = ['wood:' + BIRCHHOLT, 'wood:' + ASHCOTE],
   FIRST = 510000, // ids of these people
   dark = day => day % 1 > 0.72,
   cap = s => s[0].toUpperCase() + s.slice(1),

@@ -2,6 +2,7 @@
 // morning and come home in the afternoon to mend their nets. Hunters go off into the woods by a different way every morning, and are back
 // before dark to chop wood. Nobody has to be watching: where each of them is follows from the hour alone.
 // outskirts.js has their houses and boats; here is only who lives in them.
+import { ASHCOTE, BIRCHHOLT } from './land.js';
 import { stage, WALK } from 'base/daily.js';
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
@@ -58,7 +59,7 @@ const NAMES = [
 ];
 const TAG = 922,
   EMPTY = 45,
-  OWN = ['-1,1:2', '-1,1:3'],
+  OWN = [BIRCHHOLT, ASHCOTE],
   JOBS = {
     fish: ['fisher', 'mate'],
     coal: ['burner', 'sawyer'],

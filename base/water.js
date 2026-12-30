@@ -128,6 +128,35 @@ export class Water {
     }
     return this.#mesh(P, F, R, strip(rows.length, cols), at, this.mat, 7);
   }
+  // Still water made of squares: the middles of them, how wide each is, and { x, y, z } for the middle of all.
+  still(squares, size, { x, y, z }) {
+    const P = [],
+      F = [],
+      R = [],
+      I = [],
+      known = new Map(),
+      corner = (a, b) => {
+        const k = `${Math.round(a)},${Math.round(b)}`;
+        if (!known.has(k)) {
+          known.set(k, P.length / 3);
+          P.push(a - x, 0, b - z);
+          F.push(1, 0, 0.12, 0);
+          R.push(a - x, b - z);
+        }
+        return known.get(k);
+      },
+      h = size / 2;
+    for (const [a, b] of squares) {
+      const [p, q, r, s] = [
+        corner(a - h, b - h),
+        corner(a + h, b - h),
+        corner(a - h, b + h),
+        corner(a + h, b + h),
+      ];
+      I.push(p, r, q, q, r, s);
+    }
+    return this.#mesh(P, F, R, I, { x, y, z }, this.mat, 7);
+  }
   // r: how far out it goes, or a function that says so for each direction, for a lake of any shape
   disc(x, y, z, r, white = () => 0, n = 12) {
     const P = [],
@@ -207,7 +236,12 @@ export class Puffs {
     g.instanceCount = 0;
     this.mesh = new THREE.Mesh(
       g,
-      stage.mat(G.puffV, G.puffF, { uFrom: this.from, uSoot: { value: soot } }, { transparent: true, depthWrite: false }),
+      stage.mat(
+        G.puffV,
+        G.puffF,
+        { uFrom: this.from, uSoot: { value: soot } },
+        { transparent: true, depthWrite: false },
+      ),
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;

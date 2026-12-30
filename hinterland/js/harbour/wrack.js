@@ -25,7 +25,10 @@ const weed = seed => b => {
         x = 1.5 * r * cos(a),
         z = 0.6 * r * sin(a),
         y = 0.02 + 0.1 * (1 - r) + 0.03 * h(i, 9);
-      stick(b, [x, y, z], [x + l * cos(t), 0.015, z + l * sin(t)], 0.02 + 0.03 * h(i, seed + 4), { ...rag([10, 8, 10, 13, 8, 0][i % 6]), thin: 1 });
+      stick(b, [x, y, z], [x + l * cos(t), 0.015, z + l * sin(t)], 0.02 + 0.03 * h(i, seed + 4), {
+        ...rag([10, 8, 10, 13, 8, 0][i % 6]),
+        thin: 1,
+      });
     }
   },
   shells = seed => b => {
@@ -118,7 +121,7 @@ export class Wrack {
           const z = (j + h(n, j)) * CELL,
             high = y - 0.02 - 0.13 * h(j + 7, n);
           if (sea.y > high + 0.1) continue; // it is being brought just now
-          const x = strand(z, high);
+          const x = strand(z, high, eye.x);
           if (x === null || hypot(x - eye.x, z - eye.z) > REACH) continue;
           const kind = ODDS[floor(h(j + 3, n + 5) * ODDS.length)],
             o = this.spare[kind].pop() ?? this.#mesh(kind);

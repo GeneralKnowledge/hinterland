@@ -4,13 +4,16 @@
 
 import { hash, smooth, lerp } from 'base/random.js';
 import { bare as dunes, out, WIND } from 'base/dunes.js';
-import { origin, fits, laid } from 'base/where.js';
+import { origin, fits, laid, where } from 'base/where.js';
 export { out, WIND };
 export const HOME = origin('erg'); // where the temple stands
 const [OX, OZ] = HOME;
 
 // The ground before anything was built on it: gentle near the temple.
-const bare = (x, z, T) => dunes(x - OX, z - OZ, T, 1 - smooth(900, 2200, Math.hypot(x - OX, z - OZ)));
+const bare = (x, z, T) =>
+  where.ground
+    ? where.ground.dry(x, z)
+    : dunes(x - OX, z - OZ, T, 1 - smooth(900, 2200, Math.hypot(x - OX, z - OZ)));
 
 function ground0(x, z, r) {
   let s = 0;

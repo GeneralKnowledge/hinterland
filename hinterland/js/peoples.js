@@ -43,6 +43,7 @@ import {
   SHIRE,
   LAKE,
   cityAt,
+  HOME,
 } from './land.js';
 import { Towns, town } from 'ashlar/js/towns.js';
 import { Things as Relics } from 'ashlar/js/things.js';
@@ -120,7 +121,8 @@ export class Sands extends Part {
       ledger: () => g.ledger,
       name: 'a',
       book: id => g.roads?.trade?.book('sand:' + id),
-      onWorld: (w, key) => key === '0,1' && g.countryfolk.joins(w, 'sand:0,1', this.people),
+      onWorld: (w, key) =>
+        key === String(HOME.realm) && g.countryfolk.joins(w, 'sand:' + HOME.realm, this.people),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -551,11 +553,12 @@ export class Forest extends Part {
       history: HISTORY,
       keep: 5,
       saved: 2,
-      always: ['-1,1'], // the towns on the roads: living.js
+      always: [String(HOME.shire)], // the towns on the roads: living.js
       ledger: () => g.ledger,
       name: 'w',
       book: id => g.roads?.trade?.book('wood:' + id),
-      onWorld: (w, key) => key === '-1,1' && keeps(w) && g.countryfolk.joins(w, 'wood:-1,1', this.people),
+      onWorld: (w, key) =>
+        key === String(HOME.shire) && keeps(w) && g.countryfolk.joins(w, 'wood:' + HOME.shire, this.people),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {
@@ -615,7 +618,7 @@ export class Forest extends Part {
   }
   get ready() {
     const { live } = this.realms;
-    if (live.has('-1,1') && !this.village.ready) return false;
+    if (live.has(String(HOME.shire)) && !this.village.ready) return false;
     return (
       !shiresNear(this.eye.x, this.eye.z, 1000).length ||
       (live.size > 0 && [...live.values()].every(e => e.ready))

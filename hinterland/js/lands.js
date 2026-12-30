@@ -3,6 +3,7 @@
 // the map goes on for ever in lands of about 12.8 km, each one of the three that have no end; but not westwards, where the sea is (coast.js).
 // This file comes before any of the four is loaded, because it tells them where they are.
 import { where } from 'base/where.js';
+import { isle } from './isle/kept.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
 import { shore, HAVEN, MEAN } from './coast.js';
 
@@ -11,15 +12,22 @@ export const ERG = 0,
   VERDURE = 2,
   WEALD = 3,
   NAMES = ['erg', 'ashlar', 'verdure', 'weald'];
-export const AT = { erg: [8960, -1536], ashlar: [0, 3200], weald: [-2560, 2560] };
+// The island (js/isle/), if this page has opened it: then the land is its own, and the famous places stand where it has room for them.
+const I = isle.famous ?? null;
+export const AT = I?.at ?? { erg: [8960, -1536], ashlar: [0, 3200], weald: [-2560, 2560] };
+// The squares the towns of the two cities' roads lie in, and the two villages whose people live in lives/.
+export const HOME = I?.home ?? { shire: [-1, 1], realm: [0, 1] },
+  BIRCHHOLT = `${HOME.shire}:2`,
+  ASHCOTE = `${HOME.shire}:3`;
 export const LAKE = { x: 92, z: 2150, r: 175 },
-  RING = { x: 920, z: 2180, flat: 36, wide: 95 }; // RING: where the storm circle stands, on ground made level for it
+  RING = { x: 920, z: 2180, flat: 36, wide: 95, ...I?.ring }; // RING: where the storm circle stands, on ground made level for it
 // Where the two great cities stand (city.js), a day's walk apart, one in the sand and one in the forest. y: the height their own ground is counted from; cities.js finds it.
 export const CITIES = [
     { id: 'meridian', x: 1600, y: null, z: 3900, wide: 470, pit: true },
     { id: 'hartholm', x: -1800, y: null, z: 2700, wide: 445, pit: true },
   ],
   cityAt = (x, z, r = 0) => CITIES.find(c => Math.hypot(x - c.x, z - c.z) < 240 + r);
+if (I) for (const c of CITIES) Object.assign(c, I.cities[c.id]);
 const LAND = 12800,
   HALF = 330,
   STRAY = 250; // how wide a land is, half the width of a border, and how far a border strays from its line
@@ -47,8 +55,30 @@ export function bend(x, z) {
   }
   return bent;
 }
+// How much of a place belongs to the old valley and its mountains.
+export function valeAt(x, z, wide = 0) {
+  if (!(Math.abs(x) < 4600 + wide && z < 3500 + wide && z > -7600 - wide)) return 0;
+  const X = x + STRAY * noise(x / 900, z / 900, 701) + 0.3 * STRAY * noise(x / 210, z / 210, 702),
+    Z = z + STRAY * noise(x / 900, z / 900, 703) + 0.3 * STRAY * noise(x / 210, z / 210, 704),
+    s = smooth(900, 1700, Z),
+    d = Math.abs(X - middle(z)) + 620 * noise(z / 2100, x > 0 ? 3 : 9, 705) * (1 - s);
+  return (
+    (1 - smooth(lerp(1900, 640, s) - wide * 0.3, lerp(3600, 1330, s) + wide, d)) *
+    (1 - smooth(2470 - wide * 0.3, 3090 + wide, Z)) *
+    smooth(-7200 - wide, -5400 + wide * 0.3, Z)
+  );
+}
 // How much of each land there is at a place, adding up to 1. wide: borders this much wider, for what reaches further than the ground does.
 function weigh(W, x, z, wide) {
+  if (I) {
+    isle.ground.kinds(W, x, z, wide);
+    const k = valeAt(x, z, wide);
+    if (k > 0) {
+      for (let q = 0; q < 4; q++) W[q] *= 1 - k;
+      W[VERDURE] += k;
+    }
+    return W;
+  }
   W[0] = W[1] = W[2] = W[3] = 0;
   const w = HALF + wide,
     R = w + STRAY * 1.3,
@@ -134,7 +164,7 @@ where.at = AT;
 where.more = {
   verdure: { end: LAKE.z - 120, open: [1250, 2050] },
   weald: {
-    cult: (i, j, k) => (i === 0 && j === 1) || k < 0.16,
+    cult: (i, j, k) => (i === HOME.shire[0] + 1 && j === HOME.shire[1]) || k < 0.16,
     // the harbour town, in the shire that reaches the sea to the west of Hartholm
     haven: (i, j) =>
       Math.floor(HAVEN.x / 2560) === i && Math.floor(HAVEN.z / 2560) === j
@@ -158,7 +188,8 @@ where.more = {
 where.wet = (x, z) => Math.max(0, shore(x, z) - (Math.abs(z - HAVEN.z) < 170 ? HAVEN.quay.wide + 12 : 90)); // cult: in which squares of the forest the people of the open hand have made one of the clearings
 where.fits = (game, x, z, r) => {
   const g = NAMES.indexOf(game),
-    ok = (a, b) => shares(a, b)[g] > 0.97 && shore(a, b) > 120;
+    ok = (a, b) =>
+      shares(a, b)[g] > 0.97 && shore(a, b) > 120 && !(I && g === WEALD && isle.ground.height(a, b) > 0.4);
   return ok(x, z) && (!r || (ok(x + r, z) && ok(x - r, z) && ok(x, z + r) && ok(x, z - r)));
 };
 where.taken = (x, z, r) =>

@@ -1,6 +1,7 @@
 // The brooks, laid a square at a time as one comes near: a line is walked along the bottom of each little valley and water put in it.
 import { Water } from 'base/water.js';
 import { smooth } from 'base/random.js';
+import { where } from 'base/where.js';
 import { bed, brook, mere, meresNear, fen, fensNear, tide } from './shire.js';
 
 const TILE = 160,
@@ -18,7 +19,25 @@ export class Brooks {
     this.meres = new Map();
   }
   // The meres, and the fens, are seen from further off than a brook is, so they come and go by themselves, each as wide as its own shore in every direction.
+  // A map with lakes of its own (where.ground): each in a few large pieces.
+  #lakes() {
+    const { eye } = this.stage;
+    for (const l of where.ground.lakes) {
+      const near = Math.hypot(l.x - eye.x, l.z - eye.z) < 4000 + 4 * Math.min(2000, Math.max(0, eye.y - l.y)),
+        e = this.meres.get(l.id);
+      if (near === !!e) continue;
+      if (e) {
+        this.stage.take(e);
+        e.object.geometry.dispose();
+        this.meres.delete(l.id);
+      } else {
+        this.meres.set(l.id, this.water.still(l.squares, 100, l));
+        return;
+      }
+    }
+  }
   #still() {
+    if (where.ground) return this.#lakes();
     const { eye } = this.stage,
       up = Math.min(1500, Math.max(0, eye.y - 100)),
       // a fen's water is laid anew when the time of year has moved it
@@ -60,6 +79,7 @@ export class Brooks {
   }
   // The lines where `bed` crosses nothing inside one square, each from high to low.
   #lines(X, Z) {
+    if (where.ground) return where.ground.lines(X, Z, TILE);
     const n = TILE / STEP,
       V = [],
       cut = new Map(),

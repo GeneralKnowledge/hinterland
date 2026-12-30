@@ -3,7 +3,7 @@
 import { Birds } from 'base/birds.js';
 import { cry } from 'base/calls.js';
 import { TOUCH } from 'base/stage.js';
-import { HAVEN, MEAN, shore, sea } from '../coast.js';
+import { HAVEN, MEAN, shore, sea, moved } from '../coast.js';
 import { sample, water } from '../map.js';
 
 const { hypot, sin, atan2, random, max, floor } = Math,
@@ -11,10 +11,12 @@ const { hypot, sin, atan2, random, max, floor } = Math,
   PARTIES = TOUCH ? [9, 7] : [16, 12, 10];
 
 // Where the ground is as high as y, on the beach at z: x, or null where there is no beach there.
-export function strand(z, y) {
-  let x = -5000;
-  for (let i = 0; i < 6; i++) x += (y - MEAN) / 0.042 - shore(x, z);
-  for (let i = 0; i < 5; i++) x += max(-12, Math.min(12, (y - sample(x, z)) / 0.05));
+// The coast may run any way there (coast.js, the island); it is looked for from x on, east or west.
+export function strand(z, y, x = moved([-5000, 0])[0]) {
+  const way = shore(x + 20, z) < shore(x - 20, z) ? -1 : 1;
+  if (Math.abs(shore(x + 20, z) - shore(x - 20, z)) < 16) return null;
+  for (let i = 0; i < 6; i++) x += way * ((y - MEAN) / 0.042 - shore(x, z));
+  for (let i = 0; i < 5; i++) x += way * max(-12, Math.min(12, (y - sample(x, z)) / 0.05));
   return Math.abs(sample(x, z) - y) < 0.12 ? x : null;
 }
 export class Gulls {
@@ -36,7 +38,13 @@ export class Gulls {
     const { eye } = this.g.stage,
       d = hypot(x - eye.x, y - eye.y, z - eye.z);
     if (d > 260 || this.g.inside()) return;
-    cry(this.g.sound, what, seed, 1 / (1 + (d / 45) ** 1.5), sin(atan2(x - eye.x, -(z - eye.z)) + eye.yaw) * 0.7);
+    cry(
+      this.g.sound,
+      what,
+      seed,
+      1 / (1 + (d / 45) ** 1.5),
+      sin(atan2(x - eye.x, -(z - eye.z)) + eye.yaw) * 0.7,
+    );
   }
   #spots(f, n) {
     if (!f.at) return null;
@@ -44,7 +52,7 @@ export class Gulls {
     const l = [];
     for (let k = 0; k < n * 3 && l.length < n; k++) {
       const z = f.home.z + (random() - 0.5) * 60,
-        x = strand(z, sea.y + 0.1 + 0.55 * random() ** 2);
+        x = strand(z, sea.y + 0.1 + 0.55 * random() ** 2, this.g.stage.eye.x);
       if (x !== null) l.push({ x, z, y: sample(x, z) + 0.02 });
     }
     return l.length ? l : null;
@@ -91,7 +99,7 @@ export class Gulls {
       }
       for (let k = 0; k < 6; k++) {
         const z = eye.z + (random() - 0.5) * 420,
-          x = strand(z, sea.y + 0.3);
+          x = strand(z, sea.y + 0.3, this.g.stage.eye.x);
         if (x === null || (!f.at && hypot(x - eye.x, z - eye.z) < 40)) continue;
         const was = f.at;
         f.at = 'sand';

@@ -4,7 +4,7 @@ import { BOUTS } from '../arena.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { loneNear, churchyards } from '../lone.js';
-import { shire, LAKE } from '../land.js';
+import { shire, LAKE, ASHCOTE, BIRCHHOLT, HOME } from '../land.js';
 import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { fallen } from 'base/snow.js';
@@ -1067,8 +1067,8 @@ function yardDay(fits, hour) {
       const { L } = village;
       if (!L?.graves?.on) return null;
       for (const [k, name, of] of [
-        ['town', 'Birchholt', '-1,1:2'],
-        ['village', 'Ashcote', '-1,1:3'],
+        ['town', 'Birchholt', BIRCHHOLT],
+        ['village', 'Ashcote', ASHCOTE],
       ]) {
         // prettier-ignore
         const today = L.graves.yard(L.at[k])?.today,
@@ -1091,8 +1091,8 @@ function feastDay(hour) {
       village.who(); // lives the days that have gone by
       const { L } = village,
         f = L?.feasts?.today(L.at.town),
-        h = f && g.woods.villages.find(v => v.id === '-1,1:2'),
-        [x, z] = h ? [h.x, h.z] : (shire(-1, 1).set.places['-1,1:2']?.at ?? []);
+        h = f && g.woods.villages.find(v => v.id === BIRCHHOLT),
+        [x, z] = h ? [h.x, h.z] : (shire(...HOME.shire).set.places[BIRCHHOLT]?.at ?? []);
       if (f) {
         const green = { x, z, y: 0 };
         w.go(green, hour);

@@ -5,7 +5,19 @@
 import { far } from 'base/lanes.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
 import { WIND } from 'base/dunes.js';
-import { shire, mereOf, mere, fen, shireAt as mine, brook, SHIRE as SIZE, LAKE } from './land.js';
+import {
+  shire,
+  mereOf,
+  mere,
+  fen,
+  shireAt as mine,
+  brook,
+  SHIRE as SIZE,
+  LAKE,
+  ASHCOTE,
+  BIRCHHOLT,
+  HOME,
+} from './land.js';
 import { YARD, CHURCH } from 'base/graves.js';
 import { millpond, basin, held } from './millpond.js';
 
@@ -104,7 +116,7 @@ const byGoats = () => {
 };
 
 // The hut of whoever heals people, in the woods outside Birchholt: near enough to be fetched, far enough to be let alone. The way there has to be dry.
-const NEAR = '-1,1:2';
+const NEAR = BIRCHHOLT;
 function apart(o, l) {
   const t = o.places.find(p => p.id === NEAR);
   let best = null,
@@ -159,12 +171,12 @@ function apart(o, l) {
 let home;
 // Where it stands, or null where the ground is not known.
 export function hut() {
-  if (home === undefined && ask.ground) home = within(-1, 1).find(o => o.kind === 'heal') ?? null;
+  if (home === undefined && ask.ground) home = within(...HOME.shire).find(o => o.kind === 'heal') ?? null;
   return home ?? null;
 }
 // The churchyard of one of the two places whose people have names (village.js): beside the clearing, off the fields and the roads, its gate towards the nearest
 // road. x, z: the middle of the yard; `clear` and `flat` are for the whole of it.
-const YARDS = ['-1,1:2', '-1,1:3'],
+const YARDS = [BIRCHHOLT, ASHCOTE],
   HALF = [YARD.wide / 2, YARD.deep / 2];
 function churchyard(o, id, l) {
   const t = o.places.find(p => p.id === id);
@@ -225,7 +237,7 @@ function churchyard(o, id, l) {
 let grounds;
 // Where they are, by place; one that has no room for it is left out.
 export function churchyards() {
-  if (!grounds && ask.ground) grounds = within(-1, 1).filter(o => o.kind === 'yard');
+  if (!grounds && ask.ground) grounds = within(...HOME.shire).filter(o => o.kind === 'yard');
   return grounds ?? [];
 }
 // A church has been put up there.
@@ -313,7 +325,7 @@ function within(i, j) {
     l.push(c);
     k++;
   }
-  if (key === '-1,1') {
+  if (key === String(HOME.shire)) {
     const c = apart(o, l);
     if (c) l.push(c);
     for (const id of YARDS) {

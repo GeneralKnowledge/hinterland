@@ -21,7 +21,11 @@ import {
   glade,
   valeSetting as vale,
   valeVillages as villages,
+  ASHCOTE,
+  BIRCHHOLT,
+  HOME,
 } from './land.js';
+import { isle } from './isle/kept.js';
 import { hash } from 'base/random.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites, dens } from './steading.js';
@@ -58,7 +62,7 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 // The two places whose people live in lives/ (village.js), about as many as they are when it begins.
-const VILLAGE = { '-1,1:2': { own: true, folk: 35 }, '-1,1:3': { own: true, folk: 27 } };
+const VILLAGE = { [BIRCHHOLT]: { own: true, folk: 35 }, [ASHCOTE]: { own: true, folk: 27 } };
 // Where water runs over a trade road and nobody has laid a bridge yet: the two crossings nearest to Hartholm. { id, x, z, w, dx, dz }, as `over` in
 // weald/js/shire.js; net() finds them. All others have one (bridges.js).
 export const FORDS = [];
@@ -67,7 +71,7 @@ let known = null;
 export const net = () => (known ??= draw());
 function draw() {
   const places = [],
-    lines = home.lines.map((l, i) => ({ way: l.way, king: i === 3 || i === 4 }));
+    lines = home.lines.map((l, i) => ({ way: l.way, king: l.king ?? (i === 3 || i === 4) }));
   for (const c of CITIES)
     places.push({
       id: c.id,
@@ -80,8 +84,8 @@ function draw() {
       pit: c.pit, // whether there is a house where people box for money (base/pit.js)
     });
   for (const [land, R] of [
-    ['sand', realm(0, 1)],
-    ['wood', shire(-1, 1)],
+    ['sand', realm(...HOME.realm)],
+    ['wood', shire(...HOME.shire)],
   ]) {
     for (const p of R.places)
       places.push({
@@ -196,7 +200,8 @@ function draw() {
   const near = towns
       .filter(t => t.far < 6500)
       .sort((a, b) => a.far - b.far)
-      .slice(0, 14),
+      .slice(0, 14)
+      .concat(isle.of ? towns.filter(t => t.far >= 6500 && t.land === 'vale') : []), // the valley is far from both on the island
     nodes = [...places.filter(p => p.kind === 'city' && reach.has(p.id)), ...near];
   // The hamlets that feed each town, as many and as large as it takes and the ground allows, beside the road that leads to it, where the ground is fairly level and dry. A road is cut in two where the way to a farm leaves it.
   const level = (x, z) => {
@@ -315,7 +320,7 @@ function draw() {
       hungry -= nodes.at(-1).farms;
     }
   }
-  const wet = shire(-1, 1).lines.flatMap(l => l.over).sort((a, b) => Math.hypot(a.x - CITIES[1].x, a.z - CITIES[1].z) - Math.hypot(b.x - CITIES[1].x, b.z - CITIES[1].z)); // prettier-ignore
+  const wet = shire(...HOME.shire).lines.flatMap(l => l.over).sort((a, b) => Math.hypot(a.x - CITIES[1].x, a.z - CITIES[1].z) - Math.hypot(b.x - CITIES[1].x, b.z - CITIES[1].z)); // prettier-ignore
   for (const o of wet)
     if (FORDS.length < 2 && !FORDS.some(f => Math.hypot(f.x - o.x, f.z - o.z) < 60) && kept.some(r => r.way.some(p => D(p, [o.x, o.z]) < 25)))
       FORDS.push({ ...o, id: 'ab'[FORDS.length] }); // prettier-ignore
@@ -351,9 +356,11 @@ function draw() {
     Math.min(...ruins.map(s => (s.type === 'aqueduct' ? Math.max(Math.abs(z - s.z) - 7, Math.abs(x - s.x) - 420) : Math.hypot(x - s.x, z - s.z) - 0.6 * s.clear))); // prettier-ignore
   // Where people who have gone to live in the wild could have their fire (base/bands.js): where something came down once and the light got in, level,
   // dry, off the roads and out of sight of everybody.
-  const glades = [];
-  for (let x = -4000; x < 1200; x += 40)
-    for (let z = 1600; z < 6400; z += 40) {
+  const glades = [],
+    { x: GX, z: GZ } = CITIES[1];
+  // round Hartholm
+  for (let x = GX - 2200; x < GX + 3000; x += 40)
+    for (let z = GZ - 1100; z < GZ + 3700; z += 40) {
       if (glade(x, z) < 0.95 || shares(x, z)[WEALD] < 0.97) continue;
       if (glades.some(l => D(l, [x, z]) < 420)) continue;
       const near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));

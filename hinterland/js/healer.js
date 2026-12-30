@@ -1,6 +1,7 @@
 // The healer in the wood near Birchholt, as far as one can see and visit them. Who it is, what they have on the shelf, whom they treat and what is
 // thought of them is lives/healer.js; here is where the hut's flowers and mushrooms grow, what the day looks like, and what the traveller can do:
 // pick, bring, be patched up, and carry a medicine to somebody. loners.js gives them a body, outskirts.js builds the hut (base/cabins.js, healer).
+import { BIRCHHOLT } from './land.js';
 import { standing } from 'base/homes.js';
 import { GEAR } from 'base/crowd.js';
 import { Mason } from 'base/blocks.js';
@@ -15,7 +16,7 @@ const SEEN = 130, // how near one has to be for a patch to be drawn
   PRICE = 6, // coin for a medicine
   BARTER = 3, // or as many handfuls brought
   TEACH = 4, // handfuls brought, before they show somebody how it is made; whoever was sent away needs half of it
-  TOWN = '-1,1:2',
+  TOWN = BIRCHHOLT,
   NAMES = { flowers: 'flowers', mushrooms: 'mushrooms' },
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   many = (n, a) => `${n} ${n === 1 ? a : a + 's'}`;

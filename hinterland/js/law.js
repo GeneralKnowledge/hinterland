@@ -1,6 +1,7 @@
 // The law as whoever is playing meets it. In Birchholt and Ashcote it is lives/law.js, by which everybody there is judged: here is only what one sees of it
 // and can say. In the two cities the same rule (base/law.js) goes by what base/trade.js has been told, and whoever has the seat is the judge.
 // Nowhere is anything known that nobody saw. Kept in the ledger (st.book.law): { cities: { side: { record, known, out, told } }, doors }.
+import { ASHCOTE, BIRCHHOLT } from './land.js';
 import { standing } from 'base/homes.js';
 import { Leaf } from 'base/leaf.js';
 import { tries, weight } from 'base/law.js';
@@ -9,8 +10,8 @@ import { bearing } from 'base/world.js';
 import { sight } from 'base/unheard.js';
 import { wind } from './asking.js';
 
-const TOWN = '-1,1:2',
-  FARM = '-1,1:3',
+const TOWN = BIRCHHOLT,
+  FARM = ASHCOTE,
   FIRST = 50000, // as in village.js
   POOR = 150, // so much coin for its poor a city counts, and no more
   GIFT = 0.4, // days of staying away that one coin stands for

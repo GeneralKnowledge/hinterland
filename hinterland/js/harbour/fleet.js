@@ -2,7 +2,7 @@
 // high water, are carried off by the ebb, and come back with the next flood, by night if need be. While the sea is away their keels lie in the mud, the
 // people who own no boat walk out over the sand after it with baskets, and turn round when it turns. Where everybody is follows from the date alone.
 import { hash, lerp, smooth } from 'base/random.js';
-import { HAVEN, MEAN, level, turn, shore } from '../coast.js';
+import { HAVEN, MEAN, level, turn, shore, moved } from '../coast.js';
 
 const { hypot, floor, min, max, sin, cos, atan2, PI } = Math,
   SECS = 2100, // in a day
@@ -13,13 +13,15 @@ export const BOATS = 8,
   GLEANERS = 8,
   SALTERS = 3;
 // Where each boat lies: five along the quay, the others drawn up on the sand inside the long mole. yaw: its bow looks to (-sin, -cos).
-export const BERTHS = Array.from({ length: BOATS }, (_, k) =>
+export const BERTHS = Array.from(
+  { length: BOATS },
+  (_, k) =>
   k < 5
     ? { x: Q.x - 3.6, z: Q.from + 13 + k * 20.5 + 4 * hash(k, 1, 2940), yaw: hash(k, 2, 2940) < 0.5 ? 0 : PI, side: 1 }
     : { x: Q.x - 7.5 - 3 * hash(k, 3, 2940), z: 2958 + (k - 5) * 17 + 4 * hash(k, 1, 2940), yaw: -PI / 2 + 0.5 * (hash(k, 4, 2940) - 0.5), side: hash(k, 5, 2940) < 0.5 ? 1 : -1 }, // prettier-ignore
 );
 const D = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
-const MOUTH = [-5101, 2903];
+const MOUTH = moved([-5101, 2903]);
 // The way from its berth to where it fishes, in steps of a few metres.
 const ways = new Map();
 function way(k, n) {
@@ -28,14 +30,14 @@ function way(k, n) {
   if (w) return w;
   const b = BERTHS[k],
     h = q => hash(k * 31 + q, n, 2941),
-    far = [-5420 - 420 * h(1), 2900 + 900 * (h(2) - 0.5)],
+    far = moved([-5420 - 420 * h(1), 2900 + 900 * (h(2) - 0.5)]),
     P = [
       [b.x, b.z],
       k < 5 ? [b.x - 9, b.z + 12 * (b.yaw ? 1 : -1)] : [b.x - 16, b.z - 6],
-      [-5010, 2880 + 5 * k],
-      [-5062, 2892 + 2 * k],
+      moved([-5010, 2880 + 5 * k]),
+      moved([-5062, 2892 + 2 * k]),
       MOUTH,
-      [-5190, 2904 + 40 * (h(3) - 0.5)],
+      moved([-5190, 2904 + 40 * (h(3) - 0.5)]),
       far,
     ],
     l = [];
@@ -80,7 +82,8 @@ export function trip(k, date, stay = null) {
       off = h.date + 0.008 + 0.028 * hash(k, n, 2942),
       next = turn(h.date + 0.1, true),
       home = next.date - 0.045 + 0.05 * hash(k, n, 2943);
-    if ((part < 0.46 || part > 0.985) && hash(k, n, 2944) < 0.86 && stay?.(k, n) !== true && home > date) return { off, home, n };
+    if ((part < 0.46 || part > 0.985) && hash(k, n, 2944) < 0.86 && stay?.(k, n) !== true && home > date)
+      return { off, home, n };
     h = next;
   }
   return null;
@@ -113,8 +116,8 @@ export function boat(k, date, stay) {
 // ------------------------------------------------------------------ the people
 // Places along the quay: before the huts, at the tables, and where the road into the town begins.
 export const HUT = i => [Q.x + 19.6, Q.from + 9 + (i % 7) * 7.6 + 0.8],
-  TOWN = [-4908, 2893],
-  BEACH = [-4912, 3000];
+  TOWN = moved([-4908, 2893]),
+  BEACH = moved([-4912, 3000]);
 const by = k => {
   // on the quay beside a boat, or on the sand beside it
   const b = BERTHS[k];
@@ -144,7 +147,7 @@ function plan(k, i, day, stay) {
       }
     },
     trips = [];
-  for (let d = day; d < day + 1; ) {
+  for (let d = day; d < day + 1;) {
     const t = trip(k, d, stay);
     if (!t || t.off > day + 1) break;
     trips.push(t);
@@ -171,7 +174,8 @@ function plan(k, i, day, stay) {
       l.push({ t: u, p: by(k), act: 'pick-up', yaw: PI / 2 });
       for (let n = 0; n < 2 + (i ? 1 : 0); n++) {
         l.push({ t: (u += 0.007), p: [Q.x + 17.4, HUT(k)[1]], act: 'pick-up', gear: 'basket' });
-        if (n < 1 + (i ? 1 : 0)) l.push({ t: (u += k < 5 ? 0.016 : 0.05), p: by(k), act: 'pick-up', yaw: PI / 2 });
+        if (n < 1 + (i ? 1 : 0))
+          l.push({ t: (u += k < 5 ? 0.016 : 0.05), p: by(k), act: 'pick-up', yaw: PI / 2 });
         u += k < 5 ? 0.012 : 0.045;
       }
       from = u + 0.012;
@@ -202,7 +206,8 @@ export function hand(k, i, date, stay) {
     l = plan(k, i, day, stay);
     // nobody sets off again before they have come to where they were going
     for (let q = 2; q < l.length; q++)
-      if (!l[q].aboard && !l[q - 2].aboard) l[q].t = max(l[q].t, l[q - 1].t + D(l[q - 2].p, l[q - 1].p) / WALK / SECS + 0.001);
+      if (!l[q].aboard && !l[q - 2].aboard)
+        l[q].t = max(l[q].t, l[q - 1].t + D(l[q - 2].p, l[q - 1].p) / WALK / SECS + 0.001);
     plans.set(key, l);
   }
   return walked(l, date - day);
@@ -210,7 +215,7 @@ export function hand(k, i, date, stay) {
 
 // Where the edge of the sea is on the sand south of the harbour, at a height above the mean.
 export function edge(z, up) {
-  let x = -5000;
+  let [x] = moved([-5000, 0]);
   for (let i = 0; i < 7; i++) x += up / 0.042 - shore(x, z);
   return x;
 }
@@ -245,7 +250,14 @@ export function gleaner(i, date) {
       was = spot(date - 26 / SECS),
       w = date - start > 26 / SECS ? walks([was[0], was[1]], [x, Z], u * 26) : { u: 1 };
     if (w.u < 1) return w;
-    return { x, z: Z, yaw: 1.2 + 0.7 * sin(i * 2.4), act: i % 3 ? 'pick-up' : 'rake', gear: 'none', gleans: true };
+    return {
+      x,
+      z: Z,
+      yaw: 1.2 + 0.7 * sin(i * 2.4),
+      act: i % 3 ? 'pick-up' : 'rake',
+      gear: 'none',
+      gleans: true,
+    };
   }
   const e = walks(spot(till - 1e-6), BEACH, (date - till) * SECS);
   return e.goes ? e : null;
@@ -261,7 +273,7 @@ export function salter(i, date) {
 export const table = i => [Q.x + 16.3, Q.from + 68 + i * 4.6, -PI / 2];
 // Whoever keeps the fire at the end of the long mole goes out there at dusk with an armful of wood, and home when it burns.
 const END = HAVEN.moles[0].way,
-  OUT = [[Q.x + 12, 2935], [-4930, 3010], ...END.map(p => [...p])]; // prettier-ignore
+  OUT = [[Q.x + 12, HAVEN.z + 45], moved([-4930, 3010]), ...END.map(p => [...p])]; // prettier-ignore
 OUT[OUT.length - 1] = [END.at(-1)[0] + 1.4, END.at(-1)[1] + 8.4];
 const LONG = OUT.reduce((a, p, i) => a + (i ? D(p, OUT[i - 1]) : 0), 0),
   TAKES = LONG / WALK / SECS;
@@ -272,7 +284,8 @@ export function keeper(date) {
     there = on + TAKES,
     goes = there + 0.03;
   if (part < on || part > goes + TAKES) return null;
-  const s = part < there ? (part - on) * SECS * WALK : part < goes ? LONG : LONG - (part - goes) * SECS * WALK;
+  const s =
+    part < there ? (part - on) * SECS * WALK : part < goes ? LONG : LONG - (part - goes) * SECS * WALK;
   let run = 0;
   for (let i = 1; i < OUT.length; i++) {
     const [a, b] = [OUT[i - 1], OUT[i]],

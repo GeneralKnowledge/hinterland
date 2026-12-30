@@ -26,6 +26,8 @@ import {
   ERG,
   ASHLAR,
   WEALD,
+  ASHCOTE,
+  BIRCHHOLT,
 } from './land.js';
 import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
@@ -396,8 +398,8 @@ export function stops(g) {
         ['A watermill', lone('wheel', () => true, 2.5, 20, 0.05)],
         ['Charcoal burners', lone('coal', () => true, 0.4, 13, -0.04)],
         ["The healer's hut", lone('heal', () => true, 0.35, 12, -0.04)],
-        ['The church and graveyard of Birchholt', yard('-1,1:2', 9, -22, 0)],
-        ['The graveyard of Ashcote', yard('-1,1:3', 9, -22, 0)],
+        ['The church and graveyard of Birchholt', yard(BIRCHHOLT, 9, -22, 0)],
+        ['The graveyard of Ashcote', yard(ASHCOTE, 9, -22, 0)],
         [
           'Where people have just fought',
           battle(

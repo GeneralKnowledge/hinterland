@@ -194,6 +194,23 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   (`lives/larder.js`), and what they take, bring or lose to robbers is gone or there. What is left for more than a year the mice get. Coin is not joined yet: the villages count theirs in smaller money.
 - **Nobody away from a village heard what became of anybody in it.** What happens to people with names on a street or in a village is told on the road like everything else (`js/wordof.js`):
   somebody has opened a shop, run from a master, stood before the judge, been sent away. Everybody on the road knows it at once; how far and how fast word travels is not worked out yet.
+- **Everybody everywhere knew at once what had happened, and knew it right** (30 December 2026). Word now travels (`base/tales.js`): a deed is told where it was done, and goes on with
+  whoever sets out. Whoever tells it on was not there, so a name becomes one they had heard before or is half heard, twelve dead become thirty, and it happened in the place where they
+  heard it. Where the same deed arrives in two ways, the way more have heard stays. A city keeps nine tales, a town six, a farm four, and forgets the rest; a light matter is told for a
+  season, a great one for decades. The seat of a side has birds and hears how it was. Carters, notice boards, strangers at the fire and the page of news tell what is told where one
+  stands. There is no second book: a place keeps the number of a deed and what it has wrong about it, so what the ledger lets go nobody tells any more. Measured over 400 days: about
+  one tale in ten is told wrongly somewhere, 4,000 characters in the saved game, nothing to speak of in time.
+- **Whoever did things unseen was "somebody on foot" for ever** (30 December 2026). Somebody nobody knows by name is now known by how they do it (`manner` in `base/tales.js`): robbing and
+  harming nobody, robbing by night, robbing and leaving the dead, killing and taking nothing, leaving bread. The third time in one place, the place gives whoever it is a name out of
+  `CALLED`, as a deed `figure` that is told on like any other, and further off they call them something else. From then on whatever is done in that way there is theirs, whoever did it.
+  Whoever leaves bread where the quiet thief robs may be taken for the same, and gets a third name. It is one row in the ledger and no record of a person: who it really was is nowhere
+  but in the deeds themselves, while the ledger keeps them. Nobody yet connects a figure with a face.
+- **Nothing the traveller did ever brought anybody to them** (30 December 2026). Where a place within two days' walk tells of something done by somebody on foot, one of those who live
+  there may come to the traveller's fire in the evening (`js/sent.js`), before whoever merely happens by: somebody thankful with a loaf where bread was left, somebody hooded where carts
+  were robbed and nobody harmed, somebody paid to look where there were dead, and from the seat of a side, once there is a name or four places tell it, somebody in good boots who has
+  it by bird. They tell it as it is told where they live, wrong number and given name and all. Nobody comes twice for the same deed. Whoever shared their food finds something in the
+  morning: the hooded one leaves a paper naming a place (`st.book.evening.note`), the one from court five coins and an invitation (`.asked`). Nothing reads those two yet. A quiet
+  farmer, of whom nothing is told, is left alone.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from

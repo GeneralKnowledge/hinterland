@@ -193,3 +193,8 @@ test('somebody who plays can hit, cover up and get out of the way', () => {
   assert.ok(b.men[0].count.thrown > 1);
   assert.ok(kinds.size > 1, [...kinds].join());
 });
+test('both cities have found room for one', async () => {
+  await import('hinterland/js/map.js');
+  const { cities } = await import('hinterland/js/cities.js');
+  for (const id of ['meridian', 'hartholm']) assert.ok(cities[id].plan.place('pit'), id);
+});

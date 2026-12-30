@@ -57,21 +57,26 @@ export class PitHouse {
   }
 
   // ---------------------------------------------------------------- where it stands
-  raise(thing, list) {
-    const { site, kind } = this.city,
+  #stands() {
+    const { site, kind, at } = this.city,
       q = site.place('pit');
+    if (this.p?.w) this.g.vale.rooms.drop(this.p.w); // it stood somewhere else
     this.p = null;
-    if (!q) return;
-    const k = hash(1, kind.look, 2341),
-      p = (this.p = { x: q.x, z: q.z, turn: q.yaw + PI, k, plan: front.plan() });
-    thing(q.x, q.z, p.turn, q.y, b => front.shell(b, { gable: !!kind.gable, k, cloth: kind.dyes[2] }), {
+    if (!q) return null;
+    const turn = q.yaw + PI,
+      p = (this.p = { x: q.x, z: q.z, y: q.y, turn, k: hash(1, kind.look, 2341), plan: front.plan(), d: { x: at.x + q.x, z: at.z + q.z, y: at.y + q.y, yaw: turn } }), // prettier-ignore
+      [x, z] = this.world(DOOR.x, DOOR.z);
+    p.way = { x, y: p.d.y, z, yaw: turn, z0: DOOR.z0, w: DOOR.w, tall: DOOR.tall };
+    return p;
+  }
+  raise(thing) {
+    const { kind } = this.city,
+      p = this.#stands();
+    if (!p) return;
+    thing(p.x, p.z, p.turn, p.y, b => front.shell(b, { gable: !!kind.gable, k: p.k, cloth: kind.dyes[2] }), {
       fine: true,
-      askew: { seed: k, years: 0.8, means: 0.4, much: 0.22, W: front.W, D: front.D, H: 3.1, top: 11 },
+      askew: { seed: p.k, years: 0.8, means: 0.4, much: 0.22, W: front.W, D: front.D, H: 3.1, top: 11 },
     });
-    p.shell = list.at(-1);
-    p.d = p.shell.d;
-    const [x, z] = this.world(DOOR.x, DOOR.z);
-    p.way = { x, y: p.d.y, z, yaw: p.turn, z0: DOOR.z0, w: DOOR.w, tall: DOOR.tall };
   }
   world(x, z) {
     const { turn, d } = this.p,
@@ -716,8 +721,8 @@ export class PitHouse {
 
   // For the menu and the tools.
   stops() {
-    const { city, g, p } = this;
-    if (!p) return [];
+    const { city, g } = this;
+    if (!this.p && !this.#stands()) return []; // a city far away is not built yet, but it is known where everything will stand
     const see = (x, z, X, Z) => {
         const [a, b] = this.world(x, z),
           [c, d] = this.world(X, Z);
@@ -728,12 +733,12 @@ export class PitHouse {
         this.bribed = floor(g.date());
       };
     return [
-      [`${city.title}, before the fighting pit`, () => see(-7, DOOR.z - 4.2, 1, DOOR.z + 0.5)],
+      [`${city.title}, before the fighting pit`, () => see(-3.4, DOOR.z - 2.1, 0.4, DOOR.z + 0.3)],
       [
         `${city.title}, in the fighting pit`,
         () => {
           late(0.6);
-          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => p.w };
+          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
         },
       ],
     ];

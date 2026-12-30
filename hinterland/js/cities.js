@@ -277,11 +277,19 @@ export class Site {
       for (const f of l) f.every = f.gaps;
       const f = (this.filled = l.at(-1)),
         steps = linesOf(this).at(-1).keeps(); // of the city wall: nobody puts a shed or a hen run on them
+      if (this.apron) steps.push(this.apron);
       f.gaps = f.gaps.filter(g => !steps.some(k => laps(g, k, 0.4)));
       const loft = yard(f.gaps, this.plan, this.id.length); // in one of them they keep the messenger birds
       f.gaps = f.gaps.map(g => (g === loft ? { ...g, kind: 'loft' } : g));
     }
     return this.filled;
+  }
+  // Before the door of the fighting pit, where so many go in of an evening, nobody stacks wood or builds.
+  get apron() {
+    const p = this.plan.place('pit');
+    if (!p) return null;
+    const [x, z] = this.from(p, 0, p.deep / 2 + 2);
+    return { x, z, yaw: p.yaw, wide: 5.6, deep: 4 };
   }
   get net() {
     return (this.knots ??= netOf(this));

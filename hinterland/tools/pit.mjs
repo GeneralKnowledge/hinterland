@@ -76,7 +76,7 @@ const shot = async name => {
   await p.screenshot({ path: path.join(LOOK, name + '.png') });
 };
 const list = only.length ? only : ['look', 'walk', 'fight', 'cost'];
-say(await p.evaluate(() => !!pit.p), 'there is one');
+say(await p.evaluate(() => pit.stops().length > 0), 'there is one');
 if (list.includes('look')) {
   if (!VIEWS || VIEWS.includes('street')) for (const T of [0.35, 0.62]) (await p.evaluate(T => stop(0, T), T), await shot(`street ${T}`)); // prettier-ignore
   await p.evaluate(() => {

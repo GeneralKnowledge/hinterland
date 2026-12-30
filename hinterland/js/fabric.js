@@ -250,6 +250,7 @@ export class Fabric {
         p.out ? Object.assign(hull(p.out), { way: true }) : turned(p, p.kind === 'seat' ? 3 : 0.5),
       ),
       ...fill.snugs.map(p => turned(p)),
+      ...(site.apron ? [turned(site.apron)] : []),
       // nobody builds over the tree, the well or the shrine
       ...fill.gaps.filter(g => ['tree', 'orchard', 'well', 'shrine', 'landing', 'trough', 'loft', 'stall', 'booth', 'pub', 'charcoal', 'barrels'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
       // nor over the stair to a house on top of another
@@ -1288,8 +1289,9 @@ export class Fabric {
       deep = 10 + 4 * q(1),
       o = this.#clear(turned({ x: m[0] - h.fx * (deep / 2 - 1.2), z: m[1] - h.fz * (deep / 2 - 1.2), yaw: atan2(h.fx, h.fz), wide: 12 + 6 * q(2), deep }), m); // prettier-ignore
     if (!o || area(o) < 80 || narrow(o) < 7) return null;
-    const mid = middle(o),
-      R = max(...o.map(p => hypot(p[0] - mid[0], p[1] - mid[1]))),
+    const mid = middle(o);
+    if (this.noble(...mid) < 0.12) return null; // the new one is deeper, and would mostly stand where nobody of rank would live
+    const R = max(...o.map(p => hypot(p[0] - mid[0], p[1] - mid[1]))),
       had = [...this.plots.at(...mid, R)].filter(p => !apart(p.out, o, -0.02)),
       homes = had.flatMap(p => this.at(p.id));
     if (had.some(p => p.close) || homes.some(h => h.grand || h.up)) return null;

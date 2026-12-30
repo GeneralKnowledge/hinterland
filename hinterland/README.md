@@ -143,6 +143,19 @@ is never on the map and nothing says where it is.
   `js/streets.js` puts signs, fountains, latrines, dyed cloth, carts and boards in a city's streets. The things themselves are in `base/oldways.js`.
 - `js/main.js` puts the game together, and `js/game/` holds what the lands share: see "Who keeps what".
 
+
+### The grown island (`island.html`, `js/isle/`)
+
+The same game on the island that `grown/` made (60 km, seed 2, `HINTERLAND` in `grown/js/presets.js`), beside today's land until Reuben says otherwise.
+`node grown/tools/keep.mjs` writes it to `isle/` (land.bin and isle.json, some 750 kB).
+
+- `js/isle/begin.js` opens it before anything else is loaded; `isle.of` in `js/isle/kept.js` is null on today's land, and then nothing is changed.
+- `js/isle/ground.js`: heights, rivers, lakes, what sort of country, how far the sea is, the easiest way between two places.
+- `js/isle/places.js`: where the famous places stand. It looks for them itself, so another island needs no numbers but `DX` and `DZ` in ground.js.
+- `where.ground` (base/where.js) gives the forest and the dry lands their ground; villages, brooks' beds and roads are still laid by those lands themselves.
+- The old valley is set down whole above the inland sea for now.
+- In node: `await import('../tools/isle.mjs')` first. To publish: `node base/tools/pack.mjs hinterland folder island.html`.
+
 ## Who keeps what
 
 Everything shares one object, `g` (in the browser's console it is `game`). Each part in `js/game/` is a function that is given `g`, keeps what

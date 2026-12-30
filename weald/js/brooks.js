@@ -12,6 +12,7 @@ export class Brooks {
     this.stage = stage;
     this.water = new Water(stage);
     this.water.trees.value.set(0.62, 0);
+    if (where.ground) (this.open = new Water(stage)).trees.value.set(0.04, 0); // out on a lake no tree stands between the water and the sky
     this.tiles = new Map();
     this.key = null;
     this.queue = [];
@@ -23,7 +24,8 @@ export class Brooks {
   #lakes() {
     const { eye } = this.stage;
     for (const l of where.ground.lakes) {
-      const near = Math.hypot(l.x - eye.x, l.z - eye.z) < 4000 + 4 * Math.min(2000, Math.max(0, eye.y - l.y)),
+      const d = Math.hypot(l.x - eye.x, l.z - eye.z),
+        near = d < 4000 + 4 * Math.min(2000, Math.max(0, eye.y - l.y)),
         e = this.meres.get(l.id);
       if (near === !!e) continue;
       if (e) {
@@ -31,13 +33,17 @@ export class Brooks {
         e.object.geometry.dispose();
         this.meres.delete(l.id);
       } else {
-        this.meres.set(l.id, this.water.still(l.squares, 100, l));
-        return;
+        this.meres.set(l.id, this.open.still(l.squares, 100, l));
+        if (d > 1700) return; // the near ones all at once, they are only a few flat squares; far ones one at a time
       }
     }
   }
   #still() {
-    if (where.ground) return this.#lakes();
+    if (where.ground) {
+      const { x, z } = this.stage.eye;
+      this.water.trees.value.x = 0.06 + 0.56 * where.ground.shade(x, z);
+      return this.#lakes();
+    }
     const { eye } = this.stage,
       up = Math.min(1500, Math.max(0, eye.y - 100)),
       // a fen's water is laid anew when the time of year has moved it

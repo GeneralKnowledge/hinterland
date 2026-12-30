@@ -193,6 +193,7 @@ export function stream(x, z) {
 }
 
 // ------------------------------------------------------------------ the ground
+const ponds = Float32Array.from(wet, v => +(v === 2));
 const G = { h: 0, base: 0, off: 1e9, still: -Infinity, calm: 1, lean: 0, b: null };
 // The lie of the land with its hills and the banks of its rivers, before anything small.
 function lie(x, z) {
@@ -212,6 +213,7 @@ function lie(x, z) {
       off = min(off, hypot(max(0, u - U(x), U(x) - u - 1), max(0, v - V(z), V(z) - v - 1)));
     }
   let calm = still > -1e8 ? lerp(0.12, 1, smooth(0.5, 14, h - still + 16 * smooth(0.5, 0.98, off))) : 1;
+  if (still > -1e8) h = min(h, still + 1.4 - 4.2 * smooth(0.2, 0.95, plain(ponds, x, z))); // even the shallowest of them can be seen to be one
   const b = (G.b = stream(x, z));
   if (b) {
     const { d, w, level: y } = b,

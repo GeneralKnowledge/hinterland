@@ -22,6 +22,7 @@ import {
   LAKE,
   RING,
   AT,
+  CITIES,
   shares,
   ERG,
   ASHLAR,
@@ -32,7 +33,8 @@ import {
 import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
 import { stops as shireStops } from 'weald/js/visit.js';
-import { HAVEN } from './coast.js';
+import { HAVEN, moved } from './coast.js';
+import { isle } from './isle/kept.js';
 import { FORK, sample, out } from './map.js';
 import { caves, mouthsNear } from './caves/where.js';
 import { loneNear, churchyards } from './lone.js';
@@ -50,6 +52,29 @@ const site =
     return { x: s.x + a * c + b * q, z: s.z - a * q + b * c, yaw: s.yaw + Math.PI + turn, pitch };
   };
 // Where one land gives way to another, going from a to b: just before the middle of the border.
+// On the island: beside the nearest river of some size, and on the shore of the nearest large lake.
+const river3 = (x, z) => {
+    const { q, wet, n } = isle.of;
+    let b = null,
+      e = 1e9;
+    for (let i = 0; i < n * n; i++)
+      if (q[i] > 2.5 && !wet[i]) {
+        const [u, v] = isle.ground.spot(i),
+          d = Math.hypot(u - x, v - z);
+        if (d > 900 && d < e) ((e = d), (b = [u, v]));
+      }
+    const s = isle.ground.stream(...b) ?? { x: b[0], z: b[1], w: 5 };
+    return facing(s.x + s.w + 14, s.z + 10, s.x - 20, s.z - 60, 0);
+  },
+  shoreOf = (x, z) => {
+    const l = isle.ground.lakes
+        .filter(o => o.squares.length > 60)
+        .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0],
+      m = [0, 1].map(k => l.squares.reduce((s, p) => s + p[k], 0) / l.squares.length);
+    let r = 0;
+    while (r < 2500 && isle.ground.raw(m[0] + r, m[1]) < l.y + 1.2) r += 10;
+    return facing(m[0] + r + 6, m[1], ...m, 0);
+  };
 const border = (a, b, one, other) => () => {
   let best = 0,
     d = 9;
@@ -152,14 +177,35 @@ export function stops(g) {
   // The edge of the land where it is highest over the water, north of the harbour, looking along it.
   const cliff = () => {
     let best = null;
-    for (let z = 2350; z < 2720; z += 12)
-      for (let x = -5230; x < -4960; x += 6) {
+    const [X, Z] = moved([-5230, 2350]);
+    for (let z = Z; z < Z + 370; z += 12)
+      for (let x = X; x < X + 270; x += 6) {
         const y = sample(x, z);
         if ((!best || y > best.y + 1) && y - sample(x - 14, z) > 14) best = { x: x + 3, z, y };
       }
     return best ? { x: best.x, z: best.z, yaw: 2.2, pitch: -0.22 } : START();
   };
   const all = [
+    // what the island has and the old land had not (js/isle/)
+    ...(isle.of
+      ? [
+          [
+            'isle',
+            'the island',
+            [
+              ['The inland sea, below the valley', () => facing(60, 3035, 0, 7000, 0)],
+              ['A cliff by the inland sea', () => facing(-4300, 3350, -2500, 3000, -0.1)],
+              [
+                'Hartholm, from the west',
+                () => facing(CITIES[1].x - 385, CITIES[1].z + 40, CITIES[1].x, CITIES[1].z, 0.03),
+              ],
+              ['A river in the desert', () => river3(CITIES[0].x, CITIES[0].z)],
+              ['A lake in the desert', () => shoreOf(24330, 6000)],
+              ['The high mountains', () => ({ x: 7560, z: -15200, yaw: 0.6, pitch: -0.05 })],
+            ],
+          ],
+        ]
+      : []),
     [
       'lakes',
       'where the lands meet',
@@ -171,7 +217,13 @@ export function stops(g) {
           () => ({ x: HAVEN.quay.x + 5, z: HAVEN.quay.to - 6, yaw: 0.35, pitch: -0.06 }),
         ],
         ['Saltwick, from the end of the mole', () => facing(HAVEN.moles[0].way.at(-1)[0] + 0.5, HAVEN.moles[0].way.at(-1)[1] + 9, HAVEN.x, HAVEN.z, 0)], // prettier-ignore
-        ['The beach, and the open sea', () => ({ x: -5010, z: 3120, yaw: 1.5, pitch: -0.05 })],
+        [
+          'The beach, and the open sea',
+          () => {
+            const [x, z] = moved([-5010, 3120]);
+            return { x, z, yaw: 1.5, pitch: -0.05 };
+          },
+        ],
         ['The cliffs, over the sea', cliff],
         ["A fisherman's hut", lone('fish', o => o.lake.id === 'lake', 2.4, 15)],
         [
@@ -241,8 +293,18 @@ export function stops(g) {
           'The storm circle, in the middle',
           () => facing(RING.x - 1.5, RING.z, RING.x + 20, RING.z + 3, 0.14),
         ],
-        ['Forest into sand', border([-1200, 5200], [1500, 5200], WEALD, ASHLAR)],
-        ['Towns into the old desert', border([6400, 4600], [6400, 1800], ASHLAR, ERG)],
+        [
+          'Forest into sand',
+          isle.of
+            ? border([12000, -7750], [24000, -7750], WEALD, ASHLAR)
+            : border([-1200, 5200], [1500, 5200], WEALD, ASHLAR),
+        ],
+        [
+          'Towns into the old desert',
+          isle.of
+            ? border([25600, -5000], AT.erg, ASHLAR, ERG)
+            : border([6400, 4600], [6400, 1800], ASHLAR, ERG),
+        ],
         [
           'The mountains, from the forest',
           () => {

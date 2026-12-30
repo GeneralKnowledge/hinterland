@@ -20,6 +20,7 @@ import {
   valeVillages as villages,
   CITIES,
   LAKE,
+  AT,
   RING,
   shares,
   most,
@@ -29,6 +30,7 @@ import {
   WEALD,
 } from './land.js';
 import { sample, out, water, home, across } from './map.js';
+import { isle } from './isle/kept.js';
 import { EDGE, HAVEN, LAST, reaches } from './coast.js';
 
 const mix = (a, b, k) => a + (b - a) * k,
@@ -269,12 +271,22 @@ export const LANDS = {
   [VERDURE]: 'the mountains',
   [WEALD]: 'the forest',
 };
-const names = [
-  [-3400, 5400, 'The forest', 0],
-  [5600, 7200, 'The desert with towns', 0],
-  [7600, -4300, 'The old desert', 0],
-  [0, -3000, 'The mountains', 0],
-].map(([x, z, name]) => ({ x, z, name, mark: 'land', m: 70, from: 9 }));
+const names = (
+  isle.of
+    ? [
+        [-12000, -3000, 'The forest', 0],
+        [27000, -14000, 'The desert with towns', 0],
+        [...AT.erg, 'The old desert', 0],
+        [6000, -14000, 'The mountains', 0],
+        [600, 7000, 'The inland sea', 0],
+      ]
+    : [
+        [-3400, 5400, 'The forest', 0],
+        [5600, 7200, 'The desert with towns', 0],
+        [7600, -4300, 'The old desert', 0],
+        [0, -3000, 'The mountains', 0],
+      ]
+).map(([x, z, name]) => ({ x, z, name, mark: 'land', m: 70, from: 9 }));
 // Everything inside a box. At most one new square of country is worked out for each call, so that nothing has to wait for it.
 export function things([x0, z0, x1, z1], m, fresh = 1) {
   const lines = [...vale.lines],

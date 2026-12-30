@@ -49,12 +49,13 @@ export async function settle() {
   isle.famous = await import('./places.js');
   const { where } = await import('base/where.js'),
     { out } = await import('base/dunes.js'),
-    { raw, full, stream, lines, lakes } = isle.ground;
+    { raw, full, stream, lines, lakes, dress } = isle.ground;
   where.ground = {
     raw,
     stream,
     lines,
     lakes,
+    shade: (x, z) => dress(x, z).trees,
     dry(x, z) {
       const g = full(x, z);
       out.rock = g.rock;

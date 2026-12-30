@@ -531,6 +531,7 @@ export class Forest extends Part {
     this.things = only(new Litter(stage, this.homes.mat, g.st.taken.weald), 'weald');
     this.brooks = new Brooks(stage);
     this.brooks.water.freezes.value = 1;
+    if (this.brooks.open) this.brooks.open.freezes.value = 1;
     this.mist = new Puffs(stage, 26);
     this.people = new People(
       stage,

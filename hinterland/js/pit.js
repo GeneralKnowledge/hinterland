@@ -40,18 +40,17 @@ export class PitHouse {
     return this.city.g;
   }
   get rules() {
-    const W = this.p && this.city.places.works,
-      P = W?.pit;
-    if (P && P !== this.told) {
-      this.told = P;
-      const { thousand } = this.city,
-        grown = i => i >= 420 && i < 990 && !(i >= 520 && i < 640) && !thousand.office(i);
-      P.fits = id => {
-        const i = thousand.at(id);
-        return grown(i) && sexOf({ name: thousand.nameOf(i) }) !== 1;
-      };
-    }
-    return P ?? null;
+    return (this.p && this.city.places.works?.pit) || null;
+  }
+  // Who can be asked to box: said once, together with who lives there at all (residents.js), or it would depend on where somebody stands.
+  tells(P) {
+    if (!P) return;
+    const { thousand } = this.city,
+      grown = i => i >= 420 && i < 990 && !(i >= 520 && i < 640) && !thousand.office(i);
+    P.fits = id => {
+      const i = thousand.at(id);
+      return grown(i) && sexOf({ name: thousand.nameOf(i) }) !== 1;
+    };
   }
   get hour() {
     return ((this.g.date() % 1) + 1) % 1;

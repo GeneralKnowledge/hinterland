@@ -537,6 +537,26 @@ try {
       'both come back after the line is cut',
       async () => who('Ada')?.in && who('Bo')?.in && (await other(A))?.seen && (await other(B))?.seen,
     );
+    {
+      // and in a full world, where the server still counts a line that is dead: whoever is refused asks again by themselves
+      const most = room.most,
+        dead = room.join(() => {}),
+        here = () => ['Ada', 'Bo'].filter(n => who(n)?.in);
+      dead.hear({ t: 'hello', key: friend });
+      dead.hear({ t: 'join', name: 'Old', at: who('Bo').at });
+      room.most = 2;
+      for (const c of s.wss.clients) c.terminate();
+      await until('one of them is refused at first', () => here().length === 1 && s.wss.clients.size === 2);
+      await rest(1000);
+      ok('and is not told to go on alone', (await Promise.all([A, B].map(p => p.evaluate(() => game.friends.in)))).every(Boolean)); // prettier-ignore
+      dead.leave();
+      await until('but is let in once there is room', () => here().length === 2, 20000);
+      room.most = most;
+      await until(
+        'and they see each other again',
+        async () => (await other(A))?.seen && (await other(B))?.seen,
+      );
+    }
     await B.evaluate(() => {
       game.st.played = 60;
       game.shell.save();

@@ -75,11 +75,12 @@ await b.close();
 s.close();
 // where two of them part, with the paths that differ
 const MINE = /^(paths|fallen|stains)$/; // what feet and hands have done to the ground
+const LOOKS = /^(stage|grown)$/; // of a broken cart: how it was drawn when somebody last saw it (js/wrecks.js look)
 const HOUR = process.env.EXACT ? 0 : 0.05; // whoever is watched does within the hour what the others do at the end of it
 function parts(a, b, at = [], out = []) {
   if (Object.is(a, b) || Math.abs(a - b) < HOUR) return out;
   if (a && b && typeof a === 'object' && typeof b === 'object') {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if ((at.length || !MINE.test(k)) && !(/^(ashlar|weald)$/.test(at[0]) && !/^(0,1|-1,1)$/.test(k)) && !(at[0] === 'book' && at[1] === 'lands')) parts(a[k], b[k], [...at, k], out);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if ((at.length || !MINE.test(k)) && !(/^(ashlar|weald)$/.test(at[0]) && !/^(0,1|-1,1)$/.test(k)) && !(at[0] === 'book' && at[1] === 'lands') && !(LOOKS.test(k) && (a.kind ?? b.kind) === 'wreck')) parts(a[k], b[k], [...at, k], out);
   } else out.push([at, a, b]);
   return out;
 }

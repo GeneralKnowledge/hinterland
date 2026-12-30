@@ -135,3 +135,11 @@ test('nothing that somebody made for its own sake, or put there to stay, is ever
   for (const k of Object.keys(SORT)) assert.match(k, useless);
   for (const k of ['seat', 'post', 'marker', 'fence', 'stop', 'millstone', 'plough', 'cauldron', 'trough', 'wheel old']) assert.equal(sortOf(k), undefined, plain(k));
 }); // prettier-ignore
+test('who comes for a cart is settled when it is left, not when somebody first looks at it', () => {
+  const G = begun(4),
+    n = G.t.set.nodes.find(n => n.kind === 'farm'),
+    o = G.w.leave(n.x + 5, n.z);
+  assert.equal(o.to, n.id);
+  G.t.s.nodes[n.id].folk = 0; // the farm empties before anybody has seen it
+  assert.equal(G.w.plan(o).to, n.id);
+});

@@ -405,6 +405,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A gang carries off what its people can carry.** The rest stays on the road, and that is where most of what lies about comes from.
 - **A fight in the pit ends as it would have ended with nobody there.** Its winner is reckoned from what both are like. When somebody watches, a bout that really ends that way is looked for beforehand and shown, blow by blow. Only whoever climbs into the ring changes it.
 - **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.
+- **A feud is what two families tell, and nothing else.** No list says who is an enemy of whom. When nobody tells it any more, or the two families marry, it is over. Most families have none.
+- **A plan can fail in every way a real one can.** Who is asked can say no, talk, or be let down afterwards. Nobody plans anything around whoever plays; being asked into one is for later.
+- **Small things are forgotten.** What nobody remembers and nothing goes back to is let go of after a year, so that a saved game stays small.
 
 ## Next
 

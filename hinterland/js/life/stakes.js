@@ -150,6 +150,42 @@ const THREADS = {
     const rival = L.grown().filter(r => r !== p && L.fits(r, q) && L.feel(r, q) > 0.25).sort((x, y) => L.feel(y, q) - L.feel(x, q))[0]; // prettier-ignore
     return [{ when: rival && L.feel(q, rival) > 0.25 ? 'soon' : 'long', push: 0.3 + 0.35 * L.feel(p, q) + (rival ? 0.15 : 0), who: rival ? [q, rival] : [q], text: `You think of ${yours(L, p, q)} more than you should.${rival ? ` So does ${yours(L, p, rival)}.` : ''}`, ways: ['go and see them', 'bring something', 'win over the family', 'say it'] }]; // prettier-ignore
   },
+  // What is held against another family at home, and against yours next door (lives/houses.js).
+  feud(L, p, h) {
+    if (!L.houses?.r) return [];
+    const line = L.houses.line(p),
+      t = L.houses.r.tales.filter(t => t.end === null && !t.good && t.big >= 0.5 && t.know.includes(p) && !t.no.includes(p) && [line, h].includes(t.side)).sort((x, y) => y.big - x.big)[0]; // prettier-ignore
+    if (!t) return [];
+    const q = L.houses
+      .of(t.against)
+      .filter(q => L.head(L.home(q)) === q && !(L.kin.of(p, q)?.near >= 0.25))
+      .sort((x, y) => L.feel(p, x) - L.feel(p, y))[0];
+    if (!q) return [];
+    const back = L.houses.tales(t.against, t.side).some(o => !o.good),
+      child = L.b.get(t.of).day < L.b.get(p).born;
+    return [{ when: 'long', push: 0.25 + 0.3 * t.big + (back ? 0.1 : 0), who: [q], text: `Your family does not speak well of ${yours(L, p, q)} and theirs.${child ? ' It is about something from before you were born.' : ''}${back ? ' They tell it the other way round.' : ''}`, ways: ['ask what really happened', 'hear the other side', 'let it rest'] }]; // prettier-ignore
+  },
+  // Somebody comes by for more, because of what they know.
+  held(L, p) {
+    const x = L.plots?.r?.held.find(x => x.over === p && x.end === null && x.n && alive(L, x.by));
+    return x ? [{ when: 'soon', push: 0.55 + 0.05 * Math.min(4, x.n), who: [x.by], text: `${up(yours(L, p, x.by))} knows what you did, and has asked something of you for keeping quiet ${x.n > 1 ? `${x.n} times` : 'once'}.`, ways: ['pay again', 'own up first', 'let it be said'] }] : []; // prettier-ignore
+  },
+  // What you have said yes to, and nobody may know (lives/plots.js).
+  plan(L, p) {
+    const x = L.plots?.r?.l.find(x => x.end === null && p in x.in && alive(L, x.to));
+    if (!x) return [];
+    const n = Object.keys(x.in).length - 1,
+      N = yours(L, p, x.to);
+    return [{ when: 'soon', push: 0.6, who: [x.by === p ? x.to : x.by], text: `${x.by === p ? 'You have' : `${up(yours(L, p, x.by))} has`} been asking round: ${x.aim === 'seat' ? `${N} is to be leader no longer` : `${N} is to be blamed for something they did not do`}.${n > 1 ? ` ${n} have said yes${x.by === p ? '' : ', and you are one of them'}.` : ''}${x.in[p] ? ' You were promised something for it.' : ''}`, ways: ['go on with it', 'step back', `tell ${N}`] }]; // prettier-ignore
+  },
+  // Whom somebody at home will not let you marry (lives/suitors.js).
+  forbidden(L, p) {
+    const s = L.suitors?.r?.l.find(s => s.off === null && s.no && [s.p, s.q].includes(p)),
+      no = s && L.b.get(s.no);
+    if (!no || !alive(L, no.by) || no.by === p) return [];
+    const q = s.p === p ? s.q : s.p;
+    return [{ when: 'soon', push: 0.6, who: [q, no.by], text: `You and ${yours(L, p, q)} would marry. ${up(yours(L, p, no.by))} has said no.`, ways: ['talk them round', 'wait', 'go all the same'] }]; // prettier-ignore
+  },
   post(L, p) {
     const w = L.b.get(p).wants.find(w => w.what === 'post' || w.what === 'lead');
     if (!w) return [];
@@ -192,7 +228,7 @@ function b1(L, q, e, p) {
   return !!k && L.believed(k).by === p && k.sure > 0.4;
 }
 
-const LOUD = { accused: 0.8, punished: 0.7, theft: 0.6, tookback: 0.6, quarrel: 0.5, hushed: 0.6, dismissed: 0.7, defaulted: 0.5, moved: 0.5, died: 0.9, ill: 0.6, wed: 0.5, refused: 0.4, keptkey: 0.3, beat: 0.5, sentback: 0.5, stood: 0.4, cameout: 0.6, banished: 0.8, undone: 0.4, appointed: 0.5, slighted: 0.5, squeezed: 0.5 }; // prettier-ignore
+const LOUD = { heldover: 0.7, forbadematch: 0.6, eloped: 0.8, keptall: 0.6, clearedname: 0.7, accused: 0.8, punished: 0.7, theft: 0.6, tookback: 0.6, quarrel: 0.5, hushed: 0.6, dismissed: 0.7, defaulted: 0.5, moved: 0.5, died: 0.9, ill: 0.6, wed: 0.5, refused: 0.4, keptkey: 0.3, beat: 0.5, sentback: 0.5, stood: 0.4, cameout: 0.6, banished: 0.8, undone: 0.4, appointed: 0.5, slighted: 0.5, squeezed: 0.5 }; // prettier-ignore
 export function ahead(L, days = DAYS) {
   const from = L.b.day,
     M = new Lives(new Book(structuredClone(L.b.w)));

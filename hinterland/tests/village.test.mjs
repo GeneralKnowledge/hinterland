@@ -108,7 +108,7 @@ test('whoever is on an errand is not seen at home as well', () => {
 
 test('what is saved stays small enough for a browser', () => {
   // One village may have had a more restless time than another: 700 to 910 kB after seven years, most of it who knows of what and what became of it.
-  // A fifth of that is what goes on from their dealings (lives/more.js): 590 to 820 kB without. Events are never let go of; that is where to save.
+  // A fifth of that is what goes on from their dealings (lives/more.js): 590 to 820 kB without. Small events that nothing names any more are let go of after a year (Book.letgo).
   const l = [1, 2, 3, 4].map(seed => {
     const g = game(seed);
     g.village.who();

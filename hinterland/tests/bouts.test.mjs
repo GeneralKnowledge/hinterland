@@ -76,6 +76,7 @@ test('the camera has both in the picture, stays inside the ropes and does not ju
         n = 0;
       for (let t = 0; t < 60; t += 1 / 30) {
         a.step(1 / 30);
+        if (a.jumps) (e.cut(), (last = null), (a.jumps = false));
         const men = a.men.map(m => m.look),
           p = e.step(1 / 30, men, { aspect, under });
         assert.ok(Number.isFinite(p.x + p.y + p.z + p.pitch + p.fov));

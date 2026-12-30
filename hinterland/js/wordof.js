@@ -71,7 +71,7 @@ function word(table, trade, node, e, name, id) {
   const { who, ...more } = o,
     called = more.name ?? name(who),
     of = [].concat(e.why ?? []),
-    before = of.length ? trade.ledger.deeds({ kind: 'word of' }, 60).filter(d => of.includes(d.src) && book(d.to) === book(node)) : []; // prettier-ignore
+    before = of.length && trade.ledger ? trade.ledger.deeds({ kind: 'word of' }, 60).filter(d => of.includes(d.src) && book(d.to) === book(node)) : []; // prettier-ignore
   return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, id: id(who), src: e.id, why: before.length ? before.map(d => d.id) : undefined }) : null; // prettier-ignore
 }
 export const ofStreet = (...a) => word(STREET, ...a);

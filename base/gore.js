@@ -440,6 +440,44 @@ export function skin([x, y, z], way = [0, 0, -1]) {
 }
 const carrier = ({ at: [x, y] }) => abs(x) > 0.19 && y > 0.75 ? (y > 1.13 ? PART.armL : PART.foreL) + (x > 0) : y < 0.93 ? (y > 0.47 ? PART.thighL : PART.shinL) + (x > 0) : y > 1.52 ? PART.head : y > 1.15 ? PART.chest : PART.hips; // prettier-ignore
 
+// What fists have done, for whoever has fought in a ring: wounds as boxing.js has them [{ place, side, much, t }], now: the time there. Always the same for the same,
+// so that one can go to and fro in a fight. was: what this gave before, to be used again.
+const PLACES = { brow: [0.034, 1.693, -0.083], cheek: [0.047, 1.632, -0.069], eye: [0.031, 1.667, -0.086], nose: [0.004, 1.63, -0.1], mouth: [0.008, 1.603, -0.088], rib: [0.115, 1.16, -0.085] }, // prettier-ignore
+  WORST = ['eye', 'cheek', 'brow', 'nose', 'mouth', 'rib'];
+export function beaten(wounds, now, seed, was) {
+  if (!wounds.length) return undefined;
+  const at = Math.floor(now * 4);
+  if (was?.of === wounds && was.at === at) return was;
+  const g = { ...zero(), of: wounds, at, seed, any: true },
+    adds = (part, k) => (g.on[ON[part]] = min(1, g.on[ON[part]] + k)),
+    l = wounds.filter(w => PLACES[w.place] && w.t <= now).sort((a, b) => WORST.indexOf(a.place) - WORST.indexOf(b.place)); // prettier-ignore
+  for (const { place, side, much, t } of l) {
+    const s = side || 1,
+      p = PLACES[place],
+      age = 1 - exp((t - now) / 25);
+    g.wet = max(g.wet, 0.4 + 0.5 * exp((t - now) / 60));
+    if (place !== 'eye' && place !== 'rib') (adds('head', 0.045 * much * age), adds('chest', 0.09 * much * age), adds('belly', 0.06 * much * age)); // prettier-ignore
+    if (g.cuts.length >= CUTS) continue;
+    const c = { at: [p[0] * s, p[1], p[2]], t: now - t, flows: 1, ran: age * (place === 'nose' ? 0.16 : 0.05 + 0.13 * much), I: [0, 0, 1] }; // prettier-ignore
+    if (place === 'eye')
+      Object.assign(c, { kind: 'eye', long: 0.03, wide: 0.012 + 0.006 * much, N: [0.15 * s, 1, 0], ran: 0.5 }); // prettier-ignore
+    else if (place === 'cheek')
+      Object.assign(c, { kind: 'slash', long: 0.018 + 0.016 * much, wide: 0.003 + 0.005 * much, N: [-0.45 * s, 0.9, 0], I: [-0.5 * s, 0, 0.86] }); // prettier-ignore
+    else if (place === 'brow')
+      Object.assign(c, { kind: 'slash', long: 0.016 + 0.018 * much, wide: 0.002 + 0.004 * much, N: [0.3 * s, 0.95, 0] }); // prettier-ignore
+    else if (place === 'rib')
+      Object.assign(c, { kind: 'slash', long: 0.04, wide: 0.003 * much, N: [0.4 * s, 0.9, 0], I: [-0.4 * s, 0, 0.9] }); // prettier-ignore
+    else
+      Object.assign(c, {
+        kind: 'stab',
+        long: 0.012 + 0.008 * much,
+        wide: 0.002 + 0.003 * much,
+        N: [0, 1, 0],
+      });
+    g.cuts.push(c);
+  }
+  return g;
+}
 // One row for the graphics card. o: where it begins; g: from gore.of, or undefined; pose, at: how they stand. Returns whether there is anything to see.
 export function write(d, o, g, pose, at) {
   if (!g?.any) {

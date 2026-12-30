@@ -1,4 +1,4 @@
-// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [fight] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
+// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [evening] [fight] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
 // watches a bout to its end, and says what the crowd costs. LOOK=folder keeps pictures, BIG=1 makes them twice as sharp, VIEWS=name,... only those. GREAT=1: a great night.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -221,6 +221,53 @@ if (list.includes('walk')) {
     );
     const told = n && pit.rules.foretold(n);
     ok(told?.won === n?.won, 'it ends as it would have ended unseen');
+    return out;
+  });
+  for (const [ok, what] of r) say(ok, what);
+}
+if (list.includes('evening')) {
+  // both bouts of an evening with the clock going on, and then one that is not over before midnight
+  const r = await p.evaluate(() => {
+    const { st } = game,
+      { rules } = pit,
+      out = [],
+      ok = (v, what) => out.push([!!v, what]),
+      goes = until => {
+        for (let n = 0; n < 16000 && !until(); n++) {
+          st.T += 0.1 / 1800;
+          if (n % 100 === 0) game.living.advance(game.date());
+          pit.inside(0.1);
+        }
+      },
+      at = () => (((game.date() % 1) + 1) % 1).toFixed(3);
+    stop(GREAT ? 2 : 1, 0.51); // before the first one begins
+    const N = rules.s.night;
+    unseen(() => {
+      for (const b of N.bouts) {
+        goes(() => pit.now.bout && pit.now.b === b);
+        const begins = at(),
+          first = pit.now.bout?.t;
+        goes(() => pit.now.done);
+        ok(b.won !== undefined && first < 7, `bout ${b.k + 1}: from ${begins} (${first?.toFixed(0)} s into it) to ${at()}, ${pit.now.seats.length} people there`); // prettier-ignore
+      }
+    });
+    st.T += 1;
+    stop(GREAT ? 2 : 1, 0.51);
+    const M = rules.s.night,
+      b = M.bouts[0];
+    unseen(() => {
+      goes(() => pit.now.bout && pit.now.b === b);
+      hour(0.99);
+      goes(() => pit.now.done);
+      const day = Math.floor(game.date());
+      ok(day === M.day + 1 && b.won === pit.now.bout.over.won, `past midnight, to ${at()} of the next day: ${JSON.stringify({ won: b.won, how: b.how })}, ${pit.now.seats.length} people there`); // prettier-ignore
+      goes(() => !pit.now.bout);
+      game.living.advance(game.date());
+      for (let i = 0; i < 300 && rules.s.night === M; i++)
+        goes(() => (st.T += 0.0001) && Math.random() < 0.01);
+      const l = rules.s.log.filter(e => e.day === M.day);
+      ok(rules.s.night.day === day && l.length === M.bouts.length, `then the next night is made; ${l.length} of ${M.bouts.length} bouts in the book`); // prettier-ignore
+    });
     return out;
   });
   for (const [ok, what] of r) say(ok, what);

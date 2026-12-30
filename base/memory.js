@@ -242,7 +242,9 @@ export class Memory {
   }
   // Somebody goes by another name in the book from now on, because they live somewhere else. What was kept elsewhere is written down here, as far as it weighs.
   becomes(from, to) {
-    const there = this.elsewhere?.(from);
+    const there = this.elsewhere?.(from),
+      L = this.s.of[from];
+    delete this.s.of[from]; // out of the book first: when it is full, making room for the new name must not throw this one away
     for (const m of (there?.moments ?? [])
       .sort((a, b) => heavy(b) - heavy(a))
       .slice(0, 5)
@@ -255,13 +257,11 @@ export class Memory {
       this.s.ev[key] = ev;
       this.#of(to).m.push(done ? [key, null, 1] : [key]);
     }
-    const L = this.s.of[from];
     if (L) {
       const N = this.#of(to);
       N.m = [...L.m, ...N.m];
       N.sp = [...(L.sp ?? []), ...(N.sp ?? [])];
       N.last = Math.max(L.last ?? 0, N.last ?? 0);
-      delete this.s.of[from];
       this.known.delete(String(from));
     }
     if (this.s.lost?.[from]) {

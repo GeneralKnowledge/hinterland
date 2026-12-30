@@ -80,21 +80,25 @@ export class Slots {
     D.slots = this;
     if (this.r) this.#listens();
   }
-  // off: 'things', 'wrongs', 'crowd', 'roads', to see what each is good for. often: how often something of it begins; 1 is as the trial was
+  // off: 'things', 'wrongs', 'crowd', 'roads', 'brothers', to see what each is good for. often: how often something of it begins; 1 is as the trial was
   begin({ off = [], often = 1 } = {}) {
     const { L, b } = this;
     L.rest.slots = { off, often, loose: [], seen: b.w.events.length, priest: {}, away: {}, abbey: null, met: {}, home: {}, threw: {}, lesson: -999, crowd: -999 }; // prettier-ignore
     const homes = L.rest.homes.filter(h => b.is(h)),
       rich = [...homes].sort((x, y) => L.has(y, 'coin') - L.has(x, 'coin') || id(x, y)).slice(0, max(2, floor(homes.length / 5))); // prettier-ignore
-    for (const h of homes)
-      Object.entries(GOODS).forEach(([kind, g], i) => {
-        const child = b.members(h).find(q => L.age(q) > 2 && L.age(q) < 13),
-          has = { any: 0.25, child: child ? 0.45 : 0, rich: rich.includes(h) ? 0.4 : 0 }[g.whose] ?? 0;
-        if (hash(num(h), i, 4201) >= has) return;
-        const t = b.add('things', { kind, place: b.place(h) });
-        b.pass(t.id, 'own', g.for === 'child' ? child : h);
-      });
+    for (const h of homes) this.furnish(h, rich.includes(h));
     this.#listens();
+  }
+  // What a household has that others could want. Called again for those who come later, where people come and go (hinterland/js/street/stories.js).
+  furnish(h, rich = false) {
+    const { L, b } = this;
+    Object.entries(GOODS).forEach(([kind, g], i) => {
+      const child = b.members(h).find(q => L.age(q) > 2 && L.age(q) < 13),
+        has = { any: 0.25, child: child ? 0.45 : 0, rich: rich ? 0.4 : 0 }[g.whose] ?? 0;
+      if (hash(num(h), i, 4201) >= has) return;
+      const t = b.add('things', { kind, place: b.place(h) });
+      b.pass(t.id, 'own', g.for === 'child' ? child : h);
+    });
   }
   #listens() {
     const { L } = this,
@@ -569,7 +573,7 @@ export class Slots {
       [, way] = this.#best(
         [
           [0.62 + 0.2 * (head === p), 'stays'],
-          [free && age < 32 ? 0.35 * s.dutiful + 0.2 * t.open + 0.25 * t.dutiful + shame - 0.15 * max(0, L.feel(says, p) - 0.7) + 0.05 : -1, 'brothers'], // prettier-ignore
+          [free && age < 32 && this.on('brothers') ? 0.35 * s.dutiful + 0.2 * t.open + 0.25 * t.dutiful + shame - 0.15 * max(0, L.feel(says, p) - 0.7) + 0.05 : -1, 'brothers'], // prettier-ignore
           [free && age < 24 && crafts?.[0] > 0.3 ? 0.3 + 0.2 * s.kind + 0.3 * min(0.6, crafts[0]) + 0.5 * shame : -1, 'learns'], // prettier-ignore
           [free && kin && b.place(kin) !== b.place(h) ? 0.4 + shame + 0.1 * s.kind : -1, 'kin'],
         ],

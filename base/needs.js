@@ -319,7 +319,7 @@ export class Needs {
         return this.end(a, 'other');
       }
     }
-    if (this.day > a.until) this.end(a, 'late');
+    if (!a.over && this.day > a.until) this.end(a, 'late');
   }
   fed(a) {
     this.people.s.post[a.node] = { until: this.day + 3, fed: true };

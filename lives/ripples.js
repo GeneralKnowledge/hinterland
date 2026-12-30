@@ -184,7 +184,8 @@ export class Ripples {
   }
   #has(h, kind) {
     const { of } = this.o(kind),
-      { trade } = this.b.get(h);
+      { trade, doorless } = this.b.get(h);
+    if (doorless) return false; // whoever has no house has nothing of one
     return of === 'house' || of === trade || (of === 'some' && hash(num(h), kind.length * 7 + kind.charCodeAt(1), 4301) < 0.34); // prettier-ignore
   }
   #near(p, from = 14) {
@@ -204,7 +205,7 @@ export class Ripples {
       for (const [cause, x] of Object.entries(CAUSES)) {
         if (x.when && (when < x.when[0] || when > x.when[1])) continue;
         // Where the sky is known (faith.js keeps today's, from base/climate.js) a storm or rain does it only on a day when something falls.
-        const sky = x.wet && L.rest.faith?.sky;
+        const sky = x.wet && (L.sky ?? L.rest.faith?.sky);
         if (sky && !sky.rain) continue;
         if (this.c('causes') < x.often * 0.55 * (r.often ?? 1) * (sky ? 2 : 1)) for (let i = 0; i < (x.many ?? 1); i++) this.#happens(place, homes, cause, x); // prettier-ignore
       }

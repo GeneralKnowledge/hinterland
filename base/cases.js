@@ -198,7 +198,7 @@ export class Cases {
       this.#ends(c, who === c.by ? v.kind : 'wronged', day);
       const { name } = p;
       this.on('judged', { c, who, judge, end: v.kind, need: v.need });
-      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('before the judge', this.trade.node[this.city], { name, by, to: this.city, what: v.kind, of: c.what, w: 1 }); // prettier-ignore
+      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('before the judge', this.trade.node[this.city], { name, by, to: this.city, what: v.kind, of: c.what, ...(c.kind !== 'theft' && { over: c.kind }), w: 1 }); // prettier-ignore
       if (who !== c.by) this.#rues(c, day);
     }
   }
@@ -210,10 +210,22 @@ export class Cases {
   #rues(c, day) {
     if (!this.is(c.by)) return;
     this.lives.happened({ day, who: [c.by], thing: c.thinks, living: 1, did: 'kept quiet', wrong: 0.7, place: this.city, keep: 9 }); // prettier-ignore
+    if (c.by === 'you') return; // they answer for themselves
     if (this.r() > 0.7 * this.#kind(c.by) + 0.5 * this.lives.feels(c.by, c.thinks, day) - 0.25) return;
-    this.s.record[c.thinks] = this.record(c.thinks).filter(r => r.e !== c.id);
     this.lives.happened({ day, who: [c.by], to: c.thinks, did: 'shouted', living: 1, good: 0.7, relief: 0.8, danger: 0.5, place: this.city, keep: 9 }); // prettier-ignore
     this.on('owned up', { c });
+    this.#turns(c, day);
+  }
+  // Somebody was sentenced for what another had done, and it has come out in front of everybody: nothing is held against them any more, and the judge
+  // hears whoever it was. False if that was not so, or they are not here.
+  truth(id, day) {
+    const c = this.s.last.findLast(c => c.id === id && c.end === 'wronged');
+    if (!c || !this.is(c.by) || this.find(id)) return false;
+    this.#turns(c, day);
+    return true;
+  }
+  #turns(c, day) {
+    this.s.record[c.thinks] = this.record(c.thinks).filter(r => r.e !== c.id);
     if (c.thinks === 'you') this.trade.onOwnedUp?.(this.side, c);
     this.s.open.push({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } }); // prettier-ignore
   }

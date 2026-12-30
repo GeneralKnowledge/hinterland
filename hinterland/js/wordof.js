@@ -3,6 +3,8 @@
 // land (base/ledger.js), as { kind: 'word of', did, name, other, of, to: the place, id: who it is, under which name residents.js knows them }.
 // told.js puts it into words by TALES, and whoever meets a carter or sits in an inn may hear it.
 const CRAFT = { weaver: 'a weaver’s shop', cobbler: 'a cobbler’s shop', potter: 'a pottery', chandler: 'a candle maker’s shop', cooper: 'a cooper’s yard' }; // prettier-ignore
+// What somebody stood before a judge for, where it was not that something had gone.
+export const OVER = { cheated: 'false dice', affair: 'a love affair', shutup: 'somebody who had been shut in', struck: 'a blow' }; // prettier-ignore
 export const TALES = {
   door: (e, at) => `${e.name} has opened ${CRAFT[e.of] ?? 'a shop'} in ${at}, after years of sweeping up behind ${e.other}.`, // prettier-ignore
   heir: (e, at) => `${e.name} came to ${CRAFT[e.of] ?? 'a workshop'} in ${at} as a child, to sweep. The master is dead, and now it is theirs.`, // prettier-ignore
@@ -12,6 +14,14 @@ export const TALES = {
   owned: (e, at) => `${e.other} stood before the judge of ${at} for something ${e.name} had done, and ${e.name} went there and said so.`, // prettier-ignore
   banished: (e, at) => `${e.name} was sent away from ${at}${e.of ? `, for ${e.of}` : ''}, and nobody there may give them a fire.`, // prettier-ignore
   pardoned: (e, at) => `${e.name}, who was sent away from ${at}, has been let back in.`,
+  // what goes on between the people of a street (street/stories.js)
+  spoke: (e, at) => `${e.of} stood in the square of ${at} for something ${e.other} had done, until ${e.name} said so in front of everybody.`, // prettier-ignore
+  confessed: (e, at) => `${e.of} stood in the square of ${at}, and ${e.name} came forward before everybody and said: it was me.`, // prettier-ignore
+  searched: (e, at) => `in ${at} ${e.name} sent armed men from house to house, and it began with ${e.other}’s.`,
+  shut: (e, at) => `${e.name} was missing in ${at}, and they found them shut in, in the house of ${e.other}.`,
+  escaped: (e, at) => `${e.name} of ${at} was carried off, and got away again alone. ${e.name} says so.`,
+  eye: (e, at) => `${e.name} lost an eye in the square of ${at}, by something ${e.other} threw.`,
+  knew: (e, at) => `${e.name} saw a ${e.of} in ${at}, in the hands of ${e.other}, and knew whose it was.`,
   leads: (e, at) => `they listen to ${e.name} now, in ${at}.`,
 };
 const STREET = {
@@ -27,6 +37,18 @@ const STREET = {
     pardoned: e => ({ did: 'pardoned', who: e.to }),
     leader: e => ({ did: 'leads', who: e.by }),
   };
+// Of all that happens between the people of a street the road hears only what happened in front of everybody, or what was worth a good deal.
+const FINE = ['gold cup', 'silver candlestick', 'ring'],
+  STORIES = {
+    spokeup: (e, n) => ({ did: 'spoke', who: e.by, other: n(e.to), of: n(e.who[0]) }),
+    brokeseal: (e, n) => ({ did: 'spoke', who: e.by, other: n(e.to), of: n(e.who[0]) }),
+    confessed: (e, n) => ({ did: 'confessed', who: e.by, of: n(e.to) }),
+    sentmen: (e, n) => ({ did: 'searched', who: e.by, other: n(e.to) }),
+    foundher: (e, n) => (e.more?.guilty && e.who[0] ? { did: 'shut', who: e.to, other: n(e.who[0]) } : null),
+    escaped: e => ({ did: 'escaped', who: e.by }),
+    losteye: (e, n) => ({ did: 'eye', who: e.by, other: n(e.to) }),
+    knewagain: (e, n) => (FINE.includes(e.what) ? { did: 'knew', who: e.by, other: n(e.to), of: e.what } : null),
+  };
 // e: an event as either of them has it; name(id): what somebody there is called; id(who): their name in residents.js; node: of the trade net.
 function word(table, trade, node, e, name, id) {
   const o = table[e.kind]?.(e, name);
@@ -36,4 +58,5 @@ function word(table, trade, node, e, name, id) {
   return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, id: id(who) }) : null; // prettier-ignore
 }
 export const ofStreet = (...a) => word(STREET, ...a);
+export const ofStories = (...a) => word(STORIES, ...a);
 export const ofVillage = (...a) => word(VILLAGE, ...a);

@@ -121,6 +121,14 @@ test('a pack that kills a bear has somebody in its skin', () => {
   assert.equal(b.food, food + 14);
   assert.equal(e?.kind, 'killed a bear');
 });
+test('a band whose paint is wearing off is not called after a colour it has given up', async () => {
+  const { called } = await import('base/bands.js');
+  for (let r = 0; r < 1; r += 0.1)
+    assert.doesNotMatch(
+      called({ sign: 'wolf', night: 'full', ink: null, paint: 0.6 }, [], 'X', () => r),
+      /undefined/,
+    );
+});
 
 // ---- those who live by the water
 test('where there is still water within a day, the hungry go to live beside it, and are known by it', async () => {

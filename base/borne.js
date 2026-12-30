@@ -242,6 +242,7 @@ export class Borne {
       m.hp = 0;
       trade.s.dead++;
       this.#buries(m, m.from ?? p.from, m.side ?? p.side, m.was ?? p.was ?? p.ran ?? p.kind, p);
+      trade.honours.dies(m.side ?? p.side, m, p);
       p.count = max(0, (p.count ?? 0) - 1);
       p.men = p.men.filter(o => o !== m);
       trade.lies.sheds(p, TIERS);

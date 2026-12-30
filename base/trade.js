@@ -1147,12 +1147,12 @@ export class Trade {
     if (!lost) return;
     lost.fight = null;
     this.honours.over(won, lost, f); // before those who lie there are taken out of it
+    const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     const n = lost.men.length - this.alive(lost).length, // dead; whoever only lies there is another matter (borne.js)
       down = this.borne.parts(lost, both ? null : won),
       left = this.borne.able(lost),
       S = s.sides[lost.side],
       W = s.sides[won.side];
-    const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     lost.men = left;
     const fell = won.men.length - this.alive(won).length;
     won.men = this.alive(won);
@@ -1209,7 +1209,8 @@ export class Trade {
     if (W && won.side !== lost.side && lost.gang) {
       const g = this.gang(lost.gang);
       if (g && !left.length) this.#broken(g, won.side);
-      else if (won.after === lost.gang) s.wanted[won.side][lost.gang].heat *= 0.6;
+      else if (won.after === lost.gang && s.wanted[won.side][lost.gang])
+        s.wanted[won.side][lost.gang].heat *= 0.6; // it may have been forgotten while they fought
     }
     if (W && S && won.side !== lost.side)
       for (const [x, y] of [
@@ -2366,7 +2367,7 @@ export class Trade {
       n = this.node[p.siege],
       was = N.side;
     p.siege = null;
-    if (was === p.side) return this.back(p);
+    if (was === p.side || !this.atWar(was, p.side)) return this.back(p); // or there has been peace since the fight began
     if (n.kind === 'city') {
       const L = s.sides[was],
         S = s.sides[p.side],
@@ -2530,7 +2531,8 @@ export class Trade {
       }
       this.#end(p);
     }
-    if (p.kind === 'cart' || (p.from && p.slain && p.news))
+    // Only a cart has a driver to mourn, whether or not it has just run for it.
+    if (p.kind === 'cart' || (p.ran === 'cart' && p.slain && p.news))
       this.#mourn({ ...p, men: p.men }, 'you', at, left.length > 0 || seen, e);
     if (p.robbed || p.slain) {
       const q = this.nearest(at.x, at.z);

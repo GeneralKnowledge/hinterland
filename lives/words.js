@@ -142,7 +142,7 @@ Object.assign(WORDS, {
     'O',
     e.more?.hit ? (e.more.where ? `, and hit the ${e.more.where}` : '') : ', and missed',
   ],
-  losteye: () => ['S', ' lost the sight of an eye by what ', 'O', ' threw'],
+  losteye: () => ['S', ' lost the sight of an eye, by something thrown by ', 'O'],
   calledso: e => ['O', ` has been called ${e.what} ever since`],
   laughedat: () => ['S', ' laughed at ', 'O', ' in front of everybody'],
   stoodby: () => ['S', ' went and stood beside ', 'O', ' while the others threw things'],
@@ -206,15 +206,57 @@ Object.assign(WORDS, {
   sneaked: e => ['S', ` went off to ${e.what ?? 'the woods'} without a word`],
   gone: () => ['O', ' was not at home, and nobody knew where'],
   gaveaway: () => ['S', ' told ', 'O', ' where to look'],
-  suspected: () => ['S', ' was sure that ', 'O', ' had something to do with it'],
+  suspected: () => ['S', ' was sure that it had to do with ', 'O'],
   lookedfor: () => ['S', ' went looking for ', 'O', ' with the neighbours'],
   sentmen: e => ['S', ` sent armed men through ${e.n} houses`],
   searched: () => ['S', ' had ', 'O', ' turned upside down by armed men'],
   foundher: e => ['S', ' found ', 'O', e.more?.guilty ? ', shut in' : ', hiding with friends'],
-  grumbled: () => ['S', ' said aloud that ', 'O', ' had gone too far'],
+  grumbled: () => ['S', ' spoke out loud against ', 'O', ', and said it had gone too far'],
   scar: () => ['S', ' came back with a scar, and tells it differently every time'],
   escaped: () => ['S', ' told everybody of an escape'],
   wasback: e => ['S', e.more?.found ? ' was brought home to ' : ' came home to ', 'O'], // not 'cameback', which is somebody home from the wood (faith.js)
+  saidsorry: () => ['S', ' said to ', 'O', ' that it had been wrong to think so of them'],
+  neversaid: () => ['S', ' found out that it had never been ', 'O', ', and did not say sorry'],
   ownedup: () => ['S', ' told ', 'O', ' where they had really been'],
   saidnothing: () => ['S', ' never told ', 'O', ' where they had been'],
+});
+// ---- what families keep, who courts whom, and what is planned (houses.js, suitors.js, plots.js)
+const AIM = { seat: 'to have the place of ', blame: 'to put the blame on ' };
+Object.assign(WORDS, {
+  handeddown: e => [
+    'S',
+    ' told ',
+    'O',
+    e.more?.no
+      ? ' of an old wrong, and was not believed'
+      : ' of something that is not forgotten in the family',
+  ],
+  buried: e => ['S', ' and ', 'O', ` let the old quarrel between the ${e.more?.side ?? 'two'} and the ${e.more?.against ?? 'others'} rest`], // prettier-ignore
+  expected: () => ['S', ' asked ', 'O', ' for a share of what was left to the family'],
+  sharedout: e => ['S', ` gave ${e.n ? `${e.n} coins` : 'a share'} of what was left to the family to `, 'O'],
+  keptall: () => ['S', ' kept everything that was left to the family, and gave nothing of it to ', 'O'],
+  clearedname: () => [
+    'S',
+    ' stood up and said that ',
+    'O',
+    ' had been found guilty of what somebody else did',
+  ],
+  rivals: () => ['S', ' and ', 'O', ' are after the same person, and both know it'],
+  refusedhand: () => ['S', ' told ', 'O', ' to stop coming by'],
+  forbadematch: e => ['S', ' forbade ', 'O', { 'the family': ' to marry into that family', 'the purse': ' to marry into a house with nothing in it' }[e.more?.for] ?? ' to marry somebody'], // prettier-ignore
+  relented: () => ['S', ' gave way, and let ', 'O', ' marry after all'],
+  eloped: () => ['S', ' and ', 'O', ' went off in the night and married, and asked nobody'],
+  passedover: () => ['S', ' married somebody else, and ', 'O', ' had hoped for it'],
+  plotted: e => ['S', ` began to ask round, ${AIM[e.what] ?? 'against '}`, 'O'],
+  joinedin: e => ['S', ' said yes to ', 'O', e.what === 'coin' ? ', for coin' : e.what === 'the debt' ? ', to be rid of a debt' : e.what === 'a word' ? ', for the promise of a post' : ''], // prettier-ignore
+  warnedof: () => ['S', ' told ', 'O', ' what was being planned behind closed doors'],
+  cametonothing: () => ['S', ' had meant to do something about ', 'O', ', and it came to nothing'],
+  gotshare: () => ['S', ' gave ', 'O', ' what had been promised'],
+  brokefaith: () => ['S', ' did not give ', 'O', ' what had been promised for standing by'],
+  framed: () => ['S', ' and some others agreed to say that it was ', 'O', ', and it was not'],
+  heldover: e => ['S', (e.more?.times ?? 1) > 1 ? ' came to ' : ' let ', 'O', (e.more?.times ?? 1) > 1 ? ' once more, and wanted something for keeping quiet' : ' see what could be told, and wanted something for keeping quiet'], // prettier-ignore
+  gavein: () => ['S', ' gave ', 'O', ' what was wanted, so that nothing would be said'],
+  stoodup: () => ['S', ' told ', 'O', ' to say it aloud, then, and gave nothing'],
+  cameclean: () => ['S', ' went to ', 'O', ' and told what nobody had known'],
+  deathbed: () => ['S', ' was dying, and told ', 'O', ' something that had been kept for years'],
 });

@@ -16,14 +16,16 @@ Object.assign(DEEDS, {
   knewit: -0.25,
 });
 
+const WHERE = ['the woods', 'the lake', 'the old battlefield'];
 export class Missing {
   constructor(L, D = null) {
     this.L = L;
     this.b = L.b;
     this.D = D; // for being hurt for a while, if there is one
   }
-  begin({ often = 1 } = {}) {
-    this.L.rest.missing = { often, open: [] };
+  // where: the places one goes to without a word, if not those around a village
+  begin({ often = 1, where = null } = {}) {
+    this.L.rest.missing = { often, open: [], ...(where && { where }) };
   }
   get r() {
     return this.L.rest?.missing;
@@ -94,7 +96,8 @@ export class Missing {
       x.back = b.day + 2 + floor(4 * this.c());
       x.why = 'ran off';
     } else {
-      const where = ['the woods', 'the lake', 'the old battlefield'][floor(3 * this.c())];
+      const l = this.r.where ?? WHERE,
+        where = l[floor(l.length * this.c())];
       x.e = this.#tell('sneaked', { by: p, who: mates, what: where, w: 1, more: { quiet: true } });
       x.why = 'out';
       x.back = b.day + (this.c() < 0.5 ? 1 : 2 + floor(2 * this.c())); // nobody has missed them, or somebody has

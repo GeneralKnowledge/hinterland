@@ -227,6 +227,7 @@ export class Troubles {
     const [town] = this.places(b, 'town');
     if (!town) return null;
     const t = this.#new(b, 'drive', 7, {
+      fire: [b.x, b.z], // where they sat when it began
       node: town.id,
       why: b.shuns[town.id] > this.day ? 'grain' : 'noise',
     });
@@ -388,7 +389,7 @@ export class Troubles {
   #unwanted(t, b) {
     const N = this.trade.s.nodes[t.node],
       n = this.trade.node[t.node];
-    if (b.moved > t.day) return this.end(t, 'moved');
+    if (t.fire[0] !== b.x || t.fire[1] !== b.z) return this.end(t, 'moved'); // b.moved says only that they tried
     if (this.day <= t.until) return;
     // nothing has been taken since, and one can get used to a noise
     if (t.why === 'noise' && !(b.shuns[t.node] > this.day) && !t.angry) return this.end(t, 'quiet');

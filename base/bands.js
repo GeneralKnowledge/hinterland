@@ -56,7 +56,7 @@ export function called(ways, men, place, r, wet = false) {
     A = sign && sign[0].toUpperCase() + sign.slice(1);
   if (BEASTS.includes(sign) && skins > 0.35) l.push(`the ${A}${call > 0.4 ? 'men' : 'backs'}`, `the ${A} ${call > 0.4 ? 'people' : 'coats'}`); // prettier-ignore
   if (call > 0.5) l.push(sign === 'wolf' ? 'the Howlers' : 'the Callers');
-  if (paint > 0.45) l.push(`the ${{ ash: 'Ash', clay: 'Clay', red: 'Red', blue: 'Blue' }[ink]} Faces`);
+  if (paint > 0.45 && ink) l.push(`the ${{ ash: 'Ash', clay: 'Clay', red: 'Red', blue: 'Blue' }[ink]} Faces`);
   if (rite === 'ring' && night === 'full') l.push('the Moon Dancers');
   if (rite === 'still') l.push('the Quiet Ones');
   // by the water they are known by how they are seen to live there, whatever else they do

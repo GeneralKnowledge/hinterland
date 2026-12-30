@@ -409,10 +409,14 @@ export class Court {
       trade.purses.gives(this.seat, h, 0.05 - 0.0015 * h.coin - 0.012 * Math.max(0, h.coin - 90)); // the rich live like it
   }
   // What sticks to the fingers of whoever has a post, of n that goes through them. Nobody does it who is not at least a little greedy.
-  #takes(post, n) {
+  // Never more than `most`, which is what there is of it.
+  #takes(post, n, most = Infinity) {
     const p = this.holder(post);
     if (!p || p.you) return 0;
-    const v = n * clamp((p.greed - 0.4 - 0.3 * p.just) * 1.4) * (0.35 + 0.65 * this.c.grip[post]);
+    const v = Math.min(
+      most,
+      n * clamp((p.greed - 0.4 - 0.3 * p.just) * 1.4) * (0.35 + 0.65 * this.c.grip[post]),
+    );
     if (v <= 0) return 0;
     p.took = tidy(p.took + v);
     this.trade.purses.gives(this.seat, this.house(p), v);
@@ -423,10 +427,18 @@ export class Court {
       K = N.stock,
       p = this.holder('grain'),
       h = this.house(p);
-    if (!p) return;
+    if (!p) {
+      // whoever kept it back is gone, and there is nobody at the door
+      if (c.held) {
+        K.food += c.held.n;
+        c.held = null;
+        c.heldOn = Math.floor(trade.day);
+      }
+      return;
+    }
     // done well, less of it is eaten by rats
     K.food += 0.9 * (p.skill - 0.35) * (1 - 0.5 * p.greed);
-    const v = Math.min(this.#takes('grain', 2.2), K.food * 0.04);
+    const v = this.#takes('grain', 2.2, Math.max(0, K.food * 0.04));
     K.food -= v;
     h.grain = tidy(h.grain + v);
     // When bread is dear, the city can buy its own back

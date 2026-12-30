@@ -230,7 +230,9 @@ export function pages(g) {
           text: `${none.length === standing.ids.length ? 'Nobody has an opinion of you yet: not' : 'No opinion of you:'} ${none.length > 1 ? `${none.slice(0, -1).join(', ')} or ${none.at(-1)}` : none[0]}.`,
         });
       l.push({ head: 'What has happened lately' });
-      const news = ledger.deeds(
+      const news = roads.trade.tales.around(
+        st.x,
+        st.z,
         {
           kind: [
             'war',

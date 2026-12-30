@@ -1036,7 +1036,9 @@ export class Wayfarers extends Part {
   news(n = 0) {
     const r = this.rumour?.(n);
     if (r) return r;
-    const l = this.g.ledger.deeds(
+    const l = this.trade.tales.around(
+        this.g.st.x,
+        this.g.st.z,
         {
           kind: [
             'robbed',
@@ -1094,6 +1096,7 @@ export class Wayfarers extends Part {
             'moved inside',
             'before the judge',
             'word of',
+            'figure',
             'joined the city',
             'settled',
             'goods returned',
@@ -1125,7 +1128,17 @@ export class Wayfarers extends Part {
       ),
       e = l[n % Math.max(1, l.length)];
     if (!e) return 'Nothing ever happens here, and I like it.';
-    const t = told(e, id => (id === 'you' ? 'somebody on foot' : this.name1(id)));
-    return (e.by === 'you' ? 'They say it was one person, on foot. ' : 'Have you heard? ') + t;
+    // what the traveller did was done by whoever it is that does such things, if they have a name for them here
+    const as = e.as ?? 'somebody on foot',
+      t = told(e.by === 'you' ? { ...e, by: as } : e, id =>
+        id === 'you' || id === as ? as : this.name1(id),
+      );
+    return (
+      (e.by === 'you'
+        ? e.as
+          ? `That was ${as} again, they say. `
+          : 'They say it was one person, on foot. '
+        : this.trade.tales.heardAs(e, id => this.name1(id)) || 'Have you heard? ') + t
+    );
   }
 }

@@ -418,6 +418,7 @@ function draw() {
     pedlars: true,
     works: true,
     birds: true,
+    tales: true,
     gatefolk: true,
     leaks: true,
     needs: true,

@@ -354,8 +354,8 @@ export class Evening {
     if (on.sort === 'neighbour')
       own.unshift(`It is ${wind(on.f, on.from)} from here, my place. If you see no smoke, knock harder.`);
     if (met?.shared) own.unshift(`The last time it was ${met.shared === 'food' ? 'bread' : `a ${met.shared}`}. I have told people about it.`); // prettier-ignore
-    const round = g.ledger
-      .deeds({ since: day - 80, x: on.f.x, z: on.f.z, r: 4200 }, 60)
+    const round = g.roads.trade.tales
+      .around(on.f.x, on.f.z, { since: day - 80, x: on.f.x, z: on.f.z, r: 4200 }, 60)
       .filter(e => e.by !== 'you' && e.to !== 'you' && e.w > 0)
       .map(e => told(e, name, null))
       .filter(Boolean)

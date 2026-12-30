@@ -1,4 +1,4 @@
-// A trial, beside the game, that goes with dealings.js: somebody isn't where they should be. What has happened to them is one thing, what those at home think has
+// Goes with dealings.js, and lives in the game through more.js: somebody isn't where they should be. What has happened to them is one thing, what those at home think has
 // happened is another, and what is done about it follows from the second, by whoever has the power to. No case is written down anywhere: why they are gone, who
 // is suspected, whether houses are searched, who gets hurt and what is told afterwards each come from the people it happens to.
 // Everything is an event and somebody's belief about it (days.js), so grudges, gossip and justice go on from there by themselves.
@@ -50,7 +50,15 @@ export class Missing {
     for (const p of L.people()) {
       const age = L.age(p),
         t = L.temper(p);
-      if (age < 8 || age > 21 || L.apart(p) || b.get(p).ill || this.r.open.some(x => x.p === p)) continue;
+      if (
+        p === L.rest.you ||
+        age < 8 ||
+        age > 21 ||
+        L.apart(p) ||
+        b.get(p).ill ||
+        this.r.open.some(x => x.p === p)
+      )
+        continue;
       if (this.c() < 0.0011 * this.r.often * (0.4 + t.bold + 0.6 * t.open)) this.#out(p, age, t);
     }
   }
@@ -271,7 +279,7 @@ export class Missing {
       L.hear(p, s);
     }
     if (!x.missed || !f) return;
-    const e = this.#tell('cameback', { by: p, to: f, why: [x.gone], w: 2, more: { found: !!x.found } });
+    const e = this.#tell('wasback', { by: p, to: f, why: [x.gone], w: 2, more: { found: !!x.found } });
     for (const q of [p, ...b.members(L.home(p))]) L.hear(q, e);
     for (const q of this.#near(p)) if (this.c() < 0.4) L.hear(q, e, { sure: 0.95 });
     if (x.why === 'taken') {
@@ -322,7 +330,7 @@ export class Missing {
 }
 // It comes out when somebody who was neither there nor told learns how it was, after another story had gone round.
 export const TWISTS = [
-  ['Home again the same day, and nobody had missed them', x => x.of('sneaked').filter(e => !x.led(e).some(o => ['cameback', 'died'].includes(o.kind)) && !x.gone(e))],
+  ['Home again the same day, and nobody had missed them', x => x.of('sneaked').filter(e => !x.led(e).some(o => ['wasback', 'died'].includes(o.kind)) && !x.gone(e))],
   ['A friend gives them away, and nothing comes of it', x => x.of('gaveaway')],
   ['The neighbours go looking together', x => x.of('lookedfor')],
   ['Somebody innocent is suspected', x => x.of('suspected').filter(e => !e.more.right)],

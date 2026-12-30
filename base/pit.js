@@ -14,9 +14,9 @@
 import { hash } from './random.js';
 import { because } from './ledger.js';
 
-export const OPEN = 0.54, // the doors, the first bout, how far apart they are, and when the last guest goes
-  FIRST = 0.585,
-  SLOT = 0.175,
+export const OPEN = 0.49, // the doors, the first bout, how far apart they are, and when the last guest goes
+  FIRST = 0.535,
+  SLOT = 0.19,
   SHUT = 0.955,
   BOUTS = 2,
   PASS = 3, // what a pass costs, from somebody who has one too many
@@ -118,6 +118,7 @@ export class Pit {
       { house, you } = s,
       r = () => this.r();
     if (!s.begun) return;
+    if (this.seen) return void (s.late = true); // they are still at it, and last night is not over before they are
     for (const l of ['men', 'regs', 'passes'])
       s[l] = s[l].filter(m => this.person(m.id) && !this.person(m.id).gone);
     s.log = s.log.filter(e => day - e.day < 30).slice(-20);
@@ -347,6 +348,10 @@ export class Pit {
   }
 
   // ---------------------------------------------------------------- the evening
+  // Whether somebody is looking on while two box: it is over when it is over, past midnight too.
+  get seen() {
+    return !!this.watched && this.watched.won === undefined;
+  }
   step() {
     const { s } = this,
       day = floor(this.day),
@@ -361,11 +366,16 @@ export class Pit {
       for (let i = 0; i < 4; i++) this.#regular();
       return this.dawn();
     }
+    if (this.seen) return; // everything else waits for the two in the ring
     if (night && night.day < day) for (const b of night.bouts) this.settle(b);
+    if (s.late) {
+      s.late = false;
+      return this.dawn();
+    }
     if (night?.day !== day || h < OPEN) return;
     if (!night.came) this.#evening();
     for (const b of night.bouts)
-      if (h > b.at + SLOT - 0.012 && b.won === undefined && b !== this.watched && !(b.a === 'you' || b.b === 'you')) this.settle(b); // prettier-ignore
+      if (h > b.at + SLOT - 0.012 && b.won === undefined && !(b.a === 'you' || b.b === 'you')) this.settle(b); // prettier-ignore
   }
   #evening() {
     const { s, trade } = this,

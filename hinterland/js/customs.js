@@ -68,15 +68,6 @@ export class Customs {
     }
     return v;
   }
-  // Ale in the house that has brewed, for those whose books are kept (js/village.js): cups, on a date. house: which household lives in which house.
-  ale(place, house, date) {
-    const h = this.villages().find(q => q.id === place),
-      l = {};
-    if (!h) return l;
-    const { i, cups } = this.all[0].store(this.of(h), date) ?? {};
-    for (const k in house) l[k] = house[k] === i ? cups : 0;
-    return l;
-  }
   // What somebody is at besides their work, if anything.
   who(p, day) {
     const v = this.known.get(p.home);

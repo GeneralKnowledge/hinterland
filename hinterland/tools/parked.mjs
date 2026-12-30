@@ -6,7 +6,14 @@
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
 const days = +(process.argv[2] ?? 5),
-  PLACES = process.argv[3]?.split(',') ?? ['nowhere', 'meridian', 'hartholm', 'birchholt', 'desert', 'valley'],
+  PLACES = process.argv[3]?.split(',') ?? [
+    'nowhere',
+    'meridian',
+    'hartholm',
+    'birchholt',
+    'desert',
+    'valley',
+  ],
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser();
 async function lives(where, n) {
@@ -15,13 +22,16 @@ async function lives(where, n) {
   await p.addInitScript(n => {
     window.BASE_TEST = true;
     window.BASE_DETAIL = 64;
-    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; // nobody looks
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])
+      WebGL2RenderingContext.prototype[k] = () => {}; // nobody looks
     let q = 4711;
     Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
     window.luck = () => (q = 1000 + n);
   }, n);
   await p.goto(s.url + 'hinterland/index.html', { timeout: 240000 });
-  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 });
+  await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+    timeout: 240000,
+  });
   console.error(where, 'opened');
   const out = await p.evaluate(
     async ([where, days]) => {
@@ -44,7 +54,10 @@ async function lives(where, n) {
       }[where](); // prettier-ignore
       g.living.settle();
       window.luck();
-      const all = () => JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() }), (k, v) => (typeof v === 'string' && v[0] === '{' ? JSON.parse(v) : v)),
+      const all = () =>
+          JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() }), (k, v) =>
+            typeof v === 'string' && v[0] === '{' ? JSON.parse(v) : v,
+          ),
         first = all();
       g.visit({ ...spot, yaw: 0, pitch: 0 }, { unseen: true });
       let ms = 0,
@@ -80,7 +93,14 @@ const HOUR = process.env.EXACT ? 0 : 0.05; // whoever is watched does within the
 function parts(a, b, at = [], out = []) {
   if (Object.is(a, b) || Math.abs(a - b) < HOUR) return out;
   if (a && b && typeof a === 'object' && typeof b === 'object') {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if ((at.length || !MINE.test(k)) && !(/^(ashlar|weald)$/.test(at[0]) && !/^(0,1|-1,1)$/.test(k)) && !(at[0] === 'book' && at[1] === 'lands') && !(LOOKS.test(k) && (a.kind ?? b.kind) === 'wreck')) parts(a[k], b[k], [...at, k], out);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)]))
+      if (
+        (at.length || !MINE.test(k)) &&
+        !(at.length === 1 && /^(ashlar|weald)$/.test(at[0]) && !/^(0,1|-1,1|village)$/.test(k)) &&
+        !(at[0] === 'book' && at[1] === 'lands') &&
+        !(LOOKS.test(k) && (a.kind ?? b.kind) === 'wreck')
+      )
+        parts(a[k], b[k], [...at, k], out);
   } else out.push([at, a, b]);
   return out;
 }
@@ -99,14 +119,28 @@ if (!process.env.EXACT)
 let bad = 0;
 for (const w of PLACES.slice(1)) {
   const l = parts(got[PLACES[0]].first, got[w].first);
-  if (l.length) console.log(`${w} begins with ${l.length} differences: ${l.slice(0, 4).map(([at, a, b]) => `${at.join('.')}: ${JSON.stringify(a)?.slice(0, 40)} / ${JSON.stringify(b)?.slice(0, 40)}`).join('; ')}`);
+  if (l.length)
+    console.log(
+      `${w} begins with ${l.length} differences: ${l
+        .slice(0, 4)
+        .map(
+          ([at, a, b]) =>
+            `${at.join('.')}: ${JSON.stringify(a)?.slice(0, 40)} / ${JSON.stringify(b)?.slice(0, 40)}`,
+        )
+        .join('; ')}`,
+    );
 }
 for (const w of PLACES) {
   const l = w === PLACES[0] ? [] : parts(got[PLACES[0]].all, got[w].all),
     by = {};
-  for (const [at, a, b] of l) (by[at.slice(0, 3).join('.')] ??= []).push(`${at.slice(3).join('.')}: ${JSON.stringify(a)?.slice(0, 50)} / ${JSON.stringify(b)?.slice(0, 50)}`);
+  for (const [at, a, b] of l)
+    (by[at.slice(0, 3).join('.')] ??= []).push(
+      `${at.slice(3).join('.')}: ${JSON.stringify(a)?.slice(0, 50)} / ${JSON.stringify(b)?.slice(0, 50)}`,
+    );
   bad += l.length;
-  console.log(`${w}: ${l.length} differences, ${got[w].ms.toFixed(0)} ms a day, ${got[w].most.toFixed(0)} ms the longest hour`);
+  console.log(
+    `${w}: ${l.length} differences, ${got[w].ms.toFixed(0)} ms a day, ${got[w].most.toFixed(0)} ms the longest hour`,
+  );
   for (const k in by) console.log(`   ${k} (${by[k].length}) ${by[k].slice(0, 2).join('; ')}`);
 }
 console.log(bad ? 'It is NOT the same world everywhere.' : 'The same world wherever one stands.');

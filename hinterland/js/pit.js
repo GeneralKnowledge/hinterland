@@ -180,7 +180,7 @@ export class PitHouse {
     if (['bar', 'book', 'second'].includes(o.as)) return part > OPEN - 0.06 ? into() : null;
     if (o.as === 'pass') return part > 0.36 && part < OPEN + 0.07 ? at(spots.wait[o.n % spots.wait.length], 'idle-subtle') : null; // prettier-ignore
     if (o.as === 'man') return part > OPEN - 0.04 ? into() : null;
-    return part > OPEN - 0.05 + 0.06 * (o.late ?? 0) && part < SHUT - 0.05 * m.q(36) ? into() : null;
+    return part > OPEN - 0.05 + 0.06 * (o.late ?? 0) && part < SHUT - 0.02 * m.q(36) ? into() : null;
   }
   says(m, n) {
     const o = this.p && this.guests?.of.get(m.i);
@@ -251,6 +251,10 @@ export class PitHouse {
     let F = this.next;
     if (F?.key !== key) F = this.next = { key, b, n: 0, told: P.foretold(b), men: [b.a, b.b].map(id => P.dials(id)), try: null, seed: null }; // prettier-ignore
     if (F.seed !== null) return true;
+    // the last one is to be over before the people go home, and whoever has just seen one sees the next from its beginning
+    const last = !N.bouts.some(o => o.k > b.k && o.won === undefined),
+      from = this.now?.saw === N.day ? max(b.at, this.hour) : b.at,
+      long = last ? max(200, min(560, (SHUT - from) * DAY)) : 430;
     const step = () => {
       F.try ??= new Bout(b.seed + F.n, ...F.men, {
         rounds: ROUNDS,
@@ -265,7 +269,7 @@ export class PitHouse {
       if (!over && t < 700) return false;
       const fits = over && over.won === F.told.won;
       if (fits) F.any ??= F.n;
-      if (fits && t > 110 && t < 560) F.seed = b.seed + F.n;
+      if (fits && t > 110 && t < long) F.seed = b.seed + F.n;
       else if (++F.n > 14) F.seed = b.seed + (F.any ?? F.n);
       F.try = null;
       return F.seed !== null;
@@ -336,6 +340,7 @@ export class PitHouse {
       l = [],
       put = (ms, qs, as) => ms.slice(0, qs.length).forEach((m, i) => l.push({ m, q: qs[i], as }));
     if (now.great && now.seats && now.day === day) return this.#sides(now.seats); // they stay where they are
+    if (now.seats && now.bout && (now.day !== day || this.hour > SHUT - 0.03)) return this.#sides(now.seats); // nobody goes home before it is decided
     now.day = day;
     if (P && now.great) this.#packs(l, here(G.low), here(G.mid), here(G.high));
     else if (P) {
@@ -436,7 +441,8 @@ export class PitHouse {
     if (now.bout) return;
     now.calm -= dt;
     const b = N.bouts.find(b => b.won === undefined);
-    if (!b || this.hour < b.at || now.calm > 0) return;
+    if (this.you && !this.you.man && this.you.b.won !== undefined) this.you = null; // they shouted the name, and nobody came
+    if (!b || this.hour < b.at || this.hour > SHUT || now.calm > 0) return;
     const yours = [b.a, b.b].indexOf('you');
     if (yours >= 0) {
       // they wait for whoever has signed on, as long as the evening lasts
@@ -458,7 +464,8 @@ export class PitHouse {
     });
     now.men = [b.a, b.b].map(id => (id === 'you' ? null : this.city.folk[this.city.thousand.at(id)]));
     now.stripped = [];
-    now.behind = yours < 0 ? max(0, (this.hour - b.at) * DAY - 6) : 0; // they did not wait for whoever has just come in
+    now.behind = yours < 0 && now.saw !== N.day ? max(0, (this.hour - b.at) * DAY - 6) : 0; // they did not wait for whoever has just come in
+    now.saw = N.day;
     now.seats = null;
     now.count = 0;
     P.watched = b;

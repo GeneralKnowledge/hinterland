@@ -159,6 +159,7 @@ export class Residents {
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
         if (mind !== undefined) trade.lives.becomes(mind, to);
+        if (age >= 14) trade.mail?.left(to, p.name, o.from);
         // they had a home there, however it ended
         if (age >= 10) trade.lives.happened({ who: [to], thing: 'home', did: 'left', loss: 0.3, place: trade.node[o.from]?.name, alone: +(o.folk.length === 1) }); // prettier-ignore
         return { ...p, born: Math.round(day - age * YEAR), mind: to };
@@ -189,6 +190,7 @@ export class Residents {
   }
   settles(p, mind) {
     this.trade.lives.becomes(p.mind, mind);
+    this.trade.mail?.settled(p.mind, mind);
   }
   // Does the place see to its own thieves?
   own(node) {

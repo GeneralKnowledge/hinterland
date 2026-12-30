@@ -17,6 +17,7 @@ import { roomOf, aloft, storey } from './raise.js';
 import { palace } from './palace.js';
 import { jobOf } from './thousand.js';
 import { near } from './ancestors.js';
+import { DESK } from './desks.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
@@ -181,7 +182,8 @@ export function indoors(g) {
           drawn(id, who, () => ({ kin: g.artists.street(c, known), at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (o => g.artists.wealthy(o.kin, { home: id, means: who.means, sand }))); // prettier-ignore
         } else {
           // who really sleeps there, and what they do (lodgings.js); or what is made there, and then nobody does
-          const { use, shops } = c.lodging,
+          const { use, shops, offices } = c.lodging,
+            desk = DESK[offices.get(d.i)],
             home = use.get(d.i),
             l = (home?.folk ?? []).filter(i => !(i in c.dead)),
             grown = l.filter(i => jobOf(i) !== 'child'),
@@ -195,9 +197,9 @@ export function indoors(g) {
           });
           who.heads += who.babes; // nobody counts them before they can walk
           if (home?.kind === 'shared') who.shared = home.homes;
-          room0 = home ? ROOM[home.kind] : 'workshop';
+          room0 = desk ?? (home ? ROOM[home.kind] : 'workshop');
           const does = home ? (WORK[likely] ?? ROWS) : shops.has(d.i) ? CRAFT : STORE;
-          who.trade = room0 === 'dormitory' ? null : does[floor(does.length * q(7))];
+          who.trade = desk || room0 === 'dormitory' ? null : does[floor(does.length * q(7))];
         }
         const Q = c.quarter,
           up = d.i >= UPSTAIRS,

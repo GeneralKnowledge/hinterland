@@ -30,6 +30,18 @@ const FELL = {
     kin: 'I had a cousin here. I never found the house.',
   },
   LOAD = { grain: 'Grain', wood: 'Firewood', yarn: 'Yarn', leather: 'Hides', clay: 'Clay', tallow: 'Tallow', staves: 'Staves' },
+  ASKED = {
+    rent: 'That nobody is put out for three weeks.',
+    gutter: 'Two pence a door, for the gutter.',
+    watch: 'A penny a door, for more guards at night.',
+    bread: 'That they open the store.',
+  },
+  DONE = {
+    rent: 'Nobody is put out now, for three weeks. Then we will see.',
+    gutter: 'We all pay, and one can cross the lane again in shoes.',
+    watch: 'There are more of them about at night now. I sleep better, and I pay for it.',
+    bread: 'They opened the store. It was three loaves each. I had forgotten the smell.',
+  },
   CALL = { landlord: 'who has houses to let', reckoner: 'the reckoner', baker: 'the baker', guard: 'of the guard', porter: 'a porter', hawker: 'who sells bread in the street', labourer: 'who works by the day', raker: 'the raker', spinner: 'who spins', weaver: 'the weaver', cobbler: 'the cobbler', potter: 'the potter', chandler: 'the candle maker', cooper: 'the cooper' }; // prettier-ignore
 
 // What one takes in one's hand there, and what one learns first.
@@ -256,6 +268,7 @@ export class Said {
       l.push(`The house is ${lord.name}’s. The nails I put in it are ${lord.name}’s now, too.`);
     const e = [...s.log].reverse().find(e => ['put out', 'lost the house', 'bought their door', 'has a door again', 'died', 'sold their door', 'fined', 'went away', 'took other work', 'ran away', 'ran home', 'opened their own door', 'took over the workshop', 'took the trade along', 'sealed', 'inherited', 'opened it again'].includes(e.kind) && s.d - e.day < 24 && e.by !== p.id && e.to !== p.id); // prettier-ignore
     if (e) l.push({ sealed: `There is a seal on ${e.name}’s door. Everything is still in there. If nobody comes who is family, the ruler has it.`, inherited: `${e.name} had family after all. ${this.name(e.by)} came with a letter, and has the key now.`, 'opened it again': `${this.name(e.by)} has ${e.name}’s old place. It went to the ruler first, naturally, with whatever was in the box.`, 'lost the house': `${this.name(e.by)}’s house is gone. ${e.what === 'fire' ? 'One hearth, and half the lane carried buckets.' : 'One day there is a wall there and one day there is not.'}`, 'put out': `${this.name(e.to)} has been put out. ${this.name(e.by)} had the door off the hinges by noon.`, 'bought their door': `${this.name(e.by)} has a door of their own now. We are very happy for them. Very.`, 'has a door again': `${this.name(e.by)} has a room again, after all that.`, died: `${this.name(e.who)} died. ${e.what === 'illness' ? 'It was the fever.' : e.what === 'a wound' ? 'It was not even the cut. It was what came after.' : 'Just like that.'}`, 'sold their door': `${this.name(e.by)} sold the house and still lives in it. As a tenant!`, fined: `They took ${this.name(e.by)}’s stall away, for a table with a cloth on it.`, 'went away': `${e.name ?? 'Somebody'} has gone, with the whole family. There was nothing to do here that anybody pays for.`, 'took other work': `${this.name(e.by)} carries stones at the wall now. The old work did not feed them.` , 'ran away': `${this.name(e.to)}’s ${e.name} is gone, in the middle of the night. Nobody asks why. Everybody looks at ${this.name(e.to)}.`, 'ran home': `${this.name(e.by)} has run home from learning. ${this.name(e.to)} opened the door and said nothing.`, 'opened their own door': `${this.name(e.by)} has a door of their own now, and does what ${this.name(e.to)} does, one street end further.`, 'took over the workshop': `${this.name(e.by)} came to sweep there once. Now it is their name on the door.`, 'took the trade along': `${e.name} has gone to look for a place where there is no ${e.what} yet.` }[e.kind]); // prettier-ignore
+    l.push(...this.#papers(p, h));
     if (!l.length)
       l.push(
         'One gets by.',
@@ -263,6 +276,35 @@ export class Said {
         'You learn who everybody is by what they carry.',
       );
     return any(l);
+  }
+  // What was decided, what is written down, who is locked up, and letters (offices.js, base/mail.js).
+  #papers(p, h) {
+    const { street } = this,
+      { s } = street,
+      l = [],
+      late = (kind, days, test = () => true) => s.log.findLast(e => e.kind === kind && s.d - e.day < days && test(e)),
+      n = i => this.name(i),
+      m = s.offices?.matter,
+      home = i => s.people[i]?.home === h.id;
+    if (m) l.push(m.by === p.id ? `I have said it, and now it has to be asked. ${ASKED[m.what]} In the hall, in front of everybody.` : `${n(m.by)} wants us in the hall. ${ASKED[m.what]}`); // prettier-ignore
+    const d = late('decided', 14) ?? late('decided against', 14);
+    if (d) l.push(`${d.n} for it and ${d.of} against. ${d.kind === 'decided' ? DONE[d.what] : 'So everything stays as it is. It is good at that.'}`); // prettier-ignore
+    if (d?.bought && d.by === p.id) l.push('There were hands down that I had counted as up. And the baker says somebody paid with new coin.'); // prettier-ignore
+    const j = late('locked up', 12, e => s.people[e.by]?.jail);
+    if (j) l.push(home(j.by) ? `${n(j.by)} is behind the court, until the judge has time. I bring the bread there. They look into the bread.` : `They have ${n(j.by)} behind the court until the day. ${n(j.by)}’s people walk there every morning with something in a cloth.`); // prettier-ignore
+    const w = late('it says otherwise', 40, e => home(e.by) && s.offices?.wrong.some(o => o.e === e.id));
+    if (w) l.push({ deed: 'I went to the record house. It says there that my house is not my house. I was born in it.', note: 'It says there that I owe more than I ever had in my hand. It is written down, so it must be so, they say.' }[w.what]); // prettier-ignore
+    const f = late('found the copy', 20);
+    if (f) l.push(f.to && home(f.to) ? `There was a copy! ${f.name === 'you' ? 'You found it. I have not forgotten.' : `${f.name ?? 'Somebody'} found it.`} I would never have been believed.` : `${f.of} at the record house took coin for ${{ page: 'cutting out a page', note: 'a sum', deed: 'somebody’s house' }[f.what]}. ${n(f.by)}’s coin.`); // prettier-ignore
+    const r = late('would not be paid', 20);
+    if (r && r.by !== p.id) l.push(`${n(r.by)} wanted to pay ${r.name} for something that is written down, and ${r.name} called the guard.`); // prettier-ignore
+    const u = late('spoke up', 20);
+    if (u) l.push(u.by === p.id ? 'I had not wanted to say anything. Then I saw them standing there, and it was the wrong one.' : `${n(u.by)} stood up in the middle of it and said who it really was. You could hear the beams.`); // prettier-ignore
+    const c = late('a letter came', 30, e => home(e.to));
+    if (c) l.push({ sends: `${c.name} has sent something, from ${c.of}. We were not going to ask again.`, cannot: `${c.name} wrote. It took a whole page to say no.`, asks: `${c.name} writes from ${c.of} that they have nothing. As if we were at court here.`, died: `There was a letter from ${c.of}. I would rather there had been none.` }[c.what] ?? `${c.name} has written, from ${c.of}! I have had it read to me three times.`); // prettier-ignore
+    const g = !c && late('a letter went', 30, e => home(e.by));
+    if (g) l.push(`We have written to ${g.name}, in ${g.of}. ${s.d - g.day > 14 ? 'It has been a long time now. One looks at every cart.' : 'It goes with the next cart.'}`); // prettier-ignore
+    return l.filter(Boolean);
   }
   // One line about each household, for the tools and the curious.
   list() {

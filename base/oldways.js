@@ -656,6 +656,38 @@ const PICTURES = {
     stick(b, [0, 0, 0.1], [0, 0.42, -0.02], 0.025);
     b.block(0, 0.36, -0.03, 0.12, 0.14, 0.34, I);
   },
+  // what a city hangs over its own doors: the court, the hall, the records, who writes for others, and letters
+  scales: b => {
+    stick(b, [0, 0.1, 0], [0, 0.5, 0], 0.03, I);
+    stick(b, [0, 0.42, -0.24], [0, 0.46, 0.24], 0.022, I);
+    for (const e of [-1, 1]) {
+      const y = 0.44 + 0.02 * e;
+      for (const o of [-0.07, 0.07]) stick(b, [0, y, e * 0.23], [0, 0.17, e * 0.23 + o], 0.008, I);
+      b.block(0, 0.13, e * 0.23, 0.17, 0.045, 0.19, I);
+    }
+  },
+  hand: b => {
+    b.block(0, 0, 0, 0.07, 0.22, 0.24, { ...T, seed: 0.35 });
+    for (let i = 0; i < 4; i++) b.block(0, 0.2, -0.09 + i * 0.06, 0.06, [0.2, 0.25, 0.23, 0.17][i], 0.045, T);
+    stick(b, [0, 0.06, 0.1], [0, 0.22, 0.22], 0.03, T);
+  },
+  book: b => {
+    b.block(0, 0.05, 0, 0.15, 0.4, 0.3, E).block(0, 0.075, -0.02, 0.11, 0.35, 0.3, B);
+    for (const y of [0.13, 0.33]) b.block(0, y, 0, 0.17, 0.03, 0.31, I);
+  },
+  quill: b => {
+    stick(b, [0, 0, 0.16], [0, 0.5, -0.12], 0.012, B);
+    for (let i = 0; i < 6; i++) {
+      const v = 0.36 + i * 0.12;
+      for (const e of [-1, 1]) stick(b, [0, 0.5 * v, 0.16 - 0.28 * v], [0, 0.5 * v + 0.1, 0.16 - 0.28 * v + e * 0.075 - 0.03], 0.018, B);
+    }
+    b.block(0, -0.06, 0.18, 0.12, 0.1, 0.12, E);
+  },
+  letter: b => {
+    b.block(0, 0.08, 0, 0.05, 0.3, 0.46, B);
+    for (const e of [-1, 1]) stick(b, [0.03, 0.37, e * 0.22], [0.03, 0.22, 0], 0.008, E);
+    b.block(0, 0.18, 0, 0.08, 0.08, 0.08, rag(2));
+  },
   ale: b => {
     for (let i = 0; i < 9; i++)
       stick(
@@ -667,7 +699,7 @@ const PICTURES = {
       );
   }, // a bush on a pole: there is fresh ale
 };
-export const TRADES = Object.keys(PICTURES).filter(k => k !== 'ale' && k !== 'hammer'); // taverns and smithies hang out their own
+export const TRADES = Object.keys(PICTURES).filter(k => !['ale', 'hammer', 'scales', 'hand', 'book', 'quill', 'letter'].includes(k)); // taverns, smithies and the city hang out their own
 export function sign(b, what, y = 2.75, k = 0) {
   const t = 0.05 * (hash(k, 1, 1617) - 0.5),
     z = -0.95;

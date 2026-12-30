@@ -14,6 +14,7 @@ import { OPEN, SHUT, SLOT, ROUNDS } from 'base/pit.js';
 import { front, inside, DOOR, SIZE } from 'base/pithouse.js';
 import { hash } from 'base/random.js';
 import { spare } from 'base/spare.js';
+import { DESKS } from './desks.js';
 import { booth } from './game/booth.js';
 
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
@@ -46,7 +47,7 @@ export class PitHouse {
   tells(P) {
     if (!P) return;
     const { thousand } = this.city,
-      grown = i => i >= 420 && i < 990 && !(i >= 520 && i < 640) && !thousand.office(i);
+      grown = i => i >= 420 && i < 990 && !(i >= 520 && i < 640) && !thousand.office(i) && !(i in DESKS);
     P.fits = id => {
       const i = thousand.at(id);
       return grown(i) && sexOf({ name: thousand.nameOf(i) }) !== 1;

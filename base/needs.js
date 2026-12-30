@@ -217,8 +217,8 @@ export class Needs {
       if (v > 1.2 && !here.some(a => a.good === g)) ways.push([v - 0.6, () => this.want(n, g)]);
     // and whatever there is so much of that it is cheap, and more than anybody here will eat before it goes off
     const [cheap, g] = SMALL.map(g => [GOODS[g].coin / this.price(n.id, g) - 0.4 * this.r(), g]).sort((a, b) => b[0] - a[0])[0]; // prettier-ignore
-    if (cheap > 1.1 && !here.some(a => a.good === g) && this.spare(n.id, g) >= 2 * GOODS[g].asks[2])
-      ways.push([0.8, () => this.turn(null, { dir: 'spare', node: n.id, good: g })]);
+    if (cheap > 1 && !here.some(a => a.good === g) && this.spare(n.id, g) >= 2 * GOODS[g].asks[2])
+      ways.push([2.2, () => this.turn(null, { dir: 'spare', node: n.id, good: g })]);
     if (!has('guard')) ways.push([1.3, () => this.#guard(n)]);
     if ((war || robbed) && !here.some(a => a.good === 'sword'))
       ways.push([

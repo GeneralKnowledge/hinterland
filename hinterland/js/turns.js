@@ -11,7 +11,7 @@ const cap = s => s[0].toUpperCase() + s.slice(1),
     lack: [
       w => `I need ${w.them}, ${w.when}. ${w.pay} in coin, to whoever brings them.`,
       w =>
-        `${cap(w.them)}. That is all I am short of, and I am short of it ${w.when}. There are ${w.pay} in coin in it.`,
+        `${cap(w.them)}. That is all I am short of. There are ${w.pay} in coin in it, if they come ${w.when}.`,
       w =>
         `Have you any ${w.many}? I need ${w.them}, and I would give ${w.pay} in coin. ${cap(w.when)}, if it can be.`,
     ],
@@ -55,7 +55,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1),
       w => `There is talk in ${w.to} about ${w.them}. Do not add to it. ${w.pay} in coin.`,
     ],
   };
-// The words of an ask, and why, as the one who asks would say them. Where the deed was unseen, whoever asks who it was cannot say what it was.
+// The words of an ask, as the one who asks would say them, and why, where they have not said so already: whoever has too few or too many. Nobody who
+// asks for silence says what it is about, and whoever asks who it was does not know.
 export function says(a, { name, book, day }) {
   const dir = a.dir ?? 'lack',
     G = GOODS[a.good],
@@ -71,7 +72,7 @@ export function says(a, { name, book, day }) {
     },
     l = FRAMES[dir],
     text = [l[a.id % l.length](w)],
-    why = e && !(e.quiet && dir === 'find') && because({ kind: 'ask', why: [a.e] }, name, book);
+    why = e && (dir === 'lack' || dir === 'spare') && because({ kind: 'ask', why: [a.e] }, name, book);
   if (why) text.push(why);
   return text;
 }

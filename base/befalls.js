@@ -10,8 +10,8 @@
 import { GOODS, SMALL } from './everyday.js';
 import { because } from './ledger.js';
 
-const GAP = 12, // days between two of them at one place
-  OFTEN = 0.07; // a day, at a place where it may
+const GAP = 8, // days between two of them at one place
+  OFTEN = 0.13; // a day, at a place where it may
 
 export class Befalls {
   constructor(needs) {

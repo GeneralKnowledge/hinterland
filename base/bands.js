@@ -6,6 +6,7 @@
 //
 // Part of base/trade.js, made where its setting has `glades`: [[x, z], ...] places to camp (and `wet`: [[x, z, x, z of the water], ...] places by still water), and `sky`: how many days the moon is behind the calendar.
 // Kept in trade.s.bands, plain data: { list: [band], next }. A band:
+//   (and rings: [{ id: a node, x, z, by, since, left }] farms that such people took and put stakes round, the newest first)
 //   { id, name, x, z, moved, men: [{ i, n, tier, hp, from: a node, why: 'hungry' | 'robbed' | 'empty' | 'followed', since }], food, sure: 0..1 how much
 //     they hold to their customs, own: -1..1 what they make of whoever is playing, in: whether that one was taken in, shuns: { node: day }, past: other names, ways,
 //     young: children, who take part in no fight; today: { day, got: 'deer' | 'small' | null }, what the hunt brings home; racks: [{ kind, since }] hides that are
@@ -32,6 +33,8 @@ const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 
   CAUGHT = [0.94, 1.06, 1.1, 0.8], // what a day in the wood feeds, by season, from spring on
   FISH = [0.05, 0.07, 0.07, 0.02], // and what still water gives on top of that, to those who live beside it
   WATER = 1500, // how far the hungry go to live by it
+  TAKE = 5, // how many it takes to walk into a farm and stay
+  RINGS = 3, // rings of stakes that are remembered
   D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const BEASTS = ['wolf', 'stag', 'bear', 'raven'];
 // Those that go on four legs and hunt: whoever keeps to one long enough goes about like it.
@@ -258,6 +261,7 @@ export class Bands {
       }
       return;
     }
+    if (b.holds) this.#keeps(b, day);
     if (b.food <= 0) this.#hungry(b, season);
     else delete b.lean;
     if (!this.list.includes(b) || this.held(b)) return;
@@ -504,6 +508,8 @@ export class Bands {
             !trade.near(n.x, n.z),
         ) // prettier-ignore
         .sort((p, q) => D(p, b) - D(q, b))[0];
+    if (b.holds) return;
+    if (n && !this.held(b) && this.#may(b, n) && this.r() < 0.25) return void this.takes(b, n);
     if (n && !this.held(b) && this.r() < 0.3) {
       const N = s.nodes[n.id],
         k = Math.min(N.stock.food - 3, b.men.length * 1.6, 12);
@@ -556,6 +562,64 @@ export class Bands {
     this.onChange(b, 'ways');
     return e;
   }
+  // Whoever has done that has nothing left to be ashamed of, and no reason to go on creeping to a barn at night. Enough of them together, and hungry, walk
+  // into a farm by day and stay: they put stakes round it, as tall as a house, and eat what is there (b.holds: { id, since, till }, and where they came
+  // from in b.back). It is for a while only. The ring of stakes is left standing behind them (s.rings), and says for years what was here.
+  #may(b, n) {
+    return (
+      (b.ways.ate ?? 0) > 0 &&
+      !b.wet &&
+      !b.holds &&
+      n.kind === 'farm' &&
+      b.men.length >= TAKE &&
+      !this.s.rings?.some(g => g.id === n.id && !g.left)
+    );
+  }
+  takes(b, n, day = this.day) {
+    const N = this.trade.s.nodes[n.id],
+      rings = (this.s.rings ??= []);
+    b.back = [b.x, b.z];
+    [b.x, b.z] = [n.x, n.z];
+    b.holds = { id: n.id, since: day, till: day + 6 + Math.floor(9 * this.r()) };
+    b.moved = day;
+    b.food += Math.max(0, Math.min(N.stock.food - 1, b.men.length * 2));
+    N.stock.food = Math.min(N.stock.food, 1);
+    delete b.lean;
+    rings.unshift({ id: n.id, x: n.x, z: n.z, by: b.id, since: day });
+    rings.length = Math.min(rings.length, RINGS);
+    const e = this.#note(b, 'took the place', { by: b.id, to: n.id, n: b.men.length, w: 3 }, day);
+    b.ways.because.holds = e?.id;
+    this.onChange(b, 'place');
+    return e;
+  }
+  // Each day there: whatever comes into the place goes to them. When the time is up, or too few of them are left to hold it, they are gone before light.
+  #keeps(b, day = this.day) {
+    const { holds } = b,
+      N = this.trade.s.nodes[holds.id];
+    if (N && N.stock.food > 1) {
+      const k = Math.min(N.stock.food - 1, b.men.length);
+      N.stock.food -= k;
+      b.food += k;
+    }
+    if (day >= holds.till || b.men.length < 3) this.gone(b, day);
+  }
+  gone(b, day = this.day) {
+    const { holds } = b;
+    if (!holds) return;
+    const g = this.s.rings?.find(g => g.id === holds.id && !g.left);
+    if (g) g.left = day;
+    this.#note(
+      b,
+      'left the place',
+      { by: b.id, to: holds.id, n: Math.round(day - holds.since), why: [b.ways.because.holds], w: 1 },
+      day,
+    );
+    if (b.back) [b.x, b.z] = b.back;
+    delete b.holds;
+    delete b.back;
+    b.moved = day;
+    this.onChange(b, 'place');
+  }
   #home(b, m, what, quiet) {
     b.men = b.men.filter(o => o !== m);
     const N = this.trade.s.nodes[m.from];
@@ -563,6 +627,7 @@ export class Bands {
     if (!quiet) this.#note(b, 'came in from the wild', { to: m.from, name: m.n, what });
   }
   #end(b, by) {
+    if (b.holds) this.gone(b);
     this.s.list = this.list.filter(o => o !== b);
     this.#note(b, 'scattered', { by: by ?? null, to: b.id, name: b.name, w: 2 });
     this.onChange(b, 'end');
@@ -574,7 +639,7 @@ export class Bands {
   }
   // They pack up and make their fire in another glade. False if there is none, or somebody is with them.
   move(b) {
-    if (this.held(b)) return false;
+    if (this.held(b) || b.holds) return false;
     const at = site({
       near: [b.x, b.z],
       from: 300,

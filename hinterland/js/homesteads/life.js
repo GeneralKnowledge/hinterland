@@ -126,6 +126,10 @@ export class Farms {
   r(of) {
     return draw(this.s, of);
   }
+  // People out of the wood have walked in and put stakes round the farm (base/bands.js `rings`): while they are there nobody who lives here is seen out of doors.
+  held(o) {
+    return !!this.trade()?.bands?.s.rings?.some(g => g.id === o.id && !g.left);
+  }
   one(of, l) {
     return l[Math.floor(this.r(of) * l.length)];
   }

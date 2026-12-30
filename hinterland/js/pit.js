@@ -924,7 +924,7 @@ export class PitHouse {
         `${city.title}, in the fighting pit`,
         () => {
           late(0.6);
-          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
+          return { inside: 0, z: 5.2, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
         },
       ],
       [
@@ -936,7 +936,7 @@ export class PitHouse {
           this.rules?.makes();
           late(0.6);
           g.living.advance(g.date());
-          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
+          return { inside: 0, z: 5.2, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
         },
       ],
     ];

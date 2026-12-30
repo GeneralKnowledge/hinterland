@@ -217,6 +217,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
   the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
   It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
+- **Nobody ever came for a taken farm** (30 December 2026, Reuben 04:17: "unless they're having a blood festival ... trick people to come in to rescue them and then
+  shut the gates behind them"; he likes the thought of an army sent home without arms, not the sight of it being done). From the third day a band that holds a farm may
+  feast (`blood feast`; the ring then stays up). Whoever rules the farm sends 10 to 21 men from its seat (`went to free`, a patrol with `rescue`). When they arrive
+  (`arrives` in `base/bands.js`, asked by `base/trade.js`) the gate is shut behind them and they give themselves up (`gave themselves up`, weight 3): each has `maimed`
+  ('arm', a few 'arms'), the party walks home with `maimed`, and at home they are people to feed, not soldiers (`came home maimed`, weight 3; `base/follows.js`: fear,
+  unrest, weariness, less trust in the court). The band has a way `cruel` from then on and is gone within two days. None of it is fought out or drawn: it is told, and it
+  travels as tales. Not there yet: the men seen on the road and in the city as they are, anybody taking revenge, the same for an army in a war.
 - **The marked had nothing to show for it** (30 December 2026, Reuben 04:17: "build a wooden palisade around the town to take over it. And they only do this temporarily").
   A band that has eaten its dead (`ways.ate`), five or more of them and hungry, may walk into a farm and stay 6 to 14 days (`takes`, `gone` in `base/bands.js`; `b.holds`,
   `b.back`; deeds `took the place` weight 3 and `left the place`). They eat what is there. Round the houses stands a ring of pointed trunks taller than the eaves, with one

@@ -291,3 +291,51 @@ test('the marked, enough of them and hungry, walk into a farm, put stakes round 
   assert.equal(style({ why: 'marked' }), 'stakes');
   for (let i = 0; i < 20; i++) assert.ok(clad('stakes', 'm' + i, { grim: true }).gear > 0);
 });
+
+test('a feast inside the stakes: men are sent to free the farm, the gate shuts behind them, and they come home maimed', async () => {
+  const { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    { net } = await import('hinterland/js/roads.js'),
+    { told } = await import('hinterland/js/told.js');
+  let done = null;
+  for (let seed = 1; seed < 12 && !done; seed++) {
+    const t = new Trade(net(), new Ledger(), seed),
+      heard = [];
+    t.ledger.on(['took the place', 'blood feast', 'went to free', 'gave themselves up', 'came home maimed', 'left the place'], e => heard.push(e)); // prettier-ignore
+    t.advance(20);
+    const b = t.bands.list.find(o => o.men.length > 5 && !o.wet);
+    if (!b) continue;
+    b.ways.ate = 1;
+    const side = Object.keys(t.s.sides),
+      men = Object.fromEntries(side.map(id => [id, t.s.sides[id].men]));
+    for (let d = 21; d < 120 && !heard.some(e => e.kind === 'left the place'); d++) {
+      if (!b.holds) b.food = 0;
+      t.advance(d);
+    }
+    if (heard.some(e => e.kind === 'came home maimed')) done = { t, b, heard, men };
+  }
+  assert.ok(done, 'in eleven lands no feast in a taken farm drew anybody in');
+  const { t, b, heard } = done,
+    of = k => heard.find(e => e.kind === k),
+    [took, feast, went, gave, home, left] = ['took the place', 'blood feast', 'went to free', 'gave themselves up', 'came home maimed', 'left the place'].map(of); // prettier-ignore
+  assert.ok(took && feast && went && gave && home && left);
+  assert.ok(feast.day - took.day >= 2, 'not on the first day');
+  assert.ok(went.n >= 5 && gave.n <= went.n && home.n <= gave.n, `${went.n} ${gave.n} ${home.n}`);
+  assert.equal(gave.by, b.id);
+  assert.equal(t.node[home.to].kind, 'city', 'they come back to where they were sent from');
+  assert.ok(home.w === 3 && gave.w === 3, 'it is told far');
+  assert.ok(left.day >= gave.day && left.day <= gave.day + 3, 'and those who did it are gone soon after');
+  assert.ok(b.ways.cruel === 1 && b.ways.guests === -1);
+  assert.ok(!t.s.parties.some(p => p.maimed), 'nobody of them is still on the road');
+  // they are no soldiers any more: the side has fewer men than it had, by as many as came back
+  assert.ok(
+    t.s.sides[home.side].men <= done.men[home.side] - home.n + 12,
+    'they were not counted as men again',
+  );
+  for (const e of heard) {
+    const s = told(e, id => t.node[id]?.name ?? t.bands.of(id)?.name ?? String(id));
+    assert.ok(s.length > 20 && !/undefined|NaN/.test(s), s);
+  }
+  // nothing that is told says how it was done
+  assert.ok(!/cut|saw|axe|blood on/i.test(told(gave, String) + told(home, String)));
+});

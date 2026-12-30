@@ -190,6 +190,34 @@ test('whoever has signed and does not come has lost, and is not known at the doo
   t.advance(d + 1.1);
   assert.deepEqual([b.won, b.how, pit.s.you.known], [1 - side, 'did not come', 0]);
 });
+test('a bout that somebody is watching goes on past midnight: it ends as it was seen, is paid once, and only then comes the next day', () => {
+  for (const yours of [true, false]) {
+    const t = begun(3, 6),
+      { pit } = t.works.meridian;
+    let d = 6;
+    if (yours) while (!pit.signs()) (t.advance(++d), (pit.s.you.known = 0.6));
+    else while (!pit.s.night.bouts.length) t.advance(++d);
+    const { night } = pit.s,
+      b = night.bouts.find(b => !yours || b.a === 'you' || b.b === 'you'),
+      side = Math.max(0, [b.a, b.b].indexOf('you')),
+      logged = () => pit.s.log.filter(e => e.day === d && e.a === b.a && e.b === b.b);
+    t.advance(d + 0.6);
+    assert.equal(b.won, undefined);
+    pit.watched = b;
+    t.advance(d + 1.12);
+    assert.equal(b.won, undefined, 'settled over their heads');
+    assert.equal(pit.s.night, night);
+    assert.ok(pit.settle(b, { won: side, how: 'knocked out', round: 4 }));
+    pit.watched = null;
+    t.advance(d + 1.2);
+    assert.equal(b.won, side);
+    assert.equal(pit.settle(b), null);
+    assert.equal(logged().length, 1);
+    assert.equal(pit.s.night.day, d + 1, 'the next night is made');
+    assert.ok(night.bouts.every(b => b.won !== undefined));
+    assert.equal(wrong(t.s), null);
+  }
+});
 test('somebody who plays can hit, cover up and get out of the way', () => {
   const does = { on: 1, by: 0, next: null, guard: false },
     b = new Bout(5, {}, {});

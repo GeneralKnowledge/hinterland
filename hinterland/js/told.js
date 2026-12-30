@@ -35,6 +35,8 @@ export function told(e, name, when) {
     // the fighting pit (base/pit.js)
     case 'pit fight':
       return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
+    case 'pit champion':
+      return up(e.what === 'kept' ? `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and is still the best there is.` : `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and nobody there is better now.`); // prettier-ignore
     case 'pit recruit':
       return up({ glory: `${e.who} boxes in the pit in ${name(e.node)} now, and says it is not for the coin.`, coin: `${e.who} boxes in the pit in ${name(e.node)} now, for ${e.n || 'a little'} coin.`, debt: `${e.who} owes the pit in ${name(e.node)}, and pays with their fists.`, pushed: `${e.who} was put into the ring in ${name(e.node)}. Nobody asked them.` }[e.what]); // prettier-ignore
     case 'pit fighter hurt':

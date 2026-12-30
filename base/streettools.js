@@ -21,6 +21,26 @@ const heaped = (b, heap) => {
 const HOOP = [{ at: [0, 0, 0], way: [0, 0, 1], r: 0.0125 }];
 
 export const THINGS = {
+  // what somebody has bet, on a piece of paper torn off something else, and what they would still bet, in a purse with its string round a finger
+  slip: {
+    build(b) {
+      b.block(0, 0.02, 0, 0.085, 0.09, 0.003, { ...rag(5), seed: 0.35, pitch: 0.12 });
+      b.block(0.004, 0.1, 0.012, 0.08, 0.075, 0.003, { ...rag(5), seed: 0.35, pitch: 0.34 });
+      for (let i = 0; i < 3; i++) b.block(-0.006, 0.045 + i * 0.026, 0.0045 + i * 0.004, 0.05 - 0.012 * (i & 1), 0.005, 0.002, { mat: BURNT, ...no, pitch: 0.15 }); // prettier-ignore
+    },
+    grips: [{ at: [0, 0.01, 0], way: [0, 0, 1], flat: true }],
+    end: [0, 0.17, 0],
+  },
+  purse: {
+    build(b) {
+      drum(b, [0, -0.13, 0], [0, -0.06, 0], 0.042, { ...rag(1), thin: 0.9 }, 7);
+      drum(b, [0, -0.06, 0], [0, -0.015, 0], 0.038, { ...rag(1), thin: 0.35 }, 7);
+      drum(b, [0, -0.015, 0], [0, 0.02, 0], 0.013, { ...rag(1), thin: 1.9 }, 7);
+      for (const [x, y] of [[-0.02, 0.045], [0.012, 0.055]]) drum(b, [x, y, -0.004], [x, y, 0.002], 0.016, { ...I, seed: 0.8 }, 8);
+    }, // prettier-ignore
+    grips: [{ at: [0, 0, 0], r: 0.013 }],
+    end: [0, -0.13, 0],
+  },
   handbell: {
     build(b) {
       stick(b, [0, -0.09, 0], [0, 0.06, 0], 0.015, w);

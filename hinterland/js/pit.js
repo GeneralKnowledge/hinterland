@@ -10,6 +10,7 @@ import { Bout } from 'base/boxing.js';
 import { KIT, sexOf } from 'base/clothes.js';
 import { Crowd, GEAR, WEAR } from 'base/crowd.js';
 import { rough } from 'base/handmade.js';
+import { Packed, Ways } from 'base/packed.js';
 import { OPEN, SHUT, SLOT, ROUNDS } from 'base/pit.js';
 import { front, inside, DOOR, SIZE } from 'base/pithouse.js';
 import { hash } from 'base/random.js';
@@ -20,14 +21,19 @@ import { booth } from './game/booth.js';
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
   DAY = 1800,
   MOST = 172, // bodies in there
+  FULL = 760, // and on a great night, of whom all but the wall round the ring only stand there (base/packed.js)
+  LITE = 0.62, // so much of that on a telephone
   KEEPER = 737, // the four who work there: at the door, at the barrels, at the slate, in the corners. They are at home nowhere else in the city's day
   SAYS = {
     low: ['Hit him! No, the other one!', 'I had him at two to one. I had a house, once.', 'Do not lean on the plank. The plank is new. It is always new.', 'Mind my beer. Mind my BEER.', 'He bit me, in the spring. Lovely man otherwise.', 'My wife thinks I am at church. My wife is up there.'], // prettier-ignore
     mid: ['You see the feet from here. It is all in the feet.', 'He drops the left when he is tired. Watch.', 'I only come for the company.', 'They say one of them is paid. They always say that.'], // prettier-ignore
     high: ['The air is better up here. It could hardly be worse.', 'I do not look when they fall. I look directly afterwards.', 'My husband owns half of the one on the left.', 'One of them bowed to me once. He had no teeth. It was charming.'], // prettier-ignore
+    ring: ['Get back in there!', 'Not on MY feet.', 'Push, when he comes. Not before. When he comes.', 'I have his blood on my good shirt. I will never wash it.', 'There is no rope tonight. We are the rope.'], // prettier-ignore
     door: { known: 'You are all right. In you go.', pass: 'That is Tuesday’s. But it is a good pass. In.', boxes: 'They are waiting for you. Do you want a stool, or a priest?', 'one short': 'We are one short tonight. If you have two hands you can come in.' }, // prettier-ignore
   };
 
+// Once in a while there is a great night (night.great in base/pit.js): the ropes are down, and people stand round the sand and shove whoever comes to them back in.
+// Then there are four times as many: the city's own as far as they go, and behind them others who have walked in from everywhere and whom nobody knows by name.
 export class PitHouse {
   constructor(city) {
     this.city = city;
@@ -52,6 +58,11 @@ export class PitHouse {
       const i = thousand.at(id);
       return grown(i) && sexOf({ name: thousand.nameOf(i) }) !== 1;
     };
+  }
+  // Whether it is a great night tonight.
+  get great() {
+    const N = this.rules?.s.night;
+    return !!N?.great && N.day === floor(this.g.date());
   }
   get hour() {
     return ((this.g.date() % 1) + 1) % 1;
@@ -137,7 +148,7 @@ export class PitHouse {
         u = hash(m.i, 3, 2342),
         // the women go to the top, out of the way of what is thrown, and so does whoever can pay for it
         up = she ? (u < 0.85 ? 'high' : 'mid') : u < fine ? 'high' : u < 0.3 + fine ? 'mid' : 'low';
-      if (G[up].length >= { low: 96, mid: 36, high: 38 }[up]) return;
+      if (G[up].length >= (N.great ? { low: 210, mid: 90, high: 90 } : { low: 96, mid: 36, high: 38 })[up]) return; // prettier-ignore
       G[up].push(m);
       of.set(m.i, { as: up, sure, late: hash(m.i, day, 2343) });
     };
@@ -146,7 +157,7 @@ export class PitHouse {
       if (m && (N.came ? N.bouts.some(b => b.bets.some(e => e[0] === q.id)) : hash(m.i, day, 2344) < 0.7))
         come(m, true);
     }
-    for (const m of folk) if (m.i >= 104 && m.i < 990 && !city.clubs.of?.is.has(m.i) && hash(m.i, day, 2345) < (sexOf(m.p) === 1 ? 0.17 : 0.34)) come(m); // prettier-ignore
+    for (const m of folk) if (m.i >= 104 && m.i < 990 && !city.clubs.of?.is.has(m.i) && hash(m.i, day, 2345) < (sexOf(m.p) === 1 ? 0.17 : 0.34) * (N.great ? 2 : 1)) come(m); // prettier-ignore
     return G;
   }
   // Where one of them is in the kth stretch of the day, if it is here.
@@ -193,6 +204,7 @@ export class PitHouse {
       p.w = null;
     }
     if (far < 400) this.#looks(4);
+    if (far < 90 && this.great) spare.work('pit crowd', 3, () => this.#ways().step());
     // nobody gets past whoever stands at the door
     const { st } = g;
     if (!rooms.now && far < 20 && !g.flight?.on) {
@@ -220,6 +232,10 @@ export class PitHouse {
   may() {
     return this.open && !!(this.rules.way() || this.bribed === floor(this.g.date()));
   }
+  // The movements of those who only stand there, gone through before anybody opens the door.
+  #ways() {
+    return (this.g.stage.packed ??= new Ways(this.g.stage.moves));
+  }
   // Looks for a bout that goes as this one would have gone unseen. Returns whether there is one.
   #looks(ms) {
     const P = this.rules,
@@ -232,7 +248,11 @@ export class PitHouse {
     if (F?.key !== key) F = this.next = { key, b, n: 0, told: P.foretold(b), men: [b.a, b.b].map(id => P.dials(id)), try: null, seed: null }; // prettier-ignore
     if (F.seed !== null) return true;
     const step = () => {
-      F.try ??= new Bout(b.seed + F.n, ...F.men, { rounds: ROUNDS, throws: b.throws });
+      F.try ??= new Bout(b.seed + F.n, ...F.men, {
+        rounds: ROUNDS,
+        throws: b.throws,
+        wall: N.great && 'people',
+      });
       for (let i = 0; i < 40 && !F.try.over; i++) {
         F.try.step(0.1);
         F.try.news.length = 0;
@@ -253,14 +273,15 @@ export class PitHouse {
   #in() {
     const { homes } = this.city,
       { p } = this,
-      b = new Mason(p.k);
+      b = new Mason(p.k),
+      { great } = this;
     let V;
-    rough(b, p.k, o => (V = inside(o, { k: p.k, dyes: this.city.kind.dyes })), 0.008);
-    this.#ready();
+    rough(b, p.k, o => (V = inside(o, { k: p.k, dyes: this.city.kind.dyes, great })), 0.008);
+    this.#ready(great);
     const m = new THREE.Mesh(b.geometry(), homes.deep),
       group = new THREE.Group();
     group.add(m);
-    this.now = { V, seats: null, look: 0, heat: 0.25, bout: null, b: null, t: 0, calm: 0, called: 0 };
+    this.now = { V, great, seats: null, look: 0, heat: 0.25, bout: null, b: null, t: 0, calm: 0, called: 0 };
     this.g.stage.scene.add(this.group);
     return {
       group,
@@ -286,12 +307,15 @@ export class PitHouse {
       },
     };
   }
-  #ready() {
-    if (this.crowd) return;
-    const { homes } = this.city,
-      { U } = homes;
-    this.group = new THREE.Group();
-    this.crowd = new Crowd(this.g.stage, { max: MOST + 12, uFolk: U.uFolk, uFire: U.uFire, uBounce: U.uBounce, mat: homes.deep, into: this.group }); // prettier-ignore
+  #ready(great) {
+    const had = ((this.sorts ??= {})[great] ??= {});
+    if (!had.crowd) {
+      const { homes } = this.city,
+        { U } = homes;
+      had.group = new THREE.Group();
+      had.crowd = new Crowd(this.g.stage, { max: (great ? FULL : MOST) + 12, uFolk: U.uFolk, uFire: U.uFire, uBounce: U.uBounce, mat: homes.deep, into: had.group, packed: great }); // prettier-ignore
+    }
+    Object.assign(this, had);
   }
   // Who is in there now, and where each of them stands: whoever came first has the best place.
   #seat() {
@@ -305,27 +329,98 @@ export class PitHouse {
       here = l => l.filter(m => !m.p.dead && city.where(m, date, {}).hid && m.B?.place === 'pit'),
       l = [],
       put = (ms, qs, as) => ms.slice(0, qs.length).forEach((m, i) => l.push({ m, q: qs[i], as }));
+    if (now.great && now.seats && now.day === day) return this.#sides(now.seats); // they stay where they are
     now.day = day;
-    if (P) {
+    if (P && now.great) this.#packs(l, here(G.low), here(G.mid), here(G.high));
+    else if (P) {
       const low = [...mix(spots.rail, 1), ...mix(spots.floor, 2)];
       put(here(G.low), low, 'low');
       put(here(G.mid), mix(spots.mid, 3), 'mid');
       put(here(G.high), mix(spots.high, 4), 'high');
+    }
+    if (P) {
       const staff = [
         ['bar', spots.serve[0]],
         ['book', spots.book[0]],
         ['second', spots.second[0]],
       ];
-      for (const [n, [as, q]] of staff.entries()) if (this.hour > OPEN - 0.05 && this.hour < SHUT && folk[KEEPER + 1 + n]) l.push({ m: folk[KEEPER + 1 + n], q, as }); // prettier-ignore
+      for (const [n, [as, q]] of staff.entries()) if (q && this.hour > OPEN - 0.05 && this.hour < SHUT && folk[KEEPER + 1 + n]) l.push({ m: folk[KEEPER + 1 + n], q, as }); // prettier-ignore
     }
-    // whom they have coin on, if anybody asks them
+    this.#sides(l);
+    now.seats = l;
+  }
+  // Whom they have coin on, if anybody asks them.
+  #sides(l) {
+    const { now, city } = this,
+      { day } = now,
+      b = now.b;
     for (const e of l) {
-      const b = now.b,
-        bet = b?.bets.find(o => o[0] === city.thousand.mind(e.m.i));
+      if (!e.q) continue;
+      const bet = b?.bets.find(o => o[0] === city.thousand.mind(e.m.i));
       e.on = bet ? bet[1] : hash(e.m.i, day * 3 + (b?.k ?? 0), 2347) < 0.5 ? 0 : 1;
       e.fire = hash(e.m.i, 5, 2348); // how soon they shout
     }
-    now.seats = l;
+  }
+  // A great night: every place there is has somebody in it. The city's own come first; whoever is behind them has walked in for this, and nobody knows them.
+  #packs(l, low, mid, high) {
+    const { now, city } = this,
+      { spots } = now.V,
+      { folk } = city,
+      { day } = now,
+      ways = this.#ways(),
+      few = globalThis.matchMedia?.('(pointer:coarse)').matches ? LITE : 1,
+      // further back there is more air; under a balcony one only hears it
+      keeps = (l, f) => l.filter((q, i) => hash(i, l.length, 2352) < f(q.row)),
+      places = [
+        ['ring', spots.ring, low],
+        ['ring2', spots.ring2, low],
+        ['bar', keeps(spots.bar, () => 1).map(q => ({ ...q, row: 0 })), low],
+        ['rail', spots.rail, low],
+        ['mid', keeps(spots.mid, r => (r < 6 ? 1 : r < 6.5 ? 0.95 * few : r < 7 ? 0.5 * few : 0.12)), mid],
+        [
+          'high',
+          keeps(spots.high, r => (r < 6 ? 1 : r < 6.5 ? 0.85 * few : r < 7 ? 0.35 * few : 0.08)),
+          high,
+        ],
+        ['low', keeps(spots.floor, r => (r < 5.3 ? few : r < 5.8 ? 0.85 * few : r < 6.3 ? 0.4 * few : 0.16 * few)), low], // prettier-ignore
+      ],
+      men = folk.filter(m => m.i >= 420 && m.i < 990 && sexOf(m.p) !== 1),
+      women = folk.filter(m => m.i >= 104 && m.i < 990 && m.job !== 'child' && sexOf(m.p) === 1);
+    let n = 0;
+    for (const [as, qs, own] of places) {
+      const list = as === 'mid' || as === 'high' || as === 'low' ? qs.map((q, i) => [hash(i, day, 2353) + (q.back ? 0.5 : 0), q]).sort((a, b) => a[0] - b[0]).map(e => e[1]) : qs; // prettier-ignore
+      for (const q of list) {
+        if (n >= FULL - 8) return;
+        n++;
+        const h = i => hash(n * 7 + i, day, 2354),
+          // nobody puts a woman into the wall: they would have to ask her first
+          at = as === 'ring' ? own.findIndex(m => sexOf(m.p) !== 1) : 0,
+          m = own.length && at >= 0 && (h(1) < 0.75 || as === 'ring') ? own.splice(at, 1)[0] : null,
+          of = h(2) < { high: 0.8, mid: 0.3, low: 0.08, rail: 0.05 }[as] ? women : men,
+          like = m ?? of[floor(h(3) * of.length)],
+          e = { m: like, q, as, i: n, stranger: !m };
+        if (!like) continue;
+        l.push(e);
+        if (as === 'ring' || as === 'bar') continue; // these do have something to do
+        const u = h(4),
+          rail = q.row < 6 && (as === 'mid' || as === 'high'),
+          side = h(5) < 0.72 ? 1 : -1,
+          has = as === 'ring2' ? 0.12 : as === 'high' ? 0.4 : 0.62;
+        e.by = new Packed(ways, n * 31 + 9, {
+          calm: rail || as === 'rail' ? 'overrail' : 'sways',
+          loud: rail || as === 'rail' ? 'railroars' : h(6) < 0.4 ? 'jeers' : 'cheers',
+          holds: u > has ? null : { thing: u < has * 0.5 ? 'mug' : u < has * 0.8 ? 'slip' : 'purse', side, along: u >= has * 0.5 && u < has * 0.8 }, // prettier-ignore
+        });
+      }
+    }
+  }
+  // Somebody who only stands there, as the crowd wants to have them: the same thing again every time, since hardly anything about it is new.
+  #stander(e, look, at) {
+    const { q, i, by, stranger } = e,
+      o = look(e.m),
+      h = k => hash(i, k, 2355);
+    if (stranger) Object.assign(o, { id: 3000000 + i, tall: o.tall * (0.96 + 0.08 * h(1)), tone: h(2), build: (o.build ?? 0) * 0.5 + h(3) - 0.5 }); // prettier-ignore
+    return Object.assign(o, { x: at.x + q.x, y: at.y + q.y, z: at.z + q.z, yaw: q.yaw, x0: at.x + q.x, z0: at.z + q.z, packed: by }); // prettier-ignore
   }
   // The bout that is on by the clock, if it is time.
   #bill(dt) {
@@ -350,7 +445,11 @@ export class PitHouse {
     if (yours < 0 && !this.#looks(6)) return;
     const men = [b.a, b.b].map(id => (id === 'you' ? this.yours() : P.dials(id)));
     now.b = b;
-    now.bout = new Bout(yours < 0 ? this.next.seed : b.seed, ...men, { rounds: ROUNDS, throws: b.throws });
+    now.bout = new Bout(yours < 0 ? this.next.seed : b.seed, ...men, {
+      rounds: ROUNDS,
+      throws: b.throws,
+      wall: now.great && 'people',
+    });
     now.men = [b.a, b.b].map(id => (id === 'you' ? null : this.city.folk[this.city.thousand.at(id)]));
     now.stripped = [];
     now.behind = yours < 0 ? max(0, (this.hour - b.at) * DAY - 6) : 0; // they did not wait for whoever has just come in
@@ -483,7 +582,23 @@ export class PitHouse {
       { bout } = now,
       l = [],
       look = (m, o) => ({ ...city.people.look(city.world, m.p, { gear: GEAR.none, plain: true, ...o }) });
+    // whoever is in the ring sees themselves from behind, which on a great night is from among the people: nobody's head is in the way
+    const { eye } = g.stage,
+      hides = this.boxing && now.great,
+      clear = o => !hides || abs(o.y + 1.4 - eye.y) > 1.2 || hypot(o.x - eye.x, o.z - eye.z) > 1.5;
     for (const e of now.seats) {
+      if (e.by) {
+        const o = (e.body ??= this.#stander(e, look, at));
+        e.by.up = this.#minds(e, t);
+        this.#yields(o, g.st, dt);
+        if (clear(o)) l.push(o);
+        continue;
+      }
+      if (e.as === 'ring') {
+        const o = this.#wall(e, look, at, t, dt);
+        if (clear(o)) l.push(o);
+        continue;
+      }
       const { m, q, as } = e,
         a = this.#does(e, t);
       l.push({
@@ -526,6 +641,72 @@ export class PitHouse {
     this.list = l;
     this.crowd.show(l, dt);
   }
+  // Whether it matters to them just now, 0 or 1.
+  #minds({ i, as, on, fire }, t) {
+    const { heat, fell, bout } = this.now;
+    if (!bout) return 0;
+    if (fell && t - fell.t < 5 + 4 * fire) return on !== fell.who ? 1 : 0;
+    const u = hash(i, floor(t / (1.8 + 2.4 * fire) + 9 * fire), 2356),
+      loud = as === 'high' ? 0.6 : as === 'mid' ? 0.9 : 1;
+    return u < heat * loud * (0.35 + 0.8 * fire) ? 1 : 0;
+  }
+  // There is no way through them, except that everybody makes one: whoever plays comes past with their shoulder first.
+  #yields(o, st, dt) {
+    const dx = o.x0 - st.x,
+      dz = o.z0 - st.z,
+      d = hypot(dx, dz);
+    o.d = d;
+    const near = d < 0.75 && abs(o.y - st.y) < 1.2 && !this.boxing ? 0.75 - d : 0;
+    if (!near && !o.gives) return;
+    const k = 1 - exp(-7 * dt),
+      f = d || 1e-6;
+    o.gives = true;
+    o.x += (o.x0 + (dx / f) * near - o.x) * k;
+    o.z += (o.z0 + (dz / f) * near - o.z) * k;
+    if (!near && hypot(o.x - o.x0, o.z - o.z0) < 0.01) ((o.gives = false), (o.x = o.x0), (o.z = o.z0));
+  }
+  // One of those who are the ropes tonight. They have eyes only for the two in the middle, make room for whoever lies at their feet, and shove.
+  #wall(e, look, at, t, dt) {
+    const { now, g } = this,
+      { V, bout, heat } = now,
+      { q, i, fire } = e,
+      [cx, , cz] = V.ring;
+    if (!e.look) {
+      e.look = look(e.m, { plain: true });
+      if (e.stranger) Object.assign(e.look, { id: 3000000 + i, tone: hash(i, 2, 2355) });
+      e.shoved = -9;
+    }
+    let x = q.x,
+      z = q.z,
+      yaw = q.yaw,
+      back = 0;
+    if (bout) {
+      const [a, b] = bout.men.map(m => m.look);
+      // where the two are, but nobody turns their back on the ring
+      const to = atan2(x - cx - (a.x + b.x) / 2, z - cz - (a.z + b.z) / 2),
+        off = to - yaw;
+      yaw += max(-0.7, min(0.7, off - 2 * PI * Math.round(off / (2 * PI))));
+      for (const m of bout.men)
+        if (m.mode === 'down') back = max(back, 0.42 * min(1, max(0, 1.6 - hypot(x - cx - m.look.x, z - cz - m.look.z)))); // prettier-ignore
+    }
+    e.back = (e.back ?? 0) + (back - (e.back ?? 0)) * (1 - exp(-4 * dt));
+    x += sin(q.yaw) * e.back;
+    z += cos(q.yaw) * e.back;
+    const u = hash(i, floor(t / (1.4 + 2 * fire) + 7 * fire), 2357),
+      s = t - e.shoved,
+      body = { ...e.look, x: at.x + x, y: at.y + q.y, z: at.z + z, yaw, d: hypot(at.x + x - g.st.x, at.z + z - g.st.z) }; // prettier-ignore
+    if (s >= 0 && s < 1.3) body.plays = { name: 'shovesin', t: s, mirror: !!(i & 1) };
+    else body.act = u < 0.55 * heat * (0.5 + fire) ? (u < 0.22 * heat ? 'cheers' : 'jeers') : 'braces';
+    return body;
+  }
+  // Somebody has come flying at the wall, or been thrown off it: those it was do it, none of them quite when the others do.
+  #shoves(x, z, hard, t) {
+    const { now } = this,
+      [cx, , cz] = now.V.ring;
+    for (const e of now.seats)
+      if (e.as === 'ring' && hypot(e.q.x - cx - x, e.q.z - cz - z) < 0.72 + 0.25 * hard && t - e.shoved > 0.9)
+        e.shoved = t - 0.3 + 0.16 * hash(e.i, floor(t * 3), 2358);
+  }
   // Hose, a rope to hold them up, and rags round the shins: one of them in something red, so that people know whom they are shouting at.
   #strips(o, i) {
     const fit = [...(o.fit ?? [0, 0, 0, 0, 0, 0, 0, 0])];
@@ -566,6 +747,10 @@ export class PitHouse {
         now.heat = min(1, now.heat + 0.1 + 0.3 * n.hard);
         now.last = 1 - n.who; // who has landed it
         g.sound.thud?.((0.25 + 0.6 * n.hard) / (1 + (far / 5) ** 2));
+      } else if (n.what === 'shoved') {
+        now.heat = min(1, now.heat + 0.12);
+        this.#shoves(...n.part, n.hard, g.stage.U.uTime.value);
+        g.sound.thud?.((0.2 + 0.25 * n.hard) / (1 + (far / 5) ** 2));
       } else if (n.what === 'blocked') g.sound.thud?.(0.16 / (1 + (far / 5) ** 2));
       else if (n.what === 'missed') now.heat = min(1, now.heat + 0.03);
       else if (n.what === 'down') {
@@ -676,17 +861,17 @@ export class PitHouse {
         near({ x, y, z }, 1.8, 'Climb down into the ring', () => (this.you.ready = true)); // prettier-ignore
       else near({ x, y, z }, 1.5, 'Offer to box', () => booth(g, this).ring());
     }
+    // whoever is nearest, or in a full house there would be twenty of them to choose from
+    let least = null;
     for (const o of this.list)
-      if (o.d < 1.5 && !o.boxes && abs(o.y - st.y) < 1) {
-        const e = now.seats.find(e => e.m.p === o.p || e.look?.id === o.id);
-        l.push({ d: o.d, label: 'Talk', act: () => this.#talk(e) });
-      }
+      if (o.d < 1.5 && !o.boxes && abs(o.y - st.y) < 1 && !(o.d >= least?.d)) least = o;
+    if (least) l.push({ d: least.d, label: 'Talk', act: () => this.#talk(now.seats.find(e => (e.body ?? e.look)?.id === least.id)) }); // prettier-ignore
     return l;
   }
   #talk(e) {
     const s = SAYS[e?.as] ?? SAYS.low;
     this.g.hint(
-      `${e?.m.p.name ?? 'Somebody'}: “${s[((e?.m.i ?? 0) + (this.said = (this.said ?? 0) + 1)) % s.length]}”`,
+      `${(!e?.stranger && e?.m.p.name) || 'Somebody'}: “${s[((e?.m.i ?? 0) + (this.said = (this.said ?? 0) + 1)) % s.length]}”`,
       5,
     );
   }
@@ -739,6 +924,18 @@ export class PitHouse {
         `${city.title}, in the fighting pit`,
         () => {
           late(0.6);
+          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
+        },
+      ],
+      [
+        `${city.title}, a great night in the fighting pit`,
+        () => {
+          // the next evening on which nobody has come yet is made one
+          g.st.T = floor(g.st.T) + (g.st.T % 1 > OPEN - 0.03 ? 1 : 0) + 0.5;
+          g.living.advance(g.date());
+          this.rules?.makes();
+          late(0.6);
+          g.living.advance(g.date());
           return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
         },
       ],

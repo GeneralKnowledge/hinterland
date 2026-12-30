@@ -425,6 +425,14 @@ export const ACTS = {
     { t: 1.6, hips: [0, 0.38, -0.04], bend: [20, 0, 4], head: [-14, 0, -30], handL: [-0.26, 0.04, 0.42], handR: [0.18, 0.46, 0.38] },
     { t: 3.1, hips: [0, 0.4, -0.04], bend: [16, 0, 0], head: [-18, 0, 26], handL: [-0.26, 0.04, 0.42], handR: [0.16, 0.5, 0.36] },
   ] },
+  // one of a wall of people: takes whoever comes flying on both hands, gives a little, and throws them back where they came from
+  shovesin: { in: 0.1, out: 0.4, hits: 0.3, keys: [
+    { t: 0.12, hips: [0, 0.87, -0.04], up: [0, 1, -0.02], bend: [10, 0, 0], head: [-6, 0, 0], handL: [-0.2, 1.24, 0.4], handR: [0.2, 1.2, 0.4], footL: [-0.13, 0, 0.12], footR: [0.13, 0, -0.24] },
+    { t: 0.24, hips: [0, 0.84, -0.09], up: [0, 1, -0.05], bend: [12, 0, 0], head: [-8, 0, 0], handL: [-0.18, 1.24, 0.27], handR: [0.18, 1.2, 0.27] },
+    { t: 0.46, hips: [0, 0.88, 0.14], up: [0, 0.95, 0.31], bend: [8, 0, 0], head: [-16, 0, 0], handL: [-0.16, 1.28, 0.8], handR: [0.17, 1.24, 0.8], footL: [-0.13, 0, 0.12], footR: [0.13, 0, -0.24] },
+    { t: 0.75, hips: [0, 0.88, 0.1], up: [0, 0.96, 0.26], bend: [8, 0, 0], head: [-12, 0, 0], handL: [-0.22, 1.24, 0.62], handR: [0.24, 1.3, 0.6] },
+    { t: 1.3, hips: [0, 0.93, 0], up: [0, 1, 0.04], bend: [4, 0, 0], head: [-4, 0, 0], handL: [-0.24, 1.1, 0.36], handR: [0.26, 1.12, 0.36], footL: [-0.13, 0, 0.1], footR: [0.13, 0, -0.1] },
+  ] },
 }; // prettier-ignore
 
 // Up on to something h metres high, and down from it: written for that height the first time somebody needs it. Whoever moves them takes them forwards (moved, the share of

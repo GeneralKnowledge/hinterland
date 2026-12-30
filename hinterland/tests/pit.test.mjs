@@ -198,3 +198,36 @@ test('both cities have found room for one', async () => {
   const { cities } = await import('hinterland/js/cities.js');
   for (const id of ['meridian', 'hartholm']) assert.ok(cities[id].plan.place('pit'), id);
 });
+test('now and then there is a great night: everybody comes, the best two box for the title, and somebody holds it', () => {
+  let great = 0,
+    usual = 0,
+    changed = 0,
+    kept = 0;
+  for (const seed of [3, 8]) {
+    const t = begun(seed, 2),
+      note = t.note.bind(t);
+    t.note = (k, at, o) => {
+      if (k === 'pit champion') o.what === 'kept' ? kept++ : changed++;
+      return note(k, at, o);
+    };
+    for (let d = 3; d < 110; d++) {
+      t.advance(d + 0.99);
+      for (const n in t.folk) t.folk[n].goesOn(d);
+      for (const { pit } of Object.values(t.works)) {
+        const { night, champ } = pit.s;
+        if (!night?.came) continue;
+        if (!night.great) {
+          usual++;
+          assert.ok(!night.bouts.some(b => b.title) && night.in < 130);
+          continue;
+        }
+        great++;
+        assert.ok(night.in > 500 && night.bouts.at(-1).title);
+        const b = night.bouts.at(-1);
+        if (b.won !== undefined && pit.man(champ?.id)) assert.equal(champ.id, [b.a, b.b][b.won]);
+      }
+    }
+  }
+  assert.ok(great > 20 && usual > 6 * great, `${great} great ones among ${usual}`);
+  assert.ok(changed > 3 && kept > 3, `${changed} times somebody new, ${kept} times the same`);
+});

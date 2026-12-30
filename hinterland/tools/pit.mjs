@@ -1,11 +1,11 @@
-// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [fight] [cost] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
-// watches a bout to its end, and says what the crowd costs. LOOK=folder keeps pictures, BIG=1 makes them twice as sharp, VIEWS=name,... only those.
+// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [fight] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
+// watches a bout to its end, and says what the crowd costs. LOOK=folder keeps pictures, BIG=1 makes them twice as sharp, VIEWS=name,... only those. GREAT=1: a great night.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const only = process.argv.slice(2).filter(a => !a.includes('=')),
   city = +(process.argv.find(a => a.startsWith('city='))?.slice(5) ?? 0),
-  { LOOK, BIG, VIEWS } = process.env,
+  { LOOK, BIG, VIEWS, GREAT } = process.env,
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
   say = (ok, what) => {
@@ -22,51 +22,55 @@ await p.goto(s.url + 'hinterland/index.html');
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 200000,
 });
-await p.evaluate(city => {
-  document.getElementById('title').hidden = true;
-  game.shell.play();
-  game.weather.next = 1e9;
-  window.pit = game.cities[city].pit;
-  // nobody has to be moved whom nobody sees
-  window.unseen = f => {
-    const { crowd } = pit,
-      { show } = crowd;
-    crowd.show = () => {};
-    try {
-      return f();
-    } finally {
-      crowd.show = show;
-    }
-  };
-  window.run = (n, dt = 1 / 30) => {
-    for (let i = 0; i < n; i++) game.update(dt);
-  };
-  window.hour = T => {
-    game.st.T = Math.floor(game.st.T) + T;
-    game.living.advance(game.date());
-  };
-  window.stop = (i, T) => {
-    hour(T);
-    game.visit(pit.stops()[i][1]());
-    hour(T);
-    run(30);
-  };
-  // the eye alone, somewhere in there: a camera that belongs to nobody
-  window.from = (x, y, z, X, Y, Z, fov = 60) => {
-    const a = game.vale.rooms.now.at;
-    Object.assign(game.st, {
-      x: a.x + x,
-      y: a.y + y - 1.6,
-      z: a.z + z,
-      yaw: Math.atan2(x - X, z - Z),
-      pitch: Math.atan2(Y - y, Math.hypot(X - x, Z - z)),
-      first: true,
-    });
-    game.view(true);
-    game.stage.cam.fov = fov;
-    game.stage.cam.updateProjectionMatrix();
-  };
-}, city);
+await p.evaluate(
+  ([city, great]) => {
+    document.getElementById('title').hidden = true;
+    game.shell.play();
+    game.weather.next = 1e9;
+    window.pit = game.cities[city].pit;
+    window.GREAT = great;
+    // nobody has to be moved whom nobody sees
+    window.unseen = f => {
+      const { crowd } = pit,
+        { show } = crowd;
+      crowd.show = () => {};
+      try {
+        return f();
+      } finally {
+        crowd.show = show;
+      }
+    };
+    window.run = (n, dt = 1 / 30) => {
+      for (let i = 0; i < n; i++) game.update(dt);
+    };
+    window.hour = T => {
+      game.st.T = Math.floor(game.st.T) + T;
+      game.living.advance(game.date());
+    };
+    window.stop = (i, T) => {
+      hour(T);
+      game.visit(pit.stops()[i][1]());
+      hour(T);
+      run(30);
+    };
+    // the eye alone, somewhere in there: a camera that belongs to nobody
+    window.from = (x, y, z, X, Y, Z, fov = 60) => {
+      const a = game.vale.rooms.now.at;
+      Object.assign(game.st, {
+        x: a.x + x,
+        y: a.y + y - 1.6,
+        z: a.z + z,
+        yaw: Math.atan2(x - X, z - Z),
+        pitch: Math.atan2(Y - y, Math.hypot(X - x, Z - z)),
+        first: true,
+      });
+      game.view(true);
+      game.stage.cam.fov = fov;
+      game.stage.cam.updateProjectionMatrix();
+    };
+  },
+  [city, !!GREAT],
+);
 const shot = async name => {
   if (!LOOK) return;
   await p.evaluate(() => {
@@ -80,7 +84,7 @@ say(await p.evaluate(() => pit.stops().length > 0), 'there is one');
 if (list.includes('look')) {
   if (!VIEWS || VIEWS.includes('street')) for (const T of [0.35, 0.62]) (await p.evaluate(T => stop(0, T), T), await shot(`street ${T}`)); // prettier-ignore
   await p.evaluate(() => {
-    stop(1, 0.6);
+    stop(GREAT ? 2 : 1, 0.6);
     hour(0.6);
     // on to the middle of the first bout
     unseen(() => {
@@ -106,11 +110,45 @@ if (list.includes('look')) {
     ['mid', -5.3, 4.7, 3.2, 1, -0.3, 9, 70],
     ['top', 5.2, 7.5, 13.2, -0.8, 1.2, 7.4, 72],
     ['up', 0.4, 1.4, 4.3, 0, 5.2, 12, 85],
+    ['across', 5.4, 4.6, 8.4, -5.4, 3.9, 8.8, 34],
+    ['along', 5.0, 4.5, 3.6, 5.5, 3.9, 9, 60],
+    ['wall', 0.3, 0.7, 6.4, -1.6, 0.2, 10.6, 60],
     ['bar', -1, 1.7, 11, 3.5, 1.2, 14.6, 70],
   ]) {
     if (VIEWS && !VIEWS.includes(n)) continue;
     await p.evaluate(v => (from(...v), run(2), from(...v)), v);
     await shot(n);
+  }
+}
+// the moment somebody is thrown back in, on a great night
+if (list.includes('shove')) {
+  for (let n = 0; n < 3; n++) {
+    const r = await p.evaluate(n => {
+      if (!n) stop(2, 0.6);
+      const { ring } = pit.now.V,
+        t = () => game.stage.U.uTime.value;
+      let e = null;
+      for (let i = 0; i < 4000 && !e; i++) {
+        run(1);
+        e = pit.now.bout?.stage === 'boxes' && pit.now.seats.find(e => e.shoved > t() - 0.3);
+      }
+      if (!e) return 'nobody was';
+      run(3 + n * 3);
+      const [x, , z] = ring,
+        a = Math.atan2(e.q.x - x, e.q.z - z) + 1.25;
+      from(
+        x + 2.2 * Math.sin(a),
+        1.0,
+        z + 2.2 * Math.cos(a),
+        e.q.x * 0.8 + x * 0.2,
+        0.25,
+        e.q.z * 0.8 + z * 0.2,
+        62,
+      );
+      return `${pit.now.seats.filter(e => e.shoved > t() - 1).length} hands`;
+    }, n);
+    console.log(r);
+    await shot(`shove ${n}`);
   }
 }
 if (list.includes('walk')) {
@@ -140,6 +178,7 @@ if (list.includes('walk')) {
         game.vale.rooms.now ? o.push(...pit.within(st)) : pit.hands(st, o);
         return o.find(h => h.label.startsWith(l));
       };
+    if (GREAT) stop(2, 0.6);
     stop(0, 0.6);
     pit.bribed = null;
     pit.rules.s.you.known = 0;
@@ -191,7 +230,7 @@ if (list.includes('fight')) {
   const begin = await p.evaluate(() => {
     const { st } = game;
     pit.rules.s.you.known = 1;
-    stop(1, 0.6);
+    stop(GREAT ? 2 : 1, 0.6);
     st.hp = 1;
     const b = pit.rules.signs();
     if (!b) return 'no place';
@@ -250,7 +289,7 @@ if (list.includes('fight')) {
 }
 if (list.includes('cost')) {
   const r = await p.evaluate(async () => {
-    stop(1, 0.6);
+    stop(GREAT ? 2 : 1, 0.6);
     for (let i = 0; i < 2000 && !pit.now.bout; i++) pit.inside(0.1);
     from(3.4, 1.75, 4.5, -0.4, 0.3, 8.6, 62);
     const time = f => {

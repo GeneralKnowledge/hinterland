@@ -5,6 +5,7 @@
 //   b.step(dt)                  goes on; b.men[0].look is what the crowd is told of the first: { x, z, yaw, plays | act, go, seat }, from the middle of the ring
 //   b.over                      { won: 0 | 1, how: 'knocked out' | 'given up' | 'stopped', round, t } once it is
 //   b.news                      what happened since it was last emptied: [{ what: 'hit' | 'blocked' | 'missed' | 'down' | 'up' | 'round' | 'over', who, hard, part, t }]
+//                               and with how.wall 'people' instead of ropes 'shoved': the wall has thrown them back in, from part: [x, z]
 //
 // Nothing is played from a list. Each of them sees the other's fist start, a little late, and slips, ducks, weaves under it, pulls back, catches it on an arm, or
 // does not; a fist arrives where the head was a moment before it did, so whoever has moved it is missed. Every part of the body goes after where it should be like
@@ -608,10 +609,12 @@ class Boxer {
   #down(dt) {
     const A = this.actor;
     A.update(dt);
-    // whoever falls against the ropes stays inside them
-    const m = HALF - 0.25;
-    A.o[0] -= max(0, A.x - m) + min(0, A.x + m);
-    A.o[1] -= max(0, A.z - m) + min(0, A.z + m);
+    // whoever falls against the ropes stays inside them; out from between people's feet they are helped, and that takes a moment
+    const people = this.bout.how.wall === 'people',
+      m = HALF - (people ? 0.6 : 0.25),
+      k = people ? min(1, 2.5 * dt) : 1;
+    A.o[0] -= k * (max(0, A.x - m) + min(0, A.x + m));
+    A.o[1] -= k * (max(0, A.z - m) + min(0, A.z + m));
     if (this.t > this.lies && A.name !== 'getsup') {
       A.now('getsup');
       this.up = this.t + A.long / A.pace;
@@ -695,8 +698,9 @@ class Boxer {
       O.x -= (dx / d) * (0.52 - d) * 0.5;
       O.z -= (dz / d) * (0.52 - d) * 0.5;
     }
-    // the ropes give, and send them back
+    // the ropes give, and send them back; people do not wait for that
     const m = HALF - 0.3;
+    if (this.bout.how.wall === 'people') return this.#caught(dt, m);
     for (const [c, v] of [
       ['x', 'vx'],
       ['z', 'vz'],
@@ -709,6 +713,48 @@ class Boxer {
       if (this[v] * s > 0.8) this.bout.tells('ropes', this, this[v] * s);
       this[v] *= exp(-dt * 6);
     }
+  }
+  // Where there are no ropes, people stand shoulder to shoulder. Whoever comes up against them is held off by hands, and thrown back in by the same hands:
+  // a step or two that they did not mean to take, with the head left behind. Never down: nobody has paid to see that.
+  #caught(dt, m) {
+    const { v, r } = this;
+    this.held = max(0, (this.held ?? 0) - dt);
+    for (const [c, w] of [
+      ['x', 'vx'],
+      ['z', 'vz'],
+    ]) {
+      const over = abs(this[c]) - m;
+      if (over <= 0) continue;
+      const s = Math.sign(this[c]),
+        fast = max(0, this[w] * s);
+      if (over > 0.2) this[c] = s * (m + 0.2);
+      this[w] -= s * over * 45 * dt;
+      if (fast) this[w] *= exp(-dt * 7);
+      // a moment of hands on their back before it comes, longer for whoever only leans there
+      this.leant = (this.leant ?? 0) + dt * (1 + 5 * fast);
+      if (this.leant < 0.22 || this.held > 0 || this.clinch) continue;
+      const hard = min(1, 0.45 + 0.3 * r() + 0.35 * fast),
+        aside = (r() - 0.5) * 1.1,
+        [x, z] = c === 'x' ? [-s, aside] : [aside, -s],
+        [right, on] = seen(this.yaw, x, z);
+      this.leant = 0;
+      this.held = 0.55 + 0.5 * r();
+      this.vx = x * (1.7 + 1.5 * hard);
+      this.vz = z * (1.7 + 1.5 * hard);
+      this.punch = this.def = this.hit = null;
+      this.list.length = 0;
+      this.reel = max(this.reel, 0.2 + 0.16 * hard);
+      v[HF] += 1.5 * on * hard;
+      v[HX] += 1.1 * right * hard;
+      v[UF] += 1.5 * on * hard;
+      v[UR] += 1.6 * right * hard;
+      v[NOD] -= 330 * on * hard;
+      v[TILT] -= 200 * right * hard;
+      v[HY] -= 0.5 * hard;
+      for (const h of this.hands) h.v[1] -= 1.3 * hard;
+      this.bout.tells('shoved', this, hard, [this.x, this.z]);
+    }
+    if (max(abs(this.x), abs(this.z)) < m) this.leant = max(0, (this.leant ?? 0) - dt);
   }
   // One foot after the other, each to where it belongs under them, and never both at once.
   #steps(dt) {
@@ -949,7 +995,8 @@ const plus = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
   };
 
 export class Bout {
-  // how: { rounds: the most there are before somebody stops it, throws: { who, round }: that one has been paid to go down in that round, and stay there }
+  // how: { rounds: the most there are before somebody stops it, throws: { who, round }: that one has been paid to go down in that round, and stay there,
+  // wall: 'people' when there are no ropes }
   constructor(seed, a, b, how = {}) {
     this.how = { rounds: 14, ...how };
     this.r = rng(hash(seed, 7, 3301)); // any number will do

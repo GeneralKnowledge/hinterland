@@ -131,7 +131,11 @@ export class Tape {
   step(dt) {
     const was = floor(this.head);
     this.head += dt / STEP;
-    for (let i = was + 1; i <= floor(this.head); i++) this.news.push(...this.frame(i).news);
+    for (let i = was + 1; i <= floor(this.head); i++) {
+      const { news, cut } = this.frame(i);
+      this.news.push(...news);
+      this.jumps ||= cut; // both are somewhere else now: whoever films it begins anew
+    }
   }
   // Back by so many seconds, as far as it is kept; less than 0: on.
   back(secs) {
@@ -448,9 +452,9 @@ export class Fights {
       won = !!o && tape.since > 0.6,
       down = tape.stage === 'boxes' ? null : tape.men.find(m => m.mode === 'down')?.look, // the other one goes to their corner, and may
       still = this.w.sheet.el.classList.contains('still');
-    if (won !== this.wins || (tape.now.cut && this.cuts !== tape.now)) {
+    if (won !== this.wins || tape.jumps) {
       if (!won || o.how) eye.cut();
-      this.cuts = tape.now.cut ? tape.now : null;
+      tape.jumps = false;
     }
     this.wins = won;
     const box = this.panel.offsetHeight / innerHeight,

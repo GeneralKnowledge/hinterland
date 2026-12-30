@@ -288,7 +288,8 @@ class Boxer {
     this.wind = min(
       max(this.wind, this.#most),
       this.wind +
-        dt * (this.mode === 'corner' ? 0.03 : (this.spent < 0.7 ? 0.024 : 0.075) * (0.8 + 0.4 * this.o.tough)),
+        dt *
+          (this.mode === 'corner' ? 0.03 : (this.spent < 0.7 ? 0.026 : 0.085) * (0.8 + 0.4 * this.o.tough)),
     );
     const { hurt: H } = this;
     // blood runs into the eye, until somebody wipes it off
@@ -367,8 +368,8 @@ class Boxer {
       }
       if (D > 1.2 && r() < 0.6 && !/jab|cross/.test(l[0]) && PUNCHES[l[0]].near < 1) l = ['jab', ...l]; // nobody walks into range with a hook
     }
-    // no more than there is breath for
-    let has = this.wind;
+    // no more than there is breath for; and whoever is good keeps some for what the other one may do, unless they see the end of it
+    let has = this.wind - (O.daze > 0.6 || wild ? 0 : 0.1 + 0.28 * o.skill);
     this.list = l.filter(n => (has -= this.#costs(PUNCHES[n].bars)) > 0);
     if (!this.list.length) return void (this.rest = 0.4);
     this.keen = 0.7 + r() * 0.8; // for how long they try to get near enough

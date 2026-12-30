@@ -1134,9 +1134,10 @@ export class City extends Part {
   #lodges() {
     const { nth, shops } = this.lodging,
       at = new Map(this.doors.map(d => [d.i, d]));
-    for (const m of this.folk) m.shop = null;
-    for (const [d, i] of shops) this.folk[i].shop = at.get(d);
+    // before anybody has a body here there is nobody to tell
+    const of = new Map([...shops].map(([d, i]) => [i, at.get(d)]));
     for (const m of this.folk) {
+      m.shop = of.get(m.i) ?? null;
       m.nth = nth[m.i];
       if (m.i & 1) m.pair = this.folk[m.i - 1].home;
       m.moved = this.#given(m.i);

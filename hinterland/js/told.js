@@ -1,7 +1,7 @@
 // What is written in the book of what happened (base/ledger.js), said in words. name(id): what a place, a side or a gang is called.
 import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
-import { TALES } from './wordof.js';
+import { OVER, TALES } from './wordof.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -206,7 +206,7 @@ export function told(e, name, when) {
     case 'word of':
       return up(TALES[e.did](e, name(e.to)));
     case 'before the judge':
-      return up(`${e.by}, the judge of ${name(e.to)}, ${e.what === 'banished' ? `sent ${e.name} out of the city` : `had ${e.name} stand in the square until noon`}, over stolen ${e.of}.`); // prettier-ignore
+      return up(`${e.by}, the judge of ${name(e.to)}, ${e.what === 'banished' ? `sent ${e.name} out of the city` : `had ${e.name} stand in the square until noon`}, over ${OVER[e.over] ?? `stolen ${e.of}`}.`); // prettier-ignore
     case 'moved inside':
       return up(`${e.name} has saved enough for a room inside ${name(e.to)}, and has given the hut away.`);
     case 'house built':

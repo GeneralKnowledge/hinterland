@@ -1,6 +1,7 @@
 // What the people of the street say, and what there is to read about them: only what is so, taken from rules.js. Whoever sits by the wall can say why.
 import { hash } from 'base/random.js';
 import { tells } from 'base/dwelt.js';
+import { OVER } from '../wordof.js';
 import { RANKS, WEEK, BELL, SHUT, COUNT } from './rules.js';
 
 const FELL = {
@@ -123,6 +124,7 @@ export class Said {
       mine = kind =>
         s.log.findLast(e => e.kind === kind && s.d - e.day < 24 && s.people[e.by]?.home === h.id),
       it = w => (w === 'bread' ? 'bread' : 'coin'),
+      over = e => OVER[e.over] ?? `some ${it(e.of)}`,
       lost = mine('something is missing'),
       went = mine('went to the judge'),
       j = late('judged'),
@@ -132,7 +134,7 @@ export class Said {
     else if (lost) l.push(`Somebody has been in our house. ${it(lost.what) === 'bread' ? 'They took bread. Who takes bread?' : `${Math.round(lost.n)} pence gone, and the door was shut.`} I look at everybody now.`); // prettier-ignore
     if (j && j.to === p.id) l.push(j.what === 'cleared' ? 'They had me before the judge for something I never did. I was let go. People still move their purse when I sit down.' : 'I have paid for it. Ask the judge, if you must.'); // prettier-ignore
     else if (j?.to === 'you') l.push(j.what === 'cleared' ? 'They let you go. That does not mean that everybody believes it.' : `You stood before ${j.by}. I would keep my purse in my hand, if I were talking to you. I am talking to you.`); // prettier-ignore
-    else if (j) l.push({ cleared: `${j.by} let ${j.name} go. Somebody took it, though. Somebody who is standing here somewhere.`, warned: `${j.name} was before ${j.by} over some ${it(j.of)}. Gave it back. That is all it was, this time.`, fined: `${j.by} made ${j.name} pay, and more than it was worth.`, shamed: `They stood ${j.name} in the square until noon, for some ${it(j.of)}. I went to look. I wish I had not.`, banished: `${j.name} has been sent out of the city. ${j.by} did not even look up.` }[j.what]); // prettier-ignore
+    else if (j) l.push({ cleared: `${j.by} let ${j.name} go. ${j.over ? 'Half of the street would have bet on something else.' : 'Somebody took it, though. Somebody who is standing here somewhere.'}`, warned: `${j.name} was before ${j.by} over ${over(j)}. ${j.over ? '' : 'Gave it back. '}That is all it was, this time.`, fined: `${j.by} made ${j.name} pay, and more than it was worth.`, shamed: `They stood ${j.name} in the square until noon, for ${over(j)}. I went to look. I wish I had not.`, banished: `${j.name} has been sent out of the city. ${j.by} did not even look up.` }[j.what]); // prettier-ignore
     if (own && own.by !== p.id) l.push(`It was never ${this.name(own.to)}. ${this.name(own.by)} went to the judge and said so. I could not have done that.`); // prettier-ignore
     return l.filter(Boolean);
   }
@@ -226,6 +228,7 @@ export class Said {
         `${street.head(s.houses[c.owes])?.name} owes me ${Math.ceil(c.n)} pence. You would think that made me the happier one.`,
       );
     l.push(...street.barber.says(p, h), ...this.house(h), ...this.stolen(p, h));
+    l.push(...(street.stories?.says(p.id) ?? []));
     // what they are
     if (h.trade === 'baker')
       l.push(

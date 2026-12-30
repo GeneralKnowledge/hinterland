@@ -18,6 +18,7 @@
 //   squares: [[x, z, yaw]] places for stalls, stands: [[x, z, r]] what is in the way of one,
 //   names: [first parts, last parts], from: [names of places people come from],
 //   inside(n, u): n metres inside the gate and u to the side, where the way through it bends,
+//   stories: () => (e, name, id) whoever is told of what goes on between them (stories.js), null while nothing of it goes on,
 //   far: (id, leg, [x, z]) how many metres somebody walks from one place to another; left out, it is reckoned as the crow walks }
 // Money is counted in pence here, PENCE of them to a coin.
 import { draw, hash } from 'base/random.js';
@@ -28,6 +29,7 @@ import { Apprentices } from './apprentices.js';
 import { Thefts } from './thefts.js';
 import { Guild } from './guild.js';
 import { Barber } from './barber.js';
+import { Stories } from './stories.js';
 
 export const BEGIN = 0.86,
   RECKON = 0.93, // of the street's day: what the day has brought is counted, thieves are thought about, and those who leave go
@@ -77,7 +79,13 @@ export class Street {
       this.s = state;
       state.bare ??= {}; // a game kept before empty houses were noted down
       this.learn = new Apprentices(this);
+      void this.stories;
     } else this.#begin(seed, day - past);
+  }
+  // What goes on between them (stories.js), from the day the city asks for it: not in the years before the game.
+  get stories() {
+    if (!this.told && (this.s.stories || this.set.stories?.())) this.told = new Stories(this);
+    return this.told ?? null;
   }
   // How much larger than the first street this one is: what is baked, raked and sold goes by it.
   #homes(l) {
@@ -1312,6 +1320,7 @@ export class Street {
     this.learn.day();
     this.thefts.day();
     this.guild.day();
+    this.stories?.day();
     this.#moves();
     this.#bares();
     s.shop.open = false;
@@ -1435,6 +1444,7 @@ export class Street {
       if (
         l.length > 1 &&
         l[0] === this.head(h) &&
+        !l[1].guest &&
         l[1].born - l[0].born < 14 * YEAR &&
         h.folk.length < 6 &&
         this.r('lives') < 0.0028
@@ -1536,6 +1546,24 @@ export class Street {
     delete s.trays[id];
     this.#sheds(id);
     h.folk = h.folk.filter(i => i !== id);
+  }
+  // Somebody goes to live with others of the street, for good. With the last of a household goes what it had.
+  // learns: they come to learn what is made there (apprentices.js).
+  joins(id, to, learns = false) {
+    const { s } = this,
+      p = s.people[id],
+      h = p && this.of(p),
+      q = s.houses[to];
+    if (!h || !q || h === q) return;
+    delete p.learns;
+    h.folk = h.folk.filter(i => i !== id);
+    if (learns && this.teaches(q) && this.age(p) < 20) this.learn.binds(p, q, { from: h.id });
+    else {
+      p.guest = true;
+      p.home = to;
+      q.folk.push(id);
+    }
+    if (!h.folk.length) this.#ends(h, q, null, p.name);
   }
   // The seal comes off: somebody of the family has come from far away after all, or it is the ruler's, and whoever wants to go on with the trade gets the key.
   #opens() {

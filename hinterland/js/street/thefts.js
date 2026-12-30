@@ -136,7 +136,8 @@ export class Thefts {
         if (!thought) return;
         if (who === 'you') return void street.tell('judged', { by: judge?.name, to: 'you', name: 'you', what: end, of: c.what, w: 1, why: [c.e] }); // prettier-ignore
         const h = street.of(thought);
-        c.e = street.tell('judged', { by: judge.name, to: thought.id, name: thought.name, what: end, of: c.what, w: end === 'banished' ? 3 : 2, why: [c.e] }); // prettier-ignore
+        street.stories?.judged(c, who, end);
+        c.e = street.tell('judged', { by: judge.name, to: thought.id, name: thought.name, what: end, of: c.what, ...(c.kind !== 'theft' && { over: c.kind }), w: end === 'banished' ? 3 : 2, why: [c.e] }); // prettier-ignore
         if (end === 'shamed') {
           thought.shamed = s.d + 1; // they stand in the square, and whoever has time comes to look
           for (const q of street.houses) if (q !== h) q.likes[h.id] = cap((q.likes[h.id] ?? 0) - 0.15, -1, 1);

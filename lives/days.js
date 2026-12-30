@@ -1581,14 +1581,18 @@ export class Lives {
   // ---- talk. This is the only way anything gets about.
   #talk() {
     const { b } = this,
-      l = this.grown();
+      l = this.grown(),
+      at = new Map(l.map(p => [p, [p, this.home(p), b.place(p), b.get(p).ill]]));
     for (const p of l) {
       if (p === this.rest.you) continue; // they speak for themselves
       if (b.get(p).ill && this.chance('talk') < 0.7) continue;
-      const roof = l.filter(q => q !== p && this.home(q) === this.home(p)),
-        near = l.filter(
-          q => q !== p && this.home(q) !== this.home(p) && b.place(q) === b.place(p) && !b.get(q).ill,
-        );
+      // where they live and who is ill does not change while they talk, so it is looked up once
+      const [, home, place] = at.get(p),
+        roof = [],
+        near = [];
+      for (const [q, h, s, ill] of at.values())
+        if (h === home) q !== p && roof.push(q);
+        else if (s === place && !ill) near.push(q);
       if (roof.length) this.#meet(p, roof[Math.floor(this.chance('talk') * roof.length)]);
       if (near.length && this.chance('talk') < 0.35 + 0.4 * this.temper(p).open) {
         const some = [0, 1, 2].map(() => near[Math.floor(this.chance('talk') * near.length)]).sort((x, y) => this.feel(p, y) - this.feel(p, x) || id(x, y)); // prettier-ignore
@@ -1598,6 +1602,10 @@ export class Lives {
         }
       }
     }
+  }
+  // An evening of it, for whoever runs other people than these by the same rules (hinterland/js/street/stories.js).
+  talks() {
+    this.#talk();
   }
   #meet(p, q) {
     if (!p || !q || p === q) return;
@@ -1931,7 +1939,7 @@ export class Lives {
   #fade() {
     const { b } = this,
       open = new Set(b.w.debts.filter(d => d.end === null).map(d => d.why));
-    b.forget(k => {
+    this.forgets(k => {
       const e = b.get(k.of),
         old = b.day - k.day,
         mine = [e.by, e.to, ...e.who].includes(k.who);
@@ -1954,8 +1962,16 @@ export class Lives {
       for (const r of b.w.ties) if (gone(r)) this.#ties.delete(r.a + ' ' + r.b);
       b.w.ties = b.w.ties.filter(r => !gone(r));
     }
+  }
+  // Those there still are, where some have been let go of.
+  ties(l) {
+    this.#ties = new Map(l.map(r => [r.a + ' ' + r.b, r]));
+  }
+  // What `gone` says yes to is no longer known by whoever knew it.
+  forgets(gone) {
+    this.b.forget(gone);
     this.#mind.clear();
-    for (const k of b.w.knows) this.#mine(k.who).push(k);
+    for (const k of this.b.w.knows) this.#mine(k.who).push(k);
   }
 
   // ---- from outside: a stranger who gives something, or says something

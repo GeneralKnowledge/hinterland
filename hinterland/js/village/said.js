@@ -122,7 +122,7 @@ export class Said {
       case 'turnedaway': return `${S} would not make peace with ${O}`;
       case 'madegood': return `${S} paid ${O} ${many(e.n, 'coin')} to make up for it`;
       case 'hushed': return `${S} asked ${O} for money to keep quiet`;
-      case 'accused': return `${S} brought ${O} before the elder${deed.replace(' of ', ' for ')}`;
+      case 'accused': return `${S} brought ${O} before ${this.L.court ?? 'the elder'}${deed.replace(' of ', ' for ')}`;
       case 'punished': return `${O1} ${were(O1)} found guilty${deed}${e.n ? ` and had to pay ${many(e.n, 'coin')}` : ''}`;
       case 'spared': return `${S} let ${O} go, with everything that spoke against ${O === 'me' ? 'me' : O === 'you' ? 'you' : 'them'}`;
       case 'cleared': return `${S} did not believe it of ${O}`;
@@ -203,7 +203,7 @@ export class Said {
     }
     // what passes between people (lives/words.js): whoever a sentence begins with is named as the one who does something
     const parts = WORDS[e.kind]?.(e);
-    if (parts) return parts.map((x, i) => (x === 'S' || x === 'O' ? this.name(me, x === 'S' ? e.by : e.to, i ? 'to' : 'by') : x)).join(''); // prettier-ignore
+    if (parts) return parts.map((x, i) => (x === 'S' || x === 'O' ? this.name(me, x === 'S' ? e.by : e.to, i ? 'to' : 'by') : x)).join('').replace(/the (hands|house) of (me|us)\b/, (_, w, x) => `${x === 'me' ? 'my' : 'our'} ${w}`).replace(/ of (me|us)\b/, (_, x) => ` of ${x === 'me' ? 'mine' : 'ours'}`); // prettier-ignore
     return null;
   }
   // What a verdict goes back to, as the end of a sentence.
@@ -238,7 +238,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
+      size = { feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4, reached: 0.5, spokeofit: 0.5, thoughtit: 0.4, mendedit: 0.4, damaged: 0.8, gaveway: 0.7, keptquiet: 0.3, laughedat: 0.7, threw: 1.5, cheated: 2.2, affair: 2.6, livedwith: 1.6, leftthem: 3, knewagain: 1.8, confessed: 3.6, spokeup: 3.6, brokeseal: 3.6, losteye: 3.4, shutup: 4, suspected: 2.2, sentmen: 3.4, searched: 2.2, foundher: 3.4, escaped: 3, gone: 2.4 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(

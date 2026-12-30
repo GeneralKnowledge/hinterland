@@ -9,7 +9,7 @@ import { halfOf } from 'base/townfill.js';
 import { spare } from 'base/spare.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
-import { ofStreet } from '../wordof.js';
+import { ofStories, ofStreet } from '../wordof.js';
 import { Street, BEGIN, RECKON, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
@@ -88,6 +88,7 @@ export class StreetLife {
       you: () => !!this.you?.(),
       // the days before the game are not news any more
       news: (e, name) => city.trade && !this.before() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
+      stories: () => (city.trade && !this.before() ? (e, name, id) => ofStories(city.trade, city.name, e, name, id) : null), // prettier-ignore
       date: now => now - 1 + BEGIN,
       name: city.name,
       road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive

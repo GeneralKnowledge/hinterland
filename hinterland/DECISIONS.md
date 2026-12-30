@@ -379,6 +379,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **Households, not beds.** A city keeps its thousand people in about 290 homes (Reuben, 30 December 2026): families, houses shared by several, bunkhouses, guards' quarters and one
   orphanage, which the city pays for as long as it has anything. The other houses are workshops and stores. What stands in a room follows from who really sleeps there, and who only
   sleeps under the same roof is no family.
+- **One engine for stories, in the villages and in the cities** (Reuben, 30 December 2026). `js/street/stories.js` runs the rules of `lives/` over the people of a
+  street and copies none of them. Wrongs go to the city's judge, whoever stands in the square is looked at by all who have time, and what comes out there is true for
+  the judge as well. A street forgets what nobody knows any more, so what is saved stays below about 0.3 million characters a city.
 - **There is one kind of person.** Whoever the roads speak of is somebody who lives there. For the thousand of a city this is only true from the moment something happens to them: until then who they are follows from a number, and costs nothing.
 - **Systems do not reach into each other.** They write down what happened, and `base/follows.js` says what follows. A new link is a line there.
 - **What nobody writes down is noticed anyway.** Each morning a place compares itself with yesterday. So a new way of dying does not need to know who mourns.

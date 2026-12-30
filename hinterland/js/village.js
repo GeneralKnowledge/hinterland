@@ -17,6 +17,7 @@ import { Said, WORK } from './village/said.js';
 import { TRADE } from 'lives/words.js';
 import { begin as more } from 'lives/more.js';
 import { Stock } from './village/stock.js';
+import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
 import { hash } from 'base/random.js';
 
@@ -167,6 +168,7 @@ export class Village {
     if (this.owes) this.#tells();
     while (this.b.day < this.today && performance.now() < end) {
       this.L.step();
+      this.#housed();
       this.#tells();
       this.names.look();
       this.#gone();
@@ -208,7 +210,7 @@ export class Village {
     const { b, L } = this,
       { trade } = this.g.roads ?? {};
     if (!trade || this.#before()) return;
-    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1; ) {
+    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
       const e = b.w.events[i],
         node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
       if (e.day === b.day && e.by !== L.rest.you && e.to !== L.rest.you) ofVillage(trade, node, e, id => id && b.get(id).name, id => id); // prettier-ignore
@@ -274,19 +276,14 @@ export class Village {
       { at, rest } = L;
     this.done = b.day;
     this.#known();
+    if (!rest.house) this.#housed(true);
     for (const [place, s] of [
       [TOWN, at.town],
       [FARM, at.village],
     ]) {
       const homes = b.members(s),
-        house = ((rest.house ??= {})[s] ??= {});
-      const housed = homes.filter(h => !L.poor.is(h));
-      for (const h in house) if (!housed.includes(h)) delete house[h];
-      for (const h of housed) {
-        const taken = Object.values(house);
-        house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
-      }
-      this.#dwells(s, housed, house);
+        housed = homes.filter(h => !L.poor.is(h)),
+        house = rest.house[s];
       const q = world.s.places[place];
       world.tended(
         place,
@@ -299,15 +296,50 @@ export class Village {
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
       q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
       for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
-      // what they have brewed, as long as there is any: js/customs.js
-      const ale = this.g.edge?.customs?.ale(place, house, Math.floor(this.g.date())) ?? {};
-      for (const h in ale) {
-        const { holds } = b.get(h);
-        if (ale[h]) holds.ale = ale[h];
-        else delete holds.ale;
-      }
     }
     this.#visits();
+  }
+  // Every day, whoever is near or not: which household lives in which house, what the houses remember, and who has ale.
+  #housed(now) {
+    const { L, b } = this,
+      { at, rest } = L;
+    if (!now && this.#before()) return;
+    for (const [place, s] of [
+      [TOWN, at.town],
+      [FARM, at.village],
+    ]) {
+      const housed = b.members(s).filter(h => !L.poor.is(h)),
+        house = ((rest.house ??= {})[s] ??= {});
+      for (const h in house) if (!housed.includes(h)) delete house[h];
+      for (const h of housed) {
+        const taken = Object.values(house);
+        house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
+      }
+      this.#dwells(s, housed, house);
+      this.#brews(place, s, housed);
+    }
+  }
+  // Whose turn it is to brew (customs/brewing.js, which shows it before their door where there is room), until that ale is gone; and what they have of it.
+  #brews(place, s, housed) {
+    const { L, b } = this,
+      [x, z] = shire(-1, 1).set.places[place].at,
+      K = Math.round(Math.abs(x) * 3 + Math.abs(z)),
+      { no, k } = turn(K, b.day + this.from),
+      all = (L.rest.brews ??= {}),
+      l = housed.filter(h => b.members(h).some(p => L.age(p) >= 16));
+    if (all[s]?.no !== no) all[s] = { no, h: l.length ? l[(no + K) % l.length] : null };
+    for (const h of housed) {
+      const { holds } = b.get(h),
+        n = h === all[s].h ? cups(k) : 0;
+      if (n) holds.ale = n;
+      else delete holds.ale;
+    }
+  }
+  // The number of the house that has that brewing, for those who draw it; undefined in other places.
+  brewer(place, no) {
+    const s = this.at(place),
+      o = s && this.L.rest.brews?.[s];
+    return o?.no === no ? this.L.rest.house[s][o.h] : undefined;
   }
   // What the houses there remember (base/dwelt.js), by the number of the house: rest.dwelt.
   #dwells(s, housed, house) {

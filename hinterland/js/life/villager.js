@@ -58,7 +58,12 @@ export class Villager {
   }
   constructor(g, s) {
     Object.assign(this, { g, s, kind: 'villager', wait: 0 });
-    this.leaf = new Leaf({ low: true, title: 'Your house', onShut: () => g.shell.play(), lines: () => this.#house() });
+    this.leaf = new Leaf({
+      low: true,
+      title: 'Your house',
+      onShut: () => g.shell.play(),
+      lines: () => this.#house(),
+    });
   }
   get L() {
     return this.g.village.book;
@@ -101,7 +106,9 @@ export class Villager {
     return stakes(L, me)
       .slice(0, n)
       .map(({ text, who }) => {
-        const q = who.find(x => !seen.has(x) && text.includes(b.get(x).name) && L.home(x) && L.home(x) !== this.h);
+        const q = who.find(
+          x => !seen.has(x) && text.includes(b.get(x).name) && L.home(x) && L.home(x) !== this.h,
+        );
         if (!q) return text;
         seen.add(q);
         return `${text} ${this.#where(q)}`;
@@ -141,7 +148,10 @@ export class Villager {
     if (!L || L.b.day <= s.day) return;
     if (!playing) return;
     const l = L.b.w.events.filter(e => e.day > s.day && TOLD.includes(e.kind) && e.by !== me && (L.b.knows(me, e.id) || e.to === this.h)), // prettier-ignore
-      weigh = e => (e.to === me || e.to === this.h ? 2 : 0) + e.w + Math.max(...[e.by, e.to].map(q => (q ? Math.abs(L.feel(me, q)) : 0)));
+      weigh = e =>
+        (e.to === me || e.to === this.h ? 2 : 0) +
+        e.w +
+        Math.max(...[e.by, e.to].map(q => (q && L.b.get(q)?.homes ? Math.abs(L.feel(me, q)) : 0))); // it may be a whole house or a place it was done to
     s.day = L.b.day;
     const e = l.sort((x, y) => weigh(y) - weigh(x))[0],
       k = e && L.b.knows(me, e.id),
@@ -192,7 +202,17 @@ export class Villager {
     if (L.age(p) < 14 || !home) return l;
     const f = L.feel(p, me);
     // money they owe
-    for (const d of b.w.debts.filter(d => d.end === null && d.what === 'coin' && d.kind !== 'silence' && [me, h].includes(now(d.owed)) && [p, home].includes(now(d.owes))).slice(0, 1)) // prettier-ignore
+    for (const d of b.w.debts
+      .filter(
+        d =>
+          d.end === null &&
+          d.what === 'coin' &&
+          d.kind !== 'silence' &&
+          [me, h].includes(now(d.owed)) &&
+          [p, home].includes(now(d.owes)),
+      )
+      .slice(0, 1))
+      // prettier-ignore
       if (once(`dun ${me} ${p}`, 1))
         act(`Ask for the ${coins(d.n - d.paid)} they owe you`, () => {
           set(`dun ${me} ${p}`);

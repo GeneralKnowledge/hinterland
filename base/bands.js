@@ -57,8 +57,9 @@ export function called(ways, men, place, r, wet = false) {
   if (rite === 'ring' && night === 'full') l.push('the Moon Dancers');
   if (rite === 'still') l.push('the Quiet Ones');
   // by the water they are known by how they are seen to live there, whatever else they do
+  if (ways.ate) l.push('the Eaters', 'the Winter People', 'the Hollow Bellies'); // once it is told, it is all they are
   if (wet) l.push('the Reed People', 'the Stilt Walkers', 'the Long Legs', 'the Mere Folk');
-  if (!l.length || !(sign || night || wet)) return `the runaways from ${place}`;
+  if (!l.length || !(sign || night || wet || ways.ate)) return `the runaways from ${place}`;
   return l[Math.floor(r() * l.length)];
 }
 // A place to camp in the wood that suits, or null: open and level, d metres from `near`. glades: where one could be. seed: another one each time.
@@ -258,6 +259,7 @@ export class Bands {
       return;
     }
     if (b.food <= 0) this.#hungry(b, season);
+    else delete b.lean;
     if (!this.list.includes(b) || this.held(b)) return;
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
     if (day - b.moved > 26 + (b.men[0].i % 20)) this.move(b);
@@ -474,6 +476,7 @@ export class Bands {
   #suits(b) {
     const { sign, skins, call, paint, rite, night } = b.ways,
       n = b.name.toLowerCase();
+    if (/eaters|winter people|hollow/.test(n)) return true; // that does not wear off
     if (/reed|stilt|long legs|mere/.test(n)) return !!b.wet;
     return BEASTS.some(k => n.includes(k))
       ? n.includes(sign) && skins > 0.2
@@ -516,12 +519,42 @@ export class Bands {
       }
       return;
     }
+    // Winter, nothing in the pot for days and nowhere to take it from: the weakest does not see the morning. What the others may do then is the worst
+    // there is to tell of anybody; and whoever has done it once does not wait so long the next time.
+    b.lean = (b.lean ?? 0) + 1;
+    const ate = b.ways.ate ?? 0;
+    if (
+      season === 3 &&
+      b.lean > 2 - Math.min(2, ate) &&
+      b.men.length > 3 &&
+      !this.held(b) &&
+      this.r() < 0.35 + 0.2 * ate
+    )
+      return void this.#eats(b);
     if (this.r() > (season === 3 ? 0.1 : 0.05) * (1.3 - b.sure)) return;
     this.#home(b, b.men.at(-1), 'hungry');
     if (b.men.length < 3) {
       for (const m of [...b.men]) this.#home(b, m, 'scattered', true);
       this.#end(b);
     }
+  }
+  // One of them is dead of hunger, and the others live on. Nothing of it is seen by anybody: it is a deed, a mark on each who was there (m.ate), and
+  // a way they have from now on (ways.ate: how often). They want nobody near them after that.
+  #eats(b, day = this.day) {
+    const m = b.men.reduce((a, q) => (q.hp < a.hp ? q : a)),
+      { ways } = b;
+    b.men = b.men.filter(q => q !== m);
+    this.lives.forget(m.i);
+    for (const q of b.men) q.ate = true;
+    ways.ate = (ways.ate ?? 0) + 1;
+    ways.guests = clamp(ways.guests - 0.5, -1, 1);
+    b.food += 3 * b.men.length;
+    delete b.lean;
+    const e = this.#note(b, 'ate the dead', { by: b.id, to: b.from, name: m.n, n: b.men.length, w: 2 }, day);
+    ways.because.ate = ways.because.guests = e?.id;
+    this.lives.happened({ day, id: e?.id, who: b.men.map(q => q.i), thing: 'the dead', did: 'ate', place: 'the camp', when: 'winter', came: 1, danger: 0.5, loss: 0.7 }); // prettier-ignore
+    this.onChange(b, 'ways');
+    return e;
   }
   #home(b, m, what, quiet) {
     b.men = b.men.filter(o => o !== m);

@@ -217,6 +217,11 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
   the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
   It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
+- **Hunger in the wood only ever sent people home** (30 December 2026). A band with nothing to eat for three days running in winter, and no barn it could take from that night,
+  may live on the one who died (`#eats` in `base/bands.js`): a deed `ate the dead`, weight 2, so it is told and travels; a mark on each who was there (`m.ate`); a way they have from
+  then on (`ways.ate`), which makes the next time come sooner; no more guests; and a name that does not wear off (the Eaters, the Winter People, the Hollow Bellies). The town they
+  came from goes quiet and afraid (`base/follows.js`). Nothing of it is shown, only told. In 40 lands over four years it happened in two. This is the first piece of the savage
+  people Reuben described on 29 December; what such a people then believes, builds and does to others is not there yet, and must each stand as a rule of its own.
 - **Nothing the traveller did ever brought anybody to them** (30 December 2026). Where a place within two days' walk tells of something done by somebody on foot, one of those who live
   there may come to the traveller's fire in the evening (`js/sent.js`), before whoever merely happens by: somebody thankful with a loaf where bread was left, somebody hooded where carts
   were robbed and nobody harmed, somebody paid to look where there were dead, and from the seat of a side, once there is a name or four places tell it, somebody in good boots who has

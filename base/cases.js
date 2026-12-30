@@ -191,7 +191,7 @@ export class Cases {
       this.on('spoke', { c, by: id, wrong });
       if (!wrong) return void (c.sure = Math.max(c.sure, 0.9 * c.knows[id]));
       lives.happened({ day, who: [c.thinks], to: id, did: 'shared', living: 1, good: 0.8, relief: 0.9, place: this.city, keep: 9 }); // prettier-ignore
-      this.s.open.push({ ...c, thinks: c.by, sure: 0.9 * c.knows[id], told: id, brought: day, words: undefined });
+      this.#anew({ ...c, thinks: c.by, sure: 0.9 * c.knows[id], told: id, brought: day, words: undefined });
       c.id = this.s.next++; // what is left of it is only that they stood there
       c.sure = 0;
       c.words = undefined;
@@ -257,6 +257,11 @@ export class Cases {
   #turns(c, day) {
     this.s.record[c.thinks] = this.record(c.thinks).filter(r => r.e !== c.id);
     if (c.thinks === 'you') this.trade.onOwnedUp?.(this.side, c);
-    this.s.open.push({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } }); // prettier-ignore
+    this.#anew({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } });
+  }
+  // The judge wants whoever it really was. Should that be whoever is playing, they are told.
+  #anew(c) {
+    this.s.open.push(c);
+    if (c.thinks === 'you') this.trade.onAccused?.(this.side, c);
   }
 }

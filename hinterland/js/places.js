@@ -83,6 +83,7 @@ export class Places {
     const { trade, city } = { trade: this.city.trade, city: this.city };
     const W = trade?.works[trade.set.sides[city.side].seat];
     if (W && !W.tavern.names) W.tavern.names = i => city.thousand?.nameOf(REGULAR + i);
+    if (W && !W.tavern.who) W.tavern.who = i => city.thousand?.mind(REGULAR + i); // who they are to residents.js
     return W;
   }
   // What the city's carriers were to bring to the houses of work today and have not set out with, for porters who are somebody (street/rules.js):
@@ -187,8 +188,16 @@ export class Places {
           return this.#in(kind, q, q.act);
         }
         return as === 'keeper'
-          ? this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.5 ? 'idle-listening' : kind === 'tavern' ? 'pour' : 'brushes')
-          : this.#in(kind, l[Math.floor(h(1) * l.length)], h(2) < 0.4 ? 'idle-listening' : kind === 'tavern' ? 'serves' : 'brushes');
+          ? this.#in(
+              kind,
+              l[Math.floor(h(1) * l.length)],
+              h(2) < 0.5 ? 'idle-listening' : kind === 'tavern' ? 'pour' : 'brushes',
+            )
+          : this.#in(
+              kind,
+              l[Math.floor(h(1) * l.length)],
+              h(2) < 0.4 ? 'idle-listening' : kind === 'tavern' ? 'serves' : 'brushes',
+            );
       }
       if (part > 0.6 && part < 0.965) return null;
       const q =

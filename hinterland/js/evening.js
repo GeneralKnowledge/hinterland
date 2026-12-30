@@ -15,7 +15,7 @@ import { loneNear } from './lone.js';
 import { sent, SENT } from './sent.js';
 import { on as meets, ASIDE, CALLED } from './meetings.js';
 import { yarn } from './yarns.js';
-import { told } from './told.js';
+import { told, because, cause } from './told.js';
 import { wind } from './asking.js';
 import { sample, water } from './map.js';
 
@@ -345,7 +345,7 @@ export class Evening {
       { trade } = g.roads,
       called = id => (id === 'you' ? 'you' : (trade.residents?.person(id)?.name ?? 'somebody')),
       name = id => g.roads.name1(id);
-    if (SENT[on.sort]) return SENT[on.sort].tells(on, name);
+    if (SENT[on.sort]) return SENT[on.sort].tells(on, name, trade.ledger);
     const own = trade.lives
         .life(on.id)
         .moments.map(m => yarn(m, called, day))
@@ -359,13 +359,16 @@ export class Evening {
     if (on.sort === 'neighbour')
       own.unshift(`It is ${wind(on.f, on.from)} from here, my place. If you see no smoke, knock harder.`);
     if (met?.shared) own.unshift(`The last time it was ${met.shared === 'food' ? 'bread' : `a ${met.shared}`}. I have told people about it.`); // prettier-ignore
-    const round = g.roads.trade.tales
-      .around(on.f.x, on.f.z, { since: day - 80, x: on.f.x, z: on.f.z, r: 4200 }, 60)
-      .filter(e => e.by !== 'you' && e.to !== 'you' && e.w > 0)
-      .map(e => told(e, name, null))
-      .filter(Boolean)
-      .slice(0, 5)
-      .map((s, i) => `${['They say that ', 'I heard it from somebody who was there: ', 'And you will not know this: ', 'Then there is this. ', 'One more, and then I am quiet: '][i]}${i === 3 ? cap(s) : s.replace(/^(A|An|The|Somebody|People) /, w => w.toLowerCase())}`); // prettier-ignore
+    const heard = g.roads.trade.tales
+        .around(on.f.x, on.f.z, { since: day - 80, x: on.f.x, z: on.f.z, r: 4200 }, 60)
+        .filter(e => e.by !== 'you' && e.to !== 'you' && e.w > 0)
+        .map(e => [e, told(e, name, null)])
+        .filter(([, s]) => s)
+        .slice(0, 5),
+      // the first they tell, they tell with what it came of, unless that is one of the others they are about to tell
+      c = heard[0] && cause(heard[0][0], trade.ledger),
+      also = c && !heard.some(([e]) => e.id === c.id) ? ` ${because(heard[0][0], name, trade.ledger) ?? ''}`.trimEnd() : '', // prettier-ignore
+      round = heard.map(([, s], i) => `${['They say that ', 'I heard it from somebody who was there: ', 'And you will not know this: ', 'Then there is this. ', 'One more, and then I am quiet: '][i]}${i === 3 ? cap(s) : s.replace(/^(A|An|The|Somebody|People) /, w => w.toLowerCase())}${i ? '' : also}`); // prettier-ignore
     return [...own, ...round, ...(ASIDE[on.sort] ?? [])];
   }
   // What the traveller could tell, newest first: [[label, answer, how bad]].

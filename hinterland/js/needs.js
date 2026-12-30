@@ -714,6 +714,7 @@ export class Wants {
   // ---- and whoever it was done to
   who(a) {
     if (a.shed) return this.sheds.robbed(a);
+    if (a.deed === 'figure' || a.deed === 'cure') return this.#asksAfter(a);
     const n = this.node(a),
       text = [],
       replies = [],
@@ -773,6 +774,40 @@ export class Wants {
       },
     ]);
     return { text, replies };
+  }
+  // Somebody asks after a name with no face (a 'figure' told in this place), or after whoever sold them a cure that was none (base/follows.js).
+  #asksAfter(a) {
+    const n = this.node(a),
+      replies = [],
+      gives = a.way === 'gives';
+    if (a.over)
+      return { text: ['I have stopped asking. If they want to be found, they know where I live.'], replies };
+    if (a.deed === 'cure') {
+      const r = this.trade.pedlars?.list.find(r => r.name === a.foe && r.at && r.at !== a.node);
+      if (r)
+        replies.push([`“${a.foe} was in ${this.trade.node[r.at].name}.”`, () => {
+          this.needs.end(a, 'you');
+          this.like(n, 0.05);
+          this.g.st.bag.coin += a.pay;
+          return [`${this.trade.node[r.at].name}. I can walk that. I only want to stand in front of the wagon and see whether they know me.`, `Here, ${a.pay} in coin. It is what the bottle cost.`]; // prettier-ignore
+        }]); // prettier-ignore
+      replies.push([
+        '“I have not seen them.”',
+        () => ['Nobody has. A painted wagon, and nobody has seen it.'],
+      ]);
+      return { text: [`Have you seen ${a.foe}, who sells a cure from a painted wagon? We gave it to my mother. She is up again, but it was not the cure that did it.`], replies }; // prettier-ignore
+    }
+    if (a.by === 'you')
+      replies.push(['“It was me.”', () => {
+        this.needs.end(a, 'you');
+        this.like(n, gives ? 0.12 : -0.1);
+        return gives ? ['You? You do not look like it. Nobody would, I suppose. Thank you.', 'I will not tell anybody. They would only want something.'] : ['You. And you tell me so to my face.', 'I asked, and now I know. I do not feel any better for it.']; // prettier-ignore
+      }]); // prettier-ignore
+    replies.push(['“I do not know.”', () => ['Nobody does. That is the whole of it.']]);
+    return {
+      text: [gives ? `They call somebody ${a.called} here, who leaves things and is never seen. I would like to thank them. Do you know who it is?` : `They call somebody ${a.called} here. I would like to see their face, once. Do you know who it is?`], // prettier-ignore
+      replies,
+    };
   }
   key(a) {
     return this.sheds.lost(a);

@@ -233,3 +233,12 @@ test('whoever fell is named, also when others lie there wounded', () => {
   }
   assert.ok(seen, 'there was such a fight');
 });
+test('what befalls a place reaches named people there, also where the place keeps its own', () => {
+  const t = begun(1),
+    n = set.nodes.find(o => o.kind === 'town').id;
+  // a place with a life of its own, which lets one see some of them but works nothing out for it
+  t.residents.add('own', { own: true, at: node => (node === n ? ['a', 'b', 'c'] : null), of: id => ({ name: id, node: n }), any: (node, u) => (node === n ? ['a', 'b', 'c'][Math.floor(3 * u)] : null) }); // prettier-ignore
+  const l = t.some(n, 5);
+  assert.ok(l.length > 0 && l.every(id => ['a', 'b', 'c'].includes(id)), `${l}`);
+  assert.deepEqual(t.some(set.nodes.find(o => o.kind === 'farm').id, 3), [], 'where nobody is known, nobody');
+});

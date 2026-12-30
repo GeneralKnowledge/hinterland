@@ -2,7 +2,10 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { world, measure, whys } = await import('hinterland/tools/causes.mjs');
+const { world, measure, whys, sums } = await import('hinterland/tools/causes.mjs'),
+  { run } = await import('hinterland/tools/alone.mjs'),
+  { Ledger } = await import('base/ledger.js'),
+  { told, because, cause } = await import('hinterland/js/told.js');
 
 // three worlds of two years, as the tool counts them; more only where one is looked for
 const seen = new Map(),
@@ -17,8 +20,86 @@ test('most of what happens says why, counted over three worlds', () => {
     all += M.deeds;
     caused += M.caused;
   }
-  // 43% when this was written (6% before); a tenth less may come and go with the worlds, more is a fault
-  assert.ok(caused / all >= 0.39, `${caused} of ${all}`);
+  // 56% when this was written (43% before the follow lines, 6% before anything); a tenth less may come and go with the worlds, more is a fault
+  assert.ok(caused / all >= 0.5, `${caused} of ${all}`);
+});
+
+test('one chain crosses four systems, and no one link is most of what happens', () => {
+  let systems = 0;
+  for (let seed = 1; seed <= 6 && systems < 4; seed++) systems = Math.max(systems, measure(of(seed)).systems);
+  assert.ok(systems >= 4, `at most ${systems} systems in one chain`);
+  // the same story over and over would show as one link that is everywhere
+  const { one } = sums(THREE.map(seed => measure(of(seed)))),
+    n = one.reduce((v, [, k]) => v + k, 0);
+  assert.ok(one[0][1] <= n / 5, `${one[0][0]}: ${one[0][1]} of ${n} links`);
+});
+
+test('what comes to an end starts something, now and then: each line of follows.js has been seen to act, and to come to nothing', () => {
+  const want = {
+      promised: ['set out'],
+      'road given up': ['set out'],
+      stripped: ['sent', 'price set'],
+      rivals: ['made up'],
+      'bread stolen': ['bread refused'],
+    },
+    acted = new Set(),
+    idle = new Set();
+  for (let seed = 1; seed <= 6 && (acted.size < 5 || idle.size < 5); seed++) {
+    const R = of(seed),
+      next = new Map();
+    for (const e of R.all) for (const id of whys(e)) (next.get(id) ?? next.set(id, []).get(id)).push(e);
+    for (const e of R.all.filter(e => want[e.kind])) {
+      const l = (next.get(e.id) ?? []).filter(o => want[e.kind].includes(o.kind));
+      (l.length ? acted : idle).add(e.kind);
+    }
+  }
+  assert.deepEqual([...acted].sort(), Object.keys(want).sort(), 'acted');
+  assert.deepEqual([...idle].sort(), Object.keys(want).sort(), 'came to nothing');
+});
+
+test('people say why in one more sentence, and never say the same thing twice', () => {
+  let said = 0;
+  const kinds = new Set();
+  for (const seed of THREE) {
+    const R = of(seed),
+      L = R.w.ledger,
+      name = id => R.w.node[id]?.name ?? R.set.sides[id]?.name ?? R.w.s.names?.[id] ?? id;
+    for (const e of L.s.deeds) {
+      const s = because(e, name, L);
+      if (!s) continue;
+      said++;
+      kinds.add(e.kind);
+      assert.match(s, /^That was after [^]*\.$/, s);
+      assert.ok(!/undefined|null|NaN|That was after .*That was after/.test(s), s);
+      const c = cause(e, L);
+      assert.ok(!told(e, name).includes(told(c, name).slice(1, -1)), `${told(e, name)} ${s}`);
+      // a vow is for somebody who was killed; what is said is what that came of
+      if (e.kind === 'sworn') assert.notEqual(c.kind, 'trader killed');
+    }
+  }
+  assert.ok(said > 100 && kinds.size > 10, `${said} times, for ${[...kinds]}`);
+});
+
+test('the ledger keeps what a weighty deed came of, for six years, and never more than it may', () => {
+  const R = run(1, 6),
+    L = R.w.ledger;
+  assert.ok(L.s.deeds.length <= 700);
+  const gone = L.s.deeds.filter(e => e.w >= 2).flatMap(e => whys(e).filter(id => !L.get(id)).map(id => `${e.kind} ${e.id} names ${id}`)); // prettier-ignore
+  assert.deepEqual(gone, []);
+});
+
+test('what is held for its sake can neither hang the ledger nor fill it', () => {
+  // two thousand weighty deeds, each naming the one before: everything would be held, if there were no limit
+  const L = new Ledger();
+  for (let i = 0; i < 2000; i++) L.note('x', i * 0.001, 0, 0, { w: 2, why: i ? [i] : undefined });
+  assert.ok(L.s.deeds.length <= 700, `${L.s.deeds.length}`);
+  // and old ones that only something weighty names stay, but only so many
+  const M = new Ledger();
+  for (let i = 0; i < 500; i++) M.note('y', 0, 0, 0, { w: 0 }); // light, and long past their time once the others come
+  for (let i = 0; i < 400; i++) M.note('z', 100, 0, 0, { w: 2, why: [i + 1] });
+  const old = M.s.deeds.filter(e => e.kind === 'y').length;
+  assert.ok(old > 0 && old <= 150, `${old} old deeds held`);
+  assert.ok(M.get(M.s.deeds.at(-1).id) === M.s.deeds.at(-1) && M.get(-5) === null);
 });
 
 test('a cause is older than what came of it, and was written', () => {

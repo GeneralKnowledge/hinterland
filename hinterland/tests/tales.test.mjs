@@ -90,12 +90,13 @@ test('whoever does the same thing three times in the same way, unseen, gets a na
   const t = begun(2, 40.25), // at noon (a day begins at sunrise): by night it is somebody else again
     n = t.set.nodes.find(o => o.kind === 'town'),
     rob = () => t.note('robbed', n, { by: 'you', to: n.id, node: n.id, dead: 0, w: 1 });
-  rob();
-  rob();
+  const first = rob(),
+    second = rob();
   assert.equal(t.tales.figure(n.id, 'softly'), null, 'twice is not yet a habit');
   const third = rob(),
     f = t.tales.figure(n.id, 'softly');
   assert.ok(f && CALLED.softly.includes(f.called) && f.n === 3);
+  assert.deepEqual([...t.ledger.deeds({ kind: 'figure' }, 1)[0].why].sort(), [first.id, second.id, third.id].sort(), 'it is a name for those three'); // prettier-ignore
   assert.equal(t.tales.as(n.id, third.id).as, f.called, 'and what was done is theirs');
   assert.equal(t.ledger.deeds({ kind: 'figure' }, 9).length, 1);
   const fourth = rob(),

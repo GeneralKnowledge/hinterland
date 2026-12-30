@@ -208,7 +208,7 @@ export class Village {
     const { b, L } = this,
       { trade } = this.g.roads ?? {};
     if (!trade || this.#before()) return;
-    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
+    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1; ) {
       const e = b.w.events[i],
         node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
       if (e.day === b.day && e.by !== L.rest.you && e.to !== L.rest.you) ofVillage(trade, node, e, id => id && b.get(id).name, id => id); // prettier-ignore
@@ -290,7 +290,10 @@ export class Village {
       const q = world.s.places[place];
       world.tended(
         place,
-        homes.flatMap(h => b.members(h)).filter(p => p !== rest.you).map(p => this.#body(p, house)), // whoever is played walks about by themselves
+        homes
+          .flatMap(h => b.members(h))
+          .filter(p => p !== rest.you)
+          .map(p => this.#body(p, house)), // whoever is played walks about by themselves
       );
       q.graves = 0; // their dead have names, and lie in the churchyard: churchyard.js
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
@@ -580,7 +583,13 @@ export class Village {
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
     this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
     // What the traveller has been told elsewhere and this one does not know: said to the right person, it has consequences.
-    const tell = (L.played ? L.known(you).filter(k => b.day - k.day < 40).map(k => k.of) : this.heard)
+    const tell = (
+      L.played
+        ? L.known(you)
+            .filter(k => b.day - k.day < 40)
+            .map(k => k.of)
+        : this.heard
+    )
       .filter(e => !b.knows(p, e))
       .map(e => ({ e, v: L.hurt(p, b.get(e)) }))
       .filter(x => x.v > 0.3)
@@ -747,6 +756,14 @@ export class Village {
     const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
     if (!at) return null;
     this.#catch();
+    const { L, b } = this;
+    return L.grown().filter(p => b.place(p) === L.at[at] && L.age(p) > 15 && p !== L.rest.you);
+  }
+  // The same as residents(), as things stand, for whatever only wants to name one of them: nothing is worked out for it, and a village that has
+  // not begun has nobody yet (null).
+  known(node) {
+    const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
+    if (!at || !this.L) return null;
     const { L, b } = this;
     return L.grown().filter(p => b.place(p) === L.at[at] && L.age(p) > 15 && p !== L.rest.you);
   }

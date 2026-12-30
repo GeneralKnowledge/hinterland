@@ -5,11 +5,11 @@
 //   thankful  somebody left bread or brought something back         hooded  somebody robs and harms nobody
 //   seeker    somebody kills, or robs and leaves the dead           envoy   a city has a name for them, or it is told in four places
 //   sent(trade, x, z, day, seen) => [{ p, id, sort, from, place, tale, as, far, near }] as evening.js wants them; seen: the deeds somebody has come for already
-//   SENT[sort]: { called, comes, tells(o, say), whither(o), left: [what it does to (bag, kit, book, o), what is found in the morning] }
+//   SENT[sort]: { called, comes, tells(o, say, book: the ledger), whither(o), left: [what it does to (bag, kit, book, o), what is found in the morning] }
 import { manner } from 'base/tales.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
-import { told } from './told.js';
+import { told, because } from './told.js';
 
 const { hypot, floor } = Math,
   REACH = 6000,
@@ -49,10 +49,12 @@ export function sent(trade, x, z, day, seen = []) {
   return l;
 }
 // The deed as it is told where they come from, said to the one who did it.
-const heard = (o, say) => {
+// book: the ledger, for what it came of, if anybody there knows that
+const heard = (o, say, book) => {
   const as = o.as ?? 'somebody on foot',
-    s = told({ ...o.tale, by: as }, id => (id === 'you' || id === as ? as : say(id)));
-  return s ? low(s) : 'something was done, and nobody saw by whom.';
+    s = told({ ...o.tale, by: as }, id => (id === 'you' || id === as ? as : say(id))),
+    why = s && because(o.tale, say, book);
+  return s ? low(s) + (why ? ` ${why}` : '') : 'something was done, and nobody saw by whom.';
 };
 export const SENT = {
   thankful: {
@@ -61,8 +63,8 @@ export const SENT = {
       'They said somebody on foot, and a fire. You are on foot, and that is a fire.',
       'I have walked since morning to look at a face. May I look at it sitting down?',
     ],
-    tells: (o, say) => [
-      `In ${o.place} they tell it like this: ${heard(o, say)}`,
+    tells: (o, say, book) => [
+      `In ${o.place} they tell it like this: ${heard(o, say, book)}`,
       o.as
         ? `They call whoever it was ${o.as}. I do not ask whether that is you. I only walked here.`
         : 'Nobody there knows a name. So I thought I would look at a face instead.',
@@ -77,8 +79,8 @@ export const SENT = {
       'Do not get up. I know which side of a fire to sit on.',
       'A small fire, and well away from the road. Yes. That is how I should have done it.',
     ],
-    tells: (o, say) => [
-      `This is how it goes in ${o.place}: ${heard(o, say)} And everybody kept their teeth. That is noticed, by people who notice.`,
+    tells: (o, say, book) => [
+      `This is how it goes in ${o.place}: ${heard(o, say, book)} And everybody kept their teeth. That is noticed, by people who notice.`,
       o.as
         ? `${o.as}, they say there. A name like that is worth more than what was on the cart.`
         : 'There is no name for it yet. Another time or two, and there will be one. Names are not chosen by those who get them.',
@@ -97,8 +99,8 @@ export const SENT = {
       'I am looking for somebody. Not you, I should think. May I sit until I am sure?',
       'One person, on foot, they said. There are a great many of those. I have counted.',
     ],
-    tells: (o, say) => [
-      `In ${o.place} they say this: ${heard(o, say)}`,
+    tells: (o, say, book) => [
+      `In ${o.place} they say this: ${heard(o, say, book)}`,
       o.as
         ? `They have a name for whoever it is: ${o.as}. It makes people feel that they know something.`
         : 'Nobody has a name, or a face. A height, from one who was lying down at the time.',
@@ -116,8 +118,8 @@ export const SENT = {
       'I am to find whoever lights a fire out here. That would be you. I shall sit; it is nearly in my orders.',
       'So there is a fire. They said there might not be. I had a second speech for that.',
     ],
-    tells: (o, say) => [
-      `${o.place} has it by bird, so I have it as it was: ${heard(o, say)}`,
+    tells: (o, say, book) => [
+      `${o.place} has it by bird, so I have it as it was: ${heard(o, say, book)}`,
       o.far > 1
         ? `It is told in ${o.far} places now, and in none of them quite the same. In ${o.place} that is thought worth a walk.`
         : `It is only told in ${o.place} so far. That is thought the right time to have a look.`,

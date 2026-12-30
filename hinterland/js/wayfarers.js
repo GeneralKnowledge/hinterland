@@ -15,7 +15,7 @@ import { drought, dry, crop, wet } from 'base/climate.js';
 import { about, hash } from 'base/random.js';
 import { net } from './roads.js';
 import { shares, WEALD } from './lands.js';
-import { told } from './told.js';
+import { told, because } from './told.js';
 import { Wrecks } from './wrecks.js';
 import { Hurts } from './borne.js';
 import { lies } from 'base/borne.js';
@@ -1101,6 +1101,7 @@ export class Wayfarers extends Part {
             'settled',
             'goods returned',
             'bread given',
+            'bread refused',
             'came home',
             'joined them',
             'burnt',
@@ -1133,13 +1134,16 @@ export class Wayfarers extends Part {
     const as = e.as ?? 'somebody on foot',
       t = told(e.by === 'you' ? { ...e, by: as } : e, id =>
         id === 'you' || id === as ? as : this.name1(id),
-      );
+      ),
+      why = because(e, id => this.name1(id), this.trade.ledger); // and what it came of, if they know
     return (
       (e.by === 'you'
         ? e.as
           ? `That was ${as} again, they say. `
           : 'They say it was one person, on foot. '
-        : this.trade.tales.heardAs(e, id => this.name1(id)) || 'Have you heard? ') + t
+        : this.trade.tales.heardAs(e, id => this.name1(id)) || 'Have you heard? ') +
+      t +
+      (why ? ` ${why}` : '')
     );
   }
 }

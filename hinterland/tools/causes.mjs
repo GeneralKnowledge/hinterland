@@ -47,6 +47,25 @@ export function chains({ all, by }) {
   return out;
 }
 
+// How often one kind leads to another: every cause a deed names is one link, 'robbed > set out'. And every path of three links back from a deed,
+// 'robbed > set out > never came back > sent', so that a land that tells the same story over and over can be seen.
+export function links({ all, by }) {
+  const one = new Map(),
+    three = new Map(),
+    add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1),
+    up = e =>
+      whys(e)
+        .map(id => by.get(id))
+        .filter(Boolean);
+  for (const e of all)
+    for (const a of up(e)) {
+      add(one, `${a.kind} > ${e.kind}`);
+      for (const b of up(a))
+        for (const c of up(b)) add(three, `${c.kind} > ${b.kind} > ${a.kind} > ${e.kind}`);
+    }
+  return { one, three };
+}
+
 export function measure(R) {
   const L = chains(R),
     files = c => new Set(c.map(e => R.sys.get(e.id))).size,
@@ -61,8 +80,16 @@ export function measure(R) {
     late: R.late.length,
     chains: L.sort((a, b) => b.length - a.length || files(b) - files(a) || days(b) - days(a)),
     files,
+    ...links(R),
   };
 }
+// counts of several worlds together, the commonest first: [[key, n]]
+const sum = (ms, f) => {
+  const m = new Map();
+  for (const M of ms) for (const [k, n] of M[f]) m.set(k, (m.get(k) ?? 0) + n);
+  return [...m].sort((a, b) => b[1] - a[1]);
+};
+export const sums = ms => ({ one: sum(ms, 'one'), three: sum(ms, 'three') });
 
 // a chain in words: told() where it knows the kind, else the kind and the day
 export function say(R, c) {
@@ -81,10 +108,12 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [, , worlds = '1,2,3', days = 192] = process.argv,
     sum = { deeds: 0, caused: 0, long: 0, systems: 0, days: 0, late: 0 },
     pc = (a, b) => ((100 * a) / b).toFixed(1) + '%',
-    top = [];
+    top = [],
+    ms = [];
   for (const seed of worlds.split(',').map(Number)) {
     const R = world(seed, +days),
       M = measure(R);
+    ms.push(M);
     // prettier-ignore
     console.log(
       `world ${seed}: ${M.deeds} deeds, ${M.caused} with a cause (${pc(M.caused, M.deeds)}), longest chain ${M.long}, most systems ${M.systems}, longest in days ${M.days}${M.late ? `, ${M.late} causes not written before` : ''}`,
@@ -97,6 +126,13 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   console.log(
     `\nall: ${sum.deeds} deeds; ${sum.caused} with a cause (${pc(sum.caused, sum.deeds)}); longest chain ${sum.long}; most systems in one chain ${sum.systems}; longest chain in days ${sum.days}${sum.late ? `; ${sum.late} causes not written before` : ''}`,
   );
+  const { one, three } = sums(ms),
+    n1 = one.reduce((v, [, n]) => v + n, 0),
+    n3 = three.reduce((v, [, n]) => v + n, 0);
+  console.log(`\nLinks: ${n1}, of ${one.length} different kinds. The twenty commonest:`);
+  for (const [k, n] of one.slice(0, 20)) console.log(`  ${k}: ${n} (${pc(n, n1)})`);
+  if (three.length)
+    console.log(`Paths of three links: ${n3}, of ${three.length} different kinds. The commonest: ${three[0][0]}, ${three[0][1]} (${pc(three[0][1], n3)})`); // prettier-ignore
   console.log('\nThe ten longest chains:');
   top.sort((a, b) => b.c.length - a.c.length || b.n - a.n);
   for (const { seed, c, R } of top.slice(0, 10)) {

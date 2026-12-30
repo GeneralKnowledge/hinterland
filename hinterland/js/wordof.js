@@ -1,10 +1,11 @@
 // What becomes known beyond the place where it happened, of somebody who has a name. The streets of the cities (street/rules.js) and the two villages (lives/) write
 // down everything for themselves, down to who emptied which pit; only what people would still tell on the road goes from there into the one book of the whole
-// land (base/ledger.js), as { kind: 'word of', did, name, other, of, to: the place, id: who it is, under which name residents.js knows them }.
+// land (base/ledger.js), as { kind: 'word of', did, name, other, of, to: the place, id: who it is, under which name residents.js knows them,
+// src: the number of the event in the book it comes from }.
 // told.js puts it into words by TALES, and whoever meets a carter or sits in an inn may hear it.
 const CRAFT = { weaver: 'a weaver’s shop', cobbler: 'a cobbler’s shop', potter: 'a pottery', chandler: 'a candle maker’s shop', cooper: 'a cooper’s yard' }; // prettier-ignore
 // What somebody stood before a judge for, where it was not that something had gone.
-export const OVER = { cheated: 'false dice', affair: 'a love affair', shutup: 'somebody who had been shut in', struck: 'a blow', forged: 'a false paper', bribed: 'a bribe', boughtvote: 'votes that were paid for' }; // prettier-ignore
+export const OVER = { defaulted: 'a debt', ring: 'a death in the pit', cheated: 'false dice', affair: 'a love affair', shutup: 'somebody who had been shut in', struck: 'a blow', forged: 'a false paper', bribed: 'a bribe', boughtvote: 'votes that were paid for' }; // prettier-ignore
 export const TALES = {
   door: (e, at) => `${e.name} has opened ${CRAFT[e.of] ?? 'a shop'} in ${at}, after years of sweeping up behind ${e.other}.`, // prettier-ignore
   heir: (e, at) => `${e.name} came to ${CRAFT[e.of] ?? 'a workshop'} in ${at} as a child, to sweep. The master is dead, and now it is theirs.`, // prettier-ignore
@@ -17,12 +18,14 @@ export const TALES = {
   // from the record house and the hall (street/offices.js)
   copy: (e, at) => `${{ page: `a page was missing in the record house of ${at}, and it was ${e.name}’s`, note: `in the book of ${at} ${e.other} owed ${e.name} more than was ever lent`, deed: `the record house of ${at} said that ${e.other}’s house was ${e.name}’s` }[e.of]}. Then somebody found the copy.`, // prettier-ignore
   stoodup: (e, at) => `they had the wrong one before the judge of ${at}, and ${e.name} stood up and said that it was ${e.other}.`, // prettier-ignore
-  mercy: (e, at) => `in ${at} nobody may be put out over the rent for a while. ${e.name} asked for it in the hall.`,
+  mercy: (e, at) =>
+    `in ${at} nobody may be put out over the rent for a while. ${e.name} asked for it in the hall.`,
   store: (e, at) => `${e.name} stood up in the hall of ${at}, and the city’s store was opened for whoever had nothing.`, // prettier-ignore
   // what goes on between the people of a street (street/stories.js)
   spoke: (e, at) => `${e.of} stood in the square of ${at} for something ${e.other} had done, until ${e.name} said so in front of everybody.`, // prettier-ignore
   confessed: (e, at) => `${e.of} stood in the square of ${at}, and ${e.name} came forward before everybody and said: it was me.`, // prettier-ignore
-  searched: (e, at) => `in ${at} ${e.name} sent armed men from house to house, and it began with ${e.other}’s.`,
+  searched: (e, at) =>
+    `in ${at} ${e.name} sent armed men from house to house, and it began with ${e.other}’s.`,
   shut: (e, at) => `${e.name} was missing in ${at}, and they found them shut in, in the house of ${e.other}.`,
   escaped: (e, at) => `${e.name} of ${at} was carried off, and got away again alone. ${e.name} says so.`,
   eye: (e, at) => `${e.name} lost an eye in the square of ${at}, by something ${e.other} threw.`,
@@ -55,15 +58,21 @@ const FINE = ['gold cup', 'silver candlestick', 'ring'],
     foundher: (e, n) => (e.more?.guilty && e.who[0] ? { did: 'shut', who: e.to, other: n(e.who[0]) } : null),
     escaped: e => ({ did: 'escaped', who: e.by }),
     losteye: (e, n) => ({ did: 'eye', who: e.by, other: n(e.to) }),
-    knewagain: (e, n) => (FINE.includes(e.what) ? { did: 'knew', who: e.by, other: n(e.to), of: e.what } : null),
+    knewagain: (e, n) =>
+      FINE.includes(e.what) ? { did: 'knew', who: e.by, other: n(e.to), of: e.what } : null,
   };
 // e: an event as either of them has it; name(id): what somebody there is called; id(who): their name in residents.js; node: of the trade net.
+// src is the number of the event in its own book. Where what it came of (its why) went out on the road too, the word names that word: the same
+// book, so the same street, or either of the two villages, which keep one.
+const book = node => (/^wood:/.test(node) ? 'wood' : node);
 function word(table, trade, node, e, name, id) {
   const o = table[e.kind]?.(e, name);
   if (!o || !trade?.node?.[node]) return null;
   const { who, ...more } = o,
-    called = more.name ?? name(who);
-  return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, id: id(who) }) : null; // prettier-ignore
+    called = more.name ?? name(who),
+    of = [].concat(e.why ?? []),
+    before = of.length ? trade.ledger.deeds({ kind: 'word of' }, 60).filter(d => of.includes(d.src) && book(d.to) === book(node)) : []; // prettier-ignore
+  return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, id: id(who), src: e.id, why: before.length ? before.map(d => d.id) : undefined }) : null; // prettier-ignore
 }
 export const ofStreet = (...a) => word(STREET, ...a);
 export const ofStories = (...a) => word(STORIES, ...a);

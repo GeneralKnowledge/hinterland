@@ -284,6 +284,7 @@ export function pages(g) {
             'accused',
             'trader killed',
             'fell avenging',
+            'bread refused',
             'road given up',
             'bad harvest',
             'murdered',

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wrong } from './hooks.mjs';
 const { Trade } = await import('base/trade.js'),
-  { Ledger } = await import('base/ledger.js'),
+  { Ledger, whys } = await import('base/ledger.js'),
   { chance, dials } = await import('base/pit.js'),
   { Bout } = await import('base/boxing.js'),
   { Mason, within } = await import('base/blocks.js'),
@@ -21,8 +21,9 @@ const set = net(),
       folk = {};
     for (const name of ['meridian', 'hartholm']) {
       const T = (folk[name] = new Thousand({ name, trade: () => t, door: i => i >> 2, called: q => 'P' + Math.floor(1e5 * q(1)) })); // prettier-ignore
-      t.residents.add(name, { at: () => null, of: id => T.of(id), any: (node, u) => (node === name ? T.any(u) : null), pay: (id, n) => T.pay(id, n), feed: (id, n) => T.feed(id, n), goes: (...o) => T.goes(...o) }); // prettier-ignore
+      t.residents.add(name, { at: () => null, of: id => T.of(id), any: (node, u) => (node === name ? T.any(u) : null), pay: (id, n) => T.pay(id, n), feed: (id, n) => T.feed(id, n), goes: (...o) => T.goes(...o), kin: id => T.family(T.at(id)).map(k => T.mind(k)) }); // prettier-ignore
       t.works[name].pit.fits = id => jobOf(T.at(id)) === 'townsman';
+      t.works[name].tavern.who = i => T.mind(705 + i); // the regulars of the tavern are some of the thousand, as in the game
     }
     for (let d = 1; d <= days; d++) {
       t.advance(d);
@@ -243,4 +244,30 @@ test('now and then there is a great night: everybody comes, the best two box for
   }
   assert.ok(great > 20 && usual > 6 * great, `${great} great ones among ${usual}`);
   assert.ok(changed > 3 && kept > 3, `${changed} times somebody new, ${kept} times the same`);
+});
+
+test('two who cannot stand each other at the tavern settle it in the ring, shake hands, or let it be; and a death in the ring may go to the judge', () => {
+  const ends = { pit: 0, 'made up': 0, nothing: 0 },
+    cases = { rivals: 0, 'pit death': 0 };
+  for (const seed of [3, 4, 5, 6]) {
+    const t = begun(seed),
+      all = [];
+    t.ledger.hears('test', e => all.push(e));
+    for (let d = 1; d <= 150; d++) {
+      t.advance(d);
+      for (const n in t.folk) t.folk[n].goesOn(d);
+    }
+    const by = new Map(all.map(e => [e.id, e]));
+    for (const r of all.filter(e => e.kind === 'rivals' && t.works[e.node])) {
+      const next = all.filter(e => whys(e).includes(r.id)).map(e => e.kind);
+      ends[next.includes('pit recruit') ? 'pit' : next.includes('made up') ? 'made up' : 'nothing']++;
+    }
+    // a bout of two who had something to settle names it, and it was theirs
+    for (const e of all.filter(e => e.kind === 'pit fight' && e.why))
+      assert.equal(by.get(whys(e)[0])?.kind, 'rivals');
+    for (const c of Object.values(t.s.cases ?? {}).flatMap(c => [...c.open, ...c.last]))
+      if (c.why !== undefined) cases[by.get(c.why)?.kind]++;
+  }
+  assert.ok(ends.pit && ends['made up'] && ends.nothing, JSON.stringify(ends));
+  assert.ok(cases['pit death'] + cases.rivals > 0, JSON.stringify(cases));
 });

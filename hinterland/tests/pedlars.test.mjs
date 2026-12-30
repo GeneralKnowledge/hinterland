@@ -87,9 +87,10 @@ test('whoever is stopped on the road keeps their life, and whoever sold chalk is
   r.had = 8;
   p.stripped = true;
   P.s.out[p.to] = { [r.id]: 3 };
+  const { robbed = 0, driven = 0 } = r; // it may have happened to them before
   assert.ok(P.arrive(p));
-  assert.equal(r.robbed, 1);
-  assert.equal(r.driven, 1);
+  assert.equal(r.robbed, robbed + 1);
+  assert.equal(r.driven, driven + 1);
   assert.equal(r.goes, Math.floor(t.day) + 1);
   assert.ok(r.shy[r.at] > t.day + 90, 'they know better now');
   assert.ok(t.lives.own(r.i).some(m => m.thing === 'robbers'));

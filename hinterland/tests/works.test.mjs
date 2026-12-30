@@ -115,6 +115,31 @@ test('whoever fights has a reason, and is not there while it heals', () => {
   }
   assert.ok(Object.keys(whys).length === 4, JSON.stringify(whys));
 });
+test('a grudge is the last fight of the same two, and two who fight too often are rivals, until they shake hands or it fades', () => {
+  const n = { grudge: 0, rivals: 0, 'made up': 0 };
+  for (const seed of [1, 2]) {
+    const t = begun(seed),
+      by = new Map();
+    t.ledger.hears('test', e => by.set(e.id, e));
+    for (let d = 1; d <= 192; d++) t.advance(d);
+    for (const e of by.values()) {
+      const c = (e.why ?? []).map(id => by.get(id));
+      if (e.kind === 'tavern fight' && e.what === 'grudge' && c.length) {
+        n.grudge++;
+        assert.ok(c.length === 1 && c[0].kind === 'tavern fight' && c[0].node === e.node);
+      }
+      if (e.kind === 'rivals') {
+        n.rivals++;
+        assert.ok(c.length && c.every(o => o.kind === 'tavern fight' && o.node === e.node));
+      }
+      if (e.kind === 'made up') {
+        n['made up']++;
+        assert.ok(c[0].kind === 'rivals' && c[0].who === e.who && c[0].of === e.of);
+      }
+    }
+  }
+  assert.ok(n.grudge && n.rivals && n['made up'] && n['made up'] < n.rivals, JSON.stringify(n));
+});
 test('they only tell what has happened, and say who told them', () => {
   let told = 0,
     second = 0;

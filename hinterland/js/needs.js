@@ -7,6 +7,7 @@ import { GEAR } from 'base/crowd.js';
 import { SWORD } from 'base/arms.js';
 import { GOODS, SMALL, some } from 'base/needs.js';
 import { D, any, wind, seat } from './asking.js';
+import { says } from './turns.js';
 import { disarm } from './wares.js';
 import { residents } from './residents.js';
 import { Sheds } from './sheds.js';
@@ -482,15 +483,18 @@ export class Wants {
             this.take(k, m);
             bag.coin += gives;
             needs.put(n.id, k, m);
+            this.#soldOn(n, k);
             return any(['That will be gone by noon.', 'Good. I shall say they are from here.', 'Yes. That we can use.'], bag.coin); // prettier-ignore
           },
         ]);
     }
+    this.#carried(n, replies);
     return { text, replies };
   }
 
   // ---- somebody who is short of something
   want(a) {
+    if (a.dir || a.e) return this.#turned(a);
     const n = this.node(a),
       text = [],
       replies = [],
@@ -530,6 +534,72 @@ export class Wants {
     }
     replies.push(this.sheds.ask(a));
     return { text, replies };
+  }
+  // ---- an ask about a thing that came of something, or turned another way than 'I need some' (base/needs.js turn()): the words are put together
+  // from the ask (turns.js), and what one can do is the same for any good: help, say no, keep what one was given, sell it elsewhere, tell the other side.
+  #turned(a) {
+    const { needs, g } = this,
+      { bag } = g.st,
+      n = this.node(a),
+      dir = a.dir ?? 'lack',
+      many = this.words(a.good, a.n),
+      name = id => this.trade.node[id]?.name ?? id,
+      text = [],
+      replies = [],
+      done =
+        (how, coin = 0, say = 'Good.') =>
+        () => {
+          bag.coin += coin;
+          needs.answer(a, how);
+          if (how === 'helped') this.like(n, 0.04);
+          return [say, ...(coin ? [`${coin} in coin.`] : [])];
+        };
+    if (a.over)
+      return { text: [a.how === 'you' ? 'That is done, then. I shall remember it.' : a.how === 'other' ? `${a.by ?? 'Somebody'} saw to it, in the end.` : 'It is too late now. I have stopped thinking about it. Nearly.'], replies }; // prettier-ignore
+    if (this.fresh || !a.told) text.push(...says(a, { name, book: this.trade.ledger, day: this.day }));
+    else text.push(a.given ? 'Well?' : 'Still here, and so is all of it.');
+    a.told = true;
+    if ((dir === 'lack' || dir === 'back') && this.have(a.good) >= a.n)
+      replies.push([
+        `Give ${many}`,
+        () => (this.take(a.good, a.n), done('helped', a.pay, any(THANKS, a.id))()),
+      ]);
+    if ((dir === 'spare' || dir === 'carry') && !a.given)
+      replies.push([dir === 'spare' ? `Take ${many} to sell` : `Carry ${many} to ${name(a.to)}`, () => {
+        this.add(a.good, needs.hand(a));
+        return [dir === 'spare' ? `There. ${a.pay} in coin when you come back, and the rest is yours.` : `They will be glad of them in ${name(a.to)}. Anybody there will know.`]; // prettier-ignore
+      }]); // prettier-ignore
+    if (dir === 'spare' && a.given && bag.coin >= a.pay)
+      replies.push([`Give ${a.pay} in coin`, () => ((bag.coin -= a.pay), done('helped', 0, 'You came back. People mostly do not.')())]); // prettier-ignore
+    if (dir === 'find') {
+      const hush = needs.s.asks.find(b => b.e === a.e && b.dir === 'hush' && b.met);
+      if (hush) replies.push([`“It was ${hush.foe ?? hush.name}.”`, done('told', a.pay, `${hush.foe ?? hush.name}. I would never have thought it. That is not true: I thought it first.`)]); // prettier-ignore
+    }
+    if (dir === 'hush') replies.push(['“I saw nothing.”', done('helped', a.pay, 'Nothing at all. Good.')]);
+    if (!a.refused)
+      replies.push(['“I cannot help you.”', () => {
+        a.refused = true;
+        needs.answer(a, 'refused');
+        return ['No. Well. Somebody else, then.'];
+      }]); // prettier-ignore
+    if (dir === 'lack') replies.push([`Where would I find ${low(many)}?`, () => [this.#where(a)]]);
+    return { text, replies };
+  }
+  // What was given to the traveller to carry to n, and can be handed over at its stall; and, when it is sold somewhere else, that it was.
+  #carried(n, replies) {
+    const { needs } = this;
+    for (const a of needs.s.asks)
+      if (a.dir === 'carry' && a.given && !a.over && a.to === n.id && this.have(a.good) >= a.n)
+        replies.push([`Hand over ${this.words(a.good, a.n)} from ${a.name}`, () => {
+          this.take(a.good, a.n);
+          this.g.st.bag.coin += a.pay;
+          needs.answer(a, 'helped');
+          return [`From ${a.name}? We had none. Here, ${a.pay} in coin, for carrying them.`];
+        }]); // prettier-ignore
+  }
+  #soldOn(n, k) {
+    for (const a of this.needs.s.asks)
+      if (a.given && !a.over && a.good === k && a.dir === 'carry' && a.to !== n.id && this.have(k) < a.n) this.needs.answer(a, 'sold on'); // prettier-ignore
   }
   #where(a) {
     const n = this.node(a),
@@ -842,7 +912,7 @@ export class Wants {
     if (wild) return wild;
     const l =
       this.needs?.s.asks.filter(
-        a => !a.over && !a.met && ['dear', 'want', 'key', 'stray'].includes(a.kind),
+        a => !a.over && !a.met && !a.dir && ['dear', 'want', 'key', 'stray'].includes(a.kind),
       ) ?? [];
     if (!l.length || n % 3 !== 0) return null;
     const a = l.sort((p, q) => D(this.node(p), this.g.st) - D(this.node(q), this.g.st))[(n / 3) % Math.min(5, l.length)], // prettier-ignore
@@ -863,7 +933,11 @@ export class Wants {
       const at = this.node(a).name,
         left = Math.max(1, Math.ceil(a.until - this.day)),
         time = left === 1 ? 'today' : `within ${left} days`;
-      if (a.kind === 'want') l.push(`${a.name}, outside ${at}, needs ${this.words(a.good, a.n)} ${time}, and pays ${a.pay}.`);
+      const them = this.words(a.good, a.n),
+        to = a.to && this.trade.node[a.to]?.name;
+      if (a.kind === 'want' && a.dir)
+        l.push(`${a.name}, outside ${at}, ${{ spare: a.given ? `gave you ${them} to sell, and wants ${a.pay} in coin for them ${time}` : `has ${them} to be rid of`, carry: `${a.given ? 'gave you' : 'has'} ${them} to be carried to ${to} ${time}`, back: `wants ${them} back from ${a.foe} of ${to} ${time}`, find: `wants to know who took ${them}, and pays ${a.pay}`, hush: `would rather you said nothing about ${them}` }[a.dir]}.`); // prettier-ignore
+      else if (a.kind === 'want') l.push(`${a.name}, outside ${at}, needs ${them} ${time}, and pays ${a.pay}.`);
       else if (a.kind === 'guard') l.push(`A guard outside ${at} would like ${some(a.good, 1)}, or anything one can eat.`);
       else if (a.kind === 'dear') l.push(`${at} pays ${a.pay} in coin for each measure of grain, for ${a.n} of them.`);
       else if (a.kind === 'spite') l.push(`${a.name}, outside ${at}, wants something to happen to ${a.foe}'s cart, and pays ${a.pay}.`); // prettier-ignore

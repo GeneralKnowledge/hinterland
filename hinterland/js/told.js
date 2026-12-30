@@ -2,6 +2,7 @@
 import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
+import { GOODS, some } from 'base/everyday.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -606,6 +607,58 @@ export function told(e, name, when) {
       return up(`${e.name} stood on a box in ${to} and foretold ${e.what === 'rain' ? 'rain, and it rained' : 'dry days, and they were dry'}.`); // prettier-ignore
     case 'stripped':
       return up(`${e.name}, who goes from village to village, was stopped on the road by ${by} and left with nothing but a shirt.`); // prettier-ignore
+    // small things that happen to what is in a larder (base/befalls.js), and asks about them (base/needs.js): said of any good by its entry alone
+    default:
+      return GOODS[e.what] ? larder(e, name, up) : up(`${e.kind}.`);
+  }
+}
+const of = (e, name, k = 'node') => `${e.name} of ${name(e[k])}`;
+function larder(e, name, up) {
+  const many = GOODS[e.what].many,
+    them = some(e.what, e.n ?? 2),
+    at = name(e.node),
+    you = e.by === 'you';
+  switch (e.kind) {
+    case 'helped themselves':
+      return up(`${of(e, name, 'to')} took ${them} from ${at}${e.quiet ? ', and nobody saw' : ''}.`);
+    case 'gave away':
+      return up(
+        e.carry
+          ? `${of(e, name)} set aside ${them} for ${name(e.to)}, where they had none.`
+          : e.quiet
+            ? `${of(e, name)} left ${them} at a door in ${name(e.to)}, and told nobody at home.`
+            : `${of(e, name)} gave ${them} to ${name(e.to)}, where they had none.`,
+      );
+    case 'went off':
+      return up(`${them} went off in ${at}, where there were more than anybody could eat.`);
+    case 'got at':
+      return up(
+        `${e.by === 'boar' ? 'the boar came out of the wood and' : 'a goat got out and'} got at the ${many} in ${at}.`,
+      );
+    case 'bought up':
+      return up(`${of(e, name, 'to')} bought up the last ${many} in ${at}${e.of ? `, that ${e.of} had meant to have` : ''}.`); // prettier-ignore
+    case 'blamed for it':
+      return up(`${e.of} of ${at} says that ${e.name} of ${name(e.to)} took the ${many}.`);
+    case 'owned to it':
+      return up(`${e.name} owned that ${e.gift ? `the ${many} were a gift` : `it was ${e.name} who took the ${many}`}, and not ${e.of}.`); // prettier-ignore
+    case 'fetched elsewhere':
+      return up(`${of(e, name)} walked to ${name(e.to)} for ${them}, since nobody had brought any.`);
+    case 'ask over': {
+      const who = `${e.name} of ${at}`;
+      return up(
+        {
+          helped: you ? `you helped ${who} with ${them}.` : `${who} was helped with ${them}.`,
+          refused: `you would not help ${who} with ${them}.`,
+          kept: `you kept the ${many} that ${who} had given you.`,
+          'sold on': `you sold the ${many} that ${who} had given you, somewhere else.`,
+          told:
+            e.dir === 'hush'
+              ? `you told on ${who}, over the ${many}.`
+              : `you told ${who} who had the ${many}.`,
+          other: `${e.of ?? 'a neighbour'} saw to it for ${who}: ${them}.`,
+        }[e.how] ?? `${who} asked about ${many}.`,
+      );
+    }
     default:
       return up(`${e.kind}.`);
   }

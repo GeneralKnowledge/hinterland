@@ -4,12 +4,18 @@
 //   const b = new Bout(seed, { skill, strong, tough, quick, heart, bold, lefty, tall }, { ... }, { rounds, throws })   all dials 0 to 1
 //                               style: 'kicker' | 'elbows' | 'brawler' for whoever does more than box (STYLES in blows.js), who: any number, their own way of doing it
 //   b.step(dt)                  goes on; b.men[0].look is what the crowd is told of the first: { x, z, yaw, plays | act, go, seat }, from the middle of the ring
+//                               wind, worn: how much breath they come with and how beaten up, 0 to 1, hurt: what is already the matter with them (see HURT)
+//   b.men[0].bars               how much breath is left, in tenths (BARS); every blow costs so many of them (PUNCHES[..].bars), and they come back at a steady rate
+//   b.men[0].hurt, .wounds      where they have been hurt, and what of it is open and bleeds: [{ place, side: -1 left | 1 right | 0, much, t }]
+//   level(skill)                'nobody', 'beginner', 'medium', 'expert' or 'champion' (LEVELS)
 //   b.over                      { won: 0 | 1, how: 'knocked out' | 'given up' | 'stopped', round, t } once it is
 //   b.news                      what happened since it was last emptied: [{ what: 'hit' | 'blocked' | 'missed' | 'down' | 'up' | 'round' | 'over', who, hard, part, t }]
 //                               and with how.wall 'people' instead of ropes 'shoved': the wall has thrown them back in, from part: [x, z]
 //
-// Nothing is played from a list. Each of them sees the other's fist start, a little late, and slips, ducks, weaves under it, pulls back, catches it on an arm, or
-// does not; a fist arrives where the head was a moment before it did, so whoever has moved it is missed. Every part of the body goes after where it should be like
+// Nothing is played from a list, and no dice say whether something lands. A blow takes so long to get there; the other one takes so long to see it (#eyes) and to
+// move (NEEDS), and both follow from how good they are, how much breath is left and what hurts. Then an arm is in its way (covers), or the head is not there any
+// more, or it lands. Whoever has struck and not landed stands open for a moment, and whoever is good enough sees that in time and strikes there (#answers).
+// They see the other's fist start, a little late, and slip, duck, weave under it, pull back, catch it on an arm, or do not; a fist arrives where the head was a moment before it did, so whoever has moved it is missed. Every part of the body goes after where it should be like
 // something on a spring, and a blow is a push to those springs: so whatever somebody was doing is broken off by it at once, from the pose they are in.
 // A round lasts until one of them goes down. Then their friends have half a minute to get them on their feet; who does not come back to the line has lost.
 import { PART, OFF, JOINT } from './moves.js';
@@ -27,9 +33,23 @@ const { sin, cos, min, max, abs, hypot, atan2, exp, PI } = Math,
   world = (yaw, r, f) => [cos(yaw) * r - sin(yaw) * f, -sin(yaw) * r - cos(yaw) * f],
   seen = (yaw, x, z) => [cos(yaw) * x - sin(yaw) * z, -sin(yaw) * x - cos(yaw) * z];
 export const HALF = 2.45, // from the middle of the ring to the ropes
-  REST = 24, // seconds between two rounds
+  REST = 20, // seconds between two rounds
+  BARS = 10, // of breath
   STEP = 1 / 50,
   PROUD = 5.5; // for how long whoever has won holds an arm up
+// How good somebody is, in five steps: from which skill on.
+export const LEVELS = [['nobody', 0], ['beginner', 0.2], ['medium', 0.4], ['expert', 0.6], ['champion', 0.8]]; // prettier-ignore
+export const level = skill => LEVELS.findLast(l => skill >= l[1])?.[0] ?? 'nobody';
+// How long it takes to get an arm or oneself where it helps, in seconds, for somebody who can do it; and what that costs, in bars.
+const NEEDS = { parry: [0.08, 0.1], shell: [0.09, 0.1], block: [0.1, 0.1], low: [0.1, 0.1], ward: [0.11, 0.2], pull: [0.12, 0.25], slip: [0.12, 0.25], duck: [0.14, 0.4], weave: [0.18, 0.5] }, // prettier-ignore
+  // Where somebody can be hurt, each 0 (nothing) to 1: an eye that closes sees what comes from that side late, a brow bleeds into it, ribs cost breath, a hand
+  // that is broken no longer hits, a leg makes them slow.
+  HURT = ['eyeL', 'eyeR', 'browL', 'browR', 'cheekL', 'cheekR', 'nose', 'mouth', 'ribL', 'ribR', 'handL', 'handR', 'legL', 'legR'], // prettier-ignore
+  OPENS = { brow: 0.3, cheek: 0.45, nose: 0.28, mouth: 0.4, rib: 0.75 }, // from here on the skin has burst
+  BROKEN = 0.8,
+  // the forearm that is in the way: so near to the way of the fist, in metres
+  THICK = 0.085,
+  RINGS = 0.8; // how much a blow to the head shakes them
 const CORNERS = [[-1, -1], [1, 1]], // prettier-ignore
   STOOL = HALF - 0.38,
   FAR = 1.32, // how far apart they are when nobody is trying anything
@@ -57,12 +77,15 @@ Object.assign(PUNCHES, {
   legkick: MOVE('legkick', 0.4, 0.5, 'round', { tires: 1.3, leg: true }),
   lowkick: MOVE('lowkick', 0.4, 0.48, 'straight', { leg: true }),
   knee: MOVE('knee', 0.33, 0.8, 'straight', { body: true }),
-  elbow: MOVE('elbow', 0.29, 0.9, 'round', { lead: true }),
-  elbowup: MOVE('elbowup', 0.31, 0.85, 'under'),
-  elbowdown: MOVE('elbowdown', 0.33, 0.95, 'round'),
-  spinelbow: MOVE('spinelbow', 0.47, 1.3, 'round'),
+  elbow: MOVE('elbow', 0.33, 0.78, 'round', { lead: true }),
+  elbowup: MOVE('elbowup', 0.34, 0.76, 'under'),
+  elbowdown: MOVE('elbowdown', 0.36, 0.85, 'round'),
+  spinelbow: MOVE('spinelbow', 0.48, 1.15, 'round'),
   headbutt: MOVE('headbutt', 0.36, 0.8, 'straight'),
 });
+// What each costs, in bars: a jab half of one, a kick to the head two.
+for (const P of Object.values(PUNCHES))
+  P.bars = Math.round(4 * (0.3 + 0.85 * P.force) * (P.tires ?? 1) * (P.wild ? 1.4 : 1)) / 4;
 const part = P => (P.body ? 'body' : P.leg ? 'leg' : 'head'),
   SKIP = 0.16, // the first moment of a recording is only waiting
   AWAY = { body: 0.12, leg: 0.05, head: 0.04 };
@@ -88,6 +111,13 @@ const SETS = [
   [['bodyjab', 'cross'], 0.5], [['dig', 'hook'], 0.45], [['cross', 'hook', 'cross'], 0.5], [['jab', 'bodycross', 'hook'], 0.6], [['uppercut', 'hook'], 0.5],
   [['dig', 'dig', 'hook'], 0.6], [['bodycross'], 0.3], [['hook'], 0.2], [['jab', 'uppercut'], 0.55], [['bodyjab'], 0.3],
 ]; // prettier-ignore
+// What an opening is good for.
+const ANSWERS = {
+  boxer: ['jab', 'cross', 'hook', 'uppercut', 'dig', 'bodycross'],
+  kicker: ['jab', 'cross', 'knifehand', 'frontkick', 'sidekick', 'legkick'],
+  elbows: ['jab', 'cross', 'elbow', 'elbowup', 'knee'],
+  brawler: ['jab', 'cross', 'headbutt', 'knee', 'uppercut'],
+};
 const WILD = [['swing'], ['swing', 'swing'], ['cross', 'swing'], ['swing', 'swing', 'swing']];
 
 // Everything about how the body is held, as numbers that go after a wanted one: hips [right, up, forwards], the way the back leans out of them [right, forwards],
@@ -127,9 +157,12 @@ class Boxer {
     [this.x, this.z] = CORNERS[i].map(v => v * STOOL);
     this.yaw = atan2(this.x, this.z);
     this.vx = this.vz = 0;
-    this.wind = 1; // breath
+    this.wind = o.wind ?? 1; // breath
+    this.spent = 0; // since when they have done nothing that costs any
+    this.hurt = Object.fromEntries(HURT.map(k => [k, o.hurt?.[k] ?? 0]));
+    this.wounds = []; // a new list whenever something is added, so that whoever keeps an old one still has it as it was
     this.daze = 0; // how much the last blows still ring
-    this.worn = 0; // what does not come back before tomorrow
+    this.worn = o.worn ?? 0; // what does not come back before tomorrow
     this.face = 0; // how it looks
     this.q = new Float64Array(N);
     this.v = new Float64Array(N);
@@ -156,8 +189,29 @@ class Boxer {
   // How well everything still goes: 1 fresh, less when out of breath or dazed.
   get fresh() {
     return (
-      clamp(0.42 + 0.58 * this.wind, 0, 1) * (1 - 0.4 * min(1, this.daze)) * (1 - 0.18 * min(1, this.worn))
+      clamp(0.42 + 0.58 * this.wind, 0, 1) * (1 - 0.4 * min(1, this.daze)) * (1 - 0.28 * min(1, this.worn))
     );
+  }
+  get bars() {
+    return this.wind * BARS;
+  }
+  // Minutes of this round past the first, three at the most: legs get heavy.
+  get #long() {
+    return this.mode === 'box' ? clamp(this.t / 60 - 1, 0, 3) : 0;
+  }
+  // The most breath there can be: less for whoever has been beaten up, or has it in the ribs.
+  get #most() {
+    return (
+      (1 - 0.35 * min(1, this.worn) - 0.06 * this.#long) * (1 - 0.15 * max(this.hurt.ribL, this.hurt.ribR))
+    );
+  }
+  // So many bars. Whoever knows how needs less for the same.
+  #costs(bars) {
+    return (bars / BARS) * (1.3 - 0.4 * this.o.skill) * (1.15 - 0.3 * this.o.tough);
+  }
+  #spends(bars) {
+    this.wind = max(0, this.wind - this.#costs(bars));
+    this.spent = 0;
   }
   // ---- how somebody stands who is waiting for the other: chin down, sideways on, on bent knees that never keep quite still
   #stance() {
@@ -229,10 +283,17 @@ class Boxer {
   step(dt) {
     this.t += dt;
     this.daze = max(0, this.daze - dt * (0.09 + 0.09 * this.o.tough));
+    this.spent += dt;
+    // it comes back at a steady rate, once they have stopped spending it for a moment
     this.wind = min(
-      1 - 0.35 * min(1, this.worn),
-      this.wind + dt * (this.mode === 'corner' ? 0.02 : 0.021 + 0.012 * this.o.tough),
+      max(this.wind, this.#most),
+      this.wind +
+        dt * (this.mode === 'corner' ? 0.03 : (this.spent < 0.7 ? 0.024 : 0.075) * (0.8 + 0.4 * this.o.tough)),
     );
+    const { hurt: H } = this;
+    // blood runs into the eye, until somebody wipes it off
+    if (this.mode === 'box') for (const s of 'LR') if (H['brow' + s] > OPENS.brow) H['eye' + s] = min(0.75, max(H['eye' + s], H['eye' + s] + dt * 0.006 * H['brow' + s])); // prettier-ignore
+    if (this.mode === 'corner') for (const s of 'LR') if (H['eye' + s] > 0.2) H['eye' + s] = max(0.2, H['eye' + s] - dt * 0.006); // prettier-ignore
     this.breath = (this.breath ?? 0) + dt * (3 + 5 * (1 - this.wind));
     this.beat += dt * (3.2 + 3.5 * this.o.quick) * (0.5 + 0.5 * this.fresh);
     if (this.mode === 'box') this.#box(dt);
@@ -274,9 +335,16 @@ class Boxer {
     this.rest -= dt * (0.5 + 0.5 * this.fresh);
     if (this.you) return this.#told(D);
     if (this.list.length) return this.#next(D);
-    const open = O.punch?.missed || O.reel > 0; // now, before they are ready again
-    if (open && r() < dt * (3 + 9 * o.skill) * this.fresh) this.rest = 0;
+    if (this.#answers(dt, D)) return;
+    // out of breath: whoever knows better keeps away until it is back
+    if (this.wind < 0.22 && o.skill > 0.3 && !(O.reel > 0.15)) this.airs = 0.35 + 0.3 * o.skill;
+    if (this.airs) {
+      if (this.wind < min(this.airs, this.#most - 0.05) && !(O.wind < this.wind - 0.1))
+        this.away = max(this.away ?? 0, 0.1);
+      else this.airs = 0;
+    }
     if (this.rest > 0 || this.def) return;
+    if (this.airs && r() > dt * 0.5) return;
     // too tired, too close and too dazed: hang on to them
     if (
       D < 0.95 &&
@@ -292,12 +360,62 @@ class Boxer {
     if (wild && r() < 0.75) l = worst[Math.floor(r() * worst.length)];
     else {
       const can = sets.filter(([, s]) => s <= o.skill + 0.1);
-      l = can[Math.floor(r() * can.length)][0];
+      // the better they are, the more they look for what is open before they choose
+      for (let i = 1 + Math.floor(3.5 * o.skill * this.fresh); i > 0; i--) {
+        l = can[Math.floor(r() * can.length)][0];
+        if (this.#free(l[0])) break;
+      }
       if (D > 1.2 && r() < 0.6 && !/jab|cross/.test(l[0]) && PUNCHES[l[0]].near < 1) l = ['jab', ...l]; // nobody walks into range with a hook
     }
-    this.list = l.slice(0, this.wind < 0.35 ? 1 : 4);
+    // no more than there is breath for
+    let has = this.wind;
+    this.list = l.filter(n => (has -= this.#costs(PUNCHES[n].bars)) > 0);
+    if (!this.list.length) return void (this.rest = 0.4);
     this.keen = 0.7 + r() * 0.8; // for how long they try to get near enough
     this.#next(D);
+  }
+  // Which hand, or side, it is done with: 0 left, 1 right. Nobody hits with a broken one if they have another.
+  #hand(P) {
+    const h = +(P.lead ? this.side < 0 : this.side > 0);
+    if (P.act && !/punch|hand/.test(P.act)) return h;
+    const [l, r] = [this.hurt.handL, this.hurt.handR];
+    return [l, r][h] > BROKEN && [l, r][1 - h] < BROKEN ? 1 - h : h;
+  }
+  // Whether nothing of the other one is in the way of it now.
+  #free(name) {
+    const P = PUNCHES[name],
+      O = this.other;
+    return P.leg || !O.meets(this, P, this.#hand(P), P.body ? O.at.body : O.at.head);
+  }
+  // The other one has struck and not landed, or is still shaken: for so long they are open. Whoever sees it in time strikes there, with the hardest that gets there
+  // before it is over. Whoever has never learnt it sees it when it has passed.
+  #answers(dt, D) {
+    const { o, other: O } = this,
+      p = O.punch,
+      left = p?.done && (p.missed || p.caught) ? p.lands + p.back - p.t : O.reel > 0.12 ? O.reel : 0;
+    if (!left) return !!(this.saw = 0);
+    this.saw = (this.saw ?? 0) + dt;
+    if (this.saw < 0.3 - 0.27 * o.skill + 0.12 * (1 - this.fresh) || this.answered === (p ?? O.hit))
+      return false;
+    let best = null;
+    for (const n of this.style ? ANSWERS[o.style] : ANSWERS.boxer) {
+      const P = PUNCHES[n],
+        near = (P.near + 0.09) * (0.5 + 0.5 * o.tall);
+      if (D > near || (P.act && P.near > 1 && D < P.near * 0.84) || this.#lasts(P) > left + 0.1 || this.#costs(P.bars) > this.wind) continue; // prettier-ignore
+      if (P.force > (best?.force ?? 0) && this.#free(n)) best = { n, force: P.force };
+    }
+    if (!best) return false;
+    this.answered = p ?? O.hit;
+    this.list = o.skill > 0.6 && this.wind > 0.4 ? [this.style ? 'cross' : 'hook'] : [];
+    this.keen = 0.4;
+    this.rest = 0;
+    this.throws(best.n);
+    this.punch.answer = !!p;
+    return true;
+  }
+  // Seconds until one of theirs is there.
+  #lasts(P) {
+    return (P.lands * (1.16 - 0.2 * this.o.quick - 0.12 * this.o.skill)) / (0.55 + 0.45 * this.fresh);
   }
   #next(D) {
     const name = this.list[0],
@@ -324,14 +442,11 @@ class Boxer {
   throws(name) {
     const P = PUNCHES[name],
       { o, r, other: O } = this,
-      hand = +(P.lead ? this.side < 0 : this.side > 0),
-      lands = (P.lands * (1.12 - 0.24 * o.quick)) / (0.55 + 0.45 * this.fresh);
+      hand = this.#hand(P),
+      lands = this.#lasts(P);
     this.punch = { name, P, hand, t: 0, lands, back: lands * 0.75, from: [...this.hands[hand].p], to: null, off: [0, 1, 2].map(() => (r() - 0.5) * (P.wild ? 0.2 : 0.17 - 0.13 * o.skill)) }; // prettier-ignore
     if (P.act) this.#sets(this.punch);
-    this.wind = max(
-      0,
-      this.wind - (P.tires ?? 1) * (0.012 + 0.024 * P.force) * (P.wild ? 1.4 : 1) * (1.25 - 0.5 * o.tough),
-    );
+    this.#spends(P.bars);
     this.count.thrown++;
     this.def = null;
     O.sees(this.punch);
@@ -470,7 +585,7 @@ class Boxer {
       if (this.list.length) this.#next(this.D);
       else {
         // out again, or on to the next thing
-        this.rest = (0.25 + this.r() * 1.9) * (1.3 - 0.8 * this.o.bold) * (1.5 - 0.5 * this.fresh);
+        this.rest = (0.25 + this.r() * 1.9) * (1.3 - 0.8 * this.o.bold) * (1.9 - 0.9 * this.wind);
         this.away = this.r() < 0.35 + 0.5 * this.o.skill ? 0.5 + this.r() * 0.5 : 0;
       }
     }
@@ -486,18 +601,33 @@ class Boxer {
         : P.leg
           ? max(0, hypot(h[0] - a[0], h[2] - a[2]) - 0.1, abs(h[1] - a[1]) - 0.15)
           : hypot(h[0] - a[0], h[1] - a[1], h[2] - a[2]) - 0.07,
-      force = P.force * (0.6 + 0.8 * this.o.strong) * (0.5 + 0.5 * this.fresh);
+      fist = !P.act || /punch|knifehand/.test(P.act),
+      K = p.hand ? 'handR' : 'handL',
+      force = P.force * (0.6 + 0.8 * this.o.strong) * (0.5 + 0.5 * this.fresh) * (fist && this.hurt[K] > BROKEN ? 0.35 : 1); // prettier-ignore
+    // bone on bone: the top of a head and the point of an elbow are harder than a hand
+    const hard = p.caught ? 0.5 : !P.body && !P.leg && d < 0.13 ? (h[1] - a[1] > 0.02 ? 1 : 0.3) : 0;
+    if (fist && hard) {
+      const was = this.hurt[K];
+      this.hurt[K] = min(1, was + 0.07 * hard * force * force * (1.4 - 0.6 * this.o.tough));
+      if (was < BROKEN && this.hurt[K] >= BROKEN) {
+        this.worn += 0.12;
+        this.#opens('hand', p.hand ? 1 : -1, 1);
+        this.bout.tells('broken', this, 1, 'hand');
+      }
+    }
     if (p.caught) {
+      p.back *= 1.2;
       this.count.blocked++;
       O.catches(this, p, force);
     } else if (d < 0.13) {
       const clean = d < 0.075 ? 1 : 0.4;
       this.count.landed++;
-      O.struck(this, p, force * clean, clean < 1);
+      O.struck(this, p, force * clean, clean < 1, [h[0] - a[0], h[1] - a[1]]);
     } else {
       p.missed = true;
       this.count.missed++;
-      this.wind = max(0, this.wind - 0.01);
+      p.back *= P.wild ? 2 : 1.45; // there was nothing to stop it: it takes a moment to be back
+      this.#spends(0.15);
       this.bout.tells('missed', this, 0, part(P));
       if (P.wild) this.v[TURN] += (p.hand ? -1 : 1) * 240; // it takes them round with it
     }
@@ -522,48 +652,65 @@ class Boxer {
   // ---------------------------------------------------------------- not being hit
   // The other one's shoulder has moved. What they do about it, if they can still do anything.
   sees(p) {
-    if (this.mode !== 'box' || this.clinch) return;
+    if (this.mode !== 'box' || this.clinch || this.you) return;
     const { o, r } = this,
-      late = 0.2 - 0.12 * o.skill - 0.03 * o.quick + 0.09 * (1 - this.fresh) + 0.05 * r(),
+      { P } = p,
+      side = p.hand ? -1 : 1, // on which side of me it comes: their right is my left
+      late = this.#eyes(p, side),
       left = p.lands - late;
     if (this.punch?.go || this.reel > 0.15 || (this.punch && this.punch.t > this.punch.lands * 0.4)) return; // in the middle of something
-    if (left < 0.05 || r() > 0.42 + 0.5 * o.skill * this.fresh) return;
+    if (left < 0.03) return; // it is there before they know of it
     if (this.def?.t < this.def?.long * 0.5 && this.def.kind === 'weave') return; // under that one as well
-    const { P } = p,
-      side = p.hand ? -1 : 1, // on which side of me it comes: their right is my left
+    if (P.leg) {
+      // there is no arm down there: a step back, if there is time for one
+      if (left > 0.3 - 0.1 * o.skill) this.away = max(this.away ?? 0, left + 0.1);
+      return;
+    }
+    // what there is time for. Whoever has not learnt it takes longer over the same
+    const slow = (1.6 - 0.72 * o.skill) * (1 + 0.3 * (1 - this.fresh)),
+      can = kind => NEEDS[kind][0] * slow <= left && this.#costs(NEEDS[kind][1]) <= this.wind,
       round = P.arc === 'round',
-      quick = left > 0.1 && this.wind > 0.2,
-      n = r() * (0.65 + 0.35 * this.fresh);
+      W = this.style?.wards;
     let kind;
-    if (this.you) return;
-    if (P.leg) return; // there is no arm down there
-    const W = this.style?.wards;
-    if (W && r() < 0.35 + 0.4 * o.skill) {
+    if (W && can('ward') && r() < 0.35 + 0.4 * o.skill) {
       const l = P.body ? W.low : round ? W.round : W.straight;
       this.defend(P.body ? 'low' : 'block', side, late);
-      Object.assign(this.def, { act: l[Math.floor(r() * l.length)], long: max(this.def.long, left + 0.22) });
+      Object.assign(this.def, { act: l[Math.floor(r() * l.length)], long: max(this.def.long, left + 0.22), up: late + NEEDS.ward[0] * slow }); // prettier-ignore
       this.def.lands = left;
+      this.#spends(NEEDS.ward[1]);
       if (this.punch && !this.punch.done) this.punch = null;
       return;
     }
-    if (o.skill < 0.25) kind = n < 0.5 ? 'shell' : 'pull';
-    else if (P.body) kind = n < 0.75 ? 'low' : 'pull';
-    else if (round)
-      kind = quick && n > 0.52 ? (n > 0.72 ? 'weave' : 'duck') : n > 0.44 && quick ? 'pull' : 'block';
-    else if (P.arc === 'under') kind = n > 0.45 && quick ? 'pull' : 'shell';
-    else
-      kind =
-        quick && n > 0.32
-          ? n > 0.88
-            ? 'duck'
-            : n > 0.8
-              ? 'pull'
-              : 'slip'
-          : p.name === 'jab' && n > 0.22
-            ? 'parry'
-            : 'shell';
-    this.defend(kind, side, late);
+    // to be out of the way leaves both hands free: whoever is good and has the breath for it likes that better
+    const away = P.body ? ['pull'] : round ? ['duck', 'weave', 'pull'] : P.arc === 'under' ? ['pull', 'slip'] : ['slip', 'slip', 'duck', 'pull'], // prettier-ignore
+      arm = P.body ? 'low' : round ? 'block' : P.arc === 'under' ? 'shell' : p.name === 'jab' && r() < 0.7 ? 'parry' : 'shell', // prettier-ignore
+      free = away.filter(can);
+    if (o.skill < 0.2)
+      kind = r() < 0.75 ? 'shell' : 'pull'; // both arms up, whatever it is
+    else if (free.length && (r() < (0.15 + 0.6 * o.skill) * min(1, 2 * this.wind) || !can(arm)))
+      kind = free[Math.floor(r() * free.length)]; // prettier-ignore
+    else kind = arm;
+    // not sooner than it is wanted, or the fist would only follow
+    const waits = o.skill > 0.4 && free.includes(kind) ? max(late, p.lands * 0.5 - 0.03) : late;
+    this.defend(kind, side, waits);
+    this.#spends(NEEDS[kind][1]);
     if (this.punch && !this.punch.done) this.punch = null; // rather that than go on with it
+  }
+  // How long until they see that something is coming, from where it starts. A little of it is different every time, as it is with everybody.
+  #eyes(p, side) {
+    const { o, r, hurt: H, other: O } = this;
+    return max(
+      0.05,
+      0.29 -
+        0.2 * o.skill -
+        0.03 * o.quick +
+        0.12 * (1 - this.fresh) +
+        0.13 * (side < 0 ? H.eyeL : H.eyeR) +
+        (this.def?.t > 0 ? 0.04 : 0) - // still busy with the last one
+        0.07 * (1 - O.o.skill) - // it is written all over whoever has never learnt to hide it
+        (p.P.wild ? 0.05 : 0) +
+        0.09 * (r() - 0.5),
+    );
   }
   // kind: slip, duck, weave, pull (back), block (one arm at the side of the head), shell (both before the face), low (elbows on the ribs), parry.
   defend(kind, side = 1, late = 0) {
@@ -630,23 +777,50 @@ class Boxer {
       to[HY] -= 0.06 * k;
     } else if (kind === 'parry') to[TURN] -= this.side * 14 * k;
   }
-  // Whether an arm of theirs is where that blow is going: { at: the place on it }.
-  covers(who, { P, hand }) {
+  // Whether an arm of theirs is where that blow is going: { at: the place on it, hand: which }.
+  covers(who, { P, hand, to }) {
     if (P.leg) return null;
-    const d = this.def,
-      side = hand ? -1 : 1,
-      n = i => ({ at: [...this.hands[i].p], hand: i });
-    if (d && d.t > 0.05 && d.t < d.long) {
-      if (!P.body && d.kind === 'block' && d.side === side) return n(+(side > 0));
-      if (!P.body && d.kind === 'shell' && (P.arc === 'straight' || this.r() < 0.6))
-        return n(+(this.r() < 0.5));
-      if (!P.body && d.kind === 'parry' && P.arc === 'straight') return n(+(this.side > 0));
-      if (P.body && d.kind === 'low') return n(+(side > 0));
+    const d = this.def;
+    // an arm that goes to meet it (made) is brought there, if it has had the time
+    if (d?.act) return (d.since ?? 0) >= d.up && d.t < d.long && d.side === (hand ? -1 : 1) ? { at: this.hands[+(d.side > 0)].p.slice(), hand: +(d.side > 0) } : null; // prettier-ignore
+    return this.meets(who, P, hand, this.mine(who.out(to)));
+  }
+  // The last of the way it comes, and the two forearms as they are at this moment. goal: where it goes, as this one sees it.
+  meets(who, P, hand, goal) {
+    const side = hand ? -1 : 1,
+      from = this.mine(who.out(who.at.arms[hand])),
+      l = hypot(from[0] - goal[0], from[2] - goal[2]) || 1,
+      [r, f] = [(from[0] - goal[0]) / l, (from[2] - goal[2]) / l],
+      way = P.arc === 'round' ? [0.75 * side + 0.3 * r, 0.05, 0.6 * f] : P.arc === 'under' ? [0.3 * r, -0.85, 0.45 * f] : [r, 0, f]; // prettier-ignore
+    let best = THICK,
+      at = null;
+    for (const i of [0, 1]) {
+      const h = this.hands[i].p,
+        e = this.#elbow(i);
+      for (let u = 0.09; u < 0.34; u += 0.05) {
+        const q = goal.map((v, c) => v + way[c] * u),
+          k = clamp(((q[0] - h[0]) * (e[0] - h[0]) + (q[1] - h[1]) * (e[1] - h[1]) + (q[2] - h[2]) * (e[2] - h[2])) / (hypot(e[0] - h[0], e[1] - h[1], e[2] - h[2]) ** 2 || 1), 0, 1), // prettier-ignore
+          on = h.map((v, c) => v + (e[c] - v) * k),
+          d = hypot(q[0] - on[0], q[1] - on[1], q[2] - on[2]);
+        if (d < best) ((best = d), (at = { at: on, hand: i }));
+      }
     }
-    // now and then it only meets the guard they stand in
-    if (!d && !this.punch && !(this.reel > 0) && !P.body && this.r() < 0.1 + 0.16 * this.o.skill * this.fresh)
-      return n(+(this.r() < 0.5));
-    return null;
+    return at;
+  }
+  // Where an elbow is: two bones as long as each other, and it hangs down and a little out.
+  #elbow(i) {
+    const s = this.at.arms[i],
+      h = this.hands[i].p,
+      d = h.map((v, c) => v - s[c]),
+      l = max(0.05, hypot(...d)),
+      half = 0.29 * this.o.tall,
+      off = Math.sqrt(max(0, half * half - (l * l) / 4)),
+      n = d.map(v => v / l),
+      pole = [(i ? 1 : -1) * 0.35, -1, -0.1],
+      k = pole[0] * n[0] + pole[1] * n[1] + pole[2] * n[2],
+      o = pole.map((v, c) => v - k * n[c]),
+      ol = hypot(...o) || 1;
+    return s.map((v, c) => v + d[c] / 2 + (o[c] / ol) * off);
   }
   // ---------------------------------------------------------------- being hit
   // It is on the arm. That shakes them, and no more.
@@ -658,21 +832,48 @@ class Boxer {
     this.v[BOW] -= 60 * force;
     this.v[HF] -= 0.5 * force;
     this.v[TURN] -= s * 40 * force;
-    this.wind = max(0, this.wind - 0.012 * force);
+    this.wind = max(0, this.wind - 0.03 * force);
+    this.worn += 0.008 * force;
     this.#pushed(who, 0.35 * force);
     this.bout.tells('blocked', who, force, part(p.P));
     this.rest = min(this.rest, 0.1 + 0.4 * this.r()); // and now it is their turn
   }
-  struck(who, p, force, graze = false) {
+  // Skin that has burst: seen from now on.
+  #opens(place, side, much) {
+    this.wounds = [...this.wounds.filter(w => w.place !== place || w.side !== side), { place, side, much, t: this.wounds.find(w => w.place === place && w.side === side)?.t ?? this.bout.t }]; // prettier-ignore
+  }
+  // What it does to the place it has met. off: from the middle of the head, or the body, to the right and up, in metres; edge: elbows and heads cut, fists bruise.
+  #marks(P, s, force, off) {
+    const { hurt: H, o } = this,
+      edge = /elbow|headbutt/.test(P.act ?? ''),
+      n = 0.14 * force * (1.35 - 0.6 * o.tough),
+      adds = (place, side, by) => {
+        const k = place + (side ? (side < 0 ? 'L' : 'R') : '');
+        H[k] = min(1, H[k] + by);
+        const at = OPENS[place];
+        if (at && H[k] > at) this.#opens(place, side, H[k]);
+        else if (place === 'eye' && H[k] > 0.6) this.#opens('eye', side, H[k]);
+      },
+      side = P.arc === 'round' ? s : Math.sign(off[0]) || s,
+      wide = P.arc === 'round' || abs(off[0]) > 0.022;
+    if (P.leg) return adds('leg', s, 1.3 * n);
+    if (P.body) return adds('rib', side, n);
+    if (!wide) return adds(off[1] > 0.035 ? 'brow' : off[1] > -0.02 && P.arc !== 'under' ? 'nose' : 'mouth', off[1] > 0.035 ? side : 0, 1.3 * n); // prettier-ignore
+    if (off[1] > 0.02) return (adds('brow', side, n * (edge ? 2.2 : 1.1)), adds('eye', side, 0.5 * n));
+    if (off[1] > -0.03 && P.arc !== 'under') return (adds('eye', side, 1.3 * n), adds('cheek', side, n * (edge ? 1.5 : 0.7))); // prettier-ignore
+    adds(P.arc === 'under' ? 'mouth' : 'cheek', P.arc === 'under' ? 0 : side, 1.2 * n);
+  }
+  struck(who, p, force, graze = false, off = [0, 0]) {
     const { v, o, r } = this,
       s = p.hand ? -1 : 1, // where it came from, on my side
       { P } = p,
       k = clamp(force, 0.1, 1.3);
+    this.#marks(P, s, force, off);
     // whatever they were at is over
     if (!graze || force > 0.3) {
       this.punch = this.def = null;
       this.list.length = 0;
-      this.reel = max(this.reel ?? 0, 0.12 + 0.4 * k * (1.2 - 0.4 * o.tough));
+      this.reel = max(this.reel ?? 0, 0.12 + 0.34 * k * (1.2 - 0.4 * o.tough));
       this.hit = { part: part(P), arc: P.arc, s, k, t: 0, long: this.reel };
     }
     if (P.leg) {
@@ -714,8 +915,7 @@ class Boxer {
         v[HF] -= 0.6 * k;
         v[FACE] -= s * 190 * k;
       }
-      this.daze +=
-        force * (0.98 - 0.46 * o.tough) * (0.8 + 0.5 * r() ** 2) * (1 + 0.45 * min(1.2, this.worn));
+      this.daze += force * RINGS * (0.98 - 0.46 * o.tough) * (1 + 0.7 * min(1.6, this.worn));
       this.worn += 0.045 * force * (1.4 - 0.8 * o.tough);
       this.face = min(1, this.face + 0.05 * force);
     }
@@ -729,7 +929,10 @@ class Boxer {
     const { throws } = this.bout.how;
     if (throws && throws.who === this.i && this.bout.round >= throws.round && k > 0.25)
       return this.falls(p, true);
-    if (this.daze > 0.92 + 0.22 * o.heart || (P.body && this.wind < 0.05 && k > 0.45 && r() < 0.5))
+    if (
+      this.daze > 1 + 0.22 * o.heart - 0.22 * min(1.6, this.worn) - 0.1 * this.#long ||
+      (P.body && this.wind < 0.05 && k > 0.45 && r() < 0.5)
+    )
       this.falls(p);
   }
   #pushed(who, by) {
@@ -862,7 +1065,8 @@ class Boxer {
         (back > 0.78 && on < 0 ? this.circles * 0.6 : 0);
     if (O.punch?.go && !O.punch.done) on = min(on, -0.2); // nobody walks into a foot or an elbow that is on its way
     if (O.reel > 0.2 && o.bold > 0.5 && this.wind > 0.4 && D > 0.9) on = max(on, 1.1);
-    this.#go(dt, on * (0.6 + 0.4 * this.fresh), by * (0.5 + 0.5 * this.fresh));
+    const lame = 1 - 0.45 * max(this.hurt.legL, this.hurt.legR);
+    this.#go(dt, on * (0.6 + 0.4 * this.fresh) * lame, by * (0.5 + 0.5 * this.fresh) * lame);
   }
   #go(dt, on, by) {
     if (this.reel > 0.1) on = by = 0;
@@ -1088,7 +1292,6 @@ class Boxer {
       dz = to[1] - this.z,
       d = hypot(dx, dz),
       face = done ? this.yaw + (this.proud > PROUD ? 0.3 * dt : 0) : atan2(to[0], to[1]); // they look at the middle
-    this.wind = min(1 - 0.35 * min(1, this.worn), this.wind + dt * 0.012);
     this.go = 0;
     if (d > 0.06) {
       const v = min(sits && this.daze > 0.3 ? 0.75 : 1.1, d / dt);
@@ -1136,7 +1339,8 @@ class Boxer {
     if (y.next) {
       const n = y.next;
       y.next = null;
-      if (this.wind > 0.04) this.throws(n);
+      if (this.wind > this.#costs(PUNCHES[n].bars)) this.throws(n);
+      else if (this.wind > this.#costs(PUNCHES.jab.bars)) this.throws('jab'); // for more there is no breath
     }
   }
   // ---------------------------------------------------------------- what is seen of it
@@ -1291,14 +1495,17 @@ export class Bout {
         // somebody who has had enough says so; and after so many rounds others say it for them
         const worse = a.worn - 0.4 * a.o.heart > b.worn - 0.4 * b.o.heart ? a : b,
           paid = this.how.throws?.who;
-        if (worse.i !== undefined && worse.worn > 1.05 + 0.75 * worse.o.heart && paid === undefined)
+        const blind = this.men.find(m => m.hurt.eyeL > 0.8 && m.hurt.eyeR > 0.8);
+        if (blind && paid === undefined)
+          this.#ends(1 - blind.i, 'given up'); // nobody can box who sees nothing
+        else if (worse.i !== undefined && worse.worn > 1.05 + 0.75 * worse.o.heart && paid === undefined)
           this.#ends(1 - worse.i, 'given up');
         else if (this.round >= this.how.rounds)
           this.#ends(paid !== undefined ? 1 - paid : 1 - worse.i, 'stopped');
         else {
           for (const m of this.men) {
             m.goes('line');
-            m.wind = min(1 - 0.35 * min(1, m.worn), m.wind + 0.12);
+            m.airs = 0;
           }
           this.#is('comes');
         }

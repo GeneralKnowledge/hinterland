@@ -6,9 +6,10 @@
 // with nobody there, so that a city is the same whether somebody has looked or not. Only whoever gets into the ring themselves changes how it goes.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
-import { Bout } from 'base/boxing.js';
+import { Bout, level } from 'base/boxing.js';
 import { KIT, sexOf } from 'base/clothes.js';
 import { Crowd, GEAR, WEAR } from 'base/crowd.js';
+import { beaten } from 'base/gore.js';
 import { rough } from 'base/handmade.js';
 import { Packed, Ways } from 'base/packed.js';
 import { OPEN, SHUT, SLOT, ROUNDS } from 'base/pit.js';
@@ -18,6 +19,7 @@ import { spare } from 'base/spare.js';
 import { DESKS } from './desks.js';
 import { booth } from './game/booth.js';
 import { Friends } from './friends.js';
+import { Corner, LEVEL } from './ringside.js';
 
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
   DAY = 1800,
@@ -305,6 +307,7 @@ export class PitHouse {
         this.crowd.show([], 0);
         this.list = [];
         if (this.you?.man) this.you = null;
+        this.board?.el.remove();
         if (this.rules) this.rules.watched = null;
         this.now = null;
       },
@@ -495,7 +498,31 @@ export class PitHouse {
     g.view(false);
     st.yaw = man.yaw;
     st.pitch = -0.1;
-    g.hint('Strike hits, Push hits hard and slowly. Block covers up; with the stick to one side, back or forwards, it is a slip, a lean or a duck.', 9); // prettier-ignore
+    g.hint('Strike hits, Push hits hard and slowly. Block covers up; with the stick to one side, back or forwards, it is a slip, a lean or a duck. Every blow costs breath: strike when he has missed.', 10); // prettier-ignore
+  }
+  // Above the ring, for whoever is in it: how much breath both have, and what hurts.
+  #board() {
+    const on = this.boxing && this.now.bout.men,
+      { board } = this;
+    if (!on) return void (board?.el.isConnected && board.el.remove());
+    if (!board) {
+      const el = document.createElement('div'),
+        corners = [new Corner('#c9803f'), new Corner('#8d98a3', true)];
+      el.id = 'ring';
+      el.append(...corners.map(c => c.el));
+      this.board = { el, corners };
+    }
+    const { el, corners } = this.board,
+      me = this.you.man.i;
+    if (!el.isConnected) document.body.append(el);
+    [on[me], on[1 - me]].forEach((m, i) => {
+      if (corners[i].of !== m) {
+        corners[i].of = m;
+        const p = this.now.men[m.i];
+        corners[i].is(i ? (p?.p.name ?? 'Somebody') : 'You', LEVEL[level(m.o.skill)]);
+      }
+      corners[i].now(m);
+    });
   }
   #leaves() {
     const { you, g } = this,
@@ -637,8 +664,9 @@ export class PitHouse {
       bout.men.forEach((M, i) => {
         const o = M.look,
           m = now.men[i],
-          // bare to the waist, and marked by what has got through
-          worn = WEAR.bare | (M.face > 0.45 ? WEAR.face : 0),
+          // bare to the waist, and marked where something has got through
+          gore = ((now.marks ??= [])[i] = beaten(M.wounds, bout.t, 0.23 + 0.41 * i, now.marks?.[i])),
+          worn = WEAR.bare,
           who = m
             ? (now.stripped[i] ??= this.#strips(look(m, { worn: 0 }), i))
             : (now.stripped[i] ??= this.#strips(
@@ -656,8 +684,9 @@ export class PitHouse {
                 },
                 i,
               ));
-        l.push({ ...who, wear: worn, ...o, x: at.x + V.ring[0] + o.x, y: at.y + V.ring[1], z: at.z + V.ring[2] + o.z, d: hypot(at.x + o.x - g.st.x, at.z + V.ring[2] + o.z - g.st.z), boxes: i + 1 }); // prettier-ignore
+        l.push({ ...who, wear: worn, gore, ...o, x: at.x + V.ring[0] + o.x, y: at.y + V.ring[1], z: at.z + V.ring[2] + o.z, d: hypot(at.x + o.x - g.st.x, at.z + V.ring[2] + o.z - g.st.z), boxes: i + 1 }); // prettier-ignore
       });
+    this.#board();
     this.list = l;
     this.crowd.show(l, dt);
   }
@@ -781,6 +810,7 @@ export class PitHouse {
       else if (n.what === 'up') now.heat = min(1, now.heat + 0.4);
       else if (n.what === 'round' && this.you?.man && bout.round > 1)
         g.hint(`Round ${bout.round}. Up to the line.`, 3);
+      if (this.you?.man && n.who === this.you.man.i && n.what === 'broken') g.hint('Something in your hand goes, like a dry stick. It will not hit any more.', 5); // prettier-ignore
       if (this.you?.man && n.who === this.you.man.i && (n.what === 'hit' || n.what === 'down')) this.you.felt = max(this.you.felt ?? 0, n.hard); // prettier-ignore
     }
     bout.news.length = 0;

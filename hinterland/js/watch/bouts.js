@@ -6,10 +6,11 @@
 //   Tape       a bout as it happens and the last half minute of it, to go to and fro in. For js/pit.js it is a Bout like any other
 //   Eye        the camera: where from, and how long the lens. In metres from the middle of the ring
 //   Fights     all of it together, as watch.js wants a film
-import { Bout, HALF, STEP } from 'base/boxing.js';
+import { Bout, HALF, STEP, level } from 'base/boxing.js';
 import { over } from 'base/acting.js';
 import { OPEN, dials } from 'base/pit.js';
 import { hash } from 'base/random.js';
+import { Corner, LEVEL } from '../ringside.js';
 
 const { sin, cos, abs, min, max, hypot, atan2, atan, asin, exp, floor, PI } = Math,
   RAD = PI / 180,
@@ -32,11 +33,12 @@ export function card(n) {
   const h = i => hash(n, i, 2361),
     kinds = KINDS[(n - 1) % KINDS.length],
     turn = h(1) < 0.5,
-    good = 1 + 14 * h(2) ** 1.5; // how many fights they have behind them, both about as many: a bout that is over at once shows nothing
+    good = 1 + 14 * h(2) ** 1.5, // how many fights they have behind them, both about as many: a bout that is over at once shows nothing
+    odd = n % 5 ? null : +(h(5) < 0.5); // but every fifth is somebody who knows how, against somebody who does not
   return {
     n,
     men: [0, 1].map(i => ({
-      ...dials(`${n} ${i ? 'b' : 'a'}`, good * (0.85 + 0.3 * h(3 + i))),
+      ...dials(`${n} ${i ? 'b' : 'a'}`, odd === null ? good * (0.85 + 0.3 * h(3 + i)) : odd === i ? 14 : 0.5),
       style: kinds[+(turn !== !!i)],
     })),
   };
@@ -74,7 +76,12 @@ export class Tape {
     this.bout.men.forEach((m, i) => {
       const { punch: p, def: d } = m,
         was = this.was[i];
-      if (p && p !== was.p) this.last[i] = { does: CALLED[p.name] ?? p.name, how: '', blow: p.name };
+      if (p && p !== was.p)
+        this.last[i] = {
+          does: (p.answer ? 'answers: ' : '') + (CALLED[p.name] ?? p.name),
+          how: '',
+          blow: p.name,
+        };
       else if (d && d !== was.d) this.last[i] = { does: WARDS[d.act] ?? WARDS[d.kind] ?? d.kind, how: '' };
       const mine = this.last[i],
         q = p ?? was.p;
@@ -107,7 +114,7 @@ export class Tape {
       men: b.men.map((m, i) => {
         const { plays, ...l } = m.look,
           { made } = plays ?? {};
-        return { look: { ...l, ...(plays && { plays: { ...plays, ...(made && { made: Float64Array.from(made) }) } }) }, mode: m.mode, face: m.face, last: this.last[i] && { ...this.last[i] } }; // prettier-ignore
+        return { look: { ...l, ...(plays && { plays: { ...plays, ...(made && { made: Float64Array.from(made) }) } }) }, mode: m.mode, bars: m.bars, hurt: { ...m.hurt }, wounds: m.wounds, last: this.last[i] && { ...this.last[i] } }; // prettier-ignore
       }),
     }); // prettier-ignore
     b.news.length = 0;
@@ -276,10 +283,9 @@ export class Eye {
 
 // ---------------------------------------------------------------- all of it
 const LOOK = `#watch .bout{pointer-events:none}#watch .bout .on{display:flex;justify-content:space-between;color:#e3b27c;font-size:16px;margin-bottom:4px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
-#watch .bout .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;text-shadow:0 1px 3px #000,0 0 10px #000a}#watch .bout .two>div{border-left:4px solid var(--c);padding-left:9px;min-width:0}#watch .bout .two>div:last-child{border-left:0;border-right:4px solid var(--c);padding:0 9px 0 0;text-align:right}
-#watch .bout b,#watch .bout i,#watch .bout em{display:block;font-weight:normal;font-style:normal}#watch .bout b{font-size:19px;line-height:1.2}#watch .bout i{font-size:15px;opacity:.8}#watch .bout em{font-size:17px;min-height:1.35em;color:#ffdca8}
+#watch .bout .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
 #watch.own .foot>:not(.bout){display:none}#watch.own .bout{transition:transform .8s}#watch.own.still .bout{transform:translateY(112px)}
-@media (max-height:480px){#watch.own.still .bout{transform:translateY(56px)}#watch .bout .two{margin-bottom:6px}#watch .bout i{display:none}}`,
+@media (max-height:480px){#watch.own.still .bout{transform:translateY(56px)}#watch .bout .two{margin-bottom:6px}}`,
   HOSE = ['#8a3325', '#59626b'], // as js/pit.js dresses them
   el = (tag, more = {}, ...inside) => {
     const e = Object.assign(document.createElement(tag), more);
@@ -338,8 +344,7 @@ export class Fights {
     pit.shows(tape, men);
     this.names = men.map(m => m.p.name);
     this.names.forEach((name, i) => {
-      this.sides[i].name.textContent = name;
-      this.sides[i].style.textContent = STYLE[tape.card.men[i].style];
+      this.sides[i].is(name, `${LEVEL[level(tape.card.men[i].skill)]}, ${STYLE[tape.card.men[i].style]}`);
     });
     this.eye.cut();
   }
@@ -347,7 +352,9 @@ export class Fights {
   to(n) {
     n = max(1, n);
     const { dark } = this.w,
-      kinds = card(n).men.map(m => STYLE[m.style]);
+      kinds = card(n).men.map(
+        m => `${LEVEL[level(m.skill)].toLowerCase()} (${STYLE[m.style].replace(/^a /, '')})`,
+      );
     dark.children[0].textContent = `Fight ${n}`;
     dark.children[1].textContent = `${kinds[0]} against ${kinds[1]}`.replace(/^./, c => c.toUpperCase());
     dark.style.opacity = 1;
@@ -361,14 +368,8 @@ export class Fights {
   #panel() {
     if (!document.getElementById('bouts-look'))
       document.head.append(el('style', { id: 'bouts-look', textContent: LOOK }));
-    const button = (textContent, onclick) => el('button', { className: 'quiet', textContent, onclick }),
-      side = i => {
-        const s = { name: el('b'), style: el('i'), does: el('em') };
-        s.el = el('div', {}, s.name, s.style, s.does);
-        s.el.style.setProperty('--c', HOSE[i]);
-        return s;
-      };
-    this.sides = [side(0), side(1)];
+    const button = (textContent, onclick) => el('button', { className: 'quiet', textContent, onclick });
+    this.sides = HOSE.map((c, i) => new Corner(c, !!i));
     this.said = el('span');
     this.clock = el('span');
     const B = (this.buttons = {
@@ -397,7 +398,7 @@ export class Fights {
       { over: o } = a;
     set(this.said, o ? `${this.names[o.won]} wins: ${o.how}` : `Fight ${this.n}, round ${max(1, a.round)}`);
     set(this.clock, `${o ? `Fight ${this.n}, ` : ''}${floor(s / 60)}:${String(s % 60).padStart(2, '0')}${hold ? '.' + floor((a.t % 1) * 10) : ''}`); // prettier-ignore
-    a.now.men.forEach(({ last }, i) => set(this.sides[i].does, last ? `${last.does}${last.how && ' '}${last.how}` : '')); // prettier-ignore
+    a.now.men.forEach((m, i) => this.sides[i].now(m, m.last ? `${m.last.does}${m.last.how && ' '}${m.last.how}` : '')); // prettier-ignore
     set(B.hold, hold ? 'Go on' : 'Pause');
     set(B.back, hold ? 'A bit back' : 'Back 5 seconds');
     set(B.slow, hold ? 'A bit on' : 'Slow');

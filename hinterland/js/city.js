@@ -28,6 +28,7 @@ import { Minster } from './minster.js';
 import { Funerals, FARS, GUESTS } from './funerals.js';
 import { Places } from './places.js';
 import { Clubs } from './clubs.js';
+import { PitHouse } from './pit.js';
 import { KEEPER } from 'base/pigeons.js';
 import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
@@ -149,6 +150,7 @@ function* build(city) {
   }
   city.places.raise(thing, list);
   city.clubs.raise(thing, list);
+  city.pit.raise(thing, list);
   yield;
   // the market: nobody has told anybody where to stand, but nobody stands where the carts come through
   city.stalls.forEach((s, i) => {
@@ -393,6 +395,7 @@ function spot(m, k, city, from) {
     work =
       places.spot(m, k, part, from) ??
       city.clubs.spot(m, k, part) ??
+      city.pit.spot(m, k, part) ??
       city.pigeons.spot(m, k, part) ??
       city.minster?.spot(m, from ?? k * SLOT, SLOT) ??
       city.hall.row(m, part, at);
@@ -649,6 +652,7 @@ export class City extends Part {
     this.things = [];
     this.places = new Places(this);
     this.clubs = new Clubs(this);
+    this.pit = new PitHouse(this);
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
     this.hours = new CityDay(this, { slot: SLOT, off: m => m.q(21) * SLOT, sorts: working(this) });
@@ -756,7 +760,8 @@ export class City extends Part {
     // just before each picture, when it is known where the eye is
     stage.before.push(() => {
       const { eye } = this;
-      if (this.built && hypot(eye.x - this.at.x, eye.z - this.at.z) < 900) this.quarter?.veils(eye, this.rampart.solid);
+      if (this.built && hypot(eye.x - this.at.x, eye.z - this.at.z) < 900)
+        this.quarter?.veils(eye, this.rampart.solid);
     });
     this.throng = new Throng(stage, g.stage.moves, CLIPS, {
       max: PEOPLE + GUESTS,
@@ -960,13 +965,7 @@ export class City extends Part {
     const m = this.folk[i];
     if (!m) return;
     const { home } = m,
-      { p, q, pace, tone, hood } = one(
-        i,
-        home,
-        this.kind,
-        this.thousand.dice(i),
-        this.thousand.s.name[i],
-      );
+      { p, q, pace, tone, hood } = one(i, home, this.kind, this.thousand.dice(i), this.thousand.s.name[i]);
     Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
     this.world.s.people[p.id] = p;
     this.people.fits.delete(this.people.id(this.world, p));
@@ -1525,6 +1524,7 @@ export class City extends Part {
       if (f && does === 'step in') ((f.for = who.id), n++);
     }
     if (B.n !== 3) return;
+    this.pit.beaten(who.p, 4);
     this.minds.struck(who.p, 0.3, false, this.name);
     const helped = people.list.find(o => people.fray.get(o.id)?.for === who.id);
     this.g.ledger.note('beaten', this.now, who.x, who.z, { by: 'you', to: this.name, name: who.p.name, ...(helped && { stood: helped.p.name }), w: 1 }); // prettier-ignore
@@ -1627,6 +1627,7 @@ export class City extends Part {
     }
     this.places.hands(st, l);
     this.clubs.hands(st, l);
+    this.pit.hands(st, l);
     this.hall.hands(st, l);
     this.hours.hands(st, l);
     this.hall.tellable(st, l);
@@ -1717,7 +1718,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pigeons.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1793,11 +1794,12 @@ export class City extends Part {
     return null;
   }
   spots() {
-    return [...this.clubs.spots(), ...this.funerals.keening.spots()];
+    return [...this.clubs.spots(), ...this.pit.spots(), ...this.funerals.keening.spots()];
   }
   tend(dt, all) {
     if (this.built && !this.asleep) {
-      if (all) spare.takes(() => { while (this.quarter?.tend()); }); // prettier-ignore
+      if (all)
+        spare.takes(() => { while (this.quarter?.tend()); }); // prettier-ignore
       else this.quarter?.tend();
       while (this.rampart.tend() && all);
     }
@@ -1879,6 +1881,7 @@ export class City extends Part {
     this.#gate(dt, st, you, playing);
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
     if (far < this.site.most + 60) this.clubs.update(dt);
+    if (far < this.site.most + 460) this.pit.update(dt);
     this.minster?.update(dt, day);
     if (far < this.site.most + 460) this.funerals.update(dt, day);
     this.garrison.update(dt, st, you, playing);

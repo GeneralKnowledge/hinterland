@@ -74,6 +74,6 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes, or the land does (other towns, other roads): VERSION one up. While the land is still being
 // made, older games are not brought up to it: base/keep.js puts them aside and a new one begins.
-export const VERSION = 29;
+export const VERSION = 30;
 // Can somebody go on from here?
 export const sound = s => ['x', 'z', 'T', 'era', 'seed', 'played'].every(k => Number.isFinite(s[k]));

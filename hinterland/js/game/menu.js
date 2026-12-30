@@ -131,6 +131,8 @@ export function menu(g) {
   const page = name => () => shell.aside(g[name]),
     book = vellum();
   // Two lines against each other: how, and what came of it the last time.
+  // in the ring of a fighting pit the buttons are fists
+  const boxes = () => (g.vale.rooms.now?.club?.boxing ? g.vale.rooms.now.club : null);
   const setup = new Leaf({
     title: 'Two lines',
     onShut: () => shell.play(),
@@ -222,7 +224,7 @@ export function menu(g) {
         key: 'KeyE',
         click: true,
         pad: [2, 7],
-        press: () => g.life.strike() || g.angling.strike() || fight.strike(),
+        press: () => boxes()?.strike() || g.life.strike() || g.angling.strike() || fight.strike(),
         release: () => fight.loose(),
       },
       {
@@ -233,8 +235,8 @@ export function menu(g) {
         alt: true,
         round: true,
         pad: [4],
-        press: () => fight.guard(true),
-        release: () => fight.guard(false),
+        press: () => boxes()?.guard(true) || fight.guard(true),
+        release: () => boxes()?.guard(false) || fight.guard(false),
       },
       {
         id: 'swap',
@@ -253,7 +255,7 @@ export function menu(g) {
         round: true,
         pad: [5],
         hidden: true,
-        press: () => g.life.aboard || g.flight.on || fight.push(),
+        press: () => g.life.aboard || g.flight.on || boxes()?.push() || fight.push(),
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },

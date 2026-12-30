@@ -15,6 +15,7 @@ export function living(g) {
       tend: ms => c.lives(ms),
       hour: () => {
         void c.places.works; // who sits in its tavern
+        void c.pit.rules; // and who of them can be asked to box
         c.street?.goes();
       },
       day: d => c.goes(d),

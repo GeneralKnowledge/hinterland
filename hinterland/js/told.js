@@ -32,6 +32,19 @@ export function told(e, name, when) {
       );
     case 'tavern fight':
       return up(`${e.who} and ${e.of} fought in the tavern in ${name(e.node)}, ${{ debt: `over ${e.n} coin`, cheat: 'over the dice', grudge: 'as they do', beer: 'over nothing' }[e.what]}.`); // prettier-ignore
+    // the fighting pit (base/pit.js)
+    case 'pit fight':
+      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
+    case 'pit recruit':
+      return up({ glory: `${e.who} boxes in the pit in ${name(e.node)} now, and says it is not for the coin.`, coin: `${e.who} boxes in the pit in ${name(e.node)} now, for ${e.n || 'a little'} coin.`, debt: `${e.who} owes the pit in ${name(e.node)}, and pays with their fists.`, pushed: `${e.who} was put into the ring in ${name(e.node)}. Nobody asked them.` }[e.what]); // prettier-ignore
+    case 'pit fighter hurt':
+      return up(e.by === 'you' ? `you saw to it that ${e.who} will not box for a while.` : `somebody waited for ${e.who} in a lane in ${name(e.node)}, before the evening.`); // prettier-ignore
+    case 'pit debt':
+      return up(`${e.who} owed the pit in ${name(e.node)} ${e.n} coin, and has a broken nose instead.`);
+    case 'pit sold':
+      return up(`it is said in ${name(e.node)} that ${e.who} lay down for money.`);
+    case 'pit death':
+      return up(`${e.who} went into the ring in ${name(e.node)} and did not get up.`);
     case 'inn opened':
       return up(`${e.who} opened a house by the road, where nobody else lives, and calls it ${e.what}.`);
     case 'inn shut':

@@ -65,7 +65,13 @@ export class Site {
           (far(i, j + 12) * (1 - u) + far(i + 12, j + 12) * u) * v
         );
       };
-    this.first = new TownPlan(at.id, SEED, { ...KNOWN[at.id], roads, land: wide });
+    this.first = new TownPlan(at.id, SEED, {
+      ...KNOWN[at.id],
+      has: at.pit ? ['pit'] : [],
+      not: at.pit ? [] : ['pit'],
+      roads,
+      land: wide,
+    });
     this.districts = [];
     this.#lay(this.first);
   }

@@ -89,7 +89,7 @@ test('nobody is pushed over, stumbles or lies there like the next one, and nothi
     }, 2);
     // how fast one goes over follows from how many went before (base/acting.js), so two of six may come out the same by chance
     if (apart(all, 1) < 0.012) same.push(`${name} ${apart(all, 1).toFixed(3)}`);
-    smooth(all, name, 14);
+    smooth(all, name, ACTS[name].exact ? 21 : 14); // a recorded foot really goes that fast
   }
   assert.deepEqual(same, []);
 });

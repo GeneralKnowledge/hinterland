@@ -58,8 +58,11 @@ const times = (a, b) => [
 export { times, rot, from, bent };
 
 // ---- keys to tracks: one for each thing that is named, with how fast it goes through every key
-const TURNS = { hips: 1, turn: 1, bend: 1, head: 1, shaft: 1 },
-  LIMBS = ['handL', 'handR', 'footL', 'footR'];
+const TURNS = { hips: 1, turn: 1, bend: 1, head: 1, shaft: 1, elbowL: 1, elbowR: 1, kneeL: 1, kneeR: 1 },
+  LIMBS = ['handL', 'handR', 'footL', 'footR'],
+  MADE = 12, // so many different people there are for a movement that is mixed anew for everybody (`own`)
+  own1 = (name, who) =>
+    who === undefined || !ACTS[name].own ? name : name + '~' + ((hash(who, 11, 5613) * MADE) | 0);
 function track(list, loop, long) {
   if (loop && list.length > 1 && list.at(-1).t < list[0].t + long - 1e-3) list.push({ ...list[0], t: list[0].t + long }); // prettier-ignore
   const n = list.length,
@@ -89,10 +92,12 @@ export function forget(name) {
   made.delete(name);
   delete ACTS[name];
 }
-function acted(name) {
-  let A = made.get(name);
+function acted(name, who) {
+  const id = own1(name, who);
+  let A = made.get(id);
   if (A) return A;
-  const { keys, loop } = ACTS[name],
+  const { loop } = ACTS[name],
+    keys = id === name ? ACTS[name].keys : ACTS[name].own(+id.slice(name.length + 1)),
     long = keys.at(-1).t - (loop ? keys[0].t : 0);
   A = { ...ACTS[name], name, long, first: keys[0].t, lands: [], tracks: {} };
   for (const c in { ...TURNS, handL: 1, handR: 1, footL: 1, footR: 1 }) {
@@ -104,7 +109,7 @@ function acted(name) {
         const Y = unit(own(k.up));
         v = one(k.front ? turned(cross(Y, unit(add(own(k.front), Y, -dot(own(k.front), Y)).map(e => -e))), Y, unit(add(own(k.front), Y, -dot(own(k.front), Y)).map(e => -e))) : from(UP, Y)); // prettier-ignore
       } else if (c === 'shaft') v = unit(own(v));
-      else if (c === 'hips') v = own(v);
+      else if (c === 'hips' || /^(elbow|knee)/.test(c)) v = own(v);
       else if (typeof v !== 'string' && LIMBS.includes(c)) v = own(v);
       list.push({ t: k.t, v, drop: k.drop && (c === 'hips' || c === 'turn'), turn: c === 'turn' });
     }
@@ -121,7 +126,7 @@ function acted(name) {
     }
   }
   for (const k of keys) if (k.drop) A.lands.push(k.t);
-  made.set(name, A);
+  made.set(id, A);
   return A;
 }
 // Where in a list of keys t is: [the one before, the one after, how far between].
@@ -178,8 +183,8 @@ function trunk(A, t, bumps) {
   if (A.shakes) hips[0] += A.shakes * (sin(t * 41) + sin(t * 67 + 1)) * 0.5;
   if (roll) turn = times(about(rot(turn, UP), roll), turn);
   // the chest comes a little after the hips, and the head after the chest
-  const b = at(A, 'bend', t - 0.03, [0, 0, 0]),
-    h = at(A, 'head', t - 0.07, [0, 0, 0]),
+  const b = at(A, 'bend', A.exact ? t : t - 0.03, [0, 0, 0]),
+    h = at(A, 'head', A.exact ? t : t - 0.07, [0, 0, 0]),
     breath = A.stays && A.name !== 'lies' ? 1.4 * sin(t * 3.4) : 0,
     chest = times(turn, bent([b[0] + bow + breath, b[1], b[2]]));
   return { hips, turn, chest, head: times(chest, bent([h[0] + nod, h[1], h[2]])) };
@@ -329,9 +334,10 @@ const taken = (a, part) => {
 // other(part): where that part of the other one is, as this body sees it; miss: gets how far each hand and foot is from where it should be }.
 // For a movement of only the upper half a is the pose they are in, and is changed.
 export function pose(name, t, a, how = {}) {
-  const A = typeof name === 'string' ? acted(name) : { now: name, tracks: {}, lands: [] },
+  const A = typeof name === 'string' ? acted(name, how.who) : { now: name, tracks: {}, lands: [] },
     top = A.only === 'up',
-    { mirror, bumps, miss } = how;
+    { mirror, bumps, miss } = how,
+    long = how.stretch ?? 1; // the steps of it are so much longer or shorter; only for what is `exact`
   if (mirror && top) turnOver(a);
   t = clockOf(A, t);
   let T;
@@ -346,8 +352,10 @@ export function pose(name, t, a, how = {}) {
     };
   } else T = trunk(A, t, bumps);
   const { hips } = T,
+    further = hips[2] * (long - 1),
     root = top ? [a[0], a[1], a[2]] : [0, 0, 0];
 
+  if (long !== 1) hips[2] += further;
   if (!top) {
     // ---- feet: planted, on their way to the next place, or going with the body
     const right = rot(T.turn, [1, 0, 0]),
@@ -365,8 +373,9 @@ export function pose(name, t, a, how = {}) {
         let u = t;
         if (A.loop && list.length > 1) u = list[0].t + ((((u - list[0].t) % A.long) + A.long) % A.long);
         const [p, q, k] = between(list, u),
-          P = p.v === 'free' ? hang() : p.v,
-          Q = p === q ? P : q.v === 'free' ? hang() : q.v,
+          on = v => (long === 1 ? v : [v[0], v[1], v[2] * long]),
+          P = p.v === 'free' ? hang() : on(p.v),
+          Q = p === q ? P : q.v === 'free' ? hang() : on(q.v),
           far = hypot(Q[0] - P[0], Q[2] - P[2]),
           s = smooth(k),
           to = mix(P, Q, s);
@@ -384,6 +393,7 @@ export function pose(name, t, a, how = {}) {
       for (let n = 0; n < 3; n++)
         for (const side of [0, 1]) {
           const f = feet[side];
+          if (A.exact && f[1] > 0.06) continue; // a foot in the air does not pull them down
           while (heels[side] < 0.95 && hypot(...sub(ankle(f, heels[side]), root(side))) > reach)
             heels[side] += 0.05;
           const e = ankle(f, heels[side]),
@@ -405,7 +415,8 @@ export function pose(name, t, a, how = {}) {
           stands || A.aloft
             ? ankle(feet[side], heels[side])
             : add(feet[side], UP, max(SOLE - feet[side][1], 0.03)),
-        pole = hinges(sub(to, r), right, rot(T.turn, UP), front, x, FOOT),
+        K = at(A, side ? 'kneeR' : 'kneeL', t), // which way the knee points, where it was recorded: ten times as long as it is out of the line
+        pole = K ? add(hinges(sub(to, r), right, rot(T.turn, UP), front, x, FOOT).map(v => v * 0.2), rot(T.turn, K)) : hinges(sub(to, r), right, rot(T.turn, UP), front, x, FOOT), // prettier-ignore
         [knee, end] = limb(
           r,
           to,
@@ -524,9 +535,11 @@ export function pose(name, t, a, how = {}) {
         on = onP ?? on;
       }
     }
+    if (long !== 1) to = add(to, [0, 0, further]);
     if (!low) to[1] = max(0.045, to[1]);
-    const E = A.now?.elbows?.[side], // which way the elbow points, where whoever moves them says so: [right, up, forwards] of the chest
-      pole = E ? add(add(right.map(v => v * E[0]), up, E[1]), front, E[2]) : A.now?.narrow ? add(add(front, up, -0.5), right, -0.15 * x) : hinges(sub(to, S), right, up, front, x, HAND), // prettier-ignore
+    const R = at(A, side ? 'elbowR' : 'elbowL', t),
+      E = A.now?.elbows?.[side], // which way the elbow points, where whoever moves them says so: [right, up, forwards] of the chest
+      pole = R ? add(hinges(sub(to, S), right, up, front, x, HAND).map(v => v * 0.2), rot(T.chest, R)) : E ? add(add(right.map(v => v * E[0]), up, E[1]), front, E[2]) : A.now?.narrow ? add(add(front, up, -0.5), right, -0.15 * x) : hinges(sub(to, S), right, up, front, x, HAND), // prettier-ignore
       [elbow, wrist] = limb(
         S,
         to,
@@ -565,6 +578,98 @@ export function pose(name, t, a, how = {}) {
   if (mirror) turnOver(a);
   return a;
 }
+// ---- two bodies that touch: the part a movement strikes or wards with is really brought to a place, at the moment it should be there
+// Where a pose has that part. by: 'fist', 'edge' (of the hand), 'arm' (the forearm), 'elbow', 'knee', 'shin', 'foot' or 'head'; side: 0 left, 1 right.
+const TIP = { fist: 1.36, edge: 1.3, arm: 0.6, shin: 0.86, foot: 1.12 };
+function chain(a, by, side) {
+  const leg = /knee|shin|foot/.test(by),
+    hip = add(JOINT[0], a),
+    turn = taken(a, PART.hips),
+    chest = add(hip, rot(turn, OFF[PART.chest])),
+    first = (leg ? PART.thighL : PART.armL) + side,
+    second = (leg ? PART.shinL : PART.foreL) + side,
+    third = (leg ? PART.footL : PART.handL) + side,
+    root = leg ? add(hip, rot(turn, OFF[first])) : add(chest, rot(taken(a, PART.chest), OFF[first])),
+    joint = add(root, rot(taken(a, first), OFF[second])),
+    end = add(joint, rot(taken(a, second), OFF[third]));
+  return { first, second, root, joint, end };
+}
+export function tipOf(a, by, side) {
+  if (by === 'head') {
+    const c = add(add(JOINT[0], a), rot(taken(a, PART.hips), OFF[PART.chest]));
+    return add(add(c, rot(taken(a, PART.chest), OFF[PART.head])), rot(taken(a, PART.head), [0, 0.12, 0]));
+  }
+  const { joint, end } = chain(a, by, side);
+  return TIP[by] ? mix(joint, end, TIP[by]) : joint;
+}
+// Brings it to `to`, [right, up, backwards] as the body itself has it, by k of the way: first the hips give a little, over feet that stay where they are, then
+// the limb does the rest. Returns how many metres are left: 0 is touching. An elbow or knee keeps the fold it has.
+export function reach(a, by, side, to, k = 1) {
+  const now = tipOf(a, by, side),
+    goal = mix(now, to, k),
+    ankles = [0, 1].map(s => ({ ...chain(a, 'foot', s) })),
+    leg = /knee|shin|foot/.test(by),
+    whole = by === 'head', // there is nothing between it and the hips that could give
+    C = whole ? { root: now, joint: now, end: now } : chain(a, by, side),
+    l1 = hypot(...sub(C.joint, C.root)),
+    l2 = hypot(...sub(C.end, C.joint)),
+    long = TIP[by] ? l1 + l2 * TIP[by] - 0.012 : l1,
+    v = sub(goal, C.root),
+    d = hypot(...v) || 1e-6,
+    // too far for the limb: the hips go after it. Too near for an elbow or a knee: they keep back
+    miss = whole ? d : TIP[by] ? max(0, d - long) : d - l1,
+    move = v.map((e, i) => clampTo((e / d) * miss, i === 1 ? 0.2 : whole ? 0.42 : 0.3));
+  if (abs(miss) > 0.002) {
+    move[1] = min(move[1], 0.03);
+    for (let i = 0; i < 3; i++) a[i] += move[i];
+    // the legs that stand on the ground go on standing where they were
+    for (const s of [0, 1]) {
+      if (leg && s === side) continue;
+      const L = ankles[s],
+        n = chain(a, 'foot', s),
+        a1 = hypot(...sub(L.joint, L.root)),
+        a2 = hypot(...sub(L.end, L.joint)),
+        w = sub(L.end, n.root),
+        f = hypot(...w),
+        e = f > a1 + a2 - 0.003 ? add(n.root, w, (a1 + a2 - 0.003) / f) : L.end,
+        [knee, end] = bones(n.root, e, a1, a2, bulge(L));
+      turnTo(a, L.first, sub(n.joint, n.root), sub(knee, n.root));
+      const low = chain(a, 'foot', s);
+      turnTo(a, L.second, sub(low.end, low.joint), sub(end, low.joint));
+    }
+  }
+  if (whole) return hypot(...sub(tipOf(a, by, side), goal));
+  const N = chain(a, by, side);
+  if (TIP[by]) {
+    const t = l2 * TIP[by],
+      w = sub(goal, N.root),
+      f = hypot(...w) || 1e-6,
+      lim = max(abs(l1 - t) + 0.01, min(l1 + t - 0.004, f)),
+      [joint, tip] = bones(N.root, add(N.root, w, lim / f), l1, t, bulge(N));
+    turnTo(a, N.first, sub(N.joint, N.root), sub(joint, N.root));
+    const M = chain(a, by, side);
+    turnTo(a, N.second, sub(M.end, M.joint), sub(tip, joint));
+  } else {
+    // the whole limb as it is folded, turned about its root
+    const q = from(unit(sub(N.joint, N.root)), unit(sub(goal, N.root)));
+    for (const part of [N.first, N.second]) put(a, part, times(q, taken(a, part)));
+  }
+  return hypot(...sub(tipOf(a, by, side), goal));
+}
+const clampTo = (v, m) => max(-m, min(m, v)),
+  // where the joint of a limb stands out to, or if it is straight, in front
+  bulge = ({ root, joint, end }) => {
+    const v = sub(end, root),
+      p = add(sub(joint, root), v, -dot(sub(joint, root), v) / (dot(v, v) || 1));
+    return hypot(...p) > 0.004 ? p : [0, 0.2, -1];
+  },
+  turnTo = (a, part, was, to) => put(a, part, times(from(unit(was), unit(to)), taken(a, part)));
+// left: seconds until it lands. It is only there around that moment; before and after it goes the way it was recorded.
+export const touching = left => (left > 0 ? smooth(1 - left / 0.2) : smooth(1 + (left + 0.05) / 0.16));
+function meet(a, A, mirror, to, left) {
+  const k = to ? touching(left) : 0;
+  if (k > 0.01) reach(a, A.by, mirror ? 0 : 1, to, k);
+}
 // The whole of a pose turned about the upright line through where they are.
 export function spun(a, by) {
   const q = about(UP, by),
@@ -572,6 +677,13 @@ export function spun(a, by) {
   a[0] = x;
   a[2] = z;
   for (let i = 0; i < 15; i++) put(a, i, times(q, taken(a, i)));
+  return a;
+}
+// Over from one pose to another by k; parts: only those, and then the hips stay where they are.
+export function over(a, b, k, parts) {
+  if (!parts) for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * k;
+  for (const i of parts ?? Array.from({ length: 15 }, (_, j) => j))
+    put(a, i, blend(taken(a, i), taken(b, i), k));
   return a;
 }
 const blend = (a, b, k) => {
@@ -656,7 +768,7 @@ export const some = (kind, n, how = {}, name = kind, long = 5) =>
 const HALF = [10, 9, 5, 7, 11, 6, 8, 12]; // chest, head, left arm, right arm: what `only: 'up'` may touch
 // what is done to somebody, or what they do with nothing in their hands that has to be somewhere
 const FREE =
-  /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|sinks|spins|folds|sitsdown|buckles|gawks|kicks|stamps|knees|bars|shovesin|sinks|spins|folds|sitsdown|buckles|yawns|stretches|points|shadeseyes|wipesbrow|scratches|crosses|warmshands|whispers|issick|opensshutters|dresses|throwsdice|scrubs|makesbed|treads|blowsfire)/;
+  /^(headsback|headsaside|headsup|doubles|leggives|headbutt|boots|staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|sinks|spins|folds|sitsdown|buckles|gawks|kicks|stamps|knees|bars|shovesin|sinks|spins|folds|sitsdown|buckles|yawns|stretches|points|shadeseyes|wipesbrow|scratches|crosses|warmshands|whispers|issick|opensshutters|dresses|throwsdice|scrubs|makesbed|treads|blowsfire)/;
 export class Player {
   constructor() {
     this.w = 0;
@@ -761,12 +873,14 @@ export class Player {
     } else {
       // whoever has a clock of their own goes round at their own pace; a drill is done together
       const own = A.loop && !A.clock && this.now.t === undefined;
-      pose(this.now.name, own ? (this.t + 7 * hash(p.id ?? 0, 1, 5607)) * (0.88 + 0.24 * hash(p.id ?? 0, 2, 5607)) : this.t, m, this.now); // prettier-ignore
+      pose(this.now.name, own ? (this.t + 7 * hash(p.id ?? 0, 1, 5607)) * (0.88 + 0.24 * hash(p.id ?? 0, 2, 5607)) : this.t, m, A.own ? { ...this.now, who: this.now.body ?? p.id ?? 0 } : this.now); // prettier-ignore
+      if (this.now.meets)
+        meet(m, ACTS[this.now.name], this.now.mirror, this.now.meets(this.t), A.hits - this.t);
       // where two have hold of each other nothing may shift
       if (FREE.test(this.now.name) && !this.now.other) sprawl(moves, m, p.id ?? this.now.body ?? 0, this.now.body ?? 0, /^(curls|sinks|spins|folds|sitsdown|buckles)$/.test(this.now.name) ? 0.4 : 1); // prettier-ignore
     }
     // an elbow or a knee that has to change sides goes over, and does not snap
-    const most = (M ? 9 : 20) * dt;
+    const most = (M ? 9 : A.exact ? 45 : 20) * dt;
     let late = !!this.kept;
     if (this.last && !this.kept && !A.only)
       for (let i = 1; i < 15; i++) {

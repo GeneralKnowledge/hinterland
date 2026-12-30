@@ -37,7 +37,7 @@ test('nobody goes into the ground, and nothing jerks', () => {
       if (fast && t > (ACTS[name].in ?? 0.25) + 0.05)
         for (let i = 0; i < 45; i += 3) {
           const jump = Math.hypot(v[i] - fast[i], v[i + 1] - fast[i + 1], v[i + 2] - fast[i + 2]);
-          assert.ok(jump < 11, `${name} at ${t.toFixed(2)}: ${names[i / 3]} jerks by ${jump.toFixed(1)} m/s`);
+          assert.ok(jump < (ACTS[name].exact ? 21 : 11), `${name} at ${t.toFixed(2)}: ${names[i / 3]} jerks by ${jump.toFixed(1)} m/s`);
         }
       fast = v;
       was = now;

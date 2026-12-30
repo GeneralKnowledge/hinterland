@@ -1174,7 +1174,7 @@ export class Brawl {
           : up && D < 1.55 && D > 0.8 && loose && chance() < 0.22
             ? 'boots'
             : up && D < 1.05 && f.gear === GEAR.none && chance() < 0.16
-              ? 'knees'
+              ? ['knees', 'elbow', 'elbowup'][Math.floor(chance() * 3)]
               : null;
     if (!name) return false;
     f.close = { name, t: 0 };
@@ -1231,7 +1231,9 @@ export class Brawl {
     C.t += dt;
     if (f.mode !== 'fight' || f.flat > 0 || f.stun > 0 || !foe || !q || C.t > longOf(C.name))
       return void (f.close = null);
+    const elbow = /^elbow/.test(C.name);
     o.plays = { name: C.name, t: C.t };
+    if (elbow) o.plays.meets = () => this.#face(o, f, q, foe);
     const x = foe.x - f.x,
       z = foe.z - f.z,
       d = Math.hypot(x, z) || 1,
@@ -1239,14 +1241,17 @@ export class Brawl {
       Z = z / d;
     if (C.name === 'wrests' || was > hits) return;
     // a step, so that it arrives
-    const on = Math.max(0, Math.min(d - { knees: 0.62, boots: 1.05, stamps: 0.7 }[C.name], 1.7 * dt));
+    const on = Math.max(
+      0,
+      Math.min(d - { knees: 0.62, boots: 1.05, stamps: 0.7, elbow: 0.74, elbowup: 0.66 }[C.name], 1.7 * dt),
+    );
     f.x += X * on;
     f.z += Z * on;
     if (C.t <= hits) return;
-    if (d > { knees: 1.15, boots: 1.6, stamps: 1.3 }[C.name]) return;
-    const high = { knees: 0.98, boots: 1.15, stamps: 0.25 }[C.name],
+    if (d > { knees: 1.15, boots: 1.6, stamps: 1.3, elbow: 1.05, elbowup: 1 }[C.name]) return;
+    const high = { knees: 0.98, boots: 1.15, stamps: 0.25, elbow: 1.55, elbowup: 1.5 }[C.name],
       board = C.name === 'boots' && foe.ward?.shield;
-    this.meet(o, q, { part: board ? 'shield' : C.name === 'knees' ? 'belly' : 'chest', side: 1, x: foe.x - X * 0.15, y: o.y + high * (o.tall ?? 1), z: foe.z - Z * 0.15, dx: X, dy: 0.1, dz: Z, fx: X, fz: Z, square: 1, fast: 6, edge: false }, { weight: C.name === 'knees' ? 0.62 : 0.5, blunt: true, hurt: 0.08 }); // prettier-ignore
+    this.meet(o, q, { part: board ? 'shield' : C.name === 'knees' ? 'belly' : elbow ? 'head' : 'chest', side: 1, x: foe.x - X * 0.15, y: o.y + high * (o.tall ?? 1), z: foe.z - Z * 0.15, dx: X, dy: 0.1, dz: Z, fx: X, fz: Z, square: 1, fast: 6, edge: false }, { weight: C.name === 'knees' ? 0.62 : 0.5, blunt: true, hurt: 0.08 }); // prettier-ignore
     if (!r || r.mode !== 'fight') return;
     if (C.name === 'boots') this.floor(q, X, Z);
     else if (C.name === 'stamps') {
@@ -1255,6 +1260,16 @@ export class Brawl {
       r.once = { name: 'hit-knockback', from: 0.42, to: 0.62, rate: 1.2, stay: true };
       r.next = r.flat + between(0.3, 0.9);
     }
+  }
+  // The face of the one before them, as their own body sees it: [right, up, backwards], for somebody of ordinary height.
+  #face(o, f, q, foe) {
+    const T = o.tall ?? 1,
+      x = foe.x - f.x,
+      z = foe.z - f.z,
+      c = Math.cos(f.yaw),
+      s = Math.sin(f.yaw),
+      back = s * x + c * z;
+    return [(c * x - s * z) / T, ((q.y ?? 0) - (o.y ?? 0) + 1.56 * (q.tall ?? 1)) / T, (back + 0.12) / T];
   }
   // Whether whoever they fight has something up between them.
   #covered(f, foe, at) {

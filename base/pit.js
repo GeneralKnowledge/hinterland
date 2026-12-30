@@ -42,6 +42,9 @@ export function dials(id, fought = 0) {
     bold: h(8),
     lefty: h(9) < 0.13,
     tall: 0.96 + 0.09 * big + 0.03 * (h(10) - 0.5),
+    // how they go about it (STYLES in blows.js): most box, some have never learnt it, and some have learnt something else
+    style: h(11) < 0.4 ? 'boxer' : h(11) < 0.65 ? 'brawler' : h(11) < 0.83 ? 'elbows' : 'kicker',
+    who: n,
   };
 }
 // How likely the first is to win, 0 to 1. From 2,009 bouts of boxing.js between people of every kind; it is right about 87 times in 100 where it is sure of itself.

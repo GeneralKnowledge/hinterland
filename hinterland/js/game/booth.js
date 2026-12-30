@@ -54,7 +54,7 @@ function pages(g, house) {
     fights = () => {
       const l = [];
       for (const b of evening()) {
-        l.push({ head: `${called(b.a)} and ${called(b.b)}` });
+        l.push({ head: `${called(b.a)} and ${called(b.b)}${b.title ? ', for the title' : ''}` });
         const out = short().filter(o => o.b === b);
         l.push({ text: b.won === undefined ? (b.begun ? 'They are at it now.' : `Tonight, ${clock(b.at)}.`) : `${called([b.a, b.b][b.won])} has won it, in round ${b.round}.`, small: [b.a, b.b].map(id => `${called(id)}: ${record(id)} ${look(id)}`).join(' ') }); // prettier-ignore
         for (const o of out)
@@ -65,6 +65,15 @@ function pages(g, house) {
       if (sold) l.push({ text: '', small: 'Underneath, scratched with a nail: “SOLD US”, and a name.' });
       return l;
     };
+  // when the next great night is, and whom they would have to beat
+  const coming = () => {
+    const { great, champ } = P().s,
+      days = (great ?? 0) - Math.floor(g.date()),
+      l = [];
+    if (days > 0) l.push({ text: `The next great night is ${days === 1 ? 'tomorrow' : `in ${days} days`}. The ropes come down, and the best two there are box for the title.` }); // prettier-ignore
+    if (champ) l.push({ text: '', small: `Nobody has beaten ${called(champ.id)} yet${champ.kept ? `, and ${champ.kept === 1 ? 'one has' : `${champ.kept} have`} tried` : ''}.` }); // prettier-ignore
+    return l;
+  };
   const sign = () => {
     const b = P().signs();
     if (!b) return false;
@@ -76,8 +85,12 @@ function pages(g, house) {
     // ---- outside
     bill() {
       house.looking = Math.floor(g.date());
-      open('Tonight, for money', () => [
+      open(house.great ? 'Tonight, the great night' : 'Tonight, for money', () => [
+        ...(house.great
+          ? [{ text: 'No ropes. You are the ropes. Whoever falls into you goes back in.' }]
+          : []),
         ...fights(),
+        ...coming(),
         { text: '', small: 'Nobody gets in without a pass, or somebody who knows them.' },
       ]);
     },

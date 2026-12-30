@@ -265,7 +265,7 @@ export class PitHouse {
       if (!over && t < 700) return false;
       const fits = over && over.won === F.told.won;
       if (fits) F.any ??= F.n;
-      if (fits && t > 110 && t < 430) F.seed = b.seed + F.n;
+      if (fits && t > 110 && t < 560) F.seed = b.seed + F.n;
       else if (++F.n > 14) F.seed = b.seed + (F.any ?? F.n);
       F.try = null;
       return F.seed !== null;

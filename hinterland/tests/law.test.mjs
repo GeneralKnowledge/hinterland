@@ -134,13 +134,13 @@ test('in Birchholt one is called, answers, and is not spoken to once one has bee
   g.village = new Village(g, { world: () => null });
   g.village.keys();
   const { L, b } = g.village,
-    judge = L.judge(),
     house = L.rest.homes.find(h => b.members(h).length && b.place(h) === L.at.town && L.has(h, 'coin') > 12);
-  assert.equal(g.law.talks(judge, () => {}), null); // prettier-ignore
+  assert.equal(g.law.talks(L.judge(), () => {}), null); // prettier-ignore
   let said = '';
   for (let i = 0; i < 300 && !g.law.banished; i++) {
     if (i % 5 === 0) g.village.robs(house, { what: 'coin', n: 6, seen: 1 });
-    const t = L.law.charge && g.law.talks(judge, x => (said = x));
+    const judge = L.judge(), // whoever it is by then: a leader may be pushed out meanwhile
+      t = L.law.charge && judge && g.law.talks(judge, x => (said = x));
     if (t) {
       assert.ok(t.only && t.lines.filter(x => x.act).length === 3);
       t.lines.find(x => x.act).act[1]();
@@ -151,9 +151,11 @@ test('in Birchholt one is called, answers, and is not spoken to once one has bee
   }
   assert.ok(g.law.banished);
   assert.ok(g.law.notes().some(x => /sent away from Birchholt/.test(x.text)));
-  const cold = L.grown().find(p => !L.apart(p) && p !== judge && L.feel(p, L.you) < 0.3);
+  const cold = L.grown().find(p => !L.apart(p) && p !== L.judge() && L.feel(p, L.you) < 0.3);
   assert.ok(g.law.talks(cold).only);
-  assert.ok(!/undefined|null/.test(JSON.stringify(g.law.talks(judge).lines.map(x => x.text ?? x.act[0]))));
+  assert.ok(
+    !/undefined|null/.test(JSON.stringify(g.law.talks(L.judge()).lines.map(x => x.text ?? x.act[0]))),
+  );
 });
 
 test('what somebody lost is judged like the rest, and whoever paid for what another did is cleared later', () => {

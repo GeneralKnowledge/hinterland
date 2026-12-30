@@ -14,6 +14,7 @@ globalThis.document = { createElement: tag, getElementById: () => null, head: ta
 globalThis.addEventListener ??= () => {};
 await import('hinterland/js/lands.js');
 const { Trade } = await import('base/trade.js'),
+  { Clock } = await import('base/clock.js'),
   { Memory } = await import('base/memory.js'),
   { Ledger } = await import('base/ledger.js'),
   { net } = await import('hinterland/js/roads.js'),
@@ -105,28 +106,31 @@ test('whoever asks for something really lives there, for a year in two worlds', 
   }
 });
 test('a village lives the same days whether somebody watches every hour or looks in once a day', () => {
-  const [a, b] = [world(8), world(8)];
-  a.V.who();
-  b.V.who();
-  const { L } = a.V,
-    farm = L.b.members(L.at.village).filter(h => L.b.members(h).length)[0];
-  for (const w of [a, b]) w.V.L.lose(farm, 'bread', w.V.L.has(farm, 'bread')); // somebody there is short, so that carts matter
-  for (let d = 1; d <= 40; d++) {
-    // one asks the village first, once a day; for the other the roads go on a little at a time, and the village after them
-    a.g.day = START + d + 0.02;
-    a.V.who();
-    a.trade.advance(a.g.day);
-    for (let t = 0; t < 1; t += 0.13) {
-      b.g.day = START + d + t;
-      b.trade.advance(b.g.day, 160);
-      b.V.who();
+  // By the clock of the game (js/living.js): an hour at a time, at midnight the roads first and then the village. For one of them days go by at once.
+  for (const seed of [8, 1, 2, 3]) {
+    const [a, b] = [world(seed), world(seed)].map(w => {
+      w.g.living = new Clock([{ hour: d => w.trade.advance(d) }, { day: () => w.V.who() }]);
+      w.g.living.begin(START);
+      w.V.who();
+      return w;
+    });
+    const { L } = a.V,
+      farm = L.b.members(L.at.village).filter(h => L.b.members(h).length)[0];
+    for (const w of [a, b]) w.V.L.lose(farm, 'bread', w.V.L.has(farm, 'bread')); // somebody there is short, so that carts matter
+    for (let d = 5; d <= 40; d += 5) {
+      a.g.day = START + d;
+      a.g.living.advance(a.g.day);
+      for (let t = d - 5; t < d; t += 0.13) {
+        b.g.day = START + t;
+        b.g.living.advance(b.g.day);
+        b.V.who();
+      }
+      b.g.day = a.g.day;
+      b.g.living.advance(b.g.day);
     }
+    assert.equal(a.V.save(), b.V.save(), `world ${seed}: the village`);
+    assert.equal(JSON.stringify(a.trade.s), JSON.stringify(b.trade.s), `world ${seed}: the roads`);
   }
-  a.g.day = b.g.day;
-  a.trade.advance(a.g.day);
-  a.V.who();
-  assert.equal(a.V.save(), b.V.save());
-  assert.equal(JSON.stringify(a.trade.s), JSON.stringify(b.trade.s));
 });
 test('what they have is what their house has, and both ways', () => {
   const { F, V, street, life, trade } = world(5);
@@ -247,7 +251,10 @@ test('a child from a farm goes to the city to learn, and is still that child', (
   assert.ok(q.learns.place);
   assert.ok(lives.own(id).some(m => m.thing === 'the flood'));
   g.go(40);
-  assert.ok(Object.values(lives.knows(id))[0] > 0.05, `and learns something: ${JSON.stringify([lives.knows(id), q.learns, q.ill])}`);
+  assert.ok(
+    Object.values(lives.knows(id))[0] > 0.05,
+    `and learns something: ${JSON.stringify([lives.knows(id), q.learns, q.ill])}`,
+  );
   // what they know goes with them, wherever they go
   const { of } = q.learns,
     n = lives.knows(id)[of];

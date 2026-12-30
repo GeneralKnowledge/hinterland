@@ -1,11 +1,13 @@
 // Is it the same world wherever the traveller stands? Puts somebody who does nothing in one place for some days, and then the same world again with them in another, with
 // other luck. Whatever is saved about people, houses, stores and news has to be the same to the last coin. (Fights the traveller stands beside are decided by the
 // bodies one sees, on purpose; here nobody is let near one.)
+// FINE=10 goes on by a tenth of an hour, as it is while somebody plays: then the roads are not at the hour either (js/wayfarers.js advance).
 //   node hinterland/tools/parked.mjs [days=5] [nowhere,meridian,hartholm,birchholt,desert,valley]
 // Give it eight days or more after a change to the cities: only then have houses come and gone in both.
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
-const days = +(process.argv[2] ?? 5),
+const FINE = +(process.env.FINE ?? 1),
+  days = +(process.argv[2] ?? 5),
   PLACES = process.argv[3]?.split(',') ?? [
     'nowhere',
     'meridian',
@@ -34,7 +36,7 @@ async function lives(where, n) {
   });
   console.error(where, 'opened');
   const out = await p.evaluate(
-    async ([where, days]) => {
+    async ([where, days, fine]) => {
       document.getElementById('title').hidden = true;
       const g = window.game,
         { st } = g,
@@ -62,20 +64,26 @@ async function lives(where, n) {
       g.visit({ ...spot, yaw: 0, pitch: 0 }, { unseen: true });
       let ms = 0,
         most = 0;
-      for (let i = 0; i < days * 24; i++) {
-        st.T += 1 / 24;
+      for (let i = 0; i < days * 24 * fine; i++) {
+        st.T += 1 / 24 / fine;
         st.hp = 1;
         for (const q of g.folk()) q.tend(1, false);
         const t = performance.now();
-        g.living.advance(g.date());
+        if (fine > 1) g.roads.advance();
+        else g.living.advance(g.date());
         const d = performance.now() - t;
         ms += d;
         most = Math.max(most, d);
-        if (i % 24 === 0) await new Promise(r => setTimeout(r));
+        if (i % (24 * fine) === 0) await new Promise(r => setTimeout(r));
+      }
+      // to the next full hour: in the middle of one, the street that is watched is some minutes ahead, as it should be
+      if (fine > 1) {
+        st.T += Math.ceil(g.date() * 24) / 24 - g.date() + 1e-6;
+        g.roads.advance();
       }
       return { ms: ms / days, most, first, date: g.date(), all: all() };
     },
-    [where, days],
+    [where, days, FINE],
   );
   console.error(where, 'done');
   await p.context().close();

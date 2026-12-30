@@ -108,6 +108,7 @@ export class Wild {
       b.style = style({ to: b.ways.sign, why: 'marked' });
       b.grim = true;
     }
+    b.gentle = b.ways.gives >= 3 && !b.ways.ate; // those who give things away: flowers on everything (camps.js)
     if (!b.wet || b.style !== undefined) return b;
     b.style = style({ to: b.ways.sign, why: 'hunger' }, { water: 0 });
     const [cx, cz] = b.wet,
@@ -362,7 +363,7 @@ export class Wild {
         const p = this.#person(b, m),
           { able, ...d } = this.dress(b.ways, p.id, m.since, day, i === this.first(b), m.made),
           worn = d.worn | (m.pelt ? SKINS[m.pelt] : 0) | (m.scar ? WEAR.scar : 0);
-        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...(b.style && !b.film && clad(b.style, p.id, { first: i === this.first(b), grim: b.grim })), ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
+        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...((b.style || b.gentle) && !b.film && clad(b.style || 'flowers', p.id, { first: i === this.first(b), grim: b.grim })), ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
       });
       if (b.home || b.film) continue;
       (b.young ?? []).forEach((m, i) => {
@@ -504,7 +505,7 @@ export class Wild {
         const big = Math.round(this.big(b) * 4) / 4,
           sign = b.ways.sign ?? null,
           drums = b.ways.drums > 0.3;
-        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, grim: b.grim, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, +!!b.grim, sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
+        const camp = { id: 'wild' + b.id, kind: 'wild', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, sign, big, drums, style: b.style, grim: b.grim, gentle: b.gentle, shore: b.shore, many: b.men.length, sig: [b.style?.about ?? b.style, +!!b.grim + 2 * +!!b.gentle, sign, big, drums, dens(b.men.length, siteOf(b)).length, Math.round(b.x)].join('.') }; // prettier-ignore
         if (b.film) return [camp];
         const y = yardAt(this.plan(b, day), b, part(day));
         return [camp, { id: 'yard' + b.id, kind: 'yard', x: b.x, z: b.z, yaw: this.yaw(b), done: 1, ...y, sig: [y.kill, y.beam, y.wood, y.skins, y.racks.map(r => (r === undefined ? '-' : +(r > 0.34))).join(''), Math.round(b.x)].join('.') }]; // prettier-ignore
@@ -674,6 +675,7 @@ export class Wild {
     if (A && ways.skins > 0.3) l.push(`in the skins of ${A}`);
     if (ways.ink && ways.paint > 0.35) l.push(`painted with ${{ ash: 'ash', clay: 'clay', red: 'something red', blue: 'something blue' }[ways.ink]}`); // prettier-ignore
     if (b.style === 'reeds') l.unshift('in houses of tied reeds');
+    if (b.gentle) l.unshift('with flowers strung from pole to pole');
     const what = `People living ${b.wet ? 'at the edge of the water' : 'in the wood'}${l.length ? ', ' + l.join(' and ') : ''}.`;
     return name && !name.startsWith('the runaways') ? `${what} These must be ${name}.` : what;
   }

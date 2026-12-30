@@ -460,6 +460,14 @@ export function told(e, name, when) {
       return up(
         `${e.name} died of hunger in the snow, among ${by}, and was not buried. ${e.n} of them saw the thaw, and none of them says on what.`,
       );
+    case 'left food':
+      return up(
+        `${by} came out of the wood to ${to} with baskets, ${e.n} loads of nuts, roots and dried meat, set them down by the well and went again.`,
+      );
+    case 'made a gift':
+      return up(
+        `${by} have left ${to} something to keep: ${{ garlands: 'garlands on the well and over every door', 'a painted post': 'a post by the road, painted all the way up', 'a bench': 'a bench under the tree, carved with leaves', 'a bed of flowers': 'a bed of flowers where the dung heap was' }[e.what] ?? e.what}.`,
+      );
     case 'took the place':
       return up(
         `${by} walked into ${to} by day, ${e.n} of them, and stayed. They have put stakes round it, taller than the roofs.`,

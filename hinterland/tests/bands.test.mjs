@@ -339,3 +339,48 @@ test('a feast inside the stakes: men are sent to free the farm, the gate shuts b
   // nothing that is told says how it was done
   assert.ok(!/cut|saw|axe|blood on/i.test(told(gave, String) + told(home, String)));
 });
+
+test('a band with more than it can eat, and no fear of strangers, carries food to one place, is known for it and leaves something there', async () => {
+  const { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    { net } = await import('hinterland/js/roads.js'),
+    { told } = await import('hinterland/js/told.js'),
+    { called } = await import('base/bands.js'),
+    { clad } = await import('base/camps.js');
+  let done = null,
+    lands = 0;
+  for (let seed = 1; seed < 40 && !done; seed++) {
+    const t = new Trade(net(), new Ledger(), seed),
+      heard = [];
+    t.ledger.on(['left food', 'made a gift'], e => heard.push(e));
+    t.advance(3 * 96);
+    lands++;
+    const gift = heard.find(e => e.kind === 'made a gift');
+    if (gift) done = { t, heard, gift };
+  }
+  assert.ok(done, 'in forty lands over three years no band gave three times');
+  assert.ok(lands < 25, `it took ${lands} lands to find one`);
+  const { t, heard, gift } = done,
+    gave = heard.filter(e => e.kind === 'left food' && e.by === gift.by);
+  assert.ok(gave.length >= 3 && gave.every(e => e.to === gift.to), 'always to the same place');
+  assert.ok(t.s.nodes[gift.to].gift.by === gift.by && t.s.nodes[gift.to].gift.what === gift.what);
+  assert.notEqual(t.node[gift.to].kind, 'city');
+  const b = t.bands.of(gift.by);
+  if (b) assert.ok(b.ways.gives >= 3 && b.ways.guests > 0.4 && !b.ways.ate);
+  for (const e of [gave[0], gift]) {
+    const s = told(e, id => t.node[id]?.name ?? t.bands.of(id)?.name ?? String(id));
+    assert.ok(s.length > 30 && !/undefined/.test(s), s);
+  }
+  assert.match(called({ gives: 3 }, 6, 'Anywhere', () => 0.3), /Flower|Garland|Barefoot|Givers/); // prettier-ignore
+  assert.match(
+    called({ gives: 3, sign: 'wolf', skins: 0.8, call: 0.6 }, 6, 'Anywhere', () => 0.3),
+    /Wolf/,
+    'wolf people who give are still wolf people',
+  );
+  assert.match(
+    called({ gives: 5, ate: 1 }, 6, 'Anywhere', () => 0.3),
+    /Eaters|Winter|Hollow/,
+    'and that is never forgotten',
+  );
+  assert.ok(!clad('flowers', 'm1').gear, 'nothing in their hands');
+});

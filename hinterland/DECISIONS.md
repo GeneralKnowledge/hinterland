@@ -217,6 +217,14 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
   the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
   It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
+- **Every way a band could change made it stranger or worse** (30 December 2026, Reuben 04:14: "forest hippies ... almost the complete opposite of the barbarians";
+  and the peoples are archetypes that mix through beliefs and events, not strict groups). A band that has had more than it can eat for two weeks outside winter, and
+  welcomes strangers (`ways.guests`), may carry food to the nearest place and leave it (`#plenty` in `base/bands.js`; deed `left food`; `ways.gives`, `b.to`). It makes
+  them more welcoming and the next time comes sooner. With the third time they leave that place something to keep (`N.gift`: garlands, a painted post, a bench, a bed
+  of flowers; deed `made a gift`), are called for it (the Flower People, the Garland Folk, the Barefoot Ones, the Givers) unless they wear a beast's skin, hang strings
+  of flowers round their fire (`flowers` in `base/camps.js`) and dress in every dye at once (`clad('flowers')`). About a quarter of lands have such a band within three
+  years. Whoever has eaten the dead never gives. A band is still one thing made of where it lives, what happened to it and what it holds to: reed people can give, and
+  givers can have a terrible winter. Not there yet: the gift drawn in the village, what they say at their fire, what they ask of a stranger.
 - **Nobody ever came for a taken farm** (30 December 2026, Reuben 04:17: "unless they're having a blood festival ... trick people to come in to rescue them and then
   shut the gates behind them"; he likes the thought of an army sent home without arms, not the sight of it being done). From the third day a band that holds a farm may
   feast (`blood feast`; the ring then stays up). Whoever rules the farm sends 10 to 21 men from its seat (`went to free`, a patrol with `rescue`). When they arrive

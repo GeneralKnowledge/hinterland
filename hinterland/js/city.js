@@ -1135,7 +1135,6 @@ export class City extends Part {
     if (!this.folk.length) return; // nobody has come near yet: who lives where is asked of `beds`
     const { nth, shops } = this.lodging,
       at = new Map(this.doors.map(d => [d.i, d]));
-    // before anybody has a body here there is nobody to tell
     const of = new Map([...shops].map(([d, i]) => [i, at.get(d)]));
     for (const m of this.folk) {
       m.shop = of.get(m.i) ?? null;

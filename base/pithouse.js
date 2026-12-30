@@ -3,8 +3,10 @@
 // balcony all the way round, and above that another, where there are cushions, and from where the fight can be seen and the floor cannot be smelt.
 // front: as the houses of hall.js are: shell(b, { gable, k, cloth }), plan(). Built with a Mason, front to -z, y 0 at the street.
 // inside(b, { k, dyes }): the one great room, for rooms.js, whose way in is at z 0; gives back { floor(x, z), spots, lamps, ring: [x, y, z] its middle on the sand }.
+//   great: a night for which there are no ropes. People stand round the sand shoulder to shoulder and are the ring, and everywhere else there is no room left either.
 //   spots  { rail, floor: the rabble below; mid: the first balcony; high: the second, some with a seat; bar, serve, book: who takes the bets; second: one for each
 //            corner; gate: through the barrier, a point at a time; door; up: the stairs, each a way of points } each { x, y, z, yaw, seat? }
+//            and on a great night ring: the wall of people, and ring2: those who stand behind them and hold them
 // No two are alike: k decides what was mended, hung, spilt and nailed over, and on which side the bar is.
 import { STONE, DAUB, WOOD, IRON, OLD, STRAW, EARTH, windowOf } from './stuff.js';
 import { within } from './blocks.js';
@@ -143,7 +145,7 @@ const Z0 = 0.75, // where the great room begins, from the doorway
   STAIR = { from: -3.6, to: 0.9, r: 6.62 }; // along its wall, and how near the wall
 export const SIZE = { IN, P, LOW, RING, G, UP, ZC };
 const under = (x, z) => max(abs(x), abs(z - ZC)) < P - 0.02;
-export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
+export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
   const m = q(k, 80) < 0.5 ? -1 : 1, // on which side the stairs go up
     planks = { mat: WOOD, seed: q(k, 1) },
     side = (s, y = 0) => put(b, 0, y, ZC, (s * PI) / 2), // along the wall is x, away from the ring is +z
@@ -151,7 +153,7 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
       const a = (s * PI) / 2;
       return [t * cos(a) + r * sin(a), ZC - t * sin(a) + r * cos(a)];
     },
-    spots = { rail: [], floor: [], mid: [], high: [], bar: [], serve: [], book: [], second: [], gate: [], door: [], up: [] }, // prettier-ignore
+    spots = { ring: [], ring2: [], rail: [], floor: [], mid: [], high: [], bar: [], serve: [], book: [], second: [], gate: [], door: [], up: [] }, // prettier-ignore
     say = (l, s, t, r, y, o = {}) => {
       const [x, z] = from(s, t, r),
         i = 500 + round(abs(t) * 37) + round(r * 91) + s * 13;
@@ -177,7 +179,7 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
 
   // ---- the ring: four posts nobody would call upright, three ropes that have been mended
   const post = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z], i) => [x * RING + off(k, 10 + i, 0.04), z * RING + off(k, 14 + i, 0.04)]); // prettier-ignore
-  for (const [i, [x, z]] of post.entries()) {
+  for (const [i, [x, z]] of great ? [] : post.entries()) {
     b.block(x, LOW - 0.2, ZC + z, 0.17, 1.66, 0.17, {
       mat: WOOD,
       seed: q(k, 18 + i),
@@ -203,9 +205,9 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
   // what the seconds have down there
   for (const e of [-1, 1]) {
     const [x, z] = [e * (RING + 0.55), e * (RING + 0.5)];
-    F.bucket(put(b, x, LOW, ZC + z));
+    if (!great) F.bucket(put(b, x, LOW, ZC + z));
     F.stool(put(b, e * 1.95, LOW, ZC + e * 1.95, (e * PI) / 4), k + e);
-    b.block(x - e * 0.35, LOW, ZC + z + 0.05 * e, 0.34, 0.03, 0.26, { ...rag(5), yaw: 0.4 });
+    if (!great) b.block(x - e * 0.35, LOW, ZC + z + 0.05 * e, 0.34, 0.03, 0.26, { ...rag(5), yaw: 0.4 });
     spots.second.push({ x: e * (RING + 0.35), y: LOW, z: ZC + e * (RING - 0.15), yaw: atan2(e, e) });
   }
 
@@ -296,14 +298,26 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
         }
       // people at it
       const list = fine ? spots.high : spots.mid;
-      for (let t = -4.95; t < 5; t += fine ? 0.92 : 0.78) {
+      if (great)
+        for (const [r, by, L] of [
+          [5.77, 0.47, 5.0],
+          [6.24, 0.5, 5.4],
+          [6.74, 0.56, 5.9],
+          [7.2, 0.62, 6.4],
+        ])
+          // prettier-ignore
+          for (let t = -L; t < L; t += by) {
+            const i = 260 + round(t * 9) + s * 19 + n + round(r * 31);
+            say(list, s, t + off(k, i, 0.07), r + off(k, i + 1, r < 6 ? 0.02 : 0.08), y, { fine, back: r > 6, row: r });
+          }
+      for (let t = great ? 9 : -4.95; t < 5; t += fine ? 0.92 : 0.78) {
         const j = t + off(k, 260 + round(t * 9) + s * 19 + n, 0.12);
         if (fine && q(k, 270 + round(t * 9) + s * 19) < 0.55)
           say(list, s, j, 6.02, y, { seat: [F.SEAT, 0.14], fine });
         else say(list, s, j, 5.78 + 0.05 * q(k, 271 + round(t * 5) + s), y, { fine });
       }
       // and behind them, where one hears more than one sees
-      if (s !== flight) for (let t = -4.6; t < 4.8; t += 1.15) say(list, s, t + off(k, 280 + round(t * 9) + s, 0.2), 6.55, y, { back: true, fine }); // prettier-ignore
+      if (s !== flight && !great) for (let t = -4.6; t < 4.8; t += 1.15) say(list, s, t + off(k, 280 + round(t * 9) + s, 0.2), 6.55, y, { back: true, fine }); // prettier-ignore
       if (!fine && s !== flight) F.bench(put(o, 3.6 * (s === 2 ? -1 : 1), 0, IN - 0.4), 1.9, k + s);
     }
   }
@@ -405,7 +419,28 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
   for (const [s, t] of [[0, 2.4], [2, -2.2], [1, 3.4], [3, 3.2]]) F.candle(put(side(s, UP[2]), t, 0.97, G - 0.02), k + s); // prettier-ignore
 
   // ---- the rabble
-  for (let s = 0; s < 4; s++) {
+  if (great)
+    for (let s = 0; s < 4; s++)
+      for (const [n, r, by, L, y] of [
+        ['ring', 2.8, 0.45, 2.8, LOW],
+        ['ring2', 3.28, 0.47, 3.28, LOW],
+        ['rail', 4.17, 0.46, 4.15, 0],
+        ['floor', 4.62, 0.48, 4.6, 0],
+        ['floor', 5.08, 0.48, 5.05, 0],
+        ['floor', 5.56, 0.5, 5.5, 0],
+        ['floor', 6.05, 0.52, 6.0, 0],
+        ['floor', 6.55, 0.55, 6.5, 0],
+        ['floor', 7.05, 0.6, 7.0, 0],
+      ])
+        // from one corner to just before the next, so that nobody stands in it twice
+        for (let i = 0; i < round((2 * L) / by); i++) {
+          const j = 700 + i * 7 + s * 131 + round(r * 97),
+            t = -L + (i * 2 * L) / round((2 * L) / by) + off(k, j, r < 3 ? 0.04 : 0.08);
+          // the way in, and as much of the way to the bar as elbows can keep open
+          if (y === 0 && s === 2 && abs(t) < 0.6 && r > 5.8) continue;
+          say(spots[n], s, t, r + off(k, j + 1, r < 3 ? 0.03 : 0.07), y, { row: r });
+        }
+  for (let s = 0; s < (great ? 0 : 4); s++) {
     for (let t = -4.0; t < 4.1; t += 0.6)
       if (s || abs(t) > 0.95) say(spots.rail, s, t + off(k, 440 + round(t * 7) + s * 23, 0.09), 4.2 + 0.05 * q(k, 441 + round(t * 7) + s), 0, { leans: 1.05 }); // prettier-ignore
     for (const [r, by, L] of [
@@ -421,13 +456,14 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13] } = {}) {
   }
   spots.door.push([0, 0, 1.6], [0, 0, ZC - 5.4]);
   // nobody stands in somebody else, in a post, or in the table with the money: whoever has something to do there comes first
+  if (great) spots.second = [];
   const taken = [...spots.second],
     here = { x: 0, y: 0, z: 0, yaw: 0 };
-  for (const n of ['serve', 'book', 'bar', 'rail', 'floor', 'mid', 'high'])
+  for (const n of ['serve', 'book', 'bar', 'ring', 'ring2', 'rail', 'floor', 'mid', 'high'])
     spots[n] = spots[n].filter(
       p =>
         max(abs(p.x), abs(p.z - ZC)) < IN - 0.25 &&
-        taken.every(o => abs(o.y - p.y) > 1 || hypot(o.x - p.x, o.z - p.z) > 0.46) &&
+        taken.every(o => abs(o.y - p.y) > 1 || hypot(o.x - p.x, o.z - p.z) > (great ? 0.36 : 0.46)) &&
         !within(b.solids, here, p.x, p.y + (p.seat ? 1.1 : 0.7), p.z) &&
         // not on the foot of the stairs, nor in the hole above them
         spots.up.every(l =>

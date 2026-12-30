@@ -7,6 +7,8 @@
 //   house  { coin }; men: [{ id, won, lost, hurt: until day, why: 'glory' | 'coin' | 'debt' | 'pushed', since, owes, nick }]; regs: [{ id, eye, dice, owes, since }]
 //   night  { day, bouts: [{ k, at, a, b, seed, price: [on a, on b], bets: [[id, side, n]], throws: { who, round }, won, how, round, stood: who came for whom }], in: how many came }
 //   passes [{ id, coin, day }] who has one too many; sold: [day, name] when a sold fight came out; log: [...]
+//   great  the day of the next great night, once in a while: the ropes come down, the best two there are box for the title, and everybody comes who can stand.
+//          night.great is true on it, and its last bout has `title`. champ: { id, since, kept }: who holds it
 //   you    { known: 0..1, in: day, owes, since, bets: [{ day, k, side, n, price }], due, stands: { day, k, side } }
 import { hash } from './random.js';
 
@@ -16,7 +18,8 @@ export const OPEN = 0.54, // the doors, the first bout, how far apart they are, 
   SHUT = 0.955,
   BOUTS = 2,
   PASS = 3, // what a pass costs, from somebody who has one too many
-  ROUNDS = 14;
+  ROUNDS = 14,
+  GREAT = 11; // days from one great night to the next, at the least
 const { min, max, floor, round, exp, abs } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
   MEN = 7, // so many the house wants to have who can stand
@@ -58,6 +61,8 @@ export class Pit {
       passes: [],
       night: null,
       sold: null,
+      great: null,
+      champ: null,
       log: [],
       you: { known: 0, in: -1, owes: 0, since: null, bets: [], due: 0, stands: null },
     };
@@ -117,6 +122,9 @@ export class Pit {
     // rent, sand, somebody who looks the other way
     if (house.coin > 160) trade.purses.gives(this.node, house, -0.4 * (house.coin - 160));
     if (house.coin < 80) trade.purses.gives(this.node, house, 25); // somebody always puts something in
+    // it is said some days ahead, so that people can save up for it
+    if (!(s.great >= day)) s.great = day + (s.great ? GREAT : 3) + floor(5 * r());
+    if (s.champ && s.champ.id !== 'you' && !this.man(s.champ.id)) s.champ = null; // dead, gone, or tired of it
     this.#regular();
     this.#debts(day);
     for (let i = 0; i < 14 && s.men.filter(m => this.fit(m, day)).length < MEN; i++) this.#finds();
@@ -245,6 +253,27 @@ export class Pit {
       bouts.forEach((b, k) => ((b.k = k), (b.at = FIRST + k * SLOT)));
     }
     s.night = { day, bouts, came: false, in: 0 };
+    if (s.great === day) this.#title(day);
+  }
+  // The great night: whoever holds the title, or the best there is, against the best of the others; and before that two who want to be seen.
+  #title(day) {
+    const { s } = this,
+      worth = m => m.won - 0.6 * m.lost + 0.3 * m.had,
+      l = s.men.filter(m => this.fit(m, day)).sort((a, b) => worth(b) - worth(a)),
+      a = l.find(m => m.id === s.champ?.id) ?? l[0],
+      b = l.find(m => m !== a);
+    if (!b) return void (s.great = day + 2); // not tonight: everybody lies at home
+    const rest = l.filter(m => m !== a && m !== b),
+      bouts = rest.length > 1 ? [this.#bout(0, rest[0].id, rest[1].id)] : [];
+    bouts.push({ ...this.#bout(bouts.length, a.id, b.id), title: true });
+    s.night = { day, bouts, came: false, in: 0, great: true };
+  }
+  // For the menu and the tools: tonight is one, if nobody has come yet.
+  makes() {
+    const { s } = this,
+      day = floor(this.day);
+    if (!s.night?.great && s.night?.day === day && s.night.bouts.every(b => b.won === undefined && !b.begun)) ((s.great = day), this.#title(day)); // prettier-ignore
+    return !!s.night?.great;
   }
   #bout(k, a, b) {
     return { k, at: FIRST + k * SLOT, a, b, seed: floor(1e9 * this.r()), price: this.#price(a, b), bets: [] };
@@ -347,9 +376,9 @@ export class Pit {
         if (!b.throws && id !== 'you' && m?.owes > 0 && b.price[who] < 1.8 && r() < 0.35) b.throws = { who, round: 2 + floor(3 * r()) }; // prettier-ignore
       }
     // those whose names nobody asks pay at the door, drink, and lose a little
-    const who = s.regs.filter(q => r() < 0.75);
-    night.in = 40 + floor(60 * r()) + who.length;
-    trade.purses.gives(this.node, house, round(night.in / 3.5));
+    const who = s.regs.filter(q => night.great || r() < 0.75);
+    night.in = (night.great ? 520 + floor(180 * r()) : 40 + floor(60 * r())) + who.length;
+    trade.purses.gives(this.node, house, round(night.in / (night.great ? 6 : 3.5))); // many of them have never paid for anything
     for (const q of who) {
       const p = this.person(q.id);
       for (const b of night.bouts) {
@@ -361,7 +390,7 @@ export class Pit {
           side = v * b.price[0] >= (1 - v) * b.price[1] ? 0 : 1,
           sure = [v, 1 - v][side] * b.price[side] - 1;
         if (sure < -0.1) continue;
-        let n = min(12, floor(p.coin * (0.15 + 0.5 * q.dice * clamp(sure + 0.4))));
+        let n = min(b.title ? 30 : 12, floor(p.coin * (0.15 + 0.5 * q.dice * clamp(sure + 0.4))));
         if (n < 1) {
           // on the slate, as long as it is short
           if (q.owes > 9 || r() > q.dice) continue;
@@ -423,9 +452,9 @@ export class Pit {
       } else you.due += paid;
       return paid;
     };
-    const prize = 4 + min(6, floor((w?.won ?? 0) / 2));
+    const prize = (4 + min(6, floor((w?.won ?? 0) / 2))) * (b.title ? 3 : 1);
     b.prize = purse(W, w, prize);
-    if (away < 0) purse(L, l, 1);
+    if (away < 0) purse(L, l, b.title ? 5 : 1);
     else you.known = 0; // that is remembered at the door
     if (w) {
       w.won++;
@@ -466,7 +495,12 @@ export class Pit {
         you.due += get;
         o.got = get;
       }
-    this.tell([W], { did: 'won', good: 0.45, hurt: 0.2, living: 1 });
+    if (b.title) {
+      const kept = s.champ?.id === W;
+      s.champ = kept ? { ...s.champ, kept: s.champ.kept + 1 } : { id: W, since: day, kept: 0 };
+      this.note('pit champion', { who: this.name(W), of: this.name(L), what: kept ? 'kept' : 'new', w: 1 });
+    }
+    this.tell([W], { did: 'won', good: b.title ? 0.8 : 0.45, hurt: 0.2, living: 1 });
     this.tell([L], { did: 'was knocked down', hurt: 0.45, loss: 0.2 });
     this.note('pit fight', { who: this.name(W), of: this.name(L), what: e.how, n: e.round, ...(b.stood && { stood: true }), w: (w?.won ?? 0) > 5 ? 1 : 0 }); // prettier-ignore
     // whoever has no business in there does not always get up
@@ -584,12 +618,12 @@ export class Pit {
     purse.coin += get;
     return get;
   }
-  // They get into the ring themselves, in a place that is free, or one the house makes free for somebody it knows. Returns the bout.
+  // They get into the ring themselves, in a place that is free, or one the house makes free for somebody it knows; for the title once they have won three. Returns the bout.
   signs() {
     const { s } = this,
       day = floor(this.day);
     if (s.night?.day !== day || s.you.stands?.day === day) return null;
-    const o = this.short[0] ?? (s.you.known >= 0.5 && s.night.bouts.filter(b => b.won === undefined && !b.begun && b !== this.watched).map(b => ({ b, side: 'b' }))[0]); // prettier-ignore
+    const o = this.short[0] ?? (s.you.known >= 0.5 && s.night.bouts.filter(b => b.won === undefined && !b.begun && b !== this.watched).sort((x, y) => ((s.you.won ?? 0) > 2 ? 1 : -1) * (!!y.title - !!x.title)).map(b => ({ b, side: 'b' }))[0]); // prettier-ignore
     if (!o) return null;
     this.stands(o.b, o.side, 'you');
     return o.b;

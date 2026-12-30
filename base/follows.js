@@ -105,6 +105,8 @@ const TABLE = {
     if (S) S.uproar = clamp(S.uproar + 0.01);
     T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'saw somebody die', loss: 0.2, danger: 0.3, wrong: 0.3, place: n.name }); // prettier-ignore
   },
+  // the great night was the talk of the streets for a week
+  'pit champion': (T, e, n) => T.lives.happened({ who: T.some(n.id, 4), thing: 'the pit', did: 'cheered', good: 0.3, place: n.name }), // prettier-ignore
   'pit sold': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.15, wrong: 0.4, place: n.name }), // prettier-ignore
   // hunters without anything to hunt, woodcutters without a wood
   'no game': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the empty wood', did: 'lost', loss: 0.3, place: n.name }), // prettier-ignore

@@ -152,8 +152,8 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
     vec3 T=cross(N.xyz,I.xyz);float s=dot(d,N.xyz)+.006*j+.003*j2,l=dot(d,T),w=N.w,e;
     if(kind<1.5){float x=1.-(l*l)/(A.w*A.w);e=x>0.?abs(s)/(w*sqrt(x)+1e-4):9.;}else e=length(d-I.xyz*deep)/w;
     // what runs out of it
-    vec3 S=normalize(cross(vec3(0.,1.,0.),I.xyz)+1e-5);float x=dot(d,S),wide=(kind<1.5?A.w*abs(dot(T,S)):0.)+w,below=-d.y-(kind<1.5&&abs(dot(T,S))>.2?-x*T.y/dot(T,S):0.),st=texture2D(tN,vec2(x*17.+sd*5.,p.y*.8)).x;
-    if(below>-.01&&abs(x)<wide+.012)B=max(B,smoothstep(.0,.05,ran*(.65*st+.12+3.*w)*1.5-below)*smoothstep(.40,.47,st+.25*(1.-abs(x)/(wide+.012))));
+    vec3 S=normalize(cross(vec3(0.,1.,0.),I.xyz)+1e-5);float x=dot(d,S),wide=(kind<1.5?A.w*abs(dot(T,S)):0.)+w,below=-d.y-(kind<1.5&&abs(dot(T,S))>.2?-x*T.y/dot(T,S):0.),fist=step(A.w,.036),st=texture2D(tN,vec2(x*mix(17.,47.,fist)+sd*5.,p.y*.8)).x; // fist: burst, not cut; that only runs in threads
+    if(below>-.01&&abs(x)<wide+.012)B=max(B,smoothstep(.0,.05,ran*(.65*st+.12+3.*w)*1.5-below)*smoothstep(.40,.47,st+.25*(1.-abs(x)/(wide+.012))-.17*fist));
     B=max(B,1.-smoothstep(1.3,2.6+2.*st,e-j));
     float o=1.-smoothstep(.93,1.05,e);if(o>0.){ // it gapes: the skin, the pale fat under it, the meat, and dark further in
       vec3 m=mix(vec3(.035,.001,.001),vec3(.24,.016,.012),smoothstep(.10,.62,e+.5*j));m=mix(m,vec3(.24,.115,.055),smoothstep(.70,.76,e+.6*j2)*(1.-smoothstep(.84,.9,e+.4*j2))*step(.008,w));m=mix(m,vec3(.21,.05,.035),smoothstep(.9,.95,e));

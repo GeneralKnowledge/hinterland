@@ -49,9 +49,10 @@ export function dials(id, fought = 0) {
     who: n,
   };
 }
-// How likely the first is to win, 0 to 1. From 2,009 bouts of boxing.js between people of every kind; it is right about 87 times in 100 where it is sure of itself.
-const SCALES = { skill: 4.8, strong: 5.7, tough: 7.9, quick: 3.3, heart: 2.1 };
-export const chance = (a, b) => 1 / (1 + exp(-Object.keys(SCALES).reduce((s, k) => s + SCALES[k] * (a[k] - b[k]), 0))); // prettier-ignore
+// How likely the first is to win, 0 to 1. From 938 bouts of boxing.js between people of every kind; it is right about 94 times in 100 where it is sure of itself.
+const SCALES = { skill: 10, strong: 7, tough: 11, quick: 1.6, heart: 2.4 },
+  WAYS = { kicker: 0.4, elbows: 0.4, brawler: -0.2 };
+export const chance = (a, b) => 1 / (1 + exp(-Object.keys(SCALES).reduce((s, k) => s + SCALES[k] * (a[k] - b[k]), (WAYS[a.style] ?? 0) - (WAYS[b.style] ?? 0)))); // prettier-ignore
 
 export class Pit {
   constructor(works) {
@@ -452,7 +453,7 @@ export class Pit {
     const u = i => hash(b.seed % 65521, i, 2334),
       won = b.throws ? 1 - b.throws.who : u(1) < this.#real(b) ? 0 : 1,
       even = 1 - 2 * abs(this.#real(b) - 0.5);
-    return { won, how: u(2) < 0.05 ? 'given up' : 'knocked out', round: b.throws?.round ?? 2 + floor((3 + 5 * even) * u(3)) }; // prettier-ignore
+    return { won, how: u(2) < 0.15 ? 'given up' : 'knocked out', round: b.throws?.round ?? 1 + floor((2.5 + 4 * even) * u(3)) }; // prettier-ignore
   }
   // It is over. seen: { won, how, round } when somebody was there.
   settle(b, seen) {

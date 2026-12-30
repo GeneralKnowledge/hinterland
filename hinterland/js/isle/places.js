@@ -44,13 +44,16 @@ function gentle(x, z, far, r, good, least = 0) {
 const forest = (x, z) => kind(x, z)[3] > 0.97 && inland(x, z) > 300,
   dry = (x, z) => kind(x, z)[1] > 0.97 && inland(x, z) > 300,
   towns = isle.of.towns.filter(t => !t[4]).map(([id, at, name, n]) => ({ id, name, n, at: spot(at) })), // the largest first
-  city = (good, r) => {
-    for (const t of towns) {
+  city = (good, r, among) => {
+    const l = among ? towns.filter(among).sort((a, b) => hypot(...a.at) - hypot(...b.at)) : towns;
+    for (const t of l) {
       const p = good(...t.at) && (gentle(...t.at, 700, r, good) ?? gentle(...t.at, 1800, r, good));
-      if (p) return { ...p, y: null, grew: t.name };
+      if (p) return { ...p, y: null, grew: t.name, n: t.n };
     }
   };
-export const cities = { hartholm: city(forest, 380), meridian: city(dry, 400) };
+// Hartholm is one of the largest in the forest: of those nearly as large as the largest, the one nearest to the old valley, or it could lie anywhere.
+const first = city(forest, 380)?.n ?? 0;
+export const cities = { hartholm: city(forest, 380, t => t.n >= 0.85 * first), meridian: city(dry, 400) };
 // The nearest whole square of a sort of country to a city, which does not stand in the middle of it.
 function square(c, size, good) {
   let best = null,
@@ -106,6 +109,11 @@ export const haven = (() => {
         i = floor(m / SHIRE + 0.5),
         off = Math.abs(m + 30 - i * SHIRE);
       if (row < 330 || row > 2150 || off > 420) continue;
+      // and the square behind it has to be one people live in (weald/js/shire.js)
+      const I = i * SHIRE,
+        J = floor(z / SHIRE) * SHIRE,
+        q = [600, SHIRE / 2, SHIRE - 600];
+      if (!q.every(a => q.every(b => kind(I + a, J + b)[3] > 0.97 && inland(I + a, J + b) > 200))) continue;
       const v = l.reduce((s, x) => s + Math.abs(x - m), 0) + hypot(m - t.at[0], z - t.at[1]) * 0.3 + off;
       if (v < e)
         ((e = v), (best = { x: i * SHIRE - 30 + 5150, z: Math.round(z) - 2890, grew: t.name, coast: m }));

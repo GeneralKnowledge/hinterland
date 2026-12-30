@@ -1,4 +1,5 @@
-// Puts one game and the base side by side in a folder that can be served or shared: node base/tools/pack.mjs game out-folder
+// Puts one game and the base side by side in a folder that can be served or shared: node base/tools/pack.mjs game out-folder [page.html]
+// page.html: another page of the same game than index.html, which is then the one that opens; what only it needs is named in its <meta name="needs">.
 // Prints the files as the publishing tool wants them.
 import fs from 'fs';
 import path from 'path';
@@ -33,7 +34,7 @@ const others = game => [
   ]),
 ];
 // The files of the base, and of any other folder, that a game loads, found by following its page and its imports; the licence goes with three.js.
-function reach(game) {
+function reach(game, page) {
   const seen = new Set(),
     base = path.join(root, 'base'),
     names = others(game),
@@ -49,17 +50,31 @@ function reach(game) {
         else if (!/^[a-z]+:|^#|^\//i.test(n)) go(path.resolve(path.dirname(f), n));
       }
     };
-  go(path.join(root, game, 'index.html'));
+  go(path.join(root, game, page));
   seen.add(path.join(base, 'vendor/THREE-LICENSE.txt'));
   return seen;
 }
-export function pack(game, out) {
-  const used = reach(game),
+export function pack(game, out, page = 'index.html') {
+  const pages = fs.readdirSync(path.join(root, game)).filter(f => f.endsWith('.html')),
+    needs = pages
+      .filter(f => f !== page)
+      .flatMap(
+        f =>
+          fs
+            .readFileSync(path.join(root, game, f), 'utf8')
+            .match(/<meta name="needs" content="([^"]+)"/)?.[1]
+            .split(' ') ?? [],
+      ),
+    apart = new Set(
+      [...pages.filter(f => f !== page && f !== 'index.html'), ...needs].map(f => path.join(root, game, f)),
+    ),
+    used = reach(game, page),
     copy = (from, to) => {
       for (const e of fs.readdirSync(from, { withFileTypes: true })) {
         const a = path.join(from, e.name);
         if (
           /^\./.test(e.name) ||
+          apart.has(a) ||
           LEAVE.includes(e.name) ||
           e.name.endsWith('.md') ||
           // of a game's film/ only what it shows itself, not what trailers are shot with
@@ -92,6 +107,7 @@ export function pack(game, out) {
       .map(f => `==== ${f}\n\n${fs.readFileSync(path.join(from, f), 'utf8').trim()}\n`)
       .join('\n'),
   );
+  if (page !== 'index.html') fs.renameSync(path.join(out, page), path.join(out, 'index.html'));
   const i = path.join(out, 'index.html'),
     s = fs
       .readFileSync(i, 'utf8')
@@ -112,12 +128,12 @@ export function pack(game, out) {
     .map(f => ({ as: path.relative(out, f), path: path.resolve(f) }));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  const [, , game, out] = process.argv;
+  const [, , game, out, page] = process.argv;
   if (!game || !out || fs.existsSync(out)) {
     console.error('Give a game and a folder that does not exist yet');
     process.exit(1);
   }
-  const l = pack(game, out);
+  const l = pack(game, out, page);
   if (l.length > MOST) console.error(`${l.length} files, and only ${MOST} can be published`);
   console.log(JSON.stringify(l));
 }

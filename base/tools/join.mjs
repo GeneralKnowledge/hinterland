@@ -6,11 +6,14 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 const ESBUILD = 'esbuild@0.25.12';
 
-// out: the packed folder, whose page starts js/main.js. names: the folders its import map names. Gives false, with nothing changed, if it could not be done.
+// out: the packed folder, whose page starts js/main.js, or whichever script of js/ it names. names: the folders its import map names. Gives false, with nothing changed, if it could not be done.
 export function join(out, names) {
   out = path.resolve(out);
-  const main = path.join(out, 'js/main.js'),
-    page = path.join(out, 'index.html');
+  const page = path.join(out, 'index.html'),
+    first =
+      fs.readFileSync(page, 'utf8').match(/<script type="module" src="(js\/[^"]+)"/)?.[1] ?? 'js/main.js',
+    name = path.basename(first),
+    main = path.join(out, first);
   if (!fs.existsSync(main)) return false;
   const from = fs.mkdtempSync(path.join(path.dirname(out), '.join-')),
     meta = path.join(from, 'meta.json'),
@@ -37,7 +40,7 @@ export function join(out, names) {
     execFileSync(
       'npx',
       [
-        '--yes', ESBUILD, path.join(src, 'js/main.js'), '--bundle', '--splitting', '--format=esm', '--charset=utf8', '--log-level=warning', '--log-override:duplicate-case=error', '--log-override:duplicate-object-key=error', '--log-override:duplicate-class-member=error',
+        '--yes', ESBUILD, path.join(src, first), '--bundle', '--splitting', '--format=esm', '--charset=utf8', '--log-level=warning', '--log-override:duplicate-case=error', '--log-override:duplicate-object-key=error', '--log-override:duplicate-class-member=error',
         ...names.map(n => `--alias:${n}=${path.join(src, n)}`),
         `--outdir=${made}`, '--entry-names=[name]', '--chunk-names=part-[name]-[hash]', `--metafile=${meta}`,
       ],
@@ -64,13 +67,14 @@ export function join(out, names) {
             go(i.path);
           }
       };
-    go(Object.keys(parts).find(k => path.basename(k) === 'main.js'));
+    go(Object.keys(parts).find(k => path.basename(k) === name));
     const links = [...need].map(k => `<link rel="modulepreload" href="js/${path.basename(k)}">\n`).join('');
     fs.writeFileSync(
       page,
       fs
         .readFileSync(page, 'utf8')
         .replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '')
+        .replace(`src="${first}"`, `src="js/${name}"`)
         .replace('</head>', () => links + '</head>'),
     );
     return true;

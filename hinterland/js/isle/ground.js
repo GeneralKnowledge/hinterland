@@ -9,10 +9,10 @@ const { min, max, abs, hypot, sqrt, floor, exp } = Math,
   STRIP = 8, // pieces to a square's length of river
   C = 100,
   SEA = -56;
-// Where the island lies on the game's map: the old valley opens to the south just where a wide wet plain begins, and the coast by Saltwick runs along the
+// Where the island lies on the game's map: the old valley opens to the south just above the inland sea, and the coast by Saltwick runs along the
 // edge of a square of the forest (weald/js/shire.js), or there would be no village in it.
-export const DX = 6280,
-  DZ = -6900;
+export const DX = 8840,
+  DZ = -2100;
 const {
     n,
     h: H,

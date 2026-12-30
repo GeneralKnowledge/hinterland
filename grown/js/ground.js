@@ -65,6 +65,21 @@ const LIES = {
 };
 export const lies = Object.keys(LIES);
 
+// A sea within the land, for whoever asks for one: gulf is a line of [x, y, half its width] from its far end out through its mouth, the map being 2 wide.
+// How much ground there may be at a place: less than 0 in the water, and gently more away from it.
+function gulf(line, x, y, s) {
+  const X = x + 0.05 * noise(x * 4.6, y * 4.6, s + 31) + 0.022 * noise(x * 13, y * 13, s + 32),
+    Y = y + 0.05 * noise(x * 4.6 + 5, y * 4.6, s + 33) + 0.022 * noise(x * 13, y * 13 + 5, s + 34);
+  let e = 1e9;
+  for (let k = 1; k < line.length; k++) {
+    const [a, b, r] = line[k - 1],
+      [c, d, q] = line[k],
+      t = clamp(((X - a) * (c - a) + (Y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2), 0, 1);
+    e = min(e, hypot(X - a - (c - a) * t, Y - b - (d - b) * t) - lerp(r, q, t));
+  }
+  return e < 0 ? max(-0.6, 9 * e) : 5 * e;
+}
+
 export class Ground extends Land {
   constructor(seed = 1, dials = {}, { n = 250, size = 100 } = {}) {
     super(seed, { n, size });
@@ -162,7 +177,10 @@ export class Ground extends Land {
     const level =
       Float32Array.from(raw).sort()[Math.floor(n * n * clamp(dials.sea, 0, 0.95))] - (dials.sea ? 0 : 0.1);
     for (let i = 0; i < n * n; i++) {
-      const in_ = raw[i] - level,
+      const in_ = min(
+          raw[i] - level,
+          dials.gulf ? gulf(dials.gulf, ((i % n) / n) * 2 - 1, (((i / n) | 0) / n) * 2 - 1, s) : 9,
+        ),
         x = ((i % n) * this.size) / 100,
         y = (((i / n) | 0) * this.size) / 100,
         b =

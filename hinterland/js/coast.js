@@ -135,6 +135,17 @@ export function carve(x, z, N) {
     home = bump(dz, 125, 260) * smooth(-330, -200, c),
     head = exp(-(((abs(dz) - 345) / 95) ** 2)) * smooth(330, 60, c);
   N += 24 * head;
+  if (G) {
+    // On some stretches the land rises towards the sea and breaks off there, and not only where a mountain comes down to it; where a river comes out it does not.
+    const hard =
+      smooth(0.02, 0.24, noise(x / 2300, z / 2300, 2933)) * smooth(500, 900, hypot(x - HAVEN.x, dz));
+    if (hard > 0)
+      N +=
+        hard *
+        (river ? smooth(15, 90, river.d) : 1) *
+        (36 + 9 * noise(x / 370, z / 370, 2934)) *
+        smooth(430, 110, c);
+  }
   N = lerp(MEAN + 3.2 + noise(x / 90, z / 90, 2925), N, smooth(-1, 7, N - MEAN));
   const u = N - MEAN,
     k = (at.cliff = smooth(30, 47, u + 9 * noise(z / 330, 9 + (A * x) / 330, 2905) + 14 * head) * (1 - home));

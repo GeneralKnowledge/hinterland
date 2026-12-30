@@ -6,7 +6,7 @@ import { bed, brook, mere, meresNear, fen, fensNear, tide } from './shire.js';
 
 const TILE = 160,
   STEP = 8,
-  REACH = 300;
+  REACH = where.ground ? 900 : 300; // a river out in the open is seen from further off than a brook among trees
 export class Brooks {
   constructor(stage) {
     this.stage = stage;
@@ -220,9 +220,11 @@ export class Brooks {
       this.queue.sort((a, b) => b[0] - a[0]);
       this.loud = this.loud.filter(q => Math.hypot(q[0] - eye.x, q[1] - eye.z) < REACH * 1.6);
     }
-    for (let k = all ? 1e9 : 1; k > 0 && this.queue.length; k--) {
-      const [, i, j] = this.queue.pop();
-      this.tiles.set(i + ',' + j, { i, j, on: this.#lay(i, j) });
+    for (let k = all ? 1e9 : 1; k > 0 && this.queue.length;) {
+      const [, i, j] = this.queue.pop(),
+        on = this.#lay(i, j);
+      this.tiles.set(i + ',' + j, { i, j, on });
+      if (on.length || !where.ground) k--; // where there is no river it costs nothing
     }
   }
   // Where water can be heard from, for nature.js: the nearest of the brook, wherever it tumbles, and the shore of a mere (`shore`).

@@ -1,4 +1,5 @@
 // The country: every land, which of them are awake, and all their people as one crowd.
+import { isle } from '../isle/kept.js';
 import { smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { Quality } from 'base/quality.js';
@@ -127,9 +128,12 @@ export function country(g) {
         return Math.abs(eye.x) < 2600 + r && eye.z > -4200 - r && eye.z < LAKE.z + 1500 + r;
       },
     ],
+    // the forest draws the rivers too, and on the island those run through the desert as well
     [
       woods,
-      () => lift() < LOW && (reach(eye.x, eye.z)[WEALD] > 0 || shiresNear(eye.x, eye.z, 1100).length > 0),
+      () =>
+        lift() < LOW &&
+        (isle.of || reach(eye.x, eye.z)[WEALD] > 0 || shiresNear(eye.x, eye.z, 1100).length > 0),
     ],
     ...cities.map((c, i) => [
       c,

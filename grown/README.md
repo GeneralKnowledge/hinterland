@@ -34,6 +34,11 @@ It joins what was there already and adds the weather between the two:
   no longer dryland (UNEP); run-off after Turc and Pike.
 - **Set by eye**: `PUSH`, `CUT`, `START`, `DRYING` at the foot of `ground.js`, how deep ice digs, and where within those limits trees thin out.
 
+## Hinterland's island
+
+`HINTERLAND` in `js/presets.js`, 60 km (decided by Reuben, 30 December 2026): forest, mountains and desert as in "Like today", with the sea all round (`lie: 'isle'`;
+the other setups are cut off at the edge of the map). About 2,100 km² of land. `node grown/tools/choose.mjs 1 15 folder` tells how good a home each seed makes and paints it.
+
 ## Lakes
 
 A hollow fills to its lowest edge and spills (that was always so, in weir/land/carve.js). But the river that spills cuts the edge down, and mud fills the

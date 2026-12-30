@@ -20,11 +20,31 @@ const YEAR = 31557600,
 // lively: how much the ground still sinks and swells, which is what makes most large lakes.
 export const DIALS = { rain: 0.54, warm: 18, wind: 270, high: 1, sea: 0.12, lively: 0.5, lie: 'today' };
 // How wide a land can be, in km: how many squares, and how large each is.
-export const SIZES = { 25: { n: 250, size: 100 }, 60: { n: 600, size: 100 }, 150: { n: 1000, size: 150 }, 300: { n: 1000, size: 300 } };
+export const SIZES = {
+  25: { n: 250, size: 100 },
+  60: { n: 600, size: 100 },
+  150: { n: 1000, size: 150 },
+  300: { n: 1000, size: 300 },
+};
 // Each line: from, to (-1 to 1 across the map, v to the south), how high at either end, how wide. slope: which way the whole land leans to the sea.
 const LIES = {
   // two ranges with a valley between them that opens to the south, and the eastern one goes on, lower
   today: () => ({ slope: [0.05, 1], lines: [[-0.2, -0.85, -0.17, 0.02, 1, 0.8, 0.11], [0.17, -1, 0.14, 0.12, 1, 1, 0.115], [0.14, 0.12, 0.06, 0.95, 1, 0.7, 0.095]] }), // prettier-ignore
+  // the same between two seas, for Hinterland: water all round, and the seed says how the ranges bend and how high they are
+  isle: s => {
+    const r = (k, w) => w * (hash(s, k, 60) - 0.5);
+    const [a, b, c, d] = [r(1, 0.3), r(2, 0.34), r(3, 0.3), r(4, 0.4)],
+      gap = 0.28 + 0.12 * hash(s, 5, 60);
+    return {
+      slope: [0.02, 0.3],
+      round: true,
+      lines: [
+        [a - gap / 2, -0.8, b - gap / 2, 0.02, 0.8 + r(6, 0.4), 0.8 + r(7, 0.4), 0.11],
+        [a + gap / 2, -0.9, b + gap / 2, 0.1, 0.9 + r(8, 0.3), 0.9 + r(9, 0.3), 0.115],
+        [b + gap / 2, 0.1, b + d, 0.85, 0.9, 0.55 + r(10, 0.5), 0.095],
+      ].map(l => l.map((v, i) => (i === 0 || i === 2 ? v + 0.4 * c : v))),
+    };
+  },
   across: s => ({ slope: [0.3 * (hash(s, 1, 9) - 0.5), 1], lines: [[-1, -0.25, 1, 0.05, 0.9, 1, 0.13]] }),
   coast: () => ({ slope: [-1, 0.15], lines: [[-0.45, -1, -0.5, 1, 0.9, 0.9, 0.11]] }),
   ring: () => ({ slope: null, lines: [[-0.45, -0.4, 0.4, -0.45, 1, 0.8, 0.1], [0.4, -0.45, 0.45, 0.4, 0.8, 0.9, 0.1], [-0.45, -0.4, -0.42, 0.42, 1, 0.6, 0.1]] }), // prettier-ignore
@@ -69,7 +89,7 @@ export class Ground extends Land {
   #shape() {
     const { n, h, up, hard, seed, dials } = this,
       s = seed * 7,
-      { slope, lines } = LIES[dials.lie](seed),
+      { slope, lines, round } = LIES[dials.lie](seed),
       w = (n * this.size) / 25000, // how many times as wide as the first of these lands
       raw = new Float32Array(n * n);
     // a wider land has room for more, smaller ranges between the great ones
@@ -78,7 +98,15 @@ export class Ground extends Land {
         x = 1.7 * (hash(s, k, 41) - 0.5),
         z = 1.7 * (hash(s, k, 42) - 0.5),
         l = 0.08 + 0.2 * hash(s, k, 43);
-      lines.push([x - l * cos(q), z - l * sin(q), x + l * cos(q), z + l * sin(q), 0.2 + 0.4 * hash(s, k, 44), 0.2 + 0.5 * hash(s, k, 45), 0.03 + 0.04 * hash(s, k, 46)]);
+      lines.push([
+        x - l * cos(q),
+        z - l * sin(q),
+        x + l * cos(q),
+        z + l * sin(q),
+        0.2 + 0.4 * hash(s, k, 44),
+        0.2 + 0.5 * hash(s, k, 45),
+        0.03 + 0.04 * hash(s, k, 46),
+      ]);
     }
     const fine = 0.12 * min(1, (w - 1) / 3), // and more bays and hills
       more = 3 * sqrt(w);
@@ -102,19 +130,57 @@ export class Ground extends Land {
         }
         const lean = slope ? -(x * slope[0] + y * slope[1]) : 0.75 - 1.5 * hypot(x, y);
         push *= 0.86 + 0.4 * b + 0.3 * c; // and no range is of one height
-        raw[i] = lean + 0.34 * a + 0.17 * b + 0.05 * c + 0.9 * push + (fine ? fine * (noise(X * more, Y * more + 8, s + 14) + 0.5 * noise(X * more * 2.3 + 4, Y * more * 2.3, s + 15) + 0.3 * noise(x * more * 6, y * more * 6 + 2, s + 11)) : 0);
+        raw[i] =
+          lean +
+          0.34 * a +
+          0.17 * b +
+          0.05 * c +
+          0.9 * push +
+          (fine
+            ? fine *
+              (noise(X * more, Y * more + 8, s + 14) +
+                0.5 * noise(X * more * 2.3 + 4, Y * more * 2.3, s + 15) +
+                0.3 * noise(x * more * 6, y * more * 6 + 2, s + 11))
+            : 0);
+        // An island: the edge of the map is under water, further in on some sides than on others.
+        if (round) {
+          const q = 3.14 * hash(s, 71, 60), // longer one way than the other
+            u = x * cos(q) + y * sin(q),
+            v = (y * cos(q) - x * sin(q)) * (1 + 0.22 * hash(s, 72, 60)),
+            e =
+              hypot(u, v) +
+              0.3 * noise(x * 1.7 + 5, y * 1.7, s + 18) +
+              0.16 * noise(x * 4.1, y * 4.1 + 3, s + 20) +
+              0.05 * noise(x * 12, y * 12, s + 21);
+          raw[i] -= 4.2 * smooth(0.5, 1.3, e) + 4 * smooth(0.9, 0.98, max(abs(x), abs(y)));
+          push *= smooth(1.1, 0.8, e);
+        }
         up[i] = max(0, push);
         // beds of harder and softer rock, tilted
         hard[i] = 6e-6 * (1 + 0.45 * sin((x * 9 + y * 5 + 1.6 * b) * 2.2) + 0.35 * (hash(j, k, s + 5) - 0.5));
       }
-    const level = Float32Array.from(raw).sort()[Math.floor(n * n * clamp(dials.sea, 0, 0.95))] - (dials.sea ? 0 : 0.1);
+    const level =
+      Float32Array.from(raw).sort()[Math.floor(n * n * clamp(dials.sea, 0, 0.95))] - (dials.sea ? 0 : 0.1);
     for (let i = 0; i < n * n; i++) {
       const in_ = raw[i] - level,
         x = ((i % n) * this.size) / 100,
         y = (((i / n) | 0) * this.size) / 100,
-        b = noise((0.8 * x + 0.6 * y) / 27, (0.8 * y - 0.6 * x) / 27, s + 2) + 0.5 * noise(x / 9, y / 9, s + 10);
-      h[i] = in_ > 0 ? 4 + 55 * smooth(0, 1.6, in_) + 500 * dials.high * up[i] * (0.8 + 0.5 * noise(x / 6, y / 6, s + 9)) + 9 * hash(x, y, s) : max(-120, in_ * 190 - 5);
-      up[i] = in_ > 0 ? 1e-3 * ((0.014 + 0.02 * smooth(0, 0.8, in_) * (1 + b)) * (0.25 + 0.75 * min(1, dials.high)) + PUSH * dials.high * up[i]) : 0;
+        b =
+          noise((0.8 * x + 0.6 * y) / 27, (0.8 * y - 0.6 * x) / 27, s + 2) +
+          0.5 * noise(x / 9, y / 9, s + 10);
+      h[i] =
+        in_ > 0
+          ? 4 +
+            55 * smooth(0, 1.6, in_) +
+            500 * dials.high * up[i] * (0.8 + 0.5 * noise(x / 6, y / 6, s + 9)) +
+            9 * hash(x, y, s)
+          : max(-120, in_ * 190 - 5);
+      up[i] =
+        in_ > 0
+          ? 1e-3 *
+            ((0.014 + 0.02 * smooth(0, 0.8, in_) * (1 + b)) * (0.25 + 0.75 * min(1, dials.high)) +
+              PUSH * dials.high * up[i])
+          : 0;
     }
     this.start = h.slice();
     for (let i = 0; i < n * n; i++) this.main[i] = h[i] <= 0 ? 1 : 0;
@@ -127,7 +193,15 @@ export class Ground extends Land {
       cracks = Array.from({ length: Math.round(dials.lively * 2 * min(9, w ** 0.75)) }, (_, k) => {
         const q = 6.283 * hash(s, k, 50),
           l = (0.1 + 0.16 * hash(s, k, 51)) / w ** 0.25;
-        return [1.5 * (hash(s, k, 52) - 0.5), 1.5 * (hash(s, k, 53) - 0.5), cos(q), sin(q), l, l * (0.16 + 0.14 * hash(s, k, 54)), 0.35 + 0.65 * hash(s, k, 55)];
+        return [
+          1.5 * (hash(s, k, 52) - 0.5),
+          1.5 * (hash(s, k, 53) - 0.5),
+          cos(q),
+          sin(q),
+          l,
+          l * (0.16 + 0.14 * hash(s, k, 54)),
+          0.35 + 0.65 * hash(s, k, 55),
+        ];
       }),
       f = 1.7 * w ** 0.4;
     for (let j = 0, i = 0; j < n; j++)
@@ -135,13 +209,16 @@ export class Ground extends Land {
         if (main[i]) continue;
         const x = (k / n) * 2 - 1,
           y = (j / n) * 2 - 1,
-          bend = 0.4 * noise(x * 5 * sqrt(w), y * 5 * sqrt(w), s + 17) + 0.25 * noise(x * 13 * sqrt(w), y * 13 * sqrt(w), s + 19);
+          bend =
+            0.4 * noise(x * 5 * sqrt(w), y * 5 * sqrt(w), s + 17) +
+            0.25 * noise(x * 13 * sqrt(w), y * 13 * sqrt(w), s + 19);
         let v = SWELL * noise(x * f * 0.8 + y * f * 0.6 + 3, y * f * 0.8 - x * f * 0.6, s + 16);
         for (const [cx, cy, a, b, l, wide, much] of cracks) {
           const u = ((x - cx) * a + (y - cy) * b) / l,
             c = (((y - cy) * a - (x - cx) * b) / wide + bend) / sqrt(max(0.15, 1 - 0.7 * u * u)), // narrow towards its ends
             end = smooth(1.2, 0.4, abs(u + 0.6 * bend));
-          if (end) v += much * end * SINK * (0.35 * exp(-(((abs(c) - 1.7) / 0.6) ** 2)) - exp(-((c / 0.9) ** 4)));
+          if (end)
+            v += much * end * SINK * (0.35 * exp(-(((abs(c) - 1.7) / 0.6) ** 2)) - exp(-((c / 0.9) ** 4)));
         }
         late[i] = 1e-3 * v * min(1, dials.lively * 2);
       }
@@ -178,7 +255,13 @@ export class Ground extends Land {
       // clouds are large: on a wide land four squares by four are one to them
       c = n > 400 ? 4 : 1,
       m = n / c,
-      air = { n: m, size: size * c, h: new Float32Array(m * m), wet: new Float32Array(m * m), mm: new Float32Array(m * m) };
+      air = {
+        n: m,
+        size: size * c,
+        h: new Float32Array(m * m),
+        wet: new Float32Array(m * m),
+        mm: new Float32Array(m * m),
+      };
     for (let i = 0; i < N; i++) {
       const k = (((i / n) | 0) / c | 0) * m + (((i % n) / c) | 0); // prettier-ignore
       air.h[k] += max(sea, h[i]) / (c * c);
@@ -197,7 +280,8 @@ export class Ground extends Land {
           u = x % 1,
           v = y % 1,
           k = (y | 0) * m + (x | 0);
-        mm[i] = (fall[k] * (1 - u) + fall[k + 1] * u) * (1 - v) + (fall[k + m] * (1 - u) + fall[k + m + 1] * u) * v;
+        mm[i] =
+          (fall[k] * (1 - u) + fall[k + 1] * u) * (1 - v) + (fall[k + m] * (1 - u) + fall[k + m + 1] * u) * v;
       }
       cold[i] = dials.warm - 0.0065 * max(0, h[i] - sea);
       dry[i] = 58.93 * clamp(cold[i], 0, 30);
@@ -227,7 +311,10 @@ export class Ground extends Land {
           k = j * n + i;
         return (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + n] * (1 - u) + A[k + n + 1] * u) * v;
       },
-      put = (s, r) => [n / 2 + (s - M / 2) * dx - (r - M / 2) * dy, n / 2 + (s - M / 2) * dy + (r - M / 2) * dx];
+      put = (s, r) => [
+        n / 2 + (s - M / 2) * dx - (r - M / 2) * dy,
+        n / 2 + (s - M / 2) * dy + (r - M / 2) * dx,
+      ];
     for (let s = 0; s < M; s++) {
       for (let r = 0; r < M; r++) {
         const [x, y] = put(s, r),
@@ -258,7 +345,10 @@ export class Ground extends Land {
           u = s - a0,
           v = r - b0,
           q = a0 * M + b0;
-        mm[i] += share * ((falls[q] * (1 - v) + falls[q + 1] * v) * (1 - u) + (falls[q + M] * (1 - v) + falls[q + M + 1] * v) * u);
+        mm[i] +=
+          share *
+          ((falls[q] * (1 - v) + falls[q + 1] * v) * (1 - u) +
+            (falls[q + M] * (1 - v) + falls[q + M + 1] * v) * u);
       }
   }
   // Water finds its way as in carve.js, but only what the sun and the plants leave over runs off.
@@ -270,12 +360,15 @@ export class Ground extends Land {
       run = [],
       low = [];
     ocean.fill(0);
-    for (let i = 0; i < N; i++) if (h[i] <= sea && (main[i] || i < n || i >= N - n || i % n === 0 || i % n === n - 1)) ((ocean[i] = 1), run.push(i));
+    for (let i = 0; i < N; i++)
+      if (h[i] <= sea && (main[i] || i < n || i >= N - n || i % n === 0 || i % n === n - 1))
+        ((ocean[i] = 1), run.push(i));
     while (run.length) {
       const i = run.pop();
       for (const d of dirs) {
         const o = i + d;
-        if (o >= 0 && o < N && !ocean[o] && h[o] <= sea && abs((o % n) - (i % n)) < 2) ((ocean[o] = 1), run.push(o));
+        if (o >= 0 && o < N && !ocean[o] && h[o] <= sea && abs((o % n) - (i % n)) < 2)
+          ((ocean[o] = 1), run.push(o));
       }
     }
     for (let i = 0; i < N; i++) if (h[i] <= sea && !ocean[i]) (low.push(i, h[i]), (h[i] = sea + 0.01));
@@ -333,7 +426,16 @@ export class Ground extends Land {
       for (let k = 0; k < all.length; k++)
         for (const d of dirs) {
           const o = all[k] + d;
-          if (o < 0 || o >= n * n || of[o] || ocean[o] || brim[o] < h[o] + 0.5 || this.to[o] < 0 || abs((o % n) - (all[k] % n)) > 1) continue;
+          if (
+            o < 0 ||
+            o >= n * n ||
+            of[o] ||
+            ocean[o] ||
+            brim[o] < h[o] + 0.5 ||
+            this.to[o] < 0 ||
+            abs((o % n) - (all[k] % n)) > 1
+          )
+            continue;
           of[o] = id;
           all.push(o);
         }
@@ -359,7 +461,8 @@ export class Ground extends Land {
     // carve.js lets every lake silt up alike. But it is the land above that fills it: a wide lake with little land behind it stays.
     for (const l of lakes) {
       const much = clamp((l.fed * YEAR) / (l.all.length * size * size) / 4, 0.12, 2) - 1;
-      for (const i of l.all) h[i] = min(max(h[i], brim[i]), h[i] + much * min(brim[i] - was[i], 1.2e-4 * years));
+      for (const i of l.all)
+        h[i] = min(max(h[i], brim[i]), h[i] + much * min(brim[i] - was[i], 1.2e-4 * years));
     }
     // And a river that comes to a lake cuts no deeper than its water.
     for (let a = 0; a < count; a++) {
@@ -375,7 +478,13 @@ export class Ground extends Land {
     }
     // The land goes on beyond the edge of the map as it is inside it.
     for (let k = 0; k < n; k++)
-      for (const [e, i] of [[k, k + n], [N - 1 - k, N - 1 - k - n], [k * n, k * n + 1], [k * n + n - 1, k * n + n - 2]]) // prettier-ignore
+      for (const [e, i] of [
+        [k, k + n],
+        [N - 1 - k, N - 1 - k - n],
+        [k * n, k * n + 1],
+        [k * n + n - 1, k * n + n - 2],
+      ])
+        // prettier-ignore
         if (h[i] > 3) h[e] = max(h[e], h[i] - 1.5);
     // The sea comes up when the ice melts, by at most 20 m and no further than was asked for.
     if (this.step >= STEPS - 6) {
@@ -423,8 +532,10 @@ export class Ground extends Land {
         // a dent that dries up in summer is no salt flat
         const salty = l.all.filter(c => pool[c]),
           c0 = l.all[0];
-        if (salty.length < 6 || mm[c0] > 0.5 * dry[c0]) for (const c of salty) if (!l.wet || salty.length < 6) pool[c] = 0;
-        if (l.wet && pool[c0]) for (const c of l.all) if (!pool[c] && h[c] < l.high + 1 && mm[c] < 0.4 * dry[c]) pool[c] = 2;
+        if (salty.length < 6 || mm[c0] > 0.5 * dry[c0])
+          for (const c of salty) if (!l.wet || salty.length < 6) pool[c] = 0;
+        if (l.wet && pool[c0])
+          for (const c of l.all) if (!pool[c] && h[c] < l.high + 1 && mm[c] < 0.4 * dry[c]) pool[c] = 2;
         l.ends = pool[c0] > 0; // or it is only a dent that dries up
         if (l.ends) ends.push(l);
       }
@@ -441,7 +552,8 @@ export class Ground extends Land {
     for (let a = 0; a < count; a++) {
       const i = order[a],
         r = to[i];
-      if (pool[i] > 1) by[i] = 0; // nothing drinks salt
+      if (pool[i] > 1)
+        by[i] = 0; // nothing drinks salt
       else if (q[i] > 0.03 || pool[i] === 1 || r < 0) {
         over[i] = 0;
         by[i] = pool[i] === 1 ? 1 : q[i];
@@ -453,7 +565,8 @@ export class Ground extends Land {
     for (let i = 0; i < N; i++) {
       const x = i % n,
         y = (i / n) | 0;
-      if (x && y && x < n - 1 && y < n - 1) steep[i] = hypot(h[i + 1] - h[i - 1], h[i + n] - h[i - n]) / (2 * size);
+      if (x && y && x < n - 1 && y < n - 1)
+        steep[i] = hypot(h[i + 1] - h[i - 1], h[i + n] - h[i - n]) / (2 * size);
     }
     for (let i = 0; i < N; i++) {
       const x = i % n,
@@ -476,7 +589,15 @@ export class Ground extends Land {
         wood = (wild[i] = smooth(0.42, 0.8, m) * cool * (1 - bare));
       // what a field gives; beside a river that runs through dry land people lead its water onto the ground
       const led = m + 0.6 * smooth(14, 5, over[i]) * smooth(0.02, 0.1, by[i]) * smooth(0.12, 0.04, steep[i]);
-      soil[i] = clamp(smooth(0.18, 0.62, led) * (1 - 0.35 * smooth(1.5, 3.2, m)) * smooth(3, 8, t) * smooth(0.22, 0.04, steep[i]) * (0.72 + 0.4 * smooth(9, 1, over[i])), 0, 1);
+      soil[i] = clamp(
+        smooth(0.18, 0.62, led) *
+          (1 - 0.35 * smooth(1.5, 3.2, m)) *
+          smooth(3, 8, t) *
+          smooth(0.22, 0.04, steep[i]) *
+          (0.72 + 0.4 * smooth(9, 1, over[i])),
+        0,
+        1,
+      );
       cover[i] =
         t < -1.5 || (t < 0.8 && steep[i] < 0.5 && mm[i] > 900) ? COVER.snow
         : bare > 0.5 ? COVER.rock

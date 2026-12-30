@@ -7,3 +7,5 @@ export const PRESETS = {
   marsh: { name: 'Low and wet', dials: { rain: 0.95, warm: 11, high: 0, sea: 0.2, lie: 'seed' } },
   isles: { name: 'Islands', dials: { rain: 0.6, warm: 19, high: 0.7, sea: 0.65, lie: 'seed' } },
 };
+// How the island of Hinterland is grown (60 km): forest, mountains and desert as in "Like today", with the sea all round.
+export const HINTERLAND = { lie: 'isle', sea: 0.4 };

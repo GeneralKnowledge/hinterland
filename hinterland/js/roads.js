@@ -354,6 +354,28 @@ function draw() {
       }
       if (ok) glades.push([x, z]);
     }
+  // And where those who have nothing to eat could live off the water (base/bands.js): a dry, level place at the rim of a fen, a bog or a mere, as far
+  // from everybody as a glade is. [x, z, x and z of the middle of the water]
+  const waters = [];
+  for (const f of [...fensNear(-1400, 4000, 3400), ...meresNear(-1400, 4000, 3400)])
+    for (let a = 0; a < 16; a++) {
+      const r = f.r + 14,
+        x = Math.round(f.x + r * Math.cos(a * 0.3927)),
+        z = Math.round(f.z + r * Math.sin(a * 0.3927)),
+        h = sample(x, z),
+        near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) break;
+      let ok = water(x, z) < h - 0.25;
+      for (let k = 0; k < 8 && ok; k++) {
+        const X = x + 11 * Math.cos(k * 0.7854),
+          Z = z + 11 * Math.sin(k * 0.7854),
+          y = sample(X, Z);
+        ok = Math.abs(y - h) < 1.6 && water(X, Z) < y - 0.1;
+      }
+      if (!ok) continue;
+      waters.push([x, z, Math.round(f.x), Math.round(f.z)]);
+      break;
+    }
   dens.push(...lairs);
   // A hamlet is families on ground of their own, or one landlord's. Where a town is large and there is much to sell, somebody has bought out the others
   // more often; never two by one town.
@@ -400,6 +422,7 @@ function draw() {
     cuts: [...cuts].map(f => ({ way: f.short })), // where whoever is on foot leaves the road and comes back to it further on
     crossings,
     glades,
+    wet: waters,
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: {
       throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4 },

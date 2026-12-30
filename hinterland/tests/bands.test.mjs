@@ -121,3 +121,59 @@ test('a pack that kills a bear has somebody in its skin', () => {
   assert.equal(b.food, food + 14);
   assert.equal(e?.kind, 'killed a bear');
 });
+
+// ---- those who live by the water
+test('where there is still water within a day, the hungry go to live beside it, and are known by it', async () => {
+  const { Trade } = await import('base/trade.js'),
+    { Ledger } = await import('base/ledger.js'),
+    { net } = await import('hinterland/js/roads.js'),
+    { called } = await import('base/bands.js'),
+    { style, clad } = await import('base/camps.js');
+  const set = net();
+  assert.ok(set.wet.length > 1, 'no place by the water');
+  for (const [x, z, cx, cz] of set.wet) {
+    assert.ok(Math.hypot(x - cx, z - cz) < 200, 'the water is where they live');
+    assert.ok(
+      Math.min(...set.nodes.map(n => Math.hypot(n.x - x, n.z - z))) >= 430,
+      'nobody lives in sight of a town',
+    );
+  }
+  let lands = 0,
+    wet = 0,
+    wood = 0,
+    named = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const t = new Trade(set, new Ledger(), seed);
+    t.advance(96);
+    const l = t.bands.list.filter(b => b.wet);
+    lands += +(l.length > 0);
+    wet += l.length;
+    wood += t.bands.list.length - l.length;
+    for (const b of l) {
+      assert.ok(
+        set.wet.some(w => w[0] === b.x && w[1] === b.z && w[2] === b.wet[0]),
+        'they are at the water',
+      );
+      assert.equal(b.ways.sign, null, 'and do not take to a beast of the wood');
+      named += +/Reed|Stilt|Long Legs|Mere/.test(b.name);
+    }
+  }
+  assert.ok(lands >= 3 && lands <= 10, `${lands} lands of 12 have people by the water`);
+  assert.ok(wood > wet, 'most still go to the wood');
+  assert.ok(named > 0, 'none of them is called after how they live');
+  assert.match(
+    called({}, 5, 'Anywhere', () => 0.1, true),
+    /Reed|Stilt|Long Legs|Mere/,
+  );
+  assert.equal(
+    called({}, 5, 'Anywhere', () => 0.1),
+    'the runaways from Anywhere',
+  );
+  // and how they live there follows from the water
+  assert.equal(style({ to: null, why: 'hunger' }, { water: 0 }), 'reeds');
+  assert.equal(clad('reeds', 7).gait, 'stilts');
+  // a land without such places is as it was
+  const dry = new Trade({ ...set, wet: undefined }, new Ledger(), 2);
+  dry.advance(96);
+  assert.ok(!dry.bands.list.some(b => b.wet));
+});

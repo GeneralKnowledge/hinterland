@@ -87,7 +87,7 @@ test('the land is the same land whether tales are told in it or not', () => {
 // ---- somebody nobody knows by name
 const { manner, CALLED } = await import('base/tales.js');
 test('whoever does the same thing three times in the same way, unseen, gets a name where it was done', () => {
-  const t = begun(2, 40.5), // at noon: by night it is somebody else again
+  const t = begun(2, 40.25), // at noon (a day begins at sunrise): by night it is somebody else again
     n = t.set.nodes.find(o => o.kind === 'town'),
     rob = () => t.note('robbed', n, { by: 'you', to: n.id, node: n.id, dead: 0, w: 1 });
   rob();
@@ -115,7 +115,7 @@ test('the name goes from place to place, and whoever leaves bread where the quie
   let both = null,
     far = 0;
   for (let seed = 1; seed < 7 && !(both && far); seed++) {
-    const t = begun(seed, 30.5),
+    const t = begun(seed, 30.25),
       n = t.set.nodes.find(o => o.kind === 'town');
     for (let i = 0; i < 4; i++) t.note('robbed', n, { by: 'you', to: n.id, node: n.id, dead: 0, w: 1 });
     for (let i = 0; i < 3; i++) t.note('fed', n, { by: 'you', to: n.id, w: 3 });
@@ -128,4 +128,24 @@ test('the name goes from place to place, and whoever leaves bread where the quie
   }
   assert.ok(both, 'in six lands nobody took the two for one');
   assert.ok(far > 0, 'the name never left the place');
+});
+test('what is done after dark is the doing of somebody else than what is done by day', () => {
+  const t = begun(2, 40.8),
+    n = t.set.nodes.find(o => o.kind === 'town');
+  for (let i = 0; i < 3; i++) t.note('robbed', n, { by: 'you', to: n.id, node: n.id, dead: 0, w: 1 });
+  const f = t.tales.figure(n.id, 'bynight');
+  assert.ok(f && f.way === 'bynight' && CALLED.bynight.includes(f.called), JSON.stringify(f));
+});
+test('whoever leaves people lying in a lane, three times, gets a name too, and somebody is paid to look', async () => {
+  const { sent } = await import('hinterland/js/sent.js'),
+    t = begun(2, 40.25),
+    n = t.set.nodes.find(o => o.kind === 'town');
+  for (let i = 0; i < 3; i++) t.note('pit fighter hurt', n, { by: 'you', to: n.id, who: 'Somebody', w: 1 });
+  const f = t.tales.figure(n.id, 'hurts');
+  assert.ok(f && CALLED.hurts.includes(f.called));
+  assert.match(
+    told(f, id => t.node[id]?.name ?? id),
+    /lane/,
+  );
+  assert.equal(sent(t, n.x, n.z, t.day).find(o => o.from === n)?.sort, 'seeker');
 });

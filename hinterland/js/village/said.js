@@ -199,6 +199,7 @@ export class Said {
       case 'sentoff': return `somebody was sent away from ${e.more.town}`;
       case 'wandered': return `${S} went on to another wood`;
       case 'broke': return `${S} broke a promise to ${O}`;
+      case 'handeddown': return `${S} told ${O} that ${this.what(me, b.get(e.why[0])) ?? 'there was something once'}${e.more.no ? `, and ${O1} would not hear it` : ''}`;
       case 'undone': if (e.to === me) return 'it was too much for me, and I would rather not say what I did';
     }
     // what passes between people (lives/words.js): whoever a sentence begins with is named as the one who does something
@@ -238,7 +239,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
+      size = { framed: 4, eloped: 4, clearedname: 4, heldover: 3, keptall: 2.8, forbadematch: 2.4, brokefaith: 2.4, buried: 2.4, passedover: 2, warnedof: 2, rivals: 1.8, refusedhand: 1.6, feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(
@@ -505,6 +506,73 @@ export class Said {
     if (f < -0.15) return [way(`${name} is not to see me talking.`, 'I count the days. There are a lot of them.', `If you are going past my home, do not say that I look well.`)]; // prettier-ignore
     return [k < 0.25 ? way(`I am here to learn ${TRADE[o.trade]}. So far I have learned to sweep.`, 'I do not live here. I mean, I do now.', `My bed is where the ${o.trade === 'baker' ? 'flour' : 'tools'} used to be. It is warm.`) : k < 0.7 ? way('I ruined one yesterday. I have put it at the bottom.', `${name} let me do a whole one by myself. It is the crooked one.`, 'You learn it with the hands. Nobody can tell you.') : way(`${name} no longer looks when I do it. That is praise.`, 'A little longer, and I could do it anywhere.')]; // prettier-ignore
   }
+  // What their family keeps of what was done to it (lives/houses.js): with the day wrong, or with a part left out, or only what the others say.
+  blood(me, most = 1) {
+    const { L, b } = this;
+    if (!L.houses?.r) return [];
+    const line = L.houses.line(me),
+      near = L.feel(me, L.you);
+    return L.houses.r.tales
+      .filter(t => t.end === null && t.know.includes(me) && (t.side === line || t.side === L.home(me)))
+      .sort((x, y) => y.big - x.big || x.id - y.id)
+      .map(t => {
+        const e = b.get(t.of),
+          they =
+            t.against[0] === 'h'
+              ? this.name(me, t.against).replace(/ house$/, ' people')
+              : `the family ${t.against}`,
+          who = b.w.events.findLast(x => x.kind === 'handeddown' && x.to === me && x.more.tale === t.id),
+          from = who && who.by !== me ? up(this.name(me, who.by, 'by')) : null;
+        if (t.no.includes(me))
+          return near > 0
+            ? `At home they say I should have nothing to do with ${they}. I was never told a good reason.`
+            : null;
+        if (t.says)
+          return {
+            'not us': `Ask anybody what we are supposed to have done to ${they}. We never did it.`,
+            'they began': `${up(they)} will tell you we wronged them. They do not tell you what came before.`,
+            hunger: `${up(they)} still talk of what we took. They do not say that we were hungry.`,
+            'never was': `There was never anything between us and ${they}. That is all I will say.`,
+            'a trifle': `${up(they)} have made a great thing of a small one. For years now.`,
+          }[t.says];
+        let what = this.what(me, e);
+        if (!what) return null;
+        if (from) {
+          // 'my father told me that he', not 'that my father'
+          const N = this.name(me, who.by),
+            s = b.get(who.by).sex;
+          what = what.startsWith(N + '’s') ? (['his', 'her'][s] ?? 'their') + what.slice(N.length + 2) : what.startsWith(N) ? (['he', 'she'][s] ?? N) + what.slice(N.length) : what.replace(N + '’s', ['his', 'her'][s] ?? 'their').replace(N, ['him', 'her'][s] ?? N); // prettier-ignore
+        }
+        const court = ['punished', 'banished', 'dismissed'].includes(e.kind),
+          more = court ? (t.grown > 2 ? ', and there was not a word of truth in it' : t.grown ? ', for next to nothing' : '') : t.grown > 2 ? ', and that was not even the worst of it' : t.grown ? ', and laughed about it' : ''; // prettier-ignore
+        if (t.good)
+          return `${from ? `${from} always told me` : 'I tell the young ones'} that ${what}. We do not forget that.`;
+        return `${from ? `${from} told me` : 'I will tell it as often as I like:'}${from ? ' that ' : ' '}${what}${more}.${court ? ` ${up(they)} saw to that.` : ''} ${b.get(e.id).day < b.get(me).born ? `I was not born then. I know what ${they} are, all the same.` : `We have no business with ${they}.`}`;
+      })
+      .filter(Boolean)
+      .slice(0, most);
+  }
+  // Of whoever they would like to marry, and who is in the way (lives/suitors.js).
+  suit(me) {
+    const { L, b } = this;
+    if (!L.suitors?.r || L.feel(me, L.you) < 0) return [];
+    const s = L.suitors.r.l
+      .filter(s => [s.p, s.q].includes(me) && s.off === null && s.n >= 3 && b.day - s.last < 20)
+      .sort((x, y) => y.n - x.n)[0];
+    if (!s) return [];
+    const other = this.name(me, s.p === me ? s.q : s.p),
+      no = s.no && b.get(s.no),
+      rival = s.p === me && s.rivals.filter(p => b.is(p))[0];
+    if (no && b.is(no.by) && [no.to, ...no.who].includes(me))
+      return [`I would marry ${other} tomorrow. ${up(this.name(me, no.by, 'by'))} will not hear of it.`];
+    if (rival)
+      return [
+        `I go to see ${other} when I can. So does ${this.name(me, rival)}, and I wish the road would swallow ${['him', 'her'][b.get(rival).sex] ?? 'them'}.`,
+      ];
+    return L.feel(me, s.p === me ? s.q : s.p) > 0.3 && L.temper(me).open > 0.45
+      ? [`${up(other)} was here again. Or I was there. It is hard to keep count.`]
+      : [];
+  }
   // What they know of the house they live in, and those who lived in it before them.
   walls(me) {
     const { L, b } = this,
@@ -544,6 +612,8 @@ export class Said {
     l.push(...this.learns(me));
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
     l.push(...this.heavy(me, 1));
+    l.push(...this.suit(me));
+    l.push(...this.blood(me, 1));
     l.push(...this.walls(me).slice(0, 1));
     l.push(...bad.slice(0, 1).map(x => `${x.text} ${x.small}`.trim()), ...this.news(me, 3).slice(1).map(x => x.text)); // prettier-ignore
     return l;

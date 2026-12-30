@@ -112,6 +112,25 @@ export class Book {
     );
   }
 
+  // Events that `old` says yes to and that nothing else names any more, in the whole record or in what led to something that stays. Gives how many are gone.
+  letgo(old) {
+    const { w } = this,
+      kept = [],
+      named = new Set(JSON.stringify({ ...w, events: null }).match(/\be\d+\b/g) ?? []);
+    // from the last to the first: whatever stays keeps what it goes back to
+    for (let i = w.events.length; i--;) {
+      const e = w.events[i];
+      if (old(e) && !named.has(e.id)) this.#by.delete(e.id);
+      else {
+        kept.push(e);
+        for (const x of JSON.stringify([e.why, e.what, e.more]).match(/\be\d+\b/g) ?? []) named.add(x);
+      }
+    }
+    const n = w.events.length - kept.length;
+    w.events = kept.reverse();
+    return n;
+  }
+
   // ---- spells
   #begin(spells, who, why, how) {
     if (!this.is(who)) throw Error(who + ' is gone');

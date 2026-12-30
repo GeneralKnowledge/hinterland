@@ -127,6 +127,13 @@ Object.assign(WORDS, {
     'O',
     ` at dice, for ${e.what === 'coin' ? `${e.n} ${e.n === 1 ? 'coin' : 'coins'}` : thing(e.what)}`,
   ],
+  // on paper, and in the hall
+  forged: e => [
+    'S',
+    e.what === 'note' ? ' paid for more to stand in the book than was ever lent to ' : ' paid for a false deed to the house of ', // prettier-ignore
+    'O',
+  ],
+  boughtvote: () => ['S', ' went round with coin the evening before the hall, against ', 'O'],
   affair: e => [
     'S',
     e.more?.again ? ' went on seeing' : ' was seeing',

@@ -50,6 +50,9 @@ export const LOOSE = {
 export const WRONGS = {
   cheated: { deed: -0.45, law: 0.7, from: 14 },
   affair: { deed: -0.7, law: 0.6, from: GROWN },
+  // where there is a record house and a hall (hinterland/js/street/offices.js)
+  forged: { deed: -0.65, law: 1.2, from: GROWN },
+  boughtvote: { deed: -0.4, law: 0.7, from: GROWN },
 };
 // What flies: how much it hurts, what it takes from the house, and what one is called afterwards.
 export const THROWN = {

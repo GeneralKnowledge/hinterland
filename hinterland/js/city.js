@@ -31,6 +31,8 @@ import { Clubs } from './clubs.js';
 import { PitHouse } from './pit.js';
 import { KEEPER } from 'base/pigeons.js';
 import { Keeper } from './pigeons.js';
+import { DESKS } from './desks.js';
+import { PublicHouses } from './offices.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
 import { Panic, onlooker } from './panic.js';
@@ -397,6 +399,7 @@ function spot(m, k, city, from) {
       city.clubs.spot(m, k, part) ??
       city.pit.spot(m, k, part) ??
       city.pigeons.spot(m, k, part) ??
+      city.offices.spot(m, k, part, at) ??
       city.minster?.spot(m, from ?? k * SLOT, SLOT) ??
       city.hall.row(m, part, at);
   if (work) return work;
@@ -656,6 +659,7 @@ export class City extends Part {
     this.pit = new PitHouse(this);
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
+    this.offices = new PublicHouses(this); // the courthouse, the hall where hands are counted, records and letters
     this.hours = new CityDay(this, { slot: SLOT, off: m => m.q(21) * SLOT, sorts: working(this) });
     this.grid = new Map();
     this.built = this.founded = false;
@@ -1144,11 +1148,11 @@ export class City extends Part {
     }
   }
   #given(i) {
-    return !!this.street && !Places.has(i) && i !== KEEPER && this.street.mine({ i, home: this.beds[i], job: jobOf(i), role: ROLES[i] }); // prettier-ignore
+    return !!this.street && !Places.has(i) && i !== KEEPER && !(i in DESKS) && this.street.mine({ i, home: this.beds[i], job: jobOf(i), role: ROLES[i] }); // prettier-ignore
   }
   // Behind which door each of the thousand lives, and what each house is for (lodgings.js).
   get lodging() {
-    if (this.made?.of !== this.doors) this.made = { of: this.doors, l: lodgings(this.doors, this.kind.look, d => !!this.street?.has(d.i)) }; // prettier-ignore
+    if (this.made?.of !== this.doors) this.made = { of: this.doors, l: lodgings(this.doors, this.kind.look, d => !!this.street?.has(d.i), d => !d.via && this.quarter.even(d.i)) }; // prettier-ignore
     return this.made.l;
   }
   get beds() {
@@ -1728,7 +1732,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

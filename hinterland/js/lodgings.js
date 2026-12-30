@@ -3,7 +3,9 @@
 //   household  { id, kind, folk: [numbers], rich: 0 to 1 }. kind: 'family'; 'poor', who share a house with others, a room each; 'bunk', somebody alone among
 //              many; 'watch', the same for guards; 'orphans', all of them and who looks after them
 //   lodge(doors, look, { taken }) → { beds: the door of each, by number; nth: the how manieth each is behind that door; use: Map(number of a door → { kind, folk, homes }),
-//              shops: Map(number of a door → whoever works there) }. A door that is not in `use` is no home: a workshop, if it is in shops, or else a store
+//              shops: Map(number of a door → whoever works there), offices: Map(number of a door → 'court', 'hall', 'records', 'scribe' or 'post') }
+//              A door that is not in `use` is no home: one of the city's own houses (offices.js), a workshop, or else a store
+//   fits(d)    could it be one of the city's own houses: on the street, and not half inside a hill
 //   taken(d)   doors that are no bunkhouse and no workshop, because somebody else keeps that street
 // It all follows from the numbers and the doors, so nothing is kept, and it is the same whether the city was ever drawn or not. When a house comes or goes, few move.
 import { hash } from 'base/random.js';
@@ -13,6 +15,7 @@ const { max, min, floor, abs, hypot, ceil } = Math,
   KEEP = 2, // look after them
   FULL = { bunk: 28, watch: 24, poor: 3 }, // people, people, households behind one door
   MONEY = { guard: 0.45, trader: 0.75, maker: 0.6, faithful: 0.4, carrier: 0.25, townsman: 0.35, child: 0 },
+  OFFICES = ['court', 'hall', 'records', 'post', 'scribe'],
   known = new Map();
 
 // jobOf: what each of them does, set: how many there are; both from thousand.js.
@@ -72,13 +75,14 @@ export function households(look, jobOf, set) {
   return r;
 }
 
-export function lodge(doors, look, { list }, { taken = () => false, jobOf } = {}) {
+export function lodge(doors, look, { list }, { taken = () => false, fits = () => true, jobOf } = {}) {
   const set = list.reduce((n, h) => n + h.folk.length, 0),
     beds = Array(set),
     nth = new Int16Array(set),
     use = new Map(),
-    shops = new Map();
-  if (!doors.length) return { beds: [], nth, use, shops };
+    shops = new Map(),
+    offices = new Map();
+  if (!doors.length) return { beds: [], nth, use, shops, offices };
   const v = (d, n) => hash(d.i, n, 2078),
     size = new Map(doors.map(d => [d, d.size ?? 20 + 40 * v(d, 1)])),
     means = d => d.means ?? v(d, 2),
@@ -114,8 +118,18 @@ export function lodge(doors, look, { list }, { taken = () => false, jobOf } = {}
     lots = [
       ...of('family').map(h => ({ kind: 'family', id: h.id, rich: h.rich, l: [h] })),
       ...Array.from({ length: many }, (_, k) => ({ kind: 'shared', id: 5000 + k, rich: 0.2, l: poor.filter((_, i) => i % many === k) })), // prettier-ignore
-    ],
-    good = d => min(1, size.get(d) / 60) + 0.35 * v(d, 3),
+    ];
+  // The city's own houses: large ones, the nearest to the middle of it, where there are far more houses than anybody lives in.
+  if (free.size > lots.length + 80) {
+    const l = great.filter(d => free.has(d) && means(d) > 0.2 && fits(d)).slice(0, 40);
+    if (l[0]?.x !== undefined) l.sort((a, b) => hypot(a.x, a.z) - hypot(b.x, b.z) || a.i - b.i);
+    for (const [n, kind] of OFFICES.entries()) {
+      if (!l[n]) break;
+      free.delete(l[n]);
+      offices.set(l[n].i, kind);
+    }
+  }
+  const good = d => min(1, size.get(d) / 60) + 0.35 * v(d, 3),
     homes = new Set([...free].sort((a, b) => good(b) - good(a) || a.i - b.i).slice(0, lots.length));
   // Whichever two suit each other best first: so when a house is gone, only few others change theirs over it.
   const pairs = [];
@@ -159,5 +173,5 @@ export function lodge(doors, look, { list }, { taken = () => false, jobOf } = {}
       free.delete(best);
       shops.set(best.i, i);
     }
-  return { beds, nth, use, shops };
+  return { beds, nth, use, shops, offices };
 }

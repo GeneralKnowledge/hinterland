@@ -500,8 +500,10 @@ Not tried yet: a real television, a real iPhone, a Chromecast. There is no relay
 
 ## Checks
 
-`node --test hinterland/tests/*.test.mjs` runs the rules without a picture, in about 15 seconds: the same seed lives the same life, a saved world goes on
-as if it had not been saved, nobody and nothing gets lost, older saves are taken up, a broken one is put aside. Run it after every change.
+`node --test hinterland/tests/*.test.mjs` runs the rules without a picture, in more than 10 minutes: the same seed lives the same life, a saved world goes on
+as if it had not been saved, nobody and nothing gets lost, a broken save is put aside. Run all of it before a new version
+goes on the link. While working, `node hinterland/tools/related.mjs` runs only the tests that load what was changed. A test should not hang on one seed's luck:
+let it look for a world that fits, or count over several.
 `node hinterland/tools/same.mjs old-folder` plays this copy and an older one side by side with the same luck and says where they first differ.
 For a change that is meant to change nothing.
 

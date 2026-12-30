@@ -39,14 +39,6 @@ test('the same seed makes the same people, and a saved world goes on with them',
   c.advance(130);
   assert.deepEqual(a.s.bands, c.s.bands);
 });
-test('a world saved before there were any gets some', () => {
-  const a = begun(5, 20),
-    s = copy(a.s);
-  delete s.bands;
-  const t = new Trade(set, new Ledger(copy(a.ledger.s)), 0, s);
-  t.advance(24);
-  assert.ok(t.bands.list.length > 0);
-});
 test('they are not all alike, and not every world has the same ones', () => {
   const all = worlds.flatMap(t => t.bands.list);
   assert.ok(new Set(all.map(b => b.ways.sign)).size >= 3, 'what they hold to');

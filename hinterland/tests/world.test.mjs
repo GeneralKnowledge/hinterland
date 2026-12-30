@@ -2,7 +2,7 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wrong, copy } from './hooks.mjs';
+import { wrong } from './hooks.mjs';
 const { World, YEAR } = await import('base/world.js'),
   { shire } = await import('weald/js/shire.js'),
   { realm } = await import('ashlar/js/realm.js'),
@@ -58,22 +58,4 @@ test('one more draw for the weather changes nothing about chance elsewhere', asy
   assert.notEqual(draw(a, 'births'), draw(a, 'roads'));
   const l = Array.from({ length: 4000 }, () => draw(a, 'fair'));
   assert.ok(Math.abs(l.reduce((x, y) => x + y) / 4000 - 0.5) < 0.02);
-});
-
-test('a save from before the dead were kept apart can still be read', () => {
-  const s = copy(begun(LANDS.forest, 5, 40).s);
-  for (const id in s.gone)
-    s.people[id] = { id: +id, home: null, parents: [], partner: null, ...s.gone[id], dead: 131 };
-  const names = Object.entries(s.gone).map(([id, p]) => [id, p.name]);
-  assert.ok(names.length > 3);
-  delete s.gone;
-  delete s.luck;
-  s.rnd = 12345;
-  const w = new World(LANDS.forest, 0, s);
-  for (const [id, name] of names) {
-    assert.equal(w.who(id).name, name);
-    assert.ok(!w.s.people[id]);
-  }
-  w.advance(FROM + 60);
-  assert.equal(wrong(w.s), null);
 });

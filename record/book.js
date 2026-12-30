@@ -112,6 +112,11 @@ export class Book {
     );
   }
 
+  // Records of a list that nobody can come upon any more: `gone` says yes to them, and has made sure that nothing names them.
+  drop(list, gone) {
+    this.w[list] = this.w[list].filter(r => !gone(r) || !this.#by.delete(r.id));
+  }
+
   // ---- spells
   #begin(spells, who, why, how) {
     if (!this.is(who)) throw Error(who + ' is gone');

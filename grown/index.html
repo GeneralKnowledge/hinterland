@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>A land from rules</title>
+<meta name="claude:search" content="A map of an invented land, 25 to 300 km across, that makes itself from a number and a few sliders. Set the rain, warmth, wind, mountains and sea, and watch rock rise, rain carve rivers, lakes fill and spill, forest and desert follow, and people settle. Tap anywhere to ask why it is like that. A procedural terrain, climate and biome simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<script type="importmap">{"imports":{"base/":"../base/","weir/":"../weir/","history/":"../history/","grown/":"./"}}</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#eaf1ee);--soft:light-dark(#4d5d64,#a5b7ba);--line:light-dark(#d5d8c9,#2a3f49);--sea:light-dark(#bfe3ee,#173643);--route:light-dark(#c30f6e,#ff5fae);--on:light-dark(#fff,#1a0510)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1{font:800 34px/1.05 Overpass,system-ui,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:800 25px/1.15 Overpass,system-ui,sans-serif;margin:0 0 12px;text-wrap:balance}
+h3{font:800 18px/1.25 Overpass,system-ui,sans-serif;margin:0 0 4px}
+p{margin:0 0 10px;max-width:66ch}
+main{display:grid;grid-template-columns:minmax(0,1fr);background:var(--sea)}
+#wind,#now{z-index:1}#top{background:var(--sea);position:sticky;top:0;z-index:1}
+figure{margin:0}
+#map{position:relative;width:min(100vw,55svh);margin:0 auto;aspect-ratio:1}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+#now{position:absolute;left:10px;top:10px;background:var(--bg);padding:5px 11px;border-radius:4px;font-weight:600;font-variant-numeric:tabular-nums;max-width:70%;pointer-events:none}
+#zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+#zoom button{width:44px;padding:0;background:var(--bg);font-size:22px}
+#wind{pointer-events:none;position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;background:var(--bg);padding:4px 10px 4px 6px;border-radius:4px;font-size:14px;font-weight:600}
+#wind svg{width:26px;height:26px;stroke:var(--route);fill:none;stroke-width:2.6}
+aside{background:var(--bg);padding:18px 16px 26px}
+button,select,input[type=number]{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:transparent;color:inherit}
+select,select option{background:var(--bg);color:var(--ink)}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--route);color:var(--on);border-color:var(--route)}
+:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+label.dial{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;margin:0 0 4px;font-weight:600}
+label.dial output{color:var(--route);font-variant-numeric:tabular-nums}
+label.dial input{grid-column:1/-1;width:100%;height:36px;margin:0;accent-color:var(--route)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}
+.pick{display:grid;gap:4px;font-weight:600;margin:4px 0 14px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;margin:0 0 8px}.check input{width:22px;height:22px;accent-color:var(--route)}
+#why{border-block:3px solid var(--ink);padding:10px 0 2px;margin:12px 0 18px}
+#shares{display:grid;gap:5px;margin:0 0 6px}
+#shares div{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:15px}
+#shares i{display:block;height:14px;border-radius:2px;min-width:2px}
+#shares b{text-align:right;font-variant-numeric:tabular-nums}
+.band{padding:34px max(16px,4vw)}.band>div{max-width:1160px;margin:0 auto}
+.cols{display:grid;gap:26px}
+dl{margin:0}dt{font-weight:800}dd{margin:0 0 12px;max-width:62ch}
+.pair{display:grid;gap:16px}.pair img,.pair canvas{width:100%;aspect-ratio:1;height:auto;display:block;touch-action:auto;cursor:auto}figcaption{padding-top:7px;color:var(--soft)}
+@media(min-width:700px){.cols,.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1fr) 410px}#top{position:sticky;top:0;height:100vh;display:grid;place-items:center}#map{width:min(100vh,calc(100vw - 410px))}aside{padding:26px 26px 36px}h1{font-size:40px}}
+</style></head><body>
+<main>
+<figure id="top"><div id="map"><canvas id="view" role="img" aria-label="Map of the land seen from above, north at the top"></canvas>
+<div id="now" role="status">Making a land</div>
+<div id="zoom"><button id="in" aria-label="Closer">+</button><button id="out" aria-label="Further away">−</button></div>
+<div id="wind"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="arrow"><path d="M12 3v18M6 15l6 6 6-6"/></g></svg><span id="from">Wind from the west</span></div></div></figure>
+<aside>
+<h1>A land from rules</h1>
+<p>You set the dials. Height, wind and rain do the rest: nobody places a forest, a desert, a lake, a river or a town.</p>
+<div id="why" aria-live="polite"><h3>Why is it like that here?</h3><p>Tap anywhere on the map.</p></div>
+<div class="row"><button id="more" hidden>150 more years</button><button id="halt" hidden>Stop the years</button></div>
+<div class="row" id="presets" role="group" aria-label="Setups"></div>
+<div class="row"><button class="go" id="another">Another seed</button><input type="number" id="seed" inputmode="numeric" min="1" max="999999" aria-label="Seed" style="width:112px"><button id="any">Surprise me</button></div>
+<label class="pick" for="km">How wide the land is<select id="km"><option value="25">25 km, the first test</option><option value="60">60 km</option><option value="150">150 km, slow to make</option><option value="300">300 km, without people</option></select></label>
+<label class="dial" for="rain">Rain in the wind <output id="rain-o"></output><input type="range" id="rain" min="0" max="1" step="0.02"></label>
+<label class="dial" for="warm">Warmth at the coast <output id="warm-o"></output><input type="range" id="warm" min="-2" max="29" step="0.5"></label>
+<label class="dial" for="high">Mountains <output id="high-o"></output><input type="range" id="high" min="0" max="1.3" step="0.05"></label>
+<div class="two">
+<label class="dial" for="sea">Sea <output id="sea-o"></output><input type="range" id="sea" min="0" max="0.85" step="0.01"></label>
+<label class="dial" for="wind-d">Wind from <output id="wind-d-o"></output><input type="range" id="wind-d" min="0" max="315" step="45"></label>
+</div>
+<label class="dial" for="lively">Sinking and rising ground <output id="lively-o"></output><input type="range" id="lively" min="0" max="1" step="0.05"></label>
+<label class="pick" for="lie">Where the rock is pushed up<select id="lie"><option value="today">Two ranges in the north, as today</option><option value="across">One range from west to east</option><option value="coast">Along the west coast</option><option value="ring">Around a basin</option><option value="seed">Wherever the seed says</option></select></label>
+<label class="check" for="people"><input type="checkbox" id="people">Let people settle for 150 years</label>
+<h3>What came of it</h3>
+<div id="shares"></div>
+<p id="water"></p>
+<p id="folk" style="color:var(--soft)"></p>
+<div class="row" id="layers" role="group" aria-label="What the map shows"><button data-l="land" aria-pressed="true">Land</button><button data-l="rain" aria-pressed="false">Rain</button><button data-l="height" aria-pressed="false">Height</button></div>
+</aside></main>
+<section class="band" style="background:var(--sea)"><div>
+<h2>Today’s layout comes out by itself</h2>
+<p>Forest in the west, mountains in the north, desert in the east. In the game that is written down by hand. Here it is a rain shadow: the wind from the west drops its rain on the mountains and arrives dry on the other side.</p>
+<div class="pair"><figure><img src="today.jpg" alt="Hinterland today from above: forest on the left, a short strip of mountains in the middle, sand on the right with a nearly straight border" width="512" height="512"><figcaption>Hinterland today, 25.6 km around the start. The borders are lines in the code.</figcaption></figure><figure><img src="grown.jpg" alt="A land grown by the rules with the setup Like today: forest in the west, ranges in the north, desert behind them in the east, lakes, and a sea in the south" width="750" height="750"><figcaption>Grown by the rules, 60 km across, setup “Like today”, seed 5.</figcaption></figure></div>
+</div></section>
+<section class="band"><div class="cols">
+<div><h2>Rules: the same in every land</h2><dl>
+<dt>Water cuts rock</dt><dd>More water and a steeper slope cut faster. Streams find each other and grow. Nothing stands steeper than rubble can lie.</dd>
+<dt>Air that rises gets colder and loses its rain</dt><dd>So the side of a mountain that faces the wind is wet, and the land behind it is dry.</dd>
+<dt>Rain against drying decides what grows</dt><dd>Below a fifth of what the warmth could dry out: desert. Above about two thirds: closed forest. Between them steppe and grassland. Too cold for trees higher up.</dd>
+<dt>Ground water helps</dt><dd>Low ground beside a river stays green in dry land. Flat, wet ground turns to marsh.</dd>
+<dt>Water fills every hollow</dt><dd>It rises until it runs over the lowest edge. The river that leaves cuts that edge down, so in time it drains its own lake.</dd>
+<dt>New hollows keep coming</dt><dd>Ground sinks along cracks and swells across rivers, and ice digs out valleys in an ice age ten degrees colder. Where that goes faster than rivers cut and mud settles, a lake stays.</dd>
+<dt>The sun drinks too</dt><dd>In dry land a lake may lose as much as runs in before it is full. It then has no river out and turns salt, or dries to a salt flat.</dd>
+<dt>Boats shorten the way</dt><dd>Goods go wherever the way is easiest. Over open water that is often a boat: where enough of them cross, somebody builds a landing, and from then on a loaded boat costs about a fifth of walking. A large lake with people round it draws more settlers to its shore. Dotted white lines are the ways of boats, yellow squares are landings.</dd>
+<dt>People go where they can live</dt><dd>Families look for soil, water, fish, game, wood, ore and trade. Roads are the ways they walk most.</dd>
+</dl></div>
+<div><h2>Dials: what you or the seed decide</h2><dl>
+<dt>The seed</dt><dd>Where bays, hard rock, small hills and good soil lie, and which families come. The same seed and dials give the same land.</dd>
+<dt>Rain, warmth, wind, mountains, sea, sinking ground</dt><dd>“All forest” and “All sand” are only positions of these. No rule is switched off for them.</dd>
+<dt>Where the rock is pushed up</dt><dd>The one thing given by hand in “Like today”: two ranges with a valley between them. “Wherever the seed says” leaves that to the seed too. On wider lands the seed adds smaller ranges.</dd>
+</dl>
+<h2 style="margin-top:30px">Where it isn’t true to life</h2><dl>
+<dt>Small and squeezed</dt><dd>On the smallest land forest and desert are 10 km apart. That is rare, but real: on Kauai in Hawaii the summit gets nearly 9 m of rain a year and the west coast about half a metre.</dd>
+<dt>Chosen, not measured</dt><dd>How strongly rock rises, how fast it is cut, and how quickly air dries out were set by eye until lands looked right.</dd>
+<dt>People on 150 km</dt><dd>They reckon with squares of 100 m, so distances there count for less than they should. After 150 years most of so large a land is still empty.</dd>
+<dt>Left out</dt><dd>Seasons, river beds that wander, moving dunes, waves on the coast and caves. Squares are 100 m on lands of 25 and 60 km, 150 m on 150 km and 300 m on 300 km, so nothing smaller shows.</dd>
+</dl></div></div></section>
+<script type="module" src="./js/app.js"></script>
+</body></html>

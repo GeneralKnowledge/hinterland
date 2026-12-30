@@ -193,6 +193,7 @@ export function frame(g) {
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
     g.letters.update(dt);
+    g.offices.update(dt);
     g.pigeons.update(dt * Math.min(rate, 4), how);
     g.journeys.update(dt * Math.min(rate, 4), dt, how);
     g.vultures.update(dt * Math.min(rate, 4), how);

@@ -41,6 +41,7 @@ import { Follows } from './follows.js';
 import { Honours } from './honours.js';
 import { Court, POSTS } from './court.js';
 import { Borne, lies } from './borne.js';
+import { Mail } from './mail.js';
 const STEPS = 96,
   PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
   WOOD = 0.8,
@@ -99,6 +100,7 @@ export class Trade {
     this.tales = new Tales(this); // what is told of a deed, place by place (set.tales)
     this.honours = new Honours(this); // who came back from it, and with what
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
+    if (set.mail) this.mail = new Mail(this); // what people write to those who have left (mail.js)
     this.follows = new Follows(this); // what the others make of what happens
     // How much of the wood round a town still stands, and of its game, 0 to 1. A game with trees and deer that can be gone says so itself.
     this.land = { woods: () => 1, game: () => 1 };
@@ -430,6 +432,7 @@ export class Trade {
     this.tales.sets(p);
     this.lies.fits(p, TIERS);
     this.s.parties.push(p);
+    if (kind === 'cart' && p.to) this.mail?.sets(p, p.from, p.to);
     return p;
   }
   // For jobs.js: somebody sets out, or is done with it.
@@ -917,6 +920,7 @@ export class Trade {
       N = s.nodes[p.to];
     if (n) this.sickness.meets(p, n.id);
     if (n) this.tales.meets(p, n.id);
+    if (n && p.kind === 'cart') this.mail?.arrives(p, n.id);
     if (p.homeward || p.kind === 'flight') {
       bringBirds(p, N, this.lofts);
       const S = s.sides[p.side];
@@ -961,6 +965,7 @@ export class Trade {
       const T = s.nodes[p.from]?.trader;
       if (T) T.trips++;
       this.onSold?.(p, n, got);
+      this.mail?.sets(p, n.id, p.from);
       return this.back(p);
     }
     if (p.kind === 'patrol') {
@@ -1034,6 +1039,7 @@ export class Trade {
   #strip(g, o) {
     o.stripped = true;
     this.purses.won(g, o);
+    this.mail?.lost(o.id, g.gang);
     for (const k of GOODS) {
       g.load[k] = (g.load[k] ?? 0) + (o.load[k] ?? 0);
       o.load[k] = 0;
@@ -1186,6 +1192,7 @@ export class Trade {
     this.lies.over(f, won, lost, TIERS);
     if (lost.kind === 'cart') {
       s.tally.lost++;
+      this.mail?.lost(lost.id, won.gang ?? null);
       const q = this.nearest(f.x, f.z);
       if (q.d < 80) this.#risky(q.i);
     }
@@ -1621,6 +1628,7 @@ export class Trade {
     this.lies.dawn();
     for (const id in this.gates) this.gates[id].dawn();
     for (const id in this.lofts) this.lofts[id].dawn();
+    this.mail?.dawn();
     for (const g of [...s.gangs]) {
       const share = 0.9 * g.men.length;
       g.loot -= share;
@@ -2502,6 +2510,7 @@ export class Trade {
       return;
     }
     if (!p.hurt && !p.robbed) return;
+    if (p.robbed && this.mail) this.onMailbag?.(this.mail.lost(p.id, 'you'));
     const e = this.note(p.kind === 'cart' ? 'robbed' : 'fight', at, {
       by: 'you',
       to: p.side,

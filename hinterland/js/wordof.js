@@ -4,7 +4,7 @@
 // told.js puts it into words by TALES, and whoever meets a carter or sits in an inn may hear it.
 const CRAFT = { weaver: 'a weaver’s shop', cobbler: 'a cobbler’s shop', potter: 'a pottery', chandler: 'a candle maker’s shop', cooper: 'a cooper’s yard' }; // prettier-ignore
 // What somebody stood before a judge for, where it was not that something had gone.
-export const OVER = { cheated: 'false dice', affair: 'a love affair', shutup: 'somebody who had been shut in', struck: 'a blow' }; // prettier-ignore
+export const OVER = { cheated: 'false dice', affair: 'a love affair', shutup: 'somebody who had been shut in', struck: 'a blow', forged: 'a false paper', bribed: 'a bribe', boughtvote: 'votes that were paid for' }; // prettier-ignore
 export const TALES = {
   door: (e, at) => `${e.name} has opened ${CRAFT[e.of] ?? 'a shop'} in ${at}, after years of sweeping up behind ${e.other}.`, // prettier-ignore
   heir: (e, at) => `${e.name} came to ${CRAFT[e.of] ?? 'a workshop'} in ${at} as a child, to sweep. The master is dead, and now it is theirs.`, // prettier-ignore
@@ -14,6 +14,11 @@ export const TALES = {
   owned: (e, at) => `${e.other} stood before the judge of ${at} for something ${e.name} had done, and ${e.name} went there and said so.`, // prettier-ignore
   banished: (e, at) => `${e.name} was sent away from ${at}${e.of ? `, for ${e.of}` : ''}, and nobody there may give them a fire.`, // prettier-ignore
   pardoned: (e, at) => `${e.name}, who was sent away from ${at}, has been let back in.`,
+  // from the record house and the hall (street/offices.js)
+  copy: (e, at) => `${{ page: `a page was missing in the record house of ${at}, and it was ${e.name}’s`, note: `in the book of ${at} ${e.other} owed ${e.name} more than was ever lent`, deed: `the record house of ${at} said that ${e.other}’s house was ${e.name}’s` }[e.of]}. Then somebody found the copy.`, // prettier-ignore
+  stoodup: (e, at) => `they had the wrong one before the judge of ${at}, and ${e.name} stood up and said that it was ${e.other}.`, // prettier-ignore
+  mercy: (e, at) => `in ${at} nobody may be put out over the rent for a while. ${e.name} asked for it in the hall.`,
+  store: (e, at) => `${e.name} stood up in the hall of ${at}, and the city’s store was opened for whoever had nothing.`, // prettier-ignore
   // what goes on between the people of a street (street/stories.js)
   spoke: (e, at) => `${e.of} stood in the square of ${at} for something ${e.other} had done, until ${e.name} said so in front of everybody.`, // prettier-ignore
   confessed: (e, at) => `${e.of} stood in the square of ${at}, and ${e.name} came forward before everybody and said: it was me.`, // prettier-ignore
@@ -30,6 +35,9 @@ const STREET = {
     inherited: e => ({ did: 'kin', who: e.by, other: e.name }),
     'ran away': (e, n) => ({ did: 'ran', who: e.by, name: e.name, other: n(e.to), of: e.what }),
     'took the trade along': e => ({ did: 'along', who: e.by, name: e.name, of: e.what }),
+    'found the copy': (e, n) => (e.what === 'page' || e.to ? { did: 'copy', who: e.by, other: n(e.to), of: e.what } : null), // prettier-ignore
+    'spoke up': (e, n) => (e.what === 'not them' && e.name ? { did: 'stoodup', who: e.by, name: n(e.by), other: e.name } : null), // prettier-ignore
+    decided: e => ({ rent: { did: 'mercy', who: e.by }, bread: { did: 'store', who: e.by } })[e.what],
     'owned up': (e, n) => ({ did: 'owned', who: e.by, other: n(e.to), of: e.what }),
   },
   VILLAGE = {

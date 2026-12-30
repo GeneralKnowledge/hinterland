@@ -8,6 +8,7 @@
 // Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
 import { hash } from 'base/random.js';
 import { KEEPER } from 'base/pigeons.js';
+import { DESKS } from './desks.js';
 import { households, lodge } from './lodgings.js';
 
 export const PEOPLE = 1000,
@@ -33,7 +34,7 @@ export const jobOf = i =>
               : 'townsman';
 // Who lives with whom (lodgings.js), and behind which of the doors.
 export const homes = look => households(look, jobOf, PEOPLE);
-export const lodgings = (doors, look, taken) => lodge(doors, look, homes(look), { taken, jobOf });
+export const lodgings = (doors, look, taken, fits) => lodge(doors, look, homes(look), { taken, fits, jobOf });
 export const beds = (doors, look) => lodgings(doors, look).beds;
 export class Thousand {
   constructor({ name, trade, door, called, look = 0 }) {
@@ -196,7 +197,7 @@ export class Thousand {
       T = this.tradeOf();
     if (!T) return;
     for (const k of Object.keys(s.dead))
-      if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : +k === KEEPER ? 4 : AGAIN))
+      if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : +k === KEEPER || +k in DESKS ? 4 : AGAIN))
         this.#next(+k);
     const keys = Object.keys(s.homes);
     if (!keys.length) return;

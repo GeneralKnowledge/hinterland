@@ -604,7 +604,7 @@ export class PitHouse {
       look = (m, o) => ({ ...city.people.look(city.world, m.p, { gear: GEAR.none, plain: true, ...o }) });
     // whoever is in the ring sees themselves from behind, which on a great night is from among the people: nobody's head is in the way
     const { eye } = g.stage,
-      hides = this.boxing && now.great,
+      hides = (this.boxing || this.show) && now.great,
       clear = o => !hides || abs(o.y + 1.4 - eye.y) > 1.2 || hypot(o.x - eye.x, o.z - eye.z) > 1.5;
     for (const e of now.seats) {
       if (e.by) {

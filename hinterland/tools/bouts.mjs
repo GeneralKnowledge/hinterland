@@ -1,4 +1,4 @@
-// Looks at the fights without end in the Watch menu: node hinterland/tools/bouts.mjs [n=1] [at=20,40] [view=0] [great] [phone] [won] [game]. LOOK=folder keeps the pictures.
+// Looks at the fights without end in the Watch menu: node hinterland/tools/bouts.mjs [n=1] [at=20,40] [view=0] [great] [phone] [won] [game]. LOOK=folder keeps the pictures, BIG=1 twice as sharp.
 //   n: the fight's number, at: seconds into it, won: on to its end as well, game: goes to it from inside the pit as somebody would, presses every button, and comes back out again.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const p = await (
   await b.newContext(
     has('phone')
       ? { viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }
-      : { viewport: { width: 1280, height: 800 } },
+      : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: process.env.BIG ? 2 : 1 },
   )
 ).newPage();
 p.on('pageerror', e => say(false, e.stack));

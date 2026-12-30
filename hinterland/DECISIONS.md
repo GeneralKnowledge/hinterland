@@ -393,6 +393,9 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 Reuben asked for a review of how the simulations hang together, and then for the core before anything new.
 
 - **Nothing lives only near the traveller.** Before, the streets of a city and the villages of the valley went on only while somebody was near, and caught up with less than the others had. Now everything goes by one clock, whether it is drawn or not.
+- **Households, not beds.** A city keeps its thousand people in about 290 homes (Reuben, 30 December 2026): families, houses shared by several, bunkhouses, guards' quarters and one
+  orphanage, which the city pays for as long as it has anything. The other houses are workshops and stores. What stands in a room follows from who really sleeps there, and who only
+  sleeps under the same roof is no family.
 - **There is one kind of person.** Whoever the roads speak of is somebody who lives there. For the thousand of a city this is only true from the moment something happens to them: until then who they are follows from a number, and costs nothing.
 - **Systems do not reach into each other.** They write down what happened, and `base/follows.js` says what follows. A new link is a line there.
 - **What nobody writes down is noticed anyway.** Each morning a place compares itself with yesterday. So a new way of dying does not need to know who mourns.

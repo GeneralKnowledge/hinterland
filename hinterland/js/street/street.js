@@ -47,6 +47,11 @@ export class StreetLife {
     // guards and rulers live where they like, and some work in the city's taverns and smithies
     return this.at.has(m.home.i) && m.job !== 'guard' && !m.role && !(m.i >= 700 && m.i < 729);
   }
+  // Is that one of its doors?
+  has(i) {
+    this.homes();
+    return this.at.has(i);
+  }
   // The doors are there: the street can begin. day: the day of the whole world.
   begin(day) {
     const { city } = this,

@@ -34,7 +34,7 @@ import { Keeper } from './pigeons.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
 import { Panic, onlooker } from './panic.js';
-import { PEOPLE, Thousand, jobOf, beds } from './thousand.js';
+import { PEOPLE, Thousand, homes, jobOf, lodgings } from './thousand.js';
 import { Rampart } from './rampart.js';
 import { AGE } from './fabric.js';
 import { taken, pack, unpack } from './districts.js';
@@ -363,8 +363,8 @@ function one(i, home, { dyes, look, def }, q, name) {
       parents: [],
       grows: blood(
         i + look + (q === born ? 0 : Math.floor(1e5 * q(12))),
-        [1e5, 2e5].map(n => blood(n + (home?.i ?? 0))),
-      ), // one door, one family
+        [1e5, 2e5].map(n => blood(n + homes(look).of[i])),
+      ), // one household, one family
       thin: job === 'guard' ? 0 : Math.max(0, 0.7 * q(11) - 0.35),
     },
     k: NaN,
@@ -451,9 +451,10 @@ function spot(m, k, city, from) {
   }
   if (job === 'maker') {
     if (h(4) < 0.25) return city.crowd(h);
-    const hammers = q(13) < 0.55,
-      [x, z] = (home.bench ??= city.beside(...(home.by ?? home.via?.[0] ?? site.from(home, 1.6, 0.2)), home));
-    return at(x, z, hammers ? 'hammering' : 'fixing-kneeling', { gear: hammers ? GEAR.tool : GEAR.none, yaw: h(6) * TAU, via: home.by ? home.via : undefined }); // prettier-ignore
+    const shop = m.shop ?? home,
+      hammers = q(13) < 0.55,
+      [x, z] = (shop.bench ??= city.beside(...(shop.by ?? shop.via?.[0] ?? site.from(shop, 1.6, 0.2)), shop));
+    return at(x, z, hammers ? 'hammering' : 'fixing-kneeling', { gear: hammers ? GEAR.tool : GEAR.none, yaw: h(6) * TAU, via: shop.by ? shop.via : undefined }); // prettier-ignore
   }
   if (job === 'faithful') {
     const p = city.holy[i % city.holy.length];
@@ -481,9 +482,9 @@ function spot(m, k, city, from) {
   // At noon many eat what they have beside their door, and when it gets cool they sit there and talk. The market is fullest in the morning.
   const noon = part > 0.29 && part < 0.36,
     late = part > 0.52 && part < 0.68;
-  if ((noon && h(12) < 0.36) || (late && h(12) < 0.42)) {
+  if (!(m.nth > 1) && ((noon && h(12) < 0.36) || (late && h(12) < 0.42))) {
     const [x, z] = home.by ?? home.via?.[0] ?? site.from(home, 1.4, 0.9),
-      s = i & 1 ? 0.55 : -0.55;
+      s = m.nth & 1 ? 0.55 : -0.55; // there is room for two
     return at(x + s * cos(home.yaw) + 0.8 * sin(home.yaw), z - s * sin(home.yaw) + 0.8 * cos(home.yaw), noon ? 'munch' : h(13) < 0.5 ? 'sit-ground-idle' : 'idle-talking', { yaw: home.yaw + PI + 0.5 * s }); // prettier-ignore
   }
   if (part > 0.03 && part < 0.2 && h(12) < 0.25) return city.crowd(h);
@@ -1129,9 +1130,15 @@ export class City extends Part {
     }
     this.#lodges();
   }
-  // Who their other half is, and whose place somebody of the street has.
+  // Where they work, who their other half is, and whose place somebody of the street has.
   #lodges() {
+    if (!this.folk.length) return; // nobody has come near yet: who lives where is asked of `beds`
+    const { nth, shops } = this.lodging,
+      at = new Map(this.doors.map(d => [d.i, d]));
+    for (const m of this.folk) m.shop = null;
+    for (const [d, i] of shops) this.folk[i].shop = at.get(d);
     for (const m of this.folk) {
+      m.nth = nth[m.i];
       if (m.i & 1) m.pair = this.folk[m.i - 1].home;
       m.moved = this.#given(m.i);
     }
@@ -1139,10 +1146,13 @@ export class City extends Part {
   #given(i) {
     return !!this.street && !Places.has(i) && i !== KEEPER && this.street.mine({ i, home: this.beds[i], job: jobOf(i), role: ROLES[i] }); // prettier-ignore
   }
-  // Behind which door each of the thousand lives.
-  get beds() {
-    if (this.made?.of !== this.doors) this.made = { of: this.doors, l: beds(this.doors, this.kind.look) };
+  // Behind which door each of the thousand lives, and what each house is for (lodgings.js).
+  get lodging() {
+    if (this.made?.of !== this.doors) this.made = { of: this.doors, l: lodgings(this.doors, this.kind.look, d => !!this.street?.has(d.i)) }; // prettier-ignore
     return this.made.l;
+  }
+  get beds() {
+    return this.lodging.beds;
   }
   around(x, z, r) {
     const C = 24,

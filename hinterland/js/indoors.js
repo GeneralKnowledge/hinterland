@@ -15,14 +15,20 @@ import { LEAKS } from 'base/ruin.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
 import { roomOf, aloft, storey } from './raise.js';
 import { palace } from './palace.js';
+import { jobOf } from './thousand.js';
 import { near } from './ancestors.js';
 
 const { hypot, floor, max, min, abs, round } = Math,
   THICK = 0.3,
   WALL = { wood: WOOD, daub: DAUB, stone: STONE },
   // Most houses of a row are nobody's in particular. What people there live by, the commonest first.
-  ROWS = ['labourer', 'porter', 'weaver', 'spinner', 'cobbler', 'potter', 'hawker', 'cooper', 'guard', 'chandler', 'trader', 'faithful', 'smith', 'carpenter', 'baker'], // prettier-ignore
-  GREAT = ['trader', 'reckoner', 'landlord', 'faithful', 'guard'];
+  ROWS = ['labourer', 'spinner', 'hawker', 'labourer', 'cobbler', 'raker', 'weaver'],
+  // what is done at home by those who do that in the city (thousand.js), and in a house where nobody sleeps
+  WORK = { trader: ['trader', 'trader', 'reckoner', 'landlord'], maker: ['weaver', 'spinner', 'cobbler'], faithful: ['faithful'], guard: ['guard'], carrier: ['porter'], townsman: ROWS },
+  MEANS = ['trader', 'maker', 'guard', 'faithful', 'townsman', 'carrier'],
+  CRAFT = ['weaver', 'cobbler', 'potter', 'cooper', 'chandler', 'carpenter', 'smith', 'baker'],
+  STORE = ['hawker', 'porter', 'woodcutter', 'innkeeper', 'miller', 'hawker'],
+  ROOM = { bunk: 'dormitory', watch: 'dormitory', orphans: 'dormitory' }; // prettier-ignore
 // A cabin of any shape with its rooms (base/shaped.js), as within.js wants it, and what those who live there made of each.
 const as = R => ({ pts: R.pts, high: R.top - R.floor, top: R.top - R.floor + 1, windows: R.windows.map(w => ({ ...w, sill: w.low })), posts: R.posts.map(p => [...p, 0.14]), hearth: R.hearth && { x: R.hearth.x, z: R.hearth.z, yaw: R.hearth.yaw + Math.PI } }), // prettier-ignore
   given = (plan, h, who) => {
@@ -145,6 +151,7 @@ export function indoors(g) {
       }
       for (const d of c.doors) {
         if (abs(d.x - X) > r + 2 || abs(d.z - Z) > r + 2) continue;
+        let room0; // what the whole of it is for, if it is no home
         const id = `${c.name}:${d.i}`,
           q = n => hash(d.i, n, 2021);
         // whoever keeps the families of a street knows them by name
@@ -173,20 +180,24 @@ export function indoors(g) {
           who.short = known.coin < 4 ? 0.6 : 0;
           drawn(id, who, () => ({ kin: g.artists.street(c, known), at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (o => g.artists.wealthy(o.kin, { home: id, means: who.means, sand }))); // prettier-ignore
         } else {
-          const grand = d.means > 0.85,
-            n = 1 + floor(4.5 * q(3)),
-            kids = min(n - 1, floor(4 * q(4)));
+          // who really sleeps there, and what they do (lodgings.js); or what is made there, and then nobody does
+          const { use, shops } = c.lodging,
+            home = use.get(d.i),
+            l = (home?.folk ?? []).filter(i => !(i in c.dead)),
+            grown = l.filter(i => jobOf(i) !== 'child'),
+            likely = grown.map(jobOf).sort((a, b) => MEANS.indexOf(a) - MEANS.indexOf(b))[0];
           Object.assign(who, {
-            heads: n,
-            kids,
-            babes: +(n > 2 && n - kids > 1 && q(5) < 0.2),
+            heads: l.length,
+            kids: l.length - grown.length,
+            babes: +(home?.kind === 'family' && l.length > grown.length && grown.length > 1 && q(5) < 0.2),
             old: +(q(6) < 0.2),
+            women: count(grown, i => sexOf({ name: c.thousand.nameOf(i) }) === 1),
           });
-          who.women = some(n - kids - who.babes, q(10));
-          who.trade = (grand ? GREAT : ROWS)[
-            floor((grand ? GREAT : ROWS).length * q(7) ** (grand ? 1 : 1.3))
-          ];
-          who.means = grand ? 0.75 + 0.25 * q(8) : 0.1 + 0.55 * q(8);
+          who.heads += who.babes; // nobody counts them before they can walk
+          if (home?.kind === 'shared') who.shared = home.homes;
+          room0 = home ? ROOM[home.kind] : 'workshop';
+          const does = home ? (WORK[likely] ?? ROWS) : shops.has(d.i) ? CRAFT : STORE;
+          who.trade = room0 === 'dormitory' ? null : does[floor(does.length * q(7))];
         }
         const Q = c.quarter,
           up = d.i >= UPSTAIRS,
@@ -194,7 +205,6 @@ export function indoors(g) {
         if (!h || h.state !== 'stands') continue;
         if (!known) {
           who.means = up ? h.means * 0.5 : h.means;
-          if (h.means < 0.6 && GREAT.includes(who.trade) && who.trade !== 'guard') who.trade = 'labourer';
         }
         who.years = min(who.years, max(0.5, (Q.fabric.s.year ?? 40) - h.since));
         if (known) lived(who, S.past(d.i));
@@ -212,6 +222,7 @@ export function indoors(g) {
         if (dug > 0.6) continue; // built into the hill: nobody has dug it out yet
         const room = up ? roomOf(own, own.out.map(() => ({ free: 9, other: null, high: 0 })), THICK) : roomOf(h, Q.fabric.near(h), THICK, loft ? 1 : 0), // prettier-ignore
           stone = own.mat === 'stone' || (own.reused && own.mat === 'daub');
+        if (room0) room.use = room0;
         if (!up && dug > 0.05) {
           room.high -= dug;
           if (room.door) room.door.high = 1.95 - dug;

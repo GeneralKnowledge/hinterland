@@ -1609,6 +1609,7 @@ export class Fabric {
         by: [x + ux * l, z + uz * l],
         way: h.way,
         means: h.means,
+        size: h.size,
       },
       via = [];
     if (h.kind === 'back') {

@@ -10,7 +10,6 @@ import { finery } from './finery.js';
 import { LOTS, lots, needs } from './wears.js';
 import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
-import { Held } from './held.js';
 import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
 import { Touch } from './touch.js';
@@ -20,6 +19,8 @@ import { Pictures, SIDES, ACROSS } from './pictures.js';
 import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
 import { together } from './handed.js';
 import { spare } from './spare.js';
+import { cross, unit } from './grips.js';
+import { Held, THINGS } from './held.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -891,6 +892,9 @@ const FEW = 10, // how many have fingers at once
   APART = 18, // how many pieces of those a blade has opened can be drawn at once, two or three for each of them
   DARK = 75, // beyond the finest map of shadows nobody's own can be told
   ROW = ['aAt', 'aHow', 'aDo', 'aWho', 'aFit', 'aLook'],
+  PLAIN = 13, // metres, from which somebody who only stands there (packed.js) has no features
+  SEEN = new THREE.Frustum(),
+  VIEW = new THREE.Matrix4(),
   BALL = new THREE.Sphere();
 export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6, bow: 7 },
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
@@ -931,10 +935,18 @@ export function guise(id, { sign = null, skins = 1, first = false } = {}) {
 }
 export class Crowd {
   // uFolk: { value: [colour of each people] }; uFire: { value: Vector4 }, the nearest fire and how strong it is. mat: what things made with a Mason
-  // are drawn with. into: a THREE.Group that stands at 0, 0, 0, for people in a room of their own (stage.enter): they are put in it, and lit by its lamps. With mat (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
+  // are drawn with. packed: there may be some with `packed` (packed.js), who only stand there: they are plain from nearer on, and who is behind the eye is not drawn. into: a THREE.Group that stands at 0, 0, 0, for people in a room of their own (stage.enter): they are put in it, and lit by its lamps. With mat (and stage.moves) people really hold their tools, baskets and buckets (uses.js); without, these are part of the body's shape.
   constructor(
     stage,
-    { max = 64, uFolk, uFire, uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) }, mat, into = null },
+    {
+      max = 64,
+      uFolk,
+      uFire,
+      uBounce = { value: new THREE.Vector3(0.035, 0.035, 0.035) },
+      mat,
+      into = null,
+      packed = false,
+    },
   ) {
     this.stage = stage;
     this.max = max += stage.moves ? FEW : 0;
@@ -948,6 +960,8 @@ export class Crowd {
     this.known = new Map();
     this.n = 0;
     this.tick = 0;
+    this.packed = packed;
+    this.still = packed && new Uint8Array(max); // which rows are such people
     this.uniforms = { uFrom: this.from, uFolk, uFire, uBounce };
     // What is known of each, a row for a person: where they are, how they stand, what they have on.
     this.row = {};
@@ -976,7 +990,7 @@ export class Crowd {
       split = body(fine);
       this.few = this.#layer(fine, FEW, see, room);
       this.off = this.#layer(shape(true, false, false, true), max, see, room);
-      this.dim = !into && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
+      this.dim = (!into || packed) && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
       this.shadow = !into && this.#layer(shape(true, false, false, true), max, dark, stage.shade);
       this.gloom = !into && this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
     } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
@@ -1065,6 +1079,8 @@ export class Crowd {
           if (w & (1 << k) && o.lots[k][1]) write((o.parts[k] ??= o.part(k)), i);
       },
       wears = [];
+    // a room has no frustum of its own, and mostly needs none
+    if (this.packed) SEEN.setFromProjectionMatrix(VIEW.multiplyMatrices(stage.cam.projectionMatrix, stage.cam.matrixWorldInverse)); // prettier-ignore
     for (let i = 0; i < this.n; i++) {
       const X = A[i * 4] + x,
         Y = A[i * 4 + 1] + y,
@@ -1076,7 +1092,16 @@ export class Crowd {
       if (shadow && (d < DARK || !gloom)) put(gloom && d > 12 && !fur ? gloom : shadow, i);
       BALL.center.set(X, Y + 1, Z);
       BALL.radius = 1.7 * A[i * 4 + 3];
-      if (this.into || stage.frustum.intersectsSphere(BALL)) far.push([d, i, fur]);
+      if (this.packed) {
+        if (!SEEN.intersectsSphere(BALL)) continue;
+        // those who only stand there are plainer sooner: there are four of them in front of each other
+        const o = this.still[i] ? (d > PLAIN ? dim : d > PLAIN / 3 ? off : null) : null;
+        if (o) {
+          put(o, i);
+          continue;
+        }
+      } else if (!this.into && !stage.frustum.intersectsSphere(BALL)) continue;
+      far.push([d, i, fur]);
     }
     if (few && far.length > 1) far.sort((a, b) => a[0] - b[0]);
     for (const [d, i, fur] of far) {
@@ -1124,6 +1149,14 @@ export class Crowd {
         { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F, aLook: K } = this.row,
         fit = p.fit ?? NONE;
       let k = this.known.get(p.id);
+      if (this.still) this.still[n] = 0;
+      if (p.packed) {
+        if (!k) this.known.set(p.id, (k = { mover: {}, yaw: p.yaw }));
+        this.#packs(p, k, n, dt, set, fit);
+        this.n++;
+        continue;
+      }
+      if (k && !k.mover?.show) k = null; // they only stood there until now
       if (!k || Math.hypot(p.x - k.x, p.z - k.z) > 5)
         this.known.set(
           p.id,
@@ -1286,6 +1319,52 @@ export class Crowd {
     this.bloody = bloody;
     if (this.tick % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.tick - 200) this.known.delete(id);
+  }
+  // Somebody in a house so full that all they can do is stand there (packed.js).
+  #packs(p, k, n, dt, set, fit) {
+    const { eye, U } = this.stage,
+      { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F, aLook: K } = this.row,
+      { packed: q } = p,
+      tall = p.tall ?? 1,
+      o = n * PARTS * 8,
+      own = q.kept && k.was === n; // still in the same row, so what was there last time still is
+    this.still[n] = 1;
+    set(A, n, p.x - eye.x, p.y - eye.y, p.z - eye.z, tall);
+    // every other picture is enough for them, and for those further off every third
+    q.owes = (q.owes ?? 0) + dt;
+    if (!own || (this.tick + p.id) % (p.d > 6 ? 3 : 2) === 0) {
+      q.pose(this.pose, o, U.uTime.value, q.owes);
+      q.owes = 0;
+      q.kept = true;
+    }
+    if (!own || k.p !== p) {
+      set(W, n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), 0);
+      set(F, n, fit[0], fit[1], fit[2], fit[3]);
+      set(K, n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
+    }
+    set(H, n, p.yaw, q.holds ? (q.holds.side < 0 ? 1 : 2) : 0, 0, p.build ?? 0);
+    set(D, n, 0, q.now * (0.35 + 0.35 * Math.sin(U.uTime.value * (2 + 2 * q.pace[0]) + p.id)), -1, (p.id * 0.618) % 1); // prettier-ignore
+    Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, row: n, was: n, pose: this.pose, p, go: 0, seen: this.tick }); // prettier-ignore
+    const { holds } = q;
+    if (!holds || !this.held) return;
+    // whatever it is, a mug above all, stays upright however the hand goes; paper goes with the arm
+    const s = holds.side < 0 ? -1 : 1,
+      hand = s < 0 ? PART.handL : PART.handR,
+      palm = moved(this.pose, o, hand, [s * 0.23, 0.79, -0.01]),
+      wrist = moved(this.pose, o, hand, [s * 0.225, 0.87, 0]),
+      c = Math.cos(p.yaw) * tall,
+      e = Math.sin(p.yaw) * tall,
+      way = v => [c * v[0] + e * v[2], v[1] * tall, c * v[2] - e * v[0]],
+      along = palm.map((v, i) => v - wrist[i]),
+      l = Math.hypot(...along) || 1,
+      up = holds.along ? along.map(v => v / l) : unit([along[0] * 1.2, 1, along[2] * 1.2]),
+      flat = Math.hypot(along[0], along[2]) || 1,
+      ahead = holds.along ? null : [along[0] / flat, 0, along[2] / flat],
+      X = unit(ahead ? cross(up, ahead) : cross(up, Math.abs(up[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0])),
+      Z = cross(X, up),
+      g = THINGS[holds.thing].grips[0].at,
+      at = way(palm.map((v, i) => v - X[i] * g[0] - up[i] * g[1] - Z[i] * g[2]));
+    this.held.add(holds.thing, { at: [p.x + at[0], p.y + at[1], p.z + at[2]], X: way(X), Y: way(up), Z: way(Z) }, 1, 0); // prettier-ignore
   }
   // What is on the one in this row (gore.js). Whether there is anything.
   bleeds(n, g) {

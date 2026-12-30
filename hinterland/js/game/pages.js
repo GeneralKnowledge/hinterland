@@ -179,7 +179,7 @@ export function pages(g) {
       if (own.length) l.unshift({ head: 'Your life' }, ...own.map(text => ({ text })));
       const land = g.farms.notes();
       if (land.length) l.push({ head: 'On the land' }, ...land.map(text => ({ text })));
-      const asked = errands.notes();
+      const asked = [...errands.notes(), ...g.offices.notes()];
       if (asked.length) l.push({ head: 'What you have been asked' }, ...asked.map(text => ({ text })));
       const hall = g.cities.flatMap(c => c.hall.notes(() => leaf.start()));
       if (hall.length) l.push({ head: 'At court' }, ...hall);
@@ -230,7 +230,9 @@ export function pages(g) {
           text: `${none.length === standing.ids.length ? 'Nobody has an opinion of you yet: not' : 'No opinion of you:'} ${none.length > 1 ? `${none.slice(0, -1).join(', ')} or ${none.at(-1)}` : none[0]}.`,
         });
       l.push({ head: 'What has happened lately' });
-      const news = ledger.deeds(
+      const news = roads.trade.tales.around(
+        st.x,
+        st.z,
         {
           kind: [
             'war',

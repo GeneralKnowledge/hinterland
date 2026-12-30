@@ -936,6 +936,7 @@ export function raise(b, f, h, near, high) {
     D: max(...zs) - min(...zs),
     H: y,
   });
+  return raw || h.kind !== 'house' ? null : { out: o, high: y }; // what of it nobody can see through
 }
 // The raised courts. mine(p): whether it is to be drawn now; y(x, z): how high the ground is.
 export function ground(b, f, fab, mine, y) {

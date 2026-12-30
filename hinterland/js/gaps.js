@@ -1,5 +1,6 @@
 // What fills the gaps between the houses of a city (base/townfill.js, gaps): what somebody put there because the corner was free. Each is drawn in its
 // own frame, its front towards +z, no wider and no deeper than its gap. b: what is seen from far off and bumped into, f: what only matters near by.
+import { cages, pens } from 'base/pigeontools.js';
 import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, cart, windowOf } from 'base/homes.js';
 import { put, stick, bucket, sack, stool, rag, chopping } from 'base/goods.js';
 import { dug, drawWell } from 'base/wells.js';
@@ -298,10 +299,9 @@ const DRAW = {
       for (let i = 1; i < 6; i++) stick(f, [0.68, i * 0.35, 1.75 - i * 0.12], [1.16, i * 0.35, 1.75 - i * 0.12], 0.045); // prettier-ignore
     }
     // the baskets they travel in, with a lid; and what is under a ledge where birds sit
-    for (let i = 0; i < 3; i++) {
-      const p = put(f, -1.2 + 0.1 * i, i === 2 ? 0.42 : 0, 0.35 + 0.62 * (i % 2), q(20 + i));
-      p.block(0, 0, 0, 0.58, 0.38, 0.42, { mat: STRAW, course: 0.1, seed: q(23 + i), ...no }).block(0, 0.38, 0, 0.62, 0.05, 0.46, { mat: STRAW, ...no }); // prettier-ignore
-    }
+    cages(f, pens(dry), q);
+    woven(put(f, dry ? 1.3 : 1.05, 0, dry ? 1.35 : -0.2, 0.3), q(20), { form: 'hamper' });
+    woven(put(f, dry ? 1.28 : 1.0, 0.38, dry ? 1.33 : -0.22, 0.6), q(21), { form: 'hamper', size: 0.85 });
     for (let i = 0; i < 9; i++) f.block((q(30 + i) - 0.5) * 2, 0.012, 0.9 + 0.35 * q(40 + i), 0.09, 0.01, 0.13, { mat: DAUB, tx: 1.2, ...no, yaw: 6 * q(50 + i) }); // prettier-ignore
   },
   well(b, f, { q, y, dry }) {

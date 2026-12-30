@@ -29,6 +29,7 @@ import { stuckIn } from './stuck.js';
 import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
+import { spare } from './spare.js';
 
 const SLOT = 0.03,
   KIND = { human: 0, machine: 2, old: 3 },
@@ -75,7 +76,10 @@ export const houseOf = (p, n) =>
   Math.max(1, n);
 
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
-  CLOSE = 60; // or through somebody else
+  CLOSE = 60, // or through somebody else
+  THINKS = 3, // while the game is thrifty all is thought through for one picture in so many (#haste)
+  APART = 60; // or whether anybody has moved in this very picture (#haste)
+let turns = 0;
 const LINTEL = 1.72; // how high the doors of a village are (door() in handmade.js)
 const ARMED = /sword|weapon|swing|slam|thrust|display|reload|spear/; // movements for which a weapon is in the hand
 export class People {
@@ -520,8 +524,78 @@ export class People {
     Object.assign(f, { trade, rank, sort, mode: style?.mode, set: style?.set[p.id] });
     return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, ...f.more }).fit); // prettier-ignore
   }
+  // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
+  // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and
+  // all (#drawn). The time is made up for. '': all of it, as always where somebody fights, pulls a cart close by, or was drawn from somewhere else.
+  #haste(dt) {
+    const { eye } = this.stage,
+      e = (this.stood ??= { x: 1e9, z: 0, n: (turns = (turns + 1) % 6), dt: 0 }),
+      apart = (this.list?.[0]?.d ?? Infinity) > APART;
+    e.n++;
+    if (
+      !spare.thrifty ||
+      !(dt > 0) ||
+      !this.list ||
+      this.fray.size ||
+      Math.hypot(eye.x - e.x, eye.z - e.z) > 4 ||
+      e.dt + dt > (apart ? 0.12 : 0.075) ||
+      e.n % THINKS === 0 ||
+      (!apart && (this.onDrawn || this.shown || this.list.some(o => o.d < 20 && (o.rig || o.fray)))) // whoever has a last word on a pose has it in every picture
+    ) {
+      Object.assign(e, { x: eye.x, z: eye.z });
+      return '';
+    }
+    e.dt += dt;
+    return apart ? 'wait' : 'glide';
+  }
+  // In the picture for which it was all thought through they are drawn a third of the way from where they were, and in the next two, the gliding ones, further on, up
+  // to where they are now: nobody ever goes too far and has to come back.
+  #drawn(list, dt, since) {
+    const { crowd } = this,
+      { known } = crowd,
+      moved = [];
+    this.round = (this.round ?? 0) + 1;
+    for (const o of list) {
+      const k = o.d < 60 && known.get(o.id);
+      if (!k) continue;
+      const w = (k.was ??= [o.x, o.y, o.z, 0]),
+        { x, y, z } = o;
+      if (w[3] === this.round - 1 && Math.hypot(x - w[0], z - w[2]) < 7 * dt)
+        moved.push([o, w[0], w[1], w[2], x, y, z]);
+      w[0] = x;
+      w[1] = y;
+      w[2] = z;
+      w[3] = this.round;
+    }
+    this.moved = { l: moved, n: 0 };
+    this.#glide(list, since);
+  }
+  #glide(list, since) {
+    const { l, n } = this.moved ?? { l: [], n: THINKS },
+      a = Math.min(1, (n + 1) / THINKS);
+    if (this.moved) this.moved.n++;
+    if (a < 1)
+      for (const [o, x, y, z, X, Y, Z] of l) {
+        o.x = x + (X - x) * a;
+        o.y = y + (Y - y) * a;
+        o.z = z + (Z - z) * a;
+      }
+    this.crowd.show(list, since);
+    if (a < 1)
+      for (const m of l) {
+        m[0].x = m[4];
+        m[0].y = m[5];
+        m[0].z = m[6];
+      }
+  }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {
+    const haste = this.#haste(dt),
+      apart = (this.list?.[0]?.d ?? Infinity) > APART,
+      since = dt; // since the last picture
+    if (haste) return haste === 'glide' ? this.#glide(this.list, dt) : undefined;
+    dt += this.stood.dt;
+    this.stood.dt = 0;
     const { eye } = this.stage,
       { up } = this.land,
       list = [],
@@ -622,6 +696,7 @@ export class People {
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
+    for (let i = list.length; i--;) if (list[i].unseen) list.splice(i, 1); // behind a door (refuge.js)
     for (const l of this.lying)
       if (l.ends) {
         const { x, z, done } = l.ends.update(dt);
@@ -655,7 +730,7 @@ export class People {
       if (w)
         ((o.frail = w.frail),
           (o.lost = w.lost.length ? w.lost : null),
-          o.d < 60 && this.gore.shows(o.p, w.list));
+          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -685,8 +760,16 @@ export class People {
     for (const o of list)
       if (!o.piece)
         o.calm = (!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act)));
-    this.crowd.show(list, dt);
+    this.onPlaced?.(list, dt);
+    if (spare.thrifty && !apart && !this.onDrawn && !this.shown && !this.fray.size)
+      this.#drawn(list, dt, since);
+    else {
+      this.moved = null;
+      this.crowd.show(list, apart ? dt : since);
+    }
+    this.onDrawn?.();
     this.laid?.settle(dt);
+    this.shown?.(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;
@@ -875,6 +958,7 @@ export class People {
       this.lying.at(-1).how.mixes = { ...mixes, asks: 0, moves: 0 };
     if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
+  // onPlaced(list, dt), onDrawn(): for a game that has the last word on where somebody is, and on their pose once it is worked out (hinterland/js/borne.js).
   // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
@@ -958,6 +1042,7 @@ export class People {
     }
     if (!who) return null;
     const hit = how && this.#strikes(who, st, yaw, best, how);
+    if (hit && (hit.part === 'shield' || hit.part === 'blade')) this.brawls?.seizes(who);
     if (hit)
       return this.landed(who, hit, hurt, {
         weight:
@@ -1045,7 +1130,7 @@ export class People {
     if (who.man) {
       // one of many: battle.js knows what becomes of them
       const off = stopped || arrow ? null : severs(hit, weight, wear),
-        k = stopped || arrow || off || blunt ? 1 : this.brawls.deep(who, hit, weight, wear);
+        k = stopped || arrow || off ? 1 : this.brawls.deep(who, hit, weight, wear, blunt);
       hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
@@ -1066,7 +1151,7 @@ export class People {
       return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
-      k = stopped || arrow || off || blunt || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear),
+      k = stopped || arrow || off || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear, blunt),
       dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n * k);
     hit.arrow = arrow;
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });

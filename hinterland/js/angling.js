@@ -63,7 +63,7 @@ export class Angling {
     const { g } = this,
       pool = g.traps.pool(x, z);
     if (!pool) return null;
-    const { lives, shoal } = living(g.shoals.near(x, z, NEAR));
+    const { lives, shoal } = living(g.shoals.homes(x, z, NEAR));
     if (!lives.size) return null;
     const { n } = g.traps.stock(pool),
       lake = {};

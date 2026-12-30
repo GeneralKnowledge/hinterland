@@ -13,8 +13,10 @@ import { beside } from 'base/townplan.js';
 import { CITIES } from './lands.js';
 import { front, bare } from 'base/ages.js';
 import { MASONRY, SHAPES, wider, skirt, lid, bulk, crest, cap } from 'base/towers.js';
+import { wall } from 'base/skyline.js';
 import { linesOf, history, walk, rounds, gateAt, HALF, LIFT, TREAD, RISE, GO } from './wall.js';
 
+const SHY = 0.9; // as in quarter.js
 const TAU = Math.PI * 2,
   { min, max, cos, sin, hypot, round, floor, ceil, abs, atan2, sqrt, PI } = Math,
   CELLS = 16,
@@ -1096,6 +1098,30 @@ export class Rampart {
             if (w) w.gaps.push({ at, u: w.k });
           }
     }
+  }
+  // What of today's wall nobody sees through, for base/skyline.js: up to three pieces of one side together, each such stretch overlapping the next, or what
+  // `wall` takes off at the ends would leave gaps. Not where there is a gate, a hole or a breach.
+  get solid() {
+    if (this.shuts?.of === this.w) return this.shuts;
+    const l = [],
+      { line, w, city } = this,
+      whole = p => p && !p.breach && !p.fate && !p.holes.length;
+    w?.parts.forEach((p, i) => {
+      if (!whole(p)) return;
+      const run = [p];
+      while (run.length < 3 && whole(w.parts[i + run.length]) && w.parts[i + run.length].side === p.side) run.push(w.parts[i + run.length]); // prettier-ignore
+      const { at } = city,
+        [u0, u1] = [p.u0, run.at(-1).u1],
+        out = [[u0, -HALF], [u1, -HALF], [u1, HALF], [u0, HALF]].map(([u, v]) => line.at(p.side, u, v)), // prettier-ignore
+        e = wall(
+          out.map(([x, z]) => [at.x + x, at.z + z]),
+          at.y + min(...run.flatMap(q => [q.g0, q.g1])) + min(...run.map(q => q.high)),
+          SHY,
+        );
+      if (e) l.push(e);
+    });
+    l.of = this.w;
+    return (this.shuts = l);
   }
   // The height of the walk on top above the level of the city, or null beside it. x, z from the middle.
   walk(x, z) {

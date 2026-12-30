@@ -3,6 +3,7 @@
 // and whole squares are quietly redone as the dunes move.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { far } from './lanes.js';
+import { spare } from './spare.js';
 
 export const N = 256,
   LEVELS = 12,
@@ -171,6 +172,31 @@ export class Clip {
   stale() {
     for (const v of this.lv) v.old = true;
   }
+  // The same where only so much of it has changed, such as the floor of a village: the rest of every square stays as it is, which saves most of the work.
+  renew(x0, z0, x1, z1) {
+    for (let l = 0; l < LEVELS; l++) this.#part(l, x0, z0, x1, z1);
+  }
+  #part(l, x0, z0, x1, z1) {
+    const v = this.lv[l],
+      p = v.part;
+    v.part = p
+      ? [Math.min(p[0], x0), Math.min(p[1], z0), Math.max(p[2], x1), Math.max(p[3], z1)]
+      : [x0, z0, x1, z1];
+  }
+  // What of a square that is, in its own points: null for all of it, and nothing at all if it lies outside.
+  #within(l, T) {
+    const v = this.lv[l],
+      h = N / 2,
+      [a, b, c, d] = v.part,
+      r = [
+        Math.max(v.cx - h, Math.floor(a / v.s)),
+        Math.max(v.cz - h, Math.floor(b / v.s)),
+        Math.min(v.cx + h, Math.ceil(c / v.s) + 1),
+        Math.min(v.cz + h, Math.ceil(d / v.s) + 1),
+      ];
+    if (r[0] >= r[2] || r[1] >= r[3]) return [];
+    return v.T !== T || (r[2] - r[0]) * (r[3] - r[1]) > 0.7 * N * N ? null : r;
+  }
   // Only a small part of the land has changed, such as a path worn into it: that part of the finer squares is made again at once.
   patch(x0, z0, x1, z1) {
     for (let l = this.low; l < this.top && this.lv[l].s <= 1; l++) {
@@ -182,7 +208,7 @@ export class Clip {
         d = Math.min(Math.ceil(z1 / v.s) + 1, v.cz + h);
       if (a >= b || c >= d) continue;
       this.fill(l, a, b, c, d);
-      if (this.job?.l === l) v.old = true; // what is being made in the background may still have it as it was
+      if (this.job?.l === l) this.#part(l, x0, z0, x1, z1); // what is being made in the background may still have it as it was
     }
   }
   // Whether everything is there already for somebody who stands at x, z: what is missing at the edges is then made up by update().
@@ -192,6 +218,7 @@ export class Clip {
         l < this.low ||
         l >= this.top ||
         (!v.old &&
+          !v.part &&
           v.T === T &&
           Math.abs(Math.round(x / v.s) - v.cx) < 90 &&
           Math.abs(Math.round(z / v.s) - v.cz) < 90),
@@ -205,6 +232,7 @@ export class Clip {
     v.cz = Math.round(z / v.s);
     v.T = T;
     v.old = false;
+    v.part = null;
     if (this.job?.l === l) this.job = null;
     if (this.#recall(l)) return;
     this.fill(l, v.cx - h, v.cx + h, v.cz - h, v.cz + h, finer);
@@ -241,6 +269,50 @@ export class Clip {
     Object.assign(v, { cx: e.cx, cz: e.cz, old: e.T !== v.T, T: e.T });
     this.touch(l);
     return true;
+  }
+  // A part that has been made in the background takes its place, but for what the walker has left behind meanwhile.
+  #patched(l, x0, z0, x1, z1) {
+    const v = this.lv[l],
+      h = N / 2,
+      o = l * N * N,
+      a = Math.max(x0, v.cx - h),
+      b = Math.max(z0, v.cz - h),
+      c = Math.min(x1, v.cx + h),
+      d = Math.min(z1, v.cz + h);
+    if (a >= c || b >= d) return;
+    for (let z = b; z < d; z++)
+      for (let x = a; x < c; x++) {
+        const k = (z & M) * N + (x & M);
+        this.H[o + k] = this.bH[k];
+        this.RK[(o + k) * 2] = this.bR[k * 2];
+        this.RK[(o + k) * 2 + 1] = this.bR[k * 2 + 1];
+      }
+    this.slopes(l, a - 1, c + 1, b - 1, d + 1);
+    this.touch(l);
+  }
+  // Only sand that the wind drives is another a little later. Where hardly anything of a square moves, as in a city or a wood, it is looked at again less often, up to
+  // eight times; until the walker has gone an eighth of it, for what comes in at the edge may be a dune.
+  #calm(l) {
+    const v = this.lv[l],
+      c = v.calm;
+    return c && Math.abs(v.cx - c.cx) < N / 8 && Math.abs(v.cz - c.cz) < N / 8 ? c.k : 1;
+  }
+  // What a square that has been made anew because of the hour differs by from what it was.
+  #moved(j, o) {
+    const v = this.lv[j.l],
+      { cx, cz } = j;
+    if (v.T === j.T) return;
+    let most = 0;
+    if (Math.abs(cx - v.cx) < N / 8 && Math.abs(cz - v.cz) < N / 8)
+      for (let z = cz - N / 2 + N / 8; z < cz + N / 2 - N / 8; z += 3)
+        for (let x = cx - N / 2 + N / 8; x < cx + N / 2 - N / 8; x += 3) {
+          const k = (z & M) * N + (x & M);
+          most = Math.max(most, Math.abs(this.H[o + k] - this.bH[k]));
+        }
+    else most = 1;
+    // so much at once is not seen: a square is drawn from 64 of its own points off, and there it is less than a dot of the screen
+    const k = (0.02 + 0.08 * v.s) / Math.max(1e-6, (most * 0.0016 * 1.7 ** j.l) / Math.abs(j.T - v.T));
+    v.calm = { cx, cz, k: Math.max(1, Math.min(8, k)) };
   }
   update(x, z, T, ms) {
     const h = N / 2,
@@ -286,22 +358,35 @@ export class Clip {
       let worst = 1,
         pick = -1;
       for (let l = low; l < top; l++) {
-        const q = this.lv[l].old ? 1e9 - l : Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l);
+        const q =
+          this.lv[l].old || this.lv[l].part
+            ? 1e9 - l
+            : Math.abs(T - this.lv[l].T) / (0.0016 * 1.7 ** l * this.#calm(l));
         if (q > worst) {
           worst = q;
           pick = l;
         }
       }
       if (pick >= 0) {
-        const v = this.lv[pick];
+        const v = this.lv[pick],
+          only = v.part && !v.old ? this.#within(pick, T) : null;
         v.old = false;
-        this.job = { l: pick, cx: v.cx, cz: v.cz, T, i: 0 };
+        v.part = null;
+        if (only?.length !== 0) this.job = { l: pick, cx: v.cx, cz: v.cz, T, i: only ? only[1] : 0, only };
       }
     }
     const j = this.job;
-    while (j && this.job && performance.now() - t0 < ms) {
+    const step = () => {
+      if (j.only) {
+        const [x0, z0, x1, z1] = j.only;
+        this.row(j.l, j.i, x0, x1, j.T, this.bH, this.bR, 0);
+        if (++j.i < z1) return false;
+        this.#patched(j.l, x0, z0, x1, z1);
+        this.job = null;
+        return true;
+      }
       if (j.i < N) this.row(j.l, j.cz - h + j.i, j.cx - h, j.cx + h, j.T, this.bH, this.bR, 0);
-      else if (j.i === N && this.follow(j)) continue;
+      else if (j.i === N && this.follow(j)) return false;
       else
         this.slopes(
           j.l,
@@ -317,6 +402,7 @@ export class Clip {
       if (++j.i === 2 * N) {
         const o = j.l * N * N,
           v = this.lv[j.l];
+        this.#moved(j, o);
         this.H.set(this.bH, o);
         this.RK.set(this.bR, o * 2);
         this.A.set(this.bA, o * 4);
@@ -327,6 +413,9 @@ export class Clip {
         if (j.l < low) this.low = j.l;
         this.job = null;
       }
-    }
+      return !this.job;
+    };
+    const left = ms - (performance.now() - t0); // what the edges have not taken
+    if (j && this.job && left > 0) spare.work('ground', left, step);
   }
 }

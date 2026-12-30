@@ -274,6 +274,7 @@ export class Medley {
       hands,
       feet: feet.map(f => [f[0], f[1], f[2] + M.at]),
       at: M.at,
+      narrow: M.narrow, // no elbow to the side
       cut: this.cut,
       sore: this.sore,
       part: this.part,

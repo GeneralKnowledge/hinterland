@@ -1,7 +1,7 @@
-// What drawings.mjs and drawn-beasts.mjs have in common: how a plate is packed into a picture, and the list of what there is.
+// For drawings.mjs: how a plate is packed into a picture, and the list of what there is.
 import path from 'node:path';
 import fs from 'node:fs';
-import { VIEWS, BEASTS } from '../js/views.js';
+import { VIEWS } from '../js/views.js';
 
 const to = path.resolve(import.meta.dirname, '../drawings'),
   file = path.join(to, 'index.js'),
@@ -48,8 +48,8 @@ export function keep(k, r, look) {
   const index = Object.fromEntries([...(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').matchAll(/^  (\w+): (\{.*\}),$/gm)].map(m => [m[1], JSON.parse(m[2])])); // prettier-ignore
   index[k] = { ...(r.at && { at: r.at }), d: r.d };
   const l = Object.keys(index)
-    .filter(k => VIEWS[k] || BEASTS[k])
+    .filter(k => VIEWS[k])
     .sort();
-  fs.writeFileSync(file, `// Written by tools/drawings.mjs and tools/drawn-beasts.mjs: where each view of js/views.js was taken, and what it is in lines (base/pen.js), for a wall.\n// prettier-ignore\nexport const PLATES = {\n${l.map(k => `  ${k}: ${JSON.stringify(index[k])},`).join('\n')}\n};\n`); // prettier-ignore
+  fs.writeFileSync(file, `// Written by tools/drawings.mjs: where each view of js/views.js was taken, and what it is in lines (base/pen.js), for a wall.\n// prettier-ignore\nexport const PLATES = {\n${l.map(k => `  ${k}: ${JSON.stringify(index[k])},`).join('\n')}\n};\n`); // prettier-ignore
   console.log(k, ...(r.at ?? []), Math.round(r.plate.length * 0.00075) + ' KB', r.d.length);
 }

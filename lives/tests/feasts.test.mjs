@@ -19,7 +19,10 @@ test('everybody keeps the same four days a year', () => {
   for (const L of MANY) {
     const l = events(L, 'feast');
     assert.equal(new Set(l.map(e => e.day % 96)).size, 4);
-    for (const e of l) assert.equal(l.filter(x => x.day === e.day).length, 2, 'both places');
+    // of more than a year ago the small ones may have been let go of (days.js, #letgo)
+    const late = l.filter(e => L.b.day - e.day <= 96);
+    assert.ok(late.length);
+    for (const e of late) assert.equal(l.filter(x => x.day === e.day).length, 2, 'both places');
     adds(L);
   }
 });

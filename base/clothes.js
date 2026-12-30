@@ -19,6 +19,7 @@ export const KIT = {
   rope: 2048, // for a belt
   strips: 4096, // of cloth wound round the shins
   theirs: 8192, // the second colour is that of their people
+  stripped: 16384, // to the waist, for a fight
 };
 // All of it as one number.
 export function told(o) {

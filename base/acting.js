@@ -55,7 +55,7 @@ const times = (a, b) => [
     return turned(X, Y, cross(X, Y));
   };
 
-export { times, rot, from };
+export { times, rot, from, bent };
 
 // ---- keys to tracks: one for each thing that is named, with how fast it goes through every key
 const TURNS = { hips: 1, turn: 1, bend: 1, head: 1, shaft: 1 },
@@ -525,7 +525,8 @@ export function pose(name, t, a, how = {}) {
       }
     }
     if (!low) to[1] = max(0.045, to[1]);
-    const pole = hinges(sub(to, S), right, up, front, x, HAND),
+    const E = A.now?.elbows?.[side], // which way the elbow points, where whoever moves them says so: [right, up, forwards] of the chest
+      pole = E ? add(add(right.map(v => v * E[0]), up, E[1]), front, E[2]) : A.now?.narrow ? add(add(front, up, -0.5), right, -0.15 * x) : hinges(sub(to, S), right, up, front, x, HAND), // prettier-ignore
       [elbow, wrist] = limb(
         S,
         to,
@@ -565,7 +566,7 @@ export function pose(name, t, a, how = {}) {
   return a;
 }
 // The whole of a pose turned about the upright line through where they are.
-function spun(a, by) {
+export function spun(a, by) {
   const q = about(UP, by),
     [x, , z] = rot(q, [a[0], 0, a[2]]);
   a[0] = x;
@@ -655,19 +656,43 @@ export const some = (kind, n, how = {}, name = kind, long = 5) =>
 const HALF = [10, 9, 5, 7, 11, 6, 8, 12]; // chest, head, left arm, right arm: what `only: 'up'` may touch
 // what is done to somebody, or what they do with nothing in their hands that has to be somewhere
 const FREE =
-  /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|sinks|spins|folds|sitsdown|buckles|gawks|kicks|stamps|knees|bars|sinks|spins|folds|sitsdown|buckles|yawns|stretches|points|shadeseyes|wipesbrow|scratches|crosses|warmshands|whispers|issick|opensshutters|dresses|throwsdice|scrubs|makesbed|treads|blowsfire)/;
+  /^(staggers|stumbles|reels|falls|lies|curls|getsup|stepsback|bumped|sinks|spins|folds|sitsdown|buckles|gawks|kicks|stamps|knees|bars|shovesin|sinks|spins|folds|sitsdown|buckles|yawns|stretches|points|shadeseyes|wipesbrow|scratches|crosses|warmshands|whispers|issick|opensshutters|dresses|throwsdice|scrubs|makesbed|treads|blowsfire)/;
 export class Player {
   constructor() {
     this.w = 0;
     this.t = 0;
   }
+  // Broken off: nothing of it is left.
+  stops() {
+    this.now = this.kept = this.last = null;
+    this.w = 0;
+  }
   // Whether the whole body is taken up by it.
   get full() {
     return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
   }
+  // The same for somebody who comes to it from something else, and goes on to something else: from the pose they are in, and out again (boxing.js).
+  #eases(moves, a, p, dt) {
+    if (!this.now?.eases) {
+      this.kept =
+        this.now && this.last && this.w > 0.05 ? Float64Array.from(this.last) : Float64Array.from(a);
+      this.age = 0;
+    }
+    this.age += dt;
+    this.now = { name: null, eases: true, yaw: p.yaw ?? 0 };
+    this.w = 1;
+    const m = (this.m ??= new Float64Array(a.length));
+    if (this.kept && this.age < 0.35) {
+      m.set(this.kept);
+      moves.mix(m, p.plays.made, smooth(this.age / 0.35));
+      a.set(m);
+    } else a.set(p.plays.made);
+    (this.last ??= new Float64Array(a.length)).set(a);
+  }
   bend(moves, a, p, dt, time, v = 0) {
     if (p.plays?.made) {
       // worked out beforehand: staging.js. Whatever they do next goes on from there
+      if (p.plays.eases) return this.#eases(moves, a, p, dt);
       a.set(p.plays.made);
       (this.last ??= new Float64Array(a.length)).set(a);
       this.now = { name: null, yaw: p.yaw ?? 0 };
@@ -696,13 +721,20 @@ export class Player {
         if (by) {
           spun(this.kept, -by);
         }
-      } else this.w = 0;
+      } else this.w = p.mixes && (p.rides || p.sprawls) && this.yaw === undefined ? 1 : 0; // who is lying when they come into sight has not just lain down
       this.t = 0;
       this.age = 0;
     }
     if (want) this.now = want;
     this.yaw = p.yaw;
     if (!this.now) return;
+    if (this.now.eases) {
+      // out of it, into whatever else they do
+      if ((this.w -= dt / 0.35) <= 0) return this.stops();
+      (this.m ??= new Float64Array(a.length)).set(this.last);
+      moves.mix(a, spun(this.m, this.now.yaw - (p.yaw ?? 0)), smooth(this.w));
+      return;
+    }
     if (this.now.name === null) return void (this.now = this.last = null); // nothing in particular: straight on
     const A = acts(this.now.name);
     this.age += dt;
@@ -977,5 +1009,38 @@ export class Scene {
         return [r / ta, (v[1] * tb) / ta, -f / ta];
       },
     };
+  }
+}
+
+// Down on a knee with a leg that does not carry them, each another way and never still (kneels in medleys.js). As long as they fight, only what the arms leave
+// free goes with it: the legs, and the trunk and the head half; otherwise a hand is on the wound.
+let BELOW, ARMS;
+export class Knees {
+  constructor(id) {
+    const P = PART;
+    BELOW ??= [P.hips, P.thighL, P.thighR, P.shinL, P.shinR, P.footL, P.footR];
+    ARMS ??= [[P.armL, P.foreL, P.handL], [P.armR, P.foreR, P.handR]]; // prettier-ignore
+    this.id = id;
+    this.t = 9 * hash(id, 3, 5611);
+    this.rest = 0;
+    this.of = {};
+  }
+  // k: how far down they are, 0 to 1. how: { side: which leg hurts, weak }. busy: whether the arms have something to do; full: [left, right], hands with something in them.
+  bend(moves, a, k, how, busy, full, dt) {
+    const side = how?.side || this.side || 1;
+    if (!this.medley || side !== this.side) {
+      this.side = side;
+      this.medley = new Medley('kneels', this.id, { part: 'leg', side });
+    }
+    this.t += dt;
+    this.rest += ((busy ? 0 : 1) - this.rest) * (1 - Math.exp(-dt * (busy ? 14 : 2.5)));
+    const m = (this.m ??= new Float64Array(a.length));
+    pose(this.medley.now(this.t, { weak: how?.weak ?? 0 }), this.t, m, {});
+    const w = this.weights ?? (this.weights = Array(a.length).fill(0));
+    w.fill(0);
+    for (const i of BELOW) w[i] = 1;
+    w[PART.chest] = w[PART.head] = 0.35 + 0.5 * this.rest;
+    ARMS.forEach((l, i) => l.forEach(q => (w[q] = full[i] ? 0 : this.rest)));
+    return moves.mix(a, m, k, w);
   }
 }

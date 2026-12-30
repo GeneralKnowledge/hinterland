@@ -292,7 +292,9 @@ export class Commons {
       name = id => (id === 'you' ? 'somebody on foot' : g.roads.name1(id)),
       seen = new Set(),
       l = [];
-    for (const e of g.ledger.deeds(
+    for (const e of g.roads.trade.tales.around(
+      g.st.x,
+      g.st.z,
       { kind: ['robbed', 'gathered', 'broken', 'fight', 'murdered', 'settled land'], since: day - 40 },
       12,
     )) {

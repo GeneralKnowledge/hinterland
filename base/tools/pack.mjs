@@ -5,7 +5,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import { join } from './join.mjs';
 const root = path.resolve(import.meta.dirname, '../..'),
-  LEAVE = ['tools', 'server', 'starter', 'bench', 'tests', 'game.json'],
+  LEAVE = ['tools', 'server', 'starter', 'bench', 'tests', 'prompts', 'game.json'],
   MOST = 512; // files a published page may have
 
 // Which base this is: the last commit that touched it, and its day. "+" means it has changed since.
@@ -98,7 +98,11 @@ export function pack(game, out) {
       .replace(new RegExp(`(\\.\\./)+(${others(game).join('|')})/`, 'g'), './$2/');
   fs.writeFileSync(
     i,
-    s.replace('</head>', () => `<meta name="base" content="${baseStamp()}">\n</head>`),
+    s.replace(
+      '</head>',
+      () =>
+        `<meta name="base" content="${baseStamp()}">\n<meta name="made" content="${new Date().toISOString()}">\n</head>`,
+    ),
   );
   join(out, others(game));
   return fs

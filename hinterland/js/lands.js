@@ -16,8 +16,8 @@ export const LAKE = { x: 92, z: 2150, r: 175 },
   RING = { x: 920, z: 2180, flat: 36, wide: 95 }; // RING: where the storm circle stands, on ground made level for it
 // Where the two great cities stand (city.js), a day's walk apart, one in the sand and one in the forest. y: the height their own ground is counted from; cities.js finds it.
 export const CITIES = [
-    { id: 'meridian', x: 1600, y: null, z: 3900, wide: 470 },
-    { id: 'hartholm', x: -1800, y: null, z: 2700, wide: 445 },
+    { id: 'meridian', x: 1600, y: null, z: 3900, wide: 470, pit: true },
+    { id: 'hartholm', x: -1800, y: null, z: 2700, wide: 445, pit: true },
   ],
   cityAt = (x, z, r = 0) => CITIES.find(c => Math.hypot(x - c.x, z - c.z) < 240 + r);
 const LAND = 12800,

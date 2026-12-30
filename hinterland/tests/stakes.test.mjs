@@ -2,7 +2,13 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const tag = () => ({ style: {}, append() {}, setAttribute() {}, addEventListener() {}, replaceChildren() {} });
+const tag = () => ({
+  style: {},
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  replaceChildren() {},
+});
 globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
 globalThis.addEventListener ??= () => {};
 await import('hinterland/js/lands.js');
@@ -15,7 +21,12 @@ function lives(seed) {
   for (let k = 0; k < 9999 && !(v.tend(), v.ready); k++);
   return v.L;
 }
-const all = [752088, 219359, 376044, 7919].map(lives);
+// Four villages in which somebody has something on their plate, looked for and not named: every change to how they live makes other villages of the same numbers.
+const all = [];
+for (let seed = 7919; all.length < 4 && seed < 7919 + 16; seed++) {
+  const L = lives(seed);
+  if (cast(L, 3).length > 1) all.push(L);
+}
 
 test('looking changes nothing, and gives the same twice', () => {
   for (const L of all) {
@@ -49,7 +60,10 @@ test('a debt that is spoken of is in the book, with the same sum', () => {
         const sum = x.kind === 'debt' && /^You owe .* (\d+) coins?,/.exec(x.text);
         if (!sum) continue;
         n++;
-        assert.ok(L.b.w.debts.some(d => d.end === null && d.n - (d.paid ?? 0) === +sum[1]), x.text);
+        assert.ok(
+          L.b.w.debts.some(d => d.end === null && d.n - (d.paid ?? 0) === +sum[1]),
+          x.text,
+        );
       }
   assert.ok(n);
 });

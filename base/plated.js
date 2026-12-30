@@ -607,6 +607,7 @@ export class Plated {
       dz = q.z - m.z,
       d = hypot(dx, dz) || 1,
       hit = { part: how === 'butt' ? 'head' : how === 'kick' && y < 1.1 ? 'belly' : 'chest', side: 1, x, y: y + battle.up(x, z), z, dx: dx / d, dy: 0, dz: dz / d, fx: dx / d, fz: dz / d, square: 1, fast: 9 }; // prettier-ignore
+    if (how === 'stamp' && battle.r() < 0.45) Object.assign(hit, { part: battle.r() < 0.5 ? 'arm' : 'leg', low: battle.r() < 0.6, side: battle.r() < 0.5 ? -1 : 1 }); // prettier-ignore
     this.stop = 1;
     if (how === 'kick' && battle.boarded(q) && battle.r() < 0.7) hit.part = 'shield';
     this.#lands(q, hit, { weight: how === 'butt' ? 1.9 : how === 'stamp' ? 2.2 : 0.9, blunt: true });

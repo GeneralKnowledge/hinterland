@@ -103,7 +103,7 @@ Three things, kept apart:
 
 ## Saving
 
-A save has a number (`VERSION` in `js/game/state.js`) and one step from each number to the next, each with a test. What can't be read, or comes from a newer page, is put
+A save has a number (`VERSION` in `js/game/state.js`). Old saves need not open (Reuben), so no steps from one number to the next are written or tested. What can't be read, or comes from another version, is put
 aside and not written over. A state with a hole in it never replaces a good one. Whoever plays is told when nothing is being kept.
 
 ## How it works now, point by point
@@ -194,6 +194,63 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   (`lives/larder.js`), and what they take, bring or lose to robbers is gone or there. What is left for more than a year the mice get. Coin is not joined yet: the villages count theirs in smaller money.
 - **Nobody away from a village heard what became of anybody in it.** What happens to people with names on a street or in a village is told on the road like everything else (`js/wordof.js`):
   somebody has opened a shop, run from a master, stood before the judge, been sent away. Everybody on the road knows it at once; how far and how fast word travels is not worked out yet.
+- **Everybody everywhere knew at once what had happened, and knew it right** (30 December 2026). Word now travels (`base/tales.js`): a deed is told where it was done, and goes on with
+  whoever sets out. Whoever tells it on was not there, so a name becomes one they had heard before or is half heard, twelve dead become thirty, and it happened in the place where they
+  heard it. Where the same deed arrives in two ways, the way more have heard stays. A city keeps nine tales, a town six, a farm four, and forgets the rest; a light matter is told for a
+  season, a great one for decades. The seat of a side has birds and hears how it was. Carters, notice boards, strangers at the fire and the page of news tell what is told where one
+  stands. There is no second book: a place keeps the number of a deed and what it has wrong about it, so what the ledger lets go nobody tells any more. Measured over 400 days: about
+  one tale in ten is told wrongly somewhere, 4,000 characters in the saved game, nothing to speak of in time.
+- **Whoever did things unseen was "somebody on foot" for ever** (30 December 2026). Somebody nobody knows by name is now known by how they do it (`manner` in `base/tales.js`): robbing and
+  harming nobody, robbing by night, robbing and leaving the dead, killing and taking nothing, leaving bread. The third time in one place, the place gives whoever it is a name out of
+  `CALLED`, as a deed `figure` that is told on like any other, and further off they call them something else. From then on whatever is done in that way there is theirs, whoever did it.
+  Whoever leaves bread where the quiet thief robs may be taken for the same, and gets a third name. It is one row in the ledger and no record of a person: who it really was is nowhere
+  but in the deeds themselves, while the ledger keeps them. Nobody yet connects a figure with a face.
+- **The reed houses, the reed clothes and the stilts were drawn, and no people ever had them** (30 December 2026). `base/camps.js` had five ways of living for a people in the wild and
+  nothing gave a band one. Now whoever leaves a town because there is nothing to eat goes to live at the rim of a fen, a bog or a mere, if one lies within 1,500 metres (`set.wet`, five
+  such places; `b.wet` in `base/bands.js`): there are fish in it, a little more to eat in every season, and nobody else wants to live there. They do not take to a beast of the wood,
+  move only along the water, and after a season are called after how they are seen to live: the Reed People, the Stilt Walkers, the Long Legs, the Mere Folk. `js/wild.js` asks
+  `style()` what such a life makes of them (`reeds`), and they are dressed by `clad()`: plaited reeds, straw, blue faces, on stilts. In 40 lands about half have such a people, and
+  the wolf people are as common as before (35 of 40 lands on arrival, with and without). The other four ways of camps.js still wait for a reason in the land (an old battlefield,
+  standing stones), and those who leave the two villages over a belief still camp in glades only. Nothing is scripted about them: what they do all day is what every band does.
+- **Those who lived in a cave lived there as anybody would in a glade** (30 December 2026). Whoever is sent away from the two villages and has lived in a dry cave for a season
+  (`way` of a camp in `js/outcasts.js`) has come to live as the cave lets them: `style()` of `base/camps.js` is asked, with the fire they turn to and the cold that drove them in,
+  and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
+  the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
+  It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
+- **Every way a band could change made it stranger or worse** (30 December 2026, Reuben 04:14: "forest hippies ... almost the complete opposite of the barbarians";
+  and the peoples are archetypes that mix through beliefs and events, not strict groups). A band that has had more than it can eat for two weeks outside winter, and
+  welcomes strangers (`ways.guests`), may carry food to the nearest place and leave it (`#plenty` in `base/bands.js`; deed `left food`; `ways.gives`, `b.to`). It makes
+  them more welcoming and the next time comes sooner. With the third time they leave that place something to keep (`N.gift`: garlands, a painted post, a bench, a bed
+  of flowers; deed `made a gift`), are called for it (the Flower People, the Garland Folk, the Barefoot Ones, the Givers) unless they wear a beast's skin, hang strings
+  of flowers round their fire (`flowers` in `base/camps.js`) and dress in every dye at once (`clad('flowers')`). About a quarter of lands have such a band within three
+  years. Whoever has eaten the dead never gives. A band is still one thing made of where it lives, what happened to it and what it holds to: reed people can give, and
+  givers can have a terrible winter. Not there yet: the gift drawn in the village, what they say at their fire, what they ask of a stranger.
+- **Nobody ever came for a taken farm** (30 December 2026, Reuben 04:17: "unless they're having a blood festival ... trick people to come in to rescue them and then
+  shut the gates behind them"; he likes the thought of an army sent home without arms, not the sight of it being done). From the third day a band that holds a farm may
+  feast (`blood feast`; the ring then stays up). Whoever rules the farm sends 10 to 21 men from its seat (`went to free`, a patrol with `rescue`). When they arrive
+  (`arrives` in `base/bands.js`, asked by `base/trade.js`) the gate is shut behind them and they give themselves up (`gave themselves up`, weight 3): each has `maimed`
+  ('arm', a few 'arms'), the party walks home with `maimed`, and at home they are people to feed, not soldiers (`came home maimed`, weight 3; `base/follows.js`: fear,
+  unrest, weariness, less trust in the court). The band has a way `cruel` from then on and is gone within two days. None of it is fought out or drawn: it is told, and it
+  travels as tales. Not there yet: the men seen on the road and in the city as they are, anybody taking revenge, the same for an army in a war.
+- **The marked had nothing to show for it** (30 December 2026, Reuben 04:17: "build a wooden palisade around the town to take over it. And they only do this temporarily").
+  A band that has eaten its dead (`ways.ate`), five or more of them and hungry, may walk into a farm and stay 6 to 14 days (`takes`, `gone` in `base/bands.js`; `b.holds`,
+  `b.back`; deeds `took the place` weight 3 and `left the place`). They eat what is there. Round the houses stands a ring of pointed trunks taller than the eaves, with one
+  gate towards the lane, open by day and shut from dusk, and poles with skulls beside it (`palisade` in `base/camps.js`, kind `ring` in `base/works.js`, placed by `#rings`
+  in `js/wild.js`). The ring is kept (`s.rings`, three at most) and falls in over a year after they have gone. While they are there nobody of the farm is seen out of doors
+  (`held` in `js/homesteads/life.js`); what happens to them is not decided and nothing of it is shown. From then on such a band lives behind stakes and is dressed for it:
+  red on the face, teeth on a string, nobody unarmed (`clad(..., { grim })`). Farms only so far, not the towns: a town's 130 m would need a ring of 800 m. One land in forty
+  over six years. Not there yet: the feast for which the ring stays, luring anybody in, the gate as a trap, and anything done to those who give up.
+- **Hunger in the wood only ever sent people home** (30 December 2026). A band with nothing to eat for three days running in winter, and no barn it could take from that night,
+  may live on the one who died (`#eats` in `base/bands.js`): a deed `ate the dead`, weight 2, so it is told and travels; a mark on each who was there (`m.ate`); a way they have from
+  then on (`ways.ate`), which makes the next time come sooner; no more guests; and a name that does not wear off (the Eaters, the Winter People, the Hollow Bellies). The town they
+  came from goes quiet and afraid (`base/follows.js`). Nothing of it is shown, only told. In 40 lands over four years it happened in two. This is the first piece of the savage
+  people Reuben described on 29 December; what such a people then believes, builds and does to others is not there yet, and must each stand as a rule of its own.
+- **Nothing the traveller did ever brought anybody to them** (30 December 2026). Where a place within two days' walk tells of something done by somebody on foot, one of those who live
+  there may come to the traveller's fire in the evening (`js/sent.js`), before whoever merely happens by: somebody thankful with a loaf where bread was left, somebody hooded where carts
+  were robbed and nobody harmed, somebody paid to look where there were dead, and from the seat of a side, once there is a name or four places tell it, somebody in good boots who has
+  it by bird. They tell it as it is told where they live, wrong number and given name and all. Nobody comes twice for the same deed. Whoever shared their food finds something in the
+  morning: the hooded one leaves a paper naming a place (`st.book.evening.note`), the one from court five coins and an invitation (`.asked`). Nothing reads those two yet. A quiet
+  farmer, of whom nothing is told, is left alone.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from
@@ -238,6 +295,26 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **Seven parts each had a search of their own for the easiest way** (trade roads, village roads, caves, city streets, city plans, farm lanes, winding paths). There is one now, `base/easiest.js`,
   with the same answers. The net of a city's streets is `base/net.js` and knows heights, so that streets can cross above each other. Bands that went home to a city walked through its
   wall and houses, because the way across country ended in the middle of the city; now they go through a gate and by the streets, as citizens and guards do.
+- **A hit breaks off whatever somebody is doing** (Reuben: "animations shouldn't just continue ticking by when new information's there"). The pose they are in is kept and blended from, the longer the further it has to go; the
+  blow turns them and pushes them its own way. A mace on a raised shield can still floor them. No movement may lock anybody.
+- **A long battle is slow.** Two equal walls press for half a minute, draw apart because neither has breath, change rows file by file and press again. It wears on everybody's courage after some minutes, most on the side that has
+  lost more, and that ends it, after 3 to 9 minutes. Shield stops on shield; the fresher wall pushes the other back.
+- **Nobody who is hurt is left on the road** (Reuben, 29 December 2026). A little more than half of those who go down there are alive. Whoever has won puts them on the cart, two at the most, or
+  carries them between two at 1.23 m/s, where a walk is 1.32. Whoever had to run comes back when the others have gone. Whoever has nobody is found by the next who come by, or fetched by two out of the
+  nearest town, once they are missed, five hours later. They are nursed there for days and may still die. Robbers mostly lie where they fell: hardly anybody looks for them.
+- **The wounded are fetched only when nobody stands over them**, and whoever fetches them lets go when an enemy comes. They never go before their own front row or between the two walls (Reuben, 15:14).
+- **Those in the rows hand the fallen back themselves**, one hand each and without leaving their place, and only while there is a gap: whoever leans out with swords over him ends up worse off (Reuben, 15:19). Somebody very bold
+  does it anyway, twice in eight battles. The hand he uses is the one with the weapon, which is not drawn meanwhile. In eight battles 60 of 70 came through the rows and about one in five of the fallen was brought out.
+- **Bystanders who step in use their fists**, unless whoever is playing has a weapon out. From the third on they hang on to the arms; that is thrown off by striking, not waited out.
+- **Whoever runs away runs somewhere.** To a door, by the streets, never past whoever they flee from; they lean against it, and it takes more shoves the more they are and the longer they had. Then some jump from the window above or
+  let themselves down by the hands, and from high up some land badly, which their leg remembers. The nimble climb a low roof or a wall if that is nearer. Guards do not hide.
+- **An old wound teaches and shows.** Eyes, ears, fingers and scars are kept in the one book of a body. Whoever carries them fights a little better, keeps their heart longer, and is not picked first. One of today does neither yet.
+- **A broken limb comes from weight, never from an edge**: a mace, a boot in plate. It is uncommon: two people in eighty in ordinary bouts.
+- **Nobody is made a hero.** A medal, a name and a command come of having been in front when it went well, or of what was left there; whether a ruler thinks of it depends on the ruler. A commander from the ranks leads a war in person,
+  and can fall in it. In three worlds one or two rose that far in twelve years; a world at peace has hardly any medals.
+- **Work hurts people seldom, and nobody is meant for it.** A miller about once in seven years, a farmer or somebody of a street far less. Whoever it has happened to warns the next, and it happens to them less often.
+- **A miracle is one throw, once, for somebody everybody has given up**, and better hands throw better: at most three in ten, and none with a torn shirt. It is told as a miracle because nobody could have known.
+- **What the family binds still has to be looked at.** It used to count as seen to, so that nobody outside a street ever sent for a barber.
 
 ## Thieves (29 December 2026)
 
@@ -255,6 +332,10 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **A day is a list, and one part plays it** (`base/daily.js`). Five places each had their own; everybody still stands where they stood before. The crowd of a city and the camps in the wild keep
 - **Missing roles come out of what is missing** (Reuben asked for apprentices in almost every job and for messenger birds with a keeper, 28 December 2026). None of them is there to be looked at: a pupil makes the forge
   quicker, a bird makes hunters set out sooner, puts more men behind a fence or brings bread, leather is wares in the city's store, and the washers have a reason not to like the tanner.
+- **A keeper of birds is honest until something happens to them** (Reuben, 29 December 2026: cages, somebody who ties the letters on, and who could read them, change them, be bribed or blackmailed, but as
+  standard sends them out and lives their life). Nobody is born dishonest: who gives in follows from hunger, wrongs and what somebody else knows about them. The deed says only what arrived, because nobody in the world
+  knows more until people compare what they were told. A bird that flies there and back is real: it is fed in one place and sleeps in the other. One bird has one letter, so a second one waits; an army is not kept
+  waiting, somebody rides.
 - **A bird only flies home.** So nobody can send one anywhere. It is out there because a cart took it along, and whoever shoots it has silenced it.
 - **Work at the gate is a matter of being known.** How much is asked for follows the season and the weather; who gets it, mostly who had it before.
   theirs: they have no end of the day, and somebody who is late there walks faster.
@@ -297,9 +378,17 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
   A drawing that was given to a neighbour hangs in their house.
 - **About one in twelve can draw** (`artists.js`). What they draw follows from their own life: whoever they share a house with, looking as they do in the street, the nearest real bridge, mill or lake, the day the sun
   went dark, somebody they buried. No list of pictures that the world hands out. It hangs in their home, stays there when they are gone, and a neighbour may have been given one.
-- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real places and beasts were looked at, and the same shader draws them. Everybody has a hand of their own, so no two drawings
+- **What people draw is taken from the game itself** (Reuben, 10:26): real people are sat on a chair, real beasts stand on some grass for it, in the game, at that moment (Reuben, 15:21: nothing made beforehand); only places are still taken beforehand, out of the same land, and the same shader draws them. Everybody has a hand of their own, so no two drawings
   of one bridge are alike. Hinterland has no pictures drawn by us.
 - **Faces are drawn by pen, not taken from pictures.** Faces of invented people made by a computer were tried and laid over the heads: too detailed beside the rest (Reuben, 29 December, 13:12). A few strokes more than the plain head has, by age and person (`base/likeness.js`).
+- **Things can be recognised, and it still looks drawn** (Reuben, 29 December, 13:38). The pen sees in the shade now: a wall that was all dark is drawn by its edges and what is on it. Artists differ in what they
+  work with, not only in how steady they are: most with a pen, some with charcoal, some with a brush and water; what is bought off a tray is often a woodcut.
+- **One sees how well somebody can draw** (Reuben, 29 December, 16:25 and 16:26). Where a child lives, drawings lie on the floor: their own family with the hats and beards they have, their own beasts, what happened to them,
+  and nobody under four can be asked what it is. Most grown people draw plainly; one in six of those who draw is gifted, and masters are paid by houses that have a little over: a fine pen, crossed lines, shade on the face,
+  in a frame. Above that there is only oil, for rulers and the rich.
+- **Rulers and rich houses have themselves painted** (Reuben, 13:38): in their best, in a chair of state or beside it, with the family, velvet and a land behind them. It is the real person with the real clothes of that court; those who ruled
+  before hang there too. Nobody is a painter by trade yet, that waits.
+- **How a house shows what it has follows from one number**, `who.pomp`, from the court's own fashion or from means. A modest court has less of all of it. Tapestries, chandeliers, plate and beds of state stand only where it is high.
 - **Something hangs in many houses**, also where nobody draws: bought, or done by somebody who came through for a meal. What it is follows from where the house stands, what it has and who lives there. It is worked out from the house, not saved.
 - **Maps are paper** (Reuben, 10:27). Carters, innkeepers, hunters draw the land as they have it in their head: wrong by as much as they get about little. What is meant to be found is on none of them.
 - **A hide is worth what the season makes of it**, and lasts five days unless it is scraped and dried by a fire. Feathers lie where large birds really stood.
@@ -327,6 +416,12 @@ villagers with a talent who draw what mattered to them. Not wanted for now: deer
 Reuben asked for a review of how the simulations hang together, and then for the core before anything new.
 
 - **Nothing lives only near the traveller.** Before, the streets of a city and the villages of the valley went on only while somebody was near, and caught up with less than the others had. Now everything goes by one clock, whether it is drawn or not.
+- **Households, not beds.** A city keeps its thousand people in about 290 homes (Reuben, 30 December 2026): families, houses shared by several, bunkhouses, guards' quarters and one
+  orphanage, which the city pays for as long as it has anything. The other houses are workshops and stores. What stands in a room follows from who really sleeps there, and who only
+  sleeps under the same roof is no family.
+- **One engine for stories, in the villages and in the cities** (Reuben, 30 December 2026). `js/street/stories.js` runs the rules of `lives/` over the people of a
+  street and copies none of them. Wrongs go to the city's judge, whoever stands in the square is looked at by all who have time, and what comes out there is true for
+  the judge as well. A street forgets what nobody knows any more, so what is saved stays below about 0.3 million characters a city.
 - **There is one kind of person.** Whoever the roads speak of is somebody who lives there. For the thousand of a city this is only true from the moment something happens to them: until then who they are follows from a number, and costs nothing.
 - **Systems do not reach into each other.** They write down what happened, and `base/follows.js` says what follows. A new link is a line there.
 - **What nobody writes down is noticed anyway.** Each morning a place compares itself with yesterday. So a new way of dying does not need to know who mourns.
@@ -336,6 +431,16 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **Nothing of worth stays lying where people come by.** It is somebody's while one of theirs is with it. In a city, before its gates and where a patrol passes, the guards take it in and keep it eight days for its owner's next cart; then it is the city's. Elsewhere it counts as abandoned after a day and a third. Whoever is hungry does not wait, robbers never do, and if somebody sees that, it is theft. What robbers lose is nobody's.
 - **A dead shopkeeper without family.** An apprentice who knows the trade goes on. Else whoever is owed is paid, the door is sealed for six days, and then a relation has come from far away or the coin is the ruler's. Either way somebody opens the same shop again.
 - **A gang carries off what its people can carry.** The rest stays on the road, and that is where most of what lies about comes from.
+- **A fight in the pit ends as it would have ended with nobody there.** Its winner is reckoned from what both are like. When somebody watches, a bout that really ends that way is looked for beforehand and shown, blow by blow. Only whoever climbs into the ring changes it.
+- **A great night is beside the ordinary evenings, not instead of them** (Reuben, 30 December 2026). People are the ropes: they shove a boxer back in and never knock him down. The hundreds who come from outside are nameless and pay out of the city's purse; most of them only sway, so that a full house costs about twice what an ordinary evening costs to draw.
+- **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.
+- **Judgement and paper** (Reuben, 30 December 2026: "Yes please", to step 3 of the plan for more buildings and jobs). Five houses that stood empty are the city's own: courthouse,
+  hall, record house, scribe and post. They add no second record of anything. The debts, the doors and the judgements of a street *are* its papers, and only what is wrong with one is
+  kept, with who paid for it; so a false deed really moves a house, and the copy really moves it back. Hands count only in a city that is ruled by many; elsewhere they are held up
+  and somebody else decides. A letter is as quick as the cart that has it, and is lost with it, coin and all.
+- **A feud is what two families tell, and nothing else.** No list says who is an enemy of whom. When nobody tells it any more, or the two families marry, it is over. Most families have none.
+- **A plan can fail in every way a real one can.** Who is asked can say no, talk, or be let down afterwards. Nobody plans anything around whoever plays; being asked into one is for later.
+- **Small things are forgotten.** What nobody remembers and nothing goes back to is let go of after a year, so that a saved game stays small.
 
 ## Next
 

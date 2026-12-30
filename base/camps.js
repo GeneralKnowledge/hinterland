@@ -44,7 +44,7 @@ export function style(
     has = k => +keeps.includes(k),
     on = l => +l.includes(to),
     l = [
-      ['stakes', 0.9 * +['robbed', 'war'].includes(why) + 0.5 * has('no strangers') + 0.2 * wood],
+      ['stakes', 0.9 * +['robbed', 'war', 'marked'].includes(why) + 0.5 * has('no strangers') + 0.2 * wood],
       ['reeds', water === null ? 0 : 0.9 * near(water, 90) + 0.6 * on(['lake', 'wind'])],
       ['fallen', field === null ? 0 : 0.9 * near(field, 500) + 0.6 * on(['dead', 'raven'])],
       ['cords', 0.6 * has('no names') + 0.4 * has('no strangers') + 0.5 * on(['stone', 'moon', 'tree']) + 0.3 * stone + 0.2 * +(why === 'shunned')],
@@ -88,11 +88,129 @@ const bed = (b, p) => {
   for (const [u, k] of [[-0.5, 0], [0.5, 1]]) b.block(...p(u, 0.0, 0.1), 0.85, 0.14, 1.75, { ...reed, yaw: k, tx: 0.95 }); // prettier-ignore
 };
 
+// What people hang up who have more than they need and time on their hands (bands.js `gives`): poles round the fire with strings of flowers from one
+// to the next, a wreath on each, and beds of them planted wherever nobody walks.
+export function flowers(b, h) {
+  const N = 9,
+    R = 7.6,
+    top = i => {
+      const a = (i / N) * 2 * PI + 0.3,
+        [x, z] = [sin(a) * R, cos(a) * R];
+      return [x, h(x, z) + 2.3 + 0.5 * chance(i, 61), z];
+    };
+  for (let i = 0; i < N; i++) {
+    const [x, y, z] = top(i),
+      [X, Y, Z] = top((i + 1) % N);
+    drum(b, [x, h(x, z) - 0.3, z], [x, y, z], 0.05, { ...w, thin: 0.7 }, 5);
+    for (let k = 0; k < 6; k++)
+      b.block(x + 0.16 * sin(k), y - 0.05, z + 0.16 * cos(k), 0.16, 0.14, 0.16, rag((i + k) % 8, { yaw: k })); // a wreath
+    if (i === 2) continue; // the way in
+    for (let k = 1; k < 12; k++) {
+      const t = k / 12,
+        sag = 0.7 * 4 * t * (1 - t);
+      b.block(
+        x + (X - x) * t,
+        y + (Y - y) * t - sag,
+        z + (Z - z) * t,
+        0.13,
+        0.13,
+        0.13,
+        rag((i * 3 + k) % 8, { yaw: k, roll: 0.6 }),
+      );
+    }
+  }
+  for (let i = 0; i < 70; i++) {
+    const a = 6.283 * chance(Math.floor(i / 7), 62) + 0.35 * (chance(i, 63) - 0.5),
+      r = 10 + 4 * chance(Math.floor(i / 7), 64) + 1.3 * (chance(i, 65) - 0.5),
+      [x, z] = [sin(a) * r, cos(a) * r],
+      y = h(x, z);
+    b.block(x, y + 0.14, z, 0.03, 0.3, 0.03, { mat: STRAW, ...no });
+    b.block(x, y + 0.32, z, 0.2, 0.12, 0.2, rag(Math.floor(i / 7) % 8, { yaw: i }));
+  }
+}
+// A pole as tall as two men, and on it what is left of a head. It is meant to be seen from the road.
+function pike(b, x, z, i, h) {
+  const y = h(x, z),
+    lean = 0.25 * (chance(i, 31) - 0.5),
+    top = [x + lean, y + 3.9 + 0.9 * chance(i, 32), z + 0.2 * (chance(i, 33) - 0.5)];
+  drum(b, [x, y - 0.3, z], top, 0.075, { ...w, thin: 0.5 }, 5);
+  b.block(top[0], top[1] - 0.02, top[2], 0.26, 0.3, 0.28, {
+    ...pale,
+    yaw: 6 * chance(i, 34),
+    tx: 0.8,
+    tz: 0.85,
+  });
+  b.block(top[0], top[1] - 0.14, top[2], 0.17, 0.12, 0.2, { ...pale, yaw: 6 * chance(i, 34) });
+}
+// Stakes round a whole farm (bands.js `rings`): trunks set side by side, each cut to a point, as tall as the eaves and following the ground. One way in, towards
+// `gate`, between two posts with a beam across; two leaves of split logs, shut or standing open. left: nobody keeps it up, some have fallen in or been taken for
+// firewood. grim: poles beside the way in. o: { R, gate, shut, left: 0..1, grim }
+export function palisade(b, { R = 40, gate = 0, shut = false, left = 0, grim = true }, h) {
+  const n = Math.round((2 * PI * R) / 0.6),
+    WIDE = 2.3;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * PI,
+      off = atan2(sin(a - gate), cos(a - gate)) * R;
+    if (Math.abs(off) < WIDE || chance(i, 41) < 0.5 * left) continue;
+    const r = R + 0.25 * sin(7 * a) + 0.2 * (chance(i, 42) - 0.5),
+      [x, z] = [sin(a) * r, cos(a) * r],
+      y = h(x, z),
+      tall = 4.5 + 0.9 * chance(i, 43),
+      lean = left * 0.5 * (chance(i, 44) - 0.3),
+      top = [x + sin(a) * lean * tall, y + tall * (1 - 0.3 * lean * lean), z + cos(a) * lean * tall],
+      thick = 0.27 + 0.07 * chance(i, 45),
+      fresh = chance(i, 46) > 0.3 + 0.7 * left;
+    drum(b, [x, y - 0.4, z], [x + (top[0] - x) * 0.86, y + (top[1] - y) * 0.86, z + (top[2] - z) * 0.86], thick, { mat: WOOD, thin: 0.9, seed: chance(i, 47), course: 0, solid: left < 0.5 }, 5); // prettier-ignore
+    drum(
+      b,
+      [x + (top[0] - x) * 0.86, y + (top[1] - y) * 0.86, z + (top[2] - z) * 0.86],
+      top,
+      thick * 0.9,
+      { ...(fresh ? pale : w), thin: 0.08 },
+      5,
+    );
+  }
+  // the way in
+  const at = (off, d = 0) => [sin(gate + off / R) * (R + d), cos(gate + off / R) * (R + d)];
+  const posts = [-1, 1].map(s => {
+    const [x, z] = at(s * WIDE),
+      y = h(x, z);
+    drum(b, [x, y - 0.5, z], [x, y + 6.4, z], 0.3, { mat: WOOD, thin: 0.85, solid: true }, 6);
+    return [x, y + 5.8, z];
+  });
+  stick(b, posts[0], posts[1], 0.16, w);
+  for (const s of [-1, 1]) {
+    // a leaf: split logs on two bars, hung on the post
+    const [px, pz] = at(s * WIDE),
+      open = shut ? 0 : 1.25 + 0.2 * chance(s + 2, 48),
+      a = gate + PI / 2 + (s > 0 ? PI : 0) + s * open, // along the wall towards the middle, or swung inwards
+      [ux, uz] = [sin(a), cos(a)];
+    if (left > 0.6 && s > 0) continue;
+    for (let k = 0; k < 7; k++) {
+      const d = 0.2 + k * 0.29,
+        [x, z] = [px + ux * d, pz + uz * d],
+        y = h(x, z);
+      drum(
+        b,
+        [x, y + 0.1, z],
+        [x, y + 4.4 + 0.15 * chance(k, 49 + s), z],
+        0.13,
+        { mat: WOOD, thin: 0.95, solid: shut },
+        5,
+      );
+    }
+    for (const v of [0.9, 3.4])
+      stick(b, [px, h(px, pz) + v, pz], [px + ux * 2.1, h(px, pz) + v, pz + uz * 2.1], 0.06, w);
+  }
+  if (grim)
+    for (const s of [-1, 1])
+      for (const k of [3.4, 5.2, 7.4]) pike(b, ...at(s * k, 4.5 + 1.5 * chance(k, 50 + s)), k + s, h);
+}
 const on = (only, k) => !only || only.includes(k); // of a camp, all of it or only some of its parts
 export const camps = {
   // They were robbed, or burnt out, and it will not happen again. Two rows of stakes lean out, the new ones white where they were cut. No stake has ever
   // stopped anybody: it is so that they can sleep.
-  stakes(b, { many = 8, only = null, site = 0 }, h) {
+  stakes(b, { many = 8, only = null, site = 0, grim = false }, h) {
     if (on(only, 'fire')) {
       fire(b, h, 0.8);
     }
@@ -148,6 +266,7 @@ export const camps = {
           );
         }
     }
+    if (grim && on(only, 'edge')) for (const [g] of GAPS) for (const s of [-1, 1]) for (const k of [3.2, 5]) pike(b, sin(g + (s * k) / EDGE) * (EDGE + 1.6), cos(g + (s * k) / EDGE) * (EDGE + 1.6), k + g, h); // prettier-ignore
     if (on(only, 'tower')) {
       // somewhere to look out from
       const X = -13.5, Z = -8.5, y = h(X, Z); // prettier-ignore
@@ -705,7 +824,7 @@ export function parts({ first, also = [] }, all = [], land = {}) {
   if (first.about !== 'fire' && HELD(first.about)) (o.hang = first.about), (o.out = first.feel === 'fear'), say('hang', first);
   if (legs) say('gait', legs);
   return { ...o, why };
-} // prettier-ignore
+}; // prettier-ignore
 // Draws that. names: how many dead of theirs there are.
 export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}, h) {
   const part = (of, ...only) => camps[of](b, { many, shore, only, site }, h);
@@ -775,7 +894,7 @@ export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}
 // go about (gaits.js). Nothing here is a uniform: a look is what is to be had where they live, and everybody has got hold of something else.
 const { helmet, plates, hide, shield, dark, mantle, feathers, teeth, loins, bare, scar, wraps } = WEAR,
   { gown, apron, cloak, shawl, kerchief, straw, pouch, cowl, rope, strips } = KIT;
-export function clad(style, id, { first = false } = {}) {
+export function clad(style, id, { first = false, grim = false } = {}) {
   const h = k => hash(id, k, 2042),
     of = (l, k) => l[Math.floor(h(k) * l.length) % l.length],
     has = (k, much, bit) => (h(k) < much ? bit : 0),
@@ -792,6 +911,14 @@ export function clad(style, id, { first = false } = {}) {
     o.hood = h(29) < 0.35 ? WILD.ash : h(29) < 0.65 ? WILD.none : 1; // soot, against being seen
     o.gait = 'wary';
     if (h(30) < 0.45) o.gear = GEAR.spear;
+    if (grim) {
+      // those who are marked (bands.js `ate`): nothing is hidden any more. Red on the face and on every edge, teeth on a string, and no one unarmed
+      trim = 0x6e1f18;
+      o.worn |= teeth | (h(31) < 0.5 ? scar : 0);
+      o.hood = h(29) < 0.75 ? WILD.red : WILD.ash;
+      o.gear = h(30) < 0.6 ? GEAR.spear : GEAR.mace;
+      o.gait = 'march';
+    }
   } else if (style === 'reeds') {
     main = of([0x6d7550, 0x8c7f52, 0x70828c, 0x55604a, 0x9a8c60], 20);
     trim = of([0xb8a35c, 0xa89552, 0xc4ae6a], 21); // plaited reeds
@@ -820,6 +947,15 @@ export function clad(style, id, { first = false } = {}) {
     o.hood = kit & kerchief ? 0 : 1;
     if (first) kit = (kit & ~shawl) | cloak;
     o.gait = 'glide';
+  } else if (style === 'flowers') {
+    // whoever gives things away (bands.js `gives`): whatever dye the wood has, all of it at once, nothing on the feet and nothing in the hands
+    main = of([0xd9a441, 0xc8648a, 0x6fa8c9, 0x7fae5a, 0xe0c9a0, 0xb07ac0], 20);
+    trim = of([0xe6d27a, 0xf0b0c0, 0xffffff, 0x9ed0a0], 21);
+    kit = has(22, 0.6, gown) + has(23, 0.5, shawl) + has(24, 0.45, straw) + has(25, 0.3, kerchief);
+    Object.assign(cloth, { worn: 1 + Math.floor(3 * h(5)), patches: 0, hem: 0 });
+    o.worn = has(26, 0.5, feathers);
+    o.hood = WILD.none;
+    o.gait = 'glide';
   } else if (style === 'embers') {
     main = of([0x8a3a22, 0x9c4a2a, 0x7a2a20, 0x5a2c20], 20);
     trim = of([0x2c2420, 0x3a2a22, 0xa0634c], 21);
@@ -847,4 +983,4 @@ export function dressed(o, id, { first = false } = {}) {
   const skin = !o.out && { 'a wolf': SKINS.wolf, 'a bear': SKINS.bear, 'a stag': SKINS.stag, 'a raven': SKINS.raven }[o.about];
   if (skin && (first || h(3) < 0.5)) d.worn = skin;
   return { ...d, ...gait };
-} // prettier-ignore
+}; // prettier-ignore

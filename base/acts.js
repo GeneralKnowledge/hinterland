@@ -403,7 +403,286 @@ export const ACTS = {
     { t: 0.66, bend: [22, -8, -34], head: [-10, 0, 26], handR: [-0.02, 1.12, 0.6], handL: [-0.36, 1.02, 0], shaft: [-0.1, -0.5, 1] },
     { t: 1, bend: [0, 0, 0], head: [0, 0, 0], handR: 'free', handL: 'free' },
   ] },
+  // ---- hiding. Down in a corner with the arms over the head; or on the knees with the hands held out
+  cowers: { loop: true, in: 0.45, out: 0.5, shakes: 0.008, keys: [
+    { t: 0, hips: [0, 0.3, -0.1], up: [0.04, 0.9, 0.42], bend: [38, 6, -6], head: [24, 0, 8], footL: [-0.13, 0, 0.02], footR: [0.14, 0, 0.1], handL: [-0.06, 0.83, 0.38], handR: [0.1, 0.87, 0.34] },
+    { t: 1.3, hips: [0.02, 0.29, -0.1], bend: [44, 2, 4], head: [28, 0, -10], handL: [-0.08, 0.80, 0.40], handR: [0.08, 0.83, 0.38] },
+    { t: 2.1, hips: [0, 0.31, -0.08], bend: [32, 8, -8], head: [2, 0, 14], handL: [-0.1, 0.79, 0.46], handR: [0.13, 0.83, 0.42] },
+    { t: 3.4, hips: [0, 0.3, -0.1], bend: [38, 6, -6], head: [24, 0, 8], handL: [-0.06, 0.83, 0.38], handR: [0.1, 0.87, 0.34] },
+  ] },
+  pleads: { loop: true, in: 0.5, out: 0.5, shakes: 0.005, keys: [
+    { t: 0, hips: [0, 0.5, 0], up: [0, 0.98, 0.12], bend: [10, 0, 0], head: [-14, 0, 0], footL: [-0.12, 0.05, -0.42], footR: [0.12, 0.05, -0.4], handL: [-0.22, 1.02, 0.44], handR: [0.2, 1.06, 0.46] },
+    { t: 0.9, hips: [0, 0.48, -0.03], bend: [18, 0, 8], head: [-20, 0, -6], handL: [-0.12, 1.0, 0.5], handR: [0.1, 1.0, 0.5] },
+    { t: 1.8, hips: [0.02, 0.5, 0], bend: [6, 0, -6], head: [-8, 0, 12], handL: [-0.26, 1.14, 0.42], handR: [0.24, 1.2, 0.4] },
+    { t: 2.9, hips: [0, 0.5, 0], bend: [10, 0, 0], head: [-14, 0, 0], handL: [-0.22, 1.02, 0.44], handR: [0.2, 1.06, 0.46] },
+  ] },
+  // the back against a door, the heels dug in
+  holdsshut: { loop: true, in: 0.4, out: 0.3, keys: [
+    { t: 0, hips: [0, 0.74, 0.3], up: [0, 0.9, -0.43], bend: [4, 0, 0], head: [14, 0, 24], footL: [-0.14, 0, 0.72], footR: [0.15, 0, 0.56], handL: [-0.42, 0.98, 0.04], handR: [0.42, 1.06, 0.04] },
+    { t: 0.8, hips: [0.01, 0.7, 0.31], bend: [8, 0, 4], head: [18, 0, -10], handL: [-0.42, 0.96, 0.04], handR: [0.42, 1.0, 0.04] },
+    { t: 1.7, hips: [0, 0.74, 0.3], bend: [4, 0, 0], head: [14, 0, 24], handL: [-0.42, 0.98, 0.04], handR: [0.42, 1.06, 0.04] },
+  ] },
+  // up on something, low, one hand on it
+  perches: { loop: true, aloft: true, in: 0.35, out: 0.3, keys: [
+    { t: 0, hips: [0, 0.4, -0.04], up: [0, 0.86, 0.5], bend: [16, 0, 0], head: [-18, 0, 26], footL: [-0.14, 0.02, 0.1], footR: [0.15, 0.02, -0.06], handL: [-0.26, 0.04, 0.42], handR: [0.16, 0.5, 0.36] },
+    { t: 1.6, hips: [0, 0.38, -0.04], bend: [20, 0, 4], head: [-14, 0, -30], handL: [-0.26, 0.04, 0.42], handR: [0.18, 0.46, 0.38] },
+    { t: 3.1, hips: [0, 0.4, -0.04], bend: [16, 0, 0], head: [-18, 0, 26], handL: [-0.26, 0.04, 0.42], handR: [0.16, 0.5, 0.36] },
+  ] },
+  // one of a wall of people: takes whoever comes flying on both hands, gives a little, and throws them back where they came from
+  shovesin: { in: 0.1, out: 0.4, hits: 0.3, keys: [
+    { t: 0.12, hips: [0, 0.87, -0.04], up: [0, 1, -0.02], bend: [10, 0, 0], head: [-6, 0, 0], handL: [-0.2, 1.24, 0.4], handR: [0.2, 1.2, 0.4], footL: [-0.13, 0, 0.12], footR: [0.13, 0, -0.24] },
+    { t: 0.24, hips: [0, 0.84, -0.09], up: [0, 1, -0.05], bend: [12, 0, 0], head: [-8, 0, 0], handL: [-0.18, 1.24, 0.27], handR: [0.18, 1.2, 0.27] },
+    { t: 0.46, hips: [0, 0.88, 0.14], up: [0, 0.95, 0.31], bend: [8, 0, 0], head: [-16, 0, 0], handL: [-0.16, 1.28, 0.8], handR: [0.17, 1.24, 0.8], footL: [-0.13, 0, 0.12], footR: [0.13, 0, -0.24] },
+    { t: 0.75, hips: [0, 0.88, 0.1], up: [0, 0.96, 0.26], bend: [8, 0, 0], head: [-12, 0, 0], handL: [-0.22, 1.24, 0.62], handR: [0.24, 1.3, 0.6] },
+    { t: 1.3, hips: [0, 0.93, 0], up: [0, 1, 0.04], bend: [4, 0, 0], head: [-4, 0, 0], handL: [-0.24, 1.1, 0.36], handR: [0.26, 1.12, 0.36], footL: [-0.13, 0, 0.1], footR: [0.13, 0, -0.1] },
+  ] },
 }; // prettier-ignore
+
+// Up on to something h metres high, and down from it: written for that height the first time somebody needs it. Whoever moves them takes them forwards (moved, the share of
+// it) and leaves them on the ground until it is over; the way up is in the keys. From high up the careful let themselves down by the hands first (hangs): they begin and end with the face to the wall.
+//   const c = climb(1.7), d = drop(2.6, true)   → { name, long, falls: when they let go, lands: when they are down }
+const heights = new Map(),
+  once = (name, f) => (heights.has(name) || heights.set(name, { name, ...f() }), heights.get(name)),
+  tenth = h => Math.round(h * 10) / 10;
+export const climb = h =>
+  once(`climbs${tenth(h)}`, () => {
+    h = tenth(h);
+    const high = h > 1.3, // over the head or the chest: the arms do it, and the feet walk up the wall
+      at = Math.min(h, 2.15),
+      keys = [
+        {
+          t: 0.05,
+          hips: [0, 0.9, -0.04],
+          up: [0, 1, 0.05],
+          bend: [4, 0, 0],
+          head: [-24, 0, 0],
+          footL: [-0.1, 0, 0],
+          footR: [0.12, 0, -0.12],
+          handL: 'free',
+          handR: 'free',
+        },
+        {
+          t: 0.32,
+          hips: [0, 0.94, 0.02],
+          up: [0, 1, 0.06],
+          bend: [-4, 0, 0],
+          head: [-28, 0, 0],
+          footL: [-0.1, 0, 0.02],
+          footR: [0.12, 0, -0.1],
+          handL: [-0.22, at, 0.34],
+          handR: [0.2, at, 0.34],
+        },
+        ...(high
+          ? [
+              {
+                t: 0.75,
+                hips: [0.02, Math.max(0.95, h - 0.62), 0.02],
+                up: [0, 0.98, 0.16],
+                bend: [10, 0, 6],
+                head: [-22, 0, 0],
+                footL: [-0.11, Math.max(0.1, h - 1.35), 0.2],
+                footR: [0.14, Math.max(0.3, h - 1.05), 0.24],
+                handL: [-0.22, h, 0.34],
+                handR: [0.2, h, 0.34],
+              },
+            ]
+          : []),
+        {
+          t: high ? 1.2 : 0.7,
+          hips: [0.03, h + 0.12, 0.06],
+          up: [0, 0.62, 0.78],
+          bend: [8, 0, 10],
+          head: [-26, 0, 0],
+          footL: [-0.12, Math.max(0.05, h - 0.72), -0.1],
+          footR: [0.26, h, 0.2],
+          handL: [-0.22, h, 0.3],
+          handR: [0.12, h, 0.4],
+        },
+        {
+          t: high ? 1.65 : 1.1,
+          hips: [0, h + 0.4, 0],
+          up: [0, 0.86, 0.5],
+          bend: [16, 0, 0],
+          head: [-18, 0, 0],
+          footL: [-0.14, h + 0.02, 0.1],
+          footR: [0.15, h + 0.02, -0.06],
+          handL: [-0.26, h + 0.04, 0.42],
+          handR: [0.16, h + 0.5, 0.36],
+        },
+      ];
+    ACTS[`climbs${h}`] = { aloft: true, in: 0.15, out: 0, stays: true, keys };
+    return { long: high ? 1.65 : 1.1, from: high ? 0.75 : 0.32 };
+  });
+export const drop = (h, hangs = false) =>
+  once(`drops${tenth(h)}${hangs && h > 2.1 ? 'hanging' : ''}`, () => {
+    hangs &&= h > 2.1;
+    const name = `drops${tenth(h)}${hangs ? 'hanging' : ''}`;
+    h = Math.max(0.6, tenth(h));
+    const top = hangs ? h - 1.1 : h + 0.62, // of the hips when nothing holds them any more
+      lets = hangs ? 1.9 : 0.75,
+      down = lets + Math.sqrt((2 * Math.max(0.1, top - 0.8)) / 9.8),
+      keys = [
+        {
+          t: 0.05,
+          hips: [0, h + 0.4, 0],
+          up: [0, 0.86, 0.5],
+          bend: [16, 0, 0],
+          head: [6, 0, 0],
+          footL: [-0.14, h + 0.02, 0.1],
+          footR: [0.15, h + 0.02, -0.02],
+          handL: [-0.3, h + 0.5, 0.2],
+          handR: [0.3, h + 0.5, 0.2],
+        },
+        ...(hangs
+          ? [
+              // out backwards on the belly, and down to the length of their arms, with the face to the wall
+              {
+                t: 0.6,
+                hips: [0, h + 0.16, -0.22],
+                up: [0, 0.35, 0.94],
+                front: [0, -0.94, 0.35],
+                bend: [6, 0, 0],
+                head: [0, 0, 40],
+                footL: [-0.12, h - 0.55, -0.42],
+                footR: [0.12, h - 0.4, -0.4],
+                handL: [-0.2, h, 0.1],
+                handR: [0.2, h, 0.1],
+              },
+              {
+                t: 1.3,
+                hips: [0, h - 1.05, -0.26],
+                up: [0, 1, 0.06],
+                front: [0, 0, 1],
+                bend: [0, 0, 0],
+                head: [10, 0, 50],
+                footL: [-0.1, h - 1.75, -0.16],
+                footR: [0.1, h - 1.6, -0.14],
+                handL: [-0.2, h, -0.04],
+                handR: [0.2, h, -0.04],
+              },
+              {
+                t: 1.9,
+                hips: [0, top, -0.28],
+                up: [0, 1, 0.06],
+                front: [0, 0, 1],
+                head: [30, 0, 20],
+                footL: [-0.1, h - 1.95, -0.2],
+                footR: [0.12, h - 1.92, -0.24],
+                handL: [-0.2, h, -0.04],
+                handR: [0.2, h, -0.04],
+              },
+              {
+                t: down,
+                drop: 1,
+                hips: [0, 0.8, -0.36],
+                up: [0, 1, 0.1],
+                front: [0, 0, 1],
+                bend: [6, 0, 0],
+                head: [20, 0, 0],
+                footL: [-0.13, 0, -0.36],
+                footR: [0.15, 0, -0.42],
+                handL: [-0.42, 1.5, -0.1],
+                handR: [0.42, 1.5, -0.1],
+              },
+              {
+                t: down + 0.22,
+                hips: [0, 0.44, -0.5],
+                up: [0, 0.86, 0.5],
+                front: [0, -0.5, 0.86],
+                bend: [22, 0, 6],
+                head: [0, 0, 0],
+                handL: [-0.3, 0.3, 0],
+                handR: [0.24, 0, -0.1],
+              },
+              {
+                t: down + 0.9,
+                hips: [0, 0.93, -0.4],
+                up: [0, 1, 0.05],
+                front: [0, 0, 1],
+                bend: [4, 0, 0],
+                handL: 'free',
+                handR: 'free',
+                footL: [-0.11, 0, -0.36],
+                footR: [0.12, 0, -0.42],
+              },
+            ]
+          : [
+              {
+                t: 0.5,
+                hips: [0, h + 0.3, 0.08],
+                up: [0, 0.8, 0.6],
+                bend: [10, 0, 0],
+                head: [16, 0, 0],
+                footL: [-0.14, h + 0.02, 0.1],
+                footR: [0.15, h + 0.02, 0.06],
+                handL: [-0.4, h + 0.4, -0.1],
+                handR: [0.42, h + 0.4, -0.1],
+              },
+              {
+                t: 0.75,
+                hips: [0, top, 0.14],
+                up: [0, 0.93, 0.36],
+                bend: [2, 0, 0],
+                head: [20, 0, 0],
+                footL: [-0.14, h - 0.12, 0.12],
+                footR: [0.15, h - 0.02, 0.1],
+                handL: [-0.56, h + 1.2, 0.1],
+                handR: [0.6, h + 1.1, 0.16],
+              },
+              {
+                t: (lets + down) / 2,
+                hips: [0, (3 * top + 0.8) / 4, 0.14],
+                drop: 1,
+                footL: [-0.14, (3 * top + 0.8) / 4 - 0.72, 0.3],
+                footR: [0.16, (3 * top + 0.8) / 4 - 0.8, 0.12],
+                handL: [-0.66, (3 * top + 0.8) / 4 + 0.75, 0.1],
+                handR: [0.68, (3 * top + 0.8) / 4 + 0.62, 0.2],
+              },
+              {
+                t: down,
+                hips: [0, 0.8, 0.14],
+                up: [0, 0.96, 0.28],
+                bend: [10, 0, 0],
+                head: [6, 0, 0],
+                footL: [-0.15, 0, 0.28],
+                footR: [0.17, 0, 0.2],
+                handL: [-0.6, 1.3, 0.3],
+                handR: [0.6, 1.2, 0.36],
+              },
+              {
+                t: down + 0.2,
+                hips: [0, 0.4, 0.06],
+                up: [0, 0.7, 0.72],
+                bend: [24, 0, 0],
+                head: [-16, 0, 0],
+                handL: [-0.3, 0, 0.62],
+                handR: [0.32, 0.02, 0.56],
+              },
+              {
+                t: down + 0.42,
+                hips: [0, 0.44, 0.12],
+                up: [0, 0.72, 0.7],
+                bend: [20, 0, 0],
+                head: [-24, 0, 0],
+                footL: [-0.15, 0, 0.28],
+                footR: [0.17, 0, 0.2],
+              },
+              {
+                t: down + 0.95,
+                hips: [0, 0.92, 0.26],
+                up: [0, 0.98, 0.2],
+                bend: [6, 0, 0],
+                head: [-8, 0, 0],
+                handL: 'free',
+                handR: 'free',
+                footL: [-0.1, 0, 0.28],
+                footR: [0.11, 0, 0.2],
+              },
+            ]),
+      ];
+    ACTS[name] = { aloft: true, in: 0.12, out: 0.35, keys };
+    return { long: keys.at(-1).t, falls: lets, lands: down, hangs };
+  });
 
 // Two at once. first: what the one does; way: which way that pushes the other, as the first one sees it, [to the right, forwards]; hard: the other falls; pulls: over that way, however they were facing; what
 // that looks like follows from which way they were facing (pushed() in acting.js). near: where the

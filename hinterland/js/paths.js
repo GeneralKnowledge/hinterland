@@ -8,7 +8,7 @@ import { trodden as farmed } from './homesteads/work.js';
 
 const LOOKS = 1.6, // seconds between two looks at what has changed
   NEAR = 125, // as far as the ground is fine enough to show a path
-  AT_ONCE = 14; // places drawn again by themselves; if there are more, the whole ground is, in the background
+  AT_ONCE = 14; // places drawn again by themselves; if there are more, they are in the background
 
 export class Paths {
   constructor(g) {
@@ -33,8 +33,7 @@ export class Paths {
       .changed(day)
       ?.filter(b => Math.hypot((b[0] + b[2]) / 2 - g.eye.x, (b[1] + b[3]) / 2 - g.eye.z) < NEAR);
     if (!l?.length) return;
-    if (l.length > AT_ONCE) stage.clip.stale();
-    else for (const b of l) stage.clip.patch(...b);
+    for (const b of l) l.length > AT_ONCE ? stage.clip.renew(...b) : stage.clip.patch(...b);
   }
   // Those who live alone, one house at a time.
   #homes(day) {

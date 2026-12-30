@@ -34,6 +34,9 @@ void main(){
   gl_FragColor=vec4(film(air(c,vP)),max(wet*.96,mud*(.35+.4*uFoul)));
 }`;
 
+const foul = (stage, uFoul) =>
+  stage.mat(waterV, foulF, { uFoul }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // prettier-ignore
+
 const loaf = (b, x, y, z, yaw) => {
   b.block(x, y, z, 0.27, 0.07, 0.17, { mat: 10, ...no, yaw, tx: 1.05, tz: 1.08, seed: 0.3 });
   b.block(x, y + 0.07, z, 0.28, 0.055, 0.18, { mat: 10, ...no, yaw, tx: 0.62, tz: 0.55, seed: 0.5 });
@@ -164,6 +167,7 @@ export class Look {
     this.stalls = {};
     this.lamps = [0, 1, 2].map(() => [0, -99, 0, 0, 0]); // two lanterns and the oven's mouth, among the lamps of the city
     this.on = true;
+    city.stage?.soon?.(new THREE.Mesh(new THREE.BufferGeometry(), foul(city.stage, this.uFoul)));
   }
   mesh(b, at, casts = false) {
     const { homes, stage } = this.city,
@@ -224,7 +228,7 @@ export class Look {
     g.setAttribute('aFlow', new THREE.BufferAttribute(new Float32Array((P.length / 3) * 4), 4));
     g.setIndex(I);
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, city.stage.mat(waterV, foulF, { uFoul: this.uFoul }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); // prettier-ignore
+    const m = new THREE.Mesh(g, foul(city.stage, this.uFoul));
     m.renderOrder = 6;
     this.gutter = { o: m, at: this.at, e: city.stage.put(m, this.at, false) };
   }

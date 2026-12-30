@@ -147,3 +147,37 @@ test('whoever is playing answers for themselves, is believed or not, and may be 
   e.C.sits(3);
   assert.equal(e.C.s.last.at(-1).end, 'forgiven');
 });
+test('whoever is playing answers for themselves, and does not own up by chance', () => {
+  const { C, kinds, trade } = city({ just: 0, folk: { poor: { coin: 0 } } }),
+    was = trade.residents.person;
+  trade.residents.person = id => (id === 'you' ? { id, name: id, coin: 5, bread: 3 } : was(id));
+  C.s.record.poor = [
+    { day: 0, w: 1.1 },
+    { day: 0.5, w: 1.1 },
+  ];
+  steals(C, { by: 'you' });
+  for (let d = 2; d < 12; d++) C.night(d, () => ['poor', 'rich']);
+  C.sits(12, { pays: (id, coin) => coin });
+  assert.ok(kinds().includes('judged'), 'somebody else stood there for it');
+  assert.ok(!kinds().includes('owned up'));
+  assert.ok(!C.s.open.some(c => c.thinks === 'you'));
+});
+
+test('whoever is playing hears of it when it comes out that it was them', () => {
+  for (const how of ['heard', 'truth']) {
+    const { C, trade, people } = city({ luck: 0.01 }),
+      told = [];
+    people.you = { id: 'you', name: 'you', coin: 0, bread: 0 };
+    trade.onAccused = (side, c) => told.push(c.thinks);
+    const c = steals(C, { by: 'you', saw: ['saw'] });
+    Object.assign(c, { thinks: 'poor', sure: 0.9, brought: 1 });
+    if (how === 'heard') C.heard(c, 2);
+    else {
+      C.sits(2);
+      assert.equal(C.s.last.at(-1).end, 'wronged');
+      assert.ok(C.truth(c.id, 3));
+    }
+    assert.deepEqual(told, ['you'], how);
+    assert.equal(C.s.open.at(-1).thinks, 'you');
+  }
+});

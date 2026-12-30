@@ -8,6 +8,7 @@
 //                                             six boxes [x0, z0, x1, z1, how high]), homes: the Homes that draws it, open: it has a real room already, which only
 //                                             wants furniture, sig: changes when what
 //                                             is to be seen in there does }
+//   within.held = id => { push() } or null    somebody holds the door of that house shut from the inside (refuge.js); push() is true when it gives way
 //   within.update(dt, st), within.hands(st) for the button, within.hollow(list) for whatever is bumped into.
 import * as THREE from './vendor/three.module.min.js';
 import { Mason, RUN, whereabouts } from './blocks.js';
@@ -176,7 +177,7 @@ export function shell(
     Z1 = max(...zs),
     P = room.pts,
     tri = THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(...p)), []); // prettier-ignore
-  for (const t of tri) pane(b, t.map(i => [P[i][0], 0, P[i][1]]), [0, 1, 0], { mat: room.floor ?? (means > 0.5 ? WOOD : EARTH), seed: q(50), uv: p => [p[0], p[2]] }); // prettier-ignore
+  for (const t of tri) pane(b, t.map(i => [P[i][0], 0, P[i][1]]), [0, 1, 0], { mat: room.floor ?? (means > 0.5 ? WOOD : EARTH), course: room.tiles && room.floor === STONE ? 5 : 0, seed: q(50), uv: p => [p[0], p[2]] }); // prettier-ignore
   const D = room.door,
     dw = (D.wide ?? 1) / 2,
     thick = outer;
@@ -264,7 +265,7 @@ export function shell(
     }
   }
   // poles along the walls, on which things are hung (household.js hangs them there)
-  if (poles && high > 1.8)
+  if (poles && !room.paint && high > 1.8)
     for (const [i, e] of E.entries()) {
       if (e.L < 1.4) continue;
       const y = min(high - 0.04, 2.35),
@@ -352,12 +353,8 @@ export class Within {
     const { homes } = this.at[0].h;
     if (this.mats.has(homes)) return;
     const { mat, cut } = this.of(homes),
-      { renderer, cam: camera } = this.stage;
-    if (!renderer?.compileAsync || !camera) return;
-    const g = new Mason(0.5).block(0, 0, 0, 1, 1, 1, { mat: WOOD }).geometry(),
-      s = new THREE.Scene();
-    for (const m of [mat, cut]) s.add(new THREE.Mesh(g, m));
-    renderer.compileAsync(s, camera).finally(() => g.dispose());
+      none = new THREE.BufferGeometry();
+    for (const m of [mat, cut]) this.stage.soon?.(new THREE.Mesh(none, m));
   }
   // The doors near by, nearest first.
   doors(st, r = NEAR) {
@@ -490,7 +487,7 @@ export class Within {
       const o = n.parts[i];
       if (o.solids) continue;
       const b = new Mason(o.plan.who.seed);
-      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: h.wall ?? DAUB, wash: washed({ ...plan.who, seed: plan.who.seed }, i), means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
+      o.solids = h.open ? [] : shell(b, o.plan.room, { thick: n.thick, above: h.above, wall: o.plan.room.paint ? DAUB : (h.wall ?? DAUB), wash: o.plan.room.paint ?? washed({ ...plan.who, seed: plan.who.seed }, i), means: plan.who.means, seed: plan.who.seed }); // prettier-ignore
       rough(b, o.plan.who.seed, m => furnish(m, o.plan), 0.012 * (1.3 - plan.who.means));
       o.solids.push(...b.solids);
       const m = new THREE.Mesh(b.geometry(), this.of(h.homes).mat);
@@ -616,6 +613,19 @@ export class Within {
     if (o !== this.now) to && this.#seen();
     else if (to) this.onOpen?.(o);
   }
+  // A shoulder against a door that somebody holds shut: it gives by a hand's breadth and falls to again, or flies open.
+  #pushes(h) {
+    if (this.now?.h.id !== h.id) this.build(h);
+    const n = this.now,
+      gives = this.held?.(h.id)?.push() ?? true;
+    this.sound?.thud?.(1);
+    n.to = 1;
+    n.bursts = gives;
+    n.open = gives ? 0.2 : 0.045;
+    if (!gives) n.to = 0;
+    else this.onOpen?.(n);
+    return gives ? '' : null;
+  }
   // The button for whoever stands at a door: [{ d, label, act }]. The room is only built when somebody opens. In a narrow lane two doors are in reach:
   // then it is the one they look at.
   hands(st, reach = 1.9) {
@@ -628,7 +638,7 @@ export class Within {
       const [x, z] = n.door,
         far = hypot(x - st.x, z - st.z);
       if (far < deep(n.h) && abs(n.h.d.y - st.y) < 1.5)
-        l.push({ d: far, by: look(x, z, far), label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }); // prettier-ignore
+        l.push({ d: far, by: look(x, z, far), ...(!n.to && this.held?.(n.h.id) ? { label: 'Push the door in', act: () => this.#pushes(n.h) } : { label: n.to ? 'Shut the door' : 'Open the door', act: () => this.turn(n.to ? 0 : 1) }) }); // prettier-ignore
     }
     if (n && this.inside)
       for (const o of n.inner) {
@@ -639,7 +649,7 @@ export class Within {
     if (!this.inside)
       for (const { h, far } of this.at)
         if (!h.open && far <= deep(h) && h.id !== n?.h.id)
-          l.push({ d: far, by: look(...toWorld(h.d, h.room.door.x, h.room.door.z), far), label: 'Open the door', act: () => (this.build(h), this.turn(1)) }); // prettier-ignore
+          l.push({ d: far, by: look(...toWorld(h.d, h.room.door.x, h.room.door.z), far), ...(this.held?.(h.id) ? { label: 'Push the door in', act: () => this.#pushes(h) } : { label: 'Open the door', act: () => (this.build(h), this.turn(1)) }) }); // prettier-ignore
     return l
       .sort((a, b) => a.by - b.by)
       .slice(0, 1)
@@ -674,7 +684,9 @@ export class Within {
     }
     if (!n) return;
     if (n.open !== n.to) {
-      n.open += Math.sign(n.to - n.open) * min(abs(n.to - n.open), dt * 1.8);
+      n.open +=
+        Math.sign(n.to - n.open) *
+        min(abs(n.to - n.open), dt * (n.bursts && n.to ? 6 : n.to || n.open > 0.05 ? 1.8 : 0.25));
       const k = n.open * (2 - n.open);
       n.leaf.rotation.y = n.yaw0 + n.swing * SWING * k;
       this.#solid();

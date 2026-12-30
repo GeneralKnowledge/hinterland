@@ -1,6 +1,7 @@
 // One frame of the game, from the hour down to the picture. Everything that moves by itself is moved from here, in this order.
 import { smooth } from 'base/random.js';
 import { eclipses } from 'base/moon.js';
+import { spare } from 'base/spare.js';
 import { clock as dunes } from '../map.js';
 import { VERDURE, ERG, LAKE } from '../lands.js';
 import { level, DAY } from '../peoples.js';
@@ -71,7 +72,20 @@ export function frame(g) {
     rate += ((resting && !cult.kneeling ? 70 : 1) - rate) * (1 - Math.exp(-dt * 0.9));
     st.T += (dt * rate) / DAY;
     dunes.T = stage.clip.lv[0].T;
-    if (g.living.settle(4)) g.living.advance(g.date(), 12); // first what is left of the past of places nobody has been to yet
+    // What is made in the background shares this much; there is no hurry unless time flies, and none at all to be saved where nobody plays or a film is made.
+    spare.begin(
+      !dt || !playing || stage.patience || globalThis.BASE_TEST
+        ? Infinity
+        : rate > 3
+          ? 12
+          : stage.size.ms > 20
+            ? 2.5
+            : 4,
+    ); // less for one that is late already
+    spare.thrifty = !!dt && playing && !stage.patience && !globalThis.BASE_TEST;
+    spare.takes(() => {
+      if (g.living.settle(dt && playing ? 2.5 : 4)) g.living.advance(g.date(), 12);
+    }); // first what is left of the past of places nobody has been to yet
     if (playing) {
       st.played += dt;
       g.walk(dt);
@@ -178,6 +192,8 @@ export function frame(g) {
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
+    g.letters.update(dt);
+    g.offices.update(dt);
     g.pigeons.update(dt * Math.min(rate, 4), how);
     g.journeys.update(dt * Math.min(rate, 4), dt, how);
     g.vultures.update(dt * Math.min(rate, 4), how);
@@ -246,6 +262,7 @@ export function frame(g) {
     cult.update(dt, { playing: playing && !g.flight.on, kneel: look.sit, rate });
     room?.club?.inside(dt);
     g.hear(dt, playing, deep, room);
+    if (playing) g.tunes(dt, deep, room);
     cult.hear(playing && !g.flight.on);
   }
   const bare = () => {

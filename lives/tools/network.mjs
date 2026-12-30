@@ -15,7 +15,7 @@ export const PARTS = {
   quarrels: ['quarrel', 'forgave', 'madeup', 'turnedaway', 'sentword', 'madegood', 'saidsorry', 'neversaid', 'letstand'],
   'favours and debts': ['dealt', 'kept', 'keptlate', 'forgot', 'lent', 'returned', 'paid', 'defaulted', 'did', 'round', 'together', 'gaveto', 'left', 'declined', 'lentcow', 'tookcow', 'helped', 'fed', 'sat', 'tookon'],
   mishaps: ['broke', 'spoiled', 'fell', 'fox', 'lostcow', 'without'],
-  'going away': ['sentaway', 'camehome', 'wentaway', 'moved', 'arrived', 'movedon', 'takenin', 'sneaked', 'ranoff', 'shutup', 'gone', 'cameback', 'suspected', 'gaveaway', 'lookedfor', 'foundher', 'scar'],
+  'going away': ['sentaway', 'camehome', 'wentaway', 'moved', 'arrived', 'movedon', 'takenin', 'sneaked', 'ranoff', 'shutup', 'gone', 'cameback', 'wasback', 'suspected', 'gaveaway', 'lookedfor', 'foundher', 'scar'],
   'belief and feasts': ['feast', 'offered', 'present', 'sign', 'foretold', 'dreamt', 'custom', 'founded', 'newway', 'taught', 'cametrue', 'notcome', 'swore', 'brokeword', 'keptword', 'withdrew', 'goeswith', 'saidso', 'gathered', 'stood', 'split', 'forbade', 'wentwild', 'blamed', 'heardof', 'seemed', 'stinted', 'envies', 'shunned', 'ruled'],
   'illness, hunger, death': ['ill', 'sentfor', 'healed', 'lostone', 'died', 'killed', 'hungry', 'drought', 'harvest', 'cameby', 'camebegging', 'emptyhanded', 'hunted', 'missing'],
 }; // prettier-ignore

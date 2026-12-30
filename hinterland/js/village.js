@@ -15,6 +15,7 @@ import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { TRADE } from 'lives/words.js';
+import { begin as more } from 'lives/more.js';
 import { Stock } from './village/stock.js';
 import { ofVillage } from './wordof.js';
 import { hash } from 'base/random.js';
@@ -87,6 +88,7 @@ export class Village {
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
+    more(this.L); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home (lives/more.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
     if (this.g.outcasts) this.L.law.site = (from, n) => this.g.outcasts.glade(from, n);

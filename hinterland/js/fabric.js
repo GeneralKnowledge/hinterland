@@ -250,6 +250,7 @@ export class Fabric {
         p.out ? Object.assign(hull(p.out), { way: true }) : turned(p, p.kind === 'seat' ? 3 : 0.5),
       ),
       ...fill.snugs.map(p => turned(p)),
+      ...(site.apron ? [turned(site.apron)] : []),
       // nobody builds over the tree, the well or the shrine
       ...fill.gaps.filter(g => ['tree', 'orchard', 'well', 'shrine', 'landing', 'trough', 'loft', 'stall', 'booth', 'pub', 'charcoal', 'barrels'].includes(g.kind)).map(g => turned(g)), // prettier-ignore
       // nor over the stair to a house on top of another
@@ -323,20 +324,20 @@ export class Fabric {
     ];
   }
   // Whom the city has taken in by now, and has not built for yet (base/district.js).
-  #join() {
+  *#join() {
     const { s } = this,
       l = this.site.plan.districts ?? [];
-    while ((s.joined ?? 0) < l.length && l[s.joined ?? 0].year <= s.year) this.#first((s.joined = (s.joined ?? 0) + 1)); // prettier-ignore
+    while ((s.joined ?? 0) < l.length && l[s.joined ?? 0].year <= s.year) yield* this.#first((s.joined = (s.joined ?? 0) + 1)); // prettier-ignore
   }
   // As the streets were filled when the city was at its largest: every house of the plan (townfill.js), each cut back by those that were there before. With a
   // number, those of a settlement that was taken in: in the game itself some are still being built when one comes to see it.
-  #first(of = 0) {
+  *#first(of = 0) {
     const { s } = this,
       { fill } = this.site,
       { length: said } = this.log,
       up = new Map(fill.tops.map((t, i) => [t.on, i + 1])),
       at = [];
-    fill.houses.forEach((q, i) => {
+    const begin = (q, i) => {
       if ((q.district ?? 0) !== of) return;
       const fx = sin(q.yaw),
         fz = cos(q.yaw),
@@ -357,7 +358,11 @@ export class Fabric {
       p.since = h.since = h.at = short(s.year - (s.day !== null ? (HASTE * 26 * this.#r()) / YEAR : of ? 4 * this.#r() : 6 + 90 * this.#r())); // prettier-ignore
       at[i] = h;
       if (up.has(i) && h.mat === 'stone') Object.assign(h, { up: up.get(i), floors: 1, top: 0, roof: 'flat', over: 0, jetty: 0 }); // prettier-ignore
-    });
+    };
+    for (const [i, q] of fill.houses.entries()) {
+      begin(q, i);
+      if (i % 16 === 15) yield;
+    }
     // over the landing of a neighbour only while the neighbour has one
     fill.tops.forEach((t, i) => {
       if (t.how !== 'landing' || !at[t.on]?.up) return;
@@ -374,7 +379,7 @@ export class Fabric {
       l.sort((a, b) => abs(a - door) - abs(b - door));
       if (l.every(u => ((h.door = u), this.#bars(t)))) h.door = door;
     });
-    this.#pack(of ? 1500 : 6000, 70);
+    yield* this.#packs(of ? 1500 : 6000, 70);
     this.most = of ? s.most + Object.keys(at).length : this.dwellings();
     s.most = this.most;
     this.log.length = said;
@@ -868,7 +873,10 @@ export class Fabric {
   }
   // Between the houses nothing stays empty. Somebody looks at so many spots, and where there is room puts up something of wood that fits, whatever shape that has:
   // with a door of its own where it lies on a way, otherwise as one more room of the house it leans on. old: from how many years back.
-  #pack(tries, old = 0, all = false) {
+  #pack(...a) {
+    for (const _ of this.#packs(...a));
+  }
+  *#packs(tries, old = 0, all = false) {
     const { s, site } = this,
       { fill, plan } = site,
       r = () => this.#r('gaps');
@@ -876,12 +884,14 @@ export class Fabric {
       this.spots = [];
       this.spots.of = plan;
       const R = site.most ?? 340;
-      for (let x = -R; x < R; x += 1.5)
+      for (let x = -R; x < R; x += 1.5) {
         for (let z = -R; z < R; z += 1.5) {
           const v = fill.what[squareOf(x, z)];
           if ((v && v < 100) || !plan.inside(x, z, 2) || plan.steep(x, z) > 0.6) continue;
           this.spots.push([x, z]);
         }
+        yield;
+      }
     }
     const near = (x, z, q) => this.#round(x, z, q);
     // where every square metre belongs to somebody is quickly seen
@@ -896,6 +906,7 @@ export class Fabric {
             if (S.every(([a, b, c]) => a * x + b * z < c)) full[cell(x, z)] = 1;
       }
     for (tries = floor(tries) + (r() < tries % 1); tries > 0; tries--) {
+      if (tries % 60 === 0) yield;
       const at = this.spots[all ? (tries * 7919) % this.spots.length : floor(r() * this.spots.length)];
       if (all && [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(([a, b]) => full[cell(at[0] + a, at[1] + b)])) continue; // prettier-ignore
       const x = at[0] + 1.5 * (r() - 0.5),
@@ -1278,8 +1289,9 @@ export class Fabric {
       deep = 10 + 4 * q(1),
       o = this.#clear(turned({ x: m[0] - h.fx * (deep / 2 - 1.2), z: m[1] - h.fz * (deep / 2 - 1.2), yaw: atan2(h.fx, h.fz), wide: 12 + 6 * q(2), deep }), m); // prettier-ignore
     if (!o || area(o) < 80 || narrow(o) < 7) return null;
-    const mid = middle(o),
-      R = max(...o.map(p => hypot(p[0] - mid[0], p[1] - mid[1]))),
+    const mid = middle(o);
+    if (this.noble(...mid) < 0.12) return null; // the new one is deeper, and would mostly stand where nobody of rank would live
+    const R = max(...o.map(p => hypot(p[0] - mid[0], p[1] - mid[1]))),
       had = [...this.plots.at(...mid, R)].filter(p => !apart(p.out, o, -0.02)),
       homes = had.flatMap(p => this.at(p.id));
     if (had.some(p => p.close) || homes.some(h => h.grand || h.up)) return null;
@@ -1449,16 +1461,21 @@ export class Fabric {
     p.why = e.id;
   }
   // The past, up to the first day of play. each(year) is told of every year.
-  grow(to = AGE, each) {
-    if (!this.s.plots.length && this.s.day === null) this.#first();
-    for (this.#join(); this.s.year < to; this.#join()) {
+  grow(to, each) {
+    for (const _ of this.growing(to, each));
+    return this;
+  }
+  // The same a few milliseconds at a time.
+  *growing(to = AGE, each) {
+    if (!this.s.plots.length && this.s.day === null) yield* this.#first();
+    for (yield* this.#join(); this.s.year < to; yield* this.#join()) {
       this.#tick(1);
       each?.(this.s.year);
+      yield;
     }
     // by now somebody has looked at every place where a house has room: what is left are corners for a bench or a wood pile, and what stands empty for long in a full city is only where it burnt lately
     // (once: a city in the game is grown ten years at a time)
-    if (this.s.year >= AGE && !this.looked) this.#pack((this.looked = this.spots.length), 9, true);
-    return this;
+    if (this.s.year >= AGE && !this.looked) yield* this.#packs((this.looked = this.spots.length), 9, true);
   }
   // What the lives of those in a house do to it. who: { name, rich 0..1, heads, trade, left } as whoever knows about them says; all may be missing.
   #lived(h, who, dt) {
@@ -1592,6 +1609,7 @@ export class Fabric {
         by: [x + ux * l, z + uz * l],
         way: h.way,
         means: h.means,
+        size: h.size,
       },
       via = [];
     if (h.kind === 'back') {
@@ -1695,7 +1713,7 @@ export class Fabric {
     f.log = log ?? [];
     for (const p of s.plots) f.plots.add(p);
     f.#cede();
-    f.#join();
+    for (const _ of f.#join());
     return f;
   }
 }

@@ -11,6 +11,7 @@ import { WOOD, STRAW, EARTH } from 'base/stuff.js';
 import { hash } from 'base/random.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { sides, HOMES as LIVED } from './fabric.js';
+import { spare } from 'base/spare.js';
 import { fill } from './gaps.js';
 import { storey } from './raise.js';
 import { noble } from './opulence.js';
@@ -239,8 +240,7 @@ export class Clutter {
       }
       if (best !== null) ((this.job = this.#dress(best, by.get(best), f, feet)), (this.t = 0));
     }
-    const t = performance.now();
-    while (this.job && performance.now() - t < ms) if (this.job.next().done) this.job = null;
+    if (this.job && spare.work('clutter', ms, () => this.job.next().done)) this.job = null;
   }
   *#dress(key, houses, f, treads) {
     const { city } = this,

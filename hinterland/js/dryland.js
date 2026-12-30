@@ -38,7 +38,7 @@ export function thirsty(x, z, a, b) {
 // Tiles of the small growth, each asked once.
 const asked = new Map();
 function lies(x, z) {
-  const key = x + ',' + z;
+  const key = Math.round(x * 2) * 1048576 + Math.round(z * 2); // the middle of a tile lies on a whole or a half metre
   let v = asked.get(key);
   if (v === undefined) {
     if (asked.size > 6000) asked.clear();

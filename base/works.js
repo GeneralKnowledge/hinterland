@@ -16,7 +16,7 @@ import {
   windowOf,
 } from './homes.js';
 import { dens, siteOf, DRUMS, yard } from './camp.js';
-import { camps, built } from './camps.js';
+import { camps, built, palisade, flowers } from './camps.js';
 import { about, hash } from './random.js';
 import { firestones, KINDS, put } from './goods.js';
 import { brewing } from './homestead.js';
@@ -677,9 +677,12 @@ export const WORKS = {
       const at = o.cart ? 1.5 : 0,
         lies = (kind, n, x, z) => {
           for (let i = 0; i < Math.min(3, Math.ceil(n / 7)); i++)
-            KINDS[kind].make(put(b, at + x + 0.75 * (i % 2) * Math.sign(x), 0, z + 0.7 * i * Math.sign(z), 0.7 * i + x));
+            KINDS[kind].make(
+              put(b, at + x + 0.75 * (i % 2) * Math.sign(x), 0, z + 0.7 * i * Math.sign(z), 0.7 * i + x),
+            );
         };
-      if (food > 0.4) food < 5 ? KINDS.sack.make(put(b, at + 0.2, 0, 0.2, 0.4)) : lies('sacks', food, 0.45, 0.4);
+      if (food > 0.4)
+        food < 5 ? KINDS.sack.make(put(b, at + 0.2, 0, 0.2, 0.4)) : lies('sacks', food, 0.45, 0.4);
       if (wares > 0.4) lies('crate', wares * 1.5, -0.5, 0.4);
       if (wood > 0.4) lies('billets', wood, 0.5, -0.6);
       for (let i = 0; i < Math.min(5, Math.ceil(iron / 3)); i++) b.block(at - 0.6 + 0.1 * (i % 2), 0.07 * i, -0.5, 0.09, 0.07, 0.5, { mat: IRON, yaw: 0.25 * i, solid: false }); // prettier-ignore
@@ -796,6 +799,13 @@ export const WORKS = {
         });
     },
   },
+  // Stakes round a farm that people out of the wood have taken (bands.js `rings`, camps.js palisade). o: { R, gate, shut, left, grim }
+  ring: {
+    name: 'a ring of stakes',
+    wood: 0,
+    room: 0,
+    draw: (b, k, o, h) => palisade(b, o, h),
+  },
   // Where people live who have gone wild: shelters of branches and hides round a great fire, and the sign of whatever they hold to.
   // o: { sign, big: 0..1 how much of a fire they make, many: how many sleep here, poor: they came with what they could carry, and have no skins }
   wild: {
@@ -868,6 +878,7 @@ export const WORKS = {
         const [p, q, r] = at(0, -0.02, 0);
         b.block(p, q, r, 2, 0.16, 1.1, { mat: STRAW, yaw: a, solid: false });
       }
+      if (o.gentle) flowers(b, h);
       if (!o.sign) return;
       // A post for what they hold to, on the side where nobody sleeps.
       const x = -2.4,

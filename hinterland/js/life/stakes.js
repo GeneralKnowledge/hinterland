@@ -62,13 +62,24 @@ const THREADS = {
         ? { when: age > 25 ? 'soon' : 'long', push: (money ? 0.5 : 0.28) + Math.min(0.25, age / 160), who: [q], text: `You owe ${N} ${what}, and have for ${many(Math.max(1, age), 'day')}.`, ways: ['pay it', 'do something for them', 'ask for time', 'say nothing'] } // prettier-ignore
         : { when: 'long', push: (money ? 0.38 : 0.2) + Math.min(0.2, age / 200), who: [q], text: `${up(N)} owes you ${d.kind === 'promise' ? 'what was promised' : what}.`, ways: ['ask for it', 'let it stand', 'use it'] }); // prettier-ignore
     }
-    return out.sort((x, y) => y.push - x.push).filter((x, i, l) => l.findIndex(y => y.text === x.text) === i).slice(0, 2);
+    return out
+      .sort((x, y) => y.push - x.push)
+      .filter((x, i, l) => l.findIndex(y => y.text === x.text) === i)
+      .slice(0, 2);
   },
   // Somebody did you or yours a wrong, as far as you know, and it is not settled.
   wronged(L, p) {
     return L.known(p)
       .map(k => ({ k, d: L.believed(k) }))
-      .filter(({ k, d }) => WRONG.includes(d.kind) && d.by !== p && L.b.day - k.day < 60 && L.hurt(p, d) > 0.5 && L.victim(d) !== d.by && !L.rest.settled[p + ' ' + L.root(k.of)]) // prettier-ignore
+      .filter(
+        ({ k, d }) =>
+          WRONG.includes(d.kind) &&
+          d.by !== p &&
+          L.b.day - k.day < 60 &&
+          L.hurt(p, d) > 0.5 &&
+          L.victim(d) !== d.by &&
+          !L.rest.settled[p + ' ' + L.root(k.of)],
+      ) // prettier-ignore
       .map(({ k, d }) => {
         const own = d.to === p || d.to === L.home(p) ? 'you' : yours(L, p, person(L, d.to)),
           did = { theft: `${goods(d.what, d.n)} ${was(d)} stolen from ${own}`, squeezed: `${own} had to pay ${many(d.n ?? 1, 'coin')} too much at the gate`, slighted: `${own} ${own === 'you' ? 'were' : 'was'} passed over`, hushed: `${own} had to pay for somebody’s silence`, tookback: `${goods(d.what, d.n)} ${was(d)} taken from ${own}`, spared: 'whoever did it was let go' }[d.kind]; // prettier-ignore
@@ -83,9 +94,17 @@ const THREADS = {
   secret(L, p) {
     const DID = { theft: e => `You stole ${goods(e.what, e.n)} from ${yours(L, p, e.to)}`, squeezed: e => `You took ${many(e.n, 'coin')} more than the toll from ${yours(L, p, e.to)}, and kept it`, waived: e => `You let ${yours(L, p, e.to)} through the gate without the toll`, keptkey: e => `You found the key to ${yours(L, p, e.to)}’s money chest, and told nobody`, keptit: e => `You found ${good(e.what) ?? 'something'} that belongs to ${yours(L, p, e.to)}, and said nothing`, letblame: e => `You let ${yours(L, p, e.to)} think that somebody else had done what you did`, broke: e => `You broke ${good(e.what) ?? 'something'} of ${yours(L, p, e.to)}’s` }; // prettier-ignore
     return recent(L, 60)
-      .filter(e => e.by === p && DID[e.kind] && !Object.keys(L.rest.tried ?? {}).includes(`${L.root(e.id)} ${p}`) && alive(L, person(L, e.to))) // prettier-ignore
+      .filter(
+        e =>
+          e.by === p &&
+          DID[e.kind] &&
+          !Object.keys(L.rest.tried ?? {}).includes(`${L.root(e.id)} ${p}`) &&
+          alive(L, person(L, e.to)),
+      ) // prettier-ignore
       .map(e => {
-        const know = L.grown().filter(q => q !== p && L.home(q) !== L.home(p) && q !== e.to && b1(L, q, e.id, p)),
+        const know = L.grown().filter(
+            q => q !== p && L.home(q) !== L.home(p) && q !== e.to && b1(L, q, e.id, p),
+          ),
           they = person(L, e.to),
           told = b1(L, they, e.id, p);
         if (told && e.kind !== 'waived') return null;
@@ -100,7 +119,7 @@ const THREADS = {
       .filter(d => d.kind === 'silence' && d.end === null && [now(d.owes), now(d.owed)].includes(p))
       .map(d => {
         const mine = now(d.owes) === p,
-          q = mine ? now(d.owed) : now(d.owes),
+          q = person(L, mine ? now(d.owed) : now(d.owes)), // a house may owe or be owed: whoever speaks for it
           e = L.b.get(d.why);
         if (!alive(L, q)) return null;
         return { when: 'long', push: mine ? 0.35 : 0.5, who: [q], text: mine ? `You know what ${yours(L, p, q)} did${FELT[e?.kind] ? `, ${FELT[e.kind].replace('yours', 'theirs')}` : ''}, and took money for keeping quiet.` : `${up(yours(L, p, q))} knows about you${FELT[e?.kind] ? `, and about the ${e.kind === 'theft' ? 'theft' : 'gate'}` : ''}. You have paid once for that to stay so.`, ways: mine ? ['ask for more', 'tell the elder', 'give it back'] : ['pay again', 'own up first', 'find something on them'] }; // prettier-ignore
@@ -109,7 +128,9 @@ const THREADS = {
       .slice(0, 1);
   },
   judged(L, p) {
-    const e = recent(L, 60).findLast(e => ['punished', 'accused', 'dismissed'].includes(e.kind) && e.to === p);
+    const e = recent(L, 60).findLast(
+      e => ['punished', 'accused', 'dismissed'].includes(e.kind) && e.to === p,
+    );
     if (!e) return [];
     const by = e.kind === 'accused' ? e.by : null,
       did = [e, ...e.why.map(x => L.b.get(x))].flatMap(x => [x, ...(x?.why ?? []).map(y => L.b.get(y))]).find(x => FELT[x?.kind]), // prettier-ignore
@@ -128,6 +149,42 @@ const THREADS = {
     if (!q || L.feel(p, q) < 0.2) return [];
     const rival = L.grown().filter(r => r !== p && L.fits(r, q) && L.feel(r, q) > 0.25).sort((x, y) => L.feel(y, q) - L.feel(x, q))[0]; // prettier-ignore
     return [{ when: rival && L.feel(q, rival) > 0.25 ? 'soon' : 'long', push: 0.3 + 0.35 * L.feel(p, q) + (rival ? 0.15 : 0), who: rival ? [q, rival] : [q], text: `You think of ${yours(L, p, q)} more than you should.${rival ? ` So does ${yours(L, p, rival)}.` : ''}`, ways: ['go and see them', 'bring something', 'win over the family', 'say it'] }]; // prettier-ignore
+  },
+  // What is held against another family at home, and against yours next door (lives/houses.js).
+  feud(L, p, h) {
+    if (!L.houses?.r) return [];
+    const line = L.houses.line(p),
+      t = L.houses.r.tales.filter(t => t.end === null && !t.good && t.big >= 0.5 && t.know.includes(p) && !t.no.includes(p) && [line, h].includes(t.side)).sort((x, y) => y.big - x.big)[0]; // prettier-ignore
+    if (!t) return [];
+    const q = L.houses
+      .of(t.against)
+      .filter(q => L.head(L.home(q)) === q && !(L.kin.of(p, q)?.near >= 0.25))
+      .sort((x, y) => L.feel(p, x) - L.feel(p, y))[0];
+    if (!q) return [];
+    const back = L.houses.tales(t.against, t.side).some(o => !o.good),
+      child = L.b.get(t.of).day < L.b.get(p).born;
+    return [{ when: 'long', push: 0.25 + 0.3 * t.big + (back ? 0.1 : 0), who: [q], text: `Your family does not speak well of ${yours(L, p, q)} and theirs.${child ? ' It is about something from before you were born.' : ''}${back ? ' They tell it the other way round.' : ''}`, ways: ['ask what really happened', 'hear the other side', 'let it rest'] }]; // prettier-ignore
+  },
+  // Somebody comes by for more, because of what they know.
+  held(L, p) {
+    const x = L.plots?.r?.held.find(x => x.over === p && x.end === null && x.n && alive(L, x.by));
+    return x ? [{ when: 'soon', push: 0.55 + 0.05 * Math.min(4, x.n), who: [x.by], text: `${up(yours(L, p, x.by))} knows what you did, and has asked something of you for keeping quiet ${x.n > 1 ? `${x.n} times` : 'once'}.`, ways: ['pay again', 'own up first', 'let it be said'] }] : []; // prettier-ignore
+  },
+  // What you have said yes to, and nobody may know (lives/plots.js).
+  plan(L, p) {
+    const x = L.plots?.r?.l.find(x => x.end === null && p in x.in && alive(L, x.to));
+    if (!x) return [];
+    const n = Object.keys(x.in).length - 1,
+      N = yours(L, p, x.to);
+    return [{ when: 'soon', push: 0.6, who: [x.by === p ? x.to : x.by], text: `${x.by === p ? 'You have' : `${up(yours(L, p, x.by))} has`} been asking round: ${x.aim === 'seat' ? `${N} is to be leader no longer` : `${N} is to be blamed for something they did not do`}.${n > 1 ? ` ${n} have said yes${x.by === p ? '' : ', and you are one of them'}.` : ''}${x.in[p] ? ' You were promised something for it.' : ''}`, ways: ['go on with it', 'step back', `tell ${N}`] }]; // prettier-ignore
+  },
+  // Whom somebody at home will not let you marry (lives/suitors.js).
+  forbidden(L, p) {
+    const s = L.suitors?.r?.l.find(s => s.off === null && s.no && [s.p, s.q].includes(p)),
+      no = s && L.b.get(s.no);
+    if (!no || !alive(L, no.by) || no.by === p) return [];
+    const q = s.p === p ? s.q : s.p;
+    return [{ when: 'soon', push: 0.6, who: [q, no.by], text: `You and ${yours(L, p, q)} would marry. ${up(yours(L, p, no.by))} has said no.`, ways: ['talk them round', 'wait', 'go all the same'] }]; // prettier-ignore
   },
   post(L, p) {
     const w = L.b.get(p).wants.find(w => w.what === 'post' || w.what === 'lead');
@@ -171,7 +228,7 @@ function b1(L, q, e, p) {
   return !!k && L.believed(k).by === p && k.sure > 0.4;
 }
 
-const LOUD = { accused: 0.8, punished: 0.7, theft: 0.6, tookback: 0.6, quarrel: 0.5, hushed: 0.6, dismissed: 0.7, defaulted: 0.5, moved: 0.5, died: 0.9, ill: 0.6, wed: 0.5, refused: 0.4, keptkey: 0.3, beat: 0.5, sentback: 0.5, stood: 0.4, cameout: 0.6, banished: 0.8, undone: 0.4, appointed: 0.5, slighted: 0.5, squeezed: 0.5 }; // prettier-ignore
+const LOUD = { heldover: 0.7, forbadematch: 0.6, eloped: 0.8, keptall: 0.6, clearedname: 0.7, accused: 0.8, punished: 0.7, theft: 0.6, tookback: 0.6, quarrel: 0.5, hushed: 0.6, dismissed: 0.7, defaulted: 0.5, moved: 0.5, died: 0.9, ill: 0.6, wed: 0.5, refused: 0.4, keptkey: 0.3, beat: 0.5, sentback: 0.5, stood: 0.4, cameout: 0.6, banished: 0.8, undone: 0.4, appointed: 0.5, slighted: 0.5, squeezed: 0.5 }; // prettier-ignore
 export function ahead(L, days = DAYS) {
   const from = L.b.day,
     M = new Lives(new Book(structuredClone(L.b.w)));

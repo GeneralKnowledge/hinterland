@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { Mason } from './blocks.js';
 import { rough } from './handmade.js';
 import { hash } from './random.js';
+import { handed } from './handed.js';
 
 // Where nothing lies about, or not that kind of thing (test(x, z, kind)): a larger game with places of its own among the lands' may say.
 export const swept = { test: () => false };
@@ -226,7 +227,7 @@ export class Things {
       m.count = m.userData.all = n;
       m.userData.close = close[k] ?? 0;
       m.visible = n > 0;
-      if (n) m.instanceMatrix.needsUpdate = true;
+      handed(m.instanceMatrix, n);
     }
     this.shown = all.length;
     this.stage.dirty();

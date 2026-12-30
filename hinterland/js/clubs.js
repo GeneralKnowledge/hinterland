@@ -7,6 +7,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Crowd, GEAR } from 'base/crowd.js';
+import { DESKS } from './desks.js';
 import { lightHall } from 'base/hall.js';
 import { rough } from 'base/handmade.js';
 import { hash } from 'base/random.js';
@@ -106,7 +107,7 @@ export class Clubs {
     if (this.of?.folk === folk && this.of.seed === g.st.seed) return this.of;
     const of = (this.of = { folk, seed: g.st.seed, is: new Map() }),
       l = folk
-        .filter(m => m.i >= 740 && m.i < 990 && !m.role && !m.moved && m.job === 'townsman')
+        .filter(m => m.i >= 740 && m.i < 990 && !m.role && !m.moved && !(m.i in DESKS) && m.job === 'townsman')
         .sort((a, b) => hash(a.i, g.st.seed, 2304) - hash(b.i, g.st.seed, 2304));
     for (const p of this.all) {
       const mine = l.splice(0, MEMBERS + 3);

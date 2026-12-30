@@ -31,6 +31,7 @@ export class Thefts {
     cases.night(day, id => this.#around(id));
     if (((s.d % 8) + 8) % 8 === COURT)
       cases.sits(day, {
+        open: !!street.offices.on,
         lean: id => this.#lean(id),
         pays: (id, coin, to, back) => this.#pays(id, coin, to, back),
       });
@@ -82,7 +83,7 @@ export class Thefts {
     if (!q) return;
     const head = street.head(q),
       f = street.lives.feels(me, street.mind(head.id), day),
-      eyes = cap(0.12 + 0.05 * q.folk.length, 0, 0.5),
+      eyes = cap((0.12 + 0.05 * q.folk.length) * street.offices.eyes, 0, 0.5),
       need = 0.22 * Math.min(3, h.hungry) + (h.home === null ? 0.2 : 0) + (h.coin < 3 ? 0.18 : 0) + (h.late > 1 ? 0.1 : 0), // prettier-ignore
       pull = need + 0.55 * Math.max(0, -f) + 0.1 * Math.min(3, got) + 0.25 * this.r() + (age < 15 ? 0.08 : 0),
       hold =
@@ -104,7 +105,7 @@ export class Thefts {
   }
 
   // ---- what the street hears
-  #heard(kind, { c, by, who, judge, end }) {
+  #heard(kind, { c, by, who, judge, end, wrong }) {
     const { street } = this,
       { s } = street,
       is = id => (id === 'you' ? { id } : s.people[this.local(id)]),
@@ -132,11 +133,16 @@ export class Thefts {
       case 'owned up':
         street.tell('owned up', { by: is(c.by)?.id, to: is(c.thinks)?.id, what: c.what, w: 2, why: [c.e] });
         return;
+      case 'spoke':
+        c.e = street.tell('spoke up', { by: is(by)?.id ?? null, to: thought?.id ?? null, name: is(c.by)?.name ?? null, what: wrong ? 'not them' : 'it was so', w: 2, why: c.e ? [c.e] : [] }); // prettier-ignore
+        return;
       case 'judged': {
         if (!thought) return;
+        street.offices.judged(c, who, end);
         if (who === 'you') return void street.tell('judged', { by: judge?.name, to: 'you', name: 'you', what: end, of: c.what, w: 1, why: [c.e] }); // prettier-ignore
         const h = street.of(thought);
-        c.e = street.tell('judged', { by: judge.name, to: thought.id, name: thought.name, what: end, of: c.what, w: end === 'banished' ? 3 : 2, why: [c.e] }); // prettier-ignore
+        street.stories?.judged(c, who, end);
+        c.e = street.tell('judged', { by: judge.name, to: thought.id, name: thought.name, what: end, of: c.what, ...(c.kind !== 'theft' && { over: c.kind }), w: end === 'banished' ? 3 : 2, why: [c.e] }); // prettier-ignore
         if (end === 'shamed') {
           thought.shamed = s.d + 1; // they stand in the square, and whoever has time comes to look
           for (const q of street.houses) if (q !== h) q.likes[h.id] = cap((q.likes[h.id] ?? 0) - 0.15, -1, 1);

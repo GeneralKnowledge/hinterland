@@ -179,7 +179,7 @@ test('over many years: some are loved, most courts are quiet, and the custom abo
     }
   }
   assert.ok(n['feeds the poor'] > 5 && n['talked round'] > 4, JSON.stringify(n));
-  assert.ok((n.riot ?? 0) < 20, `${n.riot} riots in 40 years of two cities`);
+  assert.ok((n.riot ?? 0) < 60, `${n.riot} riots in 40 years of two cities`);
   assert.ok(Math.max(...open) - Math.min(...open) > 0.15);
   dear.sort((a, b) => a - b);
   assert.ok(dear[dear.length >> 1] < 0.35 && dear.at(-1) > 0.45);

@@ -8,8 +8,9 @@
 //   choose(l, to, id, two)   how to take them there without pulling them round over themselves: the grips at the end that points towards `to`. A list: one for
 //                            one, one for each of two who drag, or [{ end: 'feet' }, { end: 'head' }] for `lifts`
 //   beside(l, how)           for two who drag, an arm each: how far to the right of the way each of them walks
-//   new Limp(l, up)          l: somebody lying there, as laid.js has them; up(x, z): how high the ground is
+//   new Limp(l, up, life)    life: 0 to 1, how much of it is still in them: they take hold of whoever has them, if an arm is free for it. l: somebody lying there, as laid.js has them; up(x, z): how high the ground is
 //     step(dt, helpers)      those who have hold: entries of the crowd with x, z, yaw and `drags` or `lifts`. Says in them where their hands are
+//                            `hand` in it: where that hand is to be, in their own frame, for somebody who stays where they are and pulls with one arm (passes.js)
 //     ready                  they have it off the ground and can go. until then they bend down and lift
 //     steer(yaw)             which way they may go now if they want to go that way: along the body to begin with, and round only as fast as it comes after them
 //     lower()                they put it down; low: it is down, and they can let go
@@ -23,7 +24,7 @@ import { grip } from './heaves.js';
 import { hash } from './random.js';
 export { APART, heldAt } from './heaves.js';
 
-const { min, max, abs, hypot, sin, cos, atan2, exp, PI } = Math,
+const { min, max, abs, hypot, sin, cos, atan2, exp, sqrt, PI } = Math,
   gone = (lost, what, side, low) =>
     !!lost?.some(l => l.what === what && (l.side === side || !l.side) && (low || !l.low));
 // low: whether what is only cut off at the elbow or the knee also counts
@@ -119,6 +120,7 @@ function held(how) {
   const side = how.side > 0 ? R : 0;
   if (how.end === 'feet') return [KNEE, KNEE + R];
   if (how.end || !how.by || how.by === 'shoulders') return [SHOULDER, SHOULDER + 1];
+  if (how.by === 'collar') return [NECK];
   if (how.by === 'arms') return [WRIST, WRIST + R];
   if (how.by === 'legs') return [ANKLE, ANKLE + R];
   return how.by === 'arm' ? [WRIST + side] : [ANKLE + side];
@@ -198,8 +200,9 @@ export function choose(l, to, id, two = false) {
 export const beside = (l, how) => -0.42 * how.side;
 
 export class Limp {
-  constructor(l, up) {
+  constructor(l, up, life = 0) {
     this.l = l;
+    this.life = life;
     this.tall = l.how?.tall ?? 1;
     this.ground = (x, z) => up(x * this.tall, z * this.tall) / this.tall;
     const { pose } = l,
@@ -253,6 +256,11 @@ export class Limp {
     }
     return list;
   }
+  // The middle of them, on the ground.
+  get middle() {
+    const p = this.at[BELLY];
+    return { x: p[0] * this.tall, z: p[2] * this.tall };
+  }
   get ready() {
     return this.k >= 1;
   }
@@ -291,6 +299,9 @@ export class Limp {
   // Where a hand of theirs wants to be, in their own frame: ahead of them, or behind once they have turned round to go forwards.
   #wants(o, h, i) {
     const { g } = h;
+    // somebody who stands still and pulls with one hand says where it is
+    const hand = (o.drags ?? o.lifts).hand;
+    if (hand) return hand;
     if (!g.one) return g.hands[i];
     const c = cos(o.yaw),
       s = sin(o.yaw),
@@ -346,6 +357,7 @@ export class Limp {
         pins.set(i, mix(low, to, this.downs ? k : k * e * e * (3 - 2 * e)));
       });
     }
+    this.#clings(pins, helpers, dt);
     if (laid) for (const [i, p] of laid) if (!pins.has(i)) pins.set(i, p);
     this.left = min(0.12, this.left + dt);
     const n = Math.floor(this.left / STEP + 1e-6);
@@ -383,6 +395,48 @@ export class Limp {
     const m = mix(this.at[0], this.at[1], 0.5);
     l.x = (m[0] + this.off[0]) * T;
     l.z = (m[2] + this.off[1]) * T;
+  }
+  // Whoever is alive holds on to the arm that has them by the collar or the shoulders. It is only what that arm looks like: it carries nothing, and pulls at nobody.
+  #clings(pins, helpers, dt) {
+    const { at, there } = this,
+      C = (this.cling ??= { i: hash(this.l.how.id % 65521, 3, 5617) < 0.5 ? 1 : 0, w: 0, to: null });
+    let to = null;
+    if (this.life > 0.25 && this.turned && !this.downs && this.k > 0.3)
+      for (const o of helpers) {
+        const h = this.hold.get(o.id),
+          by = h?.how.end === 'head' ? 'shoulders' : h?.how.by;
+        if (by !== 'collar' && by !== 'shoulders') continue;
+        const hands = h.hands.filter(i => i !== null && pins.has(i));
+        for (const i of there[WRIST + R * C.i] ? [C.i] : [0, 1])
+          if (hands.length && there[WRIST + R * i] && there[ELBOW + R * i]) {
+            C.i = i;
+            const p = at[hands.length > 1 ? hands[i] : hands[0]],
+              T = this.tall,
+              v = [o.x / T - p[0], 0, o.z / T - p[2]],
+              l = hypot(...v) || 1;
+            to = [p[0] + (v[0] / l) * 0.13, p[1] + 0.1, p[2] + (v[2] / l) * 0.13];
+          }
+      }
+    C.w = max(0, min(1, C.w + (to ? dt / 0.9 : -dt / 0.5)));
+    if (to) C.to = to;
+  }
+  // The points of that arm as it goes to where it holds on: [elbow, wrist].
+  #clung() {
+    const { at, cling: C } = this;
+    if (!(C?.w > 0) || !C.to) return null;
+    const S = at[SHOULDER + C.i],
+      a = apart(SHOULDER, ELBOW),
+      b = apart(ELBOW, WRIST),
+      w = C.w * C.w * (3 - 2 * C.w),
+      v = sub(mix(at[WRIST + R * C.i], C.to, w), S),
+      d = max(0.12, min(a + b - 0.01, hypot(...v))),
+      u = unit(v),
+      along = (a * a - b * b + d * d) / (2 * d),
+      out = sqrt(max(0, a * a - along * along)),
+      side = unit(sub(at[SHOULDER + C.i], at[SHOULDER + 1 - C.i])),
+      pole = mix(sub(at[ELBOW + R * C.i], S), add(side, [0, 1, 0], -0.4), w),
+      n = unit(add(pole, u, -dot(pole, u)));
+    return [add(add(S, u, along), n, out), add(S, u, d)];
   }
   // How far hips and chest are from having their front up, about their own line; more than 0: over their right side.
   #tilts() {
@@ -562,7 +616,12 @@ export class Limp {
     const were = q.map(v => v);
     q[PART.hips] = one(times(H, this.hips));
     q[PART.chest] = one(times(C, this.chest));
+    const arm = this.#clung(),
+      e = arm && ELBOW + R * this.cling.i,
+      kept = arm && [p[e], p[e + 1]];
+    if (arm) [p[e], p[e + 1]] = arm;
     const ways = this.#ways();
+    if (arm) [p[e], p[e + 1]] = kept;
     ways.forEach(([i, parent, d], n) => {
       if (isGone(F0, i)) return;
       const dad = isGone(F0, parent) ? PART.hips : parent,

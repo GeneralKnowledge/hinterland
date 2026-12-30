@@ -291,6 +291,7 @@ export class PitHouse {
       still: true,
       bright: 1.05,
       near: { x: 0, y: 0, z: 0, w: DOOR.w },
+      back: 2.9, // the eye, or it would be left behind in the passage
       far: null,
       ambient: [0.05, 0.037, 0.028],
       fog: [0.035, 0.026, 0.017],

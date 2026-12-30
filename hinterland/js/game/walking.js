@@ -182,7 +182,7 @@ export function walking(g) {
       (body.shade * (1 - 0.45 * smooth(0.15, 0.6, wood)) - one.uShade.value) * (1 - Math.exp(-dt * 4));
     if (st.first) stage.bodySeen = false;
     else {
-      camera.far = st.back;
+      camera.far = Math.min(st.back, vale.rooms.now?.back ?? Infinity); // nearer where it is crowded
       camera.height = st.high;
       stage.bodySeen =
         camera.update(

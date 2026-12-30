@@ -3,6 +3,9 @@
 // morning each place looks at who and what is there, and at who and what was there yesterday.
 //   trade.quiet(node)   0 to 1: how much of the life in the streets has stopped, for whatever reason
 // Kept in trade.s.nodes[id]: seen: { folk, food } of yesterday, hush: { from, day, k, why }
+// A line that makes something happen calls the door of whoever owns that, and passes the deed on, so that what follows names it (why). Each has a
+// chance, or a reason in the people concerned, to come to nothing; and each is bounded by what it calls (a plea in forty days, one trouble to a band).
+import { whys } from './ledger.js';
 const { min, max, round, hypot } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 
@@ -100,11 +103,7 @@ const TABLE = {
     if (S) S.uproar = clamp(S.uproar + (n.kind === 'city' ? 0.15 : 0.03));
     T.lives.happened({ who: T.some(n.id, 4), thing: 'the empty granary', did: 'feared', danger: 0.3, loss: 0.2, place: n.name }); // prettier-ignore
   },
-  // the fighting pit (pit.js): whoever sat there that evening saw it, and those who have coin on the next one think twice
-  'pit death'(T, e, n, N, S) {
-    if (S) S.uproar = clamp(S.uproar + 0.01);
-    T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'saw somebody die', loss: 0.2, danger: 0.3, wrong: 0.3, place: n.name }); // prettier-ignore
-  },
+  // the fighting pit (pit.js): whoever sat there that evening saw it, and those who have coin on the next one think twice ('pit death' is below)
   // the great night was the talk of the streets for a week
   'pit champion': (T, e, n) => T.lives.happened({ who: T.some(n.id, 4), thing: 'the pit', did: 'cheered', good: 0.3, place: n.name }), // prettier-ignore
   'pit sold': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.15, wrong: 0.4, place: n.name }), // prettier-ignore
@@ -134,11 +133,94 @@ const TABLE = {
     if (S) S.uproar = clamp(S.uproar + 0.02);
     T.lives.happened({ who: T.some(n.id, 3), thing: 'the letters', did: 'heard', wrong: 0.2, danger: e.what === 'hanged' ? 0.3 : 0, place: n.name }); // prettier-ignore
   },
-  promised: (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the cart that was promised', did: 'waited', loss: 0.4, wrong: 0.4, place: n.name }), // prettier-ignore
+  // somebody walks to the seat to ask where it is (jobs.js); or they only wait, and think their own thoughts
+  promised(T, e, n, N) {
+    T.lives.happened({ who: T.some(n.id, 3), thing: 'the cart that was promised', did: 'waited', loss: 0.4, wrong: 0.4, place: n.name }); // prettier-ignore
+    if (T.r('follows') < 0.55) plead(T, e, n, N);
+  },
+  // the warden of the roads is to hear of it, where it is known whose doing it was that nobody dares the road
+  'road given up'(T, e) {
+    const n = T.node[e.by]; // the place whose driver stays at home (`to` is where they would have gone)
+    if (whys(e).some(id => T.gang(T.ledger.get(id)?.by)) && T.r('follows') < 0.2)
+      plead(T, e, n, T.s.nodes[n.id]);
+  },
+  // a town that trusts its seat tells it who robbed the cart it went hungry for
+  hungry(T, e, n, N) {
+    const g = e.by && T.gang(e.by),
+      M = T.ledger.get(whys(e)[0]); // the robbery, where it was
+    if (g && T.r('follows') < 0.2 + 0.6 * (N.loyal ?? 0.5))
+      T.want(N.side, g.id, 0.3, M?.x ?? e.x, M?.z ?? e.z, e.id);
+  },
+  // the city where somebody went down in the pit: one of their family goes to the judge over it (cases.js), or bears it
+  'pit death'(T, e, n, N, S) {
+    if (S) S.uproar = clamp(S.uproar + 0.01);
+    T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'saw somebody die', loss: 0.2, danger: 0.3, wrong: 0.3, place: n.name }); // prettier-ignore
+    const C = T.cases[e.node],
+      kin = e.mind && e.by ? T.residents.kin(e.mind) : [],
+      p = kin.length ? kin[Math.floor(T.r('follows') * kin.length)] : null;
+    if (C && p && T.r('follows') < 0.75 - 0.4 * p.care) C.done({ kind: 'struck', over: 'ring', by: e.by, to: p.id, what: 'a death in the pit', saw: [p.id], place: n.name, day: Math.floor(T.day), why: e.id }); // prettier-ignore
+  },
+  // whoever drank it wants to know where that wagon has gone (needs.js); or they are only glad to be up again
+  'false cure'(T, e, n) {
+    if (T.needs && e.name && T.r('follows') < 0.45) T.needs.raise(n.id, 'who', 9, { foe: e.name, deed: 'cure', cure: e.id, pay: 4 }); // prettier-ignore
+  },
+  // a name and no face: somebody there asks every stranger who it is, to thank them or to see them hanged. Or the name is enough for them
+  figure(T, e, n) {
+    if (!T.needs || T.r('follows') > 0.5) return;
+    const mine = whys(e).some(id => T.ledger.get(id)?.by === 'you');
+    T.needs.raise(n.id, 'who', 9, { foe: null, deed: 'figure', figure: e.id, called: e.called, way: e.way, ...(mine && { by: 'you' }), pay: e.way === 'gives' ? 0 : 6 }); // prettier-ignore
+  },
+  // one caught in a barn is held there like anybody else (troubles.js); a farm of a few people lets him run back to the wood
+  'caught stealing'(T, e) {
+    const tr = T.bands?.troubles,
+      b = T.bands?.of(e.to),
+      m = b?.men.find(m => m.i === e.i);
+    if (!tr || !m || m.out || tr.of(b) || (T.s.nodes[e.by].folk < 6 && T.r('follows') < 0.5)) return;
+    tr.miss(b, m, 'held', e.by, e.id);
+  },
+  // the town that was robbed of its grain does not forget whose walker it was (jobs.js), unless it has bread enough to be generous
+  'bread stolen'(T, e, n, N) {
+    if (T.jobs && N.stock.food < 40 + 80 * T.r('follows')) T.jobs.spurns(n.id, e.by, e);
+  },
+  // they came at night for a child and broke nothing; the town woke all the same, and some there want them gone (troubles.js)
+  'child fetched'(T, e, n, N) {
+    const tr = T.bands?.troubles,
+      b = T.bands?.of(e.by);
+    if (tr && b && !tr.of(b) && !b.friends?.[n.id] && T.r('follows') < 0.2 + N.folk / 200)
+      tr.drive(b, n.id, e.id);
+  },
+  // two at a tavern cannot be in the same room any more. As they are, and as it stands between them: they settle it in the pit, go to the judge, or shake
+  // hands. Or nothing comes of it, and it fades like anything else.
+  rivals(T, e, n) {
+    const W = T.works[e.node] ?? T.inns?.get(e.node),
+      o = W?.tavern.rivals(e);
+    if (!o) return;
+    const { a, b, owes, cheat, ids } = o,
+      hot = (a.hot + b.hot) / 2,
+      known = ids.every(id => id && T.residents.person(id) && !T.residents.person(id).gone),
+      pit = known && W.pit ? 0.9 * hot * hot : 0,
+      judge = known && T.cases[e.node] ? 0.25 * (owes > 0 || cheat) + 0.3 * (1 - hot) : 0,
+      up = 0.55 * (1 - hot) + (owes ? 0 : 0.2),
+      none = 0.45;
+    let v = T.r('rivals') * (pit + judge + up + none);
+    if ((v -= pit) < 0) return void W.pit.matches(ids[0], ids[1], e);
+    if ((v -= judge) < 0) {
+      // the one with the grudge goes: over what the other owes, or over the last blow
+      const debt = (b.owes[a.i] ?? 0) > 0;
+      return void T.cases[e.node].done({ kind: debt ? 'defaulted' : 'struck', by: ids[1], to: ids[0], what: debt ? 'what was owed' : 'a blow', worth: debt ? b.owes[a.i] : 0, saw: [ids[0]], place: n.name, day: Math.floor(T.day), why: e.id }); // prettier-ignore
+    }
+    if ((v -= up) < 0) W.tavern.makesUp(e);
+  },
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },
 };
+// Somebody of a town goes to its seat to complain, at most once in forty days (jobs.js); the plea names the deed it is about.
+function plead(T, e, n, N) {
+  if (n.kind !== 'town' || N.folk < 8 || T.day - (N.asked2 ?? -99) < 40 || !T.jobs) return;
+  const seat = T.node[T.set.sides[N.side].seat];
+  if (T.jobs.send('plea', n.id, seat, { to: seat.id, event: e.id })) N.asked2 = T.day;
+}
 const LETTERS = {
   answer(T, e, n, N) {
     N.loyal = clamp((N.loyal ?? 0.5) + (e.n > 0 ? 0.05 : -0.05));
@@ -149,7 +231,7 @@ const LETTERS = {
   thieves: (T, e, n, N) => N.trader && (N.wary = e.safe ? 0 : max(N.wary ?? 0, T.day + 2)),
   greeting: (T, e, n, N) => N.side !== e.by && T.regard(N.side, e.by, 0.05 * e.tone),
   peace(T, e, n, N) {
-    if (N.side !== e.by && !T.yours(N.side) && T.atWar(N.side, e.by)) T.sue(e.by);
+    if (N.side !== e.by && !T.yours(N.side) && T.atWar(N.side, e.by)) T.sue(e.by, e);
   },
 };
 function hush(T, n, days, k, why) {

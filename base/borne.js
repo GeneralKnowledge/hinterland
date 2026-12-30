@@ -4,15 +4,16 @@
 // nobody left is found by the next who come by; somebody alone who cannot carry them says so in the nearest place, and two come out from there; as they do when somebody
 // is expected and does not come.
 // Part of trade.js, which asks here at the few points where it matters. No picture in here: that is hinterland/js/borne.js, and base/litter.js.
-//   on a man in party.men   down: the day since when he cannot walk; bad: 0 to 1, how bad it is; bound: his own have seen to him
+//   on a man in party.men   down: the day since when he cannot walk; bad: 0 to 1, how bad it is; bound: his own have seen to him; why: the fight he fell in
 //   kind 'left'             a party of those who lie there. of: the party that will come back for them; foe: whom it waits for to go; band: the gang they are of
 //   kind 'helpers'          two who have come out for somebody. fetch, on any party: the one it is on its way to
 //   able(p), hurt(p)        those of a party who can walk and fight, and those who have to be carried
 //   share(p)                how they do it: { ride: [m], carried: [[m, in front, behind]], leans: [[m, by whom]], rest: [m] }
 //   at(x, z, r)             the party of somebody who lies there alive, or null: what lies about beside them is not anybody's to take
 //   minds(x, z, side)       the party that is still with a cart that stands there, or on its way back to it, or null
-//   trade.s.abed            [{ m, side, from, at: node, day, ends, dies }], those who are being nursed
+//   trade.s.abed            [{ m, side, from, at: node, day, ends, dies, why: their 'carried in' }], those who are being nursed
 import { TIERS } from './trade.js';
+import { because } from './ledger.js';
 const { min, max, hypot, floor } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   SEATS = 2, // on a cart, beside what else is on it
@@ -130,16 +131,17 @@ export class Borne {
     p.count = max(0, (p.count ?? 0) - l.length);
     p.wait = max(p.wait ?? 0, 1);
     trade.lies.sheds(p, TIERS);
-    for (const m of l) this.#beds(p, m, id);
-    trade.note('carried in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, n: l.length, w: 1 });
+    const e = trade.note('carried in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, n: l.length, why: because(...l.map(m => m.why)), w: 1 }); // prettier-ignore
+    for (const m of l) this.#beds(p, m, id, e);
     return true;
   }
-  #beds(p, m, id) {
+  // e: their 'carried in', which whatever comes of it names
+  #beds(p, m, id, e) {
     const { trade } = this,
       late = trade.day - m.down,
       dies = trade.r('borne') < 0.04 + 0.35 * m.bad + 0.15 * min(1, late),
       long = dies ? 0.5 + 4 * trade.r('borne') : 3 + 12 * m.bad;
-    this.abed.push({ m, side: m.side ?? p.side, from: m.from ?? p.from, was: m.was ?? p.ran ?? p.kind, at: id, day: trade.day, ends: trade.day + long, dies }); // prettier-ignore
+    this.abed.push({ m, side: m.side ?? p.side, from: m.from ?? p.from, was: m.was ?? p.ran ?? p.kind, at: id, day: trade.day, ends: trade.day + long, dies, why: e?.id ?? m.why }); // prettier-ignore
   }
   arrives(p) {
     if (p.fetch) return this.#fetched(p);
@@ -241,7 +243,7 @@ export class Borne {
       if (trade.day - m.down < long) continue;
       m.hp = 0;
       trade.s.dead++;
-      this.#buries(m, m.from ?? p.from, m.side ?? p.side, m.was ?? p.was ?? p.ran ?? p.kind, p);
+      this.#buries(m, m.from ?? p.from, m.side ?? p.side, m.was ?? p.was ?? p.ran ?? p.kind, p, m.why);
       trade.honours.dies(m.side ?? p.side, m, p);
       p.count = max(0, (p.count ?? 0) - 1);
       p.men = p.men.filter(o => o !== m);
@@ -249,11 +251,12 @@ export class Borne {
       trade.onDeath?.(p, m);
     }
   }
-  #buries(m, from, side, was, at) {
+  // why: the id of what they died of, which the town's mourning names
+  #buries(m, from, side, was, at, why) {
     const { trade } = this,
       N = trade.s.nodes[from];
     if (N?.trader?.name === m.n)
-      trade.mourns({ side, from, men: [], kind: 'cart' }, null, { x: at.x, z: at.z }, false); // prettier-ignore
+      trade.mourns({ side, from, men: [], kind: 'cart' }, null, { x: at.x, z: at.z }, false, why && { id: why }); // prettier-ignore
     else if (trade.node[from]?.kind === 'city' && was !== 'cart') trade.dies(from, 1, 'war');
   }
 
@@ -266,8 +269,8 @@ export class Borne {
       const n = trade.node[b.at];
       if (b.dies) {
         s.dead++;
-        trade.note('died of wounds', n, { by: b.side, to: b.at, name: b.m.n, w: 1 });
-        this.#buries(b.m, b.from, b.side, b.was, n);
+        const e = trade.note('died of wounds', n, { by: b.side, to: b.at, name: b.m.n, why: because(b.why), w: 1 }); // prettier-ignore
+        this.#buries(b.m, b.from, b.side, b.was, n, e?.id);
         trade.honours.dies(b.side, b.m, n);
       } else {
         const S = s.sides[b.side];

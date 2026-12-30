@@ -8,7 +8,7 @@
 //           'out' on the way there, 'back' on the way home, 'hurt' sitting by the road, 'yours' the player has taken it over, 'over' with `how`
 //   people  { id: { id, name, node, is, of, bold, honest, went, did, last } } who has ever gone for a town and lived. The same ones go again.
 //   A job keeps out: the id of its 'set out', and every later deed of it names that (why), so that what came of it can be followed back.
-import { because } from './ledger.js';
+import { because, whys } from './ledger.js';
 const MOST = 6, // out at once on the whole map
   CARRY = 18, // what one person gets home with
   TALK = 14, // days a finished one is still talked about
@@ -55,6 +55,13 @@ export class Jobs {
   // A game sends somebody of a town: kind, to a spot { x, z }, with whatever else belongs to it. Null if nobody goes.
   send(kind, node, at, o) {
     return this.for(node) ? null : this.#start(kind, this.trade.node[node], { goal: [at.x, at.z] }, { x: at.x, z: at.z, ...o }); // prettier-ignore
+  }
+
+  // A place remembers that somebody from `from` stole its bread (e, the deed), and sends the next one from there away (bread). Kept on the place as
+  // spurned: { from: { e, day } } until then, or for a year.
+  spurns(node, from, e) {
+    const N = this.trade.s.nodes[node];
+    if (N && from !== node) (N.spurned ??= {})[from] = { e: e.id, day: Math.floor(this.day) };
   }
 
   // Which of the people a game knows (ask) are on the road now, and so not at home.
@@ -311,8 +318,17 @@ export class Jobs {
       ours = p.side,
       war = trade.atWar(ours, N.side),
       kind = N.side === ours ? 0.9 : war ? 0.3 : 0.62 + 0.4 * (trade.s.sides[N.side].regard[ours] ?? 0),
-      n = Math.min(CARRY, Math.max(0, N.stock.food - 6));
+      n = Math.min(CARRY, Math.max(0, N.stock.food - 6)),
+      was = N.spurned?.[j.node];
     if (n < 4) return this.#turn(j, p, 'none');
+    // the last one from there went off with a sack of theirs: this one is shown the road, and with that it is even
+    if (was) {
+      delete N.spurned[j.node];
+      if (this.day - was.day < 96) {
+        trade.note('bread refused', trade.node[j.to], { by: j.to, to: j.node, name: j.name, why: because(was.e, j.out), w: 1 }); // prettier-ignore
+        return this.#turn(j, p, 'refused');
+      }
+    }
     if (this.r() < kind + (j.help ?? 0)) {
       N.stock.food -= n;
       p.load.food = j.got = n;
@@ -343,12 +359,15 @@ export class Jobs {
       at = trade.node[j.to],
       heard =
         this.r() < 0.15 + 0.8 * (trade.courts[side].will('ear')?.just ?? 0) - 0.4 * S.uproar + (j.help ?? 0);
-    const o = trade.note(heard ? 'heard' : 'not heard', at, { by: side, to: j.node, name: j.name, who: S.ruler?.name, why: because(j.out), w: 1 }); // prettier-ignore
+    // what it was about: a robbery, or what came of one (a road nobody takes), or bread that was promised and never came
+    const e = trade.ledger.get(j.event),
+      bread = e?.kind === 'promised',
+      o = trade.note(heard ? 'heard' : 'not heard', at, { by: side, to: j.node, name: j.name, who: S.ruler?.name, ...(bread && { what: 'bread' }), why: because(j.out), w: 1 }); // prettier-ignore
     if (heard) {
-      S.fear = Math.min(1, S.fear + 0.3); // the more they worry, the more of them are out on the roads
       N.loyal = Math.min(1, N.loyal + 0.12);
-      const e = trade.ledger.deeds({ kind: 'robbed', since: this.day - 40 }, 60).find(e => e.id === j.event),
-        by = e && trade.gang(e.by);
+      const by = [e, ...(e ? whys(e).map(id => trade.ledger.get(id)) : [])].map(d => d && trade.gang(d.by)).find(Boolean); // prettier-ignore
+      if (bread) return void (trade.relief(side, j.node, 12, 3, o?.id), this.#turn(j, p, 'heard'));
+      S.fear = Math.min(1, S.fear + 0.3); // the more they worry, the more of them are out on the roads
       if (by) trade.want(side, by.id, 1.5, by.x, by.z, o?.id); // whoever is sent goes because they were heard
     } else N.loyal = Math.max(0, N.loyal - 0.12);
     this.#turn(j, p, heard ? 'heard' : 'refused');

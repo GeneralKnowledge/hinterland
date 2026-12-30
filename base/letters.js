@@ -13,8 +13,11 @@
 //   a letter { id, kind, to: node, from: node, day, wrote: what was written, says: what it says now, goes: day, did: 'held' | 'changed' | 'burnt', why, sold: to whom, read, gone, there, lost }
 //   kinds: count (how much is in your barn?) and counted { n }, own { by, to, whom, what }: somebody in the city writes to somebody they know,
 //          ask (a town has no bread), answer { n } of a cart, watch { by } an army, thieves { by }, greeting { tone: -1 to 1 }, answered { tone }, peace {}
+//   e on a letter: the id of the deed it was written because of (a town's hunger for 'ask' and 'answer', the guards sent for 'thieves', the march for
+//   'watch', the war for 'peace'); the 'letter' deed names it, and a 'promised' names the 'letter'.
 // Chance from the stream 'letters'.
 import { hash } from './random.js';
+import { because } from './ledger.js';
 
 const { max, min, floor, round, hypot } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
@@ -67,10 +70,11 @@ export class Post {
   }
 
   // ---- writing
-  write(kind, to, wrote) {
+  // e: the id of the deed it is written because of, if any; whoever reads it is told so (the 'letter' names it)
+  write(kind, to, wrote, e) {
     const { s, trade } = this;
     if (!this.#flies(to) || s.desk.some(l => l.kind === kind && l.to === to)) return null;
-    const l = { id: s.next++, kind, from: this.loft.node, to, day: trade.day, wrote, says: { ...wrote }, goes: this.#light(trade.day + 0.03) }; // prettier-ignore
+    const l = { id: s.next++, kind, from: this.loft.node, to, day: trade.day, wrote, says: { ...wrote }, goes: this.#light(trade.day + 0.03), ...(e != null && { e }) }; // prettier-ignore
     s.desk.push(l);
     if (!this.yours) this.#handles(l);
     else trade.onLetter?.(this.side, l);
@@ -143,8 +147,9 @@ export class Post {
       N = trade.s.nodes[l.to];
     this.#ours(l).there = round(trade.day * 100) / 100;
     // what people write to each other, and what is counted, is nobody's news
-    if (!['own', 'count'].includes(l.kind)) trade.note('letter', n, { by: this.side, to: n.id, what: l.kind, ...(l.says.n !== undefined && { n: l.says.n }), ...(l.says.tone !== undefined && { tone: l.says.tone }), ...(l.says.safe && { safe: true }), ...(l.says.by && { of: l.says.by }), w: 0 }); // prettier-ignore
-    if (l.kind === 'answer' && l.says.n > 0) N.promised = { day: trade.day, false: !(l.wrote.n > 0) };
+    const d = ['own', 'count'].includes(l.kind) ? null : trade.note('letter', n, { by: this.side, to: n.id, what: l.kind, ...(l.says.n !== undefined && { n: l.says.n }), ...(l.says.tone !== undefined && { tone: l.says.tone }), ...(l.says.safe && { safe: true }), ...(l.says.by && { of: l.says.by }), why: because(l.e), w: 0 }); // prettier-ignore
+    if (l.kind === 'answer' && l.says.n > 0)
+      N.promised = { day: trade.day, false: !(l.wrote.n > 0), e: d?.id };
     if (l.kind === 'own') this.#heard(l, n);
     // a place that does not love its ruler has always less in the barn than one would think
     if (l.kind === 'count') return { kind: 'counted', wrote: { n: round((N.stock?.food ?? 0) * (N.loyal < 0.35 ? 0.5 : 1)) } }; // prettier-ignore
@@ -152,9 +157,9 @@ export class Post {
     return null;
   }
   // Something came in with a bird: a town that asks, or what the other ruler writes back. It is carried up, or not.
-  comes(kind, from, wrote) {
+  comes(kind, from, wrote, e) {
     const { s, trade } = this,
-      l = { id: s.next++, kind, in: true, from, to: this.loft.node, day: trade.day, wrote, says: { ...wrote }, goes: trade.day + 0.02 }; // prettier-ignore
+      l = { id: s.next++, kind, in: true, from, to: this.loft.node, day: trade.day, wrote, says: { ...wrote }, goes: trade.day + 0.02, ...(e != null && { e }) }; // prettier-ignore
     if (this.yours) {
       s.desk.push(l);
       trade.onLetter?.(this.side, l);
@@ -182,8 +187,8 @@ export class Post {
       // and somebody who wrote last week that the barn was full is not believed
       const c = s.counts?.[from],
         full = c && c.n > 20 && trade.day - c.day < 9;
-      l.sent = full && this.r() < 0.7 ? 0 : this.loft.bread(from, l.says.n);
-      if (!l.sent) this.write('answer', from, { n: 0 });
+      l.sent = full && this.r() < 0.7 ? 0 : this.loft.bread(from, l.says.n, l.e);
+      if (!l.sent) this.write('answer', from, { n: 0 }, l.e);
     }
   }
 
@@ -234,14 +239,14 @@ export class Post {
     this.s.smell = 1;
   }
   // Those who live nearest to where a band was seen last are told that guards are on their way.
-  thieves(node, by) {
+  thieves(node, by, e) {
     const { s, trade } = this;
     if (!node || node.id === this.loft.node || trade.day - (s.told?.[by] ?? -99) < 10) return;
-    if (this.write('thieves', node.id, { by })) s.told = { ...Object.fromEntries(Object.entries(s.told ?? {}).filter(([, d]) => trade.day - d < 10)), [by]: floor(trade.day) }; // prettier-ignore
+    if (this.write('thieves', node.id, { by }, e)) s.told = { ...Object.fromEntries(Object.entries(s.told ?? {}).filter(([, d]) => trade.day - d < 10)), [by]: floor(trade.day) }; // prettier-ignore
   }
   // An army is on its way there. False if no bird goes there: then somebody has to ride.
-  watch(to, by) {
-    return !!this.loft.courier(to) && !!this.write('watch', to, { by });
+  watch(to, by, e) {
+    return !!this.loft.courier(to) && !!this.write('watch', to, { by }, e);
   }
   dawn() {
     const { s, trade, rival } = this,
@@ -257,7 +262,7 @@ export class Post {
     if (!rival || trade.yours(this.side) || !this.S.ruler) return;
     const seat = trade.set.sides[rival].seat;
     if (trade.atWar(this.side, rival)) {
-      if (this.S.weary > 0.5 && day - s.wrote > 8 && this.r() < 0.2 && this.write('peace', seat, {})) s.wrote = floor(day); // prettier-ignore
+      if (this.S.weary > 0.5 && day - s.wrote > 8 && this.r() < 0.2 && this.write('peace', seat, {}, trade.s.war?.e)) s.wrote = floor(day); // prettier-ignore
     } else if (day - s.wrote > 18 && this.r() < 0.1) {
       this.greets();
     }
@@ -272,7 +277,7 @@ export class Post {
       else if (trade.day - N.promised.day > 5) {
         if (N.promised.false) s.smell = clamp(s.smell + 0.3);
         N.loyal = clamp(N.loyal - 0.08);
-        trade.note('promised', n, { by: this.side, to: n.id, w: 1 });
+        trade.note('promised', n, { by: this.side, to: n.id, why: because(N.promised.e), w: 1 });
         delete N.promised;
       }
     }
@@ -320,7 +325,8 @@ export class Post {
       const g = trade.gang(h.id);
       if (!g) return;
       if (l.kind === 'thieves' && l.wrote.by === g.id) {
-        if (trade.shift(g)) trade.note('warned', g, { by: this.loft.node, to: g.id, name: g.name, w: 1 });
+        if (trade.shift(g))
+          trade.note('warned', g, { by: this.loft.node, to: g.id, name: g.name, why: because(l.e), w: 1 });
       } else if (l.kind === 'answer' && l.wrote.n > 0) g.tip = { to: l.to, until: trade.day + 4 };
     } else if (h.kind === 'rival') {
       const N = trade.s.nodes[l.kind === 'ask' ? l.from : l.to];

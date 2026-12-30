@@ -3,13 +3,19 @@
 // for too long begins to mind. A fight has a reason: a debt, a grudge, a loaded die, now and then only beer. News comes in with those who have heard it and
 // goes from mouth to mouth: somebody can only tell what they know, and says who they have it from.
 // In N.works.inn: { folk: [{ i, coin, thirst, dice, cheat, hot, owes: { i: n }, since: { i: day }, grudge: { i: 0..1 }, hurt: until day, know: [[deed, from, day]] }],
-//   night: { day, who: [i], beer: { i: mugs }, dice: [i], throws: [{ at, by, n }], fight: { a, b, why, n, at, won, done } }, you: { owes: { i: n }, owed: { i: n }, bill, barred }, log: [...] }
+//   night: { day, who: [i], beer: { i: mugs }, dice: [i], throws: [{ at, by, n }], fight: { a, b, why, n, at, won, done } }, you: { owes: { i: n }, owed: { i: n }, bill, barred },
+//   log: [{ day, a, b, why, won, seen, e: the deed of it }], rivals: [{ a, b, day, e }] two whose grudge has grown too big, and the deed that said so }
+// Where a game knows who they are, who(i) gives the id residents.js has them under.
+import { because } from './ledger.js';
+
 export const REGULARS = 24,
   OPEN = 0.46, // when people begin to come, and when they are sent home
   SHUT = 0.735,
   PRICE = 1;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
-  OLD = 9; // for how many days people still talk about something
+  OLD = 9, // for how many days people still talk about something
+  RIVAL = 0.6, // a grudge past this, and the two are rivals: everybody knows it, and something has to come of it (follows.js)
+  APART = 60; // days before the same two are said to be rivals again
 
 export class Tavern {
   constructor(works) {
@@ -34,6 +40,7 @@ export class Tavern {
       night: null,
       you: { owes: {}, owed: {}, bill: 0, barred: 0 },
       log: [],
+      rivals: [],
     };
   }
   get store() {
@@ -253,11 +260,66 @@ export class Tavern {
     W.grudge[L.i] = 0.1;
     L.grudge[W.i] = clamp((L.grudge[W.i] ?? 0) + 0.3 * r() + 0.1, 0, 1);
     if (f.why === 'cheat') b.known = s.night.day;
-    const n = this.at,
-      e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), what: f.why, ...(f.n ? { n: f.n } : {}), w: 0 }); // prettier-ignore
+    // a grudge is what is left of the last time these two fought
+    const last = f.why === 'grudge' ? this.#fights(f.a, f.b).at(-1) : null,
+      n = this.at,
+      e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), what: f.why, ...(f.n ? { n: f.n } : {}), why: because(last), w: 0 }); // prettier-ignore
     if (e) for (const i of s.night.who) s.folk[i].know.push([e.id, -2, s.night.day]); // they were there
-    s.log.push({ day: s.night.day, a: f.a, b: f.b, why: f.why, won: w, seen });
+    s.log.push({ day: s.night.day, a: f.a, b: f.b, why: f.why, won: w, seen, e: e?.id });
+    if (L.grudge[W.i] > RIVAL) this.#rivals(L, W, s.night.day);
     return { won: W, lost: L };
+  }
+  // The deeds of the fights between these two that are still talked about, the oldest first.
+  #fights(a, b) {
+    return this.s.log
+      .filter(o => o.e && ((o.a === a && o.b === b) || (o.a === b && o.b === a)))
+      .map(o => o.e);
+  }
+  // a: the one with the grudge. Said once; not again for the same two for a while.
+  #rivals(a, b, day) {
+    const { s, works } = this,
+      two = r => (r.a === a.i && r.b === b.i) || (r.a === b.i && r.b === a.i);
+    s.rivals = s.rivals.filter(r => day - r.day < APART);
+    if (s.rivals.some(two)) return;
+    // in the list before it is written, for what follows of it is decided while it is being written; its number once it is
+    const r = { a: a.i, b: b.i, day };
+    s.rivals = [...s.rivals, r].slice(-6);
+    r.e = works.trade.note('rivals', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), n: this.#fights(a.i, b.i).length, why: because(...this.#fights(a.i, b.i).slice(-3)), w: 1 })?.id ?? null; // prettier-ignore
+  }
+  // the two of that deed: the one with that number, or the one that is being written now
+  #pair(e) {
+    return this.s.rivals.find(r => r.e === e.id || r.e === undefined) ?? null;
+  }
+  // What follows.js needs to know of two who were said to be rivals in that deed: { a, b } as they are (a: the one with the grudge), what one owes
+  // the other, how they fought, and who they are (who(i)) where the game knows. Null when that is over.
+  rivals(e) {
+    const r = this.#pair(e);
+    if (!r) return null;
+    const a = this.s.folk[r.a],
+      b = this.s.folk[r.b],
+      log = this.s.log.filter(o => (o.a === r.a && o.b === r.b) || (o.a === r.b && o.b === r.a));
+    return { a, b, owes: (a.owes[b.i] ?? 0) + (b.owes[a.i] ?? 0), cheat: log.some(o => o.why === 'cheat'), ids: [this.who?.(r.a), this.who?.(r.b)] }; // prettier-ignore
+  }
+  // They have shaken hands over it: whoever owes pays what they can, and the rest is let go. Writes it down; that ends them being rivals.
+  makesUp(e) {
+    const { s, works } = this,
+      r = this.#pair(e);
+    if (!r) return null;
+    const a = s.folk[r.a],
+      b = s.folk[r.b];
+    for (const [p, q] of [
+      [a, b],
+      [b, a],
+    ]) {
+      const n = Math.min(p.coin, p.owes[q.i] ?? 0);
+      p.coin -= n;
+      q.coin += n;
+      delete p.owes[q.i];
+      delete p.since[q.i];
+      delete p.grudge[q.i];
+    }
+    s.rivals = s.rivals.filter(o => o !== r);
+    return works.trade.note('made up', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), why: because(e.id), w: 1 }); // prettier-ignore
   }
   // Names belong to the city, which says what each of them is called.
   name(i) {

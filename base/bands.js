@@ -550,8 +550,9 @@ export class Bands {
       const e = this.#note(b, 'stole food', { to: n.id, n: Math.round(k), w: 1 });
       this.shun(b, n.id, this.day + 9, e);
       if (this.r() < 0.16 && b.men.length > 2) {
-        const m = b.men.splice(Math.floor(this.r() * b.men.length), 1)[0],
-          o = this.#note(b, 'caught stealing', { by: n.id, to: b.id, name: m.n, why: because(e?.id), w: 1 });
+        // whether they keep him is for those of the place (follows.js); he is still one of the band
+        const m = b.men[Math.floor(this.r() * b.men.length)],
+          o = this.#note(b, 'caught stealing', { by: n.id, to: b.id, name: m.n, i: m.i, why: because(e?.id), w: 1 }); // prettier-ignore
         this.shun(b, n.id, this.day + 60, o);
         b.ways.guests = clamp(b.ways.guests - 0.3, -1, 1);
         b.ways.because.guests = o?.id;

@@ -4,8 +4,9 @@
 //
 // Plain data in trade.s.cases[city]: { next, open: [case], record: { id: [{ day, w, e }] }, last: the last ones that were judged }.
 //   case: { id, day, kind: one of CRIMES (law.js), by, to, what, worth: in coin, knows: { id: how sure, 0 to 1 }, thinks: whom the one it was done to believes it was,
-//           sure, told: by whom, brought: day, end, done }
-//   done(o)    somebody has done something: { kind, by, to, what, worth, saw: [ids], place }
+//           sure, told: by whom, brought: day, end, done, why: the id of the deed in the ledger it came of, where there is one }
+//   done(o)    somebody has done something: { kind, by, to, what, worth, saw: [ids], place, why, over: what it is said to be about, if not the kind }
+//   What the judge says is a deed: 'before the judge' (what: the sentence), or 'cleared'; both name `why`.
 //   night()    who tells whom, who guesses, who lets it be, who goes to the judge. sits(): the judge hears whatever has been brought.
 //   heard(c, day)  before that, whoever saw it may stand up and say so, where a game holds its hearings in front of everybody (sits, `open`)
 //   speaks(id, who, for)  somebody puts in a word: for = 1 for whoever is accused, -1 against them
@@ -15,6 +16,7 @@
 // on(kind, o) is called for whatever happens, so that whoever draws or tells the city can say so: 'missed', 'named', 'forgave', 'accused', 'spoke', 'judged', 'owned up'.
 import { hash } from './random.js';
 import { tries } from './law.js';
+import { because } from './ledger.js';
 
 const OLD = 40, // days, and then nobody asks any more
   LAST = 12,
@@ -99,9 +101,9 @@ export class Cases {
   #kind(id) {
     return this.is(id)?.care ?? hash(num(id), 4, 2061);
   }
-  done({ kind = 'theft', by, to, what, worth = 0, saw = [], place, day }) {
+  done({ kind = 'theft', by, to, what, worth = 0, saw = [], place, day, why, over }) {
     const { s, lives } = this,
-      c = { id: s.next++, day, kind, by, to, what, worth: Math.round(worth * 100) / 100, knows: {}, thinks: null, sure: 0 }; // prettier-ignore
+      c = { id: s.next++, day, kind, by, to, what, worth: Math.round(worth * 100) / 100, knows: {}, thinks: null, sure: 0, ...(why != null && { why }), ...(over && { over }) }; // prettier-ignore
     for (const id of saw) if (id !== by) c.knows[id] = 1;
     s.open.push(c);
     lives.happened({ day, who: [by], thing: what, did: 'kept quiet', wrong: 0.3, relief: 0.4, danger: 0.3, place, keep: 9 }); // prettier-ignore
@@ -215,6 +217,7 @@ export class Cases {
         this.#suffers(c, who, day, 0.25);
         this.#ends(c, 'cleared', day);
         this.on('judged', { c, who, judge, end: 'cleared' });
+        this.#verdict(c, p.name, by, 'cleared');
         continue;
       }
       const v = tries({ cases: [{ kind: c.kind, worth: c.worth }], record: this.record(who), day, judge, lean: lean(who) }), // prettier-ignore
@@ -228,9 +231,16 @@ export class Cases {
       this.#ends(c, who === c.by ? v.kind : 'wronged', day);
       const { name } = p;
       this.on('judged', { c, who, judge, end: v.kind, need: v.need });
-      if (v.kind === 'shamed' || v.kind === 'banished') this.trade.note?.('before the judge', this.trade.node[this.city], { name, by, to: this.city, what: v.kind, of: c.what, ...(c.kind !== 'theft' && { over: c.kind }), w: 1 }); // prettier-ignore
+      this.#verdict(c, name, by, v.kind);
       if (who !== c.by) this.#rues(c, day);
     }
+  }
+  // What the judge said, for the whole land to hear: what is done in front of everybody weighs more than a warning or a fine, and a name that was
+  // cleared is talked about only for a while. Names what it came of (c.why), where that was a deed.
+  #verdict(c, name, by, end) {
+    const o = { name, by, to: this.city, of: c.what, ...((c.over || c.kind !== 'theft') && { over: c.over ?? c.kind }), why: because(c.why) }; // prettier-ignore
+    if (end === 'cleared') this.trade.note?.('cleared', this.trade.node[this.city], { ...o, w: 0 });
+    else this.trade.note?.('before the judge', this.trade.node[this.city], { ...o, what: end, w: end === 'shamed' || end === 'banished' ? 1 : 0 }); // prettier-ignore
   }
   // Whoever is accused does not forget by whom, and the less so if it was not true.
   #suffers(c, who, day, k) {
@@ -257,7 +267,14 @@ export class Cases {
   #turns(c, day) {
     this.s.record[c.thinks] = this.record(c.thinks).filter(r => r.e !== c.id);
     if (c.thinks === 'you') this.trade.onOwnedUp?.(this.side, c);
-    this.#anew({ ...c, thinks: c.by, sure: 1, brought: day, sentence: undefined, knows: { ...c.knows, [c.to]: 1 } });
+    this.#anew({
+      ...c,
+      thinks: c.by,
+      sure: 1,
+      brought: day,
+      sentence: undefined,
+      knows: { ...c.knows, [c.to]: 1 },
+    });
   }
   // The judge wants whoever it really was. Should that be whoever is playing, they are told.
   #anew(c) {

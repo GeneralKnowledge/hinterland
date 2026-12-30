@@ -4,13 +4,15 @@
 // Who wins follows from who they are and from luck, by the same scales as in boxing.js, and nobody can know it before; when it is really seen, the fight itself
 // is what counts (settle with `won`). Anybody can be hurt on the way there. Then the house is one short, and whoever turns up may have the place.
 // In N.pit, plain data, chance from the stream 'pit':
-//   house  { coin }; men: [{ id, won, lost, hurt: until day, why: 'glory' | 'coin' | 'debt' | 'pushed', since, owes, nick }]; regs: [{ id, eye, dice, owes, since }]
+//   house  { coin }; men: [{ id, won, lost, hurt: until day, why: 'glory' | 'coin' | 'debt' | 'pushed' | 'grudge', since, owes, nick }]; regs: [{ id, eye, dice, owes, since }]
+//   grudge { a, b, day, e } two who are to settle something in the ring (matches), and the deed of it; a bout of theirs has why: e
 //   night  { day, bouts: [{ k, at, a, b, seed, price: [on a, on b], bets: [[id, side, n]], throws: { who, round }, won, how, round, stood: who came for whom }], in: how many came }
 //   passes [{ id, coin, day }] who has one too many; sold: [day, name] when a sold fight came out; log: [...]
 //   great  the day of the next great night, once in a while: the ropes come down, the best two there are box for the title, and everybody comes who can stand.
 //          night.great is true on it, and its last bout has `title`. champ: { id, since, kept }: who holds it
 //   you    { known: 0..1, in: day, owes, since, bets: [{ day, k, side, n, price }], due, stands: { day, k, side } }
 import { hash } from './random.js';
+import { because } from './ledger.js';
 
 export const OPEN = 0.54, // the doors, the first bout, how far apart they are, and when the last guest goes
   FIRST = 0.585,
@@ -176,7 +178,7 @@ export class Pit {
     return { yes: u < need * clamp(coin / 3, 0, 1.4) + 0.25 * (d.bold - 0.5), why: 'coin', coin };
   }
   // Somebody boxes for the house from now on. by: who brought them, had: fights they have had elsewhere.
-  takes(id, why, coin = 0, by) {
+  takes(id, why, coin = 0, by, e) {
     const { s, trade } = this,
       p = this.person(id);
     if (!p || this.man(id)) return null;
@@ -189,9 +191,22 @@ export class Pit {
     const paid = min(coin, floor(s.house.coin));
     s.house.coin -= paid;
     p.coin += paid;
-    this.note('pit recruit', { who: p.name, what: why, n: paid, by });
+    this.note('pit recruit', { who: p.name, what: why, n: paid, by, why: because(e?.id) });
     this.tell([id], why === 'pushed' || why === 'debt' ? { did: 'was made to box', wrong: 0.6, danger: 0.4 } : { did: 'went to box', danger: 0.25, good: 0.1 }); // prettier-ignore
     return m;
+  }
+  // Two who cannot stand each other settle it in the ring, before everybody (follows.js, of 'rivals'). Both box for the house from now on, and
+  // meet in the first bout that both can stand for. e: the deed it comes of. False if either cannot or may not.
+  matches(a, b, e) {
+    const { s } = this,
+      ok = id => {
+        const p = this.person(id);
+        return !!p && !p.gone && (!!this.man(id) || (!p.post && this.fits(id)));
+      };
+    if (!s.begun || s.grudge || a === b || !ok(a) || !ok(b)) return false;
+    for (const id of [a, b]) if (!this.man(id)) this.takes(id, 'grudge', 0, undefined, e);
+    s.grudge = { a, b, day: floor(this.day), e: e?.id };
+    return true;
   }
   // What is owed for too long is taken from the house of whoever owes it, or out of their skin.
   #debts(day) {
@@ -233,8 +248,20 @@ export class Pit {
     const { s } = this,
       r = () => this.r(),
       l = s.men.filter(m => this.fit(m, day)),
-      bouts = [];
-    for (let k = 0; k < BOUTS && l.length > 1; k++) {
+      bouts = [],
+      g = s.grudge;
+    // two who have something to settle go first, as soon as both can stand; after a week nobody waits for it any more
+    if (g && s.great !== day) {
+      const A = l.find(m => m.id === g.a),
+        B = l.find(m => m.id === g.b);
+      if (A && B) {
+        l.splice(l.indexOf(A), 1);
+        l.splice(l.indexOf(B), 1);
+        bouts.push({ ...this.#bout(0, g.a, g.b), why: g.e });
+      }
+      if ((A && B) || day - g.day > 6 || !this.man(g.a) || !this.man(g.b)) s.grudge = null;
+    }
+    for (let k = bouts.length; k < BOUTS && l.length > 1; k++) {
       // the one most people want to see, and somebody about as good; or now and then somebody who has no business in there
       l.sort((a, b) => b.won + b.had / 3 + r() - (a.won + a.had / 3 + r()));
       const a = l.splice(k ? floor(r() * l.length) : 0, 1)[0],
@@ -505,19 +532,20 @@ export class Pit {
     }
     this.tell([W], { did: 'won', good: b.title ? 0.8 : 0.45, hurt: 0.2, living: 1 });
     this.tell([L], { did: 'was knocked down', hurt: 0.45, loss: 0.2 });
-    this.note('pit fight', { who: this.name(W), of: this.name(L), what: e.how, n: e.round, ...(b.stood && { stood: true }), w: (w?.won ?? 0) > 5 ? 1 : 0 }); // prettier-ignore
+    const d = this.note('pit fight', { who: this.name(W), of: this.name(L), what: e.how, n: e.round, ...(b.stood && { stood: true }), why: because(b.why), w: (w?.won ?? 0) > 5 || b.why ? 1 : 0 }); // prettier-ignore
     // whoever has no business in there does not always get up
     if (l && !seen && e.how === 'knocked out' && r() < 0.012 * (l.had + l.won + l.lost < 3 ? 2.5 : 1))
-      this.dies(L);
+      this.dies(L, W, d);
     // it is said that somebody lay down who need not have
     if (b.throws && r() < 0.22) this.comesOut(b);
     s.log.push({ day, a: b.a, b: b.b, won: e.won, how: e.how, round: e.round, seen: !!seen });
     return { won: W, lost: L, prize: b.prize };
   }
-  dies(id) {
+  // by: who knocked them down, if anybody; e: the deed of the fight
+  dies(id, by, e) {
     const p = this.person(id);
     if (!p) return;
-    this.note('pit death', { who: p.name, w: 2 });
+    this.note('pit death', { who: p.name, mind: id, ...(by && { by, of: this.name(by) }), why: because(e?.id), w: 2 }); // prettier-ignore
     this.s.men = this.s.men.filter(m => m.id !== id);
     p.dies('a fight for money');
   }

@@ -11,7 +11,8 @@ import { YEAR } from './world.js';
 const C = 96,
   cell = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C),
   spot = (x, z) => x.toFixed(1) + ',' + z.toFixed(1),
-  KEEP = [0.25, 2, 10, Infinity];
+  KEEP = [0.25, 2, 10, Infinity],
+  HOLD = 150; // deeds kept past their time because something weighty still names them, at the most: a quarter of what stays
 // What a deed came of, as its `why`: the ids that are known, as a list; nothing if none is. because(j.out, e?.id)
 export const because = (...ids) => {
   const l = [...new Set(ids.filter(i => i != null))];
@@ -58,19 +59,44 @@ export class Ledger {
     this.hears(name, e => kinds.includes(e.kind) && f(e));
   }
   // The small and the old go first, so that a long life does not make a long save. What is marked 3 stays, up to a few hundred of them.
+  // What a weighty deed that stays came of (its why) stays with it, so that it can still be told why; never more than HOLD of those.
   #thin(day) {
-    const { s } = this;
-    s.deeds = s.deeds.filter(e => day - e.day < YEAR * KEEP[e.w]);
+    const { s } = this,
+      old = e => day - e.day >= YEAR * KEEP[e.w],
+      held = new Set();
+    for (let i = s.deeds.length; i-- && held.size < HOLD; ) {
+      const e = s.deeds[i];
+      if (e.w >= 2 && !old(e)) for (const id of whys(e)) if (held.size < HOLD) held.add(id);
+    }
+    s.deeds = s.deeds.filter(e => !old(e) || held.has(e.id));
     while (s.deeds.length > 600) {
+      // of the oldest 300 that are not held, the least; and if there were none, the oldest of all
       let at = 0,
         least = 9;
-      for (let i = 0; i < 300; i++)
-        if (s.deeds[i].w < least) {
-          least = s.deeds[i].w;
+      for (let i = 0, n = 0; i < s.deeds.length && n < 300; i++) {
+        const e = s.deeds[i];
+        if (held.has(e.id)) continue;
+        n++;
+        if (e.w < least) {
+          least = e.w;
           at = i;
         }
+      }
       s.deeds.splice(at, 1);
     }
+  }
+  // The deed with that id, while the ledger still has it. Ids grow, so the list is in their order.
+  get(id) {
+    const l = this.s.deeds;
+    let a = 0,
+      b = l.length - 1;
+    while (a <= b) {
+      const m = (a + b) >> 1;
+      if (l[m].id === id) return l[m];
+      if (l[m].id < id) a = m + 1;
+      else b = m - 1;
+    }
+    return null;
   }
   // Newest first. test: { kind (or a list of them), by, to, since, x, z, r }
   deeds({ kind, by, to, since = -Infinity, x, z, r } = {}, most = 20) {

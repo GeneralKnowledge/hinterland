@@ -7,8 +7,8 @@
 // sleeps. With those whoever rules sends letters (letters.js), and the bird is back the next day.
 // Plain data. In the city: N.loft = { birds: [those at home], air: [on their way], log: [the last few things], hungry }; in other places N.birds; on a cart p.birds.
 //   a bird   { id, name, to: its city's node, born, trips, eats: the place it also flies to, learns: { to, day } while it is being taught }
-//   in air   { bird, from: node or null, x, z, out: day, there: day, lost: how far it gets, 0..1, if it does not come, news: a crime as trade.js has it, host: { by, to },
-//              or bread: the node of a town that has none; or letter: one of letters.js; away: the node it flies to, if that is not home }
+//   in air   { bird, from: node or null, x, z, out: day, there: day, lost: how far it gets, 0..1, if it does not come, news: a crime as trade.js has it, host: { by, to, why: the march },
+//              or bread: the node of a town that has none, and why: its 'hungry'; or letter: one of letters.js; away: the node it flies to, if that is not home }
 //              out may lie ahead: then it sits where it was sent, and eats, and flies in the morning
 // Only where a game asks for it (set.birds). Chance from the stream 'birds'.
 import { heaven } from './climate.js';
@@ -145,16 +145,16 @@ export class Loft {
     const i = N.birds?.findIndex(b => b.to === this.node) ?? -1;
     if (i < 0) return;
     N.wrote = this.trade.day;
-    this.let(N.birds.splice(i, 1)[0], n, { bread: n.id });
+    this.let(N.birds.splice(i, 1)[0], n, { bread: n.id, ...(N.hungry && { why: N.hungry }) });
   }
-  // n: how badly they need it, by what they write.
-  bread(to, n = 14) {
+  // n: how badly they need it, by what they write. e: the deed it is for, which the answer names.
+  bread(to, n = 14, e) {
     const { trade, side } = this,
       { stock } = this.N;
     if (trade.yours(side) || trade.s.nodes[to]?.side !== side) return 0; // whoever plays the ruler decides for themselves
     const kind = trade.s.sides[side].ruler?.just ?? 0.5;
     if (stock.food > 45 && this.r() < 0.35 + 0.6 * kind)
-      return trade.relief(side, to, min(n, stock.food / 3));
+      return trade.relief(side, to, min(n, stock.food / 3), 3, e);
     return 0;
   }
   // Brought back in the basket: nothing had happened.
@@ -234,11 +234,12 @@ export class Loft {
     }
     // somebody has seen to it that nothing about the traveller comes in this way (js/letters.js)
     if (e.news && !(e.news.by === 'you' && this.N.post?.mute > trade.day)) trade.told(e.news);
-    if (e.bread) this.post.comes('ask', e.bread, { n: 14 });
+    if (e.bread) this.post.comes('ask', e.bread, { n: 14 }, e.why);
     if (e.host) {
       const N = trade.s.nodes[e.host.to];
       // a bird goes on to those it concerns; where none has learned the way, somebody rides
-      if (N && (e.host.to === this.node || !this.post.watch(e.host.to, e.host.by))) N.warned = trade.day;
+      if (N && (e.host.to === this.node || !this.post.watch(e.host.to, e.host.by, e.host.why)))
+        N.warned = trade.day;
       trade.lives.happened({ who: [this.keeper], good: 1, danger: 0.4, place: 'the loft', keep: 9, facts: { bird: bird.name } }); // prettier-ignore
     }
     this.#log(e.host ? 'host' : e.bread ? 'bread' : 'news', bird, { of: e.from ?? undefined, by: e.host?.by ?? e.news?.by, to: e.host?.to, long: e.there - e.out }); // prettier-ignore
@@ -258,7 +259,7 @@ export class Loft {
         i = N.birds?.findIndex(b => b.to === this.node) ?? -1;
       if (i < 0 || hypot(n.x - p.x, n.z - p.z) > 260) continue;
       const [bird] = N.birds.splice(i, 1);
-      if (this.let(bird, n, { host: { by: p.side, to: p.to } })) p.seen = true;
+      if (this.let(bird, n, { host: { by: p.side, to: p.to, ...(p.why && { why: p.why }) } })) p.seen = true;
       return;
     }
   }

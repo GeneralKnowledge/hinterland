@@ -178,9 +178,10 @@ export class Troubles {
       ]);
     return this.miss(b, m, fact, fact === 'held' ? barn.id : fact === 'home' ? m.from : null);
   }
-  miss(b, m, fact, node = null) {
+  // cause: the id of the deed it comes of, where whoever calls knows it better (caught in the act)
+  miss(b, m, fact, node = null, cause) {
     const t = this.#new(b, 'lost', { late: 1.5, hurt: 5, held: 6, home: 6 }[fact], { name: m.n, i: m.i, fact, node, way: Math.round(628 * this.r()) / 100, far: 170 + Math.floor(230 * this.r()) }); // prettier-ignore
-    if (fact === 'held') t.cause = this.bands.shunned(b, node); // what they did there, that made them keep away
+    if (fact === 'held') t.cause = cause ?? this.bands.shunned(b, node); // what they did there, that made them keep away
     m.out = t.id;
     if (fact === 'held') {
       const p = this.one(this.folk(node));
@@ -228,14 +229,16 @@ export class Troubles {
     b.hides = Math.max(0, (b.hides ?? 0) - n);
     return this.#new(b, 'hides', 6, p ? { n, node: town.id, fact: 'thief', thief: p.id, name: p.name } : { n, node: town.id, fact: 'own', name: own.n, i: own.i }); // prettier-ignore
   }
-  drive(b) {
-    const [town] = this.places(b, 'town');
+  // node, cause: the place, and the deed it comes of, where something else has started it (follows.js); they are angry then
+  drive(b, node, cause) {
+    const town = node ? this.trade.node[node] : this.places(b, 'town')[0];
     if (!town) return null;
     const t = this.#new(b, 'drive', 7, {
       fire: [b.x, b.z], // where they sat when it began
       node: town.id,
       why: b.shuns[town.id] > this.day ? 'grain' : 'noise',
-      cause: this.bands.shunned(b, town.id),
+      cause: cause ?? this.bands.shunned(b, town.id),
+      ...(cause && { angry: true }),
     });
     this.#asks(t, 'elder', this.needs.people.whose(this.folk(town.id), 'leader'), {
       pay: 10 + Math.floor(8 * this.r()),

@@ -12,6 +12,7 @@
 //         than it was, as: whose doing they say it is], ...] }, each as short as it can be: there are a hundred and fifty of them in a saved game.
 //   What is handed out (heard, around, as) is the deed as it is told there: the deed, with `is` laid over it, and wrong: { name: 'as it was' }.
 import { draw } from './random.js';
+import { because } from './ledger.js';
 
 const { min, max, floor, round, hypot } = Math,
   KEEP = { city: 9, town: 6 }, // tales a place has at one time; any other place 4
@@ -256,7 +257,7 @@ export class Tales {
     if (same.length < 2) return null;
     const called = CALLED[way][floor(this.r() * CALLED[way].length)];
     for (const o of [t, ...same]) o.as = called;
-    return { way, called, n: same.length + 1 };
+    return { way, called, n: same.length + 1, why: because(t.id, ...same.map(o => o.id)) }; // the deeds it is a name for
   }
   // Whoever sets out takes along what is told where they leave, the weightiest and now and then anything.
   sets(p) {

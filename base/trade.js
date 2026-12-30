@@ -479,10 +479,10 @@ export class Trade {
       else N.folk = Math.max(0, N.folk - 1);
     }
   }
-  // The names, in the book of what happened to whom, of a few who live there.
+  // The names, in the book of what happened to whom, of a few who live there; also where the place keeps its own people, as far as it lets
+  // anybody see them (residents.js `any`).
   some(id, k) {
     const l = new Set();
-    if (this.residents.own(id)) return [];
     for (let i = 0; i < k; i++) {
       const p = this.residents.any(id, this.r('some'));
       if (p) l.add(p.id);
@@ -960,6 +960,7 @@ export class Trade {
         p.load[k] = 0;
       }
       N.missed = null;
+      if (p.relief) delete N.promised; // what was promised has come, however hungry they still are (letters.js)
       if (N.side !== p.side)
         for (const [a, b] of [
           [N.side, p.side],
@@ -1063,6 +1064,8 @@ export class Trade {
     const e = this.note('stripped', o, { by: g.gang, name: o.men[0]?.n, w: 1 }),
       q = this.nearest(o.x, o.z);
     if (q.d < 80) this.#risky(q.i, e);
+    // they lived, and tell it where they come next, as anybody robbed does; some would sooner forget the shirt
+    if (this.r('follows') < 0.6) this.crime(o.side, g.gang, o.x, o.z, 0.3, o, e);
   }
   // Two companies of different cities, each with its own opinion of the other.
   #eye(a, b, d) {
@@ -1203,6 +1206,8 @@ export class Trade {
         });
     delete won.blames;
     delete lost.blames;
+    // whoever lies there now lies there because of this, wherever they are carried (borne.js)
+    if (e) for (const m of [...won.men, ...(down?.men ?? [])]) if (lies(m) && m.hp > 0) m.why ??= e.id;
     this.onOver?.(f, won, lost, e);
     for (const p of sworn) this.#falls(p, who(p === won ? lost : won), at, e);
     if (won.gang || W) {
@@ -2125,7 +2130,7 @@ export class Trade {
       if (q) {
         w.next = d + 0.8;
         q.why = this.note('sent', node, { by: id, to: by, rank: r, why: because(w.e), w: r > 1 ? 2 : 1 })?.id;
-        if (by !== 'you') this.lofts[id]?.post.thieves(this.nearNode({ x: w.last[0], z: w.last[1] }, n => n.kind === 'town' && s.nodes[n.id].side === id), by); // prettier-ignore
+        if (by !== 'you') this.lofts[id]?.post.thieves(this.nearNode({ x: w.last[0], z: w.last[1] }, n => n.kind === 'town' && s.nodes[n.id].side === id), by, q.why); // prettier-ignore
         this.onSent?.(id, by, r, node);
       }
     }
@@ -2503,13 +2508,14 @@ export class Trade {
     this.onWar?.(x, y);
     return true;
   }
-  // One side asks the other to stop. They do, if they have had enough of it themselves or are losing.
-  sue(id) {
+  // One side asks the other to stop. They do, if they have had enough of it themselves or are losing. e: the deed of the asking (a letter), which
+  // the peace then names.
+  sue(id, e) {
     const { war, sides } = this.s;
     if (!war?.of.includes(id)) return false;
     const foe = sides[war.of.find(o => o !== id)];
     if (foe.weary < 0.35 && foe.men > sides[id].men * 0.6 && (foe.ruler?.bold ?? 0) > 0.3) return false;
-    this.#peace();
+    this.#peace(undefined, e);
     return true;
   }
 
@@ -2523,8 +2529,9 @@ export class Trade {
     const pid = this.courts[id].enthrone(who);
     return (S.ruler = { age: 34, skill: 0.5, ...who, id: pid, since: this.day, you: true });
   }
-  // A cart of food out of the city's own store, by the road like any other. Gives back how much was on it, or 0.
-  relief(id, to, n, guards = 3) {
+  // A cart of food out of the city's own store, by the road like any other. Gives back how much was on it, or 0. e: the id of the deed it goes
+  // for, which the letter that says so names.
+  relief(id, to, n, guards = 3, e) {
     const { seat } = this.set.sides[id],
       K = this.s.nodes[seat].stock;
     n = Math.floor(Math.min(n, K.food - 6));
@@ -2537,7 +2544,7 @@ export class Trade {
     });
     if (!p) return 0;
     K.food -= n;
-    this.lofts[id]?.post.write('answer', to, { n });
+    this.lofts[id]?.post.write('answer', to, { n }, e);
     return n;
   }
 

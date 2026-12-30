@@ -6,7 +6,8 @@
 //
 // One Court for each side of a Trade (trade.js), all of it plain data in s.sides[id].court, made when it is first asked for, so that older saves go on:
 //   folk    { id: { id, name, born: day, house, of: [parents], mate, just, bold, greed, skill, since: day of the post, took, record: [{ day, w }] } }
-//   houses  { id: { id, name, coin, grain, trust: what the people think of them, mood: what they think of the ruler, ties: { house: -1..1 }, why: event } }
+//   houses  { id: { id, name, coin, grain, trust: what the people think of them, mood: what they think of the ruler, ties: { house: -1..1 }, why: event, last: the 'died' of
+//           whoever of them died last, if that was written down } }
 //   posts   { coin | grain | roads | judge | ear: who }, the guard's being S.commander   empty { post: since when }   grip { post: 0..1 }
 //   chest   the city's coin   trust  what the people think of the ruler   unpaid  days the guard has waited for its pay
 //   wrong   how much the ruler has done to their own people, as it weighs today   dread  how afraid they are of it: that passes sooner   plot  { by, since, why }  who asks round
@@ -25,6 +26,7 @@ import { Fashion } from './fashion.js';
 import { Softly } from './softly.js';
 import { sexOf } from './clothes.js';
 import { Dear } from './dear.js';
+import { because } from './ledger.js';
 
 export const POSTS = {
   guard: { title: 'commander', of: 'the guard', w: 0.3 },
@@ -305,7 +307,7 @@ export class Court {
         c.owed = c.owed.filter(o => o.to !== h.id && o.by !== h.id);
         for (const o of this.houses) delete o.ties[h.id];
         const n = this.#house();
-        this.#note('house ended', { name: h.name, by: n.name, w: 1 });
+        this.#note('house ended', { name: h.name, by: n.name, why: because(h.last), w: 1 });
       }
     if (S.ruler && !this.ruler) S.ruler = null;
     if (S.commander && !this.holder('guard')) S.commander = null;
@@ -359,8 +361,13 @@ export class Court {
     }
     if (c.regent === p.id) c.regent = null;
     if (c.behind?.id === p.id) c.behind = null;
-    if (!how && (rules || post || kind))
-      this.#note('died', { what: rules ? 'ruler' : post ? POSTS[post].title : kind, name: p.name, age: Math.round(this.age(p)), w: rules || post === 'guard' ? 2 : 1 }); // prettier-ignore
+    const e =
+      !how && (rules || post || kind)
+        ? this.#note('died', { what: rules ? 'ruler' : post ? POSTS[post].title : kind, name: p.name, age: Math.round(this.age(p)), w: rules || post === 'guard' ? 2 : 1 }) // prettier-ignore
+        : null;
+    // if this was the last of them, the end of the house names it
+    const H = c.houses[p.house];
+    if (H) H.last = e?.id ?? null;
     return post;
   }
   // Coin comes in from the towns, some of it stays on somebody's fingers, and the guard wants its pay.

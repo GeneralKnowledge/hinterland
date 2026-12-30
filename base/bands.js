@@ -33,6 +33,7 @@ const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 
   CAUGHT = [0.94, 1.06, 1.1, 0.8], // what a day in the wood feeds, by season, from spring on
   FISH = [0.05, 0.07, 0.07, 0.02], // and what still water gives on top of that, to those who live beside it
   WATER = 1500, // how far the hungry go to live by it
+  GIFTS = ['garlands', 'a painted post', 'a bench', 'a bed of flowers'], // what such people leave standing in a place they have taken to
   TAKE = 5, // how many it takes to walk into a farm and stay
   RINGS = 3, // rings of stakes that are remembered
   D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -60,7 +61,10 @@ export function called(ways, men, place, r, wet = false) {
   if (rite === 'ring' && night === 'full') l.push('the Moon Dancers');
   if (rite === 'still') l.push('the Quiet Ones');
   // by the water they are known by how they are seen to live there, whatever else they do
-  if (ways.ate) l.push('the Eaters', 'the Winter People', 'the Hollow Bellies'); // once it is told, it is all they are
+  if (ways.ate)
+    l.push('the Eaters', 'the Winter People', 'the Hollow Bellies'); // once it is told, it is all they are
+  else if (ways.gives >= 3 && !BEASTS.includes(sign))
+    return ['the Flower People', 'the Garland Folk', 'the Barefoot Ones', 'the Givers'][Math.floor(r() * 4)];
   if (wet) l.push('the Reed People', 'the Stilt Walkers', 'the Long Legs', 'the Mere Folk');
   if (!l.length || !(sign || night || wet || ways.ate)) return `the runaways from ${place}`;
   return l[Math.floor(r() * l.length)];
@@ -262,6 +266,7 @@ export class Bands {
       return;
     }
     if (b.holds) this.#keeps(b, day);
+    else if (!b.ways.ate) this.#plenty(b, day, season);
     if (b.food <= 0) this.#hungry(b, season);
     else delete b.lean;
     if (!this.list.includes(b) || this.held(b)) return;
@@ -482,6 +487,9 @@ export class Bands {
       n = b.name.toLowerCase();
     if (/eaters|winter people|hollow/.test(n)) return true; // that does not wear off
     if (/reed|stilt|long legs|mere/.test(n)) return !!b.wet;
+    const gentle = b.ways.gives >= 3 && !b.ways.ate && !BEASTS.includes(sign);
+    if (/flower|garland|barefoot|givers/.test(n)) return gentle;
+    if (gentle && !b.wet) return false; // whatever they were called before, this is what is seen of them now
     return BEASTS.some(k => n.includes(k))
       ? n.includes(sign) && skins > 0.2
       : /howl|callers/.test(n)
@@ -561,6 +569,42 @@ export class Bands {
     this.lives.happened({ day, id: e?.id, who: b.men.map(q => q.i), thing: 'the dead', did: 'ate', place: 'the camp', when: 'winter', came: 1, danger: 0.5, loss: 0.7 }); // prettier-ignore
     this.onChange(b, 'ways');
     return e;
+  }
+  // The other end of it. A band that has had more than it can eat for weeks, and has learnt that strangers mean no harm (ways.guests), may carry some of it
+  // to the nearest place and leave it there. It is told, and it makes them more welcome and more welcoming; so the next time comes sooner (ways.gives: how
+  // often, b.to: the place they have taken to). With the third time they are known for it, and they make that place something that stays (N.gift).
+  #plenty(b, day, season) {
+    const n = b.men.length,
+      { ways } = b,
+      gave = ways.gives ?? 0;
+    b.full = b.food >= n * 6 && season !== 3 ? (b.full ?? 0) + 1 : 0;
+    if (
+      b.full < 14 - Math.min(8, 4 * gave) ||
+      (!gave && ways.guests < 0.2) ||
+      this.held(b) ||
+      this.r() > 0.1 + 0.1 * Math.min(3, gave)
+    )
+      return;
+    const { trade } = this,
+      at =
+        (b.to && trade.node[b.to]) ||
+        trade.set.nodes.filter(o => o.kind !== 'city' && D(o, b) < 2300 && !(b.shuns[o.id] > day) && !trade.near(o.x, o.z)).sort((p, q) => D(p, b) - D(q, b))[0], // prettier-ignore
+      N = at && trade.s.nodes[at.id];
+    if (!N) return;
+    const k = Math.round(Math.min(n * 1.5, 10));
+    b.food -= k;
+    N.stock.food += k;
+    b.full = 0;
+    b.to = at.id;
+    ways.gives = gave + 1;
+    ways.guests = clamp(ways.guests + 0.15, -1, 1);
+    const e = this.#note(b, 'left food', { by: b.id, to: at.id, n: k, w: gave > 1 ? 2 : 1 }, day);
+    ways.because.gives = e?.id;
+    if (ways.gives === 3 && !N.gift) {
+      N.gift = { by: b.id, day: Math.floor(day), what: GIFTS[Math.floor(this.r() * GIFTS.length)] };
+      this.#note(b, 'made a gift', { by: b.id, to: at.id, what: N.gift.what, why: [e?.id], w: 2 }, day);
+    }
+    this.onChange(b, 'ways');
   }
   // Whoever has done that has nothing left to be ashamed of, and no reason to go on creeping to a barn at night. Enough of them together, and hungry, walk
   // into a farm by day and stay: they put stakes round it, as tall as a house, and eat what is there (b.holds: { id, since, till }, and where they came

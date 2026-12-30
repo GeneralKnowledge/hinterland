@@ -88,6 +88,46 @@ const bed = (b, p) => {
   for (const [u, k] of [[-0.5, 0], [0.5, 1]]) b.block(...p(u, 0.0, 0.1), 0.85, 0.14, 1.75, { ...reed, yaw: k, tx: 0.95 }); // prettier-ignore
 };
 
+// What people hang up who have more than they need and time on their hands (bands.js `gives`): poles round the fire with strings of flowers from one
+// to the next, a wreath on each, and beds of them planted wherever nobody walks.
+export function flowers(b, h) {
+  const N = 9,
+    R = 7.6,
+    top = i => {
+      const a = (i / N) * 2 * PI + 0.3,
+        [x, z] = [sin(a) * R, cos(a) * R];
+      return [x, h(x, z) + 2.3 + 0.5 * chance(i, 61), z];
+    };
+  for (let i = 0; i < N; i++) {
+    const [x, y, z] = top(i),
+      [X, Y, Z] = top((i + 1) % N);
+    drum(b, [x, h(x, z) - 0.3, z], [x, y, z], 0.05, { ...w, thin: 0.7 }, 5);
+    for (let k = 0; k < 6; k++)
+      b.block(x + 0.16 * sin(k), y - 0.05, z + 0.16 * cos(k), 0.16, 0.14, 0.16, rag((i + k) % 8, { yaw: k })); // a wreath
+    if (i === 2) continue; // the way in
+    for (let k = 1; k < 12; k++) {
+      const t = k / 12,
+        sag = 0.7 * 4 * t * (1 - t);
+      b.block(
+        x + (X - x) * t,
+        y + (Y - y) * t - sag,
+        z + (Z - z) * t,
+        0.13,
+        0.13,
+        0.13,
+        rag((i * 3 + k) % 8, { yaw: k, roll: 0.6 }),
+      );
+    }
+  }
+  for (let i = 0; i < 70; i++) {
+    const a = 6.283 * chance(Math.floor(i / 7), 62) + 0.35 * (chance(i, 63) - 0.5),
+      r = 10 + 4 * chance(Math.floor(i / 7), 64) + 1.3 * (chance(i, 65) - 0.5),
+      [x, z] = [sin(a) * r, cos(a) * r],
+      y = h(x, z);
+    b.block(x, y + 0.14, z, 0.03, 0.3, 0.03, { mat: STRAW, ...no });
+    b.block(x, y + 0.32, z, 0.2, 0.12, 0.2, rag(Math.floor(i / 7) % 8, { yaw: i }));
+  }
+}
 // A pole as tall as two men, and on it what is left of a head. It is meant to be seen from the road.
 function pike(b, x, z, i, h) {
   const y = h(x, z),
@@ -906,6 +946,15 @@ export function clad(style, id, { first = false, grim = false } = {}) {
     Object.assign(cloth, { worn: 2 + Math.floor(4 * h(5)), cloth: 0, patches: 0, sleeves: 0, hem: 0 });
     o.hood = kit & kerchief ? 0 : 1;
     if (first) kit = (kit & ~shawl) | cloak;
+    o.gait = 'glide';
+  } else if (style === 'flowers') {
+    // whoever gives things away (bands.js `gives`): whatever dye the wood has, all of it at once, nothing on the feet and nothing in the hands
+    main = of([0xd9a441, 0xc8648a, 0x6fa8c9, 0x7fae5a, 0xe0c9a0, 0xb07ac0], 20);
+    trim = of([0xe6d27a, 0xf0b0c0, 0xffffff, 0x9ed0a0], 21);
+    kit = has(22, 0.6, gown) + has(23, 0.5, shawl) + has(24, 0.45, straw) + has(25, 0.3, kerchief);
+    Object.assign(cloth, { worn: 1 + Math.floor(3 * h(5)), patches: 0, hem: 0 });
+    o.worn = has(26, 0.5, feathers);
+    o.hood = WILD.none;
     o.gait = 'glide';
   } else if (style === 'embers') {
     main = of([0x8a3a22, 0x9c4a2a, 0x7a2a20, 0x5a2c20], 20);

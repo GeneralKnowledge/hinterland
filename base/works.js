@@ -16,7 +16,7 @@ import {
   windowOf,
 } from './homes.js';
 import { dens, siteOf, DRUMS, yard } from './camp.js';
-import { camps, built, palisade } from './camps.js';
+import { camps, built, palisade, flowers } from './camps.js';
 import { about, hash } from './random.js';
 import { firestones, KINDS, put } from './goods.js';
 import { brewing } from './homestead.js';
@@ -878,6 +878,7 @@ export const WORKS = {
         const [p, q, r] = at(0, -0.02, 0);
         b.block(p, q, r, 2, 0.16, 1.1, { mat: STRAW, yaw: a, solid: false });
       }
+      if (o.gentle) flowers(b, h);
       if (!o.sign) return;
       // A post for what they hold to, on the side where nobody sleeps.
       const x = -2.4,

@@ -211,10 +211,68 @@ const TABLE = {
     }
     if ((v -= up) < 0) W.tavern.makesUp(e);
   },
+  // Small things that happen to what is in a larder (befalls.js). Each may turn into an ask (needs.turn reads which way from the deed), or something
+  // else comes of it, or nothing does. Their chances are drawn apart (`small`), so that what follows from everything else does not move with them.
+  // gone from next door: those who lost them ask after them, or put up with it and think their own thoughts of the people there
+  'helped themselves'(T, e, n) {
+    if (T.needs && small(T) < 0.6) T.needs.turn(e);
+    else T.lives.happened({ who: T.some(e.node, 1), thing: 'what was taken', did: 'lost', loss: 0.15, wrong: 0.2, place: n.name }); // prettier-ignore
+  },
+  // a gift set aside is carried by whoever is asked, or by the giver; one left at the door is missed at home, and they ask who took it
+  'gave away'(T, e, n) {
+    if (T.needs && small(T) < (e.carry ? 0.6 : 0.5) && T.needs.turn(e)) return;
+    if (e.carry) T.needs?.put(e.to, e.what, e.n);
+    T.lives.happened({ who: T.some(e.to, 1), thing: 'what was given', did: 'got', good: 0.3, place: T.node[e.to]?.name }); // prettier-ignore
+  },
+  // too many went off: they want the rest gone before it goes the same way, or give it to whoever has none
+  'went off'(T, e, n) {
+    const v = small(T);
+    if (!T.needs || v > 0.7) return;
+    if (v < 0.4) return void T.needs.turn(e, { dir: 'spare' });
+    const F = T.needs.people,
+      to = (T.needs.near?.[e.node] ?? []).find(id => F.at(id).length && T.needs.count(id, e.what) < 1),
+      p = F.at(e.node).find(p => p.care > 0.4);
+    if (to && p) T.needs.befalls.moves(e.what, e.node, to, p, 'gave', e.id);
+  },
+  // an animal had them: they ask for some, or a hungry house goes next door for them
+  'got at'(T, e, n) {
+    const v = small(T),
+      F = T.needs?.people,
+      p = F?.person(e.mind);
+    if (!T.needs || v > 0.75) return;
+    if (v < 0.45) return void T.needs.turn(e);
+    const k = (T.needs.near?.[e.node] ?? []).find(id => F.at(id).length && T.needs.spare(id, e.what) > 3);
+    if (p && !p.gone && k && F.hungry(p) > 0.2) T.needs.befalls.moves(e.what, k, e.node, p, 'took', e.id);
+    else T.lives.happened({ who: T.some(e.node, 1), thing: e.by === 'boar' ? 'the boar' : 'the goat', did: 'lost', loss: 0.2, place: n.name }); // prettier-ignore
+  },
+  // bought up from under them: they ask for some, or bear the other place a grudge
+  'bought up'(T, e, n) {
+    if (T.needs && small(T) < 0.5) return void T.needs.turn(e);
+    if (e.mind) T.lives.happened({ who: [e.mind], thing: T.node[e.to]?.name ?? 'them', did: 'was outbid', wrong: 0.2, loss: 0.1, place: n.name }); // prettier-ignore
+  },
+  // They took somebody of the other place for the one who did it. Where it was somebody else, or a gift, it comes out (whoever moved it owns to it),
+  // or it does not, and the one who was blamed carries it. Where it was them, they give it back, or they do not.
+  'blamed for it'(T, e, n) {
+    const F = T.needs?.people,
+      c = T.ledger.get(whys(e)[0]),
+      mover = c && F?.person(c.by);
+    if (!F || !c) return;
+    if (c.by !== e.by) {
+      if (mover && !mover.gone && small(T) < 0.25 + 0.5 * mover.care)
+        return void T.note('owned to it', n, { node: e.node, to: e.to, what: e.what, n: e.n, by: c.by, name: c.name, of: e.name, gift: c.kind === 'gave away', why: [e.id], w: 0 }); // prettier-ignore
+      return void T.lives.happened({ who: [e.by], thing: `the ${e.what} from ${n.name}`, did: 'was blamed', wrong: 0.5, place: T.node[e.to]?.name }); // prettier-ignore
+    }
+    if (small(T) < 0.5) {
+      const m = Math.min(e.n, T.needs.count(e.to, e.what));
+      T.needs.put(e.to, e.what, -m);
+      T.needs.put(e.node, e.what, m);
+    } else if (e.mind) T.lives.happened({ who: [e.mind], thing: e.name, did: 'was not paid back', wrong: 0.3, place: n.name }); // prettier-ignore
+  },
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },
 };
+const small = T => T.r('larders');
 // Somebody of a town goes to its seat to complain, at most once in forty days (jobs.js); the plea names the deed it is about.
 function plead(T, e, n, N) {
   if (n.kind !== 'town' || N.folk < 8 || T.day - (N.asked2 ?? -99) < 40 || !T.jobs) return;

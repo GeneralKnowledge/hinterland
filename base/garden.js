@@ -6,20 +6,12 @@ import * as THREE from './vendor/three.module.min.js';
 import { COMMON, FRAG } from './glsl.js';
 import { WIND, LEAF } from './glsl-green.js';
 import { hash } from './random.js';
+import { CROPS } from './everyday.js';
 
-// days: from sowing to picking, in a year of 96 days; gives: from one bed of about 1.5 by 3.5 m; coin: for one, at a market; feeds: how much of a day one
-// feeds a person; sow: from when to when in the year; keeps: how many days it stands ripe; dry: grows in sand that is watered; again: is
-// picked and grows on, this far along. row, step: metres between plants, across and along.
-export const CROPS = {
-  carrots: { one: 'carrot', many: 'carrots', days: 18, gives: 20, coin: 0.5, feeds: 0.25, sow: [0, 0.62], keeps: 14, row: 0.36, step: 0.26, dry: true },
-  onions: { one: 'onion', many: 'onions', days: 22, gives: 18, coin: 0.5, feeds: 0.2, sow: [0, 0.55], keeps: 14, row: 0.36, step: 0.24, dry: true },
-  cabbages: { one: 'cabbage', many: 'cabbages', days: 22, gives: 11, coin: 1, feeds: 0.5, sow: [0.05, 0.66], keeps: 20, row: 0.62, step: 0.6 },
-  turnips: { one: 'turnip', many: 'turnips', days: 15, gives: 14, coin: 0.5, feeds: 0.35, sow: [0, 0.68], keeps: 16, row: 0.46, step: 0.36 },
-  beans: { one: 'handful of beans', many: 'handfuls of beans', days: 18, gives: 16, coin: 0.5, feeds: 0.35, sow: [0.05, 0.5], keeps: 8, row: 0.72, step: 0.5, dry: true },
-  pumpkins: { one: 'pumpkin', many: 'pumpkins', days: 26, gives: 6, coin: 2, feeds: 1, sow: [0.08, 0.45], keeps: 18, row: 0.8, step: 1.05, dry: true },
-  flax: { one: 'bundle of flax', many: 'bundles of flax', days: 24, gives: 7, coin: 1.5, feeds: 0, sow: [0, 0.45], keeps: 8, row: 0.19, step: 0.17 },
-  tea: { one: 'packet of tea', many: 'packets of tea', days: 14, gives: 5, coin: 2, feeds: 0, sow: [0, 0.7], keeps: 60, row: 0.78, step: 0.74, again: 0.45 },
-}; // prettier-ignore
+// What grows in a bed is the `bed` of its entry in everyday.js: days from sowing to picking, in a year of 96 days; gives: from one bed of about 1.5 by
+// 3.5 m; coin: for one, at a market; feeds: how much of a day one feeds a person; sow: from when to when in the year; keeps: how many days it stands
+// ripe; dry: grows in sand that is watered; again: is picked and grows on, this far along. row, step: metres between plants. looks: whose plants.
+export { CROPS };
 export const named = (crop, n) => `${n === 1 ? 'one' : n} ${n === 1 ? CROPS[crop].one : CROPS[crop].many}`;
 
 // ------------------------------------------------------------------ the plants, each about as big as it is when it is ripe
@@ -209,7 +201,7 @@ export class Garden {
     this.sets = {};
     for (const k in CROPS) {
       const l = new Leaves();
-      SHAPES[k](l);
+      SHAPES[CROPS[k].looks](l);
       this.sets[k] = { geometry: l.geometry(), mesh: null, e: null, room: 0 };
       this.#room(k, 8);
     }

@@ -7,6 +7,7 @@
 import { now } from '../record/form.js';
 import { hash } from '../base/random.js';
 import { CRIMES } from '../base/law.js';
+import { GOODS as KEPT, LOOSE } from '../base/everyday.js';
 import { DAILY, DEEDS, REPORT, WRONG } from './days.js';
 import { SORRY } from './dealings.js';
 
@@ -41,11 +42,8 @@ export const GOODS = {
   scythe: { worth: 10, known: 0.5, for: 'work' },
   spade: { worth: 6, known: 0.5, for: 'work' },
 };
-// What is eaten or burnt: how many one can carry off, and what one is worth.
-export const LOOSE = {
-  bread: [8, 1], cheese: [4, 1.5], meat: [5, 1.5], eggs: [12, 0.5], honey: [3, 3], cherries: [9, 0.4], ale: [4, 1], salt: [3, 2],
-  firewood: [10, 0.3], onions: [9, 0.3], candles: [5, 1], 'smoked fish': [5, 1.5], nuts: [9, 0.3], herbs: [4, 1],
-}; // prettier-ignore
+// What is eaten or burnt: how many one can carry off, and what one is worth (the `house` of each good in base/everyday.js).
+export { LOOSE };
 // How it is taken, how grave it is, and how old whoever takes it on themselves has to be.
 export const WRONGS = {
   cheated: { deed: -0.45, law: 0.7, from: 14 },
@@ -213,7 +211,7 @@ export class Slots {
     for (const [k, [most, worth]] of Object.entries(LOOSE)) {
       const there = floor(L.has(h, k));
       if (there < 3) continue;
-      const food = k !== 'candles' && k !== 'firewood';
+      const food = KEPT[k].food;
       l.push([
         (food ? 0.7 * need : 0.2 * need) +
           0.3 * t.greedy +

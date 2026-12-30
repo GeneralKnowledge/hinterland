@@ -1,13 +1,15 @@
 // What people run short of. Every place of base/trade.js has a larder of small everyday goods: they are made there or not, used every day, spoil, and
 // are carried to the neighbours by hand. Out of what is missing come prices, and people who ask whoever walks by: for eggs, for fifteen fish, for a sword.
-// Nothing here is a mission by itself. A new good is one line in GOODS, and from then on somewhere somebody lacks it.
+// Nothing here is a mission by itself. A new good is one entry in everyday.js, and from then on somewhere somebody lacks it, and somewhere somebody has
+// too many of it.
 //
 // Others meet these needs too, and the needs end by themselves, so an ask is only there for a while.
 //
 // Kept in trade.s.needs, plain data:
 //   has   { place: { good: how many } }
 //   asks  { id, node, kind, name, day, until, ... } with `over` (the day) and `how` once it has ended: 'you', 'other', 'late'. kind:
-//         'want'   n of good, for pay in coin; why: which reason, a number for whoever puts it into words
+//         'want'   n of good, for pay in coin; why: which reason, a number for whoever puts it into words. dir: which way it turns (turn() below),
+//                  absent for 'lack'; e: the deed that made it so; to: the other place; foe, foeId: whoever moved it; held: what is set aside for it
 //         'guard'  somebody on a post who can't leave it, and is hungry
 //         'dear'   a place that is short of grain and pays for it: pay is for each
 //         'spite'  somebody who can't bear somebody else: foe their name, over: which quarrel, deed: what is to be done to them
@@ -18,35 +20,24 @@
 //   post  { place: { until, fed } } what became of the guard: one who has eaten sees more, and one who hasn't goes home
 import { hash } from './random.js';
 import { Folk } from './folk.js';
+import { because } from './ledger.js';
+import { GOODS, SMALL, SNACKS, WISHES, some } from './everyday.js';
+import { Befalls } from './befalls.js';
 
-// one, many: the words. coin: what one is worth where there is enough. use: how many somebody uses in a day. farm, town: how many a day a place makes
-// that makes them at all, and share: how many places do. spoils: how much of it a day. asks: how many somebody wants at once.
-export const GOODS = {
-  eggs: { one: 'an egg', many: 'eggs', coin: 1, use: 0.06, farm: 5, town: 2, share: 0.6, spoils: 0.05, asks: [4, 6, 12] }, // prettier-ignore
-  fish: { one: 'a fish', many: 'fish', coin: 2, use: 0.05, farm: 0, town: 5, share: 0.35, spoils: 0.15, asks: [3, 6, 15] }, // prettier-ignore
-  tea: { one: 'a packet of tea', many: 'packets of tea', coin: 3, use: 0.02, farm: 2, town: 0, share: 0.2, spoils: 0.005, asks: [1, 2, 3] }, // prettier-ignore
-  carrots: { one: 'a carrot', many: 'carrots', coin: 1, use: 0.08, farm: 8, town: 1, share: 0.55, spoils: 0.03, asks: [5, 8, 10] }, // prettier-ignore
-  milk: { one: 'a jug of milk', many: 'jugs of milk', coin: 1, use: 0.05, farm: 6, town: 1, share: 0.5, spoils: 0.4, asks: [1, 2, 3] }, // prettier-ignore
-  cheese: { one: 'a cheese', many: 'cheeses', coin: 4, use: 0.02, farm: 1.6, town: 0.5, share: 0.4, spoils: 0.01, asks: [1, 2, 3] }, // prettier-ignore
-  onions: { one: 'an onion', many: 'onions', coin: 1, use: 0.06, farm: 6, town: 1, share: 0.5, spoils: 0.02, asks: [4, 6, 9] }, // prettier-ignore
-  cabbages: { one: 'a cabbage', many: 'cabbages', coin: 1, use: 0.04, farm: 4, town: 1, share: 0.5, spoils: 0.04, asks: [1, 2, 4] }, // prettier-ignore
-  honey: { one: 'a jar of honey', many: 'jars of honey', coin: 6, use: 0.01, farm: 0.6, town: 0.6, share: 0.25, spoils: 0, asks: [1, 1, 2] }, // prettier-ignore
-  wax: { one: 'a cake of wax', many: 'cakes of wax', coin: 7, use: 0.008, farm: 0.4, town: 0.3, share: 0.25, spoils: 0, asks: [1, 1, 2] }, // prettier-ignore
-  mushrooms: { one: 'a mushroom', many: 'mushrooms', coin: 1, use: 0.04, farm: 1, town: 5, share: 0.35, spoils: 0.2, asks: [6, 8, 10] }, // prettier-ignore
-};
-export const SMALL = Object.keys(GOODS),
-  BULK = { food: 1, wood: 1 }; // what trade.js itself carries about, and what one of it is worth
-export const some = (g, n) => (n === 1 ? GOODS[g].one : `${n} ${GOODS[g].many}`);
+export { GOODS, SMALL, some }; // the goods themselves are in everyday.js
+export const BULK = { food: 1, wood: 1 }; // what trade.js itself carries about, and what one of it is worth
 export const QUARRELS = 4,
   DEEDS = ['wheel', 'salt', 'tea'];
-const SNACKS = ['eggs', 'cheese', 'carrots', 'fish'],
-  KEEPS = 6, // days one that is over is still talked about
+// What a deed about a good can mean for an ask, and to whom (turn() below). Each is read from the deed alone.
+export const DIRS = ['lack', 'spare', 'carry', 'back', 'find', 'hush'];
+const KEEPS = 6, // days one that is over is still talked about
   clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Needs {
   constructor(trade) {
     this.trade = trade;
     this.people = new Folk(this);
+    this.befalls = new Befalls(this);
     this.keyless = () => false; // (node) => true where a game has lost keys of its own
     this.known = new Map(); // from(): what a game knows about who makes what; the rest is a guess
     this.ask = () => null; // (node, kind) => { id, name } where a game knows the people of a place
@@ -178,6 +169,11 @@ export class Needs {
       if (this.price(n.id, 'food') > 1.7 && !here.some(a => a.kind === 'dear') && this.r() < 0.5)
         this.#new(n, 'dear', 12, { good: 'food', n: 10 + 5 * Math.floor(5 * this.r()), pay: Math.max(2, Math.round(this.price(n.id, 'food') * 1.2)) }); // prettier-ignore
     }
+    this.befalls.dawn();
+  }
+  // How many asks a place has open, and may have: two, in a city four, and one more for something that has happened there (more: 1).
+  #room(id, more = 0) {
+    return this.s.asks.filter(a => a.node === id && !a.over).length < (this.trade.node[id].kind === 'city' ? 4 : 2) + more; // prettier-ignore
   }
   // who: somebody of the place (folk.js), or whoever has nothing else on their mind
   #new(n, kind, days, o, who = null) {
@@ -214,11 +210,15 @@ export class Needs {
       war = !!trade.s.war?.of.includes(N.side),
       robbed = N.lost && this.day - N.lost.day < 20,
       ways = [];
+    // whatever there is least of
     for (const [v, g] of SMALL.map(g => [this.price(n.id, g) / GOODS[g].coin + 0.8 * this.r(), g])
       .sort((a, b) => b[0] - a[0])
       .slice(0, 3))
-      // whatever there is least of
       if (v > 1.2 && !here.some(a => a.good === g)) ways.push([v - 0.6, () => this.want(n, g)]);
+    // and whatever there is so much of that it is cheap, and more than anybody here will eat before it goes off
+    const [cheap, g] = SMALL.map(g => [GOODS[g].coin / this.price(n.id, g) - 0.4 * this.r(), g]).sort((a, b) => b[0] - a[0])[0]; // prettier-ignore
+    if (cheap > 1.1 && !here.some(a => a.good === g) && this.spare(n.id, g) >= 2 * GOODS[g].asks[2])
+      ways.push([0.8, () => this.turn(null, { dir: 'spare', node: n.id, good: g })]);
     if (!has('guard')) ways.push([1.3, () => this.#guard(n)]);
     if ((war || robbed) && !here.some(a => a.good === 'sword'))
       ways.push([
@@ -266,7 +266,7 @@ export class Needs {
     return this.#new(n, 'want', 4 + Math.floor(5 * this.r()), { good: g, n: m, pay: Math.max(3, Math.round(m ** 0.75 * this.price(n.id, g) * 1.6)), why: Math.floor(3 * this.r()) }); // prettier-ignore
   }
   #guard(n) {
-    return this.#new(n, 'guard', 1.4, { any: SNACKS, good: this.one([...SNACKS, 'tea']), n: 1, pay: 2 + Math.floor(3 * this.r()), why: Math.floor(4 * this.r()) }); // prettier-ignore
+    return this.#new(n, 'guard', 1.4, { any: [...SNACKS], good: this.one(WISHES), n: 1, pay: 2 + Math.floor(3 * this.r()), why: Math.floor(4 * this.r()) }); // prettier-ignore
   }
   // One more day, and nobody has come. Or somebody has.
   #wait(a) {
@@ -308,13 +308,17 @@ export class Needs {
         a.by = p.name;
         return this.end(a, 'other');
       }
+    } else if (a.kind === 'want' && a.dir) {
+      if (this.#turns(a)) return;
     } else if (a.kind !== 'who') {
       // somebody from the next place has some to spare, and wants the money
       const g = a.good,
         k = g in GOODS && this.near[a.node].find(id => this.count(id, g) > a.n + 4);
       if (this.r() < (k ? 0.22 : 0.06)) {
         if (k) this.put(k, g, -a.n);
-        a.by = trade.name('needs', [a.name]);
+        const p = k && this.people.one(this.people.at(k)); // somebody of that place, where it has people; else a name
+        a.by = p?.name ?? trade.name('needs', [a.name]);
+        if (p && a.e) a.byId = p.id; // for the deed that says so
         a.from = k || null;
         return this.end(a, 'other');
       }
@@ -327,7 +331,154 @@ export class Needs {
   end(a, how) {
     a.over = this.day;
     a.how = how;
+    if (a.kind === 'want') this.#ended(a, how);
     this.onEnd?.(a);
+  }
+
+  // ---------------------------------------------------------------- one ask for a thing, and which way it turns
+  // An ask for a good is made of the good, who has it, who lacks it, and the deed that made it so (e, or nothing where it is only the price). Which
+  // way it turns is read from those alone, not from a list of errands:
+  //   lack   whoever lacks it asks for some                           (a price, or a deed that took it from them)
+  //   spare  whoever has too many asks for somebody who will take them (the price, needs.spare, or some that went off)
+  //   carry  whoever gives it asks for somebody to carry it            (a gift set aside: 'gave away' with `carry`)
+  //   back   whoever it was taken from asks for it back               (taken, and it is known by whom)
+  //   find   whoever finds it gone asks who it was                    (gone, unseen: taken or given, they cannot tell)
+  //   hush   whoever moved it unseen asks that nobody be told
+  // o: { dir, node, good, n, who } where there is no deed, or to choose one of the ways a deed has. Gives the ask, or null.
+  turn(e, o = {}) {
+    const l = e ? this.ways(e) : [o];
+    const w = (o.dir && l.find(w => w.dir === o.dir)) || l[Math.floor(this.r() * l.length)];
+    if (!w || !this.trade.node[w.node] || !this.#room(w.node, e ? 1 : 0)) return null;
+    const g = w.good ?? e?.what,
+      G = GOODS[g];
+    if (!G || !SMALL.includes(g)) return null;
+    if (w.dir === 'spare' && this.spare(w.node, g) < 2) return null;
+    const price = this.price(w.node, g),
+      n = Math.max(1, Math.round(w.dir === 'spare' ? Math.min(this.spare(w.node, g), 2 * G.asks[2]) : (w.n ?? e?.n ?? this.one(G.asks)))), // prettier-ignore
+      pay = {
+        lack: Math.max(3, Math.round(n ** 0.75 * price * 1.6)),
+        spare: Math.round(n * G.coin * 0.8), // what they want back for them: the rest is whoever sells them
+        carry: Math.max(2, Math.round(n * G.coin * 0.3)),
+        back: Math.max(3, Math.round(n ** 0.75 * price * 1.2)),
+        find: 4 + Math.floor(4 * this.r()),
+        hush: 3 + Math.floor(5 * this.r()),
+      }[w.dir],
+      days = { lack: 4 + Math.floor(5 * this.r()), spare: 6, carry: 5, back: 7, find: 9, hush: 9 }[w.dir],
+      who = w.who ? this.people.person(w.who) : w.not ? this.people.one(this.people.at(w.node).filter(p => p.id !== w.not)) : null, // prettier-ignore
+      a = this.#new(this.trade.node[w.node], 'want', days, { good: g, n, pay, ...(w.dir === 'lack' && !e && { why: Math.floor(3 * this.r()) }), ...(w.dir !== 'lack' && { dir: w.dir }), ...(e && { e: e.id }), ...(w.to && { to: w.to }), ...(w.foeId && { foeId: w.foeId, foe: w.foe }) }, who && !who.gone ? who : null); // prettier-ignore
+    if (!a) return null;
+    // what has to go somewhere is set aside for it
+    if (w.dir === 'spare') this.put(a.node, g, -(a.held = Math.min(n, this.spare(a.node, g))));
+    if (w.dir === 'carry') a.held = n;
+    return a;
+  }
+  // The ways a deed about a good can turn, and where, and whose: [{ dir, node, who, to, foeId, foe }]. Taken and given look the same to whoever
+  // finds them gone (`quiet`): they ask who it was. Who moved it knows, and asks that nobody be told.
+  ways(e) {
+    const g = e.what;
+    if (!(g in GOODS)) return [];
+    const moved = e.kind === 'helped themselves' || e.kind === 'gave away',
+      mover = { who: e.by, foeId: e.by, foe: e.name };
+    if (e.kind === 'went off') return [{ dir: 'spare', node: e.node, who: e.mind }]; // there were too many, and there still are
+    if (!moved) return [{ dir: 'lack', node: e.node, who: e.mind }];
+    if (e.kind === 'gave away' && e.carry) return [{ dir: 'carry', node: e.node, who: e.by, to: e.to }];
+    if (!e.quiet && e.kind === 'helped themselves')
+      return [{ dir: 'back', node: e.node, to: e.to, foeId: e.by, foe: e.name }];
+    return [
+      { dir: 'find', node: e.node, to: e.to, not: e.by }, // not the one who gave it, who is of that house
+      { dir: 'hush', node: e.kind === 'gave away' ? e.node : e.to, ...mover, to: e.node },
+    ];
+  }
+  // One more day of an ask that turned. Gives true when it is over.
+  #turns(a) {
+    const { people } = this,
+      g = a.good,
+      r = this.r();
+    if (a.dir === 'spare') {
+      // somebody from where they are dearer comes for them
+      const k = this.near[a.node].find(
+        id => people.at(id).length && this.price(id, g) > this.price(a.node, g) * 1.3,
+      );
+      if (!k || r > 0.15) return false;
+      this.put(k, g, a.held);
+      delete a.held;
+      return this.#by(a, people.one(people.at(k)), k);
+    }
+    if (a.dir === 'carry') {
+      // one of the giver's neighbours goes that way anyway
+      if (r > 0.12) return false;
+      this.put(a.to, g, a.held);
+      delete a.held;
+      return this.#by(a, people.one(people.at(a.node).filter(p => p.id !== a.who)), a.node);
+    }
+    if (a.dir === 'back') {
+      // somebody goes over and has a word, and they give it back, as much as there is
+      if (r > 0.06) return false;
+      const n = Math.min(a.n, this.count(a.to, g));
+      this.put(a.to, g, -n);
+      this.put(a.node, g, n);
+      return this.#by(a, people.one(people.at(a.node).filter(p => p.id !== a.who)), a.node);
+    }
+    if (a.dir === 'find') {
+      // it is seen where it is now; whom they take it for is another matter (befalls.js)
+      if (r > 0.08) return false;
+      this.#by(a, people.one(people.at(a.node).filter(p => p.id !== a.who)), a.node);
+      this.befalls.found(a);
+      return true;
+    }
+    return false; // nobody asks the one who keeps quiet anything: it runs out
+  }
+  #by(a, p, k) {
+    a.by = p?.name ?? null;
+    if (p && a.e) a.byId = p.id;
+    a.from = k;
+    this.end(a, 'other');
+    return true;
+  }
+  // What whoever plays did about an ask: 'helped', 'refused', 'kept' (what was given them to carry or to sell), 'sold on' (sold it somewhere else),
+  // 'told' (told the other side). Every one is written down, with the deed the ask came of, and the one who asked remembers it.
+  answer(a, how) {
+    if (how === 'refused') return this.#written(a, how, 'you');
+    a.did = how;
+    if (how === 'helped' && a.dir === 'carry') this.put(a.to, a.good, a.n); // it has come where it was going
+    this.end(a, 'you');
+    // whoever asked for silence hears that it was not kept, and the other way round
+    if (how === 'told')
+      for (const b of this.s.asks)
+        if (b !== a && !b.over && b.e && b.e === a.e && b.dir !== a.dir) {
+          b.did = 'told';
+          this.end(b, 'you');
+        }
+  }
+  // What is set aside for an ask goes with whoever plays, who said they would carry it or sell it. Gives how many.
+  hand(a) {
+    const n = a.held ?? 0;
+    delete a.held;
+    a.given = this.day;
+    a.taken ??= this.day;
+    return n;
+  }
+  #ended(a, how) {
+    if (how === 'you') return this.#written(a, a.did ?? 'helped', 'you');
+    if (a.given) return this.#written(a, 'kept', 'you'); // the traveller went off with it, and never came back
+    if (how === 'other') {
+      if (a.held) this.put(a.node, a.good, a.held); // nobody came: it goes back on the shelf
+      delete a.held;
+      if (a.e) this.#written(a, 'other', a.byId ?? a.from ?? null);
+      return;
+    }
+    if (a.held) this.put(a.node, a.good, a.held);
+    delete a.held;
+    this.befalls.late(a); // nobody came, and that has its consequences
+  }
+  // The ask is over, or refused: what was done, by whom, and what it came of. The one who asked remembers it by name.
+  #written(a, how, by) {
+    const { trade } = this,
+      n = trade.node[a.node],
+      e = trade.note('ask over', n, { node: a.node, what: a.good, n: a.n, dir: a.dir ?? 'lack', how, by, name: a.name, mind: a.who, ...(a.by && by !== 'you' && { of: a.by }), why: because(a.e), w: 0 }); // prettier-ignore
+    if (a.who && trade.lives?.happened)
+      trade.lives.happened({ who: [a.who], thing: GOODS[a.good].many, did: `asked: ${how}`, ...(by === 'you' && { to: 'you' }), good: how === 'helped' || how === 'other' ? 0.3 : 0, wrong: ['refused', 'kept', 'sold on'].includes(how) ? 0.3 : how === 'told' ? 0.2 : 0, place: n.name }); // prettier-ignore
+    return e;
   }
   // What was asked for is handed over by the traveller. Gives back what it was worth.
   meet(a, n = a.n) {

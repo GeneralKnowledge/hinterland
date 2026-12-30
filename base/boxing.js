@@ -878,10 +878,18 @@ class Boxer {
       Object.assign(f, { x: this.x + x, z: this.z + z, up: 0, t: 1 });
     });
   }
-  // Somebody plays this one: `you` is { on, by: where they want to go, -1 to 1; next: a blow, guard }.
+  // Somebody plays this one: `you` is { on, by: where they want to go, -1 to 1; next: a blow, guard: the arms
+  // are up, dodge: out of the way, by where they want to go }.
   #told(D) {
     const y = this.you;
-    if (y.guard && !this.punch)
+    if (y.dodge) {
+      y.dodge = false;
+      const side = Math.sign(y.by) || 1,
+        kind = abs(y.by) > 0.45 ? (this.r() < 0.6 ? 'slip' : 'weave') : y.on > 0.45 ? 'duck' : y.on < -0.45 ? 'pull' : null; // prettier-ignore
+      if (kind)
+        this.def = { kind, side, t: 0, long: { slip: 0.42, weave: 0.6, duck: 0.44, pull: 0.44 }[kind] };
+    }
+    if (y.guard && !this.punch && (!this.def || this.def.kind === 'shell'))
       this.def =
         this.def?.kind === 'shell'
           ? { ...this.def, t: min(this.def.t, 0.2) }

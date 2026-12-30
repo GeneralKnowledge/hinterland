@@ -17,6 +17,7 @@ import { hash } from 'base/random.js';
 import { spare } from 'base/spare.js';
 import { DESKS } from './desks.js';
 import { booth } from './game/booth.js';
+import { Friends } from './friends.js';
 
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
   DAY = 1800,
@@ -42,6 +43,7 @@ export class PitHouse {
     this.now = null;
     this.next = null; // the bout that is being looked for
     this.you = null;
+    this.show = null; // whoever has only come to look on (watch/bouts.js): then it is their bouts that are seen, and nothing counts
   }
   get g() {
     return this.city.g;
@@ -427,7 +429,7 @@ export class PitHouse {
   #bill(dt) {
     const { now, rules: P, g } = this,
       N = P?.s.night;
-    if (!N || N.day !== floor(g.date())) return;
+    if (this.show || !N || N.day !== floor(g.date())) return;
     if (now.bout) return;
     now.calm -= dt;
     const b = N.bouts.find(b => b.won === undefined);
@@ -459,6 +461,23 @@ export class PitHouse {
     P.watched = b;
     b.begun = true;
     if (yours >= 0) this.#enters(now.bout.men[yours]);
+  }
+  // A bout for its own sake, instead of what is on the bill: bout does what a Bout does, men are two of the city's people. null: no more of them.
+  shows(bout, men) {
+    const { now } = this;
+    if (!bout) this.show = null;
+    if (!now) return;
+    Object.assign(now, {
+      bout,
+      men,
+      stripped: [],
+      behind: 0,
+      done: null,
+      b: null,
+      fell: null,
+      calm: 0,
+      heat: 0.3,
+    });
   }
   // What somebody brings along who has never been asked: hands that have learned something in the arena, or have not.
   yours() {
@@ -537,7 +556,7 @@ export class PitHouse {
     const { now, rules: P, g } = this,
       { over } = now.bout,
       { b } = now;
-    if (now.done) return;
+    if (this.show || now.done) return;
     now.done = 9; // they lie there and are carried, he goes round with his arms up
     const s = P.settle(b, over);
     P.watched = null;
@@ -742,7 +761,7 @@ export class PitHouse {
         bout.news.length = 0;
       }
     } else bout.step(dt);
-    const far = hypot(at.x - g.st.x, at.z + V.ring[2] - g.st.z);
+    const far = this.show ? 2.5 : hypot(at.x - g.st.x, at.z + V.ring[2] - g.st.z);
     for (const n of bout.news) {
       if (n.what === 'hit') {
         now.heat = min(1, now.heat + 0.1 + 0.3 * n.hard);
@@ -758,7 +777,8 @@ export class PitHouse {
         now.heat = 1;
         now.fell = { who: n.who, t: g.stage.U.uTime.value };
         g.sound.thud?.(1.2 / (1 + (far / 6) ** 2));
-      } else if (n.what === 'up') now.heat = min(1, now.heat + 0.4);
+      } else if (n.what === 'over') now.heat = 1;
+      else if (n.what === 'up') now.heat = min(1, now.heat + 0.4);
       else if (n.what === 'round' && this.you?.man && bout.round > 1)
         g.hint(`Round ${bout.round}. Up to the line.`, 3);
       if (this.you?.man && n.who === this.you.man.i && (n.what === 'hit' || n.what === 'down')) this.you.felt = max(this.you.felt ?? 0, n.hard); // prettier-ignore
@@ -866,6 +886,9 @@ export class PitHouse {
     let least = null;
     for (const o of this.list)
       if (o.d < 1.5 && !o.boxes && abs(o.y - st.y) < 1 && !(o.d >= least?.d)) least = o;
+    // after everything else there is to do
+    if (!Friends.wanted())
+      l.push({ d: 1.6, label: 'Watch fight after fight', act: () => g.watch.fights(this) });
     if (least) l.push({ d: least.d, label: 'Talk', act: () => this.#talk(now.seats.find(e => (e.body ?? e.look)?.id === least.id)) }); // prettier-ignore
     return l;
   }

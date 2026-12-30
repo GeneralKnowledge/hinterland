@@ -1111,6 +1111,7 @@ export class Wayfarers extends Part {
             'cleared',
             'taken away',
             'never came back',
+            'fell avenging',
             'goods sold',
             'blamed',
             'plot shown',

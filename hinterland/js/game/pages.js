@@ -283,6 +283,7 @@ export function pages(g) {
             'settled',
             'accused',
             'trader killed',
+            'fell avenging',
             'road given up',
             'bad harvest',
             'murdered',

@@ -213,7 +213,7 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
   assert.ok(done, 'in eight lands no band came to it, with nothing to eat for three weeks of winter');
   const { t, b, e } = done;
   assert.ok(
-    b.men.length < done.men && b.men.every(m => m.ate),
+    !b.men.some(m => m.n === e.name) && b.men.every(m => m.ate), // others may have come from hungry towns meanwhile
     'one is gone, and all who are left were there',
   );
   assert.equal(b.ways.ate, 1);

@@ -16,7 +16,9 @@ const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows 
     },
   },
   BEAST = { wolf: 'the wolves', stag: 'the stags', bear: 'a bear', raven: 'the ravens' },
-  SEAT = { ruler: 'ruler', commander: 'commander' };
+  SEAT = { ruler: 'ruler', commander: 'commander' },
+  // what the dead was to them, from what they are to the dead (is)
+  KIN = is => (is === 'son' || is === 'daughter' ? 'parent' : is === 'father' || is === 'mother' ? 'child' : is === 'cousin' ? 'cousin' : 'kin'); // prettier-ignore
 const PLEA = { bread: 'bread for the poor', taxes: 'the taxes', peace: 'the war', another: 'the seat' };
 export function told(e, name, when) {
   const by = who(e.by, name),
@@ -218,8 +220,12 @@ export function told(e, name, when) {
     case 'trader killed':
       return up(`${e.name}, who drove for ${name(e.to)}, was killed on the road${e.by ? ` by ${by}` : ''}.`);
     case 'sworn':
+      return up(`${e.name} of ${name(e.by)} went after ${to}, for ${e.of}, their ${KIN(e.is)}.`);
+    case 'fell avenging':
+      return up(`${e.name} of ${to} went after ${by} for ${e.of}, and was killed.`);
+    case 'took the cart':
       return up(
-        `${e.name} of ${name(e.by)} went after ${to}, for ${e.of}, their ${e.is === 'son' || e.is === 'daughter' ? 'parent' : e.is === 'father' || e.is === 'mother' ? 'child' : e.is === 'cousin' ? 'cousin' : 'kin'}.`,
+        `${e.name} drives for ${name(e.by)} now${e.of ? `, in place of ${e.of}, their ${KIN(e.is)}` : ''}.`,
       );
     case 'sent':
       return up(`${name(e.by)} sent ${RANKS[e.rank]?.name ?? 'somebody'} after ${to}.`);

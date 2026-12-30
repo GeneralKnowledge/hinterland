@@ -22,7 +22,9 @@ const FAR = 520, // from here on somebody has a place to stand
   FIRST = 510000, // ids of these people
   dark = day => day % 1 > 0.72,
   cap = s => s[0].toUpperCase() + s.slice(1),
-  low = s => s.replace(/^\d+ /, '');
+  low = s => s.replace(/^\d+ /, ''),
+  // whether the traveller has been given a to carry to n, which is a farm: a town takes it at its stall
+  comes = (a, n) => n.kind === 'farm' && a.to === n.id && a.dir === 'carry' && !!a.given && !a.over;
 // Why somebody wants it: three for each, and the last one is for many. n: how many, as words.
 const WHY = {
   eggs: [
@@ -191,7 +193,8 @@ export class Wants {
     return (this.here = this.trade.set.nodes.filter(
       n =>
         D(n, st) < FAR + (n.kind === 'city' ? 240 : 0) &&
-        (n.kind !== 'farm' || this.needs.s.asks.some(a => a.node === n.id && a.kind === 'wild')),
+        (n.kind !== 'farm' ||
+          this.needs.s.asks.some(a => (a.node === n.id && a.kind === 'wild') || comes(a, n))),
     ));
   }
   get asks() {
@@ -268,7 +271,7 @@ export class Wants {
       not = [
         ...this.all.book.flatMap(o => [o, ...Object.values(o.at ?? {}), ...Object.values(o.stalls ?? {})]),
         ...(trade.jobs?.s.list.map(j => j.seat) ?? []),
-        ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt, a.holdAt]),
+        ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt, a.holdAt, a.toAt]),
         ...this.needs.s.sheds.map(o => o.at),
         ...this.troubled.list.map(t => t.at),
       ].filter(o => Number.isFinite(o?.x));
@@ -282,6 +285,7 @@ export class Wants {
       if (t.stalls[n.id] === undefined && n.kind !== 'farm')
         return (t.stalls[n.id] = sit(n, { off: 6 }) ?? 0);
       for (const a of this.needs.s.asks) {
+        if (comes(a, n) && a.toAt === undefined) return (a.toAt = sit(n) ?? 0);
         if (a.node !== n.id || a.over || a.shed) continue;
         if (a.at === undefined) return (a.at = sit(n) ?? 0);
         if (!a.at) continue;
@@ -309,6 +313,7 @@ export class Wants {
     if (!this.needs) return;
     const { stalls } = this.t;
     for (const n of this.here ?? []) if (stalls[n.id] && this.day % 1 < 0.7) yield { key: 'stall' + n.id, at: stalls[n.id], n, role: 'stall' }; // prettier-ignore
+    for (const n of this.here ?? []) for (const a of this.needs.s.asks) if (comes(a, n) && a.toAt) yield { key: 'takes' + a.id, at: a.toAt, a, n, role: 'takes' }; // prettier-ignore
     for (const a of this.asks) {
       if (a.dead || !a.at) continue;
       if (this.needs.people.person(a.who)?.gone) continue;
@@ -324,7 +329,7 @@ export class Wants {
     const s = this.standing;
     if (s?.day === this.day) return s.ids.has(id);
     const ids = new Set();
-    for (const o of this.people()) if (o.a && D(o.at, this.g.st) < SEEN) ids.add(o.role === 'foe' ? o.a.foeId : o.role === 'holder' ? o.a.holder : o.a.who); // prettier-ignore
+    for (const o of this.people()) if (o.a && o.role !== 'takes' && D(o.at, this.g.st) < SEEN) ids.add(o.role === 'foe' ? o.a.foeId : o.role === 'holder' ? o.a.holder : o.a.who); // prettier-ignore
     this.standing = { day: this.day, ids };
     return ids.has(id);
   }
@@ -355,7 +360,11 @@ export class Wants {
       add(world, p, { ...(o.exact ? o.at : this.front(o.at)), gear: guard ? GEAR.spear : GEAR.none, doing: 'wait', act: o.role === 'foe' || guard ? 'idle-foldarms' : 'idle-subtle', ...o.look }); // prettier-ignore
     }
   }
-  #slain({ a, n }) {
+  #slain({ a, n, role }) {
+    if (role === 'takes') {
+      a.toAt = 0; // whoever sent it is somebody else, and nobody takes it now
+      return void this.trade.want(this.trade.s.nodes[n.id].side, 'you', 1.5, n.x, n.z);
+    }
     a.dead = true;
     const p = this.needs.people.person(a.who);
     if (p?.real) p.gone = 'dead';
@@ -367,6 +376,7 @@ export class Wants {
     if (t) return t.name;
     if (role === 'foe') return a.foe;
     if (role === 'holder') return a.holds;
+    if (role === 'takes') return any(['Marda', 'Pellow', 'Osk', 'Hild', 'Jorin', 'Wenna', 'Corra', 'Tam'], a.id); // prettier-ignore
     if (a) return a.name;
     return any(['Marda', 'Pellow', 'Osk', 'Hild', 'Jorin', 'Wenna', 'Corra', 'Tam'], Math.round(n.x + n.z));
   }
@@ -586,6 +596,12 @@ export class Wants {
     return { text, replies };
   }
   // What was given to the traveller to carry to n, and can be handed over at its stall; and, when it is sold somewhere else, that it was.
+  // Somebody of a farm, which has no stall, who has come out to the road for what the traveller was given to carry there.
+  takes(a, { n }) {
+    const replies = [];
+    this.#carried(n, replies);
+    return { text: [!comes(a, n) ? 'They are in the house already. Thank you.' : replies.length ? `Is that from ${a.name}? We had heard that somebody was coming.` : `${a.name} was going to send us ${this.words(a.good, a.n)}. You have not got them? No.`], replies }; // prettier-ignore
+  }
   #carried(n, replies) {
     const { needs } = this;
     for (const a of needs.s.asks)

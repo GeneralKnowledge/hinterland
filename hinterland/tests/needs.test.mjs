@@ -176,3 +176,32 @@ test('what somebody asks for ends once', () => {
   }
   assert.ok(ended > 50);
 });
+test('what one was given to carry to a farm, which has no stall, is taken by somebody who has come out to the road', async () => {
+  globalThis.document ??= { getElementById: () => true }; // no page is opened here
+  const { Wants } = await import('hinterland/js/needs.js'),
+    t = world(2, 10),
+    farm = set.nodes.find(n => n.kind === 'farm'),
+    towns = set.nodes.filter(n => n.kind === 'town').values(),
+    ask = n => t.needs.turn(null, { dir: 'carry', node: n.id, to: farm.id, good: 'eggs', n: 3 }), // null where enough is asked already
+    a = towns.map(ask).find(Boolean),
+    st = { x: farm.x, z: farm.z, bag: { coin: 5, goods: {} } },
+    task = { stalls: {} },
+    w = new Wants({ st, date: () => t.day, roads: { trade: t } }, { all: { of: () => task } });
+  w.strays.people = w.troubled.people = () => [];
+  assert.ok(a && a.held === 3);
+  const there = () => (void w.about, [...w.people()].filter(o => o.role === 'takes'));
+  assert.equal(there().length, 0, 'nobody waits for what nobody carries');
+  st.bag.goods.eggs = t.needs.hand(a);
+  a.toAt = { x: farm.x, z: farm.z, yaw: 0 };
+  const [o] = there(),
+    said = w.takes(o.a, o),
+    before = t.needs.count(farm.id, 'eggs');
+  assert.match(said.replies[0][0], /^Hand over 3 eggs/);
+  said.replies[0][1]();
+  assert.equal(a.how, 'you');
+  assert.equal(a.did, 'helped');
+  assert.equal(st.bag.coin, 5 + a.pay);
+  assert.ok(!st.bag.goods.eggs);
+  assert.ok(t.needs.count(farm.id, 'eggs') > before);
+  assert.equal(there().length, 0);
+});

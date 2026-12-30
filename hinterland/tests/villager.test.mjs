@@ -51,7 +51,9 @@ test('ten days of talking to everybody, about everything that offers itself', ()
     [219359, single],
     [376044, owed],
     [7919, undefined],
+    ...Array.from({ length: 8 }, (_, i) => [1000 + 311 * i, undefined]), // not every life offers everything: more of them, until enough has been seen
   ]) {
+    if (Object.keys(done).length >= 6 && seed < 7919) break;
     // prettier-ignore
     const g = play(seed, like),
       { L } = g.village,

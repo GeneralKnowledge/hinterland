@@ -42,6 +42,7 @@ export class Tavern {
       log: [],
       rivals: [],
     };
+    this.s.rivals ??= []; // a game that is already running has none
   }
   get store() {
     return this.works.store.tavern;

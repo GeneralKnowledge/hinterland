@@ -5,7 +5,7 @@ import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { sample, water } from './map.js';
-import { shares, WEALD, VERDURE } from './lands.js';
+import { shares, WEALD, VERDURE } from './land.js';
 import { herons as season } from './treetops.js';
 
 const { sin, cos, hypot, floor, min } = Math,

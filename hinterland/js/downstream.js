@@ -1,5 +1,5 @@
 // The middle of a brook, from beside it. brook() only takes one step towards it, and gives the same object each time.
-import { brook } from 'weald/js/shire.js';
+import { brook } from './land.js';
 
 export function middle(x, z) {
   let b = brook(x, z);

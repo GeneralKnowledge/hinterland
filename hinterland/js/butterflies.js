@@ -2,7 +2,7 @@
 import { Butterflies } from 'base/butterflies.js';
 import { yearOf } from './grows.js';
 import { TOUCH } from 'base/stage.js';
-import { shares, ERG, ASHLAR } from './lands.js';
+import { shares, ERG, ASHLAR } from './land.js';
 import { sample, out, water } from './map.js';
 
 export const butterfliesOf = g =>
@@ -11,7 +11,8 @@ export const butterfliesOf = g =>
     {
       h: sample,
       year: () => yearOf(g.date()),
-      warm: () => Math.min(1, Math.max(0, g.sky.sun.y * 5 - 0.5)) * (1 - Math.min(1, 1.5 * (g.air?.rain ?? 0))),
+      warm: () =>
+        Math.min(1, Math.max(0, g.sky.sun.y * 5 - 0.5)) * (1 - Math.min(1, 1.5 * (g.air?.rain ?? 0))),
       place(x, z) {
         const w = shares(x, z);
         if (w[ERG] + w[ASHLAR] > 0.4) return null;

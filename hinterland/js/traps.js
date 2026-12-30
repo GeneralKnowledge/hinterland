@@ -13,10 +13,9 @@ import { Leaf } from 'base/leaf.js';
 import { WORKS } from 'base/works.js';
 import { bearing } from 'base/world.js';
 import { hash, smooth, lerp } from 'base/random.js';
-import { mere, fen, brook } from 'weald/js/shire.js';
+import { mere, fen, brook, LAKE } from './land.js';
 import { downstream, middle } from './downstream.js';
 import { KINDS, BASKET, feeds, named, count as heads } from './life/fish.js';
-import { LAKE } from './lands.js';
 import { skep } from 'base/beetools.js';
 import { sample, water, out } from './map.js';
 

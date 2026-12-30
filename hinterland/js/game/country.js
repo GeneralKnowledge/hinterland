@@ -4,10 +4,26 @@ import { TOUCH } from 'base/stage.js';
 import { Quality } from 'base/quality.js';
 import { swept } from 'base/things.js';
 import { StormRing } from 'base/stormring.js';
-import { builtNear } from 'desert/js/world.js';
-import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
-import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shire.js';
-import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from '../lands.js';
+import {
+  builtNear,
+  realmsNear,
+  realm,
+  realmAt,
+  REALM,
+  shiresNear,
+  shire,
+  shireAt,
+  SHIRE,
+  shares,
+  reach,
+  ERG,
+  ASHLAR,
+  VERDURE,
+  WEALD,
+  LAKE,
+  RING,
+  CITIES,
+} from '../land.js';
 import { sample, clock as dunes, counted, dunesOn } from '../map.js';
 import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';

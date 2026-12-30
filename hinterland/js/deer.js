@@ -1,8 +1,6 @@
 // Where the deer of the forest live, and how many the land feeds: a herd in some squares of 420 m, where there is grass and nobody lives near.
 import { hash } from 'base/random.js';
-import { glade } from 'weald/js/land.js';
-import { shiresNear, brook } from 'weald/js/shire.js';
-import { shares, WEALD } from './lands.js';
+import { glade, shiresNear, brook, shares, WEALD } from './land.js';
 import { loneNear } from './lone.js';
 import { DAM } from './beavers/pond.js';
 import { gathered } from './map.js'; // which also tells lone.js where the roads go

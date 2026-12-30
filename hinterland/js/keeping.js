@@ -14,7 +14,7 @@ import { Leaf } from 'base/leaf.js';
 import { pulls } from './wayfarers.js';
 import { Pens } from './pens.js';
 import { PRICE } from 'lives/animals.js';
-import { setting as valley } from 'valley/js/folk.js';
+import { valeSetting as valley } from './land.js';
 import { sample, water } from './map.js';
 
 const LANDS = [['sand', 'sands'], ['vale', 'vale'], ['wood', 'woods']], // prettier-ignore

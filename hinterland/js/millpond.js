@@ -3,7 +3,7 @@
 // with the brook where it comes in, and only the lower end has to be banked up. Everything here is measured along the brook: s metres up
 // from the dam, t metres to the side the house is on.
 import { hash, noise, smooth, lerp } from 'base/random.js';
-import { brook, mere } from 'weald/js/shire.js';
+import { brook, mere } from './land.js';
 
 const LONG = [24, 56], // how far up the pond may reach
   HIGH = [1.1, 1.95],

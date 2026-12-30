@@ -4,7 +4,7 @@
 //   g.ice.shown = { line: -400, gone: 0 }   so and not otherwise, for a film or a picture, until it is null again
 import { frosts, frozen, thick, iced } from 'base/frost.js';
 import { chill } from 'base/snow.js';
-import { mere, fen } from 'weald/js/shire.js';
+import { mere, fen } from './land.js';
 import { YEAR } from 'base/season.js';
 import { held, lodge, now as pond } from './beavers/pond.js';
 import { waters } from './waterfowl.js';

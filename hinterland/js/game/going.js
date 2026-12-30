@@ -2,7 +2,7 @@
 import { PACE } from 'base/gait.js';
 import { spare } from 'base/spare.js';
 import { sample, out, water, clock as dunes } from '../map.js';
-import { shares, ERG } from '../lands.js';
+import { shares, ERG } from '../land.js';
 import * as atlas from '../atlas.js';
 import { DAY } from '../peoples.js';
 import { START } from '../visit.js';

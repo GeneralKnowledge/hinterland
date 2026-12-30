@@ -9,7 +9,7 @@ import { Mason } from 'base/blocks.js';
 import { hash } from 'base/random.js';
 import { put, stick, rock, skull } from 'base/goods.js';
 import { BURNT, WOOD, DAUB } from 'base/homes.js';
-import { brook } from 'weald/js/shire.js';
+import { brook } from './land.js';
 import { sample, out, water, treads } from './map.js';
 import { way } from './offland.js';
 

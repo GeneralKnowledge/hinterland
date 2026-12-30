@@ -4,7 +4,7 @@ import { Fight } from 'base/fight.js';
 import { ARMS, AXE, SPEAR, MACE } from 'base/arms.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { disarm, strip } from '../wares.js';
-import { most, ERG, ASHLAR, VERDURE, WEALD } from '../lands.js';
+import { most, ERG, ASHLAR, VERDURE, WEALD } from '../land.js';
 
 const WAKE = {
   [ERG]: 'You wake in the sand.',

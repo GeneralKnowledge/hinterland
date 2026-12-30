@@ -7,7 +7,7 @@ import { hash } from 'base/random.js';
 import { stroll } from 'base/winding.js';
 import { bearing, YEAR } from 'base/world.js';
 import { Minds } from './minds.js';
-import { CITIES } from './lands.js';
+import { CITIES } from './land.js';
 
 const { hypot, floor, atan2, cos, sin, abs, min, max } = Math,
   TAG = 931,

@@ -7,10 +7,8 @@ import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
-import { glade } from 'weald/js/land.js';
-import { shiresNear, brook } from 'weald/js/shire.js';
+import { glade, shiresNear, brook, LAKE } from './land.js';
 import { voices } from './nerve.js';
-import { LAKE } from './lands.js';
 import { sample, water, deep } from './map.js';
 
 // Trees that owls and squirrels have a use for: none of the bushes and thorns of the dry lands and the heights.

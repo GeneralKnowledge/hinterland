@@ -11,7 +11,7 @@ import { vellum } from 'base/vellum.js';
 import { legends } from 'legends/open.js';
 import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
-import { ERG } from '../lands.js';
+import { ERG } from '../land.js';
 import { BOUTS } from '../arena.js';
 import { choices } from '../lines.js';
 import { Leaf } from 'base/leaf.js';

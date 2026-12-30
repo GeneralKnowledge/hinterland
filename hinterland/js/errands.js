@@ -9,7 +9,7 @@ import { hash } from 'base/random.js';
 import { bearing } from 'base/world.js';
 import { Leaf } from 'base/leaf.js';
 import { GEAR } from 'base/crowd.js';
-import { shares, WEALD, VERDURE } from './lands.js';
+import { shares, WEALD, VERDURE } from './land.js';
 import { Caravan } from './caravan.js';
 import { Hire } from './hire.js';
 import { Doers } from './doers.js';

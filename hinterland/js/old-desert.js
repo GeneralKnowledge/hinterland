@@ -3,7 +3,8 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason, DARK } from 'base/blocks.js';
 import { hash, smooth } from 'base/random.js';
-import { HOME, own, builtNear, placedType } from 'desert/js/world.js';
+import { ergHome as HOME, builtNear } from './land.js';
+import { own, placedType } from 'desert/js/world.js';
 import { build, watcher } from 'desert/js/places.js';
 import { Giants, doorOn } from 'desert/js/giant.js';
 import { Strider } from 'desert/js/strider.js';

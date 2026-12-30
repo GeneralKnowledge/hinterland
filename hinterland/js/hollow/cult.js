@@ -5,7 +5,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { Climber } from 'base/creatures.js';
 import { glowV, glowF } from 'base/glsl-folk.js';
 import { DYES } from 'base/homes.js';
-import { shiresNear } from 'weald/js/shire.js';
+import { shiresNear } from '../land.js';
 import { smooth } from 'base/random.js';
 import { Cave, floor, middle, SEATS, GATE, KNEEL, CHAMBER } from './cave.js';
 import { Chant } from './chant.js';

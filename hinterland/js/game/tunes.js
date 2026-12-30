@@ -4,7 +4,7 @@ import { Music } from 'base/music.js';
 import { SONGS } from '../../music/songs.js';
 import { road } from '../outskirts.js';
 import { cities as sites } from '../cities.js';
-import { CITIES, LAKE, ERG, ASHLAR } from '../lands.js';
+import { CITIES, LAKE, ERG, ASHLAR } from '../land.js';
 
 const LOOK = 1.5, // seconds
   NATURE = 0.7, // how loud nature is to begin with: Reuben found it too loud beside music (29 December 2026)

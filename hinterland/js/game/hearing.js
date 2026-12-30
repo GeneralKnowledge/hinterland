@@ -4,7 +4,7 @@ import { smooth, hash, lerp } from 'base/random.js';
 import { Nature } from 'base/nature.js';
 import { voices } from '../nerve.js';
 import { sample } from '../map.js';
-import { ERG, ASHLAR, VERDURE, WEALD, LAKE } from '../lands.js';
+import { ERG, ASHLAR, VERDURE, WEALD, LAKE } from '../land.js';
 
 export function hearing(g) {
   const {
@@ -108,11 +108,26 @@ export function hearing(g) {
       spots,
       leaves: wood * Math.min(1, 0.3 + 0.7 * look.shade),
       insects: out
-        ? (1 - day) * dry * (1 - g.sea.near(st.x, st.z)) * down * (green + 0.35 * share[ASHLAR]) * (1 - ring.dark) * year.insects
+        ? (1 - day) *
+          dry *
+          (1 - g.sea.near(st.x, st.z)) *
+          down *
+          (green + 0.35 * share[ASHLAR]) *
+          (1 - ring.dark) *
+          year.insects
         : 0,
       calls: {
         song: wood * day * dry * (0.45 + 0.55 * low) * year.song,
-        cricket: out ? 0.7 * day * (1 - low) * dry * (1 - g.sea.near(st.x, st.z)) * down * (green + 0.5 * share[ASHLAR]) * year.insects : 0,
+        cricket: out
+          ? 0.7 *
+            day *
+            (1 - low) *
+            dry *
+            (1 - g.sea.near(st.x, st.z)) *
+            down *
+            (green + 0.5 * share[ASHLAR]) *
+            year.insects
+          : 0,
         owl: here(woods) ? wood * share[WEALD] * (1 - day) * dry * year.owl : 0,
         wolf: here(woods) && woods.beasts.pack ? wood * (1 - day) : 0,
         frog: shore ? wood * (1 - smooth(-0.02, 0.12, sun)) * year.croak : 0,
@@ -162,7 +177,13 @@ export function hearing(g) {
       still = 1 - 0.85 * ring.calm,
       wet = air.rain * (1 + 0.8 * air.wild),
       high = smooth(30, 400, g.lift());
-    sound.outdoors({ river, fall, leaves, rain: real || inside() ? 0 : wet, ...g.sea.heard(deep ? 0 : inside() ? 0.25 : 1) });
+    sound.outdoors({
+      river,
+      fall,
+      leaves,
+      rain: real || inside() ? 0 : wet,
+      ...g.sea.heard(deep ? 0 : inside() ? 0.25 : 1),
+    });
     Object.assign(scene.ear, { x: g.eye.x, y: g.eye.y, z: g.eye.z, yaw: g.eye.yaw });
     nature.update(dt, {
       ...scene,

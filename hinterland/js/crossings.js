@@ -4,8 +4,7 @@
 import { noise, smooth, lerp, hash } from 'base/random.js';
 import { worth } from 'base/worth.js';
 import { lay, from, along, WAYS, BARNS } from 'base/innplan.js';
-import { meresNear, brook } from 'weald/js/shire.js';
-import { LAKE, shares, ERG, ASHLAR } from './lands.js';
+import { meresNear, brook, LAKE, shares, ERG, ASHLAR } from './land.js';
 import { loneNear } from './lone.js';
 
 const LONELY = 280, // so far from any village or farm

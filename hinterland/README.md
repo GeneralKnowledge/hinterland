@@ -152,6 +152,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What | Kept by | Everybody else |
 | --- | --- | --- |
 | The traveller: place, hour, what they carry, what is thought of them (`g.st`) | `state.js` says what there is and brings older saves up to it | may change it, but adds no field of their own |
+| What lies where: which kind of land, brooks, ponds, bogs, places, ways, the famous spots | `js/land.js`, for now out of the four old lands; heights are `js/map.js`, the sea `js/coast.js` | asks there, never one of the four lands (`tests/land.test.mjs`), so that the grown island can answer instead |
 | Which lands are awake, their people as one crowd, which day the dunes lie as (`landT`), each land's share here | `country.js`, asking every land the same through `js/part.js` | reads `g.share`, `g.landT`, `g.crowd` |
 | The ground underfoot, what is in the way, the figure | `walking.js` | |
 | Which weapon is in the hand, what is worn, buying and selling | `having.js`; what there is and what it costs, `js/wares.js`; what each weapon does, `base/arms.js` | gives a weapon with `arm(st, i)`, clothes with `dress(st, what, id)` |

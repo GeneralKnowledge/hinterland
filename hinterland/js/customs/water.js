@@ -1,7 +1,7 @@
 // Water for the houses of a village: somebody from each goes to the well when the morning's pot is empty and again before the evening's, a child if there is
 // one who can carry it. Neighbours go about the same time, so that there is somebody to talk to while the other one draws.
 import { wellOf } from 'base/wells.js';
-import { ASHLAR, shares } from '../lands.js';
+import { ASHLAR, shares } from '../land.js';
 import { hash } from 'base/random.js';
 
 const { hypot } = Math,

@@ -20,9 +20,22 @@ import { Things } from 'base/things.js';
 import { KINDS, PADS, DOOR, SPAN } from 'base/goods.js';
 import { hash, noise } from 'base/random.js';
 import { high } from 'base/foliage.js';
-import { brook, copse, copsesNear, fen, fensNear, mere, tide } from 'weald/js/shire.js';
+import {
+  brook,
+  copse,
+  copsesNear,
+  fen,
+  fensNear,
+  mere,
+  tide,
+  shares,
+  ERG,
+  ASHLAR,
+  WEALD,
+  VERDURE,
+  LAKE,
+} from './land.js';
 import { belt, HILLS } from 'valley/js/grows.js';
-import { shares, ERG, ASHLAR, WEALD, VERDURE, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
 import { pool } from './oasis.js';

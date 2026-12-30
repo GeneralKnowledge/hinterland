@@ -4,10 +4,9 @@ import { BOUTS } from '../arena.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { loneNear, churchyards } from '../lone.js';
-import { shire } from 'weald/js/shire.js';
+import { shire, LAKE } from '../land.js';
 import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
-import { LAKE } from '../lands.js';
 import { fallen } from 'base/snow.js';
 import { pomp } from 'base/pomp.js';
 

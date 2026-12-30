@@ -6,11 +6,18 @@ import { Run } from 'base/run.js';
 import { hash, smooth, noise } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/season.js';
-import { meresNear } from 'weald/js/shire.js';
-import { FALLS, river, half, level as stands } from 'valley/js/land.js';
+import {
+  meresNear,
+  FALLS,
+  valeRiver as river,
+  valeHalf as half,
+  valeLevel as stands,
+  shares,
+  LAKE,
+  VERDURE,
+} from './land.js';
 import { shoals as lakes, stocked } from './life/fish.js';
 import { middle, downstream } from './downstream.js';
-import { shares, LAKE, VERDURE } from './lands.js';
 import { sample, water } from './map.js';
 import { schools } from './beavers/pond.js';
 

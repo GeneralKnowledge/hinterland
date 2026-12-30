@@ -18,16 +18,38 @@ import { Rooms } from 'base/rooms.js';
 import { build } from 'base/ruins.js';
 import { hash, smooth } from 'base/random.js';
 import * as sand from 'ashlar/js/land.js';
-import { mine as realmAt, realm, realmsNear, SIZE as REALM } from 'ashlar/js/realm.js';
+import {
+  realmAt,
+  realm,
+  realmsNear,
+  REALM,
+  valeRuins as sites,
+  valeRiver as river,
+  valeHalf as half,
+  valeMiddle as middle,
+  valeLevel as level,
+  valeSide as SIDE,
+  valeEnd as END,
+  valeBrook as stream,
+  valeSetting as setting,
+  valeVillages as villages,
+  hollowOutside as outside,
+  hollowMouth as mouth,
+  hollowHead as head,
+  shiresNear,
+  brook,
+  fen,
+  mere,
+  SHIRE,
+  LAKE,
+  cityAt,
+} from './land.js';
 import { Towns, town } from 'ashlar/js/towns.js';
 import { Things as Relics } from 'ashlar/js/things.js';
-import { sites, river, half, middle, level, SIDE, END, brook as stream } from 'valley/js/land.js';
-import { setting, homes as villages } from 'valley/js/folk.js';
 import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
-import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
-import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
+import { hollow } from 'valley/js/hollow.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
@@ -37,7 +59,6 @@ import { Village, keeps } from './village.js';
 import { Wilds } from './wilds.js';
 import { Caves } from './caves/caves.js';
 import { rough } from './caves/dwellers.js';
-import { LAKE, cityAt } from './lands.js';
 
 // Whether a place lies over a marsh or a lake of the forest's.
 const pooled = (x, z) => {

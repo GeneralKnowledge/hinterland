@@ -15,7 +15,7 @@ import { Throng, GEAR, WEAR } from 'base/crowd.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { blood, stature } from 'base/stature.js';
-import { CITIES } from './lands.js';
+import { CITIES } from './land.js';
 import { Minds } from './minds.js';
 import { cities, within } from './cities.js';
 import { SWORD, SPEAR } from 'base/arms.js';

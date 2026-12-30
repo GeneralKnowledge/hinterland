@@ -3,7 +3,7 @@
 import { Mason } from 'base/blocks.js';
 import { egg, skin, all } from 'base/forms.js';
 import { hash, noise3 } from 'base/random.js';
-import { homes } from 'valley/js/folk.js';
+import { valeVillages as homes } from '../land.js';
 import { ask } from '../lone.js';
 import { sample, water } from '../map.js';
 import { caves } from './where.js';

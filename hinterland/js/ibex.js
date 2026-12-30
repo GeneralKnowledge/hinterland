@@ -5,7 +5,7 @@ import { cry } from 'base/calls.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/season.js';
 import { sample, water, out } from './map.js';
-import { shares, VERDURE } from './lands.js';
+import { shares, VERDURE } from './land.js';
 
 const { hypot, floor, sin, cos, atan2 } = Math,
   SIDE = 620,

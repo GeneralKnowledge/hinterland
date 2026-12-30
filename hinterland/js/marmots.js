@@ -3,7 +3,7 @@
 import { Marmots } from 'base/marmots.js';
 import { cry } from 'base/calls.js';
 import { YEAR } from 'base/season.js';
-import { shares, VERDURE } from './lands.js';
+import { shares, VERDURE } from './land.js';
 import { sample } from './map.js';
 
 const { hypot, sin, atan2 } = Math;

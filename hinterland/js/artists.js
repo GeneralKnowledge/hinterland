@@ -12,7 +12,7 @@ import { drawing } from 'base/sitters.js';
 import { scribble } from 'base/scribble.js';
 import { gifted, ONWALL } from './gallery.js';
 import { OLD, near, robed, painted, woven } from './ancestors.js';
-import { ERG, WEALD, shares } from './lands.js';
+import { ERG, WEALD, shares } from './land.js';
 import { spansNear } from './bridges.js';
 import { loneNear } from './lone.js';
 

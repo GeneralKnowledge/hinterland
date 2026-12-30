@@ -10,7 +10,7 @@ import { grow, build } from 'base/fold.js';
 import { villageWell } from 'base/wells.js';
 import { sheaves, stacks } from 'base/fieldwork.js';
 import { hash } from 'base/random.js';
-import { ASHLAR, shares } from './lands.js';
+import { ASHLAR, shares } from './land.js';
 import { sample, water } from './map.js';
 import { told } from './told.js';
 

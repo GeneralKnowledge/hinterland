@@ -15,7 +15,7 @@ import { YEAR } from 'base/world.js';
 import { loneNear } from './lone.js';
 import { herdAt, SQUARE } from './deer.js';
 import { kill } from './finds.js';
-import { shares, VERDURE, WEALD } from './lands.js';
+import { shares, VERDURE, WEALD } from './land.js';
 import { sample, water } from './map.js';
 import { rooks } from './treetops.js';
 

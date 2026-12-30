@@ -6,7 +6,7 @@ import { GEAR } from 'base/crowd.js';
 import { seatOn } from 'base/seat.js';
 import { Leaf } from 'base/leaf.js';
 import { dress } from '../wares.js';
-import { CITIES } from '../lands.js';
+import { CITIES } from '../land.js';
 import { cities } from '../cities.js';
 import { THRONE, court } from '../greats.js';
 import { D, wind } from '../asking.js';

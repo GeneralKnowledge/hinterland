@@ -1,6 +1,6 @@
 // How a band that has somewhere to be goes there: by the road where that is quicker, and from the road on through the wood, round what is in the way.
 // base/trade.js asks for it (set.lead) when somebody is near enough to see them; far from everybody it goes by the straight distance, which costs nothing.
-import { CITIES } from './lands.js';
+import { CITIES } from './land.js';
 import { over } from './map.js';
 import { cities } from './cities.js';
 

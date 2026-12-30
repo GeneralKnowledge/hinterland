@@ -4,8 +4,7 @@
 // Only where; what is drawn is watering.js and grows.js, and what the animals make of it is base/drinkers.js.
 import { hash } from 'base/random.js';
 import { where, fits } from 'base/where.js';
-import { waysNear } from 'ashlar/js/land.js';
-import { realm, SIZE } from 'ashlar/js/realm.js';
+import { sandWays as waysNear, realm, REALM as SIZE } from './land.js';
 import { off, reach } from './oasis.js';
 import { sites } from './steading.js';
 import { sample } from './map.js';

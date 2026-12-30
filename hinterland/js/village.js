@@ -10,7 +10,7 @@ import { now, upgrade } from 'record/form.js';
 import { terse, wordy } from 'record/keep.js';
 import { Lives, YEAR } from 'lives/days.js';
 import { Names } from 'legends/names.js';
-import { shire } from 'weald/js/shire.js';
+import { shire } from './land.js';
 import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
@@ -290,7 +290,10 @@ export class Village {
       const q = world.s.places[place];
       world.tended(
         place,
-        homes.flatMap(h => b.members(h)).filter(p => p !== rest.you).map(p => this.#body(p, house)), // whoever is played walks about by themselves
+        homes
+          .flatMap(h => b.members(h))
+          .filter(p => p !== rest.you)
+          .map(p => this.#body(p, house)), // whoever is played walks about by themselves
       );
       q.graves = 0; // their dead have names, and lie in the churchyard: churchyard.js
       q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
@@ -580,7 +583,13 @@ export class Village {
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
     this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
     // What the traveller has been told elsewhere and this one does not know: said to the right person, it has consequences.
-    const tell = (L.played ? L.known(you).filter(k => b.day - k.day < 40).map(k => k.of) : this.heard)
+    const tell = (
+      L.played
+        ? L.known(you)
+            .filter(k => b.day - k.day < 40)
+            .map(k => k.of)
+        : this.heard
+    )
       .filter(e => !b.knows(p, e))
       .map(e => ({ e, v: L.hurt(p, b.get(e)) }))
       .filter(x => x.v > 0.3)

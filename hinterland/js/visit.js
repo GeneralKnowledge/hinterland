@@ -1,15 +1,35 @@
 // Places to go to, the views that are timed and looked at, and what the test that plays by itself goes through. Most of the places are
 // each land's own; what is added here is what lies between them.
-import { HOME, builtNear } from 'desert/js/world.js';
+import {
+  ergHome as HOME,
+  builtNear,
+  realm,
+  REALM,
+  shire,
+  brook,
+  copsesNear,
+  fen,
+  fensNear,
+  SHIRE,
+  valeRuins as sites,
+  valeRiver as river,
+  valeMiddle as middle,
+  valeSide as SIDE,
+  valeSetting as setting,
+  valeVillages as villages,
+  hollowMouth as mouth,
+  hollowHead as head,
+  LAKE,
+  RING,
+  AT,
+  shares,
+  ERG,
+  ASHLAR,
+  WEALD,
+} from './land.js';
 import { stops as ergStops } from 'desert/js/visit.js';
 import { stops as realmStops } from 'ashlar/js/visit.js';
 import { stops as shireStops } from 'weald/js/visit.js';
-import { realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { shire, brook, copsesNear, fen, fensNear, SIZE as SHIRE } from 'weald/js/shire.js';
-import { sites, river, middle, SIDE } from 'valley/js/land.js';
-import { setting, homes as villages } from 'valley/js/folk.js';
-import { mouth, head } from 'valley/js/hollow.js';
-import { LAKE, RING, AT, shares, ERG, ASHLAR, WEALD } from './lands.js';
 import { HAVEN } from './coast.js';
 import { FORK, sample, out } from './map.js';
 import { caves, mouthsNear } from './caves/where.js';

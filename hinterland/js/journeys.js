@@ -9,8 +9,7 @@ import { cry } from 'base/calls.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/season.js';
 import { TOUCH } from 'base/stage.js';
-import { meresNear, shiresNear } from 'weald/js/shire.js';
-import { shares, LAKE, VERDURE, WEALD } from './lands.js';
+import { meresNear, shiresNear, shares, LAKE, VERDURE, WEALD } from './land.js';
 import { sample, water } from './map.js';
 
 const { sin, cos, atan2, hypot, floor, round, max, min, abs, PI } = Math,

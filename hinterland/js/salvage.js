@@ -11,10 +11,7 @@ import { WOOD } from 'base/homes.js';
 import { keptAs } from 'base/leftovers.js';
 import { GEAR } from 'base/crowd.js';
 import { hash } from 'base/random.js';
-import { realmsNear } from 'ashlar/js/realm.js';
-import { shiresNear } from 'weald/js/shire.js';
-import { lived } from 'valley/js/land.js';
-import { shares, ERG, ASHLAR, CITIES } from './lands.js';
+import { realmsNear, shiresNear, valeLived as lived, shares, ERG, ASHLAR, CITIES } from './land.js';
 import { loneNear } from './lone.js';
 import { sites } from './steading.js';
 import { waysNear } from './outskirts.js';
@@ -51,7 +48,7 @@ export function dwelling(x, z) {
   for (const c of CITIES) see(c.x, c.z, cities[c.id].most);
   best.d = Math.max(0, best.d);
   return best;
-}; // prettier-ignore
+} // prettier-ignore
 // How much goes by there, 0..1, as outskirts.js reckons it.
 export function traffic(x, z) {
   let use = 0;
@@ -145,7 +142,9 @@ export class Salvage {
       this.known.set(id, v);
       const p = (world.s.people[id] ??= {
         id,
-        name: (v.who && trade.residents.person(v.who)?.name) || any(roads.set.names[0], k, 1) + any(roads.set.names[1], k, 2),
+        name:
+          (v.who && trade.residents.person(v.who)?.name) ||
+          any(roads.set.names[0], k, 1) + any(roads.set.names[1], k, 2),
         folk: trade.s.nodes[trade.nearNode(v).id].side,
         job: 'farmer',
         home: null,

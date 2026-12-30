@@ -16,13 +16,22 @@ import { burner, mill, sails, HUB, watermill, waterwheel, WHEEL } from 'base/old
 import { TOUCH } from 'base/stage.js';
 import { turn } from 'base/fieldwork.js';
 import { hash, smooth, lerp } from 'base/random.js';
-import { setting } from 'valley/js/folk.js';
-import { road as sandRoad, waysNear as sandWays } from 'ashlar/js/land.js';
-import { realmsNear } from 'ashlar/js/realm.js';
-import { road as woodRoad, waysNear as woodWays } from 'weald/js/land.js';
-import { shiresNear } from 'weald/js/shire.js';
-import { lived } from 'valley/js/land.js';
-import { shares, ERG, ASHLAR, VERDURE, WEALD, RING } from './lands.js';
+import {
+  valeSetting as setting,
+  sandRoad,
+  sandWays,
+  realmsNear,
+  woodRoad,
+  woodWays,
+  shiresNear,
+  valeLived as lived,
+  shares,
+  ERG,
+  ASHLAR,
+  VERDURE,
+  WEALD,
+  RING,
+} from './land.js';
 import { sample, out, water, linkRoad, linkWays, gathered } from './map.js';
 import { Water } from 'base/water.js';
 import { loneNear, hallowed } from './lone.js';

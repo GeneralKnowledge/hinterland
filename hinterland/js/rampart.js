@@ -10,7 +10,7 @@ import { haystack } from 'base/oldways.js';
 import { overgrow } from 'base/climbers.js';
 import { hash, lerp } from 'base/random.js';
 import { beside } from 'base/townplan.js';
-import { CITIES } from './lands.js';
+import { CITIES } from './land.js';
 import { front, bare } from 'base/ages.js';
 import { MASONRY, SHAPES, wider, skirt, lid, bulk, crest, cap } from 'base/towers.js';
 import { wall } from 'base/skyline.js';

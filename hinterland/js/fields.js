@@ -10,7 +10,7 @@ import { broad, field, grave, mound, relic, strewn } from 'base/graves.js';
 import { overgrow } from 'base/climbers.js';
 import { put } from 'base/goods.js';
 import { YEAR } from 'base/world.js';
-import { CITIES, shares, ERG, ASHLAR } from './lands.js';
+import { CITIES, shares, ERG, ASHLAR } from './land.js';
 import { clearings, hallowed, loneNear } from './lone.js';
 import { out, sample, water } from './map.js';
 import { road, settled } from './outskirts.js';

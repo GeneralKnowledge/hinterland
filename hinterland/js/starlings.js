@@ -6,7 +6,7 @@ import { Birds } from 'base/birds.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/season.js';
 import { TOUCH } from 'base/stage.js';
-import { shares, VERDURE, WEALD } from './lands.js';
+import { shares, VERDURE, WEALD } from './land.js';
 import { sample, water } from './map.js';
 import { hour } from './crows.js';
 
@@ -31,7 +31,15 @@ export class Starlings {
     this.birds.t = 0;
     const home = { x: 0, z: 1e6, r: 40 };
     this.flock = this.birds.flock({ n: MANY, each: EACH, loose: 6, look: 'starling', ways: 'starling', size: 0.5, home, high: 44, shy: 14, sits: false, speed: 13, spread: 1.6 }); // prettier-ignore
-    this.hawk = this.birds.flock({ n: 1, look: 'dark', size: 0.8, home: { ...home }, high: 66, sits: false, speed: 13 });
+    this.hawk = this.birds.flock({
+      n: 1,
+      look: 'dark',
+      size: 0.8,
+      home: { ...home },
+      high: 66,
+      sits: false,
+      speed: 13,
+    });
     this.flock.spots = n => this.#beds(n);
   }
   // Where they sleep: down among the reeds, or in the tops of a few trees.

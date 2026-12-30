@@ -3,7 +3,7 @@ import { smooth } from 'base/random.js';
 import { eclipses } from 'base/moon.js';
 import { spare } from 'base/spare.js';
 import { clock as dunes } from '../map.js';
-import { VERDURE, ERG, LAKE } from '../lands.js';
+import { VERDURE, ERG, LAKE } from '../land.js';
 import { level, DAY } from '../peoples.js';
 
 export function frame(g) {

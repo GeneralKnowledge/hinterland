@@ -11,8 +11,7 @@ import { plant as wood, elders, growing as floor, underfoot, KINDS as WOOD } fro
 import { near } from './steading.js';
 import { DAM, drowned } from './beavers/pond.js';
 import { yards } from './homesteads/yard.js';
-import { shares, ASHLAR, VERDURE, WEALD } from './lands.js';
-import { copse } from 'weald/js/shire.js';
+import { shares, ASHLAR, VERDURE, WEALD, copse } from './land.js';
 import { sample, out, gathered } from './map.js';
 import { tidy } from './steading.js';
 import { oasesNear } from './oasis.js';

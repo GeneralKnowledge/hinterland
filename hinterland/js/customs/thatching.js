@@ -7,7 +7,7 @@ import { put } from 'base/goods.js';
 import { site, worksite } from 'base/thatching.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/season.js';
-import { ASHLAR, shares } from '../lands.js';
+import { ASHLAR, shares } from '../land.js';
 
 const SAYS = {
   up: ['It has to be steep. Water is lazy, and you must never give it time to think.', 'Mind your head. I drop things.', 'Whoever did this last time should be ashamed. It was me.', 'There was a nest in it, and a shoe.'], // prettier-ignore

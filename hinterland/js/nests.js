@@ -4,7 +4,7 @@ import { cry } from 'base/calls.js';
 import { Mason } from 'base/blocks.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/season.js';
-import { shares, WEALD, VERDURE } from './lands.js';
+import { shares, WEALD, VERDURE } from './land.js';
 import { sample, water } from './map.js';
 
 const { hypot, sin, atan2, floor } = Math,

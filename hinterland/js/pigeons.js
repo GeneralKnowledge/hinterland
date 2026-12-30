@@ -7,7 +7,7 @@ import { cry } from 'base/calls.js';
 import { KEEPER } from 'base/pigeons.js';
 import { pens } from 'base/pigeontools.js';
 import { hash } from 'base/random.js';
-import { CITIES } from './lands.js';
+import { CITIES } from './land.js';
 import { sample, water } from './map.js';
 import { spoken } from './letters.js';
 

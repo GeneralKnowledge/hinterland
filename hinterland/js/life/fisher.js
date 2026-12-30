@@ -2,7 +2,7 @@
 // Nothing here is made up beside the world: whoever the boat is owed to is the one who really drives that town's cart (base/trade.js), and if they
 // are killed on the road the debt goes to their kin. Fish that is sold goes into the town's store; fish that is sent to the city goes on the real cart.
 import { hash } from 'base/random.js';
-import { shares, WEALD } from '../lands.js';
+import { shares, WEALD } from '../land.js';
 import { loneNear } from '../lone.js';
 import { D, wind } from '../asking.js';
 import { dress } from '../wares.js';

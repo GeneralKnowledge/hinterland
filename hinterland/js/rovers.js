@@ -12,10 +12,9 @@ import { YEAR } from 'base/season.js';
 import { sample, water, linkRoad, deep } from './map.js';
 import { shore } from 'base/shore.js';
 import { herdAt, SQUARE } from './deer.js';
-import { road as woodRoad } from 'weald/js/land.js';
+import { woodRoad, shares, WEALD, VERDURE } from './land.js';
 import { ask } from './lone.js';
 import { near as farmsNear } from './steading.js';
-import { shares, WEALD, VERDURE } from './lands.js';
 
 const { hypot, floor, sin, cos, sqrt } = Math,
   road = (x, z) => Math.min(woodRoad(x, z), linkRoad(x, z)),

@@ -5,11 +5,10 @@ import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
 import { YEAR } from 'base/season.js';
 import { TOUCH } from 'base/stage.js';
-import { meresNear } from 'weald/js/shire.js';
+import { meresNear, LAKE } from './land.js';
 import { place } from './millpond.js';
 import { pools } from './beavers/pond.js';
 import { sample, water } from './map.js';
-import { LAKE } from './lands.js';
 
 const { hypot, floor, round, sin, cos, atan2 } = Math,
   HEARD = { quack: 34, hiss: 12 },

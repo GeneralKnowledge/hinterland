@@ -15,7 +15,7 @@ import { GEAR } from 'base/crowd.js';
 import { nerve } from './nerve.js';
 import { FORDS } from './roads.js';
 import { bank, spansNear } from './bridges.js';
-import { shares, CITIES, VERDURE } from './lands.js';
+import { shares, CITIES, VERDURE } from './land.js';
 import { cities } from './cities.js';
 
 const MASH = 0.6,

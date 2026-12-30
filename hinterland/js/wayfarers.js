@@ -14,7 +14,7 @@ import { bearing, YEAR } from 'base/world.js';
 import { drought, dry, crop, wet } from 'base/climate.js';
 import { about, hash } from 'base/random.js';
 import { net } from './roads.js';
-import { shares, WEALD } from './lands.js';
+import { shares, WEALD } from './land.js';
 import { told } from './told.js';
 import { Wrecks } from './wrecks.js';
 import { Hurts } from './borne.js';

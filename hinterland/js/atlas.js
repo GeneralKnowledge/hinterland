@@ -3,12 +3,31 @@
 import { far } from 'base/lanes.js';
 import { DYES } from 'base/homes.js';
 import { smooth } from 'base/random.js';
-import { builtNear } from 'desert/js/world.js';
-import { mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
-import { sites, river, FALLS, SIDE, END } from 'valley/js/land.js';
-import { setting, homes as villages } from 'valley/js/folk.js';
-import { CITIES, LAKE, RING, shares, most, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
+import {
+  builtNear,
+  realmAt,
+  realm,
+  REALM,
+  shireAt,
+  shire,
+  SHIRE,
+  valeRuins as sites,
+  valeRiver as river,
+  FALLS,
+  valeSide as SIDE,
+  valeEnd as END,
+  valeSetting as setting,
+  valeVillages as villages,
+  CITIES,
+  LAKE,
+  RING,
+  shares,
+  most,
+  ERG,
+  ASHLAR,
+  VERDURE,
+  WEALD,
+} from './land.js';
 import { sample, out, water, home, across } from './map.js';
 import { EDGE, HAVEN, LAST, reaches } from './coast.js';
 

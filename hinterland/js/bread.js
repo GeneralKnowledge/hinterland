@@ -5,7 +5,7 @@
 // All of them are right. The bread is real bread, out of one store and into the other. If none gets through, the gate is opened, player or no player;
 // and somebody from the hungry town may well have set out by themselves (jobs.js), and may well come back with a sack.
 import { bearing } from 'base/world.js';
-import { shares, WEALD, VERDURE } from './lands.js';
+import { shares, WEALD, VERDURE } from './land.js';
 import { D, any, wind, seat } from './asking.js';
 import { Story } from './story.js';
 

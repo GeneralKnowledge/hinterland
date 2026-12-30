@@ -1,7 +1,7 @@
 // The paths nobody laid (base/treads.js): the traveller's own, wherever they go often enough, and those of the people who live off the land, from
 // their door to the water and into the wood (offland.js), and of every homestead: to the well, the field, the oven (homesteads/work.js). Where nobody walks any more they grow over: after somebody has died, or moved away.
 // The traveller's are kept with the game. Everybody else's are said again whenever their house is near.
-import { fensNear } from 'weald/js/shire.js';
+import { fensNear } from './land.js';
 import { treads, today } from './map.js';
 import { trodden } from './offland.js';
 import { trodden as farmed } from './homesteads/work.js';

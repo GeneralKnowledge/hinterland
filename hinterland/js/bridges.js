@@ -2,8 +2,7 @@
 // use the way and on what lies near: a trunk or two, planks on two beams, or slabs of stone on piers. No two are alike (base/spans.js).
 // Where a trade road still has none (FORDS in roads.js) carts are carried through, until the traveller has built one (craft.js).
 import { hash } from 'base/random.js';
-import { setting as vale } from 'valley/js/folk.js';
-import { fen, bogOf, shiresNear } from 'weald/js/shire.js';
+import { valeSetting as vale, fen, bogOf, shiresNear } from './land.js';
 import { sample, water } from './map.js';
 import { FORDS } from './roads.js';
 

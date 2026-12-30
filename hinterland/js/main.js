@@ -2,7 +2,17 @@
 // four games' own (desert/, ashlar/, valley/, weald/). This file only puts the game together: each part in game/ is a function that is given
 // `g`, the one object they all share, and adds to it what the others may use. README.md says which part keeps what.
 // First of all: it tells the four games where each of them lies, before any of them is loaded.
-import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, CITIES } from './lands.js';
+import {
+  shares,
+  reach,
+  ERG,
+  ASHLAR,
+  VERDURE,
+  WEALD,
+  CITIES,
+  builtNear,
+  sandWays as waysNear,
+} from './land.js';
 import { Vector2 } from 'base/vendor/three.module.min.js';
 import { Stage } from 'base/stage.js';
 import { Walker } from 'base/walker.js';
@@ -23,8 +33,6 @@ import { Moves } from 'base/moves.js';
 import { bearing } from 'base/world.js';
 import { Standing } from 'base/standing.js';
 import { Ledger } from 'base/ledger.js';
-import { builtNear } from 'desert/js/world.js';
-import { waysNear } from 'ashlar/js/land.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { cities } from './cities.js';
 import { Paving } from './paving.js';

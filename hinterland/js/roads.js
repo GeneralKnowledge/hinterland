@@ -1,14 +1,28 @@
 // The setting for trade (base/trade.js): which villages, farms and cities there are round the two great cities, and the roads that join them,
 // made into one net out of the roads each land has for itself.
-import { CITIES, LAKE, RING, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
+import {
+  CITIES,
+  LAKE,
+  RING,
+  shares,
+  ERG,
+  ASHLAR,
+  WEALD,
+  realm,
+  realmsNear,
+  shire,
+  shiresNear,
+  meresNear,
+  fensNear,
+  brook,
+  woodWays,
+  sandWays,
+  valeRuins as ruins,
+  glade,
+  valeSetting as vale,
+  valeVillages as villages,
+} from './land.js';
 import { hash } from 'base/random.js';
-import { realm, realmsNear } from 'ashlar/js/realm.js';
-import { shire, shiresNear, meresNear, fensNear, brook } from 'weald/js/shire.js';
-import { waysNear as woodWays } from 'weald/js/land.js';
-import { waysNear as sandWays } from 'ashlar/js/land.js';
-import { sites as ruins } from 'valley/js/land.js';
-import { glade } from 'weald/js/land.js';
-import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
 import { settle, sites, dens } from './steading.js';
 import { loneNear } from './lone.js';

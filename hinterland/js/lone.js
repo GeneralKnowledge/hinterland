@@ -5,9 +5,8 @@
 import { far } from 'base/lanes.js';
 import { hash, noise, smooth, lerp } from 'base/random.js';
 import { WIND } from 'base/dunes.js';
-import { shire, mereOf, mere, fen, mine, brook, SIZE } from 'weald/js/shire.js';
+import { shire, mereOf, mere, fen, shireAt as mine, brook, SHIRE as SIZE, LAKE } from './land.js';
 import { YARD, CHURCH } from 'base/graves.js';
-import { LAKE } from './lands.js';
 import { millpond, basin, held } from './millpond.js';
 
 export const ask = { ground: null, water: null, road: null, ways: null, wood: null, apart: null }; // map.js fills this in

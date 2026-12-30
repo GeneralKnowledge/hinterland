@@ -10,15 +10,13 @@ import { shore } from 'base/shore.js';
 import { waters } from '../waterfowl.js';
 import { tonight } from '../starlings.js';
 import { YEAR } from 'base/season.js';
-import { glade } from 'weald/js/land.js';
-import { LAKE } from '../lands.js';
+import { glade, LAKE, copse, copsesNear, meresNear } from '../land.js';
 import { beds } from '../underwater.js';
 import { passing } from '../journeys.js';
 import { sealed } from '../seals.js';
 import { turn } from '../coast.js';
 import { pupAge } from 'base/seals.js';
 import { own } from 'base/herds.js';
-import { copse, copsesNear, meresNear } from 'weald/js/shire.js';
 import { DAM, now, on } from '../beavers/pond.js';
 import { Flow, round, open } from './flow.js';
 

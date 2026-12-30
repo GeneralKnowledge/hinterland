@@ -10,7 +10,7 @@ import { tannery } from 'base/tannery.js';
 import { midden, coop } from 'base/barns.js';
 import { fence } from 'base/handmade.js';
 import { tufts } from 'base/leftovers.js';
-import { CITIES } from './lands.js';
+import { CITIES } from './land.js';
 import { cities } from './cities.js';
 import { linesOf } from './wall.js';
 import { crowds } from 'base/gathered.js';

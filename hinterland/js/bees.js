@@ -9,7 +9,7 @@ import { TOUCH } from 'base/stage.js';
 import { some } from 'base/needs.js';
 import { YEAR } from 'base/world.js';
 import { Beecare } from './beekeeping.js';
-import { shares, ERG, ASHLAR } from './lands.js';
+import { shares, ERG, ASHLAR } from './land.js';
 import { sample, water } from './map.js';
 
 const ASHCOTE = 'wood:-1,1:3', // the village that sells to Birchholt always has some
@@ -38,7 +38,9 @@ export class Hives extends Bees {
             ? { x: n.x - Math.sin(n.yaw) * 0.3, y: n.y + 0.46, z: n.z - Math.cos(n.yaw) * 0.3 }
             : { x: n.x - Math.sin(n.yaw) * 0.08, y: n.y, z: n.z - Math.cos(n.yaw) * 0.08 },
         flower: (x, z) =>
-          shares(x, z)[ERG] + shares(x, z)[ASHLAR] < 0.4 && water(x, z) < sample(x, z) && !g.solidAt(x, sample(x, z) + 0.4, z), // solid() says no to everything near a village
+          shares(x, z)[ERG] + shares(x, z)[ASHLAR] < 0.4 &&
+          water(x, z) < sample(x, z) &&
+          !g.solidAt(x, sample(x, z) + 0.4, z), // solid() says no to everything near a village
         smoke: (x, z) => this.fires.some(f => Math.hypot(f.x - x, f.z - z) < 5) || this.care.quiet(x, z),
         safe: () => g.st.out || g.look.inside > 0.5 || water(g.st.x, g.st.z) > sample(g.st.x, g.st.z) + 0.7,
       },
@@ -100,8 +102,7 @@ export class Hives extends Bees {
       { yard } = this.g;
     for (const { key, h } of yard.places()) {
       if (Math.hypot(h.x - x, h.z - z) > r + 60 || !this.keeps(key, h) || !h.plots.length) continue;
-      for (const n of this.row(key, h))
-        if (Math.hypot(n.x - x, n.z - z) < r) l.push(this.#nest(n.id, n));
+      for (const n of this.row(key, h)) if (Math.hypot(n.x - x, n.z - z) < r) l.push(this.#nest(n.id, n));
     }
     return l;
   }
@@ -217,7 +218,11 @@ export class Hives extends Bees {
       { st } = g;
     if (n.own) {
       const l = [];
-      return this.care.page(n, (label, f, quiet) => l.push({ act: [label, () => (g.shell.play(), f())], quiet }), l);
+      return this.care.page(
+        n,
+        (label, f, quiet) => l.push({ act: [label, () => (g.shell.play(), f())], quiet }),
+        l,
+      );
     }
     const { h, key } = n.of,
       { world, id } = h,

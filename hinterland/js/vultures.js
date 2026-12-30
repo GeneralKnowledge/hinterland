@@ -6,7 +6,7 @@ import { Birds } from 'base/birds.js';
 import { hash } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { sample, water } from './map.js';
-import { shares, WEALD, VERDURE } from './lands.js';
+import { shares, WEALD, VERDURE } from './land.js';
 
 const { sin, cos, floor, hypot, min, random } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),

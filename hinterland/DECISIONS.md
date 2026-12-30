@@ -205,6 +205,18 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   `CALLED`, as a deed `figure` that is told on like any other, and further off they call them something else. From then on whatever is done in that way there is theirs, whoever did it.
   Whoever leaves bread where the quiet thief robs may be taken for the same, and gets a third name. It is one row in the ledger and no record of a person: who it really was is nowhere
   but in the deeds themselves, while the ledger keeps them. Nobody yet connects a figure with a face.
+- **The reed houses, the reed clothes and the stilts were drawn, and no people ever had them** (30 December 2026). `base/camps.js` had five ways of living for a people in the wild and
+  nothing gave a band one. Now whoever leaves a town because there is nothing to eat goes to live at the rim of a fen, a bog or a mere, if one lies within 1,500 metres (`set.wet`, five
+  such places; `b.wet` in `base/bands.js`): there are fish in it, a little more to eat in every season, and nobody else wants to live there. They do not take to a beast of the wood,
+  move only along the water, and after a season are called after how they are seen to live: the Reed People, the Stilt Walkers, the Long Legs, the Mere Folk. `js/wild.js` asks
+  `style()` what such a life makes of them (`reeds`), and they are dressed by `clad()`: plaited reeds, straw, blue faces, on stilts. In 40 lands about half have such a people, and
+  the wolf people are as common as before (35 of 40 lands on arrival, with and without). The other four ways of camps.js still wait for a reason in the land (an old battlefield,
+  standing stones), and those who leave the two villages over a belief still camp in glades only. Nothing is scripted about them: what they do all day is what every band does.
+- **Those who lived in a cave lived there as anybody would in a glade** (30 December 2026). Whoever is sent away from the two villages and has lived in a dry cave for a season
+  (`way` of a camp in `js/outcasts.js`) has come to live as the cave lets them: `style()` of `base/camps.js` is asked, with the fire they turn to and the cold that drove them in,
+  and says `embers`. They are dressed by `clad()` in the colours of the fire, with clay on their faces, and walk as one who carries something that must not go out. They keep out of
+  the sun: by day they sit at the fire, and go for wood when it is low. Nothing else about them is new, and they are still the people of the village's record, with their reasons.
+  It is not kept: a camp's age says it. Known: a band of `base/bands.js` cannot live in a cave yet, so this people is only ever a few, and only in the northern valley.
 - **Nothing the traveller did ever brought anybody to them** (30 December 2026). Where a place within two days' walk tells of something done by somebody on foot, one of those who live
   there may come to the traveller's fire in the evening (`js/sent.js`), before whoever merely happens by: somebody thankful with a loaf where bread was left, somebody hooded where carts
   were robbed and nobody harmed, somebody paid to look where there were dead, and from the seat of a side, once there is a name or four places tell it, somebody in good boots who has

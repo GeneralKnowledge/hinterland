@@ -13,7 +13,14 @@ import { told } from './told.js';
 
 const { hypot, floor } = Math,
   REACH = 6000,
-  SORT = { gives: 'thankful', softly: 'hooded', bynight: 'hooded', bloody: 'seeker', kills: 'seeker' },
+  SORT = {
+    gives: 'thankful',
+    softly: 'hooded',
+    bynight: 'hooded',
+    bloody: 'seeker',
+    kills: 'seeker',
+    hurts: 'seeker',
+  },
   low = s => s[0].toLowerCase() + s.slice(1);
 
 export function sent(trade, x, z, day, seen = []) {
@@ -31,7 +38,7 @@ export function sent(trade, x, z, day, seen = []) {
     if (!tale) continue;
     const way = manner(tale),
       seat = trade.sides.some(s => trade.set.sides[s].seat === n.id),
-      sort = seat && way !== 'kills' && way !== 'bloody' && (tale.as || far >= 4) ? 'envoy' : SORT[way],
+      sort = seat && SORT[way] !== 'seeker' && (tale.as || far >= 4) ? 'envoy' : SORT[way],
       [A, B] = trade.set.names,
       // one of those who live there, if anybody there has a name; or somebody who has one from now on
       q = trade.residents.any(n.id, hash(tale.id, floor(day), 4471)) ?? { name: A[floor(hash(tale.id, 4474) * A.length)] + B[floor(hash(tale.id, 4475) * B.length)] }; // prettier-ignore

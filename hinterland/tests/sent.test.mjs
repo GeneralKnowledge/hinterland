@@ -9,7 +9,7 @@ const { Trade } = await import('base/trade.js'),
 const set = net(),
   land = (more = {}) => {
     const t = new Trade({ ...set, ...more }, new Ledger(), 2);
-    t.advance(30.5); // at noon: what is done by night is another matter
+    t.advance(30.25); // at noon (a day begins at sunrise): what is done by night is another matter
     return t;
   },
   towns = set.nodes.filter(n => n.kind === 'town'),

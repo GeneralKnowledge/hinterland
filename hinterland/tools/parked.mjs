@@ -2,6 +2,7 @@
 // other luck. Whatever is saved about people, houses, stores and news has to be the same to the last coin. (Fights the traveller stands beside are decided by the
 // bodies one sees, on purpose; here nobody is let near one.)
 //   node hinterland/tools/parked.mjs [days=5] [nowhere,meridian,hartholm,birchholt,desert,valley]
+// Give it eight days or more after a change to the cities: only then have houses come and gone in both.
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
 const days = +(process.argv[2] ?? 5),

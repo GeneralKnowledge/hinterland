@@ -1132,6 +1132,7 @@ export class City extends Part {
   }
   // Where they work, who their other half is, and whose place somebody of the street has.
   #lodges() {
+    if (!this.folk.length) return; // nobody has come near yet: who lives where is asked of `beds`
     const { nth, shops } = this.lodging,
       at = new Map(this.doors.map(d => [d.i, d]));
     for (const m of this.folk) m.shop = null;

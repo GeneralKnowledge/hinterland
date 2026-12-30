@@ -12,6 +12,7 @@ import { hash, lerp, smooth } from 'base/random.js';
 import { KINDS } from './life/fish.js';
 import { state } from './angling.js';
 import { loneNear } from './lone.js';
+import { sent, SENT } from './sent.js';
 import { on as meets, ASIDE, CALLED } from './meetings.js';
 import { yarn } from './yarns.js';
 import { told } from './told.js';
@@ -257,6 +258,8 @@ export class Evening {
           l.push({ p, id: 'alone:' + p.seat, sort: 'neighbour', from: o, to: o, near: 0.5 + d / LONELY });
       }
     }
+    // and whoever has heard something of somebody on foot, and has come to look (sent.js)
+    for (const o of sent(trade, x, z, day, this.s.sent)) l.push(o);
     return l.filter(o => !o.p.dead).sort((a, b) => a.near - b.near);
   }
   // Ground one can stand on.
@@ -285,6 +288,7 @@ export class Evening {
         b = { x: f.x + sin(a) * FAR, z: f.z + cos(a) * FAR },
         stop = { x: f.x + sin(a) * 4.4, z: f.z + cos(a) * 4.4 };
       if (!this.#dry(b.x, b.z) || !this.#dry(stop.x, stop.z) || !this.#open(b, stop)) continue;
+      if (o.tale) this.s.sent = [...(this.s.sent ?? []), o.tale.id].slice(-30); // nobody comes twice for the same thing
       return (this.on = { ...o, f, x: b.x, z: b.z, yaw: atan2(b.x - f.x, b.z - f.z), out: b, to: stop, phase: 'comes', t: 0, n: this.s.met[o.id]?.n ?? 0, line: 0 }); // prettier-ignore
     }
     return null;
@@ -340,8 +344,9 @@ export class Evening {
       day = g.date(),
       { trade } = g.roads,
       called = id => (id === 'you' ? 'you' : (trade.residents?.person(id)?.name ?? 'somebody')),
-      name = id => g.roads.name1(id),
-      own = trade.lives
+      name = id => g.roads.name1(id);
+    if (SENT[on.sort]) return SENT[on.sort].tells(on, name);
+    const own = trade.lives
         .life(on.id)
         .moments.map(m => yarn(m, called, day))
         .filter(Boolean),
@@ -395,9 +400,11 @@ export class Evening {
           on.whither = true;
           return on.sort === 'neighbour'
             ? '“Home. It is not far, but it is dark, and here it is not.”'
-            : on.to
-              ? `“There is a house ${wind(on.f, on.to)} of here. I come by there now and then. They do not know yet that it is tomorrow.”`
-              : '“Until somebody says that I can stay. It has to be somebody with a roof.”';
+            : SENT[on.sort]
+              ? `“${SENT[on.sort].whither(on)}”`
+              : on.to
+                ? `“There is a house ${wind(on.f, on.to)} of here. I come by there now and then. They do not know yet that it is tomorrow.”`
+                : '“Until somebody says that I can stay. It has to be somebody with a roof.”';
         },
       ]);
     for (const [label, answer, bad] of this.mine())
@@ -458,7 +465,7 @@ export class Evening {
     if (ids.length > 60) delete s.met[ids.sort((a, b) => s.met[a].day - s.met[b].day)[0]];
     if (on.shared) world.s.you.alone = min(1, world.s.you.alone + 0.12);
     if (on.bad > 1) world.wrong('alone', -0.12);
-    lives.happened({ day, who: [on.id], to: 'you', thing: 'fire', did: on.shared ? 'ate' : 'sat', when: 'at night', good: on.shared ? 0.5 : 0.25, relief: on.sort === 'road' ? 0.4 : 0.1, facts: { kind: 'fire', what: on.shared ?? null } }); // prettier-ignore
+    if (!on.tale) lives.happened({ day, who: [on.id], to: 'you', thing: 'fire', did: on.shared ? 'ate' : 'sat', when: 'at night', good: on.shared ? 0.5 : 0.25, relief: on.sort === 'road' ? 0.4 : 0.1, facts: { kind: 'fire', what: on.shared ?? null } }); // prettier-ignore
   }
   #leaves(line) {
     const { on, g } = this;
@@ -473,8 +480,9 @@ export class Evening {
     if (on.phase !== 'sits') return void (this.on = null);
     if (!slept) return this.#leaves(any(['It gets light. I had better go before I like it here.', 'Good fire. I shall say so to the next one.'], on.p.id)); // prettier-ignore
     this.#remember();
-    const [gives, line] = LEFT[on.sort] ?? LEFT.road;
-    if (on.shared) gives?.(g.st.bag, g.st.kit);
+    const [gives, left] = LEFT[on.sort] ?? SENT[on.sort]?.left ?? LEFT.road,
+      line = typeof left === 'function' ? left(on) : left;
+    if (on.shared) gives?.(g.st.bag, g.st.kit, this.s, { ...on, day: g.date() });
     const { name } = on.p,
       leaf = g.artists?.leaves(on);
     setTimeout(() => g.hint(`${name} has gone. ${leaf ? leaf : on.shared ? line : 'The grass has already stood up again.'}`, 7), 5200); // prettier-ignore
@@ -528,11 +536,11 @@ export class Evening {
       if (D(st, on.f) > 14) return this.#leaves(null);
       if (!on.heard && D(on, on.f) < 19) {
         on.heard = true;
-        g.hint(CALLED[on.sort] ? `A branch breaks. There is ${CALLED[on.sort]} at the edge of the light.` : 'A branch breaks. There is somebody at the edge of the light.', 6); // prettier-ignore
+        g.hint(CALLED[on.sort] ?? SENT[on.sort] ? `A branch breaks. There is ${CALLED[on.sort] ?? SENT[on.sort].called} at the edge of the light.` : 'A branch breaks. There is somebody at the edge of the light.', 6); // prettier-ignore
       }
       if (!go(on.to2 ?? on.to, 0.3)) return;
       Object.assign(on, { phase: 'asks', t: 0 });
-      const l = COMES[on.sort] ?? COMES.road;
+      const l = COMES[on.sort] ?? SENT[on.sort]?.comes ?? COMES.road;
       return g.hint(`${on.p.name}: “${on.n ? any(AGAIN, on.p.id + on.n) : any(l, on.p.id)}”`, 8);
     }
     if (on.phase === 'asks') {

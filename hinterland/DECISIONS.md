@@ -204,7 +204,13 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   harming nobody, robbing by night, robbing and leaving the dead, killing and taking nothing, leaving bread. The third time in one place, the place gives whoever it is a name out of
   `CALLED`, as a deed `figure` that is told on like any other, and further off they call them something else. From then on whatever is done in that way there is theirs, whoever did it.
   Whoever leaves bread where the quiet thief robs may be taken for the same, and gets a third name. It is one row in the ledger and no record of a person: who it really was is nowhere
-  but in the deeds themselves, while the ledger keeps them. Nobody yet connects a figure with a face; that comes with those who come to the traveller's door.
+  but in the deeds themselves, while the ledger keeps them. Nobody yet connects a figure with a face.
+- **Nothing the traveller did ever brought anybody to them** (30 December 2026). Where a place within two days' walk tells of something done by somebody on foot, one of those who live
+  there may come to the traveller's fire in the evening (`js/sent.js`), before whoever merely happens by: somebody thankful with a loaf where bread was left, somebody hooded where carts
+  were robbed and nobody harmed, somebody paid to look where there were dead, and from the seat of a side, once there is a name or four places tell it, somebody in good boots who has
+  it by bird. They tell it as it is told where they live, wrong number and given name and all. Nobody comes twice for the same deed. Whoever shared their food finds something in the
+  morning: the hooded one leaves a paper naming a place (`st.book.evening.note`), the one from court five coins and an invitation (`.asked`). Nothing reads those two yet. A quiet
+  farmer, of whom nothing is told, is left alone.
 - **People who left were gone, and those who came were made up.** They are the same people now, if somebody fits and is still on the road.
 - **Nothing stands in an even ring that people did not measure out** (Reuben, 29 December 2026: "ring buildings, ring farms, all the rings of things that were really bad"). A hamlet begins with
   its well on low ground, then lanes that bend and follow the slope, then one house after another where whoever came liked it best (`layout()` in `js/steading.js`). Seats and stones round a fire come from

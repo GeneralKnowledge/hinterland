@@ -254,6 +254,15 @@ export const ACTS = {
     { t: 11.4, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], head: [0, 0, 0], bend: [0, 0, 0] },
     { t: 12, handR: [0.31, 1.02, 0.25], shaft: [0, 1, 0], head: [0, 0, 0], bend: [0, 0, 0] },
   ] },
+  // whoever has won a fight: one fist goes up and stays there
+  armraised: { only: 'up', in: 0.35, out: 0.5, stays: true, keys: [
+    { t: 0, bend: [4, 0, 6], head: [4, 0, 0], handR: [0.3, 1.05, 0.2], handL: [-0.26, 0.98, 0.12] },
+    { t: 0.4, bend: [2, 0, 10], head: [0, 0, 0], handR: [0.3, 1.5, 0.3], handL: [-0.27, 0.95, 0.1] },
+    { t: 0.85, bend: [-6, -6, -4], head: [-12, 0, 8], handR: [0.24, 2.1, 0.04], handL: [-0.28, 0.92, 0.06] },
+    { t: 2.1, bend: [-4, -4, 4], head: [-8, 0, -14], handR: [0.27, 2.06, 0.08], handL: [-0.27, 0.9, 0.1] },
+    { t: 3.4, bend: [-7, -7, -6], head: [-14, 0, 12], handR: [0.23, 2.11, 0.03], handL: [-0.29, 0.92, 0.05] },
+    { t: 5, bend: [-5, -5, 0], head: [-10, 0, 0], handR: [0.25, 2.08, 0.06], handL: [-0.28, 0.9, 0.08] },
+  ] },
   // ---- when they have had enough
   // a fist in the air, and again, and shouting
   shakesfist: { only: 'up', loop: true, in: 0.25, out: 0.4, keys: [

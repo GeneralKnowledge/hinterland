@@ -28,7 +28,8 @@ const { sin, cos, min, max, abs, hypot, atan2, exp, PI } = Math,
   seen = (yaw, x, z) => [cos(yaw) * x - sin(yaw) * z, -sin(yaw) * x - cos(yaw) * z];
 export const HALF = 2.45, // from the middle of the ring to the ropes
   REST = 24, // seconds between two rounds
-  STEP = 1 / 50;
+  STEP = 1 / 50,
+  PROUD = 5.5; // for how long whoever has won holds an arm up
 const CORNERS = [[-1, -1], [1, 1]], // prettier-ignore
   STOOL = HALF - 0.38,
   FAR = 1.32, // how far apart they are when nobody is trying anything
@@ -1068,6 +1069,7 @@ class Boxer {
   // ---------------------------------------------------------------- not fighting: to the corner, on the stool, back to the line
   goes(mode) {
     this.mode = mode;
+    this.proud = 0;
     this.t = 0;
     this.punch = this.def = this.clinch = null;
     this.list.length = 0;
@@ -1085,7 +1087,7 @@ class Boxer {
       dx = to[0] - this.x,
       dz = to[1] - this.z,
       d = hypot(dx, dz),
-      face = done ? this.yaw + 0.3 * dt : atan2(to[0], to[1]); // they look at the middle
+      face = done ? this.yaw + (this.proud > PROUD ? 0.3 * dt : 0) : atan2(to[0], to[1]); // they look at the middle
     this.wind = min(1 - 0.35 * min(1, this.worn), this.wind + dt * 0.012);
     this.go = 0;
     if (d > 0.06) {
@@ -1096,6 +1098,7 @@ class Boxer {
       this.yaw += wrap(atan2(-dx, -dz) - this.yaw) * (1 - exp(-dt * 7));
     } else this.yaw += wrap(face - this.yaw) * (1 - exp(-dt * 6));
     this.ready = d <= 0.06 && abs(wrap(face - this.yaw)) < 0.2;
+    if (done && d <= 0.06) this.proud = (this.proud ?? 0) + dt;
   }
   // Begins to box from where they stand now.
   begins() {
@@ -1145,6 +1148,9 @@ class Boxer {
     if (o.go) return o;
     if (this.mode === 'corner' || this.mode === 'beaten')
       return { ...o, act: 'sitting-idle', seat: [0.46, 0.14], sits: true };
+    // first the arm goes up, for everybody to see, and then the rest of them
+    if (this.mode === 'won' && !(this.proud > PROUD))
+      return { ...o, plays: { name: 'armraised', t: this.proud ?? 0 } };
     return { ...o, act: this.mode === 'won' ? 'cheers' : 'idle-subtle' };
   }
   made() {

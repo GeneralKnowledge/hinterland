@@ -1147,12 +1147,12 @@ export class Trade {
     if (!lost) return;
     lost.fight = null;
     this.honours.over(won, lost, f); // before those who lie there are taken out of it
+    const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     const n = lost.men.length - this.alive(lost).length, // dead; whoever only lies there is another matter (borne.js)
       down = this.borne.parts(lost, both ? null : won),
       left = this.borne.able(lost),
       S = s.sides[lost.side],
       W = s.sides[won.side];
-    const names = [...lost.men, ...won.men].filter(m => !(m.hp > 0) && m.n).map(m => m.n); // prettier-ignore
     lost.men = left;
     const fell = won.men.length - this.alive(won).length;
     won.men = this.alive(won);

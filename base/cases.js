@@ -210,6 +210,7 @@ export class Cases {
   #rues(c, day) {
     if (!this.is(c.by)) return;
     this.lives.happened({ day, who: [c.by], thing: c.thinks, living: 1, did: 'kept quiet', wrong: 0.7, place: this.city, keep: 9 }); // prettier-ignore
+    if (c.by === 'you') return; // they answer for themselves
     if (this.r() > 0.7 * this.#kind(c.by) + 0.5 * this.lives.feels(c.by, c.thinks, day) - 0.25) return;
     this.lives.happened({ day, who: [c.by], to: c.thinks, did: 'shouted', living: 1, good: 0.7, relief: 0.8, danger: 0.5, place: this.city, keep: 9 }); // prettier-ignore
     this.on('owned up', { c });

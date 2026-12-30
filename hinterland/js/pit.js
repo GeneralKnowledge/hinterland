@@ -291,6 +291,7 @@ export class PitHouse {
       still: true,
       bright: 1.05,
       near: { x: 0, y: 0, z: 0, w: DOOR.w },
+      back: 2.9, // the eye, or it would be left behind in the passage
       far: null,
       ambient: [0.05, 0.037, 0.028],
       fog: [0.035, 0.026, 0.017],
@@ -924,7 +925,7 @@ export class PitHouse {
         `${city.title}, in the fighting pit`,
         () => {
           late(0.6);
-          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
+          return { inside: 0, z: 5.2, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
         },
       ],
       [
@@ -936,7 +937,7 @@ export class PitHouse {
           this.rules?.makes();
           late(0.6);
           g.living.advance(g.date());
-          return { inside: 0, z: 3.4, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
+          return { inside: 0, z: 5.2, from: see(0, DOOR.z - 1.2, 0, 0), door: () => this.p.w };
         },
       ],
     ];

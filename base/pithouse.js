@@ -166,7 +166,7 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
   for (const e of [-1, 1]) b.box(e > 0 ? 0.9 : -1.2, e > 0 ? 1.2 : -0.9, 0, 2.6, -3.2, Z0, planks);
   b.box(-1.2, 1.2, -0.4, 0, -3.2, Z0 + 0.1, planks);
   b.box(-1.2, 1.2, 2.45, 2.7, -3.2, Z0, planks);
-  b.box(-1.2, 1.2, 0, 2.7, -3.5, -3.2, { ...planks, ...no });
+  b.box(-1.2, 1.2, 0, 2.7, -3.5, -3.2, planks); // solid, or whoever has just come in is looked at from behind it
   H.curtain(put(b, 0, 2.35, Z0 - 0.35), k, 1.7, 2.3, dyes[0]);
 
   // ---- the floor, and the pit in it

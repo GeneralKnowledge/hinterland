@@ -9,6 +9,7 @@ const { Trade } = await import('base/trade.js'),
   { Bout } = await import('base/boxing.js'),
   { Mason, within } = await import('base/blocks.js'),
   { inside, front, SIZE } = await import('base/pithouse.js'),
+  { Follow } = await import('base/follow.js'),
   { Thousand, jobOf } = await import('hinterland/js/thousand.js'),
   { told } = await import('hinterland/js/told.js'),
   { net } = await import('hinterland/js/roads.js');
@@ -166,6 +167,18 @@ test('the house: everybody has a place, on a floor, in nobody else, and sees the
   }
 });
 
+test('whoever has just come in is not looked at from behind the wall', () => {
+  const b = new Mason();
+  inside(b, { k: 0.4 });
+  const things = [{ d: { x: 0, y: 0, z: 0, yaw: 0 }, solids: b.solids }],
+    eye = {},
+    cam = new Follow(eye);
+  for (const z of [0.5, 2.2, 4]) {
+    cam.snap();
+    cam.update(1 / 30, { x: 0, y: 0, z }, Math.PI, 0.06, () => 0, things);
+    assert.ok(eye.z > -3 && eye.z < z, `from ${z} m the eye is at ${eye.z}`);
+  }
+});
 test('whoever has signed and does not come has lost, and is not known at the door any more', () => {
   const t = begun(3, 6),
     { pit } = t.works.meridian;

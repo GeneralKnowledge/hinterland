@@ -19,9 +19,10 @@
 // something on a spring, and a blow is a push to those springs: so whatever somebody was doing is broken off by it at once, from the pose they are in.
 // A round lasts until one of them goes down. Then their friends have half a minute to get them on their feet; who does not come back to the line has lost.
 import { PART, OFF, JOINT } from './moves.js';
-import { pose, bent, rot, times, from, Actor, over, reach, tipOf, touching } from './acting.js';
+import { pose, bent, rot, times, from, over, reach, tipOf, touching } from './acting.js';
 import { ACTS } from './acts.js';
 import { course, STYLES } from './blows.js';
+import { Tumble } from './tumble.js';
 import { rng, hash } from './random.js';
 
 const { sin, cos, min, max, abs, hypot, atan2, exp, PI } = Math,
@@ -930,12 +931,12 @@ class Boxer {
     this.bout.tells('hit', who, force, part(P));
     const { throws } = this.bout.how;
     if (throws && throws.who === this.i && this.bout.round >= throws.round && k > 0.25)
-      return this.falls(p, true);
+      return this.falls({ ...p, force: k }, true);
     if (
       this.daze > 1 + 0.22 * o.heart - 0.22 * min(1.6, this.worn) - 0.1 * this.#long ||
       (P.body && this.wind < 0.05 && k > 0.45 && r() < 0.5)
     )
-      this.falls(p);
+      this.falls({ ...p, force: k });
   }
   #pushed(who, by) {
     const d = hypot(this.x - who.x, this.z - who.z) || 1;
@@ -961,59 +962,67 @@ class Boxer {
     // dazed, they sway
     to[UR] += 0.12 * min(1, this.daze) * sin(this.t * 5.2);
   }
-  // Down. Which way follows from what brought them down.
+  // Down. The blow takes them the way it went, for as long as it has them (tumble.js); then they are somebody again who lies there, and gets up or does not.
   falls(p, played = false) {
     const { P, hand } = p ?? { P: PUNCHES.cross, hand: 1 },
-      s = hand ? -1 : 1,
-      { r } = this,
-      out = !played && this.daze > 1.12 + 0.5 * this.o.heart,
-      name = P.leg ? 'buckles' : P.body
-        ? r() < 0.6 ? 'folds' : 'buckles'
-        : P.arc === 'round'
-          ? out && r() < 0.5 ? 'spins' : r() < 0.55 ? 'fallsaside' : 'buckles'
-          : P.arc === 'under' || r() < 0.55 ? 'fallsback' : r() < 0.5 ? 'sinks' : 'sitsdown'; // prettier-ignore
+      s = hand ? -1 : 1, // the side it came from
+      { r, o, other: O } = this,
+      k = clamp(p?.force ?? 0.6, 0.2, 1.2),
+      out = !played && this.daze > 1.12 + 0.5 * o.heart,
+      d = hypot(this.x - O.x, this.z - O.z) || 1,
+      on = [(this.x - O.x) / d, (this.z - O.z) / d],
+      aside = world(this.yaw, -s, 0),
+      way = (a, b, up) => [on[0] * a + aside[0] * b, up, on[1] * a + aside[1] * b],
+      blow = P.leg
+        ? { part: s > 0 ? 'legR' : 'legL', to: way(0.4, 1.4 + 1.8 * k, 0) }
+        : P.body
+          ? { part: 'body', to: P.arc === 'round' ? way(0.5, 0.9 + 0.9 * k, 0) : way(0.8 + 1.1 * k, 0, 0) }
+          : P.arc === 'round'
+            ? { part: 'head', to: way(0.5, 1.2 + 2.2 * k, 0.1) }
+            : P.arc === 'under'
+              ? { part: 'head', to: way(0.9 + 1.4 * k, 0.3, 0.6 + k) }
+              : { part: 'head', to: way(1.2 + 2 * k, 0.25, 0.2) }; // prettier-ignore
+    this.foe = { x: O.x, z: O.z, r: 0.2 };
+    // out on their feet: stiff as a post, or everything goes at once
+    const tone = out ? (r() < 0.45 ? 0.95 : 0.05) : P.body ? 0.1 + 0.3 * r() : 0.3 + 0.5 * r(),
+      people = this.bout.how.wall === 'people';
+    this.tumble = new Tumble(this.#shape(), { x: this.x, z: this.z, yaw: this.yaw, tall: o.tall }, {
+      ...blow, tone, awake: !out, vx: this.vx * 0.5, vz: this.vz * 0.5, who: r(), half: HALF, wide: people ? 0.35 : 0.08, ring: [this.foe],
+    }); // prettier-ignore
     this.mode = 'down';
     this.t = 0;
     this.punch = this.def = this.clinch = null;
     this.reel = 0;
     this.list.length = 0;
     this.count.downs++;
-    // the feet slip on wet sand: they still go a little the way they were pushed
-    this.actor = new Actor(name, { x: this.x, z: this.z, yaw: this.yaw, tall: this.o.tall, mirror: s > 0 });
-    this.actor.pace = 0.9 + 0.2 * r(); // an Actor's own goes by how many there were before it: the same bout has to end the same
-    this.actor.slide = [this.vx * 0.6, this.vz * 0.6];
     this.vx = this.vz = 0;
     const left =
       (played ? 0 : 1) *
-      (this.o.heart * 1.15 +
-        0.3 * this.o.tough +
+      (o.heart * 1.15 +
+        0.3 * o.tough +
         0.75 -
         this.worn * 0.62 -
-        0.32 * this.count.downs * (1 - 0.6 * this.o.heart) -
+        0.32 * this.count.downs * (1 - 0.6 * o.heart) -
         (out ? 0.3 : 0) -
         0.3 * r());
     this.lies = left > 0 ? 2.6 + 7 * clamp(1 - left, 0, 1) + 3 * r() : Infinity;
+    // whoever lies there for long comes to on their side
+    this.turns = this.lies > 5.5 && r() < 0.6 ? 3 + 2 * r() : Infinity;
     this.bout.fell(this, left > 0, played);
   }
   #down(dt) {
-    const A = this.actor;
-    A.update(dt);
-    // whoever falls against the ropes stays inside them; out from between people's feet they are helped, and that takes a moment
-    const people = this.bout.how.wall === 'people',
-      m = HALF - (people ? 0.6 : 0.25),
-      k = people ? min(1, 2.5 * dt) : 1;
-    A.o[0] -= k * (max(0, A.x - m) + min(0, A.x + m));
-    A.o[1] -= k * (max(0, A.z - m) + min(0, A.z + m));
-    if (this.t > this.lies && A.name !== 'getsup') {
-      A.now('getsup');
-      this.up = this.t + A.long / A.pace;
+    const { tumble: T, other: O } = this;
+    [this.foe.x, this.foe.z] = [O.x, O.z];
+    T.step(dt);
+    [this.x, this.z] = [T.x, T.z];
+    if (this.t > this.turns && !T.loose) {
+      this.turns = Infinity;
+      T.turns();
     }
-    if (this.up && this.t > this.up) {
-      this.up = null;
-      this.x = A.x;
-      this.z = A.z;
-      this.yaw = A.yaw;
-      this.actor = null;
+    if (this.t > this.lies && !T.stands) T.rises(2.5 + 1.3 * this.r());
+    if (T.up) {
+      this.yaw = T.yaw;
+      this.tumble = null;
       this.daze = min(this.daze, 0.45);
       this.bout.tells('up', this, 0);
       this.goes('corner');
@@ -1347,7 +1356,13 @@ class Boxer {
   }
   // ---------------------------------------------------------------- what is seen of it
   get look() {
-    if (this.actor) return { ...this.actor.look, go: 0 };
+    if (this.tumble) {
+      // from the pose they were last seen in
+      const { look: l, t, yaw } = this.tumble,
+        k = smooth(t / 0.14);
+      if (this.drawn && k < 1 && yaw === this.yaw) l.plays.made = over(Float64Array.from(this.drawn), l.plays.made, k); // prettier-ignore
+      return l;
+    }
     const { x, z, yaw } = this;
     if (this.mode === 'box') return { x, z, yaw, go: 0, plays: { made: this.made(), eases: true } };
     const o = { x, z, yaw, go: this.go ?? 0 };
@@ -1360,6 +1375,10 @@ class Boxer {
     return { ...o, act: this.mode === 'won' ? 'cheers' : 'idle-subtle' };
   }
   made() {
+    return this.#fades(this.#shape());
+  }
+  // The pose by the sums alone, the same whether anybody has looked at the ones before it or not.
+  #shape() {
     const a = this.#made(),
       p = this.punch,
       T = this.o.tall,
@@ -1387,7 +1406,7 @@ class Boxer {
       // the forearm is where the blow is
       if (foe?.caught && foe.to) reach(a, 'arm', side, own(this.mine(this.other.out(foe.to)).map(v => v / T)), touching(foe.lands - foe.t)); // prettier-ignore
     }
-    return this.#fades(a);
+    return a;
   }
   // Whatever was broken off goes over into what comes next, and does not snap.
   #fades(a) {
@@ -1503,8 +1522,7 @@ export class Bout {
           this.#ends(1 - blind.i, 'given up'); // nobody can box who sees nothing
         else if (worse.i !== undefined && worse.worn > 1.05 + 0.75 * worse.o.heart && paid === undefined)
           this.#ends(1 - worse.i, 'given up');
-        else if (this.round >= this.how.rounds)
-          this.#stopped();
+        else if (this.round >= this.how.rounds) this.#stopped();
         else {
           for (const m of this.men) {
             m.goes('line');

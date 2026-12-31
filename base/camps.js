@@ -21,6 +21,7 @@ import { WEAR, GEAR, WILD, SKINS } from './crowd.js';
 import { DID } from './lived.js';
 import { FINERY } from './looks.js';
 import { services, served } from './services.js';
+import { daymarks } from './daymarks.js';
 
 const { sin, cos, PI, max, hypot, atan2, round } = Math,
   no = { solid: false },
@@ -36,7 +37,7 @@ export const STYLES = {
   fallen: { lives: 'beside an old battlefield, from what lies on it', evening: 'they stand in line and beat on their shields, once for each of the dead', moves: 'in step' },
   cords: { lives: 'without a word, among standing stones and knotted cords', evening: 'a knot is tied for the day, and nobody moves until it is dark', moves: 'slowly, all as one, and they speak with their hands' },
   embers: { lives: 'round one fire that must never go out', evening: 'each carries a light from it to their own door', moves: 'with a bowl of fire held before them' },
-}; // prettier-ignore
+} // prettier-ignore
 
 // The strongest reason wins; one alone is not enough to make a people of its own, unless it is very near or very plain.
 export function style(
@@ -746,7 +747,7 @@ const LOOK = {
   // nobody can hang these up
   lightning: null, 'the echo': null, 'a light over the marsh': null, 'a falling star': null, 'smoke with no fire': null, 'the fog': null, 'a humming under the ground': null, 'the wind in a hollow tree': null, 'the first frost': null, 'a red moon': null, 'a dream they all had': null, 'a voice in the water': null, 'their own shadows': null, silence: null, 'an empty road': null, 'a falling tree': null, 'bad water': null, 'thin ice': null, 'the fever': null, 'the cold': null, 'a rockfall': null, 'the river': null, sleep: null, light: null, company: null, 'clean water': null, 'the battle': null, soldiers: null, 'the sickness': null, 'a debt': null, robbers: null,
   'the water': null, riders: null, 'a voice': null, days: null, 'the dead': null, firewood: null, 'a hole': null, stone: null, reeds: null,
-}; // prettier-ignore
+} // prettier-ignore
 export const looks = thing => LOOK[thing] ?? ['bundle', 5, 0.3];
 const HELD = thing => LOOK[thing] !== null && LOOK[thing]?.[0] !== 'shield';
 // One of it, hung from (x, y, z), turned to face `a`; k: how large. i: which one, so that no two are alike.
@@ -898,7 +899,7 @@ export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}
 
 // What a people has settled (folkways.js), as far as it can be seen from outside: o: { dead, strangers, lead, of: the thing it goes by, kept: how many, finds }.
 // Each stands outside the ring where they sit and sleep, on a side of its own.
-export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = [], gone = 3, badge, rose, fights, rite, known }, h) {
+export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = [], gone = 3, badge, rose, fights, rite, known, days, daysOf }, h) {
   const spot = (a, r) => [sin(a) * r, cos(a) * r],
     n = max(1, Math.min(5, gone));
   if (dead === 'trees')
@@ -1050,6 +1051,7 @@ export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = 
     }
   }
   services[known]?.(b, h); // what they do for a village
+  daymarks[days]?.(b, h, HELD(daysOf) ? daysOf : null, token); // and what they do every day
   if (have === 'drowned' || have === 'lowest') return;
   // what they have found, kept where all can see it
   finds.slice(0, 3).forEach((t, i) => {

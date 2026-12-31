@@ -68,13 +68,14 @@ class Track {
 }
 
 // Where those practise who live by it (folkways.js `fights`): a ring trodden bare, and posts to strike at beside it. camps.js draws it.
-export const RING = [-17.2, -1.4],
+export const HABIT = [9.2, -11.2], // and where they do what they do every day (daymarks.js)
+  RING = [-17.2, -1.4],
   POSTS = [
     [-16.2, -5.6],
     [-18.4, -6],
     [-20.4, -5.2],
   ];
-export function plan(b, day, { wake = 0.05, gathers = false, land = {}, drills = false } = {}) {
+export function plan(b, day, { wake = 0.05, gathers = false, land = {}, drills = false, habit = null } = {}) {
   const men = b.men.filter(m => !m.out),
     ways = b.ways ?? {},
     many = b.men.length,
@@ -484,6 +485,35 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {}, drills =
     l.slice(2, 2 + POSTS.length).forEach((t, k) => {
       const [x, z] = POSTS[k];
       t.go([x, z + 0.95]).stay(0.036, { act: k % 2 ? 'one-hand-slash-combo' : 'sword-attack', gear: 4, yaw: 0 }); // prettier-ignore
+    });
+  }
+  // ---- what one of them began to do, alone, and cannot leave be; the others have learned it from them
+  if (habit) {
+    const l = all.filter(t => !small.includes(t) && t.t < 0.6 && t.id !== P.second).slice(0, 5),
+      last = 0.045;
+    P.habit = l.length ? [min(...l.map(t => t.t)), max(...l.map(t => t.t)) + last + 0.01, habit] : null;
+    l.forEach((t, k) => {
+      const [x, z] = [HABIT[0] - 0.8 * (k ? 1 : 0) + 0.8 * k, HABIT[1]],
+        to = t.t + last,
+        face = PI * 0, // they look at it, away from the fire
+        in_ = (d, more) => t.go([x, z + d]).until(to, { yaw: face, ...more });
+      if (habit === 'walks') {
+        const a = atan2(HABIT[0], HABIT[1]) - 0.16 * k;
+        t.go([sin(a) * 9.6, cos(a) * 9.6]).along(last, q => [sin(a + (q * WALK) / 9.6) * 9.6, cos(a + (q * WALK) / 9.6) * 9.6]); // prettier-ignore
+      } else if (habit === 'piles')
+        for (let q = 0; q < 2 && t.t < to; q++) t.go(out(500 + 7 * k + q, 26, 0.3)).stay(0.004, kneel).go([x + 2.4, z + 1.1], LADEN, { act: 'armful' }).stay(0.006, { ...kneel, yaw: face }); // prettier-ignore
+      else if (habit === 'digs') in_(1.6, k ? kneel : { act: 'one-hand-dig' });
+      else if (habit === 'counts') in_(0.95, { act: 'tie', high: 1.45 });
+      else if (habit === 'sweeps') in_(0.4 + 0.5 * k, { act: k ? 'fixing-kneeling' : 'sweep' });
+      else if (habit === 'talks')
+        in_(1.5 + 0.7 * k, { act: k ? 'sit-ground-idle' : 'idle-talking', ...(k && { sit: 1 }) }); // prettier-ignore
+      else if (habit === 'sings') in_(0.5 * k, { act: 'singing', yaw: atan2(-HABIT[0], -HABIT[1]) + PI });
+      else if (habit === 'waits') in_(2.6, { act: 'idle-listening', yaw: PI });
+      else if (habit === 'silent') in_(0.7 * k, { act: 'sit-ground-idle', sit: 1, yaw: face });
+      else {
+        const [x, z, more] = bed(max(0, ids.indexOf(t.id))); // sits: they were up all night
+        t.go([x, z]).until(to, more);
+      }
     });
   }
   // ---- and then either it is a night for it, or there is more to do

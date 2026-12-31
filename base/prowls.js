@@ -64,7 +64,7 @@ export class Prowls {
   #makes(b, day) {
     const { ways, folk } = b,
       paws = { wolf: 1, bear: 1.3, raven: 0.5 }[ways.sign] ?? 0;
-    if (!paws || b.sure < 0.35 || b.men.length < 3 || ways.gives > 2) return;
+    if (!paws || b.sure < 0.35 || b.men.length === 2 || ways.gives > 2) return;
     const told = !!this.trade.tales?.around(b.x, b.z, { kind: 'figure' }, 6).some(f => f.looks || f.way === 'bloody' || f.way === 'kills'), // prettier-ignore
       a = folk?.admire ?? {},
       // whoever has been marked by a beast, or has a stripe of their own from one, and whoever can bear least

@@ -33,7 +33,8 @@ export class Countryfolk {
     const m = new Minds(people, world, mind, lives);
     this.minds.set(world, m);
     for (const w of this.minds.keys()) if (this.lands.get(w.land) !== w) this.minds.delete(w);
-    world.talk = ({ p }, n) => m.talk(p, n, null, () => null);
+    world.talk = ({ p }, n) =>
+      this.says?.(mind(p), n, p.home && this.node(world, p.home)) ?? m.talk(p, n, null, () => null);
     world.tells = {
       hurt: (p, hurt, dead) => mind(p) && m.struck(p, hurt, dead, world.set.places[p.home]?.name),
       dies: (p, of, by) => {
@@ -95,6 +96,10 @@ export class Countryfolk {
       at: node => {
         const w = this.#where(node);
         return w ? w.world.at(w.place).filter(p => w.world.age(p) > GROWN).map(p => this.mind(w.world, p)) : null; // prettier-ignore
+      },
+      young: node => {
+        const w = this.#where(node);
+        return w ? w.world.at(w.place).filter(p => w.world.age(p) > 5 && w.world.age(p) <= GROWN).map(p => this.mind(w.world, p)) : null; // prettier-ignore
       },
       of: id => {
         const o = this.#find(id);

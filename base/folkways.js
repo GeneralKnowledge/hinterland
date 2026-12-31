@@ -452,15 +452,14 @@ export class Folkways {
       this.#moves(b, admire, 1.5 / b.men.length);
     }
     this.asked(b, 'belong', e, day, { thing: 'somebody new', did: 'watched' }, c);
-    const is = b.folk.says.belong?.is,
-      N = this.trade.s.nodes[m.from];
+    const is = b.folk.says.belong?.is;
     if (is === 'nobody' || (is === 'makes' && this.r() < 0.6) || (is === 'beats' && this.r() < 0.6) || (is === 'taken' && this.r() < 0.8)) {
       b.men = b.men.filter(o => o !== m);
-      if (N) N.folk += 1;
+      this.bands.back(m);
       this.#note('sent back', floor(day), b.x, b.z, { by: b.id, to: m.from, name: m.n, w: 0, why: because(e?.id, b.folk.says.belong.why?.[0]) }); // prettier-ignore
     } else if (is === 'even' && b.men.length > 5) {
       const o = b.men.shift();
-      if (this.trade.s.nodes[o.from]) this.trade.s.nodes[o.from].folk += 1;
+      this.bands.back(o);
       this.#note('had to go', floor(day), b.x, b.z, { by: b.id, to: o.from, name: o.n, other: m.n, w: 1, why: because(e?.id, b.folk.says.belong.why?.[0]) }); // prettier-ignore
     }
     return e;
@@ -603,15 +602,14 @@ export class Folkways {
     delete b.due;
     if (!D) return null;
     const { act, whom, own } = D,
-      m = own ? b.men.find(m => m.i === whom.i) : { ...whom, ...trade.man(1, { n: whom.n }), i: whom.i },
-      N = trade.s.nodes[whom.from];
+      m = own ? b.men.find(m => m.i === whom.i) : { ...whom, ...trade.man(1, { n: whom.n }), i: whom.i };
     if (!m) return null;
     const note = (kind, w, x = {}) => this.#note(kind, floor(day), b.x, b.z, { by: b.id, to: own ? undefined : (whom.from ?? undefined), name: whom.n, w, ...x }); // prettier-ignore
     if (spared || fled) {
       if (fled) {
         if (own) b.men = b.men.filter(o => o !== m);
-        if (N) N.folk += 1;
-      } else if (!own && N) N.folk += 1;
+        this.bands.back(m);
+      } else if (!own) this.bands.back(m);
       const o = note(fled ? 'got away' : 'let live', 1, {
         ...(by && { by, to: b.id }),
         what: act,
@@ -627,7 +625,7 @@ export class Folkways {
     if (act === 'maims') trade.lives.maimed(whom.i, { what: 'scar', how: 'the punishment', place: 'the camp', day }); // prettier-ignore
     if (act === 'all') m.hp = min(m.hp ?? 0.9, 0.4);
     if (act === 'kept') this.#keep(b, whom, day);
-    if (act === 'away' && N) N.folk += 1;
+    if (act === 'away') this.bands.back(m);
     const o = note(own ? DONE[act] : D.beaten ? 'killed the beaten' : 'killed a stranger', own ? 1 : 2, {
       ...(by && { hand: by }),
       why: D.why,
@@ -648,7 +646,7 @@ export class Folkways {
       bond: 0,
       does: this.#task(b),
     });
-    if (b.folk.kept.length > FEW) b.folk.kept.shift();
+    if (b.folk.kept.length > FEW) this.bands.back(b.folk.kept.shift());
   }
   // What they are kept for: what this band cannot, or will not, do for itself.
   #task(b) {
@@ -707,7 +705,7 @@ export class Folkways {
       const v = this.r();
       if (v < 0.006 * (1 - m.bond) * (1.3 - 0.6 * a.cunning)) {
         F.kept = F.kept.filter(o => o !== m);
-        if (trade.s.nodes[m.from]) trade.s.nodes[m.from].folk += 1;
+        this.bands.back(m);
         note('ran from them', m);
       } else if (m.bond > 0.45 && v > 0.99 && b.men.length < 14) {
         // it has been so long that nobody could say any more who holds whom
@@ -1024,8 +1022,7 @@ export class Folkways {
     const F = b.folk;
     if (!F.kept.includes(m)) return null;
     F.kept = F.kept.filter(o => o !== m);
-    const N = this.trade.s.nodes[m.from];
-    if (N) N.folk += 1;
+    this.bands.back(m);
     return this.#note('set free', floor(this.trade.day), b.x, b.z, { by, to: b.id, node: m.from ?? undefined, name: m.n, w: 2, why: because(m.why, why) }); // prettier-ignore
   }
   // In words, the plainest of what is done there, for whoever tells of them or lives there: [[question, sentence]].

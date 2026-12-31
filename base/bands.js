@@ -659,7 +659,7 @@ export class Bands {
     this.lives.forget(m.i);
     for (const q of b.men) q.ate = true;
     ways.ate = (ways.ate ?? 0) + 1;
-    ways.guests = clamp(ways.guests - 0.5, -1, 1);
+    ways.guests = clamp(ways.guests - 0.5, -1, -0.1);
     b.food += 3 * b.men.length;
     delete b.lean;
     const e = this.#note(b, 'ate the dead', { by: b.id, to: b.from, name: m.n, n: b.men.length, w: 2 }, day);
@@ -827,9 +827,14 @@ export class Bands {
   // why: the deed that sent them, if there is one
   #home(b, m, what, quiet, why) {
     b.men = b.men.filter(o => o !== m);
+    this.back(m);
+    if (!quiet) return this.#note(b, 'came in from the wild', { to: m.from, name: m.n, what, why: because(why?.id) }); // prettier-ignore
+  }
+  // Out of the wild for good: one of many again where they came from, and what they went through is no longer kept here.
+  back(m) {
     const N = this.trade.s.nodes[m.from];
     if (N) N.folk += 1;
-    if (!quiet) return this.#note(b, 'came in from the wild', { to: m.from, name: m.n, what, why: because(why?.id) }); // prettier-ignore
+    this.lives.forget(m.i);
   }
   // For folkways.js: nobody of them is left.
   ends(b, by, why) {
@@ -837,6 +842,8 @@ export class Bands {
   }
   #end(b, by, why) {
     if (b.holds) this.gone(b);
+    for (const m of [...b.men, ...(b.young ?? [])]) this.lives.forget(m.i);
+    for (const m of b.folk?.kept ?? []) this.back(m); // nobody holds them any more
     this.s.list = this.list.filter(o => o !== b);
     this.#note(b, 'scattered', { by: by ?? null, to: b.id, name: b.name, why: because(why?.id), w: 2 });
     this.onChange(b, 'end');
@@ -894,6 +901,9 @@ export class Bands {
       o.ways.night = this.#one(['full', 'new', 'every']);
       o.ways.rite = this.#one(['ring', 'stamp', 'still']);
     }
+    // what belongs to one of them goes where that one goes, and what was about to be done is done where it was settled
+    for (const k of ['due', 'away', 'seeks']) delete o[k];
+    if (b.claw) delete (men.some(m => m.i === b.claw.i) ? b : o).claw;
     this.folkways.splits(o);
     o.name = this.trade.s.names[o.id] = `those who left ${b.name}`;
     s.list.push(o);
@@ -915,6 +925,7 @@ export class Bands {
       b.claw?.i === m.i && this.trade.set.nodes.reduce((a, n) => (D(n, near ?? b) < D(a, near ?? b) ? n : a));
     if (at && D(at, near ?? b) < 500) return !!(this.prowls.caught(b, at, 'you') || true);
     b.men = b.men.filter(o => o !== m);
+    this.lives.forget(m.i);
     b.ways.because.guests = this.#note(b, 'wild one killed', { by: 'you', to: b.id, name: m.n, w: 2 })?.id;
     if (!b.men.length) this.#end(b, 'you');
     return true;

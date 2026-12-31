@@ -115,7 +115,8 @@ export class Tales {
     for (const k of ['from', 'bird', 'as']) if (t[k]) o[k] = t[k];
     // where a name began it is they who know how often, and what it looks like
     if (e.kind !== 'figure' || t.hops)
-      for (const k in t.is) if (e[k] !== undefined && e[k] !== t.is[k]) (o.wrong ??= {})[k] = e[k];
+      for (const k in t.is)
+        if (e[k] !== undefined && String(e[k]) !== String(t.is[k])) (o.wrong ??= {})[k] = e[k];
     return o;
   }
   // Where a deed happened: the place it names, or the nearest.

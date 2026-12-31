@@ -453,6 +453,18 @@ Reuben asked for a review of how the simulations hang together, and then for the
   ropes. If nobody is there it is done all the same. Two things stay hidden, at most implied and never playable: whatever happens to children, and sexual violence. So nobody under eighteen is ever the one it is done to, and the young are sent into the wood beforehand and stay there until later.
 - **A legend is a wrong account of something that happened.** It begins with a wound or a glimpse, and each place makes more of it. That goes for a man with a claw and for anything else that is seldom seen, also when it is whoever plays.
 
+## Small things that happen to one person (31 December 2026)
+
+Reuben: "a bunch of little events that happen to the character that don't necessarily have much to do with anything", as in Crusader Kings 3, and the wolf that one brings up.
+
+- **A kind of happening is a rule, not a scene.** It says when it can come to somebody, what one may do about it, and what goes on from day to day. Which animal, whose ring, which
+  stranger and which good are looked up in the world as it is. What is found was lost by somebody in a deed that is in the book, and asking whose it was can bring a murder to light.
+- **It comes to everybody.** About one person in a hundred places a day, and nobody has the same kind twice. They make up their own mind after a few days, by what they are like;
+  the traveller who comes by before that may say what they would do, and is remembered for how it turned out.
+- **The traveller's own are kept apart** (`st.book.happens`, with chance of its own), so that the world stays the same wherever they stand, until something is done about it.
+- **Nothing opens by itself.** There is an animal behind one, a thing in the grass, somebody by the road; a page opens only when one goes up to it. One at a time, two days apart at least.
+- **The wolf is not a pet with a story.** It eats, grows in 24 days, hunts, is feared, and has young: five rules in `js/wolf.js`. That one ends up living in the wood with it comes of those.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

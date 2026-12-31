@@ -239,8 +239,9 @@ export class Wall {
 
 export class Battle {
   // seed: for its luck. you: () => where whoever is playing stands and on which side { x, z, side }, or null.
-  constructor({ seed = 1, you = () => null, wet = 0, up = () => 0 } = {}) {
+  constructor({ seed = 1, you = () => null, wet = 0, up = () => 0, air = null } = {}) {
     this.up = up; // (x, z): how high the ground is
+    this.air = air; // the wind, for whatever is shot (flight.js); without it the air stands still
     this.lines = [];
     this.volleys = new Volleys(this);
     this.relief = new Relief(this);

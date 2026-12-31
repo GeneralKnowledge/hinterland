@@ -64,10 +64,10 @@ const mixed = (a, b, c, d) => [a ?? 0, b ?? 0, c ?? 0, d ?? 0];
 const line = (k, g) => k.map(p => g(...p));
 
 // ---- deer. A stag: heavier in front, with a mane at the throat and antlers
-const deer = stag => {
+const deer = (stag, H = 1.18) => {
   const t = stag ? 1.22 : 1;
   return make({
-    H: 1.18,
+    H,
     necks: 1.14,
     like: HOOF,
     zf: -0.33,
@@ -216,6 +216,90 @@ const cat = make({
   },
   goes: { of: 'dog', gallop: 'rotary', bend: 0.42, sway: 0.075, line: 1, lag: 0.21, nods: 0.012, crouch: 0.12, tail: [-0.5, 1.3], curl: 0.35, swish: 0.5, streams: 0.3 }, // prettier-ignore
 });
+// ---- the long, low ones: badger, otter and ferret
+const low = o =>
+  make({
+    like: PAW,
+    zf: -0.46,
+    zr: 0.52,
+    hind: [[0.7, -0.02], [0.46, -0.16], [0.2, 0.1], [0.05, 0.03], [0.012, -0.05]],
+    fore: [[0.74, 0.03], [0.58, -0.12], [0.4, 0.04], [0.14, 0.01], [0.05, -0.03], [0.012, -0.1]],
+    bone: 1.15,
+    foot: 1.25,
+    ...o,
+    goes: { of: 'dog', gallop: 'rotary', bend: 0.38, sway: 0.08, line: 1, lag: 0.22, nods: 0.02, ...o.goes },
+  });
+// broad, grey, short in the tail, and its white face with a black stripe through each eye
+const badger = low({
+  H: 0.34,
+  trunk: [[-0.6, 0.82, 0.55, 0.08], [-0.48, 0.94, 0.4, 0.17], [-0.3, 1.0, 0.33, 0.23], [-0.05, 1.02, 0.3, 0.27], [0.22, 1.04, 0.3, 0.28], [0.44, 0.98, 0.34, 0.25], [0.6, 0.86, 0.44, 0.17], [0.68, 0.76, 0.56, 0.07]], // prettier-ignore
+  neck: [[0.72, -0.48, 0.2, 0.24, 0.14], [0.78, -0.62, 0.15, 0.18, 0.12], [0.8, -0.74, 0.12, 0.13, 0.1], [0.8, -0.83, 0.1, 0.1, 0.085], [0.79, -0.89, 0.08, 0.08, 0.07]], // prettier-ignore
+  head: { long: 0.42, dip: 0.2, ...FACE.dog, full: 1, blunt: 0.2, ear: { at: [0.17, 0.14, 0.2], tip: [0.24, 0.27, 0.24], wide: 0.09, open: [0.2, -0.05, -1], roll: 0.4, wides: 0.5, base: 0.9 } }, // prettier-ignore
+  tail: [[0.72, 0.62, 0.07], [0.66, 0.74, 0.085], [0.58, 0.86, 0.07], [0.52, 0.94, 0.02]],
+  flesh: 1.15,
+  face: A => [...A.mouth([0.6, -0.12], -0.09), ...A.eyes(0.42, 0.085, 0.032, { iris: undefined, out: 0.5 }), ...A.nose(0.05, [0.06, 0.048, 0.04]), ...A.claws(3, 0.9)], // prettier-ignore
+  paint: (p, n, q) => {
+    if (q.part === 'paw' || q.part === 'fore' || q.part === 'hind') return 3;
+    if (q.part === 'head') return abs(p[0]) > 0.035 && abs(p[0]) < 0.14 && n[1] > -0.5 && q.u > 0.8 ? 3 : mixed(0.95);
+    if (q.part === 'jaw') return 3;
+    if (q.part === 'tail') return mixed(soft(2.0, 3.0, q.u));
+    return n[1] < -0.45 ? 3 : 0;
+  },
+  goes: { tail: [-0.2, 0.6] },
+});
+// long and sleek, a flat broad head, a thick tail that tapers
+const slink = (H, o) =>
+  low({
+    H,
+    zf: -0.55,
+    zr: 0.62,
+    trunk: [[-0.72, 0.84, 0.62, 0.07], [-0.6, 0.94, 0.5, 0.13], [-0.4, 0.97, 0.43, 0.165], [-0.1, 0.96, 0.42, 0.17], [0.2, 0.99, 0.42, 0.175], [0.46, 1.02, 0.44, 0.18], [0.66, 0.95, 0.5, 0.16], [0.8, 0.82, 0.6, 0.08]], // prettier-ignore
+    neck: [[0.78, -0.58, 0.15, 0.17, 0.12], [0.88, -0.72, 0.12, 0.14, 0.11], [0.95, -0.83, 0.1, 0.12, 0.1], [0.99, -0.92, 0.09, 0.1, 0.09], [0.98, -0.99, 0.08, 0.08, 0.08]], // prettier-ignore
+    head: { long: 0.34, dip: 0.14, ...FACE.cat, full: 1, blunt: 0.5, ear: { at: [0.19, 0.14, 0.2], tip: [0.25, 0.26, 0.25], wide: 0.09, open: [0.3, -0.05, -1], roll: 0.4, wides: 0.5, base: 0.9 } }, // prettier-ignore
+    tail: [[0.8, 0.68, 0.1], [0.98, 0.52, 0.085], [1.18, 0.36, 0.062], [1.38, 0.26, 0.04], [1.56, 0.24, 0.012]],
+    face: A => [...A.mouth([0.66, -0.12], -0.09), ...A.eyes(0.55, 0.08, 0.04, { iris: undefined, out: 0.5 }), ...A.nose(0.03, [0.055, 0.042, 0.035])], // prettier-ignore
+    paint: (p, n, q) =>
+      q.part === 'paw' ? mixed(0, 0, 0.7)
+      : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.3, 0.15, p[1]) * 0.6)
+      : q.part === 'jaw' ? 1
+      : q.part === 'head' ? mixed(soft(0.1, -0.2, n[1]) * 0.95)
+      : mixed(PAINT.under(n, -0.3, -0.75)), // prettier-ignore
+    goes: { tail: [0.12, 0.6], bend: 0.46 },
+    ...o,
+  });
+const otter = slink(0.3),
+  ferret = slink(0.14),
+  marten = slink(0.2),
+  // the same build, smaller and smaller
+  polecat = slink(0.15),
+  stoat = slink(0.11),
+  weasel = slink(0.07);
+
+// a lynx: long legs, a stump of a tail and tufted ears
+const lynx = make({
+  H: 0.62,
+  like: PAW,
+  zf: -0.42,
+  zr: 0.46,
+  hind: [[0.82, -0.02], [0.54, -0.18], [0.23, 0.11], [0.045, 0.03], [0.012, -0.05]],
+  fore: [[0.88, 0.03], [0.69, -0.13], [0.5, 0.04], [0.15, 0.01], [0.045, -0.03], [0.012, -0.1]],
+  trunk: [[-0.55, 0.86, 0.66, 0.055], [-0.47, 0.95, 0.55, 0.11], [-0.34, 1.0, 0.49, 0.14], [-0.12, 0.965, 0.485, 0.15], [0.12, 0.96, 0.495, 0.155], [0.32, 1.0, 0.53, 0.15], [0.47, 1.0, 0.59, 0.135], [0.57, 0.92, 0.66, 0.07]], // prettier-ignore
+  neck: [[0.82, -0.36, 0.15, 0.2, 0.11], [0.93, -0.49, 0.12, 0.15, 0.095], [1.03, -0.57, 0.1, 0.12, 0.09], [1.11, -0.62, 0.095, 0.105, 0.09], [1.15, -0.66, 0.085, 0.09, 0.085]], // prettier-ignore
+  head: { long: 0.27, dip: 0.14, ...FACE.cat, full: 1.08, blunt: 0.65, ear: { at: [0.19, 0.22, 0.2], tip: [0.18, 0.75, 0.3], wide: 0.14, open: [0.35, -0.05, -1], roll: 0.5, wides: 0.15, sharp: 3.5, base: 0.9 } }, // prettier-ignore
+  tail: [[0.84, 0.56, 0.05], [0.8, 0.66, 0.045], [0.74, 0.72, 0.035], [0.7, 0.74, 0.012]],
+  bone: 1.3,
+  flesh: 1.05,
+  foot: 1.5,
+  face: A => [...A.mouth([0.78, -0.12], -0.085), ...A.eyes(0.68, 0.085, 0.075, { iris: 2, pupil: 'upright', out: 0.7, ahead: 0.215, brow: 1.05 }), ...A.nose(0.015, [0.05, 0.034, 0.03])], // prettier-ignore
+  paint: (p, n, q) =>
+    q.part === 'paw' ? 0
+    : q.part === 'jaw' ? 1
+    : q.part === 'tail' ? mixed(0, 0, soft(2.0, 2.6, q.u))
+    : q.part === 'head' ? mixed(soft(4.4, 5.2, q.u) * soft(0.75, 0.3, q.c))
+    : mixed(max(soft(-0.4, -0.75, n[1]), 0), 0, 0.3 * soft(0.55, 0.9, sin(p[0] * 60) * sin(p[2] * 55))), // prettier-ignore
+  goes: { of: 'dog', gallop: 'rotary', bend: 0.3, sway: 0.06, line: 1, lag: 0.21, nods: 0.012, tail: [-0.2, 0.5] },
+});
+
 // ---- grazers people keep
 const cow = ox =>
   make({
@@ -312,6 +396,50 @@ const donkey = equine({
     : q.part === 'head' ? mixed(max(soft(5, 5.7, q.u), 0.9 * soft(0.05, 0.028, hypot(p[1] - 1.13, p[2] + 0.83)) * 0)) : q.part === 'jaw' ? 1
     : mixed(max(PAINT.under(n, -0.4, -0.75), 0), 0, max(soft(0.028, 0.016, abs(p[0])) * soft(0.6, 0.8, n[1]), q.part === 'trunk' ? soft(0.03, 0.02, abs(p[2] + 0.31)) * soft(0.68, 0.76, p[1]) : 0)), // prettier-ignore
   goes: { sway: 0.028, tail: [0, 0.8], swish: 0.4, streams: 0.5 },
+});
+// a mule: a donkey's long ears and a horse's size
+const mule = equine({
+  H: 1.34,
+  wide: 1.12,
+  trunk: [[-0.55, 0.83, 0.6, 0.06], [-0.47, 0.92, 0.5, 0.118], [-0.34, 1.0, 0.45, 0.156], [-0.14, 0.975, 0.42, 0.182], [0.08, 0.955, 0.42, 0.195], [0.28, 0.975, 0.48, 0.186], [0.42, 1.0, 0.555, 0.178], [0.535, 0.965, 0.625, 0.15], [0.61, 0.865, 0.705, 0.078]], // prettier-ignore
+  neck: [[0.745, -0.315, 0.21, 0.22, 0.118], [0.885, -0.46, 0.155, 0.175, 0.093], [1.03, -0.575, 0.122, 0.132, 0.078], [1.155, -0.66, 0.097, 0.105, 0.068], [1.215, -0.71, 0.075, 0.082, 0.06]], // prettier-ignore
+  head: { long: 0.42, dip: 0.71, ...scaledFace(FACE.horse, { w: 1.05, up: 1.04, muzzle: 1.06 }), blunt: 0.42, ear: { at: [0.035, 0.12, 0.085], tip: [-0.14, 0.56, 0.19], wide: 0.072, open: [0.5, 0.0, -1], roll: 0.78, wides: 0.42 } }, // prettier-ignore
+  tail: [[0.955, 0.57, 0.032], [0.915, 0.64, 0.032], [0.75, 0.685, 0.035], [0.58, 0.69, 0.048], [0.42, 0.685, 0.04], [0.29, 0.67, 0.008]],
+  bone: 1.12,
+  flesh: 1.08,
+  more: [{ part: 'mane', at: [[0, 1.0, -0.4, 0.045, 0.03, 0.016], [0, 1.06, -0.49, 0.055, 0.035, 0.02], [0, 1.15, -0.59, 0.055, 0.035, 0.02], [0, 1.24, -0.68, 0.05, 0.035, 0.02], [0, 1.27, -0.73, 0.03, 0.022, 0.014]], bone: u => (u < 1 ? [['chest', 1 - u], ['neck', u]] : u < 2.4 ? [['neck', (2.4 - u) / 1.4], ['nape', (u - 1) / 1.4]] : [['nape', 1]]) }], // prettier-ignore
+  face: A => [
+    ...A.mouth([0.78, -0.085], -0.058), ...A.eyes(0.36, 0.06, 0.044, { out: 0.12 }),
+    ...A.nostrils(0.012, 0.062, [0.0204, 0.0382, 0.0136], 3),
+  ],
+  paint: (p, n, q) =>
+    q.part === 'hoof' || q.part === 'mane' || q.part === 'tail' ? 3
+    : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.4, 0.27, p[1]) * 0.7)
+    : q.part === 'head' ? mixed(soft(4.9, 5.8, q.u)) : q.part === 'jaw' ? 1
+    : mixed(PAINT.under(n, -0.45, -0.8)), // prettier-ignore
+  goes: { sway: 0.028, tail: [0, 0.8], swish: 0.4, streams: 0.5 },
+});
+// a camel: one hump, a neck that dips and rises again, long legs, a small head held level
+const camel = equine({
+  H: 1.82,
+  wide: 1.15,
+  trunk: [[-0.48, 0.8, 0.62, 0.045], [-0.4, 0.89, 0.54, 0.09], [-0.28, 0.93, 0.51, 0.122], [-0.12, 0.975, 0.5, 0.14], [0.03, 1.125, 0.505, 0.145], [0.14, 1.11, 0.53, 0.138], [0.27, 0.955, 0.57, 0.122], [0.4, 0.905, 0.62, 0.112], [0.5, 0.855, 0.68, 0.06]], // prettier-ignore
+  sq: 2.1,
+  neck: [[0.7, -0.4, 0.13, 0.15, 0.08], [0.69, -0.56, 0.085, 0.1, 0.055], [0.8, -0.69, 0.064, 0.078, 0.046], [0.95, -0.76, 0.058, 0.066, 0.042], [1.06, -0.81, 0.052, 0.056, 0.042]], // prettier-ignore
+  head: { long: 0.29, dip: 0.3, ...FACE.horse, full: 1.0, blunt: 0.45, ear: { at: [0.04, 0.085, 0.07], tip: [0.02, 0.19, 0.11], wide: 0.045, open: [0.45, 0.0, -1], roll: 0.6, wides: 0.4 } }, // prettier-ignore
+  tail: [[0.84, 0.49, 0.025], [0.79, 0.55, 0.02], [0.68, 0.565, 0.016], [0.56, 0.57, 0.022], [0.45, 0.565, 0.028], [0.37, 0.56, 0.006]],
+  bone: 1.0,
+  flesh: 0.95,
+  face: A => [
+    ...A.mouth([0.74, -0.08], -0.055), ...A.eyes(0.4, 0.062, 0.04, { out: 0.2 }),
+    ...A.nostrils(0.01, 0.05, [0.014, 0.022, 0.01], 3),
+  ],
+  paint: (p, n, q) =>
+    q.part === 'hoof' || q.part === 'tail' ? 3
+    : q.part === 'fore' || q.part === 'hind' ? mixed(0.5 * soft(0.4, 0.25, p[1]))
+    : q.part === 'head' ? mixed(soft(4.8, 5.8, q.u) * 0.7) : q.part === 'jaw' ? 1
+    : mixed(PAINT.under(n, -0.45, -0.85) * 0.8), // prettier-ignore
+  goes: { sway: 0.05, nods: 0.07, tail: [0, 0.5], swish: 0.25 },
 });
 const goatish = o =>
   make({
@@ -560,6 +688,7 @@ void PAW; void min; void line; // prettier-ignore
 
 export const MENAGERIE = {
   deer: [deer(false), deer(true)],
+  roe: [deer(false, 0.78)],
   wolf: [wolf],
   dog: [dog],
   fox: [fox],
@@ -568,6 +697,20 @@ export const MENAGERIE = {
   ox: [cow(true)],
   horse: [horse],
   donkey: [donkey],
+  mule: [mule],
+  camel: [camel],
+  badger: [badger],
+  otter: [otter],
+  ferret: [ferret],
+  marten: [marten],
+  wildcat: [{ ...cat, H: 0.34 }],
+  lynx: [lynx],
+  jackal: [{ ...fox, H: 0.46 }],
+  elk: [deer(true, 1.62), deer(false, 1.45)],
+  auroch: [{ ...cow(false), H: 1.58 }],
+  polecat: [polecat],
+  stoat: [stoat],
+  weasel: [weasel],
   goat: [goat],
   sheep: [sheep],
   ibex: [wildGoat(true)],

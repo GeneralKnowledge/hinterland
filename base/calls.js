@@ -2,6 +2,9 @@
 // none, something made from a few sliding tones and some breath, as everything in sound.js is. Quiet on purpose: near is 0..1.
 // voice(f): [[seconds, times f], ...] how the pitch goes; form: the hollow of the mouth, as filters [hertz, sharpness, how much].
 const CALLS = {
+  cuckoo: { parts: [[0, 0.28, [1, 1]], [0.46, 0.4, [0.8, 0.8]]], f: 660, form: [[680, 2, 1], [1350, 3, 0.2]], air: 0, v: 0.7, soft: true }, // prettier-ignore
+  drum: { n: [12, 16], gap: 0.047, len: 0.022, f: 0, form: [[950, 7, 1], [1900, 8, 0.4]], air: 1, v: 1 },
+  lark: { n: [9, 15], gap: 0.1, len: 0.085, f: 3100, bend: [1, 1.3, 0.85], form: [[3300, 1.5, 1]], air: 0, v: 0.16, soft: true }, // prettier-ignore
   hen: { n: [2, 5], gap: 0.19, len: 0.09, f: 430, bend: [1, 1.35, 0.8], form: [[900, 3, 1], [2100, 4, 0.5]], air: 0.15, v: 0.5 }, // prettier-ignore
   flap: { n: [4, 6], gap: 0.075, len: 0.06, f: 0, form: [[700, 0.8, 1]], air: 1, v: 0.7 },
   clapper: {

@@ -10,7 +10,7 @@ import { YEAR } from 'base/world.js';
 import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
 import { voices } from './nerve.js';
-import { LAKE } from './lands.js';
+import { ERG, shares, LAKE } from './lands.js';
 import { sample, water, deep } from './map.js';
 
 // Trees that owls and squirrels have a use for: none of the bushes and thorns of the dry lands and the heights.
@@ -219,6 +219,8 @@ export class Smalls extends Small {
           return y > sample(x, z) ? y : -1e9;
         },
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
+        winter,
+        spring: () => (g.date() % YEAR) / (YEAR / 4) < 1,
         low: () => smooth(0.65, 0.3, g.sky.sun.y),
         frogs: () => voices(g.date()).frogs,
         warm: () => (winter() ? 0 : smooth(0, 0.3, g.sky.sun.y) * (1 - (g.air?.rain ?? 0))),
@@ -226,7 +228,7 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          (g.habitats?.near(kind, x, z, r) ?? [])
+          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : kind === 'trunk' ? this.#trunks(x, z, r) : kind === 'dunes' ? this.#sand(x, z, r) : kind === 'lawn' ? this.#lawns(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
@@ -273,6 +275,108 @@ export class Smalls extends Small {
       return null;
     }).filter(Boolean);
     return this.edge.filter((p, i) => (kind === 'bank') === i % 3 > 0 && Math.hypot(p.x - x, p.z - z) < r);
+  }
+  // Open grass with no tree, house or water by, where a hare lies up: one in some squares of sixty metres.
+  #open(x, z, r) {
+    const { g } = this,
+      C = 60,
+      l = [];
+    this.open ??= new Map();
+    for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++)
+      for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) {
+        const k = i * 8192 + j;
+        let p = this.open.get(k);
+        if (p === undefined) {
+          const X = (i + 0.2 + 0.6 * hash(i, j, 1014)) * C,
+            Z = (j + 0.2 + 0.6 * hash(i, j, 1015)) * C,
+            free =
+              hash(i, j, 1016) < 0.3 &&
+              water(X, Z) < sample(X, Z) - 0.2 &&
+              [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => Math.abs(sample(X + a, Z + b) - sample(X, Z)) < 1.2) && // on the level
+              !g.grove.around(X, Z, 18).length &&
+              !(g.cities ?? []).some(c => Math.hypot(c.at.x - X, c.at.z - Z) < c.at.wide) &&
+              !(g.yard?.places() ?? []).some(q => Math.hypot(q.h.x - X, q.h.z - Z) < 70);
+          this.open.set(k, (p = free ? { id: `form ${k}`, x: X, z: Z } : null));
+        }
+        if (p) l.push(p);
+      }
+    return l;
+  }
+  // A sett here and there among trees, on a slope or the flat, away from houses: one in some squares of a hundred and fifty metres.
+  #woods(x, z, r) {
+    const { g } = this,
+      C = 150,
+      l = [];
+    this.dens ??= new Map();
+    for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++)
+      for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) {
+        const k = i * 8192 + j;
+        let p = this.dens.get(k);
+        if (p === undefined) {
+          const X = (i + 0.2 + 0.6 * hash(i, j, 1031)) * C,
+            Z = (j + 0.2 + 0.6 * hash(i, j, 1032)) * C,
+            free =
+              hash(i, j, 1033) < 0.5 &&
+              water(X, Z) < sample(X, Z) - 0.5 &&
+              g.grove.around(X, Z, 14).length > 2 &&
+              !(g.cities ?? []).some(c => Math.hypot(c.at.x - X, c.at.z - Z) < c.at.wide + 60);
+          this.dens.set(k, (p = free ? { id: `sett ${k}`, x: X, z: Z } : null));
+        }
+        if (p) l.push(p);
+      }
+    return l;
+  }
+  // Open places on the sand, one to a square of forty metres.
+  #sand(x, z, r) {
+    const C = 40,
+      l = [];
+    for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++)
+      for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) {
+        const X = (i + 0.2 + 0.6 * hash(i, j, 1101)) * C,
+          Z = (j + 0.2 + 0.6 * hash(i, j, 1102)) * C;
+        if (shares(X, Z)[ERG] > 0.6 && water(X, Z) < sample(X, Z) - 0.2) l.push({ id: `dune ${i} ${j}`, x: X, z: Z, dry: true }); // prettier-ignore
+      }
+    return l;
+  }
+  // Peacocks walk before one great house in each city: the door farthest up its hill.
+  #lawns(x, z, r) {
+    return (this.g.cities ?? [])
+      .filter(c => c.doors?.length && Math.hypot(c.at.x - x, c.at.z - z) < c.at.wide + r)
+      .map(c => {
+        this.lawn ??= new Map();
+        let p = this.lawn.get(c);
+        if (!p) {
+          const d = c.doors.filter(d => !d.aloft).reduce((a, b) => (sample(c.at.x + b.x, c.at.z + b.z) > sample(c.at.x + a.x, c.at.z + a.z) ? b : a)); // prettier-ignore
+          this.lawn.set(c, (p = { id: `lawn ${c.at.id}`, x: c.at.x + d.x + 2, z: c.at.z + d.z + 2 }));
+        }
+        return p;
+      })
+      .filter(p => Math.hypot(p.x - x, p.z - z) < r);
+  }
+  #trunks(x, z, r) {
+    return this.g.grove.around(x, z, r).map(e => ({ id: `trunk ${Math.round(e.d.x * 3)} ${Math.round(e.d.z * 3)}`, x: e.d.x, z: e.d.z, r: e.d.r })); // prettier-ignore
+  }
+  // Where rats have something to eat: the rubbish heaps outside the villages, the farms' stores, and in the cities a door here and there, its house's
+  // hole beside it.
+  #holes(x, z, r) {
+    const { g } = this,
+      near = o => Math.abs(o.x - x) < r && Math.abs(o.z - z) < r,
+      l = [];
+    for (const [id, m] of g.edge?.middens.at ?? []) if (m && near(m)) l.push({ id: `midden ${id}`, x: m.x + 0.9, z: m.z, r: 3 }); // prettier-ignore
+    for (const { key, h } of g.yard?.places() ?? []) {
+      const s = h.store && { x: h.x + h.store.x + 1.8, z: h.z + h.store.z };
+      if (s && near(s)) l.push({ id: `store ${key}`, ...s, r: 2.5 });
+    }
+    for (const c of g.cities ?? []) {
+      const at = c.at;
+      if (Math.abs(x - at.x) > at.wide + r || Math.abs(z - at.z) > at.wide + r) continue;
+      for (const d of c.doors ?? []) {
+        // (its doors are measured from the middle of the city)
+        const p = { x: at.x + d.x, z: at.z + d.z };
+        if (!d.aloft && near(p) && hash(Math.round(p.x), Math.round(p.z), 1006) < 0.12) l.push({ id: `door ${Math.round(p.x)} ${Math.round(p.z)}`, ...p, r: 2 }); // prettier-ignore
+      }
+    }
+    return l;
   }
   // Flies go to the dead, and to cows.
   #reeks() {

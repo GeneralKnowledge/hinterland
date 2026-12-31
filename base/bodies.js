@@ -5,6 +5,7 @@ import { coarser } from './coarser.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { homeV, homeF, bowedShade } from './glsl-folk.js';
 import { MENAGERIE } from './menagerie.js';
+import { room } from './room.js';
 import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
@@ -680,6 +681,43 @@ export const KINDS = {
         ? +(p[2] > 0.125 || n[1] < -0.55)
         : part === 'head'
           ? +(p[1] < 0.005 && n[1] < -0.3)
+          : 0,
+  },
+  // a brown hare: half as big again as a rabbit and leaner, long in the leg, its long ears tipped with black
+  hare: {
+    tall: 0.15,
+    wide: 0.07,
+    trunk: [
+      egg([0, 0.21, 0.09], [0.078, 0.1, 0.115]),
+      egg([0, 0.19, -0.07], [0.06, 0.075, 0.12]),
+      egg([0, 0.235, 0.215], [0.028, 0.032, 0.028]),
+    ],
+    neck: [0, 0.235, -0.165],
+    up: 0,
+    down: 1,
+    hip: [0.062, 0.14],
+    legs: [0.04, 0.13, 0.11],
+    thick: 0.13,
+    heads: [
+      [
+        cap([0, -0.02, 0.014], [0, 0.022, -0.026], 0.04, 0.036),
+        egg([0, 0.032, -0.048], [0.037, 0.039, 0.058]),
+        egg([0, 0.018, -0.096], [0.023, 0.022, 0.025]),
+        ...both(s => [cap([s * 0.017, 0.064, -0.018], [s * 0.034, 0.205, 0.03], 0.017, 0.009)]),
+      ],
+    ],
+    beads: [[...both(s => [[[s * 0.034, 0.042, -0.058], 0.0095, 3]]), [[0, 0.024, -0.118], 0.006, 2]]],
+    cell: 0.024,
+    fine: 0.015,
+    melt: 0.028,
+    far: 120,
+    mark: (p, n, part) =>
+      part === 'trunk'
+        ? +(p[2] > 0.19 || n[1] < -0.55)
+        : part === 'head'
+          ? p[1] > 0.172
+            ? 3
+            : +(p[1] < 0.005 && n[1] < -0.3)
           : 0,
   },
   frog: {
@@ -1899,7 +1937,224 @@ export const KINDS = {
     far: 25,
     mark: () => 0,
   },
+  // a brown rat: humped, long in the nose, small round ears, and a bare tail as long as itself
+  rat: {
+    tall: 0.05,
+    wide: 0.05,
+    trunk: [
+      egg([0, 0.055, 0.03], [0.045, 0.046, 0.075]),
+      egg([0, 0.05, -0.04], [0.034, 0.036, 0.055]),
+      cap([0, 0.047, -0.075], [0, 0.038, -0.14], 0.024, 0.006),
+      ...both(s => [
+        egg([s * 0.026, 0.085, -0.066], [0.016, 0.018, 0.006]),
+        egg([s * 0.03, 0.012, -0.05], [0.01, 0.014, 0.022]),
+        egg([s * 0.04, 0.018, 0.07], [0.014, 0.022, 0.03]),
+      ]),
+      cap([0, 0.04, 0.095], [0, 0.012, 0.19], 0.01, 0.006),
+      cap([0, 0.012, 0.19], [0.02, 0.008, 0.29], 0.006, 0.003),
+    ],
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    cell: 0.014,
+    melt: 0.016,
+    far: 45,
+    mark: p => (p[2] > 0.11 || p[1] < 0.02 ? 1 : p[2] < -0.13 ? 1 : 0),
+  },
 };
+// Mules and camels are only ever drawn from their skins (menagerie.js): what else is asked of a kind, the donkey's will do.
+KINDS.mule = { ...KINDS.donkey, tall: 0.9, wide: 0.28 };
+KINDS.camel = { ...KINDS.donkey, tall: 1.25, wide: 0.32, neck: [0, 1.3, -0.7] };
+KINDS.badger = { ...KINDS.donkey, tall: 0.26, wide: 0.14, neck: [0, 0.25, -0.2] };
+KINDS.otter = { ...KINDS.donkey, tall: 0.23, wide: 0.11, neck: [0, 0.22, -0.2] };
+KINDS.ferret = { ...KINDS.donkey, tall: 0.11, wide: 0.05, neck: [0, 0.1, -0.1] };
+KINDS.roe = { ...KINDS.deer, tall: 0.62, wide: KINDS.deer.wide * 0.66 };
+// Voles and shrews are mice to look at, in other coats.
+KINDS.vole = KINDS.mouse;
+KINDS.shrew = { ...KINDS.mouse, tall: 0.012 };
+// A game bird: the blackbird's build, k times as big, with as long a tail as is asked for.
+const gamebird = (k, tail) => {
+  const b = KINDS.blackbird,
+    v = l => l.map(x => x * k);
+  return {
+    ...b,
+    tall: 0.07 * k,
+    wide: 0.035 * k,
+    trunk: [
+      egg(v([0, 0.077, -0.012]), v([0.038, 0.04, 0.06])),
+      egg(v([0, 0.092, -0.048]), v([0.024, 0.028, 0.03])),
+      egg(v([0, 0.078, 0.045]), v([0.03, 0.027, 0.045])),
+      cap(v([0, 0.082, 0.075]), v([0, 0.07, 0.075 + tail]), 0.014 * k, 0.002 * k),
+      ...both(s => [cap(v([s * 0.03, 0.09, -0.03]), v([s * 0.02, 0.083, 0.072]), 0.018 * k, 0.006 * k)]),
+    ],
+    neck: v([0, 0.108, -0.066]),
+    hip: [0.06 * k, 0],
+    legs: [0.014 * k, 0, 0],
+    heads: [[egg(v([0, 0.014, -0.006]), v([0.019, 0.019, 0.022])), cap(v([0, 0.012, -0.026]), v([0, 0.008, -0.04]), 0.006 * k, 0.001 * k)]],
+    beads: [on => eyes(on, 0.016 * k, -0.014 * k, 0.0032 * k, { lid: -1 })],
+    wings: { ...b.wings, at: v(b.wings.at), out: b.wings.out * k, near: b.wings.near.map(v), tip: b.wings.tip.map(v) },
+    cell: 0.0088 * k,
+    fine: 0.0062 * k,
+    melt: 0.011 * k,
+    far: 90,
+  };
+};
+// the cock pheasant: a dark head, a white ring, copper all over; the partridge is round, brown and short in the tail
+KINDS.pheasant = { ...gamebird(2.6, 0.2), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : p[1] > 0.262 && p[2] < -0.12 ? 2 : 0) };
+KINDS.partridge = { ...gamebird(1.8, 0.035), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : +(n[1] < -0.4)) };
+// Snakes lie in loose curves. An adder has a dark zigzag down its back; a grass snake a pale collar behind its head.
+const snake = (long, r, mark) => {
+  const at = u => [0.07 * long * Math.sin(u * 7.2), r, (u - 0.5) * long];
+  return {
+    tall: 0.02,
+    wide: 0.04,
+    trunk: Array.from({ length: 14 }, (_, i) => cap(at(i / 14), at((i + 1) / 14), r * Math.min(1, 0.6 + i / 6) * Math.min(1, (14 - i) / 6), r * Math.min(1, 0.6 + (i + 1) / 6) * Math.min(1, (13.3 - i) / 6))).concat(egg(at(-0.02), [r * 1.15, r * 0.75, r * 2])), // prettier-ignore
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    beads: [],
+    cell: r * 0.8,
+    melt: r,
+    far: 30,
+    mark: (p, n) => mark(p[0] - 0.07 * long * Math.sin((p[2] / long + 0.5) * 7.2), p[2] / long, n),
+  };
+};
+KINDS.adder = snake(0.62, 0.017, (x, u, n) => (n[1] < -0.3 ? 1 : n[1] > 0.5 && Math.abs(x - 0.006 * (Math.abs(((u * 26) % 2) + 2 - 2 * Math.floor(((u * 26) % 2 + 2) / 2) - 1) * 2 - 1)) < 0.005 ? 3 : 0)); // prettier-ignore
+KINDS.grassnake = snake(0.9, 0.016, (x, u, n) => (n[1] < -0.3 ? 1 : u > -0.43 && u < -0.39 ? 1 : n[1] > 0.3 && Math.abs(x) > 0.007 && Math.sin(u * 90) > 0.8 ? 3 : 0)); // prettier-ignore
+KINDS.polecat = { ...KINDS.donkey, tall: 0.12, wide: 0.055, neck: [0, 0.11, -0.1] };
+KINDS.stoat = { ...KINDS.donkey, tall: 0.09, wide: 0.04, neck: [0, 0.08, -0.08] };
+KINDS.weasel = { ...KINDS.donkey, tall: 0.055, wide: 0.025, neck: [0, 0.05, -0.05] };
+// a crayfish: a jointed brown shell, two claws held out in front, a fan of a tail
+KINDS.crayfish = {
+  tall: 0.02,
+  wide: 0.025,
+  trunk: [
+    egg([0, 0.02, -0.01], [0.018, 0.016, 0.034]),
+    ...[0, 1, 2, 3].map(i => egg([0, 0.017, 0.024 + i * 0.015], [0.015 - i * 0.0015, 0.012 - i * 0.001, 0.01])),
+    egg([0, 0.012, 0.09], [0.022, 0.004, 0.014]),
+    ...both(s => [
+      cap([s * 0.012, 0.018, -0.035], [s * 0.032, 0.014, -0.058], 0.005, 0.005),
+      egg([s * 0.033, 0.015, -0.076], [0.01, 0.007, 0.022]),
+      cap([s * 0.004, 0.026, -0.042], [s * 0.04, 0.03, -0.1], 0.0014, 0.0008),
+      ...[0, 1, 2, 3].map(i => cap([s * 0.013, 0.014, -0.02 + i * 0.012], [s * 0.038, 0.002, -0.026 + i * 0.018], 0.0032, 0.002)),
+    ]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.006,
+  melt: 0.006,
+  far: 20,
+  mark: p => (p[1] < 0.008 ? 1 : 0),
+};
+// a hedgehog: a dome of spines, and a small pointed face down at the front
+KINDS.hedgehog = {
+  tall: 0.07,
+  wide: 0.08,
+  trunk: [
+    egg([0, 0.062, 0.012], [0.07, 0.056, 0.098]),
+    cap([0, 0.042, -0.065], [0, 0.028, -0.135], 0.032, 0.008),
+    ...Array.from({ length: 130 }, (_, i) => {
+      // spread evenly over the dome, each leaning back
+      const u = 1 - (i + 0.5) / 130,
+        a = i * 2.39996,
+        r = Math.sqrt(1 - u * u * 0.9),
+        d = [Math.sin(a) * r, u * 0.95, Math.cos(a) * r],
+        from = [d[0] * 0.064, 0.062 + d[1] * 0.05, 0.012 + d[2] * 0.092];
+      return cap(from, [from[0] + d[0] * 0.024, from[1] + d[1] * 0.024, from[2] + d[2] * 0.012 + 0.016], 0.0045, 0.0008);
+    }),
+    ...both(s => [egg([s * 0.035, 0.012, -0.05], [0.012, 0.012, 0.018]), egg([s * 0.04, 0.012, 0.06], [0.012, 0.012, 0.018])]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  beads: [],
+  cell: 0.009,
+  melt: 0.004,
+  far: 45,
+  mark: p => (p[2] < -0.07 ? (p[2] < -0.128 ? 3 : 1) : p[1] < 0.03 ? 1 : Math.hypot(p[0] / 0.07, (p[1] - 0.062) / 0.056, (p[2] - 0.012) / 0.098) > 1.22 ? 2 : 0),
+};
+KINDS.marten = { ...KINDS.donkey, tall: 0.16, wide: 0.07, neck: [0, 0.15, -0.13] };
+KINDS.wildcat = { ...KINDS.cat, tall: KINDS.cat.tall * 1.25 };
+KINDS.lynx = { ...KINDS.donkey, tall: 0.5, wide: 0.14, neck: [0, 0.5, -0.3] };
+KINDS.elk = { ...KINDS.deer, tall: 1.35, wide: KINDS.deer.wide * 1.4 };
+KINDS.auroch = { ...KINDS.cow, tall: KINDS.cow.tall * 1.25, wide: KINDS.cow.wide * 1.25 };
+KINDS.toad = KINDS.frog;
+KINDS.newt = KINDS.lizard;
+// a great spotted woodpecker: black and white, red under the tail and at the nape
+KINDS.woodpecker = { ...KINDS.blackbird, mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[1] > 0.02 && p[2] > 0 ? 2 : n[1] < -0.1 ? 1 : 0) : p[2] > 0.07 && n[1] < 0 ? 2 : n[1] < -0.3 || Math.abs(Math.abs(p[0]) - 0.02) < 0.008 ? 1 : 0) }; // prettier-ignore
+KINDS.jackal = { ...KINDS.fox, tall: KINDS.fox.tall * 1.2 };
+// the peacock: blue neck, green back and a long train full of eyes
+KINDS.peacock = { ...gamebird(3.1, 0.42), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 0 : p[2] > 0.3 ? (Math.sin(p[2] * 70) * Math.sin(p[0] * 120) > 0.35 ? 2 : 1) : p[2] < 0 ? 0 : 1) }; // prettier-ignore
+KINDS.scorpion = {
+  tall: 0.02,
+  wide: 0.02,
+  trunk: [
+    egg([0, 0.012, 0], [0.016, 0.008, 0.028]),
+    ...[0, 1, 2, 3, 4].map(i => egg([0, 0.014 + i * i * 0.0035, 0.03 + i * 0.012 - i * i * 0.0018], [0.007, 0.006, 0.008])),
+    cap([0, 0.072, 0.048], [0, 0.064, 0.03], 0.005, 0.001),
+    ...both(s => [
+      cap([s * 0.01, 0.012, -0.022], [s * 0.03, 0.012, -0.036], 0.0035, 0.0035),
+      egg([s * 0.031, 0.012, -0.048], [0.008, 0.005, 0.014]),
+      ...[0, 1, 2, 3].map(i => cap([s * 0.012, 0.01, -0.012 + i * 0.01], [s * 0.034, 0.001, -0.02 + i * 0.017], 0.0022, 0.0015)),
+    ]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.0045,
+  melt: 0.004,
+  far: 18,
+  mark: p => (p[1] > 0.06 ? 3 : 0),
+};
+KINDS.snail = {
+  tall: 0.02,
+  wide: 0.012,
+  trunk: [
+    egg([0, 0.02, 0.006], [0.011, 0.016, 0.017]),
+    cap([0, 0.005, -0.028], [0, 0.004, 0.026], 0.006, 0.003),
+    cap([0, 0.008, -0.026], [0, 0.02, -0.034], 0.0035, 0.003),
+    ...both(s => [cap([s * 0.002, 0.02, -0.034], [s * 0.008, 0.032, -0.038], 0.0012, 0.0012)]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.0032,
+  melt: 0.003,
+  far: 15,
+  mark: p => (p[1] > 0.012 && p[2] > -0.014 ? 0 : 1),
+};
+KINDS.beetle = {
+  tall: 0.012,
+  wide: 0.01,
+  trunk: [
+    egg([0, 0.009, 0.005], [0.009, 0.007, 0.013]),
+    egg([0, 0.008, -0.011], [0.0055, 0.005, 0.006]),
+    ...both(s => [0, 1, 2].map(i => cap([s * 0.006, 0.006, -0.006 + i * 0.007], [s * 0.016, 0.001, -0.012 + i * 0.012], 0.0013, 0.001))),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.0028,
+  melt: 0.002,
+  far: 10,
+  mark: () => 0,
+};
+KINDS.wasp = KINDS.fly;
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,
@@ -2418,7 +2673,8 @@ export class Bodies {
     }
     const coat = [
       this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
-      o.pied ?? 0,
+      // how much is patched (under 1), which markings, and how tall its kind stands, by which the markings are placed
+      Math.min(0.99, o.pied ?? 0) + (o.pattern ?? 0) + 16 * Math.round(MENAGERIE[o.kind][0].H * 100),
       (o.mark ?? -1) + 1,
       o.seed ?? 0,
     ];
@@ -2571,6 +2827,7 @@ export class Bodies {
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
     this.list = list;
+    room(list, k => MENAGERIE[k]?.[0].H, o => Math.abs(o.x - this.stage.eye.x) > 90 || Math.abs(o.z - this.stage.eye.z) > 90);
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
       now = performance.now();
     at.x = Math.round(this.stage.eye.x);

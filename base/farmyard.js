@@ -5,6 +5,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { Bodies, KINDS } from './bodies.js';
 import { Company } from './company.js';
 import { own } from './herds.js';
+import { pets } from './pets.js';
 import { habit, bout, drop, post } from './atease.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
@@ -12,20 +13,26 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   any = l => l[Math.floor(Math.random() * l.length)];
 // Four colours each: back, belly or second colour, horn, muzzle or comb, and the darkest.
 export const COATS = {
-  cow: [[0x5a2f17, 0xb8a88c, 0xb9a58a, 0x1a1410], [0x1c1917, 0xc9c2b4, 0xb9a58a, 0x120f0d], [0x8a6239, 0xc2ab86, 0xa98f6d, 0x1a1410], [0x6d6a62, 0xbdb6a6, 0xb9a58a, 0x171412]], // prettier-ignore
-  goat: [[0xb9ae98, 0xd6cfbf, 0x5d5345, 0x1c1814], [0x4a3524, 0xa99b83, 0x5d5345, 0x1c1814], [0x2a2622, 0x8d8371, 0x5d5345, 0x14110f]], // prettier-ignore
+  cow: [[0x5a2f17, 0xb8a88c, 0xb9a58a, 0x1a1410], [0x1c1917, 0xc9c2b4, 0xb9a58a, 0x120f0d], [0x8a6239, 0xc2ab86, 0xa98f6d, 0x1a1410], [0x6d6a62, 0xbdb6a6, 0xb9a58a, 0x171412], [0x8a4a1a, 0xc2a478, 0xb9a58a, 0x1a1410]], // prettier-ignore
+  goat: [[0xb9ae98, 0xd6cfbf, 0x5d5345, 0x1c1814], [0x4a3524, 0xa99b83, 0x5d5345, 0x1c1814], [0x2a2622, 0x8d8371, 0x5d5345, 0x14110f], [0xbdb6a4, 0xc9c2b2, 0x6d6353, 0x2a241e]], // prettier-ignore
   donkey: [[0x6f665c, 0xb8ae9d, 0x4a4038, 0x1b1715], [0x4e3d2f, 0xa8977f, 0x4a4038, 0x14100e], [0x8b7f70, 0xc8bfae, 0x4a4038, 0x2a231f]], // prettier-ignore
+  // bay, dark brown, mouse grey
+  mule: [[0x55331f, 0xa8977f, 0x2a1a12, 0x120c0a], [0x2e1f17, 0x9a8a74, 0x1a1412, 0x0c0908], [0x6b6258, 0xb8ae9d, 0x3a332c, 0x17130f]], // prettier-ignore
+  // the pale one, and the dark one that is marked like a polecat
+  ferret: [[0xb8a67e, 0xc8bc98, 0x8a7450, 0x140e0a], [0x4a3420, 0xb8a888, 0x2a1c10, 0x0c0806]], // prettier-ignore
+  // sand, dark, pale
+  camel: [[0x9a7442, 0xb89a6a, 0x6e5432, 0x1d150d], [0x6b4a2a, 0x8a6c46, 0x4a3320, 0x140e08], [0xb5a07a, 0xcab894, 0x8a785a, 0x2a2014]], // prettier-ignore
   pack: [[0x8a6d42, 0x9b8b6a, 0x4b3421, 0x1a120c]],
   // bay, black, grey, chestnut
-  horse: [[0x5a3420, 0x5a3420, 0x2a1a12, 0x120c0a], [0x241c19, 0x2a211d, 0x1a1412, 0x0c0908], [0x9a958c, 0xb8b3a8, 0x5e5a55, 0x2a2624], [0x7a4424, 0x8a5430, 0x5a3018, 0x4a2814]], // prettier-ignore
+  horse: [[0x5a3420, 0x5a3420, 0x2a1a12, 0x120c0a], [0x241c19, 0x2a211d, 0x1a1412, 0x0c0908], [0x9a958c, 0xb8b3a8, 0x5e5a55, 0x2a2624], [0x7a4424, 0x8a5430, 0x5a3018, 0x4a2814], [0x8f7146, 0x9a7c50, 0x4a3420, 0x140e0a], [0x33211a, 0x452d20, 0x241a14, 0x0e0a08], [0xaaa496, 0xbcb6a8, 0x8a817a, 0x6a645c], [0x8d5c28, 0x9a6a34, 0x6a4a2a, 0xbfa572], [0x5a3420, 0xc0b8a4, 0x2a1a12, 0x120c0a], [0x241c19, 0xc0b8a4, 0x1a1412, 0x0c0908]], // prettier-ignore
   saddle: [[0x4a2c1a, 0x7a1f1c, 0x2a1d14, 0x1a120c]],
   collar: [[0x3a2618, 0x3a2618, 0x2a1d14, 0x1a120c]],
   ox: [[0x7a4a28, 0xb8a88c, 0xb9a58a, 0x1a1410], [0xa89a80, 0xcfc6b2, 0x8f7f68, 0x2a221a]], // prettier-ignore
   pig: [[0x6b4a38, 0x8d6a55, 0xa8766a, 0x17110e], [0xa98470, 0xb9968a, 0xb98078, 0x3a2a24], [0x35302c, 0x5a4c44, 0x6a4c46, 0x120f0d]], // prettier-ignore
   goose: [[0xd2cdbf, 0xbcb6a6, 0xb8762a, 0x15120f], [0x8d867a, 0x6c665c, 0xb8762a, 0x15120f]], // prettier-ignore
   sheep: [[0xc9c0a8, 0xb5aa90, 0x5d5345, 0x1f1b18], [0xb8ab8e, 0xa69a7c, 0x5d5345, 0x6b5c48], [0x4b4036, 0x5a4d40, 0x5d5345, 0x1a1613]], // prettier-ignore
-  dog: [[0x5a4027, 0x94795a, 0, 0x0d0b0a], [0x1d1b1a, 0x8d7455, 0, 0x0d0b0a], [0x857256, 0xb3a283, 0, 0x0d0b0a], [0x55524c, 0x8f897c, 0, 0x0d0b0a]], // prettier-ignore
-  cat: [[0x6b5a44, 0xa89a82, 0x8b9a2c, 0x111111], [0x9a5a24, 0xc8a884, 0x8b9a2c, 0x111111], [0x1c1a19, 0x2c2927, 0xa8a02c, 0x0a0a0a], [0x77736b, 0xb9b3a6, 0x8b9a2c, 0x111111]], // prettier-ignore
+  dog: [[0x5a4027, 0x94795a, 0, 0x0d0b0a], [0x1d1b1a, 0x8d7455, 0, 0x0d0b0a], [0x857256, 0xb3a283, 0, 0x0d0b0a], [0x55524c, 0x8f897c, 0, 0x0d0b0a], [0xbcb5a4, 0xc6c0b0, 0, 0x0d0b0a], [0x7a2e12, 0x96502a, 0, 0x120b08], [0x4a2414, 0xbdb5a2, 0, 0x140c08], [0x161413, 0xbdb6a6, 0, 0x080706], [0x4c5158, 0x8a7a62, 0, 0x0d0b0a]], // prettier-ignore
+  cat: [[0x6b5a44, 0xa89a82, 0x8b9a2c, 0x111111], [0x9a5a24, 0xc8a884, 0x8b9a2c, 0x111111], [0x1c1a19, 0x2c2927, 0xa8a02c, 0x0a0a0a], [0x77736b, 0xb9b3a6, 0x8b9a2c, 0x111111], [0xbab4a6, 0xc4beb0, 0x8b9a2c, 0x111111], [0x53575e, 0x7c808a, 0xb08a20, 0x111111], [0xb3a284, 0xbfb094, 0x3a6a9a, 0x14100e], [0x9c6c2a, 0xc2a064, 0x8b9a2c, 0x111111]], // prettier-ignore
   hen: [[0x7a3a18, 0x5a2a14, 0xa81c12, 0xb98a34, 0x120e0b], [0xc9c2b2, 0xaaa294, 0xa81c12, 0xb98a34, 0x120e0b], [0x2a2522, 0x3d352e, 0xa81c12, 0x8a7440, 0x120e0b], [0xa9825a, 0x84603c, 0xa81c12, 0xb98a34, 0x120e0b]], // prettier-ignore
   cock: [
     [0x9a4a14, 0x14281f, 0xb01810, 0xb98a34, 0x120e0b],
@@ -38,12 +45,15 @@ export const COATS = {
   mouse: [[0x54483c]],
 };
 // (a horse is only ever ridden or led: see `team`)
-const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
+const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 'pig']),
   FOWL = new Set(['hen', 'cock', 'chick', 'goose']),
   IN_ARMS = new Set(['hen', 'cock', 'chick', 'goose', 'cat']),
   // walk: at their ease; run: when they must; roam: how far from their spot; shy: how near somebody may come; wide: how much room each takes
   HOW = {
     cow: { walk: 0.65, run: 4.2, roam: 10, shy: 1.3, wide: 0.7, hp: 2.2, meat: 14, high: 1.0, size: [0.92, 1.08] },
+    mule: { walk: 1.0, run: 7, roam: 8, shy: 0.8, wide: 0.55, hp: 1.8, meat: 10, high: 1.1, size: [0.95, 1.06] },
+    ferret: { walk: 0.6, run: 4, roam: 6, shy: 1.2, wide: 0.08, hp: 0.3, meat: 1, high: 0.14, size: [0.92, 1.08] },
+    camel: { walk: 1.0, run: 7, roam: 9, shy: 0.8, wide: 0.7, hp: 2.6, meat: 16, high: 1.6, size: [0.94, 1.06] },
     donkey: { walk: 0.85, run: 6, roam: 8, shy: 0.9, wide: 0.45, hp: 1.3, meat: 8, high: 0.85, size: [0.94, 1.08] },
     horse: { walk: 1.1, run: 9, roam: 10, shy: 1, wide: 0.6, hp: 2.4, meat: 12, high: 1.3, size: [0.97, 1.05] },
     ox: { walk: 0.6, run: 3.6, roam: 10, shy: 1, wide: 0.75, hp: 2.8, meat: 18, high: 1.05, size: [1.08, 1.2] },
@@ -61,6 +71,9 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
   MANY = {
     cow: 10,
     donkey: 14,
+    mule: 6,
+    camel: 8,
+    ferret: 4,
     pack: 10,
     horse: 26,
     saddle: 10,
@@ -77,10 +90,36 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
     chick: 20,
     mouse: 4,
   },
-  VOICE = { cock: 'hen', ox: 'cow' },
+  VOICE = { cock: 'hen', ox: 'cow', mule: 'donkey', camel: 'cow' },
   // whose ways each has, in atease.js
-  WAY = { ox: 'cow', horse: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl' },
+  WAY = { ox: 'cow', horse: 'donkey', mule: 'donkey', camel: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl', ferret: 'cat' },
   OPEN = 135; // from here on a yard is worth thinking about
+
+// Who looks how: [how common, which of its colours, its markings, how much of it is patched]. Plain ones are common, the
+// spotted and striped ones are not. Markings (glsl-folk.js): 1 blaze, 2 socks, 3 both, 4 stripes, 5 spots, 6 dark face,
+// ears, legs and tail, 7 a band round the middle, 8 a dark saddle, 9 tan muzzle, chest and legs, 10 a spotted blanket on
+// the rump, 11 colour on head and tail only, 12 a pale mane (its eyes stay dark).
+const P = 0.5; // patched
+export const LOOKS = {
+  horse: [[10, 0], [6, 0, 1], [6, 0, 2], [5, 0, 3], [7, 3], [5, 3, 1], [4, 3, 3], [6, 1], [4, 1, 1], [7, 2], [3, 2, 2], [6, 5], [3, 5, 3], [6, 4], [5, 7, 12], [2, 6], [2, 0, 10], [1, 1, 10], [1, 6, 5], [3, 8, 1, P], [3, 9, 1, P]],
+  donkey: [[6, 0], [4, 1], [4, 2], [1, 1, 1], [1, 2, 2]],
+  mule: [[6, 0], [4, 1], [3, 2], [1, 0, 2]],
+  camel: [[8, 0], [3, 1], [2, 2], [1, 0, 2]],
+  cow: [[8, 0], [6, 1], [8, 2], [6, 3], [4, 0, 0, P], [3, 2, 0, P], [2, 3, 0, P], [9, 1, 0, P], [5, 0, 3], [2, 1, 7], [3, 4]],
+  goat: [[8, 0], [7, 1], [5, 2], [3, 3], [4, 0, 0, P], [4, 1, 0, P], [2, 2, 1], [2, 1, 2]],
+  sheep: [[12, 0], [8, 1], [3, 2], [6, 0, 6], [2, 1, 6]],
+  pig: [[8, 0], [8, 1], [5, 2], [4, 2, 7], [3, 1, 5], [2, 0, 5]],
+  dog: [[14, 0], [8, 1], [14, 2], [6, 3], [6, 0, 0, P], [5, 1, 0, P], [5, 2, 0, P], [2, 0, 2], [6, 7, 3], [5, 2, 8], [4, 1, 9], [3, 5], [4, 6, 0, P], [2, 2, 4], [2, 4, 5], [2, 8, 5], [3, 4]],
+  cat: [[22, 0, 4], [12, 1, 4], [8, 3, 4], [12, 2], [4, 2, 3], [6, 2, 0, P], [4, 0, 0, P], [3, 3, 2], [3, 1], [4, 5], [3, 6, 6], [2, 1, 11], [2, 7, 5], [2, 4]],
+}; // prettier-ignore
+// The same animal always looks the same. coat: its colour, where that is already known.
+export function looks(kind, id, coat, colours = 4) {
+  const l = LOOKS[kind]?.filter(a => a[1] < colours && (coat === undefined || a[1] === coat));
+  if (!l?.length) return { coat: coat ?? Math.floor(own(id, 23) * colours), pattern: 0, pied: 0 };
+  let r = own(id, 23) * l.reduce((n, a) => n + a[0], 0);
+  const [, c, pattern = 0, pied = 0] = l.find(a => (r -= a[0]) < 0) ?? l[0];
+  return { coat: c, pattern, pied: pied && 0.3 + 0.45 * own(id, 25) };
+}
 
 export class Farmyard {
   // land: { h(x, z), trunks(x, z, r): [{ x, z }], dark(): 0..1, part(): the time of day 0..1, wet(x, z) }. say(what, beast): something is heard.
@@ -109,12 +148,14 @@ export class Farmyard {
     stage.put(this.rope, (this.ropeAt = { x: 0, y: 0, z: 0 }));
   }
   #beast(o, x, z) {
-    const H = HOW[o.kind],
+    // what stands here may be another beast of burden than the books say: see land.breed
+    const kind = this.land.breed?.(o, x, z) ?? o.kind,
+      H = HOW[kind],
       s = own(o.id, 21),
-      c = this.coats[o.kind].length;
+      c = this.coats[kind].length;
     return {
       id: o.id,
-      kind: o.kind,
+      kind,
       o,
       H,
       x,
@@ -126,8 +167,7 @@ export class Farmyard {
       low: 0,
       lie: 0,
       size: (o.young || 1) * (H.size[0] + (H.size[1] - H.size[0]) * own(o.id, 22)),
-      coat: o.coat ?? Math.floor(own(o.id, 23) * c),
-      pied: ['cow', 'goat', 'dog', 'cat'].includes(o.kind) && own(o.id, 24) < 0.6 ? 0.3 + 0.45 * own(o.id, 25) : 0, // prettier-ignore
+      ...looks(kind, o.id, kind === o.kind ? o.coat : undefined, c),
       mark: o.mark ?? -1,
       seed: s,
       look: 0,
@@ -167,7 +207,7 @@ export class Farmyard {
         !land.trunks(y.x + x, y.z + z, 5).length,
       from =
         own(y.key, 31) * 6.28 +
-        (kind === 'goat' ? 1.1 : kind === 'donkey' ? 2.2 : kind === 'pig' ? 3.3 : kind === 'cow' ? 0.4 : 0);
+        (kind === 'goat' ? 1.1 : ['donkey', 'mule', 'camel'].includes(kind) ? 2.2 : kind === 'pig' ? 3.3 : kind === 'cow' ? 0.4 : 0);
     let at = null;
     for (const room of [6, 3])
       for (let i = 0; i < 60 && !at; i++) {
@@ -472,7 +512,8 @@ export class Farmyard {
       }
       return;
     }
-    if (kind === 'dog' && this.#dog(dt, b, who, d, to, speed, night, y)) return;
+    if (kind === 'dog' && !b.chase && !b.out && this.#dog(dt, b, who, d, to, speed, night, y)) return;
+    if (y && !b.after && pets(this.#paws(y), dt, b, y, this.land.part())) return;
     const away = Math.hypot(b.x - b.home[0], b.z - b.home[1]),
       roam = this.#roam(b, y, night);
     if (act && away < roam * 2 + 6) return this.#act(b, dt, y);
@@ -558,6 +599,16 @@ export class Farmyard {
     this.#look(b, dt, wrap(to - b.yaw));
     if (b.met < 70.1) b.wag = 0;
     return true;
+  }
+  // What pets.js moves them by.
+  #paws(y) {
+    return {
+      go: (b, dt, x, z, v, low) => this.#go(b, dt, x, z, v, low, y),
+      look: (b, dt, a) => this.#look(b, dt, a),
+      say: this.say,
+      door: (y, house) => this.#door(y, house, 1.6),
+      h: (x, z) => this.land.h(x, z),
+    };
   }
   #go(b, dt, x, z, v, low, y) {
     this.#look(b, dt, 0);

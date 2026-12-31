@@ -193,6 +193,9 @@ export function frame(g) {
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
+    g.hawks.update(dt * Math.min(rate, 4), how);
+    g.songbirds.update(dt * Math.min(rate, 4), how);
+    g.pets.update(Math.min(dt * rate, 0.2));
     g.letters.update(dt);
     g.offices.update(dt);
     g.pigeons.update(dt * Math.min(rate, 4), how);
@@ -229,6 +232,8 @@ export function frame(g) {
       g.beavers.hide();
       g.bees.hide();
       g.butterflies.hide();
+      // but the cat by the fire is there to be seen
+      g.pets.draw();
     } else {
       g.happens.step(dt * Math.min(rate, 3));
       g.haulage.update(dt * Math.min(rate, 3));

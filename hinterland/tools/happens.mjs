@@ -7,7 +7,7 @@ const { LOOK } = process.env,
   only = process.argv.slice(2),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
-  p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  p = await (await b.newContext({ viewport: { width: 800, height: 500 } })).newPage();
 if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
 const say = (ok, what) => {
   console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
@@ -33,10 +33,10 @@ await p.addInitScript(() => {
     run(40);
     return h;
   };
-  window.towards = (to, d = 2.4) => {
+  window.towards = (to, d = 2.6) => {
     const { st } = game,
       a = Math.atan2(st.x - to.x, st.z - to.z);
-    game.visit({ x: to.x + Math.sin(a) * d, z: to.z + Math.cos(a) * d, yaw: a, pitch: -0.25 });
+    game.visit({ x: to.x + Math.sin(a) * d, z: to.z + Math.cos(a) * d, yaw: a + 0.5, pitch: -0.3 }); // not hidden by whoever looks
     run(10);
   };
   window.page = () => [...document.querySelectorAll('button')].filter(e => e.getClientRects().length && !e.closest('[hidden]')).map(e => e.textContent); // prettier-ignore

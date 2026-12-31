@@ -21,6 +21,7 @@ import { spare } from 'base/spare.js';
 import { DESKS } from './desks.js';
 import { booth } from './game/booth.js';
 import { Friends } from './friends.js';
+import { Behind } from './pitback.js';
 import { Corner, LEVEL } from './ringside.js';
 
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
@@ -47,6 +48,7 @@ export class PitHouse {
     this.now = null;
     this.next = null; // the bout that is being looked for
     this.you = null;
+    this.behind = new Behind(this); // where some of them live
     this.show = null; // whoever has only come to look on (watch/bouts.js): then it is their bouts that are seen, and nothing counts
   }
   get g() {
@@ -124,18 +126,20 @@ export class PitHouse {
     const { city, rules: P } = this,
       { folk, thousand } = city,
       N = P?.s.night?.day === day ? P.s.night : null,
-      key = `${day}/${N ? N.bouts.map(b => b.a + (b.run ?? b.b) + (b.with ?? '')).join() + N.came : ''}/${P?.s.passes.length}`,
+      key = `${day}/${N ? N.bouts.map(b => b.a + (b.run ?? b.b) + (b.with ?? '')).join() + N.came : ''}/${P?.s.passes.length}/${P?.back.lives}`,
       had = this.guests;
     if (had?.key === key && had.folk === folk) return had;
     const of = new Map(),
       G = (this.guests = { key, folk, of, day, men: [], low: [], mid: [], high: [] });
     if (!folk.length) return G;
     for (let n = 0; n < 4; n++) of.set(KEEPER + n, { as: ['door', 'bar', 'book', 'second'][n], n });
+    // those who live there are there all day, and nowhere else
+    for (const id of P?.back.lives ?? []) if (id !== 'you') { const i = thousand.at(id); if (i >= 0) of.set(i, { as: 'lodger', id }); } // prettier-ignore
     if (!N?.bouts.length) return G;
     const ids = N.bouts.flatMap(b => [b.a, ...(b.run ?? [b.b]), ...(b.with ?? [])]).filter(Boolean);
     for (const id of ids) {
       const i = thousand.at(id);
-      if (i >= 0 && !of.has(i)) (of.set(i, { as: 'man', id }), G.men.push(i));
+      if (i >= 0) (of.has(i) || of.set(i, { as: 'man', id }), G.men.push(i));
     }
     for (const q of P.s.passes) {
       const i = thousand.at(q.id);
@@ -172,15 +176,16 @@ export class PitHouse {
   // Where one of them is in the kth stretch of the day, if it is here.
   spot(m, k, part) {
     const { p } = this;
-    if (!p || (part < 0.3 && m.i !== KEEPER) || part > SHUT || !this.city.folk.length) return null;
+    if (!p || !this.city.folk.length) return null;
     const o = this.who(floor((k * 6) / 100)).of.get(m.i);
-    if (!o) return null;
+    if (!o || (o.as !== 'lodger' && ((part < 0.3 && m.i !== KEEPER) || part > SHUT))) return null;
     const { spots, door } = p.plan,
       at = (q, act, more = {}) => {
         const [x, z] = this.on(q.x, q.z);
         return { x, z, act, yaw: q.yaw + p.turn, gear: GEAR.none, place: 'pit', ...more };
       },
       into = () => at({ ...spots.doorman[0], x: 0, z: door.at(-1)[1] }, 'in', { in: true, via: (p.in ??= door.map(q => this.on(...q))) }); // prettier-ignore
+    if (o.as === 'lodger') return into();
     if (o.as === 'door') return part > 0.36 ? at(spots.doorman[0], 'idle-foldarms') : null;
     if (['bar', 'book', 'second'].includes(o.as)) return part > OPEN - 0.06 ? into() : null;
     if (o.as === 'pass') return part > 0.36 && part < OPEN + 0.07 ? at(spots.wait[o.n % spots.wait.length], 'idle-subtle') : null; // prettier-ignore
@@ -288,16 +293,39 @@ export class PitHouse {
       b = new Mason(p.k),
       { great } = this;
     let V;
-    rough(b, p.k, o => (V = inside(o, { k: p.k, dyes: this.city.kind.dyes, great })), 0.008);
+    const c = new Mason(p.k);
+    rough(
+      b,
+      p.k,
+      o => rough(c, p.k, back => (V = inside(o, { k: p.k, dyes: this.city.kind.dyes, great, back })), 0.008),
+      0.008,
+    );
     this.#ready(great);
     const m = new THREE.Mesh(b.geometry(), homes.deep),
       group = new THREE.Group();
     group.add(m);
-    this.now = { V, great, seats: null, look: 0, heat: 0.25, bout: null, b: null, t: 0, calm: 0, called: 0 };
+    const back = new THREE.Mesh(c.geometry(), homes.deep);
+    group.add(back);
+    this.behind.is.clear();
+    this.behind.lit = false;
+    this.now = {
+      V,
+      great,
+      seats: null,
+      look: 0,
+      heat: 0.25,
+      bout: null,
+      b: null,
+      t: 0,
+      calm: 0,
+      called: 0,
+      back,
+      front: m,
+    };
     this.g.stage.scene.add(this.group);
     return {
       group,
-      solids: b.solids,
+      solids: [...b.solids, ...c.solids],
       floor: V.floor,
       club: this,
       still: true,
@@ -311,6 +339,7 @@ export class PitHouse {
       lamps: V.lamps,
       left: () => {
         m.geometry.dispose();
+        back.geometry.dispose();
         this.group.removeFromParent();
         this.crowd.show([], 0);
         this.list = [];
@@ -327,7 +356,7 @@ export class PitHouse {
       const { homes } = this.city,
         { U } = homes;
       had.group = new THREE.Group();
-      had.crowd = new Crowd(this.g.stage, { max: (great ? FULL : MOST) + 12, uFolk: U.uFolk, uFire: U.uFire, uBounce: U.uBounce, mat: homes.deep, into: had.group, packed: great }); // prettier-ignore
+      had.crowd = new Crowd(this.g.stage, { max: (great ? FULL : MOST) + 20, uFolk: U.uFolk, uFire: U.uFire, uBounce: U.uBounce, mat: homes.deep, into: had.group, packed: great }); // prettier-ignore
     }
     Object.assign(this, had);
   }
@@ -647,6 +676,7 @@ export class PitHouse {
     const { now, g, city } = this,
       { rooms } = g.vale;
     if (!now || rooms.now?.club !== this) return;
+    g.life.now?.there?.();
     const { deep } = g.stage,
       { at } = rooms.now,
       { V } = now;
@@ -670,7 +700,13 @@ export class PitHouse {
     const { eye } = g.stage,
       hides = (this.boxing || this.show) && now.great,
       clear = o => !hides || abs(o.y + 1.4 - eye.y) > 1.2 || hypot(o.x - eye.x, o.z - eye.z) > 1.5;
-    for (const e of now.seats) {
+    this.behind.lamps();
+    this.behind.keeps();
+    // from the one one does not see much of the other, and nothing of it from far away
+    const { z } = this.behind;
+    now.back.visible = z > -9 && !this.boxing;
+    now.front.visible = z < 7;
+    for (const e of z > 1.5 ? [] : now.seats) {
       if (e.by) {
         const o = (e.body ??= this.#stander(e, look, at));
         e.by.up = this.#minds(e, t);
@@ -731,6 +767,7 @@ export class PitHouse {
         this.#blade(M, i, who.id);
         l.push({ ...who, wear: worn, gore, ...o, x: at.x + V.ring[0] + o.x, y: at.y + V.ring[1], z: at.z + V.ring[2] + o.z, d: hypot(at.x + o.x - g.st.x, at.z + V.ring[2] + o.z - g.st.z), boxes: i + 1 }); // prettier-ignore
       });
+    if (now.back.visible && dt >= 0) this.behind.people(l, look, dt, t);
     this.#board();
     this.list = l;
     this.crowd.show(l, dt);
@@ -1001,6 +1038,7 @@ export class PitHouse {
         const d = hypot(at.x + q.x - st.x, at.z + q.z - st.z);
         if (d < r && abs(at.y + q.y - st.y) < 1.2) l.push({ d: d * 0.4, label, act });
       };
+    if (P) this.behind.within(l);
     if (P && this.open) {
       near(
         spots.book.find(q => q.ask),
@@ -1019,9 +1057,9 @@ export class PitHouse {
     for (const o of this.list)
       if (o.d < 1.5 && !o.boxes && abs(o.y - st.y) < 1 && !(o.d >= least?.d)) least = o;
     // after everything else there is to do
-    if (!Friends.wanted())
+    if (!Friends.wanted() && this.behind.z < 0)
       l.push({ d: 1.6, label: 'Watch fight after fight', act: () => g.watch.fights(this) });
-    if (least) l.push({ d: least.d, label: 'Talk', act: () => this.#talk(now.seats.find(e => (e.body ?? e.look)?.id === least.id)) }); // prettier-ignore
+    if (least && this.behind.z < 0) l.push({ d: least.d, label: 'Talk', act: () => this.#talk(now.seats.find(e => (e.body ?? e.look)?.id === least.id)) }); // prettier-ignore
     return l;
   }
   #talk(e) {
@@ -1063,6 +1101,11 @@ export class PitHouse {
     return [{ kind: 'crowd', x: p.d.x, y: p.d.y + 6, z: p.d.z, loud: 0.3 + 0.35 * max(0, sin(t * 0.31) * sin(t * 0.83)) ** 2, near: 6 }]; // prettier-ignore
   }
 
+  // The way in, whether or not anybody has come near enough yet for there to be one.
+  opens() {
+    if (!this.p) this.#stands();
+    return (this.p.w ??= this.g.vale.rooms.add(this.p.way, null, () => this.#in()));
+  }
   // For the menu and the tools.
   stops() {
     const { city, g } = this;

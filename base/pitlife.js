@@ -8,6 +8,7 @@
 //   bets(T, b, side, n, purse), pays(b): when it is over
 //   keeps(id) / drops()    whoever plays pays for somebody's bread and lessons, and has a share of what they win
 //   you                    { worn, hurt, sick, skill, strong, tough, quick, today: how much training there has been }: rests over night. trains(what, with), eats(purse), bathes()
+//   clears(n)              so much of s.you.debt is paid
 //   news                   what whoever plays wakes up to: [{ what, by, to, stopped }], until it is read
 // In s.back (Pit), plain data.
 import { hash } from './random.js';
@@ -201,6 +202,7 @@ export class Back {
     if (this.pit.s.you.lives) {
       y.ate = this.purse?.coin >= BOARD;
       if (y.ate) ((this.purse.coin -= BOARD), (this.pit.s.house.coin += BOARD));
+      else this.pit.s.you.debt = (this.pit.s.you.debt ?? 0) + BOARD;
     }
     Object.assign(y, { today: 0, gave: [], bathed: false });
     s.news = s.news.slice(-6);
@@ -227,6 +229,14 @@ export class Back {
     y.bathed = true;
     y.worn = round(75 * y.worn) / 100;
     return true;
+  }
+
+  // Of what whoever plays owes the house (s.you.debt), so much is paid. Returns what is left of it; at nothing the door to the street is a door.
+  clears(n) {
+    const { you, house } = this.pit.s,
+      k = min(n, you.debt ?? 0, floor(this.purse?.coin ?? 0));
+    if (k > 0) ((this.purse.coin -= k), (house.coin += k), (you.debt -= k));
+    return you.debt ?? 0;
   }
 
   // ---------------------------------------------------------------- somebody's bread

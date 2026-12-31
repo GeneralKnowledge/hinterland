@@ -97,6 +97,14 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.014 }],
     end: [0, 0.24, 0],
   },
+  // to be lifted, and put down again, for no other reason
+  boulder: {
+    build(b) {
+      b.block(0, -0.12, 0, 0.32, 0.25, 0.27, { mat: 9, ...no, course: -1, seed: 0.4, tx: 0.78, tz: 0.8 });
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0, 0],
+  },
   // for people who are not to be killed with it: as long as an arm, and wound in rag
   stick: {
     build(b) {

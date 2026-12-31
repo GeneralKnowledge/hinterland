@@ -1,0 +1,236 @@
+// What one says, reads and does in the yard behind a fighting pit (js/pitback.js): training, the tub, the pot, one's own straw, the slate, and those who live there too.
+// The rules are base/pitlife.js's; here they are put in front of whoever plays.
+import { Leaf } from 'base/leaf.js';
+import { OPEN, SHUT } from 'base/pit.js';
+import { ROOMS } from 'base/pitlife.js';
+import { booth } from './booth.js';
+
+const made = new WeakMap(),
+  HOUR = 0.034; // of a day, for one thing done
+export function behind(g, yard) {
+  if (!made.has(yard)) made.set(yard, pages(g, yard));
+  return made.get(yard);
+}
+// What came in the night, in the words of whoever had it done to them. o: one of back.s.news.
+export function morning(o, name) {
+  const by = o.by && name(o.by),
+    to = o.to && name(o.to);
+  if (o.what === 'unpaid')
+    return `There was no coin for ${by}’s bread. They have been told that it was you who stopped.`;
+  if (o.by === 'you') {
+    if (o.stopped)
+      return `You stood over ${to}’s straw, and somebody else was awake. You have been seen, and hit, and everybody knows by now.`;
+    const did = { food: `Something is in ${to}’s bowl that was not in anybody else’s`, purse: `You have what was under ${to}’s straw`, hand: `You stepped on ${to}’s hand in the dark, with all your weight, and were gone` }[o.what]; // prettier-ignore
+    return `${did}. ${o.seen ? 'They know who it was.' : 'Nobody saw you.'}`;
+  }
+  if (o.stopped === 'door') return `In the night the bench before your opening moved a hand’s breadth, and stopped. In the morning ${by} has a split brow and looks at nobody.`; // prettier-ignore
+  if (o.stopped) return `You woke because two people were falling over each other in the dark. ${name(o.stopped)} had been awake. The other one was ${by}.`; // prettier-ignore
+  const did = {
+    food: 'You are sick, and it was not the barley. Nobody else is',
+    purse: 'Some of your coin is gone. The rest has been put back tidily, which is worse',
+    hand: 'Somebody stood on your right hand in the night. It is thick and blue, and it does not close',
+  }[o.what];
+  return `${did}. ${by ? `You saw who it was. It was ${by}.` : 'You did not see who it was.'}`;
+}
+function pages(g, yard) {
+  const { st, shell } = g,
+    P = () => yard.house.rules,
+    B = () => P().back;
+  let title = '',
+    lines = () => [],
+    said = '';
+  const leaf = new Leaf({ title: () => title, lines: () => lines(), onShut: () => shell.play(), low: true }),
+    again = f => () => {
+      const y = leaf.el.scrollTop;
+      if (f() === false) return;
+      leaf.start();
+      leaf.el.scrollTop = y;
+    },
+    open = (t, l) => {
+      title = t;
+      lines = l;
+      said = '';
+      shell.aside(leaf);
+    },
+    name = id => {
+      const n = P().name(id).replace(/,$/, '');
+      return n[0].toUpperCase() + n.slice(1);
+    },
+    first = id => name(id).replace(/,.*$/, ''),
+    late = () => {
+      const h = yard.house.hour;
+      return h > OPEN - HOUR;
+    },
+    time = h => Math.floor(st.T) + h;
+  // How one is, for whoever feels it.
+  const body = () => {
+    const { you: y } = B(),
+      hurt = { eyeL: 'your left eye', eyeR: 'your right eye', handL: 'your left hand', handR: 'your right hand', legL: 'your left leg', legR: 'your right leg', ribs: 'your ribs', nose: 'your nose', jaw: 'your jaw', cutL: 'a cut over the left eye', cutR: 'a cut over the right eye' }, // prettier-ignore
+      l = Object.entries(y.hurt).filter(([k, v]) => hurt[k] && v > 0.12).sort((a, b) => b[1] - a[1]).map(([k]) => hurt[k]); // prettier-ignore
+    return [
+      { text: y.worn > 0.7 ? 'You are one bruise.' : y.worn > 0.35 ? 'It hurts to breathe in, and a little less to breathe out.' : y.worn > 0.1 ? 'You are stiff.' : 'Nothing hurts. It feels as if something were missing.', small: [l.length ? `Not right yet: ${l.join(', ')}.` : '', y.sick > 0.3 ? 'Your belly is full of knives.' : '', y.ate ? '' : 'You have had thin soup, because there was no coin for more.'].filter(Boolean).join(' ') }, // prettier-ignore
+      ...[
+        ['What you know about it', y.skill],
+        ['Strength', y.strong],
+        ['What you can take', y.tough],
+        ['Quickness', y.quick],
+      ].map(([text, v]) => ({ text, mark: Math.max(-1, Math.min(1, (v - 0.5) * 2)) })),
+    ];
+  };
+  const thinks = id => {
+    const v = B().likes(id, 'you');
+    return v > 0.6 ? 'They would go a long way for you, and look as if they hoped that nobody would ask them to.' : v > 0.35 ? 'They move over when you come, so that there is room.' : v > 0.1 ? 'They nod.' : v > -0.15 ? 'They look at your hands, as everybody does here.' : v > -0.5 ? 'They do not look at you. It takes them some trouble.' : 'They look at you for a long time, and then at where you sleep.'; // prettier-ignore
+  };
+  return {
+    trains(what, id) {
+      const b = B(),
+        { you: y } = b;
+      if (late()) return void g.hint('The lamps are being lit over there. It is too late for that.', 4);
+      const got = b.trains(what, id);
+      if (!got) return void g.hint(y.sick > 0.5 ? 'You get as far as the first breath, and are sick on the sand.' : y.worn > 0.8 ? 'Your arms do not come up. Not today.' : 'You have done enough for one day. More of it would only make you worse.', 5); // prettier-ignore
+      const words = {
+        sack: 'The sack hangs still again. It has learned nothing. You have, perhaps.',
+        stones: 'The third one went up today. It came down again as well.',
+        sand: 'Round and round, until somebody says that you are making them dizzy.',
+        rope: 'You have touched the beam. It is dusty up there, and quiet.',
+        spars: id && `${first(id)} has hit you where you leave yourself open, and then again, and then has told you why.`, // prettier-ignore
+      }[what];
+      yard.passes(st.T + HOUR, words + (y.today === 3 ? ' That is enough for one day.' : ''));
+    },
+    bathes() {
+      if (!B().bathes()) return void g.hint('Once is a bath. Twice is soup.', 4);
+      yard.passes(
+        st.T + HOUR / 2,
+        'It is not warm any more, and not clean. You stay in until your fingers are old.',
+      );
+    },
+    pot() {
+      const { you: y } = B();
+      g.hint(y.ate ? 'Barley, and something that was once a carrot. There is enough of it. One coin a day, says a mark on the wall.' : 'Water that a bone has been shown to. The barley is for those who have paid.', 5); // prettier-ignore
+      st.hp = Math.min(1, st.hp + 0.06);
+    },
+    bars() {
+      B().bars();
+      g.hint('You push the bench across. It would not stop anybody. It would wake you.', 5);
+    },
+    straw() {
+      open('Your straw', () => {
+        const l = [...body()],
+          b = B(),
+          h = yard.house.hour,
+          w = b.warned,
+          own = b.s.plans.find(p => p.by === 'you'),
+          on = P().s.night?.bouts.some(o => o.won === undefined && P().stand(o).flat().includes('you'));
+        if (said) l.unshift({ text: said });
+        if (h < OPEN - 0.02 && h > 0.02)
+          l.push({ act: ['Lie there until the lamps are lit', () => (shell.play(), yard.passes(time(OPEN + 0.002), 'You hear them come in before you see the light. There are always more of them than one thinks.'))] }); // prettier-ignore
+        if (on && h < SHUT && h > OPEN - 0.02)
+          l.push({ text: '', small: 'You are on the bill tonight. They will not let you sleep through it.' }); // prettier-ignore
+        else l.push({ act: ['Sleep until morning', () => (shell.play(), this.sleeps())] });
+        if (!b.s.barred)
+          l.push({ act: ['Put the bench before the opening', again(() => (b.bars(), (said = 'It would not stop anybody. It would wake you.')))], quiet: true }); // prettier-ignore
+        else l.push({ text: '', small: 'The bench stands before the opening.' });
+        if (w) l.push({ text: `${first(w.from)} has said, without looking at you: “I would not sleep too well tonight, if I were you. Ask ${first(w.by)} why.”` }); // prettier-ignore
+        l.push({ head: 'Tonight' });
+        if (own) l.push({ text: `You will get up when the others snore, and go to ${first(own.to)}.` });
+        else
+          for (const id of b.lives.filter(id => id !== 'you'))
+            l.push({ act: [`Go to ${first(id)} when it is dark`, () => this.goes(id)], quiet: true });
+        return l;
+      });
+    },
+    goes(id) {
+      const n = first(id);
+      open(`${n}, asleep`, () => [
+        { text: 'What for?' },
+        ...[
+          ['food', `Something in the bowl. ${n} will be too sick to box for a day.`],
+          ['purse', 'What is under the straw.'],
+          ['hand', `The hand, with all your weight. It will be four days before ${n} closes it again.`],
+        ].map(([what, text]) => ({ act: [text, () => (B().goes(id, what), this.straw())], quiet: true })),
+        { act: ['Nothing. Sleep', () => this.straw()] },
+        { text: '', small: 'If somebody who likes them is awake, everybody will know. What is known here is paid back here.' }, // prettier-ignore
+      ]);
+    },
+    sleeps() {
+      const b = B(),
+        to = Math.floor(st.T) + (st.T % 1 > 0.05 ? 1 : 0) + 0.03;
+      yard.passes(to);
+      st.hp = 1;
+      setTimeout(() => this.wakes(), 120);
+      return b;
+    },
+    // What whoever plays wakes up to.
+    wakes() {
+      const b = B(),
+        news = b.s.news.splice(0),
+        tonight = P().s.night?.day === Math.floor(g.date()) ? P().s.night.bouts : [],
+        you = tonight.find(o => P().stand(o).flat().includes('you'));
+      open('Morning', () => [
+        ...(news.length
+          ? news.map(o => ({ text: morning(o, first) }))
+          : [{ text: ['Somebody coughs. Somebody tells them to stop. It is morning.', 'Nobody came. You lie there for a while and listen to that.', 'There is a line of light under the roof, and it is on the hand of whoever sleeps next to you.'][Math.floor(g.date()) % 3] }]), // prettier-ignore
+        ...(tonight.length ? [{ text: you ? `Tonight it is you${you.with ? ' and one more' : ''}, against ${P().stand(you).find(l => !l.includes('you')).map(first).join(' and ')}.` : `Tonight: ${tonight.map(o => (o.run ? `${first(o.a)} against five` : P().stand(o).map(l => l.map(first).join(' and ')).join(' against '))).join(', and ')}.` }] : [{ text: 'Nobody boxes tonight.' }]), // prettier-ignore
+        ...body(),
+        { act: ['Get up', () => shell.play()] },
+      ]);
+    },
+    slate() {
+      open('The slate by the door', () => {
+        const l = [],
+          { you, men } = P().s,
+          b = B(),
+          n = b.lives.length;
+        if (said) l.push({ text: said });
+        if (you.lives) {
+          l.push({ text: you.debt > 0 ? `Over your name it says ${you.debt}. When it says nothing, the door to the street is a door like any other.` : 'Nothing is written over your name any more. Somebody has wiped it with a sleeve. You could go.', small: `You have ${st.bag.coin} in coin.` }); // prettier-ignore
+          for (const c of [5, 20])
+            if (you.debt > 0 && st.bag.coin >= c)
+              l.push({ act: [`Pay ${Math.min(c, you.debt)}`, again(() => void (said = b.clears(c) > 0 ? 'A thumb goes over the slate, and a smaller number stands there.' : '“That is all of it,” they say, and look at you as if you had just come in.'))] }); // prettier-ignore
+          if (you.due) l.push({ act: [`Take what is yours, ${you.due} coin`, again(() => void (said = `It is counted out: ${P().collects(st.bag)}.`))] }); // prettier-ignore
+          l.push({
+            act: ['Say when you want to box, and against how many', () => booth(g, yard.house).ring()],
+          });
+        }
+        l.push({ head: `They sleep here, ${n} of ${ROOMS}` });
+        for (const id of b.lives) {
+          const m = id === 'you' ? you : men.find(m => m.id === id),
+            why = { debt: 'owes the house', pushed: 'was brought', glory: 'wants to be here', coin: 'has nowhere better', grudge: 'has nowhere better' }[m?.why]; // prettier-ignore
+          l.push({ text: id === 'you' ? 'You' : name(id), small: `${m?.won ?? 0} won, ${m?.lost ?? 0} lost.${why ? ` ${why[0].toUpperCase()}${why.slice(1)}.` : ''}${m?.hurt > g.date() ? ' Cannot stand yet.' : ''}` }); // prettier-ignore
+        }
+        return l;
+      });
+    },
+    talks(id) {
+      open(name(id), () => {
+        const b = B(),
+          l = [],
+          m = P().man(id),
+          v = b.likes(id, 'you'),
+          { you } = P().s,
+          { night } = P().s,
+          on = night?.day === Math.floor(g.date()) && night.bouts.find(o => o.won === undefined && !o.begun && !o.run && !o.with && [o.a, o.b].includes(id)); // prettier-ignore
+        if (!m) return [{ text: 'They are gone.' }];
+        if (said) l.push({ text: said });
+        else l.push({ text: { debt: '“I owe them. You know how that is, or you would not be here.”', pushed: '“Four of them brought me. I counted. I will know them again.”', glory: '“Have you heard them, when somebody falls? I would do it for nothing. Do not tell them.”', coin: '“It is dry, and there is barley.”', grudge: '“There is somebody here I am not finished with.”' }[m.why], small: thinks(id) }); // prettier-ignore
+        const w = b.warned;
+        if (w?.from === id)
+          l.push({ text: `They lean over. “${first(w.by)} has been asking how well you sleep.”` });
+        if (!b.you.gave.includes(id)) l.push({ act: ['Share your bread, 1 coin', again(() => void (said = b.shares(id, st.bag) ? (b.likes(id, 'you') > 0.35 ? 'They break it, and give you the larger half back.' : 'They eat it quickly, with their back to the wall. “Why?” they ask.') : 'You have nothing to share.'))] }); // prettier-ignore
+        if (you.lives) {
+          l.push({ act: ['Go on to the sand with them', () => (shell.play(), this.trains('spars', id))] });
+          if (v > 0.35 && b.s.sworn !== id) l.push({ act: ['Swear to look out for each other', again(() => void (said = b.swears(id) ? '“One of us sleeps, the other does not,” they say, and spit in their hand.' : '“No.”'))] }); // prettier-ignore
+          if (b.s.sworn === id)
+            l.push({ text: '', small: 'The two of you have sworn. When you sleep, they mostly do not.' });
+          if (v > 0.1 && !P().s.wants) l.push({ act: ['Ask them to stand beside you tomorrow, two against two', again(() => void (said = P().asks('two', null, id) ? '“You take the big one,” they say.' : '“Not tomorrow.”'))], quiet: true }); // prettier-ignore
+        }
+        if (on && v > 0.4) l.push({ act: ['Ask them to go down tonight', again(() => void (said = b.lies(id, on) ? 'They say nothing for some time. “In the second round,” they say then. “And after that you owe me something that is not coin.”' : '“Do not ask me that.”'))], quiet: true }); // prettier-ignore
+        const K = b.s.kept;
+        if (K?.id === id)
+          l.push({ text: `You pay for them, 2 coin a day. ${K.got ? `It has brought ${K.got} so far.` : 'It has brought nothing yet.'}` }, { act: ['Stop paying', again(() => void (b.drops(), (said = '“I knew it,” they say.')))], quiet: true }); // prettier-ignore
+        else if (!K) l.push({ act: ['Pay for their bread and their lessons, 2 coin a day', again(() => void (said = b.keeps(id) ? '“And what do you get?” A third of what they win. They think about it, and hold out a hand.' : '“With what?”'))], quiet: true }, { text: '', small: 'Whoever eats well and is shown how it is done gets better. A third of every prize is yours.' }); // prettier-ignore
+        return l;
+      });
+    },
+  };
+}

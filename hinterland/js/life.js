@@ -12,11 +12,12 @@ import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
 import { Keeper } from './life/keeper.js';
 import { Bandit } from './life/bandit.js';
+import { Boxer } from './life/boxer.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
 
-const KINDS = [Fisher, Merchant, Keeper, Bandit, King], // each begins in the best of many worlds
+const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).

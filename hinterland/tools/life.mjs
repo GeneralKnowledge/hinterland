@@ -1,4 +1,4 @@
-// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant]
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant] [boxer]
 // title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
 // with guards, and two weeks of hearing people and two of not hearing them.
 // bandit: the fire, a cart that is chosen, going there with them, and a place that is to be left alone.
@@ -570,11 +570,121 @@ async function merchant() {
   });
   say(lost.again && lost.news.length > 0, `robbed, and another cart: ${JSON.stringify(lost)}`);
 }
-const all = { title, fisher: fishing, debt, king, bandit, merchant };
+// Behind the fighting pit: waking on the straw, training, eating with somebody, the night, and an evening in the ring. LOOK keeps pictures of the yard at every hour.
+async function boxer() {
+  const p = await open({ viewport: { width: 1280, height: 800 } });
+  const begun = await p.evaluate(async () => {
+    const { Boxer } = await import('./js/life/boxer.js');
+    await game.life.begin(Boxer, { seed: 4711 });
+    const words = [...document.querySelectorAll('.leaf p')].map(e => e.textContent);
+    game.shell.play();
+    game.weather.next = 1e9;
+    window.pit = game.life.now.city.pit;
+    // from here one sees it, and nobody is there who looks
+    window.from = (x, y, z, X, Y, Z, fov = 60) => {
+      const a = game.vale.rooms.now.at;
+      Object.assign(game.st, {
+        x: a.x + x,
+        y: a.y + y - 1.6,
+        z: a.z + z,
+        yaw: Math.atan2(x - X, z - Z),
+        pitch: Math.atan2(Y - y, Math.hypot(X - x, Z - z)),
+        first: true,
+      });
+      game.view(true);
+      game.stage.cam.fov = fov;
+      game.stage.cam.updateProjectionMatrix();
+    };
+    // the crowd is not moved while nobody looks
+    window.hour = h => {
+      game.st.T = Math.floor(game.st.T) + h;
+      game.living.advance(game.date());
+      pit.behind.is.clear();
+      run(3);
+    };
+    run(20);
+    const { rooms } = game.vale;
+    return {
+      inside: rooms.now?.club === pit,
+      lives: pit.rules.back.lives,
+      z: pit.behind.z,
+      words,
+      here: pit.within(game.st).map(h => h.label),
+    };
+  });
+  say(begun.inside && begun.lives.length > 3 && begun.z > 5, JSON.stringify(begun));
+  await look(p, 'wakes');
+  for (const [name, h, ...v] of [
+    ['trains', 0.12, 0, 2.2, 16.8, 0, 0.5, 23, 78],
+    ['trains2', 0.2, -5.5, 1.8, 24.4, 3, 0.7, 18.5, 74],
+    ['eats', 0.3, 5.2, 1.8, 22.6, 0, 0.6, 17.5, 66],
+    ['rests', 0.4, 0.5, 1.8, 23, -5, 0.5, 17.5, 74],
+    ['sleeps', 0.97, 0, 2.3, 22.5, 0, 0.1, 27, 80],
+  ]) {
+    await p.evaluate(([h, v]) => (hour(h), run(8), from(...v), run(2), from(...v)), [h, v]);
+    await look(p, name);
+  }
+  // a day: up, training, a bath, bread with somebody, talk; then to sleep, and what the morning brings
+  const day = await p.evaluate(async () => {
+    const { back, s } = pit.rules,
+      wait = () => new Promise(r => setTimeout(r, 260)),
+      out = {};
+    game.st.T = Math.ceil(game.st.T) + 0.05;
+    game.living.advance(game.date());
+    run(3);
+    const { at } = game.vale.rooms.now,
+      go = (x, z) => (
+        Object.assign(game.st, { x: at.x + x, z: at.z + z, y: at.y }),
+        run(2),
+        pit.within(game.st)
+      ),
+      { spots } = pit.now.V.yard,
+      was = back.you.skill;
+    go(spots.sack.x, spots.sack.z)
+      .find(h => h.label === 'Work at the sack')
+      .act();
+    await wait();
+    out.learned = back.you.skill > was;
+    out.tub = !!go(spots.wash.x, spots.wash.z).find(h => h.label === 'Get into the tub');
+    const [id, o] = [...pit.behind.is][0] ?? [];
+    const talk = o && go(o.x, o.z + 0.5).find(h => h.label.startsWith('Talk to'));
+    talk?.act();
+    out.talk = [...document.querySelectorAll('.leaf:not([hidden]) p, .leaf:not([hidden]) button')].map(
+      e => e.textContent,
+    );
+    reply(/^Share your bread/)?.click();
+    out.likes = id && back.likes(id, 'you');
+    game.shell.play();
+    const c = pit.behind.cell('you');
+    go(c.bed.x, c.bed.z - 0.8)
+      .find(h => h.label === 'Your straw')
+      .act();
+    out.straw = [...document.querySelectorAll('.leaf:not([hidden]) p, .leaf:not([hidden]) button')].map(
+      e => e.textContent,
+    );
+    const T = game.st.T;
+    reply(/^Sleep until morning/)?.click();
+    await wait();
+    out.slept = +(game.st.T - T).toFixed(2);
+    out.morning = [...document.querySelectorAll('.leaf:not([hidden]) p')].map(e => e.textContent);
+    game.shell.play();
+    // the street is not for them
+    go(0, 0.2);
+    out.kept = game.vale.rooms.now?.club === pit;
+    out.debt = s.you.debt;
+    return out;
+  });
+  say(
+    day.learned && day.tub && day.slept > 0.8 && day.kept && day.morning.length > 1,
+    JSON.stringify(day, null, 1),
+  );
+}
+const all = { title, boxer, fisher: fishing, debt, king, bandit, merchant };
 const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
 await Promise.all([run('fisher'), run('debt')]);
 await Promise.all([run('king'), run('bandit')]);
 await run('merchant');
+await run('boxer');
 await run('title'); // by itself: it draws all the time
 await b.close();
 s.close();

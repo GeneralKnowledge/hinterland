@@ -123,14 +123,32 @@ export class Pit {
     return fedTo(dials(id, (m?.won ?? 0) + (m?.lost ?? 0) + (m?.had ?? 0)), m?.fed);
   }
   note(kind, o) {
+    if (this.quiet) return null;
     return this.trade.note(kind, this.at, { node: this.node, w: 0, ...o });
   }
   tell(who, e) {
+    if (this.quiet) return;
     who = who.filter(id => id !== 'you' && this.person(id));
     if (who.length) this.trade.lives.happened({ place: this.at.name, thing: 'the pit', ...e, who });
   }
   fit(m, day = floor(this.day)) {
     return m.hurt <= day && !!this.person(m.id) && !this.person(m.id).gone;
+  }
+
+  // So many evenings that were before anybody asked: for whoever plays and wakes up there, so that the others have won and lost, and know each other. Nobody talks of them.
+  past(n) {
+    const { s } = this;
+    this.quiet = true;
+    this.step();
+    for (let i = 0; i < n; i++) {
+      this.dawn();
+      for (const b of s.night?.bouts ?? []) if (b.won === undefined) this.settle(b);
+      for (const m of s.men) m.hurt = max(0, m.hurt - 1);
+    }
+    s.log = [];
+    s.you.bets = [];
+    this.dawn();
+    this.quiet = false;
   }
 
   // ---------------------------------------------------------------- the morning

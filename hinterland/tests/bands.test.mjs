@@ -212,7 +212,7 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
   assert.ok(done, 'in eight lands no band came to it, with nothing to eat for three weeks of winter');
   const { t, b, e } = done;
   assert.ok(
-    !e.there.some(m => m.n === e.name) && e.there.every(m => m.ate), // others may have come since
+    e.there.length === e.n && e.there.every(m => m.ate), // others may have come since; and two may have one name
     'one is gone, and all who are left were there',
   );
   assert.equal(b.ways.ate, 1);

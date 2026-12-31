@@ -176,7 +176,8 @@ test('each kind that is met has words for what is seen, what one can do, and wha
       const ways = Object.keys(KINDS[kind].ways);
       for (const way of [ways[seed % ways.length]]) {
         g.h.H.mine.had = {};
-        g.h.H.s.live = []; // nobody else in the same spot
+        g.h.H.s.live = []; // nobody else in the same spot, nor anything from before
+        g.h.H.mine.live = [];
         g.h.open = [];
         g.h.go(kind);
         const h = g.h.now;

@@ -1,4 +1,5 @@
 // One frame of the game, from the hour down to the picture. Everything that moves by itself is moved from here, in this order.
+import { meet } from 'base/meet.js';
 import { smooth } from 'base/random.js';
 import { eclipses } from 'base/moon.js';
 import { spare } from 'base/spare.js';
@@ -253,6 +254,8 @@ export function frame(g) {
       g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
+      // and what they all make of one another
+      meet([g.yard.farm, g.smalls, g.rovers, g.woods.beasts, g.woods.wild, g.vale.wild].flatMap(o => o?.shown ?? []), dt * Math.min(rate, 3), g.hearBeast);
     }
     stage.ripples.body(st, st.x, st.y, st.z, 0.2, 1.7);
     stage.stirring.rain.value = air.rain * (1 - g.skies.cold);

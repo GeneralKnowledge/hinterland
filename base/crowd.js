@@ -1465,6 +1465,11 @@ export class Crowd {
     H[n * 4 + 1] =
       p.fists ?? (B.shut[0] || p.tug?.some(T => T.holds && !T.right) ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
   }
+  // The pose of somebody who is fighting, as they were drawn last (63 numbers, as moves.js has them), or null.
+  posed(id) {
+    const k = this.known.get(id);
+    return (this.moves && k && k.seen >= this.tick - 1 && k.mover?.broken?.last) || null;
+  }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {
     const k = this.known.get(id);

@@ -1148,7 +1148,7 @@ export class Mover {
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; blow { swing, lands }: one of swing.js; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
   // kneel, lame. drags, lifts, bears, ducks { deep }: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
-  // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it.
+  // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it; or { made: a pose, whole: it goes on from the one before by itself }.
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
   // highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
@@ -1169,7 +1169,7 @@ export class Mover {
     // something has got through to them, or they have been turned about by it: whatever they were doing is over
     const hit = !!p.jolt && p.jolt !== this.felt && !/^(shield|blade)$/.test(p.jolt.part) && p.jolt.force > 0.12,
       about = this.broken?.last && (p.fray || p.down) && !this.player?.now && Math.abs(Math.sin((p.yaw - this.broken.yaw) / 2)) > 0.24; // prettier-ignore
-    if ((hit || about || falls) && !p.dead && this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)) {
+    if ((hit || about || falls) && !p.dead && !p.plays?.whole && this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)) {
       this.sw = null;
       this.held = this.back = 0;
       if (!(this.stay && p.once === this.did)) this.busy = 0;
@@ -1337,7 +1337,7 @@ export class Mover {
     // a movement made of key poses: acts.js
     if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
       (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
-    this.broken?.joins(a, dt);
+    if (!p.plays?.whole) this.broken?.joins(a, dt);
     this.jolts?.bend(moves, a, dt);
     const struck = this.sw && this.#swings(moves, a, p, dt, out, o);
     if (p.fray || p.down) (this.broken ??= new Broken()).keeps(a, p.yaw);

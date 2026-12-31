@@ -358,18 +358,19 @@ export class Tumble {
     if (this.loose) this.#rests();
     const { lies } = this,
       m = this.h(30) < 0.5,
+      haste = secs < 2.4, // somebody with a blade stands over them: no time to wait until the ground stands still
       l = [];
     if (lies === 'back' && this.h(34) < 0.45) {
       // sits up, a hand behind them, and from there round on to a knee
       l.push(
         [1, key('sitsdown', 2.7, m)],
-        [0.5 + this.h(35), key('sitsdown', 2.7, m)],
+        [haste ? 0.05 : 0.5 + this.h(35), key('sitsdown', 2.7, m)],
         [0.8, key('getsup', 1.5, m)],
       );
     } else {
       if (lies === 'back') l.push([0.9, key('curls', 0.6, !this.#over)]);
       l.push([0.75, key('getsup', 0.4, m)], [0.6, key('getsup', 1, m)]);
-      if (this.h(36) < 0.6) l.push([0.3 + 1.2 * this.h(37), key('getsup', 1, m)]); // on hands and knees, until the ground stands still
+      if (!haste && this.h(36) < 0.6) l.push([0.3 + 1.2 * this.h(37), key('getsup', 1, m)]); // on hands and knees, until the ground stands still
       l.push([0.6, key('getsup', 1.5, m)]);
     }
     l.push([0.75, key('getsup', 2.1, m)], [0.55, key('getsup', 2.7, m)]);

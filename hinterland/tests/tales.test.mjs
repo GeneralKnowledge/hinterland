@@ -69,9 +69,11 @@ test('a place keeps a few tales and no more, and a light matter is not told for 
   for (const o of all(land)) if (o.w === 1) assert.ok(land.day - o.day < 2 * 96 + 1);
   assert.ok(JSON.stringify(land.s.tales).length < 12e3, 'what is told weighs too much in the saved game');
 });
-test('the land is the same land whether tales are told in it or not', () => {
-  const a = begun(3, 120),
-    b = begun(3, 120, { tales: false }),
+test('the land is the same land whether tales are told in it or not, as long as nothing in it has got a name', () => {
+  // whoever hears of somebody with a name may want to be like them, or be afraid (folkways.js, prowls.js): then it is another land
+  const seed = [1, 2, 3, 4, 5, 6, 7, 8].find(s => !begun(s, 120).ledger.deeds({ kind: 'figure' }, 1).length),
+    a = begun(seed, 120),
+    b = begun(seed, 120, { tales: false }),
     bare = t => {
       const { tales, ...luck } = t.s.luck,
         { tales: told, ...rest } = t.s;

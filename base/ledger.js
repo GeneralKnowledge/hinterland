@@ -45,6 +45,8 @@ export class Ledger {
   note(kind, day, x, z, o = {}) {
     const { s } = this,
       e = { id: s.next++, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o };
+    // what is no longer in the book cannot be told as a reason either
+    if (e.why !== undefined) e.why = whys(e).filter(id => this.get(id));
     s.deeds.push(e);
     if (s.deeds.length > 700) this.#thin(day);
     for (const f of this.ears.values()) f(e);
@@ -64,7 +66,7 @@ export class Ledger {
     const { s } = this,
       old = e => this.past(e, day),
       held = new Set();
-    for (let i = s.deeds.length; i-- && held.size < HOLD; ) {
+    for (let i = s.deeds.length; i-- && held.size < HOLD;) {
       const e = s.deeds[i];
       if (e.w >= 2 && !old(e)) for (const id of whys(e)) if (held.size < HOLD) held.add(id);
     }
@@ -106,7 +108,7 @@ export class Ledger {
   deeds({ kind, by, to, since = -Infinity, x, z, r } = {}, most = 20) {
     const l = [],
       K = kind && [].concat(kind);
-    for (let i = this.s.deeds.length; i-- && l.length < most; ) {
+    for (let i = this.s.deeds.length; i-- && l.length < most;) {
       const e = this.s.deeds[i];
       if (
         e.day >= since &&

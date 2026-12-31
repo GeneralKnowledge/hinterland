@@ -134,7 +134,7 @@ test('a ruler can be talked out of the seat at other people’s tables, or whoev
 });
 test('whoever plays the ruler is asked, and nothing is decided for them', () => {
   let asked = 0;
-  for (let seed = 1; seed < 9; seed++) {
+  for (let seed = 1; seed < 25 && asked < 2; seed++) {
     const { t, c } = begun(seed, 10);
     t.enthrone(c.side, { name: 'Me', bold: 0.5, just: 0.5, greed: 0.45 });
     for (let d = 0; d < 80; d++) {

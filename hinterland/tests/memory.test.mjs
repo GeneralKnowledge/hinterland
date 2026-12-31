@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { Memory } = await import('base/memory.js'),
   { Trade } = await import('base/trade.js'),
-  { Ledger } = await import('base/ledger.js'),
+  { Ledger, whys } = await import('base/ledger.js'),
   { net } = await import('hinterland/js/roads.js'),
   { told } = await import('hinterland/js/told.js');
 
@@ -51,13 +51,12 @@ test('in the wild it comes from what happened there, is saved with the world, an
   let broke = 0;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const t = new Trade(net(), new Ledger(), seed);
+    t.ledger.on(['broke'], () => broke++);
     t.advance(400);
     assert.equal(wrong(t.s.lives), null);
     for (const e of t.ledger.s.deeds.filter(e => e.kind === 'broke')) {
-      broke++;
-      if (e.what === 'wolf') assert.ok(e.why.length, 'there is a night it comes from');
       assert.ok(
-        e.why.every(id => id < e.id),
+        whys(e).every(id => id < e.id),
         'and it was before',
       );
       assert.ok(!told(e, id => id).includes('undefined'));

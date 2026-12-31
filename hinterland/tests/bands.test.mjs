@@ -206,9 +206,8 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
       for (const N of Object.values(t.s.nodes)) N.stock.food = Math.min(N.stock.food, 3);
       t.advance(d);
     }
-    // it may have been another band, which has nothing either
-    const who = t.bands.list.find(o => o.id === heard[0]?.by);
-    if (who) done = { t, b: who, e: heard[0] };
+    const its = t.bands.of(heard[0]?.by); // it may have been another band than the one that was looked at
+    if (its) done = { t, b: its, e: heard[0] };
   }
   assert.ok(done, 'in eight lands no band came to it, with nothing to eat for three weeks of winter');
   const { t, b, e } = done;

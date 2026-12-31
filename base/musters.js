@@ -241,7 +241,7 @@ export class Musters {
   // Those of the towns leave the others and walk home, each lot to its own place. Gives back who is left: the soldiers.
   home(p, at) {
     const { trade } = this,
-      own = trade.alive(p).filter(m => !m.levy);
+      own = trade.alive(p).filter(m => !m.levy && !m.of);
     for (const town in p.took ?? {}) {
       const men = trade.alive(p).filter(m => m.levy === town),
         gone = p.took[town] - men.length;
@@ -309,7 +309,7 @@ export class Musters {
     const { trade } = this,
       seat = trade.set.sides[p.side].seat,
       at = p.to,
-      m = trade.borne.able(p).findLast(m => !m.boss && !m.levy);
+      m = trade.borne.able(p).findLast(m => !m.boss && !m.levy && !m.of);
     if (!m || p.men.length < 4) return false;
     const r = trade.out('rider', p.side, trade.node[at], { men: [m], to: seat, dark: true, word: { host: p.id, at, what, n: p.men.length - 1, e }, why: e }); // prettier-ignore
     if (!r) return false;
@@ -426,7 +426,7 @@ export class Musters {
     const { trade } = this;
     if (p.men.length < 9 || !(trade.s.t % 16 === p.id % 16) || trade.r('levy') > 0.5) return;
     if (trade.s.parties.some(q => q.kind === 'fetchers' && q.host === p.id)) return;
-    const men = trade.borne.able(p).filter(m => !m.boss && !m.levy === !p.took).slice(-2); // prettier-ignore
+    const men = trade.borne.able(p).filter(m => !m.boss && !m.of && !m.levy === !p.took).slice(-2); // prettier-ignore
     if (men.length < 2) return;
     const a = trade.r('levy') * 2 * PI,
       far = 160 + 240 * trade.r('levy');

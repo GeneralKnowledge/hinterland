@@ -461,6 +461,12 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A feud is what two families tell, and nothing else.** No list says who is an enemy of whom. When nobody tells it any more, or the two families marry, it is over. Most families have none.
 - **A plan can fail in every way a real one can.** Who is asked can say no, talk, or be let down afterwards. Nobody plans anything around whoever plays; being asked into one is for later.
 - **Small things are forgotten.** What nobody remembers and nothing goes back to is let go of after a year, so that a saved game stays small.
+- **No people is written down** (Reuben, 30 and 31 December 2026). What is written are things that can happen to a band and answers it can give, and what speaks for each answer: what it has been
+  through, what it values, what lies in the ground there, what it has heard. A society is only what comes of that. The order in the wood is one too: a band that began a hundred years ago
+  for its faith and has had a hundred years to settle things. Whoever wants a people that does not come up adds a cause, not the people.
+- **What is brutal is shown, and can be joined** (Reuben, 30 December 2026). It has an hour, it is done in the open, and nothing is skipped: one can do it with one's own hands, speak against it or cut the
+  ropes. If nobody is there it is done all the same. Two things stay hidden, at most implied and never playable: whatever happens to children, and sexual violence. So nobody under eighteen is ever the one it is done to, and the young are sent into the wood beforehand and stay there until later.
+- **A legend is a wrong account of something that happened.** It begins with a wound or a glimpse, and each place makes more of it. That goes for a man with a claw and for anything else that is seldom seen, also when it is whoever plays.
 
 ## Horses (31 December 2026)
 

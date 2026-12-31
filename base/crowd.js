@@ -909,6 +909,7 @@ export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4,
   },
   // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
   WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
+const CLAWED = { thing: 'claw' }; // on the right hand, whatever else they do
 const CARRIED = new Set([GEAR.none, GEAR.tool, GEAR.spear, GEAR.sword, GEAR.mace]); // what of all they carry the plainest shape has
 const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield | WEAR.tall); // whatever is not armour
 // What the one with this number puts on out there, so that no two look alike: { wear, build }. sign: the animal they all hold to, or null; first: whoever
@@ -1441,7 +1442,7 @@ export class Crowd {
       this.held.add('sickle', { at: [k.x + a[0], k.y + a[1], k.z + a[2]], X: to(at(-0.205, 0.99, 1.05)), Y: to(at(-0.245, -0.007, 0.05)), Z: to(at(0.795, 0.95, 0.05)) }, 1, 0); // prettier-ignore
     }
     // something out of the shed is held as a weapon is: along the hand, its lower side down
-    const shed = SHED[p.gear];
+    const shed = SHED[p.gear] ?? (p.claw ? CLAWED : null);
     if (shed && !k.has) {
       const o = n * PARTS * 8,
         [u, v, w, z] = [

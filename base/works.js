@@ -16,7 +16,7 @@ import {
   windowOf,
 } from './homes.js';
 import { dens, siteOf, DRUMS, yard } from './camp.js';
-import { camps, built, palisade, flowers } from './camps.js';
+import { customs, camps, built, palisade, flowers } from './camps.js';
 import { about, hash } from './random.js';
 import { firestones, KINDS, put } from './goods.js';
 import { brewing } from './homestead.js';
@@ -857,6 +857,7 @@ export const WORKS = {
     wood: 0,
     room: 12,
     draw(b, k, o, h) {
+      if (o.customs) customs(b, o.customs, h);
       if (o.style?.homes !== undefined) return void built(b, o.style, { ...o, site: siteOf(o) }, h);
       if (camps[o.style]) return void camps[o.style](b, { ...o, site: siteOf(o) }, h); // a people with a way of its own (camps.js)
       const big = o.big ?? 0,

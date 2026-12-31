@@ -188,3 +188,32 @@ test('a war goes on the same after it has been kept and opened again', () => {
     JSON.stringify([t.s.parties.map(p => [p.id, p.kind, p.men.length, Math.round(p.x)]), t.s.musters]);
   assert.equal(is(u), is(t));
 });
+test('those of a band who go with an army are never on its list, and are home when it turns, whoever else of them is out on a raid', () => {
+  const { t } = land(1);
+  t.advance(2);
+  const seat = t.set.sides[A].seat,
+    b = t.bands.list.find(b => b.men.length > 3);
+  while (b.men.length < 9) b.men.push({ ...structuredClone(b.men[0]), ...t.man(1), i: t.s.next++ });
+  for (const m of b.men) delete m.out;
+  const p = t.fitOut(A, 10, 2, 'host', t.node[seat], { to: t.set.sides[B].seat }),
+    went = b.men.slice(1, 5);
+  for (const m of went) {
+    m.out = 'war';
+    p.men.push({ ...t.man(2), i: m.i, of: b.id });
+  }
+  b.away = { party: p.id, side: A, men: went.map(m => m.i), since: Math.floor(t.day) };
+  p.men.find(m => m.i === went[0].i && m.of).hp = 0; // one of them falls
+  // two more are out for food, and have come to nothing
+  for (const m of b.men.slice(5, 7)) m.out = 'raid';
+  b.raid = { id: b.id, name: b.name, men: b.men.slice(5, 7).map(m => ({ i: m.i, n: m.n, hp: 0 })), to: seat };
+  const lost = b.men.slice(5, 7).map(m => m.i);
+  t.back(p);
+  assert.ok(!p.men.some(m => m.of), 'the army goes home without them');
+  assert.equal(p.men.length, 10);
+  t.advance(t.day + 1.5);
+  const now = b.men.map(m => m.i);
+  assert.ok(!b.away && !b.raid);
+  assert.ok(!now.includes(went[0].i) && went.slice(1).every(m => now.includes(m.i)), 'who lived is back');
+  assert.ok(!lost.some(i => now.includes(i)), 'and who fell on the raid is not');
+  assert.ok(!b.men.some(m => m.out === 'war' || m.out === 'raid'));
+});

@@ -472,7 +472,7 @@ export class Trade {
   }
   // Those who have not come back: each of them was somebody's (residents.js).
   #fallen(p) {
-    const n = p.count - this.alive(p).length;
+    const n = p.count - this.alive(p).filter(m => !m.of).length; // of: somebody from the wild who came along (folkways.js)
     if (n > 0 && this.node[p.from]?.kind === 'city') this.dies(p.from, n, 'war');
   }
   // For borne.js: a driver has died on the road, after all.
@@ -563,6 +563,7 @@ export class Trade {
         return;
       }
     }
+    if (p.men.some(m => m.of) && p.men.some(m => !m.of)) this.bands.folkways.freed(p);
     p.homeward = true;
     p.after = null;
     const home = this.node[p.from] ?? this.nearNode(p, n => this.s.nodes[n.id].side === p.side);

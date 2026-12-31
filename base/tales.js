@@ -10,9 +10,12 @@
 //   set.tales: true switches it on. Kept in trade.s.tales: { node: [[id of the deed, got: the day it came, hops, heard: by how many mouths,
 //         from: which place it came from (its number in set.nodes, from 1), bird: 1 if it came by bird, is: { name: 'Pella' } what is told otherwise
 //         than it was, as: whose doing they say it is], ...] }, each as short as it can be: there are a hundred and fifty of them in a saved game.
+// What was only glimpsed, or is known by the wounds it leaves (a deed with `looks`, legends.js), gets its name the second time, and grows in the telling. Once a place has
+// such a name, it is told of much that nobody can explain.
 //   What is handed out (heard, around, as) is the deed as it is told there: the deed, with `is` laid over it, and wrong: { name: 'as it was' }.
 import { draw } from './random.js';
 import { because } from './ledger.js';
+import { grown, joined, named, BLAMED } from './legends.js';
 
 const { min, max, floor, round, hypot } = Math,
   KEEP = { city: 9, town: 6 }, // tales a place has at one time; any other place 4
@@ -40,6 +43,7 @@ const KIN = { softly: ['bynight'], bynight: ['softly'] }, // which ways one name
   PAIR = { gives: ['softly', 'bynight'], softly: ['gives'], bynight: ['gives'] }; // and which two people take for one and the same
 // How it was done, as far as anybody could tell afterwards; nothing if they know who it was, or it is not that kind of deed.
 export function manner(e) {
+  if (e.looks) return e.kind === 'figure' ? null : 'thing';
   if (e.by !== 'you' && !(e.by === undefined && WAYS.kills.includes(e.kind))) return null;
   if (WAYS.takes.includes(e.kind)) return e.dead > 0 ? 'bloody' : e.night ? 'bynight' : 'softly';
   if (WAYS.kills.includes(e.kind)) return 'kills';
@@ -109,7 +113,10 @@ export class Tales {
     if (!e) return null;
     const o = { ...e, ...t.is, got: t.got, hops: t.hops, heard: t.heard };
     for (const k of ['from', 'bird', 'as']) if (t[k]) o[k] = t[k];
-    for (const k in t.is) if (e[k] !== undefined && e[k] !== t.is[k]) (o.wrong ??= {})[k] = e[k];
+    // where a name began it is they who know how often, and what it looks like
+    if (e.kind !== 'figure' || t.hops)
+      for (const k in t.is)
+        if (e[k] !== undefined && String(e[k]) !== String(t.is[k])) (o.wrong ??= {})[k] = e[k];
     return o;
   }
   // Where a deed happened: the place it names, or the nearest.
@@ -137,7 +144,11 @@ export class Tales {
       at = this.place(e),
       hour = trade.day - floor(trade.day);
     if (!at) return;
-    if (e.by === 'you' && hour > 0.6) e.night = 1; // only the traveller has an hour, and a day begins at sunrise
+    if (e.by === 'you' && hour > 0.6) {
+      e.night = 1;
+      const looks = WAYS.kills.includes(e.kind) && this.seenAs?.(); // and may be taken for something else (a game says so: looks, legends.js)
+      if (looks) e.looks = looks;
+    } // only the traveller has an hour, and a day begins at sunrise
     this.#takes(at, { id: e.id, got: floor(e.day), hops: 0, heard: 3 });
     const seat = trade.set.sides[trade.s.nodes[at]?.side]?.seat;
     if (seat && seat !== at && this.sure(seat)) this.#takes(seat, { id: e.id, got: floor(e.day) + 1, hops: 1, heard: 9, from: at, bird: 1 }); // prettier-ignore
@@ -192,11 +203,15 @@ export class Tales {
         is[f] =
           known.length && this.r() < 0.45 ? known[floor(this.r() * known.length)] : misheard(e[f], this.r());
       }
-    for (const f of MANY) if (e[f] > 1 && this.r() < 1.6 * k) is[f] = more(e[f], this.r());
+    for (const f of MANY) if (e[f] > 1 && this.r() < 1.6 * k) is[f] = e.looks ? min(60, more(e[f], this.r())) : more(e[f], this.r()); // prettier-ignore
     // a name like that is never passed on twice the same
-    if (e.kind === 'figure' && this.r() < 0.8 * k) {
+    if (e.kind === 'figure' && !e.looks && this.r() < 0.8 * k) {
       const names = CALLED[e.also ? 'both' : e.way].filter(c => c !== e.called);
       is.called = names[floor(this.r() * names.length)];
+    }
+    if (e.kind === 'figure' && e.looks) {
+      if (this.r() < 0.4 + k) is.looks = grown(e.looks, this.r());
+      if (this.r() < 0.8 * k) is.called = named(is.looks ?? e.looks, this.#called(e.to), this.r());
     }
     // and it was here, where I heard it
     for (const f of ['node', 'to'])
@@ -204,6 +219,11 @@ export class Tales {
     const o = { id: t.id, got: floor(this.trade.day), hops: t.hops + 1, heard: 1, from };
     if (Object.keys(is).length) o.is = is;
     return o;
+  }
+  // A place that has a name of its own, and is not only a farm somewhere.
+  #called(id) {
+    const n = this.trade.node[id];
+    return n && n.kind !== 'farm' && !/^(a|the) /.test(n.name) ? n.name : null;
   }
   // The name a place has for whoever does things in such a way, if it has one: the tale of it, as it is kept and as it is told.
   #figure(id, way) {
@@ -221,7 +241,7 @@ export class Tales {
   #whose(id, t, l) {
     const { trade } = this,
       e = this.#told(t),
-      way = e && manner(e);
+      way = e && (manner(e) ?? (BLAMED.includes(e.kind) && this.#figure(id, 'thing')[1] && this.r() < 0.4 ? 'thing' : null)); // prettier-ignore
     if (!way) return;
     const is = (o, w) => {
       const q = this.#told(o);
@@ -239,7 +259,7 @@ export class Tales {
     if (f) {
       const F = this.#told(f);
       t.as = F.called;
-      f.is = { ...f.is, n: F.n + 1, ...(F.n >= 8 && { w: 3 }) };
+      f.is = { ...f.is, n: F.n + 1, ...(F.n >= 8 && { w: 3 }), ...(F.looks && e.looks && { looks: joined(F.looks, e.looks) }) }; // prettier-ignore
       f.got = floor(trade.day); // still told
       return null;
     }
@@ -247,10 +267,17 @@ export class Tales {
       const q = o !== t && this.#told(o);
       return q && manner(q) === way && trade.day - q.day < 2 * YEAR;
     });
-    if (same.length < 2) return null;
-    const called = CALLED[way][floor(this.r() * CALLED[way].length)];
+    if (same.length < (way === 'thing' ? 1 : 2)) return null;
+    const looks = way === 'thing' && [...same.map(o => this.#told(o).looks), e.looks].reduce((a, l) => joined(a, l), []), // prettier-ignore
+      called = looks ? named(looks, this.#called(id), this.r()) : CALLED[way][floor(this.r() * CALLED[way].length)]; // prettier-ignore
     for (const o of [t, ...same]) o.as = called;
-    return { way, called, n: same.length + 1, why: because(t.id, ...same.map(o => o.id)) }; // the deeds it is a name for
+    return {
+      way,
+      called,
+      ...(looks && { looks }),
+      n: same.length + 1,
+      why: because(t.id, ...same.map(o => o.id)),
+    }; // the deeds it is a name for
   }
   // Whoever sets out takes along what is told where they leave, the weightiest and now and then anything.
   sets(p) {

@@ -8,6 +8,8 @@ await import('hinterland/js/map.js');
 const { Trade } = await import('base/trade.js'),
   { Ledger } = await import('base/ledger.js'),
   { KINDS, CREATURES } = await import('base/happens.js'),
+  { whole, words } = await import('base/oddly.js'),
+  { GOODS, add } = await import('base/everyday.js'),
   { net } = await import('hinterland/js/roads.js'),
   { told } = await import('hinterland/js/told.js'),
   { Happenings } = await import('hinterland/js/happens.js'),
@@ -40,8 +42,8 @@ test('it comes to people of the land, of many kinds, seldom, and never twice the
       for (const h of t.happens.s.live) {
         if (seen.has(h.id)) continue;
         seen.add(h.id);
-        assert.ok(![...seen].includes(`${h.who} ${h.kind}`), `${h.kind} twice`);
-        seen.add(`${h.who} ${h.kind}`);
+        assert.ok(![...seen].includes(`${h.who} ${h.key ?? h.kind}`), `${h.kind} twice`);
+        seen.add(`${h.who} ${h.key ?? h.kind}`);
         kinds[h.kind] = (kinds[h.kind] ?? 0) + 1;
         deeds++;
       }
@@ -91,7 +93,9 @@ test('every way of every kind can be gone, by somebody and by the traveller, and
   const all = Object.entries(KINDS).flatMap(([k, K]) =>
       Object.keys(K.ways).flatMap(w => [`${k} ${w}`, `${k} ${w} you`]),
     ),
-    never = all.filter(k => !gone.has(k) && !k.startsWith('fine') && !k.startsWith('charm'));
+    never = all.filter(
+      k => !gone.has(k) && k !== 'odd sneaks you' && !k.startsWith('fine') && !k.startsWith('charm'),
+    );
   assert.deepEqual(never, []);
 });
 test('what one does is copied, and an animal by the door wakes the house', () => {
@@ -179,7 +183,7 @@ test('each kind that is met has words for what is seen, what one can do, and wha
         for (const s of g.h.notes()) assert.ok(!bad(s), s);
         g.h.props(g.st).forEach(o => assert.ok(o.thing && Number.isFinite(o.x)));
         g.h.figures((w, p, o) => assert.ok(p.name && !bad(p.name) && Number.isFinite(o.x)));
-        if (!WORDS[kind].met) continue;
+        if (kind !== 'odd' && !WORDS[kind].met) continue;
         const at = h.seat ?? h.at;
         Object.assign(g.st, { x: at.x, z: at.z });
         g.h.step(0.05);
@@ -315,4 +319,70 @@ test('two of them are a pack in some years, and never more than eight', () => {
     wolves.update(1);
   }
   assert.ok(wolves.list.length > 2 && wolves.list.length <= 8, String(wolves.list.length));
+});
+
+// ------------------------------------------------------------------ what nobody has thought of (base/oddly.js)
+test('whatever is added to the world turns up in what happens to people, with everything one can do about it', () => {
+  GOODS.banana ?? add('banana', { one: 'a banana', many: 'bananas', coin: 2, use: 0.03, food: true });
+  const met = new Set();
+  for (let seed = 1; seed <= 6 && met.size < 4; seed++) {
+    const H = world(seed, 20).happens;
+    for (const n of set.nodes)
+      for (const p of H.people(n.id))
+        for (let i = 0; i < 6; i++) {
+          const o = KINDS.odd.fits(H, p, n);
+          if (o?.m.k !== 'banana') continue;
+          met.add(o.turn);
+          const h = { id: i, ...o };
+          assert.match(whole(h, p.name), /banana/);
+          assert.ok(!bad(JSON.stringify(words(h).asks)));
+        }
+  }
+  assert.ok(met.size >= 3, [...met].join());
+});
+test('one thing leads to another: it goes from hand to hand, and each deed knows the last', () => {
+  let went = 0,
+    kinds = new Set();
+  for (const seed of [1, 2, 3]) {
+    const t = world(seed, 1),
+      all = new Map();
+    t.ledger.hears('test', e => {
+      if (e.kind !== 'odd') return;
+      all.set(e.id, e);
+      kinds.add(`${e.turn} ${e.one}`);
+      if (e.why?.some(id => all.has(id) && all.get(id).by !== e.by)) went++;
+    });
+    t.advance(192);
+  }
+  assert.ok(went >= 5, `${went} went on to somebody else`);
+  assert.ok(kinds.size > 40, `${kinds.size} different`);
+});
+test('a bet is won by doing it, and only then', () => {
+  for (const does of [true, false]) {
+    const g = game(3),
+      { H } = g.h,
+      q = H.people(g.n.id)[0],
+      to = set.nodes.find(n => n.id !== g.n.id && n.kind !== 'farm');
+    q.coin = 9;
+    const you = H.whose({ who: 'you', node: g.n.id }),
+      h = H.begin(you, 'odd', { turn: 'wager', m: { k: to.id, one: to.name, is: 'place' }, so: 'walk there', need: { to: to.id }, days: 6, n: 5, q: q.id, other: q.name }, g.n.id),
+      had = you.coin; // prettier-ignore
+    h.seat = { x: g.st.x, z: g.st.z, yaw: 0 };
+    H.choose(h, 'tries');
+    g.h.update(1);
+    assert.ok(!h.over, 'not yet');
+    if (does) {
+      Object.assign(g.st, { x: to.x, z: to.z });
+      g.h.update(1);
+      assert.ok(h.there && !h.over);
+      Object.assign(g.st, { x: h.seat.x, z: h.seat.z });
+      g.h.update(1);
+      assert.equal(h.how, 'won');
+      assert.equal(you.coin, had + 5);
+    } else {
+      g.day += 8;
+      g.roads.trade.advance(g.day);
+      assert.equal(h.how, 'lost');
+    }
+  }
 });

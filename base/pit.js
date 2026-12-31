@@ -853,7 +853,7 @@ export class Pit {
     }
     this.tell([W], { did: 'won', good: b.title ? 0.8 : 0.45, hurt: 0.2, living: 1 });
     this.tell([L], { did: 'was knocked down', hurt: 0.45, loss: 0.2 });
-    const d = this.note('pit fight', { who: this.name(W), of: this.name(L), what: e.how, n: e.round, ...(b.kind && { kind: b.kind, with: b.with?.map(id => id && this.name(id)) }), ...(b.stood && { stood: true }), why: because(b.why), w: (w?.won ?? 0) > 5 || b.why ? 1 : 0 }); // prettier-ignore
+    const d = this.note('pit fight', { who: this.name(W), of: this.name(L), what: e.how, n: e.round, ...(b.kind && { bout: b.kind, with: b.with?.map(id => id && this.name(id)) }), ...(b.stood && { stood: true }), why: because(b.why), w: (w?.won ?? 0) > 5 || b.why ? 1 : 0 }); // prettier-ignore
     // whoever has no business in there does not always get up
     if (l && !real && e.how === 'knocked out' && r() < 0.012 * (l.had + l.won + l.lost < 3 ? 2.5 : 1))
       this.dies(L, W, d);

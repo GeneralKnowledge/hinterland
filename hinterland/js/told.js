@@ -28,7 +28,7 @@ const PLEA = { bread: 'bread for the poor', taxes: 'the taxes', peace: 'the war'
 // What a cause would only say again: a step of the same errand, or the same matter told from the other side (a cart robbed, and its driver killed).
 const SAME = { 'set out': () => true, robbed: e => e.kind === 'trader killed', letter: e => e.kind === 'promised', 'carried in': e => e.kind === 'died of wounds', fight: e => e.kind === 'fell avenging' }; // prettier-ignore
 // What is said of how things stand, not of something that happened, does not go after "That was after": what it came of is said instead.
-const STANDS = new Set(['rivals', 'took the cart', 'figure', 'terms', 'called', 'child kept', 'friends', 'regent', 'everybody knows', 'behind the seat', 'looked at', 'word of', 'feeds the poor']); // prettier-ignore
+const STANDS = new Set(['rivals', 'took the cart', 'figure', 'terms', 'called', 'child kept', 'friends', 'regent', 'everybody knows', 'behind the seat', 'looked at', 'word of', 'feeds the poor', 'saying', 'saying at court']); // prettier-ignore
 const again = (e, c) =>
   STANDS.has(c.kind) ||
   SAME[c.kind]?.(e) ||
@@ -83,7 +83,7 @@ export function told(e, name, when) {
       return up(`${e.who} and ${e.of} shook hands in the tavern in ${name(e.node)}, and whoever owed paid what they had.`); // prettier-ignore
     // the fighting pit (base/pit.js)
     case 'pit fight':
-      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', cheated: 'who had something in one hand', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.kind === 'two' ? ', two against two' : e.kind === 'odd' ? ', one of them with two against them' : e.kind === 'clubs' ? ', with sticks' : e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
+      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', cheated: 'who had something in one hand', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.bout === 'two' ? ', two against two' : e.bout === 'odd' ? ', one of them with two against them' : e.bout === 'clubs' ? ', with sticks' : e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
     case 'pit champion':
       if (e.from) return up(`${e.who} beat ${e.of} on the great night in ${name(e.node)}. One of the two had come over from ${name(e.from)} for it.`); // prettier-ignore
       return up(e.what === 'kept' ? `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and is still the best there is.` : `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and nobody there is better now.`); // prettier-ignore

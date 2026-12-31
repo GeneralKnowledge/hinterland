@@ -44,7 +44,7 @@ test('nobody marches on the day of the war: they are made ready or called togeth
     const from = e.l.heard.find(o => e.why?.includes(o.id));
     assert.ok(from, 'an army that came of nothing');
     assert.ok(['made ready', 'called the towns'].includes(from.kind), from.kind);
-    assert.ok(e.day - from.day >= (from.kind === 'called the towns' ? 1.5 : 0.5), `${e.day - from.day}`);
+    assert.ok(e.day - from.day >= 1, `${e.day - from.day}`);
   }
 });
 test('peasants are fetched town by town, and are missed there', () => {

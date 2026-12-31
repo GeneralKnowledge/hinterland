@@ -63,7 +63,10 @@ export function told(e, name, when) {
   const by = who(e.by, name),
     to = who(e.to, name),
     at = when ? when + ': ' : '',
-    up = s => at + s[0].toUpperCase() + s.slice(1);
+    // of somebody alone nothing is said as of many (base/hermits.js)
+    ONE = { were: 'was', have: 'has', are: 'is', say: 'says' },
+    one = s => (e.one && e.by && s.startsWith(by + ' ') ? by + s.slice(by.length).replace(/^ (were|have|are|say)\b/, (_, v) => ' ' + ONE[v]) : s), // prettier-ignore
+    up = s => ((s = one(s)), at + s[0].toUpperCase() + s.slice(1));
   switch (e.kind) {
     case 'robbed':
       return up(
@@ -581,7 +584,7 @@ export function told(e, name, when) {
       return up(`${e.name}, who lived out there alone, was found dead${{ cold: ' after the frost', hunger: ', and nothing in the pot', age: ' by the fire' }[e.what] ?? ''}${e.n ? `. ${e.n > 1 ? 'The children were' : 'The child was'} taken in at ${to}` : ''}.`); // prettier-ignore
     case 'hold to it':
       return up(`${by} do everything as ${e.other} did it, and will not hear of anything else.`);
-    case 'let it go':
+    case 'no longer sure':
       return up(`now that ${e.other} is dead, ${by} are no longer sure what it was all for.`);
     case 'not let in':
       return up(`${e.name} wanted to live with ${by}, was turned away, and has made a fire in the wood alone.`); // prettier-ignore
@@ -595,7 +598,7 @@ export function told(e, name, when) {
           company: `${by} ${e.one ? 'keeps' : 'keep'} ${e.what} close by now, and ${e.one ? 'talks' : 'talk'} to it.`,
           silence: `there was nobody to hear ${by} for so long that the silence had a sound.`,
           visitor: `somebody came a long way into the wood to ask ${by} something.`,
-          quest: `${by} heard that there is ${e.what} out there somewhere, and have set out to look.`,
+          quest: `${by} heard that there ${/^(bees|moths|ants)$/.test(e.what) ? 'are' : 'is'} ${e.what} out there somewhere, and ${e.one ? 'has' : 'have'} set out to look.`,
           riches: `${by} found ${e.what} in the ground.`,
           saved: `${by} would have been lost one night, but for ${e.what}.`,
           harmed: `${T}: that was a bad day for ${by}${e.name ? `, and ${e.name} did not live through it` : ''}.`,
@@ -631,7 +634,7 @@ export function told(e, name, when) {
       return up(`${by} went looking for ${e.what}, for ${e.n} days, and found it.`);
     case 'never found it':
       return up(
-        `${by} went after ${e.what} for ${e.n} days, from one end of the forest to the other. It was never there.`,
+        `${by} went after ${e.what} for ${e.n} days, from one end of the forest to the other. ${/^(bees|moths|ants)$/.test(e.what) ? 'They were' : 'It was'} never there.`,
       );
     case 'turned up':
       return up(

@@ -22,7 +22,7 @@ const set = net(),
     t.advance(days);
     return t;
   },
-  bad = s => /undefined|null|NaN|\[object|“”/.test(s);
+  bad = s => /undefined|null|NaN|\[object|“”|[{}]/.test(s);
 
 test('it comes to people of the land, of many kinds, seldom, and never twice the same to one', () => {
   const kinds = {},
@@ -176,6 +176,8 @@ test('each kind that is met has words for what is seen, what one can do, and wha
       const ways = Object.keys(KINDS[kind].ways);
       for (const way of [ways[seed % ways.length]]) {
         g.h.H.mine.had = {};
+        g.h.H.s.live = []; // nobody else in the same spot
+        g.h.open = [];
         g.h.go(kind);
         const h = g.h.now;
         if (!h) continue;
@@ -350,6 +352,7 @@ test('one thing leads to another: it goes from hand to hand, and each deed knows
       if (e.kind !== 'odd') return;
       all.set(e.id, e);
       kinds.add(`${e.turn} ${e.one}`);
+      assert.ok(!bad(whole(e, e.name)), whole(e, e.name));
       if (e.why?.some(id => all.has(id) && all.get(id).by !== e.by)) went++;
     });
     t.advance(192);

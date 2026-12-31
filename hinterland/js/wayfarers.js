@@ -372,6 +372,11 @@ export class Wayfarers extends Part {
         rig = cart ? {} : null,
         water = p.kind === 'fetchers' ? (p.homeward ? 'buckets' : 'bucket') : undefined,
         donkey = wagon || (cart && pulls(p));
+      const seat = p.horse && this.g.horses?.seat(p);
+      if (seat) {
+        put(p, men[0], { ...seat, gear: GEAR.none });
+        continue;
+      }
       men.forEach((m, i) => {
         if (!m) return;
         const row = Math.floor(i / wide),
@@ -455,6 +460,10 @@ export class Wayfarers extends Part {
     this.g.wild?.show(add, day);
     this.g.outcasts?.show(add, day);
     this.g.salvage.figures(add, day);
+    this.g.horses?.lying(f => {
+      const p = { id: 7e8 + f.id, name: f.name, folk: 'throne', job: 'merchant', home: null, bold: 0.5, born: -30 - (f.id % 20), grudge: {}, parents: [] }; // prettier-ignore
+      add(world, p, { x: f.x, z: f.z, y: this.up(f.x, f.z), yaw: f.id % 6.28, gear: -1, exact: true, sprawls: true, armed: false }); // prettier-ignore
+    });
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they

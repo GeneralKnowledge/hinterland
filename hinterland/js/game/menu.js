@@ -256,7 +256,7 @@ export function menu(g) {
         round: true,
         pad: [5],
         hidden: true,
-        press: () => g.life.aboard || g.flight.on || boxes()?.push() || fight.push(),
+        press: () => g.life.aboard || g.flight.on || boxes()?.push() || g.horses.calm() || fight.push(),
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },

@@ -40,8 +40,8 @@ test('six years in three worlds, and every number is still one', () => {
     const t = begun(seed, 6 * YEAR);
     assert.equal(wrong(t.s), null);
     const { lives, ...rest } = t.s;
-    assert.ok(JSON.stringify(lives).length < 200e3); // between 155 and 184 of it in four worlds, wars included: what happened to whom, base/memory.js: about 35 of it in the wild, 45 at the inns (base/snowed.js), up to 35 before the gates
-    assert.ok(JSON.stringify(rest).length < 220e3); // between 183 and 205 of it, wars included: small happenings have 5 of it (base/happens.js), what is told where (base/tales.js) has 4 of it, who lies ill where and what is noticed has 9 of it, messenger birds have 5 of it, the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
+    assert.ok(JSON.stringify(lives).length < 200e3); // between 91 and 187 of it in a dozen worlds: what happened to whom, base/memory.js: about 35 of it in the wild, 45 at the inns (base/snowed.js), up to 35 before the gates
+    assert.ok(JSON.stringify(rest).length < 235e3); // between 205 and 227 of it in three worlds: small happenings have 5 of it (base/happens.js), the horses and their riders (horses.js) have 16 of it, what is told where (base/tales.js) has 4 of it, who lies ill where and what is noticed has 9 of it, messenger birds have 5 of it, the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
     for (const S of Object.values(t.s.sides))
       assert.ok(S.men >= 0 && S.men <= 220 && S.arms >= 0, `${S.men} men, ${S.arms} arms`);
     for (const N of Object.values(t.s.nodes)) for (const k in N.stock) assert.ok(N.stock[k] > -0.001, k);

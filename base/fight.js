@@ -225,6 +225,17 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     else if (d < 25 && !hard) this.sound.thud?.((0.3 * Math.min(1.2, weight)) / (1 + (d / 7) ** 2));
     if (d < 30) this.#sparks(hit.x, hit.y, hit.z, hit.dx, hit.dz, hard && !wood);
   }
+  // Where they strike from: the ground, or as much above it as a saddle lifts them, `one.mount` metres (a game says so).
+  get #stands() {
+    const { st, one } = this;
+    return one.mount
+      ? Object.create(st, {
+          y: {
+            get: () => st.y + (one.mount ?? 0),
+          },
+        })
+      : st;
+  }
   // Whoever is playing, as something that can be hit.
   get solid() {
     const { J } = this.one,
@@ -359,7 +370,11 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       this.name = name;
       this.swing = null;
       // running into it makes it heavier
-      this.rush = this.one.fast * this.one.go > 0.6 ? 1.3 : 1;
+      this.rush = this.one.mount
+        ? 1 + 0.045 * Math.min(12, this.goes ?? 0)
+        : this.one.fast * this.one.go > 0.6
+          ? 1.3
+          : 1;
       const how = this.#how(this.mark);
       this.cut = false;
       if (arm.long > 0 && this.st.sword) {
@@ -371,7 +386,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         this.one.play(name, { lands });
         this.one.act.up = this.mark ? raised(sweep(this.stage.moves, name, arm.long), how.high) : 0;
       }
-      if (this.mark) this.people.warn?.(this.mark, this.lands, this.st, how);
+      if (this.mark) this.people.warn?.(this.mark, this.lands, this.#stands, how);
     }
     this.t = 0;
     this.hit = false;
@@ -416,7 +431,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       yaw = Math.atan2(st.x - m.x, st.z - m.z),
       top = o ? o.high - m.y - 0.07 : 9,
       p = high > 1.5 && o ? o.head : [m.x, m.y + Math.min(high * (m.tall ?? 1), top), m.z],
-      q = own(p, { x: st.x, y: st.y, z: st.z }, yaw);
+      { y } = this.#stands,
+      q = own(p, { x: st.x, y, z: st.z }, yaw);
     for (let i = 0; i < 3; i++) s.at[i] = q[i];
     s.at[2] = Math.min(-0.4, Math.max(-1.6, s.at[2]));
   }
@@ -442,7 +458,13 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   #tackle() {
     const { st, one, people } = this,
       bare = !st.sword;
-    if (!people.tackled || !this.stage.moves || !(bare || this.shielded) || one.fast * one.go < 0.75)
+    if (
+      one.mount ||
+      !people.tackled ||
+      !this.stage.moves ||
+      !(bare || this.shielded) ||
+      one.fast * one.go < 0.75
+    )
       return false;
     let best = null,
       least = 4.2;
@@ -505,7 +527,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   push() {
     const { one, st } = this;
-    if (st.out || this.rolls || this.dive || this.reel > 0 || this.shoves || this.t < this.time) return false;
+    if (st.out || one.mount || this.rolls || this.dive || this.reel > 0 || this.shoves || this.t < this.time)
+      return false;
     const m = this.shovable();
     this.shoves = { t: 0, m, hard: 0.45 + 0.35 * Math.min(1, one.fast * one.go), yaw: m ? Math.atan2(st.x - m.x, st.z - m.z) : one.yaw }; // prettier-ignore
     this.sound.swish?.();
@@ -559,7 +582,15 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   // Rolls out of the way: towards yaw. A blow that comes above it goes over it.
   roll(yaw = this.one.yaw) {
-    if (this.st.out || this.rolls || this.dive || this.reel > 0 || !this.stage.moves || this.since2 < 0.35)
+    if (
+      this.st.out ||
+      this.one.mount ||
+      this.rolls ||
+      this.dive ||
+      this.reel > 0 ||
+      !this.stage.moves ||
+      this.since2 < 0.35
+    )
       return false;
     if (this.t < this.time && !this.hit) return false; // committed to a blow
     this.aims = null;
@@ -588,7 +619,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     if (this.aims) this.aims.go = true;
   }
   #eye() {
-    const { x, y, z } = this.st;
+    const { x, y, z } = this.#stands;
     return { x, y: y + 1.45, z };
   }
   // How far away it is, along where one looks, that something is met: a person, an animal, the ground. most: if there is nothing.
@@ -1118,7 +1149,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         const m = this.mark;
         this.cut = true;
         this.lands +=
-          (this.people.reaches?.(m, st, Math.atan2(st.x - m.x, st.z - m.z), this.#how(m)) ?? 0) / quick;
+          (this.people.reaches?.(m, this.#stands, Math.atan2(st.x - m.x, st.z - m.z), this.#how(m)) ?? 0) /
+          quick;
       }
     }
     if (!this.hit && this.t > this.lands) {
@@ -1132,7 +1164,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
           this.#keen(arm),
         behind = mark?.yaw !== undefined && Math.abs(wrap(mark.yaw - yaw)) < 1,
         r = this.people.struck(
-          st,
+          this.#stands,
           yaw,
           arm.reach,
           hurt * (behind ? (arm.back ?? 1) : 1),
@@ -1150,7 +1182,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
           if (!m.foe || m.id === mark?.id || Math.abs(wrap(to - yaw)) > 1.2) continue;
           if (Math.hypot(m.x - st.x, m.z - st.z) > arm.reach) continue;
           const also = this.people.struck(
-            st,
+            this.#stands,
             to,
             arm.reach,
             hurt * 0.7,
@@ -1247,6 +1279,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     const { st, one, people } = this,
       { reach } = this.arm;
     one.aim = one.minds = null;
+    one.twist = 0;
     if (!people.marks || st.out) return;
     if (this.rolls) {
       const { t, time, yaw, speed } = this.rolls;
@@ -1259,6 +1292,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     }
     if (this.aims) {
       one.aim = { yaw: this.aims.yaw, go: 0 };
+      if (one.mount) one.twist = wrap(this.aims.yaw - one.yaw);
       return;
     }
     if (this.t < this.time) {
@@ -1270,6 +1304,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         d = s ? Math.hypot(s.x - st.x, s.z - st.z) : 0,
         left = this.lands - this.t,
         gap = d - Math.max(1.25, reach - 1);
+      if (one.mount) one.twist = wrap((s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way) - one.yaw); // the horse goes where it goes
       if (this.t < this.lands + 0.12)
         one.aim = {
           yaw: s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way,

@@ -119,6 +119,16 @@ test('a hundred days leave nothing of worth lying where people live, and the sav
       if (t.day - L.day > 12 && t.lies.ways.people(L.x, L.z) < 50) assert.ok(t.lies.worth(L) < 4, JSON.stringify(L));
   }
 }); // prettier-ignore
+test('somebody who stands beside what is their own picks it up and goes on', () => {
+  const t = begun(8, 20),
+    side = t.sides[0],
+    from = set.nodes.find(n => n.kind === 'city' && t.s.nodes[n.id].side === side).id,
+    p = t.out('host', side, { id: from, x: 5e4, z: 5e4 }, { men: [t.man(3), t.man(3)], goal: [6e4, 5e4] }),
+    heap = t.lies.leave(5e4, 5e4, { arms: 2, of: side, from });
+  t.advance(t.day + 12 / 96 + 1e-6);
+  assert.ok(!lies(t, heap), 'it does not lie there any more');
+  assert.ok(p.x > 5e4 + 5, 'and they are on their way');
+});
 test('whoever is hurt and carried keeps their weapon, and only those who can walk pick anything up', () => {
   const t = begun(8, 20),
     n = set.nodes.find(n => n.kind === 'city'),

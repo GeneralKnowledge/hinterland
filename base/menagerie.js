@@ -268,7 +268,11 @@ const slink = (H, o) =>
     ...o,
   });
 const otter = slink(0.3),
-  ferret = slink(0.14);
+  ferret = slink(0.14),
+  // the same build, smaller and smaller
+  polecat = slink(0.15),
+  stoat = slink(0.11),
+  weasel = slink(0.07);
 
 // ---- grazers people keep
 const cow = ox =>
@@ -672,6 +676,9 @@ export const MENAGERIE = {
   badger: [badger],
   otter: [otter],
   ferret: [ferret],
+  polecat: [polecat],
+  stoat: [stoat],
+  weasel: [weasel],
   goat: [goat],
   sheep: [sheep],
   ibex: [wildGoat(true)],

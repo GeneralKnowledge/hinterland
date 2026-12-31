@@ -2025,6 +2025,63 @@ const snake = (long, r, mark) => {
 };
 KINDS.adder = snake(0.62, 0.017, (x, u, n) => (n[1] < -0.3 ? 1 : n[1] > 0.5 && Math.abs(x - 0.006 * (Math.abs(((u * 26) % 2) + 2 - 2 * Math.floor(((u * 26) % 2 + 2) / 2) - 1) * 2 - 1)) < 0.005 ? 3 : 0)); // prettier-ignore
 KINDS.grassnake = snake(0.9, 0.016, (x, u, n) => (n[1] < -0.3 ? 1 : u > -0.43 && u < -0.39 ? 1 : n[1] > 0.3 && Math.abs(x) > 0.007 && Math.sin(u * 90) > 0.8 ? 3 : 0)); // prettier-ignore
+KINDS.polecat = { ...KINDS.donkey, tall: 0.12, wide: 0.055, neck: [0, 0.11, -0.1] };
+KINDS.stoat = { ...KINDS.donkey, tall: 0.09, wide: 0.04, neck: [0, 0.08, -0.08] };
+KINDS.weasel = { ...KINDS.donkey, tall: 0.055, wide: 0.025, neck: [0, 0.05, -0.05] };
+// a crayfish: a jointed brown shell, two claws held out in front, a fan of a tail
+KINDS.crayfish = {
+  tall: 0.02,
+  wide: 0.025,
+  trunk: [
+    egg([0, 0.02, -0.01], [0.018, 0.016, 0.034]),
+    ...[0, 1, 2, 3].map(i => egg([0, 0.017, 0.024 + i * 0.015], [0.015 - i * 0.0015, 0.012 - i * 0.001, 0.01])),
+    egg([0, 0.012, 0.09], [0.022, 0.004, 0.014]),
+    ...both(s => [
+      cap([s * 0.012, 0.018, -0.035], [s * 0.032, 0.014, -0.058], 0.005, 0.005),
+      egg([s * 0.033, 0.015, -0.076], [0.01, 0.007, 0.022]),
+      cap([s * 0.004, 0.026, -0.042], [s * 0.04, 0.03, -0.1], 0.0014, 0.0008),
+      ...[0, 1, 2, 3].map(i => cap([s * 0.013, 0.014, -0.02 + i * 0.012], [s * 0.038, 0.002, -0.026 + i * 0.018], 0.0032, 0.002)),
+    ]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.006,
+  melt: 0.006,
+  far: 20,
+  mark: p => (p[1] < 0.008 ? 1 : 0),
+};
+// a hedgehog: a dome of spines, and a small pointed face down at the front
+KINDS.hedgehog = {
+  tall: 0.07,
+  wide: 0.08,
+  trunk: [
+    egg([0, 0.062, 0.012], [0.07, 0.056, 0.098]),
+    cap([0, 0.042, -0.065], [0, 0.028, -0.135], 0.032, 0.008),
+    ...Array.from({ length: 130 }, (_, i) => {
+      // spread evenly over the dome, each leaning back
+      const u = 1 - (i + 0.5) / 130,
+        a = i * 2.39996,
+        r = Math.sqrt(1 - u * u * 0.9),
+        d = [Math.sin(a) * r, u * 0.95, Math.cos(a) * r],
+        from = [d[0] * 0.064, 0.062 + d[1] * 0.05, 0.012 + d[2] * 0.092];
+      return cap(from, [from[0] + d[0] * 0.024, from[1] + d[1] * 0.024, from[2] + d[2] * 0.012 + 0.016], 0.0045, 0.0008);
+    }),
+    ...both(s => [egg([s * 0.035, 0.012, -0.05], [0.012, 0.012, 0.018]), egg([s * 0.04, 0.012, 0.06], [0.012, 0.012, 0.018])]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  beads: [],
+  cell: 0.009,
+  melt: 0.004,
+  far: 45,
+  mark: p => (p[2] < -0.07 ? (p[2] < -0.128 ? 3 : 1) : p[1] < 0.03 ? 1 : Math.hypot(p[0] / 0.07, (p[1] - 0.062) / 0.056, (p[2] - 0.012) / 0.098) > 1.22 ? 2 : 0),
+};
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

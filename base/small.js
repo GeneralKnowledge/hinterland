@@ -29,10 +29,15 @@ export const COATS = {
   partridge: [[0x6a5238, 0xa85a24, 0x8a7a68, 0x7a4a30, 0x080606]],
   adder: [[0x6a5c46, 0x8a8068, 0, 0x17120c], [0x5a3a22, 0x8a6c4c, 0, 0x1c100a]], // prettier-ignore
   grassnake: [[0x3c4224, 0xc4b860, 0, 0x0e0e08]],
+  polecat: [[0x2a1d14, 0xb8a47e, 0x1a120c, 0x0a0806]],
+  stoat: [[0x7a4a22, 0xe0d4b0, 0x2a1a10, 0x0c0806], [0xc8c4b6, 0xd4d0c2, 0x8a8478, 0x0c0806]], // prettier-ignore
+  weasel: [[0x8a5424, 0xe4d8b8, 0x3a2414, 0x0c0806]],
+  crayfish: [[0x3c2a18, 0x8a6a40, 0, 0x0c0806]],
+  hedgehog: [[0x3a2e20, 0x9a8462, 0xc4b290, 0x0c0906]],
   rat: [[0x4a3a28, 0x9a7468, 0, 0x0a0806], [0x221e1b, 0x7a5c56, 0, 0x060505], [0x57514a, 0x9a7a72, 0, 0x0a0806]], // prettier-ignore
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
@@ -65,6 +70,9 @@ export class Small {
     this.voles = new Map();
     this.game = new Map();
     this.snakes = new Map();
+    this.hunting = new Map();
+    this.crays = new Map();
+    this.hogs = new Map();
     this.dragons = [];
     this.flies = [];
     this.puts = [];
@@ -125,6 +133,9 @@ export class Small {
       this.#keep(this.voles, ['forms'], who, 25, p => this.#runs(p));
       this.#keep(this.game, ['forms'], who, 110, p => this.#covey(p));
       this.#keep(this.snakes, ['bask'], who, 26, p => this.#snake(p));
+      this.#keep(this.hunting, ['forms', 'sett'], who, 60, p => this.#mustelid(p));
+      this.#keep(this.crays, ['bank'], who, 16, p => this.#cray(p));
+      this.#keep(this.hogs, ['forms', 'burrow'], who, 45, p => this.#hog(p), family);
       this.#fliers(who, dark, warm);
     }
     for (const b of this.puts) if (b.noose) this.#tug(b, dt);
@@ -140,6 +151,9 @@ export class Small {
     for (const l of this.voles.values()) for (const b of l) this.#rat(b, dt, who, speed, Math.max(dark, 0.4), threat, out);
     for (const l of this.game.values()) if (l) for (const b of l) this.#bird(b, l, dt, who, dark, threat, out);
     for (const b of this.snakes.values()) if (b) this.#slide(b, dt, who, warm, out);
+    for (const b of this.hunting.values()) if (b) this.#scurry(b, dt, who, dark, threat, out);
+    for (const b of this.crays.values()) if (b) this.#creep(b, dt, who, out);
+    for (const b of this.hogs.values()) if (b) this.#hedgehog(b, dt, who, dark, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -793,6 +807,100 @@ export class Small {
       b.y = this.land.h(b.x, b.z);
       if (far(b, b.p) > 2.5) Object.assign(b, { gone: R(60, 160), v: 0 });
     }
+    out.push(b);
+  }
+  // Weasel, stoat or polecat, one to its own ground: it goes by quick dashes and stops, and is gone when it sees somebody. The stoat is white in winter.
+  #mustelid(p) {
+    const x = Math.round(p.x),
+      z = Math.round(p.z),
+      pick = hash(x, z, 1061);
+    if (pick > 0.22) return null;
+    const kind = pick < 0.06 ? 'polecat' : pick < 0.14 ? 'stoat' : 'weasel',
+      at = { x: p.x - 5, z: p.z - 8 };
+    return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, gone: 0, coat: kind === 'stoat' && this.land.winter?.() ? 1 : 0, size: R(0.9, 1.1) }); // prettier-ignore
+  }
+  #scurry(b, dt, who, dark, threat, out) {
+    if (b.gone > 0) {
+      if ((b.gone -= dt) <= 0) Object.assign(b, { x: b.p.x, z: b.p.z, gone: far(b.p, who) > 15 ? 0 : 5, goal: null });
+      return;
+    }
+    if (b.kind === 'polecat' && dark < 0.4) return; // out by night
+    const near = threat.find(t => far(b, t) < 7);
+    if (near && !b.flee) Object.assign(b, { flee: { x: b.x + (b.x - near.x) * 3, z: b.z + (b.z - near.z) * 3 }, goal: null });
+    let v = 0;
+    if (b.flee) {
+      v = 5;
+      if (far(b, b.flee) < 0.6) Object.assign(b, { flee: null, gone: R(30, 90) });
+    } else if (b.goal) {
+      v = 2.2;
+      if (far(b, b.goal) < 0.3 || (b.wait -= dt) < 0) Object.assign(b, { goal: null, wait: R(0.3, 2.5) });
+    } else if ((b.wait -= dt) < 0) {
+      const a = R(0, 6.28),
+        r = R(1, 9);
+      b.goal = { x: b.p.x + Math.sin(a) * r, z: b.p.z + Math.cos(a) * r };
+      b.wait = 6;
+    }
+    const aim = b.flee ?? b.goal;
+    this.#pad(b, dt, v, aim ? way(b, aim) : b.yaw);
+    b.low = 0;
+    b.y = this.land.h(b.x, b.z);
+    out.push(b);
+  }
+  // Crayfish in the shallows: they creep, and flick backwards from a shadow.
+  #cray(p) {
+    const x = Math.round(p.x * 3),
+      z = Math.round(p.z * 3);
+    if (hash(x, z, 1062) > 0.18) return null;
+    // out from the bank into the water, a little way
+    const a = p.yaw ?? 0,
+      at = { x: p.x - Math.sin(a) * 0.6, z: p.z - Math.cos(a) * 0.6 };
+    return this.#beast('crayfish', at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.8, 1.2) });
+  }
+  #creep(b, dt, who, out) {
+    const near = far(b, who) < 2.2;
+    let v = 0;
+    if (near && (b.flick ?? 0) <= 0) Object.assign(b, { flick: 0.5, yaw: way(b, who) + Math.PI });
+    if (b.flick > 0) {
+      b.flick -= dt;
+      v = b.flick > 0.25 ? -1.4 : 0; // backwards
+      if (b.flick > 0.25) b.yaw = way(b, who);
+    } else if (b.goal) {
+      v = 0.08;
+      b.yaw = way(b, b.goal);
+      if (far(b, b.goal) < 0.05 || (b.wait -= dt) < 0) Object.assign(b, { goal: null, wait: R(2, 8) });
+    } else if ((b.wait -= dt) < 0) {
+      b.goal = { x: b.p.x + R(-0.7, 0.7), z: b.p.z + R(-0.7, 0.7) };
+      b.wait = 8;
+    }
+    b.x -= Math.sin(b.yaw) * v * dt;
+    b.z -= Math.cos(b.yaw) * v * dt;
+    b.y = this.land.h(b.x, b.z);
+    out.push(b);
+  }
+  // A hedgehog comes out after dark and snuffles along; come close and it stops, tucks its face in and waits.
+  #hog(p) {
+    const x = Math.round(p.x),
+      z = Math.round(p.z);
+    if (hash(x, z, 1063) > 0.3) return null;
+    const at = { x: p.x + 4, z: p.z + 5 };
+    return this.#beast('hedgehog', at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.85, 1.15) });
+  }
+  #hedgehog(b, dt, who, dark, out) {
+    if (dark < 0.5 || this.land.winter?.()) return; // asleep under the leaves
+    let v = 0;
+    const near = far(b, who) < 3;
+    if (!near && b.goal) {
+      v = 0.22;
+      b.yaw = way(b, b.goal);
+      if (far(b, b.goal) < 0.15 || (b.wait -= dt) < 0) Object.assign(b, { goal: null, wait: R(1, 4) });
+    } else if (!near && (b.wait -= dt) < 0) {
+      b.goal = { x: b.p.x + R(-5, 5), z: b.p.z + R(-5, 5) };
+      b.wait = 20;
+    }
+    b.tip = to(b.tip ?? 0, near ? -0.35 : 0, dt * 8);
+    b.x -= Math.sin(b.yaw) * v * dt;
+    b.z -= Math.cos(b.yaw) * v * dt;
+    b.y = this.land.h(b.x, b.z);
     out.push(b);
   }
   // Where a crocodile's belly is: on the ground, and in water deep enough so low in it that only eyes, nostrils and the top of the head show.

@@ -26,6 +26,9 @@ export const PACES = {
   rabbit: { walk: 0.4, trot: 1.6, top: 12, from: 12, stop: 12 }, // up to 54 km/h, which it hardly ever does
   marmot: { walk: 0.5, trot: 1.6, top: 4.3, from: 6, stop: 7 }, // 15.6 km/h
   roe: { walk: 0.9, trot: 2.6, top: 16, from: 10, stop: 11 }, // 60 km/h
+  polecat: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },
+  stoat: { walk: 0.5, trot: 1.6, top: 8, from: 10, stop: 10 },
+  weasel: { walk: 0.4, trot: 1.3, top: 6, from: 10, stop: 10 },
   badger: { walk: 0.5, trot: 1.6, top: 7, from: 5, stop: 6 }, // up to 30 km/h
   otter: { walk: 0.6, trot: 1.8, top: 7, from: 6, stop: 7 },
   ferret: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },

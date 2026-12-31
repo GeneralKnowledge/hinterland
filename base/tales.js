@@ -180,11 +180,13 @@ export class Tales {
     this.#naming = false;
     this.#put(id, [...this.#get(id), { id: d.id, got: d.day, hops: 0, heard: 3 }]);
   }
-  // What a place would soonest stop telling: light, old, and from far away.
+  // What a place would soonest stop telling: light, old, and from far away. What was done to it by nobody knows whom it goes on turning over, whatever great news comes
+  // in from elsewhere: only so can it be noticed that it is always done in the same way.
   #worth(t) {
-    return (
-      (t.is?.w ?? this.#deed(t.id)?.w ?? 0) * 2 - (this.trade.day - t.got) / 30 - 0.3 * t.hops + 0.1 * t.heard
-    );
+    const e = this.#deed(t.id),
+      // once there is a name for it, it is the name that stays
+      own = t.hops || !e ? 0 : e.kind === 'figure' ? 3.5 : !t.as && manner(e) ? 2.5 : 0;
+    return (t.is?.w ?? e?.w ?? 0) * 2 + own - (this.trade.day - t.got) / 30 - 0.3 * t.hops + 0.1 * t.heard;
   }
   #least(l) {
     let at = 0;

@@ -11,6 +11,7 @@ import { hash } from './random.js';
 import { severs } from './wounds.js';
 import { opens, skin } from './gore.js';
 import { ROUND } from './medley.js';
+import { LIES, Plight, headOf, howOf, near } from './plight.js';
 import { tread } from './tread.js';
 import { lifts, quick, strong } from './frail.js';
 import { choose, follow } from './aiming.js';
@@ -341,31 +342,41 @@ export class Brawl {
   // What they do down there: hold what is hurt, turn over, drag themselves away from whoever did it. Which of it follows from where they were struck.
   #lies(o, f, dt) {
     const { wounds } = this.people,
-      w = wounds.now(o.p),
-      hurts = w?.frail ?? {},
+      hurts = wounds.now(o.p)?.frail ?? {},
       worst = Object.keys(hurts).sort((a, b) => hurts[b] - hurts[a])[0],
-      M = (f.mixes ??= {
-        kind: f.lies ? f.lies : f.fell === 'behind' ? 'belly' : worst === 'belly' ? 'curled' : worst?.startsWith('leg') ? 'sits' : chance() < 0.3 ? 'curled' : 'back', // prettier-ignore
-        round: chance() * 7,
-        limp: 0,
-        moves: 0,
-        asks: 0,
-      });
-    if (!M.sore || M.of !== worst) {
+      M = (f.mixes ??= { round: chance() * 7, limp: 0, moves: 0, asks: 0 }),
+      life = o.p.health ?? 0;
+    f.falls = f.fell === 'behind' ? 'behind' : 'front';
+    if (!f.sore || M.of !== worst) {
       M.of = worst;
       const part = { l: 'leg', a: 'arm', b: worst === 'belly' ? 'belly' : 'chest', h: 'head' }[worst?.[0]] ?? f.hit?.part ?? 'chest', // prettier-ignore
         side = worst?.endsWith('R') ? 1 : worst?.endsWith('L') ? -1 : f.hit?.side || 1;
-      M.sore = { part, side, cut: part === 'arm' && wounds.has(o.p, 'arm', side) };
+      M.sore = f.sore = { part, side, cut: part === 'arm' && wounds.has(o.p, 'arm', side), how: howOf(f.hit && { ...f.hit, part }), lost: o.p.lost }; // prettier-ignore
+      // one who was struck in the back may have no use of the legs
+      f.legs ??= part === 'leg' || (part === 'chest' && f.falls === 'behind' && f.hit && !f.hit.blunt && chance() < 0.3) ? 0 : 1; // prettier-ignore
     }
-    M.weak = Math.max(0, Math.min(1, 1 - (o.p.health ?? 0) * 2.2));
-    // away from there, a pull at a time, as long as there is something left in them
-    const goes =
-      M.kind === 'belly' && f.t > 3.5 && o.p.health > 0.04 && Math.sin(f.t * 0.7 + M.round) > -0.35;
-    M.moves += ((goes ? 1 : 0) - M.moves) * (1 - Math.exp(-dt * 3));
-    const v = 0.2 * M.moves * (1 - 0.5 * M.weak);
-    f.x -= Math.sin(f.yaw) * v * dt;
-    f.z -= Math.cos(f.yaw) * v * dt;
-    M.round += (v * dt) / ROUND;
+    f.lies ??= f.falls === 'behind' ? 'belly' : f.sore.part === 'belly' ? 'curled' : f.sore.part === 'leg' ? 'sits' : chance() < 0.3 ? 'curled' : 'back'; // prettier-ignore
+    // whoever did it, if they are still standing there
+    if (!((f.looks = (f.looks ?? 0) - dt) > 0)) {
+      f.looks = 0.7;
+      const you = f.foe === 'you' && this.v ? { x: this.px, z: this.pz } : null,
+        up = [...this.people.fray.values()].filter(q => q !== f && q.mode === 'fight' && Math.abs(q.x - f.x) < 4 && Math.abs(q.z - f.z) < 4), // prettier-ignore
+        by = up.filter(q => q.p?.folk !== o.p.folk);
+      f.over = near(f, you ? [...by, you] : by, 3.4);
+      f.sees = up.length > by.length;
+    }
+    f.plight ??= new Plight(f, o.p.id ?? 0);
+    f.plight.step(dt, { strength: 0.1 + life * 1.5, foe: f.over, help: f.sees });
+    f.fell = f.falls;
+    M.kind = f.rolls ? 'curled' : f.lies;
+    M.behind = M.kind === 'curled' && (f.rolls ? (LIES[f.rolls.to].ahead ? -1 : 1) * (f.rolls.half ? 1 : -1) : headOf(f)) > 0; // prettier-ignore
+    Object.assign(M, f.plight.shows());
+    M.weak = Math.max(0, Math.min(1, 1 - life * 2.2));
+    const k = 1 - Math.exp(-dt * 3);
+    M.moves += ((f.crawl ? 1 : 0) - M.moves) * k;
+    M.asks += ((f.asks ? 1 : 0) - M.asks) * k;
+    M.round += ((f.crawl ?? 0) * dt) / ROUND;
+    o.flips = f.flips ?? 0;
     return M;
   }
   // It runs out of them. Now and then it stops in time: somebody has bound it, or it was not as bad as it looked.

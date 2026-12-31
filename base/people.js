@@ -30,6 +30,7 @@ import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
 import { spare } from './spare.js';
+import { DROPS } from './plight.js';
 
 const SLOT = 0.03,
   KIND = { human: 0, machine: 2, old: 3 },
@@ -948,14 +949,14 @@ export class People {
     });
   }
   lie(world, p, x, z, day = world.day, yaw = hash(p.id, 9, 899) * 6.283) {
-    const { mixes } = this.fray.get(this.id(world, p)) ?? {};
+    const { mixes, flips } = this.fray.get(this.id(world, p)) ?? {};
     this.fray.delete(this.id(world, p));
     // whoever is at rest already is somebody else: a game may give the place of one who died to the next
     if (!this.lying.some(l => l.how.p === p && l.how.world === world && !l.pose && !l.bones && !l.old))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
     // whoever has lain there for a while stays as they were, only that it goes out of them
     if (mixes && this.lying.at(-1)?.how.p === p)
-      this.lying.at(-1).how.mixes = { ...mixes, asks: 0, moves: 0 };
+      Object.assign(this.lying.at(-1).how, { flips, mixes: { ...mixes, kind: DROPS[mixes.kind] ?? mixes.kind, asks: 0, moves: 0, pang: 0 } }); // prettier-ignore
     if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
   // onPlaced(list, dt), onDrawn(): for a game that has the last word on where somebody is, and on their pose once it is worked out (hinterland/js/borne.js).

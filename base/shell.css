@@ -719,6 +719,29 @@ body:not(.play) #aloft,
   border: 2px solid #fff4e280;
   pointer-events: none;
 }
+#aim b {
+  position: absolute;
+  left: 18.5px;
+  top: 18.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff4e2;
+  box-shadow: 0 0 3px #000a;
+}
+/* where the wind goes to: the longer, the harder it blows */
+#aim i {
+  position: absolute;
+  left: 18px;
+  top: 20px;
+  width: 4px;
+  height: calc(4px + 30px * var(--blows, 0));
+  background: #fff4e2;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  opacity: calc(0.6 + 0.4 * var(--blows, 0));
+  transform-origin: 50% 0;
+  transform: rotate(calc(180deg + var(--wind, 0rad))) translateY(24px);
+}
 #aim.on {
   border-color: #ffb35c;
 }

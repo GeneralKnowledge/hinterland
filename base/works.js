@@ -397,6 +397,31 @@ export const WORKS = {
       }
     },
   },
+  // Rails round a piece of grass, for a horse or whatever else would rather be somewhere else; a gap of two bars at the front, and a trough.
+  paddock: {
+    name: 'a paddock',
+    wood: 9,
+    room: 5.4,
+    draw(b, k, o, h) {
+      const s = hash(Math.round(o.x), 9, 861),
+        R = 4.6,
+        // walked out by foot, round an eye's measure of a horse's length: eight corners, none of them right
+        pts = Array.from({ length: 9 }, (_, i) => {
+          const a = ((i % 8) + 0.5) * 0.7854 - Math.PI / 2 + 0.16 * (hash(i % 8, 3, 861) - 0.5),
+            r = R * (0.95 + 0.12 * hash(i % 8, Math.round(o.z), 861));
+          return [r * Math.cos(a), r * Math.sin(a)];
+        });
+      if (k < 1) pegs(b, 2 * R, 2 * R);
+      if (k > 0.1) fence(b, pts.slice(0, 1 + Math.ceil(8 * Math.min(1, k))), h, { seed: s, years: 0.2, means: 0.4, kind: 'rails', high: 1.35, gap: (i, q, n) => i === 8 && n > 1 && q === 0 }); // prettier-ignore
+      if (k < 1) return;
+      const x = -2.6,
+        z = 2.2,
+        y = h(x, z);
+      b.block(x, y, z, 1.5, 0.16, 0.5, { mat: WOOD, yaw: 0.3 });
+      for (const e of [-1, 1]) b.block(x + 0.23 * e * Math.sin(0.3), y + 0.1, z + 0.23 * e * Math.cos(0.3), 1.5, 0.34, 0.07, { mat: WOOD, yaw: 0.3, solid: false }); // prettier-ignore
+      rick(b, 2.5, h(2.5, 2.3), 2.3, 0.7, 0.8, s);
+    },
+  },
   // Canvas over a ridge pole: open towards -z, one flap tied back, and somebody's blanket inside.
   tent: {
     name: 'your tent',

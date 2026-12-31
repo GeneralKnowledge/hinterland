@@ -44,7 +44,19 @@ export function taking(g) {
     const l = [...st.arms].sort((a, b) => a - b),
       next = l[(l.indexOf(st.sword) + 1) % l.length] ?? 0;
     g.shell.offer('swap', l.length > 1 && !g.life.aboard ? ARMS[next].short : null, ICON[next]);
-    g.shell.offer('push', !g.life.aboard && g.fight.shovable() ? 'Push' : null);
+    const { on, beside } = g.horses;
+    g.shell.offer(
+      'push',
+      on
+        ? on.fear > 0.2
+          ? 'Calm it'
+          : null
+        : !g.life.aboard && g.fight.shovable()
+          ? 'Push'
+          : beside
+            ? 'See to it'
+            : null,
+    );
     if (inside()) {
       if (g.vale.rooms.now?.club?.boxing) {
         g.shell.offer('block', 'Cover up');
@@ -180,6 +192,7 @@ export function taking(g) {
       ...g.angling.hands(st),
       ...g.skins.hands(st),
       ...g.hound.hands(st),
+      ...g.horses.hands(st),
       ...g.evening.hands(st),
       ...g.artists.hands(st),
       ...g.papermaps.hands(st),

@@ -377,6 +377,8 @@ export class Bands {
       }
       return;
     }
+    if (b.raid) this.#returns(b);
+    if (!this.list.includes(b)) return;
     if (b.holds) this.#keeps(b, day);
     else if (!b.ways.ate) this.#plenty(b, day, season);
     if (b.food <= 0) this.#hungry(b, season);
@@ -647,6 +649,7 @@ export class Bands {
         ) // prettier-ignore
         .sort((p, q) => D(p, b) - D(q, b))[0];
     if (b.holds) return;
+    if (!b.raid && !this.held(b) && this.r() < 0.45 && this.#sets(b)) return;
     if (n && !this.held(b) && this.#may(b, n) && this.r() < 0.25) return void this.takes(b, n);
     if (n && !this.held(b) && this.r() < 0.3) {
       const N = s.nodes[n.id],
@@ -678,7 +681,9 @@ export class Bands {
     )
       return void this.#eats(b);
     if (this.r() > (season === 3 ? 0.1 : 0.05) * (1.3 - b.sure)) return;
-    const e = this.#home(b, b.men.at(-1), 'hungry');
+    const last = b.men.findLast(m => !m.out);
+    if (!last) return;
+    const e = this.#home(b, last, 'hungry');
     if (b.men.length < 3) {
       for (const m of [...b.men]) this.#home(b, m, 'scattered', true);
       this.#end(b, null, e);
@@ -687,8 +692,9 @@ export class Bands {
   // One of them is dead of hunger, and the others live on. Nothing of it is seen by anybody: it is a deed, a mark on each who was there (m.ate), and
   // a way they have from now on (ways.ate: how often). They want nobody near them after that.
   #eats(b, day = this.day) {
-    const m = b.men.reduce((a, q) => (q.hp < a.hp ? q : a)),
+    const m = b.men.filter(q => !q.out).reduce((a, q) => (a && a.hp <= q.hp ? a : q), null),
       { ways } = b;
+    if (!m) return;
     b.men = b.men.filter(q => q !== m);
     this.lives.forget(m.i);
     for (const q of b.men) q.ate = true;
@@ -767,6 +773,80 @@ export class Bands {
     b.ways.because.holds = e?.id;
     this.onChange(b, 'place');
     return e;
+  }
+  // Or they do not creep, and do not stay: they run at a place by day, take what there is, and go. Only those who have nothing left to be ashamed of. While they
+  // are out they are a party on the land like any other (trade.js, p.wild), and b.raid stands for them as a gang would: { id, name, men, x, z, loot, to }.
+  #sets(b) {
+    const { trade } = this;
+    if (!(b.ways.ate > 0) || b.wet || b.men.length < TAKE || this.day < (b.raided ?? -99) + 6) return false;
+    const n = trade.set.nodes
+      .filter(
+        n =>
+          n.kind !== 'city' && D(n, b) < 3200 && trade.s.nodes[n.id].stock.food > 6 && !trade.near(b.x, b.z),
+      ) // prettier-ignore
+      .sort((p, q) => D(p, b) - D(q, b))[Math.floor(this.r() * 2.4)];
+    if (!n) return false;
+    const go = b.men.filter(m => !m.out && m.hp > 0.4).slice(0, Math.max(4, b.men.length - 2));
+    if (go.length < 4) return false;
+    for (const m of go) m.out = 'raid'; // others may be out for something else: with an army (folkways.js), or lost (troubles.js)
+    b.raided = this.day;
+    b.raid = { id: b.id, name: b.name, boss: go[0].n, x: b.x, z: b.z, loot: 0, coin: 0, bold: 1, to: n.id, men: go.map(m => ({ i: m.i, n: m.n, tier: 2, hp: 1.1 })) }; // prettier-ignore
+    const p = trade.out('gang', 'gang', { id: null, x: b.x, z: b.z }, { gang: b.id, wild: b.id, men: b.raid.men, goal: [n.x, n.z], pace: 38 }); // prettier-ignore
+    p.from = null;
+    p.why = this.#note(b, 'went raiding', { by: b.id, to: n.id, n: go.length, w: 1 })?.id;
+    return true;
+  }
+  // For trade.js: those of a band who are out on a raid, where a gang is asked for by its name.
+  raiders(id) {
+    return this.trade.s.bands?.list.find(b => b.id === id)?.raid ?? undefined;
+  }
+  // Somebody comes in their way. They do not count them. Whether it is a cart or an army, they run at it, and none of them turns round.
+  charges(g, o, d) {
+    const { trade } = this;
+    if (d > 90 || g.homeward || ['flight', 'helpers', 'left'].includes(o.kind) || o.down) return;
+    const army = ['host', 'patrol', 'hunters', 'muster', 'levy'].includes(o.kind);
+    if (!army && d > 45) return;
+    if (army) {
+      const odds = trade.might(o) / (trade.might(g) || 0.1),
+        e = trade.note('charged', o, { by: g.wild, to: o.side, n: g.men.length, k: o.men.length, what: o.kind, why: because(g.why), w: odds > 1.5 ? 3 : 2 }); // prettier-ignore
+      g.blames = e?.id;
+    }
+    trade.fight(g, o);
+  }
+  // They have come to the place. Whoever can runs; the barn is emptied, and what they cannot carry burns.
+  raids(p) {
+    const { trade } = this,
+      b = this.of(p.wild),
+      n = b?.raid && trade.node[b.raid.to],
+      N = n && trade.s.nodes[n.id];
+    if (N) {
+      const k = Math.min(N.stock.food - 1, p.men.length * 4),
+        died = N.folk > 4 && this.r() < 0.5 ? 1 + Math.floor(this.r() * 2) : 0;
+      if (k > 0) N.stock.food -= p.load.food = k;
+      if (died) {
+        N.folk -= died;
+        trade.dies(n.id, died, 'war');
+      }
+      const e = this.#note(b, 'raided', { by: b.id, to: n.id, n: Math.round(Math.max(0, k)), dead: died || undefined, why: because(p.why), w: 3 }); // prettier-ignore
+      trade.crime(N.side, b.id, n.x, n.z, 0.8 + 0.4 * died, undefined, e);
+      p.why = e?.id;
+    }
+    p.homeward = true;
+    p.goal = [b?.x ?? p.x, b?.z ?? p.z];
+  }
+  // Whoever is left of them is back at the fire, with what they have.
+  #returns(b) {
+    const { trade } = this;
+    if (trade.s.parties.some(p => p.wild === b.id || (p.kind === 'left' && p.band === b.id))) return;
+    const back = new Set((b.raid.came ? b.raid.men : []).filter(m => m.hp > 0).map(m => m.i));
+    b.food += b.raid.hoard?.food ?? 0;
+    b.men = b.men.filter(m => m.out !== 'raid' || back.has(m.i));
+    for (const m of b.men) if (m.out === 'raid') delete m.out;
+    b.raid = null;
+    if (b.men.length < 3) {
+      for (const m of [...b.men]) this.#home(b, m, 'scattered', true);
+      this.#end(b, null, b.ways.because.ate);
+    }
   }
   // Each day there: whatever comes into the place goes to them. When the time is up, or too few of them are left to hold it, they are gone before light.
   #keeps(b, day = this.day) {
@@ -890,7 +970,7 @@ export class Bands {
   }
   // They pack up and make their fire in another glade. False if there is none, or somebody is with them.
   move(b) {
-    if (this.held(b) || b.holds) return false;
+    if (this.held(b) || b.holds || b.raid) return false;
     const at = site({
       near: [b.x, b.z],
       from: 300,
@@ -908,7 +988,7 @@ export class Bands {
   }
   // Too few to go on by themselves: they go to whoever else is out there and will have them, with what they know; or home.
   #gives(b, day) {
-    if (b.old || b.holds || b.away) return;
+    if (b.old || b.holds || b.away || b.men.some(m => m.out)) return;
     const o = this.list.filter(o => o !== b && !o.holds && D(o, b) < FAR && o.men.length + b.men.length < FULL && !['nobody', 'even', 'beats'].includes(o.folk?.says.belong?.is)).sort((p, q) => D(p, b) - D(q, b))[0], // prettier-ignore
       e = o && this.#note(b, 'came together', { by: b.id, to: o.id, n: b.men.length, w: 1 }, day);
     if (o) {
@@ -920,13 +1000,15 @@ export class Bands {
   }
   // For folkways.js: some of them have had enough of the others and go. men: who; the band they make, or null if there is nowhere to go.
   parts(b, men) {
-    if (this.list.length >= OVER || men.length < 2 || b.holds || this.held(b)) return null;
+    if (this.list.length >= OVER || men.length < 2 || b.holds || this.held(b) || b.men.some(m => m.out))
+      return null;
     const rest = b.men.filter(m => !men.includes(m));
     b.men = [...rest, ...men];
     return this.#split(b, men.length);
   }
   // Too many round one fire. Some go, and take what they believe with them; from then on it is theirs to change.
   #split(b, many = 6) {
+    if (b.men.some(m => m.out)) return null; // they wait for whoever is away
     const at = this.#free(b, null);
     if (!at) return null;
     const { s } = this,

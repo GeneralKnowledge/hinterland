@@ -165,7 +165,7 @@ test("a cart of one's own is robbed like any other", async () => {
     set = net();
   let robbed = 0,
     tried = 0;
-  for (let seed = 1; seed < 80 && tried < 6; seed++) {
+  for (let seed = 1; seed < 80 && tried < 16; seed++) {
     const t = new Trade(set, null, seed, null, 200);
     t.advance(230.1);
     const G = t.s.gangs.find(g => g.men.length > 3 && !t.s.parties.some(p => p.gang === g.id));

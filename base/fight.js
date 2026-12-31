@@ -30,7 +30,8 @@ import {
   Cord,
 } from './arms.js';
 import { Arrows } from './arrows.js';
-import { Shots, wide, astray } from './shot.js';
+import { lays, rough, strays } from './flight.js';
+import { Shots } from './shot.js';
 import { KINDS, LOAD } from './stuck.js';
 import { Solid, sweep, aimed, raised, BEFORE } from './solid.js';
 import { LANDS } from './moves.js';
@@ -56,6 +57,7 @@ const lerp = (a, b, k) => a + (b - a) * k,
       x = out ?? R;
     return add(add(h, f, REACH.palm), unit(add(x, f, -dot(x, f))), -side * Math.max(0.004, r - 0.004));
   };
+const NEARS = 30; // metres: so far the hand allows for the weight of an arrow by itself
 const FLINGS = 0.16; // seconds from letting go of the button until a throwing spear leaves the hand
 const TIME = 0.55,
   PARRY = 0.35, // how long after raising a guard a blow is turned aside altogether
@@ -223,6 +225,17 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     else if (d < 25 && !hard) this.sound.thud?.((0.3 * Math.min(1.2, weight)) / (1 + (d / 7) ** 2));
     if (d < 30) this.#sparks(hit.x, hit.y, hit.z, hit.dx, hit.dz, hard && !wood);
   }
+  // Where they strike from: the ground, or as much above it as a saddle lifts them, `one.mount` metres (a game says so).
+  get #stands() {
+    const { st, one } = this;
+    return one.mount
+      ? Object.create(st, {
+          y: {
+            get: () => st.y + (one.mount ?? 0),
+          },
+        })
+      : st;
+  }
   // Whoever is playing, as something that can be hit.
   get solid() {
     const { J } = this.one,
@@ -357,7 +370,11 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       this.name = name;
       this.swing = null;
       // running into it makes it heavier
-      this.rush = this.one.fast * this.one.go > 0.6 ? 1.3 : 1;
+      this.rush = this.one.mount
+        ? 1 + 0.045 * Math.min(12, this.goes ?? 0)
+        : this.one.fast * this.one.go > 0.6
+          ? 1.3
+          : 1;
       const how = this.#how(this.mark);
       this.cut = false;
       if (arm.long > 0 && this.st.sword) {
@@ -369,7 +386,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         this.one.play(name, { lands });
         this.one.act.up = this.mark ? raised(sweep(this.stage.moves, name, arm.long), how.high) : 0;
       }
-      if (this.mark) this.people.warn?.(this.mark, this.lands, this.st, how);
+      if (this.mark) this.people.warn?.(this.mark, this.lands, this.#stands, how);
     }
     this.t = 0;
     this.hit = false;
@@ -414,7 +431,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       yaw = Math.atan2(st.x - m.x, st.z - m.z),
       top = o ? o.high - m.y - 0.07 : 9,
       p = high > 1.5 && o ? o.head : [m.x, m.y + Math.min(high * (m.tall ?? 1), top), m.z],
-      q = own(p, { x: st.x, y: st.y, z: st.z }, yaw);
+      { y } = this.#stands,
+      q = own(p, { x: st.x, y, z: st.z }, yaw);
     for (let i = 0; i < 3; i++) s.at[i] = q[i];
     s.at[2] = Math.min(-0.4, Math.max(-1.6, s.at[2]));
   }
@@ -440,7 +458,13 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   #tackle() {
     const { st, one, people } = this,
       bare = !st.sword;
-    if (!people.tackled || !this.stage.moves || !(bare || this.shielded) || one.fast * one.go < 0.75)
+    if (
+      one.mount ||
+      !people.tackled ||
+      !this.stage.moves ||
+      !(bare || this.shielded) ||
+      one.fast * one.go < 0.75
+    )
       return false;
     let best = null,
       least = 4.2;
@@ -503,7 +527,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   push() {
     const { one, st } = this;
-    if (st.out || this.rolls || this.dive || this.reel > 0 || this.shoves || this.t < this.time) return false;
+    if (st.out || one.mount || this.rolls || this.dive || this.reel > 0 || this.shoves || this.t < this.time)
+      return false;
     const m = this.shovable();
     this.shoves = { t: 0, m, hard: 0.45 + 0.35 * Math.min(1, one.fast * one.go), yaw: m ? Math.atan2(st.x - m.x, st.z - m.z) : one.yaw }; // prettier-ignore
     this.sound.swish?.();
@@ -557,7 +582,15 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
   }
   // Rolls out of the way: towards yaw. A blow that comes above it goes over it.
   roll(yaw = this.one.yaw) {
-    if (this.st.out || this.rolls || this.dive || this.reel > 0 || !this.stage.moves || this.since2 < 0.35)
+    if (
+      this.st.out ||
+      this.one.mount ||
+      this.rolls ||
+      this.dive ||
+      this.reel > 0 ||
+      !this.stage.moves ||
+      this.since2 < 0.35
+    )
       return false;
     if (this.t < this.time && !this.hit) return false; // committed to a blow
     this.aims = null;
@@ -572,11 +605,12 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.one.play('roll', { from, to: 0.78, rate: 1.833 * 0.78 * 1.28, whole: true });
   }
 
-  // ---- a bow: pressed it is drawn, let go of it shoots. Whoever is nearest to where one looks is aimed at.
+  // ---- a bow: pressed it is drawn, let go of it shoots. It is aimed by hand: it goes where one looks, as long as that is near. Somebody who shoots allows for its
+  // weight over the first thirty metres without thinking of it; further off one has to hold over it oneself, and into the wind.
   #draw() {
     if (this.aims || !this.arrows) return;
     if (this.wait > 0) return void (this.soon = true);
-    this.aims = { t: 0, go: false, yaw: this.st.yaw, pitch: this.st.pitch };
+    this.aims = { t: 0, go: false, yaw: this.st.yaw, pitch: this.st.pitch, far: 30, sway: [0, 0], at: null };
     if (!this.arm.shot.throws) this.sound.creak?.();
   }
   // The button has been let go of.
@@ -584,29 +618,60 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.soon = false;
     if (this.aims) this.aims.go = true;
   }
-  #sight() {
-    const { st } = this,
-      { shot } = this.arm;
-    let l = [];
-    for (const m of this.people.marks(st, shot.far)) {
-      const d = Math.hypot(m.x - st.x, m.z - st.z),
-        a = Math.abs(wrap(Math.atan2(st.x - m.x, st.z - m.z) - st.yaw)),
-        most = m.foe ? (d < 7 ? 0.9 : 0.32) : m.prey ? 0.2 : Math.min(0.3, 0.05 + 0.5 / d);
-      if (m.low || a > most || d > shot.far) continue;
-      l.push({ m, k: a + d * 0.004 + (m.foe ? 0 : m.prey ? 0.04 : 0.12) });
-    }
-    l = l.sort((a, b) => a.k - b.k).slice(0, 3);
-    const from = this.#eye();
-    return l.find(({ m }) => this.arrows.free(from, { x: m.x, y: m.y + m.high, z: m.z }))?.m ?? null;
-  }
   #eye() {
-    const { x, y, z } = this.st;
+    const { x, y, z } = this.#stands;
     return { x, y: y + 1.45, z };
   }
+  // How far away it is, along where one looks, that something is met: a person, an animal, the ground. most: if there is nothing.
+  #ranges(most) {
+    const { eye } = this.stage,
+      { st, people } = this,
+      c = Math.cos(eye.pitch),
+      d = [-Math.sin(eye.yaw) * c, Math.sin(eye.pitch), -Math.cos(eye.yaw) * c],
+      // from behind them the look goes past their shoulder first
+      from = Math.hypot(eye.x - st.x, eye.z - st.z) + 0.6,
+      p = s => [eye.x + d[0] * s, eye.y + d[1] * s, eye.z + d[2] * s];
+    let best = most;
+    for (const m of people.marks(st, most)) {
+      const v = [m.x - eye.x, m.y + m.high - eye.y, m.z - eye.z],
+        s = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+      if (s < from || s > best) continue;
+      const q = p(s),
+        // as broad as they are, and as tall
+        tall = Math.max(0.35, m.high * 0.8);
+      if (Math.hypot(q[0] - m.x, q[2] - m.z) < (m.prey ? 0.6 : 0.42) && Math.abs(q[1] - m.y - m.high) < tall) best = s; // prettier-ignore
+    }
+    for (let s = from; s < best; s += s < 40 ? 0.7 : 1.4) if (this.arrows.stops(...p(s))) return s;
+    return best;
+  }
+  // Whoever the point would be on: { x, y, z ... } one of marks(), or null. Only for the ring, and for them, who may see it coming.
+  #over({ yaw, pitch }, far) {
+    const from = this.#eye();
+    let best = null,
+      least = 1;
+    for (const m of this.people.marks(this.st, far)) {
+      if (m.low) continue;
+      const d = Math.hypot(m.x - from.x, m.z - from.z) || 0.1,
+        a = Math.abs(wrap(Math.atan2(from.x - m.x, from.z - m.z) - yaw)) * d,
+        h = Math.abs(Math.atan2(m.y + m.high - from.y, d) - pitch) * d,
+        k = Math.max(a / (m.prey ? 0.8 : 0.5), h / Math.max(0.5, m.high * 0.8));
+      if (k < least && this.arrows.free(from, { x: m.x, y: m.y + m.high, z: m.z })) [best, least] = [m, k];
+    }
+    return best;
+  }
+  // How steady the hand is, in radians. It gets better with every arrow somebody has shot, and worse when they walk, when they hold it for long, and when it hardly is drawn.
+  #unsteady(pull) {
+    const { st, aims } = this,
+      new_ = 1 / (1 + (st.shots ?? 0) / 90),
+      hurt = 1 + 1.5 * (1 - Math.min(1, st.hp ?? 1));
+    return (0.0022 + 0.0075 * new_ + 0.0045 * Math.min(6, this.goes ?? 0) + 0.004 * Math.max(0, aims.t - 3.5) + 0.03 * (1 - pull)) * hurt; // prettier-ignore
+  }
   #bow(dt) {
-    const { st } = this,
+    const { st, stage } = this,
       { shot } = this.arm;
     this.wait = Math.max(0, this.wait - dt);
+    // looking about is slower with a bow drawn, or nobody could hold it on anything far away
+    this.fine = this.aims && this.aims.shot === undefined ? 1 - 0.55 * Math.min(1, this.aims.t / 0.3) * (this.mark ? 1 : 0.75) : 1; // prettier-ignore
     if (!shot || st.out || !this.arrows) {
       this.aims = null;
       this.soon = false;
@@ -620,19 +685,35 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     if (!aims) return this.ring?.remove();
     aims.t += dt;
     if (aims.shot === undefined) {
-      // looking for somebody again costs something, following them does not
+      const pull = Math.min(1, aims.t / shot.full),
+        speed = shot.speed * (0.6 + 0.4 * pull),
+        kind = shot.throws ? 'dart' : shot.bolt ? 'bolt' : 'shaft',
+        from = this.#eye(),
+        { eye } = stage;
       if ((aims.look = (aims.look ?? 0) - dt) <= 0) {
-        aims.look = 0.12;
-        this.mark = this.#sight();
-      } else if (this.mark)
-        this.mark =
-          this.people.marks(st, shot.far).find(q => q.id === this.mark.id && q.of === this.mark.of) ?? null;
-      const m = this.mark,
-        s = Math.hypot((m?.x ?? 0) - st.x, (m?.z ?? 0) - st.z);
-      aims.yaw = m ? Math.atan2(st.x - m.x, st.z - m.z) : st.yaw;
-      aims.pitch = m
-        ? Math.atan2(m.y + m.high - st.y - 1.45, s)
-        : Math.max(-0.9, Math.min(1.1, st.pitch + (st.first ? 0 : 0.1)));
+        aims.look = 0.08;
+        aims.far = this.#ranges(shot.far * 3);
+      }
+      // the hand wanders, slowly and never the same way twice
+      const w = this.#unsteady(pull) * (shot.bolt ? 0.5 : 1),
+        t = (this.wanders = (this.wanders ?? 100 * Math.random()) + dt);
+      aims.sway = [
+        w * (Math.sin(t * 1.7) + 0.6 * Math.sin(t * 2.9 + 1.3) + 0.35 * Math.sin(t * 6.1)),
+        w * (0.8 * Math.sin(t * 1.3 + 2) + 0.6 * Math.sin(t * 2.3) + 0.35 * Math.sin(t * 5.3 + 4)),
+      ];
+      const yaw = eye.yaw + aims.sway[0],
+        pitch = eye.pitch + aims.sway[1],
+        c = Math.cos(pitch) * aims.far,
+        at = { x: eye.x - Math.sin(yaw) * c, y: eye.y + Math.sin(pitch) * aims.far, z: eye.z - Math.cos(yaw) * c },
+        D = Math.hypot(at.x - from.x, at.z - from.z) || 1,
+        near = Math.min(1, NEARS / D),
+        // what somebody raises it by without thinking, for a place no further off than NEARS
+        sinks = { x: from.x + (at.x - from.x) * near, y: from.y + (at.y - from.y) * near, z: from.z + (at.z - from.z) * near },
+        way = lays(from, sinks, speed, { kind }); // prettier-ignore
+      aims.at = at;
+      aims.yaw = Math.atan2(from.x - at.x, from.z - at.z);
+      aims.pitch = Math.atan2(at.y - from.y, D) + (way.pitch - Math.atan2(sinks.y - from.y, D * near));
+      const m = (this.mark = this.#over({ yaw: aims.yaw, pitch: Math.atan2(at.y - from.y, D) }, shot.far * 1.6)); // prettier-ignore
       this.#ringed(m);
       if (m && (aims.seen = (aims.seen ?? 0.25) - dt) < 0) {
         // whoever sees it coming puts up what they have
@@ -641,21 +722,18 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       }
       if ((aims.go || aims.t > 6) && aims.t >= shot.draw) aims.lets = (aims.lets ?? 0) + dt;
       if (aims.lets > (shot.throws ? FLINGS : 0)) {
-        const pull = Math.min(1, aims.t / shot.full),
-          a = this.arm;
+        const a = this.arm,
+          much = rough(st.shots ?? 0) + 0.02 * (1 - pull),
+          own = () => strays(much);
         aims.shot = 0;
         aims.pull = pull;
-        const d = m ? Math.hypot(m.x - st.x, m.z - st.z) : 0;
         if (shot.throws) st.darts--;
-        this.arrows.shoot(this.#eye(), aims, m, {
-          speed: shot.speed * (0.6 + 0.4 * pull),
-          hurt: (a.hit + a.more * Math.random()) * (0.35 + 0.65 * pull),
-          kind: shot.throws ? 'dart' : shot.bolt ? 'bolt' : 'shaft',
-          // far off, on the run or hardly drawn, not every one goes where it should
-          off: astray(
-            wide({ d: shot.throws ? d * 1.7 : d, v: m?.id?.v ?? 0, own: Math.min(6, this.goes ?? 0), pull }),
-          ),
-        });
+        st.shots = (st.shots ?? 0) + 1;
+        this.arrows.shoot(
+          from,
+          { yaw: aims.yaw + own(), pitch: aims.pitch + own() },
+          { speed: speed * (1 + 1.5 * own()), hurt: (a.hit + a.more * Math.random()) * (0.35 + 0.65 * pull), kind },
+        ); // prettier-ignore
         this.wait = shot.wait;
         if (shot.throws) this.sound.swish?.();
         else this.sound.twang?.();
@@ -674,33 +752,28 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     else if (this.flung) one.plays = null;
     this.flung = A;
   }
-  // A ring round whoever is aimed at, or where the arrow would go.
+  // The point that is aimed at, as it wanders. Round it a ring that closes as the bow is drawn, and on it a small mark on the side the wind blows to, as one feels it.
   #ringed(m) {
     const { eye, cam, size } = this.stage,
-      { st, aims } = this,
-      far = 30,
-      p = m
-        ? { x: m.x, y: m.y + m.high, z: m.z }
-        : {
-            x: st.x - Math.sin(aims.yaw) * Math.cos(aims.pitch) * far,
-            y: st.y + 1.45 + Math.sin(aims.pitch) * far,
-            z: st.z - Math.cos(aims.yaw) * Math.cos(aims.pitch) * far,
-          },
+      { aims, st } = this,
+      p = aims.at,
       v = this.v
         .set(p.x - eye.x, p.y - eye.y, p.z - eye.z)
         .applyMatrix4(cam.matrixWorldInverse)
         .applyMatrix4(cam.projectionMatrix),
-      r = (this.ring ??= Object.assign(document.createElement('div'), { id: 'aim' }));
+      r = (this.ring ??= Object.assign(document.createElement('div'), { id: 'aim', innerHTML: '<i></i><b></b>' })); // prettier-ignore
     if (v.z > 1) return r.remove();
     if (!r.isConnected) document.getElementById('view').after(r);
     r.className = m ? (m.foe || m.prey ? 'on' : 'on calm') : '';
-    r.at = [
-      v.x * 0.5 + 0.5,
-      0.5 - v.y * 0.5,
-      1.5 - 0.7 * Math.min(1, aims.t / this.arm.shot.full),
-      r.className,
-    ]; // for a television (net/screen.js)
-    r.style.transform = `translate(${((v.x * 0.5 + 0.5) * size.w).toFixed(1)}px,${((0.5 - v.y * 0.5) * size.h).toFixed(1)}px) scale(${(1.5 - 0.7 * Math.min(1, aims.t / this.arm.shot.full)).toFixed(2)})`;
+    const wide = 1.5 - 0.7 * Math.min(1, aims.t / this.arm.shot.full);
+    r.at = [v.x * 0.5 + 0.5, 0.5 - v.y * 0.5, wide, r.className]; // for a television (net/screen.js)
+    r.style.transform = `translate(${((v.x * 0.5 + 0.5) * size.w).toFixed(1)}px,${((0.5 - v.y * 0.5) * size.h).toFixed(1)}px) scale(${wide.toFixed(2)})`; // prettier-ignore
+    const [wx, wz] = this.arrows.air.at(st.x, st.z),
+      side = wx * Math.cos(eye.yaw) - wz * Math.sin(eye.yaw),
+      on = -wx * Math.sin(eye.yaw) - wz * Math.cos(eye.yaw),
+      blows = Math.hypot(wx, wz);
+    r.style.setProperty('--wind', `${Math.atan2(side, on).toFixed(2)}rad`);
+    r.style.setProperty('--blows', Math.min(1, blows / 7).toFixed(2));
   }
   // An arrow has met somebody: what it met says what comes of it.
   #touched({ of, who, hit }, o, [dx, dy, dz]) {
@@ -1076,7 +1149,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         const m = this.mark;
         this.cut = true;
         this.lands +=
-          (this.people.reaches?.(m, st, Math.atan2(st.x - m.x, st.z - m.z), this.#how(m)) ?? 0) / quick;
+          (this.people.reaches?.(m, this.#stands, Math.atan2(st.x - m.x, st.z - m.z), this.#how(m)) ?? 0) /
+          quick;
       }
     }
     if (!this.hit && this.t > this.lands) {
@@ -1090,7 +1164,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
           this.#keen(arm),
         behind = mark?.yaw !== undefined && Math.abs(wrap(mark.yaw - yaw)) < 1,
         r = this.people.struck(
-          st,
+          this.#stands,
           yaw,
           arm.reach,
           hurt * (behind ? (arm.back ?? 1) : 1),
@@ -1108,7 +1182,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
           if (!m.foe || m.id === mark?.id || Math.abs(wrap(to - yaw)) > 1.2) continue;
           if (Math.hypot(m.x - st.x, m.z - st.z) > arm.reach) continue;
           const also = this.people.struck(
-            st,
+            this.#stands,
             to,
             arm.reach,
             hurt * 0.7,
@@ -1205,6 +1279,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     const { st, one, people } = this,
       { reach } = this.arm;
     one.aim = one.minds = null;
+    one.twist = 0;
     if (!people.marks || st.out) return;
     if (this.rolls) {
       const { t, time, yaw, speed } = this.rolls;
@@ -1217,6 +1292,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     }
     if (this.aims) {
       one.aim = { yaw: this.aims.yaw, go: 0 };
+      if (one.mount) one.twist = wrap(this.aims.yaw - one.yaw);
       return;
     }
     if (this.t < this.time) {
@@ -1228,6 +1304,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
         d = s ? Math.hypot(s.x - st.x, s.z - st.z) : 0,
         left = this.lands - this.t,
         gap = d - Math.max(1.25, reach - 1);
+      if (one.mount) one.twist = wrap((s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way) - one.yaw); // the horse goes where it goes
       if (this.t < this.lands + 0.12)
         one.aim = {
           yaw: s ? Math.atan2(st.x - s.x, st.z - s.z) : this.way,

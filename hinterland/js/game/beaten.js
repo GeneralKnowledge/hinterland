@@ -102,6 +102,7 @@ export function beaten(g) {
               strip(st, WEAR.helmet | WEAR.plates);
               lost.push('armour');
             }
+            g.horses.lost();
             const words = !o?.says && (g.wild.beaten(o) ?? roads.beaten(o));
             for (const p of folk()) p.advance();
             fight.wake();

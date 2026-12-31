@@ -783,6 +783,10 @@ export class Player {
   get full() {
     return this.w > 0.3 && !!this.now && !acts(this.now.name).only;
   }
+  // How far they are into something done with no ground under them: in a saddle, on a ladder.
+  get aloft() {
+    return this.now?.name && acts(this.now.name).aloft && !acts(this.now.name).only ? smooth(this.w) : 0;
+  }
   // The same for somebody who comes to it from something else, and goes on to something else: from the pose they are in, and out again (boxing.js).
   #eases(moves, a, p, dt) {
     if (!this.now?.eases) {

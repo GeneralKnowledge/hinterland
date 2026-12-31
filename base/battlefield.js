@@ -13,6 +13,7 @@ import { shape, LONG } from './arms.js';
 import { add, cross, dot, unit } from './grips.js';
 import { some } from './acting.js';
 import { ROUND } from './medley.js';
+import { DROPS, LIES } from './plight.js';
 
 let UNDER = null;
 // What he has on beneath the plate: dark, all of it.
@@ -38,6 +39,8 @@ const TURN = new THREE.Matrix4(),
   lying = (name, clip) => ({ name, long: 1, pose: M => M.sample(clip, M.long(clip)) }),
   // Whoever lies there and is too far off for a body of their own goes one of these ways: how many there are of each.
   WAYS = 6,
+  // what is like enough to how they lie for somebody far off
+  AFAR = { fours: 'belly', folded: 'curled', elbow: 'belly', kneels: 'sits' },
   // and how long it takes to be dead: after that they lie as nobody else does
   STILL = 1.2,
   sores = ['belly', 'leg', 'arm', 'head', 'chest', 'arm'].map((part, i) => ({ part, side: i % 2 ? 1 : -1 })),
@@ -342,8 +345,9 @@ export class Battlefield {
       dt = battle.t - (m.seen ?? battle.t);
     m.seen = battle.t;
     // halfway in turning over they are on their side
-    M.kind = m.rolls ? 'curled' : m.lies === 'sits' && limp ? 'back' : m.lies;
-    const head = m.rolls ? ((m.rolls.to === 'belly') === m.rolls.half ? -1 : 1) : battle.head(m);
+    M.kind = m.rolls ? 'curled' : limp ? (DROPS[m.lies] ?? m.lies) : m.lies;
+    if (m.plight) Object.assign(M, m.plight.shows());
+    const head = m.rolls ? (!!LIES[m.rolls.to].ahead === m.rolls.half ? -1 : 1) : battle.head(m);
     M.behind = M.kind === 'curled' && head > 0;
     M.sore = m.sore;
     M.weak = Math.max(0, Math.min(1, 1 - (m.health ?? 0) * 2.2 - (m.moves ? 0.2 : 0)));
@@ -408,6 +412,8 @@ export class Battlefield {
       m.lay = true;
       return { bare, cut, flips, mixes: this.#mixes(m, 0) };
     }
+    // they have just lost heart with their hands still on somebody's spear: the next step sees to it
+    if (!T) return m.pulls?.look ? { ...m.pulls.look, bare } : { bare };
     if (T.shown) return T.looks?.[0] ?? { bare: !(m.wear > 0) };
     // on the way there, or stepping round to where there is something to take hold of
     if (!T.there || (T.what !== 'ends' && !T.holds))
@@ -436,7 +442,7 @@ export class Battlefield {
       m.lay = true;
       // the dead stay in one moment of it
       const way = Math.floor(m.hand * 97) % WAYS;
-      clip = m.up ? 'walk' : (m.mode === 'dead' && m.lies === 'sits' ? 'back' : m.lies === 'curled' && battle.head(m) > 0 ? 'round' : m.lies) + way; // prettier-ignore
+      clip = m.up ? 'walk' : (m.lies === 'curled' && battle.head(m) > 0 ? 'round' : m.mode === 'dead' ? DROPS[m.lies] ?? m.lies : AFAR[m.lies] ?? m.lies) + way; // prettier-ignore
       at = m.up ? t * 0.6 : t * (0.7 + 0.5 * m.hand) + m.hand * 9;
       if (m.mode === 'dead') at = m.stopped ??= at;
     } else if (m.takes)

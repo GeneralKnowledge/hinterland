@@ -114,6 +114,14 @@ test('whoever does the same thing three times in the same way, unseen, gets a na
   const s = told(f, id => t.node[id]?.name ?? id);
   assert.ok(s.includes(f.called) && !/undefined/.test(s), s);
 });
+test('great news from everywhere does not make a place forget what somebody does to it again and again', () => {
+  const t = begun(1, 40.25);
+  for (const n of t.set.nodes.filter(o => o.kind === 'town')) {
+    for (let i = 0; i < 9; i++) t.note('broken', n, { by: 'g1', to: n.id, w: 2 });
+    for (let i = 0; i < 3; i++) t.note('robbed', n, { by: 'you', to: n.id, node: n.id, dead: 0, w: 1 });
+    assert.ok(t.tales.figure(n.id, 'softly'), n.name);
+  }
+});
 test('the name goes from place to place, and whoever leaves bread where the quiet thief robs may be taken for the same', () => {
   let both = null,
     far = 0;

@@ -18,6 +18,8 @@ import { shares, WEALD } from './lands.js';
 import { told, because } from './told.js';
 import { Wrecks } from './wrecks.js';
 import { Hurts } from './borne.js';
+import { camps, doings, fires as campfires, tents } from './bivouac.js';
+import { clad } from 'base/camps.js';
 import { lies } from 'base/borne.js';
 import { LOAD as KIT, TRADE } from './customs/strangers.js';
 
@@ -236,7 +238,15 @@ export class Wayfarers extends Part {
           id: m.i,
           name: m.n,
           folk: gang ? 'gang' : party.side,
-          job: m.tier ? 'guard' : r ? r.kind : party.kind === 'helpers' ? 'farmer' : 'merchant',
+          job: m.levy
+            ? 'farmer'
+            : m.tier
+              ? 'guard'
+              : r
+                ? r.kind
+                : party.kind === 'helpers'
+                  ? 'farmer'
+                  : 'merchant',
           ...(r && { rover: r.id, sex: r.sex, trade: TRADE[r.kind] }),
           home: null,
           bold: 0.9,
@@ -260,6 +270,13 @@ export class Wayfarers extends Part {
     return b;
   }
   #dress(m, party) {
+    // those who live wild come as they are: there is no hiding what they have turned into (base/bands.js)
+    if (party.wild && party.gang && !party.home) {
+      const style = this.trade.bands?.of(party.wild)?.style;
+      return { armed: true, gear: m.i % 3 ? GEAR.mace : GEAR.spear, ...clad(style || 'flowers', m.i, { first: m.n === party.men[0]?.n, grim: true }) }; // prettier-ignore
+    }
+    // peasants fetched for an army have what they were handed, or what they took off the wall at home
+    if (m.levy) return { armed: m.tier > 0, gear: m.tier > 1 ? GEAR.spear : m.i % 4 ? GEAR.tool : GEAR.none };
     // the guards of a city have archers with them, a third of those who are sent; the same ones as long as they are out
     const bow = m.tier > 2 && !m.boss && party.kind === 'hunters' && m.i % 3 === 2;
     // people out of the forest who have come along (base/folkways.js) wear what they have worn there all the time
@@ -332,7 +349,14 @@ export class Wayfarers extends Part {
         put(p, men[0], { x: cx, z: cz, yaw: Math.atan2(cx - w.x, cz - w.z), sit: 1, gear: GEAR.none });
         continue;
       }
-      if (p.camp && p.kind !== 'host') {
+      if (camps(p) && !p.fight) {
+        const at = p.kind === 'muster' ? w : { x: w.x + fz * side * 34, z: w.z - fx * side * 34 },
+          now = doings(p, men, at, day);
+        for (const f of campfires(p, at)) fires.push({ x: f.x, y: this.up(f.x, f.z), z: f.z });
+        men.forEach((m, i) => put(p, m, now[i]));
+        continue;
+      }
+      if (p.camp) {
         fires.push({ x: cx, y: this.up(cx, cz), z: cz });
         men.forEach((m, i) => {
           const [a, r] = about(men.length, p.id)[i];
@@ -349,7 +373,13 @@ export class Wayfarers extends Part {
       }
       const cart = p.kind === 'cart' || wagon,
         rig = cart ? {} : null,
+        water = p.kind === 'fetchers' ? (p.homeward ? 'buckets' : 'bucket') : undefined,
         donkey = wagon || (cart && pulls(p));
+      const seat = p.horse && this.g.horses?.seat(p);
+      if (seat) {
+        put(p, men[0], { ...seat, gear: GEAR.none });
+        continue;
+      }
       men.forEach((m, i) => {
         if (!m) return;
         const row = Math.floor(i / wide),
@@ -365,7 +395,8 @@ export class Wayfarers extends Part {
           gear: cart && i === 0 ? GEAR.none : this.#dress(m, p).gear,
           hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them
           rig: i === 0 ? rig : null,
-          act: kit,
+          act: kit ?? water,
+          ...(water && { gear: GEAR.none }),
         });
       });
       if (wagon)
@@ -432,6 +463,10 @@ export class Wayfarers extends Part {
     this.g.wild?.show(add, day);
     this.g.outcasts?.show(add, day);
     this.g.salvage.figures(add, day);
+    this.g.horses?.lying(f => {
+      const p = { id: 7e8 + f.id, name: f.name, folk: 'throne', job: 'merchant', home: null, bold: 0.5, born: -30 - (f.id % 20), grudge: {}, parents: [] }; // prettier-ignore
+      add(world, p, { x: f.x, z: f.z, y: this.up(f.x, f.z), yaw: f.id % 6.28, gear: -1, exact: true, sprawls: true, armed: false }); // prettier-ignore
+    });
     this.onShow?.(add, day);
   }
   // The deep forest, away from any road: people nobody has heard of, who hear somebody coming and are behind the trees by then. Which squares they
@@ -534,6 +569,13 @@ export class Wayfarers extends Part {
     const l = [],
       { trade } = this;
     if (!trade) return l;
+    // the tents of an army that has been told to stay, or is only just coming together
+    for (const p of trade.s.parties)
+      if (camps(p) && !p.fight && Math.hypot(p.x - at.x, p.z - at.z) < 420) {
+        const w = trade.where(p, this.g.date()),
+          side = p.kind === 'muster' ? 0 : p.legs ? (hash(p.id, 1, 973) > 0.5 ? 1 : -1) : 0;
+        l.push(...tents(p, { x: w.x - Math.cos(w.yaw) * side * 34, z: w.z + Math.sin(w.yaw) * side * 34 }, this.g.date())); // prettier-ignore
+      }
     for (const g of trade.s.gangs)
       if (Math.hypot(g.x - at.x, g.z - at.z) < 420)
         l.push({
@@ -851,7 +893,7 @@ export class Wayfarers extends Part {
           for (const o of left)
             if (!people.fray.has(o.id) && o.d < 40 && (left.length > n * 0.34 || left.length > 2))
               people.rouse(o, 'fight');
-        if (left.length <= n * 0.34 && left.length < 3 && (p.slain ?? 0) > 1)
+        if (!p.wild && left.length <= n * 0.34 && left.length < 3 && (p.slain ?? 0) > 1)
           for (const o of left) {
             const f = people.fray.get(o.id);
             if (f?.mode === 'fight' && f.foe === 'you') {
@@ -995,6 +1037,21 @@ export class Wayfarers extends Part {
           ])
         : 'We are looking for somebody.';
     }
+    if (o.p.job === 'farmer' && (p.took || p.muster))
+      return one([
+        p.homeward ? 'I am going home. I do not want to talk about it.' : 'I have a field, you know. It does not wait.',
+        p.homeward ? 'There were more of us on the way there.' : 'He stood in the door and pointed at me. That was all.',
+        p.kind === 'muster' ? 'They say there are spears for everybody. I have not seen them.' : `They say it is for ${city}. I have been there twice.`,
+      ]); // prettier-ignore
+    if (p.kind === 'levy') return one(['Orders. Do not make it harder than it is.', 'One from every second house. I do not choose them. Well, I do.', 'You look strong enough. Keep walking.']); // prettier-ignore
+    if (p.kind === 'muster') return one(['The pointed end goes away from you. It takes them two days.', `When they all have something to hold, we go to ${name(p.for)}.`, 'If somebody came down on us now, that would be it.']); // prettier-ignore
+    if (p.kind === 'rider')
+      return p.order
+        ? one(['Have you seen our men? I have something for them, and I am late.', `I was told they are at ${name(p.to)}. That was days ago.`, 'Out of the road. This is worth more than both of us.']) // prettier-ignore
+        : one(['I am going home to say where we are. They have no idea.', 'I had it all in my head this morning.']); // prettier-ignore
+    if (p.kind === 'fetchers') return one(p.homeward ? ['It gets heavier. It really does.', 'If they have left without us, I am drinking all of it.'] : ['Is there a brook this way?', 'Forty men, and it is always me.']); // prettier-ignore
+    if (p.kind === 'host' && p.stands !== undefined)
+      return one(['We are waiting for word. We have been waiting for a while.', 'Nobody tells us anything. Perhaps it is over.', p.breaks !== undefined ? 'We are off as soon as the water is back.' : 'Do not touch that.']); // prettier-ignore
     if (p.kind === 'host')
       return one([
         'Out of the road.',
@@ -1048,6 +1105,12 @@ export class Wayfarers extends Part {
             'war',
             'peace',
             'taken',
+            'taken for the army',
+            'did not come home',
+            'fought after the peace',
+            'fell upon',
+            'charged',
+            'raided',
             'crowned',
             'slain',
             'overthrown',

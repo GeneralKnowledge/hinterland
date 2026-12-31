@@ -1341,7 +1341,7 @@ export const KINDS = {
     ],
     cell: 0.075,
     fine: 0.04,
-    far: 260,
+    far: 440,
     mark: (p, n, part) =>
       part === 'leg'
         ? +(p[1] < -0.5) * 3

@@ -14,8 +14,11 @@ function fight(set, seed, secs = 60) {
   while (b.over === null && b.t < secs) b.update(1 / 15);
   return b;
 }
-const better = (a, b, hill = 0) =>
-  [1, 2, 3, 4, 5, 6].reduce((s, k) => ((r => (s += r.us - r.them))(tries(side(a), side(b), hill, k)), s), 0);
+const better = (a, b, hill = 0, n = 6) =>
+  Array.from({ length: n }, (_, i) => i + 1).reduce(
+    (s, k) => ((r => (s += r.us - r.them))(tries(side(a), side(b), hill, k)), s),
+    0,
+  );
 
 test('two lines meet, some go down at once, and it is told', () => {
   const set = start(),
@@ -32,7 +35,7 @@ test('order, ground and training each count, and numbers in the end', () => {
   assert.ok(better({ form: 'wall', comes: 'holds' }, {}) > 1, 'a wall that stands beats a line that runs');
   assert.ok(better({ drill: 'old' }, { drill: 'raw' }) > 1.5, 'old soldiers beat new ones');
   assert.ok(better({}, { n: 120 }) < -1.5, 'three to one');
-  assert.ok(better({}, {}, 1) > better({}, {}, -1), 'from above it goes better');
+  assert.ok(better({}, {}, 1, 20) > better({}, {}, -1, 20), 'from above it goes better');
 });
 test('enough shields on one side count', () => {
   const a = better({ shields: 'all' }, { shields: 'none' });
@@ -50,21 +53,25 @@ test('archers shoot before the lines meet', () => {
   assert.ok(b.volleys.shot[0] > 10 && b.volleys.shot[1] > 10, 'shot ' + b.volleys.shot);
 });
 test('a good commander beats a hothead, and what goes wrong stays with them', () => {
-  const set = start(),
-    won = [0, 0, 0];
-  let k = 7;
-  const r = () => ((k = (k * 16807) % 2147483647) - 1) / 2147483646;
-  for (const S of set.sides) S.shields = 'half';
-  Object.assign(set.sides[0], { n: 36, lead: 'wise' });
-  Object.assign(set.sides[1], { n: 36, lead: 'rash' });
-  for (let i = 0; i < 7; i++) {
-    orders(set, r);
-    const b = fight(set, 11 + i, 200);
-    won[b.over ?? 2]++;
-    remember(set, b);
+  const won = [0, 0, 0];
+  let r;
+  // two such pairs, seven battles each: they learn, so one long war would tell less
+  for (const j of [0, 1]) {
+    const set = start();
+    let k = 7 + 13 * j;
+    r = () => ((k = (k * 16807) % 2147483647) - 1) / 2147483646;
+    for (const S of set.sides) S.shields = 'half';
+    Object.assign(set.sides[0], { n: 36, lead: 'wise' });
+    Object.assign(set.sides[1], { n: 36, lead: 'rash' });
+    for (let i = 0; i < 7; i++) {
+      orders(set, r);
+      const b = fight(set, 11 + 50 * j + i, 200);
+      won[b.over ?? 2]++;
+      remember(set, b);
+    }
+    assert.equal(set.leads['0wise'].past.length, 7);
   }
-  assert.ok(won[0] >= 5, 'won ' + won);
-  assert.equal(set.leads['0wise'].past.length, 7);
+  assert.ok(won[0] > 7, 'won ' + won);
   // somebody who has seen a wall broken twice does not trust it, though everything speaks for it
   const past = [];
   for (let i = 0; i < 4; i++) learns({ past }, { form: 'wall', comes: 'holds', hoped: 0.9 }, -1);

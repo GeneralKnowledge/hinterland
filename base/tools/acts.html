@@ -202,11 +202,11 @@
         up = MEDLEYS[kind].stands;
       let clock = 0;
       list = parts.map((part, i) =>
-        man(20 + i * 3, { x: ((i % 5) - 2) * (up ? 1.1 : 1.5), z: i > 4 ? -0.5 : 1.9, yaw: up ? 0 : (i % 5) * 0.3 - 0.6 + (/belly|sits/.test(kind) ? 0 : Math.PI), exact: true, mixes: up ? undefined : { kind, sore: { part, side: i % 2 ? 1 : -1, cut: i === 5 || i === 8 }, weak: (i * 0.37) % 0.8 } }),
+        man(20 + i * 3, { x: ((i % 5) - 2) * (up ? 1.1 : 1.5), z: i > 4 ? -0.5 : 1.9, yaw: up ? 0 : (i % 5) * 0.3 - 0.6 + (/belly|sits|fours|elbow|folded|kneels/.test(kind) ? 0 : Math.PI), exact: true, mixes: up ? undefined : { kind, sore: { part, side: i % 2 ? 1 : -1, cut: i === 5 || i === 8 }, weak: (i * 0.37) % 0.8 } }),
       ); // prettier-ignore
       if (up) list.forEach(m => (m.act = kind));
       else for (const m of list) if (m.mixes.sore.cut) m.cut = m.mixes.sore.side;
-      const way = kind === 'belly' ? 1 : -1;
+      const way = /belly|fours|elbow/.test(kind) ? 1 : -1;
       tick = dt => {
         clock += dt;
         for (const m of list) {
@@ -488,7 +488,7 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['door', 'lifts-crate', 'lifts-sack', 'lifts-armful', 'deals', 'has-woodcutter', 'has-digger', 'has-farmer', 'has-reaper', 'draws-sword', 'draws-sword-shield', 'draws-none-tall', 'draws-mace', 'draws-bow', 'coffin', 'coffin-down', 'trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['door', 'lifts-crate', 'lifts-sack', 'lifts-armful', 'deals', 'has-woodcutter', 'has-digger', 'has-farmer', 'has-reaper', 'draws-sword', 'draws-sword-shield', 'draws-none-tall', 'draws-mace', 'draws-bow', 'coffin', 'coffin-down', 'trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'fours-on', 'elbow-on', 'sits-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),

@@ -1077,6 +1077,15 @@ export class Folkways {
   }
   // ---------------------------------------------------------------- somebody else's war
   // b.away: { party, side, men: [numbers], since }: who is with an army, for as long as it is out. They go as part of it: whoever does not come back is dead.
+  // For trade.js: an army turns for home, and those who only came along are no longer of it. They do not go on the city's list, and they do not wait for the morning.
+  freed(p) {
+    for (const b of this.bands.list) {
+      if (b.away?.party !== p.id || b.away.home) continue;
+      b.away.men = p.men.filter(m => m.of === b.id && m.hp > 0.05).map(m => m.i);
+      b.away.home = 1;
+    }
+    p.men = p.men.filter(m => !m.of);
+  }
   #wars(b, c, day) {
     const { trade } = this,
       { war } = trade.s,
@@ -1087,8 +1096,10 @@ export class Folkways {
         mine = (p?.men ?? []).filter(m => m.of === b.id),
         alive = mine.filter(m => m.hp > 0.05).map(m => m.i);
       // an army that is nowhere any more was cut down, and only a few of it got away
-      if (p) b.away.men = b.away.men.filter(i => alive.includes(i));
-      else if (!b.away.home) b.away.men = b.away.men.filter(i => hash(i, floor(day), 2107) < 0.3);
+      if (b.away.home) {
+        // they have left it already (freed)
+      } else if (p) b.away.men = b.away.men.filter(i => alive.includes(i));
+      else b.away.men = b.away.men.filter(i => hash(i, floor(day), 2107) < 0.3);
       if (p?.homeward) b.away.home = 1;
       if (p && !p.homeward && !p.turned && mine.length) return void (b.away.men = mine.filter(m => m.hp > 0.05).map(m => m.i));
       // it is over, or it is going home. They go their own way, those who still can

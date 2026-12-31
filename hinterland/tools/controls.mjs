@@ -103,6 +103,7 @@ async function arms() {
     const home = { x: st.x, z: st.z, T: st.T },
       luck = Math.random,
       r = {};
+    const wrapped = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
     let met = null; // whom something has met, also where they had an axe of their own in its way
     // somebody d away in the direction a, looked at, and with no axe of their own; alone: nobody else is about
     const before = (i, d, a = 0.2) => {
@@ -168,7 +169,13 @@ async function arms() {
           if (!fight.arrows.free({ x: st.x, y: st.y + 1.45, z: st.z }, { x: o.x, y: o.y + 1.1, z: o.z }))
             return true; // something stands there
           fight.strike();
-          run(32);
+          // aimed by hand: looked at, until the point is on them and stays there
+          for (let i = 0; i < 32; i++) {
+            const { eye } = g.stage;
+            st.yaw += wrapped(Math.atan2(eye.x - o.x, eye.z - o.z) - eye.yaw - (fight.aims?.sway[0] ?? 0));
+            st.pitch += Math.atan2(o.y + 1.1 - eye.y, Math.hypot(o.x - eye.x, o.z - eye.z)) - eye.pitch - (fight.aims?.sway[1] ?? 0); // prettier-ignore
+            run(1);
+          }
           fight.loose();
           run(30);
           const hit = !!met;
@@ -535,7 +542,12 @@ async function trade() {
     r.stalls = new Set();
     for (let i = 0; i < 44; i++) {
       const a = ((i + 0.5) * Math.PI) / 22;
-      for (const o of g.cities[0].hands({ x: C.x + Math.cos(a) * 97, z: C.z + Math.sin(a) * 97, kit: st.kit, hp: 1 }))
+      for (const o of g.cities[0].hands({
+        x: C.x + Math.cos(a) * 97,
+        z: C.z + Math.sin(a) * 97,
+        kit: st.kit,
+        hp: 1,
+      }))
         r.stalls.add(o.label);
     }
     r.stalls = [...r.stalls];

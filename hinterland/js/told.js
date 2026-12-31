@@ -118,6 +118,45 @@ export function told(e, name, when) {
           back: `${to} fetched back what had been left lying.`,
         }[e.what] ?? `${by} found something worth having, and nobody came back for it.`,
       );
+    // horses, and who was on them (base/horses.js)
+    case 'thrown':
+      return up(e.what === 'dead' ? `${e.name} of ${name(e.node)} came off a horse called ${e.by}, and did not get up.` : `${e.name} of ${name(e.node)} came off a horse called ${e.by}, and walked the rest of the way.`); // prettier-ignore
+    case 'empty saddle':
+      return up(e.to === 'you' ? `${e.name} came home without you.` : `${e.of ?? 'somebody'}’s horse came home to ${name(e.node)} with nobody on it.`); // prettier-ignore
+    case 'rider found':
+      return up(`${e.name} of ${name(e.node)} was found, ${e.what === 'killed' ? 'and somebody had done it' : e.what === 'cleared' ? 'and whoever was held for it had never been there' : 'beside a stone, where the horse had gone on alone'}.`); // prettier-ignore
+    case 'horse caught':
+      return up(e.by === 'you' ? `you caught a horse${e.what === 'saddled' ? `${e.of ? ` that had been ${e.of}’s` : ''}, saddled, with nobody on it` : ' out of a wild herd'}.` : `${by} caught a horse.`); // prettier-ignore
+    case 'horse stolen':
+      return up(`${by} took a horse${e.of ? ` that had been ${e.of}’s` : ' that was somebody else’s'}.`);
+    case 'horse found':
+      return up(`somebody in ${name(e.node)} has a horse that nobody was on${e.of ? `. It had been ${e.of}’s` : ''}.`); // prettier-ignore
+    case 'horse sold':
+      return up(
+        `a horse was sold in ${to}, for ${e.n} coin, and not much was said about where it came from.`,
+      );
+    case 'horse brought back':
+      return up(`${by} brought ${e.of ? `${e.of}’s horse` : 'a lost horse'} back to ${to}.`);
+    case 'accused over a horse':
+      return up(`they asked ${e.by ?? 'somebody'} in ${name(e.node)} how one comes by ${e.of}’s horse. ${e.what === 'held' ? 'They did not like the answer.' : 'There was somebody who could say.'}`); // prettier-ignore
+    case 'broke loose':
+      return up(`a horse that had been tied and left tore itself loose.`);
+    case 'joined the herd':
+      return up(`a horse ${e.what === 'saddled' ? 'with a saddle on it ' : ''}has gone to the wild ones.`);
+    case 'horse died':
+      return up(`${e.name ?? 'a horse'} died${{ tied: ', still tied to its tree', thirst: ' of thirst', hunger: ' of hunger', age: ', old' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'horse killed':
+      return up(`${by} killed a horse.`);
+    case 'saddle fell':
+      return up('a saddle came off a horse that runs with the wild ones.');
+    case 'over the fence':
+      return up(`${e.name} went over the rails, because nobody had come.`);
+    case 'horse penned':
+      return up(`you shut ${e.name} in.`);
+    case 'horse broken in':
+      return up(`you stayed on ${e.name}’s back until it had had enough.`);
+    case 'looked in the bags':
+      return up(`you looked in the bags of ${e.of ? `${e.of}’s` : 'somebody’s'} horse.`);
     case 'given back':
       return up(`${by} gave ${to} back what had been found on the road.`);
     case 'nobody asked for it':
@@ -429,7 +468,36 @@ export function told(e, name, when) {
         `${by} and ${to} stopped fighting${e.won ? `, with ${name(e.won)} on top` : ', both worn out'}.`,
       );
     case 'marched':
+      if (e.what === 'levy') return up(`${e.n} marched for ${name(e.node)}, for ${by}, most of them farmers${e.bare ? `, and ${e.bare} of them with nothing in their hands` : ''}.`); // prettier-ignore
       return up(`${e.n} marched out of ${by}, for ${name(e.node)}.`);
+    case 'marched on':
+      return up(`the ${e.n} from ${by} broke camp and went on, for ${name(e.node)}.`);
+    case 'made ready':
+      return up(`the garrison of ${by} was told to pack.`);
+    case 'called the towns':
+      return up(`${by} sent sergeants round ${e.n > 1 ? `${e.n} of its towns` : 'to a town'}, to fetch people for an army.`); // prettier-ignore
+    case 'taken for the army':
+      return up(`${e.n > 1 ? `${e.n} people were` : 'somebody was'} taken from ${to} for the army of ${by}${e.name ? `, ${e.name} among them` : ''}.`); // prettier-ignore
+    case 'did not come home':
+      return up(`${e.n} of those ${by} had taken from ${to} did not come home${e.k ? `. ${e.k} did` : ''}.`);
+    case 'sent word':
+      return up(`${e.name ?? 'somebody'} set out from ${by} to find its army and tell it ${{ march: `to go on${e.node ? ` to ${name(e.node)}` : ''}`, home: 'to come home', peace: 'that it was over' }[e.what] ?? 'something'}.`); // prettier-ignore
+    case 'heard of the peace':
+      return up(`the army of ${by} was told of the peace${e.days > 0 ? `, ${e.days === 1 ? 'a day' : `${e.days} days`} after it was made` : ''}.`); // prettier-ignore
+    case 'fought after the peace':
+      return up(`${by} stormed ${name(e.node)}${e.days > 0 ? ` ${e.days === 1 ? 'a day' : `${e.days} days`} after there was peace` : ' when there was peace already'}. Nobody had told them.`); // prettier-ignore
+    case 'left behind':
+      return up(`the army of ${by} went on without ${e.n > 1 ? `${e.n} of its own` : 'one of its own'} who had gone for water.`); // prettier-ignore
+    case 'went home unasked':
+      return up(`the army of ${by} waited for orders until it had nothing to eat, and went home.`);
+    case 'fell upon':
+      return up(`${by} fell upon ${e.what === 'muster' ? `the people ${to} had called together in a field` : `${e.n} from ${to}`}. There was no war.`); // prettier-ignore
+    case 'charged':
+      return up(`${by}, ${e.n} of them, ran at ${e.k > 1 ? `${e.k} from ${to}` : `somebody from ${to}`}. They did not count.`); // prettier-ignore
+    case 'went raiding':
+      return up(`${by} were seen running over the open land by day, ${e.n} of them.`);
+    case 'raided':
+      return up(`${by} came to ${to} by day and emptied the barn${e.dead ? `. ${e.dead > 1 ? `${e.dead} people` : 'Somebody'} died` : ''}.`); // prettier-ignore
     case 'goods returned':
       return up(`${by} brought ${to} the ${e.what} it had lost${e.half ? ', or half of it' : ''}.`);
     case 'opened its gate':

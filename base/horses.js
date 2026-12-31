@@ -16,7 +16,7 @@
 import { YEAR } from './world.js';
 import { because } from './ledger.js';
 
-const { hypot, atan2, cos, sin, min, max, floor, exp, PI } = Math,
+const { hypot, atan2, cos, sin, min, max, floor, round, exp, PI } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   STEP = 1 / 96, // of a day
@@ -30,7 +30,8 @@ const { hypot, atan2, cos, sin, min, max, floor, exp, PI } = Math,
   DIES = { dry: 5.5, empty: 24 }, // days
   OLD = 24, // years
   SEEN = 45, // metres from which a loose horse is as good as caught, by somebody it does not mind
-  TRACKS = 40;
+  TRACKS = 40,
+  PLACE = new Set(['x', 'z', 'px', 'pz']);
 // What a knot can take, in days of a calm horse's pulling; a branch by how thick it is at the place. (hinterland/js/horses.js asks.)
 export const HOLD = { slip: 0.35, hitch: 1.6, sound: 5 };
 export const NAMES = ['Bramble', 'Ash', 'Thistle', 'Moth', 'Barley', 'Cinder', 'Wren', 'Tallow', 'Juniper', 'Rook', 'Sorrel', 'Pepper', 'Fennel', 'Burdock', 'Clover', 'Hazel', 'Soot', 'Linnet', 'Marl', 'Teasel', 'Copper', 'Dapple', 'Gorse', 'Plum', 'Quill', 'Sedge', 'Tansy', 'Umber', 'Vetch', 'Yarrow']; // prettier-ignore
@@ -125,9 +126,15 @@ export class Horses {
       h.pz = h.z;
       this[`$${h.state}`](h);
     }
-    // what is not there is not kept either: a saved game goes on just as this one does
+    // What is not there is not kept either, so that a saved game goes on just as this one does; and nobody needs to know to the hair where a horse stands.
     for (const l of [this.l, this.herds, this.riders])
-      for (const o of l) for (const k in o) if (o[k] === undefined) delete o[k];
+      for (const o of l)
+        for (const k in o) {
+          const v = o[k];
+          if (v === undefined) delete o[k];
+          else if (typeof v === 'number' && v % 1)
+            o[k] = PLACE.has(k) ? round(v * 10) / 10 : round(v * 1e5) / 1e5;
+        }
   }
   // They drink in the morning, eat their way round what they know, and in the heat stand where there is wind.
   #roams(H) {
@@ -272,7 +279,7 @@ export class Horses {
   // ---- loose
   #lets(h, mind, wait = 0) {
     Object.assign(h, { state: 'loose', mind, until: this.trade.day + wait, tie: undefined, by: undefined, goal: undefined, herd: undefined }); // prettier-ignore
-    (h.track ??= []).push([Math.round(h.x), Math.round(h.z), +this.trade.day.toFixed(2)]);
+    (h.track ??= []).push([round(h.x), round(h.z), +this.trade.day.toFixed(2)]);
   }
   $loose(h) {
     const { trade } = this,
@@ -290,7 +297,7 @@ export class Horses {
       h.bolt = undefined;
       const last = h.track?.at(-1);
       if (last && hypot(last[0] - h.x, last[1] - h.z) > 60) {
-        h.track.push([Math.round(h.x), Math.round(h.z), +day.toFixed(2)]);
+        h.track.push([round(h.x), round(h.z), +day.toFixed(2)]);
         if (h.track.length > TRACKS) h.track.splice(1, 1); // the first is where it began
       }
       if (there && this.#there(h)) return;
@@ -458,8 +465,8 @@ export class Horses {
       const buyer = trade.some(city.id, 1)[0];
       h.owner = buyer ?? `at:${city.id}`;
       h.home = [city.x, city.z, city.id];
-      h.sold = { day: trade.day, by: h.taker, n: Math.round(price) };
-      trade.note('horse sold', city, { by: node, who, to: city.id, name: h.name, n: Math.round(price), why: because(e), w: 0 }); // prettier-ignore
+      h.sold = { day: trade.day, by: h.taker, n: round(price) };
+      trade.note('horse sold', city, { by: node, who, to: city.id, name: h.name, n: round(price), why: because(e), w: 0 }); // prettier-ignore
     }
   }
   // Into a stable, the nearest or its own.
@@ -564,7 +571,7 @@ export class Horses {
   // Nobody is in the saddle any more. of: { who, name, dead, why }
   riderless(h, of) {
     const { trade } = this;
-    h.of = { ...of, x: Math.round(h.x), z: Math.round(h.z), day: +trade.day.toFixed(2) };
+    h.of = { ...of, x: round(h.x), z: round(h.z), day: +trade.day.toFixed(2) };
     h.track = undefined;
     h.no = undefined;
     // it bolts, and then the one who fell lies there and does not get up, and it does not know what to do
@@ -573,8 +580,7 @@ export class Horses {
       far = 60 + 260 * (1 - h.broke) * this.r();
     h.x += far * cos(a);
     h.z += far * sin(a);
-    if (hypot(h.x - h.px, h.z - h.pz) > 40)
-      h.track.push([Math.round(h.x), Math.round(h.z), +trade.day.toFixed(2)]);
+    if (hypot(h.x - h.px, h.z - h.pz) > 40) h.track.push([round(h.x), round(h.z), +trade.day.toFixed(2)]);
   }
   // It stands before the door, and nobody is on it.
   #emptySaddle(h, of, node, by) {

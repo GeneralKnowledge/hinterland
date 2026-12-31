@@ -487,14 +487,6 @@ export class Small {
     b.v = b.lunge > 0 ? v : to(b.v, v, dt * 2);
     b.x -= Math.sin(b.yaw) * b.v * dt;
     b.z -= Math.cos(b.yaw) * b.v * dt;
-    // they make room for one another
-    for (const o of group) {
-      const apart = o === b || o.fall ? 9 : far(o, b);
-      if (apart < 1.5 && apart > 0.01) {
-        b.x += ((b.x - o.x) / apart) * dt * 0.5;
-        b.z += ((b.z - o.z) / apart) * dt * 0.5;
-      }
-    }
     const depth = (land.level?.(b.x, b.z) ?? -1e9) - land.h(b.x, b.z),
       swims = depth > 0.43 * b.size;
     // It lies along what it rests on, bank or water, so that it slides in and levels out: never nose down to the bottom. Afloat the snout is a little up.

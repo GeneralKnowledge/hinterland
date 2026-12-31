@@ -213,6 +213,50 @@ test('every kind that is drawn has what drawing it needs', () => {
   }
 });
 
+const { looks, LOOKS, COATS } = await import('base/farmyard.js');
+test('an animal always looks the same, and the striking ones are the fewer', () => {
+  for (const kind of Object.keys(LOOKS)) {
+    const n = {};
+    for (const [, c] of LOOKS[kind]) assert.ok(COATS[kind][c], `${kind} has no colour ${c}`);
+    for (let i = 0; i < 400; i++) {
+      const a = looks(kind, `${kind}${i}`, undefined, COATS[kind].length);
+      assert.deepEqual(looks(kind, `${kind}${i}`, a.coat, COATS[kind].length).coat, a.coat);
+      assert.deepEqual(a, looks(kind, `${kind}${i}`, undefined, COATS[kind].length));
+      n[`${a.coat}/${a.pattern}/${a.pied > 0}`] = 1;
+    }
+    assert.ok(Object.keys(n).length >= 4, kind);
+  }
+  const spotted = Array.from({ length: 1000 }, (_, i) => looks('horse', `h${i}`, undefined, COATS.horse.length)).filter(a => a.pattern === 10 || a.pied); // prettier-ignore
+  assert.ok(spotted.length > 30 && spotted.length < 200, `${spotted.length}`);
+});
+
+const { room, between } = await import('base/room.js');
+test('two animals may stand close, but never with a head through the other', () => {
+  const horse = (x, z, yaw, more) => ({ kind: 'horse', x, z, y: 0, yaw, v: 0, size: 1, ...more }),
+    r = 0.2 * 1.46,
+    gap = (a, b) => between(...[a, b].map(o => ({ o, dx: -Math.sin(o.yaw), dz: -Math.cos(o.yaw), rear: 0.42 * 1.46, front: 0.7 * 1.46 })))[2], // prettier-ignore
+    ease = l => {
+      for (let i = 0; i < 90; i++) room(l, () => 1.46, () => false); // prettier-ignore
+    };
+  // one stands across, the other has its head in it
+  const a = horse(0, 0, Math.PI / 2),
+    b = horse(0, 0.8, 0);
+  assert.ok(gap(a, b) < 2 * r);
+  ease([a, b]);
+  assert.ok(gap(a, b) > 2 * r - 0.01, `${gap(a, b)}`);
+  // side by side, close: nobody moves
+  const c = horse(0, 0, 0),
+    d = horse(0.65, 0, 0);
+  ease([c, d]);
+  assert.deepEqual([c.x, d.x], [0, 0.65]);
+  // one that is held stays, and the other gives way
+  const e = horse(0, 0, 0, { held: true }),
+    f = horse(0.2, 0, 0);
+  ease([e, f]);
+  assert.equal(e.x, 0);
+  assert.ok(f.x > 2 * r - 0.01);
+});
+
 // ---- deer and wolves
 const { Beasts } = await import('base/beasts.js');
 let tries = 0;

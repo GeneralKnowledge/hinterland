@@ -5,6 +5,7 @@ import { coarser } from './coarser.js';
 import { all, skin, capsule as cap, egg } from './forms.js';
 import { homeV, homeF, bowedShade } from './glsl-folk.js';
 import { MENAGERIE } from './menagerie.js';
+import { room } from './room.js';
 import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
@@ -2418,7 +2419,8 @@ export class Bodies {
     }
     const coat = [
       this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
-      o.pied ?? 0,
+      // how much is patched (under 1), which markings, and how tall its kind stands, by which the markings are placed
+      Math.min(0.99, o.pied ?? 0) + (o.pattern ?? 0) + 16 * Math.round(MENAGERIE[o.kind][0].H * 100),
       (o.mark ?? -1) + 1,
       o.seed ?? 0,
     ];
@@ -2571,6 +2573,7 @@ export class Bodies {
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
     this.list = list;
+    room(list, k => MENAGERIE[k]?.[0].H, o => Math.abs(o.x - this.stage.eye.x) > 90 || Math.abs(o.z - this.stage.eye.z) > 90);
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
       now = performance.now();
     at.x = Math.round(this.stage.eye.x);

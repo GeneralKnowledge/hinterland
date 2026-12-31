@@ -1970,6 +1970,61 @@ KINDS.camel = { ...KINDS.donkey, tall: 1.25, wide: 0.32, neck: [0, 1.3, -0.7] };
 KINDS.badger = { ...KINDS.donkey, tall: 0.26, wide: 0.14, neck: [0, 0.25, -0.2] };
 KINDS.otter = { ...KINDS.donkey, tall: 0.23, wide: 0.11, neck: [0, 0.22, -0.2] };
 KINDS.ferret = { ...KINDS.donkey, tall: 0.11, wide: 0.05, neck: [0, 0.1, -0.1] };
+KINDS.roe = { ...KINDS.deer, tall: 0.62, wide: KINDS.deer.wide * 0.66 };
+// Voles and shrews are mice to look at, in other coats.
+KINDS.vole = KINDS.mouse;
+KINDS.shrew = { ...KINDS.mouse, tall: 0.012 };
+// A game bird: the blackbird's build, k times as big, with as long a tail as is asked for.
+const gamebird = (k, tail) => {
+  const b = KINDS.blackbird,
+    v = l => l.map(x => x * k);
+  return {
+    ...b,
+    tall: 0.07 * k,
+    wide: 0.035 * k,
+    trunk: [
+      egg(v([0, 0.077, -0.012]), v([0.038, 0.04, 0.06])),
+      egg(v([0, 0.092, -0.048]), v([0.024, 0.028, 0.03])),
+      egg(v([0, 0.078, 0.045]), v([0.03, 0.027, 0.045])),
+      cap(v([0, 0.082, 0.075]), v([0, 0.07, 0.075 + tail]), 0.014 * k, 0.002 * k),
+      ...both(s => [cap(v([s * 0.03, 0.09, -0.03]), v([s * 0.02, 0.083, 0.072]), 0.018 * k, 0.006 * k)]),
+    ],
+    neck: v([0, 0.108, -0.066]),
+    hip: [0.06 * k, 0],
+    legs: [0.014 * k, 0, 0],
+    heads: [[egg(v([0, 0.014, -0.006]), v([0.019, 0.019, 0.022])), cap(v([0, 0.012, -0.026]), v([0, 0.008, -0.04]), 0.006 * k, 0.001 * k)]],
+    beads: [on => eyes(on, 0.016 * k, -0.014 * k, 0.0032 * k, { lid: -1 })],
+    wings: { ...b.wings, at: v(b.wings.at), out: b.wings.out * k, near: b.wings.near.map(v), tip: b.wings.tip.map(v) },
+    cell: 0.0088 * k,
+    fine: 0.0062 * k,
+    melt: 0.011 * k,
+    far: 90,
+  };
+};
+// the cock pheasant: a dark head, a white ring, copper all over; the partridge is round, brown and short in the tail
+KINDS.pheasant = { ...gamebird(2.6, 0.2), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : p[1] > 0.262 && p[2] < -0.12 ? 2 : 0) };
+KINDS.partridge = { ...gamebird(1.8, 0.035), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : +(n[1] < -0.4)) };
+// Snakes lie in loose curves. An adder has a dark zigzag down its back; a grass snake a pale collar behind its head.
+const snake = (long, r, mark) => {
+  const at = u => [0.07 * long * Math.sin(u * 7.2), r, (u - 0.5) * long];
+  return {
+    tall: 0.02,
+    wide: 0.04,
+    trunk: Array.from({ length: 14 }, (_, i) => cap(at(i / 14), at((i + 1) / 14), r * Math.min(1, 0.6 + i / 6) * Math.min(1, (14 - i) / 6), r * Math.min(1, 0.6 + (i + 1) / 6) * Math.min(1, (13.3 - i) / 6))).concat(egg(at(-0.02), [r * 1.15, r * 0.75, r * 2])), // prettier-ignore
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    beads: [],
+    cell: r * 0.8,
+    melt: r,
+    far: 30,
+    mark: (p, n) => mark(p[0] - 0.07 * long * Math.sin((p[2] / long + 0.5) * 7.2), p[2] / long, n),
+  };
+};
+KINDS.adder = snake(0.62, 0.017, (x, u, n) => (n[1] < -0.3 ? 1 : n[1] > 0.5 && Math.abs(x - 0.006 * (Math.abs(((u * 26) % 2) + 2 - 2 * Math.floor(((u * 26) % 2 + 2) / 2) - 1) * 2 - 1)) < 0.005 ? 3 : 0)); // prettier-ignore
+KINDS.grassnake = snake(0.9, 0.016, (x, u, n) => (n[1] < -0.3 ? 1 : u > -0.43 && u < -0.39 ? 1 : n[1] > 0.3 && Math.abs(x) > 0.007 && Math.sin(u * 90) > 0.8 ? 3 : 0)); // prettier-ignore
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

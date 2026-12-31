@@ -557,3 +557,25 @@ test('badgers come out of their sett at night and go to ground from whoever come
   run(1, { x: o.x + 2, z: o.z });
   assert.ok(!seen('otter').includes(o));
 });
+
+test('roe bound off, game birds burst up, and a snake slips away from whoever comes', () => {
+  const places = { sett: Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, x: i * 9, z: 0 })), forms: Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, x: i * 9, z: 40 })), bask: Array.from({ length: 300 }, (_, i) => ({ id: `k${i}`, x: 200 + (i % 20), y: 0, z: 200 + Math.floor(i / 20), r: 1 })) }; // prettier-ignore
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.1, warm: () => 1, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, ring() {} }); // prettier-ignore
+  const run = (secs, who) => {
+    for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+  };
+  run(2, { x: 30, z: -60 });
+  const roe = s.shown.find(b => b.kind === 'roe'),
+    from = { x: roe.x, z: roe.z };
+  run(5, { x: roe.x + 3, z: roe.z });
+  assert.ok(Math.hypot(roe.x - from.x, roe.z - from.z) > 30);
+  run(2, { x: 30, z: 80 });
+  const bird = s.shown.find(b => b.kind === 'pheasant' || b.kind === 'partridge');
+  run(1.5, { x: bird.x + 1, z: bird.z });
+  assert.ok(bird.y > 1.5, `${bird.y}`);
+  run(2, { x: 210, z: 230 });
+  const snake = s.shown.find(b => b.kind === 'adder' || b.kind === 'grassnake');
+  assert.ok(snake, 'a snake on some stone');
+  run(8, { x: snake.x, z: snake.z + 1.5 });
+  assert.ok(!s.shown.includes(snake));
+});

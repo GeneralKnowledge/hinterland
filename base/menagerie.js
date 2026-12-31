@@ -64,10 +64,10 @@ const mixed = (a, b, c, d) => [a ?? 0, b ?? 0, c ?? 0, d ?? 0];
 const line = (k, g) => k.map(p => g(...p));
 
 // ---- deer. A stag: heavier in front, with a mane at the throat and antlers
-const deer = stag => {
+const deer = (stag, H = 1.18) => {
   const t = stag ? 1.22 : 1;
   return make({
-    H: 1.18,
+    H,
     necks: 1.14,
     like: HOOF,
     zf: -0.33,
@@ -658,6 +658,7 @@ void PAW; void min; void line; // prettier-ignore
 
 export const MENAGERIE = {
   deer: [deer(false), deer(true)],
+  roe: [deer(false, 0.78)],
   wolf: [wolf],
   dog: [dog],
   fox: [fox],

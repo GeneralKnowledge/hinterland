@@ -718,3 +718,46 @@ test('in the houses that have one, the cat lies by the fire and at night on a be
   pets.update(0.1);
   assert.equal(out.size, 0);
 });
+
+test('animals take notice of one another: a dog goes after a cat and gives up, a goose stands, a hedgehog shuts', async () => {
+  const { meet } = await import('base/meet.js');
+  const beast = (kind, x, o = {}) => ({ kind, x, y: 0, z: 0, yaw: 0, v: 0, step: 0, lie: 0, look: 0, seed: 0.4, ...o });
+  const run = (l, secs, heard = []) => {
+    for (let t = 0; t < secs; t += 0.05) meet(l, 0.05, w => heard.push(w));
+    return heard;
+  };
+  const dog = beast('dog', 0),
+    cat = beast('cat', 3),
+    heard = run([dog, cat], 2);
+  assert.ok(cat.x > 6 && dog.x > 3 && cat.x - dog.x > 0.8 && heard.includes('bark'), `${dog.x} ${cat.x}`);
+  run([dog, cat], 4);
+  assert.equal(dog.meets, null);
+  // a bold cat does not run
+  const tom = beast('cat', 3, { seed: 0.9 }),
+    cur = beast('dog', 0);
+  run([cur, tom], 1);
+  assert.ok(Math.abs(tom.x - 3) < 0.1 && tom.pose.low < 0 && cur.x < 2);
+  const goose = beast('goose', 0),
+    pup = beast('dog', 2);
+  run([goose, pup], 1.5);
+  assert.ok(pup.x > 2.5, `${pup.x}`);
+  const hog = beast('hedgehog', 0),
+    fox = beast('fox', 1.5);
+  run([hog, fox], 1);
+  assert.equal(hog.pose.low, 1);
+  assert.ok(fox.x < 1);
+  // two cows at ease put their noses together, and whoever is beside another turns its head
+  const a = beast('cow', 0, { seed: 0.5 }),
+    b = beast('cow', 2.5, { seed: 0.5 });
+  run([a, b], 2);
+  assert.ok(b.x - a.x < 1.6 && a.meets.do === 'greet');
+  const sheep = beast('sheep', 0),
+    hen = beast('hen', 1, { yaw: 0 });
+  run([sheep, hen], 0.1);
+  assert.ok(Math.abs(sheep.pose.look) > 0.9);
+  // one that is led or ridden is left alone
+  const led = beast('dog', 0, { held: true }),
+    puss = beast('cat', 2);
+  run([led, puss], 0.5);
+  assert.equal(led.x, 0);
+});

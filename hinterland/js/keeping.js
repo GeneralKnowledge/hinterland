@@ -56,6 +56,7 @@ export class Keeping {
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );
+    g.hearBeast = (what, b) => this.#say(what, b); // whoever hears one is heard the same way (meet.js)
     this.leaf = new Leaf({
       title: () => up(this.word(this.at)),
       onShut: () => g.shell.play(),

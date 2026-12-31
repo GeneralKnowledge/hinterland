@@ -2825,7 +2825,18 @@ export class Bodies {
   // on: whoever wears it, for a saddle or a pack; doing, did, long, side: what it is at (doings.js); water: how high the water is that it drinks;
   // bow, roll, paddle, splay: for a back that bends (bowed, above); pitch, nod: how the body and the head lie, when whoever moves it knows better;
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
+  // A beast that another has made hold itself differently (meet.js) is drawn so, and then has its own ways back.
   draw(list) {
+    const was = [];
+    for (const o of list)
+      if (o.pose) {
+        was.push([o, Object.fromEntries(Object.keys(o.pose).map(k => [k, o[k]]))]);
+        Object.assign(o, o.pose);
+      }
+    this.#paint(list);
+    for (const [o, own] of was) Object.assign(o, own);
+  }
+  #paint(list) {
     this.list = list;
     room(list, k => MENAGERIE[k]?.[0].H, o => Math.abs(o.x - this.stage.eye.x) > 90 || Math.abs(o.z - this.stage.eye.z) > 90);
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,

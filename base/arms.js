@@ -26,6 +26,8 @@ export const JAWS = {
     ['melee-hook', 0.72, 0.36, 1.25],
   ],
 };
+// The same, with iron on the right hand.
+export const CLAWS = { ...JAWS, name: 'your teeth and a claw', short: 'Claw', hit: 0.62, more: 0.2 };
 export const ARMS = [
   {
     name: 'your bare hands',
@@ -184,6 +186,25 @@ export const ARMS = [
     ],
     shot: { draw: 0.32, full: 0.75, speed: 21, far: 27, wait: 0.7, throws: true },
   },
+  // three blades on a strap across the back of the hand: made by somebody who missed having claws (prowls.js)
+  {
+    name: 'a claw of iron',
+    over: true, // on a strap over the hand: nothing is closed in the fist
+    short: 'Claw',
+    long: 0.2,
+    weight: 0.65,
+    reach: 2,
+    hit: 0.38,
+    more: 0.2,
+    back: 3,
+    ward: 0.7,
+    wary: 'fighting-idle',
+    chain: [
+      ['melee-hook', 0.44, 0.19, 1],
+      ['punch-cross', 0.46, 0.19, 1.1],
+      ['melee-hook', 0.6, 0.26, 1.5],
+    ],
+  },
 ];
 export const SWORD = 1,
   AXE = 2,
@@ -193,7 +214,8 @@ export const SWORD = 1,
   MACE = 6,
   BOW = 7,
   CROSSBOW = 8,
-  DARTS = 9;
+  DARTS = 9,
+  CLAW = 10;
 export const SHEAF = 3; // how many throwing spears somebody carries at most
 // How much of a blow gets round a shield.
 export const SHIELD = 0.08;
@@ -338,6 +360,24 @@ const SHAPES = {
     }
   },
   [DARTS]: b => flies(b, 0.8),
+  // the fist is closed: the blades stand out over the knuckles, towards +x, and bend back a little
+  [CLAW](b) {
+    const S = [0.09, 0.05, 0.03];
+    b.rod([0.045, -0.052, 0], [0.045, 0.052, 0], [0.006, 0.036], [0.006, 0.036], S);
+    for (const z of [-0.036, 0.036]) b.rod([-0.03, -0.012, z], [0.048, 0.012, z], [0.004, 0.003], [0.004, 0.003], S); // prettier-ignore
+    for (const y of [-0.036, 0, 0.036]) {
+      const p = [[0.03, y], [0.1, y * 1.15], [0.16, y * 1.35 + 0.004], [0.205, y * 1.5 + 0.016]], // prettier-ignore
+        w = [0.0085, 0.0075, 0.0055, 0.0008];
+      for (let i = 0; i < 3; i++)
+        for (const t of [0.0026, -0.0026]) {
+          const at = (q, s, r) => [q[0], q[1] + s * r, i === 2 && q === p[3] ? 0 : t],
+            [a, c] = [p[i], p[i + 1]],
+            k = i ? STEEL : IRON;
+          b.face(at(a, -1, w[i]), at(a, 1, w[i]), at(c, 1, w[i + 1]), k);
+          b.face(at(a, -1, w[i]), at(c, 1, w[i + 1]), at(c, -1, w[i + 1]), k);
+        }
+    }
+  },
   // Held in the left hand, the limbs along y and the archer on the +z side.
   [BOW](b) {
     const N = 7,

@@ -1,4 +1,5 @@
 // What is written in the book of what happened (base/ledger.js), said in words. name(id): what a place, a side or a gang is called.
+import { said } from 'base/legends.js';
 import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
@@ -248,6 +249,7 @@ export function told(e, name, when) {
     case 'cheat caught':
       return up(`the guards took ${e.name} by the collar before the gates of ${name(e.to)}, for selling what it was not${e.n > 2 ? ', and that was once too often' : ''}.`); // prettier-ignore
     case 'figure':
+      if (e.looks) return up(`in ${name(e.to)} they have a name for what comes at night: ${e.called}. ${said(e.looks)}`);
       return up(
         `in ${name(e.to)} they have a name for whoever ${{ softly: 'robs carts and harms nobody', bynight: 'comes in the night and is gone with half of it', bloody: 'robs carts and leaves the dead lying', kills: 'kills on the road and takes nothing', gives: 'leaves bread and coin and is never seen', hurts: 'leaves people lying in a lane with nothing broken that will not mend' }[e.way]}${e.also ? `, and ${{ gives: 'gives it away again', softly: 'takes it from the carts', bynight: 'takes it from the carts by night' }[e.also] ?? 'more besides'}` : ''}: ${e.called}. ${e.n} times now, they say.`,
       );
@@ -598,7 +600,13 @@ export function told(e, name, when) {
     case 'maimed one of their own':
       return up(`${by} took a finger from ${e.name}, over what they had done.`);
     case 'put to death':
-      return up(`${by} killed ${e.name}, one of their own, over what they had done.`);
+      return up(e.hand ? `you killed ${e.name}, one of ${by}, with their knife, and all of them stood round.` : `${by} killed ${e.name}, one of their own, over what they had done.`); // prettier-ignore
+    case 'struck by each':
+      return up(`${e.name} was struck once by each of ${by}, over what they had done.${e.hand ? ' You were one of them.' : ''}`);
+    case 'got away':
+      return up(e.by === 'you' ? `you cut ${e.name} loose, and ${to} came to it too late.` : `${e.name} got away from ${by}.`); // prettier-ignore
+    case 'let live':
+      return up(e.by === 'you' ? `you spoke for ${e.name}, and ${to} let it be.` : `${by} let ${e.name} go.`);
     case 'made unfree':
       return up(`${e.name} belongs to somebody among ${by} now, over what they had done.`);
     case 'went begging':
@@ -690,6 +698,21 @@ export function told(e, name, when) {
       return up(`there is nobody left of ${e.name}.`);
     case 'killed a bear':
       return up(`${by} killed a bear with their hands, and ${e.name ?? 'one of them'} wears it.${e.what ? ` ${e.what} will not look the same again.` : ''}`); // prettier-ignore
+    // what somebody of theirs does alone at night (base/prowls.js), as the places know it
+    case 'clawed':
+      return up(`${e.name} of ${to} was found in the morning with the throat torn out.${e.looks?.includes('fours') ? ' There were the marks of hands on the ground, and no feet.' : ''}`); // prettier-ignore
+    case 'mauled':
+      return up(`something came for ${e.name} of ${to} in the night. There are three stripes across the ${e.what}, and they will stay there.`); // prettier-ignore
+    case 'glimpsed':
+      return up(`${e.name} of ${to} looked out in the night and saw something go over the wall.${e.looks?.length ? ` ${said(e.looks)}` : ''}`); // prettier-ignore
+    case 'hit it':
+      return up(`they sat up for it in ${to}, and ${e.name} hit it. It went down, and then it was gone.`);
+    case 'it was a man':
+      return up(`what came to ${to} at night lies dead, and it is a man. It is ${e.name}${e.from ? `, who left ${name(e.from)} for the forest` : ''}, with ${e.what} on a strip of leather round the hand.`); // prettier-ignore
+    case 'made a claw':
+      return up(`${e.name} of ${by} sat for three nights over ${e.what} and a strip of leather${e.how ? `, and thought of ${e.how}` : ''}. Now there is a claw.`); // prettier-ignore
+    case 'took up the claw':
+      return up(`${e.name} of ${by} has put on the claw that was ${e.other}’s.`);
     case 'drove off':
       return up(`${to} moved away in the night. They could hear ${by}.`);
     case 'split':

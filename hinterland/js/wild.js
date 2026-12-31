@@ -6,7 +6,7 @@
 // and can use no tool, weapon or door of anybody's until they stand up again.
 import { Minds } from './minds.js';
 import { GEAR, SKINS, WEAR, WILD, guise, Crowd } from 'base/crowd.js';
-import { JAWS } from 'base/arms.js';
+import { JAWS, CLAWS, CLAW } from 'base/arms.js';
 import { hunt, follow } from 'base/pack.js';
 import { gathers, site, BEASTS } from 'base/bands.js';
 import { heavens } from 'base/moon.js';
@@ -19,6 +19,8 @@ import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
 import { about, hash, lerp } from 'base/random.js';
 import { DAY } from './peoples.js';
+import { Prowling } from './prowling.js';
+import { Reckoning } from './reckoning.js';
 import { sample, water, treads } from './map.js';
 import { rite, voices, ROUND, CALL, BPM, R } from './gathering.js';
 
@@ -76,6 +78,8 @@ export class Wild {
         talk: (o, n) => this.#say(o, n),
       });
     void world;
+    this.reckoning = new Reckoning(g, this); // what they do to somebody, in front of all of them
+    this.prowling = new Prowling(g, this); // the one who goes out alone at night
   }
   get bands() {
     const b = this.g.roads.trade?.bands;
@@ -84,6 +88,8 @@ export class Wild {
       // nobody packs up while somebody is looking
       b.held = o => this.g.roads.watching && flat(o, this.g.st) < SEEN + 60;
       this.pack = [];
+      const { tales } = this.g.roads.trade;
+      if (tales) tales.seenAs = () => this.prowling.seenAs(this.g.st);
     }
     return b;
   }
@@ -158,6 +164,10 @@ export class Wild {
       c = Math.cos(yaw),
       s = Math.sin(yaw);
     return [b.x + x * c + z * s, b.z - x * s + z * c];
+  }
+  // Where their shelters stand.
+  beds(b) {
+    return dens(b.men.length, siteOf(b)).map(([x, z]) => this.#out(b, x, z));
   }
   // What the ground is like round a camp, for campday.js: looked at once, for as long as they stay.
   #land(b) {
@@ -279,7 +289,7 @@ export class Wild {
   }
   where(b, i, day, moon) {
     if (b.film?.act) return b.film.act(i, b.film.secs);
-    if (b.men[i].out) return null;
+    if (b.men[i].out || (!b.film && this.prowling.abroad(b, i))) return null;
     const n = b.men.length,
       id = num(b.men[i].i),
       drummers = this.drummers(b),
@@ -359,6 +369,16 @@ export class Wild {
     p.health = Math.max(0, m.hp === undefined ? 1 : m.hp / TIERS[m.tier ?? 1].hp);
     return p;
   }
+  // For prowling.js: somebody of a band, and what they look like, wherever they are.
+  person(b, m) {
+    return this.#person(b, m);
+  }
+  looks(b, m) {
+    const p = this.#person(b, m),
+      { able: _, ...d } = this.dress(b.ways, p.id, m.since, this.day, false, m.made),
+      worn = d.worn | (m.pelt ? SKINS[m.pelt] : 0) | (m.scar ? WEAR.scar : 0);
+    return { ...d, worn, ...this.#clothes(b, p.id, false, worn) };
+  }
   // new: somebody who only just came still looks like where they came from.
   dress(ways, id, since = -99, day = 0, first = false, made = undefined) {
     const has = (k, q) => hash(id, q, 1548) < (ways[k] ?? 0),
@@ -411,14 +431,15 @@ export class Wild {
         roads.fires.push({ x: b.x, y: roads.up(b.x, b.z) + (gather ? 0.5 * big : 0), z: b.z, wide: gather ? 1.4 + 1.3 * big : 1.2, hot: gather ? 1.2 : 0.8 }); // prettier-ignore
       b.men.forEach((m, i) => {
         if (this.pack.some(o => o.m === m)) return;
-        const o = this.where(b, i, day, moon);
+        const as = this.where(b, i, day, moon),
+          o = this.reckoning.where(b, i, day, as) ?? as;
         if (!o || Math.hypot(o.x - eye.x, o.z - eye.z) > 260) return;
         if (o.tree) this.#between(o);
         if (o.watch) this.#watches(b, o);
         const p = this.#person(b, m),
           { able, ...d } = this.dress(b.ways, p.id, m.since, day, i === this.first(b), m.made),
           worn = d.worn | (m.pelt ? SKINS[m.pelt] : 0) | (m.scar ? WEAR.scar : 0);
-        add(this.world, p, this.#beats({ gear: GEAR.none, ...d, worn, ...this.#clothes(b, p.id, i === this.first(b), worn), ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
+        add(this.world, p, this.#beats({ gear: GEAR.none, claw: b.claw?.i === m.i, ...d, worn, ...this.#clothes(b, p.id, i === this.first(b), worn), ...b.film?.look?.(i), ...o, fours: !!o.fours && (!!b.film || able) && b.ways.fours > 0.3, doing: 'wild' })); // prettier-ignore
       });
       if (b.home || b.film) continue;
       if (!b.holds)
@@ -429,8 +450,11 @@ export class Wild {
           p.kept = m;
           add(this.world, p, { gear: GEAR.none, ...attired(clad('stakes', p.id), { ...b.folk, kept: true }, p.id), ...o, doing: 'wild' }); // prettier-ignore
         });
+      const other = this.bands?.of(b.id) && this.reckoning.other(b, day);
+      if (other) add(this.world, this.#person(b, other.m), { gear: GEAR.none, ...clad('stakes', num(other.m.i)), ...other.o, doing: 'wild' }); // prettier-ignore
+      // the young are sent into the wood before anything of that kind
       (b.young ?? []).forEach((m, i) => {
-        const o = m.out ? null : this.child(b, i, day);
+        const o = m.out || this.reckoning.hides(b, day) ? null : this.child(b, i, day);
         if (!o) return;
         const p = this.#person(b, m);
         p.born = -(m.age + (day - m.since) / YEAR);
@@ -442,6 +466,7 @@ export class Wild {
         add(this.world, p, { gear: GEAR.none, ...d, ...o, fours: !!o.fours, doing: 'wild' });
       });
     }
+    this.prowling.show(add);
     for (const o of this.pack) {
       const p = this.#person(o.b, o.m),
         { able: _, ...d } = this.dress(o.b.ways, p.id);
@@ -675,6 +700,8 @@ export class Wild {
     this.#sound(dt, day);
     this.#self(dt);
     this.#hunt(dt, playing);
+    this.prowling.update(dt, playing);
+    this.reckoning.update(dt, day, playing);
     this.#quarry(dt, day);
     if (this.alarm) this.#alarmed();
     if (!playing || st.out || g.flight.on || g.inside()) return;
@@ -760,12 +787,21 @@ export class Wild {
     this.g.hint(words, 5);
     for (const o of here.slice(0, 5)) people.rouse(o, o.world.age(o.p) < 60 ? 'fight' : 'flee');
   }
+  // For reckoning.js: all of them against whoever plays; and what is known of whoever plays, for what they did there.
+  rise(b, words) {
+    this.#rise(b, this.g.roads.people.list.filter(o => o.world === this.world && o.p.folk === b.id && !o.dead && !o.p.kept), words); // prettier-ignore
+  }
+  wicked(n) {
+    bearing.of?.wicked(n);
+  }
   #struck(p, hurt) {
     const b = this.of(p.folk),
-      { m } = p;
+      { m } = p,
+      here = this.g.roads.people.list.find(o => o.p === p && o.world === this.world),
+      claw = b?.claw?.i === m.i ? b.claw : null;
     if (!b) return false;
     const dead = this.bands.of(b.id)
-      ? this.bands.hit(b, m, hurt)
+      ? this.bands.hit(b, m, hurt, here)
       : ((m.hp = (m.hp ?? 0.95) - hurt), m.hp <= 0.05);
     this.minds.struck(p, hurt, dead, 'the camp');
     p.health = Math.max(0, m.hp / TIERS[m.tier ?? 1].hp);
@@ -773,6 +809,7 @@ export class Wild {
     if (this.g.st.savage?.id === b.id)
       this.leave('You have struck one of your own. They want nothing more to do with you.');
     if (dead) p.dead = this.g.date();
+    if (dead && claw) this.prowling.killed(b, m, here ?? b, claw);
     return dead;
   }
   // Knocked down by them. They are hungry; coin is nothing to them.
@@ -799,12 +836,14 @@ export class Wild {
       for (const o of g.woods.beasts.dead ?? [])
         if (o.meat && flat(o, st) < 2.6) l.push({ d: 0.1, label: 'Eat', act: () => this.#eat(o) });
     this.#carrying(st, l);
+    this.prowling.hands(st, l);
     if (!b || !b.men.length || g.crowd.hunted || (b.own ?? 0) < -0.45) return l;
     const d = flat(b, st),
       by = g.roads.people.list.some(o => o.world === this.world && !o.dead && Math.hypot(o.x - st.x, o.z - st.z) < 3.2), // prettier-ignore
       real = !!this.bands.of(b.id);
     if (real) {
       l.push(...(this.troubles?.hands(b, st) ?? []));
+      this.reckoning.hands(b, st, l);
       this.#work(b, st, day, l);
     }
     // one of those who are kept there: whoever does it by day is seen
@@ -1144,7 +1183,7 @@ export class Wild {
     const { st, stage, one, body, fight, roads } = this.g,
       { savage } = st;
     this.calling = Math.max(0, (this.calling ?? 0) - dt);
-    fight.wild = savage ? JAWS : null;
+    fight.wild = savage ? (st.arms.includes(CLAW) ? CLAWS : JAWS) : null;
     if (!savage) {
       if (this.skin) this.skin.show([], dt);
       return;
@@ -1175,6 +1214,7 @@ export class Wild {
           hood: ways.ink ? WILD[ways.ink] : WILD.none,
           wear: SKINS[ways.sign] ?? 0,
           gear: GEAR.none,
+          claw: st.arms.includes(CLAW),
           stoop: 0,
           work: 0,
           sit: 0,

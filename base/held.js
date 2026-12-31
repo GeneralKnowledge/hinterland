@@ -88,6 +88,18 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.0165 }],
     end: [0, 0.58, 0],
   },
+  // three blades on a strap across the back of the hand (prowls.js). The fist is at 0, the knuckles towards -z
+  claw: {
+    build(b) {
+      b.block(0, 0, -0.052, 0.034, 0.062, 0.006, { ...w, seed: 0.1 });
+      for (const y of [-0.034, 0, 0.034]) {
+        const l = [[0, y, -0.03], [0, y * 1.15, -0.1], [0, y * 1.35 + 0.004, -0.165], [0, y * 1.5 + 0.018, -0.215]]; // prettier-ignore
+        for (let i = 1; i < 4; i++) stick(b, l[i - 1], l[i], 0.0085 - 0.0018 * i, { ...I, thin: 0.75 });
+      }
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0, -0.2],
+  },
   hoe: {
     build(b) {
       shaft(b, -0.62, 0.68, 0.0155);

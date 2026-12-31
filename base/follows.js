@@ -45,6 +45,17 @@ const TABLE = {
       place: n.name,
     });
   },
+  // something comes at night, and nobody knows what: every door is barred, and those with the thinnest sleep hear it on the roof (prowls.js)
+  clawed: (T, e, n, N, S) => prowled(T, e, n, S, 7, 0.5, 0.7),
+  mauled: (T, e, n, N, S) => prowled(T, e, n, S, 5, 0.35, 0.6),
+  glimpsed: (T, e, n, N, S) => prowled(T, e, n, S, 2, 0.2, 0.35),
+  'hit it': (T, e, n, N, S) => prowled(T, e, n, S, 2, 0.2, 0.3),
+  // and then it has a face, and somebody knew it
+  'it was a man'(T, e, n, N, S) {
+    delete N.hush;
+    if (S) S.fear = clamp((S.fear ?? 0) - 0.05);
+    T.lives.happened({ who: T.some(n.id, 5), thing: 'what comes at night', did: 'watched', relief: 0.8, wonder: 0.5, place: n.name }); // prettier-ignore
+  },
   // a farm with stakes round it and those people inside: nobody goes that way, and every door near it is barred at dusk
   'took the place'(T, e, n, N, S) {
     hush(T, n, 10, 0.5, 'dread');
@@ -292,6 +303,11 @@ const LETTERS = {
     if (N.side !== e.by && !T.yours(N.side) && T.atWar(N.side, e.by)) T.sue(e.by, e);
   },
 };
+function prowled(T, e, n, S, days, k, danger) {
+  hush(T, n, days, k, 'dread');
+  if (S) S.fear = clamp((S.fear ?? 0) + 0.08 * k);
+  T.lives.happened({ who: T.some(n.id, 2 + round(4 * k)), thing: 'what comes at night', did: 'lay still', danger, wonder: 0.3, place: n.name, when: 'at night' }); // prettier-ignore
+}
 function hush(T, n, days, k, why) {
   const N = T.s.nodes[n.id],
     old = N.hush;

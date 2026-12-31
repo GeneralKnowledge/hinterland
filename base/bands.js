@@ -25,6 +25,7 @@ import { hash } from './random.js';
 import { caught, loads, number } from './campday.js';
 import { because } from './ledger.js';
 import { Folkways, LEAVES } from './folkways.js';
+import { Prowls } from './prowls.js';
 
 const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 'Linnet', 'Bram'],
   MOST = 5, // bands on the whole map
@@ -87,6 +88,7 @@ export class Bands {
     this.held = () => false; // (band) => true while somebody is looking at them: they stay where they are
     this.onChange = () => {}; // (band, what)
     this.folkways = new Folkways(this);
+    this.prowls = new Prowls(this); // and whoever of them goes out alone at night
   }
   get s() {
     return (this.trade.s.bands ??= this.#begin());
@@ -354,6 +356,7 @@ export class Bands {
     else if (!b.ways.ate) this.#plenty(b, day, season);
     if (b.food <= 0) this.#hungry(b, season);
     else delete b.lean;
+    if (this.list.includes(b)) this.prowls.day(b, day);
     if (!this.list.includes(b) || this.held(b)) return;
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
     // whoever has a field stays by it
@@ -900,12 +903,16 @@ export class Bands {
 
   // ---------------------------------------------------------------- whoever is playing
   // One of them was struck. True if it killed them.
-  hit(b, m, hurt) {
+  // near: where, if it was not at their fire
+  hit(b, m, hurt, near) {
     m.hp -= hurt;
     b.own = -1;
     b.in = false;
     b.ways.guests = clamp(b.ways.guests - 0.12, -1, 1);
     if (m.hp > 0.05) return false;
+    // the one who goes out at night, and near enough to where they know of it: then it is known what that was (prowls.js)
+    const at = b.claw?.i === m.i && this.trade.set.nodes.reduce((a, n) => (D(n, near ?? b) < D(a, near ?? b) ? n : a));
+    if (at && D(at, near ?? b) < 500) return !!(this.prowls.caught(b, at, 'you') || true);
     b.men = b.men.filter(o => o !== m);
     b.ways.because.guests = this.#note(b, 'wild one killed', { by: 'you', to: b.id, name: m.n, w: 2 })?.id;
     if (!b.men.length) this.#end(b, 'you');

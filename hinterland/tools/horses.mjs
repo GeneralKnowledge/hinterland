@@ -484,7 +484,20 @@ if (only.includes('war')) {
     Object.assign(h, { trust: 0.9, broke: 0.9, saddle: 1, war: 0.9, name: 'Bramble' });
     st.kit && (st.sword = 1);
     K.sim.catches(h);
-    Object.assign(h, { x: m.x + 9, z: m.z });
+    m =
+      crowd
+        .marks(st, 45)
+        .filter(m => m.of.tackled && !m.low)
+        .find(m =>
+          [0, 1, 2, 3, 4, 5].some(
+            a => roads.around(m.x + 4 * Math.cos(a), m.z + 4 * Math.sin(a), 3).length === 0,
+          ),
+        ) ?? m;
+    let a = 0; // from where nothing stands between
+    const stuck = (x, z) => game.solid(x, z, 1.4) || roads.around(x, z, 1.4).length > 0,
+      free = a => [2, 3.5, 5, 7].every(d => !stuck(m.x + d * Math.cos(a), m.z + d * Math.sin(a)));
+    while (a < 6.2 && !free(a)) a += 0.3;
+    Object.assign(h, { x: m.x + 7 * Math.cos(a), z: m.z + 7 * Math.sin(a) });
     st.x = h.x;
     st.z = h.z;
     goes(0.4);
@@ -495,10 +508,10 @@ if (only.includes('war')) {
       l = {};
     // beside them, and down
     const q0 = who().p.health ?? 1;
-    goes(12, () => {
+    goes(40, () => {
       const q = now();
       if (!q) return 1;
-      towards(q.x, q.z + 1.4, 0.45);
+      towards(q.x, q.z, Math.hypot(q.x - st.x, q.z - st.z) > 4 ? 0.9 : 0.5);
       if (Math.hypot(q.x - st.x, q.z - st.z) < 1.9) return 1;
     });
     stands();
@@ -527,7 +540,12 @@ if (only.includes('war')) {
         goes(1.1);
         const q = now();
         if (!q) break;
-        goes(3, () => (Math.hypot(q.x - st.x, q.z - st.z) < 1.9 ? 1 : void towards(q.x, q.z, 0.4)));
+        goes(9, () => {
+          const o = now() ?? q,
+            d = Math.hypot(o.x - st.x, o.z - st.z);
+          if (d < 1.9) return 1;
+          towards(o.x, o.z, d > 4 ? 0.9 : 0.5);
+        });
         stands();
         st.hp = 1;
         fight.strike();

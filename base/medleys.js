@@ -106,6 +106,7 @@ export const MEDLEYS = {
   // on one side, bent round it
   curled: {
     at: 0.35,
+    sided: true,
     pace: [0.8, 2.8],
     trunk: [
       { hips: 0.16, up: [-0.1, 0, 1], front: [1, 0.05, 0.1], bend: [44, 0, 0] },
@@ -131,7 +132,7 @@ export const MEDLEYS = {
   // sitting on the ground over a leg that no longer carries
   sits: {
     at: -0.2,
-    pace: [0.8, 2.8],
+    pace: [0.95, 2.9],
     trunk: [
       { hips: 0.13, up: [0, 0.94, -0.34], front: [0, 0.34, 0.94], bend: [16, 0, 0], prop: 'L', on: [-0.3, 0, -0.42], any: 1.4 },
       { hips: 0.13, up: [0.04, 0.86, -0.5], front: [0, 0.5, 0.86], bend: [8, 0, 0], prop: 'both', on: [-0.32, 0, -0.52], weak: 0.6 },
@@ -151,6 +152,63 @@ export const MEDLEYS = {
       { v: [0.16, 0, 0.44] }, { v: [0.24, 0, 0.56] }, { v: [0.12, 0, 0.72] }, { v: [0.3, 0.02, 0.8], weak: 2 }, { v: [0.1, 0, 0.36], any: 0.7 },
       { v: [-0.1, 0.05, 0.4], any: 0.5 },
     ],
+    crawl: 'seat',
+  },
+  // on hands and knees: they got that far
+  fours: {
+    at: 0.3,
+    pace: [1.2, 3.6],
+    trunk: [
+      { hips: 0.5, up: [0, 0.1, 1], front: [0, -1, 0.1], bend: [8, 0, 0], prop: 'both', on: [-0.2, 0, 0.5], any: 1.6 },
+      { hips: 0.47, up: [0.06, -0.06, 1], front: [0.1, -1, -0.06], bend: [20, 0, 8], prop: 'both', on: [-0.22, 0, 0.48], any: 1.2, weak: 2 },
+      { hips: 0.42, up: [0, -0.2, 1], front: [0, -1, -0.2], bend: [6, 0, 0], prop: 'both', on: [-0.24, 0, 0.56], any: 0.8, weak: 3 },
+      { hips: 0.5, up: [-0.08, 0.2, 0.98], front: [-0.1, -0.98, 0.2], bend: [2, 8, -8], prop: 'L', on: [-0.18, 0, 0.5], belly: 3, chest: 2 },
+      { hips: 0.44, up: [0.1, 0.3, 0.95], front: [0, -0.95, 0.3], bend: [14, 0, 10], prop: 'both', on: [-0.2, 0, 0.44], any: 0.8, weak: 0.3 },
+      { hips: 0.36, up: [0.05, 0.16, 0.98], front: [0, -0.98, 0.16], bend: [22, -6, 0], prop: 'both', on: [-0.24, 0, 0.5], any: 0.7, weak: 1.6 },
+    ],
+    head: [
+      { v: [30, 0, 0], any: 1.6, weak: 3 }, { v: [-26, 0, 0], weak: 0.2 }, { v: [8, 0, 24] }, { v: [16, 10, -20] }, { v: [40, 0, 8], head: 2, belly: 1.6, any: 0.7 },
+    ],
+    hand: [{ v: 'wound', any: 4 }, { v: [0.2, 0, 0.52], any: 2 }, { v: [0.24, 0, 0.4] }, { v: 'face', any: 0.5, head: 2 }],
+    foot: [{ v: [0.12, 0.03, -0.44], any: 2 }, { v: [0.18, 0.03, -0.38] }, { v: [0.08, 0.03, -0.5] }, { v: [0.26, 0.03, -0.34], any: 0.6 }],
+    crawl: 'fours',
+  },
+  // on their knees with the forehead on the ground, all round what hurts
+  folded: {
+    at: 0.25,
+    kneels: true,
+    pace: [1, 3.6],
+    trunk: [
+      { hips: 0.32, up: [0, -0.24, 1], front: [0, -1, -0.24], bend: [30, 0, 0], any: 1.6 },
+      { hips: 0.28, up: [0.05, -0.12, 1], front: [0, -1, -0.12], bend: [36, 0, 6], any: 1.2, weak: 2 },
+      { hips: 0.42, up: [-0.04, -0.42, 0.9], front: [0, -0.9, -0.42], bend: [24, 0, -6], any: 0.7, belly: 1.4, weak: 0.3 },
+      { hips: 0.3, up: [0.1, 0.12, 1], front: [0.12, -1, 0.12], bend: [34, 6, 10], any: 0.8 },
+      { hips: 0.27, up: [-0.14, -0.05, 1], front: [-0.24, -1, 0], bend: [32, -8, -8], any: 0.7, weak: 1.5 },
+    ],
+    head: [{ v: [24, 0, 0], any: 1.6 }, { v: [10, 0, 34], weak: 2 }, { v: [10, 0, -30], weak: 2 }, { v: [-14, 0, 0], any: 0.5 }, { v: [34, 10, 0] }],
+    hand: [
+      { v: 'wound', any: 6 }, { v: 'hair', any: 0.7, head: 3 }, { v: [0.24, 0, 0.72], any: 0.9 }, { v: [0.34, 0, 0.36], any: 0.8, weak: 1.6 }, { v: [0.12, 0, 0.84], any: 0.5 },
+      { v: 'belly', any: 1 },
+    ],
+    foot: [{ v: [0.12, 0.03, -0.32], any: 2 }, { v: [0.18, 0.03, -0.26] }, { v: [0.08, 0.03, -0.4] }],
+  },
+  // on one hip and the elbow below it, the legs trailing
+  elbow: {
+    at: 0.45,
+    sided: true,
+    pace: [0.9, 3],
+    trunk: [
+      { hips: 0.15, up: [-0.04, 0.34, 0.94], front: [0.75, -0.6, 0.2], bend: [10, 0, -6], prop: 'R', on: [0.1, 0, 0.62], any: 1.8, weak: 0.6 },
+      { hips: 0.15, up: [0.02, 0.44, 0.9], front: [0.6, -0.72, 0.34], bend: [4, 10, 0], prop: 'R', on: [0.06, 0, 0.6], any: 1.2, weak: 0.2 },
+      { hips: 0.14, up: [-0.08, 0.1, 1], front: [0.8, -0.6, 0.06], bend: [22, 0, 6], any: 0.8, weak: 3 },
+      { hips: 0.16, up: [0.06, 0.3, 0.95], front: [0.9, -0.3, 0.1], bend: [18, -6, -4], prop: 'R', on: [0.12, 0, 0.6] },
+    ],
+    head: [{ v: [-20, 0, 0], weak: 0.3 }, { v: [22, 0, 10], weak: 3 }, { v: [-6, 0, 28] }, { v: [0, 12, -26] }, { v: [32, 0, 0], any: 0.7 }],
+    hand: [{ v: 'wound', any: 6 }, { v: [0.3, 0, 0.6], any: 1 }, { v: [0.2, 0.05, 0.84], any: 0.8 }, { v: 'thigh', any: 0.8 }],
+    foot: [
+      { v: [0.1, 0.08, -0.74], any: 1.4, weak: 2 }, { v: [0.24, 0.08, -0.5] }, { v: [0.02, 0.08, -0.62] }, { v: [0.32, 0.08, -0.36], any: 0.7, weak: 0.4 },
+    ],
+    crawl: 'elbow',
   },
   // ---- on their feet
   cheers: {

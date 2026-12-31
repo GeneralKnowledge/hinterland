@@ -169,8 +169,9 @@ export function menu(g) {
       'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. In a city Z makes you creep. V changes the view, M is the map, J your journal, and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
       look.since = 0;
-      st.yaw -= dx;
-      st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy));
+      const k = g.fight?.fine ?? 1; // a drawn bow is held still
+      st.yaw -= dx * k;
+      st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy * k));
     },
     onPlay: () => {
       sound.vol = shell.prefs.vol;

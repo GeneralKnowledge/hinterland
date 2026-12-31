@@ -225,6 +225,16 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   of flowers round their fire (`flowers` in `base/camps.js`) and dress in every dye at once (`clad('flowers')`). About a quarter of lands have such a band within three
   years. Whoever has eaten the dead never gives. A band is still one thing made of where it lives, what happened to it and what it holds to: reed people can give, and
   givers can have a terrible winter. Not there yet: the gift drawn in the village, what they say at their fire, what they ask of a stranger.
+- **Armies came out of thin air** (Reuben's plan, 30 and 31 December 2026: "Let's start building what we've put in this plan."). They were there the morning a ruler wanted one, knew at once
+  of the peace, and went on the minute they had won. Now (`base/musters.js`) the garrison needs a day or two to pack. If it will not do, sergeants fetch one in six from the towns, who are armed nine a day in
+  a clearing; that takes about a week, their towns miss them and remember who did not come back. At the end of its road an army stands and sends a rider home, and goes on when one
+  has come back. It can wait in vain and go home, or storm a town days after the peace. It does not leave before its water carriers are back, but it does not wait for ever either.
+  In 24 years of four worlds about one army in ten went home unasked. Nothing of it is scripted: a clearing full of half-armed people can be found by anybody, and those who
+  dislike them enough fall upon them without a war (`fell upon`). It usually leads to one within weeks.
+- **Those who have eaten their dead do not count the others.** Now and then they go out by day to raid (`went raiding`), and run at whatever comes in their way, a cart or a hundred soldiers
+  (`charged`). They never break off. It is rare: most worlds never see it.
+- **The hurt lie there as people** (Reuben, 31 December 2026, 10:02: not carbon copies; where and how they are hurt, how they lie, face down, face up, crawling away). `base/plight.js`
+  chooses what comes next from what is so, for battles and for a fight in a street. An enemy who stands over them is answered by playing dead, begging or crawling off.
 - **Nobody ever came for a taken farm** (30 December 2026, Reuben 04:17: "unless they're having a blood festival ... trick people to come in to rescue them and then
   shut the gates behind them"; he likes the thought of an army sent home without arms, not the sight of it being done). From the third day a band that holds a farm may
   feast (`blood feast`; the ring then stays up). Whoever rules the farm sends 10 to 21 men from its seat (`went to free`, a patrol with `rescue`). When they arrive
@@ -287,7 +297,12 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   a step of a battle with 50 archers took 9.2 ms before and after (`hinterland/tools/shafts.mjs`), with 280 of them in view.
 - A throwing spear in a shield cannot be got out in a hurry. Three in four let go of such a shield within two and a half seconds, with two in it everybody; nobody picks it up until the spear is out.
   Throwing spears are worth a lot, and not everything: of fifty against fifty who all have shields, a side won 9 of 10 when all of them threw, and 6 of 10 when half of them did and only half had shields.
-- An arrow in an animal is not a dice roll. It goes a little astray, more from further off, and what lies on its way decides: heart and lungs seconds, liver a minute or two, belly some minutes, haunch, leg and skin heal.
+- **Bows are aimed by hand** (Reuben, 30 December 2026: no dice; near, it goes where one aims, further off the wind matters, then even the turning of the earth; a novice may make a very long shot once in
+  a million, and no exact spot to aim at may make it certain). Until 31 December an arrow followed its mark and a miss was settled when it was let go of. Now it flies as it leaves the string
+  (`base/flight.js`). Up to 30 m one's hand allows for its weight by itself, further off one holds over the mark and into the wind. The ring wanders with the hand; it is steadier the more arrows
+  somebody has shot (`st.shots`). Gusts change while it flies, and no two arrows are the same, so the same aim does not give the same shot. To help thumbs, looking round is slower with a
+  drawn bow; the arrow itself is never helped. Archers aim the same way and reckon with the wind as well as they can.
+- An arrow in an animal is not a dice roll. What lies on its way decides: heart and lungs seconds, liver a minute or two, belly some minutes, haunch, leg and skin heal.
 - **Houses did not know who had lived in them.** Now each door has an entry in one kind of book (`base/dwelt.js`), on city streets, in the two villages and on farms: who, for how
   long, why they left, and who was killed, starved or lay ill there. Nobody hurries into a house where that happened, and whoever does pays less for it. Those who live there tell
   of those before them, the children's heights stay beside the door, one tool of the old trade hangs on the wall. **A farmhouse went away with its family**; it now stands for two

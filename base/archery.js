@@ -260,7 +260,7 @@ export function shoots(people, f, o, foe, D, s, dt) {
     // the first one of each archer goes wide more often: they have to find the distance
     const off = (D * (0.01 + 0.022 * (1 - s)) + 0.08) * (B.shot ? 1 : 1.7),
       g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15 * off;
-    people.onLoose?.(o, from, { x: X + g(), y: fy + 1.1 + g() * 0.6, z: Z + g() }, { speed: FLIES, hurt: 0.15 + 0.07 * Math.random() }); // prettier-ignore
+    people.onLoose?.(o, from, { x: X + g(), y: fy + 1.1 + g() * 0.6, z: Z + g() }, { speed: FLIES, hurt: 0.15 + 0.07 * Math.random(), skill: s }); // prettier-ignore
     B.shot = (B.shot ?? 0) + 1;
     B.draw = 0;
     B.held = 0;

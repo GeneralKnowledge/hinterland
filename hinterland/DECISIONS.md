@@ -504,6 +504,13 @@ groups can share. 300 worlds over three years were counted before and after.
   the ring and the posts to whoever settles things with their fists, the pot of embers and the baskets of fire to whoever something happened to with fire, the bed of embers to whoever ran or climbed
   for their lives. A band gets each for its own reason, so there are Fire Folk who sit still and bone carriers who box.
 - **Most have no badge like that.** A thing on a string and a board before the face come to a third of those who might have them, or half the wood would wear one.
+- **One person is enough.** Reuben, the same day: "not all of these strange groups really need multiple members. These could be hermits or loners as well", and "individually, they could pass it down
+  to their children and their spouse. So over time, a group could become big, but it's not guaranteed". A band may now begin with one person or shrink to one, and goes on. Few-person fires have
+  places of their own, so that they neither fill up the wood nor are kept out of it by bands. An earlier rule of ours that sent small bands home is gone.
+- **It is handed on, or not.** Somebody may come to live with them, bring children or have some; every one of these steps is chance and may not happen. Two have to agree on what one had settled. Whoever
+  grows up there stays, goes to where people sleep in beds, or leaves and lives alone the other way round. When the first one dies the others hold to it all the more, or let it go. Some of the peoples who have
+  been out there for a hundred years go back to one person.
+- **Eighteen, not fourteen, before somebody counts as one of them**, because whoever is one of them can be punished, hunted and fought.
 
 ## Next
 

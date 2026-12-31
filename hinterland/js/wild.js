@@ -14,7 +14,7 @@ import { dens, siteOf, DRUMS, AT } from 'base/camp.js';
 import { style, clad, dressed, attired, parts } from 'base/camps.js';
 import { WENT } from 'base/folkways.js';
 import { sites as steads } from './steading.js';
-import { RING, plan, at as during, yardAt, living } from 'base/campday.js';
+import { HABIT, RING, plan, at as during, yardAt, living } from 'base/campday.js';
 import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
 import { about, hash, lerp } from 'base/random.js';
@@ -34,6 +34,19 @@ const TAG = 923,
   num = i => (typeof i === 'number' ? i : 5e4 + (parseInt(String(i).replace(/\D/g, ''), 10) || 0)),
   part = d => d - Math.floor(d),
   flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// What one may do with somebody who does the same thing every day (base/daymarks.js): what it is called, how it looks, and what it is like with one of them, or with several
+const HABITS = {
+  counts: ['Cut a notch', 'hammering', 'The knife is held out to you, handle first. You cut one. It is looked at for a long time, and then counted with the others.', 'They let you cut today’s. Then all of it is counted again from the beginning, aloud, by everybody.'],
+  talks: ['Say something to it', 'cheer-two-arms', 'You say good day to it. Both of you wait. After a while you are told what it said, and it was not rude.', 'You say something to it. They all listen for the answer, and one of them laughs at it.'],
+  walks: ['Walk the ring', 'cheer-two-arms', 'You go once round, one behind the other. Your feet find the place where the ground is worn.', 'You go round with them, one behind another. Nobody can say what happens if one does not.'],
+  silent: ['Sit down and say nothing', 'pick-up', 'You say nothing for as long as you can. It is longer than you thought. You get a nod for it.', 'Nobody has said a word. When you get up, you know rather more about them than before.'],
+  piles: ['Put a stone on it', 'pick-up', 'You look for a flat one. It is taken off again, turned round, and put back. Now it is right.', 'You put yours on top. Whoever began the first of these is dead, they say, and it is not finished.'],
+  digs: ['Dig for a while', 'hammering', 'You ask what is down there. The digging stops for a moment, as if nobody had thought of that, and goes on.', 'You take your turn in the hole. They are looking for something, or getting away from something. They do not agree which.'],
+  sweeps: ['Pick up the leaves', 'pick-up', 'You pick up nine leaves. The tenth comes down while you are holding them.', 'You pick up leaves with them until the ground is bare. The wind is not spoken of.'],
+  sings: ['Sing along', 'cheer-two-arms', 'It has four lines. After the ninth time you know them, and after the twentieth you will not be rid of them again.', 'They sing it together, and leave a place in it where one voice is missing.'],
+  waits: ['Wait with them', 'pick-up', 'You look down the path together. Nobody comes. That was only today, you are told.', 'They look down the path, all of them. Most of them never knew who it is.'],
+}; // prettier-ignore
 
 export class Wild {
   constructor(g) {
@@ -204,6 +217,7 @@ export class Wild {
       gathers: gathers(b.ways, this.bands ? this.bands.sky(D) : D),
       land: this.#land(b),
       drills: !!b.folk && !b.film && !!this.bands?.of(b.id) && !!this.bands.folkways.seen(b).fights,
+      habit: b.folk && !b.film && this.bands?.of(b.id) ? this.bands.folkways.seen(b).days : null,
     });
     if (this.days.size > 12) this.days.clear();
     this.days.set(b.id, { day: D, x: b.x, P });
@@ -221,6 +235,13 @@ export class Wild {
     }
     if (p > DUSK - 0.02 && p < 0.82)
       return [Math.sin(a) * 3.1 * r, Math.cos(a) * 3.1 * r, { act: 'sit-ground-idle', sit: 1, yaw: a }];
+    // whoever sits up all night does it with their back to the fire (folkways.js ASKS.days)
+    if (i < 5 && !b.film && b.folk?.says.days?.is === 'sits' && b.folk.says.days.sure > 0.3)
+      return [
+        Math.sin(a) * 3.1 * r,
+        Math.cos(a) * 3.1 * r,
+        { act: 'sit-ground-idle', sit: 1, yaw: a + Math.PI },
+      ];
     const l = dens(n, siteOf(b)),
       [x, z, y] = l[i % l.length],
       s = i < l.length ? -0.5 : 0.5;
@@ -787,8 +808,10 @@ export class Wild {
     if (T && l.length < 3) l.unshift(`with ${T}`); // before those they keep: these do not wear it
     const Y = { play: 'boards put up in a clearing for them to stand on, with painted faces along the back', bury: 'two biers waiting and four spades in the earth', heal: 'a row of beds under one cloth, for whoever nobody else will have', judge: 'one high seat and two low ones before it', guard: 'a platform on legs that looks towards the village', build: 'half a roof standing in the grass, on no house', foretell: 'a string on sticks round a bowl of black water' }[S.known]; // prettier-ignore
     if (Y && l.length < 3) l.push(`beside them ${Y}`);
-    const what = `People living ${b.wet ? 'at the edge of the water' : 'in the wood'}${l.length ? ', ' + l.join(' and ').replaceAll(' and and ', ', and ') : ''}.`;
-    return name && !name.startsWith('the runaways') ? `${what} These must be ${name}.` : what;
+    const what = `${b.men?.length === 1 ? 'Somebody living alone' : 'People living'} ${b.wet ? 'at the edge of the water' : 'in the wood'}${l.length ? ', ' + l.join(' and ').replaceAll(' and and ', ', and ') : ''}.`;
+    return name && !/^the (runaways|hermit) from/.test(name)
+      ? `${what} ${b.men?.length === 1 ? 'This' : 'These'} must be ${name}.`
+      : what;
   }
   #rise(b, here, words) {
     const { people } = this.g.roads;
@@ -1004,6 +1027,9 @@ export class Wild {
           this.#once(b, 'drill', 0.08, b.folk.admire.force > 0.5 ? 'Nobody is sorry for you, and nobody laughs. “Again,” they say. After the ninth time you stay on your feet.' : 'They show you where to put your feet. It is mostly feet.'); // prettier-ignore
         },
       });
+    const H = P.habit && u > P.habit[0] && u < P.habit[1] && HABITS[P.habit[2]];
+    if (H && near(...(P.habit[2] === 'walks' ? [Math.sin(2.45) * 9.6, Math.cos(2.45) * 9.6] : HABIT), 4) && !done('habit'))
+      l.push({ d: 0.4, label: H[0], act: () => (g.one.play(H[1], { arms: true }), this.#once(b, 'habit', 0.1, H[b.men.length > 1 ? 3 : 2])) }); // prettier-ignore
     if (near(P.post[0], P.post[1], 4) && !done('watch'))
       l.push({
         d: 0.5,
@@ -1319,13 +1345,23 @@ export class Wild {
       while (k < 9 && !gathers(ways, Math.floor(sky) + k)) k++;
       l.push(`We come together ${{ full: 'when the moon is full', new: 'when there is no moon', every: 'every night' }[ways.night]}. ${ways.night === 'every' ? '' : k === 0 ? 'That is tonight.' : k === 1 ? 'That is tomorrow.' : k < 9 ? `That is in ${k} days.` : ''}`.trim()); // prettier-ignore
     }
-    if (!b.name.startsWith('the runaways'))
+    const first = b.first,
+      two = m.why === 'wed' && b.men.find(o => o.i === m.with);
+    if (two) l.push(`I came out here because of ${two.n}. My mother has not spoken of me since, or of anything else.`); // prettier-ignore
+    if (first?.dead) l.push(`${first.n} began with all this. We never asked what for, and now there is nobody to ask.`); // prettier-ignore
+    else if (first && first.i !== m.i && b.men.length > 1) l.push(`Ask ${first.n}, who was here before any of us, and knows why it has to be done like that.`); // prettier-ignore
+    if (b.men.length === 1)
+      l.push('Say something else. Anything. It is a while since I heard how that sounds.');
+    if (!/^the (runaways|hermit) from/.test(b.name))
       l.push(`${b.name[0].toUpperCase()}${b.name.slice(1)}. That is what they call us in the villages. We never called ourselves anything.`); // prettier-ignore
-    else l.push('We are not anything. We are some people round a fire.');
+    else l.push(b.men.length > 1 ? 'We are not anything. We are some people round a fire.' : 'There is no name for it. I went for a walk, and it has lasted.'); // prettier-ignore
     if (b.in) l.push('Sit. You do not have to say anything.');
     else if (b.food !== undefined && b.food < b.men.length) l.push('We have not eaten since yesterday.');
     const all = l.filter(Boolean);
-    return all[(n + (p.id % all.length)) % all.length];
+    const say = all[(n + (p.id % all.length)) % all.length];
+    if (b.men.length > 1) return say;
+    // whoever is alone says I
+    return say.replace(/\b[Ww]e (are|were)\b/g, (_, w) => (w === 'are' ? 'I am' : 'I was')).replace(/\b[Ww]e\b/g, 'I').replace(/\bamong us\b/g, 'to my fire').replace(/\bus\b/g, 'me').replace(/\bour\b/g, 'my').replace(/\bOur\b/g, 'My').replace(/\bourselves\b/g, 'myself'); // prettier-ignore
   }
   // Somebody who is not there because they want to be. They look round before they answer.
   #captive(b, m, id, n) {
@@ -1382,7 +1418,7 @@ export class Wild {
     for (const b of this.bands?.list ?? [])
       if (b.met && b.id !== savage?.id)
         l.push({
-          text: `${b.name[0].toUpperCase()}${b.name.slice(1)} ${b.in ? 'have taken you in' : (b.own ?? 0) < -0.45 ? 'hunt you' : b.own > 0.3 ? 'are glad to see you' : 'watch what you do'}.`, // prettier-ignore
+          text: `${b.name[0].toUpperCase()}${b.name.slice(1)} ${(b.men.length > 1 ? ['have taken you in', 'hunt you', 'are glad to see you', 'watch what you do'] : ['has taken you in', 'would sooner see you dead', 'is glad to see you', 'watches what you do'])[b.in ? 0 : (b.own ?? 0) < -0.45 ? 1 : b.own > 0.3 ? 2 : 3]}.`, // prettier-ignore
           mark: b.own ?? 0,
         });
     return l;

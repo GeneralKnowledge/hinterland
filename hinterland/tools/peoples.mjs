@@ -20,7 +20,7 @@ const card = (t, b, seed) => {
       name = id => t.node[id]?.name ?? t.s.names?.[id] ?? id;
     return {
       seed, id: b.id, name: b.name, from: name(b.from), since: b.since, until: Math.floor(t.day), many: b.men.length, why: b.men.map(m => m.why), kept: F.kept.map(m => m.does), worn: F.kept.length ? F.worn : null,
-      wear: F.wear, has: Object.keys(F.has), finds: F.finds, admire: F.admire, live: F.live, sign: b.ways.sign, wet: !!b.wet, ate: b.ways.ate ?? 0, gives: b.ways.gives ?? 0, cruel: b.ways.cruel ?? 0, old: b.old ?? null, night: b.ways.night, rite: b.ways.rite, own: b.ways.own ?? null, badge: F.badge?.what ?? null, rose: F.rose?.worn ?? null, known: (F.known?.n ?? 0) > 3 ? F.known.as : null, tie: name(F.tie?.at) ?? null, against: F.against ? name(F.against) : null, prophet: F.prophet?.of ?? null,
+      wear: F.wear, has: Object.keys(F.has), finds: F.finds, admire: F.admire, live: F.live, sign: b.ways.sign, wet: !!b.wet, ate: b.ways.ate ?? 0, gives: b.ways.gives ?? 0, cruel: b.ways.cruel ?? 0, old: b.old ?? null, night: b.ways.night, rite: b.ways.rite, own: b.ways.own ?? null, badge: F.badge?.what ?? null, rose: F.rose?.worn ?? null, first: b.first ? { n: b.first.n, dead: b.first.dead !== undefined } : null, known: (F.known?.n ?? 0) > 3 ? F.known.as : null, tie: name(F.tie?.at) ?? null, against: F.against ? name(F.against) : null, prophet: F.prophet?.of ?? null,
       says: Object.fromEntries(QUESTIONS.filter(q => F.says[q]).map(q => [q, { is: F.says[q].is, of: F.says[q].of, sure: F.says[q].sure, words: [says(q, F.says[q], b), except(q, F.says[q], b)].filter(Boolean).join(', '), but: !!F.says[q].but }])), forbids: F.forbids && rule(F.forbids),
     }; // prettier-ignore
   },
@@ -30,7 +30,7 @@ const card = (t, b, seed) => {
     t.bands.list; // they are there from the start
     const kinds = {};
     t.ledger.hears('count', e => (kinds[e.kind] = (kinds[e.kind] ?? 0) + 1));
-    t.bands.onChange = (b, what) => what === 'end' && b.folk && Object.keys(b.folk.says).length > 4 && out.push({ ...card(t, b, seed), ended: true }); // prettier-ignore
+    t.bands.onChange = (b, what) => what === 'end' && b.folk && (b.first || Object.keys(b.folk.says).length > 4) && out.push({ ...card(t, b, seed), ended: true }); // prettier-ignore
     t.advance(days);
     return { bands: [...out, ...t.bands.list.map(b => card(t, b, seed))], kinds };
   };
@@ -109,6 +109,7 @@ function traits(b) {
   if (b.rite && b.own) l.push(`rite:${b.rite}`);
   if (b.badge) l.push(`badge:${b.badge}`);
   if (b.rose) l.push('rose');
+  if (b.first) l.push(b.many === 1 ? 'alone' : b.many < 4 ? 'a few of one' : 'grown from one');
   if (b.known) l.push(`known:${b.known}`);
   if (b.prophet) l.push('prophet');
   if (b.against) l.push('against');

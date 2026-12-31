@@ -559,18 +559,42 @@ export function told(e, name, when) {
     case 'plot shown':
       return up(`${by} was caught trying to set ${to} against its own city.`);
     // ---- those who live in the wild (base/bands.js)
-    case 'gone wild':
+    case 'gone wild': {
+      const over = { hungry: ', because there was nothing to eat', robbed: ', after they were robbed', empty: ', where hardly anybody was left' }[e.what], // prettier-ignore
+        who = WENT[e.what]?.replace(/^whoever (has|was|is|owes|learned|believes|lost)\b/, (_, w) => `, ${e.n > 1 ? 'people who' : 'somebody who'} ${{ has: 'had', was: e.n > 1 ? 'were' : 'was', is: e.n > 1 ? 'were' : 'was', owes: 'owed', believes: 'believed' }[w] ?? w}`).replace(/^whoever’s home has/, `, ${e.n > 1 ? 'people' : 'somebody'} whose home had`); // prettier-ignore
       return up(
         e.n > 1
-          ? `${e.name} and ${e.n - 1} others walked out of ${by} into the forest${{ hungry: ', because there was nothing to eat', robbed: ', after they were robbed', empty: ', where hardly anybody was left' }[e.what] ?? (WENT[e.what] ? `, ${WENT[e.what].replace('whoever', 'those')}`.replace('those has', 'people who had').replace(/^, those/, ', people who') : '')}.`
-          : `${e.name} left ${by} to live in the wild.`,
+          ? `${e.name} and ${e.n - 1} others walked out of ${by} into the forest${over ?? who ?? ''}.`
+          : `${e.name} left ${by} to live in the wild${over ?? who ?? ''}.`,
       );
+    }
+    // ---- whoever is alone out there, and what comes of it (base/hermits.js)
+    case 'lives with':
+      return up(`${e.name}${e.to ? ` of ${to}` : ''} has gone to live with ${e.other} in the wood${e.n ? `, and has brought ${e.n > 1 ? `${e.n} children` : 'a child'}` : ''}.`); // prettier-ignore
+    case 'a child was born':
+      return up(`a child was born to ${by}, and is called ${e.name}.`);
+    case 'grew up':
+      return up(`${e.name} grew up with ${by}, and ${e.how === 'home' ? `has gone to live in ${to}, where people sleep in beds` : 'does as they do'}.`); // prettier-ignore
+    case 'the first is dead':
+      return up(`${e.name} is dead${{ cold: ', in the cold', hunger: ', of hunger', age: '' }[e.what] ?? ''}${e.how === 'first' ? '. All that they do out there began with that one' : ''}.`); // prettier-ignore
+    case 'died alone':
+      return up(`${e.name}, who lived out there alone, was found dead${{ cold: ' after the frost', hunger: ', and nothing in the pot', age: ' by the fire' }[e.what] ?? ''}${e.n ? `. ${e.n > 1 ? 'The children were' : 'The child was'} taken in at ${to}` : ''}.`); // prettier-ignore
+    case 'hold to it':
+      return up(`${by} do everything as ${e.other} did it, and will not hear of anything else.`);
+    case 'let it go':
+      return up(`now that ${e.other} is dead, ${by} are no longer sure what it was all for.`);
+    case 'not let in':
+      return up(`${e.name} wanted to live with ${by}, was turned away, and has made a fire in the wood alone.`); // prettier-ignore
     // ---- how such people come to settle what everybody has to settle (base/folkways.js)
     case 'befell': {
       const T = `${e.what[0].toUpperCase()}${e.what.slice(1)}`;
       return up(
         {
           found: `${by} found ${e.what} in the wood.`,
+          voice: `${by} heard ${e.what} one night, and it was meant for nobody else.`,
+          company: `${by} ${e.one ? 'keeps' : 'keep'} ${e.what} close by now, and ${e.one ? 'talks' : 'talk'} to it.`,
+          silence: `there was nobody to hear ${by} for so long that the silence had a sound.`,
+          visitor: `somebody came a long way into the wood to ask ${by} something.`,
           quest: `${by} heard that there is ${e.what} out there somewhere, and have set out to look.`,
           riches: `${by} found ${e.what} in the ground.`,
           saved: `${by} would have been lost one night, but for ${e.what}.`,
@@ -598,7 +622,9 @@ export function told(e, name, when) {
       );
     }
     case 'made a custom':
-      return up(`among ${by} it is so from now on: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`);
+      return up(
+        `${e.one ? `${by} ${e.was ? 'has thought better of it' : 'has settled it'}` : `among ${by} it is so from now on`}: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`,
+      );
     case 'made an exception':
       return up(`among ${by} there is now an exception, ${except(e.what, { but: { of: e.of, is: e.how }, of: e.of, did: e.did })}.`); // prettier-ignore
     case 'found it':
@@ -628,10 +654,12 @@ export function told(e, name, when) {
     case 'carried in the wounded':
       return up(`${by} carried ${e.name} in from the field, and never asked for which side.`);
     case 'forbade':
-      return up(`among ${by}, ${rule({ keep: e.how, of: e.what })}.`);
+      return up(
+        `${e.one ? 'where' : 'among'} ${by}${e.one ? ' lives' : ''}, ${rule({ keep: e.how, of: e.what })}.`,
+      );
     case 'learned from them':
       return up(
-        `${by} have taken something over from ${to}: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`,
+        `${by} ${e.one ? 'has' : 'have'} taken something over from ${to}: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`,
       );
     case 'came past':
       return up(`${e.name} came past the fire of ${to}.`);
@@ -696,7 +724,7 @@ export function told(e, name, when) {
     case 'bartered':
       return up(`${by} brought ${e.what} to ${to} and took food for it.`);
     case 'called':
-      return up(`there are people in the forest now whom everybody calls ${e.name}.`);
+      return up(e.one ? `there is somebody in the forest now whom everybody calls ${e.name}.` : `there are people in the forest now whom everybody calls ${e.name}.`); // prettier-ignore
     case 'beasts shared':
       return up(`${by} were starving, and found what ${BEAST[e.what]} had killed.`);
     case 'beasts spared':
@@ -710,13 +738,15 @@ export function told(e, name, when) {
     case 'toppled':
       return up(`${by} would not be told any more by ${e.name}, who had led them.`);
     case 'fell out':
-      return up(`${e.n} of ${to} have left the others ${{ believed: 'because they still believe what the others have given up', toppled: 'with the one who had led them', quarrel: 'after a quarrel' }[e.how] ?? 'in anger'}. They do everything the other way round now.`); // prettier-ignore
+      return up(`${e.n} of ${to} ${e.n > 1 ? 'have' : 'has'} left the others ${{ believed: 'because they still believe what the others have given up', toppled: 'with the one who had led them', grown: 'as soon as they were grown', quarrel: 'after a quarrel' }[e.how] ?? 'in anger'}. They do everything the other way round now.`); // prettier-ignore
     case 'came together':
       return up(`${e.n} who were left of ${by} went to live with ${to}.`);
     case 'hired':
 return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bury: 'bury those whom nobody else would touch', heal: 'sit with the sick, whom nobody else would go near', build: 'mend the roofs before the winter', judge: 'settle a quarrel that nobody there could settle', foretell: 'say what is coming', spy: 'find out what the neighbours are saying', play: 'put on a play on the green' }[e.what]}.`); // prettier-ignore
     case 'known for it':
-      return up(`${by} ${SERVES[e.what][0]} ${to}, and are known for it.`);
+      return up(
+        `${by} ${e.one ? SERVES[e.what][0].replace(/^bury/, 'burie').replace(/^\w+/, '$&s') : SERVES[e.what][0]} ${to}, and ${e.one ? 'is' : 'are'} known for it.`,
+      );
     case 'no longer wanted':
       return up(`${by} has no more use for ${to}.`);
     case 'married out':
@@ -725,7 +755,7 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`people from ${by} came for ${e.what}, which ${to} had found, and took it home.`);
     case 'took to wearing':
       return up(
-        `${by} have begun to wear what ${to} wear: ${BADGES[e.what]?.(e.of) ?? 'something of theirs'}.`,
+        `${by} ${e.one ? 'has' : 'have'} begun to wear what ${to} wear: ${BADGES[e.what]?.(e.of) ?? 'something of theirs'}.`,
       );
     case 'gather':
       if (e.of) return up(`${by} began to gather ${{ full: 'under the full moon', new: 'when there is no moon', every: 'every night' }[e.what]}, for ${e.of}.`); // prettier-ignore

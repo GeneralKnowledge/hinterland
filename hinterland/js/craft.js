@@ -478,7 +478,7 @@ export class Craft {
     const { st } = this.g,
       l = [],
       f = this.g.facing();
-    for (const kind of ['fire', 'cabin', 'privy', 'brew', 'shrine', 'farm', 'house']) {
+    for (const kind of ['fire', 'cabin', 'privy', 'brew', 'paddock', 'shrine', 'farm', 'house']) {
       const k = WORKS[kind],
         r = k.room + 2.4,
         x = st.x - Math.sin(f) * r,

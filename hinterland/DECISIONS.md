@@ -447,6 +447,16 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A plan can fail in every way a real one can.** Who is asked can say no, talk, or be let down afterwards. Nobody plans anything around whoever plays; being asked into one is for later.
 - **Small things are forgotten.** What nobody remembers and nothing goes back to is let go of after a year, so that a saved game stays small.
 
+## Horses (31 December 2026)
+
+- **For whoever plays, first** (Reuben, 30 December 2026: catch one, keep it shut in, learn to ride it, later into battle; "first for the player, or one person on the map"). Seven people of
+  the towns ride as well, because an empty saddle has to belong to somebody. Soldiers in columns still have horses that are only drawn.
+- **One animal, wherever it is.** Herd, rope, paddock, stable, a stranger's stable: the same entry in one list, with its owner, its saddle and what is in the bags. Nothing makes a second one.
+- **What a horse does without its rider is weighed, not diced**: how it was treated and how far away home and the wild ones are. What people make of it is for `follows.js`, as with every deed.
+- **Trust and being broken in are two things.** Trust comes from water, hay and somebody who stands there; being ridden comes from staying on. War is a third: it has stood in blood and noise and
+  somebody sat still on it.
+- **Not built:** buying one, breeding by hand, blows that hurt the horse under a rider, fighting riders on the other side, a cart behind one's own horse, horses in friends' games.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

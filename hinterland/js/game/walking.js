@@ -103,6 +103,7 @@ export function walking(g) {
     if (vale.rooms.now?.club?.walks?.(dt, want)) return; // in the ring of a fighting pit
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
+    if (g.horses.on) return g.horses.ride(dt, want, { ground, around });
     want = gait(dt, want, { st, one, body, looked: look.since });
     if (!inside()) g.thieving.walks(dt, body);
     if (st.savage && !one.aim) g.wild.pace(body);
@@ -154,10 +155,12 @@ export function walking(g) {
             (1 + 4 * b.z * (0.5 + 0.5 * Math.sin(g.clock * 0.7))) * (1 - air.dry) * (1 - ring.calm);
     g.clothe();
     one.seat = g.life.chair ?? (look.sit > 0.05 && !g.shell.hands.resting ? one.seat : null);
-    one.update(dt, st, body, {
+    const up = g.horses.lift, // how high the horse is, if there is one
+      at = up ? { x: st.x, y: st.y + up, z: st.z, yaw: st.yaw, pitch: st.pitch } : st;
+    one.update(dt, at, body, {
       under: (x, z, y) => body.under(x, z, y, ground, near),
       sit: look.sit,
-      air: aloft,
+      air: aloft || up > 0,
       slope,
       wind:
         ring.wind && !body.room
@@ -166,14 +169,15 @@ export function walking(g) {
             ? [Math.cos(g.clock * 3) * 14, Math.sin(g.clock * 3) * 14]
             : [WIND[0] * blow, WIND[1] * blow],
       gaze: Math.abs(wrap(st.yaw - one.yaw)) < 2 ? wrap(st.yaw - one.yaw) : 0,
-      onPlant: st.first
-        ? null
-        : (x, z, yaw, side) => {
-            if (!inside() && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03) {
-              if (air.dry > 0.5) prints.add(x, z, yaw + Math.PI, side);
-              else g.snow.marks.print(x, z, yaw + Math.PI, side);
-            }
-          },
+      onPlant:
+        st.first || up
+          ? null
+          : (x, z, yaw, side) => {
+              if (!inside() && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03) {
+                if (air.dry > 0.5) prints.add(x, z, yaw + Math.PI, side);
+                else g.snow.marks.print(x, z, yaw + Math.PI, side);
+              }
+            },
     });
     sample(st.x, st.z);
     const wood = inside() ? 0 : Math.max(0, out.hue);
@@ -187,7 +191,7 @@ export function walking(g) {
       stage.bodySeen =
         camera.update(
           dt,
-          st,
+          at,
           st.yaw,
           st.pitch,
           (x, z) =>

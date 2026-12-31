@@ -2091,6 +2091,70 @@ KINDS.toad = KINDS.frog;
 KINDS.newt = KINDS.lizard;
 // a great spotted woodpecker: black and white, red under the tail and at the nape
 KINDS.woodpecker = { ...KINDS.blackbird, mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[1] > 0.02 && p[2] > 0 ? 2 : n[1] < -0.1 ? 1 : 0) : p[2] > 0.07 && n[1] < 0 ? 2 : n[1] < -0.3 || Math.abs(Math.abs(p[0]) - 0.02) < 0.008 ? 1 : 0) }; // prettier-ignore
+KINDS.jackal = { ...KINDS.fox, tall: KINDS.fox.tall * 1.2 };
+// the peacock: blue neck, green back and a long train full of eyes
+KINDS.peacock = { ...gamebird(3.1, 0.42), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 0 : p[2] > 0.3 ? (Math.sin(p[2] * 70) * Math.sin(p[0] * 120) > 0.35 ? 2 : 1) : p[2] < 0 ? 0 : 1) }; // prettier-ignore
+KINDS.scorpion = {
+  tall: 0.02,
+  wide: 0.02,
+  trunk: [
+    egg([0, 0.012, 0], [0.016, 0.008, 0.028]),
+    ...[0, 1, 2, 3, 4].map(i => egg([0, 0.014 + i * i * 0.0035, 0.03 + i * 0.012 - i * i * 0.0018], [0.007, 0.006, 0.008])),
+    cap([0, 0.072, 0.048], [0, 0.064, 0.03], 0.005, 0.001),
+    ...both(s => [
+      cap([s * 0.01, 0.012, -0.022], [s * 0.03, 0.012, -0.036], 0.0035, 0.0035),
+      egg([s * 0.031, 0.012, -0.048], [0.008, 0.005, 0.014]),
+      ...[0, 1, 2, 3].map(i => cap([s * 0.012, 0.01, -0.012 + i * 0.01], [s * 0.034, 0.001, -0.02 + i * 0.017], 0.0022, 0.0015)),
+    ]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.0045,
+  melt: 0.004,
+  far: 18,
+  mark: p => (p[1] > 0.06 ? 3 : 0),
+};
+KINDS.snail = {
+  tall: 0.02,
+  wide: 0.012,
+  trunk: [
+    egg([0, 0.02, 0.006], [0.011, 0.016, 0.017]),
+    cap([0, 0.005, -0.028], [0, 0.004, 0.026], 0.006, 0.003),
+    cap([0, 0.008, -0.026], [0, 0.02, -0.034], 0.0035, 0.003),
+    ...both(s => [cap([s * 0.002, 0.02, -0.034], [s * 0.008, 0.032, -0.038], 0.0012, 0.0012)]),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.0032,
+  melt: 0.003,
+  far: 15,
+  mark: p => (p[1] > 0.012 && p[2] > -0.014 ? 0 : 1),
+};
+KINDS.beetle = {
+  tall: 0.012,
+  wide: 0.01,
+  trunk: [
+    egg([0, 0.009, 0.005], [0.009, 0.007, 0.013]),
+    egg([0, 0.008, -0.011], [0.0055, 0.005, 0.006]),
+    ...both(s => [0, 1, 2].map(i => cap([s * 0.006, 0.006, -0.006 + i * 0.007], [s * 0.016, 0.001, -0.012 + i * 0.012], 0.0013, 0.001))),
+  ],
+  neck: [0, 0, 0],
+  up: 0,
+  down: 0,
+  legs: [0, 0, 0],
+  heads: [],
+  cell: 0.0028,
+  melt: 0.002,
+  far: 10,
+  mark: () => 0,
+};
+KINDS.wasp = KINDS.fly;
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

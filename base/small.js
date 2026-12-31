@@ -42,11 +42,18 @@ export const COATS = {
   elk: [[0x4a3222, 0x9a8464, 0x2a1e14, 0x0c0906, 0x6a5440]],
   auroch: [[0x201712, 0x4a3a2c, 0xb9a58a, 0x100c0a], [0x4a2614, 0x6a4a30, 0xb9a58a, 0x100c0a]], // prettier-ignore
   woodpecker: [[0x151312, 0xd8d2c2, 0xa81c12, 0x0a0908]],
+  jackal: [[0x9a7a44, 0xd0bc94, 0x5a4428, 0x0e0a08]],
+  peacock: [[0x0c2a5a, 0x14482a, 0xb08a24, 0x3a3428, 0x060606], [0x6a5a42, 0x8a7a5c, 0x7a6a4c, 0x3a3428, 0x060606]], // prettier-ignore
+  scorpion: [[0x8a6a2c, 0x8a6a2c, 0, 0x1a1208]],
+  snail: [[0x6a4a26, 0x8a7a5a, 0, 0x1a140c]],
+  beetle: [[0x0c100c], [0x141c3a], [0x3a200c]],
+  wasp: [[0xc89a10]],
   rat: [[0x4a3a28, 0x9a7468, 0, 0x0a0806], [0x221e1b, 0x7a5c56, 0, 0x060505], [0x57514a, 0x9a7a72, 0, 0x0a0806]], // prettier-ignore
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
 // share of the setts' woods, how many more than one, sees, flees, speed
 const WOODS = {
+  jackal: [0, 2, 26, 12, 10],
   roe: [0.4, 2, 32, 16, 11],
   elk: [0.07, 5, 45, 22, 9],
   auroch: [0.06, 6, 24, 9, 8],
@@ -55,13 +62,13 @@ const WOODS = {
   lynx: [0.03, 1, 35, 18, 11],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1), 'rats' (where there is something to eat and a hole to hide in), 'forms' (open grass where a hare lies up),
-  //     'sett' (a badgers' bank among trees), 'trunk' (r: how thick),
+  //     'sett' (a badgers' bank among trees), 'trunk' (r: how thick), 'dunes' (open sand), 'lawn' (where the great keep peacocks),
   //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
@@ -92,6 +99,9 @@ export class Small {
     this.crays = new Map();
     this.hogs = new Map();
     this.peckers = new Map();
+    this.crawlers = new Map();
+    this.lawns = new Map();
+    this.nests = new Map();
     this.dragons = [];
     this.flies = [];
     this.puts = [];
@@ -148,7 +158,7 @@ export class Small {
       this.#keep(this.hares, ['forms'], who, 110, p => this.#form(p));
       this.#keep(this.setts, ['sett'], who, 90, p => this.#sett(p));
       this.#keep(this.otters, ['bank'], who, 70, p => this.#holt(p));
-      this.#keep(this.roes, ['sett'], who, 140, p => this.#roes(p));
+      this.#keep(this.roes, ['sett', 'dunes'], who, 140, p => this.#roes(p));
       this.#keep(this.voles, ['forms'], who, 25, p => this.#runs(p));
       this.#keep(this.game, ['forms'], who, 110, p => this.#covey(p));
       this.#keep(this.snakes, ['bask'], who, 26, p => this.#snake(p));
@@ -156,6 +166,9 @@ export class Small {
       this.#keep(this.crays, ['bank'], who, 16, p => this.#cray(p));
       this.#keep(this.hogs, ['forms', 'burrow'], who, 45, p => this.#hog(p), family);
       this.#keep(this.peckers, ['trunk'], who, 30, p => this.#pecker(p));
+      this.#keep(this.crawlers, ['bask', 'reeds', 'burrow', 'dunes'], who, 14, p => this.#crawler(p));
+      this.#keep(this.lawns, ['lawn'], who, 90, p => this.#muster(p));
+      this.#keep(this.nests, ['trunk'], who, 18, p => this.#wasps(p));
       this.#fliers(who, dark, warm);
     }
     for (const b of this.puts) if (b.noose) this.#tug(b, dt);
@@ -175,6 +188,9 @@ export class Small {
     for (const b of this.crays.values()) if (b) this.#creep(b, dt, who, out);
     for (const b of this.hogs.values()) if (b) this.#hedgehog(b, dt, who, dark, out);
     for (const b of this.peckers.values()) if (b) this.#drum(b, dt, who, dark, out);
+    for (const b of this.crawlers.values()) if (b) this.#crawl(b, dt, dark, warm, out);
+    for (const l of this.lawns.values()) for (const b of l) this.#bird(b, l, dt, who, dark, threat, out);
+    for (const l of this.nests.values()) if (l && warm > 0.3 && dark < 0.4) for (const b of l) this.#buzz(b, who, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -718,7 +734,8 @@ export class Small {
   #roes(p) {
     const x = Math.round(p.x),
       z = Math.round(p.z),
-      kind = pickOf(hash(x, z, 1043));
+      // jackals on the open sand, in ones and twos
+      kind = p.dry ? (hash(x, z, 1043) < 0.25 && 'jackal') : pickOf(hash(x, z, 1043));
     if (!kind) return null;
     const [, n] = WOODS[kind],
       many = 1 + Math.floor(n * hash(x, z, 1044));
@@ -961,6 +978,50 @@ export class Small {
     b.tip = 1.35;
     b.low = b.drum > 0 ? 0.5 + 0.5 * Math.sin(this.t * 60) : 0;
     out.push(b);
+  }
+  // Snails about the reeds and holes, beetles by warm stones, scorpions out on the sand at night: one here, one there.
+  #crawler(p) {
+    const x = Math.round(p.x * 3),
+      z = Math.round(p.z * 3),
+      r = hash(x, z, 1091);
+    const kind = p.dry ? r < 0.12 && 'scorpion' : r < 0.1 ? 'snail' : r < 0.2 && 'beetle';
+    if (!kind) return null;
+    return this.#beast(kind, p.x + 0.4, this.land.h(p.x + 0.4, p.z), p.z, R(0, 6.28), { p: { x: p.x + 0.4, z: p.z }, goal: null, size: R(0.85, 1.2), coat: kind === 'beetle' ? Math.floor(3 * hash(x, z, 1092)) : 0 }); // prettier-ignore
+  }
+  #crawl(b, dt, dark, warm, out) {
+    if (b.kind === 'scorpion' ? dark < 0.5 : warm < 0.1 && b.kind === 'beetle') return;
+    const pace = b.kind === 'snail' ? 0.004 : b.kind === 'beetle' ? 0.06 : 0.12;
+    if (b.goal) {
+      b.yaw = way(b, b.goal);
+      b.x -= Math.sin(b.yaw) * pace * dt;
+      b.z -= Math.cos(b.yaw) * pace * dt;
+      if (far(b, b.goal) < 0.03 || (b.wait -= dt) < 0) Object.assign(b, { goal: null, wait: R(1, 9) });
+    } else if ((b.wait -= dt) < 0) {
+      b.goal = { x: b.p.x + R(-0.8, 0.8), z: b.p.z + R(-0.8, 0.8) };
+      b.wait = 30;
+    }
+    b.y = this.land.h(b.x, b.z);
+    out.push(b);
+  }
+  // A cock and his hens where somebody rich keeps them.
+  #muster(p) {
+    return Array.from({ length: 3 }, (_, i) => this.#beast('peacock', p.x + i, this.land.h(p.x + i, p.z), p.z, R(0, 6.28), { p: { x: p.x, z: p.z }, goal: null, fly: null, fold: 1, size: i ? 0.8 : 1, coat: i ? 1 : 0, low: 0 })); // prettier-ignore
+  }
+  // A wasps' nest in the odd tree: they come and go about it.
+  #wasps(p) {
+    const x = Math.round(p.x * 3),
+      z = Math.round(p.z * 3);
+    if (hash(x, z, 1093) > 0.03) return null;
+    const at = { x: p.x + (p.r ?? 0.3) + 0.2, y: this.land.h(p.x, p.z) + 1.7, z: p.z };
+    return Array.from({ length: 12 }, () => this.#beast('wasp', at.x, at.y, at.z, 0, { p: at, size: 1.6, turn: R(0, 6.28), rate: R(2, 5), r: R(0.1, 0.7) })); // prettier-ignore
+  }
+  #buzz(b, who, out) {
+    const a = b.turn + this.t * b.rate;
+    b.x = b.p.x + Math.sin(a) * b.r;
+    b.z = b.p.z + Math.cos(a * 1.3) * b.r;
+    b.y = b.p.y + 0.3 * Math.sin(a * 2.1);
+    b.yaw = a + Math.PI / 2;
+    if (far(b, who) < 20) out.push(b);
   }
   // Where a crocodile's belly is: on the ground, and in water deep enough so low in it that only eyes, nostrils and the top of the head show.
   #lies(x, z, size) {

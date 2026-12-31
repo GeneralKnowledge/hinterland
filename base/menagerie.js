@@ -705,6 +705,7 @@ export const MENAGERIE = {
   marten: [marten],
   wildcat: [{ ...cat, H: 0.34 }],
   lynx: [lynx],
+  jackal: [{ ...fox, H: 0.46 }],
   elk: [deer(true, 1.62), deer(false, 1.45)],
   auroch: [{ ...cow(false), H: 1.58 }],
   polecat: [polecat],

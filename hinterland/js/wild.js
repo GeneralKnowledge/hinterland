@@ -401,10 +401,13 @@ export class Wild {
       return attired(clad('fallen', id, { first }), { wear: 'sworn', band: num(b.id) }, id, { first });
     const d = s?.homes !== undefined ? dressed(s, id, { first }) : s || b.gentle ? clad(s || 'flowers', id, { first, grim: b.grim }) : null, // prettier-ignore
       wear = !folk || folk.wear === 'plain' || b.gentle || b.grim || (!d && worn) ? null : folk.wear,
-      S = folk?.badge && !b.gentle && this.bands?.of(b.id) ? this.bands.folkways.seen(b) : null;
+      S =
+        (folk?.badge || folk?.known) && !b.gentle && this.bands?.of(b.id)
+          ? this.bands.folkways.seen(b)
+          : null;
     if (!wear && !S) return d;
     // what they have on beside their skins stays, and the badge goes over it
-    return attired(d ?? (worn ? { worn } : clad('stakes', id, { first })), { wear, band: num(b.id), badge: S?.badge, fights: S?.fights }, id, { first }); // prettier-ignore
+    return attired(d ?? (worn ? { worn } : clad('stakes', id, { first })), { wear, band: num(b.id), badge: S?.badge, fights: S?.fights, known: S?.known }, id, { first }); // prettier-ignore
   }
   // For the roads: one of a band, wherever they are.
   clothes(band, i) {
@@ -782,6 +785,8 @@ export class Wild {
       l.push(`round something on a tall pole, which has to do with ${S.of}`);
     const T = { collar: 'half an iron collar round every neck, cut open', colours: 'strips of the banners of two armies tied round them', pot: 'pots of embers smoking on their backs', bones: 'ribs laced together over the breast', mask: 'boards before their faces, with a slit to look through', charm: `the same thing on a string round every neck${F?.badge?.of ? `, which has to do with ${F.badge.of}` : ''}` }[S.badge]; // prettier-ignore
     if (T && l.length < 3) l.unshift(`with ${T}`); // before those they keep: these do not wear it
+    const Y = { play: 'boards put up in a clearing for them to stand on, with painted faces along the back', bury: 'two biers waiting and four spades in the earth', heal: 'a row of beds under one cloth, for whoever nobody else will have', judge: 'one high seat and two low ones before it', guard: 'a platform on legs that looks towards the village', build: 'half a roof standing in the grass, on no house', foretell: 'a string on sticks round a bowl of black water' }[S.known]; // prettier-ignore
+    if (Y && l.length < 3) l.push(`beside them ${Y}`);
     const what = `People living ${b.wet ? 'at the edge of the water' : 'in the wood'}${l.length ? ', ' + l.join(' and ').replaceAll(' and and ', ', and ') : ''}.`;
     return name && !name.startsWith('the runaways') ? `${what} These must be ${name}.` : what;
   }

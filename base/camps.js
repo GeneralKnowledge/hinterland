@@ -20,6 +20,7 @@ import { DYES } from './homes.js';
 import { WEAR, GEAR, WILD, SKINS } from './crowd.js';
 import { DID } from './lived.js';
 import { FINERY } from './looks.js';
+import { services, served } from './services.js';
 
 const { sin, cos, PI, max, hypot, atan2, round } = Math,
   no = { solid: false },
@@ -897,7 +898,7 @@ export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}
 
 // What a people has settled (folkways.js), as far as it can be seen from outside: o: { dead, strangers, lead, of: the thing it goes by, kept: how many, finds }.
 // Each stands outside the ring where they sit and sleep, on a side of its own.
-export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = [], gone = 3, badge, rose, fights, rite }, h) {
+export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = [], gone = 3, badge, rose, fights, rite, known }, h) {
   const spot = (a, r) => [sin(a) * r, cos(a) * r],
     n = max(1, Math.min(5, gone));
   if (dead === 'trees')
@@ -1048,6 +1049,7 @@ export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = 
       b.block(X, h(X, Z) - 0.06, Z, 0.28, 0.2 + 0.1 * chance(i, 88), 0.26, { mat: STONE, yaw: 2 * i, ...no });
     }
   }
+  services[known]?.(b, h); // what they do for a village
   if (have === 'drowned' || have === 'lowest') return;
   // what they have found, kept where all can see it
   finds.slice(0, 3).forEach((t, i) => {
@@ -1165,7 +1167,7 @@ const METAL = { gold: 0, amber: 0, silver: 1, iron: 1, salt: 1, copper: 2 },
   PAINT = { 'red ochre': 0x9a1420, 'blue clay': 0x1f3a8a, paint: 0xc8841a };
 export function attired(
   d,
-  { wear, worn, band = 0, kept = false, badge, fights = false },
+  { wear, worn, band = 0, kept = false, badge, fights = false, known },
   id,
   { first = false } = {},
 ) {
@@ -1217,6 +1219,11 @@ export function attired(
     kit |= KIT.cowl + KIT.cloak;
     o.worn = first ? skull : h(1) < 0.5 ? feathers : 0;
     o.hood = WILD.ash;
+  }
+  if (known && !kept) {
+    const d = { kit, main, trim, look, o };
+    served(d, known, id, first);
+    ({ kit, main, trim, look } = d);
   }
   if (badge && !kept) {
     // over all of that, the one thing by which one knows them. The first of them has it more so

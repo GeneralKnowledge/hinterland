@@ -1255,7 +1255,7 @@ export class Folkways {
     const { says: S, kept, finds, lost = 0, wear, worn, badge, rose, admire } = b.folk,
       fights = b.ways.rite === 'spar' || ['fists'].includes(S.quarrel?.is) || (['pays', 'weaker', 'serves'].includes(S.war?.is) && admire.force > 0.2), // prettier-ignore
       is = q => (S[q]?.sure > 0.3 ? S[q].is : null);
-    return { dead: lost ? is('dead') : null, strangers: is('strangers'), lead: is('lead'), have: is('have'), of: S.lead?.of ?? S.dead?.of ?? null, kept: kept.length, finds, gone: lost, wear, worn, ...(badge && { badge: badge.what }), ...(rose && { rose: rose.worn }), ...(fights && { fights }), ...(b.ways.own && { rite: b.ways.rite }) }; // prettier-ignore
+    return { dead: lost ? is('dead') : null, strangers: is('strangers'), lead: is('lead'), have: is('have'), of: S.lead?.of ?? S.dead?.of ?? null, kept: kept.length, finds, gone: lost, wear, worn, ...(badge && { badge: badge.what }), ...(rose && { rose: rose.worn }), ...(fights && { fights }), ...(b.ways.own && { rite: b.ways.rite }), ...((b.folk.known?.n ?? 0) > 3 && { known: b.folk.known.as }) }; // prettier-ignore
   }
   // One of those who are kept is let go, or taken away. by: who did it.
   frees(b, m, by, why) {

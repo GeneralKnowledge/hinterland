@@ -50,7 +50,8 @@ export class Keeping {
         rain: () => g.air?.rain ?? 0,
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,
         // in the sands most of what carries is a camel; elsewhere one donkey in four is a mule
-        breed: (o, x, z) => (o.kind !== 'donkey' ? null : shares(x, z)[ERG] > 0.5 ? own(o.id, 27) < 0.7 && 'camel' : own(o.id, 27) < 0.25 && 'mule') || null,
+        // and here and there one of the cats is a ferret, kept against the rats
+        breed: (o, x, z) => (o.kind === 'cat' ? own(o.id, 28) < 0.07 && 'ferret' : o.kind !== 'donkey' ? null : shares(x, z)[ERG] > 0.5 ? own(o.id, 27) < 0.7 && 'camel' : own(o.id, 27) < 0.25 && 'mule') || null,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );

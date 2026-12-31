@@ -539,3 +539,21 @@ test('a hare lies flat by day until one is close, and is then gone', () => {
   assert.ok(Math.hypot(h.x, h.z) > 30, `${Math.hypot(h.x, h.z)}`);
   assert.ok(h.z < 0, 'away from whoever came');
 });
+
+test('badgers come out of their sett at night and go to ground from whoever comes; an otter dives', () => {
+  const places = { sett: [{ id: 's', x: 0, z: 0 }], bank: Array.from({ length: 200 }, (_, i) => ({ id: `b${i}`, x: 100 + (i % 20), y: 0, z: 100 + Math.floor(i / 20) * 2 })) }; // prettier-ignore
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.9, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r + 100) }, { bodies: { draw() {} }, ring() {} }); // prettier-ignore
+  const seen = kind => s.shown.filter(b => b.kind === kind),
+    run = (secs, who) => {
+      for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    };
+  run(30, { x: 40, z: 0 });
+  assert.ok(seen('badger').length >= 2);
+  run(30, { x: 0, z: 0 });
+  assert.ok(seen('badger').every(b => Math.hypot(b.x, b.z) > 3));
+  run(20, { x: 80, z: 100 });
+  const [o] = seen('otter');
+  assert.ok(o, 'an otter somewhere along all that bank');
+  run(1, { x: o.x + 2, z: o.z });
+  assert.ok(!seen('otter').includes(o));
+});

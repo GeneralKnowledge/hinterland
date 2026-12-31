@@ -227,7 +227,7 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
+          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
@@ -296,6 +296,30 @@ export class Smalls extends Small {
               !(g.cities ?? []).some(c => Math.hypot(c.at.x - X, c.at.z - Z) < c.at.wide) &&
               !(g.yard?.places() ?? []).some(q => Math.hypot(q.h.x - X, q.h.z - Z) < 70);
           this.open.set(k, (p = free ? { id: `form ${k}`, x: X, z: Z } : null));
+        }
+        if (p) l.push(p);
+      }
+    return l;
+  }
+  // A sett here and there among trees, on a slope or the flat, away from houses: one in some squares of a hundred and fifty metres.
+  #woods(x, z, r) {
+    const { g } = this,
+      C = 150,
+      l = [];
+    this.dens ??= new Map();
+    for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++)
+      for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) {
+        const k = i * 8192 + j;
+        let p = this.dens.get(k);
+        if (p === undefined) {
+          const X = (i + 0.2 + 0.6 * hash(i, j, 1031)) * C,
+            Z = (j + 0.2 + 0.6 * hash(i, j, 1032)) * C,
+            free =
+              hash(i, j, 1033) < 0.5 &&
+              water(X, Z) < sample(X, Z) - 0.5 &&
+              g.grove.around(X, Z, 14).length > 2 &&
+              !(g.cities ?? []).some(c => Math.hypot(c.at.x - X, c.at.z - Z) < c.at.wide + 60);
+          this.dens.set(k, (p = free ? { id: `sett ${k}`, x: X, z: Z } : null));
         }
         if (p) l.push(p);
       }

@@ -1034,9 +1034,14 @@ export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = 
     // the bed of embers they jump (gathering.js LEAP): stones on both sides, ash, and what still glows in it
     const [x, z] = spot(2.05, 6.7),
       along = (u, v) => [x + cos(2.05) * u + sin(2.05) * v, z - sin(2.05) * u + cos(2.05) * v];
-    for (let i = 0; i < 12; i++) {
-      const [X, Z] = along(-0.62 + 0.115 * i, (i % 3) * 0.55 - 0.55);
-      b.block(X, h(X, Z) - 0.05, Z, 0.5, 0.11 + 0.05 * chance(i, 87), 0.6, { mat: i % 3 === 1 ? GLOW : BURNT, yaw: i, ...no });
+    for (let i = 0; i < 10; i++) {
+      const [X, Z] = along(i % 2 ? 0.36 : -0.36, -0.95 + 0.21 * i);
+      b.block(X, h(X, Z) - 0.06, Z, 0.85, 0.12 + 0.04 * chance(i, 87), 0.6, { mat: BURNT, yaw: i, ...no });
+    }
+    for (let i = 0; i < 26; i++) {
+      const [X, Z] = along(1.3 * chance(i, 89) - 0.65, 2 * chance(i, 90) - 1),
+        s = 0.07 + 0.13 * chance(i, 91);
+      b.block(X, h(X, Z) + 0.05, Z, s, 0.08, 0.6 * s + 0.05, { mat: GLOW, yaw: 3 * chance(i, 92), roll: 0.4 * chance(i, 93), ...no });
     }
     for (let i = 0; i < 14; i++) {
       const [X, Z] = along(i % 2 ? 0.95 : -0.95, -1.1 + 0.17 * i);

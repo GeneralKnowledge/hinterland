@@ -664,7 +664,7 @@ void main(){
   #ifndef DEEP
   if(glint>0.){vec3 h=normalize(uLight+V);c+=uLightCol*pow(sat(dot(n,h)),26.)*glint*.16*softSand(vP.xz,vP.y+uCam.y)+skyAt(reflect(-V,n))*glint*.07;}
   #endif
-  if(id>18.5)c+=vec3(1.,.27,.035)*(.35+1.5*n2.x*n1.y)*(.85+.3*fract(kind*.37+tone*9.));
+  if(id>18.5)c+=vec3(.62,.13,.012)*(.12+1.1*n2.x*n1.y)*(.85+.3*fract(kind*.37+tone*9.));
   c*=.72+.28*smoothstep(0.,.9,vL.y);gl_FragColor=vec4(film(air(c,vP)),1.);
 }`;
 export const crowdShadeV =

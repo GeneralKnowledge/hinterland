@@ -776,12 +776,12 @@ export class Wild {
       if (w) l.push(w);
     }
     if (S.kept)
-      l.push(`and with them ${S.kept === 1 ? 'one' : S.kept} who ${S.kept === 1 ? 'is' : 'are'} not there because they want to be${F.worn && F.worn !== 'nothing' && F.worn !== 'a shaved head' ? `, with ${{ iron: 'iron round the neck', 'a rope': 'a rope round the neck', paint: 'a painted face', 'red ochre': 'a red face', 'blue clay': 'a blue face' }[F.worn] ?? `a collar of ${F.worn}`}` : ''}`); // prettier-ignore
+      l.push(`and with them ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][S.kept] ?? 'many'} who ${S.kept === 1 ? 'is' : 'are'} not there because they want to be${F.worn && F.worn !== 'nothing' && F.worn !== 'a shaved head' ? `, with ${{ iron: 'iron round the neck', 'a rope': 'a rope round the neck', paint: 'a painted face', 'red ochre': 'a red face', 'blue clay': 'a blue face' }[F.worn] ?? `a collar of ${F.worn}`}` : ''}`); // prettier-ignore
     else if (S.dead === 'trees') l.push('and up in the trees lie their dead');
     else if (S.lead === 'thing' && S.of)
       l.push(`round something on a tall pole, which has to do with ${S.of}`);
     const T = { collar: 'half an iron collar round every neck, cut open', colours: 'strips of the banners of two armies tied round them', pot: 'pots of embers smoking on their backs', bones: 'ribs laced together over the breast', mask: 'boards before their faces, with a slit to look through', charm: `the same thing on a string round every neck${F?.badge?.of ? `, which has to do with ${F.badge.of}` : ''}` }[S.badge]; // prettier-ignore
-    if (T && l.length < 3) l.push(`with ${T}`);
+    if (T && l.length < 3) l.unshift(`with ${T}`); // before those they keep: these do not wear it
     const what = `People living ${b.wet ? 'at the edge of the water' : 'in the wood'}${l.length ? ', ' + l.join(' and ').replaceAll(' and and ', ', and ') : ''}.`;
     return name && !name.startsWith('the runaways') ? `${what} These must be ${name}.` : what;
   }

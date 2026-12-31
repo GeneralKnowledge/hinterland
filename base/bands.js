@@ -1009,7 +1009,7 @@ export class Bands {
   // Too many round one fire. Some go, and take what they believe with them; from then on it is theirs to change.
   #split(b, many = 6) {
     if (b.men.some(m => m.out)) return null; // they wait for whoever is away
-    const at = this.#free(b, null);
+    const at = this.#free(b, null, b.wet ? 'hungry' : undefined);
     if (!at) return null;
     const { s } = this,
       men = b.men.splice(-many),
@@ -1032,6 +1032,12 @@ export class Bands {
         today: null,
       };
     b.food *= 2 / 3;
+    // by water again, if there was room there; else in the wood, like anybody
+    if (b.wet) {
+      if (at[2] === undefined) delete o.wet;
+      else o.wet = [at[2], at[3]];
+      delete o.style;
+    }
     if (!o.ways.own && this.r() < 0.5) {
       o.ways.night = this.#one(['full', 'new', 'every']);
       o.ways.rite = this.#one(['ring', 'stamp', 'still']);

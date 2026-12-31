@@ -194,6 +194,7 @@ export function frame(g) {
     g.starlings.update(dt * Math.min(rate, 4), how);
     g.hawks.update(dt * Math.min(rate, 4), how);
     g.songbirds.update(dt * Math.min(rate, 4), how);
+    g.pets.update(Math.min(dt * rate, 0.2));
     g.letters.update(dt);
     g.offices.update(dt);
     g.pigeons.update(dt * Math.min(rate, 4), how);

@@ -690,6 +690,7 @@ export class Outskirts extends Part {
         this.customs.hands(st, this.g.date()),
         this.belongings.hands(st, this.g.hint),
         this.g.wayside?.hands(st) ?? [],
+        this.g.pets?.hands(st) ?? [],
       );
   }
   around(x, z, r) {

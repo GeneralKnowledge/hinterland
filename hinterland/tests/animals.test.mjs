@@ -669,3 +669,32 @@ test('a dog goes out with its person, a dog waits by a grave, a cat hunts and ri
   }
   assert.ok(rode);
 });
+
+test('a city has cats that gather on its wall towards evening, and a stray that can be taken in', async () => {
+  const { CityPets } = await import('hinterland/js/pets.js');
+  const put = [];
+  let part = 0.3,
+    taken = null;
+  const city = { at: { id: 'x', x: 0, z: 0, y: 0, wide: 100 }, doors: Array.from({ length: 30 }, (_, i) => ({ x: (i % 6) * 8, z: Math.floor(i / 6) * 8 })), up: () => 0, rampart: { ways: [[[60, 60], [70, 60], [80, 60]]], walk: () => 7 } }; // prettier-ignore
+  const g = {
+    st: { x: 0, z: 0, book: {} },
+    date: () => 5 + part,
+    cities: [city],
+    stage: {},
+    yard: { adopt: o => (taken = o) },
+    smalls: { put: (kind, x, y, z, yaw, o) => (put.push({ kind, x, y, z, yaw, v: 0, step: 0, ...o }), put.at(-1)), take() {} },
+  };
+  const pets = new CityPets(g);
+  for (let i = 0; i < 50; i++) pets.update(0.1);
+  assert.equal(pets.cats.length, 6);
+  part = 0.6;
+  g.st.x = g.st.z = -50;
+  for (let i = 0; i < 600; i++) pets.update(0.1);
+  assert.ok(pets.cats.every(b => Math.hypot(b.x - 70, b.z - 60) < 2 && b.y === 7), pets.cats.map(b => `${b.x.toFixed()},${b.z.toFixed()},${b.y}`).join(' ')); // prettier-ignore
+  const s = pets.strays[0];
+  s.begged = 9;
+  g.st.x = s.x + 1;
+  g.st.z = s.z;
+  pets.hands(g.st)[0].act();
+  assert.equal(taken.kind, 'dog');
+});

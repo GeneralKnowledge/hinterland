@@ -219,6 +219,7 @@ export class Smalls extends Small {
           return y > sample(x, z) ? y : -1e9;
         },
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
+        winter,
         spring: () => (g.date() % YEAR) / (YEAR / 4) < 1,
         low: () => smooth(0.65, 0.3, g.sky.sun.y),
         frogs: () => voices(g.date()).frogs,

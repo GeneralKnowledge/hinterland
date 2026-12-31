@@ -579,3 +579,24 @@ test('roe bound off, game birds burst up, and a snake slips away from whoever co
   run(8, { x: snake.x, z: snake.z + 1.5 });
   assert.ok(!s.shown.includes(snake));
 });
+
+test('weasels dash off, a crayfish flicks away, and a hedgehog stops where it is', () => {
+  const many = k => Array.from({ length: 80 }, (_, i) => ({ id: `${k}${i}`, x: (i % 10) * 3, z: Math.floor(i / 10) * 3, y: 0 })),
+    places = { forms: many('f'), bank: many('b') };
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.9, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say() {}, ring() {} }); // prettier-ignore
+  const run = (secs, who) => {
+      for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    },
+    first = (...k) => s.shown.find(b => k.includes(b.kind));
+  run(3, { x: 14, z: 30 });
+  const hog = first('hedgehog'),
+    w = first('weasel', 'stoat', 'polecat'),
+    c = first('crayfish') ?? (run(2, { x: 14, z: 14 }), first('crayfish'));
+  assert.ok(hog && w && c);
+  run(1, { x: hog.x + 1, z: hog.z });
+  const at = [hog.x, hog.z];
+  run(2, { x: hog.x + 1, z: hog.z });
+  assert.deepEqual([hog.x, hog.z], at);
+  run(8, { x: w.x + 2, z: w.z });
+  assert.ok(!s.shown.includes(w));
+});

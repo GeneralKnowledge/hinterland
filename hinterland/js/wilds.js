@@ -228,7 +228,7 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
+          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : kind === 'trunk' ? this.#trunks(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
@@ -325,6 +325,9 @@ export class Smalls extends Small {
         if (p) l.push(p);
       }
     return l;
+  }
+  #trunks(x, z, r) {
+    return this.g.grove.around(x, z, r).map(e => ({ id: `trunk ${Math.round(e.d.x * 3)} ${Math.round(e.d.z * 3)}`, x: e.d.x, z: e.d.z, r: e.d.r })); // prettier-ignore
   }
   // Where rats have something to eat: the rubbish heaps outside the villages, the farms' stores, and in the cities a door here and there, its house's
   // hole beside it.

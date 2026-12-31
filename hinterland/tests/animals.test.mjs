@@ -600,3 +600,17 @@ test('weasels dash off, a crayfish flicks away, and a hedgehog stops where it is
   run(8, { x: w.x + 2, z: w.z });
   assert.ok(!s.shown.includes(w));
 });
+
+test('a woodpecker drums on its trunk, and goes round the back of it from whoever comes', () => {
+  const places = { trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: i % 14, z: Math.floor(i / 14), r: 0.3 })) };
+  const said = [];
+  const s = new Small(null, null, { h: () => 0, dark: () => 0, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say: w => said.push(w) }); // prettier-ignore
+  const run = (secs, who) => {
+    for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+  };
+  run(15, { x: 7, z: 24 });
+  const b = s.shown.find(b => b.kind === 'woodpecker');
+  assert.ok(b && said.includes('drum') && b.y > 1);
+  run(4, { x: b.p.x, z: b.p.z + 3 });
+  assert.ok(b.z < b.p.z, 'on the far side');
+});

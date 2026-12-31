@@ -226,7 +226,7 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          (g.habitats?.near(kind, x, z, r) ?? [])
+          kind === 'rats' ? this.#holes(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
@@ -273,6 +273,28 @@ export class Smalls extends Small {
       return null;
     }).filter(Boolean);
     return this.edge.filter((p, i) => (kind === 'bank') === i % 3 > 0 && Math.hypot(p.x - x, p.z - z) < r);
+  }
+  // Where rats have something to eat: the rubbish heaps outside the villages, the farms' stores, and in the cities a door here and there, its house's
+  // hole beside it.
+  #holes(x, z, r) {
+    const { g } = this,
+      near = o => Math.abs(o.x - x) < r && Math.abs(o.z - z) < r,
+      l = [];
+    for (const [id, m] of g.edge?.middens.at ?? []) if (m && near(m)) l.push({ id: `midden ${id}`, x: m.x + 0.9, z: m.z, r: 3 }); // prettier-ignore
+    for (const { key, h } of g.yard?.places() ?? []) {
+      const s = h.store && { x: h.x + h.store.x + 1.8, z: h.z + h.store.z };
+      if (s && near(s)) l.push({ id: `store ${key}`, ...s, r: 2.5 });
+    }
+    for (const c of g.cities ?? []) {
+      const at = c.at;
+      if (Math.abs(x - at.x) > at.wide + r || Math.abs(z - at.z) > at.wide + r) continue;
+      for (const d of c.doors ?? []) {
+        // (its doors are measured from the middle of the city)
+        const p = { x: at.x + d.x, z: at.z + d.z };
+        if (!d.aloft && near(p) && hash(Math.round(p.x), Math.round(p.z), 1006) < 0.12) l.push({ id: `door ${Math.round(p.x)} ${Math.round(p.z)}`, ...p, r: 2 }); // prettier-ignore
+      }
+    }
+    return l;
   }
   // Flies go to the dead, and to cows.
   #reeks() {

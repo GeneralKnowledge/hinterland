@@ -511,3 +511,18 @@ test('a nest is fullest in autumn, and needs half a year', () => {
   assert.equal(jars('comb', 60, 60), 0);
   assert.ok(jars('skep', 60, 36) > 0 && jars('skep', 60, 36) < 3);
 });
+
+test('rats come out at dusk by their holes, and run down them from whoever comes near', () => {
+  const places = { rats: Array.from({ length: 6 }, (_, i) => ({ id: `r${i}`, x: i * 4, z: 0, r: 2 })) };
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.8, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} } }); // prettier-ignore
+  const rats = () => s.shown.filter(b => b.kind === 'rat'),
+    run = (secs, who) => {
+      for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    };
+  run(10, { x: 10, z: 30 });
+  assert.ok(rats().length > 4, `${rats().length} out`);
+  for (const b of rats()) assert.ok(Math.hypot(b.x - b.p.x, b.z - b.p.z) < 3);
+  const at = rats()[0].p;
+  run(8, { x: at.x, z: at.z });
+  assert.equal(rats().filter(b => b.p === at).length, 0);
+});

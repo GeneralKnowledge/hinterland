@@ -87,9 +87,9 @@ const look = async (name, o = {}) => {
   if (!LOOK) return;
   // straight from the canvas: the page itself takes half a minute to photograph without a graphics card
   const url = await p.evaluate(o => {
-    if (o.yaw !== undefined) game.st.yaw = o.yaw;
+    game.st.yaw += o.by ?? 0; // from beside
     if (o.pitch !== undefined) game.st.pitch = o.pitch;
-    for (let i = 0; i < 12; i++) game.update(0.05);
+    for (let i = 0; i < (o.n ?? 12); i++) game.update(0.05);
     blind = false;
     for (let i = 0; i < 3; i++) game.draw(true);
     blind = true;
@@ -192,7 +192,7 @@ if (only.includes('catch')) {
   );
   await heard();
   await run(() => goes(1));
-  await look('rope');
+  await look('rope', { by: 0.5 });
   // somebody who holds against it
   const [good] = await run(() => {
     const { horses: K, st } = game,
@@ -228,7 +228,8 @@ if (only.includes('catch')) {
     lead?.led && lead.m > 20,
     `led for ${lead?.m.toFixed(0)} m in a minute, never further than ${lead?.far.toFixed(1)} m behind`,
   );
-  await look('led');
+  await run(() => stands());
+  await look('led', { by: 1.2 });
   await heard();
 }
 if (only.includes('pen')) {
@@ -369,7 +370,7 @@ if (only.includes('ride')) {
     return { l, on: !!K.on, lift: K.lift, sway: K.on?.sway };
   });
   say(r.on && r.l.gallop?.[0] > 7, `ridden: [m/s, m] ${JSON.stringify(r)}`);
-  await look('gallop', { pitch: -0.05 });
+  await look('gallop', { pitch: -0.05, by: 1, n: 5 });
   if (LOOK) {
     await run(() => {
       stands();
@@ -511,7 +512,7 @@ if (only.includes('war')) {
   });
   console.log(JSON.stringify(r));
   if (r.near !== undefined) {
-    await look('strikes', { pitch: -0.05 });
+    await look('strikes', { pitch: -0.12, by: 0.9, n: 1 });
     const e = await run(() => {
       const { now, who, q0, l } = war,
         { horses: K, st, crowd, fight } = game;

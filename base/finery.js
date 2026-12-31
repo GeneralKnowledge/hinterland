@@ -3,8 +3,12 @@
 export const GILT = 15, // whatever metal the court likes best
   ERMINE = 16, // white fur, with the black tips of its tails
   COURT = 17, // cloth in the second colour of the court
-  JEWEL = 18;
+  JEWEL = 18,
+  EMBER = 19; // it glows
 const BOOT = 3,
+  TIMBER = 4,
+  IRON = 6,
+  SECOND = 11,
   WHITE = 7,
   LINEN = 13,
   { sin, cos, PI, max, min, abs, hypot } = Math,
@@ -289,4 +293,130 @@ export function finery(tube, o, fine) {
       );
     }
   });
+
+  // ---- what people in the wild put on so that one knows them by it (camps.js `attired`)
+  // half a collar: the front of it is missing, where it was cut, and some of the chain is not
+  {
+    const m = fine ? 16 : 9,
+      at = u => {
+        const a = (u - 0.5) * 2 * 2.55;
+        return [sin(a) * 0.088, 1.478 + 0.012 * cos(a), 0.004 + cos(a) * 0.088];
+      };
+    for (const y of [0, 0.016, 0.032]) cord(71, IRON, Array.from({ length: m + 1 }, (_, i) => { const [a, b, c] = at(i / m); return [a, b + y, c, 0.0125]; }), 5); // prettier-ignore
+    both(s => ball(71, IRON, [s * 0.062, 1.488, -0.082], 0.02)); // the ears of it, where the bolt went
+    for (let i = 0; i < 6; i++) {
+      const y = 1.455 - 0.032 * i,
+        [d, e] = i % 2 ? [0.013, 0.003] : [0.003, 0.012];
+      const z = front(-0.055, y, 0.016);
+      cord(71, IRON, Array.from({ length: 7 }, (_, j) => [-0.055 + d * sin((j / 6) * TURN), y + 0.021 * cos((j / 6) * TURN), z - e * sin((j / 6) * TURN), 0.0052]), 4); // prettier-ignore
+    }
+  }
+  // strips of two banners, knotted on the right shoulder and at the belt, none as long as the next
+  {
+    const strip = (x, y, z, long, wide, lean, mat, k) => net(72, mat, 2, 5, (u, v) => {
+      const t = v * long, w = wide * (1 - 0.35 * v * (k % 2)), X = x + lean * t + (u - 0.5) * w, Y = y - t - 0.03 * v * abs(u - 0.5 + 0.2 * (k % 3)), over = Y > 0.92 && Y < 1.46;
+      return [X, Y, over ? (z < 0 ? front(X, Y, 0.014 + 0.004 * (k % 3)) : -front(X, Y, 0.014 + 0.004 * (k % 3))) : z * (1 + 0.25 * v) + 0.008 * sin(5 * v + k)];
+    }, { mark: k }); // prettier-ignore
+    for (let i = 0; i < 5; i++) {
+      const mat = i % 2 ? SECOND : COURT;
+      strip(
+        0.135 - 0.032 * i,
+        1.452,
+        -0.1,
+        [0.42, 0.55, 0.34, 0.5, 0.27][i],
+        0.042,
+        -0.16 + 0.03 * i,
+        mat,
+        i,
+      );
+      strip(0.15 - 0.045 * i, 1.452, 0.1, [0.5, 0.36, 0.58, 0.41, 0.3][i], 0.05, -0.1 + 0.03 * i, i % 2 ? COURT : SECOND, i + 5); // prettier-ignore
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TURN + 0.3,
+        [w, d] = [0.182, 0.15];
+      net(72, i % 2 ? SECOND : COURT, 1, 3, (u, v) => { const q = a + (u - 0.5) * 0.36; return [sin(q) * (w + 0.03 * v), 0.965 - [0.24, 0.33, 0.19, 0.29][i % 4] * v, cos(q) * (d + 0.035 * v)]; }, { mark: i }); // prettier-ignore
+    }
+    ball(72, COURT, [0.14, 1.468, -0.03], 0.034);
+    cord(72, SECOND, Array.from({ length: 13 }, (_, i) => [sin((i / 12) * TURN) * 0.182, 0.968, cos((i / 12) * TURN) * 0.15, 0.014]), 5); // prettier-ignore
+  }
+  // a pot with a fire in it, in a cradle of sticks on the back
+  tube(73, BOOT, [[0, 1.08, 0.255, 0.03, 0.03], [0, 1.09, 0.255, 0.085, 0.085], [0, 1.18, 0.255, 0.128, 0.122], [0, 1.28, 0.255, 0.118, 0.112], [0, 1.335, 0.255, 0.085, 0.08], [0, 1.365, 0.255, 0.1, 0.095], [0, 1.355, 0.255, 0.075, 0.07]], n); // prettier-ignore
+  tube(73, EMBER, [[0, 1.33, 0.255, 0.078, 0.073], [0, 1.352, 0.255, 0.05, 0.045], [0, 1.36, 0.255, 0.008, 0.008]], n); // prettier-ignore
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TURN;
+    ball(73, EMBER, [sin(a) * 0.04, 1.362, 0.255 + cos(a) * 0.035], 0.02, i);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TURN + 0.4; // holes in the side of it, for the draught
+    ball(73, EMBER, [sin(a) * 0.112, 1.2, 0.255 + cos(a) * 0.107], 0.017, i, 4);
+  }
+  both(s => {
+    cord(73, TIMBER, [[s * 0.1, 0.98, 0.15, 0.012], [s * 0.115, 1.2, 0.15, 0.012], [s * 0.13, 1.5, 0.165, 0.01]], 5); // prettier-ignore
+    cord(73, BOOT, [[s * 0.115, 1.42, 0.14, 0.012], [s * 0.125, 1.484, 0.03, 0.014], [s * 0.12, 1.42, front(0.12, 1.42, 0.012), 0.013], [s * 0.125, 1.26, front(0.125, 1.26, 0.012), 0.012], [s * 0.165, 1.08, -0.05, 0.012], [s * 0.13, 1.05, 0.13, 0.012]], 5); // prettier-ignore
+  });
+  for (const y of [1.05, 1.42])
+    cord(
+      73,
+      TIMBER,
+      [
+        [-0.125, y, 0.155, 0.011],
+        [0.125, y, 0.155, 0.011],
+      ],
+      5,
+    );
+  cord(73, TIMBER, [[-0.11, 1.075, 0.155, 0.011], [-0.06, 1.07, 0.35, 0.01], [0.06, 1.07, 0.35, 0.01], [0.11, 1.075, 0.155, 0.011]], 5); // prettier-ignore
+  // ribs and long bones over the breast, a cord down the middle
+  for (let i = 0; i < 6; i++) {
+    const y = 1.4 - 0.052 * i,
+      w = 0.142 - 0.007 * abs(i - 2);
+    both(s => cord(74, WHITE, [0.06, 0.3, 0.55, 0.8, 1].map((k, j) => { const x = s * w * k, Y = y - 0.024 * k * k + 0.004 * ((i * 3 + s) % 3); return [x, Y, front(x, Y, 0.013), [0.013, 0.0095, 0.0085, 0.009, 0.011][j]]; }), 5)); // prettier-ignore
+  }
+  cord(
+    74,
+    BOOT,
+    [1.45, 1.36, 1.25, 1.12, 1.06].map(y => [0, y, front(0, y, 0.02), 0.006]),
+    4,
+  );
+  both(s => cord(74, BOOT, [[s * 0.012, 1.44, front(0, 1.44, 0.014), 0.006], [s * 0.1, 1.492, -0.03, 0.007], [s * 0.1, 1.47, 0.085, 0.007]], 4)); // prettier-ignore
+  ball(74, WHITE, [0, 1.055, front(0, 1.055, 0.03)], 0.03, 0, 6);
+  // two boards before the face, and one looks out between them
+  for (const [y0, y1, k] of [[1.545, 1.652, 1], [1.676, 1.775, 1]])
+    net(75, TIMBER, 6, 2, (u, v) => { const a = (u - 0.5) * 1.75, y = y0 + (y1 - y0) * v; return [sin(a) * 0.112 * k, y - 0.012 * abs(u - 0.5), -cos(a) * 0.13 - 0.012 + (y < 1.6 ? 0.1 * (1.6 - y) : 0)]; }); // prettier-ignore
+  both(s => cord(75, TIMBER, [[s * 0.09, 1.56, -0.088, 0.011], [s * 0.094, 1.665, -0.092, 0.012], [s * 0.09, 1.782, -0.088, 0.011]], 5)); // prettier-ignore
+  cord(
+    75,
+    TIMBER,
+    [
+      [0, 1.55, -0.142, 0.011],
+      [0, 1.6, -0.152, 0.014],
+      [0, 1.655, -0.15, 0.01],
+    ],
+    5,
+  );
+  for (const y of [1.625, 1.72]) cord(75, BOOT, Array.from({ length: 9 }, (_, i) => { const a = PI / 2 + 0.2 + (i / 8) * (-PI - 0.4); return [sin(a) * 0.1, y, 0.0 + cos(a) * 0.108 * (cos(a) < 0 ? 1 : 1), 0.006]; }).map(([x, y, z, r]) => [x, y, abs(z), r]), 4); // prettier-ignore
+  // something on a string
+  both(s => cord(76, BOOT, [[s * 0.085, 1.5, 0.03, 0.005], [s * 0.088, 1.45, front(s * 0.088, 1.45, 0.008), 0.005], [s * 0.012, 1.31, front(0, 1.31, 0.01), 0.005]], 4)); // prettier-ignore
+  {
+    const z = front(0, 1.27, 0.02);
+    cord(76, WHITE, [[0, 1.315, z, 0.008], [0.006, 1.285, z - 0.004, 0.02], [0, 1.25, z - 0.004, 0.024], [-0.008, 1.215, z, 0.013], [-0.004, 1.19, z, 0.004]], 6); // prettier-ignore
+    both(s => cord(76, TIMBER, [[s * 0.014, 1.312, z, 0.006], [s * 0.04, 1.285, z, 0.008], [s * 0.046, 1.25, z + 0.002, 0.004]], 4)); // prettier-ignore
+  }
+  // the iron shoulder of somebody who had two: three plates, one over the next, on the right only, and a strap across
+  for (const [i, x, y, r, d] of [[0, 0.17, 1.5, 0.072, 0.082], [1, 0.2, 1.46, 0.072, 0.084], [2, 0.218, 1.41, 0.066, 0.078]])
+    tube(77, IRON, [[x - 0.012, y + 0.022, 0, 0.02, 0.024], [x - 0.006, y + 0.016, 0, r * 0.7, d * 0.7], [x, y - 0.012, 0, r, d], [x + 0.004, y - 0.055, 0, r + 0.006, d + 0.007], [x + 0.004, y - 0.058, 0, r - 0.004, d - 0.003]].map(q => (i ? q : q)), n); // prettier-ignore
+  for (let i = 0; i < 3; i++) cord(77, IRON, [[0.165 + 0.026 * i, 1.518 - 0.014 * i, -0.036 + 0.036 * i, 0.011], [0.185 + 0.036 * i, 1.578 - 0.02 * i, -0.044 + 0.044 * i, 0.0015]], 5); // prettier-ignore
+  both(s => cord(77, BOOT, [[0.15, 1.46, s * 0.085, 0.012], [0.05, 1.37, -s * front(0.05, 1.37, 0.012) * 1, 0.012], [-0.08, 1.26, -s * front(-0.08, 1.26, 0.012), 0.012], [-0.17, 1.19, s * 0.04, 0.012]].map(([x, y, z, r]) => [x, y, z, r]), 5)); // prettier-ignore
+  // sticks out of the fire, tied round the head
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * TURN + 0.15,
+      l = 0.075 + (0.06 * ((i * 7) % 5)) / 4,
+      at = (k, y) => [
+        sin(a + 0.12 * k) * (0.1 + 0.035 * k),
+        y,
+        0.002 + cos(a + 0.12 * k) * (0.116 + 0.035 * k),
+      ];
+    cord(78, BOOT, [[...at(0, 1.7), 0.0085], [...at(0.5, 1.735 + l * 0.5), 0.0095], [...at(1, 1.735 + l), 0.007]], 5); // prettier-ignore
+    if (i % 3 !== 1) ball(78, EMBER, at(1.05, 1.742 + l), 0.0085, i, 4);
+  }
+  cord(78, BOOT, Array.from({ length: 15 }, (_, i) => [sin((i / 14) * TURN) * 0.104, 1.716, 0.002 + cos((i / 14) * TURN) * 0.12, 0.011]), 5); // prettier-ignore
 }

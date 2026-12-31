@@ -847,10 +847,12 @@ function carried(P, S) {
       ];
     if (b >= 60 && b < 80) {
       const on = b - 60;
-      if (on < 2 || on === 5 || on === 9) q = [PART.head, 0, 0];
+      if (on < 2 || on === 5 || on === 9 || on === 15 || on === 18) q = [PART.head, 0, 0];
       else if (on === 2) q = [PART.hips, PART.thighL, 0.3];
       else if (on === 7) q = [PART.head, PART.chest, 0.75];
-      else if (on === 10) q = [PART.chest, PART.armL + R, 0.4];
+      else if (on === 10 || on === 17) q = on === 10 || x > 0.1 ? [PART.chest, PART.armL + R, 0.4] : [PART.chest, 0, 0];
+      else if (on === 11 || on === 13) q = [PART.chest, 0, 0];
+      else if (on === 12 && y < 0.95) q = [PART.hips, PART.thighL + R, r(0.95, 0.6, y) * 0.6];
       else if (on !== 8) q = y > 1.36 && Math.abs(x) > 0.1 ? [PART.chest, PART.armL + R, 0.25] : [PART.hips, PART.chest, r(0.98, 1.32, y)]; // prettier-ignore
     }
     if (b === 22 || b === 31 || b === 32 || b === 52 || b === 53 || b === 59 || b === 68) {

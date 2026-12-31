@@ -16,6 +16,15 @@ export const FINERY = {
   mantle: 256, // to the ground, with an edge of white fur
   plume: 512, // on a hat with a brim
   braid: 1024, // on the shoulders
+  // what people in the wild wear so that one knows them by it (folkways.js BADGES), out of whatever there is
+  yoke: 2048, // half an iron collar, cut open, with links hanging off it
+  tatters: 4096, // strips of two banners over one shoulder and round the waist
+  pot: 8192, // a clay pot of embers on the back
+  bones: 16384, // laced together over the breast
+  visor: 32768, // boards before the face, with a slit
+  charm: 65536, // something on a string
+  spaulder: 131072, // one shoulder of iron, from somebody who had two
+  burnt: 262144, // a crown of charred sticks, still glowing at the tips
 };
 export const CUT = { short: 1, long: 2, ring: 3, thin: 4, none: 5 }, // ring: bald but for the sides; thin: it has begun to go
   BEARD = { none: 0, stubble: 1, full: 2, point: 3, lip: 4, great: 5 }, // lip: only that, great: down to the breast

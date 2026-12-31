@@ -621,7 +621,10 @@ export class Folkways {
     ways.because.night = ways.because.rite = o?.id;
     b.sure = max(b.sure, 0.5);
     this.#note('gather', floor(day), b.x, b.z, { by: b.id, what: ways.night, of: ways.own, how: ways.rite, w: 1, why: because(o?.id) }); // prettier-ignore
-    b.folk.badge ??= this.#badge(e.thing, o?.id);
+    if (!b.folk.badge) {
+      const g = this.#badge(e.thing, o?.id);
+      if (!['charm', 'mask'].includes(g.what) || this.r() < 0.35) b.folk.badge = g;
+    }
     this.bands.onChange(b, 'ways');
   }
   // One thing that all of them wear, so that one knows them by it: it says what they come from. What kind of thing it is follows from what kind of thing that was.
@@ -1241,7 +1244,7 @@ export class Folkways {
     const { says: S, kept, finds, lost = 0, wear, worn, badge, rose, admire } = b.folk,
       fights = b.ways.rite === 'spar' || ['fists'].includes(S.quarrel?.is) || (['pays', 'weaker', 'serves'].includes(S.war?.is) && admire.force > 0.2), // prettier-ignore
       is = q => (S[q]?.sure > 0.3 ? S[q].is : null);
-    return { dead: lost ? is('dead') : null, strangers: is('strangers'), lead: is('lead'), have: is('have'), of: S.lead?.of ?? S.dead?.of ?? null, kept: kept.length, finds, gone: lost, wear, worn, ...(badge && { badge: badge.what }), ...(rose && { rose: rose.worn }), ...(fights && { fights }) }; // prettier-ignore
+    return { dead: lost ? is('dead') : null, strangers: is('strangers'), lead: is('lead'), have: is('have'), of: S.lead?.of ?? S.dead?.of ?? null, kept: kept.length, finds, gone: lost, wear, worn, ...(badge && { badge: badge.what }), ...(rose && { rose: rose.worn }), ...(fights && { fights }), ...(b.ways.own && { rite: b.ways.rite }) }; // prettier-ignore
   }
   // One of those who are kept is let go, or taken away. by: who did it.
   frees(b, m, by, why) {

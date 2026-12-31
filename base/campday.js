@@ -67,7 +67,14 @@ class Track {
   }
 }
 
-export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
+// Where those practise who live by it (folkways.js `fights`): a ring trodden bare, and posts to strike at beside it. camps.js draws it.
+export const RING = [-17.2, -1.4],
+  POSTS = [
+    [-16.2, -5.6],
+    [-18.4, -6],
+    [-20.4, -5.2],
+  ];
+export function plan(b, day, { wake = 0.05, gathers = false, land = {}, drills = false } = {}) {
   const men = b.men.filter(m => !m.out),
     ways = b.ways ?? {},
     many = b.men.length,
@@ -457,6 +464,27 @@ export function plan(b, day, { wake = 0.05, gathers = false, land = {} } = {}) {
       t.go([x, z]).until(meal - 0.015, more);
     }
     sit(t, meal).until(meal + 0.05, { act: food ? 'gnaw' : 'sit-ground-idle', sit: 1, yaw: seatOf(t.id)[2] });
+  }
+  // ---- those who live by their fists are at it every day, before anything else is done
+  if (drills) {
+    const l = all.filter(t => !small.includes(t) && t.t < 0.6 && t.id !== P.second),
+      [p, q] = l,
+      from = max(p?.t ?? 0, q?.t ?? 0) + 0.012;
+    P.drill = l.length > 1 ? [from, from + 0.04] : null;
+    l.slice(0, l.length > 1 ? 2 : 0).forEach((t, k) => {
+      const s = k ? 1 : -1,
+        yaw = s * (PI / 2);
+      t.go([RING[0] + 0.55 * s, RING[1]]).until(from, { act: 'fighting-idle', yaw });
+      for (let u = 0; t.t < from + 0.04 && u < 60; u++) {
+        const mine = h(u, 141) < 0.5 === !!k;
+        t.stay(0.00046, { act: mine ? ['punch-jab', 'punch-cross', 'melee-hook'][floor(3 * h(u, 142))] : h(u, 143) < 0.5 ? 'hit-head' : 'fighting-idle', yaw }); // prettier-ignore
+        if (u % 5 === 4) t.stay(0.0012, { act: 'fighting-idle', yaw });
+      }
+    });
+    l.slice(2, 2 + POSTS.length).forEach((t, k) => {
+      const [x, z] = POSTS[k];
+      t.go([x, z + 0.95]).stay(0.036, { act: k % 2 ? 'one-hand-slash-combo' : 'sword-attack', gear: 4, yaw: 0 }); // prettier-ignore
+    });
   }
   // ---- and then either it is a night for it, or there is more to do
   const free2 = all.filter(t => !small.includes(t) && t.t < 0.575 && t.id !== P.second);

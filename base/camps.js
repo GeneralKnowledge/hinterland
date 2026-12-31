@@ -14,6 +14,7 @@ import { stick, put, rag, firestones } from './goods.js';
 import { drum } from './homestead.js';
 import { heap } from './handmade.js';
 import { dens } from './camp.js';
+import { RING, POSTS } from './campday.js';
 import { KIT, dyed, told } from './clothes.js';
 import { DYES } from './homes.js';
 import { WEAR, GEAR, WILD, SKINS } from './crowd.js';
@@ -829,7 +830,7 @@ export function parts({ first, also = [] }, all = [], land = {}) {
   if (first.about !== 'fire' && HELD(first.about)) (o.hang = first.about), (o.out = first.feel === 'fear'), say('hang', first);
   if (legs) say('gait', legs);
   return { ...o, why };
-}; // prettier-ignore
+} // prettier-ignore
 // Draws that. names: how many dead of theirs there are.
 export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}, h) {
   const part = (of, ...only) => camps[of](b, { many, shore, only, site }, h);
@@ -896,7 +897,7 @@ export function built(b, o, { many = 8, shore = null, names = 5, site = 0 } = {}
 
 // What a people has settled (folkways.js), as far as it can be seen from outside: o: { dead, strangers, lead, of: the thing it goes by, kept: how many, finds }.
 // Each stands outside the ring where they sit and sleep, on a side of its own.
-export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = [], gone = 3 }, h) {
+export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = [], gone = 3, badge, rose, fights, rite }, h) {
   const spot = (a, r) => [sin(a) * r, cos(a) * r],
     n = max(1, Math.min(5, gone));
   if (dead === 'trees')
@@ -965,6 +966,83 @@ export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = 
     b.block(x, y - 0.05, z, 1, 0.6, 0.6, { ...w });
     b.block(x, y + 0.5, z - 0.28, 1, 1.2, 0.12, { ...w });
   }
+  if (rose) {
+    // what was round their necks, cut through and nailed up where whoever comes in has to pass it, one above the other
+    const g = GAPS[0][0] + 0.13,
+      [x, z] = spot(g, 24),
+      y = h(x, z);
+    drum(b, [x, y - 0.4, z], [x + 0.08, y + 3.5, z], 0.14, w, 8);
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.1,
+        Y = y + 0.9 + 0.23 * i,
+        c = [x + sin(a) * 0.2, Y, z + cos(a) * 0.2],
+        open = 0.9 + 0.5 * chance(i, 81),
+        m = rose === 'a rope' ? reed : rose === 'gold' || rose === 'amber' ? { mat: STRAW, ...no } : iron;
+      let p = null;
+      for (let k = 0; k <= 7; k++) {
+        const t = open / 2 + (k / 7) * (2 * PI - open),
+          q = [c[0] + sin(a) * 0.1 + cos(a) * 0.14 * sin(t), Y - 0.14 * cos(t), c[2] + cos(a) * 0.1 - sin(a) * 0.14 * sin(t)];
+        if (p) stick(b, p, q, 0.022, m);
+        p = q;
+      }
+      if (i % 3 === 0) for (let k = 0; k < 5; k++) stick(b, [c[0] + sin(a) * 0.1, Y - 0.14 - 0.09 * k, c[2] + cos(a) * 0.1], [c[0] + sin(a) * 0.1 + 0.03 * (k % 2), Y - 0.2 - 0.09 * k, c[2] + cos(a) * 0.1 + 0.03 * ((k + 1) % 2)], 0.017, m); // prettier-ignore
+    }
+  }
+  if (fights) {
+    // a ring trodden bare, with a rope of stones round it, and posts wound with straw that have been hit for a long time
+    const [x, z] = RING;
+    b.block(x, h(x, z) - 0.09, z, 4.6, 0.12, 4.6, { mat: EARTH, yaw: 0.4, ...no });
+    for (let i = 0; i < 15; i++) {
+      const a = (i / 15) * 2 * PI,
+        [X, Z] = [x + sin(a) * 2.7, z + cos(a) * 2.7];
+      if (i !== 4) b.block(X, h(X, Z) - 0.1, Z, 0.34 + 0.2 * chance(i, 82), 0.24 + 0.16 * chance(i, 83), 0.3, { mat: STONE, yaw: 3 * chance(i, 84), ...no }); // prettier-ignore
+    }
+    POSTS.forEach(([X, Z], i) => {
+      const y = h(X, Z);
+      drum(b, [X, y - 0.4, Z], [X + 0.12 * (chance(i, 85) - 0.5), y + 1.75, Z], 0.11, w, 7);
+      drum(b, [X, y + 0.95, Z], [X, y + 1.45, Z], 0.17, reed, 8);
+      stick(b, [X - 0.5, y + 1.32, Z], [X + 0.5, y + 1.3 + 0.1 * chance(i, 86), Z], 0.045, w);
+      if (i) b.block(X + 0.02, y + 1.72, Z, 0.24, 0.26, 0.24, { mat: IRON, tx: 0.7, tz: 0.7, ...no }); // somebody's helmet
+    });
+  }
+  if (badge === 'colours')
+    // the banners of both sides, on one pole each and leaning together, so that nobody can say which side this is
+    for (const s of [-1, 1]) {
+      const [x, z] = spot(3.95 + 0.05 * s, 11.3),
+        [X, Z] = spot(3.95 - 0.03 * s, 11.6),
+        y = h(x, z),
+        u = cos(3.95),
+        v = -sin(3.95);
+      drum(b, [x, y - 0.3, z], [X, y + 3.9, Z], 0.05, w, 6);
+      for (let k = 0; k < 4; k++) {
+        const t = (0.16 + 0.24 * k) * s,
+          low = [1.5, 2.1, 1.75, 2.4][(k + (s > 0 ? 2 : 0)) % 4];
+        sheet(b, [[X + u * t, y + 3.75, Z + v * t], [X + u * (t + 0.22 * s), y + 3.72, Z + v * (t + 0.22 * s)], [X + u * (t + 0.2 * s) + 0.08, y + low, Z + v * (t + 0.2 * s) + 0.06], [X + u * t + 0.05, y + low - 0.12, Z + v * t + 0.06]], rag(s > 0 ? 3 : 9)); // prettier-ignore
+      }
+      stick(b, [X, y + 3.78, Z], [X + u * 1.2 * s, y + 3.74, Z + v * 1.2 * s], 0.03, w);
+    }
+  if (badge === 'pot')
+    // fire carried out to the edge of the camp in baskets on poles, one beside each way in and one behind
+    for (const a of [GAPS[0][0] - 0.16, GAPS[1][0] + 0.16, 5.35]) {
+      const [x, z] = spot(a, 18.5),
+        y = h(x, z);
+      for (let k = 0; k < 3; k++) drum(b, [x + 0.42 * sin(k * 2.1), y - 0.3, z + 0.42 * cos(k * 2.1)], [x - 0.13 * sin(k * 2.1), y + 2.3, z - 0.13 * cos(k * 2.1)], 0.05, w, 6); // prettier-ignore
+      for (let k = 0; k < 8; k++) stick(b, [x + 0.14 * sin(k * 0.785), y + 2.05, z + 0.14 * cos(k * 0.785)], [x + 0.32 * sin(k * 0.785), y + 2.62, z + 0.32 * cos(k * 0.785)], 0.022, { mat: BURNT, ...no }); // prettier-ignore
+      b.block(x, y + 2.15, z, 0.36, 0.34, 0.36, { mat: GLOW, tx: 0.6, tz: 0.6, ...no });
+    }
+  if (rite === 'leap') {
+    // the bed of embers they jump (gathering.js LEAP): stones on both sides, ash, and what still glows in it
+    const [x, z] = spot(2.05, 6.7),
+      along = (u, v) => [x + cos(2.05) * u + sin(2.05) * v, z - sin(2.05) * u + cos(2.05) * v];
+    for (let i = 0; i < 12; i++) {
+      const [X, Z] = along(-0.62 + 0.115 * i, (i % 3) * 0.55 - 0.55);
+      b.block(X, h(X, Z) - 0.05, Z, 0.5, 0.11 + 0.05 * chance(i, 87), 0.6, { mat: i % 3 === 1 ? GLOW : BURNT, yaw: i, ...no });
+    }
+    for (let i = 0; i < 14; i++) {
+      const [X, Z] = along(i % 2 ? 0.95 : -0.95, -1.1 + 0.17 * i);
+      b.block(X, h(X, Z) - 0.06, Z, 0.28, 0.2 + 0.1 * chance(i, 88), 0.26, { mat: STONE, yaw: 2 * i, ...no });
+    }
+  }
   if (have === 'drowned' || have === 'lowest') return;
   // what they have found, kept where all can see it
   finds.slice(0, 3).forEach((t, i) => {
@@ -978,7 +1056,7 @@ export function customs(b, { dead, strangers, lead, have, of, kept = 0, finds = 
     drum(b, [x, h(x, z) - 0.3, z], [x, h(x, z) + 1.3, z], 0.09, w, 7);
     b.block(x + 0.6, h(x, z) - 0.02, z, 1, 0.12, 1.8, { ...reed, yaw: 0.3 * i });
   }
-}; // prettier-ignore
+} // prettier-ignore
 
 // ---------------------------------------------------------------- what they have on
 // id: their own number. first: whoever speaks for them. Comes back as the crowd takes it (crowd.js): wear, fit, hood, tall, build, gear, tone, and gait, how they
@@ -1074,13 +1152,18 @@ export function dressed(o, id, { first = false } = {}) {
   const skin = !o.out && { 'a wolf': SKINS.wolf, 'a bear': SKINS.bear, 'a stag': SKINS.stag, 'a raven': SKINS.raven }[o.about];
   if (skin && (first || h(3) < 0.5)) d.worn = skin;
   return { ...d, ...gait };
-}; // prettier-ignore
+} // prettier-ignore
 
 // How a people goes about that has come to it by itself (folkways.js): wear: 'plain' | 'bloody' | 'fine' | 'patched' | 'alike' | 'bare' | 'masked'. band: a number of theirs, so that
 // they have a colour. kept: one of those who are there against their will; worn: what marks these ('a rope', 'iron', 'gold', 'paint' ...).
 const METAL = { gold: 0, amber: 0, silver: 1, iron: 1, salt: 1, copper: 2 },
   PAINT = { 'red ochre': 0x9a1420, 'blue clay': 0x1f3a8a, paint: 0xc8841a };
-export function attired(d, { wear, worn, band = 0, kept = false }, id, { first = false } = {}) {
+export function attired(
+  d,
+  { wear, worn, band = 0, kept = false, badge, fights = false },
+  id,
+  { first = false } = {},
+) {
   const h = k => hash(id, k, 2046),
     own = dyed(
       [0x7a2a20, 0x26406a, 0x2d5030, 0x96701e, 0x29242c, 0x8c3a1e, 0x4c4038, 0x70828c][Math.abs(band) % 8],
@@ -1129,6 +1212,26 @@ export function attired(d, { wear, worn, band = 0, kept = false }, id, { first =
     kit |= KIT.cowl + KIT.cloak;
     o.worn = first ? skull : h(1) < 0.5 ? feathers : 0;
     o.hood = WILD.ash;
+  }
+  if (badge && !kept) {
+    // over all of that, the one thing by which one knows them. The first of them has it more so
+    const has = k => (first || h(20) < k ? 1 : 0),
+      [, had = 0, colour = 0x7a2a20, rich = 0] = look,
+      two = Math.abs(band) % 4,
+      put = { collar: FINERY.yoke, colours: FINERY.tatters, pot: FINERY.pot, bones: FINERY.bones, mask: FINERY.visor, charm: FINERY.charm }[badge] ?? 0; // prettier-ignore
+    let l = had | put | (fights && has(0.35) ? FINERY.spaulder : 0);
+    if (badge === 'collar' && fights) l |= FINERY.tatters;
+    if (badge === 'pot' && first) l |= FINERY.burnt;
+    if (badge !== 'mask' && badge !== 'bones') kit &= ~(KIT.cloak | KIT.cowl);
+    if (badge === 'collar' || badge === 'charm') kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
+    if (l & (FINERY.burnt | FINERY.visor)) kit &= ~KIT.straw;
+    if (l & FINERY.burnt) kit &= ~(KIT.cowl | KIT.kerchief);
+    if (badge !== 'mask') o.worn = (o.worn ?? 0) & ~(mantle | plates | teeth);
+    if (l & (FINERY.burnt | FINERY.visor)) o.worn = (o.worn ?? 0) & ~(helmet | feathers | skull);
+    if (l & FINERY.tatters) {
+      trim = dyed([0x2b3c56, 0xa89f8a, 0x35503a, 0x80642c][two]);
+      look = [look[0] ?? 0, l, [0x74241e, 0x2c3f6e, 0x9a6f26, 0x4a2f4c][two], rich];
+    } else look = [look[0] ?? 0, l, colour, rich];
   }
   return { ...o, fit: [kit, main, trim, how, ...look] };
 }

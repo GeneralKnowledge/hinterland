@@ -42,19 +42,21 @@ test('a wish goes from one to another by people who know each other, and comes o
   let seen = 0,
     far = 0;
   for (let seed = 1; seed < 14 && (seen < 5 || far < 2); seed++) {
-    const { t, l, c } = begun(seed, 30),
+    const { t, l } = begun(seed, 30),
       note = l.note.bind(l);
     l.note = (k, ...r) => {
       const e = note(k, ...r);
       if (k === 'talked round') {
         seen++;
         far = Math.max(far, e.through.length);
-        assert.equal(new Set(e.through).size, e.through.length, 'nobody twice');
-        assert.ok(!e.through.includes(e.by), 'nobody talks themselves round');
+        // the people themselves: two of them may have the same name
+        const at = t.court(e.to),
+          ids = at.soft.chain().map(p => p.id);
+        assert.equal(new Set(ids).size, ids.length, 'nobody twice');
+        assert.ok(!ids.includes(at.lord.id), 'nobody talks themselves round');
       }
       return e;
     };
-    void c;
     t.advance(6 * YEAR);
   }
   assert.ok(seen >= 5 && far > 1, `${seen}, ${far}`);

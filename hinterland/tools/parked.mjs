@@ -60,7 +60,7 @@ async function lives(where, n) {
       if (war) T.declare(...T.sides);
       const all = () =>
           JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() }), (k, v) =>
-            typeof v === 'string' && v[0] === '{' ? JSON.parse(v) : v,
+            typeof v === 'string' && /^\{["}]/.test(v) ? JSON.parse(v) : v,
           ),
         first = all();
       g.visit({ ...spot, yaw: 0, pitch: 0 }, { unseen: true });

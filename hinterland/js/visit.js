@@ -313,6 +313,7 @@ export function stops(g) {
           ['Small things: a dream', 'dream'],
           ['Small things: two pumpkins', 'judge'],
           ['Small things: a smell', 'smell'],
+          ['Small things: one that nobody has thought of', 'odd'],
         ].map(([n, k]) => [n, () => errands.go('happens', k)]),
         ...[
           ['The empty armoury: the captain', 'captain'],

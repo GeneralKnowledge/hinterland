@@ -5,7 +5,7 @@
 //
 // It comes to everybody by the same rules, whoever plays among them. Somebody of a place makes up their own mind after some days, by what they are like;
 // whoever comes by before that may say what they would do. The one who is playing chooses for themselves, or lets it go by.
-// Nobody has the same kind twice.
+// Nobody has the same kind twice. Most of what comes is in no list: the kind `odd` puts together what is in the world with what can be the matter (oddly.js).
 //
 // Kept in trade.s.happens: { next, live: [happening], had: { person: { kind: day } }, nick: { person: word }, luck: { person: -1 to 1 }, grows: { place: { good: a day } } }.
 // The traveller's own are kept in the ledger's store instead (mine), for they are no part of the world until something is done about them.
@@ -15,9 +15,10 @@ import { draw, hash } from './random.js';
 import { because } from './ledger.js';
 import { GOODS, SMALL } from './everyday.js';
 import { WAYS as DOINGS } from './tales.js';
+import { odd } from './oddly.js';
 
 const { floor, max, min, round } = Math,
-  OFTEN = 0.014, // a day, at a place with people one could ask
+  OFTEN = 0.02, // a day, at a place with people one could ask
   LIVE = 40, // at one time, in the whole land
   KEEPS = 5, // days one that is over is still kept
   AGO = 220, // days back that something lost can come from
@@ -524,6 +525,9 @@ export const KINDS = {
   },
 };
 
+// and all those that nobody has thought of
+KINDS.odd = odd(CREATURES, THINGS);
+
 export class Happens {
   constructor(trade) {
     this.trade = trade;
@@ -660,16 +664,25 @@ export class Happens {
   comes(p, n, only) {
     const book = p.id === 'you' ? this.mine : this.s,
       had = book.had[p.id] ?? {};
-    if (book.live.some(h => h.who === p.id && !h.over)) return null;
+    if (this.busy(p)) return null;
     const l = [];
     for (const [kind, K] of Object.entries(KINDS)) {
-      if (kind in had || (only && kind !== only)) continue;
+      if ((kind in had && !K.many) || (only && kind !== only)) continue;
       const o = K.fits(this, p, n);
       if (o) l.push([kind, o]);
     }
     if (!l.length) return null;
     const [kind, { k: _, ...o }] = this.by(l, ([, o]) => o.k);
     return this.begin(p, kind, o, n.id);
+  }
+  // Somebody has one thing on their mind at a time. Whoever plays may have an old goose behind them and still be asked something new.
+  busy(p) {
+    return p.id === 'you'
+      ? this.mine.live.some(h => !h.over && !h.did)
+      : this.s.live.some(h => h.who === p.id && !h.over);
+  }
+  has(p, key) {
+    return key in ((p.id === 'you' ? this.mine : this.s).had[p.id] ?? {});
   }
   // The same to whoever plays, who is near n. kind: only that.
   yours(n, only) {
@@ -683,8 +696,8 @@ export class Happens {
   begin(p, kind, o, node = p.node) {
     const book = p.id === 'you' ? this.mine : this.s,
       had = (book.had[p.id] ??= {});
-    if (kind in had || book.live.some(h => h.who === p.id && !h.over)) return null;
-    had[kind] = this.day;
+    if ((o.key ?? kind) in had || this.busy(p)) return null;
+    had[o.key ?? kind] = this.day;
     const h = { id: book.next++, kind, who: p.id, name: p.name, node, day: this.day, by: this.day + 2 + floor(4 * this.r()), ...o }; // prettier-ignore
     if (h.from) h.e = h.from;
     book.live.push(h);
@@ -780,11 +793,19 @@ export class Happens {
   // Somebody comes in the night to a place where an animal has a friend. Gives the deed, if it woke the house, and then nothing is taken.
   wakes(node, thief, what) {
     for (const h of this.s.live) {
-      if (h.kind !== 'fond' || h.did !== 'keep' || h.over || h.node !== node) continue;
+      const pet =
+        h.kind === 'odd' ? h.left === 'has' && h.m.k : h.kind === 'fond' && h.did === 'keep' && h.what;
+      if (!CREATURES[pet] || h.over || h.node !== node) continue;
       const p = this.whose(h);
-      if (!p || p.id === thief.id || this.r() > (CREATURES[h.what].wakes ?? 0)) continue;
-      const e = this.tells(h, 'raised the alarm', p, { of: thief.name, mind: thief.id, good: what, w: 1 });
-      if (!h.nick) this.calls(h, p, h.what);
+      if (!p || p.id === thief.id || this.r() > (CREATURES[pet].wakes ?? 0)) continue;
+      const e = this.tells(h, 'raised the alarm', p, {
+        what: pet,
+        of: thief.name,
+        mind: thief.id,
+        good: what,
+        w: 1,
+      });
+      if (!h.nick) this.calls(h, p, pet);
       return e;
     }
     return null;

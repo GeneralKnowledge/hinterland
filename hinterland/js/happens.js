@@ -8,6 +8,7 @@
 import { GEAR } from 'base/crowd.js';
 import { CREATURES, SAYINGS, THINGS } from 'base/happens.js';
 import { GOODS } from 'base/everyday.js';
+import { TURNS, ended, settles, whole, words as oddly } from 'base/oddly.js';
 import { D } from './asking.js';
 import { Beside } from './beside.js';
 import { GOES, WORDS } from './happenwords.js';
@@ -15,6 +16,7 @@ import { Wolves } from './wolf.js';
 
 const { sin, cos, hypot, floor } = Math,
   FIRST = 530000, // ids of these people
+  MOST = 5, // of the traveller's own that go on at once
   GAP = 2, // days between two of the traveller's own, at least
   CHANCE = 0.06, // sixteen times a day, once that has gone by
   SEEN = 170,
@@ -46,7 +48,11 @@ export class Happenings {
   }
   // The traveller's own that is going on, if there is one.
   get now() {
-    return this.mine?.live.find(h => !h.over) ?? null;
+    return this.own.find(h => !h.did) ?? this.own[0] ?? null;
+  }
+  // All of the traveller's own that go on: something can come while an old one still goes along behind.
+  get own() {
+    return this.mine?.live.filter(h => !h.over) ?? [];
   }
   get day() {
     return this.g.date();
@@ -56,6 +62,7 @@ export class Happenings {
     const place = id => this.trade.node[id]?.name ?? 'the next place',
       one = CREATURES[h.what]?.one ?? THINGS[h.what]?.one,
       G = GOODS[h.what];
+    if (h.kind === 'odd') return { ...h, thing: h.m.one, name: bare(h.m.one), coin: h.m.coin };
     return {
       ...h,
       name: one ? bare(one) : '',
@@ -72,6 +79,18 @@ export class Happenings {
       single: G?.one,
     };
   }
+  // What is said of it: from the list, or put together from what it is.
+  #said(h) {
+    return h.kind === 'odd' ? oddly(h) : WORDS[h.kind];
+  }
+  // The animal in it that goes along with whoever it has come to, if there is one.
+  #pet(h) {
+    if (h.kind === 'fond') return h.what;
+    return h.kind === 'odd' && ['stays', 'strange', 'named'].includes(h.turn) && CREATURES[h.m.k] && (!h.did || h.left === 'has') ? h.m.k : null; // prettier-ignore
+  }
+  #key(h) {
+    return h.kind === 'fond' ? 'mine' : `mine ${h.id}`;
+  }
   #line(o, w) {
     return typeof o === 'function' ? o(w) : o;
   }
@@ -87,7 +106,7 @@ export class Happenings {
     if (!this.#place(h, n)) {
       // nowhere for it to be: as if it had not been, and it may come another day
       this.mine.live = this.mine.live.filter(o => o !== h);
-      delete this.mine.had.you[h.kind];
+      delete this.mine.had.you[h.key ?? h.kind];
       return null;
     }
     return h;
@@ -96,6 +115,11 @@ export class Happenings {
     const { g } = this,
       { st } = g,
       w = this.words(h);
+    const way = h.kind === 'odd' && TURNS[h.turn].you;
+    if (way === 'beside') h.where = 'across your feet';
+    if (way === 'thing') h.where = 'in the grass';
+    if (way === 'beside') return !!(h.at = this.#spot(17, 26, Math.PI));
+    if (way === 'thing') return !!(h.at = this.#spot(9, 24, 0));
     if (h.kind === 'fond') return !!(h.at = this.#spot(17, 26, Math.PI)); // from behind
     if (h.kind === 'copied') return !!(h.at = this.#spot(14, 24, Math.PI));
     if (h.kind === 'found') return !!(h.at = this.#spot(9, 24, 0));
@@ -106,7 +130,7 @@ export class Happenings {
         !!(h.at = { x: home.x + 2.2 * sin(home.yaw + 2.6), z: home.z + 2.2 * cos(home.yaw + 2.6), yaw: 1 })
       );
     }
-    if (SEATED.has(h.kind)) {
+    if (SEATED.has(h.kind) || way === 'seat') {
       h.seat = this.w.sit(n);
       if (h.seat && PAIR.has(h.kind)) h.seat2 = this.w.beside(h.seat, 2.1, 0.3);
       return !!h.seat;
@@ -145,9 +169,9 @@ export class Happenings {
     const { g, now: h } = this,
       { st } = g,
       tick = floor(this.day * 16);
-    if (!h && tick !== this.tick && this.day - this.mine.last >= GAP && !g.busy() && !st.savage && Math.random() < CHANCE) this.begin(); // prettier-ignore
+    if (!(h && !h.did) && this.own.length < MOST && tick !== this.tick && this.day - this.mine.last >= GAP && !g.busy() && !st.savage && Math.random() < CHANCE) this.begin(); // prettier-ignore
     this.tick = tick;
-    if (h) this.#mine(h);
+    for (const o of this.own) this.#mine(o);
     this.#theirs();
   }
   // What goes on with the traveller's own while they walk about.
@@ -163,8 +187,9 @@ export class Happenings {
     }
     if (h.seat && !h.called && D(h.seat, st) < 16) {
       h.called = true;
-      this.hint({ cousin: `“${w.lost}?” says somebody by the road. “${w.lost}!”`, judge: '“Ask that one,” says somebody by the road. “That one knows nobody here.”', saying: '“That is the one,” says somebody by the road.', smell: 'By the road, some people have stopped talking.', charm: '“You look like somebody who has had no luck,” says somebody by the road.' }[h.kind], 6); // prettier-ignore
+      this.hint({ cousin: `“${w.lost}?” says somebody by the road. “${w.lost}!”`, judge: '“Ask that one,” says somebody by the road. “That one knows nobody here.”', saying: '“That is the one,” says somebody by the road.', odd: h.turn === 'taken' ? 'By the road, somebody has stopped talking.' : `“You there,” says somebody by the road. “It is about ${w.thing}.”`, smell: 'By the road, some people have stopped talking.', charm: '“You look like somebody who has had no luck,” says somebody by the road.' }[h.kind], 6); // prettier-ignore
     }
+    if (h.need && h.left === 'tries') this.#tries(h);
     if (h.gift && h.gift !== h.seen) {
       h.seen = h.gift;
       this.hint(`The ${w.name} has put something down by your foot, and looks at you, and at it. It is a coin.`, 6); // prettier-ignore
@@ -185,9 +210,25 @@ export class Happenings {
       );
     }
   }
+  // A bet has been taken, and the traveller has to do it: be somewhere and come back, or bring something.
+  #tries(h) {
+    const { need, seat } = h,
+      { st } = this.g,
+      to = need.to && this.trade.node[need.to];
+    if (to && !h.there && D(to, st) < (to.r ?? 60) + 40) {
+      h.there = true;
+      this.hint(`This is ${to.name}. Nobody here knows why you have come, and it would not sound any better if you told them. Now back.`, 7); // prettier-ignore
+    }
+    if (!seat || D(seat, st) > 9 || !(to ? h.there : this.w.have(need.good) >= need.n)) return;
+    settles(this.H, h, this.H.whose(h), true);
+  }
   // It has ended, in the night or because of what was said.
   ended(h) {
     if (h.who !== 'you') return;
+    if (h.kind === 'odd') {
+      const s = ended(h, 'you');
+      return void (s && this.hint(s, 8));
+    }
     const w = this.words(h),
       said = {
         left: `The ${w.name} is not there this morning. You had nothing for it, and it has understood.`,
@@ -227,12 +268,13 @@ export class Happenings {
   // Everybody who stands here because of something small: { key, at, name, h, them }.
   *people() {
     if (!this.H) return;
-    const h = this.now;
-    if (h?.seat && (!h.did || h.kind === 'judge') && !h.gone) {
-      yield { key: `mine ${h.id}`, at: h.seat, name: h.kind === 'cousin' || h.kind === 'charm' ? h.other : (h.one ?? this.#anybody(h)), h, n: h.node }; // prettier-ignore
-      if (h.seat2) yield { key: `other ${h.id}`, at: h.seat2, name: h.other, h, n: h.node };
+    for (const h of this.own) {
+      if (h.seat && (!h.did || h.kind === 'judge' || (h.need && h.left === 'tries')) && !h.gone) {
+        yield { key: `mine ${h.id}`, at: h.seat, name: ['cousin', 'charm', 'odd'].includes(h.kind) ? (h.other ?? this.#anybody(h)) : (h.one ?? this.#anybody(h)), h, n: h.node }; // prettier-ignore
+        if (h.seat2) yield { key: `other ${h.id}`, at: h.seat2, name: h.other, h, n: h.node };
+      }
+      if (h.kind === 'copied' && h.did !== 'send' && h.at) yield { key: `child ${h.id}`, at: h.at, name: h.other, h, n: h.node, child: true }; // prettier-ignore
     }
-    if (h?.kind === 'copied' && h.did !== 'send' && h.at) yield { key: `child ${h.id}`, at: h.at, name: h.other, h, n: h.node, child: true }; // prettier-ignore
     for (const o of this.open ?? []) {
       const at = this.seats.get(o.id);
       if (at && !o.did && !o.over && !this.wolves.feared(o.node))
@@ -244,8 +286,7 @@ export class Happenings {
   }
   // Every place somebody stands at, for whoever looks for one that is free.
   seated() {
-    const h = this.now;
-    return [h?.seat, h?.seat2, ...this.seats.values()].filter(Boolean);
+    return [...this.own.flatMap(h => [h.seat, h.seat2]), ...this.seats.values()].filter(Boolean);
   }
   // Is this one of those who really live somewhere, and stands by the road just now to ask what to do?
   stands(id) {
@@ -273,7 +314,7 @@ export class Happenings {
   #slain({ h, n, them, name }) {
     if (h.over || h.gone) return;
     const N = this.trade.node[n],
-      p = this.trade.needs.people.person(them ? h.who : h.kind === 'cousin' ? h.q : h.a);
+      p = this.trade.needs.people.person(them ? h.who : ['cousin', 'odd'].includes(h.kind) ? h.q : h.a);
     h.gone = true;
     this.H.ends(h, 'gone');
     if (p) p.gone = 'dead';
@@ -284,13 +325,27 @@ export class Happenings {
     const l = [],
       put = (id, thing, p) => p && D(p, at) < 200 && l.push({ id: `happens ${id}`, kind: 'small', thing, sig: thing, x: p.x, z: p.z, yaw: p.yaw ?? 0, done: 1 }); // prettier-ignore
     if (!this.H) return l;
-    const h = this.now;
-    if (h?.kind === 'found' && !h.did) put(h.id, h.what, h.at);
-    if (h?.kind === 'gift' && (!h.did || h.did === 'answer')) put(h.id + ' ' + h.n, 'figure', h.at);
-    if (h?.kind === 'judge' && h.seat) for (const [k, s] of [h.seat, h.seat2].entries()) put(`${h.id} ${k}`, 'basket', this.w.beside(s, 0.9, 1.6)); // prettier-ignore
+    const lies = h =>
+      CREATURES[h.m.k] || h.m.is.includes('deed') || h.m.is.includes('place')
+        ? null
+        : THINGS[h.m.k]
+          ? h.m.k
+          : 'basket';
+    for (const h of this.own) {
+      if (h.kind === 'found' && !h.did) put(h.id, h.what, h.at);
+      if (h.kind === 'odd' && !h.did)
+        put(
+          h.id,
+          lies(h),
+          h.at ?? (h.turn === 'both' || h.turn === 'swapped' ? this.w.beside(h.seat, 0.9, 1.4) : null),
+        );
+      if (h.kind === 'gift' && (!h.did || h.did === 'answer')) put(h.id + ' ' + h.n, 'figure', h.at);
+      if (h.kind === 'judge' && h.seat) for (const [k, s] of [h.seat, h.seat2].entries()) put(`${h.id} ${k}`, 'basket', this.w.beside(s, 0.9, 1.6)); // prettier-ignore
+    }
     for (const o of this.open ?? []) {
       const s = !o.did && this.seats.get(o.id);
-      if (s && o.kind !== 'fond') put('of ' + o.id, THINGS[o.what] ? o.what : GOODS[o.what] ? 'basket' : null, this.w.beside(s, 0.9, 1.4)); // prettier-ignore
+      if (s && o.kind === 'odd') put('of ' + o.id, ['turnsup', 'strange', 'swapped', 'left', 'both', 'more'].includes(o.turn) ? lies(o) : null, this.w.beside(s, 0.9, 1.4));
+      else if (s && o.kind !== 'fond') put('of ' + o.id, THINGS[o.what] ? o.what : GOODS[o.what] ? 'basket' : null, this.w.beside(s, 0.9, 1.4)); // prettier-ignore
     }
     return l.filter(o => o.thing);
   }
@@ -301,23 +356,25 @@ export class Happenings {
     const { beside, g } = this,
       { st } = g,
       keep = new Set(this.wolves.keep()),
-      h = this.now,
       walker = () => ({ x: st.x, z: st.z, yaw: g.facing() });
-    if (h?.kind === 'fond' && h.what !== 'crow' && h.at) {
-      const b = beside.put('mine', { kind: h.what, size: this.#size(h), x: h.at.x, z: h.at.z });
+    for (const h of this.own) {
+      const what = h.at && this.#pet(h);
+      if (!what || what === 'crow') continue;
+      const b = beside.put(this.#key(h), { kind: what, size: this.#size(h), x: h.at.x, z: h.at.z });
       b.with = walker;
-      keep.add('mine');
+      keep.add(this.#key(h));
     }
-    this.#crow(h?.kind === 'fond' && h.what === 'crow' ? h : null);
+    this.#crow(this.own.find(h => h.kind === 'fond' && h.what === 'crow') ?? null);
     // what has taken to one of the people of a village goes where they go, and stands with them if they have come out to the road
     for (const o of this.open ?? []) {
-      if (o.kind !== 'fond' || o.what === 'crow' || (o.did && o.did !== 'keep')) continue;
+      const what = this.#pet(o);
+      if (!what || what === 'crow' || (o.did && o.did !== 'keep')) continue;
       const seat = !o.did && this.seats.get(o.id),
         body = seat ? null : (this.found?.get(o.who) ?? null),
         at = seat ? this.w.beside(seat, 0.8, 1.9) : body && !body.dead ? body : null;
       if (!at) continue;
       const id = 'of ' + o.id,
-        b = beside.put(id, { kind: o.what, size: this.#size(o), x: at.x + 1.5, z: at.z + 1.5 });
+        b = beside.put(id, { kind: what, size: this.#size(o), x: at.x + 1.5, z: at.z + 1.5 });
       b.with = () => at;
       keep.add(id);
     }
@@ -331,13 +388,13 @@ export class Happenings {
       );
     }
     beside.step(dt);
-    if (h?.kind === 'copied' && h.at) this.#child(h, dt);
+    for (const h of this.own) if (h.kind === 'copied' && h.at) this.#child(h, dt);
   }
   hide() {
     this.beside.hidden = true;
   }
   #size(h) {
-    const c = CREATURES[h.what],
+    const c = CREATURES[h.what ?? h.m.k],
       k = c.grows ? Math.min(1, (this.day - h.day) / c.grows) : 1;
     return c.grows ? 0.42 + 0.58 * k : 1;
   }
@@ -394,15 +451,19 @@ export class Happenings {
     const l = [];
     if (!this.H || this.g.busy()) return l;
     l.push(...this.wolves.hands(st));
-    const h = this.now;
     for (const o of this.people()) {
       const d = D(o.child ? o.at : this.w.front(o.at), st);
       if (d < 3.4 && (o.them || !o.h.did)) l.push({ d: 0.13 + 0.05 * d, label: o.h.met && !o.them ? `Talk to ${o.name}` : 'Talk', act: () => this.#talks(o.h, o) }); // prettier-ignore
     }
-    if (!h) return l;
+    for (const h of this.own) this.#does(h, st, l);
+    return l;
+  }
+  #does(h, st, l) {
     const w = this.words(h),
-      at = this.beside.get('mine') ?? h.at,
+      at = (this.#pet(h) && this.beside.get(this.#key(h))) ?? h.at,
       near = at && D(at, st) < 3;
+    if (h.kind === 'odd' && !h.did && !h.seat && near)
+      l.push(this.#pet(h) ? { d: 0.5, label: `Look at the ${w.name}`, act: () => this.#talks(h) } : { d: 0.3, label: `Pick up ${w.thing}`, act: () => (this.g.one.play('pick-up', {}), this.#talks(h)) }); // prettier-ignore
     if (h.kind === 'fond' && near) {
       if (!h.did) l.push({ d: 0.5, label: `Look at the ${w.name}`, act: () => this.#talks(h) });
       else if (h.did === 'keep' && st.bag.food >= 1 && h.fed !== floor(this.day))
@@ -414,7 +475,6 @@ export class Happenings {
     if (h.kind === 'craving' && this.w.have(h.what) >= 1) l.push({ d: 1.5, label: `Eat ${w.single}`, act: () => this.#eats(h, w) }); // prettier-ignore
     if (h.kind === 'craving' && h.eaten && !h.did && this.H.ways(h).includes('plant') && D(this.trade.node[h.node], st) < 160)
       l.push({ d: 1.7, label: `Plant some ${w.many} here`, act: () => (this.H.choose(h, 'plant'), this.g.one.play('kneel', {}), this.hint(this.#line(WORDS.craving.ways.plant.says, w), 6)) }); // prettier-ignore
-    return l;
   }
   #feed(h, w) {
     this.g.st.bag.food--;
@@ -441,7 +501,7 @@ export class Happenings {
     const { H, g } = this,
       them = !!o?.them,
       w = this.words(h),
-      W = WORDS[h.kind];
+      W = this.#said(h);
     let said = null;
     h.met = them ? h.met : true;
     this.talk(() => {
@@ -481,6 +541,9 @@ export class Happenings {
     if (!H) return null;
     const h = H.s.live.find(h => h.who === id && h.did && !h.over),
       f = h && GOES[`${h.kind} ${h.did}`];
+    // it is told as they would tell it, for some days after it is over too
+    const o = n % 2 === 0 && H.s.live.find(h => h.who === id && h.kind === 'odd' && h.did);
+    if (o) return ended(o, 'I') ?? `${cap(whole(o, 'I'))}.`;
     if (f && n % 2 === 0) return f(this.words(h));
     if (H.s.nick.you && n % 7 === 3) return `Are you not the one they call ${cap(H.s.nick.you)} Friend?`;
     if (n % 5 !== 1) return null;
@@ -499,11 +562,12 @@ export class Happenings {
     return h && h.seat && !h.did ? `Somebody by the road outside ${this.trade.node[h.node].name} was asking about you.` : null; // prettier-ignore
   }
   notes() {
-    const h = this.now,
-      l = this.wolves.notes();
-    if (!h?.met) return l;
+    return [...this.own.filter(h => h.met).map(h => this.#note(h)), ...this.wolves.notes()].filter(Boolean);
+  }
+  #note(h) {
     const w = this.words(h),
       s = {
+        odd: h.kind === 'odd' && `${cap(whole(h, 'you'))}.`,
         fond: h.did ? `A ${w.name} goes with you. It eats a little of what you carry.` : `A ${w.name} has begun to follow you.`,
         found: h.did === 'keep' ? `You have ${w.thing} that was somebody’s.` : `You have asked round whose ${w.name} it is.`,
         cousin: h.did && `In ${w.home} they think that you are ${w.lost}.`,
@@ -515,13 +579,13 @@ export class Happenings {
         judge: h.did && `You have said whose ${w.many} are the biggest. They will ask again next year.`,
         gift: h.did && `Somebody leaves small carved animals where you sleep. ${h.n} so far.`,
       }[h.kind]; // prettier-ignore
-    return s ? [s, ...l] : l;
+    return s;
   }
   marks() {
     return [];
   }
   load() {
-    const h = this.now;
+    const h = this.own.find(h => h.did && ['found', 'charm'].includes(h.kind));
     return h?.did && ['found', 'charm'].includes(h.kind) && THINGS[h.what] ? THINGS[h.what].one : null;
   }
   clear() {
@@ -535,6 +599,7 @@ export class Happenings {
   go(kind) {
     const { mine } = this;
     mine.live = [];
+    if (kind === 'odd') mine.had.you = {};
     delete mine.had.you?.[kind];
     let h = null;
     for (let i = 0; i < 30 && !h; i++) h = this.begin(kind);

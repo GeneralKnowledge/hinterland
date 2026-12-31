@@ -6,6 +6,7 @@ import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
 import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { CREATURES, THINGS } from 'base/happens.js';
+import { whole } from 'base/oddly.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -901,6 +902,8 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(
         `${CREATURES[e.what].one} has taken to ${me(e, name)}, and ${you(e, 'have', 'has')} let it stay.`,
       );
+    case 'odd':
+      return up(`${whole(e, me(e, name))}.`);
     case 'raised the alarm':
       return up(`${e.of} came by night for ${GOODS[e.good].many}, and the ${e.what} of ${me(e, name)} woke the whole of ${name(e.node)}.`); // prettier-ignore
     case 'ate it':

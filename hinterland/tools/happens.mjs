@@ -74,6 +74,9 @@ await p.evaluate(() => {
   const n = g.roads.trade.set.nodes.filter(n => n.kind === 'town').sort((a, b) => Math.hypot(a.x - g.st.x, a.z - g.st.z) - Math.hypot(b.x - g.st.x, b.z - g.st.z))[0]; // prettier-ignore
   g.visit({ x: n.x + n.r + 60, z: n.z, yaw: 1, pitch: 0 });
   g.st.bag.food = 9;
+  // the thirty days are lived first: what comes to one in the middle of them has gone by at the end
+  const { trade } = g.roads;
+  for (let i = 0; i < 400 && trade.day < g.date() - 1; i++) run(5);
   run(40);
   window.town = n;
 });
@@ -112,6 +115,25 @@ for (const [name, kind, more] of [
     const o = game.errands.kinds.happens.hands(game.st);
     return { ok: o.length > 0, hands: o.map(h => h.label), near: game.crowd.list.length };
   })()`);
+// those that nobody has thought of, each way that one comes by them
+for (const turn of ['stays', 'turnsup', 'both', 'wager'])
+  // prettier-ignore
+  await part('odd ' + turn, `(() => {
+    let h = null;
+    for (let i = 0; i < 60 && h?.turn !== '${turn}'; i++) h = comes('odd');
+    if (h?.turn !== '${turn}') return { ok: false, got: h?.turn };
+    run(100);
+    const near = () => game.errands.kinds.happens.hands(game.st).filter(l => /Talk|Look at|Pick up/.test(l.label));
+    if (h.seat) towards(game.needs.front(h.seat), 2);
+    else towards(game.happens.beside.get('mine ' + h.id) ?? h.at, 2);
+    const [l] = near();
+    window.odd = l;
+    return { ok: !!l, label: l?.label, far: h.at && Math.hypot(h.at.x - game.st.x, h.at.z - game.st.z), over: h.over, how: h.how, thing: h.m.one, note: game.happens.notes()[0] };
+  })()`);
+await part('odd page', () => {
+  odd.act();
+  return { ok: page().length > 2, page: page() };
+});
 await part('wolf cub', () => {
   const g = game;
   comes('fond', { what: 'wolf' });

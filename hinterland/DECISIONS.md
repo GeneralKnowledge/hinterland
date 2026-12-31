@@ -489,10 +489,16 @@ Reuben: "a bunch of little events that happen to the character that don't necess
 
 - **A kind of happening is a rule, not a scene.** It says when it can come to somebody, what one may do about it, and what goes on from day to day. Which animal, whose ring, which
   stranger and which good are looked up in the world as it is. What is found was lost by somebody in a deed that is in the book, and asking whose it was can bring a murder to light.
-- **It comes to everybody.** About one person in a hundred places a day, and nobody has the same kind twice. They make up their own mind after a few days, by what they are like;
+- **Most of them are in no list** (Reuben, the same day: "we should make sure that we are coming up with our own random events. And that these can also be generated automatically, like our
+  quests and the way that groups of people are formed"). `base/oddly.js` has three lists that do not know each other: what there is in the world, what can be the matter with a thing, and what one
+  can do about it. A line in one of them asks what a thing is like (alive, small, loud, worn, eaten), never which it is. A good or a beast that is added anywhere turns up by itself.
+- **What comes of it is somebody else's beginning.** A bell thrown down the well comes up in the next one's bucket; what was hidden is found; what was stolen is missed by one and has to be
+  explained by another; a sign is fulfilled by whatever really happens next there, and whoever saw it is asked about the next. No chain is written anywhere. The dozen kinds with a page of their own in `happens.js` stay.
+- **A bet is really done.** The traveller walks there and back, or brings what was named; nothing is thrown for it.
+- **It comes to everybody.** About one person in fifty places a day, and nobody has the same one twice. They make up their own mind after a few days, by what they are like;
   the traveller who comes by before that may say what they would do, and is remembered for how it turned out.
 - **The traveller's own are kept apart** (`st.book.happens`, with chance of its own), so that the world stays the same wherever they stand, until something is done about it.
-- **Nothing opens by itself.** There is an animal behind one, a thing in the grass, somebody by the road; a page opens only when one goes up to it. One at a time, two days apart at least.
+- **Nothing opens by itself.** There is an animal behind one, a thing in the grass, somebody by the road; a page opens only when one goes up to it. One undecided at a time, two days apart at least; what one has kept goes on beside it.
 - **The wolf is not a pet with a story.** It eats, grows in 24 days, hunts, is feared, and has young: five rules in `js/wolf.js`. That one ends up living in the wood with it comes of those.
 
 ## What kept odd peoples from forming (31 December 2026)

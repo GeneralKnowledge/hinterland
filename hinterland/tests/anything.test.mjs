@@ -18,8 +18,8 @@ test('bananas are asked for, offered, taken, given, and lead on, from their entr
   const R = { asks: Object.fromEntries(DIRS.map(d => [d, []])), deeds: {}, led: [], both: 0, any: {}, words: [] },
     done = () =>
       R.asks.lack.length && R.asks.spare.length && R.deeds['helped themselves'] && R.deeds['gave away'] && R.led.length && R.both; // prettier-ignore
-  // as many worlds as it takes, up to six
-  for (let seed = 1; seed <= 6 && !done(); seed++) {
+  // as many worlds as it takes, up to fifteen: in six there are some four gifts of any one good
+  for (let seed = 1; seed <= 15 && !done(); seed++) {
     const r = look(ENTRY, { seeds: [seed], days: 144 });
     for (const d of DIRS) R.asks[d].push(...r.asks[d]);
     for (const [k, n] of Object.entries(r.deeds)) R.deeds[k] = (R.deeds[k] ?? 0) + n;

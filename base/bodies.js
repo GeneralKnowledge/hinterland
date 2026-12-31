@@ -1967,6 +1967,9 @@ export const KINDS = {
 // Mules and camels are only ever drawn from their skins (menagerie.js): what else is asked of a kind, the donkey's will do.
 KINDS.mule = { ...KINDS.donkey, tall: 0.9, wide: 0.28 };
 KINDS.camel = { ...KINDS.donkey, tall: 1.25, wide: 0.32, neck: [0, 1.3, -0.7] };
+KINDS.badger = { ...KINDS.donkey, tall: 0.26, wide: 0.14, neck: [0, 0.25, -0.2] };
+KINDS.otter = { ...KINDS.donkey, tall: 0.23, wide: 0.11, neck: [0, 0.22, -0.2] };
+KINDS.ferret = { ...KINDS.donkey, tall: 0.11, wide: 0.05, neck: [0, 0.1, -0.1] };
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

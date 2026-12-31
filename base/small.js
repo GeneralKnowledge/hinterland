@@ -20,15 +20,18 @@ export const COATS = {
   dragonfly: [[0x2c5668, 0x6a7a74, 0, 0x14181a], [0x7a3a26, 0x7a6a5c, 0, 0x1a1412]], // prettier-ignore
   fly: [[0x0d0c0b]],
   hare: [[0x604c32, 0xbcae92, 0x3a2c24, 0x0c0a08], [0x6e593a, 0xc2b498, 0x3a2c24, 0x0c0a08]], // prettier-ignore
+  badger: [[0x6a665f, 0xd4d0c2, 0x24201c, 0x0c0b0a]],
+  otter: [[0x3a2a1c, 0x9a8466, 0x2a1e14, 0x0a0806], [0x46341f, 0xa8906e, 0x2a1e14, 0x0a0806]], // prettier-ignore
   rat: [[0x4a3a28, 0x9a7468, 0, 0x0a0806], [0x221e1b, 0x7a5c56, 0, 0x060505], [0x57514a, 0x9a7a72, 0, 0x0a0806]], // prettier-ignore
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1), 'rats' (where there is something to eat and a hole to hide in), 'forms' (open grass where a hare lies up),
+  //     'sett' (a badgers' bank among trees),
   //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
@@ -49,6 +52,8 @@ export class Small {
     this.crocs = new Map();
     this.rats = new Map();
     this.hares = new Map();
+    this.setts = new Map();
+    this.otters = new Map();
     this.dragons = [];
     this.flies = [];
     this.puts = [];
@@ -103,6 +108,8 @@ export class Small {
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
       this.#keep(this.rats, ['rats'], who, 40, p => this.#nest(p));
       this.#keep(this.hares, ['forms'], who, 110, p => this.#form(p));
+      this.#keep(this.setts, ['sett'], who, 90, p => this.#sett(p));
+      this.#keep(this.otters, ['bank'], who, 70, p => this.#holt(p));
       this.#fliers(who, dark, warm);
     }
     for (const b of this.puts) if (b.noose) this.#tug(b, dt);
@@ -112,6 +119,8 @@ export class Small {
     for (const l of this.crocs.values()) if (l) for (const c of l) this.#lurk(c, l, dt, who, dark, out);
     for (const l of this.rats.values()) if (l) for (const b of l) this.#rat(b, dt, who, speed, dark, threat, out);
     for (const l of this.hares.values()) for (const b of l) this.#hare(b, l, dt, who, dark, threat, out);
+    for (const l of this.setts.values()) for (const b of l) this.#badger(b, dt, who, dark, threat, out);
+    for (const b of this.otters.values()) if (b) this.#otter(b, dt, who, dark, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -542,6 +551,106 @@ export class Small {
     b.tip = 1.0 * b.sit + (b.hop ? 0.25 * Math.cos(b.step) : 0);
     b.low = to(b.low, low, dt * 9);
     if (d < 120) out.push(b);
+  }
+  // Badgers: two to five to a sett, out after dark, each by itself, nose to the ground after worms, and home by daylight.
+  #sett(p) {
+    const x = Math.round(p.x),
+      z = Math.round(p.z);
+    return Array.from({ length: 2 + Math.floor(4 * hash(x, z, 1021)) }, (_, i) => this.#beast('badger', p.x, this.land.h(p.x, p.z), p.z, R(0, 6.28), { p, in: R(0.1, 8), goal: null, size: 0.88 + 0.2 * hash(x + i, z, 1022), low: 0 })); // prettier-ignore
+  }
+  #badger(b, dt, who, dark, threat, out) {
+    const { p } = b,
+      night = dark > 0.6;
+    if (b.in > 0) {
+      if ((b.in -= dt) < 0) {
+        if (night && far(p, who) > 9) Object.assign(b, { x: p.x, z: p.z, in: 0, goal: null, wait: 1 });
+        else b.in = R(3, 9);
+      }
+      return;
+    }
+    const scared = threat.some(t => far(b, t) < 4 + Math.min(6, t.speed ?? 0));
+    if (scared || !night) b.home = true;
+    let v = 0;
+    if (b.home) {
+      v = scared ? 3.5 : 0.9;
+      b.goal = p;
+      if (far(b, p) < 0.4) {
+        Object.assign(b, { in: R(15, 40), home: false, goal: null });
+        return;
+      }
+    } else if (b.goal) {
+      v = 0.45;
+      if (far(b, b.goal) < 0.4 || (b.wait -= dt) < 0) {
+        b.goal = null;
+        b.wait = R(2, 7);
+      }
+    } else if ((b.wait -= dt) < 0) {
+      const a = R(0, 6.28),
+        r = R(2, 18);
+      b.goal = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
+      b.wait = 25;
+    }
+    this.#pad(b, dt, v, b.goal ? way(b, b.goal) : b.yaw);
+    b.low = to(b.low, b.home ? 0 : v ? 0.55 : 0.95, dt * 4);
+    b.y = this.land.h(b.x, b.z);
+    out.push(b);
+  }
+  // One walks: turns towards where it is going, and goes.
+  #pad(b, dt, v, yaw) {
+    b.v = to(b.v, v, dt * 6);
+    b.yaw += wrap(yaw - b.yaw) * (1 - Math.exp(-dt * 6));
+    b.x -= Math.sin(b.yaw) * b.v * dt;
+    b.z -= Math.cos(b.yaw) * b.v * dt;
+    b.step += dt * b.v * 8;
+  }
+  // An otter has a long stretch of bank to itself, so only a few places have one. It swims low, dives, and comes out to roll and lie on the bank.
+  #holt(p) {
+    const x = Math.round(p.x),
+      z = Math.round(p.z);
+    if (hash(x, z, 1023) > 0.035) return null;
+    return this.#beast('otter', p.x, p.y ?? this.land.h(p.x, p.z), p.z, R(0, 6.28), { p, goal: null, under: 0, rest: 0, size: 0.9 + 0.2 * hash(x, z, 1024), coat: hash(x, z, 1025) < 0.5 ? 0 : 1, low: 0 }); // prettier-ignore
+  }
+  #otter(b, dt, who, dark, out) {
+    const { p } = b,
+      { land } = this,
+      near = far(b, who) < 9,
+      abroad = dark > 0.1 || b.seed < 0.3;
+    if (near && !b.under) {
+      b.under = R(6, 14);
+      if ((land.level?.(b.x, b.z) ?? -1e9) > land.h(b.x, b.z)) this.ring(b.x, b.z, 1.2);
+    }
+    if (b.under > 0) {
+      if ((b.under -= dt) <= 0) b.under = near || !abroad ? 4 : 0;
+      return;
+    }
+    if (!abroad) return void (b.under = 8);
+    let v = 0;
+    if (b.rest > 0) b.rest -= dt;
+    else if (b.goal) {
+      v = 1.1;
+      if (far(b, b.goal) < 0.4 || (b.wait -= dt) < 0) {
+        b.goal = null;
+        if (Math.random() < 0.35) b.rest = R(4, 12);
+        else if (Math.random() < 0.3) b.under = R(3, 9); // after a fish
+      }
+    } else {
+      const a = R(0, 6.28),
+        r = R(2, 12);
+      b.goal = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
+      b.wait = 14;
+    }
+    this.#pad(b, dt, v, b.goal ? way(b, b.goal) : b.yaw);
+    const g = land.h(b.x, b.z),
+      level = land.level?.(b.x, b.z) ?? -1e9,
+      deep = level - g > 0.15 * b.size;
+    b.y = deep ? level - 0.19 * b.size : g;
+    b.low = to(b.low, deep ? 0 : v ? 0.2 : 0.3, dt * 4);
+    b.lie = to(b.lie ?? 0, b.rest > 0 && !deep ? 1 : 0, dt * 3);
+    if (deep && v && (b.ripple = (b.ripple ?? 0) - dt) < 0) {
+      b.ripple = 0.8;
+      this.ring(b.x, b.z, 0.5);
+    }
+    out.push(b);
   }
   // Where a crocodile's belly is: on the ground, and in water deep enough so low in it that only eyes, nostrils and the top of the head show.
   #lies(x, z, size) {

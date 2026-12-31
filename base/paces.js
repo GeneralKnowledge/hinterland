@@ -25,6 +25,9 @@ export const PACES = {
   camel: { walk: 1.4, trot: 3.5, top: 12, from: 5, stop: 5 },
   rabbit: { walk: 0.4, trot: 1.6, top: 12, from: 12, stop: 12 }, // up to 54 km/h, which it hardly ever does
   marmot: { walk: 0.5, trot: 1.6, top: 4.3, from: 6, stop: 7 }, // 15.6 km/h
+  badger: { walk: 0.5, trot: 1.6, top: 7, from: 5, stop: 6 }, // up to 30 km/h
+  otter: { walk: 0.6, trot: 1.8, top: 7, from: 6, stop: 7 },
+  ferret: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },
 };
 // seed: 0 to 1, the animal's own. Gives { walk, trot, top, from, stop, joe }
 export function paceOf(kind, seed = 0.5) {

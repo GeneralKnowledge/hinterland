@@ -17,6 +17,8 @@ export const COATS = {
   donkey: [[0x6f665c, 0xb8ae9d, 0x4a4038, 0x1b1715], [0x4e3d2f, 0xa8977f, 0x4a4038, 0x14100e], [0x8b7f70, 0xc8bfae, 0x4a4038, 0x2a231f]], // prettier-ignore
   // bay, dark brown, mouse grey
   mule: [[0x55331f, 0xa8977f, 0x2a1a12, 0x120c0a], [0x2e1f17, 0x9a8a74, 0x1a1412, 0x0c0908], [0x6b6258, 0xb8ae9d, 0x3a332c, 0x17130f]], // prettier-ignore
+  // the pale one, and the dark one that is marked like a polecat
+  ferret: [[0xb8a67e, 0xc8bc98, 0x8a7450, 0x140e0a], [0x4a3420, 0xb8a888, 0x2a1c10, 0x0c0806]], // prettier-ignore
   // sand, dark, pale
   camel: [[0x9a7442, 0xb89a6a, 0x6e5432, 0x1d150d], [0x6b4a2a, 0x8a6c46, 0x4a3320, 0x140e08], [0xb5a07a, 0xcab894, 0x8a785a, 0x2a2014]], // prettier-ignore
   pack: [[0x8a6d42, 0x9b8b6a, 0x4b3421, 0x1a120c]],
@@ -49,6 +51,7 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 
   HOW = {
     cow: { walk: 0.65, run: 4.2, roam: 10, shy: 1.3, wide: 0.7, hp: 2.2, meat: 14, high: 1.0, size: [0.92, 1.08] },
     mule: { walk: 1.0, run: 7, roam: 8, shy: 0.8, wide: 0.55, hp: 1.8, meat: 10, high: 1.1, size: [0.95, 1.06] },
+    ferret: { walk: 0.6, run: 4, roam: 6, shy: 1.2, wide: 0.08, hp: 0.3, meat: 1, high: 0.14, size: [0.92, 1.08] },
     camel: { walk: 1.0, run: 7, roam: 9, shy: 0.8, wide: 0.7, hp: 2.6, meat: 16, high: 1.6, size: [0.94, 1.06] },
     donkey: { walk: 0.85, run: 6, roam: 8, shy: 0.9, wide: 0.45, hp: 1.3, meat: 8, high: 0.85, size: [0.94, 1.08] },
     horse: { walk: 1.1, run: 9, roam: 10, shy: 1, wide: 0.6, hp: 2.4, meat: 12, high: 1.3, size: [0.97, 1.05] },
@@ -69,6 +72,7 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 
     donkey: 14,
     mule: 6,
     camel: 8,
+    ferret: 4,
     pack: 10,
     horse: 8,
     saddle: 8,
@@ -87,7 +91,7 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 
   },
   VOICE = { cock: 'hen', ox: 'cow', mule: 'donkey', camel: 'cow' },
   // whose ways each has, in atease.js
-  WAY = { ox: 'cow', horse: 'donkey', mule: 'donkey', camel: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl' },
+  WAY = { ox: 'cow', horse: 'donkey', mule: 'donkey', camel: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl', ferret: 'cat' },
   OPEN = 135; // from here on a yard is worth thinking about
 
 // Who looks how: [how common, which of its colours, its markings, how much of it is patched]. Plain ones are common, the

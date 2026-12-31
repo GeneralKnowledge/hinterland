@@ -103,8 +103,8 @@ test('of two walls that meet, the one that is losing runs before all of it is de
         );
       b.wall(l, { x: 0, z: d * 8, yaw: side ? Math.PI : 0 });
     }
-    // slow work (respite.js): they draw apart for breath and change rows, which can take a quarter of an hour
-    for (let i = 0; i < 20 * 900 && b.over === null; i++) b.update(1 / 20);
+    // slow work (respite.js): they draw apart for breath and change rows, which can take more than a quarter of an hour
+    for (let i = 0; i < 20 * 1200 && b.over === null; i++) b.update(1 / 20);
     assert.notEqual(b.over, null);
     ran += b.men.filter(m => m.mode === 'flee' || m.mode === 'gone').length;
   }

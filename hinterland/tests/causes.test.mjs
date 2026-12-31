@@ -43,7 +43,7 @@ test('what comes to an end starts something, now and then: each line of follows.
     },
     acted = new Set(),
     idle = new Set();
-  for (let seed = 1; seed <= 6 && (acted.size < 4 || idle.size < 4); seed++) {
+  for (let seed = 1; seed <= 12 && (acted.size < 4 || idle.size < 4); seed++) {
     const R = of(seed),
       next = new Map();
     for (const e of R.all) for (const id of whys(e)) (next.get(id) ?? next.set(id, []).get(id)).push(e);

@@ -957,9 +957,19 @@ export class Traveller {
       this.broken.keeps(A, this.yaw);
     }
     this.jolts?.bend(M, A, dt);
+    this.twisted = (this.twisted ?? 0) + ((this.twist ?? 0) - (this.twisted ?? 0)) * (1 - Math.exp(-dt * 14));
     // a movement made of key poses (acts.js), as others have them: plays { name, t, ... }
+    const free = this.mount && (w > 0 || this.grip?.up > 0.01) && (this.sits ??= new Float64Array(A.length));
+    if (free) free.set(A);
     if (this.plays || this.player)
       (this.player ??= new Player()).bend(M, A, { plays: this.plays }, dt, this.clock);
+    const aloft = this.player?.aloft ?? 0; // the legs too, then, and nobody waves their arms about
+    legs = Math.max(legs, aloft);
+    // In a saddle the legs hold on, and everything above them is free for a blow, to whichever side it goes.
+    if (free) {
+      M.mix(A, free, Math.max(w, this.grip?.up ?? 0) * aloft, UP);
+      M.spin(A, UPPER, [0, 1, 0], Math.max(-1.7, Math.min(1.7, this.twisted)));
+    }
     this.touch?.(A, M); // whoever moves this body may bend the pose once more: base/doer.js does
     const at = M.write(A, out, 0),
       y = this.yaw,
@@ -984,7 +994,7 @@ export class Traveller {
           z = at[i * 3 + 2];
         return [p.x + (c * x + s * z) * 0.975, p.y + at[i * 3 + 1] * 0.975, p.z + (-s * x + c * z) * 0.975];
       },
-      K = (1 - Math.min(1, sit * 2)) * (1 - this.air),
+      K = (1 - Math.min(1, sit * 2)) * (1 - this.air * (1 - aloft)),
       to = (a, b, k = K) => mix(a, b, k),
       dir = (a, b, k = K) => unit(mix(a, b, k));
     const hip = (S.hip = to(S.hip, spot(0), legs));

@@ -19,6 +19,7 @@ export const fresh = () => ({
   arms: [2], // which of those are owned
   shield: 0,
   weak: -1, // until when they are not themselves again after guards had them (beaten.js)
+  shots: 0, // how many arrows they have shot, for the hand gets steadier with it (base/fight.js)
   axe: 1,
   wear: 0, // helmet and armour: WEAR in base/crowd.js
   spare: 0, // the same, what is in the pack and not worn

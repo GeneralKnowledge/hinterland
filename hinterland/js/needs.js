@@ -893,7 +893,7 @@ export class Wants {
       }]); // prettier-ignore
     replies.push(['“I do not know.”', () => ['Nobody does. That is the whole of it.']]);
     return {
-      text: [gives ? `They call somebody ${a.called} here, who leaves things and is never seen. I would like to thank them. Do you know who it is?` : `They call somebody ${a.called} here. I would like to see their face, once. Do you know who it is?`], // prettier-ignore
+      text: [a.way === 'thing' ? `Something comes here at night. ${a.called}, they say, and then they say no more. Have you seen it? Do you know what it is?` : gives ? `They call somebody ${a.called} here, who leaves things and is never seen. I would like to thank them. Do you know who it is?` : `They call somebody ${a.called} here. I would like to see their face, once. Do you know who it is?`], // prettier-ignore
       replies,
     };
   }

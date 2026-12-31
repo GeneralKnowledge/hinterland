@@ -23,6 +23,7 @@ export function residents(g, trade) {
       // one of them as things stand, without waking a village nobody has been near (false: nobody known)
       any: (node, u) => village.known(node)?.[Math.floor(u * village.known(node).length)] ?? (OWN.includes(node) ? false : null), // prettier-ignore
       tie: (p, q) => Math.max(0, village.L.feel(p, q)),
+      age: id => village.L.age(id),
       pay: (id, n) => village.into(id, 'coin', n),
       feed: (id, n) => village.into(id, 'bread', n),
       free: id => village.L.mayGo(id),
@@ -61,6 +62,10 @@ export function residents(g, trade) {
       if (o) o.h.coin = Math.max(0, o.h.coin + n);
     },
     free: id => farms().mayGo(+id.slice(5)),
+    age: id => {
+      const o = farms().somebody(+id.slice(5));
+      return o ? farms().age(o.p) : undefined;
+    },
     goes(id, why, how) {
       if (why === 'wild') return farms().goes(+id.slice(5));
       const o = why === 'dead' && farms().somebody(+id.slice(5)),
@@ -106,6 +111,7 @@ export function residents(g, trade) {
         const s = node === city.name && S();
         return s ? s.houses.flatMap(h => s.grown(h)).map(p => `${city.name}:${BODY + p.id}`) : null;
       },
+      age: id => (person(id) ? S().age(person(id)) : undefined),
       of(id) {
         const p = person(id),
           s = p && S();

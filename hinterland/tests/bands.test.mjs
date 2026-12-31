@@ -200,15 +200,14 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
     t.advance(73); // winter
     const b = t.bands.list.find(o => o.men.length > 4);
     if (!b) continue;
-    const men = b.men.length,
-      weakest = b.men.reduce((a, q) => (q.hp < a.hp ? q : a)).n;
     for (let d = 74; d < 94 && !heard.length; d++) {
       // nothing in the pot, and nothing in any barn within reach
       b.food = 0;
       for (const N of Object.values(t.s.nodes)) N.stock.food = Math.min(N.stock.food, 3);
       t.advance(d);
     }
-    if (heard.length && t.bands.list.includes(b)) done = { t, b, e: heard[0], men, weakest };
+    const its = t.bands.of(heard[0]?.by); // it may have been another band than the one that was looked at
+    if (its) done = { t, b: its, e: heard[0] };
   }
   assert.ok(done, 'in eight lands no band came to it, with nothing to eat for three weeks of winter');
   const { t, b, e } = done;

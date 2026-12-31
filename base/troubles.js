@@ -349,17 +349,17 @@ export class Troubles {
     b.men = b.men.filter(m => m.i !== t.i);
     this.#note(t, 'died out there', { name: t.name });
     this.end(t, 'dead');
+    this.trade.lives.forget(t.i);
   }
   // They live in a house again.
   stays(t, by) {
     const b = this.band(t),
-      m = this.man(t),
-      N = this.trade.s.nodes[m.from];
+      m = this.man(t);
     b.men = b.men.filter(o => o !== m);
-    if (N) N.folk += 1;
     b.sure = clamp(b.sure - 0.05);
     this.#note(t, 'came in from the wild', { to: m.from, name: m.n, what: 'homesick' });
     this.end(t, 'home', by);
+    this.bands.back(m);
   }
   #isHungry(t, b) {
     if (b.food > b.men.length * 2.2) return this.end(t, 'fed', t.fedBy);

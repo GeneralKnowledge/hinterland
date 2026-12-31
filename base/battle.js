@@ -13,6 +13,7 @@ import { tread } from './tread.js';
 import { Line, Volleys, clash } from './charge.js';
 
 import { Relief } from './respite.js';
+import { Plight, headOf, howOf, near, turns } from './plight.js';
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
@@ -238,8 +239,9 @@ export class Wall {
 
 export class Battle {
   // seed: for its luck. you: () => where whoever is playing stands and on which side { x, z, side }, or null.
-  constructor({ seed = 1, you = () => null, wet = 0, up = () => 0 } = {}) {
+  constructor({ seed = 1, you = () => null, wet = 0, up = () => 0, air = null } = {}) {
     this.up = up; // (x, z): how high the ground is
+    this.air = air; // the wind, for whatever is shot (flight.js); without it the air stands still
     this.lines = [];
     this.volleys = new Volleys(this);
     this.relief = new Relief(this);
@@ -1014,7 +1016,7 @@ export class Battle {
     q.lands = q.stun = q.flat = 0;
     q.wound = hit?.part ?? 'chest';
     // where exactly, and whether an edge has taken the arm off: what is seen of them afterwards follows from it
-    q.sore = { part: q.wound, side: hit?.side || (q.hand < 0.5 ? -1 : 1), cut: hit?.off?.what === 'arm' };
+    q.sore = { part: q.wound, side: hit?.side || (q.hand < 0.5 ? -1 : 1), cut: hit?.off?.what === 'arm', how: howOf(hit) }; // prettier-ignore
     q.t = 0;
     q.mode = 'hurt';
     q.health = left;
@@ -1039,6 +1041,7 @@ export class Battle {
     q.lies =
       q.falls === 'behind' ? 'belly' : q.wound === 'leg' ? 'sits' : q.wound === 'belly' ? 'curled' : 'back';
     if (q.wound === 'belly' ? q.hand < 0.6 : q.lies === 'back' && q.hand < 0.35) q.lies = 'curled';
+    q.plight = null;
     this.loses(q);
     this.loses(q, true);
     if (!q.aid) this.fallen[q.side]++;
@@ -1074,59 +1077,24 @@ export class Battle {
     q.t += dt;
     q.health -= q.bleeds * dt;
     if (q.health <= 0) return this.#dies(q);
-    // a hand goes up to whoever comes by on their feet
+    if (q.ends) return void (q.crawl = 0); // they are still falling
+    // whoever comes by on their feet: one of their own, or somebody who may finish it
     if ((q.look -= dt) < 0) {
       q.look = 0.8;
-      q.asks = q.lies === 'back' && q.t > 4 && this.men.some(m => m.mode === 'fight' && m !== q.led && D(m, q) < 4.5); // prettier-ignore
+      const by = this.men.filter(m => m.mode === 'fight' && m !== q.led && Math.abs(m.x - q.x) < 4.5 && Math.abs(m.z - q.z) < 4.5); // prettier-ignore
+      q.over = near(q, by.filter(m => m.side !== q.side), 3.4); // prettier-ignore
+      q.sees = by.length > 0;
     }
-    if (q.ends) return void (q.crawl = 0); // they are still falling
-    if (q.rolls) {
-      // over onto the other side of them: halfway through they face the other way
-      const R = q.rolls;
-      R.t += dt;
-      q.crawl = 0;
-      if (R.t > 0.9 && !R.half) {
-        R.half = true;
-        q.flips = (q.flips ?? 0) + 1;
-        q.yaw += Math.PI;
-      }
-      if (R.t > 1.5) {
-        q.lies = R.to;
-        q.rolls = null;
-      }
-      return;
-    }
-    // After a while of holding on to it they try to get away as well, some pushing with their heels and most of them face down.
-    if (q.moves && !q.led && !q.tried && q.lies !== 'belly' && q.t > 6 + 24 * q.hand) {
-      q.tried = true;
-      this.turns(q, q.lies !== 'back' || q.hand > 0.55 ? 'belly' : 'back');
-    }
-    if (q.led || !q.moves || q.t < 2.5 || q.lies === 'sits' || q.lies === 'curled') {
-      q.crawl = 0;
-      return;
-    }
-    const turn = Math.sin(q.t * (0.22 + 0.2 * q.hand) + q.hand * 20);
-    q.crawl = turn > 0.25 ? 0.16 + 0.12 * q.health : 0;
-    if (!q.crawl) return;
-    // towards their own: head first, which is backwards for somebody on their back
-    const way = q.lies === 'belly' ? -1 : 1;
-    if (q.home) {
-      const to = Math.atan2(way * (q.home[0] - q.x), way * (q.home[1] - q.z));
-      q.yaw += clamp(wrap(to - q.yaw), -0.25 * dt, 0.25 * dt);
-    }
-    if (!q.legs) q.crawl *= 0.7;
-    q.x += way * Math.sin(q.yaw) * q.crawl * dt;
-    q.z += way * Math.cos(q.yaw) * q.crawl * dt;
+    q.plight ??= new Plight(q, Math.floor(q.hand * 1e6));
+    q.plight.step(dt, { strength: q.moves ? 0.12 + q.health * 1.4 : q.health, foe: q.over, help: q.sees, home: q.home, led: !!q.led }); // prettier-ignore
   }
 
   // Which way somebody's head lies: 1 behind them, on their back, -1 in front, face down.
   head(q) {
-    return q.lies === 'belly' || (q.lies === 'curled' && q.falls === 'behind') ? -1 : 1;
+    return headOf(q);
   }
-  // To lie another way: at once if the head stays where it is, otherwise they have to roll over.
   turns(q, to) {
-    if (this.head(q) === (to === 'belly' ? -1 : 1)) q.lies = to;
-    else q.rolls ??= { to, t: 0, half: false };
+    turns(q, to);
   }
 
   // ---- afterwards

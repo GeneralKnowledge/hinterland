@@ -127,6 +127,10 @@ export class Countryfolk {
           N = this.trade.s.nodes[node];
         if (N) N.stock.food = max(0, N.stock.food + 0.12 * n);
       },
+      age: id => {
+        const { world, p } = this.#find(id) ?? {};
+        return p && world.age(p);
+      },
       free: id => {
         const { world, p } = this.#find(id) ?? {};
         return (

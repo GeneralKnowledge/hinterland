@@ -70,7 +70,9 @@ export class Lies {
   }
   // The city whose guards look after it.
   guarded(L) {
-    return this.trade.set.nodes.find(n => n.kind === 'city' && hypot(n.x - L.x, n.z - L.z) < WIDE.city) ?? null;
+    return (
+      this.trade.set.nodes.find(n => n.kind === 'city' && hypot(n.x - L.x, n.z - L.z) < WIDE.city) ?? null
+    );
   }
   // Is one of those it belongs to still with it? A game may know better (trade.withit): somebody hurt beside it, somebody on their way back.
   theirs(L) {
@@ -111,7 +113,7 @@ export class Lies {
         if (s.t < L.till) continue;
         const p = trade.party(L.by);
         L.by = L.till = undefined;
-        if (p && !p.fight && this.#able(p) && !this.theirs(L)) this.#loads(p, L);
+        if (p && !p.fight && this.#able(p) && (this.#own(p, L) || !this.theirs(L))) this.#loads(p, L);
         continue;
       }
       if (L.comes && s.t >= L.comes.at) {
@@ -135,7 +137,13 @@ export class Lies {
       trade.s.kept = this.kept.filter(o => o !== K);
       const n = trade.node[K.city];
       this.#stores(K, K.city);
-      if (this.worth(K) > 15) trade.note('nobody asked for it', n, { to: K.city, from: K.from, n: Math.round(this.worth(K)), w: 0 });
+      if (this.worth(K) > 15)
+        trade.note('nobody asked for it', n, {
+          to: K.city,
+          from: K.from,
+          n: Math.round(this.worth(K)),
+          w: 0,
+        });
     }
   }
 
@@ -151,7 +159,14 @@ export class Lies {
     const mine = this.#own(p, L);
     if (!mine && this.theirs(L)) return false;
     // guards take it in; whoever it is nobody's for takes it; and of the others some cannot wait
-    if (!mine && p.kind !== 'patrol' && !p.gang && !this.abandoned(L) && (this.guarded(L) || trade.r('lies') > 0.1 + 0.6 * (trade.s.nodes[p.from]?.hunger ?? 0))) { // prettier-ignore
+    if (
+      !mine &&
+      p.kind !== 'patrol' &&
+      !p.gang &&
+      !this.abandoned(L) &&
+      (this.guarded(L) || trade.r('lies') > 0.1 + 0.6 * (trade.s.nodes[p.from]?.hunger ?? 0))
+    ) {
+      // prettier-ignore
       (L.no ??= []).push(p.id);
       return false;
     }
@@ -169,7 +184,10 @@ export class Lies {
       to = city ? { goods: {}, coin: 0, arms: 0, of: L.of, from: L.from } : null,
       load = to?.goods ?? p.load,
       e = { by: p.gang ?? p.side, to: L.from ?? L.of, n: Math.round(this.worth(L)), what: mine ? 'back' : city ? 'kept' : 'found', w: 0 }; // prettier-ignore
-    let room = max(0, men * EACH + (p.kind === 'cart' || L.cart ? HOLDS : 0) - sum(p.load) - sum(p.found?.goods));
+    let room = max(
+      0,
+      men * EACH + (p.kind === 'cart' || L.cart ? HOLDS : 0) - sum(p.load) - sum(p.found?.goods),
+    );
     if (L.cart) {
       load.wood = (load.wood ?? 0) + 4; // it goes along, and is worth its wood in the end
       L.cart = undefined;
@@ -232,7 +250,13 @@ export class Lies {
     this.#gone(L);
     if (n.kind === 'city' && this.lawful(L)) {
       this.kept.push({ city: to, day: trade.day, goods: L.goods, coin: L.coin, arms: L.arms, cart: L.cart, of: L.of, from: L.from }); // prettier-ignore
-      trade.note('taken up', L, { by: trade.s.nodes[to].side, to: L.from ?? L.of, n: worth, what: 'kept', w: 0 });
+      trade.note('taken up', L, {
+        by: trade.s.nodes[to].side,
+        to: L.from ?? L.of,
+        n: worth,
+        what: 'kept',
+        w: 0,
+      });
       return;
     }
     const own = to === L.from;

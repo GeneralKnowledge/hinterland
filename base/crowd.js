@@ -1441,7 +1441,7 @@ export class Crowd {
       this.held.add('sickle', { at: [k.x + a[0], k.y + a[1], k.z + a[2]], X: to(at(-0.205, 0.99, 1.05)), Y: to(at(-0.245, -0.007, 0.05)), Z: to(at(0.795, 0.95, 0.05)) }, 1, 0); // prettier-ignore
     }
     // something out of the shed is held as a weapon is: along the hand, its lower side down
-    const shed = p.grips ?? SHED[p.gear]?.thing; // grips: or anything else of held.js in the right hand
+    const shed = p.grips ?? SHED[p.gear]?.thing ?? (p.claw ? 'claw' : null); // grips: or anything else of held.js in the right hand
     if (shed && !k.has) {
       const o = n * PARTS * 8,
         [u, v, w, z] = [

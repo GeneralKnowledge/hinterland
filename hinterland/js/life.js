@@ -22,7 +22,9 @@ const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
-export const ICON = ARMS.map(a => ({ 'Long sword': 'sword' })[a.short] ?? a.short.toLowerCase());
+export const ICON = ARMS.map(
+  a => ({ 'Long sword': 'sword', Claw: 'dagger' })[a.short] ?? a.short.toLowerCase(),
+);
 export class Life {
   constructor(g) {
     this.g = g;

@@ -559,8 +559,11 @@ export class Happens {
     return l.find((_, i) => (v -= w[i]) < 0) ?? l[0];
   }
   // ---- people
+  // Whoever was made up for a place (folk.js) is nobody any more once it is known who really lives there.
   person(id) {
-    return this.trade.needs.people.person(id);
+    const { needs, residents } = this.trade,
+      p = needs.people.person(id);
+    return p && id[0] === '~' && residents.at(p.node)?.length ? undefined : p;
   }
   lives(id) {
     const p = this.person(id);

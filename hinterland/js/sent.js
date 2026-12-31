@@ -20,6 +20,7 @@ const { hypot, floor } = Math,
     bloody: 'seeker',
     kills: 'seeker',
     hurts: 'seeker',
+    thing: 'seeker',
   },
   low = s => s[0].toLowerCase() + s.slice(1);
 

@@ -219,6 +219,7 @@ export class Smalls extends Small {
           return y > sample(x, z) ? y : -1e9;
         },
         dark: () => smooth(0.02, -0.12, g.sky.sun.y),
+        spring: () => (g.date() % YEAR) / (YEAR / 4) < 1,
         low: () => smooth(0.65, 0.3, g.sky.sun.y),
         frogs: () => voices(g.date()).frogs,
         warm: () => (winter() ? 0 : smooth(0, 0.3, g.sky.sun.y) * (1 - (g.air?.rain ?? 0))),
@@ -226,7 +227,7 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          kind === 'rats' ? this.#holes(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
+          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
@@ -273,6 +274,32 @@ export class Smalls extends Small {
       return null;
     }).filter(Boolean);
     return this.edge.filter((p, i) => (kind === 'bank') === i % 3 > 0 && Math.hypot(p.x - x, p.z - z) < r);
+  }
+  // Open grass with no tree, house or water by, where a hare lies up: one in some squares of sixty metres.
+  #open(x, z, r) {
+    const { g } = this,
+      C = 60,
+      l = [];
+    this.open ??= new Map();
+    for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++)
+      for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) {
+        const k = i * 8192 + j;
+        let p = this.open.get(k);
+        if (p === undefined) {
+          const X = (i + 0.2 + 0.6 * hash(i, j, 1014)) * C,
+            Z = (j + 0.2 + 0.6 * hash(i, j, 1015)) * C,
+            free =
+              hash(i, j, 1016) < 0.3 &&
+              water(X, Z) < sample(X, Z) - 0.2 &&
+              [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => Math.abs(sample(X + a, Z + b) - sample(X, Z)) < 1.2) && // on the level
+              !g.grove.around(X, Z, 18).length &&
+              !(g.cities ?? []).some(c => Math.hypot(c.at.x - X, c.at.z - Z) < c.at.wide) &&
+              !(g.yard?.places() ?? []).some(q => Math.hypot(q.h.x - X, q.h.z - Z) < 70);
+          this.open.set(k, (p = free ? { id: `form ${k}`, x: X, z: Z } : null));
+        }
+        if (p) l.push(p);
+      }
+    return l;
   }
   // Where rats have something to eat: the rubbish heaps outside the villages, the farms' stores, and in the cities a door here and there, its house's
   // hole beside it.

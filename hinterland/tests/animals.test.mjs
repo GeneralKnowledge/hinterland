@@ -526,3 +526,16 @@ test('rats come out at dusk by their holes, and run down them from whoever comes
   run(8, { x: at.x, z: at.z });
   assert.equal(rats().filter(b => b.p === at).length, 0);
 });
+
+test('a hare lies flat by day until one is close, and is then gone', () => {
+  const s = new Small(null, null, { h: () => 0, dark: () => 0, places: kind => (kind === 'forms' ? [{ id: 'f', x: 0, z: 0 }] : []) }, { bodies: { draw() {} } }); // prettier-ignore
+  const run = (secs, who) => {
+    for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    return s.shown.find(b => b.kind === 'hare');
+  };
+  const h = run(5, { x: 0, z: 30 });
+  assert.ok(h.low > 0.9 && Math.hypot(h.x, h.z) < 0.01);
+  run(8, { x: 0, z: 4 });
+  assert.ok(Math.hypot(h.x, h.z) > 30, `${Math.hypot(h.x, h.z)}`);
+  assert.ok(h.z < 0, 'away from whoever came');
+});

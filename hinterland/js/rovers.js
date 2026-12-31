@@ -258,7 +258,8 @@ export class Foragers extends Rovers {
   step(dt, v) {
     const { st } = this.g,
       w = shares(st.x, st.z);
-    if (w[WEALD] + w[VERDURE] < 0.2) return void (this.shown.length && this.hide());
+    if (w[WEALD] + w[VERDURE] < 0.2 && !this.guests.some(f => f().length))
+      return void (this.shown.length && this.hide());
     if ((this.wait -= dt) < 0) {
       this.wait = 2;
       this.#clods();

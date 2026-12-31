@@ -702,6 +702,8 @@ export class People {
       if (l.ends) {
         const { x, z, done } = l.ends.update(dt);
         Object.assign(l, { x, z });
+        if (l.ends.T) l.yaw = l.ends.yaw;
+        if (done && l.ends.T) l.how.plays = l.ends.look.plays; // they stay as they came down
         if (done) l.ends = null;
       }
     if (this.laid) this.laid.show(list, seen);
@@ -719,7 +721,7 @@ export class People {
           work: 0,
           sit: 0,
           down: !l.how.mixes,
-          plays: l.ends?.look.plays,
+          plays: l.ends?.look.plays ?? l.how.plays,
           dead: true,
         });
       if (l.how.mixes) l.how.mixes.limp = Math.min(1, l.how.mixes.limp + dt / 1.5);
@@ -949,11 +951,13 @@ export class People {
     });
   }
   lie(world, p, x, z, day = world.day, yaw = hash(p.id, 9, 899) * 6.283) {
-    const { mixes, flips } = this.fray.get(this.id(world, p)) ?? {};
+    const { mixes, flips, ends } = this.fray.get(this.id(world, p)) ?? {};
     this.fray.delete(this.id(world, p));
     // whoever is at rest already is somebody else: a game may give the place of one who died to the next
     if (!this.lying.some(l => l.how.p === p && l.how.world === world && !l.pose && !l.bones && !l.old))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
+    // and whoever is still falling goes on falling
+    if (ends?.T && this.lying.at(-1)?.how.p === p) this.lying.at(-1).ends = ends;
     // whoever has lain there for a while stays as they were, only that it goes out of them
     if (mixes && this.lying.at(-1)?.how.p === p)
       Object.assign(this.lying.at(-1).how, { flips, mixes: { ...mixes, kind: DROPS[mixes.kind] ?? mixes.kind, asks: 0, moves: 0, pang: 0 } }); // prettier-ignore

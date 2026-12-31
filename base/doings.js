@@ -35,7 +35,14 @@ export const DOINGS = {
   },
   lick: (t, { side, end }) => {
     const e = soft(0, 0.6, t) * end(0.5);
-    return { look: -side * 2.0 * e, low: (0.24 + 0.05 * wave(t, 1.1)) * e, head: 0.12 * wave(t, 1.1) * e, wag: side * 0.16 * e, roll: side * 0.05 * e, jaw: 0.1 * e };
+    return {
+      look: -side * 2.0 * e,
+      low: (0.24 + 0.05 * wave(t, 1.1)) * e,
+      head: 0.12 * wave(t, 1.1) * e,
+      wag: side * 0.16 * e,
+      roll: side * 0.05 * e,
+      jaw: 0.1 * e,
+    };
   },
   // it begins at the head and runs back to the tail
   shake: (t, { end }) => {
@@ -69,7 +76,10 @@ export const DOINGS = {
     const p = o.at,
       e = soft(0, 0.7, t);
     if (!p) return { low: 0.35 * e, look: 0.4 * e + 0.12 * wave(t, 0.5) };
-    const c = cos(o.yaw), s = sin(o.yaw), X = p.x - o.x, Z = p.z - o.z, // prettier-ignore
+    const c = cos(o.yaw),
+      s = sin(o.yaw),
+      X = p.x - o.x,
+      Z = p.z - o.z, // prettier-ignore
       x = c * X - s * Z,
       z = s * X + c * Z,
       high = (p.y - o.y) / (o.size ?? 1);
@@ -98,7 +108,38 @@ export const DOINGS = {
     return { low: (0.55 - lo) * (1 - dive) * (1 - has) + dive * (1.05 - lo), look: 0.25 * sin(t * 0.9) * (1 - dive), chest: -0.16 * dive - 0.02, z: -0.14 * dive, jaw: 0.75 * dive * soft(0.74, 0.7, u) + 0.22 * has, ears: -0.3 * (1 - dive), tilt: 0.3 * wave(t, 3) * has * soft(0.92, 0.82, u), feet: dive > 0.02 ? [[0, 0.1 * dive * soft(0.68, 0.64, u), -0.16 * dive, dive, 0, 0, 0], [0, 0.1 * dive * soft(0.68, 0.64, u), -0.16 * dive, dive, 0, 0, 0], , ,] : [] }; // prettier-ignore
   },
   // low to the ground, the head level with the back, nothing moving that need not
-  stalk: (t, { o, lo }) => ({ chest: -0.13, rump: -0.08, low: 0.32 - 0.5 * lo, head: 0.12, ears: -0.45, tail: -0.1, step: -0.25 }),
+  // Two that mean it (beastfight.js). Stiff on its legs, the lips up; o.turns: to which side it holds its head, -1 to 1; o.gives: it has had enough
+  snarls: (t, { lo, side }) => ({ low: 0.1 - lo, nape: 0.12, head: -0.06 + 0.02 * wave(t, 9), jaw: 0.34 + 0.1 * wave(t, 7) + 0.25 * max(0, wave(t, 0.8)), back: 0.7, ears: 0.4, chest: -0.05, rump: 0.02, z: -0.04 + 0.012 * wave(t, 5), arch: 0.07, tail: 0.35, sweep: 0.12 * wave(t, 2.2), look: 0.06 * sin(t * 2.3) }), // prettier-ignore
+  // up on its hind legs against the other one, its forelegs round it, its mouth now on this side of the neck and now on that
+  grapples: (t, { o }) => {
+    const s = o.turns ?? 0,
+      p = i => [0.03 + 0.03 * wave(t + 0.3 * i, 1.7), 0.62 + 0.1 * wave(t + 0.4 * i, 1.9), -0.34 + 0.07 * wave(t + 0.27 * i, 2.3), 1, -0.4, 0.5, 0]; // prettier-ignore
+    return { look: -0.75 * s, tilt: 0.5 * s, neck: 0.12 + 0.12 * wave(t, 1.3), nape: 0.2, head: 0.1 + 0.16 * wave(t, 2.1), jaw: 0.55 + 0.45 * wave(t, 2.7), ears: 0.5, back: 0.8, roll: 0.12 * s, wag: 0.1 * wave(t, 1.1), tail: 0.2, sweep: 0.35 * wave(t, 1.6), feet: [p(0), p(1), , ,] }; // prettier-ignore
+  },
+  // it has the other one by the neck and does not let go
+  shakes: (t, { side, lo }) => {
+    const e = soft(0.1, 0.35, t) * (0.45 + 0.55 * soft(-0.2, 0.5, wave(t, 0.55)));
+    return { low: 0.48 - lo, look: -side * 0.15 + 0.42 * wave(t, 3.7) * e, tilt: side * 0.35 + 0.4 * wave(t + 0.06, 3.7) * e, jaw: 0.3, ears: 0.6, back: 0.9, chest: -0.09, rump: 0.02, z: 0.06, arch: 0.08, wag: 0.09 * wave(t - 0.05, 3.7) * e, tail: 0.3, sweep: 0.3 * wave(t, 1.8), step: 0.2 }; // prettier-ignore
+  },
+  heldby: (t, { side, lo }) => ({ low: 0.34 - lo + 0.08 * wave(t, 1.9), look: side * 0.8 + 0.18 * wave(t, 2.9), tilt: side * 0.55, jaw: 0.6 + 0.35 * wave(t, 2.4), ears: 0.8, back: 1, chest: -0.14, rump: 0.03 * wave(t, 1.4), z: 0.12 + 0.03 * wave(t, 2.9), roll: side * 0.16, wag: side * 0.16 + 0.1 * wave(t, 1.5), tail: -0.2, step: 0.3 }), // prettier-ignore
+  standsover: (t, { side, lo }) => ({ low: 0.74 - lo + 0.05 * wave(t, 2.2), look: side * 0.2 + 0.24 * wave(t, 3.1) * soft(-0.2, 0.5, wave(t, 0.5)), tilt: side * 0.25, jaw: 0.32, ears: 0.6, back: 0.9, chest: -0.08, arch: 0.1, tail: 0.35, sweep: 0.3 * wave(t, 1.4) }), // prettier-ignore
+  // on its back under the other one: it fights with its feet, or no longer
+  pinned: (t, { side, o }) => {
+    const e = soft(0, 0.45, t),
+      w = 1 - 0.85 * (o.gives ?? 0);
+    return { lie: soft(0, 0.3, t), over: side * (2.45 + 0.2 * w * wave(t, 1.3)) * e, look: 0.3 * w * wave(t, 1.9), neck: -0.75 * e, nape: -0.7 * e, head: -0.35 * e, jaw: 0.15 + 0.45 * w * max(0, wave(t, 2.1)), back: 1, ears: 0.8, arch: 0.1 * w * wave(t, 1.1), wag: 0.12 * w * wave(t, 1.6), tail: -0.6, sweep: 0.2 * wave(t, 1.2) }; // prettier-ignore
+  },
+  stiffens: (t, { lo }) => ({ low: -0.14 - lo, head: 0.06, jaw: 0.3 + 0.12 * wave(t, 2.6), ears: -0.2, tail: 0.5, sweep: 0.2 * wave(t, 1.6), chest: 0.01 }), // prettier-ignore
+  cowers: (t, { side, lo }) => ({ low: 0.3 - lo, look: side * 0.5, rump: -0.17, chest: -0.1, arch: 0.2, ears: 0.8, back: 1, tail: -0.9, z: 0.05, chew: 0, tilt: side * 0.12, wag: 0.01 * wave(t, 8) }), // prettier-ignore
+  stalk: (t, { o, lo }) => ({
+    chest: -0.13,
+    rump: -0.08,
+    low: 0.32 - 0.5 * lo,
+    head: 0.12,
+    ears: -0.45,
+    tail: -0.1,
+    step: -0.25,
+  }),
 };
 const lerp = (a, b, t) => a + (b - a) * t,
   // the rump on the ground (deep: how far down that is), the back steep, the forelegs straight
@@ -118,7 +159,9 @@ export function doing(o, S, t, dt, rig) {
   const began = o.did ?? t - A.from,
     long = o.long && o.long < 90 ? o.long : undefined,
     // each at its own pace, and no two in step, unless it has to be done by a certain time
-    did = long ? began : began * S.own.tempo + (/graze|drink|chew|suckle|browse|sniff/.test(o.doing) ? (o.seed ?? 0) * 17 : 0),
+    did = long
+      ? began
+      : began * S.own.tempo + (/graze|drink|chew|suckle|browse|sniff/.test(o.doing) ? (o.seed ?? 0) * 17 : 0),
     to = f
       ? f(did, { o, lo: S.low, side: o.side ?? ((o.seed ?? 0) * 10) % 2 < 1 ? (o.side ?? 1) : -1, soft: rig.like !== 'hoof', cat: rig.H < 0.35, long, H: rig.H, tall: rig.nose[1], deep: rig.J.thigh0[1] / rig.H - 0.33, end: s => (long ? soft(long, long - s, did) : 1) }) // prettier-ignore
       : {},
@@ -138,8 +181,9 @@ export function doing(o, S, t, dt, rig) {
       q[k] = goal + (m.off[k] + (m.vel[k] + w * m.off[k]) * since) * fades;
       some += abs(q[k]);
     };
-    for (const k of PARTS) each(P, k, A.mem, to[k] ?? 0);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) each(P.feet[i], j, A.legs[i], to.feet?.[i]?.[j] ?? 0);
+  for (const k of PARTS) each(P, k, A.mem, to[k] ?? 0);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 7; j++) each(P.feet[i], j, A.legs[i], to.feet?.[i]?.[j] ?? 0);
   if (!f && some < 0.004 && since > 0.2) {
     S.act = null;
     return rest;

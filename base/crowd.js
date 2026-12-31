@@ -909,7 +909,6 @@ export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4,
   },
   // `hood` for somebody who has lived outside: bare arms, wild hair, and what they have painted themselves with, if anything.
   WILD = { none: 5, ash: 6, clay: 7, red: 8, blue: 9 };
-const CLAWED = { thing: 'claw' }; // on the right hand, whatever else they do
 const CARRIED = new Set([GEAR.none, GEAR.tool, GEAR.spear, GEAR.sword, GEAR.mace]); // what of all they carry the plainest shape has
 const FURS = ~(WEAR.helmet | WEAR.plates | WEAR.shield | WEAR.tall); // whatever is not armour
 // What the one with this number puts on out there, so that no two look alike: { wear, build }. sign: the animal they all hold to, or null; first: whoever
@@ -1442,7 +1441,7 @@ export class Crowd {
       this.held.add('sickle', { at: [k.x + a[0], k.y + a[1], k.z + a[2]], X: to(at(-0.205, 0.99, 1.05)), Y: to(at(-0.245, -0.007, 0.05)), Z: to(at(0.795, 0.95, 0.05)) }, 1, 0); // prettier-ignore
     }
     // something out of the shed is held as a weapon is: along the hand, its lower side down
-    const shed = SHED[p.gear] ?? (p.claw ? CLAWED : null);
+    const shed = p.grips ?? SHED[p.gear]?.thing ?? (p.claw ? 'claw' : null); // grips: or anything else of held.js in the right hand
     if (shed && !k.has) {
       const o = n * PARTS * 8,
         [u, v, w, z] = [
@@ -1452,7 +1451,7 @@ export class Crowd {
           [0, 1, 0],
         ].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.23 + a, 0.84 + b, c]))),
         off = q => q.map((e, i) => (e - u[i]) / tall);
-      this.held.add(shed.thing, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
+      this.held.add(shed, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
@@ -1465,6 +1464,11 @@ export class Crowd {
     D[n * 4 + 2] = gear;
     H[n * 4 + 1] =
       p.fists ?? (B.shut[0] || p.tug?.some(T => T.holds && !T.right) ? 1 : 0) + (B.shut[1] ? 2 : 0); // which hands are closed
+  }
+  // The pose of somebody who is fighting, as they were drawn last (63 numbers, as moves.js has them), or null.
+  posed(id) {
+    const k = this.known.get(id);
+    return (this.moves && k && k.seen >= this.tick - 1 && k.mover?.broken?.last) || null;
   }
   // Somebody as something that can be hit, as they were drawn last; null for whoever is not drawn, or has no pose of their own.
   solid(id) {

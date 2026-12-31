@@ -184,6 +184,20 @@ export class Rooms {
     this.body.ground = true;
     this.out(d);
   }
+  // The same room once more, because something in it is otherwise now; whoever is in there stays where they are.
+  again() {
+    const { now, st, one, stage } = this,
+      { x, y, z, yaw } = st,
+      way = one.yaw,
+      { exposure } = stage;
+    if (!now || now.shape) return;
+    this.empty();
+    this.enter(now.w);
+    Object.assign(st, { x, y, z, yaw });
+    one.yaw = way;
+    one.place?.(st, way);
+    stage.exposure = exposure;
+  }
   empty() {
     const { now, stage, one } = this;
     if (!now) return;

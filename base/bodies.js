@@ -254,6 +254,99 @@ const hen = cock => ({
   mark: (p, n, part) =>
     part === 'leg' ? 3 : part === 'head' ? 0 : +(Math.abs(p[0]) > 0.066 || (cock && p[2] > 0.09)),
 });
+// A cock that is bred to fight: leaner and higher on its legs than one in a yard, clipped of comb and wattles, with spurs. Its legs bend and its neck does, and its wings open:
+// see `shank` and `skull` in draw. The second of its necks has the hackle up, a wheel of feathers round the face.
+const COLLAR = up =>
+  Array.from({ length: up ? 26 : 16 }, (_, i) => {
+    const n = up ? 13 : 8,
+      row = Math.floor(i / n),
+      a = ((i % n) + 0.5 * row) * ((2 * Math.PI) / n) + 0.02,
+      [x, y] = [Math.sin(a), Math.cos(a)],
+      r = 0.019 + 0.011 * row,
+      long = up ? 0.082 - 0.012 * row : 0.075;
+    // the neck goes up along y; each lies back along it, or stands off all round
+    return leaf(
+      [x * r, 0.105 - 0.03 * row, y * r - 0.008],
+      up
+        ? [x * (r + long * 0.88), 0.105 - 0.03 * row - long * 0.42, y * (r + long * 0.88) - 0.008]
+        : [x * (r + long * 0.3), 0.105 - 0.03 * row - long * 0.94, y * (r + long * 0.3) - 0.004],
+      up ? 0.0125 : 0.014,
+      row ? 0 : 5,
+      up ? [x * 0.42, 0.9, y * 0.42] : [x, 0.3, y],
+      0.2,
+      0.55,
+    );
+  });
+const GAMECOCK = {
+  tall: 0.215,
+  wide: 0.075,
+  trunk: [
+    egg([0, 0.262, -0.005], [0.066, 0.068, 0.112]),
+    egg([0, 0.283, -0.066], [0.056, 0.066, 0.062]),
+    egg([0, 0.268, 0.075], [0.042, 0.043, 0.075]),
+    ...both(s => [egg([s * 0.049, 0.275, 0.02], [0.02, 0.037, 0.094]), egg([s * 0.043, 0.222, 0.012], [0.029, 0.045, 0.04])]), // prettier-ignore
+  ],
+  hung: hen(true).hung.map(q => ({ ...q, points: q.points.map(([x, y, z, r]) => [x, y + 0.035, z * 0.92, r * 0.85]) })), // prettier-ignore
+  neck: [0, 0.31, -0.088],
+  up: 0,
+  down: 2,
+  legs: [0.042, 0, 0.012],
+  two: true,
+  limb: h => [cap([0, 0.015, 0], [0, -h * 0.46, -0.018], 0.031, 0.0125)],
+  shank: {
+    at: [0, -0.099, -0.018],
+    parts: [cap([0, 0, 0], [0, -0.108, 0], 0.0085, 0.0068), egg([0, -0.108, -0.004], [0.011, 0.007, 0.012])],
+    beads: [
+      ...[-0.42, 0, 0.42].map(a => line(3, [0, -0.108, 0, 0.0062], [Math.sin(a) * 0.028, -0.107, -Math.cos(a) * 0.028, 0.0055], [Math.sin(a) * 0.056, -0.113, -Math.cos(a) * 0.056, 0.0015])), // prettier-ignore
+      line(3, [0, -0.108, 0.003, 0.0055], [0, -0.113, 0.03, 0.0015]),
+      line(4, [0, -0.078, 0.004, 0.0062], [0, -0.076, 0.022, 0.0048], [0, -0.066, 0.04, 0.0008]),
+    ],
+  },
+  heads: [0, 1].map(up => [
+    cap([0, -0.012, 0.006], [0, 0.04, 0], 0.038, up ? 0.027 : 0.029),
+    cap([0, 0.04, 0], [0, 0.122, -0.008], up ? 0.027 : 0.029, 0.0165),
+  ]),
+  beads: [COLLAR(false), COLLAR(true)],
+  skull: {
+    at: [0, 0.128, -0.01],
+    parts: [egg([0, 0.006, -0.01], [0.0175, 0.0185, 0.026]), cap([0, -0.012, 0.004], [0, 0.004, -0.002], 0.0155, 0.015)], // prettier-ignore
+    beads: [
+      line(3, [0, 0.005, -0.03, 0.0095], [0, 0.004, -0.045, 0.0068], [0, -0.005, -0.06, 0.0008]),
+      ...both(s => [[[s * 0.0152, 0.011, -0.018], 0.0046, 4, { wet: true, n: 8 }]]),
+      ...both(s => [[[s * 0.0125, 0.006, -0.017], [0.005, 0.011, 0.013], 2, { n: 8 }]]),
+      leaf([0, 0.02, -0.03], [0, 0.031, -0.016], 0.013, 2, [1, 0, 0], 0.5, 0.7),
+    ],
+  },
+  wings: {
+    at: [0.03, 0.3, -0.045],
+    out: 0.1,
+    shut: true,
+    bars: 5,
+    near: [
+      [0, -0.008],
+      [0.05, -0.022],
+      [0.1, -0.02],
+      [0.103, 0.082],
+      [0.05, 0.094],
+      [0, 0.07],
+    ],
+    tip: [
+      [0, -0.02],
+      [0.045, -0.014],
+      [0.098, 0.004],
+      [0.142, 0.034],
+      [0.135, 0.052],
+      [0.108, 0.068],
+      [0.06, 0.084],
+      [0.002, 0.083],
+    ],
+  },
+  cell: 0.022,
+  fine: 0.0125,
+  melt: 0.024,
+  far: 75,
+  mark: (p, n, part) => (part === 'shank' ? 3 : part === 'skull' ? 2 : part === 'head' ? 0 : part === 'leg' ? 1 : +(n[1] < 0.25 || p[2] > 0.09)), // prettier-ignore
+};
 const owlHead = shut => [
   ...both(s => [
     [[s * 0.034, 0.05, -0.076], shut ? 0.0225 : 0.0215, shut ? 0 : 2],
@@ -1896,6 +1989,7 @@ export const KINDS = {
   },
   hen: hen(false),
   cock: hen(true),
+  gamecock: GAMECOCK,
   chick: {
     tall: 0.035,
     wide: 0.03,
@@ -2489,11 +2583,13 @@ const HALF = 18, // metres: from here on legs move for every second picture whil
   FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
   BALL = new THREE.Sphere();
 export class Bodies {
-  constructor(stage, uniforms, coats, { many = 24, h }) {
+  // into: a room's own group, whose middle is 0, 0, 0 here: then they stand in the light of its lamps, and somebody else sees to it that they are drawn there.
+  constructor(stage, uniforms, coats, { many = 24, h, into = null }) {
+    this.into = into;
     this.stage = stage;
     this.coats = coats;
     this.h = h; // how high the ground is
-    (stage.herds ??= []).push(this);
+    if (!into) (stage.herds ??= []).push(this);
     this.at = { x: 0, y: 0, z: 0 };
     this.sets = {};
     this.plain = {};
@@ -2508,8 +2604,8 @@ export class Bodies {
     this.mat = stage.mat(
       homeV,
       homeF,
-      { ...uniforms, uFolk: { value: l }, uMarks: uniforms.uFolk },
-      { defines: { FOLKS: l.length, COATS: 1 } },
+      { ...uniforms, uFolk: { value: l }, uMarks: uniforms.uFolk, ...(into && stage.deepU) },
+      { defines: { FOLKS: l.length, COATS: 1, ...(into && { DEEP: 1, WITHIN: 1 }) }, ...(into && { side: THREE.DoubleSide }) }, // prettier-ignore
     );
     this.many = many;
     // Those with bones under their skin (menagerie.js), and everybody else, made of stiff parts.
@@ -2548,7 +2644,7 @@ export class Bodies {
     this.table = new THREE.DataTexture(this.bones, COUNT * 2, rows, THREE.RGBAFormat, THREE.FloatType);
     const uni = { tBone: { value: this.table } },
       defines = { ...this.mat.defines, BONES: 1 };
-    this.skin = stage.mat(homeV, homeF, { ...this.mat.uniforms, ...uni }, { defines });
+    this.skin = stage.mat(homeV, homeF, { ...this.mat.uniforms, ...uni }, { defines, side: this.mat.side });
     this.dark = stage.mat(bentShade, 'void main(){gl_FragColor=vec4(1.);}', uni, { side: THREE.DoubleSide, defines: { BONES: 1 } }); // prettier-ignore
     stage.shadeFor ??= () => {};
     stage.soon?.(new THREE.Mesh(NONE, this.skin));
@@ -2607,8 +2703,8 @@ export class Bodies {
       const mesh = new THREE.Mesh(q, mat);
       mesh.frustumCulled = false;
       mesh.visible = false;
-      if (into === this.stage.shade) {
-        into.add(mesh);
+      if (into === this.stage.shade || this.into) {
+        (this.into ?? into).add(mesh);
         this.stage.placed.add({ object: mesh, at: this.at });
       } else {
         mesh.renderOrder = 1;
@@ -2616,7 +2712,9 @@ export class Bodies {
       }
       return { mesh, q, row, coat, count: 0, tris: g.index.count / 3 };
     };
-    return coarse ? { ...put(g, this.skin), shade: put(g, this.dark, this.stage.shade) } : put(g, this.skin);
+    return coarse && !this.into
+      ? { ...put(g, this.skin), shade: put(g, this.dark, this.stage.shade) }
+      : put(g, this.skin);
   }
   #bend(o, d, zoom, t) {
     const S = this.bent[o.kind];
@@ -2636,7 +2734,7 @@ export class Bodies {
       this.named.set(o.id, p);
     }
     this.poses.set(o, p);
-    const { hooves, ripples } = this.stage;
+    const { hooves, ripples } = this.into ? {} : this.stage;
     // each leg by itself where it stands in water, and the whole of it when it swims
     if (ripples?.near(o.x, o.z)) {
       const H = f.rig.H * (o.size ?? 1);
@@ -2750,6 +2848,11 @@ export class Bodies {
         m.visible = false;
         m.frustumCulled = false;
         m.renderOrder = 1;
+        if (this.into) {
+          this.into.add(m);
+          this.stage.placed.add({ object: m, at: this.at });
+          return m;
+        }
         this.stage.put(m, this.at, !bends);
         if (bends && this.stage.shade) {
           // its shadow bends as well, so it is not one of those that everything solid has
@@ -2802,6 +2905,8 @@ export class Bodies {
         return set(K.beads ? beaded(g, face(i, p)) : g, K.many?.[i] ?? n);
       }),
       jaw: K.jaw ? set(beaded(geo(K.jaw.parts, fine(0) * 0.6, 'jaw'), K.jaw.beads), n) : null,
+      skull: K.skull ? set(beaded(geo(K.skull.parts, fine(0) * 0.6, 'skull'), K.skull.beads), n) : null,
+      shank: K.shank ? set(beaded(geo(K.shank.parts, 0.0055, 'shank'), K.shank.beads), n * 2) : null,
       tail: K.tail ? set(geo(K.tail.parts, fine(0) * 1.3, 'tail'), n) : null,
       near: K.wings ? set(blade(K.wings.near, K.wings.bars), n * 2) : null,
       tip: K.wings ? set(blade(K.wings.tip, K.wings.bars), n * 2) : null,
@@ -2814,7 +2919,8 @@ export class Bodies {
         return set(coarser(M.geometry, M.geometry.boundingSphere.radius * (K.spine ? 0.1 : 0.2)), M.instanceMatrix.count, K.spine && M === S.body); // prettier-ignore
       };
     this.plain[kind] = { K, n };
-    for (const k of ['body', 'leg', 'jaw', 'tail', 'near', 'tip']) this.plain[kind][k] = far(S[k]);
+    for (const k of ['body', 'leg', 'jaw', 'tail', 'near', 'tip', 'skull', 'shank'])
+      this.plain[kind][k] = far(S[k]);
     this.plain[kind].heads = S.heads.map(far);
   }
   // Each: head: which of its heads; low 0..1: how far the head is down; bank: leaning into a turn; fall 0..1: dead on its side; lie 0..1: resting;
@@ -2824,6 +2930,7 @@ export class Bodies {
   // flat: how high it is of what it should be, for what is seen through the surface of water; jaw 0..1: how far open; reach: [how far forward the right foreleg is raised, how far across, how much of that there is 0..1, -1 for the left one];
   // on: whoever wears it, for a saddle or a pack; doing, did, long, side: what it is at (doings.js); water: how high the water is that it drinks;
   // bow, roll, paddle, splay: for a back that bends (bowed, above); pitch, nod: how the body and the head lie, when whoever moves it knows better;
+  // legs, peck, face, tilt: for those with legs and a neck that bend (`shank` and `skull` in KINDS): see there;
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   // A beast that another has made hold itself differently (meet.js) is drawn so, and then has its own ways back.
   draw(list) {
@@ -2860,14 +2967,14 @@ export class Bodies {
       // behind the walker's back only those are drawn whose shadow might be seen
       BALL.center.set(o.x - eye.x, o.y - eye.y, o.z - eye.z);
       BALL.radius = 12 + 2 * o.size + 0.15 * d; // and room for a quick turn
-      if (frustum && !frustum.intersectsSphere(BALL)) continue;
+      if (frustum && !this.into && !frustum.intersectsSphere(BALL)) continue;
       if (this.bent[o.kind]) {
         this.#bend(o, d, zoom, time);
         continue;
       }
       const S = (d * zoom > FAR * Math.max(0.35, K.span ?? K.tall) * o.size ? this.plain : this.sets)[o.kind];
       if (S.body.count >= S.n) continue;
-      this.stage.ripples?.body(o, o.x, o.y - 0.05, o.z, 0.35 * K.tall * o.size, K.tall * o.size, Math.min(1, 0.35 + K.tall)); // prettier-ignore
+      if (!this.into) this.stage.ripples?.body(o, o.x, o.y - 0.05, o.z, 0.35 * K.tall * o.size, K.tall * o.size, Math.min(1, 0.35 + K.tall)); // prettier-ignore
       const head = S.heads[o.head ?? 0] && S.heads[o.head ?? 0].count < (K.many?.[o.head ?? 0] ?? S.n) ? S.heads[o.head ?? 0] : S.heads[0], // prettier-ignore
         i = S.body.count++,
         run = K.two || K.spine ? 0 : Math.min(1, Math.max(0, (o.v / (K.tall < 0.6 ? 0.6 : 1) - 2.6) / 3)),
@@ -2938,6 +3045,12 @@ export class Bodies {
         else m.compose(p.set(...K.neck), q, s.setScalar(1));
         m.premultiply(B);
         put(head, head.count++);
+        if (S.skull) {
+          // level, however the neck goes, unless whoever moves it knows better
+          W.compose(p.set(...K.skull.at), q.setFromEuler(e.set(nod - (o.pitch ?? 0) - (o.peck ?? 0), o.face ?? 0, o.tilt ?? 0)), s.setScalar(1)); // prettier-ignore
+          m.multiply(W);
+          put(S.skull, S.skull.count++);
+        }
         if (S.jaw) {
           W.compose(p.set(...K.jaw.at), q.setFromEuler(e.set(0.11 - K.jaw.open * (o.jaw ?? 0), 0, 0)), s);
           m.multiply(W);
@@ -3001,6 +3114,20 @@ export class Bodies {
               : front === side > 0
                 ? 0
                 : Math.PI;
+        if (S.shank) {
+          // legs that bend: [how far forward the thigh is, how far back from there the shank], right and left; else they walk by themselves
+          const u = t + ph,
+            [a, b] = o.legs?.[j] ?? [
+              0.25 + amp * (0.2 + Math.sin(u)),
+              0.35 + 1.5 * amp * Math.max(0, Math.cos(u)),
+            ],
+            wide = o.legs?.[j]?.[2] ?? 0;
+          m.compose(p.set(side * w, K.tall, -f + r), q.setFromEuler(e.set(a, 0, side * wide)), s.setScalar(1)).premultiply(B); // prettier-ignore
+          put(S.leg, S.leg.count++);
+          m.multiply(W.compose(p.set(...K.shank.at), q.setFromEuler(e.set(-b, 0, 0)), s));
+          put(S.shank, S.shank.count++);
+          continue;
+        }
         const arm = front && side === (o.reach?.[3] ?? 1) && o.reach,
           swing = amp * Math.sin(t + ph) * (1 - lie) + lie * (front ? 1.42 : 1.5) - level * (front && !K.two ? 0.45 : 1); // prettier-ignore
         m.compose(
@@ -3085,7 +3212,7 @@ export class Bodies {
   }
   #meshes(k) {
     return [this.sets[k], this.plain[k]]
-      .flatMap(S => [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, ...S.heads])
+      .flatMap(S => [S.body, S.leg, S.jaw, S.tail, S.near, S.tip, S.skull, S.shank, ...S.heads])
       .filter(Boolean);
   }
 }

@@ -32,6 +32,8 @@ export function morning(o, name) {
   }[o.what];
   return `${did}. ${by ? `You saw who it was. It was ${by}.` : 'You did not see who it was.'}`;
 }
+// What there is to do about it, one day, outside. o: a step of one of s.vows in base/order.js.
+export const vow = (o, v) => ({ tell: `${o.name} was family to ${v.for.name}, and has to be told by somebody.`, join: `${o.name} has said nothing since. It is not that they have nothing to say.`, door: `${o.name} is at court, and has no love for that house.`, him: `${v.on.name} sleeps somewhere, like anybody else.` })[o.what]; // prettier-ignore
 function pages(g, yard) {
   const { st, shell } = g,
     P = () => yard.house.rules,
@@ -82,6 +84,43 @@ function pages(g, yard) {
     return v > 0.6 ? 'They would go a long way for you, and look as if they hoped that nobody would ask them to.' : v > 0.35 ? 'They move over when you come, so that there is room.' : v > 0.1 ? 'They nod.' : v > -0.15 ? 'They look at your hands, as everybody does here.' : v > -0.5 ? 'They do not look at you. It takes them some trouble.' : 'They look at you for a long time, and then at where you sleep.'; // prettier-ignore
   };
   return {
+    // Somebody has come from the castle.
+    order() {
+      const { order: O, s } = P(),
+        o = O.s,
+        who = { son: `the son of ${o.of}`, daughter: `the daughter of ${o.of}`, kin: `of the house of ${o.of}` }[o.kin], // prettier-ignore
+        n = first(o.friend);
+      O.tells();
+      s.wants = null;
+      open('Somebody from the castle', () => [
+        { text: `They have wiped their boots, which nobody does here. They read it from a paper. ${o.name}, ${who}, who rules here, has heard that you and ${n} would do anything for each other.` }, // prettier-ignore
+        { text: `${o.name} would like to see that. Tomorrow evening, the two of you, until one is dead. If there are two who can walk afterwards, neither will.` }, // prettier-ignore
+        { text: '', small: 'They fold the paper. Two of the guard stay at the door.' },
+        { act: ['Look round for ' + n, () => shell.play()] },
+      ]);
+    },
+    // How it ended, for whoever does not walk out. again(): somebody else's life
+    ends(again) {
+      const o = P().order.s,
+        n = P().s.vows.at(-1)?.for.name ?? 'your friend';
+      open('The sand', () => [
+        { text: `${o.name} waits a little longer than one would think. Then a hand goes up, not very high, and the guard climbs down into the ring.` }, // prettier-ignore
+        { text: `You and ${n} lie quite near each other. Somebody sweeps the sand towards you both, and then goes to fetch more.` }, // prettier-ignore
+        { text: '', small: `It has been seen by six hundred people. Some of them will not forget who sat up there.` }, // prettier-ignore
+        { act: ['Be somebody else', again] },
+      ]);
+    },
+    after() {
+      const { s, order } = P(),
+        v = s.vows.at(-1),
+        n = v.for.name;
+      open(n, () => [
+        { text: `Nobody shouts. ${order.s.name} claps, twice, and stops, because nobody else does. “Less dull than Tuesday,” you hear, and a purse is left at the slate.` }, // prettier-ignore
+        { text: `The others carry ${n} past you. They do it well. Nobody looks at your hands.` },
+        ...v.steps.map(o => ({ text: '', small: vow(o, v) })),
+        { act: ['Go to your straw', () => shell.play()] },
+      ]);
+    },
     trains(what, id) {
       const b = B(),
         { you: y } = b;
@@ -213,6 +252,12 @@ function pages(g, yard) {
         if (!m) return [{ text: 'They are gone.' }];
         if (said) l.push({ text: said });
         else l.push({ text: { debt: '“I owe them. You know how that is, or you would not be here.”', pushed: '“Four of them brought me. I counted. I will know them again.”', glory: '“Have you heard them, when somebody falls? I would do it for nothing. Do not tell them.”', coin: '“It is dry, and there is barley.”', grudge: '“There is somebody here I am not finished with.”' }[m.why], small: thinks(id) }); // prettier-ignore
+        const O = P().order;
+        if (O.on && O.s.friend === id) {
+          const o = O.s;
+          if (o.said) l.push({ text: o.said === 'lets' ? '“In the second round,” they say. “I have thought about it. You have somewhere to go. I have a blanket.”' : '“I will not lie down. Do not you either. Then it was at least a fight.”' }); // prettier-ignore
+          else l.push({ act: ['Ask what the two of you are going to do', again(() => void (O.asks(), (said = 'They go on winding the rag round their hand, and unwind it, and wind it again.')))] }); // prettier-ignore
+        }
         const w = b.warned;
         if (w?.from === id)
           l.push({ text: `They lean over. “${first(w.by)} has been asking how well you sleep.”` });

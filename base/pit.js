@@ -8,7 +8,8 @@
 //   grudge { a, b, day, e } two who are to settle something in the ring (matches), and the deed of it; a bout of theirs has why: e
 //   night  { day, bouts: [{ k, at, a, b, seed, price: [on a, on b], bets: [[id, side, n]], throws: { who, round }, hides: [of a, of b: 'club' | 'knuckles' | null], knife: { who: at whom, round, after, by }, won, how, round, stood: who came for whom }], in: how many came }
 //          run: [five ids] on the bout of somebody who takes on five, one round with each (gauntlet.js); a: that one, b: whom it ended with; ran: the last day of one
-//          kind: 'two' (two against two) | 'odd' (one against two) | 'clubs' (with sticks wound in rag) | 'women'; with: [who stands beside a, beside b]
+//          kind: 'order' (order.js) | 'two' (two against two) | 'odd' (one against two) | 'clubs' (with sticks wound in rag) | 'women'; with: [who stands beside a, beside b]
+//   order, vows  the one death that is arranged, and what is owed for it (order.js)
 //   wants  what whoever plays has asked for: { kind, on: day, who }; back: who sleeps there, likes whom, takes bets (pitlife.js)
 //   passes [{ id, coin, day }] who has one too many; sold: [day, name] when a sold fight came out; log: [...]
 //   great  the day of the next great night, once in a while: the ropes come down, the best two there are box for the title, and everybody comes who can stand.
@@ -16,6 +17,7 @@
 //   you    { known: 0..1, in: day, owes, since, bets: [{ day, k, side, n, price }], due, stands: { day, k, side } }
 import { hash } from './random.js';
 import { because } from './ledger.js';
+import { Order } from './order.js';
 import { Back, fedTo } from './pitlife.js';
 
 export const OPEN = 0.49, // the doors, the first bout, how far apart they are, and when the last guest goes
@@ -95,6 +97,7 @@ export class Pit {
     this.fits = () => true; // a game says who can be asked to box: grown, and with nothing better to do
     this.women = () => false; // and which women, who box among themselves
     this.back = new Back(this);
+    this.order = new Order(this);
     this.watched = null; // the bout somebody really sees: nothing is settled over their heads
   }
   r() {
@@ -190,6 +193,7 @@ export class Pit {
       .slice(0, 3)
       .map(q => ({ id: q.id, coin: PASS, day }));
     this.back.dawn(day);
+    this.order.dawn(day);
     this.#card(day);
   }
   // Somebody comes for the first time, and then again.
@@ -298,6 +302,18 @@ export class Pit {
       l = this.#free(day),
       bouts = [],
       g = s.grudge;
+    if (!plain && this.order.due(day)) {
+      // everybody who can walk comes to that, and it is the last of the evening
+      const { friend } = this.order.s,
+        rest = l.filter(m => m.id !== friend);
+      this.man(friend).hurt = 0; // they are carried in, if need be
+      if (rest.length > 1) bouts.push(this.#bout(0, rest[0].id, rest[1].id));
+      bouts.push({ ...this.#bout(bouts.length, 'you', friend), kind: 'order' });
+      if (s.great === day) s.great = day + 2;
+      s.you.stands = { day, k: bouts.length - 1, side: 'a' };
+      s.night = { day, bouts, came: false, in: 0, great: true };
+      return;
+    }
     if (!plain && s.great !== day && this.#five(day, l)) return;
     if (!plain && s.great !== day) {
       const b = this.#wanted(day, l) ?? this.#other(l);
@@ -501,7 +517,7 @@ export class Pit {
       day = floor(this.day);
     if (night?.day !== day) return [];
     return night.bouts
-      .filter(b => b.won === undefined && b !== this.watched && !b.run && !b.with)
+      .filter(b => b.won === undefined && b !== this.watched && !b.run && !b.with && b.kind !== 'order')
       .flatMap(
         b =>
         ['a', 'b'].filter(q => b[q] !== 'you' && !(this.man(b[q]) && this.fit(this.man(b[q]), day))).map(side => ({ b, side, id: b[side] })), // prettier-ignore
@@ -596,14 +612,14 @@ export class Pit {
     for (const b of night.bouts)
       for (const [who, id] of [b.a, b.b].entries()) {
         const m = this.man(id);
-        if (!b.throws && !b.run && !b.with && id !== 'you' && m?.owes > 0 && b.price[who] < 1.8 && r() < 0.35) b.throws = { who, round: 2 + floor(3 * r()) }; // prettier-ignore
+        if (!b.throws && !b.run && !b.with && b.kind !== 'order' && id !== 'you' && m?.owes > 0 && b.price[who] < 1.8 && r() < 0.35) b.throws = { who, round: 2 + floor(3 * r()) }; // prettier-ignore
       }
     // and some have something in a rag, or in the belt. Hardly anybody: mostly those who cannot afford to lose
     for (const b of night.bouts)
       for (const [who, id] of [b.a, b.b].entries()) {
         const m = this.man(id),
           u = r();
-        if (!m || b.throws || b.hides?.[who] || (b.run && who) || b.with) continue;
+        if (!m || b.throws || b.kind === 'order' || b.hides?.[who] || (b.run && who) || b.with) continue;
         const wants = 0.012 + 0.05 * (m.owes > 0) + 0.06 * !!b.why + 0.05 * (b.price[who] > 3) + 0.03 * !!b.title - 0.03 * (m.won > 5); // prettier-ignore
         if (u < wants) (b.hides ??= [null, null])[who] = hash(b.seed % 65521, 6 + who, 2334) < 0.5 ? 'club' : 'knuckles'; // prettier-ignore
       }
@@ -637,7 +653,7 @@ export class Pit {
         house.coin += n;
         b.bets.push([q.id, side, n]);
         // now and then somebody has more on it than they can lose, and a knife
-        if (q.sore && n > 7 && !b.knife && !b.throws && !b.with && r() < 0.06)
+        if (q.sore && n > 7 && !b.knife && !b.throws && !b.with && b.kind !== 'order' && r() < 0.06)
           b.knife = this.#aims(b, 1 - side, q.id);
         // whoever has lost the last one wants it back today, with coin they do not have
         if (q.sore && q.owes < 10 && r() < 0.7 * q.dice) {
@@ -681,7 +697,7 @@ export class Pit {
       is = (m, i) => ({ ...m, ...(b.kind === 'clubs' && { style: 'sticks' }), ...(i === more && { worn: max(m.worn ?? 0, WORN) }) }); // prettier-ignore
     return [
       ...men.slice(0, 2).map((m, i) => is({ ...m, hides: b.hides?.[i] ?? null }, i)),
-      { ...how, throws: b.throws, knife: b.knife, ...(b.with && { with: [men[2], men[3]].map((m, i) => m && is(m, i)) }) }, // prettier-ignore
+      { ...how, ...(b.kind === 'order' && { last: true }), throws: b.kind === 'order' ? this.order.throws : b.throws, knife: b.knife, ...(b.with && { with: [men[2], men[3]].map((m, i) => m && is(m, i)) }) }, // prettier-ignore
     ];
   }
   #real(b) {
@@ -722,6 +738,7 @@ export class Pit {
   // It is over. seen: { won, how, round } when somebody was there.
   settle(b, seen) {
     if (b.won !== undefined) return null;
+    if (b.kind === 'order') return this.order.settles(b, seen);
     const real = !!seen;
     const { s, trade } = this,
       { house, you } = s,

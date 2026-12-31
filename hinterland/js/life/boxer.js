@@ -3,6 +3,7 @@
 // Until the debt is paid nobody lets them out into the street.
 import { hash } from 'base/random.js';
 import { SHUT } from 'base/pit.js';
+import { behind, vow } from '../game/behind.js';
 import { dress } from '../wares.js';
 
 const DEBT = 60;
@@ -46,6 +47,10 @@ export class Boxer {
   }
   constructor(g, s) {
     Object.assign(this, { g, s, kind: 'boxer' });
+  }
+  // nothing on their back: it is all by the straw
+  get light() {
+    return true;
   }
   get name() {
     return this.s.name;
@@ -110,6 +115,16 @@ export class Boxer {
     if (rooms.now?.club !== pit) return;
     if (!this.woke) this.#wakes();
     if (!this.g.shell.playing) return;
+    const O = pit.rules?.order;
+    if (O?.s && !pit.now.bout && !this.g.shell.sheet) {
+      const page = behind(this.g, pit.behind);
+      if (O.s.state === 'comes' && pit.hour > 0.06) return page.order();
+      if (O.s.state === 'over' && !this.s.told) {
+        if (O.s.end === 'both') return page.ends(() => this.#another());
+        this.s.told = true;
+        return page.after();
+      }
+    }
     // they were up all night: it is morning, and what came in the night has come
     const h = pit.hour,
       { night } = pit.rules?.s ?? {};
@@ -118,13 +133,30 @@ export class Boxer {
       this.g.hint('The last of them have gone. It is dark over there. Your straw is where it was.', 6);
     }
   }
+  // Nothing goes on from there. Whoever plays is asked who they will be.
+  #another() {
+    const { g } = this,
+      play = () => g.shell.play(),
+      ask = () => g.life.choose({
+        nobody: () => {
+          g.afresh(1 + Math.floor(Math.random() * 1e6));
+          g.visit();
+          play();
+        },
+        done: play,
+        back: ask,
+      }); // prettier-ignore
+    ask();
+  }
   notes() {
-    const { s, back } = this.rules,
+    const { s, back, order } = this.rules,
       { you } = s,
       y = back.you;
     return [
       `You are ${this.s.name}, and box in ${this.city.title}. ${you.won ?? 0} won, ${you.lost ?? 0} lost.`,
       you.debt > 0 ? `${you.debt} coin are written over your name. Until they are paid, the door to the street is not a door.` : 'You owe nobody anything. You could go.', // prettier-ignore
+      ...(order.on ? [`${s.order.name} has ordered that you and ${this.rules.name(s.order.friend).replace(/,.*$/, '')} box until one of you is dead, ${order.due(Math.floor(this.g.date())) ? 'tonight' : 'tomorrow evening'}.`] : []), // prettier-ignore
+      ...s.vows?.flatMap(v => (v.of === 'you' ? [`You owe ${v.on.name} something, for ${v.for.name}.`, ...v.steps.filter(o => !o.done).map(o => vow(o, v))] : [])) ?? [], // prettier-ignore
       ...(y.worn > 0.4 ? ['Everything hurts. A bath helps, and a day on the straw.'] : []),
       ...(back.s.sworn ? [`${this.rules.name(back.s.sworn).replace(/,.*$/, '')} keeps awake for you.`] : []),
     ];

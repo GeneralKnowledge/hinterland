@@ -4,6 +4,7 @@
 //   start(), opening()                  where one begins, and what one knows by then
 //   update(dt, how), hands(st), strike(), word    each frame; what is in reach; the big button, and what is on it, or nothing
 //   says(p, n), notes(), marks(), loads()         what others say of it; the page about oneself; the map; what one carries
+//   light                               they carry no pack
 //   end()                               somebody else's life begins
 // All but the first line may be left out. Nobody in particular is a life too: then st.life is null and everything is as it always was.
 import { Leaf } from 'base/leaf.js';

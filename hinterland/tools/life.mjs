@@ -1,4 +1,4 @@
-// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant] [boxer]
+// Does a life work from beginning to end? Lives it the way somebody at the keys would, only faster: node hinterland/tools/life.mjs [title] [fisher] [debt] [king] [bandit] [merchant] [boxer] [order]
 // title: choosing one, on a phone. fisher: rowing out, fishing, stepping ashore, selling, paying. debt: not paying. king: hearing people, going out
 // with guards, and two weeks of hearing people and two of not hearing them.
 // bandit: the fire, a cart that is chosen, going there with them, and a place that is to be left alone.
@@ -679,12 +679,140 @@ async function boxer() {
     JSON.stringify(day, null, 1),
   );
 }
-const all = { title, boxer, fisher: fishing, debt, king, bandit, merchant };
+// The king's son has heard of two friends (base/order.js): told in the morning, a word with the other one, the evening after, and the knife. Then the same, and the knife is left.
+async function order() {
+  const p = await open({ viewport: { width: 1280, height: 800 } });
+  for (const spare of [false, true]) {
+    const told = await p.evaluate(async spare => {
+      const { Boxer } = await import('./js/life/boxer.js');
+      await game.life.begin(Boxer, { seed: spare ? 4712 : 4711 });
+      game.shell.play();
+      game.weather.next = 1e9;
+      const pit = (window.pit = game.life.now.city.pit),
+        { back, order } = pit.rules,
+        text = () => [...document.querySelectorAll('.leaf:not([hidden]) p')].map(e => e.textContent);
+      window.text = text;
+      run(20);
+      const [friend] = back.lives;
+      back.turns(friend, 'you', 2);
+      Object.assign(back.you, { skill: 0.85, strong: 0.85, tough: 0.85, quick: 0.8 });
+      order.makes(friend);
+      game.st.T = Math.floor(game.st.T) + 0.12;
+      run(5);
+      const out = { told: text() };
+      game.shell.play();
+      run(3);
+      const o = pit.behind.is.get(friend),
+        { at } = game.vale.rooms.now;
+      Object.assign(game.st, { x: at.x + o.x, z: at.z + o.z + 0.5, y: at.y });
+      run(1);
+      pit
+        .within(game.st)
+        .find(h => h.label.startsWith('Talk to'))
+        .act();
+      reply(/^Ask what the two of you/).click();
+      out.says = text();
+      game.shell.play();
+      // the next evening, and the bout before it is over
+      game.st.T = Math.floor(game.st.T) + 1.5;
+      game.living.advance(game.date());
+      const N = pit.rules.s.night;
+      for (const b of N.bouts) if (b.kind !== 'order') pit.rules.settle(b);
+      game.st.T = Math.floor(game.st.T) + N.bouts.at(-1).at + 0.002;
+      pit.again();
+      Object.assign(game.st, { x: at.x, z: at.z + 2.4, y: at.y });
+      run(10);
+      const g = pit.now.V.spots.gate[1];
+      out.kinds = N.bouts.map(b => b.kind ?? 'one');
+      Object.assign(game.st, { x: at.x + g[0], y: at.y + g[1], z: at.z + g[2] });
+      run(90);
+      game.shell.play();
+      out.gate = pit.within(game.st).map(h => h.label);
+      pit
+        .within(game.st)
+        .find(h => h.label === 'Climb down into the ring')
+        ?.act();
+      run(30);
+      out.paused = game.shell.paused;
+      out.lords = pit.now.lords?.map(m => m.p.name);
+      return out;
+    }, spare);
+    say(told.told.length > 2 && told.kinds.at(-1) === 'order' && told.lords?.length === 3, JSON.stringify(told, null, 1)); // prettier-ignore
+    // seen from beside the ring: the two, or whoever has come to see them
+    const at = (x, y, z, to) => p.evaluate(([x, y, z, to]) => {
+      const { at } = game.vale.rooms.now,
+        R = pit.now.V.ring,
+        l = pit.now.lords && pit.now.seats.find(e => e.m === pit.now.lords[0])?.q,
+        m = pit.now.bout?.men.map(m => m.look) ?? [],
+        [X, Y, Z] = to ? [l.x, l.y + 1.2, l.z] : [R[0] + (m[0].x + m[1].x) / 2, R[1] + 0.5, R[2] + (m[0].z + m[1].z) / 2],
+        [a, b, c] = to ? [l.x * 0.45, l.y + 1, R[2] + (l.z - R[2]) * 0.45] : [X + (Math.sign(R[0] - X) || 1) * x, R[1] + y, Z + (Math.sign(R[2] - Z) || 1) * z];
+      Object.assign(game.st, { x: at.x + a, y: at.y + b - 1.6, z: at.z + c, yaw: Math.atan2(a - X, c - Z), pitch: Math.atan2(Y - b, Math.hypot(X - a, Z - c)), first: true });
+      game.view(true);
+    }, [x, y, z, to]); // prettier-ignore
+    if (!spare) {
+      await at(0, 0, 0, true);
+      await look(p, 'lord');
+    }
+    const end = await p.evaluate(async spare => {
+      const { bout } = pit.now,
+        out = {};
+      game.shell.play();
+      // whoever plays has somebody else's hands for it
+      delete bout.men[0].you;
+      for (let i = 0; i < 2400 && !pit.now.order; i++) (bout.step(0.4), (bout.news.length = 0), run(1));
+      out.won = pit.now.order?.won;
+      run(70);
+      out.can = pit.within(game.st).map(h => h.label);
+      if (!out.won) return out;
+      if (spare)
+        pit
+          .within(game.st)
+          .find(h => h.label === 'Let it lie')
+          .act();
+      else {
+        window.a = game.vale.rooms.now.at;
+        pit
+          .within(game.st)
+          .find(h => h.label === 'Take the knife')
+          .act();
+        for (let i = 0; i < 600 && bout.last !== 'does'; i++) run(1);
+        run(75);
+      }
+      return out;
+    }, spare);
+    say(true, JSON.stringify(end));
+    if (!spare) {
+      // for once not from behind whoever plays
+      await p.evaluate(() => ((window.man = pit.you.man), (pit.you.man = null)));
+      await at(1.5, 1.0, 0.1);
+      await look(p, 'knife');
+      await p.evaluate(() => (pit.you.man = man));
+      await p.evaluate(() => (game.shell.play(), run(900)));
+    }
+    const last = await p.evaluate(async () => {
+      if (!document.querySelector('.leaf:not([hidden]) p')) game.shell.play();
+      run(600);
+      await new Promise(r => setTimeout(r, 300));
+      const { s } = pit.rules;
+      return {
+        end: s.order.end,
+        text: text(),
+        vow: s.vows.at(-1),
+        due: s.you.due,
+        here: game.life.now?.notes(),
+      };
+    });
+    say(last.end === (spare || !end.won ? 'both' : 'done') && last.text.length > 1, JSON.stringify(last, null, 1)); // prettier-ignore
+    await look(p, spare ? 'sand' : 'after');
+  }
+}
+const all = { title, boxer, order, fisher: fishing, debt, king, bandit, merchant };
 const run = k => (!only.length || only.includes(k)) && all[k]().catch(e => say(false, `${k}: ${e.message}`));
 await Promise.all([run('fisher'), run('debt')]);
 await Promise.all([run('king'), run('bandit')]);
 await run('merchant');
 await run('boxer');
+await run('order');
 await run('title'); // by itself: it draws all the time
 await b.close();
 s.close();

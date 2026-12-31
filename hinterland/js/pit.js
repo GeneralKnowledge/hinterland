@@ -390,8 +390,8 @@ export class PitHouse {
       ];
       for (const [n, [as, q]] of staff.entries()) if (q && this.hour > OPEN - 0.05 && this.hour < SHUT && folk[KEEPER + 1 + n]) l.push({ m: folk[KEEPER + 1 + n], q, as }); // prettier-ignore
     }
-    this.#sides(l);
-    now.seats = l;
+    now.seats = this.#lords(l);
+    this.#sides(now.seats);
   }
   // Whom they have coin on, if anybody asks them.
   #sides(l) {
@@ -642,12 +642,15 @@ export class PitHouse {
     const { now, rules: P, g } = this,
       { over } = now.bout,
       { b } = now;
-    if (this.show || now.done) return;
+    if (this.show || (now.done && !now.order?.ends)) return;
+    if (b.kind === 'order' && !now.order) return void Object.assign(now, { done: Infinity, order: { t: 0, won: over.won === 0 }, heat: 0.5 }); // prettier-ignore
+    if (now.order) over.spared = now.order.spared;
     now.done = 9; // they lie there and are carried, he goes round with his arms up
     const s = P.settle(b, over);
     P.watched = null;
     if (this.you?.man) P.back.comes(this.you.man);
-    now.heat = 1;
+    now.heat = now.order ? 0.02 : 1;
+    if (now.order) return void (now.order = null);
     if (!s) return;
     const mine = P.s.you.bets.filter(o => o.day === P.s.night.day && o.k === b.k),
       got = mine.reduce((n, o) => n + (o.got ?? 0), 0);
@@ -672,11 +675,77 @@ export class PitHouse {
       g.hint(got ? `${P.name(s.won)} wins. There are ${got} coin for you at the slate.` : `${P.name(s.won)} wins. Yours was the other one.`, 7); // prettier-ignore
     else g.hint(`${P.name(s.won)} wins it.`, 5);
   }
+  // For whoever lives there and never goes out: the ropes come down for a great night, and are put up again.
+  again() {
+    const { g, now } = this;
+    if (!now || now.bout || now.great === this.great) return;
+    g.vale.rooms.again();
+    g.camera.snap?.();
+  }
+  // One of the two lies there, up there somebody waits, and it is very quiet. Whoever stands does it, or does not.
+  #order(dt) {
+    const { now, g, rules: P } = this,
+      { order: o, bout } = now,
+      { s } = P.order,
+      friend = P.name(s.friend).replace(/,.*$/, ''),
+      says = (t, text) => o.t >= t && o.t - dt < t && g.hint(text, 7);
+    o.t += dt;
+    if (o.does) {
+      if (bout.last !== 'done' || bout.since < 5) return;
+      o.ends = true;
+      this.#over();
+    } else if (o.won) {
+      says(0.5, `${friend} does not get up. Something falls into the sand beside you, and it is a knife.`);
+      says(13, `“Well?” says ${s.name}, up there. It is not loud. It does not have to be.`);
+      if (o.t > 34) this.#spares();
+    } else {
+      says(1, `You hear ${friend} breathe. You hear the knife come down into the sand.`);
+      if (o.t < 7) return;
+      // whoever would have gone a long way does not go that way
+      if (P.back.likes(s.friend, 'you') > 0.8) return this.#spares();
+      ((o.does = true), bout.finishes());
+    }
+  }
+  #spares() {
+    const { order: o } = this.now;
+    if (o.does) return;
+    o.spared = o.ends = true;
+    this.#over();
+    this.now.done = 1.5;
+  }
+  // Those who have come for that evening alone: whoever ordered it, at the rail, and two who see to it.
+  #lords(l) {
+    const { now, city, rules: P } = this,
+      O = P?.order;
+    if (!O?.s || !P.s.night?.bouts.some(b => b.kind === 'order') || P.s.night.day !== now.day) return l;
+    const { s } = O,
+      court = this.g.roads.trade.courts[s.side],
+      who = court?.who(s.by);
+    if (!who) return l;
+    now.lords ??= [0, 1, 2].map(i => {
+      const p = { ...city.folk[900 + i].p, id: 930001 + i, health: 1, dead: false, ...(i ? { job: 'guard', kit: { gear: GEAR.spear, wear: WEAR.helmet | WEAR.plates } } : { name: who.name, born: -court.age(who), grows: who.grows, rank: 1, trade: 'landlord', sex: who.sex }) }; // prettier-ignore
+      if (!i) (city.world.style ??= { set: {}, own: [] }).set[p.id] = court.fashion.set(who);
+      return { i: 1901 + i, p, q: () => 0.5 };
+    });
+    const { V } = now,
+      rail = V.spots.high.filter(q => !(q.row > 6) && !q.back && !q.seat),
+      d = (a, b) => hypot(a.x - b.x, a.z - b.z),
+      // where one sees them from the gate
+      gate = { x: V.spots.gate[1][0], z: V.spots.gate[1][2] },
+      at = rail.sort((a, b) => abs(a.x) * 0.5 + d(b, gate) - abs(b.x) * 0.5 - d(a, gate))[0],
+      side = i => ({ ...at, x: at.x + i * cos(at.yaw) * 0.75, z: at.z - i * sin(at.yaw) * 0.75 });
+    if (!at) return l;
+    return [...l.filter(e => !e.q || abs(e.q.y - at.y) > 1 || d(e.q, at) > 1.5), ...now.lords.map((m, i) => ({ m, q: i ? side(2 * i - 3) : at, as: i ? 'guard' : 'lord' }))]; // prettier-ignore
+  }
   inside(dt) {
     const { now, g, city } = this,
       { rooms } = g.vale;
     if (!now || rooms.now?.club !== this) return;
     g.life.now?.there?.();
+    if (now.great !== this.great && !now.bout && !this.turns) {
+      this.turns = true;
+      g.shell.blink(() => ((this.turns = false), this.again()));
+    }
     const { deep } = g.stage,
       { at } = rooms.now,
       { V } = now;
@@ -849,6 +918,7 @@ export class PitHouse {
       s = t - e.shoved,
       body = { ...e.look, x: at.x + x, y: at.y + q.y, z: at.z + z, yaw, d: hypot(at.x + x - g.st.x, at.z + z - g.st.z) }; // prettier-ignore
     if (s >= 0 && s < 1.3) body.plays = { name: 'shovesin', t: s, mirror: !!(i & 1) };
+    else if (now.order || (now.done && now.b?.kind === 'order')) body.act = 'idle-listening';
     else body.act = u < 0.55 * heat * (0.5 + fire) ? (u < 0.22 * heat ? 'cheers' : 'jeers') : 'braces';
     return body;
   }
@@ -881,10 +951,11 @@ export class PitHouse {
     const { now, g } = this,
       { bout, V } = now,
       { at } = g.vale.rooms.now;
+    if (now.order) this.#order(dt);
     if (now.done) {
       bout.step(dt);
       bout.news.length = 0;
-      now.heat = max(0.35, now.heat - 0.06 * dt);
+      now.heat = max(now.b?.kind === 'order' ? 0.02 : 0.35, now.heat - 0.06 * dt);
       if ((now.done -= dt) <= 0) {
         if (this.you?.man) this.#leaves();
         now.bout = now.done = now.b = null;
@@ -962,7 +1033,8 @@ export class PitHouse {
       u = hash(m.i, floor(t / (2.6 + 3.5 * m.q(33)) + 9 * m.q(34)), 2349);
     if (as === 'bar') return u < 0.6 ? 'interact' : 'idle-subtle';
     if (as === 'book') return u < 0.5 ? 'idle-listening' : 'idle-talking';
-    if (as === 'second') return 'idle-listening';
+    if (as === 'second' || as === 'guard') return 'idle-listening';
+    if (as === 'lord') return u < 0.5 ? 'idle-foldarms' : 'idle-subtle';
     const { heat, fell, bout } = now,
       felt = fell && t - fell.t < 5 + 3 * fire;
     if (bout && felt) {
@@ -1029,7 +1101,11 @@ export class PitHouse {
     if (!now) return l;
     if (this.boxing) {
       const { stage, over } = now.bout;
-      if (stage === 'rests' && !over) l.push({ d: 0, label: 'Give up', act: () => now.bout.yields(this.you.man.i) }); // prettier-ignore
+      if (now.order?.won && !now.order.does && now.order.t > 2) {
+        l.push({ d: 0, label: 'Take the knife', act: () => ((now.order.does = true), now.bout.finishes()) });
+        l.push({ d: 0.1, label: 'Let it lie', act: () => this.#spares() });
+      }
+      if (stage === 'rests' && !over && now.b?.kind !== 'order') l.push({ d: 0, label: 'Give up', act: () => now.bout.yields(this.you.man.i) }); // prettier-ignore
       if (stage === 'boxes' && this.you.man.hides === 'club') l.push({ d: 0, label: 'Out with the club', act: () => (this.you.does.next = 'club') }); // prettier-ignore
       return l;
     }

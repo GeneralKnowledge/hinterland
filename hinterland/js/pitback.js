@@ -12,7 +12,7 @@ const { hypot, floor, sin, cos, abs, atan2, PI } = Math,
   DAY = 1800,
   PACE = 1.15,
   LONG = 55, // seconds they stay at one thing
-  BLOWS = ['jab', 'cross', 'jab', 'hook', 'jab', 'cross', 'uppercut', 'hook'];
+  BLOWS = ['jab', 'straight', 'jab', 'hook', 'jab', 'straight', 'uppercut', 'hook'];
 
 export class Behind {
   constructor(house) {
@@ -243,10 +243,13 @@ export class Behind {
       st.z = at.z + this.plan.door[1] - 0.55;
       this.#says('“That is where they sleep. Nobody pays to see that.”');
     }
-    if (you.lives && you.debt > 0 && !house.boxing && st.z - at.z < 0.5) {
+    const { order } = house.rules;
+    if (you.lives && (you.debt > 0 || order.on) && !house.boxing && st.z - at.z < 0.5) {
       st.z = at.z + 0.5;
       this.#says(
-        `An arm like a gatepost. “You? Where to? There are ${you.debt} coin written over your name.”`,
+        order.on
+          ? 'Two of the guard stand there, with their spears crossed. They look over your head.'
+          : `An arm like a gatepost. “You? Where to? There are ${you.debt} coin written over your name.”`,
       );
     }
   }
@@ -300,6 +303,7 @@ export class Behind {
       g.living?.advance?.(g.date());
       this.is.clear();
       this.spar = null;
+      house.again();
       if (house.now) house.now.seats = null;
       g.jumped();
       if (words) g.shell.hint(words, 6);

@@ -14,7 +14,7 @@ const lodged = (seed, coin = 30, days = 14) => {
   pit.back.purse = { coin };
   pit.s.you.lives = true;
   pit.s.you.known = 1;
-  return { t, pit, back: pit.back, purse: pit.back.purse, all: () => t.purses.all + pit.back.purse.coin + pit.s.you.due, goes: () => t.advance(Math.floor(t.day) + 1) }; // prettier-ignore
+  return { t, pit, back: pit.back, purse: pit.back.purse, all: () => t.purses.all + pit.back.purse.coin, goes: () => t.advance(Math.floor(t.day) + 1) }; // prettier-ignore
 };
 
 test('they have friends and enemies, and enemies come at night, to anybody', () => {
@@ -200,4 +200,93 @@ test('whoever plays asks for a bout, and has it the next day', () => {
       assert.equal(pit.way(), 'boxes');
     }
   assert.equal(had.length, 4, had.join());
+});
+
+// A world in which whoever plays has a friend there, and the order has come.
+const ordered = seed => {
+  const o = lodged(seed),
+    { pit, back } = o,
+    friend = back.lives.find(id => id !== 'you');
+  back.turns(friend, 'you', 2);
+  Object.assign(pit.s.you, { won: 2, lost: 1 });
+  return { ...o, friend };
+};
+test('the order: it comes once, from somebody of the ruler’s house, and is the last bout of the next evening', () => {
+  let came = 0;
+  for (const seed of [3, 4, 5]) {
+    const { t, pit, back, friend, goes } = ordered(seed);
+    for (let i = 0; i < 25 && !pit.s.order; i++) (back.turns(friend, 'you', 2), goes());
+    if (!pit.s.order) continue; // the friend was gone before
+    came++;
+    const { order: s } = pit.s,
+      court = t.courts[s.side];
+    assert.equal(court.who(s.by).house, court.ruler.house);
+    assert.ok(court.age(court.who(s.by)) >= 15);
+    assert.notEqual(s.by, court.ruler.id);
+    goes();
+    assert.ok(!pit.s.night.bouts.some(b => b.kind === 'order'), 'nobody has been told yet');
+    if (!pit.s.order) continue;
+    pit.order.tells();
+    goes();
+    const b = pit.s.night.bouts.at(-1);
+    assert.equal(b.kind, 'order');
+    assert.deepEqual([b.a, b.b], ['you', s.friend]);
+    assert.equal(pit.sets(b, [{}, {}], {})[2].last, true);
+  }
+  assert.ok(came > 0);
+});
+test('the order: one of them dies by the other, or both do, no coin is made, and somebody owes something for it', () => {
+  for (const [seed, end] of [
+    [3, 'done'],
+    [4, 'spared'],
+    [5, 'lost'],
+    [6, 'gone'],
+  ]) {
+    const { t, pit, friend, goes, all, purse } = ordered(seed),
+      notes = [],
+      note = t.note.bind(t);
+    t.note = (k, at, o) => (k.startsWith('pit') && notes.push({ kind: k, ...o }), note(k, at, o));
+    assert.ok(pit.order.makes(friend));
+    pit.order.tells();
+    goes();
+    const b = pit.s.night.bouts.at(-1);
+    assert.equal(b.kind, 'order');
+    t.advance(Math.floor(t.day) + 0.7);
+    pit.bets(b, 0, 3, purse);
+    if (end === 'gone') goes();
+    else {
+      pit.watched = b;
+      const had = all();
+      pit.settle(b, { won: end === 'lost' ? 1 : 0, how: 'knocked out', round: 3, spared: end === 'spared' });
+      assert.ok(Math.abs(all() - had) < 1e-6, `${all() - had} coin more than before`);
+      pit.watched = null;
+    }
+    assert.equal(pit.s.order.end, end === 'done' ? 'done' : 'both');
+    assert.ok(!pit.man(friend));
+    assert.ok(!t.residents.person(friend) || t.residents.person(friend).gone);
+    const [v] = pit.s.vows,
+      e = notes.find(e => e.kind === 'pit order');
+    assert.ok(v.steps.length >= 2 && v.steps.at(-1).what === 'him');
+    for (const o of v.steps) assert.ok(o.name, o.what);
+    if (end === 'done') assert.equal(v.of, 'you');
+    assert.match(told({ ...e, node: 'meridian' }, () => 'Meridian'), /^[A-Z](?!.*(undefined|null|NaN)).*\.$/); // prettier-ignore
+    for (let i = 0; i < 4; i++) goes(); // and life goes on there
+    assert.equal(pit.s.vows.length, 1);
+  }
+});
+test('a bout to the end: nobody gives up, and whoever is beaten stays there', () => {
+  for (let i = 0; i < 6; i++) {
+    const d = { skill: 0.5, strong: 0.5, tough: 0.5, quick: 0.5, heart: 0.2 + 0.1 * i, bold: 0.5, tall: 1 },
+      b = new Bout(900 + i, d, { ...d, skill: 0.4 }, { last: true });
+    assert.equal(b.run(4000).how, 'knocked out');
+    const lost = b.men[1 - b.over.won];
+    assert.equal(lost.mode, 'down');
+    assert.ok(b.finishes());
+    for (let t = 0; t < 40; t += 0.02) {
+      b.step(0.02);
+      for (const m of b.men) assert.ok(Number.isFinite(m.look.x + m.look.yaw) && !m.look.plays?.made?.some(v => !Number.isFinite(v))); // prettier-ignore
+    }
+    assert.equal(b.last, 'done');
+    assert.ok(lost.dead && lost.mode === 'down');
+  }
 });

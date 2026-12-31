@@ -2,6 +2,7 @@
 // other underneath, and what each does follows from that and from what they have left. Whoever is on top holds them down with one hand and strikes with the other;
 // whoever is underneath keeps their arms over their face, takes hold of the arm that has missed, and when the other one is off balance rolls them over, or gets a
 // foot between and is out from under. After some seconds they have come apart, or one of them has had enough.
+// With `last` it is not a scramble any more: whoever is underneath has been beaten, and is not to get up again. So many times, with a knife (Bout.finishes).
 //
 // Everything lies along one line, `way`, from the feet of whoever is underneath to their head; the heads of both are always at the same end. What a body looks like
 // is worked out from three places it can be in (top, side, under) and what is between those.
@@ -16,14 +17,22 @@ const { sin, min, max, hypot, atan2 } = Math,
   BLOW = { hammer: true, lands: 0.36, force: 0.62, arc: 'straight', bars: 1.25 };
 
 export class Scramble {
-  // top, under: Boxers. r: their luck.
-  constructor(top, under, r) {
+  // top, under: Boxers. r: their luck. last: how many times
+  constructor(top, under, r, last = 0) {
     Object.assign(this, { top, under, r, t: 0, roll: null, blow: null, rest: 0.5, hold: 0.55 + 0.3 * top.fresh, long: 5 + 5 * r() }); // prettier-ignore
     const x = under.x - top.x,
       z = under.z - top.z,
       l = hypot(x, z) || 1;
     this.way = [x / l, z / l];
     this.at = [top.x + x * 0.62, top.z + z * 0.62];
+    // they lie already, with the head before them
+    const T = last && under.tumble;
+    if (last) Object.assign(this, { last, done: 0, rest: 1.6, guards: Infinity });
+    if (T) {
+      this.way = [-Math.sin(T.yaw), -Math.cos(T.yaw)];
+      this.at = [T.x, T.z];
+      under.tumble = null;
+    }
     this.men = [top, under].map((m, i) => {
       m.punch = m.def = m.clinch = m.knee = null;
       m.list.length = 0;
@@ -49,6 +58,7 @@ export class Scramble {
       B = this.of(under),
       strong = this.#can(top) - this.#can(under);
     this.#puts(dt);
+    if (this.last) return this.#ends(dt);
     if (this.t < COMES) return;
     if (this.roll) {
       if ((this.roll.t += dt) >= ROLLS) {
@@ -76,6 +86,38 @@ export class Scramble {
     }
     if (this.roll || this.over) return;
     if (this.t > this.long || this.hold <= 0.02 || (top.wind < 0.06 && !this.blow)) this.#breaks();
+  }
+  // Nobody holds anybody's arm any more. It takes longer than one would think.
+  #ends(dt) {
+    const { top, under, blow: p } = this;
+    this.hold = 0.8;
+    if (!p) {
+      if ((this.rest -= dt) > 0) return;
+      if (this.done >= this.last) {
+        // whoever did it gets up, and the other one does not
+        const how = Float64Array.from(this.shape(under));
+        this.lets(top);
+        return under.stays(how);
+      }
+      this.blow = { P: BLOW, name: 'hammer', hand: 1, t: 0, lands: 0.62 };
+      this.aims = [(this.r() - 0.5) * 0.1, (this.r() - 0.5) * 0.08];
+      return;
+    }
+    p.t += dt;
+    if (!p.done && p.t >= p.lands) {
+      p.done = true;
+      this.done++;
+      under.pierced(this.aims);
+    }
+    if (p.t > p.lands * 2.1) {
+      this.blow = null;
+      this.rest = this.done < this.last ? 0.35 + 0.5 * this.r() : 2.4;
+    }
+  }
+  #chest(M) {
+    const w = this.way,
+      T = M.m.o.tall;
+    return [M.m.x + w[0] * 0.33 * T, 0.2, M.m.z + w[1] * 0.33 * T];
   }
   #strikes(dt, A, B) {
     const { blow: p, top, under } = this;
@@ -179,7 +221,7 @@ export class Scramble {
           b = half < 0.5 ? mid : top ? UNDER(d, e) : TOP(d, 0.9, e);
         pose(this.#arms(M, a), 0, M.a, {});
         over(M.a, pose(this.#arms(M, b), 0, M.b, {}), u);
-      } else pose(this.#arms(M, top ? TOP(d, M.bow, e, p ? (p.hand ? 1 : -1) * M.swing : 0) : UNDER(d, e, this.t)), 0, M.a, {}); // prettier-ignore
+      } else pose(this.#arms(M, top ? TOP(d, M.bow, e, p ? (p.hand ? 1 : -1) * M.swing : 0) : UNDER(d, this.last ? (this.done ? 0 : e * 0.4) : e, this.last ? 0 : this.t)), 0, M.a, {}); // prettier-ignore
       this.#hands(M, dt, top, down);
     }
   }
@@ -210,14 +252,16 @@ export class Scramble {
         to = along(0.36, 0.32, (top ? 1 : -1) * 0.02 + x * 0.12); // round each other
       else if (top) {
         if (p && p.hand === i && (p.t < p.lands * 1.25 || !p.done)) {
-          const goal = p.caught ? this.#out(B, B.m.hands[p.caught.hand].p) : [h[0] + this.aims[0] * 0.5, h[1] + 0.07, h[2] + this.aims[1]]; // prettier-ignore
+          const goal = this.last ? this.#chest(B).map((v, c) => v + (c === 1 ? 0.1 : this.aims[c / 2])) : p.caught ? this.#out(B, B.m.hands[p.caught.hand].p) : [h[0] + this.aims[0] * 0.5, h[1] + 0.07, h[2] + this.aims[1]]; // prettier-ignore
           const up = along(0.12, 1.12, x * 0.32);
           to = down > 0 ? up.map((v, c) => v + (goal[c] - v) * down) : up;
           k = down > 0 ? 42 : 18;
         } else to = along(0.4, 0.27, x * 0.11); // a hand on their chest
       } else {
         const sees = p && p.t > this.guards;
-        if (p?.done && (p.caught || p.missed))
+        // the arms go down by themselves, and stay there
+        if (this.last && (this.done || this.t < COMES)) ((to = along(0.2, 0.04, x * 0.4)), (k = 5));
+        else if (p?.done && (p.caught || p.missed))
           ((to = this.#out(A, A.fist)), (k = 20)); // the arm that has not got there
         else if (sees) ((to = plus(h, [-w[1] * x * 0.05, 0.2, w[0] * x * 0.05])), (k = 26));
         else to = plus(h, [-w[1] * x * 0.15 - w[0] * 0.12, 0.17, w[0] * x * 0.15 - w[1] * 0.12]);

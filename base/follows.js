@@ -106,6 +106,13 @@ const TABLE = {
   // the fighting pit (pit.js): whoever sat there that evening saw it, and those who have coin on the next one think twice ('pit death' is below)
   // the great night was the talk of the streets for a week
   'pit champion': (T, e, n) => T.lives.happened({ who: T.some(n.id, 4), thing: 'the pit', did: 'cheered', good: 0.3, place: n.name }), // prettier-ignore
+  // it was meant to be seen, and it was: nobody says anything on the way home
+  'pit order'(T, e, n, N, S) {
+    if (S) S.uproar = clamp(S.uproar + 0.05);
+    const c = T.courts[e.side]?.c;
+    if (c) ((c.trust = clamp(c.trust - 0.06)), (c.dread = clamp((c.dread ?? 0) + 0.06)));
+    T.lives.happened({ who: T.some(n.id, 6), thing: 'the pit', did: 'saw somebody die', loss: 0.2, danger: 0.4, wrong: 0.7, place: n.name }); // prettier-ignore
+  },
   'pit sold': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.15, wrong: 0.4, place: n.name }), // prettier-ignore
   'pit five': (T, e, n) => e.n > 2 && T.lives.happened({ who: T.some(n.id, 2 + e.n), thing: 'the pit', did: 'cheered', good: 0.12 * e.n, place: n.name }), // prettier-ignore
   'pit cheat': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.05, wrong: 0.4, place: n.name }), // prettier-ignore

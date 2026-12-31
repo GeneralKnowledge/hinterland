@@ -59,7 +59,10 @@ function dog(F, dt, b, y, day) {
   const master = y.walkers?.find(w => w.house === b.o.house && far(b, w.x, w.z) < 40);
   if (master) {
     const deer = b.nature.chaser && !b.sated && nearest(y.game, b, 24);
-    if (deer) return void (b.chase = { at: deer, t: 6, from: [b.x, b.z] }) ?? true;
+    if (deer) {
+      b.chase = { at: deer, t: 6, from: [b.x, b.z] };
+      return true;
+    }
     return walkies(F, dt, b, master);
   }
   b.out = null;

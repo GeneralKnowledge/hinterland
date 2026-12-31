@@ -115,6 +115,25 @@ const TABLE = {
     if (e.who && e.what !== 'back') T.lives.happened({ who: [e.who], thing: 'what lay there', did: 'found', good: 0.3, wrong: e.what === 'stolen' ? 0.3 : 0 }); // prettier-ignore
     if (e.what === 'stolen' && T.node[e.to]) T.lives.happened({ who: T.some(e.to, 1), thing: 'what was left lying', did: 'lost', loss: 0.25 }); // prettier-ignore
   },
+  // Horses (horses.js). It stands before the door with nobody on it: whoever is at home knows what that means before they know anything.
+  'empty saddle'(T, e, n) {
+    if (e.to === 'you') return;
+    const kin = e.who ? T.residents.kin(e.who).map(p => p.id) : [];
+    T.lives.happened({ who: kin.length ? kin : T.some(e.node, 2), thing: 'the empty saddle', did: 'feared', danger: 0.4, loss: e.what === 'dead' ? 0.4 : 0.1, place: n.name }); // prettier-ignore
+  },
+  'rider found'(T, e, n) {
+    const at = T.node[e.node];
+    if (!at) return;
+    const kin = e.who ? T.residents.kin(e.who).map(p => p.id) : [];
+    T.lives.happened({ who: kin.length ? kin : T.some(e.node, 2), thing: e.name, did: 'buried', loss: 0.6, danger: e.what === 'fell' ? 0 : 0.3, relief: 0.15, place: at.name }); // prettier-ignore
+    if (at.kind !== 'city') hush(T, at, 2, 0.3, 'mourning');
+  },
+  'horse found': (T, e) => e.who && T.lives.happened({ who: [e.who], thing: 'a horse', did: 'found', good: 0.5, wrong: e.of ? 0.15 : 0 }), // prettier-ignore
+  'accused over a horse'(T, e, n) {
+    if (e.who) T.lives.happened({ who: [e.who], thing: 'the judge', did: 'stood', seen: 0.6, danger: 0.4, wrong: e.what === 'held' ? 0.6 : 0.2, place: n.name }); // prettier-ignore
+    if (e.what === 'held') T.lives.happened({ who: T.some(n.id, 2), thing: e.of, did: 'heard', danger: 0.2, place: n.name }); // prettier-ignore
+  },
+  'horse brought back': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the horse', did: 'got back', good: 0.35, relief: 0.2, place: n.name }), // prettier-ignore
   'given back'(T, e, n, N, S) {
     const of = N?.side;
     if (of && of !== e.by) T.regard(of, e.by, 0.03);

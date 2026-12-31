@@ -18,6 +18,7 @@
 //   crossings: where a house beside the road could live, as inns.js has it }
 import { easiest } from './easiest.js';
 import { Lies } from './lies.js';
+import { Horses } from './horses.js';
 import { stray, stroll } from './winding.js';
 import { YEAR } from './world.js';
 import { crop } from './climate.js';
@@ -133,6 +134,7 @@ export class Trade {
     this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
+    if (set.horses) this.horses = new Horses(this); // wild herds, and everybody's horse (horses.js)
   }
   // Chance, a stream for each kind of thing (random.js).
   r(of) {
@@ -455,6 +457,7 @@ export class Trade {
     this.#end(p);
   }
   #end(p) {
+    if (p.horse) this.horses?.ended(p);
     this.lies[p.men.some(m => m.hp > 0) ? 'home' : 'fell'](p);
     this.purses.home(p, this.s.nodes[p.to] ? p.to : p.from); // whoever is left of them sees to it
     this.s.parties = this.s.parties.filter(o => o !== p);
@@ -781,6 +784,7 @@ export class Trade {
       }
     this.#meet();
     this.lies.step();
+    this.horses?.step();
     for (const id in this.works) this.works[id].step();
     this.inns?.step();
     for (const id in this.lofts) this.lofts[id].step();
@@ -788,7 +792,7 @@ export class Trade {
   }
   #mind(p, light) {
     const slow =
-      p.pace && !p.homeward
+      p.pace && (!p.homeward || p.horse)
         ? p.pace
         : p.kind === 'cart'
           ? 24
@@ -1038,7 +1042,13 @@ export class Trade {
       us = this.might(g),
       them = this.might(o);
     if (o.kind === 'flight' || o.kind === 'helpers' || o.down) return;
-    if (o.kind === 'walker' && !GOODS.some(k => o.load[k] > 1) && (this.gang(g.gang)?.loot ?? 0) > -6) return; // one person with nothing in their hands is not worth getting up for, unless one is hungry oneself
+    if (
+      o.kind === 'walker' &&
+      !o.horse &&
+      !GOODS.some(k => o.load[k] > 1) &&
+      (this.gang(g.gang)?.loot ?? 0) > -6
+    )
+      return; // one person with nothing in their hands is not worth getting up for, unless one is hungry oneself
     if (ARMED.has(o.kind)) {
       const wanted = o.after === g.gang || (this.s.wanted[o.side]?.[g.gang]?.heat ?? 0) > 0.3;
       if (d < (o.after === g.gang ? 60 : lying ? 24 : 55) && wanted) return this.fight(o, g);
@@ -1050,7 +1060,8 @@ export class Trade {
       if (d < 42 && (lying || !g.homeward) && !o.stripped) this.#strip(g, o);
       return;
     }
-    if (d < 42 && (lying || !g.homeward) && us > them * 0.75) this.fight(g, o);
+    if (d < 42 && (lying || !g.homeward) && us > them * 0.75 && !(o.horse && this.horses?.away(o)))
+      this.fight(g, o);
   }
   // Somebody alone who has a pack and no weapon puts it down and lives.
   #strip(g, o) {
@@ -1182,6 +1193,7 @@ export class Trade {
       S = s.sides[lost.side],
       W = s.sides[won.side];
     lost.men = left;
+    if (lost.horse) lost.fellTo = { by: won.gang ?? won.side, lies: down?.men.some(m => m.hp > 0) };
     const fell = won.men.length - this.alive(won).length;
     won.men = this.alive(won);
     if (S) {
@@ -1204,6 +1216,7 @@ export class Trade {
           goods: lost.kind === 'cart' ? Object.keys(lost.load).filter(k => lost.load[k] > 1) : undefined,
           node: lost.kind === 'cart' ? (lost.homeward ? lost.to : lost.from) : undefined,
         });
+    if (lost.fellTo) lost.fellTo.e = e?.id;
     delete won.blames;
     delete lost.blames;
     // whoever lies there now lies there because of this, wherever they are carried (borne.js)
@@ -1259,6 +1272,7 @@ export class Trade {
     lost.beat = false;
     if (job && !left.length) this.jobs.dead(job, who(won));
     if (left.length) {
+      if (lost.horse) this.horses?.robbed(lost, won.gang ?? won.side);
       if (lost.gang) this.back(lost);
       else if (job) this.jobs.hurt(lost, who(won));
       else {
@@ -1711,6 +1725,7 @@ export class Trade {
     this.inns?.dawn(season);
     this.jobs?.dawn();
     this.pedlars?.dawn();
+    this.horses?.dawn();
     this.needs?.dawn();
     this.honours.dawn();
     this.#avenge();

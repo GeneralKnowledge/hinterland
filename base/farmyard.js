@@ -62,8 +62,8 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
     cow: 10,
     donkey: 14,
     pack: 10,
-    horse: 8,
-    saddle: 8,
+    horse: 26,
+    saddle: 10,
     collar: 10,
     ox: 6,
     pig: 12,
@@ -201,6 +201,7 @@ export class Farmyard {
   // has taken them at that hour, or nothing; pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
   // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
+  // Or with `body`: all of a beast as #beast() makes them, for whoever moves it by themselves.
   time = 0;
   update(dt, who, speed, yards, loose = [], team = []) {
     this.time += dt;
@@ -649,6 +650,10 @@ export class Farmyard {
   #work(dt, who, team, out) {
     const seen = new Set();
     for (const o of team) {
+      if (o.body) {
+        out.push(o.body); // somebody else has said all there is to say about it
+        continue;
+      }
       if (Math.hypot(o.x - who.x, o.z - who.z) > OPEN) continue;
       seen.add(o.id);
       let b = this.team.get(o.id);
@@ -822,7 +827,7 @@ export class Farmyard {
     let who = null,
       best = reach + 0.2;
     for (const b of this.shown) {
-      if (b.fall || b.held || b.kind === 'mouse') continue;
+      if (b.fall || b.held || b.kind === 'mouse' || b.carries) continue; // carries: whoever strikes sits on it
       const d = Math.hypot(b.x - st.x, b.z - st.z) - b.H.wide,
         a = Math.abs(wrap(Math.atan2(st.x - b.x, st.z - b.z) - yaw));
       if (d < best && a < 0.6) {

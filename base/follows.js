@@ -96,6 +96,34 @@ const TABLE = {
     for (const id of [e.by, e.to])
       if (T.s.sides[id]) T.s.sides[id].fear = clamp((T.s.sides[id].fear ?? 0) - 0.2);
   },
+  // a levy (musters.js): the sergeant takes whom he can use, and in the end so many come back
+  'taken for the army'(T, e, n, N) {
+    if (N) N.loyal = clamp((N.loyal ?? 0) - 0.02 * e.n);
+    T.lives.happened({ who: T.some(n.id, 3), thing: 'the levy', did: 'saw them go', loss: 0.35, danger: 0.3, wrong: 0.2, place: n.name }); // prettier-ignore
+  },
+  'did not come home'(T, e, n, N) {
+    if (N) N.loyal = clamp((N.loyal ?? 0) - 0.02 * e.n);
+    T.lives.happened({ who: T.some(n.id, 4), thing: 'the war', did: 'waited', loss: 0.6, wrong: 0.35, place: n.name }); // prettier-ignore
+  },
+  // they came with swords when there was a letter in the house that said it was over
+  'fought after the peace'(T, e, n, N) {
+    T.regard(e.to, e.by, -0.2);
+    if (N) N.hunger = clamp(N.hunger + 0.15);
+    T.lives.happened({ who: T.some(n.id, 4), thing: 'the war', did: 'fell in the peace', loss: 0.5, wrong: 0.6, danger: 0.4, place: n.name }); // prettier-ignore
+  },
+  // no war and no word, and yet they came at them
+  'fell upon'(T, e) {
+    if (T.s.sides[e.to]) T.regard(e.to, e.by, -0.12);
+  },
+  // wild people who come by day and do not hide
+  raided(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.15);
+    hush(T, n, 4, 0.5, 'raid');
+    T.lives.happened({ who: T.some(n.id, 4), thing: 'the wild ones', did: 'came by day', loss: 0.4, danger: 0.7, place: n.name }); // prettier-ignore
+  },
+  charged(T, e, n, N, S) {
+    if (T.s.sides[e.to]) T.s.sides[e.to].fear = clamp((T.s.sides[e.to].fear ?? 0) + 0.06);
+  },
   // those whose homes burn go where there is bread
   taken: (T, e, n) => hush(T, n, 8, 0.7, 'war'),
   sacked: (T, e, n) => hush(T, n, 12, 0.8, 'war'),

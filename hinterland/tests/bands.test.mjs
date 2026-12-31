@@ -74,7 +74,7 @@ test('they gather when their moon says so', () => {
   assert.equal(nights(null), 0);
 });
 test('a gathering never puts anybody in the fire, or somewhere else from one moment to the next', () => {
-  for (const how of ['ring', 'stamp', 'still', 'kneel', 'walk', 'gift'])
+  for (const how of ['ring', 'stamp', 'still', 'kneel', 'walk', 'gift', 'spar', 'leap'])
     for (const n of [3, 8, 14]) {
       const ways = { rite: how, call: 1, sign: BEASTS[0] };
       for (let i = 0; i < n; i++) {

@@ -14,7 +14,7 @@ import { dens, siteOf, DRUMS, AT } from 'base/camp.js';
 import { style, clad, dressed, attired, parts } from 'base/camps.js';
 import { WENT } from 'base/folkways.js';
 import { sites as steads } from './steading.js';
-import { plan, at as during, yardAt, living } from 'base/campday.js';
+import { RING, plan, at as during, yardAt, living } from 'base/campday.js';
 import { TIERS } from 'base/trade.js';
 import { bearing, YEAR } from 'base/world.js';
 import { about, hash, lerp } from 'base/random.js';
@@ -203,6 +203,7 @@ export class Wild {
       wake: this.#danced(b, D) ? 0.15 : 0.05,
       gathers: gathers(b.ways, this.bands ? this.bands.sky(D) : D),
       land: this.#land(b),
+      drills: !!b.folk && !b.film && !!this.bands?.of(b.id) && !!this.bands.folkways.seen(b).fights,
     });
     if (this.days.size > 12) this.days.clear();
     this.days.set(b.id, { day: D, x: b.x, P });
@@ -399,9 +400,11 @@ export class Wild {
     if (b.old && !b.wet && folk && folk.admire.order + folk.admire.force > 0.2)
       return attired(clad('fallen', id, { first }), { wear: 'sworn', band: num(b.id) }, id, { first });
     const d = s?.homes !== undefined ? dressed(s, id, { first }) : s || b.gentle ? clad(s || 'flowers', id, { first, grim: b.grim }) : null, // prettier-ignore
-      wear = folk?.wear;
-    if (!wear || wear === 'plain' || b.gentle || b.grim || (!d && worn)) return d;
-    return attired(d ?? clad('stakes', id, { first }), { wear, band: num(b.id) }, id, { first });
+      wear = !folk || folk.wear === 'plain' || b.gentle || b.grim || (!d && worn) ? null : folk.wear,
+      S = folk?.badge && !b.gentle && this.bands?.of(b.id) ? this.bands.folkways.seen(b) : null;
+    if (!wear && !S) return d;
+    // what they have on beside their skins stays, and the badge goes over it
+    return attired(d ?? (worn ? { worn } : clad('stakes', id, { first })), { wear, band: num(b.id), badge: S?.badge, fights: S?.fights }, id, { first }); // prettier-ignore
   }
   // For the roads: one of a band, wherever they are.
   clothes(band, i) {
@@ -777,6 +780,8 @@ export class Wild {
     else if (S.dead === 'trees') l.push('and up in the trees lie their dead');
     else if (S.lead === 'thing' && S.of)
       l.push(`round something on a tall pole, which has to do with ${S.of}`);
+    const T = { collar: 'half an iron collar round every neck, cut open', colours: 'strips of the banners of two armies tied round them', pot: 'pots of embers smoking on their backs', bones: 'ribs laced together over the breast', mask: 'boards before their faces, with a slit to look through', charm: `the same thing on a string round every neck${F?.badge?.of ? `, which has to do with ${F.badge.of}` : ''}` }[S.badge]; // prettier-ignore
+    if (T && l.length < 3) l.push(`with ${T}`);
     const what = `People living ${b.wet ? 'at the edge of the water' : 'in the wood'}${l.length ? ', ' + l.join(' and ').replaceAll(' and and ', ', and ') : ''}.`;
     return name && !name.startsWith('the runaways') ? `${what} These must be ${name}.` : what;
   }
@@ -888,13 +893,13 @@ export class Wild {
       if (done < 2)
         l.push({
           d: 0.9,
-          label: calls ? 'Howl with them' : ways.rite === 'still' || ways.rite === 'kneel' ? 'Be still with them' : 'Dance with them', // prettier-ignore
+          label: calls ? 'Howl with them' : ({ still: 'Be still with them', kneel: 'Kneel with them', spar: 'Step into the ring', leap: 'Jump the embers' }[ways.rite] ?? 'Dance with them'), // prettier-ignore
           act: () => {
             if (calls) this.howl();
-            else g.one.play(ways.rite === 'still' || ways.rite === 'kneel' ? 'kneel' : 'dance-simple', {});
+            else g.one.play({ still: 'kneel', kneel: 'kneel', spar: 'punch-cross', leap: 'jump-air' }[ways.rite] ?? 'dance-simple', {}); // prettier-ignore
             this.joined[k] = done + 1;
             b.own = Math.min(1, (b.own ?? 0) + 0.2);
-            if (!done) return g.hint(calls ? 'It comes out thin. Two of them turn round. Then somebody answers.' : 'They look at you, and make a little room.', 5); // prettier-ignore
+            if (!done) return g.hint(calls ? 'It comes out thin. Two of them turn round. Then somebody answers.' : { spar: 'Somebody half your size puts you on your back, and helps you up. Now they know your name.', leap: 'It is over before it is hot. On the other side somebody slaps out the hem of your coat, and laughs.' }[ways.rite] ?? 'They look at you, and make a little room.', 5); // prettier-ignore
             // whoever has been sent away from where people live is halfway to being one of them
             const wanted = (ways.guests ?? 0) + b.own + (g.law.sent ? 0.25 : 0) > -0.1;
             if (wanted && real && !b.in) {
@@ -983,6 +988,15 @@ export class Wild {
           g.one.play('hammering', { arms: true });
           if (b.racks[at]) b.racks[at].since--;
           this.#once(b, 'hide', 0.06, 'You rub fat into it with the flat of a stone until your arms are lead. It will be done a day sooner.'); // prettier-ignore
+        },
+      });
+    if (!savage && P.drill && u > P.drill[0] && u < P.drill[1] && near(...RING, 4) && !done('drill'))
+      l.push({
+        d: 0.4,
+        label: 'Practise with them',
+        act: () => {
+          g.one.play('punch-jab', { arms: true });
+          this.#once(b, 'drill', 0.08, b.folk.admire.force > 0.5 ? 'Nobody is sorry for you, and nobody laughs. “Again,” they say. After the ninth time you stay on your feet.' : 'They show you where to put your feet. It is mostly feet.'); // prettier-ignore
         },
       });
     if (near(P.post[0], P.post[1], 4) && !done('watch'))

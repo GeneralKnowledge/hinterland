@@ -39,6 +39,7 @@ export function residents(g, trade) {
     at: () => null,
     of: id => (id === 'you' ? { name: 'you', node: null, house: null, coin: g.st.bag.coin ?? 0, bread: g.st.bag.food ?? 0 } : null), // prettier-ignore
     pay: (id, n) => (g.st.bag.coin = Math.max(0, (g.st.bag.coin ?? 0) + Math.round(n))),
+    feed: (id, n) => (g.st.bag.food = Math.max(0, (g.st.bag.food ?? 0) + n)),
   });
   const farms = () => g.farms?.life;
   R.add('homesteads', {

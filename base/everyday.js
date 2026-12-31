@@ -8,7 +8,7 @@
 // farm, town: how many a day a place makes that makes them at all, and share: how many places do. spoils: how much of it a day. asks: how many
 // somebody wants at once. hand: 'eat' (a guard eats it where he stands) or 'drink'. house: [how many one carries off, worth] in a house of lives/;
 // some: only some houses have it; taste: what a house runs out of and is offered; food: false for what is burnt and not eaten.
-// bed: as garden.js wants it (days, gives, coin for one at a market, feeds, sow, keeps, row, step, dry, again), and looks: whose plants it borrows.
+// tree: days until one that somebody has planted bears (happens.js). bed: as garden.js wants it (days, gives, coin for one at a market, feeds, sow, keeps, row, step, dry, again), and looks: whose plants it borrows.
 // heap: which thing of goods.js a heap of it is drawn as.
 const LIST = {
   eggs: { one: 'an egg', many: 'eggs', coin: 1, use: 0.06, farm: 5, town: 2, share: 0.6, spoils: 0.05, asks: [4, 6, 12], hand: 'eat', house: [12, 0.5], taste: true }, // prettier-ignore
@@ -22,6 +22,7 @@ const LIST = {
   honey: { one: 'a jar of honey', many: 'jars of honey', coin: 6, use: 0.01, farm: 0.6, town: 0.6, share: 0.25, spoils: 0, asks: [1, 1, 2], house: [3, 3], some: true, heap: 'jug' }, // prettier-ignore
   wax: { one: 'a cake of wax', many: 'cakes of wax', coin: 7, use: 0.008, farm: 0.4, town: 0.3, share: 0.25, spoils: 0, asks: [1, 1, 2], food: false }, // prettier-ignore
   mushrooms: { one: 'a mushroom', many: 'mushrooms', coin: 1, use: 0.04, farm: 1, town: 5, share: 0.35, spoils: 0.2, asks: [6, 8, 10], heap: 'mushrooms' }, // prettier-ignore
+  pears: { one: 'a pear', many: 'pears', coin: 1, use: 0.03, farm: 4, town: 0.5, share: 0.2, spoils: 0.06, asks: [3, 5, 8], hand: 'eat', tree: 60 }, // prettier-ignore
   // in no larder of the roads: what a house of lives/ has, and what grows in a bed and is said by the homesteads
   bread: { one: 'a loaf', many: 'loaves', coin: 1, house: [8, 1], taste: true },
   meat: { one: 'a piece of meat', many: 'pieces of meat', coin: 2, house: [5, 1.5], taste: true },

@@ -196,7 +196,7 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
   for (let seed = 1; seed < 9 && !done; seed++) {
     const t = new Trade(net(), new Ledger(), seed),
       heard = [];
-    t.ledger.on(['ate the dead'], e => heard.push(e));
+    t.ledger.on(['ate the dead'], e => heard.push({ ...e, there: structuredClone(t.bands.of(e.by).men) }));
     t.advance(73); // winter
     const b = t.bands.list.find(o => o.men.length > 4);
     if (!b) continue;
@@ -212,7 +212,7 @@ test('a band with nothing to eat for days in winter may live on its dead, is mar
   assert.ok(done, 'in eight lands no band came to it, with nothing to eat for three weeks of winter');
   const { t, b, e } = done;
   assert.ok(
-    !b.men.some(m => m.n === e.name) && b.men.every(m => m.ate), // others may have come from hungry towns meanwhile
+    !e.there.some(m => m.n === e.name) && e.there.every(m => m.ate), // others may have come since
     'one is gone, and all who are left were there',
   );
   assert.equal(b.ways.ate, 1);

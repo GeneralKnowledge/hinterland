@@ -26,6 +26,7 @@ test('it goes on by itself: people are found, fights are held, coin only changes
       was = t.purses.all,
       note = t.note.bind(t);
     t.note = (k, at, o) => {
+      assert.ok(!('kind' in o), `${k} says it is ${o.kind}`); // it would be written down as something else
       if (k.startsWith('pit')) {
         kinds[k] = (kinds[k] ?? 0) + 1;
         assert.match(

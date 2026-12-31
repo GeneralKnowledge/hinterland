@@ -628,3 +628,44 @@ test('on the sand there are jackals and, at night, scorpions; wasps go round the
   for (let i = 0; i < 9; i++) s.update(0.1, { x: 46, z: 7 }, 0);
   assert.ok(s.shown.some(b => b.kind === 'wasp'));
 });
+
+test('a dog goes out with its person, a dog waits by a grave, a cat hunts and rides a cart', async () => {
+  const { pets, nature } = await import('base/pets.js');
+  const F = {
+    go(b, dt, x, z, v) {
+      const d = Math.hypot(x - b.x, z - b.z),
+        s = Math.min(d, v * dt);
+      b.v = d > 0.01 ? v : 0;
+      if (d > 0.01) [b.x, b.z] = [b.x + ((x - b.x) / d) * s, b.z + ((z - b.z) / d) * s];
+    },
+    look() {},
+    say() {},
+    door: (y, house) => [house * 8, 0],
+    h: () => 0,
+  };
+  const beast = (kind, id) => ({ kind, o: { id, house: 0 }, H: { walk: 1, run: 6 }, x: 0, z: 0, yaw: 0, v: 0, lie: 0 });
+  const find = (kind, want) => Array.from({ length: 400 }, (_, i) => `${kind}${i}`).find(id => want(nature(id)));
+  // ahead of whoever is walking, and never left behind
+  const dog = beast('dog', find('dog', n => !n.heel && !n.chaser)),
+    man = { id: 1, house: 0, x: 0, z: 0 };
+  let ahead = 0,
+    worst = 0;
+  for (let i = 0; i < 600; i++) {
+    man.x += 0.12;
+    assert.ok(pets(F, 0.1, dog, { walkers: [man] }, 0.3));
+    ahead = Math.max(ahead, dog.x - man.x);
+    worst = Math.max(worst, man.x - dog.x);
+  }
+  assert.ok(ahead > 4 && worst < 12, `${ahead} ${worst}`);
+  const mourner = beast('dog', find('dog', n => n.mourns));
+  for (let i = 0; i < 400; i++) pets(F, 0.1, mourner, { graves: [{ x: 20, z: 0 }] }, 0.3);
+  assert.ok(Math.hypot(mourner.x - 20, mourner.z) < 2 && mourner.lie > 0.9);
+  const cat = beast('cat', find('cat', n => n.rider)),
+    cart = { id: 'c', x: 5, y: 0, z: 0, yaw: 0 };
+  let rode = false;
+  for (let i = 0; i < 3000 && !rode; i++) {
+    pets(F, 0.1, cat, { walkers: [], carts: [cart], x: 0, z: 0 }, 0.3);
+    rode = cat.riding;
+  }
+  assert.ok(rode);
+});

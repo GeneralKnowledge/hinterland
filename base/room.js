@@ -9,7 +9,7 @@ const beast = tall => ({ rear: 0.42 * tall, front: 0.7 * tall, r: 0.2 * tall });
 export function room(list, talls, far) {
   const l = [];
   for (const o of list) {
-    if (o.on || o.fall > 0 || o.climb || o.tip > 0.2 || o.hop > 0.05) continue;
+    if (o.on || o.riding || o.fall > 0 || o.climb || o.tip > 0.2 || o.hop > 0.05) continue;
     const tall = talls(o.kind),
       K = o.kind === 'crocodile' ? CROC : tall && beast(tall);
     if (!K || far(o)) continue;

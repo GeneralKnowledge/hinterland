@@ -5,6 +5,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { Bodies, KINDS } from './bodies.js';
 import { Company } from './company.js';
 import { own } from './herds.js';
+import { pets } from './pets.js';
 import { habit, bout, drop, post } from './atease.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
@@ -506,7 +507,8 @@ export class Farmyard {
       }
       return;
     }
-    if (kind === 'dog' && this.#dog(dt, b, who, d, to, speed, night, y)) return;
+    if (kind === 'dog' && !b.chase && !b.out && this.#dog(dt, b, who, d, to, speed, night, y)) return;
+    if (y && !b.after && pets(this.#paws(y), dt, b, y, this.land.part())) return;
     const away = Math.hypot(b.x - b.home[0], b.z - b.home[1]),
       roam = this.#roam(b, y, night);
     if (act && away < roam * 2 + 6) return this.#act(b, dt, y);
@@ -592,6 +594,16 @@ export class Farmyard {
     this.#look(b, dt, wrap(to - b.yaw));
     if (b.met < 70.1) b.wag = 0;
     return true;
+  }
+  // What pets.js moves them by.
+  #paws(y) {
+    return {
+      go: (b, dt, x, z, v, low) => this.#go(b, dt, x, z, v, low, y),
+      look: (b, dt, a) => this.#look(b, dt, a),
+      say: this.say,
+      door: (y, house) => this.#door(y, house, 1.6),
+      h: (x, z) => this.land.h(x, z),
+    };
   }
   #go(b, dt, x, z, v, low, y) {
     this.#look(b, dt, 0);

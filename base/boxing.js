@@ -19,10 +19,11 @@
 // something on a spring, and a blow is a push to those springs: so whatever somebody was doing is broken off by it at once, from the pose they are in.
 // A round lasts until one of them goes down. Then their friends have half a minute to get them on their feet; who does not come back to the line has lost.
 import { PART, OFF, JOINT } from './moves.js';
-import { pose, bent, rot, times, from, over, reach, tipOf, touching } from './acting.js';
+import { pose, spun, bent, rot, times, from, over, reach, tipOf, touching } from './acting.js';
 import { ACTS } from './acts.js';
 import { course, STYLES } from './blows.js';
 import { Tumble } from './tumble.js';
+import { Scramble } from './scramble.js';
 import { rng, hash } from './random.js';
 
 const { sin, cos, min, max, abs, hypot, atan2, exp, PI } = Math,
@@ -85,6 +86,11 @@ Object.assign(PUNCHES, {
   spinelbow: MOVE('spinelbow', 0.48, 1.15, 'round'),
   headbutt: MOVE('headbutt', 0.36, 0.8, 'straight'),
 });
+// From one knee: into the other one's knee, or the belly.
+Object.assign(PUNCHES, {
+  kneepunch: { lands: 0.29, near: 0.86, force: 0.7, bend: [14, 6, -30], on: 0.08, arc: 'straight', leg: true, fells: true },
+  lowpunch: { lands: 0.3, near: 0.8, force: 0.6, bend: [4, 2, -30], on: 0.08, arc: 'straight', body: true },
+}); // prettier-ignore
 // What each costs, in bars: a jab half of one, a kick to the head two.
 for (const P of Object.values(PUNCHES))
   P.bars = Math.round(4 * (0.3 + 0.85 * P.force) * (P.tires ?? 1) * (P.wild ? 1.4 : 1)) / 4;
@@ -211,6 +217,12 @@ class Boxer {
   #costs(bars) {
     return (bars / BARS) * (1.3 - 0.4 * this.o.skill) * (1.15 - 0.3 * this.o.tough);
   }
+  spends(bars) {
+    this.#spends(bars);
+  }
+  reads(p, side) {
+    return this.#eyes(p, side);
+  }
   #spends(bars) {
     this.wind = max(0, this.wind - this.#costs(bars));
     this.spent = 0;
@@ -231,7 +243,15 @@ class Boxer {
     to[NOD] = 6 + 6 * o.skill;
     to[TILT] = 0;
     to[FACE] = -s * 20;
-    if (this.style) {
+    if (this.knee) {
+      // one knee on the ground, the other foot before it
+      const k = this.knee.up ? 1 - smooth(this.knee.up / 0.5) : smooth(this.knee.t / 0.22);
+      to[HY] += (0.5 - to[HY]) * k;
+      to[HF] += 0.03 * k;
+      to[TURN] *= 1 - 0.4 * k;
+      to[FACE] *= 1 - 0.4 * k;
+      to[NOD] -= 14 * k; // they have to look up
+    } else if (this.style) {
       const [low, bow, turn] = this.style.stand;
       to[HY] -= low;
       to[BOW] += bow;
@@ -304,6 +324,11 @@ class Boxer {
     else this.#walks(dt);
   }
   #box(dt) {
+    if (this.ground) {
+      // the one who came down on the other one does it for both
+      if (this.ground.top === this) this.ground.step(dt);
+      return;
+    }
     const { other: O, bout } = this,
       D = (this.D = hypot(O.x - this.x, O.z - this.z)),
       to = atan2(this.x - O.x, this.z - O.z),
@@ -325,6 +350,7 @@ class Boxer {
       if (this.punch?.go) this.#goes();
       else if (!this.clinch) this.#moves(dt, D);
     }
+    if (this.knee) this.#kneels(dt, D);
     if (this.def) this.#defends();
     if (this.reel > 0) this.#reels();
     this.#springs(dt);
@@ -337,6 +363,7 @@ class Boxer {
     const { o, r, other: O } = this;
     this.rest -= dt * (0.5 + 0.5 * this.fresh);
     if (this.you) return this.#told(D);
+    if (this.knee) return this.#low(dt, D);
     if (this.list.length) return this.#next(D);
     if (this.#answers(dt, D)) return;
     // out of breath: whoever knows better keeps away until it is back
@@ -376,6 +403,61 @@ class Boxer {
     if (!this.list.length) return void (this.rest = 0.4);
     this.keen = 0.7 + r() * 0.8; // for how long they try to get near enough
     this.#next(D);
+  }
+  // ---- on one knee
+  // They have gone down on it: hurt there, out of breath or not quite here any more. secs: for how long at least.
+  kneels(secs, soft = false) {
+    this.knee = { t: 0, long: secs, up: 0 };
+    this.away = 0;
+    if (soft) return;
+    this.punch = this.def = this.clinch = null;
+    this.list.length = 0;
+    this.vx *= 0.3;
+    this.vz *= 0.3;
+    this.bout.tells('knee', this, 0.5);
+  }
+  #kneels(dt, D) {
+    const { knee: K, other: O } = this;
+    K.t += dt;
+    if (K.up) {
+      if ((K.up += dt) > 0.5) this.knee = null;
+      return;
+    }
+    // up again as soon as they can, though not into a fist
+    const free = !O.punch || O.punch.done || D > 1.25;
+    if (this.reel <= 0 && !this.punch && ((K.t > K.long && free) || K.t > K.long + 1.4)) K.up = dt;
+    // both of them down and within reach: whoever has more left goes for the other one
+    if (O.knee && !O.knee.up && D < 1.15 && K.t > 0.45 && O.knee.t > 0.25 && this.fresh * (0.5 + this.o.strong) >= O.fresh * (0.5 + O.o.strong)) this.bout.grounds(this); // prettier-ignore
+  }
+  // What can be done from there: a fist into the knee before them as soon as that is open, or into the belly.
+  #low(dt, D) {
+    const { o, other: O } = this;
+    if (this.rest > 0 || this.def || this.reel > 0 || this.knee.up || this.knee.t < 0.35) return;
+    const n = O.punch && !O.punch.done && o.skill < 0.7 ? null : D < PUNCHES.kneepunch.near + 0.09 && O.hurt.legL + O.hurt.legR < 1.6 && !O.knee ? 'kneepunch' : D < PUNCHES.lowpunch.near + 0.09 ? 'lowpunch' : null; // prettier-ignore
+    if (!n || this.#costs(PUNCHES[n].bars) > this.wind) return;
+    this.throws(n);
+    this.rest = 0.5 + 0.8 * (1 - this.fresh);
+  }
+  // From the ground back on to their feet: where hands and feet are then. was: the pose they were in, and where.
+  keeps(was) {
+    const { v } = this,
+      T = this.o.tall,
+      a = spun(was.a, was.yaw - this.yaw),
+      [right, on] = seen(this.yaw, was.x - this.x, was.z - this.z);
+    a[0] += right / T;
+    a[2] -= on / T;
+    this.fade = { a, t: this.t, long: 0.8 };
+    this.was = null;
+    v.fill(0);
+    this.#stance();
+    this.q.set(this.to);
+    this.q[HY] = 0.5;
+    this.mode = 'box';
+    this.places();
+    this.feet.forEach((f, i) => {
+      const [x, z] = this.#home(i);
+      Object.assign(f, { x, z, up: 0, t: 1 });
+    });
   }
   // Which hand, or side, it is done with: 0 left, 1 right. Nobody hits with a broken one if they have another.
   #hand(P) {
@@ -932,11 +1014,17 @@ class Boxer {
     const { throws } = this.bout.how;
     if (throws && throws.who === this.i && this.bout.round >= throws.round && k > 0.25)
       return this.falls({ ...p, force: k }, true);
+    // how near that was to being the end of it
+    const least = 1 + 0.22 * o.heart - 0.22 * min(1.6, this.worn) - 0.1 * this.#long;
     if (
       this.daze > 1 + 0.22 * o.heart - 0.22 * min(1.6, this.worn) - 0.1 * this.#long ||
       (P.body && this.wind < 0.05 && k > 0.45 && r() < 0.5)
     )
-      this.falls({ ...p, force: k });
+      return this.falls({ ...p, force: k });
+    // not quite: on to one knee
+    const leg = max(this.hurt.legL, this.hurt.legR);
+    if (!this.ground && !this.knee && ((k > 0.35 && this.daze > least - 0.17) || (P.leg && k > 0.3 && (P.fells || leg > 0.55)) || (P.body && k > 0.4 && this.wind < 0.14)))
+      this.kneels(0.9 + 0.9 * (1 - this.fresh) + 0.7 * r()); // prettier-ignore
   }
   #pushed(who, by) {
     const d = hypot(this.x - who.x, this.z - who.z) || 1;
@@ -989,6 +1077,8 @@ class Boxer {
     this.tumble = new Tumble(this.#shape(), { x: this.x, z: this.z, yaw: this.yaw, tall: o.tall }, {
       ...blow, tone, awake: !out, vx: this.vx * 0.5, vz: this.vz * 0.5, who: r(), half: HALF, wide: people ? 0.35 : 0.08, ring: [this.foe],
     }); // prettier-ignore
+    if (this.ground) this.ground.lets(O);
+    this.knee = null;
     this.mode = 'down';
     this.t = 0;
     this.punch = this.def = this.clinch = null;
@@ -1053,6 +1143,7 @@ class Boxer {
     const { o } = this,
       O = this.other;
     let on = 0;
+    if (this.knee) return this.#go(dt, 0, 0);
     if (this.you) return this.#go(dt, this.you.on * 1.5, this.you.by * 1.3);
     if (this.away > 0) {
       this.away -= dt;
@@ -1157,21 +1248,23 @@ class Boxer {
     if (max(abs(this.x), abs(this.z)) < m) this.leant = max(0, (this.leant ?? 0) - dt);
   }
   // One foot after the other, each to where it belongs under them, and never both at once.
-  #steps(dt) {
-    if (this.punch?.go) return;
+  #home(i) {
     const s = this.side,
       T = this.o.tall,
-      v = hypot(this.vx, this.vz),
-      home = i => {
-        const front = i === +(s < 0), // the one in front
-          [, , , on, wide] = this.style?.stand ?? [0, 0, 0, 0, 0],
-          [x, z] = world(
-            this.yaw,
-            (i ? 1 : -1) * (0.13 + wide) * T + this.q[HX] * 0.3,
-            (front ? 0.23 + on / 2 : -0.25 - on / 2) * T,
-          );
-        return [this.x + x + this.vx * 0.09, this.z + z + this.vz * 0.09];
-      };
+      front = i === +(s < 0), // the one in front
+      [, , , on, wide] = this.style?.stand ?? [0, 0, 0, 0, 0],
+      low = this.knee && !this.knee.up ? 0.13 : 0,
+      [x, z] = world(
+        this.yaw,
+        (i ? 1 : -1) * (0.13 + wide) * T + this.q[HX] * 0.3,
+        (front ? 0.23 + on / 2 + low : -0.25 - on / 2 - low) * T,
+      );
+    return [this.x + x + this.vx * 0.09, this.z + z + this.vz * 0.09];
+  }
+  #steps(dt) {
+    if (this.punch?.go) return;
+    const v = hypot(this.vx, this.vz),
+      home = i => this.#home(i);
     this.feet.forEach((f, i) => {
       const [x, z] = home(i),
         G = this.feet[1 - i];
@@ -1286,7 +1379,8 @@ class Boxer {
     this.mode = mode;
     this.proud = 0;
     this.t = 0;
-    this.punch = this.def = this.clinch = null;
+    if (this.ground) for (const { m } of this.ground.men) m.ground = null;
+    this.punch = this.def = this.clinch = this.knee = null;
     this.list.length = 0;
     this.reel = 0;
   }
@@ -1379,6 +1473,7 @@ class Boxer {
   }
   // The pose by the sums alone, the same whether anybody has looked at the ones before it or not.
   #shape() {
+    if (this.ground) return (this.a.set(this.ground.shape(this)), this.a);
     const a = this.#made(),
       p = this.punch,
       T = this.o.tall,
@@ -1410,15 +1505,19 @@ class Boxer {
   }
   // Whatever was broken off goes over into what comes next, and does not snap.
   #fades(a) {
-    const now = this.punch?.go ? this.punch : this.def?.act ? this.def : null;
+    const now = this.ground ?? (this.punch?.go ? this.punch : this.def?.act ? this.def : null);
     if (this.was && now !== this.was) {
-      this.fade = { a: Float64Array.from(this.drawn), t: this.t };
+      this.fade = {
+        a: Float64Array.from(this.drawn),
+        t: this.t,
+        long: this.ground || this.was.men ? 0.4 : 0.2,
+      };
       this.was = null;
     }
     if (now) this.was = now;
     const F = this.fade;
     if (F) {
-      const k = (this.t - F.t) / 0.2;
+      const k = (this.t - F.t) / F.long;
       if (k >= 0 && k < 1) over(a, F.a, 1 - smooth(k));
       else this.fade = null;
     }
@@ -1561,6 +1660,11 @@ export class Bout {
   // One of them gives up of their own accord, or leaves.
   yields(i) {
     if (!this.over) this.#ends(1 - i, 'given up');
+  }
+  // m goes for the other one, down there.
+  grounds(m) {
+    this.ground = new Scramble(m, m.other, this.r);
+    this.tells('ground', m, 0.5);
   }
   clinches(m) {
     const long = 1.1 + 1.6 * this.r(),

@@ -47,7 +47,7 @@ export const STYLE = { boxer: 'a boxer', kicker: 'a kicker', elbows: 'elbows and
 // What each blow, and each way of not getting it, is called.
 export const CALLED = {
   jab: 'jab', cross: 'cross', hook: 'hook', swing: 'wild swing', uppercut: 'uppercut', dig: 'hook to the body', bodyjab: 'jab to the body', bodycross: 'cross to the body',
-  lungepunch: 'lunging punch', knifehand: 'edge of the hand', frontkick: 'front kick', sidekick: 'side kick', roundkick: 'round kick', legkick: 'kick to the thigh', lowkick: 'kick to the shin',
+  lungepunch: 'lunging punch', knifehand: 'edge of the hand', frontkick: 'front kick', sidekick: 'side kick', roundkick: 'round kick', legkick: 'kick to the thigh', lowkick: 'kick to the shin', kneepunch: 'fist to the knee', lowpunch: 'punch from the knee',
   knee: 'knee', elbow: 'elbow', elbowup: 'rising elbow', elbowdown: 'falling elbow', spinelbow: 'spinning elbow', headbutt: 'head butt',
 }; // prettier-ignore
 export const WARDS = {

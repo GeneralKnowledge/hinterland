@@ -79,3 +79,29 @@ test('two who cannot knock each other down any more are stopped', () => {
   }
   assert.ok(stopped > 0);
 });
+test('beaten to one knee, up again, and now and then both of them on the ground, never for long', () => {
+  const news = {};
+  let longest = 0;
+  for (let n = 1; n <= 30; n++) {
+    const b = new Bout(
+      n,
+      { skill: 0.6, tough: 0.7, style: 'brawler' },
+      { skill: 0.55, tough: 0.7, style: 'elbows' },
+    );
+    let on = 0;
+    while (!b.over && b.t < 700) {
+      const was = b.men.map(m => [m.x, m.z]);
+      b.step(1 / 50);
+      for (const e of b.news) news[e.what] = (news[e.what] ?? 0) + 1;
+      b.news.length = 0;
+      const [p, q] = b.men,
+        G = p.ground;
+      assert.equal(!!p.ground, !!q.ground);
+      longest = Math.max(longest, (on = G ? on + 1 / 50 : 0));
+      if (G) for (const m of b.men) assert.ok(G.shape(m).every(Number.isFinite));
+      b.men.forEach((m, i) => assert.ok(Math.hypot(m.x - was[i][0], m.z - was[i][1]) < 0.75));
+    }
+  }
+  assert.ok(news.knee > 30 && news.ground > 3 && news.rolls > 1, JSON.stringify(news));
+  assert.ok(longest < 14, `${longest.toFixed(1)} s`);
+});

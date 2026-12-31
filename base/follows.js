@@ -6,6 +6,7 @@
 // A line that makes something happen calls the door of whoever owns that, and passes the deed on, so that what follows names it (why). Each has a
 // chance, or a reason in the people concerned, to come to nothing; and each is bounded by what it calls (a plea in forty days, one trouble to a band).
 import { whys } from './ledger.js';
+import { AFTER } from './happens.js';
 const { min, max, round, hypot } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 
@@ -278,6 +279,7 @@ const TABLE = {
       T.needs.put(e.node, e.what, m);
     } else if (e.mind) T.lives.happened({ who: [e.mind], thing: e.name, did: 'was not paid back', wrong: 0.3, place: n.name }); // prettier-ignore
   },
+  ...AFTER, // small things that came to one person (happens.js)
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },

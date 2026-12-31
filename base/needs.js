@@ -185,7 +185,7 @@ export class Needs {
     who ??= known || people.whose(free, { guard: 'guard', dear: 'leader' }[kind] ?? null);
     if (!who) return null;
     const a = { id: s.next++, node: n.id, kind, name: who.name, who: who.id, day: this.day, until: this.day + days, ...o }; // prettier-ignore
-    if (kind === 'spite') {
+    if (kind === 'spite' && !a.foeId) {
       const foe = people.one(free.filter(p => p !== who));
       if (!foe) return null;
       a.foe = foe.name;

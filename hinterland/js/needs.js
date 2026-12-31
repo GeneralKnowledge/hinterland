@@ -274,6 +274,7 @@ export class Wants {
         ...this.needs.s.asks.flatMap(a => [a.at, a.foeAt, a.holdAt, a.toAt]),
         ...this.needs.s.sheds.map(o => o.at),
         ...this.troubled.list.map(t => t.at),
+        ...(this.g.happens?.seated() ?? []),
       ].filter(o => Number.isFinite(o?.x));
     return seat(g, trade, n, trade.nearNode(n, o => o !== n) ?? n, { from: city ? 262 : 58, to: city ? 620 : 210, best: city ? 300 : 80, off: 5, not, clear: true, ...o }); // prettier-ignore
   }
@@ -312,10 +313,10 @@ export class Wants {
   *people() {
     if (!this.needs) return;
     const { stalls } = this.t;
-    for (const n of this.here ?? []) if (stalls[n.id] && this.day % 1 < 0.7) yield { key: 'stall' + n.id, at: stalls[n.id], n, role: 'stall' }; // prettier-ignore
+    for (const n of this.here ?? []) if (stalls[n.id] && this.day % 1 < 0.7 && !this.g.happens?.wolves.feared(n.id)) yield { key: 'stall' + n.id, at: stalls[n.id], n, role: 'stall' }; // prettier-ignore
     for (const n of this.here ?? []) for (const a of this.needs.s.asks) if (comes(a, n) && a.toAt) yield { key: 'takes' + a.id, at: a.toAt, a, n, role: 'takes' }; // prettier-ignore
     for (const a of this.asks) {
-      if (a.dead || !a.at) continue;
+      if (a.dead || !a.at || this.g.happens?.wolves.feared(a.node)) continue; // nobody stands about with a wolf there
       if (this.needs.people.person(a.who)?.gone) continue;
       if (!this.#since(a, a.who)) yield { key: a.kind + a.id, at: a.at, a, n: this.node(a), role: a.kind };
       if (a.kind === 'spite' && a.foeAt && !this.#since(a, a.foeId))
@@ -330,6 +331,7 @@ export class Wants {
     if (s?.day === this.day) return s.ids.has(id);
     const ids = new Set();
     for (const o of this.people()) if (o.a && o.role !== 'takes' && D(o.at, this.g.st) < SEEN) ids.add(o.role === 'foe' ? o.a.foeId : o.role === 'holder' ? o.a.holder : o.a.who); // prettier-ignore
+    for (const h of this.g.happens?.open ?? []) if (this.g.happens.stands(h.who)) ids.add(h.who);
     this.standing = { day: this.day, ids };
     return ids.has(id);
   }

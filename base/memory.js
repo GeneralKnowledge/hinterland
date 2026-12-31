@@ -66,7 +66,8 @@ export class Memory {
   // How somebody is by nature: that alone comes with them, and is only a leaning.
   temper(id) {
     const n = num(id);
-    return { broods: hash(n, 1, 2061), bold: hash(n, 2, 2061), open: hash(n, 3, 2061) };
+    const bold = Math.max(0, Math.min(1, hash(n, 2, 2061) + 0.3 * (this.luck?.(id) ?? 0)));
+    return { broods: hash(n, 1, 2061), bold, open: hash(n, 3, 2061) };
   }
   happened(e) {
     const day = Math.round((e.day ?? this.day()) * 100) / 100,

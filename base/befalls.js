@@ -107,6 +107,8 @@ export class Befalls {
     const { needs, trade } = this,
       n = Math.max(1, Math.min(Math.floor(needs.count(from, g) * 0.3), GOODS[g].asks?.[2] ?? 6));
     if (!p || needs.count(from, g) < 1) return false;
+    const woke = hands === 'took' && trade.happens?.wakes(from, p, g); // a goose, say (happens.js)
+    if (woke) return woke;
     const seen = this.r() < needs.people.watched(from),
       carry = hands === 'gave' && seen;
     needs.put(from, g, -n);

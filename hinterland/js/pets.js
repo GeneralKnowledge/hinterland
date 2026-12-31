@@ -122,7 +122,7 @@ export class CityPets {
     if (b.do === 'gather') Object.assign(b, { do: null, x: b.home.x, z: b.home.z, y: up(b.home.x, b.home.z) });
     if ((b.t -= dt) < 0 || !b.do) {
       const r = random(),
-        heap = this.g.edge?.middens?.at.find(m => far(m, b.home) < 30),
+        heap = [...(this.g.edge?.middens?.at.values() ?? [])].find(m => m && far(m, b.home) < 30),
         box = c.stalls?.length ? c.stalls[floor(random() * c.stalls.length)] : null;
       if (heap && r < 0.45) Object.assign(b, { do: 'hunt', goal: { x: heap.x + R(-3, 3), z: heap.z + R(-3, 3) }, t: R(12, 30) });
       else if (box && r < 0.65) Object.assign(b, { do: 'box', goal: { x: c.at.x + box.x + 0.7, z: c.at.z + box.z + 0.5 }, t: R(30, 70) }); // prettier-ignore

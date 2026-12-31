@@ -680,6 +680,7 @@ test('a city has cats that gather on its wall towards evening, and a stray that 
     st: { x: 0, z: 0, book: {} },
     date: () => 5 + part,
     cities: [city],
+    edge: { middens: { at: new Map([['a', null], ['b', { x: 3, z: 3 }]]) } },
     stage: {},
     yard: { adopt: o => (taken = o) },
     smalls: { put: (kind, x, y, z, yaw, o) => (put.push({ kind, x, y, z, yaw, v: 0, step: 0, ...o }), put.at(-1)), take() {} },

@@ -16,6 +16,7 @@ import { Pens } from './pens.js';
 import { PRICE } from 'lives/animals.js';
 import { setting as valley } from 'valley/js/folk.js';
 import { sample, water } from './map.js';
+import { shares, ERG } from './lands.js';
 
 const LANDS = [['sand', 'sands'], ['vale', 'vale'], ['wood', 'woods']], // prettier-ignore
   // Where little grows there is nothing for cows and sheep.
@@ -48,6 +49,8 @@ export class Keeping {
         part: () => g.date() % 1,
         rain: () => g.air?.rain ?? 0,
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,
+        // in the sands most of what carries is a camel; elsewhere one donkey in four is a mule
+        breed: (o, x, z) => (o.kind !== 'donkey' ? null : shares(x, z)[ERG] > 0.5 ? own(o.id, 27) < 0.7 && 'camel' : own(o.id, 27) < 0.25 && 'mule') || null,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );
@@ -306,7 +309,7 @@ export class Keeping {
   word(o) {
     if (!o) return 'an animal';
     const young = { cow: 'calf', goat: 'kid', sheep: 'lamb' }[o.kind],
-      w = o.young ? young : o.bull ? 'bull' : o.kind;
+      w = o.young ? young : o.bull ? 'bull' : (this.farm.find(o.id)?.kind ?? o.kind);
     return `${o.name ? `${o.name}, ` : ''}${w === 'ox' ? 'an' : 'a'} ${w}`;
   }
   #the(o) {

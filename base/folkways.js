@@ -9,6 +9,8 @@
 //     says: { question: { is: which answer, of: the thing it goes by, did: the verb (DID in lived.js), when, sure, since, n: how often asked, why: [ids] } },
 //     live: { road, beg, barter, till, ruins }: how well each has fed them, has: { gold: n }: what they have dug or found, finds: [things kept],
 //     kept: [{ i, n, from, since, does, bond }]: people who are there against their will; bond: 0..1 how far that has worn off, worn: what marks those,
+//     rose: { day, worn, n, why }: they were kept themselves once and turned it round, badge: { what, of, why }: the one thing all of them wear, against: a band they fell out with,
+//     prophet: { i, n, of, since }: whom they believe, known: { as, at, n, sure }: what a village has them do (SERVES), tie: { at, n }: who has married there,
 //     mind: what weighs on all of them, as parts() in camps.js wants it, lost: how many of theirs are dead, wear: how they themselves go about, forbids: { keep, of, why }, days: the last day each thing was done }
 // A new thing that can happen is a line in HAPS; a new answer is a line in ASKS. Neither may say which people it is for.
 import { hash } from './random.js';
@@ -73,10 +75,30 @@ const HAPS = {
   harmed: { often: 1.3, does: c => ({ thing: c.one(THINGS.harm), did: ['ran', 'held', 'dug', 'struck', 'watched', 'hid', 'carried it'], danger: 0.5 + 0.4 * c.r(), loss: 0.3 + 0.4 * c.r(), hurt: 0.4 * c.r(), ends: -0.5, dies: c.r() < 0.4, asks: ['forbid', 'dead'] }) },
   // the same two things on the same day, once, twice, three times
   chance: { often: 0.9, does: c => ({ thing: c.one(c.r() < 0.6 ? THINGS.beast : THINGS.sign), did: ['sang', 'fed it', 'watched', 'followed', 'counted'], wonder: 0.5 + 0.4 * c.r(), good: 0.4, ends: 0.5, food: 3, asks: ['forbid', 'lead'], admire: { wonder: 0.12, craft: -0.03 } }) },
-  glut: { often: 1, when: c => c.season < 3, does: c => ({ thing: c.one(THINGS.food), did: ['ate', 'shared', 'counted'], good: 0.5, ends: 0.6, food: 9, spell: 'ate', asks: ['have'] }) },
-  short: { often: 1, does: c => ({ thing: c.one(THINGS.short), did: ['shared', 'counted', 'held', 'struck', 'hid'], loss: 0.25, danger: 0.3, ends: c.r() < 0.4 ? 0.3 : -0.3, spell: 'without', asks: ['have', 'lead'], admire: { endure: 0.05 } }) },
+  glut: { often: 1, when: c => c.season < 3, does: c => ({ thing: c.one(THINGS.food), did: ['ate', 'shared', 'counted'], good: 0.5, ends: 0.6, food: 9, spell: 'ate', asks: ['have', 'table'] }) },
+  short: { often: 1, does: c => ({ thing: c.one(THINGS.short), did: ['shared', 'counted', 'held', 'struck', 'hid'], loss: 0.25, danger: 0.3, ends: c.r() < 0.4 ? 0.3 : -0.3, spell: 'without', asks: ['have', 'table', 'lead'], admire: { endure: 0.05 } }) },
+  // the snares stay empty, and nobody knows why: for weeks
+  scarce: { often: 0.35, when: c => !(c.b.scarce > c.day) && !c.b.holds, does: c => ({ thing: c.one(['an empty snare', 'a silent wood', 'a dry stream', 'a blighted oak']), did: ['shared', 'counted', 'struck', 'held', 'shouted', 'hid'], danger: 0.4, loss: 0.3, ends: -0.45, scarce: 14 + floor(26 * c.r()), spell: 'without', asks: ['table', 'have', 'lead'], admire: { endure: 0.06, mercy: -0.05 } }) },
+  // somebody comes out of the trees who has seen it all, and says so
+  prophet: { often: 0.4, when: c => !c.F.prophet && c.n > 3 && c.n < 13, does: c => ({ thing: c.one(c.r() < 0.5 ? THINGS.sign : [...THINGS.beast, ...THINGS.found]), did: ['followed', 'sang', 'kept quiet', 'shouted', 'carried it'], wonder: 0.75, good: 0.3, ends: 0.5, prophet: true, asks: ['lead', 'forbid', 'have'], admire: { wonder: 0.25, craft: -0.06 } }) },
+  // and one day it turns out otherwise. Some peoples end over that, and some believe all the more
+  exposed: { often: 1.2, when: c => c.F.prophet && c.day - c.F.prophet.since > 20, does: c => { const more = c.r() < 0.4; return { thing: c.F.prophet.of, did: more ? ['sang', 'kept quiet', 'held'] : ['shouted', 'struck', 'watched'], loss: more ? 0.2 : 0.7, wonder: more ? 0.8 : 0, ends: more ? 0.7 : -0.8, exposed: more ? 'more' : 'less', asks: ['lead', 'wrong'], admire: more ? { wonder: 0.2, order: 0.12 } : { wonder: -0.45, cunning: 0.12, craft: 0.1, mercy: -0.08 } }; } },
+  // whoever decides has decided wrongly once too often
+  toppled: { often: 0.5, when: c => c.n > 5 && ['strongest', 'did', 'most', 'eldest', 'maker'].includes(c.F.says.lead?.is), does: c => ({ thing: 'the last who led them', did: ['shouted', 'struck', 'stood', 'watched', 'counted'], danger: 0.5, wrong: 0.3, ends: c.r() < 0.6 ? 0.5 : -0.5, toppled: true, asks: ['lead', 'have'], admire: c.r() < 0.5 ? { force: 0.12, order: -0.12 } : { order: 0.14, mercy: 0.08, show: -0.08 } }) },
+  // a village has work that nobody there will do, and has heard that they are good at such things
+  hired: { often: 0.55, when: c => !c.b.ways.ate && !c.b.ways.cruel && !c.b.wet && c.n > 3 && !c.F.known, does: c => ({ thing: 'work for others', did: ['shared', 'counted', 'stood', 'carried it', 'dug'], good: 0.5, relief: 0.3, ends: 0.6, food: 6, hired: true, asks: ['work', 'strangers'] }) },
+  // one of them marries out, and the two places have something to do with each other from then on
+  wedding: { often: 0.35, when: c => c.n > 4 && (c.b.ways.guests ?? 0) > 0, does: c => ({ thing: 'a wedding', did: ['sang', 'shared', 'ate', 'watched'], good: 0.8, ends: 0.7, food: 5, wedding: true, asks: ['belong', 'table'], admire: { mercy: 0.1, show: 0.1 } }) },
+  // somebody has laid it at their fire, and gone
+  foundling: { often: 0.3, when: c => c.n > 4 && (c.b.young?.length ?? 0) < 5, does: () => ({ thing: 'a child nobody knows', did: ['held', 'shared', 'watched', 'sang'], good: 0.5, wonder: 0.4, ends: 0.6, born: true, asks: ['belong', 'teach'], admire: { mercy: 0.12, wonder: 0.06 } }) },
+  // what they have found belonged to somebody
+  claimed: { often: 0.5, when: c => c.F.finds.length > 0, does: c => ({ thing: c.F.finds[0], did: ['stood', 'hid', 'struck', 'held', 'shouted'], danger: 0.5, wrong: 0.4, ends: c.r() < 0.5 ? 0.5 : -0.6, claimed: true, asks: ['strangers', 'beaten', 'have'], admire: { force: 0.08 } }) },
+  // they have come through something, and say so to each other, aloud
+  sworn: { often: 0.4, when: c => c.F.mind && c.n > 3, does: c => ({ thing: c.F.mind.first.about, did: [c.F.mind.first.did ?? 'stood', 'stood', 'held'], relief: 0.6, danger: 0.4, good: 0.4, ends: 0.7, asks: ['wrong', 'teach', 'war'], admire: { order: 0.2, endure: 0.08 } }) },
+  // laughed at, in front of a whole market
+  mocked: { often: 0.45, when: c => !c.b.old, does: () => ({ thing: 'the laughing', did: ['kept quiet', 'shouted', 'struck', 'ran', 'stood'], hurt: 0.5, loss: 0.2, ends: -0.4, asks: ['strangers', 'belong'], admire: { show: -0.15, force: 0.08, mercy: -0.08 } }) },
   // among themselves
-  quarrel: { often: 0.9, when: c => c.n > 3, does: c => ({ thing: c.one(['the last of the food', 'where to camp', 'who sleeps by the fire', c.F.finds[0] ?? 'an old debt', 'something that was said', 'the work']), did: ['shouted', 'struck', 'kept quiet', 'shared', 'stood', 'counted'], hurt: 0.2, loss: 0.2, ends: c.r() < 0.5 ? 0.3 : -0.4, asks: ['lead', 'work', 'have'], admire: { order: c.r() < 0.5 ? 0.1 : -0.06 } }) },
+  quarrel: { often: 0.9, when: c => c.n > 3, does: c => ({ thing: c.one(['the last of the food', 'where to camp', 'who sleeps by the fire', c.F.finds[0] ?? 'an old debt', 'something that was said', 'the work']), did: ['shouted', 'struck', 'kept quiet', 'shared', 'stood', 'counted'], hurt: 0.2, loss: 0.2, ends: c.r() < 0.5 ? 0.3 : -0.4, parts: true, asks: ['quarrel', 'lead', 'work', 'have'], admire: { order: c.r() < 0.5 ? 0.1 : -0.06 } }) },
   wrong: { often: 0.8, when: c => c.n > 4, does: c => ({ thing: c.one(['a theft', 'a lie', 'a blow in the back', 'a fire let go out', 'somebody asleep on watch', 'food kept back']), did: ['shouted', 'watched', 'struck', 'held', 'wept'], loss: 0.4, hurt: 0.2, ends: -0.4, by: true, asks: ['wrong'], admire: { mercy: -0.04, order: 0.06 } }) },
   // the cold one, or age; nothing anybody could do
   died: { often: 0.6, when: c => c.n > 4, does: c => ({ thing: 'the dead', did: ['held', 'wept', 'dug', 'sang', 'kept quiet', 'carried it'], loss: 0.6, ends: -0.2, dies: true, asks: ['dead'] }) },
@@ -198,6 +220,32 @@ export const ASKS = {
     night: [a => 0.5 * a.cunning + 0.3 * a.wonder, () => 'all work is done at night, and by day nobody is seen'],
     song: [a => 0.4 * a.wonder + 0.3 * a.mercy + 0.2 * a.show, () => 'nobody works unless somebody sings, and whoever sings does not work'],
   },
+  // how they eat
+  table: {
+    bowl: [a => 0.5 * a.mercy + 0.2 * a.order, () => 'they all eat out of one bowl'],
+    alone: [a => 0.5 * a.cunning + 0.3 * a.endure - 0.3 * a.mercy, () => 'nobody lets another see them eat: they sit in a ring with their backs to the fire'],
+    last: [a => 0.6 * a.mercy + 0.2 * a.endure - 0.3 * a.force, () => 'the youngest eat first, and the one who decides gets what is left'],
+    first: [a => 0.5 * a.force + 0.3 * a.show, () => 'whoever is strongest eats first, and nobody sits down before that'],
+    thing: [(a, c) => 0.6 * a.wonder + 0.25 * c.mark, k => `the first bite is for ${k.of}, and is thrown into the fire`],
+    dark: [a => 0.5 * a.wonder + 0.3 * a.cunning, () => 'they never eat while it is light'],
+    given: [a => 0.6 * a.endure - 0.3 * a.show + 0.2 * a.wonder, () => 'they eat nothing they have killed themselves, only what is found or given'],
+    taster: [(a, c) => (c.F.kept.length ? 0.4 + 0.5 * a.cunning + 0.2 * a.force : -9), () => 'one of those they keep has to taste everything first'],
+    dead: [(a, c) => 0.5 * c.grief + 0.2 * a.wonder, () => 'they lay a place for whoever died last, and that one is served first'],
+    feast: [a => 0.6 * a.show + 0.3 * a.mercy - 0.2 * a.endure, () => 'they go hungry for three days and eat everything on the fourth'],
+    earns: [a => 0.4 * a.craft + 0.4 * a.order, () => 'before anybody eats they say what they have done that day, and whoever has nothing to say waits'],
+  },
+  // two of them want the same thing
+  quarrel: {
+    fists: [a => 0.7 * a.force - 0.1 * a.mercy, () => 'two who quarrel fight it out before all the others, without weapons, and then eat together'],
+    lots: [a => 0.4 * a.wonder + 0.3 * a.order, () => 'two who quarrel draw a straw, and it is never spoken of again'],
+    did: [(a, c) => 0.4 * a.endure + 0.2 * c.mark, k => `two who quarrel do it as it was with ${k.of}: they ${verb(k)}, and whoever stops first has lost`],
+    silent: [a => 0.6 * a.endure + 0.1 * a.order, () => 'two who quarrel sit facing each other, and whoever speaks first has lost'],
+    swap: [a => 0.5 * a.mercy + 0.2 * a.craft, () => 'two who quarrel have to argue the other one’s side, until everybody laughs'],
+    stranger: [a => 0.3 * a.mercy + 0.4 * a.cunning + 0.1 * a.wonder, () => 'two who quarrel wait for the next stranger who comes by, and that one decides'],
+    both: [a => 0.5 * a.order - 0.2 * a.mercy, () => 'when two quarrel over something, it is broken, and neither has it'],
+    coals: [a => 0.4 * a.endure + 0.4 * a.wonder + 0.1 * a.force, () => 'two who quarrel hold a hand over the embers, and whoever holds out longer is right'],
+    leave: [a => 0.4 * a.cunning - 0.3 * a.order, () => 'when two quarrel, one of them has to go, and they settle between them who it is'],
+  },
   // there is a war, and it is not theirs, or they think it is
   war: {
     hides: [(a, c) => 0.5 * a.cunning + 0.2 * a.endure - 0.4 * a.force + 0.1 - 0.5 * c.loyal, () => 'when there is war, they put their fires out until it is over'],
@@ -219,6 +267,19 @@ export const ASKS = {
     count: [a => 0.6 * a.order, () => 'the first thing a child learns is to count'],
     tell: [a => 0.6 * a.wonder + 0.1, () => 'the first thing a child learns is how all of it began'],
   },
+}; // prettier-ignore
+// What is done at night follows from what was done on the day it is about (hinterland/js/gathering.js plays them).
+const RITES = { struck: 'spar', stood: 'spar', shouted: 'stamp', ran: 'leap', climbed: 'leap', waded: 'walk', followed: 'walk', dug: 'walk', 'lay still': 'still', hid: 'kneel', 'kept quiet': 'still', watched: 'still', held: 'kneel', wept: 'kneel', 'called back': 'ring', sang: 'ring', 'carried it': 'gift', 'fed it': 'gift', ate: 'gift', shared: 'gift', counted: 'walk' }; // prettier-ignore
+// What a village may want such people for, in words: what they do there, what they are called for it.
+export const SERVES = {
+  guard: ['stand guard at', 'the Night Guards'], bury: ['bury the dead of', 'the Gravediggers'], heal: ['sit with the sick of', 'the Sick Nurses'], build: ['mend roofs in', 'the Roofers in the Wood'],
+  judge: ['settle the quarrels of', 'the Judges in the Wood'], foretell: ['tell what is coming to', 'the Askers'], spy: ['listen at the doors of others for', 'the Ears'], play: ['put on plays for', 'the Players in the Wood'],
+}; // prettier-ignore
+// And what the one thing is that all of them wear, of what.
+export const BADGES = {
+  collar: of => (of === 'a rope' ? 'a piece of rope round the neck, cut through' : `half a collar${of && RICHES.includes(of) ? ` of ${of}` : ''}, cut open, with a link of the chain on it`),
+  colours: () => 'strips of the banners of both sides', pot: () => 'a pot with a fire in it on the back', bones: () => 'bones, laced together, over the breast', mask: () => 'a board before the face, with a slit to see through',
+  charm: of => `${of ?? 'something'}, or what is meant to be that, on a string`,
 }; // prettier-ignore
 export const QUESTIONS = Object.keys(ASKS);
 // Why somebody is out there, as they would say it.
@@ -306,12 +367,15 @@ export class Folkways {
   }
   // Those who split off keep what they believe, and nobody they held.
   splits(b) {
-    if (b.folk) b.folk = { ...structuredClone(b.folk), kept: [], finds: [] };
+    if (b.folk) {
+      const { prophet: _, known: __, tie: ___, ...F } = structuredClone(b.folk);
+      b.folk = { ...F, kept: [], finds: [] };
+    }
   }
   // what comes over somebody makes them think more or less of a thing. The more they have settled, the slower: nobody turns every other week.
   #moves(b, by, n = 1) {
     const F = b.folk,
-      old = 1 / (1 + 0.03 * (F.told ?? 0));
+      old = 1 / (1 + min(1.5, 0.03 * (F.told ?? 0))); // but never so slow that nothing could turn them any more
     F.told = (F.told ?? 0) + 1;
     // what nothing has to do with for a long time is thought of less
     for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * (1000 - 15 * old)) / 1000;
@@ -326,7 +390,7 @@ export class Folkways {
       why = {};
     for (const m of b.men) why[m.why] = (why[m.why] ?? 0) + 1;
     return {
-      b, F, n, r: () => this.r(), one: l => this.one(l), sway: () => (this.r() < 0.6 ? 1 : -1.3),
+      b, F, n, day, r: () => this.r(), one: l => this.one(l), sway: () => (this.r() < 0.6 ? 1 : -1.3),
       season: floor((((day % 96) + 96) % 96) / 24),
       vein: vein(trade.s.seed ?? 1, b.x, b.z),
       get tale() { return (this.told ??= [T(b)])[0]; },
@@ -359,6 +423,7 @@ export class Folkways {
     this.#wars(b, c, day);
     if (!b.holds && !b.due && this.r() < 0.06) this.#passes(b, c, day);
     if (!b.holds && this.r() < 0.1) this.#lives(b, c, day);
+    if (F.known && this.r() < 0.05) this.#known(b, day);
     if (b.men.length > 2 && this.r() < 0.012) this.#meets(b, c, day);
     const s = F.says.strangers?.is;
     if (s && !b.ways.ate && !b.ways.cruel) {
@@ -430,16 +495,165 @@ export class Folkways {
     if (e.spell) for (const m of b.men) L.spell(m.i, { thing: e.thing, way: e.spell, share: 0.7, usual: 0.1, hard: clamp(0.4 + 0.3 * c.lean, 0, 1), from: day - 12, day, until: day }); // prettier-ignore
     if (e.seeks && !b.old?.quiet) b.seeks = { of: e.thing, since: floor(day), until: floor(day) + 20 + floor(50 * this.r()), e: o?.id }; // prettier-ignore
     if (e.food) b.food += e.food;
+    if (e.scarce) b.scarce = floor(day) + e.scarce;
+    if (!this.bands.silent) this.#turns(b, e, o, day, c);
+    if (!b.men.length || !this.bands.of(b.id)) return o;
+    // what they hold to has not helped them
+    if ((e.ends ?? 0) < -0.3) for (const q of e.asks ?? []) if (F.says[q]) F.says[q].sure = clamp(F.says[q].sure + 0.45 * e.ends, 0, 1); // prettier-ignore
     if (e.find) F.finds = [e.thing, ...F.finds.filter(t => t !== e.thing)].slice(0, 4);
     if (e.rich) F.has[e.rich] = (F.has[e.rich] ?? 0) + 6;
     if (e.born && b.young && b.young.length < 5) b.young.push({ i: 9e4 + ((number(b.id) * 8 + 50 + floor(day)) % 9000), n: this.trade.name('bands'), age: 0, since: floor(day) }); // prettier-ignore
     this.#moves(b, turn, 0.4 * (e.ends ?? 0.3));
     if (e.admire) this.#moves(b, e.admire);
+    this.#rite(b, { ...e, did: lead }, o, day);
     if (abs(e.ends ?? 0) > 0.4 && this.r() < 0.2) this.#excepts(b, e, o, day);
     for (const q of e.asks ?? [])
       if (F.says[q] || this.r() < 0.7)
         this.asked(b, q, o, day, { thing: e.thing, did: lead, when }, c, other);
     return o;
+  }
+  // What some of the things that can happen do besides.
+  #turns(b, e, o, day, c) {
+    const F = b.folk,
+      { trade } = this,
+      near = far => trade.set.nodes.filter(n => n.kind !== 'city' && D(n, b) < far && trade.s.nodes[n.id].folk > 5).sort((x, y) => D(x, b) - D(y, b))[0]; // prettier-ignore
+    if (e.prophet) {
+      const m = {
+        ...trade.man(1, { n: trade.name('bands') }),
+        from: b.from,
+        why: 'faith',
+        since: floor(day),
+      };
+      trade.s.nodes[b.from].folk -= 1;
+      b.men.push(m);
+      F.prophet = { i: m.i, n: m.n, of: e.thing, since: floor(day), why: o?.id };
+      this.#note('a prophet came', floor(day), b.x, b.z, { by: b.id, name: m.n, what: e.thing, w: 1, why: because(o?.id) }); // prettier-ignore
+      F.badge ??= this.#badge(e.thing, o?.id);
+    } else if (e.exposed) {
+      const m = b.men.find(m => m.i === F.prophet.i),
+        k = F.prophet;
+      delete F.prophet;
+      if (e.exposed === 'less') {
+        for (const q in F.says) if (F.says[q].of === named(k.of)) F.says[q].sure *= 0.2;
+        if (m && !m.out && b.men.length > 3 && !b.due) this.due(b, { act: this.r() < 0.4 + 0.4 * F.admire.force ? 'kills' : 'away', whom: { i: m.i, n: m.n, from: m.from }, own: true, why: because(o?.id, k.why) }, day); // prettier-ignore
+        // and there are always some who go on believing it, and do so elsewhere
+        this.#leave(b, 0.35, o, day, 'believed');
+      }
+    } else if (e.toppled) {
+      const m = b.men[0];
+      if (F.says.lead) F.says.lead.sure = 0.05;
+      if (this.r() < 0.5) this.#leave(b, 0.4, o, day, 'toppled', m);
+      else {
+        b.men = [...b.men.slice(1), m];
+        this.#note('toppled', floor(day), b.x, b.z, { by: b.id, name: m.n, w: 1, why: because(o?.id) });
+      }
+    } else if (e.parts && c.n > 6 && e.ends < 0 && this.r() < 0.35) this.#leave(b, 0.45, o, day, 'quarrel');
+    else if (e.hired) {
+      const n = near(2300);
+      if (!n) return;
+      const a = F.admire,
+        as = Object.entries({ guard: a.force + 0.2 * a.order, bury: a.endure + 0.2 * a.wonder, heal: a.mercy, build: a.craft, judge: a.order + 0.1 * a.mercy, foretell: a.wonder - 0.1, spy: a.cunning + 0.1, play: a.show + 0.1 }).map(([k, v]) => [k, v + 0.35 * this.r()]).reduce((x, y) => (y[1] > x[1] ? y : x))[0]; // prettier-ignore
+      F.known = { as, at: n.id, since: floor(day), sure: 0.4 };
+      F.known.why = this.#note('hired', floor(day), b.x, b.z, { by: n.id, to: b.id, what: as, w: 2, why: because(o?.id) })?.id; // prettier-ignore
+    } else if (e.wedding) {
+      const n = near(2300),
+        m = b.men.at(-1);
+      if (!n || !m || m.out) return;
+      F.tie = { at: n.id, n: m.n, since: floor(day) };
+      b.ways.guests = clamp(b.ways.guests + 0.2);
+      this.bands.unshun(b, n.id);
+      this.#note('married out', floor(day), b.x, b.z, { by: b.id, to: n.id, name: m.n, w: 2, why: because(o?.id) }); // prettier-ignore
+      this.asked(b, 'belong', o, day, { thing: 'a wedding', did: 'sang' }, c);
+    } else if (e.claimed && e.ends < 0) {
+      const n = near(4000);
+      F.finds = F.finds.filter(t => t !== e.thing);
+      if (n) this.#note('took it back', floor(day), b.x, b.z, { by: n.id, to: b.id, what: e.thing, w: 1, why: because(o?.id) }); // prettier-ignore
+    }
+  }
+  // Some of them go, and are no friends of the others: on whatever they were surest of, they think the opposite from then on.
+  #leave(b, share, o, day, how, first = null) {
+    const l = b.men.filter(m => !m.out && m !== first).slice(1),
+      n = floor(share * b.men.length),
+      went = this.bands.parts(b, [...(first && !first.out ? [first] : []), ...l.slice(-n)]);
+    if (!went) return null;
+    const { o: to, e } = went,
+      F = to.folk,
+      q = Object.keys(F.says).sort((x, y) => F.says[y].sure - F.says[x].sure)[0],
+      a = F.admire;
+    for (const k of ADMIRE) if (abs(a[k]) > 0.15 && this.r() < 0.5) a[k] = round(-700 * a[k]) / 1000;
+    this.#note('fell out', floor(day), b.x, b.z, { by: to.id, to: b.id, how, what: q ?? null, n: to.men.length, w: 2, why: because(o?.id, e?.id) }); // prettier-ignore
+    F.against = b.id;
+    if (q) {
+      const c = this.#scene(to, day),
+        is = F.says[q].is,
+        k = F.says[q];
+      const l = Object.keys(ASKS[q]).filter(k => k !== is).map(is => [is, this.#score(q, is, a, c) + 0.3 * this.r()]).reduce((x, y) => (y[1] > x[1] ? y : x)); // prettier-ignore
+      F.says[q] = { ...k, is: l[0], sure: 0.6, since: floor(day), n: 1 };
+      F.says[q].why = [this.#note('made a custom', floor(day), to.x, to.z, { by: to.id, what: q, how: l[0], of: k.of, did: k.did, was: is, w: 1, why: because(o?.id) })?.id].filter(Boolean); // prettier-ignore
+    }
+    if (how === 'believed' && to.ways.own !== undefined) to.sure = 0.8;
+    return to;
+  }
+  // Those of b are with o now, and what they were surest of goes with them. If more came than were there, it is the others who learn.
+  brings(b, o, e, day) {
+    const F = b.folk,
+      G = this.begins(o);
+    if (!F) return;
+    G.finds = [...new Set([...G.finds, ...F.finds])].slice(0, 4);
+    while (F.kept.length && G.kept.length < FEW) G.kept.push(F.kept.pop());
+    if (b.young?.length) [o.young, b.young] = [[...(o.young ?? []), ...b.young].slice(0, 5), b.young.slice(max(0, 5 - (o.young?.length ?? 0)))]; // prettier-ignore
+    G.lost = (G.lost ?? 0) + (F.lost ?? 0);
+    G.badge ??= F.badge;
+    const q = Object.keys(F.says).filter(q => F.says[q].sure > (G.says[q]?.sure ?? 0)).sort((x, y) => F.says[y].sure - F.says[x].sure)[0]; // prettier-ignore
+    if (!q || F.says[q].is === G.says[q]?.is) return;
+    G.says[q] = { ...F.says[q], sure: 0.45, since: floor(day), n: 1 };
+    const l = this.#note('learned from them', floor(day), o.x, o.z, { by: o.id, to: b.id, what: q, how: F.says[q].is, of: F.says[q].of, did: F.says[q].did, w: 1, why: because(e?.id, F.says[q].why?.[0]) }); // prettier-ignore
+    if (l) G.says[q].why = [l.id];
+  }
+  // What was so great or so terrible that they come together for it from then on, and do again what they did then. A people that gathers for a beast of the wood has that already.
+  #rite(b, e, o, day) {
+    const { ways } = b,
+      much = max(0.8 * (e.wonder ?? 0), 0.9 * (e.danger ?? 0) * (e.relief ?? 0), 0.6 * (e.loss ?? 0));
+    if (ways.night || !noun(e.thing) || this.r() > 0.75 * max(0, much - 0.2)) return;
+    ways.night = this.one(['full', 'new', 'every', 'full']);
+    ways.rite = RITES[e.did] ?? 'ring';
+    ways.own = named(e.thing);
+    ways.because.night = ways.because.rite = o?.id;
+    b.sure = max(b.sure, 0.5);
+    this.#note('gather', floor(day), b.x, b.z, { by: b.id, what: ways.night, of: ways.own, how: ways.rite, w: 1, why: because(o?.id) }); // prettier-ignore
+    b.folk.badge ??= this.#badge(e.thing, o?.id);
+    this.bands.onChange(b, 'ways');
+  }
+  // One thing that all of them wear, so that one knows them by it: it says what they come from. What kind of thing it is follows from what kind of thing that was.
+  #badge(thing, why) {
+    const t = named(thing),
+      what = /fire|ember|lightning|smoke/.test(t) ? 'pot' : /battle|soldiers|war|helmet|sword/.test(t) ? 'colours' : /dead|grave|sickness|fever|wound/.test(t) ? 'bones' : THINGS.sign.includes(t) ? 'mask' : 'charm'; // prettier-ignore
+    return { what, of: t, ...(why && { why }) };
+  }
+  // The village they work for has need of them again.
+  #known(b, day) {
+    const F = b.folk,
+      k = F.known,
+      { trade } = this,
+      N = trade.s.nodes[k.at];
+    if (!N || b.ways.ate || b.ways.cruel || b.shuns[k.at] > day) {
+      delete F.known;
+      return;
+    }
+    const good = this.r() < 0.8;
+    k.sure = clamp(k.sure + (good ? 0.07 : -0.2), 0, 1);
+    if (good) {
+      const n = min(5, max(0, N.stock.food - 10));
+      N.stock.food -= n;
+      b.food += n;
+      this.#moves(b, { guard: { force: 0.05, order: 0.03 }, bury: { endure: 0.05, wonder: 0.03 }, heal: { mercy: 0.06 }, build: { craft: 0.06 }, judge: { order: 0.06 }, foretell: { wonder: 0.05, show: 0.03 }, spy: { cunning: 0.06 }, play: { show: 0.06 } }[k.as]); // prettier-ignore
+      k.n = (k.n ?? 0) + 1;
+      if (k.n === 4 || (k.n > 4 && k.n % 12 === 0)) this.#note('known for it', floor(day), b.x, b.z, { by: b.id, to: k.at, what: k.as, w: 2, why: because(k.why) }); // prettier-ignore
+    } else if (k.sure < 0.15) {
+      this.#note('no longer wanted', floor(day), b.x, b.z, { by: k.at, to: b.id, what: k.as, w: 1, why: because(k.why) }); // prettier-ignore
+      this.#moves(b, { mercy: -0.1, force: 0.06 });
+      delete F.known;
+    }
   }
   // One more has come. They bring what drove them out, and who may stay is asked again; it may be that they may not.
   comes(b, m, e, day) {
@@ -469,8 +683,9 @@ export class Folkways {
     const F = b.folk,
       { says: S } = F,
       go = ['lead.thing', 'have.drowned', 'strangers.must', 'strangers.asks', 'dead.does', 'belong.trial', 'belong.name', 'lead.did', 'wrong.must'].map(k => k.split('.')).filter(([q, is]) => S[q]?.is === is && S[q].sure > 0.4).map(([q]) => S[q].of), // prettier-ignore
-      seen = [F.kept.length > 1 && F.worn && F.worn !== 'nothing' && !/^a /.test(F.worn) && `the ${cap(F.worn)} Keepers`, F.wear === 'masked' && 'the Masks', F.wear === 'bloody' && 'the Red Sleeves', F.wear === 'alike' && 'the Same Ones', F.wear === 'bare' && 'the Bare Backs', S.dead?.is === 'carries' && 'the Bone Carriers', S.dead?.is === 'trees' && 'those with the dead in the trees', S.strangers?.is === 'silent' && 'the Stone Traders', S.strangers?.is === 'kills' && 'those nobody comes back from', S.strangers?.is === 'toll' && 'the Toll Takers', S.work?.is === 'night' && 'the Night Workers', S.lead?.is === 'dead' && 'the Dead King’s People'].filter(Boolean); // prettier-ignore
+      seen = [F.kept.length > 1 && F.worn && F.worn !== 'nothing' && !/^a /.test(F.worn) && `the ${cap(F.worn)} Keepers`, F.wear === 'masked' && 'the Masks', F.wear === 'bloody' && 'the Red Sleeves', F.wear === 'alike' && 'the Same Ones', F.wear === 'bare' && 'the Bare Backs', S.dead?.is === 'carries' && 'the Bone Carriers', S.dead?.is === 'trees' && 'those with the dead in the trees', S.strangers?.is === 'silent' && 'the Stone Traders', S.strangers?.is === 'kills' && 'those nobody comes back from', S.strangers?.is === 'toll' && 'the Toll Takers', S.work?.is === 'night' && 'the Night Workers', S.lead?.is === 'dead' && 'the Dead King’s People', F.rose && ['the Broken Collars', 'the Unkept'][F.rose.day % 2], (F.known?.n ?? 0) > 3 && SERVES[F.known.as][1], S.table?.is === 'alone' && 'the Turned Backs', S.quarrel?.is === 'coals' && 'the Burnt Hands', S.quarrel?.is === 'fists' && F.admire.force > 0.3 && 'the Bare Knuckles', S.table?.is === 'dark' && 'the Dark Eaters'].filter(Boolean); // prettier-ignore
     if (F.forbids && F.forbids.sure > 0.4) go.push(F.forbids.of);
+    if (b.ways.own) go.push(b.ways.own);
     const noun = go.length && go[floor(go.length * this.r())],
       l = [...seen];
     if (noun && noun.length < 26) {
@@ -485,13 +700,13 @@ export class Folkways {
     F.name = l[floor(this.r() * l.length)];
     F.by = Object.values(S)
       .map(k => k.is)
-      .concat(F.wear)
+      .concat(F.wear, F.rose ? ['rose', 'rose', 'rose'] : [])
       .join();
     return F.name;
   }
   // Is it still so? A name outlives most of what it was given for.
   suits(b) {
-    const now = Object.values(b.folk.says).map(k => k.is).concat(b.folk.wear), // prettier-ignore
+    const now = Object.values(b.folk.says).map(k => k.is).concat(b.folk.wear, b.folk.rose ? 'rose' : []), // prettier-ignore
       was = (b.folk.by ?? '').split(',');
     return was.filter(k => now.includes(k)).length > 0.4 * was.length;
   }
@@ -723,11 +938,12 @@ export class Folkways {
     // as many of them as of the others, and badly used: one night it is the other way round
     if (
       F.kept.length >= 3 &&
-      F.kept.length > 0.5 * b.men.length &&
-      a.mercy < 0 &&
+      F.kept.length > 0.4 * b.men.length &&
+      a.mercy < 0.1 &&
       !b.men.some(m => m.out) &&
-      this.r() < 0.006
+      this.r() < 0.004 + 0.012 * max(0, -a.mercy) + 0.004 * (F.kept.length - 3)
     ) {
+      const wore = F.worn;
       const had = b.men.length,
         were = b.men.splice(0, max(1, had - 2)),
         rose = F.kept;
@@ -752,6 +968,10 @@ export class Folkways {
       trade.lives.happened({ day, id: o?.id, who: b.men.map(m => m.i), thing: 'the collar', did: 'struck', danger: 0.8, relief: 0.9, wrong: 0.4, place: 'the camp', when: 'dark' }); // prettier-ignore
       // what was settled was settled by others
       for (const q in F.says) F.says[q].sure *= 0.3;
+      F.rose = { day: floor(day), worn: wore ?? 'a rope', n: rose.length, why: o?.id };
+      F.badge = { what: 'collar', of: F.rose.worn, why: o?.id }; // they have cut it open, and never take it off
+      delete F.prophet;
+      this.#guise(b, c);
     }
   }
   // Somebody comes past: one of a party on the road near by, who has gone into the trees, or somebody of the nearest place after wood.
@@ -989,6 +1209,11 @@ export class Folkways {
       const q = QUESTIONS.filter(q => G.says[q] && G.says[q].is !== F.says[q]?.is && G.says[q].sure > (F.says[q]?.sure ?? 0)).sort((x, y) => G.says[y].sure - G.says[x].sure)[0]; // prettier-ignore
       if (!q) return;
       const e = note('learned from them', 1, { what: q, how: G.says[q].is, of: G.says[q].of, did: G.says[q].did, why: because(G.says[q].why?.[0]) }); // prettier-ignore
+      // and now and then how they look, for whoever has nothing of the kind
+      if (G.badge && !F.badge && this.r() < 0.5) {
+        F.badge = { ...G.badge, ...(e && { why: e.id }) };
+        note('took to wearing', 1, { what: G.badge.what, of: G.badge.of, why: because(e?.id) });
+      }
       F.says[q] = { ...G.says[q], sure: 0.3, since: floor(day), n: 1, why: [e?.id, ...(G.says[q].why ?? [])].filter(i => i !== undefined).slice(0, 2) }; // prettier-ignore
     } else if (
       like < -0.05 &&
@@ -1013,9 +1238,10 @@ export class Folkways {
   }
   // What can be seen of it from outside, for camps.js.
   seen(b) {
-    const { says: S, kept, finds, lost = 0, wear, worn } = b.folk,
+    const { says: S, kept, finds, lost = 0, wear, worn, badge, rose, admire } = b.folk,
+      fights = b.ways.rite === 'spar' || ['fists'].includes(S.quarrel?.is) || (['pays', 'weaker', 'serves'].includes(S.war?.is) && admire.force > 0.2), // prettier-ignore
       is = q => (S[q]?.sure > 0.3 ? S[q].is : null);
-    return { dead: lost ? is('dead') : null, strangers: is('strangers'), lead: is('lead'), have: is('have'), of: S.lead?.of ?? S.dead?.of ?? null, kept: kept.length, finds, gone: lost, wear, worn }; // prettier-ignore
+    return { dead: lost ? is('dead') : null, strangers: is('strangers'), lead: is('lead'), have: is('have'), of: S.lead?.of ?? S.dead?.of ?? null, kept: kept.length, finds, gone: lost, wear, worn, ...(badge && { badge: badge.what }), ...(rose && { rose: rose.worn }), ...(fights && { fights }) }; // prettier-ignore
   }
   // One of those who are kept is let go, or taken away. by: who did it.
   frees(b, m, by, why) {

@@ -28,7 +28,8 @@ import { Folkways, LEAVES } from './folkways.js';
 import { Prowls } from './prowls.js';
 
 const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 'Linnet', 'Bram'],
-  MOST = 5, // bands on the whole map
+  MOST = 6, // bands on the whole map, as long as nobody falls out with their own
+  OVER = 8, // and when they do
   FULL = 15, // people in one
   FAR = 2700, // how far somebody walks to find them
   BEFORE = 150, // days the first ones have been out there when the world begins
@@ -42,8 +43,24 @@ const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 
   RINGS = 3, // rings of stakes that are remembered
   D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const BEASTS = ['wolf', 'stag', 'bear', 'raven'];
-// Those that go on four legs and hunt: whoever keeps to one long enough goes about like it.
-const PAWS = { wolf: 1, bear: 0.45 };
+// What those who are out there already may have left over; and, after it, the beasts that go on four legs and hunt: whoever keeps to one long enough goes about like it.
+const BEGAN = [
+    'many died',
+    'taken',
+    'burnt',
+    'broken',
+    'false cure',
+    'not heard',
+    'promised',
+    'died waiting',
+    'price set',
+    'torn down',
+    'foretold',
+    'honoured',
+    'dismissed',
+    'gathered outside',
+  ], // of LEAVES in folkways.js
+  PAWS = { wolf: 1, bear: 0.45 };
 // How hard it is to do without a voice: a band that keeps to one of these takes up its call.
 const VOICE = { wolf: 1, stag: 0.6, raven: 0.5, bear: 0.4 };
 
@@ -145,9 +162,11 @@ export class Bands {
   #begin() {
     const s = (this.trade.s.bands = { list: [], next: 1 }),
       from = this.day - BEFORE;
+    // each over something else: whoever left because of hunger is only one of many
     for (let k = 0; k < 3; k++) {
-      const n = this.#one(this.trade.set.nodes.filter(n => n.kind === 'town' && this.#free(n)));
-      if (n) this.#found(n, 'hungry', 5 + Math.floor(3 * this.r()), from + 20 * k);
+      const n = this.#one(this.trade.set.nodes.filter(n => n.kind === 'town' && this.#free(n))),
+        l = this.r() < 0.4 ? null : LEAVES[this.#one(BEGAN)];
+      if (n) this.#found(n, l?.why ?? 'hungry', 5 + Math.floor(3 * this.r()), from + 20 * k, l);
     }
     // and in some lands there are people whom nobody remembers: their first ones left for a reason too, only so long ago
     if (this.r() < 0.45) this.#ancient();
@@ -300,14 +319,20 @@ export class Bands {
               : few
                 ? 'empty'
                 : 'followed',
-      near = this.list.filter(b => D(b, n) < FAR && b.men.length < FULL).sort((a, b) => D(a, n) - D(b, n))[0];
-    if (near && (this.list.length >= MOST || this.r() < 0.7)) {
+      // whoever has something to get over looks for those who have been through the same, and would sooner be alone than among people who have not
+      like = b => +(over?.why === why && b.men.some(m => m.why === why)),
+      near = this.list
+        .filter(b => D(b, n) < FAR && b.men.length < FULL)
+        .sort((a, b) => like(b) - like(a) || D(a, n) - D(b, n))[0],
+      alone = over?.why === why && near && !like(near) && this.r() < 0.6;
+    if (alone && this.list.length >= MOST) return;
+    if (near && !alone && (this.list.length >= MOST || this.r() < 0.7)) {
       const m = this.#leaves(n.id, why, this.day);
       if (!m) return;
       const e = this.#note(near, 'gone wild', { by: n.id, to: near.id, name: m.n, n: 1, what: why, why: because(over?.why === why ? over.e.id : this.#why(n.id, why)?.[0]) }); // prettier-ignore
       return this.folkways.comes(near, m, e, this.day);
     }
-    if (why !== 'followed' && n.kind === 'town' && N.folk > 12 && this.list.length < MOST)
+    if (why !== 'followed' && N.folk > (n.kind === 'town' ? 12 : 8) && this.list.length < MOST)
       this.#found(n, why, 3 + Math.floor(3 * this.r()), this.day, over?.why === why ? over : null);
   }
   // The weightiest thing of late that somebody of a place may leave over: { e, ...LEAVES }, or null.
@@ -325,7 +350,7 @@ export class Bands {
   #live(b, day, before = false) {
     const season = Math.floor((((day % YEAR) + YEAR) % YEAR) / (YEAR / 4)),
       n = b.men.length,
-      luck = 0.45 + 1.1 * this.r(),
+      luck = (0.45 + 1.1 * this.r()) * (b.scarce > day ? 0.5 : 1), // the game has gone (folkways.js `scarce`)
       had = b.food;
     b.food = clamp(b.food + n * ((CAUGHT[season] + 0.05 * (b.ways.fours ?? 0) + (b.wet ? FISH[season] : 0)) * luck - 0.96), 0, n * 7); // prettier-ignore
     for (const m of b.men) m.hp = Math.min(0.95, m.hp + 0.2);
@@ -335,7 +360,7 @@ export class Bands {
     const need = had < n ? 1 : had < n * 3 ? 0.5 : 0.15,
       v = this.r();
     if (v < 0.05 * need) this.turn(b, { kind: 'beasts shared', what: this.#beast(b), n: need }, day);
-    else if (v > 1 - (season === 3 ? 0.035 : 0.014)) this.turn(b, { kind: this.r() < 0.16 ? 'beasts took' : 'beasts spared', what: 'wolf', n: 0.6 + need }, day); // prettier-ignore
+    else if (v > 1 - (season === 3 ? 0.035 : 0.014)) this.turn(b, { kind: this.r() < 0.16 ? 'beasts took' : 'beasts spared', what: this.#comes(), n: 0.6 + need }, day); // prettier-ignore
     // Whether the day after a gathering was a good one is chance, and they know better.
     if (gathers(b.ways, this.sky(day) - 1)) this.#sure(b, luck > 1.1 ? 0.045 : luck < 0.9 ? -0.045 : 0);
     if ((b.ways.fours ?? 0) > 0.3 && n > 4 && season < 3 && this.r() < 0.006) this.bear(b, null, day);
@@ -356,6 +381,8 @@ export class Bands {
     else if (!b.ways.ate) this.#plenty(b, day, season);
     if (b.food <= 0) this.#hungry(b, season);
     else delete b.lean;
+    if (this.list.includes(b) && b.men.length < 4 && day - b.since > 40 && this.r() < 0.025)
+      this.#gives(b, day);
     if (this.list.includes(b)) this.prowls.day(b, day);
     if (!this.list.includes(b) || this.held(b)) return;
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
@@ -451,6 +478,11 @@ export class Bands {
       since: day,
     }));
   }
+  // What stands at the fire at night: mostly wolves, but not only.
+  #comes() {
+    const v = this.r();
+    return v < 0.6 ? 'wolf' : v < 0.78 ? 'bear' : v < 0.9 ? 'stag' : 'raven';
+  }
   // Whom they think it was that helped them. Once they have an animal, it was that one.
   #beast(b) {
     if (BEASTS.includes(b.ways.sign) && this.r() < 0.7) return b.ways.sign;
@@ -477,6 +509,7 @@ export class Bands {
     const { ways } = b;
     let w = 0;
     if (e.kind === 'beasts took') {
+      if (e.what !== 'bear') e = { ...e, what: 'wolf' }; // no stag has ever eaten anybody
       if (b.men.length < 3) return;
       const m = b.men.splice(Math.floor(this.r() * b.men.length), 1)[0],
         o = this.#note(b, e.kind, { what: e.what, name: m.n, w: 1 }, day);
@@ -553,6 +586,8 @@ export class Bands {
     const { ways } = b,
       to = (k, v) => (ways[k] = clamp(ways[k] + clamp(v - ways[k], -0.02, 0.012)));
     this.#sure(b, -0.004);
+    // what they do at night because of something that happened to them lasts as long as they hold to that (folkways.js)
+    if (ways.own) b.sure = Math.max(b.sure, 0.4);
     if ((ways.sign || ways.night) && b.sure < 0.05) this.#drop(b, null, day);
     const beast = BEASTS.includes(ways.sign);
     to('skins', beast ? 0.25 + 0.75 * b.sure : 0);
@@ -562,12 +597,11 @@ export class Bands {
     to('drums', ways.rite === 'ring' || ways.rite === 'stamp' ? clamp(b.men.length / 9) : 0);
     // What they are called follows a little behind.
     if (Math.floor(day) % 12 !== b.men[0].i % 12) return;
-    const plain = b.name.startsWith('the runaways'),
-      thing = b.folk && this.folkways.name(b, plain),
-      had = this.#suits(b);
-    if (had && !plain) return;
+    const plain = b.name.startsWith('the runaways');
+    if (this.#suits(b) && !plain) return;
+    const thing = b.folk && this.folkways.name(b, plain); // asked only when a name is wanted: it is kept as the one they have
     const name =
-      (!BEASTS.includes(ways.sign) && !ways.ate && thing) ||
+      (!ways.ate && (!BEASTS.includes(ways.sign) || this.r() < 0.4) && thing) ||
       called(ways, b.men.length, this.#place(b.from).name, () => this.r(), !!b.wet && day - b.since > 24);
     if (name === b.name || this.list.some(o => o.name === name)) return;
     b.past.push(b.name);
@@ -872,12 +906,31 @@ export class Bands {
     this.onChange(b, 'place');
     return true;
   }
+  // Too few to go on by themselves: they go to whoever else is out there and will have them, with what they know; or home.
+  #gives(b, day) {
+    if (b.old || b.holds || b.away) return;
+    const o = this.list.filter(o => o !== b && !o.holds && D(o, b) < FAR && o.men.length + b.men.length < FULL && !['nobody', 'even', 'beats'].includes(o.folk?.says.belong?.is)).sort((p, q) => D(p, b) - D(q, b))[0], // prettier-ignore
+      e = o && this.#note(b, 'came together', { by: b.id, to: o.id, n: b.men.length, w: 1 }, day);
+    if (o) {
+      o.men.push(...b.men);
+      this.folkways.brings(b, o, e, day);
+      b.men = [];
+    } else for (const m of [...b.men]) this.#home(b, m, 'scattered', true);
+    this.#end(b, o?.id ?? null, e);
+  }
+  // For folkways.js: some of them have had enough of the others and go. men: who; the band they make, or null if there is nowhere to go.
+  parts(b, men) {
+    if (this.list.length >= OVER || men.length < 2 || b.holds || this.held(b)) return null;
+    const rest = b.men.filter(m => !men.includes(m));
+    b.men = [...rest, ...men];
+    return this.#split(b, men.length);
+  }
   // Too many round one fire. Some go, and take what they believe with them; from then on it is theirs to change.
-  #split(b) {
+  #split(b, many = 6) {
     const at = this.#free(b, null);
-    if (!at) return;
+    if (!at) return null;
     const { s } = this,
-      men = b.men.splice(-6),
+      men = b.men.splice(-many),
       o = {
         ...structuredClone(b),
         id: 'w' + s.next++,
@@ -897,7 +950,7 @@ export class Bands {
         today: null,
       };
     b.food *= 2 / 3;
-    if (this.r() < 0.5) {
+    if (!o.ways.own && this.r() < 0.5) {
       o.ways.night = this.#one(['full', 'new', 'every']);
       o.ways.rite = this.#one(['ring', 'stamp', 'still']);
     }
@@ -909,6 +962,7 @@ export class Bands {
     s.list.push(o);
     const e = this.#note(b, 'split', { to: o.id, n: men.length, w: 1 });
     o.ways.because = { ...o.ways.because, night: e?.id };
+    return { o, e };
   }
 
   // ---------------------------------------------------------------- whoever is playing

@@ -4,7 +4,7 @@ import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
-import { says, except, rule, WENT } from 'base/folkways.js';
+import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { CREATURES, THINGS } from 'base/happens.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
@@ -515,6 +515,16 @@ export function told(e, name, when) {
           died: `${e.name ?? 'somebody'} died, who lived with ${by}.`,
           born: `a child was born among ${by}.`,
           heard: `${by} heard what is told of ${e.what}.`,
+          scarce: `for weeks ${by} caught nothing. They speak of ${e.what}.`,
+          prophet: `somebody came to ${by} who knew about ${e.what}.`,
+          exposed: `it did not come as ${by} had been told, about ${e.what}.`,
+          toppled: `${by} had had enough of whoever led them.`,
+          hired: `${by} were sent for, to do what nobody else would.`,
+          wedding: `there was a wedding among ${by}.`,
+          foundling: `somebody laid a child by the fire of ${by}, and went away.`,
+          claimed: `somebody came to ${by} and said that ${e.what} was theirs.`,
+          sworn: `${by} gave each other their word, about ${e.what}.`,
+          mocked: `${by} were laughed at in front of a whole market.`,
           left: `${by} could not get over it: ${e.what}.`,
         }[e.how] ?? `${by} had to do with ${e.what}.`,
       );
@@ -625,7 +635,32 @@ export function told(e, name, when) {
       return up(`${BEAST[e.what]} came to the fire of ${by} at night, and touched nobody.`);
     case 'beasts took':
       return up(`${BEAST[e.what]} killed ${e.name}, who lived with ${by}.`);
+    case 'a prophet came':
+      return up(
+        `${e.name} came out of the trees to ${by} and told them what ${e.what} means. They believe it.`,
+      );
+    case 'toppled':
+      return up(`${by} would not be told any more by ${e.name}, who had led them.`);
+    case 'fell out':
+      return up(`${e.n} of ${to} have left the others ${{ believed: 'because they still believe what the others have given up', toppled: 'with the one who had led them', quarrel: 'after a quarrel' }[e.how] ?? 'in anger'}. They do everything the other way round now.`); // prettier-ignore
+    case 'came together':
+      return up(`${e.n} who were left of ${by} went to live with ${to}.`);
+    case 'hired':
+return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bury: 'bury those whom nobody else would touch', heal: 'sit with the sick, whom nobody else would go near', build: 'mend the roofs before the winter', judge: 'settle a quarrel that nobody there could settle', foretell: 'say what is coming', spy: 'find out what the neighbours are saying', play: 'put on a play on the green' }[e.what]}.`); // prettier-ignore
+    case 'known for it':
+      return up(`${by} ${SERVES[e.what][0]} ${to}, and are known for it.`);
+    case 'no longer wanted':
+      return up(`${by} has no more use for ${to}.`);
+    case 'married out':
+      return up(`${e.name} of ${by} married somebody from ${to}.`);
+    case 'took it back':
+      return up(`people from ${by} came for ${e.what}, which ${to} had found, and took it home.`);
+    case 'took to wearing':
+      return up(
+        `${by} have begun to wear what ${to} wear: ${BADGES[e.what]?.(e.of) ?? 'something of theirs'}.`,
+      );
     case 'gather':
+      if (e.of) return up(`${by} began to gather ${{ full: 'under the full moon', new: 'when there is no moon', every: 'every night' }[e.what]}, for ${e.of}.`); // prettier-ignore
       return up(`${by} began to gather ${{ full: 'under the full moon', new: 'when there is no moon', every: 'every night' }[e.what]}.`); // prettier-ignore
     case 'gave up':
       return up(`${by} stopped believing in ${BEAST[e.what] ?? 'what they did at night'}.`);

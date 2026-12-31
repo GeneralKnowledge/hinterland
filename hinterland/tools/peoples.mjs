@@ -20,7 +20,7 @@ const card = (t, b, seed) => {
       name = id => t.node[id]?.name ?? t.s.names?.[id] ?? id;
     return {
       seed, id: b.id, name: b.name, from: name(b.from), since: b.since, until: Math.floor(t.day), many: b.men.length, why: b.men.map(m => m.why), kept: F.kept.map(m => m.does), worn: F.kept.length ? F.worn : null,
-      wear: F.wear, has: Object.keys(F.has), finds: F.finds, admire: F.admire, live: F.live, sign: b.ways.sign, wet: !!b.wet, ate: b.ways.ate ?? 0, gives: b.ways.gives ?? 0, cruel: b.ways.cruel ?? 0, old: b.old ?? null,
+      wear: F.wear, has: Object.keys(F.has), finds: F.finds, admire: F.admire, live: F.live, sign: b.ways.sign, wet: !!b.wet, ate: b.ways.ate ?? 0, gives: b.ways.gives ?? 0, cruel: b.ways.cruel ?? 0, old: b.old ?? null, night: b.ways.night, rite: b.ways.rite, own: b.ways.own ?? null, badge: F.badge?.what ?? null, rose: F.rose?.worn ?? null, known: (F.known?.n ?? 0) > 3 ? F.known.as : null, tie: name(F.tie?.at) ?? null, against: F.against ? name(F.against) : null, prophet: F.prophet?.of ?? null,
       says: Object.fromEntries(QUESTIONS.filter(q => F.says[q]).map(q => [q, { is: F.says[q].is, of: F.says[q].of, sure: F.says[q].sure, words: [says(q, F.says[q], b), except(q, F.says[q], b)].filter(Boolean).join(', '), but: !!F.says[q].but }])), forbids: F.forbids && rule(F.forbids),
     }; // prettier-ignore
   },
@@ -106,6 +106,13 @@ function traits(b) {
   if (b.wet) l.push('wet');
   if (b.cruel) l.push('cruel');
   if (b.old) l.push('old');
+  if (b.rite && b.own) l.push(`rite:${b.rite}`);
+  if (b.badge) l.push(`badge:${b.badge}`);
+  if (b.rose) l.push('rose');
+  if (b.known) l.push(`known:${b.known}`);
+  if (b.prophet) l.push('prophet');
+  if (b.against) l.push('against');
+  if (b.tie) l.push('tie');
   const top = Object.entries(b.live).sort((x, y) => y[1] - x[1])[0];
   if (top[1] > 0.4) l.push(`lives:${top[0]}`);
   return l;
@@ -155,6 +162,7 @@ function tell({ bands, kinds }, many, worlds) {
     console.log(`    they go about ${b.wear}${b.has.length ? `, have ${b.has}` : ''}; ${[...new Set(b.why)]}; ${b.sign ?? ''}; admire ${Object.entries(b.admire).filter(([, v]) => Math.abs(v) > 0.25).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ')}`); // prettier-ignore
     for (const q in b.says) console.log(`    ${b.says[q].words}`);
     if (b.forbids) console.log(`    ${b.forbids}`);
+    console.log(`    ${[b.rite && b.own && `night ${b.night}, ${b.rite}, for ${b.own}`, b.badge && `all wear ${b.badge}`, b.rose && `rose against those who kept them in ${b.rose}`, b.known && `known in a village for it: ${b.known}`, b.prophet && `a prophet, of ${b.prophet}`, b.against && `fell out with ${b.against}`, b.tie && `married into ${b.tie}`].filter(Boolean).join('; ')}`); // prettier-ignore
     console.log(
       `    seldom together: ${o.top
         .slice(0, 3)

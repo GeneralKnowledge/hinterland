@@ -6,6 +6,7 @@
 // A line that makes something happen calls the door of whoever owns that, and passes the deed on, so that what follows names it (why). Each has a
 // chance, or a reason in the people concerned, to come to nothing; and each is bounded by what it calls (a plea in forty days, one trouble to a band).
 import { whys } from './ledger.js';
+import { AFTER } from './happens.js';
 const { min, max, round, hypot } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 
@@ -44,6 +45,17 @@ const TABLE = {
       danger: 0.5,
       place: n.name,
     });
+  },
+  // something comes at night, and nobody knows what: every door is barred, and those with the thinnest sleep hear it on the roof (prowls.js)
+  clawed: (T, e, n, N, S) => prowled(T, e, n, S, 7, 0.5, 0.7),
+  mauled: (T, e, n, N, S) => prowled(T, e, n, S, 5, 0.35, 0.6),
+  glimpsed: (T, e, n, N, S) => prowled(T, e, n, S, 2, 0.2, 0.35),
+  'hit it': (T, e, n, N, S) => prowled(T, e, n, S, 2, 0.2, 0.3),
+  // and then it has a face, and somebody knew it
+  'it was a man'(T, e, n, N, S) {
+    delete N.hush;
+    if (S) S.fear = clamp((S.fear ?? 0) - 0.05);
+    T.lives.happened({ who: T.some(n.id, 5), thing: 'what comes at night', did: 'watched', relief: 0.8, wonder: 0.5, place: n.name }); // prettier-ignore
   },
   // a farm with stakes round it and those people inside: nobody goes that way, and every door near it is barred at dusk
   'took the place'(T, e, n, N, S) {
@@ -96,6 +108,34 @@ const TABLE = {
     for (const id of [e.by, e.to])
       if (T.s.sides[id]) T.s.sides[id].fear = clamp((T.s.sides[id].fear ?? 0) - 0.2);
   },
+  // a levy (musters.js): the sergeant takes whom he can use, and in the end so many come back
+  'taken for the army'(T, e, n, N) {
+    if (N) N.loyal = clamp((N.loyal ?? 0) - 0.02 * e.n);
+    T.lives.happened({ who: T.some(n.id, 3), thing: 'the levy', did: 'saw them go', loss: 0.35, danger: 0.3, wrong: 0.2, place: n.name }); // prettier-ignore
+  },
+  'did not come home'(T, e, n, N) {
+    if (N) N.loyal = clamp((N.loyal ?? 0) - 0.02 * e.n);
+    T.lives.happened({ who: T.some(n.id, 4), thing: 'the war', did: 'waited', loss: 0.6, wrong: 0.35, place: n.name }); // prettier-ignore
+  },
+  // they came with swords when there was a letter in the house that said it was over
+  'fought after the peace'(T, e, n, N) {
+    T.regard(e.to, e.by, -0.2);
+    if (N) N.hunger = clamp(N.hunger + 0.15);
+    T.lives.happened({ who: T.some(n.id, 4), thing: 'the war', did: 'fell in the peace', loss: 0.5, wrong: 0.6, danger: 0.4, place: n.name }); // prettier-ignore
+  },
+  // no war and no word, and yet they came at them
+  'fell upon'(T, e) {
+    if (T.s.sides[e.to]) T.regard(e.to, e.by, -0.12);
+  },
+  // wild people who come by day and do not hide
+  raided(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.15);
+    hush(T, n, 4, 0.5, 'raid');
+    T.lives.happened({ who: T.some(n.id, 4), thing: 'the wild ones', did: 'came by day', loss: 0.4, danger: 0.7, place: n.name }); // prettier-ignore
+  },
+  charged(T, e, n, N, S) {
+    if (T.s.sides[e.to]) T.s.sides[e.to].fear = clamp((T.s.sides[e.to].fear ?? 0) + 0.06);
+  },
   // those whose homes burn go where there is bread
   taken: (T, e, n) => hush(T, n, 8, 0.7, 'war'),
   sacked: (T, e, n) => hush(T, n, 12, 0.8, 'war'),
@@ -115,6 +155,25 @@ const TABLE = {
     if (e.who && e.what !== 'back') T.lives.happened({ who: [e.who], thing: 'what lay there', did: 'found', good: 0.3, wrong: e.what === 'stolen' ? 0.3 : 0 }); // prettier-ignore
     if (e.what === 'stolen' && T.node[e.to]) T.lives.happened({ who: T.some(e.to, 1), thing: 'what was left lying', did: 'lost', loss: 0.25 }); // prettier-ignore
   },
+  // Horses (horses.js). It stands before the door with nobody on it: whoever is at home knows what that means before they know anything.
+  'empty saddle'(T, e, n) {
+    if (e.to === 'you') return;
+    const kin = e.who ? T.residents.kin(e.who).map(p => p.id) : [];
+    T.lives.happened({ who: kin.length ? kin : T.some(e.node, 2), thing: 'the empty saddle', did: 'feared', danger: 0.4, loss: e.what === 'dead' ? 0.4 : 0.1, place: n.name }); // prettier-ignore
+  },
+  'rider found'(T, e, n) {
+    const at = T.node[e.node];
+    if (!at) return;
+    const kin = e.who ? T.residents.kin(e.who).map(p => p.id) : [];
+    T.lives.happened({ who: kin.length ? kin : T.some(e.node, 2), thing: e.name, did: 'buried', loss: 0.6, danger: e.what === 'fell' ? 0 : 0.3, relief: 0.15, place: at.name }); // prettier-ignore
+    if (at.kind !== 'city') hush(T, at, 2, 0.3, 'mourning');
+  },
+  'horse found': (T, e) => e.who && T.lives.happened({ who: [e.who], thing: 'a horse', did: 'found', good: 0.5, wrong: e.of ? 0.15 : 0 }), // prettier-ignore
+  'accused over a horse'(T, e, n) {
+    if (e.who) T.lives.happened({ who: [e.who], thing: 'the judge', did: 'stood', seen: 0.6, danger: 0.4, wrong: e.what === 'held' ? 0.6 : 0.2, place: n.name }); // prettier-ignore
+    if (e.what === 'held') T.lives.happened({ who: T.some(n.id, 2), thing: e.of, did: 'heard', danger: 0.2, place: n.name }); // prettier-ignore
+  },
+  'horse brought back': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the horse', did: 'got back', good: 0.35, relief: 0.2, place: n.name }), // prettier-ignore
   'given back'(T, e, n, N, S) {
     const of = N?.side;
     if (of && of !== e.by) T.regard(of, e.by, 0.03);
@@ -268,6 +327,7 @@ const TABLE = {
       T.needs.put(e.node, e.what, m);
     } else if (e.mind) T.lives.happened({ who: [e.mind], thing: e.name, did: 'was not paid back', wrong: 0.3, place: n.name }); // prettier-ignore
   },
+  ...AFTER, // small things that came to one person (happens.js)
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },
@@ -292,6 +352,11 @@ const LETTERS = {
     if (N.side !== e.by && !T.yours(N.side) && T.atWar(N.side, e.by)) T.sue(e.by, e);
   },
 };
+function prowled(T, e, n, S, days, k, danger) {
+  hush(T, n, days, k, 'dread');
+  if (S) S.fear = clamp((S.fear ?? 0) + 0.08 * k);
+  T.lives.happened({ who: T.some(n.id, 2 + round(4 * k)), thing: 'what comes at night', did: 'lay still', danger, wonder: 0.3, place: n.name, when: 'at night' }); // prettier-ignore
+}
 function hush(T, n, days, k, why) {
   const N = T.s.nodes[n.id],
     old = N.hush;

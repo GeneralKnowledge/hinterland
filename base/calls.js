@@ -72,6 +72,9 @@ const CALLS = {
     v: 0.5,
   },
   // in and out, like a pump that wants oil
+  // high, shaking, and falling away; and a breath through a wide nose
+  neigh: { n: [1, 1], gap: 0, len: 1.7, f: 720, bend: [0.9, 1.5, 1.45, 1.1, 0.75, 0.5], shake: [11, 0.14, 0.6], form: [[1150, 2.5, 1], [2500, 3, 0.7]], air: 0.22, v: 0.6 }, // prettier-ignore
+  snort: { n: [1, 2], gap: 0.5, len: 0.36, f: 0, shake: [27, 0.1, 0.8], form: [[520, 1.2, 1], [1500, 1.5, 0.35]], air: 1, v: 0.55 }, // prettier-ignore
   donkey: {
     n: [4, 7],
     gap: 0.62,

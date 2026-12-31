@@ -51,6 +51,7 @@ export function saving(g) {
       p.load(l[p.name]);
     }
     g.healing.clear();
+    g.horses.clear();
     g.creed.was = g.creed.draft = g.creed.omen = g.creed.then = null;
     g.creed.offers = {};
     g.following.clear();
@@ -61,6 +62,7 @@ export function saving(g) {
     g.angling.clear();
     g.skins.clear();
     g.hound.clear();
+    g.happens.clear();
     g.evening.clear();
     g.artists.clear();
     g.gallery.clear();

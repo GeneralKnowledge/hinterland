@@ -3,6 +3,7 @@
 // bodies one sees, on purpose; here nobody is let near one.)
 // FINE=10 goes on by a tenth of an hour, as it is while somebody plays: then the roads are not at the hour either (js/wayfarers.js advance).
 //   node hinterland/tools/parked.mjs [days=5] [nowhere,meridian,hartholm,birchholt,desert,valley]
+// WAR=1 lets a war begin on the first day.
 // Give it eight days or more after a change to the cities: only then have houses come and gone in both.
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
@@ -36,7 +37,7 @@ async function lives(where, n) {
   });
   console.error(where, 'opened');
   const out = await p.evaluate(
-    async ([where, days, fine]) => {
+    async ([where, days, fine, war]) => {
       document.getElementById('title').hidden = true;
       const g = window.game,
         { st } = g,
@@ -56,6 +57,7 @@ async function lives(where, n) {
       }[where](); // prettier-ignore
       g.living.settle();
       window.luck();
+      if (war) T.declare(...T.sides);
       const all = () =>
           JSON.parse(JSON.stringify({ book: g.ledger.s, ...g.worlds() }), (k, v) =>
             typeof v === 'string' && v[0] === '{' ? JSON.parse(v) : v,
@@ -83,7 +85,7 @@ async function lives(where, n) {
       }
       return { ms: ms / days, most, first, date: g.date(), all: all() };
     },
-    [where, days, FINE],
+    [where, days, FINE, !!process.env.WAR],
   );
   console.error(where, 'done');
   await p.context().close();

@@ -1,11 +1,11 @@
-// Arrows, bolts and throwing spears: on the string, and in the air. One that was well aimed follows whoever it was meant for, so that a moving
-// target can be hit at all; anything solid in between stops it. What has hit something is no longer kept here but in stuck.js, where there is one.
+// Arrows, bolts and throwing spears: on the string, and in the air. Nobody knows whether one will hit when it is let go of: it flies as it was sent and as the wind
+// has it (flight.js), and hits what is there when it comes. What has hit something is no longer kept here but in stuck.js, where there is one.
 //   new Arrows(stage, material, { stops(x, y, z), people, onHit(mark, yaw, hurt) }); shoot(...); every frame update(dt)
 import { Vector3, Mesh } from 'base/vendor/three.module.min.js';
 import { arrow, dart } from './arms.js';
 import { KINDS } from './stuck.js';
-const FALL = 9.8,
-  MOST = 32, // how many there are before the oldest is used again
+import { Air, flies, lays } from './flight.js';
+const MOST = 32, // how many there are before the oldest is used again
   STAYS = 45;
 export class Arrows {
   // onSelf(p, q, o): the same for whoever is playing, for arrows that others shoot (cast): null, or { what, at(): where it is from then on }.
@@ -25,6 +25,7 @@ export class Arrows {
     this.ready = make();
     this.y = new Vector3(0, 1, 0);
     this.v = new Vector3();
+    this.air = new Air(stage);
   }
   get store() {
     return (this.stage.root ?? this.stage).stuck;
@@ -50,64 +51,23 @@ export class Arrows {
     }
     return true;
   }
-  // from { x, y, z }, aim { yaw, pitch }. mark: one of marks(), or null. sure: whether it goes where it is meant to. kind: of KINDS in stuck.js. off: [x, y, z], how
-  // far beside that.
-  shoot(from, { yaw, pitch }, mark, { speed, hurt, kind = 'shaft', sure = true, off: beside = null }) {
+  // from { x, y, z }, aim { yaw, pitch }: the way it leaves, and no more than that. kind: of KINDS in stuck.js.
+  shoot(from, { yaw, pitch }, { speed, hurt, kind = 'shaft' }) {
+    const c = Math.cos(pitch) * speed;
+    this.#lets(from, { vx: -Math.sin(yaw) * c, vy: Math.sin(pitch) * speed, vz: -Math.cos(yaw) * c, hurt, kind, by: null }); // prettier-ignore
+  }
+  // One that somebody else shoots, to where they think their mark will be. by: who. skill: how well they reckon with the wind, which they only feel where they stand.
+  cast(by, from, to, { speed, hurt, kind = 'shaft', skill = 0.5 }) {
+    const k = 0.25 + 0.75 * skill,
+      wind = this.air.at(from.x, from.z).map(v => v * k),
+      { vx, vy, vz } = lays(from, to, speed, { kind, wind });
+    this.#lets(from, { vx, vy, vz, hurt, kind, by });
+  }
+  #lets(from, how) {
     const o = this.list[this.next++ % MOST];
-    Object.assign(o, from, {
-      left: STAYS,
-      stuck: false,
-      hurt,
-      yaw,
-      kind,
-      off: beside,
-      mark: sure ? mark : null,
-      t: 0,
-      by: null,
-    });
-    o.on = o.spin = null;
-    o.mesh.geometry = this.shapes[kind];
-    if (mark) {
-      const off = sure ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.7 + 0.5 * Math.random()),
-        x = mark.x + Math.cos(yaw) * off,
-        z = mark.z - Math.sin(yaw) * off;
-      o.due = Math.hypot(x - from.x, z - from.z) / speed;
-      if (sure) this.#after(o, mark);
-      else this.#steer(o, x, mark.y + mark.high, z);
-    } else {
-      const c = Math.cos(pitch) * speed;
-      Object.assign(o, {
-        vx: -Math.sin(yaw) * c,
-        vy: Math.sin(pitch) * speed,
-        vz: -Math.cos(yaw) * c,
-        due: 1e9,
-      });
-    }
+    Object.assign(o, from, how, { left: STAYS, stuck: false, t: 0, on: null, spin: null, past: null });
+    o.mesh.geometry = this.shapes[how.kind];
     this.#show(o);
-  }
-  // One that somebody else shoots, to where they think their mark will be; it follows nobody. by: who.
-  cast(by, from, to, { speed, hurt, kind = 'shaft' }) {
-    const o = this.list[this.next++ % MOST];
-    Object.assign(o, from, { left: STAYS, stuck: false, hurt, kind, off: null, mark: null, t: 0, by });
-    o.on = o.spin = null;
-    o.mesh.geometry = this.shapes[kind];
-    o.due = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) / speed;
-    this.#steer(o, to.x, to.y, to.z);
-    o.due = 1e9;
-    this.#show(o);
-  }
-  // To where its mark is now, and as far beside that as it goes astray.
-  #after(o, m) {
-    const p = this.onAim?.(m) ?? { x: m.x, y: m.y + m.high, z: m.z },
-      [a, b, c] = o.off ?? [0, 0, 0];
-    this.#steer(o, p.x + a, p.y + b, p.z + c);
-  }
-  // So fast, and so high, that it gets there in the time it has left.
-  #steer(o, x, y, z) {
-    const t = Math.max(0.01, o.due - o.t);
-    o.vx = (x - o.x) / t;
-    o.vy = (y - o.y) / t + (FALL / 2) * t;
-    o.vz = (z - o.z) / t;
   }
   #show(o) {
     o.mesh.visible = true;
@@ -140,7 +100,6 @@ export class Arrows {
     const v = Math.hypot(o.vx, o.vy, o.vz) || 1,
       way = [o.vx / v, o.vy / v, o.vz / v],
       what = this.onTouch(t, o, way);
-    o.mark = null;
     Object.assign(o, { x: t.hit.x, y: t.hit.y, z: t.hit.z });
     if (what === 'bounce') return this.#off(o);
     const { store } = this;
@@ -167,6 +126,38 @@ export class Arrows {
     }
     return true;
   }
+  // Whoever has no bones that touch() could ask about, and all animals: those it might get to before the next frame.
+  #near(o, dt) {
+    const r = 3 + dt * Math.hypot(o.vx, o.vy, o.vz);
+    return this.people
+      .marks(o, r)
+      .filter(m => !m.of?.crowd?.moves && !o.past?.includes(m.id))
+      .map(m => {
+        const p = this.onAim?.(m);
+        return { m, p: p ?? { x: m.x, y: m.y + m.high, z: m.z }, r: p ? 1.7 : 0.45 };
+      });
+  }
+  // From was to where it is now: whether it has got to one of them. Whoever it only goes by it does not ask about again.
+  #reaches(o, was, near) {
+    const d = [o.x - was[0], o.y - was[1], o.z - was[2]],
+      dd = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1;
+    for (const { m, p, r } of near) {
+      if (o.past?.includes(m.id)) continue;
+      const k = ((p.x - was[0]) * d[0] + (p.y - was[1]) * d[1] + (p.z - was[2]) * d[2]) / dd;
+      if (k < 0 || k > 1) continue;
+      const at = { x: was[0] + d[0] * k, y: was[1] + d[1] * k, z: was[2] + d[2] * k };
+      if (Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z) > r) continue;
+      const l = Math.sqrt(dd),
+        s = this.onBeast?.(m, Object.assign(o, at), d.map(v => v / l), o); // prettier-ignore
+      if (s === 'past') {
+        (o.past ??= []).push(m.id);
+        continue;
+      }
+      if (s || this.onHit(m, Math.atan2(-o.vx, -o.vz), o.hurt)) return this.#rests(o);
+      (o.past ??= []).push(m.id);
+    }
+    return false;
+  }
   update(dt) {
     for (const o of this.list) {
       if (!(o.left > 0)) continue;
@@ -186,23 +177,12 @@ export class Arrows {
         continue;
       }
       if (o.stuck) continue;
-      const m = o.mark;
-      if (m) {
-        const now = this.people.marks(o, 30).find(q => q.id === m.id && q.of === m.of);
-        if (now) {
-          o.mark = now;
-          this.#after(o, now);
-        }
-      }
-      const arrives = m && o.t + dt >= o.due,
-        n = Math.max(1, Math.ceil((dt * Math.hypot(o.vx, o.vy, o.vz)) / 0.5)),
-        h = (arrives ? Math.max(0, o.due - o.t) : dt) / n;
+      const n = Math.max(1, Math.ceil((dt * Math.hypot(o.vx, o.vy, o.vz)) / 0.5)),
+        h = dt / n,
+        near = o.by || o.spin ? [] : this.#near(o, dt);
       for (let i = 0; i < n && !o.stuck; i++) {
         const was = [o.x, o.y, o.z];
-        o.x += o.vx * h;
-        o.y += o.vy * h - (FALL / 2) * h * h;
-        o.z += o.vz * h;
-        o.vy -= FALL * h;
+        flies(o, h, this.air);
         if (!o.spin && this.onTouch && this.people.touch) {
           const t = this.people.touch(was, [o.x, o.y, o.z]);
           if (t && !(o.by && (t.who.id === o.by.id || o.t < 0.06)) && this.#met(o, t)) break;
@@ -219,6 +199,7 @@ export class Arrows {
             break;
           }
         }
+        if (near.length && this.#reaches(o, was, near)) break;
         if (o.t + i * h > 0.03 && this.stops(o.x, o.y, o.z)) o.stuck = true;
       }
       o.t += dt;
@@ -241,18 +222,7 @@ export class Arrows {
         // in it, not in front of it
         const v = this.v;
         for (const k of ['x', 'y', 'z']) o[k] -= v[k] * 0.45;
-      } else if (arrives && m.of?.crowd?.moves)
-        o.mark = null; // it goes past them
-      else if (arrives) {
-        const { x, y, z } = this.v,
-          s = this.onBeast?.(o.mark, o, [x, y, z], o);
-        if (s === 'past') o.mark = null;
-        else if (s) this.#rests(o);
-        if (s) continue;
-        o.left = this.onHit(o.mark, Math.atan2(-o.vx, -o.vz), o.hurt) ? 0 : o.left;
-        o.mark = null;
-        if (!o.left) o.mesh.visible = false;
-      } else if (o.t > 5) o.left = 0.01;
+      } else if (o.t > 12) o.left = 0.01;
     }
   }
 }

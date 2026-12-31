@@ -10,6 +10,7 @@ import { VILLAGES, start as lines, muster, said, ended, orders, remember } from 
 import { alone } from 'base/plated.js';
 import { Battlefield } from 'base/battlefield.js';
 import { TOUCH } from 'base/stage.js';
+import { Air } from 'base/flight.js';
 import { Part } from './part.js';
 import { START } from './visit.js';
 import { Throngs, ALL } from './throngs.js';
@@ -503,6 +504,7 @@ export class Arena extends Part {
       seed: this.round * 7919,
       wet: this.g.air?.rain ?? 0,
       up: (x, z) => this.stage.clip.h(x, z),
+      air: new Air(this.stage),
     });
     if (BOUTS[this.bout].lines) return this.#lines();
     if (many.plate) return this.#plate(many.plate);

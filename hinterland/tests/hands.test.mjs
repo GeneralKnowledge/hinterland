@@ -52,7 +52,7 @@ test('what is closed in a fist is thin enough not to come out between the finger
   const { ARMS, STRINGS, shape } = await import('base/arms.js');
   for (const [i, arm] of ARMS.entries()) {
     const g = shape(i);
-    if (!g) continue;
+    if (!g || arm.over) continue; // worn over the hand, and meant to stand out between the fingers
     const { array: P } = g.attributes.position;
     // whatever crosses the 8 cm a hand is wide, by its ends
     for (let t = 0; t < P.length; t += 9) {

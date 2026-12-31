@@ -66,6 +66,10 @@ class Somebody {
     this.why = 'dead';
     this.#at.goes?.(this.id, 'dead', how);
   }
+  // Eighteen or older, as far as anybody knows. Who is not is never the one something brutal is done to.
+  get adult() {
+    return (this.#at.age?.(this.id) ?? 99) >= 18;
+  }
   // Can they leave without leaving small children behind?
   get free() {
     return !!this.#now && (this.#at.free?.(this.id) ?? true);
@@ -117,6 +121,14 @@ export class Residents {
       if (l) return l.map(id => this.#is(id, at, at.of(id))).filter(p => !p.gone);
     }
     return null;
+  }
+  // The children of a place who go about by themselves, where the game that keeps them says so (young(node) => ids).
+  young(node) {
+    for (const { at } of this.from) {
+      const l = at.young?.(node);
+      if (l) return l.map(id => this.#is(id, at, at.of(id))).filter(p => !p.gone);
+    }
+    return [];
   }
   // Any one of them, also of those who are too many for a list: u: 0 to 1, whom chance has picked. Undefined where nobody is known.
   // how: what they die of, for in war it is the guards.

@@ -69,9 +69,11 @@ test('a place keeps a few tales and no more, and a light matter is not told for 
   for (const o of all(land)) if (o.w === 1) assert.ok(land.day - o.day < 2 * 96 + 1);
   assert.ok(JSON.stringify(land.s.tales).length < 12e3, 'what is told weighs too much in the saved game');
 });
-test('the land is the same land whether tales are told in it or not', () => {
-  const a = begun(3, 120),
-    b = begun(3, 120, { tales: false }),
+test('the land is the same land whether tales are told in it or not, as long as nothing in it has got a name', () => {
+  // whoever hears of somebody with a name may want to be like them, or be afraid (folkways.js, prowls.js): then it is another land
+  const seed = [1, 2, 3, 4, 5, 6, 7, 8].find(s => !begun(s, 120).ledger.deeds({ kind: 'figure' }, 1).length),
+    a = begun(seed, 120),
+    b = begun(seed, 120, { tales: false }),
     bare = t => {
       const { tales, ...luck } = t.s.luck,
         { tales: told, ...rest } = t.s;
@@ -111,6 +113,14 @@ test('whoever does the same thing three times in the same way, unseen, gets a na
   assert.equal(t.tales.figure(n.id, 'bloody'), null);
   const s = told(f, id => t.node[id]?.name ?? id);
   assert.ok(s.includes(f.called) && !/undefined/.test(s), s);
+});
+test('great news from everywhere does not make a place forget what somebody does to it again and again', () => {
+  const t = begun(1, 40.25);
+  for (const n of t.set.nodes.filter(o => o.kind === 'town')) {
+    for (let i = 0; i < 9; i++) t.note('broken', n, { by: 'g1', to: n.id, w: 2 });
+    for (let i = 0; i < 3; i++) t.note('robbed', n, { by: 'you', to: n.id, node: n.id, dead: 0, w: 1 });
+    assert.ok(t.tales.figure(n.id, 'softly'), n.name);
+  }
 });
 test('the name goes from place to place, and whoever leaves bread where the quiet thief robs may be taken for the same', () => {
   let both = null,

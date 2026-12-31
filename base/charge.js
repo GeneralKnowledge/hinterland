@@ -6,6 +6,7 @@
 // Nothing here knows who will win. Speed, weight, courage, slope, breath and who stands behind whom are all there is.
 import { GEAR, WEAR } from './crowd.js';
 import { ACTS } from './acts.js';
+import { flies, lays } from './flight.js';
 
 const { hypot, sin, cos, min, max, abs, sqrt, atan, atan2, floor } = Math,
   clamp = (x, a, b) => max(a, min(b, x)),
@@ -203,8 +204,13 @@ export class Volleys {
     // nobody who has their wits about them shoots at a heap of people half of whom are their own
     if (battle.about(x, z, 3).some(o => o.side === m.side) && r() < 0.5 + m.skill) return face;
     const err = 0.018 + 0.05 * (1 - m.skill),
-      yaw = atan2(m.x - x, m.z - z) + (r() + r() - 1) * err * 1.6,
-      p = a + (r() + r() - 1) * err,
+      to = { x, y: battle.up(x, z) + 1.1, z },
+      from = { x: m.x, y: battle.up(m.x, m.z) + 1.5, z: m.z },
+      // they feel the wind where they stand; how hard it blows up there they can only guess
+      wind = (battle.air?.at(m.x, m.z) ?? [0, 0]).map(w => w * (0.6 + 0.8 * m.skill)),
+      how = lays(from, to, THROWS, { high: hypot(x - m.x, z - m.z) > 22, wind }),
+      yaw = how.yaw + (r() + r() - 1) * err * 1.6,
+      p = how.pitch + (r() + r() - 1) * err,
       v = THROWS * (1 + (r() + r() - 1) * (0.02 + 0.05 * (1 - m.skill)));
     this.list.push({ x: m.x - sin(yaw) * 0.4, y: battle.up(m.x, m.z) + 1.5, z: m.z - cos(yaw) * 0.4, vx: -sin(yaw) * cos(p) * v, vy: sin(p) * v, vz: -cos(yaw) * cos(p) * v, side: m.side, by: m, t: 0 }); // prettier-ignore
     this.shot[m.side]++;
@@ -283,13 +289,11 @@ export class Volleys {
     this.list = this.list.filter(o => {
       const n = 3,
         h = dt / n;
+      let up = 2;
       for (let i = 0; i < n; i++) {
-        o.vy -= G * h;
-        o.x += o.vx * h;
-        o.y += o.vy * h;
-        o.z += o.vz * h;
+        flies(o, h, battle.air, up);
         o.t += h;
-        const y = o.y - battle.up(o.x, o.z);
+        const y = (up = o.y - battle.up(o.x, o.z));
         if (y <= 0) {
           this.fell.push(o);
           if (this.fell.length > 260) this.fell.shift();

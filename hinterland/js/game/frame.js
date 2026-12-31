@@ -154,7 +154,8 @@ export function frame(g) {
       look.sit * look.low -
       body.low * 0.82 +
       Math.abs(Math.sin(body.bob)) * 0.045 -
-      body.slide * 0.1;
+      body.slide * 0.1 +
+      g.horses.eye;
     if (st.savage) eye.y -= 0.7 * smooth(2, 5, Math.hypot(body.vx, body.vz)); // down on one's hands
     eye.yaw = st.yaw + shake * 0.0022 * Math.sin(clock * 23);
     eye.pitch = st.pitch + shake * 0.0022 * Math.sin(clock * 31 + 1);
@@ -216,6 +217,8 @@ export function frame(g) {
     for (const p of folk())
       if (!deep && (!room || p === vale)) p.update(dt, g.flight.on ? { ...how, playing: false } : how);
     if (deep || room || g.flight.lift > 250) {
+      g.horses.hide();
+      g.happens.hide();
       g.yard.hide();
       g.smalls.hide();
       g.shoals.hide();
@@ -232,7 +235,9 @@ export function frame(g) {
       // but the cat by the fire is there to be seen
       g.pets.draw();
     } else {
+      g.happens.step(dt * Math.min(rate, 3));
       g.haulage.update(dt * Math.min(rate, 3));
+      g.horses.update(dt * Math.min(rate, 3), v);
       g.yard.update(dt * Math.min(rate, 3), v);
       g.smalls.update(dt * Math.min(rate, 3), st, v);
       g.shoals.step(dt * Math.min(rate, 3), v);

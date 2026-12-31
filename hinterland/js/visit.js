@@ -304,6 +304,17 @@ export function stops(g) {
           ['People of the wild: somebody with a bundle', 'join'],
         ].map(([n, k, f]) => [n, () => g.needs.troubled.go(k, f)]),
         ...[
+          ['Small things: an animal that follows you', 'fond'],
+          ['Small things: something in the grass', 'found'],
+          ['Small things: a cousin', 'cousin'],
+          ['Small things: a child who walks as you do', 'copied'],
+          ['Small things: something you said', 'saying'],
+          ['Small things: something you would like to eat', 'craving'],
+          ['Small things: a dream', 'dream'],
+          ['Small things: two pumpkins', 'judge'],
+          ['Small things: a smell', 'smell'],
+        ].map(([n, k]) => [n, () => errands.go('happens', k)]),
+        ...[
           ['The empty armoury: the captain', 'captain'],
           ['The empty armoury: whoever has the key', 'keeper'],
           ['The empty armoury: somebody hiding', 'boy'],

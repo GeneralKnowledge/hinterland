@@ -15,6 +15,7 @@ import { loneNear } from './lone.js';
 import { lead } from './lead.js';
 import { settle as lodge, fresh } from './crossings.js';
 import { worth } from 'base/worth.js';
+import { ranges } from './ranges.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -423,6 +424,10 @@ function draw() {
     crossings,
     glades,
     wet: waters,
+    horses: ranges(
+      nodes,
+      kept.map(r => r.way),
+    ), // where wild ones live
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: {
       throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4 },

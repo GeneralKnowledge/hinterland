@@ -42,6 +42,7 @@ import { Traps } from './traps.js';
 import { Angling } from './angling.js';
 import { Skins } from './skins.js';
 import { Hound } from './hound.js';
+import { Riding } from './horses.js';
 import { Evening } from './evening.js';
 import { Journal } from './journal.js';
 import { Artists } from './artists.js';
@@ -220,7 +221,17 @@ stage.clothes = (p, { x, z }) => {
 const one = new Traveller(stage),
   camera = new Follow(eye);
 stage.body = one.mesh;
-stage.put(one.mesh, st);
+stage.put(one.mesh, {
+  get x() {
+    return one.home.x;
+  },
+  get y() {
+    return one.home.y;
+  },
+  get z() {
+    return one.home.z;
+  },
+}); // higher than the ground, in a saddle
 const air = new Air(stage, sound, body, {
   wind: WIND,
   // the tallest thing near by, for lightning
@@ -327,6 +338,7 @@ join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled
 join(g, { angling: new Angling(g) }); // a rod and a line, for whoever has made one
 join(g, { skins: new Skins(g) }); // hides, and what large birds leave behind
 join(g, { hound: new Hound(g) }); // a dog that goes hunting with the traveller
+join(g, { horses: new Riding(g) }); // wild ones, one's own, and everybody else's
 join(g, { journal: new Journal(g) }); // what one has drawn
 join(g, { artists: new Artists(g) }); // and what others have
 join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way

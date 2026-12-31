@@ -75,8 +75,8 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 
     camel: 8,
     ferret: 4,
     pack: 10,
-    horse: 8,
-    saddle: 8,
+    horse: 26,
+    saddle: 10,
     collar: 10,
     ox: 6,
     pig: 12,
@@ -241,6 +241,7 @@ export class Farmyard {
   // has taken them at that hour, or nothing; pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
   // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
+  // Or with `body`: all of a beast as #beast() makes them, for whoever moves it by themselves.
   time = 0;
   update(dt, who, speed, yards, loose = [], team = []) {
     this.time += dt;
@@ -308,12 +309,14 @@ export class Farmyard {
     if (this.dead.length && (this.dead[0].gone > 600 || this.dead.length > 8)) this.dead.shift();
     for (const b of out) b.far = far(b.x, b.z);
     this.shown = out.filter(b => b.far < KINDS[b.kind].far).sort((a, b) => a.far - b.far);
+    const guests = this.guests.flatMap(f => f());
     // what a donkey wears goes where it goes
     this.bodies.draw(
       this.shown.concat(
         this.shown
           .filter(b => b.gear ?? b.o.gear)
           .map(b => ({ ...b, on: b, kind: b.gear ?? b.o.gear, coat: 0, pied: 0, mark: -1 })),
+        guests,
       ),
     );
     this.#ropes();
@@ -323,6 +326,8 @@ export class Farmyard {
   // [{ key: which yard, kind, n: the how manieth of that kind, x, z, yaw }]                    she comes and stands there, and the others of the pen keep out of the way, ahead of her
   // [{ key, fowl: true, x, z, r }]                                                             hens and geese come running to what is thrown down there
   asks = [];
+  // Animals somebody else moves, drawn with these and no business of theirs: functions that give [{ kind, x, y, z, yaw, size, ... }].
+  guests = [];
   #asked(key, l) {
     for (const a of this.today) {
       if (a.key !== key) continue;
@@ -700,6 +705,10 @@ export class Farmyard {
   #work(dt, who, team, out) {
     const seen = new Set();
     for (const o of team) {
+      if (o.body) {
+        out.push(o.body); // somebody else has said all there is to say about it
+        continue;
+      }
       if (Math.hypot(o.x - who.x, o.z - who.z) > OPEN) continue;
       seen.add(o.id);
       let b = this.team.get(o.id);
@@ -873,7 +882,7 @@ export class Farmyard {
     let who = null,
       best = reach + 0.2;
     for (const b of this.shown) {
-      if (b.fall || b.held || b.kind === 'mouse') continue;
+      if (b.fall || b.held || b.kind === 'mouse' || b.carries) continue; // carries: whoever strikes sits on it
       const d = Math.hypot(b.x - st.x, b.z - st.z) - b.H.wide,
         a = Math.abs(wrap(Math.atan2(st.x - b.x, st.z - b.z) - yaw));
       if (d < best && a < 0.6) {

@@ -229,7 +229,7 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
   of the peace, and went on the minute they had won. Now (`base/musters.js`) the garrison needs a day or two to pack. If it will not do, sergeants fetch one in six from the towns, who are armed nine a day in
   a clearing; that takes about a week, their towns miss them and remember who did not come back. At the end of its road an army stands and sends a rider home, and goes on when one
   has come back. It can wait in vain and go home, or storm a town days after the peace. It does not leave before its water carriers are back, but it does not wait for ever either.
-  In 24 years of four worlds about one army in ten went home unasked. Nothing of it is scripted: a clearing full of half-armed people can be found by anybody, and those who
+  In twelve years of two worlds five of 35 armies went home unasked. Nothing of it is scripted: a clearing full of half-armed people can be found by anybody, and those who
   dislike them enough fall upon them without a war (`fell upon`). It usually leads to one within weeks.
 - **Those who have eaten their dead do not count the others.** Now and then they go out by day to raid (`went raiding`), and run at whatever comes in their way, a cart or a hundred soldiers
   (`charged`). They never break off. It is rare: most worlds never see it.

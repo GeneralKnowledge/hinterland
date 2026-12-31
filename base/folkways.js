@@ -26,7 +26,7 @@ const { min, max, abs, floor, round, hypot, log } = Math,
   // Something one can point at. What was done or said among themselves is remembered too, but nobody swears by it.
   noun = t =>
     typeof t === 'string' &&
-    !/^(somebody|a stranger|a birth|the dead|the punishment|a lie|a theft|a blow|the work|where to|who sleeps|food kept|the last|something|bread|an old debt|a fire let|what |the others)/.test(
+    !/^(somebody|a stranger|a birth|the dead|the punishment|a lie|a theft|a blow|the work|where to|who sleeps|food kept|the last|something|bread|an old debt|a fire let|what |the others|work for|the laughing|a wedding|company)/.test(
       t,
     ),
   // a mark, as much of it as is needed to build with (parts() in camps.js)

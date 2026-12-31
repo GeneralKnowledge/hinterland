@@ -138,7 +138,7 @@ export class Hermits {
       for (const q in b.folk.says) b.folk.says[q].sure = clamp(b.folk.says[q].sure * (more ? 1.5 : 0.5), 0, 1); // prettier-ignore
       b.sure = more ? max(b.sure, 0.6) : b.sure * 0.5;
       b.first.dead = floor(day);
-      this.#note(more ? 'hold to it' : 'let it go', b, { other: m.n, w: 1, why: because(e?.id) }, day);
+      this.#note(more ? 'hold to it' : 'no longer sure', b, { other: m.n, w: 1, why: because(e?.id) }, day);
     }
     this.bands.folkways.hands(b, 'dead', { thing: 'the dead', did: 'held' }, e, day);
     return e;
@@ -160,7 +160,11 @@ export class Hermits {
       l = [],
       of = folk?.badge?.of ?? (says.days && says.days.of),
       thing = of && !/dead|camp/.test(of) ? of.replace(/^(a|an|the|one|their own|their) /, '') : null,
-      T = thing && thing.length < 22 && thing.replace(/(^| )([a-z])/g, (_, a, c) => a + c.toUpperCase());
+      T =
+        thing &&
+        thing.length < 22 &&
+        !/\bthey\b/.test(thing) &&
+        thing.replace(/(^| )([a-z])/g, (_, a, c) => a + c.toUpperCase());
     if (men.length > 1) {
       if (first) l.push(`${first.n}’s People`, `the House of ${first.n}`);
       if (first && men.some(m => m.why === 'born')) l.push(`the Children of ${first.n}`);

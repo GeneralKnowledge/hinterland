@@ -2089,6 +2089,8 @@ KINDS.elk = { ...KINDS.deer, tall: 1.35, wide: KINDS.deer.wide * 1.4 };
 KINDS.auroch = { ...KINDS.cow, tall: KINDS.cow.tall * 1.25, wide: KINDS.cow.wide * 1.25 };
 KINDS.toad = KINDS.frog;
 KINDS.newt = KINDS.lizard;
+// a great spotted woodpecker: black and white, red under the tail and at the nape
+KINDS.woodpecker = { ...KINDS.blackbird, mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[1] > 0.02 && p[2] > 0 ? 2 : n[1] < -0.1 ? 1 : 0) : p[2] > 0.07 && n[1] < 0 ? 2 : n[1] < -0.3 || Math.abs(Math.abs(p[0]) - 0.02) < 0.008 ? 1 : 0) }; // prettier-ignore
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

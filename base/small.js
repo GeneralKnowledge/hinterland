@@ -41,6 +41,7 @@ export const COATS = {
   lynx: [[0x8a6838, 0xc8b490, 0x8a5a44, 0x0e0a08]],
   elk: [[0x4a3222, 0x9a8464, 0x2a1e14, 0x0c0906, 0x6a5440]],
   auroch: [[0x201712, 0x4a3a2c, 0xb9a58a, 0x100c0a], [0x4a2614, 0x6a4a30, 0xb9a58a, 0x100c0a]], // prettier-ignore
+  woodpecker: [[0x151312, 0xd8d2c2, 0xa81c12, 0x0a0908]],
   rat: [[0x4a3a28, 0x9a7468, 0, 0x0a0806], [0x221e1b, 0x7a5c56, 0, 0x060505], [0x57514a, 0x9a7a72, 0, 0x0a0806]], // prettier-ignore
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
@@ -54,13 +55,13 @@ const WOODS = {
   lynx: [0.03, 1, 35, 18, 11],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
   //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1), 'rats' (where there is something to eat and a hole to hide in), 'forms' (open grass where a hare lies up),
-  //     'sett' (a badgers' bank among trees),
+  //     'sett' (a badgers' bank among trees), 'trunk' (r: how thick),
   //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
@@ -90,6 +91,7 @@ export class Small {
     this.hunting = new Map();
     this.crays = new Map();
     this.hogs = new Map();
+    this.peckers = new Map();
     this.dragons = [];
     this.flies = [];
     this.puts = [];
@@ -153,6 +155,7 @@ export class Small {
       this.#keep(this.hunting, ['forms', 'sett'], who, 60, p => this.#mustelid(p));
       this.#keep(this.crays, ['bank'], who, 16, p => this.#cray(p));
       this.#keep(this.hogs, ['forms', 'burrow'], who, 45, p => this.#hog(p), family);
+      this.#keep(this.peckers, ['trunk'], who, 30, p => this.#pecker(p));
       this.#fliers(who, dark, warm);
     }
     for (const b of this.puts) if (b.noose) this.#tug(b, dt);
@@ -171,6 +174,7 @@ export class Small {
     for (const b of this.hunting.values()) if (b) this.#scurry(b, dt, who, dark, threat, out);
     for (const b of this.crays.values()) if (b) this.#creep(b, dt, who, out);
     for (const b of this.hogs.values()) if (b) this.#hedgehog(b, dt, who, dark, out);
+    for (const b of this.peckers.values()) if (b) this.#drum(b, dt, who, dark, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -927,6 +931,35 @@ export class Small {
     b.x -= Math.sin(b.yaw) * v * dt;
     b.z -= Math.cos(b.yaw) * v * dt;
     b.y = this.land.h(b.x, b.z);
+    out.push(b);
+  }
+  // A woodpecker clings to a trunk here and there, hitches up it, and drums. Whoever comes close finds it has gone round the back.
+  #pecker(p) {
+    const x = Math.round(p.x * 3),
+      z = Math.round(p.z * 3);
+    if (hash(x, z, 1081) > 0.1) return null;
+    return this.#beast('woodpecker', p.x, this.land.h(p.x, p.z), p.z, 0, { p, up: 1.8 + 2 * hash(x, z, 1082), side: 6.28 * hash(x, z, 1083), size: 1, wait: R(1, 6), fold: 1 }); // prettier-ignore
+  }
+  #drum(b, dt, who, dark, out) {
+    if (dark > 0.4) return;
+    const { p } = b,
+      close = far(p, who) < 7,
+      hide = Math.atan2(p.x - who.x, p.z - who.z); // the side away from whoever comes
+    b.side += wrap((close ? hide : b.side) - b.side) * (1 - Math.exp(-dt * 3));
+    if ((b.wait -= dt) < 0 && !close) {
+      b.wait = R(3, 12);
+      b.drum = 0.8;
+      b.up = 1.6 + ((b.up - 1.6 + 0.15) % 2.4);
+      this.say('drum', b);
+    }
+    b.drum = Math.max(0, (b.drum ?? 0) - dt);
+    const r = (p.r ?? 0.25) + 0.03;
+    b.x = p.x + Math.sin(b.side) * r;
+    b.z = p.z + Math.cos(b.side) * r;
+    b.y = this.land.h(p.x, p.z) + b.up;
+    b.yaw = b.side; // head in, towards the trunk
+    b.tip = 1.35;
+    b.low = b.drum > 0 ? 0.5 + 0.5 * Math.sin(this.t * 60) : 0;
     out.push(b);
   }
   // Where a crocodile's belly is: on the ground, and in water deep enough so low in it that only eyes, nostrils and the top of the head show.

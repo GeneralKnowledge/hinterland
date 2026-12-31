@@ -131,7 +131,7 @@ export class Laid {
       const y = l.y ?? up(l.x, l.z);
       if (l.pose && this.#still().put(l, y)) continue;
       if (l.pose) continue; // more of them than can be drawn: the last ones wait until there is room
-      list.push({ ...l.how, id: drawnAs(l), d, x: l.x, y, z: l.z, yaw: l.yaw, work: 0, sit: 0, down: true, plays: l.ends?.look.plays, dead: true, old: l.old }); // prettier-ignore
+      list.push({ ...l.how, id: drawnAs(l), d, x: l.x, y, z: l.z, yaw: l.yaw, work: 0, sit: 0, down: true, plays: l.ends?.look.plays ?? l.how.plays, dead: true, old: l.old }); // prettier-ignore
     }
   }
   #still() {
@@ -160,6 +160,7 @@ export class Laid {
       if (l.rest < 7 && !was?.every((v, i) => abs(v - now[i]) < 0.004)) continue;
       l.was = undefined;
       l.pose = now;
+      delete l.how.plays;
       // what they had lost by then, if a game keeps account of that (wounds.js)
       l.how.gore = people.gore.get(l.how.p);
       if (!l.old) l.how.lost = people.wounds?.now?.(l.how.p)?.lost?.map(o => ({ ...o }));

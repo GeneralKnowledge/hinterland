@@ -1,5 +1,5 @@
-// Looks at the fights without end in the Watch menu: node hinterland/tools/bouts.mjs [n=1] [at=20,40] [view=0] [great] [phone] [won] [game]. LOOK=folder keeps the pictures, BIG=1 twice as sharp.
-//   n: the fight's number, at: seconds into it, won: on to its end as well, game: goes to it from inside the pit as somebody would, presses every button, and comes back out again.
+// Looks at the fights without end in the Watch menu: node hinterland/tools/bouts.mjs [n=1] [at=20,40] [view=0] [great] [phone] [won] [game]. round=3.1: from the other side, LOOK=folder keeps the pictures, BIG=1 twice as sharp.
+//   n: the fight's number, at: seconds into it, won: on to its end as well, several fights: n=4/8 at=3,5/20, game: goes to it from inside the pit as somebody would, presses every button, and comes back out again.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -27,7 +27,7 @@ await p.goto(s.url + 'hinterland/index.html');
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 200000,
 });
-const n = +arg('n', 1),
+const ns = arg('n', '1').split('/').map(Number),
   film = () => p.waitForFunction(() => game.watch.on && game.watch.film?.tape, null, { timeout: 200000 }),
   go = (secs, dt = 1 / 30) =>
     p.evaluate(
@@ -86,43 +86,49 @@ if (has('game')) {
     first: document.querySelector('#watch .bout') === null,
   }));
   say(back.playing && back.room && !back.show && back.off < 0.7 && Math.abs(back.T) < 0.01 && !back.coin && back.first, `and one is back where one stood: ${JSON.stringify(back)}`); // prettier-ignore
-} else {
-  await p.evaluate(
-    ([n, great]) => {
-      game.shell.prefs.bout = n - 1;
-      game.watch.choose();
-      game.watch.start(game.watch.list.find(s => s.id === (great ? 'great fights' : 'fights')));
-    },
-    [n, has('great')],
-  );
-  await film();
-  await p.evaluate(v => (game.watch.film.eye.view = +v), arg('view', 0));
-  let t = 0;
-  for (const at of arg('at', '6,20').split(',').map(Number)) {
-    await go(at - t);
-    t = at;
-    await shot(`${n} ${at}`);
-    console.log(
-      await p.evaluate(() =>
-        JSON.stringify({
-          t: game.watch.film.tape.t,
-          stage: game.watch.film.tape.stage,
-          words: document.querySelector('#watch .bout').innerText.split('\n').slice(0, 9),
-          calls: game.stage.renderer.info.render,
-        }),
-      ),
+} else
+  for (const [i, n] of ns.entries()) {
+    await p.evaluate(() => game.watch.on && game.watch.leave?.());
+    await p.evaluate(
+      ([n, great]) => {
+        game.shell.prefs.bout = n - 1;
+        game.watch.choose();
+        game.watch.start(game.watch.list.find(s => s.id === (great ? 'great fights' : 'fights')));
+      },
+      [n, has('great')],
     );
-  }
-  if (has('won')) {
-    await p.evaluate(() => {
-      const f = game.watch.film;
-      while (!f.tape.over) f.tape.step(0.1);
+    await p.waitForFunction(n => game.watch.on && game.watch.film?.tape?.card.n === n, n, {
+      timeout: 200000,
     });
-    for (const at of [3, 5]) (await go(at === 3 ? 3 : 2), await shot(`${n} won ${at}`));
-    await go(8);
-    const now = await p.evaluate(() => game.watch.film.n);
-    say(now === n + 1, `and after fight ${n} comes fight ${now}`);
+    await p.evaluate(v => (game.watch.film.eye.view = +v), arg('view', 0));
+    let t = 0;
+    for (const at of (arg('at', '6,20').split('/')[i] ?? '6').split(',').map(Number)) {
+      await go(at - t);
+      t = at;
+      if (arg('round'))
+        await p.evaluate(r => (game.watch.film.eye.turn(r, 0), game.watch.film.eye.cut()), +arg('round'));
+      await shot(`${n} ${at}`);
+      console.log(
+        await p.evaluate(() =>
+          JSON.stringify({
+            t: game.watch.film.tape.t,
+            stage: game.watch.film.tape.stage,
+            words: document.querySelector('#watch .bout').innerText.split('\n').slice(0, 9),
+            calls: game.stage.renderer.info.render,
+          }),
+        ),
+      );
+    }
+    if (has('won')) {
+      await p.evaluate(() => {
+        const f = game.watch.film;
+        while (!f.tape.over) f.tape.step(0.1);
+      });
+      for (const at of [3, 5]) (await go(at === 3 ? 3 : 2), await shot(`${n} won ${at}`));
+      await go(8);
+      const now = await p.evaluate(() => game.watch.film.n);
+      say(now === n + 1, `and after fight ${n} comes fight ${now}`);
+    }
   }
-}
 await b.close();
 s.close();

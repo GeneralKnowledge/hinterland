@@ -23,9 +23,10 @@
   import { COATS as nest } from 'base/nests.js';
   import { COATS as shore } from 'base/seals.js';
   import { habit } from 'base/atease.js';
+  import { BeastFight, COATS as ring } from 'base/beastfight.js';
   import { COATS as dry } from 'base/drinkers.js';
 
-  const coats = { ...farm, ...wild, ...rove, ...small, ...rock, ...hole, ...nest, ...shore, ...dry, ...wood },
+  const coats = { ...farm, ...ring, ...wild, ...rove, ...small, ...rock, ...hole, ...nest, ...shore, ...dry, ...wood },
     out = { h: 0, rock: 0.2, hue: 0.5 },
     // level ground, a bank, and for wading a pool that falls away towards -z
     lay = { slope: 0, pool: 0 },
@@ -118,6 +119,38 @@
         });
       });
       return c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    },
+    // Two of them at each other (beastfight.js): so many moments of it, from one second to another, from the side of whoever is the first
+    ring(kind, seed, { w, h: H, from = 0, to = 8, look = 12, cols = 4, side = 90, size, high = 0.18, act }) {
+      Object.assign(lay, { slope: 0, pool: 0 });
+      stage.settle(0);
+      for (const k in sets) sets[k].draw([]);
+      const f = new BeastFight(seed, kind, { big: 0.5, quick: 0.6, game: 0.8, coat: 0 }, { big: 0.55, quick: 0.5, game: 0.8, coat: 1 }), // prettier-ignore
+        all = of(kind === 'dogs' ? 'dog' : 'gamecock'),
+        c = document.createElement('canvas'),
+        x = c.getContext('2d'),
+        said = [];
+      c.width = w * cols;
+      c.height = H * Math.ceil(look / cols);
+      const on = dt => (f.step(dt), (now += dt), (stage.U.uTime.value += dt), all.draw(f.men.map(m => m.look)));
+      while (act ? !f.men.some(m => m.act === act) && f.t < 170 : f.t < from) (on(1 / 50), (f.news.length = 0));
+      const t0 = f.t;
+      for (let i = 0; i < look; i++) {
+        while (f.t < t0 + ((to - from) * i) / look) on(1 / 50);
+        const [a, b] = f.men,
+          l = Math.atan2(b.x - a.x, b.z - a.z);
+        eye((a.x + b.x) / 2, kind === 'dogs' ? 0.5 : 0.32, (a.z + b.z) / 2, size ?? Math.max(kind === 'dogs' ? 2.4 : 1.2, f.D * 1.5), (l * 180) / Math.PI + side, high, w / H); // prettier-ignore
+        all.draw(f.men.map(m => m.look));
+        shot();
+        const X = (i % cols) * w, Y = Math.floor(i / cols) * H; // prettier-ignore
+        x.drawImage(stage.renderer.domElement, X, Y, w, H);
+        x.font = '13px sans-serif';
+        x.fillStyle = '#fff';
+        x.fillText(`${f.t.toFixed(2)} ${f.phase} ${f.men.map(m => `${m.act} ${m.hp.toFixed(2)}`).join(' / ')}`, X + 6, Y + 15); // prettier-ignore
+        said.push(...f.news.map(n => n.what + n.who));
+        f.news.length = 0;
+      }
+      return [c.toDataURL('image/jpeg', 0.92).split(',')[1], said.join(' ')];
     },
     // Frames of one of them doing something. look: so many moments in one strip, or film: pictures a second
     show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, herd = 1, young = 0.45 }) { // prettier-ignore

@@ -2,8 +2,9 @@
 // out of the planned fights (acts.js): to the knees and then the face, spun round, sitting down to look at it, doubled over, or with a leg gone from under them.
 import { Actor } from './acting.js';
 import { ACTS } from './acts.js';
+import { Tumble } from './tumble.js';
 
-const { sin, cos, atan2, PI } = Math;
+const { sin, cos, atan2, hypot, min, PI } = Math;
 // hit: from solid.js or battle.js, with part, side, dx, dz, edge; front: whether it came at them from in front; yaw: how they stand; thrust: a point and not an edge;
 // weight: as elsewhere, 1 is a good blow with a sword; off: something has come off; turns: whether they may end up on their side; luck: 0 to 1, their own.
 // Gives { name, mirror, lies }, lies as battle.js has it, or null: they just fall.
@@ -32,6 +33,39 @@ export function wayDown({
   if (weight >= 0.95 && hit?.edge)
     return take(0.35, 'spins', 'back', across < 0) ?? take(0.3, 'sinks', 'belly');
   return part === 'chest' && hit?.edge ? take(0.3, 'sinks', 'belly') : null;
+}
+// The same without a movement made for it: a loose body for as long as the blow has them (tumble.js), from the pose they were in, and then they lie as they came down.
+// pose: 63 numbers (Crowd.posed); at: { x, z, yaw, tall }; hit: from solid.js, with dx, dy, dz the way it went. tone: how much strength is left in them, 0 for the dead.
+export class Topples {
+  constructor(
+    pose,
+    at,
+    hit,
+    { weight = 1, tone = 0.2, awake = false, who = 0, vx = 0, vz = 0, ring = [] } = {},
+  ) {
+    const v = [hit?.dx ?? 0, (hit?.dy ?? 0) * 0.4, hit?.dz ?? 0],
+      l = hypot(...v) || 1,
+      n = (1.5 + 1.9 * min(1.7, weight)) / l,
+      part = hit?.part === 'leg' ? (hit.side > 0 ? 'legR' : 'legL') : hit?.part === 'head' || hit?.part === 'neck' ? 'head' : 'body'; // prettier-ignore
+    this.T = new Tumble(pose, at, { part, to: v.map(e => e * n), vx, vz, tone, awake, who, ring });
+    this.#says();
+  }
+  #says() {
+    const { T } = this;
+    Object.assign(this, { x: T.x, z: T.z, yaw: T.yaw, done: !T.loose, lies: T.lies, look: { plays: { made: T.a, whole: true } } }); // prettier-ignore
+  }
+  update(dt) {
+    this.T.step(dt);
+    this.#says();
+    return this;
+  }
+  // As what medley.js knows them from here on, and which way they then face: those on their back have the head behind them.
+  get kind() {
+    return this.lies === 'left' || this.lies === 'right' ? 'curled' : this.lies;
+  }
+  rests() {
+    return this.lies === 'belly' ? this.yaw : this.yaw + PI;
+  }
 }
 export class Down extends Actor {
   constructor(way, at) {

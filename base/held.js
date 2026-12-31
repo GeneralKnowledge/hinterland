@@ -88,6 +88,41 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.0165 }],
     end: [0, 0.58, 0],
   },
+  // as long as a forearm, with lead in the end of it: it goes under a belt
+  cosh: {
+    build(b) {
+      drum(b, [0, -0.07, 0], [0, 0.1, 0], 0.014, { ...rag(3), ...no }, 6);
+      drum(b, [0, 0.09, 0], [0, 0.27, 0], 0.021, { ...w, seed: 0.9, thin: 1.3 }, 7);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0.24, 0],
+  },
+  // to be lifted, and put down again, for no other reason
+  boulder: {
+    build(b) {
+      b.block(0, -0.12, 0, 0.32, 0.25, 0.27, { mat: 9, ...no, course: -1, seed: 0.4, tx: 0.78, tz: 0.8 });
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0, 0],
+  },
+  // for people who are not to be killed with it: as long as an arm, and wound in rag
+  stick: {
+    build(b) {
+      drum(b, [0, -0.1, 0], [0, 0.18, 0], 0.0145, { ...w, seed: 0.4 }, 6);
+      for (let i = 0; i < 6; i++) drum(b, [0, 0.16 + i * 0.065, 0], [0.004 * (i % 2), 0.232 + i * 0.065, 0], 0.026 + 0.004 * (i % 2), { ...rag(5), ...no }, 7); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0.5, 0],
+  },
+  // a bar for four fingers, with a knob over each
+  knuckles: {
+    build(b) {
+      stick(b, [0, -0.045, -0.052], [0, 0.045, -0.052], 0.0085, { ...I, thin: 1 });
+      for (const y of [-0.034, -0.011, 0.012, 0.035]) stick(b, [0, y, -0.052], [0, y, -0.071], 0.008, { ...I, thin: 0.6 }); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.012 }],
+    end: [0, 0, -0.07],
+  },
   // three blades on a strap across the back of the hand (prowls.js). The fist is at 0, the knuckles towards -z
   claw: {
     build(b) {
@@ -159,6 +194,15 @@ export const THINGS = {
     },
     grips: [{ at: [0, 0, 0], r: 0.0125 }],
     end: [0, 0.095, -0.01],
+  },
+  // the same knife, held to be driven downwards
+  dirk: {
+    build(b) {
+      drum(b, [0, -0.055, 0], [0, 0.055, 0], 0.0125, w, 6);
+      b.hex([[0.002, -0.055, 0.009], [-0.002, -0.055, 0.009], [-0.0004, -0.055, -0.011], [0.0004, -0.055, -0.011], [0.001, -0.2, 0.002], [-0.001, -0.2, 0.002], [-0.0003, -0.19, -0.002], [0.0003, -0.19, -0.002]], I); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0125 }],
+    end: [0, -0.19, 0],
   },
   whittled: {
     build(b) {

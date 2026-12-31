@@ -115,5 +115,5 @@ test('a hurt eye sees late, and a broken hand is spared', () => {
     }
   }
   assert.ok(left > 20 && right === 0, `${left} ${right}`);
-  assert.ok(wins({ hurt: { eyeL: 1, eyeR: 1 } }, {}, 20) < 0.45);
+  assert.ok(wins({ hurt: { eyeL: 1, eyeR: 1 } }, {}, 40) < 0.45);
 });

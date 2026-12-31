@@ -1,5 +1,5 @@
 // A bout of boxing.js for tools/staged.mjs, to look at the movements on bare ground:
-//   node base/tools/staged.mjs base/tools/bout.js from=3 to=6 look=12 at=3.2,1.4,0 see=0,1.1,0 [out=/tmp/bout.jpg]
+//   node base/tools/staged.mjs base/tools/bout.js from=3 to=6 look=12 at=3.2,1.4,0 see=0,1.1,0 [out=/tmp/bout.jpg]     'base/tools/bout.js?12': another seed
 // The seed also says who fights how: a boxer, a kicker, somebody with elbows and knees, or a brawler (STYLES in blows.js).
 import { Bout } from '../boxing.js';
 import { pose, spun } from '../acting.js';
@@ -7,7 +7,8 @@ import { pose, spun } from '../acting.js';
 const like = (skill, strong, o) => ({ skill, strong, tough: 0.6, quick: 0.6, heart: 0.7, bold: 0.6, ...o }),
   EVERY = 1 / 60;
 export const DRESS = { a: { dye: 3 }, b: { dye: 9 } };
-export function fight(seed = 5) {
+const SEED = +new URL(import.meta.url).search.slice(1) || 5;
+export function fight(seed = SEED) {
   const style = i => ['boxer', 'kicker', 'elbows', 'brawler'][i % 4],
     b = new Bout(
       seed,

@@ -442,8 +442,8 @@ const carrier = ({ at: [x, y] }) => abs(x) > 0.19 && y > 0.75 ? (y > 1.13 ? PART
 
 // What fists have done, for whoever has fought in a ring: wounds as boxing.js has them [{ place, side, much, t }], now: the time there. Always the same for the same,
 // so that one can go to and fro in a fight. was: what this gave before, to be used again.
-const PLACES = { brow: [0.034, 1.693, -0.083], cheek: [0.047, 1.632, -0.069], eye: [0.031, 1.667, -0.086], nose: [0.004, 1.63, -0.1], mouth: [0.008, 1.603, -0.088], rib: [0.115, 1.16, -0.085] }, // prettier-ignore
-  WORST = ['eye', 'cheek', 'brow', 'nose', 'mouth', 'rib'];
+const PLACES = { brow: [0.034, 1.693, -0.083], cheek: [0.047, 1.632, -0.069], eye: [0.031, 1.667, -0.086], nose: [0.004, 1.63, -0.1], mouth: [0.008, 1.603, -0.088], rib: [0.115, 1.16, -0.085], cut: [0.13, 1.2, -0.07] }, // prettier-ignore
+  WORST = ['cut', 'eye', 'cheek', 'brow', 'nose', 'mouth', 'rib'];
 export function beaten(wounds, now, seed, was) {
   if (!wounds.length) return undefined;
   const at = Math.floor(now * 4);
@@ -451,17 +451,23 @@ export function beaten(wounds, now, seed, was) {
   const g = { ...zero(), of: wounds, at, seed, any: true },
     adds = (part, k) => (g.on[ON[part]] = min(1, g.on[ON[part]] + k)),
     l = wounds.filter(w => PLACES[w.place] && w.t <= now).sort((a, b) => WORST.indexOf(a.place) - WORST.indexOf(b.place)); // prettier-ignore
-  for (const { place, side, much, t } of l) {
+  for (const { place, side, much, t, at: own, stays } of l) {
     const s = side || 1,
       p = PLACES[place],
       age = 1 - exp((t - now) / 25);
     g.wet = max(g.wet, 0.4 + 0.5 * exp((t - now) / 60));
-    if (place !== 'eye' && place !== 'rib') (adds('head', 0.045 * much * age), adds('chest', 0.09 * much * age), adds('belly', 0.06 * much * age)); // prettier-ignore
+    if (place === 'cut') (adds('chest', 0.25 * much * age), adds('belly', 0.6 * much * age), adds(side < 0 ? 'thighL' : 'thighR', 0.55 * much * age)); // prettier-ignore
+    else if (place !== 'eye' && place !== 'rib') (adds('head', 0.045 * much * age), adds('chest', 0.09 * much * age), adds('belly', 0.06 * much * age)); // prettier-ignore
     if (g.cuts.length >= CUTS) continue;
     const c = { at: [p[0] * s, p[1], p[2]], t: now - t, flows: 1, ran: age * (place === 'nose' ? 0.16 : 0.05 + 0.13 * much), I: [0, 0, 1] }; // prettier-ignore
     if (place === 'eye')
       Object.assign(c, { kind: 'eye', long: 0.03, wide: 0.012 + 0.006 * much, N: [0.15 * s, 1, 0], ran: 0.5 }); // prettier-ignore
-    else if (place === 'cheek')
+    else if (place === 'cut') {
+      // a knife: across them, or straight in
+      const n = Math.hypot(own[0], own[2]) || 1,
+        I = [-own[0] / n, 0, -own[2] / n];
+      Object.assign(c, { at: own, kind: stays ? 'stab' : 'slash', long: stays ? 0.05 : 0.17, wide: stays ? 0.01 : 0.014, I, N: [0.25 * I[2], 0.95, -0.25 * I[0]], ran: 0.5 * age + 0.3 }); // prettier-ignore
+    } else if (place === 'cheek')
       Object.assign(c, { kind: 'slash', long: 0.018 + 0.016 * much, wide: 0.003 + 0.005 * much, N: [-0.45 * s, 0.9, 0], I: [-0.5 * s, 0, 0.86] }); // prettier-ignore
     else if (place === 'brow')
       Object.assign(c, { kind: 'slash', long: 0.016 + 0.018 * much, wide: 0.002 + 0.004 * much, N: [0.3 * s, 0.95, 0] }); // prettier-ignore

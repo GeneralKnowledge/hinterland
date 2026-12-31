@@ -3,6 +3,7 @@
 //   node base/tools/beasts.mjs only=deer do=walk [look=8] [cols=4] [long=3 from=0 seconds] [side=90] [v=2 metres a second] [slope=0.3] [pool=1] [herd=7 of them, each its own way] [gear=saddle] [film=30, needs ffmpeg]
 //   node base/tools/beasts.mjs only=deer,nanny do=suckles young=0.5 long=20      a mother and her young one
 //   do is a name from DO in beasts.html or from DOINGS in base/doings.js
+//   node base/tools/beasts.mjs ring=cocks (or dogs) seed=7 [from=0 to=8 look=12 cols=4 side=90 size=1.4] [act=flies: from when one of them does that]      two in the pit (beastfight.js)
 //   node base/tools/beasts.mjs cost=1      how long each takes to make and to move
 import path from 'path';
 import fs from 'fs';
@@ -29,13 +30,18 @@ await Promise.race([
 const names = await p.evaluate(() => bench.names),
   only = o.only ? o.only.split(',') : names;
 if (o.cost) console.log(await p.evaluate(l => bench.cost(l), only));
-else if (o.do)
+else if (o.ring) {
+  const [jpg, said] = await p.evaluate(([k, s, q]) => bench.ring(k, s, q), [o.ring, n('seed') ?? 7, { w, h, act: o.act, ...Object.fromEntries(['from', 'to', 'look', 'cols', 'side', 'size', 'high'].map(k => [k, n(k)])) }]); // prettier-ignore
+  fs.writeFileSync(path.join(out, (o.name ?? o.ring) + '.jpg'), Buffer.from(jpg, 'base64'));
+  console.log(said);
+} else if (o.do)
   for (const kind of only)
     for (const what of o.do.split(',')) {
       const how = { w, h, ...Object.fromEntries(['look', 'film', 'long', 'from', 'side', 'size', 'slope', 'pool', 'cols', 'v', 'herd', 'young'].map(k => [k, n(k)])), gear: o.gear }, // prettier-ignore
         jpg = await p.evaluate(([k, d, q]) => bench.show(k, d, q), [kind, what, how]),
         name = path.join(out, o.name ?? `${kind}-${what}`);
-      if (o.film) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', o.film, '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '20', name + '.mp4'], { input: Buffer.concat(jpg.map(j => Buffer.from(j, 'base64'))) }); // prettier-ignore
+      if (o.film)
+        execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', o.film, '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '20', name + '.mp4'], { input: Buffer.concat(jpg.map(j => Buffer.from(j, 'base64'))) }); // prettier-ignore
       else fs.writeFileSync(name + '.jpg', Buffer.from(jpg, 'base64'));
       console.log(name);
     }

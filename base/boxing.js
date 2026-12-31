@@ -5,11 +5,15 @@
 //                               style: 'kicker' | 'elbows' | 'brawler' for whoever does more than box (STYLES in blows.js), who: any number, their own way of doing it
 //   b.step(dt)                  goes on; b.men[0].look is what the crowd is told of the first: { x, z, yaw, plays | act, go, seat }, from the middle of the ring
 //                               wind, worn: how much breath they come with and how beaten up, 0 to 1, hurt: what is already the matter with them (see HURT)
+//                               hides: 'knuckles' (a bar of brass in the rag round the right hand) | 'club' (a short one in the belt). See HIDDEN
 //   b.men[0].bars               how much breath is left, in tenths (BARS); every blow costs so many of them (PUNCHES[..].bars), and they come back at a steady rate
 //   b.men[0].hurt, .wounds      where they have been hurt, and what of it is open and bleeds: [{ place, side: -1 left | 1 right | 0, much, t }]
 //   level(skill)                'nobody', 'beginner', 'medium', 'expert' or 'champion' (LEVELS)
-//   b.over                      { won: 0 | 1, how: 'knocked out' | 'given up' | 'stopped', round, t } once it is
+//   b.over                      { won: 0 | 1, how: 'knocked out' | 'given up' | 'stopped' | 'cheated', round, t } once it is. 'cheated': the other one was found out
+//   b.blade                     a knife that has come out of the crowd (how.knife): { x, y, z, way, lies }; and .knife of one of the men, once it stays in them
 //   b.news                      what happened since it was last emptied: [{ what: 'hit' | 'blocked' | 'missed' | 'down' | 'up' | 'round' | 'over', who, hard, part, t }]
+//                               'knee', 'ground', 'rolls', 'apart': beaten to one knee, and the short scramble that comes of it when both are (scramble.js)
+//                               'foul' (hit with what was hidden), 'found' (that was seen), 'thrown', 'stabbed', 'sliced', 'pulled' (the knife)
 //                               and with how.wall 'people' instead of ropes 'shoved': the wall has thrown them back in, from part: [x, z]
 //
 // Nothing is played from a list, and no dice say whether something lands. A blow takes so long to get there; the other one takes so long to see it (#eyes) and to
@@ -19,9 +23,11 @@
 // something on a spring, and a blow is a push to those springs: so whatever somebody was doing is broken off by it at once, from the pose they are in.
 // A round lasts until one of them goes down. Then their friends have half a minute to get them on their feet; who does not come back to the line has lost.
 import { PART, OFF, JOINT } from './moves.js';
-import { pose, bent, rot, times, from, Actor, over, reach, tipOf, touching } from './acting.js';
+import { pose, spun, bent, rot, times, from, over, reach, tipOf, touching } from './acting.js';
 import { ACTS } from './acts.js';
 import { course, STYLES } from './blows.js';
+import { Tumble } from './tumble.js';
+import { Scramble } from './scramble.js';
 import { rng, hash } from './random.js';
 
 const { sin, cos, min, max, abs, hypot, atan2, exp, PI } = Math,
@@ -45,13 +51,17 @@ export const level = skill => LEVELS.findLast(l => skill >= l[1])?.[0] ?? 'nobod
 const NEEDS = { parry: [0.08, 0.1], shell: [0.09, 0.1], block: [0.1, 0.1], low: [0.1, 0.1], ward: [0.11, 0.2], pull: [0.12, 0.25], slip: [0.12, 0.25], duck: [0.14, 0.4], weave: [0.18, 0.5] }, // prettier-ignore
   // Where somebody can be hurt, each 0 (nothing) to 1: an eye that closes sees what comes from that side late, a brow bleeds into it, ribs cost breath, a hand
   // that is broken no longer hits, a leg makes them slow.
-  HURT = ['eyeL', 'eyeR', 'browL', 'browR', 'cheekL', 'cheekR', 'nose', 'mouth', 'ribL', 'ribR', 'handL', 'handR', 'legL', 'legR'], // prettier-ignore
+  HURT = ['eyeL', 'eyeR', 'browL', 'browR', 'cheekL', 'cheekR', 'nose', 'mouth', 'ribL', 'ribR', 'handL', 'handR', 'legL', 'legR', 'cutL', 'cutR'], // prettier-ignore
   OPENS = { brow: 0.3, cheek: 0.45, nose: 0.28, mouth: 0.4, rib: 0.75 }, // from here on the skin has burst
   BROKEN = 0.8,
   // the forearm that is in the way: so near to the way of the fist, in metres
   THICK = 0.085,
-  RINGS = 0.8; // how much a blow to the head shakes them
-const CORNERS = [[-1, -1], [1, 1]], // prettier-ignore
+  RINGS = 0.8, // how much a blow to the head shakes them
+  // What can be hidden: how much harder it hits, and how much of it is seen each time, by whoever is looking. A bout has so many eyes on it (Bout.eyes); once
+  // they have seen that much, it is over.
+  HIDDEN = { knuckles: { hard: 1.3, shows: 0.05 }, club: { hard: 1, shows: 0.4 } },
+  FLIES = 11; // a thrown knife, in metres a second
+const CORNERS = [[-1, -1], [1, 1], [-1, 1], [1, -1]], // prettier-ignore
   STOOL = HALF - 0.38,
   FAR = 1.32, // how far apart they are when nobody is trying anything
   LINE = 0.62; // from the middle to the mark each of them comes up to
@@ -84,6 +94,29 @@ Object.assign(PUNCHES, {
   spinelbow: MOVE('spinelbow', 0.48, 1.15, 'round'),
   headbutt: MOVE('headbutt', 0.36, 0.8, 'straight'),
 });
+// From one knee: into the other one's knee, or the belly.
+Object.assign(PUNCHES, {
+  kneepunch: { lands: 0.29, near: 0.86, force: 0.7, bend: [14, 6, -30], on: 0.08, arc: 'straight', leg: true, fells: true },
+  lowpunch: { lands: 0.3, near: 0.8, force: 0.6, bend: [4, 2, -30], on: 0.08, arc: 'straight', body: true },
+}); // prettier-ignore
+// Out of the belt, once round, and back in again. tool: how far it reaches beyond the hand.
+PUNCHES.club = {
+  lands: 0.5,
+  near: 1.02,
+  force: 1.3,
+  bend: [12, 4, -44],
+  on: 0.08,
+  arc: 'round',
+  tool: 0.2,
+  right: true,
+  belt: true,
+};
+// With a stick as long as an arm, wound in rag so that it breaks nothing that matters.
+Object.assign(PUNCHES, {
+  stick: { lands: 0.4, near: 1.22, force: 0.82, bend: [12, 4, -44], on: 0.08, arc: 'round', tool: 0.36, right: true },
+  lowstick: { lands: 0.38, near: 1.18, force: 0.7, bend: [18, 8, -36], on: 0.08, low: 0.12, arc: 'round', tool: 0.36, right: true, body: true },
+  poke: { lands: 0.33, near: 1.24, force: 0.5, bend: [14, 4, -26], on: 0.14, arc: 'straight', tool: 0.4, right: true, body: true },
+}); // prettier-ignore
 // What each costs, in bars: a jab half of one, a kick to the head two.
 for (const P of Object.values(PUNCHES))
   P.bars = Math.round(4 * (0.3 + 0.85 * P.force) * (P.tires ?? 1) * (P.wild ? 1.4 : 1)) / 4;
@@ -118,6 +151,7 @@ const ANSWERS = {
   kicker: ['jab', 'cross', 'knifehand', 'frontkick', 'sidekick', 'legkick'],
   elbows: ['jab', 'cross', 'elbow', 'elbowup', 'knee'],
   brawler: ['jab', 'cross', 'headbutt', 'knee', 'uppercut'],
+  sticks: ['poke', 'stick', 'lowstick', 'jab'],
 };
 const WILD = [['swing'], ['swing', 'swing'], ['cross', 'swing'], ['swing', 'swing', 'swing']];
 
@@ -138,9 +172,12 @@ const HX = 0,
   QUICK = [17, 15, 17, 17, 17, 19, 19, 21, 17, 17, 17];
 
 class Boxer {
-  constructor(bout, i, o, r) {
+  // team: 0 or 1, next: a second one of them, in a corner of their own.
+  constructor(bout, i, o, r, team = i, next = false) {
     this.bout = bout;
     this.i = i;
+    this.team = team;
+    this.corner = CORNERS[team + 2 * next];
     this.r = r;
     this.o = {
       skill: 0.5,
@@ -155,13 +192,13 @@ class Boxer {
     };
     this.style = STYLES[this.o.style] ?? null; // none: a boxer
     this.side = this.o.lefty ? -1 : 1; // -1: everything the other way round, the right hand in front
-    [this.x, this.z] = CORNERS[i].map(v => v * STOOL);
+    [this.x, this.z] = this.corner.map(v => v * STOOL);
     this.yaw = atan2(this.x, this.z);
     this.vx = this.vz = 0;
     this.wind = o.wind ?? 1; // breath
     this.spent = 0; // since when they have done nothing that costs any
     this.hurt = Object.fromEntries(HURT.map(k => [k, o.hurt?.[k] ?? 0]));
-    this.wounds = []; // a new list whenever something is added, so that whoever keeps an old one still has it as it was
+    this.wounds = o.wounds ?? []; // a new list whenever something is added, so that whoever keeps an old one still has it as it was
     this.daze = 0; // how much the last blows still ring
     this.worn = o.worn ?? 0; // what does not come back before tomorrow
     this.face = 0; // how it looks
@@ -179,13 +216,17 @@ class Boxer {
     this.def = null;
     this.beat = r() * 6;
     this.a = new Float64Array(63);
+    this.hides = o.hides ?? null;
+    this.noticed = 0; // how much of that has been seen
+    this.knife = null; // one that stays in them: { at, way } on somebody at rest
+    this.bleeds = o.bleeds ?? 0; // out of what a blade has opened: so much worn a second
     this.count = { thrown: 0, landed: 0, blocked: 0, missed: 0, downs: 0 };
     this.#stance();
     this.q.set(this.to);
     this.places();
   }
   get other() {
-    return this.bout.men[1 - this.i];
+    return this.bout.foe(this);
   }
   // How well everything still goes: 1 fresh, less when out of breath or dazed.
   get fresh() {
@@ -210,6 +251,12 @@ class Boxer {
   #costs(bars) {
     return (bars / BARS) * (1.3 - 0.4 * this.o.skill) * (1.15 - 0.3 * this.o.tough);
   }
+  spends(bars) {
+    this.#spends(bars);
+  }
+  reads(p, side) {
+    return this.#eyes(p, side);
+  }
   #spends(bars) {
     this.wind = max(0, this.wind - this.#costs(bars));
     this.spent = 0;
@@ -230,7 +277,15 @@ class Boxer {
     to[NOD] = 6 + 6 * o.skill;
     to[TILT] = 0;
     to[FACE] = -s * 20;
-    if (this.style) {
+    if (this.knee) {
+      // one knee on the ground, the other foot before it
+      const k = this.knee.up ? 1 - smooth(this.knee.up / 0.5) : smooth(this.knee.t / 0.22);
+      to[HY] += (0.5 - to[HY]) * k;
+      to[HF] += 0.03 * k;
+      to[TURN] *= 1 - 0.4 * k;
+      to[FACE] *= 1 - 0.4 * k;
+      to[NOD] -= 14 * k; // they have to look up
+    } else if (this.style) {
       const [low, bow, turn] = this.style.stand;
       to[HY] -= low;
       to[BOW] += bow;
@@ -296,6 +351,7 @@ class Boxer {
     // blood runs into the eye, until somebody wipes it off
     if (this.mode === 'box') for (const s of 'LR') if (H['brow' + s] > OPENS.brow) H['eye' + s] = min(0.75, max(H['eye' + s], H['eye' + s] + dt * 0.006 * H['brow' + s])); // prettier-ignore
     if (this.mode === 'corner') for (const s of 'LR') if (H['eye' + s] > 0.2) H['eye' + s] = max(0.2, H['eye' + s] - dt * 0.006); // prettier-ignore
+    if (this.bleeds) this.#bleeds(dt);
     this.breath = (this.breath ?? 0) + dt * (3 + 5 * (1 - this.wind));
     this.beat += dt * (3.2 + 3.5 * this.o.quick) * (0.5 + 0.5 * this.fresh);
     if (this.mode === 'box') this.#box(dt);
@@ -303,6 +359,11 @@ class Boxer {
     else this.#walks(dt);
   }
   #box(dt) {
+    if (this.ground) {
+      // the one who came down on the other one does it for both
+      if (this.ground.top === this) this.ground.step(dt);
+      return;
+    }
     const { other: O, bout } = this,
       D = (this.D = hypot(O.x - this.x, O.z - this.z)),
       to = atan2(this.x - O.x, this.z - O.z),
@@ -324,6 +385,7 @@ class Boxer {
       if (this.punch?.go) this.#goes();
       else if (!this.clinch) this.#moves(dt, D);
     }
+    if (this.knee) this.#kneels(dt, D);
     if (this.def) this.#defends();
     if (this.reel > 0) this.#reels();
     this.#springs(dt);
@@ -336,7 +398,9 @@ class Boxer {
     const { o, r, other: O } = this;
     this.rest -= dt * (0.5 + 0.5 * this.fresh);
     if (this.you) return this.#told(D);
+    if (this.knee) return this.#low(dt, D);
     if (this.list.length) return this.#next(D);
+    if (this.hides === 'club' && this.#cheats(D)) return;
     if (this.#answers(dt, D)) return;
     // out of breath: whoever knows better keeps away until it is back
     if (this.wind < 0.22 && o.skill > 0.3 && !(O.reel > 0.15)) this.airs = 0.35 + 0.3 * o.skill;
@@ -346,6 +410,8 @@ class Boxer {
       else this.airs = 0;
     }
     if (this.rest > 0 || this.def) return;
+    // two on one get into each other's way, and mostly let each other go first
+    if (this.bout.men.length > 2 && r() > 0.02 + 0.06 * o.bold && this.bout.men.some(m => m !== this && m.team === this.team && m.mode === 'box' && m.other === O && (m.punch || m.list.length))) return; // prettier-ignore
     if (this.airs && r() > dt * 0.5) return;
     // too tired, too close and too dazed: hang on to them
     if (
@@ -376,8 +442,144 @@ class Boxer {
     this.keen = 0.7 + r() * 0.8; // for how long they try to get near enough
     this.#next(D);
   }
+  // ---- on one knee
+  // They have gone down on it: hurt there, out of breath or not quite here any more. secs: for how long at least.
+  kneels(secs, soft = false) {
+    this.knee = { t: 0, long: secs, up: 0 };
+    this.away = 0;
+    if (soft) return;
+    this.punch = this.def = this.clinch = null;
+    this.list.length = 0;
+    this.vx *= 0.3;
+    this.vz *= 0.3;
+    this.bout.tells('knee', this, 0.5);
+  }
+  #kneels(dt, D) {
+    const { knee: K, other: O } = this;
+    K.t += dt;
+    if (K.up) {
+      if ((K.up += dt) > 0.5) this.knee = null;
+      return;
+    }
+    // up again as soon as they can, though not into a fist
+    const free = !O.punch || O.punch.done || D > 1.25;
+    if (this.reel <= 0 && !this.punch && ((K.t > K.long && free) || K.t > K.long + 1.4)) K.up = dt;
+    // both of them down and within reach: whoever has more left goes for the other one
+    if (O.knee && !O.knee.up && D < 1.15 && K.t > 0.45 && O.knee.t > 0.25 && this.fresh * (0.5 + this.o.strong) >= O.fresh * (0.5 + O.o.strong)) this.bout.grounds(this); // prettier-ignore
+  }
+  // What can be done from there: a fist into the knee before them as soon as that is open, or into the belly.
+  #low(dt, D) {
+    const { o, other: O } = this;
+    if (this.rest > 0 || this.def || this.reel > 0 || this.knee.up || this.knee.t < 0.35) return;
+    const n = O.punch && !O.punch.done && o.skill < 0.7 ? null : D < PUNCHES.kneepunch.near + 0.09 && O.hurt.legL + O.hurt.legR < 1.6 && !O.knee ? 'kneepunch' : D < PUNCHES.lowpunch.near + 0.09 ? 'lowpunch' : null; // prettier-ignore
+    if (!n || this.#costs(PUNCHES[n].bars) > this.wind) return;
+    this.throws(n);
+    this.rest = 0.5 + 0.8 * (1 - this.fresh);
+  }
+  // From the ground back on to their feet: where hands and feet are then. was: the pose they were in, and where.
+  keeps(was) {
+    const { v } = this,
+      T = this.o.tall,
+      a = spun(was.a, was.yaw - this.yaw),
+      [right, on] = seen(this.yaw, was.x - this.x, was.z - this.z);
+    a[0] += right / T;
+    a[2] -= on / T;
+    this.fade = { a, t: this.t, long: 0.8 };
+    this.was = null;
+    v.fill(0);
+    this.#stance();
+    this.q.set(this.to);
+    this.q[HY] = 0.5;
+    this.mode = 'box';
+    this.places();
+    this.feet.forEach((f, i) => {
+      const [x, z] = this.#home(i);
+      Object.assign(f, { x, z, up: 0, t: 1 });
+    });
+  }
+  // ---- what is against the rules
+  // With the club: when it goes badly, the other one does not see it coming, and there has not been too much of it already. Whoever is good judges that better.
+  #cheats(D) {
+    const { o, other: O, bout } = this,
+      P = PUNCHES.club;
+    if (D > P.near + 0.06 || bout.t - (this.fouled ?? -99) < 7 || this.wind < 0.15 || O.punch?.go)
+      return false;
+    const bad = this.worn + 0.35 * this.daze + 0.2 * (1 - this.wind) - O.worn - 0.2 * (1 - O.wind),
+      thinks = bout.eyes * (1 + (1 - o.skill) * 0.5 * (o.bold - 0.3)); // how much they believe they can still do
+    if (bad < 0.16 - 0.2 * o.bold || !(O.reel > 0.1 || O.punch?.missed || O.wind < 0.3)) return false;
+    if (this.noticed + this.#shows('club') > thinks && bad < 0.5) return false;
+    this.throws('club');
+    return true;
+  }
+  #shows(what) {
+    return HIDDEN[what].shows * (1.35 - 0.7 * this.o.skill);
+  }
+  // A blow with it has landed, or the club was out for nothing.
+  #fouls(what, k = 1) {
+    this.fouled = this.bout.t;
+    this.noticed += this.#shows(what) * k;
+    this.bout.tells('foul', this, k, what);
+  }
+  // Out of the crowd, and it goes where it has met them. part: 'body' | 'head'; stays: it is still in there. from: the way it flies, in the ring.
+  cuts(way, up, stays) {
+    const { hurt: H, v } = this,
+      [r, f] = seen(this.yaw, way[0], way[2]),
+      l = hypot(r, f) || 1,
+      // as somebody at rest has it, who looks along -z: the side it came from
+      at = [(-r / l) * 0.15, clamp(up / this.o.tall, 1.08, 1.36), (f / l) * 0.1],
+      side = Math.sign(at[0]) || 1,
+      K = side < 0 ? 'cutL' : 'cutR';
+    H[K] = min(1, max(H[K], stays ? 0.9 : 0.55));
+    this.#opens('cut', side, H[K], { at, stays });
+    this.wind *= stays ? 0.5 : 0.7;
+    this.worn += stays ? 0.22 : 0.1;
+    this.bleeds += stays ? 0.0016 : 0.0022; // as long as it is in there it also keeps it shut
+    if (stays) this.knife = { at, way: [r / l, 0, -f / l] };
+    this.punch = this.def = null;
+    this.list.length = 0;
+    this.reel = max(this.reel ?? 0, 0.45);
+    this.hit = { part: 'body', arc: 'straight', s: side, k: 0.8, t: 0, long: 0.45 };
+    v[BOW] += 90;
+    v[LEAN] -= side * 120;
+    v[HY] -= 0.6;
+    this.vx += way[0] * 0.5;
+    this.vz += way[2] * 0.5;
+    this.bout.tells(stays ? 'stabbed' : 'sliced', this, 0.9, 'body');
+    if (stays && this.o.heart < 0.75 && !this.knee) this.kneels(1.1 + 0.8 * (1 - this.fresh));
+  }
+  // What is done to whoever cannot get up any more. aims: how far beside the middle of the chest.
+  pierced([x, z]) {
+    const side = Math.sign(x) || 1;
+    this.#opens('cut', side, 1, { at: [x, 1.24 + z, -0.1], stays: false });
+    this.hurt.cutL = this.hurt.cutR = 1;
+    this.bout.tells('pierced', this, 1, 'body');
+  }
+  // And they stay as they lie. a: the pose
+  stays(a) {
+    this.ground = null;
+    this.tumble = new Tumble(
+      a,
+      { x: this.x, z: this.z, yaw: this.yaw, tall: this.o.tall },
+      { tone: 0, half: HALF },
+    );
+    this.goes('down');
+    this.dead = true;
+    this.lies = this.turns = Infinity;
+  }
+  // It runs, until there is time on the stool: then it comes out, and somebody ties a rag round.
+  #bleeds(dt) {
+    this.worn += this.bleeds * dt;
+    if (this.mode !== 'corner' || this.t < 6) return;
+    if (this.knife) {
+      this.knife = null;
+      this.worn += 0.06;
+      this.bout.tells('pulled', this, 0.5);
+    }
+    this.bleeds = min(this.bleeds, 0.0006);
+  }
   // Which hand, or side, it is done with: 0 left, 1 right. Nobody hits with a broken one if they have another.
   #hand(P) {
+    if (P.right) return 1;
     const h = +(P.lead ? this.side < 0 : this.side > 0);
     if (P.act && !/punch|hand/.test(P.act)) return h;
     const [l, r] = [this.hurt.handL, this.hurt.handR];
@@ -446,12 +648,18 @@ class Boxer {
       { o, r, other: O } = this,
       hand = this.#hand(P),
       lands = this.#lasts(P);
+    if (this.#iron(P, hand)) this.count.foul = (this.count.foul ?? 0) + 1;
     this.punch = { name, P, hand, t: 0, lands, back: lands * 0.75, from: [...this.hands[hand].p], to: null, off: [0, 1, 2].map(() => (r() - 0.5) * (P.wild ? 0.2 : 0.17 - 0.13 * o.skill)) }; // prettier-ignore
     if (P.act) this.#sets(this.punch);
     this.#spends(P.bars);
     this.count.thrown++;
     this.def = null;
+    this.punch.by = this;
     O.sees(this.punch);
+  }
+  // Whether there is brass in it.
+  #iron(P, hand) {
+    return this.hides === 'knuckles' && hand === 1 && (!P.act || /punch/.test(P.act));
   }
   // A movement of the whole body: from where they stand now it goes over the ground the way it was recorded, in steps as long as it takes to get there.
   #sets(p) {
@@ -542,6 +750,14 @@ class Boxer {
       else if (!P.body) p.to[2] -= 0.08;
       if (P.act === 'headbutt') p.to[2] -= 0.1; // there are two heads there
       if (P.body && P.arc !== 'round') p.to[2] -= 0.1;
+      if (P.tool) {
+        // it is the club that is to be there, and the hand that far before it
+        const s = this.at.arms[p.hand],
+          d = p.to.map((e, i) => e - s[i]),
+          l = hypot(...d) || 1;
+        p.tool = d.map(e => (e / l) * P.tool);
+        p.to = p.to.map((e, i) => e - p.tool[i]);
+      }
     }
     // an arm that is in the way: it lands on that
     if (u > 0.72 && !p.caught && !p.done) {
@@ -549,9 +765,10 @@ class Boxer {
       if (c) {
         p.caught = c;
         p.to = this.mine(O.out(c.at));
-        const l = hypot(p.to[0], p.to[2]);
-        p.to[0] *= 1 - 0.09 / l;
-        p.to[2] *= 1 - 0.09 / l;
+        const l = hypot(p.to[0], p.to[2]),
+          k = 0.09 + (P.tool ?? 0);
+        p.to[0] *= 1 - k / l;
+        p.to[2] *= 1 - k / l;
       }
     }
     if (p.go) {
@@ -596,16 +813,19 @@ class Boxer {
   #lands(p) {
     const O = this.other,
       { P } = p,
-      h = O.mine(this.out(p.go ? this.#strides(p) : this.#reaches(p.to, p.hand))),
+      end = p.go ? this.#strides(p) : this.#reaches(p.to, p.hand),
+      h = O.mine(this.out(p.tool ? end.map((e, i) => e + p.tool[i]) : end)),
       a = P.body ? O.at.body : P.leg ? O.at.leg : O.at.head,
       d = P.body
         ? max(0, hypot(h[0] - a[0], h[2] - a[2]) - 0.14, abs(h[1] - a[1]) - 0.1)
         : P.leg
           ? max(0, hypot(h[0] - a[0], h[2] - a[2]) - 0.1, abs(h[1] - a[1]) - 0.15)
           : hypot(h[0] - a[0], h[1] - a[1], h[2] - a[2]) - 0.07,
-      fist = !P.act || /punch|knifehand/.test(P.act),
+      iron = this.#iron(P, p.hand),
+      fist = !iron && !P.tool && (!P.act || /punch|knifehand/.test(P.act)),
       K = p.hand ? 'handR' : 'handL',
-      force = P.force * (0.6 + 0.8 * this.o.strong) * (0.5 + 0.5 * this.fresh) * (fist && this.hurt[K] > BROKEN ? 0.35 : 1); // prettier-ignore
+      force = P.force * (0.6 + 0.8 * this.o.strong) * (0.5 + 0.5 * this.fresh) * (fist && this.hurt[K] > BROKEN ? 0.35 : 1) * (iron ? HIDDEN.knuckles.hard : 1); // prettier-ignore
+    p.iron = iron || !!P.belt;
     // bone on bone: the top of a head and the point of an elbow are harder than a hand
     const hard = p.caught ? 0.5 : !P.body && !P.leg && d < 0.13 ? (h[1] - a[1] > 0.02 ? 1 : 0.3) : 0;
     if (fist && hard) {
@@ -621,15 +841,18 @@ class Boxer {
       p.back *= 1.2;
       this.count.blocked++;
       O.catches(this, p, force);
+      if (P.belt) this.#fouls('club', 0.8);
     } else if (d < 0.13) {
       const clean = d < 0.075 ? 1 : 0.4;
       this.count.landed++;
       O.struck(this, p, force * clean, clean < 1, [h[0] - a[0], h[1] - a[1]]);
+      if (p.iron) this.#fouls(P.belt ? 'club' : 'knuckles', clean);
     } else {
       p.missed = true;
       this.count.missed++;
       p.back *= P.wild ? 2 : 1.45; // there was nothing to stop it: it takes a moment to be back
       this.#spends(0.15);
+      if (P.belt) this.#fouls('club', 1.2); // there it is, in the air, for everybody to see
       this.bout.tells('missed', this, 0, part(P));
       if (P.wild) this.v[TURN] += (p.hand ? -1 : 1) * 240; // it takes them round with it
     }
@@ -655,6 +878,8 @@ class Boxer {
   // The other one's shoulder has moved. What they do about it, if they can still do anything.
   sees(p) {
     if (this.mode !== 'box' || this.clinch || this.you) return;
+    // nobody sees what comes from behind them
+    if (p.by && p.by !== this.other && this.mine([p.by.x, 0, p.by.z])[2] < 0.1) return;
     const { o, r } = this,
       { P } = p,
       side = p.hand ? -1 : 1, // on which side of me it comes: their right is my left
@@ -836,18 +1061,22 @@ class Boxer {
     this.v[TURN] -= s * 40 * force;
     this.wind = max(0, this.wind - 0.03 * force);
     this.worn += 0.008 * force;
+    if (p.iron) {
+      const K = p.caught.hand ? 'handR' : 'handL';
+      this.hurt[K] = min(1, this.hurt[K] + 0.3 * force);
+    }
     this.#pushed(who, 0.35 * force);
     this.bout.tells('blocked', who, force, part(p.P));
     this.rest = min(this.rest, 0.1 + 0.4 * this.r()); // and now it is their turn
   }
   // Skin that has burst: seen from now on.
-  #opens(place, side, much) {
-    this.wounds = [...this.wounds.filter(w => w.place !== place || w.side !== side), { place, side, much, t: this.wounds.find(w => w.place === place && w.side === side)?.t ?? this.bout.t }]; // prettier-ignore
+  #opens(place, side, much, more) {
+    this.wounds = [...this.wounds.filter(w => w.place !== place || w.side !== side), { ...more, place, side, much, t: this.wounds.find(w => w.place === place && w.side === side)?.t ?? this.bout.t }]; // prettier-ignore
   }
   // What it does to the place it has met. off: from the middle of the head, or the body, to the right and up, in metres; edge: elbows and heads cut, fists bruise.
-  #marks(P, s, force, off) {
+  #marks(P, s, force, off, iron) {
     const { hurt: H, o } = this,
-      edge = /elbow|headbutt/.test(P.act ?? ''),
+      edge = iron || /elbow|headbutt/.test(P.act ?? ''),
       n = 0.14 * force * (1.35 - 0.6 * o.tough),
       adds = (place, side, by) => {
         const k = place + (side ? (side < 0 ? 'L' : 'R') : '');
@@ -870,7 +1099,7 @@ class Boxer {
       s = p.hand ? -1 : 1, // where it came from, on my side
       { P } = p,
       k = clamp(force, 0.1, 1.3);
-    this.#marks(P, s, force, off);
+    this.#marks(P, s, force, off, p.iron);
     // whatever they were at is over
     if (!graze || force > 0.3) {
       this.punch = this.def = null;
@@ -930,12 +1159,18 @@ class Boxer {
     this.bout.tells('hit', who, force, part(P));
     const { throws } = this.bout.how;
     if (throws && throws.who === this.i && this.bout.round >= throws.round && k > 0.25)
-      return this.falls(p, true);
+      return this.falls({ ...p, force: k }, true);
+    // how near that was to being the end of it
+    const least = 1 + 0.22 * o.heart - 0.22 * min(1.6, this.worn) - 0.1 * this.#long;
     if (
       this.daze > 1 + 0.22 * o.heart - 0.22 * min(1.6, this.worn) - 0.1 * this.#long ||
       (P.body && this.wind < 0.05 && k > 0.45 && r() < 0.5)
     )
-      this.falls(p);
+      return this.falls({ ...p, force: k });
+    // not quite: on to one knee
+    const leg = max(this.hurt.legL, this.hurt.legR);
+    if (!this.ground && !this.knee && ((k > 0.35 && this.daze > least - 0.17) || (P.leg && k > 0.3 && (P.fells || leg > 0.55)) || (P.body && k > 0.4 && this.wind < 0.14)))
+      this.kneels(0.9 + 0.9 * (1 - this.fresh) + 0.7 * r()); // prettier-ignore
   }
   #pushed(who, by) {
     const d = hypot(this.x - who.x, this.z - who.z) || 1;
@@ -961,59 +1196,69 @@ class Boxer {
     // dazed, they sway
     to[UR] += 0.12 * min(1, this.daze) * sin(this.t * 5.2);
   }
-  // Down. Which way follows from what brought them down.
+  // Down. The blow takes them the way it went, for as long as it has them (tumble.js); then they are somebody again who lies there, and gets up or does not.
   falls(p, played = false) {
     const { P, hand } = p ?? { P: PUNCHES.cross, hand: 1 },
-      s = hand ? -1 : 1,
-      { r } = this,
-      out = !played && this.daze > 1.12 + 0.5 * this.o.heart,
-      name = P.leg ? 'buckles' : P.body
-        ? r() < 0.6 ? 'folds' : 'buckles'
-        : P.arc === 'round'
-          ? out && r() < 0.5 ? 'spins' : r() < 0.55 ? 'fallsaside' : 'buckles'
-          : P.arc === 'under' || r() < 0.55 ? 'fallsback' : r() < 0.5 ? 'sinks' : 'sitsdown'; // prettier-ignore
+      s = hand ? -1 : 1, // the side it came from
+      { r, o, other: O } = this,
+      k = clamp(p?.force ?? 0.6, 0.2, 1.2),
+      out = !played && this.daze > 1.12 + 0.5 * o.heart,
+      d = hypot(this.x - O.x, this.z - O.z) || 1,
+      on = [(this.x - O.x) / d, (this.z - O.z) / d],
+      aside = world(this.yaw, -s, 0),
+      way = (a, b, up) => [on[0] * a + aside[0] * b, up, on[1] * a + aside[1] * b],
+      blow = P.leg
+        ? { part: s > 0 ? 'legR' : 'legL', to: way(0.4, 1.4 + 1.8 * k, 0) }
+        : P.body
+          ? { part: 'body', to: P.arc === 'round' ? way(0.5, 0.9 + 0.9 * k, 0) : way(0.8 + 1.1 * k, 0, 0) }
+          : P.arc === 'round'
+            ? { part: 'head', to: way(0.5, 1.2 + 2.2 * k, 0.1) }
+            : P.arc === 'under'
+              ? { part: 'head', to: way(0.9 + 1.4 * k, 0.3, 0.6 + k) }
+              : { part: 'head', to: way(1.2 + 2 * k, 0.25, 0.2) }; // prettier-ignore
+    this.foe = { x: O.x, z: O.z, r: 0.2 };
+    // out on their feet: stiff as a post, or everything goes at once
+    const tone = out ? (r() < 0.45 ? 0.95 : 0.05) : P.body ? 0.1 + 0.3 * r() : 0.3 + 0.5 * r(),
+      people = this.bout.how.wall === 'people';
+    this.tumble = new Tumble(this.#shape(), { x: this.x, z: this.z, yaw: this.yaw, tall: o.tall }, {
+      ...blow, tone, awake: !out, vx: this.vx * 0.5, vz: this.vz * 0.5, who: r(), half: HALF, wide: people ? 0.35 : 0.08, ring: [this.foe],
+    }); // prettier-ignore
+    if (this.ground) this.ground.lets(O);
+    this.knee = null;
     this.mode = 'down';
     this.t = 0;
     this.punch = this.def = this.clinch = null;
     this.reel = 0;
     this.list.length = 0;
     this.count.downs++;
-    // the feet slip on wet sand: they still go a little the way they were pushed
-    this.actor = new Actor(name, { x: this.x, z: this.z, yaw: this.yaw, tall: this.o.tall, mirror: s > 0 });
-    this.actor.pace = 0.9 + 0.2 * r(); // an Actor's own goes by how many there were before it: the same bout has to end the same
-    this.actor.slide = [this.vx * 0.6, this.vz * 0.6];
     this.vx = this.vz = 0;
     const left =
       (played ? 0 : 1) *
-      (this.o.heart * 1.15 +
-        0.3 * this.o.tough +
+      (o.heart * 1.15 +
+        0.3 * o.tough +
         0.75 -
         this.worn * 0.62 -
-        0.32 * this.count.downs * (1 - 0.6 * this.o.heart) -
+        0.32 * this.count.downs * (1 - 0.6 * o.heart) -
         (out ? 0.3 : 0) -
         0.3 * r());
     this.lies = left > 0 ? 2.6 + 7 * clamp(1 - left, 0, 1) + 3 * r() : Infinity;
+    // whoever lies there for long comes to on their side
+    this.turns = this.lies > 5.5 && r() < 0.6 ? 3 + 2 * r() : Infinity;
     this.bout.fell(this, left > 0, played);
   }
   #down(dt) {
-    const A = this.actor;
-    A.update(dt);
-    // whoever falls against the ropes stays inside them; out from between people's feet they are helped, and that takes a moment
-    const people = this.bout.how.wall === 'people',
-      m = HALF - (people ? 0.6 : 0.25),
-      k = people ? min(1, 2.5 * dt) : 1;
-    A.o[0] -= k * (max(0, A.x - m) + min(0, A.x + m));
-    A.o[1] -= k * (max(0, A.z - m) + min(0, A.z + m));
-    if (this.t > this.lies && A.name !== 'getsup') {
-      A.now('getsup');
-      this.up = this.t + A.long / A.pace;
+    const { tumble: T, other: O } = this;
+    [this.foe.x, this.foe.z] = [O.x, O.z];
+    T.step(dt);
+    [this.x, this.z] = [T.x, T.z];
+    if (this.t > this.turns && !T.loose) {
+      this.turns = Infinity;
+      T.turns();
     }
-    if (this.up && this.t > this.up) {
-      this.up = null;
-      this.x = A.x;
-      this.z = A.z;
-      this.yaw = A.yaw;
-      this.actor = null;
+    if (this.t > this.lies && !T.stands) T.rises(2.5 + 1.3 * this.r());
+    if (T.up) {
+      this.yaw = T.yaw;
+      this.tumble = null;
       this.daze = min(this.daze, 0.45);
       this.bout.tells('up', this, 0);
       this.goes('corner');
@@ -1044,6 +1289,7 @@ class Boxer {
     const { o } = this,
       O = this.other;
     let on = 0;
+    if (this.knee) return this.#go(dt, 0, 0);
     if (this.you) return this.#go(dt, this.you.on * 1.5, this.you.by * 1.3);
     if (this.away > 0) {
       this.away -= dt;
@@ -1061,14 +1307,27 @@ class Boxer {
       this.idle = this.r() < 0.3;
     }
     // with the ropes behind them they go round, and not back
-    const back = max(abs(this.x), abs(this.z)) / HALF,
-      by =
-        this.circles * (this.idle ? 0.08 : 0.34 + 0.25 * o.quick) * (this.punch ? 0.3 : 1) +
-        (back > 0.78 && on < 0 ? this.circles * 0.6 : 0);
+    const back = max(abs(this.x), abs(this.z)) / HALF;
+    let by =
+      this.circles * (this.idle ? 0.08 : 0.34 + 0.25 * o.quick) * (this.punch ? 0.3 : 1) +
+      (back > 0.78 && on < 0 ? this.circles * 0.6 : 0);
     if (O.punch?.go && !O.punch.done) on = min(on, -0.2); // nobody walks into a foot or an elbow that is on its way
     if (O.reel > 0.2 && o.bold > 0.5 && this.wind > 0.4 && D > 0.9) on = max(on, 1.1);
+    const more = this.bout.men.length > 2 && o.skill > 0.2 && this.#second();
+    if (more) {
+      // round the one before them, so that this one stands in the way of the other; and never between the two
+      const [x, , z] = this.mine([more.x, 0, more.z]),
+        d = hypot(x, z),
+        k = o.skill * clamp((2.6 - d) / 1.2, 0, 1);
+      by += (-Math.sign(x) * 1.5 - by) * k;
+      if (d < 1.35 && !this.punch?.go) on = min(on, on * (1 - k) - 1.1 * k);
+    }
     const lame = 1 - 0.45 * max(this.hurt.legL, this.hurt.legR);
     this.#go(dt, on * (0.6 + 0.4 * this.fresh) * lame, by * (0.5 + 0.5 * this.fresh) * lame);
+  }
+  // Of those against them, whoever is not the one they look at.
+  #second() {
+    return this.bout.men.find(m => m.team !== this.team && m !== this.other && m.mode === 'box');
   }
   #go(dt, on, by) {
     if (this.reel > 0.1) on = by = 0;
@@ -1079,11 +1338,12 @@ class Boxer {
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     // never through each other
-    const O = this.other,
-      dx = this.x - O.x,
-      dz = this.z - O.z,
-      d = hypot(dx, dz) || 1e-6;
-    if (d < 0.52 && O.mode === 'box') {
+    for (const O of this.bout.men) {
+      if (O === this || O.mode !== 'box') continue;
+      const dx = this.x - O.x,
+        dz = this.z - O.z,
+        d = hypot(dx, dz) || 1e-6;
+      if (d >= 0.52) continue;
       this.x += (dx / d) * (0.52 - d) * 0.5;
       this.z += (dz / d) * (0.52 - d) * 0.5;
       O.x -= (dx / d) * (0.52 - d) * 0.5;
@@ -1148,21 +1408,23 @@ class Boxer {
     if (max(abs(this.x), abs(this.z)) < m) this.leant = max(0, (this.leant ?? 0) - dt);
   }
   // One foot after the other, each to where it belongs under them, and never both at once.
-  #steps(dt) {
-    if (this.punch?.go) return;
+  #home(i) {
     const s = this.side,
       T = this.o.tall,
-      v = hypot(this.vx, this.vz),
-      home = i => {
-        const front = i === +(s < 0), // the one in front
-          [, , , on, wide] = this.style?.stand ?? [0, 0, 0, 0, 0],
-          [x, z] = world(
-            this.yaw,
-            (i ? 1 : -1) * (0.13 + wide) * T + this.q[HX] * 0.3,
-            (front ? 0.23 + on / 2 : -0.25 - on / 2) * T,
-          );
-        return [this.x + x + this.vx * 0.09, this.z + z + this.vz * 0.09];
-      };
+      front = i === +(s < 0), // the one in front
+      [, , , on, wide] = this.style?.stand ?? [0, 0, 0, 0, 0],
+      low = this.knee && !this.knee.up ? 0.13 : 0,
+      [x, z] = world(
+        this.yaw,
+        (i ? 1 : -1) * (0.13 + wide) * T + this.q[HX] * 0.3,
+        (front ? 0.23 + on / 2 + low : -0.25 - on / 2 - low) * T,
+      );
+    return [this.x + x + this.vx * 0.09, this.z + z + this.vz * 0.09];
+  }
+  #steps(dt) {
+    if (this.punch?.go) return;
+    const v = hypot(this.vx, this.vz),
+      home = i => this.#home(i);
     this.feet.forEach((f, i) => {
       const [x, z] = home(i),
         G = this.feet[1 - i];
@@ -1250,12 +1512,15 @@ class Boxer {
       { arc } = p.P,
       to = this.#reaches(p.to, p.hand),
       a = p.from,
-      load =
-        arc === 'round'
-          ? [x * 0.1, -0.05, -0.1]
-          : arc === 'under'
-            ? [x * 0.04, -0.3, -0.08]
-            : [x * 0.02, -0.02, -0.07],
+      load = p.P.belt
+        ? [x * 0.12, -0.42, -0.16] // down to the belt for it
+        : p.tool && arc === 'round' && !p.P.body
+          ? [x * 0.14, 0.2, -0.16]
+          : arc === 'round'
+            ? [x * 0.1, -0.05, -0.1]
+            : arc === 'under'
+              ? [x * 0.04, -0.3, -0.08]
+              : [x * 0.02, -0.02, -0.07],
       by =
         arc === 'round'
           ? [x * (p.P.wild ? 0.42 : 0.3), 0.04, -0.04]
@@ -1277,23 +1542,32 @@ class Boxer {
     this.mode = mode;
     this.proud = 0;
     this.t = 0;
-    this.punch = this.def = this.clinch = null;
+    if (this.ground) for (const { m } of this.ground.men) m.ground = null;
+    this.punch = this.def = this.clinch = this.knee = null;
     this.list.length = 0;
     this.reel = 0;
   }
   #walks(dt) {
-    const c = CORNERS[this.i],
+    const c = this.corner,
       done = this.mode === 'won',
       sits = this.mode === 'corner' || this.mode === 'beaten',
-      to = sits
-        ? [c[0] * STOOL, c[1] * STOOL]
-        : done
-          ? [c[0] * 0.3, c[1] * 0.3]
-          : [c[0] * LINE * 0.71, c[1] * LINE * 0.71],
+      to =
+        this.mode === 'stands'
+          ? this.place
+          : sits
+            ? [c[0] * STOOL, c[1] * STOOL]
+            : done
+              ? [c[0] * 0.3, c[1] * 0.3]
+              : [c[0] * LINE * 0.71, c[1] * LINE * 0.71],
       dx = to[0] - this.x,
       dz = to[1] - this.z,
       d = hypot(dx, dz),
-      face = done ? this.yaw + (this.proud > PROUD ? 0.3 * dt : 0) : atan2(to[0], to[1]); // they look at the middle
+      face =
+        this.mode === 'stands'
+          ? this.place[2]
+          : done
+            ? this.yaw + (this.proud > PROUD ? 0.3 * dt : 0)
+            : atan2(to[0], to[1]); // they look at the middle
     this.go = 0;
     if (d > 0.06) {
       const v = min(sits && this.daze > 0.3 ? 0.75 : 1.1, d / dt);
@@ -1341,15 +1615,37 @@ class Boxer {
     if (y.next) {
       const n = y.next;
       y.next = null;
+      if (n === 'club' && this.hides !== 'club') return;
       if (this.wind > this.#costs(PUNCHES[n].bars)) this.throws(n);
       else if (this.wind > this.#costs(PUNCHES.jab.bars)) this.throws('jab'); // for more there is no breath
     }
   }
   // ---------------------------------------------------------------- what is seen of it
   get look() {
-    if (this.actor) return { ...this.actor.look, go: 0 };
+    if (this.tumble) {
+      // from the pose they were last seen in
+      const { look: l, t, yaw } = this.tumble,
+        k = smooth(t / 0.14);
+      if (this.drawn && k < 1 && yaw === this.yaw) l.plays.made = over(Float64Array.from(this.drawn), l.plays.made, k); // prettier-ignore
+      return l;
+    }
     const { x, z, yaw } = this;
-    if (this.mode === 'box') return { x, z, yaw, go: 0, plays: { made: this.made(), eases: true } };
+    const p = this.punch;
+    if (this.mode === 'box')
+      return {
+        x,
+        z,
+        yaw,
+        go: 0,
+        ...(this.armed
+          ? { grips: this.armed }
+          : this.hides === 'knuckles'
+            ? { grips: 'knuckles' }
+            : this.o.style === 'sticks'
+              ? { grips: 'stick' }
+              : p?.P.belt && p.t > 0.28 * p.lands && p.t < p.lands + 0.8 * p.back && { grips: 'cosh' }),
+        plays: { made: this.made(), eases: true },
+      };
     const o = { x, z, yaw, go: this.go ?? 0 };
     if (o.go) return o;
     if (this.mode === 'corner' || this.mode === 'beaten')
@@ -1360,6 +1656,11 @@ class Boxer {
     return { ...o, act: this.mode === 'won' ? 'cheers' : 'idle-subtle' };
   }
   made() {
+    return this.#fades(this.#shape());
+  }
+  // The pose by the sums alone, the same whether anybody has looked at the ones before it or not.
+  #shape() {
+    if (this.ground) return (this.a.set(this.ground.shape(this)), this.a);
     const a = this.#made(),
       p = this.punch,
       T = this.o.tall,
@@ -1387,19 +1688,34 @@ class Boxer {
       // the forearm is where the blow is
       if (foe?.caught && foe.to) reach(a, 'arm', side, own(this.mine(this.other.out(foe.to)).map(v => v / T)), touching(foe.lands - foe.t)); // prettier-ignore
     }
-    return this.#fades(a);
+    return a;
+  }
+  // From lying where the blow has left them into whatever comes now. was: the pose, and where.
+  lay(was) {
+    const T = this.o.tall,
+      a = spun(was.a, was.yaw - this.yaw),
+      [right, on] = seen(this.yaw, was.x - this.x, was.z - this.z);
+    a[0] += right / T;
+    a[2] -= on / T;
+    this.fade = { a, t: this.t, long: 0.8 };
+    this.was = this.ground;
+    (this.drawn ??= new Float64Array(63)).set(a);
   }
   // Whatever was broken off goes over into what comes next, and does not snap.
   #fades(a) {
-    const now = this.punch?.go ? this.punch : this.def?.act ? this.def : null;
+    const now = this.ground ?? (this.punch?.go ? this.punch : this.def?.act ? this.def : null);
     if (this.was && now !== this.was) {
-      this.fade = { a: Float64Array.from(this.drawn), t: this.t };
+      this.fade = {
+        a: Float64Array.from(this.drawn),
+        t: this.t,
+        long: this.ground || this.was.men ? 0.4 : 0.2,
+      };
       this.was = null;
     }
     if (now) this.was = now;
     const F = this.fade;
     if (F) {
-      const k = (this.t - F.t) / 0.2;
+      const k = (this.t - F.t) / F.long;
       if (k >= 0 && k < 1) over(a, F.a, 1 - smooth(k));
       else this.fade = null;
     }
@@ -1446,10 +1762,16 @@ const plus = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
 
 export class Bout {
   // how: { rounds: the most there are before somebody stops it, throws: { who, round }: that one has been paid to go down in that round, and stay there,
-  // wall: 'people' when there are no ropes }
+  // with: [who stands beside the first, beside the second], either may be null: then there are no rounds, and whoever goes down is out of it,
+  // last: it is over when one of them cannot get up, not before, and then whoever stands may go on to the end (finishes),
+  // once: whoever goes down has lost, wall: 'people' when there are no ropes, knife: { who, round, after }: whom somebody in the crowd throws one at, and when: so many seconds into that round }
   constructor(seed, a, b, how = {}) {
     this.how = { rounds: 14, ...how };
     this.r = rng(hash(seed, 7, 3301)); // any number will do
+    const h = i => hash(seed % 65521, i, 3302); // not from the same stream: whoever has nothing hidden has the same fight as ever
+    this.eyes = 0.5 + 0.8 * h(1);
+    this.from = h(2) - 0.5;
+    this.blade = null;
     this.t = 0;
     this.left = 0;
     this.news = [];
@@ -1457,6 +1779,7 @@ export class Bout {
     this.over = null;
     this.men = [];
     this.men.push(new Boxer(this, 0, a, this.r), new Boxer(this, 1, b, this.r));
+    for (const [team, o] of (how.with ?? []).entries()) if (o) this.men.push(new Boxer(this, this.men.length, o, this.r, team, true)); // prettier-ignore
     this.stage = 'comes'; // comes to the line, boxes, rests, over
     for (const m of this.men) m.goes('line');
     this.since = 0;
@@ -1475,20 +1798,33 @@ export class Bout {
   #on(dt) {
     this.t += dt;
     this.since += dt;
-    const [a, b] = this.men;
+    const { men } = this,
+      [a, b] = men;
     // who comes first changes, so that neither is always the quicker one
-    for (const m of Math.round(this.t / STEP) & 1 ? [a, b] : [b, a]) m.step(dt);
-    if (this.stage === 'comes' && a.ready && b.ready && this.since > 1.2) {
+    if (men.length > 2) this.#chooses();
+    if (Math.round(this.t / STEP) & 1) for (const m of men) m.step(dt);
+    else for (let i = men.length; i--;) men[i].step(dt);
+    if (this.blade) this.#flies(dt);
+    if (this.last) this.#kills();
+    if (this.stage === 'comes' && men.every(m => m.ready) && this.since > 1.2) {
       this.round++;
-      a.begins();
-      b.begins();
+      for (const m of men) m.begins();
       this.#is('boxes');
       this.tells('round', null);
     } else if (this.stage === 'boxes') {
       if (a.clinch && b.clinch && a.clinch.t > a.clinch.long) this.#parts();
-      if (this.since > LONG) this.#stopped();
+      const K = this.how.knife;
+      if (K && !this.threw && this.round >= K.round && this.since > (K.after ?? 8))
+        this.#thrown(this.men[K.who]);
+      const m = this.men.find(m => m.noticed > this.eyes && this.t - m.fouled > 0.7);
+      if (m) {
+        this.tells('found', m, 1, m.hides);
+        this.#ends(1 - m.i, 'cheated');
+      } else if (this.since > LONG && !this.how.last) this.#stopped();
     } else if (this.stage === 'falls' && this.since > 0.9) {
       const up = this.men.find(m => m.mode === 'box');
+      if (men.length > 2) return this.#ends(1 - this.lost, 'knocked out');
+      if (this.how.once && up) return this.#ends(up.i, 'knocked out');
       up?.goes('corner');
       this.#is('rests');
     } else if (this.stage === 'rests' && this.since > REST) {
@@ -1499,28 +1835,108 @@ export class Bout {
         const worse = this.#worse(),
           paid = this.how.throws?.who;
         const blind = this.men.find(m => m.hurt.eyeL > 0.8 && m.hurt.eyeR > 0.8);
-        if (blind && paid === undefined)
+        if (this.how.last) this.#again();
+        else if (blind && paid === undefined)
           this.#ends(1 - blind.i, 'given up'); // nobody can box who sees nothing
         else if (worse.i !== undefined && worse.worn > 1.05 + 0.75 * worse.o.heart && paid === undefined)
           this.#ends(1 - worse.i, 'given up');
-        else if (this.round >= this.how.rounds)
-          this.#stopped();
-        else {
-          for (const m of this.men) {
-            m.goes('line');
-            m.airs = 0;
-          }
-          this.#is('comes');
-        }
+        else if (this.round >= this.how.rounds) this.#stopped();
+        else this.#again();
       }
     }
+  }
+  #again() {
+    for (const m of this.men) {
+      m.goes('line');
+      m.airs = 0;
+    }
+    this.#is('comes');
+  }
+  // how.last: it does not end before one of them lies there and cannot get up, and then it has not ended yet. There is a knife in the sand beside them; whoever
+  // stands goes and does it. Nobody has to.
+  finishes() {
+    const m = this.men[this.over?.won];
+    if (!m || this.last || !this.how.last) return false;
+    const O = m.other,
+      T = O.tumble ?? O,
+      [r] = [Math.sign(seen(T.yaw, m.x - T.x, m.z - T.z)[0]) || 1],
+      [x, z] = world(T.yaw, 0.42 * r, 0);
+    m.goes('stands');
+    m.place = [T.x + x, T.z + z, atan2(x, z)];
+    this.last = 'goes';
+    return true;
+  }
+  #kills() {
+    const m = this.men[this.over.won],
+      O = m.other;
+    if (this.last === 'goes' && m.ready) {
+      this.last = 'does';
+      this.blade = null;
+      m.armed = 'dirk';
+      m.mode = O.mode = 'box';
+      const was = O.tumble && { a: Float64Array.from(O.tumble.a), x: O.tumble.x, z: O.tumble.z, yaw: O.tumble.yaw }; // prettier-ignore
+      this.ground = new Scramble(m, O, this.r, 3);
+      if (was) O.lay(was);
+    } else if (this.last === 'does' && O.dead) {
+      this.last = 'done';
+      this.since = 0;
+      this.tells('dead', O, 1);
+    } else if (this.last === 'done' && m.mode === 'box' && this.since > 2) {
+      m.armed = null;
+      this.blade = { x: m.x + 0.3, y: 0.02, z: m.z, way: [1, 0, 0], lies: true };
+      m.place = [m.x, m.z, m.yaw];
+      m.goes('stands');
+    }
+  }
+  // Somebody up there has coin on the other one, and a knife. They throw it at where this one will be, from where nobody stands between.
+  #thrown(m) {
+    const O = m.other;
+    if (m.mode !== 'box' || m.clinch || m.ground || hypot(m.x - O.x, m.z - O.z) < 0.7) return;
+    this.threw = true;
+    const a = atan2(m.x - O.x, m.z - O.z) + 2 * this.from,
+      far = 2.6 + abs(this.from),
+      b = m.out(m.at.body),
+      x = b[0] + sin(a) * far,
+      z = b[2] + cos(a) * far,
+      t = far / FLIES,
+      to = [b[0] + m.vx * t, b[1], b[2] + m.vz * t],
+      y = 2.1,
+      l = hypot(to[0] - x, to[2] - z);
+    this.blade = { x, y, z, v: [((to[0] - x) / l) * FLIES, (to[1] - y) / t + 4.9 * t, ((to[2] - z) / l) * FLIES], t: 0, lies: false, way: [0, 0, 0] }; // prettier-ignore
+    this.tells('thrown', m, 0.5);
+  }
+  #flies(dt) {
+    const { blade: B } = this;
+    if (B.lies) return void (this.stage === 'comes' && (this.blade = null)); // somebody picks it up
+    B.t += dt;
+    B.v[1] -= 9.8 * dt;
+    B.x += B.v[0] * dt;
+    B.y += B.v[1] * dt;
+    B.z += B.v[2] * dt;
+    const l = hypot(...B.v);
+    B.way = B.v.map(v => v / l);
+    for (const m of this.men) {
+      if (m.mode !== 'box' || B.cut) continue;
+      // how far beside the middle of them it goes by
+      const [x, y, z] = m.out(m.at.body),
+        h = hypot(B.way[0], B.way[2]),
+        on = ((x - B.x) * B.way[0] + (z - B.z) * B.way[2]) / h,
+        by = abs((x - B.x) * B.way[2] - (z - B.z) * B.way[0]) / h;
+      if (abs(on) > 0.13 || by > 0.19 || B.y < 0.75 || B.y > y + 0.22) continue;
+      const stays = by < 0.12;
+      m.cuts(B.way, B.y, stays);
+      if (stays) return void (this.blade = null);
+      B.cut = true;
+    }
+    if (B.y < 0.06) ((B.y = 0.06), (B.lies = true));
+    else if (max(abs(B.x), abs(B.z)) > HALF + 1.5) this.blade = null; // into a post, or somebody's ale
   }
   #worse() {
     const [a, b] = this.men;
     return a.worn - 0.4 * a.o.heart > b.worn - 0.4 * b.o.heart ? a : b;
   }
   #stopped() {
-    this.#ends(1 - (this.how.throws?.who ?? this.#worse().i), 'stopped');
+    this.#ends(1 - (this.how.throws?.who ?? this.#worse().team), 'stopped');
   }
   #is(stage) {
     this.stage = stage;
@@ -1529,14 +1945,35 @@ export class Bout {
   fell(m, up, played) {
     this.tells('down', m, up ? 0.5 : 1);
     this.played ||= played;
+    if (this.men.length > 2) {
+      if (this.men.some(o => o.team === m.team && o.mode === 'box')) return;
+      this.lost = m.team;
+    } else m.other.clinch = null;
     this.#is('falls');
-    const o = m.other;
-    o.clinch = null;
+  }
+  // Whom each of them has before them: with more than two, whoever is nearest and still stands, and they stay with that one while anything is going on between them.
+  foe(m) {
+    return m.faces ?? this.men[1 - m.team];
+  }
+  #chooses() {
+    for (const m of this.men) {
+      const l = this.men.filter(o => o.team !== m.team && (o.mode === 'box' || this.stage !== 'boxes'));
+      if (!l.length || (m.punch && m.faces?.mode === 'box')) continue;
+      const far = o => hypot(o.x - m.x, o.z - m.z) - (o === m.faces ? 0.5 : 0) + (this.men.some(q => q !== m && q.team === m.team && q.mode === 'box' && q.faces === o) ? 0.35 : 0); // prettier-ignore
+      m.faces = l.reduce((a, b) => (far(b) < far(a) ? b : a));
+    }
   }
   #ends(won, how) {
     this.over = { won, how, round: this.round, t: this.t, ...(this.played && { fixed: true }) };
-    this.men[won].goes('won');
-    if (this.men[1 - won].mode !== 'down') this.men[1 - won].goes('beaten');
+    for (const m of this.men) {
+      if (m.team !== won) m.mode !== 'down' && m.mode !== 'corner' && m.goes('beaten');
+      else if (this.how.last) {
+        // nobody holds up an arm
+        m.place = [m.x, m.z, atan2(m.x - m.other.x, m.z - m.other.z)];
+        m.goes('stands');
+        this.blade = { x: 0.25 * m.x, y: 0.02, z: 0.25 * m.z, way: [0.6, 0, 0.8], lies: true };
+      } else if (m.mode === 'box' || m.i === won) m.mode !== 'down' && m.goes('won');
+    }
     this.#is('over');
     this.tells('over', this.men[won], 1);
   }
@@ -1544,7 +1981,14 @@ export class Bout {
   yields(i) {
     if (!this.over) this.#ends(1 - i, 'given up');
   }
+  // m goes for the other one, down there.
+  grounds(m) {
+    if (this.men.length > 2) return; // there is somebody else, who would not wait
+    this.ground = new Scramble(m, m.other, this.r);
+    this.tells('ground', m, 0.5);
+  }
   clinches(m) {
+    if (this.men.length > 2) return void (m.rest = 0.3);
     const long = 1.1 + 1.6 * this.r(),
       side = this.r() < 0.5 ? -1 : 1;
     for (const o of this.men) {

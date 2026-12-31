@@ -1,5 +1,5 @@
 // A wild horse from the herd to the saddle, in the real game, by somebody who only has the stick and the one hand. LOOK=folder keeps pictures.
-//   node hinterland/tools/horses.mjs [herd,catch,pen,break,ride,loose,rider]
+//   node hinterland/tools/horses.mjs [herd,catch,pen,break,ride,loose,rider,war,bow]
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -574,6 +574,127 @@ if (only.includes('war')) {
     say(e.over > 2.5, `a trained horse goes over whoever stands there, at ${e.over?.toFixed(1)} m/s`);
   }
   await heard();
+}
+if (only.includes('bow')) {
+  const r = await run(() => {
+    const { horses: K, st, roads, crowd, fight, one, stage } = game,
+      h = K.sim.in(K.sim.herds[0]).find(o => K.sim.age(o) > 3);
+    st.T = Math.floor(st.T) + 1.3;
+    game.living.settle();
+    const marks = () => crowd.marks(st, 45).filter(m => m.of.tackled && !m.low),
+      stuck = (x, z) => game.solid(x, z, 1.4) || roads.around(x, z, 1.4).length > 0;
+    let m, a;
+    // on a farm, where no guards come running: somebody with open ground on one side of them
+    for (const n of Object.values(roads.trade.node)
+      .filter(n => n.kind === 'farm')
+      .slice(0, 16)) {
+      game.visit({ x: n.x + 8, z: n.z + 8, yaw: 0, pitch: 0 });
+      goes(1.5);
+      for (const o of marks())
+        for (let w = 0; w < 6.2 && a === undefined; w += 0.4)
+          if ([2, 4, 6, 8, 10, 12, 14].every(d => !stuck(o.x + d * Math.cos(w), o.z + d * Math.sin(w))))
+            [m, a] = [o, w];
+      if (m) break;
+    }
+    if (!m) return null;
+    st.sword = 7; // the bow
+    st.shots = 600; // a practised hand
+    const now = () => crowd.marks(st, 60).find(o => o.id === m.id && o.of === m.of),
+      { shoot } = fight.arrows,
+      shots = (window.shots = []);
+    fight.arrows.shoot = function (from, to, how) {
+      const q = now(),
+        d = q && Math.hypot(q.x - from.x, q.z - from.z);
+      shots.push({ up: from.y - st.y, d, off: q && Math.atan2(from.x - q.x, from.z - q.z) - to.yaw, twist: one.twist, v: K.on?.b.v ?? 0 }); // prettier-ignore
+      return shoot.call(this, from, to, { ...how, hurt: 0.01 }); // they live to be shot at again
+    };
+    // the look on their chest, as the thumb would bring it there
+    window.looks = (by = 0) => {
+      const q = now(),
+        { eye } = stage;
+      st.hp = 1; // whoever is shot at strikes back
+      if (!q) return;
+      st.yaw = Math.atan2(eye.x - q.x, eye.z - q.z) + by;
+      st.pitch = Math.atan2(q.y + q.high - eye.y, Math.hypot(q.x - eye.x, q.z - eye.z));
+    };
+    const { struck } = crowd;
+    window.landed = [];
+    for (const of of new Set(
+      crowd
+        .marks(st, 60)
+        .map(o => o.of)
+        .filter(o => o.landed),
+    )) {
+      const f = of.landed;
+      of.landed = function (...a) {
+        const r = f.apply(this, a);
+        landed.push(r?.part ?? 'air');
+        return r;
+      };
+    }
+    const at = d => {
+      const q = now() ?? m;
+      Object.assign(st, { x: q.x + d * Math.cos(a), z: q.z + d * Math.sin(a), hp: 1 });
+    };
+    // whoever is there to be shot at, if the last one has gone
+    const next = () => {
+      const eye = { x: st.x, y: st.y + 1.45 + (one.mount ?? 0), z: st.z },
+        far = o => Math.hypot(o.x - st.x, o.z - st.z),
+        l = marks().filter(
+          o => far(o) > 5 && far(o) < 25 && fight.arrows.free(eye, { x: o.x, y: o.y + o.high, z: o.z }),
+        );
+      const q = now();
+      if (!q || !l.some(o => o.id === q.id)) m = l.sort((a, b) => far(a) - far(b))[0] ?? m;
+      return !!now();
+    };
+    window.volley = (n, go = 0) => {
+      const from = shots.length,
+        hit = landed.length;
+      let none = 0;
+      stands();
+      for (let i = 0; i < n; i++) {
+        if (!next()) none++;
+        const aim = () => {
+          looks();
+          Object.assign(stick, { x: 0, z: -go, jog: false });
+        };
+        goes(0.6, aim);
+        fight.strike();
+        goes(1.1, aim);
+        fight.loose();
+        goes(0.9, aim);
+      }
+      stands();
+      return { shots: shots.slice(from), landed: landed.slice(hit), none };
+    };
+    Object.assign(h, { trust: 0.9, broke: 0.9, saddle: 1, war: 0.9, name: 'Bramble' });
+    K.sim.catches(h);
+    at(11);
+    Object.assign(h, { x: st.x, z: st.z });
+    goes(0.4);
+    K.mounts(h);
+    K.book.ridden = 90000;
+    goes(0.5);
+    const saddle = volley(5),
+      trot = volley(4, 0.7);
+    next();
+    window.bow = { now, h };
+    goes(0.6, () => looks());
+    fight.strike();
+    goes(1, () => looks());
+    return {
+      saddle,
+      trot,
+      there: !!now(),
+      left: marks().length,
+      on: !!K.on,
+      aims: !!fight.aims,
+      sword: st.sword,
+    };
+  });
+  console.log(JSON.stringify(r));
+  say(r?.saddle.landed.some(l => l !== 'air'), `an arrow from the saddle lands: ${r?.saddle.landed.length} of ${r?.saddle.shots.length}`); // prettier-ignore
+  await look('bow', { by: 0.9, n: 1 });
 }
 if (only.includes('rider')) {
   const r = await run(() => {

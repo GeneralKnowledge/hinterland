@@ -96,6 +96,7 @@ function acted(name, who) {
   const id = own1(name, who);
   let A = made.get(id);
   if (A) return A;
+  if (!ACTS[name]) throw new Error(`no movement is called ${name}`);
   const { loop } = ACTS[name],
     keys = id === name ? ACTS[name].keys : ACTS[name].own(+id.slice(name.length + 1)),
     long = keys.at(-1).t - (loop ? keys[0].t : 0);

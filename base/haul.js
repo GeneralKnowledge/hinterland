@@ -83,6 +83,7 @@ const BONES = [
     ]),
     [9, 14, 0.14, 9], [10, 15, 0.12, 9], [8, 13, 0.08, 9],
   ]; // prettier-ignore
+export { P as POINTS, BONES, JOINTS, frame }; // the same body, falling: tumble.js
 const STEP = 1 / 90,
   FAST = 2.6 * STEP,
   LIFTS = 0.95, // seconds from the ground up

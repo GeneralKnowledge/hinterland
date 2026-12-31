@@ -14,6 +14,7 @@ import { hash } from './random.js';
 import { put, stick, rag } from './goods.js';
 import { wall, frame } from './hall.js';
 import { sign } from './oldways.js';
+import { yard, WAY } from './pityard.js';
 import * as F from './furniture.js';
 import * as H from './homely.js';
 
@@ -145,7 +146,8 @@ const Z0 = 0.75, // where the great room begins, from the doorway
   STAIR = { from: -3.6, to: 0.9, r: 6.62 }; // along its wall, and how near the wall
 export const SIZE = { IN, P, LOW, RING, G, UP, ZC };
 const under = (x, z) => max(abs(x), abs(z - ZC)) < P - 0.02;
-export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
+// back: another Mason, for what is behind the door in the wall behind the bar (pityard.js); then there is one, and .yard in what is given back.
+export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false, back = null } = {}) {
   const m = q(k, 80) < 0.5 ? -1 : 1, // on which side the stairs go up
     planks = { mat: WOOD, seed: q(k, 1) },
     side = (s, y = 0) => put(b, 0, y, ZC, (s * PI) / 2), // along the wall is x, away from the ring is +z
@@ -240,7 +242,7 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
   // ---- walls: stone below, boards and posts above
   for (let s = 0; s < 4; s++) {
     const o = side(s);
-    wall(o, -IN - 0.4, IN + 0.4, IN + 0.2, 0.4, LOW, UP[1], s === 2 ? [{ x: 0, w: 1.8, y0: LOW, y1: 2.45 }] : [], { mat: OLD, course: 0.42, seed: q(k, 74 + s) }); // prettier-ignore
+    wall(o, -IN - 0.4, IN + 0.4, IN + 0.2, 0.4, LOW, UP[1], s === 2 ? [{ x: 0, w: 1.8, y0: LOW, y1: 2.45 }] : !s && back ? [{ x: m * WAY.x, w: WAY.w, y0: LOW, y1: WAY.tall }] : [], { mat: OLD, course: 0.42, seed: q(k, 74 + s) }); // prettier-ignore
     o.block(0, UP[1], IN + 0.2, 2 * IN + 0.8, TOP - UP[1] + 0.2, 0.4, { mat: DAUB, seed: q(k, 78 + s) });
     for (let i = 0; i <= 8; i++) o.block(-IN + (i * IN) / 4, UP[1], IN - 0.05, 0.2, TOP - UP[1], 0.14, { ...w, seed: q(k, 82 + i + s) }); // prettier-ignore
   }
@@ -455,6 +457,8 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
       }
   }
   spots.door.push([0, 0, 1.6], [0, 0, ZC - 5.4]);
+  const behind = back && yard(back, { k, m, z: ZC + IN + 0.4 });
+  if (behind) frame(put(b, m * WAY.x, 0, ZC + IN), 0, 0, WAY.w, WAY.tall, k);
   // nobody stands in somebody else, in a post, or in the table with the money: whoever has something to do there comes first
   if (great) spots.second = [];
   const taken = [...spots.second],
@@ -463,6 +467,7 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
     spots[n] = spots[n].filter(
       p =>
         max(abs(p.x), abs(p.z - ZC)) < IN - 0.25 &&
+        !(behind && p.y < 1 && hypot(p.x - m * WAY.x, p.z - ZC - IN) < 1.15) && // the way to the door behind
         taken.every(o => abs(o.y - p.y) > 1 || hypot(o.x - p.x, o.z - p.z) > (great ? 0.36 : 0.46)) &&
         !within(b.solids, here, p.x, p.y + (p.seat ? 1.1 : 0.7), p.z) &&
         // not on the foot of the stairs, nor in the hole above them
@@ -483,6 +488,7 @@ export function inside(b, { k = 0.4, dyes = [3, 0, 13], great = false } = {}) {
     ring: [0, LOW, ZC],
     floor: (x, z) => (under(x, z) ? LOW : 0),
     spots,
+    yard: behind,
     // a pool of light over the sand, and round it as much as one needs to find one's mug
     lamps: [
       { at: [0, light - 0.35, ZC], c: [4.0, 2.75, 1.5], r: 3.7, flicker: 0.03 },

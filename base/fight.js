@@ -155,6 +155,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     // how they are to somebody who would take hold of what they have, and what comes of that (grapple.js)
     people.me = () => ({
       yaw: one.yaw,
+      open: this.t > this.lands && this.t < this.time ? this.time - this.t : this.reel > 0 ? this.reel : 0, // a blow gone by, or a stumble: somebody who can fight sees that
       up: !st.out && !this.rolls && !this.dive && !this.gone,
       gear: st.sword === 1 ? GEAR.sword : st.sword === SPEAR ? GEAR.spear : st.sword === MACE ? GEAR.mace : GEAR.none, // prettier-ignore
       wear: (st.wear ?? 0) | (this.shielded ? WEAR.shield : 0),

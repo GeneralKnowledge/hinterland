@@ -21,9 +21,31 @@ import { GESTURES } from './gestures.js';
 import { FIGHTING } from './blows.js';
 
 const AT = [0, 1, 0]; // upright
+// Where the stone of `liftsstone` is after t seconds, from where they stand, for somebody 1.8 m tall: [up, forwards].
+export function lifted(t) {
+  const l = ACTS.liftsstone.keys;
+  t %= l.at(-1).t;
+  const i = Math.max(0, l.findIndex(k => k.t > t) - 1),
+    [a, b] = [l[i], l[i + 1]],
+    u = (t - a.t) / (b.t - a.t),
+    s = u * u * (3 - 2 * u);
+  return [1, 2].map(c => a.handR[c] + (b.handR[c] - a.handR[c]) * s);
+}
 export const ACTS = {
   ...GESTURES,
   ...FIGHTING,
+  // a stone from the ground to the belly, up over the head, and down again (LIFTED says where it is meanwhile)
+  liftsstone: { loop: true, in: 0.4, out: 0.4, keys: [
+    { t: 0, hips: [0, 0.56, -0.16], up: [0, 0.8, 0.6], bend: [18, 0, 0], head: [-16, 0, 0], handL: [-0.17, 0.14, 0.4], handR: [0.17, 0.14, 0.4], footL: [-0.24, 0, 0.02], footR: [0.24, 0, 0.02] },
+    { t: 0.5, hips: [0, 0.54, -0.16], up: [0, 0.8, 0.6], bend: [20, 0, 0], head: [-20, 0, 0], handL: [-0.17, 0.16, 0.4], handR: [0.17, 0.16, 0.4] },
+    { t: 1.5, hips: [0, 0.88, -0.02], up: [0, 1, -0.04], bend: [2, 0, 0], head: [0, 0, 0], handL: [-0.17, 0.98, 0.3], handR: [0.17, 0.98, 0.3] },
+    { t: 2.1, hips: [0, 0.8, -0.04], up: [0, 1, 0.02], bend: [-6, 0, 0], head: [-8, 0, 0], handL: [-0.17, 1.3, 0.28], handR: [0.17, 1.3, 0.28] },
+    { t: 2.8, hips: [0, 0.94, 0], up: AT, bend: [-4, 0, 0], head: [-14, 0, 0], handL: [-0.17, 1.98, 0.12], handR: [0.17, 1.98, 0.12] },
+    { t: 3.5, hips: [0, 0.94, 0], up: AT, bend: [-4, 0, 0], head: [-14, 0, 0], handL: [-0.17, 1.98, 0.12], handR: [0.17, 1.98, 0.12] },
+    { t: 4.3, hips: [0, 0.88, -0.02], up: [0, 1, -0.04], bend: [2, 0, 0], head: [0, 0, 0], handL: [-0.17, 0.98, 0.3], handR: [0.17, 0.98, 0.3] },
+    { t: 5.3, hips: [0, 0.56, -0.16], up: [0, 0.8, 0.6], bend: [18, 0, 0], head: [-16, 0, 0], handL: [-0.17, 0.14, 0.4], handR: [0.17, 0.14, 0.4], footL: [-0.24, 0, 0.02], footR: [0.24, 0, 0.02] },
+    { t: 7.2, hips: [0, 0.56, -0.16], up: [0, 0.8, 0.6], bend: [18, 0, 0], head: [-16, 0, 0], handL: [-0.17, 0.14, 0.4], handR: [0.17, 0.14, 0.4] },
+  ] },
   // ---- being pushed. Somebody is shoved to their right, reels two or three steps and catches themselves
   staggers: { in: 0.12, out: 0.35, keys: [
     { t: 0.1, hips: [0.1, 0.92, 0.02], up: [0.32, 0.95, 0.02], bend: [6, -20, 12], head: [4, -20, 0], footL: [-0.1, 0, 0], footR: [0.11, 0, 0], handL: 'free', handR: 'free' },

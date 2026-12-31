@@ -213,6 +213,50 @@ test('every kind that is drawn has what drawing it needs', () => {
   }
 });
 
+const { looks, LOOKS, COATS } = await import('base/farmyard.js');
+test('an animal always looks the same, and the striking ones are the fewer', () => {
+  for (const kind of Object.keys(LOOKS)) {
+    const n = {};
+    for (const [, c] of LOOKS[kind]) assert.ok(COATS[kind][c], `${kind} has no colour ${c}`);
+    for (let i = 0; i < 400; i++) {
+      const a = looks(kind, `${kind}${i}`, undefined, COATS[kind].length);
+      assert.deepEqual(looks(kind, `${kind}${i}`, a.coat, COATS[kind].length).coat, a.coat);
+      assert.deepEqual(a, looks(kind, `${kind}${i}`, undefined, COATS[kind].length));
+      n[`${a.coat}/${a.pattern}/${a.pied > 0}`] = 1;
+    }
+    assert.ok(Object.keys(n).length >= 4, kind);
+  }
+  const spotted = Array.from({ length: 1000 }, (_, i) => looks('horse', `h${i}`, undefined, COATS.horse.length)).filter(a => a.pattern === 10 || a.pied); // prettier-ignore
+  assert.ok(spotted.length > 30 && spotted.length < 200, `${spotted.length}`);
+});
+
+const { room, between } = await import('base/room.js');
+test('two animals may stand close, but never with a head through the other', () => {
+  const horse = (x, z, yaw, more) => ({ kind: 'horse', x, z, y: 0, yaw, v: 0, size: 1, ...more }),
+    r = 0.2 * 1.46,
+    gap = (a, b) => between(...[a, b].map(o => ({ o, dx: -Math.sin(o.yaw), dz: -Math.cos(o.yaw), rear: 0.42 * 1.46, front: 0.7 * 1.46 })))[2], // prettier-ignore
+    ease = l => {
+      for (let i = 0; i < 90; i++) room(l, () => 1.46, () => false); // prettier-ignore
+    };
+  // one stands across, the other has its head in it
+  const a = horse(0, 0, Math.PI / 2),
+    b = horse(0, 0.8, 0);
+  assert.ok(gap(a, b) < 2 * r);
+  ease([a, b]);
+  assert.ok(gap(a, b) > 2 * r - 0.01, `${gap(a, b)}`);
+  // side by side, close: nobody moves
+  const c = horse(0, 0, 0),
+    d = horse(0.65, 0, 0);
+  ease([c, d]);
+  assert.deepEqual([c.x, d.x], [0, 0.65]);
+  // one that is held stays, and the other gives way
+  const e = horse(0, 0, 0, { held: true }),
+    f = horse(0.2, 0, 0);
+  ease([e, f]);
+  assert.equal(e.x, 0);
+  assert.ok(f.x > 2 * r - 0.01);
+});
+
 // ---- deer and wolves
 const { Beasts } = await import('base/beasts.js');
 let tries = 0;
@@ -351,10 +395,12 @@ test('a frog jumps in, away from whoever comes, and is back later', () => {
 });
 test('a crocodile takes only whoever stands at the edge', () => {
   let s, c;
-  for (let z = 0; z < 60 && !c; z += 7) {
+  // a marsh that has a single one
+  for (let z = 0; z < 600 && !c; z += 7) {
     s = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z, r: 12, warm: 1 }], bank: [{ id: 'b', x: -0.5, y: 0, z, yaw: -1.57, r: 1 }] }); // prettier-ignore
     s.update(0.05, { x: -60, z }, 0);
-    c = [...s.crocs.values()].find(Boolean);
+    const l = [...s.crocs.values()].find(Boolean);
+    c = l?.length === 1 ? l[0] : null;
   }
   const bites = [],
     who = { x: -60, z: c.z };
@@ -370,6 +416,27 @@ test('a crocodile takes only whoever stands at the edge', () => {
   const cold = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z: 0, r: 12, warm: 0.1 }] });
   live(cold, who, 1);
   assert.equal(of(cold, 'crocodile').length, 0);
+});
+test('crocodiles slide in without standing on their noses, and lie together with little but their heads out', () => {
+  let s, group, z;
+  for (z = 0; z < 600 && !(group?.length > 2); z += 7) {
+    s = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z, r: 12, warm: 1 }], bank: [{ id: 'b', x: -0.5, y: 0, z, yaw: -1.57, r: 1 }] }); // prettier-ignore
+    s.update(0.05, { x: -60, z }, 0);
+    group = [...s.crocs.values()].find(Boolean);
+  }
+  z -= 7;
+  // somebody comes, and the one on the bank goes down into water that is deep at once
+  let steepest = 0;
+  for (let i = 0; i < 600; i++) {
+    s.update(0.05, { x: -12, z }, 0);
+    for (const c of group) steepest = Math.max(steepest, Math.abs(c.pitch));
+  }
+  assert.ok(steepest < 0.55, `tipped ${steepest}`);
+  for (const c of group) {
+    assert.equal(c.mood, 'float');
+    assert.ok(Math.abs(c.y - (-0.1 - 0.43 * c.size)) < 0.05, `floats at ${c.y}`);
+    for (const o of group) if (o !== c) assert.ok(Math.hypot(o.x - c.x, o.z - c.z) > 0.8, 'two in one place');
+  }
 });
 test('what is caught in a warren is missed, and a snared one tugs until it is done', () => {
   const burrow = [0, 1].map(i => ({ id: 'h' + i, warren: 'w', x: -40 - 4 * i, y: 0, z: 0, yaw: 0, r: 0.2 })),
@@ -443,4 +510,254 @@ test('a nest is fullest in autumn, and needs half a year', () => {
   assert.equal(jars('comb', 60), 4);
   assert.equal(jars('comb', 60, 60), 0);
   assert.ok(jars('skep', 60, 36) > 0 && jars('skep', 60, 36) < 3);
+});
+
+test('rats come out at dusk by their holes, and run down them from whoever comes near', () => {
+  const places = { rats: Array.from({ length: 6 }, (_, i) => ({ id: `r${i}`, x: i * 4, z: 0, r: 2 })) };
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.8, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} } }); // prettier-ignore
+  const rats = () => s.shown.filter(b => b.kind === 'rat'),
+    run = (secs, who) => {
+      for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    };
+  run(10, { x: 10, z: 30 });
+  assert.ok(rats().length > 4, `${rats().length} out`);
+  for (const b of rats()) assert.ok(Math.hypot(b.x - b.p.x, b.z - b.p.z) < 3);
+  const at = rats()[0].p;
+  run(8, { x: at.x, z: at.z });
+  assert.equal(rats().filter(b => b.p === at).length, 0);
+});
+
+test('a hare lies flat by day until one is close, and is then gone', () => {
+  const s = new Small(null, null, { h: () => 0, dark: () => 0, places: kind => (kind === 'forms' ? [{ id: 'f', x: 0, z: 0 }] : []) }, { bodies: { draw() {} } }); // prettier-ignore
+  const run = (secs, who) => {
+    for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    return s.shown.find(b => b.kind === 'hare');
+  };
+  const h = run(5, { x: 0, z: 30 });
+  assert.ok(h.low > 0.9 && Math.hypot(h.x, h.z) < 0.01);
+  run(8, { x: 0, z: 4 });
+  assert.ok(Math.hypot(h.x, h.z) > 30, `${Math.hypot(h.x, h.z)}`);
+  assert.ok(h.z < 0, 'away from whoever came');
+});
+
+test('badgers come out of their sett at night and go to ground from whoever comes; an otter dives', () => {
+  const places = { sett: [{ id: 's', x: 0, z: 0 }], bank: Array.from({ length: 200 }, (_, i) => ({ id: `b${i}`, x: 100 + (i % 20), y: 0, z: 100 + Math.floor(i / 20) * 2 })) }; // prettier-ignore
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.9, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r + 100) }, { bodies: { draw() {} }, ring() {} }); // prettier-ignore
+  const seen = kind => s.shown.filter(b => b.kind === kind),
+    run = (secs, who) => {
+      for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    };
+  run(30, { x: 40, z: 0 });
+  assert.ok(seen('badger').length >= 2);
+  run(30, { x: 0, z: 0 });
+  assert.ok(seen('badger').every(b => Math.hypot(b.x, b.z) > 3));
+  run(20, { x: 80, z: 100 });
+  const [o] = seen('otter');
+  assert.ok(o, 'an otter somewhere along all that bank');
+  run(1, { x: o.x + 2, z: o.z });
+  assert.ok(!seen('otter').includes(o));
+});
+
+test('roe bound off, game birds burst up, and a snake slips away from whoever comes', () => {
+  const places = { sett: Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, x: i * 9, z: 0 })), forms: Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, x: i * 9, z: 40 })), bask: Array.from({ length: 300 }, (_, i) => ({ id: `k${i}`, x: 200 + (i % 20), y: 0, z: 200 + Math.floor(i / 20), r: 1 })) }; // prettier-ignore
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.1, warm: () => 1, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, ring() {} }); // prettier-ignore
+  const run = (secs, who) => {
+    for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+  };
+  run(2, { x: 30, z: -60 });
+  const roe = s.shown.find(b => b.kind === 'roe'),
+    from = { x: roe.x, z: roe.z };
+  run(5, { x: roe.x + 3, z: roe.z });
+  assert.ok(Math.hypot(roe.x - from.x, roe.z - from.z) > 30);
+  run(2, { x: 30, z: 80 });
+  const bird = s.shown.find(b => b.kind === 'pheasant' || b.kind === 'partridge');
+  run(1.5, { x: bird.x + 1, z: bird.z });
+  assert.ok(bird.y > 1.5, `${bird.y}`);
+  run(2, { x: 210, z: 230 });
+  const snake = s.shown.find(b => b.kind === 'adder' || b.kind === 'grassnake');
+  assert.ok(snake, 'a snake on some stone');
+  run(8, { x: snake.x, z: snake.z + 1.5 });
+  assert.ok(!s.shown.includes(snake));
+});
+
+test('weasels dash off, a crayfish flicks away, and a hedgehog stops where it is', () => {
+  const many = k => Array.from({ length: 80 }, (_, i) => ({ id: `${k}${i}`, x: (i % 10) * 3, z: Math.floor(i / 10) * 3, y: 0 })),
+    places = { forms: many('f'), bank: many('b') };
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.9, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say() {}, ring() {} }); // prettier-ignore
+  const run = (secs, who) => {
+      for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+    },
+    first = (...k) => s.shown.find(b => k.includes(b.kind));
+  run(3, { x: 14, z: 30 });
+  const hog = first('hedgehog'),
+    w = first('weasel', 'stoat', 'polecat'),
+    c = first('crayfish') ?? (run(2, { x: 14, z: 14 }), first('crayfish'));
+  assert.ok(hog && w && c);
+  run(1, { x: hog.x + 1, z: hog.z });
+  const at = [hog.x, hog.z];
+  run(2, { x: hog.x + 1, z: hog.z });
+  assert.deepEqual([hog.x, hog.z], at);
+  run(8, { x: w.x + 2, z: w.z });
+  assert.ok(!s.shown.includes(w));
+});
+
+test('a woodpecker drums on its trunk, and goes round the back of it from whoever comes', () => {
+  const places = { trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: i % 14, z: Math.floor(i / 14), r: 0.3 })) };
+  const said = [];
+  const s = new Small(null, null, { h: () => 0, dark: () => 0, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say: w => said.push(w) }); // prettier-ignore
+  const run = (secs, who) => {
+    for (let i = 0; i < secs * 10; i++) s.update(0.1, who, 0);
+  };
+  run(15, { x: 7, z: 24 });
+  const b = s.shown.find(b => b.kind === 'woodpecker');
+  assert.ok(b && said.includes('drum') && b.y > 1);
+  run(4, { x: b.p.x, z: b.p.z + 3 });
+  assert.ok(b.z < b.p.z, 'on the far side');
+});
+
+test('on the sand there are jackals and, at night, scorpions; wasps go round their tree', () => {
+  const places = {
+    dunes: Array.from({ length: 100 }, (_, i) => ({ id: `d${i}`, x: i % 10, z: Math.floor(i / 10), dry: true })),
+    trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: 40 + (i % 14), z: Math.floor(i / 14), r: 0.3 })),
+  };
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.9, warm: () => 1, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say() {} }); // prettier-ignore
+  s.update(0.1, { x: 5, z: 5 }, 0);
+  const kinds = new Set(s.shown.map(b => b.kind));
+  assert.ok(kinds.has('scorpion') && kinds.has('jackal'), [...kinds].join());
+  s.land.dark = () => 0;
+  for (let i = 0; i < 9; i++) s.update(0.1, { x: 46, z: 7 }, 0);
+  assert.ok(s.shown.some(b => b.kind === 'wasp'));
+});
+
+test('a dog goes out with its person, a dog waits by a grave, a cat hunts and rides a cart', async () => {
+  const { pets, nature } = await import('base/pets.js');
+  const F = {
+    go(b, dt, x, z, v) {
+      const d = Math.hypot(x - b.x, z - b.z),
+        s = Math.min(d, v * dt);
+      b.v = d > 0.01 ? v : 0;
+      if (d > 0.01) [b.x, b.z] = [b.x + ((x - b.x) / d) * s, b.z + ((z - b.z) / d) * s];
+    },
+    look() {},
+    say() {},
+    door: (y, house) => [house * 8, 0],
+    h: () => 0,
+  };
+  const beast = (kind, id) => ({ kind, o: { id, house: 0 }, H: { walk: 1, run: 6 }, x: 0, z: 0, yaw: 0, v: 0, lie: 0 });
+  const find = (kind, want) => Array.from({ length: 400 }, (_, i) => `${kind}${i}`).find(id => want(nature(id)));
+  // ahead of whoever is walking, and never left behind
+  const dog = beast('dog', find('dog', n => !n.heel && !n.chaser)),
+    man = { id: 1, house: 0, x: 0, z: 0 };
+  let ahead = 0,
+    worst = 0;
+  for (let i = 0; i < 600; i++) {
+    man.x += 0.12;
+    assert.ok(pets(F, 0.1, dog, { walkers: [man] }, 0.3));
+    ahead = Math.max(ahead, dog.x - man.x);
+    worst = Math.max(worst, man.x - dog.x);
+  }
+  assert.ok(ahead > 4 && worst < 12, `${ahead} ${worst}`);
+  const mourner = beast('dog', find('dog', n => n.mourns));
+  for (let i = 0; i < 400; i++) pets(F, 0.1, mourner, { graves: [{ x: 20, z: 0 }] }, 0.3);
+  assert.ok(Math.hypot(mourner.x - 20, mourner.z) < 2 && mourner.lie > 0.9);
+  const cat = beast('cat', find('cat', n => n.rider)),
+    cart = { id: 'c', x: 5, y: 0, z: 0, yaw: 0 };
+  let rode = false;
+  for (let i = 0; i < 3000 && !rode; i++) {
+    pets(F, 0.1, cat, { walkers: [], carts: [cart], x: 0, z: 0 }, 0.3);
+    rode = cat.riding;
+  }
+  assert.ok(rode);
+});
+
+test('a city has cats that gather on its wall towards evening, and a stray that can be taken in', async () => {
+  const { CityPets } = await import('hinterland/js/pets.js');
+  const put = [];
+  let part = 0.3,
+    taken = null;
+  const city = { at: { id: 'x', x: 0, z: 0, y: 0, wide: 100 }, doors: Array.from({ length: 30 }, (_, i) => ({ x: (i % 6) * 8, z: Math.floor(i / 6) * 8 })), up: () => 0, rampart: { ways: [[[60, 60], [70, 60], [80, 60]]], walk: () => 7 } }; // prettier-ignore
+  const g = {
+    st: { x: 0, z: 0, book: {} },
+    date: () => 5 + part,
+    cities: [city],
+    edge: { middens: { at: new Map([['a', null], ['b', { x: 3, z: 3 }]]) } },
+    stage: {},
+    yard: { adopt: o => (taken = o) },
+    smalls: { put: (kind, x, y, z, yaw, o) => (put.push({ kind, x, y, z, yaw, v: 0, step: 0, ...o }), put.at(-1)), take() {} },
+  };
+  const pets = new CityPets(g);
+  for (let i = 0; i < 50; i++) pets.update(0.1);
+  assert.equal(pets.cats.length, 6);
+  part = 0.6;
+  g.st.x = g.st.z = -50;
+  for (let i = 0; i < 600; i++) pets.update(0.1);
+  assert.ok(pets.cats.every(b => Math.hypot(b.x - 70, b.z - 60) < 2 && b.y === 7), pets.cats.map(b => `${b.x.toFixed()},${b.z.toFixed()},${b.y}`).join(' ')); // prettier-ignore
+  const s = pets.strays[0];
+  s.begged = 9;
+  g.st.x = s.x + 1;
+  g.st.z = s.z;
+  pets.hands(g.st)[0].act();
+  assert.equal(taken.kind, 'dog');
+});
+
+test('in the houses that have one, the cat lies by the fire and at night on a bed', async () => {
+  const { CityPets } = await import('hinterland/js/pets.js');
+  const { own } = await import('base/herds.js');
+  const id = Array.from({ length: 300 }, (_, i) => `house${i}`).find(id => own(id, 3202) < 0.4);
+  let part = 0.3;
+  const out = new Set(),
+    plan = { hearth: { x: 0, z: 2 }, spots: [{ act: 'sleep', x: 2, z: 0 }] };
+  const g = { st: { x: 0, z: 0, book: {} }, date: () => 5 + part, cities: [], stage: {}, indoors: { inside: true, now: { h: { id, d: { x: 0, y: 1, z: 0, yaw: 0 }, room: {} }, parts: [{ plan }] } }, smalls: { put: (kind, x, y, z, yaw, o) => { const b = { kind, x, y, z, ...o }; out.add(b); return b; }, take: b => out.delete(b) } }; // prettier-ignore
+  const pets = new CityPets(g);
+  pets.update(0.1);
+  assert.deepEqual([...out].map(b => [b.kind, b.lie, b.y < 1.1]), [['cat', 1, true]]);
+  part = 0.8;
+  pets.update(0.1);
+  assert.deepEqual([...out].map(b => b.y > 1.5), [true]);
+  g.indoors.inside = false;
+  pets.update(0.1);
+  assert.equal(out.size, 0);
+});
+
+test('animals take notice of one another: a dog goes after a cat and gives up, a goose stands, a hedgehog shuts', async () => {
+  const { meet } = await import('base/meet.js');
+  const beast = (kind, x, o = {}) => ({ kind, x, y: 0, z: 0, yaw: 0, v: 0, step: 0, lie: 0, look: 0, seed: 0.4, ...o });
+  const run = (l, secs, heard = []) => {
+    for (let t = 0; t < secs; t += 0.05) meet(l, 0.05, w => heard.push(w));
+    return heard;
+  };
+  const dog = beast('dog', 0),
+    cat = beast('cat', 3),
+    heard = run([dog, cat], 2);
+  assert.ok(cat.x > 6 && dog.x > 3 && cat.x - dog.x > 0.8 && heard.includes('bark'), `${dog.x} ${cat.x}`);
+  run([dog, cat], 4);
+  assert.equal(dog.meets, null);
+  // a bold cat does not run
+  const tom = beast('cat', 3, { seed: 0.9 }),
+    cur = beast('dog', 0);
+  run([cur, tom], 1);
+  assert.ok(Math.abs(tom.x - 3) < 0.1 && tom.pose.low < 0 && cur.x < 2);
+  const goose = beast('goose', 0),
+    pup = beast('dog', 2);
+  run([goose, pup], 1.5);
+  assert.ok(pup.x > 2.5, `${pup.x}`);
+  const hog = beast('hedgehog', 0),
+    fox = beast('fox', 1.5);
+  run([hog, fox], 1);
+  assert.equal(hog.pose.low, 1);
+  assert.ok(fox.x < 1);
+  // two cows at ease put their noses together, and whoever is beside another turns its head
+  const a = beast('cow', 0, { seed: 0.5 }),
+    b = beast('cow', 2.5, { seed: 0.5 });
+  run([a, b], 2);
+  assert.ok(b.x - a.x < 1.6 && a.meets.do === 'greet');
+  const sheep = beast('sheep', 0),
+    hen = beast('hen', 1, { yaw: 0 });
+  run([sheep, hen], 0.1);
+  assert.ok(Math.abs(sheep.pose.look) > 0.9);
+  // one that is led or ridden is left alone
+  const led = beast('dog', 0, { held: true }),
+    puss = beast('cat', 2);
+  run([led, puss], 0.5);
+  assert.equal(led.x, 0);
 });

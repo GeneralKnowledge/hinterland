@@ -5,6 +5,7 @@
 //         An animal that has only got out is still in the books of its place; one that was sold or taken is not (yours).
 //   gone  { id: { day, how: 'sold', 'killed', 'died' or 'lost', by } }   those that will not come back
 import { Farmyard } from 'base/farmyard.js';
+import { houseOf } from 'base/people.js';
 import { herding, herd, lose, gain, keeper, own } from 'base/herds.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
@@ -16,6 +17,7 @@ import { Pens } from './pens.js';
 import { PRICE } from 'lives/animals.js';
 import { setting as valley } from 'valley/js/folk.js';
 import { sample, water } from './map.js';
+import { shares, ERG } from './lands.js';
 
 const LANDS = [['sand', 'sands'], ['vale', 'vale'], ['wood', 'woods']], // prettier-ignore
   // Where little grows there is nothing for cows and sheep.
@@ -48,9 +50,13 @@ export class Keeping {
         part: () => g.date() % 1,
         rain: () => g.air?.rain ?? 0,
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,
+        // in the sands most of what carries is a camel; elsewhere one donkey in four is a mule
+        // and here and there one of the cats is a ferret, kept against the rats
+        breed: (o, x, z) => (o.kind === 'cat' ? own(o.id, 28) < 0.07 && 'ferret' : o.kind !== 'donkey' ? null : shares(x, z)[ERG] > 0.5 ? own(o.id, 27) < 0.7 && 'camel' : own(o.id, 27) < 0.25 && 'mule') || null,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );
+    g.hearBeast = (what, b) => this.#say(what, b); // whoever hears one is heard the same way (meet.js)
     this.leaf = new Leaf({
       title: () => up(this.word(this.at)),
       onShut: () => g.shell.play(),
@@ -137,7 +143,36 @@ export class Keeping {
       pen: p.h.pen,
       list: this.#home(p),
       led: (o, t) => this.g.edge.customs.led(p.h, o, t),
+      ...this.#about(p),
     }));
+  }
+  // What a village's dogs and cats have to do with (base/pets.js): its people who are out and about, deer, fresh graves and passing carts.
+  #about({ h }) {
+    const { g } = this,
+      { st } = g;
+    if (Math.hypot(h.x - st.x, h.z - st.z) > 260) return {};
+    const near = (l, r) => l.filter(o => Math.hypot(o.x - h.x, o.z - h.z) < r),
+      walkers = [],
+      drawn = Math.min(h.plots.length, h.world.s.places[h.id].houses);
+    for (const { people } of g.folk?.() ?? [])
+      for (const o of near(people.list ?? [], 220)) {
+        const p = h.world.s.people?.[o.id];
+        // (one at home by the door is not out)
+        if (p?.home !== h.id) continue;
+        const house = houseOf(p, drawn),
+          m = h.plots[house];
+        if (m && Math.hypot(o.x - h.x - m.x, o.z - h.z - m.z) > 14) walkers.push({ id: o.id, house, x: o.x, z: o.z }); // prettier-ignore
+      }
+    const game = [];
+    for (const herd of g.woods?.beasts?.herds.values() ?? [])
+      for (const b of near(herd.list, 200)) if (!b.dead) game.push(b);
+    const day = g.date();
+    return {
+      walkers,
+      game,
+      graves: near(g.fallen?.graves ?? [], 170).filter(o => day - o.day < 30),
+      carts: near(g.roads?.carts ?? [], 150).filter(c => c.beast).map((c, i) => ({ id: c.beast.id ?? c.id ?? i, x: c.beast.x, y: c.beast.y, z: c.beast.z, yaw: c.beast.yaw })), // prettier-ignore
+    };
   }
   update(dt, v) {
     const { g } = this,
@@ -306,7 +341,7 @@ export class Keeping {
   word(o) {
     if (!o) return 'an animal';
     const young = { cow: 'calf', goat: 'kid', sheep: 'lamb' }[o.kind],
-      w = o.young ? young : o.bull ? 'bull' : o.kind;
+      w = o.young ? young : o.bull ? 'bull' : (this.farm.find(o.id)?.kind ?? o.kind);
     return `${o.name ? `${o.name}, ` : ''}${w === 'ox' ? 'an' : 'a'} ${w}`;
   }
   #the(o) {

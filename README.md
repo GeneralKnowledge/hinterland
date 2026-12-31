@@ -13,18 +13,17 @@
   <b>Still being made. New things turn up often.</b>
 </p>
 
-<!-- When there is a film, it goes here, in place of the moving pictures. -->
 <p align="center">
-  <img src="docs/page/loop.webp" width="100%" alt="Moving footage from the game: flying over a walled city, a sword fight before a tower, a circle of glowing stones, walking to a waterfall, a tornado in the desert, a cabin at night.">
+  <img src="docs/page/loop.webp" width="100%" alt="Footage from Hinterland: its landscapes, settlements, people and weather.">
 </p>
 
 ## About the game
 
 You are nobody in particular. You have a cloak, two good legs, and a road that splits three ways beside a lake.
 
-**Hinterland** is an open-world walking game set in a country of deserts, forests, mountain valleys and two walled cities. Farmers grow food, carts carry it to town, and robbers wait for the carts. Patrols hunt the robbers. Rulers quarrel, go to war, die and are replaced. None of it waits for you.
+**Hinterland** is an open-world walking and living-world simulation. Its country joins an overgrown mountain valley, a great forest, settled desert and open dunes. There are walled cities, villages, farms, lonely homesteads, roads, rivers, a lake and a coast. You can walk through it, take part in what happens, or simply watch.
 
-You can join in, make it worse, or sit on a hill and watch the weather.
+The country has its own life. People grow food, keep animals, make things, travel, trade, marry, quarrel and die. Goods move between farms, villages and cities. Thieves take them; guards pursue thieves. Rulers and factions compete, make enemies and sometimes go to war. Wildlife lives alongside all of this. None of it needs you to be present.
 
 ## Screenshots
 
@@ -49,34 +48,20 @@ You can join in, make it worse, or sit on a hill and watch the weather.
 
 ## What you can do
 
-- **Wander.** Walk from a misty valley through deep forest into the open desert. When your legs give out, take to the air and see how it all lies.
-- **Fight, or don't.** Sword, axe, dagger, spear, long sword, mace, bow and crossbow, and a shield to hide behind. City guards have friends.
-- **Buy a better cloak.** City stalls and merchants on the road sell weapons, armour and clothes. The dead charge nothing.
-- **Live off the land.** Fell trees, hunt deer, and light a fire at night to keep the wolves away.
-- **Build something.** Cabins, farms, houses and bridges. Other people may move in, or start using your bridge.
-- **Pick a side.** Every people remembers what you did. Make friends with one and its enemies will hear of it. Some gates will stay shut.
-- **Find what isn't on the map.** There are old things in the desert, rooms behind doors, and people in dark red robes who all go the same way at nightfall.
+- **Explore.** Walk from a misty valley through deep forest, across a coast and into the open desert. Climb, swim, rest, or take to the air to see how the country lies.
+- **Fight, or don't.** Use swords, axes, daggers, spears, maces, bows and crossbows, with a shield to defend yourself. People can block, pursue, flee and fight back.
+- **Make a living.** Hunt, fish, gather, cut trees and camp. Light a fire when night comes; in the wild, you are not always alone.
+- **Build and mend.** Make cabins, houses, farms and bridges. Plant things, work the land and leave structures that other people may use.
+- **Meet the people.** Visit villages, homesteads, markets, inns and cities. People have households, work, possessions, relationships and obligations of their own.
+- **Keep animals.** The country has livestock as well as wild animals. Hens, cattle, goats, sheep, pigs, geese, oxen, donkeys, dogs and cats belong to households or settlements. Animals can be tended, bought, sold, led away or stolen; some provide milk, eggs, work or other goods.
+- **Watch the wildlife.** Deer live in family groups; wolves hunt together. Foxes, boar, bears, mountain goats, marmots, rabbits, birds, fish, seals and many smaller creatures inhabit the places that suit them. Bees make honey. Animals feed, shelter, raise young, flee danger and leave traces behind.
+- **Choose your own way through it.** Make friends, earn enemies, enter places that are closed to you, or leave the country to get on with its business.
 
-## The world doesn't wait
+## A world that keeps going
 
-<p align="center"><img src="docs/page/meridian.jpg" width="100%" alt="The desert city of Meridian from the air, ring after ring of houses round a tall tower"></p>
+The simulation is not just scenery around the traveller. Farms have work to do and stores to keep. Homesteads have daily routines. Animals belong to people or live in habitats. Roads carry travellers and goods; settlements depend on what reaches them. Weather and seasons affect the land. The actions of people can have consequences after they have gone.
 
-The two cities, Meridian and Hartholm, have about 950 people each, and every one of them has somewhere to be. They eat what the villages send. If the carts stop coming, they go hungry.
-
-We left eight of these worlds alone for six years each, with no player in them. Wars began and ended in five. Three stayed at peace.
-
-### The Last Caravan
-
-Trouble in Hinterland isn't made up for you. A cart really was robbed. Its owner wants the goods back, the captain of the guard wants somebody to blame, and a man in the woods would rather you hadn't come. Whom you meet first changes how it ends. If you never turn up at all, it still ends.
-
-## Coming next
-
-These are plans. None of it is in the game yet.
-
-- **A new land,** one great mainland with coasts, seas and islands.
-- **Real wildlife.** Animals that eat, breed and hunt each other, and fish that can run out.
-- **People with a past:** families, debts, grudges, and things they know that you don't.
-- **Choose a life.** Begin as a king, a bandit, a farmer, a merchant, a hunter, an innkeeper or a guard.
+You can come across the remains of what happened: tracks, abandoned camps, damaged buildings, old roads, stolen goods, carcasses and places changed by years of use. Not every event is arranged for the player to witness.
 
 ## Before you play
 
@@ -124,19 +109,19 @@ You can run your own server and explore the same land together. You share the co
 
 ## For the curious
 
-Hinterland is made with [three.js](https://threejs.org). The land, the plants, the buildings and the weather are all made by code. The country is worked out from a single number, and everything that happens afterwards follows from what its people do.
+Hinterland is made with [three.js](https://threejs.org). The land, plants, buildings, people and animals are made or assembled by code. Its world is generated from a seed; the same underlying rules determine what is there and what happens. The simulation can also run without the 3D game around it.
 
 [How it is made](hinterland/README.md) and [what has been decided, and why](hinterland/DECISIONS.md) go further.
 
 | Folder | |
 | --- | --- |
 | `hinterland/` | The game |
-| `desert/`, `ashlar/`, `valley/`, `weald/` | Earlier prototypes, and the lands Hinterland is made of |
-| `history/` | An experiment that grows a world: land, a few families, and 150 years |
-| `lives/` | An experiment that follows [sixty people](lives/README.md) of such a world, day by day |
-| `record/` | How a world with people in it is [written down](record/README.md) |
-| `building/`, `turtle/`, `picker/` | Other prototypes: an endless building, a race of baby turtles, a game put together from ticked boxes |
-| `base/` | [What all of them share](base/README.md) |
+| `desert/`, `ashlar/`, `valley/`, `weald/` | Earlier prototypes and the lands Hinterland brings together |
+| `history/` | An experiment that grows a world: land, families and generations |
+| `lives/` | An experiment following people in such a world, day by day |
+| `record/` | How a world with people in it is written down |
+| `building/`, `turtle/`, `picker/` | Other prototypes |
+| `base/` | Shared systems used by the games |
 
 ## Credits
 

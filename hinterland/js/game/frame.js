@@ -1,4 +1,5 @@
 // One frame of the game, from the hour down to the picture. Everything that moves by itself is moved from here, in this order.
+import { meet } from 'base/meet.js';
 import { smooth } from 'base/random.js';
 import { eclipses } from 'base/moon.js';
 import { spare } from 'base/spare.js';
@@ -193,6 +194,9 @@ export function frame(g) {
     if (playing && !inside()) g.following.update(dt);
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
+    g.hawks.update(dt * Math.min(rate, 4), how);
+    g.songbirds.update(dt * Math.min(rate, 4), how);
+    g.pets.update(Math.min(dt * rate, 0.2));
     g.letters.update(dt);
     g.offices.update(dt);
     g.pigeons.update(dt * Math.min(rate, 4), how);
@@ -229,6 +233,8 @@ export function frame(g) {
       g.beavers.hide();
       g.bees.hide();
       g.butterflies.hide();
+      // but the cat by the fire is there to be seen
+      g.pets.draw();
     } else {
       g.happens.step(dt * Math.min(rate, 3));
       g.haulage.update(dt * Math.min(rate, 3));
@@ -248,6 +254,8 @@ export function frame(g) {
       g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
+      // and what they all make of one another
+      meet([g.yard.farm, g.smalls, g.rovers, g.woods.beasts, g.woods.wild, g.vale.wild].flatMap(o => o?.shown ?? []), dt * Math.min(rate, 3), g.hearBeast);
     }
     stage.ripples.body(st, st.x, st.y, st.z, 0.2, 1.7);
     stage.stirring.rain.value = air.rain * (1 - g.skies.cold);

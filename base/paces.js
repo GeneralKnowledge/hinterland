@@ -21,8 +21,23 @@ export const PACES = {
   ox: { walk: 1.0, trot: 2.7, top: 6.5, from: 2.6, stop: 3 },
   horse: { walk: 1.7, trot: 4.2, top: 17.5, from: 6, stop: 5.5 }, // 64 to 88 km/h without a rider; polo ponies 6 m/s each second
   donkey: { walk: 1.3, trot: 3, top: 12, from: 4.5, stop: 5 },
+  mule: { walk: 1.5, trot: 3.4, top: 13, from: 4.8, stop: 5 },
+  camel: { walk: 1.4, trot: 3.5, top: 12, from: 5, stop: 5 },
   rabbit: { walk: 0.4, trot: 1.6, top: 12, from: 12, stop: 12 }, // up to 54 km/h, which it hardly ever does
   marmot: { walk: 0.5, trot: 1.6, top: 4.3, from: 6, stop: 7 }, // 15.6 km/h
+  roe: { walk: 0.9, trot: 2.6, top: 16, from: 10, stop: 11 }, // 60 km/h
+  polecat: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },
+  stoat: { walk: 0.5, trot: 1.6, top: 8, from: 10, stop: 10 },
+  weasel: { walk: 0.4, trot: 1.3, top: 6, from: 10, stop: 10 },
+  marten: { walk: 0.6, trot: 1.9, top: 9, from: 10, stop: 10 },
+  wildcat: { walk: 0.8, trot: 2.4, top: 12, from: 11, stop: 11 },
+  lynx: { walk: 1, trot: 2.7, top: 16, from: 10, stop: 10 }, // 60 km/h
+  elk: { walk: 1.4, trot: 3.5, top: 14, from: 6, stop: 7 },
+  auroch: { walk: 1.1, trot: 2.8, top: 11, from: 4, stop: 4 },
+  jackal: { walk: 1, trot: 2.9, top: 14, from: 9, stop: 9 },
+  badger: { walk: 0.5, trot: 1.6, top: 7, from: 5, stop: 6 }, // up to 30 km/h
+  otter: { walk: 0.6, trot: 1.8, top: 7, from: 6, stop: 7 },
+  ferret: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },
 };
 // seed: 0 to 1, the animal's own. Gives { walk, trot, top, from, stop, joe }
 export function paceOf(kind, seed = 0.5) {

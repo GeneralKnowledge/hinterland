@@ -228,6 +228,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `farmtools.js` | Tools and loads of the land for `held.js` and `uses.js`: sickle, flail, fan, fork, seedlip, yoke, sheaf, bundle of sticks, plough with its pole for two oxen, and what is done with them |
 | `mealtools.js` | What people eat with and milk into, and how: bowl and spoon, a crust, a basket of dinner, pail and stool, the stick for the pot; `spread(b, k)` is a pot with bread and a jug on the ground |
 | `athome.js` | People behind an open door: `new AtHome().update(now, dt, l)` puts each where the room of `household.js` has a place for what they are doing (`cook`, `table`, `hearth`, `sleep`) |
+| `meet.js`, `pets.js`, `room.js` | What animals make of one another (`meet(all, dt, say)`: chasing, standing, greeting, turning the head), what a yard's dogs and cats do of their own accord, and keeping bodies out of one another |
 | `treads.js` | Paths nobody laid: they wear where feet go again and again, and grow over. Also ways and places that people who live there keep bare (`lay`). Off until a game asks it in its ground |
 | `carts.js` | Who goes where when a cart is on the road: pulled by hand, or by a donkey with its driver beside it, untied and grazing by the camp at night. `people.donkeys = party => true` asks for one, and `Farmyard.update(…, team)` draws it; a donkey can also wear a pack saddle (`gear: 'pack'`) |
 | `kin.js` | How animals keep together and how a fright spreads from one to the next, with the studies it follows: used by the two above |

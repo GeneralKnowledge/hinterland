@@ -46,11 +46,7 @@ export class Ledger {
     const { s } = this,
       e = { id: s.next++, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o };
     // what is no longer in the book cannot be told as a reason either
-    if (e.why !== undefined) {
-      const l = whys(e).filter(id => this.get(id));
-      if (l.length) e.why = l;
-      else delete e.why;
-    }
+    if (e.why !== undefined) e.why = whys(e).filter(id => this.get(id));
     s.deeds.push(e);
     if (s.deeds.length > 700) this.#thin(day);
     for (const f of this.ears.values()) f(e);

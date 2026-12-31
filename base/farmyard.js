@@ -15,6 +15,10 @@ export const COATS = {
   cow: [[0x5a2f17, 0xb8a88c, 0xb9a58a, 0x1a1410], [0x1c1917, 0xc9c2b4, 0xb9a58a, 0x120f0d], [0x8a6239, 0xc2ab86, 0xa98f6d, 0x1a1410], [0x6d6a62, 0xbdb6a6, 0xb9a58a, 0x171412], [0x8a4a1a, 0xc2a478, 0xb9a58a, 0x1a1410]], // prettier-ignore
   goat: [[0xb9ae98, 0xd6cfbf, 0x5d5345, 0x1c1814], [0x4a3524, 0xa99b83, 0x5d5345, 0x1c1814], [0x2a2622, 0x8d8371, 0x5d5345, 0x14110f], [0xbdb6a4, 0xc9c2b2, 0x6d6353, 0x2a241e]], // prettier-ignore
   donkey: [[0x6f665c, 0xb8ae9d, 0x4a4038, 0x1b1715], [0x4e3d2f, 0xa8977f, 0x4a4038, 0x14100e], [0x8b7f70, 0xc8bfae, 0x4a4038, 0x2a231f]], // prettier-ignore
+  // bay, dark brown, mouse grey
+  mule: [[0x55331f, 0xa8977f, 0x2a1a12, 0x120c0a], [0x2e1f17, 0x9a8a74, 0x1a1412, 0x0c0908], [0x6b6258, 0xb8ae9d, 0x3a332c, 0x17130f]], // prettier-ignore
+  // sand, dark, pale
+  camel: [[0x9a7442, 0xb89a6a, 0x6e5432, 0x1d150d], [0x6b4a2a, 0x8a6c46, 0x4a3320, 0x140e08], [0xb5a07a, 0xcab894, 0x8a785a, 0x2a2014]], // prettier-ignore
   pack: [[0x8a6d42, 0x9b8b6a, 0x4b3421, 0x1a120c]],
   // bay, black, grey, chestnut
   horse: [[0x5a3420, 0x5a3420, 0x2a1a12, 0x120c0a], [0x241c19, 0x2a211d, 0x1a1412, 0x0c0908], [0x9a958c, 0xb8b3a8, 0x5e5a55, 0x2a2624], [0x7a4424, 0x8a5430, 0x5a3018, 0x4a2814], [0x8f7146, 0x9a7c50, 0x4a3420, 0x140e0a], [0x33211a, 0x452d20, 0x241a14, 0x0e0a08], [0xaaa496, 0xbcb6a8, 0x8a817a, 0x6a645c], [0x8d5c28, 0x9a6a34, 0x6a4a2a, 0xbfa572], [0x5a3420, 0xc0b8a4, 0x2a1a12, 0x120c0a], [0x241c19, 0xc0b8a4, 0x1a1412, 0x0c0908]], // prettier-ignore
@@ -38,12 +42,14 @@ export const COATS = {
   mouse: [[0x54483c]],
 };
 // (a horse is only ever ridden or led: see `team`)
-const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
+const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 'pig']),
   FOWL = new Set(['hen', 'cock', 'chick', 'goose']),
   IN_ARMS = new Set(['hen', 'cock', 'chick', 'goose', 'cat']),
   // walk: at their ease; run: when they must; roam: how far from their spot; shy: how near somebody may come; wide: how much room each takes
   HOW = {
     cow: { walk: 0.65, run: 4.2, roam: 10, shy: 1.3, wide: 0.7, hp: 2.2, meat: 14, high: 1.0, size: [0.92, 1.08] },
+    mule: { walk: 1.0, run: 7, roam: 8, shy: 0.8, wide: 0.55, hp: 1.8, meat: 10, high: 1.1, size: [0.95, 1.06] },
+    camel: { walk: 1.0, run: 7, roam: 9, shy: 0.8, wide: 0.7, hp: 2.6, meat: 16, high: 1.6, size: [0.94, 1.06] },
     donkey: { walk: 0.85, run: 6, roam: 8, shy: 0.9, wide: 0.45, hp: 1.3, meat: 8, high: 0.85, size: [0.94, 1.08] },
     horse: { walk: 1.1, run: 9, roam: 10, shy: 1, wide: 0.6, hp: 2.4, meat: 12, high: 1.3, size: [0.97, 1.05] },
     ox: { walk: 0.6, run: 3.6, roam: 10, shy: 1, wide: 0.75, hp: 2.8, meat: 18, high: 1.05, size: [1.08, 1.2] },
@@ -61,6 +67,8 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
   MANY = {
     cow: 10,
     donkey: 14,
+    mule: 6,
+    camel: 8,
     pack: 10,
     horse: 8,
     saddle: 8,
@@ -77,9 +85,9 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'ox', 'pig']),
     chick: 20,
     mouse: 4,
   },
-  VOICE = { cock: 'hen', ox: 'cow' },
+  VOICE = { cock: 'hen', ox: 'cow', mule: 'donkey', camel: 'cow' },
   // whose ways each has, in atease.js
-  WAY = { ox: 'cow', horse: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl' },
+  WAY = { ox: 'cow', horse: 'donkey', mule: 'donkey', camel: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl' },
   OPEN = 135; // from here on a yard is worth thinking about
 
 // Who looks how: [how common, which of its colours, its markings, how much of it is patched]. Plain ones are common, the
@@ -90,6 +98,8 @@ const P = 0.5; // patched
 export const LOOKS = {
   horse: [[10, 0], [6, 0, 1], [6, 0, 2], [5, 0, 3], [7, 3], [5, 3, 1], [4, 3, 3], [6, 1], [4, 1, 1], [7, 2], [3, 2, 2], [6, 5], [3, 5, 3], [6, 4], [5, 7, 12], [2, 6], [2, 0, 10], [1, 1, 10], [1, 6, 5], [3, 8, 1, P], [3, 9, 1, P]],
   donkey: [[6, 0], [4, 1], [4, 2], [1, 1, 1], [1, 2, 2]],
+  mule: [[6, 0], [4, 1], [3, 2], [1, 0, 2]],
+  camel: [[8, 0], [3, 1], [2, 2], [1, 0, 2]],
   cow: [[8, 0], [6, 1], [8, 2], [6, 3], [4, 0, 0, P], [3, 2, 0, P], [2, 3, 0, P], [9, 1, 0, P], [5, 0, 3], [2, 1, 7], [3, 4]],
   goat: [[8, 0], [7, 1], [5, 2], [3, 3], [4, 0, 0, P], [4, 1, 0, P], [2, 2, 1], [2, 1, 2]],
   sheep: [[12, 0], [8, 1], [3, 2], [6, 0, 6], [2, 1, 6]],
@@ -133,12 +143,14 @@ export class Farmyard {
     stage.put(this.rope, (this.ropeAt = { x: 0, y: 0, z: 0 }));
   }
   #beast(o, x, z) {
-    const H = HOW[o.kind],
+    // what stands here may be another beast of burden than the books say: see land.breed
+    const kind = this.land.breed?.(o, x, z) ?? o.kind,
+      H = HOW[kind],
       s = own(o.id, 21),
-      c = this.coats[o.kind].length;
+      c = this.coats[kind].length;
     return {
       id: o.id,
-      kind: o.kind,
+      kind,
       o,
       H,
       x,
@@ -150,7 +162,7 @@ export class Farmyard {
       low: 0,
       lie: 0,
       size: (o.young || 1) * (H.size[0] + (H.size[1] - H.size[0]) * own(o.id, 22)),
-      ...looks(o.kind, o.id, o.coat, c),
+      ...looks(kind, o.id, kind === o.kind ? o.coat : undefined, c),
       mark: o.mark ?? -1,
       seed: s,
       look: 0,
@@ -190,7 +202,7 @@ export class Farmyard {
         !land.trunks(y.x + x, y.z + z, 5).length,
       from =
         own(y.key, 31) * 6.28 +
-        (kind === 'goat' ? 1.1 : kind === 'donkey' ? 2.2 : kind === 'pig' ? 3.3 : kind === 'cow' ? 0.4 : 0);
+        (kind === 'goat' ? 1.1 : ['donkey', 'mule', 'camel'].includes(kind) ? 2.2 : kind === 'pig' ? 3.3 : kind === 'cow' ? 0.4 : 0);
     let at = null;
     for (const room of [6, 3])
       for (let i = 0; i < 60 && !at; i++) {

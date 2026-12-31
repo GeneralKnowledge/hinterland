@@ -21,6 +21,8 @@ export const PACES = {
   ox: { walk: 1.0, trot: 2.7, top: 6.5, from: 2.6, stop: 3 },
   horse: { walk: 1.7, trot: 4.2, top: 17.5, from: 6, stop: 5.5 }, // 64 to 88 km/h without a rider; polo ponies 6 m/s each second
   donkey: { walk: 1.3, trot: 3, top: 12, from: 4.5, stop: 5 },
+  mule: { walk: 1.5, trot: 3.4, top: 13, from: 4.8, stop: 5 },
+  camel: { walk: 1.4, trot: 3.5, top: 12, from: 5, stop: 5 },
   rabbit: { walk: 0.4, trot: 1.6, top: 12, from: 12, stop: 12 }, // up to 54 km/h, which it hardly ever does
   marmot: { walk: 0.5, trot: 1.6, top: 4.3, from: 6, stop: 7 }, // 15.6 km/h
 };

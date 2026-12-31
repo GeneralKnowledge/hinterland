@@ -313,6 +313,50 @@ const donkey = equine({
     : mixed(max(PAINT.under(n, -0.4, -0.75), 0), 0, max(soft(0.028, 0.016, abs(p[0])) * soft(0.6, 0.8, n[1]), q.part === 'trunk' ? soft(0.03, 0.02, abs(p[2] + 0.31)) * soft(0.68, 0.76, p[1]) : 0)), // prettier-ignore
   goes: { sway: 0.028, tail: [0, 0.8], swish: 0.4, streams: 0.5 },
 });
+// a mule: a donkey's long ears and a horse's size
+const mule = equine({
+  H: 1.34,
+  wide: 1.12,
+  trunk: [[-0.55, 0.83, 0.6, 0.06], [-0.47, 0.92, 0.5, 0.118], [-0.34, 1.0, 0.45, 0.156], [-0.14, 0.975, 0.42, 0.182], [0.08, 0.955, 0.42, 0.195], [0.28, 0.975, 0.48, 0.186], [0.42, 1.0, 0.555, 0.178], [0.535, 0.965, 0.625, 0.15], [0.61, 0.865, 0.705, 0.078]], // prettier-ignore
+  neck: [[0.745, -0.315, 0.21, 0.22, 0.118], [0.885, -0.46, 0.155, 0.175, 0.093], [1.03, -0.575, 0.122, 0.132, 0.078], [1.155, -0.66, 0.097, 0.105, 0.068], [1.215, -0.71, 0.075, 0.082, 0.06]], // prettier-ignore
+  head: { long: 0.42, dip: 0.71, ...scaledFace(FACE.horse, { w: 1.05, up: 1.04, muzzle: 1.06 }), blunt: 0.42, ear: { at: [0.035, 0.12, 0.085], tip: [-0.14, 0.56, 0.19], wide: 0.072, open: [0.5, 0.0, -1], roll: 0.78, wides: 0.42 } }, // prettier-ignore
+  tail: [[0.955, 0.57, 0.032], [0.915, 0.64, 0.032], [0.75, 0.685, 0.035], [0.58, 0.69, 0.048], [0.42, 0.685, 0.04], [0.29, 0.67, 0.008]],
+  bone: 1.12,
+  flesh: 1.08,
+  more: [{ part: 'mane', at: [[0, 1.0, -0.4, 0.045, 0.03, 0.016], [0, 1.06, -0.49, 0.055, 0.035, 0.02], [0, 1.15, -0.59, 0.055, 0.035, 0.02], [0, 1.24, -0.68, 0.05, 0.035, 0.02], [0, 1.27, -0.73, 0.03, 0.022, 0.014]], bone: u => (u < 1 ? [['chest', 1 - u], ['neck', u]] : u < 2.4 ? [['neck', (2.4 - u) / 1.4], ['nape', (u - 1) / 1.4]] : [['nape', 1]]) }], // prettier-ignore
+  face: A => [
+    ...A.mouth([0.78, -0.085], -0.058), ...A.eyes(0.36, 0.06, 0.044, { out: 0.12 }),
+    ...A.nostrils(0.012, 0.062, [0.0204, 0.0382, 0.0136], 3),
+  ],
+  paint: (p, n, q) =>
+    q.part === 'hoof' || q.part === 'mane' || q.part === 'tail' ? 3
+    : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.4, 0.27, p[1]) * 0.7)
+    : q.part === 'head' ? mixed(soft(4.9, 5.8, q.u)) : q.part === 'jaw' ? 1
+    : mixed(PAINT.under(n, -0.45, -0.8)), // prettier-ignore
+  goes: { sway: 0.028, tail: [0, 0.8], swish: 0.4, streams: 0.5 },
+});
+// a camel: one hump, a neck that dips and rises again, long legs, a small head held level
+const camel = equine({
+  H: 1.82,
+  wide: 1.15,
+  trunk: [[-0.48, 0.8, 0.62, 0.045], [-0.4, 0.89, 0.54, 0.09], [-0.28, 0.93, 0.51, 0.122], [-0.12, 0.975, 0.5, 0.14], [0.03, 1.125, 0.505, 0.145], [0.14, 1.11, 0.53, 0.138], [0.27, 0.955, 0.57, 0.122], [0.4, 0.905, 0.62, 0.112], [0.5, 0.855, 0.68, 0.06]], // prettier-ignore
+  sq: 2.1,
+  neck: [[0.7, -0.4, 0.13, 0.15, 0.08], [0.69, -0.56, 0.085, 0.1, 0.055], [0.8, -0.69, 0.064, 0.078, 0.046], [0.95, -0.76, 0.058, 0.066, 0.042], [1.06, -0.81, 0.052, 0.056, 0.042]], // prettier-ignore
+  head: { long: 0.29, dip: 0.3, ...FACE.horse, full: 1.0, blunt: 0.45, ear: { at: [0.04, 0.085, 0.07], tip: [0.02, 0.19, 0.11], wide: 0.045, open: [0.45, 0.0, -1], roll: 0.6, wides: 0.4 } }, // prettier-ignore
+  tail: [[0.84, 0.49, 0.025], [0.79, 0.55, 0.02], [0.68, 0.565, 0.016], [0.56, 0.57, 0.022], [0.45, 0.565, 0.028], [0.37, 0.56, 0.006]],
+  bone: 1.0,
+  flesh: 0.95,
+  face: A => [
+    ...A.mouth([0.74, -0.08], -0.055), ...A.eyes(0.4, 0.062, 0.04, { out: 0.2 }),
+    ...A.nostrils(0.01, 0.05, [0.014, 0.022, 0.01], 3),
+  ],
+  paint: (p, n, q) =>
+    q.part === 'hoof' || q.part === 'tail' ? 3
+    : q.part === 'fore' || q.part === 'hind' ? mixed(0.5 * soft(0.4, 0.25, p[1]))
+    : q.part === 'head' ? mixed(soft(4.8, 5.8, q.u) * 0.7) : q.part === 'jaw' ? 1
+    : mixed(PAINT.under(n, -0.45, -0.85) * 0.8), // prettier-ignore
+  goes: { sway: 0.05, nods: 0.07, tail: [0, 0.5], swish: 0.25 },
+});
 const goatish = o =>
   make({
     like: HOOF,
@@ -568,6 +612,8 @@ export const MENAGERIE = {
   ox: [cow(true)],
   horse: [horse],
   donkey: [donkey],
+  mule: [mule],
+  camel: [camel],
   goat: [goat],
   sheep: [sheep],
   ibex: [wildGoat(true)],

@@ -1964,6 +1964,9 @@ export const KINDS = {
     mark: p => (p[2] > 0.11 || p[1] < 0.02 ? 1 : p[2] < -0.13 ? 1 : 0),
   },
 };
+// Mules and camels are only ever drawn from their skins (menagerie.js): what else is asked of a kind, the donkey's will do.
+KINDS.mule = { ...KINDS.donkey, tall: 0.9, wide: 0.28 };
+KINDS.camel = { ...KINDS.donkey, tall: 1.25, wide: 0.32, neck: [0, 1.3, -0.7] };
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

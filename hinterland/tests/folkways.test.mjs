@@ -7,7 +7,10 @@ const { Trade } = await import('base/trade.js'),
   { Ledger } = await import('base/ledger.js'),
   { net } = await import('hinterland/js/roads.js'),
   { told } = await import('hinterland/js/told.js'),
-  { ASKS } = await import('base/folkways.js'),
+  { ASKS, BADGES } = await import('base/folkways.js'),
+  { attired, clad, customs } = await import('base/camps.js'),
+  { FINERY } = await import('base/looks.js'),
+  { finery } = await import('base/finery.js'),
   { LOOKS, grown, named, said } = await import('base/legends.js'),
   { whys } = await import('base/ledger.js'),
   set = net(),
@@ -50,6 +53,37 @@ test('a world that is saved goes on just as it would have', () => {
   const o = new Trade(set, new Ledger(copy(t.ledger.s)), 0, copy(t.s));
   for (const w of [c, o]) w.advance(DAYS + 12);
   assert.deepEqual(copy(c.s.bands), copy(o.s.bands));
+});
+
+test('people go into the wood over all kinds of things, and hunger is only one of them', () => {
+  const whys = worlds.flatMap(({ t }) => t.bands.list.map(b => b.men[0]?.why)).filter(Boolean);
+  assert.ok(whys.filter(w => w === 'hungry').length < whys.length * 0.6, whys.join());
+  assert.ok(new Set(whys).size >= 5, whys.join());
+});
+test('what a people is known by is worn by all of them, looks like something, and can be put into words', () => {
+  const o = { P: [], N: [], S: [], I: [] };
+  finery(() => {}, o, true);
+  assert.ok(o.P.every(Number.isFinite) && o.N.every(Number.isFinite));
+  const bones = new Set(o.S.filter((_, i) => i % 4 === 0));
+  for (const what in BADGES) {
+    assert.ok(BADGES[what]('iron').length > 8, what);
+    const bits = [500, 501, 502].map(id => attired(clad('stakes', id), { wear: 'plain', band: 3, badge: what }, id).fit[5]); // prettier-ignore
+    const all = bits.reduce((x, y) => x & y);
+    assert.ok(all > 0, `${what}: not everybody has it`);
+    for (const [k, bit] of Object.entries(FINERY))
+      if (all & bit) assert.ok(bones.has(60 + Math.log2(bit)), k);
+  }
+  for (const { t } of worlds)
+    for (const b of t.bands.list) {
+      const s = t.bands.folkways.seen(b);
+      if (s.badge) assert.ok(s.badge in BADGES, s.badge);
+      if (s.rose) assert.equal(s.badge, 'collar');
+      let n = 0;
+      const see = (...v) => (v.flat(9).forEach(x => typeof x === 'number' && assert.ok(Number.isFinite(x), s.badge)), n++, m), // prettier-ignore
+        m = { block: see, pillar: see, hex: see, round: see };
+      customs(m, s, () => 0);
+      if (s.rose || s.fights || s.badge === 'pot') assert.ok(n > 10, 'nothing of it can be seen');
+    }
 });
 
 // Somebody of a band puts on a claw, whatever they would have done otherwise.

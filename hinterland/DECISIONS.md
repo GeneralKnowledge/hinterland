@@ -490,6 +490,21 @@ Reuben: "a bunch of little events that happen to the character that don't necess
 - **Nothing opens by itself.** There is an animal behind one, a thing in the grass, somebody by the road; a page opens only when one goes up to it. One at a time, two days apart at least.
 - **The wolf is not a pet with a story.** It eats, grows in 24 days, hunts, is feared, and has young: five rules in `js/wolf.js`. That one ends up living in the wood with it comes of those.
 
+## What kept odd peoples from forming (31 December 2026)
+
+Reuben: "if there's just one rule sitting there that stops these things forming, then we should change it", more runs, and the Battle Folk and the Fire Folk fleshed out in things other
+groups can share. 300 worlds over three years were counted before and after.
+
+- **Nine rules were in the way.** There was room for five bands and all five places were always taken; bands never ended; nearly every band began over hunger; whoever ran away joined the
+  nearest band, whatever they had run from; every animal at the fire was a wolf; a band with an animal never had a name of its own; what was settled only ever got surer; only bands with an animal
+  gathered at night; and those who were kept almost never rose. All nine are changed in `base/bands.js` and `base/folkways.js`.
+- **New causes, not new peoples:** weeks without a catch, a prophet and the day they turn out wrong, leaders thrown out, a village that sends for them, a wedding with a village, somebody who comes for
+  what they found, an oath, being laughed at. Some fall out and go, and think the opposite from then on.
+- **The Battle Folk and the Fire Folk are written nowhere.** What marks them is in parts: half a collar and the pole of cut collars belong to whoever was kept and freed themselves,
+  the ring and the posts to whoever settles things with their fists, the pot of embers and the baskets of fire to whoever something happened to with fire, the bed of embers to whoever ran or climbed
+  for their lives. A band gets each for its own reason, so there are Fire Folk who sit still and bone carriers who box.
+- **Most have no badge like that.** A thing on a string and a board before the face come to a third of those who might have them, or half the wood would wear one.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

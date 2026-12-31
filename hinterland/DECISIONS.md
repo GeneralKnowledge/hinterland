@@ -436,6 +436,11 @@ Reuben asked for a review of how the simulations hang together, and then for the
   beats most people; one who is badly hurt as well does not. Chance is left where people differ from one moment to the next: a few hundredths of a second, a hand's breadth, what they feel like trying.
   Unseen bouts are still reckoned (`chance()` in `base/pit.js`), fitted to these: after a change to `base/boxing.js` that changes who wins, fit it again.
 - **A fight in the pit ends as it would have ended with nobody there.** Its winner is reckoned from what both are like. When somebody watches, a bout that really ends that way is looked for beforehand and shown, blow by blow. Only whoever climbs into the ring changes it.
+- **In the pit anybody may cheat, and hardly anybody does** (Reuben, 30 December 2026). The same rules for whoever plays as for the others: it helps, and it may be seen.
+- **Nobody is killed in the pit for the evening's sake, except once, by order** (Reuben, 30 December 2026: the best friend, and the king's son). Whoever will not do it dies too. What is owed for that is
+  written down as a vow with real people in it, also where the game cannot follow it yet.
+- **A cock or a dog fight that nobody sees is run to its end**, since that takes a few hundredths of a second; so there is nothing to look for beforehand, as there is with a bout. How likely each is to win (`chance()` in
+  `base/beastfight.js`) is only for the slate: fit it again after a change to how they fight.
 - **A great night is beside the ordinary evenings, not instead of them** (Reuben, 30 December 2026). People are the ropes: they shove a boxer back in and never knock him down. The hundreds who come from outside are nameless and pay out of the city's purse; most of them only sway, so that a full house costs about twice what an ordinary evening costs to draw.
 - **Fights without end count for nothing.** They are there so that Reuben can judge the movements (30 December 2026). The world is set aside meanwhile. Footwork and limbs that go through each other are not touched before he has looked.
 - **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.

@@ -9,7 +9,7 @@ const { pose, reach, tipOf } = await import('base/acting.js'),
   { Bout, PUNCHES } = await import('base/boxing.js'),
   far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
   like = o => ({ skill: 0.7, strong: 0.5, tough: 0.7, quick: 0.5, heart: 0.6, bold: 0.6, ...o }),
-  NAMES = ['boxer', ...Object.keys(STYLES)];
+  NAMES = ['boxer', ...Object.keys(STYLES).filter(n => n !== 'sticks')]; // whoever has a stick meets nobody who has none
 
 test('a blow can be brought to a place near where it goes, and is there', () => {
   for (const name in FIGHTING) {
@@ -84,7 +84,7 @@ test('in a bout every style meets every other: what lands touches, blocks meet t
   assert.ok(at(jumps, 0.999) < 26, `${at(jumps, 0.999).toFixed(1)} m/s`);
 });
 test('no style beats all the others, and each ends the same every time', () => {
-  for (const a of Object.keys(STYLES)) {
+  for (const a of NAMES.slice(1)) {
     let won = 0;
     for (let s = 0; s < 18; s++) {
       const foe = NAMES.filter(n => n !== a)[s % 3];

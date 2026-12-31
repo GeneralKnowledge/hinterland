@@ -290,3 +290,49 @@ test('a bout to the end: nobody gives up, and whoever is beaten stays there', ()
     assert.ok(lost.dead && lost.mode === 'down');
   }
 });
+
+test('in the yard everybody stands on the floor and beside things, and finds a way from anywhere to anywhere', async () => {
+  const { Mason, within } = await import('base/blocks.js'),
+    { yard, way } = await import('base/pityard.js'),
+    here = { x: 0, y: 0, z: 0, yaw: 0 };
+  for (const [k, m] of [
+    [0.3, 1],
+    [0.8, -1],
+  ]) {
+    const b = new Mason(k),
+      plan = yard(b, { k, m, z: 10 }),
+      { spots: S } = plan,
+      l = [S.sack, S.dummy, S.stones, S.rope, S.wash, S.pot, S.slate, ...S.leans, ...S.table, ...S.cells.map(c => c.sits)], // prettier-ignore
+      hits = (x, z) => within(b.solids, here, x, 1.1, z);
+    for (const q of l) assert.ok(!hits(q.x, q.z), `somebody stands in something at ${q.x} ${q.z}`);
+    let bad = 0;
+    for (const o of l)
+      for (const q of l) {
+        if (o === q) continue;
+        let [x, z] = [o.x, o.z];
+        for (const [X, Z] of way(plan, o, q)) {
+          const n = Math.ceil(Math.hypot(X - x, Z - z) / 0.1);
+          for (let i = 1; i < n; i++) if (hits(x + ((X - x) * i) / n, z + ((Z - z) * i) / n)) bad++;
+          [x, z] = [X, Z];
+        }
+      }
+    assert.ok(bad < 30, `${bad} steps through something`);
+  }
+});
+
+test('an evening that is over before anybody was there leaves records and no bets, and what is owed is owed until it is paid', () => {
+  const t = begun(9, 2),
+    { pit } = Object.values(t.works)[0];
+  pit.past(12);
+  assert.ok(pit.s.men.some(m => m.won + m.lost > 0) && !pit.s.you.bets.length && !pit.s.log.length);
+  const purse = { coin: 30 };
+  Object.defineProperty(pit.back, 'purse', { get: () => purse, configurable: true });
+  Object.assign(pit.s.you, { lives: true, debt: 40 });
+  const { coin } = pit.s.house;
+  assert.equal(pit.back.clears(25), 15);
+  assert.ok(purse.coin === 5 && pit.s.house.coin === coin + 25);
+  assert.equal(pit.back.clears(25), 10);
+  purse.coin = 50;
+  assert.equal(pit.back.clears(99), 0);
+  assert.equal(purse.coin, 40);
+});

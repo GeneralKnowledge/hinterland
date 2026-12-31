@@ -5,11 +5,11 @@ import { Bout } from 'base/boxing.js';
 import { KIT } from 'base/clothes.js';
 import { GEAR, WEAR } from 'base/crowd.js';
 import { OPEN, SHUT } from 'base/pit.js';
+import { way } from 'base/pityard.js';
 import { hash } from 'base/random.js';
 import { behind } from './game/behind.js';
 
 const { hypot, floor, sin, cos, abs, atan2, PI } = Math,
-  DAY = 1800,
   PACE = 1.15,
   LONG = 55, // seconds they stay at one thing
   BLOWS = ['jab', 'straight', 'jab', 'hook', 'jab', 'straight', 'uppercut', 'hook'];
@@ -89,25 +89,6 @@ export class Behind {
     if (two.length === 1) out.set(two[0][0], { ...spots.leans[3], does: 'leans' });
     return out;
   }
-  // From one place to the next, round what stands in the way and in and out of the rooms by their openings.
-  #way(o, q) {
-    const { spots, front } = this.plan,
-      l = [],
-      out = z => z > front,
-      of = (x, z) => spots.cells.reduce((a, c) => (abs(c.x - x) < abs(a.x - x) ? c : a));
-    if (out(o.z)) l.push(of(o.x).into, of(o.x).way);
-    // not across the sand, where two may be at it
-    const mid = spots.sand[2],
-      a = out(o.z) ? of(o.x).way : [o.x, o.z],
-      b = out(q.z) ? of(q.x).way : [q.x, q.z];
-    if ((a[1] - mid) * (b[1] - mid) < 0 && abs(a[0] + b[0]) / 2 < 3.6) {
-      const e = a[0] + b[0] < 0 ? -1 : 1;
-      l.push([e * 3.85, mid + (a[1] < mid ? -2.4 : 2.4)], [e * 3.85, mid + (a[1] < mid ? 2.4 : -2.4)]);
-    }
-    if (out(q.z)) l.push(of(q.x).way, of(q.x).into);
-    l.push([q.x, q.z]);
-    return l;
-  }
   // Those who are there, on l. look: how somebody of the city looks.
   people(l, look, dt, t) {
     if (!this.plan || !this.back) return;
@@ -132,7 +113,8 @@ export class Behind {
       if (q.does === 'spar' && this.spar) {
         const M = this.spar.b.men[two.indexOf(id)],
           p = M.look;
-        if (o.goal !== 'spar') ((o.goal = 'spar'), (o.path = this.#way(o, { x: M.x, z: sand[2] + M.z })));
+        if (o.goal !== 'spar')
+          ((o.goal = 'spar'), (o.path = way(this.plan, o, { x: M.x, z: sand[2] + M.z })));
         if (!this.#walks(o, dt)) {
           Object.assign(o, { x: p.x, z: sand[2] + p.z, yaw: p.yaw });
           put({ ...p, x: p.x, z: sand[2] + p.z });
@@ -140,7 +122,7 @@ export class Behind {
         continue;
       }
       const key = `${q.x},${q.z}`;
-      if (o.goal !== key) ((o.goal = key), (o.path = o.goal && hypot(o.x - q.x, o.z - q.z) > 0.1 ? this.#way(o, q) : [])); // prettier-ignore
+      if (o.goal !== key) ((o.goal = key), (o.path = o.goal && hypot(o.x - q.x, o.z - q.z) > 0.1 ? way(this.plan, o, q) : [])); // prettier-ignore
       if (this.#walks(o, dt)) {
         put({ yaw: o.yaw });
         continue;
@@ -308,8 +290,5 @@ export class Behind {
       g.jumped();
       if (words) g.shell.hint(words, 6);
     });
-  }
-  get secs() {
-    return DAY;
   }
 }

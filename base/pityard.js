@@ -5,7 +5,7 @@
 //   { door: [x, z], spots, lamps, far }, with spots
 //   cells  six of { x, z: the middle, way: [x, z] before its opening, bed: { x, y, z, yaw }, sits: { ... } on the straw }
 //   sack, dummy, stones, rope: where one stands to use it; lifts: where the stone lies; sand: [x, y, z] the middle of the sand; bath: in the tub; wash: beside it
-//   table: six seats; pot, slate; leans: against the walls
+//   hangs: [x, z] of the sack; table: six seats; pot, slate; leans: against the walls
 import { DAUB, WOOD, IRON, OLD, STRAW, EARTH, GLOW } from './stuff.js';
 import { hash } from './random.js';
 import { put, stick, rag } from './goods.js';
@@ -14,7 +14,7 @@ import { drum } from './homestead.js';
 import * as F from './furniture.js';
 import * as H from './homely.js';
 
-const { PI, floor, atan2, sin, cos } = Math,
+const { PI, floor, atan2, sin, cos, abs, max } = Math,
   no = { solid: false },
   w = { mat: WOOD, ...no },
   iron = { mat: IRON, ...no },
@@ -94,6 +94,7 @@ export function yard(b, { k = 0.4, m = 1, z: z0 }) {
     b.block(x + 0.12, 1.15, z - 0.18, 0.2, 0.17, 0.06, { ...rag(5), roll: 0.2 }); // where it burst
     for (let y = 1.64; y < HIGH - 0.2; y += 0.1) b.block(x, y, z, 0.035, 0.085, 0.02, { ...iron, yaw: ((y * 10) % 2) * 1.57 }); // prettier-ignore
     spots.sack = at(x - m * 0.72, z - 0.32, x, z);
+    spots.hangs = [x, z];
   }
   // ---- stones, each a little heavier than the last one, and nobody has ever lifted that one
   for (let i = 0; i < 5; i++) {
@@ -215,4 +216,45 @@ export function yard(b, { k = 0.4, m = 1, z: z0 }) {
       { at: [0, HIGH - 0.6, mid], c: [1.5, 1.5, 1.45], r: 3.6, flicker: 0.012 },
     ],
   };
+}
+// From one place to the next, round what stands in the way and in and out of the rooms by their openings.
+export function way(plan, o, q) {
+  const { spots, front } = plan,
+    l = [],
+    out = z => z > front,
+    of = (x, z) => spots.cells.reduce((a, c) => (abs(c.x - x) < abs(a.x - x) ? c : a));
+  if (out(o.z)) l.push(of(o.x).into, of(o.x).way);
+  // not across the sand, where two may be at it
+  const mid = spots.sand[2],
+    a = out(o.z) ? of(o.x).way : [o.x, o.z],
+    b = out(q.z) ? of(q.x).way : [q.x, q.z];
+  if ((a[1] - mid) * (b[1] - mid) < 0 && abs(a[0] + b[0]) / 2 < 3.6) {
+    const e = a[0] + b[0] < 0 ? -1 : 1;
+    l.push([e * 3.85, mid + (a[1] < mid ? -2.4 : 2.4)], [e * 3.85, mid + (a[1] < mid ? 2.4 : -2.4)]);
+  }
+  // nor through the hearth, or over the table, between them and the tub
+  if (!l.length && max(a[1], b[1]) < mid - 1.9 && abs(a[0] - b[0]) > 1.2)
+    l.push([a[0], mid - 1.85], [b[0], mid - 1.85]);
+  if (out(q.z)) l.push(of(q.x).way, of(q.x).into);
+  l.push([q.x, q.z]);
+  // and round the posts and the sack, on the side that is nearer
+  const posts = [...[-1, 1].flatMap(e => [-2.3, 2.3].map(z => [e * 3.35, mid + z])), spots.hangs];
+  for (let i = 0, p = [o.x, o.z]; i < l.length; p = l[i++]) {
+    const [dx, dz] = [l[i][0] - p[0], l[i][1] - p[1]],
+      long = Math.hypot(dx, dz) || 1,
+      by = posts
+        .map(([x, z]) => [
+          ((x - p[0]) * dx + (z - p[1]) * dz) / long,
+          ((x - p[0]) * dz - (z - p[1]) * dx) / long,
+          x,
+          z,
+        ]) // prettier-ignore
+        .filter(([on, off]) => on > 0.2 && on < long - 0.2 && abs(off) < 0.34)
+        .sort((u, v) => u[0] - v[0])[0];
+    if (!by) continue;
+    const [, off, x, z] = by,
+      e = off > 0 ? -0.5 : 0.5;
+    l.splice(i, 0, [x + (e * dz) / long, z - (e * dx) / long]);
+  }
+  return l;
 }

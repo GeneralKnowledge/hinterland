@@ -105,3 +105,37 @@ test('beaten to one knee, up again, and now and then both of them on the ground,
   assert.ok(news.knee > 30 && news.ground > 3 && news.rolls > 1, JSON.stringify(news));
   assert.ok(longest < 14, `${longest.toFixed(1)} s`);
 });
+
+test('a knife out of the crowd goes where it goes: it stays in somebody, cuts them, or lies in the sand', () => {
+  const got = {};
+  for (let i = 1; i <= 14; i++) {
+    const b = new Bout(i * 31, { skill: 0.6 }, { skill: 0.6 }, { knife: { who: i & 1, round: 1, after: 3 } });
+    while (!b.over && b.t < 60) {
+      b.step(0.02);
+      for (const n of b.news) {
+        if (['stabbed', 'sliced'].includes(n.what)) got[n.what] = (got[n.what] ?? 0) + 1;
+        if (n.what === 'stabbed')
+          assert.ok(b.men[n.who].knife && b.men[n.who].wounds.some(w => w.place === 'cut'));
+      }
+      b.news.length = 0;
+      if (b.blade?.lies) got.lies = (got.lies ?? 0) + 1;
+    }
+  }
+  assert.ok(got.stabbed > 5, JSON.stringify(got));
+});
+test('brass under the rag helps, a club helps, and too much of either is seen', () => {
+  const won = { knuckles: 0, club: 0 },
+    seen = { knuckles: 0, club: 0 },
+    N = 30;
+  for (const hides of ['knuckles', 'club'])
+    for (let i = 1; i <= N; i++) {
+      const b = new Bout(i * 53, { skill: 0.5, hides }, { skill: 0.5 }).run();
+      if (b.how === 'cheated') seen[hides]++;
+      else won[hides] += b.won === 0;
+    }
+  for (const k in won) {
+    assert.ok(seen[k] < 0.5 * N, `${k} was seen ${seen[k]} times`);
+    assert.ok(won[k] / (N - seen[k]) > 0.45, `${k}: ${won[k]} of ${N - seen[k]}`);
+  }
+  assert.ok(seen.knuckles + seen.club > 0);
+});

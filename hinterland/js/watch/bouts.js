@@ -35,9 +35,14 @@ export function card(n) {
     turn = h(1) < 0.5,
     good = 1 + 14 * h(2) ** 1.5, // how many fights they have behind them, both about as many: a bout that is over at once shows nothing
     odd = n % 5 ? null : +(h(5) < 0.5); // but every fifth is somebody who knows how, against somebody who does not
+  // and now and then one of them has something hidden, or somebody up there has a knife
+  const foul = n % 12 === 4 ? 'club' : n % 12 === 8 ? 'knuckles' : null,
+    who = +(h(6) < 0.5);
   return {
     n,
+    how: n % 12 ? {} : { knife: { who, round: 1 + (h(7) < 0.4), after: 6 + 12 * h(8) } },
     men: [0, 1].map(i => ({
+      hides: who === i ? foul : null,
       ...dials(`${n} ${i ? 'b' : 'a'}`, odd === null ? good * (0.85 + 0.3 * h(3 + i)) : odd === i ? 14 : 0.5),
       style: kinds[+(turn !== !!i)],
     })),
@@ -47,7 +52,7 @@ export const STYLE = { boxer: 'a boxer', kicker: 'a kicker', elbows: 'elbows and
 // What each blow, and each way of not getting it, is called.
 export const CALLED = {
   jab: 'jab', cross: 'cross', hook: 'hook', swing: 'wild swing', uppercut: 'uppercut', dig: 'hook to the body', bodyjab: 'jab to the body', bodycross: 'cross to the body',
-  lungepunch: 'lunging punch', knifehand: 'edge of the hand', frontkick: 'front kick', sidekick: 'side kick', roundkick: 'round kick', legkick: 'kick to the thigh', lowkick: 'kick to the shin', kneepunch: 'fist to the knee', lowpunch: 'punch from the knee',
+  lungepunch: 'lunging punch', knifehand: 'edge of the hand', frontkick: 'front kick', sidekick: 'side kick', roundkick: 'round kick', legkick: 'kick to the thigh', lowkick: 'kick to the shin', kneepunch: 'fist to the knee', lowpunch: 'punch from the knee', club: 'the club',
   knee: 'knee', elbow: 'elbow', elbowup: 'rising elbow', elbowdown: 'falling elbow', spinelbow: 'spinning elbow', headbutt: 'head butt',
 }; // prettier-ignore
 export const WARDS = {
@@ -59,7 +64,7 @@ export const WARDS = {
 export class Tape {
   constructor(n, how = {}) {
     this.card = card(n);
-    this.bout = new Bout(n, ...this.card.men, { rounds: ROUNDS, ...how });
+    this.bout = new Bout(n, ...this.card.men, { rounds: ROUNDS, ...this.card.how, ...how });
     this.frames = [];
     this.from = 0; // which step the first of them is
     this.head = 0; // where one is, in steps
@@ -73,6 +78,7 @@ export class Tape {
   }
   // The last thing each of them did, and what came of it.
   #notes() {
+    const b = this.bout;
     this.bout.men.forEach((m, i) => {
       const { punch: p, def: d } = m,
         was = this.was[i];
@@ -91,8 +97,10 @@ export class Tape {
       if (m.mode === 'down' && was.mode !== 'down') this.last[i] = { does: 'goes down', how: '' };
       if (m.mode === 'won' && was.mode !== 'won') this.last[i] = { does: 'wins', how: '' };
       if (m.mode === 'beaten' && was.mode !== 'beaten') this.last[i] = { does: 'has had enough', how: '' };
+      if (m.knife && !was.knife) this.last[i] = { does: 'has a knife in the side', how: '' };
+      if (b.over?.how === 'cheated' && b.over.won !== i && m.mode !== was.mode) this.last[i] = { does: m.hides === 'club' ? 'was seen with the club' : 'has brass in the rag, and it was seen', how: '' }; // prettier-ignore
       if (m.clinch && !was.clinch) this.last[i] = { does: 'holds on', how: '' };
-      this.was[i] = { p, d, mode: m.mode, clinch: m.clinch };
+      this.was[i] = { p, d, knife: m.knife, mode: m.mode, clinch: m.clinch };
     });
   }
   #more() {
@@ -110,11 +118,11 @@ export class Tape {
     const { t, stage, round } = b;
     if (b.over) this.ended ??= t;
     frames.push({
-      t, stage, round, cut, over: b.over, news: cut ? [] : b.news.slice(),
+      t, stage, round, cut, over: b.over, blade: b.blade && { ...b.blade }, news: cut ? [] : b.news.slice(),
       men: b.men.map((m, i) => {
         const { plays, ...l } = m.look,
           { made } = plays ?? {};
-        return { look: { ...l, ...(plays && { plays: { ...plays, ...(made && { made: Float64Array.from(made) }) } }) }, mode: m.mode, bars: m.bars, hurt: { ...m.hurt }, wounds: m.wounds, last: this.last[i] && { ...this.last[i] } }; // prettier-ignore
+        return { look: { ...l, ...(plays && { plays: { ...plays, ...(made && { made: Float64Array.from(made) }) } }) }, mode: m.mode, bars: m.bars, hurt: { ...m.hurt }, wounds: m.wounds, knife: m.knife, last: this.last[i] && { ...this.last[i] } }; // prettier-ignore
       }),
     }); // prettier-ignore
     b.news.length = 0;
@@ -165,6 +173,9 @@ export class Tape {
   }
   get t() {
     return this.now.t;
+  }
+  get blade() {
+    return this.now.blade;
   }
   get stage() {
     return this.now.stage;

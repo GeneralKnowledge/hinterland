@@ -107,6 +107,9 @@ const TABLE = {
   // the great night was the talk of the streets for a week
   'pit champion': (T, e, n) => T.lives.happened({ who: T.some(n.id, 4), thing: 'the pit', did: 'cheered', good: 0.3, place: n.name }), // prettier-ignore
   'pit sold': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.15, wrong: 0.4, place: n.name }), // prettier-ignore
+  'pit five': (T, e, n) => e.n > 2 && T.lives.happened({ who: T.some(n.id, 2 + e.n), thing: 'the pit', did: 'cheered', good: 0.12 * e.n, place: n.name }), // prettier-ignore
+  'pit cheat': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'was cheated', loss: 0.05, wrong: 0.4, place: n.name }), // prettier-ignore
+  'pit knife': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the pit', did: 'saw a knife thrown', danger: 0.35, wrong: 0.3, place: n.name }), // prettier-ignore
   // hunters without anything to hunt, woodcutters without a wood
   'no game': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the empty wood', did: 'lost', loss: 0.3, place: n.name }), // prettier-ignore
   'wood gone': (T, e, n) => T.lives.happened({ who: T.some(n.id, 2), thing: 'the wood', did: 'lost', loss: 0.35, place: n.name }), // prettier-ignore

@@ -299,3 +299,95 @@ test('two who cannot stand each other at the tavern settle it in the ring, shake
   assert.ok(ends.pit && ends['made up'] && ends.nothing, JSON.stringify(ends));
   assert.ok(cases['pit death'] + cases.rivals > 0, JSON.stringify(cases));
 });
+
+test('some of them cheat, somebody takes on five, and none of it makes coin or stops anything', () => {
+  const kinds = {};
+  let hid = 0,
+    knives = 0,
+    bouts = 0;
+  for (const seed of [6, 7, 8]) {
+    const t = begun(seed, 2),
+      note = t.note.bind(t);
+    t.note = (k, at, o) => {
+      kinds[k] = (kinds[k] ?? 0) + 1;
+      if (/^pit (five|cheat|knife)$/.test(k))
+        assert.match(told({ kind: k, ...o, node: 'meridian' }, () => 'Meridian') ?? '', /^[A-Z](?!.*(undefined|null|NaN)).*\.$/, k); // prettier-ignore
+      return note(k, at, o);
+    };
+    for (const { pit } of Object.values(t.works)) {
+      const settle = pit.settle.bind(pit),
+        coin = () => t.purses.all + pit.s.you.due;
+      pit.settle = (b, seen) => {
+        bouts++;
+        hid += !!b.hides?.some(Boolean);
+        knives += !!b.knife;
+        const was = coin(),
+          o = settle(b, seen);
+        if (o) assert.ok(Math.abs(coin() - was) < 1e-6, 'coin only changes hands');
+        return o;
+      };
+    }
+    for (let d = 3; d < 150; d++) {
+      t.advance(d);
+      for (const n in t.folk) t.folk[n].goesOn(d);
+      for (const { pit } of Object.values(t.works))
+        for (const b of pit.s.night?.bouts ?? []) {
+          if (b.run) assert.ok(new Set([b.a, ...b.run]).size === 6);
+        }
+    }
+    assert.equal(wrong(t.s), null);
+  }
+  assert.ok(
+    hid > 2 && hid < 0.12 * bouts,
+    `${hid} of ${bouts} have something hidden: it is rare, and it happens`,
+  );
+  assert.ok(kinds['pit five'] > 3, `five in one evening ${kinds['pit five']} times`);
+  assert.ok(kinds['pit cheat'] < hid + 1);
+  console.log(kinds, { hid, knives, bouts });
+});
+
+test('five, one round with each: a champion mostly gets some of the way, and what is broken stays broken', async () => {
+  const { Gauntlet } = await import('base/gauntlet.js'),
+    five = i => [0, 1, 2, 3, 4].map(k => dials(`${i} f${k}`, k)),
+    got = [];
+  for (let i = 0; i < 12; i++) {
+    const g = new Gauntlet(i * 977 + 1, dials(`c${i}`, 25), five(i));
+    let hand = 0;
+    while (!g.over && g.t < 3000) {
+      const { n } = g,
+        was = g.men[0].hurt.handR;
+      g.step(0.1);
+      g.news.length = 0;
+      if (g.n > n) {
+        assert.ok(g.men[0].hurt.handR >= was - 1e-9, 'it does not heal in between');
+        assert.ok(g.men[1].wind === 1 && g.men[1].worn === 0, 'and the next one is fresh');
+        hand++;
+      }
+    }
+    assert.ok(g.over && g.over.beaten === hand + (g.over.won ? 0 : 1));
+    got.push(g.over.beaten);
+  }
+  assert.ok(got.some(n => n > 1) && got.filter(n => n > 4).length < 5, `beaten: ${got}`);
+});
+
+test('whoever plays hides something, is seen with it, and is not let in again that week', () => {
+  const t = begun(9, 4),
+    { pit } = Object.values(t.works)[0];
+  pit.s.you.known = 1;
+  let b;
+  for (let d = 5; d < 30 && !b; d++) {
+    t.advance(d + 0.3);
+    b = pit.signs();
+  }
+  assert.ok(b && pit.hides(b, 'club'));
+  const purse = { coin: 20 },
+    all = () => t.purses.all + purse.coin;
+  const was = all();
+  assert.ok(pit.pays(b, 12, purse) && all() === was);
+  const men = pit.sets(b, [dials('x', 4), dials('y', 4)], {});
+  assert.equal(men[[b.a, b.b].indexOf('you')].hides, 'club');
+  const mine = [b.a, b.b].indexOf('you');
+  assert.equal(men[2].knife.who, 1 - mine);
+  pit.settle(b, { won: 1 - mine, how: 'cheated', round: 2 });
+  assert.ok(pit.way() === null && pit.signs() === null && pit.s.you.known === 0);
+});

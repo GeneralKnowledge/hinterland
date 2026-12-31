@@ -76,7 +76,7 @@ export function told(e, name, when) {
       return up(`${e.who} and ${e.of} shook hands in the tavern in ${name(e.node)}, and whoever owed paid what they had.`); // prettier-ignore
     // the fighting pit (base/pit.js)
     case 'pit fight':
-      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
+      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', cheated: 'who had something in one hand', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
     case 'pit champion':
       return up(e.what === 'kept' ? `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and is still the best there is.` : `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and nobody there is better now.`); // prettier-ignore
     case 'pit recruit':
@@ -87,6 +87,12 @@ export function told(e, name, when) {
       return up(`${e.who} owed the pit in ${name(e.node)} ${e.n} coin, and has a broken nose instead.`);
     case 'pit sold':
       return up(`it is said in ${name(e.node)} that ${e.who} lay down for money.`);
+    case 'pit five':
+      return up(e.n > 4 ? `${e.who} took on five in the pit in ${name(e.node)}, one after the other, and was the one who stood there at the end.` : `${e.who} took on five in the pit in ${name(e.node)}, and ${e.n ? `got as far as number ${e.n + 1}` : 'did not get past the first'}.`); // prettier-ignore
+    case 'pit cheat':
+      return up(`${e.who} had ${e.what === 'club' ? 'a club in the belt' : 'brass in the rag round one hand'} in the pit in ${name(e.node)}, and somebody saw it.`); // prettier-ignore
+    case 'pit knife':
+      return up(`somebody threw a knife at ${e.who} in the pit in ${name(e.node)}. ${e.what === 'won' ? 'It did not help' : 'It helped'}.`); // prettier-ignore
     case 'pit death':
       return up(
         `${e.who} went into the ring in ${name(e.node)}${e.of ? ` against ${e.of}` : ''} and did not get up.`,

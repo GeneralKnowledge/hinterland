@@ -88,6 +88,24 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.0165 }],
     end: [0, 0.58, 0],
   },
+  // as long as a forearm, with lead in the end of it: it goes under a belt
+  cosh: {
+    build(b) {
+      drum(b, [0, -0.07, 0], [0, 0.1, 0], 0.014, { ...rag(3), ...no }, 6);
+      drum(b, [0, 0.09, 0], [0, 0.27, 0], 0.021, { ...w, seed: 0.9, thin: 1.3 }, 7);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0.24, 0],
+  },
+  // a bar for four fingers, with a knob over each
+  knuckles: {
+    build(b) {
+      stick(b, [0, -0.045, -0.052], [0, 0.045, -0.052], 0.0085, { ...I, thin: 1 });
+      for (const y of [-0.034, -0.011, 0.012, 0.035]) stick(b, [0, y, -0.052], [0, y, -0.071], 0.008, { ...I, thin: 0.6 }); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.012 }],
+    end: [0, 0, -0.07],
+  },
   hoe: {
     build(b) {
       shaft(b, -0.62, 0.68, 0.0155);

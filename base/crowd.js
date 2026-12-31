@@ -1441,7 +1441,7 @@ export class Crowd {
       this.held.add('sickle', { at: [k.x + a[0], k.y + a[1], k.z + a[2]], X: to(at(-0.205, 0.99, 1.05)), Y: to(at(-0.245, -0.007, 0.05)), Z: to(at(0.795, 0.95, 0.05)) }, 1, 0); // prettier-ignore
     }
     // something out of the shed is held as a weapon is: along the hand, its lower side down
-    const shed = SHED[p.gear];
+    const shed = p.grips ?? SHED[p.gear]?.thing; // grips: or anything else of held.js in the right hand
     if (shed && !k.has) {
       const o = n * PARTS * 8,
         [u, v, w, z] = [
@@ -1451,7 +1451,7 @@ export class Crowd {
           [0, 1, 0],
         ].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.23 + a, 0.84 + b, c]))),
         off = q => q.map((e, i) => (e - u[i]) / tall);
-      this.held.add(shed.thing, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
+      this.held.add(shed, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now

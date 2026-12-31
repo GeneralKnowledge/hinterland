@@ -21,8 +21,9 @@ export function ails(hurt, most = 3) {
         rib: v > 0.4 && 'ribs hurt',
         hand: v >= 0.8 && 'hand broken',
         leg: v > 0.4 && 'leg lame',
+        cut: v > 0.8 ? 'side stabbed' : v > 0.3 && 'side cut open',
       }[what];
-    if (say) l.push([v + (what === 'hand' ? 1 : what === 'eye' ? 0.3 : 0), s + say]);
+    if (say) l.push([v + (what === 'hand' || what === 'cut' ? 1 : what === 'eye' ? 0.3 : 0), s + say]);
   }
   return l.sort((a, b) => b[0] - a[0]).slice(0, most).map(e => e[1]); // prettier-ignore
 }

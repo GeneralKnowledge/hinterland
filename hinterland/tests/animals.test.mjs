@@ -698,3 +698,22 @@ test('a city has cats that gather on its wall towards evening, and a stray that 
   pets.hands(g.st)[0].act();
   assert.equal(taken.kind, 'dog');
 });
+
+test('in the houses that have one, the cat lies by the fire and at night on a bed', async () => {
+  const { CityPets } = await import('hinterland/js/pets.js');
+  const { own } = await import('base/herds.js');
+  const id = Array.from({ length: 300 }, (_, i) => `house${i}`).find(id => own(id, 3202) < 0.4);
+  let part = 0.3;
+  const out = new Set(),
+    plan = { hearth: { x: 0, z: 2 }, spots: [{ act: 'sleep', x: 2, z: 0 }] };
+  const g = { st: { x: 0, z: 0, book: {} }, date: () => 5 + part, cities: [], stage: {}, indoors: { inside: true, now: { h: { id, d: { x: 0, y: 1, z: 0, yaw: 0 }, room: {} }, parts: [{ plan }] } }, smalls: { put: (kind, x, y, z, yaw, o) => { const b = { kind, x, y, z, ...o }; out.add(b); return b; }, take: b => out.delete(b) } }; // prettier-ignore
+  const pets = new CityPets(g);
+  pets.update(0.1);
+  assert.deepEqual([...out].map(b => [b.kind, b.lie, b.y < 1.1]), [['cat', 1, true]]);
+  part = 0.8;
+  pets.update(0.1);
+  assert.deepEqual([...out].map(b => b.y > 1.5), [true]);
+  g.indoors.inside = false;
+  pets.update(0.1);
+  assert.equal(out.size, 0);
+});

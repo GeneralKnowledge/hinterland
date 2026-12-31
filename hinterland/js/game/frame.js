@@ -229,6 +229,8 @@ export function frame(g) {
       g.beavers.hide();
       g.bees.hide();
       g.butterflies.hide();
+      // but the cat by the fire is there to be seen
+      g.pets.draw();
     } else {
       g.haulage.update(dt * Math.min(rate, 3));
       g.yard.update(dt * Math.min(rate, 3), v);

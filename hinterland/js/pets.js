@@ -4,6 +4,7 @@
 // keep their distance. Only near the walker, and nothing is saved but a dog that was taken in.
 import { looks } from 'base/farmyard.js';
 import { own } from 'base/herds.js';
+import { toWorld } from 'base/within.js';
 import { hash } from 'base/random.js';
 import { sample, water } from './map.js';
 
@@ -195,6 +196,36 @@ export class CityPets {
       }
     }
   }
+  // Indoors: about two houses in five have a cat, a few a dog. By day and in the evening it lies by the fire; at night the cat is on a bed.
+  #indoors(dt, part) {
+    const n = this.g.indoors?.now,
+      room = n && this.g.indoors.inside ? n.h.room : null,
+      plan = room && n.parts?.[n.part ?? 0]?.plan,
+      hearth = plan?.hearth ?? room?.hearth,
+      r = room ? own(n.h.id, 3202) : 1,
+      kind = r < 0.4 ? 'cat' : r < 0.55 ? 'dog' : null,
+      night = part > 0.72 || part < 0.02,
+      bed = kind === 'cat' && night && plan?.spots?.find(s => s.act === 'sleep'),
+      spot = bed || hearth,
+      key = kind && spot ? `${n.h.id} ${bed ? 'bed' : 'fire'}` : null;
+    if (key !== this.at?.key) {
+      if (this.at) this.g.smalls.take(this.at.b);
+      this.at = null;
+      if (!key) return;
+      // on the floor before the fire and a little to one side: from the hearth towards the middle of the room
+      const L = hypot(spot.x, spot.z) || 1,
+        [u, w] = bed ? [0, 0] : [(-spot.x * 0.95 - spot.z * 0.55) / L, (-spot.z * 0.95 + spot.x * 0.55) / L],
+        [x, z] = toWorld(n.h.d, spot.x + u, spot.z + w),
+        b = this.#make(kind, `home${n.h.id}`, x, n.h.d.y + (bed ? 0.55 : 0.02), z);
+      b.lie = 1;
+      this.at = { key, b };
+    }
+  }
+  // While the walker is in a room the other small creatures are not drawn: this one still is.
+  draw() {
+    const b = this.at?.b;
+    if (b) this.g.smalls.bodies.draw([b]);
+  }
   update(dt) {
     const { g } = this,
       { st } = g,
@@ -202,6 +233,7 @@ export class CityPets {
       c = (g.cities ?? []).find(c => c.doors?.length && hypot(c.at.x - st.x, c.at.z - st.z) < c.at.wide + 60);
     if (c !== this.city) c ? this.#settle(c) : this.hide();
     this.#wilds(dt, st);
+    this.#indoors(dt, part);
     if (!this.city) return;
     const night = part > 0.72 || part < 0.02;
     for (const b of this.cats) {

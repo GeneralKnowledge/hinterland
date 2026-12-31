@@ -1900,6 +1900,32 @@ export const KINDS = {
     far: 25,
     mark: () => 0,
   },
+  // a brown rat: humped, long in the nose, small round ears, and a bare tail as long as itself
+  rat: {
+    tall: 0.05,
+    wide: 0.05,
+    trunk: [
+      egg([0, 0.055, 0.03], [0.045, 0.046, 0.075]),
+      egg([0, 0.05, -0.04], [0.034, 0.036, 0.055]),
+      cap([0, 0.047, -0.075], [0, 0.038, -0.14], 0.024, 0.006),
+      ...both(s => [
+        egg([s * 0.026, 0.085, -0.066], [0.016, 0.018, 0.006]),
+        egg([s * 0.03, 0.012, -0.05], [0.01, 0.014, 0.022]),
+        egg([s * 0.04, 0.018, 0.07], [0.014, 0.022, 0.03]),
+      ]),
+      cap([0, 0.04, 0.095], [0, 0.012, 0.19], 0.01, 0.006),
+      cap([0, 0.012, 0.19], [0.02, 0.008, 0.29], 0.006, 0.003),
+    ],
+    neck: [0, 0, 0],
+    up: 0,
+    down: 0,
+    legs: [0, 0, 0],
+    heads: [],
+    cell: 0.014,
+    melt: 0.016,
+    far: 45,
+    mark: p => (p[2] > 0.11 || p[1] < 0.02 ? 1 : p[2] < -0.13 ? 1 : 0),
+  },
 };
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {

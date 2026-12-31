@@ -19,14 +19,15 @@ export const COATS = {
   lizard: [[0x5a5136, 0x8c8258, 0x2f2a1c, 0x0a0906], [0x46562a, 0x8a8c52, 0x26301a, 0x0a0906], [0x9a7a4c, 0xc4aa7c, 0x5a4428, 0x0a0906]], // prettier-ignore
   dragonfly: [[0x2c5668, 0x6a7a74, 0, 0x14181a], [0x7a3a26, 0x7a6a5c, 0, 0x1a1412]], // prettier-ignore
   fly: [[0x0d0c0b]],
+  rat: [[0x4a3a28, 0x9a7468, 0, 0x0a0806], [0x221e1b, 0x7a5c56, 0, 0x060505], [0x57514a, 0x9a7a72, 0, 0x0a0806]], // prettier-ignore
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
   //   places(kind, x, z, r): [{ id, x, y, z, yaw, r, ... }], the same each time: 'burrow' (warren: whose hole it is), 'bask' (sun 0..1, sand 0..1: how much of it lies round about),
-  //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1),
+  //     'reeds' and 'pad' (y: the water), 'bank' (yaw: towards the water), 'marsh' (warm 0..1), 'rats' (where there is something to eat and a hole to hide in),
   //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
@@ -45,6 +46,7 @@ export class Small {
     this.frogs = new Map();
     this.lizards = new Map();
     this.crocs = new Map();
+    this.rats = new Map();
     this.dragons = [];
     this.flies = [];
     this.puts = [];
@@ -97,6 +99,7 @@ export class Small {
       this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits('frog', p) : null)); // prettier-ignore
       this.#keep(this.lizards, ['bask'], who, 26, p => (p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
+      this.#keep(this.rats, ['rats'], who, 40, p => this.#nest(p));
       this.#fliers(who, dark, warm);
     }
     for (const b of this.puts) if (b.noose) this.#tug(b, dt);
@@ -104,6 +107,7 @@ export class Small {
     for (const f of this.frogs.values()) if (f) this.#frog(f, dt, who, speed, dark, out);
     for (const l of this.lizards.values()) if (l) this.#lizard(l, dt, who, dark, warm, out);
     for (const l of this.crocs.values()) if (l) for (const c of l) this.#lurk(c, l, dt, who, dark, out);
+    for (const l of this.rats.values()) if (l) for (const b of l) this.#rat(b, dt, who, speed, dark, threat, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -417,6 +421,50 @@ export class Small {
       b.y = this.#lies(b.x, b.z, size);
       return b;
     });
+  }
+  // The rats of one hole, if it has any: two to six, as its place gives out.
+  #nest(p) {
+    const x = Math.round(p.x),
+      z = Math.round(p.z);
+    if (hash(x, z, 1001) > 0.75) return null;
+    return Array.from({ length: 2 + Math.floor(5 * hash(x, z, 1002)) }, (_, i) => this.#beast('rat', p.x, p.y ?? this.land.h(p.x, p.z), p.z, R(0, 6.28), { p, in: R(0, 6), goal: null, size: 0.75 + 0.45 * hash(x + i, z, 1003), coat: hash(x, z + i, 1004) < 0.65 ? 0 : hash(x, z + i, 1005) < 0.6 ? 1 : 2 })); // prettier-ignore
+  }
+  // Out after dusk, a few by day: a dash, a stop to sniff or to sit up, another dash, never far from the hole. Whoever comes near sends it home.
+  #rat(b, dt, who, speed, dark, threat, out) {
+    const { p, seed } = b,
+      bold = dark > 0.3 || seed < 0.25;
+    if (threat.some(t => far(b, t) < 1.6 + Math.min(4, t.speed ?? 0))) b.fear = 1;
+    if (b.in > 0) {
+      // down the hole
+      if ((b.in -= dt) < 0 && (!bold || far(p, who) < 3)) b.in = R(2, 8);
+      return;
+    }
+    let v = 0;
+    if (b.fear > 0 || !bold) {
+      b.fear = Math.max(0, b.fear - dt * 0.2);
+      b.goal = p;
+      v = b.fear > 0 ? 3 : 1.2;
+      if (far(b, p) < 0.25) {
+        b.in = R(4, 14);
+        b.fear = 0;
+        b.goal = null;
+        return;
+      }
+    } else {
+      if ((b.wait -= dt) < 0) {
+        b.wait = R(0.4, 3.5);
+        const a = R(0, 6.28),
+          r = R(0.3, p.r ?? 2.5);
+        b.goal = Math.random() < 0.1 ? p : { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
+      }
+      if (b.goal && far(b, b.goal) > 0.15) v = 1.1;
+    }
+    if (v) b.yaw = way(b, b.goal);
+    b.v = v;
+    b.x -= Math.sin(b.yaw) * v * dt;
+    b.z -= Math.cos(b.yaw) * v * dt;
+    b.y = this.land.h(b.x, b.z);
+    out.push(b);
   }
   // Where a crocodile's belly is: on the ground, and in water deep enough so low in it that only eyes, nostrils and the top of the head show.
   #lies(x, z, size) {

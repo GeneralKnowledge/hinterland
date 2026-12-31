@@ -86,6 +86,8 @@ export function told(e, name, when) {
       return up(e.by === 'you' ? `you saw to it that ${e.who} will not box for a while.` : `somebody waited for ${e.who} in a lane in ${name(e.node)}, before the evening.`); // prettier-ignore
     case 'pit debt':
       return up(`${e.who} owed the pit in ${name(e.node)} ${e.n} coin, and has a broken nose instead.`);
+    case 'pit beasts':
+      return up(`${e.who} had ${e.what === 'dogs' ? 'a dog' : 'a cock'} in the pit in ${name(e.node)}, ${e.name}, and it ${{ dead: 'killed', yielded: 'had the better of', ran: 'made a fool of' }[e.how]} ${e.other}. ${e.of} ${e.how === 'dead' ? 'carried what was left of it home under one arm' : e.n > 2 ? `was ${e.n} coin poorer` : 'said it had been ill'}.`); // prettier-ignore
     case 'pit order':
       return up(e.what === 'done' ? `${e.who} was killed in the pit in ${name(e.node)} by the one friend there was, because ${e.of} wanted to see it.` : `${e.of} wanted to see two friends kill each other in the pit in ${name(e.node)}. They would not, and the guard did it. One of them was ${e.who}.`); // prettier-ignore
     case 'pit sold':

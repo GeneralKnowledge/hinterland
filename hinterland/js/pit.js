@@ -22,6 +22,7 @@ import { DESKS } from './desks.js';
 import { booth } from './game/booth.js';
 import { Friends } from './friends.js';
 import { Behind } from './pitback.js';
+import { Beasts } from './pitbeasts.js';
 import { Corner, LEVEL } from './ringside.js';
 
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
@@ -49,6 +50,7 @@ export class PitHouse {
     this.next = null; // the bout that is being looked for
     this.you = null;
     this.behind = new Behind(this); // where some of them live
+    this.beasts = new Beasts(this); // and what is let go on the sand between two bouts
     this.show = null; // whoever has only come to look on (watch/bouts.js): then it is their bouts that are seen, and nothing counts
   }
   get g() {
@@ -323,6 +325,7 @@ export class PitHouse {
       front: m,
     };
     this.g.stage.scene.add(this.group);
+    this.beasts.ahead(this.rules?.s.night);
     return {
       group,
       solids: [...b.solids, ...c.solids],
@@ -390,7 +393,7 @@ export class PitHouse {
       ];
       for (const [n, [as, q]] of staff.entries()) if (q && this.hour > OPEN - 0.05 && this.hour < SHUT && folk[KEEPER + 1 + n]) l.push({ m: folk[KEEPER + 1 + n], q, as }); // prettier-ignore
     }
-    now.seats = this.#lords(l);
+    now.seats = this.beasts.owners(this.#lords(l));
     this.#sides(now.seats);
   }
   // Whom they have coin on, if anybody asks them.
@@ -472,7 +475,10 @@ export class PitHouse {
       N = P?.s.night;
     if (this.show || !N || N.day !== floor(g.date())) return;
     if (now.bout) return;
+    if (now.sport) return void this.#looks(3);
     now.calm -= dt;
+    if (now.calm <= 0 && this.hour < SHUT && this.beasts.due(N, this.hour))
+      return this.beasts.begins(N.sport);
     const b = N.bouts.find(b => b.won === undefined);
     if (this.you && !this.you.man && this.you.b.won !== undefined) this.you = null; // they shouted the name, and nobody came
     if (!b || this.hour < b.at || this.hour > SHUT || now.calm > 0) return;
@@ -757,6 +763,7 @@ export class PitHouse {
       this.#bill(dt);
       if (now.bout) this.#goes(dt);
     }
+    this.beasts.update(dt);
     if ((now.look -= dt) < 0 || !now.seats) {
       now.look = 6;
       this.#seat();
@@ -865,8 +872,8 @@ export class PitHouse {
   }
   // Whether it matters to them just now, 0 or 1.
   #minds({ i, as, on, fire }, t) {
-    const { heat, fell, bout } = this.now;
-    if (!bout) return 0;
+    const { heat, fell, bout = null, sport } = this.now;
+    if (!bout && !sport) return 0;
     if (fell && t - fell.t < 5 + 4 * fire) return on !== fell.who ? 1 : 0;
     const u = hash(i, floor(t / (1.8 + 2.4 * fire) + 9 * fire), 2356),
       loud = as === 'high' ? 0.6 : as === 'mid' ? 0.9 : 1;
@@ -1034,8 +1041,10 @@ export class PitHouse {
     if (as === 'bar') return u < 0.6 ? 'interact' : 'idle-subtle';
     if (as === 'book') return u < 0.5 ? 'idle-listening' : 'idle-talking';
     if (as === 'second' || as === 'guard') return 'idle-listening';
+    if (as === 'owner') return now.fell && t - now.fell.t < 6 ? (now.fell.who === e.side ? 'gawks' : 'cheers') : u < 0.5 ? 'shakesfist' : 'gawks'; // prettier-ignore
     if (as === 'lord') return u < 0.5 ? 'idle-foldarms' : 'idle-subtle';
-    const { heat, fell, bout } = now,
+    const { heat, fell } = now,
+      bout = now.bout ?? now.sport,
       felt = fell && t - fell.t < 5 + 3 * fire;
     if (bout && felt) {
       // their man is on his back, or the other one's

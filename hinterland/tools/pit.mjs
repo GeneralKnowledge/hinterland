@@ -1,11 +1,11 @@
-// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [evening] [fight] [five] [kinds] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
+// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [evening] [fight] [five] [kinds] [beasts] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
 // watches a bout to its end, and says what the crowd costs. LOOK=folder keeps pictures, BIG=1 makes them twice as sharp, VIEWS=name,... only those. GREAT=1: a great night.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const only = process.argv.slice(2).filter(a => !a.includes('=')),
   city = +(process.argv.find(a => a.startsWith('city='))?.slice(5) ?? 0),
-  { LOOK, BIG, VIEWS, GREAT } = process.env,
+  { LOOK, BIG, VIEWS, GREAT, SPORT } = process.env,
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
   say = (ok, what) => {
@@ -414,6 +414,73 @@ if (list.includes('kinds')) {
       return { over: now?.over, won: kinds.won };
     });
     say(over.won !== undefined, JSON.stringify(over));
+  }
+}
+if (list.includes('beasts')) {
+  // the first bout is over, and two dogs or two cocks are let go: from their beginning to their end, by the clock as it would be
+  for (const kind of SPORT ? [SPORT] : ['cocks', 'dogs']) {
+    const r = await p.evaluate(kind => {
+      const { rules: P } = pit,
+        { s } = P;
+      Object.assign(s, { great: Math.floor(game.date()) + 9, grudge: null, asked: null });
+      for (let i = 0; i < 25; i++) {
+        game.st.T += 1;
+        stop(1, 0.48);
+        if (s.night?.sport?.kind === kind && s.night.bouts.length > 1) break;
+      }
+      const b = s.night?.sport;
+      if (b?.kind !== kind) return { no: 'none in 25 evenings' };
+      stop(1, 0.5);
+      P.step();
+      P.settle(s.night.bouts[0]);
+      stop(1, b.at + 0.003);
+      window.beasts = b;
+      for (let i = 0; i < 40 && !pit.now.sport; i++) pit.inside(0.1);
+      return {
+        on: !!pit.now.sport,
+        bets: b.bets.length,
+        price: b.price,
+        who: [b.a, b.b].map(P.beasts.called, P.beasts),
+      };
+    }, kind);
+    say(r.on && r.bets > 0, `${kind} ${JSON.stringify(r)}`);
+    if (!r.on) continue;
+    for (const [i, act] of (kind === 'cocks'
+      ? ['stands', 'faces', 'flies', 'holds', 'flies', 'crows']
+      : ['strains', 'rears', 'holds', 'pins', 'stiff', 'wins']
+    ).entries()) {
+      const at = await p.evaluate(
+        ([kind, act, i]) => {
+          const { sport } = pit.now;
+          if (!sport) return 'over';
+          unseen(() => {
+            for (let k = 0; k < (act === 'crows' || act === 'wins' ? 5000 : 1500) && pit.now.sport && !sport.f.men.some(m => m.act === act); k++) ((game.stage.U.uTime.value += 0.04), pit.inside(0.04)); // prettier-ignore
+          });
+          run(act === 'flies' ? 7 : 16); // by the game's own clock, or a pose begins anew when that comes back
+          const [x, y, z] = pit.now.V.ring,
+            [a, b] = sport.f.men,
+            [cx, cz] = [(a.x + b.x) / 2, (a.z + b.z) / 2],
+            l = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2,
+            far = i === 0 ? 0 : kind === 'dogs' ? 2.1 : 1.35;
+          if (far)
+            from(x + cx + Math.sin(l) * far, y + (kind === 'dogs' ? 1 : 0.75), z + cz + Math.cos(l) * far, x + cx, y + 0.35, z + cz, 50); // prettier-ignore
+          else from(x + 3.1, 1.75, z - 3.6, x, y + 0.2, z, 55);
+          return `${act}: ${sport.f.t.toFixed(1)} s, ${sport.f.men.map(m => m.act + ' ' + m.hp.toFixed(2)).join(', ')}`;
+        },
+        [kind, act, i],
+      );
+      console.log(at);
+      if (at !== 'over') await shot(`${kind} ${i} ${act}`);
+    }
+    const end = await p.evaluate(() => {
+      unseen(() => {
+        for (let i = 0; i < 9000 && pit.now.sport; i++) pit.inside(0.05);
+        stop(1, pit.rules.s.night.bouts[1].at + 0.002);
+        for (let i = 0; i < 300 && !pit.now.bout; i++) pit.inside(0.1);
+      });
+      return { won: beasts.won, how: beasts.how, then: !!pit.now.bout };
+    });
+    say(end.won !== undefined && end.then, 'and the next bout after them ' + JSON.stringify(end));
   }
 }
 if (list.includes('cost')) {

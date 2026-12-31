@@ -42,6 +42,7 @@ export class Rovers {
   onBoar = null;
   onFox = null;
   dead = [];
+  guests = []; // wolves somebody else moves, drawn with these and nobody's quarry: functions that give bodies
   shown = [];
   constructor(stage, uniforms, land, { coats = COATS, say = () => {}, bodies } = {}) {
     Object.assign(this, { land, say, t: 0, look: 0, foxes: new Map(), boars: new Map(), wolves: new Map() });
@@ -59,7 +60,11 @@ export class Rovers {
     return [...this.boars.values()].flatMap(e => e.list.filter(b => !b.small && !b.lies));
   }
   threats() {
-    return [...[...this.foxes.values()].map(e => e.b), ...[...this.wolves.values()].flatMap(e => e.list)]
+    return [
+      ...[...this.foxes.values()].map(e => e.b),
+      ...[...this.wolves.values()].flatMap(e => e.list),
+      ...this.guests.flatMap(f => f()),
+    ]
       .filter(b => !b.in)
       .map(b => ({ x: b.x, z: b.z, speed: b.v }));
   }
@@ -86,7 +91,7 @@ export class Rovers {
       out.push(b);
     }
     this.dead = this.dead.filter(b => b.gone < 900 && far(b, who) < SEEN * 1.5);
-    this.bodies.draw(out);
+    this.bodies.draw([...out, ...this.guests.flatMap(f => f())]);
     this.shown = out.filter(b => b.kind !== 'hen');
   }
   #keep(map, l, who, make) {

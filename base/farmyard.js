@@ -268,12 +268,14 @@ export class Farmyard {
     if (this.dead.length && (this.dead[0].gone > 600 || this.dead.length > 8)) this.dead.shift();
     for (const b of out) b.far = far(b.x, b.z);
     this.shown = out.filter(b => b.far < KINDS[b.kind].far).sort((a, b) => a.far - b.far);
+    const guests = this.guests.flatMap(f => f());
     // what a donkey wears goes where it goes
     this.bodies.draw(
       this.shown.concat(
         this.shown
           .filter(b => b.gear ?? b.o.gear)
           .map(b => ({ ...b, on: b, kind: b.gear ?? b.o.gear, coat: 0, pied: 0, mark: -1 })),
+        guests,
       ),
     );
     this.#ropes();
@@ -283,6 +285,8 @@ export class Farmyard {
   // [{ key: which yard, kind, n: the how manieth of that kind, x, z, yaw }]                    she comes and stands there, and the others of the pen keep out of the way, ahead of her
   // [{ key, fowl: true, x, z, r }]                                                             hens and geese come running to what is thrown down there
   asks = [];
+  // Animals somebody else moves, drawn with these and no business of theirs: functions that give [{ kind, x, y, z, yaw, size, ... }].
+  guests = [];
   #asked(key, l) {
     for (const a of this.today) {
       if (a.key !== key) continue;

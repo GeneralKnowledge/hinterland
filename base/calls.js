@@ -226,6 +226,9 @@ const CALLS = {
     air: 1.6,
     v: 1,
   },
+  // two dogs that mean it (hinterland/js/pitbeasts.js), and one that has been bitten
+  snarl: { n: [1, 2], gap: 0.5, len: 0.62, f: 92, bend: [0.8, 1.2, 1.35, 0.9], shake: [31, 0.12, 0.75], form: [[420, 2, 1], [1050, 2.5, 0.8], [2300, 3, 0.25]], air: 0.8, v: 0.9 }, // prettier-ignore
+  yelp: { n: [1, 3], gap: 0.2, len: 0.12, f: 620, bend: [1, 1.5, 0.8], form: [[1100, 3, 1], [2300, 3, 0.6]], air: 0.12, v: 0.5 }, // prettier-ignore
   roar: { n: [1, 1], gap: 0, len: 1.5, f: 74, bend: [0.8, 1.25, 1.1, 0.7], shake: [27, 0.09, 0.7], form: [[330, 2, 1], [820, 2.5, 0.7], [1900, 3, 0.18]], air: 0.7, v: 1.5 }, // prettier-ignore
 };
 // Whose recording, how loud, and how much higher or lower.

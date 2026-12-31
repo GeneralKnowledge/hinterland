@@ -76,8 +76,9 @@ export function told(e, name, when) {
       return up(`${e.who} and ${e.of} shook hands in the tavern in ${name(e.node)}, and whoever owed paid what they had.`); // prettier-ignore
     // the fighting pit (base/pit.js)
     case 'pit fight':
-      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', cheated: 'who had something in one hand', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
+      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', cheated: 'who had something in one hand', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.kind === 'two' ? ', two against two' : e.kind === 'odd' ? ', one of them with two against them' : e.kind === 'clubs' ? ', with sticks' : e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
     case 'pit champion':
+      if (e.from) return up(`${e.who} beat ${e.of} on the great night in ${name(e.node)}. One of the two had come over from ${name(e.from)} for it.`); // prettier-ignore
       return up(e.what === 'kept' ? `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and is still the best there is.` : `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and nobody there is better now.`); // prettier-ignore
     case 'pit recruit':
       return up({ glory: `${e.who} boxes in the pit in ${name(e.node)} now, and says it is not for the coin.`, coin: `${e.who} boxes in the pit in ${name(e.node)} now, for ${e.n || 'a little'} coin.`, debt: `${e.who} owes the pit in ${name(e.node)}, and pays with their fists.`, pushed: `${e.who} was put into the ring in ${name(e.node)}. Nobody asked them.`, grudge: `${e.who} is to box in the pit in ${name(e.node)}, to settle something with somebody.` }[e.what]); // prettier-ignore
@@ -87,6 +88,8 @@ export function told(e, name, when) {
       return up(`${e.who} owed the pit in ${name(e.node)} ${e.n} coin, and has a broken nose instead.`);
     case 'pit sold':
       return up(`it is said in ${name(e.node)} that ${e.who} lay down for money.`);
+    case 'pit night':
+      return up(`${e.by ? e.by : 'somebody'} stood over the straw of ${e.who} at night, in the pit in ${name(e.node)}.`); // prettier-ignore
     case 'pit five':
       return up(e.n > 4 ? `${e.who} took on five in the pit in ${name(e.node)}, one after the other, and was the one who stood there at the end.` : `${e.who} took on five in the pit in ${name(e.node)}, and ${e.n ? `got as far as number ${e.n + 1}` : 'did not get past the first'}.`); // prettier-ignore
     case 'pit cheat':

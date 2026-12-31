@@ -1,4 +1,4 @@
-// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [evening] [fight] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
+// The fighting pit of a city: node hinterland/tools/pit.mjs [look] [walk] [evening] [fight] [five] [kinds] [cost] [shove] [city=1]: looks at it from the street and from inside, goes in and up as somebody would,
 // watches a bout to its end, and says what the crowd costs. LOOK=folder keeps pictures, BIG=1 makes them twice as sharp, VIEWS=name,... only those. GREAT=1: a great night.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -272,15 +272,26 @@ if (list.includes('evening')) {
   });
   for (const [ok, what] of r) say(ok, what);
 }
-if (list.includes('fight')) {
-  // whoever plays signs on, climbs in, and boxes to the end: the stick and three buttons
-  const begin = await p.evaluate(() => {
+for (const mode of ['fight', 'five']) {
+  if (!list.includes(mode)) continue;
+  // whoever plays signs on, climbs in, and boxes to the end: the stick and three buttons. five: against five, with a club in the belt and somebody with a knife at the rail
+  const begin = await p.evaluate(five => {
     const { st } = game;
     pit.rules.s.you.known = 1;
     stop(GREAT ? 2 : 1, 0.6);
     st.hp = 1;
-    const b = pit.rules.signs();
+    st.bag.coin = 40;
+    if (five) {
+      Object.assign(pit.rules.s, { great: Math.floor(game.date()) + 6, grudge: null });
+      const { house } = pit.rules.s;
+      house.coin += 60; // of nobody's: only here
+      if (!pit.rules.dares()) return 'nobody wants to see it';
+      st.T += 1;
+      stop(1, 0.51);
+    }
+    const b = five ? pit.rules.s.night.bouts.find(b => b.run) : pit.rules.signs();
     if (!b) return 'no place';
+    if (five) window.with = [pit.rules.hides(b, 'club'), pit.rules.pays(b, 12, st.bag)];
     hour(b.at + 0.002);
     unseen(() => {
       for (let i = 0; i < 6000 && !pit.now.asked; i++) pit.inside(0.1);
@@ -294,20 +305,25 @@ if (list.includes('fight')) {
     h.act();
     pit.inside(0.1);
     window.plays = (secs, dt = 0.05) => {
-      const M = pit.you.man,
-        O = M.other;
       for (let t = 0; t < secs && pit.boxing && !pit.now.done; t += dt) {
+        const M = pit.you.man,
+          O = M.other;
         const far = Math.hypot(M.x - O.x, M.z - O.z);
         game.walk(dt, { x: 0.2, z: far > 0.95 ? -0.8 : 0.1, jog: false });
         if (O.punch && !O.punch.seen && ((O.punch.seen = true), Math.random() < 0.6)) pit.guard(true);
         else if (Math.random() < 0.3) pit.guard(false);
         if (!pit.you.does.guard && far < 1 && Math.random() < 2.2 * dt) Math.random() < 0.15 ? pit.push() : pit.strike(); // prettier-ignore
+        if (Math.random() < 0.03 * dt)
+          pit
+            .within(game.st)
+            .find(h => h.label.startsWith('Out with'))
+            ?.act();
         pit.inside(dt);
       }
     };
     unseen(() => plays(12));
     return pit.boxing;
-  });
+  }, mode === 'five');
   say(begin === true, `in the ring: ${begin}`);
   for (let i = 0; i < 3 && begin === true; i++) {
     await p.evaluate(() => {
@@ -317,14 +333,14 @@ if (list.includes('fight')) {
       plays(3.3);
       run(2);
     });
-    await shot(`fight ${i}`);
+    await shot(`${mode} ${i}`);
   }
   const end = await p.evaluate(() => {
     const M = pit.you?.man,
       B = pit.now.bout,
       t = B.t;
     unseen(() => {
-      for (let i = 0; i < 800 && !pit.now.done; i++) plays(1, 0.1);
+      for (let i = 0; i < 1600 && !pit.now.done; i++) plays(1, 0.1);
     });
     const { over } = B,
       was = pit.you?.over;
@@ -333,6 +349,72 @@ if (list.includes('fight')) {
     return { over, was, free: !pit.boxing && !pit.you, first: game.st.first, hp: game.st.hp, due: pit.rules.s.you.due, count: M?.count, other: M?.other.count, back: pit.within(game.st).map(h => h.label) }; // prettier-ignore
   });
   say(end.over && end.free, JSON.stringify(end));
+}
+if (list.includes('kinds')) {
+  // what is seen for a change: two against two, one against two, sticks, two women, somebody from the other city; each is put on tonight's bill
+  for (const kind of ['two', 'odd', 'clubs', 'women', 'guest']) {
+    const r = await p.evaluate(kind => {
+      const { rules: P } = pit,
+        { s } = P,
+        day = Math.floor(game.date()) + 1;
+      Object.assign(s, { great: day + 6, grudge: null, asked: null });
+      game.st.T += 1;
+      stop(1, 0.48);
+      if (s.night?.day !== day) return { no: 'night', day, has: s.night?.day };
+      let ids = s.men.filter(m => P.fit(m, day) && !m.she).map(m => m.id);
+      const b = s.night.bouts[0];
+      s.night.bouts.length = 1;
+      for (const k of ['run', 'with', 'throws', 'hides', 'knife', 'kind']) delete b[k];
+      if (kind === 'women') {
+        ids = [];
+        for (let i = 0; i < 4000 && ids.length < 2; i++) {
+          const p = P.trade.residents.any(P.node, i / 4000);
+          if (p && !p.post && P.women(p.id) && !ids.includes(p.id)) ids.push(p.id);
+        }
+        for (const id of ids) P.man(id) ?? P.takes(id, 'coin', 0);
+      }
+      if (kind === 'guest')
+        for (const c of game.cities) {
+          const o = c.places.works?.pit;
+          if (!o || o === P) continue;
+          const m = o.s.men[0];
+          s.men.push({ ...m, guest: true, from: o.node, owes: 0 });
+          ids[1] = m.id;
+          b.guest = o.node;
+        }
+      [b.a, b.b] = ids;
+      if (kind === 'two') b.with = [ids[2], ids[3]];
+      if (kind === 'odd') b.with = [null, ids[2]];
+      if (kind !== 'guest') b.kind = kind;
+      stop(1, b.at + 0.003);
+      unseen(() => {
+        for (let i = 0; i < 3000 && !(pit.now.bout?.stage === 'boxes' && !(pit.now.behind > 0)); i++)
+          pit.inside(0.1);
+      });
+      for (let i = 0; i < 70; i++) pit.inside(1 / 15);
+      window.kinds = b;
+      const [x, , z] = pit.now.V.ring;
+      from(x + 2.6, 1.75, z - 2.9, x, 0.75, z, 52);
+      run(2);
+      from(x + 2.6, 1.75, z - 2.9, x, 0.75, z, 52);
+      return {
+        men: pit.now.bout?.men.map((m, i) => `${pit.now.ids[i]} ${m.mode} ${m.o.style}`),
+        ids: [b.a, b.b, b.with],
+      };
+    }, kind);
+    say(r.men?.length === (kind === 'two' ? 4 : kind === 'odd' ? 3 : 2), kind + ' ' + JSON.stringify(r));
+    await shot('kind ' + kind);
+    if (!r.men) continue;
+    const over = await p.evaluate(() => {
+      const now = pit.now.bout;
+      unseen(() => {
+        for (let i = 0; i < 16000 && !pit.now.done; i++) pit.inside(0.1);
+        for (let i = 0; i < 100 && pit.now.done; i++) pit.inside(0.1);
+      });
+      return { over: now?.over, won: kinds.won };
+    });
+    say(over.won !== undefined, JSON.stringify(over));
+  }
 }
 if (list.includes('cost')) {
   const r = await p.evaluate(async () => {

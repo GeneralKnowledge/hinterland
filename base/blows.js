@@ -186,6 +186,13 @@ export const STYLES = {
     near: -0.1,
     stand: [-0.03, -5, -12, -0.08, 0.02, -0.04],
   },
+  // with a stick in the right hand, which reaches further than anything else does
+  sticks: {
+    sets: [[['stick'], 0], [['stick', 'stick'], 0.25], [['poke'], 0.1], [['poke', 'stick'], 0.3], [['lowstick'], 0.1], [['lowstick', 'stick'], 0.4], [['jab', 'lowstick'], 0.5]], // prettier-ignore
+    wild: [['stick'], ['stick', 'stick']],
+    near: 0.2,
+    stand: [0.02, 2, 6, 0.08, 0.02, 0.04],
+  },
   // never learnt it from anybody
   brawler: {
     sets: [

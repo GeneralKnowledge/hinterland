@@ -97,6 +97,15 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.014 }],
     end: [0, 0.24, 0],
   },
+  // for people who are not to be killed with it: as long as an arm, and wound in rag
+  stick: {
+    build(b) {
+      drum(b, [0, -0.1, 0], [0, 0.18, 0], 0.0145, { ...w, seed: 0.4 }, 6);
+      for (let i = 0; i < 6; i++) drum(b, [0, 0.16 + i * 0.065, 0], [0.004 * (i % 2), 0.232 + i * 0.065, 0], 0.026 + 0.004 * (i % 2), { ...rag(5), ...no }, 7); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0.5, 0],
+  },
   // a bar for four fingers, with a knob over each
   knuckles: {
     build(b) {

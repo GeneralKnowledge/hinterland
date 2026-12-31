@@ -1,0 +1,318 @@
+// Life behind the fighting pit, where some of those who box also sleep, eat and train, because they owe the house, were brought, or have nowhere better: rules only.
+// Who likes whom, who comes to whom at night, who takes bets and at what odds, who pays for whose bread, and what is left of whoever plays the morning after.
+// Everything here holds for everybody: a rival comes to somebody else's straw as well as to that of whoever plays, and an ally keeps awake for either.
+//   likes(a, b)            what a thinks of b, -1 to 1, for any two who box, 'you' too. turns(a, b, by): and now they think otherwise
+//   lives                  who sleeps there. plans: who means to come to whom in the coming night, and to do what: [{ by, to, what: 'food' | 'purse' | 'hand' }]
+//   goes(to, what)         whoever plays does it. bars(): puts a bench before their own door. swears(id): the two of them look out for each other from now on
+//   takers                 [{ id, kind: 'fair' | 'sure', cut, most, man }] who takes bets beside the house, out of their own purse. offers(T, b): what they give for either
+//   bets(T, b, side, n, purse), pays(b): when it is over
+//   keeps(id) / drops()    whoever plays pays for somebody's bread and lessons, and has a share of what they win
+//   you                    { worn, hurt, sick, skill, strong, tough, quick, today: how much training there has been }: rests over night. trains(what, with), eats(purse), bathes()
+//   news                   what whoever plays wakes up to: [{ what, by, to, stopped }], until it is read
+// In s.back (Pit), plain data.
+import { hash } from './random.js';
+
+const { min, max, floor, exp, round } = Math,
+  clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
+  num = id => [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
+export const ROOMS = 6, // so many have a room of their own there, no larger than a bed
+  ALLY = 0.35, // from here on they swear to look out for each other
+  FOE = -0.5, // and from here on they come at night
+  BOARD = 1, // for a day's bread and the straw
+  KEEP = 2, // for somebody else's bread, and somebody who shows them how it is done
+  SHARE = 1 / 3; // of the prize, for whoever pays for it
+const HOUSE = 0.08, // what the house keeps (CUT in pit.js)
+  DOES = ['food', 'purse', 'hand'],
+  LEARNS = { sack: ['skill', 0.012], stones: ['strong', 0.014], sand: ['tough', 0.014], rope: ['quick', 0.014], spars: ['skill', 0.022] }, // prettier-ignore
+  TOPS = { skill: 0.88, strong: 0.85, tough: 0.85, quick: 0.85 };
+
+export class Back {
+  constructor(pit) {
+    this.pit = pit;
+    this.s = pit.s.back ??= {
+      likes: {},
+      takers: [],
+      plans: [],
+      sworn: null,
+      kept: null,
+      news: [],
+      you: null,
+    };
+  }
+  r() {
+    return this.pit.r();
+  }
+  // ---------------------------------------------------------------- who likes whom
+  // Before anything has happened between them: some take to each other, and nobody knows why.
+  #born(a, b) {
+    if (a === 'you' || b === 'you') return 0;
+    const [x, y] = [num(a), num(b)].sort((p, q) => p - q);
+    return 0.9 * hash(x, y, 3311) - 0.4;
+  }
+  likes(a, b) {
+    return this.s.likes[a + '>' + b] ?? this.#born(a, b);
+  }
+  turns(a, b, by) {
+    if (a === b || !a || !b) return;
+    this.s.likes[a + '>' + b] = round(clamp(this.likes(a, b) + by, -1, 1) * 100) / 100;
+  }
+  // Those who think the same of each other.
+  allies(a) {
+    return this.lives.filter(id => id !== a && min(this.likes(id, a), a === 'you' ? 1 : this.likes(a, id)) > ALLY); // prettier-ignore
+  }
+  get lives() {
+    const { s } = this.pit,
+      l = s.men.filter(m => !m.guest && (/debt|pushed|glory/.test(m.why) || m.won > 2 || m.id === this.s.kept?.id)).slice(0, ROOMS - !!s.you.lives).map(m => m.id); // prettier-ignore
+    return s.you.lives ? [...l, 'you'] : l;
+  }
+  // Two have boxed. Whoever lost does not like it, and likes it less if it was not fair. foul: who was found out, or helped by somebody's knife.
+  after(won, lost, foul) {
+    this.turns(lost, won, foul === won ? -0.4 : -0.14);
+    this.turns(won, lost, foul === lost ? -0.45 : 0.05);
+  }
+
+  // ---------------------------------------------------------------- the night, and the morning after
+  dawn(day) {
+    const { s, pit } = this,
+      { men } = pit.s,
+      known = new Set([...men.map(m => m.id), 'you']);
+    for (const k in s.likes) {
+      const [a, b] = k.split('>');
+      if (!known.has(a) || !known.has(b)) delete s.likes[k];
+      else {
+        // what was, fades
+        const to = this.#born(a, b);
+        s.likes[k] = round((s.likes[k] + 0.03 * (to - s.likes[k])) * 1000) / 1000;
+      }
+    }
+    if (s.sworn && !(known.has(s.sworn) && this.likes(s.sworn, 'you') > 0)) s.sworn = null;
+    for (const p of s.plans) this.#comes(p, day);
+    s.barred = false;
+    this.#body();
+    this.#kept(day);
+    this.#takers();
+    // and what somebody lies awake over tonight
+    const l = this.lives;
+    s.plans = [];
+    for (const a of l)
+      for (const b of l) {
+        if (a === b || a === 'you' || this.likes(a, b) > FOE || s.plans.some(p => p.by === a)) continue;
+        if (this.r() < 0.1 + 0.25 * (FOE - this.likes(a, b))) s.plans.push({ by: a, to: b, what: DOES[floor(3 * this.r())] }); // prettier-ignore
+      }
+  }
+  // Somebody stands over somebody's straw. An ally who is awake, or a bench before the door, and nothing comes of it but that everybody knows.
+  #comes({ by, to, what }, day) {
+    const { s, pit } = this;
+    if (!this.lives.includes(to) || (by !== 'you' && !pit.man(by))) return;
+    const wakes = this.allies(to).find(id => id !== by && (id === s.sworn ? this.r() < 0.8 : this.r() < 0.4)),
+      stopped = (to === 'you' && s.barred && 'door') || wakes || null,
+      seen = !!stopped || this.r() < 0.35;
+    if (!stopped) this.#done(by, to, what, day);
+    if (seen) {
+      this.turns(to, by, -0.3);
+      for (const id of this.allies(to)) this.turns(id, by, -0.12);
+      if (stopped && by !== 'you') pit.hurts(by, 1 + floor(2 * this.r()), to === 'you' ? 'you' : undefined);
+    }
+    if (to === 'you' || by === 'you') s.news.push({ what, by: seen || by === 'you' ? by : null, to, stopped, seen }); // prettier-ignore
+    if (s.news.length > 6) s.news.shift();
+    pit.note('pit night', { who: pit.name(to), by: seen ? pit.name(by) : undefined, what, w: 0 });
+  }
+  #done(by, to, what, day) {
+    const { you } = this,
+      m = this.pit.man(to);
+    if (what === 'purse') {
+      const from = to === 'you' ? this.purse : this.pit.person(to),
+        into = by === 'you' ? this.purse : this.pit.person(by),
+        n = min(6, floor((from?.coin ?? 0) / 3));
+      if (from && into && n > 0) ((from.coin -= n), (into.coin += n));
+      return n;
+    }
+    if (to === 'you') {
+      if (what === 'food') you.sick = 1;
+      else you.hurt.handR = max(you.hurt.handR ?? 0, 0.82);
+    } else if (m) m.hurt = max(m.hurt, day + (what === 'food' ? 1 : 4));
+  }
+  // Whoever plays goes there tonight. Returns false if they have already said they would.
+  goes(to, what) {
+    const { s } = this;
+    if (s.plans.some(p => p.by === 'you')) return false;
+    s.plans.push({ by: 'you', to, what });
+    return true;
+  }
+  bars() {
+    this.s.barred = true;
+  }
+  // Who means to come to whoever plays, if somebody who likes them has heard of it: { by, from }
+  get warned() {
+    const p = this.s.plans.find(p => p.to === 'you' && p.by !== 'you'),
+      from = p && this.lives.find(id => id !== 'you' && id !== p.by && this.likes(id, 'you') > 0.3);
+    return from ? { by: p.by, from } : null;
+  }
+  swears(id) {
+    if (this.likes(id, 'you') < ALLY) return false;
+    this.s.sworn = id;
+    this.turns(id, 'you', 0.1);
+    return true;
+  }
+  // Somebody is asked to go down for whoever plays: only a friend does, and it costs something of that.
+  lies(id, b) {
+    if (this.likes(id, 'you') < 0.55 || b.throws || ![b.a, b.b].includes(id)) return false;
+    b.throws = { who: [b.a, b.b].indexOf(id), round: 2 };
+    this.turns(id, 'you', -0.25);
+    return true;
+  }
+  // A crust, a mug, an hour: once a day with anybody.
+  shares(id, purse) {
+    const { you } = this;
+    if (purse.coin < 1 || you.gave.includes(id)) return false;
+    purse.coin--;
+    this.pit.trade.purses.put(this.pit.node, 1);
+    you.gave.push(id);
+    this.turns(id, 'you', 0.12 + 0.1 * max(0, this.likes(id, 'you')));
+    return true;
+  }
+
+  // ---------------------------------------------------------------- whoever plays, as a body
+  get you() {
+    return (this.s.you ??= { worn: 0, hurt: {}, sick: 0, skill: 0.24, strong: 0.5, tough: 0.5, quick: 0.55, today: 0, gave: [], ate: true, bathed: false }); // prettier-ignore
+  }
+  // For boxing.js.
+  get dials() {
+    const { you: y } = this,
+      fed = y.ate ? 0 : 0.12;
+    return { skill: y.skill, strong: y.strong, tough: y.tough, quick: y.quick, heart: 0.75, bold: 0.6, tall: 1, worn: min(0.9, y.worn + 0.25 * y.sick + fed), wind: clamp(1 - 0.35 * y.sick - 0.1 * y.today - fed), hurt: { ...y.hurt } }; // prettier-ignore
+  }
+  // What a bout has left of them. m: one of Bout.men
+  comes(m) {
+    const { you: y } = this;
+    y.worn = min(1.2, m.worn);
+    y.hurt = Object.fromEntries(Object.entries(m.hurt).filter(e => e[1] > 0.05).map(([k, v]) => [k, round(v * 100) / 100])); // prettier-ignore
+    y.skill = min(TOPS.skill, y.skill + 0.012); // nothing teaches as that does
+  }
+  #body() {
+    const { you: y, s } = this,
+      well = y.ate ? 1 : 0.5;
+    y.worn = round(100 * y.worn * (1 - 0.6 * well)) / 100;
+    for (const k in y.hurt)
+      if ((y.hurt[k] -= (/hand/.test(k) ? 0.13 : /eye/.test(k) ? 0.35 : 0.24) * well) < 0.05)
+        delete y.hurt[k];
+    y.sick = max(0, y.sick - 0.6);
+    // what they paid for yesterday; without coin there is bread anyway, and it is written down
+    if (this.pit.s.you.lives) {
+      y.ate = this.purse?.coin >= BOARD;
+      if (y.ate) ((this.purse.coin -= BOARD), (this.pit.s.house.coin += BOARD));
+    }
+    Object.assign(y, { today: 0, gave: [], bathed: false });
+    s.news = s.news.slice(-6);
+  }
+  // An hour or two of it. what: one of LEARNS; with: somebody to spar with. Returns how much came of it, 0 if they have had enough for today.
+  trains(what, id) {
+    const { you: y } = this,
+      [k, n] = LEARNS[what];
+    if (y.today >= 3 || y.sick > 0.5 || y.worn > 0.8) return 0;
+    y.today++;
+    const by =
+      n * (y.ate ? 1 : 0.5) * (1 - y[k] / TOPS[k]) * 1.8 * (id ? 0.7 + 0.6 * this.pit.dials(id).skill : 1);
+    y[k] = round(min(TOPS[k], y[k] + by) * 1000) / 1000;
+    if (id) {
+      this.turns(id, 'you', 0.04);
+      const m = this.pit.man(id);
+      if (m) m.fed = (m.fed ?? 0) + 0.3;
+    }
+    return by;
+  }
+  bathes() {
+    const { you: y } = this;
+    if (y.bathed) return false;
+    y.bathed = true;
+    y.worn = round(75 * y.worn) / 100;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- somebody's bread
+  keeps(id) {
+    const m = this.pit.man(id);
+    if (!m || this.s.kept || !(this.purse?.coin >= KEEP)) return false;
+    this.s.kept = { id, since: floor(this.pit.day), got: 0, paid: 0 };
+    this.turns(id, 'you', 0.3);
+    return true;
+  }
+  drops() {
+    const K = this.s.kept;
+    if (K) this.turns(K.id, 'you', -0.3);
+    this.s.kept = null;
+  }
+  #kept() {
+    const K = this.s.kept,
+      m = K && this.pit.man(K.id);
+    if (!K) return;
+    if (!m) return void (this.s.kept = null);
+    if (!(this.purse?.coin >= KEEP)) {
+      this.s.news.push({ what: 'unpaid', by: K.id, to: 'you' });
+      return this.drops();
+    }
+    this.purse.coin -= KEEP;
+    this.pit.s.house.coin += KEEP;
+    K.paid += KEEP;
+    m.fed = (m.fed ?? 0) + 1;
+    if (m.hurt > this.pit.day) m.hurt = max(0, m.hurt - 0.5);
+  }
+  // Of what somebody has won: the share of whoever pays for them.
+  share(id, n) {
+    const K = this.s.kept;
+    if (K?.id !== id) return 0;
+    const get = floor(n * SHARE);
+    K.got += get;
+    return get;
+  }
+
+  // ---------------------------------------------------------------- who else takes bets
+  // Two of those who come there every evening: one who gives a little more than the house, and not for much; and one with whom nobody bets twice, who has a man in the
+  // ring himself. What he is for is said nowhere.
+  #takers() {
+    const { pit, s } = this,
+      { regs, men } = pit.s,
+      fit = id => !!pit.person(id) && !pit.person(id).gone && regs.some(q => q.id === id);
+    s.takers = s.takers.filter(T => fit(T.id));
+    for (const kind of ['fair', 'sure']) {
+      if (s.takers.some(T => T.kind === kind)) continue;
+      const q = regs.filter(q => q.owes < 2 && !s.takers.some(T => T.id === q.id) && (pit.person(q.id)?.coin ?? 0) > (kind === 'fair' ? 14 : 8)).sort((a, b) => b.eye - a.eye)[0]; // prettier-ignore
+      if (q) s.takers.push({ id: q.id, kind, cut: kind === 'fair' ? 0.03 : 0, most: kind === 'fair' ? 5 : 100, man: null }); // prettier-ignore
+    }
+    const T = s.takers.find(T => T.kind === 'sure');
+    if (T && !men.some(m => m.id === T.man)) T.man = men.filter(m => m.won > 0 && m.id !== s.kept?.id).sort((a, b) => b.won - a.won)[0]?.id ?? null; // prettier-ignore
+  }
+  offers(T, b) {
+    if (T.kind === 'sure') return [1.01, 1.01];
+    return b.price.map(p => round((p / (1 - HOUSE) - (p / (1 - HOUSE)) * T.cut) * 10) / 10);
+  }
+  // Null if it is taken, or why not. For whoever plays; the others keep to the house.
+  bets(T, b, side, n, purse) {
+    const { you } = this.pit.s,
+      p = this.pit.person(T.id),
+      mine = [b.a, b.b].indexOf('you'),
+      price = this.offers(T, b)[side];
+    if (b.won !== undefined || b.begun) return 'late';
+    if (mine >= 0 && mine !== side && T.kind !== 'sure') return 'own';
+    if (purse.coin < n) return 'broke';
+    if (n > T.most || !p || n * (price - 1) > p.coin) return 'house';
+    purse.coin -= n;
+    p.coin += n;
+    you.bets.push({ day: this.pit.s.night.day, k: b.k, side, n, price, with: T.id });
+    // coin on his own man, from somebody who cannot want it back with a hundredth more: he has understood
+    if (T.kind === 'sure' && !b.run && [b.a, b.b][side] === T.man && n >= 5 && !b.throws) {
+      b.throws = { who: side, round: 2 + floor(2 * hash(b.seed % 65521, 11, 2334)), for: 'you' };
+      if (b.hides) b.hides[side] = null;
+    }
+    return null;
+  }
+  // One of those bets is over. Returns what whoever plays gets of it.
+  pays(o, won) {
+    const p = this.pit.person(o.with);
+    if (!won || !p) return 0;
+    const get = min(floor(o.n * o.price), floor(p.coin));
+    p.coin -= get;
+    return get;
+  }
+}
+export const fedTo = (d, fed = 0) => (fed ? { ...d, skill: clamp(d.skill + 0.16 * (1 - exp(-fed / 9)), 0, 0.95), tough: clamp(d.tough + 0.12 * (1 - exp(-fed / 9))), strong: clamp(d.strong + 0.08 * (1 - exp(-fed / 9))) } : d); // prettier-ignore

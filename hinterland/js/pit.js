@@ -64,6 +64,9 @@ export class PitHouse {
       const i = thousand.at(id);
       return grown(i) && sexOf({ name: thousand.nameOf(i) }) !== 1;
     };
+    P.women = id => grown(thousand.at(id)) && sexOf({ name: thousand.nameOf(thousand.at(id)) }) === 1;
+    const { g } = this;
+    Object.defineProperty(P.back, 'purse', { get: () => g.st.bag, configurable: true });
   }
   // Whether it is a great night tonight.
   get great() {
@@ -121,7 +124,7 @@ export class PitHouse {
     const { city, rules: P } = this,
       { folk, thousand } = city,
       N = P?.s.night?.day === day ? P.s.night : null,
-      key = `${day}/${N ? N.bouts.map(b => b.a + (b.run ?? b.b)).join() + N.came : ''}/${P?.s.passes.length}`,
+      key = `${day}/${N ? N.bouts.map(b => b.a + (b.run ?? b.b) + (b.with ?? '')).join() + N.came : ''}/${P?.s.passes.length}`,
       had = this.guests;
     if (had?.key === key && had.folk === folk) return had;
     const of = new Map(),
@@ -129,7 +132,7 @@ export class PitHouse {
     if (!folk.length) return G;
     for (let n = 0; n < 4; n++) of.set(KEEPER + n, { as: ['door', 'bar', 'book', 'second'][n], n });
     if (!N?.bouts.length) return G;
-    const ids = N.bouts.flatMap(b => [b.a, ...(b.run ?? [b.b])]);
+    const ids = N.bouts.flatMap(b => [b.a, ...(b.run ?? [b.b]), ...(b.with ?? [])]).filter(Boolean);
     for (const id of ids) {
       const i = thousand.at(id);
       if (i >= 0 && !of.has(i)) (of.set(i, { as: 'man', id }), G.men.push(i));
@@ -270,7 +273,7 @@ export class PitHouse {
         over.won === F.told.won &&
         (b.run ? over.beaten === F.told.beaten : (over.how === 'cheated') === (F.told.how === 'cheated'));
       if (fits) F.any ??= F.n;
-      if (fits && (b.run || (t > 110 && t < long))) F.seed = b.seed + F.n;
+      if (fits && (b.run || (t > (b.with ? 45 : 110) && t < long))) F.seed = b.seed + F.n;
       else if (++F.n > 14) F.seed = b.seed + (F.any ?? F.n);
       F.try = null;
       return F.seed !== null;
@@ -471,7 +474,7 @@ export class PitHouse {
     const { rules: P } = this,
       is = id => (id === 'you' ? this.yours() : P.dials(id)),
       how = { rounds: ROUNDS, wall: great && 'people' };
-    if (!b.run) return new Bout(seed, ...P.sets(b, [is(b.a), is(b.b)], how));
+    if (!b.run) return new Bout(seed, ...P.sets(b, [b.a, b.b, ...(b.with ?? [])].map(id => id && is(id)), how)); // prettier-ignore
     const [one, , more] = P.sets(b, [is(b.a), {}], how);
     return new Gauntlet(seed, one, b.run.map(is), more);
   }
@@ -481,7 +484,8 @@ export class PitHouse {
       { b, bout } = now,
       had = now.men;
     now.at = bout.n;
-    now.men = [b.a, b.run?.[bout.n] ?? b.b].map(id => (id === 'you' ? null : this.city.folk[this.city.thousand.at(id)])); // prettier-ignore
+    now.ids = [b.a, b.run?.[bout.n] ?? b.b, ...(b.with ?? [])].filter(Boolean);
+    now.men = now.ids.map(id => (id === 'you' ? null : this.city.folk[this.city.thousand.at(id)]));
     now.stripped = [bout.n && had ? now.stripped[0] : undefined];
     now.marks = [];
   }
@@ -493,6 +497,7 @@ export class PitHouse {
     Object.assign(now, {
       bout,
       men,
+      ids: null,
       stripped: [],
       behind: 0,
       done: null,
@@ -504,15 +509,16 @@ export class PitHouse {
   }
   // What somebody brings along who has never been asked: hands that have learned something in the arena, or have not.
   yours() {
-    const { st } = this.g;
-    return { skill: min(0.75, 0.3 + 0.05 * (this.rules.s.you.won ?? 0) + 0.02 * min(12, st.kills ?? 0)), strong: 0.55, tough: 0.55, quick: 0.55, heart: 0.8, bold: 0.6, tall: 1 }; // prettier-ignore
+    const { st, rules: P } = { st: this.g.st, rules: this.rules },
+      d = P.back.dials; // and what they have learned there, and what the last bout has left of them
+    return { ...d, skill: max(d.skill, min(0.75, 0.3 + 0.05 * (P.s.you.won ?? 0) + 0.02 * min(12, st.kills ?? 0))) }; // prettier-ignore
   }
   // Whoever plays is in the ring: seen from behind, and turned to the other one by themselves, so that the stick alone is enough.
   #enters(man) {
     const { you, g } = this,
       { st } = g;
     man.you = you.does;
-    man.worn = 0.45 * (1 - st.hp); // whatever they came with
+    man.worn = max(man.worn, 0.45 * (1 - st.hp)); // whatever they came with
     Object.assign(you, { man, was: { first: st.first, back: st.back, high: st.high }, n: 0, felt: 0 });
     st.back = 3;
     g.view(false);
@@ -535,14 +541,18 @@ export class PitHouse {
     const { el, corners } = this.board,
       me = this.you.man.i;
     if (!el.isConnected) document.body.append(el);
-    [on[me], on[1 - me]].forEach((m, i) => {
+    [on[me], on[me].other].forEach((m, i) => {
       if (corners[i].of !== m) {
         corners[i].of = m;
-        const p = this.now.men[m.i];
-        corners[i].is(i ? (p?.p.name ?? 'Somebody') : 'You', LEVEL[level(m.o.skill)]);
+        corners[i].is(i ? this.#called(m.i) : 'You', LEVEL[level(m.o.skill)]);
       }
       corners[i].now(m);
     });
+  }
+  // Whoever is the ith in the ring, by name.
+  #called(i) {
+    const n = this.now.ids?.[i] && this.rules?.name(this.now.ids[i]);
+    return n ? n.replace(/,.*$/, '') : (this.now.men?.[i]?.p.name ?? 'Somebody');
   }
   #leaves() {
     const { you, g } = this,
@@ -607,13 +617,14 @@ export class PitHouse {
     now.done = 9; // they lie there and are carried, he goes round with his arms up
     const s = P.settle(b, over);
     P.watched = null;
+    if (this.you?.man) P.back.comes(this.you.man);
     now.heat = 1;
     if (!s) return;
     const mine = P.s.you.bets.filter(o => o.day === P.s.night.day && o.k === b.k),
       got = mine.reduce((n, o) => n + (o.got ?? 0), 0);
     if (this.you) {
       const won = s.won === 'you';
-      if (won || over.beaten) P.s.you.won = (P.s.you.won ?? 0) + (over.beaten ?? 1);
+      if (over.beaten) P.s.you.won = (P.s.you.won ?? 0) + over.beaten;
       g.hint(
         over.how === 'cheated' && !won
           ? 'They throw you out by the door for barrels. Do not come back this week, they say, or next.'
@@ -652,7 +663,7 @@ export class PitHouse {
       this.#seat();
     }
     const t = g.stage.U.uTime.value,
-      { bout } = now,
+      { bout, b } = now,
       l = [],
       look = (m, o) => ({ ...city.people.look(city.world, m.p, { gear: GEAR.none, plain: true, ...o }) });
     // whoever is in the ring sees themselves from behind, which on a great night is from among the people: nobody's head is in the way
@@ -697,25 +708,27 @@ export class PitHouse {
           m = now.men[i],
           // bare to the waist, and marked where something has got through
           gore = ((now.marks ??= [])[i] = beaten(M.wounds, bout.t, 0.23 + 0.41 * i, now.marks?.[i])),
-          worn = WEAR.bare,
+          clothed = b?.kind === 'women',
+          worn = clothed ? 0 : WEAR.bare,
           who = m
-            ? (now.stripped[i] ??= this.#strips(look(m, { worn: 0 }), i))
+            ? (now.stripped[i] ??= (clothed ? this.#rags : this.#strips)(look(m, { worn: 0 }), M.team))
             : (now.stripped[i] ??= this.#strips(
                 {
-                  id: -7,
+                  id: -7 - i,
                   tall: 1,
                   folk: 0,
-                  tone: 0.31,
+                  // whoever plays, or somebody from another city
+                  tone: now.ids?.[i] && now.ids[i] !== 'you' ? hash(b.seed % 65521, 3, 2355) : 0.31,
                   hood: 0,
                   work: 0,
                   sit: 0,
                   stoop: 0,
                   gear: GEAR.none,
-                  fit: look(now.men[1 - i]).fit,
+                  fit: look(now.men.find(Boolean)).fit,
                 },
-                i,
+                M.team,
               ));
-        this.#blade(M, i, m ? who.id : -7);
+        this.#blade(M, i, who.id);
         l.push({ ...who, wear: worn, gore, ...o, x: at.x + V.ring[0] + o.x, y: at.y + V.ring[1], z: at.z + V.ring[2] + o.z, d: hypot(at.x + o.x - g.st.x, at.z + V.ring[2] + o.z - g.st.z), boxes: i + 1 }); // prettier-ignore
       });
     this.#board();
@@ -819,6 +832,13 @@ export class PitHouse {
     fit[5] = 0;
     return { ...o, fit, hood: 0 };
   }
+  // The women keep on what they came in, with the sleeves up and something tied over the hair; and one side has it in red.
+  #rags(o, i) {
+    const fit = [...(o.fit ?? [0, 0, 0, 0, 0, 0, 0, 0])];
+    fit[0] = (fit[0] & ~(KIT.shawl | KIT.cloak | KIT.cowl | KIT.apron)) | KIT.rope | KIT.kerchief;
+    if (!i) fit[1] = 0x8a3325;
+    return { ...o, fit, hood: 0 };
+  }
   // The fight goes on for so long, and the house with it.
   #goes(dt) {
     const { now, g } = this,
@@ -848,7 +868,7 @@ export class PitHouse {
     for (const n of bout.news) {
       if (n.what === 'hit') {
         now.heat = min(1, now.heat + 0.1 + 0.3 * n.hard);
-        now.last = 1 - n.who; // who has landed it
+        now.last = 1 - bout.men[n.who].team; // who has landed it
         g.sound.thud?.((0.25 + 0.6 * n.hard) / (1 + (far / 5) ** 2));
       } else if (n.what === 'shoved') {
         now.heat = min(1, now.heat + 0.12);
@@ -858,7 +878,7 @@ export class PitHouse {
       else if (n.what === 'missed') now.heat = min(1, now.heat + 0.03);
       else if (n.what === 'down') {
         now.heat = 1;
-        now.fell = { who: n.who, t: g.stage.U.uTime.value };
+        now.fell = { who: bout.men[n.who].team, t: g.stage.U.uTime.value };
         g.sound.thud?.(1.2 / (1 + (far / 6) ** 2));
       } else if (n.what === 'over') now.heat = 1;
       else if (n.what === 'up') now.heat = min(1, now.heat + 0.4);
@@ -888,7 +908,7 @@ export class PitHouse {
     if (who === undefined || this.show) return;
     const { now, g } = this,
       me = this.you?.man?.i,
-      name = now.men?.[who]?.p.name ?? 'Somebody',
+      name = this.#called(who),
       says = {
         found: who === me ? '“What have you got there? WHAT HAS HE GOT THERE?” Everybody can see it.' : `Somebody shouts, and then everybody. ${name} has ${part === 'club' ? 'a club in the belt' : 'brass in that rag'}.`, // prettier-ignore
         stabbed: who === me ? 'Something hits you from behind the lamps. There is a handle in you.' : `A knife has come out of the crowd. It is in ${name}. Nobody stops the bout.`, // prettier-ignore
@@ -1005,6 +1025,8 @@ export class PitHouse {
     return l;
   }
   #talk(e) {
+    const T = e && !e.stranger && this.rules?.back.s.takers.find(T => this.city.thousand.at(T.id) === e.m.i);
+    if (T) return booth(this.g, this).takes(T);
     const s = SAYS[e?.as] ?? SAYS.low;
     this.g.hint(
       `${(!e?.stranger && e?.m.p.name) || 'Somebody'}: “${s[((e?.m.i ?? 0) + (this.said = (this.said ?? 0) + 1)) % s.length]}”`,

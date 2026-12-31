@@ -139,3 +139,34 @@ test('brass under the rag helps, a club helps, and too much of either is seen', 
   }
   assert.ok(seen.knuckles + seen.club > 0);
 });
+test('two on a side: nobody is hit from nowhere, whoever is down is out, and two of one side do not stand in each other', () => {
+  for (const [s, more] of [
+    [1, [like(), like()]],
+    [2, [like({ lefty: true }), like()]],
+    [3, [null, like()]],
+    [4, [null, like({ skill: 0.2 })]],
+  ]) {
+    // prettier-ignore
+    const b = new Bout(s, like({ skill: 0.8 }), like(), { with: more }),
+      out = new Set();
+    let hits = 0;
+    while (!b.over && b.t < 900) {
+      b.step(0.05);
+      for (const n of b.news) {
+        hits += n.what === 'hit';
+        if (n.what === 'down') (assert.ok(!out.has(n.who)), out.add(n.who));
+      }
+      b.news.length = 0;
+      for (const m of b.men) {
+        assert.ok(Math.max(Math.abs(m.x), Math.abs(m.z)) < HALF + 0.5);
+        if (out.has(m.i)) assert.notEqual(m.mode, 'box');
+        for (const o of b.men)
+          if (o !== m && m.mode === 'box' && o.mode === 'box')
+            assert.ok(Math.hypot(o.x - m.x, o.z - m.z) > 0.3, 'one in the other');
+      }
+    }
+    assert.ok(b.over && hits > 2);
+    const lost = b.men.filter(m => m.team !== b.over.won);
+    if (b.over.how === 'knocked out') assert.ok(lost.every(m => out.has(m.i)));
+  }
+});

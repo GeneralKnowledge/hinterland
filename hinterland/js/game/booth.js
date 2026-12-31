@@ -45,6 +45,14 @@ function pages(g, house) {
       return n[0].toUpperCase() + n.slice(1);
     },
     clock = h => (h < 0.62 ? 'when the lamps are lit' : 'after that'),
+    // who stands on either side, in words, and what is out of the ordinary about it
+    sides = b => b.run ? [`${called(b.a)}, all five`, 'One of the five'] : P().stand(b).map(l => l.map(called).join(' and ')), // prettier-ignore
+    KINDS = {
+      two: 'Two against two. No rounds: whoever falls stays out of it.',
+      odd: 'One against two. The two have both been beaten once this evening already, to make it fair. Nobody thinks it is fair.',
+      clubs: 'With sticks, an arm long and wound in rag.',
+      women: 'Two women. Nobody who has seen it before laughs.',
+    },
     evening = () => {
       const { night } = P().s;
       return night?.day === Math.floor(g.date()) ? night.bouts : [];
@@ -54,13 +62,15 @@ function pages(g, house) {
     fights = () => {
       const l = [];
       for (const b of evening()) {
-        l.push({ head: b.run ? `${called(b.a)} against five, one after the other` : `${called(b.a)} and ${called(b.b)}${b.title ? ', for the title' : ''}` }); // prettier-ignore
+        l.push({ head: b.run ? `${called(b.a)} against five, one after the other` : b.with ? sides(b).join(', against ') : `${called(b.a)} and ${called(b.b)}${b.title ? ', for the title' : ''}` }); // prettier-ignore
         if (b.run) {
           l.push({ text: b.won === undefined ? (b.begun ? 'They are at it now.' : 'Tonight, when the lamps are lit. One round with each. Whoever falls has lost.') : b.won ? `It ended with number ${b.beaten + 1}, ${called(b.b)}.` : 'All five. Somebody has underlined it twice.', small: `${called(b.a)}: ${record(b.a)} ${look(b.a)} The five: ${b.run.map(called).join('; ')}.` }); // prettier-ignore
           continue;
         }
         const out = short().filter(o => o.b === b);
-        l.push({ text: b.won === undefined ? (b.begun ? 'They are at it now.' : `Tonight, ${clock(b.at)}.`) : `${called([b.a, b.b][b.won])} has won it, in round ${b.round}.`, small: [b.a, b.b].map(id => `${called(id)}: ${record(id)} ${look(id)}`).join(' ') }); // prettier-ignore
+        if (KINDS[b.kind]) l.push({ text: KINDS[b.kind] });
+        if (b.guest) l.push({ text: `${called(b.b)} has come over from ${g.roads.trade.set.sides.find(q => q.seat === b.guest)?.name ?? 'the other city'}, where nobody has beaten them.` }); // prettier-ignore
+        l.push({ text: b.won === undefined ? (b.begun ? 'They are at it now.' : `Tonight, ${clock(b.at)}.`) : `${sides(b)[b.won]} ${b.with?.[b.won] ? 'have' : 'has'} won it${b.with ? '' : `, in round ${b.round}`}.`, small: P().stand(b).flat().map(id => `${called(id)}: ${record(id)} ${look(id)}`).join(' ') }); // prettier-ignore
         for (const o of out)
           l.push({ text: `${called(o.id)} will not be there. Somebody has written “hurt” over the name.` });
       }
@@ -267,14 +277,15 @@ function pages(g, house) {
         if (said) l.push({ text: said });
         for (const b of evening()) {
           if (b.won !== undefined) continue;
-          const two = b.run ? [`${called(b.a)}, all five`, 'One of the five'] : [called(b.a), called(b.b)];
-          l.push({ head: two.join(b.run ? ', or ' : ' and ') });
+          const two = sides(b);
+          l.push({ head: two.join(b.run ? ', or ' : b.with ? ', against ' : ' and ') });
+          if (KINDS[b.kind]) l.push({ text: '', small: KINDS[b.kind] });
           if (b.begun) {
             l.push({ text: 'The chalk is down. They are at it.' });
             continue;
           }
           [b.a, b.b].forEach((id, side) => {
-            l.push({ text: `${two[side]}: ${b.price[side]} for 1`, small: b.run && side ? '' : `${record(id)} ${look(id)}` }); // prettier-ignore
+            l.push({ text: `${two[side]}: ${b.price[side]} for 1`, small: b.run && side ? '' : P().stand(b)[side].map(q => `${b.with ? called(q) + ': ' : ''}${record(q)} ${look(q)}`).join(' ') }); // prettier-ignore
             for (const n of [2, 5, 10])
               if (st.bag.coin >= n)
                 l.push({
@@ -291,7 +302,43 @@ function pages(g, house) {
         }
         for (const o of you.bets.filter(o => o.day === Math.floor(g.date()) && !o.done)) {
           const b = evening()[o.k];
-          if (b) l.push({ text: `You have ${o.n} on ${b.run && o.side ? 'one of the five' : called([b.a, b.b][o.side])}.` }); // prettier-ignore
+          if (b) l.push({ text: `You have ${o.n} on ${b.run && o.side ? 'one of the five' : sides(b)[o.side]}${o.with ? `, with ${called(o.with)}` : ''}.` }); // prettier-ignore
+        }
+        const T = P().back.s.takers;
+        if (T.length) l.push({ text: '', small: `There are others in here who take coin: ${T.map(T => called(T.id)).join(', and ')}. The house does not see them, and says so.` }); // prettier-ignore
+        return l;
+      });
+    },
+    // somebody in the crowd, who takes bets out of their own purse
+    takes(T) {
+      const n = called(T.id),
+        sure = T.kind === 'sure';
+      open(n, () => {
+        const l = [coin()],
+          { back } = P(),
+          bag = P().person(T.id)?.coin ?? 0;
+        if (said) l.push({ text: said });
+        else l.push({ text: sure ? `“I pay a hundred and one for a hundred. Yes. Either of them.” ${n} does not seem to mind whether you laugh. “${T.man ? `${called(T.man)} is mine, by the way. I pay for the bread.` : 'I have nobody in the ring just now.'}”` : '“A little more than the slate gives you. Not for much, and not so loud.”', small: `There is not much more than ${Math.floor(bag)} coin in that purse.` }); // prettier-ignore
+        for (const b of evening()) {
+          if (b.won !== undefined || b.begun) continue;
+          const two = sides(b),
+            price = back.offers(T, b);
+          l.push({ head: two.join(b.run ? ', or ' : b.with ? ', against ' : ' and ') });
+          [0, 1].forEach(side => {
+            for (const c of sure ? [5, 10] : [2, 5])
+              if (st.bag.coin >= c)
+                l.push({
+                  act: [
+                    `${c} coin on ${two[side]}, ${price[side]} for 1`,
+                    again(() => {
+                      const had = !!b.throws,
+                        no = back.bets(T, b, side, c, st.bag);
+                      said = { late: '“They are at it already.”', own: '“Against yourself? Not with me.”', house: '“More than I have on me.”', broke: '“With what?”' }[no] ?? (!had && b.throws?.for === 'you' ? `${n} looks at the coin for a while, and then at ${two[side]}, and then not at you at all. “On my own man,” says ${n}. “Well. That is very kind.”` : `“${c} on ${two[side]}.” It goes into a sleeve.`); // prettier-ignore
+                    }),
+                  ],
+                  quiet: true,
+                });
+          });
         }
         return l;
       });
@@ -323,6 +370,17 @@ function pages(g, house) {
         if (P().s.you.known >= 0.5) {
           if (P().s.asked) l.push({ text: '“Tomorrow, then. Five of them. Eat something.”' });
           else l.push({ act: ['Say that you will take five of them, one after the other', again(() => void (said = P().dares() ? '“All FIVE?” It is written down for tomorrow, before you can think about it. “Forty-five coin, if you are the one who is still standing. We have never had to pay it.”' : '“Not this week. There is not enough in the box to be that stupid with.”'))], quiet: true }); // prettier-ignore
+        }
+        const { s } = P();
+        if (s.you.known >= 0.5 || s.you.lives) {
+          if (s.wants)
+            l.push({ text: '“It is written down for tomorrow. Do not be late for your own idea.”' });
+          else {
+            const { back } = P(),
+              mate = back.lives.filter(id => id !== 'you').sort((a, b) => back.likes(b, 'you') - back.likes(a, 'you'))[0]; // prettier-ignore
+            for (const [kind, label] of [['one', 'an ordinary bout'], ['clubs', 'a bout with sticks'], ['two', mate ? `two against two, with ${called(mate)} beside you` : 'two against two'], ['odd', 'two of them at once']]) // prettier-ignore
+              l.push({ act: [`Ask for ${label}, tomorrow`, again(() => void (said = P().asks(kind, null, mate) ? '“People pay for that,” says whoever writes it down.' : '“Not tomorrow.”'))], quiet: true }); // prettier-ignore
+          }
         }
         if (can) l.push({ act: ['Say that you will box', again(sign)] }, { text: '', small: 'Bare hands. Strike to hit, Block to cover up, the stick to move. A round ends when somebody is down.' }); // prettier-ignore
         return l;

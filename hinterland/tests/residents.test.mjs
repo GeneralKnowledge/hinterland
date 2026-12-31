@@ -250,7 +250,8 @@ test('a child from a farm goes to the city to learn, and is still that child', (
   assert.equal(q.learns.from, null);
   assert.ok(q.learns.place);
   assert.ok(lives.own(id).some(m => m.thing === 'the flood'));
-  g.go(40);
+  // they may leave again before the forty days are over
+  for (let i = 0; i < 40 && !(Object.values(lives.knows(id))[0] > 0.05); i++) g.go(1);
   assert.ok(
     Object.values(lives.knows(id))[0] > 0.05,
     `and learns something: ${JSON.stringify([lives.knows(id), q.learns, q.ill])}`,

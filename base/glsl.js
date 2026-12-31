@@ -22,6 +22,9 @@ uniform vec4 uUnder;               // the eye is under water: 1, how high the su
 uniform float uPond;                // 0: the clear blue of the sea, 1: the green and brown of a pond, which lets less light through
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
+// Where to look something up in a small picture that is laid side by side, so that nobody sees it come back: led astray by up to half of much by what lies there
+// of a larger one, n, which had best be much larger, twenty times and more: a pattern led by one little larger than itself is drawn out into streaks. It costs no further look at a picture. At w = a place counted in pictures, n must come back no sooner than w itself is wrapped round (uCamMod).
+vec2 astray(vec2 w,vec4 n,float much){return w+(n.xy-.5)*much;}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float hash11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float under(vec3 p){vec3 q=p-uMan.xyz;return 1.-uMan.w*.62*exp(-dot(q.xz,q.xz)*6.5)*(1.-smoothstep(.15,1.1,abs(q.y)));}
@@ -55,6 +58,10 @@ float casc(sampler2DShadow t,mat4 m,vec3 p,out float edge){
 // How far from a face a shadow is looked for, so that the face does not shade itself in stripes: the coarser the map (a telephone's are, and
 // quality.js makes them coarser still) and the flatter the light falls on the face, the farther.
 float offFace(sampler2DShadow t,float R,float graze){return 3.4*R/float(textureSize(t,0).x)*graze;}
+#ifdef PLAIN
+// for a machine that finds the rest too long (surely.js)
+float builtShadow(vec3 p,vec3 n){float e;return casc(tS1,uSM[1],p+n*(.3+.004*length(p))+uSO[1],e);}
+#else
 float builtShadow(vec3 p,vec3 n){
   float e0,e1,e2;float d=length(p),o=.04+.0012*d,k=dot(n,uLight);k=sqrt(max(0.,1.-k*k));
   float a=1.;
@@ -63,6 +70,7 @@ float builtShadow(vec3 p,vec3 n){
   if(e1>0.){float c=casc(tS2,uSM[2],p+n*max(6.,offFace(tS2,uSR.z,k))+uSO[2],e2);b=mix(b,c,e1);}
   return mix(a,b,e0);
 }
+#endif
 vec3 skyAt(vec3 d){
   vec2 s=normalize(uSun.xz+vec2(1e-5,0.));vec2 h=normalize(d.xz+vec2(1e-6,0.));
   float az=max(acos(clamp(dot(s,h),-1.,1.)),0.)/3.14159265,el=max(asin(clamp(d.y,0.,1.)),0.)/1.5707963;
@@ -174,6 +182,9 @@ vec3 film(vec3 c){
   return c+(hash12(gl_FragCoord.xy+fract(uTime)*61.)-.5)/200.;
 }
 `;
+// Where two pieces of a building share a plane, as a beam let into a wall does, the graphics card can't tell which is in front, and they flicker.
+// So each is drawn a hair nearer to the eye by its rank (0..1): some 3 mm at ten metres, never more than 15 cm. The same for a whole piece.
+export const RANK = `float d1=max(gl_Position.w,.1);gl_Position.z-=rank*min(1.2e-5,.066/(d1*d1))*d1;`;
 export const heat = `gl_Position.x+=gl_Position.w*uHeat*.0011*smoothstep(250.,1800.,-mv.z)*sin(gl_Position.y/gl_Position.w*260.+uTime*5.)*smoothstep(.12,.0,abs(gl_Position.y/gl_Position.w-uHorizon));`;
 
 export const sandV = /* glsl */ `
@@ -204,14 +215,13 @@ void main(){
   vec3 n=normalize(vec3(a.x,sqrt(max(.04,1.-a.x*a.x-a.y*a.y)),a.y));
   float rock=a.z,hue=a.w;
   vec2 w=uCamMod+rel;                       // steady to the ground, repeats every 512 m
-  vec4 n1=texture2D(tN,w/64.),n2=texture2D(tN,w/8.),n3=texture2D(tN,w/2.);
+  vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,astray(w/64.,n0,.3)),n2=texture2D(tN,astray(w/8.,n0,1.1)),n3=texture2D(tN,astray(w/2.,n1,1.1));
   // sand from pale cream through apricot to iron red, by region
   vec3 sand=mix(vec3(.565,.335,.170),vec3(.61,.41,.245),smoothstep(.45,.05,hue));
   sand=mix(sand,vec3(.52,.225,.10),smoothstep(.5,.95,hue));
   sand*=.90+.2*n1.x;
   float slip=smoothstep(.48,.60,length(a.xy)/max(n.y,.1));
-  vec4 n0=texture2D(tN,w/256.);
-  vec4 g0=texture(tM,vec3(w/2.,0.)),g3=texture(tM,vec3(w/4.,3.)),g4=texture(tM,vec3(w.yx/16.+.37,3.));
+  vec4 g0=texture(tM,vec3(astray(w/2.,n0,4.),0.)),g3=texture(tM,vec3(astray(w/4.,n0,2.),3.)),g4=texture(tM,vec3(astray(w.yx/16.+.37,n0,.5),3.));
   // hollows hold shade, crests catch light
   float lo=lodAt(rel),st0=.25*exp2(lo)*5.+.6;
   float dome=(clipTex(tA,rel+vec2(st0,0.)).x-clipTex(tA,rel-vec2(st0,0.)).x+clipTex(tA,rel+vec2(0.,st0)).y-clipTex(tA,rel-vec2(0.,st0)).y);
@@ -317,6 +327,7 @@ void main(){
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
   ${heat}
+  float rank=fract(aMat.z*7.31+aMat.x*.37);${RANK}
 }`;
 
 export const builtF = /* glsl */ `
@@ -354,7 +365,7 @@ void main(){
   gl_FragColor=vec4(film(air(vec3(.0004),vP*.6)),1.);return;}
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   vec2 uv=vF.xy;float fw=max(length(fwidth(uv)),1e-4);
-  vec4 n1=texture2D(tN,uv/31.+vM.z*7.),n2=texture2D(tN,uv/5.3+vM.z*3.),n3=texture2D(tN,uv/1.1);
+  vec4 n1=texture2D(tN,uv/31.+vM.z*7.),n2=texture2D(tN,astray(uv/5.3+vM.z*3.,n1,.35)),n3=texture2D(tN,astray(uv/1.1,n1,1.1));
   float stain=texture2D(tN,vec2((vL.x-vL.z)/19.,vL.y/130.)).x,layer=texture2D(tN,vec2(vL.y/23.+vM.z*.2,.13)).x;
   vec3 pale=mix(vec3(.47,.335,.215),vec3(.58,.44,.30),n1.x),dark=mix(vec3(.105,.098,.10),vec3(.17,.155,.15),n1.x),green=mix(vec3(.16,.33,.28),vec3(.30,.42,.33),n1.x);
   vec3 alb=id<.5?pale:id<1.5?dark:id<3.5?green:mix(vec3(.44,.29,.19),vec3(.56,.40,.27),n1.x)*(.65+.6*layer);

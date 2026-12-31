@@ -1,7 +1,8 @@
 // A street (rules.js) as it is written down in a save: the same, in a third of the room. Lists of like things are written as tables, with the names of
 // what is in each row only once, and of a day only what is still to come of it. What was kept before there was this comes back as it is.
 const LISTS = ['log', 'debts', 'orders'],
-  MAPS = ['people', 'houses'];
+  MAPS = ['people', 'houses'],
+  TOLD = ['events', 'knows', 'ties', 'things']; // of what goes on between them (stories.js)
 
 class Names {
   list = [];
@@ -26,6 +27,10 @@ const untable = ({ kinds, rows }) =>
 export function pack(s) {
   const o = { ...s, packed: 1 },
     does = new Names();
+  if (s.stories) {
+    o.stories = { ...s.stories };
+    for (const k of TOLD) o.stories[k] = table(s.stories[k]);
+  }
   for (const k of LISTS) o[k] = table(s[k]);
   for (const k of MAPS) o[k] = table(Object.values(s[k]));
   o.way = Object.entries(s.way).map(([id, l]) => {
@@ -41,6 +46,7 @@ export function unpack(o) {
   if (!o?.packed) return o;
   const { packed, does, ...s } = structuredClone(o);
   void packed;
+  if (s.stories) for (const k of TOLD) s.stories[k] = untable(s.stories[k]);
   for (const k of LISTS) s[k] = untable(s[k]);
   for (const k of MAPS) s[k] = Object.fromEntries(untable(s[k]).map(v => [v.id, v]));
   s.way = Object.fromEntries(

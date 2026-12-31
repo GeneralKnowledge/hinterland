@@ -107,7 +107,8 @@ test('whoever is on an errand is not seen at home as well', () => {
 });
 
 test('what is saved stays small enough for a browser', () => {
-  // One village may have had a more restless time than another: 600 to 820 kB after seven years, most of it who knows of what and what became of it.
+  // One village may have had a more restless time than another: 670 to 980 kB after seven years, most of it who knows of what and what became of it.
+  // A fifth of that is what goes on from their dealings (lives/more.js): 590 to 820 kB without. Small events that nothing names any more are let go of after a year (Book.letgo).
   const l = [1, 2, 3, 4].map(seed => {
     const g = game(seed);
     g.village.who();
@@ -115,7 +116,7 @@ test('what is saved stays small enough for a browser', () => {
     g.village.who();
     return g.village.save().length;
   });
-  assert.ok(l.reduce((a, n) => a + n, 0) / l.length < 740e3 && Math.max(...l) < 850e3, l.join());
+  assert.ok(l.reduce((a, n) => a + n, 0) / l.length < 840e3 && Math.max(...l) < 1050e3, l.join());
 });
 
 test('a blow and a death by the traveller are known to those they concern, and get about', () => {
@@ -523,4 +524,20 @@ test('on a feast day everybody has a seat of their own, and what is said about i
   assert.equal(g.feastday.abouts(f.who[0], 0.3), null);
   for (const p of f.who) said(p);
   for (const e of f.what.concat(f.e)) assert.ok(g.village.said.what(null, b.get(e)), b.get(e).kind);
+});
+test('who has ale, and who lives in which house, is the same whether anybody is near or not', () => {
+  const a = game(),
+    b = game(),
+    of = ({ village: { L, b } }) => [Object.values(L.at).flatMap(s => b.members(s) ?? []).filter(h => L.has(h, 'ale') > 0), L.rest.house, L.rest.dwelt]; // prettier-ignore
+  a.wake();
+  b.village.who();
+  let some = 0;
+  for (let i = 0; i < 24; i++) {
+    a.go(1);
+    b.day++;
+    b.village.who();
+    assert.deepEqual(of(a), of(b), `day ${i}`);
+    some += of(a)[0].length;
+  }
+  assert.ok(some > 4, `${some}`);
 });

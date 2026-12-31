@@ -1,5 +1,6 @@
 // Being somewhere else at once: put down on the ground, taken up into the air, asleep until morning, away for years.
 import { PACE } from 'base/gait.js';
+import { spare } from 'base/spare.js';
 import { sample, out, water, clock as dunes } from '../map.js';
 import { shares, ERG } from '../lands.js';
 import * as atlas from '../atlas.js';
@@ -102,7 +103,8 @@ export function going(g) {
   }
   const down = () => g.shell.blink(() => visit({ ...foothold(st.x, st.z), yaw: st.yaw, pitch: 0 })),
     up = () => g.shell.blink(() => soar(st.x, st.z, 260));
-  function settle(filled) {
+  // all: as in country.js, tend().
+  function settle(filled, all = true) {
     one.place(st, st.yaw);
     camera.snap();
     eye.x = st.x;
@@ -111,7 +113,7 @@ export function going(g) {
       g.wake(0, true);
       if (!filled) stage.settle(g.landT);
       dunes.T = stage.clip.lv[0].T;
-      g.tend(0, true);
+      g.tend(0, all);
       ways.update(0, true);
     }
     skies.jump();
@@ -121,7 +123,8 @@ export function going(g) {
   }
   // Going somewhere at once. p: { x, z, yaw, pitch }, and y where it is not the ground; drop: down onto whatever is under y; inside: the end of the valley's one room.
   // again: they have only just been put there; unseen: nobody looks yet, for they are put somewhere again at once.
-  function visit(p, { again = false, unseen = false } = {}) {
+  function visit(p, { again = false, unseen = false, all = true } = {}) {
+    spare.begin(); // nothing here waits for the next picture
     land();
     old.quit();
     vale.rooms.empty();
@@ -151,7 +154,7 @@ export function going(g) {
     one.yaw = st.yaw;
     prints.n = 0;
     g.snow.marks.clear();
-    arrive(again);
+    arrive(again, all);
     if (unseen) return;
     if (p.y === undefined) {
       // trees stand where they like: one step aside, if somebody has been put down inside one
@@ -186,7 +189,7 @@ export function going(g) {
       for (const e of walls(st.x, st.z, 3))
         st.y = Math.max(st.y, body.under(st.x, st.z, y, { h: () => -1e9 }, [e]));
     }
-    settle(true);
+    settle(true, all);
   }
   // From which side a spot can be seen best, `d` metres off, with the fewest trunks between.
   function sight(x, z, d) {

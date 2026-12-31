@@ -287,3 +287,22 @@ test('nobody stands in a wall beside the street, and stalls leave the doors free
       }
   }
 });
+test('what somebody leaves without an heir is sealed, then a relation has it or the ruler, and the shop opens again', () => {
+  const ends = new Set();
+  for (let seed = 1; seed < 9; seed++) {
+    let bank = 0;
+    const S = street(seed, { purse: { take: n => ((bank -= n), n), put: n => void (bank += n) } }),
+      all = () => sum(S.houses.map(h => h.coin)) + sum((S.s.sealed ?? []).map(q => q.coin)) + bank;
+    S.advance(60);
+    const h = S.houses.find(h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length),
+      i = h.home,
+      had = all();
+    for (const p of [...h.folk].sort((a, b) => S.age(S.s.people[a]) - S.age(S.s.people[b]))) S.dies(p);
+    assert.ok(Math.abs(all() - had) < 1e-6, 'no coin is made by dying');
+    assert.ok(S.sealed(i) && !S.empty().some(o => o.i === i));
+    S.advance(68);
+    assert.ok(!S.sealed(i) && S.houses.some(h => h.home === i));
+    ends.add(S.s.log.findLast(e => ['inherited', 'opened it again'].includes(e.kind) && e.place === i).kind);
+  }
+  assert.equal(ends.size, 2);
+});

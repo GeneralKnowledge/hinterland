@@ -129,6 +129,8 @@ export class Pictures {
     );
     for (const m of [this.bake, this.hang]) m.frustumCulled = false;
     this.flat = new THREE.Camera();
+    stage.soon?.(this.bake, { to: this.easel });
+    stage.soon?.(this.hang, { to: this.sheet });
     stage.before.push(() => this.#work());
   }
   // How tall a metre is on the screen at one metre's distance, for whoever wants to know if a picture will do.
@@ -146,7 +148,10 @@ export class Pictures {
     const key = `${table.id} ${clip} ${skirt} ${gear + wear} ${e}`;
     let b = this.blocks.get(key);
     if (!b) {
-      this.blocks.set(key, (b = { key, table, clip, skirt, gear, wear, e, seen: 0, many: 0, done: false, strips: null }));
+      this.blocks.set(
+        key,
+        (b = { key, table, clip, skirt, gear, wear, e, seen: 0, many: 0, done: false, strips: null }),
+      );
       this.wait.push(b);
     }
     if (b.seen !== this.frame) b.many = 0;

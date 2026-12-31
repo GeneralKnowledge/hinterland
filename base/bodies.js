@@ -7,6 +7,11 @@ import { homeV, homeF, bowedShade } from './glsl-folk.js';
 import { MENAGERIE } from './menagerie.js';
 import { skinning, bentShade, COUNT, AT } from './rig.js';
 import { Gait } from './fourlegs.js';
+import { handed } from './handed.js';
+import { spare } from './spare.js';
+import { stored, known } from './shapes.js';
+
+const NONE = new THREE.BufferGeometry();
 
 const SKINS = new WeakMap(); // each is made once, whoever draws it
 const DYE = 10,
@@ -2225,13 +2230,15 @@ export function bowed([front, back, mid], bow, y, z, into = new THREE.Matrix4())
 }
 const EULER = new THREE.Euler(),
   STRAIGHT = [0, 0, 0, 0];
-const FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
+const HALF = 18, // metres: from here on legs move for every second picture while the game is thrifty, as with people (crowd.js)
+  FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
   BALL = new THREE.Sphere();
 export class Bodies {
   constructor(stage, uniforms, coats, { many = 24, h }) {
     this.stage = stage;
     this.coats = coats;
     this.h = h; // how high the ground is
+    (stage.herds ??= []).push(this);
     this.at = { x: 0, y: 0, z: 0 };
     this.sets = {};
     this.plain = {};
@@ -2289,6 +2296,8 @@ export class Bodies {
     this.skin = stage.mat(homeV, homeF, { ...this.mat.uniforms, ...uni }, { defines });
     this.dark = stage.mat(bentShade, 'void main(){gl_FragColor=vec4(1.);}', uni, { side: THREE.DoubleSide, defines: { BONES: 1 } }); // prettier-ignore
     stage.shadeFor ??= () => {};
+    stage.soon?.(new THREE.Mesh(NONE, this.skin));
+    stage.soon?.(new THREE.Mesh(NONE, this.dark), { shade: true });
     for (const k in this.coats) {
       const forms = MENAGERIE[k];
       if (!forms) continue;
@@ -2301,7 +2310,9 @@ export class Bodies {
   #want(k, f, coarse) {
     const what = coarse ? 'far' : 'fine';
     if (f[what] || !this.stage.shade) return f[what]; // no light, no picture: only somebody who counts them
-    const made = SKINS.get(f.rig)?.[what];
+    let made = SKINS.get(f.rig)?.[what];
+    if (!made && !f.jobs?.[what] && (made = stored(f.rig, what)))
+      SKINS.set(f.rig, { ...SKINS.get(f.rig), [what]: made });
     if (made) return (f[what] = this.#skin(made, this.bent[k].n, coarse));
     const job = ((f.jobs ??= {})[what] ??= { k, f, what, coarse, work: skinning(f.rig, { coarse }) });
     if (this.drawn < 3)
@@ -2319,13 +2330,14 @@ export class Bodies {
   }
   #build() {
     let job = this.asked[0];
-    const end = performance.now() + (job ? 5 : 1.5);
+    const asked = !!job;
     this.asked.length = 0;
     // nothing is asked for: what may be, the plain ones first
-    if (!job && this.drawn > 200 && this.stage.shade)
+    if (!job && !known() && this.drawn > 200 && this.stage.shade)
       for (const coarse of [true, false])
         for (const k in this.bent) for (const f of this.bent[k].forms) if (!job && !f[coarse ? 'far' : 'fine'] && !SKINS.get(f.rig)?.[coarse ? 'far' : 'fine']) job = (f.jobs ??= {})[coarse ? 'far' : 'fine'] ??= { k, f, what: coarse ? 'far' : 'fine', coarse, work: skinning(f.rig, { coarse }) }; // prettier-ignore
-    if (job) while (performance.now() < end && !this.#step(job)); // prettier-ignore
+    // what somebody looks at comes first; the rest in the spare time of a frame
+    if (job) asked ? spare.takes(() => spare.work('shapes', 5, () => this.#step(job))) : this.stage.size.ms < 20 && spare.work('shapes ahead', 0.7, () => this.#step(job)); // prettier-ignore
   }
   #skin(g, n, coarse) {
     const put = (g, mat, into) => {
@@ -2360,7 +2372,10 @@ export class Bodies {
     S.used++;
     // whoever is made anew every time has a name, if it wants to be known again
     const known = this.poses.get(o) ?? (o.id !== undefined ? this.named.get(o.id) : undefined),
-      p = f.gait.pose(o, t, known);
+      { kept } = known ?? {}, // while the game is thrifty (spare.js) whoever is further off is moved for every second picture only
+      waits = spare.thrifty && d * zoom > HALF && kept && !kept.shown && kept.f === f && !o.fall && Math.hypot(o.x - kept.x, o.z - kept.z) < 0.6; // prettier-ignore
+    if (waits) kept.shown = true;
+    const p = waits ? known : f.gait.pose(o, t, known);
     if (p !== known && o.id !== undefined) {
       if (this.named.size > 500) this.named.delete(this.named.keys().next().value);
       this.named.set(o.id, p);
@@ -2380,7 +2395,27 @@ export class Bodies {
         if (down || (p.trod >> (4 + i)) & 1) hooves.step(x, y, z, { v: o.v ?? 0, yaw: o.yaw, tall: f.rig.H * (o.size ?? 1), down: !!down }); // prettier-ignore
       }
     this.rowOf.set(o, row);
-    f.gait.write(this.bones, row * COUNT * 8, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
+    const at = row * COUNT * 8,
+      { bones } = this;
+    if (waits) {
+      const { l, X, Y, Z } = kept,
+        x = X - this.at.x,
+        y = Y - this.at.y,
+        z = Z - this.at.z;
+      bones.set(l, at);
+      for (let i = at + 4; i < at + COUNT * 8; i += 8) {
+        bones[i] += x;
+        bones[i + 1] += y;
+        bones[i + 2] += z;
+      }
+    } else {
+      f.gait.write(bones, at, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
+      if (spare.thrifty && d * zoom > HALF) {
+        const k = (p.kept ??= { l: new Float32Array(COUNT * 8) });
+        k.l.set(bones.subarray(at, at + COUNT * 8));
+        Object.assign(k, { f, shown: false, x: o.x, z: o.z, X: this.at.x, Y: this.at.y, Z: this.at.z });
+      } else p.kept = null;
+    }
     const coat = [
       this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
       o.pied ?? 0,
@@ -2535,6 +2570,7 @@ export class Bodies {
   // bow, roll, paddle, splay: for a back that bends (bowed, above); pitch, nod: how the body and the head lie, when whoever moves it knows better;
   // wings: beat: where in the stroke, flap: how far they go, rise: how high they are held, fold 0..1: laid back along the body.
   draw(list) {
+    this.list = list;
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
       now = performance.now();
     at.x = Math.round(this.stage.eye.x);
@@ -2715,13 +2751,57 @@ export class Bodies {
         M.visible = M.count > 0;
         if (M.shade) [M.shade.visible, M.shade.count] = [M.visible, M.count];
         if (!M.visible) continue;
-        if (M.shade) M.geometry.attributes.aBow.needsUpdate = true;
-        M.instanceMatrix.needsUpdate = true;
-        M.geometry.attributes.aCoat.needsUpdate = true;
+        if (M.shade) handed(M.geometry.attributes.aBow, M.count);
+        handed(M.instanceMatrix, M.count);
+        handed(M.geometry.attributes.aCoat, M.count);
       }
     this.#show();
     if (list.length || this.drawn) this.drawn++;
     this.#build();
+  }
+  // One animal by itself for whoever makes a picture of it (studio.js), on level ground and in the light of a room: look(meshes) is called while nobody else of its kind
+  // is there, and then everybody is back. False while its skin is not made yet; ask again, it comes.
+  // step(i): 1/30 of a second goes by, before each of n times that it is moved.
+  sits(o, look, step = null, n = 2) {
+    const { stage, list = [], h } = this,
+      { frustum, ripples, hooves } = stage,
+      B = this.bent[o.kind],
+      f = B && (B.forms[o.head ?? 0] ?? B.forms[0]),
+      gait = f?.gait;
+    if (f && !f.fine && !this.#want(o.kind, f, false)) {
+      this.asked.push(((f.jobs ??= {}).fine ??= { k: o.kind, f, what: 'fine', coarse: false, work: skinning(f.rig, { coarse: false }) })); // prettier-ignore
+      this.#build();
+      if (!f.fine) return false;
+    }
+    this.lamplit ??= new Map();
+    const lit = m => {
+      let l = this.lamplit.get(m);
+      if (!l) this.lamplit.set(m, (l = stage.mat(m.vertexShader, m.fragmentShader, { ...m.uniforms, ...stage.deepU }, { side: THREE.DoubleSide, defines: { ...m.defines, DEEP: 1, WITHIN: 1 } }))); // prettier-ignore
+      return l;
+    };
+    const own = [];
+    try {
+      Object.assign(stage, { frustum: null, ripples: null, hooves: null });
+      this.h = () => o.y;
+      if (f) f.gait = new Gait(f.rig, this.h);
+      for (let i = 0; i < n; i++) {
+        step?.(i);
+        this.draw([o]);
+      }
+      const l = f ? [f.fine.mesh] : this.#meshes(o.kind).filter(M => M.visible);
+      for (const M of l) {
+        own.push([M, M.material]);
+        M.material = lit(M.material);
+      }
+      look(l);
+    } finally {
+      for (const [M, mat] of own) M.material = mat;
+      if (f) f.gait = gait;
+      this.h = h;
+      this.draw(list);
+      Object.assign(stage, { frustum, ripples, hooves });
+    }
+    return true;
   }
   #show() {
     for (const k in this.bent)
@@ -2730,7 +2810,8 @@ export class Bodies {
           if (!M) continue;
           M.mesh.visible = M.count > 0;
           M.q.instanceCount = M.count;
-          if (M.count) M.row.needsUpdate = M.coat.needsUpdate = true;
+          handed(M.row, M.count);
+          handed(M.coat, M.count);
         }
     if (this.rows) this.table.needsUpdate = true;
   }

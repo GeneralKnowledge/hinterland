@@ -91,7 +91,8 @@ export class Residents {
   }
   // at: { at(node) => the ids of the grown people there, or null if it knows nothing of the place; of(id) => { name, node, house, coin, bread, care?, post? } or
   //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); hurt(id, how much): somebody has wronged them;
-  //   tie(id, id): 0 to 1; own: true where the place has a life of its own, in which people hide things and steal by themselves }
+  //   tie(id, id): 0 to 1; kin(id) => the ids of their household; own: true where the place has a life of its own, in which people hide things and
+  //   steal by themselves }
   add(name, at) {
     this.from = [...this.from.filter(o => o.name !== name), { name, at }];
     this.known.clear();
@@ -159,6 +160,7 @@ export class Residents {
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
         if (mind !== undefined) trade.lives.becomes(mind, to);
+        if (age >= 14) trade.mail?.left(to, p.name, o.from);
         // they had a home there, however it ended
         if (age >= 10) trade.lives.happened({ who: [to], thing: 'home', did: 'left', loss: 0.3, place: trade.node[o.from]?.name, alone: +(o.folk.length === 1) }); // prettier-ignore
         return { ...p, born: Math.round(day - age * YEAR), mind: to };
@@ -189,6 +191,18 @@ export class Residents {
   }
   settles(p, mind) {
     this.trade.lives.becomes(p.mind, mind);
+    this.trade.mail?.settled(p.mind, mind);
+  }
+  // Their family, those who are alive, where the game that keeps them knows it (kin(id) => ids); else nobody.
+  kin(id) {
+    for (const { at } of this.from)
+      if (at.kin && at.of(id))
+        return at
+          .kin(id)
+          .filter(k => k !== id)
+          .map(k => this.person(k))
+          .filter(p => p && !p.gone);
+    return [];
   }
   // Does the place see to its own thieves?
   own(node) {

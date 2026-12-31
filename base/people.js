@@ -19,12 +19,17 @@ import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
 import { Pieces } from './pieces.js';
+import { Doorways } from './doorway.js';
+import { shares, round as ring, lane } from './together.js';
+import { Dealings } from './dealings.js';
+import { fidgets } from './fidgets.js';
 import { Gore } from './gore.js';
 import { Drops } from './drops.js';
 import { stuckIn } from './stuck.js';
 import { Errands } from './errands.js';
 import { sweep, aimed } from './solid.js';
 import { ways, placed, during, speed } from './swing.js';
+import { spare } from './spare.js';
 
 const SLOT = 0.03,
   KIND = { human: 0, machine: 2, old: 3 },
@@ -71,8 +76,12 @@ export const houseOf = (p, n) =>
   Math.max(1, n);
 
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
-  CLOSE = 60; // or through somebody else
+  CLOSE = 60, // or through somebody else
+  THINKS = 3, // while the game is thrifty all is thought through for one picture in so many (#haste)
+  APART = 60; // or whether anybody has moved in this very picture (#haste)
+let turns = 0;
 const LINTEL = 1.72; // how high the doors of a village are (door() in handmade.js)
+const ARMED = /sword|weapon|swing|slam|thrust|display|reload|spear/; // movements for which a weapon is in the hand
 export class People {
   // land: { up(x, z) what is underfoot there, posts: [{ world, road, at(i) }] where crossings are kept, clear(x, z) whether one can camp there }. day: seconds in one.
   constructor(stage, homes, land, { day = 1800, max = 72 } = {}) {
@@ -131,6 +140,12 @@ export class People {
     this.errands = new Errands(this);
     this.clock = 0;
   }
+  // The how many-th of how many they are of those who do the same work there. Settled for the day, so that nobody has to change places at work.
+  #part(p, h) {
+    const day = Math.floor(h.world?.day ?? 0);
+    if (h.parts?.day !== day) h.parts = { day, of: shares(h.world?.at?.(p.home) ?? []) };
+    return h.parts.of.get(p.id) ?? [(p.id * 0.618) % 1, 1];
+  }
   // A place to be, for someone doing something during one stretch of the day.
   // to: which house they have gone to see somebody at; side: of its door, -1 or 1. Comes back as
   // [x, z, whether it is work, what they look at, the corners on the way in, what those lead into, which work in the fields].
@@ -142,43 +157,45 @@ export class People {
     { to = 0, side = 0, round = null, at = null, look = null, way = null, within = null, wide = 2.6 } = {},
   ) {
     const r = i => hash(p.id, k, 880 + i),
-      a = r(1) * 6.283;
+      a = r(1) * 6.283,
+      // which part of the work is theirs: their own side of the store, their own lane in the field
+      [i, n] = this.#part(p, h),
+      by = turn =>
+        ring(i, n, { turn: hash(Math.round(h.x), Math.floor(h.world?.day ?? 0), 897) + turn, luck: r(1) });
     switch (doing) {
       case 'farmer': {
         if (!h.fields.length) return [h.store.x + 3, h.store.z, 1];
         const f = h.fields[p.id % h.fields.length],
           g = h.fields.filter(q => q.used),
-          q = g.length ? g[(p.id + (k >> 2)) % g.length] : f,
+          q = g.length ? g[(Math.floor(i) + (k >> 2)) % g.length] : f,
           job = task(h, q, h.world?.day ?? 0, r(4)),
           u = job ? job.u + (r(2) - 0.5) * (job.wide - 1.2) : (r(2) - 0.5) * 1.7 * q.w,
-          v = (r(3) - 0.5) * 1.7 * q.d;
+          v = lane(i, n, r(3)) * 0.85 * q.d,
+          [sa, ca] = by(0);
         if (!job)
-          return [
-            h.store.x + 3 * Math.sin(a),
-            h.store.z + 3 * Math.cos(a),
-            1,
-            [h.store.x, h.store.z],
-            null,
-            null,
-            'thresh',
-          ]; // nothing to do out there
+          return [h.store.x + 3 * sa, h.store.z + 3 * ca, 1, [h.store.x, h.store.z], null, null, 'thresh']; // nothing to do out there
         // what was cut goes to the store, every third time
         if (this.crowd.moves?.uses && (job.work === 'reap' || job.work === 'glean') && k % 3 === 2)
-          return [h.store.x + 3.2 * Math.sin(a), h.store.z + 3.2 * Math.cos(a), 1, [h.store.x, h.store.z], null, null, 'stack']; // prettier-ignore
+          return [h.store.x + 3.2 * sa, h.store.z + 3.2 * ca, 1, [h.store.x, h.store.z], null, null, 'stack']; // prettier-ignore
         return [q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c, 1, null, null, null, job.work];
       }
       case 'woodcutter': {
-        if (k % 3 === 0)
-          return [h.pile.x + 1.6, h.pile.z + (r(2) - 0.5) * 2, 1, [h.pile.x, h.pile.z], null, null, 'split'];
+        // not all of them at the pile at once, and there each at a side of it
+        const j = k + Math.floor(i),
+          [s, c] = by(0.3);
+        if (j % 3 === 0)
+          return [h.pile.x + 1.9 * s, h.pile.z + 1.9 * c, 1, [h.pile.x, h.pile.z], null, null, 'split'];
         const b =
             (h.side > 0 ? 0 : Math.PI) +
-            (hash(p.id, Math.floor(k / 3), 890) - 0.5) * 2.4 +
+            (hash(p.id, Math.floor(j / 3), 890) - 0.5) * 2.4 +
             (Math.PI / 2) * (p.id % 2 ? 1 : -1) * 0.8,
           q = 60 + 14 * r(3);
         return [Math.cos(b) * q, Math.sin(b) * q, 1];
       }
-      case 'digger':
-        return [h.dig.x + Math.cos(a) * 2.3, h.dig.z + Math.sin(a) * 2, 1];
+      case 'digger': {
+        const [s, c] = by(0);
+        return [h.dig.x + c * 2.3, h.dig.z + s * 2, 1];
+      }
       case 'gatherer': {
         const b = p.id * 1.3 + k * 0.35,
           q = 48 + 16 * r(2);
@@ -189,8 +206,10 @@ export class People {
         const b = p.id * 2.1 + k * 0.7;
         return [Math.cos(b) * 39, Math.sin(b) * 39, 0];
       }
-      case 'merchant':
-        return [h.store.x + Math.cos(a) * 3, h.store.z + Math.sin(a) * 3, 0];
+      case 'merchant': {
+        const [s, c] = by(0.5);
+        return [h.store.x + c * 3, h.store.z + s * 3, 0];
+      }
       case 'by the fire': {
         const b = ((p.id * 0.618) % 1) * 6.283;
         return [Math.cos(b) * 2.75, Math.sin(b) * 2.75, 0];
@@ -235,6 +254,23 @@ export class People {
       default:
         return [Math.cos(a) * 9, Math.sin(a) * 9, 0];
     }
+  }
+  // The door of a village's house nearest to a place (doorway.js).
+  #doorAt(x, z) {
+    let best = null,
+      far = 2;
+    for (const h of this.homes.list)
+      if (Math.hypot(h.x - x, h.z - z) < 70)
+        for (const [i, m] of (h.plots ?? []).entries()) {
+          if (i >= (h.drawn ?? 3)) break;
+          const at = Math.max(-0.5, Math.min(0.5, m.seed - 0.5)) * m.w * 0.35, // as house() in homes.js has it
+            [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)],
+            u = h.x + m.x + at * c - (s * m.d) / 2,
+            v = h.z + m.z - at * s - (c * m.d) / 2,
+            d = Math.hypot(u - x, v - z);
+          if (d < far) ((far = d), (best = { id: `${h.id}:${i}`, x: u, y: this.land.up(u - s * 0.5, v - c * 0.5), z: v, yaw: m.yaw, wide: 1, high: 1.8 })); // prettier-ignore
+        }
+    return best;
   }
   #inPlace(p, h, world, day) {
     const rite = world.rite?.(p, day);
@@ -481,15 +517,85 @@ export class People {
     )
       return f.fit;
     if (!f) {
-      if (this.fits.size > 3000) this.fits.clear();
+      if (this.fits.size > 12000) this.fits.clear();
       this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
     }
     const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
     Object.assign(f, { trade, rank, sort, mode: style?.mode, set: style?.set[p.id] });
     return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, ...f.more }).fit); // prettier-ignore
   }
+  // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
+  // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and
+  // all (#drawn). The time is made up for. '': all of it, as always where somebody fights, pulls a cart close by, or was drawn from somewhere else.
+  #haste(dt) {
+    const { eye } = this.stage,
+      e = (this.stood ??= { x: 1e9, z: 0, n: (turns = (turns + 1) % 6), dt: 0 }),
+      apart = (this.list?.[0]?.d ?? Infinity) > APART;
+    e.n++;
+    if (
+      !spare.thrifty ||
+      !(dt > 0) ||
+      !this.list ||
+      this.fray.size ||
+      Math.hypot(eye.x - e.x, eye.z - e.z) > 4 ||
+      e.dt + dt > (apart ? 0.12 : 0.075) ||
+      e.n % THINKS === 0 ||
+      (!apart && (this.onDrawn || this.shown || this.list.some(o => o.d < 20 && (o.rig || o.fray)))) // whoever has a last word on a pose has it in every picture
+    ) {
+      Object.assign(e, { x: eye.x, z: eye.z });
+      return '';
+    }
+    e.dt += dt;
+    return apart ? 'wait' : 'glide';
+  }
+  // In the picture for which it was all thought through they are drawn a third of the way from where they were, and in the next two, the gliding ones, further on, up
+  // to where they are now: nobody ever goes too far and has to come back.
+  #drawn(list, dt, since) {
+    const { crowd } = this,
+      { known } = crowd,
+      moved = [];
+    this.round = (this.round ?? 0) + 1;
+    for (const o of list) {
+      const k = o.d < 60 && known.get(o.id);
+      if (!k) continue;
+      const w = (k.was ??= [o.x, o.y, o.z, 0]),
+        { x, y, z } = o;
+      if (w[3] === this.round - 1 && Math.hypot(x - w[0], z - w[2]) < 7 * dt)
+        moved.push([o, w[0], w[1], w[2], x, y, z]);
+      w[0] = x;
+      w[1] = y;
+      w[2] = z;
+      w[3] = this.round;
+    }
+    this.moved = { l: moved, n: 0 };
+    this.#glide(list, since);
+  }
+  #glide(list, since) {
+    const { l, n } = this.moved ?? { l: [], n: THINKS },
+      a = Math.min(1, (n + 1) / THINKS);
+    if (this.moved) this.moved.n++;
+    if (a < 1)
+      for (const [o, x, y, z, X, Y, Z] of l) {
+        o.x = x + (X - x) * a;
+        o.y = y + (Y - y) * a;
+        o.z = z + (Z - z) * a;
+      }
+    this.crowd.show(list, since);
+    if (a < 1)
+      for (const m of l) {
+        m[0].x = m[4];
+        m[0].y = m[5];
+        m[0].z = m[6];
+      }
+  }
   // Everyone near enough to be seen, and the carts and fires of those on the road.
   update(dt, day, st, playing) {
+    const haste = this.#haste(dt),
+      apart = (this.list?.[0]?.d ?? Infinity) > APART,
+      since = dt; // since the last picture
+    if (haste) return haste === 'glide' ? this.#glide(this.list, dt) : undefined;
+    dt += this.stood.dt;
+    this.stood.dt = 0;
     const { eye } = this.stage,
       { up } = this.land,
       list = [],
@@ -590,6 +696,7 @@ export class People {
     for (const f of this.fray.values())
       if (f.dies) add(f.world, f.p, { x: f.x, z: f.z, yaw: f.yaw, armed: true, gear: GEAR.spear });
     this.#fight(list, dt, st, playing, night);
+    for (let i = list.length; i--;) if (list[i].unseen) list.splice(i, 1); // behind a door (refuge.js)
     for (const l of this.lying)
       if (l.ends) {
         const { x, z, done } = l.ends.update(dt);
@@ -623,7 +730,7 @@ export class People {
       if (w)
         ((o.frail = w.frail),
           (o.lost = w.lost.length ? w.lost : null),
-          o.d < 60 && this.gore.shows(o.p, w.list));
+          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -639,8 +746,30 @@ export class People {
     this.#bleed(dt, day, list);
     list.sort((a, b) => a.d - b.d);
     this.#meet(list, dt, st, playing);
-    this.crowd.show(list, dt);
+    if (this.crowd.held) {
+      this.doorways ??= new Doorways((x, z) => this.doorAt?.(x, z) ?? this.#doorAt(x, z));
+      this.doorways.update(list, dt, eye);
+      this.crowd.also = this.doorways.things;
+      if (this.crowd.moves?.uses) {
+        fidgets(list, this.clock, day - Math.floor(day), eye);
+        this.dealings ??= new Dealings(o => o.sells || o.doing === 'merchant');
+        this.dealings.update(list, dt, eye);
+      }
+    }
+    // whoever has nobody to fight wears what they fight with (sheathed.js)
+    for (const o of list)
+      if (!o.piece)
+        o.calm = (!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act)));
+    this.onPlaced?.(list, dt);
+    if (spare.thrifty && !apart && !this.onDrawn && !this.shown && !this.fray.size)
+      this.#drawn(list, dt, since);
+    else {
+      this.moved = null;
+      this.crowd.show(list, apart ? dt : since);
+    }
+    this.onDrawn?.();
     this.laid?.settle(dt);
+    this.shown?.(dt);
     this.list = list;
     this.carts = carts;
     this.camps = camps;
@@ -829,6 +958,7 @@ export class People {
       this.lying.at(-1).how.mixes = { ...mixes, asks: 0, moves: 0 };
     if (this.lying.length > 16 && !this.laid) this.lying.shift();
   }
+  // onPlaced(list, dt), onDrawn(): for a game that has the last word on where somebody is, and on their pose once it is worked out (hinterland/js/borne.js).
   // onRoused(o, f): somebody begins to fight or to run, o as in list and f their entry in fray.
   // Everyone near who is on the side of whoever was struck: some come at the one who did it, the others run.
   alarm(world, folk, x, z, r = 32, who = null) {
@@ -912,6 +1042,7 @@ export class People {
     }
     if (!who) return null;
     const hit = how && this.#strikes(who, st, yaw, best, how);
+    if (hit && (hit.part === 'shield' || hit.part === 'blade')) this.brawls?.seizes(who);
     if (hit)
       return this.landed(who, hit, hurt, {
         weight:
@@ -999,7 +1130,7 @@ export class People {
     if (who.man) {
       // one of many: battle.js knows what becomes of them
       const off = stopped || arrow ? null : severs(hit, weight, wear),
-        k = stopped || arrow || off || blunt ? 1 : this.brawls.deep(who, hit, weight, wear);
+        k = stopped || arrow || off ? 1 : this.brawls.deep(who, hit, weight, wear, blunt);
       hit.arrow = arrow;
       if (!stopped) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });
       if (this.fray.has(who.id)) this.brawls.feel(who, hit, { weight, n, arrow });
@@ -1020,7 +1151,7 @@ export class People {
       return { who, dead: false, led, part: hit.part, at: hit, stopped, rung: rings(hit.part, wear) };
     this.alarm(world, p.folk, who.x, who.z, 32, who);
     const off = !stopped && !arrow && this.brawls && severs(hit, weight, wear),
-      k = stopped || arrow || off || blunt || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear),
+      k = stopped || arrow || off || !this.brawls ? 1 : this.brawls.deep(who, hit, weight, wear, blunt),
       dead = !stopped && world.strike(p, off ? (off.what === 'head' ? 9 : Math.max(n, 0.35)) : n * k);
     hit.arrow = arrow;
     if (!stopped && this.brawls) this.brawls.marks(who, hit, { n, weight, blunt, by: null, off });

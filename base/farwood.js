@@ -3,6 +3,7 @@
 // of the same rule that plants the trees. How high the ground is there the graphics card looks up itself, so that they stand on the hills as they are drawn.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { hash } from './random.js';
+import { spare } from './spare.js';
 import { farWoodV, farTreeF, standV, standF } from './glsl-green.js';
 
 // how wide a stand is, and out to where stands of that width are used; the first begin where the trees end
@@ -49,7 +50,9 @@ export class FarWood {
     }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setIndex(I);
-    this.at = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 2), 2).setUsage(
+      THREE.DynamicDrawUsage,
+    );
     g.setAttribute('aTile', this.at);
     g.instanceCount = 0;
     this.g = g;
@@ -201,7 +204,10 @@ export class FarWood {
             const x = i * s - eye.x,
               z = j * s - eye.z,
               near = Math.hypot(Math.max(x, -x - s, 0), Math.max(z, -z - s, 0)),
-              far = Math.hypot(Math.max(Math.abs(x), Math.abs(x + s)), Math.max(Math.abs(z), Math.abs(z + s)));
+              far = Math.hypot(
+                Math.max(Math.abs(x), Math.abs(x + s)),
+                Math.max(Math.abs(z), Math.abs(z + s)),
+              );
             if (near > to + 60 || far < a) continue;
             const k = `${ring},${i},${j}`;
             keep.add(k);
@@ -215,14 +221,17 @@ export class FarWood {
         }
       this.queue.sort((p, q) => q[0] - p[0]);
     }
-    const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < (all ? 400 : 1)) {
+    const one = () => {
       const [, k, ...at] = this.queue.pop(),
         t = this.#tile(...at);
-      if (!t) break;
+      if (!t) return true;
       if (!t.n) this.free.push(t.row); // nothing grows there, which is worth remembering
       tiles.set(k, t);
-    }
+      return !this.queue.length;
+    };
+    if (this.queue.length)
+      if (all) spare.takes(() => spare.work('far woods', 400, one));
+      else spare.work('far woods', 1, one);
   }
   // first: how far off the trees end. From the air that is nearer on the ground, and from higher up there are only stands, then only the colour of the ground.
   update(first, all) {

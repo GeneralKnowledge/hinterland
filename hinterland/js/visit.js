@@ -144,7 +144,10 @@ export function stops(g) {
       [
         ['The lake, where the roads part', START],
         ['The lads, on the south shore', () => facing(87.8, 2347, 85, 2334, -0.02)],
-        ['Saltwick, on the quay', () => ({ x: HAVEN.quay.x + 5, z: HAVEN.quay.to - 6, yaw: 0.35, pitch: -0.06 })],
+        [
+          'Saltwick, on the quay',
+          () => ({ x: HAVEN.quay.x + 5, z: HAVEN.quay.to - 6, yaw: 0.35, pitch: -0.06 }),
+        ],
         ['Saltwick, from the end of the mole', () => facing(HAVEN.moles[0].way.at(-1)[0] + 0.5, HAVEN.moles[0].way.at(-1)[1] + 9, HAVEN.x, HAVEN.z, 0)], // prettier-ignore
         ['The beach, and the open sea', () => ({ x: -5010, z: 3120, yaw: 1.5, pitch: -0.05 })],
         ['The cliffs, over the sea', cliff],
@@ -264,7 +267,7 @@ export function stops(g) {
             [`${c.title}, inside the stable`, 'in stable'],
           ]
             .map(([n, k]) => [n, () => c.front(k)])
-            .concat(c.clubs.stops()),
+            .concat(c.clubs.stops(), c.pit.stops()),
         ),
         ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],
@@ -484,6 +487,17 @@ export function scenes({ st, body, skies, weather, visit, crowd, update, settle,
     scene('A dust storm', OLD, 'The blades', 0.3, { storm: 'wall', ahead: 90 }),
   ];
 }
+// A stop of the automatic test at any place at all, see base/asked.js.
+export const anywhere = (g, { x, z, yaw, pitch, T = 0.2, sky = 'fair' }) => ({
+  set() {
+    const { st, skies, visit } = g;
+    st.T = Math.floor(st.T) + T;
+    st.night = null;
+    skies.set(sky);
+    skies.jump();
+    visit({ x, z, yaw, pitch });
+  },
+});
 export function tour(g) {
   const { st, visit, skies, view, pass, crowd, fight, one, hands, woods, update, weather, old, places } = g,
     at = (T, sky = 'fair') => {
@@ -837,7 +851,7 @@ export function tour(g) {
       flash: true,
       seconds: 9,
     }),
-    go(WOOD, 'Deep', 0.8, { name: 'The flaming axe in the dark' }),
+    go(WOOD, 'Deep', 0.8, { name: 'The deep forest at night' }),
     go(WOOD, 'Deep', 0.8, {
       name: 'A thunderstorm in the forest at night',
       sky: 'storm',

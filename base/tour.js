@@ -1,8 +1,13 @@
 // The test that plays by itself: one button, and it goes to every place and effect a game lists, looks round, walks,
-// times every frame, says what was going on at each slow one, and looks for faults. Nobody has to hold the phone.
+// times every frame, says which part of the game or which thing was behind each slow one (probe.js), listens whether the sound holds (listen.js),
+// looks for faults, and says what to repair first (findings.js). Nobody has to hold the phone.
 // Unlike the speed test it runs the game exactly as it is played, with sharpness giving way when frames come late.
 import { summary } from './bench.js';
 import { Leaf } from './leaf.js';
+import { Probe } from './probe.js';
+import { Listen } from './listen.js';
+import { findings, said } from './findings.js';
+import { fetched, found, long } from './asked.js';
 const LOOK = 3,
   SIGHT = [24, 16],
   $ = id => document.getElementById(id),
@@ -19,6 +24,10 @@ const post = (doc, data) =>
       throw Error('no answer');
     }),
   ]);
+
+// The whole of a long test is too much for one document. What is read first goes there, and all of each row beside it, so many rows to a document.
+const slim = r => ({ ...r, rows: r.rows.map(q => ({ ...q, things: q.things?.slice(0, 3), parts: q.parts?.slice(0, 3), spikes: q.spikes?.slice(0, 2) })) }), // prettier-ignore
+  BUNCH = 40;
 
 // Page errors, wherever they come from, while it listens.
 class Ears {
@@ -58,7 +67,9 @@ export class Tour {
   //   flash: the light may jump there, cover: hide the picture from whoever is watching }]
   // keep() returns a function that puts the player back, which may take its time. wrong() says what is not right with where the player is, or nothing.
   // more() adds a game's own figures to each row. at() is where the player is, [x, z].
-  // main(stop, i): whether it belongs to the short test too; left out, every fifth does.
+  // main(stop, i): whether it is one of the main places, for tools/weigh.mjs; left out, every fifth is.
+  // asks: the places to go to if no others are asked for (asked.js). place({ x, z, yaw, pitch, T, sky }): a stop at any place at all.
+  // parts(): the object everything in the game hangs on, from which things and parts get their names. sound(): its Sound.
   // Whatever isn't given is taken from the speed test, so a new game has this test from its first day.
   constructor({
     game,
@@ -77,6 +88,10 @@ export class Tour {
     at = () => [0, 0],
     more = () => ({}),
     main = (s, i) => i % 5 === 0,
+    asks = null,
+    place = null,
+    parts = () => window.game,
+    sound = () => parts()?.sound,
   }) {
     Object.assign(this, {
       game,
@@ -87,10 +102,14 @@ export class Tour {
       draw,
       stops,
       main,
+      asks,
+      place,
       keep,
       wrong,
       at,
       more,
+      parts,
+      sound,
       key: `tour-${game}`,
     });
     this.eyes = Object.assign(document.createElement('canvas'), {
@@ -115,12 +134,11 @@ export class Tour {
     }
   }
 
-  // What the button opens: the whole of it, the main places, or on from where the page went away.
+  // What the button opens: the places that are asked for just now, here, all of them, or on from where the page went away.
   choose() {
     const all = this.stops(),
-      few = all.filter(this.main),
       cut = this.unfinished(),
-      long = n => ((n = Math.max(1, Math.round((n * 7.2) / 60))), `about ${n} minute${n > 1 ? 's' : ''}`),
+      last = s => ((s = Math.max(1, Math.round(s / 60))), `about ${s} minute${s > 1 ? 's' : ''}`),
       go = o => () => this.run(o);
     this.home = !document.getElementById('title').hidden;
     this.leaf ??= new Leaf({
@@ -128,23 +146,45 @@ export class Tour {
       lines: () => this.lines,
       onShut: () => (this.home ? this.shell.title() : this.shell.menu()),
     });
+    const ask = { text: 'Looking up which places are wanted just now' };
     this.lines = [
       { text: 'It goes from place to place by itself, times every picture and looks for faults. Nobody has to hold the phone.' }, // prettier-ignore
-      ...(cut?.result
+      ...(cut?.result && !cut.result.here
         ? [
             { act: [`Go on from ${cut.n + 1} of ${cut.of}`, go({ from: cut })] },
-            { text: '', small: `The page closed during the last test. It takes ${long(Math.max(0, cut.of - cut.n))}, and the results go with the first ones.` }, // prettier-ignore
+            { text: '', small: `The page closed during the last test. It takes ${last(8.5 * Math.max(0, cut.of - cut.n))}, and the results go with the first ones.` }, // prettier-ignore
           ]
         : []),
-      { act: ['The main places', go({ few: true })] },
-      { text: '', small: `${few.length} of them, ${long(few.length + 1)}.` },
+      ask,
+      { act: ['Just here', go({ here: true })] },
+      { text: '', small: 'Where you stand now, looked at more closely. For a place where it stutters or the sound breaks off. Under a minute.' }, // prettier-ignore
       { act: ['Every place', go({})] },
-      { text: '', small: `${all.length} of them, ${long(all.length + 1)}.` },
+      { text: '', small: `${all.length} of them, ${last(long(all))}.` },
       {
         text: 'Stay in this app while it runs. On a cool phone with little else open the figures mean the most.',
       },
     ];
     this.shell.aside(this.leaf);
+    this.#wanted().then(q => {
+      const [l] = q ? found(q, all, this.place) : [[]],
+        n = this.lines.indexOf(ask);
+      if (n < 0) return;
+      this.lines.splice(n, 1, ...(l.length ? [{ act: ['Start the test', go({ asked: q })] }, { text: '', small: `${q.say ? `${q.say} ` : ''}${l.length} place${l.length > 1 ? 's' : ''}, ${last(long([...l, {}]))}.` }] : [{ text: 'No places are asked for just now.' }])); // prettier-ignore
+      if (!this.leaf.el.hidden) this.leaf.start(true);
+    });
+  }
+  // What whoever reads the results wants to know just now: from the page's database, or else what this version was given (asks).
+  async #wanted() {
+    return (await fetched(this.#db())) ?? this.asks;
+  }
+  #db() {
+    return (this.db ??= (async () => {
+      try {
+        return (await Promise.race([window.claude?.use('db'), rest(60000)])) ?? null;
+      } catch {
+        return null;
+      }
+    })());
   }
 
   // ---------------------------------------------------------------- one frame, seen from outside
@@ -167,8 +207,9 @@ export class Tour {
     };
   }
   // a: how things were a few frames ago, for the graphics chip is late with what it was given. idle: how soon after the last frame the page answered again.
-  #why(a, b, raw, work, drew, idle) {
+  #why(a, b, raw, work, drew, idle, f) {
     const w = [];
+    if (f?.sent > 1) w.push(`${r1(f.sent)} MB given to the graphics chip`);
     if (b.programs > a.programs) w.push(`${b.programs - a.programs} drawing program(s) made`);
     if (b.sharp !== a.sharp) w.push('sharpness changed');
     if (b.things > a.things || b.shapes > a.shapes)
@@ -241,6 +282,9 @@ export class Tour {
     }
     row.arrive = Math.round(performance.now() - t0);
     let turned = 0;
+    this.probe?.begin();
+    this.probe?.take();
+    this.listen.take();
     const seconds = s.seconds ?? 6.5,
       times = [],
       work = [],
@@ -257,6 +301,8 @@ export class Tour {
       far = 0;
     const go = s.go ?? 'walk';
     await this.#frames((raw, w, d) => {
+      const f = this.probe?.frame();
+      this.listen.frame(this.away || skip > 0);
       if (this.away) {
         this.away = false;
         skip = 3;
@@ -265,6 +311,7 @@ export class Tour {
       if (skip-- > 0) {
         past.length = 0;
         past.push(now);
+        this.probe?.take();
         return false;
       }
       t += raw / 1000;
@@ -277,7 +324,9 @@ export class Tour {
           at: r1(t),
           ms: Math.round(raw),
           work: Math.round(w),
-          why: this.#why(past[0], now, raw, w, d, this.idle),
+          why: this.#why(past[0], now, raw, w, d, this.idle, f),
+          ...(f?.parts.length && { parts: f.parts }),
+          ...(f?.sent > 0.1 && { sent: r1(f.sent) }),
         });
       past.push(now);
       if (past.length > 4) past.shift();
@@ -314,6 +363,10 @@ export class Tour {
     });
     Object.assign(hands.stick, { x: 0, y: 0 });
     hands.pushed = 0;
+    if (this.probe) Object.assign(row, this.probe.take());
+    this.probe?.end();
+    const heard = this.listen.take();
+    if (heard) row.sound = heard;
     if (this.stopped) {
       s.end?.();
       return row;
@@ -331,6 +384,7 @@ export class Tour {
       ...this.#weight(),
       ...this.more(),
     });
+    if (this.probe) this.#weigh(row, s.closely);
     // Every frame looked at for a second: a picture that goes black, or jumps and jumps back.
     const seen = [],
       { scale, ms } = stage.size;
@@ -389,6 +443,29 @@ export class Tour {
     }
     return row;
   }
+  // What is on the picture and what it costs. A thing that takes much is also left out once, to see how much of the picture is its doing: dear, so only
+  // once for each thing, or wherever it is asked for (closely).
+  #weigh(row, closely) {
+    const { probe, stage } = this,
+      draw = () => this.draw(false),
+      { scale, ms } = stage.size;
+    try {
+      const w = probe.weigh(draw);
+      row.tri = Math.round(w.triangles / 1000);
+      row.things = probe.brief(w);
+      const heavy = row.things
+        .filter(t => t[1] > (closely ? 5 : 40) && (closely || !this.tried.has(t[0])))
+        .slice(0, closely ? 6 : 1);
+      row.waste = heavy.map(([i, k]) => {
+        this.tried.add(i);
+        const { dots, of } = probe.unseen(draw, probe.names[i]);
+        return [i, k, dots, of];
+      });
+    } catch (e) {
+      row.faults.push(`it could not be weighed: ${e.message}`);
+    }
+    Object.assign(stage.size, { scale, ms });
+  }
   // How much is kept for drawing, in MB: the shapes the page holds, which the graphics chip holds once more, and how many there are.
   #weight() {
     const seen = new Set();
@@ -422,11 +499,14 @@ export class Tour {
   }
 
   // ---------------------------------------------------------------- the whole of it
-  // few: only the main places. from: what unfinished() gave, to go on with it after the place where the page went away.
-  async run({ few = false, from = null } = {}) {
+  // asked: only these, see asked.js. from: what unfinished() gave, to go on with it after the place where the page went away.
+  async run({ asked = null, from = null, here = false } = {}) {
     if (this.on) return;
     this.on = true;
     this.stopped = this.away = false;
+    this.tried = new Set();
+    this.probe = this.stage.renderer ? new Probe({ game: this.parts() ?? {}, stage: this.stage }) : null;
+    this.listen = new Listen(this.sound());
     const { shell, stage } = this,
       { hands } = shell,
       d = document.createElement('section'),
@@ -485,10 +565,23 @@ export class Tour {
     const store = this.#store(),
       id = from?.id ?? `${new Date().toISOString().replace(/[:.]/g, '-')}`,
       started = (this.began = performance.now());
-    if (from) few = !!from.result.few;
-    const list = this.stops().filter((s, i) => !few || this.main(s, i));
+    if (from) asked = from.result.asked ?? null;
+    const [x, z] = this.at(),
+      spot = {
+        name: `Just here, at ${Math.round(x)}, ${Math.round(z)}`,
+        seconds: 14,
+        closely: true,
+        set() {},
+      },
+      [list, unknown] = here
+        ? [[spot], []]
+        : asked
+          ? found(asked, this.stops(), this.place)
+          : [this.stops(), []];
     const first = from ? from.n : 0,
       was = from?.result;
+    if (this.probe && was?.names) for (const n of was.names) this.probe.number(n);
+    this.listen.begin();
     const result = (this.last = {
       game: this.game,
       base: document.querySelector('meta[name=base]')?.content ?? '',
@@ -505,7 +598,9 @@ export class Tour {
       of: list.length,
       doing: '',
       done: false,
-      few,
+      ...(asked && { asked, lost: unknown }), // lost: places nobody here knows
+      ...(here && { here }),
+      names: this.probe?.names ?? [], // of things and parts: everywhere else only their numbers
       rows: was?.rows ?? [],
       faults: was?.faults ?? [],
       hidden: was?.hidden ?? [], // when the page was not in front, in seconds
@@ -525,7 +620,8 @@ export class Tour {
       width: cw * this.across,
       height: ch * Math.ceil((list.length + 1) / this.across),
     }).getContext('2d');
-    if (list.length) list.push({ ...list[0], name: `${list[0].name}, again at the end`, again: true });
+    if (list.length && !here)
+      list.push({ ...list[0], name: `${list[0].name}, again at the end`, again: true });
     try {
       for (const [n, s] of list.entries()) {
         if (this.stopped) break;
@@ -561,6 +657,8 @@ export class Tour {
       if (!this.stopped) this.#compare(result);
     } finally {
       stage.watch = stage.hold = null;
+      this.probe?.end();
+      this.listen.end();
       delete stage.draw;
       document.removeEventListener('visibilitychange', hide);
       removeEventListener('pagehide', gone);
@@ -589,6 +687,7 @@ export class Tour {
       this.kept = null;
       this.#note(null);
     }
+    result.first = findings(result).slice(0, 40);
     shell.pause();
     line.textContent = 'Sending the results';
     stop.hidden = true;
@@ -641,13 +740,7 @@ export class Tour {
   } // not every phone or app allows it
   // Where a published game can keep its results, so that Claude can read them. Elsewhere they are only shown.
   #store() {
-    const db = (async () => {
-      try {
-        return (await Promise.race([window.claude?.use('db'), rest(60000)])) ?? null;
-      } catch {
-        return null;
-      }
-    })();
+    const db = this.#db();
     let line = Promise.resolve(),
       busy = 0,
       good = false;
@@ -655,7 +748,7 @@ export class Tour {
       const D = await db;
       if (!D) return false;
       try {
-        await post(D.doc(`runs/${id}`), JSON.parse(JSON.stringify(r)));
+        await post(D.doc(`runs/${id}`), JSON.parse(JSON.stringify(slim(r))));
         return (good = true);
       } catch (e) {
         this.trouble = e.message ?? e.code;
@@ -680,6 +773,14 @@ export class Tour {
         } catch (e) {
           r.sheet = '';
           r.sheetTrouble = String(e.message ?? e.code);
+        }
+        try {
+          const D = await db;
+          r.more = Math.ceil(r.rows.length / BUNCH);
+          for (let k = 0; k < r.more; k++) await post(D.doc(`runs/${id}/rows/${k}`), JSON.parse(JSON.stringify({ rows: r.rows.slice(k * BUNCH, (k + 1) * BUNCH) }))); // prettier-ignore
+        } catch (e) {
+          r.more = 0;
+          this.trouble = e.message ?? e.code;
         }
         return (await send(id, r)) || (await rest(1500), await send(id, r)) || (good && 'part');
       },
@@ -725,6 +826,11 @@ export class Tour {
     if (faults.length) {
       const u = el('ul', '');
       for (const f of faults.slice(0, 20)) el('li', f, u);
+    }
+    if (r.first?.length) {
+      el('h2', 'What to repair first');
+      const u = el('ol', '');
+      for (const f of r.first.slice(0, 12)) if (!f.places.some(p => hidden.has(p))) el('li', said(f), u);
     }
     const wrap = el('div', ''),
       tab = el('table', '', wrap);

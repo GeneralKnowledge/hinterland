@@ -4,12 +4,14 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
 import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
+import { carrying } from 'base/trades.js';
 import { beside } from 'base/townplan.js';
 import { halfOf } from 'base/townfill.js';
+import { spare } from 'base/spare.js';
 import { within } from '../cities.js';
 import { road } from '../residents.js';
-import { ofStreet } from '../wordof.js';
-import { Street, BEGIN, DAWN, SHUT, PENCE, VERSION } from './rules.js';
+import { ofStories, ofStreet } from '../wordof.js';
+import { Street, BEGIN, RECKON, DAWN, SHUT, PENCE, VERSION } from './rules.js';
 import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
 import { Look } from './look.js';
@@ -46,6 +48,11 @@ export class StreetLife {
     // guards and rulers live where they like, and some work in the city's taverns and smithies
     return this.at.has(m.home.i) && m.job !== 'guard' && !m.role && !(m.i >= 700 && m.i < 729);
   }
+  // Is that one of its doors?
+  has(i) {
+    this.homes();
+    return this.at.has(i);
+  }
   // The doors are there: the street can begin. day: the day of the whole world.
   begin(day) {
     const { city } = this,
@@ -65,7 +72,7 @@ export class StreetLife {
         const { x, z } = city.crowd(k => hash(Math.floor(n * 1e4), k, 963));
         return [x, z];
       },
-      far: (id, [, , x, z], [u, v]) => city.path(this.#at(x, z), this.#at(u, v), this.side(id)).long,
+      far: (id, [, , x, z], [u, v]) => this.#far(id, x, z, u, v),
       stands: city.site.fill.gaps.map(g => [g.x, g.z, Math.max(g.wide, g.deep) / 2]),
       from: T ? T.set.nodes.filter(n => n.kind !== 'city').slice(0, 14).map(n => n.name) : ['the hills'], // prettier-ignore
       // The purse of the city; the years before the game are not its business.
@@ -79,9 +86,12 @@ export class StreetLife {
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
+      // the court, the hall and the papers of the city (../offices.js); the years before the game are not their business
+      offices: () => (city.trade && !this.before() ? city.offices.gives() : null),
       you: () => !!this.you?.(),
       // the days before the game are not news any more
       news: (e, name) => city.trade && !this.before() && ofStreet(city.trade, city.name, e, name, id => `${city.name}:${FIRST + id}`), // prettier-ignore
+      stories: () => (city.trade && !this.before() ? (e, name, id) => ofStories(city.trade, city.name, e, name, id) : null), // prettier-ignore
       date: now => now - 1 + BEGIN,
       name: city.name,
       road: road(() => city.trade, city.name), // where those go who leave, and come from who arrive
@@ -110,7 +120,7 @@ export class StreetLife {
           : !R || (t.day - R.since < 1.5 && R.since > 1)
             ? 'mourning'
             : t?.quiet(city.name) >= 0.6
-              ? { illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null
+              ? ({ illness: 'sickness', mourning: 'graves' }[t.s.nodes[city.name].hush.why] ?? null)
               : null;
       },
     };
@@ -202,6 +212,18 @@ export class StreetLife {
     });
     this.day = null;
   }
+  // How long the way is from one spot to another. Everybody goes to the same few places day after day, so that is kept for as long as the ways are the same.
+  #far(id, x, z, u, v) {
+    const { net } = this.city.site;
+    if (this.ways?.net !== net || this.ways.size !== this.spot.size || this.ways.long.size > 30000)
+      this.ways = { net, size: this.spot.size, long: new Map() };
+    const { long } = this.ways,
+      side = this.side(id),
+      k = `${side},${x},${z},${u},${v}`;
+    let l = long.get(k);
+    if (l === undefined) long.set(k, (l = this.city.path(this.#at(x, z), this.#at(u, v), side).long));
+    return l;
+  }
   // Beside the gutter, not in it: which side of the street somebody keeps to, -1 to 1. The same for a life long.
   side(id) {
     return (hash(id, 20, 962) < 0.5 ? -1 : 1) * (0.4 + 0.4 * hash(id, 21, 962));
@@ -242,11 +264,18 @@ export class StreetLife {
     if (!this.city.doors) return false;
     const { g } = this.city;
     if (!this.street) this.begin(g.date());
-    // no further than the rest of the world, but for the hour that is going by
-    const t = this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
-      end = performance.now() + (all ? 1e9 : ms);
+    // No further than the rest of the world, but for the hour that is going by. What the rest of the world hears of, the reckoning in the evening and the new
+    // day, waits for the clock: otherwise the city somebody stands in would have it before the other, and things would come in another order.
+    const now = this.clock(g.living.day),
+      d = Math.floor(now),
+      t = Math.min(
+        this.clock(Math.min(g.date(), g.living.day + 1 / 24)),
+        d + (now < d + RECKON ? RECKON : 1) - 1e-6,
+      ),
+      day = () => this.street.advance(t, 1);
     let done = false;
-    while (!(done = this.street.advance(t, 4)) && performance.now() < end);
+    if (all) while (!(done = day()));
+    else done = spare.work('street', ms, day);
     this.today = done;
     if (done && this.day !== this.street.s.d + ':' + Object.keys(this.street.s.people).length) this.#bodies();
     return done;
@@ -336,7 +365,7 @@ export class StreetLife {
       u = street.s.u,
       way = street.s.way[m.id],
       p = street.s.people[m.id];
-    if (!way || !p || city.g.errands?.kinds?.needs?.stands(`${city.name}:${FIRST + m.id}`)) {
+    if (!way?.length || !p || city.g.errands?.kinds?.needs?.stands(`${city.name}:${FIRST + m.id}`)) {
       o.hid = true;
       o.go = 0;
       o.x = C.x;
@@ -344,7 +373,7 @@ export class StreetLife {
       o.y = C.y;
       return o;
     }
-    let i = Math.max(0, m.leg);
+    let i = Math.max(0, Math.min(m.leg, way.length - 1)); // a new day may have fewer
     if (m.leg < 0 || !(way[i][0] <= u)) i = 0;
     while (i < way.length - 1 && way[i + 1][0] <= u) i++;
     const [t0, t1, X, Z, act, more] = way[i];
@@ -400,8 +429,8 @@ export class StreetLife {
     o.load = id ? street.s.orders.find(o => o.id === id)?.what : led ? null : haul?.what;
     m.p.kit = more?.light ? BARE : undefined;
     if (o.load === 'wood') o.act = 'armful';
-    else if (['casks', 'iron', 'hay'].includes(o.load)) o.gear = GEAR.pack;
-    else if (o.load) o.act = 'sack';
+    else if (o.load)
+      o.act = go || carrying(o.load) !== 'rolls' ? carrying(o.load) : 'interact'; // what they roll stands beside them
     else if (street.s.trays[m.id]) o.act = 'tray';
     else if (more?.light) o.act = 'lantern';
     else if (go && (more?.barrow || more?.night)) o.act = 'barrow';

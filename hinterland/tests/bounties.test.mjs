@@ -62,3 +62,33 @@ test('a gang without its boss finds another, or is none', () => {
   assert.equal(gone.by, 'you');
   assert.ok(gone.paid.length);
 });
+const { Bounties } = await import('hinterland/js/bounties.js');
+test('an empty purse pays late, and forgets nothing', () => {
+  const t = new Trade(SET, new Ledger(), 3);
+  t.advance(1);
+  const side = t.sides[0],
+    at = t.node[t.set.sides[side].seat],
+    st = { x: at.x, z: at.z, bag: { coin: 0, food: 0 }, book: {} };
+  let said;
+  const B = new Bounties({
+      st,
+      date: () => t.day,
+      ledger: t.ledger,
+      roads: { trade: t, world: { wrong() {} } },
+      errands: { talk: f => (said = f()) },
+    }),
+    ask = purse => {
+      t.s.nodes[at.id].coin = purse;
+      B.board({ side, at }, '');
+      said.replies.find(([line]) => /owe you/.test(line))?.[1]();
+    };
+  B.s.due[side] = 60;
+  ask(20);
+  const first = st.bag.coin;
+  assert.ok(first > 0 && first < 60, `${first}`);
+  assert.equal(B.s.due[side], 60 - first);
+  ask(5000);
+  assert.equal(st.bag.coin, 60);
+  ask(5000);
+  assert.equal(st.bag.coin, 60, 'and not twice');
+});

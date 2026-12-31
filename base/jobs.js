@@ -7,6 +7,8 @@
 //   list    { id, kind: 'fetch'|'bread'|'plea'|'cure'|'proof', node: whose trouble it is, who: a person's id, party, day, stage, ... }. stage:
 //           'out' on the way there, 'back' on the way home, 'hurt' sitting by the road, 'yours' the player has taken it over, 'over' with `how`
 //   people  { id: { id, name, node, is, of, bold, honest, went, did, last } } who has ever gone for a town and lived. The same ones go again.
+//   A job keeps out: the id of its 'set out', and every later deed of it names that (why), so that what came of it can be followed back.
+import { because, whys } from './ledger.js';
 const MOST = 6, // out at once on the whole map
   CARRY = 18, // what one person gets home with
   TALK = 14, // days a finished one is still talked about
@@ -55,6 +57,13 @@ export class Jobs {
     return this.for(node) ? null : this.#start(kind, this.trade.node[node], { goal: [at.x, at.z] }, { x: at.x, z: at.z, ...o }); // prettier-ignore
   }
 
+  // A place remembers that somebody from `from` stole its bread (e, the deed), and sends the next one from there away (bread). Kept on the place as
+  // spurned: { from: { e, day } } until then, or for a year.
+  spurns(node, from, e) {
+    const N = this.trade.s.nodes[node];
+    if (N && from !== node) (N.spurned ??= {})[from] = { e: e.id, day: Math.floor(this.day) };
+  }
+
   // Which of the people a game knows (ask) are on the road now, and so not at home.
   afoot() {
     return this.s.list
@@ -98,7 +107,8 @@ export class Jobs {
     this.s.people[p.id] = p;
     return p;
   }
-  #start(kind, n, goal, o = {}) {
+  // why: the deed it comes of, where that is not o.event
+  #start(kind, n, goal, o = {}, why) {
     const { trade } = this,
       N = trade.s.nodes[n.id],
       p = this.who(n.id, kind);
@@ -132,7 +142,7 @@ export class Jobs {
     p.went++;
     p.last = this.day;
     this.s.list.push(j);
-    trade.note('set out', n, { by: n.id, name: p.name, what: kind, to: j.to, why: j.event, w: 0 });
+    j.out = trade.note('set out', n, { by: n.id, name: p.name, what: kind, to: j.to, why: because(j.event, why), w: 0 })?.id; // prettier-ignore
     return j;
   }
 
@@ -162,7 +172,7 @@ export class Jobs {
       N = s.nodes[n.id];
     if (N.hunger > 0.3 && N.stock.food < 6 && this.r() < 0.2 + 0.5 * N.hunger) {
       const from = this.larder(n);
-      if (from) return this.#start('bread', n, { to: from.id }, { to: from.id });
+      if (from) return this.#start('bread', n, { to: from.id }, { to: from.id }, N.hungry);
     }
     const M = this.stolen(n);
     if (M && this.r() < 0.3 + 0.3 * N.hunger)
@@ -178,11 +188,13 @@ export class Jobs {
       N.asked2 = this.day;
       return this.#start('plea', n, { to: seat }, { to: seat, event: bad[0].id, n: bad.length });
     }
-    if (this.r() < 0.018) {
+    // somebody there lies ill, and it is one of theirs (sickness.js keeps the deed that said so)
+    const ill = trade.sickness.s[n.id]?.e;
+    if (ill && this.r() < 0.08) {
       const way = trade.route(n.id, seat),
         far = way?.reduce((v, l) => v + trade.ways[l[0]].long, 0);
       if (far)
-        return this.#start('cure', n, { to: seat }, { to: seat, ill: null, kin: KIN[Math.floor(this.r() * KIN.length)], until: this.day + 1 + ((2 * far) / 1900) * (0.75 + 0.7 * this.r()) }); // prettier-ignore
+        return this.#start('cure', n, { to: seat }, { to: seat, ill: null, kin: KIN[Math.floor(this.r() * KIN.length)], until: this.day + 1 + ((2 * far) / 1900) * (0.75 + 0.7 * this.r()) }, ill); // prettier-ignore
     }
     return null;
   }
@@ -270,7 +282,7 @@ export class Jobs {
       p.load[j.good] = n;
       j.got = n;
       if (with_) j.with = 'you';
-      trade.note('fetched', p, { by: j.node, name: j.name, from: G.id, what: j.good, n, why: j.event, w: 1 });
+      trade.note('fetched', p, { by: j.node, name: j.name, from: G.id, what: j.good, n, why: because(j.out), w: 1 }); // prettier-ignore
       this.onChange?.(j);
       if (W.honest < 0.12 && this.store(j).hunger < 0.4) {
         // it is a great deal, for one person, and nobody is looking
@@ -286,7 +298,7 @@ export class Jobs {
       G.men.push(trade.man(1, { n: j.name }));
       this.#gone(W);
       trade.drop(p);
-      trade.note('joined them', G, { by: j.node, to: G.id, name: j.name, why: j.event, w: 2 });
+      trade.note('joined them', G, { by: j.node, to: G.id, name: j.name, why: because(j.out), w: 2 });
       return this.#over(j, 'joined');
     }
     if (this.r() < 0.3 && !with_) {
@@ -306,15 +318,24 @@ export class Jobs {
       ours = p.side,
       war = trade.atWar(ours, N.side),
       kind = N.side === ours ? 0.9 : war ? 0.3 : 0.62 + 0.4 * (trade.s.sides[N.side].regard[ours] ?? 0),
-      n = Math.min(CARRY, Math.max(0, N.stock.food - 6));
+      n = Math.min(CARRY, Math.max(0, N.stock.food - 6)),
+      was = N.spurned?.[j.node];
     if (n < 4) return this.#turn(j, p, 'none');
+    // the last one from there went off with a sack of theirs: this one is shown the road, and with that it is even
+    if (was) {
+      delete N.spurned[j.node];
+      if (this.day - was.day < 96) {
+        trade.note('bread refused', trade.node[j.to], { by: j.to, to: j.node, name: j.name, why: because(was.e, j.out), w: 1 }); // prettier-ignore
+        return this.#turn(j, p, 'refused');
+      }
+    }
     if (this.r() < kind + (j.help ?? 0)) {
       N.stock.food -= n;
       p.load.food = j.got = n;
       if (N.side !== ours) {
         j.foe = N.side;
         trade.regard(ours, N.side, 0.05);
-        trade.note('bread given', trade.node[j.to], { by: j.to, to: j.node, name: j.name, n, war, w: war ? 2 : 1 }); // prettier-ignore
+        trade.note('bread given', trade.node[j.to], { by: j.to, to: j.node, name: j.name, n, war, why: because(j.out), w: war ? 2 : 1 }); // prettier-ignore
       }
       return this.#turn(j, p, 'got');
     }
@@ -322,7 +343,7 @@ export class Jobs {
       N.stock.food -= n / 2;
       p.load.food = j.got = n / 2;
       trade.regard(N.side, ours, -0.05);
-      trade.note('bread stolen', trade.node[j.to], { by: j.node, to: j.to, name: j.name, n: n / 2, w: 1 });
+      trade.note('bread stolen', trade.node[j.to], { by: j.node, to: j.to, name: j.name, n: n / 2, why: because(j.out), w: 1 }); // prettier-ignore
       return this.#turn(j, p, 'stole');
     }
     if (N.side !== ours) trade.regard(ours, N.side, -0.04);
@@ -338,14 +359,17 @@ export class Jobs {
       at = trade.node[j.to],
       heard =
         this.r() < 0.15 + 0.8 * (trade.courts[side].will('ear')?.just ?? 0) - 0.4 * S.uproar + (j.help ?? 0);
+    // what it was about: a robbery, or what came of one (a road nobody takes), or bread that was promised and never came
+    const e = trade.ledger.get(j.event),
+      bread = e?.kind === 'promised',
+      o = trade.note(heard ? 'heard' : 'not heard', at, { by: side, to: j.node, name: j.name, who: S.ruler?.name, ...(bread && { what: 'bread' }), why: because(j.out), w: 1 }); // prettier-ignore
     if (heard) {
-      S.fear = Math.min(1, S.fear + 0.3); // the more they worry, the more of them are out on the roads
       N.loyal = Math.min(1, N.loyal + 0.12);
-      const e = trade.ledger.deeds({ kind: 'robbed', since: this.day - 40 }, 60).find(e => e.id === j.event),
-        by = e && trade.gang(e.by);
-      if (by) trade.want(side, by.id, 1.5, by.x, by.z);
+      const by = [e, ...(e ? whys(e).map(id => trade.ledger.get(id)) : [])].map(d => d && trade.gang(d.by)).find(Boolean); // prettier-ignore
+      if (bread) return void (trade.relief(side, j.node, 12, 3, o?.id), this.#turn(j, p, 'heard'));
+      S.fear = Math.min(1, S.fear + 0.3); // the more they worry, the more of them are out on the roads
+      if (by) trade.want(side, by.id, 1.5, by.x, by.z, o?.id); // whoever is sent goes because they were heard
     } else N.loyal = Math.max(0, N.loyal - 0.12);
-    trade.note(heard ? 'heard' : 'not heard', at, { by: side, to: j.node, name: j.name, who: S.ruler?.name, why: j.event, w: 1 }); // prettier-ignore
     this.#turn(j, p, heard ? 'heard' : 'refused');
   }
 
@@ -397,7 +421,7 @@ export class Jobs {
     if (n >= 1) {
       if (j.kind === 'bread' || j.good === 'food') N.hunger = Math.max(0, N.hunger - 0.35);
       if (W) W.did++;
-      trade.note('came home', this.home(j), { by: j.node, name: j.name, what: j.good ?? 'food', n: Math.round(n), from: j.kind === 'bread' ? j.to : j.gang, why: j.event, w: 1 }); // prettier-ignore
+      trade.note('came home', this.home(j), { by: j.node, name: j.name, what: j.good ?? 'food', n: Math.round(n), from: j.kind === 'bread' ? j.to : j.gang, why: because(j.out), w: 1 }); // prettier-ignore
       if (j.with === 'you' || j.helped) this.onThanks?.(j);
       return this.#over(j, 'done');
     }
@@ -413,14 +437,14 @@ export class Jobs {
       by: j.node,
       name: j.name,
       what: j.kind,
-      why: j.event,
+      why: because(j.out),
       w: 0,
     });
     this.#over(j, 'empty');
   }
 
   saved(j, by) {
-    this.trade.note('got well', this.home(j), { by: by ?? j.node, to: j.node, name: j.name, who: j.ill, is: j.kin, w: 1 }); // prettier-ignore
+    this.trade.note('got well', this.home(j), { by: by ?? j.node, to: j.node, name: j.name, who: j.ill, is: j.kin, why: because(j.out), w: 1 }); // prettier-ignore
     if (j.helped) this.onThanks?.(j);
     this.#over(j, by ?? 'done');
   }
@@ -428,7 +452,7 @@ export class Jobs {
     const N = this.store(j);
     N.folk = Math.max(1, N.folk - 1);
     this.trade.s.dead++;
-    this.trade.note('died waiting', this.home(j), { by: j.how, to: j.node, name: j.ill, of: j.name, is: j.kin, got: !!j.got, w: 2 }); // prettier-ignore
+    this.trade.note('died waiting', this.home(j), { by: j.how, to: j.node, name: j.ill, of: j.name, is: j.kin, got: !!j.got, why: because(j.out), w: 2 }); // prettier-ignore
     if (j.sick) this.tell(j.sick, { dead: true, by: null });
     this.#over(j, 'late');
   }
@@ -446,7 +470,7 @@ export class Jobs {
     p.fight = null;
     p.men[0].hp = Math.max(0.12, p.men[0].hp);
     p.down = this.day + 1 + 0.8 * this.r();
-    this.trade.note('waylaid', p, { by, to: j.node, name: j.name, why: j.event, w: 1 });
+    this.trade.note('waylaid', p, { by, to: j.node, name: j.name, why: because(j.out), w: 1 });
     this.onChange?.(j);
   }
   // On their feet again, or not.
@@ -470,8 +494,8 @@ export class Jobs {
     N.folk = Math.max(1, N.folk - 1);
     j.by = by;
     const at = j.gang && by === j.gang ? (trade.gang(by) ?? this.home(j)) : this.home(j),
-      e = trade.note('never came back', at, { by, to: j.node, name: j.name, what: j.kind, why: j.event, slow, w: 2 }); // prettier-ignore
-    if (by && by !== 'you' && trade.gang(by)) trade.want(side, by, 0.5, at.x, at.z);
+      e = trade.note('never came back', at, { by, to: j.node, name: j.name, what: j.kind, why: because(j.out), slow, w: 2 }); // prettier-ignore
+    if (by && by !== 'you' && trade.gang(by)) trade.want(side, by, 0.5, at.x, at.z, e?.id);
     if (by && W && this.r() < 0.35)
       (trade.s.feuds ??= []).push({
         node: j.node,
@@ -543,14 +567,14 @@ export class Jobs {
       by: 'you',
       to: j.node,
       what: good,
-      why: j.event,
+      why: because(j.out),
       w: 2,
     });
     j.sent = n;
     this.#over(j, 'you');
   }
   #broken(j) {
-    this.trade.note('promise broken', this.home(j), { by: 'you', to: j.node, name: j.name, w: 1 });
+    this.trade.note('promise broken', this.home(j), { by: 'you', to: j.node, name: j.name, why: because(j.out), w: 1 }); // prettier-ignore
     if (j.kind === 'cure') this.late(j);
     this.#over(j, 'broken');
     this.onBroken?.(j);

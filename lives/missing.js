@@ -1,4 +1,4 @@
-// A trial, beside the game, that goes with dealings.js: somebody isn't where they should be. What has happened to them is one thing, what those at home think has
+// Goes with dealings.js, and lives in the game through more.js: somebody isn't where they should be. What has happened to them is one thing, what those at home think has
 // happened is another, and what is done about it follows from the second, by whoever has the power to. No case is written down anywhere: why they are gone, who
 // is suspected, whether houses are searched, who gets hurt and what is told afterwards each come from the people it happens to.
 // Everything is an event and somebody's belief about it (days.js), so grudges, gossip and justice go on from there by themselves.
@@ -16,14 +16,16 @@ Object.assign(DEEDS, {
   knewit: -0.25,
 });
 
+const WHERE = ['the woods', 'the lake', 'the old battlefield'];
 export class Missing {
   constructor(L, D = null) {
     this.L = L;
     this.b = L.b;
     this.D = D; // for being hurt for a while, if there is one
   }
-  begin({ often = 1 } = {}) {
-    this.L.rest.missing = { often, open: [] };
+  // where: the places one goes to without a word, if not those around a village
+  begin({ often = 1, where = null } = {}) {
+    this.L.rest.missing = { often, open: [], ...(where && { where }) };
   }
   get r() {
     return this.L.rest?.missing;
@@ -50,7 +52,15 @@ export class Missing {
     for (const p of L.people()) {
       const age = L.age(p),
         t = L.temper(p);
-      if (age < 8 || age > 21 || L.apart(p) || b.get(p).ill || this.r.open.some(x => x.p === p)) continue;
+      if (
+        p === L.rest.you ||
+        age < 8 ||
+        age > 21 ||
+        L.apart(p) ||
+        b.get(p).ill ||
+        this.r.open.some(x => x.p === p)
+      )
+        continue;
       if (this.c() < 0.0011 * this.r.often * (0.4 + t.bold + 0.6 * t.open)) this.#out(p, age, t);
     }
   }
@@ -86,7 +96,8 @@ export class Missing {
       x.back = b.day + 2 + floor(4 * this.c());
       x.why = 'ran off';
     } else {
-      const where = ['the woods', 'the lake', 'the old battlefield'][floor(3 * this.c())];
+      const l = this.r.where ?? WHERE,
+        where = l[floor(l.length * this.c())];
       x.e = this.#tell('sneaked', { by: p, who: mates, what: where, w: 1, more: { quiet: true } });
       x.why = 'out';
       x.back = b.day + (this.c() < 0.5 ? 1 : 2 + floor(2 * this.c())); // nobody has missed them, or somebody has
@@ -271,7 +282,7 @@ export class Missing {
       L.hear(p, s);
     }
     if (!x.missed || !f) return;
-    const e = this.#tell('cameback', { by: p, to: f, why: [x.gone], w: 2, more: { found: !!x.found } });
+    const e = this.#tell('wasback', { by: p, to: f, why: [x.gone], w: 2, more: { found: !!x.found } });
     for (const q of [p, ...b.members(L.home(p))]) L.hear(q, e);
     for (const q of this.#near(p)) if (this.c() < 0.4) L.hear(q, e, { sure: 0.95 });
     if (x.why === 'taken') {
@@ -322,7 +333,7 @@ export class Missing {
 }
 // It comes out when somebody who was neither there nor told learns how it was, after another story had gone round.
 export const TWISTS = [
-  ['Home again the same day, and nobody had missed them', x => x.of('sneaked').filter(e => !x.led(e).some(o => ['cameback', 'died'].includes(o.kind)) && !x.gone(e))],
+  ['Home again the same day, and nobody had missed them', x => x.of('sneaked').filter(e => !x.led(e).some(o => ['wasback', 'died'].includes(o.kind)) && !x.gone(e))],
   ['A friend gives them away, and nothing comes of it', x => x.of('gaveaway')],
   ['The neighbours go looking together', x => x.of('lookedfor')],
   ['Somebody innocent is suspected', x => x.of('suspected').filter(e => !e.more.right)],

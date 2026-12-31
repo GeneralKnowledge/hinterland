@@ -13,12 +13,13 @@ const { net } = await import('../js/roads.js'),
   { YEAR } = await import('base/world.js'),
   { told } = await import('../js/told.js'),
   [, , years = 5, seed = 1, file] = process.argv;
-export function run(seed, years, gangs = true) {
+// hear(e): whoever else wants each deed as it is written (tools/causes.mjs)
+export function run(seed, years, gangs = true, hear = null) {
   const set = net(),
     ledger = new Ledger(),
     all = [],
     t = performance.now();
-  ledger.onNote = e => all.push(e);
+  ledger.hears('alone', e => (all.push(e), hear?.(e)));
   const w = new Trade(set, ledger, +seed);
   if (!gangs) {
     w.s.gangs = [];

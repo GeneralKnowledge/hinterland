@@ -91,7 +91,8 @@ export class Law {
             k,
             v:
               (e.to === p ? 0.55 : 0.6 * L.hurt(p, e) + (dead ? 0.5 : -0.1)) +
-              0.3 * L.temper(p).dutiful -
+              0.3 * L.temper(p).dutiful +
+              1.2 * (L.grave(e) - 0.6) -
               0.7 * Math.max(0, L.feel(p, e.by)),
           })) // prettier-ignore
           .sort((x, y) => y.v - x.v || id(x.p, y.p))[0];
@@ -191,18 +192,19 @@ export class Law {
     const go = [to];
     if (wed && b.is(wed) && L.home(wed) === was && !small(wed) && !L.job(wed) && L.feel(wed, to) > 0.45) go.push(wed); // prettier-ignore
     const camp = this.#fire(from, to, e),
-      left = b.members(was).filter(p => !go.includes(p));
-    if (left.length) {
+      left = was ? b.members(was).filter(p => !go.includes(p)) : [];
+    // Whoever has no roof at that hour (sent away, or not at home: slots.js, missing.js) has nothing to carry and no house to leave.
+    if (left.length || !was) {
       const h = b.household({ line: b.get(to).line, folk: b.get(to).folk, from: was, trade: 'outcast' }, camp, e, 'banished'), // prettier-ignore
         n = left.length + go.length;
       L.rest.homes.push(h);
       // what one can carry
-      for (const what of ['coin', 'grain', 'bread', 'cheese', 'meat']) {
+      for (const what of was ? ['coin', 'grain', 'bread', 'cheese', 'meat'] : []) {
         const k = Math.min(12, Math.floor((L.has(was, what) * go.length) / n));
         if (k > 0) b.take(was, h, what, k);
       }
       for (const p of go) b.settle(p, h, e, 'banished');
-      L.emptied(was, h, e);
+      if (was) L.emptied(was, h, e);
     } else {
       b.move(was, camp, e, 'banished');
       b.get(was).trade = 'outcast';
@@ -374,6 +376,12 @@ export class Law {
     for (const q of [judge, ...at.word.slice(0, 3), ...(p === L.rest.you ? [] : [p])]) L.hear(q, e);
     if (p !== L.rest.you) L.shift(p, judge, -0.15, e);
     return e;
+  }
+  // Somebody else did it, after all (plots.js). If they were sent away for it they may come home; otherwise it is struck out.
+  wronged(p, judge, why) {
+    if (this.out(p) && !this.out(p).town) return this.#pardons(p, judge, 'wronged', [why]);
+    this.s.record[p]?.pop();
+    return null;
   }
   #pardons(p, by, how, why, because) {
     const { L, b, s } = this,

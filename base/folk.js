@@ -11,8 +11,10 @@
 // Kept in trade.s.needs, plain data:
 //   folk   { id: { id, name, node, care, coin, bread, gone } }  care: how much other people's troubles are theirs (0 to 1); bread: days of food at home
 //   sheds  { id, node, who, holds, n, day, why, from, known, over, how }  holds: 'grain', 'savings', 'loot' or 'nothing'; n: of grain, or coin;
-//          why (grain): 'price' or 'family'; from (loot): whose it was; known: { person: the id of whoever they believe it belongs to }
+//          why (grain): 'price' or 'family'; e (grain): the town's 'hungry', if it was put away while that was so; from (loot): whose it was;
+//          known: { person: the id of whoever they believe it belongs to }
 import { hash } from './random.js';
+import { because } from './ledger.js';
 
 const EACH = 5,
   KEEPS = 8, // days a shed that has been opened is still talked about
@@ -179,7 +181,7 @@ export class Folk {
       }
       for (const a of this.s.asks)
         if (a.kind === 'dear' && a.node === o.node && !a.over && this.needs.price(o.node, 'food') < 1.3) this.needs.end(a, by === 'you' ? 'you' : 'other'); // prettier-ignore
-      trade.note('hoard found', node, { by, to: o.node, name: owner?.name, w: 1 });
+      trade.note('hoard found', node, { by, to: o.node, name: owner?.name, why: because(o.e), w: 1 });
     } else if (o.holds === 'loot') {
       const q = this.person(o.from);
       if (q && !q.gone) q.coin += o.n;
@@ -270,7 +272,7 @@ export class Folk {
         const k = Math.min(20, Math.floor(p.coin / price), needs.spare(n.id, 'food'));
         needs.put(n.id, 'food', -k);
         this.trade.purses.gives(n.id, p, -k * price);
-        this.#put(p, 'grain', k, { why: rich ? 'price' : 'family' });
+        this.#put(p, 'grain', k, { why: rich ? 'price' : 'family', ...(N.hungry && { e: N.hungry }) }); // put away because the town went hungry, where it did
       }
     }
     for (const p of here)

@@ -1,5 +1,5 @@
-// Looks for worlds in which a city soon buries somebody it loved, for the two funerals in the Watch menu (js/watch/scenes.js, `carried`).
-//   node hinterland/tools/seek-funerals.mjs check           whether both are still found, and on which day; run it after any change to the rules
+// Looks for worlds in which a city soon burns a preacher it loved, for that funeral in the Watch menu (js/watch/scenes.js, `carried`).
+//   node hinterland/tools/seek-funerals.mjs check           whether it is still found, and on which day; run it after any change to the rules
 //   node hinterland/tools/seek-funerals.mjs 1-40 [days: 70]  which seeds have one; put the best into the scene as its `seed`
 // It has to run in the page: the trade by itself, without villages and farms, gives other worlds.
 import path from 'node:path';
@@ -34,7 +34,7 @@ await p.evaluate(() => {
   };
 });
 if (a === 'check')
-  for (const id of ['ruler-buried', 'preacher-burnt']) console.log(await p.evaluate(id => window.check(id), id)); // prettier-ignore
+  for (const id of ['ruler-buried', 'preacher-burnt']) console.log(await p.evaluate(id => window.check(id), id));
 else
   for (let i = from; i <= to; i++)
     for (const l of await p.evaluate(([i, d]) => window.seek(i, d), [i, +days])) console.log(l);

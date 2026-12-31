@@ -7,6 +7,9 @@
 //   mind(i)   under which name they are in the book of what happened to whom (base/memory.js); of(id): as base/residents.js wants it; pay, feed, dies
 // Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
 import { hash } from 'base/random.js';
+import { KEEPER } from 'base/pigeons.js';
+import { DESKS } from './desks.js';
+import { households, lodge } from './lodgings.js';
 
 export const PEOPLE = 1000,
   AGAIN = 25, // days until somebody else has their place
@@ -29,6 +32,10 @@ export const jobOf = i =>
             : i < 640
               ? 'child'
               : 'townsman';
+// Who lives with whom (lodgings.js), and behind which of the doors.
+export const homes = look => households(look, jobOf, PEOPLE);
+export const lodgings = (doors, look, taken, fits) => lodge(doors, look, homes(look), { taken, fits, jobOf });
+export const beds = (doors, look) => lodgings(doors, look).beds;
 export class Thousand {
   constructor({ name, trade, door, called, look = 0 }) {
     Object.assign(this, { name, tradeOf: trade, door, called, look });
@@ -65,26 +72,31 @@ export class Thousand {
     for (const k in this.s.homes) if (this.s.homes[k].folk.includes(i)) return this.s.homes[k];
     return null;
   }
-  // Who lives behind the same door, or did when they were written down.
+  // Whoever belongs to the same household, or did when it was written down. Who only sleeps under the same roof is no family.
   family(i) {
     const { dead } = this.s,
       h = this.home(i),
-      d = this.door(i),
-      l = [];
+      d = this.door(i);
     if (h) return h.folk.filter(k => k === i || !(k in dead));
     if (d === null || d === undefined) return [i];
-    for (let k = 0; k < PEOPLE; k++) if (this.door(k) === d && (k === i || !(k in dead))) l.push(k);
-    return l;
+    const { list, of } = homes(this.look);
+    return list[of[i]].folk.filter(k => k === i || (!(k in dead) && this.door(k) === d && !this.home(k)));
   }
   #worth(l) {
     const r = l.reduce((n, i) => n + RICH[jobOf(i)] * (0.3 + 1.4 * this.dice(i)(41)), 0);
     return { coin: floor(r * 10) / 10, bread: 1 + floor(5 * hash(min(...l), 42, 946)) };
   }
+  // No more than the city could really give them (real()): in a poor year nobody has what they would have.
+  #has(l) {
+    const h = this.#worth(l),
+      T = this.tradeOf();
+    return T ? { ...h, coin: min(h.coin, max(0, T.purses.of(this.name))) } : h;
+  }
   of(id) {
     const i = this.at(id);
     if (i < 0 || i in this.s.dead) return null;
     const l = this.family(i),
-      h = this.home(i) ?? this.#worth(l);
+      h = this.home(i) ?? this.#has(l);
     return { name: this.nameOf(i), node: this.name, house: `${this.name}/${min(...l)}`, coin: h.coin, bread: h.bread, post: jobOf(i) === 'guard' ? 'guard' : null }; // prettier-ignore
   }
   // From now on that household is written down. What it has was in the purse of the city until then, for that is what those have whom nobody knows one by one.
@@ -95,7 +107,12 @@ export class Thousand {
     if (!h) {
       const folk = this.family(i),
         { coin, bread } = this.#worth(folk);
-      h = s.homes[min(...folk)] = { folk,  coin: T ? T.purses.take(this.name, coin) : coin, bread, day: floor(T?.day ?? 0) };
+      h = s.homes[min(...folk)] = {
+        folk,
+        coin: T ? T.purses.take(this.name, coin) : coin,
+        bread,
+        day: floor(T?.day ?? 0),
+      };
     }
     return h;
   }
@@ -131,7 +148,8 @@ export class Thousand {
   // Any of them, for whatever does not choose: u: 0 to 1. Those with an office are somebody's business of their own. Of the guards alone, in a war.
   any(u, guards, office = () => false) {
     const n = guards ? 104 : 990;
-    for (let k = 0, i = floor(u * n); k < 60; k++, i = (i + 37) % n) if (!(i in this.s.dead) && !office(i)) return this.mind(i);
+    for (let k = 0, i = floor(u * n); k < 60; k++, i = (i + 37) % n)
+      if (!(i in this.s.dead) && !office(i)) return this.mind(i);
     return null;
   }
   // They have gone away for good. Whoever goes by the road is the same person where they come to live next.
@@ -146,7 +164,7 @@ export class Thousand {
     h.coin -= coin;
     if (!['wild', 'robber'].includes(why)) {
       const q = this.dice(i);
-      T.residents.leaves({ from: this.name, why, coin, folk: [{ name: this.nameOf(i), sex: q(9) < 0.5 ? 'f' : 'm', age: 18 + 30 * q(8), kind: q(43), bold: q(44), mind: id }] }); // prettier-ignore
+      T.residents.leaves({ from: this.name, why, coin, folk: [{ name: this.nameOf(i), sex: +(q(9) < 0.5), age: 18 + 30 * q(8), kind: q(43), bold: q(44), mind: id }] }); // prettier-ignore
     }
     this.s.dead[i] = T.day;
     T.s.nodes[this.name].folk -= 1;
@@ -156,7 +174,12 @@ export class Thousand {
     const { s } = this,
       T = this.tradeOf(),
       child = jobOf(i) === 'child',
-      m = child ? null : T.residents.comes(this.name, { most: 1, fits: m => m.why !== 'to learn' && (T.day - m.folk[0].born) / 96 > 16 });
+      m = child
+        ? null
+        : T.residents.comes(this.name, {
+            most: 1,
+            fits: m => m.why !== 'to learn' && (T.day - m.folk[0].born) / 96 > 16,
+          });
     delete s.dead[i];
     delete s.name[i];
     s.gen[i] = (s.gen[i] ?? 0) + 1;
@@ -173,7 +196,9 @@ export class Thousand {
     const { s } = this,
       T = this.tradeOf();
     if (!T) return;
-    for (const k of Object.keys(s.dead)) if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : AGAIN)) this.#next(+k);
+    for (const k of Object.keys(s.dead))
+      if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : +k === KEEPER || +k in DESKS ? 4 : AGAIN))
+        this.#next(+k);
     const keys = Object.keys(s.homes);
     if (!keys.length) return;
     const N = T.s.nodes[this.name];
@@ -181,7 +206,7 @@ export class Thousand {
       const h = s.homes[d],
         l = h.folk.filter(i => !(i in s.dead)),
         known = l.some(i => T.lives.s.of[this.mind(i)]);
-      if ( (!known && day - h.day > LONG && h.coin > l.length && h.bread > 1)) {
+      if (!known && day - h.day > LONG && h.coin > l.length && h.bread > 1) {
         T.purses.put(this.name, h.coin);
         delete s.homes[d];
         continue;
@@ -190,10 +215,19 @@ export class Thousand {
       h.coin += T.purses.take(this.name, l.reduce((n, i) => n + EARNS[jobOf(i)], 0)); // prettier-ignore
       // what they eat, dearer when there is little
       const price = 0.3 * (1 + 2 * min(1, N.hunger ?? 0)),
-        buys = min(l.length, h.coin / price);
+        eat = l.reduce((n, i) => n + (jobOf(i) === 'child' ? 0.5 : 1), 0);
+      // the city pays for the children who have nobody, as long as it has anything
+      if (homes(this.look).list[homes(this.look).of[l[0]]].kind === 'orphans') h.coin += T.purses.take(this.name, max(0, eat * price - h.coin)); // prettier-ignore
+      const buys = min(eat, h.coin / price);
       h.coin -= buys * price;
       T.purses.put(this.name, buys * price);
-      h.bread = min(12, max(0, h.bread + buys / l.length - 1 + (h.bread < 4 && h.coin > 2 ? 0.2 : 0)));
+      // and of what is more than such people have, some is spent again. Otherwise everybody who is written down only ever saves, until the city has nothing left
+      const more =
+        0.1 *
+        max(0, h.coin - this.#worth(l).coin * min(1, 0.1 + T.purses.ease({ id: this.name, kind: 'city' }))); // the less, the less there is
+      h.coin -= more;
+      T.purses.put(this.name, more);
+      h.bread = min(12, max(0, h.bread + buys / eat - 1 + (h.bread < 4 && h.coin > 2 ? 0.2 : 0)));
     }
   }
 }

@@ -313,7 +313,7 @@ export class Outskirts extends Part {
       book: id => g.roads?.trade?.outside(id),
       changed: (x, z, r) => {
         g.grove.renew(x, z, r);
-        stage.clip.stale();
+        stage.clip.renew(x - r - 12, z - r - 12, x + r + 12, z + r + 12); // and what lies slopes a little further
       },
     });
     this.lone = new Map();
@@ -846,6 +846,7 @@ export class Outskirts extends Part {
     this.g.fields?.update(dt);
     this.g.fallen?.update(dt);
     this.g.clearing?.update(dt);
+    this.g.lying?.update(dt > 0);
     this.g.wayside?.update(dt, this.g.st, playing);
     this.loners.update(dt, day, this.g.st, playing);
     this.lads.update(dt, day);

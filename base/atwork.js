@@ -5,12 +5,15 @@ import { PART, JOINT, OFF } from './moves.js';
 import { USES, LED, Worker, add, spot, turned, nearest, unit, arm, second } from './uses.js';
 import { THINGS } from './held.js';
 import { hold } from './archery.js';
+import { atHip } from './sheathed.js';
+import { hash } from './random.js';
+import { legOf, leg } from './seat.js';
 
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   HEAD = [9],
   LEGS = [1, 2, 3, 4, 13, 14],
-  len = p => Math.hypot(...OFF[p]),
-  BODY = {
+  len = p => Math.hypot(...OFF[p]);
+export const BODY = {
     upper: len(PART.foreR),
     fore: len(PART.handR),
     palm: 0.062, // from the joint of the hand to the middle of its fist
@@ -18,8 +21,8 @@ const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
     up: [0, 1, 0],
     ahead: [0, 0, -1],
   },
-  REACH = BODY.upper + BODY.fore + BODY.palm,
-  { hypot, min, max, sin, cos } = Math;
+  REACH = BODY.upper + BODY.fore + BODY.palm;
+const { hypot, min, max, sin, cos } = Math;
 const rot = (a, i, [x, y, z]) => {
   const p = 3 + i * 4,
     X = a[p],
@@ -32,6 +35,7 @@ const rot = (a, i, [x, y, z]) => {
     w = k * (X * y - Y * x);
   return [x + W * u + Y * w - Z * v, y + W * v + Z * u - X * w, z + W * w + X * v - Y * u];
 };
+export { rot };
 export const chest = a => add(add(JOINT[0], [a[0], a[1], a[2]]), rot(a, PART.hips, OFF[PART.chest])),
   shoulder = (a, i, c = chest(a)) => add(c, rot(a, PART.chest, OFF[PART.armL + i])),
   wrist = (a, i) =>
@@ -60,11 +64,39 @@ export function holding(p, v, clip, use) {
   if (p.hauls) return { use: 'pull' };
   if (use && (v < 0.25 || USES[use].walks)) return { use };
   if (LED[clip]) return { led: LED[clip] };
+  if (p.gear === 0 && p.calm && !(p.sit > 0.5)) return { use: `has-${toolOf(p)}` };
   if (p.gear === 3 && !(p.sit > 0.5)) return /^(walk|jog|sprint|idle|interact)/.test(clip) ? { use: 'basket' } : { down: 'basket' }; // prettier-ignore
   return null;
 }
 
-const BOW = { bow: true };
+// Which tool somebody has with them who is only said to have one.
+const TOOL = { woodcutter: ['axe'], digger: ['pick', 'spade'], farmer: ['hoe', 'hoe', 'spade'] },
+  ANY = ['axe', 'hammer', 'pick', 'spade', 'hammer'],
+  BY_TASK = { mow: 'scythe', plough: 'spade', stack: 'fork', split: 'axe' };
+export function toolOf(p) {
+  const l = TOOL[p.doing] ?? TOOL[p.p?.job] ?? ANY;
+  return BY_TASK[p.task] ?? l[Math.floor(hash(p.id, 3, 6051) * l.length)];
+}
+const BOW = { bow: true },
+  OVER = 0.45, // seconds
+  // what is taken up from the ground with both arms, and put down again
+  LOADS = n =>
+    !!n && !!USES[n]?.walks && USES[n].things.some(q => q.keys && !q.hang && !q.rolls && HEAVY.has(q.thing)),
+  HEAVY = new Set([
+    'hamper',
+    'armful',
+    'sack',
+    'crate',
+    'bale',
+    'faggot',
+    'sheaf',
+    'headbasket',
+    'hod',
+    'tray',
+    'washing',
+    'pack',
+    'litter',
+  ]);
 // Bends and turns a body as far as `w` found it has to, and keeps its eyes on the work.
 export function lean(M, a, w, k = 1) {
   const l = w.lean * k;
@@ -91,6 +123,7 @@ export class AtWork {
   // M: the Moves, a: the pose, about to be written out. how: as holding() gave it. p: the person, k: where they are drawn { x, y, z, yaw }.
   // far: how far off they are. Somebody who stands and works is only worked out every second or third time from there; in between they stay as they were.
   pose(M, a, dt, how, p, k, far = 0) {
+    how = this.#lifts(how, dt, p, k);
     const { w } = this,
       name = how && (how.use ?? how.led ?? how.down ?? 'bow'),
       every = far < 18 || !how || p.bow?.up > 0 || USES[how.use]?.walks ? 1 : far < 35 ? 2 : 3;
@@ -106,8 +139,71 @@ export class AtWork {
     dt = this.owed;
     this.owed = 0;
     this.was = null;
+    const was = this.name;
+    this.v = this.at0 && dt > 0 ? hypot(k.x - this.at0[0], k.z - this.at0[1]) / dt : 0;
+    this.at0 = [k.x, k.z];
     this.#work(M, a, dt, how, name, p, k);
+    this.#over(a, dt, this.name !== was && !p.down);
     if (every > 1) (this.was = this.kept ??= new Float32Array(a.length)).set(a);
+  }
+  // Whether something is on its way up from the ground into their arms, or down again: the act for it goes on until it lies there. Leaves `low`, 0 to 1.
+  #lifts(how, dt, p, k) {
+    const name = how?.use ?? null,
+      quick = !this.at0 || dt <= 0 || dt > 0.25 || p.fray || p.down || p.time !== undefined || hypot(k.x - this.at0[0], k.z - this.at0[1]) > 0.4 * dt; // prettier-ignore
+    if (name !== this.asked) {
+      if (this.asked !== undefined && !quick) {
+        if (LOADS(name) && !LOADS(this.asked)) ((this.up = 0), (this.lays = null));
+        else if (LOADS(this.asked) && !LOADS(name) && !how) ((this.lays = this.asked), (this.up = 1));
+      }
+      this.asked = name;
+    }
+    this.up ??= 1;
+    if (this.lays) {
+      if (quick || how || (this.up -= dt / 1.1) <= -0.25) ((this.lays = null), (this.up = 1));
+      else how = { use: this.lays };
+    } else if (this.up < 1) this.up = min(1, this.up + dt / (quick ? 0.3 : 1.1));
+    const u = 1 - max(0, this.up);
+    this.low = u * u * (3 - 2 * u);
+    return how;
+  }
+  // The knees give, the feet stay.
+  #down(M, a, by) {
+    const legs = [0, 1].map(i => legOf(a, i));
+    a[1] -= by;
+    a[2] += by * 0.35;
+    legs.forEach((l, i) => leg(M, a, i, add(l.h, [0, -by, by * 0.35]), l.f, [0, 0, -1], 1, null));
+  }
+  // From one thing they do to the next: chest, head and arms go over from where they were, and what is in the hands goes with them.
+  #over(a, dt, other) {
+    if (other && this.last && dt > 0 && dt < 0.25) ((this.from = this.from ?? new Float32Array(a.length)).set(this.last), (this.gone = 0)); // prettier-ignore
+    if (this.gone < OVER) {
+      const u = (this.gone += dt) / OVER,
+        q = min(1, u * u * (3 - 2 * u));
+      if (q < 1) {
+        for (const part of UPPER) {
+          const i = 3 + part * 4;
+          let d = 0,
+            l = 0;
+          for (let j = i; j < i + 4; j++) d += a[j] * this.from[j];
+          for (let j = i; j < i + 4; j++)
+            l += (a[j] = this.from[j] * (1 - q) * (d < 0 ? -1 : 1) + a[j] * q) ** 2;
+          for (let j = i; j < i + 4; j++) a[j] /= Math.sqrt(l) || 1;
+        }
+        // each thing by the first hand that has it
+        const { w } = this,
+          done = new Set();
+        if (this.name && this.list === w.list)
+          for (const i of [1, 0]) {
+            const g = w.want[i];
+            if (!g?.T || done.has(g.T) || g.fast) continue;
+            done.add(g.T);
+            const h = g.h,
+              on = spot(g.T, add(h.at, h.way ?? [0, 1, 0], h.flat ? 0 : (g.slide ?? 0)));
+            g.T.at = add(g.T.at, add(fist(a, i, h.flat ? 0 : h.r), on, -1), 1 - q);
+          }
+      }
+    }
+    if (dt > 0) (this.last ??= new Float32Array(a.length)).set(a);
   }
   #work(M, a, dt, how, name, p, k) {
     const { w } = this;
@@ -128,7 +224,7 @@ export class AtWork {
     // from doing nothing to having it in hand
     const ease = min(1, this.since / 0.35);
     if (how.bow) {
-      Object.assign(this, hold(M, a, p.bow, (this.bow ??= {}), { BODY, shoulder, chest, rot, arm: (...l) => this.arm(...l) })); // prettier-ignore
+      Object.assign(this, hold(M, a, p.bow, (this.bow ??= {}), { BODY, shoulder, chest, rot, arm: (...l) => this.arm(...l), t: k.worn?.t ?? 1, hip: atHip(p.id) })); // prettier-ignore
       return;
     }
     if (how.down) {
@@ -155,7 +251,17 @@ export class AtWork {
         Z: [sq, 0, cq],
       };
     }
-    w.begin(how.use, dt, { high: p.high && p.high / tall, stands, mouth: t, by: this.by1, time: p.time });
+    w.begin(how.use, dt, {
+      high: p.high && p.high / tall,
+      stands,
+      mouth: t,
+      by: this.by1,
+      time: p.time,
+      v: this.v / tall,
+      reach: p.reach && p.reach / tall,
+      low: this.low,
+    });
+    if (this.low > 0.01) this.#down(M, a, 0.5 * this.low);
     const c = chest(a),
       S = [shoulder(a, 0, c), shoulder(a, 1, c)];
     if (w.want[0] || w.want[1]) {

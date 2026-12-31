@@ -45,5 +45,5 @@ copy, and gives back those that no longer fit.
 
 ## Changing the form
 
-`VERSION` one up, a step in `STEPS`, a test. Version 2 added temper, wants, illness, trust and `rest`, for `lives/`. Not in it yet, on purpose: forgetting.
-Whatever forgets events later must leave those that something else still names, or `check` will find the hole.
+`VERSION` one up, a step in `STEPS`, a test. Version 2 added temper, wants, illness, trust and `rest`, for `lives/`. Small events may be let go of
+(`Book.letgo`), but never one that something else still names, or `check` will find the hole.

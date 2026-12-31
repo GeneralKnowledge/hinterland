@@ -76,10 +76,10 @@ test('what a story still needs stays where it is, however long that takes', () =
   G.t.onOver = null;
   G.t.advance(10);
   const n = set.nodes.find(n => n.kind === 'town'),
-    o = G.w.leave(n.x + 60, n.z, { load: { food: 6 } });
+    o = G.w.leave(n.x + 60, n.z);
   delete o.stays;
   G.t.advance(90);
-  assert.ok(G.t.ledger.s.made[o.id] && o.load.food === 6);
+  assert.ok(G.t.ledger.s.made[o.id]);
   wanted = false;
   G.t.advance(92);
   assert.ok(G.t.ledger.s.made[o.id], 'and not from one moment to the next');
@@ -135,3 +135,11 @@ test('nothing that somebody made for its own sake, or put there to stay, is ever
   for (const k of Object.keys(SORT)) assert.match(k, useless);
   for (const k of ['seat', 'post', 'marker', 'fence', 'stop', 'millstone', 'plough', 'cauldron', 'trough', 'wheel old']) assert.equal(sortOf(k), undefined, plain(k));
 }); // prettier-ignore
+test('who comes for a cart is settled when it is left, not when somebody first looks at it', () => {
+  const G = begun(4),
+    n = G.t.set.nodes.find(n => n.kind === 'farm'),
+    o = G.w.leave(n.x + 5, n.z);
+  assert.equal(o.to, n.id);
+  G.t.s.nodes[n.id].folk = 0; // the farm empties before anybody has seen it
+  assert.equal(G.w.plan(o).to, n.id);
+});

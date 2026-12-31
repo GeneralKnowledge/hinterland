@@ -30,9 +30,14 @@ import { THINGS as TOYS } from './playthings.js';
 import { THINGS as DRILL } from './drill.js';
 import { THINGS as MEALS } from './mealtools.js';
 import { THINGS as BEES } from './beetools.js';
+import { THINGS as PIGEONS } from './pigeontools.js';
 import { THINGS as STREET } from './streettools.js';
 import { THINGS as ROAD } from './onroad.js';
+import { THINGS as CRAFT } from './crafttools.js';
 import { THINGS as BOWS } from './archery.js';
+import { THINGS as DOORS } from './doorway.js';
+import { THINGS as WORN } from './sheathed.js';
+import { handed } from './handed.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -307,9 +312,13 @@ export const THINGS = {
   ...DRILL,
   ...MEALS,
   ...BEES,
+  ...PIGEONS,
   ...STREET,
   ...ROAD,
+  ...CRAFT,
   ...BOWS,
+  ...WORN,
+  ...DOORS,
 };
 
 const shapes = {};
@@ -322,6 +331,14 @@ export function shapeOf(name, half = 0) {
     shapes[k] = b.geometry();
   }
   return shapes[k];
+}
+
+// The same shape for another crowd: with one between them, the graphics chip would be told anew where everything in it lies each time the crowd changes.
+function alike(g) {
+  const o = new THREE.BufferGeometry();
+  o.setIndex(g.index);
+  for (const k in g.attributes) o.setAttribute(k, g.attributes[k]);
+  return o;
 }
 
 // Every thing in every hand of a crowd: one draw for each kind there is. begin(), add(name, T, open) for each, end().
@@ -343,7 +360,7 @@ export class Held {
     for (let half = 0; half < (THINGS[name].parts ?? 1); half++) {
       let e = this.kinds.get(name + half);
       if (!e) {
-        const o = new THREE.InstancedMesh(shapeOf(name, half), this.mat, this.max);
+        const o = new THREE.InstancedMesh(alike(shapeOf(name, half)), this.mat, this.max);
         o.frustumCulled = false;
         o.renderOrder = 1;
         this.stage.put(o, this.base, !this.into);
@@ -360,7 +377,7 @@ export class Held {
     for (const { o, n } of this.kinds.values()) {
       o.count = n;
       o.visible = n > 0;
-      o.instanceMatrix.needsUpdate = true;
+      handed(o.instanceMatrix, n);
     }
   }
 }

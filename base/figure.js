@@ -28,7 +28,7 @@ export class Figure {
   hide() {
     const { arm } = this;
     this.one.mesh.visible = arm.mesh.visible = arm.string.visible = arm.board.visible = false;
-    this.arm.flame.out();
+    this.arm.flame?.out();
     this.fresh = true;
   }
   strike() {

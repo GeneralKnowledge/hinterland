@@ -89,6 +89,7 @@ export class Friends {
       admin: false,
       in: false,
       unseen: false,
+      again: 0, // how often they still ask to be let in again
       t: 0,
       figures: [],
       T: null,
@@ -152,6 +153,11 @@ export class Friends {
     if (Number.isFinite(m.now)) this.clock.heard(m.now, now);
     if (m.t === 'no') return this.#alone('That link is not right any more, so you are on your own.');
     if (m.t === 'full') {
+      // Whoever was here a moment ago may be counted still, until the server sees that their old line is dead (server.mjs: half a minute at most).
+      if (this.in && this.again-- > 0) {
+        setTimeout(() => this.in && this.link.open && this.#joins(), 5000);
+        return;
+      }
       this.in = false;
       return this.shell.hint('Everybody who fits is here already. You are on your own for now.', 9);
     }
@@ -162,8 +168,8 @@ export class Friends {
       this.all.clear();
       for (const p of m.all) this.#add(p);
       if (this.in) {
-        this.link.send({ t: 'join', name: this.name, at: this.#at() });
-        if (this.unseen) this.link.send({ t: 'unseen', on: true });
+        this.again = 8;
+        this.#joins();
       }
       this.#rules();
       this.#list();
@@ -191,6 +197,9 @@ export class Friends {
       if (this.shell.playing) this.shell.blink(go);
       else this.later = go;
     }
+  }
+  #joins() {
+    this.link.send({ t: 'join', name: this.name, at: this.#at(), unseen: this.unseen });
   }
   #take(m) {
     this.world = { ...m.world, now: m.now };
@@ -271,7 +280,7 @@ export class Friends {
     const first = !this.known,
       p = [...this.all.values()].find(p => p.at);
     if (first && p) this.#goto(p.at);
-    this.link.send({ t: 'join', name: this.name, at: this.#at() });
+    this.#joins();
     if (this.all.size)
       this.shell.hint(
         `${[...this.all.values()].map(p => p.name).join(' and ')} ${this.all.size > 1 ? 'are' : 'is'} here.`,

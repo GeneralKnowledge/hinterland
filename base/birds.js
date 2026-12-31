@@ -16,6 +16,7 @@ export const LOOKS = {
   sand: 8,
   starling: 9,
   gull: 13,
+  pigeon: 14,
   crane: 10,
   goose: 11,
   swallow: 12,
@@ -443,7 +444,7 @@ export class Birds {
     const most = Math.round(this.max * this.amount);
     for (const f of this.flocks) {
       const far = Math.hypot(f.home.x - eye.x, f.home.z - eye.z) - f.home.r;
-      if (far > 900) continue;
+      if (far > 900 || !f.birds.length) continue; // all of them may be out
       const B = f.birds;
       f.left -= dt;
       f.hold = (f.hold ?? 0) - dt;
@@ -481,7 +482,10 @@ export class Birds {
         f.goal.x = f.home.x + Math.cos(f.turn) * r;
         f.goal.z = f.home.z + Math.sin(f.turn * 0.86) * r;
       }
-      f.goal.y = this.ground(f.goal.x, f.goal.z) + f.high * (1 + 0.25 * Math.sin(f.turn * 1.7));
+      // how high the ground is there, asked again when they have gone some way: it costs more than all the rest of a flock of one
+      if (!f.under || Math.hypot(f.goal.x - f.under[0], f.goal.z - f.under[1]) > 4)
+        f.under = [f.goal.x, f.goal.z, this.ground(f.goal.x, f.goal.z)];
+      f.goal.y = f.under[2] + f.high * (1 + 0.25 * Math.sin(f.turn * 1.7));
       const G = f.mood === 'fly' && B.length > 50 ? this.#sorted(f) : null,
         { ways } = f;
       for (let i = 0; i < B.length; i++) {

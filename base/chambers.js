@@ -3,6 +3,7 @@
 //   divide(room, who)  room and who as in household.js → [part…] or null when it stays one room. The first is the one behind the front door.
 //   part  { use, pts, high, top, door: the way in, ways: [the doorways to further rooms], windows, posts, hearth, cuts: [[x, z, x, z]…] which of its walls are thin,
 //           leaf: whether the way in can be shut }
+//   who.shared  how many households live in it, if there is more than one
 //   home(room, who)    the same plan as arrange() gives, for all of the house, with parts: [plan…] and doors: [{ x, z, wide, high, yaw, a, b, leaf }]
 // A room that comes with parts already (room.parts) is taken as it is: a castle is planned by its master mason, not by its owner.
 import { hash } from './random.js';
@@ -63,6 +64,10 @@ const along = ([x, z, a, b], u, v) => {
 
 // What each kind of household puts behind a wall of its own, the first thing first: [use, how large as a rule].
 const wishes = (who, A) => {
+  // Several households under one roof have a room each, and the hearth together.
+  if (who.shared > 1) return [['chamber', 14], ['guests', 13], ['guests', 12]].slice(0, who.shared); // prettier-ignore
+  // A poor family that has the house to itself puts up one wall before anything else.
+  if (who.means < 0.48 && who.heads > 2 && A < 40) return [['chamber', 13]];
   // Who has little and lives large took over somebody's house: some of it is shut up, and some let to whoever pays for a bed.
   if (who.means < 0.48)
     return [
@@ -102,8 +107,9 @@ export function divide(room, who) {
   // one more room for every dozen steps of floor and more, and sooner for whoever is rich: in a narrow street they would rather have two small rooms than one
   const many = min(8, who.means > 0.7 ? floor((A - 6.5) / 10.5) : floor((A - 11) / 13.5));
   const poor = (who.means ?? 0) < 0.48;
-  if (many < 1 || (poor ? A < 40 : who.means < 0.62 && A < 32) || room.taken?.length) return null;
-  const want = wishes(who, A).slice(0, poor ? min(3, floor((A - 24) / 14)) : many),
+  const tight = who.shared > 1 || (poor && who.heads > 2 && A < 40); // there are too many of them for one room
+  if (many < 1 || (!tight && (poor ? A < 40 : who.means < 0.62 && A < 32)) || room.taken?.length) return null; // prettier-ignore
+  const want = wishes(who, A).slice(0, tight ? many : poor ? min(3, floor((A - 24) / 14)) : many),
     cuts = [],
     // whether a wall may stand on this line: no window, door or hearth is in its way
     allowed = c => {
@@ -338,7 +344,9 @@ export function given(l, who, as = R => R) {
   });
 }
 export function home(room, who) {
-  const parts = room.parts ?? divide(room, { ...who, seed: who.seed ?? 0.5, means: who.means ?? 0.35 });
+  const parts =
+    room.parts ??
+    (room.use ? null : divide(room, { ...who, seed: who.seed ?? 0.5, means: who.means ?? 0.35 })); // a workshop or a bunkhouse is one room
   if (!parts) {
     const p = arrange(room, who);
     return { ...p, parts: [p], doors: [] };
@@ -403,7 +411,10 @@ export function home(room, who) {
     };
   return {
     items: l.flatMap(p => p.items),
-    spots: l.flatMap((p, i) => p.spots.map(s => ({ ...s, room: i }))),
+    // a chair in the hall can stand in the way of a whole chamber, which arrange() does not see from in there
+    spots: l
+      .flatMap((p, i) => p.spots.map(s => ({ ...s, room: i })))
+      .filter(s => !s.room || route(l[0].start, [s.x, s.z])),
     lamps: l.flatMap(p => p.lamps),
     room,
     who: { ...l[0].who, dyes },

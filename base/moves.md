@@ -32,4 +32,9 @@ A game asks for them with `stage.moves ??= new Moves()` before it makes its peop
 - **Everything else** goes through `vary.js`: any clip, and the falls and the dead (`sprawl`). Work with tools differs in `#pace` and `#stroke` of `uses.js`. Sitting is
   legs from the clip and the rest from recordings of people who sit; talking at a table takes the arms of those who talk standing whenever they lift them.
   `hinterland/tests/alike-moves.test.mjs` goes through every clip, act and use, so a new one that is the same for everybody fails there.
+- **Fighting with the body alone** (`blows-data.js`, 140 KB, for `blows.js`): punches, kicks, knees, blocks and ducks out of about 45 more recordings of the same library
+  (boxers, karate, kicking drills), 27 kinds in 125 versions. `node base/tools/blows.mjs <folder>` finds the moment at which each lands, turns it so that this is straight ahead and with the
+  right, and writes it down as eleven key poses. All versions of a kind have the same eleven moments, so everybody's own is a mixture of two. `tools/blows-list.mjs` says which moment is what.
+  Elbows are not in any recording that may be used: hips, back and feet are those of a hook or a stance, and the arm is led by its elbow along key poses (`ARMS` in `blows.mjs`).
+  Left out, because nobody in this world does it: somersaults and spinning jumps (recordings 87, 88, 90).
 - Crowds far off have six walks and six runs, five ways of standing and three of anything else (`FAR_WAYS` and `table` in `moves.js`).

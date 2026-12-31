@@ -21,6 +21,7 @@ export const fresh = () => ({
   weak: -1, // until when they are not themselves again after guards had them (beaten.js)
   axe: 1,
   wear: 0, // helmet and armour: WEAR in base/crowd.js
+  spare: 0, // the same, what is in the pack and not worn
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
@@ -73,6 +74,6 @@ export function restore(st, saved) {
 
 // ---- how a game is written down. Whenever that changes, or the land does (other towns, other roads): VERSION one up. While the land is still being
 // made, older games are not brought up to it: base/keep.js puts them aside and a new one begins.
-export const VERSION = 25;
+export const VERSION = 30;
 // Can somebody go on from here?
 export const sound = s => ['x', 'z', 'T', 'era', 'seed', 'played'].every(k => Number.isFinite(s[k]));

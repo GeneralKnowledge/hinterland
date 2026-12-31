@@ -190,6 +190,8 @@ export class Pedlars {
       r.robbed++;
       trade.lives.happened({ who: [r.i], thing: 'robbers', living: 1, did: 'gave', danger: 0.8, loss: 0.6, alone: 1, place: 'on the road' }); // prettier-ignore
     }
+    for (const c of p.news ?? []) trade.told(c); // and say so where they come
+    p.news = null;
     r.coin = p.coin ?? 0;
     r.stock = p.load.wares ?? 0;
     p.coin = p.load.wares = 0;

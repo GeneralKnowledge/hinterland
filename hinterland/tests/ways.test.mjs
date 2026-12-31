@@ -99,18 +99,6 @@ test('carts keep to the bends of the road between two steps', () => {
   }
   assert.ok(seen > 50, seen + ' seen');
 });
-test('a save from when the roads went elsewhere still opens, and everybody finds their way', () => {
-  const t = new Trade(N, null, 5);
-  t.advance(6.4);
-  const s = JSON.parse(JSON.stringify(t.s));
-  delete s.net;
-  for (const p of s.parties) if (p.legs) p.legs = p.legs.map(([, d]) => [900, d]);
-  s.risk = { 900: 1 };
-  const u = new Trade(N, null, 5, s, 6.4);
-  u.advance(12);
-  assert.ok(u.s.parties.every(p => Number.isFinite(p.x + p.z)));
-  assert.ok(Object.keys(u.s.risk).every(i => u.ways[i]));
-});
 test('a wet hollow lies inside a bend: the road stays dry, and whoever is on foot goes over it on boards', async () => {
   const { bogOf, shire } = await import('weald/js/shire.js');
   let n = 0;

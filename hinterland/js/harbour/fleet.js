@@ -161,7 +161,7 @@ function plan(k, i, day, stay) {
         l.push({ t: from, p: [Q.x + 9, seat[1]], act: 'idle-a' });
         ashore(from + 0.02, min(ready, rests));
       }
-      l.push({ t: ready, p: by(k), act: 'interact', yaw: PI / 2, gear: 'pack' });
+      l.push({ t: ready, p: by(k), act: 'pick-up', yaw: PI / 2, gear: 'pack' });
     } else if (first) l.length = 0;
     l.push({ t: max(0, off), p: by(k), aboard: true });
     first = false;
@@ -256,7 +256,7 @@ export function salter(i, date) {
     from = 0.07 + 0.03 * i,
     till = 0.56 + 0.015 * i,
     p = table(i);
-  return walked([{ t: 0, p: TOWN, away: true }, { t: from, p: [p[0], p[1]], act: ['scrape', 'interact', 'scrape'][i % 3], yaw: p[2] }, { t: till, p: TOWN, away: true }], part); // prettier-ignore
+  return walked([{ t: 0, p: TOWN, away: true }, { t: from, p: [p[0], p[1]], act: ['scrape', 'pounds', 'scrape'][i % 3], yaw: p[2] }, { t: till, p: TOWN, away: true }], part); // prettier-ignore
 }
 export const table = i => [Q.x + 16.3, Q.from + 68 + i * 4.6, -PI / 2];
 // Whoever keeps the fire at the end of the long mole goes out there at dusk with an armful of wood, and home when it burns.

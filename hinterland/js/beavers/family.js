@@ -2,6 +2,7 @@
 // there is to do (water running over the dam, a trunk with bark left on it, a tree half through) and at how hungry and how tired it is, and picks.
 // Two old ones, two from last year who help, two young that mostly follow. By day they sleep in the lodge, whose door is under water. No drawing in it.
 //   land: { h(x, z), deep(x, z), level(), dam(): a place at the dam on the pond's side, lodge(): { x, z, r }, bank(): a place in the shallows, pool(): one in open water, near(x, z): the nearest deep water }
+import { apart } from 'base/together.js';
 const { hypot, sin, cos, atan2, min, max, abs, PI } = Math,
   SWIM = 0.24, // from this depth on they float
   turned = a => atan2(sin(a), cos(a));
@@ -97,6 +98,8 @@ export class Family {
           want += e;
           break;
         }
+    // nobody swims along a ruler
+    if (d > 3 && b.do !== 'flee') want += 0.35 * sin(b.step * 0.11 + b.id * 2.4) * min(1, (d - 3) / 5);
     const turn = turned(want - b.yaw),
       quick = deep ? 2 : 3;
     b.yaw += max(-quick * dt, min(quick * dt, turn));
@@ -232,7 +235,11 @@ export class Family {
         this.#set(b, 'carry', 0, { load: 0.7 + 1.0 * rand() * b.size });
         return;
       case 'carry':
-        b.to ??= rand() < 0.76 ? land.dam() : land.heap();
+        if (!b.to) {
+          // not where another one is already pushing its stick in
+          const f = rand() < 0.76 ? () => land.dam() : () => land.heap();
+          b.to = apart([f(), f(), f()], this.list.flatMap(o => (o !== b && o.out ? [o.to ?? o] : [])), rand); // prettier-ignore
+        }
         if (!this.#go(b, b.to, dt, 0.5)) return;
         this.#set(b, 'push', 2.6 + 1.6 * rand());
         return;

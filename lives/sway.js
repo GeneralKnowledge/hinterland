@@ -168,7 +168,7 @@ export class Sway {
   // What q would say if asked who should lead: what they feel, and what they cannot afford.
   #voice(q, p) {
     const { L } = this;
-    return q === p ? 2 : L.feel(q, p) + 0.8 * this.needs(L.home(q), L.home(p)) + 0.1 * L.temper(p).bold + L.company.hold(q, p); // prettier-ignore
+    return q === p ? 2 : L.feel(q, p) + 0.8 * this.needs(L.home(q), L.home(p)) + 0.1 * L.temper(p).bold + L.company.hold(q, p) + (L.plots?.pledged(q, p) ?? 0) + L.repute(p); // prettier-ignore
   }
   seat(p) {
     const { L, b } = this;
@@ -196,21 +196,22 @@ export class Sway {
     return b.day;
   }
   // They call everybody together and ask for the place. Only if they think it can be won, and not every year.
-  stand(p) {
+  // why: what came before it, if they had agreed on it with others (plots.js).
+  stand(p, why = null) {
     const { L, b, s } = this,
       o = this.seat(p),
       old = o && now(o.held),
       place = o?.of;
-    if (!old || old === p || b.get(old).ill) return false;
+    if (!old || old === p || b.get(old).ill || (!why && L.plots?.asking(p))) return false;
     if (b.day - (s.stood[p] ?? -999) < 1.5 * YEAR || b.day - (s.stood[place] ?? -999) < YEAR) return false;
     if (b.day - o.held.at(-1).from < YEAR / 2) return false;
     const { l, pro } = this.#count(p, old),
       hope = pro.length / l.length + 0.12 * (L.temper(p).bold - 0.5) + 0.12 * (L.chance('sway') - 0.5);
-    if (hope < 0.47) return false;
+    if (hope < (why ? 0.42 : 0.47)) return false; // they have promised it to each other
     s.stood[p] = s.stood[place] = b.day;
     const won = pro.length * 2 > l.length,
       owing = this.behind(L.home(p)).length,
-      e = b.tell('stood', { by: p, to: old, place, what: o.id, n: pro.length, w: 3, more: { of: l.length, won, because: { owing, tie: part(L.feel(p, old)) } } }); // prettier-ignore
+      e = b.tell('stood', { by: p, to: old, place, what: o.id, n: pro.length, why: why ? [why] : [], w: 3, more: { of: l.length, won, because: { owing, tie: part(L.feel(p, old)) } } }); // prettier-ignore
     for (const q of L.people()) if (L.age(q) > 8 && b.place(q) === place) L.hear(q, e);
     let last = e;
     if (won) {

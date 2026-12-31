@@ -1,6 +1,8 @@
 // What is written in the book of what happened (base/ledger.js), said in words. name(id): what a place, a side or a gang is called.
 import { RANKS } from 'base/trade.js';
-import { TALES } from './wordof.js';
+import { LOSS } from 'base/honours.js';
+import { OVER, TALES } from './wordof.js';
+import { GOODS, some } from 'base/everyday.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -15,8 +17,45 @@ const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows 
     },
   },
   BEAST = { wolf: 'the wolves', stag: 'the stags', bear: 'a bear', raven: 'the ravens' },
-  SEAT = { ruler: 'ruler', commander: 'commander' };
+  SEAT = { ruler: 'ruler', commander: 'commander' },
+  // what the dead was to them, from what they are to the dead (is)
+  KIN = is => (is === 'son' || is === 'daughter' ? 'parent' : is === 'father' || is === 'mother' ? 'child' : is === 'cousin' ? 'cousin' : 'kin'); // prettier-ignore
 const PLEA = { bread: 'bread for the poor', taxes: 'the taxes', peace: 'the war', another: 'the seat' };
+// What a cause would only say again: a step of the same errand, or the same matter told from the other side (a cart robbed, and its driver killed).
+const SAME = { 'set out': () => true, robbed: e => e.kind === 'trader killed', letter: e => e.kind === 'promised', 'carried in': e => e.kind === 'died of wounds', fight: e => e.kind === 'fell avenging' }; // prettier-ignore
+// What is said of how things stand, not of something that happened, does not go after "That was after": what it came of is said instead.
+const STANDS = new Set(['rivals', 'took the cart', 'figure', 'terms', 'called', 'child kept', 'friends', 'regent', 'everybody knows', 'behind the seat', 'looked at', 'word of', 'feeds the poor']); // prettier-ignore
+const again = (e, c) =>
+  STANDS.has(c.kind) ||
+  SAME[c.kind]?.(e) ||
+  (!!c.name && [e.name, e.of, e.who].includes(c.name)) ||
+  (c.kind === e.kind && ['what', 'who', 'of', 'by', 'to'].every(k => c[k] === e[k])); // the same again, as it was the last time
+// Why, in one more sentence, as somebody would add it: the first thing the deed names in `why`, while the ledger (book) still has it, past what
+// would only say the same again. Nothing where there is nothing worth saying, or where it was the traveller's doing: that is not told to them.
+//   because(e, name, book) => 'That was after a cart from Ebbford was robbed.' or null
+export function because(e, name, book) {
+  const c = cause(e, book);
+  if (!c) return null;
+  let s = null;
+  try {
+    s = told(c, name, null);
+  } catch {} // a kind it cannot put into words is not said
+  if (!s || /undefined|null|NaN/.test(s) || s === `${c.kind[0].toUpperCase()}${c.kind.slice(1)}.`)
+    return null;
+  // a name stays as it is; anything else is the middle of a sentence now
+  const names = [c.name, c.who, c.of, ...['by', 'to', 'node', 'from'].map(k => c[k] && name(c[k]))].filter(n => typeof n === 'string'); // prettier-ignore
+  return `That was after ${names.some(n => s.startsWith(n)) ? s : s[0].toLowerCase() + s.slice(1)}`;
+}
+// The deed because() would tell, or null; whoever tells several things at once can see whether it is one of them.
+export function cause(e, book) {
+  let c = e;
+  for (let i = 0; i < 3 && c; i++) {
+    const id = [].concat(c.why ?? [])[0];
+    c = id == null ? null : book?.get(id);
+    if (c && !again(e, c)) break;
+  }
+  return !c || c === e || again(e, c) || c.by === 'you' || c.to === 'you' ? null : c;
+}
 export function told(e, name, when) {
   const by = who(e.by, name),
     to = who(e.to, name),
@@ -31,6 +70,27 @@ export function told(e, name, when) {
       );
     case 'tavern fight':
       return up(`${e.who} and ${e.of} fought in the tavern in ${name(e.node)}, ${{ debt: `over ${e.n} coin`, cheat: 'over the dice', grudge: 'as they do', beer: 'over nothing' }[e.what]}.`); // prettier-ignore
+    case 'rivals':
+      return up(`${e.who} and ${e.of} cannot be in the tavern in ${name(e.node)} at the same time any more${e.n > 1 ? `. They have fought ${e.n} times` : ''}.`); // prettier-ignore
+    case 'made up':
+      return up(`${e.who} and ${e.of} shook hands in the tavern in ${name(e.node)}, and whoever owed paid what they had.`); // prettier-ignore
+    // the fighting pit (base/pit.js)
+    case 'pit fight':
+      return up(`${e.who} beat ${e.of} in the pit in ${name(e.node)}, ${{ 'given up': 'who would not go on', stopped: 'and it was stopped', 'did not come': 'who never came' }[e.what] ?? `in round ${e.n}`}${e.stood ? '. It was not to have been those two' : ''}.`); // prettier-ignore
+    case 'pit champion':
+      return up(e.what === 'kept' ? `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and is still the best there is.` : `${e.who} beat ${e.of} on the great night in ${name(e.node)}, and nobody there is better now.`); // prettier-ignore
+    case 'pit recruit':
+      return up({ glory: `${e.who} boxes in the pit in ${name(e.node)} now, and says it is not for the coin.`, coin: `${e.who} boxes in the pit in ${name(e.node)} now, for ${e.n || 'a little'} coin.`, debt: `${e.who} owes the pit in ${name(e.node)}, and pays with their fists.`, pushed: `${e.who} was put into the ring in ${name(e.node)}. Nobody asked them.`, grudge: `${e.who} is to box in the pit in ${name(e.node)}, to settle something with somebody.` }[e.what]); // prettier-ignore
+    case 'pit fighter hurt':
+      return up(e.by === 'you' ? `you saw to it that ${e.who} will not box for a while.` : `somebody waited for ${e.who} in a lane in ${name(e.node)}, before the evening.`); // prettier-ignore
+    case 'pit debt':
+      return up(`${e.who} owed the pit in ${name(e.node)} ${e.n} coin, and has a broken nose instead.`);
+    case 'pit sold':
+      return up(`it is said in ${name(e.node)} that ${e.who} lay down for money.`);
+    case 'pit death':
+      return up(
+        `${e.who} went into the ring in ${name(e.node)}${e.of ? ` against ${e.of}` : ''} and did not get up.`,
+      );
     case 'inn opened':
       return up(`${e.who} opened a house by the road, where nobody else lives, and calls it ${e.what}.`);
     case 'inn shut':
@@ -47,6 +107,18 @@ export function told(e, name, when) {
             ? `${by} fetched the wheels and the good boards of a broken cart, and left the rest to the grass.`
             : `${by} fetched home what was left of a broken cart.`,
       );
+    case 'taken up':
+      return up(
+        {
+          kept: `${by} took in what was lying there. It is kept for ${to}, for a while.`,
+          stolen: `${by} took what ${to} had left lying, and did not ask.`,
+          back: `${to} fetched back what had been left lying.`,
+        }[e.what] ?? `${by} found something worth having, and nobody came back for it.`,
+      );
+    case 'given back':
+      return up(`${by} gave ${to} back what had been found on the road.`);
+    case 'nobody asked for it':
+      return up(`nobody came for what had been found, and ${to} has kept it.`);
     case 'fight':
       return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
     case 'gathered':
@@ -91,10 +163,13 @@ export function told(e, name, when) {
     case 'mended':
       return up(`${by} mended an old cabin.`);
     case 'cleared':
+      if (e.of) return up(`${e.by}, the judge of ${name(e.to)}, let ${e.name} go: nobody could say for certain that it was them, over ${OVER[e.over] ?? `stolen ${e.of}`}.`); // prettier-ignore
       if (e.name) return up(`${e.name} was let go in ${to}. It had been somebody else.`); // of a theft of spears
       return up(`${by} met ${e.n} people in the deep forest who will not wait there again.`);
     case 'beaten':
-      return up(`${by} beat ${e.name} in ${to}${e.stood ? `, until ${e.stood} and others stepped in` : ', and nobody did anything'}.`);
+      return up(
+        `${by} beat ${e.name} in ${to}${e.stood ? `, until ${e.stood} and others stepped in` : ', and nobody did anything'}.`,
+      );
     case 'judged':
       return up(`you stood before the seat of ${by}, and were ${{ warned: 'warned', fined: 'made to pay', shamed: 'stood in the square for everybody to see', banished: 'sent away', cleared: 'let go, since nobody could say for certain that it was you' }[e.what]}.`); // prettier-ignore
     case 'let back':
@@ -119,12 +194,26 @@ export function told(e, name, when) {
       return up(`${by} brought food to ${to} when there was none.`);
     case 'bad harvest':
       return up('the rains failed, and there was little to bring in.');
+    case 'letter':
+      return up(`a bird came to ${to} with a letter from ${by}.`);
+    case 'promised':
+      return up(`${to} was promised bread, and none came.`);
+    case 'letters read':
+      return up(
+        e.what === 'forgiven'
+          ? `${by} had changed a letter out of pity, and was forgiven for it.`
+          : e.what === 'wronged'
+            ? `${by}, who kept the birds in ${to}, was sent away over letters that a hawk had.`
+            : `${by}, who kept the birds in ${to}, had been ${{ gang: 'selling the letters to thieves', rival: 'letting the other side read the letters', guard: 'changing the letters, for the commander', grain: 'keeping letters back, for the granary' }[e.of] ?? 'keeping what was not theirs to keep'}, and was ${e.what}.`,
+      );
     case 'hungry':
       return up(`${name(e.to)} was going hungry.`);
     case 'road given up':
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'sickness':
-      return up(`a fever went through ${name(e.to)}${e.from ? `, and they say it came from ${e.from}` : ''}.`);
+      return up(
+        `a fever went through ${name(e.to)}${e.from ? `, and they say it came from ${e.from}` : ''}.`,
+      );
     case 'sickness over':
       return up(`the fever in ${name(e.to)} burnt itself out.`);
     case 'many died':
@@ -157,10 +246,14 @@ export function told(e, name, when) {
       return up(`${e.name} let ${e.n} of the people before the gates of ${name(e.to)} count as its own.`);
     case 'cheat caught':
       return up(`the guards took ${e.name} by the collar before the gates of ${name(e.to)}, for selling what it was not${e.n > 2 ? ', and that was once too often' : ''}.`); // prettier-ignore
+    case 'figure':
+      return up(
+        `in ${name(e.to)} they have a name for whoever ${{ softly: 'robs carts and harms nobody', bynight: 'comes in the night and is gone with half of it', bloody: 'robs carts and leaves the dead lying', kills: 'kills on the road and takes nothing', gives: 'leaves bread and coin and is never seen', hurts: 'leaves people lying in a lane with nothing broken that will not mend' }[e.way]}${e.also ? `, and ${{ gives: 'gives it away again', softly: 'takes it from the carts', bynight: 'takes it from the carts by night' }[e.also] ?? 'more besides'}` : ''}: ${e.called}. ${e.n} times now, they say.`,
+      );
     case 'word of':
       return up(TALES[e.did](e, name(e.to)));
     case 'before the judge':
-      return up(`${e.by}, the judge of ${name(e.to)}, ${e.what === 'banished' ? `sent ${e.name} out of the city` : `had ${e.name} stand in the square until noon`}, over stolen ${e.of}.`); // prettier-ignore
+      return up(`${e.by}, the judge of ${name(e.to)}, ${{ banished: `sent ${e.name} out of the city`, warned: `warned ${e.name}`, fined: `made ${e.name} pay` }[e.what] ?? `had ${e.name} stand in the square until noon`}, over ${OVER[e.over] ?? `stolen ${e.of}`}.`); // prettier-ignore
     case 'moved inside':
       return up(`${e.name} has saved enough for a room inside ${name(e.to)}, and has given the hut away.`);
     case 'house built':
@@ -170,8 +263,12 @@ export function told(e, name, when) {
     case 'trader killed':
       return up(`${e.name}, who drove for ${name(e.to)}, was killed on the road${e.by ? ` by ${by}` : ''}.`);
     case 'sworn':
+      return up(`${e.name} of ${name(e.by)} went after ${to}, for ${e.of}, their ${KIN(e.is)}.`);
+    case 'fell avenging':
+      return up(`${e.name} of ${to} went after ${by} for ${e.of}, and was killed.`);
+    case 'took the cart':
       return up(
-        `${e.name} of ${name(e.by)} went after ${to}, for ${e.of}, their ${e.is === 'son' || e.is === 'daughter' ? 'parent' : e.is === 'father' || e.is === 'mother' ? 'child' : e.is === 'cousin' ? 'cousin' : 'kin'}.`,
+        `${e.name} drives for ${name(e.by)} now${e.of ? `, in place of ${e.of}, their ${KIN(e.is)}` : ''}.`,
       );
     case 'sent':
       return up(`${name(e.by)} sent ${RANKS[e.rank]?.name ?? 'somebody'} after ${to}.`);
@@ -230,7 +327,20 @@ export function told(e, name, when) {
       if (e.what === 'ruler' && e.child !== undefined)
         return up(`${e.name}, who is ${e.child}, became ruler of ${name(e.by)}.`);
       if (e.what === 'ruler' && e.maker) return up(`${e.name} became ruler of ${name(e.by)}. ${{ coin: `${e.maker} was paid for that, they say.`, kin: `${e.maker} saw to it, for the family.`, secret: `${e.maker} saw to it, and nobody knows why.` }[e.for] ?? HEIR.ruler[e.sort]}`); // prettier-ignore
+      if (e.because === 'ranks') return up(`${e.name} commands the guard of ${name(e.by)} now, and was once an ordinary man in it.`); // prettier-ignore
       return up(`${e.name} became ${SEAT[e.what]} of ${name(e.by)}. ${HEIR[e.what][e.sort]}`);
+    case 'maimed':
+      return up(`${e.name} lost ${LOSS[e.what] ?? `a ${e.what}`} ${e.how === 'a blade' ? `in the fighting near ${e.place}` : e.how === 'the barber' ? `under the saw in ${e.place}` : `to ${e.how} near ${e.place}`}, and lived.`); // prettier-ignore
+    case 'led to victory':
+      return up(`${e.rank ? 'Commander ' : ''}${e.name}${e.what ? `, who had lost ${LOSS[e.what]},` : ''} led the men of ${by} to victory over ${to} near ${e.place}.${e.n > 2 ? ` That makes ${e.n}.` : ''}`); // prettier-ignore
+    case 'honoured':
+      return up(`${e.from} hung a medal on ${e.name} for what happened near ${e.place}.`);
+    case 'fell in battle':
+      return up(`${e.name} of ${by} fell near ${e.place}, with the medal on.`);
+    case 'accident':
+      return up(`${e.says}, near ${e.place}.`);
+    case 'came through':
+      return up(`everybody had given ${e.name} up, near ${e.place}. ${e.by ?? 'The barber'} had not, and ${e.name} is up again.`); // prettier-ignore
     case 'regent':
       return up(`${e.name} is ${e.n}, so ${e.by} rules ${to} until that is old enough.`);
     case 'gave it back':
@@ -335,8 +445,10 @@ export function told(e, name, when) {
       return up(`${by} gave ${e.name} bread for ${to}${e.war ? ', in the middle of the war' : ''}.`);
     case 'bread stolen':
       return up(`${e.name} of ${name(e.by)} took a sack of grain from ${to}.`);
+    case 'bread refused':
+      return up(`${by} sent ${e.name} of ${to} home without bread. The last one from there had gone off with a sack.`); // prettier-ignore
     case 'heard':
-      return up(`${e.who ?? by} listened to ${e.name} of ${to}, and promised guards for the road.`);
+      return up(`${e.who ?? by} listened to ${e.name} of ${to}, and ${e.what === 'bread' ? 'had a cart of grain sent after them' : 'promised guards for the road'}.`); // prettier-ignore
     case 'not heard':
       return up(`${e.name} of ${to} walked all the way to ${name(e.by)}, and nobody there listened.`);
     case 'came home':
@@ -347,6 +459,10 @@ export function told(e, name, when) {
       return up(`${e.who} in ${to} got well. ${e.by === 'you' ? 'You' : e.name} brought the medicine.`);
     case 'died waiting':
       return up(`${e.name} died in ${to}. ${e.of} had gone for medicine.`);
+    case 'carried in':
+      return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} more` : ''} could not walk any more, and ${e.n > 1 ? 'were' : 'was'} brought in to ${to} from the road.`); // prettier-ignore
+    case 'died of wounds':
+      return up(`${e.name}, who was hurt on the road, has died of it in ${to}.`);
     case 'waylaid':
       return up(`${e.name} of ${to} was robbed on the road by ${by}, and left sitting there.`);
     case 'joined them':
@@ -393,6 +509,36 @@ export function told(e, name, when) {
         does = { ran: 'ran out into the dark', 'lay still': 'would not get up any more', struck: 'beat on whatever was within reach', shouted: 'shouted until it was light', hid: 'crept under a blanket and stayed there', wept: 'could not stop weeping', watched: 'stood staring at the trees and did not hear anybody', held: 'held on to somebody and would not let go' }[e.how]; // prettier-ignore
       return up(`${e.name} of ${to}${dread} ${does ?? 'could bear no more'}.`);
     }
+    case 'ate the dead':
+      return up(
+        `${e.name} died of hunger in the snow, among ${by}, and was not buried. ${e.n} of them saw the thaw, and none of them says on what.`,
+      );
+    case 'left food':
+      return up(
+        `${by} came out of the wood to ${to} with baskets, ${e.n} loads of nuts, roots and dried meat, set them down by the well and went again.`,
+      );
+    case 'made a gift':
+      return up(
+        `${by} have left ${to} something to keep: ${{ garlands: 'garlands on the well and over every door', 'a painted post': 'a post by the road, painted all the way up', 'a bench': 'a bench under the tree, carved with leaves', 'a bed of flowers': 'a bed of flowers where the dung heap was' }[e.what] ?? e.what}.`,
+      );
+    case 'took the place':
+      return up(
+        `${by} walked into ${to} by day, ${e.n} of them, and stayed. They have put stakes round it, taller than the roofs.`,
+      );
+    case 'blood feast':
+      return up(
+        `There are fires inside the stakes at ${to}, and drums, and the gate stands open. ${by} are feasting, and nobody asks on what.`,
+      );
+    case 'went to free':
+      return up(`${e.n} men have marched for ${to}, to fetch out whoever is still alive inside the stakes.`);
+    case 'gave themselves up':
+      return up(
+        `${e.n} men went in at the open gate of ${to} and it was shut behind them. ${by} stood on the roofs with torches. The men laid down their arms.`,
+      );
+    case 'came home maimed':
+      return up(`${e.n} men came back to ${to}, on carts and on foot. Not one of them has a right arm.`);
+    case 'left the place':
+      return up(`${by} are gone from ${to}, after ${e.n} days. The stakes are still standing.`);
     case 'stole food':
       return up(`${by} took food from ${to} in the night.`);
     case 'caught stealing':
@@ -461,6 +607,58 @@ export function told(e, name, when) {
       return up(`${e.name} stood on a box in ${to} and foretold ${e.what === 'rain' ? 'rain, and it rained' : 'dry days, and they were dry'}.`); // prettier-ignore
     case 'stripped':
       return up(`${e.name}, who goes from village to village, was stopped on the road by ${by} and left with nothing but a shirt.`); // prettier-ignore
+    // small things that happen to what is in a larder (base/befalls.js), and asks about them (base/needs.js): said of any good by its entry alone
+    default:
+      return GOODS[e.what] ? larder(e, name, up) : up(`${e.kind}.`);
+  }
+}
+const of = (e, name, k = 'node') => `${e.name} of ${name(e[k])}`;
+function larder(e, name, up) {
+  const many = GOODS[e.what].many,
+    them = some(e.what, e.n ?? 2),
+    at = name(e.node),
+    you = e.by === 'you';
+  switch (e.kind) {
+    case 'helped themselves':
+      return up(`${of(e, name, 'to')} took ${them} from ${at}${e.quiet ? ', and nobody saw' : ''}.`);
+    case 'gave away':
+      return up(
+        e.carry
+          ? `${of(e, name)} set aside ${them} for ${name(e.to)}, where they had none.`
+          : e.quiet
+            ? `${of(e, name)} left ${them} at a door in ${name(e.to)}, and told nobody at home.`
+            : `${of(e, name)} gave ${them} to ${name(e.to)}, where they had none.`,
+      );
+    case 'went off':
+      return up(`${them} went off in ${at}, where there were more than anybody could eat.`);
+    case 'got at':
+      return up(
+        `${e.by === 'boar' ? 'the boar came out of the wood and' : 'a goat got out and'} got at the ${many} in ${at}.`,
+      );
+    case 'bought up':
+      return up(`${of(e, name, 'to')} bought up the last ${many} in ${at}${e.of ? `, that ${e.of} had meant to have` : ''}.`); // prettier-ignore
+    case 'blamed for it':
+      return up(`${e.of} of ${at} says that ${e.name} of ${name(e.to)} took the ${many}.`);
+    case 'owned to it':
+      return up(`${e.name} owned that ${e.gift ? `the ${many} were a gift` : `it was ${e.name} who took the ${many}`}, and not ${e.of}.`); // prettier-ignore
+    case 'fetched elsewhere':
+      return up(`${of(e, name)} walked to ${name(e.to)} for ${them}, since nobody had brought any.`);
+    case 'ask over': {
+      const who = `${e.name} of ${at}`;
+      return up(
+        {
+          helped: you ? `you helped ${who} with ${them}.` : `${who} was helped with ${them}.`,
+          refused: `you would not help ${who} with ${them}.`,
+          kept: `you kept the ${many} that ${who} had given you.`,
+          'sold on': `you sold the ${many} that ${who} had given you, somewhere else.`,
+          told:
+            e.dir === 'hush'
+              ? `you told on ${who}, over the ${many}.`
+              : `you told ${who} who had the ${many}.`,
+          other: `${e.of ?? 'a neighbour'} saw to it for ${who}: ${them}.`,
+        }[e.how] ?? `${who} asked about ${many}.`,
+      );
+    }
     default:
       return up(`${e.kind}.`);
   }

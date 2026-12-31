@@ -1,0 +1,81 @@
+// Boxing (base/boxing.js): two people with their fists, worked out as it goes. Nothing in it is a film; these hold it to being a fight all the same.
+import './hooks.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { Bout, HALF } = await import('base/boxing.js'),
+  { pose } = await import('base/acting.js'),
+  like = o => ({ skill: 0.6, strong: 0.5, tough: 0.5, quick: 0.5, heart: 0.6, bold: 0.5, ...o }),
+  said = b => JSON.stringify(b.over);
+
+test('the same bout ends the same, in whatever pieces it is worked out', () => {
+  for (let s = 0; s < 4; s++) {
+    const a = new Bout(s, like(), like({ lefty: true })),
+      b = new Bout(s, like(), like({ lefty: true }));
+    a.run();
+    for (let i = 0; !b.over && i < 4e5; i++) b.step([0.016, 0.033, 0.25, 0.007][i % 4]);
+    assert.equal(said(a), said(b));
+  }
+});
+test('nobody knows who wins between equals, and the better one mostly does', () => {
+  const wins = (x, y, n) =>
+      Array.from({ length: n }, (_, s) => new Bout(s + 50, x, y).run().won).filter(w => !w).length,
+    even = wins(like(), like(), 24);
+  assert.ok(even > 5 && even < 19, `${even} of 24`);
+  assert.ok(wins(like({ skill: 0.9, strong: 0.7 }), like({ skill: 0.25 }), 12) >= 10);
+});
+test('everything a fight is made of happens, and a fight lasts', () => {
+  const seen = {},
+    long = [];
+  for (let s = 0; s < 6; s++) {
+    const b = new Bout(s + 9, like({ skill: 0.8 }), like({ skill: 0.8 }));
+    while (!b.over) {
+      b.step(0.1);
+      for (const n of b.news) seen[n.what] = (seen[n.what] ?? 0) + 1;
+      b.news.length = 0;
+    }
+    long.push(b.t);
+  }
+  for (const w of ['hit', 'blocked', 'missed', 'down', 'round']) assert.ok(seen[w] > 5, `${w}: ${seen[w]}`);
+  long.sort((a, b) => a - b);
+  assert.ok(long[3] > 90, `half of them are over in ${long[3]} s`);
+});
+test('bodies stay whole, on their feet and inside the ropes, and never jump', () => {
+  const b = new Bout(3, like({ skill: 0.8 }), like({ skill: 0.7 })),
+    last = [null, null],
+    a = new Float64Array(63);
+  let jumps = 0,
+    n = 0;
+  while (!b.over && b.t < 400) {
+    b.step(1 / 50);
+    b.news.length = 0;
+    b.men.forEach((m, i) => {
+      const l = m.look;
+      assert.ok(Math.abs(l.x) < HALF + 1.2 && Math.abs(l.z) < HALF + 1.2, `${l.x} ${l.z}`);
+      if (!l.plays) return void (last[i] = null);
+      if (l.plays.made) a.set(l.plays.made);
+      else pose(l.plays.name, l.plays.t, a, l.plays);
+      assert.ok(a.every(Number.isFinite));
+      const now = [l.x, l.z, l.plays.made ? a[1] : null];
+      if (last[i]) (n++, (jumps += Math.hypot(now[0] - last[i][0], now[1] - last[i][1]) > 0.12)); // 6 metres in a second
+      last[i] = now;
+    });
+  }
+  assert.ok(n > 2000);
+  assert.ok(jumps <= 3, `${jumps} jumps in ${n}`);
+});
+test('one who is paid to go down goes down', () => {
+  const b = new Bout(4, like({ skill: 0.9 }), like(), { throws: { who: 0, round: 2 } });
+  assert.equal(b.run().won, 1);
+  assert.ok(b.over.fixed);
+});
+test('two who cannot knock each other down any more are stopped', () => {
+  let stopped = 0;
+  for (let s = 0; s < 6; s++) {
+    const [a, b] = [{ strong: 0.05, tough: 1, heart: 1, skill: 0.2 }, { strong: 0.05, tough: 1, heart: 1, skill: 0.15 }].map(like), // prettier-ignore
+      B = new Bout(s + 70, a, b);
+    while (!B.over && B.t < 6000) (B.step(0.1), (B.news.length = 0));
+    assert.ok(B.over, `still at it after ${B.t} s, in round ${B.round}`);
+    stopped += B.over.how === 'stopped';
+  }
+  assert.ok(stopped > 0);
+});

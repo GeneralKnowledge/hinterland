@@ -40,6 +40,34 @@ canvas {
   transition: opacity 2.4s;
   pointer-events: none;
 }
+/* A picture that is there before the game is: <div id="still"><img><h1></h1><p></p></div> in the page itself. The title comes up over it. */
+#still,
+#still img {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.8s;
+}
+#still h1 {
+  position: absolute;
+  left: clamp(20px, 6vmin, 64px);
+  bottom: calc(clamp(20px, 6vmin, 64px) + 130px);
+}
+/* Only how much it is seen changes: that goes on while the program is busy and can't draw anything. */
+#still p {
+  position: absolute;
+  left: clamp(20px, 6vmin, 64px);
+  bottom: calc(clamp(20px, 6vmin, 64px) + 80px);
+  will-change: opacity;
+  animation: wait 1.6s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  from {
+    opacity: 0.35;
+  }
+}
 #title,
 #menu {
   position: fixed;
@@ -197,15 +225,15 @@ input[type='range'] {
   transition: opacity 0.4s;
 }
 #pause {
-  top: 14px;
-  right: 14px;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
 }
 #rest[hidden] {
   display: none !important;
 }
 #rest {
-  right: 18px;
-  bottom: 22px;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
   min-height: 56px;
   border-radius: 28px;
 }
@@ -263,10 +291,18 @@ body:not(.play) .hud,
 .held .hud {
   display: none;
 }
+/* The tests' own pages are light on dark in every game, whatever colours it has for its pages (vellum.js has dark ink for parchment). */
+#bench,
+#tour {
+  --ink: #fff4e2;
+  --paper: #1b1210;
+  --faint: #d8c6ac;
+  color: var(--ink);
+}
 #bench {
   position: fixed;
-  left: 14px;
-  top: 14px;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  top: max(14px, env(safe-area-inset-top, 0px));
   right: 90px;
   padding: 10px 14px;
   max-width: 26em;
@@ -302,7 +338,7 @@ body:not(.play) .hud,
 }
 #bench th {
   font-weight: 400;
-  opacity: 0.75;
+  color: var(--faint);
 }
 #bench td,
 #bench th {
@@ -343,8 +379,10 @@ body:not(.play) .hud,
   border-radius: 2px;
   font-variant-numeric: tabular-nums;
 }
+#tour :is(p, button) {
+  background: #1b1210f0;
+}
 #tour button {
-  background: #1b1210d0;
   flex: none;
 }
 #tour.cover {
@@ -363,6 +401,10 @@ body:not(.play) .hud,
 #unkept,
 #testing {
   opacity: 0.85;
+}
+#made {
+  opacity: 0.6;
+  font-size: 14px;
 }
 .offer {
   right: 18px;
@@ -395,7 +437,7 @@ body:not(.play) .hud,
   margin-right: 0;
 }
 #land {
-  top: 14px;
+  top: max(14px, env(safe-area-inset-top, 0px));
   left: 50%;
   translate: -50%;
 }
@@ -403,7 +445,7 @@ body:not(.play) .hud,
   position: fixed;
   left: 0;
   right: 0;
-  top: 70px;
+  top: calc(56px + max(14px, env(safe-area-inset-top, 0px)));
   max-width: none;
   text-align: center;
   font-size: 16px;

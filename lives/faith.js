@@ -110,7 +110,7 @@ export class Faith {
     this.#credits(news);
     for (const x of this.beliefs) this.#judged(x, news);
     this.#blames(news);
-    for (const p of this.L.grown()) if (this.b.is(p) && !this.b.get(p).ill) this.#does(p);
+    for (const p of this.L.movers()) if (this.b.is(p) && !this.b.get(p).ill) this.#does(p);
     for (const x of this.beliefs) this.#gathers(x);
     if (this.b.day % 8 === 0) for (const x of this.beliefs) this.#grows(x);
     if (this.b.day % 24 === 0) this.#season();
@@ -806,7 +806,7 @@ export class Faith {
       sum = Object.values(because).reduce((a, v) => a + v, 0),
       head = this.head(x);
     if (this.season === 1 || sum + 0.2 * (L.temper(head).bold - 0.5) < 0.26 || this.chance() > 0.25) return;
-    const sure = this.members(g).filter(p => x.minds[p] > 0.32 && !b.get(p).ill),
+    const sure = this.members(g).filter(p => x.minds[p] > 0.32 && !b.get(p).ill && L.home(p)), // whoever was sent away or is not at home (slots.js, missing.js) is not there to go
       go = sure.filter(p => {
         // Whoever has a husband or wife who does not believe in it has to be very sure
         const w = now(b.get(p).wed);

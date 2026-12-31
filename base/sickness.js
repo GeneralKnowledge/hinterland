@@ -2,7 +2,7 @@
 // with people: whoever sets out from a place where many lie ill may carry it, to the next house they sleep in and the town they are bound for, and home again.
 // Where a game knows who lives in a place, they are its people (residents.js): they fall ill, and one of them dies, not a number. A place that keeps a
 // book of its own about who is ill (ails) is asked, and is told when somebody has brought it.
-// Kept in trade.s.sick: { node or inn: { n: share of them who lie ill, had: share who had it, day: since when, from, due } }.
+// Kept in trade.s.sick: { node or inn: { n: share of them who lie ill, had: share who had it, day: since when, from, due, e: the 'sickness' deed } }.
 import { draw } from './random.js';
 
 const YEAR = 96,
@@ -35,7 +35,12 @@ export class Sickness {
     if (trade.residents.ails(id) !== null) return this.of(id) < MANY && trade.residents.catches(id, 1, from);
     const S = (this.s[id] ??= { n: 0, had: 0, day: 0 });
     if (S.n > 0 || S.had > 0.4) return false;
-    Object.assign(S, { n: max(0.01, 1.5 / N.folk), day: trade.day, from: trade.node[from]?.name, told: false });
+    Object.assign(S, {
+      n: max(0.01, 1.5 / N.folk),
+      day: trade.day,
+      from: trade.node[from]?.name ?? null,
+      told: false,
+    });
     return !!n;
   }
   // Whoever sets out, and whoever arrives. p: a party of trade.js.
@@ -72,7 +77,12 @@ export class Sickness {
         if (this.r() < 0.0005 * (n.kind === 'city' ? 3 : 1) * (1 + 5 * N.hunger + 5 * cold + (season === 3 ? 1.5 : 0))) this.seeds(n.id, null); // prettier-ignore
         continue;
       }
-      const more = 0.34 * (season === 3 ? 1.25 : 1) * (1 + 0.4 * N.hunger + 0.4 * cold) * S.n * max(0, 1 - S.n - S.had),
+      const more =
+          0.34 *
+          (season === 3 ? 1.25 : 1) *
+          (1 + 0.4 * N.hunger + 0.4 * cold) *
+          S.n *
+          max(0, 1 - S.n - S.had),
         well = 0.13 * S.n;
       S.n = max(0, S.n + more - well);
       S.had = min(1, S.had + well);
@@ -89,9 +99,10 @@ export class Sickness {
     const { trade } = this;
     if (now >= MANY && now * trade.s.nodes[n.id].folk > 2.5 && !S.told) {
       S.told = true;
-      trade.note('sickness', n, { to: n.id, from: S.from, w: 1 });
+      S.e = trade.note('sickness', n, { to: n.id, from: S.from, w: 1 })?.id; // what is done about it names it (jobs.js)
     } else if (S.told && now < 0.01) {
       S.told = false;
+      delete S.e;
       trade.note('sickness over', n, { to: n.id, w: 0 });
     }
   }

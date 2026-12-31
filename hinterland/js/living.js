@@ -11,45 +11,50 @@ export function living(g) {
   const { vale, sands, woods, cities, roads, farms } = g,
     town = c => ({
       name: c.name,
-      ready: () => !c.street || !!c.street.street && !c.street.before(),
+      ready: () => !c.street || (!!c.street.street && !c.street.before()),
       tend: ms => c.lives(ms),
-      hour: () => {
-        void c.places.works; // who sits in its tavern
-        c.street?.goes();
-      },
       day: d => c.goes(d),
     });
-  return new Clock(
-    [
-      {
-        name: 'roads',
-        hour: d => {
-          void g.needs.needs; // who really lives and makes what, as soon as the days go by
-          roads.trade.advance(d);
-        },
+  return new Clock([
+    // The streets first: whoever is seen lives by the minute (street/street.js, tend), and is through with the hour when the clock comes to it. If the others only
+    // lived it after the roads, a purse in the street somebody stands in would hold something else for the pit, the judge or a cart than it would without them.
+    {
+      name: 'streets',
+      hour: () => {
+        for (const c of cities) {
+          void c.places.works; // who sits in its tavern
+          c.street?.goes();
+        }
       },
-      {
-        name: 'valley',
-        ready: () => vale.ready,
-        tend: ms => vale.lives(ms),
-        hour: d => vale.world.advance(d),
+    },
+    {
+      name: 'roads',
+      hour: d => {
+        void g.needs.needs; // who really lives and makes what, as soon as the days go by
+        roads.trade.advance(d);
       },
-      ...[[sands, realm], [woods, shire]].map(([land, of]) => ({
+    },
+    {
+      name: 'valley',
+      ready: () => vale.ready,
+      tend: ms => vale.lives(ms),
+      hour: d => vale.world.advance(d),
+    },
+    ...[[sands, realm], [woods, shire]].map(([land, of]) => ({
         name: land.name,
         ready: () => land.realms.settle(at(of), 0),
         tend: ms => land.realms.settle(at(of), ms),
         hour: d => land.realms.hour(d),
       })), // prettier-ignore
-      {
-        name: 'villages',
-        ready: () => woods.village.told,
-        tend: ms => woods.village.lives(ms),
-        day: () => woods.village.lives(),
-      },
-      { name: 'farms', day: d => farms.goes(d) },
-      ...cities.map(town),
-      { name: 'wounds', hour: d => g.surgeons.goes(d) },
-      { name: 'till', hour: () => g.till.goes() },
-    ],
-  );
+    {
+      name: 'villages',
+      ready: () => woods.village.told,
+      tend: ms => woods.village.lives(ms),
+      day: () => woods.village.lives(),
+    },
+    { name: 'farms', day: d => farms.goes(d) },
+    ...cities.map(town),
+    { name: 'wounds', hour: d => g.surgeons.goes(d) },
+    { name: 'till', hour: () => g.till.goes() },
+  ]);
 }

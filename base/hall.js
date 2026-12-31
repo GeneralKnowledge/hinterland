@@ -184,8 +184,8 @@ export const taproom = ({
         server: [{ x: 3.2, z: 1.9, yaw: -2.4 }, { x: -2.4, z: 1.5, yaw: -2.6 }, { x: -2.6, z: -1.2, yaw: 0.8 }, { x: 0.6, z: -1.3, yaw: 0.1 }], // prettier-ignore
         pupil: [
           { x: 1.4, z: 0.4, yaw: 2.2, act: 'sweep' },
-          { x: -2.4, z: 1.5, yaw: -2.6, act: 'interact' },
-          { x: 0.6, z: -1.3, yaw: 0.1, act: 'interact' },
+          { x: -2.4, z: 1.5, yaw: -2.6, act: 'serves' },
+          { x: 0.6, z: -1.3, yaw: 0.1, act: 'serves' },
         ],
         brawl: [
           { x: -0.6, z: -0.5 },
@@ -376,7 +376,7 @@ export const smithy = {
       spots: {
         smith: [
           { x: ANVIL.x + 0.02, z: ANVIL.z + 0.55, yaw: 0, act: 'smith', high: 0.77 },
-          { x: FORGE.x + 0.1, z: FORGE.z - 1.0, yaw: PI, act: 'interact' },
+          { x: FORGE.x + 0.1, z: FORGE.z - 1.0, yaw: PI, act: 'blowsfire' },
           { x: 1.0, z: -3.0, yaw: 0.2, act: 'idle-foldarms' },
         ],
         striker: [

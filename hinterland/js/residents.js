@@ -20,6 +20,8 @@ export function residents(g, trade) {
       own: true, // they hide things, steal and are found out by themselves (lives/)
       at: node => village.residents(node),
       of: id => village.resident(id),
+      // one of them as things stand, without waking a village nobody has been near (false: nobody known)
+      any: (node, u) => village.known(node)?.[Math.floor(u * village.known(node).length)] ?? (OWN.includes(node) ? false : null), // prettier-ignore
       tie: (p, q) => Math.max(0, village.L.feel(p, q)),
       pay: (id, n) => village.into(id, 'coin', n),
       feed: (id, n) => village.into(id, 'bread', n),
@@ -31,6 +33,7 @@ export function residents(g, trade) {
       hurt,
     });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
+  for (const c of g.cities ?? []) c.pit?.tells(trade.works[trade.set.sides[c.side].seat]?.pit);
   // Whoever is playing, for those who have lost something and wonder (base/cases.js). They live nowhere in particular.
   R.add('you', {
     at: () => null,
@@ -132,7 +135,17 @@ export function residents(g, trade) {
         if (node !== city.name) return null;
         const l = this.at(node) ?? [],
           k = Math.floor(u * (l.length + 990));
-        return how !== 'war' && k < l.length ? l[k] : (city.thousand?.any((u * 7919) % 1, how === 'war', city.thousand.office) ?? false);
+        return how !== 'war' && k < l.length
+          ? l[k]
+          : (city.thousand?.any((u * 7919) % 1, how === 'war', city.thousand.office) ?? false);
+      },
+      // A household of the street, the grown of it; or of the thousand, whoever belongs to it.
+      kin(id) {
+        const p = person(id),
+          s = p && S();
+        if (p) return s.grown(s.of(p)).map(q => `${city.name}:${BODY + q.id}`);
+        const i = city.thousand?.at(id) ?? -1;
+        return i < 0 ? [] : city.thousand.family(i).map(k => city.thousand.mind(k));
       },
       // As many of the street lie ill as in the rest of the city.
       catches(node, n) {

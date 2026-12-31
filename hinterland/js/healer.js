@@ -119,7 +119,7 @@ export class Healing {
         there = near && this.#door(house, 1),
         aside = spot([q.yard[0] + 1.3, q.yard[1] - 0.6]),
         come = 0.05 + (there ? D(there, yard) / speed : 0.12);
-      add(t, spot(q.herbs), at(spot(q.herbs), q.herbsAt, 'interact'));
+      add(t, spot(q.herbs), at(spot(q.herbs), q.herbsAt, 'plants'));
       add(come - 0.012, yard, {
         act: 'idle-talking',
         yaw: Math.atan2(yard[0] - aside[0], yard[1] - aside[1]),
@@ -171,9 +171,9 @@ export class Healing {
     const steps = [
       [rack, at(rack, q.rackAt, 'interact'), 0.05],
       [bed, at(bed, q.bedAt, 'fixing-kneeling'), 0.07],
-      [pot, at(pot, q.potAt, 'interact'), 0.12],
+      [pot, at(pot, q.potAt, 'stir'), 0.12],
       [seat, { act: 'sitting-idle', seat: 'bench', yaw: e.o.yaw }, 0.06],
-      [pot, at(pot, q.potAt, 'interact'), 0.09],
+      [pot, at(pot, q.potAt, 'stir'), 0.09],
     ];
     for (const [p, o, long] of steps) {
       if (t + 0.02 > 0.66) break;

@@ -1,5 +1,7 @@
 // A battle (battle.js) as it is seen. The nearest have bodies: whoever stands is handed to People's fighting, whoever lies there, or carries somebody, gets
 // the pose for it. The others are drawn by a Throng (crowd.js), and fight by the same rules without bodies.
+import { runs, waits } from './relief.js';
+import { Rescues } from './rescues.js';
 import { GEAR, WEAR, Throng } from './crowd.js';
 import * as THREE from './vendor/three.module.min.js';
 import { ward, PART } from './moves.js';
@@ -115,7 +117,7 @@ export class Battlefield {
         tall: people.list.find(o => o.id === m.id)?.tall,
       });
     };
-    battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR' }[part], n * 1.2); // prettier-ignore
+    battle.onTrod = (m, n, part) => people.wounds.add(m.p, { head: 'head', chest: 'back', belly: 'belly', leg: Math.random() < 0.5 ? 'legL' : 'legR', arm: Math.random() < 0.5 ? 'armL' : 'armR' }[part] ?? 'back', n * 1.2); // prettier-ignore
     battle.onFalls = (m, x, z) => {
       const o = people.list.find(o => o.id === m.id);
       if (o) people.brawls?.floor(o, x, z);
@@ -123,8 +125,12 @@ export class Battlefield {
     for (const m of battle.men) {
       m.p.kit = m; // what they carry can change: people throw down their shields
       m.body = true;
+      const was = people.wounds.tells(m.p);
+      if (was) battle.seasoned(m, was);
     }
     if (battle.men.length > near) this.throng = Battlefield.throng(people);
+    this.rescues = new Rescues(people, battle);
+    people.shown = dt => this.rescues.write(dt);
   }
   // One for all battles of the same People.
   static throng(people) {
@@ -192,12 +198,14 @@ export class Battlefield {
   update(dt) {
     this.battle.update(dt);
     for (const m of this.battle.men) if (m.ends) this.#falls(m, dt);
+    this.rescues.step(dt);
   }
   // lies: whoever died here stays lying in the world they are of, for those who come to see to them
   stop(lies = false) {
     if (lies)
       for (const m of this.battle.men)
         if (m.mode === 'dead' && m.body) this.people.lie(m.world, m.p, m.x, m.z, m.world.s.hour / 24, m.yaw);
+    this.people.shown = null;
     for (const o of this.steel ?? []) this.people.stage.take(o.put);
     this.steel = null;
     this.people.stuck?.air.delete(this.air);
@@ -226,7 +234,14 @@ export class Battlefield {
     this.#flying();
     throng?.begin();
     for (const m of battle.men) {
-      const up = (m.mode === 'fight' || m.mode === 'flee') && !m.takes && !m.iron && !m.held && !m.hangs;
+      const up =
+        (m.mode === 'fight' || m.mode === 'flee') &&
+        !m.takes &&
+        !m.pulls &&
+        !m.iron &&
+        !m.held &&
+        !m.hangs &&
+        !this.#idles(m);
       const near = up && m.body;
       if (near && !m.near) {
         // a blow begun without a body has no movement to go on with
@@ -234,13 +249,18 @@ export class Battlefield {
         m.lands = 0;
       }
       m.near = near;
+      if (!near && m.pain) ((m.pain = null), (m.flat = Math.min(m.flat ?? 0, 1.5)));
       if (m.near) fray.set(m.id, m);
       else fray.delete(m.id);
       if (m.mode === 'gone') continue;
       if (m.iron) this.#suited(m);
       const how = up ? null : this.#does(m);
       // nobody lies there with a shield up, or carries somebody with a sword in the hand
-      m.p.kit = how?.bare ? (m.stripped ??= { gear: GEAR.none, wear: m.wear & ~BOARDS }) : m;
+      m.p.kit = how?.boarded
+        ? (m.handed ??= { gear: GEAR.none, wear: m.wear }) // the other hand is wanted, the shield stays on his arm
+        : how?.bare
+          ? (m.stripped ??= { gear: GEAR.none, wear: m.wear & ~BOARDS })
+          : m;
       // while they change from a body to a picture of one, or back, they are both for a moment
       const over = !m.body,
         body = !over || throng?.lingers(m),
@@ -334,6 +354,19 @@ export class Battlefield {
     M.asks = (M.asks ?? 0) + ((m.asks && !limp ? 1 : 0) - (M.asks ?? 0)) * k;
     return M;
   }
+  // One of those who fetch the wounded, with nobody to fetch and no enemy at hand: they stand about, or go where they mean to wait, like anybody.
+  #idles(m) {
+    if (m.mode !== 'fight') return false;
+    // back out of the first row, for as long as nobody presses: they get their breath
+    if (m.wall?.rests && m.post?.row && m.breath < 0.85 && !m.steps && !m.gives && !m.tug && !(m.flat > 0)) return Math.hypot(m.post.x - m.x, m.post.z - m.z) < 0.4; // prettier-ignore
+    if (!m.aid) return false;
+    const { battle } = this,
+      you = battle.you();
+    if (you && Math.hypot(you.x - m.x, you.z - m.z) < 5) return false;
+    return !battle.men.some(
+      q => q.side !== m.side && q.mode === 'fight' && !q.aid && Math.hypot(q.x - m.x, q.z - m.z) < 4,
+    );
+  }
   #does(m) {
     const made = m.iron?.pose ?? m.held?.pose ?? m.hangs?.pose;
     if (made)
@@ -346,6 +379,10 @@ export class Battlefield {
         gear: GEAR.none,
       };
     if (m.held || m.hangs) return {};
+    const mark = Math.floor(m.hand * 65000);
+    if (m.pulls && m.mode === 'fight') return { ...m.pulls.look, bare: true, boarded: true };
+    if (m.helps && m.mode === 'fight') return m.helps.looks?.[1] ?? runs(mark, { board: m.wear > 0 });
+    if (!m.takes && m.mode === 'fight') return waits(mark, this.battle.t, m.aid ? {} : { tired: 1 });
     const { battle } = this,
       T = m.takes,
       bare = true,
@@ -371,7 +408,10 @@ export class Battlefield {
       m.lay = true;
       return { bare, cut, flips, mixes: this.#mixes(m, 0) };
     }
-    if (!T.there) return m.wear & WEAR.tall ? { ward: WALL } : {};
+    if (T.shown) return T.looks?.[0] ?? { bare: !(m.wear > 0) };
+    // on the way there, or stepping round to where there is something to take hold of
+    if (!T.there || (T.what !== 'ends' && !T.holds))
+      return m.aid ? runs(mark, { board: m.wear > 0 }) : m.wear & WEAR.tall ? { ward: WALL } : {};
     if (T.what === 'ends') return { blow: (T.blow ??= { name: 'sword-attack', lands: 0.8, up: -0.6 }) };
     return { bare, ...(T.q.up ? { leans: { side: -1, hurt: false } } : { drags: {} }) };
   }

@@ -7,11 +7,15 @@
 import * as THREE from './vendor/three.module.min.js';
 import { COMMON, FRAG } from './glsl.js';
 import { smooth } from './random.js';
+import { veil, runs } from './skyline.js';
 
-const { sin, cos, max, min, floor, exp, sqrt, PI, hypot } = Math,
+const { sin, cos, max, min, floor, exp, sqrt, PI, hypot, asin, tan } = Math,
   LONG = 44, // metres from one breaker to the next
   BEAT = 8.2, // seconds between them
   N = 128,
+  ROUND = 176, // points of each ring of the net
+  PIES = 16, // the net is drawn in so many slices, and only those in which there is any water to be seen
+  WIDE = 90000,
   STEP = 13,
   // the swell out at sea: which way it runs, how long, its share of the height
   SWELL = [
@@ -100,6 +104,9 @@ void main(){
   gl_FragColor=vec4(film(air(c,vP)),al);
 }`;
 
+const FRUSTUM = new THREE.Frustum(),
+  VP = new THREE.Matrix4(),
+  AT = Array.from({ length: 8 }, () => new THREE.Vector3());
 export class Ocean {
   constructor(stage, { drift, shelter = () => 0, east, slope = 0.042 }) {
     Object.assign(this, { stage, drift, shelter, slope, east, level: 0, swell: 0.7, clock: 0, turning: 0 });
@@ -115,34 +122,95 @@ export class Ocean {
       uSea: { value: new THREE.Vector4() },
       uEast: { value: east },
     };
+    this.pies = [];
     const P = [],
       I = [],
-      A = 176,
+      A = ROUND,
       R = [0.4];
-    while (R.at(-1) < 90000) R.push(R.at(-1) + max(0.75, R.at(-1) * 0.043));
+    while (R.at(-1) < WIDE) R.push(R.at(-1) + max(0.75, R.at(-1) * 0.043));
     for (const r of R)
       for (let i = 0; i < A; i++) P.push(cos((i / A) * 2 * PI) * r, 0, sin((i / A) * 2 * PI) * r);
-    for (let j = 0; j < R.length - 1; j++)
-      for (let i = 0; i < A; i++) {
-        const a = j * A + i,
-          b = j * A + ((i + 1) % A);
-        I.push(a, b, a + A, b, b + A, a + A);
-      }
+    // slice by slice, each from the eye outwards
+    for (let k = 0; k < PIES; k++) {
+      const from = I.length,
+        [a0, a1] = [k, k + 1].map(k => (k / PIES) * 2 * PI);
+      for (let j = 0; j < R.length - 1; j++)
+        for (let i = (k * A) / PIES; i < ((k + 1) * A) / PIES; i++) {
+          const a = j * A + i,
+            b = j * A + ((i + 1) % A);
+          I.push(a, b, a + A, b, b + A, a + A);
+        }
+      this.pies.push([from, I.length, { a0, a1, behind: false, hid: false }]);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
     g.setIndex(I);
-    this.mesh = new THREE.Mesh(g, stage.mat(V, F, this.U, { transparent: true, depthWrite: true, side: THREE.DoubleSide })); // prettier-ignore
+    this.mesh = veil(new THREE.Mesh(g, stage.mat(V, F, this.U, { transparent: true, depthWrite: true, side: THREE.DoubleSide })), stage); // prettier-ignore
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 7;
     stage.scene.add(this.mesh);
     stage.before.push(() => {
       if (!this.mesh.visible) return;
       this.#follow();
+      this.#seen();
       const { uSea, uCoast } = this.U;
       uSea.value.set(this.level, this.swell, this.beat, this.rim);
       uCoast.value.x = this.at.x - stage.eye.x;
       uCoast.value.y = this.at.z - stage.eye.z;
     });
+  }
+  // Which slices can be in the picture at all: those before the eye that have sea in them, and not only behind mountains.
+  #seen() {
+    const { stage, pies } = this,
+      { eye, cam, clip } = stage,
+      { x, y, z } = this.from0 ?? { x: 1e9, y: 0, z: 0 },
+      far = hypot(eye.x - x, eye.y - y, eye.z - z) > 25;
+    // the land is looked over a little at a time; all of it at once where the eye has just been put
+    if (far) this.from0 = { x: eye.x, y: eye.y, z: eye.z };
+    for (let n = far ? PIES : 2; n > 0; n--) {
+      const e = pies[(this.pie = ((this.pie ?? 0) + 1) % PIES)][2];
+      e.behind = this.#shut(clip, eye, e);
+    }
+    if (!far && this.pie < 2) this.from0 = { x: eye.x, y: eye.y, z: eye.z };
+    FRUSTUM.setFromProjectionMatrix(VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const lo = this.level - eye.y - 12,
+      hi = this.level - eye.y + 12,
+      long = (WIDE * 1.1) / cos(PI / PIES),
+      // no water is seen nearer than where the lower edge of the picture meets it; without this every slice begins right below the eye, and is seen from it
+      e = cam.matrixWorld.elements,
+      down = asin(max(-1, min(1, e[9]))) + (cam.fov * PI) / 360,
+      near = hi < 0 && down > 0 && down < 1.5 ? (-hi / tan(down)) * 0.9 : hi < 0 && down <= 0 ? -hi * 50 : 0,
+      shore = max(near, eye.x - this.east - 20); // and none on land
+    for (const [, , e] of pies) {
+      e.hid = e.behind;
+      if (e.hid) continue;
+      let n = 0;
+      for (const v of [lo, hi]) {
+        for (const a of [e.a0, e.a1]) for (const d of [shore, long]) AT[n++].set(cos(a) * d, v, sin(a) * d);
+      }
+      // the four sides of the picture; one of them has all of the slice behind it
+      e.hid = [0, 1, 2, 3].some(i => AT.every(p => FRUSTUM.planes[i].distanceToPoint(p) < 0));
+    }
+    this.mesh.runs = runs(pies);
+  }
+  // Whether no water of a slice can be seen past the land: every line of sight in it goes either away from the sea, or into ground that is higher than the
+  // eye before it comes to where the sea begins. (The sea is lower than the eye, so it is never seen over such ground.)
+  #shut(clip, eye, { a0, a1 }) {
+    const { east } = this;
+    if (eye.x < east + 50) return false;
+    const crest = max(3, this.level + 15 - eye.y), // where the eye is hardly above the sea, the highest wave is above the eye
+      reach = clip.lv[clip.top - 1].s * 110;
+    for (let a = a0; a <= a1 + 1e-6; a += (a1 - a0) / 36) {
+      const c = cos(a),
+        s = sin(a);
+      if (c > -1e-3) continue; // it goes inland, or along the coast
+      const most = min(reach, (eye.x - east) / -c);
+      let up = false;
+      for (let d = 30; d < most && !up; d += max(12, d * 0.03))
+        up = clip.h(eye.x + c * d, eye.z + s * d) - eye.y > crest + 0.012 * d;
+      if (!up) return false;
+    }
+    return true;
   }
   // How far inland the water's edge is on a beach, and the beat of the breakers.
   get rim() {

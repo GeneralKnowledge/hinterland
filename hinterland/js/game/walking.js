@@ -100,6 +100,7 @@ export function walking(g) {
   function walk(dt, want = g.shell.hands.want()) {
     if (g.flight.on) return g.flight.step(dt);
     if (g.life.aboard) return g.life.row(dt, want);
+    if (vale.rooms.now?.club?.walks?.(dt, want)) return; // in the ring of a fighting pit
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
     want = gait(dt, want, { st, one, body, looked: look.since });
@@ -181,7 +182,7 @@ export function walking(g) {
       (body.shade * (1 - 0.45 * smooth(0.15, 0.6, wood)) - one.uShade.value) * (1 - Math.exp(-dt * 4));
     if (st.first) stage.bodySeen = false;
     else {
-      camera.far = st.back;
+      camera.far = Math.min(st.back, vale.rooms.now?.back ?? Infinity); // nearer where it is crowded
       camera.height = st.high;
       stage.bodySeen =
         camera.update(
@@ -195,6 +196,7 @@ export function walking(g) {
           body.low,
         ) > 0.8;
     }
+    if (vale.rooms.now?.club?.boxing) stage.bodySeen = false; // one of the two who are drawn there
     one.mesh.visible = stage.bodySeen;
     if (inside()) g.fight.idle(dt);
     else g.fight.update(dt);

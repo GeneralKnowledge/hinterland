@@ -17,7 +17,9 @@
 //     is to come.
 //   news(g, w): whatever changes when something begins that is worth seeing at an ordinary pace; left out, it is what they are doing
 //   end(g, w);
-//   flow(g, w): instead of beats and set: a film in one breath, with a camera of its own (watch/flow.js) }
+//   flow(g, w): instead of beats and set: a film in one breath, with a camera of its own (watch/flow.js).
+//     What that gives may have a `panel`, an element that stands in place of the words and buttons here, with `keys`: { code of a key: which button }, `turn(round, up)` and
+//     `nearer(k)` for fingers, mouse and stick, and `holds`: true while it is stopped, for then the buttons stay (watch/bouts.js) }
 // In a beat: T: the hour, as a share of the day from sunrise, or (g, w) => hour; left out, time goes on. say: words, or (g, w) => words, asked again and again.
 //   who(g, w): { x, y, z, yaw } of whoever is followed, now, or null while they can't be seen; then the camera looks at `at(g, w)`, a place.
 //   far: metres from them. high: how far above their eyes, in degrees. side: from where, 0 in front of them. secs: how long, 24 if left out.
@@ -29,11 +31,12 @@ import { sample, water } from './map.js';
 import { SCENES } from './watch/scenes.js';
 import { FOUND } from './watch/found.js';
 import { nature } from './watch/nature.js';
+import { BOUTS } from './watch/bouts.js';
 
 const $ = id => document.getElementById(id),
   RAD = Math.PI / 180,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
-  ORDER = ['Nature', 'Lives', 'Stories that happened', 'Moments'],
+  ORDER = ['Nature', 'Fights without end', 'Lives', 'Stories that happened', 'Moments'],
   PACE = [1, 4, 10], // how fast the world goes by: Normal, Fast, Faster
   STEP = 0.1, // seconds of the world at a time, however fast: hunts and fights are not to be stepped over
   about = s =>
@@ -59,7 +62,7 @@ export class Watch {
     this.was = null; // the game that was set aside
     document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }));
     const el = (this.el = document.createElement('section'));
-    this.sheet = { el };
+    this.sheet = { el, stick: (x, y) => (x || y) && this.film?.turn?.(x * -0.045, y * 0.03) };
     el.id = 'watch';
     el.hidden = true;
     el.innerHTML =
@@ -85,11 +88,13 @@ export class Watch {
     shell.play = () => (this.was ? this.leave() : play());
     addEventListener('keydown', e => {
       if (!this.on || shell.sheet !== this.sheet) return;
-      const f = { ArrowRight: does.next, ArrowLeft: does.before, Space: does.on, Escape: does.list, KeyF: () => this.pace((this.fast + 1) % 3) }[e.code];
-      if (!f) return;
+      const f = { ArrowRight: does.next, ArrowLeft: does.before, Space: does.on, Escape: does.list, KeyF: () => this.pace((this.fast + 1) % 3) }[e.code],
+        own = this.film?.panel && this.film.keys;
+      if (own ? !own[e.code] : !f) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      f();
+      if (own) own[e.code].click();
+      else f();
     }, true); // prettier-ignore
   }
   touched() {
@@ -97,7 +102,7 @@ export class Watch {
     this.sheet.el.classList.remove('still');
   }
   get list() {
-    return (this.all ??= [nature, ...SCENES, ...FOUND])
+    return (this.all ??= [nature, ...BOUTS, ...SCENES, ...FOUND])
       .filter(s => !s.if || s.if(this.g))
       .sort((a, b) => ORDER.indexOf(a.part) - ORDER.indexOf(b.part));
   }
@@ -111,6 +116,16 @@ export class Watch {
     const films = this.g.films?.list;
     if (films?.length) l.push({ head: 'Films' }, ...films.flatMap(f => [{ act: [f.title, () => this.#film(f)] }, { text: '', small: f.about }])); // prettier-ignore
     return l;
+  }
+  // One bout after another, in the pit somebody stands in; and there they stand again afterwards.
+  fights(pit) {
+    const s = BOUTS[+pit.now.great],
+      { st } = this.g,
+      { at } = this.g.vale.rooms.now;
+    this.from = 'play';
+    this.back = { pit, x: st.x - at.x, y: st.y - at.y, z: st.z - at.z, yaw: st.yaw, pitch: st.pitch };
+    s.city = pit.city.id;
+    this.start(s);
   }
   #film(f) {
     this.leave();
@@ -141,7 +156,7 @@ export class Watch {
     if (g.flight.on) g.land();
   }
   leave() {
-    const { g, was } = this,
+    const { g, was, back } = this,
       { shell } = g;
     this.on = false;
     this.#over();
@@ -151,8 +166,17 @@ export class Watch {
       g.view(was.first);
       const { st } = g;
       g.visit({ x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch });
+      if (back) {
+        const { x, y, z, yaw, pitch } = back;
+        g.visit({ inside: 0, from: { x: st.x, y: st.y, z: st.z, yaw: st.yaw }, door: () => back.pit.p.w });
+        const { at } = g.vale.rooms.now;
+        Object.assign(st, { x: at.x + x, y: at.y + y, z: at.z + z, yaw, pitch });
+        g.camera.snap();
+        g.update(0);
+      }
       shell.ready = was.ready;
     }
+    this.back = null;
     this.cam = null;
     g.sound.mute(true);
     shell.title();
@@ -160,12 +184,15 @@ export class Watch {
       $('title').hidden = true;
       $('menu').hidden = false;
     }
+    if (this.from === 'play') shell.play();
   }
   #over() {
     this.pace(0);
     if (this.film) this.fresh = null; // most of a year has gone by in it: whatever comes next would have to live through that all at once
     this.film?.end();
     this.touched();
+    this.film?.panel?.remove();
+    this.sheet.el.classList.remove('own');
     this.film = null;
     this.now?.end?.(this.g, this);
     this.now = null;
@@ -218,6 +245,8 @@ export class Watch {
       if (s.flow) {
         this.beat = {};
         it = this.film = s.flow(g, this);
+        if (it?.panel) this.sheet.el.classList.add('own');
+        if (it?.panel) this.text.parentElement.append(it.panel);
         g.draw(true);
       } else it = await s.set?.(g, this);
       if (turn !== this.turn) return;
@@ -459,7 +488,7 @@ export class Watch {
     if (film) {
       this.speed += (PACE[this.fast] - this.speed) * (1 - Math.exp(-dt * 4));
       const words = this.#within(dt * this.speed, dt, secs => film.step(secs));
-      if ((this.calm += dt) > 4) this.sheet.el.classList.add('still');
+      if ((this.calm = film.holds ? 0 : this.calm + dt) > 4) this.sheet.el.classList.add('still');
       if (words !== this.text.textContent) this.text.textContent = words;
       this.#picture(false);
       if (film.over) this.step(1);
@@ -607,7 +636,7 @@ export class Watch {
     });
     addEventListener('pointermove', e => {
       const p = on.get(e.pointerId);
-      if (!p || !this.cam) return;
+      if (!p || !(this.cam || this.film?.turn)) return;
       const dx = e.clientX - p.x,
         dy = e.clientY - p.y;
       p.x = e.clientX;
@@ -617,7 +646,8 @@ export class Watch {
         const w = gap();
         if (wide) this.#nearer(wide / w);
         wide = w;
-      } else {
+      } else if (this.film) this.film.turn?.(dx * -0.006, dy * 0.004);
+      else {
         this.cam.a = wrap(this.cam.a - dx * 0.006);
         this.lift = Math.max(-0.2, Math.min(1.1, (this.lift ?? 0) + dy * 0.004));
       }
@@ -626,6 +656,7 @@ export class Watch {
     el.addEventListener('wheel', e => this.#nearer(e.deltaY > 0 ? 1.1 : 0.91), { passive: true });
   }
   #nearer(k) {
+    if (this.film) return this.film.nearer?.(k);
     this.nearer = Math.max(0.4, Math.min(3, (this.nearer ?? 1) * k));
   }
 }

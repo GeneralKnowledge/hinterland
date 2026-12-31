@@ -47,7 +47,7 @@ export const rooms = {
       spots: {
         host: [
           { x: 5.9, z: -1.5, yaw: -PI / 2, act: 'sitting-idle', seat: [F.SEAT, 0.16] },
-          { x: 5.2, z: 0.3, yaw: PI, act: 'interact' },
+          { x: 5.2, z: 0.3, yaw: PI, act: 'serves' },
         ],
         door: DOORS.map(x => ({ x, z: f - 0.75, yaw: 0 })),
         rail: [{ x: -1.6, z: f - 0.85, yaw: 0, act: 'idle-foldarms' }],
@@ -231,7 +231,7 @@ export const barn = {
       spots: {
         brewer: [
           { x: 3.55, z: 1.35, yaw: PI, act: 'farm-watering' },
-          { x: 4.3, z: 2.1, yaw: -2.2, act: 'interact' },
+          { x: 4.3, z: 2.1, yaw: -2.2, act: 'stir' },
         ],
         straw: STRAW.map(o => ({ ...o, x: o.x + 0.25 })),
         sit: [{ x: -1.6, z: -2.6, yaw: 2.4 }, { x: -3.2, z: -2.9, yaw: -2.6 }, { x: -2.4, z: -1.5, yaw: 0.2 }], // prettier-ignore
@@ -457,7 +457,7 @@ export function spotsOf(plan, of) {
     fire: plan.fire,
     grind: G,
     at: plan.well,
-    brewer: B && [{ ...side([B.x, B.z], 1.9), act: 'farm-watering' }, { ...side([B.x, B.z], 2.2), act: 'interact' }], // prettier-ignore
+    brewer: B && [{ ...side([B.x, B.z], 1.9), act: 'farm-watering' }, { ...side([B.x, B.z], 2.2), act: 'stir' }], // prettier-ignore
   };
 }
 export const way = (plan, a, b) => route(plan.houses, a, b);

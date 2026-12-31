@@ -93,7 +93,7 @@ test('a storm that is saved in the middle goes on as if it had not been', () => 
     d += 2;
     a.advance(d);
     t.advance(d);
-    assert.equal(JSON.stringify(a.s), JSON.stringify(t.s));
+    assert.deepEqual(copy(a.s), copy(t.s)); // in which order things are written down makes no difference
     done++;
   }
   assert.ok(done, 'no storm to save');

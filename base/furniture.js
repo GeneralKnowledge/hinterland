@@ -154,7 +154,8 @@ export function seats(kind, L = kind === 'trestle' ? 2.6 : 1, W = kind === 'tres
       l = [];
     for (const e of [-1, 1])
       for (let i = 0; i < n; i++)
-        l.push([((i + 0.5) / n - 0.5) * (L - 0.3), e * (W / 2 + 0.24), e < 0 ? PI : 0]);
+        // wherever there was room on the bench, some close together and some apart
+        l.push([((i + 0.5) / n - 0.5) * (L - 0.3) + off(L * 0.37 + e * 0.11, 40 + i, ((L - 0.3) / n - 0.5) / 2), e * (W / 2 + 0.24), e < 0 ? PI : 0]); // prettier-ignore
     return l;
   }
   return [0, 1, 2, 3].map(i => {
@@ -293,6 +294,7 @@ export function knife(b, k = 0) {
 // What one guest has in front of them; the guest is at +z of it.
 export function setting(b, k = 0) {
   const kind = q(k, 1);
+  b = put(b, off(k, 8, 0.09), 0, off(k, 9, 0.05), off(k, 10, 0.3)); // where they happened to put it down
   mug(put(b, 0.13, 0, off(k, 2, 0.04)), k, q(k, 3) < 0.6);
   if (kind < 0.45) {
     bowl(put(b, -0.03, 0, 0), k, q(k, 4) < 0.7);

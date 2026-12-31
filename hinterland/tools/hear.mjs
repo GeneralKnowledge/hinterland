@@ -36,6 +36,7 @@ const s = await serve(path.resolve(import.meta.dirname, '../..')),
   queue = [...PLACES];
 async function listen() {
   const p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage();
+  p.setDefaultTimeout(240000); // on a busy machine
   p.on('pageerror', e => {
     console.log('PAGE', e.message);
     process.exitCode = 1;
@@ -47,9 +48,9 @@ async function listen() {
   });
   await p.goto(s.url + 'hinterland/index.html');
   await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
-    timeout: 120000,
+    timeout: 240000,
   });
-  await p.click('#go');
+  await p.click('#go', { timeout: 240000 });
   await p.evaluate(async () => {
     const { sound } = game,
       c = sound.ctx,

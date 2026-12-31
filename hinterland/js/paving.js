@@ -6,6 +6,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { HALF, halfOf } from 'base/townfill.js';
 import { Desire } from 'base/desire.js';
 import { within } from './cities.js';
+import { spare } from 'base/spare.js';
 import { avenues, dear, noble, riches } from './opulence.js';
 import { linesOf } from './wall.js';
 import { AGE } from './fabric.js';
@@ -149,7 +150,7 @@ function* pave(d, s, { seed, rich, feet }) {
 // The picture, and who paints it again when something changes: another world, another plan, a richer city, or because it is known by now where people walk.
 export class Paving {
   // of(i): { fabric: the houses of that city as soon as they are known, ease: how well off it is }
-  constructor(sites, { seed, of }) {
+  constructor(sites, { of }) {
     this.sites = sites;
     this.of = of;
     const d = new Uint8Array(N * N * 4 * sites.length),
@@ -163,9 +164,7 @@ export class Paving {
     t.minFilter = t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = false;
     this.state = sites.map(() => ({}));
-    sites.forEach((_, i) => {
-      for (const _ of this.#paint(i, seed));
-    });
+    // Painted at the first update(). A game that begins has a seed of its own by then, and to paint before that was a second and a half for nothing.
   }
   // Into a picture of its own, and shown when it is finished.
   *#paint(i, seed, rich = riches(this.sites[i], seed, AGE)) {
@@ -195,12 +194,15 @@ export class Paving {
         if (e.next) e.walk = e.next.of(town(s, f));
         else if (abs(now - e.rich) > 0.08) e.walk = this.#paint(i, seed, now);
       }
-      while (e.walk && performance.now() - t < ms)
-        if (e.walk.next().done) {
-          if (e.next)
-            Object.assign(e, { feet: (s.feet = e.next), next: null, walk: this.#paint(i, seed, e.rich) });
-          else e.walk = null;
-        }
+      const step = () => {
+        if (!e.walk.next().done) return false;
+        if (e.next)
+          Object.assign(e, { feet: (s.feet = e.next), next: null, walk: this.#paint(i, seed, e.rich) });
+        else e.walk = null;
+        return !e.walk;
+      };
+      const left = ms - (performance.now() - t);
+      if (e.walk && left > 0) spare.work('paving', left, step);
     });
   }
 }

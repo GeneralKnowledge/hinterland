@@ -1,5 +1,5 @@
 // What becomes of a cart that was left lying (`wreck` in the ledger). Whoever lives nearest comes for what is worth having, then for the rest, and
-// that wood is burnt or built with there. As often as not nobody comes for the rest, and then it stays for good and the place grows over it. How long each lies follows from where and when it happened
+// that wood is burnt or built with there. What was on it is not its business: that lies beside it, for whoever comes by first (base/lies.js). As often as not nobody comes for the rest, and then it stays for good and the place grows over it. How long each lies follows from where and when it happened
 // (base/salvage.js), so nothing is saved for it but whether it stays, and the last day on which somebody still needed it to be there. No picture in here.
 import { lasting, byDay, staying, agedOf, PICKED, GROWN } from 'base/salvage.js';
 import { hash } from 'base/random.js';
@@ -24,14 +24,18 @@ export class Wrecks {
   get all() {
     return Object.values(this.book.s.made).filter(o => o.kind === 'wreck');
   }
-  leave(x, z, { load = {}, of, from } = {}) {
+  leave(x, z, { of, from } = {}) {
     const stays =
         hash(Math.round(x), Math.round(z), 1766) < staying('cart', { people: this.people(x, z), busy: this.busy(x, z) }) &&
         !this.all.some(o => o.stays && Math.hypot(o.x - x, o.z - z) < APART),
-      o = { kind: 'wreck', x, z, yaw: hash(Math.round(x), 2, 978) * 6.283, by: null, done: 1, day: this.trade.day, load, of, from }; // prettier-ignore
+      o = { kind: 'wreck', x, z, yaw: hash(Math.round(x), 2, 978) * 6.283, by: null, done: 1, day: this.trade.day, of, from, to: this.#nearest(x, z) }; // prettier-ignore
     if (stays) o.stays = 1;
     if (this.dry(x, z)) o.dry = 1;
     return this.book.make(o);
+  }
+  // The place whose people come for it: the nearest where anybody lives.
+  #nearest(x, z) {
+    return this.trade.nearNode({ x, z }, n => this.trade.s.nodes[n.id].folk !== 0)?.id;
   }
   // { picked: when the first of it goes, ends: when the last does, how, to: the place that fetches it }
   plan(o) {
@@ -48,7 +52,7 @@ export class Wrecks {
         h(2),
       ),
       picked = byDay(from + 1 + PICKED * days, h(3)),
-      to = (o.to ??= this.trade.nearNode(o, n => this.trade.s.nodes[n.id].folk !== 0)?.id); // whoever saw it first; kept, or a farm that empties meanwhile would leave it to another only after the game was put away
+      to = (o.to ??= this.#nearest(o.x, o.z)); // settled as it is left (leave): a farm may empty meanwhile
     p = { kept: o.kept, picked, ends: Math.max(picked + 1, byDay(from + 1 + days, h(4))), how, to };
     this.plans.set(o.id, p);
     return p;
@@ -80,10 +84,6 @@ export class Wrecks {
       }
       const { picked, ends, how, to } = this.plan(o),
         N = trade.s.nodes[to];
-      if (day >= picked && how === 'taken' && N && Object.keys(o.load).length) {
-        for (const k in o.load) if (k in N.stock) N.stock[k] += o.load[k];
-        o.load = {};
-      }
       if (day < (o.stays ? picked : ends) || o.had) continue;
       if (o.stays) o.had = 1; // the best of it; the rest is left to the grass
       if (how === 'taken' && N) {

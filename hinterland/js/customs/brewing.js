@@ -23,16 +23,22 @@ const any = (l, ...k) => l[Math.floor(hash(...k, 1991) * l.length)],
   OUT = 0.075,
   OVER = 0.69;
 
+// Which brewing a village is at on a date, by its number K (customs.js), and how many days into it: 0 it is made, 1 it stands, 2 and 3 it is sold.
+export const turn = (K, date) => {
+  const every = 6 + Math.floor(3 * hash(K, 1, 1992)),
+    d = date + Math.floor(every * hash(K, 2, 1992)),
+    no = Math.floor(d / every);
+  return { no, k: d - no * every };
+};
+// How much of it there is on that day, in cups.
+export const cups = k => (k === 2 ? 40 : k === 3 ? 12 : 0);
+
 export class Brewing {
   constructor(g) {
     this.g = g;
   }
-  // Which brewing a village is at on a date, and how many days into it: 0 it is made, 1 it stands, 2 and 3 it is sold.
   turn(v, date) {
-    const every = 6 + Math.floor(3 * v.luck(1, 1992)),
-      d = date + Math.floor(every * v.luck(2, 1992)),
-      no = Math.floor(d / every);
-    return { no, k: d - no * every };
+    return turn(v.K, date);
   }
   stage(v, day) {
     const date = Math.floor(day),
@@ -57,17 +63,14 @@ export class Brewing {
         }))
         .filter(e => e.by.length && this.#room(v, e));
     if (!l.length) return null;
-    return (v.brews = l[(no + v.K) % l.length]);
+    // where the people have a book (js/village.js), that says whose turn it is; should there be no room before that door, the tun stands before another
+    const own = this.g.village?.brewer?.(h.id, no);
+    return (v.brews = l.find(e => e.i === own) ?? l[(no + v.K) % l.length]);
   }
   // Which house is at it on a date.
   at(v, date) {
     const { no, k } = this.turn(v, date);
     return k < 4 ? this.house(v, no)?.i : undefined;
-  }
-  store(v, date) {
-    const { no, k } = this.turn(v, date),
-      e = (k === 2 || k === 3) && this.house(v, no);
-    return e ? { i: e.i, cups: k === 2 ? 40 : 12 } : null;
   }
   #room(v, { i, p, o }) {
     const { h } = v;
@@ -142,7 +145,7 @@ export class Brewing {
         says: any(SAYS.sells, no, date),
         turns: [
           { x: serve[0], z: serve[1], stay: 6, act: 'pick-up', look: casks },
-          ...round.map(q => ({ x: q[0] + (serve[0] - q[0]) * 0.35, z: q[1] + (serve[1] - q[1]) * 0.35, stay: 5, act: 'interact', look: q })), // prettier-ignore
+          ...round.map(q => ({ x: q[0] + (serve[0] - q[0]) * 0.35, z: q[1] + (serve[1] - q[1]) * 0.35, stay: 5, act: 'fills', look: q })), // prettier-ignore
           { x: serve[0], z: serve[1], stay: 9, act: 'idle-talking', look: mid },
         ],
       });

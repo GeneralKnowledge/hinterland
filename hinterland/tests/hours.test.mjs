@@ -4,10 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 // city.js knows pages too, which nobody opens here
 globalThis.document ??= { getElementById: () => ({}) };
+globalThis.matchMedia ??= () => ({ matches: false }); // nor asks whether there is a mouse
 await import('hinterland/js/map.js');
 const { cities } = await import('hinterland/js/cities.js'),
   { Fabric } = await import('hinterland/js/fabric.js'),
   { City, settle, SLOT } = await import('hinterland/js/city.js'),
+  { beds } = await import('hinterland/js/thousand.js'),
   { streets } = await import('hinterland/js/streets.js'),
   { CityDay } = await import('hinterland/js/cityday.js'),
   { Urchins } = await import('hinterland/js/urchins.js'),
@@ -41,7 +43,7 @@ function town(id, sorts) {
   c.stalls = site.fill.gaps.filter(g => g.kind === 'stall' || g.kind === 'booth').map(g => ({ x: g.x, z: g.z, yaw: g.yaw, gap: g })); // prettier-ignore
   c.holy = [];
   c.wide = site.plan.ways.filter(w => w.kind !== 'lane').flatMap(w => [8, 38, 68, 98].map(s => along(w.pts, s).slice(0, 2))); // prettier-ignore
-  const it = settle(c.doors, c.kind);
+  const it = settle(beds(c.doors, c.kind.look), c.kind);
   let r;
   while (!(r = it.next()).done);
   c.folk = r.value;

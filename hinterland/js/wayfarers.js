@@ -15,8 +15,10 @@ import { drought, dry, crop, wet } from 'base/climate.js';
 import { about, hash } from 'base/random.js';
 import { net } from './roads.js';
 import { shares, WEALD } from './lands.js';
-import { told } from './told.js';
+import { told, because } from './told.js';
 import { Wrecks } from './wrecks.js';
+import { Hurts } from './borne.js';
+import { lies } from 'base/borne.js';
 import { LOAD as KIT, TRADE } from './customs/strangers.js';
 
 const { hypot } = Math,
@@ -113,6 +115,9 @@ export class Wayfarers extends Part {
       p => (!this.trade?.yours(p.folk) && this.bodies.get(p.id)?.m?.i) || null,
       () => this.trade?.lives,
     );
+    this.hurts = new Hurts(this);
+    this.people.onPlaced = (list, dt) => this.hurts.placed(list, dt);
+    this.people.onDrawn = () => this.hurts.drawn();
     this.people.more = (add, now) => this.#show(add, now);
     this.people.friend = o => !!o.net?.gang && this.friendly(o.net.gang);
     this.works = new Works(this.homes, () => g.ledger, g.sample, g.sound);
@@ -127,10 +132,13 @@ export class Wayfarers extends Part {
     this.trade = new Trade(this.set, this.g.ledger, seed, state, state ? 0 : Math.max(0, this.g.date() - 60));
     this.bodies.clear();
     this.busy.clear();
+    this.hurts.clear();
     this.world.s.people = {};
     const t = this.trade;
     t.land = this.g.quarry?.living() ?? t.land; // the trees and the deer the towns live on are those one can fell and shoot
     this.wrecks = new Wrecks(this.g.ledger, t, this.g.salvage?.ways);
+    if (this.g.salvage)
+      Object.assign(t.lies.ways, { people: this.g.salvage.ways.people, busy: this.g.salvage.ways.busy });
     t.near = (x, z) => this.watching && Math.hypot(x - this.g.st.x, z - this.g.st.z) < SEEN;
     t.advance(this.g.date());
     t.onDeath = (p, m) => {
@@ -141,8 +149,9 @@ export class Wayfarers extends Part {
       const o = this.people.list.find(q => q.p === b.p);
       if (o) this.people.lie(this.world, b.p, o.x, o.z, this.g.date(), o.yaw);
     };
+    t.onDown = (p, m) => this.hurts.falls(p, m);
     t.onOver = (f, won, lost) => {
-      if (lost.kind === 'cart') this.#wreck(f.x, f.z, {}, lost);
+      if (lost.kind === 'cart') this.#wreck(f.x, f.z, lost);
       const E = this.busy.get(lost.id);
       if (lost.gang && E && !won.gang) {
         this.#thanked(won, 0.1);
@@ -217,7 +226,7 @@ export class Wayfarers extends Part {
   }
 
   // ---- bodies
-  #body(party, m) {
+  body(party, m) {
     let b = this.bodies.get(m.i);
     if (!b) {
       const gang = !!party.gang || !!party.bound, // bounties.js: whoever is led on a rope
@@ -227,7 +236,7 @@ export class Wayfarers extends Part {
           id: m.i,
           name: m.n,
           folk: gang ? 'gang' : party.side,
-          job: m.tier ? 'guard' : r ? r.kind : 'merchant',
+          job: m.tier ? 'guard' : r ? r.kind : party.kind === 'helpers' ? 'farmer' : 'merchant',
           ...(r && { rover: r.id, sex: r.sex, trade: TRADE[r.kind] }),
           home: null,
           bold: 0.9,
@@ -264,8 +273,8 @@ export class Wayfarers extends Part {
       fires = (this.fires = []);
     if (!trade || !this.watching) return;
     const put = (party, m, o) => {
-      if (m.hp <= 0) return;
-      const b = this.#body(party, m);
+      if (!m || m.hp <= 0) return;
+      const b = this.body(party, m);
       add(world, b.p, {
         ...this.#dress(m, party),
         ...o,
@@ -281,10 +290,13 @@ export class Wayfarers extends Part {
       const fx = -Math.sin(w.yaw),
         fz = -Math.cos(w.yaw),
         side = p.legs ? (hash(p.id, 1, 973) > 0.5 ? 1 : -1) : 0,
-        men = p.men,
         r = p.rover && trade.pedlars.of(p.rover), // somebody who lives on the road, with a wagon or with everything on their back
         wagon = r?.kind === 'quack',
-        kit = r && !wagon ? KIT[r.kind] : undefined;
+        kit = r && !wagon ? KIT[r.kind] : undefined,
+        wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
+        // whoever is hurt, and those who carry them, have a place of their own (borne.js)
+        men = this.hurts.show(p, w, put, { wide, long: p.kind === 'cart' ? 2.6 + (pulls(p) ? LONG : 0) : 0 });
+      if (p.kind === 'left') continue;
       // in the yard of an inn: where the cart stands there, and who sits at the fire (wayside.js)
       const stay = p.inn && this.g.wayside?.stay(p, day);
       if (stay) {
@@ -332,11 +344,11 @@ export class Wayfarers extends Part {
         if (wagon) carts.push(this.strangers.wagon(r, w, { up: this.up, camp: { x: cx + fz * side * 3.4, z: cz - fx * side * 3.4, yaw: w.yaw + 0.2 } })); // prettier-ignore
         continue;
       }
-      const wide = p.kind === 'host' ? 3 : p.men.length > 5 ? 2 : 1,
-        cart = p.kind === 'cart' || wagon,
+      const cart = p.kind === 'cart' || wagon,
         rig = cart ? {} : null,
         donkey = wagon || (cart && pulls(p));
       men.forEach((m, i) => {
+        if (!m) return;
         const row = Math.floor(i / wide),
           back = row * 1.7 + (cart && i > 0 ? 2.6 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
           out =
@@ -389,7 +401,7 @@ export class Wayfarers extends Part {
       const night = day % 1 > 0.7;
       g.men.forEach((m, i) => {
         const [a, near] = about(g.men.length, Math.round(g.x))[i],
-          up = (!night && i % 3 === 1) || (i === 1 && day % 1 < 0.78),
+          up = !lies(m) && ((!night && i % 3 === 1) || (i === 1 && day % 1 < 0.78)),
           r = up ? 9 + 3 * Math.sin(day * 60 + i) : 2.7 * near,
           b = up ? a + ((day * 40) % 6.283) : a;
         put(c, m, {
@@ -405,7 +417,7 @@ export class Wayfarers extends Part {
     // those of them who are staying in a village are not on any road
     this.strangers?.show(
       (r, o) => {
-        const b = this.#body({ id: `stays ${r.id}`, side: r.side, rover: r.id }, { i: r.i, n: r.name, tier: 0, hp: r.hp ?? 1 });
+        const b = this.body({ id: `stays ${r.id}`, side: r.side, rover: r.id }, { i: r.i, n: r.name, tier: 0, hp: r.hp ?? 1 });
         add(world, b.p, { gear: GEAR.none, doing: 'stays', ...o });
         b.stays = r;
       },
@@ -530,10 +542,10 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? []);
+    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? [], this.g.lying?.standing(at) ?? []); // prettier-ignore
   }
-  #wreck(x, z, load, p) {
-    this.wrecks.leave(x + 2.6, z + 1.4, { load, of: p?.side, from: p?.from });
+  #wreck(x, z, p) {
+    this.wrecks.leave(x + 2.6, z + 1.4, { of: p?.side, from: p?.from });
   }
 
   // ---- what is done to them
@@ -649,7 +661,10 @@ export class Wayfarers extends Part {
       )
     ) {
       const load = { ...p.load };
-      if (GOODS.some(k => load[k] > 0.5)) this.#wreck(p.x, p.z, load, p);
+      if (GOODS.some(k => load[k] > 0.5)) {
+        this.#wreck(p.x, p.z, p);
+        trade.lies.leave(p.x + 0.8, p.z + 1.4, { goods: load, of: p.side, from: p.from });
+      }
       for (const k of GOODS) p.load[k] = 0;
     }
     if (p.wild) {
@@ -711,6 +726,7 @@ export class Wayfarers extends Part {
         trade.round(f);
       }
     }
+    this.hurts.begin(dt);
     people.update(dt, day, st, playing);
     this.homes.update(
       dt,
@@ -735,17 +751,17 @@ export class Wayfarers extends Part {
   }
   #clash(a, b) {
     const { people, world } = this,
-      A = a.men.filter(m => m.hp > 0),
-      B = b.men.filter(m => m.hp > 0);
+      A = this.trade.borne.able(a),
+      B = this.trade.borne.able(b);
     if (!A.length || !B.length) return;
     const go = (us, them, P, Q) =>
       us.forEach((m, i) => {
-        const p = this.#body(P, m).p,
+        const p = this.body(P, m).p,
           k = people.id(world, p),
           f = people.fray.get(k),
           o = people.list.find(q => q.id === k);
         if (!o) return;
-        const foe = this.#body(Q, them[i % them.length]).p;
+        const foe = this.body(Q, them[i % them.length]).p;
         if (
           f &&
           (f.foe === 'you' ||
@@ -885,6 +901,8 @@ export class Wayfarers extends Part {
           o.p.folk !== 'gang' &&
           !o.dead &&
           !o.fray &&
+          !o.borne &&
+          !o.helps &&
           !o.net?.own &&
           this.opinion(o.p.folk) > -0.4
         )
@@ -899,12 +917,6 @@ export class Wayfarers extends Part {
     for (const o of this.works.near) {
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if (d > 7) continue;
-      if (o.kind === 'wreck' && d < 3.2 && GOODS.some(k => o.load?.[k] >= 1))
-        add(o, 'Take what is on the cart', () => {
-          this.gain(o.load);
-          o.load = {};
-          g.ledger.touch();
-        });
       if (o.kind === 'camp') {
         const G = this.trade.gang(o.id);
         if (
@@ -1024,7 +1036,9 @@ export class Wayfarers extends Part {
   news(n = 0) {
     const r = this.rumour?.(n);
     if (r) return r;
-    const l = this.g.ledger.deeds(
+    const l = this.trade.tales.around(
+        this.g.st.x,
+        this.g.st.z,
         {
           kind: [
             'robbed',
@@ -1082,10 +1096,12 @@ export class Wayfarers extends Part {
             'moved inside',
             'before the judge',
             'word of',
+            'figure',
             'joined the city',
             'settled',
             'goods returned',
             'bread given',
+            'bread refused',
             'came home',
             'joined them',
             'burnt',
@@ -1096,6 +1112,7 @@ export class Wayfarers extends Part {
             'cleared',
             'taken away',
             'never came back',
+            'fell avenging',
             'goods sold',
             'blamed',
             'plot shown',
@@ -1113,7 +1130,20 @@ export class Wayfarers extends Part {
       ),
       e = l[n % Math.max(1, l.length)];
     if (!e) return 'Nothing ever happens here, and I like it.';
-    const t = told(e, id => (id === 'you' ? 'somebody on foot' : this.name1(id)));
-    return (e.by === 'you' ? 'They say it was one person, on foot. ' : 'Have you heard? ') + t;
+    // what the traveller did was done by whoever it is that does such things, if they have a name for them here
+    const as = e.as ?? 'somebody on foot',
+      t = told(e.by === 'you' ? { ...e, by: as } : e, id =>
+        id === 'you' || id === as ? as : this.name1(id),
+      ),
+      why = because(e, id => this.name1(id), this.trade.ledger); // and what it came of, if they know
+    return (
+      (e.by === 'you'
+        ? e.as
+          ? `That was ${as} again, they say. `
+          : 'They say it was one person, on foot. '
+        : this.trade.tales.heardAs(e, id => this.name1(id)) || 'Have you heard? ') +
+      t +
+      (why ? ` ${why}` : '')
+    );
   }
 }

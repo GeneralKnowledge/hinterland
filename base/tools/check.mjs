@@ -181,6 +181,8 @@ async function phone(b, url, name, { keeps, then }) {
       });
   await p.tap('#go');
   if (then) await p.tap(then);
+  // a world may only be made now (shell.js, `world`)
+  await p.waitForFunction(() => game.shell.playing, null, { timeout: 200000 }).catch(() => {});
   await p.waitForTimeout(500);
   if (!(await p.evaluate(() => game.shell.playing)))
     fault(name, 'phone: tapping the first button does not start it');

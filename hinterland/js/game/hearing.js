@@ -126,7 +126,7 @@ export function hearing(g) {
     clock += dt;
     for (const o of crowd.list) {
       if (o.d > 75) continue;
-      const kind = o.act === 'hammering' ? 'hammer' : /^chop/.test(o.act ?? '') ? 'chop' : null;
+      const kind = /^(hammer|smith|carves|shoes|hoop)/.test(o.act ?? '') ? 'hammer' : /^(chop-|hews)/.test(o.act ?? '') ? 'chop' : null;
       if (!kind || o.dead) continue;
       const own = hash(String(o.id).length, o.p?.born ?? 0, 78),
         beat = (kind === 'hammer' ? 0.85 : 2.1) * (0.9 + 0.3 * own);
@@ -171,7 +171,7 @@ export function hearing(g) {
       rain: inside() ? 0 : Math.min(1, 0.6 * wet),
       inside: room || deep ? 0 : look.inside,
     });
-    sound.burn(st.sword === 2 && !g.flight.on ? 0.8 : 0);
+    sound.burn(g.flight.on ? 0 : 0.8 * (g.fight.lit ?? 0));
     sound.update({
       gust: Math.max((air.gust * air.dry + green * (1 - air.dry)) * still, 0.8 * ring.roar),
       storm: Math.max(Math.max(air.storm, air.roar * 0.8) * still, 0.55 * ring.roar ** 2),

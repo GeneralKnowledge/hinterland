@@ -342,7 +342,7 @@ class Lodge extends Places {
         return this.of.barn
           ? inside('barn', this.of.barn.plan.spots.brewer[(k >> 2) % 2])
           : this.spots.brewer && yardly(this.spots.brewer[(k >> 2) % 2]);
-      return inside('tavern', this.of.tavern.plan.spots.keeper[k % 3], { act: h > OPEN && k % 2 ? 'interact' : 'idle-foldarms' }); // prettier-ignore
+      return inside('tavern', this.of.tavern.plan.spots.keeper[k % 3], { act: h > OPEN && k % 2 ? 'pour' : 'idle-foldarms' }); // prettier-ignore
     }
     if (i === SERVER) {
       if (w.help < 1 || late) return null;
@@ -351,11 +351,11 @@ class Lodge extends Places {
         const s = this.of.tavern.plan.spots,
           j = Math.floor(day / 0.012);
         return inside('tavern', j % 5 === 4 && s.fetch ? s.fetch : s.server[(j * 3) % 4], {
-          act: 'interact',
+          act: 'serves',
         });
       }
       if (h < 0.4 && k % 3 === 0) return yardly(this.spots.well);
-      return inside('tavern', this.of.tavern.plan.spots.server[k % 4], { act: k % 2 ? 'interact' : 'idle-listening' }); // prettier-ignore
+      return inside('tavern', this.of.tavern.plan.spots.server[k % 4], { act: k % 2 ? 'serves' : 'idle-listening' }); // prettier-ignore
     }
     if (i === OSTLER) {
       if (w.help < 2 || (h > 0.62 && h < 1 - MORNING)) return null;

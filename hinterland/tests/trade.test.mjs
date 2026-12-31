@@ -41,7 +41,7 @@ test('six years in three worlds, and every number is still one', () => {
     assert.equal(wrong(t.s), null);
     const { lives, ...rest } = t.s;
     assert.ok(JSON.stringify(lives).length < 175e3); // between 91 and 160 of it in six worlds: what happened to whom, base/memory.js: about 35 of it in the wild, 45 at the inns (base/snowed.js), up to 35 before the gates
-    assert.ok(JSON.stringify(rest).length < 190e3); // between 164 and 181 of it in three worlds: who lies ill where and what is noticed has 9 of it, messenger birds have 5 of it, the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
+    assert.ok(JSON.stringify(rest).length < 200e3); // between 187 and 196 of it in three worlds: what is told where (base/tales.js) has 4 of it, who lies ill where and what is noticed has 9 of it, messenger birds have 5 of it, the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
     for (const S of Object.values(t.s.sides))
       assert.ok(S.men >= 0 && S.men <= 220 && S.arms >= 0, `${S.men} men, ${S.arms} arms`);
     for (const N of Object.values(t.s.nodes)) for (const k in N.stock) assert.ok(N.stock[k] > -0.001, k);
@@ -164,4 +164,81 @@ test('nobody walks up and down a shore for ever', () => {
       else assert.ok(d - a.d < 9, `a ${p.kind} near ${Math.round(p.x)}, ${Math.round(p.z)}`);
     }
   }
+});
+test('a patrol that loses a man to whoever plays takes no driver with it, and a cart whose driver falls does', () => {
+  const driven = (kind, o) => {
+    const t = quiet(begun(5, 10)),
+      N = t.s.nodes[seat],
+      kin = [{ name: 'Kin', is: 'sister', bold: 1 }];
+    N.trader = { name: 'Driver', kin, trips: 0, brave: 1, since: 0 };
+    const p = t.fitOut(SIDE, 4, 3, kind, t.node[seat], o);
+    if (kind === 'cart') p.men[0].n = 'Driver';
+    t.hit(p, p.men[0], 99);
+    if (kind === 'cart') p.robbed = true;
+    t.settle(p, true);
+    assert.equal(p.kind, 'flight');
+    return [N.trader?.name, t.ledger.deeds({ kind: 'trader killed', since: 10 }, 9).length];
+  };
+  assert.deepEqual(driven('patrol', { goal: [0, 0] }), ['Driver', 0]);
+  assert.deepEqual(driven('cart', { goal: [0, 0] }), [undefined, 1]);
+});
+test('a siege that ends after there is peace takes nothing', () => {
+  for (const kind of ['city', 'town']) {
+    const t = quiet(begun(5, 10)),
+      other = t.sides.find(s => s !== SIDE),
+      at = kind === 'city' ? t.node[set.sides[other].seat] : town(other);
+    t.s.war = null;
+    assert.ok(t.declare(SIDE, other));
+    const host = t.fitOut(SIDE, 20, 3, 'host', at, { goal: [at.x, at.z] }),
+      few = t.fitOut(other, 1, 1, 'patrol', at, { goal: [at.x, at.z] });
+    host.siege = at.id;
+    const f = t.fight(host, few);
+    t.s.war = null; // the peace, while they are at it
+    for (let i = 0; i < 200 && t.s.fights.includes(f); i++) t.round(f);
+    assert.ok(!t.s.fights.includes(f));
+    assert.equal(t.s.nodes[at.id].side, other);
+    assert.equal(t.ledger.deeds({ kind: ['sacked', 'taken'], since: 10 }, 9).length, 0);
+    assert.ok(host.homeward, 'they go home');
+  }
+});
+test('hunters may beat a gang nobody is looking for any more', () => {
+  let ran = 0;
+  for (let k = 0; k < 40 && !ran; k++) {
+    const t = quiet(begun(5, 10)),
+      g = gang(t, 9, 1, {}),
+      h = t.fitOut(SIDE, 9, 4, 'hunters', t.node[seat], { after: 'g99' });
+    t.s.luck.fights = k * 7919;
+    delete t.s.wanted[SIDE].g99;
+    beaten(t, g, h);
+    if (t.gang('g99') && t.party(h.id)) ran++;
+  }
+  assert.ok(ran > 0, 'some of a gang got away');
+});
+test('whoever fell is named, also when others lie there wounded', () => {
+  let seen = 0;
+  for (let k = 0; k < 40 && !seen; k++) {
+    const t = quiet(begun(5, 10)),
+      G = gang(t, 12, 2, {}),
+      p = t.fitOut(SIDE, 6, 2, 'patrol', t.node[seat], { goal: [0, 0] }),
+      men = [...p.men];
+    let e;
+    t.s.luck.fights = k * 7919;
+    t.s.luck.borne = k * 104729;
+    t.onOver = (f, won, lost, note) => lost === p && (e = note);
+    beaten(t, p, G);
+    const dead = men.filter(m => !(m.hp > 0)).map(m => m.n);
+    if (!e || !dead.length || !men.some(m => m.hp > 0 && m.down !== undefined)) continue;
+    seen++;
+    assert.ok(e.names?.includes(dead[0]), `${dead} fell, and ${e.names} are named`);
+  }
+  assert.ok(seen, 'there was such a fight');
+});
+test('what befalls a place reaches named people there, also where the place keeps its own', () => {
+  const t = begun(1),
+    n = set.nodes.find(o => o.kind === 'town').id;
+  // a place with a life of its own, which lets one see some of them but works nothing out for it
+  t.residents.add('own', { own: true, at: node => (node === n ? ['a', 'b', 'c'] : null), of: id => ({ name: id, node: n }), any: (node, u) => (node === n ? ['a', 'b', 'c'][Math.floor(3 * u)] : null) }); // prettier-ignore
+  const l = t.some(n, 5);
+  assert.ok(l.length > 0 && l.every(id => ['a', 'b', 'c'].includes(id)), `${l}`);
+  assert.deepEqual(t.some(set.nodes.find(o => o.kind === 'farm').id, 3), [], 'where nobody is known, nobody');
 });

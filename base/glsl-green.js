@@ -72,7 +72,7 @@ void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
   vec3 n=normalize(vec3(a.x,sqrt(max(.04,1.-a.x*a.x-a.y*a.y)),a.y));
   float wet=sat(-a.z),bare1=sat(a.z),wood=a.w,y=vP.y+uCam.y;vec2 w=uCamMod+rel,W=uCam.xz+rel;
-  vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,w/64.),n2=texture2D(tN,w/8.),n3=texture2D(tN,w/2.);vec4 big=texture2D(tN,W/1900.);
+  vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,astray(w/64.,n0,.3)),n2=texture2D(tN,astray(w/8.,n0,1.1)),n3=texture2D(tN,astray(w/2.,n1,1.1));vec4 big=texture2D(tN,W/1900.);
   n1=mix(n1,texture2D(tN,W/870.),smoothstep(250.,1300.,d));n2=mix(n2,texture2D(tN,W/210.+.2),smoothstep(90.,600.,d)); // nothing repeats in sight
   // meadow: from blue green in the hollows to straw on the dry rises
   vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
@@ -82,7 +82,7 @@ void main(){
   #endif
   if(uYear.z>0.)mead=paled(mead,uYear.z*(.35+.6*n1.x));
   // forest floor: litter, moss and earth
-  vec4 g4=texture(tM,vec3(w/2.56,3.));
+  vec4 g4=texture(tM,vec3(astray(w/2.56,n1,.9),3.));
   vec3 litter=mix(vec3(.060,.040,.022),vec3(.125,.080,.038),g4.y)*(.6+.8*g4.x),moss=mix(vec3(.045,.085,.014),vec3(.095,.150,.024),n2.y*.6+n3.x*.4);
   float ms=smoothstep(.40,.62,n1.y*.55+n2.x*.45);vec3 woodland=mix(litter,moss,ms);
   vec2 lay=vec2(0.);
@@ -140,14 +140,14 @@ void main(){
   #ifdef LITTER
   leaf=shed*shadeW; // there the leaves have a relief of their own
   #endif
-  if(d<50.&&leaf<1.){float by=(1.-leaf)*(1.-smoothstep(14.,50.,d)),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,w*1.5);
+  if(d<50.&&leaf<1.){float by=(1.-leaf)*(1.-smoothstep(14.,50.,d)),bare2=max(dug,shadeW*(1.-ms*.75)*(1.-crowns));vec4 n5=texture2D(tN,astray(w*1.5,n2,1.));
     float tuft=(1.-max(dug,shadeW))*(1.-steep);bump+=((g4.zw-.5)*(2.3*bare2+.4*tuft)+(n5.zw-.5)*(.9-.4*bare2))*by;
     alb*=mix(1.,mix(.50+1.0*n5.x,.84+.32*g4.x,bare2),by);alb=mix(alb,soil*1.15,tuft*by*.55*smoothstep(.50,.30,n5.x*.6+n3.x*.4));}
   // living rock, seen from whichever side it faces, with green on its ledges
   float cover=max(smoothstep(.22,.55,bare1+(n2.x-.5)*.35),smoothstep(.70,.52,n.y+(n1.x-.5)*.16));vec3 nr=n;
   float snow=0.;
   if(uSnow.w>0.){snow=snowOn(rel,y-n.z*30.,n.y);if(snow>0.){ // less of it on trodden ways, under trees, and on the crowns of a far forest than between them
-    snow*=1.-.55*smoothstep(.09,.17,bare1)*(1.-smoothstep(.33,.45,bare1))*(.6+.8*n3.x);snow*=1.-.30*shadeW*(1.-crowns);snow*=1.-.55*crowns*smoothstep(.10,.42,wood);}}
+    float feet=smoothstep(.09,.17,bare1)*(1.-smoothstep(.33,.45,bare1))*smoothstep(.26,.44,n3.x*.6+bare1);snow*=1.-.92*feet;alb*=1.-.45*feet;snow*=1.-.30*shadeW*(1.-crowns);snow*=1.-.55*crowns*smoothstep(.10,.42,wood);}}
   else snow=smoothstep(uTurf.y,uTurf.y+260.,y+(n1.x-.5)*160.)*smoothstep(.52,.74,n.y);
   cover=max(cover,smoothstep(uTurf.y-150.,uTurf.y+110.,y+(n0.x-.5)*420.+(n1.y-.5)*160.-max(n.y-.72,0.)*300.)); // stones win slowly, last where it is flat
   if(cover>.003){
@@ -162,7 +162,7 @@ void main(){
     alb=mix(alb,stone,cover);float k=1.5*(1.-smoothstep(160.,900.,d))*(1.-.75*ms2);
     nr=normalize(n+k*(vec3(0.,X.w-.5,X.z-.5)*bl.x+vec3(Z.z-.5,Z.w-.5,0.)*bl.z+vec3(Y.z-.5,0.,Y.w-.5)*bl.y)+1.1*(vec3(0.,X2.w-.5,X2.z-.5)*bl.x+vec3(Z2.z-.5,Z2.w-.5,0.)*bl.z)*(1.-smoothstep(1200.,5000.,d)));
   }
-  alb=mix(alb,WHITE*(.50+.12*n2.x+.10*n3.x),snow);bump*=1.-.55*snow;
+  if(snow>0.){vec2 sl;alb=mix(alb,snowSkin(rel,d,sl),snow);bump=mix(bump,sl,snow);}
   // banks: stones and dark mud
   float gloss=0.;
   if(wet>.01){vec4 g3=texture(tM,vec3(w/4.,3.));float k=smoothstep(.05,.45,wet+(g3.x-.4)*.3);
@@ -189,12 +189,15 @@ ${WIND}
 ${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
 uniform sampler2D tTile;uniform vec3 uGrazed[5];
+uniform float uAsk;attribute float aWhich; // which tile and which place in it; uAsk above 0: nothing is drawn, only asked which places have a plant (rooted.js)
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
 varying vec3 vP,vN;varying vec4 vU;varying vec4 vC;varying float vSn;
 uint mixi(uint h){h=(h^(h>>13u))*1274126177u;h=(h^(h>>15u))*2246822519u;return h^(h>>16u);}
 vec4 rnd(ivec2 c,int k){uint h=uint(c.x)*374761393u^uint(c.y)*668265263u^uint(k)*1442695041u;uint a=mixi(h),b=mixi(h+977u);return vec4(a&65535u,a>>16u,b&65535u,b>>16u)/65535.;}
 void main(){
-  int t=gl_InstanceID/uPer,k=gl_InstanceID-t*uPer;vec4 T=texelFetch(tTile,ivec2(t,0),0);
+  int q0=int(aWhich+.5),t=q0>>12,k=q0&4095;if(uAsk>0.){t=gl_InstanceID/uPer;k=gl_InstanceID-t*uPer;}
+  EVERY
+  vec4 T=texelFetch(tTile,ivec2(t,0),0);
   vec4 r=rnd(ivec2(T.zw),k);vec2 rel=T.xy+r.xy*uCell;float d=length(rel);
   vec4 r2=rnd(ivec2(T.zw)+77,k);
   float g=groundAt(rel,int(lodAt(rel)))-uCam.y;vec4 a=clipTex(tA,rel);float ny=sqrt(max(0.,1.-a.x*a.x-a.y*a.y));
@@ -203,6 +206,8 @@ void main(){
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
   want*=1.-sat(-a.w*1.6);
+  if(uAsk>0.){int n=gl_InstanceID+int(uAsk)-1;gl_PointSize=1.;vP=vec3(r.xy,r2.w);vN=vec3(0.);vU=vC=vec4(0.);vSn=0.;
+    gl_Position=r.w>want*1.15+.01?vec4(0.,0.,2.,1.):vec4((float(n%256)+.5)/128.-1.,(float(n/256)+.5)/32.-1.,0.,1.);return;}
   for(int i=0;i<5;i++)if(uGrazed[i].z>0.)tall*=mix(1.,.24+.3*step(.93,r2.w),1.-smoothstep(uGrazed[i].z*.8,uGrazed[i].z*1.05,length(W-uGrazed[i].xy)+(m2.y-.5)*4.)); // bitten off, but for a tuft here and there that nobody likes, and longer under the fence
   vSn=snowOn(rel,g+uCam.y,1.);tall*=1.-.62*vSn;
   float fade=smoothstep(uReach.x,uReach.y+.001,d)*(1.-smoothstep(uReach.z,uReach.w,d*(.86+.28*r2.w)));
@@ -598,7 +603,7 @@ void main(){
   // a heron's wings are broad, its neck is drawn in and its legs trail; a vulture is all wing, with hardly a tail
   if(aFold.y>3.5&&aFold.y<5.5){bool her=aFold.y<4.5;if(aWing.x>0.)p.z*=her?1.45:1.8;else if(p.z<-.28)p.z-=her?.07:.0;else if(her&&p.z>.15&&abs(p.y-.01)<1e-4){p.x*=.3;p.z=.17+(p.z-.17)*2.;}else if(!her&&p.z>.3)p.z-=.07;}
   // a crane's wings are long and broad, neck and legs stretched out; a goose has only the neck; a swallow is all wingtip, swept back like a sickle
-  if(aFold.y>9.5){bool crane=aFold.y<10.5,small=aFold.y>11.5;if(aWing.x>0.)p.z=small?p.z*.62+.36*aWing.x*aWing.x-.04:p.z*(crane?1.35:1.12);else if(p.z<-.28)p.z-=crane?.25:small?-.05:.15;
+  if(aFold.y>9.5&&aFold.y<13.5){bool crane=aFold.y<10.5,small=aFold.y>11.5;if(aWing.x>0.)p.z=small?p.z*.62+.36*aWing.x*aWing.x-.04:p.z*(crane?1.35:1.12);else if(p.z<-.28)p.z-=crane?.25:small?-.05:.15;
     else if(p.z>.15&&abs(p.y-.01)<1e-4){if(crane)p.x*=.3;if(!crane&&!small)p.x*=1.3;p.z=.17+(p.z-.17)*(crane?1.9:small?1.7:.8);}}
   float k=aWing.x,b=sin(aHow.w)*(aFold.y>9.5&&aFold.y<11.5?.62:.95),b2=sin(aHow.w-.9)*.7;float open=1.-aFold.x;
   vec3 w=p;k*=.82;float m=min(k,.45),o=max(0.,k-.45);w.x=aWing.y*(.05+m*cos(b)*1.+o*cos(b+b2*.6));w.y+=m*sin(b)+o*sin(b+b2*.6);
@@ -613,7 +618,7 @@ void main(){
 export const birdF = /* glsl */ `
 ${FRAG}
 varying vec3 vN,vP;varying vec2 vK;varying vec3 vC;
-void main(){vec3 vB=vC;bool loot=vB.x<-.55;if(loot)vB.x+=1.;vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x>12.5?(vK.y>0.?mix(vec3(.36,.385,.42),vec3(.035),smoothstep(.70,.78,vK.y)):vB.x<-.27?vec3(.62,.40,.05):vB.x<-.1||vB.x>.19?vec3(.72,.72,.70):mix(vec3(.72,.72,.70),vec3(.36,.385,.42),step(.02,vB.z))):vK.x>11.5?(vK.y>0.||vB.y>.0?vec3(.018,.026,.062):vB.x<-.17?vec3(.20,.035,.015):vec3(.52,.46,.38)):vK.x>10.5?(vK.y>0.?mix(vec3(.27,.26,.245),vec3(.075,.062,.05),max(smoothstep(.4,.6,vK.y),smoothstep(.0,.06,vB.x))):vB.x<-.29?vec3(.46,.20,.06):vB.x>.12?vec3(.55,.54,.52):vec3(.22,.185,.15))
+void main(){vec3 vB=vC;bool loot=vB.x<-.55;if(loot)vB.x+=1.;vec3 V=-normalize(vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 alb=vK.x>13.5?(vK.y>0.?mix(vec3(.27,.29,.33),vec3(.045,.047,.055),max(smoothstep(.62,.8,vK.y),smoothstep(.055,.075,vB.x)*(1.-smoothstep(.10,.12,vB.x)))):vB.x<-.285?vec3(.10,.09,.09):vB.x<-.2?vec3(.20,.22,.26):vB.x<-.1?mix(vec3(.05,.16,.11),vec3(.17,.09,.17),smoothstep(-.17,-.11,vB.x)):vB.x>.28?vec3(.05,.05,.06):vec3(.26,.28,.32)):vK.x>12.5?(vK.y>0.?mix(vec3(.36,.385,.42),vec3(.035),smoothstep(.70,.78,vK.y)):vB.x<-.27?vec3(.62,.40,.05):vB.x<-.1||vB.x>.19?vec3(.72,.72,.70):mix(vec3(.72,.72,.70),vec3(.36,.385,.42),step(.02,vB.z))):vK.x>11.5?(vK.y>0.||vB.y>.0?vec3(.018,.026,.062):vB.x<-.17?vec3(.20,.035,.015):vec3(.52,.46,.38)):vK.x>10.5?(vK.y>0.?mix(vec3(.27,.26,.245),vec3(.075,.062,.05),max(smoothstep(.4,.6,vK.y),smoothstep(.0,.06,vB.x))):vB.x<-.29?vec3(.46,.20,.06):vB.x>.12?vec3(.55,.54,.52):vec3(.22,.185,.15))
   :vK.x>9.5?(vK.y>0.?mix(vec3(.34,.35,.365),vec3(.03,.032,.038),max(smoothstep(.45,.6,vK.y),smoothstep(.05,.10,vB.x))):vB.x>.18||vB.x<-.24?vec3(.05,.05,.055):vec3(.33,.34,.355)):vK.x>8.5?mix(vec3(.012,.012,.016),vec3(.030,.022,.016),vK.y):vK.x<.5?mix(vec3(.62,.61,.57),vec3(.10,.10,.11),smoothstep(.62,.8,vK.y)):vK.x<1.5?mix(vec3(.030,.031,.038),vec3(.015),vK.y):vK.x<2.5?mix(vec3(.30,.10,.03),vec3(.03,.10,.16),vK.y):vK.x>7.5?(vK.y>0.?mix(vec3(.47,.30,.14),vec3(.08,.055,.04),smoothstep(.52,.66,vK.y)):vB.x<-.2?vec3(.50,.32,.12):vB.x>.17?vec3(.36,.24,.12):vB.x>-.02&&vB.y<.2?vec3(.07,.045,.03):vec3(.44,.31,.16)):vK.x>5.5?(vK.y>0.?mix(vec3(.20,.17,.13),vec3(.05,.045,.04),smoothstep(.55,.7,vK.y))+vec3(.0,.03,.22)*step(.03,vB.x)*step(.2,vK.y)*step(vK.y,.5):vB.x<-.28?vec3(.45,.36,.06):vB.x<-.17?(vK.x>6.5?vec3(.20,.14,.08):vec3(.015,.09,.045)):vK.x>6.5?vec3(.22,.155,.09):vB.x<-.08?vec3(.12,.05,.03):vB.x>.17?vec3(.05):vec3(.36,.35,.33)):vK.x>4.5?(vK.y>0.?mix(vec3(.20,.125,.065),vec3(.035,.027,.022),max(smoothstep(.5,.62,vK.y),smoothstep(.03,.07,vB.x))):vB.x<-.2?vec3(.55,.48,.38):vB.x>.18?vec3(.04,.03,.025):vec3(.19,.12,.065)):vK.x>3.5?(vK.y>0.?mix(vec3(.21,.24,.27),vec3(.035,.04,.05),smoothstep(.42,.56,vK.y)):vB.x>.18?vec3(.16,.13,.09):vB.x<-.29?vec3(.42,.30,.10):vec3(.36,.38,.40)):mix(vec3(.02,.026,.035),vec3(.66,.65,.61),vK.y>0.?max(smoothstep(.60,.66,vK.y)*(1.-smoothstep(.90,.96,vK.y)),1.-smoothstep(.10,.16,vK.y)):vB.y<.2?smoothstep(-.17,-.14,vB.x)*(1.-smoothstep(.07,.10,vB.x)):0.);
   if(loot&&vK.y==0.&&vB.x<-.27)alb=vec3(.46,.30,.13);float s=softSand(vP.xz,vP.y+uCam.y),nl=dot(n,uLight);vec3 c=alb*(uLightCol*s*(sat(nl)*.34+sat(-nl)*.10*vK.y)+mix(uAmbSide,uAmbUp,sat(n.y*.5+.5))*.40);gl_FragColor=vec4(film(air(c,vP)),1.);}`;
 

@@ -37,6 +37,20 @@ const rot = (a, i, [x, y, z]) => {
     w = k * (X * y - Y * x);
   return [x + W * u + Y * w - Z * v, y + W * v + Z * u - X * w, z + W * w + X * v - Y * u];
 };
+// The hip, the knee and the ankle of one leg of a pose, 0 the left.
+export function legOf(a, i) {
+  const h = add(add(JOINT[0], [a[0], a[1], a[2]]), rot(a, 0, OFF[PART.thighL + i])),
+    n = add(h, rot(a, PART.thighL + i, OFF[PART.shinL + i]));
+  return { h, n, f: add(n, rot(a, PART.shinL + i, OFF[PART.footL + i])) };
+}
+// One leg from the hip h to an ankle at f, its knee towards pole. toes: how far they point down; null: the foot stays as it was.
+export function leg(M, a, i, h, f, pole, k, toes = 0) {
+  const [n, e] = bones(h, f, THIGH, SHIN, pole),
+    X = [1, 0, 0];
+  M.point(a, PART.thighL + i, unit(sub(n, h)), X, k);
+  M.point(a, PART.shinL + i, unit(sub(e, n)), X, k);
+  if (toes !== null) M.point(a, PART.footL + i, [0, -cos(toes), sin(toes)], X, k);
+}
 export class Seated {
   constructor(id = 0) {
     this.id = id;
@@ -56,17 +70,12 @@ export class Seated {
     this.by = [0, 0, 0];
     if (k < 0.01) return;
     const hips = add(JOINT[0], [a[0], a[1], a[2]]),
-      joint = i => add(hips, rot(a, 0, OFF[PART.thighL + i])),
-      legs = [0, 1].map(i => {
-        const h = joint(i),
-          n = add(h, rot(a, PART.thighL + i, OFF[PART.shinL + i]));
-        return { h, n, f: add(n, rot(a, PART.shinL + i, OFF[PART.footL + i])) };
-      });
+      legs = [0, 1].map(i => legOf(a, i));
     if (this.how === 'ground') {
       // the recording sits a little way into the ground
       this.by[1] = max(0, floor(0, hips[2]) + UNDER - 0.01 - legs[0].h[1]) * k;
       a[1] += this.by[1];
-      legs.forEach((l, i) => this.#leg(M, a, i, add(l.h, this.by), [l.f[0], max(l.f[1], floor(l.f[0], l.f[2]) + ANKLE), l.f[2]], [0, 1, -0.4], k)); // prettier-ignore
+      legs.forEach((l, i) => leg(M, a, i, add(l.h, this.by), [l.f[0], max(l.f[1], floor(l.f[0], l.f[2]) + ANKLE), l.f[2]], [0, 1, -0.4], k)); // prettier-ignore
       return;
     }
     const s = this.seat,
@@ -94,16 +103,8 @@ export class Seated {
           hangs ? n[1] - SHIN * cos(swing * 2.5) : ground + ANKLE,
           n[2] - swing,
         ];
-      this.#leg(M, a, i, h, f, [l.n[0] - l.h[0], 1, -1], k, hangs ? 0.35 : 0);
+      leg(M, a, i, h, f, [l.n[0] - l.h[0], 1, -1], k, hangs ? 0.35 : 0);
     });
-  }
-  // One leg from the hip h to an ankle at f, its knee towards pole. toes: how far they point down.
-  #leg(M, a, i, h, f, pole, k, toes = 0) {
-    const [n, e] = bones(h, f, THIGH, SHIN, pole),
-      X = [1, 0, 0];
-    M.point(a, PART.thighL + i, unit(sub(n, h)), X, k);
-    M.point(a, PART.shinL + i, unit(sub(e, n)), X, k);
-    M.point(a, PART.footL + i, [0, -cos(toes), sin(toes)], X, k);
   }
 }
 // A seat as somebody at { x, y, z, yaw } sees it, who is `tall`.

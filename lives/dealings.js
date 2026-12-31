@@ -12,6 +12,7 @@
 // How anybody comes to know, tell, take it badly or guess wrong is days.js, as for everything else.
 import { now } from '../record/form.js';
 import { hash } from '../base/random.js';
+import { GOODS, SOME, TASTES } from '../base/everyday.js';
 import { DEEDS, YEAR } from './days.js'; // nothing here may use them before the first day: days.js is still being read then
 
 const { max, min, round, floor } = Math,
@@ -48,21 +49,9 @@ const TOOLS = [
     innkeeper: 'baking',
     fisher: 'carrying',
   },
-  TASTES = ['milk', 'eggs', 'bread', 'meat', 'cheese'],
-  // what one house has and the next has not: a hive, a cherry tree, a way with candles
-  SMALL = [
-    'honey',
-    'cherries',
-    'ale',
-    'salt',
-    'firewood',
-    'onions',
-    'candles',
-    'smoked fish',
-    'nuts',
-    'herbs',
-  ],
-  LIKED = [...TASTES, ...SMALL.filter(k => k !== 'firewood' && k !== 'candles')],
+  // TASTES: what a house runs out of; SMALL: what one house has and the next has not, a hive, a cherry tree, a way with candles (base/everyday.js)
+  SMALL = SOME,
+  liked = () => [...TASTES, ...SMALL.filter(k => GOODS[k].food)],
   DEAR = ['ring', 'cup', 'knife', 'pipe', 'shawl', 'spoon', 'button', 'comb'];
 
 export class Dealings {
@@ -129,7 +118,8 @@ export class Dealings {
   likes(p) {
     if (!this.on('differ')) return null;
     const pull = this.marked(p).find(m => TASTES.includes(m.about) && m.pull > m.fear);
-    return pull?.about ?? LIKED[floor(hash(num(p), 1, 4103) * LIKED.length)];
+    const l = liked();
+    return pull?.about ?? l[floor(hash(num(p), 1, 4103) * l.length)];
   }
   loathes(p) {
     return this.marked(p).find(m => m.fear > 0.15 && m.fear > m.pull)?.about ?? null;
@@ -178,7 +168,7 @@ export class Dealings {
     this.#needs();
     this.#watches();
     if (this.on('slip')) this.#slips();
-    for (const p of L.grown()) {
+    for (const p of L.movers()) {
       if (!b.is(p) || !L.home(p) || L.apart(p) || b.get(p).ill || this.c('day') > 0.35) continue;
       this.#minds(p);
     }
@@ -206,7 +196,7 @@ export class Dealings {
   // Small things go wrong at what somebody happens to be doing.
   #slips() {
     const { L, b } = this;
-    for (const p of L.grown()) {
+    for (const p of L.movers()) {
       const h = L.home(p);
       if (!h || L.apart(p) || b.get(p).ill || this.c('slip') > 0.0025 * (1 + 3 * this.tired(p))) continue;
       const roll = this.c('slip'),

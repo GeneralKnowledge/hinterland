@@ -12,6 +12,7 @@ import { armed, biting, through } from './brawl.js';
 import { tread } from './tread.js';
 import { Line, Volleys, clash } from './charge.js';
 
+import { Relief } from './respite.js';
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
@@ -33,6 +34,7 @@ const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   ],
   APART = 0.78, // metres from one to the next in a wall
   DEEP = 0.95, // and from one rank to the next
+  SHIELDS = 1.15, // between the front of one wall and the front of another, shield against shield
   CELL = 1.6,
   SHARP = 3.1, // how much worse iron is here than where people only beat each other down
   BOARDS = WEAR.shield | WEAR.tall,
@@ -205,11 +207,32 @@ export class Wall {
             ? 0.22
             : this.least > reach
               ? 1.15
-              : 0;
-    this.pace += (v - this.pace) * (1 - Math.exp(-dt * 2));
+              : 0,
+      // two walls that have had enough of each other for the moment: respite.js
+      w = this.draws ?? this.#against(v);
+    this.pace += (w - this.pace) * (1 - Math.exp(-dt * 2));
     this.x -= Math.sin(this.yaw) * this.pace * dt;
     this.z -= Math.cos(this.yaw) * this.pace * dt;
     this.#set();
+  }
+  // Shield against shield there is no going on. Whoever has more breath and more of them behind it pushes the others back, a little at a time.
+  #against(v) {
+    if (this.ring) return v;
+    const X = -Math.sin(this.yaw),
+      Z = -Math.cos(this.yaw),
+      force = w => w.slots.reduce((s, p) => s + (p.row ? 0.5 : 1) * (0.4 + 0.6 * p.m.breath), 0);
+    for (const o of this.battle.walls) {
+      if (o === this || o.ring || !o.slots.length || o.slots[0].m.side === this.slots[0].m.side) continue;
+      if (Math.cos(o.yaw - this.yaw) > -0.5) continue;
+      const x = o.x - this.x,
+        z = o.z - this.z,
+        ahead = x * X + z * Z;
+      if (ahead < -1.5 || ahead > SHIELDS + 0.5 || Math.abs(x * Z - z * X) > (0.45 * APART * (this.count + o.count)) / 2.4) continue; // prettier-ignore
+      const a = force(this),
+        b = force(o);
+      v = 0.35 * clamp((a - b) / (a + b), -0.6, 0.6) + clamp((ahead - SHIELDS) * 0.9, -0.8, 0.3);
+    }
+    return v;
   }
 }
 
@@ -219,6 +242,7 @@ export class Battle {
     this.up = up; // (x, z): how high the ground is
     this.lines = [];
     this.volleys = new Volleys(this);
+    this.relief = new Relief(this);
     this.met = new Map(); // who has just run into whom
     this.things = []; // weapons and shields that lie about: { x, z, gear or wear, thing, broken }. battlefield.js puts in those that can be seen
     this.wet = wet; // how deep the ground is, 0 to 1
@@ -256,6 +280,7 @@ export class Battle {
     health = 1,
     home,
     chief = false,
+    aid = false, // one of those who only fetch the wounded: respite.js
   }) {
     const m = {
       battle: this,
@@ -272,6 +297,7 @@ export class Battle {
       wear,
       skill,
       chief,
+      aid,
       heart,
       brave: heart,
       home,
@@ -296,8 +322,15 @@ export class Battle {
     };
     this.men.push(m);
     this.at.set(id, m);
-    this.began[side]++;
+    if (!aid) this.began[side]++;
     return m;
+  }
+  // Whoever has lost an eye or an arm and stands here again has learned from it, keeps their heart, and is not the first that anybody picks (wounds.js, tells).
+  seasoned(m, was) {
+    m.grim = was.grim;
+    m.skill = Math.min(0.95, m.skill + 0.25 * was.knows);
+    m.brave = Math.min(1.1, m.brave + 0.2 * was.knows);
+    m.heart = Math.min(1.1, m.heart + 0.2 * was.knows);
   }
   wall(men, o) {
     const w = new Wall(this, men, o);
@@ -316,7 +349,7 @@ export class Battle {
   }
   count(side, mode = 'fight') {
     let n = 0;
-    for (const m of this.men) if (m.side === side && m.mode === mode) n++;
+    for (const m of this.men) if (m.side === side && m.mode === mode && !m.aid) n++;
     return n;
   }
   foe(m) {
@@ -359,6 +392,7 @@ export class Battle {
     }
     if (this.lines.length) this.#clashes();
     this.volleys.update(dt);
+    this.relief.update(dt);
     this.tale?.update();
     this.#ends(dt);
     for (const m of this.men) if (m.takes) this.#carries(m, dt);
@@ -502,7 +536,16 @@ export class Battle {
     // brawl.js counts for those it moves
     if (!m.near) m.t += dt;
     for (const k of m.near ? [] : ['shy', 'stung', 'open']) if (m[k] > 0) m[k] -= dt;
-    m.breath = clamp(m.breath + dt * (m.lands > 0 ? 0 : m.mode === 'flee' ? 0 : 0.028), 0, 1);
+    // whoever fetches the wounded, or hands them back through the rows, strikes at nobody
+    if (m.aid || m.pulls) {
+      m.foe = null;
+      return;
+    }
+    m.breath = clamp(
+      m.breath + dt * (m.wall?.rests ? 0.05 : m.lands > 0 ? 0 : m.mode === 'flee' ? 0 : 0.028),
+      0,
+      1,
+    );
     // what hangs in a shield has to be held up
     if (m.load > 0) m.breath = Math.max(0, m.breath - dt * 0.035 * m.load);
     if (m.ditch > 0 && (m.ditch -= dt) <= 0) this.loses(m, true, true);
@@ -546,6 +589,8 @@ export class Battle {
     // nothing to strike with, and a way out
     if (m.empty && m.gear === GEAR.none && m.mode === 'fight' && !this.packed(m))
       m.heart -= this.boarded(m) ? 0.03 : 0.08;
+    const f = m.foe && this.at.get(m.foe);
+    if (f?.grim && D(f, m) < 4) m.heart -= 0.012 * f.grim * (1 - 0.5 * m.skill);
     if (this.over !== null) return;
     if (m.mode === 'flee') {
       // some of them turn round, when nobody is after them and the others still stand
@@ -643,9 +688,11 @@ export class Battle {
     }
     for (const q of this.men) {
       if (q.side === m.side || q.mode === 'dead' || q.mode === 'gone' || q.led) continue;
+      if (q.aid && (m.post || D(q, m) > 6)) continue; // they do nobody any harm
       if (q.iron && !m.post) return q.id; // there is only the one
       let d = D(q, m);
       if (d > least + 1) continue;
+      if (q.grim) d += (m.post ? 0.5 : 2) * q.grim * (1 - m.brave);
       if (q.mode === 'flee') d += m.post ? 99 : 14;
       if (q.mode === 'hurt') {
         if (d > 2 || q.spared || q.hand < 0.6) continue;
@@ -675,7 +722,17 @@ export class Battle {
     out[0] = out[1] = 0;
     out[2] = m.yaw;
     out[3] = 6;
-    if (m.mode === 'flee') {
+    if (m.pulls) {
+      // he stays where he is, and leans
+      out[2] = m.pulls.yaw;
+      return out;
+    }
+    if (m.aid && !m.takes) {
+      const [x, z, yaw] = this.relief.wants(m);
+      out[0] = x;
+      out[1] = z;
+      out[2] = yaw;
+    } else if (m.mode === 'flee') {
       const h = m.home ?? [m.x + Math.sin(m.yaw), m.z + Math.cos(m.yaw)],
         a =
           Math.atan2(h[0] - m.x, h[1] - m.z) + 0.7 * (m.hand - 0.5) + 0.2 * Math.sin(m.t * 1.3 + m.hand * 9),
@@ -699,15 +756,18 @@ export class Battle {
       out[1] = z;
       out[2] = yaw;
     } else if (p) {
-      const x = p.x - m.x,
-        z = p.z - m.z,
+      // changing places with the one behind or before: step by step
+      const to = m.steps ?? p,
+        x = to.x - m.x,
+        z = to.z - m.z,
         d = Math.hypot(x, z),
-        v = Math.min(d > 3 ? 3.2 : 1.7, d * 3.2);
+        v = Math.min(d > 3 ? 3.2 : 1.7, d * (m.steps ? 9 : 3.2));
       if (d > 0.06) {
         out[0] = (x / d) * v;
         out[1] = (z / d) * v;
       }
-      out[2] = p.yaw;
+      out[2] = to.yaw;
+      if (m.steps) return out;
       if (d > 3) out[2] = Math.atan2(-x, -z);
       else if (foe && D(foe, m) < 3.4) {
         // towards whoever they strike at, but never so far that the shield leaves the line
@@ -920,8 +980,8 @@ export class Battle {
     if (hit.part === 'leg') q.leg = Math.min(1.2, q.leg + n * 0.9 + (arrow ? 0.45 : 0.1 * bite));
     if (hit.part === 'arm') q.arm += n;
     // half through a leg nobody stands on it, half through an arm nobody holds anything with it
-    if (hit.deep === 'leg') q.leg = 1.2;
-    if (hit.deep === 'arm') q.arm += 0.4;
+    if (hit.deep === 'leg' || hit.crush?.what === 'leg') q.leg = 1.2;
+    if (hit.deep === 'arm' || hit.crush?.what === 'arm') q.arm += 0.4;
     hit.edge = !blunt && !arrow && bite > 0.6;
     Object.assign(hit, { weight, arrow });
     if (off) {
@@ -938,7 +998,9 @@ export class Battle {
     if (hit.deep === 'neck') this.fell(q, hit, this.r() < 0.9 ? 0 : 0.06, by);
     else if (hit.part === 'neck' && !blunt && bite > 0.5) this.fell(q, hit, this.r() < 0.6 ? 0 : 0.1, by);
     else if (q.health <= 0) this.fell(q, hit, this.r() < 0.4 ? 0 : 0.15, by);
-    else if (q.leg > 0.75) this.fell(q, hit, Math.max(0.3, q.health), by);
+    // a leg like that, and most go down for good; what the others do is theirs to say (pains.js)
+    else if (q.leg > 0.75 && (!q.near || hit.deep || q.leg >= 1.2 || this.r() < 0.45))
+      this.fell(q, hit, Math.max(0.3, q.health), by); // prettier-ignore
     else if (q.health < 0.28 && this.r() < 0.6) this.fell(q, hit, q.health, by);
     else if (q.arm > 0.45 && this.r() < 0.5) q.lost = 'arms'; // they can hold nothing any more
     return { stopped, out: q.mode !== 'fight' && q.mode !== 'flee' };
@@ -948,7 +1010,7 @@ export class Battle {
     const a = Math.atan2(hit?.fx ?? hit?.dx ?? 0, hit?.fz ?? hit?.dz ?? 1);
     q.falls = Math.abs(wrap(a - q.yaw)) < 1.9 ? 'front' : 'behind';
     q.yaw = q.falls === 'front' ? a : a + Math.PI;
-    q.foe = q.post = q.ward = q.blow = q.line = q.bow = null;
+    q.foe = q.post = q.ward = q.blow = q.line = q.bow = q.pain = null;
     q.lands = q.stun = q.flat = 0;
     q.wound = hit?.part ?? 'chest';
     // where exactly, and whether an edge has taken the arm off: what is seen of them afterwards follows from it
@@ -979,11 +1041,26 @@ export class Battle {
     if (q.wound === 'belly' ? q.hand < 0.6 : q.lies === 'back' && q.hand < 0.35) q.lies = 'curled';
     this.loses(q);
     this.loses(q, true);
-    this.fallen[q.side]++;
+    if (!q.aid) this.fallen[q.side]++;
     this.shock(q, q.chief ? 20 : 6, q.chief ? 0.2 : 0.034);
     this.onDown?.(q, hit, by); // how they go down, if anybody sees it: ends.js
     if (left <= 0) this.#dies(q);
     this.onFell?.(q, by);
+  }
+  // They were down already, for a while, and now it is clear that they will not get up again.
+  settles(q, hit, lies) {
+    const { x, z, yaw } = q;
+    this.fell(q, hit, Math.max(0.2, q.health), null);
+    Object.assign(q, {
+      x,
+      z,
+      yaw,
+      lies,
+      ends: null,
+      lay: true,
+      t: 5,
+      falls: lies === 'belly' ? 'behind' : 'front',
+    });
   }
   #dies(q) {
     q.mode = 'dead';
@@ -1126,9 +1203,10 @@ export class Battle {
       return d;
     };
     if (!T.there) {
-      const d = D(m, q);
-      m.yaw += clamp(wrap(Math.atan2(m.x - q.x, m.z - q.z) - m.yaw), -5 * dt, 5 * dt);
-      if (d > 0.95) go(q.x, q.z, 1.9);
+      const d = D(m, q),
+        to = T.to ? this.relief.round(m.side, m.x, m.z, q) : q;
+      m.yaw += clamp(wrap(Math.atan2(m.x - to.x, m.z - to.z) - m.yaw), -5 * dt, 5 * dt);
+      if (d > 0.95) go(to.x, to.z, T.runs ?? 1.9);
       else {
         T.there = true;
         T.t = 0;
@@ -1142,20 +1220,46 @@ export class Battle {
       }
       return;
     }
+    const ends = () => {
+      if (T.to) this.relief.saved[q.side]++;
+      q.safe = true;
+      q.bleeds = 0;
+      q.up = false;
+      m.takes = null;
+    };
+    // those who can be seen do it with their hands: rescues.js moves them, and says when it is done
+    if (T.shown) return T.done ? ends() : undefined;
     if (T.t < 1.6 || q.rolls) return; // bending down to them
     if (q.lies !== 'back') return this.turns(q, 'back');
-    const h = q.home ?? [q.x, q.z + 20],
-      a = Math.atan2(h[0] - q.x, h[1] - q.z);
+    const h = (T.to && [T.to.x, T.to.z]) ?? q.home ?? [q.x, q.z + 20],
+      by = T.to ? this.relief.round(m.side, q.x, q.z, T.to) : { x: h[0], z: h[1] },
+      a = Math.atan2(by.x - q.x, by.z - q.z),
+      // where they stand to it: at the head, or at their side. They walk round to it, and nobody is pulled before somebody has hold of them.
+      stand = (turn, far) => {
+        const e = D(m, q) || 0.01,
+          at = Math.atan2(m.x - q.x, m.z - q.z),
+          off = wrap(q.yaw + turn - at),
+          b = at + clamp(off, -2.6 * dt, 2.6 * dt),
+          l = e + clamp(far - e, -1.6 * dt, 1.6 * dt);
+        m.x = q.x + Math.sin(b) * l;
+        m.z = q.z + Math.cos(b) * l;
+        const yaw = turn && Math.abs(off) < 0.6 ? q.yaw : b;
+        m.yaw += clamp(wrap(yaw - m.yaw), -6 * dt, 6 * dt);
+        return Math.abs(off) < 0.25 && Math.abs(far - e) < 0.2;
+      };
+    if (!T.holds) {
+      if (stand(T.what === 'drags' ? 0 : Math.PI / 2, T.what === 'drags' ? 1.05 : 0.46))
+        ((T.holds = true), (T.t = 1.6));
+      return;
+    }
     if (T.what === 'drags') {
       // by the shoulders, going backwards; q looks back the way they came
       q.yaw += clamp(wrap(a - q.yaw), -1.1 * dt, 1.1 * dt);
-      const v = 0.62;
+      const v = T.runs ? 0.5 + 0.14 * T.runs : 0.62; // with the enemy so near they make haste
       q.crawl = v;
       q.x += Math.sin(q.yaw) * v * dt;
       q.z += Math.cos(q.yaw) * v * dt;
-      m.x = q.x + Math.sin(q.yaw) * 1.05;
-      m.z = q.z + Math.cos(q.yaw) * 1.05;
-      m.yaw = q.yaw;
+      stand(0, 1.05);
     } else {
       // on their feet, with an arm round the other's neck
       q.up = true;
@@ -1164,16 +1268,9 @@ export class Battle {
       q.crawl = v;
       q.x -= Math.sin(q.yaw) * v * dt;
       q.z -= Math.cos(q.yaw) * v * dt;
-      m.x = q.x + Math.cos(q.yaw) * 0.46;
-      m.z = q.z - Math.sin(q.yaw) * 0.46;
-      m.yaw = q.yaw;
+      stand(Math.PI / 2, 0.46);
     }
-    if (Math.hypot(h[0] - q.x, h[1] - q.z) < 3 || T.t > 60) {
-      q.safe = true;
-      q.bleeds = 0;
-      q.up = false;
-      m.takes = null;
-    }
+    if (Math.hypot(h[0] - q.x, h[1] - q.z) < (T.to ? 1.5 + 2 * m.hand : 3) || T.t > 60) ends();
   }
   // How it stands: of each side, how many there were, stand, ran, lie hurt and are dead.
   tally() {

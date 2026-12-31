@@ -4,6 +4,7 @@
 // two places and what they are at (tended, abouts), and it says who was struck or killed. Nothing else of theirs is kept in two places.
 import { dwells, marked, past } from 'base/dwelt.js';
 import { Leaf } from 'base/leaf.js';
+import { standing } from 'base/homes.js';
 import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
 import { terse, wordy } from 'record/keep.js';
@@ -14,7 +15,9 @@ import { found, PLOTS } from './village/found.js';
 import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { TRADE } from 'lives/words.js';
+import { begin as more } from 'lives/more.js';
 import { Stock } from './village/stock.js';
+import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
 import { hash } from 'base/random.js';
 
@@ -86,6 +89,7 @@ export class Village {
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
+    more(this.L); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home (lives/more.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
     if (this.g.outcasts) this.L.law.site = (from, n) => this.g.outcasts.glade(from, n);
@@ -118,12 +122,30 @@ export class Village {
   at(place) {
     return this.L && { [TOWN]: this.L.at.town, [FARM]: this.L.at.village }[place];
   }
+  // Before the door of a household, as somebody stands who looks at it: { x, z, yaw }; before the place itself while nobody is near enough for its
+  // houses to stand.
+  door(h) {
+    const { L, b } = this,
+      s = b.place(h),
+      id = s === L.at.town ? TOWN : FARM,
+      v = this.g.woods.villages?.find(o => o.id === id),
+      i = L.rest.house?.[s]?.[h],
+      m = i !== undefined && v?.plots[i % standing(v)];
+    if (!m) return { ...this.#stands(L.head(h)), yaw: 0, rough: true };
+    const d = m.d / 2 + 1.6;
+    return { x: v.x + m.x - Math.sin(m.yaw) * d, z: v.z + m.z - Math.cos(m.yaw) * d, yaw: m.yaw };
+  }
   // Which of the two places somebody at x, z is at, by its number in the book, or null.
   within(x, z, far = 120) {
     if (!this.L) return null;
     const { set } = shire(-1, 1),
       k = [TOWN, FARM].find(p => Math.hypot(set.places[p].at[0] - x, set.places[p].at[1] - z) < far);
     return k ? this.at(k) : null;
+  }
+  // The record of the two places, begun or taken up again if nobody has looked yet.
+  get book() {
+    if (!this.L) this.#begin();
+    return this.L;
   }
   get today() {
     return Math.floor(this.g.living?.day ?? this.g.date()) - this.from;
@@ -146,6 +168,7 @@ export class Village {
     if (this.owes) this.#tells();
     while (this.b.day < this.today && performance.now() < end) {
       this.L.step();
+      this.#housed();
       this.#tells();
       this.names.look();
       this.#gone();
@@ -253,37 +276,70 @@ export class Village {
       { at, rest } = L;
     this.done = b.day;
     this.#known();
+    if (!rest.house) this.#housed(true);
     for (const [place, s] of [
       [TOWN, at.town],
       [FARM, at.village],
     ]) {
       const homes = b.members(s),
+        housed = homes.filter(h => !L.poor.is(h)),
+        house = rest.house[s];
+      const q = world.s.places[place];
+      world.tended(
+        place,
+        homes
+          .flatMap(h => b.members(h))
+          .filter(p => p !== rest.you)
+          .map(p => this.#body(p, house)), // whoever is played walks about by themselves
+      );
+      q.graves = 0; // their dead have names, and lie in the churchyard: churchyard.js
+      q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
+      q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
+      for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
+    }
+    this.#visits();
+  }
+  // Every day, whoever is near or not: which household lives in which house, what the houses remember, and who has ale.
+  #housed(now) {
+    const { L, b } = this,
+      { at, rest } = L;
+    if (!now && this.#before()) return;
+    for (const [place, s] of [
+      [TOWN, at.town],
+      [FARM, at.village],
+    ]) {
+      const housed = b.members(s).filter(h => !L.poor.is(h)),
         house = ((rest.house ??= {})[s] ??= {});
-      const housed = homes.filter(h => !L.poor.is(h));
       for (const h in house) if (!housed.includes(h)) delete house[h];
       for (const h of housed) {
         const taken = Object.values(house);
         house[h] ??= [...Array(99).keys()].find(i => !taken.includes(i));
       }
       this.#dwells(s, housed, house);
-      const q = world.s.places[place];
-      world.tended(
-        place,
-        homes.flatMap(h => b.members(h)).map(p => this.#body(p, house)),
-      );
-      q.graves = 0; // their dead have names, and lie in the churchyard: churchyard.js
-      q.houses = Math.min(PLOTS, Math.max(q.houses, housed.length));
-      q.stock.grain = Math.max(60, homes.reduce((n, h) => n + L.meals(h), 0)); // prettier-ignore
-      for (const g of ['timber', 'tools', 'cures']) q.stock[g] = Math.max(q.stock[g], 25);
-      // what they have brewed, as long as there is any: js/customs.js
-      const ale = this.g.edge?.customs?.ale(place, house, Math.floor(this.g.date())) ?? {};
-      for (const h in ale) {
-        const { holds } = b.get(h);
-        if (ale[h]) holds.ale = ale[h];
-        else delete holds.ale;
-      }
+      this.#brews(place, s, housed);
     }
-    this.#visits();
+  }
+  // Whose turn it is to brew (customs/brewing.js, which shows it before their door where there is room), until that ale is gone; and what they have of it.
+  #brews(place, s, housed) {
+    const { L, b } = this,
+      [x, z] = shire(-1, 1).set.places[place].at,
+      K = Math.round(Math.abs(x) * 3 + Math.abs(z)),
+      { no, k } = turn(K, b.day + this.from),
+      all = (L.rest.brews ??= {}),
+      l = housed.filter(h => b.members(h).some(p => L.age(p) >= 16));
+    if (all[s]?.no !== no) all[s] = { no, h: l.length ? l[(no + K) % l.length] : null };
+    for (const h of housed) {
+      const { holds } = b.get(h),
+        n = h === all[s].h ? cups(k) : 0;
+      if (n) holds.ale = n;
+      else delete holds.ale;
+    }
+  }
+  // The number of the house that has that brewing, for those who draw it; undefined in other places.
+  brewer(place, no) {
+    const s = this.at(place),
+      o = s && this.L.rest.brews?.[s];
+    return o?.no === no ? this.L.rest.house[s][o.h] : undefined;
   }
   // What the houses there remember (base/dwelt.js), by the number of the house: rest.dwelt.
   #dwells(s, housed, house) {
@@ -375,7 +431,7 @@ export class Village {
         bold: t.bold,
         kind: t.kind,
         greed: t.greedy,
-        partner: wed ? id(wed) : null,
+        partner: wed && wed !== L.rest.you ? id(wed) : null,
         parents: L.kin.parents(p).map(id),
         house: house[L.home(p)],
         dye: L.job(p) ? undefined : L.poor.is(p) ? [5, 8, 1][id(p) % 3] : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
@@ -497,6 +553,7 @@ export class Village {
     if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
     else l.push(...(g.healing?.offers(p, again) ?? []));
     l.push(...(g.fields?.offers(trade, again) ?? []));
+    l.push(...(g.life?.now?.lines?.(p, again) ?? [])); // what there is between the two of them, if one is of this place oneself
     if (st.bag.food >= 1)
       l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
         st.bag.food--;
@@ -554,10 +611,17 @@ export class Village {
     l.push(...(g.creed?.lines(p, again) ?? []));
     const news = said.news(p);
     if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
+    if (L.played) for (const { k } of news) L.tellTo(p, k, you);
     for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
     this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
     // What the traveller has been told elsewhere and this one does not know: said to the right person, it has consequences.
-    const tell = this.heard
+    const tell = (
+      L.played
+        ? L.known(you)
+            .filter(k => b.day - k.day < 40)
+            .map(k => k.of)
+        : this.heard
+    )
       .filter(e => !b.knows(p, e))
       .map(e => ({ e, v: L.hurt(p, b.get(e)) }))
       .filter(x => x.v > 0.3)
@@ -567,7 +631,8 @@ export class Village {
       l.push({ head: 'You could tell them' });
       for (const { e, v } of tell)
         l.push({ quiet: true, act: [`${cap(said.what(null, b.get(e)))}.`, () => {
-          L.say(p, e);
+          if (L.played) L.tellTo(you, b.knows(you, e), p);
+          else L.say(p, e);
           L.shift(p, you, 0.04, null, 0.05);
           again(v > 0.6 ? 'Is that so? I did not know that. I will not forget it.' : 'Nobody told me that. I am glad you did.');
         }] }); // prettier-ignore
@@ -723,6 +788,14 @@ export class Village {
     const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
     if (!at) return null;
     this.#catch();
+    const { L, b } = this;
+    return L.grown().filter(p => b.place(p) === L.at[at] && L.age(p) > 15 && p !== L.rest.you);
+  }
+  // The same as residents(), as things stand, for whatever only wants to name one of them: nothing is worked out for it, and a village that has
+  // not begun has nobody yet (null).
+  known(node) {
+    const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
+    if (!at || !this.L) return null;
     const { L, b } = this;
     return L.grown().filter(p => b.place(p) === L.at[at] && L.age(p) > 15 && p !== L.rest.you);
   }

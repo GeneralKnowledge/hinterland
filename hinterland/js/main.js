@@ -30,7 +30,8 @@ import { cities } from './cities.js';
 import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
-import { ground as cover } from './shade.js';
+import { ground as cover, FOOT } from './shade.js';
+import { tell } from 'base/surely.js';
 import { forest, growing, floorOf } from './grows.js';
 import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
@@ -47,10 +48,13 @@ import { Artists } from './artists.js';
 import { Gallery } from './gallery.js';
 import { PaperMaps } from './papermaps.js';
 import { Bounties } from './bounties.js';
+import { Lying } from './lying.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
 import { Pigeons } from './pigeons.js';
+import { Offices } from './offices.js';
+import { Letters } from './letters.js';
 import { Till } from './till.js';
 import { Journeys } from './journeys.js';
 import { Herons } from './herons.js';
@@ -70,7 +74,7 @@ import { Life } from './life.js';
 import { Cult } from './hollow/cult.js';
 import { Friends } from './friends.js';
 import { Cinema } from './cinema.js';
-import { START, stops, scenes, tour } from './visit.js';
+import { START, stops, scenes, tour, anywhere } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
@@ -79,6 +83,7 @@ import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
 import { Keeping } from './keeping.js';
 import { indoors } from './indoors.js';
+import { hiding } from './hiding.js';
 import { Snow } from './snow.js';
 import { Ice } from './ice.js';
 import { Haulage } from './haulage.js';
@@ -100,6 +105,7 @@ import { taking } from './game/taking.js';
 import { beaten } from './game/beaten.js';
 import { frame } from './game/frame.js';
 import { hearing } from './game/hearing.js';
+import { tunes } from './game/tunes.js';
 import { going } from './game/going.js';
 import { having } from './game/having.js';
 import { Quarry } from './quarry.js';
@@ -118,18 +124,35 @@ import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { saving } from './game/saving.js';
 import { Sea, uniforms as shored } from './sea.js';
+import { fetched } from 'base/shapes.js';
 
 // ------------------------------------------------------------------ the traveller, the ground and the sky
 // The places of the short automatic test: one of each kind there is, and the heaviest.
 const MAIN =
   /^(The lake, where|Through the trav|Running from the forest|The lads|A fisherman|A marsh|A worked wood|An oasis|The mountains, from the forest|Running into the storm|Meridian, (the market|the street|inside the tavern)|Hartholm, (before the gate|the market|before the ruler|the smithy|inside the cath)|A farm that|Somebody who has lost a key|People of the wild: one of them has not|Homesteads by|A garden behind|A landlord|Hartholm at night|The high fall|A cave where|Oxlow|Underbough|Deep in the forest|Birchholt|Ashcote|Roughstead|A lake in the forest|Above Hartholm|The healer|Where people have just|Zestor)/;
 
+// Where the automatic test goes if the page has no list of its own (base/asked.js): what is to be found out as this version is made.
+const ASKS = {
+  id: '2026-12-29 houses, sound and jolts',
+  say: 'How the cities run, where it jolts, and whether the sound holds.',
+  stops: [
+    { name: 'The lake, where the roads part', closely: true },
+    { name: 'Running from the forest into the sand', closely: true },
+    { name: 'Meridian, the street inside the gate', closely: true, seconds: 10 },
+    { name: 'Meridian, the market', closely: true, seconds: 10 },
+    { name: 'Hartholm, before the gate', closely: true, seconds: 10 },
+    { name: 'Hartholm, the market', closely: true, seconds: 10 },
+    { name: 'Homesteads by the road', closely: true },
+    { name: 'The high fall', closely: true },
+    { name: 'A marsh', closely: true },
+  ],
+};
+
 const st = fresh();
 // what the feet and the money of the cities have made of their ground
 const paving = new Paving(
   CITIES.map(c => cities[c.id]),
   {
-    seed: st.seed,
     of: i => {
       const c = window.game?.cities[i];
       return (
@@ -148,6 +171,7 @@ const stage = new Stage(document.getElementById('view'), {
     land: cover,
     tall: 1500,
     torch: true,
+    foot: FOOT,
     dust: [0.5, 0.55, 0.58],
     haze: 0.009,
     gain: 1.8,
@@ -163,6 +187,7 @@ const stage = new Stage(document.getElementById('view'), {
   { eye, U, sky } = stage;
 U.uBreeze.value.set(WIND[0], WIND[1], 0.5, 0);
 stage.before.push(() => CITIES.forEach((c, i) => U.uPave.value[i].set(c.x - eye.x, c.z - eye.z)));
+if (!window.BASE_TEST) stage.onSure = said => setTimeout(() => tell(stage.renderer, said), 6000);
 stage.before.push(() => paving.update(st.seed, window.BASE_TEST ? 1e9 : 3));
 const sound = new Sound(),
   body = new Walker(st),
@@ -281,12 +306,15 @@ g.standing.mood = (a, b) => {
   return S?.[a] && S[b] ? (trade.atWar(a, b) ? -0.75 : Math.min(0, S[a].regard[b] * 0.4)) : 0;
 };
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
+join(g, { lying: new Lying(g) }); // what was lost or put down, and who takes it
 join(g, { craft: new Craft(g) });
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
 join(g, { journeys: new Journeys(g) }); // cranes, geese and swallows
 join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from autumn to spring
 join(g, { pigeons: new Pigeons(g) }); // with letters, and those who stay at home
+join(g, { letters: new Letters(g) }); // which those birds carry, and what one can do with them
+join(g, { offices: new Offices(g) }); // the courthouse, the hall, the record house, and letters of people who are nobody in particular
 join(g, { grouse: new Sandgrouse(g) }); // in the dry lands, and to water at sunrise
 join(g, { vultures: new Vultures(g) }); // over the dry lands, and down to what has died there
 join(g, { traps: new Traps(g) }); // snares and fish traps, and what is whittled by the fire
@@ -309,9 +337,11 @@ join(g, beaten(g));
 join(g, { cult: new Cult(g) });
 join(g, { indoors: indoors(g) }); // the houses one can go into
 join(g, walking(g));
+hiding(g); // where people run to
 join(g, taking(g));
 join(g, frame(g));
 join(g, hearing(g));
+join(g, tunes(g));
 join(g, going(g));
 join(g, { places: stops(g) });
 join(g, menu(g));
@@ -364,6 +394,8 @@ const { shell, inside, quality, keep } = g,
     }),
     stops: () => tour(g),
     main: s => MAIN.test(s.name),
+    asks: ASKS,
+    place: at => anywhere(g, at),
     wrong: () =>
       !Number.isFinite(st.x + st.y + st.z + st.yaw + st.pitch)
         ? 'where the traveller is has stopped being a number'
@@ -379,6 +411,7 @@ join(g, { films: g.cinema });
 const breath = () => new Promise(r => setTimeout(r));
 async function begin() {
   const { friends } = g,
+    shapes = fetched(), // the animals' skins
     teach = () => setTimeout(() => shell.hint(shell.how, 12), 2500);
   await friends?.meet();
   const seed = () => friends?.seed ?? (window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6)),
@@ -396,8 +429,10 @@ async function begin() {
       shell.unread();
       saved = false;
     }
+  // Friends walk in one world that is already there, and the tests want the same beginning every time.
+  const choice = !friends && !window.BASE_TEST;
   if (!saved) {
-    anew();
+    if (!choice) anew(); // else once somebody wants it: whoever is to be somebody gets another world
     Object.assign(st, START());
     st.y = sample(st.x, st.z);
   }
@@ -405,34 +440,60 @@ async function begin() {
   g.view(st.first);
   eye.x = st.x;
   eye.z = st.z;
-  const programs = stage.compile();
-  for (const _ of g.open()) await breath();
-  quality.push();
-  await programs;
-  stage.mark('programs');
-  stage.frame = 0;
-  if (saved) g.settle(true);
-  else g.visit(undefined, { again: true });
-  stage.mark('first picture');
-  // Friends walk in one world that is already there, and the tests want the same beginning every time.
-  const choice = !friends && !window.BASE_TEST,
-    choose = nobody => {
-      const play = () => {
-        shell.play();
-        teach();
-      };
-      g.life.choose({
-        nobody: () => {
-          nobody();
-          play();
-        },
-        done: play,
-        back: () => shell.title(),
-      });
-      return false;
+  const all = choice ? 'near' : true,
+    programs = stage.compile();
+  let there = null;
+  // The world round the traveller. Nobody has to wait for it to see the title: it is made behind a picture, and if somebody first chooses who to be, not at
+  // all, for then another world is made for them.
+  const world = () =>
+    (there ??= (async () => {
+      if (choice && !saved && !g.life.now) {
+        anew();
+        Object.assign(st, START());
+        st.y = sample(st.x, st.z);
+        g.view(st.first);
+        await breath();
+      }
+      await Promise.race([shapes, new Promise(r => setTimeout(r, 4000))]); // or they are worked out
+      for (const _ of g.open(all)) await breath();
+      quality.push();
+      await programs;
+      stage.mark('programs');
+      stage.frame = 0;
+      if (saved) g.settle(true, all);
+      else g.visit(undefined, { again: true, all });
+      stage.mark('first picture');
+    })());
+  if (!choice) {
+    await world();
+    shell.live();
+  }
+  if (choice && saved) setTimeout(world, 60);
+  const choose = nobody => {
+    const play = () => {
+      shell.play();
+      teach();
     };
+    g.life.choose({
+      ready: programs.then(() => quality.push()),
+      nobody: async () => {
+        if (there) nobody();
+        else {
+          sound.start();
+          g.life.moment('Nobody in particular', 'A moment, while the world wakes up.');
+        }
+        await world();
+        play();
+      },
+      done: play,
+      back: () => shell.title(),
+    });
+    return false;
+  };
+  stage.mark('title');
   shell.open({
     saved,
+    ...(choice && { world, now: saved, touched: () => sound.start() }),
     told: saved && g.life.now ? `${g.life.now.name}, day ${Math.floor(st.T) + 1}` : '',
     go: choice ? 'Begin' : 'Walk',
     home: 'Back to where you began',
@@ -460,7 +521,7 @@ async function begin() {
         g.watch.frame(dt);
         return true;
       }
-      if (!shell.paused) {
+      if (!shell.paused && !document.getElementById('still')) {
         g.update(dt);
         g.draw(false);
       }

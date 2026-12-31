@@ -59,7 +59,35 @@ sits with them, or it ends in words. In four villages over four years: none to s
 they did, somebody at the table who goes hungry) weighs every way out of it that is open to them: do it, ask, swap, borrow, promise, get several to come, hide it,
 own up, leave something at the door, let another be blamed, take the blame for somebody at home. No story is written there. How each of these is told is in
 `words.js`, once, for the talk in the game, the page and the books. In a famine there is half as much stealing with it, and no more punishments than without.
-`slots.js`, `ripples.js` and `missing.js` go on from it and are still a trial beside the game: `node lives/tools/network.mjs 1 4 3 all`.
+## What goes on from it
+
+`slots.js` (things, wrongs, a crowd and roads that anything fitting can fill), `ripples.js` (something gives way, it reaches somebody, they think they know
+why, and do something about it) and `missing.js` (somebody young is not at home) go on from it. `more.js` hangs them on every `Lives`, and they
+live inside its day, but only after `begin(L)` from `more.js`, as Hinterland's village calls it. `OFTEN` there (0.3) says how often something of it
+begins: at 1, as the trials ran, a village of 55 had 9 punishments a year against 2.7 without; at 0.3 it is about 4, and most days stay ordinary. A saved village is about a fifth bigger for it.
+What helps as much: `L.grave(deed)`, how much of a matter something is. A crust, a thrown turnip or a few coins lost at dice are seldom taken to the
+leader, and whoever was not hurt by it goes there less than whoever was. Each kind of event has its words in `words.js`.
+`node lives/tools/network.mjs 1 4 3 all` counts which part of life leads into which (the tools there still begin them by hand, at 1).
+
+## What families keep, who courts whom, and what is planned
+
+Three more parts that `more.js` begins (`begin(L, { ties: false })` leaves them out, to compare).
+
+- `houses.js`: a feud is not a fact anywhere. It is what is told in two houses. A grudge becomes a *tale* that somebody tells at home; whoever is young or
+  has married in takes it up or does not, it gets worse with telling, and the other family tells the same day in its own way. It ends with a wedding, a peace,
+  a grandchild of both, or when nobody tells it any more. `L.houses.between(p, q)` says how bad it is. It also asks who had expected a share when somebody dies.
+- `suitors.js`: who comes for whom, rivals, a no, a no from the head of the house (with a tale, a dislike or an empty purse behind it), and those who go all the same.
+- `plots.js`: a few who mean to have the leader's place, or to put a real wrong on somebody who did not do it. Each one asked could talk. Also what somebody
+  knows and holds over somebody, and the truth coming out late: a name cleared, a fine given back, somebody banished who may come home.
+- What people call somebody (`legends/names.js`) counts a little when they are judged or ask for a post: `L.repute(p)`.
+
+`node lives/tools/intrigue.mjs 1 20 5` (and `without`): 20 villages nobody touched, 5 years each. A village has about 2.4 feuds that both sides tell in that
+time, among 21 pairs of families, so most have none. A plan is begun every two and a half years; of 14 to have the leader's place that ended, 2 won. In 16 of 20
+villages somebody was judged for what another did (9 without), and in 13 it came out. Punishments 4.6 a year against 4.1. A saved village is 8% bigger, and a day costs
+2% more. Over 14 years children took up what happened before they were born in 2 villages of 4.
+
+So that a village does not grow for ever, small events of more than a year ago that nobody knows of and nothing names are let go of (`Book.letgo`, every 48 days).
+**So never keep an event's id outside the record**, and a place in the list of events only as `seen` in a part that `#letgo` in `days.js` knows of.
 
 ## What wealth brings
 

@@ -29,6 +29,11 @@ export const PACES = {
   polecat: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },
   stoat: { walk: 0.5, trot: 1.6, top: 8, from: 10, stop: 10 },
   weasel: { walk: 0.4, trot: 1.3, top: 6, from: 10, stop: 10 },
+  marten: { walk: 0.6, trot: 1.9, top: 9, from: 10, stop: 10 },
+  wildcat: { walk: 0.8, trot: 2.4, top: 12, from: 11, stop: 11 },
+  lynx: { walk: 1, trot: 2.7, top: 16, from: 10, stop: 10 }, // 60 km/h
+  elk: { walk: 1.4, trot: 3.5, top: 14, from: 6, stop: 7 },
+  auroch: { walk: 1.1, trot: 2.8, top: 11, from: 4, stop: 4 },
   badger: { walk: 0.5, trot: 1.6, top: 7, from: 5, stop: 6 }, // up to 30 km/h
   otter: { walk: 0.6, trot: 1.8, top: 7, from: 6, stop: 7 },
   ferret: { walk: 0.5, trot: 1.6, top: 6, from: 8, stop: 8 },

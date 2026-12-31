@@ -34,10 +34,27 @@ export const COATS = {
   weasel: [[0x8a5424, 0xe4d8b8, 0x3a2414, 0x0c0806]],
   crayfish: [[0x3c2a18, 0x8a6a40, 0, 0x0c0806]],
   hedgehog: [[0x3a2e20, 0x9a8462, 0xc4b290, 0x0c0906]],
+  toad: [[0x4a3a22, 0x8a7a52, 0xa8741a, 0x080806]],
+  newt: [[0x2a2416, 0xc8701a, 0x14100a, 0x0a0906]],
+  marten: [[0x3c2412, 0xd8c488, 0x1c100a, 0x0a0806]],
+  wildcat: [[0x5a4c38, 0x9a8a6a, 0x8b9a2c, 0x111111]],
+  lynx: [[0x8a6838, 0xc8b490, 0x8a5a44, 0x0e0a08]],
+  elk: [[0x4a3222, 0x9a8464, 0x2a1e14, 0x0c0906, 0x6a5440]],
+  auroch: [[0x201712, 0x4a3a2c, 0xb9a58a, 0x100c0a], [0x4a2614, 0x6a4a30, 0xb9a58a, 0x100c0a]], // prettier-ignore
   rat: [[0x4a3a28, 0x9a7468, 0, 0x0a0806], [0x221e1b, 0x7a5c56, 0, 0x060505], [0x57514a, 0x9a7a72, 0, 0x0a0806]], // prettier-ignore
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4 };
+// share of the setts' woods, how many more than one, sees, flees, speed
+const WOODS = {
+  roe: [0.4, 2, 32, 16, 11],
+  elk: [0.07, 5, 45, 22, 9],
+  auroch: [0.06, 6, 24, 9, 8],
+  marten: [0.06, 1, 14, 7, 6],
+  wildcat: [0.05, 1, 18, 10, 9],
+  lynx: [0.03, 1, 35, 18, 11],
+};
+const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
@@ -122,7 +139,7 @@ export class Small {
       this.#keep(this.near, ['burrow'], who, 90, p => this.#warren(p), family); // prettier-ignore
       const many = 0.4 * (land.frogs?.() ?? 1);
       if (!many) this.frogs.clear(); // asleep in the mud
-      this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits('frog', p) : null)); // prettier-ignore
+      this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits(hash(Math.round(p.x * 3), Math.round(p.z * 3), 1071) < 0.22 ? 'toad' : 'frog', p) : null)); // prettier-ignore
       this.#keep(this.lizards, ['bask'], who, 26, p => (p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
       this.#keep(this.rats, ['rats'], who, 40, p => this.#nest(p));
@@ -693,27 +710,34 @@ export class Small {
       kind = hash(x, z, 1041) < 0.7 ? 'vole' : 'shrew';
     return Array.from({ length: 2 + Math.floor(3 * hash(x, z, 1042)) }, () => this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, in: R(0, 6), goal: null, size: R(0.9, 1.15) })); // prettier-ignore
   }
-  // Roe deer keep to the edge of the wood, alone or a doe with a young one. They look up, and are away in bounds.
+  // Who keeps to the woods round a sett: roe at the edge, and more rarely the others. [how likely, how many, from how near it looks up, when it goes, how fast]
   #roes(p) {
     const x = Math.round(p.x),
-      z = Math.round(p.z);
-    if (hash(x, z, 1043) > 0.6) return null;
-    return Array.from({ length: hash(x, z, 1044) < 0.6 ? 1 : 2 }, (_, i) => this.#beast('roe', p.x + 8 + i * 2.5, this.land.h(p.x + 8 + i * 2.5, p.z), p.z, R(0, 6.28), { p: { x: p.x + 8 + i * 2.5, z: p.z }, size: i ? 0.7 : R(0.95, 1.05), goal: null, low: 1, run: null })); // prettier-ignore
+      z = Math.round(p.z),
+      kind = pickOf(hash(x, z, 1043));
+    if (!kind) return null;
+    const [, n] = WOODS[kind],
+      many = 1 + Math.floor(n * hash(x, z, 1044));
+    return Array.from({ length: many }, (_, i) => {
+      const at = { x: p.x + 8 + i * 3, z: p.z + (i % 2) * 3 };
+      return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, size: i > 1 ? 0.7 : R(0.95, 1.05), goal: null, low: 1, run: null, head: kind === 'elk' && i ? 1 : 0 }); // prettier-ignore
+    });
   }
   #roe(b, dt, who, threat, out) {
-    const d = far(b, who);
+    const d = far(b, who),
+      [, , sees, flees, speed] = WOODS[b.kind];
     if (d > 180) return;
-    const near = threat.find(t => far(b, t) < 16 + Math.min(10, (t.speed ?? 0) * 2));
+    const near = threat.find(t => far(b, t) < flees + Math.min(10, (t.speed ?? 0) * 2));
     if (near && !b.run) Object.assign(b, { run: { from: near, left: R(50, 90) }, goal: null });
     let v = 0,
       yaw = b.yaw,
       low = 1;
     if (b.run) {
-      v = 11;
+      v = speed;
       low = 0;
       yaw = way(b, b.run.from) + Math.PI;
       if ((b.run.left -= v * dt) < 0) Object.assign(b, { run: null, p: { x: b.x, z: b.z } });
-    } else if (d < 32) {
+    } else if (d < sees) {
       // it has seen somebody, and stands to look
       low = 0;
     } else if (b.goal) {
@@ -850,11 +874,13 @@ export class Small {
   #cray(p) {
     const x = Math.round(p.x * 3),
       z = Math.round(p.z * 3);
-    if (hash(x, z, 1062) > 0.18) return null;
+    const pick = hash(x, z, 1062);
+    if (pick > 0.28) return null;
+    const kind = pick < 0.18 ? 'crayfish' : 'newt';
     // out from the bank into the water, a little way
     const a = p.yaw ?? 0,
       at = { x: p.x - Math.sin(a) * 0.6, z: p.z - Math.cos(a) * 0.6 };
-    return this.#beast('crayfish', at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.8, 1.2) });
+    return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.8, 1.2) });
   }
   #creep(b, dt, who, out) {
     const near = far(b, who) < 2.2;

@@ -269,10 +269,36 @@ const slink = (H, o) =>
   });
 const otter = slink(0.3),
   ferret = slink(0.14),
+  marten = slink(0.2),
   // the same build, smaller and smaller
   polecat = slink(0.15),
   stoat = slink(0.11),
   weasel = slink(0.07);
+
+// a lynx: long legs, a stump of a tail and tufted ears
+const lynx = make({
+  H: 0.62,
+  like: PAW,
+  zf: -0.42,
+  zr: 0.46,
+  hind: [[0.82, -0.02], [0.54, -0.18], [0.23, 0.11], [0.045, 0.03], [0.012, -0.05]],
+  fore: [[0.88, 0.03], [0.69, -0.13], [0.5, 0.04], [0.15, 0.01], [0.045, -0.03], [0.012, -0.1]],
+  trunk: [[-0.55, 0.86, 0.66, 0.055], [-0.47, 0.95, 0.55, 0.11], [-0.34, 1.0, 0.49, 0.14], [-0.12, 0.965, 0.485, 0.15], [0.12, 0.96, 0.495, 0.155], [0.32, 1.0, 0.53, 0.15], [0.47, 1.0, 0.59, 0.135], [0.57, 0.92, 0.66, 0.07]], // prettier-ignore
+  neck: [[0.82, -0.36, 0.15, 0.2, 0.11], [0.93, -0.49, 0.12, 0.15, 0.095], [1.03, -0.57, 0.1, 0.12, 0.09], [1.11, -0.62, 0.095, 0.105, 0.09], [1.15, -0.66, 0.085, 0.09, 0.085]], // prettier-ignore
+  head: { long: 0.27, dip: 0.14, ...FACE.cat, full: 1.08, blunt: 0.65, ear: { at: [0.19, 0.22, 0.2], tip: [0.18, 0.75, 0.3], wide: 0.14, open: [0.35, -0.05, -1], roll: 0.5, wides: 0.15, sharp: 3.5, base: 0.9 } }, // prettier-ignore
+  tail: [[0.84, 0.56, 0.05], [0.8, 0.66, 0.045], [0.74, 0.72, 0.035], [0.7, 0.74, 0.012]],
+  bone: 1.3,
+  flesh: 1.05,
+  foot: 1.5,
+  face: A => [...A.mouth([0.78, -0.12], -0.085), ...A.eyes(0.68, 0.085, 0.075, { iris: 2, pupil: 'upright', out: 0.7, ahead: 0.215, brow: 1.05 }), ...A.nose(0.015, [0.05, 0.034, 0.03])], // prettier-ignore
+  paint: (p, n, q) =>
+    q.part === 'paw' ? 0
+    : q.part === 'jaw' ? 1
+    : q.part === 'tail' ? mixed(0, 0, soft(2.0, 2.6, q.u))
+    : q.part === 'head' ? mixed(soft(4.4, 5.2, q.u) * soft(0.75, 0.3, q.c))
+    : mixed(max(soft(-0.4, -0.75, n[1]), 0), 0, 0.3 * soft(0.55, 0.9, sin(p[0] * 60) * sin(p[2] * 55))), // prettier-ignore
+  goes: { of: 'dog', gallop: 'rotary', bend: 0.3, sway: 0.06, line: 1, lag: 0.21, nods: 0.012, tail: [-0.2, 0.5] },
+});
 
 // ---- grazers people keep
 const cow = ox =>
@@ -676,6 +702,11 @@ export const MENAGERIE = {
   badger: [badger],
   otter: [otter],
   ferret: [ferret],
+  marten: [marten],
+  wildcat: [{ ...cat, H: 0.34 }],
+  lynx: [lynx],
+  elk: [deer(true, 1.62), deer(false, 1.45)],
+  auroch: [{ ...cow(false), H: 1.58 }],
   polecat: [polecat],
   stoat: [stoat],
   weasel: [weasel],

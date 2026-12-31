@@ -2082,6 +2082,13 @@ KINDS.hedgehog = {
   far: 45,
   mark: p => (p[2] < -0.07 ? (p[2] < -0.128 ? 3 : 1) : p[1] < 0.03 ? 1 : Math.hypot(p[0] / 0.07, (p[1] - 0.062) / 0.056, (p[2] - 0.012) / 0.098) > 1.22 ? 2 : 0),
 };
+KINDS.marten = { ...KINDS.donkey, tall: 0.16, wide: 0.07, neck: [0, 0.15, -0.13] };
+KINDS.wildcat = { ...KINDS.cat, tall: KINDS.cat.tall * 1.25 };
+KINDS.lynx = { ...KINDS.donkey, tall: 0.5, wide: 0.14, neck: [0, 0.5, -0.3] };
+KINDS.elk = { ...KINDS.deer, tall: 1.35, wide: KINDS.deer.wide * 1.4 };
+KINDS.auroch = { ...KINDS.cow, tall: KINDS.cow.tall * 1.25, wide: KINDS.cow.wide * 1.25 };
+KINDS.toad = KINDS.frog;
+KINDS.newt = KINDS.lizard;
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,

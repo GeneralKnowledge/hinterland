@@ -323,7 +323,7 @@ test('two of them are a pack in some years, and never more than eight', () => {
 
 // ------------------------------------------------------------------ what nobody has thought of (base/oddly.js)
 test('whatever is added to the world turns up in what happens to people, with everything one can do about it', () => {
-  GOODS.banana ?? add('banana', { one: 'a banana', many: 'bananas', coin: 2, use: 0.03, food: true });
+  GOODS.medlar ?? add('medlar', { one: 'a medlar', many: 'medlars', coin: 2, use: 0.03, food: true });
   const met = new Set();
   for (let seed = 1; seed <= 6 && met.size < 4; seed++) {
     const H = world(seed, 20).happens;
@@ -331,10 +331,10 @@ test('whatever is added to the world turns up in what happens to people, with ev
       for (const p of H.people(n.id))
         for (let i = 0; i < 6; i++) {
           const o = KINDS.odd.fits(H, p, n);
-          if (o?.m.k !== 'banana') continue;
+          if (o?.m.k !== 'medlar') continue;
           met.add(o.turn);
           const h = { id: i, ...o };
-          assert.match(whole(h, p.name), /banana/);
+          assert.match(whole(h, p.name), /medlar/);
           assert.ok(!bad(JSON.stringify(words(h).asks)));
         }
   }

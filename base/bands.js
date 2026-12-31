@@ -201,7 +201,7 @@ export class Bands {
     let who = null;
     if (real) {
       // one of those who live there: whoever has least to stay for
-      const l = real.filter(p => p.free);
+      const l = real.filter(p => p.free && p.adult);
       if (!l.length) return null;
       who = l.reduce((a, p) => (p.bread + p.coin / 8 < a.bread + a.coin / 8 ? p : a));
     }
@@ -911,7 +911,8 @@ export class Bands {
     b.ways.guests = clamp(b.ways.guests - 0.12, -1, 1);
     if (m.hp > 0.05) return false;
     // the one who goes out at night, and near enough to where they know of it: then it is known what that was (prowls.js)
-    const at = b.claw?.i === m.i && this.trade.set.nodes.reduce((a, n) => (D(n, near ?? b) < D(a, near ?? b) ? n : a));
+    const at =
+      b.claw?.i === m.i && this.trade.set.nodes.reduce((a, n) => (D(n, near ?? b) < D(a, near ?? b) ? n : a));
     if (at && D(at, near ?? b) < 500) return !!(this.prowls.caught(b, at, 'you') || true);
     b.men = b.men.filter(o => o !== m);
     b.ways.because.guests = this.#note(b, 'wild one killed', { by: 'you', to: b.id, name: m.n, w: 2 })?.id;

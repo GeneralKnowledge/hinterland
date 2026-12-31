@@ -612,9 +612,14 @@ export class Folkways {
         if (own) b.men = b.men.filter(o => o !== m);
         if (N) N.folk += 1;
       } else if (!own && N) N.folk += 1;
-      const o = note(fled ? 'got away' : 'let live', 1, { ...(by && { by, to: b.id }), what: act, why: D.why });
+      const o = note(fled ? 'got away' : 'let live', 1, {
+        ...(by && { by, to: b.id }),
+        what: act,
+        why: D.why,
+      });
       this.#moves(b, spared ? { mercy: 0.12, force: -0.05 } : { force: 0.03 });
-      if (spared && b.folk.says[own ? 'wrong' : 'strangers']) b.folk.says[own ? 'wrong' : 'strangers'].sure *= 0.5; // they are not so sure any more
+      if (spared && b.folk.says[own ? 'wrong' : 'strangers'])
+        b.folk.says[own ? 'wrong' : 'strangers'].sure *= 0.5; // they are not so sure any more
       return o;
     }
     const gone = act === 'away' || act === 'kills' || act === 'kept';
@@ -623,7 +628,10 @@ export class Folkways {
     if (act === 'all') m.hp = min(m.hp ?? 0.9, 0.4);
     if (act === 'kept') this.#keep(b, whom, day);
     if (act === 'away' && N) N.folk += 1;
-    const o = note(own ? DONE[act] : D.beaten ? 'killed the beaten' : 'killed a stranger', own ? 1 : 2, { ...(by && { hand: by }), why: D.why });
+    const o = note(own ? DONE[act] : D.beaten ? 'killed the beaten' : 'killed a stranger', own ? 1 : 2, {
+      ...(by && { hand: by }),
+      why: D.why,
+    });
     if (act === 'kills') trade.lives.forget(whom.i);
     trade.lives.happened(own ? { day, id: o?.id, who: b.men.map(m => m.i), thing: 'the punishment', did: 'watched', danger: act === 'kills' ? 0.5 : 0.25, loss: 0.3, place: 'the camp', common: 0.4 } // prettier-ignore
       : { day, id: o?.id, who: b.men.slice(0, 5).map(m => m.i), thing: 'a stranger', did: 'struck', wrong: 0.6, danger: 0.3, relief: 0.5, place: 'the wood' }); // prettier-ignore
@@ -715,7 +723,13 @@ export class Folkways {
       }
     }
     // as many of them as of the others, and badly used: one night it is the other way round
-    if (F.kept.length >= 3 && F.kept.length > 0.5 * b.men.length && a.mercy < 0 && this.r() < 0.006) {
+    if (
+      F.kept.length >= 3 &&
+      F.kept.length > 0.5 * b.men.length &&
+      a.mercy < 0 &&
+      !b.men.some(m => m.out) &&
+      this.r() < 0.006
+    ) {
       const had = b.men.length,
         were = b.men.splice(0, max(1, had - 2)),
         rose = F.kept;
@@ -983,7 +997,8 @@ export class Folkways {
       v > 0.6 &&
       F.admire.force > 0 &&
       b.men.length > o.men.length + 1 &&
-      o.men.length > 2
+      o.men.length > 2 &&
+      !o.men.at(-1).out // whoever is away was not there to be caught
     ) {
       const m = o.men.pop(),
         e = note('fell on them', 2, { name: m.n });

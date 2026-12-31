@@ -114,7 +114,8 @@ export class Tales {
     const o = { ...e, ...t.is, got: t.got, hops: t.hops, heard: t.heard };
     for (const k of ['from', 'bird', 'as']) if (t[k]) o[k] = t[k];
     // where a name began it is they who know how often, and what it looks like
-    if (e.kind !== 'figure' || t.hops) for (const k in t.is) if (e[k] !== undefined && e[k] !== t.is[k]) (o.wrong ??= {})[k] = e[k];
+    if (e.kind !== 'figure' || t.hops)
+      for (const k in t.is) if (e[k] !== undefined && e[k] !== t.is[k]) (o.wrong ??= {})[k] = e[k];
     return o;
   }
   // Where a deed happened: the place it names, or the nearest.
@@ -269,7 +270,13 @@ export class Tales {
     const looks = way === 'thing' && [...same.map(o => this.#told(o).looks), e.looks].reduce((a, l) => joined(a, l), []), // prettier-ignore
       called = looks ? named(looks, this.#called(id), this.r()) : CALLED[way][floor(this.r() * CALLED[way].length)]; // prettier-ignore
     for (const o of [t, ...same]) o.as = called;
-    return { way, called, ...(looks && { looks }), n: same.length + 1, why: because(t.id, ...same.map(o => o.id)) }; // the deeds it is a name for
+    return {
+      way,
+      called,
+      ...(looks && { looks }),
+      n: same.length + 1,
+      why: because(t.id, ...same.map(o => o.id)),
+    }; // the deeds it is a name for
   }
   // Whoever sets out takes along what is told where they leave, the weightiest and now and then anything.
   sets(p) {

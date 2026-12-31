@@ -140,7 +140,7 @@ export class Prowling {
     return !this.#folk().some(q => D(q.o, st) < 12);
   }
   #folk() {
-    return this.g.folk().flatMap(({ people }) => people.list.filter(o => o.world !== this.wild.world && !o.dead && !o.inside && !people.fray.has(o.id) && !o.rides && o.world.age(o.p) > 15).map(o => ({ o, people }))); // prettier-ignore
+    return this.g.folk().flatMap(({ people }) => people.list.filter(o => o.world !== this.wild.world && !o.dead && !o.inside && !people.fray.has(o.id) && !o.rides && o.world.age(o.p) >= 18).map(o => ({ o, people }))); // prettier-ignore
   }
   // Whoever is out of doors there, the one who is most by themselves; whoever plays is one of them.
   #picks(s) {

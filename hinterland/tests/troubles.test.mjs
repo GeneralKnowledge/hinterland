@@ -43,7 +43,10 @@ test('troubles come up, end by themselves, and most of them were nothing much', 
         assert.ok(o.over || d - o.day < 14, `${o.kind} ${o.fact} has gone on for ${d - o.day} days`);
       for (const b of t.bands.list)
         for (const m of [...b.men, ...(b.young ?? [])])
-          assert.ok(!m.out || T.list.some(o => o.id === m.out && !o.over), `${m.n} is away for nothing`);
+          assert.ok(
+            !m.out || (m.out === 'war' && b.away) || T.list.some(o => o.id === m.out && !o.over),
+            `${m.n} is away for nothing`,
+          );
     }
     assert.equal(wrong(t.s.bands), null);
   }

@@ -66,6 +66,10 @@ class Somebody {
     this.why = 'dead';
     this.#at.goes?.(this.id, 'dead', how);
   }
+  // Eighteen or older, as far as anybody knows. Who is not is never the one something brutal is done to.
+  get adult() {
+    return (this.#at.age?.(this.id) ?? 99) >= 18;
+  }
   // Can they leave without leaving small children behind?
   get free() {
     return !!this.#now && (this.#at.free?.(this.id) ?? true);

@@ -55,7 +55,13 @@ export class Countryfolk {
         if (!m) return null;
         const [q] = m.folk;
         this.trade.purses.put(this.node(world, place), m.coin);
-        return { name: q.name, age: q.age, kind: q.kind, bold: q.bold, settles: p => this.trade.residents.settles(q, `${land}#${p.id}`) };
+        return {
+          name: q.name,
+          age: q.age,
+          kind: q.kind,
+          bold: q.bold,
+          settles: p => this.trade.residents.settles(q, `${land}#${p.id}`),
+        };
       },
     };
   }
@@ -116,9 +122,17 @@ export class Countryfolk {
           N = this.trade.s.nodes[node];
         if (N) N.stock.food = max(0, N.stock.food + 0.12 * n);
       },
+      age: id => {
+        const { world, p } = this.#find(id) ?? {};
+        return p && world.age(p);
+      },
       free: id => {
         const { world, p } = this.#find(id) ?? {};
-        return !!p && p.job !== 'leader' && !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12);
+        return (
+          !!p &&
+          p.job !== 'leader' &&
+          !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12)
+        );
       },
       goes: (id, why, how) => {
         const { world, p } = this.#find(id) ?? {};

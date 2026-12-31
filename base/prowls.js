@@ -125,7 +125,9 @@ export class Prowls {
   }
   // Somebody of a place: { id, name }, one of those who live there where the game knows them.
   somebody(n) {
-    const p = this.trade.residents.any(n.id, this.r());
+    const { residents } = this.trade,
+      any = residents.any(n.id, this.r()),
+      p = !any || any.adult ? any : residents.at(n.id)?.find(q => q.adult);
     return p ? { id: p.id, name: p.name, p } : { name: this.trade.name('bands') };
   }
   #wakes(n, days) {

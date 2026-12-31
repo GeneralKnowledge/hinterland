@@ -21,7 +21,7 @@ export const COATS = {
   fly: [[0x0d0c0b]],
   crocodile: [[0x3a3a2a, 0x8a8260, 0x9a8a2a, 0x080806, 0xc4b890, 0x8a5a48]],
 };
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 3 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
@@ -103,7 +103,7 @@ export class Small {
     for (const w of this.near.values()) if (w) this.#rabbits(w, dt, who, dark, threat, out);
     for (const f of this.frogs.values()) if (f) this.#frog(f, dt, who, speed, dark, out);
     for (const l of this.lizards.values()) if (l) this.#lizard(l, dt, who, dark, warm, out);
-    for (const c of this.crocs.values()) if (c) this.#lurk(c, dt, who, dark, out);
+    for (const l of this.crocs.values()) if (l) for (const c of l) this.#lurk(c, l, dt, who, dark, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -398,18 +398,35 @@ export class Small {
   }
 
   // ---- crocodiles: by day on the bank with the mouth open, which keeps them cool; in the water only eyes and nostrils show. It never chases on land.
+  // Those of one marsh: a single one, or several that lie and float together.
   #croc(p) {
-    if ((p.warm ?? 1) < 0.25 || hash(Math.round(p.x), Math.round(p.z), 994) > 0.75) return null;
-    const banks = this.land.places('bank', p.x, p.z, (p.r ?? 12) + 8),
-      k = banks[Math.floor(hash(Math.round(p.x), Math.round(p.z), 995) * banks.length)],
-      b = this.#beast('crocodile', k?.x ?? p.x, 0, k?.z ?? p.z, k ? k.yaw + 2.6 : 0, { p, k, size: 0.85 + 0.35 * hash(Math.round(p.x), Math.round(p.z), 996), mood: k ? 'bask' : 'float', hp: 3 }); // prettier-ignore
-    b.y = this.land.h(b.x, b.z);
-    return b;
+    const x = Math.round(p.x),
+      z = Math.round(p.z),
+      r = p.r ?? 12;
+    if ((p.warm ?? 1) < 0.25 || hash(x, z, 994) > 0.75) return null;
+    const banks = this.land.places('bank', p.x, p.z, r + 8),
+      first = Math.floor(hash(x, z, 995) * banks.length),
+      n = hash(x, z, 997) < 0.55 ? 1 : 2 + Math.floor(4 * hash(x, z, 998));
+    return Array.from({ length: n }, (_, i) => {
+      const k = i < banks.length ? banks[(first + i) % banks.length] : null, // only one to a place on the bank
+        a = 6.28 * hash(x + i, z, 999),
+        out = i && Math.min(r * 0.5, 1.6 + 2.6 * hash(x, z + i, 999)),
+        at = { x: p.x + Math.sin(a) * out, z: p.z + Math.cos(a) * out, r },
+        size = 0.85 + 0.35 * hash(x + i, z, 996) - (i ? 0.2 * hash(x, z + i, 996) : 0),
+        b = this.#beast('crocodile', k?.x ?? at.x, 0, k?.z ?? at.z, k ? k.yaw + 2.6 : 6.28 * hash(x + i, z, 993), { p: at, k, size, mood: k ? 'bask' : 'float', hp: 3 }); // prettier-ignore
+      b.y = this.#lies(b.x, b.z, size);
+      return b;
+    });
   }
-  #lurk(b, dt, who, dark, out) {
+  // Where a crocodile's belly is: on the ground, and in water deep enough so low in it that only eyes, nostrils and the top of the head show.
+  #lies(x, z, size) {
+    const g = this.land.h(x, z),
+      l = this.land.level?.(x, z) ?? -1e9;
+    return l > g ? Math.max(g, l - 0.43 * size) : g;
+  }
+  #lurk(b, group, dt, who, dark, out) {
     const { land, hunt } = this,
-      d = far(b, who),
-      floats = -0.335 * b.size; // so deep that the eyes are above the water
+      d = far(b, who);
     if (d > 130 || b.fall) return;
     const wet = (x, z) => (land.level?.(x, z) ?? -1e9) - land.h(x, z);
     let v = 0,
@@ -439,7 +456,7 @@ export class Small {
       yaw = way(b, c);
       v = near ? (d > 3.2 ? 0.75 : 0) : far(b, b.p) > (b.p.r ?? 12) * 0.5 ? 0.4 : 0;
       if (v && wet(b.x - Math.sin(yaw) * 1.5, b.z - Math.cos(yaw) * 1.5) < 0.25) v = 0;
-      if (near && !b.off && d < 4.6 * b.size + 0.8) {
+      if (near && !b.off && d < 4.6 * b.size + 0.8 && !group.some(o => o.lunge > 0)) { // one at a time
         b.lunge = 0.9;
         b.off = R(5, 8);
         this.onCroc?.('comes', b);
@@ -470,10 +487,24 @@ export class Small {
     b.v = b.lunge > 0 ? v : to(b.v, v, dt * 2);
     b.x -= Math.sin(b.yaw) * b.v * dt;
     b.z -= Math.cos(b.yaw) * b.v * dt;
-    const g = land.h(b.x, b.z),
-      l = land.level?.(b.x, b.z) ?? -1e9,
-      swims = l - g > 0.45 * b.size;
-    b.y = to(b.y, swims ? l + floats + (b.lunge > 0 ? 0.25 : 0) : g, dt * (b.lunge > 0 ? 12 : 3));
+    // they make room for one another
+    for (const o of group) {
+      const apart = o === b || o.fall ? 9 : far(o, b);
+      if (apart < 1.5 && apart > 0.01) {
+        b.x += ((b.x - o.x) / apart) * dt * 0.5;
+        b.z += ((b.z - o.z) / apart) * dt * 0.5;
+      }
+    }
+    const depth = (land.level?.(b.x, b.z) ?? -1e9) - land.h(b.x, b.z),
+      swims = depth > 0.43 * b.size;
+    // It lies along what it rests on, bank or water, so that it slides in and levels out: never nose down to the bottom. Afloat the snout is a little up.
+    const half = 0.8 * b.size,
+      fx = -Math.sin(b.yaw) * half,
+      fz = -Math.cos(b.yaw) * half,
+      slope = Math.atan2(this.#lies(b.x + fx, b.z + fz, b.size) - this.#lies(b.x - fx, b.z - fz, b.size), 2 * half), // prettier-ignore
+      afloat = Math.max(0, Math.min(1, (depth - 0.2) / 0.3));
+    b.pitch = to(b.pitch ?? slope, Math.max(-0.4, Math.min(0.4, slope)) + 0.1 * afloat, dt * 3);
+    b.y = to(b.y, this.#lies(b.x, b.z, b.size) + (swims && b.lunge > 0 ? 0.25 : 0), dt * (b.lunge > 0 ? 12 : 3));
     b.lie = to(b.lie ?? 0, swims ? 0 : lie, dt * 2);
     b.jaw = b.lunge > 0 ? jaw : to(b.jaw ?? 0, jaw, dt * 1.5);
     b.step += Math.abs(b.v) * dt * 5;

@@ -351,10 +351,12 @@ test('a frog jumps in, away from whoever comes, and is back later', () => {
 });
 test('a crocodile takes only whoever stands at the edge', () => {
   let s, c;
-  for (let z = 0; z < 60 && !c; z += 7) {
+  // a marsh that has a single one
+  for (let z = 0; z < 600 && !c; z += 7) {
     s = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z, r: 12, warm: 1 }], bank: [{ id: 'b', x: -0.5, y: 0, z, yaw: -1.57, r: 1 }] }); // prettier-ignore
     s.update(0.05, { x: -60, z }, 0);
-    c = [...s.crocs.values()].find(Boolean);
+    const l = [...s.crocs.values()].find(Boolean);
+    c = l?.length === 1 ? l[0] : null;
   }
   const bites = [],
     who = { x: -60, z: c.z };
@@ -370,6 +372,27 @@ test('a crocodile takes only whoever stands at the edge', () => {
   const cold = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z: 0, r: 12, warm: 0.1 }] });
   live(cold, who, 1);
   assert.equal(of(cold, 'crocodile').length, 0);
+});
+test('crocodiles slide in without standing on their noses, and lie together with little but their heads out', () => {
+  let s, group, z;
+  for (z = 0; z < 600 && !(group?.length > 2); z += 7) {
+    s = nook({ marsh: [{ id: 'm', x: 12, y: -0.1, z, r: 12, warm: 1 }], bank: [{ id: 'b', x: -0.5, y: 0, z, yaw: -1.57, r: 1 }] }); // prettier-ignore
+    s.update(0.05, { x: -60, z }, 0);
+    group = [...s.crocs.values()].find(Boolean);
+  }
+  z -= 7;
+  // somebody comes, and the one on the bank goes down into water that is deep at once
+  let steepest = 0;
+  for (let i = 0; i < 600; i++) {
+    s.update(0.05, { x: -12, z }, 0);
+    for (const c of group) steepest = Math.max(steepest, Math.abs(c.pitch));
+  }
+  assert.ok(steepest < 0.55, `tipped ${steepest}`);
+  for (const c of group) {
+    assert.equal(c.mood, 'float');
+    assert.ok(Math.abs(c.y - (-0.1 - 0.43 * c.size)) < 0.05, `floats at ${c.y}`);
+    for (const o of group) if (o !== c) assert.ok(Math.hypot(o.x - c.x, o.z - c.z) > 0.8, 'two in one place');
+  }
 });
 test('what is caught in a warren is missed, and a snared one tugs until it is done', () => {
   const burrow = [0, 1].map(i => ({ id: 'h' + i, warren: 'w', x: -40 - 4 * i, y: 0, z: 0, yaw: 0, r: 0.2 })),

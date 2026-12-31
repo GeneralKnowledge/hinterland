@@ -2,6 +2,7 @@
 // lizards on warm stones, dragonflies, flies; and one that is not small, the crocodile, which lies
 // like a log. Each lives where the land has a place for it. How they look is in bodies.js, how they keep together and take fright in kin.js.
 // Off until a game makes one.
+import { COATS as KEPT } from './farmyard.js';
 import { Bodies } from './bodies.js';
 import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { hash } from './random.js';
@@ -43,6 +44,8 @@ export const COATS = {
   auroch: [[0x201712, 0x4a3a2c, 0xb9a58a, 0x100c0a], [0x4a2614, 0x6a4a30, 0xb9a58a, 0x100c0a]], // prettier-ignore
   woodpecker: [[0x151312, 0xd8d2c2, 0xa81c12, 0x0a0908]],
   jackal: [[0x9a7a44, 0xd0bc94, 0x5a4428, 0x0e0a08]],
+  dog: KEPT.dog,
+  cat: KEPT.cat,
   peacock: [[0x0c2a5a, 0x14482a, 0xb08a24, 0x3a3428, 0x060606], [0x6a5a42, 0x8a7a5c, 0x7a6a4c, 0x3a3428, 0x060606]], // prettier-ignore
   scorpion: [[0x8a6a2c, 0x8a6a2c, 0, 0x1a1208]],
   snail: [[0x6a4a26, 0x8a7a5a, 0, 0x1a140c]],
@@ -62,7 +65,7 @@ const WOODS = {
   lynx: [0.03, 1, 35, 18, 11],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, dog: 8, cat: 8, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),

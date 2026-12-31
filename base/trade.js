@@ -32,6 +32,7 @@ import { GateFolk } from './gatefolk.js';
 import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
+import { Happens } from './happens.js';
 import { Works } from './workshops.js';
 import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js';
 import { Inns } from './inns.js';
@@ -107,6 +108,7 @@ export class Trade {
     // How much of the wood round a town still stands, and of its game, 0 to 1. A game with trees and deer that can be gone says so itself.
     this.land = { woods: () => 1, game: () => 1 };
     if (set.needs) this.needs = new Needs(this);
+    if (set.needs) this.happens = new Happens(this); // small things that come to one person (happens.js)
     if (set.jobs) this.jobs = new Jobs(this);
     if (set.pedlars) this.pedlars = new Pedlars(this); // those who live on the road
     if (set.glades) (this.bands = new Bands(this)).troubles = new Troubles(this);
@@ -447,7 +449,10 @@ export class Trade {
   // What happened to whom (memory.js), for everybody here who is somebody.
   get lives() {
     this.s.lives ??= {};
-    if (this.minds?.s !== this.s.lives) this.minds = new Memory(this.s.lives, () => this.day);
+    if (this.minds?.s !== this.s.lives) {
+      this.minds = new Memory(this.s.lives, () => this.day);
+      this.minds.luck = id => this.s.happens?.luck[id] ?? 0; // whoever carries something that brings it (happens.js)
+    }
     return this.minds;
   }
   man(tier, o) {
@@ -1727,6 +1732,7 @@ export class Trade {
     this.pedlars?.dawn();
     this.horses?.dawn();
     this.needs?.dawn();
+    this.happens?.dawn();
     this.honours.dawn();
     this.#avenge();
     this.#war();

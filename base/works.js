@@ -690,6 +690,25 @@ export const WORKS = {
         });
     },
   },
+  // One small thing in the grass, or on a step (happens.js): thing: a kind of goods.js, or what is only a glint.
+  small: {
+    name: 'something in the grass',
+    wood: 0,
+    room: 0.3,
+    draw(b, k, o) {
+      if (KINDS[o.thing]) return KINDS[o.thing].make(put(b, 0, 0, 0, 0));
+      if (o.thing === 'figure') {
+        // somebody has carved it: it has legs, at any rate
+        for (const x of [-0.04, 0.04]) for (const z of [-0.07, 0.07]) b.block(x, 0, z, 0.03, 0.09, 0.03, { mat: WOOD, solid: false }); // prettier-ignore
+        b.block(0, 0.09, 0, 0.1, 0.09, 0.22, { mat: WOOD, solid: false });
+        b.block(0, 0.16, -0.13, 0.07, 0.09, 0.09, { mat: WOOD, solid: false });
+        return;
+      }
+      if (o.thing === 'glove') return void b.block(0, 0, 0, 0.13, 0.03, 0.22, { mat: 11, yaw: 0.4, solid: false }); // prettier-ignore
+      const long = { knife: 0.3, key: 0.2 }[o.thing] ?? 0.09;
+      b.block(0, 0.01, 0, 0.08, 0.03, long, { mat: IRON, yaw: 0.7, solid: false });
+    },
+  },
   // What somebody has lost, dropped or put down (lies.js): goods, coin, weapons, a cart that is still whole.
   left: {
     name: 'something somebody has left',

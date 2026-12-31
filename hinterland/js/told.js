@@ -3,6 +3,7 @@ import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
+import { CREATURES, THINGS } from 'base/happens.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -646,11 +647,87 @@ export function told(e, name, when) {
       return up(`${e.name} stood on a box in ${to} and foretold ${e.what === 'rain' ? 'rain, and it rained' : 'dry days, and they were dry'}.`); // prettier-ignore
     case 'stripped':
       return up(`${e.name}, who goes from village to village, was stopped on the road by ${by} and left with nothing but a shirt.`); // prettier-ignore
+    // small things that come to one person (base/happens.js): said of any animal, thing or good by its name alone
+    case 'befriended':
+      return up(
+        `${CREATURES[e.what].one} has taken to ${me(e, name)}, and ${you(e, 'have', 'has')} let it stay.`,
+      );
+    case 'raised the alarm':
+      return up(`${e.of} came by night for ${GOODS[e.good].many}, and the ${e.what} of ${me(e, name)} woke the whole of ${name(e.node)}.`); // prettier-ignore
+    case 'ate it':
+      return up(`the ${e.what} that had taken to ${me(e, name)} was eaten there.`);
+    case 'nicknamed':
+      return up(`they call ${e.by === 'you' ? 'you' : `${e.name} of ${name(e.node)}`} ${e.called} now.`);
+    case 'lost to the wolf':
+      return up(`something had two of the sheep of ${e.of}, and in ${name(e.node)} they are looking at the wolf ${me(e, name, false)} brought up by hand.`); // prettier-ignore
+    case 'ill luck':
+      return up(`${e.of} of ${name(e.node)} fell off a roof, and says that it was the ${e.what} of ${me(e, name, false)}, looking.`); // prettier-ignore
+    case 'went with the wolf':
+      return up(`${me(e, name)} would not give the wolf up, and went to live in the wood with it.`);
+    case 'let it go':
+      return up(`${me(e, name)} took the ${e.what} out to the wood, and came back alone.`);
+    case 'known by it':
+      return up(`${me(e, name)} had ${THINGS[e.what].one} that was ${e.of}’s, and now they wonder in ${name(e.node)}.`); // prettier-ignore
+    case 'got it back':
+      return up(`${me(e, name)} found ${THINGS[e.what].one}, and asked until it was ${e.of}’s again.`);
+    case 'came to light':
+      return up(`${me(e, name)} found ${THINGS[e.what].one} and asked whose it was. It was ${e.of}’s, and now they know in ${name(e.node)} what became of ${e.of}.`); // prettier-ignore
+    case 'given to their own':
+      return up(
+        `${me(e, name)} found ${THINGS[e.what].one} that had been ${e.of}’s, and took it to the family.`,
+      );
+    case 'taken for kin':
+      return up(`${e.of} of ${name(e.to)} is certain that ${me(e, name)} ${you(e, 'are', 'is')} ${e.lost}, who went away.`); // prettier-ignore
+    case 'left it to them':
+      return up(`${e.of} is gone, and left ${e.n} coin to ${me(e, name)}, who ${you(e, 'were', 'was')} never ${e.lost} at all.`); // prettier-ignore
+    case 'found out':
+      return up(
+        `${e.of} of ${name(e.to)} has found out that ${me(e, name)} ${you(e, 'are', 'is')} not ${e.lost}.`,
+      );
+    case 'grew like them':
+      return up(`${e.of}, who does everything as ${me(e, name)} ${you(e, 'do', 'does')}, ${{ takes: 'has begun to take things', gives: 'has begun to give things away', kills: 'plays at killing people', hurts: 'hits people' }[e.what] ?? 'works all day now'}.`); // prettier-ignore
+    case 'saying':
+      return up(`in ${name(e.node)} they say now: “${e.say}”${e.name ? ` ${e.by === 'you' ? 'You' : e.name} said it first.` : ''}`); // prettier-ignore
+    case 'saying at court':
+      return up(`somebody said “${e.say}” in ${name(e.to)}, and at court they want to know who was meant.`);
+    case 'planted':
+      return up(`${me(e, name)} has planted ${GOODS[e.good].many}, after thinking about nothing else.`);
+    case 'first crop':
+      return up(
+        `there are ${GOODS[e.good].many} in ${name(e.node)} now, that ${me(e, name, false)} planted.`,
+      );
+    case 'set out for it':
+      return up(`${me(e, name)} dreamt of ${name(e.to)} and went to look for it.`);
+    case 'came to it':
+      return up(
+        `${me(e, name)} came to ${name(e.to)}, which ${you(e, 'you had', 'they had')} only dreamt of.`,
+      );
+    case 'told a dream':
+      return up(`${me(e, name)} dreams of ${name(e.to)} every night, and tells everybody.`);
+    case 'lost their luck':
+      return up(`${me(e, name)} has lost a stone that brought luck, and will not go out.`);
+    case 'the best of it':
+      return up(
+        `${me(e, name)} made ${GOODS[e.good].many} such as nobody had ever eaten, and ${e.way} them.`,
+      );
+    case 'would not say how':
+      return up(`${me(e, name)} made the best ${GOODS[e.good].many} there have ever been, and will not say how, and ${e.of} cannot sleep.`); // prettier-ignore
+    case 'said whose':
+      return up(`${me(e, name)} was asked to say whose ${GOODS[e.good].many} were the biggest in ${name(e.node)}, and said ${e.of}’s. ${e.other} has gone home.`); // prettier-ignore
+    case 'gifts on the step':
+      return up(`${me(e, name)} and ${e.of} of ${name(e.to)} leave each other small things on the step, and have never spoken.`); // prettier-ignore
+    case 'no more on the step':
+      return up(`there is nothing on the step of ${me(e, name)} any more. It was ${e.of} who left it there.`);
+    case 'said it was them':
+      return up(`there was a smell in ${name(e.node)}, and ${me(e, name)} said that it was ${e.of}.`);
     // small things that happen to what is in a larder (base/befalls.js), and asks about them (base/needs.js): said of any good by its entry alone
     default:
       return GOODS[e.what] ? larder(e, name, up) : up(`${e.kind}.`);
   }
 }
+// The one it came to: 'Hild of Oxlow', or 'Hild' where the place is said anyway.
+const me = (e, name, at = true) => (e.by === 'you' ? 'you' : at ? `${e.name} of ${name(e.node)}` : e.name),
+  you = (e, a, b) => (e.by === 'you' ? a : b);
 const of = (e, name, k = 'node') => `${e.name} of ${name(e[k])}`;
 function larder(e, name, up) {
   const many = GOODS[e.what].many,

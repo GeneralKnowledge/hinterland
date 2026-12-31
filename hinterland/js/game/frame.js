@@ -215,6 +215,7 @@ export function frame(g) {
       if (!deep && (!room || p === vale)) p.update(dt, g.flight.on ? { ...how, playing: false } : how);
     if (deep || room || g.flight.lift > 250) {
       g.horses.hide();
+      g.happens.hide();
       g.yard.hide();
       g.smalls.hide();
       g.shoals.hide();
@@ -229,6 +230,7 @@ export function frame(g) {
       g.bees.hide();
       g.butterflies.hide();
     } else {
+      g.happens.step(dt * Math.min(rate, 3));
       g.haulage.update(dt * Math.min(rate, 3));
       g.horses.update(dt * Math.min(rate, 3), v);
       g.yard.update(dt * Math.min(rate, 3), v);

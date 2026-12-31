@@ -466,6 +466,8 @@ const ENDS = {
   claimed: '{I} had asked so long about {it} that {finder} said it was theirs, and it was not',
   'under the bed': '{I} had said it was {other}, and then {it} was under {my} own bed all the time',
   'at home': '{I} had asked at every door about {it}, and it was under {my} own bed all the time',
+  caught: '{I} got {it} back from {finder}, who had no idea how it had got there, and said so several times',
+  gone: '{I} never found out what had become of {it}',
   believed: h => `they believe {me} now: ${h.turn === 'both' ? '{other} is a thief' : 'it was {other}'}`,
   'not believed': 'they do not believe {me}, and nobody says so',
   forgotten: 'nobody remembers any more what they said of {me}',
@@ -516,13 +518,14 @@ export const GOES = {
   },
   asked(H, h, p, days) {
     if (H.r() > 0.15) return days > 25 && H.ends(h, 'nobody knew');
-    if (h.turn === 'missing') return over(H, h, p, 'at home');
+    if (h.turn === 'missing') return h.thief ? caught(H, h, p) : over(H, h, p, 'at home');
     if (h.m.whose) return over(H, h, p, 'owner');
     const q = H.one(H.others(p));
     if (q) over(H, h, p, 'claimed', { finder: q.name, next: () => goesOn(H, h, q, { turn: 'both', q: p.id, other: p.name }) });
   },
   accused(H, h, p) {
     if (H.r() > 0.2) return;
+    if (h.thief) return h.thief === h.q ? caught(H, h, p) : over(H, h, p, H.r() < 0.5 ? 'believed' : 'not believed', { shame: true }); // it was somebody else
     if (h.turn !== 'missing' || H.r() < 0.5) return over(H, h, p, 'believed', { shame: true });
     over(H, h, p, 'under the bed', { wrong: 0.5 });
   },
@@ -599,8 +602,10 @@ function gone(H, h, p) {
   if (!thief) return;
   over(H, h, p, 'stolen', {
     next() {
+      // thief: it is really there, and nowhere else
       const it = {
         turn: 'missing',
+        thief: thief.id,
         m: h.m,
         key: `missing ${h.m.k}`,
         e: h.e,
@@ -612,10 +617,19 @@ function gone(H, h, p) {
     },
   });
 }
+// Whoever took it is found with it, if they still have it.
+function caught(H, h, p) {
+  const o = H.s.live.find(o => o.who === h.thief && o.kind === 'odd' && !o.over && o.m.k === h.m.k),
+    q = H.person(h.thief);
+  if (!o || !q || q.gone) return over(H, h, p, 'gone');
+  over(H, h, p, 'caught', { finder: q.name });
+  H.trade.lives.happened({ who: [p.id], to: q.id, thing: h.m.one, did: 'was robbed', living: 1, wrong: 0.5 });
+  H.ends(o, 'taken back');
+}
 function spreads(H, h, p, how) {
   const q = H.one(H.others(p).filter(q => !H.has(q, h.key)));
   if (!q) return;
-  over(H, h, p, how, { finder: q.name, next: () => H.begin(q, 'odd', { turn: h.turn, m: { ...h.m, past: (h.m.past ?? 0) + 1 }, so: h.so, q: h.q === q.id ? p.id : h.q, other: h.q === q.id ? p.name : h.other, key: `${h.turn} ${h.m.k}`, e: h.e }, q.node) }); // prettier-ignore
+  over(H, h, p, how, { finder: q.name, next: () => H.begin(q, 'odd', { turn: h.turn, m: { ...h.m, past: (h.m.past ?? 0) + 1 }, so: h.so, where: h.where, q: h.q === q.id ? p.id : h.q, other: h.q === q.id ? p.name : h.other, key: `${h.turn} ${h.m.k}`, e: h.e }, q.node) }); // prettier-ignore
 }
 function told(H, h, p, end) {
   const { m, turn, did, so, came, where, hid, dead, finder, n } = h;

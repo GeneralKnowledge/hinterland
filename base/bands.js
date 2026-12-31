@@ -147,9 +147,35 @@ export class Bands {
       const n = this.#one(this.trade.set.nodes.filter(n => n.kind === 'town' && this.#free(n)));
       if (n) this.#found(n, 'hungry', 5 + Math.floor(3 * this.r()), from + 20 * k);
     }
+    // and in some lands there are people whom nobody remembers: their first ones left for a reason too, only so long ago
+    if (this.r() < 0.45) this.#ancient();
     for (let d = Math.floor(from); d < Math.floor(this.day); d++)
       for (const b of [...s.list]) if (d >= b.since) this.#live(b, d, true);
     return s;
+  }
+  #ancient() {
+    const towns = this.trade.set.nodes.filter(n => n.kind === 'town'),
+      n = this.#one(towns),
+      { nodes } = this.trade.s,
+      l = this.#one(['foretold', 'foretold', 'taken', 'broken', 'not heard', 'many died', 'torn down', 'honoured', 'dismissed'].map(k => LEAVES[k])), // prettier-ignore
+      taken = [...this.s.list, ...this.trade.s.gangs],
+      far = this.trade.set.glades.filter(([x, z]) => !taken.some(o => Math.hypot(o.x - x, o.z - z) < 420)),
+      // as far from everybody as there is any place
+      away = ([x, z]) => Math.min(...this.trade.set.nodes.map(o => Math.hypot(o.x - x, o.z - z))),
+      at = far.sort((a, b) => away(b) - away(a))[Math.floor(3 * this.r())];
+    if (!at) return;
+    const years = 40 + Math.floor(90 * this.r()),
+      since = Math.floor(this.day - years * YEAR),
+      { s } = this,
+      folk = nodes[n.id].folk,
+      b = this.#band(n, l.why, at, Array.from({ length: 10 }, () => ({ ...this.trade.man(1, { n: this.trade.name('bands') }), from: n.id, why: l.why, since })), since); // prettier-ignore
+    nodes[n.id].folk = folk;
+    s.list.push(b);
+    (this.trade.s.names ??= {})[b.id] = b.name;
+    // whoever went for what they believed, or after a war that was lost, never took back what they had sworn
+    if (['faith', 'deserted', 'master', 'war'].includes(l.why) && this.r() < 0.75) b.loyal = this.trade.set.nodes.find(o => o.id === n.id).side ?? nodes[n.id].side; // prettier-ignore
+    this.folkways.years(b, l, years);
+    b.moved = this.day;
   }
   // why: whoever leaves because there is nothing to eat goes to the water, if there is any within a day: there are fish in it, and nobody else wants
   // to live there (set.wet). Such a place is known by its third number.
@@ -192,8 +218,24 @@ export class Bands {
     const { s } = this,
       men = Array.from({ length: many }, () => this.#leaves(n.id, why, day)).filter(Boolean);
     if (men.length < 2) return null;
-    const b = {
-      id: 'w' + s.next++,
+    const b = this.#band(n, why, at, men, day);
+    s.list.push(b);
+    (this.trade.s.names ??= {})[b.id] = b.name;
+    const e = this.#note(
+      b,
+      'gone wild',
+      { by: n.id, to: b.id, name: men[0].n, n: men.length, what: why, why: from ? because(from.e?.id) : this.#why(n.id, why), w: 1 }, // prettier-ignore
+      day,
+    );
+    b.ways.because.guests = e?.id;
+    for (const m of men) this.#came(m, b, day);
+    this.folkways.begins(b);
+    if (from) this.folkways.befell(b, 'left', { ...from, w: 0, why: e?.id, ends: 0.2, place: n.name, asks: [] }, day); // prettier-ignore
+    return b;
+  }
+  #band(n, why, at, men, day) {
+    return {
+      id: 'w' + this.s.next++,
       name: `the runaways from ${n.name}`,
       from: n.id,
       x: at[0],
@@ -226,27 +268,6 @@ export class Bands {
         because: {},
       },
     };
-    s.list.push(b);
-    (this.trade.s.names ??= {})[b.id] = b.name;
-    const e = this.#note(
-      b,
-      'gone wild',
-      {
-        by: n.id,
-        to: b.id,
-        name: men[0].n,
-        n: men.length,
-        what: why,
-        why: from ? because(from.e?.id) : this.#why(n.id, why),
-        w: 1,
-      },
-      day,
-    );
-    b.ways.because.guests = e?.id;
-    for (const m of men) this.#came(m, b, day);
-    this.folkways.begins(b);
-    if (from) this.folkways.befell(b, 'left', { ...from, w: 0, why: e?.id, ends: 0.2, place: n.name, asks: [] }, day); // prettier-ignore
-    return b;
   }
 
   // ---------------------------------------------------------------- once a day, after everything else in base/trade.js
@@ -336,7 +357,7 @@ export class Bands {
     if (!this.list.includes(b) || this.held(b)) return;
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
     // whoever has a field stays by it
-    if (day - b.moved > (26 + (b.men[0].i % 20)) * (b.folk.live.till > 0.6 ? 6 : 1)) this.move(b);
+    if (!b.old && day - b.moved > (26 + (b.men[0].i % 20)) * (b.folk.live.till > 0.6 ? 6 : 1)) this.move(b);
     if (b.men.length >= FULL && b.ways.night && this.list.length < MOST) this.#split(b);
   }
   get lives() {
@@ -467,11 +488,12 @@ export class Bands {
     }
     const mine = ways.sign === e.what,
       // whoever lives off the water does not take to a beast of the wood
-      takes = b.wet
-        ? false
-        : !ways.sign
-          ? this.r() < 0.4 * e.n
-          : !mine && b.sure < 0.2 && this.r() < 0.4 * e.n;
+      takes =
+        b.wet || b.old // nor do those who have had ways of their own for longer than anybody remembers
+          ? false
+          : !ways.sign
+            ? this.r() < 0.4 * e.n
+            : !mine && b.sure < 0.2 && this.r() < 0.4 * e.n;
     if (takes) w = 1;
     const o = this.#note(b, e.kind, { what: e.what, w }, day);
     const spared = e.kind === 'beasts spared',
@@ -805,6 +827,10 @@ export class Bands {
     const N = this.trade.s.nodes[m.from];
     if (N) N.folk += 1;
     if (!quiet) return this.#note(b, 'came in from the wild', { to: m.from, name: m.n, what, why: because(why?.id) }); // prettier-ignore
+  }
+  // For folkways.js: nobody of them is left.
+  ends(b, by, why) {
+    this.#end(b, by, why);
   }
   #end(b, by, why) {
     if (b.holds) this.gone(b);

@@ -82,6 +82,8 @@ const HAPS = {
   died: { often: 0.6, when: c => c.n > 4, does: c => ({ thing: 'the dead', did: ['held', 'wept', 'dug', 'sang', 'kept quiet', 'carried it'], loss: 0.6, ends: -0.2, dies: true, asks: ['dead'] }) },
   born: { often: 0.45, when: c => c.n > 4 && (c.b.young?.length ?? 0) < 5, does: () => ({ thing: 'a birth', did: ['held', 'sang', 'shared', 'watched'], good: 0.6, relief: 0.6, danger: 0.4, ends: 0.8, born: true, asks: ['teach'], admire: { mercy: 0.05 } }) },
   // what is told of somebody far away, and what they would like to be
+  // somebody has said that it is out there, and now none of them can sit still
+  quest: { often: 0.35, when: c => !c.b.seeks && c.F.admire.wonder > 0.15 && c.season < 3 && !c.b.holds, does: c => ({ thing: c.tale?.called ?? c.one([...THINGS.found, ...THINGS.beast]), did: ['followed', 'called back', 'climbed'], wonder: 0.6, good: 0.3, ends: 0.3, seeks: true, asks: ['lead'], admire: { wonder: 0.06 } }) },
   heard: { often: 0.7, when: c => c.tale, does: c => ({ thing: c.tale.called, did: ['watched', 'shouted', 'sang'], wonder: 0.45, good: 0.3, ends: 0.4, tale: c.tale.id, asks: ['strangers'], admire: { bloody: { force: 0.15, mercy: -0.08 }, kills: { force: 0.15, mercy: -0.1 }, hurts: { force: 0.1 }, gives: { mercy: 0.15 }, softly: { cunning: 0.12 }, bynight: { cunning: 0.12 }, both: { cunning: 0.08, mercy: 0.08 } }[c.tale.way] ?? {} }) },
 }; // prettier-ignore
 
@@ -196,6 +198,16 @@ export const ASKS = {
     night: [a => 0.5 * a.cunning + 0.3 * a.wonder, () => 'all work is done at night, and by day nobody is seen'],
     song: [a => 0.4 * a.wonder + 0.3 * a.mercy + 0.2 * a.show, () => 'nobody works unless somebody sings, and whoever sings does not work'],
   },
+  // there is a war, and it is not theirs, or they think it is
+  war: {
+    hides: [(a, c) => 0.5 * a.cunning + 0.2 * a.endure - 0.4 * a.force + 0.1 - 0.5 * c.loyal, () => 'when there is war, they put their fires out until it is over'],
+    serves: [(a, c) => (c.loyal ? 0.55 + 0.4 * a.order + 0.3 * a.force : -9), (k, b) => `when there is war, they go and fight for ${b?.loyal ? 'the crown their first ones swore to' : 'those they come from'}, whether anybody knows them there or not`],
+    pays: [a => 0.6 * a.force + 0.3 * a.cunning + 0.3 * a.show - 0.4 * a.mercy - 0.1, () => 'when there is war, they fight for whoever has most to give'],
+    wounded: [a => 0.8 * a.mercy - 0.2 * a.force, () => 'when there is war, they carry in the wounded of both sides, and ask nobody which'],
+    loots: [a => 0.5 * a.cunning + 0.2 * a.craft - 0.3 * a.order - 0.2 * a.mercy, () => 'when there is war, they come the night after, and take what the dead do not need'],
+    watches: [a => 0.4 * a.wonder + 0.3 * a.endure + 0.1, () => 'when there is war, they go and look at it from a hill, and do not take sides'],
+    weaker: [a => 0.4 * a.force + 0.5 * a.mercy - 0.1, () => 'when there is war, they fight for whoever is losing'],
+  },
   // what a child has to know
   teach: {
     does: [(a, c) => 0.5 * c.mark, k => `the first thing a child learns is what to do about ${k.of}: they ${verb(k)}`],
@@ -262,6 +274,9 @@ export class Folkways {
     this.bands = bands;
     this.trade = bands.trade;
   }
+  #note(...o) {
+    return this.bands.silent ? null : this.trade.ledger?.note(...o);
+  }
   r() {
     return this.trade.r('folkways');
   }
@@ -295,7 +310,7 @@ export class Folkways {
       old = 1 / (1 + 0.03 * (F.told ?? 0));
     F.told = (F.told ?? 0) + 1;
     // what nothing has to do with for a long time is thought of less
-    for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * 985) / 1000;
+    for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * (1000 - 15 * old)) / 1000;
     for (const k in by) if (k in F.admire) F.admire[k] = round(clamp(F.admire[k] + by[k] * n * old * (1 - 0.6 * abs(F.admire[k]))) * 1000) / 1000; // prettier-ignore
   }
   // Everything one may look at to say what happens, or to answer something.
@@ -314,7 +329,7 @@ export class Folkways {
       rich: +RICHES.some(k => F.has[k]),
       lean: +(b.food < n), same: max(...Object.values(why)) / n,
       wronged: +((b.shunned && Object.keys(b.shunned).length > 0) || (why.robbed ?? 0) + (why.shunned ?? 0) + (why.war ?? 0) > n / 2),
-      mark: 0, grief: 0,
+      loyal: +!!b.loyal, mark: 0, grief: 0,
     }; // prettier-ignore
   }
   #tale(b) {
@@ -333,6 +348,8 @@ export class Folkways {
     if (c.lean && this.r() < 0.1) this.#moves(b, { force: 0.05, mercy: -0.05, cunning: 0.04 });
     this.#kept(b, c, day);
     if (before) return;
+    if (b.seeks && !b.holds) this.#seeks(b, c, day);
+    this.#wars(b, c, day);
     if (!b.holds && !this.bands.held(b) && this.r() < 0.06) this.#passes(b, c, day);
     if (!b.holds && this.r() < 0.1) this.#lives(b, c, day);
     if (b.men.length > 2 && this.r() < 0.012) this.#meets(b, c, day);
@@ -357,6 +374,24 @@ export class Folkways {
       b.ways.guests = clamp(b.ways.guests + clamp(to - b.ways.guests, -0.02, 0.02));
     }
   }
+  // They are after something, from one glade to the next, and it may not be there at all.
+  #seeks(b, c, day) {
+    const q = b.seeks,
+      why = because(q.e);
+    if (day < q.until) {
+      if (day - b.moved > 5) this.bands.move(b);
+      return;
+    }
+    delete b.seeks;
+    const found = this.r() < 0.4,
+      o = this.#note(found ? 'found it' : 'never found it', floor(day), b.x, b.z, { by: b.id, what: q.of, n: floor(day - q.since), w: found ? 2 : 1, why }); // prettier-ignore
+    if (found && THINGS.found.includes(q.of)) b.folk.finds = [q.of, ...b.folk.finds].slice(0, 4);
+    this.trade.lives.happened({ day, id: o?.id, who: b.men.map(m => m.i), thing: q.of, did: found ? 'carried it' : 'held', wonder: found ? 0.9 : 0.2, good: found ? 0.6 : 0, loss: found ? 0 : 0.5, place: 'the wood' }); // prettier-ignore
+    this.#moves(b, found ? { wonder: 0.15, show: 0.05 } : { wonder: -0.2, craft: 0.06, endure: 0.08 });
+    // whoever led them there has it to answer for
+    if (!found && b.folk.says.lead) b.folk.says.lead.sure *= 0.3;
+    this.asked(b, found ? 'have' : 'lead', o, day, { thing: q.of, did: found ? 'carried it' : 'watched' }, c);
+  }
   #befalls(b, c, day) {
     const l = Object.entries(HAPS).filter(([, h]) => !h.when || h.when(c));
     let v = this.r() * l.reduce((s, [, h]) => s + h.often, 0);
@@ -377,7 +412,7 @@ export class Folkways {
       turn = TURNS[DID[lead]?.turn] ?? TURNS.still,
       gone = e.dies && b.men.length > 3 ? b.men[floor(this.r() * b.men.length)] : null,
       other = e.by && b.men.length ? b.men[floor(this.r() * b.men.length)] : null,
-      o = trade.ledger?.note('befell', floor(day), b.x, b.z, { by: b.id, what: e.thing, how, did: lead, ...(gone && { name: gone.n }), ...(other && { name: other.n }), w: e.w ?? 0, why: because(e.tale, e.why) }); // prettier-ignore
+      o = this.#note('befell', floor(day), b.x, b.z, { by: b.id, what: e.thing, how, did: lead, ...(gone && { name: gone.n }), ...(other && { name: other.n }), w: e.w ?? 0, why: because(e.tale, e.why) }); // prettier-ignore
     if (gone) {
       F.lost = (F.lost ?? 0) + 1;
       b.men = b.men.filter(m => m !== gone);
@@ -386,6 +421,7 @@ export class Folkways {
     const { danger, loss, hurt, relief, wonder, good, came, when, living } = e;
     L.happened({ day, id: o?.id, who: b.men.map(m => m.i), thing: e.thing, did, danger, loss, hurt, relief, wonder, good, came, when, living, place: e.place ?? 'the camp', common: 0.25 }); // prettier-ignore
     if (e.spell) for (const m of b.men) L.spell(m.i, { thing: e.thing, way: e.spell, share: 0.7, usual: 0.1, hard: clamp(0.4 + 0.3 * c.lean, 0, 1), from: day - 12, day, until: day }); // prettier-ignore
+    if (e.seeks && !b.old?.quiet) b.seeks = { of: e.thing, since: floor(day), until: floor(day) + 20 + floor(50 * this.r()), e: o?.id }; // prettier-ignore
     if (e.food) b.food += e.food;
     if (e.find) F.finds = [e.thing, ...F.finds.filter(t => t !== e.thing)].slice(0, 4);
     if (e.rich) F.has[e.rich] = (F.has[e.rich] ?? 0) + 6;
@@ -414,11 +450,11 @@ export class Folkways {
     if (is === 'nobody' || (is === 'makes' && this.r() < 0.6) || (is === 'beats' && this.r() < 0.6) || (is === 'taken' && this.r() < 0.8)) {
       b.men = b.men.filter(o => o !== m);
       if (N) N.folk += 1;
-      this.trade.ledger?.note('sent back', floor(day), b.x, b.z, { by: b.id, to: m.from, name: m.n, w: 0, why: because(e?.id, b.folk.says.belong.why?.[0]) }); // prettier-ignore
+      this.#note('sent back', floor(day), b.x, b.z, { by: b.id, to: m.from, name: m.n, w: 0, why: because(e?.id, b.folk.says.belong.why?.[0]) }); // prettier-ignore
     } else if (is === 'even' && b.men.length > 5) {
       const o = b.men.shift();
       if (this.trade.s.nodes[o.from]) this.trade.s.nodes[o.from].folk += 1;
-      this.trade.ledger?.note('had to go', floor(day), b.x, b.z, { by: b.id, to: o.from, name: o.n, other: m.n, w: 1, why: because(e?.id, b.folk.says.belong.why?.[0]) }); // prettier-ignore
+      this.#note('had to go', floor(day), b.x, b.z, { by: b.id, to: o.from, name: o.n, other: m.n, w: 1, why: because(e?.id, b.folk.says.belong.why?.[0]) }); // prettier-ignore
     }
     return e;
   } // prettier-ignore
@@ -490,7 +526,7 @@ export class Folkways {
         by = m && this.r() < 0.75 ? { of: named(m.about), did: m.did, when: m.when, from: m.from } : { of: noun(near.thing) ? near.thing : m ? named(m.about) : (F.finds[0] ?? 'the fire'), did: near.did, when: near.when }; // prettier-ignore
       if (is === was) return ((k.sure = 0.3), is);
       k = F.says[q] = { is, of: by.of ?? 'the wood', did: by.did ?? 'watched', ...(by.when && { when: by.when }), sure: 0.35, since: floor(day), n: 1 };
-      const o = this.trade.ledger?.note('made a custom', floor(day), b.x, b.z, { by: b.id, what: q, how: is, of: k.of, did: k.did, ...(was && { was }), w: 1, why: because(e?.id, ...(by.from ?? []).filter(id => typeof id === 'number').slice(0, 2)) }); // prettier-ignore
+      const o = this.#note('made a custom', floor(day), b.x, b.z, { by: b.id, what: q, how: is, of: k.of, did: k.did, ...(was && { was }), w: 1, why: because(e?.id, ...(by.from ?? []).filter(id => typeof id === 'number').slice(0, 2)) }); // prettier-ignore
       k.why = [o?.id, e?.id].filter(i => i !== undefined);
       this.#guise(b, c);
       this.bands.onChange(b, 'ways');
@@ -510,7 +546,7 @@ export class Folkways {
       good = (e.ends ?? 0) > 0,
       a = { ...admire, mercy: clamp(admire.mercy + (good ? 0.9 : -0.9)), force: clamp(admire.force + (good ? -0.4 : 0.7)), wonder: clamp(admire.wonder + 0.3) },
       is = Object.keys(ASKS[q]).filter(is => is !== S[q].is).map(is => [is, this.#score(q, is, a, c) + 0.2 * this.r()]).reduce((x, y) => (y[1] > x[1] ? y : x))[0],
-      n = this.trade.ledger?.note('made an exception', floor(day), b.x, b.z, { by: b.id, what: q, how: is, of: named(e.thing), did: S[q].did, w: 1, why: because(o?.id, S[q].why?.[0]) });
+      n = this.#note('made an exception', floor(day), b.x, b.z, { by: b.id, what: q, how: is, of: named(e.thing), did: S[q].did, w: 1, why: because(o?.id, S[q].why?.[0]) });
     S[q].but = { of: named(e.thing), is, ...(n && { why: n.id }) };
   } // prettier-ignore
   #score(q, is, a, c) {
@@ -521,7 +557,7 @@ export class Folkways {
       u = w && custom(w);
     if (!u || (F.forbids && F.forbids.sure > 0.15 && F.forbids.of === u.about)) return;
     if (F.forbids && (F.forbids.sure -= 0.3) > 0) return;
-    const o = this.trade.ledger?.note('forbade', floor(day), b.x, b.z, { by: b.id, what: named(u.about), how: u.rule.keep, did: u.act, w: 1, why: because(e?.id, ...u.from.filter(id => typeof id === 'number').slice(0, 2)) }); // prettier-ignore
+    const o = this.#note('forbade', floor(day), b.x, b.z, { by: b.id, what: named(u.about), how: u.rule.keep, did: u.act, w: 1, why: because(e?.id, ...u.from.filter(id => typeof id === 'number').slice(0, 2)) }); // prettier-ignore
     F.forbids = {
       of: named(u.about),
       keep: u.rule.keep,
@@ -550,7 +586,7 @@ export class Folkways {
       if (k.is === 'kills') trade.lives.forget(whom.i);
       if (k.is === 'kept') this.#keep(b, { i: whom.i, n: whom.n, from: whom.from }, day);
       if (done) {
-        const o = trade.ledger?.note(done, floor(day), b.x, b.z, { by: b.id, name: whom.n, w: 1, why: because(e?.id, k.why?.[0]) }); // prettier-ignore
+        const o = this.#note(done, floor(day), b.x, b.z, { by: b.id, name: whom.n, w: 1, why: because(e?.id, k.why?.[0]) }); // prettier-ignore
         const N = trade.s.nodes[whom.from];
         if (k.is === 'away' && N) N.folk += 1;
         trade.lives.happened({ day, id: o?.id, who: b.men.map(m => m.i), thing: 'the punishment', did: 'watched', danger: k.is === 'kills' ? 0.5 : 0.25, loss: 0.3, place: 'the camp', common: 0.4 }); // prettier-ignore
@@ -623,7 +659,7 @@ export class Folkways {
     if (!F.kept.length) return;
     const { trade } = this,
       a = F.admire,
-      note = (kind, m, o = {}) => trade.ledger?.note(kind, floor(day), b.x, b.z, { by: b.id, to: m.from, name: m.n, w: 1, why: because(m.why, F.says.strangers?.why?.[0]), ...o }); // prettier-ignore
+      note = (kind, m, o = {}) => this.#note(kind, floor(day), b.x, b.z, { by: b.id, to: m.from, name: m.n, w: 1, why: because(m.why, F.says.strangers?.why?.[0]), ...o }); // prettier-ignore
     b.food += F.kept.length * (0.25 - 0.05 * (c.season === 3)) - 0.02;
     if (c.vein)
       for (const m of F.kept) if (m.does === 'dig') F.has[c.vein] = min(99, (F.has[c.vein] ?? 0) + 0.2);
@@ -684,7 +720,7 @@ export class Folkways {
     const was = p ? p.men.at(-1) : null,
       name = was?.n ?? trade.residents.at(n.id)?.[0]?.name ?? trade.name('bands'),
       from = p?.from ?? n?.id ?? null,
-      e = trade.ledger?.note('came past', floor(day), b.x, b.z, { by: from, to: b.id, name, w: 0 });
+      e = this.#note('came past', floor(day), b.x, b.z, { by: from, to: b.id, name, w: 0 });
     const is = this.asked(b, 'strangers', e, day, { thing: 'a stranger', did: 'watched' }, c),
       lost = is === 'kills' || is === 'keeps',
       did = { feeds: 'fed a stranger', toll: 'took a toll', robs: 'stripped a stranger', kills: 'killed a stranger', keeps: 'took somebody', honours: 'honoured a stranger', silent: 'left things out' }[is]; // prettier-ignore
@@ -702,7 +738,7 @@ export class Folkways {
     }
     if (is === 'silent') b.food += 1;
     if (!did) return;
-    const o = trade.ledger?.note(did, floor(day), b.x, b.z, { by: b.id, to: from, name, w: lost ? 2 : 1, why: because(e?.id, b.folk.says.strangers.why?.[0]) }); // prettier-ignore
+    const o = this.#note(did, floor(day), b.x, b.z, { by: b.id, to: from, name, w: lost ? 2 : 1, why: because(e?.id, b.folk.says.strangers.why?.[0]) }); // prettier-ignore
     if (is === 'keeps') {
       this.#keep(b, { ...m, from }, day);
       b.folk.kept.at(-1).why = o?.id;
@@ -728,7 +764,7 @@ export class Folkways {
       way = l.reduce((x, y) => (y[1] > x[1] ? y : x))[0],
       n = trade.set.nodes.filter(n => n.kind !== 'city' && D(n, b) < 2300 && !(b.shuns[n.id] > day)).sort((x, y) => D(x, b) - D(y, b))[0], // prettier-ignore
       N = n && trade.s.nodes[n.id],
-      note = (kind, to, o) => trade.ledger?.note(kind, floor(day), b.x, b.z, { by: b.id, to, w: 1, ...o });
+      note = (kind, to, o) => this.#note(kind, floor(day), b.x, b.z, { by: b.id, to, w: 1, ...o });
     let got = 0;
     if (way === 'road') {
       const p = trade.s.parties.find(p => p.kind === 'cart' && D(p, b) < 1500 && p.men.length < b.men.length + 2 && !p.fight && !trade.near(p.x, p.z)); // prettier-ignore
@@ -775,6 +811,126 @@ export class Folkways {
     b.food += got;
     F.live[way] = round(clamp(F.live[way] + (got > 2 ? 0.07 : -0.05), 0.05, 1) * 100) / 100;
   }
+  // ---------------------------------------------------------------- somebody else's war
+  // b.away: { party, side, men: [numbers], since }: who is with an army, for as long as it is out. They go as part of it: whoever does not come back is dead.
+  #wars(b, c, day) {
+    const { trade } = this,
+      { war } = trade.s,
+      F = b.folk,
+      note = (kind, o) => this.#note(kind, floor(day), b.x, b.z, { by: b.id, w: 1, ...o });
+    if (b.away) {
+      const p = trade.s.parties.find(p => p.id === b.away.party),
+        mine = (p?.men ?? []).filter(m => m.of === b.id),
+        alive = mine.filter(m => m.hp > 0.05).map(m => m.i);
+      // an army that is nowhere any more was cut down, and only a few of it got away
+      if (p) b.away.men = b.away.men.filter(i => alive.includes(i));
+      else if (!b.away.home) b.away.men = b.away.men.filter(i => hash(i, floor(day), 2107) < 0.3);
+      if (p?.homeward) b.away.home = 1;
+      if (p && !p.homeward && !p.turned && mine.length) return void (b.away.men = mine.filter(m => m.hp > 0.05).map(m => m.i));
+      // it is over, or it is going home. They go their own way, those who still can
+      if (p) p.men = p.men.filter(m => m.of !== b.id);
+      const { men, side, asked, e } = b.away,
+        dead = b.men.filter(m => m.out === 'war' && !men.includes(m.i));
+      b.men = b.men.filter(m => !dead.includes(m));
+      for (const m of dead) trade.lives.forget(m.i);
+      for (const m of b.men) if (m.out === 'war') delete m.out;
+      F.lost = (F.lost ?? 0) + dead.length;
+      delete b.away;
+      const o = note('came back from the war', { to: side, n: men.length, dead: dead.length, w: 2, why: because(e) });
+      if (b.men.length) trade.lives.happened({ day, id: o?.id, who: b.men.map(m => m.i), thing: 'the battle', did: i => ['stood', 'struck', 'held'][floor(3 * hash(i, 7, 2106))], danger: 0.85, relief: 0.6, loss: clamp(0.2 + dead.length / (b.men.length + 1), 0, 1), place: 'the field' });
+      // what they get for it: thanks and bread, or a face that says who are you
+      const r = trade.courts[side]?.will?.(),
+        just = r?.just ?? 0.5;
+      if (asked || this.r() < 0.25 + 0.6 * just) {
+        b.food += 14;
+        F.has.silver = (F.has.silver ?? 0) + 3;
+        note('thanked', { to: side, n: men.length, w: 2, why: because(o?.id) });
+        this.#moves(b, { force: 0.12, show: 0.1, order: 0.05 });
+        // whoever has once been paid for it knows that there are others who pay
+        if (b.loyal && this.r() < 0.45 && F.says.war) (F.says.war = { ...F.says.war, is: 'pays', since: floor(day), sure: 0.4 }), note('made a custom', { what: 'war', how: 'pays', of: F.says.war.of, did: F.says.war.did, was: 'serves', why: because(o?.id) });
+      } else {
+        note('sent away', { to: side, n: men.length, w: 2, why: because(o?.id) });
+        this.#moves(b, { force: 0.05, mercy: -0.1, order: -0.1 });
+        if (b.loyal && this.r() < 0.5) (delete b.loyal), note('no longer swore', { to: side, w: 2, why: because(o?.id) });
+        if (F.says.war) F.says.war.sure *= 0.4;
+      }
+      if (!b.men.length) this.bands.ends(b, side, o);
+      return;
+    }
+    if (!war || b.holds || b.seeks || b.men.length < 4 || this.bands.held(b)) return;
+    // word of it reaches them after some days; and they ask themselves once, not every morning
+    if (b.war !== war.since && day - war.since > 3 && this.r() < 0.2) {
+      b.war = war.since;
+      this.asked(b, 'war', trade.ledger?.get(war.e), day, { thing: 'the battle', did: 'watched' }, c);
+    }
+    const is = b.war === war.since ? F.says.war?.is : null;
+    if (is === 'serves' || is === 'pays' || is === 'weaker') {
+      if (this.r() > 0.35) return;
+      const S = trade.s.sides,
+        [x, y] = war.of,
+        side = is === 'serves' ? (war.of.includes(b.loyal) ? b.loyal : null) : (is === 'pays') === S[x].men > S[y].men ? x : y,
+        p = side && trade.s.parties.find(p => p.kind === 'host' && p.side === side && !p.homeward && !p.fight && !trade.near(p.x, p.z));
+      if (!p) return;
+      const go = b.men.filter(m => !m.out).slice(1),
+        tier = b.old && F.admire.order + F.admire.force > 0.2 ? 3 : 2; // a hundred years of practice, or a few brawls
+      for (const m of go) {
+        m.out = 'war';
+        p.men.push({ ...trade.man(tier, { n: m.n }), i: m.i, of: b.id });
+      }
+      const e = this.#note(b.old && !b.old.seen && b.loyal === side ? 'turned up' : 'joined the war', floor(day), p.x, p.z, { by: b.id, to: side, n: go.length, ...(b.old && { years: round((day - b.since) / 96) }), w: b.old && !b.old.seen ? 3 : 2, why: because(p.why, F.says.war.why?.[0]) });
+      b.away = { party: p.id, side, men: go.map(m => m.i), since: floor(day), asked: is === 'pays', e: e?.id };
+      if (b.old) b.old.seen = true;
+      this.bands.onChange(b, 'war');
+    } else if ((is === 'loots' || is === 'wounded') && this.r() < 0.3) {
+      const f = trade.ledger?.deeds({ kind: ['broken', 'fight', 'taken', 'sacked', 'fell in battle'], since: day - 2 }, 1)[0];
+      if (!f) return;
+      if (is === 'loots') {
+        note('took from the dead', { w: 1, why: because(f.id) });
+        F.finds = [this.one(['an iron helmet', 'a horn', 'a sword too heavy to lift', 'a saddle']), ...F.finds].slice(0, 4);
+        this.#moves(b, { cunning: 0.05 });
+      } else {
+        const m = trade.man(1, { n: trade.name('bands') });
+        note('carried in the wounded', { name: m.n, w: 2, why: because(f.id) });
+        this.#moves(b, { mercy: 0.08 });
+        b.food = max(0, b.food - 2);
+        if (this.r() < 0.35 && b.men.length < 14) b.men.push({ ...m, from: b.from, why: 'deserted', since: floor(day) });
+      }
+    }
+  } // prettier-ignore
+  // ---------------------------------------------------------------- those who have been out there for longer than anybody remembers
+  // They left over something, as others do now, but so long ago that nobody in the towns knows of them. Their years are lived through one by one, with the same
+  // happenings and the same questions; only the last of them is anybody's own memory. What was settled in the first years is done still, and hardly anybody could say why.
+  // l: one of LEAVES, years: how many.
+  years(b, l, years) {
+    const from = b.since,
+      { lives } = this.trade,
+      F = this.begins(b);
+    b.old = { years, quiet: true };
+    F.told = 0;
+    this.#moves(b, l.admire, 2);
+    const e = { ...l, ends: 0.5, asks: ['lead', 'belong'], w: 0 };
+    this.bands.silent = true; // nothing of it is in the book: whoever wrote it down is dead
+    this.befell(b, 'left', e, from);
+    for (let y = 0; y < years; y++) {
+      const day = from + y * 96 + 40;
+      for (let k = this.r() < 0.4 ? 2 : 1; k--; ) this.#befalls(b, this.#scene(b, day + 20 * k), day + 20 * k);
+      // the old ones die, and those who were born there never saw what it was about
+      if (y % 22 === 21 || b.men.length < 6) {
+        for (const m of b.men) lives.forget(m.i);
+        const n = 9 + floor(5 * this.r());
+        b.men = Array.from({ length: n }, () => ({ ...this.trade.man(1, { n: this.trade.name('bands') }), from: b.from, why: 'born', since: floor(day) }));
+      }
+      for (const q in F.says) if (day - F.says[q].since > 96 * 30) F.says[q].sure = max(0.6, F.says[q].sure);
+    }
+    this.bands.silent = false;
+    delete b.old.quiet;
+    delete b.seeks;
+    F.lost = 5;
+    for (const q in F.says) if (this.trade.day - F.says[q].since > 96 * 25) F.says[q].long = true;
+    b.food = 4 * b.men.length;
+    this.#guise(b, this.#scene(b, this.trade.day));
+    b.name = this.trade.s.names[b.id] = this.name(b, true) ?? `those who left ${this.trade.node[b.from].name}`;
+  } // prettier-ignore
   // Two such groups, near each other. One may take something over from the other, or they fall out, or two small ones become one.
   #meets(b, c, day) {
     const o = this.bands.list
@@ -785,8 +941,7 @@ export class Folkways {
       F = b.folk,
       G = this.begins(o),
       like = ADMIRE.reduce((s, k) => s + F.admire[k] * G.admire[k], 0) / 2,
-      note = (kind, w, x = {}) =>
-        trade.ledger?.note(kind, floor(day), b.x, b.z, { by: b.id, to: o.id, w, ...x }),
+      note = (kind, w, x = {}) => this.#note(kind, floor(day), b.x, b.z, { by: b.id, to: o.id, w, ...x }),
       v = this.r();
     if (v < 0.35 + 0.4 * like) {
       // whatever the others are surest of
@@ -827,7 +982,7 @@ export class Folkways {
     F.kept = F.kept.filter(o => o !== m);
     const N = this.trade.s.nodes[m.from];
     if (N) N.folk += 1;
-    return this.trade.ledger?.note('set free', floor(this.trade.day), b.x, b.z, { by, to: b.id, node: m.from ?? undefined, name: m.n, w: 2, why: because(m.why, why) }); // prettier-ignore
+    return this.#note('set free', floor(this.trade.day), b.x, b.z, { by, to: b.id, node: m.from ?? undefined, name: m.n, w: 2, why: because(m.why, why) }); // prettier-ignore
   }
   // In words, the plainest of what is done there, for whoever tells of them or lives there: [[question, sentence]].
   tells(b) {

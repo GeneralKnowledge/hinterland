@@ -262,6 +262,9 @@ export class Wayfarers extends Part {
   #dress(m, party) {
     // the guards of a city have archers with them, a third of those who are sent; the same ones as long as they are out
     const bow = m.tier > 2 && !m.boss && party.kind === 'hunters' && m.i % 3 === 2;
+    // people out of the forest who have come along (base/folkways.js) wear what they have worn there all the time
+    const own = m.of && this.g.wild?.clothes(m.of, m.i);
+    if (own) return { armed: true, ...own, gear: own.gear >= 0 ? own.gear : GEAR.sword };
     return {
       armed: m.tier > 0,
       gear: bow ? GEAR.bow : m.tier > 0 ? (m.tier > 2 && !m.boss ? GEAR.spear : GEAR.sword) : GEAR.none,

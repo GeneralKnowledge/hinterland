@@ -1108,6 +1108,11 @@ export function attired(d, { wear, worn, band = 0, kept = false }, id, { first =
     main = own;
     if (first || h(1) < 0.35) pieces(first ? FINERY.chain + FINERY.circlet : FINERY.sash, 0, 0x96701e);
     o.hood = 0;
+  } else if (wear === 'sworn') {
+    // over it, all of them, the same colour, long out of use
+    [main, trim] = [own, dyed(0xcfc8b8)];
+    kit |= KIT.cloak;
+    o.hood = 0;
   } else if (wear === 'alike') {
     kit = KIT.rope + KIT.cowl;
     [main, trim] = [own, own];

@@ -499,6 +499,7 @@ export function told(e, name, when) {
       return up(
         {
           found: `${by} found ${e.what} in the wood.`,
+          quest: `${by} heard that there is ${e.what} out there somewhere, and have set out to look.`,
           riches: `${by} found ${e.what} in the ground.`,
           saved: `${by} would have been lost one night, but for ${e.what}.`,
           harmed: `${T}: that was a bad day for ${by}${e.name ? `, and ${e.name} did not live through it` : ''}.`,
@@ -518,6 +519,32 @@ export function told(e, name, when) {
       return up(`among ${by} it is so from now on: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`);
     case 'made an exception':
       return up(`among ${by} there is now an exception, ${except(e.what, { but: { of: e.of, is: e.how }, of: e.of, did: e.did })}.`); // prettier-ignore
+    case 'found it':
+      return up(`${by} went looking for ${e.what}, for ${e.n} days, and found it.`);
+    case 'never found it':
+      return up(
+        `${by} went after ${e.what} for ${e.n} days, from one end of the forest to the other. It was never there.`,
+      );
+    case 'turned up':
+      return up(
+        `${e.n} people came out of the forest in armour nobody has made for ${Math.max(30, Math.round((e.years ?? 60) / 10) * 10)} years, and fell in beside the army of ${to}. They say they swore to it. Nobody there knows who they are.`,
+      );
+    case 'joined the war':
+      return up(`${e.n} of ${by} have gone to fight for ${to}.`);
+    case 'came back from the war':
+      return up(
+        `${e.n} of ${by} came back from the war${e.dead ? `, and ${e.dead} did not` : ', all of them'}.`,
+      );
+    case 'thanked':
+      return up(`${to} has thanked ${by}, with bread and silver.`);
+    case 'sent away':
+      return up(`${by} had fought for ${to}, and at the gate they were asked who they were, and told to go.`);
+    case 'no longer swore':
+      return up(`${by} have taken back what they swore to ${to}.`);
+    case 'took from the dead':
+      return up(`the night after the fight ${by} were on the field, and took what the dead did not need.`);
+    case 'carried in the wounded':
+      return up(`${by} carried ${e.name} in from the field, and never asked for which side.`);
     case 'forbade':
       return up(`among ${by}, ${rule({ keep: e.how, of: e.what })}.`);
     case 'learned from them':

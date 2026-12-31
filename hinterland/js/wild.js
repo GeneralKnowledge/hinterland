@@ -374,11 +374,19 @@ export class Wild {
   // What they have on besides skins: what goes with their camp, and over it how they think one should look.
   #clothes(b, id, first, worn) {
     if (b.film) return null;
-    const { style: s, folk } = b,
-      d = s?.homes !== undefined ? dressed(s, id, { first }) : s || b.gentle ? clad(s || 'flowers', id, { first, grim: b.grim }) : null, // prettier-ignore
+    const { style: s, folk } = b;
+    // a hundred years of keeping order, and of practice: armour that was theirs who went out there first, mended and mended
+    if (b.old && !b.wet && folk && folk.admire.order + folk.admire.force > 0.2)
+      return attired(clad('fallen', id, { first }), { wear: 'sworn', band: num(b.id) }, id, { first });
+    const d = s?.homes !== undefined ? dressed(s, id, { first }) : s || b.gentle ? clad(s || 'flowers', id, { first, grim: b.grim }) : null, // prettier-ignore
       wear = folk?.wear;
     if (!wear || wear === 'plain' || b.gentle || b.grim || (!d && worn)) return d;
     return attired(d ?? clad('stakes', id, { first }), { wear, band: num(b.id) }, id, { first });
+  }
+  // For the roads: one of a band, wherever they are.
+  clothes(band, i) {
+    const b = this.bands?.of(band);
+    return b && (this.#clothes(b, num(i), false, 0) ?? { ...this.dress(b.ways, num(i)), able: undefined });
   }
   #beats(o) {
     // a dance keeps time: so many beats to one time through it

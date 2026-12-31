@@ -10,7 +10,7 @@ import { YEAR } from 'base/world.js';
 import { glade } from 'weald/js/land.js';
 import { shiresNear, brook } from 'weald/js/shire.js';
 import { voices } from './nerve.js';
-import { LAKE } from './lands.js';
+import { ERG, shares, LAKE } from './lands.js';
 import { sample, water, deep } from './map.js';
 
 // Trees that owls and squirrels have a use for: none of the bushes and thorns of the dry lands and the heights.
@@ -228,7 +228,7 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : kind === 'trunk' ? this.#trunks(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
+          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : kind === 'trunk' ? this.#trunks(x, z, r) : kind === 'dunes' ? this.#sand(x, z, r) : kind === 'lawn' ? this.#lawns(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
             .map(p => (p.pool ? { ...p, ...p.pool } : p))
             .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
@@ -325,6 +325,33 @@ export class Smalls extends Small {
         if (p) l.push(p);
       }
     return l;
+  }
+  // Open places on the sand, one to a square of forty metres.
+  #sand(x, z, r) {
+    const C = 40,
+      l = [];
+    for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++)
+      for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) {
+        const X = (i + 0.2 + 0.6 * hash(i, j, 1101)) * C,
+          Z = (j + 0.2 + 0.6 * hash(i, j, 1102)) * C;
+        if (shares(X, Z)[ERG] > 0.6 && water(X, Z) < sample(X, Z) - 0.2) l.push({ id: `dune ${i} ${j}`, x: X, z: Z, dry: true }); // prettier-ignore
+      }
+    return l;
+  }
+  // Peacocks walk before one great house in each city: the door farthest up its hill.
+  #lawns(x, z, r) {
+    return (this.g.cities ?? [])
+      .filter(c => c.doors?.length && Math.hypot(c.at.x - x, c.at.z - z) < c.at.wide + r)
+      .map(c => {
+        this.lawn ??= new Map();
+        let p = this.lawn.get(c);
+        if (!p) {
+          const d = c.doors.filter(d => !d.aloft).reduce((a, b) => (sample(c.at.x + b.x, c.at.z + b.z) > sample(c.at.x + a.x, c.at.z + a.z) ? b : a)); // prettier-ignore
+          this.lawn.set(c, (p = { id: `lawn ${c.at.id}`, x: c.at.x + d.x + 2, z: c.at.z + d.z + 2 }));
+        }
+        return p;
+      })
+      .filter(p => Math.hypot(p.x - x, p.z - z) < r);
   }
   #trunks(x, z, r) {
     return this.g.grove.around(x, z, r).map(e => ({ id: `trunk ${Math.round(e.d.x * 3)} ${Math.round(e.d.z * 3)}`, x: e.d.x, z: e.d.z, r: e.d.r })); // prettier-ignore

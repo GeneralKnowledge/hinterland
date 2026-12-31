@@ -614,3 +614,17 @@ test('a woodpecker drums on its trunk, and goes round the back of it from whoeve
   run(4, { x: b.p.x, z: b.p.z + 3 });
   assert.ok(b.z < b.p.z, 'on the far side');
 });
+
+test('on the sand there are jackals and, at night, scorpions; wasps go round their tree', () => {
+  const places = {
+    dunes: Array.from({ length: 100 }, (_, i) => ({ id: `d${i}`, x: i % 10, z: Math.floor(i / 10), dry: true })),
+    trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: 40 + (i % 14), z: Math.floor(i / 14), r: 0.3 })),
+  };
+  const s = new Small(null, null, { h: () => 0, dark: () => 0.9, warm: () => 1, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say() {} }); // prettier-ignore
+  s.update(0.1, { x: 5, z: 5 }, 0);
+  const kinds = new Set(s.shown.map(b => b.kind));
+  assert.ok(kinds.has('scorpion') && kinds.has('jackal'), [...kinds].join());
+  s.land.dark = () => 0;
+  for (let i = 0; i < 9; i++) s.update(0.1, { x: 46, z: 7 }, 0);
+  assert.ok(s.shown.some(b => b.kind === 'wasp'));
+});

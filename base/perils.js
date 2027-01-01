@@ -167,7 +167,9 @@ export class Perils {
       const was = news.get(e);
       if (!was || (p.job === 'innkeeper') > (was.job === 'innkeeper') || (p.job === 'innkeeper') === (was.job === 'innkeeper') && p.fears[e][0] < was.fears[e][0]) news.set(e, p); // prettier-ignore
     }
-    const more = [...news].filter(([e, p]) => b.filter(q => this.learns(q, e, 2, p.fears[e][1] * PERIL.told)).length);
+    // it is written down where it is news to the place they are from, and not for everybody who hears it once more
+    const old = new Set(this.w.at(b[0].home).flatMap(q => Object.keys(q.fears ?? {}))),
+      more = [...news].filter(([e, p]) => b.filter(q => this.learns(q, e, 2, p.fears[e][1] * PERIL.told)).length && !old.has(e));
     if (!more.length) return;
     const [e, p] = more.at(-1);
     this.D.log('warned', { place: b[0].home, from: p.home, folk: b[0].folk, by: p.folk, who: [p.id, b[0].id], at: s.fell[e].at, n: sum(more, o => s.fell[o[0]].n) }, more.map(o => +o[0]), 1); // prettier-ignore

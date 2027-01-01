@@ -227,7 +227,7 @@ export const ASKS = {
     digs: [a => 0.3 * a.craft + 0.3 * a.endure, () => 'they dig, every day a little deeper, and do not say what for'],
     sweeps: [a => 0.5 * a.order + 0.2 * a.show, () => 'they sweep the ground before the fire until not a leaf lies on it, and begin again'],
     sings: [a => 0.5 * a.show + 0.2 * a.mercy, () => 'they sing the same song from sunrise until noon'],
-    waits: [(a, c) => 0.4 * c.grief + 0.2 * a.endure, k => `they keep a second bed made up, for ${/^(a|an|the) /.test(k.of) ? 'whoever comes with ' + k.of : 'whoever may come yet'}`],
+    waits: [(a, c) => 0.4 * c.grief + 0.2 * a.endure, k => `they keep room for one more under some branches, for ${/^(a|an|the) /.test(k.of) ? 'whoever comes with ' + k.of : 'whoever may come yet'}`],
   },
   // who does the hard work
   work: {

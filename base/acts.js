@@ -285,6 +285,20 @@ export const ACTS = {
     { t: 3.4, bend: [-7, -7, -6], head: [-14, 0, 12], handR: [0.23, 2.11, 0.03], handL: [-0.29, 0.92, 0.05] },
     { t: 5, bend: [-5, -5, 0], head: [-10, 0, 0], handR: [0.25, 2.08, 0.06], handL: [-0.28, 0.9, 0.08] },
   ] },
+  // both hands in the air, and they have been there for some time
+  handsup: { only: 'up', loop: true, in: 0.6, out: 0.8, keys: [
+    { t: 0, bend: [2, 0, 0], head: [2, 0, 0], handL: [-0.34, 1.86, 0.1], handR: [0.34, 1.88, 0.1] },
+    { t: 2.6, bend: [3, 1, 0], head: [6, 0, -8], handL: [-0.38, 1.74, 0.16], handR: [0.35, 1.85, 0.1] },
+    { t: 3.1, bend: [2, 0, 0], head: [2, 0, 0], handL: [-0.34, 1.87, 0.1], handR: [0.36, 1.8, 0.13] },
+    { t: 5.6, bend: [3, -1, 0], head: [5, 0, 10], handL: [-0.35, 1.84, 0.1], handR: [0.4, 1.72, 0.18] },
+    { t: 6.1, bend: [2, 0, 0], head: [2, 0, 0], handL: [-0.34, 1.86, 0.1], handR: [0.34, 1.88, 0.1] },
+  ] },
+  // as if on a stick in a field: arms out, the head to one side, and quite still, as far as one can be
+  scarecrow: { only: 'up', loop: true, in: 0.5, out: 0.6, keys: [
+    { t: 0, bend: [3, 4, 0], head: [16, 12, 6], handL: [-0.68, 1.4, 0.04], handR: [0.69, 1.33, 0.05] },
+    { t: 3.4, bend: [4, 5, 0], head: [17, 13, 6], handL: [-0.68, 1.36, 0.05], handR: [0.69, 1.31, 0.05] },
+    { t: 6.8, bend: [3, 4, 0], head: [16, 12, 6], handL: [-0.68, 1.4, 0.04], handR: [0.69, 1.33, 0.05] },
+  ] },
   // ---- when they have had enough
   // a fist in the air, and again, and shouting
   shakesfist: { only: 'up', loop: true, in: 0.25, out: 0.4, keys: [

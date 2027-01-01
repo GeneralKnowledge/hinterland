@@ -17,10 +17,13 @@ import { GOODS, SMALL } from './everyday.js';
 import { WAYS as DOINGS } from './tales.js';
 import { odd } from './oddly.js';
 import { AFTER_ROAD, ROAD } from './encounters.js';
+import './wayside.js'; // puts more of them there
+import { SPECIAL } from './specials.js'; // and so does this
 
 const { floor, max, min, round } = Math,
   OFTEN = 0.02, // a day, at a place with people one could ask
   ROADS = 0.014, // the same, for somebody of it who is out on the road (encounters.js)
+  ONCE = 0.05, // a day, in the whole land, until each of those there is only one of has been (specials.js)
   LIVE = 40, // at one time, in the whole land
   KEEPS = 5, // days one that is over is still kept
   AGO = 220, // days back that something lost can come from
@@ -665,18 +668,27 @@ export class Happens {
         if (p) this.comes(p, n, null, road);
       } // prettier-ignore
     }
+    if (Object.keys(s.once ?? {}).length < Object.keys(SPECIAL).length && this.r() < ONCE) {
+      const n = this.one(trade.set.nodes.filter(n => trade.s.nodes[n.id].folk > 1)),
+        p = n && this.one(this.people(n.id));
+      if (p) this.comes(p, n, null, true, true);
+    }
   }
   // Something comes to p, whatever fits them best today and has never come to them. Gives the happening, or null.
   // only: that kind. road: what one meets out there (encounters.js), or what comes to one at home.
-  comes(p, n, only, road = !!KINDS[only]?.road) {
+  // once: one of those that come only once to anybody (specials.js).
+  comes(p, n, only, road = !!KINDS[only]?.road, once = !!KINDS[only]?.special) {
     const book = p.id === 'you' ? this.mine : this.s,
       had = book.had[p.id] ?? {};
     if (this.busy(p, road)) return null;
     const l = [];
     for (const [kind, K] of Object.entries(KINDS)) {
-      if (!K.road !== !road || (kind in had && !K.many) || (only && kind !== only)) continue;
+      if (!K.road !== !road || !K.special !== !once || (kind in had && !K.many) || (only && kind !== only))
+        continue;
+      if (road && kind in (book.once ?? {})) continue;
       const o = K.fits(this, p, n);
-      if (o) l.push([kind, o]);
+      // and not to somebody else a second time out of the same thing: there is one dog
+      if (o && !(once && [this.s, this.mine].some(s => s?.once?.[kind] === o.key))) l.push([kind, o]);
     }
     if (!l.length) return null;
     const [kind, { k: _, ...o }] = this.by(l, ([, o]) => o.k);
@@ -693,10 +705,10 @@ export class Happens {
     return key in ((p.id === 'you' ? this.mine : this.s).had[p.id] ?? {});
   }
   // The same to whoever plays, who is near n. kind: only that.
-  yours(n, only, road) {
+  yours(n, only, road, once) {
     this.own = true;
     const p = this.whose({ who: 'you', node: n.id }),
-      h = p && this.comes(p, n, only, road);
+      h = p && this.comes(p, n, only, road, once);
     this.own = false;
     if (h) this.mine[KINDS[h.kind].road ? 'road' : 'last'] = this.day;
     return h;
@@ -706,6 +718,8 @@ export class Happens {
       had = (book.had[p.id] ??= {});
     if ((o.key ?? kind) in had || this.busy(p, !!KINDS[kind].road)) return null;
     had[o.key ?? kind] = this.day;
+    // to whoever plays none of them comes a second time, and those there is only one of to nobody else
+    if (KINDS[kind].special || (KINDS[kind].road && p.id === 'you')) (book.once ??= {})[kind] = o.key;
     const h = { id: book.next++, kind, who: p.id, name: p.name, node, day: this.day, by: this.day + 2 + floor(4 * this.r()), ...o }; // prettier-ignore
     if (h.from) h.e = h.from;
     book.live.push(h);
@@ -715,7 +729,7 @@ export class Happens {
   ways(h) {
     const p = this.whose(h);
     if (!p || h.did || h.over) return [];
-    return Object.entries(KINDS[h.kind].ways).filter(([, w]) => w.can?.(h, p) ?? true).map(([k]) => k); // prettier-ignore
+    return Object.entries(KINDS[h.kind].ways).filter(([, w]) => !w.can || w.can(h, p)).map(([k]) => k); // prettier-ignore
   }
   // This is what they do about it. told: 'you', where it was the traveller's advice.
   choose(h, way, told) {

@@ -23,6 +23,13 @@ const past = (H, n, kind, days = 30, r = LAND) => H.trade.ledger?.deeds({ kind, 
   gang = (H, id) => (typeof id === 'string' ? H.trade.gang(id) : null),
   // Somebody who lives in another place near here.
   stranger = (H, n, fits = () => true) => H.one(H.near(n).filter(id => id !== n.id).flatMap(id => H.people(id)).filter(q => !q.gone && fits(q))), // prettier-ignore
+  // A name for somebody nobody has heard of. Whoever it has come to draws it: the traveller's own take nothing from the chance of the land.
+  named = (H, not = []) => {
+    const [a, b] = H.trade.set.names;
+    let n;
+    for (let i = 0; i < 9 && (!n || not.some(o => o.slice(0, 3) === n.slice(0, 3))); i++) n = H.one(a) + H.one(b);
+    return n;
+  },
   // Somebody else of their house, or of their place.
   mate = (H, q) => {
     const l = H.people(q.node).filter(o => o.id !== q.id && !o.gone);
@@ -540,7 +547,7 @@ function parts(H, h, p, how, n) {
 // ---------------------------------------------------------------- what the others make of it (follows.js)
 const felt = (T, who, o) => (who = who.filter(Boolean)).length && T.lives.happened({ who, ...o }),
   place = (T, id) => T.node[id]?.name;
-const AFTER = {
+export const AFTER = {
   // whoever goes alone hears of it, and those who keep the law have a name
   plea(T, e, n, N) {
     if (e.lies) {
@@ -602,69 +609,74 @@ const AFTER = {
 };
 export const AFTER_ROAD = { 'on the road': (T, e, n, N, S) => AFTER[e.what]?.(T, e, n, N, S) };
 
+// for the others (wayside.js), and those there is only one of (specials.js)
+export { coin, felt, food, hands, mate, named, past, place, stranger, writes, you };
+
 // ---------------------------------------------------------------- how it is told
 // me: 'you', or 'Alda of Oxlow'. at(id) names a place, good(g) goods, thing(t) something small.
-const coin = n => (n ? `${n} in coin` : 'nothing at all'),
-  TOLD = {
-    plea: {
-      go: (e, me) => (e.lies ? `${me} went up the hill with ${e.of}, who had begged for help, and there was nobody hurt there, only three more. They took ${coin(e.n)}` : `${e.of} begged for help by the road, and ${me} went along, and ${e.kin}, ${LAY[e.cause]}, was carried home`), // prettier-ignore
-      won: (e, me) => `${me} went up the hill with ${e.of}, who had begged for help, and it was a trap, and those who had set it ran`, // prettier-ignore
-      away: (e, me) => `${me} went up the hill with ${e.of}, who had begged for help, and it was a trap, and ${me} got away from it`, // prettier-ignore
-      know: (e, me) => `${e.of} begged ${me} for help by the road, and could not say twice for whom, and was told so`, // prettier-ignore
-      pass: (e, me) => `${e.of} begged for help by the road, and ${me} walked on`,
-    },
-    warned: {
-      pay: (e, me, at) => `${me} paid ${coin(e.n)} to ${e.side ? at(e.side) : `${e.boss}’s people`}, who had come to say how many days there were`, // prettier-ignore
-      refuse: (e, me, at) => `${me} told ${e.side ? `those whom ${at(e.side)} had sent` : `${e.boss}’s people`} that there would be no coin`, // prettier-ignore
-      tell: (e, me) => `${me} was given three days to pay ${e.boss}, and told everybody`,
-      came: (e, me, at) => `the days were over, and ${e.side ? `those whom ${at(e.side)} had sent` : `${e.boss}’s people`} came to ${me} and took ${coin(e.n)}`, // prettier-ignore
-      won: (e, me, at) => `${e.side ? `those whom ${at(e.side)} had sent` : `${e.boss}’s people`} came for their coin, and ${me} sent them home without it`, // prettier-ignore
-      'nobody came': (e, me) => `${me} waited for ${e.boss}’s people, who were to come for their coin, and there are none of them any more`, // prettier-ignore
-    },
-    oldfolk: {
-      pay: (e, me, at) => `three old people from ${at(e.to)} with rolling pins robbed ${me} of ${coin(e.n)}, and said thank you`, // prettier-ignore
-      feed: (e, me, at) =>
-        `three old people from ${at(e.to)} tried to rob ${me} on the road, and were given bread`,
-      laugh: (e, me, at) => `${me} laughed at three old people from ${at(e.to)} with rolling pins, and was hit with all three`, // prettier-ignore
-      court: (e, me, at) => `${me} told them in ${at(e.at ?? e.to)} that the old people of ${at(e.to)} go robbing because there is nothing to eat${e.n ? ', and a cart was sent' : ', and it was written down'}`, // prettier-ignore
-    },
-    spill: {
-      right: (e, me, at, good) =>
-        `${me} gave the ${good} that lay spilled by the road to ${e.of}, whose it was`,
-      wrong: (e, me, at, good) => `${me} gave the ${good} that lay spilled by the road to ${e.of}, and it was ${at(e.to)}’s all along`, // prettier-ignore
-      halves: (e, me, at, good) => `${e.of} and ${e.second} fought over the ${good} spilled by the road, and ${me} made them halve it`, // prettier-ignore
-      take: (e, me, at, good) => `${e.of} and ${e.second} fought over the ${good} spilled by the road, and ${me} went off with it`, // prettier-ignore
-    },
-    spared: {
-      tell: (e, me) => `${e.of} was there when ${e.dead} was killed, and was let go, and ${me} saw to it that it was written down where ${e.boss} is`, // prettier-ignore
-      feed: (e, me) => `${e.of} came along the road laughing, and had seen ${e.dead} killed, and ${me} sat down beside them with some bread`, // prettier-ignore
-      home: (e, me, at) => `${e.of} had what was ${e.dead}’s in a bag, and ${me} had it sent to ${at(e.to)}`,
-      share: (e, me) => `${e.of} had what was ${e.dead}’s in a bag, and ${me} said nothing for half of it`,
-    },
-    plan: {
-      through: (e, me, at, good) => `${e.of} was going to rob ${at(e.to)} of its ${good}, and ${me} asked how, and that was the end of it`, // prettier-ignore
-      join: (e, me, at, good) => (e.woke ? `${me} held the rope for ${e.of} in ${at(e.to)}, and something woke the whole place` : `${me} held the rope for ${e.of}, and ${at(e.to)} has fewer ${good} than it had`), // prettier-ignore
-      warn: (e, me, at, good) => `${me} told them in ${at(e.to)} who would be coming for the ${good}`,
-    },
-    letter: {
-      carry: (e, me, at) => `${me} found ${e.dead} by the road, and took the letter to ${at(e.to)}`,
-      coin: (e, me, at) => `${me} found ${e.dead} by the road, and a letter with ${coin(e.n)} in it, and in ${at(e.to)} nobody knows of either`, // prettier-ignore
-    },
-    seeker: {
-      tell: (e, me, at) => e.why2 === 'missing' ? `${e.of} asked on every road after ${e.name2}, and ${me} said what had happened` : `${e.of} was looking for ${e.name2}, and ${me} said which door in ${at(e.to)}${e.n ? `, and ${coin(e.n)} went back` : ''}`, // prettier-ignore
-      lie: (e, me) => e.why2 === 'missing' ? `${e.of} asked on every road after ${e.name2}, and ${me} said that they had been seen, and were well` : `${e.of} was looking for ${e.name2}, and ${me} sent them the wrong way`, // prettier-ignore
-      'came out': (e, me) => e.why2 === 'missing' ? `${e.of} knows now that ${e.name2} will not come, and that ${me} knew it` : `${e.of} walked two days the wrong way after ${e.name2}, and knows who sent them`, // prettier-ignore
-      pay: (e, me) => `${me} paid ${coin(e.n)} for what ${e.name2} had taken, and ${e.of} went home`,
-      warn: (e, me, at) => `${me} got to ${at(e.to)} first and told ${e.name2} who was coming, and what had been taken was back by the morning`, // prettier-ignore
-    },
-    after: {
-      sell: (e, me, at, good, thing) => `${e.of} ran after ${me} for ${thing(e.thing)} that had been ${e.dead}’s, and paid ${coin(e.n)}`, // prettier-ignore
-      give: (e, me, at, good, thing) => `${e.of} ran after ${me} for ${thing(e.thing)} that had been ${e.dead}’s, and was given it`, // prettier-ignore
-      refuse: (e, me, at, good, thing) => `${e.of} wanted ${thing(e.thing)} that ${me} had, and came back for it at night`, // prettier-ignore
-    },
-  };
+const coin = n => (n ? `${n} in coin` : 'nothing at all');
+export const TOLD = {
+  plea: {
+    go: (e, me) => (e.lies ? `${me} went up the hill with ${e.of}, who had begged for help, and there was nobody hurt there, only three more. They took ${coin(e.n)}` : `${e.of} begged for help by the road, and ${me} went along, and ${e.kin}, ${LAY[e.cause]}, was carried home`), // prettier-ignore
+    won: (e, me) => `${me} went up the hill with ${e.of}, who had begged for help, and it was a trap, and those who had set it ran`, // prettier-ignore
+    away: (e, me) => `${me} went up the hill with ${e.of}, who had begged for help, and it was a trap, and ${me} got away from it`, // prettier-ignore
+    know: (e, me) => `${e.of} begged ${me} for help by the road, and could not say twice for whom, and was told so`, // prettier-ignore
+    pass: (e, me) => `${e.of} begged for help by the road, and ${me} walked on`,
+  },
+  warned: {
+    pay: (e, me, at) => `${me} paid ${coin(e.n)} to ${e.side ? at(e.side) : `${e.boss}’s people`}, who had come to say how many days there were`, // prettier-ignore
+    refuse: (e, me, at) => `${me} told ${e.side ? `those whom ${at(e.side)} had sent` : `${e.boss}’s people`} that there would be no coin`, // prettier-ignore
+    tell: (e, me) => `${me} was given three days to pay ${e.boss}, and told everybody`,
+    came: (e, me, at) => `the days were over, and ${e.side ? `those whom ${at(e.side)} had sent` : `${e.boss}’s people`} came to ${me} and took ${coin(e.n)}`, // prettier-ignore
+    won: (e, me, at) => `${e.side ? `those whom ${at(e.side)} had sent` : `${e.boss}’s people`} came for their coin, and ${me} sent them home without it`, // prettier-ignore
+    'nobody came': (e, me) => `${me} waited for ${e.boss}’s people, who were to come for their coin, and there are none of them any more`, // prettier-ignore
+  },
+  oldfolk: {
+    pay: (e, me, at) => `three old people from ${at(e.to)} with rolling pins robbed ${me} of ${coin(e.n)}, and said thank you`, // prettier-ignore
+    feed: (e, me, at) =>
+      `three old people from ${at(e.to)} tried to rob ${me} on the road, and were given bread`,
+    laugh: (e, me, at) => `${me} laughed at three old people from ${at(e.to)} with rolling pins, and was hit with all three`, // prettier-ignore
+    court: (e, me, at) => `${me} told them in ${at(e.at ?? e.to)} that the old people of ${at(e.to)} go robbing because there is nothing to eat${e.n ? ', and a cart was sent' : ', and it was written down'}`, // prettier-ignore
+  },
+  spill: {
+    right: (e, me, at, good) =>
+      `${me} gave the ${good} that lay spilled by the road to ${e.of}, whose it was`,
+    wrong: (e, me, at, good) => `${me} gave the ${good} that lay spilled by the road to ${e.of}, and it was ${at(e.to)}’s all along`, // prettier-ignore
+    halves: (e, me, at, good) => `${e.of} and ${e.second} fought over the ${good} spilled by the road, and ${me} made them halve it`, // prettier-ignore
+    take: (e, me, at, good) => `${e.of} and ${e.second} fought over the ${good} spilled by the road, and ${me} went off with it`, // prettier-ignore
+  },
+  spared: {
+    tell: (e, me) => `${e.of} was there when ${e.dead} was killed, and was let go, and ${me} saw to it that it was written down where ${e.boss} is`, // prettier-ignore
+    feed: (e, me) => `${e.of} came along the road laughing, and had seen ${e.dead} killed, and ${me} sat down beside them with some bread`, // prettier-ignore
+    home: (e, me, at) => `${e.of} had what was ${e.dead}’s in a bag, and ${me} had it sent to ${at(e.to)}`,
+    share: (e, me) => `${e.of} had what was ${e.dead}’s in a bag, and ${me} said nothing for half of it`,
+  },
+  plan: {
+    through: (e, me, at, good) => `${e.of} was going to rob ${at(e.to)} of its ${good}, and ${me} asked how, and that was the end of it`, // prettier-ignore
+    join: (e, me, at, good) => (e.woke ? `${me} held the rope for ${e.of} in ${at(e.to)}, and something woke the whole place` : `${me} held the rope for ${e.of}, and ${at(e.to)} has fewer ${good} than it had`), // prettier-ignore
+    warn: (e, me, at, good) => `${me} told them in ${at(e.to)} who would be coming for the ${good}`,
+  },
+  letter: {
+    carry: (e, me, at) => `${me} found ${e.dead} by the road, and took the letter to ${at(e.to)}`,
+    coin: (e, me, at) => `${me} found ${e.dead} by the road, and a letter with ${coin(e.n)} in it, and in ${at(e.to)} nobody knows of either`, // prettier-ignore
+  },
+  seeker: {
+    tell: (e, me, at) => e.why2 === 'missing' ? `${e.of} asked on every road after ${e.name2}, and ${me} said what had happened` : `${e.of} was looking for ${e.name2}, and ${me} said which door in ${at(e.to)}${e.n ? `, and ${coin(e.n)} went back` : ''}`, // prettier-ignore
+    lie: (e, me) => e.why2 === 'missing' ? `${e.of} asked on every road after ${e.name2}, and ${me} said that they had been seen, and were well` : `${e.of} was looking for ${e.name2}, and ${me} sent them the wrong way`, // prettier-ignore
+    'came out': (e, me) => e.why2 === 'missing' ? `${e.of} knows now that ${e.name2} will not come, and that ${me} knew it` : `${e.of} walked two days the wrong way after ${e.name2}, and knows who sent them`, // prettier-ignore
+    pay: (e, me) => `${me} paid ${coin(e.n)} for what ${e.name2} had taken, and ${e.of} went home`,
+    warn: (e, me, at) => `${me} got to ${at(e.to)} first and told ${e.name2} who was coming, and what had been taken was back by the morning`, // prettier-ignore
+  },
+  after: {
+    sell: (e, me, at, good, thing) => `${e.of} ran after ${me} for ${thing(e.thing)} that had been ${e.dead}’s, and paid ${coin(e.n)}`, // prettier-ignore
+    give: (e, me, at, good, thing) => `${e.of} ran after ${me} for ${thing(e.thing)} that had been ${e.dead}’s, and was given it`, // prettier-ignore
+    refuse: (e, me, at, good, thing) => `${e.of} wanted ${thing(e.thing)} that ${me} had, and came back for it at night`, // prettier-ignore
+  },
+};
 const LOAD = { food: 'food', wood: 'wood', iron: 'iron', wares: 'wares' };
 export const toldOf = (e, me, at, thing) => {
   const s = TOLD[e.what]?.[e.did]?.(e, me, at, GOODS[e.good]?.many ?? LOAD[e.good], thing) ?? null;
-  return s && me === 'I' ? s.replace(/(?<=\b(begged|robbed|to|after|for|that) )I\b(?! had| knew)/g, 'me') : s;
+  return s && me === 'I'
+    ? s.replace(/(?<=\b(begged|robbed|to|after|for|that|was|with) )I\b(?! had| knew)/g, 'me')
+    : s;
 };

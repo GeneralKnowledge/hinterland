@@ -480,6 +480,47 @@ export const KINDS = {
       b.block(0.2, 0.28, 0.12, 0.44, 0.24, 0.3, { ...T, yaw: 0.7, tx: 0.8, tz: 0.7 });
     },
   },
+  // earth that has just come out of a hole, and the spade standing in it
+  dugOut: {
+    far: 1,
+    make: b => {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4,
+          r = 0.16 * Math.sqrt(i);
+        b.block(Math.cos(a) * r * 1.9, -0.1, Math.sin(a) * r, 0.7, 0.5 - 0.04 * i, 0.55, { ...E, yaw: a, tx: 0.45, tz: 0.45 }); // prettier-ignore
+      }
+      spade(put(b, 0.25, 0.2, 0.05, 0.6), 0.16);
+    },
+  },
+  // stones laid from one side of a road to the other, for people to stop at
+  stoneRow: {
+    far: 1,
+    make: b => {
+      for (let i = 0; i < 9; i++) rock(put(b, -2.4 + i * 0.6, 0, 0.14 * (hash(i, 3, 1261) - 0.5), i), 0.17 + 0.1 * hash(i, 4, 1261), 61 + i); // prettier-ignore
+    },
+  },
+  // a door, and nothing it leads into: it stands in its frame, as it was carried here
+  doorAlone: {
+    far: 1,
+    make: b => {
+      for (let i = 0; i < 4; i++) b.block(-0.33 + i * 0.22, 0.04, 0, 0.215, 1.82, 0.05, { ...W, tz: 1 });
+      for (const y of [0.4, 1.4]) b.block(0, y, 0.045, 0.8, 0.12, 0.04, W);
+      for (const x of [-0.52, 0.52]) b.block(x, -0.05, 0, 0.12, 2.02, 0.12, W);
+      b.block(0, 1.95, 0, 1.2, 0.12, 0.13, W);
+      b.block(0.34, 0.95, 0.06, 0.05, 0.14, 0.06, I);
+      stick(b, [-0.5, 1.5, 0], [-0.55, 0, -0.9], 0.035);
+      stick(b, [0.5, 1.5, 0], [0.55, 0, -0.9], 0.035);
+    },
+  },
+  // two sticks in the ground, and a rope from one to the other, not very tight: for whoever wants to be stopped at
+  ropeAcross: {
+    far: 1,
+    make: b => {
+      const at = i => [-2.2 + i * 0.55, 0.62 + 0.34 * (i / 4 - 1) ** 2, 0.03 * (i % 2)];
+      for (const x of [-2.2, 2.2]) stick(b, [x, -0.3, 0], [x * 1.03, 1.1, 0.05], 0.045);
+      for (let i = 0; i < 8; i++) stick(b, at(i), at(i + 1), 0.018, { ...T, thin: 1 });
+    },
+  },
   rope: {
     make: b => {
       for (let j = 0; j < 3; j++)

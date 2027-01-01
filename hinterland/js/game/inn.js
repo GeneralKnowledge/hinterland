@@ -35,6 +35,7 @@ export function inn(g) {
         { you } = T().s,
         l = [{ text: `You have ${st.bag.coin} in coin.` }, { text: line, small }];
       if (at.barred?.(st)) return l;
+      if (g.wants.seen) l.push({ text: g.wants.seen });
       l.push({
         act: [
           'A beer, 1 coin',
@@ -46,6 +47,7 @@ export function inn(g) {
             else {
               st.ale = Math.min(6, (st.ale ?? 0) + 1);
               st.hp = Math.min(1, st.hp + 0.03);
+              g.wants.eats(0.08);
               line = ['Thin, and warm, and very welcome.', 'It tastes of the cask, and of smoke.', 'The noise in the room has become friendlier.', 'You explain something to somebody. They agree, you think.', 'Everybody in here is your friend. Nearly everybody.'][Math.min(4, st.ale - 1)]; // prettier-ignore
             }
           }),
@@ -65,6 +67,7 @@ export function inn(g) {
               S.coin += 2;
               S.food = Math.max(0, S.food - 0.05);
               st.hp = Math.min(1, st.hp + 0.25);
+              g.wants.eats(0.85, true);
               line = dish.says;
             }),
           ],

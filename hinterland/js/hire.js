@@ -109,6 +109,7 @@ export class Hire {
     const { t, g } = this,
       { st, one } = g;
     st.hp = 1;
+    g.wants.eats(1, true);
     st.bag.food += 2;
     one.play('pick-up', {});
     g.roads.world.wrong(t.folk, 0.12);

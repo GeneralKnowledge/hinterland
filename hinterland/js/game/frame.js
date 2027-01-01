@@ -210,6 +210,7 @@ export function frame(g) {
     g.company.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
+    g.wants.update(dt, { playing: playing && !g.flight.on, v, rate });
     g.ownroom.update(dt, { playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
     g.bounties.update(dt, { playing: playing && !g.flight.on && !inside() });

@@ -25,7 +25,7 @@ export function yours(L, p, q) {
   return kin ? `your ${kin} ${L.b.get(q).name}` : L.b.get(q).name;
 }
 const goods = (what, n) => (what === 'coin' ? many(n, 'coin') : (good(what) ?? `some ${what}`)),
-  was = e => (e.what === 'coin' && e.n !== 1 ? 'were' : 'was'),
+  was = e => ((e.what === 'coin' ? e.n !== 1 : /^some .*s$/.test(goods(e.what, e.n))) ? 'were' : 'was'),
   alive = (L, q) => !!q && (q[0] === 'h' ? L.b.members(q).length > 0 : L.b.is(q) && !!L.home(q)),
   person = (L, x) => (x?.[0] === 'h' ? L.head(x) : x),
   recent = (L, days) => L.b.w.events.filter(e => L.b.day - e.day <= days && e.day > 0),

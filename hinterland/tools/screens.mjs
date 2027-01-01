@@ -70,6 +70,12 @@ const PAGES = {
   build: () => (game.shell.play(), game.shell.aside(game.plans)),
   drawing: () => (game.shell.play(), game.shell.aside(game.sketch)),
   shop: () => (game.shell.play(), (game.st.bag.coin = 99), game.trade('smith', '“Good steel.”')),
+  ware: () => document.querySelector('.ware:not(.not)').click(), // and something there opened
+  talk: () => {
+    game.shell.play();
+    game.village.talk(game.village.book.grown()[0]);
+  },
+  topic: () => document.querySelector('.leaf.talk:not([hidden]) .chips button').click(),
   map: () => (game.shell.play(), game.shell.aside(game.chart)),
   trying: () => (game.shell.play(), game.shell.pause(), game.shell.more()),
   books: () => {

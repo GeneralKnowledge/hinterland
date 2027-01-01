@@ -2,6 +2,7 @@
 import { ARMS, AXE } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 import { Leaf } from 'base/leaf.js';
+import { Exchange } from 'base/exchange.js';
 import { CROPS, named as goods } from 'base/garden.js';
 import { ICON } from '../life.js';
 import { CLOTHES, SHOPS, SHELF, arm, disarm, dress, don, doff, owns, looks, worth } from '../wares.js';
@@ -10,6 +11,8 @@ const shopped = i => [...SHELF.keys()].find(o => o.i === i);
 // what nobody sells has no words of its own in the shops
 const USE = { [AXE]: 'For trees. It serves against people too.' };
 const big = s => s[0].toUpperCase() + s.slice(1);
+// which drawing stands beside something in a shop
+const icon = o => (o.i ? ICON[o.i] : (o.icon ?? 'pack'));
 export function having(g) {
   const { st, one, sound, shell } = g;
   const named = i => (i === 1 && st.blade?.name) || ARMS[i].name;
@@ -113,63 +116,99 @@ export function having(g) {
   let shop = SHOPS.cart,
     from = '',
     shelf = null;
-  const market = page(() => {
-    const { bag } = st,
-      l = [{ text: `${from} You have ${bag.coin} in coin.` }, { head: 'For sale' }],
-      act = (label, f) => ({ act: [label, market.again(f)] });
-    for (const o of shop.stock) {
-      const k = SHELF.get(o),
-        n = shelf ? shelf.left(k) : 1;
-      if (!n)
-        l.push({
-          text: `${big(o.name)}: none left.`,
-          small: 'There will be one when there is iron and time for it.',
-        });
-      else if (o.has(st)) l.push({ text: `${big(o.name)}: you have one.` });
-      else if (bag.coin < o.cost) l.push({ text: `${big(o.name)}, ${o.cost} coin.`, small: o.small });
-      else {
-        l.push(
-          act(`Buy ${o.name}, ${o.cost} coin`, () => {
-            if (shelf && !shelf.take(k)) return;
-            bag.coin -= o.cost;
-            o.give(st);
-          }),
-        );
-        if (o.small) l.push({ text: '', small: o.small });
-      }
-    }
-    const sell = (label, n, f) =>
-      l.push(
-        act(label, () => {
-          bag.coin += n;
-          f();
-        }),
-      );
-    l.push({ head: 'What they would take from you' });
-    if (bag.food) sell(`Sell all your food, ${bag.food} coin`, bag.food, () => (bag.food = 0));
-    for (const [c, n] of Object.entries(bag.goods ?? {}))
-      if (n > 0 && CROPS[c])
-        sell(`Sell ${goods(c, n)}, ${Math.max(1, Math.floor(n * CROPS[c].coin))} coin`, Math.max(1, Math.floor(n * CROPS[c].coin)), () => delete bag.goods[c]); // prettier-ignore
-    for (const [what, coin, f] of g.skins.sales()) sell(`Sell ${what}, ${coin} coin`, coin, f);
-    if (bag.wood) sell(`Sell all your wood, ${bag.wood} coin`, bag.wood, () => (bag.wood = 0));
-    for (const i of st.arms)
-      if (i !== AXE && worth(i) && (!shelf || shelf.coin() >= worth(i)))
-        sell(`Sell ${named(i)}, ${worth(i)} coin`, worth(i), () => {
-          shelf?.put(SHELF.get(shopped(i)) ?? 'sword', worth(i));
-          disarm(st, i);
-        });
-    if (l.at(-1).head)
-      l.push({
-        text: 'Nothing you have.',
-        small: 'Deer give meat and a hide, trees give wood, and people pay for all of it.',
-      });
-    return l;
+  // what they have, as base/exchange.js shows it
+  const theirs = () =>
+      shop.stock.map(o => {
+        const k = SHELF.get(o),
+          left = shelf ? shelf.left(k) : 1,
+          has = o.has(st),
+          short = o.cost - st.bag.coin;
+        return {
+          id: o.name,
+          icon: icon(o),
+          name: big(o.name.replace(/^an? /, '')),
+          price: o.cost,
+          why: has
+            ? 'You have one.'
+            : !left
+              ? 'None left. There will be one when there is iron and time for it.'
+              : short > 0
+                ? `You have ${short} coin too few.`
+                : '',
+          small: o.small,
+          note: has ? 'yours' : left ? '' : 'none left',
+          acts: [
+            [
+              `Buy ${o.name}, ${o.cost} coin`,
+              () => {
+                if (o.has(st) || st.bag.coin < o.cost || (shelf && !shelf.take(k))) return;
+                st.bag.coin -= o.cost;
+                o.give(st);
+                market.say(`${big(o.name)}, for ${o.cost}. You have ${st.bag.coin} left.`);
+              },
+            ],
+          ],
+        };
+      }),
+    yours = () => {
+      const { bag } = st,
+        l = [],
+        gets = (label, n, f) => [label, () => ((bag.coin += n), f(), market.say(`${n} coin, counted into your hand.`))], // prettier-ignore
+        bulk = (id, name, n, each, less, all) =>
+          l.push({
+            id,
+            icon: id,
+            name,
+            n,
+            price: n * each,
+            acts: [
+              ...(n > 1 ? [gets(`Sell one, ${each} coin`, each, less)] : []),
+              gets(n > 1 ? `Sell all of it, ${n * each} coin` : `Sell it, ${each} coin`, n * each, all),
+            ],
+          });
+      if (bag.food >= 1) bulk('food', 'Food', Math.floor(bag.food), 1, () => bag.food--, () => (bag.food -= Math.floor(bag.food))); // prettier-ignore
+      if (bag.wood >= 1) bulk('wood', 'Wood', Math.floor(bag.wood), 1, () => bag.wood--, () => (bag.wood -= Math.floor(bag.wood))); // prettier-ignore
+      for (const [c, n] of Object.entries(bag.goods ?? {}))
+        if (n > 0 && CROPS[c]) {
+          const coin = Math.max(1, Math.floor(n * CROPS[c].coin));
+          l.push({ id: c, icon: 'crop', name: big(goods(c, n)), price: coin, acts: [gets(`Sell ${goods(c, n)}, ${coin} coin`, coin, () => delete bag.goods[c])] }); // prettier-ignore
+        }
+      for (const [what, coin, f] of g.skins.sales())
+        l.push({ id: what, icon: 'hide', name: big(what), price: coin, acts: [gets(`Sell ${what}, ${coin} coin`, coin, f)] }); // prettier-ignore
+      for (const i of st.arms)
+        if (i !== AXE && worth(i)) {
+          const poor = shelf && shelf.coin() < worth(i);
+          l.push({
+            id: 'arm ' + i,
+            icon: ICON[i],
+            name: big(named(i).replace(/^an? /, '')),
+            price: worth(i),
+            note: st.sword === i ? 'in your hand' : '',
+            why: poor ? 'They have not that much coin in the house.' : '',
+            acts: [gets(`Sell ${named(i)}, ${worth(i)} coin`, worth(i), () => {
+              shelf?.put(SHELF.get(shopped(i)) ?? 'sword', worth(i));
+              disarm(st, i);
+            })],
+          }); // prettier-ignore
+        }
+      return l;
+    };
+  const market = new Exchange({
+    onShut: () => shell.play(),
+    page: () => ({
+      title: shop.title,
+      say: from,
+      purse: ['Your coin', st.bag.coin],
+      halves: [
+        { head: 'For sale', items: theirs() },
+        { head: 'What you could sell', short: 'Yours', items: yours(), empty: 'Nothing they would buy. Deer give meat and a hide, trees give wood, and people pay for all of it.' }, // prettier-ignore
+      ],
+    }),
   });
   function trade(kind, words = '', things = null) {
     shop = SHOPS[kind];
     shelf = things;
     from = words;
-    market.el.querySelector('h2').textContent = shop.title;
     shell.aside(market);
   }
   // Everything at once, or one more thing, for the menu.

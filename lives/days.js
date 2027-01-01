@@ -72,6 +72,7 @@ const FEASTED = [
   'swore',
   'keptword',
   'stinted',
+  'provided',
 ];
 export const DAILY = ['dealt', 'round', 'cameby', 'did', 'together', 'kept', 'keptlate', 'declined', 'managed', 'sentword', 'sat', 'spoiled', 'letstand', 'found', 'dropped', 'taught', 'notme', 'shown']; // prettier-ignore
 // What somebody holds against somebody, and what of it goes before whoever judges.
@@ -434,6 +435,7 @@ export class Lives {
   // ---- one day
   step() {
     const { b } = this;
+    if (this.rest?.feasts) this.feasts.sits(); // nobody has looked at the clock since yesterday
     b.on(Math.floor(b.day) + 1);
     this.trips = [];
     this.#bodies();
@@ -611,7 +613,7 @@ export class Lives {
   // Children with nobody left go to the nearest relative who will have them.
   #orphans(h, why) {
     const { b } = this;
-    if (!b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
+    if (!h || !b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
     if (this.poor.is(h)) return; // they go on asking at the doors: poor.js
     const kids = b.members(h),
       near = q => Math.max(...kids.map(k => this.kin.blood(k, q)?.near ?? 0)) + 0.3 * this.temper(q).kind,
@@ -1755,6 +1757,43 @@ export class Lives {
   reaches(q, e) {
     return this.#reaches(this.you, q, e);
   }
+  // One of them goes to another to make peace, after `e`; or sends somebody, who says it in their name.
+  patches(p, q, e) {
+    return this.#reaches(p, q, this.b.get(e));
+  }
+  // Words between two of them, over what one did to the other, in front of whoever stands there.
+  rows(p, q, why = null) {
+    const { b } = this,
+      e = b.tell('quarrel', { by: p, to: q, place: b.place(p), why: [why].filter(Boolean), w: 1 });
+    for (const x of [p, q]) this.hear(x, e);
+    this.shift(p, q, -0.1, e);
+    this.shift(q, p, -0.15, e, -0.05);
+    for (const x of this.grown())
+      if (x !== p && x !== q && b.place(x) === b.place(p) && this.chance('seen') < 0.15) this.hear(x, e, { sure: 0.9 }); // prettier-ignore
+    return e;
+  }
+  // What q would want for keeping quiet about k, which `who` did; and q has been given it.
+  price(who) {
+    return Math.max(3, Math.min(25, Math.floor(this.has(this.home(who), 'coin') * 0.35)));
+  }
+  silences(q, k, who, n) {
+    const { b } = this,
+      e = b.tell('hushed', { by: q, to: who, what: 'coin', n, place: b.place(q), why: [k.of], w: 2 });
+    for (const x of [q, who]) this.hear(x, e);
+    b.take(this.home(who), this.home(q), 'coin', n);
+    b.owe(q, who, null, 1, { kind: 'silence', why: k.of });
+    this.rest.settled[q + ' ' + this.root(k.of)] = b.day;
+    return e;
+  }
+  // Something out of one house for another that has little: from the traveller's own shelf.
+  shares(q, what, n) {
+    const { b, you } = this,
+      e = b.tell('helped', { by: you, to: q, what, n, place: b.place(q), why: [this.#hunger(this.home(q))].filter(Boolean), w: 2 }); // prettier-ignore
+    b.take(this.home(you), this.home(q), what, n);
+    for (const x of [q, you]) this.hear(x, e);
+    if (!this.kin.of(you, q) && !this.#open('favour', q, you)) b.owe(q, you, null, 1, { kind: 'favour', why: e }); // prettier-ignore
+    return e;
+  }
   asksPost(o) {
     return this.#seek(this.you, { of: o });
   }
@@ -2111,6 +2150,16 @@ export class Lives {
       this.hear(p, b.pay(d.id, part, { by: this.you, to: h, w: 1 }));
     }
     return paid;
+  }
+  // They have the stranger in, and share what there is with somebody hungry. Says whether the stranger has eaten.
+  hosts(p, hungry = true) {
+    const { b, you } = this,
+      what = hungry && FOOD.find(k => this.has(this.home(p), k) >= 1),
+      e = b.tell('hosted', { by: p, to: you, what: what || null, place: b.place(p), w: 1 });
+    if (what) this.sell(p, what, 1, 0);
+    this.hear(p, e);
+    for (const q of b.members(this.home(p))) if (q !== p && this.age(q) >= 14) this.hear(q, e);
+    return !!what;
   }
   // The stranger buys something from somebody's household, or takes it (coin 0). Says how much of it there was.
   sell(p, what, n, coin) {

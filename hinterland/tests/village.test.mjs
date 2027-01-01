@@ -17,6 +17,8 @@ const { World, YEAR } = await import('base/world.js'),
 const TOWN = '-1,1:2',
   FARM = '-1,1:3',
   { set } = shire(-1, 1);
+// The head of a house with somebody else in it.
+const f0 = (L, place) => L.grown().find(p => L.b.place(p) === place && L.head(L.home(p)) === p && L.b.members(L.home(p)).length > 2 && !L.poor.is(p)); // prettier-ignore
 // A game with nothing in it but the days and one square of forest.
 function game(seed = 5, day = 260) {
   const live = new Map(),
@@ -298,9 +300,9 @@ test('the traveller can make something up, preach it, declare a shrine and see w
     said = [],
     { at } = set.places[TOWN],
     press = re => {
-      const o = page.lines().find(l => l.act && re.test(l.act[0]));
-      assert.ok(o, `${re} in ${page.lines().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
-      for (const l of page.lines())
+      const o = (page.whole ?? page.lines)().find(l => l.act && re.test(l.act[0]));
+      assert.ok(o, `${re} in ${(page.whole ?? page.lines)().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
+      for (const l of (page.whole ?? page.lines)())
         for (const s of [l.head, l.text, l.small, l.act?.[0]])
           if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s), s);
       o.act[1]();
@@ -354,7 +356,7 @@ test('the traveller can make something up, preach it, declare a shrine and see w
     const r = L.faith.rites().find(o => o.id === x.id);
     if (r?.at) gathered++;
     g.creed.open();
-    for (const o of page.lines()) for (const s of [o.text, o.small]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b/.test(s), s); // prettier-ignore
+    for (const o of (page.whole ?? page.lines)()) for (const s of [o.text, o.small]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b/.test(s), s); // prettier-ignore
   }
   assert.ok(x.hits + x.misses > 0 && gathered > 0, `${x.hits} ${x.misses} ${gathered}`);
   g.creed.update();
@@ -376,14 +378,14 @@ test('the traveller can feed those who beg and have them come along, foretell, p
     said = [],
     { at } = set.places[TOWN],
     look = () => {
-      for (const l of page.lines())
+      for (const l of (page.whole ?? page.lines)())
         for (const s of [l.head, l.text, l.small, l.act?.[0]])
           if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s), s);
     },
     press = re => {
       look();
-      const o = page.lines().find(l => l.act && re.test(l.act[0]));
-      assert.ok(o, `${re} in ${page.lines().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
+      const o = (page.whole ?? page.lines)().find(l => l.act && re.test(l.act[0]));
+      assert.ok(o, `${re} in ${(page.whole ?? page.lines)().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
       o.act[1]();
     };
   let page = null;
@@ -465,7 +467,11 @@ test('the traveller can feed those who beg and have them come along, foretell, p
   look();
   for (const y of here.slice(1, 5)) {
     v.talk(y);
-    for (let i = 0; i < 5 && page.lines().some(l => /^Offer them/.test(l.act?.[0] ?? '')); i++)
+    for (
+      let i = 0;
+      i < 5 && (page.whole ?? page.lines)().some(l => /^Offer them/.test(l.act?.[0] ?? ''));
+      i++
+    )
       press(/^Offer them/);
   }
   for (const y of here.slice(1, 5)) L.shift(y, L.you, 0.8, null, 0.4);
@@ -515,7 +521,21 @@ test('on a feast day everybody has a seat of their own, and what is said about i
   before[1].act[1]();
   assert.equal(g.st.bag.food, 0);
   // hunters are nobody a game may trip over
-  while (!L.feasts.today(town)) g.go(1);
+  while (L.feasts.next.in) g.go(1);
+  assert.equal(L.feasts.today(town), null, 'in the morning nobody sits yet');
+  // somebody of the town brings home something that morning, and it is on the table when they sit down
+  const me = f0(L, town),
+    h = L.home(me);
+  L.rest.you = me;
+  const was = L.feasts.put(h),
+    n = b.w.events.length;
+  assert.ok(L.feasts.brings(h, 'meat', 8) > 0);
+  assert.equal(L.feasts.put(h), was + 8);
+  assert.ok(b.members(h).every(p => p === me || L.age(p) < 14 || b.knows(p, b.w.events[n].id)));
+  g.day += 0.45;
+  g.go(0);
+  assert.equal(L.feasts.put(h), 0);
+  assert.ok(L.feasts.today(town).dishes.meat >= 8);
   const f = L.feasts.today(town),
     at = f.who.map(p => g.feastday.abouts(p, 0.45)).filter(Boolean);
   assert.ok(at.length > 0.8 * Math.min(42, f.who.length), `${at.length} of ${f.who.length}`);

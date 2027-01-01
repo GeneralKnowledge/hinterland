@@ -46,11 +46,14 @@ export class Kin {
     const she = this.b.get(q).sex === 1,
       close = (x, y) => x && y && this.blood(x, y)?.near >= 0.5 && this.blood(x, y).word;
     // by marriage: the family of whom one is married to, and whom the family is married to
-    const there = close(this.wed(p), q) || close(p, this.wed(q));
-    if (/father|mother/.test(there) && !/grand/.test(there))
-      return { word: (she ? 'mother' : 'father') + '-in-law', near: 0.25 };
+    const theirs = close(this.wed(p), q), // what they are to whom one is married to
+      ours = close(p, this.wed(q)), // what whom they are married to is to one
+      there = theirs || ours;
+    if (/^(father|mother)$/.test(there))
+      return { word: theirs ? (she ? 'mother' : 'father') + '-in-law' : she ? 'stepmother' : 'stepfather', near: 0.25 };
     if (/brother|sister/.test(there)) return { word: (she ? 'sister' : 'brother') + '-in-law', near: 0.25 };
-    if (/^(son|daughter)$/.test(there)) return { word: (she ? 'daughter' : 'son') + '-in-law', near: 0.3 };
+    if (/^(son|daughter)$/.test(there))
+      return { word: theirs ? (she ? 'stepdaughter' : 'stepson') : (she ? 'daughter' : 'son') + '-in-law', near: 0.3 };
     return null;
   }
 }

@@ -197,6 +197,7 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...g.ownroom.hands(st),
+      ...g.wants.hands(st),
       ...g.traps.hands(st),
       ...g.angling.hands(st),
       ...g.skins.hands(st),
@@ -239,7 +240,7 @@ export function taking(g) {
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
     if (g.ownroom.here) g.shell.offer('make', 'Furnish');
-    else g.shell.offer('make', !g.life.aboard && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
+    else g.shell.offer('make', !g.life.aboard && !g.life.now?.early && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
   // What the Build button does: after dark a fire at once, the tent beside one, or something for the hands; by day whatever there is wood for.

@@ -2,7 +2,7 @@
 // take and whom they obey is base/court.js; here they get a place to stand, a voice, and a page on which the traveller can give, ask, carry, tell and threaten.
 // Nothing is offered that is not so: the sack comes out of the granary, a secret is one that somebody really has.
 import { hash } from 'base/random.js';
-import { Leaf } from 'base/leaf.js';
+import { Parley } from 'base/parley.js';
 import { POSTS } from 'base/court.js';
 import { CALLS, WAYS, kept, land } from 'base/faraway.js';
 import { DYES } from 'base/looks.js';
@@ -269,8 +269,7 @@ export class Hall {
     }
   }
   meet(role) {
-    this.leaf ??= new Leaf({
-      low: true,
+    this.leaf ??= new Parley({
       title: () => this.has(this.open)?.name ?? 'Nobody',
       lines: () => this.#page(),
       onShut: () => this.g.shell.play(),

@@ -78,7 +78,7 @@ export function bench(b, L = 1.8, k = 0) {
   if (q(k, 9) < 0.5) b.block(0, h * 0.36, 0, L - 0.5, 0.07, 0.03, { ...w, seed: q(k, 10) });
   bump(b, -L / 2, L / 2, 0, h, -0.13, 0.13);
 }
-export function chair(b, k = 0) {
+export function chair(b, k = 0, solid = true) {
   const h = SEAT;
   b.block(0, h - 0.04, 0, 0.42, 0.04, 0.4, { ...w, seed: q(k, 4) });
   legs(b, k, [[-0.17, -0.16], [0.17, -0.16]], h - 0.04, 0.022, 0.02); // prettier-ignore
@@ -87,6 +87,7 @@ export function chair(b, k = 0) {
   for (let i = 0; i < 3; i++)
     if (i !== 1 || q(k, 12) > 0.2) // one in five has lost a slat
       b.block(0, 0.6 + i * 0.13, 0.2 + i * 0.012, 0.35, 0.07, 0.02, { ...w, seed: q(k, 13 + i), roll: off(k, 16 + i, 0.03) }); // prettier-ignore
+  if (!solid) return;
   bump(b, -0.2, 0.2, 0, h, -0.18, 0.2);
   bump(b, -0.2, 0.2, h, 0.95, 0.17, 0.25);
 }
@@ -202,7 +203,9 @@ export function dresser(b, k = 0, W = 1.3) {
   jug(put(b, -0.3, 0.86, -0.05), k);
   bowls(put(b, 0.22, 0.86, -0.02), k);
 }
-export function chest(b, k = 0, W = 0.95) {
+// ajar: with the lid thrown back, and how full it is (0 to 1) to be seen.
+export function chest(b, k = 0, W = 0.95, { ajar = false, fill = 0 } = {}) {
+  if (ajar) return openChest(b, k, W, fill);
   b.block(0, 0.05, 0, W, 0.4, 0.45, { mat: WOOD, seed: q(k, 4) });
   b.block(0, 0.45, 0, W + 0.03, 0.12, 0.48, { ...w, seed: q(k, 5), tz: 0.72 });
   for (const e of [-1, 1]) {
@@ -211,6 +214,23 @@ export function chest(b, k = 0, W = 0.95) {
     b.block(e * (W / 2 - 0.06), 0, 0, 0.08, 0.06, 0.4, w);
   }
   b.block(0, 0.36, -0.235, 0.1, 0.13, 0.02, I);
+}
+function openChest(b, k, W, fill) {
+  const o = { ...w, seed: q(k, 4) };
+  b.block(0, 0.05, 0, W, 0.05, 0.45, o);
+  for (const e of [-1, 1]) {
+    b.block((e * (W - 0.05)) / 2, 0.05, 0, 0.05, 0.4, 0.45, o);
+    b.block(0, 0.05, e * 0.2, W, 0.4, 0.05, { ...o, seed: q(k, 6 + e) });
+    b.block(e * W * 0.32, 0.04, -0.229, 0.05, 0.42, 0.012, I);
+    b.block(e * (W / 2 - 0.06), 0, 0, 0.08, 0.06, 0.4, w);
+    b.block(e * W * 0.32, 0.45, 0.262, 0.05, 0.46, 0.012, I);
+  }
+  b.block(0, 0.43, 0.225, W + 0.03, 0.48, 0.06, { ...w, seed: q(k, 5), pitch: 0.16 }); // the lid, against the wall
+  if (fill > 0) {
+    b.block(0, 0.1, 0, W - 0.1, 0.28 * Math.min(1, 0.3 + fill), 0.35, { ...T, tx: 0.9, tz: 0.85 });
+    if (fill > 0.15) sack(put(b, -W * 0.2, 0.14, 0), 0.2);
+  }
+  bump(b, -W / 2, W / 2, 0, 0.5, -0.24, 0.24);
 }
 export function bed(b, k = 0, W = 0.95, dye = Math.floor(q(k, 9) * 13)) {
   const L = 1.95;

@@ -960,6 +960,7 @@ export class Faith {
       (x ? 0.35 * odd(x.rite) * this.mind(x, q) + (x.by === q ? 0.1 : 0) : 0) +
       (b.members(L.home(q)).length === 1 ? 0.12 : 0) +
       (s.road[q] ? 0.2 : 0) +
+      0.3 * (L.afar?.strange(q) ?? 0) + // whoever does everything differently (afar.js)
       (b.w.events.some(e => e.kind === 'lostone' && e.by === q && b.day - e.day < YEAR) ? 0.3 : 0) +
       (L.age(q) > 58 && !now(r.wed) ? 0.08 : 0) +
       Math.min(0.3, 0.12 * L.omens.dark(q, b.place(q))) // how did they know?

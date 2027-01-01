@@ -562,6 +562,50 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
 - Whoever goes away for good leaves a house as one who dies does (`Street.without`): a learner goes on with it, or the door is sealed. No house stands with nobody in it.
 - Two deeds may never have one name. 'held up' is a robbery; a cart in bad weather 'sat out the storm'. `base/tools/pack.mjs` refuses a word told twice.
 
+## A room of one's own (1 January 2027)
+
+Reuben: "it shouldn't just be a decoration system. Furniture should have purposes." So there is no piece that is only there to be looked at.
+
+- A piece is carried before one and set down where one stands, in one's own eyes: from behind, one would stand in front of it. It finds the wall by itself, and never stands in a doorway.
+- Nothing is a bar. On a floor one wakes half rested, in a bed wholly; a meal does more good sitting down, and more again beside a fire.
+- A chest holds as much as 40 measures of grain. The pack still has no limit: that is for the piece about weight and wear.
+- Who takes something out of it is a person from the nearest place, by name, and only if they are hungry, or poor and not very careful of others. The hungry take food and not the silver. They carry what two arms can, nobody else comes while that is still open, and it is theirs then: coin in their purse, grain in their house. Nothing appears or vanishes.
+- Nothing asks whether the traveller is near. Only how long they have been gone counts, as with everything else about a cabin.
+- One sees the lid up, the door open, and which way the feet went. The name one has to hear from somebody there: it gets known by being seen, or by new shoes. Then one can ask for it back, or let them keep it, and both are talked about.
+- Some bring it back by themselves. Most of those who take something are not bad, and it weighs on them.
+
+## Strangers from far lands (1 January 2027)
+
+Reuben: "samurai comes, starts a family, gets a trade. Generations later, there's a slight Japanese twist to his family and their way of doing things." Many lands, and it may as well end badly.
+
+- **No samurai is written anywhere.** A land is eight traits (sun, sea, high, dry, herds, crowd, order, war) and what its people do at the door, at table, at a grave follows from them. He is what
+  comes out where order, war and sea are high. Lands have no names here: villagers say what they were told ("the islands where the sun comes up"). They are likenesses of places, not the places.
+- **Nobody decides how it goes with them.** They get a house, a trade that few have there, some coin, and then live by the same rules as everybody. Some ask, some mock; after a year they belong there,
+  or they go on, or are made to feel that they should.
+- **What is handed on is done, not told.** A child does what is done at home, less of what the lane laughs at. Each family holds on to two or three things and the rest wears off. When a thing has
+  become weak, whoever does it no longer knows why: that is the slight twist. Measured over eight worlds: of eleven ways about nine are left in the children, six or seven in the grandchildren, four after that, and
+  of those one or two as they were once done. Everybody else has less than one.
+- **It goes out of the house by two doors.** A friend takes up one thing; a school teaches what one does with the body, and may outlive its master. What four in ten do there, three in ten of them no kin,
+  is the place's own, and is laughed at no longer.
+- **Half of all new games have such a family already**, because a year is 56 hours of play and nobody would live to see four generations. Somebody new comes in the first half year where there is none, and then
+  every four to seventeen years: more often, and a stranger would be nothing strange.
+- Only Birchholt and Ashcote, because only there families are kept whole. Cities get quarters of their own instead (`quarters`, in the trade's places), with the same ways.
+
+## The same person everywhere (1 January 2027)
+
+Reuben: "A person should never become a population number simply because they move between simulation systems." Measured on six worlds of two years (`tools/longrun.mjs`, then
+`tools/persons.mjs`): of those who left a place alive, 57 percent were still somebody afterwards, and nobody's family was written down.
+
+- **Who leaves takes along who they are.** `base/residents.js` writes it in the book of what happened to whom (`lives.past`): where they lived, under which name, whose they are, how old.
+  Not what every part of the game knew of them: only what somebody could ask for later. The book holds 500; whoever has had a place of their own again longest is dropped first.
+- **One way out and one way in.** `residents.lets(p, to, why)` into the wild, to robbers or under arms (`KEPT` in `base/memory.js`), `leaves` by the road, `enters(id, node)` into a place, which makes them the one
+  they were if they lived there before. Whoever builds another place or another way of living gives `self` and `takes` and is asked by both.
+- **The place counts, and nobody else.** A town whose somebody went to the wild had lost two people, and a levy's dead were counted when they were taken and again when they fell.
+- **One person is in one place.** Going out removes them where they were in the same step, and the name in the book is renamed everywhere, also in what others remember. `longrun.mjs` writes `t` if anybody is ever in two.
+- **A couple is not put together again by force.** Who found somebody else in the meantime keeps them. In the two villages a marriage has no end but death (`lives/`), so there it still stands.
+- **A village of `lives/` takes only its own home.** Strangers go on.
+- **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
@@ -581,3 +625,20 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
    doubled trade are retired. a and b are tried out beside the game first. c waits for the finite world, and nothing before it depends on it.
 
 The chosen world is saved whole. The game never runs the generator, neither while somebody plays nor to open a save. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.
+
+## What years with nobody playing showed (1 January 2027)
+
+- **`tools/longrun.mjs` plays many worlds for years, `tools/longread.mjs` reads what came of it.** Run them after any change to trade, coin, births or deaths; `alone.mjs` has only the roads.
+- **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
+  hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
+- **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
+
+## What is on the screen
+
+Reuben, 1 January 2027: the screen and the menus have been neglected.
+
+- What is said on the screen is the main voice of the world, so it must not be lost: lines stand one under the other, stay as long as they take to read, go on after a pause,
+  and the last thirty are kept in `st.heard`. What only answers a button (3 seconds or less) takes the place of the last answer and is not kept.
+- Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
+- How one feels is words, never a bar: `g.feels`.
+- How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.

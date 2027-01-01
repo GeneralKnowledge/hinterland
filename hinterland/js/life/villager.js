@@ -133,6 +133,15 @@ export class Villager {
       ...(l.length ? l : ['Nothing presses today. That does not happen often.']),
     ];
   }
+  // Those who think most of them, or least: for the page about what people think.
+  circle() {
+    const { L, me } = this;
+    return L.grown()
+      .filter(q => q !== me && Math.abs(L.feel(q, me)) > 0.15)
+      .sort((a, b) => Math.abs(L.feel(b, me)) - Math.abs(L.feel(a, me)))
+      .slice(0, 8)
+      .map(q => ({ text: up(yours(L, me, q)), mark: L.feel(q, me) }));
+  }
   marks() {
     const { L, me, h } = this,
       { x, z, rough } = this.g.village.door(h),

@@ -37,6 +37,7 @@ import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
+import { OwnRoom } from './ownroom.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Angling } from './angling.js';
@@ -126,6 +127,8 @@ import { Law } from './law.js';
 import { Thieving } from './thieving.js';
 import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
+import { Teach } from './game/teach.js';
+import { ARMS } from 'base/arms.js';
 import { saving } from './game/saving.js';
 import { Sea, uniforms as shored } from './sea.js';
 import { fetched } from 'base/shapes.js';
@@ -322,6 +325,7 @@ g.standing.mood = (a, b) => {
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { lying: new Lying(g) }); // what was lost or put down, and who takes it
 join(g, { craft: new Craft(g) });
+join(g, { ownroom: new OwnRoom(g) }); // what stands in the traveller's own cabin, and who has been at it
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
 join(g, { journeys: new Journeys(g) }); // cranes, geese and swallows
@@ -424,13 +428,34 @@ const { shell, inside, quality, keep } = g,
   });
 join(g, { bench, tester, cinema: new Cinema(g) });
 join(g, { films: g.cinema });
+// What is told along the way about how it is played. Not in a test, which looks at what is said.
+const taught = new Teach({ hint: (...a) => shell.hint(...a), has: shell.settings.has, put: (k, v) => shell.settings.put(k, v) }); // prettier-ignore
+join(g, {
+  teach(dt) {
+    if ((window.BASE_TEST && !window.TEACH) || shell.busy || g.watch.was || g.flight.on || g.arena.on) return;
+    taught.update(dt, () => {
+      const { hands } = shell,
+        b = shell.acts.take;
+      return {
+        holds: shell.holds,
+        walked: st.walked - (taught.from ??= st.walked),
+        fast: Math.hypot(body.vx, body.vz) > 2.6,
+        offered: b.hidden ? null : b.textContent,
+        hunted: g.crowd.hunted > 0,
+        bow: !!ARMS[st.sword].shot,
+        dark: inside() ? 0 : g.craft.dark(),
+        resting: hands.resting,
+        still: !shell.said.length,
+      };
+    });
+  },
+});
 
 // ------------------------------------------------------------------ beginning
 const breath = () => new Promise(r => setTimeout(r));
 async function begin() {
   const { friends } = g,
-    shapes = fetched(), // the animals' skins
-    teach = () => setTimeout(() => shell.hint(shell.how, 12), 2500);
+    shapes = fetched(); // the animals' skins
   await friends?.meet();
   const seed = () => friends?.seed ?? (window.BASE_TEST ? 5 : Math.floor(Math.random() * 1e6)),
     anew = () => g.afresh(seed(), window.BASE_TEST && !friends?.world ? 10 : undefined);
@@ -490,7 +515,6 @@ async function begin() {
   const choose = nobody => {
     const play = () => {
       shell.play();
-      teach();
     };
     g.life.choose({
       ready: programs.then(() => quality.push()),
@@ -518,7 +542,7 @@ async function begin() {
     onGo: () => {
       if (choice && !saved) return choose(() => {});
       friends?.join();
-      if (!saved && st.played < 5) teach();
+      if (saved) taught.goesOn();
     },
     onAgain: () => {
       const nobody = () => {
@@ -529,7 +553,6 @@ async function begin() {
       };
       if (choice) return choose(nobody);
       nobody();
-      teach();
     },
     onHome: () => g.visit(g.life.now?.start()),
   });

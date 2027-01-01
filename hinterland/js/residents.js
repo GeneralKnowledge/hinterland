@@ -4,6 +4,7 @@
 import { PENCE, YEAR } from './street/rules.js';
 import { CROPS } from 'base/garden.js';
 import { draw } from 'base/random.js';
+import { KEPT } from 'base/memory.js';
 import { TOWN, FARM } from './village.js';
 
 const OWN = ['wood:' + TOWN, 'wood:' + FARM]; // the two villages (village.js)
@@ -17,6 +18,8 @@ export function residents(g, trade) {
       trade.lives.happened({ who: ['you'], to: id, thing: 'the accusation', did: 'accused', living: 1, wrong: Math.min(1, 2 * k) }); // prettier-ignore
   if (village?.resident)
     R.add('village', {
+      self: id => village.self(id),
+      takes: (node, q) => village.takes(node, q),
       own: true, // they hide things, steal and are found out by themselves (lives/)
       at: node => village.residents(node),
       of: id => village.resident(id),
@@ -67,8 +70,22 @@ export function residents(g, trade) {
       const o = farms().somebody(+id.slice(5));
       return o ? farms().age(o.p) : undefined;
     },
+    self: id => (/^farm:\d+$/.test(id) ? farms()?.self(+id.slice(5)) : null),
+    takes(node, q) {
+      const id = /^(farm:\d+)?$/.test(q.was ?? '') && trade.node[node]?.kind === 'farm' && farms()?.takes(node, q);
+      if (id) trade.s.nodes[node].folk += 1;
+      return id || null;
+    },
+    houses: node => farms()?.houses(node) ?? null,
+    clears: node => farms().clears(node),
     goes(id, why, how) {
-      if (why === 'wild') return farms().goes(+id.slice(5));
+      if (why !== 'dead') {
+        const o = farms().somebody(+id.slice(5)),
+          N = o && trade.s.nodes[o.node];
+        if (!o) return;
+        N.folk = Math.max(0, N.folk - 1);
+        return farms().goes(+id.slice(5), KEPT.has(why) ? null : why);
+      }
       const o = why === 'dead' && farms().somebody(+id.slice(5)),
         N = o && trade.s.nodes[o.node];
       if (!o) return;
@@ -95,11 +112,16 @@ export function residents(g, trade) {
           }
         : null;
     },
+    self(id) {
+      const G = /^gate:/.test(id) && gate(id),
+        o = G && G.find(id);
+      return o ? { age: G.age(o.p), sex: o.p.sex, hues: o.p.hues, kin: Object.fromEntries(o.h.folk.filter(q => q !== o.p).map(q => [G.mind(q), 'house'])) } : null; // prettier-ignore
+    },
     pay(id, n) {
       const { h } = gate(id).find(id);
       h.coin = Math.max(0, h.coin + n);
     },
-    goes: (id, why) => (why === 'dead' ? gate(id).dies(id) : gate(id).leaves(gate(id).find(id).h, why)),
+    goes: (id, why) => (why === 'dead' ? gate(id).dies(id) : gate(id).goes(id, why)),
     hurt,
   });
   for (const city of g.cities ?? []) {
@@ -130,6 +152,13 @@ export function residents(g, trade) {
           post: h.trade === 'guard' && s.grown(h)[0] === p ? 'guard' : null,
         };
       },
+      self(id) {
+        const p = person(id),
+          s = p && S();
+        if (!p) return city.thousand?.self(id) ?? null;
+        return { age: s.age(p), sex: p.sex, kind: p.kind, bold: p.bold, hues: p.hues, kin: Object.fromEntries(s.of(p).folk.filter(i => i !== p.id).map(i => [`${city.name}:${BODY + i}`, 'house'])) }; // prettier-ignore
+      },
+      takes: (node, q) => (node === city.name ? (city.thousand?.takes(q) ?? null) : null),
       pay(id, n) {
         if (!person(id)) return city.thousand.pay(id, n);
         const h = S().of(person(id));
@@ -167,7 +196,7 @@ export function residents(g, trade) {
         return lack > 0;
       },
       // into the wild, or with a band: then they are there, and not on the road
-      goes: (id, why, how) => (!person(id) ? city.thousand.goes(id, why, how) : why === 'dead' ? S().dies(person(id).id, how) : S().goes(person(id).id, why, !['wild', 'robber'].includes(why))), // prettier-ignore
+      goes: (id, why, how) => (!person(id) ? city.thousand.goes(id, why, how) : why === 'dead' ? S().dies(person(id).id, how) : S().goes(person(id).id, why, !KEPT.has(why))), // prettier-ignore
       hurt,
     });
   }

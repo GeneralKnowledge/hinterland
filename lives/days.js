@@ -213,7 +213,7 @@ export class Lives {
   // And the colour of their skin, hair and eyes (base/hues.js).
   hues(p) {
     let g = this.#hues.get(p);
-    if (g === undefined) this.#hues.set(p, (g = hues(+p.slice(1), this.kin.parents(p).map(q => this.hues(q)), { folk: 'lake', salt: 3 }))); // prettier-ignore
+    if (g === undefined) this.#hues.set(p, (g = this.afar?.hues(p) ?? hues(+p.slice(1), this.kin.parents(p).map(q => this.hues(q)), { folk: 'lake', salt: 3 }))); // prettier-ignore
     return g;
   }
   // How somebody is: as they were born, and what has been done to them since (marked.js).
@@ -460,7 +460,7 @@ export class Lives {
     this.dealings.step();
     this.marked.step();
     this.#month();
-    for (const k of ['missing', 'slots', 'ripples', 'houses', 'suitors', 'plots']) this[k]?.step(); // each only where it was begun (lives/more.js)
+    for (const k of ['missing', 'slots', 'ripples', 'houses', 'suitors', 'plots', 'afar']) this[k]?.step(); // each only where it was begun (lives/more.js)
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
     );
@@ -531,9 +531,10 @@ export class Lives {
       pool = dead.length ? dead : b.w.people.filter(x => x.sex === sex && x.folk === r.folk),
       after = pool[Math.floor(this.chance('births') * pool.length)],
       father = now(r.wed),
+      far = this.afar?.names(mother, father, sex, after?.name ?? 'Nameless'), // with something of a far land in it (afar.js)
       p = b.birth(
         {
-          name: after?.name ?? 'Nameless',
+          name: far ?? after?.name ?? 'Nameless',
           line: b.get(this.home(mother)).line,
           sex,
           folk: r.folk,
@@ -541,7 +542,7 @@ export class Lives {
           father,
         },
         this.home(mother),
-        { w: 2, more: dead.length ? { after: after.id } : undefined },
+        { w: 2, more: dead.length && (!far || far === after.name) ? { after: after.id } : undefined },
       ),
       e = b.w.events.at(-1).id;
     this.temper(p);
@@ -1444,6 +1445,26 @@ export class Lives {
     if (alone) for (const [k, n] of Object.entries({ ...b.get(h).holds })) if (k === 'coin' || FOOD.includes(k)) this.leaves(h, k, n); // prettier-ignore
     b.settle(p, null, e, 'left');
     this.emptied(h, null, e);
+    return e;
+  }
+  // Somebody who went off (goesOff) is back. To whoever they are married to, if the two can still bear each other; to a parent, a grown child, a brother or a
+  // sister who has room and would have them; or else under a roof of their own, and begin again. Whoever lives there now keeps what was theirs.
+  comesHome(p, place, coin = 0, why = []) {
+    const { b, kin } = this;
+    if (!b.is(p) || this.home(p)) return null;
+    const near = [kin.wed(p), ...kin.parents(p), ...kin.children(p).filter(q => this.age(q) >= 18), ...this.people().filter(q => kin.blood(p, q)?.word.match(/^(brother|sister)$/))], // prettier-ignore
+      door = near.find(q => q && q !== p && b.is(q) && this.home(q) && !this.rest.wild.includes(b.place(q)) && b.members(this.home(q)).length < 9 && this.feel(q, p) > -0.35), // prettier-ignore
+      e = b.tell('backagain', { by: p, to: door ?? null, place: door ? b.place(door) : place, why, w: 3 });
+    let h = door && this.home(door);
+    if (!h) {
+      h = b.household({ line: b.get(p).line, folk: b.get(p).folk, trade: 'farmer' }, place, e, 'came home');
+      this.rest.homes.push(h);
+      this.house(h, e);
+      this.brings(h, 'bread', 4); // somebody always does
+    }
+    b.settle(p, h, e, 'came home');
+    if (coin >= 1) this.brings(h, 'coin', Math.floor(coin));
+    for (const q of this.people()) if (b.place(q) === b.place(h)) this.hear(q, e);
     return e;
   }
   // Into this world, with whoever comes from outside it.

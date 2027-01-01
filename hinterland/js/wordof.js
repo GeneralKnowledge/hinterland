@@ -3,6 +3,7 @@
 // land (base/ledger.js), as { kind: 'word of', did, name, other, of, to: the place, id: who it is, under which name residents.js knows them,
 // src: the number of the event in the book it comes from }.
 // told.js puts it into words by TALES, and whoever meets a carter or sits in an inn may hear it.
+import { WAYS } from 'base/faraway.js';
 const CRAFT = { weaver: 'a weaver’s shop', cobbler: 'a cobbler’s shop', potter: 'a pottery', chandler: 'a candle maker’s shop', cooper: 'a cooper’s yard' }; // prettier-ignore
 // What somebody stood before a judge for, where it was not that something had gone.
 export const OVER = { defaulted: 'a debt', ring: 'a death in the pit', cheated: 'false dice', affair: 'a love affair', shutup: 'somebody who had been shut in', struck: 'a blow', forged: 'a false paper', bribed: 'a bribe', boughtvote: 'votes that were paid for' }; // prettier-ignore
@@ -31,6 +32,10 @@ export const TALES = {
   eye: (e, at) => `${e.name} lost an eye in the square of ${at}, by something ${e.other} threw.`,
   knew: (e, at) => `${e.name} saw a ${e.of} in ${at}, in the hands of ${e.other}, and knew whose it was.`,
   leads: (e, at) => `they listen to ${e.name} now, in ${at}.`,
+  // of those who come from far lands (lives/afar.js)
+  camefar: (e, at) => `somebody has come to ${at} alone, from ${e.of}, they say. ${e.name} is the name, or what they make of it there.`, // prettier-ignore
+  school: (e, at) => `there is somebody in ${at}, ${e.name}, who teaches ${e.of}. Nobody here had ever seen it, and now half the young ones go.`, // prettier-ignore
+  nowelcome: (e, at) => `${e.name}, who had come from so far, has left ${at} again. They did not make it easy there.`, // prettier-ignore
 };
 const STREET = {
     'opened their own door': (e, n) => ({ did: 'door', who: e.by, other: n(e.to), of: e.what }),
@@ -38,7 +43,7 @@ const STREET = {
     inherited: e => ({ did: 'kin', who: e.by, other: e.name }),
     'ran away': (e, n) => ({ did: 'ran', who: e.by, name: e.name, other: n(e.to), of: e.what }),
     'took the trade along': e => ({ did: 'along', who: e.by, name: e.name, of: e.what }),
-    'found the copy': (e, n) => (e.what === 'page' || e.to ? { did: 'copy', who: e.by, other: n(e.to), of: e.what } : null), // prettier-ignore
+    'found the copy': (e, n) => (e.what === 'page' || n(e.to) ? { did: 'copy', who: e.by, other: n(e.to), of: e.what } : null), // prettier-ignore
     'spoke up': (e, n) => (e.what === 'not them' && e.name ? { did: 'stoodup', who: e.by, name: n(e.by), other: e.name } : null), // prettier-ignore
     decided: e => ({ rent: { did: 'mercy', who: e.by }, bread: { did: 'store', who: e.by } })[e.what],
     'owned up': (e, n) => ({ did: 'owned', who: e.by, other: n(e.to), of: e.what }),
@@ -47,6 +52,9 @@ const STREET = {
     banished: e => ({ did: 'banished', who: e.to, of: { theft: 'stealing', struck: 'striking people', killed: 'a death', defaulted: 'what was owed' }[e.more?.for] }), // prettier-ignore
     pardoned: e => ({ did: 'pardoned', who: e.to }),
     leader: e => ({ did: 'leads', who: e.by }),
+    camefar: e => ({ did: 'camefar', who: e.by, of: e.more.said }),
+    openedschool: e => ({ did: 'school', who: e.by, of: WAYS[e.what].art }),
+    wentoff: e => (e.what === 'nowelcome' ? { did: 'nowelcome', who: e.by } : null),
   };
 // Of all that happens between the people of a street the road hears only what happened in front of everybody, or what was worth a good deal.
 const FINE = ['gold cup', 'silver candlestick', 'ring'],

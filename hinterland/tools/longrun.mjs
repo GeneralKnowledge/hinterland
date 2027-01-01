@@ -1,0 +1,255 @@
+// Many worlds for years with nobody playing, the whole game and not only its trade: what happens in them, what breaks, what dies out, what grows without end.
+//   node hinterland/tools/longrun.mjs <folder> [worlds: 1-8 or 3,7] [years=4] [at once=3]
+//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`), how things stand every 8 days (`s`), what threw (`x`),
+//       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was): tools/persons.mjs reads those
+// Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
+import fs from 'node:fs';
+import path from 'node:path';
+import { serve, browser } from '../../base/tools/browser.mjs';
+const [dir, a = '1-8', years = '4', once = '3'] = process.argv.slice(2),
+  [from, to] = a.split('-').map(Number),
+  seeds = to ? Array.from({ length: to - from + 1 }, (_, i) => from + i) : a.split(',').map(Number),
+  s = await serve(path.resolve(import.meta.dirname, '../..'));
+fs.mkdirSync(dir, { recursive: true });
+
+// Everything from here to the next line runs in the page.
+const load = async seed => {
+  const { told } = await import('/hinterland/js/told.js'),
+    g = window.game,
+    T = () => g.roads.trade;
+  document.getElementById('title').hidden = true;
+  let out = [];
+  const put = (k, o) => out.push(JSON.stringify({ k, ...o })),
+    words = f => {
+      try {
+        return f() ?? null;
+      } catch (e) {
+        return 'THREW ' + e.message;
+      }
+    };
+  const began = performance.now();
+  g.afresh(seed);
+  g.living.settle();
+  g.shell.play();
+  T().near = () => false;
+  put('b', { seed, day: g.date(), ms: performance.now() - began });
+  const name = id => T().node[id]?.name ?? g.roads.name1(id);
+  g.ledger.hears('longrun', e =>
+    put('d', { at: 'land', e: structuredClone(e), says: words(() => told(e, name, '')) }),
+  );
+  // the other books are read once a day: whatever is newer than the last time
+  const last = {},
+    num = id => (typeof id === 'number' ? id : +String(id).replace(/\D/g, '')),
+    newer = (at, l, says) => {
+      let m = last[at] ?? -1;
+      for (const e of l ?? [])
+        if (num(e.id) > (last[at] ?? -1)) {
+          m = Math.max(m, num(e.id));
+          put('d', { at, e, says: says?.(e) ?? undefined });
+        }
+      last[at] = m;
+    },
+    books = () => {
+      const V = g.village;
+      newer('village', V.b?.w.events, e => words(() => V.said.what(null, e)));
+      newer('valley', g.vale.world?.s.log);
+      for (const c of g.cities) {
+        const S = c.street?.street?.s,
+          nm = id => S.people[id]?.name ?? id;
+        newer(c.name, S?.log, e => [e.by, e.to, e.who].filter(x => x != null).map(nm).join(' / '));
+        newer(c.name + ' stories', S?.stories?.events);
+      }
+    };
+  // who is who: the same person under another name, and whoever nobody knows any more
+  const P = Object.getPrototypeOf(T().lives),
+    { becomes, forget } = P;
+  P.becomes = function (a, b) {
+    const o = this.past?.(a);
+    put('m', { day: Math.round(g.date()), a, b, why: o?.why, kin: o && Object.keys(o.kin ?? {}).length });
+    return becomes.call(this, a, b);
+  };
+  P.forget = function (a) {
+    const by = new Error().stack.split('\n').slice(2, 5).map(l => /at (?:async )?(?:\w+\.)?(#?\w+).*\/([\w-]+)\.js/.exec(l)).filter(Boolean).map(m => `${m[2]}.${m[1]}`); // prettier-ignore
+    put('f', { day: Math.round(g.date()), a, by });
+    return forget.call(this, a);
+  };
+  // a farm with nobody left on it: whoever was there yesterday has gone somewhere
+  let farms = {};
+  const emptied = () => {
+    const at = g.farms?.life?.s.at ?? {};
+    for (const node in at) {
+      const l = at[node].homes.flatMap(h => h.folk.map(p => 'farm:' + p.id));
+      if (!l.length && farms[node]?.length) put('v', { day: Math.round(g.date()), node, who: farms[node] });
+      farms[node] = l;
+    }
+    // somebody who is in the wild, under arms or on the road, and at home as well
+    for (const [id, o] of Object.entries(T().lives.s.past ?? {}))
+      if (!o.at && o.was && o.was !== id && /^(\d+$|road:)/.test(id) && T().residents.person(o.was)?.gone === undefined && T().residents.person(o.was)) put('t', { day: Math.round(g.date()), id, was: o.was, why: o.why }); // prettier-ignore
+  };
+  let size = null;
+  const stands = (ms, most) => {
+    const t = T().s,
+      V = g.village.b?.w,
+      r = x => Math.round(x * 100) / 100,
+      alive = V?.people.filter(p => p.dead == null) ?? [];
+    put('s', {
+      day: g.date(),
+      ms: r(ms),
+      most: r(most),
+      heap: Math.round(performance.memory.usedJSHeapSize / 1e6),
+      coin: r(g.till.all),
+      bag: r(g.st.bag.coin ?? 0),
+      war: t.war ? r(t.war.since) : null,
+      nodes: Object.fromEntries(
+        T().set.nodes.map(n => {
+          const o = t.nodes[n.id];
+          return [n.id, [Math.round(o.folk), r(o.hunger), r(o.coin), o.side, ...['food', 'wood', 'iron', 'wares'].map(k => Math.round(o.stock[k]))]]; // prettier-ignore
+        }),
+      ),
+      sides: Object.fromEntries(
+        Object.entries(t.sides).map(([k, o]) => [k, [Math.round(o.men), Math.round(o.arms), r(o.court?.chest ?? 0), o.ruler?.name, Math.round(o.ruler?.age ?? 0), r(o.fear), r(o.weary)]]), // prettier-ignore
+      ),
+      n: {
+        parties: t.parties.length,
+        gangs: t.gangs.length,
+        robbers: t.gangs.reduce((n, q) => n + q.men.length, 0),
+        abed: t.abed?.length,
+        lies: t.lies?.length,
+        road: t.road?.length,
+        tales: Object.values(t.tales).reduce((n, l) => n + (l?.length ?? 1), 0),
+        bands: t.bands?.list?.length,
+        herds: t.horses?.herds?.length,
+        deeds: g.ledger.s.deeds.length,
+        sick: Object.values(t.sick ?? {}).length,
+      },
+      roads: Object.keys(t.risk).length,
+      tally: { ...t.tally },
+      village: {
+        alive: Object.fromEntries((V?.folks ?? []).map(f => [f.name, alive.filter(p => p.folk === f.id).length])),
+        born: V?.people.length,
+        houses: V?.households.filter(h => h.end == null).length,
+        posts: V?.posts.filter(o => o.end == null).map(o => [o.what, o.held.some(h => h.until == null)]),
+        ties: V?.ties.length,
+        knows: V?.knows.length,
+        events: V?.events.length,
+        things: V?.things.length,
+      },
+      valley: Object.fromEntries(
+        Object.entries(g.vale.world?.s.places ?? {}).map(([k]) => [k, Object.values(g.vale.world.s.people).filter(p => p.home === k).length]), // prettier-ignore
+      ),
+      streets: Object.fromEntries(
+        g.cities.map(c => {
+          const S = c.street?.street?.s,
+            by = {};
+          for (const h of Object.values(S?.houses ?? {})) by[h.trade] = (by[h.trade] ?? 0) + 1;
+          return [c.name, { people: Object.keys(S?.people ?? {}).length, by, debts: S?.debts.length, log: S?.log.length, gutter: Math.round(S?.gutter ?? 0), coin: r(Object.values(S?.houses ?? {}).reduce((n, h) => n + h.coin, 0)), chest: r(S?.chest ?? 0) }]; // prettier-ignore
+        }),
+      ),
+      size,
+    });
+    size = null;
+  };
+  // what is no number any more, and where
+  const odd = o => {
+    const l = [],
+      go = (v, at) => {
+        if (l.length > 20) return;
+        if (typeof v === 'number' && !Number.isFinite(v)) l.push(at + '=' + v);
+        else if (v && typeof v === 'object') for (const k in v) go(v[k], at + '.' + k);
+      };
+    go(o, '');
+    return l;
+  };
+  let seen = new Map();
+  const fault = (day, where, e) => {
+    const t = e.stack?.split('\n').slice(0, 5).join(' | ') ?? String(e),
+      n = (seen.get(t) ?? 0) + 1;
+    seen.set(t, n);
+    if (n < 4 || n % 100 === 0) put('x', { day, where, n, stack: t });
+  };
+  let day = 0;
+  window.longrun = async days => {
+    for (let d = 0, ms = 0, most = 0; d < days; d++) {
+      const t0 = performance.now();
+      for (let h = 0; h < 24; h++) {
+        const t = performance.now();
+        g.st.T += 1 / 24;
+        g.st.hp = 1;
+        try {
+          g.living.advance(g.date());
+        } catch (e) {
+          fault(g.date(), 'hour', e);
+        }
+        most = Math.max(most, performance.now() - t);
+      }
+      ms += performance.now() - t0;
+      day++;
+      try {
+        books();
+        emptied();
+      } catch (e) {
+        fault(g.date(), 'books', e);
+      }
+      if (day % 8 === 0) {
+        if (day % 48 === 0) {
+          const all = { book: g.ledger.s, ...g.worlds() },
+            bad = odd(all);
+          size = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, JSON.stringify(v)?.length ?? 0]));
+          if (bad.length) put('x', { day: g.date(), where: 'not a number', n: 1, stack: bad.join(' ') });
+        }
+        try {
+          stands(ms / 8, most);
+        } catch (e) {
+          fault(g.date(), 'stands', e);
+        }
+        ms = most = 0;
+      }
+      if (day % 96 === 0)
+        try {
+          g.recall(JSON.parse(JSON.stringify(g.shell.state())));
+          T().near = () => false;
+        } catch (e) {
+          fault(g.date(), 'read back', e);
+        }
+      await new Promise(r => setTimeout(r));
+    }
+    const o = out;
+    out = [];
+    return o.join('\n') + '\n';
+  };
+};
+// ----------------------------------------------------------------
+const next = seeds.values();
+await Promise.all(
+  Array.from({ length: +once }, async () => {
+    for (const seed of next) {
+      // a browser for each world: what one leaves behind in memory is not the next one's
+      const b = await browser(),
+        file = path.join(dir, seed + '.jsonl'),
+        t = Date.now();
+      try {
+        const p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage();
+        p.on('pageerror', e => fs.appendFileSync(file, JSON.stringify({ k: 'x', where: 'page', n: 1, stack: e.stack }) + '\n')); // prettier-ignore
+        await p.addInitScript(seed => {
+          window.BASE_TEST = true;
+          window.BASE_DETAIL = 32;
+          for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])
+            WebGL2RenderingContext.prototype[k] = () => {}; // nobody looks
+          let q = 4711 + seed;
+          Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+        }, seed);
+        fs.writeFileSync(file, '');
+        await p.goto(s.url + 'hinterland/index.html', { timeout: 240000 });
+        await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 }); // prettier-ignore
+        await p.evaluate(load, seed);
+        for (let d = 0; d < +years * 96; d += 24)
+          fs.appendFileSync(file, await p.evaluate(() => window.longrun(24), null));
+        console.log(`world ${seed}: ${years} years in ${Math.round((Date.now() - t) / 1000)} s`);
+      } catch (e) {
+        console.log(`world ${seed}: stopped after ${Math.round((Date.now() - t) / 1000)} s: ${e.message}`);
+      }
+      await b.close();
+    }
+  }),
+);
+s.close();

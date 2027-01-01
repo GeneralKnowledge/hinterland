@@ -20,7 +20,7 @@ import { customs, camps, built, palisade, flowers } from './camps.js';
 import { about, hash } from './random.js';
 import { firestones, KINDS, put } from './goods.js';
 import { brewing } from './homestead.js';
-import { draw as shaped, doorway, hearthAt, DOOR } from './shaped.js';
+import { draw as shaped, doorway, heights, hearthAt, DOOR } from './shaped.js';
 import { Doors } from './doors.js';
 import { inside } from './plan.js';
 import { grassy } from './climbers.js';
@@ -230,8 +230,11 @@ export const WORKS = {
           ]);
       }
       if (k >= 1) {
-        b.block(-w / 2 + 1.0, 0.05, d / 2 - 1.05, 1.0, 0.4, 1.9, { mat: STRAW });
-        b.block(w / 2 - 0.9, 0, d / 2 - 0.8, 1.1, 0.75, 0.7, { mat: WOOD });
+        if (!o.has) {
+          // whoever furnishes it themselves begins with bare boards (ownroom.js)
+          b.block(-w / 2 + 1.0, 0.05, d / 2 - 1.05, 1.0, 0.4, 1.9, { mat: STRAW });
+          b.block(w / 2 - 0.9, 0, d / 2 - 0.8, 1.1, 0.75, 0.7, { mat: WOOD });
+        }
         if (!fallen) b.block(1.5, 1.2, -d / 2 - 0.02, 0.5, 0.5, 0.3, { ...windowOf(0.6, 0.3), solid: false });
         for (let i = 0; i < 16 * part(worn, LEAKS, 1); i++) {
           // what came down
@@ -1000,6 +1003,22 @@ export function pelt(b, at, size = 1, mat = EARTH) {
 // How much room one of them takes, and how much wood, whatever its kind.
 export const roomOf = o => o.r ?? WORKS[o.kind].room,
   woodOf = o => o.wood ?? WORKS[o.kind].wood;
+// Is that under its roof?
+export function indoors(o, x, z) {
+  const c = Math.cos(o.yaw),
+    s = Math.sin(o.yaw),
+    a = (x - o.x) * c - (z - o.z) * s,
+    b = (x - o.x) * s + (z - o.z) * c;
+  return o.plan ? inside(o.plan.pts, a, b) : Math.abs(a) < 2.6 && Math.abs(b) < 2.1;
+}
+// A hearth somebody has set into a cabin that had none (ownroom.js), as hearthAt() in shaped.js has those that were built with it.
+function setHearth(o, h) {
+  const p = o.has?.find(p => p.kind === 'hearth');
+  if (!p) return null;
+  const H = o.plan ? heights(o.plan, h) : { base: 0.36, top: 2.7, ridge: 4.3 },
+    at = s => [p.x + s * Math.sin(p.yaw), p.z + s * Math.cos(p.yaw)];
+  return { fire: at(-0.1), back: at(0.1), yaw: p.yaw, base: H.base, top: Math.max(H.top + 1.6, Math.min(H.ridge + 0.95, H.top + 2.6)) }; // prettier-ignore
+}
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.
   constructor(homes, ledger, ground, sound) {
@@ -1040,6 +1059,7 @@ export class Works {
         o.burnt ? 1 : 0,
         o.past?.map(l => [l.n, l.worn, l.grey, l.open]).join(),
         o.rests?.length,
+        o.has?.map(p => p.kind === 'hearth' && [p.x, p.z]).join(),
       ].join();
       if (this.sigs.get(id) === sig || left <= 0) continue;
       left--;
@@ -1072,7 +1092,13 @@ export class Works {
       k = WORKS[o.kind];
     const h = (x, z) => this.ground(o.x + x * c + z * s, o.z - x * s + z * c) - y;
     const seed = hash(Math.round(o.x), Math.round(o.z), 867),
-      draw = q => k.draw(q, o.done, o, h),
+      own = o.done >= 1 && setHearth(o, h),
+      draw = q => {
+        const r = k.draw(q, o.done, o, h);
+        // the stones of a hearth that was set into it later, above the roof
+        if (own) q.block(own.back[0], own.base + 2.1, own.back[1], 0.56, own.top - own.base - 2.1, 0.5, { mat: STONE, yaw: own.yaw, tx: 0.86, tz: 0.86, solid: false }); // prettier-ignore
+        return r;
+      },
       worn = o.done >= 1 ? (o.worn ?? 0) : 0,
       { green } =
         (k.top || (o.plan && (worn > 0.15 || o.past))
@@ -1091,13 +1117,13 @@ export class Works {
               draw,
             )
           : rough(b, seed, draw)) ?? {},
-      e = o.plan && o.done >= 1 && hearthAt(o.plan, h);
+      e = (o.plan && o.done >= 1 && hearthAt(o.plan, h)) || own;
     if (e)
       this.hearths.set(id, {
         o,
-        x: o.x + e.fire[0],
+        x: o.x + e.fire[0] * c + e.fire[1] * s,
         y: y + e.base + 0.25,
-        z: o.z + e.fire[1],
+        z: o.z - e.fire[0] * s + e.fire[1] * c,
         top: y + e.top + 0.1,
       });
     else this.hearths.delete(id);
@@ -1141,11 +1167,7 @@ export class Works {
     const near = o => Math.hypot(o.x - x, o.z - z) < r;
     return this.near
       .filter(o => o.kind === 'fire' && o.lit !== false && near(o))
-      .concat(
-        [...this.hearths.values()].filter(
-          e => e.o.warm && near(e) && inside(e.o.plan.pts, x - e.o.x, z - e.o.z),
-        ),
-      );
+      .concat([...this.hearths.values()].filter(e => e.o.warm && near(e) && indoors(e.o, x, z)));
   }
   // Out of the chimneys under which something burns.
   #smoke() {

@@ -412,7 +412,7 @@ export const MADE = {
           least = min(...l.map(i => U[`${slot} ${i}`] ?? 0));
         h.v[slot] = H.one(l.filter(i => (U[`${slot} ${i}`] ?? 0) === least)) ?? 0;
       }
-      if (p.id === 'you') for (const k of [`${role} ${want}`, f.kind, `manner ${h.m}`, ...Object.entries(h.v).map(([a, b]) => `${a} ${b}`)]) U[k] = (U[k] ?? 0) + 1; // prettier-ignore
+      if (p.id === 'you') for (const k of [`${role} ${want}`, f.kind, `manner ${h.m}`, ...Object.entries(h.v).filter(([a]) => !/^(says|truth) /.test(a)).map(([a, b]) => `${a} ${b}`)]) U[k] = (U[k] ?? 0) + 1; // prettier-ignore
       return h;
     }
     return null;
@@ -700,13 +700,13 @@ const SAYS = {
   bread: {
     do: 'Give them two of your bread',
     tell: 'Give them something to eat.',
-    says: ['They put one of them inside their coat, and hold the other in both hands, and do not begin while you are looking.', '“That is the heel,” says {other}. “You have given me the one with the heel.” It seems to be the good one.', 'They break it in two, and then each half in two, and put away three of the four. One can see them count.'],
+    says: ['They put one of them inside their coat, and hold the other in both hands, and do not begin while you are looking.', '“That is the heel,” says {other}. “You have given me the one with the heel.” It seems to be the good one.', 'They break it in two, and then each half in two, and put away three of the four. One can see them count.', '{other} breaks it, and holds out half of it to you, and is quite offended until you take it. Then you stand there and eat, the two of you, like people who have sat down.', 'They eat it standing up, turned a little away. “I am not hungry,” they say, when it is gone. “Not any more. That is what I meant.”'],
     lies: ['They thank you very nicely. A little later there is somebody laughing behind the hill, and somebody else who tells them to be quiet.'],
   },
   coin: {
     do: 'Give them {sum} in coin',
     tell: 'Give it to them, if you have it.',
-    says: ['{other} counts it, and then counts it again, as if it might have been put there by mistake.', '“I had got ready for a no,” says {other}. “I had a whole sentence for it.” They say the sentence anyway. It is a good one.'],
+    says: ['{other} counts it, and then counts it again, as if it might have been put there by mistake.', '“I had got ready for a no,” says {other}. “I had a whole sentence for it.” They say the sentence anyway. It is a good one.', '{other} lays it on the stone in a row, and looks along it, and takes it up again from the far end. “I only wanted to see it together,” they say.', 'They close their hand on it, and open it a little at the side, and look in.', '“So that is what it looks like,” says {other}, “when somebody simply does it.” They put it into a shoe.'],
     lies: ['They thank you, and bless you, and your house, which you have not got, and go. They go faster than they came.'],
   },
   buy: {
@@ -717,7 +717,7 @@ const SAYS = {
   carry: {
     do: '“I shall go to {to}.”',
     tell: 'Do it. It is on the way to somewhere.',
-    says: ['“Really?” says {other}. They had been going to go on asking for some time, and now they do not know where to put it.', '“{kin},” they say once more. “In {to}. By the time it gets dark there is a light.” They look after you for as long as there is a road to look along.'],
+    says: ['“Really?” says {other}. They had been going to go on asking for some time, and now they do not know where to put it.', '“{kin},” they say once more. “In {to}. By the time it gets dark there is a light.” They look after you for as long as there is a road to look along.', '“You need not hurry,” says {other}. “That is to say, you need not run.” They walk with you as far as the next stone, to get you started.', '{other} makes you say it back to them. You say it back. “Yes,” they say. “In your mouth it sounds as if it had really happened.”'],
     owes: ['{sum} in coin, tied up in a cloth, and the knots are very tight. “I shall not ask whether it got there,” says {other}. “I shall only walk past there sometimes.”'],
   },
   truth: {
@@ -804,29 +804,29 @@ const SAYS = {
   ask: { do: '“And how was it, really?”', tell: 'Ask them how it really was.' },
 }; // prettier-ignore
 const THERE = {
-  word: ['{kin} lets you get to the end of it. “So that is how it was,” they say. “We had it a good deal worse than that.” Then they ask you to say it again, and somebody fetches the others.', 'You say it. {kin} goes on with what they were doing, until it is finished, and then they have nothing in their hands. “Was it cold?” they say. You do not know whether it was cold.'],
-  like: ['“If you say so,” says {kin}. They look at the others. There is some shrugging. Somebody goes and takes a board off a door.'],
-  bring: ['{kin} knows it at once, and does not take it at once. “That is it,” they say. “There is the scratch.”', 'You hold it out, and {kin} wipes their hands first. They thank you, and do not ask, and you notice all the things that they are not asking.'],
+  word: ['{kin} lets you get to the end of it. “So that is how it was,” they say. “We had it a good deal worse than that.” Then they ask you to say it again, and somebody fetches the others.', 'You say it. {kin} goes on with what they were doing, until it is finished, and then they have nothing in their hands. “Was it cold?” they say. You do not know whether it was cold.', '{kin} has heard it already, from three people, and it was different each time. “Yours is the shortest,” they say. “I shall keep yours.”'],
+  like: ['“If you say so,” says {kin}. They look at the others. There is some shrugging. Somebody goes and takes a board off a door.', '{kin} hears you out, and asks how long you have known them. It has been one conversation. You say so. “That is more than any of us has had with them,” says {kin}, and somebody fetches a chair.'],
+  bring: ['{kin} knows it at once, and does not take it at once. “That is it,” they say. “There is the scratch.”', 'You hold it out, and {kin} wipes their hands first. They thank you, and do not ask, and you notice all the things that they are not asking.', '“Put it there,” says {kin}. You put it there. Nobody touches it. When you look back from the corner, they have all sat down round it.'],
   owes: ['{kin} undoes the knots, which takes some time. “{sum} in coin,” they say. “I had told everybody that we would never see that again.” They seem almost a little put out.'],
 }; // prettier-ignore
 const CALLS = {
-  runs: ['Somebody is running towards you, and looking behind them.', 'Somebody is coming across the field, bent low, as if the sky were hanging down.'],
-  waits: ['Somebody is standing by the road ahead who was not going anywhere.', 'There is somebody ahead, beside the road, who gets ready to say something while you are still a long way off.', 'Somebody is standing ahead, and has been standing there long enough to tread the grass flat.'],
-  walks: ['Somebody is coming along the road, and slows down when they see you.', 'Somebody is coming towards you, and their lips are moving.', 'Somebody has turned round on the road ahead, and is coming back.'],
+  runs: ['Somebody is running towards you, and looking behind them.', 'Somebody is coming across the field, bent low, as if the sky were hanging down.', 'Somebody comes through the hedge, where there is no gap, and then there is one.'],
+  waits: ['Somebody is standing by the road ahead who was not going anywhere.', 'There is somebody ahead, beside the road, who gets ready to say something while you are still a long way off.', 'Somebody is standing ahead, and has been standing there long enough to tread the grass flat.', 'There is somebody on the stone by the road, and they get up as one gets up when one is called in.', 'Somebody is ahead of you on the road, going so slowly that one cannot help catching up.'],
+  walks: ['Somebody is coming along the road, and slows down when they see you.', 'Somebody is coming towards you, and their lips are moving.', 'Somebody has turned round on the road ahead, and is coming back.', 'Somebody is coming the other way, on your side of the road, and does not go over to theirs.', 'Somebody is coming who has lifted one hand already, and does not seem to know how to take it down again.'],
   has: ['Somebody is standing ahead and looking at something in their hand.'],
-  back: ['Somebody is coming along the road who seems to know you.', 'Somebody has seen you from a long way off, and has begun to walk faster.'],
+  back: ['Somebody is coming along the road who seems to know you.', 'Somebody has seen you from a long way off, and has begun to walk faster.', 'There is somebody ahead whom you have seen before, and who has seen you first.'],
 }; // prettier-ignore
 const HAIL = {
-  runs: ['Have you seen anybody? Good. Neither have they.', 'Do not look round! Look as if you were looking at the view!'],
-  waits: ['You are going my way. I mean: you are going.', 'I said that I would ask the first one with a kind face. You are the fourth.', 'It will not take long. It will take a little.'],
-  walks: ['May I walk beside you for as long as it takes to say something?', 'You are not from there, are you? Good.', 'Excuse me. I have been practising this since the bridge.'],
+  runs: ['Have you seen anybody? Good. Neither have they.', 'Do not look round! Look as if you were looking at the view!', 'Is that your shadow? Good. Stand so that it is bigger.'],
+  waits: ['You are going my way. I mean: you are going.', 'I said that I would ask the first one with a kind face. You are the fourth.', 'It will not take long. It will take a little.', 'If you are in a hurry, I can say it quickly. It is no better quickly.', 'Good day. That was the easy part.', 'I let two go by. They had such clean shoes.', 'There you are. I do not mean you. But there you are.'],
+  walks: ['May I walk beside you for as long as it takes to say something?', 'You are not from there, are you? Good.', 'Excuse me. I have been practising this since the bridge.', 'I shall only ask once. Perhaps twice.', 'Is that the way you are going? Then you have time.', 'You have the look of somebody who has been asked before.', 'One moment. It has just gone out of my head. No, here it is.'],
   has: ['You have good eyes. Come and look at this.'],
-  back: ['I know you! Wait, I know you!', 'It was you. Stand in the light. Yes.'],
+  back: ['I know you! Wait, I know you!', 'It was you. Stand in the light. Yes.', 'You have still got the same hat! Or I have remembered the wrong hat.'],
 }; // prettier-ignore
 const BYE = {
-  glad: ['I shall tell them at home, and they will not believe it.', 'Go carefully. No, really.', 'That was better than I had thought it out.'],
-  sore: ['I shall know you again.', 'It is a small country. You will see.', 'One learns something on every road.'],
-  none: ['Well. Now it is later than it was.', 'I ought to have begun differently.', 'There will be somebody else along.'],
+  glad: ['I shall tell them at home, and they will not believe it.', 'Go carefully. No, really.', 'That was better than I had thought it out.', 'I had set the whole day aside for this. Now there is some left.', 'If you come through again, knock. If nobody opens, knock louder.', 'I shall say that you were taller.'],
+  sore: ['I shall know you again.', 'It is a small country. You will see.', 'One learns something on every road.', 'I had meant to like you.', 'Then I know that as well, now.', 'Mind the bridge. I am only saying it because one says it.'],
+  none: ['Well. Now it is later than it was.', 'I ought to have begun differently.', 'There will be somebody else along.', 'That is the road for you. It goes on.', 'I shall ask the next one differently. Sitting, perhaps.', 'Good day, then. It was one until now.'],
 }; // prettier-ignore
 
 const openKey = h => (h.role === 'own' && has(h.f, 'alive') ? 'own alive' : h.role),
@@ -860,13 +860,37 @@ const line = (k, w) => {
   const s = slots(w).find(([n]) => n === `says ${k}` || n.startsWith(`says ${k} `));
   return say(s[1][w.v[s[0]] ?? 0], w);
 };
+const mood = h => (GLAD.includes(h.did) || h.did === 'accept' ? 'glad' : SORE.includes(h.did) && h.did !== 'pass' ? 'sore' : 'none'), // prettier-ignore
+  thereKey = h => (['owes', 'like'].includes(h.role) ? h.role : h.want);
+// What is answered is only known once the traveller has done something: so the sentence counts as used then, and not while it was one of several that might
+// have been said. The last words, and what is said where one was sent, are drawn then too.
+for (const [way, W] of Object.entries(WAYS)) {
+  const { does } = W;
+  W.does = (H, h, p) => {
+    if (p.id === 'you') {
+      const U = used(H, p),
+        count = k => (U[k] = (U[k] ?? 0) + 1),
+        next = (slot, l) => {
+          const n = l.map((_, i) => U[`${slot} ${i}`] ?? 0),
+            least = min(...n);
+          count(`${slot} ${n.indexOf(least)}`);
+          return n.indexOf(least);
+        },
+        s = slots(h).find(([n]) => (way === 'ask' ? n.startsWith('truth ') : n === `says ${way}` || n.startsWith(`says ${way} `))); // prettier-ignore
+      if (s) count(`${s[0]} ${h.v[s[0]] ?? 0}`);
+      if (way !== 'ask') h.v.bye = next(`bye ${mood(h)}`, BYE[mood(h)]);
+      if (way === 'carry') h.v.there = next(`there ${thereKey(h)}`, THERE[thereKey(h)]);
+    }
+    return does(H, h, p);
+  };
+}
 // In the form of roadwords.js. w: the meeting with the names of its places (called, in js/encounters.js).
 export const WORDS = {
   calls: w => drawn(w, 'calls')[0],
   hail: w => drawn(w, 'hail')[0],
   bye: w => {
-    const l = BYE[GLAD.includes(w.did) || w.did === 'accept' ? 'glad' : SORE.includes(w.did) && w.did !== 'pass' ? 'sore' : 'none']; // prettier-ignore
-    return l[w.id % l.length];
+    const l = BYE[mood(w)];
+    return l[w.v?.bye ?? w.id % l.length];
   },
   met: w => (w.asked ? [...drawn(w, 'want')] : [...drawn(w, 'open'), (w.hides ? drawn(w, 'seen') : say(MANNERS[w.m][1], w))[0], ...drawn(w, 'want')]), // prettier-ignore
   // what somebody of a village says who has met them, and has not made up their mind
@@ -885,7 +909,7 @@ export const WORDS = {
       },
     ]),
   ),
-  there: w => say(THERE[w.role === 'owes' ? 'owes' : w.role === 'like' ? 'like' : w.want][w.id % THERE[w.role === 'owes' ? 'owes' : w.role === 'like' ? 'like' : w.want].length], w), // prettier-ignore
+  there: w => say(THERE[thereKey(w)][w.v?.there ?? w.id % THERE[thereKey(w)].length], w),
   ended: {
     kept: w => `In ${w.to} they are not waiting any more for what you were to ${w.want === 'word' ? 'tell' : 'bring'} them.`, // prettier-ignore
   },

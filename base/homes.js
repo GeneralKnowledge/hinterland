@@ -7,7 +7,8 @@ import { overgrow, leafMat, leafShade } from './climbers.js';
 import { Puffs } from './water.js';
 import { about, hash, smooth } from './random.js';
 import { YEAR } from './world.js';
-import { plate } from './patches.js';
+import { plate, filled, marked } from './patches.js';
+import { ordered, lodging } from './again.js';
 import { STONE, DAUB, WOOD, THATCH, BURNT, GLOW, STRAW, IRON, EARTH, OLD, windowOf } from './stuff.js';
 import { put, stick, rock, firestones } from './goods.js';
 import {
@@ -209,7 +210,8 @@ export function layOut(h, road, most, homes) {
 }
 
 // One house, p: { x, z, yaw, w, d, h, seed } in the frame of its place, y 0 the yard, front to -z of its own.
-// o: gone (0 to 1, how far it has fallen in since they left), burnt, years and means (see handmade.js), dye (whose colour the door has).
+// o: gone (0 to 1, how far it has fallen in since they left), burnt, years and means (see handmade.js), dye (whose colour the door has),
+// by: who mended it after it had stood empty, or built it in the way of their own, { build: { fill, roof, dye }, all } (again.js).
 export function house(b, p, o) {
   const { w, d, h, seed } = p,
     H = of(seed),
@@ -243,10 +245,67 @@ export function house(b, p, o) {
     return;
   }
   const how = { seed, years, means, W: w, D: d, H: wall, top: wall + r };
+  if (gone > 0.55) return crooked(me, how, q => shell(q, { w, d, h, r, at, H, gone }));
   crooked(me, how, q =>
-    frame(q, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye: o.dye ?? null }),
+    frame(q, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye: o.dye ?? null, by: o.by ?? null }),
   );
 }
+// A house nobody has lived in for more than a year: the roof has gone in, and the walls come after it, the corners last. One can walk in at the door.
+// foot, walls: what its lower and its upper walls are made of.
+export function shell(
+  b,
+  { w, d, h, r, at, H, gone, foot = { mat: STONE }, walls = { mat: DAUB }, low = 0.85 },
+) {
+  const no = { solid: false },
+    left = 1.15 - 0.75 * gone, // how much of the upper walls
+    T = 0.34,
+    side = (x0, z0, x1, z1, k) => {
+      const L = Math.hypot(x1 - x0, z1 - z0),
+        n = Math.max(2, Math.round(L / 1.1)),
+        yaw = Math.atan2(z0 - z1, x1 - x0);
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n,
+          x = x0 + (x1 - x0) * u,
+          z = z0 + (z1 - z0) * u,
+          end = Math.abs(u - 0.5) * 2, // the corners hold one another up
+          q = H(300 + k * 20 + i),
+          up = low * (0.55 + 0.5 * q);
+        b.block(x, -1, z, L / n + 0.03, 1 + up, T + 0.08, { ...foot, yaw, tx: 0.97, tz: 0.92, seed: q });
+        const t = h * clamp01(left * (0.35 + 0.75 * end) + 0.5 * (H(310 + k * 20 + i) - 0.5)) - up;
+        if (t > 0.25) b.block(x, up, z, (L / n) * 0.98, t, T * 0.8, { ...walls, yaw, tx: 0.72 + 0.25 * q, tz: 0.8, seed: q, course: -0.4 }); // prettier-ignore
+      }
+    },
+    X = w / 2 - T / 2,
+    Z = d / 2 - T / 2;
+  if (at - 0.6 > -X + 0.3) side(-X, -Z, at - 0.6, -Z, 0);
+  if (at + 0.6 < X - 0.3) side(at + 0.6, -Z, X, -Z, 1);
+  side(X, -Z, X, Z, 2);
+  side(X, Z, -X, Z, 3);
+  side(-X, Z, -X, -Z, 4);
+  const timber = { mat: WOOD, ...no, course: -0.3 };
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const q = H(400 + x * 2 + z);
+      if (q > gone * 0.75)
+        b.block(x * X, 0, z * Z, 0.19, h * (0.6 + 0.45 * q), 0.19, {
+          ...timber,
+          roll: 0.07 * x * q,
+          pitch: 0.05 * z,
+        });
+    }
+  // a gable that is still up, now and then, and the rafters: a few lean where they always did, most lie inside
+  for (const e of [-1, 1]) if (H(410 + e) > gone * 0.9) for (const z of [-1, 1]) stick(b, [e * X, h * 0.95, z * Z], [e * X * 0.97, h + r * 0.95, 0], 0.07, timber); // prettier-ignore
+  for (let i = 0; i < 7; i++) {
+    const x = (i / 6 - 0.5) * (w - 0.8) + 0.3 * (H(420 + i) - 0.5),
+      e = H(430 + i) < 0.5 ? -1 : 1;
+    if (H(440 + i) > gone) stick(b, [x, h * 0.9, e * Z], [x + 0.2, h + r, -0.1 * e], 0.06, timber);
+    else stick(b, [x, 0.1, -e * Z * 0.7], [x + 1.6 * (H(450 + i) - 0.5), 0.3 + (1.35 - gone) * h * H(460 + i), e * Z * 0.9], 0.07, timber); // prettier-ignore
+  }
+  // what came down with it
+  for (let i = 0; i < 6; i++) b.block((H(470 + i) - 0.5) * (w - 1.4), -0.1, (H(480 + i) - 0.5) * (d - 1.3), 0.9 + 0.9 * H(490 + i), 0.18 + 0.3 * H(500 + i), 0.8 + 0.6 * H(510 + i), { mat: i % 3 ? THATCH : EARTH, ...no, course: -0.8, yaw: 6 * H(520 + i), tx: 0.55, tz: 0.55 }); // prettier-ignore
+  for (let i = 0; i < 4; i++) b.block((H(530 + i) - 0.5) * (w + 1.6), -0.12, (H(540 + i) < 0.5 ? -1 : 1) * (d / 2 + 0.5), 0.4, 0.2 + 0.15 * H(550 + i), 0.35, { ...foot, ...no, yaw: 6 * H(560 + i), tx: 0.8, tz: 0.8 }); // prettier-ignore
+}
+const clamp01 = v => Math.max(0, Math.min(1, v));
 // How high the ridge stands over the walls.
 const rises = p => p.d * (0.52 + 0.12 * p.seed),
   OVER = 0.55, // how far the thatch comes out over the wall
@@ -276,7 +335,7 @@ export function roofOf(p, o = {}) {
     },
   };
 }
-function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye }) {
+function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye, by }) {
   const no = { solid: false },
     timber = { mat: WOOD, ...no },
     F = -d / 2,
@@ -358,12 +417,13 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
           roll: 0.15 * j,
         });
   }
+  if (by) rewalled(b, { w, d, wall, foot, at, H, by });
   if (bad > 0.62 && H(125) < 0.6) {
     const e = H(126) < 0.5 ? -1 : 1,
       z = (H(127) - 0.5) * d * 0.5;
     prop(b, [e * (w / 2 + 0.95), 0, z], [e * (w / 2 - 0.02), wall * 0.88, z], 0.07);
   }
-  roof(b, { w, d, wall, r, ridge, H, gone, bad, seed });
+  roof(b, { w, d, wall, r, ridge, H, gone, bad, seed, by });
   if (gone < 0.4)
     keepsakes(b, {
       seed: H(130),
@@ -386,7 +446,36 @@ function frame(b, { w, d, wall, foot, r, at, H, gone, years, means, seed, dye })
     [-w / 2, ridge, 0.1],
   ]);
 }
-function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
+// The walls that had come down, shut again by people from elsewhere the way they know it: what was left of the old house is still to be seen between.
+function rewalled(b, { w, d, wall, foot, at, H, by }) {
+  const { fill, dye } = by.build,
+    F = -d / 2,
+    y = foot - 0.04,
+    h = wall - foot,
+    far = at > 0 ? -1 : 1, // the front on the side with more wall
+    from = at + far * 1.95,
+    L = w / 2 - Math.abs(from);
+  if (L > 0.5) filled(b, far * (w / 2 - L / 2), y, F - 0.02, L - 0.1, h * (by.all ? 1 : 0.75 + 0.25 * H(201)), H(202), fill, dye); // prettier-ignore
+  const ends = by.all ? [-1, 1] : [H(203) < 0.5 ? -1 : 1];
+  for (const e of ends) {
+    const k = by.all ? 1 : 0.55 + 0.35 * H(204);
+    filled(put(b, e * (w / 2 - 0.03), y, by.all ? 0 : (H(205) - 0.5) * d * (1 - k), e > 0 ? -Math.PI / 2 : Math.PI / 2), 0, 0, 0, d * k - 0.1, h * (by.all ? 1 : 0.8), H(206 + e), fill, dye); // prettier-ignore
+  }
+  const k = by.all ? 1 : 0.35 + 0.4 * H(208);
+  filled(put(b, by.all ? 0 : (H(209) - 0.5) * w * (1 - k), y, d / 2 - 0.03, Math.PI), 0, 0, 0, w * k - 0.1, h, H(210), fill, dye); // prettier-ignore
+}
+// What a people lays on a roof, one piece of a slope: the stuff, how thick, and whether it lies on top of what was there.
+const ROOFS = {
+  straw: { mat: THATCH, course: 1 },
+  turf: { turf: true },
+  boards: { rows: 7 },
+  tiles: { rows: 9, tile: [EARTH, EARTH, EARTH, 10 + 13] },
+  slate: { rows: 8, tile: [10 + 1, STONE, 10 + 1, STONE] },
+  cloth: { cloth: true },
+  hides: { cloth: true, hides: true },
+  hull: { rows: 5, hull: true },
+};
+function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed, by }) {
   const over = OVER,
     k = r / (d / 2),
     th = THICK,
@@ -399,6 +488,19 @@ function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
       b.hex([...A, ...A.map(q => [q[0], q[1] + thick, q[2]])], { mat: THATCH, ...no, ...m });
     };
   for (const e of [-1, 1]) {
+    if (by) {
+      // the pieces that had fallen in, closed with what they know; the old straw between them, if any was worth keeping
+      const at = (x, u, t) => [x, wall - over * k + (r + over * k) * u + t, e * (d / 2 + over) * (1 - u)],
+        n4 = 4,
+        new4 = i => by.all || i === Math.floor(4 * H(212 + e)) || H(214 + i + e * 5) < 0.5;
+      for (let i = 0; i < n4; i++) {
+        const x0 = -w / 2 - 0.4 + ((w + 0.8) * i) / n4,
+          x1 = x0 + (w + 0.8) / n4;
+        if (!new4(i)) slope(e, x0, x1, 0, 1, 0, th, { seed: seed * 0.9 + i * 0.02 });
+        else laid(b, by.build, at, x0, x1, th, q => H(220 + i * 10 + e * 50 + q));
+      }
+      continue;
+    }
     const parts = gone ? 4 : 1;
     for (let i = 0; i < parts; i++) {
       if (gone && hash(n + i, e + 2, 823) < gone) continue;
@@ -459,6 +561,44 @@ function roof(b, { w, d, wall, r, ridge, H, gone, bad, seed }) {
         thin: 0.7,
       });
   }
+}
+// One piece of a slope in the way of a people, from x0 to x1. at(x, u, t): a point on the roof.
+function laid(b, { roof: what, dye }, at, x0, x1, th, h) {
+  const R = ROOFS[what] ?? ROOFS.straw,
+    no = { solid: false },
+    piece = (a, c, u0, u1, t0, t1, m) => {
+      const A = [at(a, u0, t0), at(c, u0, t0), at(c, u1, t0), at(a, u1, t0)];
+      b.hex([...A, ...A.map(q => [q[0], q[1] + t1 - t0, q[2]])], { ...no, ...m });
+    };
+  if (R.rows) {
+    // boards lying over each other like scales; those who came by sea lay the strakes of a boat, and the whole bulges
+    const n = R.rows,
+      c = R.tile;
+    for (let i = 0; i < n; i++) {
+      const up = R.hull ? 0.2 * Math.sin((Math.PI * (i + 0.5)) / n) : 0.02 * h(i);
+      const w = (x1 - x0) / 3;
+      if (c) for (let j = 0; j < 3; j++) piece(x0 + j * w, x0 + (j + 1) * w, i / n, Math.min(1, (i + 1.18) / n), 0.1 + 0.03 * h(i + j * 4), 0.16 + 0.03 * h(i + j * 4), { mat: c[Math.floor(3.99 * h(i + j * 3 + 3))], glyph: -1, seed: h(i + j + 1) }); // prettier-ignore
+      else piece(x0 - 0.02, x1 + 0.02, i / n, Math.min(1, (i + 1.18) / n), 0.1 + up, 0.17 + up, { mat: WOOD, seed: h(i + 1), course: 0.2 + 0.7 * h(i + 2) }); // prettier-ignore
+    }
+    if (R.hull) for (const x of [x0 + 0.1, x1 - 0.1]) piece(x - 0.05, x + 0.05, 0.02, 1, 0.2, 0.42, { mat: WOOD, seed: h(8) }); // prettier-ignore
+  } else if (R.cloth) {
+    for (const u of [0.02, 0.5]) piece(x0, x1, u, u + 0.05, 0.02, 0.1, { mat: WOOD });
+    const n = R.hides ? 3 : 1;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < (R.hides ? 2 : 1); j++) {
+        const W = (x1 - x0) / n,
+          v = R.hides ? 0.5 : 1;
+        piece(x0 + i * W - 0.04, x0 + (i + 1) * W + 0.04, j * v, Math.min(1, (j + 1) * v + 0.06), 0.1 + 0.02 * ((i + j) % 2), 0.13 + 0.02 * ((i + j) % 2), { mat: 10 + (R.hides ? [0, 9, 11][Math.floor(2.99 * h(i + j * 3))] : dye), glyph: -1 }); // prettier-ignore
+      }
+    for (const x of [x0 + 0.25, x1 - 0.25]) piece(x - 0.03, x + 0.03, 0, 1, 0.14, 0.18, { mat: WOOD });
+  } else if (R.turf) {
+    for (let i = 0; i < 4; i++) piece(x0, x1, i / 4, (i + 1.04) / 4, 0, th * 0.9 + 0.05 * h(i), { mat: EARTH, seed: h(i + 4) }); // prettier-ignore
+    for (let i = 0; i < 5; i++) {
+      const x = x0 + (x1 - x0) * h(i + 5),
+        u = 0.1 + 0.8 * h(i + 1.5);
+      piece(x - 0.35, x + 0.35, u - 0.07, u + 0.07, th * 0.9, th + 0.09, { mat: 10 + 2, glyph: -1, tx: 0.8 });
+    }
+  } else piece(x0, x1, 0, 1, 0, th + 0.05, { mat: THATCH, course: 1, seed: h(3) });
 }
 // picked: what is left of a broken one when whoever came by has had it. 1: no wheels, no load, no good boards any more; 2: hardly anything.
 export function cart(b, x, y, z, yaw, o = {}) {
@@ -535,6 +675,19 @@ function wagon(b, x, y, z, yaw, { broken, picked = 0, load = 0 }) {
 }
 
 const THIN = 65; // from how far off thin things are still drawn
+// How far a house has fallen in that nobody has lived in since that day.
+export const fallen = (world, day) => Math.max(0.05, Math.min(0.95, 0.15 + ((world.day - day) / YEAR) * 0.4));
+// What stands before the first house of a part, on the side where there is room. g: how high the ground is.
+export function markOf(b, p, build, g, seed = p.seed) {
+  const e = seed < 0.5 ? -1 : 1,
+    u = e * (p.w / 2 + 0.6),
+    v = -p.d / 2 - 1.9,
+    c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw),
+    x = p.x + u * c + v * s,
+    z = p.z - u * s + v * c;
+  marked(b, build.mark, x, g(x, z), z, p.yaw, seed, build.dye);
+}
 export class Homes {
   // land: { homes, road(x, z), sample(x, z), dry(x, z) }. Each home carries its own world, so there can be many worlds side by side.
   constructor(stage, land) {
@@ -739,7 +892,9 @@ export class Homes {
     for (const h of this.list) {
       const { world } = h,
         q = world.s.places[h.id],
+        A = world.books?.[h.id]?.().again,
         D = Math.hypot(eye.x - h.x, eye.z - h.z);
+      ordered(h, A);
       if (D > far) {
         if (h.sig) {
           this.drop(h.id);
@@ -764,13 +919,14 @@ export class Homes {
                 Math.min(5, Math.round(q.stock.timber / 14)) * n,
                 away < 0 ? -1 : Math.min(8, Math.ceil(away * 5)),
                 !!q.dig * n,
+                A && [h.parts, A.fell.map(f => Math.min(8, Math.ceil(((world.day - f) / YEAR) * 5)))].join(),
               ].join(),
         ];
       sig[0] += crown(world, h.id)?.dye ?? ''; // another banner is up at once, even while one looks
       if ((h.sig && h.sig[0] === sig[0] && h.sig[1] === sig[1]) || left < 1) continue;
       left--;
       h.sig = sig;
-      this.home(h, q, world, away);
+      this.home(h, q, world, away, A);
     }
     this.more?.(all, () => left-- > 0);
     const marks = worlds
@@ -793,8 +949,10 @@ export class Homes {
     m.stage = old > PICKED * days ? 1 : 0;
     return old < days;
   }
-  home(h, q, world, away) {
+  home(h, q, world, away, A) {
     const b = new Mason(hash(Math.round(h.x), 3, 841)),
+      weeds = [], // where things grow in a town that is lived in
+      lost = on => (A && on ? A.fell.length : 0), // houses somebody left, and nobody has taken yet
       d = { x: h.x, y: h.y, z: h.z, yaw: 0 },
       on = q.folk,
       gone = away > 0 ? Math.min(0.95, 0.15 + away * 0.4) : 0,
@@ -805,10 +963,24 @@ export class Homes {
     }
     const g = (x, z) => this.land.sample(h.x + x, h.z + z) - h.y;
     h.plots.forEach((p, i) => {
-      if (i < q.houses)
+      const L = on && i < q.houses && lodging(A, i);
+      if (L) {
+        const { build } = L.w;
+        house(b, p, {
+          dye: build.dye,
+          years: L.mended ? 0.75 : 0.3,
+          means: 0.5,
+          by: { build, all: !L.mended },
+        });
+        if (L.first) markOf(b, p, build, g);
+      } else if (i < q.houses)
         house(b, p, { gone, dye: on ? colours(world, on).dye : null, ...(i ? {} : { means: 0.8 }) });
-      else if (isHut(h, i, q)) house(b, hut(p), { gone, means: 0, years: 0.6 });
-      else if (i < q.houses + q.burnt) house(b, p, { burnt: true });
+      else if (i < q.houses + lost(on)) {
+        const s = b.solids.length;
+        house(b, p, { gone: fallen(world, A.fell[i - q.houses]) });
+        weeds.push(...b.solids.slice(s));
+      } else if (isHut(h, i, q)) house(b, hut(p), { gone, means: 0, years: 0.6 });
+      else if (i < q.houses + lost(on) + q.burnt) house(b, p, { burnt: true });
     });
     firestones(b, 0.85, Math.round(h.x + h.z));
     if (on) {
@@ -979,7 +1151,9 @@ export class Homes {
             tufts: Math.round(130 * gone),
             long: 2.6,
           })
-        : null;
+        : weeds.length
+          ? overgrow(weeds, { seed: 0.37, floor: g, strands: 9 * lost(on), ivy: 5 * lost(on), tufts: 15 * lost(on), long: 2 }) // prettier-ignore
+          : null;
     this.thing(h.id, d, b, { flags, green, reach: 75 });
   }
   mark(m, i) {

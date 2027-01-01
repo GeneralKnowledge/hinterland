@@ -552,7 +552,7 @@ export class Folkways {
         why: 'faith',
         since: floor(day),
       };
-      trade.s.nodes[b.from].folk -= 1;
+      trade.s.nodes[b.from].folk = max(0, trade.s.nodes[b.from].folk - 1);
       b.men.push(m);
       F.prophet = { i: m.i, n: m.n, of: e.thing, since: floor(day), why: o?.id };
       this.#note('a prophet came', floor(day), b.x, b.z, { by: b.id, name: m.n, what: e.thing, w: 1, why: because(o?.id) }); // prettier-ignore

@@ -50,6 +50,7 @@ import { Court, POSTS } from './court.js';
 import { Borne, lies } from './borne.js';
 import { Mail } from './mail.js';
 import { because } from './ledger.js';
+import { Again } from './again.js';
 const STEPS = 96,
   PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
   WOOD = 0.8,
@@ -112,6 +113,7 @@ export class Trade {
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
     if (set.mail) this.mail = new Mail(this); // what people write to those who have left (mail.js)
     this.follows = new Follows(this); // what the others make of what happens
+    this.again = new Again(this); // places that empty, and who lives in them next (again.js)
     // How much of the wood round a town still stands, and of its game, 0 to 1. A game with trees and deer that can be gone says so itself.
     this.land = { woods: () => 1, game: () => 1 };
     if (set.needs) this.needs = new Needs(this);
@@ -217,6 +219,9 @@ export class Trade {
         }),
       [like, many] = ALIKE[n.craft] ?? [];
     for (const k of ['folk', 'hunger', 'houses', 'burnt', 'huts', 'more', 'coin']) link(book, k, N, k);
+    // k people have gone to live there, where nobody did. here, from: what this place and theirs are called in their own country (world.js)
+    book.found = (k, here, from) => this.again.found(n, N, k, from && n.id.slice(0, -here.length) + from);
+    Object.defineProperty(book, 'again', { enumerable: true, get: () => N.again });
     Object.defineProperty(book, 'side', { enumerable: true, get: () => N.side });
     Object.defineProperty(book, 'crown', { enumerable: true, get: () => this.set.sides[N.side] });
     if (!n.own) {
@@ -259,6 +264,7 @@ export class Trade {
       edge.since = Math.floor(this.day - 96 * (1 + 8 * this.r('outside')));
     }
     for (const n of this.set.nodes) if (n.out > 0 && !n.own) this.#past(n, s.nodes[n.id]);
+    if (this.set.again) this.again.past();
     this.purses.begin();
     for (let i = 0; i < 3; i++) this.#gather();
   }
@@ -709,6 +715,7 @@ export class Trade {
         this.#step();
         n++;
       }
+      if (n && this.set.again) this.again.sends();
     } finally {
       this.running = false;
     }
@@ -1916,7 +1923,11 @@ export class Trade {
     if (n.kind === 'town') {
       // where everybody is known by name (own), somebody else counts them every day, and a handful still live there and trade; it is empty when it is empty, and said once
       if (n.own && N.folk > 0) N.left = null;
-      if (N.folk < (n.own ? 1 : 6)) {
+      if (this.again.keeps(n)) {
+        if (this.again.bare(N)) return this.again.waits(n, N);
+        if (this.again.dwindles(n, N)) return;
+        this.again.fills(n, N);
+      } else if (N.folk < (n.own ? 1 : 6)) {
         if (n.own) {
           if (N.left != null) return;
           N.left = this.day;
@@ -2028,7 +2039,11 @@ export class Trade {
     this.#outside(n, N, S);
     W?.dawn(season);
   }
+  // Gives back where that is, or null where nobody takes them in.
   // Whoever leaves a place goes where there is bread and nobody turns them away: the next town of their own crown that has some, or else the gates of its city.
+  seeks(...o) {
+    return this.#seek(...o);
+  }
   #seek(n, N, k) {
     const { nodes } = this.s,
       to =
@@ -2046,9 +2061,10 @@ export class Trade {
             Math.hypot(q.x - n.x, q.z - n.z) < 2500,
         ) ?? this.node[this.set.sides[N.side].seat],
       T = nodes[to.id];
-    if (to === n || T.hunger > 0.3) return;
+    if (to === n || T.hunger > 0.3) return null;
     if (T.edge) T.edge.folk += k;
     else T.folk += k;
+    return to;
   }
   // A town that has no house for everybody has huts at its edge, one for each family that came to stay. A hut that has stood for a year or two, in a place
   // that can feed it, is built anew as a house, and from then on it is part of the town. So a town can become bigger than anybody had meant it to be.
@@ -2131,6 +2147,7 @@ export class Trade {
   }
   // Houses go up where people lie too close, on the ashes first. It takes hands, and timber: a town that fells its own is sooner done.
   #roofs(n, N) {
+    if (N.again?.fell.length) return; // there are walls that only want mending (again.js)
     if (N.folk < N.houses * (N.burnt ? 4 : 5) || N.houses >= (n.plots ?? 9) + N.more || N.hunger > 0.3)
       return;
     const own = n.craft === 'wood',
@@ -2470,6 +2487,11 @@ export class Trade {
       foe = N.side;
     if (foe === p.side && this.s.war) return this.musters.holds(p, 'ours', p.why); // it is theirs already
     if (foe === p.side || !this.musters.believes(p, foe) || N.sat > this.day) return this.back(p);
+    if (this.again.bare(N)) {
+      // there is nobody to take it from, and nothing that burns
+      N.side = p.side;
+      return this.back(p);
+    }
     const S = s.sides[foe],
       city = n.kind === 'city',
       ready = this.day - (N.warned ?? -9) < 3, // somebody has let a bird go (pigeons.js), and they stand there with what they have

@@ -5,7 +5,7 @@
 //   add(kind, at)     at: { all() => [[id, owner, holder, cost, far]], gives(id, to), renamed(a, b) }; the key of a thing is 'kind:id'. owner: whose it is by right; holder:
 //                     who has it, where that is somebody else; cost: coin they have put into it, where they have it in good faith; far:
 //                     they may live in two places, and it is known all the same
-//                     keeps: true where it sees to those who are left by itself
+//                     node(id): the place it belongs to, where a thing stays in one; keeps: true where it sees to those who are left by itself
 //   whose(key), of(owner) => keys, gives(key, to)
 // An owner is a person (residents.js), 'you', a gang or a band, `at:node` or `guards:node` for what belongs to a place. Who goes away keeps what is theirs; what
 // somebody leaves behind who is dead falls to their house, and to the place where there is none.
@@ -17,6 +17,7 @@
 // Somebody's word. Kept in trade.s.owns:
 //   words   [{ by, to, what, n, until, e, name, of, node, house }]   what somebody has promised somebody
 //   stood   { id: [kept, broken] }        how often, for whoever has to decide whether to believe them
+//   sore    [{ by, to, what, n, key, until, e }]   who was refused, and will not leave it at that
 //   left    { key: [owner, house, node] } where the owner lived when last seen, for when they are dead
 //   yours   [{ e, to, name, node, what, n, key, day, known }]   what whoever is playing has of somebody's. known: the day they found out
 import { Cases } from './cases.js';
@@ -85,6 +86,8 @@ export class Owns {
     this.trade.follows?.renamed(a, b);
     const { s } = this;
     for (const w of s.words) for (const f of ['by', 'to']) if (w[f] === a) w[f] = b;
+    for (const o of s.sore ?? []) for (const f of ['by', 'to']) if (o[f] === a) o[f] = b;
+    for (const key in s.left) if (s.left[key][0] === a) s.left[key][0] = b; // where they lived is where their people are
     for (const y of s.yours) if (y.to === a) y.to = b;
     if (s.stood[a]) ((s.stood[b] = s.stood[a]), delete s.stood[a]);
     for (const id in this.trade.s.cases ?? {}) this.book(id).renamed(a, b);
@@ -117,7 +120,8 @@ export class Owns {
         if (was) now[key] = was;
         continue;
       }
-      const node = was?.[2],
+      const node =
+          was?.[2] ?? this.from[key.slice(0, key.indexOf(':'))].node?.(key.slice(key.indexOf(':') + 1)),
         q = was && this.#heir(id, was[1], node);
       if (!node) continue; // nobody knows where they lived
       this.gives(key, q?.id ?? `at:${node}`);
@@ -177,7 +181,7 @@ export class Owns {
         ((q.coin -= n), (p.coin += n));
         if (cost - n >= 2) this.promises(q, p, { what: 'coin', n: floor(cost - n), days: 48, why });
       } else {
-        const no = this.#refused(p, q, { ...say, why });
+        const no = this.#refused(p, q, { ...say, key, why });
         kind.last?.(id, no);
       }
     }
@@ -272,7 +276,13 @@ export class Owns {
       C.night(day, w => this.#near(w));
       for (const c of C.s.open.filter(c => c.brought < day)) this.#door(C, c, day);
     }
-    for (const w of [...s.words]) if (day >= w.until) this.#due(w, day);
+    for (const o of [...(s.sore ?? [])]) this.#fetches(o, day);
+    for (const w of [...s.words]) {
+      if (w.what === 'a kindness') continue; // nobody waits for that
+      const p = this.is(w.by);
+      if (p) w.from = [p.house, p.node];
+      if (day >= w.until || (!p && this.#dead(w.by))) this.#due(w, day);
+    }
     for (const y of [...s.yours]) {
       if (day - y.day > OLD || !this.is(y.to)) s.yours.splice(s.yours.indexOf(y), 1);
       else if (y.known === undefined) this.r() < 0.05 && ((y.known = day), this.#minds(y));
@@ -323,7 +333,7 @@ export class Owns {
       this.promises(p, q, { what: c.what, n: c.n, days: 8 + floor(10 * this.r()), why });
       return void C.rests(c.id, day, 'promised');
     }
-    this.#refused(p, q, { ...say, why });
+    this.#refused(p, q, { ...say, key: c.key, why });
     C.books(p.id, { day, w: 0.7, e: c.id });
     C.rests(c.id, day, 'refused');
   }
@@ -355,10 +365,30 @@ export class Owns {
       lives.happened({ who: [q.id], thing: k.id, living: 1, did: 'was let down by', hurt: 0.35 });
     }
   }
-  #refused(p, q, say) {
+  // Who was refused may go and fetch it. It happens once, by those who are bitter enough and not too mild, and whoever it is taken from has nobody to complain to: it was not
+  // theirs. So this is where it ends, but not what the two think of each other.
+  #fetches(o, day) {
+    const { lives, residents } = this.trade,
+      { sore } = this.s,
+      q = this.is(o.by),
+      p = this.is(o.to);
+    if (day > o.until || this.#dead(o.by) || this.#dead(o.to)) return void sore.splice(sore.indexOf(o), 1);
+    if (!q || !p || q.node !== p.node || this.r() > 0.06 * (1 - q.care) * max(0, -2 * lives.feels(q.id, p.id))) return; // prettier-ignore
+    sore.splice(sore.indexOf(o), 1);
+    const n = this.#has(p, { ...o, to: q.id });
+    if (!(n > 0)) return;
+    this.#back(p, q, o, n);
+    this.#note('fetched it themselves', q, { by: q.id, of: q.name, to: p.id, name: p.name, what: o.what, n, w: 1, why: because(o.e) }); // prettier-ignore
+    lives.happened({ who: [p.id, ...residents.kin(p.id).slice(0, 3).map(k => k.id)], thing: q.id, living: 1, did: 'was robbed by', hurt: 0.4, loss: 0.2 }); // prettier-ignore
+    lives.happened({ who: [q.id], thing: p.id, living: 1, did: 'fetched it from', relief: 0.5, good: 0.2 });
+  }
+  #refused(p, q, { key, ...say }) {
     const { lives, residents } = this.trade;
     const e = this.#note('would not give it back', q, { ...say, w: 1 });
     lives.happened({ who: [p.id], to: q.id, living: 1, did: 'kept what was theirs', wrong: 0.55, loss: 0.2 });
+    lives.happened({ who: [q.id], thing: p.id, living: 1, did: 'was let down by', hurt: 0.5, loss: 0.2 });
+    this.word(p.id, false); // and nobody there lends them anything soon
+    (this.s.sore ??= []).push({ by: q.id, to: p.id, what: say.what, n: say.n ?? 1, key, until: floor(this.trade.day) + OLD, e: e?.id }); // prettier-ignore
     const kin = residents.kin(q.id).filter(k => k.id !== p.id).slice(0, 4); // prettier-ignore
     if (kin.length)
       lives.happened({ who: kin.map(k => k.id), thing: p.id, living: 1, did: 'heard about', hurt: 0.3 });
@@ -420,12 +450,19 @@ export class Owns {
     if (!q && this.#dead(w.to)) {
       // it is owed to those who are left
       q = this.#heir(w.to, w.house, w.node);
-      if (!q) return void out();
+      if (!q) return void (out(), this.#ends(w, 'lender'));
       w.to = q.id;
+    }
+    if (this.#dead(w.by)) {
+      // and owed by those who are left, who have some days for it
+      const k = this.#heir(w.by, ...(w.from ?? []));
+      if (!k || k.id === w.to) return void (out(), k || this.#ends(w, 'debtor'));
+      const e = this.#note('has it to pay now', k, { who: k.id, name: k.name, mind: w.to, of: w.of, for: w.name, what: w.what, n: w.n, w: 1, why: because(w.e) }); // prettier-ignore
+      return void Object.assign(w, { by: k.id, name: k.name, from: [k.house, k.node], until: max(w.until, day + 24), e: e?.id ?? w.e }); // prettier-ignore
     }
     // one of them is away: it is waited for
     if (!p || !q) {
-      if (day - w.until > WAITS || this.#dead(w.by)) out();
+      if (day - w.until > WAITS) (out(), this.#ends(w, 'away'), this.word(w.by, false, w.to));
       return;
     }
     const has = this.#has(p, w),
@@ -440,6 +477,13 @@ export class Owns {
     if (!w.again && p.coin < 2 && this.trust(p.id, q.id) > 0.5) return void s.words.push({ ...w, until: day + 12, again: 1 }); // prettier-ignore
     this.#note('broke their word', q, { by: p.id, name: p.name, to: q.id, of: q.name, what: w.what, n: w.n, w: 1, why }); // prettier-ignore
     this.word(p.id, false, q.id);
+  }
+
+  // Nobody will pay that any more. why: 'debtor' or 'lender' where one of them is dead and has left nobody, 'away' where it has been waited for long enough.
+  #ends(w, how) {
+    const { trade } = this,
+      n = trade.node[w.node];
+    if (n) trade.note('never to be paid', n, { node: w.node, mind: w.to, name: w.name, of: w.of, how, what: w.what, n: w.n, w: how === 'lender' ? 0 : 1, why: because(w.e) }); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- whoever is playing

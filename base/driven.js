@@ -90,10 +90,30 @@ export class Driven {
       { owns, residents, lives } = trade,
       q = owns.is(owner),
       name = NAMES[floor(own(`${pen} ${n}`, 71) * NAMES.length)],
-      o = { id: trade.s.next++, kind, name, pen, n, owner, by: g.id, home: this.#house(q), day: floor(trade.day) };
+      o = {
+        id: trade.s.next++,
+        kind,
+        name,
+        pen,
+        n,
+        owner,
+        by: g.id,
+        home: this.#house(q),
+        day: floor(trade.day),
+      };
     this.l.push(o);
-    const e = this.#note('took the beast', o, q.node, { by: g.id, to: owner, of: q.name, w: 1, why: because(g.why) });
+    const e = this.#note('took the beast', o, q.node, {
+      by: g.id,
+      to: owner,
+      of: q.name,
+      w: 1,
+      why: because(g.why),
+    });
     lives.happened({ who: [owner, ...residents.kin(owner).slice(0, 3).map(k => k.id)], thing: name, did: 'lost', loss: 0.5, place: trade.node[q.node]?.name }); // prettier-ignore
+    lives.happened({ who: [owner], thing: g.id, did: 'was robbed by', hurt: 0.4 });
+    // whoever led them is asked for it on the day they are somebody's neighbour again, however late that is (owns.js)
+    const by = g.men.find(m => owns.awaits(m.i));
+    if (by) owns.taken({ by: by.i, to: owner, what: 'coin', n: WORTH[kind], worth: WORTH[kind], why: e?.id, saw: [owner] }); // prettier-ignore
     // one of them grew up there, or has people there
     for (const m of g.men) {
       const k = residents.whose(m.i).find(k => k.p && k.id !== owner && (k.p.node === q.node || k.p.node === trade.node[q.node]?.to)); // prettier-ignore

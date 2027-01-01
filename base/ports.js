@@ -158,7 +158,9 @@ export class Port {
       // their old place at the oar or on the quay, or whoever has it now
       work: (id, { own }, again) => {
         const p = mine(id),
-          slot = again ? Object.keys(this.s.empty).find(k => k[0] !== 'b' || !this.s.boats[+k[1]].gone) : own?.slot;
+          slot = again
+            ? Object.keys(this.s.empty).find(k => k[0] !== 'b' || !this.s.boats[+k[1]].gone)
+            : own?.slot;
         if (!p || p.slot || !slot) return null;
         const q = this.at(slot),
           what = slot[0] === 'b' ? 'oar' : 'quay';
@@ -295,14 +297,18 @@ export class Port {
       },
       renamed: (a, b) => {
         for (const B of P.s.boats) if (B.owner === a) B.owner = b;
-        for (const h of Object.values(P.s.houses)) for (const f of ['by', 'to', 'was']) if (h.owes?.[f] === a) h.owes[f] = b;
+        for (const h of Object.values(P.s.houses))
+          for (const f of ['by', 'to', 'was']) if (h.owes?.[f] === a) h.owes[f] = b;
       },
     };
   }
   // Somebody of here is home again, with their own where there are any left; or somebody new is sent.
   #takes(q) {
     const { s } = this,
-      kin = Object.keys(q.kin).filter(k => k.startsWith(this.name(''))).map(k => this.find(k)).find(Boolean),
+      kin = Object.keys(q.kin)
+        .filter(k => k.startsWith(this.name('')))
+        .map(k => this.find(k))
+        .find(Boolean),
       h = kin ? s.houses[kin.house] : this.#home(0),
       p = this.#person(h.id, q.sex ?? 0, q.age, null, q.name),
       was = q.was && +q.was.split(':').at(-1);
@@ -555,7 +561,15 @@ export class Port {
       rich.coin -= n;
       h.coin += n;
       const e = trade.note('lent for a boat', trade.node[rich.node], { node: rich.node, by: rich.id, name: rich.name, to: this.id, who: this.name(head.id), of: head.name, n, why: because(B.e), w: 2 }); // prettier-ignore
-      h.owes = { by: this.name(head.id), to: rich.id, name: rich.name, node: rich.node, n: round(n * 1.2), e: e?.id, day };
+      h.owes = {
+        by: this.name(head.id),
+        to: rich.id,
+        name: rich.name,
+        node: rich.node,
+        n: round(n * 1.2),
+        e: e?.id,
+        day,
+      };
     }
     const K = this.N.stock;
     if (h.coin < BOAT.coin * 0.75 || K.wood < BOAT.wood) return;
@@ -572,7 +586,13 @@ export class Port {
       p = h && this.#skip(h);
     const e = this.note('new boat', { name: p?.name, n: k + 1, of: h?.owes?.name, why: because(B.e, h?.owes?.e), w: 1 }); // prettier-ignore
     // whose the old one was, theirs is the new one, whoever had it built
-    this.s.boats[k] = { gear: B.gear, got: B.got, e: e?.id, owner: B.owner ?? (p && this.name(p.id)), paid: B.paid };
+    this.s.boats[k] = {
+      gear: B.gear,
+      got: B.got,
+      e: e?.id,
+      owner: B.owner ?? (p && this.name(p.id)),
+      paid: B.paid,
+    };
     (this.next ??= [])[k] = 0;
   }
   #repays(h, n) {
@@ -583,7 +603,8 @@ export class Port {
     if (n <= 0) return;
     h.coin -= n;
     o.n -= n;
-    if (this.s.boats[h.boat]) this.s.boats[h.boat].paid = round(((this.s.boats[h.boat].paid ?? 0) + n) * 10) / 10;
+    if (this.s.boats[h.boat])
+      this.s.boats[h.boat].paid = round(((this.s.boats[h.boat].paid ?? 0) + n) * 10) / 10;
     if (p && !p.gone) p.coin += n;
     else trade.purses.put(o.node, n);
     if (o.n > 0.5) return;
@@ -842,6 +863,7 @@ export class Ports {
         const [o, k] = of(key);
         o?.gives(k, to);
       },
+      node: key => this.of(key.slice(0, key.lastIndexOf('.')))?.id,
       renamed: (a, b) => l.forEach(o => o.renamed(a, b)),
     };
   }

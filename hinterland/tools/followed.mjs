@@ -212,7 +212,7 @@ function inside(stories) {
         out[k].first = [books.land, o.e];
         step(k, 'A named farmer owns the cow', true, `trade.owns knows her as beast:${q.id}`);
         step(k, 'A robber steals her', 'by hand', 'through the same function robbers use by themselves now');
-        const acts = came.filter(e => [e.by, e.who, e.mind].includes(o.owner) || ['asked for it back', 'asked the wrong one', 'asked their people', 'saw the beast again'].includes(e.kind)); // prettier-ignore
+        const acts = came.filter(e => [e.by, e.who, e.mind].includes(o.owner) || ['asked for it back', 'asked the wrong one', 'asked their people', 'saw the beast again', 'fetched it themselves'].includes(e.kind)); // prettier-ignore
         step(
           k,
           'The farmer notices',
@@ -224,7 +224,7 @@ function inside(stories) {
         step(k, 'The farmer does something about it', acts.length > 0, tells(acts));
         step(k, 'She is sold, or comes back', sold.length + is('the beast came home').length > 0, tells([...sold, ...end]) || (q.dead ? 'she is dead' : 'the robbers still have her')); // prettier-ignore
         step(k, 'The farmer has less milk', o.less, 'she is not in the pen, and gives none');
-        const other = came.filter(e => ['made it good', 'would not answer for them', 'asked their people', 'asked for it back', 'let them keep it', 'would not give it back', 'brought it back'].includes(e.kind)); // prettier-ignore
+        const other = came.filter(e => ['made it good', 'would not answer for them', 'asked their people', 'asked for it back', 'fetched it themselves', 'let them keep it', 'would not give it back', 'brought it back'].includes(e.kind)); // prettier-ignore
         step(k, "It reaches the robber's family, or whoever bought her", other.length > 0, tells(other));
       },
     };
@@ -330,7 +330,7 @@ function inside(stories) {
       const since = after.filter(e => e.day >= (o.wild.home ?? 1e9) && [e.who, e.by, e.mind, e.to].some(x => x && (x === q?.id || x === o.id))), // prettier-ignore
         slot = o.place;
       step(k, 'Saltwick has to find a place for them', !!slot, slot ? (slot[0] === 'b' ? `at an oar of boat ${+slot[1] + 1}` : 'work on land') : 'no work'); // prettier-ignore
-      step(k, 'Somebody answers for what they left: the boat, the debt', since.some(e => /word|debt|boat|paid|asked|gave/.test(e.kind)), since.map(said).slice(0, 3).join('; ') || 'nobody says a word about it'); // prettier-ignore
+      step(k, 'Somebody answers for what they left: the boat, the debt', since.some(e => /word|debt|boat|paid|asked|gave|fetched|place|others live/.test(e.kind)), since.map(said).slice(0, 3).join('; ') || 'nobody says a word about it'); // prettier-ignore
       out[k].came = came;
     },
   };
@@ -429,7 +429,7 @@ function inside(stories) {
   for (const k in acts) acts[k].away = Math.round((stories.years - 0.7) * YEAR);
   // What has to hold for whatever is somebody's (base/owns.js), looked at every day: nothing is two people's or in two places, nothing is nobody's, no debt is gone
   // without a word, and nobody answers one deed twice.
-  const ANSWERS = ['asked for it back', 'asked the wrong one', 'owned to it', 'brought it back', 'let them keep it', 'would not give it back', 'gave their word', 'kept their word', 'broke their word', 'took over the boat', 'left with the debt', 'paid back', 'never paid back', 'asked their people', 'made it good', 'would not answer for them', 'bought another', 'the beast came home', 'saw the beast again'], // prettier-ignore
+  const ANSWERS = ['asked for it back', 'asked the wrong one', 'owned to it', 'brought it back', 'let them keep it', 'would not give it back', 'gave their word', 'kept their word', 'broke their word', 'took over the boat', 'left with the debt', 'paid back', 'never paid back', 'fetched it themselves', 'asked their people', 'made it good', 'would not answer for them', 'bought another', 'the beast came home', 'saw the beast again'], // prettier-ignore
     rules = {
       things: new Set(),
       words: new Map(),
@@ -446,7 +446,7 @@ function inside(stories) {
       const { owns } = T,
         seen = new Map(),
         days = day() - begun,
-        known = id => id === 'you' || /^(at|guards|rider):/.test(id) || T.gang(id) || T.bands.of(id) || owns.is(id) || owns.awaits(id); // prettier-ignore
+        known = id => id === 'you' || /^(at|guards|rider):/.test(id) || T.gang(id) || T.bands.of(id) || owns.is(id) || owns.awaits(id) || (b.w.people.some(p => p.id === id) && b.is(id)); // prettier-ignore
       for (const kind in owns.from)
         for (const [id, owner, holder] of owns.from[kind].all()) {
           const key = `${kind}:${id}`;
@@ -465,7 +465,7 @@ function inside(stories) {
       for (const [w] of rules.words) {
         if (owns.s.words.includes(w)) continue;
         rules.words.delete(w);
-        if (late.some(e => /^(kept|broke) their word$|paid back$/.test(e.kind) && (e.by === w.by || e.mind === w.to)) || owns.s.words.some(v => v.to === w.to && v.by === w.by && v.what === w.what)) rules.n.settled++; // prettier-ignore
+        if (late.some(e => /^(kept|broke) their word$|paid back$|^never to be paid$/.test(e.kind) && (e.by === w.by || e.mind === w.to)) || owns.s.words.some(v => v.to === w.to && v.by === w.by && v.what === w.what)) rules.n.settled++; // prettier-ignore
         else wrong('gone', `day ${days}: ${w.n} ${w.what} that ${w.name} owed ${w.of} (${owns.is(w.by) ? 'here' : owns.awaits(w.by) ? 'away' : 'dead'}; ${owns.is(w.to) ? 'here' : owns.awaits(w.to) ? 'away' : 'dead'})`); // prettier-ignore
       }
       for (const e of l)

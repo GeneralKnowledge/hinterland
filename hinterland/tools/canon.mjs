@@ -27,7 +27,25 @@ const STORIES = {
       ) // prettier-ignore
       .map(o => ({ id: o.e.id, day: o.e.day, says: o.says }));
   },
-  'Sigea: somebody is hanged for what another did': ({ land }) => land.filter(o => o.e.what === 'rope' && o.e.did === 'came out').map(o => ({ id: o.e.id, day: o.e.day, says: o.says })), // prettier-ignore
+  // `right`: it was found out. Until evidence came into the game that was written down by itself ('came out'); since then somebody has to know and say so, and it ends with
+  // 'their name was cleared', whose causes lead back to the blame, and where there was a rope, to that. A name cleared of a blame without a rope counts as well.
+  'Sigea: somebody is hanged or blamed for what another did': ({ land, lid }) => {
+    const roots = o => {
+        const all = new Set();
+        const go = id => all.has(id) || (all.add(id), [lid.get(id)?.e.why ?? []].flat().forEach(go));
+        go(o.e.id);
+        return all;
+      },
+      out = land.filter(o => o.e.kind === 'their name was cleared' || (o.e.what === 'rope' && o.e.did === 'came out')).map(o => ({ o, of: roots(o) })), // prettier-ignore
+      rope = land.filter(
+        o => o.e.what === 'rope' && o.e.lies && !['came out', 'speak', 'pay'].includes(o.e.did),
+      ),
+      told = o => ({ id: o.e.id, day: o.e.day, says: o.says });
+    return [
+      ...rope.map(o => ({ ...told(o), right: out.find(x => x.of.has(o.e.id))?.o.says ?? null })),
+      ...out.filter(x => !rope.some(o => x.of.has(o.e.id))).map(x => ({ ...told(x.o), right: x.o.says })),
+    ];
+  },
   'Gifts on the step: a tie made of things alone, and then nothing on the step': ({ land }) =>
     land
       .filter(o => o.e.kind === 'no more on the step')
@@ -80,7 +98,7 @@ const STORIES = {
 };
 // What came of it afterwards: every deed of the land that gives this one as its cause. Today there is none where the wrong one died for it; when somebody can find
 // out, doubt it, own up or keep silent, it has to name the deed in its `why`, and then it is counted here.
-const AFTER = ['Yorick', 'Sigea'];
+const AFTER = ['Yorick'];
 // What must not happen. Each gives what it found.
 const FAULTS = {
   'killed, and about again under the same name': ({ land }) => {
@@ -96,12 +114,8 @@ const FAULTS = {
   'an inner number in a sentence': ({ all }) =>
     all.filter(o => /\b[pe]\d+\b|#\d|undefined|THREW|\[object/.test(o.says ?? '')),
   'thrown at one and hitting another, and the words name the first': ({ village }) => village.filter(o => o.e.kind === 'threw' && o.e.more?.hit && o.e.more.hit !== o.e.to && / and hit the /.test(o.says)), // prettier-ignore
-  'an affair behind the back of whoever the other one lives with': ({ village }) => {
-    const by = new Map(
-      village.filter(o => o.e.kind === 'affair').map(o => [o.e.by + o.e.more?.with?.[0], o]),
-    );
-    return [...by.values()].filter(o => by.get(o.e.more?.with?.[0] + o.e.by)?.e.why?.[0] === o.e.id);
-  },
+  'an affair told as if it were behind the back of their own': ({ village }) =>
+    village.filter(o => o.e.kind === 'affair' && / seeing somebody else behind the back of /.test(o.says)),
   'broken grammar (there is ducks; an exception, but not)': ({ all }) =>
     all.filter(o => /there is ducks|an exception, but not/.test(o.says ?? '')),
 };
@@ -135,6 +149,8 @@ for (const k in STORIES) {
     ws = new Set(l.map(o => o.w));
   console.log(`${l.length ? 'yes' : 'NO '}  ${k}: ${l.length} in ${ws.size} of ${files.length} worlds`);
   for (const w of [...ws].slice(0, 3)) console.log(line(l.find(o => o.w === w)));
+  if (l.some(o => 'right' in o))
+    console.log(`     found out in the end: ${l.filter(o => o.right).length} of ${l.length}`);
   if (AFTER.includes(k.split(':')[0]))
     console.log(`     anything that came of it afterwards: ${l.filter(o => o.after).length} of ${l.length}`);
 }

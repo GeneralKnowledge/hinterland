@@ -816,6 +816,30 @@ export class Village {
     if (n > 0) L.brings(h, what, n);
     else if (n < 0 && L.has(h, what)) L.leaves(h, what, Math.min(-n, L.has(h, what)));
   }
+  // Who somebody is, for wherever they go (base/residents.js). What they are to each other stands in the book here, and stays there.
+  self(id) {
+    const { L, b } = this;
+    if (!L || !/^p\d+$/.test(id) || !b.w.people.some(o => o.id === id) || !b.is(id)) return null;
+    const t = L.temper(id),
+      kin = {},
+      put = (l, is) => l.forEach(q => q && q !== id && b.is(q) && (kin[q] ??= is)),
+      { father, mother } = b.get(id);
+    put([L.kin.wed(id)], 'wed');
+    put([father, mother], 'parent');
+    put(L.kin.children(id), 'child');
+    put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
+    return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
+  }
+  // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.
+  takes(node, q) {
+    const s = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
+    if (!s || !/^p\d+$/.test(q.was)) return null;
+    this.#catch();
+    if (!this.b.w.people.some(o => o.id === q.was)) return null;
+    const e = this.L.comesHome(q.was, this.L.at[s], q.coin);
+    this.done = -1;
+    return e && q.was;
+  }
   goes(id, why, how = null) {
     if (why === 'dead' && how) {
       if (this.#is(id)) this.L.die(id, how, []);

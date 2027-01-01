@@ -199,7 +199,8 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | What is heard | `hearing.js`, which tells `base/nature.js` what there is round the traveller | a part offers `spots()`: where its water is heard from. Whoever hammers or chops (`act`) is heard by itself |
 | When there is music, and which | `js/game/tunes.js` says where one is and how much music is welcome; `base/music.js` plays it | songs go into `music/` with `tools/songs.mjs`: see `music/README.md` |
 | Being somewhere else at once: `visit`, `soar`, `sleep`, `pass` | `going.js` | |
-| Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)` |
+| Title, menu, keys and buttons; the pages; news at the foot of the picture | `menu.js`, `pages.js`, `news.js` | `g.hint(line, seconds)`; whoever has something to say about how one feels pushes a function on `g.feels` |
+| How it is played: the list, and what is told along the way | `ways.js`, `teach.js` | `g.teach(dt)` |
 | Saving, beginning again, setting a game aside for a test | `saving.js`, with `base/keep.js` | offers `save()` and `load()` |
 | When everything happens | `js/living.js`, one clock (`base/clock.js`) for the roads, the peoples of all lands, the two villages, the farms and the streets of the cities. They go by `g.date()`, and where the traveller stands makes no difference; `tools/parked.mjs` says if it does | whoever wants to know how things stand calls `g.living.advance(day)` first. Nothing in the simulation asks who is near |
 | What follows from what | `base/follows.js`: one table, a deed on the left and what the others make of it on the right. Whoever changes something writes it down (`trade.note`) and stops there; each morning a place notices by itself who and what is missing | hears of deeds with `trade.ledger.on([kinds], f)`; asks `trade.quiet(node)` how much of life in the streets has stopped |

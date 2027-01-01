@@ -3,9 +3,12 @@ import { ARMS, AXE } from 'base/arms.js';
 import { WEAR } from 'base/crowd.js';
 import { Leaf } from 'base/leaf.js';
 import { CROPS, named as goods } from 'base/garden.js';
+import { ICON } from '../life.js';
 import { CLOTHES, SHOPS, SHELF, arm, disarm, dress, don, doff, owns, looks, worth } from '../wares.js';
 
 const shopped = i => [...SHELF.keys()].find(o => o.i === i);
+// what nobody sells has no words of its own in the shops
+const USE = { [AXE]: 'For trees. It serves against people too.' };
 const big = s => s[0].toUpperCase() + s.slice(1);
 export function having(g) {
   const { st, one, sound, shell } = g;
@@ -35,6 +38,22 @@ export function having(g) {
   }
 
   const page = lines => new Leaf({ title: 'What you have', onShut: () => shell.play(), lines });
+  // What is in the bag and on the cart: what can be counted first, then whatever there is a word for, and then what can be put down here.
+  const bag = () => {
+    const { bag } = st,
+      rest = [g.farms, g.errands, g.life, g.healing, g.traps, g.angling, g.skins, g.fields].flatMap(o => o.loads()),
+      l = [['Coin', bag.coin], ['Food', bag.food], ['Wood', bag.wood]].map(([k, n]) => ({ have: [k, n ? Math.floor(n) : 'none'] })); // prettier-ignore
+    if (rest.length) l.push({ text: big(rest.join(', ')) + '.' });
+    return l;
+  };
+  const down = () => {
+    const l = [],
+      has = g.lying.has(st);
+    if (has.length) l.push({ head: 'Put down here' });
+    for (const { what, n } of has)
+      l.push({ act: [what === 'coin' ? `${n} coin` : `${n} of ${what}`, gear.again(() => g.lying.puts(what))], quiet: true }); // prettier-ignore
+    return l;
+  };
   const gear = page(() => {
     const act = (label, f, on) => ({ act: [on ? `${label} ✓` : label, gear.again(f)], quiet: !on });
     if (st.savage)
@@ -52,10 +71,14 @@ export function having(g) {
         { text: '', small: 'Those you ran with will take it badly.' },
       ];
     return [
+      ...bag(),
       { head: 'In your hand' },
       ...[...st.arms]
         .sort((a, b) => a - b)
-        .map(i => act(big(named(i)), () => (st.sword = i), st.sword === i)),
+        .flatMap(i => [
+          { ...act(big(named(i)), () => (st.sword = i), st.sword === i), icon: ICON[i] },
+          { text: '', small: shopped(i)?.small ?? USE[i] ?? '' },
+        ]),
       act('Nothing', () => (st.sword = 0), !st.sword),
       ...(st.shield
         ? [
@@ -81,6 +104,7 @@ export function having(g) {
         .filter(([bit]) => owns(st, bit))
         .map(([bit, name]) => act(big(name), () => (st.wear & bit ? doff : don)(st, bit), !!(st.wear & bit))),
       ...g.thieving.lines(),
+      ...down(),
     ];
   });
 

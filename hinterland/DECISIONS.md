@@ -600,3 +600,13 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 - **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
+
+## What is on the screen
+
+Reuben, 1 January 2027: the screen and the menus have been neglected.
+
+- What is said on the screen is the main voice of the world, so it must not be lost: lines stand one under the other, stay as long as they take to read, go on after a pause,
+  and the last thirty are kept in `st.heard`. What only answers a button (3 seconds or less) takes the place of the last answer and is not kept.
+- Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
+- How one feels is words, never a bar: `g.feels`.
+- How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.

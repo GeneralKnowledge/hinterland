@@ -70,7 +70,11 @@ test('the same person is taken in, questioned or sent off by what was between th
   const sum = { well: 0, badly: 0, robbed: 0 },
     seen = {};
   let n = 0;
-  for (let seed = 1; seed <= 14; seed++) {
+  for (
+    let seed = 1;
+    seed <= 40 && (n < 7 || [...ENDS, 'had their place again'].some(k => !seen[k]));
+    seed++
+  ) {
     const l = {
       well: away(seed, 1, { before: g => g.trade.lives.happened({ who: [g.C.mind(g.world, g.world.who(g.wed.partner))], thing: g.p.id, living: 1, did: 'was held by', good: 0.6, relief: 0.5 }) }), // prettier-ignore
       badly: away(seed, 4, { before: g => g.trade.lives.happened({ who: [g.C.mind(g.world, g.world.who(g.wed.partner))], thing: g.p.id, living: 1, did: 'was beaten by', hurt: 0.8 }) }), // prettier-ignore

@@ -35,6 +35,8 @@ export class Owns {
   constructor(trade) {
     Object.assign(this, { trade, from: {}, books: {} });
     trade.lives.renamed = (a, b) => this.renamed(a, b);
+    // what it was all about is not forgotten before it is settled
+    trade.ledger?.waits?.('owns', () => (trade.s.owns?.words ?? []).filter(w => w.what !== 'a kindness' && w.e != null).map(w => w.e)); // prettier-ignore
   }
   get s() {
     return (this.trade.s.owns ??= { words: [], stood: {}, left: {}, yours: [] });

@@ -186,6 +186,9 @@ export class Village {
     return this.b.day >= this.today;
   }
   // On a feast day everybody goes to the tables when it is time, and only then it is settled how full they are.
+  sits(day) {
+    if (this.L && this.b.day === this.today && day % 1 >= FROM - 0.002) this.#sits();
+  }
   #sits() {
     const n = this.b.w.events.length;
     if (this.L.feasts.sits()) this.#news(n);

@@ -16,6 +16,8 @@ export function living(g) {
       day: d => c.goes(d),
     });
   return new Clock([
+    // On a feast day the villages sit down before anybody's hour goes on, as they do under the eyes of somebody who stands there: whoever leaves them later that day has been there.
+    { name: 'tables', hour: d => woods.village.sits(d) },
     // The streets first: whoever is seen lives by the minute (street/street.js, tend), and is through with the hour when the clock comes to it. If the others only
     // lived it after the roads, a purse in the street somebody stands in would hold something else for the pit, the judge or a cart than it would without them.
     {

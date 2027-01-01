@@ -1,5 +1,5 @@
 // The parts of a city in which people from somewhere else live side by side: a third of its houses stood empty after the great sickness (fabric.js), and those who moved
-// into them came in groups, from one place each. What they mended and built since then they did as at home. And when a town is given up today (base/again.js), those
+// into them came, now and then, in a group from one place. What they mended and built since then they did as at home. And when a town is given up today (base/again.js), those
 // who go to the city take a few houses next to each other as well.
 // Nothing is rolled from the dice of the city for it, so its houses are the same ones as ever, only lived in by somebody.
 //   Parts(site, seed, { nodes, land, sun, came })    nodes: where they can come from, [{ id, name }], came: [{ from, day, n }], trade.s.nodes[city].came
@@ -9,6 +9,8 @@ import { hash } from 'base/random.js';
 
 const { max, min, hypot, floor, atan2, abs, PI } = Math,
   SICK = 186, // as in fabric.js
+  MIXED = 0.13, // how many cities have such a part from of old,
+  TWICE = 0.02, // and how many have two
   HOMES = new Set(['house', 'back', 'court', 'loft', 'work']);
 export class Parts {
   constructor(site, seed, { nodes = [], land = () => 'vale', came = [] } = {}) {
@@ -22,7 +24,11 @@ export class Parts {
       off = (p, a) => abs(((atan2(p[1], p[0]) - a + 9 * PI) % (2 * PI)) - PI),
       R = max(...line.map(p => hypot(...p))),
       far = nodes.map(n => ({ n, k: q(n.id.length * 31 + n.id.charCodeAt(n.id.length - 1) + n.name.charCodeAt(0), 1) })).sort((a, b) => a.k - b.k), // prettier-ignore
-      most = min(far.length, 2 + floor(1.99 * q(0, 2)));
+      // most cities took their new people in one by one, and nobody can tell them apart; where a whole lot came together is the exception
+      most = min(
+        far.length,
+        [MIXED, TWICE].reduce((n, v) => n + (q(0, 2) < v), 0),
+      );
     this.seed = seed;
     this.list = Array.from({ length: most }, (_, i) => {
       const { id, name } = far[i].n;

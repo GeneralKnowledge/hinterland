@@ -100,26 +100,46 @@ test('it is seldom: in years of several worlds no town is given up twice, and ne
   }
 });
 
-test('most worlds begin with a town of several parts, and some with one where nobody has gone back', () => {
+test('now and then a world begins with a town of several parts, and some with one where nobody has gone back', () => {
   let parts = 0,
-    bare = 0;
-  for (let seed = 1; seed <= 20; seed++) {
+    bare = 0,
+    city = 0;
+  for (let seed = 1; seed <= 60; seed++) {
     const { t } = world(seed);
     for (const n of t.again.towns) {
       const A = t.s.nodes[n.id].again;
       if (A?.since != null && new Set(A.wards.map(w => w.from)).size > 1) parts++;
       if (t.again.bare(t.s.nodes[n.id])) bare++;
     }
+    for (const n of t.set.nodes) if (n.kind === 'city' && t.s.nodes[n.id].came?.length) city++;
   }
-  assert.ok(parts > 9 && parts < 21, `${parts}`);
-  assert.ok(bare > 1 && bare < 15, `${bare}`);
+  assert.ok(parts > 0 && parts < 15, `${parts} of 60 have a town of several styles`);
+  assert.ok(bare > 5 && bare < 40, `${bare}`);
+  assert.ok(city < 15, `${city}`);
 });
 
 test('everybody in such a town belongs to one of its parts, lives in a house of it with their own, and some of those who left are on the road', () => {
   let seen = 0;
-  for (let seed = 1; seed <= 16 && seen < 3; seed++) {
-    const { t } = world(seed),
-      set = realm(0, 1).set,
+  for (let seed = 1; seed <= 90 && seen < 3; seed++) {
+    const { t } = world(seed);
+    // several parts in one town are the exception: others move in with those who came first
+    for (const { id } of t.again.towns) {
+      const N = t.s.nodes[id],
+        A = N.again;
+      if (A?.since == null || A.wards.length > 1 || !A.fell.length) continue;
+      A.wards.push({
+        ...A.wards[0],
+        id: A.next,
+        from: A.wards[0].from === 'saltwick' ? 'hartholm' : 'saltwick',
+        head: 'Hild',
+        n: 6,
+      });
+      A.lots.push([A.next++, A.since + 9]);
+      A.fell.shift();
+      N.houses = A.lots.length;
+      N.folk += 6;
+    }
+    const set = realm(0, 1).set,
       day = Math.floor(t.day),
       w = new World(set, seed, null, day - 130);
     w.advance(day);
@@ -127,7 +147,9 @@ test('everybody in such a town belongs to one of its parts, lives in a house of 
       if (t.book('sand:' + id)) w.share(id, () => t.book('sand:' + id));
     const left = [];
     w.tells = { leaves: (p, place, why) => left.push(why), comes: () => null, hurt() {}, dies() {} };
-    const id = Object.keys(w.books).find(id => t.s.nodes['sand:' + id].again?.since != null);
+    const id = Object.keys(w.books).find(
+      id => t.s.nodes['sand:' + id].again?.wards.length > 1 && t.s.nodes['sand:' + id].again.since != null,
+    );
     if (!id) continue;
     seen++;
     const N = t.s.nodes['sand:' + id],
@@ -165,15 +187,22 @@ test('the parts of a city lie together, are the same every time, and grow when a
     nodes = ['a', 'bb', 'ccc', 'dddd'].map(id => ({ id, name: 'N' + id })),
     houses = Array.from({ length: 900 }, (_, i) => ({ id: i, kind: 'house', state: 'stands', at: i % 3 ? 250 : 100, mid: [((i * 37) % 380) - 190, ((i * 91) % 380) - 190] })), // prettier-ignore
     of = P => houses.map(h => P.of(h)?.from ?? ''),
-    a = new Parts(site, 0.4, { nodes }),
-    b = of(a);
-  assert.deepEqual(b, of(new Parts(site, 0.4, { nodes })));
-  assert.ok(new Set(b).size > 2);
+    seeds = Array.from({ length: 400 }, (_, i) => (i * 0.6180339) % 1),
+    many = seeds.map(s => new Parts(site, s, { nodes }).list.length),
+    seed = seeds[many.findIndex(n => n > 0)],
+    b = of(new Parts(site, seed, { nodes }));
+  assert.deepEqual(b, of(new Parts(site, seed, { nodes })));
+  assert.ok(new Set(b).size > 1);
+  const mixed = many.filter(Boolean).length / seeds.length;
+  assert.ok(
+    mixed > 0.05 && mixed < 0.22,
+    `${mixed} of all cities have people of another sort living together`,
+  );
   assert.ok(
     houses.every((h, i) => !b[i] || h.at > 186),
     'whoever never left builds as ever',
   );
-  const c = of(new Parts(site, 0.4, { nodes, came: [{ from: 'x', name: 'X', day: 320, n: 20 }] })),
+  const c = of(new Parts(site, seed, { nodes, came: [{ from: 'x', name: 'X', day: 320, n: 20 }] })),
     n = c.filter(v => v === 'x').length;
   assert.ok(n > 2 && n < 120, `${n}`);
   assert.ok(

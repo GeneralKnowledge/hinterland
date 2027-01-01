@@ -655,9 +655,11 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 - **It lies there for at least 150 days, mostly for two or three years.** Then a handful comes from somewhere real: a town too full or too hungry, the gates of a city, a band out of the wood, those who once left, now and then somebody from
   very far. They take houses side by side; later ones from elsewhere take others. Nobody moves when somebody else comes (`plotted`).
 - **What had fallen in is mended the way it is done where they come from**, and never looks as it did. Houses are not taken down for it: there are ruins beside lived-in ones until somebody needs them.
-- **A year is 56 hours of play**, so hardly anybody will see all of it happen. So most worlds begin with one town it happened to long ago, and a few (2 of the first 16) with one where nobody has gone back yet.
-- **The two cities cannot empty**: rulers, courts, guards and all streets hang on them. But a third of their houses stood empty after the great sickness, and those who moved in came in groups. So a city has two or three parts
-  of other people, and another when a town is given up today. Nothing about it is rolled with the dice of the city: its houses are the same ones as before. When the grown island has more cities, the rule in `base/again.js` can hold for them.
+- **A year is 56 hours of play**, so hardly anybody will see all of it happen. So some worlds (16 of 80) begin with one town it happened to long ago, and a few (2 of the first 16) with one where nobody has gone back yet.
+- **The two cities cannot empty**: rulers, courts, guards and all streets hang on them. But a third of their houses stood empty after the great sickness, and now and then those who moved in came as a group from one place, and built as at
+  home. Nothing about it is rolled with the dice of the city: its houses are the same ones as before. When the grown island has more cities, the rule in `base/again.js` can hold for them.
+- **Several styles in one place are the exception, repairs are the rule** (Reuben, 1 January 2027). At first both cities always had such parts, a fifth of all houses, and 33 of 40 worlds began with a town of several styles. Now one city in
+  eight has one (`MIXED` in `js/parts.js`), and one world in ten such a town; who follows the first settlers is mostly from where they were from. Patches, new daub and boards over old ones are on most ordinary houses, and stay.
 - What they keep of home besides their houses (customs, food, words) is `ways` in a ward, in the form of `base/faraway.js` (strangers from far lands). It is still empty here.
 
 ## The first half hour (1 January 2027)

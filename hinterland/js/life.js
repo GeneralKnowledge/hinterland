@@ -96,7 +96,7 @@ export class Life {
   }
   // A first evening in the fighting pit, from the title: nobody is asked anything. o: { ready, done }
   pit(o) {
-    return this.begin(Boxer, o);
+    return this.begin(Boxer, { long: 1, ...o }); // nearly any house will do, and nobody wants to wait for it
   }
   async begin(K, o = {}) {
     if (this.busy) return;
@@ -118,6 +118,7 @@ export class Life {
             score: K.score(set, trade),
             seed: () => 1 + Math.random() * 1e6,
             wait,
+            ...(o.long && { long: o.long }),
             ...had,
             on: n =>
               show(

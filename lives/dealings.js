@@ -91,7 +91,14 @@ export class Dealings {
         k = hear(p, e, how),
         ev = b.get(e);
       // what was told in confidence was told to them by whoever it is about: nothing comes out by that
-      if (ev.more?.quiet && ev.kind !== 'confided' && p === ev.to && was !== undefined && was !== ev.by && L.believed(k).by === ev.by)
+      if (
+        ev.more?.quiet &&
+        ev.kind !== 'confided' &&
+        p === ev.to &&
+        was !== undefined &&
+        was !== ev.by &&
+        L.believed(k).by === ev.by
+      )
         this.#out(p, ev, was);
       return k;
     };
@@ -529,7 +536,7 @@ export class Dealings {
       e = L.known(p).map(k => b.get(k.of)).find(e => e.by === p && SORRY[e.kind] && b.day - e.day > 1 && b.day - e.day < 50 && !this.r.asked['sorry' + e.id]); // prettier-ignore
     if (!e) return false;
     const to = e.to?.[0] === 'h' ? L.head(e.to) : e.to;
-    if (!to || !b.is(to) || !L.home(to)) return false;
+    if (!to || to === p || !b.is(to) || !L.home(to)) return false; // it was their own
     // whom they think it was, and whether that is somebody dear
     const k = b.w.knows.find(k => k.who === to && k.of === e.id),
       other = k?.as?.by && k.as.by !== p ? k.as.by : null,
@@ -588,7 +595,7 @@ export class Dealings {
       if (what) b.take(h, L.home(to), what, min(4, L.has(h, what)));
       L.shift(to, p, 0.12 + 0.2 * L.temper(to).kind, x, 0.12);
       if (other && L.feel(other, p) > -0.3) L.shift(other, p, 0.08, x);
-    } else if (way === 'quiet' && what) this.#leaves(p, to, what, 4, e.id, 'made good');
+    } else if (way === 'quiet' && what && h !== L.home(to)) this.#leaves(p, to, what, 4, e.id, 'made good');
     else if (way === 'other') {
       const x = b.tell('letblame', { ...tell, who: [other], more: { quiet: true } });
       L.hear(p, x);

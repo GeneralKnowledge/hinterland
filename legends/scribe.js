@@ -313,7 +313,7 @@ export class Scribe {
       refusedhome: () => [s(e.to), ' asked again, and ', o(e.by), ' said no again'],
       theft: () => [S, ` took from `, O, ` again, ${this.what(e)} this time`],
     }; // prettier-ignore
-    return (again && AGAIN[e.kind]?.()) || (T[e.kind]?.() ?? WORDS[e.kind]?.(e).map((x, i) => (x === 'S' ? (i ? o(e.by) : S) : x === 'O' ? (i ? O : s(e.to)) : x)).filter(x => x !== '') ?? null);
+    return (again && AGAIN[e.kind]?.()) || (T[e.kind]?.() ?? WORDS[e.kind]?.(e).map((x, i) => (x.who ? o(x.who) : x === 'S' ? (i ? o(e.by) : S) : x === 'O' ? (i ? O : s(e.to)) : x)).filter(x => x !== '') ?? null);
   }
 }
 

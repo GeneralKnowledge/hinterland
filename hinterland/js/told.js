@@ -765,7 +765,7 @@ export function told(e, name, when) {
         `${e.one ? `${by} ${e.was ? 'has thought better of it' : 'has settled it'}` : `among ${by} it is so from now on`}: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`,
       );
     case 'made an exception':
-      return up(`among ${by} there is now an exception, ${except(e.what, { but: { of: e.of, is: e.how }, of: e.of, did: e.did })}.`); // prettier-ignore
+      return up(`among ${by} there is now an exception ${except(e.what, { now: 1, but: { of: e.of, is: e.how }, of: e.of, did: e.did })}.`); // prettier-ignore
     case 'found it':
       return up(`${by} went looking for ${e.what}, for ${e.n} days, and found it.`);
     case 'never found it':

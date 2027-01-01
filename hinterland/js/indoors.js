@@ -133,7 +133,7 @@ export function indoors(g) {
       R = court?.ruler;
     if (!R) return { pomp: 0.5 };
     const W = court.fashion.set(R);
-    return { pomp: 0.5 + 0.5 * (court.fashion.s.pomp ?? 0.3), dyes: [...near([W.colour, W.hue]), 0, 13].filter((d, i, l) => l.indexOf(d) === i) }; // prettier-ignore
+    return { pomp: 0.5 + 0.5 * (court.fashion.s.pomp ?? 0.3), dyes: [...near([W.colour, W.hue]), 0, 13].filter((d, i, l) => l.indexOf(d) === i), brought: court.ways.seat }; // prettier-ignore
   };
   const castles = {},
     cityFaith = c => (c.name === 'meridian' ? 'sun' : 'mother');
@@ -229,6 +229,9 @@ export function indoors(g) {
           who.pomp = max(0, 2 * (who.means - 0.75));
           drawn(id, who, () => ({ kin: [], at: { x: c.at.x, z: c.at.z, place: c.name, city: true } }), who.pomp > 0.15 && (() => g.artists.wealthy([], { home: id, means: who.means, sand }))); // prettier-ignore
         }
+        // what stands about because it is done at court, or in the whole city by now (base/manners.js)
+        const far = c.trade?.court(c.side)?.ways.rooms(who.means, w => hash(d.i, [...w].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7), 2057)); // prettier-ignore
+        if (far?.length) who.brought = far;
         const top = up ? aloft(h, Q.fabric.top(h)) : null,
           own = top?.house ?? h,
           y = Q.level(h),

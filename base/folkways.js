@@ -23,7 +23,8 @@ const { min, max, abs, floor, round, hypot, log } = Math,
   clamp = (v, a = -1, b = 1) => max(a, min(b, v)),
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   cap = s => s.replace(/(^| )([a-z])/g, (m, a, l) => a + l.toUpperCase()),
-  named = t => (word(t) !== t ? 'somebody' : /^(wolf|stag|bear|raven|pit|forest|village|road)$/.test(t) ? 'the ' + t : t),
+  named = t =>
+    word(t) !== t ? 'somebody' : /^(wolf|stag|bear|raven|pit|forest|village|road)$/.test(t) ? 'the ' + t : t,
   // Something one can point at. What was done or said among themselves is remembered too, but nobody swears by it.
   noun = t =>
     typeof t === 'string' &&
@@ -654,7 +655,7 @@ export class Folkways {
     while (F.kept.length && G.kept.length < FEW) G.kept.push(F.kept.pop());
     if (b.young?.length) [o.young, b.young] = [[...(o.young ?? []), ...b.young].slice(0, 5), b.young.slice(max(0, 5 - (o.young?.length ?? 0)))]; // prettier-ignore
     G.lost = (G.lost ?? 0) + (F.lost ?? 0);
-    G.badge ??= F.badge;
+    if (F.badge) G.badge ??= F.badge; // never an empty one: a kept game would put it in another order
     const q = Object.keys(F.says).filter(q => F.says[q].sure > (G.says[q]?.sure ?? 0)).sort((x, y) => F.says[y].sure - F.says[x].sure)[0]; // prettier-ignore
     if (!q || F.says[q].is === G.says[q]?.is) return;
     G.says[q] = { ...F.says[q], sure: 0.45, since: floor(day), n: 1 };

@@ -42,6 +42,9 @@ import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js
 import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
+import { HomeAgain } from './homeagain.js';
+import { Driven } from './driven.js';
+import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
 import { Follows } from './follows.js';
@@ -145,11 +148,22 @@ export class Trade {
     this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
-    if (set.horses) this.horses = new Horses(this); // wild herds, and everybody's horse (horses.js)
+    this.owns = new Owns(this); // whose a thing is, and what becomes of it when somebody else has it (owns.js)
+    this.owns.add('made', {
+      all: () =>
+        Object.values(ledger?.s.made ?? {})
+          .filter(o => o.owner && o.owner !== 'them' && !set.sides[o.owner])
+          .map(o => [o.id, o.owner]),
+      gives: (id, to) => ledger.s.made[id] && (ledger.s.made[id].owner = to),
+      renamed: (a, b) => Object.values(ledger?.s.made ?? {}).forEach(o => o.owner === a && (o.owner = b)),
+    }); // cabins and what else was built by hand (ledger.js) // prettier-ignore
+    this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
+    if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
+    this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
     if (set.needs) {
       this.carried = new Carried(this); // small goods that go from place to place (carried.js)
       this.kitchens = new Kitchens(this); // what is in the pot of every inn (kitchens.js)
-      if (set.ports) this.ports = new Ports(this); // the towns that live off the sea (ports.js)
+      if (set.ports) this.owns.add('boat', (this.ports = new Ports(this)).owned); // the towns that live off the sea (ports.js)
     }
   }
   // Chance, a stream for each kind of thing (random.js).
@@ -554,7 +568,10 @@ export class Trade {
   skill(p) {
     const S = this.s.sides[p.side];
     return S
-      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) * this.honours.skill(p)
+      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) *
+          (1 - 0.35 * S.uproar) *
+          this.honours.skill(p) *
+          (1 + 0.08 * (this.courts?.[p.side]?.ways.drill ?? 0))
       : 1;
   }
   might(p) {
@@ -1530,7 +1547,8 @@ export class Trade {
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
-    this.note('gathered', g, { by: g.id, name: g.name, why: because(near && s.nodes[near.id].hungry), w: 1 });
+    // why: what this gang came of, for whatever it does that nobody gave it a reason for (driven.js)
+    g.why = this.note('gathered', g, { by: g.id, name: g.name, why: because(near && s.nodes[near.id].hungry), w: 1 })?.id; // prettier-ignore
     return g;
   }
   // People who are there already make a band of their own, at a place of their own. names: who, but for the boss, who is nobody trade knows.
@@ -1543,7 +1561,7 @@ export class Trade {
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
-    this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
+    g.why = this.note('gathered', g, { by: g.id, name: g.name, w: 1 })?.id;
     return g;
   }
   // ---- a price on somebody. What every city gives for a gang now: [{ side, coin }]. Nobody can give more than there is.
@@ -1620,6 +1638,7 @@ export class Trade {
       this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
     const o = this.note('broken', g, { by, to: g.id, name: g.name, why: because(e?.id), w: 2 });
+    this.homeagain.scatters(g, o);
     if (this.sides.includes(by)) this.#recover(g, by, o);
     this.onBroken?.(g, by, paid);
   }
@@ -1802,6 +1821,9 @@ export class Trade {
     this.pedlars?.dawn();
     this.horses?.dawn();
     this.needs?.dawn();
+    this.driven.dawn();
+    this.homeagain.dawn();
+    this.owns.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();
     this.happens?.dawn();

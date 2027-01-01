@@ -177,15 +177,31 @@ export class Countryfolk {
           bold: p.bold,
           hues: p.hues,
           kin,
-          own: world.self(p),
+          own: { ...world.self(p), job: p.job },
         };
+      },
+      // what they did there before: the head of a place is the head no longer, and a guard is wanted back
+      work: (id, { own }, again) => {
+        const { world, p } = this.#find(id) ?? {};
+        if (!p || !['leader', 'guard', 'merchant'].includes(own?.job) || p.job === own.job) return null;
+        const q = world.at(p.home).find(o => o !== p && o.job === own.job);
+        if (q && own.job !== 'guard') return again ? null : { how: 'taken', what: own.job, of: q.name, by: this.mind(world, q) }; // prettier-ignore
+        if (own.job === 'leader') return null; // somebody will be chosen, and it may be them
+        p.job = own.job;
+        return { how: 'again', what: own.job };
+      },
+      parted: (a, b) => {
+        const p = this.#find(a)?.p,
+          q = this.#find(b)?.p;
+        if (p && q && p.partner === q.id) p.partner = q.partner = null;
       },
       takes: (node, q) => {
         const w = this.#where(node);
         if (!w || !this.told(w.world)) return null;
         const { world, place } = w,
           own = q.was !== undefined && String(q.was).startsWith(world.land + '#'),
-          p = world.takes(place, { ...q, ...this.ties(world, q.kin), id: own ? +q.was.slice(world.land.length + 1) : undefined }); // prettier-ignore
+          { job, ...rest } = q.own ?? {},
+          p = world.takes(place, { ...q, own: rest, ...this.ties(world, q.kin), id: own ? +q.was.slice(world.land.length + 1) : undefined }); // prettier-ignore
         if (!p) return null;
         p.came = q.home && q.home !== node ? q.home : null;
         if (q.sex !== undefined && this.sex(p) !== q.sex) p.sex = q.sex;

@@ -17,6 +17,7 @@
 //            of them at the end }]  everybody who ever ruled here, the last one last; to and went are missing for whoever rules now
 //   soft    who is loved, who has whose ear, bread for the poor and riots (softly.js)
 //   style   what they wear and whose taste it is (fashion.js)
+//   ways    what is done there as in a far land somebody came from, and how far down that goes (manners.js)
 //   backers anybody else who has a say when a ruler is chosen, as `#backers` lists them: a faith, a guild, whoever is playing
 // Chance comes from the stream 'court'. Events are in the ledger; `quiet` marks what happened behind a door, and is not talked about.
 import { YEAR } from './world.js';
@@ -24,6 +25,7 @@ import { blood } from './stature.js';
 import { hues } from './hues.js';
 import { tries } from './law.js';
 import { Fashion } from './fashion.js';
+import { Manners } from './manners.js';
 import { Softly } from './softly.js';
 import { sexOf } from './clothes.js';
 import { Dear } from './dear.js';
@@ -55,8 +57,11 @@ export class Court {
     this.side = side;
     this.dear = new Dear(this); // how dear they are to the people, and what follows when they die
     this.soft = new Softly(this); // alms, friendships, who is talked round, and the crowd
+    const begun = this.S.court;
+    this.ways = new Manners(this);
     this.S.court ?? this.#begin();
     this.fashion = new Fashion(this);
+    if (!begun) this.ways.begin();
   }
   get S() {
     return this.trade.s.sides[this.side];
@@ -268,6 +273,7 @@ export class Court {
     this.#moods();
     this.soft.dawn();
     this.fashion.dawn();
+    this.ways.dawn();
     this.dear.dawn();
   }
   #lives() {
@@ -799,7 +805,7 @@ export class Court {
         ['asked', by ? 0.7 * this.soft.spoken(p, by) : 0], // somebody at home has said a word for them
       ];
     return {
-      v: l.reduce((v, x) => v + x[1], 0) + 0.3 * h.mood - this.soft.bars(p),
+      v: l.reduce((v, x) => v + x[1], 0) + 0.3 * h.mood - this.soft.bars(p) - 0.3 * this.ways.strange(p),
       because: most(l, x => x[1])[0],
     };
   }
@@ -959,6 +965,7 @@ export class Court {
       ['trust', b.kind === 'people' ? h.trust * 0.5 + 0.7 * this.dear.of(p) : 0.2 * this.dear.of(p)],
       ['asked', me && me !== p ? 0.5 * this.soft.spoken(p, me) : 0], // their wife is a friend of hers
       ['worth', 0.25 * (p.skill ?? 0.5)],
+      ['strange', -0.45 * this.ways.strange(p)],
       ['paid', c.sway?.[b.id] === p.id || b.for === p.id ? 1.2 : 0], // somebody has been to see them about it
       ['faith', b.likes?.[p.id] ?? 0], // whom a backer wants or will not have, whatever the price
     ];

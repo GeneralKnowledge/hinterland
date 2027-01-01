@@ -57,6 +57,8 @@ import { Crows } from './crows.js';
 import { Starlings } from './starlings.js';
 import { Hawks } from './hawks.js';
 import { CityPets } from './pets.js';
+import { Shore } from './shore.js';
+import { Roosts } from './roosts.js';
 import { Songbirds } from './songbirds.js';
 import { Pigeons } from './pigeons.js';
 import { Offices } from './offices.js';
@@ -334,6 +336,8 @@ join(g, { starlings: new Starlings(g) }); // hundreds of them before dark, from 
 join(g, { hawks: new Hawks(g) }); // a kestrel over the fields, a falcon over a city
 join(g, { songbirds: new Songbirds(g) }); // small birds in the trees
 join(g, { pets: new CityPets(g) }); // the cats and stray dogs of the cities
+join(g, { shore: new Shore(g) }); // crabs, turtles, cormorants, dolphins, whales
+join(g, { roosts: new Roosts(g) }); // moths, spiders' webs, storks
 join(g, { pigeons: new Pigeons(g) }); // with letters, and those who stay at home
 join(g, { letters: new Letters(g) }); // which those birds carry, and what one can do with them
 join(g, { offices: new Offices(g) }); // the courthouse, the hall, the record house, and letters of people who are nobody in particular

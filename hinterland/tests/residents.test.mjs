@@ -111,7 +111,11 @@ test('a village lives the same days whether somebody watches every hour or looks
   // By the clock of the game (js/living.js): an hour at a time, at midnight the roads first and then the village. For one of them days go by at once.
   for (const seed of [8, 1, 2, 3]) {
     const [a, b] = [world(seed), world(seed)].map(w => {
-      w.g.living = new Clock([{ hour: d => w.trade.advance(d) }, { day: () => w.V.who() }]);
+      w.g.living = new Clock([
+        { hour: d => w.V.sits(d) },
+        { hour: d => w.trade.advance(d) },
+        { day: () => w.V.lives() },
+      ]);
       w.g.living.begin(START);
       w.V.who();
       return w;

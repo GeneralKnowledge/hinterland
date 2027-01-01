@@ -237,6 +237,28 @@ test('where houses burn and are built: nobody lives in one that is gone, and who
   T.advance(YEAR * 3 + 9.5);
   assert.equal(text(S.s), text(T.s));
 });
+test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
+  let met = 0;
+  for (let seed = 1; seed < 12 && met < 3; seed++) {
+    const S = street(seed);
+    S.advance(60);
+    const [dead, next] = S.houses.filter(h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length);
+    for (const p of [...dead.folk]) S.dies(p);
+    const shut = (S.s.sealed ?? []).find(q => S.home[q.i]);
+    if (!shut) continue;
+    met++;
+    next.coin = 200;
+    // only the sealed one stands empty
+    const l = homes.filter(o => o.i !== next.home && (o.i === shut.i || S.houses.some(h => h.home === o.i)));
+    S.moved(l, () => 'fire');
+    for (let d = 61; d < 76; d++) {
+      S.advance(d + 0.6);
+      const doors = S.houses.map(h => h.home).filter(i => i !== null);
+      assert.equal(new Set(doors).size, doors.length, 'two households behind one door');
+    }
+  }
+  assert.ok(met >= 3);
+});
 test('a pot is emptied where somebody stands to empty it, mostly in the morning; from above only where there is an above', async () => {
   const { TOSS } = await import('../js/street/rules.js'),
     { TOSS: long } = await import('base/uses.js');
@@ -328,4 +350,28 @@ test('a house never stands without anybody in it: not when a master goes for goo
     }
   }
   assert.ok(left > 20, `only ${left} went`);
+});
+test('whoever loses their house is not let a room that is sealed for somebody', () => {
+  const S = street(4);
+  S.advance(20);
+  // every house is lived in but one, and that one waits for an heir
+  for (const o of S.empty()) (S.s.sealed ??= []).push({ i: o.i, trade: 'labourer', coin: 9, stuff: 0, name: 'Ilek', until: S.s.d + 30 }); // prettier-ignore
+  const shut = S.houses.find(h => h.home !== null && S.s.doors[h.home] !== h.id),
+    room = shut.home,
+    out = S.houses.find(h => h.home !== null && h !== shut && S.s.houses[S.s.doors[room]] !== h);
+  shut.home = null;
+  (S.s.sealed ??= []).push({
+    i: room,
+    trade: 'labourer',
+    coin: 9,
+    stuff: 0,
+    name: 'Ilek',
+    until: S.s.d + 30,
+  });
+  out.coin = 500;
+  S.moved(homes.filter(o => o.i !== out.home), () => 'fire'); // prettier-ignore
+  assert.equal(out.home, null);
+  S.advance(75);
+  const l = S.houses.map(h => h.home).filter(i => i !== null);
+  assert.equal(new Set(l).size, l.length, 'two households behind one door');
 });

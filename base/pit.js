@@ -341,8 +341,10 @@ export class Pit {
       if ((A && B) || day - g.day > 6 || !this.man(g.a) || !this.man(g.b)) s.grudge = null;
     }
     for (let k = bouts.length; k < BOUTS && l.length > 1; k++) {
-      // the one most people want to see, and somebody about as good; or now and then somebody who has no business in there
-      l.sort((a, b) => b.won + b.had / 3 + r() - (a.won + a.had / 3 + r()));
+      // the one most people want to see, and somebody about as good; or now and then somebody who has no business in there. Everybody draws once: a sort that draws as
+      // it goes draws as often as the browser likes, and the same world went two ways
+      const draws = new Map(l.map(m => [m, m.won + m.had / 3 + r()]));
+      l.sort((a, b) => draws.get(b) - draws.get(a));
       const a = l.splice(k ? floor(r() * l.length) : 0, 1)[0],
         da = this.dials(a.id),
         poor = r() < 0.25,

@@ -4,7 +4,7 @@
 //   wants.sleeps(days, bed) a night is over, or an hour: { rest, says } (game/going.js)
 //   wants.legs, arms, mends what the walker and the fight ask each frame
 //   wants.seen              what somebody says who looks at them, or null
-// Saved in st.wants: { full, rest, chill, wet, owes: [{ id, name, day, e }] }
+// Saved in st.wants: { full, rest, chill, wet }
 import {
   arms,
   asksIn,
@@ -31,7 +31,6 @@ const { hypot, floor, min, max } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   SKIP = 0.012, // of a day in one frame: that was no frame
   WARMS = 4.5, // metres from a fire
-  OWED = 6, // as many as anybody remembers
   // from the first to the worst of it: how it feels, and what somebody says who sees it
   FEELS = {
     hungry: [
@@ -77,7 +76,7 @@ export class Wants {
     );
   }
   get w() {
-    return (this.g.st.wants ??= { ...well(), owes: [] });
+    return (this.g.st.wants ??= well());
   }
   // Nobody asks a king whether they have eaten, those who live in the wild have their own ways, and a film is no life.
   get on() {
@@ -284,20 +283,24 @@ export class Wants {
     const l = [],
       bite = this.hungry > 0.14 && !this.g.crowd.hunted && this.bite;
     if (bite) l.push({ d: 2.5, label: `Eat ${bite[0]}`, act: bite[1] });
-    if (this.worst[1] < 0.3 && !this.w.owes?.length) return l;
+    if (this.worst[1] < 0.3 && !this.#owns.thanked('you')) return l;
     const o = this.#near(st);
     if (!o) return l;
     // who asks them in is heard before anything else they might say; so is anybody at all once it is bad
     const first = this.worst[1] > 0.6 || o.kind;
     return [...l, ...this.#with(o).map(([label, act, asks]) => ({ d: asks && first ? 0.05 + 0.02 * o.d : o.d + 0.3, label, act }))]; // prettier-ignore
   }
+  // Who has had them in, and has had nothing for it yet, is kept with everything else that is owed (base/owns.js).
+  get #owns() {
+    return this.g.roads.trade.owns;
+  }
   // What there is between them and this one: [what it says, what it does, is it a question].
   #with(o) {
     const { st } = this.g,
       [k, n] = this.worst,
-      owes = this.w.owes?.find(q => q.id === o.p.id),
+      owes = this.#owns.thanked('you', o.p.id),
       { name } = o.p;
-    if (owes && st.bag.food >= 2 && floor(this.g.date()) > owes.day)
+    if (owes && st.bag.food >= 2 && !this.#today(o.p))
       return [[`Give ${name} something for the table`, () => this.#pays(o, owes)]];
     if (n < 0.3 || this.#today(o.p)) return [];
     const what = { hungry: `Ask ${name} for something to eat`, cold: `Ask ${name} for a place by the fire`, tired: `Ask ${name} where one can sit down` }; // prettier-ignore
@@ -317,7 +320,7 @@ export class Wants {
       return g.hint(`${p.name}: ${poor ? '“If I had anything, I would be eating it.”' : hash(floor(g.date()), p.name.length, 2081) < 0.5 ? '“There is an inn. That is what an inn is for.”' : '“I do not know you.” That seems to be the whole of it.'}`, 5); // prettier-ignore
     const asked = this.hungry > 0.14,
       { fed, e } = hosts();
-    w.owes = [{ id: p.id, name: p.name, day: floor(g.date()), e }, ...(w.owes ?? []).filter(o => o.id !== p.id)].slice(0, OWED); // prettier-ignore
+    this.#owns.thanks({ id: 'you' }, p, e);
     g.shell.blink(() => {
       if (fed) this.eats(0.7, true);
       Object.assign(w, { chill: 0, wet: 0, rest: max(w.rest, 0.55) });
@@ -330,10 +333,10 @@ export class Wants {
     });
   }
   #pays({ p, pays }, owes) {
-    const { g, w } = this;
+    const { g } = this;
     g.st.bag.food -= 2;
     pays(owes.e);
-    w.owes = w.owes.filter(o => o !== owes);
+    this.#owns.thanked('you', p.id, true);
     g.one.play('interact', { arms: true });
     g.hint(`${p.name}: “That was not necessary.” They have already put it on the shelf. “Come in when you are here. Also when nothing is the matter.”`, 7); // prettier-ignore
   }

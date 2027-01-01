@@ -234,13 +234,14 @@ const SHAPES = {
     return s;
   },
 };
-// 110 ants. aCol: how far out a way goes, where on it this one is, how fast, which way it leads.
+// 110 ants. aCol: 4.5 for one on the way to the food and 0.9 for one about the hill, where on its way this one is, how fast and which way (out or home), and
+// for those about the hill which way that is.
 function ants() {
   const s = new Shape(),
     r = rng(0.17);
   for (let i = 0; i < 110; i++) {
-    const trail = i % 3 === 0,
-      way = trail ? [0.4, 2.3, 4.4][i % 9 === 0 ? 0 : i % 9 === 3 ? 1 : 2] + (r() - 0.5) * 0.05 : r() * 6.283,
+    const trail = i % 2 === 0,
+      way = r() * 6.283,
       c = [trail ? 4.5 : 0.9, r(), (r() < 0.5 ? 1 : -1) * (trail ? 1.1 : 2.2) * (0.7 + 0.6 * r()), way],
       l = 0.0075,
       m = s.dot(0, 0.007, 0, 0, 1, 0, c);
@@ -354,8 +355,13 @@ export class Understorey {
       const x = t.x + (h(7) - 0.5) * 2,
         z = t.z + foot + 1.5 + h(8);
       this.sample(x, z);
-      if (this.out.hue < 0.94)
-        this.#lay(l, 'hill', x, z, 0.7 + 0.75 * h(9), h(7) * 6.283, [0.12, 0.077, 0.042, 0.2]);
+      if (this.out.hue < 0.94) {
+        const s = 0.7 + 0.75 * h(9),
+          yaw = h(7) * 6.283,
+          trail = 2.6 + 2.4 * h(5); // to what they have found to eat, in the hill's own measure
+        this.#lay(l, 'hill', x, z, s, yaw, [0.12, 0.077, 0.042, 0.2], { trail });
+        this.#lay(l, 'cap', x + Math.cos(yaw) * trail * s, z - Math.sin(yaw) * trail * s, 1.3, yaw + 2, [0.13, 0.062, 0.026, 0]); // prettier-ignore
+      }
     }
     return l;
   }
@@ -451,7 +457,8 @@ export class Understorey {
     if (n >= most || d > reach + 5) return;
     g.attributes.aAt.setXYZW(n, o.x - base.x, o.y - base.y, o.z - base.z, o.s);
     g.attributes.aHow.setXYZW(n, o.yaw, o.sx, o.sz, o.luck);
-    g.attributes.aTint.setXYZW(n, ...o.tint);
+    if (shape === 'ants') g.attributes.aTint.setXYZW(n, o.trail ?? 3, 0, 0, 0);
+    else g.attributes.aTint.setXYZW(n, ...o.tint);
     count[shape]++;
   }
 }

@@ -100,3 +100,76 @@ test('whoever is killed there leaves their place to somebody else, who may come 
   assert.ok(port.at('b1.0'), 'the place stays empty');
   assert.ok([...all.values()].some(e => e.kind === 'took an oar' && back(all, e, 'murdered')));
 });
+
+test('a boat stays whose it is: somebody who goes to live in the wild leaves it in use with its debt, and has to ask for it when they are home again', () => {
+  const ends = {};
+  for (let seed = 1; seed <= 24 && !(ends['brought it back'] && ends['would not give it back']); seed++) {
+    const all = [],
+      L = new Ledger();
+    L.hears('test', e => all.push(e));
+    const t = new Trade(set, L, seed),
+      P = t.ports.of('saltwick'),
+      { s } = P,
+      o = t.owns,
+      goes = n => {
+        for (let d = Math.ceil(t.day), to = d + n; d < to; d++) t.advance(d + 1);
+      };
+    goes(3);
+    const k = s.boats.findIndex((B, k) => !B.gone && P.at(`b${k}.0`) && P.residents.free(P.name(P.at(`b${k}.0`).id))),
+      key = `boat:saltwick.${k}`,
+      me = P.at(`b${k}.0`),
+      h = s.houses[me?.house],
+      lender = t.needs.people.at('hartholm')?.[0] ?? t.residents.at(t.set.nodes.find(n => t.residents.at(n.id)?.length && n.id !== 'saltwick').id)[0]; // prettier-ignore
+    if (k < 0) continue;
+    assert.equal(o.whose(key), P.name(me.id));
+    h.owes = {
+      by: P.name(me.id),
+      to: lender.id,
+      name: lender.name,
+      node: lender.node,
+      n: 30,
+      e: undefined,
+      day: 300,
+    };
+    // everybody else of that house is dead before long, so that somebody else comes to have the boat
+    const b = t.bands.list.find(q => q.men.length),
+      m = t.bands.fetches(t.residents.person(P.name(me.id)), 'hunger');
+    b.men.push(m);
+    assert.equal(o.whose(key), m.i, 'the one in the wild');
+    assert.equal(h.owes?.by === m.i, false, 'those at home have to pay');
+    assert.ok(all.some(e => e.kind === 'left with the debt'));
+    for (const p of P.house(h.id)) P.dies(p, 'a fever');
+    assert.ok(!s.houses[h.id]);
+    assert.equal(o.whose(key), m.i);
+    // where every house has one already, it lies there until somebody comes along the road
+    const has = () => Object.values(s.houses).find(q => q.boat === k);
+    for (let i = 0; i < 60 && !has(); i++) goes(1);
+    if (!has() || !b.men.includes(m)) continue;
+    assert.notEqual(o.holds(key), m.i, 'somebody else rows it');
+    assert.ok(has().owes?.to === lender.id || o.s.words.some(w => w.to === lender.id && w.n >= 29), 'the debt is still somebody\u2019s'); // prettier-ignore
+    b.men = b.men.filter(q => q !== m);
+    const p = t.bands.back(m);
+    assert.equal(p.id, P.name(me.id), 'the same one as before');
+    assert.equal(o.whose(key), p.id);
+    const n = all.length;
+    goes(40);
+    for (const e of all.slice(n)) if (e.by === p.id || e.to === p.id) ends[e.kind] = (ends[e.kind] ?? 0) + 1;
+    const asks = all.slice(n).filter(e => e.kind === 'asked for it back' && e.by === p.id && e.what === 'boat').map(e => e.to); // prettier-ignore
+    assert.equal(new Set(asks).size, asks.length, 'nobody is asked twice ');
+    assert.equal(wrong(t.s.ports), null);
+    assert.equal(wrong(t.s.owns), null);
+    for (const e of all) if (/boat|debt|back|word/.test(e.kind)) assert.ok(!/undefined|null|NaN/.test(told(e, id => t.node[id]?.name ?? 'somewhere', '')), JSON.stringify(e)); // prettier-ignore
+  }
+  assert.ok(ends['brought it back'] && ends['would not give it back'], JSON.stringify(ends));
+});
+test('no boat is ever without somebody who looks after it, and every one has an owner', () => {
+  live(5, 300, (t, port, d) => {
+    for (const [k, B] of port.s.boats.entries()) {
+      assert.ok(
+        Object.values(port.s.houses).filter(h => h.boat === k).length <= 1,
+        `boat ${k} on day ${d} has two houses`,
+      );
+      if (!B.gone) assert.ok(t.owns.whose(`boat:saltwick.${k}`), `boat ${k} on day ${d} is nobody's`);
+    }
+  });
+});

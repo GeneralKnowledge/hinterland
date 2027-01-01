@@ -208,6 +208,9 @@ export function outfit(
         m = (v[0] + v[1] + v[2]) / 3;
       return pack(v.map(x => clamp(x + (m * 1.06 - x) * (grand ? 0.27 : 0.18 + 0.4 * worn), 0, 255)));
     };
+  // somebody in the street of a city whose great houses, or everybody, dress as in a far land (manners.js)
+  brought ??=
+    set?.far ?? mode?.far?.[r > 0.72 ? 'high' : 'low'].find(([k, much], i) => h(90 + i) < much)?.[0];
   let kit = 0;
   const has = (k, much, bit) => {
     if (h(k) < much) kit |= bit;
@@ -287,6 +290,8 @@ export function outfit(
   if (grand) kit &= ~KIT.theirs;
   main = shade(main, 50);
   trim = shade(trim, 60);
+  if (set?.far && grand)
+    Object.assign(o, brought === 'wrapped' ? { shut: 3 } : brought === 'border' ? { hem: 3 } : {});
   if (!grand && o.livery < 2) {
     if (brought === 'wrapped') Object.assign(o, { shut: 3, sleeves: 0 });
     if (brought === 'border') o.hem = 3;

@@ -33,6 +33,28 @@ for (const [land, set] of Object.entries(LANDS)) {
       assert.equal(a.save(), b.save());
     }
   });
+  test(`${land}: its towns are counted elsewhere too, and reading it back gives nobody other work and loses no coin`, () => {
+    const a = begun(set, 7, 60),
+      books = Object.fromEntries(
+        Object.entries(a.s.places)
+          .filter(([, q]) => q.folk)
+          .map(([id, q]) => [id, { folk: a.at(id).length, side: 'x', coin: 40, hunger: 0, houses: q.houses, burnt: 0, huts: 0, stock: { ...q.stock } }]), // prettier-ignore
+      ),
+      shares = (w, books) => {
+        for (const id in books) w.share(id, () => Object.assign(books[id], { foe: () => false }));
+        return w;
+      },
+      text = (w, books) => w.save() + JSON.stringify(books);
+    shares(a, books);
+    for (let d = FROM + 61.3; d < FROM + 120; d += 17.4) {
+      const copy = JSON.parse(JSON.stringify(books)),
+        b = shares(new World(set, 0, JSON.parse(a.save())), copy);
+      assert.equal(text(b, copy), text(a, books), 'reading it back changes nothing');
+      a.advance(d);
+      b.advance(d);
+      assert.equal(text(b, copy), text(a, books));
+    }
+  });
   test(`${land}: three years, and everything still adds up`, () => {
     const w = begun(set, 3, 3 * YEAR),
       { s } = w;

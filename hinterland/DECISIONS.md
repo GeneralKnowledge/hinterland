@@ -594,6 +594,19 @@ Reuben: "samurai comes, starts a family, gets a trade. Generations later, there'
   every four to seventeen years: more often, and a stranger would be nothing strange.
 - Only Birchholt and Ashcote, because only there families are kept whole. Cities get quarters of their own instead (`quarters`, in the trade's places), with the same ways.
 
+### When one of them comes to rule
+
+Reuben, the same day: one of them might become a leader or a king, and that "would greatly influence, like, top down everything"; or there is "a ruling class" that follows the leader's ways while "the lower class might also stay the same". "These are both possibilities."
+
+- **Nobody is made king for being a stranger.** Somebody comes to a court every 4 to 13 years, with a calling and no family, and is taken into a great house. From then on they are one of the court: they get a post or not, marry, have children, and stand for the throne by the same rules as everybody (`base/court.js`). Being strange counts against them, less so where the city already does as they do.
+- **Two steps, and each can fail.** Those up there copy whoever rules for the reasons for which they copy their clothes (`fashion.js`, `minds`): hope, fondness, fear. The city copies those up there only as far as it trusts whoever rules. So both of Reuben's endings are the same rule with another number in it: loved, and the whole city does it; not loved, and there is a ruling class that lives as in another country. That costs trust by itself, every day.
+- **A hard ruler may order it.** Then it is done for as long as they rule, and disliked.
+- **What was done long enough stays** when the ruler is dead. Of two answers to the same question the later one stays.
+- **One great house in some cities goes back to somebody from long ago** when the world begins, because a year is 56 hours of play. In about one city in eight that is the house that rules.
+- **In Birchholt and Ashcote** whoever leads is looked at in the same way: who is fond of them, needs them or is dutiful takes up their ways, who cannot stand them drops them.
+- **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 168. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
+- Whoever went off and comes home again is still who they were, with all their ways (`lives/afar.js`).
+
 ## The same person everywhere (1 January 2027)
 
 Reuben: "A person should never become a population number simply because they move between simulation systems." Measured on six worlds of two years (`tools/longrun.mjs`, then
@@ -608,6 +621,34 @@ Reuben: "A person should never become a population number simply because they mo
 - **A couple is not put together again by force.** Who found somebody else in the meantime keeps them. In the two villages a marriage has no end but death (`lives/`), so there it still stands.
 - **A village of `lives/` takes only its own home.** Strangers go on.
 - **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
+
+## Whose it is, and what somebody owes (1 January 2027)
+
+Reuben: "Make possessions, debts and promises persist across the same boundaries as people", with "a small shared ownership model, rather than separate ownership rules for every object".
+
+- **Nobody's book is copied.** A horse still says itself whose it is, a boat too. `base/owns.js` only asks them all the same question (`add(kind, { all, gives, renamed })`), so there is one answer and
+  nothing that can disagree with it. Registered: horses, boats, beasts that were driven off, what was built by hand, farmhouses, every named thing of the two villages.
+- **Not everything is a thing.** Coin, grain and goods have no owner each, but what was taken of them has a case (`taken`) until it is settled. The tools and weapons of ordinary people are not things of their own, a town's
+  cart is the town's, and the weapons of an army its side's.
+- **Right and use are two people.** Whoever has the use of somebody's boat in good faith is no thief. They are asked for it once, a house and not a head of a house, and get back what they have put into it, or are left it, or refuse.
+- **Who is away still owns and still owes.** The family has the boat and the debt with it. Only who is dead is inherited from: their house, or else the place.
+- **No judge outside the cities.** The one robbed asks around, thinks of somebody (sometimes the wrong one), goes to the door. `cases.js` is the one book for it, also in the cities.
+- **A promise is a debt with a day.** `words` holds who gave it, to whom and for what. `stood` counts what somebody has kept and broken, and whoever lends or gives work asks `trust`. It waits 384 days for who is away.
+- **Robbers take beasts, not numbers** (`base/driven.js`). The beast is the one from the pen, the farm milks less, and it is known again by whoever had it where it is sold.
+
+## Who comes home (1 January 2027)
+
+Reuben: "not everyone should welcome somebody home".
+
+- **No scene, but days.** `base/homeagain.js` lets each of them decide for themselves over some days: the one they were married to, the family, whoever has their work, whoever has their house, a neighbour. Each asks what they felt
+  before, why that one left, what has happened since, and nothing is decided for all of them together.
+- **Nobody is put out for somebody who returns** unless they let themselves be: the work is there if the place is empty, otherwise something else is found, or nothing.
+- **There has to be a reason to come back.** Homesickness after a year elsewhere, a gang or band that is no more, the end of a war. Who never had anybody there stays away.
+
+## A deed is answered once (1 January 2027)
+
+A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
+no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
 
 ## Tired, cold and hungry (1 January 2027)
 

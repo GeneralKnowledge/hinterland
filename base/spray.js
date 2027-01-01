@@ -7,7 +7,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { FRAG } from './glsl.js';
 
-export const STUFF = { blood: 0, wood: 1, snow: 2 };
+export const STUFF = { blood: 0, wood: 1, snow: 2, chip: 3 };
 const AWAY = 'gl_Position=vec4(0.,0.,2.,1.);',
   DROPS = `attribute vec4 aP,aV;attribute vec3 aE;uniform vec3 uFrom;uniform float uT;varying vec2 vQ;varying vec3 vP;flat varying vec3 vK;
 void main(){float age=uT-aP.w;vQ=position.xy;vK=vec3(aE.y,aE.z,step(aE.x,age));if(age<0.){${AWAY}return;}
@@ -17,8 +17,8 @@ else{vec2 h=v.xz;float l=length(h);h=l>.01?h/l:vec2(1.,0.);float k=aE.y<.5?1.+mi
 vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   DROP = `${FRAG}
 varying vec2 vQ;varying vec3 vP;flat varying vec3 vK;
-void main(){float b=texture2D(tN,vQ*.23+vK.y*7.).x,r=length(vQ)+(b-.5)*(vK.z>.5?.7:.2);float a=1.-smoothstep(.72,.9,r);if(a<.02)discard;
-vec3 alb=vK.x<.5?mix(vec3(.105,.0045,.003),vec3(.085,.003,.002),vK.z):vK.x<1.5?vec3(.30,.19,.10)*(.7+.6*vK.y):vec3(.72,.80,.90);
+void main(){float b=texture2D(tN,vQ*.23+vK.y*7.).x,r=(vK.x>2.5?max(abs(vQ.x)*2.3,abs(vQ.y)):length(vQ))+(b-.5)*(vK.z>.5?.7:.2);float a=1.-smoothstep(.72,.9,r);if(a<.02)discard;
+vec3 alb=vK.x<.5?mix(vec3(.105,.0045,.003),vec3(.085,.003,.002),vK.z):vK.x<1.5?vec3(.30,.19,.10)*(.7+.6*vK.y):vK.x<2.5?vec3(.72,.80,.90):vec3(.21,.135,.058)*(.75+.6*vK.y);
 float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
 gl_FragColor=vec4(film(air(alb*(uAmbUp*.95+uLightCol*s*max(uLight.y,.05)*.5),vP)),a);}`,
   PUFFS = `attribute vec4 aP,aV;attribute vec3 aE;uniform vec3 uFrom;uniform float uT;uniform vec2 uWind;varying vec2 vQ;varying vec3 vP;varying vec3 vK;

@@ -379,7 +379,10 @@ export class Residents {
           .filter(k => k !== id)
           .map(k => this.person(k))
           .filter(p => p && !p.gone);
-    return [];
+    // a place that only says what each is to the others
+    const me = this.person(id),
+      all = (me && !this.#own(id) && this.#self(id)?.kin) || {};
+    return Object.keys(all).filter(k => CLOSE.has(all[k]) || all[k] === 'house').map(k => this.person(k)).filter(p => p && !p.gone && p.node === me.node); // prettier-ignore
   }
   // Does the place see to its own thieves?
   own(node) {

@@ -303,7 +303,10 @@ const TABLE = {
     if (e.by === 'you' && e.n > 0) T.owns.taken({ by: 'you', to: e.to, what: 'coin', n: e.n, why: e.id, saw: [] });
   },
   // robbers who are no more have nothing any longer: what was somebody's goes home
-  broken: (T, e) => T.horses?.freed(e.to, e),
+  broken(T, e) {
+    T.horses?.freed(e.to, e);
+    T.driven.freed(e.to, e);
+  },
   // a band that was robbed by a town, or had something taken from it: they know where that is (bands.js, #sets)
   'hides stolen': (T, e) => sore(T, e),
   'took it back': (T, e) => sore(T, e),

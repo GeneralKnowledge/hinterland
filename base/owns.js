@@ -2,8 +2,9 @@
 // beast in a pen. And for what has no name of its own, coin or eggs or a sack of grain, one book of what was taken from whom, until it has been settled.
 //
 // Nothing is kept here that somebody else keeps already. Whoever keeps things says whose they are, and is told when that changes:
-//   add(kind, at)     at: { all() => [[id, owner, holder]], gives(id, to), renamed(a, b) }; the key of a thing is 'kind:id'. owner: whose it is by right; holder:
-//                     who has it, where that is somebody else
+//   add(kind, at)     at: { all() => [[id, owner, holder, cost, far]], gives(id, to), renamed(a, b) }; the key of a thing is 'kind:id'. owner: whose it is by right; holder:
+//                     who has it, where that is somebody else; cost: coin they have put into it, where they have it in good faith; far:
+//                     they may live in two places, and it is known all the same
 //   whose(key), of(owner) => keys, gives(key, to)
 // An owner is a person (residents.js), 'you', a gang or a band, `at:node` or `guards:node` for what belongs to a place. Who goes away keeps what is theirs; what
 // somebody leaves behind who is dead falls to their house, and to the place where there is none.
@@ -23,7 +24,7 @@ import { GOODS } from './everyday.js';
 import { yields } from './ownroom.js';
 const { min, max, floor } = Math,
   PLACE = /^(at|guards):/,
-  WAITS = 96, // days that a word is waited for while whoever gave it is away
+  WAITS = 384, // days that a word is waited for while whoever gave it is away
   TELLS = 14, // and that whoever is playing has to bring something back, once it is known
   OLD = 60;
 
@@ -48,7 +49,7 @@ export class Owns {
     this.from[kind] = at;
   }
   *#all() {
-    for (const kind in this.from) for (const [id, owner, holder = owner] of this.from[kind].all()) yield [`${kind}:${id}`, owner, holder]; // prettier-ignore
+    for (const kind in this.from) for (const [id, owner, holder = owner, cost, far] of this.from[kind].all()) yield [`${kind}:${id}`, owner, holder, cost, far]; // prettier-ignore
   }
   whose(key) {
     for (const [k, owner] of this.#all()) if (k === key) return owner ?? null;
@@ -66,8 +67,13 @@ export class Owns {
     const i = key.indexOf(':');
     return this.from[key.slice(0, i)]?.gives(key.slice(i + 1), to);
   }
+  // What somebody is called now who had another name in the book a moment ago.
+  now(id) {
+    return this.last?.[0] === id ? this.last[1] : id;
+  }
   // Somebody has another name in the book, because they live somewhere else now. They are the same person, and it is the same horse.
   renamed(a, b) {
+    this.last = [a, b];
     for (const kind in this.from) this.from[kind].renamed?.(a, b);
     const { s } = this;
     for (const w of s.words) for (const f of ['by', 'to']) if (w[f] === a) w[f] = b;
@@ -108,6 +114,52 @@ export class Owns {
       if (q) now[key] = [q.id, q.house, q.node];
     }
     this.s.left = now;
+  }
+
+  // Somebody who is not where they lived, and is alive: what the book has of them, or null. What is theirs is kept for them.
+  awaits(id) {
+    return (id != null && !PLACE.test(id) && this.trade.lives.past(id)) || null;
+  }
+  // Whoever has the use of something for somebody who was away, when both are there again. It is asked for once of each house that has it. What they have put into it is
+  // owed to them, and who will not give it up has reason to say that it is theirs by now.
+  #claims() {
+    const asked = (this.s.asked ??= {}),
+      now = new Set();
+    for (const [key, owner, holder, cost, far] of [...this.#all()]) {
+      if (owner === holder || cost === undefined) continue;
+      now.add(key);
+      const q = this.is(owner),
+        p = this.is(holder),
+        two = `${owner}>${p?.house ?? holder}`; // one house is asked once, whoever opens
+      if (!q || !p || (q.node !== p.node && !far) || asked[key] === two || this.r() > 0.25) continue;
+      asked[key] = two;
+      const { lives } = this.trade,
+        kind = this.from[key.slice(0, key.indexOf(':'))],
+        id = key.slice(key.indexOf(':') + 1),
+        what = kind.what?.(id) ?? key.slice(0, key.indexOf(':')),
+        home = kind.why?.(id) ?? (lives.past(owner)?.home === q.node ? lives.past(owner).back : undefined),
+        say = { by: q.id, of: q.name, to: p.id, name: p.name, what, n: 1 };
+      if (lives.feels(q.id, p.id) + 0.5 * q.care > 0.75 && cost > 0) {
+        this.gives(key, p.id);
+        this.#note('let them keep it', q, { ...say, w: 1, why: because(home) });
+        lives.happened({ who: [p.id], thing: q.id, living: 1, did: 'was left it by', good: 0.6, relief: 0.4 });
+        continue;
+      }
+      const e = this.#note('asked for it back', q, { ...say, w: 1, why: because(home) }),
+        why = because(e?.id);
+      if (this.r() < yields({ care: p.care, hungry: max(0, 1 - p.bread / 3) }) + 0.25 * lives.feels(p.id, q.id) - min(0.25, cost / 120)) {
+        this.gives(key, q.id);
+        this.#note('brought it back', q, { ...say, by: p.id, to: q.id, w: 1, why });
+        lives.happened({ who: [p.id], to: q.id, living: 1, did: 'gave back', good: 0.35, loss: 0.2 });
+        const n = min(floor(cost), floor(q.coin / 2));
+        ((q.coin -= n), (p.coin += n));
+        if (cost - n >= 2) this.promises(q, p, { what: 'coin', n: floor(cost - n), days: 48, why });
+      } else {
+        const no = this.#refused(p, q, { ...say, why });
+        kind.last?.(id, no);
+      }
+    }
+    for (const key in asked) if (!now.has(key)) delete asked[key];
   }
 
   // ---------------------------------------------------------------- what was taken
@@ -185,6 +237,7 @@ export class Owns {
     const { trade, s } = this,
       day = floor(trade.day);
     this.#falls();
+    this.#claims();
     for (const id of Object.keys(trade.s.cases ?? {})) {
       if (trade.cases[id] || !trade.s.cases[id].open.length) continue;
       const C = this.book(id);
@@ -247,12 +300,30 @@ export class Owns {
     C.books(p.id, { day, w: 0.7, e: c.id });
     C.rests(c.id, day, 'refused');
   }
+  // Somebody who robbed q has people where they are known: k, one of them, is asked to make it good. of: who it was.
+  answers(q, k, of, { what, worth, why }) {
+    const { lives } = this.trade,
+      say = { by: q.id, of: q.name, to: k.id, name: k.name, who: of, what },
+      e = this.#note('asked their people', q, { ...say, w: 1, why }),
+      on = because(e?.id);
+    if (this.r() < yields({ care: k.care, hungry: max(0, 1 - k.bread / 3) }) - 0.2 + 0.3 * lives.feels(k.id, q.id)) {
+      const n = floor(min(worth / 2, k.coin / 2));
+      ((k.coin -= n), (q.coin += n));
+      if (n) this.#note('made it good', q, { ...say, by: k.id, to: q.id, n, w: 1, why: on });
+      lives.happened({ who: [q.id], thing: k.id, living: 1, did: 'was not let down by', good: 0.3, relief: 0.2 });
+      if (worth / 2 - n >= 3) this.promises(k, q, { what: 'coin', n: floor(worth / 2 - n), days: 24, why: on });
+    } else {
+      this.#note('would not answer for them', q, { ...say, w: 1, why: on });
+      lives.happened({ who: [q.id], thing: k.id, living: 1, did: 'was let down by', hurt: 0.35 });
+    }
+  }
   #refused(p, q, say) {
     const { lives, residents } = this.trade;
-    this.#note('would not give it back', q, { ...say, w: 1 });
+    const e = this.#note('would not give it back', q, { ...say, w: 1 });
     lives.happened({ who: [p.id], to: q.id, living: 1, did: 'kept what was theirs', wrong: 0.55, loss: 0.2 });
     const kin = residents.kin(q.id).filter(k => k.id !== p.id).slice(0, 4); // prettier-ignore
     if (kin.length) lives.happened({ who: kin.map(k => k.id), thing: p.id, living: 1, did: 'heard about', hurt: 0.3 });
+    return e;
   }
 
   // ---------------------------------------------------------------- somebody's word
@@ -267,6 +338,13 @@ export class Owns {
       w = { by: p.id, to: q.id, what, n, until: floor(this.trade.day) + days, e: e?.id, name: p.name, of: q.name, node: q.node, house: q.house }; // prettier-ignore
     this.s.words.push(w);
     return w;
+  }
+  // What somebody owed where they lived goes with them when they leave: o: { by, to, name, node, n, e }. False if there is nobody any more who could owe it.
+  carries(o, what, e) {
+    const p = this.awaits(o.by) ?? this.is(o.by);
+    if (!p) return false;
+    this.s.words.push({ by: o.by, to: o.to, what, n: floor(o.n), until: floor(this.trade.day) + 24, e: e ?? o.e, name: p.name, of: o.name, node: o.node, house: this.is(o.to)?.house }); // prettier-ignore
+    return true;
   }
   // For words that somebody else keeps the book of, as a debt is kept with the boat it was for. to: whoever it was given to; those near them hear of it.
   word(id, kept, to) {

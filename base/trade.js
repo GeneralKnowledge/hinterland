@@ -42,6 +42,7 @@ import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js
 import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
+import { Driven } from './driven.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
@@ -146,10 +147,11 @@ export class Trade {
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
     this.owns = new Owns(this); // whose a thing is, and what becomes of it when somebody else has it (owns.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
+    this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
     if (set.needs) {
       this.carried = new Carried(this); // small goods that go from place to place (carried.js)
       this.kitchens = new Kitchens(this); // what is in the pot of every inn (kitchens.js)
-      if (set.ports) this.ports = new Ports(this); // the towns that live off the sea (ports.js)
+      if (set.ports) this.owns.add('boat', (this.ports = new Ports(this)).owned); // the towns that live off the sea (ports.js)
     }
   }
   // Chance, a stream for each kind of thing (random.js).
@@ -1797,6 +1799,7 @@ export class Trade {
     this.pedlars?.dawn();
     this.horses?.dawn();
     this.needs?.dawn();
+    this.driven.dawn();
     this.owns.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();

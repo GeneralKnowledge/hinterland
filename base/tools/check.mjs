@@ -4,6 +4,7 @@
 //   scenes    every scene of the speed test (or the opening view) is drawn; no errors, no broken shader, no blank picture
 //   phone     started by touch, walked with the left thumb, has an automatic test, paused, and found again after the page is reloaded
 //   bad save  starts from a save that cannot be read, on a page that allows no helpers, and puts it aside
+// --phone leaves the scenes out, when only what came after them was mended.
 // --full also runs the checks each game lists in its game.json. Slower, and done before publishing.
 import fs from 'fs';
 import os from 'os';
@@ -19,6 +20,7 @@ const args = process.argv.slice(2),
     return i < 0 ? null : args.splice(i, value ? 2 : 1).at(-1);
   };
 const full = take('--full'),
+  handheld = take('--phone'),
   pictures = take('--pictures', true),
   all = games(),
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-'));
@@ -295,7 +297,7 @@ try {
         )
       : [];
     try {
-      n = await scenes(b, s.url, g.name);
+      if (!handheld) n = await scenes(b, s.url, g.name);
       await phone(b, s.url, g.name, g);
       if (g.name === 'starter') await helpers(b, s.url);
     } catch (e) {

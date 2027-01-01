@@ -1,5 +1,5 @@
 // The first half hour, as somebody has it who presses Begin and has never played: node hinterland/tools/first.mjs [seed]. It is played by the clock, and what is
-// said, who comes and what is answered is written down with the minute. LOOK=folder keeps pictures; PHONE=1 on an upright phone; PICK=n always gives the n-th answer.
+// said, who comes and what is answered is written down with the minute. LOOK=folder keeps pictures; PHONE=1 on an upright phone; PART=feast leaves the morning out; PICK=n always gives the n-th answer.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -27,9 +27,9 @@ await p.addInitScript(() => {
 });
 await p.goto(s.url + 'hinterland/index.html');
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 100000 }); // prettier-ignore
-const look = async name => {
+const look = async (name, page) => {
   if (!LOOK) return;
-  await p.evaluate(() => (game.update(0.001), game.draw(true)));
+  if (!page) await p.evaluate(() => (game.update(0.001), game.draw(true)));
   await p.screenshot({ path: path.join(LOOK, name + '.png') });
 };
 console.log(`      ${((Date.now() - began) / 1000).toFixed(0)} s until the title`);
@@ -40,10 +40,11 @@ await p.evaluate(seed => {
   game.life.first.seed = () => ((n += 104729), n % 1e6);
   document.getElementById('go').click();
 }, seed);
-await look('1-waiting');
+await p.waitForTimeout(LOOK ? 3000 : 0);
+await look('1-waiting', true);
 await p.waitForFunction(() => !!reply(/^Begin$/), null, { timeout: 110000 });
 console.log(`      ${((Date.now() - t) / 1000).toFixed(1)} s until one may begin; world ${await p.evaluate(() => game.st.seed)}`); // prettier-ignore
-await look('2-who');
+await look('2-who', true);
 console.log('\n' + (await p.evaluate(() => page())) + '\n');
 await p.evaluate(() => reply(/^Begin$/).click());
 await look('3-door');
@@ -60,6 +61,7 @@ await p.evaluate(pick => {
   let n = 0;
   window.step = (secs, d = 0.2) => {
     for (let t = 0; t < secs; t += d) {
+      if (shell.sheet) return; // a page has opened by itself
       if (!shell.playing) shell.play(); // without a window of its own the mouse cannot be held, and then the game pauses
       game.update(d);
       window.clock += d;
@@ -86,7 +88,8 @@ const go = (secs, d) => p.evaluate(([secs, d]) => step(secs, d), [secs, d]),
 await go(14);
 await flush();
 await look('4-first-word');
-for (let i = 0; i < 8; i++) {
+if (process.env.PART === 'feast') await p.evaluate(() => ((game.st.T = 0.395), game.update(0)));
+else for (let i = 0; i < 8; i++) {
   await go(40);
   await flush();
 }
@@ -128,10 +131,10 @@ await p.waitForTimeout(600);
 await p.evaluate(() => step(4));
 await flush();
 console.log('\n' + (await p.evaluate(() => page())) + '\n');
-await look('10-after');
+await look('10-after', true);
 say(await p.evaluate(() => !!reply(/^Say how it was/)), 'the morning after is told');
 await p.evaluate(() => reply(/^Say how it was/)?.click());
-await look('11-questions');
+await look('11-questions', true);
 console.log(`      ${((Date.now() - began) / 1000).toFixed(0)} s`);
 await b.close();
 s.close?.();

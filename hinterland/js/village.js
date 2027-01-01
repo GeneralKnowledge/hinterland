@@ -178,7 +178,7 @@ export class Village {
       this.#late();
       this.#news();
     }
-    if (this.b.day >= this.today && this.g.date() % 1 >= FROM - 0.015) this.#sits();
+    if (this.b.day >= this.today && this.g.date() % 1 >= FROM - 0.002) this.#sits();
     return this.b.day >= this.today;
   }
   // On a feast day everybody goes to the tables when it is time, and only then it is settled how full they are.
@@ -513,13 +513,15 @@ export class Village {
   #line(p, n) {
     if (!this.ready || !this.b.is(p)) return null;
     // Nobody says the same twice on one day to somebody who walks past, nor what another has just said; and whoever has come with something of their own says that.
-    if (this.g.life?.now?.callers?.now?.p === p) return null;
+    if (this.g.life?.now?.callers?.now?.p === p) return '';
     if (this.passed?.day !== this.b.day) this.passed = { day: this.b.day, said: new Set() };
     const { said } = this.passed,
-      l = this.said.lines(p).filter(x => !said.has(x)),
+      bare = x => x.replace(/\b[Mm]y [\w-]+ (?=[A-Z])/g, '').slice(0, 60), // whoever it is to them, it is the same story
+      sits = this.L.feasts.today(this.b.place(p)) && this.g.date() % 1 < 0.6, // it is still going on
+      l = this.said.lines(p).filter(x => !said.has(bare(x)) && !(sits && / was kept in /.test(x))),
       text = l[n % l.length];
-    if (text) said.add(text);
-    return text ?? null;
+    if (text) said.add(bare(text));
+    return text ?? '';
   }
   // Somebody within reach to talk to, for the one button (game/taking.js).
   // For whoever is seen somewhere else than here.

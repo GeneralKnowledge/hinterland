@@ -139,7 +139,7 @@ export class Table {
     const N = L.b.get(q).name;
     if (L.fits(me, q)) L.calls(q);
     L.shift(q, me, 0.08, null, 0.03);
-    g.shell.hint(L.fits(me, q) ? `${N} dances across from you, and does not look away.` : `${N} claps, and then ${N} dances too.`, 6); // prettier-ignore
+    g.shell.hint(L.fits(me, q) ? `${N} dances across from you, and does not look away.` : `${N} claps, and is dancing too before long.`, 6); // prettier-ignore
   }
   #stops() {
     this.dance = 0;

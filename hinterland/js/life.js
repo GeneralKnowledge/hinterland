@@ -155,10 +155,11 @@ export class Life {
     try {
       this.looks();
       const { first } = this,
-        show = () => this.#page('Four years, and then a morning', [{ text: 'Two villages are living through the years before you come to them. Who marries whom, who owes whom, who took what from whose shelf: it all happens now, and nobody has written it.' }, { text: '', small: first.seen ? `${first.seen === 1 ? 'One world' : `${first.seen} worlds`} so far, and somebody in it whose morning is worth having.` : 'A moment.' }]); // prettier-ignore
+        show = () => this.#page('One moment', [{ text: 'Two villages are living through the years before you come to them. Nobody has written what happens there. Just now:' }, ...first.news().map(t => ({ text: `${t[0].toUpperCase()}${t.slice(1)}.` }))]); // prettier-ignore
       show();
-      first.on = show;
-      const { seed, kept, p } = o.as ?? (await first.done());
+      const every = setInterval(show, 1100),
+        { seed, kept, p } = o.as ?? (await first.done());
+      clearInterval(every);
       first.stop();
       this.first = null;
       g.afresh(seed, undefined, ERA);

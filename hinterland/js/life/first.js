@@ -14,6 +14,7 @@ export const ERA = 314, // the longest day of the fourth year
   LEAST = 5, // so many people at least have to want something
   MOST = 8, // worlds
   LONG = 9; // seconds of work, all together
+const TOLD = ['wed', 'born', 'died', 'theft', 'quarrel', 'madeup', 'eloped', 'affair', 'accused', 'punished', 'threw', 'refusedhand', 'hushed', 'leftthem', 'tookshop', 'undone', 'framed', 'cheated', 'dismissed', 'appointed', 'banished', 'strayed', 'lostcow']; // prettier-ignore
 const DRY = [0.42, 0.5, 0.58, 0.67, 0.73];
 
 // A world in which it does not rain on them while they eat, nor into the fire.
@@ -79,6 +80,19 @@ export class First {
       this.on?.(this);
       await wait();
     }
+  }
+  // What has just happened in the world that is being lived through, newest last, in whole sentences.
+  news(n = 5) {
+    const { L, b, said } = this.village;
+    if (!L || !said) return [];
+    const out = [],
+      had = {};
+    for (let i = b.w.events.length; i-- && out.length < n && b.w.events.length - i < 160;) {
+      const e = b.w.events[i],
+        text = TOLD.includes(e.kind) && !((had[e.kind] = (had[e.kind] ?? 0) + 1) > 1) && said.what(null, e);
+      if (text && !out.includes(text)) out.unshift(text);
+    }
+    return out;
   }
   // Somebody waits for it now: with all there is, and only short breaths for the page.
   async done() {

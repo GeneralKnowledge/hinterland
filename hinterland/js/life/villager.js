@@ -42,6 +42,12 @@ export function about(L, p) {
 }
 const RIGHT = { ...Object.fromEntries(WRONG.map(k => [k, true])), keptit: true };
 
+// What somebody thinks of one now, beside what they thought yesterday.
+const thinks = (now, was) =>
+  now > was
+    ? now < -0.15 ? 'A little less cold than yesterday' : now > 0.5 ? 'Would stand up for you' : 'Likes you better than yesterday'
+    : now < -0.3 ? 'Wants nothing more to do with you' : now > 0.3 ? 'Still fond of you, but a little less' : 'Likes you less than yesterday'; // prettier-ignore
+
 export class Villager {
   static id = 'villager';
   static title = 'Somebody of Birchholt';
@@ -99,6 +105,10 @@ export class Villager {
   logs(text) {
     this.s.first?.log.push([Math.round(this.g.st.played), text]);
   }
+  // Nobody has their whole pack on in their own village.
+  get light() {
+    return true;
+  }
   // Out of one's own door, looking at the place.
   start() {
     const d = this.g.village.door(this.h);
@@ -109,9 +119,13 @@ export class Villager {
     const { L, me, h } = this,
       { b } = L,
       feast = tonight(L, me, this.g.date() % 1),
-      l = b.members(h).filter(q => q !== me).map(q => `${yours(L, me, q)}${L.age(q) < 14 ? `, who is ${Math.floor(L.age(q))}` : ''}`); // prettier-ignore
+      age = q => `${yours(L, me, q)}${L.age(q) < 2 ? ', who cannot talk yet' : L.age(q) < 14 ? `, who is ${Math.floor(L.age(q))}` : ''}`, // prettier-ignore
+      list = l => (l.length > 1 ? `${l.slice(0, -1).join('; ')}; and ${l.at(-1)}` : l[0]),
+      others = b.members(h).filter(q => q !== me),
+      kin = others.filter(q => L.kin.of(me, q)).map(age),
+      rest = others.filter(q => !L.kin.of(me, q)).map(age);
     return [
-      `You are ${this.name}, ${Math.floor(L.age(me))} years old, of ${b.get(b.place(me)).name}. The house ${WORK[b.get(h).trade] ?? 'works for hire'}. ${l.length ? `You live there with ${l.length > 1 ? `${l.slice(0, -1).join('; ')}; and ${l.at(-1)}` : l[0]}.` : 'You live there alone.'}`, // prettier-ignore
+      `You are ${this.name}, ${Math.floor(L.age(me))} years old, of ${b.get(b.place(me)).name}. The house ${WORK[b.get(h).trade] ?? 'works for hire'}. ${kin.length ? `You live there with ${list(kin)}.` : ''}${kin.length && rest.length ? ' ' : ''}${rest.length ? `${kin.length ? 'Under the same roof' : 'You have no kin there. Under the same roof'} ${rest.length > 1 ? 'live' : 'lives'} ${list(rest)}.` : kin.length ? '' : 'You live there alone.'}`, // prettier-ignore
       ...this.#mind(feast ? 2 : 3),
       feast
         ? `It is the morning of ${feast.name}. When the sun is high they all sit down at one table, and everybody will see who brought what.`
@@ -218,7 +232,7 @@ export class Villager {
       feast = Object.values(L.feasts.s.last).find(f => f.day === first.day && f.place === b.place(me)),
       plain = ['provided', 'swore', 'feast', 'gift'],
       ev = b.w.events.slice(first.from).filter(e => b.knows(me, e.id) || [e.by, e.to].includes(me) || e.to === h), // prettier-ignore
-      mine = ev.filter(e => (e.by === me || e.to === me || e.to === h) && !DAILY.includes(e.kind) && e.kind !== 'feast'), // prettier-ignore
+      mine = ev.filter(e => (e.by === me || e.to === me || e.to === h) && !DAILY.includes(e.kind) && !['feast', 'sentfor'].includes(e.kind)), // prettier-ignore
       others = ev.filter(e => !mine.includes(e) && !plain.includes(e.kind) && !DAILY.includes(e.kind)).sort((x, y) => y.w - x.w), // prettier-ignore
       say = l => [...new Set(l.map(e => said.what(null, b.knows(me, e.id) ? L.believed(b.knows(me, e.id)) : e)).filter(Boolean))], // prettier-ignore
       turned = Object.keys(first.feel)
@@ -232,7 +246,7 @@ export class Villager {
     if (feast) lines.push({ text: `That was ${feast.name}. ${{ good: 'They will talk about it until autumn.', fair: 'Nobody went home hungry, and nobody went home full.', poor: 'It was a thin one, and some of them are looking for somebody to blame.' }[feast.how]}`, small: brought > 7 ? 'What your house brought was seen by everybody.' : brought > 0 ? 'Your house brought something. It was noticed that it was not much.' : 'Your house brought nothing, and that was noticed.' }); // prettier-ignore
     const did = say(mine).slice(0, 7);
     if (did.length) lines.push({ head: 'What people will remember of you' }, ...did.map(t => ({ text: `${up(t)}.` }))); // prettier-ignore
-    if (turned.length) lines.push({ head: 'Who thinks otherwise of you since yesterday' }, ...turned.map(q => ({ text: up(yours(L, me, q)), small: L.feel(q, me) > first.feel[q] ? 'better than before' : 'worse than before', mark: L.feel(q, me) }))); // prettier-ignore
+    if (turned.length) lines.push({ head: 'Who thinks otherwise of you since yesterday' }, ...turned.map(q => ({ text: up(yours(L, me, q)), small: thinks(L.feel(q, me), first.feel[q]) }))); // prettier-ignore
     const heard = say(others).slice(0, 3);
     if (heard.length) lines.push({ head: 'And without you' }, ...heard.map(t => ({ text: `${up(t)}.` })));
     if (coin) lines.push({ head: 'In the chest' }, { text: coin > 0 ? `${up(coins(coin))} more than yesterday.` : `${up(coins(-coin))} less than yesterday.` }); // prettier-ignore

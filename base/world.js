@@ -960,8 +960,8 @@ export class World {
       return;
     }
     // those who have said where they are going, then whoever else is on the road already, before anybody new
-    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n, true)); ) n -= k;
-    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n)); ) n -= k;
+    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n, true));) n -= k;
+    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n));) n -= k;
     const all = [];
     while (n > 0) {
       const a = this.#person(id, f, 19 + this.#r('births') ** 1.4 * 40);
@@ -1019,13 +1019,23 @@ export class World {
       q = s.places[place],
       { living } = { living: i => s.people[i] && !s.people[i].dead };
     if (!q?.folk || this.kept[place] || !this.at(place).length || living(o.id)) return null;
-    const p = this.#person(place, q.folk, o.age, (o.parents ?? []).filter(i => i in s.people || i in s.gone));
+    const p = this.#person(
+      place,
+      q.folk,
+      o.age,
+      (o.parents ?? []).filter(i => i in s.people || i in s.gone),
+    );
     if (o.id !== undefined) {
       delete s.people[p.id];
       delete s.gone[o.id];
       s.people[(p.id = +o.id)] = p;
     }
-    Object.assign(p, o.own, { name: o.name ?? p.name, kind: o.kind ?? p.kind, bold: o.bold ?? p.bold, hues: o.hues ?? p.hues });
+    Object.assign(p, o.own, {
+      name: o.name ?? p.name,
+      kind: o.kind ?? p.kind,
+      bold: o.bold ?? p.bold,
+      hues: o.hues ?? p.hues,
+    });
     if (!s.folks[p.folk] || s.folks[p.folk].gone) p.folk = q.folk;
     // whoever they were married to is so still, unless there has been somebody else since
     const w = s.people[o.partner];

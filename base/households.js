@@ -6,7 +6,7 @@
 //   new Households(at)   at: what the place says and does:
 //     s() the saved part, r() chance, day(), made(ref) => { name, born, sex, hues } of those who were there from the beginning, called(r) a name for somebody new,
 //     blood(ref, parents) => hues, hunger() 0 to 1, dies(ref, how), grows(ref, house): a child who can have a place among the children, works(ref, house): somebody who wants work,
-//     rests(ref, house): somebody who is getting too old for theirs; roof() 0 to 1: how likely two who marry find rooms, earns(ref): have they work; room(house): which rooms a new house of their people gets, ends(house, heir)
+//     rests(ref, house): somebody who is getting too old for theirs; roof() 0 to 1: how likely two who marry find rooms, crowd() 0 to 1: how much too many there are for the place (they marry later and fall ill sooner), earns(ref): have they work; room(house): which rooms a new house of their people gets, ends(house, heir)
 //   begin([{ folk: [ref], at, kind, rich }]) once. ref: under which name somebody is known there: for good, whatever they come to do.
 //   step(day)            every day
 // Kept: { day: when it began, next, homes: { id: { f: [ref], at: which rooms, k: kind, rich, line: after whom they are called, since, of: [houses they come from], w: [the two who
@@ -226,15 +226,21 @@ export class Households {
     const { at, homes } = this,
       part = WEEK / YEAR,
       hunger = at.hunger(),
+      crowd = at.crowd?.() ?? 0,
       live = () => homes[id];
     for (const p of [...homes[id].f]) {
       if (!this.has(p)) continue;
       const age = this.age(p);
-      if (at.r() < hazard(age) * part * (1 + 2 * hunger)) at.dies(p, age >= 55 ? 'age' : 'illness');
+      if (at.r() < hazard(age) * part * (1 + 2 * hunger + 0.8 * crowd))
+        at.dies(p, age >= 55 ? 'age' : 'illness');
     }
     let h = live();
     if (!h) return;
-    if (h.w && at.r() < 0.28 * part * (1 - 0.7 * hunger) * (h.f.length < 5 ? 1 : 0.6) && h.f.length < 10) {
+    if (
+      h.w &&
+      at.r() < 0.28 * part * (1 - 0.7 * hunger) * (1 - 0.6 * crowd) * (h.f.length < 5 ? 1 : 0.6) &&
+      h.f.length < 10
+    ) {
       const old = this.age(this.#mother(h));
       if (old >= 17 && old < 43 && at.day() - (h.b ?? -YEAR) > 1.1 * YEAR) {
         const p = this.#child(id, h);

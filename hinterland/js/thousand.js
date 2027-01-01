@@ -69,6 +69,7 @@ export class Thousand {
       rests: (p, h) => this.#rests(p, h),
       room: (h, was) => this.#room(h, was),
       roof: () => this.#roof(),
+      crowd: () => max(0, min(1, (this.houses.of.size / PEOPLE - 1.05) / 0.6)),
       earns: p => this.place(p) >= 0 && jobOf(this.place(p)) !== 'child',
       orphans: () => this.#orphans(),
       ends: (id, h, to) => this.#ends(id, h, to),

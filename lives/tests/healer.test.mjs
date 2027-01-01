@@ -59,6 +59,20 @@ test('whoever is treated is up sooner, and food and coin still add up', () => {
   assert.ok(days.with.length > 20 && mean < 8, `${days.with.length} healed after ${mean} days`); // left alone it is ten
 });
 
+test('whoever gets well after they have left their house owes nobody anything, and the day goes on', () => {
+  const L = world(4),
+    { healer, b } = L;
+  until(L, () => healer.id && L.people().some(p => L.mayGo(p) && b.get(p).ill === null && p !== healer.id));
+  const p = L.people().find(q => L.mayGo(q) && b.get(q).ill === null && q !== healer.id),
+    ill = b.tell('ill', { by: p, place: b.place(p), w: 1 });
+  healer.s.under[p] = { ill, by: healer.id };
+  L.goesOff(p, 'wild');
+  assert.equal(L.home(p), null);
+  healer.well(p, ill);
+  assert.ok(b.w.events.some(e => e.kind === 'healed' && e.to === p));
+  assert.equal(L.coin(), L.rest.coin);
+});
+
 test('without flowers and mushrooms there is no medicine, and what the traveller picks is gone', () => {
   const L = world(4),
     { healer, b } = L;

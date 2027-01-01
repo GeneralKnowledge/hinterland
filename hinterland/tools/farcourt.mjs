@@ -50,38 +50,83 @@ const got = await p.evaluate(async city => {
   };
 }, +city);
 console.log(JSON.stringify(got, null, 1));
+// whoever rules and somebody of the court, as whoever walks in sees them
+for (const [name, i] of [
+  ['ruler', 999],
+  ['judge', 987],
+  ['treasurer', 986],
+]) {
+  const ok = await p.evaluate(i => {
+    const g = game,
+      { st } = g,
+      q = C.site.place('seat'),
+      m = C.folk?.[i],
+      stand = (x, z, tx, tz) => {
+        g.set({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch: -0.05 });
+        g.shell.play();
+        g.weather.next = 1e9;
+        st.hp = 1;
+        g.tend(0, true);
+        run(25);
+      };
+    st.T = Math.floor(st.T) + (st.T % 1 > 0.4 ? 1.4 : 0.4);
+    if (!m) stand(C.at.x + q.x, C.at.z + q.z, C.at.x, C.at.z);
+    const w = {},
+      b = C.folk[i];
+    run(2);
+    C.where(b, C.now, w);
+    stand(w.x + 3, w.z + 3, w.x, w.z);
+    const o = C.people.list.find(o => o.p === b.p && !o.dead);
+    if (!o) return false;
+    stand(o.x + Math.sin(o.yaw + 0.5) * -2.4, o.z + Math.cos(o.yaw + 0.5) * -2.4, o.x, o.z);
+    g.update(0.001);
+    g.draw(true);
+    return [o.p.name, document.getElementById('view').toDataURL('image/jpeg', 0.9).split(',')[1]];
+  }, i); // prettier-ignore
+  console.log(name, ok ? ok[0] : 'is not there');
+  if (ok) fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(ok[1], 'base64'));
+}
 await p.evaluate(async () => {
   const { Director } = await import('/hinterland/js/director.js');
   game.stage.fixed = { w: 1280, h: 720, px: 1 };
   window.director = new Director(game, {});
 });
-const shot = async (name, f) => {
-  const d = await p.evaluate(f);
+const shot = async (name, f, a) => {
+  const d = await p.evaluate(f, a);
   if (d) fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(d, 'base64'));
   else console.log(name, 'nothing to see');
 };
-await shot('throne', async () => {
-  const g = game,
-    q = C.site.place('seat'),
-    { st } = g;
-  g.visit({ x: C.at.x + q.x, z: C.at.z + q.z, yaw: 0 });
-  st.T = Math.floor(st.T) + 1.4;
-  run(40, 0.1);
-  const o = C.people.list.find(o => o.p === C.folk[999].p);
-  console.log(JSON.stringify(o && [o.x, o.z, o.yaw]));
-  const I = g.indoors,
-    h = I.from.flatMap(f => f(st.x, st.z, 120) ?? []).find(h => h.id.endsWith(':throne')),
-    N = I.build(h),
-    { e } = N,
-    D = h.room.door;
-  const at = [D.x - e.ox * 0.6, 1.7, D.z - e.oz * 0.6],
-    look = [D.x - e.ox * 9, 0.9, D.z - e.oz * 9];
-  director.begin({ name: 'room', seconds: 2, T: 0.45, sky: 'fair', from: { ...h.d }, ease: 'even', hand: 0, stop: 14, bright: 1.5, cam: [{ at, look, fov: 64 }, { at, look, fov: 64 }] }); // prettier-ignore
-  director.draw?.(true);
-  const r = document.getElementById('view').toDataURL('image/jpeg', 0.9).split(',')[1];
-  director.finish();
-  return r;
-});
+for (const side of [1, -1])
+  await shot(
+    'throne' + side,
+    async side => {
+      const g = game,
+        q = C.site.place('seat'),
+        { st } = g;
+      g.visit({ x: C.at.x + q.x, z: C.at.z + q.z, yaw: 0 });
+      st.T = Math.floor(st.T) + 1.4;
+      run(40, 0.1);
+      const o = C.people.list.find(o => o.p === C.folk[999].p);
+      console.log(JSON.stringify(o && [o.x, o.z, o.yaw]));
+      const I = g.indoors,
+        h = I.from.flatMap(f => f(st.x, st.z, 120) ?? []).find(h => h.id.endsWith(':throne')),
+        N = I.build(h),
+        { e } = N,
+        D = h.room.door;
+      // as near as one goes to what stands by the throne because of them
+      const T = [h.room, ...(h.room.parts ?? [])].flatMap(o => o.place ?? []).find(o => o.kind === 'throne'),
+        from = (T ? [[0.9 * side, 4], [-2.6 * side, 0.6]] : [[0, 0], [0, 1]]).map(([u, v]) => [T.x - Math.sin(T.yaw) * v + Math.cos(T.yaw) * u, T.z - Math.cos(T.yaw) * v - Math.sin(T.yaw) * u]), // prettier-ignore
+        at = [from[0][0], 1.6, from[0][1]],
+        look = [from[1][0], 0.9, from[1][1]];
+      void [e, D];
+      director.begin({ name: 'room', seconds: 2, T: 0.45, sky: 'fair', from: { ...h.d }, ease: 'even', hand: 0, stop: 14, bright: 1.5, cam: [{ at, look, fov: 64 }, { at, look, fov: 64 }] }); // prettier-ignore
+      director.draw?.(true);
+      const r = document.getElementById('view').toDataURL('image/jpeg', 0.9).split(',')[1];
+      director.finish();
+      return r;
+    },
+    side,
+  );
 await b.close();
 s.close?.();
 process.exit();

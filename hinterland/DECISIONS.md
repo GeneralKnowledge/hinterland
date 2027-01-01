@@ -601,7 +601,7 @@ Reuben, the same day: one of them might become a leader or a king, and that "wou
 - **What was done long enough stays** when the ruler is dead. Of two answers to the same question the later one stays.
 - **One great house in some cities goes back to somebody from long ago** when the world begins, because a year is 56 hours of play. In about one city in eight that is the house that rules.
 - **In Birchholt and Ashcote** whoever leads is looked at in the same way: who is fond of them, needs them or is dutiful takes up their ways, who cannot stand them drops them.
-- **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 220. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
+- **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 168. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
 - Whoever went off and comes home again is still who they were, with all their ways (`lives/afar.js`).
 
 ## The same person everywhere (1 January 2027)

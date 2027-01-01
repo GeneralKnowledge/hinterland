@@ -156,6 +156,7 @@ export class StreetLife {
         [far, s] = along.near(...q);
       if (far > REACH || s < 0.5 || s > along.long - 0.5) continue;
       const [u, v, dx, dz] = along.at(s, 0, true),
+        house = l.get(i),
         o = {
           i,
           x,
@@ -166,7 +167,10 @@ export class StreetLife {
           h,
           s,
           side: (q[0] - u) * dz - (q[1] - v) * dx,
-          up: l.get(i)?.floors > 1,
+          // a house can get another floor while its door stays as it is
+          get up() {
+            return house?.floors > 1;
+          },
         };
       this.list.push(o);
       this.at.set(i, o);

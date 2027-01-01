@@ -662,7 +662,7 @@ His order: no two thousand people simulated in full, but the household as what g
 - **One rule for every shop.** The nearest who can do the work and wants it, with chance: partner, child, apprentice, widow or widower, family, buyer. Nobody has a shop who is a child or cannot do the work. Not every shop goes on, and after a while somebody begins there with whatever is missing. So a town's trades change.
 - **What speaks against always letting it go on:** a town in which nothing ever closes has no news, and a young person who has learned something would never find a door.
 - **An apprentice who takes over owes the family for it**, in `trade.owns`; a buyer pays at once. No coin is made.
-- **Nobody of a city is counted twice.** A city grows by births here. What keeps it from growing for ever is hunger, war, illness and the road, not a limit in this book.
+- **Nobody of a city is counted twice.** A city grows by births here. There is no limit, but the more crowded it is, the later they marry and the more often they fall ill; otherwise one grew by 3% a year for ever.
 
 ## Tired, cold and hungry (1 January 2027)
 

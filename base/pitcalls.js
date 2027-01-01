@@ -43,6 +43,11 @@ export class Calls {
     const { back } = this;
     return back.lives.filter(id => id !== 'you').sort((a, b) => up * (back.likes(a, 'you') - back.likes(b, 'you'))); // prettier-ignore
   }
+  // How whoever they have boxed comes up to them.
+  #how(id) {
+    if (!this.s.last?.won) return 'laughs';
+    return this.pit.dials(id).bold > 0.55 && this.back.likes(id, 'you') < 0 ? 'spits' : 'hand';
+  }
   #since(kind) {
     return this.day - (this.s.had[kind] ?? -99);
   }
@@ -70,9 +75,7 @@ export class Calls {
     const { last } = s;
     if (last && s.deal?.day === last.day) return { kind: last.won ? 'back' : 'pays', id: s.deal.by, n: last.won ? s.deal.got : s.deal.rest }; // prettier-ignore
     if (last && !last.said && this.day - last.day < 2 && pit.man(last.foe)) {
-      const { won, foe: id } = last,
-        d = pit.dials(id);
-      return { kind: 'after', id, won, how: !won ? 'laughs' : d.bold > 0.55 && back.likes(id, 'you') < 0 ? 'spits' : 'hand' }; // prettier-ignore
+      return { kind: 'after', id: last.foe, won: last.won, how: this.#how(last.foe) };
     }
     if (hour > 0.47) return null;
     if (best && back.likes(best, 'you') > 0.25 && !s.had.shows && back.you.worn < 0.6 && hour < 0.44 && well(best)) return { kind: 'shows', id: best }; // prettier-ignore
@@ -173,10 +176,11 @@ export class Calls {
     if (won) this.back.s.plans = this.back.s.plans.filter(p => p.by !== id || p.to !== 'you');
   }
   hand(id, yes) {
-    const { back, s } = this;
+    const { back, s } = this,
+      meant = yes && this.#how(id) !== 'spits';
     back.turns(id, 'you', yes ? 0.34 : -0.15);
     // whoever has meant it does not come the same night; whoever has spat still may
-    if (!yes || back.likes(id, 'you') < -0.2) return;
+    if (!meant) return;
     s.shook = { id, day: this.day };
     back.s.plans = back.s.plans.filter(p => p.by !== id || p.to !== 'you');
   }

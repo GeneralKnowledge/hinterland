@@ -871,7 +871,15 @@ export class Happens {
     if (!p) return;
     const leaves = h.what === 'wolf' && (p.free ?? true) && 0.3 + h.bond * 0.6 > this.r() + 0.4 * p.care;
     this.tells(h, leaves ? 'went with the wolf' : 'let it go', p, { w: leaves ? 2 : 1 });
-    if (leaves) p.gone = 'wild';
+    if (leaves) {
+      const { bands } = this.trade;
+      // a fire of their own, or, where there is no room for one, the road
+      if (!p.real || !bands?.hermits.room) p.gone = 'the wolf';
+      else {
+        const m = bands.fetches(p, 'followed');
+        if (!bands.alone(m, 'followed', h.e && { id: h.e })) bands.back(m);
+      }
+    }
     this.ends(h, leaves ? 'wild' : 'let go');
   }
 }

@@ -6,6 +6,7 @@
 //   new Thousand({ name, trade(): a Trade, door(i): the number of the door somebody lives behind })
 //   mind(i)   under which name they are in the book of what happened to whom (base/memory.js); of(id): as base/residents.js wants it; pay, feed, dies
 // Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name, hues: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
+import { KEPT } from 'base/memory.js';
 import { hash } from 'base/random.js';
 import { hues } from 'base/hues.js';
 import { KEEPER } from 'base/pigeons.js';
@@ -180,12 +181,29 @@ export class Thousand {
       l = this.family(i),
       coin = h.coin / l.length;
     h.coin -= coin;
-    if (!['wild', 'robber'].includes(why)) {
+    if (!KEPT.has(why)) {
       const q = this.dice(i);
       T.residents.leaves({ from: this.name, why, coin, folk: [{ name: this.nameOf(i), sex: +(q(9) < 0.5), age: 18 + 30 * q(8), kind: q(43), bold: q(44), mind: id }] }); // prettier-ignore
     }
     this.s.dead[i] = T.day;
     T.s.nodes[this.name].folk -= 1;
+  }
+  // Who somebody of them is, for wherever they go; and somebody who lived here and comes home while nobody else has their place yet.
+  self(id) {
+    const i = this.at(id);
+    if (i < 0) return null;
+    const q = this.dice(i);
+    return { age: 18 + 30 * q(8), sex: +(q(9) < 0.5), kind: q(43), bold: q(44), hues: this.hues(i), kin: Object.fromEntries(this.family(i).filter(k => k !== i).map(k => [this.mind(k), 'house'])) }; // prettier-ignore
+  }
+  takes({ was, coin }) {
+    const { s } = this,
+      i = was === undefined ? -1 : this.at(was);
+    if (i < 0 || !(i in s.dead)) return null;
+    delete s.dead[i];
+    this.tradeOf().s.nodes[this.name].folk += 1;
+    this.real(i).coin += coin;
+    this.onNew?.(i);
+    return was;
   }
   // Somebody else has the place now, unless it belongs to an office. onNew(i): for whoever draws them.
   #next(i) {

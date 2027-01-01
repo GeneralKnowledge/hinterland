@@ -44,6 +44,20 @@ export class Leaf {
     for (const n of ['pointerdown', 'touchstart', 'wheel'])
       this.el.addEventListener(n, e => e.stopPropagation(), { passive: true });
   }
+  // For a button that changes what is on the page: it stays where it was, and so does a controller's choice. act: [label, leaf.again(f)]
+  again(f) {
+    return () => {
+      const { el } = this,
+        all = () => [...el.querySelectorAll('button')],
+        i = all().indexOf(document.activeElement),
+        y = el.scrollTop;
+      f();
+      this.start();
+      el.scrollTop = y;
+      const l = all();
+      if (i >= 0) l[Math.min(i, l.length - 1)].focus({ preventScroll: true });
+    };
+  }
   // still: only to show what has changed, without going back to the top
   start(still) {
     if (typeof this.title === 'function') this.top.textContent = this.title();

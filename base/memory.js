@@ -12,15 +12,23 @@
 //   struck({ by, to, saw, hurt, dead, place, id })   somebody has hit somebody, and these stood there. All of them remember it, each from where they stood
 //   knows(id), learns(id, trade, n)   what somebody has learned to do, 0 to 1
 //   maimed(id, { what, side, how, by, place, seen })   and lost(id): what somebody has lost for good, [{ what: 'arm' | 'leg' | 'eye' | 'scar', side, how, by, day }]
+//   past(id)          where somebody was before they lived where they live now, and whose they are, for whoever has changed places (residents.js writes it):
+//                     { home, was, left, why, name, born, sex, kind, bold, hues, kin: { id: [what they are to them, name] }, own }, or undefined
 //   life(id)          as lived.js wants it; marks(id), wants(id): what has come of it
 //   night(id, o)      one night of somebody: what is about, how cold and hungry they are. Gives what it did to them, or null: { does, turn, about, from } when it was too much
 import { hash } from './random.js';
 import { marks, wants, stirred, strain, breaks } from './lived.js';
 
+// Why somebody goes who is not on the road then, because something else has them in its care: a band, robbers, an army (residents.js).
+export const KEPT = new Set(['wild', 'robber', 'levy']);
+// What somebody is afraid of or longs for, for whoever says it aloud: a person is in the book by a number or a name only the book knows.
+export const word = t => (typeof t === 'number' || /^p\d+$|[#:]\d/.test(t) ? 'somebody' : t);
+
 const NONE = Object.freeze([]),
   NOTHING = Object.freeze({}),
   KEEP = 14, // so many moments stay with somebody; of the others they could not say any more when it was
   MOST = 900, // people
+  MOVED = 500, // of whom so many have a past somewhere else
   num = id =>
     typeof id === 'number' ? id : [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7),
   FIELDS = [
@@ -56,8 +64,10 @@ export class Memory {
   #of(id) {
     const { of } = this.s;
     if (!of[id]) {
-      const all = Object.keys(of);
-      if (all.length >= MOST) for (const k of all.sort((a, b) => (of[a].last ?? 0) - (of[b].last ?? 0)).slice(0, MOST / 10)) this.#drop(k); // prettier-ignore
+      const all = Object.keys(of),
+        // those nobody has heard of for longest; but not whoever is away from home, for they may come back with it
+        away = k => +!!(this.s.past?.[k] && !this.s.past[k].at);
+      if (all.length >= MOST) for (const k of all.sort((a, b) => away(a) - away(b) || (of[a].last ?? 0) - (of[b].last ?? 0)).slice(0, MOST / 10)) this.#drop(k); // prettier-ignore
       of[id] = { m: [], sp: [] };
     }
     this.known.delete(String(id));
@@ -184,6 +194,19 @@ export class Memory {
     const o = ((this.s.knows ??= {})[id] ??= {});
     return (o[trade] = Math.min(1, Math.round(((o[trade] ?? 0) + n) * 1e4) / 1e4));
   }
+  past(id) {
+    return this.s.past?.[id];
+  }
+  // o: null where it does not matter any more.
+  hails(id, o) {
+    const all = (this.s.past ??= {});
+    delete all[id];
+    if (!o) return;
+    all[id] = o;
+    const l = Object.keys(all);
+    // those who have long had a place of their own again first, and then whoever left longest ago
+    if (l.length > MOVED) for (const k of l.sort((a, b) => +!all[a].at - +!all[b].at || all[a].left - all[b].left).slice(0, MOVED / 10)) delete all[k]; // prettier-ignore
+  }
   // elsewhere: (id) => a life, for those whose book is kept somewhere else, as a village's is.
   life(id) {
     const there = this.elsewhere?.(id),
@@ -273,8 +296,27 @@ export class Memory {
       this.s.knows[to] = this.s.knows[from];
       delete this.s.knows[from];
     }
+    const { past } = this.s;
+    if (past?.[from]) {
+      past[to] = past[from];
+      delete past[from];
+    }
+    // and whoever remembers them, or is theirs, means the same person as before
+    for (const k in past ?? {})
+      if (past[k].kin?.[from]) {
+        past[k].kin[to] = past[k].kin[from];
+        delete past[k].kin[from];
+      }
+    const told = new Set();
+    for (const k in this.s.ev) {
+      const ev = this.s.ev[k];
+      for (const f of ['thing', 'by', 'to']) if (ev[f] === from) ((ev[f] = to), told.add(+k));
+    }
+    if (told.size)
+      for (const id of [...this.known.keys()]) if (this.s.of[id]?.m.some(([k]) => told.has(k))) this.known.delete(id);
   }
   forget(id) {
+    if (this.s.past) delete this.s.past[id];
     if (this.s.lost) delete this.s.lost[id];
     if (this.s.knows) delete this.s.knows[id];
     this.#drop(id);

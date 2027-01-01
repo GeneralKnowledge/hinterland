@@ -90,6 +90,7 @@ export class Troubles {
     if (!F) return [];
     const l = F.at(node);
     if (l[0]?.real) return l;
+    if (this.trade.residents.at(node)) return l;
     while (F.at(node).length < n) F.join(node);
     return F.at(node);
   }
@@ -206,7 +207,7 @@ export class Troubles {
       this.#asks(
         t,
         'finder',
-        this.folk(node).reduce((a, p) => (p.care > a.care ? p : a)),
+        this.folk(node).reduce((a, p) => (!a || p.care > a.care ? p : a), null),
       );
     return t;
   }
@@ -329,7 +330,7 @@ export class Troubles {
     const b = this.band(t),
       c = this.man(t);
     b.young = b.young.filter(o => o !== c);
-    this.trade.s.nodes[t.node].folk += 1;
+    this.trade.residents.enters(c.i, t.node, { name: c.n, why: 'taken in', from: b.from, age: c.age + (this.day - c.since) / YEAR }); // prettier-ignore
     b.sure = clamp(b.sure - 0.08);
     this.#note(t, 'child kept', { by: t.node, to: b.id, name: t.name });
     this.end(t, 'kept', by);
@@ -349,7 +350,7 @@ export class Troubles {
     b.men = b.men.filter(m => m.i !== t.i);
     this.#note(t, 'died out there', { name: t.name });
     this.end(t, 'dead');
-    this.trade.lives.forget(t.i);
+    this.trade.residents.mourns(t.i, 'the wild');
   }
   // They live in a house again.
   stays(t, by) {
@@ -436,10 +437,12 @@ export class Troubles {
     const p = this.who(t),
       b = this.band(t),
       N = this.trade.s.nodes[t.node];
-    const m = { ...this.trade.man(1, { n: p.name }), from: t.node, why: t.why === 'hungry' ? 'hungry' : 'followed', since: Math.floor(this.day) }; // prettier-ignore
-    if (p.real) this.trade.lives.becomes(p.id, m.i); // the same person, wherever they sleep
-    p.gone = 'wild';
-    N.folk = Math.max(0, N.folk - 1);
+    const why = t.why === 'hungry' ? 'hungry' : 'followed',
+      m = p.real ? this.bands.fetches(p, why) : { ...this.trade.man(1, { n: p.name }), from: t.node, why, since: Math.floor(this.day) }; // prettier-ignore
+    if (!p.real) {
+      p.gone = 'wild';
+      N.folk = Math.max(0, N.folk - 1);
+    }
     b.men.push(m);
     this.#note(t, 'gone wild', { by: t.node, to: b.id, name: p.name, n: 1, what: t.why === 'hungry' ? 'hungry' : 'followed' }); // prettier-ignore
     this.end(t, 'went', by);

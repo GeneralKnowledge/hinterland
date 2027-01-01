@@ -285,11 +285,8 @@ export class Farms {
       all = () => A.homes.reduce((n, h) => n + h.folk.length, 0);
     let now = all();
     if (want === 0) {
-      for (const h of A.homes) {
-        this.#left(o, h);
-        this.#stands(A, h, 'went away');
-      }
-      if (A.homes.length) A.homes = [];
+      // it has come to nothing, and each house goes somewhere
+      if (A.homes.length && !this.trade()?.residents.flee(o.id, null, 'empty')) this.clears(o.id);
       return;
     }
     while (now > want) {
@@ -312,6 +309,12 @@ export class Farms {
         // more than one at once: somebody has come with a family, and begins with a peg and a string
         const h = this.#home(o, A, day, Math.min(3, want - now), day, 0);
         h.coin = this.#paid(o, h.coin); // saved in the town they come from
+        const m = this.trade()?.residents.comes(o.id, { most: 3, fits: m => m.folk.some(p => (day - p.born) / YEAR > 17) && m.why !== 'to learn' }); // prettier-ignore
+        // a family that is on the road already, before one nobody has heard of
+        if (m) {
+          h.coin += m.coin;
+          h.folk = m.folk.map(q => this.#settles(o, q, day));
+        }
         A.homes.push(h);
         now += h.folk.length - 1;
         this.note?.('new homestead', o, { to: o.id, name: `the ${h.line}s`, w: 2 });
@@ -373,23 +376,68 @@ export class Farms {
     const R = this.trade()?.residents,
       m = R?.comes(o.id, { most: 1, fits: m => m.day > day - 60 && (day - m.folk[0].born) / YEAR < 50 });
     if (!m) return false;
-    const [q] = m.folk,
-      p = { ...this.#person(o, q.sex ?? 0, q.age, day), name: q.name, ...(q.hues !== undefined && { hues: q.hues }) }; // prettier-ignore
-    if (q.sex === undefined) p.sex = +(hash(p.id, 1, 1637) < 0.5);
+    const p = this.#settles(o, m.folk[0], day);
     h.folk.push(p);
     h.coin += m.coin;
     h.took = { name: p.name, from: m.from, day };
-    R.settles(q, 'farm:' + p.id);
     return true;
   }
-  // Somebody of a house goes to live in the wild: whoever could go without leaving it empty. Trade counts them itself.
+  #settles(o, q, day) {
+    const p = { ...this.#person(o, q.sex ?? 0, q.age, day), name: q.name, ...(q.hues !== undefined && { hues: q.hues }) }; // prettier-ignore
+    if (q.sex === undefined) p.sex = +(hash(p.id, 1, 1637) < 0.5);
+    this.trade().residents.settles(q, 'farm:' + p.id);
+    return p;
+  }
+  // Somebody who lived here before, or is sent here, comes into a house: of their own people, or else of whoever has most room. q: base/residents.js takes.
+  takes(node, q) {
+    const o = this.site[node],
+      A = this.s.at[node],
+      day = this.s.day;
+    if (!A?.homes.length || this.somebody(q.was?.slice(5))) return null;
+    const kin = Object.keys(q.kin).map(k => /^farm:/.test(k) && this.somebody(+k.slice(5))).find(k => k?.node === node),
+      h = kin?.h ?? A.homes.find(h => h.line === q.own?.line) ?? [...A.homes].sort((x, y) => x.folk.length - y.folk.length)[0], // prettier-ignore
+      p = this.#person(o, q.sex ?? 0, q.age, day);
+    if (q.was) p.id = +q.was.slice(5);
+    if (q.name) p.name = q.was ? (q.own?.name ?? q.name) : q.name;
+    if (q.hues !== undefined) p.hues = q.hues;
+    if (q.sex === undefined) p.sex = +(hash(p.id, 1, 1637) < 0.5);
+    h.folk.push(p);
+    h.coin += q.coin;
+    return 'farm:' + p.id;
+  }
+  // Who somebody is, for wherever they go. In a house the first two are its couple, and the others mostly theirs.
+  self(id) {
+    const o = this.somebody(id);
+    if (!o) return null;
+    const { p, h } = o,
+      old = q => h.folk.indexOf(q) < 2,
+      is = q => (old(p) && old(q) ? 'wed' : old(q) && this.age(q) > this.age(p) + 14 ? 'parent' : old(p) && this.age(p) > this.age(q) + 14 ? 'child' : 'sibling'); // prettier-ignore
+    return { age: this.age(p), sex: p.sex, hues: p.hues, kin: Object.fromEntries(h.folk.filter(q => q !== p).map(q => ['farm:' + q.id, is(q)])), own: { line: h.line, name: p.name } }; // prettier-ignore
+  }
+  houses(node) {
+    return this.s.at[node]?.homes.map(h => ({ coin: h.coin, folk: h.folk.map(p => ({ name: p.name, sex: p.sex, age: this.age(p), hues: p.hues, mind: 'farm:' + p.id })) })) ?? null; // prettier-ignore
+  }
+  // Nobody is left there; what they had they have with them, or it has been put into the purse of the place.
+  clears(node) {
+    const o = this.site[node],
+      A = this.s.at[node];
+    for (const h of A.homes) {
+      this.#left(o, h);
+      this.#stands(A, h, 'went away');
+    }
+    A.homes = [];
+  }
+  // Somebody of a house goes to live in the wild: whoever could go without leaving it empty.
   mayGo(id) {
     const o = this.somebody(id);
     return !!o && o.h.folk.length > 1 && o.p !== o.h.folk[0] && this.age(o.p) > 16;
   }
-  goes(id) {
+  // why: by the road, and for that; else something else has them already.
+  goes(id, why) {
     const o = this.somebody(id);
-    if (o) this.#gone(this.site[o.node], this.s.at[o.node], o.h, o.p);
+    if (!o) return;
+    if (why) this.#sets(this.site[o.node], o.h, o.p, why);
+    this.#gone(this.site[o.node], this.s.at[o.node], o.h, o.p);
   }
   // What a house leaves behind when nobody is in it any more goes to the others there.
   #left(o, h) {

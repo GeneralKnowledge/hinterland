@@ -36,6 +36,7 @@ export function dweller(g, h, i, sand) {
     if (home && b.is(home)) {
       const l = b.members(home);
       Object.assign(who, folk(l.map(p => b.get(p)), p => L.age(p.id)), { trade: b.get(home).trade, people: l.map(p => h.world.s.people[V.number(p)]).filter(Boolean) }); // prettier-ignore
+      who.brought = L.afar.rooms(home); // what one of them had from a far land (lives/afar.js)
       lived(who, V.past(home));
       if (!l.length) who.heads = 0;
     } else who.heads = 0;

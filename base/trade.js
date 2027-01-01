@@ -1893,8 +1893,14 @@ export class Trade {
       return;
     }
     if (n.kind === 'town') {
-      if (N.folk < 6) {
-        if (N.folk > 0) {
+      // where everybody is known by name (own), somebody else counts them every day, and a handful still live there and trade; it is empty when it is empty, and said once
+      if (n.own && N.folk > 0) N.left = null;
+      if (N.folk < (n.own ? 1 : 6)) {
+        if (n.own) {
+          if (N.left != null) return;
+          N.left = this.day;
+          this.note('left empty', n, { to: n.id, w: 3 });
+        } else if (N.folk > 0) {
           N.folk = 0;
           N.left = this.day;
           this.note('left empty', n, { to: n.id, w: 3 });

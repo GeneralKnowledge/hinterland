@@ -17,7 +17,8 @@ const HOURS = 24,
   WORTH = Object.keys(GOODS),
   KEEP = { grain: 45, timber: 30, tools: 50, cures: 50 },
   GROW = [0.75, 1.25, 2.3, 0.08],
-  CAP = 22;
+  CAP = 22,
+  FAR = 500; // coin gone beyond the map that makes everything twice as dear there
 const GIVES = { grain: 3.7, timber: 4, tools: 0.4, cures: 1.3 }; // what a day's work brings in where the place is good for it
 const WORK = { grain: 'farmer', timber: 'woodcutter', tools: 'digger', cures: 'gatherer' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -305,10 +306,30 @@ export class World {
   }
   // What a thing is worth somewhere: dear when there is little left for as long as people like to have in hand.
   price(place, g, use = this.uses(place), many = this.at(place).length) {
-    if (place === this.set.mouth) return GOODS[g] * { grain: 1.7, timber: 1.5, tools: 1.35, cures: 1.6 }[g];
+    if (place === this.set.mouth)
+      return GOODS[g] * { grain: 1.7, timber: 1.5, tools: 1.35, cures: 1.6 }[g] * this.#beyond();
     const q = this.s.places[place],
       want = use[g] * KEEP[g] + (g === 'tools' ? many * 0.6 : 0) + 0.5;
     return GOODS[g] * clamp((want / (Math.max(0, q.stock[g]) + want * 0.12)) ** 0.85, 0.3, 7);
+  }
+  // Whoever is beyond the map has as much coin more as this country has spent there, and things get dearer with it: they pay more for what comes, and ask more for
+  // what is theirs. So the coin finds its way back, and a country that is counted in one world with others is neither emptied through the mouth nor filled.
+  #beyond() {
+    return 2 ** clamp((this.s.away ?? 0) / FAR, -1.2, 1.2);
+  }
+  // A place no cart of the roads comes to has nobody who takes dues or buys there, so what it has put by goes to the nearest that is on them, for what it lacks.
+  #spends(id) {
+    const { s, set } = this,
+      q = s.places[id],
+      over = q.coin - 6 * this.at(id).length,
+      far = o =>
+        Math.hypot(set.places[o].at[0] - set.places[id].at[0], set.places[o].at[1] - set.places[id].at[1]);
+    if (!(over > 0)) return;
+    const l = Object.keys(this.books).filter(o => s.places[o].folk);
+    if (!l.length) return;
+    const n = over * 0.06;
+    q.coin -= n;
+    s.places[l.reduce((a, o) => (far(o) < far(a) ? o : a))].coin += n;
   }
   #prices(place) {
     const [use, many] = place === this.set.mouth ? [null, 0] : [this.uses(place), this.at(place).length],
@@ -546,6 +567,7 @@ export class World {
         if ((d + id.length) % 4 === 0 && !this.kept[id]) this.#work(id);
         if (d % 2 === 0) this.#trade(id);
         if ((d + id.length) % 6 === 0 && !this.kept[id] && !this.books[id]) this.#stay(id);
+        if (!this.books[id]) this.#spends(id);
       }
     Object.keys(s.folks).forEach((f, i) => {
       if ((d + i * 2) % 6 === 0) this.#council(f);
@@ -2121,6 +2143,9 @@ export class World {
     }
     this.#back(c);
   }
+  #paid(n) {
+    if (Object.keys(this.books).length) this.s.away = (this.s.away ?? 0) + n; // what has gone beyond the map, and not come back
+  }
   #deal(c) {
     const { s } = this,
       q = s.places[c.to],
@@ -2139,10 +2164,12 @@ export class World {
     for (const g of WORTH)
       if (c.load[g] > 0) {
         const p = this.price(c.to, g) * (out ? 1 : 0.92),
-          n = out ? c.load[g] : Math.min(c.load[g], Math.max(0, q.coin + 25) / p);
+          owes = this.books[c.to] ? 0 : 25, // a place on the roads pays out of its purse (purses.js), and there is never less than nothing in that
+          n = out ? c.load[g] : Math.min(c.load[g], Math.max(0, q.coin + owes) / p);
         c.load[g] -= n;
         c.coin += n * p;
-        if (!out) {
+        if (out) this.#paid(-n * p);
+        else {
           q.stock[g] += n;
           q.coin -= n * p;
         }
@@ -2160,7 +2187,8 @@ export class World {
       if (n > 0.5) {
         c.load[g] = (c.load[g] ?? 0) + n;
         c.coin -= n * p;
-        if (!out) {
+        if (out) this.#paid(n * p);
+        else {
           q.stock[g] -= n;
           q.coin += n * p;
         }

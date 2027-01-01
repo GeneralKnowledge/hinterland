@@ -692,6 +692,17 @@ The chosen world is saved whole. The game never runs the generator, neither whil
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
 
+## A place learns from a death on the road (1 January 2027)
+
+Proposed after 161 village deaths were looked at one by one: 91 of them were fights on the forest road, and nobody ever went out less for it. The coordinator said to build it while
+Reuben was away; he has not judged it yet. All of it is in `base/world.js`, and three numbers set it.
+
+- Whoever comes home from a fight in which one of theirs fell brings it along (`c.fell`), and the place is careful of it for `WARY` = 30 days (`wary(id)`, 0 to 1: a half for one dead, less
+  every day): fewer go out looking, more of them at once, not near to where it happened; a merchant goes far only for more gain, with a guard or two. What nobody came home to tell
+  changes nothing.
+- Whoever has a child younger than `SMALL` = 12 goes out to look about, trade or patrol only where there are not enough others. War and raids take whoever can fight, as before.
+- Nothing forbids a fight or keeps anybody alive: a careful place can still lose everybody. To take it back, `WARY = 0.001` and `SMALL = 0`.
+
 ## Places that empty and are lived in again (Reuben, 1 January 2027)
 
 - **A town may be given up, seldom and for a reason.** It takes a blow (hunger, fire, cold, fear) to a place that has already lost more than a third of its people. Only one at a time in the land, three years between two,

@@ -24,31 +24,32 @@ const set = net(),
   };
 
 test('what is short is short in some places and not in others, and not for ever', () => {
-  const t = world(3, 40),
+  const lands = [3, 4].map(s => world(s, 40)), // what the sea gives one year is not what it gives another
     towns = set.nodes.filter(n => n.kind === 'town'),
     high = Object.fromEntries(SMALL.map(g => [g, 0])),
     low = { ...high },
     sure = {}; // what comes out of the water or the ground: where it does
   let n = 0;
-  for (let d = 40; d <= 200; d += 4) {
-    t.advance(d);
-    for (const { id } of towns)
-      for (const g of SMALL) {
-        const v = t.needs.price(id, g) / GOODS[g].coin;
-        assert.ok(v > 0.5 && v <= 3, `${g} costs ${v}`);
-        if (v > 1.8) high[g]++;
-        if (v < 1.1) low[g]++;
-        if (v < 1.1) (sure[g] ??= {})[id] = (sure[g][id] ?? 0) + 1;
-      }
-    n += towns.length;
-  }
+  for (let d = 40; d <= 200; d += 4)
+    for (const [i, t] of lands.entries()) {
+      t.advance(d);
+      for (const { id } of towns)
+        for (const g of SMALL) {
+          const v = t.needs.price(id, g) / GOODS[g].coin;
+          assert.ok(v > 0.5 && v <= 3, `${g} costs ${v}`);
+          if (v > 1.8) high[g]++;
+          if (v < 1.1) low[g]++;
+          if (v < 1.1) (sure[g] ??= {})[i + id] = (sure[g][i + id] ?? 0) + 1;
+        }
+      n += towns.length;
+    }
   // a good that only some places have by them is cheap there, and dear a long way off
   for (const g of SMALL)
     if (GOODS[g].from)
-      assert.ok(Math.max(0, ...Object.values(sure[g] ?? {})) > (n / towns.length) * 0.2, `never enough ${g} anywhere`); // prettier-ignore
+      assert.ok(Math.max(0, ...Object.values(sure[g] ?? {})) > (n / towns.length / lands.length) * 0.2, `never enough ${g} anywhere`); // prettier-ignore
     else assert.ok(low[g] > n * 0.1, `never enough ${g}`);
   assert.ok(SMALL.filter(g => high[g] > n * 0.1).length >= 5, JSON.stringify(high));
-  assert.equal(wrong(t.needs.s), null);
+  for (const t of lands) assert.equal(wrong(t.needs.s), null);
 });
 test('asks end by themselves, some because somebody else was quicker', () => {
   const how = {};

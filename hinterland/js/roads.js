@@ -488,6 +488,7 @@ function draw() {
     mail: true,
     tales: true,
     gatefolk: true,
+    again: true, // places that emptied before the first day (base/again.js)
     leaks: true,
     needs: true,
     ports: [{ node: port.id, boats: BOATS, sands: GLEANERS, tables: SALTERS, fire: 1, trip }],

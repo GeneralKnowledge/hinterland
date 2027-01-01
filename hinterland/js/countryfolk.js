@@ -45,25 +45,21 @@ export class Countryfolk {
         if (l.length) L.happened({ who: l, thing: p.name, did: 'buried', loss: of === 'age' ? 0.45 : 0.8, wrong: of === 'violence' ? 0.5 : 0, facts: { how: of, by }, place: world.set.places[p.home]?.name }); // prettier-ignore
         L.forget(id);
       },
+      // what people call the place somebody came from, or null for one nobody has heard of
+      called: id => this.trade?.node[id]?.name ?? null,
       // for good, and by the road
       leaves: (p, place, why) => {
         const id = mind(p);
         if (!id || !this.trade || !this.told(world)) return;
         this.trade.residents.leaves({ from: this.node(world, place), why, coin: this.trade.purses.take(this.node(world, place), 1 + 4 * hash(p.id, 3, 2401)), folk: [{ name: p.name, sex: +(hash(p.id, 1, 2401) < 0.5), age: world.age(p), kind: p.kind, bold: p.bold, hues: p.hues, mind: id }] }); // prettier-ignore
       },
-      comes: place => {
-        const m = this.told(world) && this.trade?.residents.comes(this.node(world, place), { most: 1, fits: m => m.why !== 'to learn' && (this.trade.day - m.folk[0].born) / 96 > 15 }); // prettier-ignore
+      // bound: of those who have set out for this very place, as many as that at most
+      comes: (place, bound) => {
+        const m = this.told(world) && this.trade?.residents.comes(this.node(world, place), { most: bound ?? 1, bound, fits: m => m.why !== 'to learn' && (this.trade.day - m.folk[0].born) / 96 > 15 }); // prettier-ignore
         if (!m) return null;
-        const [q] = m.folk;
+        const said = q => ({ name: q.name, age: q.age, kind: q.kind, bold: q.bold, hues: q.hues, settles: p => this.trade.residents.settles(q, `${land}#${p.id}`) }); // prettier-ignore
         this.trade.purses.put(this.node(world, place), m.coin);
-        return {
-          name: q.name,
-          age: q.age,
-          kind: q.kind,
-          bold: q.bold,
-          hues: q.hues,
-          settles: p => this.trade.residents.settles(q, `${land}#${p.id}`),
-        };
+        return { ...said(m.folk[0]), from: m.from, with: m.folk.slice(1).map(said) };
       },
     };
   }

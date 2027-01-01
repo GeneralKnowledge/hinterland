@@ -588,3 +588,15 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 - **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
+
+## Places that empty and are lived in again (Reuben, 1 January 2027)
+
+- **A town may be given up, seldom and for a reason.** It takes a blow (hunger, fire, cold, fear) to a place that has already lost more than a third of its people. Only one at a time in the land, three years between two,
+  and nine years' rest for a place that was settled again. In twelve worlds of eight years nine towns were given up, and none twice. "No town emptied" is no longer a test that passes; "one town emptied twice" is a fault.
+- **It lies there for at least 150 days, mostly for two or three years.** Then a handful comes from somewhere real: a town too full or too hungry, the gates of a city, a band out of the wood, those who once left, now and then somebody from
+  very far. They take houses side by side; later ones from elsewhere take others. Nobody moves when somebody else comes (`plotted`).
+- **What had fallen in is mended the way it is done where they come from**, and never looks as it did. Houses are not taken down for it: there are ruins beside lived-in ones until somebody needs them.
+- **A year is 56 hours of play**, so hardly anybody will see all of it happen. So most worlds begin with one town it happened to long ago, and a third of them with one where nobody has gone back.
+- **The two cities cannot empty**: rulers, courts, guards and all streets hang on them. But a third of their houses stood empty after the great sickness, and those who moved in came in groups. So a city has two or three parts
+  of other people, and another when a town is given up today. Nothing about it is rolled with the dice of the city: its houses are the same ones as before. When the grown island has more cities, the rule in `base/again.js` can hold for them.
+- What they keep of home besides their houses (customs, food, words) is `ways` in a ward, in the form of `base/faraway.js` (strangers from far lands). It is still empty here.

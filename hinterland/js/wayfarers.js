@@ -1169,6 +1169,7 @@ export class Wayfarers extends Part {
             'figure',
             'joined the city',
             'settled',
+            'came among them',
             'goods returned',
             'bread given',
             'bread refused',

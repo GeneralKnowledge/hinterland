@@ -15,6 +15,7 @@ import { spare } from 'base/spare.js';
 import { Clutter } from './clutter.js';
 import { raise, ground, aloft, stair, tall, storey } from './raise.js';
 import { fill } from './gaps.js';
+import { Parts } from './parts.js';
 
 const { max, min, floor, hypot, cos, sin } = Math,
   C = 24,
@@ -92,6 +93,7 @@ export class Quarter {
     }
     f.advance(day);
     f.changed.clear();
+    this.#mixed();
     f.pay = n => this.#pays(n); // from today on whatever the ruler has built costs them something; what stands was paid for by others
     this.fabric = f;
     this.kept = null;
@@ -105,6 +107,21 @@ export class Quarter {
       this.gaps.get(k).push([g, i]);
     });
     this.#soil();
+  }
+  // Who lives where by where they are from (parts.js). True if that has changed.
+  #mixed() {
+    const { trade, name } = this.city,
+      came = trade?.s.nodes[name]?.came ?? [];
+    if (this.kin && this.kin.n === came.length) return false;
+    const towns = trade?.set.nodes.filter(n => n.kind === 'town' && !n.lone) ?? [];
+    this.kin = new Parts(this.site, this.start.seed, { nodes: towns, land: id => trade.again.land(id), came: came.map(o => ({ ...o, name: trade.node[o.from]?.name ?? '' })) }); // prettier-ignore
+    this.kin.n = came.length;
+    return true;
+  }
+  // The part somebody lives in whose door has the number i, or null.
+  part(i) {
+    const h = this.records?.get(i - 1000);
+    return (h && this.kin?.of(h)) ?? null;
   }
   // Every square with something in it has to be drawn.
   #soil() {
@@ -196,6 +213,7 @@ export class Quarter {
   goes(day) {
     const f = this.fabric;
     if (f && floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
+    if (f && this.#mixed()) this.#soil();
     this.shows();
   }
   get grown() {
@@ -307,6 +325,7 @@ export class Quarter {
           ...h,
           dyes: kind.dyes,
           family: h.faced && ageAt(f.folk, h.faced),
+          by: this.kin.of(h)?.build,
           stage: f.stage(h),
           down: max(0, y - low),
         },

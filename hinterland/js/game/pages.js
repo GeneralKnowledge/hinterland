@@ -285,6 +285,7 @@ export function pages(g) {
             'armoury burnt',
             'left empty',
             'settled',
+            'came among them',
             'accused',
             'trader killed',
             'fell avenging',

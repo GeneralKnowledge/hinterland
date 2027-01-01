@@ -631,8 +631,14 @@ void main(){
   vec3 at=aAt.xyz+uFrom;float d=length(at),k=1.-smoothstep(uGone.x,uGone.y,d);if(k<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
   float c=cos(aHow.x),q=sin(aHow.x);mat2 R=mat2(c,-q,q,c);vec3 p=position,n=normal;
   #ifdef ANTS
-  float far=aCol.x*fract(aCol.y+uTime*aCol.z*.02),turn=aCol.w+.35*sin(far*3.+aCol.y*30.);if(aCol.z<0.)turn+=.03;vec2 way=vec2(cos(turn),sin(turn));
-  p.xz=mat2(way.x,way.y,-way.y,way.x)*p.xz+way*far;p.y+=.60*exp(-far*far*3.4);
+  float far,turn;vec2 spot;
+  if(aCol.x>2.){ // all on one winding way to the food, out on one side of it and home on the other
+    float len=aTint.x;far=len*fract(aCol.y+uTime*aCol.z*.06/len);
+    float a=far*1.9+aHow.w*40.,b=far*4.7+aHow.w*17.,k=smoothstep(0.,.8,far)*smoothstep(0.,.5,len-far),side=(.28*sin(a)+.12*sin(b))*k,lean=(.53*cos(a)+.56*cos(b))*k;
+    turn=atan(lean)+(aCol.z<0.?3.1416:0.);spot=vec2(far,side+sign(aCol.z)*.018+.012*sin(aCol.y*90.+far*11.));
+    p*=1.4;p.y+=.02*smoothstep(.7,1.,far); // bigger than those at home, and clear of the ground's unevenness
+  }else{far=aCol.x*fract(aCol.y+uTime*aCol.z*.02);turn=aCol.w+.35*sin(far*3.+aCol.y*30.);spot=vec2(cos(turn),sin(turn))*far;}
+  vec2 way=vec2(cos(turn),sin(turn));p.xz=mat2(way.x,way.y,-way.y,way.x)*p.xz+spot;p.y+=.60*exp(-dot(spot,spot)*3.4);
   #endif
   p*=aAt.w*k;p.xz=R*p.xz;n.xz=R*n.xz;p.y+=dot(p.xz,aHow.yz);n=normalize(n-vec3(aHow.y,0.,aHow.z)*n.y);
   vP=at+p;vN=n;vO=position*aAt.w;vK=aTint;

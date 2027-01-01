@@ -761,3 +761,40 @@ test('animals take notice of one another: a dog goes after a cat and gives up, a
   run([led, puss], 0.5);
   assert.equal(led.x, 0);
 });
+
+test('the shore has crabs that dig in, turtles haul up by night, and the night has moths, webs and storks', async () => {
+  const { Shore, hauled, nightly } = await import('hinterland/js/shore.js');
+  const { Roosts, web } = await import('hinterland/js/roosts.js');
+  assert.deepEqual([hauled(0.15).does, hauled(0.5).does, hauled(0.85).does, hauled(-1)], ['crawl', 'lay', 'back', null]);
+  assert.ok(nightly(0.5) < 0 && nightly(0.8) > 0 && nightly(0.02) > nightly(0.9));
+  assert.equal(web('x').length % 6, 0);
+  const smalls = () => {
+    const l = new Set();
+    return { l, put: (kind, x, y, z, yaw, o) => { const b = { kind, x, y, z, yaw, ...o }; l.add(b); return b; }, take: b => l.delete(b) }; // prettier-ignore
+  };
+  let date = 100.3;
+  const place = { id: 'bank:1,1', x: -10, y: 0.2, z: 0, yaw: Math.PI / 2 },
+    g = { st: { x: -8, z: 3 }, date: () => date, smalls: smalls() },
+    shore = new Shore(g, { h: x => 0.1 * (x + 12), near: k => (k === 'bank' ? [place] : []), level: () => 0, shore: () => 0, last: 0 });
+  for (let i = 0; i < 100; i++) shore.update(0.1);
+  const crabs = [...g.smalls.l].filter(b => b.kind === 'crab');
+  assert.ok(crabs.length >= 3 && crabs.some(b => b.size < 0.7));
+  const c = crabs.find(b => b.size > 0.7);
+  for (let i = 0; i < 600 && !(c.dug > 0); i++) {
+    g.st = { x: c.x + 0.5, z: c.z, speed: 3 }; // somebody who keeps after it
+    shore.update(0.1);
+  }
+  assert.ok(c.dug > 0);
+  // storks on the tower in spring, gone in winter
+  const s = smalls(),
+    city = { at: { x: 0, y: 0, z: 0, wide: 50 }, lamps: [], rampart: { w: { line: { sides: [{ nx: 1, nz: 0 }] }, towers: [{ side: 0, x: 0, y: 0, z: 0, high: 20, wide: 6, steep: 1, roof: true }] } } }, // prettier-ignore
+    roost = new Roosts({ st: { x: 20, z: 20 }, date: () => date, smalls: s, cities: [city], grove: { around: () => [] }, edge: { stage: { eye: { x: 0, z: 0 }, put: () => ({}), take: () => {} } }, sound: null }, { h: () => 0, water: () => -1 }); // prettier-ignore
+  date = 0.3;
+  for (let i = 0; i < 40; i++) roost.update(0.1);
+  assert.ok([...s.l].filter(b => b.kind === 'stork').length >= 4);
+  // and moths round a fire by night
+  roost.g.roads = { fires: [{ x: 22, y: 0, z: 22 }] };
+  date = 0.8;
+  for (let i = 0; i < 20; i++) roost.update(0.1);
+  assert.equal([...s.l].filter(b => b.kind === 'moth').length, 8);
+});

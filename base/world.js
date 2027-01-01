@@ -393,14 +393,16 @@ export class World {
   }
   // How careful a place is of the roads and the woods, 0 to 1: for one dead a half at first, and less every day. What nobody came home to tell of, nobody fears.
   wary(id) {
-    const l = this.s.places[id]?.fell?.filter(o => !o.told && this.day - o.day < WARY);
-    return l ? clamp(sum(l, o => 0.5 * o.n * (1 - (this.day - o.day) / WARY)), 0, 1) : 0;
+    const { fell } = this.s;
+    if (!fell) return 0;
+    const l = Object.keys(fell).filter(e => fell[e].of === id && this.day - fell[e].day < WARY);
+    return l.length && this.here(id).some(p => l.some(e => p.fears?.[e])) ? clamp(sum(l, e => 0.5 * fell[e].n * (1 - (this.day - fell[e].day) / WARY)), 0, 1) : 0;
   }
   event(id) {
     return this.byId?.get(id) ?? (this.byId = new Map(this.s.log.map(e => [e.id, e]))).get(id);
   }
   // The way somewhere, as roads, for people of one folk. Broken crossings and those who would turn them back are gone round.
-  // wary: the place they are from, if they go round what it dreads.
+  // wary: who leads them, if they go round what that one dreads.
   way(from, to, folk, force = false, wary = null) {
     if (from === to) return null;
     const l = easiest(
@@ -598,10 +600,12 @@ export class World {
     this.#count();
     for (const id in s.places) if (s.places[id].folk) this.#live(id);
     this.#lives();
+    this.perils.forgets();
     for (const id in s.places)
       if (s.places[id].folk) {
         if ((d + id.length) % 4 === 0 && !this.kept[id]) this.#work(id);
         if (d % 2 === 0) this.#trade(id);
+        this.perils.spreads(id);
         if ((d + id.length) % 3 === 0) this.perils.tries(id);
         if ((d + id.length) % 6 === 0 && !this.kept[id] && !this.books[id]) this.#stay(id);
         if (!this.books[id]) this.#spends(id);
@@ -638,6 +642,7 @@ export class World {
       theirs = e => e.w < 2 && !(e.place ?? e.from ?? e.to ?? e.road) && !e.who?.some(i => s.people[i]?.home),
       long = e => (theirs(e) ? 6 : YEAR * [0.5, 2, 12, Infinity][e.w]),
       used = new Set(s.log.filter(e => !theirs(e) && (e.w > 1 || d - e.day < YEAR)).flatMap(e => e.why));
+    for (const e in s.fell ?? {}) used.add(+e); // somebody still thinks of it
     s.log = s.log.filter(e => used.has(e.id) || d - e.day < long(e));
     this.byId = null;
     const have = new Set(s.log.map(e => e.id));
@@ -1617,7 +1622,7 @@ export class World {
     if (!who.length) return null;
     const { s } = this,
       folk = who[0].folk,
-      path = this.way(from, to, folk, force, kind === 'trade' || kind === 'aid' ? from : null);
+      path = this.way(from, to, folk, force, kind === 'trade' || kind === 'aid' ? who[0] : null);
     if (!path) return null;
     for (const p of who) {
       if (typeof p.away === 'string') {
@@ -1652,13 +1657,13 @@ export class World {
   #home(c) {
     const { s } = this,
       h = s.places[c.from];
-    if (c.fell && c.who.length && h) this.perils.adds(c.from, c.fell);
-    if (c.watch) this.perils.ends(c);
+    if (h) this.perils.tells(c);
     if (!c.who.length && c.coin > 0) this.#found(c);
     for (const i of c.who) {
       const p = s.people[i];
       if (p.away === c.id) p.away = null;
     }
+    if (c.watch) this.perils.ends(c);
     s.parties = s.parties.filter(q => q !== c);
   }
   #back(c) {
@@ -1668,8 +1673,9 @@ export class World {
       return;
     }
     const h = c.from,
-      f = c.folk;
-    c.path = this.way(c.at, h, f, true, c.kind === 'trade' || c.kind === 'aid' ? h : null) ?? this.way(c.at, h, f) ?? null;
+      f = c.folk,
+      { s } = this;
+    c.path = this.way(c.at, h, f, true, c.kind === 'trade' || c.kind === 'aid' ? s.people[c.who[0]] : null) ?? this.way(c.at, h, f) ?? null;
     if (!c.path) {
       c.wait = 6;
       c.path = [];
@@ -1778,6 +1784,7 @@ export class World {
         }
     if (c.gone >= w.long) {
       c.at = L.to;
+      if (!c.ways?.includes(L.road)) (c.ways ??= []).push(L.road);
       c.leg++;
       c.gone = 0;
       if (c.leg >= c.path.length) this.#arrive(c);
@@ -1810,7 +1817,7 @@ export class World {
       const at = set.places[id].at,
         all = set.roam.spots.filter(q => Math.hypot(q[0] - at[0], q[1] - at[1]) < 1700),
         // where somebody fell lately they do not go, if there is anywhere else
-        safe = all.filter(q => this.perils.spot(id, q) < 0.25),
+        safe = all.filter(q => this.perils.fears(who[0], q) < 0.25),
         near = safe.length ? safe : all,
         stops = Array.from({ length: 2 + Math.floor(this.#r('roads') * 3) }, () =>
           this.#one('roads', near),
@@ -1894,7 +1901,11 @@ export class World {
             [o, c],
           ])
             a.news = [...new Set([...a.news, ...b.news.slice(-8)])];
-        if (h && g) (this.perils.warns(c.from, o.from), this.perils.warns(o.from, c.from));
+        if (h && g) {
+          const [a, b] = [c, o].map(x => x.who.map(i => s.people[i]));
+          this.perils.warns(a, b);
+          this.perils.warns(b, a);
+        }
         this.#regard(c.folk, o.folk, 0.012);
         this.#regard(o.folk, c.folk, 0.012);
         this.#log('met', { folk: c.folk, with: o.folk, who: [c.who[0], o.who[0]], at: [...c.P] }, [], 0);
@@ -2147,7 +2158,7 @@ export class World {
     if (lost.length) this.#mark('cairn', at, e, { n: lost.length });
     for (const [o, l] of [[c, us], [other, them]]) {
       const n = l.filter(p => p.dead).length;
-      if (o && (n || (o === other && won && kind === 'robbed'))) (o.fell ??= []).push({ e, n, day: this.day, at: at.map(Math.round) }); // told at home by whoever gets there
+      if (o && (n || (o === other && won && kind === 'robbed'))) (o.fell ??= []).push({ e, n, day: this.day, at: at.map(Math.round), kin: l.filter(p => p.dead).flatMap(p => this.living().filter(k => k.partner === p.id || p.partner === k.id || k.parents.includes(p.id) || p.parents.includes(k.id)).map(k => k.id)) }); // told at home by whoever gets there
       if (o?.watch) o.watch[(o === c) === won ? 'n' : 'lost']++;
       if (o) this.perils.fared(o.folk, at, (o === c) === won, kind === 'robbed', n);
     }
@@ -2192,8 +2203,12 @@ export class World {
         for (const i of c.news) if (this.event(+i)) q.heard[i] ??= this.day;
       }
       c.news = Object.keys(q.heard);
-      if (c.homeward && c.been) this.perils.warns(c.been, c.to);
-      if (!c.homeward && s.places[c.from]) this.perils.warns(c.from, (c.been = c.to));
+      // who is on the way is told at the inn what has happened round there, and tells what has happened where they are from
+      if (!c.homeward && s.places[c.from]) {
+        const there = this.perils.at(c.to);
+        this.perils.warns(there, who);
+        this.perils.warns(who, there.slice(0, 3));
+      }
     }
     if (q?.sick && this.#r('roads') < 0.5) c.ill = q.why.sick;
     if (
@@ -2409,15 +2424,16 @@ export class World {
   #trade(id) {
     const { s } = this,
       q = s.places[id],
-      m = this.#last(this.here(id).filter(p => p.job === 'merchant' && p.health > 0.6));
-    if (!m.length || this.stuck) return;
+      l = this.#last(this.here(id).filter(p => p.job === 'merchant' && p.health > 0.6));
+    if (!l.length || this.stuck) return;
+    const m = this.perils.sorts(l);
     const use = this.uses(id),
       home = this.#prices(id);
     let best = null;
     for (const to in q.know) {
       if (to === id || !this.open(id, to)) continue;
-      const path = this.way(id, to, q.folk, false, id),
-        dread = this.perils.way(id, path),
+      const path = this.way(id, to, q.folk, false, m[0]),
+        dread = this.perils.way(m[0], path),
         far = sum(path, l => this.ways.get(l.road).long) / 1600,
         toll = sum(path, l => {
           const r = s.roads[l.road];
@@ -2462,8 +2478,8 @@ export class World {
     best.guards = this.#fear(q.folk) > 0.3 ? 1 : 0;
     const go = this.perils.sets(id, best, m, g);
     if (!go) return; // they wait for somebody to go with
-    const coin = Math.min(q.coin, 60 * go.less),
-      c = this.#send('trade', id, best.to, go.who, { load: go.load, coin, cap: CAP * 2 });
+    const coin = Math.max(0, Math.min(q.coin, 60 * go.less) - go.fee),
+      c = this.#send('trade', id, best.to, go.who, { load: go.load, coin, cap: CAP * 2 }, go.causes);
     if (!c) return;
     for (const k in go.load) q.stock[k] -= go.load[k];
     q.coin -= coin;

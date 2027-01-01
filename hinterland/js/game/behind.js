@@ -271,8 +271,10 @@ function pages(g, yard) {
       const b = B(),
         news = b.s.news.splice(0),
         tonight = P().s.night?.day === Math.floor(g.date()) ? P().s.night.bouts : [],
-        you = tonight.find(o => P().stand(o).flat().includes('you'));
-      open('Morning', () => [
+        you = tonight.find(o => P().stand(o).flat().includes('you')),
+        F = g.life.now?.first?.();
+      open(F?.title ?? 'Morning', () => [
+        ...(F?.lines ?? []),
         ...(news.length
           ? news.map(o => ({ text: morning(o, first) }))
           : [{ text: ['Somebody coughs. Somebody tells them to stop. It is morning.', 'Nobody came. You lie there for a while and listen to that.', 'There is a line of light under the roof, and it is on the hand of whoever sleeps next to you.'][Math.floor(g.date()) % 3] }]), // prettier-ignore

@@ -92,6 +92,10 @@ export class Life {
     if (this.ahead) this.ahead.on = null;
     this.ahead = null;
   }
+  // A first evening in the fighting pit, from the title: nobody is asked anything. o: { ready, done }
+  pit(o) {
+    return this.begin(Boxer, o);
+  }
   async begin(K, o = {}) {
     if (this.busy) return;
     this.busy = true;

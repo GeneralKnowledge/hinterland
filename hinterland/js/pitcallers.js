@@ -66,7 +66,7 @@ function words(c, { calls, name, bag, spars }) {
       hail: `“It is ${foe} tonight, is it not? Listen.”`,
       says: c.of.length ? c.of.map(k => `“${SO[k](foe)}”`) : [`“I have stood there with ${foe}. There is nothing to say about it. I fell over.”`], // prettier-ignore
       ways: [
-        ['“Why do you tell me?”', () => '“Because you will sleep over there tonight one way or the other, and I can hear you through the wall.”'], // prettier-ignore
+        ['“Why do you tell me?”', () => '“Because you will sleep over there tonight one way or the other, and I can hear you through the wall. Now lie down until they light the lamps, if you have nothing better to do.”'], // prettier-ignore
         ['Nod', () => ''],
       ],
       off: '“Or do not listen. They all do not listen.”',

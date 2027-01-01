@@ -567,7 +567,7 @@ export class PitHouse {
   }
   // Above the ring, for whoever is in it: how much breath both have, and what hurts.
   #board() {
-    const on = this.boxing && this.on.bout.men,
+    const on = this.boxing && this.bouts.bout.men,
       { board } = this;
     if (!on) return void (board?.el.isConnected && board.el.remove());
     if (!board) {
@@ -617,10 +617,10 @@ export class PitHouse {
     g.view(you.was.first);
   }
   get boxing() {
-    return !!(this.you?.man && this.on);
+    return !!(this.you?.man && this.bouts);
   }
   // What whoever plays would be in, if they are in it: { bout, ring: [x, y, z] its middle }.
-  get on() {
+  get bouts() {
     const { mat, now } = this;
     return mat ?? (now?.bout ? { bout: now.bout, ring: now.V.ring } : null);
   }
@@ -667,7 +667,7 @@ export class PitHouse {
     const { you, g } = this,
       { st, body } = g,
       { at } = g.vale.rooms.now,
-      { ring } = this.on,
+      { ring } = this.bouts,
       { man: M, does } = you,
       n = st.yaw - M.yaw + 0.3; // a little from the side, so that one's own back is not in the way
     // the stick goes by what is seen, and they box by where the other one is

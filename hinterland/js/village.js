@@ -849,6 +849,25 @@ export class Village {
     this.done = -1;
     return e && q.was;
   }
+  // For whoever comes home (base/homeagain.js): what those there think of each other is in their own book.
+  feels(p, q) {
+    return this.#is(p) && this.#is(q) ? this.L.feel(p, q) - (this.L.kin.of(p, q)?.near ?? 0) : 0;
+  }
+  felt(what, p, q, v) {
+    const { L, b } = this;
+    if (!this.#is(p) || !this.#is(q)) return;
+    const e = b.tell('homeword', { by: p, to: q, place: b.place(p), what, w: Math.abs(v) > 0.3 ? 2 : 1 });
+    for (const o of L.people()) if (L.home(o) === L.home(p) || o === q) L.hear(o, e);
+    L.shift(p, q, v, e, v / 2);
+    this.done = -1;
+  }
+  work(id, past, again) {
+    if (!this.#is(id)) return null;
+    const o = this.L.learning.returns(id, again),
+      name = p => p && this.b.get(p).name;
+    this.done = -1;
+    return o && { ...o, of: name(o.of) };
+  }
   goes(id, why, how = null) {
     if (why === 'dead' && how) {
       if (this.#is(id)) this.L.die(id, how, []);

@@ -41,6 +41,8 @@ export const GOODS = {
   axe: { worth: 10, known: 0.5, for: 'work' },
   scythe: { worth: 10, known: 0.5, for: 'work' },
   spade: { worth: 6, known: 0.5, for: 'work' },
+  // what somebody brought from a far land, and there is no other like it (afar.js)
+  heirloom: { worth: 30, known: 1, for: 'fine' },
 };
 // What is eaten or burnt: how many one can carry off, and what one is worth (the `house` of each good in base/everyday.js).
 export { LOOSE };

@@ -1930,7 +1930,7 @@ export class Lives {
       last = o.held.at(-1),
       rule = b.get(b.get(o.of).folk ?? 'f1').more?.rule ?? 'chosen',
       child = last && here.filter(p => this.kin.children(last.who).includes(p)).sort((x, y) => this.age(y) - this.age(x) || id(x, y))[0],
-      votes = p => here.reduce((a, q) => a + (q === p ? 0 : this.feel(q, p) + this.#owes(q, p) + this.company.hold(q, p)), 0) + 0.5 * this.temper(p).bold + here.length * this.repute(p),
+      votes = p => here.reduce((a, q) => a + (q === p ? 0 : this.feel(q, p) + this.#owes(q, p) + this.company.hold(q, p)), 0) + 0.5 * this.temper(p).bold + here.length * (this.repute(p) - 0.15 * (this.afar?.strange(p) ?? 0)),
       to = (rule === 'heir' && child) || [...here].sort((x, y) => (rule === 'elder' ? this.age(y) - this.age(x) : votes(y) - votes(x)) || id(x, y))[0]; // prettier-ignore
     if (!to) return;
     const post = this.job(to),

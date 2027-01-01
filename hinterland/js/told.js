@@ -4,6 +4,7 @@ import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
+import { CALLS, WAYS } from 'base/faraway.js';
 import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { toldOf } from 'base/encounters.js';
 import { CREATURES, THINGS } from 'base/happens.js';
@@ -464,6 +465,31 @@ export function told(e, name, when) {
       return up(`${e.by} and ${e.name} of ${to} married.`);
     case 'house ended':
       return up(`the last of the house of ${e.name} is gone from ${to}. ${e.by} has bought the doors.`);
+    // somebody from a far land at a court, and what becomes of their ways (base/manners.js)
+    case 'came to court':
+      return up(
+        `${e.name} came to ${to} alone, from ${e.from}, and had been ${CALLS[e.what]?.was ?? 'somebody'}. The house of ${e.by} took them in.`,
+      );
+    case 'does as they do':
+      return up(
+        `${e.by} has begun to do as ${e.name} does. At the court of ${to} they ${WAYS[e.what]?.seen ?? 'do as is done far away'} now.`,
+      );
+    case 'done here now':
+      return up(
+        `in ${to} they ${WAYS[e.what]?.seen ?? 'do as is done far away'} now, rich and poor. It began with ${e.name}.`,
+      );
+    case 'live apart':
+      return up(
+        `the great houses of ${to} live as in another country. They ${WAYS[e.what]?.seen ?? 'do as is done far away'}, as ${e.name} does, and nobody below does.`,
+      );
+    case 'all are to':
+      return up(
+        `${e.by} had it cried in ${to}: from now on everybody is to do as they do at court, where they ${WAYS[e.what]?.seen ?? 'do as is done far away'}.`,
+      );
+    case 'need not any more':
+      return up(
+        `in ${to} nobody has to do any more as people do who ${WAYS[e.what]?.seen ?? 'come from far away'}. ${e.name} does not care for it.`,
+      );
     case 'hoard found':
       return up(`${by} opened a shed in ${to}, and ${e.name} had been keeping grain in it.`);
     case 'thief found':

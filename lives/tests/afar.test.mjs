@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASKS, CALLS, CORNERS, WAYS, kept, land, mixed, named, thinned } from '../../base/faraway.js';
 import { WORDS } from '../words.js';
+import { GOODS } from '../slots.js';
 import { check } from '../../record/form.js';
 import { run } from '../tools/afar.mjs';
 
@@ -92,4 +93,24 @@ test('whoever is looked at askance has reason to go, and some do; others teach, 
   for (let i = 0; i < 3; i++) L.step();
   const s = L.afar.r.schools.at(-1);
   assert.ok(s.end === null && l.includes(s.by), 'one of them goes on with it');
+});
+test('whoever leads a place is looked at: one of them at its head, and the others come to do as they do', () => {
+  const doing = (L, place, A) => mean(L.grown().filter(q => L.b.place(q) === place && L.home(q) !== L.home(A) && !L.afar.root(q)).map(q => kept(L.afar.of(q)?.has).length)), // prettier-ignore
+    more = [];
+  for (let seed = 21; more.length < 3 && seed < 60; seed++) {
+    const L = run(seed, 1, null, { past: true }),
+      { b } = L,
+      A = L.grown().find(p => kept(L.afar.of(p)?.has, 0.35).length > 2 && L.afar.root(p) && L.age(p) < 45),
+      o = A && L.posts().find(x => x.what === 'leader' && x.of === b.place(A));
+    if (!o) continue;
+    b.pass(o.id, 'held', A, null);
+    for (const q of L.grown()) if (q !== A) L.shift(q, A, 0.3, null);
+    const was = doing(L, o.of, A);
+    for (let i = 0; i < 2 * 96; i++) L.step();
+    if (b.is(A)) more.push(doing(L, o.of, A) - was);
+  }
+  assert.ok(more.length > 1 && mean(more) > 0.5, more.join());
+});
+test('what somebody brought can be stolen like any other thing, and everybody knows whose it is', () => {
+  assert.equal(GOODS.heirloom.known, 1);
 });

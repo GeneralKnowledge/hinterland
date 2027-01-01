@@ -4,6 +4,7 @@
 import { hash } from 'base/random.js';
 import { Leaf } from 'base/leaf.js';
 import { POSTS } from 'base/court.js';
+import { CALLS, WAYS, kept, land } from 'base/faraway.js';
 import { DYES } from 'base/looks.js';
 import { GEAR } from 'base/crowd.js';
 import { YEAR } from 'base/world.js';
@@ -197,6 +198,7 @@ export class Hall {
     }
     talk(court, l);
     this.#seen(l);
+    this.#far(l, m);
     const reign = c.reigns.at(-1);
     if (reign?.paid && this.city.now - reign.from < 40) l.push(`${reign.maker ?? 'Somebody'} put ${reign.name} up there. It was not done for love.`); // prettier-ignore
     if (!S.ruler) {
@@ -229,6 +231,27 @@ export class Hall {
     if (b) l.push(b.what === 'form' ? `${b.p.name} has the same beard as ${b.from} now. Shorter, to be polite.` : `${b.p.name} used to dress quite differently. That was before ${b.from}.`); // prettier-ignore
     const W = s.of[R.id];
     if (W?.turn?.why === 'against') l.push(`${W.turn.from} would never have gone about like that. I think that is why ${R.name} does.`); // prettier-ignore
+  }
+
+  // What is done up there as in a far land somebody came from, and down here or not (base/manners.js). Whoever speaks knows only what goes round.
+  #far(l, m) {
+    const { court } = this,
+      { ways: F, lord: R } = court,
+      { s, only } = F,
+      o = F.root(R),
+      last = s.came.at(-1),
+      their = w => WAYS[w].seen,
+      our = w => their(w).replace(/\bthemselves\b/g, 'ourselves').replace(/\btheir\b/g, 'our').replace(/\bthem\b/g, 'us').replace(/\bthey\b/g, 'we'); // prettier-ignore
+    if (o && !o.gen)
+      l.push(`${R.name} came here alone, from ${o.said}. Now it is ${R.name} who says who may come in.`, `They say ${R.name} ${CALLS[s.came.find(x => x.id === R.id)?.call ?? 'sword'].some}. Nobody asks up there.`); // prettier-ignore
+    else if (o) l.push(`${R.name}? Born here. But one of them came from ${o.said}, and you can tell.`);
+    if (s.law) l.push(`We are all to do it now, by order. People who ${their(s.law.way)}, that is us. My mother would have laughed.`); // prettier-ignore
+    if (s.apart && only.length)
+      l.push(`Up there they ${their(only[0])}. Down here nobody does. It is two cities with one wall round them.`, `My sister washes for one of the great houses. They ${their(only.at(-1))}, she says, all of them, and look at you if you don't.`); // prettier-ignore
+    else if (only.length) l.push(`Have you heard? At court they ${their(only[m.i % only.length])} now.`);
+    const ours = s.ours.at(-1);
+    if (ours) l.push(ours.by === R?.name ? `We ${our(ours.way)} here now. ${ours.by} does, so my neighbour does, so I do.` : `Here we ${our(ours.way)}. ${court.trade.day - ours.day > 2 * YEAR || !ours.by ? 'We always have.' : `That is from ${ours.by}'s time.`}`); // prettier-ignore
+    if (last && court.trade.day - last.day < 60 && court.who(last.id)) l.push(`There is somebody new at court, ${last.name}, from ${land(last.land).said}. Came on foot.`); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- a word with one of them
@@ -292,6 +315,9 @@ export class Hall {
       small: role !== 'regent' && court.hold(role) > 0.6 ? `Whoever comes in with a paper looks at ${p.name} first.` : undefined, // prettier-ignore
       mark: likes,
     });
+    const o = court.ways.root(p),
+      w = kept(court.ways.of(p)?.has, 0.3).find(w => o || !(court.ways.s.low[w] > 0.6));
+    if (o || w) say(`${o ? (o.gen ? `One of ${p.name}'s family came from ${o.said}.` : `${p.name} came from ${o.said}, alone.`) : ''}${w ? ` ${court.ruler && !o && court.ways.much(court.ruler, w) ? `As ${court.ruler.name} does, ${p.name} is one of those who` : 'They are people who'} ${WAYS[w].seen}.` : ''}`.trim()); // prettier-ignore
     say(this.answer ?? `“${role === 'guard' ? 'You want something. Say it standing.' : this.says(role, 0)}”`);
     // ---- a letter
     const L = Y.letter;

@@ -16,6 +16,8 @@ export function living(g) {
       day: d => c.goes(d),
     });
   return new Clock([
+    // Who really lives where and makes what, before anybody goes anywhere: also in the first hour after a game is opened.
+    { name: 'who', ready: () => (g.roads.trade && void g.needs?.needs, true) },
     // On a feast day the villages sit down before anybody's hour goes on, as they do under the eyes of somebody who stands there: whoever leaves them later that day has been there.
     { name: 'tables', hour: d => woods.village.sits(d) },
     // The streets first: whoever is seen lives by the minute (street/street.js, tend), and is through with the hour when the clock comes to it. If the others only
@@ -32,20 +34,20 @@ export function living(g) {
     {
       name: 'roads',
       hour: d => {
-        void g.needs.needs; // who really lives and makes what, as soon as the days go by
+        void g.needs.needs;
         roads.trade.advance(d);
       },
     },
     {
       name: 'valley',
-      ready: () => vale.ready,
-      tend: ms => vale.lives(ms),
+      ready: d => vale.until(d),
+      tend: (ms, d) => vale.lives(ms, d),
       hour: d => vale.world.advance(d),
     },
     ...[[sands, realm], [woods, shire]].map(([land, of]) => ({
         name: land.name,
-        ready: () => land.realms.settle(at(of), 0),
-        tend: ms => land.realms.settle(at(of), ms),
+        ready: d => land.realms.settle(at(of), 0, d),
+        tend: (ms, d) => land.realms.settle(at(of), ms, d),
         hour: d => land.realms.hour(d),
       })), // prettier-ignore
     {

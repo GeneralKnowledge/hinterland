@@ -19,7 +19,8 @@ export class Kitchens {
   get list() {
     const { trade } = this,
       l = (trade.inns?.list ?? []).map(i => ({ id: i.id, node: i.purse, at: i.at, house: i.name, purse: i.w.store, cook: i.w.host.name })); // prettier-ignore
-    for (const id in trade.works) l.push({ id, node: id, at: trade.node[id], house: null, purse: trade.works[id].store.tavern });
+    for (const id in trade.works)
+      l.push({ id, node: id, at: trade.node[id], house: null, purse: trade.works[id].store.tavern });
     return l;
   }
   of(id) {

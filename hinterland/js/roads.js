@@ -213,7 +213,12 @@ function draw() {
   // who has water with fish in it at the door, and who has salt in the ground
   for (const t of near) {
     t.gives = [];
-    if (t.land === 'vale' || meresNear(t.x, t.z, 500).length || Math.hypot(t.x - LAKE.x, t.z - LAKE.z) < LAKE.r + 500) t.gives.push('water');
+    if (
+      t.land === 'vale' ||
+      meresNear(t.x, t.z, 500).length ||
+      Math.hypot(t.x - LAKE.x, t.z - LAKE.z) < LAKE.r + 500
+    )
+      t.gives.push('water');
     if (/salt/i.test(t.name)) t.gives.push('salt');
   }
   // The hamlets that feed each town, as many and as large as it takes and the ground allows, beside the road that leads to it, where the ground is fairly level and dry. A road is cut in two where the way to a farm leaves it.
@@ -396,7 +401,7 @@ function draw() {
         z = Math.round(f.z + r * Math.sin(a * 0.3927)),
         h = sample(x, z),
         near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
-      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) break;
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) continue;
       let ok = water(x, z) < h - 0.25;
       for (let k = 0; k < 8 && ok; k++) {
         const X = x + 11 * Math.cos(k * 0.7854),

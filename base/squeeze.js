@@ -23,7 +23,8 @@ function pack(a) {
     out[o++] = v;
   };
   while (i + 4 < n) {
-    const h = Math.imul(a[i] | (a[i + 1] << 8) | (a[i + 2] << 16) | (a[i + 3] << 24), 0x9e3779b1) >>> (32 - HASH),
+    const h =
+        Math.imul(a[i] | (a[i + 1] << 8) | (a[i + 2] << 16) | (a[i + 3] << 24), 0x9e3779b1) >>> (32 - HASH),
       k = last[h];
     last[h] = i;
     if (k < 0 || i - k > LOOK || a[k] !== a[i] || a[k + 1] !== a[i + 1] || a[k + 2] !== a[i + 2] || a[k + 3] !== a[i + 3] || a[k + 4] !== a[i + 4]) {
@@ -88,7 +89,8 @@ export function squeeze(text) {
     }
   }
   if (n) l[o++] = 32 + ((v << (BITS - n)) & 0x7fff);
-  for (let i = 0; i < o; i += 8192) parts.push(String.fromCharCode.apply(null, l.subarray(i, Math.min(o, i + 8192))));
+  for (let i = 0; i < o; i += 8192)
+    parts.push(String.fromCharCode.apply(null, l.subarray(i, Math.min(o, i + 8192))));
   return parts.join('');
 }
 // Whatever was not squeezed comes back as it is.

@@ -13,6 +13,7 @@ const { min, max, floor, round } = Math,
   STEPS = 96,
   LOAD = 12, // what somebody takes along beside what they drive for
   DEAR = 2, // times what it is worth where there is enough: from there on people speak of it
+  LONG = 45, // days after which nobody says any more that it is because of that
   APART = 16; // days between two times that a place says so of one good
 export const GOES = () => Object.keys(GOODS).filter(g => GOODS[g].goes);
 
@@ -24,8 +25,9 @@ export class Carried {
     return (this.trade.s.carried ??= { short: {}, dear: {} });
   }
   short(id, g) {
-    const e = this.s.short[id]?.[g];
-    return e && this.trade.ledger?.get(e) ? e : undefined;
+    const e = this.s.short[id]?.[g],
+      c = e && this.trade.ledger?.get(e);
+    return c && this.trade.day - c.day < LONG ? e : undefined;
   }
   // g does not come to a place, and this is why.
   lacks(id, g, e) {
@@ -153,7 +155,7 @@ export class Carried {
           D = this.s.dear[n.id]?.[g];
         if (D && trade.day - D[1] > APART) delete this.s.dear[n.id][g];
         if (D || !why || needs.price(n.id, g) < DEAR * GOODS[g].coin) continue;
-        const e = trade.note('gone dear', n, { node: n.id, what: g, n: round(needs.price(n.id, g)), why: because(why), w: 0 }); // prettier-ignore
+        const e = trade.note('gone dear', n, { node: n.id, what: g, coin: round(needs.price(n.id, g)), why: because(why), w: 0 }); // prettier-ignore
         if (e) (this.s.dear[n.id] ??= {})[g] = [e.id, trade.day];
       }
     }

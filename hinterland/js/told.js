@@ -25,6 +25,7 @@ const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows 
   SEAT = { ruler: 'ruler', commander: 'commander' },
   // what the dead was to them, from what they are to the dead (is)
   KIN = is => (is === 'son' || is === 'daughter' ? 'parent' : is === 'father' || is === 'mother' ? 'child' : is === 'cousin' ? 'cousin' : 'kin'); // prettier-ignore
+const POT = { barley: 'porridge', game: 'whatever the hunters bring' };
 const PLEA = { bread: 'bread for the poor', taxes: 'the taxes', peace: 'the war', another: 'the seat' };
 // What a cause would only say again: a step of the same errand, or the same matter told from the other side (a cart robbed, and its driver killed).
 const SAME = { 'set out': () => true, robbed: e => e.kind === 'trader killed', letter: e => e.kind === 'promised', 'carried in': e => e.kind === 'died of wounds', fight: e => e.kind === 'fell avenging' }; // prettier-ignore
@@ -977,6 +978,61 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`there is nothing on the step of ${me(e, name)} any more. It was ${e.of} who left it there.`);
     case 'said it was them':
       return up(`there was a smell in ${name(e.node)}, and ${me(e, name)} said that it was ${e.of}.`);
+    // the sea, and what comes inland from it (base/ports.js, carried.js, kitchens.js)
+    case 'boat lost':
+      return up(
+        e.dead > 1
+          ? `a boat from ${name(e.node)} did not come home. ${e.names.join(' and ')} were in it.`
+          : e.dead
+            ? `a boat from ${name(e.node)} went down. One of the two came ashore, and ${e.names[0]} did not.`
+            : `a boat from ${name(e.node)} went down, and ${e.name} came ashore without it.`,
+      );
+    case 'boats kept in':
+      return up(`it blew so hard that the boats of ${name(e.node)} stayed on the sand.`);
+    case 'went out in it':
+      return up(`${e.name} of ${name(e.node)} took the boat out into the storm${{ thin: ', because there was nothing in the house', dear: ', because fish is dear inland', owes: ', because there is a boat to pay for' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'nets empty':
+      return up(`the nets of ${name(e.node)} come up empty, and nobody knows why.`);
+    case 'salt ran out':
+      return up(`there was no salt left in ${name(e.node)}${e.days > 2 ? ` after ${e.days} days without sun on the pans` : ''}, and the catch went back into the sea.`); // prettier-ignore
+    case 'changed nets':
+      return up(`${e.name} of ${name(e.node)} fishes with ${e.what} now: ${e.what === 'lines' ? 'fewer, and they keep better' : 'there is salt enough for a full net'}.`); // prettier-ignore
+    case 'held up':
+      return up(`the storm held up the cart from ${name(e.from)} ${e.to ? `to ${name(e.to)}` : 'on the road'}${e.what ? `, with ${GOODS[e.what].many} on it` : ''}.`); // prettier-ignore
+    case 'came spoilt':
+      return up(`the fish from ${name(e.from)} could be smelled before the cart was through the gate of ${name(e.node)}.`); // prettier-ignore
+    case 'gone dear':
+      return up(`there is hardly any ${e.what} to be had in ${name(e.node)}, and it costs ${e.coin} coin.`); // prettier-ignore
+    case 'came again':
+      return up(`there is ${e.what} in ${name(e.node)} again${e.from ? `, from ${name(e.from)}` : ''}.`);
+    case 'changed the pot':
+      return up(`${e.name} ${e.house ? `at ${e.house}` : `of the tavern in ${name(e.node)}`} cooks ${POT[e.what] ?? e.what} now, and no ${e.of}.`); // prettier-ignore
+    case 'word came':
+      return up(
+        e.who
+          ? `the carter from ${name(e.from)} told ${e.of} of ${name(e.node)} that ${e.name} is drowned.`
+          : `the carter from ${name(e.from)} told ${name(e.node)} about the boat ${e.dead ? 'that did not come home' : 'that was lost'}.`,
+      );
+    case 'stood by them':
+      return up(`${e.of} of ${name(e.from)} sent ${e.n} coin to ${e.name} in ${name(e.node)}, to the house the drowned had left.`); // prettier-ignore
+    case 'lent for a boat':
+      return up(`${e.name} of ${name(e.node)} lent ${e.of} in ${name(e.to)} ${e.n} coin for a boat.`);
+    case 'new boat':
+      return up(`there is a new boat on the sand in ${name(e.node)}${e.name ? `, for ${e.name}` : ''}${e.of ? `, and ${e.of} has the coin for it to get back` : ''}.`); // prettier-ignore
+    case 'paid back':
+      return up(`${e.name ?? 'somebody'} in ${name(e.to)} has paid ${e.of} back for the boat, all of it.`);
+    case 'never paid back':
+      return up(`${e.of} of ${name(e.node)} will not see the ${e.n} coin again that went into a boat in ${name(e.to)}.`); // prettier-ignore
+    case 'took an oar':
+      return up(`${e.name} has taken the empty place in a boat in ${name(e.node)}${e.from ? `, and is from ${name(e.from)}` : ''}.`); // prettier-ignore
+    case 'took a place':
+      return up(`${e.name} works on the quay in ${name(e.node)} now${e.from ? `, and is from ${name(e.from)}` : ''}.`); // prettier-ignore
+    case 'went to the sea':
+      return up(`${e.name} left the gates of ${name(e.node)} for ${name(e.to)}, where a pair of hands was missing.`); // prettier-ignore
+    case 'left the sea':
+      return up(`${e.name} ${e.n > 1 ? 'and the whole house have' : 'has'} left ${name(e.node)}: the sea does not feed them any more.`); // prettier-ignore
+    case 'came to live':
+      return up(`${e.name} ${e.n > 1 ? `and ${e.n - 1} more have` : 'has'} come from ${name(e.from)} to live in ${name(e.node)}.`); // prettier-ignore
     // small things that happen to what is in a larder (base/befalls.js), and asks about them (base/needs.js): said of any good by its entry alone
     default:
       return GOODS[e.what] ? larder(e, name, up) : up(`${e.kind}.`);

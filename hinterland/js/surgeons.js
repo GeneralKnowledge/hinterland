@@ -9,6 +9,7 @@ import { COURT } from './court.js';
 import { BODY } from './residents.js';
 import { water } from './map.js';
 import { Mishaps } from './mishaps.js';
+import { book as known } from './minds.js';
 
 const HOME = 0.28, // how well somebody in the family binds it: not so well that nobody has to look at it any more (hope().needs)
   SENT = 0.6, // how well somebody does it who had to come a long way
@@ -41,7 +42,7 @@ export class Surgeons {
         return (m && m.p === p && !(m.i in COURT) && !m.role) || p.street ? c.mind(p) : null;
       });
     give(g.farms?.people?.wounds, p => (p.at?.who ? 'farm:' + p.id : null));
-    give(g.edge?.loners?.people?.wounds, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null));
+    give(g.edge?.loners?.people?.wounds, p => (p.of ? null : known(p)));
   }
   named(city, i) {
     return `${city}:${BODY + i}`;

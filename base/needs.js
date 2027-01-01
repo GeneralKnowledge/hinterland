@@ -378,6 +378,7 @@ export class Needs {
   // finds them gone (`quiet`): they ask who it was. Who moved it knows, and asks that nobody be told.
   ways(e) {
     const g = e.what;
+    if (e.kind === 'changed the pot') return [{ dir: 'lack', node: e.node, good: e.of }]; // the cook wants it back
     if (!(g in GOODS)) return [];
     const moved = e.kind === 'helped themselves' || e.kind === 'gave away',
       mover = { who: e.by, foeId: e.by, foe: e.name };

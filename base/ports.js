@@ -24,7 +24,7 @@ const { floor, min, max, round } = Math,
   SEASON = [1, 0.85, 1.3, 0.6], // the herring comes in autumn
   SALTS = 11, // fish that one pair of hands salts in a day
   PINCH = 0.09, // of salt for each
-  PANS = [1.1, 1.9, 1.2, 0.25], // salt from one salter's pans on a dry day
+  PANS = [1.35, 2, 1.5, 0.3], // salt from one salter's pans on a dry day
   MEAL = 0.4, // what a fish is beside a measure of grain
   BOAT = { coin: 34, wood: 9, days: 18 },
   EATS = 0.2, // of the price of grain, a day, for each head
@@ -34,7 +34,9 @@ const { floor, min, max, round } = Math,
 export class Port {
   constructor(trade, set) {
     Object.assign(this, { trade, set, id: set.node });
+    // does it stay in that time? key: changes whenever an answer does, for whoever keeps what followed from it
     this.stay = (k, n) => !!this.s.boats[k]?.gone || this.s.stays[`${k},${n}`] !== undefined;
+    Object.defineProperty(this.stay, 'key', { get: () => Object.keys(this.s.stays).join() + this.s.boats.map(b => (b.gone ? 1 : 0)).join('') }); // prettier-ignore
     this.s = (trade.s.ports ??= {})[this.id] ?? this.#begin();
   }
   r(of = 'ports') {
@@ -149,7 +151,8 @@ export class Port {
       age: id => (mine(id) ? this.age(mine(id)) : undefined),
       kin: id => (mine(id) ? this.house(mine(id).house).map(p => this.name(p.id)) : []),
       free: id => !!mine(id) && !this.house(mine(id).house).some(p => this.age(p) < 12),
-      goes: (id, why, how) => mine(id) && (why === 'dead' ? this.dies(mine(id), how) : this.#parts(mine(id), why)),
+      goes: (id, why, how) =>
+        mine(id) && (why === 'dead' ? this.dies(mine(id), how) : this.#parts(mine(id), why)),
     };
   }
   // Somebody is dead: of the sea, of an illness, by somebody's hand. e: the deed they died of. The book says who they were; here are those who are left.
@@ -162,6 +165,16 @@ export class Port {
     this.#drops(p, e);
     delete s.folk[p.id];
     this.#settles(p.house, e);
+  }
+  // The traveller has killed one of them.
+  slain(id) {
+    const p = this.find(id);
+    if (p)
+      this.dies(
+        p,
+        'violence',
+        this.note('murdered', { by: 'you', to: this.id, name: p.name, who: id, w: 3 }),
+      );
   }
   #drops(p, e) {
     if (p.slot) this.s.empty[p.slot] = [floor(this.day), e?.id ?? null];
@@ -201,7 +214,8 @@ export class Port {
   // Does it blow hard at any time between two moments? The one weather of the land (climate.js).
   blows(from, to) {
     for (let d = floor(from); d <= to; d++)
-      for (const w of wet(d, this.trade.s.seed)) if (w.hard && d + w.from < to && d + w.to > from) return true;
+      for (const w of wet(d, this.trade.s.seed))
+        if (w.hard && d + w.from < to && d + w.to > from) return true;
     return false;
   }
   fit(p) {
@@ -267,7 +281,8 @@ export class Port {
     (this.next ??= [])[k] = 0;
     if (!hands.length) return;
     const skill = max(...hands.map(p => p.skill));
-    if (foul && this.r('sea') < (out.bold ? 0.15 : 0.04) * (1.4 - skill)) return this.#sinks(k, B, hands, out);
+    if (foul && this.r('sea') < (out.bold ? 0.15 : 0.04) * (1.4 - skill))
+      return this.#sinks(k, B, hands, out);
     const season = floor((this.day % YEAR) / 24),
       n = CATCH * SEASON[season] * this.shoals() * (0.55 + 0.6 * skill) * (0.5 + this.r()) * (hands.length < 2 ? 0.55 : 1) * (foul ? 0.6 : 1) * (B.gear === 'lines' ? 0.55 : 1); // prettier-ignore
     for (const p of hands) p.skill = tidy(min(1, p.skill + 0.002));
@@ -292,6 +307,8 @@ export class Port {
       p.hurt = this.day + 5 + 9 * this.r('sea');
       this.tell({ who: [this.name(p.id)], thing: 'the sea', did: 'came out of it', danger: 0.95, loss: dead.length ? 0.6 : 0.2, relief: 0.4 }); // prettier-ignore
     }
+    // it is told wherever the cart goes, and somebody there may have known them
+    if (e) (s.word ??= []).push({ e: e.id, name: (dead[0] ?? hands[0]).name, house: (dead[0] ?? hands[0]).house, dead: dead.length, day: floor(this.day), at: [] }); // prettier-ignore
     for (const p of dead) this.dies(p, 'the sea', e);
     trade.s.dead += dead.length;
   }
@@ -313,7 +330,7 @@ export class Port {
     else s.wet = (s.wet ?? 0) + 1;
     for (const p of tables) this.#pays(s.houses[p.house], 0.35 + (made / tables.length) * 0.5);
     // ---- what is eaten there, and what is eaten instead of bread
-    const larder = N.folk * GOODS.fish.use * 4,
+    const larder = N.folk * GOODS.fish.use * 5.5,
       took = min(s.fish, max(0, larder - needs.count(this.id, 'fish')));
     s.fish -= took;
     needs.put(this.id, 'fish', took);
@@ -339,12 +356,16 @@ export class Port {
     if (bad > 5 && s.salt < 1.5) {
       s.bad.push(day);
       const last = s.noSalt && trade.ledger?.get(s.noSalt);
-      if (!last || day - last.day > 20) s.noSalt = this.note('salt ran out', { n: round(bad), days: s.wet, w: 1 })?.id;
+      if (!last || day - last.day > 20)
+        s.noSalt = this.note('salt ran out', { n: round(bad), days: s.wet, w: 1 })?.id;
       s.why['salted fish'] = s.why.salt = s.noSalt;
     }
     s.bad = s.bad.filter(d => day - d < 24);
     // ---- the larders of the place have salt and salted fish like any other
-    for (const [g, k] of [['salted fish', 'kept'], ['salt', 'salt']]) {
+    for (const [g, k] of [
+      ['salted fish', 'kept'],
+      ['salt', 'salt'],
+    ]) {
       const n = min(s[k] * 0.3, max(0, N.folk * GOODS[g].use * 7 - needs.count(this.id, g)));
       s[k] -= n;
       needs.put(this.id, g, n);
@@ -402,7 +423,7 @@ export class Port {
       const F = trade.needs.people,
         where = [...new Set([...Object.keys(s.buyers ?? {}), trade.set.sides[this.N.side].seat])].filter(id => trade.node[id]?.kind !== 'farm'), // prettier-ignore
         need = BOAT.coin - h.coin + 4,
-        rich = where.flatMap(id => F.at(id)).filter(p => p.coin > 0.5 * need && !String(p.id).startsWith('port:')).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
+        rich = where.flatMap(id => F.at(id)).filter(p => !(day - this.s.burnt?.[p.node] < YEAR) && p.coin > 0.5 * need && !String(p.id).startsWith('port:')).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
       if (!rich || this.r() > 0.25) return;
       const n = floor(min(need, rich.coin * 0.8));
       rich.coin -= n;
@@ -446,6 +467,7 @@ export class Port {
     if (!o) return;
     delete h.owes;
     if (o.n < 3) return;
+    (this.s.burnt ??= {})[o.node] = floor(this.day); // nobody there lends to the sea again for a while
     this.trade.note('never paid back', this.trade.node[o.node], { node: o.node, to: this.id, mind: o.to, of: o.name, n: round(o.n), why: because(o.e, e?.id), w: 2 }); // prettier-ignore
   }
   // Nets bring more, and it has to be salted the same day. Who has seen it thrown back, for want of salt or because the cart did not get there in time, takes
@@ -455,7 +477,8 @@ export class Port {
     if (day - (B.turned ?? -99) < 24 || this.r() > 0.05) return;
     const lost = s.bad.length + (s.spoilt && day - s.spoilt[0] < 20 ? 5 : 0),
       e = s.spoilt && day - s.spoilt[0] < 20 ? s.spoilt[1] : s.noSalt;
-    const to = B.gear === 'nets' && lost > 2 ? 'lines' : B.gear === 'lines' && !lost && s.salt > 12 ? 'nets' : null;
+    const to =
+      B.gear === 'nets' && lost > 2 ? 'lines' : B.gear === 'lines' && !lost && s.salt > 12 ? 'nets' : null;
     if (!to) return;
     B.gear = to;
     B.turned = day;
@@ -473,7 +496,13 @@ export class Port {
     for (const h of Object.values(s.houses)) {
       const l = this.house(h.id),
         two = l.filter(p => this.age(p) >= 18 && this.age(p) < 43);
-      if (two.length > 1 && two[0].sex !== two[1].sex && l.length < 7 && h.thin < 3 && this.r('years') < 0.0035) {
+      if (
+        two.length > 1 &&
+        two[0].sex !== two[1].sex &&
+        l.length < 7 &&
+        h.thin < 3 &&
+        this.r('years') < 0.0035
+      ) {
         this.#person(h.id, +(this.r('years') < 0.5), 0);
         this.N.folk++;
       }
@@ -499,7 +528,10 @@ export class Port {
         takes(own);
         continue;
       }
-      const m = trade.residents.comes(this.id, { most: 5, fits: m => (trade.day - m.folk[0].born) / YEAR < 50 });
+      const m = trade.residents.comes(this.id, {
+        most: 5,
+        fits: m => (trade.day - m.folk[0].born) / YEAR < 50,
+      });
       if (m) {
         const h = this.#home(0);
         h.coin += m.coin;
@@ -545,7 +577,8 @@ export class Port {
     if (p && !p.ran) return;
     delete s.cart;
     if (!p && !this.N.missed?.e) return;
-    if (this.N.missed && day - this.N.missed.day < 30) s.why.fish = s.why['salted fish'] = this.N.missed.e ?? s.why.fish;
+    if (this.N.missed && day - this.N.missed.day < 30)
+      s.why.fish = s.why['salted fish'] = this.N.missed.e ?? s.why.fish;
   }
   // cart(to, load): trade.js sends one out, or does not, for reasons of its own.
   sends(cart) {
@@ -599,15 +632,19 @@ export class Port {
     if (n >= 3) (s.buyers ??= {})[id] = floor(this.day);
     s.news = this.day; // what there is to say about home is said now
     for (const b in s.buyers) if (this.day - s.buyers[b] > 60) delete s.buyers[b];
+    this.#says(id);
     if (p.bad > 9) {
-      const e = trade.note('came spoilt', trade.node[id], { node: id, from: this.id, name: p.men[0]?.n, n: round(p.bad), why: because(p.stormed), w: 0 }); // prettier-ignore
+      const e = trade.note('came spoilt', trade.node[id], { node: id, from: this.id, name: p.men[0]?.n, what: 'fish', bad: round(p.bad), why: because(p.stormed), w: 0 }); // prettier-ignore
       s.spoilt = [floor(this.day), e?.id];
       carried.lacks(id, 'fish', e?.id);
     }
     const D = carried.s.dear[id]?.fish;
     if (D) (s.asked ??= {})[id] = [floor(this.day), D[0]];
     for (const k in s.asked) if (this.day - s.asked[k][0] > 20) delete s.asked[k];
-    for (const [g, want, spare] of [['food', 46 - N.stock.food, 12], ['wood', 22 - N.stock.wood, 4]]) {
+    for (const [g, want, spare] of [
+      ['food', 46 - N.stock.food, 12],
+      ['wood', 22 - N.stock.wood, 4],
+    ]) {
       const price = needs.price(id, g),
         m = min(24, want, K[g] - spare, (p.coin ?? 0) / price);
       if (m < 2) continue;
@@ -616,6 +653,30 @@ export class Port {
       p.coin -= m * price;
       purses.put(id, m * price);
     }
+  }
+  // What the carter tells there: of each boat once. Where somebody has died, and somebody of that place was their cousin, or grew up next door, it is not only a story.
+  #says(id) {
+    const { s, trade } = this,
+      n = trade.node[id];
+    s.word = (s.word ?? []).filter(w => this.day - w.day < 40);
+    for (const w of s.word) {
+      if (w.at.includes(id)) continue;
+      w.at.push(id);
+      const l = trade.needs.people.at(id).filter(p => !String(p.id).startsWith('port:')),
+        p = w.dead && l.length && !w.kin && this.r('sea') < 0.7 ? l[floor(this.r('sea') * l.length)] : null;
+      if (p) w.kin = p.id;
+      trade.note('word came', n, { node: id, from: this.id, who: p?.id, of: p?.name, name: w.name, house: w.house, dead: w.dead, why: because(w.e), w: p ? 1 : 0 }); // prettier-ignore
+    }
+  }
+  // Somebody inland who has heard of it sends what they can spare to the house that is left (follows.js).
+  helped(e, p) {
+    const h = this.s.houses[e.house],
+      head = h && this.house(h.id).find(q => this.age(q) >= 15),
+      n = floor(p.coin * (0.15 + 0.35 * p.care));
+    if (!head || n < 2) return;
+    p.coin -= n;
+    h.coin += n;
+    this.note('stood by them', { by: p.id, of: p.name, from: p.node, to: this.name(head.id), name: head.name, n, why: because(e.id), w: 1 }); // prettier-ignore
   }
   get coin() {
     return Object.values(this.s.houses).reduce((n, h) => n + h.coin, 0);

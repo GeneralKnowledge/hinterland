@@ -5,7 +5,7 @@
 import { stage, WALK } from 'base/daily.js';
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
-import { Minds } from './minds.js';
+import { Minds, book } from './minds.js';
 import { GateLife } from './gatefolk.js';
 import { TOUCH } from 'base/stage.js';
 import { AtHome } from 'base/athome.js';
@@ -176,7 +176,7 @@ export class Loners {
       { up: (x, z) => this.floor ?? this.#under(x, z), clear: () => true },
       { day, max: TOUCH ? 24 : 36 },
     );
-    this.minds = new Minds(this.people, this.world, p => (p.of ? null : p.seat ? 'alone:' + p.seat : null), () => g.roads.trade?.lives); // prettier-ignore
+    this.minds = new Minds(this.people, this.world, p => (p.of ? null : book(p)), () => g.roads.trade?.lives); // prettier-ignore
     this.gatefolk = new GateLife(g, edge, this.people, day); // those before the gates of a city are drawn with them, for it is never both at once
     this.home = new AtHome();
     this.people.more = (add, now) => {
@@ -498,6 +498,7 @@ export class Loners {
     const day = this.g.date(),
       { st } = this.g;
     p.dead = day;
+    if (p.sea) return (this.g.sea.harbour.port?.slain(p.seat), true);
     this.g.ledger.note('killed alone', Math.floor(day), st.x, st.z, {
       by: 'you',
       to: p.seat,

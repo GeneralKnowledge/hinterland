@@ -13,7 +13,7 @@
 // heap: which thing of goods.js a heap of it is drawn as.
 const LIST = {
   eggs: { one: 'an egg', many: 'eggs', coin: 1, use: 0.06, farm: 5, town: 2, share: 0.6, spoils: 0.05, asks: [4, 6, 12], hand: 'eat', house: [12, 0.5], taste: true }, // prettier-ignore
-  fish: { one: 'a fish', many: 'fish', coin: 2, use: 0.05, farm: 0, town: 1.6, share: 0.8, from: 'water', goes: true, spoils: 0.15, asks: [3, 6, 15], hand: 'eat' }, // prettier-ignore
+  fish: { one: 'a fish', many: 'fish', coin: 2, use: 0.05, farm: 0, town: 4.5, share: 0.8, from: 'water', goes: true, spoils: 0.15, asks: [3, 6, 15], hand: 'eat' }, // prettier-ignore
   tea: { one: 'a packet of tea', many: 'packets of tea', coin: 3, use: 0.02, farm: 2, town: 0, share: 0.2, spoils: 0.005, asks: [1, 2, 3], hand: 'drink', heap: 'sack', bed: { days: 14, gives: 5, coin: 2, feeds: 0, sow: [0, 0.7], keeps: 60, row: 0.78, step: 0.74, again: 0.45 } }, // prettier-ignore
   carrots: { one: 'a carrot', many: 'carrots', coin: 1, use: 0.08, farm: 8, town: 1, share: 0.55, spoils: 0.03, asks: [5, 8, 10], hand: 'eat', bed: { days: 18, gives: 20, coin: 0.5, feeds: 0.25, sow: [0, 0.62], keeps: 14, row: 0.36, step: 0.26, dry: true } }, // prettier-ignore
   milk: { one: 'a jug of milk', many: 'jugs of milk', coin: 1, use: 0.05, farm: 6, town: 1, share: 0.5, spoils: 0.4, asks: [1, 2, 3], taste: true, heap: 'jug' }, // prettier-ignore

@@ -856,7 +856,11 @@ export class Village {
   owned() {
     if (!this.b) return [];
     const { b, L } = this,
-      who = o => (o?.[0] === 'h' && b.is(o) && b.members(o).length ? L.head(o) : o);
+      gone = {}; // those who are out in the wild or under arms have another name there, and it is still theirs
+    for (const [id, o] of Object.entries(this.g.roads.trade.lives.s.past ?? {}))
+      if (!o.at && o.was) gone[o.was] = id;
+    const mine = o => (o?.[0] === 'h' && b.is(o) && b.members(o).length ? L.head(o) : o),
+      who = o => gone[mine(o)] ?? mine(o);
     return b.w.things.filter(t => t.end === null && now(t.own)).map(t => [t.id, who(now(t.own)), who(t.at && now(t.at)) ?? who(now(t.own))]); // prettier-ignore
   }
   // For whoever comes home (base/homeagain.js): what those there think of each other is in their own book.

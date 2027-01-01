@@ -606,6 +606,33 @@ Reuben: "A person should never become a population number simply because they mo
 - **A village of `lives/` takes only its own home.** Strangers go on.
 - **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
 
+## Whose it is, and what somebody owes (1 January 2027)
+
+Reuben: "Make possessions, debts and promises persist across the same boundaries as people", with "a small shared ownership model, rather than separate ownership rules for every object".
+
+- **Nobody's book is copied.** A horse still says itself whose it is, a boat too. `base/owns.js` only asks them all the same question (`add(kind, { all, gives, renamed })`), so there is one answer and
+  nothing that can disagree with it. Registered: horses, boats, beasts that were driven off, what was built by hand, farmhouses, every named thing of the two villages.
+- **Not everything is a thing.** Coin, grain and goods have no owner each, but what was taken of them has a case (`taken`) until it is settled. The tools and weapons of ordinary people are not things of their own, a town's
+  cart is the town's, and the weapons of an army its side's.
+- **Right and use are two people.** Whoever has the use of somebody's boat in good faith is no thief. They are asked for it once, a house and not a head of a house, and get back what they have put into it, or are left it, or refuse.
+- **Who is away still owns and still owes.** The family has the boat and the debt with it. Only who is dead is inherited from: their house, or else the place.
+- **No judge outside the cities.** The one robbed asks around, thinks of somebody (sometimes the wrong one), goes to the door. `cases.js` is the one book for it, also in the cities.
+- **A promise is a debt with a day.** `words` holds who gave it, to whom and for what. `stood` counts what somebody has kept and broken, and whoever lends or gives work asks `trust`. It waits 384 days for who is away.
+- **Robbers take beasts, not numbers** (`base/driven.js`). The beast is the one from the pen, the farm milks less, and it is known again by whoever had it where it is sold.
+
+## Who comes home (1 January 2027)
+
+Reuben: "not everyone should welcome somebody home".
+
+- **No scene, but days.** `base/homeagain.js` lets each of them decide for themselves over some days: the one they were married to, the family, whoever has their work, whoever has their house, a neighbour. Each asks what they felt
+  before, why that one left, what has happened since, and nothing is decided for all of them together.
+- **Nobody is put out for somebody who returns** unless they let themselves be: the work is there if the place is empty, otherwise something else is found, or nothing.
+- **There has to be a reason to come back.** Homesickness after a year elsewhere, a gang or band that is no more, the end of a war. Who never had anybody there stays away.
+
+## A deed is answered once (1 January 2027)
+
+A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
+no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
 
 ## Next
 

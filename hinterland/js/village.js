@@ -3,7 +3,7 @@
 // have gone by are lived when somebody next looks. While the forest there is awake, base/world.js gives them bodies: it is told who lives in the
 // two places and what they are at (tended, abouts), and it says who was struck or killed. Nothing else of theirs is kept in two places.
 import { dwells, marked, past } from 'base/dwelt.js';
-import { Leaf } from 'base/leaf.js';
+import { Parley } from 'base/parley.js';
 import { standing } from 'base/homes.js';
 import { Book } from 'record/book.js';
 import { now, upgrade } from 'record/form.js';
@@ -39,8 +39,7 @@ export class Village {
   constructor(g, realms) {
     Object.assign(this, { g, realms });
     this.clear();
-    this.leaf = new Leaf({
-      low: true,
+    this.leaf = new Parley({
       title: () => this.b.get(this.who_).name,
       onShut: () => g.shell.play(),
       lines: () => this.#page(),
@@ -558,34 +557,46 @@ export class Village {
       small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.${!this.reply && L.afar.greets(p) ? ` ${cap(L.afar.greets(p))}.` : ''}`, // prettier-ignore
       mark: L.feel(p, you),
     });
+    // What can be done at once stands together; a part with a name of its own comes after it (base/parley.js).
+    const later = [],
+      add = (lines = []) => {
+        const n = lines.findIndex(x => x.head);
+        l.push(...(n < 0 ? lines : lines.slice(0, n)));
+        if (n >= 0) later.push(...lines.slice(n));
+      };
     const law = g.law?.talks(p, again);
     if (law) l.push(...law.lines.filter(x => x.act || !this.reply));
     if (law?.only) return l;
-    if (!this.reply) l.push(...(g.feastday?.lines(p, again) ?? []));
-    if (L.age(p) >= 12) l.push(...(g.outcasts?.lines(p, again) ?? []));
+    if (!this.reply) add(g.feastday?.lines(p, again));
+    if (L.age(p) >= 12) add(g.outcasts?.lines(p, again));
     const heals = p === L.healer.id && g.healing;
-    if (heals && L.feel(p, you) > -0.45) l.push(...heals.page(again));
-    else l.push(...(g.healing?.offers(p, again) ?? []));
-    l.push(...(g.fields?.offers(trade, again) ?? []));
-    l.push(...(g.life?.now?.lines?.(p, again) ?? [])); // what there is between the two of them, if one is of this place oneself
-    l.push(...(g.wants?.lines(r.name) ?? []));
+    if (heals && L.feel(p, you) > -0.45) add(heals.page(again));
+    else add(g.healing?.offers(p, again));
+    add(g.fields?.offers(trade, again));
+    add(g.wants?.lines(r.name));
+    const ours = g.life?.now?.lines?.(p, again) ?? [], // what there is between the two of them, if one is of this place oneself
+      named = ours.findIndex(x => x.head);
+    l.push(...(named < 0 ? ours : ours.slice(0, named)));
+    add(g.creed?.beside(p, again));
+    if (named >= 0) l.push(...ours.slice(named).map(x => (x.head ? { ...x, open: true } : x)));
+    l.push(...later);
+    const goods = [];
     if (st.bag.food >= 1)
-      l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
+      goods.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
         st.bag.food--;
         const short = L.lasts(L.home(p)) < 3;
         L.give(p, 'bread', 4, you);
         again(L.poor.is(p) ? L.company.of(p) === you ? 'You always have something for us.' : 'Bless you. There are days when nobody opens.' : L.age(p) < 14 ? 'For me? Thank you! I will tell them at home.' : short ? 'We had almost nothing left. I will not forget this.' : 'That is kind of you.');
       }] }); // prettier-ignore
     if (st.bag.coin >= 5)
-      l.push({ act: [`Give 5 coins (you have ${Math.floor(st.bag.coin)})`, () => {
+      goods.push({ act: [`Give 5 coins (you have ${Math.floor(st.bag.coin)})`, () => {
         st.bag.coin -= 5;
         L.give(p, 'coin', 5, you);
         again(L.temper(p).greedy > 0.6 ? 'Now you are somebody I like to see.' : 'For me? Then thank you.');
       }] }); // prettier-ignore
-    l.push(...(g.creed?.beside(p, again) ?? []));
     for (const o of this.stock.wares(L.home(p)))
       if (st.bag.coin >= o.price && L.feel(p, you) > -0.3)
-        l.push({ act: [`Buy ${o.words} for ${o.price} ${o.price > 1 ? 'coins' : 'coin'} (you have ${Math.floor(st.bag.coin)})`, () => {
+        goods.push({ act: [`Buy ${o.words} for ${o.price} ${o.price > 1 ? 'coins' : 'coin'} (you have ${Math.floor(st.bag.coin)})`, () => {
           if (!L.sell(p, o.what, o.n, o.price)) return this.leaf.start();
           st.bag.coin -= o.price;
           st.bag.food += o.food;
@@ -593,10 +604,11 @@ export class Village {
         }] }); // prettier-ignore
     const due = L.owed(p).reduce((n, d) => n + d.n - d.paid, 0);
     if (due && st.bag.coin >= 1)
-      l.push({ act: [`Pay back what you owe (${due} coins)`, () => {
+      goods.push({ act: [`Pay back what you owe (${due} coins)`, () => {
         st.bag.coin -= L.repay(p, Math.floor(st.bag.coin));
         again(L.owed(p).length ? 'That is part of it.' : 'Then we are even. Good.');
       }] }); // prettier-ignore
+    if (goods.length) l.push({ head: 'Give and buy' }, ...goods);
     if (L.age(p) < 12) {
       l.push({ head: 'Family' }, { text: said.family(p) });
       return l;
@@ -621,16 +633,27 @@ export class Village {
     if (healer) l.push({ head: 'About the healer' }, healer);
     const others = said.others(p);
     if (others.length)
-      l.push({ head: 'About the others' }, ...others.map(({ text, small, v }) => ({ text, small, mark: v })));
+      l.push({ head: 'About the others' }, ...others.map(({ text, small }) => ({ text, small })));
     const creed = said.creed(p);
     if (creed.length)
       l.push({ head: 'What they believe' }, ...creed.map(({ text, small }) => ({ text, small })));
     l.push(...(g.creed?.lines(p, again) ?? []));
     const news = said.news(p);
-    if (news.length) l.push({ head: 'What they have heard' }, ...news.map(({ text }) => ({ text })));
-    if (L.played) for (const { k } of news) L.tellTo(p, k, you);
-    for (const { k } of news) if (!this.heard.includes(k.of)) this.heard.push(k.of);
-    this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
+    if (news.length)
+      l.push(
+        {
+          head: 'What they have heard',
+          asked: () => {
+            // from now on one knows it too
+            for (const { k } of news) {
+              if (L.played) L.tellTo(p, k, you);
+              if (!this.heard.includes(k.of)) this.heard.push(k.of);
+            }
+            this.heard = this.heard.filter(e => b.day - b.get(e).day < YEAR).slice(-40);
+          },
+        },
+        ...news.map(({ text }) => ({ text })),
+      );
     // What the traveller has been told elsewhere and this one does not know: said to the right person, it has consequences.
     const tell = (
       L.played
@@ -843,7 +866,10 @@ export class Village {
     put([L.kin.wed(id)], 'wed');
     put([father, mother], 'parent');
     put(L.kin.children(id), 'child');
-    put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
+    put(
+      [father, mother].filter(Boolean).flatMap(q => L.kin.children(q)),
+      'sibling',
+    );
     return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
   }
   // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.

@@ -361,8 +361,9 @@ export class OwnRoom {
       if (k) ((o.ate = (o.ate ?? 0) + 1), puts(p, k, -min(1, p.holds[k])));
       return;
     }
+    if (o.lost && o.lost.back === undefined) return; // one story at a time: whoever was at it last is still to be found
     const n = trade.nearNode(o, n => F.at(n.id).length > 0);
-    if (!n || trade.r('chest') > looksIn(max(0, D(n, o) - n.r), o.open, gone)) return;
+    if (!n || trade.r('chest') > looksIn(max(0, D(n, o) - (n.r ?? 0)), o.open, gone)) return;
     const who = F.one(F.at(n.id)),
       took = who && tempted(p.holds, mind(F, who));
     if (!took) return;

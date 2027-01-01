@@ -865,7 +865,13 @@ export class Craft {
       }
       if (o.done < 1) continue;
       if (CABINS.includes(o.kind)) {
-        if (!o.lives.length && gone > 10 && r < (close < 600 ? 0.02 : 0.004) && (o.worn ?? 0) < OPEN) {
+        // a cabin with a bed and a chest in it is somebody's: nobody takes it for left before a month is over
+        if (
+          !o.lives.length &&
+          gone > (o.has?.length ? 30 : 10) &&
+          r < (close < 600 ? 0.02 : 0.004) &&
+          (o.worn ?? 0) < OPEN
+        ) {
           o.lives = [who()];
           o.guest = o.owner === 'you' ? o.lives[0] : null;
           this.note('moved in', o, { name: o.lives[0], to: o.owner });

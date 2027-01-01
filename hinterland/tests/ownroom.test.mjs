@@ -69,7 +69,7 @@ test('whoever goes hungry takes food, whoever is poor and careless takes coin, a
   assert.equal(tempted({}, { care: 0, hungry: 1, poor: 1 }), null);
   let n = 0;
   for (let i = 0; i < 1000; i++) n += !!tempted(holds, { care: (i % 10) / 10, hungry: 0, poor: Math.floor(i / 10) % 10 / 10 }); // prettier-ignore
-  assert.ok(n > 50 && n < 700, `${n} of 1000`);
+  assert.ok(n > 50 && n < 450, `${n} of 1000`);
 });
 test('nobody looks in on the day one left; an open door and a place near people bring them', () => {
   assert.equal(looksIn(50, true, 1), 0);
@@ -86,4 +86,71 @@ test('every piece can be drawn, and a chest stands open or shut', () => {
       assert.ok(b.geometry().attributes.position.count > 50, kind);
       if (kind !== 'chair') assert.ok(b.solids.length, `${kind} is in the way`);
     }
+});
+
+// ------------------------------------------------------------------ the cabin's days, with a place and people made up for it
+const tag = () => ({
+  style: {},
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  replaceChildren() {},
+});
+globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
+globalThis.addEventListener ??= () => {};
+const { OwnRoom } = await import('../js/ownroom.js');
+function place({ people, r = 0 }) {
+  const notes = [],
+    house = { food: 0, wood: 0, eggs: 0 },
+    N = { id: 'farm', x: 40, z: 0 }, // a farm has no r, as in base/residents.js
+    F = {
+      at: () => people,
+      one: l => l[0],
+      person: id => people.find(p => p.id === id),
+      hungry: p => p.hungry,
+      poor: p => p.poor,
+      watched: () => 0,
+    },
+    trade = {
+      needs: { people: F, put: (_, k, n) => (house[k] += n), count: (_, k) => house[k] },
+      nearNode: () => N,
+      s: { nodes: { farm: {} } },
+      r: () => r,
+      note: (kind, o, more) => (notes.push({ id: notes.length, kind, ...more }), notes.at(-1)),
+    },
+    g = { roads: { trade, works: {} }, ledger: { touch() {} }, hint() {}, shell: {} },
+    o = { id: 'b1', kind: 'cabin', owner: 'you', x: 0, z: 0, yaw: 0, done: 1, lives: [], has: [{ kind: 'chest', x: 1, z: 1, yaw: 0, holds: { food: 20, coin: 40 } }] }, // prettier-ignore
+    chest = o.has[0],
+    coin = () => (chest.holds.coin ?? 0) + people.reduce((n, p) => n + p.coin, 0);
+  return { o, notes, chest, house, coin, room: new OwnRoom(g), trade };
+}
+const poor = () => ({ id: 'p1', name: 'Ada', care: 0.1, hungry: 0, poor: 1, coin: 0, bread: 0 });
+
+test('somebody poor takes the coin, it is theirs then, and nobody else comes while that is open', () => {
+  const w = place({ people: [poor()] });
+  w.room.dawn(w.o, 301, 1);
+  assert.equal(w.notes.length, 0, 'not on the day one left');
+  w.room.dawn(w.o, 302, 5);
+  assert.equal(w.notes[0].kind, 'took from a chest');
+  assert.equal(w.o.lost.by, 'p1');
+  assert.equal(w.coin(), 40);
+  assert.ok(w.chest.ajar && w.o.open, 'and one can see it');
+  for (let d = 303; d < 320; d++) w.room.dawn(w.o, d, d - 300);
+  assert.equal(w.notes.filter(n => n.kind === 'took from a chest').length, 1);
+});
+test('however far off a farm is, few look in there on any one day', () => {
+  const w = place({ people: [poor()], r: 0.2 });
+  for (let d = 302; d < 340; d++) w.room.dawn(w.o, d, d - 300);
+  assert.equal(w.notes.length, 0);
+});
+test('asked for it, they bring it back, and what the chest will not hold stays with them', () => {
+  const w = place({ people: [poor()] });
+  w.room.dawn(w.o, 302, 5);
+  Object.assign(w.o.lost, { asked: w.o.lost.e, wants: 302 });
+  w.chest.holds = { food: 39.7 }; // one's own grain has gone in since
+  w.room.dawn(w.o, 304, 1);
+  assert.equal(w.notes.at(-1).kind, 'brought it back');
+  assert.ok(full(w.chest.holds) <= ROOM);
+  assert.ok(w.chest.holds.coin > 0 && w.chest.holds.coin < 40);
+  assert.equal(w.coin(), 40);
 });

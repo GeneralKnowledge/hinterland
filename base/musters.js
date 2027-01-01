@@ -18,6 +18,7 @@ import { num } from './residents.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   { min, max, floor, round, sin, cos, PI } = Math,
   EVER = 1e9,
+  FEW = 2, // from a village that keeps a book of its own
   SHARE = 0.16, // of the people of a town
   AGAIN = YEAR * 0.75, // days until the towns can be asked again
   ARMS = 9, // handed out in a day
@@ -162,19 +163,25 @@ export class Musters {
       N = trade.s.nodes[p.to],
       camp = trade.party(p.muster);
     if (camp && N.side === p.side && N.folk > 14 && N.hunger < 0.6) {
-      const k = min(8, round(N.folk * SHARE * (0.7 + 0.6 * trade.r('levy'))));
-      const men = Array.from({ length: k }, () => trade.man(1, { levy: p.to })),
-        who = trade.residents.own(p.to) ? [] : this.#fit(p.to);
+      const want = min(8, round(N.folk * SHARE * (0.7 + 0.6 * trade.r('levy')))),
+        who = this.#fit(p.to),
+        // where everybody has a life of their own, and a family that lives by their work, they bargain it down to a few
+        own = trade.residents.own(p.to),
+        men = [];
       // each of them is somebody, as far as anybody is known there; the others only go out of its number
-      for (const m of men) {
-        const q = who.shift();
-        if (!q) N.folk -= 1;
-        else ((m.n = q.name), trade.residents.lets(q, m.i, 'levy'));
+      for (let i = own ? min(want, FEW) : want; i > 0; i--) {
+        const m = trade.man(1, { levy: p.to }),
+          q = who.shift();
+        if (q && trade.residents.lets(q, m.i, 'levy')) m.n = q.name;
+        else if (own) continue;
+        else N.folk -= 1;
+        men.push(m);
       }
+      const k = men.length;
       p.men.push(...men);
       p.count = p.men.length;
       (p.took ??= {})[p.to] = k;
-      trade.note('taken for the army', n, { by: p.side, to: p.to, n: k, name: p.men.at(-1).n, why: because(p.why), w: 1 }); // prettier-ignore
+      if (k) trade.note('taken for the army', n, { by: p.side, to: p.to, n: k, name: p.men.at(-1).n, why: because(p.why), w: 1 }); // prettier-ignore
       p.wait = 6; // they say goodbye
     }
     const next = p.asks.shift(),

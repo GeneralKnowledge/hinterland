@@ -247,6 +247,26 @@ test('whoever leaves one place is the same person in the next, with their coin a
   assert.equal(R.road[0].folk.length, n);
   assert.ok(R.road[0].coin >= 0);
 });
+test('whoever the army takes from a village goes by name, and comes home as the same person', () => {
+  const { V, trade } = world(4),
+    R = trade.residents,
+    node = TOWN,
+    q = R.at(node).find(q => q.adult && q.free && q.years < 50),
+    { L, b } = V,
+    { id, name } = q,
+    sum = () => L.coin() + trade.purses.of(node),
+    had = sum();
+  assert.ok(q);
+  assert.ok(R.lets(q, 'sword1', 'levy'));
+  assert.equal(L.home(id), null);
+  assert.ok(!R.person(id) || R.person(id).gone, 'not in two places');
+  assert.ok(!trade.s.roads?.some?.(m => m.folk?.some(p => p.mind === id)), 'nor on the road');
+  assert.equal(trade.lives.past('sword1').name, name);
+  assert.ok(Math.abs(sum() - had) < 1e-6, 'and no coin with them');
+  const p = R.enters('sword1', node, { name, why: 'the war' });
+  assert.equal(p?.id, id);
+  assert.ok(L.home(id) && b.is(id));
+});
 test('a child from a farm goes to the city to learn, and is still that child', () => {
   // in some worlds whoever was to teach them falls ill or shuts up shop, so it may take more than one
   let is = null;

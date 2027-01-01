@@ -986,10 +986,11 @@ export class Village {
       return;
     }
     if (why === 'dead') return this.back(id, { by: 'you', dead: true });
-    const e = this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
+    const e =
+      this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid', 'levy'].includes(why) ? why : null);
     const left = e && this.b.get(e);
-    if (left && why !== 'wild') this.#gone(left);
-    else if (left?.n) this.g.roads?.trade?.purses.put(this.#from(left), left.n); // there is nothing to buy out there: it goes on what one needs for it
+    if (left && why !== 'wild' && why !== 'levy') this.#gone(left);
+    else if (left?.n) this.g.roads?.trade?.purses.put(this.#from(left), left.n); // there is nothing to buy out there: it goes on what one needs for it, and from there on the army feeds them
     this.done = -1;
   }
   // How it went for them. by: 'you' where it was the traveller's doing.

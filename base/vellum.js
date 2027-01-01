@@ -35,6 +35,21 @@ const ICONS = {
   crossbow: line('M12 22V5M3 12c2-6 6-7 9-7s7 1 9 7M3 12l9 3 9-3') + full('M12 1.500l2 4h-4z'),
   shield:
     "<path fill-rule='evenodd' d='M12 2.200c3 1.600 5.800 2 8.700 2C21 12 18.500 18.500 12 22 5.500 18.500 3 12 3.300 4.200c2.900 0 5.700-.400 8.700-2zM11 6v5H6.500c.200 1 .400 1.800.700 2.600H11V19l2 0v-5.400h3.800c.300-.800.500-1.600.700-2.600H13V6z'/>",
+  you:
+    line('M12 3a4.200 4.200 0 1 0 .100 0z') +
+    full('M3.500 21.500c0-6 3-9.500 8.500-9.500s8.500 3.500 8.500 9.500c-5 .700-12 .700-17 0z'),
+  pack: line(
+    'M5 9.500C5 4.500 7.500 3 12 3s7 1.500 7 6.500l.800 10.800c-5 .900-10.600.900-15.600 0zM5 11.500c4.500 1.500 9.500 1.500 14 0M9.500 12.800v3.700h5v-3.700',
+  ),
+  people: full(
+    'M8 3.500a3.500 3.500 0 1 0 .100 0zM1.500 20c0-5.500 2-8.500 6.500-8.500 2 0 3.500.600 4.600 1.800-1.400 1.700-2 4-2.100 7-3 .400-6 .300-9-.300zM16.500 6a3.200 3.200 0 1 0 .100 0zM12 21c0-5 1.500-7.500 4.600-7.500s5 2.500 5 7.500c-3 .600-6.600.600-9.600 0z',
+  ),
+  heard: line(
+    'M3 4c6-.900 12-.900 18 0 .500 4 .400 7.500 0 11-3 .500-6 .600-8.500.600L7 20.500l.300-5L3 15c-.500-4-.500-7.500 0-11zM7 8h10M7 11.700h7',
+  ),
+  book: line(
+    'M12 6C9 4 6 3.700 2.500 4v14.500c3.500-.300 6.500 0 9.500 2 3-2 6-2.300 9.500-2V4C18 3.700 15 4 12 6zM12 6v14.500M5.500 8l3.500.700M5.500 12l3.500.700M18.500 8l-3.500.700M18.500 12l-3.500.700',
+  ),
   rest:
     line(
       'M6 2.500h12M6 21.500h12M7.500 3c0 5 3 6.500 4.500 9 1.500-2.500 4.500-4 4.500-9M7.500 21c0-5 3-6.500 4.500-9 1.500 2.500 4.500 4 4.500 9',
@@ -185,6 +200,28 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum .leaf small,.vellum ${PAGE} small{color:var(--faint);font-size:17px;line-height:1.3;margin:0 0 6px;display:block}
 .vellum .leaf small:empty{display:none}
 
+/* Pages with bookmarks (binder.js): ribbons that hang over the upper edge, the open one in red. */
+.vellum .leaf.bound{grid-template-rows:auto auto 1fr;padding-top:0;scroll-padding-top:96px}
+.vellum .leaf.bound>h2{grid-area:2/1/3/3;margin-top:12px}.vellum .leaf.bound>div{grid-area:3/1/4/3}
+.vellum .leaf.bound>.shut${UP}{top:14px;margin-top:14px;align-self:start}
+.vellum .leaf.bound>.marks{grid-area:1/1/2/3;position:sticky;top:0;margin:0 -16px 0 -44px;padding:0 74px 8px 12px;background:var(--skin) var(--at,0 0)/256px 384px,var(--tint);background-blend-mode:multiply;z-index:2}
+.vellum .marks{display:flex;gap:4px}
+.vellum :is(.leaf,#chart)>.marks>button${UP}{flex:1 1 0;min-width:0;max-width:92px;min-height:70px;padding:13px 2px 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;font:600 16px/1 var(--text);color:var(--faint);text-align:center;border-radius:0;box-shadow:none}
+.vellum :is(.leaf,#chart)>.marks>button${UP}::before{display:none!important}
+.vellum .marks>button::after{content:'';width:25px;height:25px;order:-1;background:currentColor;-webkit-mask:var(--icon) 50%/contain no-repeat;mask:var(--icon) 50%/contain no-repeat}
+.vellum :is(.leaf,#chart)>.marks>button[aria-current]${UP}{color:#f8e9cc;background:var(--red);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 9px),0 100%);padding-bottom:16px;margin-bottom:-4px}
+.vellum .marks>button:focus-visible,.vellum.pad .marks>button:focus{outline:2px solid var(--ink)!important;outline-offset:-4px}
+.vellum .marks>button[aria-current]:focus-visible,.vellum.pad .marks>button[aria-current]:focus{outline-color:#f8e9cc!important}
+@media(hover:hover){.vellum:not(.pad) .marks>button:not([aria-current]):hover{color:var(--ink)}}
+.vellum #chart>.marks{left:14px;top:0;padding-top:env(safe-area-inset-top);width:min(calc(100% - 92px),480px)}
+.vellum #chart>.marks>button${UP}:not([aria-current]){color:#fff6e2;background:#1c130cb0}
+.vellum #chart>.marks>button:focus-visible,.vellum.pad #chart>.marks>button:focus{outline-color:#fff6e2!important}
+.vellum .leaf .have{display:flex;max-width:none;font-size:20px;margin:4px 0}.vellum .leaf .have b{font-weight:600;color:var(--ink)}
+.vellum .leaf .does{grid-template-columns:118px 1fr;max-width:none}
+.vellum .leaf kbd{font-weight:600;font-size:17px;line-height:1.25;color:var(--ink);background:#fff6;border:0;box-shadow:inset 0 0 0 1.5px #24170e70;border-radius:5px 7px 4px 6px}
+.vellum .leaf:is(.bound,#how) .pick>span:empty{display:none}
+.vellum .leaf.bound .way[data-icon]{min-height:70px}.vellum .leaf.bound .way[data-icon]::after{width:40px;height:40px;top:13px;right:8px;opacity:.8}
+
 /* What can be pressed: words with a lozenge in the margin and a pen stroke under them. */
 .vellum ${PAGE} button{position:relative;display:block;width:fit-content;max-width:100%;min-height:46px;margin:0;padding:9px 6px 11px 0;background:none;border:0;border-radius:0;box-shadow:none;color:var(--ink);font:600 20px/1.2 var(--text);text-align:left;text-wrap:pretty}
 .vellum ${PAGE} button[hidden]{display:none}
@@ -259,10 +296,10 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 /* While playing. */
 .vellum .hud{font:500 18px/1.1 var(--text);color:#f6ead0;background:#1c130ca8;opacity:1;box-shadow:inset 0 0 0 1.5px #f6ead042;border-radius:49% 51% 47% 53%/52% 48% 53% 47%;text-shadow:none}
 .vellum .hud:active{background:#8f1d14cc}
-.vellum.thumbs [data-icon]::after,.vellum .way[data-icon]::after,.vellum :is(#map,#pause)::after{content:'';display:block;width:var(--i,26px);height:var(--i,26px);margin:0 auto;background:currentColor;-webkit-mask:var(--icon) 50%/contain no-repeat;mask:var(--icon) 50%/contain no-repeat}
-.vellum.thumbs.play .hud[data-icon],.vellum.play:not(.held) :is(#map,#pause){display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px}
+.vellum.thumbs [data-icon]::after,.vellum .way[data-icon]::after,.vellum :is(#map,#book,#pause)::after{content:'';display:block;width:var(--i,26px);height:var(--i,26px);margin:0 auto;background:currentColor;-webkit-mask:var(--icon) 50%/contain no-repeat;mask:var(--icon) 50%/contain no-repeat}
+.vellum.thumbs.play .hud[data-icon],.vellum.play:not(.held) :is(#map,#book,#pause){display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px}
 .vellum .hud[data-icon][hidden]{display:none!important}
-.vellum :is(#map,#pause){width:52px;height:52px;padding:0;font-size:0;gap:0;top:max(14px,env(safe-area-inset-top))}
+.vellum :is(#map,#book,#pause){width:52px;height:52px;padding:0;font-size:0;gap:0;top:max(14px,env(safe-area-inset-top))}
 .vellum.thumbs :is(#rest,.offer.round)[data-icon]{font-size:14px;width:66px;height:66px}
 .vellum.thumbs.play .offer.round[data-icon]:not([hidden]){display:flex}
 .vellum .offer.main{--i:40px;font-size:17px}
@@ -270,7 +307,10 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum #act-take{box-shadow:inset 0 0 0 2px #e0b98a}
 .vellum #stick{box-shadow:inset 0 0 0 2px #f6ead05c;border-radius:49% 51% 48% 52%/51% 49% 52% 48%}
 .vellum #stick.fast{box-shadow:inset 0 0 0 3px #d9583f}.vellum #stick.fast i{background:#d9583f}
-.vellum #hint{font:500 21px/1.3 var(--text);color:#fbf1da;left:50%;right:auto;translate:-50% 0;width:max-content;max-width:min(560px,calc(100vw - 32px));padding:8px 18px 10px;text-wrap:balance;background:#1c130cb8;border-radius:15px 10px 17px 11px/12px 16px 10px 15px;text-shadow:none}
+.vellum #hint{font:500 21px/1.3 var(--text);color:#fbf1da;left:50%;right:auto;translate:-50% 0;width:max-content;max-width:min(560px,calc(100vw - 32px));padding:0;text-shadow:none}
+.vellum:not(.thumbs) #hint{bottom:5%}
+.vellum #hint p{width:fit-content;max-width:100%;padding:8px 18px 10px;text-wrap:balance;background:#1c130cc4;border-radius:15px 10px 17px 11px/12px 16px 10px 15px}
+.vellum #hint p:not(:last-child){color:#e6d6b4;background:#1c130c94}
 .vellum.pad .offer[data-pad]::before{background:#f6ead0}
 .vellum.pad .offer[data-icon]::after{display:none}
 .vellum.pad .offer.round[data-icon]{display:none!important}
@@ -279,6 +319,9 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum.play.held:not(.pad) .offer[data-key]:is(#act-take,#act-make,#act-creep):not([hidden]){display:block;opacity:1}
 .vellum.held:not(.pad) .offer[data-key]::before{content:attr(data-key);display:inline-block;min-width:28px;margin-right:12px;border-radius:5px 7px 4px 6px;line-height:28px;font-size:18px;text-align:center;color:#24170e;background:#f6ead0}
 
+@media(orientation:landscape){.vellum.thumbs #hint{max-width:min(560px,calc(100vw - 300px))}}
+.vellum #book{left:calc(max(14px,env(safe-area-inset-left,0px)) + 62px)}
+
 /* Over the thumb that walks, since that is what it changes. */
 .vellum.thumbs:not(.pad) #act-creep{left:calc(max(24px,env(safe-area-inset-left,0px)));right:auto;bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 146px)!important}
 @media(orientation:portrait){.vellum.thumbs #hint{top:calc(max(14px,env(safe-area-inset-top)) + 66px);bottom:auto}}
@@ -286,8 +329,8 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 /* The map. */
 .vellum #chart{background:#cbb383}
 .vellum #chart>canvas{filter:sepia(.42) saturate(.95) brightness(.97)}
-.vellum #chart-told{left:16px;top:max(16px,env(safe-area-inset-top));font:600 20px/1.2 var(--text)}
-.vellum #chart-key{left:14px;top:calc(max(16px,env(safe-area-inset-top)) + 34px);font:17px/1.3 var(--text);gap:3px;padding:7px 14px 8px 10px;background:#1c130c9c;border-radius:10px 7px 12px 8px}
+.vellum #chart-told{left:16px;top:calc(env(safe-area-inset-top,0px) + 84px);font:600 20px/1.2 var(--text)}
+.vellum #chart-key{left:14px;top:calc(env(safe-area-inset-top,0px) + 116px);font:17px/1.3 var(--text);gap:3px;padding:7px 14px 8px 10px;background:#1c130c9c;border-radius:10px 7px 12px 8px}
 .vellum :is(#chart-told,#chart-key){color:#fff6e2;text-shadow:0 0 3px #1c130c,0 0 8px #1c130c,0 0 2px #1c130c}
 .vellum #chart-shut${UP}{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px}
 .vellum #chart-tools button${UP}{width:52px;height:52px;font:600 21px/1 var(--text);color:#f6ead0;background:#1c130cd0;border-radius:49% 51% 47% 53%/52% 48% 53% 47%;box-shadow:inset 0 0 0 1.5px #f6ead042}
@@ -317,6 +360,7 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 
 /* On a wide screen the title and pause stand at the left, and the world beside them. */
 @media(min-width:800px){
+.vellum .leaf .does{grid-template-columns:168px 1fr}
 .vellum #title{left:40px;right:auto;bottom:40px;width:440px;max-width:none;padding:30px 34px 26px 60px}
 .vellum #menu{left:40px;right:auto;width:560px;max-width:none;padding:30px 34px 30px 60px}
 .vellum .leaf{padding:30px 28px 50px 62px}

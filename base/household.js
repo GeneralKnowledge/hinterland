@@ -294,6 +294,10 @@ const PIECES = {
   },
   stool: { w: 0.42, d: 0.42, draw: (b, k) => F.stool(b, k) },
   chair: { w: 0.55, d: 0.55, draw: (b, k) => F.chair(put(b, 0, 0, 0, PI), k) },
+  // what somebody has set down by themselves (ownroom.js): a table with nothing on it but what they left there, a chair nobody stumbles over
+  ownTable: { w: 1.05, d: 0.8, draw: (b, k, h, p) => { F.table(b, 'square', { L: 1.05, W: 0.8, k }); if (p.laid) { F.plate(put(b, 0.1, F.TOP, -0.14), k); F.mug(put(b, -0.2, F.TOP, -0.1), k); F.candle(put(b, -0.1, F.TOP, 0.2), k); } } }, // prettier-ignore
+  ownChair: { w: 0.5, d: 0.5, draw: (b, k) => F.chair(put(b, 0, 0, 0, PI), k, false) },
+  ownChest: { w: 0.98, d: 0.5, draw: (b, k, h, p) => F.chest(b, k, 0.92, p) },
   // for the great: a table for six, a stand of weapons, a chest nobody carries off, and one seat that is higher than all the others
   trestle: { w: 2.9, d: 1.95, free: true, draw: trestle },
   armsRack: { w: 1.9, d: 0.85, draw: (b, k, h, p) => F.rack(put(b, 0, 0, 0), 1.7, Array.from({ length: p.n }, (_, i) => ['spear', 'sword', 'shield', 'spear', 'axe', 'long', 'helmet', 'mace'][floor(hash(i, floor(k * 999), 5) * 8)])) }, // prettier-ignore

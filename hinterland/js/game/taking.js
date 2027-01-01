@@ -30,6 +30,14 @@ export function taking(g) {
       g.shell.offer('take', hand.label);
       return g.shell.offer('make', 'Put it away');
     }
+    const sets = g.ownroom.offers();
+    if (sets) {
+      // both hands are full of something that is to stand somewhere
+      for (const k of ['block', 'swap']) g.shell.offer(k, null);
+      hand = { kind: 'do', label: sets.take, act: () => g.ownroom.sets() };
+      for (const k in sets) g.shell.offer(k, sets[k]);
+      return;
+    }
     const { shot } = ARMS[st.sword];
     if (st.savage) {
       // hands and teeth: nothing that was made is of any use
@@ -188,6 +196,7 @@ export function taking(g) {
       ...g.lying.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
+      ...g.ownroom.hands(st),
       ...g.traps.hands(st),
       ...g.angling.hands(st),
       ...g.skins.hands(st),
@@ -229,7 +238,8 @@ export function taking(g) {
         best = o.d;
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
-    g.shell.offer('make', !g.life.aboard && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
+    if (g.ownroom.here) g.shell.offer('make', 'Furnish');
+    else g.shell.offer('make', !g.life.aboard && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
   // What the Build button does: after dark a fire at once, the tent beside one, or something for the hands; by day whatever there is wood for.
@@ -242,6 +252,8 @@ export function taking(g) {
   function make() {
     if (g.journal.sight) return g.journal.lower();
     if (st.savage) return g.wild.call();
+    if (g.ownroom.carry) return g.ownroom.drops();
+    if (g.ownroom.here) return g.shell.aside(g.ownroom.page);
     const what = making();
     if (!what) return;
     if (what === 'whittle') return g.traps.open();

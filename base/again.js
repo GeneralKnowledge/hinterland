@@ -12,6 +12,7 @@
 import { YEAR } from './world.js';
 import { hash } from './random.js';
 import { because } from './ledger.js';
+import { land as far, named } from './faraway.js';
 
 const { floor, min, max, round, hypot } = Math,
   SMALL = 0.62, // of the most who ever lived there: below that a place may give up
@@ -115,7 +116,7 @@ export class Again {
   sun(id) {
     const { node } = this.trade,
       n = node[id];
-    if (!n) return round(100 * hash(num(id), 5, 2503)) / 100;
+    if (!n) return round(100 * far(id).traits.sun) / 100;
     return (n.kind === 'city' ? this.trade.nearNode(n, q => q.land) : n)?.land === 'sand' ? 0.9 : 0;
   }
 
@@ -391,7 +392,11 @@ export class Again {
         from: o.from,
         ...(got.name && { name: got.name }),
         ...(o.back && { back: true }),
-        head: got.head ?? this.trade.name('again'),
+        head:
+          got.head ??
+          (/^far /.test(o.from)
+            ? named(o.from, floor(2 * hash(day, num(n.id), 2517)), hash(day, num(n.id), 2519))
+            : this.trade.name('again')),
         why: o.why,
         n: k,
         since: day,

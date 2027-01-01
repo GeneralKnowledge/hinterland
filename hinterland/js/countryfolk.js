@@ -4,6 +4,7 @@
 //   g.countryfolk.joins(world, land)   a world has been made or read back: 'vale', or 'sand:0,1' as the roads call that square
 //   mind(world, p)                     under which name somebody is in the book
 import { hash } from 'base/random.js';
+import { land as far } from 'base/faraway.js';
 import { Minds } from './minds.js';
 
 const { max, min } = Math,
@@ -46,7 +47,7 @@ export class Countryfolk {
         L.forget(id);
       },
       // what people call the place somebody came from, or null for one nobody has heard of
-      called: id => this.trade?.node[id]?.name ?? null,
+      called: id => this.trade?.node[id]?.name ?? (/^far /.test(id) ? far(id).said : null),
       // for good, and by the road
       leaves: (p, place, why) => {
         const id = mind(p);

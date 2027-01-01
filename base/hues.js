@@ -48,10 +48,10 @@ function handed(hues, id, n, salt) {
   return (a & m) | (b & ~m);
 }
 // parents: their `hues`, as many as are known; for who is not, it is somebody of the same people. id: the number of whoever is born; salt: another for each world that
-// counts from 1.
-export function hues(id, parents = [], { sun = 0, folk, salt = 0 } = {}) {
+// counts from 1. pools: how often each is so among a people from elsewhere, as often() gives it (faraway.js).
+export function hues(id, parents = [], { sun = 0, folk, salt = 0, pools } = {}) {
   const l = parents.filter(v => v !== undefined && v !== null).slice(0, 2),
-    p = l.length < 2 && often(sun, num(folk)),
+    p = l.length < 2 && (pools ?? often(sun, num(folk))),
     [a, b] = [0, 1].map(n => (n < l.length ? handed(l[n], id, n, salt) : strand(id, n, p, salt)));
   return (a << PLACES) | b;
 }

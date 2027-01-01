@@ -10,6 +10,7 @@ import { draw } from './random.js';
 import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
 import { hues } from './hues.js';
+import { land as far } from './faraway.js';
 import { KEPT } from './memory.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
@@ -886,7 +887,7 @@ export class World {
       if (p.came !== undefined) continue;
       p.came = (!p.parents.length && w.from) || null;
       if (!p.came) continue;
-      p.hues = hues(p.id, [], { sun: w.sun ?? this.set.sun, folk: w.from, salt: Math.floor(this.s.seed * 7919) % 1e6 }); // prettier-ignore
+      p.hues = hues(p.id, [], { sun: w.sun ?? this.set.sun, folk: w.from, ...(/^far /.test(w.from) && { pools: far(w.from).pools }), salt: Math.floor(this.s.seed * 7919) % 1e6 }); // prettier-ignore
       if (w.head && this.age(p) > 17 && !l.some(o => o.ward === w.id && o.name === w.head)) p.name = w.head;
     }
     // whoever has married moves in, whichever part they are from

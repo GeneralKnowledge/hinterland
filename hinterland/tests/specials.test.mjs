@@ -18,7 +18,11 @@ const name = t => id => t.node[id]?.name ?? t.set.sides[id]?.name ?? 'somewhere'
       [a, b] = Object.keys(t.s.sides),
       L = t.node[far];
     t.s.war = null;
-    t.note('overthrown', t.node[t.set.sides[a].seat], { by: t.s.sides[a].ruler?.name ?? 'Berna', name: 'Oldric', to: a });
+    t.note('overthrown', t.node[t.set.sides[a].seat], {
+      by: t.s.sides[a].ruler?.name ?? 'Berna',
+      name: 'Oldric',
+      to: a,
+    });
     const e = t.note('peace', L, { by: a, to: b });
     (t.ledger.get(e?.id ?? e) ?? t.ledger.s.deeds.at(-1)).day -= 9;
     t.note('trader killed', n, { name: 'Wendic', to: far });

@@ -1,4 +1,4 @@
-// Do the meetings on the road work in the game? node hinterland/tools/encounters.mjs [names]   LOOK=folder keeps pictures.
+// Do the meetings on the road work in the game? node hinterland/tools/encounters.mjs [names]   LOOK=folder keeps pictures, SCALE=2 sharper ones.
 // One of each kind comes up to whoever plays; one false plea is followed to where the trap is, and fought out.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -7,7 +7,12 @@ const { LOOK } = process.env,
   only = process.argv.slice(2),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
-  p = await (await b.newContext({ viewport: { width: 1000, height: 625 } })).newPage();
+  p = await (
+    await b.newContext({
+      viewport: { width: 1000, height: 625 },
+      deviceScaleFactor: +(process.env.SCALE ?? 1),
+    })
+  ).newPage();
 if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
 const say = (ok, what) => {
   console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);

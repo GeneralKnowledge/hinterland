@@ -213,7 +213,7 @@ export class Lives {
   // And the colour of their skin, hair and eyes (base/hues.js).
   hues(p) {
     let g = this.#hues.get(p);
-    if (g === undefined) this.#hues.set(p, (g = hues(+p.slice(1), this.kin.parents(p).map(q => this.hues(q)), { folk: 'lake', salt: 3 }))); // prettier-ignore
+    if (g === undefined) this.#hues.set(p, (g = this.afar?.hues(p) ?? hues(+p.slice(1), this.kin.parents(p).map(q => this.hues(q)), { folk: 'lake', salt: 3 }))); // prettier-ignore
     return g;
   }
   // How somebody is: as they were born, and what has been done to them since (marked.js).
@@ -460,7 +460,7 @@ export class Lives {
     this.dealings.step();
     this.marked.step();
     this.#month();
-    for (const k of ['missing', 'slots', 'ripples', 'houses', 'suitors', 'plots']) this[k]?.step(); // each only where it was begun (lives/more.js)
+    for (const k of ['missing', 'slots', 'ripples', 'houses', 'suitors', 'plots', 'afar']) this[k]?.step(); // each only where it was begun (lives/more.js)
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
     );
@@ -531,9 +531,10 @@ export class Lives {
       pool = dead.length ? dead : b.w.people.filter(x => x.sex === sex && x.folk === r.folk),
       after = pool[Math.floor(this.chance('births') * pool.length)],
       father = now(r.wed),
+      far = this.afar?.names(mother, father, sex, after?.name ?? 'Nameless'), // with something of a far land in it (afar.js)
       p = b.birth(
         {
-          name: after?.name ?? 'Nameless',
+          name: far ?? after?.name ?? 'Nameless',
           line: b.get(this.home(mother)).line,
           sex,
           folk: r.folk,
@@ -541,7 +542,7 @@ export class Lives {
           father,
         },
         this.home(mother),
-        { w: 2, more: dead.length ? { after: after.id } : undefined },
+        { w: 2, more: dead.length && (!far || far === after.name) ? { after: after.id } : undefined },
       ),
       e = b.w.events.at(-1).id;
     this.temper(p);

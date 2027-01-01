@@ -241,8 +241,7 @@ export class Company {
     }
     if (by === L.rest.you) L.brings(L.home(q), 'coin', n);
     else b.take(L.home(by), L.home(q), 'coin', n);
-    b.learn(q, e); // they know what it was, and do not hold it against anybody
-    L.hear(q, e);
+    L.minds(q, e); // they know what it was, and do not hold it against anybody
     L.shift(q, by, 0.2);
     L.sees(e, [q, by], 0.12);
     s.bought[q] = { by, until: b.day + 48, belief: x?.id ?? null, e };

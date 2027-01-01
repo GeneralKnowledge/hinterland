@@ -129,6 +129,8 @@ test('coin buys some, not all; it gets about; and those who believed for nothing
     n = company.price(p, L.you),
     had = L.has(L.home(p), 'coin');
   assert.ok(company.pays(p, n, L.you, x).took);
+  // what somebody has in mind is what the book says they know, as it would be if the game were read back now
+  for (const q of L.people()) assert.deepEqual(L.known(q).map(k => k.id).sort(), L.b.w.knows.filter(k => k.who === q).map(k => k.id).sort()); // prettier-ignore
   assert.equal(L.has(L.home(p), 'coin'), had + n);
   assert.ok(faith.mind(x, p) >= 0.25);
   assert.equal(company.pays(not, 50, L.you, x).why, 'honest');

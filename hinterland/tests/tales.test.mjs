@@ -28,7 +28,7 @@ test('the game asks for tales, and a land that does not ask keeps none and reads
 });
 test('a deed is told as it was in the place where it happened', () => {
   const t = begun(2, 30),
-    e = t.note('hungry', t.set.nodes[3], { to: t.set.nodes[3].id, w: 1 }),
+    e = t.note('hungry', t.set.nodes[3], { to: t.set.nodes[3].id, w: 3 }), // a light matter would be forgotten at once where much has happened
     o = t.tales.as(t.set.nodes[3].id, e.id);
   assert.ok(o && !o.wrong && o.hops === 0);
   assert.equal(t.tales.as(t.set.nodes[9].id, e.id), null, 'and nowhere else on that day');

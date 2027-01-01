@@ -296,17 +296,22 @@ export class Valley extends Part {
   lives(ms = Infinity) {
     const { world, g } = this,
       end = performance.now() + ms;
+    // one that was read back is counted by others already, and that goes before its next hour
+    if (villages.some(h => world.s.places[h.id].count != null)) this.#shares();
     while (!this.ready) {
       world.advance(Math.min(g.date(), world.s.hour / 24 + 4));
       if (performance.now() > end) break;
     }
     if (!this.ready) return false;
-    // The books of its villages are the ones the roads keep too (base/trade.js).
-    const { trade } = g.roads ?? {};
-    for (const h of villages)
-      if (!world.books[h.id] && trade?.book('vale:' + h.id))
-        world.share(h.id, () => trade.book('vale:' + h.id));
+    this.#shares();
     return true;
+  }
+  // The books of its villages are the ones the roads keep too (base/trade.js).
+  #shares() {
+    const { trade } = this.g.roads ?? {};
+    for (const h of villages)
+      if (!this.world.books[h.id] && trade?.book('vale:' + h.id))
+        this.world.share(h.id, () => trade.book('vale:' + h.id));
   }
   tend(dt, all) {
     if (!this.lives(all ? undefined : 0)) return;

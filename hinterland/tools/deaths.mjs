@@ -27,7 +27,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && on(f)).s
       continue; // the line that is being written
     }
     if (o.k === 's') ((first ??= o.day - 8), (last = o.day));
-    if (o.k === 'd' && o.at === 'village' && o.e.kind === 'born' && o.e.day > 0) born++;
+    if (o.k === 'd' && o.at === 'village' && o.e.kind === 'born' && o.e.day >= 144) born++;
     if (o.k === 'z') knows[f] = o.knows;
     if (o.k === 't') rows.push({ world: parseInt(f), day: Math.round(o.day), ...o.who });
   }

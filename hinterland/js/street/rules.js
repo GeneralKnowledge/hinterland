@@ -121,7 +121,7 @@ export class Street {
         });
         h.home = null;
         h.late = 0;
-        const o = homes.find(o => s.doors[o.i] && !this.houses.some(q => q.home === o.i));
+        const o = this.empty().find(o => s.doors[o.i]); // not one with a seal on it: that gets a household of its own when it is opened
         // two weeks in advance for another room, or the night in the open
         if (o && h.coin >= RENT * 2 && s.houses[s.doors[o.i]]) this.#lets(h, o);
       }

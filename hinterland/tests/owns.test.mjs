@@ -23,6 +23,7 @@ function begin(seed = 7, day = 300) {
   const clock = new Clock([{ hour: d => trade.advance(d) }, { hour: d => world.advance(d) }]);
   clock.begin(day);
   for (const id in world.s.places) if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
+  void trade.bands.list; // whoever goes to live with them goes now
   const node = Object.keys(world.books).map(id => 'sand:' + id).find(id => trade.node[id] && trade.residents.at(id)?.length > 6), // prettier-ignore
     l = trade.residents.at(node),
     o = trade.owns,
@@ -51,6 +52,7 @@ test('whoever is robbed in a town does something about it, one way or another, a
       to.coin -= n;
       by.coin += n;
       const e = trade.note('robbed a shed', trade.node[g.node], { node: g.node, by: by.id, name: by.name, to: to.id, of: to.name, what: 'coin', n, quiet: true, w: 0 }); // prettier-ignore
+      if (by.gone || to.gone) continue; // gone to the wild that very day
       assert.ok(o.taken({ by: by.id, to: to.id, what: 'coin', n, why: e.id, saw: [to.id] }));
       assert.equal(o.taken({ by: by.id, to: to.id, what: 'coin', n, why: e.id }), null, 'one deed is answered once');
     }
@@ -77,6 +79,7 @@ test('somebody who had nothing to do with it can be asked for it, and it may com
     const g = begin(seed),
       [by, to, other] = g.l,
       c = g.o.taken({ by: by.id, to: to.id, what: 'coin', n: 3, why: -seed });
+    if (!c) continue;
     Object.assign(c, { thinks: other.id, sure: 0.9, brought: Math.floor(g.trade.day) });
     g.goes(6);
     for (const e of g.deeds) seen[e.kind] = (seen[e.kind] ?? 0) + 1;
@@ -142,4 +145,32 @@ test('whoever is playing is asked for what they have, and it is remembered what 
   assert.ok(g.deeds.some(e => e.kind === 'would not give it back' && e.to === 'you'));
   assert.ok(lives.feels(p.id, 'you', trade.day + 2) > lives.feels(q.id, 'you', trade.day + 2));
   void b;
+});
+test('what happens to somebody who is away waits for them, and is answered once, however late', () => {
+  let n = 0;
+  for (let seed = 1; seed < 20 && n < 3; seed++) {
+    const g = begin(seed),
+      { trade, o, l, deeds } = g,
+      [by, to] = l.filter(p => p.free);
+    if (!to) continue;
+    const b = trade.bands.list.find(b => b.men.length),
+      m = trade.bands.fetches(to, 'hungry');
+    b.men.push(m);
+    const e = trade.note('robbed a shed', trade.node[g.node], { node: g.node, by: by.id, name: by.name, to: m.i, what: 'coin', n: 3, quiet: true, w: 0 }), // prettier-ignore
+      lent = trade.note('never paid back', trade.node[g.node], { node: g.node, to: 'saltwick', mind: m.i, of: to.name, n: 20, w: 1 });
+    assert.ok(!o.taken({ by: by.id, to: m.i, what: 'coin', n: 3, why: e.id, saw: [] }));
+    g.goes(300);
+    assert.equal(trade.follows.s.waiting.length, 2);
+    if (!o.is(by.id)) continue;
+    b.men = b.men.filter(x => x !== m);
+    const q = trade.bands.back(m);
+    assert.equal(trade.follows.s.waiting.length, 0);
+    assert.ok(o.book(g.node).s.open.some(c => c.why === e.id && c.to === q.id), 'it is looked into now');
+    assert.ok(trade.lives.own(q.id).some(x => x.did === 'was not paid back'), 'they hear of the debt');
+    assert.ok(trade.follows.s.answered['never paid back'].includes(lent.id));
+    assert.equal(o.taken({ by: by.id, to: q.id, what: 'coin', n: 3, why: e.id }), null, 'once');
+    assert.equal(deeds.filter(x => x.kind === 'home after all' && x.who === q.id).length, 1);
+    n++;
+  }
+  assert.ok(n >= 2);
 });

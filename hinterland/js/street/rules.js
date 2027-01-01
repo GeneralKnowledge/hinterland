@@ -1499,7 +1499,7 @@ export class Street {
       }),
       o = s.orders.find(o => o.id === s.loads[id]);
     if (o) this.#spill(id, o, [e]);
-    delete s.people[id];
+    this.#out(id);
     delete s.way[id];
     delete s.trays[id];
     this.#sheds(id);
@@ -1578,7 +1578,7 @@ export class Street {
     if (told) this.#sets(h, [p], h.coin / (2 * h.folk.length), why);
     const o = s.orders.find(o => o.id === s.loads[id]);
     if (o) this.#spill(id, o, []);
-    delete s.people[id];
+    this.#out(id);
     delete s.way[id];
     delete s.trays[id];
     this.#sheds(id);
@@ -1603,6 +1603,12 @@ export class Street {
     }
     if (!h.folk.length) this.#ends(h, q, null, p.name);
     else this.without(h, null, id, p.name);
+  }
+  // Nobody of this street any more. Their name stays with the stories they are in, from this hour on: whoever reads the game back tomorrow has nobody to ask.
+  #out(id) {
+    const { s } = this;
+    if (s.stories && s.people[id]) this.stories.rest.gone['p' + id] = s.people[id].name;
+    delete s.people[id];
   }
   // The seal comes off: somebody of the family has come from far away after all, or it is the ruler's, and whoever wants to go on with the trade gets the key.
   #opens() {
@@ -1634,7 +1640,7 @@ export class Street {
       Math.max(0, h.coin),
       what ?? (why ? 'debts' : null),
     );
-    for (const i of h.folk) (delete s.people[i], delete s.way[i]);
+    for (const i of h.folk) (this.#out(i), delete s.way[i]);
     h.folk = [];
     s.debts = s.debts.filter(d => d.owes !== h.id && d.owed !== h.id);
     for (const o of this.owns(h)) s.doors[o.i] = this.houses.find(q => q !== h && q.home !== null).id;

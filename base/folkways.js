@@ -391,7 +391,7 @@ export class Folkways {
       },
       says: {}, live: { road: 0.2, beg: 0.2, barter: 0.2, till: 0.2, ruins: 0.2 }, has: {}, finds: [], kept: [], worn: null, wear: null, forbids: null,
     }; // prettier-ignore
-    for (const k in b.folk.admire) b.folk.admire[k] = round(clamp(b.folk.admire[k]) * 1000) / 1000;
+    for (const k in b.folk.admire) b.folk.admire[k] = round(clamp(b.folk.admire[k]) * 1000) / 1000 + 0; // + 0: never -0, which is another number once it is saved
     return b.folk;
   }
   // Those who split off keep what they believe, and nobody they held.
@@ -407,8 +407,8 @@ export class Folkways {
       old = 1 / (1 + min(1.5, 0.03 * (F.told ?? 0))); // but never so slow that nothing could turn them any more
     F.told = (F.told ?? 0) + 1;
     // what nothing has to do with for a long time is thought of less
-    for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * (1000 - 15 * old)) / 1000;
-    for (const k in by) if (k in F.admire) F.admire[k] = round(clamp(F.admire[k] + by[k] * n * old * (1 - 0.6 * abs(F.admire[k]))) * 1000) / 1000; // prettier-ignore
+    for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * (1000 - 15 * old)) / 1000 + 0;
+    for (const k in by) if (k in F.admire) F.admire[k] = round(clamp(F.admire[k] + by[k] * n * old * (1 - 0.6 * abs(F.admire[k]))) * 1000) / 1000 + 0; // prettier-ignore
   }
   // Everything one may look at to say what happens, or to answer something.
   #scene(b, day) {

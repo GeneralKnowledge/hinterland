@@ -38,7 +38,7 @@ const STREET = {
     inherited: e => ({ did: 'kin', who: e.by, other: e.name }),
     'ran away': (e, n) => ({ did: 'ran', who: e.by, name: e.name, other: n(e.to), of: e.what }),
     'took the trade along': e => ({ did: 'along', who: e.by, name: e.name, of: e.what }),
-    'found the copy': (e, n) => (e.what === 'page' || e.to ? { did: 'copy', who: e.by, other: n(e.to), of: e.what } : null), // prettier-ignore
+    'found the copy': (e, n) => (e.what === 'page' || n(e.to) ? { did: 'copy', who: e.by, other: n(e.to), of: e.what } : null), // prettier-ignore
     'spoke up': (e, n) => (e.what === 'not them' && e.name ? { did: 'stoodup', who: e.by, name: n(e.by), other: e.name } : null), // prettier-ignore
     decided: e => ({ rent: { did: 'mercy', who: e.by }, bread: { did: 'store', who: e.by } })[e.what],
     'owned up': (e, n) => ({ did: 'owned', who: e.by, other: n(e.to), of: e.what }),

@@ -581,3 +581,10 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
    doubled trade are retired. a and b are tried out beside the game first. c waits for the finite world, and nothing before it depends on it.
 
 The chosen world is saved whole. The game never runs the generator, neither while somebody plays nor to open a save. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.
+
+## What years with nobody playing showed (1 January 2027)
+
+- **`tools/longrun.mjs` plays many worlds for years, `tools/longread.mjs` reads what came of it.** Run them after any change to trade, coin, births or deaths; `alone.mjs` has only the roads.
+- **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
+  hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
+- **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.

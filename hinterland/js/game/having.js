@@ -34,22 +34,7 @@ export function having(g) {
     one.dress({ ...l, cloth: st.cult ? [robe.r, robe.g, robe.b] : (l.cloth ?? own) });
   }
 
-  // A page whose buttons change what is on it: it stays where it was, and so does a controller's choice.
-  const page = lines => {
-    const leaf = new Leaf({ title: 'What you have', onShut: () => shell.play(), lines });
-    leaf.again = f => () => {
-      const { el } = leaf,
-        all = () => [...el.querySelectorAll('button')],
-        i = all().indexOf(document.activeElement),
-        y = el.scrollTop;
-      f();
-      leaf.start();
-      el.scrollTop = y;
-      const l = all();
-      if (i >= 0) l[Math.min(i, l.length - 1)].focus({ preventScroll: true });
-    };
-    return leaf;
-  };
+  const page = lines => new Leaf({ title: 'What you have', onShut: () => shell.play(), lines });
   const gear = page(() => {
     const act = (label, f, on) => ({ act: [on ? `${label} ✓` : label, gear.again(f)], quiet: !on });
     if (st.savage)

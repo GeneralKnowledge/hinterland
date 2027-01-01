@@ -161,8 +161,8 @@ export function menu(g) {
         11: () => view(!st.first),
         12: () => (flight.on ? g.down() : up()),
         13: () => shell.aside(g.gear),
-        14: () => g.swap(-1),
-        15: () => g.swap(1),
+        14: () => g.ownroom.turn() || g.swap(-1),
+        15: () => g.ownroom.turn() || g.swap(1),
       },
     },
     keysHow:
@@ -246,7 +246,7 @@ export function menu(g) {
         key: 'KeyX',
         round: true,
         hidden: true,
-        press: () => g.life.aboard || g.swap(),
+        press: () => g.life.aboard || g.ownroom.turn() || g.swap(),
       },
       {
         id: 'push',
@@ -256,11 +256,17 @@ export function menu(g) {
         round: true,
         pad: [5],
         hidden: true,
-        press: () => g.life.aboard || g.flight.on || boxes()?.push() || g.horses.calm() || fight.push(),
+        press: () =>
+          g.life.aboard ||
+          g.flight.on ||
+          g.ownroom.turn() ||
+          boxes()?.push() ||
+          g.horses.calm() ||
+          fight.push(),
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
-      { id: 'creep', label: 'Creep', key: 'KeyZ', pad: [10], hidden: true, press: () => g.thieving.toggle() },
+      { id: 'creep', label: 'Creep', key: 'KeyZ', pad: [10], hidden: true, press: () => g.ownroom.turn() || g.thieving.toggle() },
     ],
     extras: [
       { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore

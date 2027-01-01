@@ -21,6 +21,8 @@ import { cities } from './cities.js';
 const MASH = 0.6,
   RIPE = 5, // days until grain in hot water can be stirred no more, and until it is beer
   MUGS = 8;
+// What a night on bare boards is worth, beside one in a bed.
+const FLOOR = 0.7;
 // Whatever has a roof and a floor one can sleep on.
 const CABINS = ['cabin', 'shaped'],
   // What somebody has done by hand takes time, too: this much of a day for one armful of wood.
@@ -218,14 +220,18 @@ export class Craft {
         made &&
         CABINS.includes(o.kind) &&
         o.owner === me &&
+        !o.has?.some(p => p.kind === 'bed') && // then it is the bed one sleeps in (ownroom.js)
         !o.lives.length &&
         !((o.worn ?? 0) > OPEN) &&
         (o.plan ? inside(o.plan.pts, st.x - o.x, st.z - o.z) : d < 3.2)
       )
         l.push({
           d: 0.6,
-          label: this.dark() > 0.4 || this.day % 1 > 0.5 ? 'Sleep until morning' : 'Rest here a while',
-          act: () => this.g.sleep(this.dark() > 0.4 || this.day % 1 > 0.5),
+          label:
+            this.dark() > 0.4 || this.day % 1 > 0.5
+              ? 'Sleep on the floor until morning'
+              : 'Rest here a while',
+          act: () => this.g.sleep(this.dark() > 0.4 || this.day % 1 > 0.5, undefined, FLOOR),
         });
       else if (made && o.owner === me && o.store >= 1 && d < 9)
         l.push({
@@ -449,6 +455,7 @@ export class Craft {
     m.by ??= 'you';
     m.day = this.day;
     m.seen = this.day;
+    if (m.owner === 'you' && CABINS.includes(m.kind)) m.has = []; // and bare inside, until they set something down
     this.note('built', m, { by: 'you', what: m.kind, w: 2 });
     if (m.kind === 'bridge') {
       for (const s of this.trade.sides) bearing.of?.add(s, 0.08);
@@ -867,6 +874,7 @@ export class Craft {
           o.lives = [];
         }
         this.#weather(o, day, gone, r);
+        g.ownroom.dawn(o, day, gone);
         if (o.lives.length && o.owner === 'them') o.gift = Math.min(3, (o.gift ?? 0) + 0.04);
       }
       if (o.kind === 'farm') {
@@ -922,16 +930,17 @@ export class Craft {
     if (!G || day - (o.raided ?? -99) < YEAR) return void delete o.eyed;
     if (o.eyed === undefined) {
       if (r > 0.96) o.eyed = day;
-    } else if (day - o.eyed > 4 && r > 0.9) this.#burn(o, day, G.boss);
+    } else if (day - o.eyed > 4 && r > 0.9) this.#burn(o, day, G.boss, G);
   }
   // Never to the ground: it stands open and black until somebody mends it.
-  #burn(o, day, by) {
+  #burn(o, day, by, G) {
     o.worn = Math.max(o.worn ?? 0, 0.78);
     o.burnt = 0.6;
     o.raided = day;
     delete o.eyed;
     delete o.warm;
-    this.note('burnt', o, { by, to: o.owner, what: o.kind, w: 2 });
+    const e = this.note('burnt', o, { by, to: o.owner, what: o.kind, w: 2 });
+    if (G) this.g.ownroom.robbed(o, G, day, e.id);
     this.book.touch();
   }
   // On coming near something of one's own.
@@ -1007,6 +1016,8 @@ export class Craft {
   says(o, n) {
     const m = this.book.s.made[o.p.keeps];
     if (!m) return null;
+    if (m.guest && m.ate > 1 && n % 3 === 2)
+      return 'What was in the chest... I have had some of it. I will make it up to you. I said that to the chest as well.';
     if (m.guest)
       return n % 2
         ? 'Say the word and I will go. I would rather not.'

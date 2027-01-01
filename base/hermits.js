@@ -126,9 +126,7 @@ export class Hermits {
       kids = left ? 0 : (b.young?.length ?? 0),
       e = this.#note(left ? 'the first is dead' : 'died alone', b, { to: b.from, name: m.n, what, n: left || kids, how: first ? 'first' : 'one', ago: floor((day - m.since) / YEAR), w: first || !left ? 2 : 1, why: because(b.ways.because.guests) }, day); // prettier-ignore
     if (!left) {
-      // whoever is not grown is taken in where people are
-      const N = this.trade.s.nodes[b.from];
-      if (N && kids) N.folk += kids;
+      // whoever is not grown is taken in where people are (bands.js #end)
       this.bands.ends(b, null, e, true);
       return e;
     }

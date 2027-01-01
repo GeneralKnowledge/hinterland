@@ -16,7 +16,7 @@ const [dir, which] = process.argv.slice(2),
   spot = {},
   kinds = {},
   year = {},
-  tried = { beat: [], nothing: [], badly: [] },
+  tried = { beat: [], nothing: [], badly: [], none: [] },
   add = (o, k, n = 1) => (o[k] = (o[k] ?? 0) + n);
 let worlds = 0;
 for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && on(f))) {
@@ -59,6 +59,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && on(f))) 
       add(year, Math.floor((e.day - first) / 96) + 1);
       fell.push({ day: e.day, at: w.at });
     }
+    if (e.kind === 'nobody would go' || e.kind === 'guards refused') tried.none.push({ e, fell });
     if (e.kind === 'watch came home') tried[e.n ? 'beat' : e.dead ? 'badly' : 'nothing'].push({ e, fell });
   }
 }
@@ -75,5 +76,5 @@ console.log('  ' + Object.entries(spot).sort((a, b) => b[1] - a[1]).map(([k, n])
 console.log('what they did: ' + ['warned', 'cart waits', 'road feared', 'guards refused', 'guards lent', 'nobody would go', 'watch set out', 'watch never came home'].map(k => `${k} ${per(kinds[k] ?? 0)}`).join(', ')); // prettier-ignore
 for (const [k, l] of Object.entries(tried)) {
   const near = (from, to) => l.reduce((n, { e, fell }) => n + fell.filter(o => hyp(o.at, e.at) < 450 && o.day > e.day + from && o.day <= e.day + to).length, 0);
-  if (l.length) console.log(`  a watch that ${{ beat: 'beat somebody', nothing: 'found nobody', badly: 'was beaten' }[k]}: ${l.length} times; dead near there in the 40 days before ${near(-41, -1)}, in the 40 days after ${near(0, 40)}`); // prettier-ignore
+  if (l.length) console.log(`  ${{ beat: 'a watch that beat somebody', nothing: 'a watch that found nobody', badly: 'a watch that was beaten', none: 'nobody went' }[k]}: ${l.length} times; dead near there in the 40 days before ${near(-41, -1)}, in the 40 days after ${near(0, 40)}`); // prettier-ignore
 }

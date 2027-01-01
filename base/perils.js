@@ -200,7 +200,7 @@ export class Perils {
     if (!this.w.set.roam?.folks?.includes(f)) return;
     const F = this.w.s.folks[f],
       k = this.#nearest(at),
-      v = clamp(this.#fancies(f, k) + (won ? (goods ? 0.25 : 0.05) : -0.25) - 0.2 * dead, -1, 1);
+      v = clamp(this.#fancies(f, k) + (won ? (goods ? 0.3 : 0.05) : -0.5) - 0.2 * dead, -1, 1);
     (F.haunt ??= {})[k] = [round(v * 1000) / 1000 + 0, this.w.day];
   }
   #fancies(f, k) {
@@ -222,7 +222,7 @@ export class Perils {
     return v < 0 && this.D.roll() < -0.8 * v ? null : f;
   }
   goes(f) {
-    const k = this.#weighed([...this.#spots().keys()], i => Math.exp(1.3 * this.#fancies(f, i)), this.D.roll()),
+    const k = this.#weighed([...this.#spots().keys()], i => Math.exp(2.5 * this.#fancies(f, i)), this.D.roll()),
       way = this.w.set.roam.along?.[k];
     if (!way) return this.#spots()[k];
     // somewhere on that road, not always at the same tree

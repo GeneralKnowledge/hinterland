@@ -87,7 +87,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const sets = process.argv.slice(2).map(folder),
     keys = [...new Set(sets.flatMap(A => Object.values(A).flatMap(Object.keys)))],
     cell = (A, k) => {
-      const l = Object.values(A).map(m => m[k]).filter(v => v !== undefined); // prettier-ignore
+      const l = Object.values(A).map(m => m[k] ?? (k.startsWith('  of ') ? 0 : undefined)).filter(v => v !== undefined); // prettier-ignore
       if (!l.length) return '-';
       if (!Array.isArray(l[0])) return `${mid(l)}  (${low(l)} to ${top(l)})`;
       const n = Math.max(...l.map(v => v.length)),

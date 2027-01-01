@@ -718,7 +718,7 @@ gone, and three of the ten places where they stop (halfway along a road, always 
 - **Their own watch** goes and lies there for some hours: guards, and whoever else has the heart. It may beat somebody, find nobody, come home fewer, or not at all. Often nobody will go. What a place believes afterwards need not be so.
 - **Nothing makes a road safer by itself.** Strangers know how they fared at each place (`s.folks[id].haunt`): where a robbery paid they come again, where they were beaten they keep off, and half of that is forgotten in 40 days.
   Those who were beaten all over come less often, and nobody is sent in their stead. On a road they stop anywhere along it.
-- **Strangers come as they come** (`COME` in `base/world.js`, by season), and nobody is replaced: 0 to 9 parties, about five, where there were always eight or nine. That was the accident in it, and is no answer of anybody's.
+- **Strangers come as they come** (`COME` in `base/world.js`, by season), and nobody is replaced: 0 to 9 parties, in the whole game about three, where there were always seven or more. That was the accident in it, and is no answer of anybody's.
   At 0.8 it is as before.
 - Who fights whom, and how a fight ends, is as it was. Pedlars and pilgrims still fight by chance: that is Reuben's to decide.
 - Look with `node hinterland/tools/roads.mjs <folder of longrun.mjs>`, which also says what became of a place after a watch had been there.

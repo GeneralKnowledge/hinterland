@@ -5,6 +5,7 @@ import { cities } from '../cities.js';
 import { hash } from 'base/random.js';
 import { dress } from '../wares.js';
 import { D, wind } from '../asking.js';
+import { Exchange } from 'base/exchange.js';
 import { GOODS, NAMES, buying, selling, spare, count, named, word } from './goods.js';
 
 const HOLDS = [24, 40],
@@ -14,6 +15,8 @@ const HOLDS = [24, 40],
   BIGGER = 45;
 const KINDS = Object.keys(GOODS),
   rand = (k, n = 1) => hash(k, n, 1571),
+  up = s => s[0].toUpperCase() + s.slice(1),
+  DRAWN = { food: 'food', timber: 'wood' }, // how something looks on the page, if not as a sack
   n1 = (n, one, many = one + 's') => (n === 1 ? `one ${one}` : `${n} ${many}`),
   reach = n => (n.kind === 'town' ? (n.r ?? 100) : n.kind === 'city' ? 330 : 45);
 
@@ -107,6 +110,7 @@ export class Merchant {
     Object.assign(this, { g, s, wait: 0, quiet: 0 });
     this.kind = 'merchant';
     this.from = g.roads.trade.node[s.town];
+    this.leaf = new Exchange({ onShut: () => g.shell.play(), page: () => this.#counter() });
   }
   get name() {
     return this.s.name;
@@ -170,7 +174,7 @@ export class Merchant {
             {
               d: 0.5,
               label: this.#here() ? 'Buy and sell' : 'Your cart',
-              act: () => g.errands.talk(() => this.#counter()),
+              act: () => g.shell.aside(this.leaf),
             },
           ]
         : [];
@@ -179,76 +183,91 @@ export class Merchant {
       ? [{ d: 4, label: 'Ask about a cart', act: () => g.errands.talk(() => this.#another(n)) }]
       : [];
   }
+  // What is on the cart, what there is in the place, and what else can be had there (base/exchange.js).
   #counter() {
     const { cart, trade, g, s } = this,
       { bag } = g.st,
       n = this.#here(),
-      replies = [];
-    if (!cart) return { name: 'The road', text: ['The cart is gone.'], replies };
-    const status = () =>
-        `On the cart: ${named(cart.load)}. There is room for ${this.hold - count(cart.load)} more. You have ${bag.coin} in coin.`,
-      say = (...l) => [...l, status()];
+      say = words => this.leaf.say(words),
+      none = (title, say) => ({ title, say, halves: [], foot: [] });
+    if (!cart) return none('The road', 'The cart is gone.');
+    const load = KINDS.filter(k => cart.load[k] >= 1),
+      room = this.hold - count(cart.load),
+      on = acts => ({
+        head: `On your cart, room for ${room} more`,
+        short: 'Your cart',
+        empty: 'It is empty.',
+        items: load.map(k => ({ id: k, icon: DRAWN[k] ?? 'sack', name: up(NAMES[k]), n: Math.floor(cart.load[k]), ...acts(k) })), // prettier-ignore
+      });
     if (!n)
       return {
-        name: 'Your cart',
-        text: [status(), `${s.led} is sitting on the shaft, and looking at the road.`],
-        replies: [],
+        ...none('Your cart', `${s.led} is sitting on the shaft, and looking at the road.`),
+        purse: ['Your coin', bag.coin],
+        halves: [on(() => ({ why: 'There is nobody here to sell it to.', acts: [] }))],
       };
     const N = trade.s.nodes[n.id];
     s.know[n.id] = { day: Math.floor(g.date()), ...seen(trade, n) };
     if (g.roads.opinion(N.side) < -0.45)
-      return {
-        name: n.name,
-        text: ['Nobody comes out to look at what you have. Nobody goes in, either. They stand there.'],
-        replies,
-      };
-    for (const k of KINDS) {
-      const have = Math.floor(cart.load[k] ?? 0);
-      if (!have) continue;
-      const coin = selling(n, N, k, have);
-      replies.push([
-        `Sell ${have} of ${NAMES[k]} for ${coin}`,
-        () => {
-          this.#sold(n, N, k, have, coin);
-          return say(
-            k === 'food' && N.hunger > 0.3
-              ? 'It is off the cart before you have finished counting. Nobody argues about the price, and nobody looks at you either.'
-              : `${coin}, then. They would have paid it for less, or less for it. You will never know.`,
-          );
-        },
-      ]);
-      if (k === 'food' && N.hunger > 0.3)
-        replies.push([
-          `Let them have the food for ${Math.floor(coin / 3)}`,
+      return none(n.name, 'Nobody comes out to look at what you have. Nobody goes in, either. They stand there.'); // prettier-ignore
+    const sells = k => {
+        const have = Math.floor(cart.load[k]),
+          coin = selling(n, N, k, have),
+          half = Math.floor(have / 2),
+          f = (much, coin) => [
+            `Sell ${much} of ${NAMES[k]} for ${coin}`,
+            () => {
+              const starved = k === 'food' && N.hunger > 0.3;
+              this.#sold(n, N, k, much, coin);
+              say(starved ? 'It is off the cart before you have finished counting. Nobody argues about the price, and nobody looks at you either.' : `${coin}, then. They would have paid it for less, or less for it. You will never know.`); // prettier-ignore
+            },
+          ];
+        return {
+          price: coin,
+          note: word(n, N, k),
+          acts: [
+            f(have, coin),
+            ...(half ? [f(half, selling(n, N, k, half))] : []),
+            ...(k === 'food' && N.hunger > 0.3
+              ? [
+                  [
+                    `Let them have the food for ${Math.floor(coin / 3)}`,
+                    () => {
+                      this.#sold(n, N, k, have, Math.floor(coin / 3));
+                      s.good[n.id] = (s.good[n.id] ?? 0) + 1;
+                      g.roads.world.wrong(N.side, 0.06);
+                      say(
+                        'Somebody asks for your name, and says it over to the others. It will be known here.',
+                      );
+                    },
+                  ],
+                ]
+              : []),
+          ],
+        };
+      },
+      wares = KINDS.flatMap(k => {
+        const there = Math.floor(spare(n, N, k));
+        if (there < 1) return [];
+        let much = Math.min(room, there, 16);
+        while (much > 0 && buying(n, N, k, much) > bag.coin) much--;
+        const f = m => [
+          `Buy ${m} of ${NAMES[k]} for ${buying(n, N, k, m)}`,
           () => {
-            this.#sold(n, N, k, have, Math.floor(coin / 3));
-            s.good[n.id] = (s.good[n.id] ?? 0) + 1;
-            g.roads.world.wrong(N.side, 0.06);
-            return say('Somebody asks for your name, and says it over to the others. It will be known here.');
+            const coin = buying(n, N, k, m);
+            bag.coin -= coin;
+            s.spent += coin;
+            N.stock[k] -= m;
+            cart.load[k] = (cart.load[k] ?? 0) + m;
+            say(`${s.led} puts the heavy things over the axle, and then moves all of it again.`);
           },
-        ]);
-    }
-    for (const k of KINDS) {
-      const room = this.hold - count(cart.load);
-      let much = Math.min(room, spare(n, N, k), 16);
-      while (much > 0 && buying(n, N, k, much) > bag.coin) much--;
-      if (much < 1) continue;
-      const coin = buying(n, N, k, much);
-      replies.push([
-        `Buy ${much} of ${NAMES[k]} for ${coin}: ${word(n, N, k)} here`,
-        () => {
-          bag.coin -= coin;
-          s.spent += coin;
-          N.stock[k] -= much;
-          cart.load[k] = (cart.load[k] ?? 0) + much;
-          return say(`${s.led} puts the heavy things over the axle, and then moves all of it again.`);
-        },
-      ]);
-    }
+        ];
+        return [{ id: k, icon: DRAWN[k] ?? 'sack', name: up(NAMES[k]), n: there, note: word(n, N, k), why: much ? '' : room < 1 ? 'There is no room on the cart.' : 'You have not the coin for even one.', acts: much ? [f(much), ...(much > 2 ? [f(Math.floor(much / 2))] : [])] : [] }]; // prettier-ignore
+      }),
+      acts = [];
     if (n.kind !== 'farm') {
       const guards = cart.men.length - 1;
       if (guards < 5 && bag.coin >= HIRE)
-        replies.push([
+        acts.push([
           `Take on a guard: ${HIRE} now, and ${WAGE} a day`,
           () => {
             bag.coin -= HIRE;
@@ -258,7 +277,7 @@ export class Merchant {
           },
         ]);
       if (guards > 0)
-        replies.push([
+        acts.push([
           'Pay off a guard',
           () => {
             const m = cart.men.pop();
@@ -268,7 +287,7 @@ export class Merchant {
           },
         ]);
       if (!s.hold && bag.coin >= BIGGER)
-        replies.push([
+        acts.push([
           `Have the cart made bigger, for ${BIGGER}`,
           () => {
             bag.coin -= BIGGER;
@@ -279,19 +298,14 @@ export class Merchant {
           },
         ]);
     }
-    replies.push(['Ask what is new', () => g.roads.news(Math.floor(Math.random() * 7))]);
+    acts.push(['Ask what is new', () => say(g.roads.news(Math.floor(Math.random() * 7)))]);
     const dear = KINDS.filter(k => ['dear', 'very dear'].includes(word(n, N, k)));
     return {
-      name: n.name,
-      text: [
-        N.hunger > 0.5
-          ? 'People come out when they hear a cart. They look at it, and not at you.'
-          : dear.length
-            ? `They are short of ${dear.map(k => NAMES[k]).join(' and ')} here.`
-            : 'They have what they need here, and say so.',
-        status(),
-      ],
-      replies,
+      title: n.name,
+      say: N.hunger > 0.5 ? 'People come out when they hear a cart. They look at it, and not at you.' : dear.length ? `They are short of ${dear.map(k => NAMES[k]).join(', ').replace(/, ([^,]*)$/, ' and $1')} here.` : 'They have what they need here, and say so.', // prettier-ignore
+      purse: ['Your coin', bag.coin],
+      halves: [{ head: `To be had in ${n.name}`, short: 'To buy', items: wares, empty: 'They have nothing to spare.' }, on(sells)], // prettier-ignore
+      foot: [{ head: 'While you are here' }, ...acts.map(([words, f]) => ({ act: [words, this.leaf.again(f)], quiet: true }))], // prettier-ignore
     };
   }
   #sold(n, N, k, much, coin) {

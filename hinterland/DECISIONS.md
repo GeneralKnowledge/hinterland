@@ -636,6 +636,22 @@ The chosen world is saved whole. The game never runs the generator, neither whil
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
 
+## The first half hour (1 January 2027)
+
+Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twenty to thirty minutes of things to do, so that people can play it and say what they think.
+
+- **Begin chooses for you.** While the title is being read, worlds are lived through in the background (`js/life/first.js`) until the morning of a feast in one of them, and the
+  life with the most going on that morning is taken. "Choose a life yourself" is a small button beside it.
+- **Why a feast.** It is the one day that has a beginning, an hour everybody waits for and an end, and on which the whole village sits together: whoever one has fallen out with included.
+- **Nothing is staged for it.** Whoever walks up to the player has a reason that is in the village's book (`js/life/business.js`): a debt, a theft, a quarrel, something they know.
+  Every answer goes back into the book. Whoever has no reason stays away, so a dull world is not chosen in the first place.
+- **They come to you.** A beginner does not know whom to ask. At most one at a time, with a minute or two between them, in front of one and not from behind, and never while
+  one is indoors, fishing, riding or sitting. After the first day a few a day, far apart.
+- **No list of tasks.** What was agreed stands among one's own thoughts. Nobody checks up on it but the people concerned.
+- **The feast waits for its hour.** It used to be over, in the book, the night before. Now what each house brings on the morning counts, and so does a vow spoken at table.
+- **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
+- **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
+
 ## What is on the screen
 
 Reuben, 1 January 2027: the screen and the menus have been neglected.
@@ -645,3 +661,8 @@ Reuben, 1 January 2027: the screen and the menus have been neglected.
 - Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
 - How one feels is words, never a bar: `g.feels`.
 - How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.
+- Talking (`base/parley.js`; Reuben chose this part on 1 January 2027): what they say stands first, then what can be done at once, and every other part is only named and opens when
+  it is chosen, so the page stays short. What must not be missed gets no `head`, or `open: true`. What they have heard is known to the traveller only once it has been asked about.
+- Whatever changes hands does so on one kind of page (`base/exchange.js`): theirs on the left, yours on the right, prices in a column, and the coin always in sight. What costs
+  something is opened before it is bought. What cannot be had is there all the same, pale, and says why. The shops, the merchant's cart and the chest at home use it; a new shop
+  or chest should too.

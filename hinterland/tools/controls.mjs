@@ -532,7 +532,14 @@ async function trade() {
         );
         b?.click();
         return !!b;
-      };
+      },
+      // a line of the page (0: what they have, 1: what one has), and then what can be done with it
+      deal = (half, name, w) => {
+        const l = [...document.querySelectorAll('.leaf:not([hidden]) .half')][half].querySelectorAll('.ware');
+        [...l].find(b => b.textContent.startsWith(name))?.click();
+        return press(w);
+      },
+      big = s => ((s = s.replace(/^an? /, '')), s[0].toUpperCase() + s.slice(1));
     g.shell.play();
     // at a stall in the city by day
     const c = g.places.flatMap(p => p.list).find(([n]) => n === 'Meridian, the market');
@@ -554,12 +561,15 @@ async function trade() {
     r.stalls = [...r.stalls];
     st.bag = { food: 3, wood: 0, coin: 40 };
     g.trade('smith');
-    r.bought = press('Buy a mace') && st.sword === 6 && st.arms.includes(6) && st.bag.coin === 23;
-    r.poor = !press('Buy plate armour');
+    r.bought = deal(0, 'Mace', 'Buy a mace') && st.sword === 6 && st.arms.includes(6) && st.bag.coin === 23;
+    r.poor = !deal(0, 'Plate armour', 'Buy');
     r.sold =
-      press('Sell all your food') && st.bag.coin === 26 && press('Sell a mace') && !st.arms.includes(6);
+      deal(1, 'Food', 'Sell all of it') &&
+      st.bag.coin === 26 &&
+      deal(1, 'Mace', 'Sell a mace') &&
+      !st.arms.includes(6);
     g.trade('weaver');
-    r.cloak = press('Buy a green cloak') && st.dress.cloak === 'green';
+    r.cloak = deal(0, 'Green cloak', 'Buy a green cloak') && st.dress.cloak === 'green';
     const was = one.outside.uniforms.uCloth.value.x;
     g.shell.play();
     run(2);
@@ -581,7 +591,8 @@ async function trade() {
         if (o.has(st)) continue;
         st.bag.coin = 100;
         g.trade(kind);
-        if (!press(`Buy ${o.name}, `) || !o.has(st) || st.bag.coin !== 100 - o.cost) wrong.push(o.name);
+        if (!deal(0, big(o.name), `Buy ${o.name}, `) || !o.has(st) || st.bag.coin !== 100 - o.cost)
+          wrong.push(o.name);
         r.wares++;
         g.shell.play();
         run(1); // worn or held, and drawn
@@ -591,7 +602,7 @@ async function trade() {
       st.bag.coin = 0;
       g.trade('smith');
       const name = (await import('base/arms.js')).ARMS[i].name;
-      if (!press(`Sell ${name}, `) || st.arms.includes(i) || st.bag.coin !== worth(i))
+      if (!deal(1, big(name), `Sell ${name}, `) || st.arms.includes(i) || st.bag.coin !== worth(i))
         wrong.push('selling ' + name);
     }
     g.shell.play();

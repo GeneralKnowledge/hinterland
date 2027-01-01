@@ -300,9 +300,9 @@ test('the traveller can make something up, preach it, declare a shrine and see w
     said = [],
     { at } = set.places[TOWN],
     press = re => {
-      const o = page.lines().find(l => l.act && re.test(l.act[0]));
-      assert.ok(o, `${re} in ${page.lines().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
-      for (const l of page.lines())
+      const o = (page.whole ?? page.lines)().find(l => l.act && re.test(l.act[0]));
+      assert.ok(o, `${re} in ${(page.whole ?? page.lines)().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
+      for (const l of (page.whole ?? page.lines)())
         for (const s of [l.head, l.text, l.small, l.act?.[0]])
           if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s), s);
       o.act[1]();
@@ -356,7 +356,7 @@ test('the traveller can make something up, preach it, declare a shrine and see w
     const r = L.faith.rites().find(o => o.id === x.id);
     if (r?.at) gathered++;
     g.creed.open();
-    for (const o of page.lines()) for (const s of [o.text, o.small]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b/.test(s), s); // prettier-ignore
+    for (const o of (page.whole ?? page.lines)()) for (const s of [o.text, o.small]) if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b/.test(s), s); // prettier-ignore
   }
   assert.ok(x.hits + x.misses > 0 && gathered > 0, `${x.hits} ${x.misses} ${gathered}`);
   g.creed.update();
@@ -378,14 +378,14 @@ test('the traveller can feed those who beg and have them come along, foretell, p
     said = [],
     { at } = set.places[TOWN],
     look = () => {
-      for (const l of page.lines())
+      for (const l of (page.whole ?? page.lines)())
         for (const s of [l.head, l.text, l.small, l.act?.[0]])
           if (s) assert.ok(!/undefined|null|NaN|\bp\d+\b|\.\.|  /.test(s), s);
     },
     press = re => {
       look();
-      const o = page.lines().find(l => l.act && re.test(l.act[0]));
-      assert.ok(o, `${re} in ${page.lines().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
+      const o = (page.whole ?? page.lines)().find(l => l.act && re.test(l.act[0]));
+      assert.ok(o, `${re} in ${(page.whole ?? page.lines)().map(l => l.act?.[0] ?? l.text ?? l.head)}`);
       o.act[1]();
     };
   let page = null;
@@ -467,7 +467,11 @@ test('the traveller can feed those who beg and have them come along, foretell, p
   look();
   for (const y of here.slice(1, 5)) {
     v.talk(y);
-    for (let i = 0; i < 5 && page.lines().some(l => /^Offer them/.test(l.act?.[0] ?? '')); i++)
+    for (
+      let i = 0;
+      i < 5 && (page.whole ?? page.lines)().some(l => /^Offer them/.test(l.act?.[0] ?? ''));
+      i++
+    )
       press(/^Offer them/);
   }
   for (const y of here.slice(1, 5)) L.shift(y, L.you, 0.8, null, 0.4);

@@ -25,7 +25,7 @@ const { Trade } = await import('base/trade.js'),
   set = net(),
   START = 300;
 // A farm with a cow, and robbers in a wood. Only the days of the beasts and of what belongs to whom go by, unless asked for the whole world.
-function begin(seed) {
+function begin(seed, all = false) {
   const trade = new Trade(set, new Ledger({}), seed, null, START - 5),
     life = new Farms(sites, () => trade),
     g = {
@@ -42,10 +42,10 @@ function begin(seed) {
   trade.ledger.hears('test', e => deeds.push(e));
   const G = trade.s.gangs[0] ?? trade.joinUp({ x: 0, z: 0 }, 'Brack', ['Orla', 'Sten', 'Wim']),
     at = set.nodes.filter(n => n.kind === 'farm').flatMap(n => trade.driven.herds(n.id).map(h => ({ ...h, node: n.id }))).find(h => h.kinds.includes('cow')); // prettier-ignore
-  trade.s.gangs = [G];
+  if (!all) trade.s.gangs = [G];
   G.loot = 20;
   let d = START;
-  Object.defineProperty(trade, 'day', { get: () => d, configurable: true });
+  if (!all) Object.defineProperty(trade, 'day', { get: () => d, configurable: true });
   const goes = (n, until = () => false) => {
     for (let i = 0; i < n && !until(); i++) (d++, trade.driven.dawn(), trade.owns.dawn());
   };
@@ -54,7 +54,8 @@ function begin(seed) {
   return { trade, life, G, at, o, h, deeds, goes, is: id => trade.owns.is(id), takes: () => trade.driven.robs(G, { ...at, kind: 'cow', n: at.kinds.indexOf('cow') }) }; // prettier-ignore
 }
 const SUMMER = 30,
-  name = t => id => t.node[id]?.name ?? 'somewhere';
+  name = t => id => t.node[id]?.name ?? 'somewhere',
+  is = (g, c) => g.is(c.owner)?.name;
 
 test('a cow that is driven off is missed: less milk, and still hers by right; she is eaten, or sold, seen again and asked for', () => {
   const seen = {};
@@ -114,4 +115,59 @@ test('when those robbers are caught she goes home; and the people of one who is 
     for (const e of g.deeds) (seen[e.kind] = (seen[e.kind] ?? 0) + 1), assert.ok(!/undefined|null|NaN/.test(told(e, name(g.trade), ''))); // prettier-ignore
   }
   assert.ok(seen['made it good'] && seen['would not answer for them'], JSON.stringify(seen));
+});
+test('an owner who knows who it was does one thing about it; neighbours who go for her are people of the farms, and whoever falls is dead at home', () => {
+  const seen = {};
+  let dead = 0;
+  for (
+    let seed = 1;
+    seed <= 60 &&
+    !(
+      seen['let the robbers be'] &&
+      seen['told the guards'] &&
+      seen['fetched the beast'] &&
+      seen['was beaten off'] &&
+      dead
+    );
+    seed++
+  ) {
+    const g = begin(seed, true),
+      { trade, deeds } = g,
+      R = trade.residents,
+      c = g.takes(),
+      minds = new Set();
+    for (let i = 0; i < 22 * 4; i++) {
+      trade.advance(START + (i + 1) / 4);
+      for (const p of trade.s.parties)
+        if (p.beast) for (const m of p.men) (assert.ok(R.person(m.mind)?.adult ?? true, 'a child has gone with them'), minds.add(m.mind)); // prettier-ignore
+    }
+    for (const e of deeds) {
+      seen[e.kind] = (seen[e.kind] ?? 0) + 1;
+      if (!/robbers|guards|beast|too late|beaten off/.test(e.kind)) continue;
+      assert.ok(!/undefined|null|NaN/.test(told(e, name(trade), '')), told(e, name(trade), ''));
+      if (/^(let the|told the g|went for the b|fetched|came too|was beaten)/.test(e.kind))
+        assert.ok(whys(e).length, e.kind);
+    }
+    // once for each theft: the same cow may be taken again
+    const times = k => deeds.filter(e => e.kind === k && e.name === c.name && e.of === is(g, c)).length;
+    for (const k of ['knew the robbers', 'went for the beast', 'told the guards', 'let the robbers be', 'the beast came home', 'fetched the beast', 'was beaten off']) assert.ok(times(k) <= times('took the beast'), `${k}: ${times(k)}`); // prettier-ignore
+    for (const id of minds) if (R.person(id)?.gone === 'dead' || !R.person(id)) dead++;
+    assert.equal(wrong(trade.s.driven), null);
+  }
+  assert.ok(seen['let the robbers be'] && seen['told the guards'] && seen['fetched the beast'] && seen['was beaten off'], JSON.stringify(seen)); // prettier-ignore
+  assert.ok(dead, 'nobody has ever fallen');
+});
+test('a gang that was robbed of its robbery comes to that farm again, once, and that is why', () => {
+  let came = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const { trade, deeds, at, G, goes } = begin(seed),
+      e = trade.note('fetched the beast', trade.node[at.node], { by: at.owner, to: G.id, w: 2 });
+    trade.s.parties = []; // nobody is out
+    G.sore = { node: at.node, e: e.id, day: START };
+    goes(40);
+    const l = deeds.filter(d => d.kind === 'took the beast' && whys(d).includes(e.id));
+    assert.ok(l.length <= 1, `${l.length} times`);
+    if (l.length) (came++, assert.equal(l[0].node, at.node));
+  }
+  assert.ok(came > 6, `${came} of 12`);
 });

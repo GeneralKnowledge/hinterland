@@ -76,8 +76,9 @@ export function cause(e, book) {
   return !c || c === e || again(e, c) || c.by === 'you' || c.to === 'you' ? null : c;
 }
 // What was taken from somebody, or promised (base/owns.js).
+const a = s => (/^[aeiou]/.test(s) ? 'an ' : 'a ') + s;
 const goods = ({ what, n = 1 }) =>
-  what === 'coin' ? (n < 2 ? 'a coin' : `${n} coins`) : what === 'grain' ? `${n} measure${n === 1 ? '' : 's'} of grain` : GOODS[what] ? some(what, n) : `a ${what}`; // prettier-ignore
+  what === 'coin' ? (n < 2 ? 'a coin' : `${n} coins`) : what === 'grain' ? `${n} measure${n === 1 ? '' : 's'} of grain` : GOODS[what] ? some(what, n) : a(what); // prettier-ignore
 // The place somebody had, or has found (base/homeagain.js).
 const work = ({ what }) => ({ oar: ' at the oar', quay: ' on the quay', leader: ' at the head of it', guard: ' at the gate', merchant: ' behind the cart', 'the fields': ' in the fields' })[what] ?? (what ? ` with the ${what}` : ''); // prettier-ignore
 export function told(e, name, when) {
@@ -199,7 +200,9 @@ export function told(e, name, when) {
     case 'nobody asked for it':
       return up(`nobody came for what had been found, and ${to} has kept it.`);
     case 'fight':
-      return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
+      return up(
+        `${e.folk ? `the neighbours of ${e.folk}` : by} fought ${e.folk2 ? `the neighbours of ${e.folk2}` : to}${e.dead ? ` and ${e.dead} died` : ''}.`,
+      );
     case 'gathered':
       return up(`${e.name ?? 'a gang'} took to the wild.`);
     case 'price set':
@@ -209,7 +212,9 @@ export function told(e, name, when) {
     case 'warned':
       return up(`somebody warned ${e.name}, and when they came there were only ashes.`);
     case 'broken':
-      return up(`${e.name ?? 'a gang'} was broken up${e.by ? ` by ${by}` : ' by hunger'}.`);
+      return up(
+        `${e.name ?? 'a gang'} was broken up${e.by ? ` by ${e.folk ? `the neighbours of ${e.folk}` : by}` : ' by hunger'}.`,
+      );
     case 'asked':
       return up(`${e.name} asked you to find out what became of a cart, for ${to}.`);
     case 'given a gift':
@@ -1164,11 +1169,31 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       );
     case 'took the beast':
       return up(`${by} drove off ${e.name}, the ${e.what} of ${e.of} in ${name(e.node)}.`);
+    case 'knew the robbers':
+      return up(
+        e.how === 'seen'
+          ? `${e.of} of ${name(e.node)} had been awake, and knows that it was ${to} who came for ${e.name}.`
+          : e.how === 'tracks'
+            ? `${e.of} of ${name(e.node)} followed the tracks of ${e.name}, until there was smoke. It was ${to}.`
+            : `${e.who} told ${e.of} of ${name(e.node)} who had sold ${e.name}. It was ${to}.`,
+      );
+    case 'let the robbers be':
+      return up(`${e.of} of ${name(e.node)} knows who has the ${e.what}, and says that one should be glad it was only that.`); // prettier-ignore
+    case 'told the guards':
+      return up(`${e.of} of ${name(e.node)} went to the guards of ${name(e.side)} about ${e.name}, the ${e.what}, and named ${to}.`); // prettier-ignore
+    case 'went for the beast':
+      return up(`${e.names[0]} and ${e.n - 1} others set out from the farms round ${name(e.node)}, to fetch ${e.name}, the ${e.what} of ${e.of}, from ${to}.`); // prettier-ignore
+    case 'came too late':
+      return up(`The neighbours of ${e.of} found ${e.how === 'eaten' ? `the bones of ${e.name}` : e.how === 'sold' ? `the camp, and no ${e.what} in it` : 'cold ashes'}, and went home.`); // prettier-ignore
+    case 'fetched the beast':
+      return up(e.how === 'nobody' ? `Nobody was at the fire of ${to} but ${e.name}. The neighbours of ${e.of} untied her and went home.` : `The neighbours of ${e.of} took ${e.name}, the ${e.what}, back from ${to}.`); // prettier-ignore
+    case 'was beaten off':
+      return up(`${by} beat off the neighbours of ${e.of}, who had come for ${e.name}.`);
     case 'ate the beast':
       return up(`${by} killed and ate ${e.name}, the ${e.what}${e.of ? ` of ${e.of}` : ''}.`);
     case 'sold the beast on':
       return up(
-        `${by} sold ${e.of} of ${name(e.node)} a ${e.what} for ${e.n} coins, and did not say whose ${e.name} had been.`,
+        `${by} sold ${e.of} of ${name(e.node)} ${a(e.what)} for ${e.n} coins, and did not say whose ${e.name} had been.`,
       );
     case 'saw the beast again':
       return up(

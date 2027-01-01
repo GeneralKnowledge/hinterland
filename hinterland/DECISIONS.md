@@ -635,6 +635,9 @@ Reuben: "Make possessions, debts and promises persist across the same boundaries
 - **No judge outside the cities.** The one robbed asks around, thinks of somebody (sometimes the wrong one), goes to the door. `cases.js` is the one book for it, also in the cities.
 - **A promise is a debt with a day.** `words` holds who gave it, to whom and for what. `stood` counts what somebody has kept and broken, and whoever lends or gives work asks `trust`. It waits 384 days for who is away.
 - **Robbers take beasts, not numbers** (`base/driven.js`). The beast is the one from the pen, the farm milks less, and it is known again by whoever had it where it is sold.
+- **Robbers answer for it, if anybody knows it was them.** The owner was awake, follows the tracks while the beast is still in the camp, or hears it from whoever bought her. Nobody else tells them, and about four in ten
+  never know. Then one thing happens, by who they are: nothing, the guards of the city (who put a price on the gang as for any other deed), or the neighbours go. Those are people of the farms round about, grown and with time,
+  never children; whoever falls at the fire is dead at home. They may find ashes, an empty fire with her beside it, or the whole gang. A gang that lost her like that, and still exists, may come to that farm once more.
 
 ## Who comes home (1 January 2027)
 

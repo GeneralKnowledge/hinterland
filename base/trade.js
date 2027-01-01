@@ -508,6 +508,10 @@ export class Trade {
   mourns(...o) {
     this.#mourn(...o);
   }
+  // One with arms in their hands who lives somewhere under their own name (mind) is dead there too.
+  falls(m) {
+    if (m.mind !== undefined) this.residents.person(m.mind)?.dies('robbers');
+  }
   // So many of a place are dead. Where it is known who lives there they are some of those, with a family that buries them.
   dies(id, k, how) {
     const N = this.s.nodes[id];
@@ -988,7 +992,7 @@ export class Trade {
     if (p.homeward || p.kind === 'flight') {
       bringBirds(p, N, this.lofts);
       const S = s.sides[p.side];
-      if (p.maimed) {
+      if (p.maimed && !p.beast) {
         // nobody of them will hold a spear or a plough again: they are home, and somebody has to feed them
         if (N) N.folk += this.alive(p).length;
         this.#fallen(p);
@@ -1261,6 +1265,7 @@ export class Trade {
     if (m.hp > 0 || this.borne.falls(p, m)) return false;
     m.hp = 0;
     this.s.dead++;
+    this.falls(m);
     this.onDeath?.(p, m);
     return true;
   }
@@ -1297,6 +1302,7 @@ export class Trade {
           why: because(won.blames, lost.blames, won.why, lost.why), // what each side was there for
           dead: n + fell,
           fell: n, // of them on the side that lost
+          ...this.driven.sent(won, lost), // the neighbours of a farmer, and not their city
           names: names.length ? names.slice(0, 3) : undefined, // whoever buries them asks
           w: n + fell > 7 ? 2 : 1,
           goods: lost.kind === 'cart' ? Object.keys(lost.load).filter(k => lost.load[k] > 1) : undefined,
@@ -1341,6 +1347,8 @@ export class Trade {
         left.length ? lost : down,
         e,
       );
+    if (won.beast && lost.gang) this.driven.fought(won, lost.gang, true, e);
+    if (lost.beast && won.gang) this.driven.fought(lost, won.gang, false, e);
     if (W && won.side !== lost.side && lost.gang) {
       const g = this.gang(lost.gang);
       if (g && !left.length && !lost.wild) this.#broken(g, won.side, e);
@@ -1385,7 +1393,8 @@ export class Trade {
       this.borne.sees(won);
     } else if (this.borne.sees(won) && !(won.kind === 'host' && won.siege)) {
       /* first those who lie there */
-    } else if (won.after) won.goal = null;
+    } else if (won.beast) won.tip ? (won.goal = [...won.tip]) : this.back(won);
+    else if (won.after) won.goal = null;
     else if (won.kind === 'host' && won.siege) this.#taken(won);
     else if (won.goal && !won.legs) {
       /* goes on across country */
@@ -1593,6 +1602,9 @@ export class Trade {
       out = g && s_party(this.s, g),
       there = !!g && !out && Math.hypot(g.x - x, g.z - z) < 80;
     delete p.tip;
+    // people of a farm who want nothing but what was theirs (driven.js)
+    if (p.beast && this.driven.finds(p, g, there, out && Math.hypot(g.x - x, g.z - z) < 80))
+      return this.back(p);
     this.onFound?.(p, g, there);
     if (!there) return this.back(p);
     const q = this.#send('gang', 'gang', { id: null, x: g.x, z: g.z }, { gang: g.id, men: g.men, homeward: true, goal: [g.x, g.z] }); // prettier-ignore
@@ -1637,7 +1649,14 @@ export class Trade {
     if (g.coin)
       this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
-    const o = this.note('broken', g, { by, to: g.id, name: g.name, why: because(e?.id), w: 2 });
+    const o = this.note('broken', g, {
+      by,
+      to: g.id,
+      name: g.name,
+      why: because(e?.id),
+      folk: e?.folk,
+      w: 2,
+    });
     this.homeagain.scatters(g, o);
     if (this.sides.includes(by)) this.#recover(g, by, o);
     this.onBroken?.(g, by, paid);

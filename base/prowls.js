@@ -80,7 +80,8 @@ export class Prowls {
   starts(b, m, day, again) {
     const of = again?.of ?? this.one(OUT_OF),
       fear = this.trade.lives.marks(m.i, day)[0],
-      e = this.#note(again ? 'took up the claw' : 'made a claw', b, { by: b.id, name: m.n, what: of, ...(again && { other: again.n }), ...(fear && { how: named(String(fear.about)) }), why: because(again?.e, ...(fear?.from ?? []).filter(id => !String(id).startsWith('x')).slice(0, 2)), w: 1 }); // prettier-ignore
+      whom = fear && /^p\d+$/.test(fear.about) ? this.trade.residents.person(fear.about)?.name : fear && named(String(fear.about)), // somebody of a village: by name, or not at all
+      e = this.#note(again ? 'took up the claw' : 'made a claw', b, { by: b.id, name: m.n, what: of, ...(again && { other: again.n }), ...(whom && { how: whom }), why: because(again?.e, ...(fear?.from ?? []).filter(id => !String(id).startsWith('x')).slice(0, 2)), w: 1 }); // prettier-ignore
     b.claw = { i: m.i, n: m.n, from: m.from, of, how: 'claw', since: floor(day), kills: again?.kills ?? 0, left: again?.left ?? 0, hits: 0, died: (again?.died ?? 0) + +!!again?.known, e: e?.id }; // prettier-ignore
     this.bands.onChange(b, 'claw');
     return b.claw;

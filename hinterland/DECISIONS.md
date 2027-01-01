@@ -562,6 +562,18 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
 - Whoever goes away for good leaves a house as one who dies does (`Street.without`): a learner goes on with it, or the door is sealed. No house stands with nobody in it.
 - Two deeds may never have one name. 'held up' is a robbery; a cart in bad weather 'sat out the storm'. `base/tools/pack.mjs` refuses a word told twice.
 
+## A room of one's own (1 January 2027)
+
+Reuben: "it shouldn't just be a decoration system. Furniture should have purposes." So there is no piece that is only there to be looked at.
+
+- A piece is carried before one and set down where one stands, in one's own eyes: from behind, one would stand in front of it. It finds the wall by itself, and never stands in a doorway.
+- Nothing is a bar. On a floor one wakes half rested, in a bed wholly; a meal does more good sitting down, and more again beside a fire.
+- A chest holds as much as 40 measures of grain. The pack still has no limit: that is for the piece about weight and wear.
+- Who takes something out of it is a person from the nearest place, by name, and only if they are hungry, or poor and not very careful of others. The hungry take food and not the silver. They carry what two arms can, nobody else comes while that is still open, and it is theirs then: coin in their purse, grain in their house. Nothing appears or vanishes.
+- Nothing asks whether the traveller is near. Only how long they have been gone counts, as with everything else about a cabin.
+- One sees the lid up, the door open, and which way the feet went. The name one has to hear from somebody there: it gets known by being seen, or by new shoes. Then one can ask for it back, or let them keep it, and both are talked about.
+- Some bring it back by themselves. Most of those who take something are not bad, and it weighs on them.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
@@ -581,3 +593,10 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
    doubled trade are retired. a and b are tried out beside the game first. c waits for the finite world, and nothing before it depends on it.
 
 The chosen world is saved whole. The game never runs the generator, neither while somebody plays nor to open a save. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.
+
+## What years with nobody playing showed (1 January 2027)
+
+- **`tools/longrun.mjs` plays many worlds for years, `tools/longread.mjs` reads what came of it.** Run them after any change to trade, coin, births or deaths; `alone.mjs` has only the roads.
+- **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
+  hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
+- **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.

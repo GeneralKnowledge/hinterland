@@ -102,7 +102,9 @@ export class Pens {
     if (land === 'farm' && own(who, 62) < 0.6) l.push(...Array(HENS).fill('hen'));
     world.set.places[id] = {
       name,
-      keeps: l.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })).filter((o, i) => !out.includes(i)),
+      keeps: l
+        .map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 }))
+        .filter((o, i) => !out.includes(i)),
     };
     world.s.places[id] = { ...world.yard.pens?.[who], houses: p.plots?.length ?? 1, folk: id };
     world.s.places[id].coin ??= Math.round(10 + 50 * own(who, 63));

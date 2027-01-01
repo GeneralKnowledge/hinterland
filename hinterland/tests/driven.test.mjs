@@ -3,7 +3,13 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wrong } from './hooks.mjs';
-const tag = () => ({ style: {}, append() {}, setAttribute() {}, addEventListener() {}, replaceChildren() {} });
+const tag = () => ({
+  style: {},
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  replaceChildren() {},
+});
 globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
 globalThis.addEventListener ??= () => {};
 await import('hinterland/js/lands.js');
@@ -22,7 +28,13 @@ const { Trade } = await import('base/trade.js'),
 function begin(seed) {
   const trade = new Trade(set, new Ledger({}), seed, null, START - 5),
     life = new Farms(sites, () => trade),
-    g = { date: () => trade.day, st: { seed, bag: {}, book: {} }, roads: { trade }, farms: { life }, cities: [] };
+    g = {
+      date: () => trade.day,
+      st: { seed, bag: {}, book: {} },
+      roads: { trade },
+      farms: { life },
+      cities: [],
+    };
   life.begin(seed, START - 5);
   residents(g, trade);
   trade.advance(START);
@@ -56,11 +68,17 @@ test('a cow that is driven off is missed: less milk, and still hers by right; sh
     assert.equal(trade.owns.whose(key), at.owner);
     assert.equal(trade.owns.holds(key), g.G.id);
     g.goes(60, () => c.dead || !trade.driven.l.includes(c));
-    const hers = deeds.filter(e => e.name === c.name || (e.by === at.owner && e.what === 'cow') || (e.to === at.owner && e.what === 'cow'));
+    const hers = deeds.filter(
+      e =>
+        e.name === c.name ||
+        (e.by === at.owner && e.what === 'cow') ||
+        (e.to === at.owner && e.what === 'cow'),
+    );
     for (const e of deeds) {
       seen[e.kind] = (seen[e.kind] ?? 0) + 1;
       assert.ok(!/undefined|null|NaN/.test(told(e, name(trade), '')), told(e, name(trade), ''));
-      if (e.kind !== 'took the beast' && /beast|asked|brought|would not/.test(e.kind)) assert.ok(whys(e).length, e.kind);
+      if (e.kind !== 'took the beast' && /beast|asked|brought|would not/.test(e.kind))
+        assert.ok(whys(e).length, e.kind);
     }
     const asks = deeds.filter(e => e.kind === 'asked for it back').map(e => `${e.by} ${e.to}`);
     assert.equal(new Set(asks).size, asks.length, 'nobody asks the same one twice ');

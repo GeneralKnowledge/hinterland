@@ -23,7 +23,8 @@ function begin(seed, day = 300) {
   world.advance(day);
   const clock = new Clock([{ hour: d => trade.advance(d) }, { hour: d => world.advance(d) }]);
   clock.begin(day);
-  for (const id in world.s.places) if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
+  for (const id in world.s.places)
+    if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
   const town = Object.keys(world.books).find(id => world.at(id).length > 20),
     R = trade.residents,
     wed = world.at(town).find(p => p.partner && p.job === 'guard' && world.who(p.partner)?.home === town) ?? world.at(town).find(p => p.partner && p.job !== 'leader' && world.who(p.partner)?.home === town), // prettier-ignore

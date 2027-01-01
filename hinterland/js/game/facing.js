@@ -3,12 +3,13 @@ const RAD = Math.PI / 180;
 export function facing(g) {
   const { st, shell, stage } = g;
   let was = null;
-  // Whoever stands nearest, as they are drawn now.
-  const near = () => {
+  // Whoever the page is named after, if they are here, or else whoever stands nearest: as they are drawn now.
+  const near = (title = '') => {
     let best = null,
       least = 4;
     for (const o of g.crowd.list) {
-      const d = Math.hypot(o.x - st.x, o.z - st.z);
+      const own = o.p?.name && title.startsWith(o.p.name) ? 4 : 0,
+        d = Math.hypot(o.x - st.x, o.z - st.z) - own;
       if (d < least && !o.dead) [best, least] = [o, d];
     }
     return best;
@@ -32,7 +33,7 @@ export function facing(g) {
   const { aside, play } = shell;
   shell.aside = o => {
     aside.call(shell, o);
-    if (o.el.classList.contains('low')) face();
+    if (o.el.classList.contains('low')) face(near(o.el.querySelector('h2')?.textContent));
   };
   shell.play = () => {
     if (was) {

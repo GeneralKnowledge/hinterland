@@ -3,26 +3,15 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wrong } from './hooks.mjs';
-globalThis.document ??= { getElementById: () => true }; // a page is never opened here
-await import('hinterland/js/map.js');
-const { Trade } = await import('base/trade.js'),
-  { Ledger } = await import('base/ledger.js'),
+const { set, world, bad, game } = await import('./somebody.mjs'),
   { KINDS, CREATURES } = await import('base/happens.js'),
   { whole, words } = await import('base/oddly.js'),
   { GOODS, add } = await import('base/everyday.js'),
-  { net } = await import('hinterland/js/roads.js'),
   { told } = await import('hinterland/js/told.js'),
-  { Happenings } = await import('hinterland/js/happens.js'),
   { residents } = await import('hinterland/js/residents.js'),
   { WORDS } = await import('hinterland/js/happenwords.js');
 
-const set = net(),
-  world = (seed, days = 20) => {
-    const t = new Trade(set, new Ledger(), seed);
-    t.advance(days);
-    return t;
-  },
-  bad = s => /undefined|null|NaN|\[object|“”|[{}]/.test(s);
+const HOME = Object.entries(KINDS).filter(([, K]) => !K.road); // what one meets on the road is in encounters.test.mjs
 
 test('it comes to people of the land, of many kinds, seldom, and never twice the same to one', () => {
   const kinds = {},
@@ -67,7 +56,7 @@ test('every way of every kind can be gone, by somebody and by the traveller, and
       const s = told(e, name, '');
       if (typeof s === 'string') assert.ok(!bad(s), `${e.kind}: ${s}`);
     });
-    for (const [kind, K] of Object.entries(KINDS))
+    for (const [kind, K] of HOME)
       for (const way of Object.keys(K.ways))
         for (const you of [false, true]) {
           const key = `${kind} ${way}${you ? ' you' : ''}`;
@@ -90,9 +79,7 @@ test('every way of every kind can be gone, by somebody and by the traveller, and
         }
     t.advance(43);
   }
-  const all = Object.entries(KINDS).flatMap(([k, K]) =>
-      Object.keys(K.ways).flatMap(w => [`${k} ${w}`, `${k} ${w} you`]),
-    ),
+  const all = HOME.flatMap(([k, K]) => Object.keys(K.ways).flatMap(w => [`${k} ${w}`, `${k} ${w} you`])),
     never = all.filter(
       k => !gone.has(k) && k !== 'odd sneaks you' && !k.startsWith('fine') && !k.startsWith('charm'),
     );
@@ -116,53 +103,6 @@ test('what one does is copied, and an animal by the door wakes the house', () =>
 });
 
 // ------------------------------------------------------------------ the traveller
-const game = (seed = 1, day = 40) => {
-  const trade = world(seed, day),
-    n = set.nodes.find(n => n.kind === 'town' && trade.happens.people(n.id).length > 3 && trade.happens.near(n).length > 1),
-    g = {
-      st: { x: n.x + 60, z: n.z, y: 0, seen: {}, hp: 1, bag: { coin: 20, food: 9, wood: 0 }, book: trade.ledger.s },
-      day,
-      date: () => g.day,
-      said: [],
-      hint: s => (assert.ok(!bad(s), s), g.said.push(s)),
-      facing: () => 0,
-      sample: () => 0,
-      water: () => -9,
-      busy: () => false,
-      grove: { around: () => [], tops: () => [] },
-      one: { play() {}, yaw: 0 },
-      flight: {},
-      deer: [],
-      hits: [],
-      crowd: { list: [], marks: () => g.deer.filter(m => !m.id?.fall), struck: (...a) => g.hits.push(a) },
-      ledger: { made: () => [{ kind: 'cabin', by: 'you', done: 1, x: n.x + 60, z: n.z, yaw: 0 }], note: (...a) => trade.ledger.note(...a) },
-      yard: { farm: { guests: [], shown: [], say() {} }, eaten: () => true },
-      rovers: { guests: [], hunt: { brave: () => 0.015 } },
-      crows: { birds: { flocks: [], flock: o => ({ ...o, birds: [{ x: 0, z: 0 }], home: o.home }), go() {} } },
-      countryfolk: { mind: () => null, residents: { at: () => null, of: () => null } },
-      cities: [],
-      village: {},
-      roads: { trade, world: { s: { people: {} } } },
-    }; // prettier-ignore
-  const seat = { x: n.x + 70, z: n.z, yaw: 0 },
-    needs = {
-      needs: trade.needs,
-      sit: () => ({ ...seat }),
-      beside: (at, r, a) => ({ x: at.x + r, z: at.z + a, yaw: at.yaw }),
-      front: at => at,
-      have: k => g.bag2?.[k] ?? 0,
-      take() {},
-    };
-  g.errands = {
-    kinds: { needs },
-    talk: f => (g.page = f),
-  };
-  residents(g, trade);
-  trade.needs.s.asks = [];
-  g.h = new Happenings(g, { hint: g.hint, all: g.errands, talk: g.errands.talk });
-  g.n = n;
-  return g;
-};
 const says = p => {
   for (const s of [p.name, ...[].concat(p.text), ...p.replies.map(r => r[0])]) assert.ok(typeof s === 'string' && !bad(s), String(s));
 }; // prettier-ignore
@@ -172,7 +112,7 @@ test('each kind that is met has words for what is seen, what one can do, and wha
   const kinds = new Set();
   for (let seed = 1; seed <= 4; seed++) {
     const g = game(seed);
-    for (const kind of Object.keys(KINDS)) {
+    for (const [kind] of HOME) {
       const ways = Object.keys(KINDS[kind].ways);
       for (const way of [ways[seed % ways.length]]) {
         g.h.H.mine.had = {};
@@ -232,7 +172,7 @@ test('people who do not know what to do ask whoever comes by, and do as they are
       Object.assign(g.st, { x: o.at.x, z: o.at.z });
       g.h.hands(g.st)[0].act();
       says(g.page());
-      g.page().replies[0][1]();
+      for (let i = 0; i < 2 && !h.did; i++) says({ ...g.page(), text: g.page().replies[0][1]() }); // the first only makes it clearer, on the road
       assert.ok(h.did && h.told === 'you');
       n++;
     }

@@ -63,6 +63,7 @@ export function saving(g) {
     g.skins.clear();
     g.hound.clear();
     g.happens.clear();
+    g.encounters.clear();
     g.evening.clear();
     g.artists.clear();
     g.gallery.clear();

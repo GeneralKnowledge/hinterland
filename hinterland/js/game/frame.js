@@ -237,6 +237,7 @@ export function frame(g) {
       g.pets.draw();
     } else {
       g.happens.step(dt * Math.min(rate, 3));
+      g.encounters.step(dt * Math.min(rate, 3));
       g.haulage.update(dt * Math.min(rate, 3));
       g.horses.update(dt * Math.min(rate, 3), v);
       g.yard.update(dt * Math.min(rate, 3), v);
@@ -255,7 +256,13 @@ export function frame(g) {
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
       // and what they all make of one another
-      meet([g.yard.farm, g.smalls, g.rovers, g.woods.beasts, g.woods.wild, g.vale.wild].flatMap(o => o?.shown ?? []), dt * Math.min(rate, 3), g.hearBeast);
+      meet(
+        [g.yard.farm, g.smalls, g.rovers, g.woods.beasts, g.woods.wild, g.vale.wild].flatMap(
+          o => o?.shown ?? [],
+        ),
+        dt * Math.min(rate, 3),
+        g.hearBeast,
+      );
     }
     stage.ripples.body(st, st.x, st.y, st.z, 0.2, 1.7);
     stage.stirring.rain.value = air.rain * (1 - g.skies.cold);

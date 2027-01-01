@@ -501,6 +501,20 @@ Reuben: "a bunch of little events that happen to the character that don't necess
 - **Nothing opens by itself.** There is an animal behind one, a thing in the grass, somebody by the road; a page opens only when one goes up to it. One undecided at a time, two days apart at least; what one has kept goes on beside it.
 - **The wolf is not a pet with a story.** It eats, grows in 24 days, hunts, is feared, and has young: five rules in `js/wolf.js`. That one ends up living in the wood with it comes of those.
 
+## Meetings on the road (1 January 2027)
+
+Reuben: "add some more random encounters", look at Fallout: New Vegas "and kind of copy some of their random encounters, but make it in our style".
+
+- **The situations are taken over, not the people or their words.** Somebody who begs you up a hill where a trap is; those a side has sent, who first give you three days; old people who rob
+  you politely; two over one find; the one who was let go; a couple with a bad plan; the note on a dead person; somebody looking for somebody; somebody who runs after what you carry.
+- **Without a cause nobody comes.** In New Vegas they wait at a spot on the map. Here each needs something that is so today (a robbery in the book, a band in the hills, an empty store, something
+  taken, somebody who never came home), and names it in its deed. In quiet country there is little on the road, and after a robbery there is a good deal.
+- **They come to everybody.** They are kinds of happening (`base/encounters.js`, `road: true`) by the same rules as the goose; the same trap takes a villager's coin and brings the law down on the band.
+- **It may not be true, and asking shows it.** A way with `stays` decides nothing and makes one thing clearer: a false name said twice, the mark sewn on a sack, what is in the bag.
+- **The traveller does it with their feet.** They follow, carry the letter to the door, get there first. Nobody throws dice for them. Whoever fights is fought with like anybody else, and a band that
+  loses somebody in it has one fewer in the hills.
+- **Nobody opens a page on one.** They walk up, stop, and wait for an answer; walking on is one. At least a third of a day lies between two of them, and never at anybody's door.
+
 ## What kept odd peoples from forming (31 December 2026)
 
 Reuben: "if there's just one rule sitting there that stops these things forming, then we should change it", more runs, and the Battle Folk and the Fire Folk fleshed out in things other

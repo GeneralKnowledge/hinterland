@@ -6,12 +6,15 @@
 //   at      where it lies or stands      seat, seat2    where people stand because of it      met      it has been looked at      eaten, there   what was longed for
 // Where somebody else stands who does not know what to do is only looked for while one is near, and not kept: nothing of theirs may hang on who is near.
 import { GEAR } from 'base/crowd.js';
-import { CREATURES, SAYINGS, THINGS } from 'base/happens.js';
+import { toldOf } from 'base/encounters.js';
+import { CREATURES, KINDS, SAYINGS, THINGS } from 'base/happens.js';
 import { GOODS } from 'base/everyday.js';
 import { TURNS, ended, settles, whole, words as oddly } from 'base/oddly.js';
-import { D } from './asking.js';
+import { D, open } from './asking.js';
 import { Beside } from './beside.js';
 import { GOES, WORDS } from './happenwords.js';
+import { called } from './encounters.js';
+import { HEARD, ROADS } from './roadwords.js';
 import { Wolves } from './wolf.js';
 
 const { sin, cos, hypot, floor } = Math,
@@ -50,9 +53,10 @@ export class Happenings {
   get now() {
     return this.own.find(h => !h.did) ?? this.own[0] ?? null;
   }
+  // Whom one meets on the road is another matter (encounters.js).
   // All of the traveller's own that go on: something can come while an old one still goes along behind.
   get own() {
-    return this.mine?.live.filter(h => !h.over) ?? [];
+    return this.mine?.live.filter(h => !h.over && !KINDS[h.kind].road) ?? [];
   }
   get day() {
     return this.g.date();
@@ -62,6 +66,7 @@ export class Happenings {
     const place = id => this.trade.node[id]?.name ?? 'the next place',
       one = CREATURES[h.what]?.one ?? THINGS[h.what]?.one,
       G = GOODS[h.what];
+    if (KINDS[h.kind].road) return called(h, this.trade, this.trade.node[h.node]);
     if (h.kind === 'odd') return { ...h, thing: h.m.one, name: bare(h.m.one), coin: h.m.coin };
     return {
       ...h,
@@ -81,7 +86,7 @@ export class Happenings {
   }
   // What is said of it: from the list, or put together from what it is.
   #said(h) {
-    return h.kind === 'odd' ? oddly(h) : WORDS[h.kind];
+    return h.kind === 'odd' ? oddly(h) : (WORDS[h.kind] ?? ROADS[h.kind]);
   }
   // The animal in it that goes along with whoever it has come to, if there is one.
   #pet(h) {
@@ -118,11 +123,11 @@ export class Happenings {
     const way = h.kind === 'odd' && TURNS[h.turn].you;
     if (way === 'beside') h.where = 'across your feet';
     if (way === 'thing') h.where = 'in the grass';
-    if (way === 'beside') return !!(h.at = this.#spot(17, 26, Math.PI));
-    if (way === 'thing') return !!(h.at = this.#spot(9, 24, 0));
-    if (h.kind === 'fond') return !!(h.at = this.#spot(17, 26, Math.PI)); // from behind
-    if (h.kind === 'copied') return !!(h.at = this.#spot(14, 24, Math.PI));
-    if (h.kind === 'found') return !!(h.at = this.#spot(9, 24, 0));
+    if (way === 'beside') return !!(h.at = open(this.g, 17, 26, Math.PI));
+    if (way === 'thing') return !!(h.at = open(this.g, 9, 24, 0));
+    if (h.kind === 'fond') return !!(h.at = open(this.g, 17, 26, Math.PI)); // from behind
+    if (h.kind === 'copied') return !!(h.at = open(this.g, 14, 24, Math.PI));
+    if (h.kind === 'found') return !!(h.at = open(this.g, 9, 24, 0));
     if (h.kind === 'gift') {
       const home = ['tent', 'cabin', 'shaped', 'fire'].flatMap(k => g.ledger.made(st.x, st.z, 60, k)).find(o => o.by === 'you' && o.done >= 1); // prettier-ignore
       return (
@@ -145,22 +150,6 @@ export class Happenings {
   }
   get w() {
     return this.all.kinds.needs;
-  }
-  // Dry, level ground some way off, ahead (0) or behind (PI).
-  #spot(from, to, way) {
-    const { g } = this,
-      { st } = g;
-    for (let i = 0; i < 24; i++) {
-      const a = g.facing() + way + (Math.random() - 0.5) * (0.8 + i * 0.12),
-        r = from + (to - from) * Math.random(),
-        x = st.x - sin(a) * r,
-        z = st.z - cos(a) * r;
-      if (g.water(x, z) > g.sample(x, z) - 0.1 || Math.abs(g.sample(x, z) - g.sample(st.x, st.z)) > 5)
-        continue;
-      if (Math.abs(g.sample(x + 1, z) - g.sample(x - 1, z)) > 0.9 || g.grove.around(x, z, 1).length) continue;
-      return { x, z, yaw: a };
-    }
-    return null;
   }
   update(dt) {
     this.wolves.update(dt);
@@ -225,6 +214,7 @@ export class Happenings {
   // It has ended, in the night or because of what was said.
   ended(h) {
     if (h.who !== 'you') return;
+    if (KINDS[h.kind].road) return void this.g.encounters?.ended(h);
     if (h.kind === 'odd') {
       const s = ended(h, 'you');
       return void (s && this.hint(s, 8));
@@ -509,7 +499,16 @@ export class Happenings {
         replies = ways.map(k => [
           this.#line(them ? W.ways[k].tell : W.ways[k].do, w),
           () => {
-            said = [].concat(this.#line(W.ways[k].says, w));
+            const road = KINDS[h.kind].road,
+              stays = KINDS[h.kind].ways[k].stays;
+            said = [].concat(road && !stays ? any(HEARD, h.id + k.length) : this.#line(W.ways[k].says, w));
+            if (stays) {
+              // it has become clearer, and is still to be decided
+              const heard = said;
+              said = null;
+              H.choose(h, k, 'you');
+              return heard;
+            }
             if (!them && h.kind === 'fond' && h.what === 'wolf' && k === 'keep') {
               this.wolves.adopt(h);
               return said;
@@ -544,6 +543,9 @@ export class Happenings {
     // it is told as they would tell it, for some days after it is over too
     const o = n % 2 === 0 && H.s.live.find(h => h.who === id && h.kind === 'odd' && h.did);
     if (o) return ended(o, 'I') ?? `${cap(whole(o, 'I'))}.`;
+    const met = n % 2 === 0 && H.s.live.find(h => h.who === id && KINDS[h.kind].road && h.did && h.e),
+      e = met && this.trade.ledger.get(met.e);
+    if (e?.kind === 'on the road' && e.by === id) return `${cap(toldOf(e, 'I', k => this.trade.node[k]?.name ?? this.trade.set.sides[k]?.name, k => THINGS[k]?.one))}.`; // prettier-ignore
     if (f && n % 2 === 0) return f(this.words(h));
     if (H.s.nick.you && n % 7 === 3) return `Are you not the one they call ${cap(H.s.nick.you)} Friend?`;
     if (n % 5 !== 1) return null;

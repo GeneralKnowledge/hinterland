@@ -103,7 +103,7 @@ export function beaten(g) {
               lost.push('armour');
             }
             g.horses.lost();
-            const words = !o?.says && (g.wild.beaten(o) ?? roads.beaten(o));
+            const words = !o?.says && (g.encounters.beaten(o) ?? g.wild.beaten(o) ?? roads.beaten(o));
             for (const p of folk()) p.advance();
             fight.wake();
             const h = villages().reduce(

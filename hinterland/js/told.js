@@ -5,6 +5,7 @@ import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
 import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
+import { toldOf } from 'base/encounters.js';
 import { CREATURES, THINGS } from 'base/happens.js';
 import { whole } from 'base/oddly.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
@@ -902,6 +903,10 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(
         `${CREATURES[e.what].one} has taken to ${me(e, name)}, and ${you(e, 'have', 'has')} let it stay.`,
       );
+    case 'on the road': {
+      const s = toldOf(e, me(e, name), name, k => THINGS[k]?.one ?? 'something');
+      return s && up(`${s}.`);
+    }
     case 'odd':
       return up(`${whole(e, me(e, name))}.`);
     case 'raised the alarm':

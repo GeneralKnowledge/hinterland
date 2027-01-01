@@ -37,6 +37,7 @@ import { loneNear, hallowed } from './lone.js';
 import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
+import { OwnRoom } from './ownroom.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Angling } from './angling.js';
@@ -324,6 +325,7 @@ g.standing.mood = (a, b) => {
 join(g, { salvage: new Salvage(g) }); // whoever comes for what lies broken by the road
 join(g, { lying: new Lying(g) }); // what was lost or put down, and who takes it
 join(g, { craft: new Craft(g) });
+join(g, { ownroom: new OwnRoom(g) }); // what stands in the traveller's own cabin, and who has been at it
 join(g, { finds: new Finds(g) }); // deer trails, what the wolves left, cold fires
 join(g, { crows: new Crows(g) }); // crows and magpies, and what they gather round
 join(g, { journeys: new Journeys(g) }); // cranes, geese and swallows

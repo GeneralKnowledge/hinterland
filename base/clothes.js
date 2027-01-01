@@ -89,7 +89,8 @@ const NEEDS = {
   reckoner: [0, 0, 0, 0, 0.7, 0.9, 0.45, 0, 0.8],
   child: [0.05, 0, 0.3, 0.12, 0.1, 0, 0, 0.1, 0.3],
 };
-const ANY = [0.12, 0, 0.2, 0.08, 0.22, 0.35, 0.1, 0.2, 0.42],
+const BLUE = 0x2c4372,
+  ANY = [0.12, 0, 0.2, 0.08, 0.22, 0.35, 0.1, 0.2, 0.42],
   SHE = /(a|wen|gifu|burh|ild|run|eth|ede)$/,
   pack = ([r, g, b]) => Math.round(r) * 65536 + Math.round(g) * 256 + Math.round(b),
   // Colours travel as the root of how bright they are, 8 bits each.
@@ -139,6 +140,7 @@ export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
 // made: their means when the clothes were, if that has changed since: somebody put out of a good house goes on in a good coat, worn thin.
 // hood: they wear one, up. armed: with whatever they fight in over it.
 // mode: the fashion where they live, own: they guard whoever rules; set: they are somebody at a court, and this is what they like (all three: looks.js).
+// brought: what they have from a far land (faraway.js): 'wrapped', the coat laid over with a sash; 'wound', a cloth round the head; 'border', a pattern on the hem; 'oneblue'.
 // Comes back as { fit: [kit, colour, second colour, how, then the four of looks.js], what the graphics card gets, and in words: kit, main, trim, worn, cut, ... }.
 export function outfit(
   id,
@@ -156,6 +158,7 @@ export function outfit(
     mode,
     own,
     set,
+    brought,
   } = {},
 ) {
   if (set?.rich > 0.16 && !(set.pieces & FINERY.badge)) armed = false; // whoever carries a spear for show is not dressed for it
@@ -194,6 +197,7 @@ export function outfit(
       q -= v;
     }
   }
+  if (brought === 'oneblue' && !(set || armed)) main = BLUE;
   const grand = set?.rich > 0.16;
   if (grand) [main, trim] = [set.hue, set.colour];
   // the same pot never gives the same colour twice, and a wash and a summer take some of it
@@ -240,6 +244,11 @@ export function outfit(
     else
       kit |= q < straw ? KIT.straw : q < straw + cap ? KIT.cap : q > (age > 50 ? 0.8 : 0.92) ? KIT.coif : 0;
   }
+  // as it is done where their people came from, and nobody else here does it
+  if (brought && !armed && !young) {
+    if (brought === 'wrapped') kit = (kit & ~(KIT.apron | KIT.leather)) | KIT.rope;
+    if (brought === 'wound' && !hood) kit = (kit & ~(KIT.coif | KIT.straw | KIT.cap)) | KIT.kerchief;
+  }
   const looks = styled(id, {
       trade,
       rank: now,
@@ -278,6 +287,10 @@ export function outfit(
   if (grand) kit &= ~KIT.theirs;
   main = shade(main, 50);
   trim = shade(trim, 60);
+  if (!grand && o.livery < 2) {
+    if (brought === 'wrapped') Object.assign(o, { shut: 3, sleeves: 0 });
+    if (brought === 'border') o.hem = 3;
+  }
   const how = told(o);
   const [hair, , colour, rich] = looks.look;
   return {

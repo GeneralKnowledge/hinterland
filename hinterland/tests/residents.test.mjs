@@ -90,7 +90,9 @@ test('whoever asks for something really lives there, for a year in two worlds', 
     for (let d = 0; d < 96; d++) {
       g.go(1);
       for (const a of trade.needs.s.asks) {
-        if (a.kind === 'wild' || seen[a.id] || !trade.residents.at(a.node)) continue;
+        // whoever asked before the first day, and had their answer, may have gone to sea or to the army since
+        if (a.kind === 'wild' || seen[a.id] || !trade.residents.at(a.node) || (a.over && a.day <= START))
+          continue;
         seen[a.id] = a.node;
         assert.ok(a.who[0] !== '~', `${a.kind} in ${a.node} is asked by ${a.who}, who is made up`);
         assert.ok(a.name && F.person(a.who), a.who);

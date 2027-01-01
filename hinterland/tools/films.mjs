@@ -39,7 +39,7 @@ if (o.out) fs.mkdirSync(o.out, { recursive: true });
 const from = o.from ?? 'title';
 if (from === 'menu') {
   await p.click('#go');
-  await p.click('.leaf button:text-is("Nobody in particular")');
+  await p.click('.leaf button:text-is("Begin")'); // whose life it is
   await p.waitForTimeout(4000);
   await p.evaluate(() => game.shell.pause());
 }

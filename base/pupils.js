@@ -4,6 +4,7 @@
 // spoils things, is shown again or beaten, runs away or knows the trade in the end. What they feel is in the one book of everybody (memory.js).
 //   w.pupils = { tavern: { name, sex, age, born, from, since, done: the day they knew it } or null, smithy }; under which name they are in the book: mind(kind)
 import { hash } from './random.js';
+import { sits } from './households.js';
 
 const YEAR = 96,
   LONG = 2.6 * YEAR, // days until somebody knows a trade, more or less
@@ -30,7 +31,7 @@ export class Pupils {
     return `${this.works.node}:${PUPILS[kind].is + 1}`;
   }
   master(kind) {
-    return `${this.works.node}:${PUPILS[kind].master + 1}`;
+    return sits(this.works.trade, this.works.node, PUPILS[kind].master);
   }
   // The one who learns there: { name, ... , age in years, skill 0 to 1 }, or null.
   of(kind) {

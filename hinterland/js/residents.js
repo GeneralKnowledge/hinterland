@@ -205,8 +205,7 @@ export function residents(g, trade) {
         const p = person(id),
           s = p && S();
         if (p) return s.grown(s.of(p)).map(q => `${city.name}:${BODY + q.id}`);
-        const i = city.thousand?.at(id) ?? -1;
-        return i < 0 ? [] : city.thousand.family(i).map(k => city.thousand.mind(k));
+        return city.thousand?.kin(id) ?? [];
       },
       // As many of the street lie ill as in the rest of the city.
       catches(node, n) {

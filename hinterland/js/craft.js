@@ -51,6 +51,7 @@ export class Craft {
     this.felling = new Felling(stage, grove, () => ledger, {
       sound: g.sound,
       spare: t => this.#post(t),
+      ground: (x, z) => g.sample(x, z),
       years: (x, z, t) => {
         const w = shares(x, z),
           deep = g.sample(x, z) && Math.max(0, g.out.hue);
@@ -78,7 +79,8 @@ export class Craft {
           x: s.x,
           z: s.z,
           yaw: s.x % 6,
-          r: 0.42,
+          r: s.r ?? 0.42,
+          tall: s.r && 0.66,
           done: 1,
         })),
       ...this.#fords(at),
@@ -295,7 +297,8 @@ export class Craft {
     l.push(...this.g.edge.lads.hands(st));
     if (st.sword === 2 || st.axe) {
       const t = this.felling.before(st, yaw, 1.3);
-      if (t)
+      if (t) {
+        this.felling.readies(t);
         l.push({
           d: 2.1,
           label: 'Chop',
@@ -305,6 +308,7 @@ export class Craft {
           },
           stay: true,
         });
+      }
     }
     return l;
   }
@@ -1053,7 +1057,7 @@ export class Craft {
   update(dt, { day, playing }) {
     // The pack is put down for as long as there is work in somebody's field.
     this.g.st.pack = this.g.errands?.kinds.hire.t || this.g.life?.now?.light ? 0 : this.g.st.tent ? 1 : 2;
-    this.felling.update(dt);
+    this.felling.update(dt, day);
     const now = Math.floor(day);
     if (this.trade && now > this.dayOf) {
       const from = Math.max(this.dayOf + 1, now - 400);

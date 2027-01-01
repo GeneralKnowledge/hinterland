@@ -309,6 +309,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Carts that were robbed, and what becomes of them | `js/wrecks.js`, run by the days of `base/trade.js`; who comes for one while the traveller looks, `js/salvage.js`; the rules of time, `base/salvage.js` | `g.roads.wrecks.leave(x, z)`; a story that needs one says so with `wreck()` |
 | What lies about and is worth having | `base/lies.js` (`trade.lies`): what fell off a wagon, what the dead had on them, a cart without people, what the traveller puts down. How it looks and who is seen coming, `js/lying.js` | leaves something with `trade.lies.leave(x, z, { goods, coin, arms, cart, of, from })` and stops there; whose it is, when it is abandoned and when taking it is theft is decided in that one file |
 | What a dead household of the city’s street leaves | `#ends`, `#opens` and `s.sealed` in `js/street/rules.js`: family, an apprentice, debts, six days under seal, the ruler | |
+| How far a tree has been cut that still stands | `base/ledger.js` (`cut`, `cuts`), drawn by `base/felling.js` and `base/notch.js` | whoever fells one: `g.craft.felling.blow(tree, side, day)`, one blow each time. To look: `tools/felling.mjs` |
 | What must never be forgotten | `base/ledger.js` (`st.book`) | `note()` |
 
 `js/lands.js` has to be loaded before any of the four games: it is the first import in `main.js`.

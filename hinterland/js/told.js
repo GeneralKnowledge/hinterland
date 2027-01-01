@@ -78,7 +78,7 @@ export function told(e, name, when) {
           : `a cart ${e.node ? `from ${name(e.node)} ` : ''}was robbed${e.dead > 0 ? `, and ${e.dead} died` : ''}.`,
       );
     case 'tavern fight':
-      return up(`${e.who} and ${e.of} fought in the tavern in ${name(e.node)}, ${{ debt: `over ${e.n} coin`, cheat: 'over the dice', grudge: 'as they do', beer: 'over nothing' }[e.what]}.`); // prettier-ignore
+      return up(`${e.who} and ${e.of} fought in the tavern in ${name(e.node)}, ${{ debt: `over ${e.n} coin`, cheat: 'over the dice', grudge: 'as they do', plate: 'over who had the last of what was in the pot', beer: 'over nothing' }[e.what]}.`); // prettier-ignore
     case 'rivals':
       return up(`${e.who} and ${e.of} cannot be in the tavern in ${name(e.node)} at the same time any more${e.n > 1 ? `. They have fought ${e.n} times` : ''}.`); // prettier-ignore
     case 'made up':

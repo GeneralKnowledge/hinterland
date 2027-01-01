@@ -548,6 +548,18 @@ groups can share. 300 worlds over three years were counted before and after.
   been out there for a hundred years go back to one person.
 - **Eighteen, not fourteen, before somebody counts as one of them**, because whoever is one of them can be punished, hunted and fought.
 
+## The sea reaches inland (1 January 2027)
+
+Reuben asked for links between what there is, not for more things, and judges each by: "Does this create new things that can happen between people who already exist?"
+Saltwick is the first: it was a picture worked out from the clock, and is a place with people, coin and a cart now.
+
+- Fish comes from where there is water, salt from the sea or the ground. Before, every town had some of everything. So fish is dear in the hills and that is meant.
+- A lack is only spoken of ('gone dear') where it is known which deed it came of, and for 45 days after it. Nobody guesses, or every town would always complain.
+- Saltwick has one cart. It is what makes a storm, a robbery or a bad week felt: with two, nothing was ever late.
+- Somebody inland turns out to have known a drowned fisher only when the carter says the name there (`#says`). Kinships kept beforehand for everybody would be a great deal of saving for something that seldom matters.
+- Whoever goes out into a storm does so for a reason in their own house or because fish is dear inland. That is the one way in which the inland reaches the sea, and it closes the circle.
+- A boat is lost about once in a year or two. Where somebody lent for it and never saw the coin again, nobody there lends to the sea for a year.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

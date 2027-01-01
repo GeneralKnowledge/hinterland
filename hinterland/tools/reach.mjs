@@ -11,8 +11,17 @@ export function reach({ all, by, sys }, place) {
   const from = new Map(), // deed: the cause of it nearest to the place
     far = [],
     people = new Map();
+  const files = c => new Set(c.map(e => sys.get(e.id))).size,
+    chain = e => {
+      const l = [e];
+      for (let id = from.get(e.id); id != null; id = from.get(id)) l.unshift(by.get(id));
+      return l;
+    };
   for (const e of all) {
-    const w = whys(e).find(id => from.has(id));
+    // of several causes the one with the longest way behind it
+    const ids = whys(e).filter(id => from.has(id)),
+      rate = id => ids.length > 1 && files(chain(by.get(id))),
+      w = ids.sort((a, b) => rate(b) - rate(a))[0];
     if (e.node === place || (w === undefined && e.to === place && e.node === undefined))
       from.set(e.id, w ?? null);
     else if (w !== undefined) {
@@ -24,13 +33,7 @@ export function reach({ all, by, sys }, place) {
       if (!ids.length && typeof e.name === 'string') people.set(`${e.name} of ${e.node ?? e.to}`, [e]);
     }
   }
-  const chain = e => {
-      const l = [e];
-      for (let id = from.get(e.id); id != null; id = from.get(id)) l.unshift(by.get(id));
-      return l;
-    },
-    files = c => new Set(c.map(e => sys.get(e.id))).size,
-    chains = far.map(chain);
+  const chains = far.map(chain);
   return { far, people, chains, files, systems: chains.reduce((m, c) => Math.max(m, files(c)), 0) };
 }
 

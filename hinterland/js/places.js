@@ -44,6 +44,7 @@ const WHY = {
   debt: n => [`You have owed me ${n} since last week!`, 'I said I would pay it!'],
   cheat: () => ['Show me those dice. Show me!', 'They are the same dice as yours!'],
   grudge: () => ['You again. I have not forgotten.', 'Then come and remind me.'],
+  plate: () => ['That was the last of it. That was mine.', 'It was in my bowl when I looked!'],
   beer: () => ['What did you say about my mother?', 'I have never met your mother!'],
 };
 

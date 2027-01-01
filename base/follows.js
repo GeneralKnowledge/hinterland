@@ -373,6 +373,7 @@ const TABLE = {
   },
   // whoever cooks there would rather have it back
   'changed the pot'(T, e) {
+    (e.inn ? T.inns?.get(e.inn) : T.works[e.node])?.tavern?.sours(e);
     if (T.needs && T.r('sea follows') < 0.4) T.needs.turn(e);
   },
   ...AFTER, // small things that came to one person (happens.js)

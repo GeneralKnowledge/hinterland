@@ -658,3 +658,8 @@ Reuben, 1 January 2027: the screen and the menus have been neglected.
 - Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
 - How one feels is words, never a bar: `g.feels`.
 - How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.
+- Talking (`base/parley.js`; Reuben chose this part on 1 January 2027): what they say stands first, then what can be done at once, and every other part is only named and opens when
+  it is chosen, so the page stays short. What must not be missed gets no `head`, or `open: true`. What they have heard is known to the traveller only once it has been asked about.
+- Whatever changes hands does so on one kind of page (`base/exchange.js`): theirs on the left, yours on the right, prices in a column, and the coin always in sight. What costs
+  something is opened before it is bought. What cannot be had is there all the same, pale, and says why. The shops, the merchant's cart and the chest at home use it; a new shop
+  or chest should too.

@@ -7,7 +7,7 @@
 // It can be done in any order, by day or by night, with an axe or on tiptoe, or not at all: then the world goes on, and she stops waiting.
 import { hash } from 'base/random.js';
 import { bearing } from 'base/world.js';
-import { Leaf } from 'base/leaf.js';
+import { Parley } from 'base/parley.js';
 import { GEAR } from 'base/crowd.js';
 import { shares, WEALD, VERDURE } from './lands.js';
 import { Caravan } from './caravan.js';
@@ -621,7 +621,7 @@ export class Errands {
   #talk(who) {
     const { shell } = this.g,
       shut = () => shell.play(),
-      page = (this.page ??= new Leaf({ title: 'Talking', low: true, lines: () => this.said, onShut: shut })),
+      page = (this.page ??= new Parley({ title: 'Talking', lines: () => this.said, onShut: shut })),
       show = answer => {
         const p = who();
         page.el.querySelector('h2').textContent = p.name;

@@ -6,7 +6,8 @@
 import { now } from 'record/form.js';
 import { REPORT, PETTY, WRONG, DAILY } from 'lives/days.js';
 import { good } from 'lives/words.js';
-import { Leaf } from 'base/leaf.js';
+import { Exchange } from 'base/exchange.js';
+import { feels } from 'base/parley.js';
 import { WORK } from '../village/said.js';
 import { D, wind } from '../asking.js';
 import { dress } from '../wares.js';
@@ -69,12 +70,7 @@ export class Villager {
   }
   constructor(g, s) {
     Object.assign(this, { g, s, kind: 'villager', wait: 0 });
-    this.leaf = new Leaf({
-      low: true,
-      title: 'Your house',
-      onShut: () => g.shell.play(),
-      lines: () => this.#house(),
-    });
+    this.leaf = new Exchange({ onShut: () => g.shell.play(), page: () => this.#house() });
     this.callers = new Callers(g, this);
     this.table = new Table(g, this);
   }
@@ -108,6 +104,10 @@ export class Villager {
   // Seconds of quiet after somebody has said something in passing, on top of the usual.
   get lull() {
     return 12;
+  }
+  // It is the first day of somebody who has never played: nothing is offered yet that has nothing to do with it.
+  get early() {
+    return !!this.s.first && !this.s.first.over;
   }
   // Nobody has their whole pack on in their own village.
   get light() {
@@ -346,24 +346,40 @@ export class Villager {
     return [...l, { d: d + 0.6, label: 'Your house', stay: true, act: () => this.g.shell.aside(this.leaf) }];
   }
   #house() {
-    const { L, h, me, g, leaf } = this,
+    const { L, h, me, g } = this,
       { bag } = g.st,
       { b } = L,
       days = Math.floor(L.lasts(h)),
-      eat = ['bread', 'meat'].find(k => L.has(h, k) >= LOAF),
-      l = [
-        { text: `${days < 1 ? 'There is not enough in the house for today' : days > 60 ? 'There is enough to eat for a long time' : `There is food for ${days === 1 ? 'one day' : `${days} days`}`}, and ${L.has(h, 'coin') ? coins(Math.floor(L.has(h, 'coin'))) : 'no coin'} in the chest.` }, // prettier-ignore
-        ...b.members(h).filter(q => q !== me).map(q => ({ text: `${up(yours(L, me, q))}${b.get(q).ill ? ' is ill' : ''}`, small: `${Math.floor(L.age(q))} years old`, mark: L.feel(q, me) })), // prettier-ignore
+      // some of it, or all: [[words, f]…]
+      some = (word, n, each, f) =>
+        [...new Set([1, 5, n])].filter(k => k <= n).map(k => [`${word} ${k === n && n > 1 ? `all ${n}` : each(k)}`, () => f(k)]), // prettier-ignore
+      meals = n => (n === 1 ? 'one meal' : `${n} meals`),
+      purse = Math.floor(bag.coin),
+      chest = Math.floor(L.has(h, 'coin')),
+      food = Math.floor(bag.food),
+      there = [],
+      mine = [];
+    if (chest) there.push({ id: 'coin', icon: 'coin', name: 'Coin', n: chest, acts: some('Take', chest, coins, n => (L.leaves(h, 'coin', n), (bag.coin += n))) }); // prettier-ignore
+    for (const [k, name] of [['bread', 'Bread'], ['meat', 'Meat']]) {
+      const n = Math.floor(L.has(h, k) / LOAF);
+      if (n) there.push({ id: k, icon: 'food', name, n, small: 'Counted in meals for one.', acts: some('Take', n, meals, m => (L.leaves(h, k, m * LOAF), (bag.food += m))) }); // prettier-ignore
+    } // prettier-ignore
+    if (purse) mine.push({ id: 'coin', icon: 'coin', name: 'Coin', n: purse, acts: some('Put away', purse, coins, n => ((bag.coin -= n), L.brings(h, 'coin', n))) }); // prettier-ignore
+    if (food) mine.push({ id: 'food', icon: 'food', name: 'Food', n: food, acts: some('Put on the shelf', food, meals, n => ((bag.food -= n), L.brings(h, 'bread', n * LOAF))) }); // prettier-ignore
+    const others = b.members(h).filter(q => q !== me);
+    return {
+      title: 'Your house',
+      say: days < 1 ? 'There is not enough in the house for today.' : days > 60 ? 'There is enough to eat for a long time.' : `There is food for ${days === 1 ? 'one day' : `${days} days`}.`, // prettier-ignore
+      halves: [
+        { head: 'In the house', items: there, empty: 'Nothing that you could take.' },
+        { head: 'On you', items: mine, empty: 'You have nothing on you that belongs here.' },
       ],
-      act = (text, f) => l.push({ act: [text, () => (f(), leaf.start(true))] });
-    const purse = Math.floor(bag.coin),
-      chest = Math.floor(L.has(h, 'coin'));
-    if (purse) act(`Put ${coins(Math.min(5, purse))} in the chest (you have ${purse})`, () => { const n = Math.min(5, purse); bag.coin -= n; L.brings(h, 'coin', n); }); // prettier-ignore
-    if (chest) act(`Take ${coins(Math.min(5, chest))} out of it`, () => { const n = Math.min(5, chest); L.leaves(h, 'coin', n); bag.coin += n; }); // prettier-ignore
-    if (bag.food >= 1) act(`Put something to eat on the shelf (you have ${Math.floor(bag.food)})`, () => { bag.food--; L.brings(h, 'bread', LOAF); }); // prettier-ignore
-    if (eat) act('Take something to eat along', () => { L.leaves(h, eat, LOAF); bag.food++; }); // prettier-ignore
-    l.push({ act: ['Lie down until morning', () => (g.shell.play(), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }); // prettier-ignore
-    return l;
+      foot: [
+        ...(others.length ? [{ head: 'Who lives here' }] : []),
+        ...others.map(q => ({ text: `${up(yours(L, me, q))}${b.get(q).ill ? ' is ill' : ''}`, small: `${Math.floor(L.age(q))} years old. ${feels(L.feel(q, me))}.` })), // prettier-ignore
+        { act: ['Lie down until morning', () => (g.shell.play(), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }, // prettier-ignore
+      ],
+    };
   }
 
   // ---------------------------------------------------------------- with somebody else: what there is between the two of them, and what can be done about it

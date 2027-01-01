@@ -157,7 +157,7 @@ export class Needs {
         if (has[g] > 1.5 && this.full(n.id, g) > this.full(to, g) * 1.4) {
           const k = Math.round(has[g] * 30) / 100;
           has[g] -= k;
-          this.of(to)[g] = Math.round((this.of(to)[g] + k) * 100) / 100;
+          this.of(to)[g] = Math.round((this.count(to, g) + k) * 100) / 100;
         }
       }
     }

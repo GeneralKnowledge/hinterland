@@ -125,7 +125,7 @@ export class Trade {
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
       if (state.net !== this.#net()) this.#relaid();
-      if (set.nodes.every(n => state.nodes[n.id].coin === undefined)) this.purses.begin(); // from before coin went round
+      this.purses.begin(); // for a place that is new
     } else this.#begin(seed, day);
     // the great houses of each side, who has which post, and who is really obeyed (court.js)
     this.courts = Object.fromEntries(this.sides.map(id => [id, new Court(this, id)]));

@@ -14,7 +14,7 @@ export class Purses {
   }
   begin() {
     const { set, s } = this.trade;
-    for (const n of set.nodes) s.nodes[n.id].coin = Math.round(HEAD[n.kind] * s.nodes[n.id].folk);
+    for (const n of set.nodes) s.nodes[n.id].coin ??= Math.round(HEAD[n.kind] * s.nodes[n.id].folk); // also a place that was not there when the game began
   }
   of(id) {
     return this.trade.s.nodes[id]?.coin ?? 0;

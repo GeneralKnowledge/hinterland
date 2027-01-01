@@ -709,19 +709,27 @@ Reuben was away. All of it is in `base/world.js`. The same evening Reuben asked 
 varying degrees of success." And: tell a dangerous road from one where the game only keeps making people meet. It was mostly the second: seven parties of strangers in the wood at any time, each replaced as soon as it was
 gone, and three of the ten places where they stop (halfway along a road, always the same tree) had two thirds of all fights: 93 fights to 100 journeys, three dead. All of it is in `base/perils.js`; its numbers are in `PERIL`.
 
-- **What they know**: `s.places[id].fell`, for a year and a half, less every day. Only what somebody came home to tell, and what a cart, or a party met on the way, told of another place (`warns`; never at third hand). Those
-  who go to see to it and never come back are known to be gone.
-- **A cart** goes round a dreaded road if there is another, carries up to half as much, takes guards along or a second cart, or waits for company: five to ten days, then somebody without small children goes along, or
-  nobody does and it goes alone. Somebody at home who would not hear of it is named.
+- **There is no number for how dangerous a road is.** "Not a universal danger score that everybody knows, but a collection of local beliefs" (Reuben, the same evening). Each of them knows what they know (`s.people[id].fears`): they were
+  there, or lost somebody there, or were told. It goes from mouth to mouth, in the house at once and in the village within weeks, and whoever tells it makes it more or less. Only what somebody came home to tell; where nobody does, those who
+  wait for them know which road it was. It fades after a year and a half for who was told, after three for who was there, and never for who lost somebody. Who moves away takes it along.
+- **Whoever has come and goes for years with nothing happening** (`walked`) thinks little of it, and says so in front of those who are afraid. If it goes wrong afterwards, that is what it is put down to. Who lost somebody there is talked out of
+  it by nothing: they will not take that road, somebody else has to, and if there is nobody else the cart stays at home until there is need.
+- **On the way** whoever comes in is told at the inn what has happened round there, by one who knows, and tells it at home; two who meet on the road do the same. Never at third hand.
+- **A cart** goes by what its merchant thinks: round a dreaded road if there is another, with up to half as much on it, with guards or a second cart. Those at home who are afraid for them ask somebody by name to go along, who may say no.
+  Or they are paid, and the cart has that much less to spend. Or it waits for company, five to ten days, and then goes all the same.
+- **What a place does, a third of it pushes through**: those who are most afraid. Where only one or two know of it, nothing is done. Who knows too little to be afraid sets out as ever.
 - **Guards** are asked of whoever is strongest near by and does not hate them, and paid if there is coin. The answer hangs on what they think of each other, how greedy the leader is, whether they know that road as bad too,
   and hunger. A no is remembered.
-- **Their own watch** goes and lies there for some hours: guards, and whoever else has the heart. It may beat somebody, find nobody, come home fewer, or not at all. Often nobody will go. What a place believes afterwards need not be so.
+- **Their own watch** goes and lies there for some hours: guards, and whoever else has the heart. It may beat somebody, find nobody, come home fewer, or not at all. Often nobody will go. What they believe at home afterwards need not be so.
 - **Nothing makes a road safer by itself.** Strangers know how they fared at each place (`s.folks[id].haunt`): where a robbery paid they come again, where they were beaten they keep off, and half of that is forgotten in 40 days.
   Those who were beaten all over come less often, and nobody is sent in their stead. On a road they stop anywhere along it.
 - **Strangers come as they come** (`COME` in `base/world.js`, by season), and nobody is replaced: 0 to 9 parties, in the whole game about three, where there were always seven or more. That was the accident in it, and is no answer of anybody's.
   At 0.8 it is as before.
 - Who fights whom, and how a fight ends, is as it was. Pedlars and pilgrims still fight by chance: that is Reuben's to decide.
-- Look with `node hinterland/tools/roads.mjs <folder of longrun.mjs>`, which also says what became of a place after a watch had been there.
+- Look with `node hinterland/tools/roads.mjs <folder of longrun.mjs>`, which also says what became of a place after a watch had been there. `measures.mjs` says how many know what.
+
+**Wrongs that could be put right** (Reuben, 1 January 2027: "unresolved known contradictions") are counted in every long run since (`tools/wrongs.mjs`, shown by `measures.mjs`): somebody was punished for what another did, somebody alive
+knows better, nobody has said so, and they are still thought guilty. It shows whether the world can correct itself. It need not always: the number is there to be looked at, not to be brought to nothing.
 
 ## Places that empty and are lived in again (Reuben, 1 January 2027)
 

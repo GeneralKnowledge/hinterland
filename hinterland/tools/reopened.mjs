@@ -23,7 +23,12 @@ const begins = async seed => {
   alone();
   window.state = () => JSON.parse(look());
   // a day, and with `again` the game is put away and read back after it
+  g.ledger.hears('reopened', e => {
+    const { id, why, ...o } = e; // the numbers shift once something is missing
+    window.told.push(JSON.stringify(o) + ' ' + new Error().stack.split('\n').slice(3, 9).map(l => /([\w.#-]+) .*\/([\w-]+\.js:\d+)/.exec(l)?.slice(1).join('@')).join(' < ')); // prettier-ignore
+  });
   window.goes = async again => {
+    window.told = [];
     for (let h = 0; h < 24; h++) {
       g.st.T += 1 / 24;
       g.st.hp = 1;
@@ -71,6 +76,14 @@ await Promise.all(
       if (out.length) bad++;
       console.log(`world ${seed}: ${out.length ? `not the same after ${d - 1} days, in ${out.length} places` : `the same for ${d - 1} days, read back every ${every}`}`); // prettier-ignore
       for (const [at, a, c] of out.slice(0, 25)) console.log(`   ${at.join('.')}: ${JSON.stringify(a)?.slice(0, 160)} | ${JSON.stringify(c)?.slice(0, 160)}`); // prettier-ignore
+      if (out.length) {
+        // what was told in the one and not in the other on that day
+        const [x, y] = await Promise.all([one, two].map(p => p.evaluate(() => window.told))); // prettier-ignore
+        const more = (l, k) => (k = [...k], l.filter(e => !k.includes(e) || void k.splice(k.indexOf(e), 1))); // the same thing told twice counts
+        console.log(`   told that day: ${x.length} and ${y.length}`);
+        for (const e of more(x, y).slice(0, 6)) console.log('   only where it was never put away: ' + e.slice(0, 900));
+        for (const e of more(y, x).slice(0, 6)) console.log('   only where it was read back: ' + e.slice(0, 900));
+      }
       await b.close();
     }
   }),

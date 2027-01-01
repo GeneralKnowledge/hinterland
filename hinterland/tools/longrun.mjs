@@ -15,6 +15,7 @@ fs.mkdirSync(dir, { recursive: true });
 // Everything from here to the next line runs in the page.
 const load = async seed => {
   const { told } = await import('/hinterland/js/told.js'),
+    { inVillage, inCity } = await import('/hinterland/tools/wrongs.mjs'),
     g = window.game,
     T = () => g.roads.trade;
   document.getElementById('title').hidden = true;
@@ -327,6 +328,19 @@ const load = async seed => {
     seen.set(t, n);
     if (n < 4 || n % 100 === 0) put('x', { day, where, n, stack: t });
   };
+  // whoever was punished for what another did, and who knows better: tools/wrongs.mjs. Read every day, because a city keeps only its last dozen cases
+  const wrongly = new Map();
+  let wrongs = [];
+  const judged = () => {
+    wrongs = [...(g.village.L ? inVillage(g.village) : []), ...Object.values(T().cases ?? {}).flatMap(C => inCity(C, wrongly))];
+  };
+  // what people in the forest know of a road that has killed somebody: who was there, who lost somebody, who was told (base/perils.js)
+  const feared = () => {
+    const w = g.village.world,
+      l = w?.living().filter(p => w.age(p) > 15) ?? [],
+      by = h => l.filter(p => Object.values(p.fears ?? {}).some(f => f[0] === h)).length;
+    return w && { grown: l.length, there: by(0), lost: by(1), told: by(2), sure: l.filter(p => Object.values(p.walked ?? {}).some(n => n > 7)).length, of: Object.entries(w.s.fell ?? {}).filter(([, f]) => f.n && w.day - f.day < 48).map(([e, f]) => [+e, Math.round(w.day - f.day), w.at(f.of).filter(p => w.age(p) > 15).length, w.at(f.of).filter(p => w.age(p) > 15 && p.fears?.[e]).length]) }; // prettier-ignore
+  };
   let day = 0;
   window.longrun = async days => {
     for (let d = 0, ms = 0, most = 0; d < days; d++) {
@@ -349,6 +363,7 @@ const load = async seed => {
       try {
         books();
         emptied();
+        judged();
       } catch (e) {
         fault(g.date(), 'books', e);
       }
@@ -361,6 +376,7 @@ const load = async seed => {
         }
         try {
           stands(ms / 8, most);
+          put('c', { day: g.date(), wrongs, feared: feared() });
         } catch (e) {
           fault(g.date(), 'stands', e);
         }

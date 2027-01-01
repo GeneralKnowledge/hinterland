@@ -91,15 +91,22 @@ for (const [land, set] of Object.entries(LANDS)) {
 
 test('a place is careful for a while after somebody of theirs fell, if anybody came home to tell; and parents of small children are asked last', () => {
   const set = LANDS.forest,
+    // somebody was there, and is home again
+    knows = (w, id, n) => {
+      const e = 9e6 + Object.keys(set.places).indexOf(id);
+      (w.s.fell ??= {})[e] = { n, at: set.places[id].at, day: w.day, of: id };
+      for (const p of w.here(id).slice(0, 3)) w.perils.learns(p, e, 0);
+      return w.s.fell[e];
+    },
     bands = { calm: 0, wary: 0 };
-  for (let seed = 1; seed <= 6; seed++) {
+  for (let seed = 1; seed <= 8; seed++) {
     for (const how of ['calm', 'wary']) {
       const w = begun(set, seed, 20),
         { s } = w,
         homes = Object.keys(s.places).filter(id => s.places[id].folk),
         seen = new Set(s.parties.map(c => c.id));
       for (let h = 1; h <= 60 * 24; h++) {
-        if (how === 'wary') for (const id of homes) s.places[id].fell = [{ n: 2, at: set.places[id].at, day: w.day }];
+        if (how === 'wary') for (const id of homes) knows(w, id, 2);
         w.advance(FROM + 20 + h / 24);
         for (const c of s.parties) {
           if (c.kind !== 'band' || !c.from || seen.has(c.id)) continue;
@@ -112,13 +119,15 @@ test('a place is careful for a while after somebody of theirs fell, if anybody c
       }
     }
   }
-  assert.ok(bands.wary < 0.6 * bands.calm, `${bands.wary} bands of careful places, ${bands.calm} of others`);
+  assert.ok(bands.wary < 0.75 * bands.calm, `${bands.wary} bands of careful places, ${bands.calm} of others`);
   assert.ok(bands.wary > 0, 'they still go out');
   const w = begun(set, 1, 20),
     id = Object.keys(w.s.places).find(i => w.s.places[i].folk);
-  w.s.places[id].fell = [{ n: 1, at: [0, 0], day: w.day }];
+  w.s.fell = {};
+  for (const p of w.living()) delete p.fears;
+  const f = knows(w, id, 1);
   assert.equal(w.wary(id), 0.5);
-  w.s.places[id].fell[0].day -= 30;
+  f.day -= 30;
   assert.equal(w.wary(id), 0);
 });
 test('one more draw for the weather changes nothing about chance elsewhere', async () => {

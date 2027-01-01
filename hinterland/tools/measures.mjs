@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { stories } from './breadth.mjs';
+import { sums } from './wrongs.mjs';
 
 const YEAR = 96,
   mid = l => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) / 2)] ?? 0,
@@ -63,6 +64,20 @@ export function measured(lines) {
     M['things with no owner anybody knows'] = each(o => o.owned.lost.length);
     M['things in two hands'] = each(o => o.owned.twice.length);
     M['debts and promises open'] = each(o => o.owned.debts.length + o.owned.words.length);
+  }
+  const W = lines.filter(o => o.k === 'c');
+  if (W.length) {
+    Object.assign(M, sums(W.map(o => o.wrongs)));
+    const F = W.map(o => o.feared).filter(Boolean),
+      share = f => Math.round((100 * F.reduce((n, o) => n + f(o), 0)) / (F.reduce((n, o) => n + o.grown, 0) || 1)),
+      // of those who live where the dead were from, how many know of it after so many days
+      know = (a, b) => (l => Math.round((100 * l.reduce((n, o) => n + o[3], 0)) / (l.reduce((n, o) => n + o[2], 0) || 1)))(F.flatMap(o => o.of).filter(o => o[1] >= a && o[1] < b)); // prettier-ignore
+    M['roads: grown people who were there when somebody was killed or robbed, %'] = share(o => o.there);
+    M['roads: who lost somebody there, %'] = share(o => o.lost);
+    M['roads: who were told of it, %'] = share(o => o.told);
+    M['roads: who have gone for years and nothing happened, %'] = share(o => o.sure);
+    M['roads: know of a death of their own place within 8 days, %'] = know(0, 8);
+    M['roads: know of it after 24 to 48 days, %'] = know(24, 48);
   }
   const C = stories(lines);
   M['chains of deeds'] = C.length;

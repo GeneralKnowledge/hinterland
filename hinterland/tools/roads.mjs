@@ -73,7 +73,7 @@ console.log(`met strangers in peace ${per(T.met)}, robbed by them ${per(T.robbed
 console.log(`dead of it: ${per(T.dead)} (${T.dead} in all), ${((100 * T.dead) / trips).toFixed(1)} to 100 journeys; by year ${JSON.stringify(year)}`);
 console.log(`beside a road: ${((100 * T.beside) / (T.robbed + T.fights)).toFixed(0)}% of the fights. By the nearest place where strangers stop:`);
 console.log('  ' + Object.entries(spot).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${per(n)}`).join(', ')); // prettier-ignore
-console.log('what they did: ' + ['warned', 'cart waits', 'road feared', 'guards refused', 'guards lent', 'nobody would go', 'watch set out', 'watch never came home'].map(k => `${k} ${per(kinds[k] ?? 0)}`).join(', ')); // prettier-ignore
+console.log('what they did: ' + ['warned', 'asked to go along', 'paid to go along', 'will not take that road', 'swears it is safe', 'cart waits', 'road feared', 'guards refused', 'guards lent', 'nobody would go', 'watch set out', 'watch never came home'].map(k => `${k} ${per(kinds[k] ?? 0)}`).join(', ')); // prettier-ignore
 for (const [k, l] of Object.entries(tried)) {
   const near = (from, to) => l.reduce((n, { e, fell }) => n + fell.filter(o => hyp(o.at, e.at) < 450 && o.day > e.day + from && o.day <= e.day + to).length, 0);
   if (l.length) console.log(`  ${{ beat: 'a watch that beat somebody', nothing: 'a watch that found nobody', badly: 'a watch that was beaten', none: 'nobody went' }[k]}: ${l.length} times; dead near there in the 40 days before ${near(-41, -1)}, in the 40 days after ${near(0, 40)}`); // prettier-ignore

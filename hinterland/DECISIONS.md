@@ -574,6 +574,23 @@ Reuben: "it shouldn't just be a decoration system. Furniture should have purpose
 - One sees the lid up, the door open, and which way the feet went. The name one has to hear from somebody there: it gets known by being seen, or by new shoes. Then one can ask for it back, or let them keep it, and both are talked about.
 - Some bring it back by themselves. Most of those who take something are not bad, and it weighs on them.
 
+## Strangers from far lands (1 January 2027)
+
+Reuben: "samurai comes, starts a family, gets a trade. Generations later, there's a slight Japanese twist to his family and their way of doing things." Many lands, and it may as well end badly.
+
+- **No samurai is written anywhere.** A land is eight traits (sun, sea, high, dry, herds, crowd, order, war) and what its people do at the door, at table, at a grave follows from them. He is what
+  comes out where order, war and sea are high. Lands have no names here: villagers say what they were told ("the islands where the sun comes up"). They are likenesses of places, not the places.
+- **Nobody decides how it goes with them.** They get a house, a trade that few have there, some coin, and then live by the same rules as everybody. Some ask, some mock; after a year they belong there,
+  or they go on, or are made to feel that they should.
+- **What is handed on is done, not told.** A child does what is done at home, less of what the lane laughs at. Each family holds on to two or three things and the rest wears off. When a thing has
+  become weak, whoever does it no longer knows why: that is the slight twist. Measured over eight worlds: of eleven ways about nine are left in the children, six or seven in the grandchildren, four after that, and
+  of those one or two as they were once done. Everybody else has less than one.
+- **It goes out of the house by two doors.** A friend takes up one thing; a school teaches what one does with the body, and may outlive its master. What four in ten do there, three in ten of them no kin,
+  is the place's own, and is laughed at no longer.
+- **Half of all new games have such a family already**, because a year is 56 hours of play and nobody would live to see four generations. Somebody new comes in the first half year where there is none, and then
+  every four to seventeen years: more often, and a stranger would be nothing strange.
+- Only Birchholt and Ashcote, because only there families are kept whole. Cities get quarters of their own instead (`quarters`, in the trade's places), with the same ways.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

@@ -741,6 +741,9 @@ gone, and three of the ten places where they stop (halfway along a road, always 
 - Who fights whom, and how a fight ends, is as it was. Pedlars and pilgrims still fight by chance: that is Reuben's to decide.
 - Look with `node hinterland/tools/roads.mjs <folder of longrun.mjs>`, which also says what became of a place after a watch had been there. `measures.mjs` says how many know what.
 
+**What outlives the people it began with** (Reuben, the same evening: "institutional continuity") is counted once a year (`tools/institutions.mjs`, shown by `measures.mjs`): families with a third generation, shops that go on in other hands, trades
+still followed, places lived in again, customs held to by people who were not there when they began, offices that stay in a family, and how long weighty things are known, at first hand or by hearsay.
+
 **Wrongs that could be put right** (Reuben, 1 January 2027: "unresolved known contradictions") are counted in every long run since (`tools/wrongs.mjs`, shown by `measures.mjs`): somebody was punished for what another did, somebody alive
 knows better, nobody has said so, and they are still thought guilty. It shows whether the world can correct itself. It need not always: the number is there to be looked at, not to be brought to nothing.
 

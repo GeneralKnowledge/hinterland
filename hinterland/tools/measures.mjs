@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stories } from './breadth.mjs';
 import { sums } from './wrongs.mjs';
+import { lasting } from './institutions.mjs';
 
 const YEAR = 96,
   mid = l => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) / 2)] ?? 0,
@@ -79,6 +80,7 @@ export function measured(lines) {
     M['roads: know of a death of their own place within 8 days, %'] = know(0, 8);
     M['roads: know of it after 24 to 48 days, %'] = know(24, 48);
   }
+  Object.assign(M, lasting(lines));
   const C = stories(lines);
   M['chains of deeds'] = C.length;
   M['  through 3 parts of the game or more, %'] = Math.round((100 * C.filter(s => s.files > 2).length) / (C.length || 1));

@@ -17,6 +17,7 @@ fs.mkdirSync(dir, { recursive: true });
 const load = async seed => {
   const { told } = await import('/hinterland/js/told.js'),
     { inVillage, inCity } = await import('/hinterland/tools/wrongs.mjs'),
+    { Institutions } = await import('/hinterland/tools/institutions.mjs'),
     g = window.game,
     T = () => g.roads.trade;
   document.getElementById('title').hidden = true;
@@ -364,6 +365,11 @@ const load = async seed => {
       by = h => l.filter(p => Object.values(p.fears ?? {}).some(f => f[0] === h)).length;
     return w && { grown: l.length, there: by(0), lost: by(1), told: by(2), sure: l.filter(p => Object.values(p.walked ?? {}).some(n => n > 7)).length, of: Object.entries(w.s.fell ?? {}).filter(([, f]) => f.n && w.day - f.day < 48).map(([e, f]) => [+e, Math.round(w.day - f.day), w.at(f.of).filter(p => w.age(p) > 15).length, w.at(f.of).filter(p => w.age(p) > 15 && p.fears?.[e]).length]) }; // prettier-ignore
   };
+  // what outlives the people it began with: tools/institutions.mjs
+  const lasts = new Institutions(g);
+  lasts.look();
+  put('i', { day: g.date(), ...lasts.stands() });
+  put('g', { day: g.date(), ...generations() });
   let day = 0;
   window.longrun = async days => {
     for (let d = 0, ms = 0, most = 0; d < days; d++) {
@@ -391,6 +397,12 @@ const load = async seed => {
         fault(g.date(), 'books', e);
       }
       if (day % 8 === 0) {
+        try {
+          lasts.look();
+          if (day % 96 === 0) put('i', { day: g.date(), ...lasts.stands() });
+        } catch (e) {
+          fault(g.date(), 'institutions', e);
+        }
         if (day % 48 === 0) {
           const all = { book: g.ledger.s, ...g.worlds() },
             bad = odd(all);

@@ -15,6 +15,7 @@
 // A new thing that can happen is a line in HAPS; a new answer is a line in ASKS. Neither may say which people it is for.
 import { hash } from './random.js';
 import { shared, custom, DID } from './lived.js';
+import { word } from './memory.js';
 import { because } from './ledger.js';
 import { number } from './campday.js';
 
@@ -22,7 +23,7 @@ const { min, max, abs, floor, round, hypot, log } = Math,
   clamp = (v, a = -1, b = 1) => max(a, min(b, v)),
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   cap = s => s.replace(/(^| )([a-z])/g, (m, a, l) => a + l.toUpperCase()),
-  named = t => (/^(wolf|stag|bear|raven|pit|forest|village|road)$/.test(t) ? 'the ' + t : t),
+  named = t => (word(t) !== t ? 'somebody' : /^(wolf|stag|bear|raven|pit|forest|village|road)$/.test(t) ? 'the ' + t : t),
   // Something one can point at. What was done or said among themselves is remembered too, but nobody swears by it.
   noun = t =>
     typeof t === 'string' &&

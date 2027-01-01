@@ -43,7 +43,7 @@ export class Folk {
   }
   at(node) {
     const real = this.trade.residents.at(node);
-    if (real?.length) return real;
+    if (real) return real; // nobody, where it is known that nobody lives there any more
     const { folk } = this.s;
     if (this.of !== folk) {
       // who lives where, put together once
@@ -64,7 +64,8 @@ export class Folk {
       p = { id, name: this.trade.name('folk', not), node, care: this.r(), coin: Math.floor(4 + 30 * this.r() ** 2), bread: 4 + Math.floor(4 * this.r()), ...o }; // prettier-ignore
     p.coin = this.trade.purses.take(node, p.coin); // it was in the place already
     s.folk[id] = p;
-    (this.home[node] ??= []).push(p);
+    // in a game that has just been read back nobody has asked yet who lives where (at): then they are found there with the others
+    if (this.of === s.folk) (this.home[node] ??= []).push(p);
     return p;
   }
   // What two people are to each other: from 0, nothing, to 1, very close. It stays as it is.
@@ -187,13 +188,14 @@ export class Folk {
       if (q && !q.gone) q.coin += o.n;
       else trade.purses.put(o.node, o.n);
       if (owner) {
-        owner.gone = 'caught';
         // there are people who will still have them
         const G = trade.s.gangs.toSorted((a, b) => Math.hypot(a.x - node.x, a.z - node.z) - Math.hypot(b.x - node.x, b.z - node.z))[0]; // prettier-ignore
         if (G && owner.care < 0.5) {
-          G.men.push(trade.man(1, { n: owner.name }));
-          owner.gone = 'robber';
-        }
+          const m = trade.man(1, { n: owner.name });
+          G.men.push(m);
+          if (owner.real) trade.residents.lets(owner, m.i, 'robber');
+          else owner.gone = 'robber';
+        } else owner.gone = 'caught';
       }
       for (const a of this.s.asks) if (a.kind === 'who' && a.thief === o.who && !a.over) this.needs.end(a, by === 'you' ? 'you' : 'other'); // prettier-ignore
       trade.note('thief found', node, { by, to: o.node, name: owner?.name, w: 1 });
@@ -233,7 +235,7 @@ export class Folk {
       const N = trade.s.nodes[n.id],
         here = this.at(n.id);
       if (needs.folk(n) < 7 || trade.residents.own(n.id)) continue;
-      while (here.length < EACH) here.push(this.join(n.id));
+      while (here.length < EACH && !trade.residents.at(n.id)) here.push(this.join(n.id));
       const price = needs.price(n.id, 'food'),
         full = needs.spare(n.id, 'food') > 0;
       // those who really live there earn and eat where they live

@@ -21,8 +21,10 @@ import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
 import { FROM } from './feastday.js';
 import { hash } from 'base/random.js';
+import { GEAR } from 'base/crowd.js';
 
-const KEY = '-1,1';
+const KEY = '-1,1',
+  PRACTICE = { staff: 'spear-thrust', wrestle: 'fighting-idle', dance: 'dance', sitstill: 'sit-ground-idle' };
 export const TOWN = KEY + ':2',
   FARM = KEY + ':3'; // where they are, as weald/js/shire.js numbers its places
 const FIRST = 50000, // their ids in base/world.js begin here, far from any it gives out
@@ -69,7 +71,8 @@ export class Village {
         console.warn('The village could not be read, and begins again.', e);
         this.b = null;
       }
-    if (!this.b) {
+    const past = !this.b;
+    if (past) {
       const o = found({ seed: this.g.st.seed, town: set.places[TOWN], village: set.places[FARM] });
       this.from = today - ((((today - HARVEST) % YEAR) + YEAR) % YEAR) - YEAR;
       this.heard = []; // what the traveller has been told, by event
@@ -91,7 +94,7 @@ export class Village {
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
-    more(this.L); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home (lives/more.js)
+    more(this.L, { past }); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home, somebody from a far land (lives/more.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
     this.L.healer.begin([Math.round(o.x), Math.round(o.z)]); // somebody may go and live in the wood, and make medicine (lives/healer.js)
     if (this.g.outcasts) this.L.law.site = (from, n) => this.g.outcasts.glade(from, n);
@@ -190,7 +193,8 @@ export class Village {
   #gone(
     e = this.b.w.events.findLast(
       e =>
-        (e.kind === 'wandered' || (e.kind === 'wentoff' && /^a (trade|master)$/.test(e.what))) &&
+        (e.kind === 'wandered' ||
+          (e.kind === 'wentoff' && /^(a (trade|master)|nowelcome|the road)$/.test(e.what))) &&
         e.day === this.b.day,
     ),
   ) {
@@ -202,7 +206,7 @@ export class Village {
     const x = this.b.get(p),
       t = this.L.temper(p);
     for (const [k, n] of Object.entries(this.L.learning.s?.knows[p] ?? {})) trade.lives.learns(p, k, n); // what they have learned they take along
-    trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, hues: this.L.hues(p), mind: p }] }); // prettier-ignore
+    trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, hues: this.L.hues(p), mind: p, ...(this.L.afar.of(p) && { afar: structuredClone(this.L.afar.of(p)) }) }] }); // prettier-ignore
   }
   // Once a day, whoever is near or not: the carts and the villages tell each other, always as things stand in the morning.
   #tells() {
@@ -447,6 +451,7 @@ export class Village {
         dye: L.job(p) ? undefined : L.poor.is(p) ? [5, 8, 1][id(p) % 3] : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
         hood: +(id(p) % 4 === 0),
         ill: !!r.ill,
+        brought: L.afar.wears(p) ?? undefined, // how they dress where somebody of theirs came from (lives/afar.js)
       };
     if (r.ill) o.health = Math.min(was?.health ?? 1, 0.5);
     else if (was?.ill) o.health = 1;
@@ -492,6 +497,8 @@ export class Village {
       if (t >= from && t < to)
         return { doing: 'gathering', to: r.id, round: r.at, side: r.who.indexOf(p) / r.who.length };
     }
+    const art = t < 0.055 && L.afar.practice(p); // what somebody from a far land teaches them, before work (lives/afar.js)
+    if (art) return { doing: 'gathering', to: +art.by.slice(1), side: art.side, wide: art.by === p ? 0.1 : 3.2, act: PRACTICE[art.way], ...(art.way === 'staff' && { gear: GEAR.spear }) }; // prettier-ignore
     const j = this.g.law?.crowd(p, t); // somebody stands in front of everybody
     if (j) return j;
     const c = this.calls?.get(p);
@@ -558,7 +565,7 @@ export class Village {
       come = g.life?.now?.comes?.(p, again); // they have come because they want something themselves (life/callers.js)
     l.push({
       text: this.reply ?? come?.says ?? said.hail(p),
-      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
+      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.${!this.reply && !come && L.afar.greets(p) ? ` ${cap(L.afar.greets(p))}.` : ''}`, // prettier-ignore
       mark: L.feel(p, you),
     });
     if (come) return [...l, ...come.rows];
@@ -607,6 +614,8 @@ export class Village {
     const f = L.feel(p, you);
     l.push({ head: 'Family' }, { text: f < -0.45 ? 'That is none of your business.' : said.family(p) });
     if (f < -0.45) return l;
+    const far = L.afar.lines(p);
+    if (far.length) l.push({ head: 'From far away' }, ...far);
     const wants = r.wants
       .map(w => said.want(p, w))
       .filter(Boolean)
@@ -832,6 +841,30 @@ export class Village {
     n = Math.round(n);
     if (n > 0) L.brings(h, what, n);
     else if (n < 0 && L.has(h, what)) L.leaves(h, what, Math.min(-n, L.has(h, what)));
+  }
+  // Who somebody is, for wherever they go (base/residents.js). What they are to each other stands in the book here, and stays there.
+  self(id) {
+    const { L, b } = this;
+    if (!L || !/^p\d+$/.test(id) || !b.w.people.some(o => o.id === id) || !b.is(id)) return null;
+    const t = L.temper(id),
+      kin = {},
+      put = (l, is) => l.forEach(q => q && q !== id && b.is(q) && (kin[q] ??= is)),
+      { father, mother } = b.get(id);
+    put([L.kin.wed(id)], 'wed');
+    put([father, mother], 'parent');
+    put(L.kin.children(id), 'child');
+    put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
+    return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
+  }
+  // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.
+  takes(node, q) {
+    const s = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
+    if (!s || !/^p\d+$/.test(q.was)) return null;
+    this.#catch();
+    if (!this.b.w.people.some(o => o.id === q.was)) return null;
+    const e = this.L.comesHome(q.was, this.L.at[s], q.coin);
+    this.done = -1;
+    return e && q.was;
   }
   goes(id, why, how = null) {
     if (why === 'dead' && how) {

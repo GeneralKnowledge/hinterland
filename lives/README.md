@@ -89,6 +89,16 @@ villages somebody was judged for what another did (9 without), and in 13 it came
 So that a village does not grow for ever, small events of more than a year ago that nobody knows of and nothing names are let go of (`Book.letgo`, every 48 days).
 **So never keep an event's id outside the record**, and a place in the list of events only as `seen` in a part that `#letgo` in `days.js` knows of.
 
+## Somebody from far away
+
+`afar.js`, begun by `more.js`. Somebody comes alone from a land worked out in `base/faraway.js`, with a name, a calling, one thing from home and eleven ways of doing things. They live like
+everybody else; this file keeps only what they do differently and hands it on: at home to children and whoever marries in, to a friend, in a school. `past` at the beginning of a world: one of the
+old came from far away, and the family has lived with it since.
+
+    node lives/tools/afar.mjs 1 8 26       # what became of them, and what is left in each generation
+    node lives/tools/afar.mjs tell 3 30    # one world: their years, and the family in its own words
+    node hinterland/tools/afar.mjs 3 /tmp/afar   # the same in the game, with pictures of a room and of the school
+
 ## What wealth brings
 
 `sway.js`, only where `rest.sway` is set, as Hinterland's village does; the sixty were measured without it. A house with more than the others lends to

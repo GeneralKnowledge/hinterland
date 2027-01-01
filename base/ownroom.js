@@ -109,7 +109,9 @@ export function words(holds, arm = () => 'a weapon') {
 // ------------------------------------------------------------------ who comes by, and what they do
 // How likely it is that somebody looks in on one day: d metres from where people live, the door open or shut, for how many days nobody has been there.
 export const looksIn = (d, open, gone) =>
-  gone < 2 ? 0 : min(0.5, 0.035 * Math.exp(-max(0, d - 250) / 800) * (open ? 2.5 : 1) * (gone > 20 ? 1.5 : 1));
+  gone < 2
+    ? 0
+    : min(0.5, 0.035 * Math.exp(-max(0, d - 250) / 800) * (open ? 2.5 : 1) * (gone > 20 ? 1.5 : 1));
 // Somebody has looked in and seen what is there. who: { care, hungry, poor } from 0 to 1. Gives what they carry off, or null: most people leave another's things
 // alone, unless they need them. As in folk.js, nobody is a thief, and whoever goes hungry takes food and not the silver.
 export function tempted(holds, { care, hungry, poor }) {

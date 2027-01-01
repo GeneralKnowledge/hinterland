@@ -220,7 +220,7 @@ export class OwnRoom {
       late = this.g.craft.dark() > 0.4 || this.g.date() % 1 > 0.5;
     for (const p of o.has) {
       const r = reach(p, x, z);
-      if (r > 0.75) continue;
+      if (r > 0.95) continue;
       const d = 0.3 + 0.3 * r,
         add = (label, act, more = 0) => l.push({ d: d + more, label, act });
       if (p.kind === 'bed')

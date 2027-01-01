@@ -19,6 +19,7 @@ import { odd } from './oddly.js';
 import { AFTER_ROAD, ROAD } from './encounters.js';
 import './wayside.js'; // puts more of them there
 import { SPECIAL } from './specials.js'; // and so does this
+import './waymade.js'; // and this, which makes them out of what has happened
 
 const { floor, max, min, round } = Math,
   OFTEN = 0.02, // a day, at a place with people one could ask
@@ -719,7 +720,8 @@ export class Happens {
     if ((o.key ?? kind) in had || this.busy(p, !!KINDS[kind].road)) return null;
     had[o.key ?? kind] = this.day;
     // to whoever plays none of them comes a second time, and those there is only one of to nobody else
-    if (KINDS[kind].special || (KINDS[kind].road && p.id === 'you')) (book.once ??= {})[kind] = o.key;
+    if (KINDS[kind].special || (KINDS[kind].road && !KINDS[kind].many && p.id === 'you'))
+      (book.once ??= {})[kind] = o.key;
     const h = { id: book.next++, kind, who: p.id, name: p.name, node, day: this.day, by: this.day + 2 + floor(4 * this.r()), ...o }; // prettier-ignore
     if (h.from) h.e = h.from;
     book.live.push(h);

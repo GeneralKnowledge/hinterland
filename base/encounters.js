@@ -38,8 +38,9 @@ const past = (H, n, kind, days = 30, r = LAND) => H.trade.ledger?.deeds({ kind, 
   fresh = (H, p, key) => !H.has(p, key),
   side = (H, h) => H.trade.s.nodes[h.node].side,
   // From one hand into another: a person, a band, or the purse of a place.
-  // Nobody makes any, and none is gone: where there is nobody left to take it, it stays where it is.
+  // Nobody makes any, and none is gone: where there is nobody left to give or to take it, it stays where it is.
   hands = (H, p, n, to) => {
+    if (!p) return 0;
     const c = max(0, min(floor(p.coin), n)),
       has = typeof to === 'string' ? (H.trade.gang(to) ?? H.trade.s.nodes[to]) : to;
     if (!has) return 0;

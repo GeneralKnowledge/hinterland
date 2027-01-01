@@ -140,6 +140,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `oddly.js` | Those that nobody has thought of: anything in the world, crossed with what can be the matter with it and what one can do about it, by what the thing is like. It goes on from one person to the next |
 | `encounters.js` | Meetings on the road, as further kinds of `happens.js` (`road: true`): somebody wants something of one person out there, and it may not be true. Each comes of a deed or a want that is so; `AFTER_ROAD` is what the others make of it |
 | `wayside.js`, `specials.js` | More meetings on the road, written one by one, and those there is only one of in a whole land. They put themselves among the others |
+| `waymade.js` | Meetings on the road that nobody has written: what has happened (`FACTS`), who could come because of it (`ROLES`), what they want, what they do not say, what one can do. What is done is a deed, and brings the next one. A new kind of deed needs one line in `FACTS` |
 | `sickness.js` | Illness in the whole land, one share for each place, carried by those who travel (`trade.sickness`) |
 | `tales.js` | What is told of a deed, place by place: it goes along with whoever travels and changes on the way, a place keeps a few, a seat with birds hears it as it was; and the name a place gives to somebody it knows only by how they do things (`trade.tales`, off unless `set.tales`) |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |

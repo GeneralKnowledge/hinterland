@@ -133,7 +133,7 @@ export class Carried {
       if (p.late === 16 && !p.stormed) {
         const at = trade.nearNode(p),
           to = trade.node[p.to];
-        p.stormed = trade.note('held up', p, { node: at.id, from: p.from, to: to?.id, name: p.men[0]?.n, what: this.most(p), w: 0 })?.id; // prettier-ignore
+        p.stormed = trade.note('sat out the storm', p, { node: at.id, from: p.from, to: to?.id, name: p.men[0]?.n, what: this.most(p), w: 0 })?.id; // prettier-ignore
       }
     }
   }

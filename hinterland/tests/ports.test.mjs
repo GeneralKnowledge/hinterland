@@ -57,7 +57,7 @@ test('fish is carried inland, and where it is dear there is a reason that can be
       [
         'gone dear',
         'changed the pot',
-        'held up',
+        'sat out the storm',
         'salt ran out',
         'changed nets',
         'word came',

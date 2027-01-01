@@ -997,7 +997,7 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`there was no salt left in ${name(e.node)}${e.days > 2 ? ` after ${e.days} days without sun on the pans` : ''}, and the catch went back into the sea.`); // prettier-ignore
     case 'changed nets':
       return up(`${e.name} of ${name(e.node)} fishes with ${e.what} now: ${e.what === 'lines' ? 'fewer, and they keep better' : 'there is salt enough for a full net'}.`); // prettier-ignore
-    case 'held up':
+    case 'sat out the storm':
       return up(`the storm held up the cart from ${name(e.from)} ${e.to ? `to ${name(e.to)}` : 'on the road'}${e.what ? `, with ${GOODS[e.what].many} on it` : ''}.`); // prettier-ignore
     case 'came spoilt':
       return up(`the fish from ${name(e.from)} could be smelled before the cart was through the gate of ${name(e.node)}.`); // prettier-ignore

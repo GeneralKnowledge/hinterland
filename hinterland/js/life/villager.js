@@ -43,11 +43,11 @@ export function about(L, p) {
 }
 const RIGHT = { ...Object.fromEntries(WRONG.map(k => [k, true])), keptit: true };
 
-// What somebody thinks of one now, beside what they thought yesterday.
+// What somebody thinks of one now, beside what they thought yesterday: for one of them, and for several.
 const thinks = (now, was) =>
   now > was
-    ? now < -0.15 ? 'A little less cold than yesterday' : now > 0.5 ? 'Would stand up for you' : 'Likes you better than yesterday'
-    : now < -0.3 ? 'Wants nothing more to do with you' : now > 0.3 ? 'Still fond of you, but a little less' : 'Likes you less than yesterday'; // prettier-ignore
+    ? now < -0.15 ? 'is|are a little less cold to you' : now > 0.5 ? 'would|would stand up for you' : 'likes|like you better'
+    : now < -0.3 ? 'wants|want nothing more to do with you' : now > 0.3 ? 'is|are still fond of you, but a little less' : 'likes|like you less'; // prettier-ignore
 
 export class Villager {
   static id = 'villager';
@@ -250,10 +250,12 @@ export class Villager {
     if (feast) lines.push({ text: `That was ${feast.name}. ${{ good: 'They will talk about it until autumn.', fair: 'Nobody went home hungry, and nobody went home full.', poor: 'It was a thin one, and some of them are looking for somebody to blame.' }[feast.how]}`, small: brought > 7 ? 'What your house brought was seen by everybody.' : brought > 0 ? 'Your house brought something. It was noticed that it was not much.' : 'Your house brought nothing, and that was noticed.' }); // prettier-ignore
     const did = say(mine).slice(0, 7);
     if (did.length) lines.push({ head: 'What people will remember of you' }, ...did.map(t => ({ text: `${up(t)}.` }))); // prettier-ignore
-    if (turned.length) lines.push({ head: 'Who thinks otherwise of you since yesterday' }, ...turned.map(q => ({ text: up(yours(L, me, q)), small: thinks(L.feel(q, me), first.feel[q]) }))); // prettier-ignore
+    const by = {};
+    for (const q of turned) (by[thinks(L.feel(q, me), first.feel[q])] ??= []).push(yours(L, me, q));
+    if (turned.length) lines.push({ head: 'Who thinks otherwise of you since yesterday' }, ...Object.entries(by).map(([how, l]) => ({ text: `${up(l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0])} ${how.replace(/^(\w+)\|(\w+)/, l.length > 1 ? '$2' : '$1')}.` }))); // prettier-ignore
     const heard = say(others).slice(0, 3);
     if (heard.length) lines.push({ head: 'And without you' }, ...heard.map(t => ({ text: `${up(t)}.` })));
-    if (coin) lines.push({ head: 'In the chest' }, { text: coin > 0 ? `${up(coins(coin))} more than yesterday.` : `${up(coins(-coin))} less than yesterday.` }); // prettier-ignore
+    if (coin) lines.push({ head: 'In the chest' }, { text: `${up(coins(Math.floor(L.has(h, 'coin'))))}. With what you have on you that is ${Math.abs(coin)} ${coin > 0 ? 'more' : 'fewer'} than yesterday: a house buys and sells every day.` }); // prettier-ignore
     if (open.length) lines.push({ head: 'What is still there this morning' }, ...open.map(text => ({ text }))); // prettier-ignore
     const met = [...new Set(first.log.filter(x => x[2]).map(x => x[2]))];
     after(g, {

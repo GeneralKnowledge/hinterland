@@ -118,8 +118,8 @@ export class HomeAgain {
       ids = Object.keys(all);
     // one in so many is asked each day, in turn
     for (let i = day % 16; i < ids.length; i += 16) {
-      const o = all[ids[i]];
-      if (!o.at || day - o.at < YEAR || !o.home || !trade.s.nodes[o.home] || this.r() > 0.03) continue;
+      const o = all[ids[i]]; // gone, if they have just left with somebody who was asked before them
+      if (!o?.at || day - o.at < YEAR || !o.home || !trade.s.nodes[o.home] || this.r() > 0.03) continue;
       const p = residents.person(ids[i]);
       if (!p || p.gone || !p.free || p.node === o.home) continue;
       const here = residents.kin(p.id).length,

@@ -199,6 +199,21 @@ test('what happens to somebody who is away waits for them, and is answered once,
   }
   assert.ok(n >= 2);
 });
+test('who has taken the traveller in is known again wherever they live by then, until it has been returned', () => {
+  const { o, l, goes } = begin(),
+    you = { id: 'you' };
+  for (const q of l.slice(0, 7)) o.thanks(you, q, 1);
+  o.thanks(you, l[6], 2);
+  assert.equal(o.s.words.filter(w => w.by === 'you').length, 6); // the last six, and nobody twice
+  assert.equal(o.thanked('you', l[0].id), null);
+  goes(60); // nobody waits for it, and nobody is told that a word was broken
+  o.renamed(l[3].id, 'elsewhere:1');
+  assert.ok(o.thanked('you', 'elsewhere:1') && !o.thanked('you', l[3].id));
+  o.thanked('you', 'elsewhere:1', true);
+  assert.equal(o.thanked('you', 'elsewhere:1'), null);
+  assert.ok(o.thanked('you'));
+  assert.ok(!o.s.stood.you);
+});
 test('somebody who dies out there under another name leaves what they had, and what they owed, to their house', () => {
   let n = 0;
   for (let seed = 1; seed < 30 && n < 3; seed++) {

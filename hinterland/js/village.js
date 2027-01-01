@@ -577,6 +577,7 @@ export class Village {
     const ours = g.life?.now?.lines?.(p, again) ?? [], // what there is between the two of them, if one is of this place oneself
       named = ours.findIndex(x => x.head);
     l.push(...(named < 0 ? ours : ours.slice(0, named)));
+    l.push(...(g.wants?.lines(r.name) ?? []));
     add(g.creed?.beside(p, again));
     if (named >= 0) l.push(...ours.slice(named).map(x => (x.head ? { ...x, open: true } : x)));
     l.push(...later);

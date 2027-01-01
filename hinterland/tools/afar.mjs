@@ -69,7 +69,7 @@ if (out && got) {
         D = o.room.door;
       console.log(JSON.stringify(o.who.brought));
       g.indoors.hands(g.st)[0]?.act();
-      director.begin({ name: 'room', seconds: 2, T: 0.45, sky: 'fair', from: { ...o.d }, ease: 'even', hand: 0, stop: 11, bright: 1.5, cam: [{ at: [D.x - e.ox * 0.45, 1.75, D.z - e.oz * 0.45], look: [D.x - e.ox * 4, 0.7, D.z - e.oz * 4], fov: 74 }, { at: [D.x - e.ox * 0.45, 1.75, D.z - e.oz * 0.45], look: [D.x - e.ox * 4, 0.7, D.z - e.oz * 4], fov: 74 }] }); // prettier-ignore
+      director.begin({ name: 'room', seconds: 2, T: 0.45, sky: 'fair', from: { ...o.d }, ease: 'even', hand: 0, stop: 11, bright: 1.5, cam: [{ at: [D.x - e.ox * 0.3, 1.45, D.z - e.oz * 0.3], look: [D.x - e.ox * 4, 0.7, D.z - e.oz * 4], fov: 74 }, { at: [D.x - e.ox * 0.3, 1.45, D.z - e.oz * 0.3], look: [D.x - e.ox * 4, 0.7, D.z - e.oz * 4], fov: 74 }] }); // prettier-ignore
       const r = still();
       director.finish();
       return r;

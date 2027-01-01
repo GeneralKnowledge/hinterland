@@ -173,7 +173,7 @@ test('people who do not know what to do ask whoever comes by, and do as they are
       g.h.hands(g.st)[0].act();
       says(g.page());
       for (let i = 0; i < 3 && !h.did; i++) says({ ...g.page(), text: g.page().replies[0][1]() }); // on the road the first only makes it clearer, and a riddler has three questions
-      assert.ok(h.did && h.told === 'you');
+      assert.ok(h.did && h.told === 'you', `${kind} ${h.did} ${h.told}`);
       n++;
     }
   }

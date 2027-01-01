@@ -9,6 +9,7 @@ import { Crops } from 'base/crops.js';
 import { GEAR } from 'base/crowd.js';
 import { Garden, CROPS, named } from 'base/garden.js';
 import { Leaf } from 'base/leaf.js';
+import { Parley } from 'base/parley.js';
 import { TOUCH } from 'base/stage.js';
 import { bearing, YEAR } from 'base/world.js';
 import { standing, turn as harvest } from 'base/fieldwork.js';
@@ -128,6 +129,11 @@ export class Homesteads extends Part {
     this.inside = new AtHome();
     this.homes.also = () => this.#smoke();
     this.leaf = new Leaf({ title: () => this.title, onShut: () => g.shell.play(), lines: () => this.page() });
+    this.chat = new Parley({
+      title: () => this.title,
+      onShut: () => g.shell.play(),
+      lines: () => this.page(),
+    });
   }
   // ------------------------------------------------------------------ beginning, saving, days going by
   begin(seed, state) {
@@ -662,15 +668,15 @@ export class Homesteads extends Part {
         : [];
     }).concat(season(day) > 0.7 ? [{ text: 'It is too late in the year to sow anything.' }] : []); // prettier-ignore
   }
-  #open(title, lines) {
+  #open(title, lines, leaf = this.leaf) {
     this.title = title;
     this.page = lines;
     this.on = this.near[0];
-    this.g.shell.aside(this.leaf);
+    this.g.shell.aside(leaf);
   }
   talk(p) {
     this.reply = null;
-    this.#open(p.name, () => this.#talking(p));
+    this.#open(p.name, () => this.#talking(p), this.chat);
   }
   #talking(p) {
     const { o, h, who } = p.at,
@@ -688,7 +694,7 @@ export class Homesteads extends Part {
       ],
       again = text => {
         this.reply = text;
-        this.leaf.start();
+        this.chat.start();
       },
       act = (label, f) => l.push({ act: [label, f] }),
       young = life.age(who) < 12,

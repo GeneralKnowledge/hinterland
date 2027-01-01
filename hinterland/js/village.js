@@ -19,6 +19,7 @@ import { begin as more } from 'lives/more.js';
 import { Stock } from './village/stock.js';
 import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
+import { FROM } from './feastday.js';
 import { hash } from 'base/random.js';
 
 const KEY = '-1,1';
@@ -85,6 +86,7 @@ export class Village {
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
+    this.L.feasts.late = true;
     this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
@@ -167,6 +169,7 @@ export class Village {
     const end = performance.now() + ms;
     if (this.owes) this.#tells();
     while (this.b.day < this.today && performance.now() < end) {
+      this.#sits();
       this.L.step();
       this.#housed();
       this.#tells();
@@ -175,7 +178,13 @@ export class Village {
       this.#late();
       this.#news();
     }
+    if (this.b.day >= this.today && this.g.date() % 1 >= FROM - 0.015) this.#sits();
     return this.b.day >= this.today;
+  }
+  // On a feast day everybody goes to the tables when it is time, and only then it is settled how full they are.
+  #sits() {
+    const n = this.b.w.events.length;
+    if (this.L.feasts.sits()) this.#news(n);
   }
   // Whoever has gone on from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
   #gone(
@@ -206,11 +215,11 @@ export class Village {
     for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
   }
   // What the carters take along from here.
-  #news() {
+  #news(from = 0) {
     const { b, L } = this,
       { trade } = this.g.roads ?? {};
     if (!trade || this.#before()) return;
-    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
+    for (let i = b.w.events.length; i-- > from && b.w.events[i].day >= b.day - 1;) {
       const e = b.w.events[i],
         node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
       if (e.day === b.day && e.by !== L.rest.you && e.to !== L.rest.you) ofVillage(trade, node, e, id => id && b.get(id).name, id => id); // prettier-ignore

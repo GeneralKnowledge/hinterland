@@ -87,8 +87,9 @@ export function saving(g) {
     g.clearing.load(l.stains);
     g.living.begin(g.date());
   }
-  function afresh(seed, valley) {
-    begin(st, { seed, era: START });
+  // era: the date on which it begins, if it is another one than always
+  function afresh(seed, valley, era = START) {
+    begin(st, { seed, era });
     settle({}, valley);
     weather.n = 0;
   }

@@ -102,6 +102,18 @@ export class Feasts {
   }
 
   // ---- a day
+  // late: a game that goes by the hour, and not only by the day, has them sit down when the hour has come (sits()), with what is on the shelf by then.
+  late = false;
+  sits() {
+    const k = this.on && this.s.due;
+    if (k === undefined || k === false) return false;
+    delete this.s.due;
+    for (const place of this.places) this.#feast(place, k);
+    for (const h in this.s.store) this.#back(h); // what nobody was there to eat goes back to whoever it came from
+    this.s.store = {};
+    this.s.party = {};
+    return true;
+  }
   step() {
     if (!this.on) return;
     const n = this.next;
@@ -109,13 +121,10 @@ export class Feasts {
     for (const place of this.places) {
       if (n.in === READY) this.s.party[place] = this.#hunters(place);
       if (n.in) this.#ready(place, n);
-      else this.#feast(place, n.k);
     }
     if (n.in) return;
-    // What nobody was there to eat goes back to whoever it came from.
-    for (const h in this.s.store) this.#back(h);
-    this.s.store = {};
-    this.s.party = {};
+    this.s.due = n.k;
+    if (!this.late) this.sits();
   }
   #homes(place) {
     return this.L.rest.homes.filter(
@@ -362,6 +371,7 @@ export class Feasts {
     const { L, b, s } = this,
       debt = i => b.w.debts.find(d => d.id === i);
     s.vows = s.vows.filter(o => {
+      if (o.day === b.day) return true; // given this morning
       if (b.place(o.p) !== place) return b.is(o.p) && !!L.home(o.p);
       const kept = !debt(o.d) || debt(o.d).end !== null,
         e = b.tell(kept ? 'keptword' : 'brokeword', { by: o.p, place, why: [o.e], w: 1 });
@@ -373,7 +383,7 @@ export class Feasts {
       return false;
     });
     if (!may) return;
-    const l = grown.filter(p => L.head(L.home(p)) === p && L.temper(p).bold > 0.4),
+    const l = grown.filter(p => p !== L.rest.you && L.head(L.home(p)) === p && L.temper(p).bold > 0.4),
       d = b.w.debts.find(o => o.end === null && o.kind !== 'favour' && o.kind !== 'silence' && l.some(p => now(o.owes) === L.home(p) || now(o.owes) === p)), // prettier-ignore
       p = d && l.find(q => now(d.owes) === L.home(q) || now(d.owes) === q);
     if (!p || this.chance() > 0.7) return;
@@ -395,6 +405,33 @@ export class Feasts {
   }
 
   // ---- the traveller
+  // What a house has put by of what would be thought right: 1 for all of it.
+  share(h) {
+    return this.put(h) / (ENOUGH * Math.max(1, this.L.mouths(h)));
+  }
+  // What the traveller puts on the table for their own house. Everybody sees who carries it there. what: 'meat' for whatever swam or ran.
+  brings(h, what, n) {
+    const { L, b } = this,
+      was = this.share(h);
+    this.#puts(h, what, n);
+    const v = Math.min(1, this.share(h)) - Math.min(1, was),
+      e = b.tell('provided', { by: L.you, to: h, what, n, place: b.place(h), w: 1 });
+    for (const p of L.grown())
+      if (p !== L.you && b.place(p) === b.place(h)) {
+        L.hear(p, e);
+        L.shift(p, L.you, (L.home(p) === h ? 0.16 : 0.05) * v, e, 0.03);
+      }
+    return this.share(h);
+  }
+  // The traveller gives their word, before everybody, that a debt is paid by the next feast. Whether it was is said then.
+  swears(d) {
+    const { L, b, s } = this,
+      r = b.get(d),
+      e = b.tell('swore', { by: L.you, to: now(r.owed), place: b.place(L.you), why: [r.why].filter(Boolean), w: 1 }); // prettier-ignore
+    for (const q of L.grown()) if (b.place(q) === b.place(L.you)) L.hear(q, e);
+    s.vows.push({ p: L.you, d, e, day: b.day });
+    return e;
+  }
   // Something to eat for the feast, put by with one of the houses.
   adds(h, n) {
     this.#puts(h, 'bread', n);

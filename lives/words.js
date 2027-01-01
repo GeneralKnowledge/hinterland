@@ -49,10 +49,18 @@ export const WORDS = {
     'O',
     ' said so in front of the others',
   ],
-  tookshop: e => [
-    'S',
-    ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
-  ],
+  shutshop: e => ['S', ` has shut it: nobody there ${e.more?.for === 'nobody would' ? 'wanted to go on' : 'knows how'} ${TRADE[e.what] ?? 'it is done'}`], // prettier-ignore
+  tookshop: e =>
+    e.more?.as && e.more.as !== 'apprentice'
+      ? [
+          'S',
+          ` has it now, and ${{ child: 'goes on where a parent did', spouse: 'goes on alone', kin: 'keeps it in the family', buyer: 'paid for it' }[e.more.as]}, and knows how ${TRADE[e.what] ?? 'it is done'}`,
+        ]
+      : [
+          // prettier-ignore
+          'S',
+          ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
+        ],
   wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again', nowelcome: ' packed up and went on, because nobody here would have it otherwise', 'the road': ' went on down the road, to see what is behind the next hill' }[e.what] ?? ' went away for good'], // prettier-ignore
   tookagain: e => ['S', ' took ', 'O', ` back in, to go on learning how ${TRADE[e.what] ?? 'it is done'}`],
   openedup: e => ['S', ` has begun for themselves, and knows how ${TRADE[e.what] ?? 'it is done'}`],

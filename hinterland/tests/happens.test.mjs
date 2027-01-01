@@ -130,7 +130,7 @@ test('each kind that is met has words for what is seen, what one can do, and wha
         const at = h.seat ?? h.at;
         Object.assign(g.st, { x: at.x, z: at.z });
         g.h.step(0.05);
-        const [hand] = g.h.hands(g.st);
+        const [hand] = g.h.hands(g.st).sort((a, b) => a.d - b.d); // the nearest, as in the game: a wolf from before may be there too
         if (h.what === 'crow') continue;
         assert.ok(hand, `${kind}: nothing to do`);
         hand.act();

@@ -212,6 +212,8 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
 | `rig.js`, `quadrupeds.js`, `menagerie.js`, `fourlegs.js`, `doings.js`, `paces.js` | The bodies of the four-legged ones under one skin that bends, how they go on feet that do not slide, what they do with themselves, how fast each kind is. Read [ANIMALS.md](ANIMALS.md). Look at any of them with `node base/tools/beasts.mjs` |
 | `leaf.js` | A page of text over a paused game |
+| `parley.js` | A `Leaf` for talking to somebody: what they say, what can be done at once, and the other parts by name |
+| `exchange.js` | A `Leaf` where things change hands: theirs and yours, prices, what one has to pay with; for shops and chests |
 | `binder.js` | Bookmarks along the top of pages that belong together; the shoulders of a controller and Q and E turn them |
 | `bodies.js` | How animals look and are put together: deer, wolves, cows, goats, sheep, donkeys, oxen, pigs, geese, dogs, cats, hens, chicks, mice, owls, bats, squirrels, bears, rabbits, frogs, lizards, dragonflies, flies, fish, crocodiles. A new kind is one entry in `KINDS`. Many at once, three draw calls for each kind |
 | `farmyard.js`, `calls.js` | The animals people keep, near by: they graze, peck, are shut in at night, bark at strangers, follow on a rope or are carried; and their voices. A yard with a `pen` keeps them behind its fence, straight or, given a `line`, as crooked as a wall may run, with the shed in it to lie under at night and in rain. `asks` are functions that say which animal should come where, to be milked or fed. Off until a game makes a `Farmyard` |

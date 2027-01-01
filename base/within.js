@@ -6,7 +6,7 @@
 //                                             household.js in that frame, who, thick: how thick its walls are, wall: DAUB, STONE or WOOD, proud: how far the painted door stands out of the wall, hollow: it is drawn
 //                                             as solid blocks, which have to be cut out of the room too (true, or for a house of several blocks up to
 //                                             six boxes [x0, z0, x1, z1, how high]), homes: the Homes that draws it, open: it has a real room already, which only
-//                                             wants furniture, sig: changes when what
+//                                             wants furniture, plan: what stands in it, if nobody is to work that out (ownroom.js), sig: changes when what
 //                                             is to be seen in there does }
 //   within.held = id => { push() } or null    somebody holds the door of that house shut from the inside (refuge.js); push() is true when it gives way
 //   within.update(dt, st), within.hands(st) for the button, within.hollow(list) for whatever is bumped into.
@@ -373,7 +373,7 @@ export class Within {
       { d, room } = h,
       { mat } = this.of(h.homes),
       thick = h.thick ?? 0.3,
-      plan = home(room, h.who),
+      plan = h.plan ?? home(room, h.who),
       E = walls(room.pts),
       e = E.reduce((a, e) => {
         const off = e => hypot(...[(room.door.x - e.x) * e.ox + (room.door.z - e.z) * e.oz, max(0, -((room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz), (room.door.x - e.x) * e.ux + (room.door.z - e.z) * e.uz - e.L)]); // prettier-ignore
@@ -534,6 +534,14 @@ export class Within {
     this.now = null;
     this.inside = false;
     this.hollowed = new WeakMap();
+  }
+  // What stands in that house has changed while somebody is in it: a plan of its own (h.plan) is looked at again.
+  renew(h) {
+    const n = this.now;
+    if (!h?.open || (n && n.h.id !== h.id && (this.inside || n.open > 0))) return;
+    const { inside } = this;
+    this.build(h);
+    this.inside = inside && n?.h.id === h.id;
   }
   #mend() {
     for (const [o, { material, geometry, part }] of this.swapped) {

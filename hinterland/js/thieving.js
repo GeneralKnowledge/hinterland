@@ -86,7 +86,8 @@ export class Thieving {
       { st, body } = g;
     this.clock += dt;
     const c = playing && this.city;
-    g.shell.offer('creep', playing && (this.creeping || (c && this.#may())) ? (this.creeping ? 'Stand up' : 'Creep') : null); // prettier-ignore
+    if (g.ownroom.carry) g.shell.offer('creep', 'Turn it');
+    else g.shell.offer('creep', playing && (this.creeping || (c && this.#may())) ? (this.creeping ? 'Stand up' : 'Creep') : null); // prettier-ignore
     if (!c) return void this.wary.clear();
     if ((this.wait += dt) < 0.1) return;
     const gone = this.wait;

@@ -287,6 +287,17 @@ const TABLE = {
     if (T.needs && small(T) < 0.6) T.needs.turn(e);
     else T.lives.happened({ who: T.some(e.node, 1), thing: 'what was taken', did: 'lost', loss: 0.15, wrong: 0.2, place: n.name }); // prettier-ignore
   },
+  // the traveller's own chest, in a cabin nobody was in (ownroom.js): whoever had need of it knows what they did, and a neighbour saw the full sack come home
+  'took from a chest'(T, e, n) {
+    T.lives.happened({
+      who: [e.by],
+      thing: 'somebody else’s chest',
+      did: 'emptied',
+      relief: 0.25,
+      living: 1,
+    });
+    if (!e.quiet) T.lives.happened({ who: T.some(e.node, 1).filter(id => id !== e.by), to: e.by, thing: 'a full sack', did: 'came home with', wrong: 0.2, place: T.node[e.node]?.name }); // prettier-ignore
+  },
   // a gift set aside is carried by whoever is asked, or by the giver; one left at the door is missed at home, and they ask who took it
   'gave away'(T, e, n) {
     if (T.needs && small(T) < (e.carry ? 0.6 : 0.5) && T.needs.turn(e)) return;

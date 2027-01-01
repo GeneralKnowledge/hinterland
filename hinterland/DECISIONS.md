@@ -594,6 +594,19 @@ Reuben: "samurai comes, starts a family, gets a trade. Generations later, there'
   every four to seventeen years: more often, and a stranger would be nothing strange.
 - Only Birchholt and Ashcote, because only there families are kept whole. Cities get quarters of their own instead (`quarters`, in the trade's places), with the same ways.
 
+### When one of them comes to rule
+
+Reuben, the same day: one of them might become a leader or a king, and that "would greatly influence, like, top down everything"; or there is "a ruling class" that follows the leader's ways while "the lower class might also stay the same". "These are both possibilities."
+
+- **Nobody is made king for being a stranger.** Somebody comes to a court every 4 to 13 years, with a calling and no family, and is taken into a great house. From then on they are one of the court: they get a post or not, marry, have children, and stand for the throne by the same rules as everybody (`base/court.js`). Being strange counts against them, less so where the city already does as they do.
+- **Two steps, and each can fail.** Those up there copy whoever rules for the reasons for which they copy their clothes (`fashion.js`, `minds`): hope, fondness, fear. The city copies those up there only as far as it trusts whoever rules. So both of Reuben's endings are the same rule with another number in it: loved, and the whole city does it; not loved, and there is a ruling class that lives as in another country. That costs trust by itself, every day.
+- **A hard ruler may order it.** Then it is done for as long as they rule, and disliked.
+- **What was done long enough stays** when the ruler is dead. Of two answers to the same question the later one stays.
+- **One great house in some cities goes back to somebody from long ago** when the world begins, because a year is 56 hours of play. In about one city in eight that is the house that rules.
+- **In Birchholt and Ashcote** whoever leads is looked at in the same way: who is fond of them, needs them or is dutiful takes up their ways, who cannot stand them drops them.
+- **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 168. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
+- Whoever went off and comes home again is still who they were, with all their ways (`lives/afar.js`).
+
 ## The same person everywhere (1 January 2027)
 
 Reuben: "A person should never become a population number simply because they move between simulation systems." Measured on six worlds of two years (`tools/longrun.mjs`, then

@@ -554,7 +554,10 @@ export class Trade {
   skill(p) {
     const S = this.s.sides[p.side];
     return S
-      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) * this.honours.skill(p)
+      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) *
+          (1 - 0.35 * S.uproar) *
+          this.honours.skill(p) *
+          (1 + 0.08 * (this.courts?.[p.side]?.ways.drill ?? 0))
       : 1;
   }
   might(p) {

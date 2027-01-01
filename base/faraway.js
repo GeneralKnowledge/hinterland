@@ -211,3 +211,10 @@ export const thinned = (has, k) => Object.fromEntries(Object.entries(has).map(([
 export const kept = (has, from = GONE) => Object.keys(has ?? {}).filter(id => has[id] >= from && WAYS[id]).sort((x, y) => has[y] - has[x] || (x < y ? -1 : 1)); // prettier-ignore
 // How one of them speaks of it.
 export const says = (id, much) => WAYS[id][much >= WHOLE ? 'we' : 'left'];
+// How much somebody has a mind for one of these things, 0 to 1.5. n: their number; of: the number of whoever of their blood came from there, null if nobody did.
+// Every family holds on to two or three of them, and the rest wears off in a generation or two. One in nine is proud of where they come from, and keeps more.
+const letter = s => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
+export function bent(n, of, w) {
+  const all = of === null ? 0.3 : hash(of, letter(w), 3319);
+  return clamp(0.5 * hash(n, letter(w), 3313) + 0.45 * all - 0.07 + (all > 0.76 ? 0.28 : 0) + (of !== null && hash(n, 5, 3317) < 0.11 ? 0.3 : 0), 0, 1.5); // prettier-ignore
+}

@@ -290,13 +290,17 @@ export class Valley extends Part {
   }
   // Its people were here long before the others are looked at, so their days are counted from further back.
   get ready() {
-    return this.until(this.g.date());
+    return this.until(this.now);
+  }
+  // As far as the one clock has come, and no further: whoever looks must not live an hour before the others have (living.js).
+  get now() {
+    return this.g.living?.day || this.g.date();
   }
   until(day) {
     return this.world.s.hour >= Math.floor(day * 24);
   }
   // The years behind them; from then on it goes by the clock (living.js). True when they have caught up.
-  lives(ms = Infinity, day = this.g.living?.running ? this.g.living.day : this.g.date()) {
+  lives(ms = Infinity, day = this.now) {
     const { world } = this,
       end = performance.now() + ms;
     // one that was read back is counted by others already, and that goes before its next hour

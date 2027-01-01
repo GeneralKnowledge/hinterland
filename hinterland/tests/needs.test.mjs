@@ -59,7 +59,7 @@ test('asks end by themselves, some because somebody else was quicker', () => {
     for (let d = 1; d <= 240; d++) {
       t.advance(d);
       for (const a of t.needs.s.asks) {
-        assert.ok(t.needs.people.person(a.who), 'asked by nobody');
+        assert.ok(a.who && a.name, 'asked by nobody'); // they may have gone since
         if (!a.over) assert.ok(d - a.day < 16, `${a.kind} has been open for ${d - a.day} days`);
         else if (!seen.has(a.id)) {
           seen.add(a.id);

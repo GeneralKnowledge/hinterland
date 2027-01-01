@@ -1483,6 +1483,11 @@ export class People {
         line = (n % 2 ? null : who.says) ?? who.world.talk?.(who, n) ?? talk(who.world, who, n);
       this.said.set(who.id, n + 1);
       this.now = who.id;
+      // '' from a world: they have nothing to say just now
+      const old = (this.lately ??= []);
+      if (!line || old.includes(line)) return void (this.quiet = 6); // and nobody has to hear the same again while it is still in their ear
+      old.push(line);
+      if (old.length > 14) old.shift();
       this.quiet = 4.5 + line.length * 0.045;
       this.onSay?.(line, this.quiet - 0.4, who);
     }

@@ -447,7 +447,7 @@ export class Port {
       const F = trade.needs.people,
         where = [...new Set([...Object.keys(s.buyers ?? {}), trade.set.sides[this.N.side].seat])].filter(id => trade.node[id]?.kind !== 'farm'), // prettier-ignore
         need = BOAT.coin - h.coin + 4,
-        rich = where.flatMap(id => F.at(id)).filter(p => !(day - this.s.burnt?.[p.node] < YEAR) && p.coin > 0.5 * need && !String(p.id).startsWith('port:')).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
+        rich = where.flatMap(id => F.at(id)).filter(p => !(day - this.s.burnt?.[p.node] < YEAR) && p.coin > 0.5 * need && trade.owns.trust(this.name(head.id), p.id) > 0.3 && !String(p.id).startsWith('port:')).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
       if (!rich || this.r() > 0.25) return;
       const n = floor(min(need, rich.coin * 0.8));
       rich.coin -= n;
@@ -483,7 +483,12 @@ export class Port {
     else trade.purses.put(o.node, n);
     if (o.n > 0.5) return;
     trade.note('paid back', trade.node[o.node], { node: o.node, to: this.id, mind: o.to, of: o.name, name: this.house(h.id)[0]?.name, why: because(o.e), w: 1 }); // prettier-ignore
+    trade.owns.word(this.#head(h), true, o.to);
     delete h.owes;
+  }
+  #head(h) {
+    const p = this.house(h.id).find(p => this.age(p) >= 15);
+    return p && this.name(p.id);
   }
   // Whoever lent it will not see it again.
   #defaults(h, e) {
@@ -491,6 +496,7 @@ export class Port {
     if (!o) return;
     delete h.owes;
     if (o.n < 3) return;
+    this.trade.owns.word(this.#head(h), false, o.to);
     (this.s.burnt ??= {})[o.node] = floor(this.day); // nobody there lends to the sea again for a while
     this.trade.note('never paid back', this.trade.node[o.node], { node: o.node, to: this.id, mind: o.to, of: o.name, n: round(o.n), why: because(o.e, e?.id), w: 2 }); // prettier-ignore
   }

@@ -65,6 +65,35 @@ export class Horses {
   get(id) {
     return this.l.find(h => h.id === id);
   }
+  // Whose each of them is, for whoever asks (owns.js). One that robbers have is still somebody's.
+  get owned() {
+    return {
+      all: () => this.l.filter(h => h.owner).map(h => [h.id, h.gang ? (h.was ?? h.owner) : h.owner, h.owner]),
+      gives: (id, to) => this.#given(this.get(+id), to),
+      renamed: (a, b) => {
+        for (const h of this.l) for (const k of ['owner', 'was']) if (h[k] === a) h[k] = b;
+      },
+    };
+  }
+  #given(h, to) {
+    if (!h) return;
+    const { trade } = this,
+      n = trade.node[/^at:/.test(to) ? to.slice(3) : trade.residents.person(to)?.node];
+    Object.assign(h, { owner: to, gang: undefined, was: undefined });
+    if (h.by === 'you') h.by = undefined;
+    if (n && h.home?.[2] !== n.id) this.#stable(h, n);
+    else if (n) h.state = 'kept';
+  }
+  // Nobody is left to hold what those robbers had: whatever belongs to somebody goes home.
+  freed(gang, e) {
+    for (const h of this.l.filter(h => h.gang === gang && h.was && h.was !== 'you')) {
+      const p = this.trade.residents.person(h.was);
+      if (!p || p.gone) continue;
+      this.#given(h, h.was);
+      this.trade.note('horse given back', this.trade.node[p.node], { by: e.by, to: p.id, node: p.node, of: p.name, name: h.name, why: because(e.id), w: 1 }); // prettier-ignore
+      this.trade.lives.happened({ who: [p.id], thing: h.name ?? 'the horse', did: 'got back', good: 0.6, relief: 0.6 }); // prettier-ignore
+    }
+  }
   of(who) {
     return this.l.filter(h => h.owner === who);
   }

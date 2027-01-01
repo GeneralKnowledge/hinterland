@@ -21,7 +21,8 @@ function begin(seed = 7, day = 300) {
   trade.residents.add('towns', C.residents);
   trade.advance(day);
   world.advance(day);
-  for (const id in world.s.places) if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
+  for (const id in world.s.places)
+    if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
   const clock = new Clock([{ hour: d => trade.advance(d) }, { hour: d => world.advance(d) }]);
   clock.begin(day);
   const town = Object.keys(world.books).find(id => world.at(id).length > 20),
@@ -42,7 +43,10 @@ test('whoever comes home from the wild is the same one, to everybody, and is cou
   assert.equal(world.at(town).length, many - 1);
   assert.ok(p.gone);
   assert.deepEqual([L.past(m.i).home, L.past(m.i).was, L.past(m.i).kin[spouse][0]], [node, id, 'wed']);
-  assert.ok(L.own(spouse).some(o => o.thing === name), 'who stayed remembers it');
+  assert.ok(
+    L.own(spouse).some(o => o.thing === name),
+    'who stayed remembers it',
+  );
   L.happened({ who: [m.i], thing: 'the bear', did: 'stood', danger: 0.9 });
   L.happened({ who: [spouse], thing: m.i, did: 'held', good: 0.4 });
   const q = trade.bands.back(m);
@@ -53,7 +57,10 @@ test('whoever comes home from the wild is the same one, to everybody, and is cou
   assert.equal(world.s.people[back.partner].partner, back.id);
   for (const k of kids) assert.ok(k.parents.includes(back.id));
   assert.ok(L.own(id).some(o => o.thing === 'the bear'));
-  assert.ok(L.own(spouse).some(o => o.thing === id), 'what was between them while they were away is about the same person');
+  assert.ok(
+    L.own(spouse).some(o => o.thing === id),
+    'what was between them while they were away is about the same person',
+  );
   assert.equal(L.knows(id).smith, 0.4);
   assert.equal(L.past(m.i), undefined);
   assert.equal(R.kin.length, 1);
@@ -73,7 +80,11 @@ test('whoever they were married to may have found somebody else, or be dead, and
   b.world.strike(widow, 2);
   const q = b.trade.bands.back(n);
   assert.equal(b.world.s.people[b.wed.id].partner, null);
-  assert.equal(b.R.whose(q.id).find(k => k.is === 'wed').p, undefined, 'their name is still known, and that they are not there');
+  assert.equal(
+    b.R.whose(q.id).find(k => k.is === 'wed').p,
+    undefined,
+    'their name is still known, and that they are not there',
+  );
 });
 test('a town nobody lives in any more takes nobody in: they stay somebody, on the road', () => {
   const { trade, world, town, p } = begin(),
@@ -88,9 +99,20 @@ test('a town nobody lives in any more takes nobody in: they stay somebody, on th
 test('the levy takes people who are somebody; who falls is buried by their own and counted once', () => {
   const { trade, world, town, node, R } = begin(),
     many = world.at(town).length,
-    men = R.at(node).filter(q => q.adult && q.free).slice(0, 3),
+    men = R.at(node)
+      .filter(q => q.adult && q.free)
+      .slice(0, 3),
     names = men.map(q => q.name),
-    p = { id: 'x', side: trade.s.nodes[node].side, kind: 'levy', to: node, x: 0, z: 0, men: [], took: { [node]: 3 } };
+    p = {
+      id: 'x',
+      side: trade.s.nodes[node].side,
+      kind: 'levy',
+      to: node,
+      x: 0,
+      z: 0,
+      men: [],
+      took: { [node]: 3 },
+    };
   for (const q of men) {
     const m = trade.man(1, { levy: node, n: q.name });
     R.lets(q, m.i, 'levy');
@@ -121,7 +143,8 @@ test('a family that goes by the road is a family where it comes to, and it is al
   assert.equal(n(a.id).partner, n(b.id).id);
 });
 test('what is said aloud of a fear never holds a number out of the book', () => {
-  for (const id of [57, 'p12', 'farm:7', 'sand:0,1#2052', 'road:41:0', 'port:saltwick:3']) assert.equal(word(id), 'somebody');
+  for (const id of [57, 'p12', 'farm:7', 'sand:0,1#2052', 'road:41:0', 'port:saltwick:3'])
+    assert.equal(word(id), 'somebody');
   for (const t of ['wolf', 'the dark', 'a letter from Othor']) assert.equal(word(t), t);
 });
 test('whoever goes wild from a harbour or from the huts before a gate is out there, and not on the road as well', () => {
@@ -156,4 +179,20 @@ test('whoever goes wild from a harbour or from the huts before a gate is out the
     }
   }
   assert.ok(ports && huts, `${ports} of a harbour, ${huts} of a hut`);
+});
+test('who comes home to a place where nobody lives any more goes on, and is not one of a number', () => {
+  const g = begin(),
+    { trade, R, p, node } = g,
+    { name } = p;
+  R.lets(p, 999005, 'wild');
+  const at = R.at;
+  R.at = n => (n === node ? [] : at.call(R, n)); // everybody has fled
+  const takes = R.from.map(f => [f.at, f.at.takes]);
+  for (const [o] of takes) o.takes = () => null;
+  const folk = trade.s.nodes[node].folk;
+  assert.equal(R.enters(999005, node, { name }), null);
+  R.at = at;
+  for (const [o, f] of takes) o.takes = f;
+  assert.equal(trade.s.nodes[node].folk, folk);
+  assert.ok(trade.s.road.some(o => o.folk.some(q => q.name === name && trade.lives.past(q.mind))));
 });

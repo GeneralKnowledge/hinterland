@@ -1130,7 +1130,8 @@ export class Brawl {
     const you = f.foe === 'you',
       m = you ? this.people.me?.() : null,
       s = this.skill(o);
-    if ((f.thinks = (f.thinks ?? 0) - dt) < 0) {
+    // (at once the first time, even where no time goes by: whoever arrives somewhere is shown it standing still)
+    if ((f.thinks = (f.thinks ?? 0) - dt) < 0 || !f.means) {
       f.thinks = between(1.2, 2.6);
       const q = you ? null : at.get(f.foe),
         wear = Math.max(0, (you ? (m?.wear ?? this.people.wearOf?.()) : q?.wear) ?? 0),

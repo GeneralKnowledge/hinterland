@@ -306,3 +306,26 @@ test('what somebody leaves without an heir is sealed, then a relation has it or 
   }
   assert.equal(ends.size, 2);
 });
+
+test('a house never stands without anybody in it: not when a master goes for good and only a learner is left', () => {
+  let left = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const S = street(seed);
+    for (let d = 1; d < 3 * YEAR; d++) {
+      S.advance(d);
+      // now and then the master of a house where somebody learns is banished, with everybody of the family
+      const h = d % 9 === 0 && S.houses.find(h => S.learn.of(h).length && S.learn.family(h).length);
+      if (h) {
+        left++;
+        for (const p of S.learn.family(h)) if (S.s.people[p.id]) S.goes(p.id, 'banished');
+      }
+      const bare = S.houses.filter(h => !h.folk.length);
+      assert.equal(bare.length, 0, `seed ${seed}, day ${d}: ${bare.map(h => `${h.id} ${h.trade}`)}`);
+      assert.ok(
+        S.houses.every(h => h.folk.every(i => S.s.people[i]?.home === h.id)),
+        `seed ${seed}, day ${d}`,
+      );
+    }
+  }
+  assert.ok(left > 20, `only ${left} went`);
+});

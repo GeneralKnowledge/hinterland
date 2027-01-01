@@ -1502,22 +1502,26 @@ export class Street {
     this.#sheds(id);
     h.folk = h.folk.filter(i => i !== id);
     h.sick = e;
+    this.without(h, e, id, p.name);
+    return e;
+  }
+  // Whoever kept that house is not there any more, dead or gone for good (e: the event that says so). One who learned there goes on with it, or they all go
+  // their way; and if nobody is left who could keep a house, there is none.
+  without(h, e, id, name) {
+    const { s } = this;
     if (this.learn.of(h).length && !this.learn.family(h).some(p => this.age(p) >= 14))
       this.learn.heir(h, e, id);
-    if (!s.houses[h.id]) return e;
-    if (!h.folk.some(i => this.age(s.people[i]) >= 12)) {
-      // nobody left who could keep a house: children go to whoever takes them in, and what there was goes with them
-      const kin = this.houses
-        .filter(q => q !== h && q.home !== null)
-        .sort((x, y) => this.head(y).kind - this.head(x).kind)[0];
-      for (const i of h.folk) {
-        s.people[i].home = kin.id;
-        kin.folk.push(i);
-        this.tell('taken in', { by: this.head(kin).id, who: i, w: 3, why: [e] });
-      }
-      this.#ends(h, h.folk.length ? kin : null, e, p.name);
+    if (!s.houses[h.id] || h.folk.some(i => this.age(s.people[i]) >= 12)) return;
+    // children go to whoever takes them in, and what there was goes with them
+    const kin = this.houses
+      .filter(q => q !== h && q.home !== null)
+      .sort((x, y) => this.head(y).kind - this.head(x).kind)[0];
+    for (const i of h.folk) {
+      s.people[i].home = kin.id;
+      kin.folk.push(i);
+      this.tell('taken in', { by: this.head(kin).id, who: i, w: 3, why: e ? [e] : [] });
     }
-    return e;
+    this.#ends(h, h.folk.length ? kin : null, e, name);
   }
   // A household is no more, and nobody who learned there goes on with it (apprentices.js). First whoever it owed is paid; the rest goes to whoever took its
   // children, or, if there is nobody, stays under seal for whoever may still turn up, and then it is the ruler's.
@@ -1567,7 +1571,7 @@ export class Street {
       h = p && this.of(p);
     if (!h || this.houses.length < 3) return false;
     if (!this.grown(h).some(q => q !== p)) return this.#leaves(h, null, why);
-    this.tell('went away', { by: id, name: p.name, place: h.home, what: why, w: 2 });
+    const e = this.tell('went away', { by: id, name: p.name, place: h.home, what: why, w: 2 });
     if (told) this.#sets(h, [p], h.coin / (2 * h.folk.length), why);
     const o = s.orders.find(o => o.id === s.loads[id]);
     if (o) this.#spill(id, o, []);
@@ -1576,6 +1580,7 @@ export class Street {
     delete s.trays[id];
     this.#sheds(id);
     h.folk = h.folk.filter(i => i !== id);
+    this.without(h, e, id, p.name);
   }
   // Somebody goes to live with others of the street, for good. With the last of a household goes what it had.
   // learns: they come to learn what is made there (apprentices.js).
@@ -1594,6 +1599,7 @@ export class Street {
       q.folk.push(id);
     }
     if (!h.folk.length) this.#ends(h, q, null, p.name);
+    else this.without(h, null, id, p.name);
   }
   // The seal comes off: somebody of the family has come from far away after all, or it is the ruler's, and whoever wants to go on with the trade gets the key.
   #opens() {

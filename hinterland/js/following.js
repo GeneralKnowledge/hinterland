@@ -15,11 +15,12 @@ export class Following {
   }
   // Is this one of them on the way now, and not to be looked for at home?
   has(world, p) {
-    return world === this.g.village.world && this.at.has(p.id);
+    return (world === this.g.village.world && this.at.has(p.id)) || !!this.g.life?.now?.callers?.has(world, p);
   }
   show(add) {
     const { world } = this.g.village;
     if (world) for (const o of this.at.values()) add(world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following' }); // prettier-ignore
+    this.g.life?.now?.callers?.show(add); // and whoever comes to the traveller of their own accord (life/callers.js)
   }
   update(dt) {
     const { village, st, woods } = this.g,

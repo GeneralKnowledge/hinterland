@@ -167,6 +167,8 @@ export function frame(g) {
       (air.weather.held ? 0.22 * Math.sin(clock * 1.3) : 0);
     if (g.flight.on) g.aloft(dt);
     else g.figure(dt);
+    // at a table the words would stand before whoever sits there: on a wide screen one looks a little lower
+    if (seat && !st.first && innerWidth > innerHeight) eye.pitch -= 0.27 * look.sit;
     if (stage.looks) Object.assign(eye, stage.looks); // a film holds the camera, and the traveller is somewhere else
     if (!st.first && !g.flight.on) {
       eye.yaw += shake * 0.0015 * Math.sin(clock * 23);

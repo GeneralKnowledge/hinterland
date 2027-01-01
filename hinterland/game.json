@@ -10,7 +10,7 @@
     "history",
     "legends"
   ],
-  "then": "button:text-is(\"Nobody in particular\")",
+  "then": ".leaf button:text-is(\"Begin\")",
   "keeps": "game.st.played = 60",
   "checks": [
     "node --test hinterland/tests/*.test.mjs",

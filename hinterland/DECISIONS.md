@@ -586,6 +586,21 @@ Reuben: "Gentle needs", no bars, and social: people invite you to eat.
 - Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
 - Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
 
+## The same person everywhere (1 January 2027)
+
+Reuben: "A person should never become a population number simply because they move between simulation systems." Measured on six worlds of two years (`tools/longrun.mjs`, then
+`tools/persons.mjs`): of those who left a place alive, 57 percent were still somebody afterwards, and nobody's family was written down.
+
+- **Who leaves takes along who they are.** `base/residents.js` writes it in the book of what happened to whom (`lives.past`): where they lived, under which name, whose they are, how old.
+  Not what every part of the game knew of them: only what somebody could ask for later. The book holds 500; whoever has had a place of their own again longest is dropped first.
+- **One way out and one way in.** `residents.lets(p, to, why)` into the wild, to robbers or under arms (`KEPT` in `base/memory.js`), `leaves` by the road, `enters(id, node)` into a place, which makes them the one
+  they were if they lived there before. Whoever builds another place or another way of living gives `self` and `takes` and is asked by both.
+- **The place counts, and nobody else.** A town whose somebody went to the wild had lost two people, and a levy's dead were counted when they were taken and again when they fell.
+- **One person is in one place.** Going out removes them where they were in the same step, and the name in the book is renamed everywhere, also in what others remember. `longrun.mjs` writes `t` if anybody is ever in two.
+- **A couple is not put together again by force.** Who found somebody else in the meantime keeps them. In the two villages a marriage has no end but death (`lives/`), so there it still stands.
+- **A village of `lives/` takes only its own home.** Strangers go on.
+- **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

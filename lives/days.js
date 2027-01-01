@@ -1446,6 +1446,26 @@ export class Lives {
     this.emptied(h, null, e);
     return e;
   }
+  // Somebody who went off (goesOff) is back. To whoever they are married to, if the two can still bear each other; to a parent, a grown child, a brother or a
+  // sister who has room and would have them; or else under a roof of their own, and begin again. Whoever lives there now keeps what was theirs.
+  comesHome(p, place, coin = 0, why = []) {
+    const { b, kin } = this;
+    if (!b.is(p) || this.home(p)) return null;
+    const near = [kin.wed(p), ...kin.parents(p), ...kin.children(p).filter(q => this.age(q) >= 18), ...this.people().filter(q => kin.blood(p, q)?.word.match(/^(brother|sister)$/))], // prettier-ignore
+      door = near.find(q => q && q !== p && b.is(q) && this.home(q) && !this.rest.wild.includes(b.place(q)) && b.members(this.home(q)).length < 9 && this.feel(q, p) > -0.35), // prettier-ignore
+      e = b.tell('backagain', { by: p, to: door ?? null, place: door ? b.place(door) : place, why, w: 3 });
+    let h = door && this.home(door);
+    if (!h) {
+      h = b.household({ line: b.get(p).line, folk: b.get(p).folk, trade: 'farmer' }, place, e, 'came home');
+      this.rest.homes.push(h);
+      this.house(h, e);
+      this.brings(h, 'bread', 4); // somebody always does
+    }
+    b.settle(p, h, e, 'came home');
+    if (coin >= 1) this.brings(h, 'coin', Math.floor(coin));
+    for (const q of this.people()) if (b.place(q) === b.place(h)) this.hear(q, e);
+    return e;
+  }
   // Into this world, with whoever comes from outside it.
   brings(h, what, n) {
     const { holds } = this.b.get(h);

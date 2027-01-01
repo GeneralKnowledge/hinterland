@@ -52,6 +52,7 @@ export const WORDS = {
     ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
   ],
   wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again' }[e.what] ?? ' went away for good'], // prettier-ignore
+  backagain: e => (e.to ? ['S', ' came back after all that time, and was let in by ', 'O'] : ['S', ' came back after all that time, and there was no door to knock at']), // prettier-ignore
   undone: e => ['O', ` ${UNDONE[e.what] ?? UNDONE.wept}`],
   sat: () => ['S', ' sat with ', 'O', ' for an evening, and did not say much'],
   managed: e => ['S', ` said that ${NEED[e.what]} could wait, and that no help was needed`],

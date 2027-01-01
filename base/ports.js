@@ -508,7 +508,9 @@ export class Port {
     purses.put(this.id, paid);
     if (paid < costs * 0.8) h.thin++;
     else h.thin = max(0, h.thin - 1);
-    if (h.owes && h.coin > 9) this.#repays(h, min(h.owes.n, (h.coin - 9) * 0.18));
+    // what was lent for a boat is there for the boat, and not to be paid back out of itself
+    const waits = s.boats[h.boat]?.gone && !s.boats[h.boat].done;
+    if (h.owes && h.coin > 9 && !waits) this.#repays(h, min(h.owes.n, (h.coin - 9) * 0.18));
     if (h.coin > 24) {
       const m = (h.coin - 24) * 0.05;
       h.coin -= m;

@@ -252,8 +252,7 @@ export class Bands {
   // p, somebody of a place, as one of those out here, whatever it was that drove them out.
   fetches(p, why) {
     const m = { ...this.trade.man(1, { n: p.name }), from: p.node, why, since: Math.floor(this.day) };
-    this.trade.residents.lets(p, m.i, 'wild');
-    return m;
+    return p.real && !this.trade.residents.lets(p, m.i, 'wild') ? null : m;
   }
   // from: { e, ...what LEAVES says of it }, where a deed drove them out.
   #found(n, why, many, day = this.day, from = null, who = null) {

@@ -11,7 +11,7 @@ import { CARVED, shavings } from './whittle.js';
 import { DYE, HUNG, cheese, shoes } from './homely.js';
 import { cask, woven } from './stores.js';
 
-const { floor, sin, cos, PI, min } = Math,
+const { floor, sin, cos, PI, min, max } = Math,
   no = { solid: false },
   w = { mat: WOOD, ...no },
   iron = { mat: IRON, ...no },
@@ -272,6 +272,93 @@ export const PIECES = {
       shoes(put(b, 0.2, 0, 0.12, 1), k, 1, 0.2);
     },
   },
+  // What somebody had from a far land (faraway.js), and what their grandchildren still have standing about.
+  shoerow: {
+    w: 1, d: 0.4,
+    draw(b, k, h) {
+      b.block(0, 0, 0, 0.95, 0.03, 0.36, { mat: STRAW, ...no, seed: k });
+      for (let i = 0; i < min(5, max(2, h?.heads ?? 3)); i++) shoes(put(b, -0.36 + 0.18 * i, 0.03, 0.02), q(k, i), 0.75 + 0.25 * q(k, 9 + i), 1);
+    },
+  },
+  handjug: {
+    w: 0.55, d: 0.5, top: 0.75,
+    draw(b, k) {
+      F.stool(b, k);
+      F.drum(b, [0, 0.45, 0], [0, 0.5, 0], 0.15, { ...rag(DYE.rust), seed: k, thin: 1.35 }, 14);
+      F.jug(put(b, 0.02, 0.48, 0, 2), k);
+      b.block(0.19, 0.3, 0, 0.02, 0.2, 0.16, CHALK);
+    },
+  },
+  handtable: {
+    w: 1.5, d: 1.2,
+    draw(b, k) {
+      for (const [x, z] of [[-0.56, 0], [0.56, 0], [0, 0.42], [0, -0.42]]) b.block(x, 0, z, 0.36, 0.05, 0.36, { ...rag(pick([DYE.indigo, DYE.straw, DYE.moss], k)), yaw: 0.2 * (q(k, 3) - 0.5) });
+      b.block(0, 0.24, 0, 0.72, 0.035, 0.46, { ...w, seed: k });
+      for (const x of [-0.3, 0.3]) for (const z of [-0.17, 0.17]) b.block(x, 0, z, 0.045, 0.24, 0.045, w);
+      for (let i = 0; i < 3; i++) F.bowl(put(b, -0.22 + 0.22 * i, 0.275, 0.1 * (i % 2) - 0.05), q(k, 5 + i), i < 2);
+    },
+  },
+  farrug: {
+    w: 1.7, d: 1.15,
+    draw(b, k) {
+      const [a, c, e] = [[DYE.madder, DYE.indigo, DYE.bone], [DYE.wine, DYE.ochre, DYE.soot], [DYE.teal, DYE.madder, DYE.straw]][floor(3 * k) % 3];
+      b.block(0, 0, 0, 1.6, 0.016, 1.05, rag(a));
+      b.block(0, 0.004, 0, 1.36, 0.016, 0.82, rag(c));
+      b.block(0, 0.008, 0, 1.24, 0.016, 0.7, rag(a));
+      for (let i = 0; i < 3; i++) for (const y of [0, 1]) b.block(-0.4 + 0.4 * i, 0.012 + 0.003 * y, 0, 0.27 - 0.12 * y, 0.016, 0.27 - 0.12 * y, { ...rag(y ? c : e), yaw: PI / 4 });
+      for (const x of [-0.82, 0.82]) for (let i = 0; i < 12; i++) b.block(x, 0, -0.48 + 0.087 * i, 0.07, 0.01, 0.018, rag(e));
+    },
+  },
+  ownstools: {
+    w: 1.1, d: 0.45, top: 0.45,
+    draw(b, k) {
+      for (let i = 0; i < 3; i++) {
+        const x = -0.35 + 0.35 * i,
+          y = 0.24 + 0.1 * q(k, i);
+        F.drum(b, [x, 0, 0], [x, 0.05, 0], 0.14, { ...w, seed: q(k, 4) }, 12);
+        for (let j = 0; j < 4; j++) stick(b, [x + 0.09 * cos(j * 1.57 + i), 0.05, 0.09 * sin(j * 1.57 + i)], [x + 0.1 * cos(j * 1.57 + i + 0.6), y, 0.1 * sin(j * 1.57 + i + 0.6)], 0.02, w);
+        F.drum(b, [x, y, 0], [x, y + 0.05, 0], 0.15, { ...w, seed: q(k, 7 + i), thin: 1.1 }, 12);
+      }
+    },
+  },
+  furbench: {
+    w: 1.9, d: 0.85, top: 0.5,
+    draw(b, k) {
+      b.block(0, 0, 0, 1.85, 0.34, 0.8, { ...w, seed: k });
+      for (let i = 0; i < 6; i++) b.block(-0.75 + 0.3 * i, 0.33, 0.04 * (q(k, i) - 0.5), 0.44, 0.06 + 0.03 * q(k, 10 + i), 0.74, { ...rag(pick([DYE.soot, DYE.ash, DYE.bone, DYE.rust], q(k, 20 + i))), yaw: 0.5 * (q(k, 30 + i) - 0.5), tx: 0.92, tz: 0.9 });
+    },
+  },
+  farkettle: {
+    w: 0.65, d: 0.5, top: 0.6,
+    draw(b, k) {
+      b.block(0, 0.2, 0, 0.58, 0.03, 0.4, { ...w, seed: k });
+      for (const x of [-0.24, 0.24]) b.block(x, 0, 0, 0.03, 0.2, 0.36, w);
+      F.drum(b, [-0.1, 0.23, 0], [-0.1, 0.36, 0], 0.1, { ...iron, thin: 0.75 }, 12);
+      F.drum(b, [-0.1, 0.36, 0], [-0.1, 0.385, 0], 0.03, iron, 8);
+      stick(b, [-0.01, 0.28, 0], [0.07, 0.35, 0], 0.014, iron);
+      for (let i = 0; i < 6; i++) stick(b, [-0.1 + 0.1 * cos(i * PI / 6), 0.34 + 0.12 * sin(i * PI / 6), 0], [-0.1 + 0.1 * cos((i + 1) * PI / 6), 0.34 + 0.12 * sin((i + 1) * PI / 6), 0], 0.007, iron);
+      for (let i = 0; i < 3; i++) F.drum(b, [0.17, 0.23, -0.12 + 0.12 * i], [0.17, 0.27, -0.12 + 0.12 * i], 0.026, { ...rag(pick([DYE.bone, DYE.teal, DYE.rust], k)), thin: 1.4 }, 10);
+    },
+  },
+  deeptub: {
+    w: 1, d: 1, top: 0.9,
+    draw(b, k) {
+      F.drum(b, [0, 0, 0], [0, 0.78, 0], 0.44, { ...w, seed: k, thin: 1.06 }, 18);
+      for (const y of [0.14, 0.6]) F.drum(b, [0, y, 0], [0, y + 0.035, 0], 0.455 + 0.02 * y, rag(DYE.straw), 18);
+      F.drum(b, [0, 0.72, 0], [0, 0.785, 0], 0.42, rag(DYE.slate), 18); // the water, nearly to the rim
+      b.block(0.1, 0.79, 0, 0.14, 0.02, 0.96, { ...w, yaw: 0.15 });
+      b.block(0.1, 0.81, 0.15, 0.12, 0.03, 0.18, CHALK);
+      F.stool(put(b, -0.1, 0, -0.62, k), k);
+    },
+  },
+  farcushion: {
+    w: 0.7, d: 0.7,
+    draw(b, k) {
+      b.block(0, 0, 0, 0.66, 0.025, 0.66, { mat: STRAW, ...no, seed: k });
+      F.drum(b, [0, 0.025, 0], [0, 0.14, 0], 0.19, { ...rag(pick([DYE.wine, DYE.indigo, DYE.soot], k)), thin: 0.92 }, 14);
+      F.bowl(put(b, 0.27, 0.025, 0.2), k);
+    },
+  },
 }; // prettier-ignore
 
 const board = (b, y, W, H, dye) => b.block(0, y, -0.03, W, H, 0.03, dye === undefined ? w : rag(dye));
@@ -401,7 +488,75 @@ export const HANGS = {
       for (let i = 0; i < 5; i++) b.block(0.4 * (q(k, 40 + i) - 0.5) * 2, 1.1 + 0.5 * q(k, 50 + i), -0.02, 0.06, 0.05, 0.004, { ...rag(DYE.moss), tx: 0.05 });
     },
   },
+  // And on the walls of those whose people came from far away (faraway.js).
+  deadshelf: {
+    w: 0.75, lo: 1.15, hi: 1.75,
+    draw(b, k) {
+      b.block(0, 1.2, -0.11, 0.66, 0.025, 0.2, { ...w, seed: k });
+      for (const x of [-0.3, 0.3]) b.block(x, 1.06, -0.05, 0.03, 0.14, 0.09, w);
+      F.bowl(put(b, 0.02, 1.225, -0.14), k, true);
+      for (let i = 0; i < 2 + floor(3 * k); i++) b.block(-0.24 + 0.14 * i + (i > 1 ? 0.08 : 0), 1.225, -0.06, 0.055, 0.17 + 0.05 * q(k, i), 0.016, rag(pick([DYE.soot, DYE.wine, DYE.bone], q(k, 5 + i))));
+      F.candle(put(b, 0.28, 1.225, -0.13), k);
+    },
+  },
+  staffs: {
+    w: 1.7, lo: 1.05, hi: 1.7,
+    draw(b, k) {
+      for (const x of [-0.5, 0.5]) b.block(x, 1.05, -0.04, 0.05, 0.6, 0.06, w);
+      for (let i = 0; i < 3; i++) stick(b, [-0.78 + 0.05 * i, 1.16 + 0.18 * i, -0.085], [0.78 - 0.08 * i * k, 1.17 + 0.18 * i, -0.085], 0.016, { ...w, seed: q(k, i) });
+    },
+  },
+  skinbag: {
+    w: 0.55, lo: 0.6, hi: 1.6,
+    draw(b, k) {
+      const m = { ...rag(DYE.rust), seed: k };
+      stick(b, [0, 1.6, 0], [0, 1.58, -0.09], 0.012, w);
+      for (const e of [-1, 1]) stick(b, [0, 1.58, -0.08], [e * 0.1, 1.32, -0.12], 0.006, rag(DYE.straw));
+      for (let i = 0; i < 7; i++) F.drum(b, [0, 0.74 + 0.085 * i, -0.14], [0, 0.825 + 0.085 * i, -0.14], 0.06 + 0.12 * sin(0.5 + i * 0.4), m, 10);
+      stick(b, [0.02, 1.2, -0.14], [0.06, 1.66, -0.12], 0.014, w);
+    },
+  },
+  mendedbowl: {
+    w: 0.5, lo: 1.25, hi: 1.7,
+    draw(b, k) {
+      b.block(0, 1.3, -0.09, 0.42, 0.022, 0.17, w);
+      F.drum(b, [0, 1.322, -0.09], [0, 1.43, -0.09], 0.07, { ...rag(pick([DYE.soot, DYE.teal, DYE.ash], k)), thin: 1.75 }, 14);
+      let [x, y] = [-0.08, 1.345]; // where it broke, and nobody hides it
+      for (let i = 0; i < 4; i++) {
+        const X = x + 0.045, Y = 1.345 + 0.08 * q(k, 3 + i);
+        stick(b, [x, y, -0.19 - 0.012 * (i % 2)], [X, Y, -0.195], 0.005, rag(DYE.ochre));
+        [x, y] = [X, Y];
+      }
+    },
+  },
+  // What they had with them when they came, over the bed or the hearth: each household has wrapped and hung it in its own way.
+  heirloom: {
+    w: 1.25, lo: 1.35, hi: 1.75,
+    draw(b, k) {
+      for (const x of [-0.3, 0.3]) stick(b, [x, 1.46, 0], [x, 1.5, -0.09], 0.014, w);
+      const m = rag(pick([DYE.wine, DYE.indigo, DYE.soot, DYE.straw], k));
+      for (let i = 0; i < 9; i++) b.block(-0.48 + 0.12 * i, 1.5 + 0.05 * sin(i * 0.39), -0.07, 0.126, 0.06, 0.045, { ...m, roll: 0.07 * (4 - i) * 0.4 });
+      for (const x of [-0.18, 0.2]) b.block(x, 1.53, -0.07, 0.03, 0.085, 0.06, rag(DYE.ochre));
+    },
+  },
 }; // prettier-ignore
+
+// From the far side of the world, in a smoky kitchen: red pods on a string, a lamp of paper, strips of cloth that say a prayer.
+HUNG.pods = (b, k) => {
+  for (let j = -1; j < 2; j++) {
+    stick(b, [j * 0.1, 0, 0], [j * 0.1, -0.5, 0], 0.004, rag(DYE.straw));
+    for (let i = 0; i < 11; i++) stick(b, [j * 0.1, -0.08 - 0.042 * i, 0], [j * 0.1 + 0.055 * cos(i * 2.4 + k * 6), -0.14 - 0.042 * i, 0.055 * sin(i * 2.4 + k * 6)], 0.011, rag(DYE.madder)); // prettier-ignore
+  }
+};
+HUNG.paperlamp = (b, k) => {
+  stick(b, [0, 0, 0], [0, -0.16, 0], 0.004, iron);
+  for (let i = 0; i < 8; i++) F.drum(b, [0, -0.5 + 0.042 * i, 0], [0, -0.46 + 0.042 * i, 0], 0.07 + 0.075 * sin((i + 0.5) * 0.39), { ...rag(k < 0.6 ? DYE.bone : DYE.madder), thin: 1 }, 12); // prettier-ignore
+  for (const y of [-0.52, -0.17]) F.drum(b, [0, y, 0], [0, y + 0.02, 0], 0.075, rag(DYE.soot), 12);
+};
+HUNG.strips = (b, k) => {
+  stick(b, [-0.5, -0.03, 0], [0.5, -0.06, 0], 0.005, rag(DYE.straw));
+  for (let i = 0; i < 9; i++) b.block(-0.44 + 0.11 * i, -0.3 - 0.05 * q(k, i), 0, 0.075, 0.25 + 0.05 * q(k, i), 0.004, rag([DYE.indigo, DYE.bone, DYE.madder, DYE.moss, DYE.ochre][i % 5])); // prettier-ignore
+};
 
 // One in a cage by the window. Hung like the hams (homely.js HUNG): 0 is the beam.
 HUNG.cage = (b, k) => {
@@ -459,12 +614,33 @@ export const HABITS = {
   merels: { fits: h => (h.heads > 1 ? 0.8 : 0.1), stand: ['merels'], near: 'fire' },
   mending: { fits: h => 0.5 + 0.3 * h.kids + is('spinner', 'weaver')(h), stand: ['mending'], near: 'light' },
   'far places': { fits: h => 0.2 + is('trader', 'hawker', 'fisher', 'porter')(h), hang: ['map'] },
+  // nobody has these by chance: who.brought says so (faraway.js, lives/afar.js)
+  ...Object.fromEntries(Object.entries({
+    shoesoff: { stand: ['shoerow'] },
+    washjug: { stand: ['handjug'] },
+    lowtable: { stand: ['handtable'] },
+    rug: { stand: ['farrug'] },
+    stools: { stand: ['ownstools'] },
+    furs: { stand: ['furbench'] },
+    kettle: { stand: ['farkettle'], near: 'fire' },
+    skinbag: { hang: ['skinbag'] },
+    pods: { from: ['pods'] },
+    deeptub: { stand: ['deeptub'], near: 'fire' },
+    deadshelf: { hang: ['deadshelf'] },
+    paperlamp: { from: ['paperlamp'] },
+    strips: { from: ['strips'] },
+    mendedbowl: { hang: ['mendedbowl'] },
+    staffs: { hang: ['staffs'] },
+    handdrum: { stand: ['drum'] },
+    cushion: { stand: ['farcushion'], near: 'light' },
+    heirloom: { hang: ['heirloom'] },
+  }).map(([k, o]) => [k, { fits: () => 0, ...o }])),
 }; // prettier-ignore
 const ALL = Object.keys(HABITS);
 export function habitsOf(who, q) {
   if (who.habits) return who.habits;
-  const got = [];
-  for (let n = 0; n < (q(0) < 0.4 ? 2 : 1); n++) {
+  const got = (who.brought ?? []).filter(k => HABITS[k]).slice(0, 5); // what the family has from somewhere else comes first (faraway.js)
+  for (let n = 0; n < (q(0) < 0.4 && got.length < 3 ? 2 : 1); n++) {
     const l = ALL.map(k => (got.includes(k) ? 0 : Math.max(0, HABITS[k].fits(who))));
     let u = q(1 + n) * l.reduce((a, b) => a + b, 0);
     got.push(ALL[l.findIndex(v => (u -= v) <= 0)] ?? 'cat');

@@ -235,7 +235,7 @@ export class People {
         return [x + Math.cos(m.yaw) * c, z - Math.sin(m.yaw) * c, 0, side ? [x, z] : null];
       }
       // A few of them in a ring at the edge of the clearing, each looking to the middle. to: which ring; side: the how many-th of how many, as a part of 1.
-      // wide: how far from the middle, if somebody stands in it.
+      // wide: how far from the middle, if somebody stands in it. act: what they do there, gear: what with.
       case 'gathering': {
         const c = side * 6.283,
           m = round ? [round[0] - h.x, round[1] - h.z] : open(h, to), // round: a place of their own
@@ -394,10 +394,10 @@ export class People {
       yaw,
       work: u >= 1 && B[2] ? L[0] : 0,
       sit: u >= 1 ? L[1] : 0,
-      gear: uses && NO_HOE.has(B[6]) ? GEAR.none : L[2],
+      gear: uses && NO_HOE.has(B[6]) ? GEAR.none : now === 'gathering' && at.gear !== undefined ? at.gear : L[2],
       doing: now,
       task: B[6],
-      act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : there && !n?.going ? at.act : undefined, // prettier-ignore
+      act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : (there || now === 'gathering') && !n?.going ? at.act : undefined, // prettier-ignore
       seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
       says: there ? at.says : undefined,
       lift: n?.up,
@@ -519,7 +519,8 @@ export class People {
       f.rank === rank &&
       f.sort === sort &&
       f.mode === style?.mode &&
-      f.set === style?.set[p.id]
+      f.set === style?.set[p.id] &&
+      f.brought === p.brought
     )
       return f.fit;
     if (!f) {
@@ -527,8 +528,8 @@ export class People {
       this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
     }
     const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
-    Object.assign(f, { trade, rank, sort, mode: style?.mode, set: style?.set[p.id] });
-    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, ...f.more }).fit); // prettier-ignore
+    Object.assign(f, { trade, rank, sort, mode: style?.mode, set: style?.set[p.id], brought: p.brought });
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, ...f.more }).fit); // prettier-ignore
   }
   // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
   // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and

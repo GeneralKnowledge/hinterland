@@ -38,7 +38,10 @@ test('some have a table and some a sink, and every habit has somebody', () => {
   assert.ok(table > 0.5 && table < 0.9, `a table: ${table}`);
   assert.ok(any('sink') > 0.08 && any('sink') < 0.4, `a sink: ${any('sink')}`);
   const seen = new Set(r.l.flatMap(o => o.plan.parts[0].habits));
-  assert.deepEqual(Object.keys(HABITS).filter(k => !seen.has(k)), []); // prettier-ignore
+  assert.deepEqual(
+    Object.keys(HABITS).filter(k => !seen.has(k) && !HABITS[k].brought),
+    [],
+  ); // but for what somebody had from a far land: tests/afar.test.mjs
 });
 test('a home shows what they live by', () => {
   const of = (t, ...k) => {

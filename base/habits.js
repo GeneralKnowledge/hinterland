@@ -634,7 +634,7 @@ export const HABITS = {
     handdrum: { stand: ['drum'] },
     cushion: { stand: ['farcushion'], near: 'light' },
     heirloom: { hang: ['heirloom'] },
-  }).map(([k, o]) => [k, { fits: () => 0, ...o }])),
+  }).map(([k, o]) => [k, { fits: () => 0, brought: true, ...o }])),
 }; // prettier-ignore
 const ALL = Object.keys(HABITS);
 export function habitsOf(who, q) {

@@ -394,7 +394,8 @@ export class People {
       yaw,
       work: u >= 1 && B[2] ? L[0] : 0,
       sit: u >= 1 ? L[1] : 0,
-      gear: uses && NO_HOE.has(B[6]) ? GEAR.none : now === 'gathering' && at.gear !== undefined ? at.gear : L[2],
+      gear:
+        uses && NO_HOE.has(B[6]) ? GEAR.none : now === 'gathering' && at.gear !== undefined ? at.gear : L[2],
       doing: now,
       task: B[6],
       act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : (there || now === 'gathering') && !n?.going ? at.act : undefined, // prettier-ignore

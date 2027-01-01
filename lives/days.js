@@ -263,6 +263,14 @@ export class Lives {
   believed(k) {
     return k.as ? { ...this.b.get(k.of), ...k.as } : this.b.get(k.of);
   }
+  // Somebody knows of something, and holds it against nobody. Never b.learn() by itself: what they have in mind would only be right once the game was read back.
+  minds(p, e) {
+    const old = this.b.knows(p, e),
+      k = this.b.learn(p, e);
+    this.marked.heard(p);
+    if (!old) this.#mine(p).push(k);
+    return k;
+  }
   // Somebody learns of something, and it changes what they think of those who did it.
   hear(p, e, { how = 'saw', from = null, sure = 1, as = null } = {}) {
     const old = this.b.knows(p, e),

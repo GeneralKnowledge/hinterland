@@ -419,6 +419,7 @@ export class OwnRoom {
       this.#spend(t.node, who, over, 1); // what the chest will not hold goes home again
       if (!Object.keys(got).length) return;
       delete p.ajar;
+      trade.owns.word(who.id, true);
       const e = trade.note('brought it back', o, { by: who.id, name: who.name, to: 'you', node: t.node, house: o.id, took: got, w: 1, why: because(t.asked ?? t.e) }); // prettier-ignore
       Object.assign(t, { back: day, got, told: false, sure: true, e: e.id });
       this.#touch();
@@ -437,6 +438,8 @@ export class OwnRoom {
   #asks(st) {
     const { g } = this;
     if (g.crowd.hunted || g.flight.on || st.savage) return [];
+    const mine = this.#owed(st);
+    if (mine.length) return mine;
     const o = g.ledger.made(st.x, st.z, ASKED).find(o => o.owner === 'you' && o.lost?.told && !o.lost.sure);
     if (!o) return [];
     let best = null,
@@ -447,6 +450,39 @@ export class OwnRoom {
       if (d < least) [best, least] = [q, d];
     }
     return best ? [{ d: least + 0.4, label: `Ask ${best.p.name} about your chest`, act: () => this.#talks(o, best.p.name) }] : []; // prettier-ignore
+  }
+  // Somebody of whom the traveller has something, and who knows it (base/owns.js): they say so, and it is given back or not.
+  #owed(st) {
+    const { g, trade } = this,
+      { owns } = trade;
+    for (const y of owns.s.yours) {
+      if (y.known === undefined) continue;
+      const q = g.crowd.list.find(q => !q.dead && q.p?.name === y.name && D(q, st) < 2.6);
+      if (q) return [{ d: D(q, st) + 0.2, label: `${y.name} wants a word`, act: () => this.#faces(y) }];
+    }
+    return [];
+  }
+  #faces(y) {
+    const { g, trade } = this,
+      { owns } = trade,
+      { bag } = g.st,
+      it = y.what === 'coin' ? `${y.n} ${y.n === 1 ? 'coin' : 'coins'}` : y.what === 'grain' ? `${y.n} of grain` : GOODS[y.what] ? say({ [y.what]: y.n }) : `the ${y.what}`, // prettier-ignore
+      pot = { coin: 'coin', grain: 'food' }[y.what],
+      has = pot ? bag[pot] >= y.n : y.key ? owns.holds(y.key) === 'you' || trade.horses?.l.some(h => `horse:${h.id}` === y.key && h.by === 'you') : true, // prettier-ignore
+      replies = [];
+    if (has)
+      replies.push([`“Here.” Give back ${it}.`, () => {
+        replies.length = 0;
+        if (pot) bag[pot] -= y.n;
+        owns.returns(y);
+        return `${y.name} looks at it, and then for a while at you. “Well. That is more than most would do.”`;
+      }]); // prettier-ignore
+    replies.push(['“I do not know what you mean.”', () => {
+      replies.length = 0;
+      owns.keeps(y);
+      return `“You know very well.” ${y.name} says it loud enough for the others.`;
+    }]); // prettier-ignore
+    g.errands.talk(() => ({ name: y.name, text: [`“You have something of mine.” ${y.name} does not step aside. “${cap(it)}. I want it back.”`], replies })); // prettier-ignore
   }
   #talks(o, name) {
     const t = o.lost,
@@ -481,6 +517,7 @@ export class OwnRoom {
       will = who && !who.gone && trade.r('chest') < yields(mind(F, who)),
       e = trade.note(will ? 'asked for it back' : 'would not give it back', o, { by: 'you', to: t.by, name: t.name, node: t.node, house: o.id, w: 1, why: because(t.e) }); // prettier-ignore
     if (who) trade.lives.happened({ who: [who.id], to: 'you', thing: 'what was in the chest', did: 'was asked for it back', wrong: 0.1, loss: 0.2 }); // prettier-ignore
+    if (!will && who) trade.owns.word(who.id, false); // and that is known of them (base/owns.js)
     if (will) Object.assign(t, { wants: floor(this.g.date()) + 1, asked: e.id });
     this.#touch();
     return own

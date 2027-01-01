@@ -836,7 +836,10 @@ export class Village {
     put([L.kin.wed(id)], 'wed');
     put([father, mother], 'parent');
     put(L.kin.children(id), 'child');
-    put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
+    put(
+      [father, mother].filter(Boolean).flatMap(q => L.kin.children(q)),
+      'sibling',
+    );
     return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
   }
   // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.
@@ -848,6 +851,13 @@ export class Village {
     const e = this.L.comesHome(q.was, this.L.at[s], q.coin);
     this.done = -1;
     return e && q.was;
+  }
+  // Whose every thing is that has a name of its own here: a person, the head of a household, or the place.
+  owned() {
+    if (!this.b) return [];
+    const { b, L } = this,
+      who = o => (o?.[0] === 'h' && b.is(o) && b.members(o).length ? L.head(o) : o);
+    return b.w.things.filter(t => t.end === null && now(t.own)).map(t => [t.id, who(now(t.own)), who(t.at && now(t.at)) ?? who(now(t.own))]); // prettier-ignore
   }
   // For whoever comes home (base/homeagain.js): what those there think of each other is in their own book.
   feels(p, q) {

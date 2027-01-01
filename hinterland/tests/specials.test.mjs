@@ -23,8 +23,7 @@ const name = t => id => t.node[id]?.name ?? t.set.sides[id]?.name ?? 'somewhere'
       name: 'Oldric',
       to: a,
     });
-    const e = t.note('peace', L, { by: a, to: b });
-    (t.ledger.get(e?.id ?? e) ?? t.ledger.s.deeds.at(-1)).day -= 9;
+    t.note('peace', L, { by: a, to: b, day: Math.floor(t.day) - 9 });
     t.note('trader killed', n, { name: 'Wendic', to: far });
     const w = H.people(other ?? n.id).at(-1);
     t.note('helped themselves', L, { node: far, to: n.id, by: w.id, name: w.name, what: 'fish', n: 4 });

@@ -175,3 +175,30 @@ test('whoever it happened to comes, also where it happened at no place at all', 
     if (k === 'self') assert.equal(R.who(H, { id: 'you' }, { id: 'here' }, f).home, 'here');
     else if (['own', 'place', 'has', 'like', 'owes'].includes(k)) assert.ok(!R.k(f), k);
 });
+
+test('an answer counts as used only when it has been given, so none is heard again while others have not been', () => {
+  const g = meets(() => true),
+    { H } = g,
+    heard = new Map();
+  let n = 0;
+  for (let i = 0; i < 400 && n < 40; i++) {
+    const h = comes(g.g, g.n);
+    if (!h) {
+      g.t.advance((g.g.day += 3));
+      continue;
+    }
+    if (!H.ways(h).includes('sit')) {
+      H.choose(h, 'pass');
+      continue;
+    }
+    H.choose(h, 'sit');
+    n++;
+    const [slot, v] = Object.entries(h.v).find(([k]) => k.startsWith('says sit')),
+      list = PARTS.SAYS.sit[slot.split(' ')[2]] ?? PARTS.SAYS.sit.says,
+      l = heard.get(slot) ?? heard.set(slot, []).get(slot);
+    // within one round through the sentences none is said twice
+    assert.ok(!l.slice(l.length - (l.length % list.length)).includes(v), `${slot}: ${l}, ${v}`);
+    l.push(v);
+  }
+  assert.ok(n > 8, `${n} sat down with`);
+});

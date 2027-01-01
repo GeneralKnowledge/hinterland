@@ -695,13 +695,31 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 ## A place learns from a death on the road (1 January 2027)
 
 Proposed after 161 village deaths were looked at one by one: 91 of them were fights on the forest road, and nobody ever went out less for it. The coordinator said to build it while
-Reuben was away; he has not judged it yet. All of it is in `base/world.js`, and three numbers set it.
+Reuben was away. All of it is in `base/world.js`. The same evening Reuben asked for more: see the next part, which took the place of what was said here about merchants.
 
 - Whoever comes home from a fight in which one of theirs fell brings it along (`c.fell`), and the place is careful of it for `WARY` = 30 days (`wary(id)`, 0 to 1: a half for one dead, less
   every day): fewer go out looking, more of them at once, not near to where it happened; a merchant goes far only for more gain, with a guard or two. What nobody came home to tell
   changes nothing.
 - Whoever has a child younger than `SMALL` = 12 goes out to look about, trade, patrol or bring help only where there are not enough others. War and raids take whoever can fight, as before.
 - Nothing forbids a fight or keeps anybody alive: a careful place can still lose everybody. To take it back, `WARY = 0.001` and `SMALL = 0`.
+
+## A road that kills people, and what they do about it (Reuben, 1 January 2027)
+
+"A failure of the world to respond to a repeated danger", not a question of how strong anybody is. "The game shouldn't just make the road safer after enough deaths. It should let people try to make it safer, with
+varying degrees of success." And: tell a dangerous road from one where the game only keeps making people meet. It was mostly the second: seven parties of strangers in the wood at any time, each replaced as soon as it was
+gone, and three of the ten places where they stop (halfway along a road, always the same tree) had two thirds of all fights: 93 fights to 100 journeys, three dead. All of it is in `base/perils.js`; its numbers are in `PERIL`.
+
+- **What they know**: `s.places[id].fell`, for a year and a half, less every day. Only what somebody came home to tell, and what a cart, or a party met on the way, told of another place (`warns`; never at third hand). Those
+  who go to see to it and never come back are known to be gone.
+- **A cart** goes round a dreaded road if there is another, carries up to half as much, takes guards along or a second cart, or waits for company: five to ten days, then somebody without small children goes along, or
+  nobody does and it goes alone. Somebody at home who would not hear of it is named.
+- **Guards** are asked of whoever is strongest near by and does not hate them, and paid if there is coin. The answer hangs on what they think of each other, how greedy the leader is, whether they know that road as bad too,
+  and hunger. A no is remembered.
+- **Their own watch** goes and lies there for some hours: guards, and whoever else has the heart. It may beat somebody, find nobody, come home fewer, or not at all. Often nobody will go. What a place believes afterwards need not be so.
+- **Nothing makes a road safer by itself.** Strangers know how they fared at each place (`s.folks[id].haunt`): where a robbery paid they come again, where they were beaten they keep off, and half of that is forgotten in 40 days.
+  Those who were beaten all over come less often, and nobody is sent in their stead. On a road they stop anywhere along it.
+- Who fights whom, and how a fight ends, is as it was. Pedlars and pilgrims still fight by chance: that is Reuben's to decide.
+- Look with `node hinterland/tools/roads.mjs <folder of longrun.mjs>`, which also says what became of a place after a watch had been there.
 
 ## Places that empty and are lived in again (Reuben, 1 January 2027)
 

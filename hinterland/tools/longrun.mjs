@@ -292,6 +292,17 @@ const load = async seed => {
           return [c.name, { people: Object.keys(S?.people ?? {}).length, by, debts: S?.debts.length, log: S?.log.length, gutter: Math.round(S?.gutter ?? 0), coin: r(Object.values(S?.houses ?? {}).reduce((n, h) => n + h.coin, 0)), chest: r(S?.chest ?? 0) }]; // prettier-ignore
         }),
       ),
+      // for tools/measures.mjs: every household of the two streets ([id, trade, house, how many, age of whoever is the head]) and of the two villages ([id, how many]),
+      // how old the streets' people are, and every town that was given up or is lived in by others
+      homes: Object.fromEntries(
+        g.cities.map(c => {
+          const S = c.street?.street;
+          return [c.name, Object.values(S?.s.houses ?? {}).filter(h => h.folk.length).map(h => [h.id, h.trade, h.home, h.folk.length, Math.round(S.age(S.head(h)))])]; // prettier-ignore
+        }),
+      ),
+      aged: g.cities.reduce((l, c) => (Object.values(c.street?.street?.s.people ?? {}).forEach(p => l[Math.max(0, Math.min(8, Math.floor(c.street.street.age(p) / 10)))]++), l), Array(9).fill(0)), // prettier-ignore
+      hearths: V?.households.filter(h => h.end == null).map(h => [h.id, alive.filter(p => g.village.L.home(p.id) === h.id).length]),
+      again: Object.fromEntries(T().set.nodes.map(n => [n.id, t.nodes[n.id].again]).filter(([, q]) => q?.last || q?.wards?.length).map(([k, q]) => [k, [q.last, q.since, (q.wards ?? []).map(w => [w.from, w.n])]])), // prettier-ignore
       size,
       crowds,
     });

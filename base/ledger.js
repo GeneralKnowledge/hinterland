@@ -54,7 +54,7 @@ export class Ledger {
     const { s } = this,
       id = s.next++,
       // nothing in o may take the place of its number: it is found by it, and the list is in that order
-      e = { id, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o, id };
+      e = Object.assign({ id, day, kind, x: Math.round(x), z: Math.round(z), w: 1 }, o, { id });
     // what is no longer in the book cannot be told as a reason either
     if (e.why !== undefined) e.why = whys(e).filter(id => this.get(id));
     // what else is known as it is written down (by night, mistaken for a beast), before it is closed for good

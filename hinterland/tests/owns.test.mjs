@@ -22,7 +22,8 @@ function begin(seed = 7, day = 300) {
   world.advance(day);
   const clock = new Clock([{ hour: d => trade.advance(d) }, { hour: d => world.advance(d) }]);
   clock.begin(day);
-  for (const id in world.s.places) if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
+  for (const id in world.s.places)
+    if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
   void trade.bands.list; // whoever goes to live with them goes now
   const node = Object.keys(world.books).map(id => 'sand:' + id).find(id => trade.node[id] && trade.residents.at(id)?.length > 6), // prettier-ignore
     l = trade.residents.at(node),
@@ -38,7 +39,14 @@ function begin(seed = 7, day = 300) {
   return { trade, o, node, l, deeds, goes, lives: trade.lives, all: () => l.reduce((n, p) => n + p.coin, 0) };
 }
 const ENDS = ['let them keep it', 'brought it back', 'gave their word', 'would not give it back'];
-const MINE = [...ENDS, 'asked for it back', 'asked the wrong one', 'owned to it', 'kept their word', 'broke their word'];
+const MINE = [
+  ...ENDS,
+  'asked for it back',
+  'asked the wrong one',
+  'owned to it',
+  'kept their word',
+  'broke their word',
+];
 
 test('whoever is robbed in a town does something about it, one way or another, and no coin is made or lost', () => {
   const seen = {};
@@ -54,7 +62,11 @@ test('whoever is robbed in a town does something about it, one way or another, a
       const e = trade.note('robbed a shed', trade.node[g.node], { node: g.node, by: by.id, name: by.name, to: to.id, of: to.name, what: 'coin', n, quiet: true, w: 0 }); // prettier-ignore
       if (by.gone || to.gone) continue; // gone to the wild that very day
       assert.ok(o.taken({ by: by.id, to: to.id, what: 'coin', n, why: e.id, saw: [to.id] }));
-      assert.equal(o.taken({ by: by.id, to: to.id, what: 'coin', n, why: e.id }), null, 'one deed is answered once');
+      assert.equal(
+        o.taken({ by: by.id, to: to.id, what: 'coin', n, why: e.id }),
+        null,
+        'one deed is answered once',
+      );
     }
     // in some of these towns there is nothing left by then, neither coin nor bread
     const N = trade.s.nodes[g.node];
@@ -157,7 +169,14 @@ test('what happens to somebody who is away waits for them, and is answered once,
       m = trade.bands.fetches(to, 'hungry');
     b.men.push(m);
     const e = trade.note('robbed a shed', trade.node[g.node], { node: g.node, by: by.id, name: by.name, to: m.i, what: 'coin', n: 3, quiet: true, w: 0 }), // prettier-ignore
-      lent = trade.note('never paid back', trade.node[g.node], { node: g.node, to: 'saltwick', mind: m.i, of: to.name, n: 20, w: 1 });
+      lent = trade.note('never paid back', trade.node[g.node], {
+        node: g.node,
+        to: 'saltwick',
+        mind: m.i,
+        of: to.name,
+        n: 20,
+        w: 1,
+      });
     assert.ok(!o.taken({ by: by.id, to: m.i, what: 'coin', n: 3, why: e.id, saw: [] }));
     g.goes(300);
     assert.equal(trade.follows.s.waiting.length, 2);
@@ -165,12 +184,33 @@ test('what happens to somebody who is away waits for them, and is answered once,
     b.men = b.men.filter(x => x !== m);
     const q = trade.bands.back(m);
     assert.equal(trade.follows.s.waiting.length, 0);
-    assert.ok(o.book(g.node).s.open.some(c => c.why === e.id && c.to === q.id), 'it is looked into now');
-    assert.ok(trade.lives.own(q.id).some(x => x.did === 'was not paid back'), 'they hear of the debt');
+    assert.ok(
+      o.book(g.node).s.open.some(c => c.why === e.id && c.to === q.id),
+      'it is looked into now',
+    );
+    assert.ok(
+      trade.lives.own(q.id).some(x => x.did === 'was not paid back'),
+      'they hear of the debt',
+    );
     assert.ok(trade.follows.s.answered['never paid back'].includes(lent.id));
     assert.equal(o.taken({ by: by.id, to: q.id, what: 'coin', n: 3, why: e.id }), null, 'once');
     assert.equal(deeds.filter(x => x.kind === 'home after all' && x.who === q.id).length, 1);
     n++;
   }
   assert.ok(n >= 2);
+});
+test('who has taken the traveller in is known again wherever they live by then, until it has been returned', () => {
+  const { o, l, goes } = begin(),
+    you = { id: 'you' };
+  for (const q of l.slice(0, 7)) o.thanks(you, q, 1);
+  o.thanks(you, l[6], 2);
+  assert.equal(o.s.words.filter(w => w.by === 'you').length, 6); // the last six, and nobody twice
+  assert.equal(o.thanked('you', l[0].id), null);
+  goes(60); // nobody waits for it, and nobody is told that a word was broken
+  o.renamed(l[3].id, 'elsewhere:1');
+  assert.ok(o.thanked('you', 'elsewhere:1') && !o.thanked('you', l[3].id));
+  o.thanked('you', 'elsewhere:1', true);
+  assert.equal(o.thanked('you', 'elsewhere:1'), null);
+  assert.ok(o.thanked('you'));
+  assert.ok(!o.s.stood.you);
 });

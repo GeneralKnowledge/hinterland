@@ -27,6 +27,7 @@ const { min, max, floor } = Math,
   PLACE = /^(at|guards):/,
   WAITS = 384, // days that a word is waited for while whoever gave it is away
   TELLS = 14, // and that whoever is playing has to bring something back, once it is known
+  KIND = 6, // kindnesses somebody has in mind
   OLD = 60;
 
 export class Owns {
@@ -386,6 +387,22 @@ export class Owns {
     if (!p) return false;
     this.s.words.push({ by: o.by, to: o.to, what, n: floor(o.n), until: floor(this.trade.day) + 24, e: e ?? o.e, name: p.name, of: o.name, node: o.node, house: this.is(o.to)?.house }); // prettier-ignore
     return true;
+  }
+  // A kindness p was done by q, that nobody has asked anything for. It falls due on no day; while p has not returned it, it stands here, and q is found by it wherever they
+  // live by then. The last few of them: nobody counts all.
+  thanks(p, q, e) {
+    const { words } = this.s,
+      old = words.filter(w => w.by === p.id && w.what === 'a kindness'),
+      gone = old.find(w => w.to === q.id) ?? (old.length >= KIND && old[0]);
+    if (gone) words.splice(words.indexOf(gone), 1);
+    words.push({ by: p.id, to: q.id, what: 'a kindness', n: 1, until: floor(this.trade.day) + 9999, e, name: p.name, of: q.name, node: q.node }); // prettier-ignore
+  }
+  // Is there one between these two? Done: it has been returned.
+  thanked(p, q, done) {
+    const { words } = this.s,
+      w = words.find(w => w.by === p && w.what === 'a kindness' && (q === undefined || w.to === q));
+    if (w && done) words.splice(words.indexOf(w), 1);
+    return w ?? null;
   }
   // For words that somebody else keeps the book of, as a debt is kept with the boat it was for. to: whoever it was given to; those near them hear of it.
   word(id, kept, to) {

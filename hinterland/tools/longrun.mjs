@@ -1,6 +1,7 @@
 // Many worlds for years with nobody playing, the whole game and not only its trade: what happens in them, what breaks, what dies out, what grows without end.
 //   node hinterland/tools/longrun.mjs <folder> [worlds: 1-8 or 3,7] [years=4] [at once=3]
 //       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`, with who wrote it and whom it names), who died in the villages and whom they leave (`t`), how things stand every 8 days (`s`), what threw (`x`),
+//       the houses, ages and shops of the cities every year (`g`, tools/generations.mjs),
 //       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was), or is in two places (`w`): tools/persons.mjs reads those
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
 import fs from 'node:fs';
@@ -27,6 +28,27 @@ const load = async seed => {
         return 'THREW ' + e.message;
       }
     };
+  // Once a year: the houses of the cities, how old who is, and every shop with who works in it. hinterland/tools/generations.mjs reads it.
+  const generations = () => ({
+    cities: Object.fromEntries(
+      g.cities.map(c => {
+        const H = (c.thousand.hold, c.thousand.houses),
+          ages = [0, 0, 0, 0, 0];
+        for (const p of H.of.keys()) ages[[14, 30, 50, 65, 999].findIndex(n => H.age(p) < n)]++;
+        const S = c.street?.street;
+        return [
+          c.name,
+          {
+            ages,
+            homes: Object.keys(H.homes).filter(h => H.homes[h].f.length),
+            shops: Object.fromEntries(Object.entries(c.thousand.shops.s).map(([i, o]) => [i, [o.shut === undefined ? o.c : null, c.thousand.who(+i), o.ap?.length ?? 0]])), // prettier-ignore
+            doors: S ? Object.fromEntries(S.houses.filter(h => S.teaches(h)).map(h => [h.id, [h.trade, S.head(h).id]])) : {}, // prettier-ignore
+          },
+        ];
+      }),
+    ),
+    village: Object.fromEntries(Object.entries(g.village.L?.learning.s?.shops ?? {}).map(([h, o]) => [h, [o.t, o.p]])), // prettier-ignore
+  });
   const FIRST = 50000; // as in village.js
   const began = performance.now();
   g.afresh(seed);
@@ -330,6 +352,12 @@ const load = async seed => {
         }
         ms = most = 0;
       }
+      if (day % 96 === 0)
+        try {
+          put('g', { day: g.date(), ...generations() });
+        } catch (e) {
+          fault(g.date(), 'generations', e);
+        }
       if (day % 96 === 0)
         try {
           g.recall(JSON.parse(JSON.stringify(g.shell.state())));

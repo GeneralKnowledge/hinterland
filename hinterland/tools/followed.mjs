@@ -207,7 +207,8 @@ function inside(stories) {
           is = (...l) => came.filter(e => l.includes(e.kind)),
           tells = l => l.slice(0, 3).map(said).join('; '),
           sold = is('sold the beast on'),
-          end = is('ate the beast', 'the beast came home');
+          end = is('ate the beast', 'the beast came home'),
+          gang = is('knew the robbers', 'let the robbers be', 'told the guards', 'price set', 'went for the beast', 'came too late', 'fetched the beast', 'was beaten off', 'broken'); // prettier-ignore
         out[k].title = `${o.name} of ${o.at.name} owns the cow ${q.name}; ${o.gang} drive her off`;
         out[k].first = [books.land, o.e];
         step(k, 'A named farmer owns the cow', true, `trade.owns knows her as beast:${q.id}`);
@@ -226,6 +227,7 @@ function inside(stories) {
         step(k, 'The farmer has less milk', o.less, 'she is not in the pen, and gives none');
         const other = came.filter(e => ['made it good', 'would not answer for them', 'asked their people', 'asked for it back', 'fetched it themselves', 'let them keep it', 'would not give it back', 'brought it back'].includes(e.kind)); // prettier-ignore
         step(k, "It reaches the robber's family, or whoever bought her", other.length > 0, tells(other));
+        step(k, 'The robbers hear of it', gang.length > 0, gang.slice(0, 5).map(said).join('; '));
       },
     };
 
@@ -429,7 +431,7 @@ function inside(stories) {
   for (const k in acts) acts[k].away = Math.round((stories.years - 0.7) * YEAR);
   // What has to hold for whatever is somebody's (base/owns.js), looked at every day: nothing is two people's or in two places, nothing is nobody's, no debt is gone
   // without a word, and nobody answers one deed twice.
-  const ANSWERS = ['asked for it back', 'asked the wrong one', 'owned to it', 'brought it back', 'let them keep it', 'would not give it back', 'gave their word', 'kept their word', 'broke their word', 'took over the boat', 'left with the debt', 'paid back', 'never paid back', 'fetched it themselves', 'asked their people', 'made it good', 'would not answer for them', 'bought another', 'the beast came home', 'saw the beast again'], // prettier-ignore
+  const ANSWERS = ['asked for it back', 'asked the wrong one', 'owned to it', 'brought it back', 'let them keep it', 'would not give it back', 'gave their word', 'kept their word', 'broke their word', 'took over the boat', 'left with the debt', 'paid back', 'never paid back', 'fetched it themselves', 'asked their people', 'made it good', 'would not answer for them', 'bought another', 'the beast came home', 'saw the beast again', 'let the robbers be', 'told the guards', 'went for the beast', 'came too late', 'fetched the beast', 'was beaten off'], // prettier-ignore
     rules = {
       things: new Set(),
       words: new Map(),

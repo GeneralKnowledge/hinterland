@@ -116,7 +116,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | Economy | Two that do not touch: villages among each other, and farms, towns and cities. To be joined, see above |
 | Farms | A farm of the trade net is a few families on ground of their own, or a landlord's estate. Trade keeps the number of people and the corn, the homesteads who they are and what grows in the gardens. Only two things go back to trade: somebody killed (`folk`), and vegetables sold in town (`stock.food`) |
 | The ground of a farm | Grown, not laid out (Reuben, 28 December 2026: "natural looking, old time, not industrial, from the sky, bunch of rectangles"). Follows from the place alone, so nothing is saved. If a wall would come out across a way or a garden outside its own wall, it is grown again with another beginning, up to eight times |
-| An inn beside the road | Where it stands and how its houses stand is grown from the place and follows from it alone, so nothing is saved (Reuben, 28 December 2026: "organic, built through necessity"; near the trade roads, fresh water and whoever has fish or deer to sell). Its people, coin and stores are `base/inns.js`. Fish and deer on the menu are only said so far: nothing is bought of the fisherman until the people step |
+| An inn beside the road | Where it stands and how its houses stand is grown from the place and follows from it alone, so nothing is saved (Reuben, 28 December 2026: "organic, built through necessity"; near the trade roads, fresh water and whoever has fish or deer to sell). Its people, coin and stores are `base/inns.js`. The fish on the table is bought at the market of the town it belongs to, and the pot changes when it is dear (`base/kitchens.js`); deer is still only said |
 | The rooms of a house | Follow from who lives there, the house and the world, so nothing is saved. A room has one use. No two homes may be nearly the same: `tests/alike.test.mjs` |
 | Cheese | Every wheel on a shelf is made of milk that the animals in that pen give, on the day somebody can be seen making it. In summer it is put by, in autumn it is ripe, in winter it is eaten and sold. Animals the traveller has stolen are not taken off the milk yet |
 | Workshops in the cities | Their stores are filled out of what the city already uses up, so they cost the farms nothing more. Kept in the city's node as `works`, made when first needed, so older saves go on |
@@ -559,6 +559,8 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
 - Somebody inland turns out to have known a drowned fisher only when the carter says the name there (`#says`). Kinships kept beforehand for everybody would be a great deal of saving for something that seldom matters.
 - Whoever goes out into a storm does so for a reason in their own house or because fish is dear inland. That is the one way in which the inland reaches the sea, and it closes the circle.
 - A boat is lost about once in a year or two. Where somebody lent for it and never saw the coin again, nobody there lends to the sea for a year.
+- Whoever goes away for good leaves a house as one who dies does (`Street.without`): a learner goes on with it, or the door is sealed. No house stands with nobody in it.
+- Two deeds may never have one name. 'held up' is a robbery; a cart in bad weather 'sat out the storm'. `base/tools/pack.mjs` refuses a word told twice.
 
 ## Next
 

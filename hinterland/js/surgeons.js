@@ -65,6 +65,7 @@ export class Surgeons {
       ails: i => this.ails(id(i)),
       tends: (i, skill, by) => this.tends(id(i), skill, by),
       hurts: (i, key, deep, how) => {
+        this.#opens();
         this.wounds.day = this.g.date();
         this.wounds.add({ id: id(i) }, key, deep, how);
       },
@@ -87,6 +88,8 @@ export class Surgeons {
   }
   // name: whose hands they are.
   tends(id, skill, name) {
+    this.#opens(); // a game that was read back has another book
+    this.wounds.day = this.g.date();
     const { wounds } = this,
       did = this.book.of[id] ? wounds.tends(id, skill) : [];
     if (did.length) this.#told(id, did, name);

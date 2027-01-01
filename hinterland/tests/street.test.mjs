@@ -237,6 +237,28 @@ test('where houses burn and are built: nobody lives in one that is gone, and who
   T.advance(YEAR * 3 + 9.5);
   assert.equal(text(S.s), text(T.s));
 });
+test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
+  let met = 0;
+  for (let seed = 1; seed < 12 && met < 3; seed++) {
+    const S = street(seed);
+    S.advance(60);
+    const [dead, next] = S.houses.filter(h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length);
+    for (const p of [...dead.folk]) S.dies(p);
+    const shut = (S.s.sealed ?? []).find(q => S.home[q.i]);
+    if (!shut) continue;
+    met++;
+    next.coin = 200;
+    // only the sealed one stands empty
+    const l = homes.filter(o => o.i !== next.home && (o.i === shut.i || S.houses.some(h => h.home === o.i)));
+    S.moved(l, () => 'fire');
+    for (let d = 61; d < 76; d++) {
+      S.advance(d + 0.6);
+      const doors = S.houses.map(h => h.home).filter(i => i !== null);
+      assert.equal(new Set(doors).size, doors.length, 'two households behind one door');
+    }
+  }
+  assert.ok(met >= 3);
+});
 test('a pot is emptied where somebody stands to empty it, mostly in the morning; from above only where there is an above', async () => {
   const { TOSS } = await import('../js/street/rules.js'),
     { TOSS: long } = await import('base/uses.js');

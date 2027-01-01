@@ -32,6 +32,8 @@ const FIRST = 50000, // their ids in base/world.js begin here, far from any it g
   BUDGET = 5; // milliseconds a frame for days that have to be caught up with
 // What base/world.js knows them to be doing by day.
 const JOB = { farmer: 'farmer', merchant: 'merchant', woodcutter: 'woodcutter', fisher: 'gatherer' };
+// What base/world.js says somebody died of, in the village's words.
+const HOW = { sickness: 'illness', mishap: 'fall' };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // Two places in that square are nobody's but these people's, from the first day of it.
@@ -188,6 +190,11 @@ export class Village {
     const n = this.b.w.events.length;
     if (this.L.feasts.sits()) this.#news(n);
   }
+  // Somebody wants to know something. In the middle of an hour of the whole world (base/clock.js) the villages stand as they did: their day has its own turn in it, or it
+  // would come before the roads or after them by who happened to ask, and a game that was read back would go another way.
+  #asked() {
+    if (!this.L || !this.g.living?.running) this.#catch();
+  }
   // Whoever has gone on from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
   #gone(
     e = this.b.w.events.findLast(
@@ -262,10 +269,43 @@ export class Village {
     world.talk = (o, n) => (o.p.id >= FIRST ? mine(id => this.#line(id, n))(o.p) : others?.(o, n));
     world.abouts = mine((id, day) => this.#abouts(id, day));
     world.onStruck = mine(id => this.b.is(id) && this.L.did('struck', id, { seen: 0.6 }));
-    world.onDie = mine((id, of, by) => {
+    world.onDie = mine((id, of, by, e) => {
       if (!this.b.is(id)) return;
-      const e = by === 'you' ? [this.L.did('killed', id, { w: 3, seen: 0.9 })] : [];
-      this.L.die(id, 'violence', e);
+      const why = by === 'you' ? this.L.did('killed', id, { w: 3, seen: 0.9 }) : of === 'violence' ? this.#setUpon(id, e) : null; // prettier-ignore
+      this.L.die(id, HOW[of] ?? of, why ? [why] : []);
+    });
+  }
+  // One of them has fallen out there, against somebody. Who it was is written down here as it was; who knows of it is another matter: those of the village who were
+  // there and come home (#tidings). Where nobody does, their people have the wounds to go by and nothing else. Returns what happened, or null.
+  #setUpon(id, e) {
+    const { world, b, L } = this,
+      f = world.event(world.event(e)?.why[0]),
+      me = FIRST + +id.slice(1);
+    if (!f?.sides) return null;
+    const ours = f.sides[0].includes(me) ? 0 : 1,
+      of = l => l.map(i => world.s.people[i]).filter(Boolean),
+      foes = of(f.sides[1 - ours]),
+      // the boldest of them who still stood, and the same one for all who fell that day
+      foe = foes.sort((x, y) => !!x.dead - !!y.dead || y.bold - x.bold || x.id - y.id)[0],
+      mates = f.sides[ours].filter(i => i >= FIRST && i !== me).map(i => 'p' + (i - FIRST)).filter(p => b.w.people.some(o => o.id === p) && b.is(p)), // prettier-ignore
+      people = f.folk === foe?.folk || ours === 1 ? f.folk : f.against,
+      why = b.tell('setupon', { to: id, who: mates, what: f.kind === 'robbed' ? 'robbed' : 'fight', place: b.place(id), w: 3, more: { foe: foe?.id ?? null, name: foe?.name ?? null, folk: people, of: world.def(people)?.name ?? null, began: ours === 0 } }); // prettier-ignore
+    if (mates.length) (L.rest.tidings ??= []).push({ e: why, mates, near: [...new Set([...b.members(L.home(id) ?? ''), L.kin.wed(id), ...L.kin.children(id), ...L.kin.parents(id)])].filter(p => p && p !== id && b.is(p)) }); // prettier-ignore
+    return why;
+  }
+  // Whoever was there and is home again tells it in the house of the dead, and then it goes round like everything else.
+  #tidings() {
+    const { L, b, world } = this,
+      l = L.rest.tidings;
+    if (!l?.length || !world) return;
+    L.rest.tidings = l.filter(t => {
+      const mates = t.mates.filter(p => b.is(p)),
+        back = mates.filter(p => !world.s.people[FIRST + +p.slice(1)]?.away);
+      for (const p of back) L.hear(p, t.e);
+      if (!back.length) return (t.mates = mates).length; // all of them gone: nobody will ever know
+      for (const p of t.near) if (b.is(p) && b.place(p) === b.place(back[0])) L.hear(p, t.e, { how: 'told', from: back[0], sure: 0.95 }); // prettier-ignore
+      t.mates = mates.filter(p => !back.includes(p));
+      return t.mates.length;
     });
   }
   // Whoever asks base/memory.js about one of them is told from their own book.
@@ -287,6 +327,7 @@ export class Village {
     const { L, b, world } = this,
       { at, rest } = L;
     this.done = b.day;
+    this.#tidings();
     this.#known();
     if (!rest.house) this.#housed(true);
     for (const [place, s] of [
@@ -705,7 +746,7 @@ export class Village {
   // ---------------------------------------------------------------- for the other parts of the game. All of these may be called at any time.
   // The first who fits: { trade, post, at (a node of base/trade.js), near ({ x, z }) }. { id, name, trade, post, home: { x, z } } or null.
   who({ trade, post, at, near } = {}) {
-    this.#catch();
+    this.#asked();
     const { L, b } = this,
       s = at && { ['wood:' + TOWN]: L.at.town, ['wood:' + FARM]: L.at.village }[at];
     if (at && !s) return null;
@@ -726,13 +767,13 @@ export class Village {
     return { id: p, name: b.get(p).name, trade: b.get(L.home(p)).trade, post: L.job(p)?.what ?? null, home: this.#stands(p) }; // prettier-ignore
   }
   #is(id) {
-    this.#catch();
+    this.#asked();
     return this.b.w.people.some(p => p.id === id) && this.b.is(id) && this.L.home(id);
   }
   // Those of them who have gone to live in the wood for what they believe: { id, name, x, z, men: [{ i, n, from, why, since }], food, ways }. `ways` is what can
   // be seen and heard of it (base/rites.js). They are people of this record, and nobody else counts them.
   wild() {
-    this.#catch();
+    this.#asked();
     const { L, b } = this;
     if (!L) return [];
     return L.faith.groups.filter(g => g.more.wild).map(g => {
@@ -755,7 +796,7 @@ export class Village {
   }
   // The head of the richest house of one of the two places, now.
   richest(node) {
-    this.#catch();
+    this.#asked();
     const { L } = this,
       s = L && { ['wood:' + TOWN]: L.at.town, ['wood:' + FARM]: L.at.village }[node];
     const h = s && L.sway.houses(s).sort((x, y) => L.wealth(y) - L.wealth(x) || x.slice(1) - y.slice(1))[0];
@@ -763,7 +804,7 @@ export class Village {
   }
   // Keys that somebody has lost and nobody has found yet, or that the traveller has: { id, who, name, house, since, held, door: { x, z } }.
   keys() {
-    this.#catch();
+    this.#asked();
     const { L, b } = this;
     if (!L) return [];
     return L.tempt.keys
@@ -790,7 +831,7 @@ export class Village {
   // Every wrong of the last days that is hidden from somebody, and all the ways to the truth: what lies there to be seen (trace), and who saw, heard
   // or guessed what, how sure they are, whom they take it for, and whether they would tell the traveller.
   secrets(days = 60) {
-    this.#catch();
+    this.#asked();
     const { L, b } = this;
     if (!L) return [];
     const name = x => (x ? (b.get(x).name ?? null) : null);
@@ -815,7 +856,7 @@ export class Village {
   }
   // They take something out of a house. Says how much it came to. seen: whether somebody saw them do it; left out, it is chance.
   robs(house, { what = 'coin', n = 1, key = null, seen = null } = {}) {
-    this.#catch();
+    this.#asked();
     const { L, b } = this;
     if (!L || !L.rest.homes.includes(house) || !b.is(house) || !b.members(house).length) return 0;
     const k = key && this.#lost(key),
@@ -827,7 +868,7 @@ export class Village {
   sets(node, why) {
     const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
     if (!at) return null;
-    this.#catch();
+    this.#asked();
     const { L, b, said } = this,
       push = p => {
         const w = b.get(p).wants.find(x => ['food', 'pay', 'care', 'marry'].includes(x.what));
@@ -849,7 +890,7 @@ export class Village {
   residents(node) {
     const at = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
     if (!at) return null;
-    this.#catch();
+    this.#asked();
     const { L, b } = this;
     return L.grown().filter(p => b.place(p) === L.at[at] && L.age(p) > 15 && p !== L.rest.you);
   }
@@ -892,13 +933,13 @@ export class Village {
       [father, mother].filter(Boolean).flatMap(q => L.kin.children(q)),
       'sibling',
     );
-    return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
+    return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin, names: Object.fromEntries(Object.keys(kin).map(q => [q, b.get(q).name])) }; // prettier-ignore
   }
   // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.
   takes(node, q) {
     const s = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
     if (!s || !/^p\d+$/.test(q.was)) return null;
-    this.#catch();
+    this.#asked();
     if (!this.b.w.people.some(o => o.id === q.was)) return null;
     const e = this.L.comesHome(q.was, this.L.at[s], q.coin);
     this.done = -1;

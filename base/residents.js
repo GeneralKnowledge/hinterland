@@ -109,7 +109,7 @@ export class Residents {
   //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); hurt(id, how much): somebody has wronged them;
   //   tie(id, id): 0 to 1; kin(id) => the ids of their household; own: true where the place has a life of its own, in which people hide things and
   //   steal by themselves;
-  //   self(id) => what goes with them: { age, sex, kind, bold, hues, kin: { id: 'wed' | 'parent' | 'child' | 'sibling' | 'house' }, own: whatever only that
+  //   self(id) => what goes with them: { age, sex, kind, bold, hues, kin: { id: 'wed' | 'parent' | 'child' | 'sibling' | 'house' }, names: { id: what those of kin are called, if person() does not know all of them (children) }, own: whatever only that
   //   place understands }; takes(node, q) => the id of somebody who comes to live there, now, or null where it can't be: q: { id, name, age, sex, kind, bold,
   //   hues, coin, was: their id there if they lived there before, own, kin } }
   add(name, at) {
@@ -185,7 +185,7 @@ export class Residents {
       name = o.name ?? this.person(id)?.name ?? old?.name;
     if (!self && !old && !name) return null;
     const kin = { ...old?.kin };
-    for (const [k, is] of Object.entries({ ...self?.kin, ...o.kin })) kin[k] = [is, this.person(k)?.name ?? kin[k]?.[1] ?? o.names?.[k]]; // prettier-ignore
+    for (const [k, is] of Object.entries({ ...self?.kin, ...o.kin })) kin[k] = [is, self?.names?.[k] ?? this.person(k)?.name ?? kin[k]?.[1] ?? o.names?.[k]]; // prettier-ignore
     const age = o.age ?? self?.age,
       p = {
         home: from,

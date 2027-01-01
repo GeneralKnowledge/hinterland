@@ -285,6 +285,9 @@ function inside(stories) {
         );
         if (owes && owes.id !== o.h)
           o.falls = { name: P.house(owes.id)[0]?.name, n: Math.round(owes.owes.n) };
+        // or it goes with one of them who has left as well
+        const word = T.owns.s.words.find(w => w.what === 'coin' && (w.to === o.loan.to || w.of === o.loan.name));
+        if (word) o.word = `${word.name} still owed ${word.n} of it, wherever they had gone`;
         const place = o.wild.home && P.find(o.id)?.slot;
         if (place) o.place ??= place;
         const q = P.at(`b${o.k}.0`);
@@ -315,7 +318,7 @@ function inside(stories) {
       );
       step(k, 'The boat is lost', 'by hand', 'as the rules of the sea do it');
       const debt = about.filter(e => ['paid back', 'never paid back', 'left with the debt', 'broke their word', 'kept their word'].includes(e.kind) && (e.of === o.loan.name || e.mind === o.loan.to)); // prettier-ignore
-      step(k, 'The family has to deal with the debt', debt.length > 0 || o.leftOwing < o.debt || !!o.falls, [...debt.map(said), o.falls && `${o.falls.name} has to pay it now, ${o.falls.n} at the last count`].filter(Boolean).join('; ') || (o.leftOwing < o.debt && `they pay it off bit by bit, ${o.debt} down to ${o.leftOwing}`) || (o.gone ? 'the house is gone, and nobody asked for the coin' : `${o.leftOwing ?? 0} are still owed, and nothing has come of it`)); // prettier-ignore
+      step(k, 'The family has to deal with the debt', debt.length > 0 || o.leftOwing < o.debt || !!o.falls || !!o.word, [...debt.map(said), o.falls && `${o.falls.name} has to pay it now, ${o.falls.n} at the last count`].filter(Boolean).join('; ') || (o.leftOwing < o.debt && `they pay it off bit by bit, ${o.debt} down to ${o.leftOwing}`) || o.word || (o.gone ? 'the house is gone, and nobody asked for the coin' : `${o.leftOwing ?? 0} are still owed, and nothing has come of it`)); // prettier-ignore
       const boat = about.filter(e => e.kind === 'new boat' && e.n === o.k + 1),
         other = (o.takers ?? []).filter(q => q.id !== o.p),
         owner = T.owns?.whose?.(`boat:saltwick.${o.k}`);
@@ -422,11 +425,70 @@ function inside(stories) {
     },
   };
   for (const k in acts) acts[k].away = Math.round((stories.years - 0.7) * YEAR);
+  // What has to hold for whatever is somebody's (base/owns.js), looked at every day: nothing is two people's or in two places, nothing is nobody's, no debt is gone
+  // without a word, and nobody answers one deed twice.
+  const ANSWERS = ['asked for it back', 'asked the wrong one', 'owned to it', 'brought it back', 'let them keep it', 'would not give it back', 'gave their word', 'kept their word', 'broke their word', 'took over the boat', 'left with the debt', 'paid back', 'never paid back', 'asked their people', 'made it good', 'would not answer for them', 'bought another', 'the beast came home', 'saw the beast again'], // prettier-ignore
+    rules = {
+      things: new Set(),
+      words: new Map(),
+      loans: new Map(),
+      odd: {},
+      since: {},
+      n: { words: 0, settled: 0 },
+    },
+    wrong = (rule, t) => {
+      const l = (rules.odd[rule] ??= []);
+      if (!l.includes(t)) l.push(t);
+    },
+    holds = () => {
+      const { owns } = T,
+        seen = new Map(),
+        days = day() - begun,
+        known = id => id === 'you' || /^(at|guards|rider):/.test(id) || T.gang(id) || T.bands.of(id) || owns.is(id) || owns.awaits(id); // prettier-ignore
+      for (const kind in owns.from)
+        for (const [id, owner, holder] of owns.from[kind].all()) {
+          const key = `${kind}:${id}`;
+          rules.things.add(key);
+          if (/^rider:/.test(owner)) rules.n.passing = (rules.pass ??= new Set()).add(key).size; // somebody riding through, with a name and in no book
+          if (seen.has(key)) wrong('twice', `${key}: ${seen.get(key)} and ${owner}`);
+          seen.set(key, owner);
+          // the day somebody dies, or the thing is taken over, may pass
+          const bad = owner == null ? 'nobody' : !known(owner) ? `${owner}, whom nobody knows` : null;
+          if (!bad) delete rules.since[key];
+          else if (days - (rules.since[key] ??= days) > 2) wrong('ownerless', `${key}: ${bad} (holder ${holder ?? 'none'})`); // prettier-ignore
+        }
+      const l = [...books.land.values()],
+        late = l.filter(e => e.day >= day() - 2);
+      for (const w of owns.s.words) if (!rules.words.has(w)) (rules.words.set(w, days), rules.n.words++);
+      for (const [w] of rules.words) {
+        if (owns.s.words.includes(w)) continue;
+        rules.words.delete(w);
+        if (late.some(e => /^(kept|broke) their word$|paid back$/.test(e.kind) && (e.by === w.by || e.mind === w.to)) || owns.s.words.some(v => v.to === w.to && v.by === w.by && v.what === w.what)) rules.n.settled++; // prettier-ignore
+        else wrong('gone', `day ${days}: ${w.n} ${w.what} that ${w.name} owed ${w.of} (${owns.is(w.by) ? 'here' : owns.awaits(w.by) ? 'away' : 'dead'}; ${owns.is(w.to) ? 'here' : owns.awaits(w.to) ? 'away' : 'dead'})`); // prettier-ignore
+      }
+      for (const e of l)
+        if (e.kind === 'lent for a boat' && !rules.loans.has(e.id)) rules.loans.set(e.id, { e });
+      for (const [id, o] of rules.loans) {
+        if (o.over) continue;
+        const ports = T.ports.list ?? [P];
+        if (ports.some(P => Object.values(P.s.houses).some(h => h.owes?.e === id))) continue;
+        if (l.some(e => /paid back$/.test(e.kind) && e.day >= o.e.day && e.of === o.e.name))
+          o.over = 'settled';
+        else if (owns.s.words.some(w => w.what === 'coin' && (w.to === o.e.by || w.of === o.e.name)))
+          o.over = 'word';
+        else ((o.over = 'gone'), wrong('gone', `day ${days}: what ${o.e.name} lent ${o.e.of}`));
+      }
+    };
   const begun = day(),
     l = stories.which.filter(k => acts[k]);
   for (const k of l) out[k] = { steps: [] };
   window.follow = {
     dawn() {
+      try {
+        holds();
+      } catch (e) {
+        rules.broke ??= e.stack.slice(0, 300);
+      }
       for (const k of l) {
         try {
           acts[k].at[day() - begun]?.call(acts[k]);
@@ -437,6 +499,14 @@ function inside(stories) {
       }
     },
     ends() {
+      const did = new Map();
+      for (const e of books.land.values()) {
+        if (!ANSWERS.includes(e.kind) || e.why === undefined || !e.why?.length) continue;
+        const key = [e.kind, e.by, e.who, e.to, e.mind, e.what, e.why[0]].join('|');
+        if (did.has(key)) wrong('again', `${said(e)} (day ${did.get(key).day - begun} and ${e.day - begun})`);
+        did.set(key, e);
+      }
+      out.rules = { ...rules.n, things: rules.things.size, open: T.owns.s.words.length, loans: rules.loans.size, odd: rules.odd, broke: rules.broke, answers: did.size }; // prettier-ignore
       for (const k of l) {
         try {
           acts[k].ends();
@@ -499,6 +569,21 @@ for (const seed of worlds.split(',').map(Number)) {
     });
   const out = await p.evaluate(() => window.follow.ends());
   console.log(`\n===== world ${seed}, ${years} years`);
+  const { odd, broke, ...n } = out.rules;
+  delete out.rules;
+  console.log(`\nwhat is whose, looked at every day: ${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')}${broke ? `; broke: ${broke}` : ''}`); // prettier-ignore
+  for (const [rule, what] of Object.entries({
+    twice: 'two people’s, or in two places',
+    ownerless: 'nobody’s',
+    gone: 'a debt gone without a word',
+    again: 'one deed answered twice',
+  })) {
+    // prettier-ignore
+    console.log(`  ${odd[rule] ? 'NO ' : 'ok '} ${what}: ${odd[rule]?.length ?? 0}`);
+    for (const t of odd[rule]?.slice(0, 6) ?? []) console.log(`        ${t}`);
+    const t = ((sums.rules ??= {})[what] ??= {});
+    t[odd[rule] ? 'NO' : 'ok'] = (t[odd[rule] ? 'NO' : 'ok'] ?? 0) + 1;
+  }
   for (const [k, o] of Object.entries(out)) {
     console.log(`\n${k}: ${o.title ?? ''}`);
     for (const [what, is, how] of o.steps) {

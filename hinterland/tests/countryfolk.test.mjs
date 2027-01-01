@@ -67,10 +67,10 @@ test('some of those who went away from one town come to live in another', () => 
   const { onNote } = trade.ledger;
   void onNote;
   const comes = world.tells.comes;
-  world.tells.comes = id => {
-    const o = comes(id);
-    if (o) (came++, names.add(o.name));
-    return o;
+  world.tells.comes = (id, most) => {
+    const l = comes(id, most);
+    for (const o of l ?? []) (came++, names.add(o.name));
+    return l;
   };
   clock.advance(420);
   assert.ok(came > 0, `${came} came, ${trade.s.road.length} on the road`);

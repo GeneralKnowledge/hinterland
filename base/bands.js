@@ -24,6 +24,7 @@ import { heavens } from './moon.js';
 import { hash } from './random.js';
 import { caught, loads, number } from './campday.js';
 import { because } from './ledger.js';
+import { word } from './memory.js';
 import { Folkways, LEAVES } from './folkways.js';
 import { Prowls } from './prowls.js';
 import { GROWN, Hermits, SMALL } from './hermits.js';
@@ -234,7 +235,7 @@ export class Bands {
   #leaves(node, why, day) {
     const N = this.trade.s.nodes[node];
     if (N.folk < 1) return null;
-    const { residents, lives } = this.trade,
+    const { residents } = this.trade,
       real = residents.at(node);
     let who = null;
     if (real) {
@@ -244,11 +245,14 @@ export class Bands {
       who = l.reduce((a, p) => (p.bread + p.coin / 8 < a.bread + a.coin / 8 ? p : a));
     }
     const m = { ...this.trade.man(1, { n: who?.name ?? this.trade.name('bands') }), from: node, why, since: Math.floor(day) }; // prettier-ignore
-    if (who) {
-      lives.becomes(who.id, m.i);
-      who.gone = 'wild';
-    }
-    N.folk = Math.max(0, N.folk - 1);
+    if (who) residents.lets(who, m.i, 'wild');
+    else N.folk = Math.max(0, N.folk - 1);
+    return m;
+  }
+  // p, somebody of a place, as one of those out here, whatever it was that drove them out.
+  fetches(p, why) {
+    const m = { ...this.trade.man(1, { n: p.name }), from: p.node, why, since: Math.floor(this.day) };
+    this.trade.residents.lets(p, m.i, 'wild');
     return m;
   }
   // from: { e, ...what LEAVES says of it }, where a deed drove them out.
@@ -472,7 +476,7 @@ export class Bands {
         this.#note(
           b,
           'broke',
-          { to: b.id, name: m.n, what: out.about ?? out.most, how: out.does, why, w: 1 },
+          { to: b.id, name: m.n, what: word(out.about ?? out.most), how: out.does, why, w: 1 },
           day,
         );
       // whoever runs from it runs home, if there is one; the others have to live with what they see
@@ -880,7 +884,6 @@ export class Bands {
         died = N.folk > 4 && this.r() < 0.5 ? 1 + Math.floor(this.r() * 2) : 0;
       if (k > 0) N.stock.food -= p.load.food = k;
       if (died) {
-        N.folk -= died;
         trade.dies(n.id, died, 'war');
       }
       const e = this.#note(b, 'raided', { by: b.id, to: n.id, n: Math.round(Math.max(0, k)), dead: died || undefined, why: because(p.why), w: 3 }); // prettier-ignore
@@ -997,11 +1000,10 @@ export class Bands {
     this.back(m);
     if (!quiet) return this.#note(b, 'came in from the wild', { to: m.from, name: m.n, what, why: because(why?.id) }); // prettier-ignore
   }
-  // Out of the wild for good: one of many again where they came from, and what they went through is no longer kept here.
-  back(m) {
-    const N = this.trade.s.nodes[m.from];
-    if (N) N.folk += 1;
-    this.lives.forget(m.i);
+  // Out of the wild for good, to where they came from: as the one who left, if they are known there, with everything they went through (residents.js).
+  back(m, why = 'home again') {
+    const n = this.trade.node[m.from];
+    return this.trade.residents.enters(m.i, m.from, { name: m.n, why, ...(m.age !== undefined && { age: m.age }), ...(n && { from: m.from }) }); // prettier-ignore
   }
   // For folkways.js: nobody of them is left.
   ends(b, by, why, told) {
@@ -1010,7 +1012,9 @@ export class Bands {
   // told: it has been said already
   #end(b, by, why, told) {
     if (b.holds) this.gone(b);
-    for (const m of [...b.men, ...(b.young ?? [])]) this.lives.forget(m.i);
+    for (const m of b.men) this.lives.forget(m.i);
+    // whoever is not grown is taken in where people are
+    for (const c of b.young ?? []) this.back({ ...c, from: b.from, age: Math.min(GROWN, c.age + (this.day - c.since) / YEAR) }, 'nobody left'); // prettier-ignore
     for (const m of b.folk?.kept ?? []) this.back(m); // nobody holds them any more
     this.s.list = this.list.filter(o => o !== b);
     if (!told)

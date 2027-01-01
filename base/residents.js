@@ -96,7 +96,7 @@ class Somebody {
 }
 
 const GONE = 90, // days on the road, and then they have gone further than anybody here knows
-  MOST = 60,
+  MOST = 120,
   CLOSE = new Set(['wed', 'parent', 'child']);
 
 export class Residents {

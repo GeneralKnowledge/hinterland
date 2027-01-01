@@ -469,7 +469,7 @@ const ROOFS = {
   straw: { mat: THATCH, course: 1 },
   turf: { turf: true },
   boards: { rows: 7 },
-  tiles: { rows: 9, tile: [EARTH, EARTH, EARTH, 10 + 13] },
+  tiles: { rows: 9, tile: [EARTH, EARTH, EARTH, 10 + 9, EARTH, EARTH, EARTH, 10 + 11] },
   slate: { rows: 8, tile: [10 + 1, STONE, 10 + 1, STONE] },
   cloth: { cloth: true },
   hides: { cloth: true, hides: true },
@@ -577,7 +577,7 @@ function laid(b, { roof: what, dye }, at, x0, x1, th, h) {
     for (let i = 0; i < n; i++) {
       const up = R.hull ? 0.2 * Math.sin((Math.PI * (i + 0.5)) / n) : 0.02 * h(i);
       const w = (x1 - x0) / 3;
-      if (c) for (let j = 0; j < 3; j++) piece(x0 + j * w, x0 + (j + 1) * w, i / n, Math.min(1, (i + 1.18) / n), 0.1 + 0.03 * h(i + j * 4), 0.16 + 0.03 * h(i + j * 4), { mat: c[Math.floor(3.99 * h(i + j * 3 + 3))], glyph: -1, seed: h(i + j + 1) }); // prettier-ignore
+      if (c) for (let j = 0; j < 3; j++) piece(x0 + j * w, x0 + (j + 1) * w, i / n, Math.min(1, (i + 1.18) / n), 0.1 + 0.03 * h(i + j * 4), 0.16 + 0.03 * h(i + j * 4), { mat: c[Math.floor((c.length - 0.01) * h(i + j * 3 + 3))], glyph: -1, seed: h(i + j + 1) }); // prettier-ignore
       else piece(x0 - 0.02, x1 + 0.02, i / n, Math.min(1, (i + 1.18) / n), 0.1 + up, 0.17 + up, { mat: WOOD, seed: h(i + 1), course: 0.2 + 0.7 * h(i + 2) }); // prettier-ignore
     }
     if (R.hull) for (const x of [x0 + 0.1, x1 - 0.1]) piece(x - 0.05, x + 0.05, 0.02, 1, 0.2, 0.42, { mat: WOOD, seed: h(8) }); // prettier-ignore

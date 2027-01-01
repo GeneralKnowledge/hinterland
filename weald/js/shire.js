@@ -905,6 +905,14 @@ export function shire(i, j) {
   for (const p of places) {
     const wet = (x, z) => Math.min(brook(x, z).d, lake ? Math.max(0, Math.hypot(x - lake.x, z - lake.z) - lake.r) : 1e9, tideless(x, z)); // prettier-ignore
     lanes.push(...township(p, lines, { height: p.port?.height ?? raw, wet }, { most: p.port?.most ?? Math.min(60, wet(p.x, p.z) - 42), small: { w: [4.9, 6.8], d: [4, 5.1], h: p.port?.high ?? [1.9, 2.4] }, ...(p.port && { keep: p.port.keep }) })); // prettier-ignore
+    // the last of a road was laid anew among the houses: where that goes over a brook somebody has to lay a bridge too
+    for (const l of lines)
+      if (l.a === p || l.b === p) {
+        const { way, over } = square(l.way);
+        if (over.every(o => l.over.some(q => D(q, o) < 11))) continue;
+        l.way.splice(0, 1e9, ...way);
+        l.over = over;
+      }
     const ways = [...lines, ...lanes].map(l => l.way),
       had = [];
     for (const [k, f] of p.fields.entries())

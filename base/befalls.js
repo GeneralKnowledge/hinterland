@@ -115,6 +115,17 @@ export class Befalls {
     if (!carry) needs.put(to, g, n);
     return trade.note(hands === 'took' ? 'helped themselves' : 'gave away', trade.node[from], { node: from, to, what: g, n, by: p.id, name: p.name, ...(!seen && { quiet: true }), ...(carry && { carry: true }), why: because(why), w: 0 }); // prettier-ignore
   }
+  // p goes to another place for some, and pays for them there, as many as they can.
+  buys(g, from, to, p, why = null, n = 3) {
+    const { needs, trade } = this,
+      coin = needs.price(from, g);
+    n = Math.min(n, needs.spare(from, g), Math.floor(p.coin / coin));
+    if (n < 1) return null;
+    needs.put(from, g, -n);
+    needs.put(to, g, n);
+    trade.purses.gives(from, p, -Math.round(n * coin));
+    return trade.note('fetched elsewhere', trade.node[to], { node: to, to: from, what: g, n, by: p.id, name: p.name, why: because(why), w: 0 }); // prettier-ignore
+  }
   // Those who asked who it was have seen where it is now. Whom they take for it is somebody of that place: the one who took it, when it was taken by
   // somebody from there; somebody who had nothing to do with it, when it was given by one of their own.
   found(a) {
@@ -142,10 +153,7 @@ export class Befalls {
       if (e) return e;
     }
     if (k && p.coin >= a.n * GOODS[a.good].coin) {
-      needs.put(k, a.good, -a.n);
-      needs.put(a.node, a.good, a.n);
-      trade.purses.gives(k, p, -Math.round(a.n * GOODS[a.good].coin));
-      return trade.note('fetched elsewhere', n, { node: a.node, to: k, what: a.good, n: a.n, by: p.id, name: p.name, why: because(why), w: 0 }); // prettier-ignore
+      return this.buys(a.good, k, a.node, p, why, a.n);
     }
     // going without changes nothing anybody else can see: only the one who asked remembers it
     return trade.lives.happened({

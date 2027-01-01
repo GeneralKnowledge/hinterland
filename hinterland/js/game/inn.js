@@ -2,6 +2,7 @@
 // in front of whoever plays. places: of the city one is in (js/places.js).
 import { Leaf } from 'base/leaf.js';
 import { hash } from 'base/random.js';
+import { pot } from '../fromsea.js';
 
 const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'],
   show = l => l.map(n => FACE[n]).join(' ');
@@ -50,10 +51,11 @@ export function inn(g) {
           }),
         ],
       });
-      const dish = at.dish ?? {
-        name: 'Bread and something hot',
-        says: 'Mostly beans. You feel better for it.',
-      }; // beside the road it is what lives near by
+      const dish = pot(g.roads.trade, at.at?.id ?? at.city.name, id => g.roads.name1(id)) ??
+        at.dish ?? {
+          name: 'Bread and something hot',
+          says: 'Mostly beans. You feel better for it.',
+        }; // beside the road it is what lives near by
       if (S.food > 0.05 && st.bag.coin > 1)
         l.push({
           act: [

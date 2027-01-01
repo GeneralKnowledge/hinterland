@@ -231,8 +231,20 @@ export class Tavern {
         }
       if (drunk > 0.7 && p.hot > 0.7) ask(p, who[Math.floor(r() * who.length)], 'beer', 0.3 * up);
     }
+    // for some evenings after the cook has taken something off the fire for good, somebody says it was eaten by somebody else (follows.js)
+    const S = this.s.sour;
+    if (S && day - S.day > 4) delete this.s.sour;
+    else if (S && who.length > 1) {
+      const [p, q] = [...who].sort((a, b) => b.hot - a.hot);
+      ask(p, q, 'plate', 0.1 + 0.3 * p.hot);
+    }
     if (best && r() < 0.62 * best.w)
-      N.fight = { a: best.a, b: best.b, why: best.why, ...(best.n ? { n: best.n } : {}), at: Math.round((0.58 + 0.1 * r()) * 1000) / 1000, done: false }; // prettier-ignore
+      N.fight = { a: best.a, b: best.b, why: best.why, ...(best.n ? { n: best.n } : {}), ...(best.why === 'plate' && { e: S.e }), at: Math.round((0.58 + 0.1 * r()) * 1000) / 1000, done: false }; // prettier-ignore
+    if (N.fight?.why === 'plate') delete this.s.sour; // once is enough
+  }
+  // There is no more of something they came here for. e: the deed of it.
+  sours(e) {
+    this.s.sour = { e: e.id, day: Math.floor(this.day) };
   }
   // It is over. won: who was left standing, when somebody saw it; else the hotter one, mostly. `by` you: the player had a hand in it.
   settle(won, seen = false) {
@@ -262,7 +274,7 @@ export class Tavern {
     L.grudge[W.i] = clamp((L.grudge[W.i] ?? 0) + 0.3 * r() + 0.1, 0, 1);
     if (f.why === 'cheat') b.known = s.night.day;
     // a grudge is what is left of the last time these two fought
-    const last = f.why === 'grudge' ? this.#fights(f.a, f.b).at(-1) : null,
+    const last = f.why === 'grudge' ? this.#fights(f.a, f.b).at(-1) : f.why === 'plate' ? f.e : null,
       n = this.at,
       e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), what: f.why, ...(f.n ? { n: f.n } : {}), why: because(last), w: 0 }); // prettier-ignore
     if (e) for (const i of s.night.who) s.folk[i].know.push([e.id, -2, s.night.day]); // they were there

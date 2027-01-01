@@ -5,6 +5,8 @@ import { hash } from 'base/random.js';
 const HURT = ['Do not. Please. I have not said anything to anybody.', 'It still hurts when it rains. Is that what you came to hear?', 'Not again. What do you want from me?'], // prettier-ignore
   SAW = ['I was standing right there. I saw what you did.', 'I have children at home. Let me go by.', 'I dream of it. Did you know that?']; // prettier-ignore
 
+// Under which name somebody who lives alone is in that book. Those of the harbour have one there already (base/ports.js).
+export const book = p => (!p.seat ? null : p.sea ? p.seat : 'alone:' + p.seat);
 export class Minds {
   // people: a People (base/people.js), world: whose, mind(p): under which name somebody is in the book, lives(): the book
   constructor(people, world, mind, lives) {

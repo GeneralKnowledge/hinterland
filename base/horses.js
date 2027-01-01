@@ -683,7 +683,8 @@ export class Horses {
       ),
       n = idle ? trade.node[idle.home[2]] : this.one(towns);
     if (!n || (!idle && this.riders.some(q => q.node === n.id))) return;
-    const id = idle && trade.residents.person(idle.owner) ? idle.owner : trade.some(n.id, 1)[0],
+    const own = idle && trade.residents.person(idle.owner),
+      id = own && !own.gone ? idle.owner : trade.some(n.id, 1)[0], // not one who is dead or has moved away
       who = id ? trade.residents.person(id) : null;
     if (!trade.residents.at(n.id) && trade.s.nodes[n.id].folk < 5) return;
     const h = idle ?? this.#new({ x: n.x, z: n.z, state: 'kept', born: day - (4 + 8 * this.r()) * YEAR, trust: 0.35 + 0.6 * this.r(), broke: 0.6 + 0.4 * this.r(), name: this.#name() }), // prettier-ignore

@@ -46,8 +46,10 @@ test('it comes to people of the land, of many kinds, seldom, and never twice the
   for (const s of said) if (typeof s === 'string') assert.ok(!bad(s), s);
 });
 test('every way of every kind can be gone, by somebody and by the traveller, and is put into words', () => {
-  const gone = new Set();
-  for (let seed = 1; seed <= 6; seed++) {
+  const gone = new Set(),
+    all = HOME.flatMap(([k, K]) => Object.keys(K.ways).flatMap(w => [`${k} ${w}`, `${k} ${w} you`])),
+    left = () => all.filter(k => !gone.has(k) && k !== 'odd sneaks you' && !k.startsWith('fine') && !k.startsWith('charm')); // prettier-ignore
+  for (let seed = 1; seed <= 15 && left().length; seed++) {
     const t = world(seed, 40),
       H = t.happens,
       name = id => t.node[id]?.name ?? t.set.sides[id]?.name ?? 'somewhere';
@@ -79,11 +81,7 @@ test('every way of every kind can be gone, by somebody and by the traveller, and
         }
     t.advance(43);
   }
-  const all = HOME.flatMap(([k, K]) => Object.keys(K.ways).flatMap(w => [`${k} ${w}`, `${k} ${w} you`])),
-    never = all.filter(
-      k => !gone.has(k) && k !== 'odd sneaks you' && !k.startsWith('fine') && !k.startsWith('charm'),
-    );
-  assert.deepEqual(never, []);
+  assert.deepEqual(left(), []);
 });
 test('what one does is copied, and an animal by the door wakes the house', () => {
   const t = world(4, 30),

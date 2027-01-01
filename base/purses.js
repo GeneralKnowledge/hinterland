@@ -14,7 +14,7 @@ export class Purses {
   }
   begin() {
     const { set, s } = this.trade;
-    for (const n of set.nodes) s.nodes[n.id].coin = Math.round(HEAD[n.kind] * s.nodes[n.id].folk);
+    for (const n of set.nodes) s.nodes[n.id].coin ??= Math.round(HEAD[n.kind] * s.nodes[n.id].folk); // also a place that was not there when the game began
   }
   of(id) {
     return this.trade.s.nodes[id]?.coin ?? 0;
@@ -130,6 +130,7 @@ export class Purses {
     }
     for (const { inn } of this.trade.inns?.all.values() ?? [])
       if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
+    for (const P of this.trade.ports?.all.values() ?? []) n += P.coin;
     const { folk = {}, sheds = [] } = s.needs ?? {};
     return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => Object.values(c.homes ?? {}))); // prettier-ignore
   }

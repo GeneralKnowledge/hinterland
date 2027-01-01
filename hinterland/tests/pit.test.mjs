@@ -229,7 +229,8 @@ test('now and then there is a great night: everybody comes, the best two box for
     usual = 0,
     changed = 0,
     kept = 0;
-  for (const seed of [3, 8]) {
+  for (const seed of [1, 2, 3, 8]) {
+    // whoever holds it keeps it about one time in five
     const t = begun(seed, 2),
       note = t.note.bind(t);
     t.note = (k, at, o) => {

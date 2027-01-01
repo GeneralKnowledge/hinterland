@@ -1,5 +1,7 @@
 // Where a game is kept between visits: one place in the browser's storage, with the number of the way it was written down. What is found there is
 // never thrown away unread and never written over by something worse, and whoever plays is told when keeping fails. shell.js uses it for every game.
+import { loosen, squeeze } from './squeeze.js';
+const LONG = 4000; // letters: what is shorter is kept as it is
 export const WORDS = {
   full: 'This browser has no room left for this game, so it is not being kept any more. What was kept before is still there.',
   shut: 'This browser keeps nothing for this page, so this game will be gone when the page is closed.',
@@ -35,7 +37,7 @@ export class Keep {
     }
     if (text === null) return null;
     try {
-      let s = JSON.parse(text);
+      let s = JSON.parse(loosen(text));
       const from = s.version ?? 0;
       if (from > this.version) return this.aside('newer');
       if (from < this.since) return this.aside('older');
@@ -68,7 +70,8 @@ export class Keep {
       const s = { ...state(), version: this.version };
       if (!this.sound(s)) this.trouble = 'wrong';
       else {
-        const text = JSON.stringify(s);
+        let text = JSON.stringify(s);
+        if (text.length > LONG) text = squeeze(text);
         try {
           this.store.setItem(this.id, text); // all of it or nothing: what was there stays if this fails
         } catch (e) {

@@ -266,6 +266,7 @@ export class Memory {
   }
   // Somebody goes by another name in the book from now on, because they live somewhere else. What was kept elsewhere is written down here, as far as it weighs.
   becomes(from, to) {
+    this.renamed?.(from, to); // what is theirs goes by the new name too (owns.js)
     const there = this.elsewhere?.(from),
       L = this.s.of[from];
     delete this.s.of[from]; // out of the book first: when it is full, making room for the new name must not throw this one away

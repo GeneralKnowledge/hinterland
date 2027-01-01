@@ -46,6 +46,7 @@ export function residents(g, trade) {
     feed: (id, n) => (g.st.bag.food = Math.max(0, (g.st.bag.food ?? 0) + n)),
   });
   const farms = () => g.farms?.life;
+  if (trade.driven) trade.driven.herds = node => farms()?.herds(node) ?? [];
   R.add('homesteads', {
     at: node => farms()?.grown?.(node) ?? null,
     of(id) {
@@ -71,6 +72,7 @@ export function residents(g, trade) {
       return o ? farms().age(o.p) : undefined;
     },
     self: id => (/^farm:\d+$/.test(id) ? farms()?.self(+id.slice(5)) : null),
+    kin: id => farms().somebody(+id.slice(5))?.h.folk.map(p => 'farm:' + p.id) ?? [],
     takes(node, q) {
       const id = /^(farm:\d+)?$/.test(q.was ?? '') && trade.node[node]?.kind === 'farm' && farms()?.takes(node, q);
       if (id) trade.s.nodes[node].folk += 1;

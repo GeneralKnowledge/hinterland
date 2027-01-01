@@ -5,6 +5,7 @@
 // s: { day, seed, luck, next, job: what the traveller has said they would do, at: { [site id]: { name, purse, lord, homes: [home], you } } }
 // home: { i: which plot, line, since, built 0..1, coin, store: { crop: n }, has: [], thin, regard, milk, cheese: dairy.js, folk: [{ id, name, sex, born }], beds: [{ c, g }], seen }
 // you: { i, since, till, built, wood, beds, name }: a plot the traveller rents
+import { kinds, penOf, gone } from '../pens.js';
 import { draw, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { hues } from 'base/hues.js';
@@ -123,6 +124,15 @@ export class Farms {
   constructor(sites, trade) {
     Object.assign(this, { sites, trade });
     this.site = Object.fromEntries(sites.map(o => [o.id, o]));
+    gone.lacks = pen => this.trade()?.driven?.lacks(pen) ?? [];
+    gone.extra = ids => this.trade()?.driven?.extra(ids) ?? [];
+  }
+  // What stands in the pens of a place, and whose it is: for whoever drives it off (base/driven.js).
+  herds(node) {
+    const o = this.site[node];
+    return (this.s?.at[node]?.homes ?? [])
+      .filter(h => h.built >= 1 && h.folk.some(p => this.age(p) >= 14))
+      .map(h => ({ pen: penOf(o, h), owner: 'farm:' + h.folk.find(p => this.age(p) >= 14).id, kinds: kinds(penOf(o, h)) })); // prettier-ignore
   }
   r(of) {
     return draw(this.s, of);

@@ -261,7 +261,14 @@ export function menu(g) {
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
-      { id: 'creep', label: 'Creep', key: 'KeyZ', pad: [10], hidden: true, press: () => g.ownroom.turn() || g.thieving.toggle() },
+      {
+        id: 'creep',
+        label: 'Creep',
+        key: 'KeyZ',
+        pad: [10],
+        hidden: true,
+        press: () => g.ownroom.turn() || g.thieving.toggle(),
+      },
     ],
     extras: [
       { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore

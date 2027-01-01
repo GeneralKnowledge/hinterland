@@ -216,7 +216,9 @@ export class Residents {
     return this.from.some(({ at }) => at.own && at.of(id));
   }
   // p, one of those who live in a place, goes where no place keeps them. to: their name in the book from then on; why: one of KEPT.
+  // Null where the place will not let them, as one that keeps a book of its own does with a child, or with whoever has small ones: nobody is in two places.
   lets(p, to, why) {
+    if (!p.free && this.#own(p.id)) return null;
     const { id, node } = p;
     this.sets(id, node, why);
     this.trade.lives.becomes(id, to);
@@ -379,7 +381,10 @@ export class Residents {
           .filter(k => k !== id)
           .map(k => this.person(k))
           .filter(p => p && !p.gone);
-    return [];
+    // a place that only says what each is to the others
+    const me = this.person(id),
+      all = (me && !this.#own(id) && this.#self(id)?.kin) || {};
+    return Object.keys(all).filter(k => CLOSE.has(all[k]) || all[k] === 'house').map(k => this.person(k)).filter(p => p && !p.gone && p.node === me.node); // prettier-ignore
   }
   // Does the place see to its own thieves?
   own(node) {

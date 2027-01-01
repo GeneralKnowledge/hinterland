@@ -143,8 +143,8 @@ export class Perils {
     const { w } = this,
       all = w.here(id).filter(p => p.job !== 'leader' && p.health > 0.7 && w.age(p) > 17 && w.age(p) < 60),
       arms = all.filter(p => p.job === 'guard'),
-      others = all.filter(p => p.job !== 'guard' && !w.small(p) && (p.bold ?? 0.5) > 0.4);
-    return [...this.D.last(arms), ...others].slice(0, max(0, all.length - 1));
+      others = all.filter(p => p.job !== 'guard' && (p.bold ?? 0.5) > 0.4);
+    return [...this.D.last(arms), ...this.D.last(others)].slice(0, max(0, all.length - 1));
   }
   // Whoever is strong near by is asked for guards, and paid. What they say depends on what they think of the place, on whether the road is theirs too, and on who they are.
   #asks(id, b) {

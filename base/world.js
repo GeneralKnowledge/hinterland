@@ -24,6 +24,8 @@ const HOURS = 24,
   CAP = 22,
   WARY = 30, // days that a place keeps closer to home after one of its own was killed out there; what it knows of that road lasts longer (perils.js)
   SMALL = 12, // whoever has a child younger than this goes out only where nobody else can
+  // how likely somebody from elsewhere comes through a land, four times a day, by season. At 0.8 there are as many as may be, always, whatever became of the last ones
+  COME = [0.35, 0.45, 0.35, 0.2],
   FAR = 500; // coin gone beyond the map that makes everything twice as dear there
 const GIVES = { grain: 3.7, timber: 4, tools: 0.4, cures: 1.3 }; // what a day's work brings in where the place is good for it
 const WORK = { grain: 'farmer', timber: 'woodcutter', tools: 'digger', cures: 'gatherer' };
@@ -1986,7 +1988,7 @@ export class World {
       R = set.roam;
     if (!R?.folks?.length) return;
     for (let k = 0; k < 4; k++) {
-      if (s.parties.filter(c => c.out).length >= (R.most ?? 9) || this.#r('roads') > 0.8) continue;
+      if (s.parties.filter(c => c.out).length >= (R.most ?? 9) || this.#r('roads') > COME[this.season]) continue;
       const f = this.perils.comes(R.folks);
       if (!f) continue;
       const d = this.def(f),

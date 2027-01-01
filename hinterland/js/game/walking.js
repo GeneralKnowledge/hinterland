@@ -110,7 +110,9 @@ export function walking(g) {
     const deep = Math.max(0, wetness(st.x, st.z) - st.y),
       slow = 1 - 0.6 * smooth(0.22, 1.1, deep);
     body.walk *= slow;
-    body.jog *= slow * g.quarry.legs;
+    const { jog, walk } = g.wants.legs;
+    body.walk *= walk;
+    body.jog *= slow * Math.min(g.quarry.legs, jog);
     if (old.on && body.ground) old.doorways();
     const { x, y, z } = st,
       stood = body.ground;

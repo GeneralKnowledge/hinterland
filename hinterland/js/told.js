@@ -239,6 +239,10 @@ export function told(e, name, when) {
       return up(
         `${e.name ?? 'a horse'} is with ${e.of} of ${name(e.node)} again. Those who had it are no more.`,
       );
+    case 'took a stranger in':
+      return up(`${e.name} of ${name(e.node)} had ${e.to === 'you' ? 'you' : 'a stranger'} in by the fire${e.fed ? ', and shared what was in the pot' : ', and there was nothing in the pot'}.`); // prettier-ignore
+    case 'paid back a meal':
+      return up(`you went back to ${e.name} of ${name(e.node)}, who had once had you in, with something for the table.`); // prettier-ignore
     case 'brought it back':
       if (!e.house)
         return up(`${e.by === 'you' ? 'you' : e.name} brought ${e.of} of ${name(e.node)} ${goods(e)} back.`);

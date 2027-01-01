@@ -634,6 +634,18 @@ Reuben: "not everyone should welcome somebody home".
 A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
 no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
 
+## Tired, cold and hungry (1 January 2027)
+
+Reuben: "Gentle needs", no bars, and social: people invite you to eat.
+
+- One day without is nothing. After two one feels it, and a meal, a fire or a night's sleep puts it right at once. Nothing of it kills, and nobody is stopped from anything.
+- Each does one thing one can feel with the hands: hunger takes the breath out of running, cold keeps small wounds open and slows the legs, and tiredness slows a blow.
+- It is said in one sentence when it begins and one when it is bad; then it is silent. How one is stands at the top of "You".
+- What a night is worth depends on where one lies: the roof, its holes, the rain, the fire, the bed. In the morning one hears what was wrong.
+- Time that passed without the traveller (a jump, a prison, a long way by cart) never starves them: somebody gave them something.
+- Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
+- Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
@@ -670,3 +682,8 @@ Reuben, 1 January 2027: the screen and the menus have been neglected.
 - Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
 - How one feels is words, never a bar: `g.feels`.
 - How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.
+- Talking (`base/parley.js`; Reuben chose this part on 1 January 2027): what they say stands first, then what can be done at once, and every other part is only named and opens when
+  it is chosen, so the page stays short. What must not be missed gets no `head`, or `open: true`. What they have heard is known to the traveller only once it has been asked about.
+- Whatever changes hands does so on one kind of page (`base/exchange.js`): theirs on the left, yours on the right, prices in a column, and the coin always in sight. What costs
+  something is opened before it is bought. What cannot be had is there all the same, pale, and says why. The shops, the merchant's cart and the chest at home use it; a new shop
+  or chest should too.

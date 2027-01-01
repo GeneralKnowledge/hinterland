@@ -363,7 +363,8 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     if (this.stage.moves) {
       const c = this.arm.chain ?? ARMS[0].chain;
       this.link = this.t < this.time + 0.6 ? ((this.link ?? -1) + 1) % c.length : 0;
-      const [name, time, lands, more, wide] = c[this.link];
+      const late = this.slow?.() ?? 1,
+        [name, time, lands, more, wide] = c[this.link].map((v, i) => (i === 1 || i === 2 ? v * late : v));
       this.wide = wide;
       this.time = time;
       this.lands = lands;
@@ -1324,11 +1325,15 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       }
     }
   }
-  // Getting over it, sooner when nobody is after you. most(), given by a game: how far, for now.
+  // Getting over it, sooner when nobody is after you. Given by a game: most(), how far, for now; mends(), how well, 1 as usual; slow(), how long a blow takes, 1 as usual.
   feel(dt, hunted) {
     const { st } = this;
     this.sore = Math.max(0, this.sore - dt * 0.7);
-    if (!st.out) st.hp = Math.min(Math.max(st.hp, this.most?.() ?? 1), st.hp + dt * (hunted ? 0.004 : 0.022));
+    if (!st.out)
+      st.hp = Math.min(
+        Math.max(st.hp, this.most?.() ?? 1),
+        st.hp + dt * (hunted ? 0.004 : 0.022) * (this.mends?.() ?? 1),
+      );
     const red = Math.min(0.95, this.sore * 0.5 + Math.max(0, 0.75 - st.hp) * 0.9);
     if (Math.abs(red - (this.was ?? 0)) > 0.02) this.red.style.opacity = this.was = red;
   }

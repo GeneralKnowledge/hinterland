@@ -486,6 +486,7 @@ export class Happenings {
     const first = !h.eaten;
     h.eaten = (h.eaten ?? 0) + 1;
     this.g.st.hp = Math.min(1, this.g.st.hp + 0.1);
+    this.g.wants.eats(0.3);
     if (first) this.trade.lives.happened({ who: ['you'], thing: w.many, did: 'ate', relief: 0.5, good: 0.4 });
     this.hint(first ? `You eat it standing up. That was it. That was exactly it. You think about ${w.many} for the rest of the day, but kindly.` : `It is still very good. It is ${w.single}.`, 7); // prettier-ignore
     if (!this.H.ways(h).includes('plant')) this.H.ends(h, 'eaten');

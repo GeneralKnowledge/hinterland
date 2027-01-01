@@ -52,9 +52,18 @@ await p.evaluate(async () => {
     for (let i = 0; i < n; i++) game.update(1 / 30);
   };
   window.hand = like => f.hands(game.st).find(h => like.test(h.label));
+  window.seek = find => {
+    // also in those parts of a conversation that are only named (base/parley.js)
+    const chips = () => [...document.querySelectorAll('.leaf:not([hidden]) .chips button')];
+    let e = find();
+    for (let i = 0; !e && i < chips().length; i++) (chips()[i].click(), (e = find()));
+    return e;
+  };
   window.reply = like =>
-    [...document.querySelectorAll('.leaf button')].find(
-      e => e.getClientRects().length && !e.closest('[hidden]') && like.test(e.textContent),
+    seek(() =>
+      [...document.querySelectorAll('.leaf button')].find(
+        e => e.getClientRects().length && !e.closest('[hidden]') && like.test(e.textContent),
+      ),
     );
   window.words = () => [...document.querySelectorAll('.leaf')].find(e => !e.hidden)?.innerText ?? '';
   window.meet = (ok = () => true) => {
@@ -180,7 +189,7 @@ async function work() {
   const bought = await p.evaluate(() => {
     game.st.bag.coin = 20;
     for (const h of home().homes) h.store = { ...h.store, carrots: 60 };
-    f.leaf.start();
+    f.chat.start();
     const b = reply(/^Buy .*carrots/),
       was = b?.textContent;
     b?.click();
@@ -290,6 +299,9 @@ async function plot() {
   await look('plot');
   const sold = await p.evaluate(() => {
     game.trade('cart', '');
+    [...document.querySelectorAll('.leaf:not([hidden]) .ware')]
+      .find(e => /tea/i.test(e.textContent))
+      ?.click();
     const was = game.st.bag.coin,
       b = reply(/^Sell .*tea/),
       label = b?.textContent;

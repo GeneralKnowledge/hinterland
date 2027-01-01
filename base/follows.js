@@ -332,6 +332,13 @@ const TABLE = {
     (T.owns.s.stood[e.by] ??= [0, 0])[0]++; // whoever says so against themselves is believed
     if (id && id !== e.by && T.residents.person(id)) T.lives.happened({ who: [id], thing: e.by, living: 1, did: 'heard the truth from', good: 0.35, relief: 0.6 }); // prettier-ignore
   },
+  // somebody cold or hungry was asked in (wants.js): the neighbours think the better of the house, and a debt that was none has been paid
+  'took a stranger in'(T, e, n) {
+    T.lives.happened({ who: T.some(e.node, 2).filter(id => id !== e.by), to: e.by, thing: 'a stranger by the fire', did: 'had', good: 0.2, place: T.node[e.node]?.name }); // prettier-ignore
+  },
+  'paid back a meal'(T, e, n) {
+    T.lives.happened({ who: [e.to], to: e.by, thing: 'a meal', did: 'paid back', good: 0.4, relief: 0.2, place: T.node[e.node]?.name }); // prettier-ignore
+  },
   // the traveller's own chest, in a cabin nobody was in (ownroom.js): whoever had need of it knows what they did, and a neighbour saw the full sack come home
   'took from a chest'(T, e, n) {
     T.lives.happened({

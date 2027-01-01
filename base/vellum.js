@@ -50,6 +50,42 @@ const ICONS = {
   book: line(
     'M12 6C9 4 6 3.700 2.500 4v14.500c3.500-.300 6.500 0 9.500 2 3-2 6-2.300 9.500-2V4C18 3.700 15 4 12 6zM12 6v14.500M5.500 8l3.500.700M5.500 12l3.500.700M18.500 8l-3.500.700M18.500 12l-3.500.700',
   ),
+  helmet: full(
+    'M12 2.500c5 0 8 3.700 8 8.700V19l-4 2.500-1-7.500h-2v-3.500h5.200M12 2.500c-5 0-8 3.700-8 8.700V19l4 2.500 1-7.500h2v-3.500H5.800z',
+  ),
+  plates: full(
+    'M7.500 3l-4.500 2.500.500 5.500 2.500-.500.500 10.500h11l.500-10.500 2.500.500.500-5.500L16.500 3c-1 2.500-2.500 3.700-4.500 3.700S8.500 5.500 7.500 3z',
+  ),
+  tunic: line(
+    'M8.500 3L3 6.500l1.500 5L7 10.500 6 21c4 .700 8 .700 12 0l-1-10.500 2.500 1L21 6.500 15.500 3c-.700 2-2 3-3.500 3S9.200 5 8.500 3zM6.600 15.500c3.500.700 7.300.700 10.800 0',
+  ),
+  cloak: full(
+    'M12 2.500c2 0 3.300 1.300 4 3.500 2.300 4 3.800 9 4.500 15-2.500.800-4.500.800-7 .300L12 9l-1.500 12.300c-2.500.500-4.500.500-7-.300C4.200 15 5.700 10 8 6c.700-2.200 2-3.500 4-3.500z',
+  ),
+  hat: full(
+    'M1.500 16.500c2-.300 4-.700 5-1.200.300-5 2-9.300 5.500-9.300s5.200 4.300 5.500 9.300c1 .500 3 .900 5 1.200-5.500 3.700-15.500 3.700-21 0z',
+  ),
+  tent: line('M12 4.500L2 20.500h20zM12 4.500V2.500M12 10l-4 10.500M12 10l4 10.500'),
+  coin: line('M12 3a9 9 0 1 0 .100 0zM12 7.500v9M8 12h8M9.300 9.300l5.400 5.400M14.700 9.300l-5.400 5.400'),
+  food:
+    full(
+      'M2.500 15.500C2 10 6.500 6.500 12 6.500s10 3.500 9.500 9c-.100 2-1.500 3-3.500 3H6c-2 0-3.400-1-3.500-3z',
+    ) +
+    "<path d='M7 10.500l2 3.500M11.500 9l1.500 4M16 10l1 3.500' fill='none' stroke='#fff' stroke-width='1.300'/>",
+  wood: line(
+    'M5.500 9.500a3.500 3.500 0 1 0 .100 0zM5.500 9.500L18 5.500a3.400 3.400 0 0 1 2.500 6.300L7 16.300M5.500 12.300v1.200M14 14l4.500 5M9.500 16l-3 4.500',
+  ),
+  hide: line(
+    'M9 3c2 1.500 4 1.500 6 0l1 3.500 4.500-.500-1 4-2.500 1 .500 4 3 3-3.500 2.500-2.500-2c-1.500.800-3.500.800-5 0l-2.500 2L3.500 18l3-3 .500-4-2.500-1-1-4L8 6.500z',
+  ),
+  crop:
+    line('M12 21.500V8') +
+    full(
+      'M12 2c1.700 1.700 1.700 4 0 6-1.700-2-1.700-4.300 0-6zM12.700 13c0-3 1.700-4.700 4.800-5 .300 3.300-1.500 5-4.800 5zM11.300 13c0-3-1.700-4.700-4.800-5-.300 3.300 1.500 5 4.800 5zM12.700 18.500c0-3 1.700-4.700 4.800-5 .300 3.300-1.500 5-4.800 5zM11.300 18.500c0-3-1.700-4.700-4.800-5-.300 3.300 1.500 5 4.800 5z',
+    ),
+  sack: full(
+    'M9 2.500c2 .800 4 .800 6 0l-1 3.700c4 2 6.500 6 6.500 10 0 4-2.500 5.300-8.500 5.300s-8.500-1.300-8.500-5.300c0-4 2.500-8 6.500-10z',
+  ),
   rest:
     line(
       'M6 2.500h12M6 21.500h12M7.500 3c0 5 3 6.500 4.500 9 1.500-2.500 4.500-4 4.500-9M7.500 21c0-5 3-6.500 4.500-9 1.500 2.500 4.500 4 4.500 9',
@@ -243,6 +279,31 @@ const UP = ':is(*,#_#_)', // outweighs what PAGE says
 .vellum .leaf .way[data-icon]{padding-right:70px;min-height:86px}
 .vellum .leaf .way[data-icon]::after{position:absolute;right:4px;top:12px;width:54px;height:54px}
 .vellum .leaf.low>div>p:first-child{font-size:23px;line-height:1.25}
+
+/* Talking: what somebody says stands large, and the answers are counted for whoever has keys. */
+.vellum .leaf .says{font-size:23px;line-height:1.25}
+.vellum .leaf .chips{gap:2px 4px;margin:0 0 6px -10px}
+.vellum .leaf .chips>button${UP},.vellum .leaf .sides>button${UP}{padding:8px 10px 10px;text-align:center;font-weight:400}
+.vellum .leaf .chips>button${UP}:not([aria-pressed=true]){background:${STROKE[1]} 50% calc(100% - 7px)/calc(100% - 20px) 5px no-repeat}
+.vellum .leaf :is(.chips,.sides)>button${UP}::before,.vellum .leaf :is(.chips,.sides)>button:is(:hover,:focus,:active)::before{display:none!important}
+.vellum .leaf :is(.chips,.sides)>button[aria-pressed=true]${UP}{background:${RING} 0 0/100% 100%;font-weight:600}
+.vellum .leaf :is(.chips,.sides)>button:focus-visible,.vellum.pad .leaf :is(.chips,.sides)>button:focus{outline:2px solid var(--ink);outline-offset:-3px}
+@media(hover:hover){.vellum:not(.pad) .leaf :is(.chips,.sides)>button:hover{color:var(--red)}
+.vellum:not(.pad,.thumbs) .leaf button[data-n]:not(:hover,:focus-visible)::before{content:attr(data-n);background:none;font:600 18px/1 var(--text);color:var(--red);top:12px}}
+
+/* Buying, selling and a chest: theirs and yours, a line each. */
+.vellum .leaf .purse{max-width:none;font-size:20px;padding:10px 78px 12px 44px;margin:0 -16px 6px -44px;background:${STROKE[2]} 44px 100%/calc(100% - 60px) 7px no-repeat,var(--skin) 0 0/256px 384px,var(--tint);background-blend-mode:normal,multiply}
+.vellum .leaf .purse b::after{display:none!important}
+.vellum .leaf .purse b{font-weight:600;color:var(--ink);display:flex;align-items:center;gap:7px}
+.vellum .leaf .purse b::before{content:'';width:22px;height:22px;background:currentColor;-webkit-mask:var(--icon) 50%/contain no-repeat;mask:var(--icon) 50%/contain no-repeat}
+.vellum .leaf .ware${UP}{display:flex;width:100%;min-height:52px;padding:8px 2px 10px 0;font-weight:400;background:${STROKE[0]} 0 100%/100% 7px no-repeat}
+.vellum .leaf .ware${UP}::before{top:19px}
+.vellum .leaf .ware[data-icon]::after{content:'';order:-1;flex:none;width:30px;height:30px;background:currentColor;-webkit-mask:var(--icon) 50%/contain no-repeat;mask:var(--icon) 50%/contain no-repeat}
+.vellum .leaf .ware b,.vellum .leaf .ware span{color:inherit}
+.vellum .leaf .ware span{font-weight:600}
+.vellum .leaf .ware[aria-expanded=true] b{font-weight:600}
+.vellum .leaf .ware.not :is(b,span),.vellum .leaf .ware.not::after{opacity:.55}
+.vellum .leaf .offer-of{padding:4px 0 12px 40px}
 
 /* The way out is a seal. */
 .vellum :is(.leaf,.top)>.shut${UP},.vellum #chart-shut${UP}{grid-area:1/2/3/3;position:sticky;top:0;right:auto;z-index:2;justify-self:end;width:50px;min-width:0;height:50px;min-height:0;padding:0;overflow:hidden;font-size:0;color:#0000;background:radial-gradient(circle at 36% 30%,#c4483a,#8f1d14 46%,#64100a);border-radius:47% 53% 44% 56%/54% 45% 55% 46%;box-shadow:inset 0 0 0 5px #7c170f,inset 1px 2px 3px 5px #d4604f88,0 1px 3px #0006;text-align:center}

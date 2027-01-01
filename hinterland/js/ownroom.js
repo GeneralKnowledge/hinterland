@@ -250,6 +250,7 @@ export class OwnRoom {
     if (chair) this.#sit(o, chair, t);
     else g.one.play('eat', { arms: true });
     st.hp = min(1, st.hp + 0.15 + (chair ? 0.15 : 0) + (o.warm ? 0.15 : 0));
+    g.wants.eats(0.75, !!o.warm);
     if (!g.friends) st.T += MEAL;
     t.laid = true;
     this.#touch();

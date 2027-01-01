@@ -1043,7 +1043,7 @@ export class Bands {
   }
   // Too few to go on by themselves: they go to whoever else is out there and will have them, with what they know; or home.
   #gives(b, day) {
-    if (b.old || b.holds || b.away || b.men.some(m => m.out)) return;
+    if (b.old || b.holds || b.away || [...b.men, ...(b.young ?? [])].some(m => m.out)) return; // nobody goes while a child is missing
     const o = this.list.filter(o => o !== b && !o.holds && D(o, b) < FAR && o.men.length + b.men.length < FULL && !['nobody', 'even', 'beats'].includes(o.folk?.says.belong?.is)).sort((p, q) => D(p, b) - D(q, b))[0], // prettier-ignore
       e = o && this.#note(b, 'came together', { by: b.id, to: o.id, n: b.men.length, w: 1 }, day);
     if (o) {

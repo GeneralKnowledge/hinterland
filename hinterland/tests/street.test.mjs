@@ -237,6 +237,22 @@ test('where houses burn and are built: nobody lives in one that is gone, and who
   T.advance(YEAR * 3 + 9.5);
   assert.equal(text(S.s), text(T.s));
 });
+test('whoever builds a better house pays those who build it, and never more than they have', () => {
+  let paid = 0;
+  const S = street(3, { purse: { take: n => n, put: n => (paid += n) } });
+  S.advance(20.5);
+  const all = () => sum(S.houses.map(h => h.coin)),
+    h = S.houses.find(h => S.s.doors[h.home] !== undefined),
+    own = S.s.houses[S.s.doors[h.home]];
+  for (const coin of [300, 90]) {
+    own.coin = coin;
+    const [had, was] = [all(), paid],
+      i = +Object.keys(S.s.doors).find(i => S.s.doors[i] === own.id);
+    S.moved(Object.values(S.home).filter(o => o.i !== i), () => 'money');
+    assert.ok(own.coin >= 0 && paid > was);
+    assert.ok(Math.abs(had - all() - (paid - was)) < 1e-6, `${had - all()} gone from the street, ${paid - was} to the city`);
+  }
+});
 test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
   let met = 0;
   for (let seed = 1; seed < 12 && met < 3; seed++) {

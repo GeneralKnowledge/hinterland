@@ -7,6 +7,7 @@ import { hash, rng, lerp, smooth } from './random.js';
 import { FarWood } from './farwood.js';
 import { handed } from './handed.js';
 import { spare } from './spare.js';
+import { MOST, trunkOf, wedges, bare } from './notch.js';
 
 export const KINDS = [
   {
@@ -1077,7 +1078,7 @@ export class Grove {
           box.min.set(dx - r, t.y - eye.y - 1, dz - r);
           box.max.set(dx + r, t.y - eye.y + h + 2, dz + r);
           if (d > r && !frustum.intersectsBox(box)) continue;
-          if (d < near) this.#put(this.A[t.kind], t, 0, near);
+          if (d < near && !t.alone) this.#put(this.A[t.kind], t, 0, near);
           if (d > near - 6) this.#put(this.B[t.kind], t, near - 6, mid);
         }
       if (d1 > mid - 6 && d0 < this.far) {
@@ -1221,26 +1222,114 @@ export class Grove {
     this.#send(c.row);
     this.stage.dirty();
   }
-  // One tree by itself, whole, as a mesh that can be laid over.
+  // One tree by itself, as a mesh that can be cut into (carve) and laid over. While t.alone is set the forest leaves it out close by.
   single(t) {
     const k = this.kinds[t.kind],
+      v4 = () => new THREE.Vector4(0, 0, 1e6, 0),
       m = new THREE.Mesh(
         this.close[t.kind],
-        ((this.lone ??= {})[t.kind] ??= this.stage.mat(
+        this.stage.mat(
           G.treeV,
           G.treeF,
           {
             uTintA: { value: new THREE.Color(k.tint[0]) },
             uTintB: { value: new THREE.Color(k.tint[1]) },
+            uOwn: { value: new THREE.Vector2(t.tone ?? 0.5, t.s) },
+            uCut: { value: Array.from({ length: MOST }, v4) },
+            uOpen: { value: Array.from({ length: MOST }, () => new THREE.Vector3()) },
+            uWood: { value: new THREE.Vector4(0, 0, k.trunk, 0) },
+            uFoot: { value: -9 },
             ...(k.bark && { uBark: { value: new THREE.Vector3(...k.bark) } }),
           },
-          { side: THREE.DoubleSide, defines: k.bark ? { BARK: 1 } : {} },
-        )),
+          { side: THREE.DoubleSide, defines: k.bark ? { BARK: 1, CUT: 1 } : { CUT: 1 } },
+        ),
       );
     m.scale.setScalar(t.s);
-    m.frustumCulled = false;
+    m.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.yaw);
     m.renderOrder = 1;
     return m;
+  }
+  // Makes the program for such a tree ready beforehand, or the picture would stand still at the first blow.
+  readies(t) {
+    const k = this.kinds[t.kind].bark ? 1 : 0;
+    if ((this.ready ??= [])[k]) return false;
+    this.compiles((this.ready[k] = this.single(t)));
+    return true;
+  }
+  compiles(mesh) {
+    const { renderer: r, scene, cam, target } = this.stage,
+      was = r.getRenderTarget();
+    r.setRenderTarget(target ?? null); // a program is made for where it draws to
+    r.compileAsync(mesh, cam, scene).catch(() => {});
+    r.setRenderTarget(was);
+  }
+  // Whether there is a trunk to cut into at y metres over its foot. What has been cut down to the ground before has only its poles.
+  stem(t, y) {
+    return this.bones[t.kind].wood[6][1].y * t.s > y + 0.35;
+  }
+  // Cuts a tree that stands by itself: cuts as in notch.js, but each dir is an angle in the world and y in metres; old: 0 fresh, 1 grey.
+  carve(m, t, cuts, old = 0) {
+    const { bones, close } = this,
+      { wood, leaves, k } = bones[t.kind],
+      u = m.material.uniforms,
+      trunk = ((this.trunks ??= [])[t.kind] ??= trunkOf(close[t.kind].attributes.position)),
+      turned = a => [Math.sin(a - t.yaw), Math.cos(a - t.yaw)],
+      share = cuts.reduce((v, c) => v + c.share, 0),
+      ends = [];
+    let w = { mid: [0, 0], list: [] };
+    if (cuts.length && this.stem(t, cuts[0].y)) {
+      w = wedges(trunk, cuts.map(c => ({ ...c, dir: turned(c.dir), y: c.y / t.s })), t.s); // prettier-ignore
+      w.list.forEach((c, i) => {
+        u.uCut.value[i].set(c.x, c.z, c.e, c.y);
+        u.uOpen.value[i].set(c.up, c.down, c.out);
+      });
+      u.uWood.value.set(...w.mid, Math.max(...w.list.map(c => c.out)), old);
+    } else if (k.cut && cuts.length) {
+      // pole after pole, those first that somebody at that side can reach
+      const [x, z] = turned(cuts[0].dir),
+        { rods } = k.cut,
+        per = (wood.length - 7) / rods,
+        by = Array.from({ length: rods }, (_, i) => i).sort((a, b) => { const p = wood[7 + a * per][0], q = wood[7 + b * per][0]; return q.x * x + q.z * z - p.x * x - p.z * z; }), // prettier-ignore
+        off = new Set(by.slice(0, Math.min(rods, Math.ceil(share * rods)))),
+        left = {
+          k,
+          wood: wood.slice(0, 7),
+          leaves: leaves.filter((_, i) => !off.has(Math.floor(i / k.sprays))),
+        };
+      for (let i = 0; i < rods; i++) {
+        const l = wood.slice(7 + i * per, 7 + (i + 1) * per);
+        if (!off.has(i)) left.wood.push(...l);
+        else {
+          const [a, b, r0, r1, ...more] = l[0],
+            h = Math.min(0.9, (0.16 + 0.16 * hash(i, 3, 507)) / a.distanceTo(b)),
+            p = a.clone().lerp(b, h);
+          left.wood.push([a, p, r0, r0 + (r1 - r0) * h, ...more]);
+          ends.push({ at: [p.x, p.y, p.z], r: r0 * 1.02 });
+        }
+      }
+      if (m.own) m.geometry.dispose();
+      m.own = true;
+      m.geometry = flesh(left, 1);
+      u.uWood.value.set(0, 0, k.trunk, old);
+    }
+    const [a, b, , , , s0, s1] = wood[0],
+      g = bare(trunk, w, {
+        ends,
+        sway: y => s0 + (s1 - s0) * Math.max(0, Math.min(1, (y - a.y) / (b.y - a.y))),
+      });
+    if (m.bare) {
+      m.bare.geometry.dispose();
+      m.bare.geometry = g;
+    } else {
+      m.bare = new THREE.Mesh(g, m.material);
+      m.bare.renderOrder = 1;
+      m.add(m.bare);
+    }
+  }
+  // What was made for that one alone is given back.
+  uncarve(m) {
+    m.bare?.geometry.dispose();
+    if (m.own) m.geometry.dispose();
   }
   // Where a crown ends against the sky: the upper side of every spray that has none above it, the highest first.
   #outside(kind) {

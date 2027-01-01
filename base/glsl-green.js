@@ -287,6 +287,9 @@ uniform vec3 uFrom;attribute vec4 aAt,aHow; // where, how big | which way, colou
 #endif
 attribute vec4 aLeaf;attribute vec2 aTone; // how deep inside the crown, how old
 varying vec3 vP,vN;varying vec4 vL;varying vec4 vT;
+#ifdef CUT
+uniform vec2 uOwn;varying vec3 vO; // its colour and size, for one that is drawn by itself and was one of the forest before
+#endif
 ${FALLEN}
 vec3 stand(out float tone){
   vec3 p=position,n=normal;tone=.5;float s=1.;
@@ -294,6 +297,9 @@ vec3 stand(out float tone){
   s=aAt.w;float c=cos(aHow.x),q=sin(aHow.x);p.xz=mat2(c,-q,q,c)*p.xz;n.xz=mat2(c,-q,q,c)*n.xz;vec3 at=aAt.xyz+uFrom;tone=aHow.y;p=p*s+at;vec2 w=uCamMod+at.xz;
   #else
   vec4 wp=modelMatrix*vec4(p,1.);p=wp.xyz;n=mat3(modelMatrix)*n;vec2 w=uCamMod+p.xz;
+  #ifdef CUT
+  vO=position;tone=uOwn.x;s=uOwn.y;w=uCamMod+modelMatrix[3].xz;
+  #endif
   #endif
   float g=gustAt(w+position.y*.8),f=aLeaf.w;
   p.xz+=uBreeze.xy*(g-.25)*uBreeze.z*f*s*.9;p+=vec3(sin(uTime*2.3+position.x*2.1+position.y),sin(uTime*3.1+position.z*2.7)*.6,cos(uTime*2.6+position.z*1.9))*.045*step(0.,aLeaf.z)*(.25+g*uBreeze.z)*s;
@@ -320,9 +326,32 @@ varying vec3 vP,vN;varying vec4 vL;varying vec4 vT;varying float vSn;uniform vec
 #ifdef BARK
 uniform vec3 uBark; // for trees whose bark is not brown
 #endif
+#ifdef CUT
+// Where somebody has begun to fell it (notch.js). uCut: which side, how far from the middle the cut ends, how high. uOpen: how fast it opens upwards and
+// downwards, where the bark is. uWood: the middle of the trunk, how thick, how long ago. uFoot: below this there is nothing any more.
+uniform vec4 uCut[3],uWood;uniform vec3 uOpen[3];uniform float uFoot;varying vec3 vO;
+float gone(vec3 p){float g=-9.;for(int i=0;i<3;i++){vec4 c=uCut[i];float e=dot(p.xz-uWood.xy,c.xy),h=p.y-c.w;if(e<uOpen[i].z*1.3)g=max(g,e-c.z-(h>0.?h*uOpen[i].x:-h*uOpen[i].y));}return g;}
+vec3 bareWood(vec3 p,vec3 k){ // rings round the middle, darker at the heart, a mark for every stroke; grey after a year in the rain
+  float r=length(p.xz-uWood.xy),f=fwidth(r)*80.;vec3 c=mix(vec3(.34,.20,.105),vec3(.56,.41,.235),smoothstep(.45,.62,r/uWood.z+.12*(k.x-.5)));
+  c*=(1.-.13*(1.-sat(f*.5))*sat(sin(r*330.+k.y*9.)*.5+.5))*(.72+.5*k.z);return mix(c,vec3(.215,.20,.18)*(.6+.7*k.y),uWood.w);}
+#endif
 void main(){
   float d=length(vP);if(vT.w<.999&&hash12(gl_FragCoord.xy)>vT.w)discard;
   vec3 V=-vP/d,n=normalize(vN);float s,y=vP.y+uCam.y;
+  #ifdef CUT
+  float torn=0.;
+  if(vL.z<0.){
+    if(vO.y<uFoot)discard;float cut=gone(vO);vec3 k=texture2D(tN,vec2(vO.x+vO.z,vO.y)*2.3).xyz;
+    if(vL.z<-1.5){if(cut>.004)discard;
+      vec3 b=normalize(cross(vec3(0.,1.,0.),n)+1e-4),t=cross(n,b),m=texture2D(tN,vec2(vL.x*.9,vT.y*3.5)).xyz;
+      // where the axe went in, stroke beside stroke, none quite like the last
+      vec2 q=vec2(vL.x*(1.3+1.1*m.z),vT.y*9.+.9*sin(vL.x*2.3+vT.y*4.)+.35*m.y);q.x+=hash12(floor(q.yy)+3.)*5.+.3*m.x;float h=hash12(floor(q)+7.),e=fract(q.y);n=normalize(n+b*((h-.5)*.55+(m.x-.5)*.6)+t*((e-.5)*.5+(m.z-.5)*.5));
+      s=softSand(vP.xz,y);if(s>0.&&dot(vN,uLight)>-.1)s*=builtShadow(vP,normalize(vN));vec3 alb=bareWood(vO,m)*(.82+.24*h)*(.80+.20*smoothstep(0.,.25+.3*h,e));alb=mix(alb,vec3(.54,.58,.65),vSn*smoothstep(.25,.6,n.y));
+      vec3 c=alb*uLightCol*s*sat(dot(n,uLight))*.34*(.4+.6*vT.x)+alb*(mix(uAmbSide*vec3(.8,1.,.65),uAmbUp,sat(n.y*.5+.5))*.40+uLightCol*.05*max(uLight.y,.05))*(.25+.75*vT.x)+alb*flash(n);
+      gl_FragColor=vec4(film(air(c,vP)),1.);return;}
+    if(cut>0.)discard;torn=smoothstep(-.05,-.022,cut+.05*(k.x-.5)); // the bark is torn off a little round it
+  }
+  #endif
   if(vL.z<0.){ // bark, and the moss that likes its foot and the side the midday sun (+z) never dries; it stays there whatever the hour
     vec4 k=texture(tM,vec3(vL.x*4.+.05*sin(vL.y*1.3),vL.y/11.,2.)),n2=texture2D(tN,vec2(vL.x*1.5,vL.y/9.));vec3 b=normalize(cross(vec3(0.,1.,0.),n)+1e-4);
     vec3 alb=mix(vec3(.052,.038,.026),vec3(.165,.128,.092),k.y*.6+k.x*.4)*(.6+.8*k.x);
@@ -330,7 +359,11 @@ void main(){
     alb*=mix(vec3(1.),uBark,smoothstep(.2,.55,k.x*.5+k.y*.5+.25*n2.y));
     #endif
     float gy=y-groundAt(vP.xz,int(lodAt(vP.xz)));float ms=smoothstep(.46,.70,n2.x*.7+.32*exp(-gy*.35)+.20*n.y-.16*n.z);
-    alb=mix(alb,mix(vec3(.018,.036,.008),vec3(.056,.084,.020),k.x),ms*.85);n=normalize(n+b*(k.z-.5)*1.7+vec3(0.,k.w-.5,0.)*.4);alb=mix(alb,vec3(.54,.58,.65),vSn*smoothstep(.25,.6,n.y));
+    alb=mix(alb,mix(vec3(.018,.036,.008),vec3(.056,.084,.020),k.x),ms*.85);
+    #ifdef CUT
+    alb=mix(alb,bareWood(vO,k.xyz)*.8,torn);
+    #endif
+    n=normalize(n+b*(k.z-.5)*1.7+vec3(0.,k.w-.5,0.)*.4);alb=mix(alb,vec3(.54,.58,.65),vSn*smoothstep(.25,.6,n.y));
     s=softSand(vP.xz,y);if(s>0.&&dot(vN,uLight)>-.1)s*=builtShadow(vP,normalize(vN));
     vec3 am=mix(uAmbSide*vec3(.8,1.,.65),uAmbUp,sat(n.y*.5+.5));vec3 c=alb*uLightCol*s*sat(dot(n,uLight))*.34+alb*(am*.40+uLightCol*.05*max(uLight.y,.05))*(.35+.65*vT.x)+alb*flash(n);
     gl_FragColor=vec4(film(air(c,vP)),1.);return;

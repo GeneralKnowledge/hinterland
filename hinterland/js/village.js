@@ -530,6 +530,12 @@ export class Village {
     if (text) said.add(bare(text));
     return text ?? '';
   }
+  // Which of the families somebody seen out there belongs to, by their id in the book, or null.
+  family(o) {
+    if (!this.world || !this.ready || o.world !== this.world || o.p.id < FIRST) return null;
+    const p = 'p' + (o.p.id - FIRST);
+    return this.b.is(p) ? p : null;
+  }
   // Somebody within reach to talk to, for the one button (game/taking.js).
   // For whoever is seen somewhere else than here.
   line(p, n) {
@@ -589,6 +595,7 @@ export class Village {
     if (heals && L.feel(p, you) > -0.45) add(heals.page(again));
     else add(g.healing?.offers(p, again));
     add(g.fields?.offers(trade, again));
+    add(g.wants?.lines(r.name));
     const ours = g.life?.now?.lines?.(p, again) ?? [], // what there is between the two of them, if one is of this place oneself
       named = ours.findIndex(x => x.head);
     l.push(...(named < 0 ? ours : ours.slice(0, named)));
@@ -881,7 +888,10 @@ export class Village {
     put([L.kin.wed(id)], 'wed');
     put([father, mother], 'parent');
     put(L.kin.children(id), 'child');
-    put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
+    put(
+      [father, mother].filter(Boolean).flatMap(q => L.kin.children(q)),
+      'sibling',
+    );
     return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
   }
   // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.

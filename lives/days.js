@@ -613,7 +613,7 @@ export class Lives {
   // Children with nobody left go to the nearest relative who will have them.
   #orphans(h, why) {
     const { b } = this;
-    if (!b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
+    if (!h || !b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
     if (this.poor.is(h)) return; // they go on asking at the doors: poor.js
     const kids = b.members(h),
       near = q => Math.max(...kids.map(k => this.kin.blood(k, q)?.near ?? 0)) + 0.3 * this.temper(q).kind,
@@ -2150,6 +2150,16 @@ export class Lives {
       this.hear(p, b.pay(d.id, part, { by: this.you, to: h, w: 1 }));
     }
     return paid;
+  }
+  // They have the stranger in, and share what there is with somebody hungry. Says whether the stranger has eaten.
+  hosts(p, hungry = true) {
+    const { b, you } = this,
+      what = hungry && FOOD.find(k => this.has(this.home(p), k) >= 1),
+      e = b.tell('hosted', { by: p, to: you, what: what || null, place: b.place(p), w: 1 });
+    if (what) this.sell(p, what, 1, 0);
+    this.hear(p, e);
+    for (const q of b.members(this.home(p))) if (q !== p && this.age(q) >= 14) this.hear(q, e);
+    return !!what;
   }
   // The stranger buys something from somebody's household, or takes it (coin 0). Says how much of it there was.
   sell(p, what, n, coin) {

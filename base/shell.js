@@ -506,6 +506,7 @@ export class Shell {
       document.querySelector('meta[name=base]') &&
         'Template ' + document.querySelector('meta[name=base]').content,
     ]
+      .map(s => s && s.trim().replace(/\.$/, ''))
       .filter(Boolean)
       .join('. ');
     this.onPause?.();

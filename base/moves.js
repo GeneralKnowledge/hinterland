@@ -1272,7 +1272,8 @@ export class Mover {
       moves.mix(b, a, k * k * (3 - 2 * k));
       a = b;
     }
-    const ease = (k, to, up, down = up) => k + (to - k) * (1 - Math.exp(-dt * (to > k ? up : down)));
+    const ease = (k, to, up, down = up) =>
+      k === to ? k : k + (to - k) * (1 - Math.exp(-dt * (to > k ? up : down))); // most are at rest, and stay there
     // a blow goes as high as it is aimed
     this.raise = ease(
       this.raise ?? 0,

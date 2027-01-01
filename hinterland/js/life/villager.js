@@ -379,7 +379,7 @@ export class Villager {
       foot: [
         ...(others.length ? [{ head: 'Who lives here' }] : []),
         ...others.map(q => ({ text: `${up(yours(L, me, q))}${b.get(q).ill ? ' is ill' : ''}`, small: `${Math.floor(L.age(q))} years old. ${feels(L.feel(q, me))}.` })), // prettier-ignore
-        { act: ['Lie down until morning', () => (g.shell.play(), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }, // prettier-ignore
+        { act: ['Lie down until morning', () => (g.shell.play(), g.wants.eats(0.5), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }, // prettier-ignore
       ],
     };
   }

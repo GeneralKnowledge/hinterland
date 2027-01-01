@@ -140,6 +140,8 @@ export function beaten(g) {
           });
     },
   });
+  fight.mends = () => g.wants.mends;
+  fight.slow = () => g.wants.arms;
   fight.most = () => (st.T < (st.weak ?? -1) ? 0.6 : 1);
 
   fight.onAir = (yaw, hands, more) => craft.chop(yaw, hands, more);

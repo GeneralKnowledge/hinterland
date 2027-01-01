@@ -111,7 +111,7 @@ export class Evening {
     }
     if (!near || (sit && sit.phase !== 'sits')) return l;
     if (best) l.push({ d: 1.1, label: `Roast the ${best}`, act: () => this.#begin('roast', best) });
-    else if (bag.food >= 1 && (st.hp < 0.95 || !sit)) l.push({ d: 1.5, label: 'Roast some of your food', act: () => this.#begin('roast', 'food') }); // prettier-ignore
+    else if (bag.food >= 1 && (st.hp < 0.95 || !sit || g.wants.hungry > 0)) l.push({ d: 1.5, label: 'Roast some of your food', act: () => this.#begin('roast', 'food') }); // prettier-ignore
     if (g.skins.raw) l.push({ d: 1.7, label: g.skins.raw === 1 ? 'Scrape and dry the hide' : 'Scrape and dry the hides', act: () => this.#begin('sits') || g.skins.dry() }); // prettier-ignore
     if (!sit) l.push({ d: 1.9, label: 'Sit down by the fire', act: () => this.#begin('sits') });
     else if (!on) l.push({ d: 2.4, label: 'Take out your journal', act: () => g.journal.open() });
@@ -172,6 +172,7 @@ export class Evening {
       { st } = g,
       n = what === 'food' ? 1 : KINDS[what].food;
     st.hp = min(1, st.hp + 0.12 + 0.12 * n);
+    g.wants.eats(0.3 + 0.25 * n);
     if (what !== 'food') {
       const { best } = this.s;
       if (!best || KINDS[what].coin >= KINDS[best].coin) this.s.best = what;

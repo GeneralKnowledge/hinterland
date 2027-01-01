@@ -547,6 +547,8 @@ For a change that is meant to change nothing.
 
 `node hinterland/tools/reach.mjs [worlds] [years] [place]` counts whose lives one place changes elsewhere, along the causes, beside the same world with that place cut off.
 
+`node hinterland/tools/followed.mjs [cow,boat,apprentice] [worlds 1,2,3] [years]` sets up three stories in the real page (a stolen cow, a fisher who leaves a boat and a debt behind, an apprentice who comes back), causes only what happens first, and says step by step what the world made of it and where it breaks off. Every day it also looks at all that is somebody's: nothing twice, nothing nobody's, no debt gone without a deed, no deed answered twice. About two minutes for a world of three years.
+
 `node hinterland/tools/wild.mjs [days] [still | walks | meat]` how often wolves and bears attack somebody without a fire, and how many deer are killed, by season. Run it after any change to wolves, bears or deer.
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.
 `node hinterland/tools/walk.mjs [names]` walks every road and border, goes through the hidden rooms, waits for a fight, saves and loads.

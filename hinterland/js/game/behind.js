@@ -23,6 +23,8 @@ export function morning(o, name) {
     const did = { food: `Something is in ${to}’s bowl that was not in anybody else’s`, purse: `You have what was under ${to}’s straw`, hand: `You stepped on ${to}’s hand in the dark, with all your weight, and were gone` }[o.what]; // prettier-ignore
     return `${did}. ${o.seen ? 'They know who it was.' : 'Nobody saw you.'}`;
   }
+  if (o.stopped === 'you')
+    return `You had ${by} by the wrist, and did not let go until everybody was awake. It will be some days before that hand is of use again.`;
   if (o.stopped === 'door') return `In the night the bench before your opening moved a hand’s breadth, and stopped. In the morning ${by} has a split brow and looks at nobody.`; // prettier-ignore
   if (o.stopped) return `You woke because two people were falling over each other in the dark. ${name(o.stopped)} had been awake. The other one was ${by}.`; // prettier-ignore
   const did = {
@@ -121,6 +123,30 @@ function pages(g, yard) {
         { act: ['Go to your straw', () => shell.play()] },
       ]);
     },
+    // Somebody has come up, and is heard out. w: { says, ways: [[an answer, f]] } (pitcallers.js); f gives what they say to that, or nothing if something else begins
+    hears(who, w, done) {
+      let end = null;
+      open(who, () =>
+        end !== null
+          ? [{ text: end }, { act: ['Go on', () => shell.play()] }]
+          : [
+              ...w.says.map(text => ({ text })),
+              ...w.ways.map(([label, f]) => ({
+                act: [
+                  label,
+                  () => {
+                    const s = f();
+                    if (s === undefined) return;
+                    done();
+                    if (!s) return shell.play();
+                    end = s;
+                    leaf.start();
+                  },
+                ],
+              })),
+            ],
+      );
+    },
     trains(what, id) {
       const b = B(),
         { you: y } = b;
@@ -135,6 +161,12 @@ function pages(g, yard) {
         spars: id && `${first(id)} has hit you where you leave yourself open, and then again, and then has told you why.`, // prettier-ignore
       }[what];
       yard.passes(st.T + HOUR, words + (y.today === 3 ? ' That is enough for one day.' : ''));
+    },
+    spars(id) {
+      const { you: y } = B();
+      if (late()) return void g.hint('The lamps are being lit over there. It is too late for that.', 4);
+      if (y.today >= 3 || y.sick > 0.5 || y.worn > 0.8) return void g.hint('“Not like that,” they say, and push you back with one finger. It is enough.', 5); // prettier-ignore
+      yard.onSand(id, 'spars', first(id));
     },
     bathes() {
       if (!B().bathes()) return void g.hint('Once is a bath. Twice is soup.', 4);
@@ -192,12 +224,47 @@ function pages(g, yard) {
       ]);
     },
     sleeps() {
-      const b = B(),
-        to = Math.floor(st.T) + (st.T % 1 > 0.05 ? 1 : 0) + 0.03;
-      yard.passes(to);
+      const { calls } = P();
+      calls.nightly();
+      if (calls.stirs) return this.stirs();
+      yard.passes(Math.floor(st.T) + (st.T % 1 > 0.05 ? 1 : 0) + 0.03);
       st.hp = 1;
       setTimeout(() => this.wakes(), 120);
-      return b;
+    },
+    // In the middle of the night somebody stands there, and they have woken in time.
+    stirs() {
+      const { calls } = P(),
+        p = calls.stirs,
+        { bed } = yard.cell('you'),
+        { at } = g.vale.rooms.now;
+      yard.stands = p.by;
+      yard.passes(Math.max(st.T, Math.floor(st.T) + (st.T % 1 > 0.05 ? 0.975 : 0)) + 0.005);
+      setTimeout(() => {
+        Object.assign(st, { x: at.x + bed.x, z: at.z + bed.z - 0.55, y: at.y, yaw: 0, pitch: 0.05 });
+        g.one.yaw = 0;
+        g.camera.snap?.();
+        let end = null;
+        const does = how => () => {
+          const o = calls.wakes(how),
+            n = first(o.by);
+          end = {
+            grabs: o.stopped ? `You have a wrist, and then the rest of it. It is ${n}. Neither of you says a word, and it is a strange thing to do so quietly. Then the lamp is lit, and everybody has seen it.` : `You have a wrist, and then you have not. There is a knee, and the wall. “Lie still,” says ${n}.`, // prettier-ignore
+            shouts: o.stopped ? `You shout. ${first(o.stopped)} is there before you have finished, with the bench. It is ${n}, and ${n} goes, and not quickly enough.` : `You shout. Somebody tells you to be quiet. Nobody gets up. It is ${n}, and ${n} is not in a hurry.`, // prettier-ignore
+            still: `You breathe as somebody breathes who is asleep, and look through your lashes. It is ${n}. You know now. You let it happen.`, // prettier-ignore
+          }[how];
+          leaf.start();
+        };
+        open('In the night', () =>
+          end
+            ? [{ text: end }, { act: ['Sleep, if you can', () => (shell.play(), (yard.stands = null), yard.passes(Math.floor(st.T) + (st.T % 1 > 0.05 ? 1 : 0) + 0.03), (st.hp = 1), setTimeout(() => this.wakes(), 120))] }] // prettier-ignore
+            : [
+                { text: 'You wake, and do not know why. There was light between the planks. Now somebody is standing in it.' }, // prettier-ignore
+                { act: ['Take hold of them', does('grabs')] },
+                { act: ['Shout', does('shouts')] },
+                { act: ['Lie still, and see who it is', does('still')] },
+              ],
+        );
+      }, 160);
     },
     // What whoever plays wakes up to.
     wakes() {
@@ -263,7 +330,7 @@ function pages(g, yard) {
           l.push({ text: `They lean over. “${first(w.by)} has been asking how well you sleep.”` });
         if (!b.you.gave.includes(id)) l.push({ act: ['Share your bread, 1 coin', again(() => void (said = b.shares(id, st.bag) ? (b.likes(id, 'you') > 0.35 ? 'They break it, and give you the larger half back.' : 'They eat it quickly, with their back to the wall. “Why?” they ask.') : 'You have nothing to share.'))] }); // prettier-ignore
         if (you.lives) {
-          l.push({ act: ['Go on to the sand with them', () => (shell.play(), this.trains('spars', id))] });
+          l.push({ act: ['Go on to the sand with them', () => (shell.play(), this.spars(id))] });
           if (v > 0.35 && b.s.sworn !== id) l.push({ act: ['Swear to look out for each other', again(() => void (said = b.swears(id) ? '“One of us sleeps, the other does not,” they say, and spit in their hand.' : '“No.”'))] }); // prettier-ignore
           if (b.s.sworn === id)
             l.push({ text: '', small: 'The two of you have sworn. When you sleep, they mostly do not.' });

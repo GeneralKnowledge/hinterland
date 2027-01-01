@@ -55,11 +55,12 @@ export class BeastRing {
         s.beasts.push({ id: `beast${s.bred}`, kind, name: free[floor(this.r() * free.length)], of: p.id, big: u(), quick: u(), game: u(), coat: floor(4 * this.r()), won: 0, lost: 0, hurt: 0 }); // prettier-ignore
       }
   }
-  sets(night) {
+  // sure: people have been told that there will be
+  sets(night, sure) {
     if (!night || night.great) return;
     const few = night.bouts.length < 2,
       u = this.r();
-    if (u > (few ? 0.85 : 0.4)) return;
+    if (!sure && u > (few ? 0.85 : 0.4)) return;
     const [kind, l] =
       [this.r() < 0.62 ? 'cocks' : 'dogs', 'cocks', 'dogs']
         .map(k => [k, this.list.filter(q => q.kind === k && this.fit(q, night.day))])

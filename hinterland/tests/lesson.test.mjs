@@ -32,7 +32,8 @@ function willing(s, does, me, they, t, L) {
   const p = they.punch,
     beat = Math.floor(t / 0.05) % 14 === 0;
   if (!L.told) return;
-  if (s === 'hit' || s === 'free' || (s === 'answer' && L.open > 0)) beat && (does.next = JABS[Math.floor(t) % 2]);
+  if (s === 'hit' || s === 'free' || (s === 'answer' && L.open > 0))
+    beat && (does.next = JABS[Math.floor(t) % 2]);
   else if (s === 'cover' || s === 'answer') does.guard = true;
   else if (s === 'aside') {
     does.by = p ? 0.9 : 0;

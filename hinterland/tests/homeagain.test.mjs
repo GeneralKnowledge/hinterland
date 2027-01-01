@@ -108,10 +108,10 @@ test('whoever longs for home walks there, and is the one who left', () => {
   assert.ok(whys(g.deeds.find(e => e.kind === 'home after all')).includes(g.deeds.find(e => e.kind === 'set out for home').id)); // prettier-ignore
 });
 test('who sets out may take others along who were to be asked the same day', () => {
-  const { trade, R, node, world, town } = begin(4),
+  const { trade, R, world, town } = begin(4),
     { homeagain: H, lives } = trade,
     home = 'sand:' + Object.keys(world.books).find(id => id !== town && world.at(id).length > 5),
-    l = R.at(node).filter(p => p.free);
+    l = Object.keys(world.books).flatMap(id => ('sand:' + id === home ? [] : (R.at('sand:' + id) ?? []))).filter(p => p.free); // prettier-ignore
   lives.s.past = {};
   let n = 0;
   H.r = () => 0;

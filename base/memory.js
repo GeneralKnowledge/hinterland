@@ -266,6 +266,7 @@ export class Memory {
   }
   // Somebody goes by another name in the book from now on, because they live somewhere else. What was kept elsewhere is written down here, as far as it weighs.
   becomes(from, to) {
+    this.renamed?.(from, to); // what is theirs goes by the new name too (owns.js)
     const there = this.elsewhere?.(from),
       L = this.s.of[from];
     delete this.s.of[from]; // out of the book first: when it is full, making room for the new name must not throw this one away
@@ -313,7 +314,8 @@ export class Memory {
       for (const f of ['thing', 'by', 'to']) if (ev[f] === from) ((ev[f] = to), told.add(+k));
     }
     if (told.size)
-      for (const id of [...this.known.keys()]) if (this.s.of[id]?.m.some(([k]) => told.has(k))) this.known.delete(id);
+      for (const id of [...this.known.keys()])
+        if (this.s.of[id]?.m.some(([k]) => told.has(k))) this.known.delete(id);
   }
   forget(id) {
     if (this.s.past) delete this.s.past[id];

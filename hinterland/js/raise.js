@@ -122,7 +122,7 @@ function terrace(b, f, h, W, y, q, used) {
 function roof(b, h, O, W, y, q) {
   const kind = h.roof,
     look = {
-      mat: h.grand && kind === 'slab' ? 11 : ROOF[kind], // sheets of lead
+      mat: h.grand && kind === 'slab' ? 11 : h.tiled ? EARTH : ROOF[kind], // sheets of lead
       glyph: h.grand ? -1 : 0,
       seed: q(80),
       course: kind === 'turf' ? -0.9 : kind === 'slab' ? 0 : h.fresh ? 0.8 : 0.35 * q(81),
@@ -591,6 +591,26 @@ function facade(b, h, o, S, F, y0, deep, q) {
   }
   box(0, L, F.y1 - 0.14, F.y1 + 0.02, 1.3);
 }
+// A house of people from elsewhere: the same walls, and what wears out soonest done as at home. Never the roof of one that carries another.
+const LAID = {
+  turf: 'turf',
+  straw: 'thatch',
+  slate: 'slab',
+  boards: 'shingle',
+  tiles: 'shingle',
+  hull: 'shingle',
+  cloth: 'flat',
+};
+function abroad(h, by, q) {
+  if (!h.up && LAID[by.roof] && q(90) < 0.75) {
+    h.roof = LAID[by.roof];
+    if (by.roof === 'tiles') h.tiled = true;
+  }
+  if (h.mat === 'daub') {
+    if (['logs', 'boards'].includes(by.fill) && q(91) < 0.6) h.mat = 'wood';
+    else if (q(91) < 0.65) h.paint = { mat: 10 + by.dye, glyph: -1 };
+  }
+}
 export function raise(b, f, h, near, high) {
   const q = i => hash(floor(h.look * 1e6), i, 963),
     o = h.out.map(p => [p[0] - h.mid[0], p[1] - h.mid[1]]),
@@ -601,6 +621,8 @@ export function raise(b, f, h, near, high) {
     front: S.reduce((k, s, i) => (s[0] * h.fx + s[1] * h.fz > S[k][0] * h.fx + S[k][1] * h.fz ? i : k), 0),
   };
   if (h.state === 'burnt' || h.state === 'ruin') return burnt(b, f, h, o, q, near);
+  const by = h.by ?? null; // how they build where its people are from (parts.js)
+  if (by) abroad(h, by, q);
   const wall = (h.wall = {
       mat: h.mat === 'stone' && (h.reused || h.means > 0.72) ? OLD : WALL[h.mat],
       seed: q(1),
@@ -795,6 +817,9 @@ export function raise(b, f, h, near, high) {
             solid: false,
           });
       }
+      // limewash with colour in it, from above the splashes to under the next floor, and nobody's brush goes into the corners
+      if (!raw && h.paint && look === wall && open)
+        patch(f, p, e, s, 0.12, L - 0.12, y + 0.75, y1 - 0.14, 0.012, { ...h.paint, seed: q(92) });
       const Q = v => q(700 + v + 11 * i + 37 * l);
       if (open && L > 1.6) {
         // where the mud fell off it has been done again, and where a plank split there is another over it
@@ -861,7 +886,9 @@ export function raise(b, f, h, near, high) {
               sill - 0.04 - (c > 0.85 ? 0.09 : 0),
               sill + t + 0.04 - (c > 0.85 ? 0.05 : 0.03 * c),
               0.11,
-              { mat: WOOD, seed: q(43 + v), course: 0.3 },
+              by
+                ? { mat: 10 + by.dye, glyph: -1, seed: q(43 + v) }
+                : { mat: WOOD, seed: q(43 + v), course: 0.3 },
               c > 0.85 ? 0.13 * z : 0.03 * (c - 0.5),
             );
           }

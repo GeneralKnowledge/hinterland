@@ -147,7 +147,14 @@ export class Folk {
     if (!owner || owner.gone) return;
     // whoever was robbed wants to know who it was, unless they would have to say of what
     const said = !(o.from || o.why === 'price');
-    if (said) this.needs.robbed(o, owner, p.id);
+    if (!said) return;
+    const a = this.needs.robbed(o, owner, p.id),
+      { owns } = this.trade,
+      had = Math.floor(n),
+      place = this.trade.node[o.node],
+      e = this.trade.note('robbed a shed', place, { node: o.node, by: p.id, name: p.name, to: owner.id, of: owner.name, what: o.had[0] === 'grain' ? 'grain' : 'coin', n: had, quiet: true, w: 0 }); // prettier-ignore
+    if (a && e) a.e = e.id;
+    if (e) owns.taken({ by: p.id, to: owner.id, what: e.what, n: had, why: e.id, saw: owns.r() < 0.5 * this.watched(o.node) ? [this.at(o.node).find(q => q !== p && q !== owner)?.id].filter(Boolean) : [] }); // prettier-ignore
   }
   #put(p, holds, n, more) {
     const o = {
@@ -192,12 +199,12 @@ export class Folk {
         const G = trade.s.gangs.toSorted((a, b) => Math.hypot(a.x - node.x, a.z - node.z) - Math.hypot(b.x - node.x, b.z - node.z))[0]; // prettier-ignore
         if (G && owner.care < 0.5) {
           const m = trade.man(1, { n: owner.name });
-          G.men.push(m);
-          if (owner.real) trade.residents.lets(owner, m.i, 'robber');
-          else owner.gone = 'robber';
+          if (!owner.real) owner.gone = 'robber';
+          if (!owner.real || trade.residents.lets(owner, m.i, 'robber')) G.men.push(m);
         } else owner.gone = 'caught';
       }
       for (const a of this.s.asks) if (a.kind === 'who' && a.thief === o.who && !a.over) this.needs.end(a, by === 'you' ? 'you' : 'other'); // prettier-ignore
+      if (owner) trade.owns.settles(owner.id, o.from);
       trade.note('thief found', node, { by, to: o.node, name: owner?.name, w: 1 });
     }
     o.n = 0;

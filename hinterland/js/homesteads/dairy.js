@@ -3,7 +3,7 @@
 import { own } from 'base/herds.js';
 import { GOODS } from 'base/needs.js';
 import { YEAR } from 'base/season.js';
-import { kinds } from '../pens.js';
+import { inPen } from '../pens.js';
 
 export const RIPE = 16, // days on the shelf: two months, in a year as short as this one
   WHEEL = 10, // litres in one
@@ -14,7 +14,7 @@ export function milk(o, h, day) {
   if (h.built < 1) return 0;
   const f = (((day % YEAR) + YEAR) % YEAR) / YEAR,
     full = Math.max(0, Math.min(1, (f - 0.02) / 0.1, (0.78 - f) / 0.22));
-  return full * kinds(`farm ${o.id}/${h.i} the ${h.line}s`).reduce((n, k) => n + (GIVES[k] ?? 0), 0);
+  return full * inPen(o, h).reduce((n, k) => n + (GIVES[k] ?? 0), 0);
 }
 export const ripe = (h, day) => (h.cheese ?? []).filter(d => day - d >= RIPE).length;
 // One day of one house. market: somebody of it walks to town today; paid(n): how much of a price the town can pay. Returns how many wheels were sold there.

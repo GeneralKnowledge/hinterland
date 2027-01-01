@@ -4,6 +4,7 @@
 //   g.countryfolk.joins(world, land)   a world has been made or read back: 'vale', or 'sand:0,1' as the roads call that square
 //   mind(world, p)                     under which name somebody is in the book
 import { hash } from 'base/random.js';
+import { land as far } from 'base/faraway.js';
 import { Minds } from './minds.js';
 
 const { max, min } = Math,
@@ -45,20 +46,23 @@ export class Countryfolk {
         if (l.length) L.happened({ who: l, thing: p.name, did: 'buried', loss: of === 'age' ? 0.45 : 0.8, wrong: of === 'violence' ? 0.5 : 0, facts: { how: of, by }, place: world.set.places[p.home]?.name }); // prettier-ignore
         L.forget(id);
       },
+      // what people call the place somebody came from, or null for one nobody has heard of
+      called: id => this.trade?.node[id]?.name ?? (/^far /.test(id) ? far(id).said : null),
       // for good, and by the road
       leaves: (p, place, why) => {
         const id = mind(p);
         if (!id || !this.trade || !this.told(world)) return;
         this.trade.residents.leaves({ from: this.node(world, place), why, coin: this.trade.purses.take(this.node(world, place), 1 + 4 * hash(p.id, 3, 2401)), folk: [{ name: p.name, sex: this.sex(p), age: world.age(p), kind: p.kind, bold: p.bold, hues: p.hues, mind: id }] }); // prettier-ignore
       },
-      // [whoever comes], one or a family, no more than `most`
-      comes: (place, most) => {
+      // [whoever comes], one or a family, no more than `most`; bound: of those who have set out for this very place
+      comes: (place, most, bound) => {
         const node = this.node(world, place),
-          m = this.told(world) && this.trade?.residents.comes(node, { most, fits: m => m.why !== 'to learn' && m.folk.some(p => (this.trade.day - p.born) / 96 > 15) }); // prettier-ignore
+          m = this.told(world) && this.trade?.residents.comes(node, { most, bound, fits: m => m.why !== 'to learn' && m.folk.some(p => (this.trade.day - p.born) / 96 > 15) }); // prettier-ignore
         if (!m) return null;
         this.trade.purses.put(node, m.coin);
         return m.folk.map(q => ({
           ...q,
+          from: m.from,
           settles: p => this.trade.residents.settles(q, mind(p)),
           kin: p => this.ties(world, this.trade.lives.past(mind(p))?.kin),
         }));
@@ -166,15 +170,40 @@ export class Countryfolk {
           else if (o.parents?.includes(p.id)) put(o, 'child');
           else if (o.parents?.length && o.parents.some(i => p.parents?.includes(i))) put(o, 'sibling');
         }
-        return { age: world.age(p), sex: this.sex(p), kind: p.kind, bold: p.bold, hues: p.hues, kin, own: world.self(p) };
+        return {
+          age: world.age(p),
+          sex: this.sex(p),
+          kind: p.kind,
+          bold: p.bold,
+          hues: p.hues,
+          kin,
+          own: { ...world.self(p), job: p.job },
+        };
+      },
+      // what they did there before: the head of a place is the head no longer, and a guard is wanted back
+      work: (id, { own }, again) => {
+        const { world, p } = this.#find(id) ?? {};
+        if (!p || !['leader', 'guard', 'merchant'].includes(own?.job) || p.job === own.job) return null;
+        const q = world.at(p.home).find(o => o !== p && o.job === own.job);
+        if (q && own.job !== 'guard') return again ? null : { how: 'taken', what: own.job, of: q.name, by: this.mind(world, q) }; // prettier-ignore
+        if (own.job === 'leader') return null; // somebody will be chosen, and it may be them
+        p.job = own.job;
+        return { how: 'again', what: own.job };
+      },
+      parted: (a, b) => {
+        const p = this.#find(a)?.p,
+          q = this.#find(b)?.p;
+        if (p && q && p.partner === q.id) p.partner = q.partner = null;
       },
       takes: (node, q) => {
         const w = this.#where(node);
         if (!w || !this.told(w.world)) return null;
         const { world, place } = w,
           own = q.was !== undefined && String(q.was).startsWith(world.land + '#'),
-          p = world.takes(place, { ...q, ...this.ties(world, q.kin), id: own ? +q.was.slice(world.land.length + 1) : undefined }); // prettier-ignore
+          { job, ...rest } = q.own ?? {},
+          p = world.takes(place, { ...q, own: rest, ...this.ties(world, q.kin), id: own ? +q.was.slice(world.land.length + 1) : undefined }); // prettier-ignore
         if (!p) return null;
+        p.came = q.home && q.home !== node ? q.home : null;
         if (q.sex !== undefined && this.sex(p) !== q.sex) p.sex = q.sex;
         if (q.coin) this.trade.purses.put(node, q.coin);
         return this.mind(world, p);

@@ -45,7 +45,7 @@ function look(seed, years) {
         if (R && (L.age(p) > 18 || !seen.has(p))) seen.set(p, { gen: R.way.length, of: R.o.p, n: kept(L.afar.of(p)?.has).length, whole: kept(L.afar.of(p)?.has, 0.5).length, name: b.get(p).name, age: L.age(p) }); // prettier-ignore
       }
       if (b.day % 960 === 0) for (const p of L.grown()) if (!L.afar.root(p)) others.push(kept(L.afar.of(p)?.has).length); // prettier-ignore
-    }, { all: !!full, past: true }); // prettier-ignore
+    }, { all: !!full, past: 1 }); // prettier-ignore
   return { L, seen: [...seen.values()], ev, others };
 }
 if (process.argv[1]?.endsWith('afar.mjs')) {

@@ -5,6 +5,7 @@
 // s: { day, seed, luck, next, job: what the traveller has said they would do, at: { [site id]: { name, purse, lord, homes: [home], you } } }
 // home: { i: which plot, line, since, built 0..1, coin, store: { crop: n }, has: [], thin, regard, milk, cheese: dairy.js, folk: [{ id, name, sex, born }], beds: [{ c, g }], seen }
 // you: { i, since, till, built, wood, beds, name }: a plot the traveller rents
+import { kinds, penOf, gone } from '../pens.js';
 import { draw, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
 import { hues } from 'base/hues.js';
@@ -123,6 +124,15 @@ export class Farms {
   constructor(sites, trade) {
     Object.assign(this, { sites, trade });
     this.site = Object.fromEntries(sites.map(o => [o.id, o]));
+    gone.lacks = pen => this.trade()?.driven?.lacks(pen) ?? [];
+    gone.extra = ids => this.trade()?.driven?.extra(ids) ?? [];
+  }
+  // What stands in the pens of a place, and whose it is: for whoever drives it off (base/driven.js).
+  herds(node) {
+    const o = this.site[node];
+    return (this.s?.at[node]?.homes ?? [])
+      .filter(h => h.built >= 1 && h.folk.some(p => this.age(p) >= 14))
+      .map(h => ({ pen: penOf(o, h), owner: 'farm:' + h.folk.find(p => this.age(p) >= 14).id, kinds: kinds(penOf(o, h)) })); // prettier-ignore
   }
   r(of) {
     return draw(this.s, of);
@@ -394,7 +404,9 @@ export class Farms {
       A = this.s.at[node],
       day = this.s.day;
     if (!A?.homes.length || this.somebody(q.was?.slice(5))) return null;
-    const kin = Object.keys(q.kin).map(k => /^farm:/.test(k) && this.somebody(+k.slice(5))).find(k => k?.node === node),
+    const kin = Object.keys(q.kin)
+        .map(k => /^farm:/.test(k) && this.somebody(+k.slice(5)))
+        .find(k => k?.node === node),
       h = kin?.h ?? A.homes.find(h => h.line === q.own?.line) ?? [...A.homes].sort((x, y) => x.folk.length - y.folk.length)[0], // prettier-ignore
       p = this.#person(o, q.sex ?? 0, q.age, day);
     if (q.was) p.id = +q.was.slice(5);
@@ -412,7 +424,7 @@ export class Farms {
     const { p, h } = o,
       old = q => h.folk.indexOf(q) < 2,
       is = q => (old(p) && old(q) ? 'wed' : old(q) && this.age(q) > this.age(p) + 14 ? 'parent' : old(p) && this.age(p) > this.age(q) + 14 ? 'child' : 'sibling'); // prettier-ignore
-    return { age: this.age(p), sex: p.sex, hues: p.hues, kin: Object.fromEntries(h.folk.filter(q => q !== p).map(q => ['farm:' + q.id, is(q)])), own: { line: h.line, name: p.name } }; // prettier-ignore
+    return { age: this.age(p), sex: p.sex, hues: p.hues, kin: Object.fromEntries(h.folk.filter(q => q !== p).map(q => ['farm:' + q.id, is(q)])), own: { line: h.line, name: p.name, i: h.i } }; // prettier-ignore
   }
   houses(node) {
     return this.s.at[node]?.homes.map(h => ({ coin: h.coin, folk: h.folk.map(p => ({ name: p.name, sex: p.sex, age: this.age(p), hues: p.hues, mind: 'farm:' + p.id })) })) ?? null; // prettier-ignore

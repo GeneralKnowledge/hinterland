@@ -11,11 +11,12 @@
 import { now } from '../record/form.js';
 import { hash } from '../base/random.js';
 import { hues } from '../base/hues.js';
-import { ASKS, CALLS, GONE, WAYS, WHOLE, kept, land, mixed, named, says } from '../base/faraway.js';
+import { ASKS, CALLS, GONE, WAYS, WHOLE, bent, kept, land, mixed, named, says } from '../base/faraway.js';
 import { DEEDS, DAILY, YEAR } from './days.js';
 
 const QUARTER = 24,
   ASKED = Object.keys(ASKS).length,
+  LONG = 0.2, // in so many new worlds: most are to have none, so that it is something to come upon one
   PROVE = YEAR, // so long they are looked at
   num = x => +x.slice(1),
   id = (x, y) => num(x) - num(y),
@@ -37,12 +38,12 @@ export class Afar {
   c() {
     return this.L.chance('afar');
   }
-  // past: this world has just begun, so that somebody may have come long ago, and one of the families goes back to them.
+  // past: this world has just begun (true, or how likely it is, for a test), so that somebody may have come long ago, and one of the families goes back to them.
   begin({ past = false } = {}) {
     const { L, b } = this;
     L.rest.afar = { next: 0, came: [], of: {}, schools: [], ours: [] };
-    const long = past && this.c() < 0.5 && this.#long();
-    this.r.next = Math.round(b.day + YEAR * (long ? 0.3 + 2 * this.c() : 0.06 + 0.5 * this.c()));
+    const long = past && this.c() < (past === true ? LONG : past) && this.#long();
+    this.r.next = Math.round(b.day + YEAR * (1 + 14 * this.c()));
   }
   #tell(kind, o, all = false) {
     const { L, b } = this,
@@ -98,7 +99,12 @@ export class Afar {
     const { r, b } = this;
     if (!r) return;
     if (b.day >= r.next) this.#comes();
-    for (const o of r.came) if (o.end === null) this.#lives(o);
+    for (const o of r.came) {
+      // home again after all that time (days.js, comesHome): they are looked at anew
+      if (o.end !== null && b.is(o.p) && this.L.home(o.p))
+        Object.assign(o, { end: null, how: null, back: b.day });
+      if (o.end === null) this.#lives(o);
+    }
     for (const s of r.schools)
       if (s.end === null && !(b.is(s.by) && b.place(s.by) === s.place)) this.#after(s);
     if (b.day % QUARTER === 7) this.#quarter();
@@ -108,7 +114,7 @@ export class Afar {
   #comes() {
     const { L, b, r } = this;
     // one at a time, and no more while the last is still news: two strangers are no stranger
-    r.next = Math.round(b.day + YEAR * (4 + 13 * this.c()));
+    r.next = Math.round(b.day + YEAR * (8 + 17 * this.c()));
     if (L.people().length > 110) return;
     const key = `far ${1 + Math.floor(1e5 * this.c())}`,
       place = this.c() < 0.6 ? L.at.town : L.at.village,
@@ -195,7 +201,7 @@ export class Afar {
       return;
     }
     if (o.taken !== null || b.day % 8 !== num(p) % 8) return;
-    const old = b.day - o.day;
+    const old = b.day - (o.back ?? o.day);
     if (!b.get(p).ill) this.#looked(o);
     if (old < PROVE) return;
     const m = this.standing(p),
@@ -246,13 +252,10 @@ export class Afar {
     else delete o.has[w];
     if (!Object.keys(o.has).length) delete this.r.of[p];
   }
-  // How much somebody has a mind for one of these things, 0 to 1.5. Every family holds on to two or three of them, and the rest wears off in a generation or two.
-  // One in nine is proud of where they come from, and keeps more.
+  // How much somebody has a mind for one of these things (faraway.js).
   #bent(p, w) {
-    const o = this.root(p)?.o,
-      own = hash(num(p), letter(w), 3313),
-      all = o ? hash(num(o.p), letter(w), 3319) : 0.3;
-    return cap(0.5 * own + 0.45 * all - 0.07 + (all > 0.76 ? 0.28 : 0) + (o && hash(num(p), 5, 3317) < 0.11 ? 0.3 : 0), 0, 1.5); // prettier-ignore
+    const o = this.root(p)?.o;
+    return bent(num(p), o ? num(o.p) : null, w);
   }
   // What they would come to do, living with those of `old` who do it: [[way, how much]].
   #learns(p, old, small) {
@@ -270,7 +273,7 @@ export class Afar {
   }
   #quarter() {
     const { L, b, r } = this;
-    for (const p of Object.keys(r.of)) if (!b.is(p) || !L.home(p)) delete r.of[p];
+    for (const p of Object.keys(r.of)) if (!b.is(p)) delete r.of[p]; // whoever has gone off may come home again
     for (const p of L.people()) {
       const age = L.age(p),
         mate = now(b.get(p).wed),
@@ -294,8 +297,33 @@ export class Afar {
       if (age >= 14 && age < 14.25) this.#leans(p);
       if (age > 11 && !L.poor.is(p)) this.#friend(p);
     }
+    for (const place of [L.at.town, L.at.village]) this.#led(place);
     this.#everybody();
     this.#school();
+  }
+  // Whoever leads a place is looked at. Who is fond of them, needs them or does as one is told comes to do as they do; who cannot stand them stops doing it.
+  // So it may be all of them in the end, or only those who sit at their table.
+  #led(place) {
+    const { L, b } = this,
+      post = L.posts().find(o => o.what === 'leader' && o.of === place),
+      A = post && now(post.held),
+      ways = A ? kept(this.of(A)?.has, 0.35).filter(w => !WAYS[w].shy) : [];
+    if (!ways.length) return;
+    for (const p of L.grown()) {
+      if (p === A || p === L.rest.you || b.place(p) !== place || L.home(p) === L.home(A)) continue;
+      const v =
+          L.feel(p, A) + 0.6 * (L.rest.sway ? L.sway.leans(p, A) : 0) + 0.35 * (L.temper(p).dutiful - 0.5),
+        w = ways[Math.floor(this.c() * ways.length)],
+        has = this.much(p, w);
+      if (
+        v > 0.1 + 0.5 * (this.#ours(place, w) ? 0 : WAYS[w].odd) &&
+        has < 0.25 + 0.5 * v &&
+        this.c() < 0.16
+      ) {
+        this.#has(p, w, Math.max(0.3, has + 0.1), this.of(A).from);
+        if (!has) this.#tell('tookup', { by: p, to: A, what: w });
+      } else if (v < -0.12 && has && !this.root(p)) this.#has(p, w, has * 0.7, this.of(p).from);
+    }
   }
   // What they were praised for as children shows in what they are like.
   #leans(p) {
@@ -409,7 +437,7 @@ export class Afar {
     for (const p of Object.keys(r.of).sort(id)) {
       const w = kept(this.of(p).has, 0.6).find(x => WAYS[x].art),
         root = this.root(p);
-      if (!w || !root || L.age(p) < 24 || L.age(p) > 66 || b.get(p).ill || L.apart(p) || this.school(b.place(p))) continue; // prettier-ignore
+      if (!w || !root || !L.home(p) || L.age(p) < 24 || L.age(p) > 66 || b.get(p).ill || L.apart(p) || this.school(b.place(p))) continue; // prettier-ignore
       const o = r.came.find(x => x.p === p);
       if (o ? o.taken === null : this.#bent(p, w) < 0.9) continue;
       const l = this.#would(p);
@@ -506,6 +534,16 @@ export class Afar {
       const l = kept(has).filter(w => WAYS[w].ask !== 'hello' && (root || !this.#ours(b.place(me), w)));
       for (const w of l.slice(0, root?.way.length === 0 ? 3 : 2))
         out.push({ text: says(w, has[w]), small: '' });
+    }
+    // one of them leads the place
+    const lead = L.posts().find(x => x.what === 'leader' && x.of === b.place(me)),
+      A = lead && now(lead.held),
+      R = A && A !== me && L.home(A) !== L.home(me) ? this.root(A) : null,
+      led = R ? kept(this.of(A)?.has, 0.35).filter(w => !WAYS[w].shy) : [];
+    if (led.length) {
+      const w = led[num(me) % led.length],
+        name = b.get(A).name;
+      out.push({ text: this.much(me, w) ? `Since ${name} leads here, we do some things as they are done in ${land(R.o.land).said}. One does not ask, one looks.` : `${name} leads here, and up at their table they ${WAYS[w].seen}. At ours it is as it was.`, small: '' }); // prettier-ignore
     }
     // and how others see it
     if (!root) {

@@ -418,6 +418,7 @@ export class Fashion {
       hues: Object.entries(C.hues).map(([i, v]) => [DYES[i][1], v]).sort((a, b) => b[1] - a[1]), // prettier-ignore
       law: s.law.beard?.kind,
       firm: Math.round(20 * (s.law.beard?.firm ?? 0)) / 20,
+      far: this.court.ways?.wear, // what is worn as in a far land, up there and in the streets (manners.js)
       only: s.law.hue ? DYES[s.law.hue.what][1] : undefined,
     };
     // nobody goes to the tailor for a hundredth
@@ -474,6 +475,7 @@ export class Fashion {
       hue: DYES[W.hue][1],
       colour: DYES[W.two][1],
       rich,
+      ...(court.ways?.wears(p) && { far: court.ways.wears(p) }),
     };
   }
   // Who has what from whom, for those who talk about it: [{ p, what, from }].

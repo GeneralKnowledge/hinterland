@@ -254,7 +254,7 @@ export class Wayfarers extends Part {
           grudge: {},
           parents: [],
           away: party.id,
-          dye: party.feud ? 11 : gang ? [8, 10, 11, 9][m.i % 4] : undefined,
+          dye: party.feud || party.beast ? 11 : gang ? [8, 10, 11, 9][m.i % 4] : undefined,
         },
         m,
       };
@@ -1028,6 +1028,8 @@ export class Wayfarers extends Part {
     if (this.opinion(p.side) < -0.2)
       return one(['I know that face.', 'Keep your distance.', 'We have been told about you.']);
     if (p.feud) return `I am looking for whoever killed ${p.feud.of}.`;
+    const B = p.beast && trade.driven.get(p.beast);
+    if (B) return B.led === p.id ? `This is ${B.name}. She has been away for a few days.` : `They have taken a ${B.kind} from one of us. Her name is ${B.name}. We are going to ask for her.`; // prettier-ignore
     if (p.kind === 'hunters') {
       const g = trade.gang(p.after);
       return g
@@ -1169,6 +1171,7 @@ export class Wayfarers extends Part {
             'figure',
             'joined the city',
             'settled',
+            'came among them',
             'goods returned',
             'bread given',
             'bread refused',

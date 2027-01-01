@@ -590,9 +590,22 @@ Reuben: "samurai comes, starts a family, gets a trade. Generations later, there'
   of those one or two as they were once done. Everybody else has less than one.
 - **It goes out of the house by two doors.** A friend takes up one thing; a school teaches what one does with the body, and may outlive its master. What four in ten do there, three in ten of them no kin,
   is the place's own, and is laughed at no longer.
-- **Half of all new games have such a family already**, because a year is 56 hours of play and nobody would live to see four generations. Somebody new comes in the first half year where there is none, and then
-  every four to seventeen years: more often, and a stranger would be nothing strange.
+- **Most games have none.** Reuben: "It's completely fine if a player doesn't see these things on their first playthrough"; guaranteeing it changes little on so large a map. One new game in six begins
+  with such a family, and in as many again somebody comes within three years (60 worlds). Then one every 8 to 25 years: more often, and a stranger would be nothing strange.
 - Only Birchholt and Ashcote, because only there families are kept whole. Cities get quarters of their own instead (`quarters`, in the trade's places), with the same ways.
+
+### When one of them comes to rule
+
+Reuben, the same day: one of them might become a leader or a king, and that "would greatly influence, like, top down everything"; or there is "a ruling class" that follows the leader's ways while "the lower class might also stay the same". "These are both possibilities."
+
+- **Nobody is made king for being a stranger.** Somebody comes to a court every 10 to 30 years, with a calling and no family, and is taken into a great house. From then on they are one of the court: they get a post or not, marry, have children, and stand for the throne by the same rules as everybody (`base/court.js`). Being strange counts against them, less so where the city already does as they do.
+- **Two steps, and each can fail.** Those up there copy whoever rules for the reasons for which they copy their clothes (`fashion.js`, `minds`): hope, fondness, fear. The city copies those up there only as far as it trusts whoever rules. So both of Reuben's endings are the same rule with another number in it: loved, and the whole city does it; not loved, and there is a ruling class that lives as in another country. That costs trust by itself, every day.
+- **A hard ruler may order it.** Then it is done for as long as they rule, and disliked.
+- **What was done long enough stays** when the ruler is dead. Of two answers to the same question the later one stays.
+- **Few cities begin with one.** About one in twelve has a great house that goes back to somebody from long ago, and about one in forty is ruled by it (600 cities).
+- **In Birchholt and Ashcote** whoever leads is looked at in the same way: who is fond of them, needs them or is dutiful takes up their ways, who cannot stand them drops them.
+- **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`, when they still came more than twice as often, to see how it goes once there is one: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 168. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
+- Whoever went off and comes home again is still who they were, with all their ways (`lives/afar.js`).
 
 ## The same person everywhere (1 January 2027)
 
@@ -608,6 +621,37 @@ Reuben: "A person should never become a population number simply because they mo
 - **A couple is not put together again by force.** Who found somebody else in the meantime keeps them. In the two villages a marriage has no end but death (`lives/`), so there it still stands.
 - **A village of `lives/` takes only its own home.** Strangers go on.
 - **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
+
+## Whose it is, and what somebody owes (1 January 2027)
+
+Reuben: "Make possessions, debts and promises persist across the same boundaries as people", with "a small shared ownership model, rather than separate ownership rules for every object".
+
+- **Nobody's book is copied.** A horse still says itself whose it is, a boat too. `base/owns.js` only asks them all the same question (`add(kind, { all, gives, renamed })`), so there is one answer and
+  nothing that can disagree with it. Registered: horses, boats, beasts that were driven off, what was built by hand, farmhouses, every named thing of the two villages.
+- **Not everything is a thing.** Coin, grain and goods have no owner each, but what was taken of them has a case (`taken`) until it is settled. The tools and weapons of ordinary people are not things of their own, a town's
+  cart is the town's, and the weapons of an army its side's.
+- **Right and use are two people.** Whoever has the use of somebody's boat in good faith is no thief. They are asked for it once, a house and not a head of a house, and get back what they have put into it, or are left it, or refuse.
+- **Who is away still owns and still owes.** The family has the boat and the debt with it. Only who is dead is inherited from: their house, or else the place.
+- **No judge outside the cities.** The one robbed asks around, thinks of somebody (sometimes the wrong one), goes to the door. `cases.js` is the one book for it, also in the cities.
+- **A promise is a debt with a day.** `words` holds who gave it, to whom and for what. `stood` counts what somebody has kept and broken, and whoever lends or gives work asks `trust`. It waits 384 days for who is away.
+- **Robbers take beasts, not numbers** (`base/driven.js`). The beast is the one from the pen, the farm milks less, and it is known again by whoever had it where it is sold.
+- **Robbers answer for it, if anybody knows it was them.** The owner was awake, follows the tracks while the beast is still in the camp, or hears it from whoever bought her. Nobody else tells them, and about four in ten
+  never know. Then one thing happens, by who they are: nothing, the guards of the city (who put a price on the gang as for any other deed), or the neighbours go. Those are people of the farms round about, grown and with time,
+  never children; whoever falls at the fire is dead at home. They may find ashes, an empty fire with her beside it, or the whole gang. A gang that lost her like that, and still exists, may come to that farm once more.
+
+## Who comes home (1 January 2027)
+
+Reuben: "not everyone should welcome somebody home".
+
+- **No scene, but days.** `base/homeagain.js` lets each of them decide for themselves over some days: the one they were married to, the family, whoever has their work, whoever has their house, a neighbour. Each asks what they felt
+  before, why that one left, what has happened since, and nothing is decided for all of them together.
+- **Nobody is put out for somebody who returns** unless they let themselves be: the work is there if the place is empty, otherwise something else is found, or nothing.
+- **There has to be a reason to come back.** Homesickness after a year elsewhere, a gang or band that is no more, the end of a war. Who never had anybody there stays away.
+
+## A deed is answered once (1 January 2027)
+
+A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
+no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
 
 ## Tired, cold and hungry (1 January 2027)
 
@@ -647,6 +691,20 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 - **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
+
+## Places that empty and are lived in again (Reuben, 1 January 2027)
+
+- **A town may be given up, seldom and for a reason.** It takes a blow (hunger, fire, cold, fear) to a place that has already lost more than a third of its people. Only one at a time in the land, three years between two,
+  and nine years' rest for a place that was settled again. In twelve worlds of eight years nine towns were given up, and none twice. "No town emptied" is no longer a test that passes; "one town emptied twice" is a fault.
+- **It lies there for at least 150 days, mostly for two or three years.** Then a handful comes from somewhere real: a town too full or too hungry, the gates of a city, a band out of the wood, those who once left, now and then somebody from
+  very far. They take houses side by side; later ones from elsewhere take others. Nobody moves when somebody else comes (`plotted`).
+- **What had fallen in is mended the way it is done where they come from**, and never looks as it did. Houses are not taken down for it: there are ruins beside lived-in ones until somebody needs them.
+- **A year is 56 hours of play**, so hardly anybody will see all of it happen. So some worlds (16 of 80) begin with one town it happened to long ago, and a few (2 of the first 16) with one where nobody has gone back yet.
+- **The two cities cannot empty**: rulers, courts, guards and all streets hang on them. But a third of their houses stood empty after the great sickness, and now and then those who moved in came as a group from one place, and built as at
+  home. Nothing about it is rolled with the dice of the city: its houses are the same ones as before. When the grown island has more cities, the rule in `base/again.js` can hold for them.
+- **Several styles in one place are the exception, repairs are the rule** (Reuben, 1 January 2027). At first both cities always had such parts, a fifth of all houses, and 33 of 40 worlds began with a town of several styles. Now one city in
+  eight has one (`MIXED` in `js/parts.js`), and one world in ten such a town; who follows the first settlers is mostly from where they were from. Patches, new daub and boards over old ones are on most ordinary houses, and stay.
+- What they keep of home besides their houses (customs, food, words) is `ways` in a ward, in the form of `base/faraway.js` (strangers from far lands). It is still empty here.
 
 ## The first half hour (1 January 2027)
 

@@ -172,7 +172,9 @@ export class Bands {
   // Those who were out there already. They have had a spring, a summer or a winter to become what they are.
   #begin() {
     const s = (this.trade.s.bands = { list: [], next: 1 }),
-      from = this.day - BEFORE;
+      from = this.day - BEFORE,
+      { nodes } = this.trade.s,
+      now = Object.entries(nodes).map(([id, N]) => [id, N.folk]);
     // each over something else: whoever left because of hunger is only one of many
     for (let k = 0; k < 3; k++) {
       const n = this.#one(this.trade.set.nodes.filter(n => n.kind === 'town' && this.#free(n))),
@@ -189,6 +191,8 @@ export class Bands {
     if (this.r() < 0.45) this.#ancient();
     for (let d = Math.floor(from); d < Math.floor(this.day); d++)
       for (const b of [...s.list]) if (d >= b.since) this.#live(b, d, true);
+    // whoever went in those years was gone when the people of today were counted: no town begins the game half empty because of them
+    for (const [id, folk] of now) nodes[id].folk = folk;
     return s;
   }
   #ancient() {
@@ -252,8 +256,7 @@ export class Bands {
   // p, somebody of a place, as one of those out here, whatever it was that drove them out.
   fetches(p, why) {
     const m = { ...this.trade.man(1, { n: p.name }), from: p.node, why, since: Math.floor(this.day) };
-    this.trade.residents.lets(p, m.i, 'wild');
-    return m;
+    return p.real && !this.trade.residents.lets(p, m.i, 'wild') ? null : m;
   }
   // from: { e, ...what LEAVES says of it }, where a deed drove them out.
   #found(n, why, many, day = this.day, from = null, who = null) {
@@ -707,7 +710,7 @@ export class Bands {
             !(b.shuns[n.id] > this.day) &&
             !trade.near(n.x, n.z),
         ) // prettier-ignore
-        .sort((p, q) => D(p, b) - D(q, b))[0];
+        .sort((p, q) => D(p, b) - D(q, b) - 1500 * (!!this.#sore(b, p.id) - !!this.#sore(b, q.id)))[0];
     if (b.holds) return;
     if (!b.raid && !this.held(b) && this.r() < 0.45 && this.#sets(b)) return;
     if (n && !this.held(b) && this.#may(b, n) && this.r() < 0.25) return void this.takes(b, n);
@@ -834,6 +837,11 @@ export class Bands {
     this.onChange(b, 'place');
     return e;
   }
+  // What a place has taken from them lately, and they still talk about it: { day, e }.
+  #sore(b, id) {
+    const o = b.sore?.[id];
+    return o && this.day - o.day < 60 ? o : null;
+  }
   // Or they do not creep, and do not stay: they run at a place by day, take what there is, and go. Only those who have nothing left to be ashamed of. While they
   // are out they are a party on the land like any other (trade.js, p.wild), and b.raid stands for them as a gang would: { id, name, men, x, z, loot, to }.
   #sets(b) {
@@ -844,7 +852,7 @@ export class Bands {
         n =>
           n.kind !== 'city' && D(n, b) < 3200 && trade.s.nodes[n.id].stock.food > 6 && !trade.near(b.x, b.z),
       ) // prettier-ignore
-      .sort((p, q) => D(p, b) - D(q, b))[Math.floor(this.r() * 2.4)];
+      .sort((p, q) => D(p, b) - D(q, b) - 2500 * (!!this.#sore(b, p.id) - !!this.#sore(b, q.id)))[Math.floor(this.r() * 2.4)]; // prettier-ignore
     if (!n) return false;
     const go = b.men.filter(m => !m.out && m.hp > 0.4).slice(0, Math.max(4, b.men.length - 2));
     if (go.length < 4) return false;
@@ -853,7 +861,13 @@ export class Bands {
     b.raid = { id: b.id, name: b.name, boss: go[0].n, x: b.x, z: b.z, loot: 0, coin: 0, bold: 1, to: n.id, men: go.map(m => ({ i: m.i, n: m.n, tier: 2, hp: 1.1 })) }; // prettier-ignore
     const p = trade.out('gang', 'gang', { id: null, x: b.x, z: b.z }, { gang: b.id, wild: b.id, men: b.raid.men, goal: [n.x, n.z], pace: 38 }); // prettier-ignore
     p.from = null;
-    p.why = this.#note(b, 'went raiding', { by: b.id, to: n.id, n: go.length, w: 1 })?.id;
+    p.why = this.#note(b, 'went raiding', {
+      by: b.id,
+      to: n.id,
+      n: go.length,
+      why: because(this.#sore(b, n.id)?.e),
+      w: 1,
+    })?.id;
     return true;
   }
   // For trade.js: those of a band who are out on a raid, where a gang is asked for by its name.

@@ -90,7 +90,9 @@ test('whoever asks for something really lives there, for a year in two worlds', 
     for (let d = 0; d < 96; d++) {
       g.go(1);
       for (const a of trade.needs.s.asks) {
-        if (a.kind === 'wild' || seen[a.id] || !trade.residents.at(a.node)) continue;
+        // whoever asked before the first day, and had their answer, may have gone to sea or to the army since
+        if (a.kind === 'wild' || seen[a.id] || !trade.residents.at(a.node) || (a.over && a.day <= START))
+          continue;
         seen[a.id] = a.node;
         assert.ok(a.who[0] !== '~', `${a.kind} in ${a.node} is asked by ${a.who}, who is made up`);
         assert.ok(a.name && F.person(a.who), a.who);
@@ -109,7 +111,11 @@ test('a village lives the same days whether somebody watches every hour or looks
   // By the clock of the game (js/living.js): an hour at a time, at midnight the roads first and then the village. For one of them days go by at once.
   for (const seed of [8, 1, 2, 3]) {
     const [a, b] = [world(seed), world(seed)].map(w => {
-      w.g.living = new Clock([{ hour: d => w.trade.advance(d) }, { day: () => w.V.lives() }]);
+      w.g.living = new Clock([
+        { hour: d => w.V.sits(d) },
+        { hour: d => w.trade.advance(d) },
+        { day: () => w.V.lives() },
+      ]);
       w.g.living.begin(START);
       w.V.who();
       return w;
@@ -190,7 +196,10 @@ test('whoever goes away for good is gone from their house, and nobody small is l
     node = p.node;
   p.gone = 'wild';
   assert.equal(L.people().length, n - 1);
-  assert.ok(Math.abs(had - L.coin() - (trade.purses.of(node) - purse)) < 1e-6, 'what they took along was spent before they went');
+  assert.ok(
+    Math.abs(had - L.coin() - (trade.purses.of(node) - purse)) < 1e-6,
+    'what they took along was spent before they went',
+  );
   assert.equal(p.gone, 'wild');
   assert.ok(p.name, 'and is still spoken of by name');
   assert.ok(b.w.events.some(e => e.kind === 'wentoff' && e.by === p.id));

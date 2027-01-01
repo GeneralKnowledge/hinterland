@@ -2,7 +2,7 @@
 // to its heap, hay and water for the cattle, a look at the bees. days.js asks morning() and evening() once a day and idle() of the old; they are written
 // like the days there. The pastures belong to all of a hamlet, so the houses take turns, a day each. Where everything stands is spots.js, and which of it
 // a family has is farmyard.js. The cattle keep their own hours in the pasture (they lie by its shed at night), and nobody has to drive them.
-import { kinds } from '../pens.js';
+import { inPen } from '../pens.js';
 import { has } from './farmyard.js';
 import { PEN, inside } from '../steading.js';
 import { milk } from './dairy.js';
@@ -41,7 +41,7 @@ export function* milking(P, s) {
   const { o, date } = P,
     { h, home } = s;
   if (milk(o, h, date) < 0.8) return;
-  const l = kinds(`farm ${o.id}/${h.i} the ${h.line}s`).filter(k => YIELDS[k]),
+  const l = inPen(o, h).filter(k => YIELDS[k]),
     [x, z, yaw] = home.milk,
     // in plan: ahead of whoever sits there, and the way she looks
     [ax, az] = [-Math.sin(yaw), -Math.cos(yaw)],

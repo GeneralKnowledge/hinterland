@@ -26,7 +26,7 @@ test('names of there can be said here, and a mixed one has something of both', (
   assert.deepEqual(kept(thinned({ staff: 1, shoesoff: 0.2 }, 0.5)).length, 1);
 });
 // Six villages over ten years, each with a fair chance of a family that goes back to somebody who came long ago.
-const worlds = [1, 2, 3, 4, 5, 6].map(s => run(s, 10, null, { past: true }));
+const worlds = [1, 2, 3, 4, 5, 6].map(s => run(s, 10, null, { past: 1 }));
 
 test('they live among the others: everything adds up, and nobody has more than they brought', () => {
   for (const L of worlds) {
@@ -93,10 +93,27 @@ test('whoever is looked at askance has reason to go, and some do; others teach, 
   const s = L.afar.r.schools.at(-1);
   assert.ok(s.end === null && l.includes(s.by), 'one of them goes on with it');
 });
+test('whoever leads a place is looked at: one of them at its head, and the others come to do as they do', () => {
+  const doing = (L, place, A) => mean(L.grown().filter(q => L.b.place(q) === place && L.home(q) !== L.home(A) && !L.afar.root(q)).map(q => kept(L.afar.of(q)?.has).length)), // prettier-ignore
+    more = [];
+  for (let seed = 21; more.length < 3 && seed < 60; seed++) {
+    const L = run(seed, 1, null, { past: 1 }),
+      { b } = L,
+      A = L.grown().find(p => kept(L.afar.of(p)?.has, 0.35).length > 2 && L.afar.root(p) && L.age(p) < 45),
+      o = A && L.posts().find(x => x.what === 'leader' && x.of === b.place(A));
+    if (!o) continue;
+    b.pass(o.id, 'held', A, null);
+    for (const q of L.grown()) if (q !== A) L.shift(q, A, 0.3, null);
+    const was = doing(L, o.of, A);
+    for (let i = 0; i < 2 * 96; i++) L.step();
+    if (b.is(A)) more.push(doing(L, o.of, A) - was);
+  }
+  assert.ok(more.length > 1 && mean(more) > 0.5, more.join());
+});
 test('what they brought can be lost, and whoever finds it and keeps it has something everybody knows again', () => {
   let n = 0;
   for (let s = 1; s < 20 && n < 2; s++) {
-    const L = run(s, 0.1, null, { all: true, past: true }), // with everything in it, unlike the worlds above
+    const L = run(s, 0.1, null, { all: true, past: 1 }), // with everything in it, unlike the worlds above
       { b } = L,
       t = b.w.things.find(o => o.kind === 'heirloom' && o.end === null),
       owner = t && L.slots.holder(t.id),
@@ -110,4 +127,23 @@ test('what they brought can be lost, and whoever finds it and keeps it has somet
     n++;
   }
   assert.equal(n, 2);
+});
+test('whoever went off and comes home again still does as they did', () => {
+  for (let s = 1; s < 30; s++) {
+    const L = run(s, 3, null, { past: false }),
+      o = L.afar.r.came.find(o => o.end === null && L.home(o.p)),
+      place = o && L.b.place(o.p);
+    if (!o) continue;
+    if (!L.goesOff(o.p, 'the road', []) || L.home(o.p)) continue;
+    for (let i = 0; i < 60; i++) L.step();
+    assert.notEqual(o.end, null);
+    assert.ok(kept(L.afar.of(o.p)?.has).length > 9, 'wherever they are, they are the same');
+    L.comesHome(o.p, place);
+    L.step();
+    assert.equal(o.end, null);
+    for (let i = 0; i < 30; i++) L.step();
+    assert.ok(!L.b.is(o.p) || kept(L.afar.of(o.p).has).length > 9);
+    return;
+  }
+  assert.fail('nobody came');
 });

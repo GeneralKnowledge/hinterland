@@ -3,7 +3,8 @@
 //   store: an object the game saves with everything else. Everything in here lives in it:
 //   deeds  what happened: { id, day, kind, x, z, by, to, w, ... }. by, to: 'you', or whatever a game calls its people and powers.
 //          w is how much it matters: 0 gone in a season, 1 in two years, 2 in ten, 3 never.
-//   felled trees that were cut, by square: { "i,j": { "x,z": [day, years until it is whole again, by] } }
+//   felled trees that were cut, by square: { "i,j": { "x,z": [day, years until it is whole again, by, how thick] } }
+//   cuts   trees that somebody has begun to cut, by square: { "i,j": { "x,z": [day of the last blow, [side, blows], ...] } }
 //   made   what was built, and whose it is: { id: { id, kind, x, z, yaw, by, owner, lives, done, day, harm, ... } }
 //   reused the days on which a place fetched something worth using again, the last few: { place: [day, ...] }
 //   lands  what a square of country is to remember when it is grown again: { key: whatever realms.js was given }
@@ -12,6 +13,7 @@ const C = 96,
   cell = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C),
   spot = (x, z) => x.toFixed(1) + ',' + z.toFixed(1),
   KEEP = [0.25, 2, 10, Infinity],
+  HEALS = 6, // years until a cut in a tree that was left standing has closed
   HOLD = 150; // deeds kept past their time because something weighty still names them, at the most: a quarter of what stays
 // What a deed came of, as its `why`: the ids that are known, as a list; nothing if none is. because(j.out, e?.id)
 export const because = (...ids) => {
@@ -30,6 +32,7 @@ export class Ledger {
     store.next ??= 1;
     store.deeds ??= [];
     store.felled ??= {};
+    store.cuts ??= {};
     store.made ??= {};
     store.lands ??= {};
     store.reused ??= {};
@@ -123,9 +126,44 @@ export class Ledger {
   }
 
   // ---- trees
-  fell(x, z, day, years, by = 'you') {
-    (this.s.felled[cell(x, z)] ??= {})[spot(x, z)] = [Math.round(day * 10) / 10, years, by];
+  fell(x, z, day, years, by = 'you', r) {
+    const e = [Math.round(day * 10) / 10, years, by];
+    if (r) e.push(Math.round(r * 100) / 100);
+    (this.s.felled[cell(x, z)] ??= {})[spot(x, z)] = e;
+    this.#whole(cell(x, z), spot(x, z));
     this.changed++;
+  }
+  #whole(c, k) {
+    const l = this.s.cuts[c];
+    if (!l) return;
+    delete l[k];
+    if (!Object.keys(l).length) delete this.s.cuts[c];
+  }
+  // A blow that does not fell it, n strong, from the side dir (an angle, as seen from the tree). Near a cut that is there it makes that one deeper, and from
+  // elsewhere it begins another, up to three. Returns the cuts: [[side, blows], ...]
+  cut(x, z, day, dir, n = 1) {
+    const e = ((this.s.cuts[cell(x, z)] ??= {})[spot(x, z)] ??= [0]),
+      off = c => Math.abs(((((c[0] - dir) % 6.283185) + 9.424778) % 6.283185) - 3.141593),
+      l = e.slice(1).sort((a, b) => off(a) - off(b));
+    e[0] = Math.round(day * 10) / 10;
+    if (l.length && (off(l[0]) < 0.9 || l.length > 2)) l[0][1] = Math.round((l[0][1] + n) * 100) / 100;
+    else e.push([Math.round(dir * 100) / 100, Math.round(n * 100) / 100]);
+    return e.slice(1);
+  }
+  // The trees within r that are cut into and still stand: [{ x, z, day, cuts }]. After some years the bark has closed over it.
+  cuts(x, z, r, day) {
+    const l = [];
+    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++)
+      for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) {
+        const c = i + ',' + j;
+        for (const k in this.s.cuts[c]) {
+          const [a, b] = k.split(',').map(Number),
+            [d, ...cuts] = this.s.cuts[c][k];
+          if (day - d > HEALS * YEAR) this.#whole(c, k);
+          else if (Math.hypot(a - x, b - z) < r) l.push({ x: a, z: b, day: d, cuts });
+        }
+      }
+    return l;
   }
   // How much of a tree stands where one was: 1 whole, 0 nothing but the stump. Before a tenth of the time has gone by nothing shows.
   stands(x, z, day) {
@@ -148,7 +186,7 @@ export class Ledger {
               continue;
             }
             if (Math.hypot(a - x, b - z) < r)
-              l.push({ x: a, z: b, day: e[0], old: (day - e[0]) / (e[1] * YEAR), by: e[2] });
+              l.push({ x: a, z: b, day: e[0], old: (day - e[0]) / (e[1] * YEAR), by: e[2], r: e[3] });
           }
       }
     return l;

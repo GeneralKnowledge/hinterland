@@ -17,7 +17,12 @@ import {
   wallOf,
   isHut,
   hut,
+  fallen,
+  markOf,
+  shell,
 } from 'base/homes.js';
+import { lodging } from 'base/again.js';
+import { filled } from 'base/patches.js';
 import { stair, jamb, quarried, takings } from 'base/worn.js';
 import { put as place } from 'base/goods.js';
 import { villageWell } from 'base/wells.js';
@@ -113,6 +118,7 @@ function adobe(b, p, o) {
       return [p.x + x * c + z * s, p.z - x * s + z * c];
     },
     dark = o.burnt ? { mat: BURNT } : {};
+  if (gone > 0.6 && !o.burnt) return shell(place(b, p.x, 0, p.z, p.yaw), { w, d, h: H, r: 0.3, at: door, H: i => hash(k, i, 1401), gone, foot: { mat: OLD, course: 0.5, glyph: 1 }, low: Math.min(foot, 1.3) }); // prettier-ignore
   at(0, -1, 0, w, 1 + foot, d, { mat: OLD, course: 0.5, seed: hash(k, 2, 711), glyph: 1 });
   at(0, foot, 0, w - 0.14, wall - foot, d - 0.14, {
     mat: DAUB,
@@ -207,6 +213,22 @@ function adobe(b, p, o) {
     if (i > 1 && q(i + 28) < 0.35) boards(o, 0.4, 1.3, -0.02, 0.8, 0.6, q(i + 32));
   });
   if (q(40) < 0.4) board(f, door, 0.9 + 0.5 * q(41), -d / 2 - 0.1, 0.85, 0.4 * (q(42) - 0.5), q(43));
+  if (o.by) {
+    // people from elsewhere shut what had fallen in, and laid their own roof over the corner they sleep in
+    const { fill, roof, dye } = o.by.build,
+      high = wall - foot,
+      e = q(45) < 0.5 ? 0 : 1;
+    for (const [i, x0, L] of [[1, 0, w * (o.by.all ? 0.96 : 0.4 + 0.3 * q(46))], [2 + e, 0, d * (o.by.all ? 0.92 : 0.6)], ...(o.by.all ? [[3 - e, 0, d * 0.92]] : [])]) filled(walls[i], x0, foot, 0, L, high * (o.by.all ? 1 : 0.85), q(47 + i), fill, dye); // prettier-ignore
+    const side = door > 0 ? -1 : 1,
+      L = w / 2 - Math.abs(door + side * 2.15);
+    if (L > 0.5) filled(walls[0], side * (w / 2 - L / 2), foot, -0.02, L, high, q(52), fill, dye);
+    const W = w * (o.by.all ? 1.06 : 0.62),
+      X0 = (e ? 1 : -1) * (w * 1.06 - W) * 0.5,
+      cloths = ['cloth', 'hides'].includes(roof);
+    for (let i = 0; i < 5; i++)
+      for (const t of [-1, 1])
+        f.block(X0 + (i - 2) * (W / 5), wall + 0.42, t * d * 0.27, (W / 5) * 0.97, cloths ? 0.05 : roof === 'turf' ? 0.24 : 0.12, d * 0.6, { mat: cloths ? 10 + (roof === 'hides' ? [0, 9, 11][i % 3] : dye) : ({ straw: STRAW, turf: EARTH, tiles: 19, slate: 11 }[roof] ?? WOOD), glyph: -1, pitch: t * 0.3, seed: q(54 + i), course: 0.8, solid: false }); // prettier-ignore
+  }
   keepsakes(f, {
     seed: q(44),
     at: door,
@@ -334,6 +356,14 @@ function cone(b, p, o) {
       glyph: -1,
     });
   }
+  if (o.by && !o.gone) {
+    // whoever moved in sewed their own cloth over the torn skirts, or all the way up, and shut the foot of it their way
+    const { fill, dye } = o.by.build,
+      part = o.by.all ? 0.93 : 0.28 + 0.25 * hash(k, 6, 731),
+      t = 1 - 0.84 * part;
+    for (const y of [0, Math.PI / 4]) at(0, 0.8, 0, r * 1.6, (H - 0.8) * part, r * 1.6, { mat: 10 + dye, yaw: y, tx: t, tz: t, seed: hash(k, 7, 731), glyph: -1, solid: false }); // prettier-ignore
+    for (const a of [1, 2, 3]) filled(place(place(b, p.x, 0, p.z, p.yaw), -Math.sin(a * 1.571) * r * 0.85, -0.1, -Math.cos(a * 1.571) * r * 0.85, a * 1.571), 0, 0, 0, r * 0.66, 1.05, hash(k, a, 732), fill, dye); // prettier-ignore
+  }
   at(0, -0.1, -r * 0.84, 1.0, 1.7, 0.6, { mat: OLD, course: 0, tx: 0.7 });
   at(0, 0.02, -r * 0.84 - 0.28, 0.6, 1.35, 0.1, { mat: o.gone ? BURNT : GLOW, tx: 0.7, solid: false });
   at(0, H - 0.1, 0, 0.07, 1.5, 0.07, { mat: WOOD, solid: false });
@@ -433,7 +463,7 @@ export class Towns extends Homes {
     });
     this.U.uOld.value.setHex(0x8f7450);
   }
-  home(h, q, world, away) {
+  home(h, q, world, away, A) {
     const { sort } = h,
       b = new Mason(hash(Math.round(h.x), 3, 761)),
       d = { x: h.x, y: h.y, z: h.z, yaw: 0 },
@@ -443,7 +473,8 @@ export class Towns extends Homes {
       g = (x, z) => sample(h.x + x, h.z + z) - h.y,
       c = on ? cloth(world, on) : { mat: EARTH },
       put = STYLE[sort],
-      n = Math.max(q.houses, on ? 0 : 3);
+      n = Math.max(q.houses, on ? 0 : 3),
+      lost = A && on ? A.fell.length : 0;
     // mud walls sag and swell with every winter; the iron ones only stand a little askew
     const askew = (p, o) =>
       sort === 'old'
@@ -462,11 +493,20 @@ export class Towns extends Homes {
             () => put(b, p, o),
           );
     h.plots.forEach((p, i) => {
-      const o = { gone, cloth: c, first: h.plots[0], g, h };
-      if (i < n) askew(p, o);
+      const o = { gone, cloth: c, first: h.plots[0], g, h },
+        L = on && i < n && lodging(A, i);
+      if (L) {
+        askew(p, {
+          ...o,
+          cloth: { mat: 10 + L.w.build.dye, glyph: -1 },
+          by: { build: L.w.build, all: !L.mended },
+        });
+        if (L.first) markOf(b, p, L.w.build, g);
+      } else if (i < n) askew(p, o);
+      else if (i < n + lost) askew(p, { ...o, gone: fallen(world, A.fell[i - n]) });
       else if (isHut(h, i, q)) askew(hut(p), o);
-      else if (i < n + q.burnt) askew(p, { ...o, burnt: true });
-      else if (sort !== 'old' && i < n + q.burnt + 4) {
+      else if (i < n + lost + q.burnt) askew(p, { ...o, burnt: true });
+      else if (sort !== 'old' && i < n + lost + q.burnt + 4) {
         // left long ago by whoever was here before, and used for its stones
         const c1 = Math.cos(p.yaw),
           s1 = Math.sin(p.yaw),

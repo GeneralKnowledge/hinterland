@@ -42,6 +42,9 @@ import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js
 import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
+import { HomeAgain } from './homeagain.js';
+import { Driven } from './driven.js';
+import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
 import { Follows } from './follows.js';
@@ -50,6 +53,7 @@ import { Court, POSTS } from './court.js';
 import { Borne, lies } from './borne.js';
 import { Mail } from './mail.js';
 import { because } from './ledger.js';
+import { Again } from './again.js';
 const STEPS = 96,
   PATH = 1.2, // on a road somebody with a goal gets on faster than through the wood
   WOOD = 0.8,
@@ -112,6 +116,7 @@ export class Trade {
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
     if (set.mail) this.mail = new Mail(this); // what people write to those who have left (mail.js)
     this.follows = new Follows(this); // what the others make of what happens
+    this.again = new Again(this); // places that empty, and who lives in them next (again.js)
     // How much of the wood round a town still stands, and of its game, 0 to 1. A game with trees and deer that can be gone says so itself.
     this.land = { woods: () => 1, game: () => 1 };
     if (set.needs) this.needs = new Needs(this);
@@ -143,11 +148,22 @@ export class Trade {
     this.cases = Object.fromEntries(this.sides.map(id => [set.sides[id].seat, new Cases(this, set.sides[id].seat, id)])); // prettier-ignore
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
-    if (set.horses) this.horses = new Horses(this); // wild herds, and everybody's horse (horses.js)
+    this.owns = new Owns(this); // whose a thing is, and what becomes of it when somebody else has it (owns.js)
+    this.owns.add('made', {
+      all: () =>
+        Object.values(ledger?.s.made ?? {})
+          .filter(o => o.owner && o.owner !== 'them' && !set.sides[o.owner])
+          .map(o => [o.id, o.owner]),
+      gives: (id, to) => ledger.s.made[id] && (ledger.s.made[id].owner = to),
+      renamed: (a, b) => Object.values(ledger?.s.made ?? {}).forEach(o => o.owner === a && (o.owner = b)),
+    }); // cabins and what else was built by hand (ledger.js) // prettier-ignore
+    this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
+    if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
+    this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
     if (set.needs) {
       this.carried = new Carried(this); // small goods that go from place to place (carried.js)
       this.kitchens = new Kitchens(this); // what is in the pot of every inn (kitchens.js)
-      if (set.ports) this.ports = new Ports(this); // the towns that live off the sea (ports.js)
+      if (set.ports) this.owns.add('boat', (this.ports = new Ports(this)).owned); // the towns that live off the sea (ports.js)
     }
   }
   // Chance, a stream for each kind of thing (random.js).
@@ -217,6 +233,9 @@ export class Trade {
         }),
       [like, many] = ALIKE[n.craft] ?? [];
     for (const k of ['folk', 'hunger', 'houses', 'burnt', 'huts', 'more', 'coin']) link(book, k, N, k);
+    // k people have gone to live there, where nobody did. here, from: what this place and theirs are called in their own country (world.js)
+    book.found = (k, here, from) => this.again.found(n, N, k, from && n.id.slice(0, -here.length) + from);
+    Object.defineProperty(book, 'again', { enumerable: true, get: () => N.again });
     Object.defineProperty(book, 'side', { enumerable: true, get: () => N.side });
     Object.defineProperty(book, 'crown', { enumerable: true, get: () => this.set.sides[N.side] });
     if (!n.own) {
@@ -259,6 +278,7 @@ export class Trade {
       edge.since = Math.floor(this.day - 96 * (1 + 8 * this.r('outside')));
     }
     for (const n of this.set.nodes) if (n.out > 0 && !n.own) this.#past(n, s.nodes[n.id]);
+    if (this.set.again) this.again.past();
     this.purses.begin();
     for (let i = 0; i < 3; i++) this.#gather();
   }
@@ -488,6 +508,10 @@ export class Trade {
   mourns(...o) {
     this.#mourn(...o);
   }
+  // One with arms in their hands who lives somewhere under their own name (mind) is dead there too.
+  falls(m) {
+    if (m.mind !== undefined) this.residents.person(m.mind)?.dies('robbers');
+  }
   // So many of a place are dead. Where it is known who lives there they are some of those, with a family that buries them.
   dies(id, k, how) {
     const N = this.s.nodes[id];
@@ -548,7 +572,10 @@ export class Trade {
   skill(p) {
     const S = this.s.sides[p.side];
     return S
-      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) * (1 - 0.35 * S.uproar) * this.honours.skill(p)
+      ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) *
+          (1 - 0.35 * S.uproar) *
+          this.honours.skill(p) *
+          (1 + 0.08 * (this.courts?.[p.side]?.ways.drill ?? 0))
       : 1;
   }
   might(p) {
@@ -709,6 +736,7 @@ export class Trade {
         this.#step();
         n++;
       }
+      if (n && this.set.again) this.again.sends();
     } finally {
       this.running = false;
     }
@@ -964,7 +992,7 @@ export class Trade {
     if (p.homeward || p.kind === 'flight') {
       bringBirds(p, N, this.lofts);
       const S = s.sides[p.side];
-      if (p.maimed) {
+      if (p.maimed && !p.beast) {
         // nobody of them will hold a spear or a plough again: they are home, and somebody has to feed them
         if (N) N.folk += this.alive(p).length;
         this.#fallen(p);
@@ -1237,6 +1265,7 @@ export class Trade {
     if (m.hp > 0 || this.borne.falls(p, m)) return false;
     m.hp = 0;
     this.s.dead++;
+    this.falls(m);
     this.onDeath?.(p, m);
     return true;
   }
@@ -1273,6 +1302,7 @@ export class Trade {
           why: because(won.blames, lost.blames, won.why, lost.why), // what each side was there for
           dead: n + fell,
           fell: n, // of them on the side that lost
+          ...this.driven.sent(won, lost), // the neighbours of a farmer, and not their city
           names: names.length ? names.slice(0, 3) : undefined, // whoever buries them asks
           w: n + fell > 7 ? 2 : 1,
           goods: lost.kind === 'cart' ? Object.keys(lost.load).filter(k => lost.load[k] > 1) : undefined,
@@ -1317,6 +1347,8 @@ export class Trade {
         left.length ? lost : down,
         e,
       );
+    if (won.beast && lost.gang) this.driven.fought(won, lost.gang, true, e);
+    if (lost.beast && won.gang) this.driven.fought(lost, won.gang, false, e);
     if (W && won.side !== lost.side && lost.gang) {
       const g = this.gang(lost.gang);
       if (g && !left.length && !lost.wild) this.#broken(g, won.side, e);
@@ -1361,7 +1393,8 @@ export class Trade {
       this.borne.sees(won);
     } else if (this.borne.sees(won) && !(won.kind === 'host' && won.siege)) {
       /* first those who lie there */
-    } else if (won.after) won.goal = null;
+    } else if (won.beast) won.tip ? (won.goal = [...won.tip]) : this.back(won);
+    else if (won.after) won.goal = null;
     else if (won.kind === 'host' && won.siege) this.#taken(won);
     else if (won.goal && !won.legs) {
       /* goes on across country */
@@ -1523,7 +1556,8 @@ export class Trade {
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
-    this.note('gathered', g, { by: g.id, name: g.name, why: because(near && s.nodes[near.id].hungry), w: 1 });
+    // why: what this gang came of, for whatever it does that nobody gave it a reason for (driven.js)
+    g.why = this.note('gathered', g, { by: g.id, name: g.name, why: because(near && s.nodes[near.id].hungry), w: 1 })?.id; // prettier-ignore
     return g;
   }
   // People who are there already make a band of their own, at a place of their own. names: who, but for the boss, who is nobody trade knows.
@@ -1536,7 +1570,7 @@ export class Trade {
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
-    this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
+    g.why = this.note('gathered', g, { by: g.id, name: g.name, w: 1 })?.id;
     return g;
   }
   // ---- a price on somebody. What every city gives for a gang now: [{ side, coin }]. Nobody can give more than there is.
@@ -1568,6 +1602,9 @@ export class Trade {
       out = g && s_party(this.s, g),
       there = !!g && !out && Math.hypot(g.x - x, g.z - z) < 80;
     delete p.tip;
+    // people of a farm who want nothing but what was theirs (driven.js)
+    if (p.beast && this.driven.finds(p, g, there, out && Math.hypot(g.x - x, g.z - z) < 80))
+      return this.back(p);
     this.onFound?.(p, g, there);
     if (!there) return this.back(p);
     const q = this.#send('gang', 'gang', { id: null, x: g.x, z: g.z }, { gang: g.id, men: g.men, homeward: true, goal: [g.x, g.z] }); // prettier-ignore
@@ -1612,7 +1649,15 @@ export class Trade {
     if (g.coin)
       this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
-    const o = this.note('broken', g, { by, to: g.id, name: g.name, why: because(e?.id), w: 2 });
+    const o = this.note('broken', g, {
+      by,
+      to: g.id,
+      name: g.name,
+      why: because(e?.id),
+      folk: e?.folk,
+      w: 2,
+    });
+    this.homeagain.scatters(g, o);
     if (this.sides.includes(by)) this.#recover(g, by, o);
     this.onBroken?.(g, by, paid);
   }
@@ -1795,6 +1840,9 @@ export class Trade {
     this.pedlars?.dawn();
     this.horses?.dawn();
     this.needs?.dawn();
+    this.driven.dawn();
+    this.homeagain.dawn();
+    this.owns.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();
     this.happens?.dawn();
@@ -1918,7 +1966,11 @@ export class Trade {
     if (n.kind === 'town') {
       // where everybody is known by name (own), somebody else counts them every day, and a handful still live there and trade; it is empty when it is empty, and said once
       if (n.own && N.folk > 0) N.left = null;
-      if (N.folk < (n.own ? 1 : 6)) {
+      if (this.again.keeps(n)) {
+        if (this.again.bare(N)) return this.again.waits(n, N);
+        if (this.again.dwindles(n, N)) return;
+        this.again.fills(n, N);
+      } else if (N.folk < (n.own ? 1 : 6)) {
         if (n.own) {
           if (N.left != null) return;
           N.left = this.day;
@@ -2030,7 +2082,11 @@ export class Trade {
     this.#outside(n, N, S);
     W?.dawn(season);
   }
+  // Gives back where that is, or null where nobody takes them in.
   // Whoever leaves a place goes where there is bread and nobody turns them away: the next town of their own crown that has some, or else the gates of its city.
+  seeks(...o) {
+    return this.#seek(...o);
+  }
   #seek(n, N, k) {
     const { nodes } = this.s,
       to =
@@ -2048,9 +2104,10 @@ export class Trade {
             Math.hypot(q.x - n.x, q.z - n.z) < 2500,
         ) ?? this.node[this.set.sides[N.side].seat],
       T = nodes[to.id];
-    if (to === n || T.hunger > 0.3) return;
+    if (to === n || T.hunger > 0.3) return null;
     if (T.edge) T.edge.folk += k;
     else T.folk += k;
+    return to;
   }
   // A town that has no house for everybody has huts at its edge, one for each family that came to stay. A hut that has stood for a year or two, in a place
   // that can feed it, is built anew as a house, and from then on it is part of the town. So a town can become bigger than anybody had meant it to be.
@@ -2133,6 +2190,7 @@ export class Trade {
   }
   // Houses go up where people lie too close, on the ashes first. It takes hands, and timber: a town that fells its own is sooner done.
   #roofs(n, N) {
+    if (N.again?.fell.length) return; // there are walls that only want mending (again.js)
     if (N.folk < N.houses * (N.burnt ? 4 : 5) || N.houses >= (n.plots ?? 9) + N.more || N.hunger > 0.3)
       return;
     const own = n.craft === 'wood',
@@ -2472,6 +2530,11 @@ export class Trade {
       foe = N.side;
     if (foe === p.side && this.s.war) return this.musters.holds(p, 'ours', p.why); // it is theirs already
     if (foe === p.side || !this.musters.believes(p, foe) || N.sat > this.day) return this.back(p);
+    if (this.again.bare(N)) {
+      // there is nobody to take it from, and nothing that burns
+      N.side = p.side;
+      return this.back(p);
+    }
     const S = s.sides[foe],
       city = n.kind === 'city',
       ready = this.day - (N.warned ?? -9) < 3, // somebody has let a bird go (pigeons.js), and they stand there with what they have

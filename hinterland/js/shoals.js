@@ -19,12 +19,13 @@ const { hypot, floor, round, sin, cos, max, min } = Math,
   h = (p, q) => hash(round(p.x), round(p.z), 2830 + q),
   // what lives in which water, and how much of all there is: [kind, share]. A place takes the first its own number falls on.
   LIVE = {
-    mere: [['roach', 0.34], ['minnow', 0.2], ['perch', 0.18], ['bream', 0.16], ['pike', 0.12]], // prettier-ignore
+    mere: [['roach', 0.28], ['minnow', 0.18], ['perch', 0.16], ['bream', 0.16], ['pike', 0.12], ['eel', 0.1]], // prettier-ignore
     marsh: [
       ['roach', 0.4],
       ['minnow', 0.3],
       ['pike', 0.15],
       ['perch', 0.15],
+      ['eel', 0.25],
     ],
     // a beaver pond is a brook that has come to rest: trout and minnows were there before, the others come up into it
     beavers: [['trout', 0.28], ['roach', 0.28], ['minnow', 0.18], ['perch', 0.18], ['pike', 0.08]], // prettier-ignore
@@ -37,6 +38,7 @@ const { hypot, floor, round, sin, cos, max, min } = Math,
       ['minnow', 0.24],
       ['roach', 0.2],
       ['perch', 0.14],
+      ['eel', 0.14],
     ],
   },
   pick = (l, u) => (l.find(([, v]) => (u -= v) < 0) ?? l[0])[0],

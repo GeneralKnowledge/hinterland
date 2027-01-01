@@ -2,7 +2,7 @@
 // door on its side, a drying rack, the top of a table with its legs still on. None of it was made for the place, and one sees what it was.
 // Built with a Mason or put() from goods.js, like everything else; handmade.js calls it for fences and houses, and anything new may too.
 import { hash } from './random.js';
-import { WOOD, STRAW, IRON, DAUB } from './stuff.js';
+import { WOOD, STRAW, IRON, DAUB, STONE } from './stuff.js';
 import { put, stick, rag, wheel } from './goods.js';
 
 const no = { solid: false },
@@ -123,3 +123,88 @@ export function plate(b, x, y, z, W, H, seed, what) {
   patch(b, x, y, z - 0.035, W, H, seed, { what: kind, tied: false });
   return kind;
 }
+
+// ---- how people from elsewhere close what they found open (again.js): every people with what they are used to
+// A wall that looks to -z at (x, y, z), W wide and H high, y its foot. what: logs, boards, daub, stone, brick or hides.
+export function filled(b, x, y, z, W, H, seed, what, dye = 3) {
+  const h = chances(seed),
+    o = put(b, x, y, z),
+    rows = (high, draw) => {
+      const n = Math.max(2, Math.round(H / high));
+      for (let i = 0; i < n; i++) draw(i, (i * H) / n, H / n);
+    };
+  if (what === 'logs')
+    // laid one on the other, their ends sticking out at both sides
+    rows(0.24, (i, v, t) => o.block(0.1 * (h(i) - 0.5), v, -0.06, W + 0.3 + 0.25 * h(i + 20), t * 0.96, 0.24, { ...w, seed: h(i + 40), course: 0.5, tx: 0.99, tz: 0.7 })); // prettier-ignore
+  else if (what === 'boards') {
+    const n = Math.max(3, Math.round(W / 0.24));
+    for (let i = 0; i < n; i++) o.block(((i + 0.5) / n - 0.5) * W, 0.06 * (h(i) - 0.5), -0.05, (W / n) * 0.92, H * (0.94 + 0.1 * h(i + 20)), 0.05, { ...w, seed: h(i + 40), course: 0.3 + 0.6 * h(i + 60) }); // prettier-ignore
+    for (const v of [0.2, 0.75]) o.block(0, v * H, -0.09, W * 0.98, 0.09, 0.04, { ...w, seed: h(9) });
+  } else if (what === 'stone' || what === 'brick') {
+    const s = what === 'stone';
+    rows(s ? 0.27 : 0.15, (i, v, t) => {
+      for (let u = -W / 2 - (i % 2) * 0.12, k = 0; u < W / 2 - 0.05; k++) {
+        const l = Math.min(W / 2 - u, (s ? 0.3 + 0.35 * h(i * 9 + k) : 0.36) + 0.01);
+        o.block(u + l / 2, v, -0.03 - 0.03 * h(i * 9 + k + 50), l * 0.95, t * 0.94, 0.16, { mat: s ? STONE : DAUB, ...no, seed: h(i * 9 + k + 90), course: s ? 0.5 : 0.9, tx: s ? 0.9 : 1, tz: 0.9 }); // prettier-ignore
+        u += l;
+      }
+    });
+  } else if (what === 'hides') {
+    const n = Math.max(2, Math.round(W / 0.9));
+    for (let i = 0; i < n; i++) o.block(((i + 0.5) / n - 0.5) * W, 0.03, -0.04 - 0.02 * (i % 2), (W / n) * 1.16, H, 0.03, rag([0, 9, 11][Math.floor(3 * h(i))], { tx: 0.86, roll: 0.08 * (h(i + 9) - 0.5) })); // prettier-ignore
+    for (const u of [-0.5, 0, 0.5])
+      stick(o, [u * W, -0.05, -0.09], [u * W * 0.96, H + 0.15, -0.09], 0.035, w);
+  } else {
+    // daub over wattle, coloured the way it is done where they come from
+    o.block(0, 0, -0.04, W, H, 0.07, { mat: DAUB, ...no, course: 0.9, tx: 0.96, seed: h(1) });
+    o.block(0, H * 0.1, -0.06, W * 0.94, H * 0.72, 0.06, rag(dye, { tx: 0.97 }));
+  }
+}
+// What the first of them put up before their own houses, so that it is known whose corner this is. y 0 the ground, about 2 m high.
+export const MARKS = {
+  post(b, h, dye) {
+    b.block(0, -0.3, 0, 0.3, 2.6, 0.3, { mat: WOOD, tx: 0.85, tz: 0.85 });
+    for (const [i, v] of [0.9, 1.35, 1.8].entries()) b.block(0, v, 0, 0.36, 0.2, 0.36, rag((dye + i * 5) % 16, { yaw: 0.2 * i })); // prettier-ignore
+    b.block(0, 2.25, -0.06, 0.5, 0.34, 0.3, { ...w, tx: 0.5 });
+  },
+  rags(b, h, dye) {
+    for (const e of [-1, 1]) stick(b, [e * 1.5, -0.3, 0], [e * 1.35, 2.5, 0], 0.05, w);
+    stick(b, [-1.38, 2.3, 0], [1.38, 2.2, 0], 0.015, { ...T, thin: 1 });
+    for (let i = 0; i < 9; i++) b.block(-1.15 + i * 0.29, 1.72 + 0.1 * h(i), 0, 0.2, 0.5, 0.015, rag(i % 3 ? dye : (dye + 7) % 16, { roll: 0.2 * (h(i + 9) - 0.5) })); // prettier-ignore
+  },
+  cairn(b, h) {
+    for (let i = 0; i < 6; i++) b.block(0.07 * (h(i) - 0.5), -0.15 + i * 0.26, 0, 1.1 - i * 0.16, 0.28, 1 - i * 0.15, { mat: STONE, solid: i < 3, yaw: 0.9 * i, tx: 0.9, tz: 0.9, seed: h(i + 9) }); // prettier-ignore
+    stick(b, [0, 1.2, 0], [0.1, 2.3, 0], 0.025, w);
+  },
+  shrine(b, h, dye) {
+    b.block(0, -0.3, 0, 0.9, 1.1, 0.8, { mat: STONE, tx: 0.9, tz: 0.9 });
+    for (const e of [-1, 1]) b.block(e * 0.34, 0.8, 0, 0.1, 0.75, 0.6, w);
+    b.block(0, 0.8, 0.28, 0.6, 0.75, 0.05, rag(dye));
+    b.block(0, 0.8, 0, 0.16, 0.4, 0.14, { mat: STONE, ...no, tx: 0.6, tz: 0.6 });
+    for (const e of [-1, 1]) b.block(e * 0.24, 1.55, 0, 0.66, 0.07, 0.95, { ...w, roll: -e * 0.6 });
+  },
+  jars(b, h, dye) {
+    for (let i = 0; i < 5; i++) {
+      const r = 0.34 + 0.22 * h(i);
+      b.block((i - 2) * 0.55, -0.05, 0.3 * (h(i + 9) - 0.5), r, r * 1.7, r, { mat: DAUB, ...no, tx: 0.62, tz: 0.62, course: 0.9, seed: h(i + 20) }); // prettier-ignore
+      b.block((i - 2) * 0.55, r * 0.7, 0.3 * (h(i + 9) - 0.5), r * 0.98, r * 0.3, r * 0.98, rag(dye));
+    }
+  },
+  oars(b, h, dye) {
+    for (const e of [-1, 1]) {
+      stick(b, [e * 0.9, -0.3, 0], [-e * 0.45, 2.7, 0.06 * e], 0.04, w);
+      b.block(-e * 0.52, 2.35, 0.06 * e, 0.24, 0.8, 0.04, rag(dye, { roll: e * 0.42 }));
+    }
+  },
+  skull(b, h) {
+    stick(b, [0, -0.3, 0], [0.05, 2, 0], 0.06, w);
+    b.block(0.05, 1.95, -0.05, 0.26, 0.24, 0.42, { mat: STONE, ...no, tz: 0.6, course: 1 });
+    for (const e of [-1, 1]) {
+      stick(b, [0.05, 2.12, 0], [0.05 + e * 0.5, 2.5, 0], 0.03, { mat: STONE, ...no });
+      stick(b, [0.05 + e * 0.35, 2.36, 0], [0.05 + e * 0.38, 2.75, -0.1], 0.02, { mat: STONE, ...no });
+    }
+  },
+};
+// seed 0 to 1, dye: the colour they paint things with
+export const marked = (b, mark, x, y, z, yaw, seed, dye) =>
+  MARKS[mark]?.(put(b, x, y, z, yaw), chances(seed), dye);

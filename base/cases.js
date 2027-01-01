@@ -24,8 +24,9 @@ const OLD = 40, // days, and then nobody asks any more
   num = id => [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
 
 export class Cases {
-  constructor(trade, city, side) {
-    Object.assign(this, { trade, city, side, on: () => {} });
+  // judged: false where there is no judge, and they settle it at the door (owns.js)
+  constructor(trade, city, side, judged = true) {
+    Object.assign(this, { trade, city, side, judged, on: () => {} });
   }
   get s() {
     return ((this.trade.s.cases ??= {})[this.city] ??= { next: 1, open: [], record: {}, last: [] });
@@ -78,7 +79,7 @@ export class Cases {
   #brings(c, day) {
     c.brought = day;
     this.on('accused', { c });
-    if (c.thinks === 'you') this.trade.onAccused?.(this.side, c);
+    if (c.thinks === 'you' && this.judged) this.trade.onAccused?.(this.side, c);
     return c;
   }
   // What came of it, for whoever stood there by themselves. w: what it counts from now on.
@@ -93,6 +94,18 @@ export class Cases {
     this.#ends(c, guilty && who !== c.by ? 'wronged' : end, day);
     this.on('judged', { c, who, judge: this.judge, end });
     if (guilty && who !== c.by) this.#rues(c, day);
+  }
+  // Somebody is in the book under another name from now on, because they live somewhere else.
+  renamed(a, b) {
+    const { open, last, record } = this.s;
+    for (const c of [...open, ...last]) {
+      for (const f of ['by', 'to', 'thinks', 'told']) if (c[f] === a) c[f] = b;
+      if (c.knows[a] !== undefined) ((c.knows[b] = c.knows[a]), delete c.knows[a]);
+    }
+    if (record[a]) ((record[b] = record[a]), delete record[a]);
+  }
+  books(who, r) {
+    this.#writes(who, r);
   }
   #writes(who, r) {
     this.s.record[who] = [...this.record(who), r].slice(-6);

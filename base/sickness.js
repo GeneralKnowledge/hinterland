@@ -81,6 +81,7 @@ export class Sickness {
           0.34 *
           (season === 3 ? 1.25 : 1) *
           (1 + 0.4 * N.hunger + 0.4 * cold) *
+          (1 - 0.15 * ((n.kind === 'city' && trade.courts?.[N.side]?.ways.clean) || 0)) * // a city that washes (manners.js)
           S.n *
           max(0, 1 - S.n - S.had),
         well = 0.13 * S.n;

@@ -248,9 +248,15 @@ test('whoever builds a better house pays those who build it, and never more than
     own.coin = coin;
     const [had, was] = [all(), paid],
       i = +Object.keys(S.s.doors).find(i => S.s.doors[i] === own.id);
-    S.moved(Object.values(S.home).filter(o => o.i !== i), () => 'money');
+    S.moved(
+      Object.values(S.home).filter(o => o.i !== i),
+      () => 'money',
+    );
     assert.ok(own.coin >= 0 && paid > was);
-    assert.ok(Math.abs(had - all() - (paid - was)) < 1e-6, `${had - all()} gone from the street, ${paid - was} to the city`);
+    assert.ok(
+      Math.abs(had - all() - (paid - was)) < 1e-6,
+      `${had - all()} gone from the street, ${paid - was} to the city`,
+    );
   }
 });
 test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
@@ -258,7 +264,9 @@ test('a family whose house is gone does not move in behind a seal: no two househ
   for (let seed = 1; seed < 12 && met < 3; seed++) {
     const S = street(seed);
     S.advance(60);
-    const [dead, next] = S.houses.filter(h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length);
+    const [dead, next] = S.houses.filter(
+      h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length,
+    );
     for (const p of [...dead.folk]) S.dies(p);
     const shut = (S.s.sealed ?? []).find(q => S.home[q.i]);
     if (!shut) continue;
@@ -366,4 +374,28 @@ test('a house never stands without anybody in it: not when a master goes for goo
     }
   }
   assert.ok(left > 20, `only ${left} went`);
+});
+test('whoever loses their house is not let a room that is sealed for somebody', () => {
+  const S = street(4);
+  S.advance(20);
+  // every house is lived in but one, and that one waits for an heir
+  for (const o of S.empty()) (S.s.sealed ??= []).push({ i: o.i, trade: 'labourer', coin: 9, stuff: 0, name: 'Ilek', until: S.s.d + 30 }); // prettier-ignore
+  const shut = S.houses.find(h => h.home !== null && S.s.doors[h.home] !== h.id),
+    room = shut.home,
+    out = S.houses.find(h => h.home !== null && h !== shut && S.s.houses[S.s.doors[room]] !== h);
+  shut.home = null;
+  (S.s.sealed ??= []).push({
+    i: room,
+    trade: 'labourer',
+    coin: 9,
+    stuff: 0,
+    name: 'Ilek',
+    until: S.s.d + 30,
+  });
+  out.coin = 500;
+  S.moved(homes.filter(o => o.i !== out.home), () => 'fire'); // prettier-ignore
+  assert.equal(out.home, null);
+  S.advance(75);
+  const l = S.houses.map(h => h.home).filter(i => i !== null);
+  assert.equal(new Set(l).size, l.length, 'two households behind one door');
 });

@@ -75,6 +75,7 @@ export class Owns {
   renamed(a, b) {
     this.last = [a, b];
     for (const kind in this.from) this.from[kind].renamed?.(a, b);
+    this.trade.homeagain?.renamed(a, b);
     const { s } = this;
     for (const w of s.words) for (const f of ['by', 'to']) if (w[f] === a) w[f] = b;
     for (const y of s.yours) if (y.to === a) y.to = b;

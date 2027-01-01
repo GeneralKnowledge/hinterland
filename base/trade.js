@@ -42,6 +42,7 @@ import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js
 import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
+import { HomeAgain } from './homeagain.js';
 import { Driven } from './driven.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
@@ -146,6 +147,7 @@ export class Trade {
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
     this.owns = new Owns(this); // whose a thing is, and what becomes of it when somebody else has it (owns.js)
+    this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
     this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
     if (set.needs) {
@@ -1617,6 +1619,7 @@ export class Trade {
       this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
     const o = this.note('broken', g, { by, to: g.id, name: g.name, why: because(e?.id), w: 2 });
+    this.homeagain.scatters(g, o);
     if (this.sides.includes(by)) this.#recover(g, by, o);
     this.onBroken?.(g, by, paid);
   }
@@ -1800,6 +1803,7 @@ export class Trade {
     this.horses?.dawn();
     this.needs?.dawn();
     this.driven.dawn();
+    this.homeagain.dawn();
     this.owns.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();

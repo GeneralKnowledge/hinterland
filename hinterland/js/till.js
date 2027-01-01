@@ -19,7 +19,7 @@ export class Till {
     for (const A of Object.values(g.farms.life.s?.at ?? {})) n += (A.purse ?? 0) + sum(A.homes);
     for (const { street } of g.cities) {
       const s = street?.street?.s;
-      if (s) n += (sum(Object.values(s.houses)) + (s.chest ?? 0) + (s.guild?.box ?? 0) + Object.values(s.people).reduce((n, p) => n + (p?.learns?.saves ?? 0), 0)) / PENCE; // prettier-ignore
+      if (s) n += (sum(Object.values(s.houses)) + (s.chest ?? 0) + (s.guild?.box ?? 0) + sum(s.sealed ?? []) + Object.values(s.people).reduce((n, p) => n + (p?.learns?.saves ?? 0), 0)) / PENCE; // prettier-ignore
     }
     // the wagons of the valley and the desert, and the places there that no cart of the map comes to
     for (const { s, books } of g.countryfolk.towns)

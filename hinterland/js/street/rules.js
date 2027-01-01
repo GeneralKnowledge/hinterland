@@ -109,7 +109,12 @@ export class Street {
       const h = this.houses.find(h => h.home === +i),
         own = s.doors[i],
         what = why(+i) ?? 'gone';
-      if (what === 'money' && s.houses[own]) s.houses[own].coin -= PRICE; // a better house on the same ground is not free
+      // a better house on the same ground is not free, and those who build it live in the city too
+      if (what === 'money' && s.houses[own]) {
+        const n = Math.min(PRICE, Math.max(0, s.houses[own].coin));
+        s.houses[own].coin -= n;
+        this.set.purse?.put(n);
+      }
       if (h) {
         h.was = this.rank(h);
         h.fell = this.tell('lost the house', {

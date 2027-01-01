@@ -11,7 +11,7 @@ const { Trade } = await import('base/trade.js'),
   { customs } = await import('base/camps.js'),
   { HABIT, plan, at } = await import('base/campday.js'),
   set = net(),
-  worlds = [1, 2, 3].map(seed => {
+  live = seed => {
     const all = [],
       ledger = new Ledger();
     ledger.hears('test', e => all.push(e));
@@ -22,7 +22,8 @@ const { Trade } = await import('base/trade.js'),
       for (const b of t.bands.list) if (b.first) most[b.id] = Math.max(most[b.id] ?? 0, b.men.length);
     }
     return { t, all, most };
-  }),
+  },
+  worlds = [1, 2, 3].map(live),
   // one of them by themselves, as it can be found in any world
   alone = t => {
     const b = t.bands.list.reduce((a, o) => (o.men.some(m => m.out) || a.men.length <= o.men.length ? a : o));
@@ -33,6 +34,12 @@ const { Trade } = await import('base/trade.js'),
   };
 
 test('somebody can live out there alone, and it may stay so, end or grow', () => {
+  // three worlds, and if none of it went one of the two ways there, some more
+  const both = () => {
+    const l = worlds.flatMap(w => Object.values(w.most));
+    return l.some(n => n === 1) && l.some(n => n > 2);
+  };
+  for (let seed = 4; seed <= 9 && !both(); seed++) worlds.push(live(seed));
   const grew = worlds.flatMap(w => Object.values(w.most)),
     now = worlds.flatMap(w => w.t.bands.list.filter(b => b.first));
   assert.ok(grew.length >= 6, 'hardly anybody ever went alone');

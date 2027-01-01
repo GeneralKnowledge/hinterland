@@ -95,10 +95,10 @@ test('people say why in one more sentence, and never say the same thing twice', 
 });
 
 test('the ledger keeps what a weighty deed came of, for six years, and never more than it may', () => {
-  // how many are missing hangs on the world: over six of them from 13 to 27 in a hundred, 22 on average; so it is counted over three
+  // how many are missing hangs on the world: over six of them from 20 to 33 in a hundred, 26 on average and 27 since the harbour; so it is counted over six
   let gone = 0,
     all = 0;
-  for (const seed of THREE) {
+  for (const seed of [...THREE, 4, 5, 6]) {
     const L = run(seed, 6).w.ledger;
     assert.ok(L.s.deeds.length <= 700);
     // it holds so many and no more, the newest first: what is missing is named by the oldest of them
@@ -111,7 +111,7 @@ test('the ledger keeps what a weighty deed came of, for six years, and never mor
       'a late one has lost its cause',
     );
   }
-  assert.ok(gone <= all * 0.28, `${gone} causes gone, of ${all} deeds`);
+  assert.ok(gone <= all * 0.31, `${gone} causes gone, of ${all} deeds`);
 });
 
 test('what is held for its sake can neither hang the ledger nor fill it', () => {

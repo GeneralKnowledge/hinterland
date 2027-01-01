@@ -54,7 +54,9 @@ function inside(stories) {
       const q = R.person(id);
       if (!q) return null;
       const B = T.bands.list.filter(x => !x.holds).sort((x, y) => y.men.length - x.men.length)[0],
-        m = { ...T.bands.fetches(q, why), tier: 1, hp: 0.95 };
+        man = T.bands.fetches(q, why);
+      if (!man) return null;
+      const m = { ...man, tier: 1, hp: 0.95 };
       B.men.push(m);
       return { i: m.i, band: B, name: q.name, node: q.node, left: day() };
     },
@@ -169,6 +171,64 @@ function inside(stories) {
     },
   };
 
+  // The same where robbers can do it by themselves (base/driven.js): a cow of a farm, and the nearest gang.
+  if (T.driven)
+    acts.cow = {
+      o: null,
+      at: {
+        36() {
+          const farms = T.set.nodes.filter(n => n.kind === 'farm'),
+            cows = farms.flatMap(n => T.driven.herds(n.id).flatMap(p => p.kinds.map((kind, n2) => ({ kind, n: n2, pen: p.pen, owner: p.owner, at: n })))).filter(c => c.kind === 'cow' && T.owns.is(c.owner)), // prettier-ignore
+            gangs = T.s.gangs.filter(q => q.men.length && !q.held),
+            near = c => Math.min(...gangs.map(q => Math.hypot(q.x - c.at.x, q.z - c.at.z))),
+            c = cows.sort((x, y) => near(x) - near(y))[0];
+          if (!c || !gangs.length) return;
+          const gang = gangs.sort(
+              (x, y) => Math.hypot(x.x - c.at.x, x.z - c.at.z) - Math.hypot(y.x - c.at.x, y.z - c.at.z),
+            )[0],
+            who = T.owns.is(c.owner);
+          this.o = { owner: c.owner, name: who.name, at: c.at, pen: c.pen, gang: gang.name ?? 'robbers', gone: () => T.driven.lacks(c.pen).length }; // prettier-ignore
+          this.o.lacked = this.o.gone();
+          this.o.beast = T.driven.robs(gang, c);
+          this.o.e = [...books.land.values()].findLast(e => e.kind === 'took the beast').id;
+          this.o.less = this.o.gone() > this.o.lacked;
+        },
+      },
+      daily() {
+        const { o } = this;
+        if (o?.beast) o.knew ||= T.lives.own(o.owner).some(m => m.thing === o.beast.name);
+      },
+      ends() {
+        const { o } = this,
+          k = 'cow';
+        if (!o) return step(k, 'A named farmer owns the cow', false, 'no farm with a cow, or no robbers');
+        const came = follows(books.land, o.e),
+          q = o.beast,
+          is = (...l) => came.filter(e => l.includes(e.kind)),
+          tells = l => l.slice(0, 3).map(said).join('; '),
+          sold = is('sold the beast on'),
+          end = is('ate the beast', 'the beast came home');
+        out[k].title = `${o.name} of ${o.at.name} owns the cow ${q.name}; ${o.gang} drive her off`;
+        out[k].first = [books.land, o.e];
+        step(k, 'A named farmer owns the cow', true, `trade.owns knows her as beast:${q.id}`);
+        step(k, 'A robber steals her', 'by hand', 'through the same function robbers use by themselves now');
+        const acts = came.filter(e => [e.by, e.who, e.mind].includes(o.owner) || ['asked for it back', 'asked the wrong one', 'asked their people', 'saw the beast again'].includes(e.kind)); // prettier-ignore
+        step(
+          k,
+          'The farmer notices',
+          o.knew,
+          o.knew
+            ? `it stands among what has happened to ${o.name}`
+            : 'nothing in what has happened to them says so',
+        );
+        step(k, 'The farmer does something about it', acts.length > 0, tells(acts));
+        step(k, 'She is sold, or comes back', sold.length + is('the beast came home').length > 0, tells([...sold, ...end]) || (q.dead ? 'she is dead' : 'the robbers still have her')); // prettier-ignore
+        step(k, 'The farmer has less milk', o.less, 'she is not in the pen, and gives none');
+        const other = came.filter(e => ['made it good', 'would not answer for them', 'asked their people', 'asked for it back', 'let them keep it', 'would not give it back', 'brought it back'].includes(e.kind)); // prettier-ignore
+        step(k, "It reaches the robber's family, or whoever bought her", other.length > 0, tells(other));
+      },
+    };
+
   // ------------------------------------------------------------------ the boat
   acts.boat = {
     o: null,
@@ -219,6 +279,14 @@ function inside(stories) {
         o.debt = h?.owes ? Math.round(h.owes.n) : 0;
       }
       if (o.wild) {
+        // who has to pay now, and how much of it is left
+        const owes = Object.values(P.s.houses).find(
+          h => h.owes && (h.owes.was === o.id || h.owes.e === o.loan.e),
+        );
+        if (owes && owes.id !== o.h)
+          o.falls = { name: P.house(owes.id)[0]?.name, n: Math.round(owes.owes.n) };
+        const place = o.wild.home && P.find(o.id)?.slot;
+        if (place) o.place ??= place;
         const q = P.at(`b${o.k}.0`);
         if (q && q.id !== o.taker?.id) (o.takers ??= []).push((o.taker = { id: q.id, name: q.name, house: q.house, day: day() })); // prettier-ignore
         if (h)
@@ -247,17 +315,17 @@ function inside(stories) {
       );
       step(k, 'The boat is lost', 'by hand', 'as the rules of the sea do it');
       const debt = about.filter(e => ['paid back', 'never paid back', 'left with the debt', 'broke their word', 'kept their word'].includes(e.kind) && (e.of === o.loan.name || e.mind === o.loan.to)); // prettier-ignore
-      step(k, 'The family has to deal with the debt', debt.length > 0 || o.leftOwing < o.debt, debt.map(said).join('; ') || (o.leftOwing < o.debt && `they pay it off bit by bit, ${o.debt} down to ${o.leftOwing}`) || (o.gone ? 'the house is gone, and nobody asked for the coin' : `${o.leftOwing ?? 0} are still owed, and nothing has come of it`)); // prettier-ignore
+      step(k, 'The family has to deal with the debt', debt.length > 0 || o.leftOwing < o.debt || !!o.falls, [...debt.map(said), o.falls && `${o.falls.name} has to pay it now, ${o.falls.n} at the last count`].filter(Boolean).join('; ') || (o.leftOwing < o.debt && `they pay it off bit by bit, ${o.debt} down to ${o.leftOwing}`) || (o.gone ? 'the house is gone, and nobody asked for the coin' : `${o.leftOwing ?? 0} are still owed, and nothing has come of it`)); // prettier-ignore
       const boat = about.filter(e => e.kind === 'new boat' && e.n === o.k + 1),
         other = (o.takers ?? []).filter(q => q.id !== o.p),
         owner = T.owns?.whose?.(`boat:saltwick.${o.k}`);
-      step(k, 'Somebody else takes over the boat', !!other.length && !P.boats[o.k].gone, [other.length ? `${other.map(q => q.name).join(', then ')} at the oars` : 'nobody rows it', boat.length ? 'there is a new one' : P.boats[o.k].gone ? 'it was never replaced' : '', owner ? `it belongs to ${R.person(owner)?.name ?? owner}` : 'whose it is stands with the house, not with a person'].filter(Boolean).join('; ')); // prettier-ignore
-      const q = o.back && R.person(o.back.id);
-      step(k, 'They come home', !!q && !q.gone ? (o.how === 'by hand' ? 'by hand' : true) : false, q ? `${o.how}, after ${Math.round(((o.wild.home ?? day()) - o.wild.left) / 96 * 10) / 10} years, as ${q.id === o.id ? 'the same person' : 'somebody else: ' + q.id}` : o.how); // prettier-ignore
+      step(k, 'Somebody else takes over the boat', !!other.length && !P.boats[o.k].gone, [other.length ? `${other.map(q => q.name).join(', then ')} at the oars` : 'nobody rows it', boat.length ? 'there is a new one' : P.boats[o.k].gone ? 'it was never replaced' : '', owner ? `it belongs to ${R.person(owner)?.name ?? R.person(P.name(owner))?.name ?? owner}` : 'whose it is stands with the house, not with a person'].filter(Boolean).join('; ')); // prettier-ignore
+      const q = o.back || (o.wild.home && { id: o.id });
+      step(k, 'They come home', q ? (o.how === 'by hand' ? 'by hand' : true) : false, q ? `${o.how === 'by hand' ? 'by hand' : 'by themselves'}, after ${Math.round((((o.wild.home ?? day()) - o.wild.left) / 96) * 10) / 10} years, as ${q.id === o.id ? 'the same person' : 'somebody else: ' + q.id}` : o.how); // prettier-ignore
       const since = after.filter(e => e.day >= (o.wild.home ?? 1e9) && [e.who, e.by, e.mind, e.to].some(x => x && (x === q?.id || x === o.id))), // prettier-ignore
-        slot = q && P.find(q.id)?.slot;
+        slot = o.place;
       step(k, 'Saltwick has to find a place for them', !!slot, slot ? (slot[0] === 'b' ? `at an oar of boat ${+slot[1] + 1}` : 'work on land') : 'no work'); // prettier-ignore
-      step(k, 'Somebody answers for what they left: the boat, the debt', since.some(e => /word|debt|boat|paid|asked/.test(e.kind)), since.map(said).slice(0, 3).join('; ') || 'nobody says a word about it'); // prettier-ignore
+      step(k, 'Somebody answers for what they left: the boat, the debt', since.some(e => /word|debt|boat|paid|asked|gave/.test(e.kind)), since.map(said).slice(0, 3).join('; ') || 'nobody says a word about it'); // prettier-ignore
       out[k].came = came;
     },
   };

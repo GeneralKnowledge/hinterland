@@ -218,20 +218,28 @@ export function told(e, name, when) {
     case 'asked the wrong one':
       return up(`${e.of} of ${name(e.node)} asked ${e.name} for ${goods(e)} that ${e.name} had never had.`);
     case 'gave their word':
-      return up(`${e.name} has not got ${goods(e)} any more, and gave ${e.of} of ${name(e.node)} their word.`);
+      return up(
+        `${e.name} has not got ${goods(e)} any more, and gave ${e.of} of ${name(e.node)} their word.`,
+      );
     case 'kept their word':
       return up(`${e.name} brought ${e.of} of ${name(e.node)} ${goods(e)}, as they had said they would.`);
     case 'broke their word':
-      return up(`${e.name} had promised ${e.of} of ${name(e.node)} ${goods(e)}. The day came, and nobody did.`);
+      return up(
+        `${e.name} had promised ${e.of} of ${name(e.node)} ${goods(e)}. The day came, and nobody did.`,
+      );
     case 'horse given back':
-      return up(`${e.name ?? 'a horse'} is with ${e.of} of ${name(e.node)} again. Those who had it are no more.`);
+      return up(
+        `${e.name ?? 'a horse'} is with ${e.of} of ${name(e.node)} again. Those who had it are no more.`,
+      );
     case 'brought it back':
-      if (!e.house) return up(`${e.by === 'you' ? 'you' : e.name} brought ${e.of} of ${name(e.node)} ${goods(e)} back.`);
+      if (!e.house)
+        return up(`${e.by === 'you' ? 'you' : e.name} brought ${e.of} of ${name(e.node)} ${goods(e)} back.`);
       return up(
         `${e.name} of ${name(e.node)} went out to a cabin and put ${holds(e.took, i => ARMS[i].name)} back into the chest there.`,
       );
     case 'asked for it back':
-      if (!e.house) return up(`${e.of} of ${name(e.node)} stood at the door of ${e.name}, and asked for ${goods(e)}.`);
+      if (!e.house)
+        return up(`${e.of} of ${name(e.node)} stood at the door of ${e.name}, and asked for ${goods(e)}.`);
       return up(
         `${by} asked ${e.name} of ${name(e.node)} for what was gone from a chest, and will have it back.`,
       );
@@ -241,7 +249,8 @@ export function told(e, name, when) {
         `${by} asked ${e.name} of ${name(e.node)} for what was gone from a chest, and did not get it.`,
       );
     case 'let them keep it':
-      if (!e.house) return up(`${e.of} of ${name(e.node)} knew that ${e.name} had ${goods(e)}, and let it be.`);
+      if (!e.house)
+        return up(`${e.of} of ${name(e.node)} knew that ${e.name} had ${goods(e)}, and let it be.`);
       return up(
         `${by} knew that ${e.name} of ${name(e.node)} had been at the chest, and let them keep ${holds(e.took, i => ARMS[i].name)}.`,
       );
@@ -1067,9 +1076,13 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
     case 'ate the beast':
       return up(`${by} killed and ate ${e.name}, the ${e.what}${e.of ? ` of ${e.of}` : ''}.`);
     case 'sold the beast on':
-      return up(`${by} sold ${e.of} of ${name(e.node)} a ${e.what} for ${e.n} coins, and did not say whose ${e.name} had been.`);
+      return up(
+        `${by} sold ${e.of} of ${name(e.node)} a ${e.what} for ${e.n} coins, and did not say whose ${e.name} had been.`,
+      );
     case 'saw the beast again':
-      return up(`${e.of} has heard where ${e.name} is: the ${e.what} stands with ${e.who} in ${name(e.node)}.`);
+      return up(
+        `${e.of} has heard where ${e.name} is: the ${e.what} stands with ${e.who} in ${name(e.node)}.`,
+      );
     case 'the beast came home':
       return up(`${e.name}, the ${e.what} of ${e.of}, is back in ${name(e.node)}.`);
     case 'bought another':

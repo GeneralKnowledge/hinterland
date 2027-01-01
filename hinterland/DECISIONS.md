@@ -700,7 +700,7 @@ Reuben was away; he has not judged it yet. All of it is in `base/world.js`, and 
 - Whoever comes home from a fight in which one of theirs fell brings it along (`c.fell`), and the place is careful of it for `WARY` = 30 days (`wary(id)`, 0 to 1: a half for one dead, less
   every day): fewer go out looking, more of them at once, not near to where it happened; a merchant goes far only for more gain, with a guard or two. What nobody came home to tell
   changes nothing.
-- Whoever has a child younger than `SMALL` = 12 goes out to look about, trade or patrol only where there are not enough others. War and raids take whoever can fight, as before.
+- Whoever has a child younger than `SMALL` = 12 goes out to look about, trade, patrol or bring help only where there are not enough others. War and raids take whoever can fight, as before.
 - Nothing forbids a fight or keeps anybody alive: a careful place can still lose everybody. To take it back, `WARY = 0.001` and `SMALL = 0`.
 
 ## Places that empty and are lived in again (Reuben, 1 January 2027)

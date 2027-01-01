@@ -2865,9 +2865,9 @@ export class World {
   #help(f, from, to) {
     const { s } = this,
       q = s.places[from],
-      who = this.here(from)
-        .filter(p => ['merchant', 'farmer', 'guard'].includes(p.job) && p.health > 0.6)
-        .slice(0, 2),
+      who = this.#last(
+        this.here(from).filter(p => ['merchant', 'farmer', 'guard'].includes(p.job) && p.health > 0.6),
+      ).slice(0, 2 + Math.round(2 * this.wary(from))),
       n = Math.min(90, q.stock.grain * 0.3);
     if (this.open(from, to) || this.way(from, to, f)) {
       const c = this.#send('aid', from, to, who, { load: { grain: n } }, [

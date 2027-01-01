@@ -18,6 +18,7 @@ import { WAYS as DOINGS } from './tales.js';
 import { odd } from './oddly.js';
 import { AFTER_ROAD, ROAD } from './encounters.js';
 import './wayside.js'; // puts more of them there
+import { GIFTS } from './kept.js';
 import { SPECIAL } from './specials.js'; // and so does this
 import './waymade.js'; // and this, which makes them out of what has happened
 
@@ -167,7 +168,10 @@ export const KINDS = {
       ask: { much: (H, h, p) => 0.2 + 0.7 * p.care },
     },
     goes(H, h, p) {
-      const e = H.trade.ledger?.get(h.from);
+      const e = H.trade.ledger?.get(h.from),
+        { kept } = H.trade;
+      // whoever keeps it has one thing more than the others, and it was somebody's
+      if (h.did === 'keep' && h.kept === undefined && h.what !== 'stone') h.kept = kept.add({ what: h.what, of: { id: e?.soul ?? h.owner, name: h.of }, to: p, how: h.bought ? 'sold' : 'found', e: h.e ?? e?.id }).id; // prettier-ignore
       if (H.day - h.since > 40 || (!e && !h.owner)) return H.ends(h, 'kept');
       if (H.r() > (h.did === 'ask' ? 0.14 : 0.02)) return;
       if (h.did === 'keep') {
@@ -178,11 +182,33 @@ export const KINDS = {
       const o = h.owner && H.person(h.owner);
       if (o && !o.gone) {
         delete H.s.luck[o.id];
-        H.tells(h, 'got it back', p, { of: o.name, mind: o.id, w: 0 });
+        const k = H.tells(h, 'got it back', p, { of: o.name, mind: o.id, w: 0 });
+        if (h.kept !== undefined) kept.goes(h.kept, o, 'brought back', k?.id);
       } else if (e && CRIME.has(e.kind))
         H.tells(h, 'came to light', p, { of: h.of, crime: e.kind, ...(e.by && { did: e.by }), w: 2, also: e.id }); // prettier-ignore
       else H.tells(h, 'given to their own', p, { of: h.of, w: 1, also: e?.id });
       H.ends(h, 'given');
+    },
+  },
+  // somebody knows that it was not the one everybody says it was (evidence.js), and whoever comes by may have a word in it. For whoever plays: one of them tells it
+  wrong: {
+    fits(H, p, n) {
+      const E = H.trade.evidence,
+        l = E.matters.filter(M => M.state !== 'cleared' && (p.id === 'you' ? M.node === n.id && !M.knows.you : E.may(p.id, M))), // prettier-ignore
+        M = H.one(l),
+        tells = M && p.id === 'you' ? H.one(Object.keys(M.knows).filter(id => E.may(id, M) && H.person(id)?.node === n.id)) : null; // prettier-ignore
+      if (!M || (p.id === 'you' && !tells)) return null;
+      const k = M.knows[tells ?? p.id];
+      return { k: 3, key: `wrong ${M.id}`, matter: M.id, about: M.kind, of: M.of.name, them: k.of, thinks: k.of === null ? null : k.name, how: k.how, there: M.node, ...(tells && { q: tells, other: H.person(tells).name }) }; // prettier-ignore
+    },
+    ways: {
+      say: { much: (H, h, p) => 0.2 + 0.4 * p.care + 0.3 * H.temper(p).bold, does: (H, h, p) => H.trade.evidence.does(h, p, 'say') }, // prettier-ignore
+      face: {
+        can: h => !!h.thinks,
+        much: (H, h, p) => 0.5 * H.temper(p).bold,
+        does: (H, h, p) => H.trade.evidence.does(h, p, 'face'),
+      },
+      leave: { much: (H, h, p) => 0.8 - 0.5 * p.care, does: (H, h, p) => H.trade.evidence.does(h, p, 'leave') }, // prettier-ignore
     },
   },
   // a stranger is certain that this is the one of theirs who went away
@@ -489,7 +515,12 @@ export const KINDS = {
       if (H.r() > 0.09) return;
       h.n++;
       // the only thing they have ever said to each other
-      if (h.n === 4) H.tells(h, 'gifts on the step', p, { of: h.other, to: h.home, n: h.n, w: 1 });
+      if (h.n === 4) {
+        const what = H.one(Object.keys(GIFTS).filter(k => k !== 'sword')),
+          e = H.tells(h, 'gifts on the step', p, { of: h.other, to: h.home, n: h.n, what, w: 1 });
+        // one of them is not eaten, and stands on the shelf from now on
+        h.kept = H.trade.kept.add({ what, of: q, to: p, how: 'given', dear: 1, e: e?.id }).id;
+      }
       if (h.n > 3 && H.hungry(p) && q.bread > 2) ((q.bread -= 1), (p.bread += 1));
       if (h.n > 3 && H.hungry(q) && p.bread > 2) ((p.bread -= 1), (q.bread += 1));
       if (h.n > 20) H.ends(h, 'friends');

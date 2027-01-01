@@ -308,7 +308,7 @@ export const SPECIAL = {
           2,
         );
       if (!t || t.id === p.id || !b) return null;
-      return { k: 1, key: `rope ${e.id}`, from: e.id, good: e.what, n: e.n, sum: 2 + e.n, q: a.id, other: a.name, second: b.name, third: t.name, target: t.id, true: right, name2: right ? null : w.name, them: w.id, did: w.id, kin: H.trade.residents.kin(t.id).map(q => q.id).slice(0, 6), home: e.node, to: w.node, soft: (a.care + b.care) / 2 > 0.5 }; // prettier-ignore
+      return { k: 1, key: `rope ${e.id}`, from: e.id, good: e.what, n: e.n, sum: 2 + e.n, q: a.id, other: a.name, second: b.name, third: t.name, target: t.id, true: right, name2: right ? null : w.name, them: w.id, culprit: w.id, kin: H.trade.residents.kin(t.id).map(q => q.id).slice(0, 6), home: e.node, to: w.node, soft: (a.care + b.care) / 2 > 0.5 }; // prettier-ignore
     },
     ways: {
       ask: { stays: true, can: h => !h.asked, much: (H, h, p) => 0.5 + p.care, does: (H, h) => void (h.asked = true) }, // prettier-ignore
@@ -344,12 +344,12 @@ function goesHome(H, h, p, how) {
 function hangs(H, h, p, how) {
   const q = H.person(h.target);
   if (q) q.gone = 'dead';
-  const e = writes(H, h, p, how, { of2: h.third, good: h.good, to: h.home, at2: h.to, them: h.target, lies: !h.true, ...(h.name2 && { name2: h.name2 }), roles: { hit: h.target, about: h.did }, w: 2 }); // prettier-ignore
+  const e = writes(H, h, p, how, { of2: h.third, good: h.good, to: h.home, at2: h.to, them: h.target, lies: !h.true, ...(h.name2 && { name2: h.name2 }), roles: { hit: h.target, about: h.culprit }, w: 2 }); // prettier-ignore
   H.ends(h, 'hanged');
   if (h.true || !e) return;
   // whoever did it knows. So does whoever saw them do it and was not asked, and perhaps the one who stood by and did not believe it
   const was = H.trade.ledger?.get(h.from),
-    M = H.trade.evidence?.blames({ kind: 'rope', node: h.home, e, of: { id: h.target, name: h.third }, did: { id: h.did, name: h.name2 }, harm: [h.from], saw: was?.saw ?? [], kin: h.kin, good: h.good }); // prettier-ignore
+    M = H.trade.evidence?.blames({ kind: 'rope', node: h.home, e, of: { id: h.target, name: h.third }, did: { id: h.culprit, name: h.name2 }, harm: [h.from], saw: was?.saw ?? [], kin: h.kin, good: h.good }); // prettier-ignore
   if (M && p.id !== 'you' && (how === 'unheard' || H.r() < 0.4 * p.care))
     H.trade.evidence.hears(p.id, M, 'near', { e: e.id });
 }

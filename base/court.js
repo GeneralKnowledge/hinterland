@@ -674,9 +674,8 @@ export class Court {
       had = again ? last.hurt : 0,
       me = P ? this.mind(P) : mind;
     if (again) {
-      // the same quarrel, and not another one
-      const was = trade.ledger?.s.deeds.findLast(x => x.id === last.e);
-      if (was) Object.assign(was, { hurt: tidy(was.hurt + hurt), seen: Math.max(was.seen, seen) });
+      // the same quarrel, and not another one. What was written stays as it is: that it became a beating is a deed of its own, and there is one of those
+      if (had < 0.5 && had + hurt >= 0.5) this.#note('struck again', { by: R.you ? 'you' : R.name, name, job, hurt: tidy(had + hurt), seen, quiet: seen ? undefined : 1, w: 1, why: because(last.e) }); // prettier-ignore
     } else e ??= this.#note(dead ? 'murdered' : 'struck', { by: R.you ? 'you' : R.name, name, job, hurt: tidy(hurt), seen, quiet: seen ? undefined : 1, w: 1 }); // prettier-ignore
     const id = e?.id ?? last?.e,
       E = [job === 'guard' ? 'guard' : 'ear', 'ear', 'guard', 'judge'].map(k => this.holder(k)).find(p => p && p !== P); // prettier-ignore

@@ -26,6 +26,7 @@ export const because = (...ids) => {
 export const whys = e => [].concat(e.why ?? []);
 export class Ledger {
   ears = new Map(); // who wants to hear of what happens: { name: f }
+  with = new Map(); // what belongs to a deed besides, see notes()
   open = new Map(); // what somebody is still waiting for, see waits()
   constructor(store = {}) {
     this.take(store);
@@ -56,6 +57,8 @@ export class Ledger {
       e = { id, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o, id };
     // what is no longer in the book cannot be told as a reason either
     if (e.why !== undefined) e.why = whys(e).filter(id => this.get(id));
+    // what else is known as it is written down (by night, mistaken for a beast), before it is closed for good
+    for (const f of this.with.values()) Object.assign(e, f(e));
     s.deeds.push(Object.freeze(e));
     if (s.deeds.length > 700) this.#thin(day);
     for (const f of this.ears.values()) f(e);
@@ -64,6 +67,10 @@ export class Ledger {
   // f(e) for everything that is written down from now on. Whoever comes again under the same name takes the place of the one before.
   hears(name, f) {
     this.ears.set(name, f);
+  }
+  // f(e) => what else belongs to a deed, or nothing: asked while it is being written, for it can't be added to later.
+  notes(name, f) {
+    this.with.set(name, f);
   }
   // f() => the ids of deeds something still hangs on, a debt or somebody's word: they stay for as long as that, however much has happened since.
   waits(name, f) {

@@ -70,7 +70,9 @@ export class Tales {
   constructor(trade) {
     this.trade = trade;
     this.on = !!trade.set.tales;
-    if (this.on) trade.ledger?.hears('tales', e => this.plant(e));
+    if (!this.on || !trade.ledger) return;
+    trade.ledger.hears('tales', e => this.plant(e));
+    trade.ledger.notes('tales', e => this.hour(e));
   }
   get s() {
     return (this.trade.s.tales ??= {});
@@ -137,18 +139,20 @@ export class Tales {
     const { trade } = this;
     return !!trade.set.birds && trade.sides.some(s => trade.set.sides[s].seat === id);
   }
+  // What is written down with a deed: only the traveller has an hour, and a day begins at sunrise.
+  hour(e) {
+    const { trade } = this;
+    if (!this.on || !(e.w >= 1) || e.by !== 'you' || trade.day - floor(trade.day) <= 0.6 || !this.place(e))
+      return undefined;
+    const looks = WAYS.kills.includes(e.kind) && this.seenAs?.(); // and may be taken for something else (a game says so: looks, legends.js)
+    return { night: 1, ...(looks && { looks }) };
+  }
   // A deed is written down. It is told where it was done, and a bird takes it to the seat of whoever holds the place.
   plant(e) {
     if (!this.on || !(e.w >= 1) || this.#naming) return;
     const { trade } = this,
-      at = this.place(e),
-      hour = trade.day - floor(trade.day);
+      at = this.place(e);
     if (!at) return;
-    if (e.by === 'you' && hour > 0.6) {
-      e.night = 1;
-      const looks = WAYS.kills.includes(e.kind) && this.seenAs?.(); // and may be taken for something else (a game says so: looks, legends.js)
-      if (looks) e.looks = looks;
-    } // only the traveller has an hour, and a day begins at sunrise
     this.#takes(at, { id: e.id, got: floor(e.day), hops: 0, heard: 3 });
     const seat = trade.set.sides[trade.s.nodes[at]?.side]?.seat;
     if (seat && seat !== at && this.sure(seat)) this.#takes(seat, { id: e.id, got: floor(e.day) + 1, hops: 1, heard: 9, from: at, bird: 1 }); // prettier-ignore

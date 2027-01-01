@@ -14,6 +14,7 @@
 // Kept in trade.s.matters: { id, kind, node, day, e, of, did, harm, state: 'believed' | 'doubted' | 'disputed' | 'cleared', n: how often it has come again,
 //   kin: whose they were, knows: { id: { how, of: id or null where they only think that it was not that one, name, sure, from, day, e, still: they let it be } } }
 import { because } from './ledger.js';
+import { KINDS } from './happens.js';
 
 const { max, min, floor, hypot } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
@@ -75,6 +76,10 @@ export class Evidence {
     if (!trade.node[node] || (of.id !== undefined && of.id === did.id)) return null;
     const M = { id: trade.s.next++, kind, node, day: floor(trade.day), e: e?.id, of: { ...of }, did: { ...did }, harm: harm.slice(0, 8), state: 'believed', n: 0, kin: (kin ?? this.#kin(of.id)).slice(0, 6), knows: {}, ...(good && { good }), ...(of2 !== undefined && { case: of2 }) }; // prettier-ignore
     if (did.id !== undefined) this.hears(did.id, M, 'did', { of: did.id, name: did.name });
+    // under one roof one notices: there is more in the jar than there was, and nobody says why
+    const near = did.id === undefined ? [] : this.trade.residents.kin(did.id).filter(p => !p.gone && p.id !== of.id && p.id !== did.id); // prettier-ignore
+    if (near.length && this.r() < 0.3)
+      this.hears(this.one(near).id, M, 'near', { of: did.id, name: did.name });
     for (const id of saw)
       if (id !== did.id && id !== of.id) this.hears(id, M, 'saw', { of: did.id, name: did.name });
     matters.push(M);
@@ -153,11 +158,35 @@ export class Evidence {
   }
   // The first time that somebody says aloud what does not fit.
   #doubts(id, k, M, why = []) {
-    const p = this.is(id);
+    const p = id === 'you' ? { name: 'the traveller', node: M.node } : this.is(id);
     if (!p || k.said) return;
     k.said = 1;
     if (M.state === 'believed') M.state = 'doubted';
     this.#note('doubted it', M, { node: p.node, to: M.node, by: id, name: p.name, of: M.of.name, mind: M.of.id, how: k.how, n: M.n, why: [k.e, ...why] }); // prettier-ignore
+  }
+
+  // ---------------------------------------------------------------- somebody has to make up their mind, and may be told what to do (happens.js, `wrong`)
+  // Whether that one knows enough of it to do something, and has not let it be.
+  may(id, M) {
+    const k = M.knows[id];
+    return !!k && k.how !== 'did' && !k.still && k.sure >= 0.4 && id !== 'you' && !!this.is(id);
+  }
+  // h: the happening. way: 'say' it where it is believed, 'face' whoever they think it was, or 'leave' it.
+  does(h, p, way) {
+    const M = this.find(h.matter);
+    if (!M || M.state === 'cleared') return null;
+    const you = p.id === 'you',
+      who = you ? { id: 'you', name: 'the traveller', node: M.node } : p;
+    // whoever plays has it from somebody, and may have it wrong
+    if (you) M.knows.you ??= { how: 'told', of: h.them, name: h.thinks, sure: 0.6, from: h.q, day: floor(this.trade.day) }; // prettier-ignore
+    const k = M.knows[p.id];
+    if (!k) return null;
+    if (way === 'say') return this.#stands(who, k, M);
+    const it = way === 'face' && k.of !== null && this.is(k.of);
+    if (it) return this.#faces(who, it, k, M);
+    if (way === 'face') return null; // they are not to be found
+    k.still = 1;
+    if (!you) this.#note('kept it to themselves', M, { node: p.node, to: M.node, by: p.id, name: p.name, of: M.of.name, mind: M.of.id, how: 'rest', quiet: 1 }); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- day after day
@@ -191,20 +220,27 @@ export class Evidence {
   // One who knows something, on a day when it will not leave them alone.
   #stirs(p, k, M) {
     if (k.how === 'did') return this.#owns(p, k, M);
+    // now and then they go about with it for some days, and would like to be told what to do
+    const H = this.trade.happens;
+    if (H && !k.mulled && this.r() < 0.4) {
+      k.mulled = 1;
+      const o = this.may(p.id, M) && KINDS.wrong.fits(H, p, this.trade.node[p.node]);
+      if (o && H.begin(p, 'wrong', o)) return;
+    }
     const dear = k.of === null ? 0 : max(0, this.feels(p.id, k.of)),
       fear =
         k.of === null
           ? 0
           : (this.trade.lives.marks(p.id, this.trade.day).find(m => m.about === k.of)?.fear ?? 0),
       u = this.r();
-    // whoever did it is dear to them, or they are afraid, or it is simply easier
-    if (u < 0.1 + 0.5 * dear + 0.4 * fear - 0.15 * this.#care(p)) {
+    // whoever did it is of their own house, or dear to them, or they are afraid, or it is simply easier
+    if (u < 0.1 + (k.how === 'near' ? 0.45 : 0) + 0.5 * dear + 0.4 * fear - 0.15 * this.#care(p)) {
       k.still = 1;
       if (KNOWS.has(k.how)) this.#note('kept it to themselves', M, { node: p.node, to: M.node, by: p.id, name: p.name, of: M.of.name, mind: M.of.id, how: dear > fear ? 'dear' : fear > 0 ? 'fear' : 'rest', quiet: true, w: 0 }); // prettier-ignore
       return;
     }
     // one has said it once or twice, and then there is the hay to bring in
-    if (this.r() < 0.3) k.still = 1;
+    if (this.r() < 0.42) k.still = 1;
     const it = k.of !== null && this.is(k.of);
     if (it && it.node === p.node && k.sure > 0.4 && u < 0.4 + 0.3 * (p.bold ?? 0.5))
       return this.#faces(p, it, k, M);
@@ -287,12 +323,12 @@ export class Evidence {
       ),
       word = 0.85 * k.sure + 0.35 * l.reduce((a, [, o]) => a + o.sure, 0) + 0.05 * min(6, M.n),
       // it is hard to have been wrong, and harder when somebody is dead of it
-      hard = 0.85 + (this.is(M.of.id) ? 0 : 0.15) + 0.35 * this.r();
+      hard = 0.9 + (this.is(M.of.id) ? 0 : 0.15) + 0.35 * this.r();
     this.#doubts(p.id, k, M);
     if (word > hard)
       return this.#clears(M, { by: p, did: k.of === null ? null : { id: k.of, name: k.name }, how: k.how });
     k.stood = (k.stood ?? 0) + 1;
-    if (k.stood > 2) k.still = 1;
+    if (k.stood > 1) k.still = 1;
     if (M.state !== 'disputed' || k.stood === 1) this.#note('would not hear it', M, { to: M.node, by: p.id, name: p.name, of: M.of.name, mind: M.of.id, how: k.how }); // prettier-ignore
     M.state = 'disputed';
     for (const id of trade.some(M.node, 2)) if (id !== p.id) this.#felt(id, { to: p.id, living: 1, thing: M.of.name, did: 'would not hear', wrong: 0.2 }); // prettier-ignore

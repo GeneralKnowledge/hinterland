@@ -36,7 +36,7 @@ import { Carried } from './carried.js';
 import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
-import { Happens } from './happens.js';
+import { Happens, THINGS } from './happens.js';
 import { Works } from './workshops.js';
 import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js';
 import { Inns } from './inns.js';
@@ -44,6 +44,7 @@ import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
 import { HomeAgain } from './homeagain.js';
 import { Evidence } from './evidence.js';
+import { Kept } from './kept.js';
 import { Driven } from './driven.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
@@ -159,6 +160,7 @@ export class Trade {
       renamed: (a, b) => Object.values(ledger?.s.made ?? {}).forEach(o => o.owner === a && (o.owner = b)),
     }); // cabins and what else was built by hand (ledger.js) // prettier-ignore
     this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
+    this.owns.add('kept', (this.kept = new Kept(this, THINGS)).owned); // a few things that stay the same thing, whoever has them (kept.js)
     this.evidence = new Evidence(this); // who is blamed for what another did, and whether it comes out (evidence.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
     this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
@@ -1860,6 +1862,7 @@ export class Trade {
     this.driven.dawn();
     this.homeagain.dawn();
     this.evidence.dawn();
+    this.kept.dawn();
     this.owns.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();

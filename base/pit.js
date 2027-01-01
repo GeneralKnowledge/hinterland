@@ -250,7 +250,7 @@ export class Pit {
     const paid = min(coin, floor(s.house.coin));
     s.house.coin -= paid;
     p.coin += paid;
-    this.note('pit recruit', { who: p.name, what: why, n: paid, by, why: because(e?.id) });
+    this.note('pit recruit', { who: p.name, soul: id, what: why, n: paid, by, why: because(e?.id) });
     this.tell([id], why === 'pushed' || why === 'debt' ? { did: 'was made to box', wrong: 0.6, danger: 0.4 } : { did: 'went to box', danger: 0.25, good: 0.1 }); // prettier-ignore
     return m;
   }
@@ -298,7 +298,7 @@ export class Pit {
     m.hurt = max(m.hurt, day + days);
     const p = this.person(id);
     if (by !== 'you') this.tell([id], { did: 'was beaten', hurt: 0.5, wrong: 0.5, danger: 0.4 });
-    this.note('pit fighter hurt', { who: p?.name, by: by === 'you' ? 'you' : undefined, w: 1 });
+    this.note('pit fighter hurt', { who: p?.name, soul: id, by: by === 'you' ? 'you' : undefined, w: 1 });
     return true;
   }
 

@@ -19,6 +19,14 @@ const WHO = 'soul/name', // whoever `name` is
       'went off|helped themselves|raised the alarm|odd|befriended|told a dream|planted|first crop|ate it|set out for it|saying|saying at court|ill luck|lost their luck|set out for a word',
     ],
     ['actor=by/name place=node gets=mind/of', 'came to light'],
+    ['actor=soul/who place=node', 'pit recruit'],
+    ['hit=soul/who place=node', 'pit fighter hurt'],
+    ['actor=soul/name place=node', 'came among them'],
+    // a few things that stay the same thing (kept.js)
+    ['actor=by/name gets=mind/other place=node', 'sold it on'],
+    ['actor=by/name aim=mind/other about=/of place=node', 'would not sell it'],
+    ['actor=by/name about=mind/of place=node', 'still has it|left to them'],
+    ['actor=by/name hit=mind/of about=/whose place=node', 'knew it again'],
     [
       'actor=by/name gets=to/of place=node',
       'gave their word|kept their word|broke their word|fetched elsewhere|robbed a shed|fetched it themselves',
@@ -43,7 +51,7 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=by hit=mind/of place=node', 'got at'],
     [
       'actor=who/name place=node',
-      'had their place again|went to the sea|found something to do|left the sea|changed nets|went out in it|took a place|took an oar|new boat|moved inside|found another shop|left with the debt|has it to pay now|inn opened|pit champion|pit cheat|pit knife|pit recruit|pit debt|pit sold|inn shut|inn passed on|pit night|pit five|pit quits',
+      'had their place again|went to the sea|found something to do|left the sea|changed nets|went out in it|took a place|took an oar|new boat|moved inside|found another shop|left with the debt|has it to pay now|inn opened|pit champion|pit cheat|pit knife|pit debt|pit sold|inn shut|inn passed on|pit night|pit five|pit quits',
     ],
     [
       'actor=who/name hit=mind|by/of place=node',
@@ -52,7 +60,7 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=who/name owner=of place=node', 'took over the boat'],
     ['actor=/who hit=/of place=node', 'tavern fight|rivals|made up|pit fight|pit beasts'],
     ['hit=who|mind place=node actor=by/of', 'pit death|pit order'],
-    ['hit=who/name place=node', 'pit fighter hurt|thrown'],
+    ['hit=who/name place=node', 'thrown'],
     ['hit=who/name place=node|to actor=by', 'rider found|word came'],
     ['hit=who/of place=to', 'empty saddle'],
     ['actor=by/name hit=to/of place=node', 'owned to it'],
@@ -84,7 +92,7 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     [
       `actor=by hit=${WHO}<by`,
-      'put to death|maimed one of their own|struck by each|made unfree|sent off|toppled|beasts took|befell',
+      'put to death|ate the dead|maimed one of their own|struck by each|made unfree|sent off|toppled|beasts took|befell',
     ],
     [`actor=band hit=mind|${WHO}<to place=to`, 'clawed|mauled'],
     [`actor=by hit=${WHO}<from place=to owner=band`, 'it was a man'],
@@ -147,7 +155,10 @@ const WHO = 'soul/name', // whoever `name` is
       'actor=by/by about=soul/name',
       'asked round|behind the seat|everybody knows|does as they do|would not strike|would not go',
     ],
-    ['actor=by/by hit=soul/name', 'rose and lost|lost their hold|put down|it was settled'],
+    [
+      'actor=by/by hit=soul/name',
+      'rose and lost|struck|struck again|lost their hold|put down|it was settled',
+    ],
     ['actor=by/by gets=soul/name', 'gave them bread'],
     ['actor=soul/name', 'held back|opened the granary|all are to|need not any more|done here now|live apart'],
     ['hit=soul/name', 'not paid|left behind|threw stones'],

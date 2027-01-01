@@ -614,7 +614,7 @@ export class Thousand {
       // the city pays for the children who have nobody, as long as it has anything
       if (h.k === 'orphans') o.coin += T.purses.take(this.name, max(0, eat * price - o.coin));
       const buys = min(eat, o.coin / price);
-      o.coin -= buys * price;
+      o.coin = max(0, o.coin - buys * price);
       T.purses.put(this.name, buys * price);
       // and of what is more than such people have, some is spent again. Otherwise everybody who is written down only ever saves, until the city has nothing left
       const more =

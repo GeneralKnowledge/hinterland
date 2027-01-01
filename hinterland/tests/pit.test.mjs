@@ -90,8 +90,10 @@ test('whoever plays can get in, by a pass, by a word, by bringing somebody, and 
   assert.equal(pit.way(), 'known');
   pit.s.you.known = 0;
   // one of them does not come
-  for (let d = Math.floor(t.day) + 1; !pit.s.night.bouts.length; d++) t.advance(d);
-  const [b] = pit.s.night.bouts;
+  const one = () =>
+    pit.s.night?.bouts.find(b => b.won === undefined && !b.run && !b.with && b.kind !== 'order'); // one against one
+  for (let d = Math.floor(t.day) + 1, n = 0; !one() && n < 60; d++, n++) t.advance(d);
+  const b = one();
   assert.ok(pit.hurts(b.a, 5, 'you'));
   assert.equal(pit.way(), 'one short');
   assert.equal(pit.signs(), b);

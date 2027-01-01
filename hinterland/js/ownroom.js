@@ -7,6 +7,7 @@
 import { Mesh } from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Leaf } from 'base/leaf.js';
+import { Exchange } from 'base/exchange.js';
 import { ARMS, AXE } from 'base/arms.js';
 import {
   PIECES,
@@ -29,6 +30,7 @@ import { because } from 'base/ledger.js';
 import { hash } from 'base/random.js';
 import { OPEN } from 'base/ruin.js';
 import { indoors as under } from 'base/works.js';
+import { ICON } from './life.js';
 import { built } from './indoors.js';
 import { arm, disarm } from './wares.js';
 import { wind } from './asking.js';
@@ -51,7 +53,7 @@ export class OwnRoom {
     Object.assign(this, { g, hint: g.hint, carry: null, sits: null, wait: 0, here: null });
     const shut = () => g.shell.play();
     this.page = new Leaf({ title: 'Your cabin', onShut: shut, lines: () => this.#lines() });
-    this.box = new Leaf({ title: 'The chest', onShut: () => (this.#lid(false), shut()), lines: () => this.#inside() }); // prettier-ignore
+    this.box = new Exchange({ onShut: () => (this.#lid(false), shut()), page: () => this.#inside() });
   }
   get trade() {
     return this.g.roads.trade;
@@ -324,26 +326,37 @@ export class OwnRoom {
   }
   #inside() {
     const { o, p } = this.on,
-      again = f => this.box.again(() => (f(), this.#touch(), this.#show(o))),
       left = floor(ROOM - full(p.holds)),
-      l = [];
-    if (o.lost && !o.lost.sure) l.push({ text: this.#gone(o) });
-    l.push({ text: `${cap(say(p.holds))}.`, small: left > 0 ? `There is room for ${left} more, counted in measures of grain.` : 'There is no room for anything more.' }); // prettier-ignore
-    const some = (k, n) => (n > 9 ? [n, round(n / 2)] : [n]),
-      name = (k, n) => say({ [k]: n }),
-      part = (k, m, n) => (m < floor(n) ? `Only ${name(k, m)}` : cap(name(k, m)));
-    const there = Object.entries(p.holds ?? {}).filter(([k, n]) => n >= 1 && !(k.startsWith('arm ') && this.g.st.arms.includes(+k.slice(4)))); // prettier-ignore
-    if (there.length) l.push({ head: 'Take out' });
-    for (const [k, n] of there)
-      for (const m of some(k, floor(n))) l.push({ act: [part(k, m, n), again(() => this.#gives(k, -puts(p, k, -m)))] }); // prettier-ignore
-    const mine = this.#has().filter(([k]) => !(k.startsWith('arm ') && p.holds?.[k]));
-    if (mine.length) l.push({ head: 'Put in' });
-    for (const [k, n, out] of mine) {
-      const fits = min(n, space(p, k));
-      if (!fits) l.push({ text: `${cap(name(k, n))}: there is no room for ${n > 1 ? 'them' : 'it'}.` });
-      for (const m of fits ? some(k, fits) : []) l.push({ act: [part(k, m, n), again(() => out(puts(p, k, m)))], quiet: k === `arm ${AXE}` }); // prettier-ignore
-    }
-    return l;
+      // the one thing, or how many of them: all, half or one
+      item = (k, n, most, word, moves) => ({
+        id: k,
+        icon: k.startsWith('arm ') ? ICON[k.slice(4)] : ['coin', 'food', 'wood'].includes(k) ? k : 'pack', // prettier-ignore
+        name: cap(say({ [k]: n })),
+        at: n < 2,
+        why: most < 1 && `There is no room for ${n > 1 ? 'them' : 'it'}.`,
+        acts: [...new Set([most, round(most / 2), 1])].filter(m => m >= 1).map(m => [m === n ? (n > 1 ? `${word} all of it` : word) : `${word} ${say({ [k]: m })}`, () => (moves(m), this.#touch(), this.#show(o))]), // prettier-ignore
+      });
+    return {
+      title: 'The chest',
+      say: o.lost && !o.lost.sure ? this.#gone(o) : undefined,
+      halves: [
+        {
+          head: 'In the chest',
+          empty: 'Boards, and the smell of them.',
+          items: Object.entries(p.holds ?? {})
+            .filter(([k, n]) => n >= 1 && !(k.startsWith('arm ') && this.g.st.arms.includes(+k.slice(4)))) // prettier-ignore
+            .map(([k, n]) => item(k, floor(n), floor(n), 'Take', m => this.#gives(k, -puts(p, k, -m)))),
+        },
+        {
+          head: 'On you',
+          empty: 'You have nothing on you that goes in.',
+          items: this.#has()
+            .filter(([k]) => !(k.startsWith('arm ') && p.holds?.[k]))
+            .map(([k, n, out]) => item(k, n, min(n, space(p, k)), 'Put in', m => out(puts(p, k, m)))),
+        },
+      ],
+      foot: [{ text: left > 0 ? `There is room for ${left} more, counted in measures of grain.` : 'There is no room for anything more.' }], // prettier-ignore
+    };
   }
 
   // ------------------------------------------------------------------ while nobody is at home

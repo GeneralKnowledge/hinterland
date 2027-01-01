@@ -508,7 +508,9 @@ async function merchant() {
     hand(/Buy and sell/).act();
     const first = page();
     reply(/^Take on a guard/)?.click();
-    reply(craft === 'wood' ? /^Buy .* timber/ : /^Buy .* iron/).click();
+    const line = (half, like) => [...document.querySelectorAll('.leaf:not([hidden]) .half')][half].querySelectorAll('.ware').forEach(e => like.test(e.textContent) && e.click()); // prettier-ignore
+    line(0, craft === 'wood' ? /^Timber/ : /^Iron/);
+    reply(/^Buy .* of/).click();
     const had = f.cart.load[craft],
       b = trade.node[s.first];
     game.shell.play();
@@ -527,7 +529,9 @@ async function merchant() {
     run(5);
     hand(/Buy and sell/).act();
     const there = page();
-    reply(/^Sell/).click();
+    reply(/^Your cart/)?.click(); // on a narrow screen only one half is seen
+    line(1, /./);
+    reply(/^Sell .* of/).click();
     game.shell.play();
     return {
       first,

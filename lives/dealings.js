@@ -412,7 +412,7 @@ export class Dealings {
     if (this.on('differ')) for (const k of SMALL) if (L.has(h, k) >= 5 && !L.has(o, k) && k !== like) { l.push({ kind: 'food', what: k, n: 3, v: 0.24, cost: 0.06 }); break; } // prettier-ignore
     if (L.lasts(o) < 5) for (const k of ['bread', 'flour', 'grain', 'meat']) if (L.has(h, k) > 12 + 4 * L.mouths(h)) { l.push({ kind: 'food', what: k, n: 6, v: 0.55, cost: 0.15 }); break; } // prettier-ignore
     // something that was once somebody's whom they miss
-    for (const t of [...this.things(p), ...this.things(h)]) if (t.own.some(s => s.until !== null && s.who[0] === 'p' && this.marked(q).some(m => m.about === s.who && m.grief > 0.2))) l.push({ kind: 'thing', thing: t.id, v: 0.6, cost: 0.2 + 0.2 * L.temper(p).greedy }); // prettier-ignore
+    for (const t of [...this.things(p), ...this.things(h)]) if (t.own.some(s => s.until !== null && s.who[0] === 'p' && this.marked(q).some(m => m.about === s.who && m.grief > 0.2))) l.push({ kind: 'thing', thing: t.id, v: 0.6, cost: 0.7 * (this.keeps?.dear(t.id, p) ?? 0) + 0.2 + 0.2 * L.temper(p).greedy }); // prettier-ignore
     for (const k of b.w.knows) if (k.who === p && !k.as) { const e = b.get(k.of); if (e.by === q && e.more?.quiet && ['broke', 'spoiled', 'keptit', 'theft'].includes(e.kind) && b.day - e.day < 60) { l.push({ kind: 'silence', of: e.id, v: 0.35 + 0.3 * this.proud(q), cost: 0.1 + 0.4 * L.temper(p).dutiful }); break; } } // prettier-ignore
     return l.sort((x, y) => y.v - y.cost - (x.v - x.cost));
   }
@@ -450,7 +450,7 @@ export class Dealings {
         mine = theirs && this.offers(p, r)[0];
       if (!mine || mine.kind === 'silence' || theirs.kind === 'silence') continue;
       const say = g => g.job?.what ?? g.what ?? b.get(g.thing).kind,
-        e = b.tell('round', { by: p, to: q, who: [r], what: get.job?.what ?? get.what, place: b.place(p), w: 1, more: { gets: say(get), gives: say(mine), theirs: say(theirs) } }); // prettier-ignore
+        e = b.tell('round', { by: p, to: q, who: [r], what: get.job?.what ?? get.what, place: b.place(p), w: 1, more: { gets: say(get), gives: say(mine), theirs: say(theirs), things: [get, mine, theirs].map(g => g.thing).filter(Boolean) } }); // prettier-ignore
       this.#hand(q, p, get, e);
       this.#hand(p, r, mine, e);
       this.#hand(r, q, theirs, e);

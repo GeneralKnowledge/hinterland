@@ -119,6 +119,35 @@ const a = w => `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`,
 Object.assign(WORDS, {
   // things that lie about, and where they turn up
   outofpocket: e => ['O', ` had paid for ${thing(e.what)} that was somebody else’s, and had to give it back`],
+  // and things that somebody keeps for whose they were (keepsakes.js)
+  keptafter: e => [
+    'S',
+    ` keeps ${thing(e.what)} that was once in the hands of `,
+    { who: e.more.of },
+    ', and will not part with it',
+  ],
+  wouldnotsell: e => [
+    'O',
+    ` would have paid well for ${thing(e.what)}. `,
+    'S',
+    ' said that it had been left by ',
+    { who: e.more.of },
+    ', and that it was not for sale',
+  ],
+  soldkept: e => [
+    'S',
+    ` sold ${thing(e.what)} to `,
+    'O',
+    ', because there was no bread, and had meant never to',
+  ],
+  knewwhose: e => ['S', ` saw ${thing(e.what)} in the hands of `, 'O', e.more?.mine ? ', and it was once their own' : ', and had last seen it with ', ...(e.more?.mine ? [] : [{ who: e.more.of }])], // prettier-ignore
+  saidwhence: e => ['S', ` was asked about ${thing(e.what)} by `, 'O', { sold: ', and said that it was bought', swapped: ', and said that it was swapped for something', given: ', and said that it was a present', left: ', and said that it had been left to them', found: ', and said that it was found', won: ', and said that it was won at dice', stolen: ', and looked at the floor' }[e.more?.how] ?? ', and did not know how it had come into the house'], // prettier-ignore
+  handedon: e => [
+    'S',
+    ` gave ${thing(e.what)} back to `,
+    'O',
+    ', who had it long ago, and wanted nothing for it',
+  ],
   knewagain: e => ['S', ` knew ${thing(e.what)} again, in the hands of `, 'O'],
   soldon: e => ['S', ` sold ${thing(e.what)} to `, 'O', e.more?.knew ? ', and knew where it came from' : ''],
   gavestolen: e => [

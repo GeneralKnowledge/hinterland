@@ -252,7 +252,11 @@ export class Slots {
     b.pass(x.t, 'own', to, why);
     // whoever paid for it honestly has nothing now
     if (had && b.is(had) && had !== x.by && L.home(had)) {
-      const e = this.#tell('outofpocket', { by: x.by, to: had, what: b.get(x.t).kind, why: [why] }, had);
+      const e = this.#tell(
+        'outofpocket',
+        { by: x.by, to: had, what: b.get(x.t).kind, why: [why], more: { thing: x.t } },
+        had,
+      );
       L.shift(had, x.by, -0.35, e, -0.2);
     }
   }
@@ -264,7 +268,13 @@ export class Slots {
     this.#shut(x);
     const k = this.#tell(
       'putback',
-      { by: p, to, what: this.b.get(x.t).kind, why: [e.id], more: open ? {} : { quiet: true } },
+      {
+        by: p,
+        to,
+        what: this.b.get(x.t).kind,
+        why: [e.id],
+        more: { thing: x.t, ...(!open && { quiet: true }) },
+      },
       p,
       open ? to : [],
     );
@@ -287,7 +297,7 @@ export class Slots {
       const q = this.#one(this.#near(p).filter(q => q !== x.by && L.home(q) !== L.home(p) && (L.home(q) === home || L.feel(q, L.head(home)) > 0.2)).sort(id), 'known'); // prettier-ignore
       if (q && !this.r.met[x.e + q + p]) {
         this.r.met[x.e + q + p] = b.day;
-        this.#tell('knewagain', { by: q, to: p, what: o.kind, why: [x.got ?? x.e], w: 2, more: { right: p === x.by } }, q); // prettier-ignore
+        this.#tell('knewagain', { by: q, to: p, what: o.kind, why: [x.got ?? x.e], w: 2, more: { right: p === x.by, thing: x.t } }, q); // prettier-ignore
         L.hear(q, x.e, { sure: 0.85, as: p === x.by ? null : { by: p } });
         if (p !== x.by) {
           // so that is where it came from
@@ -318,7 +328,7 @@ export class Slots {
     if (way === 'keeps' || v < 0.4) return;
     const to = way === 'sells' ? buyer : dear,
       paid = way === 'sells' ? max(1, round(g.worth * (0.4 + 0.4 * this.c('moves')))) : 0,
-      e = this.#tell(way === 'sells' ? 'soldon' : 'gavestolen', { by: p, to, what: o.kind, n: paid || null, why: [x.got ?? x.e], more: { knew: p === x.by } }, p, to); // prettier-ignore
+      e = this.#tell(way === 'sells' ? 'soldon' : 'gavestolen', { by: p, to, what: o.kind, n: paid || null, why: [x.got ?? x.e], more: { knew: p === x.by, thing: x.t } }, p, to); // prettier-ignore
     if (paid) b.take(L.home(to), L.home(p), 'coin', paid);
     else L.shift(to, p, 0.15, e);
     b.pass(x.t, 'own', to, e);

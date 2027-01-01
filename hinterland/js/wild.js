@@ -1193,6 +1193,7 @@ export class Wild {
       b = this.bands.of(st.savage.id);
     if (b) b.food += o.meat;
     st.hp = 1;
+    this.g.wants.eats(1);
     o.meat = 0;
     o.gone = Math.max(o.gone, 840);
     hint(

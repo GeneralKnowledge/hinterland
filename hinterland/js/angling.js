@@ -89,6 +89,16 @@ export class Angling {
     l.push({ d: 2.3, label: 'Cast a line', act: () => this.cast() });
     return l;
   }
+  // The nearest water to a place that has something in it for a hook: { x, z }, or null.
+  nearest(x, z, far = 420) {
+    for (let d = 10; d <= far; d += 12)
+      for (let i = 0; i < 12 + d / 12; i++) {
+        const a = (i / Math.floor(12 + d / 12)) * 6.2832,
+          [u, w] = [x + Math.cos(a) * d, z + Math.sin(a) * d];
+        if (water(u, w) - sample(u, w) > 0.5 && this.#look(u, w)) return { x: u, z: w };
+      }
+    return null;
+  }
   cast() {
     const { g } = this,
       p = this.#reach(g.st.yaw);

@@ -371,6 +371,7 @@ export class Craft {
     const { g } = this;
     (this.sip ??= new Sip(g.stage, g.one, g.edge.homes.mat)).start();
     g.st.hp = Math.min(1, g.st.hp + 0.25);
+    g.wants.eats(0.08);
     this.hint(any(['Cloudy, and rather good.', 'It tastes of the barrel, and of having waited.', 'That goes down to the feet.'], this.day * 31), 4); // prettier-ignore
   }
   near(o, f) {

@@ -279,6 +279,7 @@ export class Scribe {
         hunted: () => [S, `${others(e.who.length)} brought home ${e.what === 'boar' ? 'a boar' : 'a stag'} for the feast`],
         emptyhanded: () => [S, ' hunted for days for the feast, and came home with nothing'],
         stinted: () => [S, ' brought next to nothing to the feast, with full shelves at home'],
+        provided: () => [S, ' brought home something for the feast'],
         feast: () => [`${m.name} was kept in `, P(e.place), `, and ${{ good: 'nobody went home hungry', fair: 'there was just enough', poor: 'there was hardly anything on the tables' }[e.what]}`],
         newway: () => [`in `, P(e.place), ` they settled that from then on they would ${m.now ? '' : 'no longer '}${CUSTOMS[e.what].does} on ${m.name}`],
         darksun: () => ['the sun went dark at noon'],

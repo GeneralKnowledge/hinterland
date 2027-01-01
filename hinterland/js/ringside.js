@@ -31,7 +31,9 @@ const LOOK = `.corner{border-left:4px solid var(--c);padding-left:9px;min-width:
 .corner b,.corner i,.corner em,.corner u{display:block;font-weight:normal;font-style:normal;text-decoration:none}.corner b{font-size:19px;line-height:1.2}.corner i{font-size:15px;opacity:.85}.corner em{font-size:17px;min-height:1.35em;color:#ffdca8}.corner u{font-size:14px;min-height:1.3em;color:#f0a48c}
 .corner .bars{display:flex;gap:3px;height:8px;margin:5px 0 3px;max-width:230px}.corner.right .bars{flex-direction:row-reverse;margin-left:auto}.corner .bars span{flex:1;background:linear-gradient(90deg,#e8c26a var(--f),#0009 var(--f));box-shadow:0 0 0 1px #0008}.corner.right .bars span{background:linear-gradient(270deg,#e8c26a var(--f),#0009 var(--f))}.corner .bars.low span{--on:#d8583a;background:linear-gradient(90deg,#d8583a var(--f),#0009 var(--f))}
 #ring{position:fixed;left:0;right:0;top:max(10px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:640px;margin:auto;padding:0 74px;pointer-events:none;z-index:3}
-@media (max-height:480px){.corner i,.corner u{display:none}}`,
+@media (max-height:480px){.corner i,.corner u{display:none}}
+.thumbs #ring{padding:0 132px}
+@media (orientation:portrait){.thumbs #ring{top:calc(max(14px,env(safe-area-inset-top)) + 62px);padding:0 18px}.corner em:empty{display:none}:root:has(#ring) #hint{top:calc(max(14px,env(safe-area-inset-top)) + 168px)!important}.thumbs:has(#ring) #act-take{position:fixed;left:20px;right:auto;bottom:190px}}`,
   el = (tag, className = '') => Object.assign(document.createElement(tag), { className });
 export class Corner {
   constructor(colour, right = false) {

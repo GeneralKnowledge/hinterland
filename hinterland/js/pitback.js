@@ -8,6 +8,7 @@ import { OPEN, SHUT } from 'base/pit.js';
 import { way } from 'base/pityard.js';
 import { hash } from 'base/random.js';
 import { behind } from './game/behind.js';
+import { Callers } from './pitcallers.js';
 
 const { hypot, floor, sin, cos, abs, atan2, PI } = Math,
   PACE = 1.15,
@@ -19,6 +20,8 @@ export class Behind {
     this.house = house;
     this.is = new Map(); // of those who are there: { x, z, yaw, goal, path }
     this.spar = null;
+    this.callers = new Callers(this);
+    this.stands = null; // whoever stands before the straw of whoever plays, in the night
   }
   get g() {
     return this.house.g;
@@ -63,6 +66,8 @@ export class Behind {
       day = floor(this.g.date());
     if (hour === 'night') {
       for (const id of l) out.set(id, { ...this.cell(id).bed, does: 'sleeps' });
+      const { bed } = this.cell('you');
+      if (this.stands) out.set(this.stands, { x: bed.x, z: bed.z - 1.75, yaw: PI, does: 'stands' });
       return out;
     }
     // whoever has a broken hand or worse stays on the straw
@@ -86,7 +91,7 @@ export class Behind {
     }
     // nobody spars with nobody
     const two = [...out].filter(e => e[1].does === 'spar');
-    if (two.length === 1) out.set(two[0][0], { ...spots.leans[3], does: 'leans' });
+    if (two.length === 1 || this.house.mat) two.forEach(([id], i) => out.set(id, { ...spots.leans[i ? 1 : 3], does: 'leans' })); // prettier-ignore
     return out;
   }
   // Those who are there, on l. look: how somebody of the city looks.
@@ -97,7 +102,9 @@ export class Behind {
       { at } = g.vale.rooms.now,
       { sand } = this.plan.spots,
       wants = this.#wants(t),
-      ring = new Set(now.bout ? now.ids : []);
+      ring = new Set([...(now.bout ? (now.ids ?? []) : []), ...(house.mat?.ids ?? [])]);
+    this.callers.update(dt);
+    this.callers.wants(wants);
     for (const id of this.is.keys()) if (!wants.has(id)) this.is.delete(id);
     const two = [...wants].filter(e => e[1].does === 'spar').map(e => e[0]);
     if (two.length === 2) this.#spars(two, dt);
@@ -152,7 +159,8 @@ export class Behind {
           k = base.tall ?? 1;
         put({ plays: { name: 'liftsstone', t: u }, yaw: o.yaw });
         house.crowd.also.push({ thing: 'boulder', T: { at: [at.x + o.x - sin(o.yaw) * (on + 0.03) * k, at.y + up * k, at.z + o.z - cos(o.yaw) * (on + 0.03) * k], X: [cos(o.yaw), 0, -sin(o.yaw)], Y: [0, 1, 0], Z: [sin(o.yaw), 0, cos(o.yaw)] } }); // prettier-ignore
-      } else put({ act: q.does === 'leans' ? 'idle-foldarms' : 'idle-subtle', yaw: o.yaw });
+      } else
+        put({ act: { leans: 'idle-foldarms', says: 'idle-talking' }[q.does] ?? 'idle-subtle', yaw: o.yaw });
     }
   }
   #bare(o) {
@@ -253,6 +261,7 @@ export class Behind {
         const d = hypot(at.x + (q.x ?? q[0]) - st.x, at.z + (q.z ?? q[1]) - st.z);
         if (d < r) l.push({ d: d * 0.5, label, act, ...more });
       };
+    this.callers.within(l);
     if (this.lives) {
       for (const [what, q, label] of [
         ['sack', spots.sack, 'Work at the sack'],
@@ -276,6 +285,30 @@ export class Behind {
     }
     if (least) l.push({ d: least.d * 0.45, label: `Talk to ${this.house.rules.name(least.id).replace(/,.*$/, '')}`, act: () => page.talks(least.id) }); // prettier-ignore
   }
+  // On to the sand with one of them: they show how it is done, or it is for practice, or it is meant (lesson.js). n: their name
+  onSand(id, kind, n) {
+    const { house, back, g } = this,
+      { calls } = house.rules,
+      foe = calls.foe();
+    return house.spars(id, kind, (over, bout) => {
+      const [me] = bout.men;
+      // they stand where it has left them
+      const o = this.is.get(id),
+        [, they] = bout.men;
+      if (o) Object.assign(o, { x: they.x, z: this.plan.spots.sand[2] + they.z, yaw: they.yaw, goal: null });
+      if (kind === 'meant') {
+        back.comes(me);
+        calls.beat(id, over.won);
+        g.hint(over.won ? `${n} sits up, and feels for a tooth. Somebody from the house has come running with a bucket. “Not for NOTHING,” they shout. “Tonight! When they have PAID!”` : `You look at the roof for a while. “That was for nothing,” says somebody from the house, and pours a bucket over you. “Do it again tonight, and you get coin for it.”`, 8); // prettier-ignore
+        return;
+      }
+      if (over.how !== 'left') back.trains('spars', id);
+      back.turns(id, 'you', 0.06);
+      if (kind !== 'shows') return g.hint(over.how === 'left' ? '“As you like,” says ' + n + '.' : `${n} has hit you where you leave yourself open, and then again, and then has told you why.`, 6); // prettier-ignore
+      const f = foe && foe !== id && house.rules.name(foe).replace(/,.*$/, '');
+      g.hint(`“You are not hopeless,” says ${n}.${f ? ` “It is ${f} tonight, and you two are the first.` : ' “'} Until the lamps are lit the day is yours: the sack, the stones, the rope. Three times, more does not help. And eat something.”`, 11); // prettier-ignore
+    });
+  }
   // An hour goes by there, or a night: whoever plays is where they were, and everybody else is somewhere.
   passes(to, words) {
     const { g, house } = this;
@@ -284,6 +317,7 @@ export class Behind {
       st.T = to;
       g.living?.advance?.(g.date());
       this.is.clear();
+      this.callers.clear();
       this.spar = null;
       house.again();
       if (house.now) house.now.seats = null;

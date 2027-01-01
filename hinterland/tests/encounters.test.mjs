@@ -143,11 +143,11 @@ test('a true plea ends with somebody carried home, and a false one with a fight 
     draws();
     walk(g, 0.5);
     assert.ok([...people.fray.values()].some(f => f.mode === 'fight'));
-    const loot = g.roads.trade.gang(m.gang).loot;
+    const had = g.roads.trade.gang(m.gang).coin ?? 0;
     if (end === 'lost') {
       assert.equal(typeof e.beaten(people.list[0]), 'string');
       assert.equal(st.bag.coin, 0);
-      assert.equal(g.roads.trade.gang(m.gang).loot, loot + 30);
+      assert.equal(g.roads.trade.gang(m.gang).coin, had + 30);
     } else {
       for (const f of people.fray.values()) f.mode = end === 'won' ? 'down' : 'back';
       walk(g, 2);

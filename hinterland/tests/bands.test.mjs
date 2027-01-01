@@ -351,7 +351,8 @@ test('a band with more than it can eat, and no fear of strangers, carries food t
   for (let seed = 1; seed < 40 && !done; seed++) {
     const t = new Trade(net(), new Ledger(), seed),
       heard = [];
-    t.ledger.on(['left food', 'made a gift'], e => heard.push(e));
+    // what they are like on that day: in the years after it they may change
+    t.ledger.on(['left food', 'made a gift'], e => heard.push({ ...e, ways: { ...t.bands.of(e.by)?.ways } }));
     t.advance(3 * 96);
     lands++;
     const gift = heard.find(e => e.kind === 'made a gift');
@@ -364,8 +365,8 @@ test('a band with more than it can eat, and no fear of strangers, carries food t
   assert.ok(gave.length >= 3 && gave.every(e => e.to === gift.to), 'always to the same place');
   assert.ok(t.s.nodes[gift.to].gift.by === gift.by && t.s.nodes[gift.to].gift.what === gift.what);
   assert.notEqual(t.node[gift.to].kind, 'city');
-  const b = t.bands.of(gift.by);
-  if (b) assert.ok(b.ways.gives >= 3 && b.ways.guests > 0.4 && !b.ways.ate);
+  const b = gift;
+  assert.ok(b.ways.gives >= 3 && b.ways.guests > 0.4 && !b.ways.ate, JSON.stringify(b.ways));
   for (const e of [gave[0], gift]) {
     const s = told(e, id => t.node[id]?.name ?? t.bands.of(id)?.name ?? String(id));
     assert.ok(s.length > 30 && !/undefined/.test(s), s);

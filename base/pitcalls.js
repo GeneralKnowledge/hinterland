@@ -173,7 +173,12 @@ export class Calls {
     if (won) this.back.s.plans = this.back.s.plans.filter(p => p.by !== id || p.to !== 'you');
   }
   hand(id, yes) {
-    this.back.turns(id, 'you', yes ? 0.34 : -0.15);
+    const { back, s } = this;
+    back.turns(id, 'you', yes ? 0.34 : -0.15);
+    // whoever has meant it does not come the same night; whoever has spat still may
+    if (!yes || back.likes(id, 'you') < -0.2) return;
+    s.shook = { id, day: this.day };
+    back.s.plans = back.s.plans.filter(p => p.by !== id || p.to !== 'you');
   }
 
   // ---------------------------------------------------------------- the night
@@ -184,7 +189,11 @@ export class Calls {
     if (!pit.s.you.lives || back.s.plans.some(p => p.to === 'you')) return;
     const foe = last && this.day - last.day < 2 && last.won && last.how !== 'did not come' && last.foe, // prettier-ignore
       can = id =>
-        id && back.lives.includes(id) && id !== back.s.sworn && !back.s.plans.some(p => p.by === id);
+        id &&
+        back.lives.includes(id) &&
+        id !== back.s.sworn &&
+        !(id === this.s.shook?.id && this.day - this.s.shook.day < 2) &&
+        !back.s.plans.some(p => p.by === id);
     if (can(foe) && back.likes(foe, 'you') < -0.2 && this.#h(foe, 2) < 0.75) return void back.s.plans.push({ by: foe, to: 'you', what: 'hand' }); // prettier-ignore
     if ((back.purse?.coin ?? 0) + (pit.s.you.due ?? 0) < RICH) return;
     const thief = this.#sorted(1).find(id => can(id) && back.likes(id, 'you') < 0.12);

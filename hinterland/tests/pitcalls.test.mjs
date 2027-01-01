@@ -116,6 +116,16 @@ test('in the night: whoever wakes sees who it is, and whoever takes hold of them
   assert.equal(seen['grabs0.05'], null);
   assert.equal(seen.still1, null);
 });
+test('whoever has taken the hand of whoever plays, and meant it, does not stand before their straw the same night', () => {
+  const L = lodged(3, 30),
+    { back, calls, foe } = L;
+  for (const id of back.lives) if (id !== 'you' && id !== foe) back.turns(id, 'you', 1);
+  ends(L, true);
+  back.s.plans = [{ by: foe, to: 'you', what: 'hand' }];
+  calls.hand(foe, true);
+  calls.nightly();
+  assert.equal(calls.stirs, null);
+});
 test('whoever has won is worth more the next time, whoever they are', () => {
   const L = lodged();
   ends(L, true);

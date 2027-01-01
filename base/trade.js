@@ -1537,7 +1537,8 @@ export class Trade {
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
-    this.note('gathered', g, { by: g.id, name: g.name, why: because(near && s.nodes[near.id].hungry), w: 1 });
+    // why: what this gang came of, for whatever it does that nobody gave it a reason for (driven.js)
+    g.why = this.note('gathered', g, { by: g.id, name: g.name, why: because(near && s.nodes[near.id].hungry), w: 1 })?.id; // prettier-ignore
     return g;
   }
   // People who are there already make a band of their own, at a place of their own. names: who, but for the boss, who is nobody trade knows.
@@ -1550,7 +1551,7 @@ export class Trade {
       };
     s.gangs.push(g);
     (s.names ??= {})[g.id] = g.name;
-    this.note('gathered', g, { by: g.id, name: g.name, w: 1 });
+    g.why = this.note('gathered', g, { by: g.id, name: g.name, w: 1 })?.id;
     return g;
   }
   // ---- a price on somebody. What every city gives for a gang now: [{ side, coin }]. Nobody can give more than there is.

@@ -573,6 +573,7 @@ export class Village {
     if (heals && L.feel(p, you) > -0.45) add(heals.page(again));
     else add(g.healing?.offers(p, again));
     add(g.fields?.offers(trade, again));
+    add(g.wants?.lines(r.name));
     const ours = g.life?.now?.lines?.(p, again) ?? [], // what there is between the two of them, if one is of this place oneself
       named = ours.findIndex(x => x.head);
     l.push(...(named < 0 ? ours : ours.slice(0, named)));

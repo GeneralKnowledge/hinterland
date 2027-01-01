@@ -314,7 +314,8 @@ export class Memory {
       for (const f of ['thing', 'by', 'to']) if (ev[f] === from) ((ev[f] = to), told.add(+k));
     }
     if (told.size)
-      for (const id of [...this.known.keys()]) if (this.s.of[id]?.m.some(([k]) => told.has(k))) this.known.delete(id);
+      for (const id of [...this.known.keys()])
+        if (this.s.of[id]?.m.some(([k]) => told.has(k))) this.known.delete(id);
   }
   forget(id) {
     if (this.s.past) delete this.s.past[id];

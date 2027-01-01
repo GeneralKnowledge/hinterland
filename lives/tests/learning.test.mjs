@@ -109,10 +109,15 @@ test('whoever leaves while they learn and comes back years later has a place aga
       if (first?.how === 'taken') assert.equal(first.by, q);
       assert.deepEqual(check(b.w), []);
       const said = new Said(L);
-      for (const e of b.w.events) if (['tookagain', 'openedup'].includes(e.kind)) assert.ok(!/undefined|null|NaN/.test(said.what(null, e)));
+      for (const e of b.w.events)
+        if (['tookagain', 'openedup'].includes(e.kind))
+          assert.ok(!/undefined|null|NaN/.test(said.what(null, e)));
       live(L, 20);
     }
   assert.ok(how.nothing?.includes('again'), JSON.stringify(how));
-  assert.ok(how.another?.some(s => s.startsWith('taken')), JSON.stringify(how));
+  assert.ok(
+    how.another?.some(s => s.startsWith('taken')),
+    JSON.stringify(how),
+  );
   assert.ok(how.dead?.length && !how.dead.includes('again'), JSON.stringify(how));
 });

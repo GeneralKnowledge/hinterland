@@ -23,7 +23,8 @@ function begin(seed, day = 300) {
   world.advance(day);
   const clock = new Clock([{ hour: d => trade.advance(d) }, { hour: d => world.advance(d) }]);
   clock.begin(day);
-  for (const id in world.s.places) if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
+  for (const id in world.s.places)
+    if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
   const town = Object.keys(world.books).find(id => world.at(id).length > 20),
     R = trade.residents,
     wed = world.at(town).find(p => p.partner && p.job === 'guard' && world.who(p.partner)?.home === town) ?? world.at(town).find(p => p.partner && p.job !== 'leader' && world.who(p.partner)?.home === town), // prettier-ignore
@@ -105,4 +106,21 @@ test('whoever longs for home walks there, and is the one who left', () => {
   assert.equal(q?.node, node);
   assert.equal(R.road.length, 0);
   assert.ok(whys(g.deeds.find(e => e.kind === 'home after all')).includes(g.deeds.find(e => e.kind === 'set out for home').id)); // prettier-ignore
+});
+test('who sets out may take others along who were to be asked the same day', () => {
+  const { trade, R, node, world, town } = begin(4),
+    { homeagain: H, lives } = trade,
+    home = 'sand:' + Object.keys(world.books).find(id => id !== town && world.at(id).length > 5),
+    l = R.at(node).filter(p => p.free);
+  lives.s.past = {};
+  let n = 0;
+  H.r = () => 0;
+  H.sets = () => {
+    for (const id in lives.s.past) delete lives.s.past[id];
+    n++;
+  };
+  Object.defineProperty(trade, 'day', { value: Math.ceil(trade.day / 16) * 16 });
+  for (const p of l) lives.s.past[p.id] = { name: p.name, home, left: trade.day - 300, at: trade.day - 200, kin: {} }; // prettier-ignore
+  H.dawn();
+  assert.ok(l.length > 16 && n === 1, `${l.length} ${n}`);
 });

@@ -404,7 +404,9 @@ export class Farms {
       A = this.s.at[node],
       day = this.s.day;
     if (!A?.homes.length || this.somebody(q.was?.slice(5))) return null;
-    const kin = Object.keys(q.kin).map(k => /^farm:/.test(k) && this.somebody(+k.slice(5))).find(k => k?.node === node),
+    const kin = Object.keys(q.kin)
+        .map(k => /^farm:/.test(k) && this.somebody(+k.slice(5)))
+        .find(k => k?.node === node),
       h = kin?.h ?? A.homes.find(h => h.line === q.own?.line) ?? [...A.homes].sort((x, y) => x.folk.length - y.folk.length)[0], // prettier-ignore
       p = this.#person(o, q.sex ?? 0, q.age, day);
     if (q.was) p.id = +q.was.slice(5);

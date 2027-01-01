@@ -17,7 +17,16 @@ const { max, min, floor } = Math,
   BY = { wed: 0.3, parent: 0.35, child: 0.2, sibling: 0.12, house: 0.15 },
   ORDER = ['wed', 'parent', 'child', 'sibling', 'house'],
   GONE = { robber: 0.35, wild: 0.15, levy: -0.25, war: -0.25 }, // how far they think it was the other's own doing
-  HARM = ['raided', 'robbed', 'helped themselves', 'took the beast', 'sacked', 'took the place', 'hides stolen', 'mauled'],
+  HARM = [
+    'raided',
+    'robbed',
+    'helped themselves',
+    'took the beast',
+    'sacked',
+    'took the place',
+    'hides stolen',
+    'mauled',
+  ],
   LEFT = ['gone wild', 'went with the wolf', 'taken for the army', 'left with the debt', 'went to the sea'],
   AWAY = 12; // days: nobody asks where somebody was who was at the market
 
@@ -68,7 +77,12 @@ export class HomeAgain {
       debt = trade.owns.s.words.find(w => w.by === id) ?? trade.ledger?.deeds({ kind: 'left with the debt', since: past.left }, 9).find(e => e.of === p.name && e.node === node), // prettier-ignore
       h = { id, node, day, went: past.left, why: past.why, harm: harm.map(e => e.id), ...(debt && { debt: debt.id ?? debt.e }), todo: ['kin', 'kin', 'kin', 'work', 'house', 'neighbour'], met: [] }; // prettier-ignore
     const left = trade.ledger?.deeds({ since: past.left - 1 }, 4000).find(e => LEFT.includes(e.kind) && e.name === p.name && e.day <= past.left + 1); // prettier-ignore
-    h.e = this.#note('home after all', h, p, { what: past.why, n: away, why: because(why ?? past.e ?? left?.id), w: 2 })?.id;
+    h.e = this.#note('home after all', h, p, {
+      what: past.why,
+      n: away,
+      why: because(why ?? past.e ?? left?.id),
+      w: 2,
+    })?.id;
     past.back = h.e;
     this.l.push(h);
     return h;
@@ -104,8 +118,8 @@ export class HomeAgain {
       ids = Object.keys(all);
     // one in so many is asked each day, in turn
     for (let i = day % 16; i < ids.length; i += 16) {
-      const o = all[ids[i]];
-      if (!o.at || day - o.at < YEAR || !o.home || !trade.s.nodes[o.home] || this.r() > 0.03) continue;
+      const o = all[ids[i]]; // gone, if they have just left with somebody who was asked before them
+      if (!o?.at || day - o.at < YEAR || !o.home || !trade.s.nodes[o.home] || this.r() > 0.03) continue;
       const p = residents.person(ids[i]);
       if (!p || p.gone || !p.free || p.node === o.home) continue;
       const here = residents.kin(p.id).length,
@@ -134,7 +148,10 @@ export class HomeAgain {
   }
   #walks(m, { x, z }, home) {
     const b = this.trade.node[home];
-    Object.assign(m, { to: home, home: floor(this.trade.day) + 2 + floor(Math.hypot(x - b.x, z - b.z) / 1800) });
+    Object.assign(m, {
+      to: home,
+      home: floor(this.trade.day) + 2 + floor(Math.hypot(x - b.x, z - b.z) / 1800),
+    });
   }
   // Robbers who are no more: whoever got away, and had a home once, goes there, or anywhere. e: how it ended.
   scatters(g, e) {
@@ -179,7 +196,13 @@ export class HomeAgain {
       ],
       v = (BY[k.is] ?? 0.1) + 0.7 * this.feels(k.id, h.id) + 0.3 * k.p.care - 0.07 * years - weighs.reduce((n, [w]) => n + w, 0), // prettier-ignore
       why = because(h.e, ...weighs.filter(([w], i) => i && w > 0).map(([, e]) => e)),
-      say = { by: k.id, of: k.p.name, is: k.is, why, what: h.debt ? 'debt' : h.harm.length ? 'harm' : undefined };
+      say = {
+        by: k.id,
+        of: k.p.name,
+        is: k.is,
+        why,
+        what: h.debt ? 'debt' : h.harm.length ? 'harm' : undefined,
+      };
     if (v > 0.3) {
       this.#note('was taken in', h, p, { ...say, w: 1 });
       this.#felt('held', k.id, h.id, 0.35);

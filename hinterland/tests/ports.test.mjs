@@ -122,7 +122,15 @@ test('a boat stays whose it is: somebody who goes to live in the wild leaves it 
       lender = t.needs.people.at('hartholm')?.[0] ?? t.residents.at(t.set.nodes.find(n => t.residents.at(n.id)?.length && n.id !== 'saltwick').id)[0]; // prettier-ignore
     if (k < 0) continue;
     assert.equal(o.whose(key), P.name(me.id));
-    h.owes = { by: P.name(me.id), to: lender.id, name: lender.name, node: lender.node, n: 30, e: undefined, day: 300 };
+    h.owes = {
+      by: P.name(me.id),
+      to: lender.id,
+      name: lender.name,
+      node: lender.node,
+      n: 30,
+      e: undefined,
+      day: 300,
+    };
     // everybody else of that house is dead before long, so that somebody else comes to have the boat
     const b = t.bands.list.find(q => q.men.length),
       m = t.bands.fetches(t.residents.person(P.name(me.id)), 'hunger');
@@ -157,7 +165,10 @@ test('a boat stays whose it is: somebody who goes to live in the wild leaves it 
 test('no boat is ever without somebody who looks after it, and every one has an owner', () => {
   live(5, 300, (t, port, d) => {
     for (const [k, B] of port.s.boats.entries()) {
-      assert.ok(Object.values(port.s.houses).filter(h => h.boat === k).length <= 1, `boat ${k} on day ${d} has two houses`);
+      assert.ok(
+        Object.values(port.s.houses).filter(h => h.boat === k).length <= 1,
+        `boat ${k} on day ${d} has two houses`,
+      );
       if (!B.gone) assert.ok(t.owns.whose(`boat:saltwick.${k}`), `boat ${k} on day ${d} is nobody's`);
     }
   });

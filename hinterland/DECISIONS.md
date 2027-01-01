@@ -574,18 +574,6 @@ Reuben: "it shouldn't just be a decoration system. Furniture should have purpose
 - One sees the lid up, the door open, and which way the feet went. The name one has to hear from somebody there: it gets known by being seen, or by new shoes. Then one can ask for it back, or let them keep it, and both are talked about.
 - Some bring it back by themselves. Most of those who take something are not bad, and it weighs on them.
 
-## Tired, cold and hungry (1 January 2027)
-
-Reuben: "Gentle needs", no bars, and social: people invite you to eat.
-
-- One day without is nothing. After two one feels it, and a meal, a fire or a night's sleep puts it right at once. Nothing of it kills, and nobody is stopped from anything.
-- Each does one thing one can feel with the hands: hunger takes the breath out of running, cold keeps small wounds open and slows the legs, and tiredness slows a blow.
-- It is said in one sentence when it begins and one when it is bad; then it is silent. How one is stands at the top of "You".
-- What a night is worth depends on where one lies: the roof, its holes, the rain, the fire, the bed. In the morning one hears what was wrong.
-- Time that passed without the traveller (a jump, a prison, a long way by cart) never starves them: somebody gave them something.
-- Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
-- Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
-
 ## Strangers from far lands (1 January 2027)
 
 Reuben: "samurai comes, starts a family, gets a trade. Generations later, there's a slight Japanese twist to his family and their way of doing things." Many lands, and it may as well end badly.
@@ -645,6 +633,18 @@ Reuben: "not everyone should welcome somebody home".
 
 A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
 no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
+
+## Tired, cold and hungry (1 January 2027)
+
+Reuben: "Gentle needs", no bars, and social: people invite you to eat.
+
+- One day without is nothing. After two one feels it, and a meal, a fire or a night's sleep puts it right at once. Nothing of it kills, and nobody is stopped from anything.
+- Each does one thing one can feel with the hands: hunger takes the breath out of running, cold keeps small wounds open and slows the legs, and tiredness slows a blow.
+- It is said in one sentence when it begins and one when it is bad; then it is silent. How one is stands at the top of "You".
+- What a night is worth depends on where one lies: the roof, its holes, the rain, the fire, the bed. In the morning one hears what was wrong.
+- Time that passed without the traveller (a jump, a prison, a long way by cart) never starves them: somebody gave them something.
+- Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
+- Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
 
 ## Next
 

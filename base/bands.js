@@ -857,7 +857,13 @@ export class Bands {
     b.raid = { id: b.id, name: b.name, boss: go[0].n, x: b.x, z: b.z, loot: 0, coin: 0, bold: 1, to: n.id, men: go.map(m => ({ i: m.i, n: m.n, tier: 2, hp: 1.1 })) }; // prettier-ignore
     const p = trade.out('gang', 'gang', { id: null, x: b.x, z: b.z }, { gang: b.id, wild: b.id, men: b.raid.men, goal: [n.x, n.z], pace: 38 }); // prettier-ignore
     p.from = null;
-    p.why = this.#note(b, 'went raiding', { by: b.id, to: n.id, n: go.length, why: because(this.#sore(b, n.id)?.e), w: 1 })?.id;
+    p.why = this.#note(b, 'went raiding', {
+      by: b.id,
+      to: n.id,
+      n: go.length,
+      why: because(this.#sore(b, n.id)?.e),
+      w: 1,
+    })?.id;
     return true;
   }
   // For trade.js: those of a band who are out on a raid, where a gang is asked for by its name.

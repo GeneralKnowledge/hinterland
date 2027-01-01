@@ -442,11 +442,19 @@ function inside(stories) {
       const l = (rules.odd[rule] ??= []);
       if (!l.includes(t)) l.push(t);
     },
+    // somebody, a house or a place in the book of the two villages
+    inBook = id => {
+      try {
+        return b.is(id);
+      } catch {
+        return false;
+      }
+    },
     holds = () => {
       const { owns } = T,
         seen = new Map(),
         days = day() - begun,
-        known = id => id === 'you' || /^(at|guards|rider):/.test(id) || T.gang(id) || T.bands.of(id) || owns.is(id) || owns.awaits(id) || (b.w.people.some(p => p.id === id) && b.is(id)); // prettier-ignore
+        known = id => id === 'you' || /^(at|guards|rider):/.test(id) || T.gang(id) || T.bands.of(id) || owns.is(id) || owns.awaits(id) || inBook(id); // prettier-ignore
       for (const kind in owns.from)
         for (const [id, owner, holder] of owns.from[kind].all()) {
           const key = `${kind}:${id}`;

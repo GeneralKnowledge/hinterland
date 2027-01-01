@@ -129,6 +129,32 @@ const load = async seed => {
     for (const w of owns?.s.words ?? []) out.words.push([w.e, w.by, w.to, w.what, w.n]);
     return out;
   };
+  // Every change in how many live somewhere, by the line that made it: { 'trade.js:1915': [added, taken] }, for tools/people.mjs
+  let crowds = {};
+  const counted = () => {
+    for (const o of Object.values(T().s.nodes)) {
+      let n = o.folk;
+      if (Object.getOwnPropertyDescriptor(o, 'folk').set) continue;
+      Object.defineProperty(o, 'folk', {
+        enumerable: true,
+        configurable: true,
+        get: () => n,
+        set(v) {
+          const d = v - n;
+          n = v;
+          if (!d) return;
+          const by = new Error().stack
+              .split('\n')
+              .slice(2)
+              .find(l => !/ set | \[as folk\]|\.set \(/.test(l)), // a town whose book somebody else keeps
+            at = /([\w-]+\.js:\d+):\d+\)?$/.exec(by)?.[1] ?? '?',
+            c = (crowds[at] ??= [0, 0]);
+          c[d > 0 ? 0 : 1] += Math.abs(d);
+        },
+      });
+    }
+  };
+  counted();
   let size = null;
   const stands = (ms, most) => {
     const t = T().s,
@@ -192,8 +218,10 @@ const load = async seed => {
         }),
       ),
       size,
+      crowds,
     });
     size = null;
+    crowds = {};
   };
   // what is no number any more, and where
   const odd = o => {
@@ -254,6 +282,7 @@ const load = async seed => {
         try {
           g.recall(JSON.parse(JSON.stringify(g.shell.state())));
           T().near = () => false;
+          counted();
         } catch (e) {
           fault(g.date(), 'read back', e);
         }

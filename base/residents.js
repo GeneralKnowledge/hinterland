@@ -203,7 +203,16 @@ export class Residents {
         // where they lived before that, the last two
         before: old?.home && old.home !== from ? [[old.home, old.was], ...(old.before ?? [])].slice(0, 2) : old?.before, // prettier-ignore
         // from the wild on to the road: where they lived is still where they lived
-        ...(!self && old && { home: old.home, was: old.was, own: old.own, before: old.before, left: old.left, why: old.why, with: old.with }),
+        ...(!self &&
+          old && {
+            home: old.home,
+            was: old.was,
+            own: old.own,
+            before: old.before,
+            left: old.left,
+            why: old.why,
+            with: old.with,
+          }),
       };
     for (const k in p) if (p[k] === undefined) delete p[k];
     lives.hails(id, p);

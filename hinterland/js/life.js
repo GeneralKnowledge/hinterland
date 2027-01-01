@@ -18,6 +18,8 @@ import { Boxer } from './life/boxer.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
+import { First, ERA } from './life/first.js';
+import { Village } from './village.js';
 
 const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
@@ -92,6 +94,10 @@ export class Life {
     if (this.ahead) this.ahead.on = null;
     this.ahead = null;
   }
+  // A first evening in the fighting pit, from the title: nobody is asked anything. o: { ready, done }
+  pit(o) {
+    return this.begin(Boxer, { long: 1, ...o }); // nearly any house will do, and nobody wants to wait for it
+  }
   async begin(K, o = {}) {
     if (this.busy) return;
     this.busy = true;
@@ -112,6 +118,7 @@ export class Life {
             score: K.score(set, trade),
             seed: () => 1 + Math.random() * 1e6,
             wait,
+            ...(o.long && { long: o.long }),
             ...had,
             on: n =>
               show(
@@ -132,6 +139,38 @@ export class Life {
         ...now.opening().map(text => ({ text })),
         { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
       ]);
+    } finally {
+      this.busy = false;
+    }
+  }
+  // Somebody at once, and nothing to choose: whoever most is waiting for, on the morning of a feast (life/first.js). looks(): begin to search for them while the
+  // title is still up, a little at a time.
+  looks() {
+    if (this.first) return;
+    const st = { seed: 0, era: ERA, bag: {} },
+      spare = (this.spare ??= new Village({ date: () => ERA + 0.09, st: {}, shell: {}, woods: { people: { list: [] } } }, { world: () => null, awake: () => false })); // prettier-ignore
+    spare.g.st = st;
+    this.first = new First({ village: spare, st });
+  }
+  async begins(o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    this.#forget();
+    const { g } = this;
+    try {
+      this.looks();
+      const { first } = this,
+        show = () => this.#page('One moment', [{ text: 'Two villages are living through the years before you come to them. Nobody has written what happens there. Just now:' }, ...first.news().map(t => ({ text: `${t[0].toUpperCase()}${t.slice(1)}.` }))]); // prettier-ignore
+      show();
+      const every = setInterval(show, 1100),
+        { seed, kept, p } = o.as ?? (await first.done());
+      clearInterval(every);
+      first.stop();
+      this.first = null;
+      g.afresh(seed, undefined, ERA);
+      g.village.load(kept); // as they stand: they have just lived through it
+      while (!g.village.lives(30)) await new Promise(r => setTimeout(r));
+      await this.#as(p, o, () => this.now.first());
     } finally {
       this.busy = false;
     }
@@ -172,8 +211,8 @@ export class Life {
       { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]))], quiet: true }, // prettier-ignore
     ]);
   }
-  async #as(p, o) {
-    if (this.busy) return;
+  async #as(p, o, then) {
+    if (this.busy && !then) return;
     this.busy = true;
     const { g } = this;
     this.#page(called(g.village.L, p), [{ text: 'A moment, while the others get up.' }]);
@@ -189,6 +228,7 @@ export class Life {
     }
     g.visit(now.start(), { again: true, all: 'near' });
     this.busy = false;
+    then?.();
     this.#page(now.name, [
       ...now.opening().map(text => ({ text })),
       { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },

@@ -100,6 +100,7 @@ export function walking(g) {
   function walk(dt, want = g.shell.hands.want()) {
     if (g.flight.on) return g.flight.step(dt);
     if (g.life.aboard) return g.life.row(dt, want);
+    if (g.life.now?.table?.seated(dt, want)) return; // on a bench, among others (life/table.js)
     if (vale.rooms.now?.club?.walks?.(dt, want)) return; // in the ring of a fighting pit
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;

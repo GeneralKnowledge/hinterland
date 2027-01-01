@@ -19,6 +19,7 @@ import { begin as more } from 'lives/more.js';
 import { Stock } from './village/stock.js';
 import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
+import { FROM } from './feastday.js';
 import { hash } from 'base/random.js';
 import { GEAR } from 'base/crowd.js';
 
@@ -87,6 +88,7 @@ export class Village {
     this.L.poor.begin(); // those who have nothing (lives/poor.js)
     this.L.omens.begin(); // what somebody says will happen (lives/omens.js)
     this.L.signs.begin(this.g.st.seed); // when the sun goes dark, and who knows of it (lives/signs.js)
+    this.L.feasts.late = true;
     this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
@@ -169,6 +171,7 @@ export class Village {
     const end = performance.now() + ms;
     if (this.owes) this.#tells();
     while (this.b.day < this.today && performance.now() < end) {
+      this.#sits();
       this.L.step();
       this.#housed();
       this.#tells();
@@ -177,7 +180,13 @@ export class Village {
       this.#late();
       this.#news();
     }
+    if (this.b.day >= this.today && this.g.date() % 1 >= FROM - 0.002) this.#sits();
     return this.b.day >= this.today;
+  }
+  // On a feast day everybody goes to the tables when it is time, and only then it is settled how full they are.
+  #sits() {
+    const n = this.b.w.events.length;
+    if (this.L.feasts.sits()) this.#news(n);
   }
   // Whoever has gone on from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
   #gone(
@@ -209,11 +218,11 @@ export class Village {
     for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
   }
   // What the carters take along from here.
-  #news() {
+  #news(from = 0) {
     const { b, L } = this,
       { trade } = this.g.roads ?? {};
     if (!trade || this.#before()) return;
-    for (let i = b.w.events.length; i-- && b.w.events[i].day >= b.day - 1;) {
+    for (let i = b.w.events.length; i-- > from && b.w.events[i].day >= b.day - 1;) {
       const e = b.w.events[i],
         node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
       if (e.day === b.day && e.by !== L.rest.you && e.to !== L.rest.you) ofVillage(trade, node, e, id => id && b.get(id).name, id => id); // prettier-ignore
@@ -509,8 +518,17 @@ export class Village {
   // ---------------------------------------------------------------- talking
   #line(p, n) {
     if (!this.ready || !this.b.is(p)) return null;
-    const l = this.said.lines(p);
-    return l[n % l.length];
+    if (this.L.age(p) < 3) return ''; // they cannot talk yet
+    // Nobody says the same twice on one day to somebody who walks past, nor what another has just said; and whoever has come with something of their own says that.
+    if (this.g.life?.now?.callers?.now?.p === p) return '';
+    if (this.passed?.day !== this.b.day) this.passed = { day: this.b.day, said: new Set() };
+    const { said } = this.passed,
+      bare = x => x.replace(/\b[Mm]y [\w-]+ (?=[A-Z])/g, '').slice(0, 60), // whoever it is to them, it is the same story
+      sits = this.L.feasts.today(this.b.place(p)) && this.g.date() % 1 < 0.6, // it is still going on
+      l = this.said.lines(p).filter(x => !said.has(bare(x)) && !(sits && / was kept in /.test(x))),
+      text = l[n % l.length];
+    if (text) said.add(bare(text));
+    return text ?? '';
   }
   // Which of the families somebody seen out there belongs to, by their id in the book, or null.
   family(o) {
@@ -551,12 +569,16 @@ export class Village {
       },
       post = L.job(p),
       learns = L.learning.of(p),
-      trade = b.get(L.home(p)).trade;
+      trade = b.get(L.home(p)).trade,
+      own = g.life?.now?.me,
+      kin = own && b.is(own) && L.kin.of(own, p)?.word,
+      come = g.life?.now?.comes?.(p, again); // they have come because they want something themselves (life/callers.js)
     l.push({
-      text: this.reply ?? said.hail(p),
-      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.${!this.reply && L.afar.greets(p) ? ` ${cap(L.afar.greets(p))}.` : ''}`, // prettier-ignore
+      text: this.reply ?? come?.says ?? said.hail(p),
+      small: `${kin ? `Your ${kin}. ` : ''}${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.${!this.reply && !come && L.afar.greets(p) ? ` ${cap(L.afar.greets(p))}.` : ''}`, // prettier-ignore
       mark: L.feel(p, you),
     });
+    if (come) return [...l, ...come.rows];
     // What can be done at once stands together; a part with a name of its own comes after it (base/parley.js).
     const later = [],
       add = (lines = []) => {

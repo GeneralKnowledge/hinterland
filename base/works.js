@@ -1017,7 +1017,7 @@ function setHearth(o, h) {
   if (!p) return null;
   const H = o.plan ? heights(o.plan, h) : { base: 0.36, top: 2.7, ridge: 4.3 },
     at = s => [p.x + s * Math.sin(p.yaw), p.z + s * Math.cos(p.yaw)];
-  return { fire: at(-0.1), back: at(0.1), yaw: p.yaw, base: H.base, top: Math.max(H.top + 1.6, Math.min(H.ridge + 0.55, H.top + 2.6)) }; // prettier-ignore
+  return { fire: at(-0.1), back: at(0.1), yaw: p.yaw, base: H.base, top: Math.max(H.top + 1.6, Math.min(H.ridge + 0.95, H.top + 2.6)) }; // prettier-ignore
 }
 export class Works {
   // homes: Homes, whose materials and list of drawn things are used. ground(x, z): how high the ground is.

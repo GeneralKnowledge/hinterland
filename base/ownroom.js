@@ -118,7 +118,7 @@ export function tempted(holds, { care, hungry, poor }) {
     eats = food ? hungry : 0,
     wants = rest > 0 ? 0.75 * poor + 0.05 * log2(1 + rest) : 0,
     gain = max(eats, wants) + 0.45 * (1 - care),
-    cost = 0.55 + 0.5 * care;
+    cost = 0.8 + 0.4 * care;
   if (gain <= cost) return null;
   const took = {};
   let back = 9; // what one pair of arms can carry

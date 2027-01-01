@@ -36,6 +36,8 @@ export const WORK = {
 const ONE = ['wife', 'husband', 'mother', 'father'],
   // what somebody was accused of
   DEED = { squeezed: 'taking more than the toll', theft: 'stealing', waived: 'letting people through without the toll', lookedaway: 'looking away', hushed: 'asking money for silence', tookback: 'taking what was not theirs', spared: 'sparing a friend', slighted: 'giving a post to a friend', struck: 'striking somebody', killed: 'killing', defaulted: 'not paying a debt', bribed: 'paying people to be on one side', forbidden: 'going on with what was forbidden' }; // prettier-ignore
+// Strangers in the forest have no place in the record but what was written down when it happened.
+const foe = ({ more: m }, first) => (m.name ? `${m.name}${m.of ? ` of ${m.of}` : ''}` : m.of ? (first ? up(m.of) : m.of) : first ? 'Somebody' : 'somebody'); // prettier-ignore
 const NOTABLE = 0.2; // from here on a feeling is worth a word
 
 export class Said {
@@ -142,7 +144,13 @@ export class Said {
       case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
       case 'takenin': return `${S} took in ${e.who.map(x => this.b.get(x).name).join(' and ')}, who had nobody left`;
       case 'leader': return `${S} became ${e.place ? `the one who speaks for ${this.b.get(e.place).name}` : 'leader'}`;
-      case 'died': return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth', fall: ' of a fall', war: ' in the war', 'something in the night': ' of something that came in the night' }[e.what] ?? ''}`;
+      case 'setupon': return e.more.began ? `${O} and the others fell out with ${foe(e)} on the forest road` : `${foe(e, true)} set upon ${O} on the forest road`; // prettier-ignore
+      case 'died': {
+        // by whom, if whoever tells it knows
+        const f = e.what === 'violence' && e.why.map(i => this.b.get(i)).find(x => x.kind === 'setupon' && (!me || this.b.knows(me, x.id)));
+        if (f) return `${this.name(me, e.to, 'by')} was killed by ${foe(f)}, on the forest road`; // prettier-ignore
+        return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth', fall: ' of a fall', war: ' in the war', 'something in the night': ' of something that came in the night' }[e.what] ?? ''}`;
+      }
       case 'trade': return `${this.name(me, e.who[0], 'by')} began to bake`;
       case 'gave': return `${S} gave ${O} ${of(e)}`;
       case 'struck': return `${S} struck ${O}`;

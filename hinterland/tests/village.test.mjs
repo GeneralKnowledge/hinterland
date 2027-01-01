@@ -541,3 +541,30 @@ test('who has ale, and who lives in which house, is the same whether anybody is 
   }
   assert.ok(some > 4, `${some}`);
 });
+
+test('whoever falls on the forest road fell by somebody, and only those who were there or were told of it can say by whom', () => {
+  let fell = 0,
+    told = 0,
+    dark = 0;
+  for (let seed = 1; seed < 12 && !(fell > 5 && told && dark); seed++) {
+    const g = game(seed);
+    g.village.who();
+    g.wake();
+    g.go(200);
+    const { b, said } = g.village;
+    for (const e of b.w.events.filter(e => e.kind === 'died' && e.day > 0 && e.what === 'violence')) {
+      const f = e.why.map(i => b.get(i)).find(x => x.kind === 'setupon');
+      assert.ok(f?.more.name && f.more.of, `world ${seed}, ${e.to}: a name, and whose they were`);
+      assert.equal(f.to, e.to);
+      assert.ok(said.what(null, e).includes(f.more.name));
+      fell++;
+      for (const k of b.w.knows.filter(k => k.of === e.id && b.is(k.who))) {
+        const knows = !!b.knows(k.who, f.id);
+        assert.equal(said.what(k.who, e).includes(f.more.name), knows);
+        knows ? told++ : dark++;
+      }
+    }
+    assert.deepEqual(check(b.w), []);
+  }
+  assert.ok(fell > 5 && told && dark, `${fell} ${told} ${dark}`);
+});

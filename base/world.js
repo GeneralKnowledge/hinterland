@@ -1209,7 +1209,7 @@ export class World {
     }
     for (const c of s.parties) if (c.who.includes(p.id)) c.who = c.who.filter(i => i !== p.id);
     if (led) this.#fall(led, e, of === 'violence');
-    if (this.kept[p.home]) this.onDie?.(p, of, by);
+    if (this.kept[p.home]) this.onDie?.(p, of, by, e);
     return e;
   }
   // The one who spoke for a people is gone. Once, and another steps up, though not everyone may agree who. Again and again, and there is

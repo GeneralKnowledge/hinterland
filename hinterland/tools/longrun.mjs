@@ -1,6 +1,6 @@
 // Many worlds for years with nobody playing, the whole game and not only its trade: what happens in them, what breaks, what dies out, what grows without end.
 //   node hinterland/tools/longrun.mjs <folder> [worlds: 1-8 or 3,7] [years=4] [at once=3]
-//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`), how things stand every 8 days (`s`), what threw (`x`)
+//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`), who died in the villages and whom they leave (`t`), how things stand every 8 days (`s`), what threw (`x`)
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +26,7 @@ const load = async seed => {
         return 'THREW ' + e.message;
       }
     };
+  const FIRST = 50000; // as in village.js
   const began = performance.now();
   g.afresh(seed);
   g.living.settle();
@@ -59,12 +60,56 @@ const load = async seed => {
         newer(c.name + ' stories', S?.stories?.events);
       }
     };
+  // Everybody who dies in the two villages, with what only this moment knows: who was left of the family, where they were, and what called for it.
+  const mourns = () => {
+    const { L, b, world } = g.village;
+    if (!L || L.mourned) return;
+    L.mourned = true;
+    const { die } = L,
+      near = l => l.filter(q => q && b.is(q)).map(q => ({ id: q, name: b.get(q).name, age: Math.round(L.age(q)) }));
+    L.die = (p, what, why) => {
+      const r = b.get(p),
+        w = g.village.world ?? world,
+        o = w?.s.people[FIRST + +p.slice(1)] ?? Object.values(w?.s.people ?? {}).find(q => q.dead && Math.abs(q.dead - w.day) < 1 && q.name === r.name), // prettier-ignore
+        of = o && w.s.log.findLast(e => e.kind === 'died' && e.who?.[0] === o.id),
+        chain = (e, n = 0) => e && { kind: e.kind, folk: e.folk, by: e.by, place: e.place ?? e.road, lost: e.lost, won: e.won, n: e.n, of: e.of, why: n < 4 ? (e.why ?? []).map(i => chain(w.event(i), n + 1)).filter(Boolean) : [] }, // prettier-ignore
+        // with whom they were out, and against whom
+        fray = of && w.event(of.why?.[0]),
+        mine = fray?.sides?.[0].includes(o.id) ? 0 : 1,
+        troop = l => l && (c => c && { kind: c.kind, folk: c.folk, from: c.from, to: c.to, n: c.who.length, home: !!c.homeward, lead: w.s.people[l[0]]?.name, job: w.s.people[l[0]]?.job })(w.s.parties.find(c => c.who.includes(l[0]) || (l.includes(o.id) && c.id === o.away))), // prettier-ignore
+        fight = fray?.sides && { kind: fray.kind, began: !mine, won: fray.won, road: fray.road, ours: troop(fray.sides[mine]), theirs: troop(fray.sides[1 - mine]), foe: w.s.people[fray.sides[1 - mine][0]]?.name }, // prettier-ignore
+        rec = words(() => ({
+          id: p,
+          name: r.name,
+          age: Math.round(L.age(p)),
+          sex: r.sex,
+          what,
+          why: (why ?? []).map(i => b.w.events.find(e => e.id === i)).filter(Boolean).map(e => ({ kind: e.kind, by: e.by && b.get(e.by)?.name, what: e.what })), // prettier-ignore
+          place: b.get(b.place(p))?.name,
+          post: b.w.posts.filter(x => x.end == null && x.held.some(h => h.until == null && h.who === p)).map(x => x.what), // prettier-ignore
+          came: r.parents?.length || r.mother ? 'family' : 'alone',
+          ill: !!r.ill,
+          hungry: L.rest.hungry[L.home(p)] ?? 0,
+          wed: near([L.kin.wed(p)]),
+          kids: near(L.kin.children(p)),
+          parents: near(L.kin.parents(p)),
+          home: near(b.members(L.home(p)).filter(q => q !== p)),
+          forest: o && { of: of?.of, job: o.job, away: o.away, health: o.health, fight, chain: chain(of) },
+          from: new Error().stack.split('\n').slice(2, 9).map(l => l.trim().split(' ')[1]?.replace(/^.*\//, '') + ':' + (l.match(/:(\d+):\d+\)?$/)?.[1] ?? '')), // prettier-ignore
+        })),
+        e = die.call(L, p, what, why);
+      put('t', { day: g.date(), e, who: rec });
+      return e;
+    };
+  };
   let size = null;
   const stands = (ms, most) => {
     const t = T().s,
       V = g.village.b?.w,
       r = x => Math.round(x * 100) / 100,
-      alive = V?.people.filter(p => p.dead == null) ?? [];
+      alive = V?.people.filter(p => p.dead == null) ?? [],
+      K = g.village.L?.kin,
+      old = p => g.village.L.age(p.id);
     put('s', {
       day: g.date(),
       ms: r(ms),
@@ -100,6 +145,10 @@ const load = async seed => {
       village: {
         alive: Object.fromEntries((V?.folks ?? []).map(f => [f.name, alive.filter(p => p.folk === f.id).length])),
         born: V?.people.length,
+        // who could have children, and who has: women of 17 to 42, those of them who live with their husband, grown people without anybody, and how old all are
+        women: (l => l && [l.length, l.filter(p => K.wed(p.id) && g.village.L.home(K.wed(p.id)) === g.village.L.home(p.id)).length])(K && alive.filter(p => p.sex === 1 && old(p) > 17 && old(p) < 42)), // prettier-ignore
+        single: K && alive.filter(p => old(p) > 17 && old(p) < 50 && !K.wed(p.id)).length,
+        ages: K && alive.reduce((l, p) => ((l[Math.min(8, Math.floor(old(p) / 10))] += 1), l), Array(9).fill(0)),
         houses: V?.households.filter(h => h.end == null).length,
         posts: V?.posts.filter(o => o.end == null).map(o => [o.what, o.held.some(h => h.until == null)]),
         ties: V?.ties.length,
@@ -153,6 +202,7 @@ const load = async seed => {
         } catch (e) {
           fault(g.date(), 'hour', e);
         }
+        mourns();
         most = Math.max(most, performance.now() - t);
       }
       ms += performance.now() - t0;
@@ -185,6 +235,9 @@ const load = async seed => {
         }
       await new Promise(r => setTimeout(r));
     }
+    // who of those alive knows by whose hand somebody died
+    const V = g.village.b;
+    if (V) put('z', { day: g.date(), knows: V.w.events.filter(e => e.kind === 'setupon').map(e => [e.to, e.more.name, e.who.length, V.w.knows.filter(k => k.of === e.id && V.is(k.who)).length]) }); // prettier-ignore
     const o = out;
     out = [];
     return o.join('\n') + '\n';

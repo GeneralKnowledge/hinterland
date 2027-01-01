@@ -158,6 +158,37 @@ function tell(w, p, e) {
     case 'skirmish':
     case 'fight at the crossing':
       return `There was a fight ${w.set.words?.roads?.[e.road] ? 'at ' + road(e.road) : e.road ? 'on the road' : 'out in the open'} ${t}. ${e.road || e.w > 1 ? 'Someone has piled stones where it was.' : e.folk === us || e.against === us ? (e.won === us ? 'They ran.' : 'We did not win it.') : 'We heard it from here.'}`;
+    // a road that has killed somebody, and what was tried (perils.js)
+    case 'warned':
+      return here ? `They told us at ${place(e.from)} what happened to ${e.n > 1 ? 'their people' : 'one of theirs'} out there. We tell our carts.` : e.from === p.home ? `We told them at ${place(e.place)}. You would want to be told.` : null; // prettier-ignore
+    case 'cart waits':
+      return e.who[0] === p.id
+        ? `I am not taking that cart out by myself.${e.held ? ` ${n(e.who[1])} will not hear of it either.` : ''}`
+        : e.who[1] === p.id
+          ? `I told ${n(e.who[0])}: with somebody, or not at all.`
+          : here
+            ? `The cart for ${place(e.to)} stood here for days. Nobody would take it alone.`
+            : null;
+    case 'road feared':
+      return here ? 'Our people go round that stretch now, if they go at all. You know the one. Or you will.' : `At ${place(e.place)} they are afraid of their own road.`; // prettier-ignore
+    case 'nobody would go':
+      return here ? `Somebody should go out there and put an end to it. We all said so ${t}. Then everybody looked at the floor.` : null;
+    case 'guards refused':
+      return here ? `We asked ${place(e.to)} for a few spears ${t}. They were sorry to hear of our trouble.` : e.to === p.home ? `${place(e.place)} wanted guards from us. We have our own roads to look after.` : null; // prettier-ignore
+    case 'guards lent':
+      return here ? `${place(e.to)} sent people to look after the road.${e.n ? ` It cost us ${e.n} coin.` : ' They asked nothing for it.'}` : e.to === p.home ? `Some of ours went out for ${place(e.place)} ${t}. It is our road too.` : null; // prettier-ignore
+    case 'watch set out':
+      return e.who.includes(p.id) ? 'We went out there together, to see who it was.' : null;
+    case 'watch came home':
+      return !here && e.from !== p.home
+        ? null
+        : e.n
+          ? `They found them, out there. ${e.dead ? 'Not all of ours came back, but the others ran.' : 'They ran like hares.'} It may be quiet for a while.`
+          : e.dead
+            ? 'They went out to clear the road, and came home fewer.'
+            : 'They lay out there two nights and saw nobody. So it is safe, or they were seen first.';
+    case 'watch never came home':
+      return here ? `They went out to clear the road ${t}. None of them has come back.` : null;
     case 'gates shut':
       return e.folk === us
         ? `We do not sell to ${folk(e.against)}. Not since ${t}. ${why ? 'They know why.' : ''}`

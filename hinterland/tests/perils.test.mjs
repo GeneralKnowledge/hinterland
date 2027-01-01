@@ -91,8 +91,8 @@ test('over some worlds everything is tried, and it does not always help', () => 
           n[k] = (n[k] ?? 0) + 1;
         }
     }
-    // nobody who was sent to look after a road robs the carts on it
-    for (const e of w.s.log) if (e.kind === 'robbed' && e.watch) assert.ok((w.s.folks[e.folk].regard[e.against] ?? 0) < -0.3 || set.roam.folks.includes(e.against));
+    // whoever is sent to look after a road robs nobody of the place that asked for it
+    for (const e of w.s.log) if (e.kind === 'robbed' && e.watch) assert.notEqual(e.against, w.s.places[e.watch].folk);
     for (const q of Object.values(w.s.places)) assert.ok(Number.isFinite(q.coin));
   }
   for (const k of all)

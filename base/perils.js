@@ -177,6 +177,7 @@ export class Perils {
   after(c, o) {
     const { set, s } = this.w,
       X = set.roam?.folks ?? [];
+    if (s.places[(c.watch ?? o.watch).by]?.folk === (c.watch ? o : c).folk) return false; // those who asked for it, least of all
     return X.includes(c.folk) || X.includes(o.folk) || ['raid', 'war'].includes(c.kind) || ['raid', 'war'].includes(o.kind) || (s.folks[c.folk].regard[o.folk] ?? 0) < -0.6; // prettier-ignore
   }
   // Those who went to see to it are home again, or they are not. What the place now believes need not be so.

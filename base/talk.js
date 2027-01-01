@@ -182,10 +182,14 @@ function tell(w, p, e) {
     case 'watch came home':
       return !here && e.from !== p.home
         ? null
-        : e.n
+        : e.n > e.lost
           ? `They found them, out there. ${e.dead ? 'Not all of ours came back, but the others ran.' : 'They ran like hares.'} It may be quiet for a while.`
-          : e.dead
-            ? 'They went out to clear the road, and came home fewer.'
+          : e.n
+            ? 'They fought out there more than once. Some of it went well. I would not call it finished.'
+            : e.lost
+            ? e.dead
+              ? 'They went out to clear the road, and came home fewer.'
+              : 'They went out to clear the road, and were chased home. They do not like to be asked about it.'
             : 'They lay out there two nights and saw nobody. So it is safe, or they were seen first.';
     case 'watch never came home':
       return here ? `They went out to clear the road ${t}. None of them has come back.` : null;

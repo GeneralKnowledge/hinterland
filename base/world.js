@@ -1922,6 +1922,7 @@ export class World {
           goods = WORTH.some(g => o.load?.[g] > 2);
         const foul =
           !this.calm(c.folk, o.folk) &&
+          (!(c.watch || o.watch) || this.perils.after(c, o)) && // whoever looks after a road robs nobody's cart
           (o.kind === 'raid' ||
             o.kind === 'war' ||
             rg < -0.18 ||
@@ -2127,6 +2128,7 @@ export class World {
           place: c.from,
           to: other?.from,
           won: won ? c.folk : B,
+          ...(c.watch && { watch: c.watch.by }),
         },
         [...c.why, s.folks[c.folk].why[B]],
         c.free ? 1 : 2,
@@ -2146,7 +2148,7 @@ export class World {
     for (const [o, l] of [[c, us], [other, them]]) {
       const n = l.filter(p => p.dead).length;
       if (o && (n || (o === other && won && kind === 'robbed'))) (o.fell ??= []).push({ e, n, day: this.day, at: at.map(Math.round) }); // told at home by whoever gets there
-      if (o?.watch && (o === c) === won) o.watch.n++;
+      if (o?.watch) o.watch[(o === c) === won ? 'n' : 'lost']++;
       if (o) this.perils.fared(o.folk, at, (o === c) === won, kind === 'robbed', n);
     }
     us[0].esteem += won ? 0.12 : -0.05;

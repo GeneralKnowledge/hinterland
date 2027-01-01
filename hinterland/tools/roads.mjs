@@ -60,7 +60,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && on(f))) 
       fell.push({ day: e.day, at: w.at });
     }
     if (e.kind === 'nobody would go' || e.kind === 'guards refused') tried.none.push({ e, fell });
-    if (e.kind === 'watch came home') tried[e.n ? 'beat' : e.dead ? 'badly' : 'nothing'].push({ e, fell });
+    if (e.kind === 'watch came home') tried[e.n > (e.lost ?? 0) ? 'beat' : e.lost || e.dead ? 'badly' : 'nothing'].push({ e, fell });
   }
 }
 const years = T.days / 96,

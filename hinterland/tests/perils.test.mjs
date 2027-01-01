@@ -77,8 +77,9 @@ test('strangers come again where they robbed somebody, and keep off where they w
 });
 
 test('over some worlds everything is tried, and it does not always help', () => {
-  const n = {};
-  for (let seed = 1; seed <= 5; seed++) {
+  const n = {},
+    all = ['warned', 'cart waits', 'road feared', 'guards refused', 'guards lent', 'watch set out', 'watch came home well', 'watch came home badly', 'watch came home with nothing'];
+  for (let seed = 1; seed <= 20 && !all.every(k => n[k]); seed++) {
     const w = new World(set, seed, null, 130);
     const seen = new Set();
     for (let d = 1; d <= 300; d++) {
@@ -86,12 +87,14 @@ test('over some worlds everything is tried, and it does not always help', () => 
       for (const e of w.s.log)
         if (!seen.has(e.id)) {
           seen.add(e.id);
-          const k = e.kind === 'watch came home' ? e.kind + (e.n ? ' well' : e.dead ? ' badly' : ' with nothing') : e.kind;
+          const k = e.kind === 'watch came home' ? e.kind + (e.n > e.lost ? ' well' : e.lost ? ' badly' : ' with nothing') : e.kind;
           n[k] = (n[k] ?? 0) + 1;
         }
     }
+    // nobody who was sent to look after a road robs the carts on it
+    for (const e of w.s.log) if (e.kind === 'robbed' && e.watch) assert.ok((w.s.folks[e.folk].regard[e.against] ?? 0) < -0.3 || set.roam.folks.includes(e.against));
     for (const q of Object.values(w.s.places)) assert.ok(Number.isFinite(q.coin));
   }
-  for (const k of ['warned', 'cart waits', 'road feared', 'guards refused', 'guards lent', 'watch set out', 'watch came home well', 'watch came home with nothing'])
+  for (const k of all)
     assert.ok(n[k], `${k} never happened: ${JSON.stringify(n)}`);
 });

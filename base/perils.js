@@ -19,6 +19,7 @@ export const PERIL = {
   beside: 260, // and beside a road
   waits: 5, // days a cart waits for company, and as many again at the worst
   again: 24, // days until they try something again
+  heard: 0.4, // how much all strangers keep off a place where a watch has beaten some of them; half as much bolder, where a watch was driven off
   forget: 40, // days in which strangers lose half of what they know of a spot
 };
 
@@ -135,7 +136,7 @@ export class Perils {
     }
     q.tried = day + PERIL.again;
     if (own.length < 3) return void this.D.log('nobody would go', { place: id, folk: q.folk, at: b.at }, [b.e], 1);
-    const c = this.D.roams('patrol', id, own.slice(0, 3 + round(3 * b.v)), [b.at], [b.e], { watch: { by: id, at: b.at, n: 0 } });
+    const c = this.D.roams('patrol', id, own.slice(0, 4 + round(4 * b.v)), [b.at], [b.e], { watch: { by: id, at: b.at, n: 0, lost: 0 } });
     this.D.log('watch set out', { place: id, folk: q.folk, who: c.who.slice(0, 2), n: c.who.length, at: b.at }, [b.e], 1);
   }
   // Guards, and whoever else has the heart for it.
@@ -168,25 +169,34 @@ export class Perils {
     q.coin -= fee;
     o.coin += fee;
     const e = this.D.log('guards lent', { place: id, folk: q.folk, to, by: o.folk, at: b.at, n: round(fee) }, [b.e], 2);
-    this.D.roams('patrol', to, this.D.last(men(to)).slice(0, 3 + round(2 * b.v)), [b.at], [e], { watch: { by: id, at: b.at, n: 0 } });
+    this.D.roams('patrol', to, this.D.last(men(to)).slice(0, 4 + round(2 * b.v)), [b.at], [e], { watch: { by: id, at: b.at, n: 0, lost: 0 } });
     if (o.folk !== q.folk) this.D.regard(q.folk, o.folk, 0.05, e);
     return true;
+  }
+  // Two parties, one of them a watch: strangers, an enemy's men, or somebody they cannot stand. Not the carts they are out there for.
+  after(c, o) {
+    const { set, s } = this.w,
+      X = set.roam?.folks ?? [];
+    return X.includes(c.folk) || X.includes(o.folk) || ['raid', 'war'].includes(c.kind) || ['raid', 'war'].includes(o.kind) || (s.folks[c.folk].regard[o.folk] ?? 0) < -0.6; // prettier-ignore
   }
   // Those who went to see to it are home again, or they are not. What the place now believes need not be so.
   ends(c) {
     const { s, day } = this.w,
-      { by, at, n } = c.watch,
+      { by, at, n, lost } = c.watch,
       q = s.places[by],
       dead = sum(c.fell ?? [], o => o.n);
     if (!q?.folk) return;
     const e = this.D.log(
       c.who.length ? 'watch came home' : 'watch never came home',
-      { place: by, folk: q.folk, from: c.from, who: c.who.slice(0, 2), at, n, dead, went: c.went },
+      { place: by, folk: q.folk, from: c.from, who: c.who.slice(0, 2), at, n, lost, dead, went: c.went },
       [c.last ?? c.why[0]],
-      c.who.length && !n && !dead ? 1 : 2,
+      c.who.length && !n && !lost ? 1 : 2,
     );
     if (!c.who.length) return void this.adds(by, [{ e, n: 2, day, at }]); // nobody knows what it was
-    const k = n ? (dead ? 0.6 : 0.35) : dead ? 1 : 0.85;
+    // they beat somebody; it went both ways; they were driven off; they saw nobody
+    const k = n > lost ? (dead ? 0.6 : 0.35) : n ? 0.8 : lost ? 1 : 0.85;
+    // it goes round among those who live off such roads: this one is looked after, or it is not
+    if (n !== lost) for (const f of this.w.set.roam?.folks ?? []) this.#learns(f, at, n > lost ? -PERIL.heard : PERIL.heard / 2);
     for (const o of q.fell ?? []) if (hypot(o.at[0] - at[0], o.at[1] - at[1]) < PERIL.near) o.calm = round((o.calm ?? 1) * k * 100) / 100;
   }
   // ---------------------------------------------------------------- those who live nowhere
@@ -198,9 +208,12 @@ export class Perils {
   }
   fared(f, at, won, goods, dead) {
     if (!this.w.set.roam?.folks?.includes(f)) return;
+    this.#learns(f, at, (won ? (goods ? 0.3 : 0.05) : -0.5) - 0.2 * dead);
+  }
+  #learns(f, at, much) {
     const F = this.w.s.folks[f],
       k = this.#nearest(at),
-      v = clamp(this.#fancies(f, k) + (won ? (goods ? 0.3 : 0.05) : -0.5) - 0.2 * dead, -1, 1);
+      v = clamp(this.#fancies(f, k) + much, -1, 1);
     (F.haunt ??= {})[k] = [round(v * 1000) / 1000 + 0, this.w.day];
   }
   #fancies(f, k) {

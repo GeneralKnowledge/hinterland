@@ -264,7 +264,7 @@ export class Shops {
     delete o.ap;
     for (const [p, , , from] of learn) if (houses.has(p) && houses.homes[from]?.f.length && houses.of.get(p) !== from) houses.joins(p, from); // prettier-ignore
     if (HOUSES[i]) return; // there is somebody there again within days, and nobody makes anything of it
-    this.#note('closed the shop', { name: was.name, what: o.c, how: was.how, for: why, w: 1 });
+    this.#note('closed the shop', { name: was.name, soul: this.city.id(was.p), what: o.c, how: was.how, for: why, w: 1 });
   }
   // Too old for it.
   retires(i, p) {

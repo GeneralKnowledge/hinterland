@@ -585,12 +585,12 @@ export class Port {
       h = Object.values(this.s.houses).find(h => h.boat === k),
       p = h && this.#skip(h);
     const e = this.note('new boat', { name: p?.name, n: k + 1, of: h?.owes?.name, why: because(B.e, h?.owes?.e), w: 1 }); // prettier-ignore
-    // whose the old one was, theirs is the new one, whoever had it built
+    // what the sea has taken belongs to nobody: the new one is theirs who had it built
     this.s.boats[k] = {
       gear: B.gear,
       got: B.got,
       e: e?.id,
-      owner: B.owner ?? (p && this.name(p.id)),
+      owner: p && !this.house(h.id).some(q => this.name(q.id) === B.owner) ? this.name(p.id) : B.owner,
       paid: B.paid,
     };
     (this.next ??= [])[k] = 0;

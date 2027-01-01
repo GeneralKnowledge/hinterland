@@ -259,8 +259,10 @@ export class Residents {
       return this.person(to);
     }
     // they know their people there, and there is no room: they wait for some on the road, or go on where a place takes nobody in
-    if (this.at(node)?.length) {
-      this.leaves({ from: past?.home ?? o.from ?? node, ...(!this.own(node) && { to: node }), why: o.why, coin: q.coin, folk: [{ name: q.name, sex: q.sex, age, kind: q.kind, bold: q.bold, hues: q.hues, mind: id }] }); // prettier-ignore
+    // (and where everybody has gone since, they stand before empty houses and go on as well)
+    const there = this.at(node);
+    if (there) {
+      this.leaves({ from: past?.home ?? o.from ?? node, ...(there.length && !this.own(node) && { to: node }), why: o.why, coin: q.coin, folk: [{ name: q.name, sex: q.sex, age, kind: q.kind, bold: q.bold, hues: q.hues, mind: id }] }); // prettier-ignore
       return null;
     }
     if (q.coin) trade.purses.put(node, q.coin);

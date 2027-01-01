@@ -248,9 +248,15 @@ test('whoever builds a better house pays those who build it, and never more than
     own.coin = coin;
     const [had, was] = [all(), paid],
       i = +Object.keys(S.s.doors).find(i => S.s.doors[i] === own.id);
-    S.moved(Object.values(S.home).filter(o => o.i !== i), () => 'money');
+    S.moved(
+      Object.values(S.home).filter(o => o.i !== i),
+      () => 'money',
+    );
     assert.ok(own.coin >= 0 && paid > was);
-    assert.ok(Math.abs(had - all() - (paid - was)) < 1e-6, `${had - all()} gone from the street, ${paid - was} to the city`);
+    assert.ok(
+      Math.abs(had - all() - (paid - was)) < 1e-6,
+      `${had - all()} gone from the street, ${paid - was} to the city`,
+    );
   }
 });
 test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
@@ -258,7 +264,9 @@ test('a family whose house is gone does not move in behind a seal: no two househ
   for (let seed = 1; seed < 12 && met < 3; seed++) {
     const S = street(seed);
     S.advance(60);
-    const [dead, next] = S.houses.filter(h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length);
+    const [dead, next] = S.houses.filter(
+      h => h.home !== null && h.trade !== 'baker' && !S.learn.of(h).length,
+    );
     for (const p of [...dead.folk]) S.dies(p);
     const shut = (S.s.sealed ?? []).find(q => S.home[q.i]);
     if (!shut) continue;

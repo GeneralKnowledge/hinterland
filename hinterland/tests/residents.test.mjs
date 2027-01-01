@@ -194,7 +194,10 @@ test('whoever goes away for good is gone from their house, and nobody small is l
     node = p.node;
   p.gone = 'wild';
   assert.equal(L.people().length, n - 1);
-  assert.ok(Math.abs(had - L.coin() - (trade.purses.of(node) - purse)) < 1e-6, 'what they took along was spent before they went');
+  assert.ok(
+    Math.abs(had - L.coin() - (trade.purses.of(node) - purse)) < 1e-6,
+    'what they took along was spent before they went',
+  );
   assert.equal(p.gone, 'wild');
   assert.ok(p.name, 'and is still spoken of by name');
   assert.ok(b.w.events.some(e => e.kind === 'wentoff' && e.by === p.id));

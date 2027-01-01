@@ -288,10 +288,16 @@ export class Again {
     if (
       (A.since === null ? A.fell.length < 2 : trade.day - A.since < 40) ||
       A.wards.length >= MOST ||
-      this.r() > 0.007
+      this.r() > (A.since === null ? 0.0015 : 0.007)
     )
       return;
-    this.#come(n, N, this.#pick(this.#who(n, N).map(o => ({ ...o, w: o.w * (A.wards.some(w => w.from === o.from) ? 0.15 : 1) })))); // prettier-ignore
+    // those who follow are mostly from where the first were from, and people of another sort are the exception
+    const all = this.#who(n, N),
+      kin = all.filter(o => A.wards.some(w => w.from === o.from)),
+      own = A.since !== null && this.r() < 0.75;
+    if (own) return void this.#come(n, N, this.#pick(kin));
+    if (A.since !== null && this.r() < 0.6) return;
+    this.#come(n, N, this.#pick(all.filter(o => !kin.includes(o))));
   }
   #mends(A, N, w) {
     A.lots.push([w.id, floor(this.trade.day)]);
@@ -417,14 +423,14 @@ export class Again {
   }
 
   // ---- before the first day
-  // No land is so new that this has not happened in it. In most worlds one of the towns was given up once, in the time of those who are old now, and is lived in by
+  // No land is so new that this has not happened in it. In one world in four a town was given up once, in the time of those who are old now, and is lived in by
   // others; and in some there is one where nobody has gone back yet.
   past() {
     const { trade } = this,
       day = floor(trade.day),
       l = this.towns.filter(n => (n.plots ?? 9) > 5),
       take = () => l.splice(floor(this.r() * l.length), 1)[0];
-    if (l.length > 4 && this.r() < 0.8) {
+    if (l.length > 4 && this.r() < 0.25) {
       const n = take(),
         N = trade.s.nodes[n.id],
         years = 3 + 15 * this.r(),
@@ -435,7 +441,7 @@ export class Again {
       const A = (N.again = this.#begin(N, floor(day - (years + lay) * YEAR)));
       A.since = floor(day - years * YEAR);
       N.folk = 0;
-      const parts = 2 + floor(2.6 * this.r());
+      const parts = this.r() < 0.6 ? 1 : 2 + floor(1.4 * this.r());
       for (let i = 0; i < parts && A.fell.length; i++) {
         const all = this.#who(n, N).filter(o => !o.band && !A.wards.some(w => w.from === o.from)),
           // where everybody had room then, they came from wherever they came from
@@ -462,7 +468,9 @@ export class Again {
       delete N.since;
       N.again = this.#begin(N, floor(day - (0.4 + 4 * this.r()) * YEAR));
       N.left = N.again.last;
-      this.#beside(trade.node[trade.set.sides[N.side].seat], n, N.again.last, 8 + floor(14 * this.r()));
+      // mostly they are spread all over the city by now
+      const k = 8 + floor(14 * this.r());
+      if (this.r() < 0.2) this.#beside(trade.node[trade.set.sides[N.side].seat], n, N.again.last, k);
       N.folk = 0;
       N.stock.food = 0;
     }

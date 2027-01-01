@@ -1262,7 +1262,7 @@ export function arrange(room, facts = {}) {
     }
   }
   // What they have a weakness for, before the last corner is full.
-  const habits = whole || room.use === 'hall' ? habitsOf({ ...facts, ...who }, i => q(170 + i)) : [];
+  const habits = whole || room.use === 'hall' ? habitsOf({ ...facts, ...who }, i => q(170 + i)) : ['throne', 'council'].includes(room.use) ? (who.brought ?? []).filter(k => HABITS[k]).slice(0, 6) : []; // prettier-ignore
   for (const [i, name] of habits.entries()) {
     const { stand: l = [], hang: up = [], near } = HABITS[name],
       want = near === 'fire' ? p => 0.9 * warm(p) : near === 'light' ? bright : near === 'bed' ? p => (by ? -0.6 * from(p, by) : 0) : p => (q(180, i) - 0.5) * away(p); // prettier-ignore

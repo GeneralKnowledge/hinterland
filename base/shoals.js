@@ -32,6 +32,8 @@ export const KINDS = {
   perch: { n: [7, 16], long: [0.2, 0.34], gap: 1.7, even: 0.25, own: 0.3, pace: 0.9, dart: 9, coast: 0.6, shy: 3, rash: 0.55, dares: 0.3, deep: 0.55, holds: 0.05, rises: 3, hunts: 3.2, room: 6, look: [0.3, 0.15, 0x26301a, 0x7c8440, 0xc84818, 1, 0.2] }, // prettier-ignore
   trout: { n: [1, 4], long: [0.3, 0.48], gap: 4.5, even: 0.05, own: 0.85, pace: 0.5, dart: 11, coast: 0.3, shy: 5.5, rash: 0.25, dares: 0, deep: 0.6, holds: 0.9, rises: 22, hunts: 1.2, room: 4, look: [0.24, 0.13, 0x33301a, 0x90793e, 0x5a4a28, 2, 0.15] }, // prettier-ignore
   pike: { n: [1, 1], long: [0.75, 1.15], gap: 9, even: 0, own: 1, pace: 0.12, dart: 7, coast: 0, shy: 2.2, rash: 0, dares: 0, deep: 0.5, holds: 0.3, rises: 0, hunts: 4.5, room: 7, look: [0.15, 0.1, 0x28341a, 0x66703a, 0x6a4a24, 2, 0.05] }, // prettier-ignore
+  // long and thin, by itself, along the bed
+  eel: { n: [1, 3], long: [0.45, 0.8], gap: 3, even: 0, own: 1, pace: 0.22, dart: 4, coast: 0.25, shy: 2.4, rash: 0.4, dares: 0, deep: 0.97, holds: 0.2, rises: 0, hunts: 0, room: 5, look: [0.07, 0.055, 0x1a2014, 0x8a7c40, 0x252a18, 0, 0] }, // prettier-ignore
   salmon: { n: [5, 12], long: [0.7, 1.0], gap: 2.2, even: 0.5, own: 0.7, pace: 1.1, dart: 6, coast: 0.15, shy: 3.4, rash: 0.4, dares: 0, deep: 0.55, holds: 1, rises: 3, hunts: 0, room: 5, look: [0.23, 0.13, 0x2e2a26, 0x8a5a48, 0x4a342c, 2, 0.35] }, // prettier-ignore
 };
 const NAMES = Object.keys(KINDS),

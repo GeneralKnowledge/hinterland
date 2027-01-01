@@ -258,6 +258,8 @@ export function frame(g) {
       g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
       g.butterflies.update(dt * Math.min(rate, 3), st);
+      g.shore.update(Math.min(dt * rate, 0.2));
+      g.roosts.update(Math.min(dt * rate, 0.2));
       // and what they all make of one another
       meet(
         [g.yard.farm, g.smalls, g.rovers, g.woods.beasts, g.woods.wild, g.vale.wild].flatMap(

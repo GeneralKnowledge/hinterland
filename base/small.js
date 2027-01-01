@@ -45,6 +45,14 @@ export const COATS = {
   woodpecker: [[0x151312, 0xd8d2c2, 0xa81c12, 0x0a0908]],
   jackal: [[0x9a7a44, 0xd0bc94, 0x5a4428, 0x0e0a08]],
   dog: KEPT.dog,
+  crab: [[0x6a2e14, 0xa8603a, 0, 0x0a0806], [0x3a4426, 0x8a7a52, 0, 0x0a0806]],
+  spider: [[0x1c140e], [0x5a4426]],
+  moth: [[0xa89c82], [0x6a5c46]],
+  turtle: [[0x5a3c1c, 0x9a8458, 0, 0x0a0806]],
+  dolphin: [[0x47586a, 0xb4b8b6]],
+  whale: [[0x222c36, 0x8c9496]],
+  stork: [[0xcac4b6, 0x161616, 0x9a2c14, 0x0a0a0a]],
+  cormorant: [[0x121a18, 0x161c1a, 0x9a7a2a, 0x121614, 0x101816, 0x121a18, 0x121a18]],
   cat: KEPT.cat,
   peacock: [[0x0c2a5a, 0x14482a, 0xb08a24, 0x3a3428, 0x060606], [0x6a5a42, 0x8a7a5c, 0x7a6a4c, 0x3a3428, 0x060606]], // prettier-ignore
   scorpion: [[0x8a6a2c, 0x8a6a2c, 0, 0x1a1208]],
@@ -65,7 +73,7 @@ const WOODS = {
   lynx: [0.03, 1, 35, 18, 11],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, dog: 8, cat: 8, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, crab: 24, spider: 16, moth: 60, turtle: 14, dolphin: 6, whale: 1, stork: 10, cormorant: 6, dog: 8, cat: 8, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),

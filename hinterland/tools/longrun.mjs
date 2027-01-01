@@ -73,6 +73,9 @@ const load = async seed => {
       const V = g.village;
       newer('village', V.b?.w.events, e => words(() => V.said.what(null, e)));
       newer('valley', g.vale.world?.s.log);
+      newer('forest', g.village.world?.s.log);
+      if (trips.day != null) put('r', { ...trips });
+      trips = { day: null, hours: 0, strangers: 0, out: {} };
       for (const c of g.cities) {
         const S = c.street?.street?.s,
           nm = id => S.people[id]?.name ?? id;
@@ -85,6 +88,27 @@ const load = async seed => {
         newer(c.name + ' stories', S?.stories?.events);
       }
     };
+  // Who is on the forest's roads, hour by hour: how many parties of strangers, and how many of the villages' own set out for what. tools/roads.mjs reads it.
+  let trips = { day: null, hours: 0, strangers: 0, out: {} };
+  const travels = () => {
+    const w = g.village.world;
+    if (!w || w.counted) return;
+    w.counted = true;
+    const { advance } = w,
+      seen = new Set();
+    w.advance = d => {
+      const n = advance.call(w, d);
+      trips.day = w.day;
+      trips.hours++;
+      for (const c of w.s.parties)
+        if (c.out) trips.strangers++;
+        else if (!seen.has(c.id)) {
+          seen.add(c.id);
+          trips.out[c.kind] = (trips.out[c.kind] ?? 0) + 1;
+        }
+      return n;
+    };
+  };
   // Everybody who dies in the two villages, with what only this moment knows: who was left of the family, where they were, and what called for it.
   const mourns = () => {
     const { L, b, world } = g.village;
@@ -306,6 +330,7 @@ const load = async seed => {
           fault(g.date(), 'hour', e);
         }
         mourns();
+        travels();
         most = Math.max(most, performance.now() - t);
       }
       ms += performance.now() - t0;

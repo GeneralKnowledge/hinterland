@@ -19,6 +19,7 @@
 import { hash } from './random.js';
 import { because } from './ledger.js';
 import { BeastRing } from './beastring.js';
+import { Calls } from './pitcalls.js';
 import { Order } from './order.js';
 import { Back, fedTo } from './pitlife.js';
 
@@ -99,6 +100,7 @@ export class Pit {
     this.fits = () => true; // a game says who can be asked to box: grown, and with nothing better to do
     this.women = () => false; // and which women, who box among themselves
     this.back = new Back(this);
+    this.calls = new Calls(this); // who comes up to whoever plays
     this.order = new Order(this);
     this.beasts = new BeastRing(this); // cocks and dogs
     this.watched = null; // the bout somebody really sees: nothing is settled over their heads
@@ -493,6 +495,25 @@ export class Pit {
     }
     return null;
   }
+  // Whoever plays boxes this one tonight, before anybody else: the house has written it down, and nobody has asked. Two others come after them.
+  bills(foe) {
+    const { s } = this,
+      day = floor(this.day),
+      l = this.#free(day).filter(m => m.id !== foe && !m.she),
+      m = this.man(foe);
+    if (!m || l.length < 2) return null;
+    m.hurt = min(m.hurt, day);
+    l.sort((a, b) => b.won + b.had / 3 - (a.won + a.had / 3));
+    const a = l[0].id,
+      da = this.dials(a),
+      b = l.slice(1).sort((x, y) => abs(chance(da, this.dials(x.id)) - 0.5) - abs(chance(da, this.dials(y.id)) - 0.5))[0].id; // prettier-ignore
+    if (s.great === day) s.great = day + 3;
+    s.grudge = null;
+    s.night = { day, bouts: [this.#bout(0, 'you', foe), this.#bout(1, a, b)], came: false, in: 0 };
+    s.you.stands = { day, k: 0, side: 'a' };
+    this.beasts.sets(s.night, true);
+    return s.night.bouts[0];
+  }
   // For the menu and the tools: tonight is one, if nobody has come yet.
   makes() {
     const { s } = this,
@@ -789,7 +810,11 @@ export class Pit {
       if (part) ((this.person(id).coin -= part), (you.due += part));
       return paid;
     };
-    const prize = b.run ? (e.won ? 3 : PRIZE) : (4 + min(6, floor((w?.won ?? 0) / 2))) * (b.title ? 3 : 1);
+    const prize = b.run
+      ? e.won
+        ? 3
+        : PRIZE
+      : (4 + min(6, floor(((W === 'you' ? you.won : w?.won) ?? 0) / 2))) * (b.title ? 3 : 1);
     b.prize = purse(W, w, prize);
     if (away < 0 && e.how !== 'cheated') purse(L, l, b.run ? 1 + 2 * b.beaten * e.won : b.title ? 5 : 1);
     else you.known = 0; // that is remembered at the door
@@ -832,6 +857,7 @@ export class Pit {
       }
     }
     this.counts(b, e.won, e.how);
+    this.calls.settled(b);
     if (b.guest) {
       // at home it is known by the evening of the next day
       const at = this.trade.works[b.guest]?.pit,

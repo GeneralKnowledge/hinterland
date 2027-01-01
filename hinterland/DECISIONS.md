@@ -459,6 +459,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A great night is beside the ordinary evenings, not instead of them** (Reuben, 30 December 2026). People are the ropes: they shove a boxer back in and never knock him down. The hundreds who come from outside are nameless and pay out of the city's purse; most of them only sway, so that a full house costs about twice what an ordinary evening costs to draw.
 - **Fights without end count for nothing.** They are there so that Reuben can judge the movements (30 December 2026). The world is set aside meanwhile. Footwork and limbs that go through each other are not touched before he has looked.
 - **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.
+- **The first evening behind the pit is set, and everything after it is not** (Reuben, 1 January 2027: a slice of the pit that one can give to others to try, twenty to thirty minutes). A life that begins there
+  begins with two names on the slate, a friend and somebody who is not one; who they are, who pays for a fall, who stands there at night and how the bout ends come out of who likes whom, who has
+  coin and who boxes better. Whoever comes up to whoever plays has a reason that is so already (`base/pitcalls.js`), and says it out loud; there is no list of things to do.
 - **Judgement and paper** (Reuben, 30 December 2026: "Yes please", to step 3 of the plan for more buildings and jobs). Five houses that stood empty are the city's own: courthouse,
   hall, record house, scribe and post. They add no second record of anything. The debts, the doors and the judgements of a street *are* its papers, and only what is wrong with one is
   kept, with who paid for it; so a false deed really moves a house, and the copy really moves it back. Hands count only in a city that is ruled by many; elsewhere they are held up
@@ -644,6 +647,22 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 - **A town on the roads buys with what is in its purse.** The countries of `base/world.js` let a town buy for 25 coins it did not have, and the debt was lost: a world grew by up to two thirds in four years. That had
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
+
+## The first half hour (1 January 2027)
+
+Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twenty to thirty minutes of things to do, so that people can play it and say what they think.
+
+- **Begin chooses for you.** While the title is being read, worlds are lived through in the background (`js/life/first.js`) until the morning of a feast in one of them, and the
+  life with the most going on that morning is taken. "Choose a life yourself" is a small button beside it.
+- **Why a feast.** It is the one day that has a beginning, an hour everybody waits for and an end, and on which the whole village sits together: whoever one has fallen out with included.
+- **Nothing is staged for it.** Whoever walks up to the player has a reason that is in the village's book (`js/life/business.js`): a debt, a theft, a quarrel, something they know.
+  Every answer goes back into the book. Whoever has no reason stays away, so a dull world is not chosen in the first place.
+- **They come to you.** A beginner does not know whom to ask. At most one at a time, with a minute or two between them, in front of one and not from behind, and never while
+  one is indoors, fishing, riding or sitting. After the first day a few a day, far apart.
+- **No list of tasks.** What was agreed stands among one's own thoughts. Nobody checks up on it but the people concerned.
+- **The feast waits for its hour.** It used to be over, in the book, the night before. Now what each house brings on the morning counts, and so does a vow spoken at table.
+- **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
+- **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
 
 ## What is on the screen
 

@@ -102,12 +102,19 @@ export class Back {
       }
   }
   // Somebody stands over somebody's straw. An ally who is awake, or a bench before the door, and nothing comes of it but that everybody knows.
-  #comes({ by, to, what }, day) {
+  // The same, as soon as whoever plays has woken and done something about it (pitcalls.js): then that is how it went, and not once more at dawn.
+  met(p) {
+    this.s.plans = this.s.plans.filter(q => q !== p);
+    this.#comes(p, floor(this.pit.day));
+  }
+  #comes({ by, to, what, met }, day) {
     const { s, pit } = this;
     if (!this.lives.includes(to) || (by !== 'you' && !pit.man(by))) return;
-    const wakes = this.allies(to).find(id => id !== by && (id === s.sworn ? this.r() < 0.8 : this.r() < 0.4)),
+    const wakes = met
+        ? met.stopped
+        : this.allies(to).find(id => id !== by && (id === s.sworn ? this.r() < 0.8 : this.r() < 0.4)),
       stopped = (to === 'you' && s.barred && 'door') || wakes || null,
-      seen = !!stopped || this.r() < 0.35;
+      seen = !!stopped || !!met || this.r() < 0.35;
     if (!stopped) this.#done(by, to, what, day);
     if (seen) {
       this.turns(to, by, -0.3);

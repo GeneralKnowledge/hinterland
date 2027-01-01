@@ -877,7 +877,9 @@ export class Trade {
       N.stock.food = 0;
       if (this.r('forage') < 0.3 + 0.4 * (s.sides[p.side].commander?.bold ?? 0.5)) {
         const T = s.nodes[n.to];
-        if (!this.node[n.to].own) T.folk += N.folk; // however close they have to lie there
+        // however close they have to lie there
+        const own = this.node[n.to].own;
+        if (!this.residents.flee(n.id, own ? null : n.to, 'raid') && !own) T.folk += N.folk;
         N.folk = 0;
         N.left = N.burnt = this.day;
         this.note('burnt', n, { by: p.side, to: n.id, node: n.to, w: 2 });

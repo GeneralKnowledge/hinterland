@@ -10,6 +10,7 @@ import { draw } from './random.js';
 import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
 import { hues } from './hues.js';
+import { KEPT } from './memory.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
 export const YEAR = 96,
@@ -841,10 +842,11 @@ export class World {
     if (here.length) b.found(Math.round(b.folk), id, this.#kin(id, here[0].folk));
     const want = bare() ? 0 : Math.round(b.folk);
     if (!want) {
-      // some of them are met on the roads, and can say what it was like
-      const all = this.at(id);
-      if (!first) for (const p of all.filter(p => this.age(p) > 15).sort((a, c) => c.esteem - a.esteem).slice(0, 4)) this.tells?.leaves(p, id, 'left empty'); // prettier-ignore
-      for (const p of all) this.#gives(p);
+      // they do not stop being anybody: each of them is on the road
+      for (const p of this.at(id)) {
+        if (!first && this.age(p) > 12) this.tells?.leaves(p, id, b.again ? 'left empty' : 'empty');
+        this.#gives(p);
+      }
       q.count = 0;
       return this.#empty(id);
     }
@@ -925,6 +927,20 @@ export class World {
       ? this.s.places[l.reduce((a, o) => (far(o) < far(a) ? o : a))].folk
       : (Object.keys(this.set.folks).find(own) ?? Object.keys(this.set.folks)[0]);
   }
+  // One, or a family, who have names already, from where they lived before: how many they are.
+  // bound: of those who have set out for this very place.
+  #known(id, f, most, bound) {
+    const l = this.tells?.comes(id, most, bound) ?? [];
+    for (const o of l) {
+      const p = (o.p = this.#person(id, f, o.age));
+      for (const k of ['name', 'sex', 'kind', 'bold', 'hues']) if (o[k] !== undefined) p[k] = o[k];
+      p.came = o.from ?? null;
+      o.settles(p);
+    }
+    for (const o of l) Object.assign(o.p, o.kin?.(o.p));
+    if (l.length) this.#log('newcomers', { place: id, who: l.map(o => o.p.id) }, [], 0);
+    return l.length;
+  }
   #comers(id, n, quiet) {
     const f = this.s.places[id].folk;
     if (n < 3 && !quiet) {
@@ -934,32 +950,19 @@ export class World {
           const o = this.s.people[p.partner];
           return o && !o.dead && o.home === id && this.kin(p) === 'human' && this.age(p) < 43 && this.age(o) < 43 && p.id < o.id && !this.at(id).some(c => c.parents.includes(p.id) && this.age(c) < 1.5); // prettier-ignore
         });
-        const known = m ? null : this.tells?.comes(id); // somebody who has a name already, from where they lived before
+        if (!m && this.#known(id, f, 1)) continue;
         const p = m
           ? this.#person(id, m.folk, 0, [m.id, m.partner])
-          : this.#person(id, f, known?.age ?? 18 + this.#r('births') * 16);
-        if (known) {
-          p.came = known.from ?? null;
-          Object.assign(p, { name: known.name, kind: known.kind ?? p.kind, bold: known.bold ?? p.bold, hues: known.hues ?? p.hues }); // prettier-ignore
-          known.settles(p);
-        }
+          : this.#person(id, f, 18 + this.#r('births') * 16);
         if (m) this.#log('born', { who: [p.id, m.id, m.partner], place: id }, [], 0);
         else this.#log('newcomers', { place: id, who: [p.id] }, [], 0);
       }
       return;
     }
+    // those who have said where they are going, then whoever else is on the road already, before anybody new
+    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n, true)); ) n -= k;
+    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n)); ) n -= k;
     const all = [];
-    // those who have said where they are going, by name
-    for (let k; !quiet && n > 0 && (k = this.tells?.comes(id, n));) {
-      const l = [k, ...(k.with ?? [])].map(o => {
-        const p = this.#person(id, f, o.age);
-        Object.assign(p, { name: o.name, kind: o.kind ?? p.kind, bold: o.bold ?? p.bold, hues: o.hues ?? p.hues, came: k.from }); // prettier-ignore
-        o.settles(p);
-        n--;
-        return p;
-      });
-      all.push(...l);
-    }
     while (n > 0) {
       const a = this.#person(id, f, 19 + this.#r('births') ** 1.4 * 40);
       all.push(a);
@@ -972,7 +975,7 @@ export class World {
       for (let k = Math.floor(this.#r('births') * 4); k > 0 && n > 0; k--, n--)
         all.push(this.#person(id, f, this.#r('births') * Math.min(15, this.age(a) - 17), [a.id, c.id]));
     }
-    if (!quiet) this.#log('newcomers', { place: id, who: all.slice(0, 4).map(p => p.id), n: all.length }, [], 1); // prettier-ignore
+    if (!quiet && all.length) this.#log('newcomers', { place: id, who: all.slice(0, 4).map(p => p.id), n: all.length }, [], 1); // prettier-ignore
   }
   // One fewer: hunger takes the weakest; otherwise somebody young and bold goes to look for something better.
   #leaver(id, l, quiet) {
@@ -1005,9 +1008,35 @@ export class World {
         p,
         { illness: 'sickness', cold: 'sickness', hunger: 'hunger' }[how] ?? 'violence',
       );
-    if (!['wild', 'robber'].includes(why)) this.tells?.leaves(p, p.home, why);
+    if (!KEPT.has(why)) this.tells?.leaves(p, p.home, why);
     this.#log('left', { place: p.home, who: [p.id], n: 1 }, [], 0);
     this.#gives(p);
+  }
+  // Somebody comes to live in a place, now, from outside this country: one of its own again (o.id), or somebody new. o: { name, age, kind, bold, hues, folk, own
+  // (self), partner, parents: ids here }. Null where nobody lives any more.
+  takes(place, o) {
+    const { s } = this,
+      q = s.places[place],
+      { living } = { living: i => s.people[i] && !s.people[i].dead };
+    if (!q?.folk || this.kept[place] || !this.at(place).length || living(o.id)) return null;
+    const p = this.#person(place, q.folk, o.age, (o.parents ?? []).filter(i => i in s.people || i in s.gone));
+    if (o.id !== undefined) {
+      delete s.people[p.id];
+      delete s.gone[o.id];
+      s.people[(p.id = +o.id)] = p;
+    }
+    Object.assign(p, o.own, { name: o.name ?? p.name, kind: o.kind ?? p.kind, bold: o.bold ?? p.bold, hues: o.hues ?? p.hues });
+    if (!s.folks[p.folk] || s.folks[p.folk].gone) p.folk = q.folk;
+    // whoever they were married to is so still, unless there has been somebody else since
+    const w = s.people[o.partner];
+    if (w && !w.dead && !w.partner && w.home === place) ((w.partner = p.id), (p.partner = w.id));
+    this.#log('came home', { place, who: [p.id] }, [], 0);
+    return p;
+  }
+  // What goes with somebody, and only this country understands: what they were good at, and what they held against whom.
+  self(p) {
+    const { greed, faith, knack, grudge, grows, folk, esteem } = p;
+    return { greed, faith, knack, grudge: { ...grudge }, grows, folk, esteem };
   }
   // Somebody goes out of this country altogether.
   #gives(p) {

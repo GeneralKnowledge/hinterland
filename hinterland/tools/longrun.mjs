@@ -1,6 +1,7 @@
 // Many worlds for years with nobody playing, the whole game and not only its trade: what happens in them, what breaks, what dies out, what grows without end.
 //   node hinterland/tools/longrun.mjs <folder> [worlds: 1-8 or 3,7] [years=4] [at once=3]
-//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`), how things stand every 8 days (`s`), what threw (`x`)
+//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`), how things stand every 8 days (`s`), what threw (`x`),
+//       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was): tools/persons.mjs reads those
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,6 +60,32 @@ const load = async seed => {
         newer(c.name + ' stories', S?.stories?.events);
       }
     };
+  // who is who: the same person under another name, and whoever nobody knows any more
+  const P = Object.getPrototypeOf(T().lives),
+    { becomes, forget } = P;
+  P.becomes = function (a, b) {
+    const o = this.past?.(a);
+    put('m', { day: Math.round(g.date()), a, b, why: o?.why, kin: o && Object.keys(o.kin ?? {}).length });
+    return becomes.call(this, a, b);
+  };
+  P.forget = function (a) {
+    const by = new Error().stack.split('\n').slice(2, 5).map(l => /at (?:async )?(?:\w+\.)?(#?\w+).*\/([\w-]+)\.js/.exec(l)).filter(Boolean).map(m => `${m[2]}.${m[1]}`); // prettier-ignore
+    put('f', { day: Math.round(g.date()), a, by });
+    return forget.call(this, a);
+  };
+  // a farm with nobody left on it: whoever was there yesterday has gone somewhere
+  let farms = {};
+  const emptied = () => {
+    const at = g.farms?.life?.s.at ?? {};
+    for (const node in at) {
+      const l = at[node].homes.flatMap(h => h.folk.map(p => 'farm:' + p.id));
+      if (!l.length && farms[node]?.length) put('v', { day: Math.round(g.date()), node, who: farms[node] });
+      farms[node] = l;
+    }
+    // somebody who is in the wild, under arms or on the road, and at home as well
+    for (const [id, o] of Object.entries(T().lives.s.past ?? {}))
+      if (!o.at && o.was && o.was !== id && /^(\d+$|road:)/.test(id) && T().residents.person(o.was)?.gone === undefined && T().residents.person(o.was)) put('t', { day: Math.round(g.date()), id, was: o.was, why: o.why }); // prettier-ignore
+  };
   let size = null;
   const stands = (ms, most) => {
     const t = T().s,
@@ -159,6 +186,7 @@ const load = async seed => {
       day++;
       try {
         books();
+        emptied();
       } catch (e) {
         fault(g.date(), 'books', e);
       }

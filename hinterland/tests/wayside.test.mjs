@@ -145,7 +145,8 @@ test('in the land every way is gone by somebody, told, and ends; and somebody wh
     for (const way of Object.keys(WAYSIDE[kind].ways)) {
       let h = null;
       full(t);
-      for (const p of H.people(g.n.id)) {
+      // whom it is about is chance, and not everybody has all of it: so they are asked more than once
+      for (const p of [1, 2, 3, 4, 5].flatMap(() => H.people(g.n.id))) {
         Object.assign(p, { bread: 9, coin: max(p.coin, 20) });
         H.s.live = [];
         H.s.had = {};

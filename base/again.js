@@ -354,7 +354,9 @@ export class Again {
     const { trade } = this,
       head = b.men[0].n,
       name = b.name;
-    for (const m of b.men) trade.residents.leaves({ from: m.from, to: n.id, why: 'a house', coin: 0, folk: [{ name: m.n, age: m.born !== undefined ? max(15, (trade.day - m.born) / YEAR) : 19 + 20 * hash(num(m.i), 1, 2513), hues: m.hues, mind: m.i }] }); // prettier-ignore
+    for (const m of [...b.men, ...(b.young ?? [])]) trade.residents.leaves({ from: m.from ?? b.from, to: n.id, why: 'a house', coin: 0, folk: [{ name: m.n, age: m.born !== undefined ? max(1, (trade.day - m.born) / YEAR) : m.age !== undefined ? m.age + (trade.day - m.since) / YEAR : 19 + 20 * hash(num(m.i), 1, 2513), hues: m.hues, mind: m.i }] }); // prettier-ignore
+    b.men = []; // they have not died: whoever they were goes with them
+    b.young = [];
     trade.bands.ends(b, n.id, null, true);
     return { head, name };
   }

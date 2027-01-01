@@ -12,6 +12,8 @@
 //   next: the order it packs for, stale: { foe, day, e } what it has not been told yet. On a man: levy: the town he is from.
 import { because } from './ledger.js';
 import { YEAR } from './world.js';
+import { hash } from './random.js';
+import { num } from './residents.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   { min, max, floor, round, sin, cos, PI } = Math,
@@ -161,8 +163,15 @@ export class Musters {
       camp = trade.party(p.muster);
     if (camp && N.side === p.side && N.folk > 14 && N.hunger < 0.6) {
       const k = min(8, round(N.folk * SHARE * (0.7 + 0.6 * trade.r('levy'))));
-      N.folk -= k;
-      p.men.push(...Array.from({ length: k }, () => trade.man(1, { levy: p.to })));
+      const men = Array.from({ length: k }, () => trade.man(1, { levy: p.to })),
+        who = trade.residents.own(p.to) ? [] : this.#fit(p.to);
+      // each of them is somebody, as far as anybody is known there; the others only go out of its number
+      for (const m of men) {
+        const q = who.shift();
+        if (!q) N.folk -= 1;
+        else ((m.n = q.name), trade.residents.lets(q, m.i, 'levy'));
+      }
+      p.men.push(...men);
       p.count = p.men.length;
       (p.took ??= {})[p.to] = k;
       trade.note('taken for the army', n, { by: p.side, to: p.to, n: k, name: p.men.at(-1).n, why: because(p.why), w: 1 }); // prettier-ignore
@@ -251,7 +260,7 @@ export class Musters {
         if (m.tier > 1) trade.s.sides[p.side].arms += 0.5; // they hand it back
         m.tier = 1;
       }
-      if (at === town || !trade.out('levy', p.side, trade.node[at], { men, to: town, homeward: true, took: { [town]: men.length }, why: p.why })) trade.s.nodes[town].folk += men.length; // prettier-ignore
+      if (at === town || !trade.out('levy', p.side, trade.node[at], { men, to: town, homeward: true, took: { [town]: men.length }, why: p.why })) for (const m of men) this.#returns(m, town); // prettier-ignore
     }
     p.men = p.men.filter(m => !m.levy);
     p.count = max(0, p.count - Object.values(p.took ?? {}).reduce((a, b) => a + b, 0));
@@ -259,10 +268,29 @@ export class Musters {
     delete p.took;
     return own;
   }
-  #missed(p, town, n, back) {
+  // Who in a town could be taken: grown, not too old, with no small child alone at home. In an order that is the same for everybody who asks.
+  #fit(town) {
+    const day = floor(this.day);
+    return (this.trade.residents.at(town) ?? [])
+      .filter(q => q.adult && q.free && q.years < 50)
+      .map(q => [hash(num(q.id), day, 2411), q])
+      .sort((a, b) => a[0] - b[0])
+      .map(([, q]) => q);
+  }
+  #returns(m, town) {
     const { trade } = this;
-    trade.dies(town, n, 'war');
-    trade.note('did not come home', trade.node[town], { by: p.side, to: town, n, k: back, why: because(p.why), w: n > 3 ? 3 : 2 }); // prettier-ignore
+    if (trade.lives.past(m.i)) trade.residents.enters(m.i, town, { name: m.n, why: 'the war' });
+    else trade.s.nodes[town].folk += 1;
+  }
+  // They went out of the number of the place when they were taken, so nobody is taken out of it again; but those at home hear who it was.
+  #missed(p, town, n, back) {
+    const { trade } = this,
+      { lives, residents } = trade,
+      there = new Set(trade.s.parties.filter(q => q !== p || back > 0).flatMap(q => trade.alive(q)).map(m => String(m.i))), // prettier-ignore
+      lost = Object.entries(lives.s.past ?? {}).filter(([i, o]) => o.why === 'levy' && o.home === town && !o.at && !there.has(i)).slice(0, n); // prettier-ignore
+    for (const [i] of lost) residents.mourns(i, 'war');
+    trade.s.nodes[town].how = 'war';
+    trade.note('did not come home', trade.node[town], { by: p.side, to: town, n, k: back, name: lost[0]?.[1].name, why: because(p.why), w: n > 3 ? 3 : 2 }); // prettier-ignore
   }
   // Nobody of them is left, or they have run from a camp that is no more.
   lost(p) {
@@ -452,7 +480,7 @@ export class Musters {
     if (p.kind === 'levy') {
       if (p.homeward && !p.muster) {
         const N = s.nodes[p.to];
-        for (const m of trade.alive(p)) if (m.levy === p.to) N.folk++;
+        for (const m of trade.alive(p)) if (m.levy === p.to) this.#returns(m, p.to);
         const gone = (p.took?.[p.to] ?? 0) - trade.alive(p).length;
         if (gone > 0) this.#missed(p, p.to, gone, trade.alive(p).length);
         trade.drop(p);

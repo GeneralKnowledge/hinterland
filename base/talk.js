@@ -200,6 +200,8 @@ function tell(w, p, e) {
         : e.to === p.home
           ? `${n(e.who[0])} came to us from ${place(e.place)}. Did not bring much.`
           : null;
+    case 'came home':
+      return e.who.includes(p.id) ? 'I was away for a long time. The houses are where they were, at least.' : here ? `${n(e.who[0])} is back. Nobody had thought it.` : null; // prettier-ignore
     case 'newcomers':
       return e.who.includes(p.id) ? `We came from ${place(w.set.mouth)}. It is worse there.` : null;
     case 'wall raised':

@@ -55,6 +55,24 @@ for (const [land, set] of Object.entries(LANDS)) {
       assert.equal(text(b, copy), text(a, books));
     }
   });
+  test(`${land}: no coin is made or lost: what goes beyond the map is counted, and what the dead had is found`, () => {
+    for (const seed of [7, 8]) {
+      const w = begun(set, seed, 60),
+        { s } = w;
+      for (const [id, q] of Object.entries(s.places))
+        if (q.folk) {
+          const book = { folk: w.at(id).length, side: 'x', coin: 400, hunger: 0, houses: q.houses, burnt: 0, huts: 0, stock: { ...q.stock }, foe: () => false }; // prettier-ignore
+          w.share(id, () => book);
+        }
+      const sum = l => l.reduce((n, o) => n + o.coin, 0),
+        all = () => sum(Object.values(s.places)) + sum(s.parties) + (s.away ?? 0),
+        was = all();
+      for (let d = 1; d <= 1.5 * YEAR; d++) {
+        w.advance(FROM + 60 + d);
+        assert.ok(Math.abs(all() - was) < 1e-6, `${all() - was} coin on day ${d}`);
+      }
+    }
+  });
   test(`${land}: three years, and everything still adds up`, () => {
     const w = begun(set, 3, 3 * YEAR),
       { s } = w;

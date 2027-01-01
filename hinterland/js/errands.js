@@ -7,14 +7,17 @@
 // It can be done in any order, by day or by night, with an axe or on tiptoe, or not at all: then the world goes on, and she stops waiting.
 import { hash } from 'base/random.js';
 import { bearing } from 'base/world.js';
-import { Leaf } from 'base/leaf.js';
+import { Parley } from 'base/parley.js';
 import { GEAR } from 'base/crowd.js';
 import { shares, WEALD, VERDURE } from './lands.js';
 import { Caravan } from './caravan.js';
+import { Hire } from './hire.js';
 import { Doers } from './doers.js';
 import { Bread } from './bread.js';
 import { Armoury } from './armoury.js';
 import { Wants } from './needs.js';
+import { Happenings } from './happens.js';
+import { Encounters } from './encounters.js';
 import { D, any, wind, seat } from './asking.js';
 import { SWORD } from 'base/arms.js';
 import { arm } from './wares.js';
@@ -543,9 +546,12 @@ export class Errands {
       waiting: new Waiting(g, o),
       caravan: new Caravan(g, o),
       doers: new Doers(g, o),
+      hire: new Hire(g, o),
       bread: new Bread(g, o),
       armoury: new Armoury(g, o),
       needs: new Wants(g, o),
+      happens: new Happenings(g, o),
+      road: new Encounters(g, o), // after that: it is the same book
     };
     this.list = Object.values(this.kinds);
     const { roads } = g,
@@ -557,6 +563,7 @@ export class Errands {
     roads.onHoard = (G, had) => {
       for (const k of this.list) k.hoarded?.(G, had);
     };
+    roads.engaged = id => this.list.some(k => k.busy?.(id));
     roads.pals = gang => this.list.some(k => k.pals?.(gang));
   }
   get book() {
@@ -614,7 +621,7 @@ export class Errands {
   #talk(who) {
     const { shell } = this.g,
       shut = () => shell.play(),
-      page = (this.page ??= new Leaf({ title: 'Talking', lines: () => this.said, onShut: shut })),
+      page = (this.page ??= new Parley({ title: 'Talking', lines: () => this.said, onShut: shut })),
       show = answer => {
         const p = who();
         page.el.querySelector('h2').textContent = p.name;

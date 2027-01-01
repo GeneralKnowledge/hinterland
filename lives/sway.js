@@ -24,7 +24,7 @@ export class Sway {
   }
   houses(place) {
     const { b, L } = this;
-    return L.rest.homes.filter(h => b.is(h) && b.place(h) === place && b.members(h).length);
+    return L.rest.homes.filter(h => b.is(h) && b.place(h) === place && b.members(h).length && !L.poor.is(h));
   }
   middle(l) {
     const w = l.map(h => this.wealth(h)).sort((x, y) => x - y);
@@ -168,7 +168,7 @@ export class Sway {
   // What q would say if asked who should lead: what they feel, and what they cannot afford.
   #voice(q, p) {
     const { L } = this;
-    return q === p ? 2 : L.feel(q, p) + 0.8 * this.needs(L.home(q), L.home(p)) + 0.1 * L.temper(p).bold;
+    return q === p ? 2 : L.feel(q, p) + 0.8 * this.needs(L.home(q), L.home(p)) + 0.1 * L.temper(p).bold + L.company.hold(q, p) + (L.plots?.pledged(q, p) ?? 0) + L.repute(p); // prettier-ignore
   }
   seat(p) {
     const { L, b } = this;
@@ -176,7 +176,7 @@ export class Sway {
   }
   #count(p, old) {
     const { L, b } = this,
-      l = L.grown().filter(q => b.place(q) === b.place(p) && L.age(q) >= 16),
+      l = L.grown().filter(q => b.place(q) === b.place(p) && L.age(q) >= 16 && !L.poor.is(q)),
       // whoever leads already has that much for them that nothing needs to change
       pro = l.filter(q => q !== old && this.#voice(q, p) > this.#voice(q, old) + 0.12);
     return { l, pro };
@@ -190,27 +190,28 @@ export class Sway {
     if (!old || old === p || L.head(h) !== p || L.age(p) < 24 || L.age(p) > 66 || L.home(old) === h) return;
     const t = L.temper(p),
       kin = L.kin.of(p, old)?.near ?? 0,
-      sum = this.behind(h).reduce((a, x) => a + x.v, 0),
+      sum = this.behind(h).reduce((a, x) => a + x.v, 0) + L.company.weight(p),
       push = 0.45 * t.bold + 0.25 * t.greedy + 0.12 * Math.min(4, sum) - 0.5 * Math.max(0, L.feel(p, old)) - 0.3 * (kin >= 0.5) - 0.2; // prettier-ignore
     if (sum >= 0.6 && push > 0.2) want('lead', push, null, o.id);
     return b.day;
   }
   // They call everybody together and ask for the place. Only if they think it can be won, and not every year.
-  stand(p) {
+  // why: what came before it, if they had agreed on it with others (plots.js).
+  stand(p, why = null) {
     const { L, b, s } = this,
       o = this.seat(p),
       old = o && now(o.held),
       place = o?.of;
-    if (!old || old === p || b.get(old).ill) return false;
+    if (!old || old === p || b.get(old).ill || (!why && L.plots?.asking(p))) return false;
     if (b.day - (s.stood[p] ?? -999) < 1.5 * YEAR || b.day - (s.stood[place] ?? -999) < YEAR) return false;
     if (b.day - o.held.at(-1).from < YEAR / 2) return false;
     const { l, pro } = this.#count(p, old),
       hope = pro.length / l.length + 0.12 * (L.temper(p).bold - 0.5) + 0.12 * (L.chance('sway') - 0.5);
-    if (hope < 0.47) return false;
+    if (hope < (why ? 0.42 : 0.47)) return false; // they have promised it to each other
     s.stood[p] = s.stood[place] = b.day;
     const won = pro.length * 2 > l.length,
       owing = this.behind(L.home(p)).length,
-      e = b.tell('stood', { by: p, to: old, place, what: o.id, n: pro.length, w: 3, more: { of: l.length, won, because: { owing, tie: part(L.feel(p, old)) } } }); // prettier-ignore
+      e = b.tell('stood', { by: p, to: old, place, what: o.id, n: pro.length, why: why ? [why] : [], w: 3, more: { of: l.length, won, because: { owing, tie: part(L.feel(p, old)) } } }); // prettier-ignore
     for (const q of L.people()) if (L.age(q) > 8 && b.place(q) === place) L.hear(q, e);
     let last = e;
     if (won) {

@@ -2,22 +2,43 @@
 import './lands.js';
 import { where } from 'base/where.js';
 import { noise, smooth, lerp } from 'base/random.js';
-import { Lanes } from 'base/lanes.js';
+import { Lanes, far } from 'base/lanes.js';
+import { Treads } from 'base/treads.js';
+import { wind, around } from 'base/winding.js';
 import * as erg from 'desert/js/world.js';
 import * as ashlar from 'ashlar/js/land.js';
 import * as verdure from 'valley/js/land.js';
 import * as weald from 'weald/js/land.js';
-import { gateX as sandX, gateZ as sandZ, mine as realmAt, realm, SIZE as REALM } from 'ashlar/js/realm.js';
-import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, SIZE as SHIRE } from 'weald/js/shire.js';
+import {
+  gateX as sandX,
+  gateZ as sandZ,
+  mine as realmAt,
+  realm,
+  realmsNear,
+  raw as dunes,
+  SIZE as REALM,
+} from 'ashlar/js/realm.js';
+import { gateX as woodX, gateZ as woodZ, mine as shireAt, shire, shiresNear, raw as hills, rough, SIZE as SHIRE } from 'weald/js/shire.js'; // prettier-ignore
+import { out as dune } from 'base/dunes.js';
 import { spots } from 'valley/js/folk.js';
-import { shares, reach, bend, LAKE, RING, CITIES, rise, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
-import { lived, L as lone, ask } from './lone.js';
-import { stood, G as stead } from './steading.js';
+import { Gathered, crowds } from 'base/gathered.js';
+import { found as city } from './cities.js';
+import { shares, reach, bend, LAKE, RING, CITIES, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
+import { lived, pond, L as lone, ask } from './lone.js';
+import { stood, G as stead, sites } from './steading.js';
+import { lodged } from './crossings.js';
+import { dammed, held } from './beavers/pond.js';
+import { sunk, pool, G as spring } from './oasis.js';
+import { cut, cutting } from './caves/where.js';
+import { carve, touched, reaches, sea, edges } from './coast.js';
 
 // out.hue: above 0 how thick the wood is; below 0 there is sand, all of it from -1 on, and beyond that how red it is.
 // out.rock: as each land has it.
 export const out = { h: 0, rock: 0, hue: 0 },
-  clock = { T: 0 }; // T: the day the old desert's dunes are drawn for
+  clock = { T: 0 }, // T: the moment the old desert's dunes are drawn for, as dunesOn() has it
+  // The dunes stay where they are. Their crests go a hand's breadth or two one way and back again within three days, so that the sand is never quite as it was, and
+  // the ground hardly ever has to be worked out anew. day: of the game → the T dunes.js wants, for which a day would carry the smaller ones twenty metres on.
+  dunesOn = day => 0.02 * Math.sin((day * 2 * Math.PI) / 3);
 LAKE.y = verdure.level(LAKE.z - 200);
 function valley(x, z) {
   let h = verdure.own(x, z);
@@ -36,7 +57,7 @@ function valley(x, z) {
   o.hue *= smooth(r + 10, r + 70, e);
   return (o.h = h);
 }
-const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0 };
+const S = { h: 0, rock: 0, wood: 0, sand: 0, red: 0, vale: 0 };
 // The land without the roads that join one part to another.
 function land(x, z, T) {
   const w = [...shares(x, z)];
@@ -66,40 +87,105 @@ function land(x, z, T) {
     wood += w[WEALD] * weald.out.hue;
   }
   S.h = h;
+  S.vale = w[VERDURE];
   S.rock = rock;
   S.wood = s < 1 ? wood / (1 - s) : 0;
   S.red = s > 0 ? red / s : 0;
   S.sand = s;
+  if (touched(x)) coastal(x, z);
   return S;
+}
+// Where the sea has been at work (coast.js).
+function coastal(x, z) {
+  const c = carve(x, z, S.h);
+  if (!c) return;
+  const k = smooth(420, 260, c.c);
+  S.h = c.h;
+  S.rock = lerp(S.rock, c.rock, k);
+  S.wood *= c.wood;
+  S.red *= 1 - c.sand;
+  S.sand = Math.max(S.sand, c.sand);
 }
 
 // ------------------------------------------------------------------ the roads between
 // Out of the valley and round the lake: one way into the forest, one to the towns in the sand, and one to where the old desert has covered it.
-const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
-  line = (use, ...p) => ({
-    a: { x: p[0][0], z: p[0][1] },
-    b: { x: p.at(-1)[0], z: p.at(-1)[1] },
-    way: soft(p),
-    use,
-  });
-function soft(p) {
-  let l = [];
-  p.forEach((q, i) => {
-    const o = p[i + 1];
-    l.push(q);
-    if (o) {
-      const n = Math.max(1, Math.round(Math.hypot(o[0] - q[0], o[1] - q[1]) / 90));
-      for (let k = 1; k < n; k++) l.push([lerp(q[0], o[0], k / n), lerp(q[1], o[1], k / n)]);
-    }
-  });
-  for (let k = 0; k < 5; k++)
-    l = l.map((q, i) =>
-      i && i < l.length - 1
-        ? [(l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4]
-        : q,
-    );
-  return l;
+const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// The land as whoever first walked there found it, and how hard going it is (base/winding.js). Not own() of the forest: that asks where marshes
+// are, and those are only looked for when the roads are known.
+const W = { hard: 0 },
+  gone = new Set(); // where one of the roads of this file goes already, the next one keeps to it
+function found(x, z) {
+  const w = [...shares(x, z)];
+  let h = 0,
+    c = 0;
+  if (w[ERG] > 0) {
+    h += w[ERG] * erg.own(x, z, 0);
+    c += w[ERG] * 2.5 * Math.max(0, erg.out.rock - 0.4);
+  }
+  if (w[ASHLAR] > 0) {
+    h += w[ASHLAR] * dunes(x, z);
+    c += w[ASHLAR] * 2.5 * Math.max(0, dune.rock - 0.4);
+  }
+  if (w[VERDURE] > 0) {
+    h += w[VERDURE] * valley(x, z);
+    c += w[VERDURE] * (0.9 * verdure.out.hue + 3 * Math.max(0, verdure.out.rock - 0.4));
+    if (w[VERDURE] > 0.5 && Math.abs(x - verdure.river(z)) < verdure.half(z) + 9 && z < LAKE.z) c += 25;
+  }
+  if (w[WEALD] > 0) {
+    h += w[WEALD] * hills(x, z);
+    c += w[WEALD] * rough(x, z, true);
+  }
+  W.hard = c;
+  return h;
 }
+// The two cities lie on the ground as it is there (cities.js). Their roads leave towards whoever lives round them: the first to the other city, and
+// then one to every place that is not already on the way to a nearer one.
+const SITES = new Map(
+    CITIES.map(C => {
+      const { places } = C === CITIES[0] ? realm(0, 1) : shire(-1, 1),
+        to = C === CITIES[0] ? sandZ(0, 1) : { x: woodZ(-1, 1).x + 330, z: woodZ(-1, 1).z - 60 },
+        turn = o => Math.atan2(o.z - C.z, o.x - C.x),
+        roads = [turn(to)];
+      for (const p of places
+        .filter(p => !p.old && D(p, C) > 500 && D(p, C) < 4000)
+        .sort((a, b) => D(a, C) - D(b, C)))
+        if (roads.length < 4 && roads.every(a => Math.cos(a - turn(p)) < 0.55)) roads.push(turn(p));
+      return [C, city(C, (x, z) => land(x, z, 0).h, roads)];
+    }),
+  ),
+  gateway = (c, i, by = 0) => {
+    const { x, z, out } = SITES.get(c).plan.ends[i];
+    return [c.x + x + Math.cos(out) * by, c.z + z + Math.sin(out) * by];
+  }; // where the ith of its roads begins
+const KEEP = around([{ ...LAKE, r: LAKE.r + 34 }, { ...RING, r: RING.wide + 8 }, ...CITIES.map(c => ({ ...c, r: SITES.get(c).most + 26 }))], 25); // prettier-ignore
+// A road by way of some points, each [x, z] or [x, z, true]: there it really goes, because another one begins there; near the others it goes as people
+// found it easiest. free: how much it winds; a king's road was laid out, and does so least. head, tail: what is joined to it as it is.
+function line(use, { free = 1, head = [], tail = [], trodden = gone }, ...p) {
+  const xs = p.map(q => q[0]),
+    zs = p.map(q => q[1]),
+    x = (Math.min(...xs) + Math.max(...xs)) / 2,
+    z = (Math.min(...zs) + Math.max(...zs)) / 2,
+    r = Math.max(...xs) - x + Math.max(...zs) - z + 200,
+    set = [...realmsNear(x, z, r), ...shiresNear(x, z, r)],
+    ends = [p[0], p.at(-1)],
+    old = around(
+      set.flatMap(o => o.ruins).filter(q => !ends.some(e => Math.hypot(e[0] - q.x, e[1] - q.z) < 60)).map(q => ({ x: q.x, z: q.z, r: q.hidden ? 62 : (q.r ?? 12) + 7 }))), // prettier-ignore
+    homes = around(
+      set.flatMap(o => o.places).filter(q => !ends.some(e => Math.hypot(e[0] - q.x, e[1] - q.z) < 130)).map(q => ({ x: q.x, z: q.z, r: 78 })), 4), // prettier-ignore
+    hard = (x, z) => W.hard + KEEP(x, z) + old(x, z) + homes(x, z),
+    way = [[...p[0].slice(0, 2)]];
+  let leg = [p[0]];
+  for (const q of p.slice(1)) {
+    leg.push(q);
+    if (!q[2] && q !== p.at(-1)) continue;
+    way.push(...wind(leg.map(o => o.slice(0, 2)), { height: found, hard, free, wide: free < 0.5 ? 70 : 170, step: 18, trodden }).slice(1)); // prettier-ignore
+    leg = [q];
+  }
+  const all = [...head, ...way, ...tail];
+  return { a: { x: all[0][0], z: all[0][1] }, b: { x: all.at(-1)[0], z: all.at(-1)[1] }, way: all, use };
+}
+// Over open country, as whoever knows the wood goes: [[x, z], ...] from a to b, round old trees, thick wood, ruins, places and deep water.
+export const over = (a, b) => line(1, { trodden: null }, a, b).way;
 // From a gate on inwards along its own country's road, as far as that country still shares the ground with another.
 function inward(o, land, g) {
   const l = o.lines.find(l => Math.hypot(l.b.x - g.x, l.b.z - g.z) < 1);
@@ -115,10 +201,15 @@ const g = o => [o.x, o.z],
   toWood = g(woodZ(-1, 1));
 // The King's Road joins the two cities, and from their other gates there are roads to whoever lives nearest on that side.
 const [SAND, WOOD] = CITIES;
-function cityRoads(C, { places, set }, sides) {
+function cityRoads(C, { places, set }) {
   const l = [];
-  set.roam.solid.push([C.x, C.z, 262]);
-  for (const [x, z] of sides) {
+  set.roam.solid.push([C.x, C.z, SITES.get(C).most + 14]);
+  const { ends } = SITES.get(C).plan;
+  for (let i = 1; i < ends.length; i++) {
+    const { out } = ends[i],
+      x = Math.cos(out),
+      z = Math.sin(out),
+      at = gateway(C, i, 40);
     let b = null,
       e = 0;
     for (const p of places) {
@@ -137,9 +228,9 @@ function cityRoads(C, { places, set }, sides) {
       l.push(
         line(
           0.7,
-          [C.x + x * 236, C.z + z * 236],
-          [C.x + x * 330, C.z + z * 330],
-          [lerp(C.x + x * 330, b.x, 0.5) + 60 * z, lerp(C.z + z * 330, b.z, 0.5) + 60 * x],
+          { head: [gateway(C, i)] },
+          at,
+          [lerp(at[0], b.x, 0.5) + 60 * z, lerp(at[1], b.z, 0.5) + 60 * x],
           [b.x - 50 * Math.sign(b.x - C.x), b.z],
         ),
       );
@@ -149,49 +240,42 @@ function cityRoads(C, { places, set }, sides) {
 export const FORK = fork,
   home = {
     lines: [
-      line(0.9, spots.mouth, E(1200, 62), E(1500, 66), E(1800, 74), [LAKE.x + 215, LAKE.z - 190], fork),
+      line(0.9, {}, spots.mouth, E(1200, 62), E(1500, 66), E(1800, 74), [LAKE.x + 215, LAKE.z - 190], fork),
       line(
         0.85,
+        { tail: inward(realm(0, 1), ASHLAR, sandZ(0, 1)) },
         fork,
-        [LAKE.x + 300, LAKE.z + 170],
+        [LAKE.x + 300, LAKE.z + 170, true],
         [LAKE.x + 420, LAKE.z + 460],
         [toSand[0] - 260, toSand[1] - 330],
         toSand,
-        ...inward(realm(0, 1), ASHLAR, sandZ(0, 1)),
       ),
       line(
         0.75,
+        { tail: inward(shire(-1, 1), WEALD, woodZ(-1, 1)) },
         [LAKE.x + 300, LAKE.z + 170],
         [LAKE.x + 90, LAKE.z + 262],
         [LAKE.x - 190, LAKE.z + 300],
-        [toWood[0] + 330, toWood[1] - 60],
+        [toWood[0] + 330, toWood[1] - 60, true],
         toWood,
-        ...inward(shire(-1, 1), WEALD, woodZ(-1, 1)),
       ),
       line(
         0.85,
+        { free: 0.2, tail: [gateway(SAND, 0)] },
         toSand,
         [lerp(toSand[0], SAND.x, 0.5), 3420],
-        [SAND.x, SAND.z - 330],
-        [SAND.x, SAND.z - 236],
+        gateway(SAND, 0, 30),
       ),
       line(
         0.85,
+        { free: 0.2, tail: [gateway(WOOD, 0)] },
         [toWood[0] + 330, toWood[1] - 60],
         [lerp(toWood[0] + 330, WOOD.x + 330, 0.5), WOOD.z - 50],
-        [WOOD.x + 330, WOOD.z],
-        [WOOD.x + 236, WOOD.z],
+        gateway(WOOD, 0, 30),
       ),
-      ...cityRoads(SAND, realm(0, 1), [
-        [1, 0],
-        [0, 1],
-        [-1, 0],
-      ]),
-      ...cityRoads(WOOD, shire(-1, 1), [
-        [0, 1],
-        [-1, 0],
-      ]),
-      line(0.4, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
+      ...cityRoads(SAND, realm(0, 1)),
+      ...cityRoads(WOOD, shire(-1, 1)),
+      line(0.4, {}, fork, [980, 1960], [1750, 1690], [2700, 1330], [3700, 900], [4900, 480]),
     ],
   };
 // Whether one of these roads comes within r: a marsh keeps clear of them.
@@ -242,11 +326,14 @@ export function across(i, j) {
       lines.push(
         line(
           0.7,
-          ...inward(realm(i, j), ASHLAR, p).reverse(),
+          {
+            head: inward(realm(i, j), ASHLAR, p).reverse(),
+            tail: inward(shire(m, n), WEALD, q),
+            trodden: null,
+          }, // the same whatever was asked before
           g(p),
           [lerp(p.x, q.x, 0.5) + 30, lerp(p.z, q.z, 0.5) - 30],
           g(q),
-          ...inward(shire(m, n), WEALD, q),
         ),
       );
     }
@@ -306,24 +393,14 @@ let pad = null;
 const bare = { k: 0 };
 function town(CITY, x, z, h) {
   // the ground of a city, which nothing grows on either
-  const dx = x - CITY.x,
+  const site = SITES.get(CITY),
+    dx = x - CITY.x,
     dz = z - CITY.z,
-    d = Math.hypot(dx, dz);
-  if (d >= CITY.wide) return h;
-  if (CITY.y === null) {
-    let y = 0;
-    for (let i = 0; i < 60; i++)
-      y +=
-        land(
-          CITY.x + Math.cos(i * 2.4) * 32 * Math.sqrt(i),
-          CITY.z + Math.sin(i * 2.4) * 32 * Math.sqrt(i),
-          0,
-        ).h / 60;
-    CITY.y = y + 3;
-  }
-  bare.k = 1 - smooth(CITY.flat - 20, CITY.flat + 30, d + 9 * noise(x / 14, z / 14, 717));
-  bare.paved = d < 250;
-  return d < 180 ? CITY.y + rise(d, Math.atan2(dz, dx)) : lerp(CITY.y, h, smooth(CITY.flat, CITY.wide, d));
+    own = site.own(dx, dz);
+  if (own <= 0) return h;
+  bare.k = 1 - smooth(0, 1, site.outside(dx, dz) / 24 - 0.4 + 0.35 * noise(x / 14, z / 14, 717));
+  bare.paved = site.outside(dx, dz) < 2;
+  return lerp(h, CITY.y + site.y(dx, dz), own);
 }
 function level(x, z, h) {
   bare.k = 0;
@@ -344,9 +421,37 @@ function level(x, z, h) {
   return lerp(pad, h, smooth(RING.flat, RING.wide, d));
 }
 level(RING.x, RING.z, 0);
-for (const c of CITIES) level(c.x, c.z, 0);
 
 // ------------------------------------------------------------------ all of it
+// Where feet have worn the ground: paths.js says who walked where. Wind smooths sand over sooner than anybody can wear it.
+export const treads = new Treads();
+export const today = { day: 0 };
+// Where a wood has been cut down because people live there now: how much of it is gone, 0 to 1 (outsideview.js).
+export const cleared = { at: null };
+// What people have taken from the country round where they live (base/gathered.js): everybody who has a house. Those outside the gates come and go (outsideview.js).
+// counted.of(id): how many live in a village or a city by now, as the book of towns has it (country.js).
+export const counted = { of: () => null };
+let citizens = null;
+export const gathered = new Gathered((x, z, r) => {
+  citizens ??= [...SITES].map(([c, s]) => ({ id: c.id, n: s.fill.houses.length, l: crowds(s.fill.houses.map(h => ({ x: c.x + h.x, z: c.z + h.z })), 50) })); // prettier-ignore
+  const live = (land, p, houses) => ({
+    x: p.x,
+    z: p.z,
+    people: counted.of(`${land}:${p.id}`) ?? 4.2 * houses,
+  });
+  return [
+    ...shiresNear(x, z, r).flatMap(o => o.places.filter(p => p.folk).map(p => live('wood', p, p.plots))),
+    ...verdure.lived.homes.map(h => live('vale', h, h.homes.filter(q => !q.out).length)),
+    ...sites.map(o => ({ x: o.x, z: o.z, people: 5 })),
+    ...citizens.flatMap(({ id, n, l }) => l.map(o => ({ ...o, people: (o.people * (counted.of(id) ?? 2 * n)) / n }))), // prettier-ignore
+  ];
+});
+const feet = (x, z, rock) => {
+  const k = rock > -0.05 && !far.on ? treads.at(x, z, today.day) : 0;
+  if (!(k > 0)) return rock;
+  const bare = k > 0.9 ? 0.25 : 0.19; // from there on not a blade is left
+  return Math.max(rock, lerp(Math.min(rock, bare), bare, k));
+};
 export function sample(x, z, T = clock.T) {
   const s = land(x, z, T);
   let { h, rock, wood, sand } = s;
@@ -369,6 +474,24 @@ export function sample(x, z, T = clock.T) {
     const red = Math.max(0, Math.min(1, s.red));
     out.hue = wood * thin(x, z, 0.5) * (1 - smooth(0, 0.3, q)) - q * (1 + red * q);
   }
+  const doors = cleared.at?.(x, z) ?? 0;
+  if (doors > 0) {
+    if (out.hue > 0) out.hue *= 1 - doors;
+    // between the huts it is mostly mud
+    if (sand < 0.5 && rock > -0.05) rock = Math.max(rock, 0.2 * smooth(0.4, 0.75, 0.5 + 0.5 * noise(x / 7, z / 7, 2403) + 0.8 * (doors - 0.65))); // prettier-ignore
+  }
+  if (out.hue > 0 && !far.on) {
+    // light comes in where trees were cut, and where most go for wood every day the earth is trodden in patches
+    const k = gathered.at(x, z);
+    if (k > 0) {
+      out.hue *= 1 - 0.75 * k;
+      if (k > 0.3 && rock > -0.05)
+        rock = Math.max(
+          rock,
+          0.2 * smooth(0.42, 0.72, 0.5 + 0.5 * noise(x / 11, z / 11, 2402) + 0.6 * (k - 0.62)),
+        );
+    }
+  }
   h = level(x, z, h);
   if (bare.k > 0) {
     if (out.hue > 0) out.hue *= 1 - bare.k;
@@ -377,12 +500,33 @@ export function sample(x, z, T = clock.T) {
   if (w0 > 0) {
     h = lived(x, z, h);
     if (lone.worn > 0 && rock > -0.05) rock = lerp(rock, 0.24, lone.worn);
+    if (lone.wet > 0) rock = Math.min(rock, -lone.wet);
     if (out.hue > 0) out.hue *= 1 - lone.clear;
+    out.rock = rock;
+    h = dammed(out, x, z, h);
+    rock = out.rock;
+    if (s.vale > 0.99) h = opened(out, x, z, h);
   }
-  h = stood(x, z, h);
-  out.rock = rock;
+  h = lodged(x, z, stood(x, z, h), stead);
+  if (sand > 0.9) h = sunk(x, z, h);
+  else spring.green = 0;
+  out.rock = sand < 0.5 ? feet(x, z, rock) : rock;
+  if (spring.green > 0) watered(out);
   if (stead.clear > 0) worked(out);
   return (out.h = h);
+}
+// Where water comes up in the sand.
+function watered(o) {
+  o.hue = lerp(o.hue, 0.03, spring.green);
+  o.rock = spring.wet > 0 ? -spring.wet : o.rock * (1 - spring.green);
+}
+// Before the mouth of a cave: level ground, and nothing growing in the way.
+function opened(o, x, z, h) {
+  h = cut(x, z, h);
+  if (cutting.bare > 0) {
+    if (o.hue > 0) o.hue *= 1 - cutting.bare;
+  }
+  return h;
 }
 // Where a few families have cleared and dug the ground, and carried water to it where it was sand.
 function worked(o) {
@@ -402,6 +546,7 @@ where.over = (game, x, z, h, T) => {
     g = game === 'erg' ? ERG : game === 'ashlar' ? ASHLAR : game === 'verdure' ? VERDURE : WEALD,
     near = g === VERDURE && z > LAKE.z - 700;
   const o = g < 2 ? erg.out : g === VERDURE ? verdure.out : weald.out;
+  if (touched(x) && carve(x, z, h)) return (o.h = beside(o, x, z, T));
   if (w[g] >= 1 && !near && !linked(x, z)) return home1(o, x, z, h, g);
   const { rock, hue } = o;
   let y = h;
@@ -422,13 +567,29 @@ where.over = (game, x, z, h, T) => {
   }
   return (o.h = home1(o, x, z, y, g));
 };
+// By the sea every land asks for the whole ground.
+function beside(o, x, z, T) {
+  const h = sample(x, z, T);
+  o.rock = out.rock;
+  o.hue = out.hue;
+  return h;
+}
 // Where somebody lives alone, in the woods or by a lake.
 function home1(o, x, z, y, g) {
-  if (g < 2) return stood(x, z, y);
+  if (g < 2) {
+    y = lodged(x, z, stood(x, z, y), stead);
+    if (g === ERG) return y;
+    y = sunk(x, z, y);
+    if (spring.green > 0) watered(o);
+    return y;
+  }
   y = lived(x, z, y);
   if (lone.worn > 0 && o.rock > -0.05) o.rock = lerp(o.rock, 0.24, lone.worn);
+  if (lone.wet > 0) o.rock = Math.min(o.rock, -lone.wet);
   if (lone.clear > 0 && o.hue > 0) o.hue *= 1 - lone.clear;
-  y = stood(x, z, y);
+  y = g === VERDURE ? opened(o, x, z, y) : dammed(o, x, z, y);
+  y = lodged(x, z, stood(x, z, y), stead);
+  o.rock = feet(x, z, o.rock);
   if (stead.clear > 0) worked(o);
   return y;
 }
@@ -457,12 +618,22 @@ Object.assign(ask, {
     ),
 });
 export function water(x, z) {
+  if (reaches(x, z)) return sea.y;
+  for (const [c, site] of SITES)
+    if (Math.abs(x - c.x) < 350 && Math.abs(z - c.z) < 350) {
+      const y = site.water(x - c.x, z - c.z);
+      if (y !== null) return c.y + y;
+    }
   const w = shares(x, z);
   if (w[VERDURE] > 0.5) {
     const d = Math.hypot(x - LAKE.x, z - LAKE.z);
     if (d < LAKE.r + 45) return LAKE.y;
     return verdure.water(x, z);
   }
-  if (w[WEALD] > 0.99) return weald.water(x, z);
+  if (w[WEALD] > 0.99) return pond(x, z) ?? held(x, z) ?? weald.water(x, z);
+  if (w[ASHLAR] > 0.9) return pool(x, z);
   return -Infinity;
 }
+// How deep the water is there, less than 0 on dry land.
+export const deep = (x, z) => water(x, z) - sample(x, z);
+sea.near = edges((x, z) => sample(x, z));

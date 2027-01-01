@@ -4,16 +4,30 @@
 //   start(), opening()                  where one begins, and what one knows by then
 //   update(dt, how), hands(st), strike(), word    each frame; what is in reach; the big button, and what is on it, or nothing
 //   says(p, n), notes(), marks(), loads()         what others say of it; the page about oneself; the map; what one carries
+//   circle()                            who feels what about them, as lines for the page about people
+//   light                               they carry no pack
 //   end()                               somebody else's life begins
 // All but the first line may be left out. Nobody in particular is a life too: then st.life is null and everything is as it always was.
 import { Leaf } from 'base/leaf.js';
+import { ARMS } from 'base/arms.js';
 import { Fisher } from './life/fisher.js';
 import { King } from './life/king.js';
+import { Keeper } from './life/keeper.js';
 import { Bandit } from './life/bandit.js';
+import { Boxer } from './life/boxer.js';
 import { Merchant } from './life/merchant.js';
-import { seek } from './life/seek.js';
+import { Villager, best, free, called, about } from './life/villager.js';
+import { seek, Ahead } from './life/seek.js';
+import { First, ERA } from './life/first.js';
+import { Village } from './village.js';
 
-const KINDS = [Fisher, Merchant, Bandit, King];
+const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
+  ALL = [Villager, ...KINDS];
+const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
+// What is drawn on the big button, by what is in the hand (base/arms.js).
+export const ICON = ARMS.map(
+  a => ({ 'Long sword': 'sword', Claw: 'dagger' })[a.short] ?? a.short.toLowerCase(),
+);
 export class Life {
   constructor(g) {
     this.g = g;
@@ -27,7 +41,7 @@ export class Life {
     const { life } = this.g.st;
     if (life !== this.raw) {
       this.one?.end?.();
-      const K = life && KINDS.find(k => k.id === life.kind);
+      const K = life && ALL.find(k => k.id === life.kind);
       this.raw = life;
       this.one = K ? new K(this.g, life) : null;
     }
@@ -44,15 +58,45 @@ export class Life {
   }
   // o: { nobody(): to begin as nobody in particular, back(): when it is shut again, done(): one is there }
   choose(o) {
+    this.#look();
     this.#page(
       'Who will you be?',
       [
-        ...KINDS.flatMap(K => [{ act: [K.title, () => this.begin(K, o)] }, { text: '', small: K.about }]),
-        { act: ['Nobody in particular', () => o.nobody()], quiet: true },
+        { act: [Villager.title, () => this.people(o)], icon: 'nobody' },
+        { text: '', small: Villager.about },
+        ...KINDS.flatMap(K => [
+          { act: [K.title, () => this.begin(K, o)], icon: K.id },
+          { text: '', small: K.about },
+        ]),
+        { act: ['Nobody in particular', () => (this.#forget(), o.nobody())], quiet: true, icon: 'nobody' },
         { text: '', small: 'A cloak, an axe, and every road there is.' },
       ],
-      o.back,
+      () => (this.#forget(), o.back?.()),
     );
+  }
+  // Somebody waits, and is told so.
+  moment(title, text) {
+    this.#page(title, [{ text }]);
+  }
+  // Worlds are lived through as soon as somebody reads who they could be, so that they wait less when they have chosen.
+  #look() {
+    const { g } = this,
+      { set, trade } = g.roads;
+    this.#forget();
+    this.ahead = new Ahead({
+      set,
+      date: g.era0 + 0.09,
+      scores: Object.fromEntries(KINDS.map(K => [K.id, K.score(set, trade)])),
+      seed: () => 1 + Math.random() * 1e6,
+    });
+  }
+  #forget() {
+    if (this.ahead) this.ahead.on = null;
+    this.ahead = null;
+  }
+  // A first evening in the fighting pit, from the title: nobody is asked anything. o: { ready, done }
+  pit(o) {
+    return this.begin(Boxer, { long: 1, ...o }); // nearly any house will do, and nobody wants to wait for it
   }
   async begin(K, o = {}) {
     if (this.busy) return;
@@ -64,6 +108,8 @@ export class Life {
       const { set, trade } = g.roads;
       show('Looking for a world where something is going on.');
       await wait();
+      const had = o.seed ? null : await this.ahead?.for(K.id);
+      this.ahead = null;
       const best = o.seed
         ? { seed: o.seed, seen: 1 }
         : await seek({
@@ -72,6 +118,8 @@ export class Life {
             score: K.score(set, trade),
             seed: () => 1 + Math.random() * 1e6,
             wait,
+            ...(o.long && { long: o.long }),
+            ...had,
             on: n =>
               show(
                 'Looking for a world where something is going on.',
@@ -80,12 +128,13 @@ export class Life {
           });
       show('Found one.', `The best of ${best.seen}. A moment, while its people wake up.`);
       await new Promise(r => setTimeout(r, 60));
+      await o.ready;
       g.afresh(best.seed);
       g.st.life = K.begin(g);
       const { now } = this;
-      g.visit(now.start());
-      now.update(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
-      g.visit(now.start()); // the house stands now, so its door can be found
+      g.visit(now.start(), { unseen: true, all: 'near' });
+      now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
+      g.visit(now.start(), { again: true, all: 'near' }); // the house stands now, so its door can be found
       this.#page(now.name, [
         ...now.opening().map(text => ({ text })),
         { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
@@ -94,17 +143,113 @@ export class Life {
       this.busy = false;
     }
   }
+  // Somebody at once, and nothing to choose: whoever most is waiting for, on the morning of a feast (life/first.js). looks(): begin to search for them while the
+  // title is still up, a little at a time.
+  looks() {
+    if (this.first) return;
+    const st = { seed: 0, era: ERA, bag: {} },
+      spare = (this.spare ??= new Village({ date: () => ERA + 0.09, st: {}, shell: {}, woods: { people: { list: [] } } }, { world: () => null, awake: () => false })); // prettier-ignore
+    spare.g.st = st;
+    this.first = new First({ village: spare, st });
+  }
+  async begins(o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    this.#forget();
+    const { g } = this;
+    try {
+      this.looks();
+      const { first } = this,
+        show = () => this.#page('One moment', [{ text: 'Two villages are living through the years before you come to them. Nobody has written what happens there. Just now:' }, ...first.news().map(t => ({ text: `${t[0].toUpperCase()}${t.slice(1)}.` }))]); // prettier-ignore
+      show();
+      const every = setInterval(show, 1100),
+        { seed, kept, p } = o.as ?? (await first.done());
+      clearInterval(every);
+      first.stop();
+      this.first = null;
+      g.afresh(seed, undefined, ERA);
+      g.village.load(kept); // as they stand: they have just lived through it
+      while (!g.village.lives(30)) await new Promise(r => setTimeout(r));
+      await this.#as(p, o, () => this.now.first());
+    } finally {
+      this.busy = false;
+    }
+  }
+  // Somebody who already lives in Birchholt or Ashcote: a world where at least two of them have a good deal going on, and then whoever one likes.
+  async people(o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    this.#forget();
+    const { g } = this,
+      wait = () => new Promise(r => setTimeout(r)),
+      lived = async seed => {
+        g.afresh(seed);
+        while (!g.village.lives(30)) await wait();
+        return best(g.village.L);
+      };
+    try {
+      let top = null;
+      for (let k = 0; k < (o.seed ? 1 : TRIES); k++) {
+        this.#page(Villager.title, [{ text: 'A year goes by in two villages.', small: k ? `Not much happened to anybody in the last one. This is the ${['second', 'third', 'fourth'][k - 1]}.` : 'Then you can see who lives there, and what has come of it.' }]); // prettier-ignore
+        await wait();
+        const seed = o.seed ?? 1 + Math.floor(Math.random() * 1e6),
+          l = await lived(seed);
+        if (!top || l.length >= top.l.length) top = { seed, l };
+        if (l.length > 1) break;
+      }
+      if (g.st.seed !== top.seed) top.l = await lived(top.seed);
+      this.#cast(top.l, o);
+    } finally {
+      this.busy = false;
+    }
+  }
+  #cast(l, o) {
+    const { L } = this.g.village,
+      who = p => ({ act: [called(L, p), () => this.#as(p, o)] });
+    this.#page('Whose life?', [
+      ...l.flatMap(({ p, l }) => [who(p), { text: about(L, p), small: l.slice(0, 3).map(x => x.text).join(' ') }]), // prettier-ignore
+      { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]))], quiet: true }, // prettier-ignore
+    ]);
+  }
+  async #as(p, o, then) {
+    if (this.busy && !then) return;
+    this.busy = true;
+    const { g } = this;
+    this.#page(called(g.village.L, p), [{ text: 'A moment, while the others get up.' }]);
+    await o.ready;
+    await new Promise(r => setTimeout(r, 60));
+    g.st.life = Villager.begin(g, p);
+    const { now } = this;
+    g.visit(now.start(), { unseen: true, all: 'near' });
+    // until the houses stand, and it is settled which of them is whose
+    for (const end = Date.now() + 9000; g.village.door(now.h).rough && Date.now() < end;) {
+      g.update(1 / 60);
+      await new Promise(r => setTimeout(r));
+    }
+    g.visit(now.start(), { again: true, all: 'near' });
+    this.busy = false;
+    then?.();
+    this.#page(now.name, [
+      ...now.opening().map(text => ({ text })),
+      { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
+    ]);
+  }
   // ---- what the rest of the game asks
   update(dt, how) {
     const { now, g } = this;
     now?.update?.(dt, how);
-    if (how.playing) g.shell.offer('strike', now?.word ?? 'Strike');
+    const word = now?.word ?? g.angling.word;
+    if (how.playing) g.shell.offer('strike', word ?? 'Strike', word ? 'hook' : ICON[g.st.sword]);
   }
   get aboard() {
     return this.now?.aboard ?? null;
   }
   row(dt, want) {
     this.now.water.row(dt, want);
+  }
+  // What one sits on, in the world, as base/seat.js has it.
+  get chair() {
+    return this.now?.chair ?? null;
   }
   // On a seat of one's own.
   get sits() {
@@ -121,6 +266,9 @@ export class Life {
   }
   notes() {
     return this.now?.notes?.() ?? [];
+  }
+  circle() {
+    return this.now?.circle?.() ?? [];
   }
   marks() {
     return this.now?.marks?.() ?? [];

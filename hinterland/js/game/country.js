@@ -8,17 +8,25 @@ import { builtNear } from 'desert/js/world.js';
 import { realmsNear, realm, mine as realmAt, SIZE as REALM } from 'ashlar/js/realm.js';
 import { shiresNear, shire, mine as shireAt, SIZE as SHIRE } from 'weald/js/shire.js';
 import { shares, reach, ERG, ASHLAR, VERDURE, WEALD, LAKE, RING, CITIES } from '../lands.js';
-import { sample, clock as dunes } from '../map.js';
+import { sample, clock as dunes, counted, dunesOn } from '../map.js';
 import { OldDesert } from '../old-desert.js';
 import { Sands, Valley, Forest, DAY } from '../peoples.js';
 import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
 import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
-import { Outskirts, nobody } from '../outskirts.js';
+import { swept as yarded } from '../crossings.js';
+import { pastured } from '../homesteads/bounds.js';
+import { cities as sites } from '../cities.js';
+import { FUEL } from 'base/gathered.js';
+import { felled, carried } from '../grows.js';
+import { Ripples } from 'base/ripples.js';
+import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
+import { within } from 'base/blocks.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
+const WAIT = 900; // metres to a city beyond which nobody waits for it when a game begins
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
 
 export function country(g) {
@@ -27,6 +35,54 @@ export function country(g) {
   let looking = 0,
     landT = 0,
     share = [0, 0, 0, 1];
+
+  // What whoever walks goes round (base/aside.js): trees and what lies about, not houses, whose doors people know.
+  stage.inWay = (x, z, r) =>
+    grove.around(x, z, r).concat(
+      [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
+      edge.habitats.around(x, z, r),
+    );
+  stage.laid = true; // whoever dies stays where they fell: js/fallen.js
+  // And who is about besides people, whom they find their way round as they do round each other (base/weave.js): whoever is playing, and carts.
+  // What each is called there is put together once, not in every picture.
+  const called = new Map();
+  const call = (name, id) => {
+    let m = called.get(name);
+    if (!m || m.size > 5000) called.set(name, (m = new Map()));
+    let k = m.get(id);
+    if (!k) m.set(id, (k = `${name} ${id}`));
+    return k;
+  };
+  stage.others = me => {
+    const l = [{ id: 'you', x: st.x, z: st.z, r: 0.3 }].concat(g.haulage?.about ?? []);
+    for (const p of folk())
+      if (p.people !== me) for (const o of p.people.list) if (o.d < 40 && !o.dead) l.push({ id: call(p.name, o.id), x: o.x, z: o.z, r: 0.27 }); // prettier-ignore
+    return l;
+  };
+  // Whoever has men marching through a street puts them here, as base/makeway.js wants them: everybody makes way for them, in whichever part they live.
+  g.marches = [];
+  stage.marches = () => g.marches.flatMap(f => f());
+  // Asked for the same places over and over, so what stands where is kept for a while, by half metres.
+  const wall = new Map();
+  let since = 0;
+  stage.inWall = (x, y, z) => {
+    if (Math.abs(stage.frame - since) > 600 || wall.size > 20000) {
+      wall.clear();
+      since = stage.frame;
+    }
+    const k = (Math.round(x * 2) * 2 ** 20 + Math.round(z * 2)) * 2 ** 12 + Math.round(y / 2); // one number for the three
+    let v = wall.get(k);
+    if (v === undefined) {
+      const p = { x: Math.round(x * 2) / 2, y, z: Math.round(z * 2) / 2 };
+      wall.set(
+        k,
+        (v = g
+          .walls(p.x, p.z, 1)
+          .some(e => !e.tree && e.solids && [0.6, 1.5].some(h => within(e.solids, e.d, p.x, y + h, p.z)))),
+      );
+    }
+    return v;
+  };
 
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;
@@ -47,6 +103,7 @@ export function country(g) {
     lift = () => (g.flight?.on ? g.flight.lift : 0);
 
   // Each land, and whether anybody is near enough for it to be awake.
+  const high = CITIES.map(c => sample(c.x, c.z));
   const near = new Map([
     [
       old,
@@ -69,7 +126,11 @@ export function country(g) {
     ],
     ...cities.map((c, i) => [
       c,
-      () => Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) < (i ? 1500 : 3400) + 2 * lift(),
+      () =>
+        Math.hypot(eye.x - CITIES[i].x, eye.z - CITIES[i].z) <
+        (stage.wilderness && !c.built
+          ? sites[c.name].most + 400
+          : (i ? 1500 : 3400) + 2 * Math.max(lift(), eye.y - high[i] - 60)), // from a mountain it is seen from further off
     ]),
     [roads, () => lift() < LOW],
     [edge, () => lift() < 700],
@@ -78,11 +139,22 @@ export function country(g) {
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
-  swept.test = tidy;
+  counted.of = id => roads.trade?.s.nodes[id]?.folk ?? null;
+  felled.test = (x, z, r) => edge.outside.test(x, z, r) || g.fallen?.holds(x, z);
+  taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4) || g.fallen?.holds(x, z);
+  swept.test = (x, z, kind) =>
+    (FUEL.has(kind) && carried(x, z)) ||
+    tidy(x, z) ||
+    pastured(x, z) ||
+    yarded(x, z) ||
+    edge.outside.test(x, z, 1.4);
   // Nobody lives alone right beside a city, a farm on the road or a gang.
   nobody.test = (x, z) =>
-    CITIES.some(c => Math.hypot(x - c.x, z - c.z) < c.flat + 25) ||
-    roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28);
+    CITIES.some(
+      c => Math.hypot(x - c.x, z - c.z) < sites[c.id].most + 25 && sites[c.id].outside(x - c.x, z - c.z) < 14,
+    ) ||
+    roads.set.lairs.some(l => Math.hypot(l[0] - x, l[1] - z) < 28) ||
+    yarded(x, z, 12);
 
   // The country ahead is drawn up a square at a time before anybody gets there: several at once would be felt.
   const drawn = new Set();
@@ -130,36 +202,41 @@ export function country(g) {
       );
     grove.far = FAR[1] + (FAR[0] - FAR[1]) * b;
     U.uTurf.value.x = grove.far * 0.91;
-    U.uTurf.value.y = vale.snow();
     plants.share(share, quality.now('plants'));
-    if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T; // dunes only move for somebody who can see them
+    if (reach(eye.x, eye.z)[ERG] > 0) landT = dunesOn(st.T); // dunes only stir for somebody who can see them
   }
+  // all: everything at once; 'near': all but a city far off, which is built little by little while somebody already walks (a whole city takes many seconds).
+  const far = p => cities.includes(p) && Math.hypot(p.at.x - eye.x, p.at.z - eye.z) > WAIT,
+    whole = (p, all) => (all === 'near' ? !far(p) : all);
   function tend(dt, all) {
-    if (old.on && (all || stage.frame % 20 === 0)) old.tend(all, share[ERG]);
-    for (const p of folk()) p.tend(dt, all);
+    if (old.on && (all || stage.frame % 20 === 0)) old.tend(!!all, share[ERG]);
+    for (const p of folk()) p.tend(dt, whole(p, all));
     if (here(woods)) g.cult.tend(dt, all);
   }
   // Everything round the eye at once, for somebody who has just been put down there.
-  function arrive() {
-    if (reach(eye.x, eye.z)[ERG] > 0) landT = st.T;
+  // again: somebody has only just been put here, so the ground is there unless it has changed.
+  function arrive(again = false, all = true) {
+    if (reach(eye.x, eye.z)[ERG] > 0) landT = dunesOn(st.T);
     dunes.T = landT;
     wake(0, true);
-    stage.settle(landT);
-    tend(0, true);
+    if (!again || !stage.clip.stands(eye.x, eye.z, landT)) stage.settle(landT);
+    tend(0, all);
   }
   // Before a game begins: the days everybody has behind them are lived a little at a time, so that the page never stands still.
-  function* open() {
-    landT = dunes.T = reach(eye.x, eye.z)[ERG] > 0 ? st.T : 0;
+  function* open(all = true) {
+    landT = dunes.T = reach(eye.x, eye.z)[ERG] > 0 ? dunesOn(st.T) : 0;
     yield* vale.build();
     stage.mark('ruins');
     wake(0, true);
-    for (let i = 0; i < 900 && folk().some(p => !p.ready); i++) {
-      for (const p of folk()) p.prepare();
+    for (const p of folk()) p.prepare();
+    const wait = () => folk().filter(p => !p.ready && whole(p, all));
+    for (let i = 0; i < 9000 && wait().length; i++) {
+      for (const p of wait()) p.prepare();
       yield;
     }
     stage.mark('people');
     for (const p of [vale, woods]) if (here(p)) p.homes.ground();
-    for (let l = stage.clip.lv.length - 1; l >= 0; l--) {
+    for (let l = 0; l < stage.clip.lv.length; l++) {
       stage.settle(landT, l);
       yield;
     }
@@ -171,10 +248,10 @@ export function country(g) {
     else stage.clip.stale();
     for (const h of homes) if (Math.hypot(h.x - eye.x, h.z - eye.z) < 2000) grove.renew(h.x, h.z, 95);
   }
-  // Every fight is over, and nobody lies about.
+  // Every fight is over.
   function hush() {
     for (const p of peopled) {
-      p.people.lying.length = 0;
+      if (!p.people.laid) p.people.lying.length = 0;
       p.people.fray.clear();
     }
   }
@@ -187,7 +264,17 @@ export function country(g) {
   const crowd = {
     marks(...a) {
       const l = folk().flatMap(p => p.people.marks(...a));
-      return here(woods) ? l.concat(woods.beasts.marks(...a), woods.wild.marks(...a)) : l;
+      l.push(
+        ...g.smalls.marks(...a),
+        ...g.rovers.marks(...a),
+        ...g.ibex.marks(...a),
+        ...g.marmots.marks(...a),
+        ...g.pigeons.marks(...a),
+      );
+      if (here(woods)) l.push(...woods.beasts.marks(...a));
+      l.push(...g.edge.watering.herd.marks(...a));
+      for (const p of [woods, vale]) if (here(p)) l.push(...p.wild.marks(...a));
+      return l;
     },
     struck(...a) {
       const of = a[4]?.of;
@@ -197,7 +284,18 @@ export function country(g) {
         if (r) return r;
       }
       const b = here(woods) && (!of || of === woods.beasts) && woods.beasts.struck(...a);
-      const w = !b && here(woods) && (!of || of === woods.wild) && woods.wild.struck(...a);
+      const w =
+        !b &&
+        (((!of || of === g.edge.watering.herd) && g.edge.watering.herd.struck(...a)) ||
+          [woods, vale].reduce(
+            (hit, p) => hit || (here(p) && (!of || of === p.wild) && p.wild.struck(...a)),
+            null,
+          ) ||
+          ((!of || of === g.rovers) && g.rovers.struck(...a)) ||
+          ((!of || of === g.ibex) && g.ibex.struck(...a)) ||
+          ((!of || of === g.marmots) && g.marmots.struck(...a)) ||
+          (of === g.pigeons && g.pigeons.struck(...a)) ||
+          ((!of || of === g.smalls) && g.smalls.struck(...a)));
       if (w) {
         sound.thud(0.6);
         return { beast: w };
@@ -226,6 +324,7 @@ export function country(g) {
       return best;
     },
     tackled: (mark, ...a) => mark.of?.tackled?.(mark, ...a),
+    pushed: (mark, ...a) => mark.of?.pushed?.(mark, ...a),
     stagger(o) {
       for (const p of folk()) p.people.stagger(o);
     },
@@ -238,10 +337,20 @@ export function country(g) {
     get lying() {
       return folk().flatMap(p => p.people.lying.map(l => ({ __proto__: l, of: p })));
     },
+    // what has fallen out of somebody's hands: { of: whose list it is in, it }
+    get dropped() {
+      return folk().flatMap(p => p.people.pieces.list.filter(o => o.thing && !o.broken).map(it => ({ of: p.people.pieces, it }))); // prettier-ignore
+    },
+    set stops(f) {
+      for (const p of peopled) p.people.stops = f;
+    },
     fray: { clear: hush },
     clear: hush,
     set onBlow(f) {
       for (const p of peopled) p.people.onBlow = f;
+    },
+    set onPushed(f) {
+      for (const p of peopled) p.people.onPushed = f;
     },
     set onClash(f) {
       for (const p of peopled) p.people.onClash = f;
@@ -249,13 +358,44 @@ export function country(g) {
     set onWind(f) {
       for (const p of peopled) p.people.onWind = f;
     },
+    set onLoose(f) {
+      for (const p of peopled) p.people.onLoose = f;
+    },
+    set sees(f) {
+      for (const p of peopled) p.people.sees = f;
+    },
     set guarded(f) {
       for (const p of peopled) p.people.guarded = f;
+    },
+    set solidOf(f) {
+      for (const p of peopled) p.people.solidOf = f;
+    },
+    set wearOf(f) {
+      for (const p of peopled) p.people.wearOf = f;
+    },
+    // somebody has hold of what whoever is playing has in the hand (base/grapple.js)
+    set me(f) {
+      for (const p of peopled) p.people.me = f;
+    },
+    set onHeld(f) {
+      for (const p of peopled) p.people.onHeld = f;
+    },
+    // and several who have them by the arms (base/piles.js)
+    set onPiled(f) {
+      for (const p of peopled) p.people.onPiled = f;
+    },
+    set onSeized(f) {
+      for (const p of peopled) p.people.onSeized = f;
     },
     set onMeet(f) {
       for (const p of peopled) p.people.onMeet = f;
     },
   };
+
+  // Water that is stirred by whoever is in it, near the eye, and by the stones that stand in brooks.
+  stage.ripples = new Ripples(stage);
+  stage.ripples.rocks = (x, z, r) => edge.habitats.near('stream', x, z, r);
+  stage.glass = 1;
 
   const quality = new Quality(
     stage,
@@ -264,6 +404,7 @@ export function country(g) {
         plants.share(share, v);
         for (const p of peopled) p.amount(v);
         ring.amount(v);
+        if (g.under) g.under.amount = v;
         grove.amount = 0.45 + 0.55 * v;
         grove.near = 25 + 28 * v;
         grove.mid = 90 + 65 * v;
@@ -300,14 +441,16 @@ export function country(g) {
     old,
     sands,
     vale,
+    caves: vale.caves, // natural caves, and who may live in them
     woods,
     village: woods.village,
     cities,
     roads,
     edge,
+    commons: edge.commons, // what a village, a crossroads and a city street have for everybody
     farms,
-    arena,
     habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
+    arena,
     lands,
     peopled,
     here,

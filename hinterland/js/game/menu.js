@@ -7,12 +7,20 @@ import { CLOTHES } from '../wares.js';
 import { PACE } from 'base/gait.js';
 import { Flight, Signs } from 'base/fly.js';
 import { show } from 'base/bench.js';
+import { vellum } from 'base/vellum.js';
+import { legends } from 'legends/open.js';
 import * as atlas from '../atlas.js';
 import { sample, water } from '../map.js';
 import { ERG } from '../lands.js';
 import { BOUTS } from '../arena.js';
+import { choices } from '../lines.js';
+import { Leaf } from 'base/leaf.js';
 import { Friends } from '../friends.js';
-import { VERSION, STEPS, sound as sane } from './state.js';
+import { Screen } from 'base/net/screen.js';
+import { PRESETS } from 'base/quality.js';
+import { VERSION, sound as sane } from './state.js';
+import { rows, chosen } from './tunes.js';
+import { WAYS } from './ways.js';
 
 export function menu(g) {
   const { stage, st, sound, weather, skies, air, look, old, quality, fight, places } = g,
@@ -40,10 +48,118 @@ export function menu(g) {
         weather.start(k, true);
       },
     ]);
+  // Settings: how much is drawn. Everything together is kept under one name.
+  const keep = () =>
+      shell.settings.put('drawn', {
+        name: quality.name,
+        set: { ...quality.set },
+        auto: quality.auto,
+        people: quality.people,
+      }),
+    part = (words, k, least) => ({
+      slide: [words, least, 1, () => quality.set[k], v => (quality.put(k, v), keep())],
+    }),
+    drawn = () => [
+      { head: 'The view' },
+      {
+        pick: [
+          'You see',
+          [
+            ['Yourself from behind', false],
+            ['Through your own eyes', true],
+          ],
+          () => !!st.first,
+          v => (view(v), shell.settings.leaf.start(true)),
+        ],
+      },
+      ...(st.first
+        ? []
+        : [
+            { slide: ['How far back', 3, 16, () => st.back, v => (st.back = v)] },
+            { slide: ['How high', -2, 6, () => st.high, v => (st.high = v)] },
+          ]),
+      { head: 'Picture' },
+      {
+        pick: [
+          'How much is drawn',
+          [
+            ['Less', 'low'],
+            ['Middling', 'medium'],
+            ['Everything', 'high'],
+          ],
+          () => quality.name,
+          k => (quality.use(k), keep(), shell.settings.leaf.start(true)),
+        ],
+      },
+      { text: '', small: 'Less is faster, and keeps a telephone cooler.' },
+      {
+        pick: [
+          'Ease off by itself when it is slow',
+          [
+            ['Yes', true],
+            ['No', false],
+          ],
+          () => quality.auto,
+          v => {
+            quality.auto = v;
+            if (!v) quality.use(quality.name === 'own' ? 'high' : quality.name);
+            keep();
+            shell.settings.leaf.start(true);
+          },
+        ],
+      },
+      part('Sharpness', 'sharp', 0.45),
+      part('Plants', 'plants', 0.1),
+      part('Shadows', 'shadows', 0.3),
+      part('Clouds and mist', 'clouds', 0),
+      {
+        slide: [
+          'People in the cities',
+          0.2,
+          1,
+          () => quality.people ?? 1,
+          v => ((quality.people = v), keep()),
+        ],
+      },
+    ],
+    again = ({ drawn: d }) => {
+      if (!d) return;
+      quality.use(d.name in PRESETS ? d.name : 'high');
+      if (d.name === 'own') for (const k in d.set) quality.put(k, d.set[k]);
+      quality.auto = d.auto;
+      quality.people = d.people;
+    };
+  const page = name => () => shell.aside(g[name]),
+    book = vellum();
+  // Two lines against each other: how, and what came of it the last time.
+  // in the ring of a fighting pit the buttons are fists
+  const boxes = () => (g.vale.rooms.now?.club?.boxing ? g.vale.rooms.now.club : null);
+  const setup = new Leaf({
+    title: 'Two lines',
+    onShut: () => shell.play(),
+    lines: () =>
+      choices(g.arena.lines, () => shell.blink(() => (shell.play(), g.arena.start('lines'))), g.arena.tale),
+  });
+  let shelf = null; // the books of legends, for the world there is
+  const legendary = () => {
+    const { b } = g.village;
+    if (!b) return (shell.play(), shell.hint('Nobody here has begun a book yet.', 5)); // the villages are still being lived into
+    if (shelf?.b !== b) {
+      shelf?.page.el.remove();
+      shelf = {
+        b,
+        page: Object.assign(
+          legends(b, () => shell.aside(g.shelf)),
+          { back: () => shell.aside(g.shelf) },
+        ),
+      };
+    }
+    shell.aside(shelf.page);
+  };
   const shell = new Shell({
     id: 'hinterland-1',
     version: VERSION,
-    steps: STEPS,
+    since: VERSION,
     sound: sane,
     title: 'Hinterland',
     line: 'Every road you have not taken starts here.',
@@ -51,7 +167,7 @@ export function menu(g) {
     touchHow:
       'The stick on the left walks; push it past its edge to run, tap it twice to keep walking. Drag anywhere else to look. Hold Strike to draw a bow, let go to shoot. Hold Block to ward off a blow. Stop beside people and they may talk. Hold Rest and time passes.',
     padHow:
-      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. View is the map, Menu pauses, and up on the cross flies.',
+      'Left stick walks, right stick looks, the left trigger hurries. X or the right trigger strikes, or is held to draw a bow. The left shoulder blocks, the right one pushes whoever is in your way. Left and right on the cross change weapons, down shows what you have. A takes or does what is offered, Y builds. Hold B to rest. Press the right stick to change the view. In a city, press the left one to creep, and again to stand up. View is the map, Menu pauses, and up on the cross flies. On the map the right stick moves the land, and what is in the ring is chosen.',
     pad: {
       hurry: [6],
       toggle: 10,
@@ -60,108 +176,108 @@ export function menu(g) {
         8: () => shell.aside(g.chart),
         11: () => view(!st.first),
         12: () => (flight.on ? g.down() : up()),
-        13: () => shell.aside(g.gear),
-        14: () => g.swap(-1),
-        15: () => g.swap(1),
+        13: () => g.book.open(),
+        14: () => g.ownroom.turn() || g.swap(-1),
+        15: () => g.ownroom.turn() || g.swap(1),
       },
     },
+    ways: WAYS,
     keysHow:
-      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. X changes weapons and I shows what you have. T takes what lies at your feet. V changes the view, M is the map and G flies. Hold R to rest while time passes. Escape pauses.',
+      'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. In a city Z makes you creep. V changes the view, M is the map, J your journal, and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
       look.since = 0;
-      st.yaw -= dx;
-      st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy));
+      const k = g.fight?.fine ?? 1; // a drawn bow is held still
+      st.yaw -= dx * k;
+      st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy * k));
     },
     onPlay: () => {
       sound.vol = shell.prefs.vol;
       sound.start();
     },
     onPause: () => sound.mute(true),
-    report: () => stage.report(),
+    report: () => `Hinterland 0.1 alpha. ${stage.report()}`,
+    settings: {
+      sound,
+      rows: () => [...rows(g, (k, v) => shell.settings.put(k, v)), ...drawn()],
+      begin: has => (chosen(g, has), again(has)),
+      listen: on => g.listen(on),
+    },
+    doors: [
+      ...(Friends.wanted() ? [] : [['Watch', () => g.watch.choose()]]), // not among friends: their world does not stop for somebody who looks on
+      ...(Screen.wanted() ? [['Show on a TV', () => screen.open()]] : []),
+    ],
+    pages: [
+      ['Your book', () => g.book.open()],
+      ['Your shelf', page('shelf')],
+    ],
+    aside: 'Trying things out',
     test: Friends.wanted() ? undefined : () => g.tester,
     acts: [
       {
         id: 'strike',
         label: 'Strike',
+        icon: 'strike',
         key: 'KeyE',
         click: true,
         pad: [2, 7],
-        press: () => g.life.strike() || fight.strike(),
+        press: () => boxes()?.strike() || g.life.strike() || g.angling.strike() || fight.strike(),
         release: () => fight.loose(),
       },
       {
         id: 'block',
         label: 'Block',
+        icon: 'shield',
         key: 'KeyQ',
         alt: true,
         round: true,
         pad: [4],
-        press: () => fight.guard(true),
-        release: () => fight.guard(false),
+        press: () => boxes()?.guard(true) || fight.guard(true),
+        release: () => boxes()?.guard(false) || fight.guard(false),
       },
       {
         id: 'swap',
         label: 'Swap',
+        icon: 'sword',
         key: 'KeyX',
+        round: true,
+        hidden: true,
+        press: () => g.life.aboard || g.ownroom.turn() || g.swap(),
+      },
+      {
+        id: 'push',
+        label: 'Push',
+        icon: 'hands',
+        key: 'KeyC',
         round: true,
         pad: [5],
         hidden: true,
-        press: () => g.life.aboard || g.swap(),
+        press: () =>
+          g.life.aboard ||
+          g.flight.on ||
+          g.ownroom.turn() ||
+          boxes()?.push() ||
+          g.horses.calm() ||
+          fight.push(),
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
+      {
+        id: 'creep',
+        label: 'Creep',
+        key: 'KeyZ',
+        pad: [10],
+        hidden: true,
+        press: () => g.ownroom.turn() || g.thieving.toggle(),
+      },
     ],
     extras: [
-      {
-        label: 'The whole world',
-        buttons: [
-          [
-            'You, and the world',
-            () => {
-              shell.aside(g.leaf);
-              return 'stay';
-            },
-          ],
-          [
-            'What you have',
-            () => {
-              shell.aside(g.gear);
-              return 'stay';
-            },
-          ],
-          [
-            'The map',
-            () => {
-              shell.aside(g.chart);
-              return 'stay';
-            },
-          ],
-          [
-            'Fly',
-            () => {
-              if (!g.flight.on) up();
-            },
-            () => g.flight.on,
-          ],
-        ],
-      },
-      {
-        label: 'The view',
-        buttons: [
-          ['Behind the traveller', () => view(false), () => !st.first],
-          ["Through the traveller's eyes", () => view(true), () => st.first],
-        ],
-        sliders: [
-          ['How far back', 3, 16, () => st.back, v => (st.back = v)],
-          ['How high', -2, 6, () => st.high, v => (st.high = v)],
-        ],
-      },
+      { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore
       {
         label: 'Try the fighting',
         buttons: [
-          ...Object.entries(BOUTS).map(([k, { name }]) => [
+          ...Object.entries(BOUTS).map(([k, { name, lines }]) => [
             name,
-            () => shell.blink(() => g.arena.start(k)),
+            () => (lines ? (shell.aside(setup), 'stay') : shell.blink(() => g.arena.start(k))),
             () => g.arena.bout === k,
           ]),
           ['That is enough', () => g.arena.on && shell.blink(() => g.arena.stop())],
@@ -206,6 +322,8 @@ export function menu(g) {
             ['Rain', 'rain'],
             ['Thunderstorm', 'storm'],
             ['Misty', 'misty'],
+            ['Snowfall', 'snow'],
+            ['Clear, after snow', 'white'],
           ].map(([n, k]) => [
             n,
             () => {
@@ -271,34 +389,12 @@ export function menu(g) {
           ],
         ],
       },
-      {
-        label: 'How much is drawn',
-        buttons: [
-          ['Less', 'low'],
-          ['Middling', 'medium'],
-          ['Everything', 'high'],
-        ]
-          .map(([n, k]) => [n, () => quality.use(k), () => quality.name === k])
-          .concat([
-            [
-              'Ease off when it is slow',
-              () => {
-                quality.auto = !quality.auto;
-                if (!quality.auto) quality.use(quality.name === 'own' ? 'high' : quality.name);
-              },
-              () => quality.auto,
-            ],
-          ]),
-        sliders: [
-          ['Plants', 0.1, 1, () => quality.set.plants, v => quality.put('plants', v)],
-          ['Shadows', 0.3, 1, () => quality.set.shadows, v => quality.put('shadows', v)],
-          ['Sharpness', 0.45, 1, () => quality.set.sharp, v => quality.put('sharp', v)],
-          ['Clouds and mist', 0, 1, () => quality.set.clouds, v => quality.put('clouds', v)],
-        ],
-      },
       { label: 'How fast it runs here', buttons: [['Speed test, about three minutes', () => show(g.bench)]] },
     ],
   });
+  const screen =
+    Screen.wanted() &&
+    new Screen({ shell, stage, sound, canvas: document.getElementById('view'), draw: () => g.draw(false) });
   const flight = new Flight({
     st,
     shell,
@@ -312,20 +408,32 @@ export function menu(g) {
     if (!st.first) st.back = Math.max(3, Math.min(16, st.back * (k > 0 ? 1.1 : 0.91)));
   };
   shell.onVolume = v => sound.setVolume(v);
-  document.body.append(
-    Object.assign(document.createElement('button'), {
-      id: 'map',
-      className: 'hud',
-      textContent: 'Map',
-      onclick: () => shell.aside(g.chart),
-    }),
-  );
+  for (const id of ['rest', 'pause']) document.getElementById(id).dataset.icon = id;
+  // pages are seen by whatever light there is
+  const aside = shell.aside.bind(shell),
+    pause = shell.pause.bind(shell),
+    light = () => book.hour(g.craft?.dark?.() ?? 0);
+  shell.aside = o => (light(), aside(o));
+  shell.pause = () => (light(), pause());
+  for (const [id, words, f] of [
+    ['map', 'Map', () => shell.aside(g.chart)],
+    ['book', 'Your book', () => g.book.open()],
+  ]) {
+    const b = Object.assign(document.createElement('button'), { id, className: 'hud', textContent: words, onclick: f }); // prettier-ignore
+    b.dataset.icon = id;
+    document.body.append(b);
+  }
   addEventListener('keydown', e => {
     if (!shell.playing || e.repeat) return;
     if (e.code === 'KeyI') shell.aside(g.gear);
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      g.book.open();
+    }
     if (e.code === 'KeyM') shell.aside(g.chart);
+    if (e.code === 'KeyJ') g.journal.open();
     if (e.code === 'KeyG' && !flight.on) up();
     if (e.code === 'KeyV') view(!st.first);
   });
-  return { shell, flight, signs: new Signs(stage), hands: () => hands };
+  return { shell, screen, flight, signs: new Signs(stage), hands: () => hands, legends: legendary };
 }

@@ -1,7 +1,7 @@
 // Everyday things, built with a Mason in the stuff of homes.js: what people use, drop, lose and leave lying, and the few plain buildings
 // of those who live by themselves. None of it is worth anything. It is there because somebody was.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './homes.js';
+import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH } from './stuff.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -23,6 +23,9 @@ export function put(b, x, y, z, yaw = 0) {
         b.block(...P(u, v, t), a, h, d, { ...m, yaw: yaw + (m.yaw ?? 0) });
         return o;
       },
+      box(u0, u1, v0, v1, t0, t1, m) {
+        return o.block((u0 + u1) / 2, v0, (t0 + t1) / 2, u1 - u0, v1 - v0, t1 - t0, m);
+      },
       hex(q, m) {
         b.hex(
           q.map(p => P(...p)),
@@ -30,8 +33,47 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
-      solidOnly(q) {
-        b.solidOnly(q.map(p => P(...p)));
+      flat(q, m) {
+        b.flat(
+          q.map(p => P(...p)),
+          m,
+        );
+        return o;
+      },
+      solidOnly(q, m) {
+        b.solidOnly(
+          q.map(p => P(...p)),
+          m,
+        );
+        return o;
+      },
+      cover(q) {
+        b.cover?.(q.map(p => P(...p)));
+        return o;
+      },
+      loft(rows, m) {
+        b.loft(
+          rows.map(r => r.map(p => P(...p))),
+          m,
+        );
+        return o;
+      },
+      // something from forms.js
+      skin(g) {
+        const { position: p, normal: m } = g.attributes;
+        for (let i = 0; i < p.count; i++) {
+          const [u, t, v, w] = [p.getX(i), p.getZ(i), m.getX(i), m.getZ(i)];
+          p.setXYZ(i, x + u * c + t * n, y + p.getY(i), z - u * n + t * c);
+          m.setXYZ(i, v * c + w * n, m.getY(i), -v * n + w * c);
+        }
+        b.skin(g);
+        return o;
+      },
+      round: b.round && ((p, q, r, R, m, k) => (b.round(P(...p), P(...q), r, R, m, k), o)),
+      // What is drawn meanwhile is bent by f, which works in this frame (Mason.bend).
+      bend(f, draw, slip) {
+        const back = ([X, Y, Z]) => [(X - x) * c - (Z - z) * n, Y - y, (X - x) * n + (Z - z) * c];
+        b.bend(f && (p => P(...f(back(p)))), () => draw(o), slip);
         return o;
       },
     };
@@ -116,36 +158,30 @@ export function wheel(b, R = 0.5, roll = 0.25, gone = 0) {
     );
 }
 export const barrel = (b, solid = true) => {
-  for (const yaw of [0, 0.785])
-    b.block(0, 0, 0, 0.46, 0.42, 0.46, { ...W, solid: solid && !yaw, yaw, tx: 1.22, tz: 1.22 }).block(
-      0,
-      0.42,
-      0,
-      0.56,
-      0.42,
-      0.56,
-      { ...w, yaw, tx: 0.82, tz: 0.82 },
-    );
-  for (const y of [0.16, 0.62])
-    for (const yaw of [0, 0.785]) b.block(0, y, 0, 0.54, 0.05, 0.54, { ...I, yaw });
+  const m = { ...w, caps: 0, seed: 0.35 };
+  b.round([0, 0, 0], [0, 0.42, 0], 0.255, 0.305, m);
+  b.round([0, 0.42, 0], [0, 0.84, 0], 0.305, 0.255, { ...m, caps: 2 });
+  for (const [y, r] of [[0.13, 0.279], [0.65, 0.286]]) b.round([0, y, 0], [0, y + 0.05, 0], r, r, { ...I, caps: 0 }); // prettier-ignore
+  if (solid) b.solidOnly([0, 0.84].flatMap(y => [[-0.27, y, -0.27], [0.27, y, -0.27], [0.27, y, 0.27], [-0.27, y, 0.27]]), WOOD); // prettier-ignore
 };
 export const bucket = (b, tip) => {
-  if (tip) b.block(0, 0.13, 0, 0.26, 0.28, 0.26, { ...w, roll: 1.45, tx: 1.2, tz: 1.2 });
+  if (tip) b.round([-0.14, 0.14, 0], [0.13, 0.16, 0], 0.115, 0.145, w);
   else {
-    b.block(0, 0, 0, 0.24, 0.28, 0.24, { ...w, tx: 1.25, tz: 1.25 });
+    b.round([0, 0, 0], [0, 0.28, 0], 0.12, 0.15, { ...w, caps: 2 });
     stick(b, [-0.14, 0.27, 0], [0, 0.45, 0.02], 0.008, I);
     stick(b, [0.14, 0.27, 0], [0, 0.45, 0.02], 0.008, I);
   }
 };
-export const basket = b =>
-  b
-    .block(0, 0, 0, 0.36, 0.22, 0.36, { ...T, tx: 1.25, tz: 1.25 })
-    .block(0, 0.22, 0, 0.5, 0.05, 0.5, { ...w, yaw: 0.4 });
-export const sack = (b, dye = 14) =>
-  b
-    .block(0, -0.02, 0, 0.42, 0.34, 0.34, { ...T, tx: 0.86, tz: 0.8 })
-    .block(0.02, 0.3, 0, 0.32, 0.16, 0.24, { ...T, tx: 0.4, tz: 0.4 })
-    .block(0.02, 0.42, 0, 0.1, 0.03, 0.1, rag(dye));
+export const basket = b => {
+  b.round([0, 0, 0], [0, 0.22, 0], 0.18, 0.24, { ...T, caps: 2 });
+  b.round([0, 0.2, 0], [0, 0.25, 0], 0.25, 0.255, { ...T, caps: 0 });
+};
+// Sacking: course 0.5 on STRAW is woven.
+export const sack = (b, dye = 14) => {
+  b.round([0, -0.02, 0], [0.01, 0.24, 0], 0.2, 0.215, { ...T, course: 0.5, caps: 0 });
+  b.round([0.01, 0.24, 0], [0.02, 0.43, 0], 0.215, 0.05, { ...T, course: 0.5 });
+  b.block(0.02, 0.42, 0, 0.1, 0.03, 0.1, rag(dye));
+};
 export const stool = b => {
   b.block(0, 0.36, 0, 0.38, 0.06, 0.34, w);
   for (const [x, z] of [
@@ -245,7 +281,7 @@ export const horse = b => {
 export const hide = b => {
   for (const x of [-0.75, 0.75]) b.block(x, -0.2, 0, 0.07, 2.1, 0.07, w);
   for (const y of [0.25, 1.7]) b.block(0, y, 0, 1.7, 0.06, 0.06, w);
-  const flap = (x, y, X, Y, a, c, m = E, z = 0) =>
+  const flap = (x, y, X, Y, a, c, m = { ...E, course: -1, seed: 0.05 }, z = 0) =>
     b.hex(
       [
         [x - a, y, z],
@@ -267,8 +303,8 @@ export const hide = b => {
     flap(e * 0.52, 0.42, e * 0.24, 0.7, 0.05, 0.13);
     flap(e * 0.3, 1.25, e * 0.56, 1.52, 0.12, 0.05);
   }
-  flap(0, 0.66, 0, 0.95, 0.1, 0.24, { ...T, seed: 0.3 }, -0.012);
-  flap(0, 0.95, 0, 1.3, 0.24, 0.12, { ...T, seed: 0.3 }, -0.012); // the skin of a deer, legs and all, and a paler belly
+  flap(0, 0.66, 0, 0.95, 0.1, 0.24, { ...E, course: -1, seed: 0.3 }, -0.012);
+  flap(0, 0.95, 0, 1.3, 0.24, 0.12, { ...E, course: -1, seed: 0.3 }, -0.012); // the skin of a deer, legs and all, and a paler belly
   for (const [x, y] of [
     [-0.5, 0.45],
     [0.5, 0.45],
@@ -321,6 +357,33 @@ const crate = (b, x = 0, y = 0, z = 0, yaw = 0, k = 0.55) => {
   o.block(0, 0, 0, k, k * 0.8, k, W);
   for (const e of [-1, 1])
     for (const f of [-1, 1]) o.block(e * k * 0.48, -0.01, f * k * 0.48, 0.07, k * 0.83, 0.07, w);
+};
+
+// Stones laid round a fire, r across: what was at hand, no two alike, one pushed aside where the pot is taken off.
+export const firestones = (b, r, k = 0) => {
+  const h = q => hash(k, q, 1242),
+    gap = h(0) * 6.283;
+  for (let i = 0, a = 0; a < 6.283 - 0.3; i++) {
+    const wide = 0.24 + 0.3 * h(i * 5 + 1),
+      A = gap + a + wide / (2 * r),
+      out = r * (1 + 0.22 * (h(i * 5 + 2) - 0.5)) + (i ? 0 : 0.16);
+    b.block(
+      Math.cos(A) * out,
+      -0.12,
+      Math.sin(A) * out,
+      wide,
+      0.24 + 0.2 * h(i * 5 + 3),
+      0.22 + 0.16 * h(i * 5 + 4),
+      {
+        ...s,
+        yaw: 1.571 - A + 0.5 * (h(i * 5 + 5) - 0.5),
+        tx: 0.7 + 0.2 * h(i + 90),
+        tz: 0.7,
+        seed: h(i + 60),
+      },
+    );
+    a += (wide + 0.03 + 0.09 * h(i + 30)) / r;
+  }
 };
 
 // ------------------------------------------------------------------ what lies about, in the form things.js wants it
@@ -417,6 +480,47 @@ export const KINDS = {
       b.block(0.2, 0.28, 0.12, 0.44, 0.24, 0.3, { ...T, yaw: 0.7, tx: 0.8, tz: 0.7 });
     },
   },
+  // earth that has just come out of a hole, and the spade standing in it
+  dugOut: {
+    far: 1,
+    make: b => {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4,
+          r = 0.16 * Math.sqrt(i);
+        b.block(Math.cos(a) * r * 1.9, -0.1, Math.sin(a) * r, 0.7, 0.5 - 0.04 * i, 0.55, { ...E, yaw: a, tx: 0.45, tz: 0.45 }); // prettier-ignore
+      }
+      spade(put(b, 0.25, 0.2, 0.05, 0.6), 0.16);
+    },
+  },
+  // stones laid from one side of a road to the other, for people to stop at
+  stoneRow: {
+    far: 1,
+    make: b => {
+      for (let i = 0; i < 9; i++) rock(put(b, -2.4 + i * 0.6, 0, 0.14 * (hash(i, 3, 1261) - 0.5), i), 0.17 + 0.1 * hash(i, 4, 1261), 61 + i); // prettier-ignore
+    },
+  },
+  // a door, and nothing it leads into: it stands in its frame, as it was carried here
+  doorAlone: {
+    far: 1,
+    make: b => {
+      for (let i = 0; i < 4; i++) b.block(-0.33 + i * 0.22, 0.04, 0, 0.215, 1.82, 0.05, { ...W, tz: 1 });
+      for (const y of [0.4, 1.4]) b.block(0, y, 0.045, 0.8, 0.12, 0.04, W);
+      for (const x of [-0.52, 0.52]) b.block(x, -0.05, 0, 0.12, 2.02, 0.12, W);
+      b.block(0, 1.95, 0, 1.2, 0.12, 0.13, W);
+      b.block(0.34, 0.95, 0.06, 0.05, 0.14, 0.06, I);
+      stick(b, [-0.5, 1.5, 0], [-0.55, 0, -0.9], 0.035);
+      stick(b, [0.5, 1.5, 0], [0.55, 0, -0.9], 0.035);
+    },
+  },
+  // two sticks in the ground, and a rope from one to the other, not very tight: for whoever wants to be stopped at
+  ropeAcross: {
+    far: 1,
+    make: b => {
+      const at = i => [-2.2 + i * 0.55, 0.62 + 0.34 * (i / 4 - 1) ** 2, 0.03 * (i % 2)];
+      for (const x of [-2.2, 2.2]) stick(b, [x, -0.3, 0], [x * 1.03, 1.1, 0.05], 0.045);
+      for (let i = 0; i < 8; i++) stick(b, at(i), at(i + 1), 0.018, { ...T, thin: 1 });
+    },
+  },
   rope: {
     make: b => {
       for (let j = 0; j < 3; j++)
@@ -457,6 +561,8 @@ export const KINDS = {
     },
   },
   boot: { make: b => boot(b, 0, 0, 0.4, true) },
+  // folded, and closed with a drop of wax
+  letter: { make: b => b.block(0, 0.01, 0, 0.24, 0.02, 0.16, { ...rag(5), yaw: 0.4 }).block(0, 0.03, 0, 0.04, 0.008, 0.04, { ...rag(3), yaw: 0.4 }) }, // prettier-ignore
   bucket: { make: b => bucket(b, true) },
   basket: {
     make: b => {
@@ -783,6 +889,10 @@ const bare = make => ({
         b.hex(q, m);
         return this;
       },
+      round(...l) {
+        b.round(...l);
+        return this;
+      },
       solidOnly(q) {
         b.solidOnly(q);
         return this;
@@ -930,7 +1040,7 @@ const lilies = (b, open) => {
     const y = 0.012 + 0.006 * (i % 3),
       a0 = 6.283 * hash(i, 4, 1291),
       P = (a, k, v) => [x + Math.cos(a) * r * k, y + v, z + Math.sin(a) * r * k],
-      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291) });
+      look = rag(i % 4 === 1 ? 10 : 2, { seed: hash(i, 5, 1291), up: true });
     // round, but for the one slit every lily leaf has
     for (let q = 0; q < 4; q++) {
       const a = [0, 0.71, 1.42].map(e => a0 + 0.3 + q * 1.42 + e),
@@ -1197,97 +1307,3 @@ Object.assign(KINDS, {
   },
 });
 export const DOOR = HOLE; // how high the hole of `hollow` is
-
-// ------------------------------------------------------------------ beside a house
-// What a household keeps against its walls and in its yard. at: put() of that house (front to -z), w and d its size.
-const AGAINST = [
-  (b, L) => stacked(b, Math.min(L, 2.2), 0.95),
-  b => {
-    barrel(b);
-  },
-  b => {
-    bucket(b);
-    stool(put2(b, 0.6, 0));
-  },
-  b => {
-    basket(b);
-    basket(put2(b, 0.55, 0.1));
-  },
-  b => {
-    sack(b);
-    sack(put2(b, 0.48, 0.05), 3);
-  },
-  b => spade(b, 0.3),
-  b => bench(b),
-  b => {
-    crate(b);
-    crate(b, 0.15, 0.44, 0.02, 0.3, 0.42);
-  },
-  b => wheel(b, 0.5, 0.2),
-  b => {
-    b.block(0, 0, 0, 1.3, 0.42, 0.5, W).block(0, 0.36, 0, 1.12, 0.08, 0.34, { mat: BURNT, ...no });
-  }, // a trough
-  b => {
-    stick(b, [0, 0, 0], [0.1, 1.3, 0.28], 0.014);
-    b.block(0, -0.02, -0.02, 0.24, 0.26, 0.07, { ...T, pitch: 0.2, tx: 0.4 });
-  },
-  b => {
-    for (let i = 0; i < 3; i++)
-      b.block(i * 0.36, 0, 0.08 * (i % 2), 0.24, 0.32, 0.24, { ...E, tx: 1.25, tz: 1.25 });
-  },
-];
-const YARD = [
-  chopping,
-  b => {
-    twigs(b, 14, 1.2);
-    billets(b, 3, 0.8, 4);
-  },
-  b => {
-    stool(b);
-    basket(put2(b, 0.6, 0.3));
-  },
-  horse,
-  b => {
-    bucket(b, true);
-  },
-  KINDS.wheel.make,
-  KINDS.planks.make,
-  (b, k) => {
-    for (const x of [-1.7, 1.7]) b.block(x, -0.3, 0, 0.08, 2.2, 0.08, w);
-    stick(b, [-1.7, 1.82, 0], [0, 1.7, 0], 0.008, { ...T, thin: 1 });
-    stick(b, [0, 1.7, 0], [1.7, 1.82, 0], 0.008, { ...T, thin: 1 });
-    for (let i = 0; i < 4; i++) {
-      const h = 0.5 + 0.35 * hash(i, 1, 1271 + k);
-      b.block(-1.2 + i * 0.72, 1.72 - h, 0, 0.5, h, 0.018, rag([0, 5, 12, 14, 3, 6][(i + k) % 6]));
-    }
-  }, // washing
-  b => {
-    for (let i = 0; i < 7; i++)
-      b.block((hash(i, 1, 1272) - 0.5) * 1.6, 0, (hash(i, 2, 1272) - 0.5) * 1.6, 0.3, 0.1, 0.25, {
-        ...T,
-        tx: 0.4,
-        tz: 0.4,
-        yaw: i,
-      });
-  },
-];
-export function household(b, x, y, z, yaw, p, k) {
-  const h = q => hash(k, q, 1281),
-    side = h(1) < 0.5 ? -1 : 1,
-    n = 2 + Math.floor(2.6 * h(2));
-  for (let i = 0; i < n; i++) {
-    const f = AGAINST[Math.floor(h(3 + i) * AGAINST.length)],
-      e = i % 2 ? -side : side,
-      c = Math.cos(yaw),
-      q = Math.sin(yaw),
-      u = e * (p.w / 2 + 0.34),
-      v = (h(6 + i) - 0.4) * p.d * 0.45;
-    f(
-      put(b, x + u * c + v * q, y(x + u * c + v * q, z - u * q + v * c), z - u * q + v * c, yaw + e * 1.5708),
-      p.d * 0.7,
-    );
-  }
-  return n;
-}
-export const yard = (b, x, y, z, k) =>
-  YARD[Math.floor(hash(k, 1, 1282) * YARD.length)](put(b, x, y, z, hash(k, 2, 1282) * 6.283), k);

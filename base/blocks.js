@@ -24,7 +24,67 @@ const FACES = [
   [7, 6, 5, 4],
   [0, 1, 2, 3],
 ];
+// Which way a four-cornered face looks; nothing if it has no surface.
+const normal = (...L) => {
+  const n = [0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    const p = L[i],
+      q = L[(i + 1) % 4];
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  }
+  const l = Math.hypot(...n);
+  return l < 1e-6 ? null : n.map(v => v / l);
+};
 
+// Where a point lies on a wall that is one with its neighbours: metres along it, metres up, and no edge near.
+const laid = ([x, y, z], nx, ny, nz) => {
+  const l = Math.hypot(nx, nz);
+  if (Math.abs(ny) > 0.9 || l < 1e-6) return [x, z, 90, 90];
+  const s = nx + 0.01 * nz < 0 ? -1 : 1; // both faces of a wall count the same way
+  return [((x * -nz + z * nx) / l) * s, y, 90, 90];
+};
+
+// Where each stretch of a shape lies, seen from above: x0, z0, x1, z1 for every RUN corners in the order they are drawn. What is built together is drawn together,
+// so whoever wants something of one house (within.js) finds it by this, also when the shape itself is no longer in memory. Kept in g.userData.runs.
+export const RUN = 384;
+export function whereabouts(g) {
+  if (g.userData.runs) return g.userData.runs;
+  const P = g.attributes.position,
+    p = P.array,
+    w = P.itemSize,
+    I = g.index?.array,
+    n = I ? I.length : P.count,
+    runs = (g.userData.runs = new Float32Array(4 * Math.ceil(n / RUN)));
+  for (let k = 0; k * RUN < n; k++) {
+    let [a, b, c, d] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = k * RUN, e = Math.min(n, i + RUN); i < e; i++) {
+      const j = (I ? I[i] : i) * w,
+        x = p[j],
+        z = p[j + 2];
+      if (x < a) a = x;
+      if (x > c) c = x;
+      if (z < b) b = z;
+      if (z > d) d = z;
+    }
+    runs.set([a, b, c, d], 4 * k);
+  }
+  return runs;
+}
+
+// For a shape that is drawn until it is thrown away and never read again: once the graphics card has it, the page lets go of its own copy, so it is in
+// memory once and not twice. It can't be drawn again after dispose(). Should the card lose everything, stage.js begins the page anew. Gives the shape back.
+export const GIVEN = { any: false };
+export function given(g) {
+  whereabouts(g);
+  for (const a of [g.index, ...Object.values(g.attributes)])
+    a.onUpload(function () {
+      GIVEN.any = true;
+      this.array = { length: this.array.length, byteLength: this.array.byteLength };
+    });
+  return g;
+}
 export class Mason {
   constructor(seed) {
     this.r = rng(seed);
@@ -33,13 +93,31 @@ export class Mason {
     this.f = [];
     this.m = [];
     this.solids = [];
+    this.covers = []; // roofs nobody bumps into, but that keep rain and grass out (roofs.js)
     this.rooms = [];
     this.gates = [];
+    this.stretch = 1.8; // metres of a bent piece drawn as one
+    this.slight = []; // from which point to which there are only thin things, that nobody sees from far off
   } // gates: doorways that lead somewhere else
-  // Eight corners: four below, four above, each going round the same way.
+  // Everything drawn meanwhile is bent: f([x, y, z]) says where a point goes, what one bumps into follows, and long pieces are drawn in
+  // several stretches so that they really curve. slip(corners, o) may move a piece as a whole first; f may be null if that is all. handmade.js has the bends.
+  bend(f, draw, slip) {
+    const { bent, slips } = this;
+    this.bent = bent && f ? p => bent(f(p)) : (f ?? bent);
+    if (slip) this.slips = slip;
+    draw(this);
+    this.bent = bent;
+    this.slips = slips;
+    return this;
+  }
+  // Eight corners: four below, four above, each going round the same way. o.lay: it is one piece of a larger wall, whose courses run on
+  // from piece to piece, with no edge of its own.
   hex(c, o = {}) {
+    if (this.slips) c = this.slips(c, o);
+    if (this.bent) return this.#curved(c, o);
     const { mat = PALE, course = 0, glyph = 0, solid = true } = o,
-      seed = o.seed ?? this.r();
+      seed = o.seed ?? this.r(),
+      from = this.p.length / 3;
     const planes = [];
     let cx = 0,
       cy = 0,
@@ -82,6 +160,10 @@ export class Mason {
         flip = true;
       }
       planes.push([nx, ny, nz, nx * mx + ny * my + nz * mz]);
+      if (o.up && ny < 0.5) {
+        k++;
+        continue; // what lies flat on something shows only its upper side
+      }
       const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       const wb = dist(a, b) / 2,
         wt = dist(d, e) / 2,
@@ -101,8 +183,9 @@ export class Mason {
         const q = P[i];
         this.p.push(q[0][0], q[0][1], q[0][2]);
         this.n.push(nx, ny, nz);
-        this.f.push(q[1], q[2], q[3], h);
-        this.m.push(mat, course, seed, k < 4 ? glyph : 0);
+        if (o.lay) this.f.push(...laid(q[0], nx, ny, nz));
+        else this.f.push(q[1], q[2], q[3], h);
+        this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
       }
       k++;
     }
@@ -116,7 +199,107 @@ export class Mason {
         }
       this.solids.push({ planes, lo, hi, mat });
     }
+    this.#thin(c, from);
     return this;
+  }
+  // One face alone, for what has no thickness: a stroke of ink. Four corners, against the clock for whoever looks at it.
+  flat(c, { mat = PALE, seed = 0.5 } = {}) {
+    if (this.bent) c = c.map(this.bent);
+    const n = normal(...c);
+    if (!n) return this;
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      this.p.push(...c[i]);
+      this.n.push(...n);
+      this.f.push(0, 0, 9, 9);
+      this.m.push(mat, 0, seed, 0);
+    }
+    return this;
+  }
+  // Notes what is less than 16 cm across.
+  #thin(c, from) {
+    const d = (i, j) => Math.max(Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2])),
+      [, mid] = [Math.max(d(0, 1), d(4, 5)), Math.max(d(1, 2), d(5, 6)), Math.max(d(0, 4), d(2, 6))].sort(
+        (a, b) => a - b,
+      ),
+      to = this.p.length / 3,
+      l = this.slight,
+      last = l[l.length - 1];
+    if (mid > 0.16 || to <= from) return;
+    if (last && last[1] === from) last[1] = to;
+    else l.push([from, to]);
+  }
+  #curved(c, o) {
+    const { bent, slips } = this,
+      seed = o.seed ?? this.r(),
+      from = this.p.length / 3,
+      far = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1], c[i][2] - c[j][2]),
+      cut = (...l) => Math.max(1, Math.min(5, Math.round(Math.max(...l) / this.stretch))),
+      nx = cut(far(0, 1), far(3, 2), far(4, 5)),
+      nz = cut(far(0, 3), far(1, 2), far(4, 7)),
+      ny = cut(far(0, 4), far(1, 5), far(2, 6));
+    if (o.solid !== false || nx * ny * nz === 1) {
+      // what is bumped into, and whatever is too short to curve
+      this.bent = this.slips = null;
+      const k = [this.p.length, this.n.length, this.f.length, this.m.length];
+      this.hex(c.map(bent), { ...o, seed });
+      this.bent = bent;
+      this.slips = slips;
+      if (nx * ny * nz === 1) return this;
+      [this.p.length, this.n.length, this.f.length, this.m.length] = k;
+      this.#forget();
+    }
+    const { mat = PALE, course = 0, glyph = 0 } = o,
+      mid = [0, 1, 2].map(i => c.reduce((a, p) => a + p[i] / 8, 0));
+    FACES.forEach((F, k) => {
+      const [a, b, d, e] = F.map(i => c[i]),
+        nu = k === 2 || k === 3 ? nz : nx,
+        nv = k > 3 ? nz : ny,
+        len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]),
+        wb = len(a, b) / 2,
+        wt = len(d, e) / 2,
+        h = Math.hypot(...[0, 1, 2].map(i => (d[i] + e[i] - a[i] - b[i]) / 2)),
+        grid = [];
+      for (let v = 0; v <= nv; v++)
+        for (let u = 0; u <= nu; u++) {
+          const s = u / nu,
+            t = v / nv,
+            w = wb + (wt - wb) * t,
+            p = [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * s) * (1 - t) + (e[i] + (d[i] - e[i]) * s) * t);
+          grid.push([bent(p), (2 * s - 1) * w, h * t, w, p]);
+        }
+      // the same way round for the whole face
+      const n0 = normal(a, b, d, e),
+        out =
+          n0 && [0, 1, 2].reduce((q, i) => q + n0[i] * ((a[i] + b[i] + d[i] + e[i]) / 4 - mid[i]), 0) >= 0;
+      if (!n0) return;
+      for (let v = 0; v < nv; v++)
+        for (let u = 0; u < nu; u++) {
+          const i = v * (nu + 1) + u,
+            Q = [grid[i], grid[i + 1], grid[i + nu + 2], grid[i + nu + 1]],
+            n = normal(...Q.map(q => q[0]));
+          if (!n) continue;
+          for (const j of out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+            const [p, x, y, w, was] = Q[j];
+            this.p.push(p[0], p[1], p[2]);
+            if (out) this.n.push(n[0], n[1], n[2]);
+            else this.n.push(-n[0], -n[1], -n[2]);
+            if (o.lay) this.f.push(...laid(was, ...n0));
+            else this.f.push(x, y, w, h);
+            this.m.push(mat, course, seed, k < 4 || glyph < 0 ? glyph : 0);
+          }
+        }
+    });
+    this.#thin(c, from);
+    return this;
+  }
+  // After points were taken back.
+  #forget() {
+    const n = this.p.length / 3,
+      l = this.slight;
+    while (l.length && l[l.length - 1][1] > n) {
+      if (l[l.length - 1][0] >= n) l.pop();
+      else l[l.length - 1][1] = n;
+    }
   }
   // Ground made small, as on a table: (n + 1)^2 points, and at(i, j) gives [x, y, z] for each.
   terrain(n, at, mat = SAND) {
@@ -313,6 +496,140 @@ export class Mason {
     n.length = k[1];
     f.length = k[2];
     m.length = k[3];
+    this.#forget();
+  }
+  // Eight corners as for hex: it is dry under this and nothing grows, however low or thin what is drawn there may be.
+  cover(c) {
+    this.solidOnly(c);
+    this.covers.push(this.solids.pop());
+    return this;
+  }
+  // A round thing with no edges on it, like a haystack: rows of points from the foot up, each row going round the same way and the last joining the first.
+  // above: it is low and seen from above, so its pattern lies flat on it instead of going round. A last row that is all one point closes it smoothly.
+  loft(rows, { mat = PALE, course = 0, seed = this.r(), above = false } = {}) {
+    const { bent } = this,
+      n = rows[0].length,
+      at = rows.map(r => (bent ? r.map(bent) : r)),
+      P = (j, i) => at[Math.max(0, Math.min(rows.length - 1, j))][(i + n) % n],
+      way = (a, b) => a.map((v, k) => b[k] - v),
+      cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      mid = [0, 1, 2].map(k => at[0].reduce((v, p) => v + p[k] / n, 0)),
+      side = cross(way(P(0, 0), P(0, 1)), way(P(0, 0), P(1, 0))),
+      out = side.reduce((v, q, k) => v + q * (P(0, 0)[k] - mid[k]), 0) < 0 ? -1 : 1;
+    let v = 0;
+    const all = at.map((row, j) => {
+      if (j) v += Math.hypot(...way(P(j - 1, 0), P(j, 0)));
+      let u = 0;
+      return Array.from({ length: n + 1 }, (_, i) => {
+        if (i) u += Math.hypot(...way(P(1, i - 1), P(1, i)));
+        const q = cross(way(P(j, i - 1), P(j, i + 1)), way(P(j - 1, i), P(j + 1, i))),
+          l = Math.hypot(...q) * out || 1;
+        return [P(j, i), q.map(k => k / l), above ? [P(j, i)[0], P(j, i)[2], 90, 90] : [u, v, 90, 90]];
+      });
+    });
+    // a last row drawn together in one point looks the way those round it do, on the whole
+    if (Math.hypot(...way(at.at(-1)[0], at.at(-1)[n >> 1])) < 1e-6 && at.length > 1) {
+      const m = [0, 1, 2].map(k => all.at(-2).reduce((v, q, i) => v + (i ? q[1][k] : 0), 0)),
+        l = Math.hypot(...m) || 1;
+      for (const q of all.at(-1)) q[1] = m.map(k => k / l);
+    }
+    for (let j = 1; j < all.length; j++)
+      for (let i = 0; i < n; i++) {
+        const [a, b, c, d] = [all[j - 1][i], all[j - 1][i + 1], all[j][i + 1], all[j][i]];
+        for (const [p, q, f] of out > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) {
+          this.p.push(...p);
+          this.n.push(...q);
+          this.f.push(...f);
+          this.m.push(mat, course, seed, 0);
+        }
+      }
+    return this;
+  }
+  // Something turned or coopered: r wide at p, R at q, with n sides that one does not see, because the light goes round them. caps: which ends are shut,
+  // 1 the one at p, 2 the one at q, 3 both. Half as wide 80 and 200 high says to the shader that it is round.
+  round(p, q, r, R, { mat = PALE, course = 0, seed = this.r(), glyph = 0, caps = 3 } = {}, n = 8) {
+    const d = q.map((v, i) => v - p[i]),
+      l = Math.hypot(...d);
+    if (l < 1e-6) return this;
+    const e = d.map(v => v / l),
+      cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      U = cr(Math.abs(e[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], e),
+      k = Math.hypot(...U),
+      u = U.map(v => v / k),
+      w = cr(e, u),
+      from = this.p.length / 3,
+      at = (t, x, y) => p.map((v, i) => v + d[i] * t + u[i] * x + w[i] * y),
+      box = [[0, r], [1, R]].flatMap(([t, m]) => [[-m, -m], [m, -m], [m, m], [-m, m]].map(([x, y]) => at(t, x, y))), // prettier-ignore
+      to = this.slips ? this.slips(box, { mat, solid: false }) : box,
+      off = [0, 1, 2].map(i => to.reduce((v, c, j) => v + (c[i] - box[j][i]) / 8, 0)),
+      put = (v, m, f) => {
+        const g = v.map((c, i) => c + off[i]);
+        this.p.push(...(this.bent ? this.bent(g) : g));
+        this.n.push(...m);
+        this.f.push(...f, 80, 200);
+        this.m.push(mat, course, seed, glyph);
+      },
+      parts = this.bent ? Math.max(1, Math.min(5, Math.round(l / this.stretch))) : 1,
+      wide = (r + R) * Math.PI,
+      s = l / Math.hypot(l, r - R),
+      c = (r - R) / Math.hypot(l, r - R),
+      ring = Array.from({ length: n + 1 }, (_, i) => {
+        const a = ((i + 0.5) / n) * Math.PI * 2,
+          [x, y] = [Math.cos(a), Math.sin(a)];
+        return [x, y, u.map((v, j) => (v * x + w[j] * y) * s + e[j] * c), (i / n) * wide];
+      });
+    for (let j = 0; j < parts; j++)
+      for (let i = 0; i < n; i++)
+        for (const [g, h] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 0],
+          [1, 1],
+          [0, 1],
+        ]) {
+          // prettier-ignore
+          const [x, y, m, f] = ring[i + g],
+            t = (j + h) / parts,
+            z = r + (R - r) * t;
+          put(at(t, x * z, y * z), m, [f, t * l]);
+        }
+    for (const [t, z, m] of [
+      [0, r, -1],
+      [1, R, 1],
+    ]) {
+      // prettier-ignore
+      if (!(caps & (t + 1)) || z < 1e-3) continue;
+      for (let i = 1; i < n - 1; i++)
+        for (const j of m > 0 ? [0, i, i + 1] : [0, i + 1, i]) {
+          const [x, y] = ring[j];
+          put(at(t, x * z, y * z), e.map(v => v * m), [x * z, y * z]); // prettier-ignore
+        }
+    }
+    this.#thin(box, from);
+    return this;
+  }
+  // Everything drawn so far, the other way round: what was on +x is on -x. For a house whose plan is somebody else's, seen in a mirror.
+  mirror() {
+    const { p, n, f, m } = this,
+      swap = (l, k, i) => {
+        for (let q = 0; q < k; q++) [l[(i + 1) * k + q], l[(i + 2) * k + q]] = [l[(i + 2) * k + q], l[(i + 1) * k + q]]; // prettier-ignore
+      };
+    for (let i = 0; i < p.length; i += 3) {
+      p[i] = -p[i];
+      n[i] = -n[i];
+    }
+    for (let i = 0; i < p.length / 3; i += 3) {
+      swap(p, 3, i);
+      swap(n, 3, i);
+      swap(f, 4, i);
+      swap(m, 4, i);
+    }
+    for (const o of [...this.solids, ...this.covers]) {
+      for (const q of o.planes) q[0] = -q[0];
+      [o.lo[0], o.hi[0]] = [-o.hi[0], -o.lo[0]];
+    }
+    return this;
   }
   // Something from forms.js, drawn with the rest. What it is bumped into as is up to whoever puts it there (solidOnly).
   skin(g) {
@@ -353,13 +670,67 @@ export class Mason {
     }
     return this;
   }
-  geometry() {
+  // slight: only the thin things (true), or only the rest (false). Left out, everything.
+  // A city is millions of corners, held by the page and by the graphics card, so they are kept small: the two corners that both halves of a square
+  // share are there once, which way a corner looks takes four bytes, and what it is made of eight.
+  geometry(slight) {
     const g = new THREE.BufferGeometry(),
-      a = (d, n) => new THREE.BufferAttribute(new Float32Array(d), n);
-    g.setAttribute('position', a(this.p, 3));
-    g.setAttribute('normal', a(this.n, 3));
-    g.setAttribute('aFace', a(this.f, 4));
-    g.setAttribute('aMat', a(this.m, 4));
+      { p, n, f, m } = this,
+      all = p.length / 3,
+      runs = slight === undefined ? [[0, all]] : slight ? this.slight : [];
+    if (slight === false) {
+      let at = 0;
+      for (const [q, r] of [...this.slight, [all, all]]) {
+        if (q > at) runs.push([at, q]);
+        at = r;
+      }
+    }
+    const like = (d, k, i, j) => {
+        for (let q = 0; q < k; q++) if (d[i * k + q] !== d[j * k + q]) return false;
+        return true;
+      },
+      same = (i, j) => like(p, 3, i, j) && like(f, 4, i, j) && like(n, 3, i, j) && like(m, 4, i, j),
+      keep = [], // which corners are written down
+      index = [];
+    for (const [from, to] of runs)
+      for (let i = from; i < to; i += 3) {
+        const at = keep.length;
+        if (i + 5 < to) {
+          // the next triangle's corners, if they are among this one's
+          const has = [3, 4, 5].map(q => [0, 1, 2].findIndex(r => same(i + q, i + r)));
+          if (has.filter(q => q >= 0).length > 1) {
+            keep.push(i, i + 1, i + 2);
+            index.push(at, at + 1, at + 2);
+            has.forEach((q, j) => index.push(q >= 0 ? at + q : keep.push(i + 3 + j) - 1));
+            i += 3;
+            continue;
+          }
+        }
+        keep.push(i, i + 1, i + 2);
+        index.push(at, at + 1, at + 2);
+      }
+    const N = keep.length,
+      P = new Float32Array(N * 3),
+      D = new Int8Array(N * 4),
+      F = new Float32Array(N * 4),
+      M = new Uint16Array(N * 4),
+      half = THREE.DataUtils.toHalfFloat;
+    for (let i = 0; i < N; i++) {
+      const k = keep[i];
+      for (let q = 0; q < 3; q++) {
+        P[i * 3 + q] = p[k * 3 + q];
+        D[i * 4 + q] = Math.round(127 * n[k * 3 + q]);
+      }
+      for (let q = 0; q < 4; q++) {
+        F[i * 4 + q] = f[k * 4 + q];
+        M[i * 4 + q] = half(m[k * 4 + q]);
+      }
+    }
+    g.setIndex(new THREE.BufferAttribute(N > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true));
+    g.setAttribute('aFace', new THREE.BufferAttribute(F, 4));
+    g.setAttribute('aMat', new THREE.Float16BufferAttribute(M, 4));
     g.computeBoundingSphere();
     return g;
   }

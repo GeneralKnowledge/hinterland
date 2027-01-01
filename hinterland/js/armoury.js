@@ -77,8 +77,8 @@ export class Armoury extends Story {
         },
         home = trade.nearNode(c, n => n.kind === 'town' && s.nodes[n.id].side === side && s.nodes[n.id].folk > 7 && n.id !== l.to), // prettier-ignore
         at = {
-          captain: sit(c, near, { from: 262, to: 520, best: 300 }),
-          keeper: sit(c, home ?? near, { from: 262, to: 620, best: 330, off: 5 }),
+          captain: sit(c, near, { from: 290, to: 520, best: 300 }),
+          keeper: sit(c, home ?? near, { from: 290, to: 620, best: 330, off: 5 }),
           boy: sit(c, home ?? near, { from: 440, to: 1300, best: 640, off: 11 }),
           // the other city sends its buyer to meet the cart half way, where nobody lives
           holder: l.how === 'foe' ? sit({ x: (c.x + near.x) / 2, z: (c.z + near.z) / 2 }, near, { from: 0, to: 1500, best: 60, off: 9 }) : sit(near, c, { from: l.how === 'town' ? 62 : 24, to: 190, best: 80, off: 9 }), // prettier-ignore
@@ -623,7 +623,6 @@ export class Armoury extends Story {
     if (J?.how === 'done' && this.open) this.#clear(J.name);
     // A cart full of spears is not something one keeps.
     if (t.load && day > t.got + 7) {
-      t.load = 0;
       t.lost = day;
       this.#like(t.side, -0.2);
       this.want(t.side, 1.5, g.st);

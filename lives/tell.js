@@ -2,6 +2,7 @@
 // record is not said.
 import { now } from '../record/form.js';
 import { YEAR, SEASONS } from './days.js';
+import { WORDS } from './words.js';
 
 export const plural = (n, a, b = a + 's') => `${Number(n).toLocaleString('en')} ${n === 1 ? a : b}`;
 export const date = d => (d < 1 ? ago(1 - d) : `day ${((d - 1) % YEAR) + 1} of ${SEASONS[Math.floor(((d - 1) % YEAR) / 24)]}${d > YEAR ? `, year ${Math.floor((d - 1) / YEAR) + 1}` : ''}`).replace(/^day (\d+) of/, (_, n) => `day ${((n - 1) % 24) + 1} of`); // prettier-ignore
@@ -106,9 +107,16 @@ export class Teller {
           W(e.by),
           ' lets ',
           W(e.to),
-          ` keep the cow ${b.get(e.what)?.name}, for half the milk.`,
+          ` keep the cow ${this.b.get(e.what)?.name}, for half the milk.`,
         ],
-        tookcow: () => [W(e.by), ' fetches the cow ', `${b.get(e.what)?.name}`, ' back from ', W(e.to), '.'],
+        tookcow: () => [
+          W(e.by),
+          ' fetches the cow ',
+          `${this.b.get(e.what)?.name}`,
+          ' back from ',
+          W(e.to),
+          '.',
+        ],
         lostkey: () => [W(e.by), ' has lost a key.'],
         foundkey: () => [W(e.by), ' finds the lost key and brings it back to ', W(e.to), '.'],
         keptkey: () => [W(e.by), ' finds the lost key of ', W(e.to), ' and says nothing.'],
@@ -141,6 +149,24 @@ export class Teller {
         ],
         spared: () => ['The leader, ', W(e.by), ', lets ', W(e.to), ' go although much speaks against them.'],
         cleared: () => ['The leader, ', W(e.by), ', does not believe it of ', W(e.to), ' and lets them go.'],
+        banished: () => [
+          'The leader, ',
+          W(e.by),
+          ', sends ',
+          W(e.to),
+          ' away. Nobody is to give them a roof.',
+        ],
+        pardoned: () => [
+          'The leader, ',
+          W(e.by),
+          ', lets ',
+          W(e.to),
+          e.more?.how === 'wronged' ? ' come home. It was not them.' : ' come home.',
+        ],
+        refusedhome: () => [W(e.to), ' asks to come home. The leader, ', W(e.by), ', says no.'],
+        sentoff: () => [`Somebody is sent away from ${e.more.town}.`],
+        wandered: () => [W(e.by), ' goes on to another wood.'],
+        broughtout: () => [W(e.by), ` brings ${n()} out to `, W(e.to), '.'],
         dismissed: () => [W(e.to), ` is no longer ${this.post(e.what)}.`],
         appointed: () => [W(e.by), ' makes ', W(e.to), ` ${this.post(e.what)}.`],
         slighted: () => [
@@ -239,6 +265,7 @@ export class Teller {
         leave: () => ['People leave ', W(e.place), ' for ', W(e.to), '.'],
         sky: () => [e.what === 'drought' ? 'There is a drought.' : 'The summer is cold and wet.'],
       }[e.kind];
+    if (!s && WORDS[e.kind]) return [...WORDS[e.kind](e).map(x => (x === 'S' ? W(e.by) : x === 'O' ? W(e.to) : x)), '.'].filter(x => x !== ''); // prettier-ignore
     return s ? s().filter(x => x !== '') : [e.kind, ...place, '.'];
   }
   // Why somebody decided as they did, from what they weighed at that moment.

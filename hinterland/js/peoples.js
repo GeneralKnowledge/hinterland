@@ -1,5 +1,6 @@
 // The three lands where people live. Each is its own game's (ashlar/, valley/, weald/), with what that game's main.js does to keep it
 // going, and is switched off whole when nobody is near enough to see it.
+import { deck } from './bridges.js';
 import { Part } from './part.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import { TOUCH } from 'base/stage.js';
@@ -9,7 +10,10 @@ import { World, YEAR } from 'base/world.js';
 import { People } from 'base/people.js';
 import { Birds } from 'base/birds.js';
 import { Beasts } from 'base/beasts.js';
+import { herdAt } from './deer.js';
 import { Puffs } from 'base/water.js';
+import { shore } from 'base/shore.js';
+import { Rings, Splash } from 'base/splash.js';
 import { Rooms } from 'base/rooms.js';
 import { build } from 'base/ruins.js';
 import { hash, smooth } from 'base/random.js';
@@ -23,15 +27,16 @@ import { Homes } from 'valley/js/homes.js';
 import { Ruins } from 'valley/js/ruins.js';
 import { Waters } from 'valley/js/waters.js';
 import { hollow, outside, mouth, head } from 'valley/js/hollow.js';
-import { glade } from 'weald/js/land.js';
 import { shiresNear, brook, fen, mere, SIZE as SHIRE } from 'weald/js/shire.js';
 import { Brooks } from 'weald/js/brooks.js';
 import { Steads, stead } from 'weald/js/steads.js';
 import { Things as Litter } from 'weald/js/things.js';
 import { where } from 'base/where.js';
-import { sample, water, linkWays } from './map.js';
-import { Village } from './village.js';
+import { sample, water, deep, linkWays } from './map.js';
+import { Village, keeps } from './village.js';
 import { Wilds } from './wilds.js';
+import { Caves } from './caves/caves.js';
+import { rough } from './caves/dwellers.js';
 import { LAKE, cityAt } from './lands.js';
 
 // Whether a place lies over a marsh or a lake of the forest's.
@@ -42,8 +47,9 @@ const pooled = (x, z) => {
   return !!o.m && o.e < o.m.r + 6;
 };
 
-export const HISTORY = 130,
-  DAY = 2100; // how long people have been going, in days, when one first comes to them; seconds in a day
+export const HISTORY = 130, // how long people have been going, in days, when one first comes to them
+  START = 300, // the date on which a game begins: day 12 of spring, in the fourth year (YEAR in base/world.js)
+  DAY = 2100; // seconds in a day
 // Small things lie only well inside their own land, and never on the roads that join one to another.
 const only = (things, game) => {
   const { choose } = things;
@@ -76,6 +82,7 @@ export class Sands extends Part {
     this.homes = new Towns(stage);
     this.things = only(new Relics(stage, this.homes.mat, g.st.taken.ashlar), 'ashlar');
     this.people = new People(stage, this.homes, { up: (x, z) => stage.clip.h(x, z) }, { day: DAY, max: 80 });
+    this.people.throwers = 0.3;
     this.ruined = new Map();
     this.looking = 0;
     this.old = new THREE.Color();
@@ -88,8 +95,11 @@ export class Sands extends Part {
       history: HISTORY,
       keep: 5,
       saved: 2,
+      always: ['0,1'], // the towns on the roads: living.js
       ledger: () => g.ledger,
       name: 'a',
+      book: id => g.roads?.trade?.book('sand:' + id),
+      onWorld: (w, key) => key === '0,1' && g.countryfolk.joins(w, 'sand:0,1', this.people),
       home: (p, world, r) => town(p, world, r.folks[p.folk]?.sort ?? 'human'),
       onOpen: e => extra.push(...e.homes),
       onPut(e) {
@@ -164,9 +174,11 @@ export class Sands extends Part {
   }
   update(dt, { day, playing }) {
     this.people.update(dt, day, this.g.st, playing);
+    if (playing) this.g.countryfolk.shy(dt, this.people);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: WIND[0], y: WIND[1] });
   }
   advance() {
+    this.g.living.advance(this.g.date());
     this.realms.advance();
   }
   save() {
@@ -203,7 +215,7 @@ export class Valley extends Part {
     this.homes = new Homes(stage);
     this.villages = villages;
     this.up = (x, z) => {
-      let y = stage.clip.h(x, z);
+      let y = deck(x, z, stage.clip.h(x, z));
       if (Math.abs(z - span.z) < 9 && Math.abs(x - span.x) < hw + 16) {
         const e = Math.abs(x - span.x);
         y = Math.max(
@@ -242,7 +254,7 @@ export class Valley extends Part {
     );
     this.ledges = [];
     this.birds = new Birds(stage, {
-      max: TOUCH ? 130 : 220,
+      max: TOUCH ? 420 : 760, // some of them are bats
       ground: (x, z) => Math.max(stage.clip.h(x, z), water(x, z)),
       perches: (x, z, r, n) => {
         const near = this.ledges.filter(p => Math.hypot(p.x - x, p.z - z) < r * 1.6);
@@ -255,6 +267,14 @@ export class Valley extends Part {
     this.hidden = outside(stage);
     this.rooms = new Rooms(main, { st, body: g.body, one: g.one, out: () => g.outside() });
     this.rooms.add(mouth, head, () => hollow(this.ruins.face));
+    // no owls and squirrels of its own; a few bears, and bats where there is a cave for them to come out of
+    this.wild = new Wilds({ __proto__: g, stage }, this.homes, {
+      ...{ owls: null, holes: null, squirrels: null, wet: rough },
+      bats: () => (this.wild.season < 3 && this.caves.roost(st.x, st.z) ? 1 - (g.air?.rain ?? 0) : 0),
+      den: (i, j) => this.caves.den(i, j),
+      roost: (x, z) => this.caves.roost(x, z),
+    });
+    this.caves = new Caves(g, stage, this.rooms, { wild: this.wild, birds: this.birds });
   }
   *build() {
     yield* this.ruins.build();
@@ -266,22 +286,36 @@ export class Valley extends Part {
   #take(w) {
     this.world = w;
     for (const h of villages) h.world = w;
+    this.g.countryfolk.joins(w, 'vale', this.people);
   }
   // Its people were here long before the others are looked at, so their days are counted from further back.
   get ready() {
     return this.world.s.hour >= Math.floor(this.g.date() * 24);
   }
+  // The years behind them; from then on it goes by the clock (living.js). True when they have caught up.
+  lives(ms = Infinity) {
+    const { world, g } = this,
+      end = performance.now() + ms;
+    while (!this.ready) {
+      world.advance(Math.min(g.date(), world.s.hour / 24 + 4));
+      if (performance.now() > end) break;
+    }
+    if (!this.ready) return false;
+    // The books of its villages are the ones the roads keep too (base/trade.js).
+    const { trade } = g.roads ?? {};
+    for (const h of villages)
+      if (!world.books[h.id] && trade?.book('vale:' + h.id))
+        world.share(h.id, () => trade.book('vale:' + h.id));
+    return true;
+  }
   tend(dt, all) {
-    const day = this.g.date(),
-      { world } = this;
-    world.toward = [this.g.st.x, this.g.st.z];
-    world.advance(all || this.ready ? day : Math.min(day, world.s.hour / 24 + 4));
-    if (!this.ready) return;
+    if (!this.lives(all ? undefined : 0)) return;
     if ((this.looking -= dt) <= 0 || all) {
       this.looking = 1;
       if (this.homes.ground() && all !== 'soft') this.g.redraw(villages, all);
       this.homes.tend(this.g.st, all);
     }
+    this.caves.tend(dt, all);
     if (!this.rooms.now) this.ruins.tend(this.g.st, all);
   }
   around(x, z, r) {
@@ -289,24 +323,25 @@ export class Valley extends Part {
     return this.ruins.around(x, z, r).concat(
       this.homes.around(x, z, r),
       this.hidden.filter(e => Math.hypot(e.d.x - x, e.d.z - z) < e.r + r),
+      this.caves.around(x, z, r),
     );
   }
   update(dt, { day, playing, rate, mist, v, calm }) {
     const { st, stage } = this.g,
       w = stage.U.uBreeze.value;
     this.waters.update(dt, st, mist);
+    this.caves.update(dt);
     if (this.rooms.now || !this.ready) return;
     this.people.update(dt, day, st, playing);
+    if (playing) this.g.countryfolk.shy(dt, this.people);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
-  }
-  // How much of the year's snow lies on the mountains.
-  snow() {
-    const y = ((this.g.date() % YEAR) / YEAR) * 4;
-    return 900 - 640 * smooth(2.7, 3.2, y) * (1 - smooth(3.75, 4, y));
+    this.wild.step(dt * Math.min(rate, 3), v);
   }
   sound() {
     const { st, eye } = { st: this.g.st, eye: this.eye };
+    if (this.rooms.now?.shape) return { river: 0, fall: this.caves.loud(), leaves: 0 };
+    if (this.rooms.now?.still) return { river: 0, fall: 0, leaves: 0 };
     if (this.rooms.now) {
       const q = st.z - this.rooms.now.at.z;
       return { river: 0, fall: 0.5 / (1 + (Math.max(0, q) / 9) ** 2), leaves: 0.12 * smooth(24, 40, q) };
@@ -320,6 +355,8 @@ export class Valley extends Part {
   spots() {
     const { st } = this.g,
       now = this.rooms.now;
+    if (now?.shape) return this.caves.spots();
+    if (now?.club) return now.club.spots();
     if (now) return [{ kind: 'fall', x: now.at.x, z: Math.min(st.z, now.at.z), loud: 0.5, near: 9 }];
     const l = this.waters.marks.map(m => ({
         kind: 'fall',
@@ -348,7 +385,7 @@ export class Valley extends Part {
     return l;
   }
   advance() {
-    this.world.advance(this.g.date());
+    this.g.living.advance(this.g.date());
   }
   save() {
     return this.world?.save();
@@ -470,12 +507,13 @@ export class Forest extends Part {
     this.homes = new Steads(stage);
     this.things = only(new Litter(stage, this.homes.mat, g.st.taken.weald), 'weald');
     this.brooks = new Brooks(stage);
+    this.brooks.water.freezes.value = 1;
     this.mist = new Puffs(stage, 26);
     this.people = new People(
       stage,
       this.homes,
       {
-        up: (x, z) => stage.clip.h(x, z),
+        up: (x, z) => deck(x, z, stage.clip.h(x, z)),
         clear: (x, z) => {
           const b = brook(x, z);
           return b.d > b.w + 2;
@@ -492,31 +530,39 @@ export class Forest extends Part {
       history: HISTORY,
       keep: 5,
       saved: 2,
+      always: ['-1,1'], // the towns on the roads: living.js
       ledger: () => g.ledger,
       name: 'w',
+      book: id => g.roads?.trade?.book('wood:' + id),
+      onWorld: (w, key) => key === '-1,1' && keeps(w) && g.countryfolk.joins(w, 'wood:-1,1', this.people),
     });
     this.village = new Village(g, this.realms); // the people of two places in it, who live by themselves
     this.beasts = new Beasts(stage, this.homes, {
       h: (x, z) => sample(x, z),
       trunks: (x, z, r) => grove.around(x, z, r).map(e => e.d),
       dark: () => smooth(0.02, -0.12, stage.sky.sun.y),
-      home(i, j) {
-        // where there is grass, and nobody lives
-        if (hash(i, j, 951) > 0.6) return null;
-        for (let k = 0; k < 12; k++) {
-          const x = (i + 0.1 + 0.8 * hash(i, j, 960 + k)) * 420,
-            z = (j + 0.1 + 0.8 * hash(j, i, 960 + k)) * 420;
-          if (
-            glade(x, z) > 0.8 &&
-            g.forested(x, z) &&
-            brook(x, z).d > 25 &&
-            shiresNear(x, z, 10).every(o => o.places.every(p => Math.hypot(p.x - x, p.z - z) > 190))
-          )
-            return { x, z };
-        }
-        return null;
-      },
+      season: () => Math.floor((g.date() % YEAR) / (YEAR / 4)),
+      home: herdAt,
+      part: () => g.date() % 1,
+      shore: (x, z, r, n) => shore(x, z, r, { wet: deep, h: sample }, n),
+      wet: deep,
+      day: g.date,
+      rain: () => g.air?.rain ?? 0,
+      lee: () => Math.atan2(-stage.U.uWind.value.x, -stage.U.uWind.value.y), // down the wind
+      rough: () => g.rovers?.rough() ?? [],
     });
+    this.beasts.onCry = (what, b) => this.wild.hear(what, b);
+    // what a paw or a leap throws up
+    const rings = new Rings(stage, 16),
+      drops = [0, 1, 2].map(() => new Splash(stage));
+    this.wet = {
+      n: 0,
+      at(x, y, z, size = 1) {
+        rings.add(x, y, z, 2.6 * size, 0.7, 2.4 + size);
+        if (size > 0.3) drops[this.n++ % 3].at(x, y, z, size);
+      },
+      update: dt => [rings, ...drops].forEach(o => o.update(dt)),
+    };
     this.wild = new Wilds({ __proto__: g, stage }, this.homes);
     this.birds = new Birds(stage, {
       max: TOUCH ? 90 : 140,
@@ -596,18 +642,21 @@ export class Forest extends Part {
           b = brook(x, z),
           over = pooled(x, z), // still water breathes more of it than any brook
           low = over ? 1.6 : b.d < 26 ? 1 : hash(i, j, 956) < 0.14 && this.g.forested(x, z) ? 0.7 : 0;
-        if (low)
-          l.push({
-            x,
-            z,
-            low,
-            y: sample(x, z) + 1.4,
-            w: 15 + 14 * hash(i, j, 957),
-            h: 2.6 + 2 * hash(i, j, 958),
-            seed: hash(i, j, 959),
-            thick: 0,
-            far: 230,
-          });
+        if (!low) continue;
+        const y = sample(x, z),
+          wet = water(x, z),
+          h = 2.6 + 2 * hash(i, j, 958);
+        l.push({
+          x,
+          z,
+          low,
+          y: wet > y + 0.7 ? wet + h : y + 1.4, // over deep water it lies on it, and is not cut by it
+          w: 15 + 14 * hash(i, j, 957),
+          h,
+          seed: hash(i, j, 959),
+          thick: 0,
+          far: 230,
+        });
       }
     mist.add(...l);
   }
@@ -642,8 +691,11 @@ export class Forest extends Part {
         p.low * Math.min(0.62, 0.2 * (mist + dawn * p.low * calm) * (day % YEAR > YEAR / 2 ? 1.25 : 1));
     this.mist.update();
     this.people.update(dt, day, st, playing);
+    if (playing) this.g.countryfolk.shy(dt, this.people);
     this.homes.update(dt, day, this.people.carts, this.people.camps, { x: w.x, y: w.y });
-    this.beasts.update(dt * Math.min(rate, 3), st, v);
+    const seen = this.g.hunts?.on?.hunter; // somebody else is hunting: it is them the deer watch
+    this.wet.update(dt);
+    this.beasts.update(dt * Math.min(rate, 3), seen ?? st, seen?.v ?? v);
     this.wild.step(dt * Math.min(rate, 3), v);
     this.birds.update(dt * Math.min(rate, 4), { x: st.x, y: st.y, z: st.z, v }, calm);
   }
@@ -655,6 +707,7 @@ export class Forest extends Part {
     return this.brooks.spots(this.g.st.x, this.g.st.z);
   }
   advance() {
+    this.g.living.advance(this.g.date());
     this.realms.advance();
   }
   save() {

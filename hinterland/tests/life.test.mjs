@@ -7,7 +7,7 @@ const { KINDS, stocked, daily, full, shoals, bites, which, netted, worth, count 
     await import('hinterland/js/life/fish.js'),
   { rng } = await import('base/random.js'),
   { net } = await import('hinterland/js/roads.js'),
-  { seek } = await import('hinterland/js/life/seek.js');
+  { seek, Ahead } = await import('hinterland/js/life/seek.js');
 const at = { x: -700, z: 4400, r: 104 };
 
 test('a lake that is left alone, or fished by a neighbour, stays a lake with fish in it', () => {
@@ -81,6 +81,25 @@ test('of several worlds the best one is taken', async () => {
   assert.equal(got.score, Math.max(...seen));
   assert.equal(got.seed, seen.indexOf(got.score) + 1);
 });
+test('worlds lived through a little at a time, while somebody still reads, are the same worlds', async () => {
+  const set = net(),
+    score = (t, book) => book.s.deeds.length + t.s.parties.length / 100;
+  let n = 0,
+    m = 0;
+  const o = { set, date: 62.09, wait: async () => {} },
+    ahead = new Ahead({ ...o, seed: () => ++n, most: 3, long: 1e4, slice: 0, scores: { any: score } });
+  await ahead.done;
+  const { known } = await ahead.for('any'),
+    all = [];
+  await seek({ ...o, seed: () => ++m, most: 3, score: (...a) => (all.push(score(...a)), all.at(-1)) });
+  assert.deepEqual(
+    known.map(w => w.score),
+    all,
+  );
+  const got = await seek({ ...o, seed: () => assert.fail('none more is needed'), most: 3, score, known });
+  assert.equal(got.score, Math.max(...all));
+  assert.equal(got.seen, 3);
+});
 test('a gang that is sent to a road meets the cart it was sent for, and leaves alone whom it was told to', async () => {
   const { Trade } = await import('base/trade.js'),
     { Ledger } = await import('base/ledger.js'),
@@ -88,8 +107,8 @@ test('a gang that is sent to a road meets the cart it was sent for, and leaves a
   let sent = 0,
     met = 0,
     spared = 0;
-  // about 45 in 100 meet it, whatever else goes on, so it takes more than a handful to see that
-  for (let seed = 1; seed < 100 && sent < 16; seed++) {
+  // about 41 in 100 meet it (30 of 72, measured), whatever else goes on, so sixteen were too few to tell that from 30
+  for (let seed = 1; seed < 140 && sent < 26; seed++) {
     const t = new Trade(set, new Ledger(), seed, null, 200);
     t.advance(260.09);
     for (const g of t.s.gangs) {
@@ -114,7 +133,7 @@ test('a gang that is sent to a road meets the cart it was sent for, and leaves a
       break;
     }
   }
-  assert.ok(sent > 5 && spared > 0 && met > sent * 0.3, `${met} of ${sent}, ${spared} spared`);
+  assert.ok(sent > 5 && spared > 0 && met > sent * 0.25, `${met} of ${sent}, ${spared} spared`);
 });
 test('a cartload is worth more where it is wanted, less when much of it comes, and never more than it cost in the same place', async () => {
   const { GOODS, buying, selling, spare } = await import('hinterland/js/life/goods.js'),
@@ -122,10 +141,12 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
     { Merchant } = await import('hinterland/js/life/merchant.js'),
     set = net();
   let stories = 0;
-  for (let seed = 1; seed < 13; seed++) {
+  // about one world in three has a story for a merchant; twelve were too few to tell that from luck
+  for (let seed = 1; seed < 37; seed++) {
     const t = new Trade(set, null, seed, null, 200.09);
     t.advance(260.09);
     if (Merchant.score()(t) > 1) stories++;
+    if (seed > 12) continue;
     for (const n of set.nodes)
       for (const k in GOODS) {
         const N = t.s.nodes[n.id],
@@ -137,17 +158,19 @@ test('a cartload is worth more where it is wanted, less when much of it comes, a
         assert.ok(selling(n, N, k, 20) < 2 * selling(n, N, k, 10) + 2);
       }
   }
-  assert.ok(stories >= 3, `${stories} of 12 worlds have something for a merchant`);
+  assert.ok(stories >= 6, `${stories} of 36 worlds have something for a merchant`);
 });
 test("a cart of one's own is robbed like any other", async () => {
   const { Trade } = await import('base/trade.js'),
     set = net();
-  let robbed = 0;
-  for (let seed = 1; seed < 9; seed++) {
+  let robbed = 0,
+    tried = 0;
+  for (let seed = 1; seed < 80 && tried < 16; seed++) {
     const t = new Trade(set, null, seed, null, 200);
     t.advance(230.1);
     const G = t.s.gangs.find(g => g.men.length > 3 && !t.s.parties.some(p => p.gang === g.id));
-    if (!G) continue;
+    if (!G) continue; // not every world has such a gang by then
+    tried++;
     const p = t.cart(t.sides[0], G.x + 300, G.z);
     p.load.wood = 10;
     const q = t.raid(G, 0, 10);
@@ -157,5 +180,5 @@ test("a cart of one's own is robbed like any other", async () => {
     t.advance(230.8);
     if (t.party(p.id)?.load.wood !== 10) robbed++;
   }
-  assert.ok(robbed > 1, `${robbed}`);
+  assert.ok(tried > 2 && robbed > tried / 2, `${robbed} of ${tried}`);
 });

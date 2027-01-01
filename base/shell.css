@@ -40,6 +40,34 @@ canvas {
   transition: opacity 2.4s;
   pointer-events: none;
 }
+/* A picture that is there before the game is: <div id="still"><img><h1></h1><p></p></div> in the page itself. The title comes up over it. */
+#still,
+#still img {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.8s;
+}
+#still h1 {
+  position: absolute;
+  left: clamp(20px, 6vmin, 64px);
+  bottom: calc(clamp(20px, 6vmin, 64px) + 130px);
+}
+/* Only how much it is seen changes: that goes on while the program is busy and can't draw anything. */
+#still p {
+  position: absolute;
+  left: clamp(20px, 6vmin, 64px);
+  bottom: calc(clamp(20px, 6vmin, 64px) + 80px);
+  will-change: opacity;
+  animation: wait 1.6s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  from {
+    opacity: 0.35;
+  }
+}
 #title,
 #menu {
   position: fixed;
@@ -162,7 +190,10 @@ summary:focus-visible {
   font-weight: 400;
   margin: 0;
 }
-label {
+label[hidden] {
+  display: none;
+}
+label:not(.pick, [hidden]) {
   display: grid;
   gap: 4px;
   width: min(320px, 100%);
@@ -179,10 +210,15 @@ input[type='range'] {
   bottom: 15%;
   text-align: center;
   padding: 0 24px;
-  opacity: 0;
-  transition: opacity 1.5s;
   pointer-events: none;
   text-shadow: 0 1px 10px #000b;
+}
+#hint p {
+  margin: 0 auto 8px;
+  transition: opacity 0.9s;
+}
+#hint p.gone {
+  opacity: 0;
 }
 .hud {
   position: fixed;
@@ -194,15 +230,15 @@ input[type='range'] {
   transition: opacity 0.4s;
 }
 #pause {
-  top: 14px;
-  right: 14px;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
 }
 #rest[hidden] {
   display: none !important;
 }
 #rest {
-  right: 18px;
-  bottom: 22px;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
   min-height: 56px;
   border-radius: 28px;
 }
@@ -260,10 +296,18 @@ body:not(.play) .hud,
 .held .hud {
   display: none;
 }
+/* The tests' own pages are light on dark in every game, whatever colours it has for its pages (vellum.js has dark ink for parchment). */
+#bench,
+#tour {
+  --ink: #fff4e2;
+  --paper: #1b1210;
+  --faint: #d8c6ac;
+  color: var(--ink);
+}
 #bench {
   position: fixed;
-  left: 14px;
-  top: 14px;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  top: max(14px, env(safe-area-inset-top, 0px));
   right: 90px;
   padding: 10px 14px;
   max-width: 26em;
@@ -299,7 +343,7 @@ body:not(.play) .hud,
 }
 #bench th {
   font-weight: 400;
-  opacity: 0.75;
+  color: var(--faint);
 }
 #bench td,
 #bench th {
@@ -340,8 +384,10 @@ body:not(.play) .hud,
   border-radius: 2px;
   font-variant-numeric: tabular-nums;
 }
+#tour :is(p, button) {
+  background: #1b1210f0;
+}
 #tour button {
-  background: #1b1210d0;
   flex: none;
 }
 #tour.cover {
@@ -360,6 +406,10 @@ body:not(.play) .hud,
 #unkept,
 #testing {
   opacity: 0.85;
+}
+#made {
+  opacity: 0.6;
+  font-size: 14px;
 }
 .offer {
   right: 18px;
@@ -392,7 +442,7 @@ body:not(.play) .hud,
   margin-right: 0;
 }
 #land {
-  top: 14px;
+  top: max(14px, env(safe-area-inset-top, 0px));
   left: 50%;
   translate: -50%;
 }
@@ -400,7 +450,7 @@ body:not(.play) .hud,
   position: fixed;
   left: 0;
   right: 0;
-  top: 70px;
+  top: calc(56px + max(14px, env(safe-area-inset-top, 0px)));
   max-width: none;
   text-align: center;
   font-size: 16px;
@@ -455,6 +505,19 @@ body:not(.play) #aloft,
 }
 #chart canvas {
   position: absolute;
+}
+#chart.steer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  border-radius: 50%;
+  border: 2px solid #fff4e2;
+  box-shadow: 0 0 0 1px #0008;
+  pointer-events: none;
 }
 #chart-told {
   position: absolute;
@@ -618,7 +681,7 @@ body:not(.play) #aloft,
 .offer.round {
   display: none;
 }
-.thumbs .offer.round {
+.thumbs.play .offer.round {
   display: block;
   right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--n));
   bottom: max(30px, env(safe-area-inset-bottom, 0px));
@@ -633,7 +696,7 @@ body:not(.play) #aloft,
 .thumbs #rest {
   right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px + 76px * var(--rounds, 0));
 }
-.thumbs .offer.round[hidden],
+.thumbs.play .offer.round[hidden],
 .pad .offer.round {
   display: none !important;
 }
@@ -641,7 +704,7 @@ body:not(.play) #aloft,
   .thumbs {
     --over: calc(70px + 76px * min(1, var(--rounds, 0)));
   }
-  .thumbs .offer.round {
+  .thumbs.play .offer.round {
     right: calc(max(22px, env(safe-area-inset-right, 0px)) + 106px);
     bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 76px * var(--n));
   }
@@ -660,6 +723,29 @@ body:not(.play) #aloft,
   border-radius: 50%;
   border: 2px solid #fff4e280;
   pointer-events: none;
+}
+#aim b {
+  position: absolute;
+  left: 18.5px;
+  top: 18.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff4e2;
+  box-shadow: 0 0 3px #000a;
+}
+/* where the wind goes to: the longer, the harder it blows */
+#aim i {
+  position: absolute;
+  left: 18px;
+  top: 20px;
+  width: 4px;
+  height: calc(4px + 30px * var(--blows, 0));
+  background: #fff4e2;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  opacity: calc(0.6 + 0.4 * var(--blows, 0));
+  transform-origin: 50% 0;
+  transform: rotate(calc(180deg + var(--wind, 0rad))) translateY(24px);
 }
 #aim.on {
   border-color: #ffb35c;
@@ -712,4 +798,18 @@ body.play.held.pad .offer {
 .pad input:focus {
   outline: 3px solid #fff;
   outline-offset: 3px;
+}
+
+/* settings.js */
+#frames {
+  position: fixed;
+  z-index: 60;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(4px + env(safe-area-inset-top));
+  font: 13px/1.3 monospace;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+.big :is(#hint, #menu > *, #title > p, .leaf > div, .leaf > h2, #watch p, #watch h2) {
+  zoom: 1.22;
 }

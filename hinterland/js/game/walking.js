@@ -3,8 +3,10 @@ import { gait } from 'base/gait.js';
 import { within } from 'base/blocks.js';
 import { WIND } from 'base/dunes.js';
 import { Roofs } from 'base/roofs.js';
+import { LEDGE } from 'base/under.js';
 import { smooth } from 'base/random.js';
 import { sample, out, water } from '../map.js';
+import { L as lone } from '../lone.js';
 
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
@@ -36,24 +38,27 @@ export function walking(g) {
       if (old.deep) return old.deep.y;
       if (vale.rooms.now) return vale.rooms.ground.h(x, z);
       const s = sample(x, z);
-      if (!old.on) return ((onBody = false), s);
+      if (!old.on) return ((onBody = false), g.ice?.holds(x, z) ? Math.max(s, water(x, z)) : s);
       const b = old.height(x, z, st.y);
       onBody = b > s;
       return onBody ? b : s;
     },
-    rock: () => (inside() || onBody ? 1 : Math.max(0, out.rock)),
+    get step() {
+      return vale.rooms.now?.shape ? LEDGE : 0;
+    },
+    rock: () => (inside() || onBody ? 1 : Math.max(0, out.rock, 0.4 * lone.firm)), // laid stones hold as rock does
   };
   const walls = (x, z, r) => {
       if (inside()) return (old.deep ?? vale.rooms.now).things;
       let l = grove.around(x, z, r + 2);
       for (const p of lands) if (here(p)) l = l.concat(p.around(x, z, r));
-      return l;
+      return g.indoors.hollow(l);
     },
     around = r => walls(st.x, st.z, r),
     // Whether something stands there, or the ground, that an arrow would not go through.
     solidAt = (x, y, z) =>
       y < ground.h(x, z) || walls(x, z, 1).some(e => e.solids && within(e.solids, e.d, x, y, z)),
-    wetness = (x, z) => (inside() ? -Infinity : water(x, z));
+    wetness = (x, z) => (inside() || g.ice?.holds(x, z) ? -Infinity : water(x, z));
   const roofs = new Roofs(stage); // where rain and grass stay out
   function onStep({ stone, rock, up: rise, jog, side, heading }) {
     const wet = wetness(st.x, st.z) > st.y - 0.02,
@@ -63,14 +68,18 @@ export function walking(g) {
         ? 'stone'
         : wet
           ? 'splash'
-          : dry
-            ? rock > 0.12
-              ? 'gravel'
-              : 'sand'
-            : rock > 0.14
-              ? 'earth'
-              : 'grass',
-      dry || stone ? 0.7 : 1,
+          : g.snow.here > 0.3
+            ? 'snow'
+            : g.snow.soft(st.x, st.z) === 'mud'
+              ? 'mud'
+              : dry
+                ? rock > 0.12
+                  ? 'gravel'
+                  : 'sand'
+                : rock > 0.14
+                  ? 'earth'
+                  : 'grass',
+      (dry || stone ? 0.7 : 1) * (g.thieving.creeping ? 0.3 : 1),
       { jog, up: rise, side, leaves: dry ? 0 : look.shade }, // under trees there are leaves on the ground
     );
     if (st.first && !stone && dry)
@@ -80,17 +89,31 @@ export function walking(g) {
         heading,
         -side,
       );
+    else if (st.first && !stone && !dry)
+      g.snow.marks.print(
+        st.x + Math.cos(heading) * 0.13 * side,
+        st.z - Math.sin(heading) * 0.13 * side,
+        heading,
+        -side,
+      );
   }
   function walk(dt, want = g.shell.hands.want()) {
     if (g.flight.on) return g.flight.step(dt);
     if (g.life.aboard) return g.life.row(dt, want);
+    if (g.life.now?.table?.seated(dt, want)) return; // on a bench, among others (life/table.js)
+    if (vale.rooms.now?.club?.walks?.(dt, want)) return; // in the ring of a fighting pit
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
+    if (g.horses.on) return g.horses.ride(dt, want, { ground, around });
     want = gait(dt, want, { st, one, body, looked: look.since });
+    if (!inside()) g.thieving.walks(dt, body);
+    if (st.savage && !one.aim) g.wild.pace(body);
     const deep = Math.max(0, wetness(st.x, st.z) - st.y),
       slow = 1 - 0.6 * smooth(0.22, 1.1, deep);
     body.walk *= slow;
-    body.jog *= slow;
+    const { jog, walk } = g.wants.legs;
+    body.walk *= walk;
+    body.jog *= slow * Math.min(g.quarry.legs, jog);
     if (old.on && body.ground) old.doorways();
     const { x, y, z } = st,
       stood = body.ground;
@@ -106,7 +129,7 @@ export function walking(g) {
       ax = st.x + (body.vx / v) * 0.3,
       az = st.z + (body.vz / v) * 0.3,
       level = water(ax, az);
-    if (level < -1e6) return;
+    if (level < -1e6 || g.ice?.holds(ax, az)) return;
     const wet = level - body.under(ax, az, y, ground, around(1));
     if (wet > 1.15 && wet > water(x, z) - y) {
       if (!body.ground) {
@@ -134,10 +157,13 @@ export function walking(g) {
           : (2.2 + 8 * air.gust + 12 * air.storm) * air.dry * (1 - ring.calm) +
             (1 + 4 * b.z * (0.5 + 0.5 * Math.sin(g.clock * 0.7))) * (1 - air.dry) * (1 - ring.calm);
     g.clothe();
-    one.update(dt, st, body, {
+    one.seat = g.life.chair ?? (look.sit > 0.05 && !g.shell.hands.resting ? one.seat : null);
+    const up = g.horses.lift, // how high the horse is, if there is one
+      at = up ? { x: st.x, y: st.y + up, z: st.z, yaw: st.yaw, pitch: st.pitch } : st;
+    one.update(dt, at, body, {
       under: (x, z, y) => body.under(x, z, y, ground, near),
       sit: look.sit,
-      air: aloft,
+      air: aloft || up > 0,
       slope,
       wind:
         ring.wind && !body.room
@@ -147,11 +173,13 @@ export function walking(g) {
             : [WIND[0] * blow, WIND[1] * blow],
       gaze: Math.abs(wrap(st.yaw - one.yaw)) < 2 ? wrap(st.yaw - one.yaw) : 0,
       onPlant:
-        st.first || air.dry < 0.5
+        st.first || up
           ? null
           : (x, z, yaw, side) => {
-              if (!inside() && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03)
-                prints.add(x, z, yaw + Math.PI, side);
+              if (!inside() && body.under(x, z, st.y, ground, near) < ground.h(x, z) + 0.03) {
+                if (air.dry > 0.5) prints.add(x, z, yaw + Math.PI, side);
+                else g.snow.marks.print(x, z, yaw + Math.PI, side);
+              }
             },
     });
     sample(st.x, st.z);
@@ -161,19 +189,21 @@ export function walking(g) {
       (body.shade * (1 - 0.45 * smooth(0.15, 0.6, wood)) - one.uShade.value) * (1 - Math.exp(-dt * 4));
     if (st.first) stage.bodySeen = false;
     else {
-      camera.far = st.back;
+      camera.far = Math.min(st.back, vale.rooms.now?.back ?? Infinity); // nearer where it is crowded
       camera.height = st.high;
       stage.bodySeen =
         camera.update(
           dt,
-          st,
+          at,
           st.yaw,
           st.pitch,
           (x, z) =>
             old.deep ? old.deep.y : inside() ? st.y - 3 : Math.max(ground.h(x, z), water(x, z) + 0.15),
           near.filter(e => !e.tree),
+          body.low,
         ) > 0.8;
     }
+    if (vale.rooms.now?.club?.boxing) stage.bodySeen = false; // one of the two who are drawn there
     one.mesh.visible = stage.bodySeen;
     if (inside()) g.fight.idle(dt);
     else g.fight.update(dt);

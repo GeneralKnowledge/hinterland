@@ -1,17 +1,20 @@
 // The healer in the wood near Birchholt, as far as one can see and visit them. Who it is, what they have on the shelf, whom they treat and what is
 // thought of them is lives/healer.js; here is where the hut's flowers and mushrooms grow, what the day looks like, and what the traveller can do:
 // pick, bring, be patched up, and carry a medicine to somebody. loners.js gives them a body, outskirts.js builds the hut (base/cabins.js, healer).
+import { standing } from 'base/homes.js';
 import { GEAR } from 'base/crowd.js';
 import { Mason } from 'base/blocks.js';
 import { flowers, mushrooms } from 'base/cabins.js';
 import { hash } from 'base/random.js';
-import { grows } from 'lives/healer.js';
+import { grows, WANT } from 'lives/healer.js';
 import { hut } from './lone.js';
 import { sample, water } from './map.js';
+import { morning } from './offland.js';
 
 const SEEN = 130, // how near one has to be for a patch to be drawn
   PRICE = 6, // coin for a medicine
   BARTER = 3, // or as many handfuls brought
+  TEACH = 4, // handfuls brought, before they show somebody how it is made; whoever was sent away needs half of it
   TOWN = '-1,1:2',
   NAMES = { flowers: 'flowers', mushrooms: 'mushrooms' },
   D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -76,12 +79,18 @@ export class Healing {
       r = b.get(p);
     if (this.who?.of !== p)
       this.who = { id: 199500 + (+p.slice(1) % 400), of: p, folk: 'alone', job: 'healer', home: null, health: 1, grudge: {}, parents: [], hood: 1, dye: 10, seat: hut().id + '/0' }; // prettier-ignore
-    return Object.assign(this.who, { name: r.name, born: -L.age(p), bold: L.temper(p).bold, ill: !!r.ill });
+    return Object.assign(this.who, {
+      name: r.name,
+      born: -L.age(p),
+      bold: L.temper(p).bold,
+      ill: !!r.ill,
+      hues: L.hues(p),
+    });
   }
   // In front of the door of a house in Birchholt, or null while nobody is near enough for it to stand there.
   #door(house, side) {
     const h = this.g.woods.villages.find(v => v.id === TOWN),
-      m = h?.plots[house % Math.max(1, h.plots.length)];
+      m = h?.plots[house % standing(h)];
     if (!m) return null;
     const b = m.d / 2 + 1.5,
       c = 0.7 * side;
@@ -105,7 +114,9 @@ export class Healing {
     this.reach = {};
     if (this.g.village.b.get(sim.id).ill) return l;
     const { call, round } = sim.s;
-    let t = 0.03;
+    const early = morning(this.g.edge.loners, e);
+    let t = call ? 0.03 : early.t;
+    if (!call) l.push(...early.l);
     if (call) {
       // Whoever came for them stands in the yard, and they go back together, if the hut has anything to give and it is not too far.
       const { L } = this.g.village,
@@ -114,7 +125,7 @@ export class Healing {
         there = near && this.#door(house, 1),
         aside = spot([q.yard[0] + 1.3, q.yard[1] - 0.6]),
         come = 0.05 + (there ? D(there, yard) / speed : 0.12);
-      add(t, spot(q.herbs), at(spot(q.herbs), q.herbsAt, 'interact'));
+      add(t, spot(q.herbs), at(spot(q.herbs), q.herbsAt, 'plants'));
       add(come - 0.012, yard, {
         act: 'idle-talking',
         yaw: Math.atan2(yard[0] - aside[0], yard[1] - aside[1]),
@@ -166,9 +177,9 @@ export class Healing {
     const steps = [
       [rack, at(rack, q.rackAt, 'interact'), 0.05],
       [bed, at(bed, q.bedAt, 'fixing-kneeling'), 0.07],
-      [pot, at(pot, q.potAt, 'interact'), 0.12],
+      [pot, at(pot, q.potAt, 'stir'), 0.12],
       [seat, { act: 'sitting-idle', seat: 'bench', yaw: e.o.yaw }, 0.06],
-      [pot, at(pot, q.potAt, 'interact'), 0.09],
+      [pot, at(pot, q.potAt, 'stir'), 0.09],
     ];
     for (const [p, o, long] of steps) {
       if (t + 0.02 > 0.66) break;
@@ -189,7 +200,7 @@ export class Healing {
     const { L } = village;
     if (this.other?.of !== o.who)
       this.other = { id: 199000 + (+o.who.slice(1) % 400), of: o.who, guest: true, folk: 'alone', job: 'guest', home: null, health: 1, grudge: {}, parents: [], hood: +(+o.who.slice(1) % 4 === 0), seat: null }; // prettier-ignore
-    return { p: Object.assign(this.other, { name: r.name, born: -L.age(o.who), bold: L.temper(o.who).bold, dye: ((L.rest.house?.[village.b.place(o.who)]?.[L.home(o.who)] ?? 0) * 5 + 3) % 16 }), l: o.l }; // prettier-ignore
+    return { p: Object.assign(this.other, { name: r.name, born: -L.age(o.who), bold: L.temper(o.who).bold, hues: L.hues(o.who), dye: ((L.rest.house?.[village.b.place(o.who)]?.[L.home(o.who)] ?? 0) * 5 + 3) % 16 }), l: o.l }; // prettier-ignore
   }
   // For the village: this one is out here now.
   away(p, part) {
@@ -295,6 +306,19 @@ export class Healing {
         } }); // prettier-ignore
     return out;
   }
+  // Whoever has been shown how makes medicines at any fire, anywhere.
+  brews(st) {
+    const { g, mine } = this;
+    if (!mine.learned || Object.keys(WANT).some(k => mine[k] < WANT[k])) return [];
+    const d = g.craft.fire(st.x, st.z);
+    if (d > 3) return [];
+    return [{ d, label: 'Make a medicine at the fire', act: () => {
+      if (Object.keys(WANT).some(k => mine[k] < WANT[k])) return;
+      for (const k in WANT) mine[k] -= WANT[k];
+      mine.bottles++;
+      g.hint(`It smells the way the hut does. ${many(mine.bottles, 'medicine')}, and somebody is always ill somewhere.`, 5);
+    } }]; // prettier-ignore
+  }
   // What of this one is carrying, for the page that says so.
   loads() {
     const { flowers: f, mushrooms: m, bottles: n } = this.mine;
@@ -329,6 +353,7 @@ export class Healing {
         const short = Object.keys(s.stock).some(k => s.stock[k] < 2 && mine[k]);
         sim.given({ flowers: mine.flowers, mushrooms: mine.mushrooms });
         mine.credit += got;
+        mine.brought = (mine.brought ?? 0) + got;
         mine.flowers = mine.mushrooms = 0;
         again(short ? 'I was nearly out of these. Somebody will sleep tonight because of you, and never know it.' : 'Good ones. You looked before you picked. Most people do not.');
       }] }); // prettier-ignore
@@ -352,6 +377,12 @@ export class Healing {
           take();
         }] }); // prettier-ignore
     }
+    // They hand the craft on to somebody who has been of use, and sooner to somebody who has nowhere else to go.
+    if (!mine.learned && (mine.brought ?? 0) >= (g.law?.sent ? TEACH / 2 : TEACH) && L.feel(sim.id, L.you) > 0)
+      l.push({ act: ['Ask to be shown how it is made', () => {
+        mine.learned = Math.floor(g.date());
+        again(`${g.law?.sent ? 'They sent you away, so you have the time. ' : ''}Two handfuls of flowers, one of mushrooms, and any fire will do. Slowly. If it boils you have made soup. And get used to what they will call you.`);
+      }] }); // prettier-ignore
     l.push({ head: 'In the hut' });
     const { flowers: f, mushrooms: m } = s.stock,
       dry = [f && `${many(f, 'bunch').replace('bunchs', 'bunches')} of flowers`, m && `${many(m, 'string')} of mushrooms`].filter(Boolean); // prettier-ignore
@@ -371,6 +402,7 @@ export class Healing {
     if (L.feel(sim.id, L.you) > 0.1 && w)
       l.push({ head: 'Why they live here' }, { text: {
         grief: `${lost ? `${name(lost)} lay ill, and` : 'One of mine lay ill, and'} nobody knew what to do. I did not either. Now I do, a little.`,
+        banished: 'They sent me away, down there. In front of everybody. Now some of the same people come up here after dark, and call me by my name.',
         shunned: 'They had begun to stop talking when I came in. Out here nobody stops talking.',
         quiet: 'I like people. I like them one at a time.',
       }[w.more.reason] }); // prettier-ignore
@@ -386,7 +418,9 @@ export class Healing {
   offers(p, again) {
     const { g, sim, mine } = this,
       { L, b } = g.village;
-    if (!mine.bottles || !sim || p === sim.id) return [];
+    if (!sim || p === sim.id) return [];
+    const word = this.#word(p);
+    if (!mine.bottles) return word;
     return b
       .members(L.home(p))
       .filter(q => b.get(q).ill && !sim.s.under[q])
@@ -396,6 +430,23 @@ export class Healing {
         mine.bottles--;
         L.shift(p, L.you, 0.08);
         again(q === p ? 'For me? It smells dreadful. That is a good sign, is it not?' : `For ${b.get(q).name}? I will go in at once. I will tell you how it went.`);
-      }] })); // prettier-ignore
+      }] }))
+      .concat(word); // prettier-ignore
+  }
+  // What they call somebody who makes medicines in the woods, once they have heard of a cure or a death of it: the same word as for the other one,
+  // and the same people say it, those who think badly of them.
+  #word(p) {
+    const { L, b } = this.g.village;
+    if (!this.mine.learned || L.age(p) < 12) return [];
+    const k = L.known(p).findLast(
+      k => ['healed', 'lostone'].includes(b.get(k.of).kind) && b.get(k.of).by === L.you,
+    );
+    if (!k) return [];
+    const e = b.get(k.of),
+      who = e.to === p ? 'me' : b.get(e.to).name,
+      v = L.feel(p, L.you);
+    if (v < -0.12) return [{ text: e.kind === 'healed' ? `You boiled something in the wood and ${who} got up again. My grandmother had a word for people like that. It was witch.` : `${who} drank what you brought, and ${who} is dead. Witch, they say. I do not say it. I only tell you that they say it.` }]; // prettier-ignore
+    if (e.kind === 'healed' && v > 0.1) return [{ text: `They say ${who === 'me' ? 'I would not be standing here without you' : `it was you who got ${who} out of bed`}. If one of mine is ever ill, I know whom to look for.` }]; // prettier-ignore
+    return [];
   }
 }

@@ -1,12 +1,23 @@
 // The setting for trade (base/trade.js): which villages, farms and cities there are round the two great cities, and the roads that join them,
 // made into one net out of the roads each land has for itself.
-import { CITIES, LAKE, shares, ERG, WEALD } from './lands.js'; // first, because it tells the lands where they lie
+import { CITIES, LAKE, RING, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
-import { shire, shiresNear, meresNear, brook } from 'weald/js/shire.js';
+import { shire, shiresNear, meresNear, fensNear, brook } from 'weald/js/shire.js';
+import { waysNear as woodWays } from 'weald/js/land.js';
+import { waysNear as sandWays } from 'ashlar/js/land.js';
+import { sites as ruins } from 'valley/js/land.js';
+import { glade } from 'weald/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
 import { sample, out, water, home } from './map.js';
-import { settle, sites } from './steading.js';
+import { settle, sites, dens } from './steading.js';
+import { loneNear } from './lone.js';
+import { lead } from './lead.js';
+import { settle as lodge, fresh } from './crossings.js';
+import { worth } from 'base/worth.js';
+import { ranges } from './ranges.js';
+import { HAVEN, reaches } from './coast.js';
+import { BOATS, GLEANERS, SALTERS, trip } from './harbour/fleet.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -35,19 +46,11 @@ const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
     ['a', 'an', 'ek', 'en', 'eth', 'ic', 'ild', 'in', 'is', 'o', 'ow', 'ra', 'ric', 'wen'],
   ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
-// Where water runs over a trade road, and which way the road goes there: places for a bridge, all in the forest's near corner.
-// The farms that are one landlord's; all others are families on ground of their own.
-const ESTATES = [
-  'wood:-1,1:2:farm0',
-  'wood:-1,1:1:farm0',
-  'sand:0,1:3:farm1',
-  'sand:0,1:1:farm1',
-  'vale:bridgeend:farm0',
-];
-export const FORDS = [
-  { id: 'a', x: -775, z: 4055, long: 9 },
-  { id: 'b', x: -960, z: 4756, long: 8 },
-];
+// The two places whose people live in lives/ (village.js), about as many as they are when it begins.
+const VILLAGE = { '-1,1:2': { own: true, folk: 35 }, '-1,1:3': { own: true, folk: 27 } };
+// Where water runs over a trade road and nobody has laid a bridge yet: the two crossings nearest to Hartholm. { id, x, z, w, dx, dz }, as `over` in
+// weald/js/shire.js; net() finds them. All others have one (bridges.js).
+export const FORDS = [];
 // Once, because the homesteads change the ground they stand on, and whoever looked for a place for them again would find another.
 let known = null;
 export const net = () => (known ??= draw());
@@ -62,7 +65,8 @@ function draw() {
       x: c.x,
       z: c.z,
       side: c.id === 'meridian' ? 'throne' : 'free',
-      r: 300,
+      r: 370,
+      pit: c.pit, // whether there is a house where people box for money (base/pit.js)
     });
   for (const [land, R] of [
     ['sand', realm(0, 1)],
@@ -79,6 +83,11 @@ function draw() {
         z: p.z,
         craft: land === 'sand' ? 'iron' : 'wood',
         r: 130,
+        lone: R.set.places[p.id].room < 14, // two or three old ones who want nothing from anybody
+        plots: p.plots, // as many houses as the place has a living for (base/worth.js)
+        out: Math.max(0, (p.homes?.length ?? 0) - p.plots), // and so many who find none can stay at its edge
+        folk: Math.round(4.2 * p.plots),
+        ...VILLAGE[p.id],
       });
     for (const l of R.lines) lines.push({ way: l.way });
   }
@@ -92,6 +101,9 @@ function draw() {
       x: h.x,
       z: h.z,
       craft: 'wood',
+      plots: h.homes.filter(q => !q.out).length,
+      out: h.homes.filter(q => q.out).length,
+      folk: Math.round(4.2 * h.homes.filter(q => !q.out).length),
       r: 110,
     });
   for (const r of vale.roads) lines.push({ way: r.way });
@@ -111,6 +123,31 @@ function draw() {
       return b;
     };
   for (const l of lines) {
+    point(l.way[0]);
+    point(l.way.at(-1));
+  }
+  // The harbour, and the road that leads to it through the forest. After all the others, so that the points of the net have the numbers they had.
+  const port = {
+    id: HAVEN.id,
+    name: HAVEN.name,
+    kind: 'town',
+    land: 'wood',
+    x: HAVEN.x,
+    z: HAVEN.z,
+    port: true, // it has no craft but the sea (base/ports.js)
+    r: 130,
+    plots: HAVEN.homes,
+    out: 0,
+    folk: Math.round(2.6 * HAVEN.homes), // whoever lives off the water, or off those who do
+    gives: ['sea'],
+  };
+  places.push(port);
+  points.push({ id: port.id, at: [port.x, port.z], r: port.r });
+  const coast = shire(Math.floor(port.x / 2560), Math.floor(port.z / 2560))
+    .lines.filter(l => !l.way.some(q => reaches(...q) && water(...q) > sample(...q))) // one of them goes down to the beach and into the sea
+    .map(l => ({ way: l.way }));
+  for (const l of coast) {
+    lines.push(l);
     point(l.way[0]);
     point(l.way.at(-1));
   }
@@ -152,7 +189,7 @@ function draw() {
         reach.add(r.b);
       }
   const kept = roads.filter(r => reach.has(r.a)),
-    towns = places.filter(p => p.kind === 'town' && reach.has(p.id));
+    towns = places.filter(p => p.kind === 'town' && !p.port && !p.lone && reach.has(p.id));
   const long = w => w.reduce((v, q, i) => v + (i ? D(q, w[i - 1]) : 0), 0),
     dist = from => {
       const d = { [from]: 0 };
@@ -166,7 +203,7 @@ function draw() {
     },
     dm = dist('meridian'),
     dh = dist('hartholm');
-  for (const t of towns) {
+  for (const t of [...towns, port]) {
     t.side = dm[t.id] < dh[t.id] ? 'throne' : 'free';
     t.far = Math.min(dm[t.id], dh[t.id]);
   }
@@ -174,8 +211,19 @@ function draw() {
       .filter(t => t.far < 6500)
       .sort((a, b) => a.far - b.far)
       .slice(0, 14),
-    nodes = [...places.filter(p => p.kind === 'city' && reach.has(p.id)), ...near];
-  // A farm or two for each town, beside the road that leads to it, where the ground is fairly level and dry. A road is cut in two where the way to a farm leaves it.
+    nodes = [...places.filter(p => p.kind === 'city' && reach.has(p.id)), ...near, port];
+  // who has water with fish in it at the door, and who has salt in the ground
+  for (const t of near) {
+    t.gives = [];
+    if (
+      t.land === 'vale' ||
+      meresNear(t.x, t.z, 500).length ||
+      Math.hypot(t.x - LAKE.x, t.z - LAKE.z) < LAKE.r + 500
+    )
+      t.gives.push('water');
+    if (/salt/i.test(t.name)) t.gives.push('salt');
+  }
+  // The hamlets that feed each town, as many and as large as it takes and the ground allows, beside the road that leads to it, where the ground is fairly level and dry. A road is cut in two where the way to a farm leaves it.
   const level = (x, z) => {
     const h = sample(x, z);
     let v = 0;
@@ -190,6 +238,15 @@ function draw() {
         Math.abs(sample(x + a, z + b) - h),
         water(x + a, z + b) > sample(x + a, z + b) - 0.5 ? 99 : 0,
       );
+    // a brook that slips through between those
+    for (const [a, b] of [
+      [0, 0],
+      [7, 7],
+      [-7, 7],
+      [7, -7],
+      [-7, -7],
+    ])
+      if (water(x + a, z + b) > sample(x + a, z + b) - 0.2) v = 99;
     return v;
   };
   // Not where the old stones stand: a homestead needs some sixty metres round about.
@@ -198,17 +255,29 @@ function draw() {
       o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < (q.r ?? 12) + 52),
     );
   // Nor across a brook of the forest, which is easily missed because it is narrower than the steps in which the ground is looked at.
-  const across = (x, z) => shares(x, z)[WEALD] > 0.3 && brook(x, z).d < 34;
-  for (const t of near)
-    for (let f = 0; f < 2; f++) {
+  // Nor in a wet hollow, or where people cut through one.
+  const across = (x, z) =>
+    shares(x, z)[WEALD] > 0.3 && (brook(x, z).d < 34 || fensNear(x, z, 80).some(f => f.short));
+  // Nor does a farm's lane leave the road where those on foot are cutting off its bend.
+  const bent = q =>
+    shares(...q)[WEALD] > 0.3 &&
+    fensNear(...q, 220).some(f => f.short && D(q, f.from) + D(q, f.to) < 1.6 * D(f.from, f.to));
+  // How many homesteads a piece of land feeds: water near by and level ground help, and the soil is what it is.
+  const land = (w, x, z) =>
+    Math.round(2 + 11 * Math.min(1, 0.22 * w.water + 0.16 * w.level + 0.8 * hash(x, z, 738) ** 1.7));
+  // Nor on the other side of water from the road.
+  const wade = (a, b) => Array.from({ length: 12 }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 1)) / 12, a[1] + ((b[1] - a[1]) * (i + 1)) / 12]).some(q => water(...q) > sample(...q) - 0.15); // prettier-ignore
+  for (const t of [...near, port]) {
+    let hungry = Math.round((t.port ? 4 : (t.plots ?? 8)) * (1.4 + 0.9 * hash(t.x, t.z, 736))); // so many homesteads can sell what they have there
+    for (let f = 0; f < 5 && hungry > 1; f++) {
       let best = null,
         e = 1e9;
-      for (let k = 0; k < 40; k++) {
+      for (let k = 0; k < 90; k++) {
         const l = kept.filter(r => r.a === t.id || r.b === t.id),
           r = l[Math.floor(hash(k, f, 731 + t.x) * l.length)];
         if (!r) break;
         const w = r.a === t.id ? r.way : [...r.way].reverse();
-        let want = 260 + 420 * hash(k, f, 732 + t.z),
+        let want = 260 + 480 * hash(k, f, 732 + t.z),
           i = 1;
         while (i < w.length - 2 && want > 0) {
           want -= D(w[i], w[i - 1]);
@@ -219,24 +288,30 @@ function draw() {
           n = w[i + 1],
           L = D(q, n) || 1,
           s = hash(k, f, 733) < 0.5 ? 1 : -1,
-          off = 46,
+          off = 44 + 40 * hash(k, f, 737) ** 2,
           x = q[0] - ((n[1] - q[1]) / L) * off * s,
           z = q[1] + ((n[0] - q[0]) / L) * off * s;
         if (
           nodes.some(
-            o => Math.hypot(o.x - x, o.z - z) < (o.kind === 'city' ? 330 : o.kind === 'farm' ? 180 : 190),
+            o => Math.hypot(o.x - x, o.z - z) < (o.kind === 'city' ? 330 : o.kind === 'farm' ? 190 : 200),
           ) ||
-          kept.some(o => o !== r && o.way.some(p => D(p, [x, z]) < 40))
+          kept.some(o => o.way.some(p => D(p, [x, z]) < (o === r ? 41 : 48))) // nor in the bend of a road, which would go through somebody's garden
         )
           continue;
         const v =
           level(x, z) +
           (shares(x, z)[ERG] > 0.2 ? 50 : 0) +
           0.004 * k +
-          (stones(x, z) || across(x, z) ? 50 : 0);
+          (stones(x, z) || across(x, z) || bent(q) || wade(q, [x, z]) ? 50 : 0);
         if (v < e) {
           e = v;
-          best = { r, q, x, z };
+          best = {
+            r,
+            q,
+            x,
+            z,
+            w: worth(x, z, { height: sample, wet: () => 0, water: fresh }, { r: 40 }).why,
+          };
         }
       }
       if (!best || e > 5) continue;
@@ -260,8 +335,15 @@ function draw() {
         side: t.side,
         to: t.id,
         yaw: Math.atan2(q[0] - x, q[1] - z),
+        farms: Math.min(hungry, land(best.w, x, z)),
       });
+      hungry -= nodes.at(-1).farms;
     }
+  }
+  const wet = shire(-1, 1).lines.flatMap(l => l.over).sort((a, b) => Math.hypot(a.x - CITIES[1].x, a.z - CITIES[1].z) - Math.hypot(b.x - CITIES[1].x, b.z - CITIES[1].z)); // prettier-ignore
+  for (const o of wet)
+    if (FORDS.length < 2 && !FORDS.some(f => Math.hypot(f.x - o.x, f.z - o.z) < 60) && kept.some(r => r.way.some(p => D(p, [o.x, o.z]) < 25)))
+      FORDS.push({ ...o, id: 'ab'[FORDS.length] }); // prettier-ignore
   // Deep in the trees, or among the rocks, well away from any road or house, but not so far that they could not get at one.
   const lairs = [];
   for (let k = 0; k < 900 && lairs.length < 26; k++) {
@@ -283,37 +365,131 @@ function draw() {
     if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue;
     lairs.push([Math.round(x), Math.round(z)]);
   }
-  // Every farm is a few homesteads, or one landlord's estate: at most one to a town, and not everywhere.
-  settle(
-    nodes.filter(n => n.kind === 'farm'),
-    kept,
-    { ground: sample, water },
-    n => ESTATES.includes(n.id),
-    towns,
-  );
+  // Ways that were there before the farms: the forest's own tracks, the desert's, and the trail to a hut in the trees.
+  const trail = o => (o.trail ?? []).slice(1).map((p, i) => [...o.trail[i], ...p]);
+  const paths = (x, z, r) => {
+    const w = [...shares(x, z)];
+    return [...loneNear(x, z, 460).flatMap(trail), ...(w[WEALD] > 0 ? woodWays(x, z, r) : []), ...(w[ASHLAR] > 0 ? sandWays(x, z, r).filter(s => !s[7]) : [])]; // prettier-ignore
+  };
+  // How far it is to the nearest of the valley's ruins: its aqueduct goes right across.
+  const old = (x, z) =>
+    Math.min(...ruins.map(s => (s.type === 'aqueduct' ? Math.max(Math.abs(z - s.z) - 7, Math.abs(x - s.x) - 420) : Math.hypot(x - s.x, z - s.z) - 0.6 * s.clear))); // prettier-ignore
+  // Where people who have gone to live in the wild could have their fire (base/bands.js): where something came down once and the light got in, level,
+  // dry, off the roads and out of sight of everybody.
+  const glades = [];
+  for (let x = -4000; x < 1200; x += 40)
+    for (let z = 1600; z < 6400; z += 40) {
+      if (glade(x, z) < 0.95 || shares(x, z)[WEALD] < 0.97) continue;
+      if (glades.some(l => D(l, [x, z]) < 420)) continue;
+      const near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) continue;
+      const h = sample(x, z);
+      let ok = true;
+      for (let k = 0; k < 8 && ok; k++) {
+        const X = x + 13 * Math.cos(k * 0.7854),
+          Z = z + 13 * Math.sin(k * 0.7854),
+          y = sample(X, Z);
+        ok = Math.abs(y - h) < 2 && out.hue < 0.4 && water(X, Z) < y - 0.3;
+      }
+      if (ok) glades.push([x, z]);
+    }
+  // And where those who have nothing to eat could live off the water (base/bands.js): a dry, level place at the rim of a fen, a bog or a mere, as far
+  // from everybody as a glade is. [x, z, x and z of the middle of the water]
+  const waters = [];
+  for (const f of [...fensNear(-1400, 4000, 3400), ...meresNear(-1400, 4000, 3400)])
+    for (let a = 0; a < 16; a++) {
+      const r = f.r + 14,
+        x = Math.round(f.x + r * Math.cos(a * 0.3927)),
+        z = Math.round(f.z + r * Math.sin(a * 0.3927)),
+        h = sample(x, z),
+        near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) continue;
+      let ok = water(x, z) < h - 0.25;
+      for (let k = 0; k < 8 && ok; k++) {
+        const X = x + 11 * Math.cos(k * 0.7854),
+          Z = z + 11 * Math.sin(k * 0.7854),
+          y = sample(X, Z);
+        ok = Math.abs(y - h) < 1.6 && water(X, Z) < y - 0.1;
+      }
+      if (!ok) continue;
+      waters.push([x, z, Math.round(f.x), Math.round(f.z)]);
+      break;
+    }
+  dens.push(...lairs);
+  // A hamlet is families on ground of their own, or one landlord's. Where a town is large and there is much to sell, somebody has bought out the others
+  // more often; never two by one town.
+  const farms = nodes.filter(n => n.kind === 'farm'),
+    estates = new Map();
+  for (const n of farms) {
+    const t = nodes.find(q => q.id === n.to),
+      v = 0.075 * n.farms + 0.05 * (t.plots ?? 8) - 0.75 * hash(n.x, n.z, 739);
+    if (n.farms > 4 && v > 0.35 && v > (estates.get(t.id)?.v ?? 0)) estates.set(t.id, { v, id: n.id });
+  }
+  const held = new Set([...estates.values()].map(e => e.id));
+  settle(farms, kept, { ground: sample, water, old, paths }, n => held.has(n.id), towns);
   for (const o of sites) {
     const n = nodes.find(q => q.id === o.id);
     Object.assign(n, {
-      folk: Math.min(14, 4.4 * o.plots.length - 3),
+      folk: 2 * o.plots.length,
       room: Math.round(4.6 * o.plots.length),
-      hands: 14,
+      hands: 2 * o.plots.length,
+      size: o.plots.length / 7, // what it brings in, beside an ordinary one
     });
     if (o.estate) n.name = `the estate by ${nodes.find(q => q.id === n.to).name}`;
   }
+  // Where roads meet far from everybody, a house beside the road.
+  const crossings = lodge(nodes, kept, {
+    ground: sample,
+    water,
+    free: (x, z) =>
+      !stones(x, z) &&
+      !across(x, z) &&
+      old(x, z) > 45 &&
+      !loneNear(x, z, 70).length &&
+      Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 45 &&
+      Math.hypot(x - RING.x, z - RING.z) > RING.wide + 40,
+  });
+  // ways through a wet hollow, for whoever is on foot
+  const cuts = new Set();
+  for (const r of kept)
+    r.way.forEach((q, i) => {
+      if (i % 4 === 0 && shares(...q)[WEALD] > 0.5)
+        for (const f of fensNear(...q, 90)) if (f.short && r.way.some(p => D(p, f.from) < 1)) cuts.add(f);
+    });
   return {
     fords: FORDS,
-    sides: { throne: { name: 'Meridian', seat: 'meridian' }, free: { name: 'Hartholm', seat: 'hartholm' } },
+    cuts: [...cuts].map(f => ({ way: f.short })), // where whoever is on foot leaves the road and comes back to it further on
+    crossings,
+    glades,
+    wet: waters,
+    horses: ranges(
+      nodes,
+      kept.map(r => r.way),
+    ), // where wild ones live
+    sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
+    sides: {
+      throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4, sand: true },
+      free: { name: 'Hartholm', seat: 'hartholm', dye: 2, sign: 6 },
+    },
     nodes,
     roads: kept,
     lairs,
+    lead,
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],
       ...meresNear(0, 3000, 6000).map(m => [m.x, m.z, m.r + 14]),
-      ...CITIES.map(c => [c.x, c.z, 255]),
+      ...CITIES.map(c => [c.x, c.z, 290]),
     ],
     names: NAMES,
     jobs: true,
+    pedlars: true,
+    works: true,
+    birds: true,
+    mail: true,
+    tales: true,
+    gatefolk: true,
     leaks: true,
     needs: true,
+    ports: [{ node: port.id, boats: BOATS, sands: GLEANERS, tables: SALTERS, fire: 1, trip }],
   };
 }

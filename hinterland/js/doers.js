@@ -120,6 +120,7 @@ export class Doers {
         grudge: {},
         parents: [],
       });
+      p.hues ??= this.trade.residents?.person(this.jobs.s.people[j.who]?.folk)?.hues; // somebody of a village, as they look at home
       Object.assign(p, { folk: this.#side(j), keeps: 'doer', doer: j.id });
       if (p.dead) {
         this.jobs.slain(j);

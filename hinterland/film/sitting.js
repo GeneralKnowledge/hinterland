@@ -30,6 +30,14 @@ export const shots = [
     o => o.act === 'sit-ground-idle',
   ),
   sat('hut', 0.36, () => by(fisher(), 3, 3)),
+  // whoever rows out first thing
+  sat(
+    'boat',
+    0.17,
+    () => by(fisher(), 0, -20),
+    {},
+    o => o.rides,
+  ),
   sat('throne', 0.2, () =>
     by(
       CITIES.find(c => c.id === 'meridian'),

@@ -1,0 +1,529 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Acts</title>
+<style>
+  body { margin: 0; background: #888; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="view"></canvas>
+<script type="importmap">
+  { "imports": { "base/": "../" } }
+</script>
+<script type="module">
+  import * as THREE from 'base/vendor/three.module.min.js';
+  import { Stage } from 'base/stage.js';
+  import { Moves, Mover, PARTS } from 'base/moves.js';
+  import { Limp, stands, way, pace, beside, choose, APART } from 'base/haul.js';
+  import { swap, starts, waits, runs, Rescue } from 'base/relief.js';
+  import { Pickup, ends, holds, lying as liesOn, height } from 'base/pickup.js';
+  import { litter, sickcart, SAG } from 'base/litter.js';
+  import { Homes } from 'base/homes.js';
+  import { Crowd, WEAR } from 'base/crowd.js';
+  import { Mason } from 'base/blocks.js';
+  import { swing, stops } from 'base/swing.js';
+  import { FLOWS, flow } from 'base/flows.js';
+  import { ACTS, SCENES, climb, drop } from 'base/acts.js';
+  for (const h of [1.1, 1.8, 2.4]) (climb(h), drop(h)); // written when somebody needs them
+  drop(2.7, true);
+  import { MEDLEYS } from 'base/medleys.js';
+  import { Actor, Scene, longOf } from 'base/acting.js';
+  import { dialsOf } from 'base/takes.js';
+  import { Doorways } from 'base/doorway.js';
+  import { Dealings } from 'base/dealings.js';
+  import { Funeral } from 'base/funeral.js';
+  import { coffin, bier, stand } from 'base/bier.js';
+  const SPELLS = ['stands', 'talks', 'argues', 'laughs', 'weeps', 'shivers'],
+    BLOWS = ['sword-regular-a', 'sword-regular-c', 'two-handed-overhead-slam', 'punch-cross'];
+
+  const out = { h: 0, rock: 0.2, hue: 0.5 },
+    sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
+    stage = new Stage(document.getElementById('view'), { sample, out });
+  stage.moves = new Moves();
+  const homes = new Homes(stage, { homes: [], road: () => 99, sample, dry: () => 1 }),
+    { uFolk, uFire, uBounce } = homes.U,
+    crowd = new Crowd(stage, { max: 12, uFolk, uFire, uBounce, mat: homes.mat }),
+    mesh = f => {
+      const b = new Mason(0.4);
+      f(b);
+      const m = new THREE.Mesh(b.geometry(), homes.mat);
+      stage.put(m, (m.userData.at = { x: 0, y: 0, z: 0 }));
+      return m;
+    },
+    horse = mesh(b => b.block(0, 0, 0, 0.42, 1.25, 1.5, { mat: 3 })),
+    wall = mesh(b => {
+      for (const s of [-1, 1]) b.block(s * 1.5, 0, 0.1, 2, 2.6, 0.2, { mat: 2 });
+      b.block(0, 1.95, 0.1, 1, 0.65, 0.2, { mat: 2 });
+      b.block(0, 0, 0.1, 1, 1.95, 0.18, { mat: 3 });
+    }),
+    box = mesh(b => coffin(b, { rank: 0.3 })),
+    trestles = mesh(b => stand(b)),
+    door = mesh(b => b.block(0, 0, -0.78, 1, 2, 0.1, { mat: 3 })),
+    litters = [3, 8, 13].map(i => mesh(b => litter(b, i))),
+    wains = [2, 5].map(i => mesh(b => sickcart(b, i))),
+    put = (m, w) => { m.visible = !!w; if (w) { Object.assign(m.userData.at, { x: w.x, y: w.y ?? 0, z: w.z }); m.rotation.set(0, w.yaw, 0); } };
+  const man = (id, o) => ({ id, y: 0, x: 0, z: 0, yaw: 0, tall: 1, folk: id % 4, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act: 'idle-a', ...o }); // prettier-ignore
+  let list, tick, after, coffinAt = 0;
+  // name of a movement, of a scene, or 'trample' and 'over'
+  const begin = n => {
+    crowd.known.clear();
+    after = null;
+    horse.visible = n === 'rides';
+    door.visible = n === 'bangs';
+    wall.visible = false;
+    crowd.also = null;
+    box.visible = n.startsWith('coffin');
+    trestles.visible = n === 'coffin-down';
+    // six of different heights under a coffin; 'coffin-down': as it is set down
+    if (n.startsWith('coffin')) {
+      const tall = [1.06, 1.03, 1.02, 0.99, 0.98, 0.95],
+        ids = [21, 34, 47, 52, 63, 70],
+        f = new Funeral({ way: [[0, 40], [0, -40]], up: () => 0, halt: 30, bearers: ids, tall: id => tall[ids.indexOf(id)], says: 9 });
+      let clock = n === 'coffin' ? f.T.out + 12 : f.T.halt - 1;
+      list = ids.map((id, i) => man(id, { tall: tall[i], exact: true }));
+      tick = dt => {
+        clock += dt;
+        const b = f.body(clock);
+        Object.assign(box.userData.at ?? box.position, { x: b.x, y: b.y, z: b.z });
+        box.rotation.set(b.pitch, b.yaw, 0, 'YXZ');
+        Object.assign(trestles.userData.at ?? trestles.position, { x: 0, y: 0, z: f.body(f.T.halt + 6).z });
+        for (const m of list) Object.assign(m, { act: 'idle-a', plays: undefined, touch: undefined }, f.at(m.id, clock));
+        coffinAt = b.z;
+      };
+      return { long: n === 'coffin' ? 1.4 : 8, size: 2.9, side: 60, high: 1.1, tilt: 0.12, follow: 'box' };
+    }
+    // three who go in by one door, and out again
+    if (n === 'door') {
+      const d = new Doorways(() => ({ id: 1, x: 0, y: 0, z: 0, yaw: 0, wide: 1, high: 1.95 })),
+        men = [31, 32, 33].map((id, i) => man(id, { x: 0, z: -4 - i * 0.9, yaw: Math.PI }));
+      let t = 0;
+      list = [];
+      tick = dt => {
+        t += dt;
+        list = men.flatMap((m, i) => {
+          const into = -4 - i * 1.1 + t * 1.3,
+            out = -0.4 - 1.3 * (t - 8 - i * 0.4);
+          if (into < -0.5) return { ...m, z: into };
+          return t > 8 + i * 0.4 ? { ...m, z: Math.max(-6, out), yaw: 0, x: (i - 1) * Math.min(1, -out / 4) } : [];
+        });
+        d.update(list, dt, { x: 0, z: 0 });
+        crowd.also = d.things;
+        crowd.known.size;
+      };
+      wall.visible = true;
+      return { long: 11.5, wait: 1.9, size: 4.4, side: 30, high: 1.05, tilt: 0.16, mid: -1.2 };
+    }
+    // up from the ground, held, and down again; and two who deal with each other
+    if (n.startsWith('lifts-')) {
+      const m = man(31, { act: 'idle-a' });
+      list = [m];
+      let t = 0;
+      tick = dt => ((t += dt), (m.act = t > 0.8 && t < 3 ? n.slice(6) : 'idle-a'));
+      return { long: 3.8, wait: 0.7, size: 2.3, side: 60, high: 0.9, tilt: 0.1, mid: 0 };
+    }
+    if (n.startsWith('has-')) {
+      const m = man(31, { gear: 0, calm: true, z: 2, doing: n.slice(4), task: n === 'has-reaper' ? 'reap' : undefined });
+      if (n === 'has-reaper') m.gear = -1;
+      list = [m];
+      tick = dt => (m.z -= 1.35 * dt);
+      return { long: 1.2, wait: 0.7, size: 2.3, side: 40, high: 0.95, tilt: 0.1, mid: 0 };
+    }
+    if (n === 'deals') {
+      const d = new Dealings(o => o.sells),
+        two = [man(31, { sells: true, z: 0.7 }), man(32, { z: -0.7, yaw: Math.PI })];
+      tick = dt => {
+        list = two.map(m => ({ ...m, act: 'idle-a' }));
+        d.rest.set(31, d.on.size ? 1 : 0);
+        d.update(list, dt, { x: 0, z: 0 });
+      };
+      list = two;
+      return { long: 4, wait: 0.1, size: 2.4, side: 90, high: 1, tilt: 0.1, mid: 0 };
+    }
+    // a weapon out of where it hangs, and back: 'draws-sword', 'draws-mace', 'draws-bow', with 'shield' or 'tall' after it
+    if (n.startsWith('draws-')) {
+      const [, what, board] = n.split('-'),
+        m = man(31, { gear: { sword: 4, mace: 5, bow: 7, none: -1 }[what], wear: board === 'tall' ? WEAR.tall : board ? WEAR.shield : 0, calm: true });
+      list = [m];
+      let t = 0;
+      tick = dt => {
+        t += dt;
+        m.calm = t < 1 || t > 3.6;
+        m.fray = m.calm ? undefined : 'fight';
+        m.act = m.calm ? 'idle-a' : undefined;
+        if (what === 'bow' && !m.calm) m.bow = { up: Math.min(1, Math.max(0, t - 2.2)), draw: 0, pitch: 0, nocked: t > 3 };
+        else m.bow = undefined;
+      };
+      return { long: 2.2, wait: 0.5, size: 2.3, side: 0.5, high: 1.05, tilt: 0.1, mid: 0 };
+    }
+    for (const m of [...litters, ...wains]) m.visible = false;
+    let t = -0.4;
+    if (n === 'trample') {
+      // four who march on over somebody who has just been pushed out in front of them
+      const a = new Actor('fallsforward', { x: -1.2, z: -0.4, yaw: -Math.PI / 2 }, 'curls'),
+        men = [0, 1, 2, 3].map(i => man(11 + i, { gear: 1, act: 'march', x: (i % 2) * 0.5 - 0.25, z: 3 + (i >> 1) * 1.3, trod: false })); // prettier-ignore
+      let hits = 0;
+      list = [man(7), ...men];
+      tick = dt => {
+        for (const m of men) {
+          m.z -= 1.35 * dt;
+          const near = Math.max(a.over(m.x, m.z), a.over(m.x, m.z - 0.3), a.over(m.x, m.z - 0.5)); // prettier-ignore
+          m.y += (0.8 * a.over(m.x, m.z) - m.y) * Math.min(1, dt * 14);
+          m.highstep = near > 0.05 ? 1 : 0;
+          if (!m.trod && Math.abs(m.z - a.z) < 0.25) {
+            m.trod = true;
+            a.bump(m.x, m.z, 1);
+            if (++hits === 3) a.now('lies');
+          }
+        }
+        Object.assign(list[0], a.update(dt).look);
+      };
+      return { long: 5.4, size: 3.6, side: 60, high: 0.7 };
+    }
+    if (SCENES[n]) {
+      const S = SCENES[n],
+        one = man(11, { gear: S.first === 'pushes' ? -1 : 1, act: S.first === 'pushes' ? 'idle-a' : 'march', x: 0, z: 0 }),
+        where = [Scene.near(n)[0], -Scene.near(n)[1] - (S.first === 'pushes' ? 0 : 1.2 * ACTS[S.first].hits), { shove: 0.3, shovedown: 2.9, cuff: 1.7, push: 0, haul: 0.6 }[n]],
+        other = man(7, { x: where[0], z: where[1], yaw: where[2] }),
+        s = new Scene(n, one, other, { then: S.hard ? ['curls'] : [] });
+      list = [one, other];
+      tick = dt => {
+        if ((t += dt) < 0) return;
+        if (S.first !== 'pushes' && t > 0) one.z -= 1.2 * dt;
+        s.update(dt);
+        one.plays = s.mine;
+        if (s.theirs) Object.assign(other, s.theirs);
+        if (s.other?.done && !s.other.lies) other.plays = null;
+      };
+      return { long: 2.4, size: 2.9, side: n === 'push' ? 75 : 30 };
+    }
+    // ten who do the same, each hurt somewhere else; 'belly-on': as they get along; 'back-gone': as it ends for them
+    const [kind, more] = n.split('-');
+    if (MEDLEYS[kind]) {
+      const parts = ['belly', 'arm', 'leg', 'head', 'chest', 'arm', 'neck', 'leg', 'arm', 'belly'],
+        up = MEDLEYS[kind].stands;
+      let clock = 0;
+      list = parts.map((part, i) =>
+        man(20 + i * 3, { x: ((i % 5) - 2) * (up ? 1.1 : 1.5), z: i > 4 ? -0.5 : 1.9, yaw: up ? 0 : (i % 5) * 0.3 - 0.6 + (/belly|sits|fours|elbow|folded|kneels/.test(kind) ? 0 : Math.PI), exact: true, mixes: up ? undefined : { kind, sore: { part, side: i % 2 ? 1 : -1, cut: i === 5 || i === 8 }, weak: (i * 0.37) % 0.8 } }),
+      ); // prettier-ignore
+      if (up) list.forEach(m => (m.act = kind));
+      else for (const m of list) if (m.mixes.sore.cut) m.cut = m.mixes.sore.side;
+      const way = /belly|fours|elbow/.test(kind) ? 1 : -1;
+      tick = dt => {
+        clock += dt;
+        for (const m of list) {
+          if (more === 'on') {
+            m.mixes.moves = 1;
+            m.mixes.round = (m.mixes.round ?? m.id) + (0.2 * dt) / 0.42;
+            m.x -= way * Math.sin(m.yaw) * 0.2 * dt;
+            m.z -= way * Math.cos(m.yaw) * 0.2 * dt;
+          }
+          if (more === 'gone') m.mixes.limp = Math.max(0, Math.min(1, (clock - 2) / 1.5));
+        }
+      };
+      return { long: 5, size: up ? 3.4 : 4.4, side: 0, high: up ? 0.9 : 0.2, tilt: up ? 0.12 : 0.4, wait: 0.6, mid: 0.5 };
+    }
+    // a blow of swing.js: swing,<way in degrees or thrust>,<height>,<how hard>,<gear>
+    if (n.startsWith('swing')) {
+      const [, way, y = 1.25, hard = 0.6, gear = 4] = n.split(':'),
+        p = man(7, { gear: +gear, fray: 'fight' }),
+        s = swing({ at: [0, +y, -1.05], way: (+way * Math.PI) / 180, thrust: way === 'thrust', hard: +hard, lands: 0.62, long: { 0: 0.8, 1: 1.4, 5: 0.68 }[gear] ?? 0.93, both: gear === '0' }); // prettier-ignore
+      list = [p];
+      tick = dt => (t += dt) > 0 && t < 0.9 && (p.blow ??= { swing: s, lands: s.lands });
+      return { long: 1.05, size: 2.5, side: 40, high: 0.95, tilt: 0.1 };
+      }
+    // the moves of flows.js, on somebody who stands there with a sword: 'flow-slides'
+    if (kind === 'flow') {
+      const D = (FLOWS[more].near + FLOWS[more].far) / 2,
+        id = +(n.split('-')[2] ?? 7),
+        me = man(id, { gear: 4, fray: 'fight', z: D / 2, exact: true, skill: 0.9 }),
+        foe = man(id + 40, { gear: 4, dye: 11, tone: 0.7, fray: 'fight', z: -D / 2, yaw: Math.PI, exact: true }),
+        cut = swing({ at: [0.05, 1.35, -D], way: 1.25 * Math.PI, lands: 0.6 }),
+        by = { swing: cut, from: foe, yaw: foe.yaw };
+      let F = null, at0 = 0;
+      list = [me, foe];
+      tick = dt => {
+        if ((t += dt) < 0) return;
+        if (more === 'slides' && t < 0.6) {
+          foe.blow ??= { swing: cut, lands: 0.6 };
+          me.ward = { side: 0, high: 0.5, stops: stops(cut, foe, foe.yaw, me, 0), long: 0.93 };
+          return;
+        }
+        if (!F) {
+          foe.caught = more === 'slides' ? { back: true } : null;
+          F = flow(more, { ...me, id }, { long: 0.93 }, foe, { by });
+          me.ward = null;
+          me.blow = { swing: F.swing, lands: F.swing.lands };
+          at0 = t;
+        }
+        if (F.goes) Object.assign(me, F.goes(t - at0));
+        if (t - at0 > F.swing.lands && !foe.jolt) foe.jolt = { part: F.part === 'neck' ? 'head' : F.part, side: 1, dx: 0.5, dz: -0.8, force: 1 };
+      };
+      return { long: (more === 'slides' ? 0.7 : 0) + FLOWS[more].secs * 1.05 + 0.2, size: 2.7, side: 60, high: 0.95, tilt: 0.12, wait: 0.42 };
+    }
+    // the dead taken away: 'haul-arm', 'haul-legs', .. three times over by different people; 'haul-both', 'haul-lift': by two; 'haul-one', 'haul-two': as they choose themselves, lying every which way; 'bears-leg': what is left
+    if (kind === 'haul') {
+      const sets = [0, 1, 2].map(i => {
+        const picks = more === 'one' || more === 'two',
+          l = { x: (i - 1) * (picks ? 3.2 : 2.4), z: 0, yaw: picks ? [2.6, 0.9, -1.2][i] : 0.5 * (i - 1), how: { id: 31 + i, tall: 1, lost: [] }, pose: new Float32Array(PARTS * 8) },
+          m = new Mover(31 + i),
+          fall = i % 2 ? 'behind' : 'front';
+        for (let t = 0; t < 6; t += 1 / 30) m.show(stage.moves, { id: 31 + i, gear: -1, tall: 1, down: true, dead: true, fall }, 0, 1 / 30, t, l.pose, 0);
+        const hows = (more === 'lift' ? [{ end: 'feet' }, { end: 'head' }] : more === 'both' ? [-1, 1].map(side => ({ by: 'arm', side, both: true })) : picks ? choose(l, { x: l.x, z: -20 }, 50 + i * 7, more === 'two') : [{ by: more, side: i % 2 ? 1 : -1 }]).map(h => (h.end ? { lifts: h } : { drags: h }));
+        const by = hows.map((h, j) => {
+          const how = h.drags ?? h.lifts;
+          return man(50 + i * 7 + j, { ...stands(l, how, 50 + i * 7 + j), exact: true, ...h, how });
+        });
+        return { l, by, limp: new Limp(l, () => 0), body: man(31 + i, { x: l.x, z: l.z, yaw: l.yaw, down: true, dead: true, old: true, exact: true }) };
+      });
+      list = sets.flatMap(s => [...s.by, s.body]);
+      const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      tick = dt => {
+        for (const s of sets) {
+          if (s.limp.ready) {
+            const [a, b] = s.by,
+              yaw = s.limp.steer(0),
+              v = pace(a.how, a.id) * dt,
+              to = o => (o.yaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, wrap(o.to - o.yaw))));
+            if (a.lifts) {
+              a.x -= Math.sin(yaw) * v; a.z -= Math.cos(yaw) * v;
+              const d = Math.hypot(a.x - b.x, a.z - b.z);
+              b.x = a.x - ((a.x - b.x) / d) * APART; b.z = a.z - ((a.z - b.z) / d) * APART;
+              a.to = b.to = Math.atan2(b.x - a.x, b.z - a.z);
+            } else {
+              const c = (s.c ??= { x: s.by.reduce((q, o) => q + o.x, 0) / s.by.length, z: s.by.reduce((q, o) => q + o.z, 0) / s.by.length });
+              c.x -= Math.sin(yaw) * v; c.z -= Math.cos(yaw) * v;
+              for (const o of s.by) {
+                const w = b ? beside(s.l, o.how) : 0, x = c.x + Math.cos(yaw) * w, z = c.z - Math.sin(yaw) * w, d = Math.hypot(x - o.x, z - o.z), k = d ? Math.min(1, (v + 0.5 * dt) / d) : 1;
+                o.x += (x - o.x) * k; o.z += (z - o.z) * k;
+                o.to = way(o.how, o.id) > 0 ? yaw : yaw + Math.PI;
+              }
+            }
+            s.by.forEach(to);
+          }
+          s.limp.step(dt, s.by);
+          Object.assign(s.body, { x: s.l.x, z: s.l.z });
+        }
+      };
+      after = () => {
+        for (const s of sets) {
+          const k = crowd.known.get(s.body.id);
+          if (k) s.limp.write(crowd.pose, k.row * PARTS * 8);
+        }
+        crowd.poses.needsUpdate = true;
+      };
+      return { long: 7, size: 5.2, side: 28, high: 0.6, tilt: 0.28, wait: 0, follow: true };
+    }
+    // behind and between the lines (relief.js): 'line-swap' a front rank relieved, 'line-waits' helpers, 'line-runs', 'line-alone' and 'line-two' somebody got out
+    if (kind === 'line') {
+      const plays = (m, look) => Object.assign(m, { ward: null, ducks: null, drags: null, lifts: null, act: 'idle-sword' }, look);
+      if (more === 'swap') {
+        const men = Array.from({ length: 10 }, (_, i) => man(30 + i * 3, { gear: 4, wear: 128 + (i % 3 ? 16 : 0), fray: 'fight', exact: true, dye: i < 5 ? 4 : 11 })),
+          post = i => ({ x: ((i % 5) - 2) * 0.9, z: i < 5 ? 0 : 0.95, yaw: 0, id: men[i].id, board: true });
+        men.forEach((m, i) => Object.assign(m, post(i)));
+        list = men;
+        tick = dt => {
+          if ((t += dt) < 0) return men.forEach(m => (m.ward = { shield: true, through: true, side: 0, high: 0.2 }));
+          for (let i = 0; i < 5; i++) {
+            const s = swap(Math.max(0, t - starts(i, 2)), post(i), post(i + 5));
+            for (const [m, q] of [[men[i], s.front], [men[i + 5], s.rear]]) plays(m, t > 3.7 && q === s.front ? waits(m.id, t, { tired: 1 }) : q.look), Object.assign(m, { x: q.x, z: q.z, yaw: q.yaw });
+          }
+        };
+        return { long: 4.2, size: 4, side: 35, high: 0.8, tilt: 0.35, wait: 0, mid: 0.4 };
+      }
+      if (more === 'waits' || more === 'runs') {
+        list = Array.from({ length: 12 }, (_, i) => man(40 + i * 5, { x: ((i % 6) - 2.5) * 1.1, z: i > 5 ? -1 : 1.2, exact: true, wear: i % 3 ? 0 : 128 }));
+        let clock = 0;
+        tick = dt => {
+          clock += dt;
+          for (const m of list) plays(m, more === 'runs' ? runs(m.id, { board: !!m.wear }) : waits(m.id, clock, { tired: +(m.id % 3 === 0) })), more === 'runs' && (m.z -= 3 * dt);
+        };
+        return more === 'runs' ? { long: 0.7, size: 3.8, side: 35, high: 0.8, tilt: 0.12, wait: 1.2, follow: true } : { long: 12, size: 3.9, side: 25, high: 0.8, tilt: 0.12, wait: 1 };
+      }
+      const sets = [0, 1, 2].map(i => {
+        const id = 71 + i,
+          l = { x: (i - 1) * 2.6, z: 0, yaw: more === 'alone' ? [0.3, 2.9, -0.5][i] : [0.4, -0.3, 2.8][i], how: { id, tall: 1, lost: [] }, pose: new Float32Array(PARTS * 8) },
+          m = new Mover(id);
+        for (let t = 0; t < 6; t += 1 / 30) m.show(stage.moves, { id, gear: -1, tall: 1, down: true, dead: true, fall: i % 2 ? 'front' : 'behind' }, 0, 1 / 30, t, l.pose, 0);
+        const by = (more === 'alone' ? [i !== 2] : i ? [true, i === 2] : [false, true]).map((board, j) => man(90 + i * 7 + j, { wear: board ? 128 : 0, board, exact: true, dye: 4 })),
+          R = new Rescue(l, by, () => 0, { home: { x: l.x, z: 12 }, foe: { x: l.x + 1, z: -5 } });
+        by.forEach((o, j) => Object.assign(o, R.places[j]));
+        return { l, by, R, limp: R, body: man(id, { x: l.x, z: l.z, yaw: l.yaw, down: true, dead: true, old: true, exact: true }) };
+      });
+      list = sets.flatMap(s => [...s.by, s.body]);
+      tick = dt => {
+        for (const s of sets) {
+          s.R.step(dt, { x: s.l.x, z: 12 }).forEach((look, j) => plays(s.by[j], { ...look, act: 'idle-a' }));
+          Object.assign(s.body, { x: s.l.x, z: s.l.z, yaw: s.l.yaw });
+        }
+      };
+      after = () => {
+        for (const s of sets) {
+          const k = crowd.known.get(s.body.id);
+          if (k) s.R.write(crowd.pose, k.row * PARTS * 8);
+        }
+        crowd.poses.needsUpdate = true;
+      };
+      return { long: 6, size: 5, side: 28, high: 0.6, tilt: 0.24, wait: 0, follow: true };
+    }
+    // somebody hurt picked up by two (pickup.js): 'borne-litter', 'borne-cart'; and on the way: 'borne-way', 'borne-ride'
+    if (kind === 'borne') {
+      const sore = i => ({ kind: 'back', sore: { part: ['belly', 'leg', 'chest'][i], side: i ? 1 : -1 }, weak: 0.95, moves: 0, asks: 0, round: i, limp: 0 });
+      if (more === 'way' || more === 'ride') {
+        const sets = [0, 1, 2].slice(0, more === 'way' ? 3 : 2).map(i => ({ i, on: { x: (i - 1) * 2.2, y: height(1), z: 0, yaw: 0 } }));
+        list = sets.flatMap(s => more === 'way' ? [...ends(s.on).map((p, j) => man(50 + s.i * 9 + j, { ...p, exact: true, dye: 4, end: j })), man(71 + s.i, { exact: true, floor: true, rides: true, mixes: sore(s.i) })] : [1, -1].slice(s.i).map(k => man(71 + s.i * 3 + k, { exact: true, rides: true, slot: k, mixes: sore((s.i + k + 1) % 3) })));
+        tick = dt => {
+          let n = 0;
+          for (const s of sets) {
+            s.on.z -= 1.25 * dt;
+            if (more === 'way') {
+              ends(s.on).forEach((p, j) => Object.assign(list[n], p, holds(s.on, { ...list[n++], ...p })));
+              Object.assign(list[n++], liesOn(s.on));
+              put(litters[s.i], s.on);
+            } else {
+              const C = { ...s.on, y: 0 };
+              for (const k of [1, -1].slice(s.i)) Object.assign(list[n], liesOn(C, list[n++].slot));
+              put(wains[s.i], C);
+            }
+          }
+        };
+        return { long: 1.1, size: 4.6, side: 40, high: 0.7, tilt: 0.3, wait: 1.5, follow: true };
+      }
+      const sets = [0, 1].map(i => {
+        const id = 71 + i,
+          l = { x: (i - 0.5) * 4.6, z: 0, yaw: [0.4, 2.4][i], how: { id, tall: 1, lost: [] }, pose: new Float32Array(PARTS * 8) },
+          m = new Mover(id);
+        for (let t = 0; t < 5; t += 1 / 30) m.show(stage.moves, { id, gear: -1, tall: 1, mixes: sore(i), yaw: l.yaw }, 0, 1 / 30, t, l.pose, 0);
+        const by = [0, 1].map(j => man(90 + i * 7 + j, { x: l.x + (j ? 1.6 : -1.9), z: 2.2, exact: true, dye: 4 })),
+          C = more === 'cart' ? { x: l.x + (i ? 2.2 : -1.6), y: 0, z: -2.4, yaw: i ? 0.3 : -0.2 } : null,
+          P = new Pickup(l, by, () => 0, { cart: C, slot: i ? 1 : -1 });
+        return { l, by, P, C, i, limp: P, body: man(id, { exact: true, mixes: sore(i), x: l.x, z: l.z, yaw: l.yaw }) };
+      });
+      list = sets.flatMap(s => [...s.by, s.body]);
+      tick = dt => {
+        for (const s of sets) {
+          for (const { o, look } of s.P.step(dt)) plays0(o, look);
+          Object.assign(s.body, s.P.body);
+          if (s.C) put(wains[s.i], s.C);
+          put(litters[s.i], s.P.litter);
+        }
+      };
+      const plays0 = (m, look) => Object.assign(m, { ducks: null, lifts: null, act: 'idle-a' }, look);
+      after = () => {
+        for (const s of sets) {
+          const k = crowd.known.get(s.body.id);
+          if (k) s.P.write(stage.moves, crowd.pose, k.row * PARTS * 8);
+        }
+        crowd.poses.needsUpdate = true;
+      };
+      window.legs = () => sets.map(s => [s.P.leg, s.P.t.toFixed(1)]);
+      return { long: more === 'cart' ? 30 : 22, size: 7.4, side: 30, high: 0.5, tilt: 0.45, wait: 0 };
+    }
+    if (kind === 'bears') {
+      list = Array.from({ length: 6 }, (_, i) => man(60 + i, { x: (i - 2.5) * 1.1, exact: true, bears: { what: more } }));
+      tick = dt => list.forEach(m => (m.z -= dt * 1.1));
+      return { long: 1, size: 3, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
+    }
+    // sixteen who go somewhere, everybody in their own way; 'walk-drunk': all of them drunk
+    if (/^(walk|run)\b/.test(n)) {
+      const go = kind === 'run' ? 3 : 1.25;
+      list = Array.from({ length: more === 'one' ? 1 : 12 }, (_, i) =>
+        man(40 + i, { x: ((i % 6) - 2.5) * 0.95, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, manner: more && more !== 'all' ? { [more]: 1 } : undefined }),
+      ); // prettier-ignore
+      if (more === 'all') list.forEach((m, i) => (m.manner = { [dialsOf('walk')[i + 1]]: 1 }));
+      tick = dt => list.forEach(m => (m.z -= dt * go));
+      return { long: 1.1, size: 3.6, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
+    }
+    // twelve who stand about, talk and so on, or do the same work or strike the same blow
+    if (kind === 'does' || SPELLS.includes(n) || BLOWS.includes(n) || n === 'chop-tree' || n === 'hammering') {
+      let clock = 0;
+      const blow = BLOWS.includes(n);
+      list = Array.from({ length: 12 }, (_, i) => man(60 + i, { x: ((i % 6) - 2.5) * 1.05, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, act: blow ? 'idle-a' : kind === 'does' ? n.slice(5) : n, down: /^death/.test(n.slice(5)), dead: /^death/.test(n.slice(5)), seat: /sitting|drink|sup|whittle/.test(n) ? 'bench' : undefined, gear: blow && n !== 'punch-cross' ? 4 : -1 })); // prettier-ignore
+      tick = dt => {
+        clock += dt;
+        if (blow) for (const m of list) if (clock > 1 && !m.blow) m.blow = { name: n, lands: 0.5 };
+      };
+      return { long: blow ? 0.5 : 2, size: 3.8, side: 0, high: 0.95, tilt: 0.12, wait: blow ? 0.8 : 1 };
+    }
+    // the same person, worse and worse hurt from left to right: 'frail-legL', 'lost-leg'
+    if (kind === 'frail' || kind === 'lost') {
+      list = Array.from({ length: 6 }, (_, i) => man(80 + i, { x: (i - 2.5) * 1.1, yaw: 0, exact: true, gear: /arm/.test(more) ? 4 : -1, wear: more === 'armL' ? 8 : 0, frail: kind === 'frail' ? { [more]: i / 5 } : undefined, lost: kind === 'lost' ? [{ what: more, side: i % 2 ? 1 : -1 }] : undefined })); // prettier-ignore
+      if (/arm/.test(more)) list.forEach(m => (m.ward = { shield: more === 'armL', side: 0, high: 1 }));
+      const go = /arm/.test(more) ? 0 : 0.9;
+      tick = dt => list.forEach(m => (m.z -= dt * go));
+      return { long: 0.7, size: 2.8, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
+    }
+    const A = ACTS[n],
+      p = man(7, { gear: n === 'drill' ? 1 : -1 });
+    list = [p];
+    if (A.loop) {
+      p.act = n;
+      if (n === 'rides') p.y = 1.25;
+      tick = dt => A.only && (p.z -= 1.35 * dt);
+      return { long: longOf(n), size: 2.3, side: n === 'curls' ? 60 : n === 'bangs' ? 120 : 35, high: n === 'rides' ? 1.4 : n === 'curls' ? 0.4 : 1, wait: 1, follow: !!A.only };
+    }
+    const lying = { getsup: 1, lies: 1 }[n],
+      a = new Actor(lying ? (n === 'getsup' ? 'fallsforward' : 'curls') : n, p);
+    if (lying) a.t = 2;
+    let on = false;
+    tick = dt => {
+      if ((t += dt) < 0 && !lying) return;
+      if (lying && !on && t > 0) (on = true), a.now(n);
+      if (A.only) return void ((p.z -= 1.35 * dt), (p.plays = t < longOf(n) ? { name: n, t } : null));
+      Object.assign(p, a.update(dt).look);
+      if (a.done && !a.lies) p.plays = null;
+    };
+    return { long: longOf(n) + (A.ends ? 0.4 : 0.6), size: 2.6, side: n === 'staggers' ? 10 : n === 'fallsaside' ? 20 : 62, high: 0.8, follow: !!A.only };
+  };
+  const eye = (x, z, size, high, side, tilt) => {
+    const a = (side * Math.PI) / 180,
+      fov = 24,
+      d = size / 2 / Math.tan((fov * Math.PI) / 360),
+      rise = tilt ?? 0.2;
+    Object.assign(stage.eye, { x: x - Math.sin(a) * d * Math.cos(rise), y: high + Math.sin(rise) * d, z: z - Math.cos(a) * d * Math.cos(rise), yaw: a + Math.PI, pitch: -rise }); // prettier-ignore
+    const c = stage.camera ?? stage.cam;
+    if (c.fov !== fov) {
+      c.fov = fov;
+      c.updateProjectionMatrix();
+    }
+  };
+  eye(0, 0, 3, 1, 0);
+  stage.settle(0);
+  window.bench = {
+    names: ['door', 'lifts-crate', 'lifts-sack', 'lifts-armful', 'deals', 'has-woodcutter', 'has-digger', 'has-farmer', 'has-reaper', 'draws-sword', 'draws-sword-shield', 'draws-none-tall', 'draws-mace', 'draws-bow', 'coffin', 'coffin-down', 'trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'fours-on', 'elbow-on', 'sits-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    crowd,
+    show(n, look, { side, w, h, size, from = 0, to, film }) {
+      const s = begin(n),
+        c = document.createElement('canvas'),
+        x = c.getContext('2d'),
+        one = !!film, // a film: every picture by itself
+        across = w > 500 ? 2 : 6,
+        rows = one ? 1 : Math.ceil(look / across),
+        cols = one ? 1 : Math.min(across, look),
+        dt = 1 / 60,
+        end = to ?? s.long,
+        frames = [];
+      if (one) look = Math.round((end - from) * film) + 1;
+      c.width = w * cols;
+      c.height = h * rows;
+      const go = t => {
+        for (let k = 0; k < Math.round(t / dt); k++) {
+          tick(dt);
+          stage.U.uTime.value += dt;
+          crowd.show(list, dt);
+          after?.();
+        }
+      };
+      go(0.4 + (s.wait ?? 0) + from);
+      for (let i = 0; i < look; i++) {
+        if (i) go((end - from) / (look - 1));
+        const mid = s.mid ?? (s.follow === 'box' ? coffinAt : s.follow ? list[0].z : -0.35);
+        eye(n === 'staggers' ? 0.5 : n === 'fallsaside' ? 0.5 : SCENES[n] && n !== 'push' ? -0.4 : 0, mid, size ?? s.size, s.high ?? 0.85, side ?? s.side, s.tilt);
+        stage.light(0.36, 60);
+        if (!i) stage.draw(0, { full: true }); // the lens has only just been changed
+        stage.draw(0, { full: true });
+        x.drawImage(stage.renderer.domElement, one ? 0 : w * (i % across), one ? 0 : h * Math.floor(i / across), w, h);
+        if (one) frames.push(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
+      }
+      return one ? frames : c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    },
+  };
+</script>

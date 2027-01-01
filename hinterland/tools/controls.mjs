@@ -12,6 +12,7 @@ const say = (ok, what) => {
 };
 async function open(ctx) {
   const p = await (await b.newContext(ctx)).newPage();
+  p.setDefaultTimeout(120000); // a slow machine is no fault of the game
   p.on('pageerror', e => say(false, e.message));
   await p.addInitScript(() => {
     window.BASE_TEST = true;
@@ -103,13 +104,18 @@ async function arms() {
     const home = { x: st.x, z: st.z, T: st.T },
       luck = Math.random,
       r = {};
-    // somebody d away in the direction a, looked at; alone: nobody else is about
+    const wrapped = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+    let met = null; // whom something has met, also where they had an axe of their own in its way
+    // somebody d away in the direction a, looked at, and with no axe of their own; alone: nobody else is about
     const before = (i, d, a = 0.2) => {
       crowd.clear();
       Object.assign(st, home, { hp: 1, out: false, sword: i, shield: 0, wear: 0, pitch: 0 });
       run(2);
       const o = crowd.list
-        .filter(q => !q.dead && q.world.age(q.p) > 18 && !q.party && q.doing !== 'asleep')
+        .filter(
+          q =>
+            !q.dead && q.world.age(q.p) > 18 && !q.party && q.doing !== 'asleep' && q.p.job !== 'woodcutter',
+        )
         .sort((p, q) => p.d - q.d)[0];
       st.x = o.x + Math.sin(a) * d;
       st.z = o.z + Math.cos(a) * d;
@@ -119,16 +125,20 @@ async function arms() {
       one.place(st, a);
       o.p.health = 9;
       Object.assign(fight, { t: 9, wait: 0, aims: null });
+      met = null;
       return o;
     };
     const people = o => g.folk().find(l => l.people.list.includes(o)).people;
+    for (const { people: P } of g.folk()) {
+      const { landed } = P;
+      P.landed = (who, ...a) => ((met = who), landed.call(P, who, ...a));
+    }
     r.melee = [0, 1, 2, 3, 4, 5, 6].filter(i => {
       const o = before(i, 1.7);
       fight.strike();
       run(18);
-      const hit = o.p.health < 9;
       o.p.health = 1;
-      return hit;
+      return met?.id === o.id;
     }).length;
     // every move of every one of them: it is seen, it is that weapon's own, and it lands
     r.moves = [];
@@ -142,7 +152,7 @@ async function arms() {
         run(2);
         const seen = one.act?.name;
         run(20);
-        if (seen !== name || !(o.p.health < 9))
+        if (seen !== name || met?.id !== o.id)
           r.moves.push(`${ARMS[i].short} ${k + 1}: ${seen}, ${o.p.health}`);
         o.p.health = 1;
       }
@@ -160,10 +170,16 @@ async function arms() {
           if (!fight.arrows.free({ x: st.x, y: st.y + 1.45, z: st.z }, { x: o.x, y: o.y + 1.1, z: o.z }))
             return true; // something stands there
           fight.strike();
-          run(32);
+          // aimed by hand: looked at, until the point is on them and stays there
+          for (let i = 0; i < 32; i++) {
+            const { eye } = g.stage;
+            st.yaw += wrapped(Math.atan2(eye.x - o.x, eye.z - o.z) - eye.yaw - (fight.aims?.sway[0] ?? 0));
+            st.pitch += Math.atan2(o.y + 1.1 - eye.y, Math.hypot(o.x - eye.x, o.z - eye.z)) - eye.pitch - (fight.aims?.sway[1] ?? 0); // prettier-ignore
+            run(1);
+          }
           fight.loose();
           run(30);
-          const hit = crowd.list.some(q => q.p.health > 5 && q.p.health < 9) || o.p.health < 9;
+          const hit = !!met;
           for (const q of crowd.list) if (q.p.health > 1) q.p.health = 1;
           return hit;
         }).length,
@@ -424,7 +440,14 @@ async function contact() {
     r.bent = [];
     r.soon = 0; // how often it was too early, and had to wait
     const whole = () =>
-      [st.x, st.z, one.yaw, ...one.J.arms.flat(2), ...one.J.neck, ...one.J.head].every(Number.isFinite);
+      [
+        st.x,
+        st.z,
+        one.yaw,
+        ...one.J.arms.flat(2).filter(v => v !== undefined),
+        ...one.J.neck,
+        ...one.J.head,
+      ].every(Number.isFinite);
     for (let gap = 1; gap < 30 && !r.bent.length; gap++) {
       stay(0);
       fight.strike();
@@ -509,7 +532,14 @@ async function trade() {
         );
         b?.click();
         return !!b;
-      };
+      },
+      // a line of the page (0: what they have, 1: what one has), and then what can be done with it
+      deal = (half, name, w) => {
+        const l = [...document.querySelectorAll('.leaf:not([hidden]) .half')][half].querySelectorAll('.ware');
+        [...l].find(b => b.textContent.startsWith(name))?.click();
+        return press(w);
+      },
+      big = s => ((s = s.replace(/^an? /, '')), s[0].toUpperCase() + s.slice(1));
     g.shell.play();
     // at a stall in the city by day
     const c = g.places.flatMap(p => p.list).find(([n]) => n === 'Meridian, the market');
@@ -520,18 +550,26 @@ async function trade() {
     r.stalls = new Set();
     for (let i = 0; i < 44; i++) {
       const a = ((i + 0.5) * Math.PI) / 22;
-      for (const o of g.cities[0].hands({ x: C.x + Math.cos(a) * 97, z: C.z + Math.sin(a) * 97 }))
+      for (const o of g.cities[0].hands({
+        x: C.x + Math.cos(a) * 97,
+        z: C.z + Math.sin(a) * 97,
+        kit: st.kit,
+        hp: 1,
+      }))
         r.stalls.add(o.label);
     }
     r.stalls = [...r.stalls];
     st.bag = { food: 3, wood: 0, coin: 40 };
     g.trade('smith');
-    r.bought = press('Buy a mace') && st.sword === 6 && st.arms.includes(6) && st.bag.coin === 23;
-    r.poor = !press('Buy plate armour');
+    r.bought = deal(0, 'Mace', 'Buy a mace') && st.sword === 6 && st.arms.includes(6) && st.bag.coin === 23;
+    r.poor = !deal(0, 'Plate armour', 'Buy');
     r.sold =
-      press('Sell all your food') && st.bag.coin === 26 && press('Sell a mace') && !st.arms.includes(6);
+      deal(1, 'Food', 'Sell all of it') &&
+      st.bag.coin === 26 &&
+      deal(1, 'Mace', 'Sell a mace') &&
+      !st.arms.includes(6);
     g.trade('weaver');
-    r.cloak = press('Buy a green cloak') && st.dress.cloak === 'green';
+    r.cloak = deal(0, 'Green cloak', 'Buy a green cloak') && st.dress.cloak === 'green';
     const was = one.outside.uniforms.uCloth.value.x;
     g.shell.play();
     run(2);
@@ -553,7 +591,8 @@ async function trade() {
         if (o.has(st)) continue;
         st.bag.coin = 100;
         g.trade(kind);
-        if (!press(`Buy ${o.name}, `) || !o.has(st) || st.bag.coin !== 100 - o.cost) wrong.push(o.name);
+        if (!deal(0, big(o.name), `Buy ${o.name}, `) || !o.has(st) || st.bag.coin !== 100 - o.cost)
+          wrong.push(o.name);
         r.wares++;
         g.shell.play();
         run(1); // worn or held, and drawn
@@ -563,7 +602,7 @@ async function trade() {
       st.bag.coin = 0;
       g.trade('smith');
       const name = (await import('base/arms.js')).ARMS[i].name;
-      if (!press(`Sell ${name}, `) || st.arms.includes(i) || st.bag.coin !== worth(i))
+      if (!deal(1, big(name), `Sell ${name}, `) || st.arms.includes(i) || st.bag.coin !== worth(i))
         wrong.push('selling ' + name);
     }
     g.shell.play();

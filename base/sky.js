@@ -3,6 +3,7 @@
 // the shaded sides of things all read from.
 import * as THREE from 'base/vendor/three.module.min.js';
 import { rng, smooth } from 'base/random.js';
+import { heavens } from 'base/moon.js';
 
 const RG = 6360,
   RT = 6440,
@@ -79,6 +80,7 @@ export class Sky {
     this.ambSide = new THREE.Color();
     this.sunDisc = new THREE.Color();
     this.moonBright = 1;
+    this.red = 0; // 0..1: how far the moon is in the shadow of the ground (moon.js, eclipses); the game says so
     this.last = 9;
     this.exposure = 1;
     this.night = 0;
@@ -92,16 +94,10 @@ export class Sky {
   }
   // Where the sun and moon stand. The sun rises over +x and sets, exactly, over -x.
   place(time) {
-    const f = time - Math.floor(time);
-    // Two thirds of the day is light.
-    const a = f < 0.64 ? (f / 0.64) * Math.PI : Math.PI + ((f - 0.64) / 0.36) * Math.PI;
-    const tilt = 0.38;
-    this.sun.set(Math.cos(a), Math.sin(a) * Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize();
-    const b = a + Math.PI + 0.35 - (time * Math.PI) / 4; // later every night, and from full to new and back in eight days
-    const m = this.moon
-      .set(Math.cos(b), Math.sin(b) * Math.cos(0.6), -Math.sin(b) * Math.sin(0.6))
-      .normalize();
-    this.moonBright = 0.06 + 0.94 * Math.pow(0.5 - 0.5 * m.dot(this.sun), 1.5);
+    const o = heavens(time);
+    this.sun.set(...o.sun);
+    this.moon.set(...o.moon);
+    this.moonBright = o.bright * (1 - 0.85 * this.red);
   }
   update(time, force) {
     this.place(time);

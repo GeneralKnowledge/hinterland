@@ -24,6 +24,7 @@ export class Chart {
   // things(box, m): what is drawn over it, { lines: [{ way: [[x, z]..], use, m: seen when a dot is at most this many metres, colour }],
   //   places: [{ x, z, name, note, mark: 'town' | 'ruin' | 'wonder' | 'land', colour, dot, m: name seen up to, bare: a name without a mark }], more: true while there is more to come }.
   // me(): { x, z, yaw }. about(x, z): a name for open country. acts: [[words, f(place)]], buttons for a place that was tapped.
+  // font: the typeface of the names.
   // first: { x, z, wide }, what is shown when it is opened. key: [[colour, words]]. onShut(): called by its Close button.
   constructor({
     paint,
@@ -35,6 +36,7 @@ export class Chart {
     key = [],
     onShut,
     most = 700,
+    font = 'Forum, "Palatino Linotype", Palatino, Georgia, serif',
   }) {
     Object.assign(this, {
       paint,
@@ -43,6 +45,7 @@ export class Chart {
       about,
       first,
       most,
+      font,
       tiles: new Map(),
       at: { x: first.x, z: first.z },
       s: 0,
@@ -216,6 +219,21 @@ export class Chart {
       },
       true,
     );
+  }
+  // A controller's right stick moves the land under a ring in the middle; let go, and what is in the ring is chosen.
+  stick(x, y) {
+    if (x || y) {
+      this.goal = null;
+      this.at.x += x * 13 * this.s;
+      this.at.z += y * 13 * this.s;
+      this.dirty = this.steered = true;
+      if (!this.card.hidden) this.pick(null);
+      this.el.classList.add('steer');
+    } else if (this.steered) {
+      this.steered = false;
+      this.#tap(innerWidth / 2, innerHeight / 2);
+      this.card.querySelector('button')?.focus({ focusVisible: true });
+    }
   }
   #tap(X, Y) {
     const x = this.at.x + (X - innerWidth / 2) * this.s,
@@ -437,7 +455,7 @@ export class Chart {
     g.textBaseline = 'middle';
     for (const [k, p, x, y] of dots) {
       const z = [22, 15, 15, 13][k];
-      g.font = `${k === 0 ? 'italic ' : ''}${z}px Forum, "Palatino Linotype", Palatino, Georgia, serif`;
+      g.font = `${k === 0 ? 'italic ' : ''}${z}px ${this.font}`;
       const w = g.measureText(p.name).width + 8,
         Y = k ? y + z * 0.5 + 9 : y;
       if (!free(x - w / 2, Y - z * 0.55, w, z * 1.1)) continue;
@@ -495,7 +513,7 @@ export class Chart {
       g.lineWidth = 2;
       line();
       g.textAlign = 'left';
-      g.font = '14px Forum, Georgia, serif';
+      g.font = `14px ${this.font}`;
       g.lineWidth = 3;
       g.strokeStyle = '#21160fd0';
       g.fillStyle = '#fff4e2';

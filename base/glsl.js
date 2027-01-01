@@ -1,4 +1,5 @@
 // Everything the graphics card draws with.
+import { splatF } from './glsl-gore.js';
 import { LEVELS } from './ground.js';
 
 export const COMMON = /* glsl */ `
@@ -18,8 +19,12 @@ uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
 uniform vec4 uCover;               // clouds that shade the ground: how much sky they take, how high they are, where the wind has carried them
 uniform vec4 uMist;                // mist lying low: how thick, from what height, how deep, how bright towards the sun
 uniform vec4 uUnder;               // the eye is under water: 1, how high the surface stands, how far one sees, how bright it is
+uniform float uPond;                // 0: the clear blue of the sea, 1: the green and brown of a pond, which lets less light through
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
 float sat(float x){return clamp(x,0.,1.);}
+// Where to look something up in a small picture that is laid side by side, so that nobody sees it come back: led astray by up to half of much by what lies there
+// of a larger one, n, which had best be much larger, twenty times and more: a pattern led by one little larger than itself is drawn out into streaks. It costs no further look at a picture. At w = a place counted in pictures, n must come back no sooner than w itself is wrapped round (uCamMod).
+vec2 astray(vec2 w,vec4 n,float much){return w+(n.xy-.5)*much;}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float hash11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float under(vec3 p){vec3 q=p-uMan.xyz;return 1.-uMan.w*.62*exp(-dot(q.xz,q.xz)*6.5)*(1.-smoothstep(.15,1.1,abs(q.y)));}
@@ -50,15 +55,22 @@ float casc(sampler2DShadow t,mat4 m,vec3 p,out float edge){
   r+=texture(t,vec3(u.xy+px*vec2(.35,.7),u.z));r+=texture(t,vec3(u.xy+px*vec2(-.5,.6),u.z));
   return r*.25;
 }
+// How far from a face a shadow is looked for, so that the face does not shade itself in stripes: the coarser the map (a telephone's are, and
+// quality.js makes them coarser still) and the flatter the light falls on the face, the farther.
+float offFace(sampler2DShadow t,float R,float graze){return 3.4*R/float(textureSize(t,0).x)*graze;}
+#ifdef PLAIN
+// for a machine that finds the rest too long (surely.js)
+float builtShadow(vec3 p,vec3 n){float e;return casc(tS1,uSM[1],p+n*(.3+.004*length(p))+uSO[1],e);}
+#else
 float builtShadow(vec3 p,vec3 n){
-  float e0,e1,e2;float d=length(p);
-  vec3 o=n*(.04+.0012*d);
+  float e0,e1,e2;float d=length(p),o=.04+.0012*d,k=dot(n,uLight);k=sqrt(max(0.,1.-k*k));
   float a=1.;
-  if(d<uSR.x*1.1){a=casc(tS0,uSM[0],p+o+uSO[0],e0);if(e0<=0.)return a;}else e0=1.;
-  float b=casc(tS1,uSM[1],p+o*3.+uSO[1],e1);
-  if(e1>0.){float c=casc(tS2,uSM[2],p+n*6.+uSO[2],e2);b=mix(b,c,e1);}
+  if(d<uSR.x*1.1){a=casc(tS0,uSM[0],p+n*max(o,offFace(tS0,uSR.x,k))+uSO[0],e0);if(e0<=0.)return a;}else e0=1.;
+  float b=casc(tS1,uSM[1],p+n*max(o*3.,offFace(tS1,uSR.y,k))+uSO[1],e1);
+  if(e1>0.){float c=casc(tS2,uSM[2],p+n*max(6.,offFace(tS2,uSR.z,k))+uSO[2],e2);b=mix(b,c,e1);}
   return mix(a,b,e0);
 }
+#endif
 vec3 skyAt(vec3 d){
   vec2 s=normalize(uSun.xz+vec2(1e-5,0.));vec2 h=normalize(d.xz+vec2(1e-6,0.));
   float az=max(acos(clamp(dot(s,h),-1.,1.)),0.)/3.14159265,el=max(asin(clamp(d.y,0.,1.)),0.)/1.5707963;
@@ -91,14 +103,14 @@ vec3 sunBent(){return vec3(uLight.x*.75,sqrt(1.-.5625*dot(uLight.xz,uLight.xz)),
 vec3 waterCol(vec3 v){
   float e=max(uUnder.y-uCam.y,0.),up=v.y*.5+.5,to=sat(dot(v,sunBent()));
   vec3 l=uAmbUp*.95+uAmbSide*.25+uLightCol*max(uLight.y,.10)*.62;
-  return uUnder.w*l*mix(vec3(.012,.085,.125),vec3(.10,.40,.43),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*vec3(.09,.030,.022));
+  return uUnder.w*l*mix(mix(vec3(.012,.085,.125),vec3(.012,.042,.030),uPond),mix(vec3(.10,.40,.43),vec3(.075,.190,.115),uPond),up*up*up)*(1.+.8*to*to*to*to+1.3*pow(to,24.))*exp(-e*mix(vec3(.09,.030,.022),vec3(.24,.14,.22),uPond));
 }
 vec3 inWater(vec3 col,vec3 p){
   float d=length(p),dp=max(uUnder.y-p.y-uCam.y,0.);vec3 v=p/max(d,1e-4),s=sunBent();
   vec2 w=uCamMod+p.xz+s.xz/s.y*dp;float near=exp(-d*.045-dp*.085)*smoothstep(0.,.6,dp);
   if(near>.02){float a=textureLod(tN,w/16.+uTime*vec2(.021,.013),0.).x+textureLod(tN,w/8.-uTime*vec2(.024,.017)+.3,0.).y-1.;col*=1.+uUnder.w*near*(3.4*pow(sat(1.-abs(a)*4.2),4.)-.22);}
-  col*=exp(-dp*vec3(.115,.022,.016));
-  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*vec3(2.1,1.05,.95)));
+  col*=exp(-dp*mix(vec3(.115,.022,.016),vec3(.20,.10,.20),uPond));
+  return mix(waterCol(v),col,exp(-pow(d/uUnder.z,1.25)*mix(vec3(2.1,1.05,.95),vec3(1.45,1.0,1.3),uPond)));
 }
 float gBlue=.86;                          // how far night takes colour away: the sky keeps more of its own
 #ifdef TORCH
@@ -132,6 +144,34 @@ vec3 flash(vec3 n){return uFlashCol*uFlash.w*(.22+.9*sat(dot(n,uFlash.xyz)));}
 export const FRAG =
   COMMON +
   /* glsl */ `
+// The inside of the one house near by that can be walked into (hall.js): its middle and how little of the sky's light gets in (0: there is none), half its size and
+// how it is turned, where daylight comes in, and the fires and candles in it, w: how strong.
+uniform vec4 uHallC,uHallH,uHallD,uHallL[4];
+float indoors(vec3 p){
+  #ifdef WITHIN
+  return 1.; // part of the inside itself (within.js)
+  #endif
+  if(uHallC.w<=0.)return 0.;vec3 q=p-uHallC.xyz;if(dot(q,q)>dot(uHallH.xyz,uHallH.xyz))return 0.;float c=cos(uHallH.w),s=sin(uHallH.w);q=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z);
+  vec3 e=uHallH.xyz-abs(q);return smoothstep(0.,.1,min(e.x,min(e.y,e.z)));
+}
+// Less light gets into the corners of that room: where floor, wall and ceiling meet, the one shades the other. n: which way the face looks.
+float corner(vec3 p,vec3 n){
+  if(uHallC.w<=0.)return 1.;vec3 q=p-uHallC.xyz;float c=cos(uHallH.w),s=sin(uHallH.w);q=abs(vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z));n=abs(vec3(c*n.x-s*n.z,n.y,s*n.x+c*n.z));
+  vec3 k=1.-.48*exp(-max(uHallH.xyz-q,0.)*vec3(3.2,4.5,3.2))*(1.-smoothstep(.35,.9,n));return k.x*k.y*k.z;
+}
+// What reaches something in there, of colour alb: what the door lets in, and the lamps, which look as bright to eyes used to the dark as to those used to the sun.
+vec3 hallLight(vec3 alb,vec3 n,vec3 p){
+  vec3 q=uHallD.xyz-p;float r2=dot(q,q);vec3 c=alb*(uAmbSide*.8+uLightCol*.05)*(.35+.65*sat(dot(n,q/sqrt(r2+.01))))*uHallD.w/(1.+r2*.16),w=vec3(0.);
+  for(int i=0;i<4;i++){q=uHallL[i].xyz-p;r2=dot(q,q);w+=uHallL[i].w*(.3+.7*sat(dot(n,q/sqrt(r2+.01))))/(.35+r2*(.5+.035*r2))*vec3(1.,.50,.19);}
+  w+=vec3(.016,.010,.006);return c+alb*w*4./uExp;
+}
+// What polished iron gives back of the same: each flame and the door as a spot of light on it, and a little of the walls round about. V: towards the eye.
+vec3 hallShine(vec3 n,vec3 V,vec3 p){
+  vec3 q=uHallD.xyz-p,r=reflect(-V,n);float r2=dot(q,q),k=sat(dot(n,normalize(normalize(q)+V)));vec3 c=(uAmbSide*.8+uLightCol*.05)*uHallD.w*(pow(k,24.)*.12+pow(k,120.)*.6)/(1.+r2*.05),w=vec3(0.);
+  for(int i=0;i<4;i++){q=uHallL[i].xyz-p;r2=dot(q,q);k=sat(dot(n,normalize(q/sqrt(r2+.01)+V)));w+=uHallL[i].w*(pow(k,22.)*.09+pow(k,130.)*1.5)/(.5+r2*.16)*vec3(1.,.56,.24);}
+  float wall=smoothstep(-.35,.05,r.y)*(1.-.75*smoothstep(.25,.75,r.y)); // the lit walls between a dark floor and a dark vault
+  return c+(w+vec3(.030,.017,.0075)*(.12+wall))*4./uExp;
+}
 vec3 film(vec3 c){
   c=max(c*uExp,0.);
   float l=dot(c,vec3(.25,.65,.1));
@@ -142,6 +182,9 @@ vec3 film(vec3 c){
   return c+(hash12(gl_FragCoord.xy+fract(uTime)*61.)-.5)/200.;
 }
 `;
+// Where two pieces of a building share a plane, as a beam let into a wall does, the graphics card can't tell which is in front, and they flicker.
+// So each is drawn a hair nearer to the eye by its rank (0..1): some 3 mm at ten metres, never more than 15 cm. The same for a whole piece.
+export const RANK = `float d1=max(gl_Position.w,.1);gl_Position.z-=rank*min(1.2e-5,.066/(d1*d1))*d1;`;
 export const heat = `gl_Position.x+=gl_Position.w*uHeat*.0011*smoothstep(250.,1800.,-mv.z)*sin(gl_Position.y/gl_Position.w*260.+uTime*5.)*smoothstep(.12,.0,abs(gl_Position.y/gl_Position.w-uHorizon));`;
 
 export const sandV = /* glsl */ `
@@ -172,14 +215,13 @@ void main(){
   vec3 n=normalize(vec3(a.x,sqrt(max(.04,1.-a.x*a.x-a.y*a.y)),a.y));
   float rock=a.z,hue=a.w;
   vec2 w=uCamMod+rel;                       // steady to the ground, repeats every 512 m
-  vec4 n1=texture2D(tN,w/64.),n2=texture2D(tN,w/8.),n3=texture2D(tN,w/2.);
+  vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,astray(w/64.,n0,.3)),n2=texture2D(tN,astray(w/8.,n0,1.1)),n3=texture2D(tN,astray(w/2.,n1,1.1));
   // sand from pale cream through apricot to iron red, by region
   vec3 sand=mix(vec3(.565,.335,.170),vec3(.61,.41,.245),smoothstep(.45,.05,hue));
   sand=mix(sand,vec3(.52,.225,.10),smoothstep(.5,.95,hue));
   sand*=.90+.2*n1.x;
   float slip=smoothstep(.48,.60,length(a.xy)/max(n.y,.1));
-  vec4 n0=texture2D(tN,w/256.);
-  vec4 g0=texture(tM,vec3(w/2.,0.)),g3=texture(tM,vec3(w/4.,3.)),g4=texture(tM,vec3(w.yx/16.+.37,3.));
+  vec4 g0=texture(tM,vec3(astray(w/2.,n0,4.),0.)),g3=texture(tM,vec3(astray(w/4.,n0,2.),3.)),g4=texture(tM,vec3(astray(w.yx/16.+.37,n0,.5),3.));
   // hollows hold shade, crests catch light
   float lo=lodAt(rel),st0=.25*exp2(lo)*5.+.6;
   float dome=(clipTex(tA,rel+vec2(st0,0.)).x-clipTex(tA,rel-vec2(st0,0.)).x+clipTex(tA,rel+vec2(0.,st0)).y-clipTex(tA,rel-vec2(0.,st0)).y);
@@ -285,6 +327,7 @@ void main(){
   vec4 wp=modelMatrix*vec4(lp,1.);vP=wp.xyz;vN=mat3(modelMatrix)*ln;vF=aFace;vM=aMat;
   vec4 mv=viewMatrix*wp;gl_Position=projectionMatrix*mv;
   ${heat}
+  float rank=fract(aMat.z*7.31+aMat.x*.37);${RANK}
 }`;
 
 export const builtF = /* glsl */ `
@@ -322,7 +365,7 @@ void main(){
   gl_FragColor=vec4(film(air(vec3(.0004),vP*.6)),1.);return;}
   vec3 t=normalize(abs(g.y)>.9?vec3(1.,0.,0.):cross(vec3(0.,1.,0.),g)),b=cross(g,t);
   vec2 uv=vF.xy;float fw=max(length(fwidth(uv)),1e-4);
-  vec4 n1=texture2D(tN,uv/31.+vM.z*7.),n2=texture2D(tN,uv/5.3+vM.z*3.),n3=texture2D(tN,uv/1.1);
+  vec4 n1=texture2D(tN,uv/31.+vM.z*7.),n2=texture2D(tN,astray(uv/5.3+vM.z*3.,n1,.35)),n3=texture2D(tN,astray(uv/1.1,n1,1.1));
   float stain=texture2D(tN,vec2((vL.x-vL.z)/19.,vL.y/130.)).x,layer=texture2D(tN,vec2(vL.y/23.+vM.z*.2,.13)).x;
   vec3 pale=mix(vec3(.47,.335,.215),vec3(.58,.44,.30),n1.x),dark=mix(vec3(.105,.098,.10),vec3(.17,.155,.15),n1.x),green=mix(vec3(.16,.33,.28),vec3(.30,.42,.33),n1.x);
   vec3 alb=id<.5?pale:id<1.5?dark:id<3.5?green:mix(vec3(.44,.29,.19),vec3(.56,.40,.27),n1.x)*(.65+.6*layer);
@@ -523,7 +566,7 @@ export const skyV = `varying vec3 vD;void main(){vD=vec3(position.x/projectionMa
 export const skyF = /* glsl */ `
 ${FRAG}
 ${AURORA}
-uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uHalo;
+uniform sampler2D tMilky;uniform mat3 uTurn;uniform vec3 uMoon;uniform float uMoonB,uEcl,uHalo,uRed;
 varying vec3 vD;
 void main(){
   vec3 v=normalize(vD);if(uUnder.x>0.){gl_FragColor=vec4(film(waterCol(v)),1.);return;}gBlue=.18;
@@ -541,7 +584,7 @@ void main(){
     vec2 q=vec2(dot(v,x),dot(v,y))/R;float r2=dot(q,q);
     if(r2<1.){vec3 n=x*q.x+y*q.y-uMoon*sqrt(1.-r2);vec4 k=texture(tM,vec3(q*.23+.31,3.)),k2=texture(tM,vec3(q*.61+.12,3.));n=normalize(n-x*(k.z-.5)*.55-y*(k.w-.5)*.55-x*(k2.z-.5)*.35-y*(k2.w-.5)*.35);float li=sat(dot(n,uSun)*1.5)+.012;
       float m=smoothstep(.30,.68,texture2D(tN,q*.10+.4).x*.7+texture2D(tN,q*.33).x*.3)*.85+.15*k.y;
-      float a=smoothstep(1.,.95,r2);c=mix(c,c*.35+vec3(1.,.95,.86)*mix(.30,.075,uMoonB)*li*(.26+1.05*m),a*uNight);}
+      float a=smoothstep(1.,.95,r2);c=mix(c,c*.35+vec3(1.,.95,.86)*mix(.30,.075,uMoonB)*li*(.26+1.05*m)*mix(vec3(1.),vec3(.50,.13,.05),uRed),a*uNight);}
   }
   c+=vec3(.6,.74,1.)*.012*pow(sat(cm),420.)*uMoonB*uNight+vec3(.42,.60,1.)*.0045*pow(sat(cm),26.)*uMoonB*uNight;
   if(uHalo>0.&&cs>0.){float a=acos(clamp(cs,-1.,1.));c+=uSunDisc*uHalo*(.34*exp(-pow((a-.384)/.014,2.))+.10*exp(-pow((a-.41)/.05,2.)))*vec3(1.1,1.,.92)*step(.0,v.y);}
@@ -609,21 +652,22 @@ void main(){
 export const figF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth
+uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth, 11 gold, 12 a red stone
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
+${splatF}
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):vec3(.42,.39,.32);
-  float iron=step(4.5,id)*step(id,6.5);
+  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):id<10.5?vec3(.42,.39,.32):id<11.5?vec3(.62,.39,.075):vec3(.45,.02,.03);
+  float iron=step(4.5,id)*step(id,6.5)+step(10.5,id);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
   float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
   float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
-  float cloth=step(id,1.5);
+  float cloth=step(id,1.5),lustre=1.;splat(alb,uv,uGore.x*(id<.5?.6:1.),step(id,3.5),lustre);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
   if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));
   #ifdef DEEP
@@ -639,6 +683,7 @@ void main(){
   vec3 am=mix(uAmbSide*vec3(1.05,.97,.88),uAmbUp,sat(n.y*.5+.5));
   c+=alb*am*.36*uShade*(.62+.38*smoothstep(0.,1.1,vL.y));c+=alb*flash(n)*uShade;
   c+=alb*vec3(.63,.46,.30)*uLightCol*max(uLight.y,0.)*.12*sat(.6-.5*n.y)*uShade;
+  float in0=indoors(vP);if(in0>0.){c=mix(c,alb*uLightCol*sh*sat(nl)*.34+hallLight(alb,n,vP),in0*uHallC.w);gBlue*=1.-in0;}
   gl_FragColor=vec4(film(air(c,vP)),1.);
   #endif
 }`;

@@ -38,5 +38,9 @@ export function news(g) {
         6,
       );
   };
-  for (const p of peopled) p.people.onSay = (line, s) => hint(`“${line}”`, s);
+  for (const p of peopled)
+    p.people.onSay = (line, s) => {
+      hint(`“${line}”`, s);
+      p.people.quiet += g.life?.now?.lull ?? 0; // among one's own people, not one remark upon the other
+    };
 }

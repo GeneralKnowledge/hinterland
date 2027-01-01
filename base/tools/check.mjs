@@ -1,5 +1,6 @@
-// Does every game still work on this base? node base/tools/check.mjs [game ...] [--full] [--pictures folder]
-// Each game, the starter and a newly made game are packed as they would be published and played in a browser:
+// Does Hinterland work as it would be published? node base/tools/check.mjs [game ...] [--full] [--pictures folder]
+// Without a name it is Hinterland alone: the old prototypes are left as they are, and nothing has to keep them going. Any of them, `starter` (the
+// template by itself) and `new` (a newly made game) can be named. A game is packed as it would be published and played in a browser:
 //   scenes    every scene of the speed test (or the opening view) is drawn; no errors, no broken shader, no blank picture
 //   phone     started by touch, walked with the left thumb, has an automatic test, paused, and found again after the page is reloaded
 //   bad save  starts from a save that cannot be read, on a page that allows no helpers, and puts it aside
@@ -26,7 +27,8 @@ if (unknown.length) {
   console.error(`No such game: ${unknown.join(', ')}`);
   process.exit(1);
 }
-const wanted = n => !args.length || args.includes(n),
+if (!args.length) args.push('hinterland');
+const wanted = n => args.includes(n),
   faults = [],
   fault = (game, what) => {
     faults.push(game);
@@ -40,7 +42,7 @@ async function open(b, url, name, { test, ...ctx }, before) {
     p = await c.newPage(),
     errors = [];
   c.setDefaultTimeout(WAIT);
-  p.on('pageerror', e => errors.push(e.message));
+  p.on('pageerror', e => errors.push([e.message, ...(e.stack?.match(/at .*/g) ?? []).slice(0, 3)].join(' ')));
   p.on('console', m => {
     if (m.type() === 'error' && !/ERR_|Failed to load resource|Creating a worker from/.test(m.text()))
       errors.push(m.text().replace(/\s+/g, ' ').slice(0, 400));
@@ -179,6 +181,8 @@ async function phone(b, url, name, { keeps, then }) {
       });
   await p.tap('#go');
   if (then) await p.tap(then);
+  // a world may only be made now (shell.js, `world`)
+  await p.waitForFunction(() => game.shell.playing, null, { timeout: 200000 }).catch(() => {});
   await p.waitForTimeout(500);
   if (!(await p.evaluate(() => game.shell.playing)))
     fault(name, 'phone: tapping the first button does not start it');
@@ -315,5 +319,5 @@ try {
   fs.rmSync(path.join(root, made), { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-console.log(faults.length ? `${faults.length} faults. Do not publish.` : 'Every game works on this base.');
+console.log(faults.length ? `${faults.length} faults. Do not publish.` : `Works: ${args.join(', ')}.`);
 process.exitCode = faults.length ? 1 : 0;

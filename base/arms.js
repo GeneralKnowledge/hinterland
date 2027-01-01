@@ -8,6 +8,26 @@ import * as THREE from 'base/vendor/three.module.min.js';
 // wary: how somebody stands with it when there is trouble. chain: what follows what when one keeps on striking: movement, how long it takes, when it lands,
 // how much harder it is, and whether it sweeps everybody in front. back: how much harder it hits somebody who faces away. blunt: armour is no help against it.
 // shot: it shoots: { draw: seconds until it is ready to let go, full: until it is drawn all the way, speed in metres a second, far, wait: seconds until the next }.
+// throws: it is itself what flies. There are only so many of them (st.darts), up close it stabs, and it goes with a shield.
+// What somebody has who has given up everything else: hands and teeth, and a leap from further off than anybody expects. Not one of ARMS: nobody owns it.
+export const JAWS = {
+  name: 'your hands and teeth',
+  short: 'Teeth',
+  long: 0,
+  weight: 0.9,
+  reach: 2,
+  leap: 3.4,
+  hit: 0.34,
+  more: 0.14,
+  ward: 0.9,
+  wary: 'fighting-idle',
+  chain: [
+    ['punch-cross', 0.72, 0.36, 1], // only for where it lands: whoever goes on all fours is drawn leaping
+    ['melee-hook', 0.72, 0.36, 1.25],
+  ],
+};
+// The same, with iron on the right hand.
+export const CLAWS = { ...JAWS, name: 'your teeth and a claw', short: 'Claw', hit: 0.62, more: 0.2 };
 export const ARMS = [
   {
     name: 'your bare hands',
@@ -42,7 +62,7 @@ export const ARMS = [
     ],
   },
   {
-    name: 'the flaming axe',
+    name: 'an axe',
     short: 'Axe',
     long: 0.95,
     weight: 1.15,
@@ -50,7 +70,7 @@ export const ARMS = [
     hit: 0.6,
     more: 0.25,
     ward: 0.5,
-    wary: 'idle-torch',
+    wary: 'one-hand-weapon-idle',
     chain: [
       ['sword-regular-a', 0.6, 0.25, 1],
       ['sword-regular-b', 0.65, 0.27, 1],
@@ -150,6 +170,41 @@ export const ARMS = [
     wary: 'idle-subtle',
     shot: { draw: 0.25, full: 0.25, speed: 60, far: 65, wait: 2.3, bolt: true },
   },
+  {
+    name: 'throwing spears',
+    short: 'Javelins',
+    long: 0.75,
+    weight: 0.7,
+    reach: 2.9,
+    hit: 0.5,
+    more: 0.2,
+    ward: 0.6,
+    wary: 'one-hand-weapon-idle',
+    chain: [
+      ['spear-thrust', 0.66, 0.29, 0.7],
+      ['spear-thrust', 0.66, 0.29, 0.7],
+    ],
+    shot: { draw: 0.32, full: 0.75, speed: 21, far: 27, wait: 0.7, throws: true },
+  },
+  // three blades on a strap across the back of the hand: made by somebody who missed having claws (prowls.js)
+  {
+    name: 'a claw of iron',
+    over: true, // on a strap over the hand: nothing is closed in the fist
+    short: 'Claw',
+    long: 0.2,
+    weight: 0.65,
+    reach: 2,
+    hit: 0.38,
+    more: 0.2,
+    back: 3,
+    ward: 0.7,
+    wary: 'fighting-idle',
+    chain: [
+      ['melee-hook', 0.44, 0.19, 1],
+      ['punch-cross', 0.46, 0.19, 1.1],
+      ['melee-hook', 0.6, 0.26, 1.5],
+    ],
+  },
 ];
 export const SWORD = 1,
   AXE = 2,
@@ -158,7 +213,10 @@ export const SWORD = 1,
   LONG = 5,
   MACE = 6,
   BOW = 7,
-  CROSSBOW = 8;
+  CROSSBOW = 8,
+  DARTS = 9,
+  CLAW = 10;
+export const SHEAF = 3; // how many throwing spears somebody carries at most
 // How much of a blow gets round a shield.
 export const SHIELD = 0.08;
 
@@ -167,8 +225,7 @@ const WOOD = [0.13, 0.075, 0.04],
   BRASS = [0.16, 0.13, 0.09],
   IRON = [0.085, 0.082, 0.085],
   STEEL = [0.34, 0.34, 0.33],
-  CORD = [0.3, 0.27, 0.2],
-  HOT = [2.2, 0.4, 0.1];
+  CORD = [0.3, 0.27, 0.2];
 // Triangles with a colour each. A polished grey shines (see fight.js).
 class Shape {
   constructor() {
@@ -182,6 +239,18 @@ class Shape {
   // Upright, x and z half as wide as it is; at the top t times that.
   bar(x, y0, y1, z, k, t = 1) {
     return this.rod([0, y0, 0], [0, y1, 0], [x, z], [x * t, z * t], k);
+  }
+  // The same, round, r thick: where a hand closes round it. No thicker than 0.017, or it comes out between the fingers.
+  haft(r, y0, y1, k, t = 1, n = 8) {
+    const at = (i, y, r) => [Math.cos((i / n) * 6.2831853) * r, y, Math.sin((i / n) * 6.2831853) * r];
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [at(i, y0, r), at(i + 1, y0, r), at(i + 1, y1, r * t), at(i, y1, r * t)];
+      this.face(a, c, b, k);
+      this.face(a, d, c, k);
+      this.face(d, [0, y1, 0], c, k);
+      this.face(b, [0, y0, 0], a, k);
+    }
+    return this;
   }
   // From p to q, near enough upright, with four sides: half as wide along x and z as r says at p, and as s says at q.
   rod(p, q, r, s, k) {
@@ -217,18 +286,15 @@ class Shape {
 const SHAPES = {
   [SWORD]: b =>
     b
-      .bar(0.018, -0.12, 0.05, 0.018, DARK)
+      .haft(0.0155, -0.12, 0.05, DARK)
       .bar(0.1, 0.05, 0.075, 0.018, BRASS)
       .bar(0.026, 0.075, 0.8, 0.006, STEEL)
       .bar(0.026, 0.8, 0.93, 0.006, STEEL, 0.05)
-      .bar(0.03, -0.16, -0.12, 0.03, BRASS),
+      .haft(0.026, -0.155, -0.12, BRASS),
   [AXE](b) {
     const T = 0.026,
       p = ([x, y], z) => [x, y, z];
-    b.bar(0.019, -0.34, 0.7, 0.022, WOOD, 0.85)
-      .bar(0.026, -0.37, -0.33, 0.028, IRON)
-      .bar(0.03, 0.47, 0.67, 0.034, IRON);
-    for (const y of [-0.06, 0, 0.06]) b.bar(0.0235, y - 0.018, y + 0.018, 0.0265, [0.09, 0.045, 0.03]);
+    b.haft(0.0145, -0.34, 0.7, WOOD).haft(0.019, -0.36, -0.33, IRON).bar(0.03, 0.47, 0.67, 0.034, IRON);
     const E = [
         [0.215, 0.38],
         [0.262, 0.46],
@@ -244,8 +310,8 @@ const SHAPES = {
           [a1, c1, e1] = [p(I[i + 1], s * T), p(M[i + 1], s * T * 0.45), p(E[i + 1], 0)];
         b.face(a, c, c1, IRON);
         b.face(a, c1, a1, IRON);
-        b.face(c, e, e1, IRON, HOT, HOT);
-        b.face(c, e1, c1, IRON, HOT, IRON);
+        b.face(c, e, e1, IRON, STEEL, STEEL);
+        b.face(c, e1, c1, IRON, STEEL, IRON);
       }
     // a spike behind
     const lo = [-0.02, 0.5],
@@ -258,28 +324,28 @@ const SHAPES = {
   },
   [DAGGER]: b =>
     b
-      .bar(0.015, -0.075, 0.05, 0.015, DARK)
+      .haft(0.0135, -0.075, 0.05, DARK)
       .bar(0.055, 0.05, 0.068, 0.014, BRASS)
       .bar(0.02, 0.068, 0.27, 0.005, STEEL, 0.75)
       .bar(0.015, 0.27, 0.37, 0.00375, STEEL, 0.05)
-      .bar(0.022, -0.1, -0.075, 0.022, BRASS),
+      .haft(0.02, -0.095, -0.075, BRASS),
   [SPEAR]: b =>
     b
-      .bar(0.015, -0.78, 1.08, 0.015, WOOD, 0.85)
+      .haft(0.016, -0.78, 1.08, WOOD, 0.85)
       .bar(0.02, 1.0, 1.14, 0.02, IRON, 0.7)
       .bar(0.014, 1.14, 1.2, 0.006, STEEL, 2.6)
       .bar(0.036, 1.2, 1.44, 0.007, STEEL, 0.04)
-      .bar(0.018, -0.82, -0.76, 0.018, IRON),
+      .haft(0.019, -0.82, -0.76, IRON),
   [LONG]: b =>
     b
-      .bar(0.017, -0.27, 0.05, 0.017, DARK)
+      .haft(0.0155, -0.27, 0.05, DARK)
       .bar(0.135, 0.05, 0.078, 0.018, IRON)
       .bar(0.031, 0.078, 1.02, 0.007, STEEL, 0.8)
       .bar(0.0248, 1.02, 1.18, 0.0056, STEEL, 0.05)
-      .bar(0.032, -0.32, -0.27, 0.03, IRON),
+      .haft(0.028, -0.31, -0.27, IRON),
   [MACE](b) {
-    b.bar(0.016, -0.16, 0.5, 0.016, WOOD, 0.9)
-      .bar(0.022, -0.19, -0.155, 0.022, IRON)
+    b.haft(0.016, -0.16, 0.5, WOOD, 0.9)
+      .haft(0.021, -0.185, -0.155, IRON)
       .bar(0.03, 0.46, 0.68, 0.03, IRON, 0.8);
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3,
@@ -293,6 +359,25 @@ const SHAPES = {
       b.face(at(0.082, 0.53, 0.007), at(0.082, 0.53, -0.007), at(0.082, 0.62, 0), STEEL);
     }
   },
+  [DARTS]: b => flies(b, 0.8),
+  // the fist is closed: the blades stand out over the knuckles, towards +x, and bend back a little
+  [CLAW](b) {
+    const S = [0.09, 0.05, 0.03];
+    b.rod([0.045, -0.052, 0], [0.045, 0.052, 0], [0.006, 0.036], [0.006, 0.036], S);
+    for (const z of [-0.036, 0.036]) b.rod([-0.03, -0.012, z], [0.048, 0.012, z], [0.004, 0.003], [0.004, 0.003], S); // prettier-ignore
+    for (const y of [-0.036, 0, 0.036]) {
+      const p = [[0.03, y], [0.1, y * 1.15], [0.16, y * 1.35 + 0.004], [0.205, y * 1.5 + 0.016]], // prettier-ignore
+        w = [0.0085, 0.0075, 0.0055, 0.0008];
+      for (let i = 0; i < 3; i++)
+        for (const t of [0.0026, -0.0026]) {
+          const at = (q, s, r) => [q[0], q[1] + s * r, i === 2 && q === p[3] ? 0 : t],
+            [a, c] = [p[i], p[i + 1]],
+            k = i ? STEEL : IRON;
+          b.face(at(a, -1, w[i]), at(a, 1, w[i]), at(c, 1, w[i + 1]), k);
+          b.face(at(a, -1, w[i]), at(c, 1, w[i + 1]), at(c, -1, w[i + 1]), k);
+        }
+    }
+  },
   // Held in the left hand, the limbs along y and the archer on the +z side.
   [BOW](b) {
     const N = 7,
@@ -300,7 +385,7 @@ const SHAPES = {
         const t = i / N;
         return [0, 0.06 + 0.64 * t, 0.17 * t * t + 0.02 * t - (t > 0.85 ? (t - 0.85) * 0.35 : 0)];
       };
-    b.bar(0.015, -0.07, 0.07, 0.02, DARK);
+    b.haft(0.0165, -0.07, 0.07, DARK);
     for (const s of [1, -1])
       for (let i = 0; i < N; i++) {
         const p = at(i),
@@ -313,7 +398,9 @@ const SHAPES = {
   },
   // Held by its stock, its point along y and its back to -z.
   [CROSSBOW](b) {
-    b.bar(0.02, -0.3, 0.42, 0.024, WOOD, 0.9)
+    b.bar(0.02, -0.3, -0.06, 0.024, WOOD, 0.8)
+      .haft(0.0165, -0.06, 0.06, WOOD)
+      .bar(0.017, 0.06, 0.42, 0.021, WOOD, 1.05)
       .bar(0.024, -0.36, -0.28, 0.045, WOOD)
       .bar(0.026, 0.34, 0.4, 0.034, IRON);
     const at = i => [0.05 * i + 0.012 * i, 0.385 - 0.0062 * i * i, -0.012];
@@ -364,6 +451,26 @@ export function shape(i) {
   }
   return made[i];
 }
+// What a blade hangs in: its mouth at 0, down along +y; made for the sword.
+export function scabbard() {
+  if (!made.scabbard) {
+    const b = new Shape();
+    b.bar(0.036, 0, 0.83, 0.014, [0.075, 0.04, 0.026], 0.55)
+      .bar(0.04, -0.004, 0.05, 0.018, BRASS)
+      .bar(0.022, 0.8, 0.88, 0.011, BRASS, 0.5);
+    made.scabbard = b.done();
+  }
+  return made.scabbard;
+}
+// A stick with something on it that burns: base/flame.js makes the flame, at 0.6 up.
+export function brand() {
+  if (!made.brand) {
+    const b = new Shape();
+    b.haft(0.0165, -0.3, 0.42, WOOD, 0.95).bar(0.036, 0.38, 0.58, 0.036, [0.02, 0.016, 0.013], 0.85);
+    made.brand = b.done();
+  }
+  return made.brand;
+}
 // Boards with an iron rim and a boss, painted in quarters. It faces +z.
 export function shield() {
   const b = new Shape(),
@@ -386,6 +493,44 @@ export function shield() {
   }
   return b.done();
 }
+// What somebody carries who sleeps outdoors: a sack with a flap, the tent rolled up across the top of it, a blanket below and a pot at the side.
+// The back it lies against is at z = 0, up is +y. rolled: whether the tent is on it.
+export function pack(rolled = true) {
+  const b = new Shape(),
+    SACK = [0.155, 0.115, 0.066],
+    FLAP = [0.115, 0.076, 0.042],
+    CLOTH = [0.25, 0.22, 0.155],
+    WOOL = [0.085, 0.09, 0.07],
+    STRAP = [0.07, 0.045, 0.028];
+  const roll = (y, z, r, half, k) => {
+    const N = 9,
+      at = (i, x, q = r) => [x, y + Math.cos((i / N) * 6.2831853) * q, z + Math.sin((i / N) * 6.2831853) * q];
+    for (let i = 0; i < N; i++) {
+      b.face(at(i, -half), at(i, half), at(i + 1, half), k);
+      b.face(at(i, -half), at(i + 1, half), at(i + 1, -half), k);
+      for (const s of [-1, 1]) {
+        const dark = k.map(v => v * 0.55);
+        b.face([s * half, y, z], at(i, s * half, r * 0.55), at(i + 1, s * half, r * 0.55), k);
+        b.face(at(i, s * half, r * 0.55), at(i, s * half), at(i + 1, s * half), dark);
+        b.face(at(i, s * half, r * 0.55), at(i + 1, s * half), at(i + 1, s * half, r * 0.55), dark);
+      }
+      for (const x of [-0.6, 0.6]) {
+        const u = x * half,
+          q = r + 0.007;
+        b.face(at(i, u - 0.014, q), at(i, u + 0.014, q), at(i + 1, u + 0.014, q), STRAP);
+        b.face(at(i, u - 0.014, q), at(i + 1, u + 0.014, q), at(i + 1, u - 0.014, q), STRAP);
+      }
+    }
+  };
+  b.rod([0, -0.25, 0.1], [0, 0.02, 0.115], [0.155, 0.085], [0.17, 0.105], SACK)
+    .rod([0, 0.02, 0.115], [0, 0.17, 0.09], [0.17, 0.105], [0.135, 0.07], SACK)
+    .rod([0, 0.05, 0.12], [0, 0.185, 0.09], [0.176, 0.112], [0.14, 0.076], FLAP)
+    .rod([0, -0.16, 0.115], [0, 0.07, 0.125], [0.02, 0.092], [0.02, 0.112], STRAP);
+  roll(-0.29, 0.1, 0.07, 0.2, WOOL);
+  if (rolled) roll(0.25, 0.075, 0.085, 0.36, CLOTH);
+  b.rod([0.205, -0.2, 0.11], [0.205, -0.09, 0.11], [0.045, 0.05], [0.055, 0.06], IRON);
+  return b.done();
+}
 // Its end at the origin, flying along +y. bolt: a short one, for a crossbow.
 export function arrow(bolt) {
   const b = new Shape(),
@@ -400,6 +545,18 @@ export function arrow(bolt) {
     b.face([0, 0.02, 0], [x, 0.02, z], [x, 0.1, z], CORD);
     b.face([0, 0.02, 0], [x, 0.1, z], [0, 0.15, 0], CORD);
   }
+  return b.done();
+}
+// A throwing spear, held `at` so far from its end: a stout shaft, then a thin neck of iron and a small point.
+function flies(b, at) {
+  b.haft(0.013, -at, 0.95 - at, WOOD)
+    .bar(0.021, 0.87 - at, 1 - at, 0.021, IRON, 0.7)
+    .bar(0.0075, 1 - at, 1.36 - at, 0.0075, IRON)
+    .bar(0.02, 1.33 - at, 1.45 - at, 0.007, STEEL, 0.05);
+}
+export function dart() {
+  const b = new Shape();
+  flies(b, 0);
   return b.done();
 }
 // A string from a to b by way of c, thin and square, written into the 24 corners of one geometry.

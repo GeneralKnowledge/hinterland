@@ -1,11 +1,14 @@
 // The stage every game stands on: open ground, sky, light, shadows, haze, and a
 // steady frame rate. A game gives it a height function and tells it where the eye is.
 import * as THREE from 'base/vendor/three.module.min.js';
+import { signed } from './probe.js';
+import { Surely, verdict } from './surely.js';
+import { spare } from './spare.js';
 import { Clip, LEVELS, WALK, S0 } from './ground.js';
 import { Sky, makeStars } from './sky.js';
 import { paintSurfaces } from './surfaces.js';
 import { hash, smooth } from './random.js';
-import { Mason } from './blocks.js';
+import { Mason, given, GIVEN } from './blocks.js';
 import { Meteors } from './storms.js';
 import { Frame, TOUCH } from './frame.js';
 import { light as roomLight } from './roomlight.js';
@@ -61,18 +64,74 @@ function noiseTexture() {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  t.anisotropy = 2; // it is noise: with 4 nothing looks better, and the ground costs a twentieth more
   t.needsUpdate = true;
   return t;
 }
 const v4 = () => [new THREE.Vector4(), new THREE.Vector4()];
 
+// Before each picture three.js works out where everything on the stage is, also what is hidden, and in a world most things are. Here only what is shown is asked;
+// what was hidden meanwhile is told to look again when its turn comes.
+const { updateMatrixWorld: all } = THREE.Object3D.prototype;
+// Whatever has not been moved since is where it was: most things in a world stand still.
+function moved(o) {
+  const { position: p, quaternion: q, scale: s } = o,
+    w = o.wasAt;
+  if (!w) {
+    o.wasAt = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z, o.parent];
+    return true;
+  }
+  // prettier-ignore
+  if (w[0] === p.x && w[1] === p.y && w[2] === p.z && w[3] === q.x && w[4] === q.y && w[5] === q.z && w[6] === q.w && w[7] === s.x && w[8] === s.y && w[9] === s.z && w[10] === o.parent) return false;
+  w[0] = p.x;
+  w[1] = p.y;
+  w[2] = p.z;
+  w[3] = q.x;
+  w[4] = q.y;
+  w[5] = q.z;
+  w[6] = q.w;
+  w[7] = s.x;
+  w[8] = s.y;
+  w[9] = s.z;
+  w[10] = o.parent;
+  return true;
+}
+// turn: the how manieth time this is asked; whoever was not there the last time may have missed that what it hangs on has moved.
+function placed(o, force, turn) {
+  if (o.askedAt !== turn - 1) force = true;
+  o.askedAt = turn;
+  if (o.matrixAutoUpdate && moved(o)) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.matrixWorldAutoUpdate) {
+      if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+      else o.matrixWorld.copy(o.matrix);
+    }
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  for (const c of o.children) {
+    const g = c.geometry;
+    if (!c.visible) c.matrixWorldNeedsUpdate = true;
+    else if (c.updateMatrixWorld === all) placed(c, force, turn);
+    else c.updateMatrixWorld(force);
+    // of a wood or a crowd of which nothing is there just now, three.js would get everything ready and then draw nothing
+    if (g?.isInstancedBufferGeometry) c.layers.mask = g.instanceCount === 0 ? 0 : 1;
+  }
+}
+function onlyShown(scene) {
+  let turn = 0;
+  scene.updateMatrixWorld = force => placed(scene, force, ++turn);
+  return scene;
+}
+
 export class Stage extends Frame {
   // sample(x, z, T): ground height; out: where it leaves rock and hue. T is time in days.
-  // land: another { v, f } to draw the ground with. tall: how far the highest ground stands over the lowest. dust: the colour of what
+  // land: another { v, f } to draw the ground with, or { v, steps: [[{ f, over }, …], …] }: the parts it is drawn in, `over` one laid over those before it by its
+  // alpha, and after that shorter programs for a machine that refuses the first (surely.js). tall: how far the highest ground stands over the lowest. dust: the colour of what
   // hangs in the air. haze: how much of it there is. gain: brighter for dark ground such as woods. moss: built things are overgrown;
   // 'mixed' where the ground is green, and not where it is sand (out.hue below 0).
   // torch: whether something burning can be carried (flame.js): it lights what is about it, and costs a little where it does not.
+  // foot: what lies on the ground where something is built, so that no wall meets it in a straight line (street-ground.js).
   // wear: [damp, rust, cracks, dust], each 0 to 1, for built things and rooms; leave it out and it costs nothing.
   constructor(
     canvas,
@@ -88,6 +147,7 @@ export class Stage extends Frame {
       moss = false,
       wear = null,
       torch = false,
+      foot = null,
       uniforms = {},
     },
   ) {
@@ -99,6 +159,7 @@ export class Stage extends Frame {
       gain,
       moss,
       torch,
+      foot,
       flames: [],
       carried: [],
       wear: wear && new THREE.Vector4(...wear),
@@ -111,22 +172,25 @@ export class Stage extends Frame {
       powerPreference: 'high-performance',
     }));
     r.autoClear = false;
+    canvas.addEventListener('webglcontextrestored', () => GIVEN.any && location.reload());
     r.debug.checkShaderErrors = window.BASE_TEST === true; // asking makes the browser wait for each program in turn
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.22, 26000);
     this.cam.rotation.order = 'YXZ';
-    this.scene = new THREE.Scene();
+    this.scene = onlyShown(new THREE.Scene());
     this.solid = new THREE.Group();
     this.scene.add(this.solid); // everything in solid casts shadows
     this.sample = sample;
     this.clip = new Clip(sample, out);
     this.sky = new Sky(haze);
-    this.shade = new THREE.Scene();
+    this.shade = onlyShown(new THREE.Scene());
+    for (const o of [this.scene, this.solid, this.shade]) signed(o);
     this.shadeFor = null;
     this.eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
     this.placed = new Set();
     this.frame = 0;
     this.dark = 0;
     this.exposure = 1;
+    this.eyes = 1.6; // how fast they get used to more or less light; more where days rush by
     this.overcast = 0;
     this.eclipse = 0;
     this.wide = [58, 72];
@@ -206,17 +270,24 @@ export class Stage extends Frame {
       uDim: u(new THREE.Vector3(1, 1, 1)),
       uMan: u(new THREE.Vector4()),
       uRoof: u(null), // roofs.js, for a game that has it: how high the roof is, and where: corner x, z, cells in a metre, cells
-      uRoofAt: u(new THREE.Vector4()),
+      uRoofAt: u(new THREE.Vector4(0, 0, 0, 0)),
+      uGrazed: u(Array.from({ length: 5 }, () => new THREE.Vector3())), // x, z and how wide: where beasts keep the grass short
       uUnder: u(new THREE.Vector4(0, 0, 26, 1)),
+      uPond: u(0),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),
       uCloud: u(0),
       uStormy: u(0),
       uDusk: u(0),
       uAur: u(0),
+      uHallC: u(new THREE.Vector4(0, 0, 0, 0)), // the inside of a house near by (hall.js); w 0: there is none
+      uHallH: u(new THREE.Vector4(1, 1, 1, 0)),
+      uHallD: u(new THREE.Vector4()),
+      uHallL: u(Array.from({ length: 4 }, () => new THREE.Vector4())),
     };
     Object.assign(this.U, uniforms);
     this.before = []; // called once a frame when the eye is set and before anything is drawn
+    this.ready = []; // and these when the shadows are there as well
     this.#ground();
     this.#heavens();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -275,11 +346,12 @@ export class Stage extends Frame {
   // A part of the world that can be switched off whole, with show(false): give it to whatever is built there in place of the stage.
   part() {
     const g = [this.scene, this.solid, this.shade].map(o => {
-        const q = new THREE.Group();
+        const q = signed(new THREE.Group());
         o.add(q);
         return q;
       }),
       p = Object.assign(Object.create(this), {
+        root: this.root ?? this,
         scene: g[0],
         solid: g[1],
         shade: g[2],
@@ -307,6 +379,15 @@ export class Stage extends Frame {
   }
   mat(vertexShader, fragmentShader, extra = {}, o = {}) {
     if (this.torch) o = { ...o, defines: { ...o.defines, TORCH: 1 } };
+    // what gathers against the foot of whatever is built (street-ground.js), but not in a room, on somebody or on anything that moves
+    if (
+      this.foot &&
+      fragmentShader.includes('//#foot') &&
+      !['COATS', 'WITHIN', 'SOFT', 'FLAG', 'DEEP', 'BONES', 'SPINE'].some(k => o.defines?.[k])
+    ) {
+      fragmentShader = fragmentShader.replace('//#foot', () => this.foot);
+      o = { ...o, defines: { ...o.defines, HEAPS: 1 } };
+    }
     return new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -375,7 +456,7 @@ export class Stage extends Frame {
     for (const c of this.casc) c.dirty = true;
   }
   mesh(mason, at, rooms) {
-    const m = new THREE.Mesh(mason.geometry(), rooms?.length ? this.stoneMat(rooms) : this.stone);
+    const m = new THREE.Mesh(given(mason.geometry()), rooms?.length ? this.stoneMat(rooms) : this.stone);
     m.renderOrder = 1;
     return this.put(m, at);
   }
@@ -399,22 +480,63 @@ export class Stage extends Frame {
     this.blocks = new THREE.InstancedBufferAttribute(new Float32Array(LEVELS * 64 * 4), 4);
     this.blocks.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aBlock', this.blocks);
-    this.land = new THREE.Mesh(g, this.mat(this.landShader.v, this.landShader.f));
-    this.land.frustumCulled = false;
-    this.land.renderOrder = 2;
-    this.scene.add(this.land);
+    this.lands = [];
+    this.#landAs(0);
     this.frustum = new THREE.Frustum();
     this.vp = new THREE.Matrix4();
     this.bx = new THREE.Box3();
   }
-  #layGround() {
+  // The ground by this step of its programs.
+  #landAs(step) {
+    const { v, f, steps = [[{ f }]] } = this.landShader,
+      parts = steps[step];
+    if (!parts) return false;
+    for (const m of this.lands) {
+      this.scene.remove(m);
+      m.material.dispose();
+    }
+    this.lands = parts.map(({ f, over }, i) => {
+      const m = new THREE.Mesh(this.gg, this.mat(v, f, {}, over ? { blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {})); // prettier-ignore
+      m.frustumCulled = false;
+      m.renderOrder = 2 + i * 0.01;
+      this.scene.add(m);
+      return m;
+    });
+    this.landStep = step;
+    return true;
+  }
+  // Looked at once, when there is ground to draw: whether it is (surely.js). landSaid: what came of it, for whoever wants to know.
+  #sure() {
+    const { renderer: r, gg } = this,
+      look = (this.surely ??= new Surely()),
+      said = (this.landSaid ??= { shape: 0, steps: [] });
+    this.#layGround(look.cam);
+    if (!said.shape) {
+      const bare = new THREE.ShaderMaterial({ vertexShader: this.landShader.v, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', uniforms: this.U }); // prettier-ignore
+      said.shape = look.covers(r, gg, [bare]);
+      bare.dispose();
+    }
+    const drawn = look.covers(
+        r,
+        gg,
+        this.lands.map(m => m.material),
+      ),
+      no = this.lands.map(m => verdict(r, m.material)).filter(Boolean);
+    said.steps.push({ step: this.landStep, drawn, ...(no.length && { no }) });
+    if ((no.length || drawn < said.shape * 0.6) && this.#landAs(this.landStep + 1)) return; // and that one is looked at with the next picture
+    look.done();
+    this.surely = null;
+    this.isSure = true;
+    this.onSure?.(said);
+  }
+  #layGround(cam = this.cam) {
     let n = 0,
       pX = 0,
       pZ = 0,
       pE = -1;
     const a = this.blocks.array,
       { x: ex, y: ey, z: ez } = this.eye,
-      { bx, cam } = this;
+      { bx } = this;
     this.frustum.setFromProjectionMatrix(
       this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     );
@@ -489,6 +611,7 @@ export class Stage extends Frame {
           uMoon: u(sky.moon),
           uMoonB: u(1),
           uEcl: u(0),
+          uRed: u(0),
           uHalo: u(0),
         },
         { side: THREE.DoubleSide, depthWrite: false },
@@ -506,7 +629,7 @@ export class Stage extends Frame {
           uBack: u(this.back),
           uMoon: u(sky.moon),
           uPx: u(2),
-          uNight: U.uNight,
+          uNight: u(0),
           uTime: U.uTime,
           uStorm: U.uStorm,
           uGone: u(0),
@@ -565,6 +688,8 @@ export class Stage extends Frame {
     U.uNight.value = sky.night;
     this.dome.material.uniforms.uMoonB.value = sky.moonBright;
     this.dome.material.uniforms.uEcl.value = e;
+    this.dome.material.uniforms.uRed.value = sky.red;
+    this.stars.material.uniforms.uNight.value = Math.max(sky.night, 0.8 * smooth(0.85, 1, e)); // the brightest come out when the sun is covered
     this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2 + (this.spin ?? 0));
     this.back.setFromMatrix4(this.tm);
     this.turn.copy(this.back).transpose();
@@ -578,7 +703,7 @@ export class Stage extends Frame {
       (1 - 0.45 * e);
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
     this.meteors.update(dt, sky.night * (1 - o) * (1 - storm));
-    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * 1.6));
+    this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * this.eyes));
     U.uExp.value = this.exposure;
   }
   #shadeDunes(l) {
@@ -599,7 +724,7 @@ export class Stage extends Frame {
       if (!(
         force ||
         this.fresh ||
-        i === 0 ||
+        (i === 0 && (!spare.thrifty || this.frame % 2 === 0 || moved > 0.05)) ||
         moved > 0.2 ||
         (this.frame % 7 === i && (c.dirty || moved > 0.13 || turned > (i === 1 ? 0.0022 : 0.006)))
       ))
@@ -657,6 +782,7 @@ export class Stage extends Frame {
   // Somewhere new, all at once.
   // A room of its own, away from the world: only it is drawn, by its own lamps. sky: whether it is open above.
   // lamps: [{ at:[x,y,z] in the world, c:[r,g,b], r: reach }], at most three. null to come back out.
+  // before(): called each time before it is drawn, when the eye is set.
   // things: what the walker bumps into there, [{ d: { x, y, z, yaw }, solids }]. Given these, the room's light is worked
   // out as it opens: lamps throw soft shadows, corners are darker, and walls hand on their colour.
   enter(deep) {
@@ -693,11 +819,12 @@ export class Stage extends Frame {
       cam.updateProjectionMatrix();
     }
   }
+  // One square only, if l is given: from the finest up, for each takes over what the last one has (finer).
   settle(T, l) {
     const { x, z } = this.eye;
     const { low, top } = this.clip;
-    if (l !== undefined) return l < low || l >= top ? undefined : this.clip.reset(l, x, z, T);
-    for (let i = low; i < top; i++) this.clip.reset(i, x, z, T);
+    if (l !== undefined) return l < low || l >= top ? undefined : this.clip.reset(l, x, z, T, l > low);
+    for (let i = low; i < top; i++) this.clip.reset(i, x, z, T, i > low);
     this.frame = 0;
   }
   draw(T, { full = false, budget = 2.5, fast = false } = {}) {
@@ -737,24 +864,61 @@ export class Stage extends Frame {
         (0.05 + 0.05 * this.overcast + 0.24 * U.uNight.value) * light * power,
       );
     }
-    if (this.deep) return this.#drawDeep();
+    if (this.deep) {
+      this.deep.before?.();
+      return this.#drawDeep();
+    }
     const { low, top } = clip,
       n = top - low;
-    if (full || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);
+    const cut = Math.hypot(e.x - (this.shadedAt?.x ?? e.x), e.z - (this.shadedAt?.z ?? e.z)) > 4; // the eye has been put somewhere else: what was worked out round the old place ends in a straight line here
+    this.shadedAt = { x: e.x, z: e.z };
+    if (full || cut || low < (this.shaded ?? low)) for (let l = low; l < top; l++) this.#shadeDunes(l);
     else {
       this.#shadeDunes(low + (this.frame % n));
       if (fast) this.#shadeDunes(low + ((this.frame * 3 + 1) % n));
     }
     this.shaded = low;
+    if (!this.isSure && this.warmed) this.#sure();
     this.#layGround();
     for (const f of this.before) f(full);
     this.#shadows(full);
+    for (const f of this.ready) f();
     this.stars.visible = U.uNight.value > 0.01;
     this.stars.material.uniforms.uPx.value = Math.max(1.4, this.size.px * 1.35);
     r.setRenderTarget(this.target); // null: straight to the screen; otherwise a picture that lens.js develops
     if (!this.warmed) this.#dress();
     r.clear();
     r.render(this.scene, cam);
+    if (this.warmed) this.#ahead();
+  }
+  // What will be wanted later, but not at the start: `o` is a mesh with the material and is not drawn. shade: only in shadows; to: drawn onto that, by itself.
+  soon(o, { shade = false, to = null } = {}) {
+    (this.later ??= []).push({ o, m: o.material, all: shade ? this.shade : to ? o : this.scene, to });
+  }
+  // What has come since then, such as a city that is built while somebody walks towards it, gets its programs before it is seen: the graphics chip's driver makes
+  // them beside the game. Whoever draws with a program that is not ready has to wait for it, and on a phone that was most of a second.
+  #ahead() {
+    const { renderer: r, scene, shade, warm, casc, cam } = this,
+      list = (this.unready ??= []);
+    if (this.frame % 30 === 0 && !list.length)
+      for (const all of [scene, shade, warm])
+        all.traverse(o => {
+          if (!o.material) return;
+          for (const m of [].concat(o.material))
+            if (!r.properties.get(m).currentProgram && !list.some(l => l.m === m)) list.push({ o, m, all });
+        });
+    if (!list.length && this.later?.length) list.push(this.later.shift());
+    if (!list.length) return;
+    spare.work('programs', 1, () => {
+      const { o, m, all, to } = list.pop();
+      if (r.properties.get(m).currentProgram) return !list.length; // drawn in the meantime
+      const was = r.getRenderTarget(),
+        cast = all === shade;
+      r.setRenderTarget(cast ? casc[0].rt : (to ?? this.target));
+      r.compile({ traverse: f => f(o), traverseVisible() {} }, cast ? casc[0].cam : cam, all);
+      r.setRenderTarget(was);
+      return !list.length;
+    });
   }
   // Off to one side, so that nothing waits for it; the light comes up over half a second when it is ready.
   #bake({ things, lamps }) {

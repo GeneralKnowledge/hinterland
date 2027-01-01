@@ -99,6 +99,15 @@ const surface = (a, y, bare) => {
   return [x, y, c > 0 && !bare ? z + face(x, y) * smooth(0, 0.45, c) : z];
 };
 
+// The front of a head as a net of points, for whatever is laid over it (likeness.js): p, one row after the other from the chin up, so many in a row.
+export function front() {
+  const rows = 41,
+    p = [];
+  for (let j = 0; j < 61; j++)
+    for (let i = 0; i < rows; i++) p.push(surface(-1.35 + (2.7 * i) / (rows - 1), -0.119 + (0.2 * j) / 60));
+  return { p, rows };
+}
+
 class Piece {
   constructor() {
     Object.assign(this, { P: [], N: [], M: [], G: [], I: [] });
@@ -288,10 +297,11 @@ export function head(fine = true) {
   }
   return o;
 }
-// Hair on a head: a second surface a little way out of the first, which sinks into it at its edges. style: 'short', 'long' or 'bald'; or 'stubble' and 'full' for a beard.
+// Hair on a head: a second surface a little way out of the first, which sinks into it at its edges. style: 'short', 'long',
+// 'bald' or 'thin' (it has begun to go at the temples); or for a beard 'stubble', 'full', 'point' (chin and lip), 'lip' or 'great' (down to the breast).
 export function locks(style, fine = true) {
   const o = new Piece(),
-    beard = style === 'stubble' || style === 'full',
+    beard = !['short', 'long', 'bald', 'thin'].includes(style),
     D = 180 / PI,
     from = {
       short: line(
@@ -306,10 +316,34 @@ export function locks(style, fine = true) {
         [140, -0.068],
         [180, -0.075],
       ),
+      thin: line(
+        [0, 0.082],
+        [14, 0.087],
+        [26, 0.104],
+        [40, 0.1],
+        [54, 0.066],
+        [66, 0.026],
+        [76, 0.004],
+        [84, 0.001],
+        [100, 0.004],
+        [115, -0.03],
+        [140, -0.068],
+        [180, -0.075],
+      ),
       bald: line([0, 0.2], [70, 0.1], [84, 0.024], [100, 0.02], [115, -0.03], [140, -0.068], [180, -0.075]),
       long: line([0, 0.07], [30, 0.066], [50, 0.045], [62, 0.004], [72, -0.06], [82, -0.15], [180, -0.165]),
     }[style],
-    thick = { short: 0.011, bald: 0.007, long: 0.014, stubble: 0.0048, full: 0.012 }[style],
+    thick = {
+      short: 0.011,
+      bald: 0.007,
+      thin: 0.0065,
+      long: 0.014,
+      stubble: 0.0048,
+      full: 0.012,
+      point: 0.01,
+      lip: 0.0085,
+      great: 0.015,
+    }[style],
     jaw = line(
       [0, -0.0385],
       [16, -0.0405],
@@ -322,12 +356,15 @@ export function locks(style, fine = true) {
     inside = (a, y, x) => {
       const d = abs(a) * D;
       if (!beard) return y - from(d);
+      const over = min(0.0075 - abs(y + 0.0455 + 9 * x * x), 0.036 - abs(x)); // on the lip, turned down at its ends
+      if (style === 'lip') return over;
+      if (style === 'point') return max(over, min(0.024 - abs(x) - 0.25 * (y + 0.119), -0.0655 - y));
       const lip = hypot(x / 1.75, (y + 0.0578) * 1.25) - 0.0112;
       return min(jaw(d) - y, (97 - d) * 0.0012, lip);
     },
     low = style === 'long' ? -0.17 : -0.119,
     ys = beard
-      ? rowsOf(-0.119, 0.02, fine ? 18 : 6)
+      ? rowsOf(-0.119, style === 'lip' || style === 'point' ? -0.03 : 0.02, fine ? 18 : 6)
       : fine
         ? rowsOf(low, 0.1185, 18)
         : [low, -0.09, -0.035, 0.005, 0.045, 0.082, 0.107, 0.1185],
@@ -355,7 +392,16 @@ export function locks(style, fine = true) {
         q[2] -= 0.012 * hang;
         q[0] *= 1 - 0.1 * hang;
       }
-      if (style === 'full') q[1] -= 0.028 * smooth(-0.075, -0.118, y) * smooth(-0.01, 0.05, p[2]);
+      const low = smooth(-0.075, -0.118, y) * smooth(-0.01, 0.05, p[2]);
+      if (style === 'full') q[1] -= 0.028 * low;
+      if (style === 'point') {
+        q[1] -= 0.036 * low;
+        q[0] *= 1 - 0.45 * low;
+      }
+      if (style === 'great') {
+        q[1] -= 0.135 * low * (1 - 0.5 * min(1, abs(q[0]) / 0.045));
+        q[2] += 0.012 * low;
+      }
       M.push([q, m]);
       return q;
     }),

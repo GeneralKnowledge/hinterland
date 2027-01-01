@@ -81,7 +81,7 @@ export class Room {
       hear: m => this.#hear(p, m),
       leave: () => {
         this.here.delete(p.id);
-        if (p.in && !p.unseen) this.#tell({ t: 'gone', id: p.id });
+        if (p.in) this.#tell({ t: 'gone', id: p.id, quiet: p.unseen || undefined }, q => this.#sees(q, p));
       },
     };
   }
@@ -119,6 +119,7 @@ export class Room {
       p.name = clean(m.name);
       p.at = s;
       p.in = true;
+      p.unseen = p.role === 'admin' && !!m.unseen; // before anybody is told
       this.#tell({ t: 'came', p: this.#card(p), at: s }, q => this.#sees(q, p));
     } else if (m.t === 'at') {
       p.at = place(m.at) ?? p.at;

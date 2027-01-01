@@ -14,6 +14,7 @@
 //   end        the point of it that does the work, which uses.js says the place of
 //   glow       where its flame is; the light itself is the caller's to make
 //   level      in a recorded movement it is kept upright, tipped forward by this angle, whatever the recorded wrist does
+//   bare       true: there is nothing to draw, only somewhere for a hand to be
 //   parts      2: made of two halves that open like shears; build is given 0 or 1
 // }
 import * as THREE from 'base/vendor/three.module.min.js';
@@ -22,6 +23,21 @@ import { WOOD, IRON, STRAW } from './homes.js';
 import { TOOLS, drum, wicker } from './homestead.js';
 import { stick, put, rag } from './goods.js';
 import { hash } from './random.js';
+import { THINGS as FARM } from './farmtools.js';
+import { THINGS as HOUSE } from './housework.js';
+import { THINGS as CAMP } from './camptools.js';
+import { THINGS as TOYS } from './playthings.js';
+import { THINGS as DRILL } from './drill.js';
+import { THINGS as MEALS } from './mealtools.js';
+import { THINGS as BEES } from './beetools.js';
+import { THINGS as PIGEONS } from './pigeontools.js';
+import { THINGS as STREET } from './streettools.js';
+import { THINGS as ROAD } from './onroad.js';
+import { THINGS as CRAFT } from './crafttools.js';
+import { THINGS as BOWS } from './archery.js';
+import { THINGS as DOORS } from './doorway.js';
+import { THINGS as WORN } from './sheathed.js';
+import { handed } from './handed.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -50,6 +66,84 @@ export const THINGS = {
     },
     grips: pole(0.0145, [0, -0.2, 0.25], [-0.42, -0.56, -0.25]),
     end: [0, 0.83, 0],
+  },
+  // a stick as thick as a wrist, cut on the way
+  staff: {
+    build(b) {
+      for (const [y0, y1, r, x0, x1] of [[-0.78, -0.2, 0.017, 0.012, -0.004], [-0.2, 0.4, 0.0165, -0.004, 0.006], [0.4, 0.98, 0.0185, 0.006, -0.01]])
+        drum(b, [x0, y0, 0], [x1, y1, 0], r, { ...w, seed: 0.35, thin: 0.95 }, 6);
+      stick(b, [0.002, 0.3, 0], [0.035, 0.34, 0.012], 0.008, w);
+      stick(b, [-0.002, 0.66, 0], [-0.034, 0.7, -0.01], 0.009, w);
+    }, // prettier-ignore
+    grips: pole(0.0165, [0, -0.2, 0.3], [-0.42, -0.6, -0.2]),
+    end: [0, 0.95, 0],
+  },
+  // a length of firewood, thicker at the far end
+  club: {
+    build(b) {
+      drum(b, [0, -0.1, 0], [0, 0.22, 0], 0.0165, { ...w, seed: 0.5 }, 6);
+      drum(b, [0, 0.2, 0], [0.008, 0.62, 0], 0.031, { ...w, seed: 0.8, thin: 1.15 }, 7);
+      stick(b, [0, 0.42, 0], [0.05, 0.46, 0.01], 0.01, w);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0165 }],
+    end: [0, 0.58, 0],
+  },
+  // for dough, and, when there is no flour left, for the road
+  rollingpin: {
+    build(b) {
+      drum(b, [0, -0.07, 0], [0, 0.07, 0], 0.014, { ...w, seed: 0.3 }, 6);
+      drum(b, [0, 0.07, 0], [0, 0.37, 0], 0.034, { ...w, seed: 0.7, thin: 1 }, 9);
+      drum(b, [0, 0.37, 0], [0, 0.47, 0], 0.013, { ...w, seed: 0.3 }, 6);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0.35, 0],
+  },
+  // as long as a forearm, with lead in the end of it: it goes under a belt
+  cosh: {
+    build(b) {
+      drum(b, [0, -0.07, 0], [0, 0.1, 0], 0.014, { ...rag(3), ...no }, 6);
+      drum(b, [0, 0.09, 0], [0, 0.27, 0], 0.021, { ...w, seed: 0.9, thin: 1.3 }, 7);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0.24, 0],
+  },
+  // to be lifted, and put down again, for no other reason
+  boulder: {
+    build(b) {
+      b.block(0, -0.12, 0, 0.32, 0.25, 0.27, { mat: 9, ...no, course: -1, seed: 0.4, tx: 0.78, tz: 0.8 });
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0, 0],
+  },
+  // for people who are not to be killed with it: as long as an arm, and wound in rag
+  stick: {
+    build(b) {
+      drum(b, [0, -0.1, 0], [0, 0.18, 0], 0.0145, { ...w, seed: 0.4 }, 6);
+      for (let i = 0; i < 6; i++) drum(b, [0, 0.16 + i * 0.065, 0], [0.004 * (i % 2), 0.232 + i * 0.065, 0], 0.026 + 0.004 * (i % 2), { ...rag(5), ...no }, 7); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0.5, 0],
+  },
+  // a bar for four fingers, with a knob over each
+  knuckles: {
+    build(b) {
+      stick(b, [0, -0.045, -0.052], [0, 0.045, -0.052], 0.0085, { ...I, thin: 1 });
+      for (const y of [-0.034, -0.011, 0.012, 0.035]) stick(b, [0, y, -0.052], [0, y, -0.071], 0.008, { ...I, thin: 0.6 }); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.012 }],
+    end: [0, 0, -0.07],
+  },
+  // three blades on a strap across the back of the hand (prowls.js). The fist is at 0, the knuckles towards -z
+  claw: {
+    build(b) {
+      b.block(0, 0, -0.052, 0.034, 0.062, 0.006, { ...w, seed: 0.1 });
+      for (const y of [-0.034, 0, 0.034]) {
+        const l = [[0, y, -0.03], [0, y * 1.15, -0.1], [0, y * 1.35 + 0.004, -0.165], [0, y * 1.5 + 0.018, -0.215]]; // prettier-ignore
+        for (let i = 1; i < 4; i++) stick(b, l[i - 1], l[i], 0.0085 - 0.0018 * i, { ...I, thin: 0.75 });
+      }
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0, -0.2],
   },
   hoe: {
     build(b) {
@@ -110,6 +204,15 @@ export const THINGS = {
     },
     grips: [{ at: [0, 0, 0], r: 0.0125 }],
     end: [0, 0.095, -0.01],
+  },
+  // the same knife, held to be driven downwards
+  dirk: {
+    build(b) {
+      drum(b, [0, -0.055, 0], [0, 0.055, 0], 0.0125, w, 6);
+      b.hex([[0.002, -0.055, 0.009], [-0.002, -0.055, 0.009], [-0.0004, -0.055, -0.011], [0.0004, -0.055, -0.011], [0.001, -0.2, 0.002], [-0.001, -0.2, 0.002], [-0.0003, -0.19, -0.002], [0.0003, -0.19, -0.002]], I); // prettier-ignore
+    },
+    grips: [{ at: [0, 0, 0], r: 0.0125 }],
+    end: [0, -0.19, 0],
   },
   whittled: {
     build(b) {
@@ -214,9 +317,9 @@ export const THINGS = {
   // lies along the shoulder; one hand on top of its front end keeps it there
   sack: {
     build(b) {
-      drum(b, [0, 0, 0.3], [0, 0.02, 0.05], 0.12, { ...T, thin: 1.3 });
-      drum(b, [0, 0.02, 0.05], [0, 0, -0.24], 0.156, { ...T, thin: 0.75 });
-      drum(b, [0, 0, -0.24], [0, -0.01, -0.3], 0.05, { ...T, thin: 1.4 });
+      drum(b, [0, 0, 0.3], [0, 0.02, 0.05], 0.12, { ...T, course: 0.2, thin: 1.3 });
+      drum(b, [0, 0.02, 0.05], [0, 0, -0.24], 0.156, { ...T, course: 0.2, thin: 0.75 });
+      drum(b, [0, 0, -0.24], [0, -0.01, -0.3], 0.05, { ...T, course: 0.2, thin: 1.4 });
     },
     grips: [{ at: [0.03, 0.115, -0.2], way: [0.2, 1, -0.25], flat: true }],
     end: [0, 0, 0],
@@ -268,6 +371,20 @@ export const THINGS = {
   },
   // Held where they stand, not carried: whoever draws them says where they are (`holds`, see uses.js). The shafts of cart() in homes.js.
   cart: { grips: [1, -1].map(s => ({ at: [s * 0.36, 0.895, -1.76], way: [0, 0, -1], r: 0.021, free: [-0.12, 0.2] })), end: [0, 0, 0] }, // prettier-ignore
+  ...FARM,
+  ...HOUSE,
+  ...CAMP,
+  ...TOYS,
+  ...DRILL,
+  ...MEALS,
+  ...BEES,
+  ...PIGEONS,
+  ...STREET,
+  ...ROAD,
+  ...CRAFT,
+  ...BOWS,
+  ...WORN,
+  ...DOORS,
 };
 
 const shapes = {};
@@ -282,10 +399,18 @@ export function shapeOf(name, half = 0) {
   return shapes[k];
 }
 
+// The same shape for another crowd: with one between them, the graphics chip would be told anew where everything in it lies each time the crowd changes.
+function alike(g) {
+  const o = new THREE.BufferGeometry();
+  o.setIndex(g.index);
+  for (const k in g.attributes) o.setAttribute(k, g.attributes[k]);
+  return o;
+}
+
 // Every thing in every hand of a crowd: one draw for each kind there is. begin(), add(name, T, open) for each, end().
 export class Held {
-  constructor(stage, mat, max = 48) {
-    Object.assign(this, { stage, mat, max, kinds: new Map(), base: { x: 0, y: 0, z: 0 } });
+  constructor(stage, mat, max = 48, into = null) {
+    Object.assign(this, { stage, mat, max, into, kinds: new Map(), base: { x: 0, y: 0, z: 0 } });
     this.m = new THREE.Matrix4();
     this.q = new THREE.Matrix4();
   }
@@ -296,14 +421,16 @@ export class Held {
   }
   // T: where it is in the world, as turned() and grips.js have it; k: how large; open: how far shears are open, as an angle.
   add(name, { at, X, Y, Z }, k = 1, open = 0) {
+    if (THINGS[name].bare) return;
     const { base: b, m, q } = this;
     for (let half = 0; half < (THINGS[name].parts ?? 1); half++) {
       let e = this.kinds.get(name + half);
       if (!e) {
-        const o = new THREE.InstancedMesh(shapeOf(name, half), this.mat, this.max);
+        const o = new THREE.InstancedMesh(alike(shapeOf(name, half)), this.mat, this.max);
         o.frustumCulled = false;
         o.renderOrder = 1;
-        this.stage.put(o, this.base);
+        this.stage.put(o, this.base, !this.into);
+        this.into?.add(o);
         this.kinds.set(name + half, (e = { o, n: 0 }));
       }
       if (e.n >= this.max) return;
@@ -316,7 +443,7 @@ export class Held {
     for (const { o, n } of this.kinds.values()) {
       o.count = n;
       o.visible = n > 0;
-      o.instanceMatrix.needsUpdate = true;
+      handed(o.instanceMatrix, n);
     }
   }
 }

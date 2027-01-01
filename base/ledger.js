@@ -5,13 +5,23 @@
 //          w is how much it matters: 0 gone in a season, 1 in two years, 2 in ten, 3 never.
 //   felled trees that were cut, by square: { "i,j": { "x,z": [day, years until it is whole again, by] } }
 //   made   what was built, and whose it is: { id: { id, kind, x, z, yaw, by, owner, lives, done, day, harm, ... } }
+//   reused the days on which a place fetched something worth using again, the last few: { place: [day, ...] }
 //   lands  what a square of country is to remember when it is grown again: { key: whatever realms.js was given }
 import { YEAR } from './world.js';
 const C = 96,
   cell = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C),
   spot = (x, z) => x.toFixed(1) + ',' + z.toFixed(1),
-  KEEP = [0.25, 2, 10, Infinity];
+  KEEP = [0.25, 2, 10, Infinity],
+  HOLD = 150; // deeds kept past their time because something weighty still names them, at the most: a quarter of what stays
+// What a deed came of, as its `why`: the ids that are known, as a list; nothing if none is. because(j.out, e?.id)
+export const because = (...ids) => {
+  const l = [...new Set(ids.filter(i => i != null))];
+  return l.length ? l : undefined;
+};
+// The same read back, whatever an old deed wrote.
+export const whys = e => [].concat(e.why ?? []);
 export class Ledger {
+  ears = new Map(); // who wants to hear of what happens: { name: f }
   constructor(store = {}) {
     this.take(store);
   }
@@ -22,6 +32,7 @@ export class Ledger {
     store.felled ??= {};
     store.made ??= {};
     store.lands ??= {};
+    store.reused ??= {};
     this.changed = 1;
     return this;
   }
@@ -34,25 +45,64 @@ export class Ledger {
   note(kind, day, x, z, o = {}) {
     const { s } = this,
       e = { id: s.next++, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o };
+    // what is no longer in the book cannot be told as a reason either
+    if (e.why !== undefined) e.why = whys(e).filter(id => this.get(id));
     s.deeds.push(e);
     if (s.deeds.length > 700) this.#thin(day);
-    this.onNote?.(e);
+    for (const f of this.ears.values()) f(e);
     return e;
   }
+  // f(e) for everything that is written down from now on. Whoever comes again under the same name takes the place of the one before.
+  hears(name, f) {
+    this.ears.set(name, f);
+  }
+  // The same for some kinds only: on(['maimed'], e => ...).
+  on(kinds, f, name = kinds.join()) {
+    this.hears(name, e => kinds.includes(e.kind) && f(e));
+  }
   // The small and the old go first, so that a long life does not make a long save. What is marked 3 stays, up to a few hundred of them.
+  // What a weighty deed that stays came of (its why) stays with it, so that it can still be told why; never more than HOLD of those.
   #thin(day) {
-    const { s } = this;
-    s.deeds = s.deeds.filter(e => day - e.day < YEAR * KEEP[e.w]);
+    const { s } = this,
+      old = e => this.past(e, day),
+      held = new Set();
+    for (let i = s.deeds.length; i-- && held.size < HOLD;) {
+      const e = s.deeds[i];
+      if (e.w >= 2 && !old(e)) for (const id of whys(e)) if (held.size < HOLD) held.add(id);
+    }
+    s.deeds = s.deeds.filter(e => !old(e) || held.has(e.id));
     while (s.deeds.length > 600) {
+      // of the oldest 300 that are not held, the least; and if there were none, the oldest of all
       let at = 0,
         least = 9;
-      for (let i = 0; i < 300; i++)
-        if (s.deeds[i].w < least) {
-          least = s.deeds[i].w;
+      for (let i = 0, n = 0; i < s.deeds.length && n < 300; i++) {
+        const e = s.deeds[i];
+        if (held.has(e.id)) continue;
+        n++;
+        if (e.w < least) {
+          least = e.w;
           at = i;
         }
+      }
       s.deeds.splice(at, 1);
     }
+  }
+  // Whether its time is over, and it is only here because something weighty names it: then nobody talks about it any more.
+  past(e, day) {
+    return day - e.day >= YEAR * KEEP[e.w];
+  }
+  // The deed with that id, while the ledger still has it. Ids grow, so the list is in their order.
+  get(id) {
+    const l = this.s.deeds;
+    let a = 0,
+      b = l.length - 1;
+    while (a <= b) {
+      const m = (a + b) >> 1;
+      if (l[m].id === id) return l[m];
+      if (l[m].id < id) a = m + 1;
+      else b = m - 1;
+    }
+    return null;
   }
   // Newest first. test: { kind (or a list of them), by, to, since, x, z, r }
   deeds({ kind, by, to, since = -Infinity, x, z, r } = {}, most = 20) {

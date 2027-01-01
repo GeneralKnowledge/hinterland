@@ -1032,7 +1032,8 @@ export class World {
       delete s.gone[o.id];
       s.people[(p.id = +o.id)] = p;
     }
-    Object.assign(p, o.own, {
+    // a copy: what the book says of them stays as it was when they came, and is not theirs to change
+    Object.assign(p, structuredClone(o.own), {
       name: o.name ?? p.name,
       kind: o.kind ?? p.kind,
       bold: o.bold ?? p.bold,

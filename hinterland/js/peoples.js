@@ -309,7 +309,10 @@ export class Valley extends Part {
     this.#shares();
     return true;
   }
-  // The books of its villages are the ones the roads keep too (base/trade.js).
+  // The books of its villages are the ones the roads keep too (base/trade.js), and that has to be so before its next hour.
+  get shared() {
+    return villages.every(h => this.world.books[h.id] || !this.g.roads?.trade?.book('vale:' + h.id));
+  }
   #shares() {
     const { trade } = this.g.roads ?? {};
     for (const h of villages)

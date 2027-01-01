@@ -40,7 +40,7 @@ export function living(g) {
     },
     {
       name: 'valley',
-      ready: d => vale.until(d),
+      ready: d => vale.until(d) && vale.shared,
       tend: (ms, d) => vale.lives(ms, d),
       hour: d => vale.world.advance(d),
     },

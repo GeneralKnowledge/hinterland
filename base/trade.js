@@ -1292,6 +1292,7 @@ export class Trade {
           why: because(won.blames, lost.blames, won.why, lost.why), // what each side was there for
           dead: n + fell,
           fell: n, // of them on the side that lost
+          ...this.driven.sent(won, lost), // the neighbours of a farmer, and not their city
           names: names.length ? names.slice(0, 3) : undefined, // whoever buries them asks
           w: n + fell > 7 ? 2 : 1,
           goods: lost.kind === 'cart' ? Object.keys(lost.load).filter(k => lost.load[k] > 1) : undefined,
@@ -1638,7 +1639,14 @@ export class Trade {
     if (g.coin)
       this.purses.put(this.sides.includes(by) ? this.set.sides[by].seat : this.nearNode(g).id, g.coin); // found, or spent by whoever got away
     for (const id of this.sides) delete s.wanted[id][g.id];
-    const o = this.note('broken', g, { by, to: g.id, name: g.name, why: because(e?.id), w: 2 });
+    const o = this.note('broken', g, {
+      by,
+      to: g.id,
+      name: g.name,
+      why: because(e?.id),
+      folk: e?.folk,
+      w: 2,
+    });
     this.homeagain.scatters(g, o);
     if (this.sides.includes(by)) this.#recover(g, by, o);
     this.onBroken?.(g, by, paid);

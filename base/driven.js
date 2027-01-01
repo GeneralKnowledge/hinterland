@@ -234,6 +234,11 @@ export class Driven {
     const e = this.#note('fetched the beast', o, q.node, { by: q.id, of: q.name, to: g.id, how, w: 2, ...(why && { why: because(why) }) }); // prettier-ignore
     g.sore = { node: q.node, e: e?.id, day: floor(this.trade.day) };
   }
+  // For the news of a fight: whose neighbours the winners (folk) or the losers (folk2) were.
+  sent(won, lost) {
+    const [a, b] = [won, lost].map(p => (p.beast && this.#of(p)?.q.name) || undefined);
+    return { ...(a && { folk: a }), ...(b && { folk2: b }) };
+  }
   // It has come to blows at the fire. won: whether the farmers did; e: that fight.
   fought(p, gang, won, e) {
     const f = this.#of(p),

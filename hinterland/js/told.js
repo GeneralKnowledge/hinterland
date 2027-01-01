@@ -189,7 +189,9 @@ export function told(e, name, when) {
     case 'nobody asked for it':
       return up(`nobody came for what had been found, and ${to} has kept it.`);
     case 'fight':
-      return up(`${by} fought ${to}${e.dead ? ` and ${e.dead} died` : ''}.`);
+      return up(
+        `${e.folk ? `the neighbours of ${e.folk}` : by} fought ${e.folk2 ? `the neighbours of ${e.folk2}` : to}${e.dead ? ` and ${e.dead} died` : ''}.`,
+      );
     case 'gathered':
       return up(`${e.name ?? 'a gang'} took to the wild.`);
     case 'price set':
@@ -199,7 +201,9 @@ export function told(e, name, when) {
     case 'warned':
       return up(`somebody warned ${e.name}, and when they came there were only ashes.`);
     case 'broken':
-      return up(`${e.name ?? 'a gang'} was broken up${e.by ? ` by ${by}` : ' by hunger'}.`);
+      return up(
+        `${e.name ?? 'a gang'} was broken up${e.by ? ` by ${e.folk ? `the neighbours of ${e.folk}` : by}` : ' by hunger'}.`,
+      );
     case 'asked':
       return up(`${e.name} asked you to find out what became of a cart, for ${to}.`);
     case 'given a gift':

@@ -80,7 +80,12 @@ test('no room: the last good one stays, and it says so', () => {
 });
 test('a long one is kept in a quarter of the room, whatever letters are in it, and one that is cut short is put aside', () => {
   const store = shelf(),
-    l = Array.from({ length: 900 }, (_, i) => ({ id: i, name: 'Wénå' + (i % 31), at: [i * 3.25, 'the quay 😀'], why: [i, i * 7] }));
+    l = Array.from({ length: 900 }, (_, i) => ({
+      id: i,
+      name: 'Wénå' + (i % 31),
+      at: [i * 3.25, 'the quay 😀'],
+      why: [i, i * 7],
+    }));
   assert.ok(keep(store).write(() => ({ l })));
   const text = store.getItem('g');
   assert.ok(text.length < 0.3 * JSON.stringify(l).length, `${text.length}`);

@@ -72,8 +72,7 @@ export class Carried {
       { needs, purses, node } = trade;
     let all = 0;
     for (const g in p.small) {
-      const o = GOODS[g],
-        was = needs.price(id, g) / o.coin;
+      const o = GOODS[g];
       let n = 0;
       while (p.small[g] >= 1) {
         const price = needs.price(id, g);
@@ -88,8 +87,6 @@ export class Carried {
       all += n;
       if (n < 3) continue;
       delete this.s.short[id]?.[g];
-      // they had gone without, and now there is some
-      if (was >= DEAR * 0.9) trade.note('came again', node[id], { node: id, from: p.from, what: g, n, name: p.men[0]?.n, why: because(this.s.dear[id]?.[g]?.[0]), w: 0 }); // prettier-ignore
     }
     for (const g in p.small) if (p.small[g] < 1) delete p.small[g];
     return all;

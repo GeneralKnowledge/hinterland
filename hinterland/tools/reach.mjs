@@ -4,7 +4,7 @@
 // not those who only drove the cart. Beside it the same world with that place cut off: it sends nobody and nothing, and nobody hears of it.
 import { world, whys, say } from './causes.mjs';
 import { run } from './alone.mjs';
-const DROVE = new Set(['held up', 'came again', 'came spoilt']); // whoever is named there only brought it
+const DROVE = new Set(['held up', 'came spoilt']); // whoever is named there only brought it
 
 // The deeds that come of what happened at `place`, those elsewhere among them, and who is in them.
 export function reach({ all, by, sys }, place) {

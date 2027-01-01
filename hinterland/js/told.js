@@ -1003,8 +1003,6 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`the fish from ${name(e.from)} could be smelled before the cart was through the gate of ${name(e.node)}.`); // prettier-ignore
     case 'gone dear':
       return up(`there is hardly any ${e.what} to be had in ${name(e.node)}, and it costs ${e.coin} coin.`); // prettier-ignore
-    case 'came again':
-      return up(`there is ${e.what} in ${name(e.node)} again${e.from ? `, from ${name(e.from)}` : ''}.`);
     case 'changed the pot':
       return up(`${e.name} ${e.house ? `at ${e.house}` : `of the tavern in ${name(e.node)}`} cooks ${POT[e.what] ?? e.what} now, and no ${e.of}.`); // prettier-ignore
     case 'word came':

@@ -368,6 +368,10 @@ export class Happenings {
       b.with = () => at;
       keep.add(id);
     }
+    for (const { id, kind, coat, at, with: goes } of g.encounters?.beasts() ?? []) {
+      beside.put(id, { kind, coat, x: at.x - 1.4, z: at.z + 0.5 }).with = goes;
+      keep.add(id);
+    }
     for (const id of beside.all.keys()) if (!keep.has(id)) beside.drop(id);
     // who of those one sees it has happened to, looked up now and then
     if ((this.look = (this.look ?? 0) - dt) < 0) {
@@ -501,7 +505,7 @@ export class Happenings {
           () => {
             const road = KINDS[h.kind].road,
               stays = KINDS[h.kind].ways[k].stays;
-            said = [].concat(road && !stays ? any(HEARD, h.id + k.length) : this.#line(W.ways[k].says, w));
+            said = [].concat(road && !stays ? any(HEARD, h.id + k.length) : this.#line((them && W.ways[k].heard) || W.ways[k].says, w)); // prettier-ignore
             if (stays) {
               // it has become clearer, and is still to be decided
               const heard = said;

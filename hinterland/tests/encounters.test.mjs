@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { set, world, bad, game } = await import('./somebody.mjs'),
   { KINDS } = await import('base/happens.js'),
-  { ROAD } = await import('base/encounters.js'),
+  { ROAD: ALL } = await import('base/encounters.js'),
+  { WAYSIDE } = await import('base/wayside.js'),
+  ROAD = Object.fromEntries(Object.entries(ALL).filter(([k, K]) => !K.special && !WAYSIDE[k])), // the others: wayside.test.mjs, specials.test.mjs
   { told } = await import('hinterland/js/told.js'),
   { ROADS } = await import('hinterland/js/roadwords.js'),
   { residents } = await import('hinterland/js/residents.js');
@@ -195,5 +197,10 @@ test('whoever is not spoken to gives up, and nothing is held against anybody', (
   g.e.update(1);
   assert.equal(g.m.how, 'passed');
   assert.ok(!g.roads.trade.ledger.s.deeds.some(e => e.kind === 'on the road' && e.by === 'you'));
-  assert.deepEqual(Object.keys(ROADS).sort(), Object.keys(ROAD).sort());
+  assert.deepEqual(
+    Object.keys(ROADS)
+      .filter(k => k in ROAD || !(k in ALL))
+      .sort(),
+    Object.keys(ROAD).sort(),
+  );
 });

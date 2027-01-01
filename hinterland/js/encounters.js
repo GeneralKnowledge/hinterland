@@ -6,17 +6,21 @@
 //   at      where they came from, or where they stand      spot, way      where it is that one is begged to come to, and which way that is
 //   left    what is still to be done: there, carries, warns, owes, told, due      near      they have been close      fought      it came to blows
 // Where each of them stands just now is not kept (this.out). Those who have said their piece walk off, and are forgotten once they are out of sight.
-import { GEAR } from 'base/crowd.js';
-import { ROAD } from 'base/encounters.js';
+import { GEAR, guise } from 'base/crowd.js';
+import { ROAD, named, toldOf } from 'base/encounters.js';
 import { KINDS, THINGS } from 'base/happens.js';
 import { GOODS } from 'base/everyday.js';
 import { D, open, wind } from './asking.js';
 import { ROADS } from './roadwords.js';
+import { asked } from './specialwords.js'; // and puts its words with the others
+import './waysidewords.js'; // and so does this
 
 const { sin, cos, floor, min, atan2 } = Math,
   FIRST = 540000, // ids of these people
   GAP = 0.35, // of a day between two meetings, at least
   CHANCE = 0.16, // sixteen times a day, once that has gone by
+  SELDOM = 1 / 7, // how often it is one of those there is only one of (base/specials.js)
+  BETWEEN = 3, // days between two of those, at least
   FAR = 230, // metres: whom one has left behind like this has not been met
   STOPS = 2.6, // metres from one, where they stop
   DAYS = ['No days', 'One day', 'Two days', 'Three days', 'Four days', 'Five days'],
@@ -31,11 +35,14 @@ export function called(h, trade, from) {
   const place = id => trade.node[id]?.name ?? trade.set.sides[id]?.name ?? 'the next place',
     g = h.gang && trade.gang(h.gang),
     many = GOODS[h.good]?.many ?? LOADS[h.good];
-  return {
+  const w = {
     ...h,
+    place,
+    bear: id => (from && trade.gang(id) ? wind(from, trade.gang(id)) : 'north'),
     Kin: h.kin,
     home: place(h.home),
     to: place(h.to),
+    at2: h.at2 && place(h.at2),
     from: h.side && trade.set.sides[h.side].name,
     a: h.an && place(h.an),
     b: h.bn && place(h.bn),
@@ -49,6 +56,10 @@ export function called(h, trade, from) {
     way: h.way ?? 'north',
     Days: DAYS[h.days],
   };
+  if (h.qs) w.q = h.qs[h.i] && asked(h.qs[h.i], w);
+  const e = h.tale && trade.ledger?.get(h.tale);
+  if (h.tale) w.said = e ? `${cap(toldOf(e, 'I', place, k => THINGS[k]?.one ?? 'something') ?? 'It was nothing')}` : 'It was a long time ago'; // prettier-ignore
+  return w;
 }
 
 export class Encounters {
@@ -79,16 +90,25 @@ export class Encounters {
   }
 
   // ---------------------------------------------------------------- somebody comes
-  begin(only) {
+  begin(only, once) {
     const { g, H, trade } = this,
       { st } = g,
       n = trade.nearNode(st, n => trade.s.nodes[n.id].folk > 2 && H.people(n.id).length > 0);
     if (!n) return null;
-    const h = H.yours(n, only, true);
+    const h = H.yours(n, only, true, once);
     if (!h) return null;
     H.mine.road = this.day;
+    if (ROAD[h.kind].special) H.mine.seldom = this.day;
     const { call } = ROAD[h.kind];
     h.at = open(g, ...(call.waits ? [34, 52, 0] : [44, 60, call.runs ? Math.PI : 0]));
+    if (h.at && h.kind === 'rope') {
+      // it takes a tree
+      const t = g.grove.around(h.at.x, h.at.z, 60).map(t => t.d).filter(t => !g.solid?.(t.x, t.z, 4)).sort((a, b) => D(a, h.at) - D(b, h.at))[0]; // prettier-ignore
+      if (t) {
+        const a = atan2(st.x - t.x, st.z - t.z);
+        h.at = { ...h.at, x: t.x + sin(a) * 2, z: t.z + cos(a) * 2 };
+      } else h.at = null;
+    }
     if (h.at && h.kind === 'plea') {
       h.spot = open(g, 60, 85, 1.2);
       if (h.spot) h.way = wind(h.at, h.spot);
@@ -102,6 +122,7 @@ export class Encounters {
     const { mine } = this.H;
     mine.live = mine.live.filter(o => o !== h);
     delete mine.had.you?.[h.key];
+    if (mine.once?.[h.kind] === h.key) delete mine.once[h.kind];
     this.out.delete(h.id);
   }
   // Out on the land, on foot or on a horse, and not at anybody's door.
@@ -118,9 +139,15 @@ export class Encounters {
       { st } = g,
       tick = floor(this.day * 16),
       calm = !g.busy() && !st.savage && !st.out;
-    if (tick !== this.tick && calm && this.own.length < 4 && this.day - (this.H.mine.road ?? -9) >= GAP && Math.random() < CHANCE && this.outside) this.begin(); // prettier-ignore
+    if (tick !== this.tick && calm && this.own.length < 4 && this.day - (this.H.mine.road ?? -9) >= GAP && Math.random() < CHANCE && this.outside) this.#comes(); // prettier-ignore
     this.tick = tick;
     for (const h of this.own) this.#watch(h, calm);
+  }
+  // None comes twice. Now and then it is one of the seldom ones, and those too when nothing else is left that fits.
+  #comes() {
+    const due = this.day - (this.H.mine.seldom ?? -9) > BETWEEN,
+      first = due && Math.random() < SELDOM;
+    return this.begin(undefined, first) ?? (due ? this.begin(undefined, !first) : null);
   }
   #watch(h, calm) {
     const { g, H } = this,
@@ -204,11 +231,19 @@ export class Encounters {
       more = call.armed && G ? G.men.filter(m => m.n !== h.other && m.n !== h.boss) : null,
       n = Math.min(call.n ?? 1, more ? 1 + more.length : 9),
       names = [h.other, h.second, h.third],
+      // the others have names as well, though nobody asks
+      another = () => {
+        let n;
+        this.#own(() => (n = named(this.H, [h.other])));
+        return n;
+      },
       side = { x: cos(h.at.yaw), z: -sin(h.at.yaw) },
       l = Array.from({ length: n }, (_, i) => {
         const m = more?.[i - 1],
-          off = call.waits ? (i ? 1 : -1) * 0.9 : (i % 2 ? 1 : -1) * 0.95 * Math.ceil(i / 2);
-        return { key: `${h.id} ${i}`, name: names[i] ?? m?.n ?? names[0], off, x: h.at.x + side.x * off, z: h.at.z + side.z * off, yaw: call.waits ? atan2(side.x * off, side.z * off) : h.at.yaw }; // prettier-ignore
+          off = call.waits
+            ? (call.sole ? 0 : i === 2 ? 0 : i ? 1 : -1) * 0.9
+            : (i % 2 ? 1 : -1) * 0.95 * Math.ceil(i / 2);
+        return { key: `${h.id} ${i}`, name: names[i] ?? m?.n ?? another(), off, x: h.at.x + side.x * off, z: h.at.z + side.z * off, yaw: call.waits ? atan2(side.x * off, side.z * off) : h.at.yaw }; // prettier-ignore
       });
     this.out.set(h.id, l);
     return l;
@@ -253,6 +288,7 @@ export class Encounters {
       this.#walks(m, { x: m.x - sin(m.go) * 9, z: m.z - cos(m.go) * 9 }, m.quick ? 4.2 : 1.5, dt, 0);
       return m.t < 90 && D(m, st) < 190 && !(m.t > 25 && D(m, st) > 90);
     });
+    this.still = this.still.filter(m => D(m, st) < FAR);
     if (this.fight) this.#fights(dt);
   }
   #walks(m, to, v, dt, near) {
@@ -275,6 +311,10 @@ export class Encounters {
     const { st } = this.g;
     for (const [i, m] of (this.out.get(h.id) ?? []).entries()) {
       if (this.#p(m)?.dead) continue;
+      if (h.how === 'hanged' && i === 2) {
+        this.still.push({ h, key: `${h.id} dead`, name: m.name, x: m.x, z: m.z });
+        continue;
+      }
       const go = atan2(st.x - m.x, st.z - m.z) + 0.5 + 0.12 * i;
       this.leaving.push({ ...m, go, t: 0, quick: h.did === 'tell' && h.kind === 'seeker', h });
     }
@@ -293,17 +333,18 @@ export class Encounters {
         call = ROAD[h.kind]?.call ?? {},
         armed = call.armed || m.armed;
       let p = world.s.people[id];
-      if (p?.name !== m.name) p = world.s.people[id] = { id, name: m.name, folk: h.gang && armed ? 'gang' : (h.side ?? this.trade.s.nodes[h.node]?.side), job: armed ? 'guard' : 'elder', home: null, health: 1, bold: armed ? 0.9 : 0.1, born: call.old ? -66 - (id % 12) : -20 - (id % 41), grudge: {}, parents: [], keeps: 'road' }; // prettier-ignore
+      if (p?.name !== m.name) p = world.s.people[id] = { id, name: m.name, folk: h.gang && armed ? 'gang' : (h.side ?? this.trade.s.nodes[h.node]?.side), job: armed ? 'guard' : 'elder', home: null, health: 1, bold: armed ? 0.9 : 0.1, born: call.old ? -66 - (id % 12) : call.child ? -8 : -20 - (id % 41), grudge: {}, parents: [], keeps: 'road' }; // prettier-ignore
       if (p.dead) return this.#slain(h, m);
       p.dye = id % 8;
-      add(world, p, { x: m.x, z: m.z, yaw: m.yaw, exact: true, gear: call.old ? GEAR.tool : armed ? [GEAR.sword, GEAR.spear, GEAR.mace][id % 3] : GEAR.none, doing: call.old ? 'robs' : 'wait', ...o }); // prettier-ignore
+      add(world, p, { x: m.x, z: m.z, yaw: m.yaw, exact: true, gear: call.old ? GEAR.tool : armed ? [GEAR.sword, GEAR.spear, GEAR.mace][id % 3] : GEAR.none, doing: call.old ? 'robs' : 'wait', ...(call.act && { act: call.act }), ...(call.skin && this.#skin(call.skin, id)), ...o }); // prettier-ignore
     };
     for (const h of this.own) for (const m of this.out.get(h.id) ?? []) put(h, m);
     for (const m of this.leaving) put(m.h, m);
+    for (const m of this.still) put(m.h, m, { act: undefined, doing: undefined, sprawls: true, armed: false, gear: GEAR.none, yaw: m.h.id % 6.28, mixes: (this.lain ??= {})[m.key] ??= laid(m.h.id, true) }); // prettier-ignore
     for (const h of this.own) {
       // who has to be helped up, and who cannot be
-      const lies = h.left === 'there' && !h.lies && !h.over ? { key: `${h.id} lies`, name: h.kin, ...h.spot } : h.kind === 'letter' && !h.did ? { key: `${h.id} dead`, name: h.dead, ...h.at } : null; // prettier-ignore
-      if (lies) put(h, lies, { act: undefined, doing: undefined, sprawls: true, armed: false, gear: GEAR.none, yaw: h.id % 6.28, mixes: (this.lain ??= {})[lies.key] ??= laid(h.id, h.kind === 'letter') }); // prettier-ignore
+      const lies = h.left === 'there' && !h.lies && !h.over ? { key: `${h.id} lies`, name: h.kin, ...h.spot } : (ROAD[h.kind].call.dead || (ROAD[h.kind].call.lies && !h.did)) && h.at ? { key: `${h.id} dead`, name: h.dead, ...h.at, ...(ROAD[h.kind].call.lies && { x: h.at.x + 1.2 * sin(h.at.yaw), z: h.at.z + 1.2 * cos(h.at.yaw) }) } : null; // prettier-ignore
+      if (lies) put(h, lies, { act: undefined, doing: undefined, sprawls: true, armed: false, gear: GEAR.none, yaw: h.id % 6.28, mixes: (this.lain ??= {})[lies.key] ??= laid(h.id, h.left !== 'there') }); // prettier-ignore
     }
   }
   // Somebody who had only asked for something has been killed for it. Or somebody who had it coming.
@@ -327,13 +368,19 @@ export class Encounters {
     this.g.ledger.note('killed', floor(this.day), N.x, N.z, { by: 'you', to: h.node, name: m.name, w: 1 });
     if (!h.over) H.ends(h, 'gone');
   }
+  // Somebody in the skin of something, its head over their own.
+  #skin(sign, id) {
+    const { wear, ...body } = guise(id, { sign, skins: 1, first: true });
+    return { ...body, worn: wear };
+  }
   props(at) {
     const l = [],
       put = (id, thing, p) => p && D(p, at) < 200 && l.push({ id: `road ${id}`, kind: 'small', thing, sig: thing, x: p.x, z: p.z, yaw: p.yaw ?? 0, done: 1 }); // prettier-ignore
     for (const h of this.own) {
-      const { thing } = ROAD[h.kind].call;
+      const { call } = ROAD[h.kind],
+        { thing } = call;
       if (thing && !h.did && h.at)
-        put(h.id, thing, h.kind === 'letter' ? { ...h.at, x: h.at.x + 0.9 } : h.at);
+        put(h.id, thing, h.kind === 'letter' || call.sole ? { ...h.at, x: h.at.x + 0.9 } : h.at);
       if (h.left === 'there' && h.lies) put(h.id, 'basket', h.spot);
     }
     return l;
@@ -410,6 +457,12 @@ export class Encounters {
   ended(h) {
     const s = ROADS[h.kind].ended[h.how]?.(this.words(h));
     if (s && !(h.how === 'robbed' && h.fought)) this.hint(s, 8);
+    if (h.how === 'follows') this.g.yard.adopt({ id: `road/${h.id}/${floor(this.day)}`, kind: 'dog', young: 0, coat: h.id % 4, mark: -1, name: 'Stay', x: h.at.x + 1, z: h.at.z + 1, yours: true, led: 'you', since: floor(this.day), from: { key: null, owner: h.dead, person: null, folk: null, stolen: false } }); // prettier-ignore
+  }
+  // A dog that stays by the one who lies there, or is being taken home: { id, kind, at, with } (happens.js draws it, with the other animals that go with somebody).
+  beasts() {
+    const { st } = this.g;
+    return this.own.filter(h => h.at && ROAD[h.kind].call.dog && (!h.did || h.left)).map(h => ({ id: `road ${h.id}`, kind: 'dog', coat: h.id % 4, at: h.at, with: () => (h.left ? { x: st.x, z: st.z, yaw: this.g.facing() } : { ...h.at, x: h.at.x - 0.6 }) })); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- what can be done
@@ -418,7 +471,7 @@ export class Encounters {
     if (!this.H || this.g.busy() || this.fight) return l;
     for (const h of this.own) {
       if (h.did && !h.back) continue;
-      if (h.kind === 'letter') {
+      if (ROAD[h.kind].call.dead) {
         const d = D(h.at, st);
         if (d < 3.6) l.push({ d: 0.3, label: `Look at ${h.met ? h.dead : 'whoever lies there'}`, act: () => (this.g.one.play('kneel', {}), this.#talks(h)) }); // prettier-ignore
         continue;
@@ -445,13 +498,15 @@ export class Encounters {
       }
       const ways = over || h.did || h.over ? [] : H.ways(h).filter(k => W.ways[k]?.do);
       return {
-        name: h.kind === 'letter' ? h.dead : h.other,
+        name: ROAD[h.kind].call.dead ? h.dead : h.other,
         text: [].concat(W.met(w)),
         replies: ways.map(k => [
           this.#line(W.ways[k].do, w),
           () => {
             H.choose(h, k);
-            over = !KINDS[h.kind].ways[k].stays;
+            // whoever lay there still does, when there is nothing more to be done about it
+            if (h.over && ROAD[h.kind].call.dead) this.still.push({ h, key: `${h.id} dead`, name: h.dead, ...h.at }); // prettier-ignore
+            over = !!(h.did || h.over);
             return [].concat(W.ways[k].says(this.words(h)));
           },
         ]),
@@ -474,12 +529,13 @@ export class Encounters {
     return [];
   }
   load() {
-    const h = this.own.find(h => h.left === 'carries');
-    return h ? 'a letter' : null;
+    const h = this.own.find(h => h.left === 'carries' && h.kind === 'letter');
+    return h?.kind === 'letter' ? 'a letter' : null;
   }
   clear() {
     this.out.clear();
     this.leaving = [];
+    this.still = []; // who stays lying where it was
     this.fight = null;
   }
   // For the list of places and for tests: one of that kind comes now.
@@ -489,6 +545,7 @@ export class Encounters {
     this.clear();
     H.mine.live = H.mine.live.filter(h => !KINDS[h.kind].road);
     for (const k in H.mine.had.you ?? {}) if (k.startsWith(kind + ' ')) delete H.mine.had.you[k];
+    delete H.mine.once?.[kind];
     let h = null;
     for (let i = 0; i < 40 && !h; i++) h = this.begin(kind);
     if (!h) return (this.hint('Nobody of that kind is about just now.', 6), null);

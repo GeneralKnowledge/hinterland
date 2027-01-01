@@ -67,7 +67,7 @@ await p.evaluate(() => {
     const E = g.encounters,
       towns = trade.set.nodes.filter(n => n.kind === 'town');
     g.shell.play();
-    for (const n of [null, ...towns]) {
+    for (const n of [null, ...(kind === 'rope' ? towns : towns.slice(0, 2))]) {
       if (n) {
         const at = g.errands.kinds.needs.sit(n, { from: 190, to: 420, best: 300 });
         if (!at) continue;
@@ -80,6 +80,42 @@ await p.evaluate(() => {
     const n = trade.nearNode(g.st, n => n.kind === 'town'),
       [id] = trade.happens.near(n).filter(id => id !== n.id && trade.happens.people(id).length > 2);
     if (kind === 'oldfolk') trade.note('hungry', trade.node[id], { to: id, w: 1 });
+    const [a, b] = Object.keys(trade.s.sides),
+      w = trade.happens.people(n.id)[0];
+    if (kind === 'rags') trade.note('overthrown', trade.node[trade.set.sides[a].seat], { by: trade.s.sides[a].ruler?.name ?? 'Berna', name: 'Oldric', to: a }); // prettier-ignore
+    if (kind === 'sentry') {
+      trade.s.war = null;
+      trade.note('peace', trade.node[id], { by: a, to: b });
+      trade.ledger.s.deeds.at(-1).day -= 41;
+    }
+    if (kind === 'double') trade.note('on the road', n, { node: n.id, what: 'spill', did: 'halves', by: 'you', name: 'you', of: 'Alda', second: 'Bern', good: 'fish' }); // prettier-ignore
+    if (kind === 'faithful') trade.note('trader killed', n, { name: 'Wendic', to: id });
+    if (kind === 'rope') trade.note('helped themselves', trade.node[id], { node: id, by: w.id, name: w.name, what: 'fish', n: 4 }); // prettier-ignore
+    // and those of wayside.js
+    const band = trade.s.bands?.list.find(b => b.men.length > 2),
+      F = trade.node[id];
+    trade.note('fight', n, { by: a, to: b, dead: 2, names: ['Torow', 'Aldic'] });
+    trade.note('broken', n, { by: a, to: 'g0', name: 'Ormud’s band' });
+    trade.note('burnt', F, { by: a, to: id, node: id });
+    trade.note('trader killed', n, { to: id, name: 'Neva' });
+    trade.note('cheat caught', F, { to: id, name: 'Kettild', n: 1 });
+    trade.note('hoard found', F, { by: 'Isketh', to: id, name: 'Coren' });
+    trade.note('crowned', n, { by: a, name: 'Joro', what: 'ruler' });
+    if (band) trade.note('made a custom', n, { by: band.id, what: 'dead', how: 'buries', of: 'the battle', did: 'sang' }); // prettier-ignore
+    if (band) trade.note('killed a bear', n, { by: band.id, name: band.men[0].n, what: 'Aldeth' });
+    trade.note('chased out', F, { to: id, name: 'Wenin', what: 'quack' });
+    trade.note('foraged', F, { by: a, to: id, node: id, n: 14 });
+    trade.note('clawed', F, { to: id, name: 'Hildow' });
+    trade.note('died waiting', F, { to: id, name: 'Hildan', of: 'Corild' });
+    const gang = trade.s.gangs.find(g => g.men.length > 3) ?? trade.s.gangs[0];
+    if (['bounty', 'socks', 'avenger', 'runaway'].includes(kind) && gang) {
+      Object.assign(gang, { x: n.x + 900, z: n.z });
+      for (let i = gang.men.length; i < 5; i++)
+        gang.men.push({ i: trade.s.next++, n: 'Orrin', tier: 1, hp: 1 });
+      trade.note('price set', n, { by: a, to: gang.id, name: gang.boss, n: 11 });
+      trade.note('trader killed', n, { by: gang.id, to: id, name: 'Neva' });
+    }
+    if (kind === 'sickline') trade.sickness.of = k => (k === n.id ? 0 : 0.3);
     for (let i = 0; i < 20; i++) if (E.go(kind) && fits(E.now)) return E.now;
     return null;
   };
@@ -90,16 +126,64 @@ await p.evaluate(() => {
   };
 });
 await look('first'); // it pauses once
-for (const kind of ['plea', 'warned', 'oldfolk', 'spill', 'spared', 'plan', 'letter', 'seeker']) {
+const STAND = [
+    'door',
+    'bearer',
+    'gravedigger',
+    'scarecrow',
+    'bearhead',
+    'singers',
+    'sickline',
+    'diggers',
+    'veteran',
+    'duel',
+    'debts',
+    'players',
+    'collectors',
+    'foragers',
+  ],
+  COME = [
+    'runaway',
+    'yields',
+    'heralds',
+    'quack',
+    'deserters',
+    'wedding',
+    'bounty',
+    'avenger',
+    'weather',
+
+    'socks',
+    'bitten',
+    'late',
+  ];
+for (const kind of [
+  'plea',
+  'warned',
+  'oldfolk',
+  'spill',
+  'spared',
+  'plan',
+  'letter',
+  'seeker',
+  'rags',
+  'sentry',
+  'riddler',
+  'double',
+  'faithful',
+  'rope',
+  ...STAND,
+  ...COME,
+]) {
   if (!wants(kind)) continue;
-  await part(kind, kind => {
+  await part(kind, ([kind, stand]) => {
     const E = game.encounters,
       h = comes(kind);
     if (!h) return { ok: false, none: true };
     const from = Math.hypot(h.at.x - game.st.x, h.at.z - game.st.z);
     run(60);
     const men = E.out.get(h.id) ?? [];
-    if (!men.length || ['spill', 'plan'].includes(kind)) {
+    if (!men.length || ['spill', 'plan', 'sentry', 'riddler', 'rope', ...stand].includes(kind)) {
       towards(h.at, 3.2);
       run(20);
     } else {
@@ -110,8 +194,8 @@ for (const kind of ['plea', 'warned', 'oldfolk', 'spill', 'spared', 'plan', 'let
     }
     const l = E.hands(game.st);
     window.hand = l[0];
-    return { ok: !!l.length, from, label: l[0]?.label, said: game.shell.last, seen: game.crowd.list.filter(o => o.p.keeps === 'road').map(o => [o.p.name, o.p.id, o.p.job, o.p.born, o.gear, o.wear, o.doing]) }; // prettier-ignore
-  }, kind); // prettier-ignore
+    return { ok: !!l.length, from, beside: [...game.happens.beside.all.values()].map(b => [b.kind, b.x - h.at.x, b.z - h.at.z]), label: l[0]?.label, said: game.shell.last, seen: game.crowd.list.filter(o => o.p.keeps === 'road').map(o => [o.p.name, o.p.id, o.p.job, o.p.born, o.gear, o.wear, o.doing]) }; // prettier-ignore
+  }, [kind, STAND]); // prettier-ignore
   await part(kind + ' page', () => {
     hand?.act();
     const l = page();

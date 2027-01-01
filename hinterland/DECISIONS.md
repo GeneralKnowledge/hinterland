@@ -515,6 +515,16 @@ Reuben: "add some more random encounters", look at Fallout: New Vegas "and kind 
   loses somebody in it has one fewer in the hills.
 - **Nobody opens a page on one.** They walk up, stop, and wait for an answer; walking on is one. At least a third of a day lies between two of them, and never at anybody's door.
 
+Later the same day he asked for special encounters, "like in Fallout New Vegas and other games", and, asked how often they should come: one in twenty minutes outside a village is fine "if we have
+enough for a bunch of stuff not to repeat. [...] I don't know why run into the same random encounter 15 times, or even twice"; and that we should build upon the written ones rather than rely on the
+system for variety.
+
+- **To the traveller none comes twice.** Once is once, whatever became of it. When all that fit have been, nobody comes; the small happenings and everything else go on. Villagers, of whom there are
+  hundreds, may each have the same kind.
+- **So there have to be many, and they are written by hand** (`base/wayside.js`, 26 of them beside the first nine). In three worlds 31 to 36 of the 41 found what they need within sixty days.
+- **Six there is only one of in a land** (`base/specials.js`). They are not jokes from outside: each needs something that is seldom so, and never comes to two people out of the same thing. One dog.
+- **A cause is still asked for,** and what is done is still done: the robber somebody knits socks for leaves the band, the one who gives up moves into the village, soldiers sent round the hill bring the food back.
+
 ## What kept odd peoples from forming (31 December 2026)
 
 Reuben: "if there's just one rule sitting there that stops these things forming, then we should change it", more runs, and the Battle Folk and the Fire Folk fleshed out in things other

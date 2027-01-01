@@ -14,6 +14,7 @@ const { hypot, max, min, sin, cos, atan2, exp } = Math,
     cat: { walk: 0.8, run: 7, stop: 1.6, way: 'cat' },
     pig: { walk: 0.8, run: 6, stop: 1.8, way: 'boar' },
     goat: { walk: 0.8, run: 7, stop: 1.6, way: 'goat' },
+    dog: { walk: 0.9, run: 8, stop: 1.7, way: 'dog' },
     wolf: { walk: 1.1, run: 9.2, stop: 2.1, way: 'wolf' },
   },
   LOST = 75, // further off than this it comes after by itself, and is there again

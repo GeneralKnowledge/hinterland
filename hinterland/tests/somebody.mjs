@@ -32,7 +32,7 @@ export const game = (seed = 1, day = 40) => {
       sample: () => 0,
       water: () => -9,
       busy: () => false,
-      grove: { around: () => [], tops: () => [] },
+      grove: { around: (x, z, r) => (r > 20 ? [{ d: { x: x + 5, z } }] : []), tops: () => [] },
       one: { play() {}, yaw: 0 },
       flight: {},
       deer: [],

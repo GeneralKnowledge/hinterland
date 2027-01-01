@@ -28,23 +28,112 @@ export function web(seed) {
   return p;
 }
 
-// A stork's nest: a heap of crossed sticks, about a metre across.
+// Made things of wood, coloured face by face and shaded as if lit from above.
+const BROWNS = [[0.23, 0.17, 0.1], [0.32, 0.25, 0.15], [0.16, 0.12, 0.08], [0.38, 0.33, 0.24]], // prettier-ignore
+  wood = () => {
+    const p = [],
+      c = [],
+      tri = (A, B, C, col) => {
+        const u = B.map((v, i) => v - A[i]),
+          w = C.map((v, i) => v - A[i]),
+          n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]],
+          lit = 0.55 + (0.45 * Math.abs(n[1] + 0.4 * n[0])) / (hypot(...n) || 1);
+        for (const v of [A, B, C]) {
+          p.push(...v);
+          c.push(...col.map(k => (k * lit) ** 2.2)); // (the renderer wants them linear)
+        }
+      },
+      // a stick from A to B, three-sided, thinner at B
+      stick = (A, B, r, col, thin = 0.5) => {
+        const d = B.map((v, i) => v - A[i]),
+          l = hypot(...d) || 1,
+          s = hypot(d[0], d[2]) > 0.01 * l ? [d[2], 0, -d[0]] : [1, 0, 0],
+          m = hypot(...s),
+          e = s.map(v => v / m),
+          f = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]].map(v => v / l), // prettier-ignore
+          ring = (P, k) => [0, 2.1, 4.2].map(a => P.map((v, i) => v + (e[i] * cos(a) + f[i] * sin(a)) * k)), // prettier-ignore
+          a = ring(A, r),
+          b = ring(B, r * thin);
+        for (let i = 0; i < 3; i++) {
+          const j = (i + 1) % 3;
+          tri(a[i], a[j], b[j], col);
+          tri(a[i], b[j], b[i], col);
+        }
+      },
+      mesh = () => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+        return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); // prettier-ignore
+      };
+    return { tri, stick, mesh };
+  };
+
+// A stork's nest: a deep, ragged bowl of sticks a good metre across, built up over years, with ends poking out all round and some hanging down the roof.
 export function heap(seed) {
-  const p = [],
-    h = (i, k) => own(`${seed} ${i}`, k);
-  for (let i = 0; i < 90; i++) {
-    const a = h(i, 3511) * 2 * PI,
-      r = 0.28 + 0.24 * h(i, 3512),
-      b = a + 0.9 + 0.9 * h(i, 3513),
-      y = 0.22 * h(i, 3514) - 0.06,
-      w = 0.025,
-      A = [sin(a) * r, y, cos(a) * r],
-      B = [sin(b) * r, y + 0.1 * (h(i, 3515) - 0.5), cos(b) * r];
-    p.push(...A, ...B, B[0], B[1] + w, B[2], ...A, B[0], B[1] + w, B[2], A[0], A[1] + w, A[2]);
+  const W = wood(),
+    h = (i, k) => own(`${seed} ${i}`, k),
+    N = 13,
+    // [out, up] from the middle: the underside, the rim, and the hollow
+    SHAPE = [[0.06, -0.42], [0.3, -0.24], [0.5, -0.02], [0.54, 0.12], [0.4, 0.15], [0.2, 0.05], [0.01, 0.04]], // prettier-ignore
+    ring = SHAPE.map(([r, y], k) =>
+      Array.from({ length: N }, (_, i) => {
+        const a = ((i + 0.5 * (k % 2)) / N) * 2 * PI,
+          m = r * (0.8 + 0.4 * h(i + k * N, 3511));
+        return [sin(a) * m, y + 0.07 * (h(i + k * N, 3512) - 0.5), cos(a) * m];
+      }),
+    );
+  for (let k = 0; k + 1 < ring.length; k++)
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N,
+        col = BROWNS[floor(h(i + k * N, 3513) * 3)];
+      W.tri(ring[k][i], ring[k][j], ring[k + 1][j], col);
+      W.tri(ring[k][i], ring[k + 1][j], ring[k + 1][i], col);
+    }
+  for (let i = 0; i < 170; i++) {
+    const a = h(i, 3514) * 2 * PI,
+      up = h(i, 3515),
+      r = 0.25 + 0.3 * sin(min(1, up * 1.3) * PI * 0.6),
+      A = [sin(a) * r, -0.3 + 0.46 * up, cos(a) * r],
+      // round the bowl more than out of it
+      b = a + (h(i, 3516) < 0.5 ? -1 : 1) * (1.05 + 0.6 * h(i, 3517)),
+      l = 0.25 + 0.4 * h(i, 3518),
+      B = [A[0] + sin(b) * l, A[1] + 0.22 * (h(i, 3519) - 0.5), A[2] + cos(b) * l];
+    W.stick(A, B, 0.012 + 0.012 * h(i, 3520), BROWNS[floor(h(i, 3521) * 4)]);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x4a3a28, side: THREE.DoubleSide }));
+  for (let i = 0; i < 9; i++) {
+    const a = h(i, 3522) * 2 * PI,
+      A = [sin(a) * 0.42, 0, cos(a) * 0.42],
+      r = 0.6 + 0.15 * h(i, 3523);
+    W.stick(A, [sin(a + 0.2) * r, -0.25 - 0.35 * h(i, 3524), cos(a + 0.2) * r], 0.014, BROWNS[i % 4]);
+  }
+  return W.mesh();
+}
+
+// What a web is strung on: threads from its rim to the trunk, D along x from its middle, and on the other side to a dead stick stood in the ground.
+export function rig(seed, D, drop) {
+  const q = k => own(seed, k),
+    // the stick: a little beyond the web, crooked, with a twig or two
+    X = -0.66,
+    foot = [X - 0.1, -drop - 0.15, 0.06],
+    knee = [X + 0.03 * (q(3531) - 0.5), -drop * 0.35, -0.02],
+    top = [X + 0.08, 0.6, 0.02],
+    W = wood();
+  W.stick(foot, knee, 0.028, BROWNS[2], 0.75);
+  W.stick(knee, top, 0.021, BROWNS[2], 0.3);
+  W.stick(knee, [X - 0.22, knee[1] + 0.3, 0.05], 0.011, BROWNS[0], 0.25);
+  W.stick([X + 0.05, 0.28, 0.01], [X - 0.08, 0.52, -0.03], 0.008, BROWNS[0], 0.25);
+  const rim = (x, y) => [sin(atan2(x, y)) * 0.46, cos(atan2(x, y)) * 0.46, 0],
+    threads = [
+      [rim(1, 1.2), [D, 0.62, 0]],
+      [rim(1, 0), [D, 0.06, 0]],
+      [rim(1, -1), [D, -0.48, 0]],
+      [rim(-0.5, 1), top],
+      [rim(-1, 0), [X + 0.04, 0.02, 0]],
+      [rim(-1, -1.3), [knee[0], knee[1], knee[2]]],
+      [rim(0.15, -1), [0.12, -drop, 0]],
+    ];
+  return { stick: W.mesh(), lines: threads.flat(2) };
 }
 
 // Where storks build in a city: the point of the highest roofed tower of its wall, [x, y, z] in the world, or null.
@@ -107,30 +196,47 @@ export class Roosts {
       }
   }
   // ---- spiders
+  // How bright what is made here should be drawn: these things have no light of their own.
+  #light() {
+    return 0.16 + 0.84 * min(1, max(0, (this.g.edge.stage.sky?.sun.y ?? 1) * 3));
+  }
+  // t: a tree's trunk, { x, z, girth }.
   #hang(t, key) {
     const a = own(key, 3502) * 6.28,
-      x = t.x + sin(a) * ((t.r ?? 0.3) + 0.5),
-      z = t.z + cos(a) * ((t.r ?? 0.3) + 0.5),
-      y = this.land.h(x, z) + 0.7 + own(key, 3503) * 0.8,
-      at = { x, y, z },
-      geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(web(key), 3));
-    const mesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xd8d8d0, transparent: true, opacity: 0.4, depthWrite: false })); // prettier-ignore
+      D = 0.62, // from the middle of the web to the bark
+      out = (t.girth ?? 0.3) * 0.9 + D,
+      x = t.x + sin(a) * out,
+      z = t.z + cos(a) * out,
+      ground = this.land.h(x, z),
+      drop = 0.75 + own(key, 3503) * 0.6,
+      at = { x, y: ground + drop, z },
+      geo = new THREE.BufferGeometry(),
+      // (to well inside the trunk, which hides the end of the thread)
+      R0 = rig(key, D + (t.girth ?? 0.3) * 0.5, drop);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...web(key), ...R0.lines], 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xd8d8d0, transparent: true, opacity: 0.45, depthWrite: false })), // prettier-ignore
+      mesh = new THREE.Group();
+    mesh.add(lines, R0.stick);
     mesh.rotation.y = a + PI / 2;
     const placed = this.g.edge.stage.put(mesh, at, false);
-    const spider = this.#make('spider', x, y, z, { coat: +(own(key, 3504) < 0.5), size: R(1.8, 2.6), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
-    return { at, mesh, placed, spider, a: a + PI / 2, fly: R(8, 30), to: null };
+    const spider = this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(1.8, 2.6), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
+    return { at, mesh, lines, stick: R0.stick, placed, spider, a: a + PI / 2, fly: R(8, 30), to: null };
   }
   #unhang(w) {
     this.g.edge.stage.take(w.placed);
-    w.mesh.geometry.dispose();
-    w.mesh.material.dispose();
+    for (const m of [w.lines, w.stick]) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
     this.g.smalls.take(w.spider);
   }
   #spider(w, dt, who, rain) {
     const b = w.spider,
       near = hypot(w.at.x - who.x, w.at.z - who.z) < 1.4;
-    w.mesh.visible = !rain;
+    w.lines.visible = !rain;
+    const lit = this.#light();
+    w.stick.material.color.setScalar(lit);
+    w.lines.material.color.setScalar(0.85 * lit);
     // where in the web it is: [along, up] from the middle
     let u = 0,
       v = 0;
@@ -172,7 +278,7 @@ export class Roosts {
     if (this.storks?.c !== c) {
       this.#leave();
       const [x, y, z] = top,
-        nest = { x, y: y + 0.2, z };
+        nest = { x, y: y + 0.26, z };
       // wet ground to feed in, outside the walls
       let field = null;
       for (let k = 0; k < 40 && !field; k++) {
@@ -186,13 +292,14 @@ export class Roosts {
       const s = (this.storks = { c, nest, field, all: [], t: 20, away: 'feeds' });
       s.stays = this.#make('stork', x + 0.35, nest.y, z, { fly: true });
       s.goes = this.#make('stork', field.x, this.land.h(field.x, field.z), field.z, { size: 1.04 });
-      s.young = season === 0 || part < 1 ? [0, 1, 2].map(i => this.#make('stork', x - 0.3 + 0.2 * i, nest.y - 0.25, z - 0.25 + 0.2 * (i % 2), { size: season ? 0.7 : 0.4, fly: true })) : []; // prettier-ignore
+      s.young = season === 0 || part < 1 ? [0, 1, 2].map(i => this.#make('stork', x - 0.3 + 0.2 * i, nest.y - 0.06, z - 0.25 + 0.2 * (i % 2), { size: season ? 0.7 : 0.4, fly: true })) : []; // prettier-ignore
       s.all.push(s.stays, s.goes, ...s.young);
       s.heap = heap(`${x | 0},${z | 0}`);
-      s.placed = this.g.edge.stage.put(s.heap, { x, y, z }, false);
+      s.placed = this.g.edge.stage.put(s.heap, { x, y: y + 0.2, z }, false);
     }
     const s = this.storks,
       { stays, goes, nest, field } = s;
+    s.heap.material.color.setScalar(this.#light());
     s.t -= dt;
     // on the nest: preens, looks about, and now and then throws its head back and clatters
     s.clatter = (s.clatter ?? R(6, 25)) - dt;

@@ -78,8 +78,9 @@ test('every way of every kind can be gone, by somebody of the land, and the worl
           break;
         }
       }
-    t.advance(t.day + 20); // somebody who carries something to another town is on the road for longer than a week
-    assert.ok(!H.s.live.some(h => KINDS[h.kind].road && h.did && !h.over && h.kind !== 'warned'), 'it comes to an end'); // prettier-ignore
+    const until = t.day;
+    t.advance(until + 20); // somebody who carries something to another town is on the road for longer than a week, and others have set out since
+    assert.ok(!H.s.live.some(h => h.day <= until && KINDS[h.kind].road && h.did && !h.over && h.kind !== 'warned'), 'it comes to an end'); // prettier-ignore
   }
   assert.deepEqual(all.filter(k => !gone.has(k)), []); // prettier-ignore
 });

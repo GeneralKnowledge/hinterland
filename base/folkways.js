@@ -227,7 +227,7 @@ export const ASKS = {
     digs: [a => 0.3 * a.craft + 0.3 * a.endure, () => 'they dig, every day a little deeper, and do not say what for'],
     sweeps: [a => 0.5 * a.order + 0.2 * a.show, () => 'they sweep the ground before the fire until not a leaf lies on it, and begin again'],
     sings: [a => 0.5 * a.show + 0.2 * a.mercy, () => 'they sing the same song from sunrise until noon'],
-    waits: [(a, c) => 0.4 * c.grief + 0.2 * a.endure, k => `they keep a second bed made up, for ${/^(a|an|the) /.test(k.of) ? 'whoever comes with ' + k.of : 'whoever may come yet'}`],
+    waits: [(a, c) => 0.4 * c.grief + 0.2 * a.endure, k => `they keep room for one more under some branches, for ${/^(a|an|the) /.test(k.of) ? 'whoever comes with ' + k.of : 'whoever may come yet'}`],
   },
   // who does the hard work
   work: {
@@ -391,7 +391,7 @@ export class Folkways {
       },
       says: {}, live: { road: 0.2, beg: 0.2, barter: 0.2, till: 0.2, ruins: 0.2 }, has: {}, finds: [], kept: [], worn: null, wear: null, forbids: null,
     }; // prettier-ignore
-    for (const k in b.folk.admire) b.folk.admire[k] = round(clamp(b.folk.admire[k]) * 1000) / 1000 + 0; // + 0: never -0, which is another number once it is saved
+    for (const k in b.folk.admire) b.folk.admire[k] = round(clamp(b.folk.admire[k]) * 1000) / 1000 + 0;
     return b.folk;
   }
   // Those who split off keep what they believe, and nobody they held.
@@ -407,7 +407,7 @@ export class Folkways {
       old = 1 / (1 + min(1.5, 0.03 * (F.told ?? 0))); // but never so slow that nothing could turn them any more
     F.told = (F.told ?? 0) + 1;
     // what nothing has to do with for a long time is thought of less
-    for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * (1000 - 15 * old)) / 1000 + 0;
+    for (const k of ADMIRE) if (!(k in by)) F.admire[k] = round(F.admire[k] * (1000 - 15 * old)) / 1000 + 0; // + 0: a saved world knows no -0
     for (const k in by) if (k in F.admire) F.admire[k] = round(clamp(F.admire[k] + by[k] * n * old * (1 - 0.6 * abs(F.admire[k]))) * 1000) / 1000 + 0; // prettier-ignore
   }
   // Everything one may look at to say what happens, or to answer something.

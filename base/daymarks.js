@@ -100,15 +100,36 @@ export const daymarks = {
     stick(b, [x + 2.25, y + 0.1, z + 0.15], [x + 2.4, y + 1.55, z + 0.12], 0.018, w);
     for (let i = 0; i < 9; i++) stick(b, [x + 2.25 + 0.03 * (i - 4), y + 0.02, z + 0.18], [x + 2.29, y + 0.5, z + 0.15], 0.012, { mat: STRAW, ...no }); // prettier-ignore
   },
-  // a bed with a good blanket, under a roof of its own, that nobody has slept in
+  // a few branches leant against a pole, and dry stuff on the ground below: room for one more to lie, and nobody has lain there
   waits(b, h, of, token) {
     const [x, z] = HABIT,
-      y = h(x, z);
-    for (const [u, v, t] of [[-1, -1.3, 1.5], [1, -1.3, 1.5], [-1, 1.3, 2], [1, 1.3, 2]]) drum(b, [x + u, h(x + u, z + v) - 0.3, z + v], [x + u, y + t, z + v], 0.055, w, 6); // prettier-ignore
-    for (let i = 0; i < 8; i++) stick(b, [x - 1.15 + 0.33 * i, y + 1.45, z - 1.55], [x - 1.15 + 0.33 * i, y + 2.1, z + 1.55], 0.06, { mat: STRAW, ...no }); // prettier-ignore
-    b.block(x, y - 0.05, z - 0.1, 1.05, 0.38, 2.05, { mat: STRAW, ...no });
-    b.block(x, y + 0.33, z + 0.12, 1.12, 0.09, 1.5, { ...rag(11), ...no });
-    b.block(x, y + 0.33, z - 0.85, 0.7, 0.15, 0.34, pale);
-    if (of) token(b, of, [x + 0.85, y + 1.35, z + 1.25], 0.4, 2, 0.8);
+      top = s => h(x + 1.15 * s, z + 0.7) + 1.2 + 0.1 * s;
+    for (const s of [-1, 1]) {
+      const X = x + 1.15 * s,
+        y = h(X, z + 0.7);
+      stick(b, [X + 0.1 * s, y - 0.25, z + 0.78], [X, top(s) + 0.05, z + 0.7], 0.04, w);
+      stick(b, [X, top(s) - 0.12, z + 0.7], [X - 0.05 * s, top(s) + 0.14, z + 0.84], 0.025, w); // the fork it lies in
+    }
+    stick(b, [x - 1.5, top(-1) - 0.02, z + 0.72], [x + 1.45, top(1) + 0.03, z + 0.7], 0.038, w);
+    // no two of them as long or as thick as each other, and one has slid down
+    for (let i = 0; i < 11; i++) {
+      const u = x - 1.2 + 0.235 * i + 0.1 * (chance(i, 13) - 0.5),
+        v = u + 0.5 * (chance(i, 14) - 0.5),
+        back = z - 0.95 - 0.35 * chance(i, 15),
+        over = i === 7 ? -0.35 : 0.12 + 0.3 * chance(i, 16),
+        low = h(v, back) - 0.05,
+        high = top((u - x) / 1.15) + 0.05,
+        rise = (high - low) / (z + 0.7 - back);
+      stick(b, [v, low, back], [u + (u - v) * 0.1, high + rise * over, z + 0.7 + over], 0.022 + 0.03 * chance(i, 17), w); // prettier-ignore
+    }
+    for (let i = 0; i < 46; i++) {
+      const a = 6.3 * chance(i, 18),
+        X = x + 1.7 * (chance(i, 19) - 0.5),
+        Z = z - 0.1 + 1.1 * (chance(i, 20) - 0.5),
+        y = h(X, Z) + 0.03 + 0.05 * chance(i, 21),
+        l = 0.2 + 0.16 * chance(i, 22);
+      stick(b, [X - l * sin(a), y, Z - l * cos(a)], [X + l * sin(a), y + 0.05 * chance(i, 23), Z + l * cos(a)], 0.014, { mat: i % 3 ? STRAW : EARTH, ...no }); // prettier-ignore
+    }
+    if (of) token(b, of, [x + 0.95, top(1) - 0.3, z + 0.75], 0.4, 2, 0.8);
   },
 }; // prettier-ignore

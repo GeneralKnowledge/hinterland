@@ -64,17 +64,17 @@ test('only whoever would knock their head bends, and then far enough', () => {
 test('in a world everybody has it from their parents, also those who are born later', () => {
   const apart = [];
   let born = 0;
-  for (let seed = 1; seed <= 4; seed++) {
+  for (let seed = 1; seed <= 12 && (apart.length < 12 || !born); seed++) {
     const w = new World(shire(-1, 1).set, seed, null, 0),
       before = new Set(Object.keys(w.s.people));
     w.advance(8 * YEAR);
     for (const p of Object.values(w.s.people)) {
       assert.equal(typeof p.grows, 'number');
+      if (!before.has(String(p.id)) && p.parents.length) born++;
       const both = p.parents.map(i => w.who(i)?.grows).filter(v => v !== undefined);
       if (both.length === 2) apart.push(p.grows - 0.45 * (both[0] + both[1]));
-      born += !before.has(String(p.id)) && p.parents.length > 0;
     }
   }
   assert.ok(born, 'nobody was born');
-  assert.ok(apart.length > 3 && spread(apart) < 1.3, `${apart.length} ${spread(apart)}`);
+  assert.ok(apart.length >= 12 && spread(apart) < 1.3, `${apart.length} ${spread(apart)}`);
 });

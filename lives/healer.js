@@ -244,13 +244,14 @@ export class Healer {
     if (u?.ill !== ill) return;
     delete s.under[p];
     const e = b.tell('healed', { by: u.by, to: p, place: b.place(p), why: [ill], w: 2 }),
-      h = L.home(p);
-    for (const q of b.members(h)) if (L.age(q) > 5) L.hear(q, e);
+      [h, hers] = [L.home(p), L.home(u.by)];
+    if (h) for (const q of b.members(h)) if (L.age(q) > 5) L.hear(q, e);
     if (u.by !== this.id) return;
     L.hear(u.by, e);
+    if (!h || !hers) return; // one of the two has no house by now: out in the wood, or gone on
     const what = ['bread', 'eggs', 'cheese', 'flour', 'grain'].find(k => L.lasts(h) > 4 && L.has(h, k) >= 3);
-    if (what) b.take(h, L.home(u.by), what, 3);
-    else if (L.has(h, 'coin') >= 12) b.take(h, L.home(u.by), 'coin', 2);
+    if (what) b.take(h, hers, what, 3);
+    else if (L.has(h, 'coin') >= 12) b.take(h, hers, 'coin', 2);
   }
   // It was not enough. h: the household they are missing from.
   lost(p, h, died) {

@@ -1109,7 +1109,17 @@ export class World {
     const { s } = this;
     if (typeof p.away === 'string') s.roads[p.away].post = s.roads[p.away].post.filter(i => i !== p.id);
     for (const c of s.parties) if (c.who.includes(p.id)) c.who = c.who.filter(i => i !== p.id);
+    for (const c of s.parties) if (!c.who.length && c.coin > 0) this.#found(c);
     s.parties = s.parties.filter(c => c.who.length);
+  }
+  // Nobody is left of a party. What coin they had is found sooner or later, and spent where people live nearest to there.
+  #found(c) {
+    const { s, set } = this,
+      [x, z] = c.P ?? set.places[c.to]?.at ?? set.places[c.from].at,
+      far = id => Math.hypot(set.places[id].at[0] - x, set.places[id].at[1] - z),
+      l = Object.keys(s.places).filter(id => id !== set.mouth && s.places[id].folk);
+    if (l.length) s.places[l.reduce((a, o) => (far(o) < far(a) ? o : a))].coin += c.coin;
+    c.coin = 0;
   }
   // Iron is not made here any more: it is taken out of what others left. When one ruin gives out the next is opened, and some people mind.
   #dig(id, n) {
@@ -1606,11 +1616,13 @@ export class World {
       ...o,
     };
     for (const p of who) p.away = c.id;
+    if (from === this.set.mouth) this.#paid(-c.coin); // what newcomers bring comes from there
     s.parties.push(c);
     return c;
   }
   #home(c) {
     const { s } = this;
+    if (!c.who.length && c.coin > 0) this.#found(c);
     for (const i of c.who) {
       const p = s.people[i];
       if (p.away === c.id) p.away = null;
@@ -2138,6 +2150,7 @@ export class World {
         p.gone = this.day;
         p.away = null;
       }
+      this.#paid(c.coin);
       s.parties = s.parties.filter(o => o !== c);
       return;
     } // newcomers who thought better of it: nobody settles at the edge of the map
@@ -2186,6 +2199,7 @@ export class World {
             p.gone = this.day;
             p.away = null;
           }
+          this.#paid(c.coin);
           s.parties = s.parties.filter(o => o !== c);
           return;
         }

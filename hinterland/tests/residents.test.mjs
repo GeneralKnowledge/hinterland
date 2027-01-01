@@ -183,15 +183,18 @@ test('whoever has died since is given nothing and robbed of nothing, and what th
   assert.deepEqual([p.coin, p.bread, p.name, !!p.gone], [0, 0, 'Ama', true]);
 });
 test('whoever goes away for good is gone from their house, and nobody small is left alone', () => {
-  const { F, V, street } = world(4),
+  const { F, V, street, trade } = world(4),
     free = F.at(TOWN).filter(p => p.free),
     { L, b } = V,
     small = F.at(TOWN).find(p => !p.free);
   assert.ok(free.length, 'somebody could go');
   const [p] = free,
-    n = L.people().length;
+    n = L.people().length,
+    [had, purse] = [L.coin(), trade.purses.of(p.node)],
+    node = p.node;
   p.gone = 'wild';
   assert.equal(L.people().length, n - 1);
+  assert.ok(Math.abs(had - L.coin() - (trade.purses.of(node) - purse)) < 1e-6, 'what they took along was spent before they went');
   assert.equal(p.gone, 'wild');
   assert.ok(p.name, 'and is still spoken of by name');
   assert.ok(b.w.events.some(e => e.kind === 'wentoff' && e.by === p.id));

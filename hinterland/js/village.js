@@ -178,7 +178,7 @@ export class Village {
       this.#housed();
       this.#tells();
       this.names.look();
-      this.#gone();
+      for (const e of this.#went()) this.#gone(e);
       this.#late();
       this.#news();
     }
@@ -198,15 +198,16 @@ export class Village {
   #asked() {
     if (!this.L || !this.g.living?.running) this.#catch();
   }
-  // Whoever has gone on from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
-  #gone(
-    e = this.b.w.events.findLast(
-      e =>
-        (e.kind === 'wandered' ||
-          (e.kind === 'wentoff' && /^(a (trade|master)|nowelcome|the road)$/.test(e.what))) &&
-        e.day === this.b.day,
-    ),
-  ) {
+  // Whoever has gone on today from the wood round here to somewhere else (lives/law.js), or left by themselves, is on the road, and may turn up in another place.
+  #went() {
+    const l = this.b.w.events,
+      k = l.findLastIndex(e => e.day < this.b.day);
+    return l.slice(k + 1).filter(e => e.kind === 'wandered' || (e.kind === 'wentoff' && /^(a (trade|master)|nowelcome|the road)$/.test(e.what))); // prettier-ignore
+  }
+  #from(e) {
+    return 'wood:' + (e.place === this.L.at.village ? FARM : TOWN);
+  }
+  #gone(e) {
     // prettier-ignore
     const { trade } = this.g.roads ?? {},
       p = e?.by;
@@ -215,7 +216,7 @@ export class Village {
     const x = this.b.get(p),
       t = this.L.temper(p);
     for (const [k, n] of Object.entries(this.L.learning.s?.knows[p] ?? {})) trade.lives.learns(p, k, n); // what they have learned they take along
-    trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, hues: this.L.hues(p), mind: p, ...(this.L.afar.of(p) && { afar: structuredClone(this.L.afar.of(p)) }) }] }); // prettier-ignore
+    trade.residents.leaves({ from: this.#from(e), why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, hues: this.L.hues(p), mind: p, ...(this.L.afar.of(p) && { afar: structuredClone(this.L.afar.of(p)) }) }] }); // prettier-ignore
   }
   // Once a day, whoever is near or not: the carts and the villages tell each other, always as things stand in the morning.
   #tells() {
@@ -234,7 +235,7 @@ export class Village {
     if (!trade || this.#before()) return;
     for (let i = b.w.events.length; i-- > from && b.w.events[i].day >= b.day - 1;) {
       const e = b.w.events[i],
-        node = e.place === L.at.village ? 'wood:' + FARM : 'wood:' + TOWN;
+        node = this.#from(e);
       if (e.day === b.day && e.by !== L.rest.you && e.to !== L.rest.you) ofVillage(trade, node, e, id => id && b.get(id).name, id => id); // prettier-ignore
     }
   }
@@ -986,7 +987,9 @@ export class Village {
     }
     if (why === 'dead') return this.back(id, { by: 'you', dead: true });
     const e = this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid'].includes(why) ? why : null);
-    if (e && why !== 'wild') this.#gone(this.b.get(e));
+    const left = e && this.b.get(e);
+    if (left && why !== 'wild') this.#gone(left);
+    else if (left?.n) this.g.roads?.trade?.purses.put(this.#from(left), left.n); // there is nothing to buy out there: it goes on what one needs for it
     this.done = -1;
   }
   // How it went for them. by: 'you' where it was the traveller's doing.

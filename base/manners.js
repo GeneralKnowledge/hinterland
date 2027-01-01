@@ -34,7 +34,7 @@ export class Manners {
   }
   get s() {
     const { c } = this.court;
-    return (c.ways ??= { next: Math.round(this.court.trade.day + YEAR * (0.3 + 5 * this.r())), of: {}, came: [], high: {}, low: {}, ours: [], law: null, apart: null }); // prettier-ignore
+    return (c.ways ??= { next: Math.round(this.court.trade.day + YEAR * (1 + 20 * this.r())), of: {}, came: [], high: {}, low: {}, ours: [], law: null, apart: null }); // prettier-ignore
   }
   r() {
     return this.court.trade.r('manners');
@@ -111,9 +111,9 @@ export class Manners {
   // The world has only just begun: in some cities a great house goes back to somebody who came long ago.
   begin() {
     const { court, s } = this;
-    if (this.r() > 0.4) return;
+    if (this.r() > 0.1) return; // most worlds never see it, and that is as it should be
     const h =
-        (this.r() < 0.35 && court.house(court.lord)) ||
+        (this.r() < 0.25 && court.house(court.lord)) ||
         court.houses[Math.floor(this.r() * court.houses.length)],
       p = h && court.members(h).sort((a, b) => a.born - b.born)[0];
     if (!p || p.you) return;
@@ -181,7 +181,7 @@ export class Manners {
       call = land(key).call[Math.floor(2.5 * this.r() ** 1.3)],
       body = CALLS[call].body,
       room = court.houses.filter(h => court.members(h).length < 8);
-    s.next = Math.round(this.day + YEAR * (4 + 9 * this.r()));
+    s.next = Math.round(this.day + YEAR * (10 + 20 * this.r()));
     if (!room.length || !court.lord) return;
     // whoever can fight is taken on by whoever rules; the others by the house that can use them, which is the one with money and few people
     const h = (body && room.find(h => h.id === court.lord.house)) || room.reduce((a, b) => (b.coin / (1 + court.members(b).length) > a.coin / (1 + court.members(a).length) ? b : a)), // prettier-ignore

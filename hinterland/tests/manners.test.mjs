@@ -82,7 +82,7 @@ test('in worlds left to themselves a child of theirs has less of it, and everyth
     'all are to',
     'need not any more',
   ];
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 1; seed <= 60 && far < 4; seed++) {
     const t = begun(seed);
     for (const s of t.sides) {
       const W = t.court(s).ways;

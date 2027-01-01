@@ -2091,6 +2091,16 @@ export class Lives {
     }
     return paid;
   }
+  // They have the stranger in, and share what there is with somebody hungry. Says whether the stranger has eaten.
+  hosts(p, hungry = true) {
+    const { b, you } = this,
+      what = hungry && FOOD.find(k => this.has(this.home(p), k) >= 1),
+      e = b.tell('hosted', { by: p, to: you, what: what || null, place: b.place(p), w: 1 });
+    if (what) this.sell(p, what, 1, 0);
+    this.hear(p, e);
+    for (const q of b.members(this.home(p))) if (q !== p && this.age(q) >= 14) this.hear(q, e);
+    return !!what;
+  }
   // The stranger buys something from somebody's household, or takes it (coin 0). Says how much of it there was.
   sell(p, what, n, coin) {
     const h = this.home(p),

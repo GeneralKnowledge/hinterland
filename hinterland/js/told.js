@@ -4,6 +4,8 @@ import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
 import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
+import { ARMS } from 'base/arms.js';
+import { words as holds } from 'base/ownroom.js';
 import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { toldOf } from 'base/encounters.js';
 import { CREATURES, THINGS } from 'base/happens.js';
@@ -200,6 +202,26 @@ export function told(e, name, when) {
       return up(`${e.by} stopped waiting by the road outside ${to}.`);
     case 'built':
       return up(`${by} built ${`a ${e.what === 'shaped' ? 'cabin' : e.what}`}.`);
+    case 'took from a chest':
+      return up(
+        `${e.name} of ${name(e.node)} came home with ${holds(e.took, i => ARMS[i].name)}, out of ${e.to === 'you' ? 'your' : 'somebody’s'} chest, in a cabin where nobody was.`,
+      );
+    case 'brought it back':
+      return up(
+        `${e.name} of ${name(e.node)} went out to a cabin and put ${holds(e.took, i => ARMS[i].name)} back into the chest there.`,
+      );
+    case 'asked for it back':
+      return up(
+        `${by} asked ${e.name} of ${name(e.node)} for what was gone from a chest, and will have it back.`,
+      );
+    case 'would not give it back':
+      return up(
+        `${by} asked ${e.name} of ${name(e.node)} for what was gone from a chest, and did not get it.`,
+      );
+    case 'let them keep it':
+      return up(
+        `${by} knew that ${e.name} of ${name(e.node)} had been at the chest, and let them keep ${holds(e.took, i => ARMS[i].name)}.`,
+      );
     case 'moved in':
       return up(`${e.name} moved into an empty cabin.`);
     case 'given':

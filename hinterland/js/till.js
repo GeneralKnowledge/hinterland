@@ -15,6 +15,7 @@ export class Till {
   get all() {
     const { g } = this;
     let n = g.roads.trade.purses.all + (g.st.bag.coin ?? 0);
+    for (const o of Object.values(g.ledger.s.made)) for (const p of o.has ?? []) n += p.holds?.coin ?? 0; // in their chest (ownroom.js)
     for (const A of Object.values(g.farms.life.s?.at ?? {})) n += (A.purse ?? 0) + sum(A.homes);
     for (const { street } of g.cities) {
       const s = street?.street?.s;

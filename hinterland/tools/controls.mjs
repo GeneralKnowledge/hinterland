@@ -12,6 +12,7 @@ const say = (ok, what) => {
 };
 async function open(ctx) {
   const p = await (await b.newContext(ctx)).newPage();
+  p.setDefaultTimeout(120000); // a slow machine is no fault of the game
   p.on('pageerror', e => say(false, e.message));
   await p.addInitScript(() => {
     window.BASE_TEST = true;

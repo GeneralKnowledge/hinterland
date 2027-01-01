@@ -611,7 +611,7 @@ export class Lives {
   // Children with nobody left go to the nearest relative who will have them.
   #orphans(h, why) {
     const { b } = this;
-    if (!b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
+    if (!h || !b.is(h) || !b.members(h).length || b.members(h).some(p => this.age(p) >= 14)) return;
     if (this.poor.is(h)) return; // they go on asking at the doors: poor.js
     const kids = b.members(h),
       near = q => Math.max(...kids.map(k => this.kin.blood(k, q)?.near ?? 0)) + 0.3 * this.temper(q).kind,

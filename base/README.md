@@ -147,6 +147,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `wayside.js`, `specials.js` | More meetings on the road, written one by one, and those there is only one of in a whole land. They put themselves among the others |
 | `waymade.js` | Meetings on the road that nobody has written: what has happened (`FACTS`), who could come because of it (`ROLES`), what they want, what they do not say, what one can do. What is done is a deed, and brings the next one. A new kind of deed needs one line in `FACTS` |
 | `sickness.js` | Illness in the whole land, one share for each place, carried by those who travel (`trade.sickness`) |
+| `roadword.js` | What each place of `trade.js` says of the roads: what happened to its own carts, was found near by or was told by carts that came in; less of it for a driver who has come and gone for years (`trade.roadword`) |
 | `tales.js` | What is told of a deed, place by place: it goes along with whoever travels and changes on the way, a place keeps a few, a seat with birds hears it as it was; and the name a place gives to somebody it knows only by how they do things (`trade.tales`, off unless `set.tales`) |
 | `ledger.js` | What a world never forgets: deeds, felled trees, buildings and whose they are |
 | `trade.js` | Farms, towns and cities that feed each other, robbers, guards, bounties, rulers, wars. No drawing in it. `book(id)`: the numbers of a town, for a `World` that shows the same place (`share` in `world.js`, `book` in `realms.js`) |

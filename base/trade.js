@@ -17,6 +17,7 @@
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
 //   crossings: where a house beside the road could live, as inns.js has it,
 //   ports: [{ node, boats, ... }] the towns that live off the sea, as ports.js has it; such a node has no craft }
+import { Roadword } from './roadword.js';
 import { easiest } from './easiest.js';
 import { Lies } from './lies.js';
 import { Horses } from './horses.js';
@@ -98,6 +99,7 @@ export class Trade {
       return { ...r, d, long: l };
     });
     this.known = new Map();
+    this.roadword = new Roadword(this);
     this.books = new Map();
     this.ends = {};
     this.ways.forEach((w, i) => {
@@ -260,7 +262,6 @@ export class Trade {
       wanted: {},
       war: null,
       busy: {},
-      risk: {},
       tally: { carts: 0, sold: 0, lost: 0 },
       dead: 0,
     });
@@ -369,7 +370,7 @@ export class Trade {
         a,
         (n, go) => {
           for (const [i, o] of this.ends[n] ?? [])
-            go(o, this.ways[i].long * (1 + 1.6 * (this.s.risk?.[i] ?? 0)), i);
+            go(o, this.ways[i].long * (1 + 1.6 * this.roadword.bad(a, i)), i); // as they think of it where they set out
         },
         { to: b },
       ),
@@ -377,11 +378,9 @@ export class Trade {
     this.known.set(key, l);
     return l;
   }
-  // Something bad has happened on that road, and whoever sets out from now on would rather go round. e: what it was (s.risked keeps it while it is feared).
-  #risky(i, e) {
-    this.s.risk[i] = Math.min(1.5, (this.s.risk[i] ?? 0) + 0.35);
-    if (e) (this.s.risked ??= {})[i] = e.id;
-    this.known.clear(); // or a world that was put away and taken up again would go other ways than one that was not
+  // Something bad has happened on that road, and whoever hears of it would rather go round (roadword.js). e: what it was; p: the cart, if anybody of it got away.
+  #risky(i, at, e, p = null) {
+    this.roadword.happened(i, at, e, p); // and clears what is known of the ways, or a world that was put away and taken up again would go other ways than one that was not
   }
   // The roads as they are, in a word; and what to do with a save from when they went somewhere else.
   #net() {
@@ -391,8 +390,7 @@ export class Trade {
     const { s } = this;
     s.net = this.#net();
     s.busy = {};
-    s.risk = {};
-    s.risked = {};
+    for (const N of Object.values(s.nodes)) delete N.bad;
     for (const p of s.parties) {
       p.on = p.via = p.way = null;
       if (!p.legs) continue;
@@ -472,6 +470,7 @@ export class Trade {
     this.lies.fits(p, TIERS);
     this.s.parties.push(p);
     if (kind === 'cart' && p.to) this.mail?.sets(p, p.from, p.to);
+    if (kind === 'cart') this.roadword.sets(p);
     return p;
   }
   // For jobs.js: somebody sets out, or is done with it.
@@ -988,6 +987,7 @@ export class Trade {
     if (n) this.sickness.meets(p, n.id);
     if (n) this.tales.meets(p, n.id);
     if (n && p.kind === 'cart') this.mail?.arrives(p, n.id);
+    if (n && (p.kind === 'cart' || p.word)) this.roadword.arrives(p, n.id);
     if (p.homeward && p.took) this.musters.home(p, p.to);
     if (p.homeward || p.kind === 'flight') {
       bringBirds(p, N, this.lofts);
@@ -1140,7 +1140,7 @@ export class Trade {
     const e = this.note('stripped', o, { by: g.gang, name: o.men[0]?.n, w: 1 }),
       q = this.nearest(o.x, o.z);
     this.carried?.lost(o, e, g);
-    if (q.d < 80) this.#risky(q.i, e);
+    if (q.d < 80) this.#risky(q.i, o, e, o);
     // they lived, and tell it where they come next, as anybody robbed does; some would sooner forget the shirt
     if (this.r('follows') < 0.6) this.crime(o.side, g.gang, o.x, o.z, 0.3, o, e);
   }
@@ -1328,7 +1328,7 @@ export class Trade {
       s.tally.lost++;
       this.mail?.lost(lost.id, won.gang ?? null);
       const q = this.nearest(f.x, f.z);
-      if (q.d < 80) this.#risky(q.i, e);
+      if (q.d < 80) this.#risky(q.i, f, e, this.alive(lost).length ? lost : null);
     }
     if (lost.kind === 'cart' && lost.from && s.nodes[lost.from]) {
       this.#mourn(lost, who(won), at, left.length > 0, e, down);
@@ -1850,8 +1850,8 @@ export class Trade {
     this.#avenge();
     this.#war();
     this.bands?.dawn();
+    this.roadword.dawn();
     this.known.clear();
-    for (const i in s.risk) if ((s.risk[i] *= 0.975) < 0.1 && s.risked) delete s.risked[i];
     s.scenes = s.scenes.filter(c => this.day - c.day < 8);
     for (const i in s.busy) s.busy[i] *= 0.97;
   }
@@ -1888,12 +1888,20 @@ export class Trade {
           return;
         }
         const way = this.route(n.id, to),
-          bad = way ? way.reduce((v, l) => v + (s.risk[l[0]] ?? 0), 0) : 0;
-        if (bad > 0.55 + N.trader.brave && s.nodes[n.id].hunger < 0.6) {
+          { said, own } = way ? this.roadword.fears(n.id, way, N.trader) : { said: 0, own: 0 },
+          most = 0.55 + N.trader.brave,
+          // what they say about it once, and then not again every week
+          says = kind => {
+            if (N.said?.[0] === kind && N.said[1] === N.trader.name && this.day - N.said[2] < 48) return;
+            N.said = [kind, N.trader.name, Math.floor(this.day)];
+            this.note(kind, n, { by: n.id, to, name: N.trader.name, trips: N.trader.trips, why: because(...way.map(l => this.roadword.why(n.id, l[0]))), w: 1 }); // prettier-ignore
+          };
+        if (own > most && s.nodes[n.id].hunger < 0.6) {
           N.wary = this.day + 7;
-          this.note('road given up', n, { by: n.id, to, name: N.trader.name, why: because(...way.map(l => s.risked?.[l[0]])), w: 1 }); // prettier-ignore
+          says('road given up');
           return;
         }
+        if (said > most && own <= most) says('drove all the same');
         s.tally.carts++;
         const p = this.#send('cart', N.side, n.id, {
           to,
@@ -2756,7 +2764,7 @@ export class Trade {
       this.#mourn({ ...p, men: p.men }, 'you', at, left.length > 0 || seen, e);
     if (p.robbed || p.slain) {
       const q = this.nearest(at.x, at.z);
-      if (q.d < 80) this.#risky(q.i);
+      if (q.d < 80) this.#risky(q.i, at, e, left.length ? p : null);
     }
     p.slain = p.hurt = 0;
   }

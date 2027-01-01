@@ -210,7 +210,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `album.js` | Keeps pictures in the browser's own store, beside the save |
 | `scrawl.js` | A map drawn by hand on folded paper, as wrong as whoever drew it |
 | `folio.js` | A book of such drawings to leaf through, on which one can draw by hand. Off unless a game makes one |
-| `felling.js` | Cutting trees down; needs a `Grove` with `stands` |
+| `felling.js`, `notch.js` | Cutting trees down, blow by blow: the cut in the trunk, chips, the fall; needs a `Grove` with `stands` |
 | `rig.js`, `quadrupeds.js`, `menagerie.js`, `fourlegs.js`, `doings.js`, `paces.js` | The bodies of the four-legged ones under one skin that bends, how they go on feet that do not slide, what they do with themselves, how fast each kind is. Read [ANIMALS.md](ANIMALS.md). Look at any of them with `node base/tools/beasts.mjs` |
 | `leaf.js` | A page of text over a paused game |
 | `binder.js` | Bookmarks along the top of pages that belong together; the shoulders of a controller and Q and E turn them |

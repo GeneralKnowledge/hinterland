@@ -634,8 +634,9 @@ export const WORKS = {
     room: 0.8,
     draw(b, k, o) {
       const r = o.r ?? 0.45;
-      b.pillar(0, -0.5, 0, r * 1.25, r, 0.95, { mat: WOOD });
-      b.block(0, 0.42, 0, r * 1.3, 0.06, r * 1.3, { mat: STRAW, yaw: 0.5, solid: false });
+      const top = o.tall ?? 0.45;
+      b.pillar(0, -0.5, 0, r * 1.25, r, 0.5 + top, { mat: WOOD });
+      b.block(0, top - 0.03, 0, r * 1.3, 0.06, r * 1.3, { mat: STRAW, yaw: 0.5, solid: false });
       for (let i = 0; i < 6; i++) {
         const a = i * 1.1 + (o.yaw ?? 0);
         b.block(Math.cos(a) * r * 1.9, 0, Math.sin(a) * r * 1.9, 0.2, 0.05, 0.1, {

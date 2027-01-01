@@ -13,6 +13,7 @@
 import { wet } from './climate.js';
 import { YEAR } from './world.js';
 import { GOODS } from './everyday.js';
+import { roles, somebody } from './roles.js';
 import { AFTER, ROAD, TOLD, felt, food, hands, mate, stranger, writes, you } from './encounters.js';
 
 const { floor, max, min } = Math,
@@ -102,8 +103,10 @@ function fact(H, e) {
     s = has({ tags: K[0] }, 'place') ? null : e.name,
     c = whole(K[2]);
   if ((K[1] && !place(at)) || /\?|undefined/.test(c) || (s !== null && typeof s !== 'string')) return null;
-  const G = typeof e.by === 'string' && has({ tags: K[0] }, 'by') ? trade.gang(e.kind === 'sworn' ? e.to : e.by) : null;
-  return { id: e.id, kind: e.kind, day: e.day, tags: K[0], c, s, at, where, mine: e.by === 'you' && has({ tags: K[0] }, 'by'), ...(K[3] && { o: whole(K[3]) }), ...(G && { gang: G.id, boss: G.boss }) }; // prettier-ignore
+  const o = roles(e),
+    p = [o.hit, o.actor, o.gets].find(x => x?.name === s && typeof x.id === 'string' && somebody(x.id))?.id,
+    G = typeof e.by === 'string' && has({ tags: K[0] }, 'by') ? trade.gang(e.kind === 'sworn' ? e.to : e.by) : null;
+  return { id: e.id, kind: e.kind, day: e.day, tags: K[0], c, s, ...(s && p && { p }), at, where, mine: e.by === 'you' && has({ tags: K[0] }, 'by'), ...(K[3] && { o: whole(K[3]) }), ...(G && { gang: G.id, boss: G.boss }) }; // prettier-ignore
 } // prettier-ignore
 // What somebody else is in it for: they have met before.
 function again(H, e, p) {
@@ -116,7 +119,11 @@ function again(H, e, p) {
 // ---------------------------------------------------------------- who comes
 // { k(f): how likely, who(H, p, n, f): { q, other, home } or null, and what else it brings along }
 const of = q => q && { q: q.id, other: q.name, home: q.node },
-  known = (H, f) => (f.at ? H.people(f.at) : []).find(q => q.name === f.s && !q.gone),
+  // by who they are, where the deed says so; two of a place may have the same name
+  known = (H, f) =>
+    (f.p !== undefined ? [H.person(f.p)] : f.at ? H.people(f.at) : []).find(
+      q => q && q.name === f.s && !q.gone,
+    ),
   not = (p, o) => o && o.q !== p.id && o;
 const ROLES = {
   // the one it happened to

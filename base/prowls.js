@@ -81,7 +81,7 @@ export class Prowls {
     const of = again?.of ?? this.one(OUT_OF),
       fear = this.trade.lives.marks(m.i, day)[0],
       whom = fear && /^p\d+$/.test(fear.about) ? this.trade.residents.person(fear.about)?.name : fear && named(String(fear.about)), // somebody of a village: by name, or not at all
-      e = this.#note(again ? 'took up the claw' : 'made a claw', b, { by: b.id, name: m.n, what: of, ...(again && { other: again.n }), ...(whom && { how: whom }), why: because(again?.e, ...(fear?.from ?? []).filter(id => !String(id).startsWith('x')).slice(0, 2)), w: 1 }); // prettier-ignore
+      e = this.#note(again ? 'took up the claw' : 'made a claw', b, { by: b.id, name: m.n, soul: m.i, what: of, ...(again && { other: again.n }), ...(whom && { how: whom }), why: because(again?.e, ...(fear?.from ?? []).filter(id => !String(id).startsWith('x')).slice(0, 2)), w: 1 }); // prettier-ignore
     b.claw = { i: m.i, n: m.n, from: m.from, of, how: 'claw', since: floor(day), kills: again?.kills ?? 0, left: again?.left ?? 0, hits: 0, died: (again?.died ?? 0) + +!!again?.known, e: e?.id }; // prettier-ignore
     this.bands.onChange(b, 'claw');
     return b.claw;
@@ -158,7 +158,7 @@ export class Prowls {
   }
   glimpsed(b, n, who = this.somebody(n)) {
     b.claw.last = floor(this.trade.day);
-    return this.#note('glimpsed', n, { to: n.id, name: who.name, night: 1, looks: this.looks(b, false), band: b.id, w: 1 }); // prettier-ignore
+    return this.#note('glimpsed', n, { to: n.id, name: who.name, ...(who.id !== undefined && { soul: who.id }), night: 1, looks: this.looks(b, false), band: b.id, w: 1 }); // prettier-ignore
   }
   // They had been waiting. It was hit, it went down, and it was gone.
   hit(b, n, by = this.somebody(n).name) {
@@ -181,7 +181,7 @@ export class Prowls {
     c.known = by !== 'you' && this.r() < 0.5 ? 'lost' : 'dead'; // whether those of the place have kept the claws, or they were fetched
     b.ways.guests = max(-1, b.ways.guests - 0.2);
     delete trade.s.nodes[n.id].wakes;
-    const e = this.#note('it was a man', n, { by: by ?? n.id, to: n.id, name: m.n, ...(from && { from: from.id }), n: c.kills, what: c.of, band: b.id, why: because(c.e), w: 3 }); // prettier-ignore
+    const e = this.#note('it was a man', n, { by: by ?? n.id, to: n.id, name: m.n, soul: m.i, ...(from && { from: from.id }), n: c.kills, what: c.of, band: b.id, why: because(c.e), w: 3 }); // prettier-ignore
     trade.lives.forget(m.i);
     if (!b.men.length) this.bands.ends(b, by ?? n.id, e);
     return e;

@@ -79,7 +79,16 @@ export class Court {
     return this.trade.r('court');
   }
   #note(kind, o) {
-    return this.trade.note(kind, this.trade.node[this.seat], { to: this.side, ...o });
+    return this.trade.note(kind, this.trade.node[this.seat], { to: this.side, ...this.names(o), ...o });
+  }
+  // Who somebody of the court is, for a deed: they are known by name here, and two courts may have the same name.
+  soul(p) {
+    return p?.id === undefined ? undefined : `court:${this.side}:${p.id}`;
+  }
+  names({ name, by }) {
+    const find = n => typeof n === 'string' && this.folk.find(p => p.name === n),
+      [a, b] = [find(name), find(by)];
+    return { ...(a && { soul: this.soul(a) }), ...(b && { roles: { actor: this.soul(b) } }) };
   }
 
   // ---------------------------------------------------------------- asking

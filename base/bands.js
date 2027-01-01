@@ -280,7 +280,7 @@ export class Bands {
     const e = this.#note(
       b,
       'gone wild',
-      { by: n.id, to: b.id, name: men[0].n, n: men.length, what: why, why: from ? because(from.e?.id) : this.#why(n.id, why), w: 1 }, // prettier-ignore
+      { by: n.id, to: b.id, name: men[0].n, ...this.trade.residents.soul(men[0]), n: men.length, what: why, why: from ? because(from.e?.id) : this.#why(n.id, why), w: 1 }, // prettier-ignore
       day,
     );
     b.ways.because.guests = e?.id;
@@ -378,7 +378,7 @@ export class Bands {
     if (near && !alone && (this.#many >= MOST || this.r() < 0.7)) {
       const m = this.#leaves(n.id, why, this.day);
       if (!m) return;
-      const e = this.#note(near, 'gone wild', { by: n.id, to: near.id, name: m.n, n: 1, what: why, why: because(over?.why === why ? over.e.id : this.#why(n.id, why)?.[0]) }); // prettier-ignore
+      const e = this.#note(near, 'gone wild', { by: n.id, to: near.id, name: m.n, ...this.trade.residents.soul(m), n: 1, what: why, why: because(over?.why === why ? over.e.id : this.#why(n.id, why)?.[0]) }); // prettier-ignore
       return this.folkways.comes(near, m, e, this.day);
     }
     if (why !== 'followed' && N.folk > (n.kind === 'town' ? 12 : 8) && this.#many < MOST)
@@ -484,7 +484,7 @@ export class Bands {
         this.#note(
           b,
           'broke',
-          { to: b.id, name: m.n, what: word(out.about ?? out.most), how: out.does, why, w: 1 },
+          { to: b.id, name: m.n, soul: m.i, what: word(out.about ?? out.most), how: out.does, why, w: 1 },
           day,
         );
       // whoever runs from it runs home, if there is one; the others have to live with what they see
@@ -572,7 +572,7 @@ export class Bands {
       if (e.what !== 'bear') e = { ...e, what: 'wolf' }; // no stag has ever eaten anybody
       if (b.men.length < 3 && (this.held(b) || this.r() < 0.85)) return; // whoever sleeps out there alone knows how
       const m = b.men.splice(Math.floor(this.r() * b.men.length), 1)[0],
-        o = this.#note(b, e.kind, { what: e.what, name: m.n, w: 1 }, day);
+        o = this.#note(b, e.kind, { what: e.what, name: m.n, soul: m.i, w: 1 }, day);
       this.lives.forget(m.i);
       if (!b.men.length) return (this.#end(b, null, o), o);
       // one lay still, one ran, and one went at them with a burning branch; what they did then they will do again
@@ -729,7 +729,7 @@ export class Bands {
       if (this.r() < 0.16 && b.men.length > 2) {
         // whether they keep him is for those of the place (follows.js); he is still one of the band
         const m = b.men[Math.floor(this.r() * b.men.length)],
-          o = this.#note(b, 'caught stealing', { by: n.id, to: b.id, name: m.n, i: m.i, why: because(e?.id), w: 1 }); // prettier-ignore
+          o = this.#note(b, 'caught stealing', { by: n.id, to: b.id, name: m.n, soul: m.i, i: m.i, why: because(e?.id), w: 1 }); // prettier-ignore
         this.shun(b, n.id, this.day + 60, o);
         b.ways.guests = clamp(b.ways.guests - 0.3, -1, 1);
         b.ways.because.guests = o?.id;
@@ -770,7 +770,12 @@ export class Bands {
     ways.guests = clamp(ways.guests - 0.5, -1, -0.1);
     b.food += 3 * b.men.length;
     delete b.lean;
-    const e = this.#note(b, 'ate the dead', { by: b.id, to: b.from, name: m.n, n: b.men.length, w: 2 }, day);
+    const e = this.#note(
+      b,
+      'ate the dead',
+      { by: b.id, to: b.from, name: m.n, soul: m.i, n: b.men.length, w: 2 },
+      day,
+    );
     ways.because.ate = ways.because.guests = e?.id;
     this.lives.happened({ day, id: e?.id, who: b.men.map(q => q.i), thing: 'the dead', did: 'ate', place: 'the camp', when: 'winter', came: 1, danger: 0.5, loss: 0.7 }); // prettier-ignore
     this.onChange(b, 'ways');
@@ -1017,7 +1022,7 @@ export class Bands {
   #home(b, m, what, quiet, why) {
     b.men = b.men.filter(o => o !== m);
     this.back(m);
-    if (!quiet) return this.#note(b, 'came in from the wild', { to: m.from, name: m.n, what, why: because(why?.id) }); // prettier-ignore
+    if (!quiet) return this.#note(b, 'came in from the wild', { to: m.from, name: m.n, soul: m.i, what, why: because(why?.id) }); // prettier-ignore
   }
   // Out of the wild for good, to where they came from: as the one who left, if they are known there, with everything they went through (residents.js).
   back(m, why = 'home again') {
@@ -1155,7 +1160,13 @@ export class Bands {
     if (at && D(at, near ?? b) < 500) return !!(this.prowls.caught(b, at, 'you') || true);
     b.men = b.men.filter(o => o !== m);
     this.lives.forget(m.i);
-    b.ways.because.guests = this.#note(b, 'wild one killed', { by: 'you', to: b.id, name: m.n, w: 2 })?.id;
+    b.ways.because.guests = this.#note(b, 'wild one killed', {
+      by: 'you',
+      to: b.id,
+      name: m.n,
+      soul: m.i,
+      w: 2,
+    })?.id;
     if (!b.men.length) this.#end(b, 'you');
     return true;
   }
@@ -1174,7 +1185,14 @@ export class Bands {
   joins(b, m) {
     if (b.men.length >= FULL) return false;
     b.men.push({ tier: 1, hp: 0.95, ...m, since: Math.floor(this.day) });
-    this.#note(b, 'gone wild', { by: m.from ?? null, to: b.id, name: m.n, n: 1, what: m.why ?? 'followed' });
+    this.#note(b, 'gone wild', {
+      by: m.from ?? null,
+      to: b.id,
+      name: m.n,
+      ...this.trade.residents.soul(m),
+      n: 1,
+      what: m.why ?? 'followed',
+    });
     return true;
   }
   // Whoever is playing has brought them wood, or a kill.

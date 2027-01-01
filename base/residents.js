@@ -244,6 +244,11 @@ export class Residents {
     p.gone = why;
     return this.trade.lives.past(to);
   }
+  // m, one of a band or a party, for a deed: who they were at home, and who they are in the book since. The same person, under both.
+  soul(m) {
+    const was = this.trade.lives.past(m.i)?.was;
+    return was !== undefined && was !== m.i ? { soul: was, now: m.i } : { soul: m.i };
+  }
   // Somebody whom no place keeps comes to live in one, now. id: their name in the book, o: { name, why, coin, from } and whatever else is known of them.
   // Gives back the one they are there, or null where nobody is known by name: then they are one of its number, as they were before.
   enters(id, node, o = {}) {
@@ -389,7 +394,7 @@ export class Residents {
     const [m] = road.splice(i, 1);
     // wherever they end up, it is known what brought them there
     const n = trade.node[node];
-    if (m.e && n) trade.note('came to live', n, { node, from: m.from, name: m.folk[0].name, n: m.folk.length, why: [m.e], w: 1 }); // prettier-ignore
+    if (m.e && n) trade.note('came to live', n, { node, from: m.from, name: m.folk[0].name, soul: m.folk[0].mind, n: m.folk.length, why: [m.e], w: 1 }); // prettier-ignore
     return { ...m, folk: m.folk.map(p => ({ ...p, age: (trade.day - p.born) / YEAR })) };
   }
   settles(p, mind) {

@@ -235,7 +235,12 @@ export class GateFolk {
         good: 0.7,
         relief: 0.6,
       });
-      trade.note('moved inside', trade.node[this.id], { name: hands[0].name, to: this.id, w: 1 });
+      trade.note('moved inside', trade.node[this.id], {
+        name: hands[0].name,
+        soul: this.mind(hands[0]),
+        to: this.id,
+        w: 1,
+      });
       this.leaves(h, 'moved in', this.id);
     }
   }
@@ -353,7 +358,13 @@ export class GateFolk {
     h.coin -= fine;
     trade.purses.put(this.id, fine);
     this.#tell({ who: this.grown(h).map(p => this.mind(p)), thing: 'the guards', living: 1, did: 'ran', danger: 0.5, loss: 0.5, seen: 0.7, well: -0.7 }); // prettier-ignore
-    trade.note('cheat caught', trade.node[this.id], { to: this.id, name: me.name, n: h.caught, w: 1 });
+    trade.note('cheat caught', trade.node[this.id], {
+      to: this.id,
+      name: me.name,
+      soul: this.mind(me),
+      n: h.caught,
+      w: 1,
+    });
     if (h.caught > 2) this.leaves(h, 'banished');
   }
   // Somebody who can be cheated: from the farms and villages that come to that city, or from the next hut, though not by whoever they are fond of.

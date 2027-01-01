@@ -471,7 +471,7 @@ async function begin() {
       saved = false;
     }
   // Friends walk in one world that is already there, and the tests want the same beginning every time.
-  const choice = !friends && !window.BASE_TEST;
+  const choice = !friends && (!window.BASE_TEST || window.BASE_TEST === 'lives'); // or what they want to see is this very page
   if (!saved) {
     if (!choice) anew(); // else once somebody wants it: whoever is to be somebody gets another world
     Object.assign(st, START());
@@ -530,15 +530,36 @@ async function begin() {
     });
     return false;
   };
+  // Whoever has never played is somebody at once, and has nothing to choose.
+  const starts = () => {
+    sound.start();
+    g.life.begins({ ready: programs.then(() => quality.push()), done: () => shell.play() });
+    return false;
+  };
+  if (choice && !saved) setTimeout(() => g.life.looks(), 1500);
   stage.mark('title');
   shell.open({
     saved,
     ...(choice && { world, now: saved, touched: () => sound.start() }),
     told: saved && g.life.now ? `${g.life.now.name}, day ${Math.floor(st.T) + 1}` : '',
     go: choice ? 'Begin' : 'Walk',
+    others: choice
+      ? [
+          [
+            'Choose a life yourself',
+            () =>
+              choose(() => {
+                if (!saved) return;
+                anew();
+                friends?.settle(false);
+                g.visit();
+              }),
+          ],
+        ]
+      : [],
     home: 'Back to where you began',
     onGo: () => {
-      if (choice && !saved) return choose(() => {});
+      if (choice && !saved) return starts();
       friends?.join();
       if (saved) taught.goesOn();
     },
@@ -549,7 +570,7 @@ async function begin() {
         g.visit();
         friends?.join();
       };
-      if (choice) return choose(nobody);
+      if (choice) return starts();
       nobody();
     },
     onHome: () => g.visit(g.life.now?.start()),

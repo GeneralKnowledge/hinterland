@@ -274,6 +274,11 @@ export class People {
         }
     return best;
   }
+  // Where somebody of a place would be at this moment if nothing had taken them away from it: { x, z, yaw, ... }, or null while they are indoors.
+  due(world, p, day) {
+    const h = this.homes.list.find(h => h.world === world && h.id === p.home);
+    return h ? this.#inPlace(p, h, world, day) : null;
+  }
   #inPlace(p, h, world, day) {
     const rite = world.rite?.(p, day);
     if (rite) return this.#rite(p, h, rite, day);

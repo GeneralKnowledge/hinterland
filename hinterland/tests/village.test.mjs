@@ -17,6 +17,8 @@ const { World, YEAR } = await import('base/world.js'),
 const TOWN = '-1,1:2',
   FARM = '-1,1:3',
   { set } = shire(-1, 1);
+// The head of a house with somebody else in it.
+const f0 = (L, place) => L.grown().find(p => L.b.place(p) === place && L.head(L.home(p)) === p && L.b.members(L.home(p)).length > 2 && !L.poor.is(p)); // prettier-ignore
 // A game with nothing in it but the days and one square of forest.
 function game(seed = 5, day = 260) {
   const live = new Map(),
@@ -515,7 +517,21 @@ test('on a feast day everybody has a seat of their own, and what is said about i
   before[1].act[1]();
   assert.equal(g.st.bag.food, 0);
   // hunters are nobody a game may trip over
-  while (!L.feasts.today(town)) g.go(1);
+  while (L.feasts.next.in) g.go(1);
+  assert.equal(L.feasts.today(town), null, 'in the morning nobody sits yet');
+  // somebody of the town brings home something that morning, and it is on the table when they sit down
+  const me = f0(L, town),
+    h = L.home(me);
+  L.rest.you = me;
+  const was = L.feasts.put(h),
+    n = b.w.events.length;
+  assert.ok(L.feasts.brings(h, 'meat', 8) > 0);
+  assert.equal(L.feasts.put(h), was + 8);
+  assert.ok(b.members(h).every(p => p === me || L.age(p) < 14 || b.knows(p, b.w.events[n].id)));
+  g.day += 0.45;
+  g.go(0);
+  assert.equal(L.feasts.put(h), 0);
+  assert.ok(L.feasts.today(town).dishes.meat >= 8);
   const f = L.feasts.today(town),
     at = f.who.map(p => g.feastday.abouts(p, 0.45)).filter(Boolean);
   assert.ok(at.length > 0.8 * Math.min(42, f.who.length), `${at.length} of ${f.who.length}`);

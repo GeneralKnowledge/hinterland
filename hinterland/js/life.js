@@ -18,6 +18,8 @@ import { Boxer } from './life/boxer.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
+import { First, ERA } from './life/first.js';
+import { Village } from './village.js';
 
 const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
@@ -140,6 +142,37 @@ export class Life {
       this.busy = false;
     }
   }
+  // Somebody at once, and nothing to choose: whoever most is waiting for, on the morning of a feast (life/first.js). looks(): begin to search for them while the
+  // title is still up, a little at a time.
+  looks() {
+    if (this.first) return;
+    const st = { seed: 0, era: ERA, bag: {} },
+      spare = (this.spare ??= new Village({ date: () => ERA + 0.09, st: {}, shell: {}, woods: { people: { list: [] } } }, { world: () => null, awake: () => false })); // prettier-ignore
+    spare.g.st = st;
+    this.first = new First({ village: spare, st });
+  }
+  async begins(o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    this.#forget();
+    const { g } = this;
+    try {
+      this.looks();
+      const { first } = this,
+        show = () => this.#page('Four years, and then a morning', [{ text: 'Two villages are living through the years before you come to them. Who marries whom, who owes whom, who took what from whose shelf: it all happens now, and nobody has written it.' }, { text: '', small: first.seen ? `${first.seen === 1 ? 'One world' : `${first.seen} worlds`} so far, and somebody in it whose morning is worth having.` : 'A moment.' }]); // prettier-ignore
+      show();
+      first.on = show;
+      const { seed, kept, p } = o.as ?? (await first.done());
+      first.stop();
+      this.first = null;
+      g.afresh(seed, undefined, ERA);
+      g.village.load(kept); // as they stand: they have just lived through it
+      while (!g.village.lives(30)) await new Promise(r => setTimeout(r));
+      await this.#as(p, o, () => this.now.first());
+    } finally {
+      this.busy = false;
+    }
+  }
   // Somebody who already lives in Birchholt or Ashcote: a world where at least two of them have a good deal going on, and then whoever one likes.
   async people(o = {}) {
     if (this.busy) return;
@@ -176,8 +209,8 @@ export class Life {
       { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]))], quiet: true }, // prettier-ignore
     ]);
   }
-  async #as(p, o) {
-    if (this.busy) return;
+  async #as(p, o, then) {
+    if (this.busy && !then) return;
     this.busy = true;
     const { g } = this;
     this.#page(called(g.village.L, p), [{ text: 'A moment, while the others get up.' }]);
@@ -193,6 +226,7 @@ export class Life {
     }
     g.visit(now.start(), { again: true, all: 'near' });
     this.busy = false;
+    then?.();
     this.#page(now.name, [
       ...now.opening().map(text => ({ text })),
       { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },

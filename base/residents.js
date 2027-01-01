@@ -7,7 +7,7 @@
 // coin and bread are those of the whole household, and whatever is written into them goes there; whoever has gone or died has none, and is given none. gone = why sends them away for good, if they can go.
 //
 // Whoever leaves one place for good is on the road, and may be who comes to live in another: the same person, with what they have and what happened to them.
-// Those are kept, in trade.s.road, plain data: { id, day, from (node), why, coin, folk: [{ name, sex, born, kind, bold, mind }] }. A family goes together.
+// Those are kept, in trade.s.road, plain data: { id, day, from (node), why, coin, folk: [{ name, sex, born, kind, bold, hues, mind }] }. A family goes together.
 import { hash } from './random.js';
 import { YEAR } from './world.js';
 
@@ -32,6 +32,10 @@ class Somebody {
   }
   get node() {
     return (this.#o = this.#now ?? this.#o).node;
+  }
+  // What their blood gave them (hues.js), where it is known.
+  get hues() {
+    return (this.#now ?? this.#o).hues;
   }
   get house() {
     return this.#now?.house ?? null;
@@ -170,12 +174,13 @@ export class Residents {
       ...(o.to && { to: o.to }), // they know where they are going
       coin: o.coin ?? 0,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
-        const to = `road:${id}:${i}`;
+        const to = `road:${id}:${i}`,
+          hues = p.hues ?? (mind === undefined ? undefined : this.person(mind)?.hues);
         if (mind !== undefined) trade.lives.becomes(mind, to);
         if (age >= 14) trade.mail?.left(to, p.name, o.from);
         // they had a home there, however it ended
         if (age >= 10) trade.lives.happened({ who: [to], thing: 'home', did: 'left', loss: 0.3, place: trade.node[o.from]?.name, alone: +(o.folk.length === 1) }); // prettier-ignore
-        return { ...p, born: Math.round(day - age * YEAR), mind: to };
+        return { ...p, ...(hues !== undefined && { hues }), born: Math.round(day - age * YEAR), mind: to };
       }),
     };
     road.push(m);

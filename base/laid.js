@@ -9,6 +9,7 @@ import { Crowd } from './crowd.js';
 import { PART, PARTS } from './moves.js';
 import { moved } from './solid.js';
 import { hash } from './random.js';
+import { darkened } from './hues.js';
 import { WIDE } from './gore.js';
 import { around, turn, wrap } from './errands.js';
 import { APART, Limp, beside, choose, lifted, pace, stands, way, ways } from './haul.js';
@@ -31,6 +32,7 @@ export const faded = days => max(0, min(1, (days - 1) / 9)) * 0.8;
 // A tone at which the skin is at least as dark as k says and the hair stays as it was; see crowdF, where the one goes with fract(tone * 5.1) and the other
 // with fract(tone * 9.1).
 const darker = (tone, k) => {
+  if (tone >= 1) return darkened(tone, k); // hues.js
   const skin = max((tone * 5.1) % 1, 0.9 * k),
     hair = (tone * 9.1) % 1;
   let best = tone,

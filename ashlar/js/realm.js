@@ -368,6 +368,7 @@ export function realm(i, j) {
   const set = {
       key,
       names: parts(r, tongue(r)),
+      sun: 0.9, // what people look like there: base/hues.js
       folks,
       places: {},
       roads: [],

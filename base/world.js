@@ -9,6 +9,7 @@ import { stray, stroll } from './winding.js';
 import { draw } from './random.js';
 import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
+import { hues } from './hues.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
 export const YEAR = 96,
@@ -214,6 +215,7 @@ export class World {
           const a = this.#one('births', pairs);
           c.parents = [a.id, a.partner];
           c.grows = this.#blood(c.id, c.parents);
+          c.hues = this.#hues(c.id, c.folk, c.parents);
         }
       q.houses = p.houses ?? Math.ceil(p.people / 4) + 1;
       q.coin = 60;
@@ -240,6 +242,9 @@ export class World {
   #blood(id, parents) {
     return blood(id, parents.map(i => this.who(i)?.grows), Math.floor(this.s.seed * 7919) % 1e6); // prettier-ignore
   }
+  #hues(id, folk, parents) {
+    return hues(id, parents.map(i => this.who(i)?.hues), { sun: this.set.sun, folk, salt: Math.floor(this.s.seed * 7919) % 1e6 }); // prettier-ignore
+  }
   #person(home, folk, age, parents = []) {
     const { s } = this,
       id = s.next++,
@@ -264,6 +269,7 @@ export class World {
       partner: null,
       parents,
       grows: this.#blood(id, parents), // how tall: stature.js
+      hues: this.#hues(id, folk, parents), // skin, hair and eyes: hues.js
       esteem: r() * 0.4,
       grudge: {},
       away: null,
@@ -871,7 +877,7 @@ export class World {
           ? this.#person(id, m.folk, 0, [m.id, m.partner])
           : this.#person(id, f, known?.age ?? 18 + this.#r('births') * 16);
         if (known) {
-          Object.assign(p, { name: known.name, kind: known.kind ?? p.kind, bold: known.bold ?? p.bold });
+          Object.assign(p, { name: known.name, kind: known.kind ?? p.kind, bold: known.bold ?? p.bold, hues: known.hues ?? p.hues }); // prettier-ignore
           known.settles(p);
         }
         if (m) this.#log('born', { who: [p.id, m.id, m.partner], place: id }, [], 0);
@@ -920,7 +926,11 @@ export class World {
     return true;
   }
   parts(p, why, how = 'violence') {
-    if (why === 'dead') return void this.#die(p, { illness: 'sickness', cold: 'sickness', hunger: 'hunger' }[how] ?? 'violence');
+    if (why === 'dead')
+      return void this.#die(
+        p,
+        { illness: 'sickness', cold: 'sickness', hunger: 'hunger' }[how] ?? 'violence',
+      );
     if (!['wild', 'robber'].includes(why)) this.tells?.leaves(p, p.home, why);
     this.#log('left', { place: p.home, who: [p.id], n: 1 }, [], 0);
     this.#gives(p);

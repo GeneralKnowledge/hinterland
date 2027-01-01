@@ -394,6 +394,12 @@ void main(){
 // 10 a tool, 11 a spear, 12 a pack, 13 a basket, 14 a sword; 20 a helmet, 21 plates on chest and shoulders, 22 a hide, 24 a muzzle and ears, 25 antlers, 26 a beak. Forward is -z.
 const BITS = `float bits(float v,float from,float n){return mod(floor(v/exp2(from)),exp2(n));}
 `;
+// Somebody's colours out of their tone: hues.js says what stands in front of its point. Below 1 nobody knows them, and the tone alone decides. skin.w: blue eyes.
+const HUED = `void hued(float v,out vec4 skin,out vec3 hair){float c=floor(v)-1.,tone=fract(v);
+  if(c<-.5){skin=vec4(mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),step(.72,fract(tone*13.7)));hair=mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1));return;}
+  float dark=bits(c,4.,4.)/8.;skin=vec4(.47,.30,.212,bits(c,9.,1.));skin.rgb*=pow(vec3(.245,.22,.20),vec3(bits(c,0.,4.)/12.));
+  hair=bits(c,8.,1.)>.5?mix(vec3(.30,.112,.04),vec3(.082,.022,.010),dark):dark<.5?mix(vec3(.37,.245,.11),vec3(.115,.067,.034),pow(dark*2.,.7)):mix(vec3(.115,.067,.034),vec3(.018,.014,.012),dark*2.-1.);}
+`;
 // PLAIN: the shape has no clothes of its own, so a gown is a long tunic and a hat a colour of hair; TABLE: and it is posed from a table (Throng).
 const POSE = /* glsl */ `
 ${COMMON}
@@ -402,7 +408,7 @@ attribute vec4 aSkin; // bone, stuff, across, along
 #ifdef SITS
 attribute vec4 aHow;
 #else
-attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting (with MOVES: how far the mouth is open, 0..1; below 0 how grim they look), what is carried, seed | people, tone, hood, turn of the head
+attribute vec4 aAt,aHow,aDo,aWho; // where, how tall | heading, where in the step, how fast 0..1.6, stoop | working, sitting (with MOVES: how far the mouth is open, 0..1; below 0 how grim they look), what is carried, seed | people, tone (hues.js), hood, turn of the head
 attribute vec4 aFit; // clothes.js: which pieces, first and second colour, how they are made
 attribute vec4 aLook; // looks.js: hair and beard, finery, the second colour of a court, its pattern and metal
 #endif
@@ -531,18 +537,18 @@ export const crowdV =
 #else
 #define HOOD 1.
 #endif
-flat varying vec4 vOne,vTwo,vRich;flat varying vec2 vPart;vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
+flat varying vec4 vOne,vTwo,vRich,vFlesh;flat varying vec3 vLocks;flat varying vec2 vPart;${HUED}vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
 void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}
   #ifdef GORE
   vGore=texelFetch(tGore,ivec2(3,int(aRow+.5)),0).w>.5?aRow:-1.;
   #endif
-  vP=P;vN=N;vOne=vec4(dyed(aFit.y),aFit.w);vTwo=vec4(dyed(aFit.z),aFit.x);vPart=vec2(aSkin.x,bits(aLook.x,6.,4.)/15.+(aLook.y>0.&&aLook.y<4.||mod(aLook.y,4.)>.5?2.:0.));vRich=vec4(dyed(aLook.z),aLook.w);vF=vec4(aSkin.zw,aWho.y,aDo.w);float w=floor((aDo.z+1.)/16.);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD+2.*mod(floor(w/32.),8.)+16.*mod(floor(w/16384.),16.));gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
+  vP=P;vN=N;vOne=vec4(dyed(aFit.y),aFit.w);vTwo=vec4(dyed(aFit.z),aFit.x);vPart=vec2(aSkin.x,bits(aLook.x,6.,4.)/15.+(aLook.y>0.&&aLook.y<4.||mod(aLook.y,4.)>.5?2.:0.));vRich=vec4(dyed(aLook.z),aLook.w);vF=vec4(aSkin.zw,fract(aWho.y),aDo.w);hued(aWho.y,vFlesh,vLocks);float w=floor((aDo.z+1.)/16.);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD+2.*mod(floor(w/32.),8.)+16.*mod(floor(w/16384.),16.));gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */ `
 ${FRAG}
 ${LIT}
 ${HAND}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;uniform vec3 uFolk[FOLKS];
-flat varying vec4 vOne,vTwo,vRich;flat varying vec2 vPart;
+flat varying vec4 vOne,vTwo,vRich,vFlesh;flat varying vec3 vLocks;flat varying vec2 vPart; // vFlesh: skin, and blue eyes; vLocks: hair
 ${BITS}
 vec3 metal(){float m=bits(vRich.w,3.,2.);return m<.5?vec3(.62,.39,.075):m<1.5?vec3(.47,.47,.49):vec3(.42,.21,.085);}
 // What is woven or sewn into the cloth of those who can pay for it: 1 where there is thread. q: round the body and up it, in metres.
@@ -637,8 +643,8 @@ void main(){
       vec4 w=projectionMatrix*viewMatrix*vec4(at,1.);gl_FragDepth=clamp(w.z/w.w*.5+.5,0.,1.);gl_FragColor=vec4(film(air(c,at)),1.);return;}}}
   #endif
   float d=length(vP),id=vM.x,tone=vF.z;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec4 n1=texture2D(tN,vF.xy*1.4+vF.w*7.),n2=texture2D(tN,vF.xy*6.+vF.w);
-  vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)):id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5&&vM.z<4.5&&mod(vM.w,2.)>.5?folk*.8:mix(mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1)),vec3(.235,.228,.215),fract(vPart.y*.5)*2.);
-  if(id>6.5&&id<9.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),step(.72,fract(tone*13.7))):mix(mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),vec3(.21,.06,.05),.5);
+  vec3 folk=uFolk[int(vM.y+.5)],alb=id<.5?mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3)):id<1.5?mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7)):id<2.5?vFlesh.rgb:id<3.5?vec3(.085,.058,.042):id<4.5?mix(vec3(.22,.165,.10),vec3(.30,.24,.15),n1.x):vM.z>.5&&vM.z<4.5&&mod(vM.w,2.)>.5?folk*.8:mix(vLocks,vec3(.235,.228,.215),fract(vPart.y*.5)*2.);
+  if(id>6.5&&id<9.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),vFlesh.w):mix(vFlesh.rgb,vec3(.21,.06,.05),.5);
   if(id>7.5&&id<8.5&&vL.y<1.63)alb=vec3(.022,.009,.008); // inside the mouth
   float kind=vM.z,glint=0.;
   if(id>10.5&&id<11.5)alb=vTwo.rgb;
@@ -651,7 +657,7 @@ void main(){
   if(id>9.5&&id<10.5){float stag=mod(floor(vM.w/2.),2.),crow=mod(floor(vM.w/4.),2.),dark=mod(floor(vM.w/8.),2.),clump=texture2D(tN,vec2(vL.x*1.7+vL.z*1.3,vL.y*1.1)+tone*3.).x,hair=mix(texture2D(tN,vec2((vL.x+vL.z)*13.,vL.y*3.4)+tone).x,texture2D(tN,vec2((vL.x-vL.z)*31.,vL.y*8.)+tone).y,.45);hair=clamp(.5+(hair-.5)*.75+(clump-.5)*.8,0.,1.); // an animal's hide: lighter towards the edge, hair lying downwards
     alb=mix(vec3(.105,.10,.095),vec3(.27,.255,.235),fract(tone*4.3)*.6+.4*hair);alb=mix(alb,vec3(.21,.125,.06)*(.7+.6*hair),stag);alb=mix(alb,vec3(.07,.045,.03)*(.7+.7*hair),dark);alb=mix(alb,vec3(.014,.015,.02)*(.6+hair),crow);alb*=.35+.7*hair;}
   if(kind>4.5){ // somebody who has lived outside: bare arms or no shirt at all, a jerkin of skins, and paint, each in their own way
-    vec3 skin=mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1));float me=vF.w,way=fract(me*77.7),kit=mod(floor(vM.w/16.),2.);bool flesh=id>1.5&&id<2.5,arm=id<.5&&(abs(vL.x)>(vL.y<1.03?.2:.158)&&vL.y<1.47&&vL.y>.7||kit>.5&&vL.y>.985);
+    vec3 skin=vFlesh.rgb;float me=vF.w,way=fract(me*77.7),kit=mod(floor(vM.w/16.),2.);bool flesh=id>1.5&&id<2.5,arm=id<.5&&(abs(vL.x)>(vL.y<1.03?.2:.158)&&vL.y<1.47&&vL.y>.7||kit>.5&&vL.y>.985);
     if(id<.5){vec3 cloth=way<.2?vec3(.27,.25,.21):way<.4?vec3(.09,.065,.05):way<.55?vec3(.24,.12,.06):way<.7?vec3(.16,.15,.10):vec3(.19,.135,.085);alb=arm?skin:cloth*(.7+.5*n1.x);if(arm&&kit>.5&&abs(vL.x)<.158&&vL.z<0.)alb*=1.-.22*smoothstep(.012,.0,abs(vL.x))*step(1.05,vL.y)-.2*smoothstep(.014,.0,abs(vL.y-1.27+.5*vL.x*vL.x*4.));}
     if(kind>5.5&&(arm||flesh&&vL.y>.7)){vec3 ink=kind<6.5?vec3(.50,.49,.47):kind<7.5?vec3(.42,.25,.12):kind<8.5?vec3(.30,.03,.02):vec3(.05,.12,.30);float s,f=fract(me*191.3);
       if(vL.y>1.52)s=vL.z>.03?0.:f<.3?smoothstep(.30,.42,n1.y+.25*step(abs(vL.y-1.675),.02)):f<.5?smoothstep(.012,.007,abs(abs(vL.x)-.033))*step(vL.y,1.68):f<.7?step(vL.x,.004*sin(vL.y*90.)):f<.85?step(vL.y,1.635+.006*sin(vL.x*70.)):smoothstep(.016,.011,abs(vL.y-1.69));
@@ -660,7 +666,7 @@ void main(){
       alb=mix(alb,ink*(.8+.4*n2.x),s*.85);}
     if(mod(floor(vM.w/128.),2.)>.5&&(flesh||arm)){float k=fract(me*53.)-.5,a=vL.y>1.5?abs(vL.x-.03*sign(k)+(vL.y-1.66)*.5)/.0045:abs(vL.x*.8+(vL.y-1.25)*sign(k))/.008;if(vL.z<0.&&(vL.y>1.5&&abs(vL.y-1.655)<.055||vL.y<1.42&&abs(vL.x)<.12))alb=mix(alb,skin*vec3(1.5,1.15,1.1)+vec3(.05,.02,.02),1.-smoothstep(.6,1.4,a));}
   }
-  if(vOne.w>0.&&kind<4.5&&(kind<1.5||id>10.5))alb=clothes(alb,id,folk,mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1)),step(.5,kind)*mod(vM.w,2.),NEARBY,n1,n2);
+  if(vOne.w>0.&&kind<4.5&&(kind<1.5||id>10.5))alb=clothes(alb,id,folk,vFlesh.rgb,step(.5,kind)*mod(vM.w,2.),NEARBY,n1,n2);
   float torn=mod(floor(vM.w/32.),4.); // three claws have gone across the face, or the chest
   if(torn>.5&&vL.z<.02&&id<2.5){float up=step(1.5,vL.y),on=up>.5?mod(torn,2.):step(1.5,torn);vec2 q=up>.5?vec2(vL.x,vL.y-1.655)/.075:vec2(vL.x,vL.y-1.24)/.17;float c=dot(q,vec2(.78,.62)),l=dot(q,vec2(-.62,.78)),i=clamp(floor(c/.42+.5),-1.,1.),w=.115*(1.-smoothstep(.55,1.05,abs(l+.12*i)))*(.8+.5*n2.y),g=abs(c-i*.42+.05*l*l),cut=on*(1.-smoothstep(w*.6,w,g))*step(.01,w),run=on*(1.-smoothstep(.02,.10,g))*step(l,.2)*smoothstep(.45,.6,n1.x+.2);
     alb=mix(alb,vec3(.20,.008,.006),max(cut,.6*run*step(abs(l),1.1)));alb=mix(alb,vec3(.05,.002,.002),cut*(1.-smoothstep(w*.12,w*.35,g)));}
@@ -705,15 +711,15 @@ export const pictureV = /* glsl */ `
 ${COMMON}
 uniform vec3 uFrom;uniform float uHorizon,uPx;uniform vec4 uCells;uniform vec3 uFolk[FOLKS];attribute vec4 aAt,aDo,aWho,aFit,aLook,aCell,aBox;
 varying vec2 vU;varying vec4 vP;flat varying vec3 vCloth,vHose,vSkin,vHair,vDark,vR,vT;flat varying vec2 vHow;
-${BITS}vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
+${BITS}${HUED}vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
 void main(){
   vec3 at=aAt.xyz+uFrom;float s=aAt.w,d=length(at);vec3 f=-normalize(at+vec3(0.,.9*s,0.));vR=normalize(vec3(f.z,0.,-f.x)+vec3(1e-5,0.,0.));vT=cross(f,vR);
   vec3 p=at+(vR*position.x*aBox.x+vT*mix(aBox.y,aBox.z,position.y)*aBox.w+f*.25)*s;vP=vec4(p,(p.y-at.y)/s);
   vU=(aCell.xy+vec2(position.x*.5+.5,position.y))/uCells.xy;vHow=vec2(clamp(log2(uCells.w/((aBox.z-aBox.y)*s)*d/uPx),0.,3.),aCell.z);
   // the colours that crowdF gives them, as they are when nobody can see the pattern any more
-  float tone=aWho.y,kind=aWho.z,me=aDo.w,mine=fract(me*7.13),wear=floor((aDo.z+1.)/16.);vec3 folk=uFolk[int(aWho.x+.5)];
-  vCloth=mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3));vHose=mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7));vSkin=mix(vec3(.36,.22,.14),vec3(.13,.075,.05),fract(tone*5.1));
-  vHair=kind>.5&&kind<4.5?folk*.8:mix(mix(vec3(.05,.035,.025),vec3(.20,.13,.07),fract(tone*9.1)),vec3(.235,.228,.215),bits(aLook.x,6.,4.)/15.);vDark=aDo.z>.5?vec3(.20,.155,.10):vec3(.085,.058,.042);
+  vec4 flesh;vec3 locks;hued(aWho.y,flesh,locks);float tone=fract(aWho.y),kind=aWho.z,me=aDo.w,mine=fract(me*7.13),wear=floor((aDo.z+1.)/16.);vec3 folk=uFolk[int(aWho.x+.5)];
+  vCloth=mix(folk,vec3(.30,.25,.18),.15+.35*fract(tone*7.3));vHose=mix(vec3(.12,.095,.07),vec3(.26,.21,.15),fract(tone*3.7));vSkin=flesh.rgb;
+  vHair=kind>.5&&kind<4.5?folk*.8:mix(locks,vec3(.235,.228,.215),bits(aLook.x,6.,4.)/15.);vDark=aDo.z>.5?vec3(.20,.155,.10):vec3(.085,.058,.042);
   if(aFit.w>0.&&kind<1.5){
     float how=aFit.w,kit=aFit.x,worn=bits(how,0.,4.)/15.,w=bits(how,7.,2.);vec3 own=mix(vec3(dot(folk,vec3(.33))),folk,.78)*.92,one=mix(dyed(aFit.y),own,bits(how,17.,2.)*.24),two=bits(kit,13.,1.)>.5?own*1.05:dyed(aFit.z);
     vCloth=mix(one,two,w<.5?0.:w<1.5?.15:w<2.5?.28:.22);vCloth=mix(vCloth,vec3(dot(vCloth,vec3(.33)))*1.1,.22*worn);vHose=mix(vHose,two*.55,.3+.4*mine);if(aDo.z<.5)vDark*=.75+1.1*fract(me*23.7);

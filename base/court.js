@@ -21,6 +21,7 @@
 // Chance comes from the stream 'court'. Events are in the ledger; `quiet` marks what happened behind a door, and is not talked about.
 import { YEAR } from './world.js';
 import { blood } from './stature.js';
+import { hues } from './hues.js';
 import { tries } from './law.js';
 import { Fashion } from './fashion.js';
 import { Softly } from './softly.js';
@@ -216,6 +217,7 @@ export class Court {
     delete p.age;
     delete p.not;
     p.grows ??= blood(c.next, p.of.map(i => this.who(i)?.grows), 2); // prettier-ignore
+    p.hues ??= hues(c.next, p.of.map(i => this.who(i)?.hues), { sun: +!!this.trade.set.sides[this.side].sand, folk: this.side, salt: 2 }); // prettier-ignore
     return (c.folk[p.id] = p);
   }
   // Somebody from outside, who is taken into the house of whoever chooses, for want of one of their own.

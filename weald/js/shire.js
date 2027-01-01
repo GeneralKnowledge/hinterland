@@ -701,7 +701,7 @@ export function shire(i, j) {
                         : 0.1) -
           0.3 * r();
       }
-  const set = { key, names: ON, folks, places: {}, roads: [], ruins: {}, mouth: key + ':out', most: 44 };
+  const set = { key, names: ON, sun: 0, folks, places: {}, roads: [], ruins: {}, mouth: key + ':out', most: 44 };
   places.forEach((p, k) => {
     p.id = key + ':' + k;
     p.y = mild(p.x, p.z, 45);

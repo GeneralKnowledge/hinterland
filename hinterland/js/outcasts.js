@@ -224,7 +224,7 @@ export class Outcasts {
       id = num(p),
       t = L.temper(p);
     people[id] ??= { id, of: p, folk: 'sent', job: 'outcast', home: null, health: 1, grudge: {}, parents: [], dye: [9, 10, 11, 8][id % 4], hood: +(id % 3 === 0) }; // prettier-ignore
-    return Object.assign(people[id], { name: b.get(p).name, born: -L.age(p), bold: 0.6 * t.bold, ill: !!b.get(p).ill }); // prettier-ignore
+    return Object.assign(people[id], { name: b.get(p).name, born: -L.age(p), bold: 0.6 * t.bold, ill: !!b.get(p).ill, hues: L.hues(p) }); // prettier-ignore
   }
   // Called while the roads are peopled (wayfarers.js).
   show(add, day) {

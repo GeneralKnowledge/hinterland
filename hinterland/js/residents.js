@@ -51,6 +51,7 @@ export function residents(g, trade) {
       const { p, h, node } = o;
       return {
         name: `${p.name} ${h.line}`,
+        hues: p.hues,
         node,
         house: `${node}/${h.i}`,
         coin: h.coin,
@@ -86,6 +87,7 @@ export function residents(g, trade) {
       return o
         ? {
             name: o.p.name,
+            hues: o.p.hues,
             node: G.id,
             house: `gate:${o.h.id}`,
             coin: o.h.coin,
@@ -119,6 +121,7 @@ export function residents(g, trade) {
         const h = s.of(p);
         return {
           name: p.name,
+          hues: p.hues,
           node: city.name,
           house: h.id,
           coin: h.coin / PENCE,

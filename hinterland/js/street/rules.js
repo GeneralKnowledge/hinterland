@@ -16,7 +16,7 @@
 //   gate: [x, z, dx, dz] the last two the way out of the city, store: [x, z] the granary, secs: seconds in a day,
 //   town(n), n 0 to 1: places where people stand about further in, hire: where one stands who looks for work, rest(i): where one can sleep out of the wind,
 //   squares: [[x, z, yaw]] places for stalls, stands: [[x, z, r]] what is in the way of one,
-//   names: [first parts, last parts], from: [names of places people come from],
+//   names: [first parts, last parts], sun: 0 to 1, what people look like there (base/hues.js), from: [names of places people come from],
 //   inside(n, u): n metres inside the gate and u to the side, where the way through it bends,
 //   offices: () => the public houses of the city and who is in them (offices.js), null where there are none,
 //   stories: () => (e, name, id) whoever is told of what goes on between them (stories.js), null while nothing of it goes on,
@@ -24,6 +24,7 @@
 // Money is counted in pence here, PENCE of them to a coin.
 import { draw, hash } from 'base/random.js';
 import { blood, hungry } from 'base/stature.js';
+import { hues } from 'base/hues.js';
 import { Memory } from 'base/memory.js';
 import { dwells, marked, past, razed } from 'base/dwelt.js';
 import { atWork } from 'base/trades.js';
@@ -337,11 +338,13 @@ export class Street {
     const [a, b] = this.set.names;
     return this.one(a, 'names') + this.one(b, 'names');
   }
-  #born(h, age, name = this.name()) {
+  // had: the colours of whoever has come from somewhere else (base/hues.js); null where nobody knows whose child it is.
+  #born(h, age, name = this.name(), had) {
     const p = { id: this.s.next++, name, home: h.id, born: this.s.d - Math.round(age * YEAR) - Math.floor(this.r('people') * YEAR), ill: 0, kind: Math.round(this.r('people') * 100) / 100, bold: Math.round(this.r('people') * 100) / 100 }; // prettier-ignore
     if (age < 14)
       p.grows = blood(p.id, this.grown(h).slice(0, 2).map(q => q.grows), 1); // prettier-ignore
     else p.grows = blood(p.id, [], 1);
+    p.hues = had ?? hues(p.id, had === undefined && age < 14 ? this.grown(h).slice(0, 2).map(q => q.hues) : [], { sun: this.set.sun, folk: 'street', salt: 1 }); // prettier-ignore
     this.s.people[p.id] = p;
     h.folk.push(p.id);
     return p;
@@ -353,8 +356,8 @@ export class Street {
     this.all = null;
     return (s.houses[id] = { id, trade, home, coin: 0, stuff: 3, bread: 4, late: 0, hungry: 0, folk: [], likes: {}, fell: null, came: null }); // prettier-ignore
   }
-  born(h, age, name) {
-    return this.#born(h, age, name);
+  born(h, age, name, had) {
+    return this.#born(h, age, name, had);
   }
   #comes(trade, home) {
     // one gutter is work for one raker
@@ -366,7 +369,7 @@ export class Street {
     if (had) {
       h.coin += had.coin;
       for (const q of had.folk) {
-        const p = this.#born(h, q.age, q.name);
+        const p = this.#born(h, q.age, q.name, q.hues);
         p.kind = q.kind ?? p.kind;
         p.bold = q.bold ?? p.bold;
         q.settles(p.id);

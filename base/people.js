@@ -11,6 +11,7 @@ import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
 import { outfit, sexOf } from './clothes.js';
 import { stature, ducks } from './stature.js';
+import { tinted, found } from './hues.js';
 import { hunt } from './pack.js';
 import { about, hash, smooth } from './random.js';
 import { Laid } from './laid.js';
@@ -480,7 +481,6 @@ export class People {
       world,
       tall,
       folk: p.dye ?? colours(world, p.folk).dye,
-      tone: hash(p.id, 3, 897),
       hood,
       // how they hold themselves and go: the dials of takes.js
       manner: kin === 'human' && a > 52 ? { old: 0.9 * smooth(52, 76, a) } : undefined,
@@ -491,8 +491,13 @@ export class People {
       stoop: Math.max(o.stoop ?? 0, kin === 'human' ? 0.02 + 0.28 * smooth(52, 74, a) + (p.health < 0.6 ? 0.15 : 0) : 0, o.low ? ducks(o.tall ?? tall, o.low) * (o.under ?? 1) : 0), // prettier-ignore
       gear,
       wear,
+      tone: this.tone(world, p, o),
       fit: o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
     };
+  }
+  // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.
+  tone(world, p, { tone = hash(p.id, 3, 897), x, z } = {}) {
+    return tinted(tone, p.hues ?? found(p, () => world.set?.sun ?? (x === undefined ? 0.3 : ((this.stage.clothes?.(p, { x, z }).warm ?? 0) + 0.35) / 1.05))); // prettier-ignore
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.

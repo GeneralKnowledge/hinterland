@@ -193,7 +193,7 @@ export class Village {
     const x = this.b.get(p),
       t = this.L.temper(p);
     for (const [k, n] of Object.entries(this.L.learning.s?.knows[p] ?? {})) trade.lives.learns(p, k, n); // what they have learned they take along
-    trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, mind: p }] }); // prettier-ignore
+    trade.residents.leaves({ from: 'wood:' + TOWN, why: e.what ?? 'banished', coin: e.kind === 'wentoff' ? e.n : 0, folk: [{ name: x.name, sex: x.sex, age: this.L.age(p), kind: t.kind, bold: t.bold, hues: this.L.hues(p), mind: p }] }); // prettier-ignore
   }
   // Once a day, whoever is near or not: the carts and the villages tell each other, always as things stand in the morning.
   #tells() {
@@ -422,6 +422,7 @@ export class Village {
         born: r.born + this.from,
         sex: r.sex,
         grows: L.grows(p),
+        hues: L.hues(p),
         thin: L.rest.thin?.[p]?.thin,
         rank:
           L.job(p)?.what === 'leader'
@@ -804,7 +805,7 @@ export class Village {
     const { L, b } = this,
       h = L.home(id),
       node = { [L.at.town]: 'wood:' + TOWN, [L.at.village]: 'wood:' + FARM }[b.place(id)];
-    return node ? { name: b.get(id).name, node, house: h, coin: L.has(h, 'coin'), bread: L.lasts(h), care: L.temper(id).kind, post: L.job(id)?.what ?? null } : null; // prettier-ignore
+    return node ? { name: b.get(id).name, hues: L.hues(id), node, house: h, coin: L.has(h, 'coin'), bread: L.lasts(h), care: L.temper(id).kind, post: L.job(id)?.what ?? null } : null; // prettier-ignore
   }
   // Coin or bread into the house of somebody, or out of it.
   into(id, what, n) {

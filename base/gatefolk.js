@@ -93,6 +93,7 @@ export class GateFolk {
       h.why = m.why ?? 'work';
       for (const q of m.folk) {
         const p = person(q.name, q.sex ?? +(this.r() < 0.5), q.age);
+        if (q.hues !== undefined) p.hues = q.hues;
         h.folk.push(p);
         trade.residents.settles(q, this.mind(p));
       }
@@ -117,7 +118,7 @@ export class GateFolk {
     const { trade, edge } = this;
     edge.homes = this.homes.filter(q => q !== h);
     edge.folk = Math.max(0, edge.folk - h.folk.length);
-    trade.residents.leaves({ from: this.id, why, to, coin: h.coin, folk: h.folk.map(p => ({ name: p.name, sex: p.sex, age: this.age(p), mind: this.mind(p) })) }); // prettier-ignore
+    trade.residents.leaves({ from: this.id, why, to, coin: h.coin, folk: h.folk.map(p => ({ name: p.name, sex: p.sex, age: this.age(p), hues: p.hues, mind: this.mind(p) })) }); // prettier-ignore
   }
   dies(id) {
     const o = this.find(id);

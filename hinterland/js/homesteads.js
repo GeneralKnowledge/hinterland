@@ -415,6 +415,7 @@ export class Homesteads extends Part {
     p.at = { o, h, who };
     p.folk = this.roads.trade.s.nodes[o.id].side;
     p.born = -this.life.age(who);
+    p.hues = who.hues;
     p.house = h.folk[0]?.id ?? who.id;
     p.rank = h.has.includes('clothes') ? 0.7 : 0.3;
     const l = h.has.includes('clothes') ? FINE : PLAIN;

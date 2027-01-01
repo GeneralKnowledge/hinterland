@@ -16,6 +16,7 @@ import { Faith } from './faith.js';
 import { Poor } from './poor.js';
 import { Larder } from './larder.js';
 import { blood, hungry } from '../base/stature.js';
+import { hues } from '../base/hues.js';
 import { Company } from './company.js';
 import { Feasts } from './feasts.js';
 import { Signs } from './signs.js';
@@ -132,6 +133,7 @@ export class Lives {
     for (const k of book.w.knows) this.#mine(k.who).push(k);
   }
   #grows = new Map();
+  #hues = new Map();
   #ties;
   #mind;
   static has(book) {
@@ -206,6 +208,12 @@ export class Lives {
   grows(p) {
     let g = this.#grows.get(p);
     if (g === undefined) this.#grows.set(p, (g = blood(+p.slice(1), this.kin.parents(p).map(q => this.grows(q)), 3))); // prettier-ignore
+    return g;
+  }
+  // And the colour of their skin, hair and eyes (base/hues.js).
+  hues(p) {
+    let g = this.#hues.get(p);
+    if (g === undefined) this.#hues.set(p, (g = hues(+p.slice(1), this.kin.parents(p).map(q => this.hues(q)), { folk: 'lake', salt: 3 }))); // prettier-ignore
     return g;
   }
   // How somebody is: as they were born, and what has been done to them since (marked.js).

@@ -21,6 +21,14 @@ const FARM = [['cow'], ['cow', 'cow'], ['goat', 'goat'], ['goat', 'goat', 'goat'
 export function kinds(who, may = FARM) {
   return [...may[Math.floor(own(who, 61) * may.length)]];
 }
+// A house of a farm, and what it has to milk today: what stands in its pen, without what was driven off, and with what it has of somebody else's (base/driven.js).
+export const penOf = (o, h) => `farm ${o.id}/${h.i} the ${h.line}s`;
+export const gone = { lacks: () => [], extra: () => [], taken: () => [] }; // taken: by whoever is playing (homesteads.js)
+export function inPen(o, h) {
+  const pen = penOf(o, h),
+    out = [...gone.lacks(pen), ...gone.taken(pen)];
+  return kinds(pen).filter((k, n) => !out.includes(n)).concat(gone.extra(h.folk.map(p => `farm:${p.id}`))); // prettier-ignore
+}
 export class Pens {
   constructor(g) {
     this.g = g;
@@ -76,7 +84,7 @@ export class Pens {
           name = p.owner?.name ?? p.name ?? 'the village';
         let e = this.known.get(id);
         if (e && shared) this.world.set.places[id].name = name;
-        else if (e && e.name !== name) e = null; // others live there now, with animals of their own
+        else if (e && (e.name !== name || (land === 'farm' && e.gone !== gone.lacks(e.who).join()))) e = null; // others live there now, with animals of their own, or one has been driven off
         if (!e)
           this.known.set(
             id,
@@ -90,15 +98,17 @@ export class Pens {
     const { world } = this,
       who = land === 'close' ? id : `${id} ${name}`,
       l = p.keeps ? [...p.keeps] : kinds(who, may); // or whoever has the pen says what is in it
+    const out = land === 'farm' ? gone.lacks(who) : [];
     if (land === 'farm' && own(who, 62) < 0.6) l.push(...Array(HENS).fill('hen'));
     world.set.places[id] = {
       name,
-      keeps: l.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })),
+      keeps: l.map((kind, i) => ({ id: `0.${kind}.${i}`, kind, house: 0 })).filter((o, i) => !out.includes(i)),
     };
     world.s.places[id] = { ...world.yard.pens?.[who], houses: p.plots?.length ?? 1, folk: id };
     world.s.places[id].coin ??= Math.round(10 + 50 * own(who, 63));
     return {
       name,
+      gone: out.join(),
       who,
       h: { id, x: p.x, z: p.z, world, spots: [], fields: [], pen: p, plots: p.plots ?? (p.line ? [] : [{ x: 0, z: 0, r: Math.max(p.w, p.d) / 2, yaw: p.yaw, w: p.w, d: p.d, seed: own(who, 64) }]) }, // prettier-ignore
     };

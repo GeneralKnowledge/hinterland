@@ -1058,6 +1058,28 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.name} of ${name(e.node)} lent ${e.of} in ${name(e.to)} ${e.n} coin for a boat.`);
     case 'new boat':
       return up(`there is a new boat on the sand in ${name(e.node)}${e.name ? `, for ${e.name}` : ''}${e.of ? `, and ${e.of} has the coin for it to get back` : ''}.`); // prettier-ignore
+    case 'took the beast':
+      return up(`${by} drove off ${e.name}, the ${e.what} of ${e.of} in ${name(e.node)}.`);
+    case 'ate the beast':
+      return up(`${by} killed and ate ${e.name}, the ${e.what}${e.of ? ` of ${e.of}` : ''}.`);
+    case 'sold the beast on':
+      return up(`${by} sold ${e.of} of ${name(e.node)} a ${e.what} for ${e.n} coins, and did not say whose ${e.name} had been.`);
+    case 'saw the beast again':
+      return up(`${e.of} has heard where ${e.name} is: the ${e.what} stands with ${e.who} in ${name(e.node)}.`);
+    case 'the beast came home':
+      return up(`${e.name}, the ${e.what} of ${e.of}, is back in ${name(e.node)}.`);
+    case 'bought another':
+      return up(`${e.of} of ${name(e.node)} gave ${e.n} coins for another ${e.what}.`);
+    case 'asked their people':
+      return up(`${e.of} of ${name(e.node)} knew ${e.who} among them, and went to ${e.name}, who is of the same house, about the ${e.what}.`); // prettier-ignore
+    case 'made it good':
+      return up(`${e.name} gave ${e.of} of ${name(e.node)} ${e.n === 1 ? 'a coin' : `${e.n} coins`} for the ${e.what} that ${e.who} had a hand in.`); // prettier-ignore
+    case 'would not answer for them':
+      return up(`${e.name} would not pay ${e.of} of ${name(e.node)} for what ${e.who} had done.`);
+    case 'took over the boat':
+      return up(`${e.name} in ${name(e.node)} looks after ${e.of ? `the boat of ${e.of}, who is away` : 'a boat that nobody had any more'}${e.what ? ', or what the sea has left of it' : ''}.`); // prettier-ignore
+    case 'left with the debt':
+      return up(`${e.of} is gone from ${name(e.node)}, and the ${e.n} coin${e.n === 1 ? '' : 's'} that the boat cost ${e.n === 1 ? 'is' : 'are'} for ${e.name} to pay.`); // prettier-ignore
     case 'paid back':
       return up(`${e.name ?? 'somebody'} in ${name(e.to)} has paid ${e.of} back for the boat, all of it.`);
     case 'never paid back':

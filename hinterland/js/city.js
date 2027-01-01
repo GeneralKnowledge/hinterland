@@ -329,16 +329,16 @@ const FAR_OFF = 50; // metres: nobody sees there whether a step is a tenth of a 
 const FAR = 1.15; // how much faster than they like people go on a long way
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
 // dice(i): what each is made with, and name(i): whoever has come by the road brings their own (thousand.js).
-export function* settle(homes, kind, dice, name = () => null) {
+export function* settle(homes, kind, dice, name = () => null, hues = () => undefined) {
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
-    l.push(one(i, homes[i], kind, dice?.(i), name(i)));
+    l.push(one(i, homes[i], kind, dice?.(i), name(i), hues(i)));
     if (i % 250 === 249) yield;
   }
   return l;
 }
 export const called = q => A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)];
-function one(i, home, { dyes, look, def }, q, name) {
+function one(i, home, { dyes, look, def }, q, name, hues) {
   const born = n => hash(i + look, n, 946), // whoever comes after somebody has their bed, too
     job = jobOf(i),
     child = job === 'child';
@@ -368,6 +368,7 @@ function one(i, home, { dyes, look, def }, q, name) {
         i + look + (q === born ? 0 : Math.floor(1e5 * q(12))),
         [1e5, 2e5].map(n => blood(n + homes(look).of[i])),
       ), // one household, one family
+      hues,
       thin: job === 'guard' ? 0 : Math.max(0, 0.7 * q(11) - 0.35),
     },
     k: NaN,
@@ -385,7 +386,20 @@ const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none,
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
 const by = (site, p, u, v, act, o = {}) => at(...site.from(p, u, v), act, { yaw: p.yaw + PI, ...o });
 // who works before a door
-const MAKERS = ['carpenter', 'cooper', 'weaver', 'potter', 'mason', 'cobbler', 'fletcher', 'smith', 'butcher', 'spinner', 'cook', 'mercer'];
+const MAKERS = [
+  'carpenter',
+  'cooper',
+  'weaver',
+  'potter',
+  'mason',
+  'cobbler',
+  'fletcher',
+  'smith',
+  'butcher',
+  'spinner',
+  'cook',
+  'mercer',
+];
 const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 // Where somebody is during one stretch of the day.
 function spot(m, k, city, from) {
@@ -630,6 +644,7 @@ export class City extends Part {
     this.thousand = new Thousand({
       name: id,
       look: this.kind.look,
+      sand: this.kind.sand,
       called,
       trade: () => this.trade,
       door: i => this.#door(i),
@@ -687,7 +702,7 @@ export class City extends Part {
           you: {},
           hour: 0,
         },
-        set: { folks: {} },
+        set: { folks: {}, sun: +!!this.kind.sand },
         at: () => [],
         abroad: () => true,
         kin: () => 'human',
@@ -974,7 +989,14 @@ export class City extends Part {
     const m = this.folk[i];
     if (!m) return;
     const { home } = m,
-      { p, q, pace, tone, hood } = one(i, home, this.kind, this.thousand.dice(i), this.thousand.s.name[i]);
+      { p, q, pace, tone, hood } = one(
+        i,
+        home,
+        this.kind,
+        this.thousand.dice(i),
+        this.thousand.s.name[i],
+        this.thousand.hues(i),
+      );
     Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
     this.world.s.people[p.id] = p;
     this.people.fits.delete(this.people.id(this.world, p));
@@ -1081,6 +1103,7 @@ export class City extends Part {
       this.kind,
       i => (this.thousand.s.gen[i] ? this.thousand.dice(i) : undefined),
       i => this.thousand.s.name[i],
+      i => this.thousand.hues(i),
     );
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
     this.#walls();
@@ -1732,7 +1755,7 @@ export class City extends Part {
       q.clip,
       mourns?.[2] ?? q.t, // whoever does it together with others
       m.p.dye,
-      m.tone,
+      people.tone(world, m.p, m),
       m.hood,
       guard ? GEAR.spear + WEAR.helmet : -1,
       o.cloth === undefined ? fit : inOne(m.i, fit, o.cloth),

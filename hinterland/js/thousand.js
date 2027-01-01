@@ -5,8 +5,9 @@
 // somebody nobody knew. A household of which nobody remembers anything any more, and that wants for nothing, is let go again.
 //   new Thousand({ name, trade(): a Trade, door(i): the number of the door somebody lives behind })
 //   mind(i)   under which name they are in the book of what happened to whom (base/memory.js); of(id): as base/residents.js wants it; pay, feed, dies
-// Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
+// Kept in trade.s.thousand[city]: { dead: { i: day }, gen: { i: how many have had the place before }, name, hues: { i: of somebody who came by the road }, homes: { n: { folk: [i], coin, bread, day } } }
 import { hash } from 'base/random.js';
+import { hues } from 'base/hues.js';
 import { KEEPER } from 'base/pigeons.js';
 import { DESKS } from './desks.js';
 import { households, lodge } from './lodgings.js';
@@ -37,8 +38,8 @@ export const homes = look => households(look, jobOf, PEOPLE);
 export const lodgings = (doors, look, taken, fits) => lodge(doors, look, homes(look), { taken, fits, jobOf });
 export const beds = (doors, look) => lodgings(doors, look).beds;
 export class Thousand {
-  constructor({ name, trade, door, called, look = 0 }) {
-    Object.assign(this, { name, tradeOf: trade, door, called, look });
+  constructor({ name, trade, door, called, look = 0, sand = false }) {
+    Object.assign(this, { name, tradeOf: trade, door, called, look, sand });
     this.away = {}; // before there is a trade
   }
   get s() {
@@ -47,6 +48,7 @@ export class Thousand {
     s.dead ??= {};
     s.gen ??= {};
     s.name ??= {};
+    s.hues ??= {}; // of whoever has come by the road (base/hues.js); everybody else's follow from who they are
     s.homes ??= {};
     return s;
   }
@@ -57,6 +59,22 @@ export class Thousand {
   }
   nameOf(i) {
     return this.s.name[i] ?? this.called(this.dice(i));
+  }
+  // The colours of their skin, hair and eyes (base/hues.js): a child's are those of the two it lives with.
+  hues(i) {
+    const { gen, hues: brought } = this.s,
+      o = { sun: +!!this.sand, folk: this.name, salt: 4 },
+      { list, of } = homes(this.look),
+      h = list[of[i]],
+      pair = h.kind === 'orphans' || jobOf(i) !== 'child' ? [] : h.folk.slice(0, 2);
+    return (
+      brought[i] ??
+      hues(
+        i + 1 + PEOPLE * (gen[i] ?? 0),
+        pair.map(k => hues(k + 1, [], o)),
+        o,
+      )
+    );
   }
   mind(i) {
     const g = this.s.gen[i];
@@ -97,7 +115,7 @@ export class Thousand {
     if (i < 0 || i in this.s.dead) return null;
     const l = this.family(i),
       h = this.home(i) ?? this.#has(l);
-    return { name: this.nameOf(i), node: this.name, house: `${this.name}/${min(...l)}`, coin: h.coin, bread: h.bread, post: jobOf(i) === 'guard' ? 'guard' : null }; // prettier-ignore
+    return { name: this.nameOf(i), hues: this.hues(i), node: this.name, house: `${this.name}/${min(...l)}`, coin: h.coin, bread: h.bread, post: jobOf(i) === 'guard' ? 'guard' : null }; // prettier-ignore
   }
   // From now on that household is written down. What it has was in the purse of the city until then, for that is what those have whom nobody knows one by one.
   real(i) {
@@ -182,10 +200,12 @@ export class Thousand {
           });
     delete s.dead[i];
     delete s.name[i];
+    delete s.hues[i];
     s.gen[i] = (s.gen[i] ?? 0) + 1;
     T.s.nodes[this.name].folk += 1;
     if (m) {
       s.name[i] = m.folk[0].name;
+      if (m.folk[0].hues !== undefined) s.hues[i] = m.folk[0].hues;
       T.residents.settles(m.folk[0], this.mind(i));
       this.real(i).coin += m.coin;
     }
@@ -197,7 +217,10 @@ export class Thousand {
       T = this.tradeOf();
     if (!T) return;
     for (const k of Object.keys(s.dead))
-      if (!office(+k) && day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : +k === KEEPER || +k in DESKS ? 4 : AGAIN))
+      if (
+        !office(+k) &&
+        day - s.dead[k] > (jobOf(+k) === 'guard' ? GUARD : +k === KEEPER || (+k) in DESKS ? 4 : AGAIN)
+      )
         this.#next(+k);
     const keys = Object.keys(s.homes);
     if (!keys.length) return;

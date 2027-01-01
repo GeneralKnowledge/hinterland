@@ -330,7 +330,7 @@ export class Apprentices {
     const m = street.set.road.child(YOUNG, LATE);
     if (!m) return;
     const [q] = m.folk,
-      p = street.born(h, q.age, q.name);
+      p = street.born(h, q.age, q.name, q.hues ?? null);
     h.folk = h.folk.filter(i => i !== p.id); // binds() puts them there
     p.kind = q.kind ?? p.kind;
     p.bold = q.bold ?? p.bold;

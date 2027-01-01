@@ -79,7 +79,13 @@ export class Healing {
       r = b.get(p);
     if (this.who?.of !== p)
       this.who = { id: 199500 + (+p.slice(1) % 400), of: p, folk: 'alone', job: 'healer', home: null, health: 1, grudge: {}, parents: [], hood: 1, dye: 10, seat: hut().id + '/0' }; // prettier-ignore
-    return Object.assign(this.who, { name: r.name, born: -L.age(p), bold: L.temper(p).bold, ill: !!r.ill });
+    return Object.assign(this.who, {
+      name: r.name,
+      born: -L.age(p),
+      bold: L.temper(p).bold,
+      ill: !!r.ill,
+      hues: L.hues(p),
+    });
   }
   // In front of the door of a house in Birchholt, or null while nobody is near enough for it to stand there.
   #door(house, side) {
@@ -194,7 +200,7 @@ export class Healing {
     const { L } = village;
     if (this.other?.of !== o.who)
       this.other = { id: 199000 + (+o.who.slice(1) % 400), of: o.who, guest: true, folk: 'alone', job: 'guest', home: null, health: 1, grudge: {}, parents: [], hood: +(+o.who.slice(1) % 4 === 0), seat: null }; // prettier-ignore
-    return { p: Object.assign(this.other, { name: r.name, born: -L.age(o.who), bold: L.temper(o.who).bold, dye: ((L.rest.house?.[village.b.place(o.who)]?.[L.home(o.who)] ?? 0) * 5 + 3) % 16 }), l: o.l }; // prettier-ignore
+    return { p: Object.assign(this.other, { name: r.name, born: -L.age(o.who), bold: L.temper(o.who).bold, hues: L.hues(o.who), dye: ((L.rest.house?.[village.b.place(o.who)]?.[L.home(o.who)] ?? 0) * 5 + 3) % 16 }), l: o.l }; // prettier-ignore
   }
   // For the village: this one is out here now.
   away(p, part) {

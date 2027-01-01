@@ -60,6 +60,7 @@ export class StreetLife {
       T = city.trade;
     this.set = {
       names: this.names,
+      sun: +!!city.kind.sand,
       along: this.along,
       homes: this.homes(),
       secs: city.secs,
@@ -323,6 +324,7 @@ export class StreetLife {
           name: p.name,
           born: -age,
           grows: p.grows,
+          hues: p.hues,
           thin: p.thin,
           job: m.job,
           bold: p.bold * 0.4,

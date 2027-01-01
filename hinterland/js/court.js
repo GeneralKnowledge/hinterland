@@ -124,13 +124,14 @@ export class Hall {
         dye: BY[role].dye,
         born: -court.age(p),
         grows: p.grows,
+        hues: p.hues,
         health: 1,
         dead: false,
       });
       delete this.city.dead[m.i];
     }
     const r = folk[999];
-    if (r) Object.assign(r.p, { rank: 1, trade: 'leader' });
+    if (r) Object.assign(r.p, { rank: 1, trade: 'leader', ...(court.ruler?.hues !== undefined && { hues: court.ruler.hues }) }); // prettier-ignore
   }
 
   // What is worn at this court, and how far that has got in the streets (base/fashion.js): looked at once a day, or when somebody else has the seat.

@@ -4,6 +4,7 @@
 // drew may be dead by now, and still hangs there. How it is drawn is in base/sitters.js; kept is only what it is of.
 //   st.book.drawn       { [key]: { name, home, place, seen: day, l: [{ kind, k, day, line, f }] } }
 //   kin                 a household: [{ key, mind, name, she, age, trade, look, partner?: key }], look as sitters.js has a person
+import { tinted } from 'base/hues.js';
 import { hash } from 'base/random.js';
 import { outfit, sexOf, KIT } from 'base/clothes.js';
 import { FINERY, CUT } from 'base/looks.js';
@@ -330,7 +331,7 @@ export class Artists {
           age: court.age(p),
           day,
           set: fashion.set(p),
-          tone: p === R || p.house === R.house ? tone : hash(num(p.id), 7, 2937),
+          tone: tinted(p === R || p.house === R.house ? tone : hash(num(p.id), 7, 2937), p.hues), // base/hues.js
           ...o,
         }),
       tone = c.folk?.[999]?.tone ?? u(3), // as they are when they sit before the seat (city.js)

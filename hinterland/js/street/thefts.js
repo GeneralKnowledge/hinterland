@@ -77,7 +77,7 @@ export class Thefts {
     const me = street.mind(p.id),
       own = cases.record(me),
       got = cases.s.open.concat(cases.s.last).filter(c => c.by === me && (!c.end || c.end === 'wronged') && day - c.day < YEAR).length, // prettier-ignore
-      l = street.houses.filter(q => q !== h && q.home !== null && (q.coin > 25 || q.bread > 3)),
+      l = street.houses.filter(q => q !== h && q.folk.length && q.home !== null && (q.coin > 25 || q.bread > 3)),
       // where they have a grudge they look twice
       q = l.map(q => [q, street.r('thefts') - 1.2 * street.lives.feels(me, street.mind(street.head(q).id), day)]).sort((a, b) => b[1] - a[1])[0]?.[0]; // prettier-ignore
     if (!q) return;

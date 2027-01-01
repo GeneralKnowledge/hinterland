@@ -27,7 +27,8 @@ test('what is short is short in some places and not in others, and not for ever'
   const t = world(3, 40),
     towns = set.nodes.filter(n => n.kind === 'town'),
     high = Object.fromEntries(SMALL.map(g => [g, 0])),
-    low = { ...high };
+    low = { ...high },
+    sure = {}; // what comes out of the water or the ground: where it does
   let n = 0;
   for (let d = 40; d <= 200; d += 4) {
     t.advance(d);
@@ -37,10 +38,15 @@ test('what is short is short in some places and not in others, and not for ever'
         assert.ok(v > 0.5 && v <= 3, `${g} costs ${v}`);
         if (v > 1.8) high[g]++;
         if (v < 1.1) low[g]++;
+        if (v < 1.1) (sure[g] ??= {})[id] = (sure[g][id] ?? 0) + 1;
       }
     n += towns.length;
   }
-  for (const g of SMALL) assert.ok(low[g] > n * 0.1, `never enough ${g}`);
+  // a good that only some places have by them is cheap there, and dear a long way off
+  for (const g of SMALL)
+    if (GOODS[g].from)
+      assert.ok(Math.max(0, ...Object.values(sure[g] ?? {})) > (n / towns.length) * 0.2, `never enough ${g} anywhere`); // prettier-ignore
+    else assert.ok(low[g] > n * 0.1, `never enough ${g}`);
   assert.ok(SMALL.filter(g => high[g] > n * 0.1).length >= 5, JSON.stringify(high));
   assert.equal(wrong(t.needs.s), null);
 });

@@ -15,6 +15,7 @@ import { gifted, ONWALL } from './gallery.js';
 import { OLD, near, robed, painted, woven } from './ancestors.js';
 import { ERG, WEALD, shares } from './lands.js';
 import { spansNear } from './bridges.js';
+import { book } from './minds.js';
 import { loneNear } from './lone.js';
 
 const { floor, hypot, min, max, round } = Math,
@@ -561,7 +562,7 @@ export class Artists {
     return l.map(p => Object.assign(this.person(world, p, { key: `${of(world)}:${p.id}`, mind: V?.mind?.(p.id) ?? p.id, partner: p.partner ? `${of(world)}:${p.partner}` : undefined }), { p: p.id })); // prettier-ignore
   }
   alone(world, p) {
-    return Object.assign(this.person(world, p, { key: 'alone:' + p.seat }), { p: p.id });
+    return Object.assign(this.person(world, p, { key: book(p) }), { p: p.id });
   }
   // ------------------------------------------------------------------ what one can do
   hands(st) {

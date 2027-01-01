@@ -16,6 +16,8 @@ import { lead } from './lead.js';
 import { settle as lodge, fresh } from './crossings.js';
 import { worth } from 'base/worth.js';
 import { ranges } from './ranges.js';
+import { HAVEN, reaches } from './coast.js';
+import { BOATS, GLEANERS, SALTERS, trip } from './harbour/fleet.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   NAMES = [
@@ -124,6 +126,31 @@ function draw() {
     point(l.way[0]);
     point(l.way.at(-1));
   }
+  // The harbour, and the road that leads to it through the forest. After all the others, so that the points of the net have the numbers they had.
+  const port = {
+    id: HAVEN.id,
+    name: HAVEN.name,
+    kind: 'town',
+    land: 'wood',
+    x: HAVEN.x,
+    z: HAVEN.z,
+    port: true, // it has no craft but the sea (base/ports.js)
+    r: 130,
+    plots: HAVEN.homes,
+    out: 0,
+    folk: Math.round(2.6 * HAVEN.homes), // whoever lives off the water, or off those who do
+    gives: ['sea'],
+  };
+  places.push(port);
+  points.push({ id: port.id, at: [port.x, port.z], r: port.r });
+  const coast = shire(Math.floor(port.x / 2560), Math.floor(port.z / 2560))
+    .lines.filter(l => !l.way.some(q => reaches(...q) && water(...q) > sample(...q))) // one of them goes down to the beach and into the sea
+    .map(l => ({ way: l.way }));
+  for (const l of coast) {
+    lines.push(l);
+    point(l.way[0]);
+    point(l.way.at(-1));
+  }
   const roads = [],
     seen = new Set();
   for (const l of lines) {
@@ -162,7 +189,7 @@ function draw() {
         reach.add(r.b);
       }
   const kept = roads.filter(r => reach.has(r.a)),
-    towns = places.filter(p => p.kind === 'town' && !p.lone && reach.has(p.id));
+    towns = places.filter(p => p.kind === 'town' && !p.port && !p.lone && reach.has(p.id));
   const long = w => w.reduce((v, q, i) => v + (i ? D(q, w[i - 1]) : 0), 0),
     dist = from => {
       const d = { [from]: 0 };
@@ -176,7 +203,7 @@ function draw() {
     },
     dm = dist('meridian'),
     dh = dist('hartholm');
-  for (const t of towns) {
+  for (const t of [...towns, port]) {
     t.side = dm[t.id] < dh[t.id] ? 'throne' : 'free';
     t.far = Math.min(dm[t.id], dh[t.id]);
   }
@@ -184,7 +211,18 @@ function draw() {
       .filter(t => t.far < 6500)
       .sort((a, b) => a.far - b.far)
       .slice(0, 14),
-    nodes = [...places.filter(p => p.kind === 'city' && reach.has(p.id)), ...near];
+    nodes = [...places.filter(p => p.kind === 'city' && reach.has(p.id)), ...near, port];
+  // who has water with fish in it at the door, and who has salt in the ground
+  for (const t of near) {
+    t.gives = [];
+    if (
+      t.land === 'vale' ||
+      meresNear(t.x, t.z, 500).length ||
+      Math.hypot(t.x - LAKE.x, t.z - LAKE.z) < LAKE.r + 500
+    )
+      t.gives.push('water');
+    if (/salt/i.test(t.name)) t.gives.push('salt');
+  }
   // The hamlets that feed each town, as many and as large as it takes and the ground allows, beside the road that leads to it, where the ground is fairly level and dry. A road is cut in two where the way to a farm leaves it.
   const level = (x, z) => {
     const h = sample(x, z);
@@ -229,8 +267,8 @@ function draw() {
     Math.round(2 + 11 * Math.min(1, 0.22 * w.water + 0.16 * w.level + 0.8 * hash(x, z, 738) ** 1.7));
   // Nor on the other side of water from the road.
   const wade = (a, b) => Array.from({ length: 12 }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 1)) / 12, a[1] + ((b[1] - a[1]) * (i + 1)) / 12]).some(q => water(...q) > sample(...q) - 0.15); // prettier-ignore
-  for (const t of near) {
-    let hungry = Math.round((t.plots ?? 8) * (1.4 + 0.9 * hash(t.x, t.z, 736))); // so many homesteads can sell what they have there
+  for (const t of [...near, port]) {
+    let hungry = Math.round((t.port ? 4 : (t.plots ?? 8)) * (1.4 + 0.9 * hash(t.x, t.z, 736))); // so many homesteads can sell what they have there
     for (let f = 0; f < 5 && hungry > 1; f++) {
       let best = null,
         e = 1e9;
@@ -365,7 +403,7 @@ function draw() {
         z = Math.round(f.z + r * Math.sin(a * 0.3927)),
         h = sample(x, z),
         near = Math.min(...nodes.map(o => Math.hypot(o.x - x, o.z - z)));
-      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) break;
+      if (near < 430 || near > 2600 || kept.some(r => r.way.some(p => D(p, [x, z]) < 170))) continue;
       let ok = water(x, z) < h - 0.25;
       for (let k = 0; k < 8 && ok; k++) {
         const X = x + 11 * Math.cos(k * 0.7854),
@@ -452,5 +490,6 @@ function draw() {
     gatefolk: true,
     leaks: true,
     needs: true,
+    ports: [{ node: port.id, boats: BOATS, sands: GLEANERS, tables: SALTERS, fire: 1, trip }],
   };
 }

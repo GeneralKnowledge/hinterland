@@ -93,7 +93,9 @@ export class Apprentices {
     for (const h of [...street.houses]) {
       if (!s.houses[h.id]) continue;
       const l = this.of(h);
-      for (const p of l) this.#one(h, p);
+      for (const p of l) if (s.people[p.id]) this.#one(h, p);
+      // the last of them has run home, or has a door of their own
+      if (s.houses[h.id] && !h.folk.length) street.without(h, null, null, l[0]?.name);
       // the children of the house pick it up by themselves
       if (street.teaches(h) && h.stuff > 0)
         for (const p of this.family(h)) {
@@ -274,9 +276,9 @@ export class Apprentices {
     if (p) {
       h.coin += p.learns.saves ?? 0;
       delete p.learns;
-      this.tell('took over the workshop', { by: p.id, to: dead, what: h.trade, w: 3, why: [e] });
+      this.tell('took over the workshop', { by: p.id, to: dead, what: h.trade, w: 3, why: e ? [e] : [] });
       this.alone(p, { thing: 'the workshop', did: 'held', good: 0.6, loss: 0.3 });
-    } else for (const q of l) this.ends(q, 'no master');
+    } else for (const q of l) if (this.s.people[q.id]) this.ends(q, 'no master');
     return !!p;
   }
 

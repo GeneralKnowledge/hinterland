@@ -70,6 +70,7 @@ export class Needs {
     SMALL.forEach((g, i) => {
       const o = GOODS[g],
         v = n.kind === 'farm' ? o.farm : n.kind === 'town' ? o.town : 0;
+      if (o.from && !n.gives?.includes(o.from)) return;
       if (v && hash(k, i, 1601) < o.share) l[g] = v * (0.7 + 0.6 * hash(k, i, 1602));
     });
     return l;
@@ -82,6 +83,7 @@ export class Needs {
       SMALL.map(g => {
         const all = nodes.reduce((t, o) => t + (this.guess(o)[g] ?? 0), 0),
           used = nodes.reduce((t, o) => t + { city: 45, town: 40, farm: 8 }[o.kind], 0) * GOODS[g].use; // not how many there are now: this is worked out once
+        if (GOODS[g].from) return [g, 1]; // as much as the water there has, however many would like some
         return [g, all ? (used * (1.3 + 4 * GOODS[g].spoils)) / all : 0];
       }),
     );
@@ -376,6 +378,7 @@ export class Needs {
   // finds them gone (`quiet`): they ask who it was. Who moved it knows, and asks that nobody be told.
   ways(e) {
     const g = e.what;
+    if (e.kind === 'changed the pot') return [{ dir: 'lack', node: e.node, good: e.of }]; // the cook wants it back
     if (!(g in GOODS)) return [];
     const moved = e.kind === 'helped themselves' || e.kind === 'gave away',
       mover = { who: e.by, foeId: e.by, foe: e.name };

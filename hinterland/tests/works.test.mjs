@@ -113,7 +113,8 @@ test('whoever fights has a reason, and is not there while it heals', () => {
       });
     }
   }
-  assert.ok(Object.keys(whys).length === 4, JSON.stringify(whys));
+  // and now and then over what is in the pot ('plate', kitchens.js)
+  assert.ok(['beer', 'cheat', 'debt', 'grudge'].every(k => whys[k]) && Object.keys(whys).length <= 5, JSON.stringify(whys)); // prettier-ignore
 });
 test('a grudge is the last fight of the same two, and two who fight too often are rivals, until they shake hands or it fades', () => {
   const n = { grudge: 0, rivals: 0, 'made up': 0 };

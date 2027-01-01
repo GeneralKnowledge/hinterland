@@ -8,11 +8,12 @@
 // farm, town: how many a day a place makes that makes them at all, and share: how many places do. spoils: how much of it a day. asks: how many
 // somebody wants at once. hand: 'eat' (a guard eats it where he stands) or 'drink'. house: [how many one carries off, worth] in a house of lives/;
 // some: only some houses have it; taste: what a house runs out of and is offered; food: false for what is burnt and not eaten.
+// goes: carts take it from where it is cheap to where it is dear (carried.js). from: only a place that has that near it makes any (a node's `gives`).
 // tree: days until one that somebody has planted bears (happens.js). bed: as garden.js wants it (days, gives, coin for one at a market, feeds, sow, keeps, row, step, dry, again), and looks: whose plants it borrows.
 // heap: which thing of goods.js a heap of it is drawn as.
 const LIST = {
   eggs: { one: 'an egg', many: 'eggs', coin: 1, use: 0.06, farm: 5, town: 2, share: 0.6, spoils: 0.05, asks: [4, 6, 12], hand: 'eat', house: [12, 0.5], taste: true }, // prettier-ignore
-  fish: { one: 'a fish', many: 'fish', coin: 2, use: 0.05, farm: 0, town: 5, share: 0.35, spoils: 0.15, asks: [3, 6, 15], hand: 'eat' }, // prettier-ignore
+  fish: { one: 'a fish', many: 'fish', coin: 2, use: 0.05, farm: 0, town: 4.5, share: 0.8, from: 'water', goes: true, spoils: 0.15, asks: [3, 6, 15], hand: 'eat' }, // prettier-ignore
   tea: { one: 'a packet of tea', many: 'packets of tea', coin: 3, use: 0.02, farm: 2, town: 0, share: 0.2, spoils: 0.005, asks: [1, 2, 3], hand: 'drink', heap: 'sack', bed: { days: 14, gives: 5, coin: 2, feeds: 0, sow: [0, 0.7], keeps: 60, row: 0.78, step: 0.74, again: 0.45 } }, // prettier-ignore
   carrots: { one: 'a carrot', many: 'carrots', coin: 1, use: 0.08, farm: 8, town: 1, share: 0.55, spoils: 0.03, asks: [5, 8, 10], hand: 'eat', bed: { days: 18, gives: 20, coin: 0.5, feeds: 0.25, sow: [0, 0.62], keeps: 14, row: 0.36, step: 0.26, dry: true } }, // prettier-ignore
   milk: { one: 'a jug of milk', many: 'jugs of milk', coin: 1, use: 0.05, farm: 6, town: 1, share: 0.5, spoils: 0.4, asks: [1, 2, 3], taste: true, heap: 'jug' }, // prettier-ignore
@@ -28,7 +29,8 @@ const LIST = {
   meat: { one: 'a piece of meat', many: 'pieces of meat', coin: 2, house: [5, 1.5], taste: true },
   cherries: { one: 'a cherry', many: 'cherries', coin: 0.4, house: [9, 0.4], some: true },
   ale: { one: 'a jug of ale', many: 'jugs of ale', coin: 1, house: [4, 1], some: true, heap: 'barrel' },
-  salt: { one: 'a bag of salt', many: 'bags of salt', coin: 2, house: [3, 2], some: true, heap: 'sack' },
+  salt: { one: 'a bag of salt', many: 'bags of salt', coin: 2, use: 0.008, farm: 0, town: 1.2, share: 1, from: 'salt', goes: true, spoils: 0, asks: [1, 2, 3], house: [3, 2], some: true, heap: 'sack' }, // prettier-ignore
+  'salted fish': { one: 'a salted fish', many: 'salted fish', coin: 2, use: 0.03, farm: 0, town: 0, share: 0, from: 'sea', goes: true, spoils: 0.006, asks: [2, 4, 8], hand: 'eat', heap: 'barrel' }, // prettier-ignore
   firewood: {
     one: 'a log',
     many: 'logs',

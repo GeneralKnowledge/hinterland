@@ -15,7 +15,8 @@
 //   pedlars: true if people live on the road and go from village to village (pedlars.js),
 //   birds: true if each city has a loft of messenger birds (pigeons.js); tales: true if what happened is told from place to place, and changes (tales.js);
 //   gatefolk: true if those who live before the gates of a city are somebody (gatefolk.js),
-//   crossings: where a house beside the road could live, as inns.js has it }
+//   crossings: where a house beside the road could live, as inns.js has it,
+//   ports: [{ node, boats, ... }] the towns that live off the sea, as ports.js has it; such a node has no craft }
 import { easiest } from './easiest.js';
 import { Lies } from './lies.js';
 import { Horses } from './horses.js';
@@ -24,12 +25,14 @@ import { YEAR } from './world.js';
 import { crop } from './climate.js';
 import { draw } from './random.js';
 import { Jobs } from './jobs.js';
+import { Kitchens } from './kitchens.js';
 import { Memory } from './memory.js';
 import { Bands } from './bands.js';
 import { KINDS as MUSTER, Musters } from './musters.js';
 import { Residents } from './residents.js';
 import { Purses } from './purses.js';
 import { GateFolk } from './gatefolk.js';
+import { Carried } from './carried.js';
 import { Cases } from './cases.js';
 import { Troubles } from './troubles.js';
 import { Needs } from './needs.js';
@@ -38,6 +41,7 @@ import { Works } from './workshops.js';
 import { Loft, along as takeBird, home as bringBirds, letGo } from './pigeons.js';
 import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
+import { Ports } from './ports.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
 import { Follows } from './follows.js';
@@ -140,6 +144,11 @@ export class Trade {
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
     if (set.horses) this.horses = new Horses(this); // wild herds, and everybody's horse (horses.js)
+    if (set.needs) {
+      this.carried = new Carried(this); // small goods that go from place to place (carried.js)
+      this.kitchens = new Kitchens(this); // what is in the pot of every inn (kitchens.js)
+      if (set.ports) this.ports = new Ports(this); // the towns that live off the sea (ports.js)
+    }
   }
   // Chance, a stream for each kind of thing (random.js).
   r(of) {
@@ -795,6 +804,8 @@ export class Trade {
     this.lies.step();
     this.musters.step();
     this.horses?.step();
+    this.ports?.step();
+    this.carried?.step();
     for (const id in this.works) this.works[id].step();
     this.inns?.step();
     for (const id in this.lofts) this.lofts[id].step();
@@ -970,6 +981,7 @@ export class Trade {
       }
       if (p.news) for (const c of p.news) this.#told(c);
       if (N) for (const k of GOODS) N.stock[k] += p.load[k] ?? 0; // what a cart could not sell, or what guards have won back
+      if (N) this.carried?.home(p, p.to);
       if (s.nodes[p.from] && p.kind === 'cart') s.nodes[p.from].out = 0;
       return this.#end(p);
     }
@@ -998,6 +1010,9 @@ export class Trade {
       p.load.wares = Math.min(N.stock.wares, got * 0.3);
       N.stock.wares -= p.load.wares;
       this.purses.sold(p, brought, p.load.wares);
+      const small = this.carried?.sells(p, n.id);
+      this.ports?.of(p.from)?.sold(p, n.id, small);
+      this.carried?.packs(p, n.id, p.from, false);
       p.wait = 5;
       const L = this.lofts[p.side];
       if (L?.node === n.id) L.basket(p);
@@ -1094,6 +1109,7 @@ export class Trade {
     }
     const e = this.note('stripped', o, { by: g.gang, name: o.men[0]?.n, w: 1 }),
       q = this.nearest(o.x, o.z);
+    this.carried?.lost(o, e, g);
     if (q.d < 80) this.#risky(q.i, e);
     // they lived, and tell it where they come next, as anybody robbed does; some would sooner forget the shirt
     if (this.r('follows') < 0.6) this.crime(o.side, g.gang, o.x, o.z, 0.3, o, e);
@@ -1276,6 +1292,7 @@ export class Trade {
     }
     this.lies.over(f, won, lost, TIERS);
     if (lost.kind === 'cart') {
+      this.carried?.lost(lost, e, won.gang ? won : null);
       s.tally.lost++;
       this.mail?.lost(lost.id, won.gang ?? null);
       const q = this.nearest(f.x, f.z);
@@ -1728,6 +1745,7 @@ export class Trade {
     if (d % YEAR === YEAR / 2 || first) {
       if (s.sky < 0.7) this.note('bad harvest', this.node[this.set.sides[this.sides[0]].seat], { w: 2 });
     }
+    this.ports?.dawn();
     for (const n of this.set.nodes) this.#live(n, season);
     this.purses.dawn();
     this.lies.dawn();
@@ -1775,6 +1793,8 @@ export class Trade {
     this.pedlars?.dawn();
     this.horses?.dawn();
     this.needs?.dawn();
+    this.carried?.dawn();
+    this.kitchens?.dawn();
     this.happens?.dawn();
     this.honours.dawn();
     this.#avenge();
@@ -1834,6 +1854,7 @@ export class Trade {
         for (const k in load) K[k] -= load[k];
         this.purses.sets(p);
         takeBird(p, N, this.lofts);
+        if (!n.port) this.carried?.packs(p, n.id, to);
         N.out = p.id;
         return p;
       };
@@ -1934,7 +1955,7 @@ export class Trade {
         K.food -= Math.min(K.food, eat);
         K.food += [1.5, 2.2, 3, 0.6][season] * s.sky * this.#fields(n);
       }
-      K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger) * this.sickness.hands(n.id) * (n.craft === 'wood' ? this.land.woods(n) : 1)); // prettier-ignore
+      if (n.craft) K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger) * this.sickness.hands(n.id) * (n.craft === 'wood' ? this.land.woods(n) : 1)); // prettier-ignore
       this.#warm(n, N, season);
       if (!told) N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
       for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
@@ -1952,7 +1973,8 @@ export class Trade {
         );
         if (need) cart(need.id, { food: 13 });
       }
-      if (!N.out && (K[n.craft] > 15 || K.food > 46))
+      if (n.port) this.ports?.of(n.id)?.sends(cart);
+      else if (!N.out && (K[n.craft] > 15 || K.food > 46))
         cart(this.set.sides[N.side].seat, {
           [n.craft]: Math.min(24, K[n.craft]),
           ...(K.food > 34 ? { food: Math.min(14, K.food - 30) } : {}),

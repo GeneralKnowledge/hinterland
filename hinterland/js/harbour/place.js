@@ -9,6 +9,7 @@ import { smack, DRAFT } from 'base/ships.js';
 import { GEAR } from 'base/crowd.js';
 import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
+import { weighs } from '../fromsea.js';
 import { HAVEN, MEAN, shelter } from '../coast.js';
 import { sample } from '../map.js';
 import { BOATS, GLEANERS, SALTERS, BERTHS, HUT, boat, hand, gleaner, salter, keeper, burns, table, tells } from './fleet.js'; // prettier-ignore
@@ -34,7 +35,7 @@ function quay(b) {
       let y = foot;
       for (let j = 0; y < Q.y - 0.3; j++) {
         const high = min(0.56 + 0.18 * h(j, seed), Q.y - 0.24 - y);
-        for (let u = -0.7 * h(j, seed + 1); u < L; ) {
+        for (let u = -0.7 * h(j, seed + 1); u < L;) {
           const long = 0.9 + 1.1 * h(floor(u * 7) + j * 91, seed + 2),
             c = min(L, u + long),
             s = max(0, u),
@@ -45,7 +46,7 @@ function quay(b) {
         }
         y += high;
       }
-      for (let u = 0; u < L; ) {
+      for (let u = 0; u < L;) {
         // the stones along the edge, worn round by ropes
         const long = min(L - u, 1.3 + 0.8 * h(floor(u * 3), seed + 9)),
           m = u + long / 2;
@@ -59,7 +60,7 @@ function quay(b) {
   // paved, by many hands over many years: big flat stones near the water, smaller ones behind, a few gone
   for (let x = -0.55, j = 0; x < 11.4; j++) {
     const deep = (x < 3 ? 1.15 : 0.8) + 0.35 * h(j, 90);
-    for (let z = a - 0.6 - h(j, 91); z < e + 0.6; ) {
+    for (let z = a - 0.6 - h(j, 91); z < e + 0.6;) {
       const long = (x < 3 ? 1.5 : 1) + 1.1 * h(floor(z * 5) + 700, j + 100),
         gone = smooth(6, 12, x) * 0.5 + 0.03;
       if (h(floor(z * 7) + 900, j + 130) > gone)
@@ -94,7 +95,8 @@ function quay(b) {
   stick(c, [-4.15, 6.35, 0], [-4.15, 2.0, 0], 0.022, { ...rag(14), thin: 1 });
   stick(c, [1.25, 3.35, 0], [0.7, 0.9, 0.35], 0.022, { ...rag(14), thin: 1 });
   barrel(put(c, -4.15, 1.05, 0), false);
-  for (let i = 0; i < 8; i++) stick(c, [0.25, 0.95, 0], [0.25, 0.95 + 0.62 * cos(i * 0.785), 0.62 * sin(i * 0.785)], 0.03, w);
+  for (let i = 0; i < 8; i++)
+    stick(c, [0.25, 0.95, 0], [0.25, 0.95 + 0.62 * cos(i * 0.785), 0.62 * sin(i * 0.785)], 0.03, w);
 }
 // Tall and narrow, tarred black, boards outside and nets within: each family has one, and there was no room to build them any wider.
 function hut(b, i) {
@@ -139,9 +141,16 @@ function hut(b, i) {
 // Nets hung out to dry on a line of posts, and split fish on racks.
 function nets(b, x, z, yaw, n, seed) {
   const o = put(b, x, sample(AT.x + x, AT.z + z) - MEAN - 0.05, z, yaw);
-  for (let i = 0; i <= n; i++) stick(o, [i * 2.4, -0.2, 0], [i * 2.4 + 0.1 * (h(i, seed) - 0.5), 1.95, 0.05], 0.05, w);
+  for (let i = 0; i <= n; i++)
+    stick(o, [i * 2.4, -0.2, 0], [i * 2.4 + 0.1 * (h(i, seed) - 0.5), 1.95, 0.05], 0.05, w);
   for (let i = 0; i < n; i++) {
-    stick(o, [i * 2.4 - 0.1, 1.86, 0.02], [i * 2.4 + 2.5, 1.86 + 0.06 * (h(i, seed + 1) - 0.5), 0.02], 0.04, w);
+    stick(
+      o,
+      [i * 2.4 - 0.1, 1.86, 0.02],
+      [i * 2.4 + 2.5, 1.86 + 0.06 * (h(i, seed + 1) - 0.5), 0.02],
+      0.04,
+      w,
+    );
     for (let k = 0; k < 13; k++) {
       const u = i * 2.4 + 0.12 + k * 0.17,
         low = 0.35 + 0.35 * sin(u * 1.3 + seed) ** 2;
@@ -154,7 +163,13 @@ function racks(b, x, z, yaw, n, seed) {
   const o = put(b, x, sample(AT.x + x, AT.z + z) - MEAN - 0.05, z, yaw);
   for (let i = 0; i <= n; i++)
     for (const e of [-1, 1]) stick(o, [i * 1.9, -0.2, e * 0.75], [i * 1.9, 2.1, e * 0.08], 0.045, w);
-  for (const [y, e] of [[2.05, 0], [1.45, -0.3], [1.45, 0.3], [0.9, -0.5], [0.9, 0.5]]) {
+  for (const [y, e] of [
+    [2.05, 0],
+    [1.45, -0.3],
+    [1.45, 0.3],
+    [0.9, -0.5],
+    [0.9, 0.5],
+  ]) {
     stick(o, [-0.2, y, e], [n * 1.9 + 0.2, y, e], 0.03, w);
     for (let k = 0; k < n * 9; k++) {
       if (hash(k + seed * 100, round(y * 10 + e * 10), 2951) < 0.22) continue;
@@ -174,7 +189,7 @@ function moles(b) {
         L = hypot(dx, dz),
         yaw = atan2(-dz, dx),
         at = (u, s) => [ax + (dx * u) / L - (dz / L) * s - AT.x, az + (dz * u) / L + (dx / L) * s - AT.z];
-      for (let u = 0; u < L; ) {
+      for (let u = 0; u < L;) {
         // flat stones to walk on, laid across, some sunk
         const long = 0.85 + 0.7 * h(run++, 41 + q);
         for (const e of [-1, 0, 1]) {
@@ -201,12 +216,28 @@ function moles(b) {
   const [fx, fz] = HAVEN.moles[0].way.at(-1),
     y = HAVEN.moles[0].y,
     o = put(b, fx - AT.x, y - 0.1, fz - AT.z);
-  for (let i = 0; i < 9; i++) o.round([0, i * 0.52, 0], [0, i * 0.52 + 0.53, 0], 1.62 - 0.07 * i, 1.57 - 0.07 * i, { mat: STONE, course: 0.27, caps: 0 }, 14);
-  o.solidOnly([0, 4.7].flatMap(v => [[-1.25, v, -1.25], [1.25, v, -1.25], [1.25, v, 1.25], [-1.25, v, 1.25]]));
+  for (let i = 0; i < 9; i++)
+    o.round(
+      [0, i * 0.52, 0],
+      [0, i * 0.52 + 0.53, 0],
+      1.62 - 0.07 * i,
+      1.57 - 0.07 * i,
+      { mat: STONE, course: 0.27, caps: 0 },
+      14,
+    );
+  o.solidOnly(
+    [0, 4.7].flatMap(v => [
+      [-1.25, v, -1.25],
+      [1.25, v, -1.25],
+      [1.25, v, 1.25],
+      [-1.25, v, 1.25],
+    ]),
+  );
   o.block(0, 4.62, 0, 2.5, 0.16, 2.5, { mat: OLD, course: -1, yaw: 0.4 });
   for (let i = 0; i < 9; i++) stick(o, [0.42 * cos(i * 0.7), 4.85, 0.42 * sin(i * 0.7)], [0.66 * cos(i * 0.7), 5.6, 0.66 * sin(i * 0.7)], 0.03, { mat: IRON, solid: false }); // prettier-ignore
   billets(put(o, 0, 4.95, 0), 6, 0.4, 3);
-  for (let i = 0; i < 15; i++) stick(o, [1.72 - 0.032 * i, 0.32 * i, -0.24], [1.72 - 0.032 * i, 0.32 * i, 0.24], 0.03, w);
+  for (let i = 0; i < 15; i++)
+    stick(o, [1.72 - 0.032 * i, 0.32 * i, -0.24], [1.72 - 0.032 * i, 0.32 * i, 0.24], 0.03, w);
   for (const e of [-0.24, 0.24]) stick(o, [1.74, 0, e], [1.24, 5.2, e], 0.04, w);
 }
 function yard(b) {
@@ -220,7 +251,8 @@ function yard(b) {
     const [x, z] = table(i),
       o = put(b, x + 0.75 - AT.x, sample(x + 0.75, z) - MEAN, z - AT.z);
     o.block(0, 0.72, 0, 0.8, 0.07, 2.1, W);
-    for (const e of [-0.9, 0.9]) for (const f of [-0.3, 0.3]) stick(o, [f, 0, e], [f * 0.8, 0.74, e], 0.04, w);
+    for (const e of [-0.9, 0.9])
+      for (const f of [-0.3, 0.3]) stick(o, [f, 0, e], [f * 0.8, 0.74, e], 0.04, w);
     for (let k = 0; k < 7; k++) o.block(0.2 * (h(k, 60 + i) - 0.5), 0.79, -0.8 + 0.26 * k, 0.34, 0.05, 0.1, { mat: 22, glyph: -1, solid: false, tz: 0.6, yaw: 0.8 * (h(k, 61) - 0.5) }); // prettier-ignore
     barrel(put(o, 1, 0, -0.7));
     barrel(put(o, 1.1, 0, 0.1));
@@ -241,19 +273,25 @@ function yard(b) {
           r = 0.36 - 0.004 * k;
         stick(o, [r * cos(a), 0.04 + 0.012 * k, r * sin(a)], [r * cos(a + 0.75), 0.05 + 0.012 * k, r * sin(a + 0.75)], 0.032, { ...rag(14), thin: 1 }); // prettier-ignore
       }
-    else for (let k = 0; k < 4; k++) board(o, 0, 0.05 + 0.05 * k, 0.05 * k, 2 + h(k, i), 0.1 * (h(k, 75) - 0.5), h(k, 74));
+    else
+      for (let k = 0; k < 4; k++)
+        board(o, 0, 0.05 + 0.05 * k, 0.05 * k, 2 + h(k, i), 0.1 * (h(k, 75) - 0.5), h(k, 74));
   }
   // an old boat that will not go out again, upside down, and somebody's shed now
   for (let i = 0; i < 5; i++) rock(put(b, 30 + 3 * h(i, 80), sample(AT.x + 30, AT.z + 50 + 6 * i) - MEAN, 50 + 6 * i), 0.35 + 0.3 * h(i, 81), i, false); // prettier-ignore
 }
 
 // ------------------------------------------------------------------ the part of the game
-const NAMES = [['Mar', 'Wen', 'Tide', 'Cod', 'Bess', 'Hal', 'Jory', 'Pask', 'Senn', 'Loe', 'Tam', 'Mor', 'Kes', 'Der'], ['a', 'in', 'ock', 'ey', 'an', 'o', 'er', 'eth', 'ow', 'ick']]; // prettier-ignore
+// Who lives there, which boats there still are and which of them stay in is not worked out here but in base/ports.js, whether anybody stands there or not.
 export class Harbour {
   constructor(g) {
-    Object.assign(this, { g, stage: g.edge.stage, built: null, boats: [], folk: new Map(), kept: new Map(), clock: 0 });
-    // With a sea like that nobody goes out. Asked once for every trip, just before it.
-    this.stay = Object.assign((k, n) => this.kept.get(`${k},${n}`) ?? false, { key: '' });
+    Object.assign(this, { g, stage: g.edge.stage, built: null, boats: [], folk: new Map(), clock: 0 });
+  }
+  get port() {
+    return this.g.roads.trade?.ports?.of(HAVEN.id) ?? null;
+  }
+  get stay() {
+    return this.port?.stay ?? (() => false);
   }
   get day() {
     return this.g.date();
@@ -339,19 +377,6 @@ export class Harbour {
     // its wake
     if (o.out && !o.nets && dt) this.stage.ripples?.body?.(b, o.x, b.y - 0.3, o.z, 0.9, 1);
   }
-  #storms() {
-    // before each boat casts off somebody looks at the sea
-    const day = this.day;
-    for (let k = 0; k < BOATS; k++) {
-      const o = boat(k, day, this.stay).trip;
-      if (!o || o.off < day || o.off - day > 0.02) continue;
-      const key = `${k},${o.n}`;
-      if (!this.kept.has(key) && this.g.sea.swell > 1.75 + 0.3 * hash(k, 3, 2952)) {
-        this.kept.set(key, true);
-        this.stay.key += key + ';';
-      }
-    }
-  }
   update(dt, seen = true) {
     const { eye } = this.stage,
       near = hypot(eye.x - AT.x, eye.z - AT.z) < SEEN && seen;
@@ -362,14 +387,17 @@ export class Harbour {
     }
     if (!this.built) this.#build();
     if (!this.on) this.show((this.on = true));
-    this.#storms();
-    for (const b of this.boats) this.#lies(b, dt);
+    for (const b of this.boats) {
+      b.gone = !!this.port?.boats[b.k]?.gone;
+      if (b.gone) for (const m of b.on) m.visible = false;
+      else this.#lies(b, dt);
+    }
   }
   around(x, z, r) {
     if (!this.on || hypot(x - AT.x, z - AT.z) > 260 + r) return [];
     return [
       ...this.built.map(p => ({ d: { ...AT, yaw: 0 }, solids: p.solids })),
-      ...this.boats.filter(b => hypot(b.x - x, b.z - z) < r + 6).map(b => ({ d: { ...b.at, yaw: b.yaw }, solids: this.hull })),
+      ...this.boats.filter(b => !b.gone && hypot(b.x - x, b.z - z) < r + 6).map(b => ({ d: { ...b.at, yaw: b.yaw }, solids: this.hull })),
     ]; // prettier-ignore
   }
   // The fire at the end of the mole, and lanterns in the boats that are out after dark.
@@ -382,35 +410,38 @@ export class Harbour {
     }
     // and a lantern in every boat that is out in the dark, so that they can count each other
     if (day % 1 > 0.6 || day % 1 < 0.01)
-      for (const b of this.boats) if (b.o?.out) l.push({ x: b.x + 3.3 * sin(b.yaw), y: b.y + 0.95, z: b.z + 3.3 * cos(b.yaw), wide: 0.4, hot: 0.7 }); // prettier-ignore
+      for (const b of this.boats) if (b.o?.out && !b.gone) l.push({ x: b.x + 3.3 * sin(b.yaw), y: b.y + 0.95, z: b.z + 3.3 * cos(b.yaw), wide: 0.4, hot: 0.7 }); // prettier-ignore
     return l;
   }
-  #who(id, job) {
-    // whoever was killed there stays dead for a while, and then somebody else has the place
-    const { world } = this.g.edge.loners,
-      dead = this.g.ledger.deeds({ kind: 'killed alone', to: `saltwick/${id}` }, 9);
-    if (dead[0] && this.day - dead[0].day < 45) return null;
-    const key = id + 100 * (dead.length % 10);
-    let p = this.folk.get(key);
+  // Whoever has that place now (ports.js, slot), as somebody one can see and talk to; null where it is empty.
+  #who(slot, job) {
+    const { port } = this,
+      q = port?.at(slot);
+    if (!q || !port.fit(q)) return null;
+    const n = 880000 + q.id,
+      { s } = this.g.edge.loners.world;
+    let p = this.folk.get(q.id);
     if (!p) {
-      const n = 880000 + key;
-      p = world.s.people[n] = {
+      for (const id of this.folk.keys()) if (!port.find(id)) (delete s.people[880000 + id], this.folk.delete(id)); // prettier-ignore
+      p = s.people[n] = {
         id: n,
-        name: NAMES[0][floor(hash(n, 1, 2953) * 14)] + NAMES[1][floor(hash(n, 2, 2953) * 10)],
+        name: q.name,
+        sex: q.sex,
         folk: 'alone',
-        job: 'fisher',
-        sea: job,
         home: null,
         health: 1,
         bold: 0.6 * hash(n, 3, 2953),
-        born: -17 - 45 * hash(n, 4, 2953),
         grudge: {},
         parents: [],
         dye: [6, 12, 8, 1, 10, 0, 7, 11][floor(hash(n, 5, 2953) * 8)],
-        seat: `saltwick/${id}`,
+        seat: port.name(q.id), // and that is their name in the book too
+        job: 'fisher',
       };
-      this.folk.set(key, p);
+      this.folk.set(q.id, p);
     }
+    p.sea = job;
+    p.slot = slot;
+    p.born = -port.age(q);
     return p;
   }
   // Hands everybody of the waterside to whoever draws people (loners.js).
@@ -421,7 +452,7 @@ export class Harbour {
     const as = (p, o, doing) => p && o && add(world, p, { x: o.x, z: o.z, yaw: o.yaw, act: o.goes ? (o.act ?? undefined) : o.act, gear: GEAR[o.gear] ?? GEAR.none, doing, ...(o.sits && !o.goes && { seat: this.#stool(o) }) }); // prettier-ignore
     for (const b of this.boats)
       for (const i of [0, 1]) {
-        const p = this.#who(b.k * 2 + i, 'boat'),
+        const p = b.gone ? null : this.#who(`b${b.k}.${i}`, 'boat'),
           o = p && hand(b.k, i, day, this.stay);
         if (!o) continue;
         if (!o.aboard) as(p, o, 'on the quay');
@@ -437,9 +468,9 @@ export class Harbour {
           add(world, p, { x, z, yaw: b.yaw + (i ? PI : 0), y: b.y - 0.12, act: 'sitting-idle', seat: { x, y, z, lip: 0.15, floor: b.y - 0.1 }, rides: true, gear: GEAR.none, doing: 'fishing' }); // prettier-ignore
         }
       }
-    for (let i = 0; i < GLEANERS; i++) as(this.#who(40 + i, 'sands'), gleaner(i, day), 'on the sands');
-    for (let i = 0; i < SALTERS; i++) as(this.#who(60 + i, 'tables'), salter(i, day), 'at the tables');
-    as(this.#who(70, 'fire'), keeper(day), 'keeping the fire');
+    for (let i = 0; i < GLEANERS; i++) as(this.#who(`s${i}`, 'sands'), gleaner(i, day), 'on the sands');
+    for (let i = 0; i < SALTERS; i++) as(this.#who(`t${i}`, 'tables'), salter(i, day), 'at the tables');
+    as(this.#who('f0', 'fire'), keeper(day), 'keeping the fire');
   }
   #stool(o) {
     const y = sample(o.x, o.z);
@@ -451,9 +482,10 @@ export class Harbour {
       out = this.boats.filter(b => b.o?.out).length,
       { swell } = this.g.sea,
       night = this.day % 1 > 0.62,
-      L = [now.text];
+      on = this.port ? weighs(this.port, p.slot, id => this.g.roads.name1(id)) : [],
+      L = [...on.slice(0, 3), now.text]; // first what weighs on them, then the sea
     if (p.sea === 'boat') {
-      const k = floor(((p.id - 880000) % 100) / 2),
+      const k = +p.slot[1],
         next = boat(k, this.day, this.stay).trip,
         b = this.boats[k];
       if (b?.o?.out) return n % 2 ? 'Sit still. No, stiller.' : 'You would frighten less if you were a fish.';
@@ -481,7 +513,11 @@ export class Harbour {
         const m = HAVEN.moles[floor(Math.random() * 2)],
           q = floor(Math.random() * (m.way.length - 1)),
           v = Math.random();
-        l.push({ x: lerp(m.way[q][0], m.way[q + 1][0], v), z: lerp(m.way[q][1], m.way[q + 1][1], v), y: MEAN + m.y + 0.03 });
+        l.push({
+          x: lerp(m.way[q][0], m.way[q + 1][0], v),
+          z: lerp(m.way[q][1], m.way[q + 1][1], v),
+          y: MEAN + m.y + 0.03,
+        });
       } else {
         const z = lerp(Q.from, Q.to, Math.random());
         l.push({ x: Q.x - 1.2 + 0.4 * Math.random(), z, y: MEAN + Q.y + 0.05 });

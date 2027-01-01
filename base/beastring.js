@@ -95,7 +95,8 @@ export class BeastRing {
     const e = seen ?? this.fight(b).ends(),
       ids = [b.a, b.b],
       [W, L] = [ids[e.won], ids[1 - e.won]].map(id => this.is(id)),
-      [w, l] = [W, L].map(q => pit.person(q.of));
+      // whoever has gone away since this was arranged neither pays nor is paid
+      [w, l] = [W, L].map(q => pit.person(q.of)).map(p => (p?.gone ? null : p));
     Object.assign(b, { won: e.won, how: e.how });
     W.won++;
     L.lost++;

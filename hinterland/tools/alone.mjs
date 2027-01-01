@@ -14,7 +14,8 @@ const { net } = await import('../js/roads.js'),
   { told } = await import('../js/told.js'),
   [, , years = 5, seed = 1, file] = process.argv;
 // hear(e): whoever else wants each deed as it is written (tools/causes.mjs)
-export function run(seed, years, gangs = true, hear = null) {
+// first(w): whatever is to be otherwise in that world from the start (tools/reach.mjs)
+export function run(seed, years, gangs = true, hear = null, first = null) {
   const set = net(),
     ledger = new Ledger(),
     all = [],
@@ -25,6 +26,7 @@ export function run(seed, years, gangs = true, hear = null) {
     w.s.gangs = [];
     set.lairs.length = 0;
   }
+  first?.(w);
   const start = structuredClone(w.s.nodes),
     track = [];
   for (let d = 1; d <= years * YEAR; d++) {

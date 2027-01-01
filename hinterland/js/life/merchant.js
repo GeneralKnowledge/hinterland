@@ -33,7 +33,7 @@ const between = (trade, a, b) =>
 // The town with the best story: it has made something, and there is a hungry one within a day's walk, with somebody in between.
 function best(trade) {
   const { s, set } = trade,
-    towns = set.nodes.filter(n => n.kind === 'town' && s.nodes[n.id].folk > 8);
+    towns = set.nodes.filter(n => n.kind === 'town' && n.craft && s.nodes[n.id].folk > 8);
   let l = null;
   for (const a of towns) {
     const A = s.nodes[a.id],

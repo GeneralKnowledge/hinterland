@@ -211,7 +211,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 | Who runs, hides, stares or steps in when somebody is beaten | `onlooker()` in `js/panic.js`, one rule from temper, ties and what they remember; `city.onlooks(o, who)` asks it | what a body then does is `base/brawl.js` |
 | All the coin there is | `base/purses.js`, and `js/till.js` (`g.till`), which counts it every hour and finds a place for what the traveller pays to nobody or is given by nobody | moves coin with `take`, `put`, `pay`, `gives`; nobody makes any |
 | Villagers and their quarrels, one `World` for each square of country | `base/world.js`, opened and put away by `base/realms.js` | changes it only through its methods (`strike`, `take`, `wrong`) |
-| The sea: how high it stands, how high it runs, what is wet, and the harbour town's boats and people | `js/coast.js` (sums), `js/sea.js` (`g.sea`), `js/harbour/`; how it looks, `base/ocean.js` and `base/ships.js`. Only the date and the weather decide, so nothing is saved | asks `level(date)`, `sea.y`, `shore(x, z)` (metres inland), `g.sea.ocean.height(x, z, bed)` |
+| The sea: how high it stands, how high it runs, what is wet, and where the harbour's boats and people are at this moment | `js/coast.js` (sums), `js/sea.js` (`g.sea`), `js/harbour/`; how it looks, `base/ocean.js` and `base/ships.js`. Only the date and the weather decide, so nothing is saved | asks `level(date)`, `sea.y`, `shore(x, z)` (metres inland), `g.sea.ocean.height(x, z, bed)` |
+| Who lives off the sea, in which boat, what they catch, owe and have salted, and which boats are lost | `base/ports.js` (`trade.ports.of('saltwick')`, saved in `trade.s.ports`); what is particular to Saltwick is `ports` in `js/roads.js` | `port.at(slot)`, `port.boats`, `port.stay`; the picture (`js/harbour/place.js`) and the words (`js/fromsea.js`) only look |
+| What goes on carts beside grain, wood and iron; why a place is short of something | `base/carried.js` (`p.small`, `trade.carried`): any good with `goes` in `base/everyday.js` | `trade.carried.cause(node, good)` gives the deed it is dear because of |
+| What is in the pot of an inn or a city's tavern | `base/kitchens.js` (`trade.kitchens.of(id)`), bought in the town it belongs to, out of its own coin | `pot()` in `js/fromsea.js` has the words |
 | The people of Birchholt and Ashcote: who they are, family, wants, what they know and think of each other and of the traveller | `js/village.js`, with `lives/` and `record/` | asks `g.village`: `who`, `richest`, `sets`, `back`, `tell`, `owe`, `pay`, `keys`, `found`, `returns`, `robs`, `secrets` |
 | Snares, box traps, fish traps and weirs, and what is whittled | rules in `base/traps.js`, how they look in `base/whittle.js`, whose they are and what one can do in `js/traps.js`. The traveller's are in the ledger (`made`); a hunter's or a fisherman's follow from the hut and the hour | asks `g.traps`: `line` (where those of a hut are), `round` (when they are looked at), `stands`, `haul`, `warren`, `pool`; `st.kit` is what one carries |
 | Fish the traveller has caught, and how fresh they are | `js/angling.js` (`st.bag.fish`, `st.bag.fresh`); where fish swim is `g.shoals.near`, how they bite `js/life/fish.js`, the line on the water `js/life/water.js` | asks `g.angling`: `keep`, `fishes`, `spend`. Fish traps, the fire and whoever wants fish by the road use the same bag |
@@ -532,6 +535,8 @@ let it look for a world that fits, or count over several.
 For a change that is meant to change nothing.
 
 `node hinterland/tools/alone.mjs [years] [world] [file.md]` runs the world with nobody in it and says what became of it.
+
+`node hinterland/tools/reach.mjs [worlds] [years] [place]` counts whose lives one place changes elsewhere, along the causes, beside the same world with that place cut off.
 
 `node hinterland/tools/wild.mjs [days] [still | walks | meat]` how often wolves and bears attack somebody without a fire, and how many deer are killed, by season. Run it after any change to wolves, bears or deer.
 `node hinterland/tools/map.mjs [picture.ppm]` draws the map from above and checks that the four lands agree about every height.

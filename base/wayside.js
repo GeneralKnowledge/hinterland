@@ -686,8 +686,11 @@ export const WAYSIDE = {
     call: { waits: true, n: 3, act: 'bowed' },
     fits(H, p, n) {
       const l = H.trade.s.bands?.list ?? [],
-        e = H.one(past(H, n, ['made a custom', 'befell', 'called'], 60, FAR).filter(e => e.name || e.of)),
-        b = e && l.find(b => b.id === e.by && b.men?.length > 2);
+        of = e => l.find(b => b.id === e.by && b.men?.length > 2),
+        e = H.one(
+          past(H, n, ['made a custom', 'befell', 'called'], 60, FAR).filter(e => (e.name || e.of) && of(e)),
+        ),
+        b = e && of(e);
       if (!b) return null;
       const [x, y, z] = H.some(b.men.map(m => m.n).filter(Boolean), 3);
       return z && { k: 1, key: `singers ${b.id}`, from: e.id, b: b.id, band: b.name ?? 'the people in the wood', other: x, second: y, third: z, home: n.id, to: n.id }; // prettier-ignore

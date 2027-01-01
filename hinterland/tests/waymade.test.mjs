@@ -131,11 +131,18 @@ test('a story that belongs to somebody else can be seen through, and bread for i
   assert.equal(G.hoard.food, was + 2);
 });
 test('they come to the people of the land too, and the traveller’s own take nothing from its chance', () => {
-  const t = world(1, 120),
-    n = t.ledger.deeds({ kind: 'on the road' }, 900),
-    made = n.filter(e => e.what === 'made');
-  assert.ok(made.length > 2, `${made.length} of ${n.length}`);
-  for (const e of made) fine(told(e, named(t), ''));
+  // about one in five is made up of what has happened; counted over four worlds, since in some there is hardly one
+  let all = 0,
+    many = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const t = world(seed, 120),
+      n = t.ledger.deeds({ kind: 'on the road' }, 900),
+      made = n.filter(e => e.what === 'made');
+    all += n.length;
+    many += made.length;
+    for (const e of made) fine(told(e, named(t), ''));
+  }
+  assert.ok(many > 4, `${many} of ${all}`);
   const g = game(3, 60),
     rest = () => JSON.stringify({ ...g.roads.trade.s, happens: null }),
     was = rest();

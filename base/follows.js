@@ -337,6 +337,45 @@ const TABLE = {
       T.needs.put(e.node, e.what, m);
     } else if (e.mind) T.lives.happened({ who: [e.mind], thing: e.name, did: 'was not paid back', wrong: 0.3, place: n.name }); // prettier-ignore
   },
+  // The sea (ports.js), and what comes inland from it (carried.js, kitchens.js). Nobody here knows that there is a sea in it: a good is dear, a dish is off.
+  'boat lost'(T, e, n) {
+    hush(T, n, 2 + 2 * e.dead, 0.3 + 0.2 * e.dead, 'mourning');
+    T.lives.happened({ who: T.some(n.id, 5), thing: 'the boat', did: e.dead ? 'waited' : 'saw it come in without its boat', loss: 0.2 + 0.2 * e.dead, danger: 0.4, place: n.name }); // prettier-ignore
+  },
+  // somebody inland had a brother in it. They send what they have to whoever is left, or carry it alone
+  'word came'(T, e, n) {
+    if (!e.who) return;
+    T.lives.happened({ who: [e.who], thing: e.name, did: 'heard', loss: 0.7, place: n.name });
+    const p = T.needs?.people.person(e.who);
+    if (p && !p.gone && T.r('sea follows') < 0.25 + 0.6 * p.care) T.ports?.of(e.from)?.helped(e, p);
+  },
+  'stood by them': (T, e, n) => T.lives.happened({ who: [e.to], thing: e.name, did: 'got', good: 0.5, relief: 0.4 }), // prettier-ignore
+  'never paid back': (T, e, n) => T.lives.happened({ who: [e.mind], thing: 'the boat', did: 'was not paid back', loss: 0.3, wrong: 0.35, place: n.name }), // prettier-ignore
+  'paid back': (T, e, n) => T.lives.happened({ who: [e.mind], thing: 'what was lent', did: 'got back', good: 0.4, relief: 0.4, place: n.name }), // prettier-ignore
+  'went to the sea': (T, e, n) => T.lives.happened({ who: T.residents.kin(e.who).map(p => p.id), thing: 'the sea', did: 'followed', danger: 0.2, loss: 0.2, place: n.name }), // prettier-ignore
+  'salt ran out': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'the catch', did: 'threw it back', loss: 0.3, place: n.name }), // prettier-ignore
+  // no money for it, or none at all: they ask whoever comes by, somebody goes next door where there is some, by night or with a purse, or they eat porridge
+  'gone dear'(T, e, n) {
+    const v = T.r('sea follows'),
+      N = T.needs,
+      F = N?.people;
+    if (!N || v > 0.8) return;
+    if (v < 0.35) return void N.turn(e);
+    const p = F.one(F.at(n.id)),
+      k = p && (N.near?.[n.id] ?? []).find(id => F.at(id).length && N.spare(id, e.what) > 2);
+    if (k && F.hungry(p) > 0.3 && p.care < 0.5) N.befalls.moves(e.what, k, n.id, p, 'took', e.id);
+    else if (k) N.befalls.buys(e.what, k, n.id, p, e.id);
+    else if (p) T.lives.happened({ who: [p.id], thing: 'the ' + e.what, did: 'went without', loss: 0.15, place: n.name }); // prettier-ignore
+  },
+  'came spoilt'(T, e, n) {
+    T.lives.happened({ who: T.some(n.id, 2), thing: 'the fish', did: 'paid nothing for it', loss: 0.15, place: n.name }); // prettier-ignore
+    if (T.r('sea follows') < 0.35) T.needs?.turn(e);
+  },
+  // whoever cooks there would rather have it back
+  'changed the pot'(T, e) {
+    (e.inn ? T.inns?.get(e.inn) : T.works[e.node])?.tavern?.sours(e);
+    if (T.needs && T.r('sea follows') < 0.4) T.needs.turn(e);
+  },
   ...AFTER, // small things that came to one person (happens.js)
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);

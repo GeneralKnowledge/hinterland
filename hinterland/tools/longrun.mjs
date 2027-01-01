@@ -263,7 +263,8 @@ const load = async seed => {
         sick: Object.values(t.sick ?? {}).length,
       },
       owned: owned(),
-      roads: Object.keys(t.risk).length,
+      roads: new Set(Object.values(t.nodes).flatMap(o => Object.keys(o.bad ?? {}))).size,
+      word: Object.values(t.nodes).map(o => Object.keys(o.bad ?? {}).length),
       tally: { ...t.tally },
       village: {
         alive: Object.fromEntries(

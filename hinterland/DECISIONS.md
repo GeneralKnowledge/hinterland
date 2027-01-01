@@ -714,6 +714,8 @@ gone, and three of the ten places where they stop (halfway along a road, always 
   wait for them know which road it was. It fades after a year and a half for who was told, after three for who was there, and never for who lost somebody. Who moves away takes it along.
 - **Whoever has come and goes for years with nothing happening** (`walked`) thinks little of it, and says so in front of those who are afraid. If it goes wrong afterwards, that is what it is put down to. Who lost somebody there is talked out of
   it by nothing: they will not take that road, somebody else has to, and if there is nobody else the cart stays at home until there is need.
+- **The same out in the land**, between the towns (`base/roadword.js`): one number for each road, which every cart knew at once, is gone. A town knows what befell its own carts once they are home, what was found near by, and what carts from
+  elsewhere tell, who make it less. So one town goes round for weeks and the next drives straight into it. A driver who has come home often goes against what is said (`drove all the same`), and a driver says it once, not every week.
 - **On the way** whoever comes in is told at the inn what has happened round there, by one who knows, and tells it at home; two who meet on the road do the same. Never at third hand.
 - **A cart** goes by what its merchant thinks: round a dreaded road if there is another, with up to half as much on it, with guards or a second cart. Those at home who are afraid for them ask somebody by name to go along, who may say no.
   Or they are paid, and the cart has that much less to spend. Or it waits for company, five to ten days, and then goes all the same.

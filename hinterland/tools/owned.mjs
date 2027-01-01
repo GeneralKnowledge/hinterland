@@ -26,7 +26,7 @@ export function owned(lines) {
     if (k !== 'd' || at !== 'land') continue;
     for (const w of [e.why ?? []].flat()) (ends.get(w) ?? ends.set(w, []).get(w)).push(e);
     if (!ONCE.test(e.kind) || !e.why?.length) continue;
-    const key = [e.kind, e.why.join(), e.by, e.to, e.mind, e.key, e.what].join('|');
+    const key = [e.kind, e.why.join(), e.by, e.to, e.who, e.mind, e.key, e.what].join('|');
     if (seen.has(key)) out.again.push([seen.get(key), e]);
     else seen.set(key, e);
   }

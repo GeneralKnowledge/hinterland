@@ -3,7 +3,8 @@
 // the next one. Whoever draws only asks. It makes no difference to anybody whether somebody is looking, or whether a year goes by at once.
 //   new Clock([{ name, hour(day), day(day), ready(), tend(ms) }, ...])
 //     hour: lives until then, every hour; day: the same, once at every midnight, after everybody's hour; both may be asked for a day they have had already
-//     ready, tend: whether it has its past behind it, and living a little more of that (ms: for how long). Nothing begins before all are ready.
+//     ready(day), tend(ms, day): whether it has its past behind it, and living a little more of that (ms: for how long). Nothing begins before all are ready.
+//     day: where the clock stands. Nobody may go further than that there, or they would have lived an hour before the others have.
 //   begin(day)          from here on it goes by itself
 //   advance(day, ms)    until then, no longer than ms at a time if that is given. True when it is that day.
 //   settle(ms)          only the past, for the spare time of the first seconds. True when nobody has any left.
@@ -24,10 +25,10 @@ export class Clock {
   settle(ms = Infinity) {
     const end = performance.now() + ms;
     for (const p of this.parts)
-      while (p.ready && !p.ready()) {
+      while (p.ready && !p.ready(this.day)) {
         const left = end - performance.now();
         if (left <= 0) return false;
-        p.tend(left);
+        p.tend(left, this.day);
       }
     return true;
   }

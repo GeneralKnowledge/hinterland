@@ -280,3 +280,18 @@ test('who is refused may fetch it themselves, once, and no coin is made', () => 
   }
   assert.ok(fetched, `${n} were refused`);
 });
+test('what somebody gave their word for is known until it is settled, however much has happened since', () => {
+  const g = begin(3),
+    { o, l, trade, deeds } = g,
+    [p, q] = l,
+    w = o.promises(p, q, { what: 'coin', n: 1, days: 30 });
+  assert.ok(w.e);
+  for (let i = 0; i < 4000; i++) trade.note('a great thing', trade.node[g.node], { node: g.node, w: 2 });
+  assert.ok(trade.ledger.get(w.e), 'it stands in the book still');
+  assert.ok(trade.ledger.s.deeds.length <= 700);
+  g.goes(50, () => !trade.s.owns.words.includes(w) && !trade.s.owns.words.some(x => x.e === w.e));
+  const end = deeds.find(e => /their word|never to be paid|has it to pay/.test(e.kind) && whys(e).includes(w.e)); // prettier-ignore
+  assert.ok(end, 'and how it ended says what it was about');
+  for (let i = 0; i < 1500; i++) trade.note('a great thing', trade.node[g.node], { node: g.node, w: 2 });
+  assert.ok(!trade.ledger.get(w.e), 'and then it may be forgotten like anything else');
+});

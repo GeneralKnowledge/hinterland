@@ -24,6 +24,7 @@ export const because = (...ids) => {
 export const whys = e => [].concat(e.why ?? []);
 export class Ledger {
   ears = new Map(); // who wants to hear of what happens: { name: f }
+  open = new Map(); // what somebody is still waiting for, see waits()
   constructor(store = {}) {
     this.take(store);
   }
@@ -59,6 +60,10 @@ export class Ledger {
   hears(name, f) {
     this.ears.set(name, f);
   }
+  // f() => the ids of deeds something still hangs on, a debt or somebody's word: they stay for as long as that, however much has happened since.
+  waits(name, f) {
+    this.open.set(name, f);
+  }
   // The same for some kinds only: on(['maimed'], e => ...).
   on(kinds, f, name = kinds.join()) {
     this.hears(name, e => kinds.includes(e.kind) && f(e));
@@ -68,11 +73,13 @@ export class Ledger {
   #thin(day) {
     const { s } = this,
       old = e => this.past(e, day),
-      held = new Set();
+      held = new Set(),
+      open = new Set([...this.open.values()].flatMap(f => f()));
     for (let i = s.deeds.length; i-- && held.size < HOLD;) {
       const e = s.deeds[i];
       if (e.w >= 2 && !old(e)) for (const id of whys(e)) if (held.size < HOLD) held.add(id);
     }
+    for (const id of open) held.add(id);
     s.deeds = s.deeds.filter(e => !old(e) || held.has(e.id));
     while (s.deeds.length > 600) {
       // of the oldest 300 that are not held, the least; and if there were none, the oldest of all

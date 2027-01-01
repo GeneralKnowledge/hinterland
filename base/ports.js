@@ -225,7 +225,8 @@ export class Port {
     const h = this.s.houses[p.house],
       q = h && this.#skip(h),
       id = this.name(p.id);
-    for (const B of this.s.boats) if (B.owner === id && !back) B.owner = q && this.name(q.id);
+    for (const B of this.s.boats)
+      if (B.owner === id && !back) B.owner = q ? this.name(q.id) : `at:${this.id}`; // the town's, until somebody takes it
     if (!q) return;
     // somebody of the book is under another name by now
     const o = h.owes;
@@ -283,7 +284,7 @@ export class Port {
           was = Object.values(P.s.houses).find(h => h.boat === k),
           p = at(to) || (was && this.#skip(was)),
           h = p && P.s.houses[p.house];
-        if (!h) return void delete B.owner;
+        if (!h) return void (B.owner = `at:${P.id}`);
         B.owner = this.name(p.id);
         B.paid = 0;
         if (h === was || h.boat !== undefined) return;

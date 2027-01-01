@@ -653,6 +653,17 @@ Reuben: "not everyone should welcome somebody home".
 A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
 no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
 
+## Households and shops that outlive their people (Reuben, 1 January 2027)
+
+His order: no two thousand people simulated in full, but the household as what goes on, and succession before any new craft.
+
+- **A household is a line in a book, not a mind.** Who is in it, who is married to whom, when they were born, what they work at, and the last things that happened to it. It is looked at once in eight days. Thirty years of one city take some ten seconds. Whoever something happens to is made real from there, as before, and is the same person, with the same people.
+- **One name for life.** A place in the city (a bench, a bed in the barracks) is not a person any more. Whoever dies leaves it, and a grown child of the city has it next, or somebody from a road, and only then a stranger.
+- **One rule for every shop.** The nearest who can do the work and wants it, with chance: partner, child, apprentice, widow or widower, family, buyer. Nobody has a shop who is a child or cannot do the work. Not every shop goes on, and after a while somebody begins there with whatever is missing. So a town's trades change.
+- **What speaks against always letting it go on:** a town in which nothing ever closes has no news, and a young person who has learned something would never find a door.
+- **An apprentice who takes over owes the family for it**, in `trade.owns`; a buyer pays at once. No coin is made.
+- **Nobody of a city is counted twice.** A city grows by births here. There is no limit, but the more crowded it is, the later they marry and the more often they fall ill; otherwise one grew by 3% a year for ever.
+
 ## Tired, cold and hungry (1 January 2027)
 
 Reuben: "Gentle needs", no bars, and social: people invite you to eat.

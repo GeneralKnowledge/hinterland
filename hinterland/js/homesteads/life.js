@@ -7,6 +7,7 @@
 // you: { i, since, till, built, wood, beds, name }: a plot the traveller rents
 import { draw, hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
+import { hues } from 'base/hues.js';
 import { CROPS } from 'base/garden.js';
 import { dwells, marked, past, razed } from 'base/dwelt.js';
 import { BEDS } from '../steading.js';
@@ -152,8 +153,18 @@ export class Farms {
     const free = LINES.filter(l => !A.homes.some(h => h.line === l));
     return this.one('names', free.length ? free : LINES);
   }
-  #person(sex, age, day) {
-    return { id: this.s.next++, name: this.#name(sex), sex, born: Math.round(day - age * YEAR) };
+  // of: those of their family whose blood they have, two at most (base/hues.js). o: the place.
+  #person(o, sex, age, day, of = []) {
+    const id = this.s.next++;
+    return { id, name: this.#name(sex), sex, born: Math.round(day - age * YEAR), hues: hues(id, of.map(p => p?.hues), { sun: +!!o.dry, folk: 'farms', salt: 5 }) }; // prettier-ignore
+  }
+  // Whose child one is who is born in a house: a woman's of that age, and her husband's.
+  #pair(h) {
+    const she = h.folk.find(p => p.sex === 1 && this.age(p) > 18 && this.age(p) < 42);
+    return [
+      she,
+      h.folk.find(p => p.sex === 0 && this.age(p) > 18 && she && Math.abs(this.age(p) - this.age(she)) < 16),
+    ];
   }
   age(p) {
     return (this.s.day - p.born) / YEAR;
@@ -208,9 +219,9 @@ export class Farms {
     const p = this.#room(o, A),
       line = this.#line(A),
       a = 22 + 22 * this.r('families'),
-      folk = [this.#person(0, a, day)];
-    if (n > 1) folk.push(this.#person(1, a - 3 + 5 * this.r('families'), day));
-    for (let k = 2; k < n; k++) folk.push(k === 4 && a < 34 ? this.#person(+(this.r('families') < 0.6), a + 27, day) : this.#person(+(this.r('families') < 0.5), Math.max(1, (a - 21) * this.r('families')), day)); // prettier-ignore
+      folk = [this.#person(o, 0, a, day)];
+    if (n > 1) folk.push(this.#person(o, 1, a - 3 + 5 * this.r('families'), day));
+    for (let k = 2; k < n; k++) folk.push(k === 4 && a < 34 ? this.#person(o, +(this.r('families') < 0.6), a + 27, day, folk.slice(0, 1)) : this.#person(o, +(this.r('families') < 0.5), Math.max(1, (a - 21) * this.r('families')), day, folk.slice(0, 2))); // prettier-ignore
     const h = { i: p.i, line, since, built, coin: Math.round(3 + 9 * this.r('families')), store: {}, has: [], thin: 0, regard: 0, folk, beds: BEDS.map(() => ({ c: null, g: 0 })) }; // prettier-ignore
     // What this family has always grown, tea only where it rains, and only some.
     const all = Object.keys(CROPS).filter(c => c !== 'tea' && (!o.dry || CROPS[c].dry));
@@ -296,7 +307,7 @@ export class Farms {
         young = homes.filter(h => h.folk.length < FULL && h.folk.some(p => p.sex === 1 && this.age(p) > 18 && this.age(p) < 42) && !h.folk.some(p => this.age(p) < 0.9)), // prettier-ignore
         going = A.homes.find(h => h.built < 1 && h.folk.length < 4);
       if (going) {
-        going.folk.push(this.#person(+(going.folk.length === 1), going.folk.length < 2 ? 20 + 8 * this.r('families') : 1 + 6 * this.r('families'), day)); // prettier-ignore
+        going.folk.push(this.#person(o, +(going.folk.length === 1), going.folk.length < 2 ? 20 + 8 * this.r('families') : 1 + 6 * this.r('families'), day, going.folk.length < 2 ? [] : going.folk.slice(0, 2))); // prettier-ignore
       } else if (want - now > 1 && this.#room(o, A)) {
         // more than one at once: somebody has come with a family, and begins with a peg and a string
         const h = this.#home(o, A, day, Math.min(3, want - now), day, 0);
@@ -306,7 +317,7 @@ export class Farms {
         this.note?.('new homestead', o, { to: o.id, name: `the ${h.line}s`, w: 2 });
       } else if (young.length) {
         const h = young[Math.floor(this.r('families') * young.length)],
-          p = this.#person(+(this.r('families') < 0.5), 0, day);
+          p = this.#person(o, +(this.r('families') < 0.5), 0, day, this.#pair(h));
         h.folk.push(p);
         h.born = { name: p.name, day };
       } else if (this.#room(o, A) && homes.some(h => h.folk.length > 4)) {
@@ -316,7 +327,7 @@ export class Farms {
           h = this.#home(o, A, day, 2, day, 0);
         if (e) {
           from.folk = from.folk.filter(p => p !== e);
-          h.folk = [e, this.#person(1 - e.sex, this.age(e), day)];
+          h.folk = [e, this.#person(o, 1 - e.sex, this.age(e), day)];
           h.line = from.line;
           h.of = from.i;
           h.coin = Math.floor(from.coin / 3);
@@ -329,7 +340,7 @@ export class Farms {
         this.note?.('new homestead', o, { to: o.id, name: `${h.folk[0].name} ${h.line}`, w: 2 });
       } else {
         const h = [...A.homes].sort((x, y) => x.folk.length - y.folk.length)[0];
-        if (h && !this.#arrives(o, h, day)) h.folk.push(this.#person(+(this.r('families') < 0.5), 16 + 20 * this.r('families'), day)); // prettier-ignore
+        if (h && !this.#arrives(o, h, day)) h.folk.push(this.#person(o, +(this.r('families') < 0.5), 16 + 20 * this.r('families'), day)); // prettier-ignore
       }
       if (!A.homes.length) break;
       now++;
@@ -363,7 +374,7 @@ export class Farms {
       m = R?.comes(o.id, { most: 1, fits: m => m.day > day - 60 && (day - m.folk[0].born) / YEAR < 50 });
     if (!m) return false;
     const [q] = m.folk,
-      p = { ...this.#person(q.sex ?? 0, q.age, day), name: q.name };
+      p = { ...this.#person(o, q.sex ?? 0, q.age, day), name: q.name, ...(q.hues !== undefined && { hues: q.hues }) }; // prettier-ignore
     if (q.sex === undefined) p.sex = +(hash(p.id, 1, 1637) < 0.5);
     h.folk.push(p);
     h.coin += m.coin;

@@ -101,7 +101,7 @@ export class GateLife {
     let p = this.folk.get(of);
     if (!p) {
       const c = CITIES.findIndex(c => c.id === G.id);
-      p = { id: c * 40000 + q.id, of, name: q.name, folk: 'gate', home: null, health: 1, bold: 0.5 * this.trade.lives.temper(of).bold, sex: q.sex, grudge: {}, parents: [], house: c * 40000 + h.id, dye: one([0, 6, 9, 10, 11, 12, 14], num(of)), rank: 0.1 }; // prettier-ignore
+      p = { id: c * 40000 + q.id, of, name: q.name, folk: 'gate', home: null, health: 1, bold: 0.5 * this.trade.lives.temper(of).bold, sex: q.sex, hues: q.hues, grudge: {}, parents: [], house: c * 40000 + h.id, dye: one([0, 6, 9, 10, 11, 12, 14], num(of)), rank: 0.1 }; // prettier-ignore
       this.folk.set(of, p);
     }
     p.born = -G.age(q);

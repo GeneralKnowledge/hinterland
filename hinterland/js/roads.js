@@ -468,7 +468,7 @@ function draw() {
     ), // where wild ones live
     sky: 4, // the calendar begins 300 days before the first day of play (START in peoples.js), the moon on it; it comes round every 8
     sides: {
-      throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4 },
+      throne: { name: 'Meridian', seat: 'meridian', dye: 13, sign: 4, sand: true },
       free: { name: 'Hartholm', seat: 'hartholm', dye: 2, sign: 6 },
     },
     nodes,

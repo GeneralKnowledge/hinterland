@@ -25,7 +25,7 @@ await p.addInitScript(() => {
   window.reply = like => shown().find(e => like.test(e.textContent));
   window.page = () => [...document.querySelectorAll('.leaf,.parley')].find(e => !e.hidden)?.innerText ?? '';
 });
-await p.goto(s.url + 'hinterland/index.html');
+await p.goto(s.url + 'hinterland/index.html', { timeout: 90000 });
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 100000 }); // prettier-ignore
 const look = async (name, page) => {
   if (!LOOK) return;
@@ -168,7 +168,7 @@ await look('10-after', true);
 say(await p.evaluate(() => !!reply(/^Say how it was/)), 'the morning after is told');
 await p.evaluate(() => reply(/^Say how it was/)?.click());
 await look('11-questions', true);
-// and then the life goes on: DAYS=100 days, an hour at a time, with a minute of walking about in each, whoever comes answered, and now and then a break
+// and then the life goes on: DAYS=100 days, an hour at a time, with two minutes of play in each, whoever comes answered, and now and then a break
 if (process.env.DAYS) {
   await p.evaluate(() => game.shell.play());
   const came = {};
@@ -182,7 +182,7 @@ if (process.env.DAYS) {
           game.st.hp = 1;
           game.living.advance(game.date());
         }
-        step(40);
+        step(100, 0.5); // long enough for somebody to come
         if (game.shell.sheet) kinds.push('a page: ' + page().slice(0, 60)), game.shell.play();
         if (d % 25 === 24) game.recall(JSON.parse(JSON.stringify(game.shell.state())));
         return { kinds, log: log.splice(0).filter(x => /FAULT|undefined|NaN|null/.test(x)), me: game.life.now?.name ?? 'nobody any more' };

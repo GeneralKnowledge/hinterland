@@ -564,10 +564,12 @@ export class Village {
       post = L.job(p),
       learns = L.learning.of(p),
       trade = b.get(L.home(p)).trade,
+      own = g.life?.now?.me,
+      kin = own && b.is(own) && L.kin.of(own, p)?.word,
       come = g.life?.now?.comes?.(p, again); // they have come because they want something themselves (life/callers.js)
     l.push({
       text: this.reply ?? come?.says ?? said.hail(p),
-      small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.${!this.reply && !come && L.afar.greets(p) ? ` ${cap(L.afar.greets(p))}.` : ''}`, // prettier-ignore
+      small: `${kin ? `Your ${kin}. ` : ''}${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.${!this.reply && !come && L.afar.greets(p) ? ` ${cap(L.afar.greets(p))}.` : ''}`, // prettier-ignore
       mark: L.feel(p, you),
     });
     if (come) return [...l, ...come.rows];

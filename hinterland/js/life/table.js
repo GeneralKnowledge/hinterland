@@ -68,7 +68,7 @@ export class Table {
     if (this.life.s.beside) this.#beside();
     const at = this.#seat() ?? o,
       yaw = Math.atan2(-(at.look[0] - at.at[0]), -(at.look[1] - at.at[1]));
-    Object.assign(st, { x: at.at[0], z: at.at[1], y: at.seat.floor, yaw });
+    Object.assign(st, { x: at.at[0], z: at.at[1], y: at.seat.floor, yaw, pitch: -0.32 }); // down at the table and whoever sits at it, clear of the words below
     Object.assign(body, { vx: 0, vz: 0, vy: 0, ground: true });
     one.place(st, yaw);
     this.at = { seat: at.seat, yaw };

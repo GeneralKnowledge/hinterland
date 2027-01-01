@@ -11,6 +11,7 @@ import { free } from './villager.js';
 
 export const ERA = 314, // the longest day of the fourth year
   ENOUGH = 15, // as good as it has to be for them to stop looking
+  WILL = 11.5, // and as soon as somebody waits for it
   LEAST = 5, // so many people at least have to want something
   MOST = 8, // worlds
   LONG = 9; // seconds of work, all together
@@ -54,7 +55,7 @@ export class First {
   }
   get enough() {
     const { best, seen, spent } = this;
-    return (best && best.v >= ENOUGH && best.calls >= LEAST) || (best && (seen >= MOST || spent > LONG * 1000)) || seen >= 3 * MOST; // prettier-ignore
+    return (best && best.v >= (this.waited ? WILL : ENOUGH) && best.calls >= LEAST) || (best && (seen >= MOST || spent > LONG * 1000)) || seen >= 3 * MOST; // prettier-ignore
   }
   async #look() {
     const { village, st } = this,
@@ -96,6 +97,7 @@ export class First {
   }
   // Somebody waits for it now: with all there is, and only short breaths for the page.
   async done() {
+    this.waited = true;
     this.slice = 60;
     this.rest = 0;
     await this.ends;

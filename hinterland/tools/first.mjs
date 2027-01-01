@@ -1,5 +1,5 @@
 // The first half hour, as somebody has it who presses Begin and has never played: node hinterland/tools/first.mjs [seed]. It is played by the clock, and what is
-// said, who comes and what is answered is written down with the minute. LOOK=folder keeps pictures; PHONE=1 on an upright phone; PART=feast leaves the morning out; PICK=n always gives the n-th answer.
+// said, who comes and what is answered is written down with the minute. LOOK=folder keeps pictures; PHONE=1 on an upright phone; PART=feast leaves the morning out; PICK=n always gives the n-th answer; PAD=1 answers with a controller; DAYS=n goes on for n days.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -87,7 +87,40 @@ const go = (secs, d) => p.evaluate(([secs, d]) => step(secs, d), [secs, d]),
   flush = async () => console.log((await p.evaluate(() => log.splice(0))).join('\n'));
 await go(14);
 await flush();
+if (LOOK) {
+  // the page of the first who comes, as it stands before anything is answered
+  await p.evaluate(() => {
+    for (let i = 0; i < 400 && !game.life.now.callers.now?.here; i++) game.update(0.2), (window.clock += 0.2);
+    const o = game.life.now.callers.now;
+    if (o) game.village.talk(o.p);
+  });
+  await look('4-talk', true);
+  await p.evaluate(() => game.shell.play());
+}
 await look('4-first-word');
+// with nothing but a controller: the first answer is chosen with the button that says yes, and the page shut with the one that says no
+if (process.env.PAD) {
+  say(
+    await p.evaluate(() => {
+      const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; // prettier-ignore
+      navigator.getGamepads = () => [pad];
+      let t = 1e6;
+      const { shell, village, life } = game,
+        press = i => {
+          for (const on of [true, false]) ((pad.buttons[i] = { pressed: on, value: +on }), shell.pads.step((t += 1000)));
+        };
+      for (let i = 0; i < 400 && !life.now.callers.now?.here; i++) (game.update(0.2), (window.clock += 0.2));
+      const o = life.now.callers.now;
+      if (!o) return false;
+      village.talk(o.p);
+      for (let i = 0; i < 6 && !village.reply; i++) press(i ? 13 : 0), i && press(0);
+      const said = village.reply;
+      press(1);
+      return !!said && !shell.sheet;
+    }),
+    'somebody who has come can be answered with a controller alone',
+  );
+}
 if (process.env.PART === 'feast') await p.evaluate(() => ((game.st.T = 0.395), game.update(0)));
 else for (let i = 0; i < 8; i++) {
   await go(40);
@@ -135,6 +168,34 @@ await look('10-after', true);
 say(await p.evaluate(() => !!reply(/^Say how it was/)), 'the morning after is told');
 await p.evaluate(() => reply(/^Say how it was/)?.click());
 await look('11-questions', true);
+// and then the life goes on: DAYS=100 days, an hour at a time, with a minute of walking about in each, whoever comes answered, and now and then a break
+if (process.env.DAYS) {
+  await p.evaluate(() => game.shell.play());
+  const came = {};
+  for (let d = 0; d < +process.env.DAYS; d++) {
+    const o = await p.evaluate(d => {
+      try {
+        const kinds = [];
+        window.onTalk = k => kinds.push(k);
+        for (let h = 0; h < 24; h++) {
+          game.st.T += 1 / 24;
+          game.st.hp = 1;
+          game.living.advance(game.date());
+        }
+        step(40);
+        if (game.shell.sheet) kinds.push('a page: ' + page().slice(0, 60)), game.shell.play();
+        if (d % 25 === 24) game.recall(JSON.parse(JSON.stringify(game.shell.state())));
+        return { kinds, log: log.splice(0).filter(x => /FAULT|undefined|NaN|null/.test(x)), me: game.life.now?.name ?? 'nobody any more' };
+      } catch (e) {
+        return { bad: e.stack.slice(0, 500) };
+      }
+    }, d);
+    if (o.bad || o.log.length) say(false, `day ${d}: ${o.bad ?? o.log.join(' ')}`);
+    for (const k of o.kinds ?? []) came[k] = (came[k] ?? 0) + 1;
+    if (o.me !== came.me) console.log(`      day ${d}: ${(came.me = o.me)}`);
+  }
+  console.log('      who came:', JSON.stringify(came));
+}
 console.log(`      ${((Date.now() - began) / 1000).toFixed(0)} s`);
 await b.close();
 s.close?.();

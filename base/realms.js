@@ -66,7 +66,10 @@ export class Realms {
     const end = performance.now() + ms;
     for (const key of this.always) {
       let e = this.going.get(key);
-      if (!e) this.going.set(key, (e = { r: of(key), ...this.#wakes(of(key)), ready: false }));
+      if (!e) {
+        this.going.set(key, (e = { r: of(key), ...this.#wakes(of(key)), ready: false }));
+        if (!e.fresh) this.#share(e); // before its next hour, or what its towns take in that hour is in no book
+      }
       while (!e.ready) {
         e.world.advance(Math.min(this.date(), e.world.s.hour / 24 + 2));
         if (e.world.s.hour >= Math.floor(this.date() * 24)) this.#knows(e);

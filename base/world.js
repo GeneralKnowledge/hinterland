@@ -815,6 +815,7 @@ export class World {
     for (const k of ['hunger', 'houses', 'burnt', 'huts', 'more', 'coin']) if (k in book()) link(q, k, book);
     for (const g of WORTH) if (g in book().stock) link(q.stock, g, () => book().stock);
     if (this.kept[id]) return;
+    if (q.count != null) return; // a game that was read back: they have their number and their work already
     q.count = null;
     this.#match(id);
     if (q.folk) this.#work(id, true);

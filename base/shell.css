@@ -210,10 +210,15 @@ input[type='range'] {
   bottom: 15%;
   text-align: center;
   padding: 0 24px;
-  opacity: 0;
-  transition: opacity 1.5s;
   pointer-events: none;
   text-shadow: 0 1px 10px #000b;
+}
+#hint p {
+  margin: 0 auto 8px;
+  transition: opacity 0.9s;
+}
+#hint p.gone {
+  opacity: 0;
 }
 .hud {
   position: fixed;

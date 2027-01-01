@@ -3,11 +3,13 @@ import { Hands } from './hands.js';
 import { Keep, WORDS } from './keep.js';
 import { Pad } from './pad.js';
 import { Settings } from './settings.js';
+import { Leaf } from './leaf.js';
 const $ = id => document.getElementById(id);
 
 export class Shell {
   // test: gives the game's Tour (tour.js). A button for it is then on the title and in the pause menu.
   // doors: [[words, f]], quiet buttons on the title and in the pause menu alike, for a page of its own.
+  // ways: { touch, keys, pad }, each a list of { head } and { key, text } as Leaf takes them: how it is played, on a page of its own instead of in one piece.
   // settings: { sound, rows, begin }, for a page of settings and a button for the sound (settings.js). Sound and look speed are then there and not in the pause menu.
   // rest: whether there is a button to sit down. id: where the save is kept. how: the controls in words. play/pause: called when the game starts and stops.
   // buttons: [[name, words]] for the right thumb, lowest first; ask hands.held(name). They only show on a touchscreen.
@@ -45,6 +47,7 @@ export class Shell {
     fixed = false,
     pad = {},
     padHow,
+    ways,
     settings,
   }) {
     this.id = id;
@@ -52,6 +55,8 @@ export class Shell {
     this.marks = []; // buttons that show whether they are on. A button whose function returns 'stay' does not start the game again
     this.prefs = { vol: 0.8, look: 1 };
     this.playing = false;
+    this.said = []; // what is being said on the screen now
+    this.told = null; // called with what was said and is worth reading again: a game may keep it
     this.report = report;
     document.body.insertAdjacentHTML(
       'beforeend',
@@ -229,15 +234,24 @@ export class Shell {
         if (s?.back ?? s?.onShut) (s.back ?? s.onShut).call(s);
         else if (this.sheet || !$('menu').hidden) this.play();
       },
+      turn: way => this.sheet?.turn?.(way),
       stick: (x, y) => !!this.sheet?.stick && (this.sheet.stick(x, y), true),
       onFirst: () => {
         if (!padHow) return;
         $('keys').textContent = this.how = padHow;
-        if (this.playing) this.hint(padHow, 12);
+        this.holds = 'pad';
+        if (this.playing)
+          this.hint(
+            ways ? 'A controller. Menu pauses, and there every button is explained.' : padHow,
+            ways ? 7 : 12,
+            false,
+          );
       },
     });
     this.how = this.hands.touch ? touchHow : keysHow;
     $('keys').textContent = this.how;
+    this.holds = this.hands.touch ? 'touch' : 'keys';
+    if (ways) this.#explains(ways);
     for (const g of extras) {
       // groups of buttons in the pause menu
       const d = document.createElement(g.fold ? 'details' : 'div'),
@@ -335,7 +349,7 @@ export class Shell {
     this.unkept = this.keep.trouble;
     p.hidden = !this.unkept;
     p.textContent = WORDS[this.unkept] ?? '';
-    if (this.unkept && this.unkept !== was && this.playing) this.hint(p.textContent, 12);
+    if (this.unkept && this.unkept !== was && this.playing) this.hint(p.textContent, 12, false);
   }
   // told: a line under Keep going, about the game that is kept.
   // world: the title is up before there is a world. A function that makes it and gives a promise; whatever is touched that needs one waits for it, and says so.
@@ -427,6 +441,22 @@ export class Shell {
   more() {
     this.aside(this.apart);
   }
+  // How it is played: what is held in the hands comes first, and the others can be looked up.
+  #explains(ways) {
+    const names = { touch: 'Thumbs', keys: 'Keys', pad: 'Controller' },
+      page = (this.explained = new Leaf({
+        title: 'How it is played',
+        onShut: () => this.menu(),
+        lines: () => [
+          { pick: ['', Object.keys(ways).map(k => [names[k], k]), () => this.holds, k => ((this.holds = k), page.start(true))] }, // prettier-ignore
+          ...ways[this.holds],
+        ],
+      }));
+    page.el.id = 'how';
+    $('keys').hidden = true;
+    const b = Object.assign(document.createElement('button'), { className: 'quiet', textContent: 'How it is played', onclick: () => this.aside(page) }); // prettier-ignore
+    $('home').before(b);
+  }
   #shut() {
     this.sheet?.stop?.();
     if (this.sheet) this.sheet.el.hidden = true;
@@ -436,8 +466,10 @@ export class Shell {
     this.#shut();
     $('title').hidden = $('menu').hidden = true;
     this.live();
+    const from = !this.playing;
     this.playing = true;
     document.body.classList.add('play');
+    if (from) for (const l of this.said) this.#says(l);
     this.hands.start();
     this.onPlay?.();
   }
@@ -451,8 +483,12 @@ export class Shell {
   pause() {
     if (!this.playing || this.busy) return; // busy: a test is playing and must not be stopped by the page being left for a moment
     this.playing = false;
-    clearTimeout(this.ht);
-    $('hint').style.opacity = 0;
+    // what was being said goes on afterwards, if it had only just begun
+    for (const l of [...this.said]) {
+      clearTimeout(l.timer);
+      l.left -= performance.now() - (l.from ?? performance.now());
+      if (l.left < 1500) this.#unsay(l, true);
+    }
     this.hands.stop();
     for (const f of this.ups) f();
     document.body.classList.remove('play');
@@ -517,12 +553,44 @@ export class Shell {
     b.hidden = !label;
     if (label) b.textContent = label;
   }
-  hint(t, s = 7) {
-    const h = $('hint');
-    this.onHint?.(t, s);
-    h.textContent = t;
-    h.style.opacity = 1;
-    clearTimeout(this.ht);
-    this.ht = setTimeout(() => (h.style.opacity = 0), s * 1000);
+  // What is said stands under what was said just before, and each stays for as long as it takes to read: s seconds at least. What only answers a button (three
+  // seconds or less) takes the place of the last answer. kept: whether it can be read again later (told); by itself that is whatever is more than an answer.
+  hint(t, s = 7, kept = s > 4) {
+    if (!t) return;
+    const quick = s <= 3,
+      long = Math.max(s, 1.5 + t.length / 17),
+      same = this.said.find(l => l.t === t) ?? (quick && this.said.find(l => l.quick));
+    this.onHint?.(t, long);
+    if (kept && !this.said.some(l => l.t === t)) this.told?.(t);
+    if (same) this.#unsay(same, true);
+    const l = {
+      t,
+      quick,
+      left: long * 1000,
+      el: Object.assign(document.createElement('p'), { textContent: t }),
+    };
+    this.said.push(l);
+    for (
+      let n = 0;
+      this.said.length > 3 ||
+      (this.said.length > 1 && n < 9 && this.said.reduce((a, o) => a + o.t.length, 0) > 300);
+      n++
+    )
+      this.#unsay(this.said[0], true); // no more than can be taken in at once
+    $('hint').style.opacity = 1;
+    $('hint').append(l.el);
+    if (this.playing) this.#says(l);
+  }
+  #says(l) {
+    l.from = performance.now();
+    l.timer = setTimeout(() => this.#unsay(l), l.left);
+  }
+  #unsay(l, now) {
+    clearTimeout(l.timer);
+    const i = this.said.indexOf(l);
+    if (i >= 0) this.said.splice(i, 1);
+    if (now) return l.el.remove();
+    l.el.classList.add('gone');
+    setTimeout(() => l.el.remove(), 900);
   }
 }

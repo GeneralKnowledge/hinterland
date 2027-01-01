@@ -354,7 +354,7 @@ const FITS = { strangers: ['found'], wrong: ['food', 'beast'], dead: ['harm', 'f
   WHOM = { strangers: 'whoever carries', wrong: 'whoever did it for the sake of', dead: 'whoever died of', beaten: 'whoever asks for it in the name of', belong: 'whoever brings' }; // prettier-ignore
 export function except(q, k, b = null) {
   if (!k.but || !WHOM[q]) return null;
-  return `but not ${WHOM[q]} ${k.but.of}: then ${says(q, { ...k, is: k.but.is }, b)}`;
+  return `${k.now ? 'for' : 'but not'} ${WHOM[q]} ${k.but.of}: then ${says(q, { ...k, is: k.but.is }, b)}`;
 }
 
 // What is done to one of their own, by what they think is right, and the deed it is written down as.
@@ -1044,7 +1044,10 @@ export class Folkways {
       n = p ? null : trade.set.nodes.filter(n => n.kind !== 'city' && D(n, b) < 1500 && trade.s.nodes[n.id].folk > 5).sort((x, y) => D(x, b) - D(y, b))[0]; // prettier-ignore
     if (!p && !n) return;
     const was = p ? p.men.at(-1) : null,
-      name = was?.n ?? trade.residents.at(n.id)?.[0]?.name ?? trade.name('bands'),
+      // whoever it is, it is the same one all the way through: who is met, who is written down, and who does not come home
+      real = was ? undefined : this.bands.passer(n.id);
+    if (real === null) return;
+    const name = was?.n ?? real?.name ?? trade.name('bands'),
       from = p?.from ?? n?.id ?? null,
       e = this.#note('came past', floor(day), b.x, b.z, { by: from, to: b.id, name, w: 0 });
     const is = this.asked(b, 'strangers', e, day, { thing: 'a stranger', did: 'watched' }, c),
@@ -1053,7 +1056,7 @@ export class Folkways {
     let m = null;
     if (lost) {
       if (p) m = p.men.pop();
-      else m = this.bands.taken(n.id, 'taken', day);
+      else m = this.bands.taken(n.id, 'taken', day, real);
       if (!m) return;
       // brought to the fire, and it is not done until all of them are there
       if (is === 'kills') return this.due(b, { act: 'kills', whom: { i: m.i, n: name, from }, why: because(e?.id, b.folk.says.strangers.why?.[0]) }, day); // prettier-ignore

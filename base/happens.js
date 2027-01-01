@@ -263,7 +263,7 @@ export const KINDS = {
   // they have said something, about what they have lived through, and it is said again
   saying: {
     fits(H, p, n) {
-      const m = H.trade.lives.own(p.id).filter(m => typeof m.thing === 'string' && m.thing.length < 28 && !/[:#]/.test(m.thing) && m.thing !== p.name), // prettier-ignore
+      const m = H.trade.lives.own(p.id).filter(m => typeof m.thing === 'string' && m.thing.length < 28 && !/[:#]|^[a-z]+\d+$/.test(m.thing) && m.thing !== p.name), // prettier-ignore
         [form, about] = m.length
           ? H.weight(H.one(m))
           : ['lack', many(H.one(SMALL.filter(g => H.trade.needs.price(n.id, g) >= GOODS[g].coin)) ?? 'eggs')];

@@ -231,18 +231,23 @@ export class Bands {
       wet = why === 'hungry' && site({ near, from: 380, to: WATER, seed: 0, glades: [...(this.trade.set.wet ?? [])].sort((a, b) => D2(a, near) - D2(b, near)), taken }); // prettier-ignore
     return wet || site({ near, from: 380, seed, glades: this.trade.set.glades, taken });
   }
-  // For folkways.js: somebody is taken from a place.
-  taken(node, why, day) {
-    return this.#leaves(node, why, day);
+  // For folkways.js: somebody is taken from a place. who: whom it was, where that is known already.
+  taken(node, why, day, who) {
+    return this.#leaves(node, why, day, who);
+  }
+  // Whoever of a place happens to be out by themselves: somebody, or undefined where its people are only a number, or null where nobody can be.
+  passer(node) {
+    const l = this.trade.residents.at(node)?.filter(p => p.free && p.adult);
+    return l && (l.length ? l[Math.floor(this.r() * l.length)] : null);
   }
   // Somebody who was counted in a place is somebody now, and no longer there.
-  #leaves(node, why, day) {
+  #leaves(node, why, day, whom) {
     const N = this.trade.s.nodes[node];
     if (N.folk < 1) return null;
     const { residents } = this.trade,
       real = residents.at(node);
-    let who = null;
-    if (real) {
+    let who = whom ?? null;
+    if (real && !who) {
       // one of those who live there: whoever has least to stay for
       const l = real.filter(p => p.free && p.adult);
       if (!l.length) return null;

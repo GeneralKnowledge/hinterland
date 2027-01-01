@@ -739,6 +739,7 @@ export class Happens {
     this.own = h.who === 'you';
     if (w.stays) {
       w.does(this, h, p); // it has only become clearer
+      if (h.did && told) h.told = told; // or that was the last of several answers
       this.own = false;
       return h;
     }

@@ -843,7 +843,10 @@ export class Village {
     put([L.kin.wed(id)], 'wed');
     put([father, mother], 'parent');
     put(L.kin.children(id), 'child');
-    put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
+    put(
+      [father, mother].filter(Boolean).flatMap(q => L.kin.children(q)),
+      'sibling',
+    );
     return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
   }
   // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.
@@ -855,6 +858,36 @@ export class Village {
     const e = this.L.comesHome(q.was, this.L.at[s], q.coin);
     this.done = -1;
     return e && q.was;
+  }
+  // Whose every thing is that has a name of its own here: a person, the head of a household, or the place.
+  owned() {
+    if (!this.b) return [];
+    const { b, L } = this,
+      gone = {}; // those who are out in the wild or under arms have another name there, and it is still theirs
+    for (const [id, o] of Object.entries(this.g.roads.trade.lives.s.past ?? {}))
+      if (!o.at && o.was) gone[o.was] = id;
+    const mine = o => (o?.[0] === 'h' && b.is(o) && b.members(o).length ? L.head(o) : o),
+      who = o => gone[mine(o)] ?? mine(o);
+    return b.w.things.filter(t => t.end === null && now(t.own)).map(t => [t.id, who(now(t.own)), who(t.at && now(t.at)) ?? who(now(t.own))]); // prettier-ignore
+  }
+  // For whoever comes home (base/homeagain.js): what those there think of each other is in their own book.
+  feels(p, q) {
+    return this.#is(p) && this.#is(q) ? this.L.feel(p, q) - (this.L.kin.of(p, q)?.near ?? 0) : 0;
+  }
+  felt(what, p, q, v) {
+    const { L, b } = this;
+    if (!this.#is(p) || !this.#is(q)) return;
+    const e = b.tell('homeword', { by: p, to: q, place: b.place(p), what, w: Math.abs(v) > 0.3 ? 2 : 1 });
+    for (const o of L.people()) if (L.home(o) === L.home(p) || o === q) L.hear(o, e);
+    L.shift(p, q, v, e, v / 2);
+    this.done = -1;
+  }
+  work(id, past, again) {
+    if (!this.#is(id)) return null;
+    const o = this.L.learning.returns(id, again),
+      name = p => p && this.b.get(p).name;
+    this.done = -1;
+    return o && { ...o, of: name(o.of) };
   }
   goes(id, why, how = null) {
     if (why === 'dead' && how) {

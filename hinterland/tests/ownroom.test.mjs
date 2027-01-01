@@ -111,9 +111,11 @@ function place({ people, r = 0 }) {
       poor: p => p.poor,
       watched: () => 0,
     },
+    words = [], // whose word was kept or broken
     trade = {
       needs: { people: F, put: (_, k, n) => (house[k] += n), count: (_, k) => house[k] },
       nearNode: () => N,
+      owns: { word: (id, kept) => words.push([id, kept]), s: { yours: [] } },
       s: { nodes: { farm: {} } },
       r: () => r,
       note: (kind, o, more) => (notes.push({ id: notes.length, kind, ...more }), notes.at(-1)),
@@ -122,7 +124,7 @@ function place({ people, r = 0 }) {
     o = { id: 'b1', kind: 'cabin', owner: 'you', x: 0, z: 0, yaw: 0, done: 1, lives: [], has: [{ kind: 'chest', x: 1, z: 1, yaw: 0, holds: { food: 20, coin: 40 } }] }, // prettier-ignore
     chest = o.has[0],
     coin = () => (chest.holds.coin ?? 0) + people.reduce((n, p) => n + p.coin, 0);
-  return { o, notes, chest, house, coin, room: new OwnRoom(g), trade };
+  return { o, notes, words, chest, house, coin, room: new OwnRoom(g), trade };
 }
 const poor = () => ({ id: 'p1', name: 'Ada', care: 0.1, hungry: 0, poor: 1, coin: 0, bread: 0 });
 
@@ -150,6 +152,7 @@ test('asked for it, they bring it back, and what the chest will not hold stays w
   w.chest.holds = { food: 39.7 }; // one's own grain has gone in since
   w.room.dawn(w.o, 304, 1);
   assert.equal(w.notes.at(-1).kind, 'brought it back');
+  assert.deepEqual(w.words, [['p1', true]]);
   assert.ok(full(w.chest.holds) <= ROOM);
   assert.ok(w.chest.holds.coin > 0 && w.chest.holds.coin < 40);
   assert.equal(w.coin(), 40);

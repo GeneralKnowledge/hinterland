@@ -152,9 +152,22 @@ export class Port {
       age: id => (mine(id) ? this.age(mine(id)) : undefined),
       self: id => {
         const p = mine(id);
-        return p ? { age: this.age(p), sex: p.sex, kin: Object.fromEntries(this.house(p.house).filter(q => q !== p).map(q => [this.name(q.id), 'house'])), own: { skill: p.skill } } : null; // prettier-ignore
+        return p ? { age: this.age(p), sex: p.sex, kin: Object.fromEntries(this.house(p.house).filter(q => q !== p).map(q => [this.name(q.id), 'house'])), own: { skill: p.skill, slot: p.slot } } : null; // prettier-ignore
       },
       takes: (node, q) => (node === this.id ? this.#takes(q) : null),
+      // their old place at the oar or on the quay, or whoever has it now
+      work: (id, { own }, again) => {
+        const p = mine(id),
+          slot = again ? Object.keys(this.s.empty).find(k => k[0] !== 'b' || !this.s.boats[+k[1]].gone) : own?.slot;
+        if (!p || p.slot || !slot) return null;
+        const q = this.at(slot),
+          what = slot[0] === 'b' ? 'oar' : 'quay';
+        if (q) return { how: 'taken', what, of: q.name, by: this.name(q.id) };
+        if (slot[0] === 'b' && this.s.boats[+slot[1]].gone) return null;
+        p.slot = slot;
+        delete this.s.empty[slot];
+        return { how: again ? 'new' : 'again', what };
+      },
       kin: id => (mine(id) ? this.house(mine(id).house).map(p => this.name(p.id)) : []),
       free: id => !!mine(id) && !this.house(mine(id).house).some(p => this.age(p) < 12),
       goes: (id, why, how) =>

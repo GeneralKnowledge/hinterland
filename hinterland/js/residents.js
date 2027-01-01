@@ -20,6 +20,9 @@ export function residents(g, trade) {
     R.add('village', {
       self: id => village.self(id),
       takes: (node, q) => village.takes(node, q),
+      feels: (p, q) => village.feels(p, q),
+      felt: (kind, p, q, v) => village.felt(kind, p, q, v),
+      work: (id, past, again) => village.work(id, past, again),
       own: true, // they hide things, steal and are found out by themselves (lives/)
       at: node => village.residents(node),
       of: id => village.resident(id),
@@ -46,6 +49,10 @@ export function residents(g, trade) {
     feed: (id, n) => (g.st.bag.food = Math.max(0, (g.st.bag.food ?? 0) + n)),
   });
   const farms = () => g.farms?.life;
+  // the houses of the farms, by who is head of the family; and every thing in the two villages, whose book says itself who has it next (base/owns.js)
+  trade.owns?.add('house', { keeps: true, renamed() {}, gives() {}, all: () => Object.entries(farms()?.s?.at ?? {}).flatMap(([node, A]) => A.homes.filter(h => h.folk.length).map(h => [`${node}/${h.i}`, 'farm:' + h.folk[0].id])) }); // prettier-ignore
+  if (village?.owned)
+    trade.owns?.add('thing', { keeps: true, renamed() {}, gives() {}, all: () => village.owned() });
   if (trade.driven) trade.driven.herds = node => farms()?.herds(node) ?? [];
   R.add('homesteads', {
     at: node => farms()?.grown?.(node) ?? null,
@@ -72,9 +79,22 @@ export function residents(g, trade) {
       return o ? farms().age(o.p) : undefined;
     },
     self: id => (/^farm:\d+$/.test(id) ? farms()?.self(+id.slice(5)) : null),
-    kin: id => farms().somebody(+id.slice(5))?.h.folk.map(p => 'farm:' + p.id) ?? [],
+    // where others have moved in under what was their roof
+    house: (id, { own }) => {
+      const h =
+        own?.i !== undefined &&
+        farms().s.at[farms().somebody(+id.slice(5))?.node]?.homes.find(h => h.i === own.i);
+      return h && h.line !== own.line && h.folk[0]
+        ? { of: h.folk[0].name, by: 'farm:' + h.folk[0].id }
+        : null;
+    },
+    kin: id =>
+      farms()
+        .somebody(+id.slice(5))
+        ?.h.folk.map(p => 'farm:' + p.id) ?? [],
     takes(node, q) {
-      const id = /^(farm:\d+)?$/.test(q.was ?? '') && trade.node[node]?.kind === 'farm' && farms()?.takes(node, q);
+      const id =
+        /^(farm:\d+)?$/.test(q.was ?? '') && trade.node[node]?.kind === 'farm' && farms()?.takes(node, q);
       if (id) trade.s.nodes[node].folk += 1;
       return id || null;
     },

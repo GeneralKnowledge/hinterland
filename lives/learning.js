@@ -64,12 +64,51 @@ export class Learning {
     if (was && was !== h) L.emptied(was, h, e);
   }
 
+  // Somebody is home again who had learned here, or knows a trade (comesHome in days.js). { how: 'again' | 'taken' | 'new', what, of }, or null if it was never
+  // theirs. again: they know by now that somebody else has the place.
+  returns(p, again) {
+    const { L, b, s } = this,
+      o = s?.of[p],
+      what = o?.trade ?? Object.entries(s?.knows[p] ?? {}).sort((x, y) => y[1] - x[1])[0]?.[0];
+    if (!what || !L.home(p)) return null;
+    const works = h => b.is(h) && b.members(h).length && this.trade(h) === what,
+      others = h => Object.keys(s.of).find(q => q !== p && s.of[q].at === h && !s.of[q].done),
+      here = b.place(p);
+    if (o && !o.done && works(o.at) && !again) {
+      const m = this.master(o.at),
+        q = others(o.at);
+      if (q) return (delete s.of[p], { how: 'taken', what, by: q, of: m });
+      if (m && L.feel(m, p) > -0.1 && b.members(o.at).length < 9) {
+        this.#goes(p, o.at, this.#tell('tookagain', { by: m, to: p, place: b.place(m), what, w: 2 }));
+        return { how: 'again', what, by: m, of: m };
+      }
+    }
+    delete s.of[p];
+    const k = this.skill(p, what);
+    // another house there that makes it and has nobody
+    const h = L.rest.homes.find(h => works(h) && b.place(h) === here && h !== L.home(p) && !others(h) && this.master(h) && L.feel(this.master(h), p) > -0.1 && b.members(h).length < 8); // prettier-ignore
+    if (k < 0.95 && h) {
+      const m = this.master(h);
+      this.#goes(p, h, this.#tell('tookagain', { by: m, to: p, place: here, what, w: 2 }));
+      s.of[p] = { trade: what, at: h, from: L.home(p), since: b.day };
+      return { how: 'new', what, by: m, of: m };
+    }
+    // nobody there makes it any more, and they know how
+    if (k > 0.55 && !L.rest.homes.some(h => works(h) && b.place(h) === here) && L.head(L.home(p)) === p) {
+      const at = L.home(p);
+      b.get(at).trade = what;
+      L.house(at, this.#tell('openedup', { by: p, place: here, what, w: 3 }));
+      return { how: 'new', what };
+    }
+    return { how: 'new', what: 'the fields' };
+  }
+
   // ---- a day
   step() {
     if (!this.s) return;
     const { L, b, s } = this;
-    for (const p of Object.keys(s.of)) if (b.is(p)) this.#one(p, s.of[p]); else delete s.of[p]; // prettier-ignore
-    for (const p of Object.keys(s.knows)) if (!b.is(p) || !L.home(p)) delete s.knows[p];
+    for (const p of Object.keys(s.of)) if (b.is(p)) L.home(p) && this.#one(p, s.of[p]); else delete s.of[p]; // prettier-ignore
+    for (const p of Object.keys(s.knows)) if (!b.is(p)) delete s.knows[p]; // who is away may come back, and hands do not forget
     this.#seek();
   }
   #one(p, o) {

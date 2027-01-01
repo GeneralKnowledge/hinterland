@@ -7,11 +7,15 @@
 // coin and bread are those of the whole household, and whatever is written into them goes there; whoever has gone or died has none, and is given none. gone = why sends them away for good, if they can go.
 //
 // Whoever leaves one place for good is on the road, and may be who comes to live in another: the same person, with what they have and what happened to them.
-// Those are kept, in trade.s.road, plain data: { id, day, from (node), why, e (a deed), coin, folk: [{ name, sex, born, kind, bold, hues, mind }] }. A family goes together.
+// Nobody becomes a number by going from one part of the game into another. Who lives out of every place's book (in the wild, with robbers, under arms) has
+// a name there too, and the book of what happened to whom keeps whose they are and where they lived (memory.js past): sets() writes it when they leave,
+// enters() takes them into a place, as the same one where they lived before, with whoever of theirs is still there. Whoever takes somebody in or
+// lets them go counts them (`folk` of the place) themselves: whoever asks for it never does.
+// Those on the road are kept, in trade.s.road, plain data: { id, day, from (node), why, e (a deed), coin, folk: [{ name, sex, born, kind, bold, hues, mind }] }. A family goes together.
 import { hash } from './random.js';
 import { YEAR } from './world.js';
 
-const num = id => [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
+export const num = id => [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7);
 
 class Somebody {
   #o;
@@ -74,6 +78,9 @@ class Somebody {
   get adult() {
     return (this.#at.age?.(this.id) ?? 99) >= 18;
   }
+  get years() {
+    return this.#at.age?.(this.id) ?? 30;
+  }
   // Can they leave without leaving small children behind?
   get free() {
     return !!this.#now && (this.#at.free?.(this.id) ?? true);
@@ -89,7 +96,8 @@ class Somebody {
 }
 
 const GONE = 90, // days on the road, and then they have gone further than anybody here knows
-  MOST = 40;
+  MOST = 60,
+  CLOSE = new Set(['wed', 'parent', 'child']);
 
 export class Residents {
   constructor(trade) {
@@ -100,7 +108,10 @@ export class Residents {
   // at: { at(node) => the ids of the grown people there, or null if it knows nothing of the place; of(id) => { name, node, house, coin, bread, care?, post? } or
   //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); hurt(id, how much): somebody has wronged them;
   //   tie(id, id): 0 to 1; kin(id) => the ids of their household; own: true where the place has a life of its own, in which people hide things and
-  //   steal by themselves }
+  //   steal by themselves;
+  //   self(id) => what goes with them: { age, sex, kind, bold, hues, kin: { id: 'wed' | 'parent' | 'child' | 'sibling' | 'house' }, own: whatever only that
+  //   place understands }; takes(node, q) => the id of somebody who comes to live there, now, or null where it can't be: q: { id, name, age, sex, kind, bold,
+  //   hues, coin, was: their id there if they lived there before, own, kin } }
   add(name, at) {
     this.from = [...this.from.filter(o => o.name !== name), { name, at }];
     this.known.clear();
@@ -157,6 +168,148 @@ export class Residents {
   catches(node, n, from) {
     return this.from.some(({ at }) => at.catches?.(node, n, from));
   }
+  // ---- from one part of the game into another
+  #self(id) {
+    for (const { at } of this.from) {
+      const o = at.self?.(id);
+      if (o) return o;
+    }
+    return null;
+  }
+  // Writes down who somebody is, and whose, before they leave a place: from: the node. Their own people there remember that they went.
+  sets(id, from, why, o = {}) {
+    const { trade } = this,
+      { lives } = trade,
+      self = this.#self(id),
+      old = lives.past(id),
+      name = o.name ?? this.person(id)?.name ?? old?.name;
+    if (!self && !old && !name) return null;
+    const kin = { ...old?.kin };
+    for (const [k, is] of Object.entries({ ...self?.kin, ...o.kin })) kin[k] = [is, this.person(k)?.name ?? kin[k]?.[1] ?? o.names?.[k]]; // prettier-ignore
+    const age = o.age ?? self?.age,
+      p = {
+        home: from,
+        was: id,
+        left: Math.floor(trade.day),
+        why: why ?? null,
+        name,
+        born: age === undefined ? old?.born : Math.round(trade.day - age * YEAR),
+        sex: o.sex ?? self?.sex ?? old?.sex,
+        kind: o.kind ?? self?.kind ?? old?.kind,
+        bold: o.bold ?? self?.bold ?? old?.bold,
+        hues: o.hues ?? self?.hues ?? old?.hues,
+        kin,
+        own: self?.own,
+        // where they lived before that, the last two
+        before: old?.home && old.home !== from ? [[old.home, old.was], ...(old.before ?? [])].slice(0, 2) : old?.before, // prettier-ignore
+        // from the wild on to the road: where they lived is still where they lived
+        ...(!self && old && { home: old.home, was: old.was, own: old.own, before: old.before }),
+      };
+    for (const k in p) if (p[k] === undefined) delete p[k];
+    lives.hails(id, p);
+    const near = Object.keys(self?.kin ?? {}).filter(k => CLOSE.has(self.kin[k]) && !(k in (o.kin ?? {})) && !this.#own(k)); // prettier-ignore
+    if (near.length) lives.happened({ who: near, thing: name, did: 'watched', loss: 0.35, place: trade.node[from]?.name, facts: { how: why ?? undefined } }); // prettier-ignore
+    return p;
+  }
+  // Those of a place that keeps a book of its own hear it there.
+  #own(id) {
+    return this.from.some(({ at }) => at.own && at.of(id));
+  }
+  // p, one of those who live in a place, goes where no place keeps them. to: their name in the book from then on; why: one of KEPT.
+  lets(p, to, why) {
+    const { id, node } = p;
+    this.sets(id, node, why);
+    this.trade.lives.becomes(id, to);
+    p.gone = why;
+    return this.trade.lives.past(to);
+  }
+  // Somebody whom no place keeps comes to live in one, now. id: their name in the book, o: { name, why, coin, from } and whatever else is known of them.
+  // Gives back the one they are there, or null where nobody is known by name: then they are one of its number, as they were before.
+  enters(id, node, o = {}) {
+    const { trade } = this,
+      { lives } = trade,
+      N = trade.s.nodes[node],
+      past = lives.past(id);
+    if (!N) return (lives.forget(id), null);
+    const was = past && [[past.home, past.was], ...(past.before ?? [])].find(([n]) => n === node)?.[1],
+      age = past?.born !== undefined ? (trade.day - past.born) / YEAR : (o.age ?? 18 + 20 * hash(num(id), 5, 2061)), // prettier-ignore
+      q = { kin: {}, ...past, ...o, id, age, was, own: past?.home === node ? past.own : undefined, coin: o.coin ?? 0 }; // prettier-ignore
+    for (const { at } of this.from) {
+      const to = at.takes?.(node, q);
+      if (!to) continue;
+      lives.becomes(id, to);
+      trade.mail?.settled(id, to);
+      this.known.delete(to);
+      const now = lives.past(to);
+      if (now) now.at = Math.floor(trade.day);
+      this.#meets(to, node, now, was === to);
+      return this.person(to);
+    }
+    // they know their people there, and there is no room: they wait for some on the road, or go on where a place takes nobody in
+    if (this.at(node)?.length) {
+      this.leaves({ from: past?.home ?? o.from ?? node, ...(!this.own(node) && { to: node }), why: o.why, coin: q.coin, folk: [{ name: q.name, sex: q.sex, age, kind: q.kind, bold: q.bold, hues: q.hues, mind: id }] }); // prettier-ignore
+      return null;
+    }
+    if (q.coin) trade.purses.put(node, q.coin);
+    N.folk += 1;
+    lives.forget(id);
+    return null;
+  }
+  // Everybody of a place has to go at once, house by house: to another place, now, or wherever they are wanted. False where nobody is known by name.
+  flee(node, to, why, e) {
+    for (const { at } of this.from) {
+      const houses = at.houses?.(node);
+      if (!houses) continue;
+      for (const h of houses) {
+        if (!to) {
+          this.leaves({ from: node, why, e, ...h });
+          continue;
+        }
+        this.trade.purses.put(to, h.coin);
+        this.#together(h.folk, node, why);
+        for (const p of h.folk) this.enters(p.mind, to, { name: p.name, why });
+      }
+      at.clears(node);
+      return houses.length > 0;
+    }
+    return false;
+  }
+  // Whoever goes together belongs together.
+  #together(folk, from, why) {
+    const all = folk.filter(p => p.mind !== undefined),
+      names = Object.fromEntries(all.map(q => [q.mind, q.name]));
+    for (const p of all) {
+      const self = this.#self(p.mind)?.kin ?? {};
+      this.sets(p.mind, from, why, { ...p, names, kin: Object.fromEntries(all.filter(q => q !== p).map(q => [q.mind, self[q.mind] ?? 'house'])) }); // prettier-ignore
+    }
+  }
+  // Who of theirs is there when somebody comes: each of the two remembers it.
+  #meets(id, node, past, again) {
+    const { lives } = this.trade,
+      place = this.trade.node[node]?.name,
+      here = Object.keys(past?.kin ?? {}).filter(k => k !== id && this.person(k)?.node === node);
+    if (here.length) {
+      const near = here.filter(k => CLOSE.has(past.kin[k][0]));
+      for (const k of near.slice(0, 4)) if (!this.#own(k)) lives.happened({ who: [k], thing: past.name, did: 'held', came: 1, relief: 0.5, good: 0.4, place }); // prettier-ignore
+      if (!this.#own(id)) lives.happened({ who: [id], thing: past.kin[near[0] ?? here[0]][1] ?? 'home', did: 'held', relief: 0.5, good: 0.4, place }); // prettier-ignore
+    } else if (again && Object.keys(past.kin ?? {}).length) lives.happened({ who: [id], thing: 'home', did: 'stood', loss: 0.5, alone: 1, place }); // prettier-ignore
+  }
+  // Somebody whom no place keeps is dead, and those at home hear of it.
+  mourns(id, how) {
+    const { lives } = this.trade,
+      past = lives.past(id),
+      near = Object.keys(past?.kin ?? {}).filter(k => CLOSE.has(past.kin[k][0]) && this.person(k) && !this.person(k).gone); // prettier-ignore
+    if (near.length) lives.happened({ who: near, thing: past.name, did: 'buried', loss: 0.8, facts: { how }, place: this.trade.node[past.home]?.name }); // prettier-ignore
+    lives.forget(id);
+    return past;
+  }
+  // What is left of somebody's people: [{ id, is, name, p }], p: undefined where they are dead, or gone further than anybody knows.
+  whose(id) {
+    return Object.entries(this.trade.lives.past(id)?.kin ?? {}).map(([k, [is, name]]) => {
+      const p = this.person(k);
+      return { id: k, is, name, p: p?.gone ? undefined : p };
+    });
+  }
   get road() {
     return (this.trade.s.road ??= []);
   }
@@ -166,6 +319,7 @@ export class Residents {
       day = Math.floor(trade.day),
       id = trade.s.next++;
     if (!o.folk.length) return null;
+    this.#together(o.folk, o.from, o.why);
     const m = {
       id,
       day,
@@ -213,6 +367,8 @@ export class Residents {
   settles(p, mind) {
     this.trade.lives.becomes(p.mind, mind);
     this.trade.mail?.settled(p.mind, mind);
+    const past = this.trade.lives.past(mind);
+    if (past) past.at = Math.floor(this.trade.day);
   }
   // Their family, those who are alive, where the game that keeps them knows it (kin(id) => ids); else nobody.
   kin(id) {

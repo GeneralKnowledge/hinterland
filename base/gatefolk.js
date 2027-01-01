@@ -7,6 +7,7 @@
 import { heaven } from './climate.js';
 import { YEAR } from './world.js';
 import { hash } from './random.js';
+import { KEPT } from './memory.js';
 
 const MOST = 14, // households by name, of each city
   BREAD = 0.22, // what a day's bread costs one of them
@@ -123,16 +124,25 @@ export class GateFolk {
   dies(id) {
     const o = this.find(id);
     if (!o) return;
-    const { h, p } = o,
-      left = this.grown(h).filter(q => q !== p);
+    const left = this.grown(o.h).filter(q => q !== o.p);
+    if (left.length)
+      this.#tell({ who: left.map(q => this.mind(q)), thing: o.p.name, living: 1, did: 'wept', loss: 0.9 });
+    this.#without(o);
+  }
+  // One of a hut has to go, and the others stay; but whoever is with the wild, with robbers or under arms is kept there, and not on the road as well.
+  goes(id, why) {
+    const o = this.find(id);
+    if (!o) return;
+    if (KEPT.has(why)) this.#without(o);
+    else this.leaves(o.h, why);
+  }
+  #without({ h, p }) {
     h.folk = h.folk.filter(q => q !== p);
     this.edge.folk = Math.max(0, this.edge.folk - 1);
-    if (left.length)
-      this.#tell({ who: left.map(q => this.mind(q)), thing: p.name, living: 1, did: 'wept', loss: 0.9 });
     if (!h.folk.length) {
       this.edge.homes = this.homes.filter(q => q !== h);
       this.trade.purses.put(this.id, h.coin); // whoever buries them has it
-    } else if (!left.length) this.leaves(h, 'alone');
+    } else if (!this.grown(h).length) this.leaves(h, 'alone');
   }
 
   // ---- every day

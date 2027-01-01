@@ -16,7 +16,7 @@ import { lead } from './lead.js';
 import { settle as lodge, fresh } from './crossings.js';
 import { worth } from 'base/worth.js';
 import { ranges } from './ranges.js';
-import { HAVEN } from './coast.js';
+import { HAVEN, reaches } from './coast.js';
 import { BOATS, GLEANERS, SALTERS, trip } from './harbour/fleet.js';
 
 const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
@@ -143,7 +143,9 @@ function draw() {
   };
   places.push(port);
   points.push({ id: port.id, at: [port.x, port.z], r: port.r });
-  const coast = shire(Math.floor(port.x / 2560), Math.floor(port.z / 2560)).lines.map(l => ({ way: l.way }));
+  const coast = shire(Math.floor(port.x / 2560), Math.floor(port.z / 2560))
+    .lines.filter(l => !l.way.some(q => reaches(...q) && water(...q) > sample(...q))) // one of them goes down to the beach and into the sea
+    .map(l => ({ way: l.way }));
   for (const l of coast) {
     lines.push(l);
     point(l.way[0]);

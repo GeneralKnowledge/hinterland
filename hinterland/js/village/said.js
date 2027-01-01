@@ -112,7 +112,7 @@ export class Said {
       case 'hunted': return `${S}${e.who.length ? ` and ${many(e.who.length, 'other')}` : ''} brought home ${e.what === 'boar' ? 'a boar' : 'a stag'} for the feast`;
       case 'emptyhanded': return `${S} hunted for days for the feast, and came home with nothing`;
       case 'stinted': return `${S} brought next to nothing to the feast, with full shelves at home`;
-      case 'provided': return `${S} brought home something for the feast`;
+      case 'provided': return `${S} brought something for the feast`;
       case 'present': return `${S} gave ${O} a present at the feast`;
       case 'offered': return `${S} and ${many(e.who.length - 1, 'other')} gave a part of the feast to ${e.more.to ? `the ${e.more.to}` : 'what they believe in'}`;
       case 'swore': return `${S} swore in front of everybody to pay ${O} back before the next feast`;

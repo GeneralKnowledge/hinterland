@@ -65,7 +65,7 @@ export function after(g, { title, lines, asks = [], log = [], on = () => {} }) {
         ? [
             ...lines,
             { act: ['Say how it was', go('ask')] },
-            { text: '', small: 'Four taps, and room for more. For whoever is trying the game out.' },
+            { text: '', small: 'A few taps, and room for more. For whoever is trying the game out.' },
             { act: ['Go on living', shut], quiet: true },
           ]
         : [

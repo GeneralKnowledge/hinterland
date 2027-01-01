@@ -36,7 +36,7 @@ export class Callers {
     const o = this.life.home,
       key = `${Math.round(o.x)} ${Math.round(o.z)}`;
     if (this.fish?.key === key) return this.fish.text;
-    const p = this.g.angling.nearest(o.x, o.z);
+    const p = this.g.angling?.nearest(o.x, o.z);
     this.fish = { key, text: p && `in the water ${Math.max(20, Math.round(D(o, p) / 10) * 10)} steps ${wind(o, p)} of here` }; // prettier-ignore
     return this.fish.text;
   }
@@ -130,13 +130,16 @@ export class Callers {
       return this.#turns(o, st, dt);
     }
     if (!o.here) {
-      if (d < REACH + 0.5) {
+      // they step in front of one, so that one sees who it is
+      const front = { x: st.x - Math.sin(st.yaw) * REACH, z: st.z - Math.cos(st.yaw) * REACH };
+      if (d < 4) o.close = (o.close ?? 0) + dt;
+      if (D(o, front) < 0.6 || (d < REACH + 0.6 && o.close > 5)) {
         o.here = true;
         o.tells = true;
         g.hint(`“${o.hail}” It is ${N}.`, 6);
         this.life.s.first?.log.push([Math.round(st.played), `${N} came: ${o.kind}`, N]);
       } else if (o.t > 110 || d > FAR * 1.3) return this.#lets(o);
-      else return this.#walks(o, st, d > 30 ? 2.7 : d > 7 ? 1.9 : 1.4, dt);
+      else return this.#walks(o, d < 9 ? past(o, st, front) : st, d > 30 ? 2.7 : d > 7 ? 1.9 : 1.5, dt, d < 9 ? 0.2 : REACH); // prettier-ignore
     }
     if (!this.#busy() || d < 3) o.wait -= dt;
     if (o.wait < 0) {
@@ -172,7 +175,12 @@ export class Callers {
     const h = this.g.woods.villages.find(h => Math.hypot(h.x - o.x, h.z - o.z) < 160),
       box = (p, w, d = w) => ({ x: h.x + p.x, z: h.z + p.z, yaw: p.yaw ?? 0, w, d }),
       things = h ? [...h.plots.slice(0, h.drawn).map(p => box(p, p.w + 1.3, p.d + 1.5)), ...(h.shut ?? []).map(p => box(p, 1.8 * p.r)), box({ x: 0, z: 0 }, 3.6)] : []; // prettier-ignore
-    const at = round(o, to, things),
+    o.plan = (o.plan ?? 0) - dt;
+    if (!o.next || o.plan < 0 || D(o, o.next) < 0.3) {
+      o.next = { ...round(o, to, things) };
+      o.plan = 0.5;
+    }
+    const at = o.next,
       dx = at.x - o.x,
       dz = at.z - o.z,
       d = Math.hypot(dx, dz) || 1,
@@ -189,40 +197,59 @@ export class Callers {
     o.yaw += turn * (1 - Math.exp(-dt * 7));
   }
 }
-// Where to walk next from a to z, with things in the way, [{ x, z, yaw, w, d }] (so wide and so deep): straight there, or to the corner of the first one
-// that is, by which the whole way is shortest. Whoever stands inside of one is let out, and one that z lies in is not in the way.
-export function round(a, z, things) {
-  let first = null;
-  for (const o of things) {
-    const c = Math.cos(o.yaw),
-      s = Math.sin(o.yaw),
-      into = p => [(p.x - o.x) * c - (p.z - o.z) * s, (p.x - o.x) * s + (p.z - o.z) * c],
-      out = ([u, v]) => ({ x: o.x + u * c + v * s, z: o.z - u * s + v * c }),
-      half = [o.w / 2, o.d / 2],
-      [A, Z] = [into(a), into(z)],
-      within = (p, k = 0) => p.every((v, i) => Math.abs(v) < half[i] - k);
-    if (within(Z)) continue;
-    if (within(A)) {
-      const i = half[0] - Math.abs(A[0]) < half[1] - Math.abs(A[1]) ? 0 : 1,
-        q = [...A];
-      q[i] = Math.sign(A[i] || 1) * (half[i] + 0.3);
-      return out(q);
-    }
-    const t = cuts(A, Z, half);
-    if (t === null || (first && t >= first.t)) continue;
-    const far = half.map(v => v + 0.25);
-    let best = null;
-    for (const q of [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [i * far[0], j * far[1]])) {
-      const long = Math.hypot(q[0] - A[0], q[1] - A[1]);
-      if (long < 0.3 || cuts(A, q, half) !== null) continue;
-      // from that corner it may still be round another one
-      const v = long + Math.hypot(Z[0] - q[0], Z[1] - q[1]) + (cuts(q, Z, half) === null ? 0 : Math.min(...far));
-      if (!best || v < best.v) best = { v, q };
-    }
-    if (best) first = { t, at: out(best.q) };
-  }
-  return first?.at ?? z;
+// On the way to a spot in front of somebody, from behind them, past their shoulder and not through them.
+function past(a, man, front) {
+  const [u, w] = [front.x - a.x, front.z - a.z],
+    long = Math.hypot(u, w) || 1,
+    [x, z] = [man.x - a.x, man.z - a.z],
+    along = (x * u + z * w) / long,
+    side = (x * w - z * u) / long;
+  if (along < 0 || along > long || Math.abs(side) > 0.9) return front;
+  const k = side > 0 ? -1.3 : 1.3;
+  return { x: man.x + (w / long) * k, z: man.z - (u / long) * k };
 }
+// Where to walk next from a to z, with things in the way, [{ x, z, yaw, w, d }] (so wide and so deep): straight there, or from corner to corner by the
+// shortest way there is. Whoever stands inside of one is let out first, and one that z lies in is not in the way.
+export function round(a, z, things) {
+  const l = things
+    .map(o => {
+      const c = Math.cos(o.yaw),
+        s = Math.sin(o.yaw);
+      return {
+        half: [o.w / 2, o.d / 2],
+        into: p => [(p.x - o.x) * c - (p.z - o.z) * s, (p.x - o.x) * s + (p.z - o.z) * c],
+        out: ([u, v]) => ({ x: o.x + u * c + v * s, z: o.z - u * s + v * c }),
+      };
+    })
+    .filter(o => !within(o, z));
+  for (const o of l)
+    if (within(o, a)) {
+      const A = o.into(a),
+        i = o.half[0] - Math.abs(A[0]) < o.half[1] - Math.abs(A[1]) ? 0 : 1;
+      A[i] = Math.sign(A[i] || 1) * (o.half[i] + 0.3);
+      return o.out(A);
+    }
+  const free = (p, q) => l.every(o => cuts(o.into(p), o.into(q), o.half) === null),
+    far = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  if (free(a, z)) return z;
+  // from z backwards, until somewhere is reached that can be seen from a
+  const spots = l
+      .flatMap(o => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => o.out([i * (o.half[0] + 0.25), j * (o.half[1] + 0.25)]))) // prettier-ignore
+      .filter(p => !l.some(o => within(o, p)))
+      .map(p => ({ p, v: Infinity, done: false })),
+    from = { p: z, v: 0 };
+  for (let now = from; now;) {
+    now.done = true;
+    if (now !== from && free(a, now.p)) return now.p;
+    for (const s of spots) {
+      const v = now.v + far(now.p, s.p);
+      if (!s.done && v < s.v && free(now.p, s.p)) s.v = v;
+    }
+    now = spots.filter(s => !s.done && s.v < Infinity).sort((p, q) => p.v + far(a, p.p) - q.v - far(a, q.p))[0];
+  }
+  return z;
+}
+const within = (o, p) => o.into(p).every((v, i) => Math.abs(v) < o.half[i]);
 // How far along from A to Z a box round the middle is met, 0 to 1, or null.
 function cuts(A, Z, half) {
   let [from, to] = [0, 1];

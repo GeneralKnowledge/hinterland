@@ -20,6 +20,7 @@ import { Screen } from 'base/net/screen.js';
 import { PRESETS } from 'base/quality.js';
 import { VERSION, sound as sane } from './state.js';
 import { rows, chosen } from './tunes.js';
+import { WAYS } from './ways.js';
 
 export function menu(g) {
   const { stage, st, sound, weather, skies, air, look, old, quality, fight, places } = g,
@@ -140,6 +141,21 @@ export function menu(g) {
       choices(g.arena.lines, () => shell.blink(() => (shell.play(), g.arena.start('lines'))), g.arena.tale),
   });
   let shelf = null; // the books of legends, for the world there is
+  const legendary = () => {
+    const { b } = g.village;
+    if (!b) return (shell.play(), shell.hint('Nobody here has begun a book yet.', 5)); // the villages are still being lived into
+    if (shelf?.b !== b) {
+      shelf?.page.el.remove();
+      shelf = {
+        b,
+        page: Object.assign(
+          legends(b, () => shell.aside(g.shelf)),
+          { back: () => shell.aside(g.shelf) },
+        ),
+      };
+    }
+    shell.aside(shelf.page);
+  };
   const shell = new Shell({
     id: 'hinterland-1',
     version: VERSION,
@@ -160,11 +176,12 @@ export function menu(g) {
         8: () => shell.aside(g.chart),
         11: () => view(!st.first),
         12: () => (flight.on ? g.down() : up()),
-        13: () => shell.aside(g.gear),
+        13: () => g.book.open(),
         14: () => g.ownroom.turn() || g.swap(-1),
         15: () => g.ownroom.turn() || g.swap(1),
       },
     },
+    ways: WAYS,
     keysHow:
       'W A S D to walk, Shift to go faster, F to keep walking. The mouse looks, and its button or E strikes, or is held to draw a bow. The other button or Q blocks. C pushes whoever is in your way. X changes weapons and I shows what you have. T takes what lies at your feet. In a city Z makes you creep. V changes the view, M is the map, J your journal, and G flies. Hold R to rest while time passes. Escape pauses.',
     look: (dx, dy) => {
@@ -190,30 +207,8 @@ export function menu(g) {
       ...(Screen.wanted() ? [['Show on a TV', () => screen.open()]] : []),
     ],
     pages: [
-      ['You, and the world', page('leaf'), 'Your life, what you owe, who thinks what of you, and the news'],
-      ['What you have', page('gear'), 'In your hands, and on your back'],
-      ['The map', page('chart')],
-      ['Your journal', () => g.journal.open(), 'Draw what you see, and what you have seen'],
-      ['Your maps', () => g.papermaps.open(), 'On paper, as somebody has drawn them for you'],
-      [
-        'The books of legends',
-        () => {
-          const { b } = g.village;
-          if (!b) return (shell.play(), shell.hint('Nobody here has begun a book yet.', 5)); // the villages are still being lived into
-          if (shelf?.b !== b) {
-            shelf?.page.el.remove();
-            shelf = {
-              b,
-              page: Object.assign(
-                legends(b, () => shell.menu()),
-                { back: () => shell.menu() },
-              ),
-            };
-          }
-          shell.aside(shelf.page);
-        },
-        "Every family's story, as they tell it",
-      ],
+      ['Your book', () => g.book.open()],
+      ['Your shelf', page('shelf')],
     ],
     aside: 'Trying things out',
     test: Friends.wanted() ? undefined : () => g.tester,
@@ -266,7 +261,14 @@ export function menu(g) {
       },
       { id: 'take', label: 'Take', key: 'KeyT', pad: [0], hidden: true, press: g.pick },
       { id: 'make', label: 'Build', key: 'KeyB', pad: [3], hidden: true, press: g.make },
-      { id: 'creep', label: 'Creep', key: 'KeyZ', pad: [10], hidden: true, press: () => g.ownroom.turn() || g.thieving.toggle() },
+      {
+        id: 'creep',
+        label: 'Creep',
+        key: 'KeyZ',
+        pad: [10],
+        hidden: true,
+        press: () => g.ownroom.turn() || g.thieving.toggle(),
+      },
     ],
     extras: [
       { label: 'Above the land', buttons: [['Fly', () => { if (!g.flight.on) up(); }, () => g.flight.on]] }, // prettier-ignore
@@ -413,22 +415,25 @@ export function menu(g) {
     light = () => book.hour(g.craft?.dark?.() ?? 0);
   shell.aside = o => (light(), aside(o));
   shell.pause = () => (light(), pause());
-  document.body.append(
-    Object.assign(document.createElement('button'), {
-      id: 'map',
-      className: 'hud',
-      textContent: 'Map',
-      onclick: () => shell.aside(g.chart),
-    }),
-  );
-  document.getElementById('map').dataset.icon = 'map';
+  for (const [id, words, f] of [
+    ['map', 'Map', () => shell.aside(g.chart)],
+    ['book', 'Your book', () => g.book.open()],
+  ]) {
+    const b = Object.assign(document.createElement('button'), { id, className: 'hud', textContent: words, onclick: f }); // prettier-ignore
+    b.dataset.icon = id;
+    document.body.append(b);
+  }
   addEventListener('keydown', e => {
     if (!shell.playing || e.repeat) return;
     if (e.code === 'KeyI') shell.aside(g.gear);
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      g.book.open();
+    }
     if (e.code === 'KeyM') shell.aside(g.chart);
     if (e.code === 'KeyJ') g.journal.open();
     if (e.code === 'KeyG' && !flight.on) up();
     if (e.code === 'KeyV') view(!st.first);
   });
-  return { shell, screen, flight, signs: new Signs(stage), hands: () => hands };
+  return { shell, screen, flight, signs: new Signs(stage), hands: () => hands, legends: legendary };
 }

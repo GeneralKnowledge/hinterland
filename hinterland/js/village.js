@@ -878,13 +878,13 @@ export class Village {
     put([father, mother], 'parent');
     put(L.kin.children(id), 'child');
     put([father, mother].filter(Boolean).flatMap(q => L.kin.children(q)), 'sibling');
-    return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin };
+    return { age: L.age(id), sex: b.get(id).sex, kind: t.kind, bold: t.bold, hues: L.hues(id), kin, names: Object.fromEntries(Object.keys(kin).map(q => [q, b.get(q).name])) }; // prettier-ignore
   }
   // Somebody of theirs comes home, however long it was. Nobody else can: who lives here is this village's own business.
   takes(node, q) {
     const s = { ['wood:' + TOWN]: 'town', ['wood:' + FARM]: 'village' }[node];
     if (!s || !/^p\d+$/.test(q.was)) return null;
-    this.#catch();
+    this.#asked();
     if (!this.b.w.people.some(o => o.id === q.was)) return null;
     const e = this.L.comesHome(q.was, this.L.at[s], q.coin);
     this.done = -1;

@@ -164,3 +164,14 @@ test('on the road they walk up, are spoken to, and what one said that one would 
   assert.equal(h.how, 'carry');
   assert.equal(g.page().name, h.kin);
 });
+
+// What happened on the open road belongs to no place, and the lands themselves (countryfolk.js) cannot be asked about none.
+test('whoever it happened to comes, also where it happened at no place at all', () => {
+  const H = {
+    people: id => (assert.equal(typeof id, 'string'), []),
+  };
+  const f = { s: 'Alda', at: null, tags: 'robbed by alive' };
+  for (const [k, R] of Object.entries(PARTS.ROLES))
+    if (k === 'self') assert.equal(R.who(H, { id: 'you' }, { id: 'here' }, f).home, 'here');
+    else if (['own', 'place', 'has', 'like', 'owes'].includes(k)) assert.ok(!R.k(f), k);
+});

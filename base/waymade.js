@@ -116,7 +116,7 @@ function again(H, e, p) {
 // ---------------------------------------------------------------- who comes
 // { k(f): how likely, who(H, p, n, f): { q, other, home } or null, and what else it brings along }
 const of = q => q && { q: q.id, other: q.name, home: q.node },
-  known = (H, f) => H.people(f.at).find(q => q.name === f.s && !q.gone),
+  known = (H, f) => (f.at ? H.people(f.at) : []).find(q => q.name === f.s && !q.gone),
   not = (p, o) => o && o.q !== p.id && o;
 const ROLES = {
   // the one it happened to

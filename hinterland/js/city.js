@@ -1759,7 +1759,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

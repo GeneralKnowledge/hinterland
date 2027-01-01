@@ -150,6 +150,11 @@ test('in twelve years children grow up, work, marry and have houses and shops of
   assert.ok(new Set(passed.map(e => e.as)).size >= 3, 'not always the same kind of heir');
   assert.ok(deeds.some(e => e.kind === 'closed the shop') && deeds.some(e => e.kind === 'opened a shop'));
   for (const i in T.s.shops) if (T.s.shops[i].shut === undefined) assert.ok(T.who(+i), 'an open shop has somebody in it'); // prettier-ignore
+  const own = T.shops.owned();
+  assert.equal(new Set(own.map(([k]) => k)).size, own.length, 'nothing is in two hands');
+  for (const [, id] of own) assert.ok(T.ref(id), 'and nobody who is dead has a shop');
+  const said = own.flatMap(([k]) => [0, 3, 6, 9].map(n => T.shops.says({ i: +k.split(':')[1] }, n))).filter(Boolean); // prettier-ignore
+  assert.ok(said.length > 20 && !said.some(t => /undefined|null|NaN/.test(t)), said.find(t => /undefined|null|NaN/.test(t))); // prettier-ignore
 });
 test('a city read back goes on as if it had never been put away', () => {
   const one = world(5),

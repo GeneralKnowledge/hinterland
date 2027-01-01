@@ -358,6 +358,40 @@ export class Shops {
       (HOUSES[i] || want(c) > 0.2 ? city.comes(null) : null);
     if (p && !shopAt(city.place(p))) begins(p, found ?? c);
   }
+  // [[the shop, whose it is]], of those that are open (base/owns.js).
+  owned() {
+    const { city } = this,
+      l = [];
+    for (const i in this.s) {
+      const p = this.s[i].shut === undefined && city.who(+i);
+      if (p) l.push([`${city.name}:${i}`, city.id(p)]);
+    }
+    return l;
+  }
+  // What whoever works there says of it, if there is something to say. m: { i, name }, n: how often they were spoken to.
+  says({ i }, n) {
+    const o = n % 3 === 0 && this.craft(i) && this.tells(i);
+    if (!o?.of || hash(i, o.since ?? 0, 2411) > 0.75) return null;
+    const any = l => l[floor(hash(i, o.since ?? 0, 2413) * l.length)],
+      was = o.of,
+      years = floor((this.day - (o.from.at(-1)[2] ?? this.day)) / YEAR),
+      ago = years < 1 ? 'this year' : years === 1 ? 'a year ago' : `${years} years ago`,
+      before = o.from.at(-2)?.[0],
+      pupil = o.ap?.find(a => this.houses.has(a[0]));
+    if (n % 6 === 3 && pupil) return `That is ${this.houses.person(pupil[0]).name}, who learns here. ${pupil[2] !== null ? 'Knows it all by now, and knows that too.' : 'Sweeps well. We will see about the rest.'}`; // prettier-ignore
+    if (n % 6 === 3 && before && before !== was) return `Before ${was} it was ${before}. I don’t know who was before that. Nobody does.`; // prettier-ignore
+    if (n % 6) return null;
+    return {
+      child: any([`This was ${was}’s. My parent, yes. People still ask for ${was}.`, `I have had it since ${ago}. Before me it was ${was}, and I sat under this table.`]), // prettier-ignore
+      spouse: any([`${was} and I were married. Now it is me and the shop. The shop talks less.`, `It was ${was}’s. I had watched for so long that my hands knew it already.`]), // prettier-ignore
+      kin: `It was ${was}’s. We are family, a little. It was enough.`,
+      apprentice: any([`I came here to sweep for ${was}. That was before ${ago === 'this year' ? 'this year' : 'all this'}.`, `${was} taught me. I still put the tools back where ${was} wants them.`]), // prettier-ignore
+      partner: `${was} and I worked here side by side. I have not moved the other stool.`,
+      buyer: any([`I bought it, ${ago}. They still call it ${was}’s place.`, `It was ${was}’s. I paid for it, and everybody tells me how ${was} did it.`]), // prettier-ignore
+      shut: `It stood shut for a good while. Before that ${was} was here. I found a shoe.`,
+      gone: `${was} went away one day, and somebody had to open the shutters.`,
+    }[o.as]; // prettier-ignore
+  }
   // For whoever asks: { c, since, from, name }.
   tells(i) {
     const o = this.s?.[i];

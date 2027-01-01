@@ -53,6 +53,21 @@ export function residents(g, trade) {
   trade.owns?.add('house', { keeps: true, renamed() {}, gives() {}, all: () => Object.entries(farms()?.s?.at ?? {}).flatMap(([node, A]) => A.homes.filter(h => h.folk.length).map(h => [`${node}/${h.i}`, 'farm:' + h.folk[0].id])) }); // prettier-ignore
   if (village?.owned)
     trade.owns?.add('thing', { keeps: true, renamed() {}, gives() {}, all: () => village.owned() });
+  // and every shop, whoever works there, in the cities, on their two full streets and in the villages (shops.js, street/apprentices.js, lives/learning.js)
+  trade.owns?.add('shop', {
+    keeps: true,
+    renamed() {},
+    gives() {},
+    all: () => [
+      ...(g.cities ?? []).flatMap(c => [
+        ...(c.thousand?.shops.owned() ?? []),
+        ...(c.street?.street?.houses ?? [])
+          .filter(h => c.street.street.teaches(h))
+          .map(h => [`${c.name}/${h.id}`, `${c.name}:${BODY + c.street.street.head(h).id}`]),
+      ]),
+      ...Object.entries(village?.L?.learning.s?.shops ?? {}).map(([h, o]) => [`wood/${h}`, o.p]),
+    ],
+  });
   if (trade.driven) trade.driven.herds = node => farms()?.herds(node) ?? [];
   R.add('homesteads', {
     at: node => farms()?.grown?.(node) ?? null,

@@ -5,6 +5,8 @@ import { copy } from './hooks.mjs';
 const { Trade } = await import('base/trade.js'),
   { Ledger } = await import('base/ledger.js'),
   { roles, dies, known, concerns } = await import('base/roles.js'),
+  { KINDS } = await import('base/happens.js'),
+  { WORDS } = await import('hinterland/js/happenwords.js'),
   { net } = await import('hinterland/js/roads.js'),
   { told } = await import('hinterland/js/told.js'),
   set = net();
@@ -198,4 +200,36 @@ test('every kind of deed that names somebody is one the roles know, and who died
     t.advance(200);
   }
   assert.deepEqual([...unknown], [], 'a new kind of deed wants a line in READ, base/roles.js');
+});
+
+test('somebody who knows may ask whoever comes by what to do; and the traveller may be told, and say it, and be disbelieved', () => {
+  const ends = {};
+  for (let seed = 1; seed <= 12; seed++) {
+    const w = land(seed),
+      { t, n, ids } = w,
+      M = blame(w, { saw: [ids[4]] }),
+      H = t.happens,
+      { whose } = H,
+      p = t.residents.person(ids[4]),
+      h = H.comes(p, n, 'wrong');
+    assert.ok(h && h.of === 'N1' && h.thinks === 'N3', 'they have something to ask');
+    for (const s of [...WORDS.wrong.asks({ ...h, there: 'X' }), ...WORDS.wrong.met({ ...h, other: 'N5', there: 'X' }), ...Object.values(WORDS.wrong.ways).flatMap(w => [w.do, w.tell, w.says].map(s => (typeof s === 'string' ? s : s({ ...h, there: 'X' }))))]) assert.ok(s && !/undefined|null/.test(s), s); // prettier-ignore
+    assert.ok(H.ways(h).includes('say') && H.ways(h).includes('face') && H.ways(h).includes('leave'));
+    if (seed % 2) {
+      H.choose(h, 'leave', 'you');
+      assert.equal(M.knows[ids[4]].still, 1, 'and they do as they are told');
+      continue;
+    }
+    H.whose = h => (h.who === 'you' ? { id: 'you', name: 'you', node: h.node } : whose.call(H, h)); // nobody plays here
+    const mine = KINDS.wrong.fits(H, { id: 'you', node: n.id }, n);
+    assert.ok(mine.other && mine.q !== ids[2], 'whoever did it does not tell');
+    const o = H.begin({ id: 'you', name: 'you', node: n.id }, 'wrong', mine, n.id);
+    H.choose(o, 'say');
+    ends[M.state] = (ends[M.state] ?? 0) + 1;
+    assert.ok(M.knows.you && M.knows.you.how === 'told');
+    const e = t.ledger.deeds({ kind: M.state === 'cleared' ? 'their name was cleared' : 'would not hear it' }, 3).at(-1); // prettier-ignore
+    assert.equal(e.by, 'you');
+    assert.ok(!/undefined/.test(told(e, id => t.node[id]?.name ?? id)));
+  }
+  assert.ok(ends.disputed > 0, JSON.stringify(ends));
 });

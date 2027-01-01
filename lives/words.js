@@ -1,6 +1,8 @@
 // What passes between people, in words, for everything that tells of it: somebody who talks (hinterland/js/village/said.js), the page (tell.js), the books (legends/scribe.js).
 // Each gives the parts of a sentence without its full stop. 'S' is who did it, 'O' to whom; whoever tells it puts the names in.
 // Everything is in the past, so that it is right for 'I', for 'we' and for a name.
+import { WAYS } from '../base/faraway.js';
+
 // It was too much, in words: what somebody did, and did not stop doing. How it looked to the others.
 export const UNDONE = {
   wept: 'could not stop weeping',
@@ -51,7 +53,7 @@ export const WORDS = {
     'S',
     ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
   ],
-  wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again' }[e.what] ?? ' went away for good'], // prettier-ignore
+  wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again', nowelcome: ' packed up and went on, because nobody here would have it otherwise', 'the road': ' went on down the road, to see what is behind the next hill' }[e.what] ?? ' went away for good'], // prettier-ignore
   undone: e => ['O', ` ${UNDONE[e.what] ?? UNDONE.wept}`],
   sat: () => ['S', ' sat with ', 'O', ' for an evening, and did not say much'],
   managed: e => ['S', ` said that ${NEED[e.what]} could wait, and that no help was needed`],
@@ -267,3 +269,15 @@ Object.assign(WORDS, {
   cameclean: () => ['S', ' went to ', 'O', ' and told what nobody had known'],
   deathbed: () => ['S', ' was dying, and told ', 'O', ' something that had been kept for years'],
 });
+// Those from far lands, and what is taken up from them (afar.js).
+Object.assign(WORDS, {
+  camefar: e => ['S', ` came here alone, from ${e.more?.said ?? 'very far away'}`],
+  askedabout: e => ['S', ' asked ', 'O', ` about it: people from there ${WAYS[e.what]?.seen ?? 'do things differently'}`],
+  mocked: () => ['S', ' made fun of ', 'O', ', and of how things are done where somebody like that comes from'],
+  tookup: e => ['S', ` began to do as `, 'O', ` does: they ${WAYS[e.what]?.seen ?? 'do things differently'}`],
+  oneofus: () => ['people stopped calling ', 'S', ' the stranger'],
+  openedschool: e => ['S', ` began to teach ${WAYS[e.what]?.art ?? 'something'} at sunrise, and ${e.who.length} came`],
+  tookschool: e => ['S', ` went on teaching ${WAYS[e.what]?.art ?? 'it'}, as `, 'O', ' had'],
+  schoolended: e => [`nobody came any more to learn ${WAYS[e.what]?.art ?? 'it'}`],
+  oursnow: e => [`so many here ${WAYS[e.what]?.seen ?? 'do it'} by now that nobody calls it strange`],
+}); // prettier-ignore

@@ -18,7 +18,7 @@ export const YEAR = 96,
   PAST = 7; // how many things a house remembers
 const { min, max, floor, abs } = Math;
 // Of a hundred people of that age, how many a year die of what people die of when nothing happens to them.
-const TABLE = [[1, 0.13], [5, 0.03], [14, 0.007], [40, 0.006], [50, 0.011], [60, 0.026], [70, 0.06], [80, 0.14], [999, 0.3]]; // prettier-ignore
+const TABLE = [[1, 0.2], [5, 0.045], [14, 0.01], [40, 0.009], [50, 0.015], [60, 0.032], [70, 0.06], [80, 0.14], [999, 0.3]]; // prettier-ignore
 export const hazard = age => TABLE.find(([to]) => age < to)[1];
 
 export class Households {
@@ -234,7 +234,7 @@ export class Households {
     }
     let h = live();
     if (!h) return;
-    if (h.w && at.r() < 0.36 * part * (1 - 0.7 * hunger) * (h.f.length < 5 ? 1 : 0.6) && h.f.length < 10) {
+    if (h.w && at.r() < 0.28 * part * (1 - 0.7 * hunger) * (h.f.length < 5 ? 1 : 0.6) && h.f.length < 10) {
       const old = this.age(this.#mother(h));
       if (old >= 17 && old < 43 && at.day() - (h.b ?? -YEAR) > 1.1 * YEAR) {
         const p = this.#child(id, h);

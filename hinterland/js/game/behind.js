@@ -3,6 +3,7 @@
 import { Leaf } from 'base/leaf.js';
 import { OPEN, SHUT } from 'base/pit.js';
 import { ROOMS } from 'base/pitlife.js';
+import { after } from './after.js';
 import { booth } from './booth.js';
 
 const made = new WeakMap(),
@@ -240,9 +241,8 @@ function pages(g, yard) {
       yard.stands = p.by;
       yard.passes(Math.max(st.T, Math.floor(st.T) + (st.T % 1 > 0.05 ? 0.975 : 0)) + 0.005);
       setTimeout(() => {
-        Object.assign(st, { x: at.x + bed.x, z: at.z + bed.z - 0.55, y: at.y, yaw: 0, pitch: 0.05 });
-        g.one.yaw = 0;
-        g.camera.snap?.();
+        Object.assign(st, { x: at.x + bed.x, z: at.z + bed.z - 0.55, y: at.y });
+        yard.callers.faces(0);
         let end = null;
         const does = how => () => {
           const o = calls.wakes(how),
@@ -272,13 +272,15 @@ function pages(g, yard) {
         news = b.s.news.splice(0),
         tonight = P().s.night?.day === Math.floor(g.date()) ? P().s.night.bouts : [],
         you = tonight.find(o => P().stand(o).flat().includes('you')),
-        F = g.life.now?.first?.();
-      open(F?.title ?? 'Morning', () => [
-        ...(F?.lines ?? []),
+        F = g.life.now?.morning?.(),
+        ahead = tonight.length ? { text: you ? `Tonight it is you${you.with ? ' and one more' : ''}, against ${P().stand(you).find(l => !l.includes('you')).map(first).join(' and ')}.` : `Tonight: ${tonight.map(o => (o.run ? `${first(o.a)} against five` : P().stand(o).map(l => l.map(first).join(' and ')).join(' against '))).join(', and ')}.` } : { text: 'Nobody boxes tonight.' }; // prettier-ignore
+      // the first one says what that day has come to, and asks
+      if (F) return void after(g, { ...F, lines: [...F.lines.slice(0, 1), ...news.map(o => ({ text: morning(o, first) })), ...F.lines.slice(1), ahead] }); // prettier-ignore
+      open('Morning', () => [
         ...(news.length
           ? news.map(o => ({ text: morning(o, first) }))
           : [{ text: ['Somebody coughs. Somebody tells them to stop. It is morning.', 'Nobody came. You lie there for a while and listen to that.', 'There is a line of light under the roof, and it is on the hand of whoever sleeps next to you.'][Math.floor(g.date()) % 3] }]), // prettier-ignore
-        ...(tonight.length ? [{ text: you ? `Tonight it is you${you.with ? ' and one more' : ''}, against ${P().stand(you).find(l => !l.includes('you')).map(first).join(' and ')}.` : `Tonight: ${tonight.map(o => (o.run ? `${first(o.a)} against five` : P().stand(o).map(l => l.map(first).join(' and ')).join(' against '))).join(', and ')}.` }] : [{ text: 'Nobody boxes tonight.' }]), // prettier-ignore
+        ahead,
         ...body(),
         { act: ['Get up', () => shell.play()] },
       ]);

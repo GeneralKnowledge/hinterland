@@ -131,6 +131,7 @@ export class Callers {
       { g, rules: P } = house;
     if (!P || !yard.lives || !(dt > 0)) return;
     if (this.goes && (this.goes.t -= dt) < 0) this.goes = null;
+    if (this.saw && g.shell.playing && !g.shell.sheet) this.#sees();
     const { at } = g.vale.rooms.now,
       x = g.st.x - at.x,
       z = g.st.z - at.z,
@@ -200,7 +201,33 @@ export class Callers {
     if (!N) return;
     const { calls } = house.rules;
     if (!['shows', 'pays', 'back'].includes(N.c.kind)) calls.had(N.c.kind);
-    behind(house.g, yard).hears(house.rules.name(N.id).replace(/,$/, ''), N.w, () => this.#leaves());
+    const { g } = house,
+      name = house.rules.name(N.id).replace(/,$/, ''),
+      w = { ...N.w, ways: N.w.ways.map(([label, f]) => [label, () => (g.life.now?.told?.(`${name}: ${label}`), f())]) }; // prettier-ignore
+    // one looks at whoever speaks, and they are beside the page and not behind it
+    const o = yard.is.get(N.id),
+      { at } = g.vale.rooms.now,
+      { st } = g;
+    this.faces(atan2(st.x - at.x - o.x, st.z - at.z - o.z));
+    behind(g, yard).hears(name, w, () => this.#leaves());
+  }
+  // To look that way, out of one's own eyes, while there is a page beside it, or under it.
+  faces(yaw) {
+    const { g } = this.house,
+      { st } = g,
+      wide = innerWidth > innerHeight;
+    this.saw ??= { first: !!st.first };
+    g.view(true);
+    Object.assign(st, { yaw: yaw - (wide ? 0.42 : 0), pitch: wide ? -0.05 : -0.34 });
+    g.one.yaw = st.yaw;
+    g.camera.snap?.();
+  }
+  // As they see the world otherwise.
+  #sees() {
+    const { saw } = this,
+      { g } = this.house;
+    this.saw = null;
+    if (saw && saw.first !== !!g.st.first) g.view(saw.first);
   }
   // On to the sand with them, and what is said when it is over.
   #sand(id, kind) {
@@ -210,6 +237,7 @@ export class Callers {
     this.now = null;
     this.rest = QUIET * 0.7;
     g.shell.play();
+    this.#sees();
     yard.onSand(id, kind, n);
   }
 }

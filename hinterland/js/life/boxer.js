@@ -160,9 +160,14 @@ export class Boxer {
       this.g.hint('The last of them have gone. It is dark over there. Your straw is where it was.', 6);
     }
   }
+  // Something worth telling has happened on the first day: for whoever reads how it was played.
+  told(text) {
+    const { first } = this.s;
+    if (first) (first.log ??= []).push([Math.round(this.g.st.played), text]);
+  }
   // What has become of the first day, for the morning after it: lines for a page, and what one would like to know from whoever has played it.
   //   { title, lines, asks, log }, once; null on any other morning
-  first() {
+  morning() {
     const { first: F, name } = this.s,
       P = this.rules,
       { back, s } = P,
@@ -195,7 +200,7 @@ export class Boxer {
         { id: 'hits', ask: 'Did it feel like hitting somebody, and being hit?', of: ['Yes', 'Hitting, yes', 'Being hit, yes', 'Neither'] }, // prettier-ignore
         { id: 'people', ask: 'Whom do you remember?', of: ['Whoever showed me', 'Whoever I boxed', 'Whoever paid me', 'Nobody'] }, // prettier-ignore
       ],
-      log: this.s.log ?? [],
+      log: F.log ?? [],
     };
   }
   // Nothing goes on from there. Whoever plays is asked who they will be.

@@ -488,7 +488,7 @@ export class PitHouse {
     const yours = [b.a, b.b].indexOf('you');
     if (yours >= 0) {
       // they wait for whoever has signed on, as long as the evening lasts
-      this.you ??= { b, does: { on: 0, by: 0, next: null, guard: false }, man: null };
+      this.you ??= { b, does: { on: 0, by: 0, next: null, guard: false }, man: null, ready: b.called };
       if (!this.you.ready) {
         if (!now.asked)
           g.hint('Somebody shouts a name, and it is meant to be yours. Go round to the gate.', 6);
@@ -563,7 +563,10 @@ export class PitHouse {
     st.yaw = man.yaw;
     st.pitch = -0.1;
     if (this.mat) return; // there somebody says it
-    g.hint('Strike hits, Push hits hard and slowly. Block covers up; with the stick to one side, back or forwards, it is a slip, a lean or a duck. Every blow costs breath: strike when he has missed.', 10); // prettier-ignore
+    const { had } = this.rules?.calls.s ?? {},
+      pal = had?.shows && this.behind.back?.lives.find(id => id !== 'you' && this.behind.back.likes(id, 'you') > 0.3); // prettier-ignore
+    if (pal) return void g.hint(`“Let them miss,” somebody shouts behind you, and it is ${this.rules.name(pal).replace(/,.*$/, '')}. “And then hit. And BREATHE.”`, 7); // prettier-ignore
+    g.hint('Strike hits, Push hits hard and slowly. Block covers up; with the stick to one side, back or forwards, it is a slip, a lean or a duck. Every blow costs breath: strike when they have missed.', 10); // prettier-ignore
   }
   // Above the ring, for whoever is in it: how much breath both have, and what hurts.
   #board() {
@@ -659,6 +662,7 @@ export class PitHouse {
     this.#leaves();
     this.mat = null;
     this.you = this.signed ?? null;
+    g.life.now?.told?.(`On the sand (${L.kind}): ${L.over.how}`);
     mat.done?.(L.over, bout);
   }
   // In place of walking, and of the buttons. want: { x: to the right, z: backwards }. Returns whether it was for the ring.
@@ -712,6 +716,7 @@ export class PitHouse {
     if (now.order) over.spared = now.order.spared;
     now.done = 9; // they lie there and are carried, he goes round with his arms up
     const s = P.settle(b, over);
+    if (this.you?.man) g.life.now?.told?.(`The bout, ${floor(now.bout.t / 60)} minutes: ${over.won === this.you.man.i ? 'won' : 'lost'}, ${over.how}`); // prettier-ignore
     P.watched = null;
     if (this.you?.man) P.back.comes(this.you.man);
     now.heat = now.order ? 0.02 : 1;
@@ -1179,7 +1184,12 @@ export class PitHouse {
       l = [];
     if (!now) return l;
     if (this.mat) {
-      if (this.mat.L.kind !== 'meant' && !this.mat.L.over) l.push({ d: 0, label: 'Enough for now', act: () => this.mat.L.ends('left') }); // prettier-ignore
+      if (this.mat.L.kind !== 'meant' && !this.mat.L.over) {
+        // twice, for it is easily pressed by whoever is hitting everything there is
+        const { mat } = this,
+          sure = mat.L.t < (mat.sure ?? -1);
+        l.push({ d: 0, label: sure ? 'Yes, enough' : 'Enough for now', act: () => (sure ? mat.L.ends('left') : (mat.sure = mat.L.t + 3)) }); // prettier-ignore
+      }
       return l;
     }
     if (this.boxing) {
@@ -1210,7 +1220,7 @@ export class PitHouse {
       if (this.you && !this.you.ready && now.asked)
         near({ x, y, z }, 1.8, 'Climb down into the ring', () => (this.you.ready = true)); // prettier-ignore
       else if (this.early)
-        near({ x, y, z }, 1.8, 'Say that you are ready', () => ((this.early.at = this.hour), (now.calm = min(now.calm, 1)), this.g.hint('“Then get in,” they say. “Nobody here has ever complained that it was too soon.”', 4))); // prettier-ignore
+        near({ x, y, z }, 1.8, 'Say that you are ready', () => (Object.assign(this.early, { at: this.hour, called: true }), (now.calm = min(now.calm, 1)), this.g.hint('“Then get in,” they say. “Nobody here has ever complained that it was too soon.”', 4))); // prettier-ignore
       else near({ x, y, z }, 1.5, 'Offer to box', () => booth(g, this).ring());
     }
     // whoever is nearest, or in a full house there would be twenty of them to choose from

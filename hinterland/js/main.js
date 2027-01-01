@@ -530,10 +530,10 @@ async function begin() {
     });
     return false;
   };
-  // Whoever has never played is somebody at once, and has nothing to choose.
-  const starts = () => {
+  // Whoever has never played is somebody at once, and has nothing to choose. how: 'begins' | 'pit' (life.js)
+  const starts = (how = 'begins') => {
     sound.start();
-    g.life.begins({ ready: programs.then(() => quality.push()), done: () => shell.play() });
+    g.life[how]({ ready: programs.then(() => quality.push()), done: () => shell.play() });
     return false;
   };
   if (choice && !saved) setTimeout(() => g.life.looks(), 1500);
@@ -545,6 +545,7 @@ async function begin() {
     go: choice ? 'Begin' : 'Walk',
     others: choice
       ? [
+          ['A night in the fighting pit', () => void starts('pit')],
           [
             'Choose a life yourself',
             () =>

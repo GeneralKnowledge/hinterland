@@ -45,14 +45,14 @@ await p.evaluate(
     if (wins) you.skill = +wins ? 0.95 : 0.02;
     // in the ring: go by what is open, as somebody would who has understood it
     let c = 0;
-    pit.walks = () => {
-      if (!pit.boxing) return false;
+    const walks = pit.walks.bind(pit);
+    pit.walks = dt => {
+      if (!walks(dt, { x: 0, z: 0 })) return false;
       const { does, man: M } = pit.you,
         { bout } = pit.bouts,
         O = bout.men.find(m => m !== M && !m.down) ?? M,
         D = M.D ?? 2,
         L = pit.mat?.L;
-      st.yaw = M.yaw - 0.3;
       does.on = Math.max(-1, Math.min(1, (D - 0.95) * 3));
       does.by = 0;
       const step = L?.step_?.id,

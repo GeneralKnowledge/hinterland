@@ -1,4 +1,4 @@
-// Meetings on the road as the traveller has them (base/encounters.js says what there is, and why; roadwords.js what is said). Out between the places somebody
+// Meetings on the road as the traveller has them (base/encounters.js says what there is, and why; roadwords.js what is said, roadcries.js what they call out). Out between the places somebody
 // comes up: they walk, or run, or stand about something ahead. Nothing opens by itself: one talks to them, or walks on, and then it has gone by.
 // What a villager simply does, the traveller has to do: go along behind the hill, carry a letter to a door, be somewhere first. And whoever means it, fights.
 //
@@ -12,6 +12,7 @@ import { KINDS, THINGS } from 'base/happens.js';
 import { GOODS } from 'base/everyday.js';
 import { D, open, wind } from './asking.js';
 import { ROADS } from './roadwords.js';
+import { cry } from './roadcries.js';
 import { asked } from './specialwords.js'; // and puts its words with the others
 import './waysidewords.js'; // and so does this
 
@@ -517,7 +518,16 @@ export class Encounters {
   // ---------------------------------------------------------------- what is said and remembered of it
   says(o) {
     if (o.p.keeps !== 'road') return null;
-    return this.leaving.some(m => this.ids.get(m.key) === o.p.id) ? 'We have said it all, I think.' : 'Have you a moment? You have. I can see it.'; // prettier-ignore
+    const is = m => this.ids.get(m.key) === o.p.id,
+      place = m => +m.key.split(' ')[1],
+      m = this.leaving.find(is);
+    if (m) return cry(m.h.kind, 'bye', place(m));
+    for (const h of this.own) {
+      const i = (this.out.get(h.id) ?? []).findIndex(is);
+      if (i >= 0) return cry(h.kind, h.back ? 'due' : h.left === 'there' ? 'leads' : 'hail', i);
+      if (h.left === 'there' && !h.lies && is({ key: `${h.id} lies` })) return cry(h.kind, 'lies');
+    }
+    return '…'; // who lies there dead
   }
   rumour() {
     return null;

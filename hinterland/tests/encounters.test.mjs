@@ -9,6 +9,7 @@ const { set, world, bad, game } = await import('./somebody.mjs'),
   ROAD = Object.fromEntries(Object.entries(ALL).filter(([k, K]) => !K.special && !WAYSIDE[k])), // the others: wayside.test.mjs, specials.test.mjs
   { told } = await import('hinterland/js/told.js'),
   { ROADS } = await import('hinterland/js/roadwords.js'),
+  { CRIES } = await import('hinterland/js/roadcries.js'),
   { residents } = await import('hinterland/js/residents.js');
 
 const says = p => {
@@ -203,4 +204,25 @@ test('whoever is not spoken to gives up, and nothing is held against anybody', (
       .sort(),
     Object.keys(ROAD).sort(),
   );
+});
+
+test('everybody calls out something of their own, and says something else when they go', () => {
+  assert.deepEqual(Object.keys(CRIES).sort(), Object.keys(ALL).sort());
+  const said = Object.values(CRIES).flatMap(c => Object.values(c).flat());
+  assert.equal(new Set(said).size, said.length, 'nobody says what another says');
+  for (const [kind, { hail, bye }] of Object.entries(CRIES)) {
+    const { n = 1 } = ALL[kind].call;
+    assert.deepEqual([hail.length, bye.length], [n, n], kind);
+  }
+  const g = meets('oldfolk'),
+    heard = () => {
+      const l = [];
+      g.e.figures((w, p) => l.push(g.e.says({ p })));
+      return l;
+    };
+  walk(g, 60);
+  assert.deepEqual(heard(), CRIES.oldfolk.hail);
+  g.e.H.choose(g.m, 'laugh');
+  walk(g, 1);
+  assert.deepEqual(heard(), CRIES.oldfolk.bye);
 });

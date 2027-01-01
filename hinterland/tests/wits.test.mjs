@@ -33,6 +33,11 @@ test('they go about it by what each of them is', () => {
   assert.equal(means(me, { ...me, wind: 0.1 }), 'presses');
   assert.equal(means({ ...me, skill: 0.1 }, plate), 'wild');
 });
+test('a fight can be looked at before any time has gone by', () => {
+  const D = new Duel([sword(0.6), sword(0.4)], 3);
+  D.step(0);
+  for (const { f } of D.men) assert.ok(f.means && Number.isFinite(f.x + f.z + f.yaw));
+});
 test('seen in time or not: by who strikes, who is struck at, and their breath', () => {
   const late = (hard, s, o) => notices(0.6, hard, s, o) > 0.64;
   assert.ok(!late(0.1, 0.9) && late(0.6, 0.3));

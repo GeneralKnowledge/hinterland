@@ -12,8 +12,8 @@ import { ask } from './lone.js';
 import { sample } from './map.js';
 import { TOWN, FARM } from './village.js';
 
+export const FROM = 0.42; // they sit down
 const SEEN = 300,
-  FROM = 0.42, // they sit down
   OVER = 0.6, // and get up; those who believe in something have the hour after that (village.js)
   DUSK = 0.66,
   LATE = 0.75,
@@ -95,7 +95,7 @@ export class FeastDay {
       f = sim.today(place),
       way = sim.coming(place);
     if (f) return { stage: t < 0.24 ? 'ready' : t < OVER ? 'on' : 'after', way: f, day, n: Math.min(MOST, Math.ceil(f.who.length / 6)), f, in: 0 }; // prettier-ignore
-    if (!way || way.in > 4 || !way.in) return null;
+    if (!way || way.in > 4) return null;
     const many = g.village.b.members(place).reduce((a, x) => a + g.village.b.members(x).length, 0);
     return { stage: 'ready', way, day: day + way.in, n: Math.min(MOST, Math.ceil(many / 6)), f: null, in: way.in }; // prettier-ignore
   }
@@ -327,7 +327,7 @@ export class FeastDay {
       f = place && sim.today(place),
       c = place && !f && sim.coming(place);
     if (f) return this.#today(p, f, again);
-    if (!c?.in) return this.#after(p, place);
+    if (!c) return this.#after(p, place);
     if (L.age(p) < 6) return [];
     const h = L.home(p),
       put_ = sim.put(h),
@@ -349,7 +349,7 @@ export class FeastDay {
         st.bag.food -= 3;
         sim.adds(h, 12);
         L.shift(p, L.you, 0.08);
-        again(`That goes on the table. Then you must come as well, ${c.in === 1 ? 'tomorrow' : `in ${c.in} days`}, when the sun is high.`);
+        again(`That goes on the table. Then you must come as well, ${WEEK[c.in] ?? `in ${c.in} days`}, when the sun is high.`);
       }] }); // prettier-ignore
     return l;
   }

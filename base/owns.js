@@ -373,7 +373,7 @@ export class Owns {
       q = this.is(o.by),
       p = this.is(o.to);
     if (day > o.until || this.#dead(o.by) || this.#dead(o.to)) return void sore.splice(sore.indexOf(o), 1);
-    if (!q || !p || q.node !== p.node || this.r() > 0.06 * (1 - q.care) * max(0, -2 * lives.feels(q.id, p.id))) return; // prettier-ignore
+    if (!q || !p || q.node !== p.node || this.r() > 0.3 * (1 - q.care) * max(0, - lives.feels(q.id, p.id))) return; // prettier-ignore
     sore.splice(sore.indexOf(o), 1);
     const n = this.#has(p, { ...o, to: q.id });
     if (!(n > 0)) return;

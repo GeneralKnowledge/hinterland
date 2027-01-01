@@ -63,6 +63,10 @@ const PAGES = {
   pause: () => (game.shell.play(), game.update(1 / 30), game.village.who(), game.shell.pause()),
   you: () => (game.shell.play(), game.shell.aside(game.leaf)),
   gear: () => (game.shell.play(), game.shell.aside(game.gear)),
+  people: () => (game.shell.play(), game.shell.aside(game.people)),
+  heard: () => (game.shell.play(), game.shell.aside(game.talk)),
+  shelf: () => (game.shell.play(), game.shell.aside(game.shelf)),
+  how: () => (game.shell.play(), game.shell.aside(game.shell.explained)),
   build: () => (game.shell.play(), game.shell.aside(game.plans)),
   drawing: () => (game.shell.play(), game.shell.aside(game.sketch)),
   shop: () => (game.shell.play(), (game.st.bag.coin = 99), game.trade('smith', '“Good steel.”')),
@@ -70,8 +74,7 @@ const PAGES = {
   trying: () => (game.shell.play(), game.shell.pause(), game.shell.more()),
   books: () => {
     game.shell.play();
-    game.shell.pause();
-    [...document.querySelectorAll('#menu button')].find(b => /^The books/.test(b.textContent)).click();
+    game.legends();
   },
   watch: () => (game.shell.play(), game.watch.choose()),
 };
@@ -104,6 +107,41 @@ const back = await p.evaluate(() => {
   return !document.getElementById('menu').hidden;
 });
 say(back, 'B goes from Settings back to the pause menu');
+const turned = await p.evaluate(() => {
+  const { shell } = game,
+    on = () => shell.sheet?.el.querySelector('.marks [aria-current]')?.textContent,
+    l = [];
+  shell.play();
+  game.book.open(game.leaf);
+  shell.play();
+  press(13); // the cross, downwards, opens the book
+  for (let i = 0; i < 5; i++) (l.push(on()), press(5));
+  press(4);
+  l.push(on());
+  press(1);
+  return { l: l.join(), playing: shell.playing };
+});
+say(turned.l === 'You,Things,People,Heard,Map,Map' && turned.playing, `the shoulders turn the pages of the book: ${turned.l}`); // prettier-ignore
+const said = await p.evaluate(() => {
+  const { shell } = game,
+    now = () => [...document.querySelectorAll('#hint p:not(.gone)')].map(e => e.textContent).join('|'),
+    l = [];
+  for (const o of [...shell.said]) document.getElementById('hint').replaceChildren(); // whatever the world has just said
+  shell.said.length = 0;
+  shell.hint('A sword.', 2);
+  shell.hint('An axe.', 2);
+  l.push(now() === 'An axe.');
+  shell.hint('Somebody says something.', 6);
+  l.push(now() === 'An axe.|Somebody says something.');
+  shell.pause();
+  shell.play();
+  l.push(/Somebody says/.test(now()));
+  l.push(
+    game.st.heard.at(-1).t === 'Somebody says something.' && !game.st.heard.some(o => o.t === 'An axe.'),
+  );
+  return l;
+});
+say(said.every(Boolean), `what is said stands one under the other, outlasts a pause and can be read again: ${said}`); // prettier-ignore
 console.log(bad ? `${bad} faults` : 'Every page works with a controller.');
 await b.close();
 process.exit(bad ? 1 : 0);

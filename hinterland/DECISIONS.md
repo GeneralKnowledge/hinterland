@@ -581,3 +581,13 @@ Saltwick is the first: it was a picture worked out from the clock, and is a plac
    doubled trade are retired. a and b are tried out beside the game first. c waits for the finite world, and nothing before it depends on it.
 
 The chosen world is saved whole. The game never runs the generator, neither while somebody plays nor to open a save. Until 5 no new system is built on `Realms` or on the endless map, because the finite world replaces both.
+
+## What is on the screen
+
+Reuben, 1 January 2027: the screen and the menus have been neglected.
+
+- What is said on the screen is the main voice of the world, so it must not be lost: lines stand one under the other, stay as long as they take to read, go on after a pause,
+  and the last thirty are kept in `st.heard`. What only answers a button (3 seconds or less) takes the place of the last answer and is not kept.
+- Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
+- How one feels is words, never a bar: `g.feels`.
+- How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.

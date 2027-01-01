@@ -91,6 +91,7 @@ export function frame(g) {
       st.played += dt;
       g.walk(dt);
       g.within(dt);
+      g.teach(dt);
     }
     g.paths.update(dt, playing);
     g.finds.update(dt);

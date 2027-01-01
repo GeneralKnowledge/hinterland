@@ -44,6 +44,7 @@ export const fresh = () => ({
   alone: 0, // how long and how far somebody has walked in the old desert
   far: 0,
   seen: {},
+  heard: [], // what was said on the screen lately, { t, d: the day }, to be read again (pages.js)
   stir: {},
   open: {},
   taken: { ashlar: {}, weald: {} },

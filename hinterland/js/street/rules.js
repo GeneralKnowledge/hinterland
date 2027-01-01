@@ -1163,7 +1163,7 @@ export class Street {
           this.of(p).sick = this.tell('hurt', {
             by: x,
             what: o.what,
-            to: this.head(s.houses[o.to])?.id,
+            to: s.houses[o.to] && this.head(s.houses[o.to])?.id, // they may have moved out this very day
             w: 2,
           });
         }

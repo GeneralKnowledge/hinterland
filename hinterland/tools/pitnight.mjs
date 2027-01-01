@@ -1,6 +1,6 @@
 // The first day and night behind a fighting pit, lived the way a patient somebody would, with the clock beside it: what is said and asked, and when, and whether anything is missing.
 //   node hinterland/tools/pitnight.mjs [seed] [answers]     answers: for each kind of caller which one of the answers is taken, as place=2,falls=0 (2 is the third)
-// WHO=phone: on an upright telephone. LOOK=folder keeps pictures. WINS=1: whoever plays is made so good that they win the bout, WINS=0 so bad that they lose.
+// WHO=phone: on an upright telephone. LOOK=folder keeps pictures. WINS=1: the other one tonight can hardly stand, so that whoever plays wins, WINS=0 so bad that they lose.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -55,6 +55,7 @@ await p.evaluate(
         L = pit.mat?.L;
       does.on = Math.max(-1, Math.min(1, (D - 0.95) * 3));
       does.by = 0;
+      if (+wins && !L) Object.assign(O, { worn: Math.max(O.worn, 0.85), wind: Math.min(O.wind, 0.2) });
       const step = L?.step_?.id,
         comes = !!O.punch && O.punch.t < 0.5;
       pit.guard(step === 'cover' || (comes && step !== 'hit' && step !== 'aside'));

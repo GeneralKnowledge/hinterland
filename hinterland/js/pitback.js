@@ -306,7 +306,7 @@ export class Behind {
       back.turns(id, 'you', 0.06);
       if (kind !== 'shows') return g.hint(over.how === 'left' ? '“As you like,” says ' + n + '.' : `${n} has hit you where you leave yourself open, and then again, and then has told you why.`, 6); // prettier-ignore
       const f = foe && foe !== id && house.rules.name(foe).replace(/,.*$/, '');
-      g.hint(`“You are not hopeless,” says ${n}.${f ? ` “It is ${f} tonight. Second bout.` : ' “'} Until the lamps are lit the day is yours: the sack, the stones, the rope. Three times, more does not help. And eat something.”`, 11); // prettier-ignore
+      g.hint(`“You are not hopeless,” says ${n}.${f ? ` “It is ${f} tonight, and you two are the first.` : ' “'} Until the lamps are lit the day is yours: the sack, the stones, the rope. Three times, more does not help. And eat something.”`, 11); // prettier-ignore
     });
   }
   // An hour goes by there, or a night: whoever plays is where they were, and everybody else is somewhere.

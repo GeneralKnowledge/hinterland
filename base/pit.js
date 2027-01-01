@@ -493,7 +493,7 @@ export class Pit {
     }
     return null;
   }
-  // Whoever plays boxes this one tonight, as the last of the evening: the house has written it down, and nobody has asked. Two others begin.
+  // Whoever plays boxes this one tonight, before anybody else: the house has written it down, and nobody has asked. Two others come after them.
   bills(foe) {
     const { s } = this,
       day = floor(this.day),
@@ -507,10 +507,10 @@ export class Pit {
       b = l.slice(1).sort((x, y) => abs(chance(da, this.dials(x.id)) - 0.5) - abs(chance(da, this.dials(y.id)) - 0.5))[0].id; // prettier-ignore
     if (s.great === day) s.great = day + 3;
     s.grudge = null;
-    s.night = { day, bouts: [this.#bout(0, a, b), this.#bout(1, 'you', foe)], came: false, in: 0 };
-    s.you.stands = { day, k: 1, side: 'a' };
+    s.night = { day, bouts: [this.#bout(0, 'you', foe), this.#bout(1, a, b)], came: false, in: 0 };
+    s.you.stands = { day, k: 0, side: 'a' };
     this.beasts.sets(s.night, true);
-    return s.night.bouts[1];
+    return s.night.bouts[0];
   }
   // For the menu and the tools: tonight is one, if nobody has come yet.
   makes() {

@@ -147,6 +147,7 @@ function pages(g, yard) {
       const { you: y } = B();
       g.hint(y.ate ? 'Barley, and something that was once a carrot. There is enough of it. One coin a day, says a mark on the wall.' : 'Water that a bone has been shown to. The barley is for those who have paid.', 5); // prettier-ignore
       st.hp = Math.min(1, st.hp + 0.06);
+      g.wants.eats(y.ate ? 0.6 : 0.15);
     },
     bars() {
       B().bars();

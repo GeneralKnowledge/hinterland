@@ -513,6 +513,12 @@ export class Village {
     const l = this.said.lines(p);
     return l[n % l.length];
   }
+  // Which of the families somebody seen out there belongs to, by their id in the book, or null.
+  family(o) {
+    if (!this.world || !this.ready || o.world !== this.world || o.p.id < FIRST) return null;
+    const p = 'p' + (o.p.id - FIRST);
+    return this.b.is(p) ? p : null;
+  }
   // Somebody within reach to talk to, for the one button (game/taking.js).
   // For whoever is seen somewhere else than here.
   line(p, n) {
@@ -562,6 +568,7 @@ export class Village {
     else l.push(...(g.healing?.offers(p, again) ?? []));
     l.push(...(g.fields?.offers(trade, again) ?? []));
     l.push(...(g.life?.now?.lines?.(p, again) ?? [])); // what there is between the two of them, if one is of this place oneself
+    l.push(...(g.wants?.lines(r.name) ?? []));
     if (st.bag.food >= 1)
       l.push({ act: [`Give something to eat (you have ${Math.floor(st.bag.food)})`, () => {
         st.bag.food--;

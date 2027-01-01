@@ -172,6 +172,7 @@ export class Said {
       case 'stayed': return `${S} stayed, because ${many(e.n, 'person', 'people')} listened`;
       case 'dreamt': return `${S} dreamt of ${O}`;
       case 'rescued': return `${S} helped ${O} when nobody else did`;
+      case 'hosted': return `${S} had ${O} in by the fire${e.what ? ', and shared what there was' : ''}`;
       case 'fed': return `${S} gave ${O} something to eat at the door`;
       case 'camebegging': return `${S} came here with nothing${e.who.length > 1 ? `, and ${many(e.who.length - 1, 'child', 'children')}` : ''}`;
       case 'tookon': return `${S} found work and a roof for ${O}`;

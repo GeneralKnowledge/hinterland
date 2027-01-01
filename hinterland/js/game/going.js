@@ -22,13 +22,15 @@ export function going(g) {
   // rest: how much good it does, 1 for all there is.
   const sleep = (long, words = 'Morning. Nobody came to the door.', rest = 1) =>
     g.shell.blink(() => {
-      const now = st.T % 1;
+      const now = st.T % 1,
+        was = st.T;
       st.T = long ? Math.floor(st.T) + (now > 0.05 ? 1 : 0) + 0.03 : st.T + 0.08;
-      st.hp = Math.max(st.hp, rest);
+      const night = g.wants.sleeps(st.T - was, rest, long);
+      st.hp = Math.max(st.hp, night.rest);
       for (const p of folk()) p.advance();
       hush();
       g.jumped();
-      g.shell.hint(long ? words : 'You sit for a while with your back to the logs.', 5);
+      g.shell.hint(long ? [night.ill ? 'Morning, at last.' : words, night.says].filter(Boolean).join(' ') : 'You sit for a while with your back to the logs.', night.says ? 8 : 5); // prettier-ignore
     });
   // Up in the air. The traveller is not there: only the look is, and where it is counts as where they are.
   function aloft(dt) {

@@ -38,6 +38,7 @@ import * as atlas from './atlas.js';
 import { Air } from './air.js';
 import { POWERS } from './powers.js';
 import { OwnRoom } from './ownroom.js';
+import { Wants } from './wants.js';
 import { Craft } from './craft.js';
 import { Traps } from './traps.js';
 import { Angling } from './angling.js';
@@ -375,6 +376,7 @@ join(g, {
 }); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
+join(g, { wants: new Wants(g) }); // how long ago they ate and slept, how cold they are, and who asks them in
 join(g, { life: new Life(g) });
 air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
 join(g, { snow: new Snow(g) }); // when it snows, and what everybody leaves behind in it

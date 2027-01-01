@@ -191,7 +191,7 @@ export class Villager {
     if (chest) act(`Take ${coins(Math.min(5, chest))} out of it`, () => { const n = Math.min(5, chest); L.leaves(h, 'coin', n); bag.coin += n; }); // prettier-ignore
     if (bag.food >= 1) act(`Put something to eat on the shelf (you have ${Math.floor(bag.food)})`, () => { bag.food--; L.brings(h, 'bread', LOAF); }); // prettier-ignore
     if (eat) act('Take something to eat along', () => { L.leaves(h, eat, LOAF); bag.food++; }); // prettier-ignore
-    l.push({ act: ['Lie down until morning', () => (g.shell.play(), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }); // prettier-ignore
+    l.push({ act: ['Lie down until morning', () => (g.shell.play(), (g.wants.eats(0.5), g.sleep(true, 'Morning, in your own bed.')))], quiet: true }); // prettier-ignore
     return l;
   }
 

@@ -19,6 +19,7 @@ function game() {
       date: () => g.st.T,
       ledger,
       one: { act: null, play() {} },
+      wants: { eats() {} },
       sound: {},
       roads: {
         trade,

@@ -606,6 +606,18 @@ Reuben: "A person should never become a population number simply because they mo
 - **A village of `lives/` takes only its own home.** Strangers go on.
 - **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
 
+## Tired, cold and hungry (1 January 2027)
+
+Reuben: "Gentle needs", no bars, and social: people invite you to eat.
+
+- One day without is nothing. After two one feels it, and a meal, a fire or a night's sleep puts it right at once. Nothing of it kills, and nobody is stopped from anything.
+- Each does one thing one can feel with the hands: hunger takes the breath out of running, cold keeps small wounds open and slows the legs, and tiredness slows a blow.
+- It is said in one sentence when it begins and one when it is bad; then it is silent. How one is stands at the top of "You".
+- What a night is worth depends on where one lies: the roof, its holes, the rain, the fire, the bed. In the morning one hears what was wrong.
+- Time that passed without the traveller (a jump, a prison, a long way by cart) never starves them: somebody gave them something.
+- Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
+- Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

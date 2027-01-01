@@ -16,6 +16,7 @@ import { DEEDS, DAILY, YEAR } from './days.js';
 
 const QUARTER = 24,
   ASKED = Object.keys(ASKS).length,
+  LONG = 0.2, // in so many new worlds: most are to have none, so that it is something to come upon one
   PROVE = YEAR, // so long they are looked at
   num = x => +x.slice(1),
   id = (x, y) => num(x) - num(y),
@@ -37,12 +38,12 @@ export class Afar {
   c() {
     return this.L.chance('afar');
   }
-  // past: this world has just begun, so that somebody may have come long ago, and one of the families goes back to them.
+  // past: this world has just begun (true, or how likely it is, for a test), so that somebody may have come long ago, and one of the families goes back to them.
   begin({ past = false } = {}) {
     const { L, b } = this;
     L.rest.afar = { next: 0, came: [], of: {}, schools: [], ours: [] };
-    const long = past && this.c() < 0.5 && this.#long();
-    this.r.next = Math.round(b.day + YEAR * (long ? 0.3 + 2 * this.c() : 0.06 + 0.5 * this.c()));
+    const long = past && this.c() < (past === true ? LONG : past) && this.#long();
+    this.r.next = Math.round(b.day + YEAR * (1 + 14 * this.c()));
   }
   #tell(kind, o, all = false) {
     const { L, b } = this,
@@ -113,7 +114,7 @@ export class Afar {
   #comes() {
     const { L, b, r } = this;
     // one at a time, and no more while the last is still news: two strangers are no stranger
-    r.next = Math.round(b.day + YEAR * (4 + 13 * this.c()));
+    r.next = Math.round(b.day + YEAR * (8 + 17 * this.c()));
     if (L.people().length > 110) return;
     const key = `far ${1 + Math.floor(1e5 * this.c())}`,
       place = this.c() < 0.6 ? L.at.town : L.at.village,

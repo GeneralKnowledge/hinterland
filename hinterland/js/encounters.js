@@ -403,6 +403,7 @@ export class Encounters {
     if (o?.p?.keeps !== 'road' || !h) return null;
     const w = this.words(h);
     this.#settle(h, false);
+    this.out.delete(h.id); // long gone, by the time one wakes
     return ROADS[h.kind].ended.robbed(w);
   }
   // It is over, in the night or because of what was said.

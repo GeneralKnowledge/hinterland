@@ -182,7 +182,8 @@ async function phone(b, url, name, { keeps, then }) {
         return [s.x, s.z, s.yaw, s.room];
       });
   await p.tap('#go');
-  if (then) await p.tap(then);
+  // a page between: the button may come only when a world is found and the programs are made, which takes minutes without a graphics card
+  if (then) await p.tap(then, { timeout: 300000 });
   // a world may only be made now (shell.js, `world`)
   await p.waitForFunction(() => game.shell.playing, null, { timeout: 200000 }).catch(() => {});
   await p.waitForTimeout(500);

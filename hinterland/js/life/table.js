@@ -79,7 +79,7 @@ export class Table {
       const { L } = this.life;
       L.feasts.joins(this.feast.place);
       st.hp = 1;
-      g.shell.hint(`${this.feast.name}. ${LIKE[this.feast.how]} ${this.feast.ale ? 'Somebody fills your cup. ' : ''}Walk away from the table to get up.`, 8); // prettier-ignore
+      g.shell.hint(`${up(this.feast.name)}. ${LIKE[this.feast.how]} ${this.feast.ale ? 'Somebody fills your cup. ' : ''}Walk away from the table to get up.`, 8); // prettier-ignore
     }
   }
   rise() {

@@ -542,7 +542,7 @@ export class Said {
           // 'my father told me that he', not 'that my father'
           const N = this.name(me, who.by),
             s = b.get(who.by).sex;
-          what = what.startsWith(N + '’s') ? (['his', 'her'][s] ?? 'their') + what.slice(N.length + 2) : what.startsWith(N) ? (['he', 'she'][s] ?? N) + what.slice(N.length) : what.replace(N + '’s', ['his', 'her'][s] ?? 'their').replace(N, ['him', 'her'][s] ?? N); // prettier-ignore
+          if (!/^you$/i.test(N)) what = what.startsWith(N + '’s') ? (['his', 'her'][s] ?? 'their') + what.slice(N.length + 2) : what.startsWith(N) ? (['he', 'she'][s] ?? N) + what.slice(N.length) : what.replace(N + '’s', ['his', 'her'][s] ?? 'their').replace(N, ['him', 'her'][s] ?? N); // prettier-ignore
         }
         const court = ['punished', 'banished', 'dismissed'].includes(e.kind),
           more = court ? (t.grown > 2 ? ', and there was not a word of truth in it' : t.grown ? ', for next to nothing' : '') : t.grown > 2 ? ', and that was not even the worst of it' : t.grown ? ', and laughed about it' : ''; // prettier-ignore

@@ -105,6 +105,10 @@ export class Villager {
   logs(text) {
     this.s.first?.log.push([Math.round(this.g.st.played), text]);
   }
+  // Seconds of quiet after somebody has said something in passing, on top of the usual.
+  get lull() {
+    return 12;
+  }
   // Nobody has their whole pack on in their own village.
   get light() {
     return true;
@@ -120,7 +124,7 @@ export class Villager {
       { b } = L,
       feast = tonight(L, me, this.g.date() % 1),
       age = q => `${yours(L, me, q)}${L.age(q) < 2 ? ', who cannot talk yet' : L.age(q) < 14 ? `, who is ${Math.floor(L.age(q))}` : ''}`, // prettier-ignore
-      list = l => (l.length > 1 ? `${l.slice(0, -1).join('; ')}; and ${l.at(-1)}` : l[0]),
+      list = l => (l.length > 2 ? `${l.slice(0, -1).join('; ')}; and ${l.at(-1)}` : l.join(' and ')),
       others = b.members(h).filter(q => q !== me),
       kin = others.filter(q => L.kin.of(me, q)).map(age),
       rest = others.filter(q => !L.kin.of(me, q)).map(age);

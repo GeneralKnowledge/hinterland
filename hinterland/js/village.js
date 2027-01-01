@@ -519,6 +519,7 @@ export class Village {
   // ---------------------------------------------------------------- talking
   #line(p, n) {
     if (!this.ready || !this.b.is(p)) return null;
+    if (this.L.age(p) < 3) return ''; // they cannot talk yet
     // Nobody says the same twice on one day to somebody who walks past, nor what another has just said; and whoever has come with something of their own says that.
     if (this.g.life?.now?.callers?.now?.p === p) return '';
     if (this.passed?.day !== this.b.day) this.passed = { day: this.b.day, said: new Set() };

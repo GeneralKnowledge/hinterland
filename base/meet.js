@@ -40,6 +40,7 @@ const STANDS = {
   crayfish: set('dog cat otter'),
   peacock: set('dog cat hen cock'),
   cock: set('cock cat'),
+  crab: set('dog cat heron'),
 };
 const SHUTS = set('dog cat fox badger jackal boar'), // what a hedgehog rolls up for
   GREETS = set('dog cat horse donkey mule cow goat sheep camel'),
@@ -92,7 +93,7 @@ const free = b => !b.meets && !b.cool;
 
 // Whether a takes b up: the first thing that fits.
 function start(a, b, d, say) {
-  if (a.kind === 'hedgehog' && d < 2.5 && SHUTS.has(b.kind)) {
+  if ((a.kind === 'hedgehog' || (a.kind === 'turtle' && a.size > 0.5)) && d < 2.5 && SHUTS.has(b.kind)) {
     if (a.meets?.do !== 'shut') give(a, 'shut', b, 6, 2);
     if (free(b) && !lying(b)) give(b, 'sniff', a, 5, 25);
     return true;

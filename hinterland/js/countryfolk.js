@@ -169,7 +169,15 @@ export class Countryfolk {
           else if (o.parents?.includes(p.id)) put(o, 'child');
           else if (o.parents?.length && o.parents.some(i => p.parents?.includes(i))) put(o, 'sibling');
         }
-        return { age: world.age(p), sex: this.sex(p), kind: p.kind, bold: p.bold, hues: p.hues, kin, own: world.self(p) };
+        return {
+          age: world.age(p),
+          sex: this.sex(p),
+          kind: p.kind,
+          bold: p.bold,
+          hues: p.hues,
+          kin,
+          own: world.self(p),
+        };
       },
       takes: (node, q) => {
         const w = this.#where(node);

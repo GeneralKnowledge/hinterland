@@ -106,8 +106,9 @@ export class Apprentices {
   }
   #one(h, p) {
     const { street } = this,
-      { learns } = p,
-      master = street.head(h);
+      { learns } = p;
+    if (!learns) return; // they went home earlier this same night, when something happened to somebody else in the house
+    const master = street.head(h);
     if (h.trade !== learns.of || h.home === null) return this.ends(p, 'no workshop');
     if (p.ill > 0 || p.held || master.ill > 0) return;
     if (learns.done) {
@@ -188,6 +189,7 @@ export class Apprentices {
   }
   // There is nothing to learn here any more. They go home; or those who are old enough go to look for something else.
   ends(p, why) {
+    if (!p.learns) return; // settled already, with somebody else of the same house
     const { street, s } = this,
       h = street.of(p),
       home = s.houses[p.learns.from];

@@ -1835,6 +1835,15 @@ export class City extends Part {
       ]);
     if (B.uproar > 0.4 && n % 2 === 0)
       return `${R?.name ?? 'Nobody'}. That is who we have now. ${R?.just > 0.62 ? 'It could be worse.' : R?.just < 0.33 ? 'It could not be worse.' : 'We will see.'}`;
+    const T = n % 3 === 1 && m.home && hash(m.i, 8, 949) < 0.6 && this.quarter?.part(m.home.i);
+    if (T)
+      return T.day === undefined
+        ? one([
+            `This is where the people from ${T.name} live. After the great sickness every third house here stood open, and they moved in. My family too.`,
+            `I have never seen ${T.name}. But look at the houses in this street. That is what it looks like.`,
+            `We marry across the street, and we quarrel across the street. Two lanes on they are not from ${T.name}, and they do it differently.`,
+          ])
+        : one([`There is nobody left in ${T.name}. We are here now, a few doors side by side.`, `Everybody in these few houses is from ${T.name}. At night we leave the doors open, as we did there.`]); // prettier-ignore
     const told = this.hall.gossip(m, n);
     if (told) return told;
     if (war && hash(m.i, n, 951) < 0.4)

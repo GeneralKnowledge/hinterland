@@ -311,8 +311,10 @@ test('a feast inside the stakes: men are sent to free the farm, the gate shuts b
     let grew = null; // by how many the soldiers of their side became more on the day they came back
     for (let d = 21; d < 120 && !heard.some(e => e.kind === 'left the place' && grew !== null); d++) {
       if (!b.holds) b.food = 0;
-      const was = Object.fromEntries(Object.entries(t.s.sides).map(([id, S]) => [id, S.men]));
+      const was = Object.fromEntries(Object.entries(t.s.sides).map(([id, S]) => [id, S.men])),
+        others = t.s.parties.filter(p => p.homeward && !p.maimed).map(p => [p, t.alive(p).length]);
       t.advance(d);
+      for (const [p, n] of others) if (!t.s.parties.includes(p) && p.side in was) was[p.side] += n; // somebody else's men came home on that day, too
       const home = heard.find(e => e.kind === 'came home maimed');
       if (home) grew ??= t.s.sides[home.side].men - was[home.side];
     }
@@ -357,7 +359,7 @@ test('a band with more than it can eat, and no fear of strangers, carries food t
     t.ledger.on(['left food', 'made a gift'], e => heard.push({ ...e, ways: { ...t.bands.of(e.by)?.ways } }));
     t.advance(3 * 96);
     lands++;
-    const gift = heard.find(e => e.kind === 'made a gift');
+    const gift = heard.find(e => e.kind === 'made a gift' && e.ways.guests >= 0.2);
     if (gift) done = { t, heard, gift };
   }
   assert.ok(done, 'in forty lands over three years no band gave three times');

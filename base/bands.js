@@ -172,7 +172,9 @@ export class Bands {
   // Those who were out there already. They have had a spring, a summer or a winter to become what they are.
   #begin() {
     const s = (this.trade.s.bands = { list: [], next: 1 }),
-      from = this.day - BEFORE;
+      from = this.day - BEFORE,
+      { nodes } = this.trade.s,
+      now = Object.entries(nodes).map(([id, N]) => [id, N.folk]);
     // each over something else: whoever left because of hunger is only one of many
     for (let k = 0; k < 3; k++) {
       const n = this.#one(this.trade.set.nodes.filter(n => n.kind === 'town' && this.#free(n))),
@@ -189,6 +191,8 @@ export class Bands {
     if (this.r() < 0.45) this.#ancient();
     for (let d = Math.floor(from); d < Math.floor(this.day); d++)
       for (const b of [...s.list]) if (d >= b.since) this.#live(b, d, true);
+    // whoever went in those years was gone when the people of today were counted: no town begins the game half empty because of them
+    for (const [id, folk] of now) nodes[id].folk = folk;
     return s;
   }
   #ancient() {

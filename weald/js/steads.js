@@ -311,8 +311,8 @@ export class Steads extends Homes {
     this.crops = new Crops(stage, () => this.list);
     this.ruins = new Map();
   }
-  home(h, q, world, away) {
-    super.home(h, q, world, away);
+  home(h, q, world, away, A) {
+    super.home(h, q, world, away, A);
     const id = h.id + ':big',
       s = h.sort;
     this.drop(id);

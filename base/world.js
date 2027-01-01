@@ -10,6 +10,7 @@ import { draw } from './random.js';
 import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
 import { hues } from './hues.js';
+import { land as far } from './faraway.js';
 import { KEPT } from './memory.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
@@ -36,7 +37,7 @@ export class World {
     // from: the day it all begins. over: the number of the sky it lies under (climate.js), if that is over other places too
     this.set = setting;
     this.books = {}; // towns that are counted elsewhere too, and where: share()
-    this.tells = null; // whoever keeps a book of people for the whole game: { hurt(p, hurt, dead), dies(p, of, by), leaves(p, place, why), comes(place) }
+    this.tells = null; // whoever keeps a book of people for the whole game: { hurt(p, hurt, dead), dies(p, of, by), leaves(p, place, why), comes(place, bound), called(id) }
     this.kept = {}; // places whose people somebody else looks after: tended() says who lives there, and nobody is born, marries, moves or falls ill by itself
     this.ways = new Map();
     for (const r of setting.roads) {
@@ -836,11 +837,15 @@ export class World {
       b = this.books[id](),
       first = q.count === null;
     if (!first) b.folk = Math.max(0, b.folk + this.at(id).length - q.count);
-    const want = Math.round(b.folk);
+    // in a place that has been given up nobody is counted, unless some of this country have gone there and mean to stay (again.js)
+    const bare = () => b.again && b.again.last !== null && b.again.since === null,
+      here = bare() ? this.at(id) : [];
+    if (here.length) b.found(Math.round(b.folk), id, this.#kin(id, here[0].folk));
+    const want = bare() ? 0 : Math.round(b.folk);
     if (!want) {
       // they do not stop being anybody: each of them is on the road
       for (const p of this.at(id)) {
-        if (!first && this.age(p) > 12) this.tells?.leaves(p, id, 'empty');
+        if (!first && this.age(p) > 12) this.tells?.leaves(p, id, b.again ? 'left empty' : 'empty');
         this.#gives(p);
       }
       q.count = 0;
@@ -854,7 +859,62 @@ export class World {
     let l = this.at(id);
     if (l.length < want) this.#comers(id, want - l.length, first);
     while ((l = this.at(id)).length > want) this.#leaver(id, l, first);
+    if (b.again) this.#parted(id, b.again, l);
     q.count = want;
+  }
+  // The nearest place where people of the same folk live.
+  #kin(id, f) {
+    const at = o => this.set.places[o].at,
+      far = o => Math.hypot(at(o)[0] - at(id)[0], at(o)[1] - at(id)[1]),
+      l = Object.keys(this.books).filter(o => o !== id && this.s.places[o].folk === f);
+    return l.length ? l.reduce((a, o) => (far(o) < far(a) ? o : a)) : null;
+  }
+  // In a town that others have moved into (again.js) everybody belongs to one of its parts, and lives in one of the houses of it. p.ward, p.house, and p.came:
+  // where they are from, if they were not born here.
+  #parted(id, A, l) {
+    const { people } = this.s,
+      ward = w => A.wards.find(o => o.id === w),
+      lots = w => A.lots.flatMap((o, i) => (o[0] === w ? [i] : [])),
+      n = {};
+    for (const p of l) if (ward(p.ward)) n[p.ward] = (n[p.ward] ?? 0) + 1;
+    for (const p of [...l].sort((a, b) => a.born - b.born || a.id - b.id)) {
+      if (ward(p.ward)) continue;
+      const near = [p.partner, ...p.parents, ...l.filter(c => c.parents.includes(p.id)).map(c => c.id)].map(i => people[i]).find(o => o?.home === id && ward(o.ward)), // prettier-ignore
+        w = near ? ward(near.ward) : (A.wards.find(o => p.came && o.from === p.came) ?? A.wards.reduce((a, o) => (o.n - (n[o.id] ?? 0) > a.n - (n[a.id] ?? 0) ? o : a), A.wards[0])); // prettier-ignore
+      if (!w) return;
+      p.ward = w.id;
+      n[w.id] = (n[w.id] ?? 0) + 1;
+      if (p.came !== undefined) continue;
+      p.came = (!p.parents.length && w.from) || null;
+      if (!p.came) continue;
+      p.hues = hues(p.id, [], { sun: w.sun ?? this.set.sun, folk: w.from, ...(/^far /.test(w.from) && { pools: far(w.from).pools }), salt: Math.floor(this.s.seed * 7919) % 1e6 }); // prettier-ignore
+      if (w.head && this.age(p) > 17 && !l.some(o => o.ward === w.id && o.name === w.head)) p.name = w.head;
+    }
+    // whoever has married moves in, whichever part they are from
+    for (const p of l) {
+      const o = people[p.partner];
+      if (o?.home === id && o.id < p.id && (o.house !== p.house || o.ward !== p.ward)) {
+        p.ward = o.ward;
+        delete p.house;
+      }
+    }
+    // whoever belongs together has one house, and the others the one with the most room
+    const at = {};
+    for (const p of l) {
+      const mine = lots(p.ward);
+      if (!mine.includes(p.house)) delete p.house;
+      else at[p.house] = (at[p.house] ?? 0) + 1;
+    }
+    for (const p of l) {
+      if (p.house !== undefined) continue;
+      const mine = lots(p.ward),
+        all = mine.length ? mine : A.lots.map((_, i) => i),
+        o = [p.partner, ...p.parents].map(i => people[i]).find(o => o?.home === id && o.house !== undefined && all.includes(o.house)); // prettier-ignore
+      if (!all.length) continue;
+      p.house = o ? o.house : all.reduce((a, i) => ((at[i] ?? 0) < (at[a] ?? 0) ? i : a));
+      p.ward = A.lots[p.house][0];
+      at[p.house] = (at[p.house] ?? 0) + 1;
+    }
   }
   // Whose place it is when it is settled again: that of whoever had it, or of the nearest who are people like others.
   #heirs(id) {
@@ -869,11 +929,13 @@ export class World {
       : (Object.keys(this.set.folks).find(own) ?? Object.keys(this.set.folks)[0]);
   }
   // One, or a family, who have names already, from where they lived before: how many they are.
-  #known(id, f, most) {
-    const l = this.tells?.comes(id, most) ?? [];
+  // bound: of those who have set out for this very place.
+  #known(id, f, most, bound) {
+    const l = this.tells?.comes(id, most, bound) ?? [];
     for (const o of l) {
       const p = (o.p = this.#person(id, f, o.age));
       for (const k of ['name', 'sex', 'kind', 'bold', 'hues']) if (o[k] !== undefined) p[k] = o[k];
+      p.came = o.from ?? null;
       o.settles(p);
     }
     for (const o of l) Object.assign(o.p, o.kin?.(o.p));
@@ -898,8 +960,9 @@ export class World {
       }
       return;
     }
-    // those who are on the road already, and are somebody, before anybody new
-    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n)); ) n -= k;
+    // those who have said where they are going, then whoever else is on the road already, before anybody new
+    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n, true));) n -= k;
+    for (let k; n > 0 && !quiet && (k = this.#known(id, f, n));) n -= k;
     const all = [];
     while (n > 0) {
       const a = this.#person(id, f, 19 + this.#r('births') ** 1.4 * 40);
@@ -957,13 +1020,23 @@ export class World {
       q = s.places[place],
       { living } = { living: i => s.people[i] && !s.people[i].dead };
     if (!q?.folk || this.kept[place] || !this.at(place).length || living(o.id)) return null;
-    const p = this.#person(place, q.folk, o.age, (o.parents ?? []).filter(i => i in s.people || i in s.gone));
+    const p = this.#person(
+      place,
+      q.folk,
+      o.age,
+      (o.parents ?? []).filter(i => i in s.people || i in s.gone),
+    );
     if (o.id !== undefined) {
       delete s.people[p.id];
       delete s.gone[o.id];
       s.people[(p.id = +o.id)] = p;
     }
-    Object.assign(p, o.own, { name: o.name ?? p.name, kind: o.kind ?? p.kind, bold: o.bold ?? p.bold, hues: o.hues ?? p.hues });
+    Object.assign(p, o.own, {
+      name: o.name ?? p.name,
+      kind: o.kind ?? p.kind,
+      bold: o.bold ?? p.bold,
+      hues: o.hues ?? p.hues,
+    });
     if (!s.folks[p.folk] || s.folks[p.folk].gone) p.folk = q.folk;
     // whoever they were married to is so still, unless there has been somebody else since
     const w = s.people[o.partner];
@@ -1069,7 +1142,7 @@ export class World {
     if (!q.folk) return;
     const f = q.folk;
     q.folk = null;
-    q.left = this.day;
+    q.left = this.books[id]?.().again?.last ?? this.day;
     q.unrest = q.hunger = q.sick = 0;
     this.#log(
       'abandoned',

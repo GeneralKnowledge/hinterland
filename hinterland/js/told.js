@@ -10,6 +10,7 @@ import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { toldOf } from 'base/encounters.js';
 import { CREATURES, THINGS } from 'base/happens.js';
 import { whole } from 'base/oddly.js';
+import { land } from 'base/faraway.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -27,6 +28,15 @@ const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows 
   SEAT = { ruler: 'ruler', commander: 'commander' },
   // what the dead was to them, from what they are to the dead (is)
   KIN = is => (is === 'son' || is === 'daughter' ? 'parent' : is === 'father' || is === 'mother' ? 'child' : is === 'cousin' ? 'cousin' : 'kin'); // prettier-ignore
+// Where those came from who moved in where nobody lived (base/again.js).
+const whence = (e, name) =>
+  e.what === 'wild'
+    ? `who had lived in the wood${e.of ? ` and call themselves ${e.of}` : ''}`
+    : /^far /.test(e.by)
+      ? `from ${land(e.by).said}`
+      : e.by === e.to
+        ? 'who were born there'
+        : `from ${name(e.by)}${{ hunger: ', where there was nothing to eat,', room: ', where there was no room for them,', 'no place': ', who never got further than its gates,' }[e.what] ?? ''}`; // prettier-ignore
 const POT = { barley: 'porridge', game: 'whatever the hunters bring' };
 const PLEA = { bread: 'bread for the poor', taxes: 'the taxes', peace: 'the war', another: 'the seat' };
 // What a cause would only say again: a step of the same errand, or the same matter told from the other side (a cart robbed, and its driver killed).
@@ -316,7 +326,17 @@ export function told(e, name, when) {
     case 'cold':
       return up(`there was not enough firewood in ${name(e.to)}, and people burnt their fences.`);
     case 'left empty':
-      return up(`the last people left ${name(e.to)}.`);
+      return up(
+        e.n > 1
+          ? `the last people left ${name(e.to)}, ${e.n} of them${{ hunger: ', because there was nothing more to eat', fire: ', because there was hardly a house left to sleep in', cold: ', because of the cold', mourning: ', because there were too many graves', illness: ', because of the fever' }[e.what] ?? ''}.${e.at ? ` Most of them went to ${name(e.at)}.` : ''} Nobody lives there now.`
+          : `the last people left ${name(e.to)}.`,
+      );
+    case 'came among them':
+      return up(`${e.n} people ${whence(e, name)} moved into empty houses in ${name(e.to)}, and live side by side there. ${e.name} speaks for them.`); // prettier-ignore
+    case 'house given up':
+      return up(`a house in ${name(e.to)} stands empty.`);
+    case 'house mended':
+      return up(`somebody in ${name(e.to)} put a roof on a house that had stood empty.`);
     case 'hut built':
       return up(`a family with no house put up a hut at the edge of ${name(e.to)}.`);
     case 'grew':
@@ -348,7 +368,8 @@ export function told(e, name, when) {
     case 'house built':
       return up(`a house went up in ${name(e.to)}.`);
     case 'settled':
-      return up(`people settled in ${name(e.to)} again.`);
+      if (!e.name) return up(`people settled in ${name(e.to)} again.`);
+      return up(`${e.name} and ${e.n - 1} others ${whence(e, name)} live in ${name(e.to)} now, where nobody had lived since the last ones went.`); // prettier-ignore
     case 'trader killed':
       return up(`${e.name}, who drove for ${name(e.to)}, was killed on the road${e.by ? ` by ${by}` : ''}.`);
     case 'sworn':

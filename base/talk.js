@@ -256,6 +256,35 @@ const AFRAID = ['Please. I have not done anything.', 'Take it. Take whatever it 
     'I know what you did. Everyone here knows.',
     'Walk out while you can still walk.',
   ];
+// In a place that was given up and is lived in again (again.js): where they are from, who the others are, and what stands empty.
+function parted(w, p, h) {
+  const A = w.books?.[p.home]?.().again,
+    W = A?.wards.find(o => o.id === p.ward),
+    l = [];
+  if (!W) return l;
+  const called = o => w.tells?.called?.(o.from) ?? null,
+    from = called(W),
+    others = A.wards.filter(o => o !== W),
+    one = a => a[Math.floor(h(11, 1) * a.length)],
+    empty = A.fell.length,
+    few = w.at(p.home).length;
+  if (A.last === null) {
+    if (empty) l.push([1.4, one(['There were more of us once. One house after the other.', 'Nobody lives in that one any more. We still say whose it is.'])]); // prettier-ignore
+  } else if (W.back) l.push([2.4, one(['My people were from here. They told us which house it was.', 'Everybody left. We came back. I could not say which was harder.'])]); // prettier-ignore
+  else if (W.why === 'wild') l.push([2.4, one(['We lived out there for years. It is odd to have a wall behind you.', 'I still sleep by the door. Out in the wood one does.'])]); // prettier-ignore
+  else if (!from) l.push([2.4, one(['You would not know the place. Nobody here does. It was a long way.', 'At home the houses are not like this. So we made this one a little more like that.'])]); // prettier-ignore
+  else if (p.came) l.push([2.4, one([`We are from ${from}. There was nobody here when we came, only nettles and a good wall.`, `That is how they mend a house in ${from}. I know no other way.`, `I still say “at home” when I mean ${from}.`])]); // prettier-ignore
+  else l.push([1.8, one([`My people are from ${from}. I have never seen it. I know what the roofs look like.`, `They say we talk like people from ${from}. I was born behind that door.`])]); // prettier-ignore
+  if (A.last !== null && others.length) {
+    const o = others[Math.floor(h(12, 1) * others.length)],
+      of = called(o);
+    if (o.why !== 'wild' && of && !o.back) l.push([1.5, one([`Those over there are from ${of}. They keep to themselves. So do we, I suppose.`, `${o.head} speaks for the ones from ${of}. They were here ${o.since < W.since ? 'first, and say so' : 'after us'}.`, `At the well it is all one. After that the ones from ${of} go that way, and we go this way.`])]); // prettier-ignore
+  }
+  if (A.last !== null && empty) l.push([1.3, one(['Nobody has taken that one yet. There is a tree in the kitchen.', `${empty === 1 ? 'One house is' : 'Some houses are'} still empty. The stones are good. You could ask.`])]); // prettier-ignore
+  if (A.since !== null && few < 12)
+    l.push([1.8, `There are ${few} of us, in a place for ${A.old * 5}. At night one hears how big it is.`]);
+  return l;
+}
 export function talk(w, o, n) {
   w0 = w;
   const p = o.p,
@@ -333,6 +362,7 @@ export function talk(w, o, n) {
     else if (w.days(p.home) < 12) add(3, 'What is in the store has to last, and it will not.');
     else if (w.days(p.home) > 70) add(1, 'It was a good year. The store is full to the door.');
     if (q.sick) add(4, 'Do not come close. Half of them are in bed.');
+    for (const [v, t] of parted(w, p, h)) add(v, t);
     if (p.folk !== q.folk && w.age(p) > 14)
       add(
         3,

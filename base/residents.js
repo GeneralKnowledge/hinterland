@@ -348,12 +348,14 @@ export class Residents {
   }
   // Somebody new is wanted in a place: whoever has been on the road longest, and fits. Null if there is nobody. most: how many there is room for.
   // Ages are in years; whoever takes them in tells settles() under which name each is in the book from now on.
-  comes(node, { most = 9, fits = () => true, out = false } = {}) {
+  // bound: only whoever has set out for that very place, and they are there already.
+  comes(node, { most = 9, fits = () => true, out = false, bound = false } = {}) {
     const { trade, road } = this,
       i = road.findIndex(
         m =>
-          (m.to ? m.to === node && !out : m.from !== node) &&
-          trade.day - m.day >= 2 &&
+          (bound
+            ? m.to === node
+            : (m.to ? m.to === node && !out : m.from !== node) && trade.day - m.day >= 2) &&
           m.folk.length <= most &&
           fits(m),
       );

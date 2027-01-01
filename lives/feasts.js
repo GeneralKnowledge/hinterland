@@ -214,6 +214,8 @@ export class Feasts {
       dishes = {},
       gave = homes.map(h => ({ h, n: this.put(h), of: L.mouths(h) }));
     for (const { h } of gave) for (const d in s.store[h] ?? {}) dishes[d] = (dishes[d] ?? 0) + s.store[h][d];
+    const you = this.L.home(this.L.rest.you);
+    if (homes.includes(you)) this.brought = { [you]: this.put(you) }; // for those who sit there (hinterland/js/life/table.js)
     for (const { h } of gave) delete s.store[h];
     // Ale is put by when it is brewed, by whoever brews (holds.ale, in cups).
     let ale = 0;
@@ -229,7 +231,7 @@ export class Feasts {
       because = { table: part(0.62 * Math.min(1, total / mouths / ENOUGH)), dishes: part(0.05 * Math.min(4, Object.keys(dishes).length)), hunt: s.party[place]?.got ? 0.08 : 0, ale: part(0.1 * Math.min(1, ale / mouths)), rain: rain ? -0.08 : 0, away: part(-0.3 * (1 - who.length / all.length)) }, // prettier-ignore
       what = [];
     // Two who cannot stand each other are at one table, and somebody says it.
-    const foes = grown.flatMap(p => grown.filter(q => L.feel(p, q) < -0.35 && L.home(p) !== L.home(q)).map(q => [p, q])).sort((x, y) => L.feel(...x) - L.feel(...y) || id(x[0], y[0]) || id(x[1], y[1])), // prettier-ignore
+    const foes = grown.filter(p => p !== L.rest.you).flatMap(p => grown.filter(q => L.feel(p, q) < -0.35 && L.home(p) !== L.home(q)).map(q => [p, q])).sort((x, y) => L.feel(...x) - L.feel(...y) || id(x[0], y[0]) || id(x[1], y[1])), // prettier-ignore
       foe = foes[0];
     if (
       foe &&
@@ -313,7 +315,7 @@ export class Feasts {
       for (const [x, y] of [[p, q], [q, p]]) if (L.feel(x, y) < 0.6) L.shift(x, y, n); // prettier-ignore
     }
     if (v < 0) return;
-    const sore = grown.flatMap(p => grown.filter(q => L.feel(p, q) < -0.1 && L.feel(p, q) > -0.6 && L.home(p) !== L.home(q)).map(q => [p, q])), // prettier-ignore
+    const sore = grown.filter(p => p !== L.rest.you).flatMap(p => grown.filter(q => L.feel(p, q) < -0.1 && L.feel(p, q) > -0.6 && L.home(p) !== L.home(q)).map(q => [p, q])), // prettier-ignore
       pair = sore[Math.floor(this.chance() * sore.length)];
     if (!pair || this.chance() > 0.25 + 0.3 * v + (has('fire') ? 0.25 : 0) + 0.3 * (L.temper(pair[0]).kind - 0.5)) return; // prettier-ignore
     const [p, q] = pair,
@@ -329,7 +331,7 @@ export class Feasts {
     for (const p of who) {
       const h = L.home(p),
         t = L.temper(p);
-      if (L.head(h) !== p || L.poor.is(p) || L.has(h, 'coin') < 15 || this.chance() > (all ? 0.4 : 0.1) + 0.4 * (t.kind - t.greedy)) continue; // prettier-ignore
+      if (L.head(h) !== p || p === L.rest.you || L.poor.is(p) || L.has(h, 'coin') < 15 || this.chance() > (all ? 0.4 : 0.1) + 0.4 * (t.kind - t.greedy)) continue; // prettier-ignore
       const worth = q => L.feel(p, q) + (L.age(q) < 14 ? 0.25 : 0) + (L.poor.is(q) || L.lasts(L.home(q)) < 3 ? 0.5 * t.kind : 0) + 0.2 * (((+q.slice(1) * 7919 + b.day) % 97) / 97), // prettier-ignore
         q = who.filter(x => L.home(x) !== h).sort((x, y) => worth(y) - worth(x) || id(x, y))[0];
       if (!q || L.feel(p, q) < -0.1) continue;

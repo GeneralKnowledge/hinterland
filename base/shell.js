@@ -354,7 +354,7 @@ export class Shell {
   // told: a line under Keep going, about the game that is kept.
   // world: the title is up before there is a world. A function that makes it and gives a promise; whatever is touched that needs one waits for it, and says so.
   // now: false if the big button needs no world, for something is chosen first. touched: called at once, while the finger still counts for the browser.
-  open({ saved, told, go, home, onGo, onAgain, onHome, world, now = true, touched }) {
+  open({ saved, told, go, home, onGo, onAgain, onHome, others = [], world, now = true, touched }) {
     // the title is up and the world is ready behind it
     this.ready = true;
     this.settings?.begin();
@@ -364,6 +364,12 @@ export class Shell {
     g.textContent = saved ? 'Keep going' : go;
     if (saved && told) g.append(Object.assign(document.createElement('small'), { textContent: told }));
     $('again').hidden = !saved;
+    // others: [[words, f]], smaller ways in that need no world yet
+    for (const [words, f] of others.toReversed()) {
+      const b = Object.assign(document.createElement('button'), { className: 'quiet', textContent: words, onclick: f }); // prettier-ignore
+      b.dataset.free = true;
+      $('again').after(b);
+    }
     $('kept').hidden = !this.keep.trouble;
     $('kept').textContent = WORDS[this.keep.trouble] ?? '';
     if (this.test) {

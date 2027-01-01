@@ -512,8 +512,14 @@ export class Village {
   // ---------------------------------------------------------------- talking
   #line(p, n) {
     if (!this.ready || !this.b.is(p)) return null;
-    const l = this.said.lines(p);
-    return l[n % l.length];
+    // Nobody says the same twice on one day to somebody who walks past, nor what another has just said; and whoever has come with something of their own says that.
+    if (this.g.life?.now?.callers?.now?.p === p) return null;
+    if (this.passed?.day !== this.b.day) this.passed = { day: this.b.day, said: new Set() };
+    const { said } = this.passed,
+      l = this.said.lines(p).filter(x => !said.has(x)),
+      text = l[n % l.length];
+    if (text) said.add(text);
+    return text ?? null;
   }
   // Somebody within reach to talk to, for the one button (game/taking.js).
   // For whoever is seen somewhere else than here.
@@ -548,12 +554,14 @@ export class Village {
       },
       post = L.job(p),
       learns = L.learning.of(p),
-      trade = b.get(L.home(p)).trade;
+      trade = b.get(L.home(p)).trade,
+      come = g.life?.now?.comes?.(p, again); // they have come because they want something themselves (life/callers.js)
     l.push({
-      text: this.reply ?? said.hail(p),
+      text: this.reply ?? come?.says ?? said.hail(p),
       small: `${Math.floor(L.age(p))} years old. ${cap(post ? `${post.what === 'leader' ? 'speaks for' : post.what + ' at'} ${b.get(post.of).name}` : L.poor.is(p) ? (L.poor.orphan(p) ? 'a child who has nobody, and begs' : 'has no house and no work, and begs') : L.age(p) < 13 ? 'a child' : learns ? `is learning ${TRADE[learns.trade]} from ${b.get(L.learning.master(learns.at) ?? p).name}` : (WORK[trade] ?? 'works for hire'))}.`, // prettier-ignore
       mark: L.feel(p, you),
     });
+    if (come) return [...l, ...come.rows];
     const law = g.law?.talks(p, again);
     if (law) l.push(...law.lines.filter(x => x.act || !this.reply));
     if (law?.only) return l;

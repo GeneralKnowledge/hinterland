@@ -10,7 +10,7 @@
 //             (many, and they must be salted at once) or 'lines' (fewer, and they keep better), turned: day, got: what it lands in a day, lately }]
 //   folk    { id: { id, name, sex, born, house, slot, skill, hurt: until day } }, slot: 'b3.0' the first hand in boat 3, 's2' on the sands, 't1' at
 //             the tables, 'f0' who keeps the fire
-//   houses  { id: { id, coin, thin: days without enough, boat, owes: { to, name, node, n, e } } }
+//   houses  { id: { id, coin, thin: days without enough, boat, owes: { by: who has to pay it, was: who borrowed it, if they are away, to, name, node, n, e } } }
 //   fish, firm (the share of it caught on lines), kept, salt: what lies on the quay; empty: { slot: [since, deed] }; stays: { 'k,n': day }; why: { good:
 //             the deed it is short for }; cart: { id, to, day }; bad: the days on which fish went off for want of salt
 import { hash } from './random.js';
@@ -109,7 +109,7 @@ export class Port {
       const h = this.#home(14 + 22 * r(), { boat: k }),
         age = 27 + 28 * r(),
         sex = +(r() < 0.3);
-      this.#person(h.id, sex, age, `b${k}.0`);
+      s.boats[k].owner = this.name(this.#person(h.id, sex, age, `b${k}.0`).id);
       this.#person(h.id, 1 - sex, age + 6 * (r() - 0.5), ashore());
       // the other hand: a child who is old enough, or a brother, or a sister
       if (age > 38) this.#person(h.id, +(r() < 0.4), age - 20 - 3 * r(), `b${k}.1`);
@@ -152,9 +152,24 @@ export class Port {
       age: id => (mine(id) ? this.age(mine(id)) : undefined),
       self: id => {
         const p = mine(id);
-        return p ? { age: this.age(p), sex: p.sex, kin: Object.fromEntries(this.house(p.house).filter(q => q !== p).map(q => [this.name(q.id), 'house'])), own: { skill: p.skill } } : null; // prettier-ignore
+        return p ? { age: this.age(p), sex: p.sex, kin: Object.fromEntries(this.house(p.house).filter(q => q !== p).map(q => [this.name(q.id), 'house'])), own: { skill: p.skill, slot: p.slot } } : null; // prettier-ignore
       },
       takes: (node, q) => (node === this.id ? this.#takes(q) : null),
+      // their old place at the oar or on the quay, or whoever has it now
+      work: (id, { own }, again) => {
+        const p = mine(id),
+          slot = again
+            ? Object.keys(this.s.empty).find(k => k[0] !== 'b' || !this.s.boats[+k[1]].gone)
+            : own?.slot;
+        if (!p || p.slot || !slot) return null;
+        const q = this.at(slot),
+          what = slot[0] === 'b' ? 'oar' : 'quay';
+        if (q) return { how: 'taken', what, of: q.name, by: this.name(q.id) };
+        if (slot[0] === 'b' && this.s.boats[+slot[1]].gone) return null;
+        p.slot = slot;
+        delete this.s.empty[slot];
+        return { how: again ? 'new' : 'again', what };
+      },
       kin: id => (mine(id) ? this.house(mine(id).house).map(p => this.name(p.id)) : []),
       free: id => !!mine(id) && !this.house(mine(id).house).some(p => this.age(p) < 12),
       goes: (id, why, how) =>
@@ -170,6 +185,7 @@ export class Port {
     this.N.folk = max(0, this.N.folk - 1);
     this.#drops(p, e);
     delete s.folk[p.id];
+    this.#leaves(p, e, false);
     this.#settles(p.house, e);
   }
   // The traveller has killed one of them.
@@ -195,15 +211,104 @@ export class Port {
     // the children go to whoever there has most
     const to = Object.values(s.houses).filter(q => q !== h && this.house(q.id).some(p => this.age(p) >= 15)).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
     for (const p of l) if (to) p.house = to.id;
-    this.#defaults(h, e);
-    if (h.boat !== undefined && to && to.boat === undefined) to.boat = h.boat;
+    this.#leftover(h, e);
     trade.purses.put(this.id, h.coin);
     delete s.houses[id];
+  }
+  #skip(h) {
+    const l = this.house(h.id).filter(p => this.age(p) >= 15);
+    return l.find(p => p.slot?.endsWith('.0')) ?? l[0];
+  }
+  // p is gone from a house where others are left. The boat is for those who stay, unless p may come back for it: then it stays theirs, and the house has the use of
+  // it. What was borrowed for it is the house's to pay either way.
+  #leaves(p, e, back) {
+    const h = this.s.houses[p.house],
+      q = h && this.#skip(h),
+      id = this.name(p.id);
+    for (const B of this.s.boats) if (B.owner === id && !back) B.owner = q && this.name(q.id);
+    if (!q) return;
+    // somebody of the book is under another name by now
+    const o = h.owes;
+    if (!o || this.trade.owns.is(o.by)?.house === `port ${h.id}`) return;
+    if (back) o.was ??= this.trade.owns.now(id); // and if none of them is left, it is theirs again
+    o.by = this.name(q.id);
+    o.why = this.note('left with the debt', { who: o.by, name: q.name, of: p.name, n: round(o.n), why: because(e?.id, o.e), w: 1 })?.id; // prettier-ignore
+    this.tell({ who: this.house(h.id).filter(x => this.age(x) >= 15).map(x => this.name(x.id)), thing: 'the debt', did: 'was left with', loss: 0.35, place: this.n.name }); // prettier-ignore
+  }
+  // Nobody grown is left in that house. Somebody else takes the boat, and with it what is still owed for it. Whose it is stays as it was, if they are alive
+  // somewhere. Where nobody takes it over, the debt is the word of whoever borrowed it, wherever they are.
+  #leftover(h, e) {
+    if (h.boat !== undefined) {
+      const B = this.s.boats[h.boat],
+        k = h.boat;
+      delete h.boat;
+      const to = this.#adopts(k, e);
+      if (to && h.owes && !to.owes && !B.gone) {
+        to.owes = { ...h.owes, by: this.name(this.#skip(to).id) };
+        delete h.owes;
+      }
+    }
+    this.#defaults(h, e);
+  }
+  // A boat that nobody looks after: whoever it belongs to, or those who row it already, or the richest of those who have none.
+  #adopts(k, e) {
+    const { s } = this,
+      B = s.boats[k],
+      l = Object.values(s.houses).filter(h => h.boat === undefined && this.#skip(h)),
+      mine = h => this.house(h.id),
+      to = l.find(h => mine(h).some(p => this.name(p.id) === B.owner)) ?? l.find(h => mine(h).some(p => p.slot?.startsWith(`b${k}.`))) ?? l.sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
+    if (!to) return null;
+    const p = this.#skip(to),
+      of = this.trade.owns.awaits(B.owner);
+    to.boat = k;
+    B.paid = 0;
+    if (!of) B.owner = this.name(p.id);
+    if (B.owner !== this.name(p.id) || e) this.note('took over the boat', { who: this.name(p.id), name: p.name, n: k + 1, of: of?.name, what: B.gone ? 'gone' : undefined, why: because(e?.id, B.e), w: 1 }); // prettier-ignore
+    return to;
+  }
+  // For owns.js: whose each boat is, who has it, and what those have put into it who are not its owner.
+  get owned() {
+    const P = this,
+      at = id => `port:${this.id}:` === String(id).slice(0, this.name('').length) && this.find(id);
+    return {
+      all: () =>
+        P.s.boats.flatMap((B, k) => {
+          if (B.gone) return [];
+          const h = Object.values(P.s.houses).find(h => h.boat === k),
+            p = h && this.#skip(h);
+          return [[`${this.id}.${k}`, B.owner, !p || at(B.owner)?.house === h.id ? B.owner : this.name(p.id), B.paid ?? 0]]; // prettier-ignore
+        }),
+      gives: (k, to) => {
+        const B = P.s.boats[k],
+          was = Object.values(P.s.houses).find(h => h.boat === k),
+          p = at(to) || (was && this.#skip(was)),
+          h = p && P.s.houses[p.house];
+        if (!h) return void delete B.owner;
+        B.owner = this.name(p.id);
+        B.paid = 0;
+        if (h === was || h.boat !== undefined) return;
+        h.boat = k;
+        if (!was) return;
+        delete was.boat;
+        if (was.owes && !h.owes) ((h.owes = { ...was.owes, by: B.owner }), delete was.owes);
+        // and they go out in it
+        const q = this.at(`b${k}.0`);
+        if (q && q.house !== h.id && !p.slot && this.age(p) < 66) ((p.slot = q.slot), (q.slot = null));
+      },
+      renamed: (a, b) => {
+        for (const B of P.s.boats) if (B.owner === a) B.owner = b;
+        for (const h of Object.values(P.s.houses))
+          for (const f of ['by', 'to', 'was']) if (h.owes?.[f] === a) h.owes[f] = b;
+      },
+    };
   }
   // Somebody of here is home again, with their own where there are any left; or somebody new is sent.
   #takes(q) {
     const { s } = this,
-      kin = Object.keys(q.kin).filter(k => k.startsWith(this.name(''))).map(k => this.find(k)).find(Boolean),
+      kin = Object.keys(q.kin)
+        .filter(k => k.startsWith(this.name('')))
+        .map(k => this.find(k))
+        .find(Boolean),
       h = kin ? s.houses[kin.house] : this.#home(0),
       p = this.#person(h.id, q.sex ?? 0, q.age, null, q.name),
       was = q.was && +q.was.split(':').at(-1);
@@ -231,6 +336,7 @@ export class Port {
       delete s.folk[q.id];
       this.N.folk = max(0, this.N.folk - 1);
     }
+    this.#leaves(p, e, kept);
     this.#settles(p.house, e);
   }
 
@@ -404,6 +510,7 @@ export class Port {
     this.#years(day);
     this.#fills(day);
     for (const B of s.boats) if (B.done && day >= B.done) this.#launched(B);
+    s.boats.forEach((B, k) => Object.values(s.houses).some(h => h.boat === k) || this.#adopts(k));
     for (const k of ['fish', 'kept', 'salt', 'firm']) s[k] = tidy(s[k]);
   }
   #pays(h, n) {
@@ -420,7 +527,9 @@ export class Port {
     purses.put(this.id, paid);
     if (paid < costs * 0.8) h.thin++;
     else h.thin = max(0, h.thin - 1);
-    if (h.owes && h.coin > 9) this.#repays(h, min(h.owes.n, (h.coin - 9) * 0.18));
+    // what was lent for a boat is there for the boat, and not to be paid back out of itself
+    const waits = s.boats[h.boat]?.gone && !s.boats[h.boat].done;
+    if (h.owes && h.coin > 9 && !waits) this.#repays(h, min(h.owes.n, (h.coin - 9) * 0.18));
     if (h.coin > 24) {
       const m = (h.coin - 24) * 0.05;
       h.coin -= m;
@@ -434,7 +543,6 @@ export class Port {
     // no boat, no work and no coin: they go where there is some
     if (h.thin > 9 && this.r() < 0.12 && this.s.houses[h.id]) {
       const e = this.note('left the sea', { who: this.name(head.id), name: head.name, n: l.length, why: because(B?.e, h.owes?.e), w: 1 }); // prettier-ignore
-      this.#defaults(h, e);
       this.#parts(head, 'no living', e, true);
     }
   }
@@ -447,13 +555,21 @@ export class Port {
       const F = trade.needs.people,
         where = [...new Set([...Object.keys(s.buyers ?? {}), trade.set.sides[this.N.side].seat])].filter(id => trade.node[id]?.kind !== 'farm'), // prettier-ignore
         need = BOAT.coin - h.coin + 4,
-        rich = where.flatMap(id => F.at(id)).filter(p => !(day - this.s.burnt?.[p.node] < YEAR) && p.coin > 0.5 * need && !String(p.id).startsWith('port:')).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
+        rich = where.flatMap(id => F.at(id)).filter(p => !(day - this.s.burnt?.[p.node] < YEAR) && p.coin > 0.5 * need && trade.owns.trust(this.name(head.id), p.id) > 0.3 && !String(p.id).startsWith('port:')).sort((a, b) => b.coin - a.coin)[0]; // prettier-ignore
       if (!rich || this.r() > 0.25) return;
       const n = floor(min(need, rich.coin * 0.8));
       rich.coin -= n;
       h.coin += n;
       const e = trade.note('lent for a boat', trade.node[rich.node], { node: rich.node, by: rich.id, name: rich.name, to: this.id, who: this.name(head.id), of: head.name, n, why: because(B.e), w: 2 }); // prettier-ignore
-      h.owes = { to: rich.id, name: rich.name, node: rich.node, n: round(n * 1.2), e: e?.id, day };
+      h.owes = {
+        by: this.name(head.id),
+        to: rich.id,
+        name: rich.name,
+        node: rich.node,
+        n: round(n * 1.2),
+        e: e?.id,
+        day,
+      };
     }
     const K = this.N.stock;
     if (h.coin < BOAT.coin * 0.75 || K.wood < BOAT.wood) return;
@@ -462,13 +578,21 @@ export class Port {
     h.coin -= paid;
     trade.purses.put(this.id, paid); // to whoever builds it
     B.done = day + BOAT.days;
+    B.paid = paid;
   }
   #launched(B) {
     const k = this.s.boats.indexOf(B),
       h = Object.values(this.s.houses).find(h => h.boat === k),
-      p = h && this.house(h.id).find(p => this.age(p) >= 15);
+      p = h && this.#skip(h);
     const e = this.note('new boat', { name: p?.name, n: k + 1, of: h?.owes?.name, why: because(B.e, h?.owes?.e), w: 1 }); // prettier-ignore
-    this.s.boats[k] = { gear: B.gear, got: B.got, e: e?.id };
+    // whose the old one was, theirs is the new one, whoever had it built
+    this.s.boats[k] = {
+      gear: B.gear,
+      got: B.got,
+      e: e?.id,
+      owner: B.owner ?? (p && this.name(p.id)),
+      paid: B.paid,
+    };
     (this.next ??= [])[k] = 0;
   }
   #repays(h, n) {
@@ -479,11 +603,18 @@ export class Port {
     if (n <= 0) return;
     h.coin -= n;
     o.n -= n;
+    if (this.s.boats[h.boat])
+      this.s.boats[h.boat].paid = round(((this.s.boats[h.boat].paid ?? 0) + n) * 10) / 10;
     if (p && !p.gone) p.coin += n;
     else trade.purses.put(o.node, n);
     if (o.n > 0.5) return;
-    trade.note('paid back', trade.node[o.node], { node: o.node, to: this.id, mind: o.to, of: o.name, name: this.house(h.id)[0]?.name, why: because(o.e), w: 1 }); // prettier-ignore
+    trade.note('paid back', trade.node[o.node], { node: o.node, to: this.id, mind: o.to, of: o.name, name: this.house(h.id)[0]?.name, why: because(o.why, o.e), w: 1 }); // prettier-ignore
+    trade.owns.word(this.#head(h), true, o.to);
     delete h.owes;
+  }
+  #head(h) {
+    const p = this.#skip(h);
+    return p && this.name(p.id);
   }
   // Whoever lent it will not see it again.
   #defaults(h, e) {
@@ -491,6 +622,10 @@ export class Port {
     if (!o) return;
     delete h.owes;
     if (o.n < 3) return;
+    // whoever borrowed it is alive somewhere, and still owes it
+    const owns = this.trade.owns;
+    if (owns.carries(o, 'coin', e?.id) || (o.was && owns.carries({ ...o, by: o.was }, 'coin', e?.id))) return;
+    this.trade.owns.word(o.by, false, o.to);
     (this.s.burnt ??= {})[o.node] = floor(this.day); // nobody there lends to the sea again for a while
     this.trade.note('never paid back', this.trade.node[o.node], { node: o.node, to: this.id, mind: o.to, of: o.name, n: round(o.n), why: because(o.e, e?.id), w: 2 }); // prettier-ignore
   }
@@ -718,6 +853,19 @@ export class Ports {
   }
   of(id) {
     return this.all.get(id) ?? null;
+  }
+  get owned() {
+    const l = [...this.all.values()].map(P => P.owned),
+      of = key => [this.of(key.slice(0, key.lastIndexOf('.')))?.owned, +key.slice(key.lastIndexOf('.') + 1)];
+    return {
+      all: () => l.flatMap(o => o.all()),
+      gives: (key, to) => {
+        const [o, k] = of(key);
+        o?.gives(k, to);
+      },
+      node: key => this.of(key.slice(0, key.lastIndexOf('.')))?.id,
+      renamed: (a, b) => l.forEach(o => o.renamed(a, b)),
+    };
   }
   step() {
     for (const P of this.all.values()) P.step();

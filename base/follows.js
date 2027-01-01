@@ -284,8 +284,53 @@ const TABLE = {
   // else comes of it, or nothing does. Their chances are drawn apart (`small`), so that what follows from everything else does not move with them.
   // gone from next door: those who lost them ask after them, or put up with it and think their own thoughts of the people there
   'helped themselves'(T, e, n) {
-    if (T.needs && small(T) < 0.6) T.needs.turn(e);
-    else T.lives.happened({ who: T.some(e.node, 1), thing: 'what was taken', did: 'lost', loss: 0.15, wrong: 0.2, place: n.name }); // prettier-ignore
+    if (T.needs && small(T) < 0.6) return void T.needs.turn(e);
+    const [id] = T.some(e.node, 1);
+    if (T.owns.taken({ by: e.by, to: id, what: e.what, n: e.n, why: e.id, saw: e.quiet ? [] : [id] })) return;
+    T.lives.happened({ who: T.some(e.node, 1), thing: 'what was taken', did: 'lost', loss: 0.15, wrong: 0.2, place: n.name }); // prettier-ignore
+  },
+  // Somebody's horse is gone, or dead, or its bags are empty (horses.js). Whoever it belongs to loses it, and where the traveller has it, wants it back (owns.js).
+  'horse stolen'(T, e) {
+    T.lives.happened({ who: someone(T, e.to), thing: e.name ?? 'the horse', did: 'lost', loss: 0.6 });
+    if (e.by === 'you') T.owns.taken({ by: 'you', to: e.to, what: 'horse', key: `horse:${T.horses?.l.find(h => h.name === e.name && h.owner === e.to)?.id}`, worth: 30, why: e.id, saw: seen(T, e.to) }); // prettier-ignore
+  },
+  'horse killed'(T, e) {
+    const who = someone(T, e.to);
+    T.lives.happened({ who, thing: e.name ?? 'the horse', did: 'buried', loss: 0.7 });
+    if (e.by === 'you' && seen(T, e.to).length) T.lives.happened({ who: [...who, ...who.flatMap(id => T.residents.kin(id).slice(0, 3).map(k => k.id))], thing: 'you', living: 1, did: 'saw it done by', hurt: 0.5 }); // prettier-ignore
+  },
+  'looked in the bags'(T, e) {
+    if (e.by === 'you' && e.n > 0)
+      T.owns.taken({ by: 'you', to: e.to, what: 'coin', n: e.n, why: e.id, saw: [] });
+  },
+  // robbers who are no more have nothing any longer: what was somebody's goes home
+  broken(T, e) {
+    T.horses?.freed(e.to, e);
+    T.driven.freed(e.to, e);
+  },
+  // a band that was robbed by a town, or had something taken from it: they know where that is (bands.js, #sets)
+  'hides stolen': (T, e) => sore(T, e),
+  'took it back': (T, e) => sore(T, e),
+  // somebody waited for the traveller, who had said that they would come
+  'promise broken'(T, e) {
+    for (const id of T.some(e.to, 2)) T.owns.word('you', false, id);
+  },
+  'stopped waiting'(T, e) {
+    T.lives.happened({ who: T.some(e.to, 2), thing: 'you', living: 1, did: 'waited for', hurt: 0.2 });
+  },
+  // a ruler did not do what one house was promised: that house is angry (court.js), and the others think of what they were promised themselves
+  'word broken'(T, e, n, N) {
+    const c = T.courts[N.side]?.c;
+    if (!c) return;
+    c.trust = clamp(c.trust - 0.06);
+    for (const h of Object.values(c.houses)) if (h.name !== e.name) h.trust = clamp(h.trust - 0.05);
+  },
+  // somebody has said that it was them: whoever was taken for it can go about again, and it is remembered of both
+  'owned to it'(T, e) {
+    const c = T.ledger.get(whys(e)[0]),
+      id = c?.kind === 'asked the wrong one' ? c.to : c?.by;
+    (T.owns.s.stood[e.by] ??= [0, 0])[0]++; // whoever says so against themselves is believed
+    if (id && id !== e.by && T.residents.person(id)) T.lives.happened({ who: [id], thing: e.by, living: 1, did: 'heard the truth from', good: 0.35, relief: 0.6 }); // prettier-ignore
   },
   // somebody cold or hungry was asked in (wants.js): the neighbours think the better of the house, and a debt that was none has been paid
   'took a stranger in'(T, e, n) {
@@ -400,6 +445,15 @@ const TABLE = {
   },
 };
 const small = T => T.r('larders');
+const someone = (T, id) => (id && T.residents.person(id) && !T.residents.person(id).gone ? [id] : []);
+// Was the traveller seen at it, where that one lives?
+const seen = (T, id) => (T.owns.r() < (T.needs?.people.watched(T.residents.person(id)?.node) ?? 0.4) ? someone(T, id) : []); // prettier-ignore
+function sore(T, e) {
+  const b = T.bands?.of(e.to);
+  if (!b || !T.node[e.by]) return;
+  (b.sore ??= {})[e.by] = { day: Math.floor(T.day), e: e.id };
+  if (b.friends) delete b.friends[e.by];
+}
 // Somebody of a town goes to its seat to complain, at most once in forty days (jobs.js); the plea names the deed it is about.
 function plead(T, e, n, N) {
   if (n.kind !== 'town' || N.folk < 8 || T.day - (N.asked2 ?? -99) < 40 || !T.jobs) return;
@@ -431,19 +485,53 @@ function hush(T, n, days, k, why) {
   N.hush = { from: Math.ceil(T.day - 1e-6), day: round(T.day + days), k, why }; // from the next morning on
 }
 
+const LATE = 2, // days after which a whole place makes nothing of a deed any more
+  FAR = 4000, // metres
+  // the lines about what is somebody's own, and who it is in the deed
+  OWN = { 'horse stolen': 'to', 'horse killed': 'to', 'looked in the bags': 'to', 'never paid back': 'mind', 'paid back': 'mind', 'owned to it': 'by' }; // prettier-ignore
 export class Follows {
   constructor(trade) {
     this.trade = trade;
     if (trade.ledger) trade.ledger.hears('follows', e => this.#hears(e));
   }
+  // A line answers each deed once, and keeps which (s.answered). How late it may do so is another question, and belongs to the line: a town is not afraid today of
+  // what happened in spring, but a debt, a theft or a death is as much somebody's own when they hear of it after years (OWN). Such a deed waits for whom it
+  // concerns as long as they are away: s.waiting = [{ of: who, e: the deed, or taken: what owns.js was told, as: whether they took it or it was theirs, day }].
+  get s() {
+    return (this.trade.s.follows ??= { answered: {}, waiting: [] });
+  }
+  waits(of, o) {
+    const { waiting } = this.s;
+    waiting.push({ of, day: Math.floor(this.trade.day), ...o });
+    if (waiting.length > 150) waiting.shift();
+  }
+  // Somebody is home again, and hears what concerns them.
+  home(id) {
+    const { s } = this,
+      l = s.waiting.filter(o => o.of === id);
+    s.waiting = s.waiting.filter(o => o.of !== id);
+    for (const o of l) o.e ? this.#hears(o.e) : this.trade.owns.taken({ ...o.taken, [o.as]: id });
+  }
+  renamed(a, b) {
+    for (const o of this.s.waiting) {
+      if (o.of === a) o.of = b;
+      for (const k of ['to', 'mind', 'by']) if ((o.e ?? o.taken)[k] === a) (o.e ?? o.taken)[k] = b;
+    }
+  }
   #hears(e) {
     const f = TABLE[e.kind],
-      T = this.trade;
-    if (!f || e.day < T.day - 2) return;
+      T = this.trade,
+      own = OWN[e.kind];
+    if (!f) return;
+    if (own && T.owns?.away(e[own])) return this.waits(e[own], { e: { ...e } });
+    const done = (this.s.answered[e.kind] ??= []);
+    if (done.includes(e.id) || (!own && e.day < T.day - LATE)) return;
+    done.push(e.id);
+    if (done.length > 12) done.shift();
     // where it happened: whatever says so
     const n = T.node[e.node] ?? T.node[e.to] ?? T.nearNode(e),
       N = T.s.nodes[n?.id];
-    if (N && hypot(n.x - e.x, n.z - e.z) < 4000) f(T, e, n, N, T.s.sides[N.side]);
+    if (N && (own || hypot(n.x - e.x, n.z - e.z) < FAR)) f(T, e, n, N, T.s.sides[N.side]);
   }
   // Every morning, before anything else.
   dawn() {

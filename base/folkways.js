@@ -23,7 +23,8 @@ const { min, max, abs, floor, round, hypot, log } = Math,
   clamp = (v, a = -1, b = 1) => max(a, min(b, v)),
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
   cap = s => s.replace(/(^| )([a-z])/g, (m, a, l) => a + l.toUpperCase()),
-  named = t => (word(t) !== t ? 'somebody' : /^(wolf|stag|bear|raven|pit|forest|village|road)$/.test(t) ? 'the ' + t : t),
+  named = t =>
+    word(t) !== t ? 'somebody' : /^(wolf|stag|bear|raven|pit|forest|village|road)$/.test(t) ? 'the ' + t : t,
   // Something one can point at. What was done or said among themselves is remembered too, but nobody swears by it.
   noun = t =>
     typeof t === 'string' &&

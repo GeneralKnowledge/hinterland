@@ -110,7 +110,7 @@ export class Residents {
   //   tie(id, id): 0 to 1; kin(id) => the ids of their household; own: true where the place has a life of its own, in which people hide things and
   //   steal by themselves;
   //   self(id) => what goes with them: { age, sex, kind, bold, hues, kin: { id: 'wed' | 'parent' | 'child' | 'sibling' | 'house' }, names: { id: what those of kin are called, if person() does not know all of them (children) }, own: whatever only that
-  //   place understands }; takes(node, q) => the id of somebody who comes to live there, now, or null where it can't be: q: { id, name, age, sex, kind, bold,
+  //   place understands }; work, house, feels, felt, parted: what it says to whoever comes home (homeagain.js); takes(node, q) => the id of somebody who comes to live there, now, or null where it can't be: q: { id, name, age, sex, kind, bold,
   //   hues, coin, was: their id there if they lived there before, own, kin } }
   add(name, at) {
     this.from = [...this.from.filter(o => o.name !== name), { name, at }];
@@ -203,7 +203,16 @@ export class Residents {
         // where they lived before that, the last two
         before: old?.home && old.home !== from ? [[old.home, old.was], ...(old.before ?? [])].slice(0, 2) : old?.before, // prettier-ignore
         // from the wild on to the road: where they lived is still where they lived
-        ...(!self && old && { home: old.home, was: old.was, own: old.own, before: old.before }),
+        ...(!self &&
+          old && {
+            home: old.home,
+            was: old.was,
+            own: old.own,
+            before: old.before,
+            left: old.left,
+            why: old.why,
+            with: old.with,
+          }),
       };
     for (const k in p) if (p[k] === undefined) delete p[k];
     lives.hails(id, p);
@@ -216,7 +225,9 @@ export class Residents {
     return this.from.some(({ at }) => at.own && at.of(id));
   }
   // p, one of those who live in a place, goes where no place keeps them. to: their name in the book from then on; why: one of KEPT.
+  // Null where the place will not let them, as one that keeps a book of its own does with a child, or with whoever has small ones: nobody is in two places.
   lets(p, to, why) {
+    if (!p.free && this.#own(p.id)) return null;
     const { id, node } = p;
     this.sets(id, node, why);
     this.trade.lives.becomes(id, to);
@@ -243,6 +254,8 @@ export class Residents {
       const now = lives.past(to);
       if (now) now.at = Math.floor(trade.day);
       this.#meets(to, node, now, was === to);
+      if (was === to) trade.homeagain.comes(to, now, o.e);
+      trade.follows?.home(to);
       return this.person(to);
     }
     // they know their people there, and there is no room: they wait for some on the road, or go on where a place takes nobody in
@@ -353,6 +366,7 @@ export class Residents {
     const { trade, road } = this,
       i = road.findIndex(
         m =>
+          !m.home && // they are on their way to their own people (homeagain.js)
           (bound
             ? m.to === node
             : (m.to ? m.to === node && !out : m.from !== node) && trade.day - m.day >= 2) &&
@@ -381,7 +395,10 @@ export class Residents {
           .filter(k => k !== id)
           .map(k => this.person(k))
           .filter(p => p && !p.gone);
-    return [];
+    // a place that only says what each is to the others
+    const me = this.person(id),
+      all = (me && !this.#own(id) && this.#self(id)?.kin) || {};
+    return Object.keys(all).filter(k => CLOSE.has(all[k]) || all[k] === 'house').map(k => this.person(k)).filter(p => p && !p.gone && p.node === me.node); // prettier-ignore
   }
   // Does the place see to its own thieves?
   own(node) {

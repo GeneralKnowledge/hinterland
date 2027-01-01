@@ -439,6 +439,7 @@ export class Troubles {
       N = this.trade.s.nodes[t.node];
     const why = t.why === 'hungry' ? 'hungry' : 'followed',
       m = p.real ? this.bands.fetches(p, why) : { ...this.trade.man(1, { n: p.name }), from: t.node, why, since: Math.floor(this.day) }; // prettier-ignore
+    if (!m) return this.end(t, 'stayed');
     if (!p.real) {
       p.gone = 'wild';
       N.folk = Math.max(0, N.folk - 1);

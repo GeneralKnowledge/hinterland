@@ -7,6 +7,7 @@
 import { Mesh } from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { Leaf } from 'base/leaf.js';
+import { Exchange } from 'base/exchange.js';
 import { ARMS, AXE } from 'base/arms.js';
 import {
   PIECES,
@@ -29,6 +30,7 @@ import { because } from 'base/ledger.js';
 import { hash } from 'base/random.js';
 import { OPEN } from 'base/ruin.js';
 import { indoors as under } from 'base/works.js';
+import { ICON } from './life.js';
 import { built } from './indoors.js';
 import { arm, disarm } from './wares.js';
 import { wind } from './asking.js';
@@ -51,7 +53,7 @@ export class OwnRoom {
     Object.assign(this, { g, hint: g.hint, carry: null, sits: null, wait: 0, here: null });
     const shut = () => g.shell.play();
     this.page = new Leaf({ title: 'Your cabin', onShut: shut, lines: () => this.#lines() });
-    this.box = new Leaf({ title: 'The chest', onShut: () => (this.#lid(false), shut()), lines: () => this.#inside() }); // prettier-ignore
+    this.box = new Exchange({ onShut: () => (this.#lid(false), shut()), page: () => this.#inside() });
   }
   get trade() {
     return this.g.roads.trade;
@@ -324,26 +326,37 @@ export class OwnRoom {
   }
   #inside() {
     const { o, p } = this.on,
-      again = f => this.box.again(() => (f(), this.#touch(), this.#show(o))),
       left = floor(ROOM - full(p.holds)),
-      l = [];
-    if (o.lost && !o.lost.sure) l.push({ text: this.#gone(o) });
-    l.push({ text: `${cap(say(p.holds))}.`, small: left > 0 ? `There is room for ${left} more, counted in measures of grain.` : 'There is no room for anything more.' }); // prettier-ignore
-    const some = (k, n) => (n > 9 ? [n, round(n / 2)] : [n]),
-      name = (k, n) => say({ [k]: n }),
-      part = (k, m, n) => (m < floor(n) ? `Only ${name(k, m)}` : cap(name(k, m)));
-    const there = Object.entries(p.holds ?? {}).filter(([k, n]) => n >= 1 && !(k.startsWith('arm ') && this.g.st.arms.includes(+k.slice(4)))); // prettier-ignore
-    if (there.length) l.push({ head: 'Take out' });
-    for (const [k, n] of there)
-      for (const m of some(k, floor(n))) l.push({ act: [part(k, m, n), again(() => this.#gives(k, -puts(p, k, -m)))] }); // prettier-ignore
-    const mine = this.#has().filter(([k]) => !(k.startsWith('arm ') && p.holds?.[k]));
-    if (mine.length) l.push({ head: 'Put in' });
-    for (const [k, n, out] of mine) {
-      const fits = min(n, space(p, k));
-      if (!fits) l.push({ text: `${cap(name(k, n))}: there is no room for ${n > 1 ? 'them' : 'it'}.` });
-      for (const m of fits ? some(k, fits) : []) l.push({ act: [part(k, m, n), again(() => out(puts(p, k, m)))], quiet: k === `arm ${AXE}` }); // prettier-ignore
-    }
-    return l;
+      // the one thing, or how many of them: all, half or one
+      item = (k, n, most, word, moves) => ({
+        id: k,
+        icon: k.startsWith('arm ') ? ICON[k.slice(4)] : ['coin', 'food', 'wood'].includes(k) ? k : 'pack', // prettier-ignore
+        name: cap(say({ [k]: n })),
+        at: n < 2,
+        why: most < 1 && `There is no room for ${n > 1 ? 'them' : 'it'}.`,
+        acts: [...new Set([most, round(most / 2), 1])].filter(m => m >= 1).map(m => [m === n ? (n > 1 ? `${word} all of it` : word) : `${word} ${say({ [k]: m })}`, () => (moves(m), this.#touch(), this.#show(o))]), // prettier-ignore
+      });
+    return {
+      title: 'The chest',
+      say: o.lost && !o.lost.sure ? this.#gone(o) : undefined,
+      halves: [
+        {
+          head: 'In the chest',
+          empty: 'Boards, and the smell of them.',
+          items: Object.entries(p.holds ?? {})
+            .filter(([k, n]) => n >= 1 && !(k.startsWith('arm ') && this.g.st.arms.includes(+k.slice(4)))) // prettier-ignore
+            .map(([k, n]) => item(k, floor(n), floor(n), 'Take', m => this.#gives(k, -puts(p, k, -m)))),
+        },
+        {
+          head: 'On you',
+          empty: 'You have nothing on you that goes in.',
+          items: this.#has()
+            .filter(([k]) => !(k.startsWith('arm ') && p.holds?.[k]))
+            .map(([k, n, out]) => item(k, n, min(n, space(p, k)), 'Put in', m => out(puts(p, k, m)))),
+        },
+      ],
+      foot: [{ text: left > 0 ? `There is room for ${left} more, counted in measures of grain.` : 'There is no room for anything more.' }], // prettier-ignore
+    };
   }
 
   // ------------------------------------------------------------------ while nobody is at home
@@ -420,6 +433,7 @@ export class OwnRoom {
       this.#spend(t.node, who, over, 1); // what the chest will not hold goes home again
       if (!Object.keys(got).length) return;
       delete p.ajar;
+      trade.owns.word(who.id, true);
       const e = trade.note('brought it back', o, { by: who.id, name: who.name, to: 'you', node: t.node, house: o.id, took: got, w: 1, why: because(t.asked ?? t.e) }); // prettier-ignore
       Object.assign(t, { back: day, got, told: false, sure: true, e: e.id });
       this.#touch();
@@ -438,6 +452,8 @@ export class OwnRoom {
   #asks(st) {
     const { g } = this;
     if (g.crowd.hunted || g.flight.on || st.savage) return [];
+    const mine = this.#owed(st);
+    if (mine.length) return mine;
     const o = g.ledger.made(st.x, st.z, ASKED).find(o => o.owner === 'you' && o.lost?.told && !o.lost.sure);
     if (!o) return [];
     let best = null,
@@ -448,6 +464,39 @@ export class OwnRoom {
       if (d < least) [best, least] = [q, d];
     }
     return best ? [{ d: least + 0.4, label: `Ask ${best.p.name} about your chest`, act: () => this.#talks(o, best.p.name) }] : []; // prettier-ignore
+  }
+  // Somebody of whom the traveller has something, and who knows it (base/owns.js): they say so, and it is given back or not.
+  #owed(st) {
+    const { g, trade } = this,
+      { owns } = trade;
+    for (const y of owns.s.yours) {
+      if (y.known === undefined) continue;
+      const q = g.crowd.list.find(q => !q.dead && q.p?.name === y.name && D(q, st) < 2.6);
+      if (q) return [{ d: D(q, st) + 0.2, label: `${y.name} wants a word`, act: () => this.#faces(y) }];
+    }
+    return [];
+  }
+  #faces(y) {
+    const { g, trade } = this,
+      { owns } = trade,
+      { bag } = g.st,
+      it = y.what === 'coin' ? `${y.n} ${y.n === 1 ? 'coin' : 'coins'}` : y.what === 'grain' ? `${y.n} of grain` : GOODS[y.what] ? say({ [y.what]: y.n }) : `the ${y.what}`, // prettier-ignore
+      pot = { coin: 'coin', grain: 'food' }[y.what],
+      has = pot ? bag[pot] >= y.n : y.key ? owns.holds(y.key) === 'you' || trade.horses?.l.some(h => `horse:${h.id}` === y.key && h.by === 'you') : true, // prettier-ignore
+      replies = [];
+    if (has)
+      replies.push([`“Here.” Give back ${it}.`, () => {
+        replies.length = 0;
+        if (pot) bag[pot] -= y.n;
+        owns.returns(y);
+        return `${y.name} looks at it, and then for a while at you. “Well. That is more than most would do.”`;
+      }]); // prettier-ignore
+    replies.push(['“I do not know what you mean.”', () => {
+      replies.length = 0;
+      owns.keeps(y);
+      return `“You know very well.” ${y.name} says it loud enough for the others.`;
+    }]); // prettier-ignore
+    g.errands.talk(() => ({ name: y.name, text: [`“You have something of mine.” ${y.name} does not step aside. “${cap(it)}. I want it back.”`], replies })); // prettier-ignore
   }
   #talks(o, name) {
     const t = o.lost,
@@ -482,6 +531,7 @@ export class OwnRoom {
       will = who && !who.gone && trade.r('chest') < yields(mind(F, who)),
       e = trade.note(will ? 'asked for it back' : 'would not give it back', o, { by: 'you', to: t.by, name: t.name, node: t.node, house: o.id, w: 1, why: because(t.e) }); // prettier-ignore
     if (who) trade.lives.happened({ who: [who.id], to: 'you', thing: 'what was in the chest', did: 'was asked for it back', wrong: 0.1, loss: 0.2 }); // prettier-ignore
+    if (!will && who) trade.owns.word(who.id, false); // and that is known of them (base/owns.js)
     if (will) Object.assign(t, { wants: floor(this.g.date()) + 1, asked: e.id });
     this.#touch();
     return own

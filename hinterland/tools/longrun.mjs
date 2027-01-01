@@ -1,6 +1,6 @@
 // Many worlds for years with nobody playing, the whole game and not only its trade: what happens in them, what breaks, what dies out, what grows without end.
 //   node hinterland/tools/longrun.mjs <folder> [worlds: 1-8 or 3,7] [years=4] [at once=3]
-//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`), who died in the villages and whom they leave (`t`), how things stand every 8 days (`s`), what threw (`x`),
+//       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`, with who wrote it and whom it names), who died in the villages and whom they leave (`t`), how things stand every 8 days (`s`), what threw (`x`),
 //       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was), or is in two places (`w`): tools/persons.mjs reads those
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
 import fs from 'node:fs';
@@ -35,8 +35,27 @@ const load = async seed => {
   T().near = () => false;
   put('b', { seed, day: g.date(), ms: performance.now() - began });
   const name = id => T().node[id]?.name ?? g.roads.name1(id);
+  // which file wrote a deed, and everybody it names whom somebody can go and see, with the house they live in: for tools/breadth.mjs
+  Error.stackTraceLimit = 16;
+  const ROUTE = /ledger\.js|at Trade\.note |longrun|<anonymous>:/,
+    writer = () => new Error().stack.split('\n').slice(1).filter(l => !ROUTE.test(l)).map(l => /([\w-]+)\.js/.exec(l)?.[1]).find(Boolean), // prettier-ignore
+    named = e => {
+      const l = {};
+      for (const v of Object.values(e).flat())
+        if (typeof v === 'string' && !(v in l)) {
+          const p = T().residents.person(v);
+          if (p) l[v] = p.house ?? 'self:' + v;
+        }
+      return l;
+    };
   g.ledger.hears('longrun', e =>
-    put('d', { at: 'land', e: structuredClone(e), says: words(() => told(e, name, '')) }),
+    put('d', {
+      at: 'land',
+      e: structuredClone(e),
+      file: writer(),
+      named: named(e),
+      says: words(() => told(e, name, '')),
+    }),
   );
   // the other books are read once a day: whatever is newer than the last time
   const last = {},
@@ -57,7 +76,12 @@ const load = async seed => {
       for (const c of g.cities) {
         const S = c.street?.street?.s,
           nm = id => S.people[id]?.name ?? id;
-        newer(c.name, S?.log, e => [e.by, e.to, e.who].filter(x => x != null).map(nm).join(' / '));
+        newer(c.name, S?.log, e =>
+          [e.by, e.to, e.who]
+            .filter(x => x != null)
+            .map(nm)
+            .join(' / '),
+        );
         newer(c.name + ' stories', S?.stories?.events);
       }
     };
@@ -67,7 +91,8 @@ const load = async seed => {
     if (!L || L.mourned) return;
     L.mourned = true;
     const { die } = L,
-      near = l => l.filter(q => q && b.is(q)).map(q => ({ id: q, name: b.get(q).name, age: Math.round(L.age(q)) }));
+      near = l =>
+        l.filter(q => q && b.is(q)).map(q => ({ id: q, name: b.get(q).name, age: Math.round(L.age(q)) }));
     L.die = (p, what, why) => {
       const r = b.get(p),
         w = g.village.world ?? world,
@@ -129,6 +154,51 @@ const load = async seed => {
     for (const [id, o] of Object.entries(T().lives.s.past ?? {}))
       if (!o.at && o.was && o.was !== id && /^(\d+$|road:)/.test(id) && T().residents.person(o.was)?.gone === undefined && T().residents.person(o.was)) put('w', { day: Math.round(g.date()), id, was: o.was, why: o.why }); // prettier-ignore
   };
+  // Every thing with an owner, every debt and every promise, for tools/owned.mjs. lost: whose owner is neither a place nor anybody the game still knows
+  const owned = () => {
+    const { owns, residents, lives, bands } = T(),
+      t = T().s,
+      sides = T().set.sides,
+      known = id => id === 'you' || /^(at|guards):/.test(id) || sides[id] || T().gang(id) || bands?.of(id) || residents.person(id) || lives.past?.(id) || /^[sh]\d+$/.test(id) || g.village.b?.w.people.some(p => p.id === id && p.dead == null), // prettier-ignore
+      out = { things: {}, lost: [], twice: [], debts: [], words: [] };
+    for (const kind in owns?.from ?? {})
+      for (const [id, o, holder] of owns.from[kind].all()) {
+        if (out.things[`${kind}:${id}`]) out.twice.push(`${kind}:${id}`);
+        out.things[`${kind}:${id}`] = holder && holder !== o ? [o, holder] : [o];
+        if (!o || !known(o)) out.lost.push([`${kind}:${id}`, o]);
+      }
+    for (const P of Object.values(t.ports ?? {}))
+      for (const h of Object.values(P?.houses ?? {}))
+        if (h.owes) out.debts.push([h.owes.e, h.owes.by, h.owes.to, Math.round(h.owes.n)]);
+    for (const w of owns?.s.words ?? []) out.words.push([w.e, w.by, w.to, w.what, w.n]);
+    return out;
+  };
+  // Every change in how many live somewhere, by the line that made it: { 'trade.js:1915': [added, taken] }, for tools/people.mjs
+  let crowds = {};
+  const counted = () => {
+    for (const o of Object.values(T().s.nodes)) {
+      let n = o.folk;
+      if (Object.getOwnPropertyDescriptor(o, 'folk').set) continue;
+      Object.defineProperty(o, 'folk', {
+        enumerable: true,
+        configurable: true,
+        get: () => n,
+        set(v) {
+          const d = v - n;
+          n = v;
+          if (!d) return;
+          const by = new Error().stack
+              .split('\n')
+              .slice(2)
+              .find(l => !/ set | \[as folk\]|\.set \(/.test(l)), // a town whose book somebody else keeps
+            at = /([\w-]+\.js:\d+):\d+\)?$/.exec(by)?.[1] ?? '?',
+            c = (crowds[at] ??= [0, 0]);
+          c[d > 0 ? 0 : 1] += Math.abs(d);
+        },
+      });
+    }
+  };
+  counted();
   let size = null;
   const stands = (ms, most) => {
     const t = T().s,
@@ -167,15 +237,19 @@ const load = async seed => {
         deeds: g.ledger.s.deeds.length,
         sick: Object.values(t.sick ?? {}).length,
       },
+      owned: owned(),
       roads: Object.keys(t.risk).length,
       tally: { ...t.tally },
       village: {
-        alive: Object.fromEntries((V?.folks ?? []).map(f => [f.name, alive.filter(p => p.folk === f.id).length])),
+        alive: Object.fromEntries(
+          (V?.folks ?? []).map(f => [f.name, alive.filter(p => p.folk === f.id).length]),
+        ),
         born: V?.people.length,
         // who could have children, and who has: women of 17 to 42, those of them who live with their husband, grown people without anybody, and how old all are
         women: (l => l && [l.length, l.filter(p => K.wed(p.id) && g.village.L.home(K.wed(p.id)) === g.village.L.home(p.id)).length])(K && alive.filter(p => p.sex === 1 && old(p) > 17 && old(p) < 42)), // prettier-ignore
         single: K && alive.filter(p => old(p) > 17 && old(p) < 50 && !K.wed(p.id)).length,
-        ages: K && alive.reduce((l, p) => ((l[Math.min(8, Math.floor(old(p) / 10))] += 1), l), Array(9).fill(0)),
+        ages:
+          K && alive.reduce((l, p) => ((l[Math.min(8, Math.floor(old(p) / 10))] += 1), l), Array(9).fill(0)),
         houses: V?.households.filter(h => h.end == null).length,
         posts: V?.posts.filter(o => o.end == null).map(o => [o.what, o.held.some(h => h.until == null)]),
         ties: V?.ties.length,
@@ -195,8 +269,10 @@ const load = async seed => {
         }),
       ),
       size,
+      crowds,
     });
     size = null;
+    crowds = {};
   };
   // what is no number any more, and where
   const odd = o => {
@@ -258,6 +334,7 @@ const load = async seed => {
         try {
           g.recall(JSON.parse(JSON.stringify(g.shell.state())));
           T().near = () => false;
+          counted();
         } catch (e) {
           fault(g.date(), 'read back', e);
         }

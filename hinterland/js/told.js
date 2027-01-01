@@ -75,6 +75,11 @@ export function cause(e, book) {
   }
   return !c || c === e || again(e, c) || c.by === 'you' || c.to === 'you' ? null : c;
 }
+// What was taken from somebody, or promised (base/owns.js).
+const goods = ({ what, n = 1 }) =>
+  what === 'coin' ? (n < 2 ? 'a coin' : `${n} coins`) : what === 'grain' ? `${n} measure${n === 1 ? '' : 's'} of grain` : GOODS[what] ? some(what, n) : `a ${what}`; // prettier-ignore
+// The place somebody had, or has found (base/homeagain.js).
+const work = ({ what }) => ({ oar: ' at the oar', quay: ' on the quay', leader: ' at the head of it', guard: ' at the gate', merchant: ' behind the cart', 'the fields': ' in the fields' })[what] ?? (what ? ` with the ${what}` : ''); // prettier-ignore
 export function told(e, name, when) {
   const by = who(e.by, name),
     to = who(e.to, name),
@@ -217,23 +222,58 @@ export function told(e, name, when) {
       return up(
         `${e.name} of ${name(e.node)} came home with ${holds(e.took, i => ARMS[i].name)}, out of ${e.to === 'you' ? 'your' : 'somebody’s'} chest, in a cabin where nobody was.`,
       );
+    case 'robbed a shed':
+      return up(`${goods(e)} that ${e.of} of ${name(e.node)} had put by ${e.n === 1 ? 'is' : 'are'} gone.`);
+    case 'asked the wrong one':
+      return up(`${e.of} of ${name(e.node)} asked ${e.name} for ${goods(e)} that ${e.name} had never had.`);
+    case 'gave their word':
+      return up(
+        `${e.name} has not got ${goods(e)} any more, and gave ${e.of} of ${name(e.node)} their word.`,
+      );
+    case 'kept their word':
+      return up(`${e.name} brought ${e.of} of ${name(e.node)} ${goods(e)}, as they had said they would.`);
+    case 'broke their word':
+      return up(
+        `${e.name} had promised ${e.of} of ${name(e.node)} ${goods(e)}. The day came, and nobody did.`,
+      );
+    case 'fetched it themselves':
+      return up(
+        `${e.of} of ${name(e.node)} had been refused, and fetched ${goods(e)} from ${e.name} themselves.`,
+      );
+    case 'has it to pay now':
+      return up(
+        `${e.for} is dead, and ${e.name} of ${name(e.node)} has to find ${goods(e)} that ${e.of} was promised.`,
+      );
+    case 'never to be paid':
+      return up(e.how === 'lender' ? `${e.of} of ${name(e.node)} is dead, and nobody is left to ask ${e.name} for ${goods(e)}.` : e.how === 'away' ? `${e.of} of ${name(e.node)} does not wait for ${e.name} and ${goods(e)} any longer.` : `${e.name} is dead, and ${e.of} of ${name(e.node)} will never see ${goods(e)}.`); // prettier-ignore
+    case 'horse given back':
+      return up(
+        `${e.name ?? 'a horse'} is with ${e.of} of ${name(e.node)} again. Those who had it are no more.`,
+      );
     case 'took a stranger in':
       return up(`${e.name} of ${name(e.node)} had ${e.to === 'you' ? 'you' : 'a stranger'} in by the fire${e.fed ? ', and shared what was in the pot' : ', and there was nothing in the pot'}.`); // prettier-ignore
     case 'paid back a meal':
       return up(`you went back to ${e.name} of ${name(e.node)}, who had once had you in, with something for the table.`); // prettier-ignore
     case 'brought it back':
+      if (!e.house)
+        return up(`${e.by === 'you' ? 'you' : e.name} brought ${e.of} of ${name(e.node)} ${goods(e)} back.`);
       return up(
         `${e.name} of ${name(e.node)} went out to a cabin and put ${holds(e.took, i => ARMS[i].name)} back into the chest there.`,
       );
     case 'asked for it back':
+      if (!e.house)
+        return up(`${e.of} of ${name(e.node)} stood at the door of ${e.name}, and asked for ${goods(e)}.`);
       return up(
         `${by} asked ${e.name} of ${name(e.node)} for what was gone from a chest, and will have it back.`,
       );
     case 'would not give it back':
+      if (!e.house) return up(`${e.to === 'you' ? 'you kept' : `${e.name} would not give back`} ${goods(e)} that belonged to ${e.of} of ${name(e.node)}.`); // prettier-ignore
       return up(
         `${by} asked ${e.name} of ${name(e.node)} for what was gone from a chest, and did not get it.`,
       );
     case 'let them keep it':
+      if (!e.house)
+        return up(`${e.of} of ${name(e.node)} knew that ${e.name} had ${goods(e)}, and let it be.`);
       return up(
         `${by} knew that ${e.name} of ${name(e.node)} had been at the chest, and let them keep ${holds(e.took, i => ARMS[i].name)}.`,
       );
@@ -1090,6 +1130,64 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.name} of ${name(e.node)} lent ${e.of} in ${name(e.to)} ${e.n} coin for a boat.`);
     case 'new boat':
       return up(`there is a new boat on the sand in ${name(e.node)}${e.name ? `, for ${e.name}` : ''}${e.of ? `, and ${e.of} has the coin for it to get back` : ''}.`); // prettier-ignore
+    case 'home after all':
+      return up(`${e.name} is back in ${name(e.node)}, after ${e.n > 150 ? `${Math.round(e.n / 96)} years` : e.n > 80 ? 'a year' : `${e.n} days`}${{ wild: ' in the wild', robber: ' with robbers', levy: ' under arms', homesick: ' away' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'set out for home':
+      return up(`${e.name} left ${name(e.node)}, to go home to ${name(e.to)}.`);
+    case 'was taken in':
+      return up(`${e.of} took ${e.name} in again${{ debt: ', debt or no debt', harm: ', whatever those people had done there' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'had to say where':
+      return up(`${e.of} wanted to hear from ${e.name} where they had been${{ debt: ', and who was to pay what they owed', harm: ', and what they had to do with those who came to rob' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'would not say where':
+      return up(`${e.name} gave ${e.of} no answer.`);
+    case 'was not wanted back':
+      return up(`${e.of}, ${{ wed: `who was married to ${e.name}`, parent: 'a parent', child: 'a child', sibling: 'a brother or a sister' }[e.is] ?? 'of the same house'}, would not have ${e.name} back${{ debt: ', for what was left to pay', harm: ', for what was done here' }[e.what] ?? ''}.`); // prettier-ignore
+    case 'went again':
+      return up(`nobody in ${name(e.node)} wanted ${e.name}, and ${e.name} went away again.`);
+    case 'others live there':
+      return up(`${e.name} found the family of ${e.of} in what had been the house.`);
+    case 'had their place again':
+      return up(`${e.name} has the old place again in ${name(e.node)}${work(e)}.`);
+    case 'found their place taken':
+      return up(`${e.name} came back to ${name(e.node)}, and ${e.of} had the place${work(e)}.`);
+    case 'found something to do':
+      return up(
+        `${e.name} has found something to do in ${name(e.node)}${work(e)}${e.of ? `, with ${e.of}` : ''}.`,
+      );
+    case 'was remembered':
+      return up(
+        `${e.of} had not forgotten what ${e.name} once did for them${e.n ? ', and brought bread' : ''}.`,
+      );
+    case 'was not forgiven':
+      return up(
+        `${e.of} told ${e.name} at the well that not everybody was glad to see them${e.what ? ', after what had been done there' : ''}.`,
+      );
+    case 'took the beast':
+      return up(`${by} drove off ${e.name}, the ${e.what} of ${e.of} in ${name(e.node)}.`);
+    case 'ate the beast':
+      return up(`${by} killed and ate ${e.name}, the ${e.what}${e.of ? ` of ${e.of}` : ''}.`);
+    case 'sold the beast on':
+      return up(
+        `${by} sold ${e.of} of ${name(e.node)} a ${e.what} for ${e.n} coins, and did not say whose ${e.name} had been.`,
+      );
+    case 'saw the beast again':
+      return up(
+        `${e.of} has heard where ${e.name} is: the ${e.what} stands with ${e.who} in ${name(e.node)}.`,
+      );
+    case 'the beast came home':
+      return up(`${e.name}, the ${e.what} of ${e.of}, is back in ${name(e.node)}.`);
+    case 'bought another':
+      return up(`${e.of} of ${name(e.node)} gave ${e.n} coins for another ${e.what}.`);
+    case 'asked their people':
+      return up(`${e.of} of ${name(e.node)} knew ${e.who} among them, and went to ${e.name}, who is of the same house, about the ${e.what}.`); // prettier-ignore
+    case 'made it good':
+      return up(`${e.name} gave ${e.of} of ${name(e.node)} ${e.n === 1 ? 'a coin' : `${e.n} coins`} for the ${e.what} that ${e.who} had a hand in.`); // prettier-ignore
+    case 'would not answer for them':
+      return up(`${e.name} would not pay ${e.of} of ${name(e.node)} for what ${e.who} had done.`);
+    case 'took over the boat':
+      return up(`${e.name} in ${name(e.node)} looks after ${e.of ? `the boat of ${e.of}, who is away` : 'a boat that nobody had any more'}${e.what ? ', or what the sea has left of it' : ''}.`); // prettier-ignore
+    case 'left with the debt':
+      return up(`${e.of} is gone from ${name(e.node)}, and the ${e.n} coin${e.n === 1 ? '' : 's'} that the boat cost ${e.n === 1 ? 'is' : 'are'} for ${e.name} to pay.`); // prettier-ignore
     case 'paid back':
       return up(`${e.name ?? 'somebody'} in ${name(e.to)} has paid ${e.of} back for the boat, all of it.`);
     case 'never paid back':
@@ -1106,6 +1204,7 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.name} ${e.n > 1 ? `and ${e.n - 1} more have` : 'has'} come from ${name(e.from)} to live in ${name(e.node)}.`); // prettier-ignore
     // small things that happen to what is in a larder (base/befalls.js), and asks about them (base/needs.js): said of any good by its entry alone
     default:
+      if (e.kind === 'owned to it' && !GOODS[e.what]) return up(`${e.name} owned that it was ${e.name} who had ${goods(e)}, and not ${e.of}.`); // prettier-ignore
       return GOODS[e.what] ? larder(e, name, up) : up(`${e.kind}.`);
   }
 }

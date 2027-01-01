@@ -54,6 +54,9 @@ export const WORDS = {
     ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
   ],
   wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again', nowelcome: ' packed up and went on, because nobody here would have it otherwise', 'the road': ' went on down the road, to see what is behind the next hill' }[e.what] ?? ' went away for good'], // prettier-ignore
+  tookagain: e => ['S', ' took ', 'O', ` back in, to go on learning how ${TRADE[e.what] ?? 'it is done'}`],
+  openedup: e => ['S', ` has begun for themselves, and knows how ${TRADE[e.what] ?? 'it is done'}`],
+  homeword: e => ['S', { held: ' was glad to have ', 'was told the truth by': ' heard where they had been from ', 'got no answer from': ' could not get a straight answer from ', 'would not have back': ' would not have back ', 'was turned away by': ' did not find a door with ', 'found in their house': ' found others in the old house: ', 'has the place of': ' has lost their place to ' }[e.what] ?? ' has not forgotten ', 'O'], // prettier-ignore
   backagain: e => (e.to ? ['S', ' came back after all that time, and was let in by ', 'O'] : ['S', ' came back after all that time, and there was no door to knock at']), // prettier-ignore
   undone: e => ['O', ` ${UNDONE[e.what] ?? UNDONE.wept}`],
   sat: () => ['S', ' sat with ', 'O', ' for an evening, and did not say much'],

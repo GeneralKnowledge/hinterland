@@ -292,7 +292,7 @@ export class Village {
       foe = foes.sort((x, y) => !!x.dead - !!y.dead || y.bold - x.bold || x.id - y.id)[0],
       mates = f.sides[ours].filter(i => i >= FIRST && i !== me).map(i => 'p' + (i - FIRST)).filter(p => b.w.people.some(o => o.id === p) && b.is(p)), // prettier-ignore
       people = f.folk === foe?.folk || ours === 1 ? f.folk : f.against,
-      why = b.tell('setupon', { to: id, who: mates, what: f.kind === 'robbed' ? 'robbed' : 'fight', place: b.place(id), w: 3, more: { foe: foe?.id ?? null, name: foe?.name ?? null, folk: people, of: world.def(people)?.name ?? null, began: ours === 0 } }); // prettier-ignore
+      why = b.tell('setupon', { to: id, who: mates, what: f.kind === 'robbed' ? 'robbed' : 'fight', place: b.place(id), w: 3, more: { foe: foe?.id ?? null, name: foe?.name ?? null, of: world.def(people)?.name ?? null, began: ours === 0 } }); // prettier-ignore
     if (mates.length) (L.rest.tidings ??= []).push({ e: why, mates, near: [...new Set([...b.members(L.home(id) ?? ''), L.kin.wed(id), ...L.kin.children(id), ...L.kin.parents(id)])].filter(p => p && p !== id && b.is(p)) }); // prettier-ignore
     return why;
   }

@@ -56,7 +56,7 @@ function stripped(H, h, p) {
     b = floor(p.bread / 2);
   p.bread -= b;
   const G = H.trade.gang(h.gang);
-  if (G) G.hoard.food += b;
+  if (G && b) (G.hoard ??= {}).food = (G.hoard.food ?? 0) + b;
   return c;
 }
 

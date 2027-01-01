@@ -847,7 +847,7 @@ export class Folkways {
       when: u.when,
       sure: 0.6,
       since: floor(day),
-      why: [o?.id],
+      why: [o?.id].filter(i => i !== undefined),
     };
   }
   // The answer is done, and changes something.

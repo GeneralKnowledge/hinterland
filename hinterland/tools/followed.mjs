@@ -286,7 +286,9 @@ function inside(stories) {
         if (owes && owes.id !== o.h)
           o.falls = { name: P.house(owes.id)[0]?.name, n: Math.round(owes.owes.n) };
         // or it goes with one of them who has left as well
-        const word = T.owns.s.words.find(w => w.what === 'coin' && (w.to === o.loan.to || w.of === o.loan.name));
+        const word = T.owns.s.words.find(
+          w => w.what === 'coin' && (w.to === o.loan.to || w.of === o.loan.name),
+        );
         if (word) o.word = `${word.name} still owed ${word.n} of it, wherever they had gone`;
         const place = o.wild.home && P.find(o.id)?.slot;
         if (place) o.place ??= place;

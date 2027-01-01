@@ -88,6 +88,16 @@ export const THINGS = {
     grips: [{ at: [0, 0, 0], r: 0.0165 }],
     end: [0, 0.58, 0],
   },
+  // for dough, and, when there is no flour left, for the road
+  rollingpin: {
+    build(b) {
+      drum(b, [0, -0.07, 0], [0, 0.07, 0], 0.014, { ...w, seed: 0.3 }, 6);
+      drum(b, [0, 0.07, 0], [0, 0.37, 0], 0.034, { ...w, seed: 0.7, thin: 1 }, 9);
+      drum(b, [0, 0.37, 0], [0, 0.47, 0], 0.013, { ...w, seed: 0.3 }, 6);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.014 }],
+    end: [0, 0.35, 0],
+  },
   // as long as a forearm, with lead in the end of it: it goes under a belt
   cosh: {
     build(b) {

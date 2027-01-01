@@ -70,7 +70,12 @@ export function holding(p, v, clip, use) {
 }
 
 // Which tool somebody has with them who is only said to have one.
-const TOOL = { woodcutter: ['axe'], digger: ['pick', 'spade'], farmer: ['hoe', 'hoe', 'spade'] },
+const TOOL = {
+    woodcutter: ['axe'],
+    digger: ['pick', 'spade'],
+    farmer: ['hoe', 'hoe', 'spade'],
+    robs: ['rollingpin'],
+  },
   ANY = ['axe', 'hammer', 'pick', 'spade', 'hammer'],
   BY_TASK = { mow: 'scythe', plough: 'spade', stack: 'fork', split: 'axe' };
 export function toolOf(p) {

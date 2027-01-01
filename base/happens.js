@@ -16,9 +16,11 @@ import { because } from './ledger.js';
 import { GOODS, SMALL } from './everyday.js';
 import { WAYS as DOINGS } from './tales.js';
 import { odd } from './oddly.js';
+import { AFTER_ROAD, ROAD } from './encounters.js';
 
 const { floor, max, min, round } = Math,
   OFTEN = 0.02, // a day, at a place with people one could ask
+  ROADS = 0.014, // the same, for somebody of it who is out on the road (encounters.js)
   LIVE = 40, // at one time, in the whole land
   KEEPS = 5, // days one that is over is still kept
   AGO = 220, // days back that something lost can come from
@@ -527,6 +529,7 @@ export const KINDS = {
 
 // and all those that nobody has thought of
 KINDS.odd = odd(CREATURES, THINGS);
+Object.assign(KINDS, ROAD); // what one meets on the road
 
 export class Happens {
   constructor(trade) {
@@ -655,19 +658,23 @@ export class Happens {
     }
     if (day % 24 === 0) for (const id in s.had) if (!this.lives(id)) (delete s.had[id], delete s.nick[id], delete s.luck[id]); // prettier-ignore
     for (const n of trade.set.nodes) {
-      if (this.r() > OFTEN || s.live.length >= LIVE || trade.s.nodes[n.id].folk < 2) continue;
-      const p = this.one(this.people(n.id));
-      if (p) this.comes(p, n);
+      if (s.live.length >= LIVE || trade.s.nodes[n.id].folk < 2) continue;
+      for (const [often, road] of [[OFTEN, false], [ROADS, true]]) {
+        if (this.r() > often) continue;
+        const p = this.one(this.people(n.id));
+        if (p) this.comes(p, n, null, road);
+      } // prettier-ignore
     }
   }
   // Something comes to p, whatever fits them best today and has never come to them. Gives the happening, or null.
-  comes(p, n, only) {
+  // only: that kind. road: what one meets out there (encounters.js), or what comes to one at home.
+  comes(p, n, only, road = !!KINDS[only]?.road) {
     const book = p.id === 'you' ? this.mine : this.s,
       had = book.had[p.id] ?? {};
-    if (this.busy(p)) return null;
+    if (this.busy(p, road)) return null;
     const l = [];
     for (const [kind, K] of Object.entries(KINDS)) {
-      if ((kind in had && !K.many) || (only && kind !== only)) continue;
+      if (!K.road !== !road || (kind in had && !K.many) || (only && kind !== only)) continue;
       const o = K.fits(this, p, n);
       if (o) l.push([kind, o]);
     }
@@ -676,27 +683,28 @@ export class Happens {
     return this.begin(p, kind, o, n.id);
   }
   // Somebody has one thing on their mind at a time. Whoever plays may have an old goose behind them and still be asked something new.
-  busy(p) {
+  // What comes along the road does not wait for that.
+  busy(p, road = false) {
     return p.id === 'you'
-      ? this.mine.live.some(h => !h.over && !h.did)
+      ? this.mine.live.some(h => !h.over && !h.did && !KINDS[h.kind].road === !road)
       : this.s.live.some(h => h.who === p.id && !h.over);
   }
   has(p, key) {
     return key in ((p.id === 'you' ? this.mine : this.s).had[p.id] ?? {});
   }
   // The same to whoever plays, who is near n. kind: only that.
-  yours(n, only) {
+  yours(n, only, road) {
     this.own = true;
     const p = this.whose({ who: 'you', node: n.id }),
-      h = p && this.comes(p, n, only);
+      h = p && this.comes(p, n, only, road);
     this.own = false;
-    if (h) this.mine.last = this.day;
+    if (h) this.mine[KINDS[h.kind].road ? 'road' : 'last'] = this.day;
     return h;
   }
   begin(p, kind, o, node = p.node) {
     const book = p.id === 'you' ? this.mine : this.s,
       had = (book.had[p.id] ??= {});
-    if ((o.key ?? kind) in had || this.busy(p)) return null;
+    if ((o.key ?? kind) in had || this.busy(p, !!KINDS[kind].road)) return null;
     had[o.key ?? kind] = this.day;
     const h = { id: book.next++, kind, who: p.id, name: p.name, node, day: this.day, by: this.day + 2 + floor(4 * this.r()), ...o }; // prettier-ignore
     if (h.from) h.e = h.from;
@@ -715,11 +723,16 @@ export class Happens {
       w = KINDS[h.kind].ways[way];
     if (!p || !w || h.did || h.over) return null;
     this.own = h.who === 'you';
+    if (w.stays) {
+      w.does(this, h, p); // it has only become clearer
+      this.own = false;
+      return h;
+    }
     h.did = way;
     h.since = this.day;
     if (told) h.told = told;
     w.does?.(this, h, p);
-    if (!KINDS[h.kind].goes && !h.over) this.ends(h, way);
+    if (!KINDS[h.kind].goes && !h.over && !h.left) this.ends(h, way);
     this.own = false;
     return h;
   }
@@ -743,11 +756,24 @@ export class Happens {
     if (
       h.told &&
       h.who !== 'you' &&
-      ['eaten', 'found out', 'known', 'inherited', 'grown', 'given', 'friends', 'shared', 'owed'].includes(
-        how,
-      )
+      [
+        'eaten',
+        'found out',
+        'known',
+        'inherited',
+        'grown',
+        'given',
+        'friends',
+        'shared',
+        'owed',
+        'brought home',
+        'robbed',
+        'stolen',
+        'given up',
+        'nobody came',
+      ].includes(how)
     ) {
-      const ill = ['found out', 'known'].includes(how);
+      const ill = ['found out', 'known', 'robbed', 'stolen'].includes(how);
       this.trade.lives.happened({ who: ['you'], to: h.who, thing: 'the advice', did: 'advised', living: 1, ...(ill ? { wrong: 0.4 } : { good: 0.4 }) }); // prettier-ignore
     }
     this.onEnd?.(h);
@@ -835,6 +861,7 @@ export class Happens {
 
 // ---------------------------------------------------------------- what the others make of it (follows.js)
 export const AFTER = {
+  ...AFTER_ROAD,
   'lost to the wolf'(T, e, n) {
     T.lives.happened({
       who: [e.mind],

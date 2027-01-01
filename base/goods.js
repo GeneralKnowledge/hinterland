@@ -520,6 +520,8 @@ export const KINDS = {
     },
   },
   boot: { make: b => boot(b, 0, 0, 0.4, true) },
+  // folded, and closed with a drop of wax
+  letter: { make: b => b.block(0, 0.01, 0, 0.24, 0.02, 0.16, { ...rag(5), yaw: 0.4 }).block(0, 0.03, 0, 0.04, 0.008, 0.04, { ...rag(3), yaw: 0.4 }) }, // prettier-ignore
   bucket: { make: b => bucket(b, true) },
   basket: {
     make: b => {

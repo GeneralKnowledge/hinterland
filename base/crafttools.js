@@ -314,6 +314,8 @@ export const USES = {
     ...[1, -1].map(e => ({ thing: 'hold', hands: [e], keys: [{ u: 0, end: [e * 0.15, 0.685, 0.8 + e * 0.06], from: [e * 0.15, 0, 0.72], face: FWD }, { u: 0.5, end: [e * 0.15, 0.685, 0.8 - e * 0.06], from: [e * 0.15, 0, 0.72] }] }))] },
   // ---- tools on the way to work and back. What is heavy at one end is held close to that end, and it hangs there; what is long lies on the shoulder
   ...Object.fromEntries([['axe', 0.36, 0.017, 0.6], ['pick', 0.34, 0.018, 0.5], ['hammer', 0.12, 0.014, 0.72]].map(([thing, up, r, y]) => [`has-${thing}`, { long: 1, walks: true, things: [{ thing, ...right, grips: [{ at: [0, up, 0], r }], keys: [{ u: 0, end: [0.255, y, 0.2], from: [0.25, y + 0.1, -0.5], face: DOWN }] }] }])),
+  // upright before one, so that it is seen
+  'has-rollingpin': { long: 1, walks: true, things: [{ thing: 'rollingpin', ...right, keys: [{ u: 0, end: [0.2, 1.36, 0.36], from: [0.22, 0.98, 0.26], face: DOWN }] }] },
   ...Object.fromEntries([['spade', 0.016], ['hoe', 0.0155], ['rake', 0.0145], ['fork', 0.016], ['scythe', 0.016]].map(([thing, r]) => [`has-${thing}`, { long: 1, walks: true, things: [{ thing, ...right, grips: [{ at: [0, -0.35, 0], r }], keys: [{ u: 0, end: [0.2, 1.72, -0.42], from: [0.22, 1.12, 0.36], face: DOWN }] }] }])),
   // ---- from hand to hand (handover.js): begun by both at the same moment, over at the same moment. gives: it leaves them half way; takes: it comes then
   ...Object.fromEntries([['bale', 1.02], ['crate', 1.0], ['ashlar', 1.0]].flatMap(([thing, y]) => {

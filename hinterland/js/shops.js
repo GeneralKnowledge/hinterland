@@ -43,6 +43,15 @@ export class Shops {
     const { city } = this;
     city.s.shops = {};
     for (let i = 104; i < 705; i++) if (shopAt(i)) city.s.shops[i] = { c: HOUSES[i] ?? (made(i) ? MAKERS[floor(city.dice(i)(13) * MAKERS.length)] : 'stall') }; // prettier-ignore
+    // the years before count too: some have been learning for a while
+    const { houses } = this,
+      fits = p => houses.lives(houses.house(p)) && houses.house(p).f.length > 2,
+      young = [...houses.of.keys()].filter(p => houses.age(p) >= 14 && houses.age(p) < 19 && !houses.wed(p) && fits(p) && !shopAt(city.place(p))); // prettier-ignore
+    for (let i = 200; i < 330 && young.length; i++) {
+      if (this.r() > 0.25 || !this.#room(i)) continue;
+      const [p] = young.splice(floor(this.r() * young.length), 1);
+      this.#binds(i, p, this.day - floor(this.r() * LONG));
+    }
   }
   // What is made or sold there, or null where it is shut.
   craft(i) {
@@ -113,14 +122,16 @@ export class Shops {
     if (age >= 18 || this.r() > 0.35) return false;
     const l = Object.keys(this.s).map(Number).filter(i => this.#room(i)); // prettier-ignore
     if (!l.length) return false;
-    const i = l[floor(this.r() * l.length)],
-      o = this.s[i],
+    this.#binds(l[floor(this.r() * l.length)], p, this.day);
+    return true;
+  }
+  #binds(i, p, since) {
+    const o = this.s[i],
       m = this.city.who(i),
       from = this.houses.of.get(p);
-    (o.ap ??= []).push([p, this.day, null, from]);
+    (o.ap ??= []).push([p, since, null, from]);
     this.houses.joins(p, this.houses.of.get(m));
     this.houses.notes(this.houses.house(m), 'apprentice', this.houses.person(p).name, o.c);
-    return true;
   }
   // What they have learned goes along, wherever they go.
   takes(p) {

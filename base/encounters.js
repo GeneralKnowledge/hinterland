@@ -31,13 +31,13 @@ const past = (H, n, kind, days = 30, r = LAND) => H.trade.ledger?.deeds({ kind, 
   fresh = (H, p, key) => !H.has(p, key),
   side = (H, h) => H.trade.s.nodes[h.node].side,
   // From one hand into another: a person, a band, or the purse of a place.
+  // Nobody makes any, and none is gone: where there is nobody left to take it, it stays where it is.
   hands = (H, p, n, to) => {
-    const c = max(0, min(floor(p.coin), n));
+    const c = max(0, min(floor(p.coin), n)),
+      has = typeof to === 'string' ? (H.trade.gang(to) ?? H.trade.s.nodes[to]) : to;
+    if (!has) return 0;
     p.coin -= c;
-    if (typeof to === 'string') {
-      const g = H.trade.gang(to);
-      g ? (g.loot += c) : H.trade.purses.put(to, c);
-    } else if (to) to.coin += c;
+    has.coin = (has.coin ?? 0) + c;
     return c;
   },
   food = (H, node, n) => (H.trade.s.nodes[node].stock.food += n),
@@ -121,6 +121,7 @@ export const ROAD = {
         writes(H, h, p, 'go', { kin: h.kin, cause: h.cause });
         return H.ends(h, 'brought home');
       }
+      if (!gang(H, h.gang)) return H.ends(h, 'passed'); // there is none of them left, and nobody on the hill
       const n = won ? 0 : stripped(H, h, p);
       writes(H, h, p, won === 'away' ? 'away' : won ? 'won' : 'go', { lies: true, gang: h.gang, n });
       H.ends(h, won === 'away' ? 'away' : won ? 'won' : 'robbed');
@@ -188,6 +189,7 @@ export const ROAD = {
       ROAD.warned.came(H, h, p);
     },
     paid(H, h, p) {
+      if (h.gang && !gang(H, h.gang)) return ROAD.warned.goes(H, h, p);
       const n = hands(H, p, h.sum, h.gang ?? h.home);
       writes(H, h, p, 'pay', { n, gang: h.gang, boss: h.boss, side: h.side });
       H.ends(h, 'paid');
@@ -402,7 +404,7 @@ export const ROAD = {
         can: h => h.asked,
         much: (H, h, p) => (H.poor(p) ? 0.9 : 0.1) - 0.5 * p.care,
         does(H, h, p) {
-          p.coin += h.sum;
+          h.sum = H.trade.purses.gives(h.node, p, h.sum); // it was earned here
           writes(H, h, p, 'coin', { dead: h.dead, to: h.to, n: h.sum });
           H.ends(h, 'kept');
         },
@@ -410,7 +412,7 @@ export const ROAD = {
       leave: { much: () => 0.3, does: (H, h) => H.ends(h, 'passed') },
     },
     there(H, h, p) {
-      H.trade.purses.put(h.to, h.sum);
+      h.sum = H.trade.purses.pay(h.node, h.to, h.sum);
       writes(H, h, p, 'carry', { dead: h.dead, to: h.to, n: h.sum, ...(h.gang && { gang: h.gang, boss: h.boss }) }); // prettier-ignore
       H.ends(h, 'brought');
     },
@@ -518,7 +520,7 @@ function gets(H, h, p, who) {
   if (who === 'both') (give(h.an, n / 2), give(h.bn, n / 2));
   else if (who === 'me') {
     if (h.good === 'food') p.bread += n / 2;
-    else p.coin += coin = 4;
+    else coin = H.trade.purses.gives(h.node, p, 4);
   } else give(who === 'a' ? h.an : h.bn, n);
   const won = who === 'a' ? [h.a, h.other] : [h.b, h.second],
     lost = who === 'a' ? [h.b, h.second] : [h.a, h.other];

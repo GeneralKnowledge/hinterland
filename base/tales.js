@@ -169,7 +169,7 @@ export class Tales {
       else if (t.bird || this.r() > o.heard / (o.heard + 1)) l[i] = { ...t, ...(o.as && { as: o.as }) };
       else o.heard = min(9, o.heard + 1);
     }
-    if (l.length > (KEEP[this.trade.node[id]?.kind] ?? 4)) l.splice(this.#least(l), 1);
+    while (l.length > (KEEP[this.trade.node[id]?.kind] ?? 4)) l.splice(this.#least(l), 1);
     this.#put(id, l);
     if (!named) return;
     // written down where it began, and told from there

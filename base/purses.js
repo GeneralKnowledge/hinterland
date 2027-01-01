@@ -110,6 +110,9 @@ export class Purses {
     let n =
       sum(Object.values(s.nodes)) +
       sum(s.parties) +
+      sum(s.parties.flatMap(p => p.found ?? [])) + // what they have picked up by the way
+      sum(s.lies ?? []) + // and what still lies with the dead, or is looked after for whoever asks (lies.js)
+      sum(s.kept ?? []) +
       sum(s.gangs) +
       sum(s.pedlars?.list ?? []) +
       sum(s.road ?? []);

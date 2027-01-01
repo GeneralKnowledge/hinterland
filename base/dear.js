@@ -279,12 +279,14 @@ export class Dear {
       own = ['ruler', 'mate', 'child'].includes(of),
       P = pomp({ of, power: of === 'ruler' ? all : own ? 0.6 * all : 0.25 * all, coin: own ? c.chest + (h?.coin ?? 0) : (h?.coin ?? 20), taste: c.style?.pomp ?? 0.4, dear }); // prettier-ignore
     let left = P.spent;
+    const had = c.chest + (h?.coin ?? 0);
     if (own) {
       const n = Math.min(left, c.chest * 0.6);
       c.chest = tidy(c.chest - n);
       left -= n;
     }
     if (h) h.coin = tidy(Math.max(0, h.coin - left));
+    trade.purses.put(C.seat, had - c.chest - (h?.coin ?? 0)); // to those who bake, and dig, and sew, and sing
     return P;
   }
   // Those of the streets who were fond of them, and will remember it.

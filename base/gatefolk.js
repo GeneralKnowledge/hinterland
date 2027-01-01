@@ -128,8 +128,10 @@ export class GateFolk {
     this.edge.folk = Math.max(0, this.edge.folk - 1);
     if (left.length)
       this.#tell({ who: left.map(q => this.mind(q)), thing: p.name, living: 1, did: 'wept', loss: 0.9 });
-    if (!h.folk.length) this.edge.homes = this.homes.filter(q => q !== h);
-    else if (!left.length) this.leaves(h, 'alone');
+    if (!h.folk.length) {
+      this.edge.homes = this.homes.filter(q => q !== h);
+      this.trade.purses.put(this.id, h.coin); // whoever buries them has it
+    } else if (!left.length) this.leaves(h, 'alone');
   }
 
   // ---- every day
@@ -389,7 +391,10 @@ export class GateFolk {
         years = (trade.day - h.day) / YEAR;
       this.#tell({ who: hands.map(q => this.mind(q)), thing: by ?? 'the guards', living: 1, did: bold > 0.6 ? 'stood' : bold > 0.3 ? 'held' : 'ran', loss: 0.75, danger: 0.4, came: 1, common: 0.6 }); // prettier-ignore
       h.torn = Math.floor(trade.day);
-      if (h.coin > 1) h.coin *= 0.7; // what was lost under it
+      if (h.coin > 1) {
+        trade.purses.put(this.id, 0.3 * h.coin); // what was lost under it, and found by whoever cleared it away
+        h.coin *= 0.7;
+      }
       if (h.pits?.length > 1) this.#tell({ who: hands.map(q => this.mind(q)), thing: by ?? 'the guards', living: 1, did: 'held', loss: 0.9, wrong: 0.2, facts: { pits: h.pits.length } }); // prettier-ignore
       h.pits = [];
       // whoever has lived there for long, or has nothing else, puts it up again the week after

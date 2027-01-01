@@ -393,6 +393,7 @@ export class Bands {
     for (const m of b.men) m.hp = Math.min(0.95, m.hp + 0.2);
     this.#nights(b, day, season, had);
     this.#work(b, day, luck, season);
+    if (!b.men.length) return; // whoever was left did not come through the night
     // What the wood does to them. It counts for more when things are bad.
     const need = had < n ? 1 : had < n * 3 ? 0.5 : 0.15,
       v = this.r();

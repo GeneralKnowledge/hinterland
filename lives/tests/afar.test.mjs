@@ -93,3 +93,21 @@ test('whoever is looked at askance has reason to go, and some do; others teach, 
   const s = L.afar.r.schools.at(-1);
   assert.ok(s.end === null && l.includes(s.by), 'one of them goes on with it');
 });
+test('what they brought can be lost, and whoever finds it and keeps it has something everybody knows again', () => {
+  let n = 0;
+  for (let s = 1; s < 20 && n < 2; s++) {
+    const L = run(s, 0.1, null, { all: true, past: true }), // with everything in it, unlike the worlds above
+      { b } = L,
+      t = b.w.things.find(o => o.kind === 'heirloom' && o.end === null),
+      owner = t && L.slots.holder(t.id),
+      q = owner && L.grown().find(x => L.home(x) !== L.home(owner) && b.place(x) === b.place(owner));
+    if (!q) continue;
+    const e = b.tell('keptit', { by: q, to: owner, what: t.kind, place: b.place(q), more: { thing: t.id } });
+    b.pass(t.id, 'own', q, e);
+    L.step();
+    assert.ok(L.slots.r.loose.some(x => x.t === t.id) || L.slots.holder(t.id) !== q);
+    for (let i = 0; i < 30; i++) L.step();
+    n++;
+  }
+  assert.equal(n, 2);
+});

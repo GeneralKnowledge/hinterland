@@ -64,7 +64,8 @@ export class Folk {
       p = { id, name: this.trade.name('folk', not), node, care: this.r(), coin: Math.floor(4 + 30 * this.r() ** 2), bread: 4 + Math.floor(4 * this.r()), ...o }; // prettier-ignore
     p.coin = this.trade.purses.take(node, p.coin); // it was in the place already
     s.folk[id] = p;
-    (this.home[node] ??= []).push(p);
+    // in a game that has just been read back nobody has asked yet who lives where (at): then they are found there with the others
+    if (this.of === s.folk) (this.home[node] ??= []).push(p);
     return p;
   }
   // What two people are to each other: from 0, nothing, to 1, very close. It stays as it is.

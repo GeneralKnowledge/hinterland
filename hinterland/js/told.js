@@ -826,13 +826,13 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       );
     case 'blood feast':
       return up(
-        `There are fires inside the stakes at ${to}, and drums, and the gate stands open. ${by} are feasting, and nobody asks on what.`,
+        `There are fires inside the stakes at ${to}, and drums, and the gate stands open. ${up(by)} are feasting, and nobody asks on what.`,
       );
     case 'went to free':
       return up(`${e.n} men have marched for ${to}, to fetch out whoever is still alive inside the stakes.`);
     case 'gave themselves up':
       return up(
-        `${e.n} men went in at the open gate of ${to} and it was shut behind them. ${by} stood on the roofs with torches. The men laid down their arms.`,
+        `${e.n} men went in at the open gate of ${to} and it was shut behind them. ${up(by)} stood on the roofs with torches. The men laid down their arms.`,
       );
     case 'came home maimed':
       return up(`${e.n} men came back to ${to}, on carts and on foot. Not one of them has a right arm.`);

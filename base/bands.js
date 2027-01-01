@@ -248,7 +248,7 @@ export class Bands {
       lives.becomes(who.id, m.i);
       who.gone = 'wild';
     }
-    N.folk -= 1;
+    N.folk = Math.max(0, N.folk - 1);
     return m;
   }
   // from: { e, ...what LEAVES says of it }, where a deed drove them out.

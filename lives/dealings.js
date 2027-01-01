@@ -90,7 +90,8 @@ export class Dealings {
         was = old && L.believed(old).by,
         k = hear(p, e, how),
         ev = b.get(e);
-      if (ev.more?.quiet && p === ev.to && was !== undefined && was !== ev.by && L.believed(k).by === ev.by)
+      // what was told in confidence was told to them by whoever it is about: nothing comes out by that
+      if (ev.more?.quiet && ev.kind !== 'confided' && p === ev.to && was !== undefined && was !== ev.by && L.believed(k).by === ev.by)
         this.#out(p, ev, was);
       return k;
     };

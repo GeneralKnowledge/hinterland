@@ -13,11 +13,12 @@ const { Trade } = await import('base/trade.js'),
   all = (t, kind) => t.ledger.s.deeds.filter(e => e.kind === kind);
 
 // Some worlds as they stand after so many days: made once, only looked at.
-const later = [1, 2, 3].map(seed => {
-  const t = world(seed);
-  t.advance(t.day + 160);
-  return t;
-});
+const after = seed => {
+    const t = world(seed);
+    t.advance(t.day + 160);
+    return t;
+  },
+  later = [1, 2, 3].map(after);
 // One that is one's own: caught, tamed so far.
 function own(t, o = {}) {
   const h = t.horses.in(t.horses.herds[0]).find(h => t.horses.age(h) > 3);
@@ -69,11 +70,16 @@ test('every horse stays one animal, somewhere, in one state', () => {
 });
 test('riders come down, and their horses do different things about it', () => {
   const kinds = ['thrown', 'empty saddle', 'rider found', 'horse found', 'horse stolen', 'joined the herd'],
-    n = kinds.map(k => later.reduce((a, t) => a + all(t, k).length, 0));
+    count = l => kinds.map(k => l.reduce((a, t) => a + all(t, k).length, 0)),
+    worlds = [...later];
+  // most ride on with the others: what else a horse may do is rare, and is looked for in more worlds if need be
+  while (worlds.length < 12 && count(worlds).filter(Boolean).length < 4)
+    worlds.push(after(worlds.length + 1));
+  const n = count(worlds);
   assert.ok(n[0] > 0 && n[1] > 0 && n[2] > 0, String(n));
   assert.ok(n.filter(Boolean).length >= 4, String(n));
   // and whoever hears of it can say it
-  for (const t of later)
+  for (const t of worlds)
     for (const k of [...kinds, 'horse sold', 'accused over a horse', 'broke loose', 'horse died'])
       for (const e of all(t, k)) {
         const s = told(

@@ -276,6 +276,7 @@ export class Wants {
     const o = this.#near(this.g.st, 4);
     if (!o || this.#today(o.p) || !o.kind) return;
     this.spoke = floor(this.g.date());
+    this.bids = o.p.id;
     this.g.hint(`${o.p.name}: ${ASK[k]}`, 7);
   }
   hands(st) {
@@ -300,7 +301,8 @@ export class Wants {
       return [[`Give ${name} something for the table`, () => this.#pays(o, owes)]];
     if (n < 0.3 || this.#today(o.p)) return [];
     const what = { hungry: `Ask ${name} for something to eat`, cold: `Ask ${name} for a place by the fire`, tired: `Ask ${name} where one can sit down` }; // prettier-ignore
-    return [[what[k], () => this.#asks(o, k), true]];
+    const bid = this.bids === o.p.id && this.spoke === floor(this.g.date()) && o.kind;
+    return [[bid ? `Go in with ${name}` : what[k], () => this.#asks(o, k), true]];
   }
   // The same on the page of somebody they are talking to (village.js).
   lines(name) {

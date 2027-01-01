@@ -246,6 +246,7 @@ export class Residents {
       if (now) now.at = Math.floor(trade.day);
       this.#meets(to, node, now, was === to);
       if (was === to) trade.homeagain.comes(to, now, o.e);
+      trade.follows?.home(to);
       return this.person(to);
     }
     // they know their people there, and there is no room: they wait for some on the road, or go on where a place takes nobody in

@@ -67,6 +67,10 @@ export class Owns {
     const i = key.indexOf(':');
     return this.from[key.slice(0, i)]?.gives(key.slice(i + 1), to);
   }
+  // Alive, and in no place now: with a band, or on a road.
+  away(id) {
+    return this.#person(id) && !this.is(id) && !!this.awaits(id);
+  }
   // What somebody is called now who had another name in the book a moment ago.
   now(id) {
     return this.last?.[0] === id ? this.last[1] : id;
@@ -76,6 +80,7 @@ export class Owns {
     this.last = [a, b];
     for (const kind in this.from) this.from[kind].renamed?.(a, b);
     this.trade.homeagain?.renamed(a, b);
+    this.trade.follows?.renamed(a, b);
     const { s } = this;
     for (const w of s.words) for (const f of ['by', 'to']) if (w[f] === a) w[f] = b;
     for (const y of s.yours) if (y.to === a) y.to = b;
@@ -174,12 +179,15 @@ export class Owns {
       const { open, last } = this.trade.s.cases[id];
       if (open.some(c => c.why === e) || last.some(c => c.why === e)) return true;
     }
-    return this.s.yours.some(y => y.e === e);
+    return this.s.yours.some(y => y.e === e) || !!this.trade.follows?.s.waiting.some(o => o.taken?.why === e);
   }
   taken({ by, to, what, n = 1, key, why, saw = [], worth = (GOODS[what]?.coin ?? 1) * n }) {
     const { trade } = this,
       q = this.is(to),
       N = q && trade.node[q.node];
+    // one of the two is away: then it has to wait until they are there again (follows.js)
+    for (const as of ['to', 'by'])
+      if (by !== to && this.away({ to, by }[as]) && !this.#answered(why)) return void trade.follows.waits({ to, by }[as], { as, taken: { by, to, what, n, key, why, saw, worth } }); // prettier-ignore
     if (!q || by === to || this.#answered(why)) return null;
     if (by === 'you') {
       const y = { e: why, to, name: q.name, node: q.node, what, n, key, day: floor(trade.day), ...(saw.length && { known: floor(trade.day) }) }; // prettier-ignore

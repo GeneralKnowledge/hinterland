@@ -477,19 +477,53 @@ function hush(T, n, days, k, why) {
   N.hush = { from: Math.ceil(T.day - 1e-6), day: round(T.day + days), k, why }; // from the next morning on
 }
 
+const LATE = 2, // days after which a whole place makes nothing of a deed any more
+  FAR = 4000, // metres
+  // the lines about what is somebody's own, and who it is in the deed
+  OWN = { 'horse stolen': 'to', 'horse killed': 'to', 'looked in the bags': 'to', 'never paid back': 'mind', 'paid back': 'mind', 'owned to it': 'by' }; // prettier-ignore
 export class Follows {
   constructor(trade) {
     this.trade = trade;
     if (trade.ledger) trade.ledger.hears('follows', e => this.#hears(e));
   }
+  // A line answers each deed once, and keeps which (s.answered). How late it may do so is another question, and belongs to the line: a town is not afraid today of
+  // what happened in spring, but a debt, a theft or a death is as much somebody's own when they hear of it after years (OWN). Such a deed waits for whom it
+  // concerns as long as they are away: s.waiting = [{ of: who, e: the deed, or taken: what owns.js was told, as: whether they took it or it was theirs, day }].
+  get s() {
+    return (this.trade.s.follows ??= { answered: {}, waiting: [] });
+  }
+  waits(of, o) {
+    const { waiting } = this.s;
+    waiting.push({ of, day: Math.floor(this.trade.day), ...o });
+    if (waiting.length > 150) waiting.shift();
+  }
+  // Somebody is home again, and hears what concerns them.
+  home(id) {
+    const { s } = this,
+      l = s.waiting.filter(o => o.of === id);
+    s.waiting = s.waiting.filter(o => o.of !== id);
+    for (const o of l) o.e ? this.#hears(o.e) : this.trade.owns.taken({ ...o.taken, [o.as]: id });
+  }
+  renamed(a, b) {
+    for (const o of this.s.waiting) {
+      if (o.of === a) o.of = b;
+      for (const k of ['to', 'mind', 'by']) if ((o.e ?? o.taken)[k] === a) (o.e ?? o.taken)[k] = b;
+    }
+  }
   #hears(e) {
     const f = TABLE[e.kind],
-      T = this.trade;
-    if (!f || e.day < T.day - 2) return;
+      T = this.trade,
+      own = OWN[e.kind];
+    if (!f) return;
+    if (own && T.owns?.away(e[own])) return this.waits(e[own], { e: { ...e } });
+    const done = (this.s.answered[e.kind] ??= []);
+    if (done.includes(e.id) || (!own && e.day < T.day - LATE)) return;
+    done.push(e.id);
+    if (done.length > 12) done.shift();
     // where it happened: whatever says so
     const n = T.node[e.node] ?? T.node[e.to] ?? T.nearNode(e),
       N = T.s.nodes[n?.id];
-    if (N && hypot(n.x - e.x, n.z - e.z) < 4000) f(T, e, n, N, T.s.sides[N.side]);
+    if (N && (own || hypot(n.x - e.x, n.z - e.z) < FAR)) f(T, e, n, N, T.s.sides[N.side]);
   }
   // Every morning, before anything else.
   dawn() {

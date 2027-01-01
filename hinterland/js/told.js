@@ -216,6 +216,10 @@ export function told(e, name, when) {
       return up(
         `${e.name} of ${name(e.node)} came home with ${holds(e.took, i => ARMS[i].name)}, out of ${e.to === 'you' ? 'your' : 'somebody’s'} chest, in a cabin where nobody was.`,
       );
+    case 'took a stranger in':
+      return up(`${e.name} of ${name(e.node)} had ${e.to === 'you' ? 'you' : 'a stranger'} in by the fire${e.fed ? ', and shared what was in the pot' : ', and there was nothing in the pot'}.`); // prettier-ignore
+    case 'paid back a meal':
+      return up(`you went back to ${e.name} of ${name(e.node)}, who had once had you in, with something for the table.`); // prettier-ignore
     case 'brought it back':
       return up(
         `${e.name} of ${name(e.node)} went out to a cabin and put ${holds(e.took, i => ARMS[i].name)} back into the chest there.`,

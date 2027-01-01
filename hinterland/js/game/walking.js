@@ -100,6 +100,7 @@ export function walking(g) {
   function walk(dt, want = g.shell.hands.want()) {
     if (g.flight.on) return g.flight.step(dt);
     if (g.life.aboard) return g.life.row(dt, want);
+    if (g.life.now?.table?.seated(dt, want)) return; // on a bench, among others (life/table.js)
     if (vale.rooms.now?.club?.walks?.(dt, want)) return; // in the ring of a fighting pit
     old.lent = Math.min(1, Math.hypot(want.x, want.z));
     if (weather.held || st.out) return;
@@ -110,7 +111,9 @@ export function walking(g) {
     const deep = Math.max(0, wetness(st.x, st.z) - st.y),
       slow = 1 - 0.6 * smooth(0.22, 1.1, deep);
     body.walk *= slow;
-    body.jog *= slow * g.quarry.legs;
+    const { jog, walk } = g.wants.legs;
+    body.walk *= walk;
+    body.jog *= slow * Math.min(g.quarry.legs, jog);
     if (old.on && body.ground) old.doorways();
     const { x, y, z } = st,
       stood = body.ground;

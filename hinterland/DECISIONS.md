@@ -459,6 +459,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **A great night is beside the ordinary evenings, not instead of them** (Reuben, 30 December 2026). People are the ropes: they shove a boxer back in and never knock him down. The hundreds who come from outside are nameless and pay out of the city's purse; most of them only sway, so that a full house costs about twice what an ordinary evening costs to draw.
 - **Fights without end count for nothing.** They are there so that Reuben can judge the movements (30 December 2026). The world is set aside meanwhile. Footwork and limbs that go through each other are not touched before he has looked.
 - **Nobody in the pit is asked twice.** People box for coin, for fame, because they owe, or because they were dragged there; the city does all of it by itself, and whoever plays may too. It is not punished by a rule, but it is remembered by those it was done to.
+- **The first evening behind the pit is set, and everything after it is not** (Reuben, 1 January 2027: a slice of the pit that one can give to others to try, twenty to thirty minutes). A life that begins there
+  begins with two names on the slate, a friend and somebody who is not one; who they are, who pays for a fall, who stands there at night and how the bout ends come out of who likes whom, who has
+  coin and who boxes better. Whoever comes up to whoever plays has a reason that is so already (`base/pitcalls.js`), and says it out loud; there is no list of things to do.
 - **Judgement and paper** (Reuben, 30 December 2026: "Yes please", to step 3 of the plan for more buildings and jobs). Five houses that stood empty are the city's own: courthouse,
   hall, record house, scribe and post. They add no second record of anything. The debts, the doors and the judgements of a street *are* its papers, and only what is wrong with one is
   kept, with who paid for it; so a false deed really moves a house, and the copy really moves it back. Hands count only in a city that is ruled by many; elsewhere they are held up
@@ -606,6 +609,18 @@ Reuben: "A person should never become a population number simply because they mo
 - **A village of `lives/` takes only its own home.** Strangers go on.
 - **What a deed sets off is found by looking, not by a framework.** A reaction hears a deed once, when it is written (`base/follows.js`), and may write another. It ends because each asks for something that gets used up: a person, coin, a chance, some days.
 
+## Tired, cold and hungry (1 January 2027)
+
+Reuben: "Gentle needs", no bars, and social: people invite you to eat.
+
+- One day without is nothing. After two one feels it, and a meal, a fire or a night's sleep puts it right at once. Nothing of it kills, and nobody is stopped from anything.
+- Each does one thing one can feel with the hands: hunger takes the breath out of running, cold keeps small wounds open and slows the legs, and tiredness slows a blow.
+- It is said in one sentence when it begins and one when it is bad; then it is silent. How one is stands at the top of "You".
+- What a night is worth depends on where one lies: the roof, its holes, the rain, the fire, the bed. In the morning one hears what was wrong.
+- Time that passed without the traveller (a jump, a prison, a long way by cart) never starves them: somebody gave them something.
+- Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
+- Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
@@ -645,6 +660,22 @@ The chosen world is saved whole. The game never runs the generator, neither whil
   of other people, and another when a town is given up today. Nothing about it is rolled with the dice of the city: its houses are the same ones as before. When the grown island has more cities, the rule in `base/again.js` can hold for them.
 - What they keep of home besides their houses (customs, food, words) is `ways` in a ward, in the form of `base/faraway.js` (strangers from far lands). It is still empty here.
 
+## The first half hour (1 January 2027)
+
+Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twenty to thirty minutes of things to do, so that people can play it and say what they think.
+
+- **Begin chooses for you.** While the title is being read, worlds are lived through in the background (`js/life/first.js`) until the morning of a feast in one of them, and the
+  life with the most going on that morning is taken. "Choose a life yourself" is a small button beside it.
+- **Why a feast.** It is the one day that has a beginning, an hour everybody waits for and an end, and on which the whole village sits together: whoever one has fallen out with included.
+- **Nothing is staged for it.** Whoever walks up to the player has a reason that is in the village's book (`js/life/business.js`): a debt, a theft, a quarrel, something they know.
+  Every answer goes back into the book. Whoever has no reason stays away, so a dull world is not chosen in the first place.
+- **They come to you.** A beginner does not know whom to ask. At most one at a time, with a minute or two between them, in front of one and not from behind, and never while
+  one is indoors, fishing, riding or sitting. After the first day a few a day, far apart.
+- **No list of tasks.** What was agreed stands among one's own thoughts. Nobody checks up on it but the people concerned.
+- **The feast waits for its hour.** It used to be over, in the book, the night before. Now what each house brings on the morning counts, and so does a vow spoken at table.
+- **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
+- **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
+
 ## What is on the screen
 
 Reuben, 1 January 2027: the screen and the menus have been neglected.
@@ -654,3 +685,8 @@ Reuben, 1 January 2027: the screen and the menus have been neglected.
 - Everything about oneself is in one book with five bookmarks (You, Things, People, Heard, Map). A new page about oneself gets a place in it and not a line in the pause menu.
 - How one feels is words, never a bar: `g.feels`.
 - How it is played is told one thing at a time when it is of use, once on a device (`teach.js`), and can be looked up line by line (`ways.js`). No paragraphs over the picture.
+- Talking (`base/parley.js`; Reuben chose this part on 1 January 2027): what they say stands first, then what can be done at once, and every other part is only named and opens when
+  it is chosen, so the page stays short. What must not be missed gets no `head`, or `open: true`. What they have heard is known to the traveller only once it has been asked about.
+- Whatever changes hands does so on one kind of page (`base/exchange.js`): theirs on the left, yours on the right, prices in a column, and the coin always in sight. What costs
+  something is opened before it is bought. What cannot be had is there all the same, pale, and says why. The shops, the merchant's cart and the chest at home use it; a new shop
+  or chest should too.

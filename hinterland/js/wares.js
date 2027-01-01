@@ -127,6 +127,7 @@ const weapon = (i, small) => ({
     give: st => arm(st, i),
   }),
   cloth = (what, id, small) => ({
+    icon: what === 'head' ? 'hat' : what,
     name: CLOTHES[what][id].name,
     cost: CLOTHES[what][id].cost,
     small,
@@ -134,6 +135,7 @@ const weapon = (i, small) => ({
     give: st => dress(st, what, id),
   }),
   SHIELD = {
+    icon: 'shield',
     name: 'a shield',
     cost: 12,
     small: 'Stops nearly everything that comes from in front. For use beside a one-handed weapon.',
@@ -141,6 +143,7 @@ const weapon = (i, small) => ({
     give: st => (st.shield = 1),
   },
   HELMET = {
+    icon: 'helmet',
     name: 'a helmet',
     cost: 14,
     small: 'A quarter off every blow.',
@@ -148,6 +151,7 @@ const weapon = (i, small) => ({
     give: st => (st.wear |= WEAR.helmet),
   },
   PLATES = {
+    icon: 'plates',
     name: 'plate armour',
     cost: 42,
     small: 'Half off every blow.',
@@ -155,6 +159,7 @@ const weapon = (i, small) => ({
     give: st => (st.wear |= WEAR.plates),
   };
 const TENT = {
+  icon: 'tent',
   name: 'a tent',
   cost: 9,
   small: 'Canvas, two poles and a rope. Pitch it anywhere that is level.',

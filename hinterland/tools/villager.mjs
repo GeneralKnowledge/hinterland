@@ -19,12 +19,15 @@ await p.addInitScript(() => {
   window.BASE_TEST = true;
   window.BASE_DETAIL = 64;
   window.run = n => { for (let i = 0; i < n; i++) game.update(1 / 30); }; // prettier-ignore
-  window.shown = () => [...document.querySelectorAll('button')].filter(e => e.getClientRects().length && !e.closest('[hidden]'));
+  window.shown = () =>
+    [...document.querySelectorAll('button')].filter(e => e.getClientRects().length && !e.closest('[hidden]'));
   window.reply = like => shown().find(e => like.test(e.textContent));
   window.page = () => [...document.querySelectorAll('.leaf')].find(e => !e.hidden)?.innerText ?? '';
 });
 await p.goto(s.url + 'hinterland/index.html');
-await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 200000 });
+await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+  timeout: 200000,
+});
 const look = async name => {
   if (!LOOK) return;
   await p.evaluate(() => (game.update(0.001), game.draw(true)));
@@ -38,6 +41,7 @@ await p.evaluate(seed => game.life.people({ seed, done: () => game.shell.play() 
 console.log(`      the villages took ${((Date.now() - t) / 1000).toFixed(1)} s`);
 await look('2-cast');
 console.log(await p.evaluate(() => page()));
+await p.evaluate(() => !shown().some(e => /^\S+, \d+$/.test(e.textContent)) && reply(/^Anybody/).click());
 const who = await p.evaluate(() => { const e = shown().find(e => /^\S+, \d+$/.test(e.textContent)); e.click(); return e.textContent; }); // prettier-ignore
 const w = Date.now();
 await p.waitForFunction(() => !!reply(/^Begin$/), null, { timeout: 60000 });
@@ -49,11 +53,13 @@ const at = await p.evaluate(() => { const v = game.life.now, d = game.village.do
 say(!at.rough && at.far < 6, `${who} stands ${at.far.toFixed(1)} m from their own door`);
 say(!at.body, 'and there is no second one of them about');
 await look('4-door');
-say(await p.evaluate(() => { const v = game.life.now, d = game.village.door(v.h); game.set({ x: d.x, z: d.z, y: game.ground.h(d.x, d.z) }); run(2); const h = v.hands(game.st)[0]; h?.act(); return !!h && /chest/.test(page()); }), 'the house and its chest'); // prettier-ignore
+say(await p.evaluate(() => { const v = game.life.now, d = game.village.door(v.h); game.set({ x: d.x, z: d.z, y: game.ground.h(d.x, d.z) }); run(2); const h = v.hands(game.st)[0]; h?.act(); return !!h && /In the house/.test(page()); }), 'the house and its chest'); // prettier-ignore
 await look('5-house');
 await p.evaluate(() => game.shell.play());
 const talked = await p.evaluate(() => {
-  const v = game.life.now, { L } = v, seen = [];
+  const v = game.life.now,
+    { L } = v,
+    seen = [];
   for (const q of L.grown()) { if (q === v.me) continue; const n = v.lines(q, () => {}).filter(x => x.act).length; if (n) seen.push([q, n]); } // prettier-ignore
   seen.sort((x, y) => y[1] - x[1]);
   if (!seen.length) return null;

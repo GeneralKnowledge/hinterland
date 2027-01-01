@@ -24,8 +24,15 @@ async function open() {
     };
     const open = q => [...document.querySelectorAll(q.split(',').map(x => '.leaf:not([hidden]) ' + x).join())]; // prettier-ignore
     window.text = () => open('p,small').map(e => e.textContent).join(' '); // prettier-ignore
+    window.seek = find => {
+      // also in those parts of a conversation that are only named (base/parley.js)
+      const chips = () => [...document.querySelectorAll('.leaf:not([hidden]) .chips button')];
+      let e = find();
+      for (let i = 0; !e && i < chips().length; i++) (chips()[i].click(), (e = find()));
+      return e;
+    };
     window.press = like => {
-      const e = open('button').find(e => like.test(e.textContent));
+      const e = seek(() => open('button').find(e => like.test(e.textContent)));
       if (!e) throw Error(`No ${like} on the page: ${text()}`);
       e.click();
     };
@@ -138,7 +145,11 @@ async function city() {
     press(/wrong one/);
     press(/^Go$/);
     run(90);
-    return { far: C.site.outside(game.st.x - C.at.x, game.st.z - C.at.z), label: gate(), shut: C.gates[0].shut };
+    return {
+      far: C.site.outside(game.st.x - C.at.x, game.st.z - C.at.z),
+      label: gate(),
+      shut: C.gates[0].shut,
+    };
   });
   say(out.far > 0 && out.shut === 1 && out.label === 'Call up to the gate', 'caught again: put outside, and the gate is shut'); // prettier-ignore
   await look(p, 'shut-out');

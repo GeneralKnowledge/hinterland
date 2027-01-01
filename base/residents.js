@@ -7,7 +7,7 @@
 // coin and bread are those of the whole household, and whatever is written into them goes there; whoever has gone or died has none, and is given none. gone = why sends them away for good, if they can go.
 //
 // Whoever leaves one place for good is on the road, and may be who comes to live in another: the same person, with what they have and what happened to them.
-// Those are kept, in trade.s.road, plain data: { id, day, from (node), why, coin, folk: [{ name, sex, born, kind, bold, mind }] }. A family goes together.
+// Those are kept, in trade.s.road, plain data: { id, day, from (node), why, e (a deed), coin, folk: [{ name, sex, born, kind, bold, mind }] }. A family goes together.
 import { hash } from './random.js';
 import { YEAR } from './world.js';
 
@@ -168,6 +168,7 @@ export class Residents {
       from: o.from,
       why: o.why ?? null,
       ...(o.to && { to: o.to }), // they know where they are going
+      ...(o.e && { e: o.e }), // the deed they left because of
       coin: o.coin ?? 0,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`;
@@ -199,6 +200,9 @@ export class Residents {
       );
     if (i < 0) return null;
     const [m] = road.splice(i, 1);
+    // wherever they end up, it is known what brought them there
+    const n = trade.node[node];
+    if (m.e && n) trade.note('came to live', n, { node, from: m.from, name: m.folk[0].name, n: m.folk.length, why: [m.e], w: 1 }); // prettier-ignore
     return { ...m, folk: m.folk.map(p => ({ ...p, age: (trade.day - p.born) / YEAR })) };
   }
   settles(p, mind) {

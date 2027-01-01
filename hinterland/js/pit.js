@@ -19,6 +19,7 @@ import { front, inside, DOOR, SIZE } from 'base/pithouse.js';
 import { hash } from 'base/random.js';
 import { spare } from 'base/spare.js';
 import { DESKS } from './desks.js';
+import { DAY } from './peoples.js';
 import { booth } from './game/booth.js';
 import { Friends } from './friends.js';
 import { Behind } from './pitback.js';
@@ -26,7 +27,6 @@ import { Beasts } from './pitbeasts.js';
 import { Corner, LEVEL } from './ringside.js';
 
 const { sin, cos, abs, hypot, floor, min, max, atan2, PI, exp } = Math,
-  DAY = 1800,
   MOST = 172, // bodies in there
   FULL = 760, // and on a great night, of whom all but the wall round the ring only stand there (base/packed.js)
   LITE = 0.62, // so much of that on a telephone
@@ -983,7 +983,6 @@ export class PitHouse {
     for (const n of bout.news) {
       if (n.what === 'hit') {
         now.heat = min(1, now.heat + 0.1 + 0.3 * n.hard);
-        now.last = 1 - bout.men[n.who].team; // who has landed it
         g.sound.thud?.((0.25 + 0.6 * n.hard) / (1 + (far / 5) ** 2));
       } else if (n.what === 'shoved') {
         now.heat = min(1, now.heat + 0.12);
@@ -1002,7 +1001,7 @@ export class PitHouse {
       if (n.what === 'found' || n.what === 'stabbed' || n.what === 'sliced') now.heat = 1;
       this.#foul(n);
       if (this.you?.man && n.who === this.you.man.i && n.what === 'broken') g.hint('Something in your hand goes, like a dry stick. It will not hit any more.', 5); // prettier-ignore
-      if (this.you?.man && n.who === this.you.man.i && (n.what === 'hit' || n.what === 'down')) this.you.felt = max(this.you.felt ?? 0, n.hard); // prettier-ignore
+      if (this.you?.man && (n.what === 'down' ? n.who === this.you.man.i : n.what === 'hit' && n.who !== this.you.man.i)) this.you.felt = max(this.you.felt ?? 0, n.hard); // prettier-ignore
     }
     bout.news.length = 0;
     now.heat += ((bout.stage === 'boxes' ? 0.3 : 0.15) - now.heat) * (1 - exp(-0.22 * dt));

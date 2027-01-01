@@ -163,6 +163,7 @@ const STAND = [
     'late',
   ];
 for (const kind of [
+  'made',
   'plea',
   'warned',
   'oldfolk',

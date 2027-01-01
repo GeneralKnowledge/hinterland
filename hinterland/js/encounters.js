@@ -10,17 +10,22 @@ import { GEAR, guise } from 'base/crowd.js';
 import { ROAD, named, toldOf } from 'base/encounters.js';
 import { KINDS, THINGS } from 'base/happens.js';
 import { GOODS } from 'base/everyday.js';
+import { WORDS } from 'base/waymade.js'; // what is said in those that nobody has written
 import { D, open, wind } from './asking.js';
 import { ROADS } from './roadwords.js';
 import { cry } from './roadcries.js';
 import { asked } from './specialwords.js'; // and puts its words with the others
 import './waysidewords.js'; // and so does this
 
+ROADS.made = WORDS;
+const callOf = h => ROAD[h.kind]?.callOf?.(h) ?? ROAD[h.kind]?.call ?? {}; // how they come
+
 const { sin, cos, floor, min, atan2 } = Math,
   FIRST = 540000, // ids of these people
   GAP = 0.35, // of a day between two meetings, at least
   CHANCE = 0.16, // sixteen times a day, once that has gone by
   SELDOM = 1 / 7, // how often it is one of those there is only one of (base/specials.js)
+  MADE = 2 / 3, // how often it is one of those put together from what has happened (base/waymade.js)
   BETWEEN = 3, // days between two of those, at least
   FAR = 230, // metres: whom one has left behind like this has not been met
   STOPS = 2.6, // metres from one, where they stop
@@ -65,7 +70,7 @@ export function called(h, trade, from) {
 
 export class Encounters {
   constructor(g, { hint, all, talk }) {
-    Object.assign(this, { g, hint, all, talk, kind: 'road', wait: 1, tick: null, out: new Map(), leaving: [], ids: new Map(), fight: null }); // prettier-ignore
+    Object.assign(this, { g, hint, all, talk, kind: 'road', wait: 1, tick: null, out: new Map(), leaving: [], still: [], ids: new Map(), fight: null }); // prettier-ignore
     g.encounters = this;
   }
   get trade() {
@@ -100,7 +105,7 @@ export class Encounters {
     if (!h) return null;
     H.mine.road = this.day;
     if (ROAD[h.kind].special) H.mine.seldom = this.day;
-    const { call } = ROAD[h.kind];
+    const call = callOf(h);
     h.at = open(g, ...(call.waits ? [34, 52, 0] : [44, 60, call.runs ? Math.PI : 0]));
     if (h.at && h.kind === 'rope') {
       // it takes a tree
@@ -144,10 +149,14 @@ export class Encounters {
     this.tick = tick;
     for (const h of this.own) this.#watch(h, calm);
   }
-  // None comes twice. Now and then it is one of the seldom ones, and those too when nothing else is left that fits.
+  // None of the written ones comes twice, and of the others there is always another, as long as anything happens. Now and then it is one of the seldom ones, and those too when nothing else is left that fits.
   #comes() {
     const due = this.day - (this.H.mine.seldom ?? -9) > BETWEEN,
       first = due && Math.random() < SELDOM;
+    if (!first && Math.random() < MADE) {
+      const h = this.begin('made');
+      if (h) return h;
+    }
     return this.begin(undefined, first) ?? (due ? this.begin(undefined, !first) : null);
   }
   #watch(h, calm) {
@@ -158,7 +167,7 @@ export class Encounters {
       lead = men?.[0];
     if (!h.did) {
       const d = lead ? D(lead, st) : D(h.at, st);
-      if (d < (ROAD[h.kind].call.waits ? 24 : 30) && !h.called) {
+      if (d < (callOf(h).waits ? 24 : 30) && !h.called) {
         h.called = true;
         this.hint(W.calls(this.words(h)), 6);
       }
@@ -217,7 +226,7 @@ export class Encounters {
     const W = ROADS[h.kind],
       w = this.words(h);
     this.#own(() => ROAD[h.kind].there(this.H, h, this.H.whose(h)));
-    const name = h.kind === 'plea' ? h.kin : h.kind === 'seeker' ? h.name2 : h.other;
+    const name = h.kind === 'plea' || h.kind === 'made' ? h.kin : h.kind === 'seeker' ? h.name2 : h.other;
     this.talk(() => ({ name, text: W.there(w), replies: [] }));
   }
 
@@ -226,7 +235,7 @@ export class Encounters {
   #men(h) {
     const was = this.out.get(h.id);
     if (was) return was;
-    const { call } = ROAD[h.kind],
+    const call = callOf(h),
       G = h.gang && this.trade.gang(h.gang),
       // whoever a band can spare, and its boss sends and does not come
       more = call.armed && G ? G.men.filter(m => m.n !== h.other && m.n !== h.boss) : null,
@@ -253,7 +262,7 @@ export class Encounters {
   step(dt) {
     const { st } = this.g;
     for (const h of this.own) {
-      const { call } = ROAD[h.kind],
+      const call = callOf(h),
         here = (!h.did || h.back || h.left === 'there') && h.at;
       if (!here) {
         if (this.out.has(h.id)) this.#off(h);
@@ -331,7 +340,7 @@ export class Encounters {
     const put = (h, m, o = {}) => {
       if (!this.ids.has(m.key)) this.ids.set(m.key, FIRST + this.ids.size);
       const id = this.ids.get(m.key),
-        call = ROAD[h.kind]?.call ?? {},
+        call = callOf(h),
         armed = call.armed || m.armed;
       let p = world.s.people[id];
       if (p?.name !== m.name) p = world.s.people[id] = { id, name: m.name, folk: h.gang && armed ? 'gang' : (h.side ?? this.trade.s.nodes[h.node]?.side), job: armed ? 'guard' : 'elder', home: null, health: 1, bold: armed ? 0.9 : 0.1, born: call.old ? -66 - (id % 12) : call.child ? -8 : -20 - (id % 41), grudge: {}, parents: [], keeps: 'road' }; // prettier-ignore
@@ -344,7 +353,7 @@ export class Encounters {
     for (const m of this.still) put(m.h, m, { act: undefined, doing: undefined, sprawls: true, armed: false, gear: GEAR.none, yaw: m.h.id % 6.28, mixes: (this.lain ??= {})[m.key] ??= laid(m.h.id, true) }); // prettier-ignore
     for (const h of this.own) {
       // who has to be helped up, and who cannot be
-      const lies = h.left === 'there' && !h.lies && !h.over ? { key: `${h.id} lies`, name: h.kin, ...h.spot } : (ROAD[h.kind].call.dead || (ROAD[h.kind].call.lies && !h.did)) && h.at ? { key: `${h.id} dead`, name: h.dead, ...h.at, ...(ROAD[h.kind].call.lies && { x: h.at.x + 1.2 * sin(h.at.yaw), z: h.at.z + 1.2 * cos(h.at.yaw) }) } : null; // prettier-ignore
+      const lies = h.left === 'there' && !h.lies && !h.over ? { key: `${h.id} lies`, name: h.kin, ...h.spot } : (callOf(h).dead || (callOf(h).lies && !h.did)) && h.at ? { key: `${h.id} dead`, name: h.dead, ...h.at, ...(callOf(h).lies && { x: h.at.x + 1.2 * sin(h.at.yaw), z: h.at.z + 1.2 * cos(h.at.yaw) }) } : null; // prettier-ignore
       if (lies) put(h, lies, { act: undefined, doing: undefined, sprawls: true, armed: false, gear: GEAR.none, yaw: h.id % 6.28, mixes: (this.lain ??= {})[lies.key] ??= laid(h.id, h.left !== 'there') }); // prettier-ignore
     }
   }
@@ -354,7 +363,7 @@ export class Encounters {
     m.gone = true;
     const { trade, H } = this,
       G = h.gang && trade.gang(h.gang),
-      armed = ROAD[h.kind].call.armed || h.lies;
+      armed = callOf(h).armed || h.lies;
     if (G && armed) {
       const i = G.men.findIndex(o => o.n === m.name);
       if (i >= 0) G.men.splice(i, 1); // there is one fewer of them, in the hills too
@@ -378,7 +387,7 @@ export class Encounters {
     const l = [],
       put = (id, thing, p) => p && D(p, at) < 200 && l.push({ id: `road ${id}`, kind: 'small', thing, sig: thing, x: p.x, z: p.z, yaw: p.yaw ?? 0, done: 1 }); // prettier-ignore
     for (const h of this.own) {
-      const { call } = ROAD[h.kind],
+      const call = callOf(h),
         { thing } = call;
       if (thing && !h.did && h.at)
         put(h.id, thing, h.kind === 'letter' || call.sole ? { ...h.at, x: h.at.x + 0.9 } : h.at);
@@ -463,7 +472,7 @@ export class Encounters {
   // A dog that stays by the one who lies there, or is being taken home: { id, kind, at, with } (happens.js draws it, with the other animals that go with somebody).
   beasts() {
     const { st } = this.g;
-    return this.own.filter(h => h.at && ROAD[h.kind].call.dog && (!h.did || h.left)).map(h => ({ id: `road ${h.id}`, kind: 'dog', coat: h.id % 4, at: h.at, with: () => (h.left ? { x: st.x, z: st.z, yaw: this.g.facing() } : { ...h.at, x: h.at.x - 0.6 }) })); // prettier-ignore
+    return this.own.filter(h => h.at && callOf(h).dog && (!h.did || h.left)).map(h => ({ id: `road ${h.id}`, kind: 'dog', coat: h.id % 4, at: h.at, with: () => (h.left ? { x: st.x, z: st.z, yaw: this.g.facing() } : { ...h.at, x: h.at.x - 0.6 }) })); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- what can be done
@@ -472,7 +481,7 @@ export class Encounters {
     if (!this.H || this.g.busy() || this.fight) return l;
     for (const h of this.own) {
       if (h.did && !h.back) continue;
-      if (ROAD[h.kind].call.dead) {
+      if (callOf(h).dead) {
         const d = D(h.at, st);
         if (d < 3.6) l.push({ d: 0.3, label: `Look at ${h.met ? h.dead : 'whoever lies there'}`, act: () => (this.g.one.play('kneel', {}), this.#talks(h)) }); // prettier-ignore
         continue;
@@ -499,14 +508,14 @@ export class Encounters {
       }
       const ways = over || h.did || h.over ? [] : H.ways(h).filter(k => W.ways[k]?.do);
       return {
-        name: ROAD[h.kind].call.dead ? h.dead : h.other,
+        name: callOf(h).dead ? h.dead : h.other,
         text: [].concat(W.met(w)),
         replies: ways.map(k => [
           this.#line(W.ways[k].do, w),
           () => {
             H.choose(h, k);
             // whoever lay there still does, when there is nothing more to be done about it
-            if (h.over && ROAD[h.kind].call.dead) this.still.push({ h, key: `${h.id} dead`, name: h.dead, ...h.at }); // prettier-ignore
+            if (h.over && callOf(h).dead) this.still.push({ h, key: `${h.id} dead`, name: h.dead, ...h.at }); // prettier-ignore
             over = !!(h.did || h.over);
             return [].concat(W.ways[k].says(this.words(h)));
           },
@@ -521,9 +530,10 @@ export class Encounters {
     const is = m => this.ids.get(m.key) === o.p.id,
       place = m => +m.key.split(' ')[1],
       m = this.leaving.find(is);
-    if (m) return cry(m.h.kind, 'bye', place(m));
+    if (m) return m.h.kind === 'made' ? WORDS.bye(this.words(m.h)) : cry(m.h.kind, 'bye', place(m));
     for (const h of this.own) {
       const i = (this.out.get(h.id) ?? []).findIndex(is);
+      if (i >= 0 && h.kind === 'made') return WORDS.hail(this.words(h));
       if (i >= 0) return cry(h.kind, h.back ? 'due' : h.left === 'there' ? 'leads' : 'hail', i);
       if (h.left === 'there' && !h.lies && is({ key: `${h.id} lies` })) return cry(h.kind, 'lies');
     }
@@ -539,8 +549,8 @@ export class Encounters {
     return [];
   }
   load() {
-    const h = this.own.find(h => h.left === 'carries' && h.kind === 'letter');
-    return h?.kind === 'letter' ? 'a letter' : null;
+    const h = this.own.find(h => h.left === 'carries' && (h.kind !== 'made' || h.want === 'bring'));
+    return h ? (h.kind === 'made' ? WORDS.load(this.words(h)) : 'a letter') : null;
   }
   clear() {
     this.out.clear();

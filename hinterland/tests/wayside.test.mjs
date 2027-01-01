@@ -121,7 +121,7 @@ test('each of them is met, and every answer has words, and no coin is made by an
     }
   assert.ok(met.length > 100, String(met.length));
 });
-test('none of them comes to the traveller twice, and when all have been there are no more', () => {
+test('none of the written ones comes to the traveller twice, and when all have been only those go on that the world makes', () => {
   const g = lands(),
     { H } = g.h,
     had = [];
@@ -130,8 +130,10 @@ test('none of them comes to the traveller twice, and when all have been there ar
     const m = g.e.begin() ?? g.e.begin(undefined, true);
     if (m) had.push(m.kind);
   }
-  assert.ok(had.length > 20, String(had.length));
-  assert.equal(new Set(had).size, had.length, had.join());
+  const once = had.filter(k => !ROAD[k].many);
+  assert.ok(once.length > 20, String(once.length));
+  assert.equal(new Set(once).size, once.length, once.join());
+  assert.ok(had.length > once.length);
   assert.ok(had.every(k => ROAD[k]));
 });
 test('in the land every way is gone by somebody, told, and ends; and somebody who asks for advice is given it in words', () => {

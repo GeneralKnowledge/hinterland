@@ -316,6 +316,7 @@ export function stops(g) {
           ['Small things: one that nobody has thought of', 'odd'],
         ].map(([n, k]) => [n, () => errands.go('happens', k)]),
         ...[
+          ['On the road: whoever has a reason today', 'made'],
           ['On the road: somebody begs you to come', 'plea'],
           ['On the road: three who give you three days', 'warned'],
           ['On the road: old people with rolling pins', 'oldfolk'],

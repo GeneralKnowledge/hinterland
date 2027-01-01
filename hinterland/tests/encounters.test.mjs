@@ -6,7 +6,7 @@ const { set, world, bad, game } = await import('./somebody.mjs'),
   { KINDS } = await import('base/happens.js'),
   { ROAD: ALL } = await import('base/encounters.js'),
   { WAYSIDE } = await import('base/wayside.js'),
-  ROAD = Object.fromEntries(Object.entries(ALL).filter(([k, K]) => !K.special && !WAYSIDE[k])), // the others: wayside.test.mjs, specials.test.mjs
+  ROAD = Object.fromEntries(Object.entries(ALL).filter(([k, K]) => !K.special && !K.many && !WAYSIDE[k])), // the others: wayside.test.mjs, specials.test.mjs
   { told } = await import('hinterland/js/told.js'),
   { ROADS } = await import('hinterland/js/roadwords.js'),
   { CRIES } = await import('hinterland/js/roadcries.js'),
@@ -207,7 +207,12 @@ test('whoever is not spoken to gives up, and nothing is held against anybody', (
 });
 
 test('everybody calls out something of their own, and says something else when they go', () => {
-  assert.deepEqual(Object.keys(CRIES).sort(), Object.keys(ALL).sort());
+  assert.deepEqual(
+    Object.keys(CRIES).sort(),
+    Object.keys(ALL)
+      .filter(k => !ALL[k].many)
+      .sort(),
+  );
   const said = Object.values(CRIES).flatMap(c => Object.values(c).flat());
   assert.equal(new Set(said).size, said.length, 'nobody says what another says');
   for (const [kind, { hail, bye }] of Object.entries(CRIES)) {

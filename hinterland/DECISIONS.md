@@ -519,10 +519,11 @@ Later the same day he asked for special encounters, "like in Fallout New Vegas a
 enough for a bunch of stuff not to repeat. [...] I don't know why run into the same random encounter 15 times, or even twice"; and that we should build upon the written ones rather than rely on the
 system for variety.
 
-- **To the traveller none comes twice.** Once is once, whatever became of it. When all that fit have been, nobody comes; the small happenings and everything else go on. Villagers, of whom there are
+- **To the traveller none of the written ones comes twice.** Once is once, whatever became of it. When all that fit have been, nobody comes; the small happenings and everything else go on. Villagers, of whom there are
   hundreds, may each have the same kind.
-- **So there have to be many, and they are written by hand** (`base/wayside.js`, 26 of them beside the first nine). In three worlds 31 to 36 of the 41 found what they need within sixty days.
+- **So there have to be many of those** (`base/wayside.js`, 26 of them beside the first nine). In three worlds 31 to 36 of the 41 found what they need within sixty days.
 - **Six there is only one of in a land** (`base/specials.js`). They are not jokes from outside: each needs something that is seldom so, and never comes to two people out of the same thing. One dog.
+- **Most of them nobody has written** (`base/waymade.js`; Reuben, 1 January 2027: made by the world, from what has already happened, as the quests are). A deed in the book brings somebody on to the road: the one it happened to, one of theirs, whoever saw it, did it, or is blamed for it. What they want and what they keep back follow from that, and can be seen on them and asked about. What one does is a deed too, so whoever was given bread is met again, and so is a place that waited in vain. The written ones stay among them, one in three, and when those are used up these go on.
 - **A cause is still asked for,** and what is done is still done: the robber somebody knits socks for leaves the band, the one who gives up moves into the village, soldiers sent round the hill bring the food back.
 
 ## What kept odd peoples from forming (31 December 2026)

@@ -12,7 +12,8 @@
 // Nobody walks along a ruler either, with the whole square to themselves: see drift().
 import { noise } from './random.js';
 
-const { hypot, max, min, sqrt, exp, floor, atan2 } = Math,
+const { max, min, sqrt, exp, floor, atan2 } = Math,
+  span = (a, b) => sqrt(a * a + b * b), // Math.hypot is many times slower, and this is asked thousands of times a picture
   CELL = 4,
   FAR = 6, // metres: further off nobody is minded
   SOON = 3, // seconds before two touch from which on they mind it (their tau0)
@@ -37,6 +38,8 @@ export class Weave {
     this.who = new Map();
     this.all = [];
     this.grid = new Map();
+    this.D = new Float64Array(LOOK);
+    this.Q = [];
     this.now = 0;
     this.dt = 0;
     this.turn = 0;
@@ -56,7 +59,7 @@ export class Weave {
   ) {
     let o = this.who.get(id);
     const dt = o ? this.now - o.now : 0;
-    if (!o || dt < 0 || dt > 0.6 || hypot(x - o.x, z - o.z) > 0.6 + 8 * dt)
+    if (!o || dt < 0 || dt > 0.6 || span(x - o.x, z - o.z) > 0.6 + 8 * dt)
       this.who.set(
         id,
         (o = {
@@ -81,7 +84,16 @@ export class Weave {
       o.vx += ((x - o.x) / dt - o.vx) * k;
       o.vz += ((z - o.z) / dt - o.vz) * k;
     }
-    Object.assign(o, { x, z, y, now: this.now, r, going, of, heavy, minds, firm });
+    o.x = x;
+    o.z = z;
+    o.y = y;
+    o.now = this.now;
+    o.r = r;
+    o.going = going;
+    o.of = of;
+    o.heavy = heavy;
+    o.minds = minds;
+    o.firm = firm;
     this.all.push(o);
     // where they are drawn is what the others see
     const i = floor((x + o.ox) / CELL) * 100003 + floor((z + o.oz) / CELL),
@@ -90,25 +102,54 @@ export class Weave {
     else this.grid.set(i, [o]);
     return o;
   }
+  // The nearest of those round somebody, at most LOOK of them: into this.Q, and how far off each is into this.D. Returns how many. No list is made for it: this
+  // is asked for everybody in a street, in every picture.
   #near(o, x, z) {
-    const l = [],
+    const { D, Q } = this,
       i = floor(x / CELL),
       j = floor(z / CELL);
+    let n = 0,
+      sorted = false;
     for (let a = -2; a <= 2; a++)
-      for (let b = -2; b <= 2; b++)
-        for (const q of this.grid.get((i + a) * 100003 + j + b) ?? []) {
+      for (let b = -2; b <= 2; b++) {
+        const c = this.grid.get((i + a) * 100003 + j + b);
+        if (!c) continue;
+        for (let m = 0; m < c.length; m++) {
+          const q = c[m];
           if (q === o || (o.of !== null && q.of === o.of)) continue;
-          const d = hypot(q.x + q.ox - x, q.z + q.oz - z);
-          if (d < FAR + q.r) l.push([d, q]);
+          const d = span(q.x + q.ox - x, q.z + q.oz - z);
+          if (!(d < FAR + q.r)) continue;
+          if (n < LOOK) {
+            D[n] = d;
+            Q[n++] = q;
+            continue;
+          }
+          // one too many: from here on they are kept in order, and the furthest falls out
+          if (!sorted) for (let k = 1; k < n; k++) this.#sinks(D[k], Q[k], k);
+          sorted = true;
+          if (d < D[n - 1]) this.#sinks(d, q, n - 1);
         }
-    if (l.length > LOOK) l.sort((p, q) => p[0] - q[0]).length = LOOK;
-    return l;
+      }
+    return n;
+  }
+  #sinks(d, q, k) {
+    const { D, Q } = this;
+    for (; k > 0 && D[k - 1] > d; k--) {
+      D[k] = D[k - 1];
+      Q[k] = Q[k - 1];
+    }
+    D[k] = d;
+    Q[k] = q;
   }
   // What the others do to somebody: [x, z], as an acceleration.
   #push(o, x, z) {
     let ax = 0,
       az = 0;
-    for (const [d, q] of this.#near(o, x, z)) {
+    const { D, Q } = this,
+      n = this.#near(o, x, z);
+    for (let m = 0; m < n; m++) {
+      const d = D[m],
+        q = Q[m];
       // most give a guard more room than anybody else, and give it sooner; one in thirty does not see why
       const wary = q.firm && !o.firm && o.tag % 30 ? 1 : 0;
       let dx = q.x + q.ox - x,
@@ -116,7 +157,7 @@ export class Weave {
       const r = o.r + q.r + 0.4 * wary,
         wx = o.vx + o.ux - q.vx - q.ux,
         wz = o.vz + o.uz - q.vz - q.uz,
-        mine = (q.going && !q.heavy && hypot(q.vx, q.vz) > 0.25 ? 1 : 1.5) + 0.7 * wary; // whoever stands there, or cannot turn, leaves it all to them
+        mine = (q.going && !q.heavy && span(q.vx, q.vz) > 0.25 ? 1 : 1.5) + 0.7 * wary; // whoever stands there, or cannot turn, leaves it all to them
       if (d < r + 0.12) {
         // too near already
         const k = (min(9, 26 * (r + 0.12 - d)) * mine) / (d || 1);
@@ -138,7 +179,7 @@ export class Weave {
         nz = -(dz - wz * t);
       const W = sqrt(a),
         s = (dx * wz - dz * wx) / W,
-        l = hypot(nx, nz) || 1,
+        l = span(nx, nz) || 1,
         side = (s < 0.03 ? 0.9 : -0.9) * max(0, 1 - Math.abs(s) / r);
       nx = nx / l + (wz / W) * side;
       nz = nz / l - (wx / W) * side;
@@ -162,7 +203,7 @@ export class Weave {
         o.amp *= k;
         continue;
       }
-      const v = hypot(o.vx, o.vz),
+      const v = span(o.vx, o.vz),
         x = o.x + o.ox,
         z = o.z + o.oz;
       // each looks about them every other time only
@@ -186,7 +227,7 @@ export class Weave {
     }
     for (const o of this.all) {
       if (!o.going) continue;
-      const v = hypot(o.vx, o.vz),
+      const v = span(o.vx, o.vz),
         fx = v > 0.05 ? o.vx / v : 0,
         fz = v > 0.05 ? o.vz / v : 0;
       o.ux += o.ax * dt;
@@ -202,13 +243,13 @@ export class Weave {
         o.uz = on * fz + by * fx;
       } else {
         // come to a stand: back to where they should be, without hurry
-        const k = min(1, 0.35 / (hypot(o.ux, o.uz) || 1));
+        const k = min(1, 0.35 / (span(o.ux, o.uz) || 1));
         o.ux *= k;
         o.uz *= k;
       }
       let ox = o.ox + o.ux * dt,
         oz = o.oz + o.uz * dt;
-      const l = hypot(ox, oz);
+      const l = span(ox, oz);
       if (l > MOST) {
         ox *= MOST / l;
         oz *= MOST / l;
@@ -225,7 +266,7 @@ export class Weave {
       const dx = o.x + ox - o.px,
         dz = o.z + oz - o.pz;
       let turn = 0;
-      if (v > 0.25 && hypot(dx, dz) > 0.2 * dt) {
+      if (v > 0.25 && span(dx, dz) > 0.2 * dt) {
         turn = atan2(-dx, -dz) - atan2(-o.vx, -o.vz);
         turn = max(-0.9, min(0.9, turn - 6.2831853 * Math.round(turn / 6.2831853)));
       }
@@ -272,7 +313,7 @@ export class Weave {
     for (let a = -1; a <= 1; a++)
       for (let b = -1; b <= 1; b++)
         for (const q of this.grid.get((i + a) * 100003 + j + b) ?? [])
-          if (q.id !== id && hypot(q.x + q.ox - x, q.z + q.oz - z) < r + q.r - 0.27) return q;
+          if (q.id !== id && span(q.x + q.ox - x, q.z + q.oz - z) < r + q.r - 0.27) return q;
     return null;
   }
   // [dx, dz, turn] of somebody who is only drawn as a picture, far off: as they were a moment ago, or else no more than how they stray, which costs next to

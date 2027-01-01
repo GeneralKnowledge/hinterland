@@ -44,10 +44,19 @@ export function country(g) {
     );
   stage.laid = true; // whoever dies stays where they fell: js/fallen.js
   // And who is about besides people, whom they find their way round as they do round each other (base/weave.js): whoever is playing, and carts.
+  // What each is called there is put together once, not in every picture.
+  const called = new Map();
+  const call = (name, id) => {
+    let m = called.get(name);
+    if (!m || m.size > 5000) called.set(name, (m = new Map()));
+    let k = m.get(id);
+    if (!k) m.set(id, (k = `${name} ${id}`));
+    return k;
+  };
   stage.others = me => {
     const l = [{ id: 'you', x: st.x, z: st.z, r: 0.3 }].concat(g.haulage?.about ?? []);
     for (const p of folk())
-      if (p.people !== me) for (const o of p.people.list) if (o.d < 40 && !o.dead) l.push({ id: `${p.name} ${o.id}`, x: o.x, z: o.z, r: 0.27 }); // prettier-ignore
+      if (p.people !== me) for (const o of p.people.list) if (o.d < 40 && !o.dead) l.push({ id: call(p.name, o.id), x: o.x, z: o.z, r: 0.27 }); // prettier-ignore
     return l;
   };
   // Whoever has men marching through a street puts them here, as base/makeway.js wants them: everybody makes way for them, in whichever part they live.
@@ -61,7 +70,7 @@ export function country(g) {
       wall.clear();
       since = stage.frame;
     }
-    const k = `${Math.round(x * 2)} ${Math.round(z * 2)} ${Math.round(y / 2)}`;
+    const k = (Math.round(x * 2) * 2 ** 20 + Math.round(z * 2)) * 2 ** 12 + Math.round(y / 2); // one number for the three
     let v = wall.get(k);
     if (v === undefined) {
       const p = { x: Math.round(x * 2) / 2, y, z: Math.round(z * 2) / 2 };

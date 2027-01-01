@@ -28,9 +28,16 @@ await p.addInitScript(() => {
     text: [...document.querySelectorAll('.leaf:not([hidden]) p')].map(q => q.textContent),
     all: [...document.querySelectorAll('.leaf:not([hidden]) button')].map(q => q.textContent),
   });
+  window.seek = find => {
+    // also in those parts of a conversation that are only named (base/parley.js)
+    const chips = () => [...document.querySelectorAll('.leaf:not([hidden]) .chips button')];
+    let e = find();
+    for (let i = 0; !e && i < chips().length; i++) (chips()[i].click(), (e = find()));
+    return e;
+  };
   window.press = like => {
-    const q = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(q =>
-      like.test(q.textContent),
+    const q = seek(() =>
+      [...document.querySelectorAll('.leaf:not([hidden]) button')].find(q => like.test(q.textContent)),
     );
     q?.click();
     return !!q;

@@ -287,6 +287,13 @@ const TABLE = {
     if (T.needs && small(T) < 0.6) T.needs.turn(e);
     else T.lives.happened({ who: T.some(e.node, 1), thing: 'what was taken', did: 'lost', loss: 0.15, wrong: 0.2, place: n.name }); // prettier-ignore
   },
+  // somebody cold or hungry was asked in (wants.js): the neighbours think the better of the house, and a debt that was none has been paid
+  'took a stranger in'(T, e, n) {
+    T.lives.happened({ who: T.some(e.node, 2).filter(id => id !== e.by), to: e.by, thing: 'a stranger by the fire', did: 'had', good: 0.2, place: T.node[e.node]?.name }); // prettier-ignore
+  },
+  'paid back a meal'(T, e, n) {
+    T.lives.happened({ who: [e.to], to: e.by, thing: 'a meal', did: 'paid back', good: 0.4, relief: 0.2, place: T.node[e.node]?.name }); // prettier-ignore
+  },
   // the traveller's own chest, in a cabin nobody was in (ownroom.js): whoever had need of it knows what they did, and a neighbour saw the full sack come home
   'took from a chest'(T, e, n) {
     T.lives.happened({

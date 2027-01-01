@@ -377,7 +377,7 @@ export class Outcasts {
     // Whoever has been sent away themselves is listened to. Whoever has the seat of a city has better things to do.
     const { now } = g.life ?? {};
     if (again && g.law.sent && this.near?.men.includes(p) && now?.kind !== 'king' && !(now?.kind === 'bandit' && !now.s.out))
-      l.push({ act: ['Say that carts go by, not far from here', () => this.#bandits(again)] }, { text: '', small: `Whoever wants to comes with you, and you would be a band.${now && !now.s?.out ? ' What you were until now would be over.' : ''}` }); // prettier-ignore
+      l.unshift({ act: ['Say that carts go by, not far from here', () => this.#bandits(again)] }, { text: '', small: `Whoever wants to comes with you, and you would be a band.${now && !now.s?.out ? ' What you were until now would be over.' : ''}` }); // prettier-ignore
     return l;
   }
   why(p) {

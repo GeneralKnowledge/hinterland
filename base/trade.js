@@ -147,6 +147,14 @@ export class Trade {
     if (set.crossings) this.inns = new Inns(this); // the houses beside the road (inns.js)
     this.lies = new Lies(this); // what lies about and is worth picking up (lies.js)
     this.owns = new Owns(this); // whose a thing is, and what becomes of it when somebody else has it (owns.js)
+    this.owns.add('made', {
+      all: () =>
+        Object.values(ledger?.s.made ?? {})
+          .filter(o => o.owner && o.owner !== 'them' && !set.sides[o.owner])
+          .map(o => [o.id, o.owner]),
+      gives: (id, to) => ledger.s.made[id] && (ledger.s.made[id].owner = to),
+      renamed: (a, b) => Object.values(ledger?.s.made ?? {}).forEach(o => o.owner === a && (o.owner = b)),
+    }); // cabins and what else was built by hand (ledger.js) // prettier-ignore
     this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
     this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)

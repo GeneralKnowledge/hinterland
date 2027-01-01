@@ -5,6 +5,7 @@
 //   add(kind, at)     at: { all() => [[id, owner, holder, cost, far]], gives(id, to), renamed(a, b) }; the key of a thing is 'kind:id'. owner: whose it is by right; holder:
 //                     who has it, where that is somebody else; cost: coin they have put into it, where they have it in good faith; far:
 //                     they may live in two places, and it is known all the same
+//                     keeps: true where it sees to those who are left by itself
 //   whose(key), of(owner) => keys, gives(key, to)
 // An owner is a person (residents.js), 'you', a gang or a band, `at:node` or `guards:node` for what belongs to a place. Who goes away keeps what is theirs; what
 // somebody leaves behind who is dead falls to their house, and to the place where there is none.
@@ -89,7 +90,9 @@ export class Owns {
   }
   // Whoever has somebody's things when they are gone for good: one of their house, or null.
   #heir(id, house, node) {
-    return (house != null && this.trade.residents.at(node)?.find(q => q.id !== id && q.house === house)) || null;
+    return (
+      (house != null && this.trade.residents.at(node)?.find(q => q.id !== id && q.house === house)) || null
+    );
   }
   // Is that one dead, as far as anybody here knows? Who is only away is kept in the book (memory.js, past).
   #dead(id) {
@@ -102,7 +105,7 @@ export class Owns {
     const { left } = this.s,
       now = {};
     for (const [key, id] of [...this.#all()]) {
-      if (!this.#person(id)) continue;
+      if (!this.#person(id) || this.from[key.slice(0, key.indexOf(':'))].keeps) continue;
       const p = this.is(id);
       if (p) {
         now[key] = [id, p.house, p.node];
@@ -148,12 +151,24 @@ export class Owns {
       if (lives.feels(q.id, p.id) + 0.5 * q.care > 0.75 && cost > 0) {
         this.gives(key, p.id);
         this.#note('let them keep it', q, { ...say, w: 1, why: because(home) });
-        lives.happened({ who: [p.id], thing: q.id, living: 1, did: 'was left it by', good: 0.6, relief: 0.4 });
+        lives.happened({
+          who: [p.id],
+          thing: q.id,
+          living: 1,
+          did: 'was left it by',
+          good: 0.6,
+          relief: 0.4,
+        });
         continue;
       }
       const e = this.#note('asked for it back', q, { ...say, w: 1, why: because(home) }),
         why = because(e?.id);
-      if (this.r() < yields({ care: p.care, hungry: max(0, 1 - p.bread / 3) }) + 0.25 * lives.feels(p.id, q.id) - min(0.25, cost / 120)) {
+      if (
+        this.r() <
+        yields({ care: p.care, hungry: max(0, 1 - p.bread / 3) }) +
+          0.25 * lives.feels(p.id, q.id) -
+          min(0.25, cost / 120)
+      ) {
         this.gives(key, q.id);
         this.#note('brought it back', q, { ...say, by: p.id, to: q.id, w: 1, why });
         lives.happened({ who: [p.id], to: q.id, living: 1, did: 'gave back', good: 0.35, loss: 0.2 });
@@ -224,7 +239,9 @@ export class Owns {
     else if (c.what === 'coin') {
       const o = this.#hoard(p.id, q.id),
         m = o ? min(n, o.n) : 0;
-      if (o) ((o.n -= m), o.n < 1 && ((q.coin += o.n), Object.assign(o, { n: 0, holds: 'nothing', over: needs.day })));
+      if (o)
+        ((o.n -= m),
+          o.n < 1 && ((q.coin += o.n), Object.assign(o, { n: 0, holds: 'nothing', over: needs.day })));
       p.coin -= n - m;
       q.coin += n;
     } else if (c.what === 'grain') {
@@ -315,12 +332,23 @@ export class Owns {
       say = { by: q.id, of: q.name, to: k.id, name: k.name, who: of, what },
       e = this.#note('asked their people', q, { ...say, w: 1, why }),
       on = because(e?.id);
-    if (this.r() < yields({ care: k.care, hungry: max(0, 1 - k.bread / 3) }) - 0.2 + 0.3 * lives.feels(k.id, q.id)) {
+    if (
+      this.r() <
+      yields({ care: k.care, hungry: max(0, 1 - k.bread / 3) }) - 0.2 + 0.3 * lives.feels(k.id, q.id)
+    ) {
       const n = floor(min(worth / 2, k.coin / 2));
       ((k.coin -= n), (q.coin += n));
       if (n) this.#note('made it good', q, { ...say, by: k.id, to: q.id, n, w: 1, why: on });
-      lives.happened({ who: [q.id], thing: k.id, living: 1, did: 'was not let down by', good: 0.3, relief: 0.2 });
-      if (worth / 2 - n >= 3) this.promises(k, q, { what: 'coin', n: floor(worth / 2 - n), days: 24, why: on });
+      lives.happened({
+        who: [q.id],
+        thing: k.id,
+        living: 1,
+        did: 'was not let down by',
+        good: 0.3,
+        relief: 0.2,
+      });
+      if (worth / 2 - n >= 3)
+        this.promises(k, q, { what: 'coin', n: floor(worth / 2 - n), days: 24, why: on });
     } else {
       this.#note('would not answer for them', q, { ...say, w: 1, why: on });
       lives.happened({ who: [q.id], thing: k.id, living: 1, did: 'was let down by', hurt: 0.35 });
@@ -331,7 +359,8 @@ export class Owns {
     const e = this.#note('would not give it back', q, { ...say, w: 1 });
     lives.happened({ who: [p.id], to: q.id, living: 1, did: 'kept what was theirs', wrong: 0.55, loss: 0.2 });
     const kin = residents.kin(q.id).filter(k => k.id !== p.id).slice(0, 4); // prettier-ignore
-    if (kin.length) lives.happened({ who: kin.map(k => k.id), thing: p.id, living: 1, did: 'heard about', hurt: 0.3 });
+    if (kin.length)
+      lives.happened({ who: kin.map(k => k.id), thing: p.id, living: 1, did: 'heard about', hurt: 0.3 });
     return e;
   }
 
@@ -339,7 +368,10 @@ export class Owns {
   // How far somebody would believe them, from 0 to 1: what has come of their word before, and how the two stand.
   trust(id, from) {
     const [kept, broken] = this.s.stood[id] ?? [0, 0];
-    return max(0, min(1, 0.6 + 0.1 * kept - 0.25 * broken + (from ? 0.5 * this.trade.lives.feels(from, id) : 0)));
+    return max(
+      0,
+      min(1, 0.6 + 0.1 * kept - 0.25 * broken + (from ? 0.5 * this.trade.lives.feels(from, id) : 0)),
+    );
   }
   // p gives q their word. why: the deed it comes of.
   promises(p, q, { what, n, days, why }) {
@@ -397,7 +429,10 @@ export class Owns {
   #minds(y) {
     const { lives, residents } = this.trade;
     lives.happened({ who: [y.to], thing: 'you', living: 1, did: 'was robbed by', hurt: 0.55, loss: 0.2 });
-    const kin = residents.kin(y.to).slice(0, 4).map(k => k.id);
+    const kin = residents
+      .kin(y.to)
+      .slice(0, 4)
+      .map(k => k.id);
     if (kin.length) lives.happened({ who: kin, thing: 'you', living: 1, did: 'heard about', hurt: 0.25 });
   }
   // Asked for it, the traveller gives it back, or does not. Whoever plays takes it out of what they carry, or puts the thing where it belongs.
@@ -409,8 +444,23 @@ export class Owns {
     else if (y.what === 'coin') q.coin += y.n;
     else if (y.what === 'grain') q.bread += y.n;
     else this.trade.needs.put(q.node, y.what, y.n);
-    this.#note('brought it back', q, { by: 'you', to: q.id, of: q.name, what: y.what, n: y.n, w: 1, why: because(y.e) });
-    this.trade.lives.happened({ who: [q.id], thing: 'you', living: 1, did: 'got it back from', good: 0.45, relief: 0.4 });
+    this.#note('brought it back', q, {
+      by: 'you',
+      to: q.id,
+      of: q.name,
+      what: y.what,
+      n: y.n,
+      w: 1,
+      why: because(y.e),
+    });
+    this.trade.lives.happened({
+      who: [q.id],
+      thing: 'you',
+      living: 1,
+      did: 'got it back from',
+      good: 0.45,
+      relief: 0.4,
+    });
   }
   keeps(y) {
     const q = this.is(y.to);

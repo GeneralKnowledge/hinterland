@@ -292,7 +292,7 @@ const TABLE = {
   // Somebody's horse is gone, or dead, or its bags are empty (horses.js). Whoever it belongs to loses it, and where the traveller has it, wants it back (owns.js).
   'horse stolen'(T, e) {
     T.lives.happened({ who: someone(T, e.to), thing: e.name ?? 'the horse', did: 'lost', loss: 0.6 });
-    if (e.by === 'you') T.owns.taken({ by: 'you', to: e.to, what: 'horse', key: T.horses?.l.find(h => h.name === e.name && h.owner === e.to)?.id, worth: 30, why: e.id, saw: seen(T, e.to) }); // prettier-ignore
+    if (e.by === 'you') T.owns.taken({ by: 'you', to: e.to, what: 'horse', key: `horse:${T.horses?.l.find(h => h.name === e.name && h.owner === e.to)?.id}`, worth: 30, why: e.id, saw: seen(T, e.to) }); // prettier-ignore
   },
   'horse killed'(T, e) {
     const who = someone(T, e.to);
@@ -300,7 +300,8 @@ const TABLE = {
     if (e.by === 'you' && seen(T, e.to).length) T.lives.happened({ who: [...who, ...who.flatMap(id => T.residents.kin(id).slice(0, 3).map(k => k.id))], thing: 'you', living: 1, did: 'saw it done by', hurt: 0.5 }); // prettier-ignore
   },
   'looked in the bags'(T, e) {
-    if (e.by === 'you' && e.n > 0) T.owns.taken({ by: 'you', to: e.to, what: 'coin', n: e.n, why: e.id, saw: [] });
+    if (e.by === 'you' && e.n > 0)
+      T.owns.taken({ by: 'you', to: e.to, what: 'coin', n: e.n, why: e.id, saw: [] });
   },
   // robbers who are no more have nothing any longer: what was somebody's goes home
   broken(T, e) {

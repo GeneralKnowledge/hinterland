@@ -174,8 +174,12 @@ export class Street {
   get houses() {
     return (this.all ??= Object.values(this.s.houses)); // asked for all the time
   }
-  // Whose house it is: the oldest of the family, not somebody who only learns there.
+  get crafts() {
+    return CRAFTS;
+  }
+  // Whose house it is: whoever has taken over what is done there, else the oldest of the family; not somebody who only learns there.
   head(h) {
+    if (h.keeps !== undefined && this.s.people[h.keeps]?.home === h.id) return this.s.people[h.keeps];
     const l = h.folk.map(i => this.s.people[i]).sort((a, b) => a.born - b.born);
     return l.find(p => !p.learns) ?? l[0];
   }
@@ -1504,12 +1508,14 @@ export class Street {
       }),
       o = s.orders.find(o => o.id === s.loads[id]);
     if (o) this.#spill(id, o, [e]);
+    const was = this.learn.could(h, p);
     this.#out(id);
     delete s.way[id];
     delete s.trays[id];
     this.#sheds(id);
     h.folk = h.folk.filter(i => i !== id);
     h.sick = e;
+    this.learn.passes(h, was, e);
     this.without(h, e, id, p.name);
     return e;
   }
@@ -1518,7 +1524,7 @@ export class Street {
   without(h, e, id, name) {
     const { s } = this;
     if (this.learn.of(h).length && !this.learn.family(h).some(p => this.age(p) >= 14))
-      this.learn.heir(h, e, id);
+      this.learn.heir(h, e, id, name);
     if (!s.houses[h.id] || h.folk.some(i => this.age(s.people[i]) >= 12)) return;
     // children go to whoever takes them in, and what there was goes with them
     const kin = this.houses
@@ -1583,11 +1589,13 @@ export class Street {
     if (told) this.#sets(h, [p], h.coin / (2 * h.folk.length), why);
     const o = s.orders.find(o => o.id === s.loads[id]);
     if (o) this.#spill(id, o, []);
+    const was = this.learn.could(h, p);
     this.#out(id);
     delete s.way[id];
     delete s.trays[id];
     this.#sheds(id);
     h.folk = h.folk.filter(i => i !== id);
+    this.learn.passes(h, was, e);
     this.without(h, e, id, p.name);
   }
   // Somebody goes to live with others of the street, for good. With the last of a household goes what it had.

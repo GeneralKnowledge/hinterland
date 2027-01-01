@@ -7,6 +7,7 @@
 // they knew it, saves: pence of their own }. What somebody knows, and what they feel about each other, is in the one book of everybody (base/memory.js), and
 // goes with them wherever they go. Of the wishes and fears here none is drawn from a list of characters: they are asked of that book.
 import { hash } from 'base/random.js';
+import { FIT, follows } from 'base/succession.js';
 
 const YEAR = 96, // as in rules.js
   LONG = 2.6 * YEAR, // days until somebody knows a trade, more or less
@@ -92,6 +93,7 @@ export class Apprentices {
     const { s, street } = this;
     for (const h of [...street.houses]) {
       if (!s.houses[h.id]) continue;
+      this.rests(h);
       const l = this.of(h);
       for (const p of l) if (s.people[p.id]) this.#one(h, p);
       // the last of them has run home, or has a door of their own
@@ -271,14 +273,78 @@ export class Apprentices {
     this.between(p, e, { did: 'held', good: 0.7 });
     this.between(e, p, { did: 'held', good: 0.7 });
   }
+  // ---- the workshop itself
+  // Who could go on with it, asked while whoever has it is still there (base/succession.js). Null where nothing is made, or where it is somebody else who goes.
+  could(h, p) {
+    const { street } = this;
+    if (!(street.teaches(h) && street.head(h) === p && h.home !== null)) return null;
+    const list = h.folk
+      .map(i => this.s.people[i])
+      .filter(q => q !== p)
+      .map(q => {
+        const young = q.born - p.born > 14 * YEAR,
+          as = q.learns ? 'apprentice' : q.wed && p.wed ? 'spouse' : young ? 'child' : Math.abs(q.born - p.born) < 14 * YEAR ? 'spouse' : 'kin', // prettier-ignore
+          // who has lived beside it for years has seen how it is done
+          seen = as === 'spouse' ? 0.3 + 0.5 * hash(q.id, 13, 971) : 0;
+        return { as, id: q.id, age: street.age(q), skill: Math.max(this.skill(q, h.trade), seen), feels: this.feels(p, q), hand: h.folk.some(i => this.s.people[i].learns?.done) }; // prettier-ignore
+      });
+    return { trade: h.trade, name: p.name, id: p.id, list };
+  }
+  // And then: one of them has it, or it is shut and those who are left do whatever anybody can do.
+  passes(h, was, e) {
+    const { street, s } = this,
+      why = e ? [e] : [];
+    if (!was || !s.houses[h.id] || h.trade !== was.trade) return;
+    const list = was.list.filter(c => s.people[c.id]?.home === h.id),
+      grown = this.family(h).some(p => street.age(p) >= 14);
+    if (!grown) return; // without() sees to those who learn there, and to the children
+    const c = follows(list, {
+        custom: cap(0.35 + h.coin / 90 - 0.15 * h.late - 0.12 * h.hungry),
+        r: () => this.r(),
+      }),
+      must = h.trade === 'baker' || h.trade === 'reckoner'; // an oven does not wait, and somebody has to count
+    if (!c && must) return;
+    if (!c) {
+      this.tell('shut the workshop', { name: was.name, by: street.head(h).id, what: h.trade, w: 2, why, for: list.some(c => c.skill >= FIT) ? 'nobody would' : 'nobody could' }); // prettier-ignore
+      for (const q of this.of(h)) if (s.people[q.id]) this.ends(q, 'no master');
+      if (s.houses[h.id]) h.trade = street.grown(h).length ? 'labourer' : h.trade;
+      return;
+    }
+    const p = s.people[c.id];
+    if (p.learns) {
+      h.coin += p.learns.saves ?? 0;
+      delete p.learns;
+    }
+    h.keeps = p.id;
+    if (this.skill(p, h.trade) < c.skill) this.lives.learns(this.mind(p), h.trade, c.skill - this.skill(p, h.trade)); // prettier-ignore
+    this.tell('took over the workshop', { by: p.id, to: was.id, name: was.name, what: h.trade, as: c.as, w: 3, why }); // prettier-ignore
+    this.alone(p, { thing: 'the workshop', did: 'held', good: 0.6, loss: 0.3 });
+  }
+  // Somebody is too old for it, and there is one in the house who can: they have it from now on.
+  rests(h) {
+    const p = this.street.head(h),
+      age = this.street.age(p);
+    if (
+      !(h.trade in this.street.crafts) ||
+      h.home === null ||
+      age < 60 ||
+      this.r() > (age - 56) / (10 * YEAR)
+    )
+      return;
+    const was = this.could(h, p);
+    if (!was?.list.some(c => c.skill >= FIT && c.age >= 15)) return; // they go on, for who else would
+    this.passes(h, { ...was, rests: true }, null);
+  }
+
   // The master is dead and nobody of the family is left who could go on. True if one of those who learned there does.
-  heir(h, e, dead) {
+  heir(h, e, dead, name) {
     const l = this.of(h),
       p = l.find(p => this.skill(p, h.trade) > 0.55 && this.street.age(p) >= 15);
     if (p) {
       h.coin += p.learns.saves ?? 0;
       delete p.learns;
-      this.tell('took over the workshop', { by: p.id, to: dead, what: h.trade, w: 3, why: e ? [e] : [] });
+      h.keeps = p.id;
+      this.tell('took over the workshop', { by: p.id, to: dead, name, what: h.trade, as: 'apprentice', w: 3, why: e ? [e] : [] }); // prettier-ignore
       this.alone(p, { thing: 'the workshop', did: 'held', good: 0.6, loss: 0.3 });
     } else for (const q of l) if (this.s.people[q.id]) this.ends(q, 'no master');
     return !!p;

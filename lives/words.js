@@ -54,6 +54,7 @@ export const WORDS = {
     ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
   ],
   wentoff: e => ['S', { wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again', nowelcome: ' packed up and went on, because nobody here would have it otherwise', 'the road': ' went on down the road, to see what is behind the next hill' }[e.what] ?? ' went away for good'], // prettier-ignore
+  backagain: e => (e.to ? ['S', ' came back after all that time, and was let in by ', 'O'] : ['S', ' came back after all that time, and there was no door to knock at']), // prettier-ignore
   undone: e => ['O', ` ${UNDONE[e.what] ?? UNDONE.wept}`],
   sat: () => ['S', ' sat with ', 'O', ' for an evening, and did not say much'],
   managed: e => ['S', ` said that ${NEED[e.what]} could wait, and that no help was needed`],
@@ -69,9 +70,9 @@ export const WORDS = {
   broke: e => ['S', ` broke ${good(e.what)} that belonged to `, 'O'],
   spoiled: e => ['S', ` let ${good(e.what) ?? 'something'} go to waste that belonged to `, 'O'],
   fell: e => ['S', { ladder: ' fell off a ladder', well: ' slipped at the well', ice: ' fell on the ice' }[e.more?.at] ?? ' fell in the dark'], // prettier-ignore
-  dropped: e => ['S', ` lost ${good(e.what)} near the house of `, 'O'],
-  found: e => ['S', ` found ${good(e.what)}, and brought it back to `, 'O'],
-  keptit: e => ['S', ` found ${good(e.what)} that belonged to `, 'O', ', and said nothing'],
+  dropped: e => ['S', ` lost ${thing(e.what)} near the house of `, 'O'],
+  found: e => ['S', ` found ${thing(e.what)}, and brought it back to `, 'O'],
+  keptit: e => ['S', ` found ${thing(e.what)} that belonged to `, 'O', ', and said nothing'],
   owned: () => ['S', ' went to ', 'O', ' and owned up'],
   tookblame: () => ['S', ' took the blame before ', 'O', ' for what somebody else had done'],
   letblame: () => ['S', ' let ', 'O', ' think that it was somebody else'],

@@ -80,7 +80,8 @@ export class Prowls {
   starts(b, m, day, again) {
     const of = again?.of ?? this.one(OUT_OF),
       fear = this.trade.lives.marks(m.i, day)[0],
-      e = this.#note(again ? 'took up the claw' : 'made a claw', b, { by: b.id, name: m.n, what: of, ...(again && { other: again.n }), ...(fear && { how: named(String(fear.about)) }), why: because(again?.e, ...(fear?.from ?? []).filter(id => !String(id).startsWith('x')).slice(0, 2)), w: 1 }); // prettier-ignore
+      whom = fear && /^p\d+$/.test(fear.about) ? this.trade.residents.person(fear.about)?.name : fear && named(String(fear.about)), // somebody of a village: by name, or not at all
+      e = this.#note(again ? 'took up the claw' : 'made a claw', b, { by: b.id, name: m.n, what: of, ...(again && { other: again.n }), ...(whom && { how: whom }), why: because(again?.e, ...(fear?.from ?? []).filter(id => !String(id).startsWith('x')).slice(0, 2)), w: 1 }); // prettier-ignore
     b.claw = { i: m.i, n: m.n, from: m.from, of, how: 'claw', since: floor(day), kills: again?.kills ?? 0, left: again?.left ?? 0, hits: 0, died: (again?.died ?? 0) + +!!again?.known, e: e?.id }; // prettier-ignore
     this.bands.onChange(b, 'claw');
     return b.claw;
@@ -147,8 +148,8 @@ export class Prowls {
     c[dead ? 'kills' : 'left']++;
     const e = this.#note(dead ? 'clawed' : 'mauled', n, { to: n.id, name: who.name, ...(who.id !== undefined && { mind: who.id }), ...(!dead && { what: where }), night: 1, looks: this.looks(b, true, how), band: b.id, w: dead ? 2 : 1 }); // prettier-ignore
     if (dead) {
-      N.folk = max(0, N.folk - 1);
-      who.p?.dies('something in the night');
+      if (who.p) who.p.dies('something in the night');
+      else N.folk = max(0, N.folk - 1);
     } else if (who.id !== undefined) trade.lives.maimed(who.id, { what: 'scar', how: 'claws', side: where === 'face' ? 1 : 2, place: n.name, day }); // prettier-ignore
     this.#wakes(n, 16);
     trade.lives.happened({ day, id: e?.id, who: [c.i], thing: 'the claw', did: 'struck', wrong: 0.5, relief: 0.4, wonder: 0.4, place: n.name }); // prettier-ignore

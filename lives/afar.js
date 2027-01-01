@@ -98,7 +98,12 @@ export class Afar {
     const { r, b } = this;
     if (!r) return;
     if (b.day >= r.next) this.#comes();
-    for (const o of r.came) if (o.end === null) this.#lives(o);
+    for (const o of r.came) {
+      // home again after all that time (days.js, comesHome): they are looked at anew
+      if (o.end !== null && b.is(o.p) && this.L.home(o.p))
+        Object.assign(o, { end: null, how: null, back: b.day });
+      if (o.end === null) this.#lives(o);
+    }
     for (const s of r.schools)
       if (s.end === null && !(b.is(s.by) && b.place(s.by) === s.place)) this.#after(s);
     if (b.day % QUARTER === 7) this.#quarter();
@@ -195,7 +200,7 @@ export class Afar {
       return;
     }
     if (o.taken !== null || b.day % 8 !== num(p) % 8) return;
-    const old = b.day - o.day;
+    const old = b.day - (o.back ?? o.day);
     if (!b.get(p).ill) this.#looked(o);
     if (old < PROVE) return;
     const m = this.standing(p),
@@ -267,7 +272,7 @@ export class Afar {
   }
   #quarter() {
     const { L, b, r } = this;
-    for (const p of Object.keys(r.of)) if (!b.is(p) || !L.home(p)) delete r.of[p];
+    for (const p of Object.keys(r.of)) if (!b.is(p)) delete r.of[p]; // whoever has gone off may come home again
     for (const p of L.people()) {
       const age = L.age(p),
         mate = now(b.get(p).wed),
@@ -431,7 +436,7 @@ export class Afar {
     for (const p of Object.keys(r.of).sort(id)) {
       const w = kept(this.of(p).has, 0.6).find(x => WAYS[x].art),
         root = this.root(p);
-      if (!w || !root || L.age(p) < 24 || L.age(p) > 66 || b.get(p).ill || L.apart(p) || this.school(b.place(p))) continue; // prettier-ignore
+      if (!w || !root || !L.home(p) || L.age(p) < 24 || L.age(p) > 66 || b.get(p).ill || L.apart(p) || this.school(b.place(p))) continue; // prettier-ignore
       const o = r.came.find(x => x.p === p);
       if (o ? o.taken === null : this.#bent(p, w) < 0.9) continue;
       const l = this.#would(p);

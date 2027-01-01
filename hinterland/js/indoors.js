@@ -10,8 +10,9 @@ import { colours, DAUB, STONE, WOOD } from 'base/homes.js';
 import { YEAR } from 'base/world.js';
 import { INNER } from 'base/cabins.js';
 import { rooms as cabins } from 'base/shaped.js';
-import { given as rooms } from 'base/chambers.js';
-import { LEAKS } from 'base/ruin.js';
+import { given as rooms, holds } from 'base/chambers.js';
+import { LEAKS, OPEN } from 'base/ruin.js';
+import { PIECES as OWN } from 'base/ownroom.js';
 import { LIFT, UPSTAIRS } from './fabric.js';
 import { roomOf, aloft, storey } from './raise.js';
 import { palace } from './palace.js';
@@ -59,6 +60,19 @@ const // for people nobody knows by name, n of them grown: mostly a couple and w
       windows: [at + 1.35, at - 1.5].filter(v => abs(v) < w / 2 - 0.5).map(v => ({ x: v, z: -z, wide: 0.42, tall: 0.42, sill: 1.05 })),
     }; // prettier-ignore
   };
+
+// The room, or rooms, of a cabin somebody has built: { room as household.js wants it, d: where its floor is }. What stands there keeps its place.
+export function built(g, o, who) {
+  const y = o.y ?? g.sample(o.x, o.z),
+    c = Math.cos(o.yaw),
+    s = Math.sin(o.yaw),
+    has = o.has?.map(p => ({ x: p.x, z: p.z, yaw: p.yaw, w: OWN[p.kind].w, d: OWN[p.kind].d, bed: p.kind === 'bed' })),
+    room = o.plan
+      ? given(o.plan, (a, b) => g.sample(o.x + a * c + b * s, o.z - a * s + b * c) - y, who)
+      : { pts: [[-2.5, -2], [2.5, -2], [2.5, 2], [-2.5, 2]], high: 2.2, top: 3.7, door: { x: 0, z: -2, wide: 1.24 }, windows: [{ x: 1.5, z: -2, wide: 0.5, sill: 0.85 }], taken: has ? [] : [{ x: -1.7, z: 1.15, w: 1, d: 1.9, bed: true }, { x: 1.8, z: 1.4, w: 1.1, d: 0.7 }] }; // prettier-ignore
+  if (has) for (const R of room.parts ?? [room]) R.taken = has.filter(p => holds(R.pts, p.x, p.z));
+  return { room, d: { x: o.x, y: y + (room.floor0 ?? 0.36), z: o.z, yaw: o.yaw } };
+}
 
 export function indoors(g) {
   const { st, stage, cities, sands, vale, woods, farms, edge, here, sound } = g,
@@ -353,20 +367,20 @@ export function indoors(g) {
           room = { pts: [[x0, -Z], [x1, -Z], [x1, Z], [x0, Z]], high: I.high - I.floor - 0.05, top: I.top - I.floor - 0.25, door: { x: I.door, z: -Z, wide: 0.88, high: 1.72 }, windows: panes }; // prettier-ignore
         add(l, { id: `lone ${o.id}`, d: { x: o.x, y: o.y + I.floor, z: o.z, yaw: o.yaw }, room, wall: { heal: DAUB, crag: STONE }[o.kind] ?? WOOD, thick: t, proud: 0.2, hollow: true, homes: edge.homes, who: now(who) }); // prettier-ignore
       }
-    // What the traveller builds stays as empty as they leave it. Whoever moves in brings their things.
+    // What the traveller builds stays as empty as they leave it, and what they have set down there stands where they set it (ownroom.js). Whoever moves in
+    // brings their own things, and puts them round what is there.
     const { works } = g.roads;
     for (const o of g.ledger.made(x, z, r + 8)) {
-      if (o.done < 1 || !o.lives?.length || (o.worn ?? 0) > LEAKS || (o.kind !== 'cabin' && !o.plan))
-        continue;
+      const has = o.has?.length ? o.has : null,
+        lives = o.lives?.length > 0;
+      if (o.done < 1 || (o.worn ?? 0) > (has ? OPEN : LEAKS) || !(lives || has) || (o.kind !== 'cabin' && !o.plan)) continue; // prettier-ignore
       const u = n => hash(round(o.x), n + round(o.z), 2026),
-        y = o.y ?? g.sample(o.x, o.z),
-        c = Math.cos(o.yaw),
-        s = Math.sin(o.yaw),
-        who = { seed: u(1), trade: ['hunter', 'woodcutter', 'farmer', 'shepherd'][floor(4 * u(2))], heads: o.lives.length, women: count(o.lives, name => sexOf({ name }) === 1), means: 0.12 + 0.3 * u(3), years: max(0.1, (g.date() - o.day) / YEAR), faith: u(4) < 0.4 ? 'mother' : null }; // prettier-ignore
-      const room = o.plan
-        ? given(o.plan, (a, b) => g.sample(o.x + a * c + b * s, o.z - a * s + b * c) - y, who)
-        : { pts: [[-2.5, -2], [2.5, -2], [2.5, 2], [-2.5, 2]], high: 2.2, top: 3.7, door: { x: 0, z: -2, wide: 1.24 }, windows: [{ x: 1.5, z: -2, wide: 0.5, sill: 0.85 }], taken: [{ x: -1.7, z: 1.15, w: 1, d: 1.9, bed: true }, { x: 1.8, z: 1.4, w: 1.1, d: 0.7 }] }; // prettier-ignore
-      add(l, { id: `work ${o.id}`, d: { x: o.x, y: y + (room.floor0 ?? 0.36), z: o.z, yaw: o.yaw }, room, open: true, homes: works.homes, who: now(who) }); // prettier-ignore
+        who = { seed: u(1), trade: ['hunter', 'woodcutter', 'farmer', 'shepherd'][floor(4 * u(2))], heads: o.lives?.length ?? 0, women: count(o.lives ?? [], name => sexOf({ name }) === 1), means: 0.12 + 0.3 * u(3), years: max(0.1, (g.date() - o.day) / YEAR), faith: u(4) < 0.4 ? 'mother' : null }; // prettier-ignore
+      const { room, d } = built(g, o, who),
+        h = { id: `work ${o.id}`, d, room, open: true, homes: works.homes, who: now(who) };
+      if (has) Object.defineProperty(h, 'plan', { get: () => g.ownroom.plan(o, room, h.who, lives) });
+      add(l, h);
+      if (has) h.sig += g.ownroom.sig(o);
     }
     return l;
   });

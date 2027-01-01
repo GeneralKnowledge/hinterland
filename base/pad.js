@@ -1,6 +1,7 @@
 // A game controller: which one is held, what its buttons do once when they are pressed, and finding the way through menus with it.
 // Walking and looking with its sticks is in hands.js. Nothing here runs until a controller has been touched.
 //   new Pad({ press: { 0: f }, hold: { 1: on => {} }, playing: () => bool, box: () => the element open now, back: f, pause: f })
+// turn(-1 or 1): the shoulders, while something is open that has other pages beside it.
 // stick(x, y): the right stick while something is open, for a page that has a use for it (it then says true); else it scrolls.
 // Buttons are numbered as browsers number them: 0 to 3 are A B X Y, 4 to 7 the shoulders and triggers, 8 and 9 the small ones in the middle, 10 and 11
 // the sticks pressed in, 12 to 15 the cross.
@@ -31,8 +32,8 @@ export function shake(k, ms = 90) {
 
 const START = 9;
 export class Pad {
-  constructor({ press = {}, hold = {}, playing, box, back, pause, onFirst, stick }) {
-    Object.assign(this, { press, hold, playing, box, back, pause, onFirst, stick, was: [], wait: 0 });
+  constructor({ press = {}, hold = {}, playing, box, back, pause, onFirst, stick, turn }) {
+    Object.assign(this, { press, hold, playing, box, back, pause, onFirst, stick, turn, was: [], wait: 0 });
     const go = () => {
       if (this.running) return;
       this.running = true;
@@ -78,6 +79,7 @@ export class Pad {
     const box = this.box();
     if (!box) return;
     if (hit(START) || hit(1)) return this.back();
+    for (const [i, way] of [[4, -1], [5, 1]]) if (hit(i)) return this.turn?.(way); // prettier-ignore
     if (hit(0)) {
       const e = this.#here(box);
       return e ? e.click() : this.#first(box);

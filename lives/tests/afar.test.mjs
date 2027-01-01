@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASKS, CALLS, CORNERS, WAYS, kept, land, mixed, named, thinned } from '../../base/faraway.js';
 import { WORDS } from '../words.js';
-import { GOODS } from '../slots.js';
 import { check } from '../../record/form.js';
 import { run } from '../tools/afar.mjs';
 
@@ -111,6 +110,40 @@ test('whoever leads a place is looked at: one of them at its head, and the other
   }
   assert.ok(more.length > 1 && mean(more) > 0.5, more.join());
 });
-test('what somebody brought can be stolen like any other thing, and everybody knows whose it is', () => {
-  assert.equal(GOODS.heirloom.known, 1);
+test('what they brought can be lost, and whoever finds it and keeps it has something everybody knows again', () => {
+  let n = 0;
+  for (let s = 1; s < 20 && n < 2; s++) {
+    const L = run(s, 0.1, null, { all: true, past: true }), // with everything in it, unlike the worlds above
+      { b } = L,
+      t = b.w.things.find(o => o.kind === 'heirloom' && o.end === null),
+      owner = t && L.slots.holder(t.id),
+      q = owner && L.grown().find(x => L.home(x) !== L.home(owner) && b.place(x) === b.place(owner));
+    if (!q) continue;
+    const e = b.tell('keptit', { by: q, to: owner, what: t.kind, place: b.place(q), more: { thing: t.id } });
+    b.pass(t.id, 'own', q, e);
+    L.step();
+    assert.ok(L.slots.r.loose.some(x => x.t === t.id) || L.slots.holder(t.id) !== q);
+    for (let i = 0; i < 30; i++) L.step();
+    n++;
+  }
+  assert.equal(n, 2);
+});
+test('whoever went off and comes home again still does as they did', () => {
+  for (let s = 1; s < 30; s++) {
+    const L = run(s, 3, null, { past: false }),
+      o = L.afar.r.came.find(o => o.end === null && L.home(o.p)),
+      place = o && L.b.place(o.p);
+    if (!o) continue;
+    if (!L.goesOff(o.p, 'the road', []) || L.home(o.p)) continue;
+    for (let i = 0; i < 60; i++) L.step();
+    assert.notEqual(o.end, null);
+    assert.ok(kept(L.afar.of(o.p)?.has).length > 9, 'wherever they are, they are the same');
+    L.comesHome(o.p, place);
+    L.step();
+    assert.equal(o.end, null);
+    for (let i = 0; i < 30; i++) L.step();
+    assert.ok(!L.b.is(o.p) || kept(L.afar.of(o.p).has).length > 9);
+    return;
+  }
+  assert.fail('nobody came');
 });

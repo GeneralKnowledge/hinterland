@@ -142,7 +142,7 @@ export class Said {
       case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
       case 'takenin': return `${S} took in ${e.who.map(x => this.b.get(x).name).join(' and ')}, who had nobody left`;
       case 'leader': return `${S} became ${e.place ? `the one who speaks for ${this.b.get(e.place).name}` : 'leader'}`;
-      case 'died': return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth' }[e.what] ?? ''}`;
+      case 'died': return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth', fall: ' of a fall', war: ' in the war', 'something in the night': ' of something that came in the night' }[e.what] ?? ''}`;
       case 'trade': return `${this.name(me, e.who[0], 'by')} began to bake`;
       case 'gave': return `${S} gave ${O} ${of(e)}`;
       case 'struck': return `${S} struck ${O}`;
@@ -181,7 +181,7 @@ export class Said {
       case 'gathered': return `people began to talk of ${b.get(e.what).name}, ${e.n} of them`;
       case 'bribed': return e.more.took ? `${S} paid ${O} ${many(e.n, 'coin')} to be on ${their1(S)} side` : `${S} offered ${O} ${many(e.n, 'coin')} to be on ${their1(S)} side, and ${O1} would not have it`;
       case 'lifted': return `${S} allowed again what ${b.get(e.what).name} do`;
-      case 'ousted': return e.more.won ? `${S} pushed ${O} out${e.what ? `, and leads ${b.get(e.what).name} now` : ''}` : `${S} wanted to push ${O} out${e.what ? ` of ${b.get(e.what).name}` : ''}, and only ${e.n} of ${e.more.of} were for it`;
+      case 'ousted': return e.more.won ? `${S} pushed ${O} out${!e.what ? '' : b.get(e.what).name ? `, and leads ${b.get(e.what).name} now` : `, and is ${this.post(e.what)} now`}` : `${S} wanted to push ${O} out${e.what ? ` of ${b.get(e.what).name}` : ''}, and only ${e.n} of ${e.more.of} were for it`;
       case 'ruled': return `${b.get(e.place).name} began to be ruled by what ${b.get(e.what).name} believe`;
       case 'unruled': return `it was over with the rule of ${e.what ? b.get(e.what).name : 'the believers'} in ${b.get(e.place).name}`;
       case 'darksun': return 'the sun went dark at noon';

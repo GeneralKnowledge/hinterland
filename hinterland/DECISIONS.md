@@ -851,6 +851,18 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
 - Young ones are born and grow in days, not in the time it really takes (a year here has 96 days): dogs 6 and 18, cows 20 and 40, horses 24 and 48.
 - Village cows give milk by what they were born with, and calves and wild foals take after both parents. On the mean nothing has changed for them.
+- Breeds are families, not kinds (Reuben, 2 January: "multiple dog breeds ... crossbreed them and kind of morph between the animals"). A greyhound is a dog whose strands say
+  nearly the same thing twice; legs, muzzle, ears, tail and chest are on the strands like everything else, so a cross stands between its parents, its own young are all sorts, and
+  whoever breeds back to the look of a greyhound has one. The page says what an animal looks like, not who its fathers were. All are one skin with its bones drawn out (`base/shape.js`).
+- What a breed is good for follows from what it was born with, never from its name (`js/hound.js`): whatever does more than 52 km/h runs after hares and has about half of them on open
+  grass, whatever weighs more than 40 kg gives wolves second thoughts, up to three packs in four at 68 kg, and eats out of the bag as well. A nose smells game up to half as far again and
+  stays on what was hit, but whoever has one mostly listens badly, goes further off and gives tongue. What reads sheep fetches anything that has strayed, without a rope, and never what
+  somebody has put where it stands. What is no higher than 40 cm goes for rats and down after rabbits. So a cross can do a little of both, and nothing has to be written for it.
+- Greyhound and mastiff came first, for Reuben to look at ("Looks good"). Now scent hound, sheepdog and terrier as well. How hairy a dog is is one more figure: the hair is on the one
+  skin already, and folded away on whoever has none (`only` in `base/rig.js`). Hunters have such a pup one time in two; where a village keeps sheep its dog is mostly a sheepdog.
+- Horses the same way: courser (fast, startles at everything, soon out of breath), warhorse (broad, pushes, eats for one and a third), palfrey (ambles: quicker than a trot, hardly shakes
+  whoever sits on it, and does not bolt), cart horse (half as strong again, slow) and hill pony (small, eats three quarters). Who rides what follows from what they are
+  (`#suits` in `base/horses.js`), soldiers on the march have warhorses, and every second wild herd are ponies. Most horses are still just horses.
 - People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
 - Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
 

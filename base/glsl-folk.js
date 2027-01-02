@@ -311,14 +311,16 @@ void main(){
       if(mk>.5){
         if(mk<3.5){if(mk!=2.)m=step(q.z,-.68)*step(.75,q.y)*smoothstep(.038,.02,abs(q.x)+r*.5);if(mk>1.5)m=max(m,smoothstep(.35,.29,q.y+r));}
         else if(mk<4.5){m=smoothstep(.45,.85,sin(q.z*36.+q.y*7.+r*40.))*step(.2,q.y)*.66;to=own*.28;}
-        else if(mk<5.5){m=smoothstep(.60,.68,texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x);to=vec3(.022,.017,.013);}
+        else if(mk<5.5){m=smoothstep(.545,.6,.5*texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x+.5*texture2D(tN,mat2(.8,.6,-.6,.8)*uv*1.7+vC.w*vec2(5.1,2.3)).x);to=vec3(.022,.017,.013);}
         else if(mk<6.5){m=max(max(face,smoothstep(.36,.26,q.y+r)),max(smoothstep(.68,.76,q.z+r),step(1.22,q.y)*step(q.z,-.5)));to=own*.16;}
         else if(mk<7.5)m=smoothstep(.04,.0,abs(q.z+.06-.16*vC.w)-.11-.09*fract(vC.w*3.)+r*.5)*step(.3,q.y);
         else if(mk<8.5){m=smoothstep(.66,.76,q.y+r*2.)*smoothstep(.12,.0,abs(q.z-.08)-.36+r);to=own*.18;}
-        else if(mk<9.5){m=max(max(step(q.z,-.8)*step(.6,q.y),smoothstep(.36,.29,q.y+r)),step(q.z,-.36)*step(.4,q.y)*step(q.y,.76)*smoothstep(.11,.07,abs(q.x)+r));to=vec3(.24,.115,.035);}
+        else if(mk<9.5){m=max(max(step(q.z,-.8)*step(.6,q.y)*smoothstep(.72,.4,g.y+r),smoothstep(.36,.29,q.y+r)),step(q.z,-.36)*step(.4,q.y)*smoothstep(.93,.74,q.y+r)*smoothstep(.11,.07,abs(q.x)+r));to=vec3(.24,.115,.035);}
         else if(mk<10.5){m=smoothstep(.06,.2,q.z+r*2.)*smoothstep(.55,.68,q.y+r*2.);to=mix(to,vec3(.03,.02,.016),smoothstep(.57,.66,texture2D(tN,uv*3.1+vC.w*5.3).x));}
         else if(mk<11.5)m=smoothstep(-.55,-.45,q.z+r*2.)*smoothstep(.66,.56,q.z+r*2.);
-        if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5)alb=vec3(.02,.015,.012);
+        else if(mk>13.5){m=smoothstep(.0,.9,sin(q.z*165.+q.y*52.+h1.x*38.+n2.x*7.)+(n2.y-.5)*2.2+(h1.y-.5)*3.)*smoothstep(.1,.3,q.y)*.6;to=own*.2;}
+        else if(mk>12.5){m=smoothstep(-.84,-.91,q.z+r);to=vec3(.022,.017,.013);}
+        if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5&&mk<12.5)alb=vec3(.02,.015,.012);
       }
       if(!wet){alb=mix(alb,vec3(.09,.065,.04),smoothstep(.6,.05,q.y+r*4.)*.6*fract(vC.w*7.1));alb=min(alb*.95+.008,vec3(.55));} // mud and dust: nothing is pure white or black
     }

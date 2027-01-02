@@ -1378,9 +1378,10 @@ export class City extends Part {
         if (this.#seen(dx, k.y + 1 - eye.y, dz, d)) this.#afar(m, k);
         return true;
       };
-    const quiet = this.trade?.quiet(this.name) ?? 0;
+    const quiet = this.trade?.quiet(this.name) ?? 0,
+      own = this.g.life?.now;
     for (const m of this.folk) {
-      if (m.moved || m.gone || m.called || (reign && m.role === 'ruler')) continue;
+      if (m.moved || m.gone || m.called || (own?.away?.(this.name, m.i) ?? false) || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'

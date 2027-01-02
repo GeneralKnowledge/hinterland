@@ -8,12 +8,13 @@ const only = process.argv.slice(2),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser();
 if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
-const say = (ok, what) => {
-    console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
+const T0 = Date.now(),
+  say = (ok, what) => {
+    console.log(`${ok ? 'fine ' : 'FAULT'} ${what} (${Math.round((Date.now() - T0) / 1000)} s)`);
     if (!ok) process.exitCode = 1;
   },
   p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-p.on('pageerror', e => say(false, e.stack));
+p.on('pageerror', e => say(false, e.stack || String(e)));
 await p.addInitScript(() => {
   window.BASE_TEST = true;
   window.BASE_DETAIL = 64;
@@ -57,6 +58,22 @@ await p.evaluate(() => {
     },
   });
 });
+// Where a page hangs: what it was doing after STUCK seconds of one step.
+if (process.env.STUCK) {
+  const c = await p.context().newCDPSession(p),
+    at = p.evaluate.bind(p);
+  await c.send('Debugger.enable');
+  c.on('Debugger.paused', e => (console.log(e.params?.callFrames ?? e.callFrames.slice(0, 9).map(f => `${f.functionName} ${f.url.split('/').slice(-2).join('/')}:${f.location.lineNumber + 1}`).join('\n')), c.send('Debugger.resume'))); // prettier-ignore
+  p.evaluate = async (...a) => {
+    const t = setInterval(() => c.send('Debugger.pause'), 1000 * process.env.STUCK);
+    try {
+      console.log(`step at ${Math.round((Date.now() - T0) / 1000)} s`);
+      return await at(...a);
+    } finally {
+      clearInterval(t);
+    }
+  };
+}
 const look = async name => {
   if (!LOOK) return;
   await p.evaluate(() => (game.update(0.001), game.draw(true)));
@@ -164,6 +181,159 @@ const all = {
     });
     console.log(again);
     say(again.ok && again.life === 'farmer', 'an empty house is taken over');
+  },
+  async hunter() {
+    console.log(await p.evaluate(() => begin('hunter', 'Hunter')));
+    await look('hunter-start');
+    const r = await p.evaluate(() => {
+      const f = me(),
+        out = { sword: game.st.sword },
+        d = f.door;
+      go(d.x, d.z);
+      // a deer is down by the door, as if an arrow had done it
+      const b = { kind: 'deer', meat: 5, size: 1 };
+      game.st.bag.food += 5;
+      game.skins.take(b);
+      f.took(b, true);
+      out.skins = game.st.bag.skins.map(s => ({ ...s }));
+      out.kills = f.s.kills;
+      hand(/See to the hut/)?.act();
+      out.hut = words();
+      out.dry = reply(/Scrape the hides/);
+      out.larder = reply(/of your food in the larder/) && f.house.larder;
+      return out;
+    });
+    console.log(r);
+    say(r.skins.length === 1 && r.kills === 1, 'a deer gives meat and a hide, and is counted');
+    say(r.dry && r.larder > 3, 'at the hut the hide is dried and the meat put by');
+    await look('hunter-hut');
+    const sold = await p.evaluate(() => {
+      const f = me();
+      // somebody on the road who is looking for work
+      game.roads.trade.residents.leaves({ from: 'wood:-1,1:0', why: 'work', coin: 0, folk: [{ name: 'Tam', sex: 0, age: 15 }] });
+      game.set({ T: game.st.T + 3 });
+      run(60);
+      let q = f.store();
+      go(q.x, q.z);
+      q = f.store();
+      go(q.x, q.z);
+      const had = game.st.bag.coin;
+      hand(/hides and meat|keeps the store/)?.act();
+      const text = words(),
+        ok = reply(/Sell the hide|Sell all \d+ hides/),
+        now = game.st.bag.coin;
+      hand(/keeps the store/)?.act();
+      const ask = reply(/wants to learn/);
+      return { text, ok, had, now, ask, said: words(), folk: f.folk };
+    });
+    console.log(sold);
+    say(sold.ok && sold.now > sold.had, `the hide is sold: ${sold.had} to ${sold.now}`);
+    say(sold.ask && sold.folk.length === 1, `${sold.folk[0]?.name} comes to learn it`);
+  },
+  async guard() {
+    console.log(await p.evaluate(() => begin('guard', 'Guard')));
+    await look('guard-start');
+    const r = await p.evaluate(() => {
+      const f = me(),
+        out = { s: { ...f.s }, pages: [], at: [] },
+        { trade } = game.roads;
+      for (const what of ['gate', 'rounds', 'post', 'gate', 'rounds', 'gate']) {
+        f.plan(f.day, what);
+        f.s.duty.from = 0;
+        f.s.duty.till = 1;
+        for (let i = 0; i < 9 && !f.s.duty.done; i++) {
+          const q = f.s.duty.at[f.s.duty.n % f.s.duty.at.length];
+          out.at.push(q[2]);
+          game.set({ x: q[0], z: q[1], yaw: 0, pitch: 0 });
+          game.shell.play();
+          game.st.hp = 1;
+          run(3);
+          const h = hand(/Keep watch|Look round/);
+          if (!h) { out.pages.push('no hand at ' + q[2] + ' ' + game.date()); break; } // prettier-ignore
+          h.act();
+          const t = words();
+          if (t && game.shell.sheet) (out.pages.push(t), reply(/Let them in|Call the others|You have not seen|Take the coin|Stand for both|Lend/) && out.pages.push(words().split('\n').slice(2, 5).join(' '))); // prettier-ignore
+        }
+        out[what] = f.s.duty.done;
+      }
+      out.trust = f.s.trust;
+      out.men = trade.s.sides[f.side].men;
+      return out;
+    });
+    console.log(r);
+    say(r.gate && r.rounds && r.post, 'a watch is stood at a gate, on the rounds and before a door');
+    say(r.pages.length > 1, `${r.pages.length} times somebody came`);
+    const pay = await p.evaluate(() => {
+      const f = me(),
+        was = game.st.bag.coin;
+      f.s.back = 5;
+      go(f.home.x, f.home.z);
+      hand(/armoury/)?.act();
+      const text = words(),
+        purse = f.N.coin;
+      reply(/your pay/);
+      const got = game.st.bag.coin - was;
+      game.shell.play();
+      f.plan(f.day, 'road');
+      f.s.duty.from = 0;
+      f.s.duty.till = 1;
+      const men = f.S.men;
+      hand(/Go out/)?.act();
+      const q = f.party;
+      run(40);
+      return { text, got, took: purse - f.N.coin, out: men - f.S.men, party: q && { men: q.men.length, to: q.to }, on: f.s.on, notes: f.notes(), marks: f.marks() };
+    });
+    console.log(pay);
+    say(pay.got >= 0 && pay.out > 0, `paid ${pay.got} out of the city's purse, and ${pay.out} go out on the road`);
+    await look('guard-armoury');
+    const end = await p.evaluate(() => {
+      const f = me(),
+        told = [];
+      f.s.on = null;
+      for (let i = 1; i < 16 && game.st.life; i++) (f.daily(f.day + i), told.push(...(f.s.news ?? [])), (f.s.news = []));
+      return { told, life: game.st.life?.kind ?? null, was: game.st.was, page: words() };
+    });
+    console.log(end);
+    say(end.life === null, 'whoever never turns up is not kept');
+    const again = await p.evaluate(() => {
+      game.shell.play();
+      game.set({ T: Math.floor(game.st.T) + 1.2 });
+      const c = game.cities.find(c => c.name === game.st.was?.at(-1)?.city) ?? game.cities.find(c => Math.hypot(c.at.x - game.st.x, c.at.z - game.st.z) < 400);
+      run(10);
+      hand(/need somebody/)?.act();
+      const text = words(),
+        took = reply(/Take the spear/);
+      return { text, took, life: game.st.life?.kind, c: c?.name };
+    });
+    console.log(again);
+    say(again.life === 'guard', 'asked at the armoury, and taken');
+  },
+  // the hunter's other half, at the hut alone
+  async hunterleaves() {
+    await p.evaluate(() => begin('hunter', 'Hunter'));
+    const end = await p.evaluate(() => {
+      const f = me(),
+        { trade } = game.roads;
+      let n = 0;
+      while (!f.folk.length && n++ < 9) (trade.residents.leaves({ from: 'hartholm', why: 'work', coin: 0, folk: [{ name: 'Tam', sex: 0, age: 19 }] }), trade.residents.road.forEach(m => (m.day -= 3)), f.asks(12, 30)); // prettier-ignore
+      const [q] = f.folk;
+      trade.lives.learns(q.mind, 'hunter', 0.6);
+      f.house.larder = 20;
+      for (let i = 1; i < 26; i++) f.daily(f.day + i);
+      const notes = f.notes(),
+        d = f.door,
+        name = q.name;
+      go(d.x, d.z);
+      hand(/See to the hut/)?.act();
+      const text = words();
+      reply(/Give it up/);
+      reply(/Yes. Go/);
+      run(5);
+      const e = game.edge.lone.get(f.s.hut);
+      return { notes, text, name, owes: f.s.w.owes, life: game.st.life, who: e && game.edge.loners?.who(e, 0, game.date())?.name, huts: game.st.book.huts, was: game.st.was };
+    });
+    console.log(end);
+    say(end.life === null && Object.values(end.huts)[0].name === end.name, `${end.name} learned it and has the hut now`);
   },
 };
 for (const k of only.length ? only : Object.keys(all)) await all[k]();

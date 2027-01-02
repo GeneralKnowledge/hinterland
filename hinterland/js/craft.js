@@ -199,6 +199,7 @@ export class Craft {
             bag.food += b.meat;
             one.play('pick-up', {});
             const hide = this.g.skins?.take(b);
+            this.g.life?.now?.took?.(b, !!hide);
             this.hint(`${b.meat} of meat. ${hide ?? 'Wolves can smell it on you.'}`, 5);
             b.meat = 0;
             b.gone = Math.max(b.gone, 840);

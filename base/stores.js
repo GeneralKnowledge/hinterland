@@ -50,7 +50,11 @@ const HOLDS = {
 };
 export const LIQUIDS = Object.keys(HOLDS);
 const bung = (b, p, n, o) => stick(b, p, p.map((v, i) => v + n[i] * 0.045), 0.03, o); // prettier-ignore
-export function cask(b, k = 0.35, { holds = 'beer', lying = false, full = 0.7, solid = true, open, high, plain = false } = {}) {
+export function cask(
+  b,
+  k = 0.35,
+  { holds = 'beer', lying = false, full = 0.7, solid = true, open, high, plain = false } = {},
+) {
   const o = HOLDS[holds] ?? HOLDS.beer,
     f = 0.94 + 0.12 * q(k, 1),
     R = o.r * f,
@@ -146,13 +150,13 @@ export function stillage(b, n = 3, k = 0.3, { holds = 'beer', high = 2, full = 1
 export function jar(b, k = 0.5, { holds = 'oil', solid = false } = {}) {
   const H = 0.62 + 0.4 * q(k, 70),
     R = H * (0.3 + 0.07 * q(k, 71)),
-    m = { ...[rag(CLAY), { mat: DAUB, ...no }, rag(BONE)][floor(3 * q(k, 72))], seed: q(k, 73) },
+    m = { mat: DAUB, ...no, course: 1 + floor(3 * q(k, 72)), seed: q(k, 73) }, // red, glazed or grey (awning.js, pot)
     P = [[0, 0.45], [0.3, 0.92], [0.58, 1], [0.82, 0.62], [0.9, 0.42], [1, 0.52]]; // prettier-ignore
-  for (let i = 1; i < P.length; i++) b.round([0, P[i - 1][0] * H, 0], [0, P[i][0] * H, 0], P[i - 1][1] * R, P[i][1] * R, { ...m, caps: 0 }, 10); // prettier-ignore
+  b.loft([...P, [0.99, 0.44], [0.93, 0.34]].map(([t, r]) => Array.from({ length: 12 }, (_, i) => [cos((i / 6) * PI) * r * R, t * H, sin((i / 6) * PI) * r * R])), { ...m, thrown: true }); // prettier-ignore
   b.round([0, 0.955 * H, 0], [0, 0.965 * H, 0], 0.47 * R, 0.47 * R, { ...(q(k, 74) < 0.5 ? w : rag(SOOT)), caps: 2 }, 8); // prettier-ignore
   for (const e of [-1, 1]) {
-    stick(b, [e * R * 0.5, 0.9 * H, 0], [e * R * 0.98, 0.82 * H, 0], 0.016, m);
-    stick(b, [e * R * 0.98, 0.82 * H, 0], [e * R * 0.93, 0.66 * H, 0], 0.016, m);
+    b.round([e * R * 0.5, 0.9 * H, 0], [e * R * 0.98, 0.82 * H, 0], 0.016, 0.016, { ...m, caps: 0 }, 5);
+    b.round([e * R * 0.98, 0.82 * H, 0], [e * R * 0.93, 0.66 * H, 0], 0.016, 0.016, { ...m, caps: 0 }, 5);
   }
   if (holds) b.block(0.1 * R, 0.62 * H, -R * 0.97, 0.05, 0.27 * H, 0.012, { ...rag(holds === 'wine' ? WINE : SOOT), pitch: -0.2 }); // prettier-ignore
   if (solid) b.solidOnly([0, H].flatMap(y => [[-R, y, -R], [R, y, -R], [R, y, R], [-R, y, R]])); // prettier-ignore
@@ -201,7 +205,15 @@ function heaped(b, k, what, r, r2 = r, most = 30) {
       d = sin(a * 1.7) * s * long,
       p = [cos(a) * t * r, y, sin(a) * t * r2],
       m = { ...rag(dyes[floor(q(k, 120 + i) * dyes.length)]), seed: q(k, 150 + i), caps: 0 };
-    if (most < 12 && long < 2) b.round([p[0], y - s * 0.7, p[2]], [p[0] + c * 0.2, y + s * 0.9, p[2] + d * 0.2], s * 1.05, s * 0.5, { ...m, caps: 2 }, 6);
+    if (most < 12 && long < 2)
+      b.round(
+        [p[0], y - s * 0.7, p[2]],
+        [p[0] + c * 0.2, y + s * 0.9, p[2] + d * 0.2],
+        s * 1.05,
+        s * 0.5,
+        { ...m, caps: 2 },
+        6,
+      );
     else if (long > 1) {
       b.round([p[0] - c, y, p[2] - d], p, s * 0.3, s, m, 6);
       b.round(p, [p[0] + c, y + s * 0.2, p[2] + d], s, s * 0.25, m, 6);
@@ -245,7 +257,11 @@ export function woven(b, k = 0.5, { form = 'bushel', holds = null, full = 1, siz
           const a = ((i + 0.5) / n) * 2 * PI,
             [c, e] = [cos(a), sin(a)],
             t = (foot + (1 - foot) * (y / H) ** 0.8) * out;
-          return [Math.sign(c) * Math.abs(c) ** square * R * t, y, Math.sign(e) * Math.abs(e) ** square * D * t];
+          return [
+            Math.sign(c) * Math.abs(c) ** square * R * t,
+            y,
+            Math.sign(e) * Math.abs(e) ** square * D * t,
+          ];
         }),
       band = q(k, 202) < 0.5 ? 1 + floor(q(k, 203) * (rows - 1)) : -1,
       tone = 0.2 + 0.6 * q(k, 204),
@@ -258,7 +274,8 @@ export function woven(b, k = 0.5, { form = 'bushel', holds = null, full = 1, siz
       b.loft([ring(y0, 0.96), ring((y0 + y1) / 2, 1.05), ring(y1, 0.96)], { ...(j === band ? w : T), seed: j === band ? 0.2 : tone + 0.12 * (q(k, 205 + j) - 0.5) }); // prettier-ignore
     }
     const rim = ring(H, 1);
-    for (let i = 0; i < n; i++) stick(b, rim[i], rim[(i + 1) % n], 0.014, { ...T, seed: tone * 0.7, thin: 1 });
+    for (let i = 0; i < n; i++)
+      stick(b, rim[i], rim[(i + 1) % n], 0.014, { ...T, seed: tone * 0.7, thin: 1 });
     // its inside, as far down as one can see
     if (!lid) {
       const y = holds ? H * max(0.05, 0.35 + 0.5 * full - 0.1) : 0.012;
@@ -279,7 +296,8 @@ export function woven(b, k = 0.5, { form = 'bushel', holds = null, full = 1, siz
   };
   if (lid) lidded(put(b, 0, H, 0));
   else if (o.lid) b.block(0, H * 0.9, D * 1.06, R * 2, 0.03, D * 1.7, { ...T, pitch: -1.35, seed: 0.35 }); // thrown back
-  if (holds && !lid && full > 0.08) heaped(put(b, 0, H * (0.35 + 0.5 * full), 0), k, holds, R * 0.84, D * 0.84, plain ? 9 : 30);
+  if (holds && !lid && full > 0.08)
+    heaped(put(b, 0, H * (0.35 + 0.5 * full), 0), k, holds, R * 0.84, D * 0.84, plain ? 9 : 30);
 }
 function slatted(b, k, R, D, H, foot) {
   const n = max(2, round(H / 0.075)),
@@ -287,7 +305,12 @@ function slatted(b, k, R, D, H, foot) {
   for (let i = 0; i < 4; i++) b.block(0, 0, D * foot * ((i - 1.5) / 2), 2 * R * foot, 0.014, (D * foot) / 2.3, { ...w, seed: q(k, 230 + i) }); // prettier-ignore
   for (let j = 0; j < n; j++) {
     const y = (j * H) / n + 0.008,
-      m = i => ({ ...w, seed: q(k, 240 + j * 4 + i), course: 0.4 * q(k, 239), roll: 0.02 * (q(k, 260 + j + i) - 0.5) });
+      m = i => ({
+        ...w,
+        seed: q(k, 240 + j * 4 + i),
+        course: 0.4 * q(k, 239),
+        roll: 0.02 * (q(k, 260 + j + i) - 0.5),
+      });
     for (const e of [-1, 1]) {
       b.block(0, y, at(e, y) * D, 2 * at(1, y) * R, H / n - 0.018, 0.012, m(1 + e));
       b.block(at(e, y) * R, y, 0, 0.012, H / n - 0.018, 2 * at(1, y) * D, m(2 + e));
@@ -310,7 +333,11 @@ const THINGS = {
   sack: [0.5, 0.48, (b, k) => sack(b, [14, 12, 9][floor(q(k, 1) * 3)])],
   hamper: [0.8, 0.56, (b, k, f, o) => woven(b, k, { form: 'hamper', holds: f, ...o })],
   back: [0.56, 0.54, (b, k, f, o) => woven(b, k, { form: 'back', holds: f, ...o })],
-  bushel: [0.64, 0.6, (b, k, f, o) => woven(b, k, { form: 'bushel', holds: f, full: 0.4 + 0.6 * q(k, 2), ...o })],
+  bushel: [
+    0.64,
+    0.6,
+    (b, k, f, o) => woven(b, k, { form: 'bushel', holds: f, full: 0.4 + 0.6 * q(k, 2), ...o }),
+  ],
   flat: [0.76, 0.7, (b, k, f, o) => woven(b, k, { form: 'flat', holds: f, ...o })],
   crate: [0.64, 0.48, (b, k, f, o) => { const n = 1 + floor(2.4 * q(k, 3)); for (let i = 0; i < n; i++) woven(put(b, 0.05 * (q(k, 4 + i) - 0.5), i * 0.235, 0, 0.1 * (q(k, 8 + i) - 0.5)), (k + i * 0.37) % 1, { form: 'crate', holds: f, full: 0.55, ...o }); }], // prettier-ignore
 };
@@ -338,11 +365,23 @@ export function stock(b, k, { W, D, of, fruit = ['apples', 'onions'], solid = tr
 const loose = b => Object.assign(Object.create(b), { solidOnly: () => b });
 
 // ------------------------------------------------------------------ a wagon, 3.2 m long without its pole and 1.7 m wide
-export function wagon(b, k = 0.5, { full = 0.6, tilt = q(k, 400) < 0.5, of = ['sack', 'beer', 'sack', 'hamper', 'crate', 'sack', 'bushel', 'sack'] } = {}) { // prettier-ignore
+export function wagon(
+  b,
+  k = 0.5,
+  {
+    full = 0.6,
+    tilt = q(k, 400) < 0.5,
+    of = ['sack', 'beer', 'sack', 'hamper', 'crate', 'sack', 'bushel', 'sack'],
+  } = {},
+) {
+  // prettier-ignore
   const L = 2.7,
     y = 0.68,
     m = i => ({ ...w, seed: q(k, 401 + i), course: 0.3 * q(k, 400) });
-  for (const [z, R] of [[-0.95, 0.4], [0.95, 0.5]]) {
+  for (const [z, R] of [
+    [-0.95, 0.4],
+    [0.95, 0.5],
+  ]) {
     for (const e of [-1, 1]) wheel(put(b, e * 0.72, 0, z, 0), R, 0);
     b.round([-0.76, R, z], [0.76, R, z], 0.055, 0.055, m(0), 7);
     b.block(0, R, z, 0.9, y - R, 0.14, m(1));
@@ -351,7 +390,8 @@ export function wagon(b, k = 0.5, { full = 0.6, tilt = q(k, 400) < 0.5, of = ['s
   for (let i = 0; i < 5; i++) b.block(-0.46 + i * 0.23, y, 0, 0.215, 0.05, L, m(3 + i));
   for (const e of [-1, 1]) {
     for (const h of [0.12, 0.32]) b.block(e * (0.56 + h * 0.18), y + h, 0, 0.03, 0.15, L, { ...m(9 + h * 5 + e), roll: -e * 0.18 }); // prettier-ignore
-    for (const z of [-1.25, 0, 1.25]) stick(b, [e * 0.55, y - 0.04, z], [e * 0.67, y + 0.62, z], 0.026, m(12));
+    for (const z of [-1.25, 0, 1.25])
+      stick(b, [e * 0.55, y - 0.04, z], [e * 0.67, y + 0.62, z], 0.026, m(12));
     b.block(0, y + 0.05, (e * L) / 2, 1.12, e > 0 ? 0.2 : 0.42, 0.035, m(14 + e));
   }
   stick(b, [0, 0.46, -1], [0, 0.12, -3.1], 0.04, m(16)); // let down to the ground

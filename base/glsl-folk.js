@@ -207,7 +207,10 @@ void main(){
     alb*=.90+.20*smoothstep(.35,.65,n2.y);alb*=1.-.42*near*smoothstep(.022,.0,abs(m1.y-.5))*smoothstep(.50,.62,n1.y+.2*(n2.x-.5));
     #ifndef COATS
     if(vM.y>19.){alb=vec3(.80);bump=vec2(0.);} // canvas, for a picture that is laid over it
-    else if(vF.w>150.){float y=uv.y/.021+n2.x*.7;alb*=1.-.10*fine*smoothstep(.75,1.,fract(y));bump.y+=(fract(y)-.5)*.32*fine;alb*=mix(vec3(1.),mix(vec3(.80,.62,.48),vec3(1.05,.98,.9),smoothstep(.35,.65,n1.x+.4*(fract(sd*13.)-.5))),.75);glint=.25;} // thrown on a wheel, with the marks of the fingers going round
+    else if(vF.w>150.){float y=uv.y/.021+n2.x*.7;alb*=1.-.10*fine*smoothstep(.75,1.,fract(y));bump.y+=(fract(y)-.5)*.32*fine;alb*=mix(vec3(1.),mix(vec3(.80,.62,.48),vec3(1.05,.98,.9),smoothstep(.35,.65,n1.x+.4*(fract(sd*13.)-.5))),.75);glint=.25;
+      if(vM.y>.5){alb=(vM.y<1.5?mix(vec3(.30,.125,.055),vec3(.40,.20,.10),n2.x):vM.y<2.5?vec3(.25,.17,.095):vec3(.20,.19,.175))*(.78+.35*n1.x)*(1.-.10*fine*smoothstep(.75,1.,fract(y)))*(.9+.2*fract(sd*17.));
+        if(vM.y>1.5&&vM.y<2.5){float gl=smoothstep(-.012,.012,uv.y-.10-.07*n1.y-.05*smoothstep(.5,.7,texture2D(tN,vec2(uv.x*2.1,sd)).x));gl=max(gl,step(.3,fract(vM.y)));alb=mix(alb,mix(vec3(.085,.12,.022),vec3(.17,.19,.045),n2.y),gl);glint=mix(.05,1.2,gl);bump*=1.-.7*gl;}}} // red, glazed green from the shoulder up as far as it ran, or grey
+      // thrown on a wheel, with the marks of the fingers going round
     else if(fine>0.){ // the strokes of whoever smoothed it, now one way and now another, and the chopped straw in it
       float w1=smoothstep(.46,.54,m1.x+.3*(n2.y-.5));mat2 M=mat2(.83,.56,-.56,.83);vec2 q=mix(M*uv,uv*M,w1);vec4 s1=texture2D(tN,q*vec2(.55,3.4)+sd*5.);bump+=(s1.zw-.5)*vec2(.25,.95)*fine;alb*=1.+(s1.x-.5)*.26*fine;
       float st=in1>0.?straw(uv+sd,.13,.0016+.0007*d)*fine*(vM.y>1.5?.35:1.-.5*vM.y):0.;alb=mix(alb,uDaub*vec3(1.22,1.02,.62),st*.55);bump+=vec2(st)*.12;}
@@ -295,6 +298,11 @@ void main(){
     vec2 e=uv/1.7+sd*3.;if(g.y>.9&&small<=0.){e=(uCamMod+vP.xz)/1.6;n2=texture2D(tN,e/5.);n3=texture2D(tN,e*4.);t=vec3(1.,0.,0.);b=vec3(0.,0.,1.);} // trodden ground is one with what lies beside it
     vec4 g4=texture(tM,vec3(e,3.));alb=mix(vec3(.085,.058,.034),vec3(.155,.108,.064),n2.x*.6+g4.y*.4)*(.45+.60*g4.x+.5*n3.x);
     bump=((n2.zw-.5)*.8+(g4.zw-.5)*1.7)*near;
+    #ifndef SOFT
+    #ifndef COATS
+    if(vM.y>.5){vec4 c1=texture2D(tN,e*1.9+sd);float st=max(straw(uv+sd,.17,.0022+.0008*d),straw(uv.yx*1.3+sd,.11,.0018+.0008*d))*fine,dr=smoothstep(.40,.66,n2.x*.6+c1.x*.4);alb=mix(vec3(.030,.021,.012),vec3(.088,.062,.037),dr)*(.55+.55*c1.y+.45*n3.x);alb=mix(alb,vec3(.24,.18,.08),st*.7);bump=((n2.zw-.5)*1.5+(c1.zw-.5)*1.1+(n3.zw-.5)*.6)*near;glint=.22*(1.-dr)*(1.-st);} // street mud: clods run together, wet where it is thick, with trodden straw in it
+    #endif
+    #endif
     #ifndef COATS
     if(in1>0.&&g.y>.9&&small<=0.){ // the floor of a room: clay beaten flat, swept every day, cracked where it dried, with a stalk of straw here and there
       vec4 c1=texture2D(tN,e/2.3);float cr=smoothstep(.030,.0,abs(c1.x-.5))*smoothstep(.48,.60,n2.y),st=max(straw(e*1.6,.31,.003+.0008*d),straw(e.yx*1.6+.4,.17,.002+.0008*d)*step(.5,n2.y))*fine;

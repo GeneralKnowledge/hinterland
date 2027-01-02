@@ -49,6 +49,7 @@ import { Evidence } from './evidence.js';
 import { Kept } from './kept.js';
 import { Driven } from './driven.js';
 import { Collectors } from './collectors.js';
+import { Conquest } from './conquest.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
@@ -140,6 +141,7 @@ export class Trade {
     } else this.#begin(seed, day);
     // the great houses of each side, who has which post, and who is really obeyed (court.js)
     this.courts = Object.fromEntries(this.sides.map(id => [id, new Court(this, id)]));
+    this.conquest = new Conquest(this); // when those from the wood come for a crown (conquest.js)
     // the houses of work in the cities (workshops.js), by the city's node
     this.works = set.works
       ? Object.fromEntries(set.nodes.filter(n => n.kind === 'city').map(n => [n.id, new Works(this, n.id)]))
@@ -584,6 +586,7 @@ export class Trade {
     return p.men.filter(m => m.hp > 0);
   }
   skill(p) {
+    if (p.horde) return this.conquest.skill(p);
     const S = this.s.sides[p.side];
     return S
       ? (S.commander ? 0.78 + 0.45 * S.commander.skill : 0.65) *
@@ -602,6 +605,7 @@ export class Trade {
     return p.kind === 'gang' && p.lying && !p.fight;
   }
   back(p) {
+    if (p.horde && this.conquest.onward(p)) return;
     if (p.gang) {
       const g = this.gang(p.gang);
       if (g) {
@@ -1001,6 +1005,8 @@ export class Trade {
       p.goal = null;
       return;
     }
+    if (p.against && !p.homeward && this.conquest.met(p)) return;
+    if (p.horde) return this.conquest.storms(p);
     if (p.wild && !p.homeward) return this.bands.raids(p);
     if (p.kind === 'gang') {
       const g = this.gang(p.gang);
@@ -1296,8 +1302,8 @@ export class Trade {
       B = this.borne.able(b).length;
     if (!A || !B) return this.#over(f, A ? a : b, A ? b : a, !A && !B);
     if (a.beat || b.beat) return this.#over(f, a.beat ? b : a, a.beat ? a : b);
-    if (B / f.n[1] < 0.4 && y < x * 0.6 && !b.wild) return this.#over(f, a, b);
-    if (A / f.n[0] < 0.4 && x < y * 0.6 && !a.wild) return this.#over(f, b, a);
+    if (B / f.n[1] < 0.4 && y < x * 0.6 && (!b.wild || b.horde)) return this.#over(f, a, b);
+    if (A / f.n[0] < 0.4 && x < y * 0.6 && (!a.wild || a.horde)) return this.#over(f, b, a);
   }
   wound(p, m, n) {
     m.hp -= n;
@@ -1443,6 +1449,7 @@ export class Trade {
     else if (won.goal && !won.legs) {
       /* goes on across country */
     }
+    this.conquest.fought(won, lost, e);
   }
   // They run for it. `ran`: what they were, so that soldiers are soldiers again when they get home.
   #run(p) {
@@ -1904,6 +1911,7 @@ export class Trade {
     this.#avenge();
     this.#war();
     this.bands?.dawn();
+    this.conquest.dawn();
     this.roadword.dawn();
     this.known.clear();
     s.scenes = s.scenes.filter(c => this.day - c.day < 8);
@@ -2300,7 +2308,8 @@ export class Trade {
     const court = this.courts[id],
       p = S.ruler;
     // It brews for some days before anybody gets up: whoever is told of it in time, and does something about it, keeps the seat.
-    if (p && this.restless(id)) S.brews ??= d;
+    // under those from the wood it is settled otherwise (conquest.js)
+    if (p && !S.yoke && this.restless(id)) S.brews ??= d;
     else delete S.brews;
     if (
       S.brews !== undefined &&
@@ -2639,7 +2648,8 @@ export class Trade {
       L.weary = 2;
       L.uproar = 1;
       const e = this.note('sacked', n, { by: p.side, to: was, why: because(p.why), w: 3 });
-      if (this.r('fights') < 0.25) this.fell(was, 'ruler', p.side);
+      if (L.yoke) this.conquest.sacked(was, p.side, e);
+      else if (this.r('fights') < 0.25) this.fell(was, 'ruler', p.side);
       this.back(p);
       return this.#peace(p.side, e, p);
     }

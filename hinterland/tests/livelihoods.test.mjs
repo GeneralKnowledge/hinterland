@@ -56,3 +56,29 @@ test('whoever is sent on at a gate goes somewhere else', () => {
   assert.equal(t.residents.comes('hartholm', { fits }), null);
   assert.ok(t.residents.comes('saltwick', { fits }));
 });
+test('whoever works with something sharp goes to a smith when it is blunt, and goes on badly where there is none', () => {
+  const { shops } = T,
+    benches = () => Object.values(T.s.shops).filter(o => o.c === 'smith' && o.b);
+  days(1);
+  assert.ok(benches().length > 1);
+  const M = t.works.hartholm.store.smithy,
+    all = t.purses.all;
+  for (const o of benches()) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
+  days(50);
+  const l = shops.blunt;
+  assert.ok(l.length > 3, `${l.length} have something blunt`);
+  const w = shops.busy(l[0].i)[0];
+  shops.sharp(l[0].i);
+  assert.ok(shops.busy(l[0].i)[0] > w, 'it goes better with a new one');
+  assert.equal(shops.ploughs(18, { name: 'Tam' }), false);
+  for (const o of benches()) (delete o.b.yours, (o.b.shelf = 6));
+  const { b } = benches()[0],
+    till = benches().reduce((n, o) => n + o.b.till, 0);
+  assert.equal(shops.ploughs(18, { name: 'Tam' }), true);
+  assert.ok(Math.abs(benches().reduce((n, o) => n + o.b.till, 0) - till - 18) < 0.01);
+  t.purses.take('hartholm', 18); // the one from the farm brought it
+  days(10);
+  assert.ok(shops.blunt.length < l.length / 2, 'and now they have come for theirs');
+  assert.ok(b && M.coin >= 0);
+  assert.ok(Math.abs(t.purses.all - all) < 0.05 * all, 'no coin is made of it');
+});

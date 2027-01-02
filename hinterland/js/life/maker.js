@@ -283,34 +283,50 @@ export class Maker extends Worker {
       ],
     }); // prettier-ignore
   }
-  // Somebody who can pay wants more than one, by a day.
-  #orders() {
-    const { s, T, R, b } = this,
+  // Somebody who can pay wants more than one, by a day: { id, name, n, coin, due, text, what } or null. A craft whose customers are known has others (smith.js).
+  asked() {
+    const { T, R, b } = this,
       q = this.#any(o => o.coin > T.order * R.price * 1.1);
+    return (
+      q && {
+        id: q.id,
+        name: q.o.name,
+        n: T.order,
+        coin: ceil(T.order * R.price * b.dear * 1.25),
+        due: this.day + T.days,
+        text: T.wants(q.o.name, T.days),
+      }
+    );
+  }
+  #orders() {
+    const { s } = this,
+      q = this.asked();
     if (!q) return null;
-    const { id, o } = q,
-      coin = ceil(T.order * R.price * b.dear * 1.25),
-      due = this.day + T.days;
+    const { text, ...o } = q,
+      days = o.due - this.day;
     let done = false;
     return () => ({
       name: o.name,
-      text: [T.wants(o.name, due - this.day), `${coin} coin for it, when it is there.`],
+      text: [text, `${o.coin} coin for it, when it is there.`],
       replies: done ? [] : [
-        ['Say that it will be there', () => ((done = true), (s.order = { id, name: o.name, n: T.order, coin, due }), `“In ${T.days} days,” says ${o.name}, and counts them on one hand, slowly, so that you see it.`)],
+        ['Say that it will be there', () => ((done = true), (s.order = o), `“In ${days} days,” says ${o.name}, and counts them on one hand, slowly, so that you can see it.`)],
         ['Say that you can’t', () => ((done = true), 'It is better to say so. They go round the corner.')],
       ],
     }); // prettier-ignore
   }
+  // What comes of it, for a craft that has something to say about that.
+  given() {}
   #hands_over() {
     const { s, b, people } = this,
       o = s.order,
       p = people.of(o.id);
-    const got = min(o.coin, floor(p?.coin ?? 0));
-    people.pay(o.id, -got);
+    const got = o.id ? min(o.coin, floor(p?.coin ?? 0)) : this.purse.take(o.coin); // without a name it is the city that pays
+    if (o.id) people.pay(o.id, -got);
     b.till += got;
     b.fame = clamp(b.fame + 0.05);
     s.order = null;
-    return got >= o.coin ? `${o.name} looks at every side of it, and then at you, and pays.` : `${o.name} looks at every side of it. “I have ${got},” and that is all there is to be had.`; // prettier-ignore
+    this.given(o);
+    return got >= o.coin - 0.01 ? `${o.name} looks at every side of it, and then at you, and pays.` : `${o.name} looks at every side of it. “I have ${floor(got)},” and that is all there is to be had.`; // prettier-ignore
   }
   #caught() {
     const { s, b, T } = this;
@@ -394,7 +410,7 @@ export class Maker extends Worker {
     if (bag.coin >= 5)
       does('Put 5 coin into the till', () => ((b.till += 5), this.spend('the shop', 5), null));
     if (s.order) {
-      say(`${s.order.name} waits for ${T.ordered}, until ${s.order.due - this.day > 1 ? `${s.order.due - this.day} days from now` : 'tomorrow'}. ${s.order.coin} coin.`); // prettier-ignore
+      say(`${s.order.name} waits for ${s.order.what ?? T.ordered}, until ${s.order.due - this.day > 1 ? `${s.order.due - this.day} days from now` : 'tomorrow'}. ${s.order.coin} coin.`); // prettier-ignore
       const got = s.order.got ?? 0,
         more = min(s.order.n - got, b.shelf);
       // what is promised is taken off the shelf, or somebody else buys it
@@ -528,11 +544,15 @@ export class Maker extends Worker {
       `You are ${s.name}, ${T.a} in ${market.name}.`,
       `${floor(b.till)} coin in the till, ${floor(larder.coin)} in the house. ${b.fame > 0.6 ? 'Your name is good.' : b.fame > 0.35 ? 'People know where you are.' : 'People know where you are, and go elsewhere.'}`, // prettier-ignore
       ...(s.order
-        ? [`${s.order.name} waits for ${T.ordered}, ${n1(max(0, s.order.due - this.day), 'day')} more.`]
+        ? [`${s.order.name} waits for ${s.order.what ?? T.ordered}, ${n1(max(0, s.order.due - this.day), 'day')} more.`]
         : []),
       ...this.boys.map(a => `${a.name} learns it from you.`),
       ...this.ledger(),
     ];
+  }
+  // What they carry for the shop.
+  loads() {
+    return [['wool', 'bale'], ['iron', 'bar']].filter(([k]) => this.bag[k] >= 1).map(([k, one]) => `${n1(floor(this.bag[k]), one)} of ${k}`); // prettier-ignore
   }
   marks() {
     const { home, T } = this;

@@ -590,10 +590,17 @@ export class Farms {
     return [o.node.to, T.set.sides[T.s.nodes[o.id].side]?.seat].map(id => T.s.nodes[id]).find(N => N?.stock[want.of] >= 1) ?? null; // prettier-ignore
   }
   buys(o, h, want) {
-    const N = this.#stocks(o, want);
-    if (h.coin < want.cost || h.has.includes(want.id) || !N) return false;
-    if (N.stock) N.stock[want.of] -= 1;
-    this.#spend(o, h, want.cost);
+    if (h.coin < want.cost || h.has.includes(want.id)) return false;
+    // a plough comes from a smith of their city who has one standing there, or else from wherever there is iron
+    const T = this.trade(),
+      made = want.of === 'iron' && T?.smiths?.[T.set.sides[T.s.nodes[o.id].side]?.seat]?.ploughs(want.cost, { name: `${h.folk[0].name} ${h.line}`, of: o.id }); // prettier-ignore
+    if (made) h.coin -= want.cost;
+    else {
+      const N = this.#stocks(o, want);
+      if (!N) return false;
+      if (N.stock) N.stock[want.of] -= 1;
+      this.#spend(o, h, want.cost);
+    }
     h.has.push(want.id);
     h.bought = { what: want.name, day: this.s.day };
     return true;

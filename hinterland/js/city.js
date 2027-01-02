@@ -47,7 +47,7 @@ import { crooked, rough } from 'base/handmade.js';
 import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
 import { brook } from './brook.js';
-import { inOne } from 'base/clothes.js';
+import { inOne, inTown } from 'base/clothes.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
@@ -1265,6 +1265,8 @@ export class City extends Part {
     o.act = go ? (B.brings ?? null) : B.act;
     if (m.i === KEEPER && !go && !o.hid) o.act = this.pigeons.does(o) ?? o.act;
     o.gear = m.bow ? GEAR.bow : go || B.act !== 'in' ? B.gear : GEAR.none;
+    if (o.gear === GEAR.none && !B.brings && !B.seat && (m.job === 'maker' || m.job === 'carrier') && (go || /^idle-[als]/.test(B.act ?? '')))
+      o.gear = GEAR[inTown(m.p.id, m.job, this.now) ?? 'none']; // prettier-ignore
     o.hid = !go && B.in;
     o.seat = !go && B.seat;
     o.high = go ? undefined : B.high;

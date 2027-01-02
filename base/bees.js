@@ -55,7 +55,7 @@ export class Bees {
     this.t = 0;
   }
   #bee(x, y, z, o) {
-    const b = { kind: 'bee', x, y, z, yaw: R(0, TAU), v: 0, step: 0, low: 0, size: R(0.9, 1.15), seed: Math.random(), at: R(0, 3), rest: 0, ...o }; // prettier-ignore
+    const b = { kind: 'bee', x, y, z, yaw: R(0, TAU), v: 0, step: 0, low: 0, size: R(0.55, 0.68), seed: Math.random(), at: R(0, 3), rest: 0, ...o }; // prettier-ignore
     this.bees.push(b);
     return b;
   }

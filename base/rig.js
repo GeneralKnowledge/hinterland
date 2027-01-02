@@ -592,8 +592,9 @@ const listed = (g, c) => {
 // How a point of the skin gets to where its bones are. Each bone is two dots of tBone, in the row of whoever it belongs to: how it is turned, and where, and how big.
 export const BENT = /* glsl */ `
 #ifdef BONES
-uniform highp sampler2D tBone;attribute vec4 aBone,aMuch,aTint;attribute float aRow;
+uniform highp sampler2D tBone;attribute vec4 aBone,aMuch,aTint;attribute float aRow;attribute vec4 aCoat;
 void bent(inout vec3 p,inout vec3 n){
+  float fat=mix(.7+.6*fract(aCoat.z),1.,smoothstep(.42,.62,-p.z/(floor(aCoat.y/16.)*.01)));p.x*=fat;n.x/=fat; // how broad it is, its head aside
   vec3 P=vec3(0.),N=vec3(0.);int row=int(aRow+.5);
   for(int i=0;i<4;i++){float w=aMuch[i];if(w<=0.)continue;int c=int(aBone[i]+.5)*2;vec4 q=texelFetch(tBone,ivec2(c,row),0),t=texelFetch(tBone,ivec2(c+1,row),0);
     P+=w*(t.w*(p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p))+t.xyz);N+=w*(n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n));}

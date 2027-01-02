@@ -6,7 +6,7 @@
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
 import { easiest } from './easiest.js';
 import { stray, stroll } from './winding.js';
-import { draw } from './random.js';
+import { draw, hash } from './random.js';
 import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
 import { hues } from './hues.js';
@@ -260,6 +260,11 @@ export class World {
   #hues(id, folk, parents) {
     return hues(id, parents.map(i => this.who(i)?.hues), { sun: this.set.sun, folk, salt: Math.floor(this.s.seed * 7919) % 1e6 }); // prettier-ignore
   }
+  // What somebody has a hand for: now and then it is what one of their parents had it for.
+  #knack(own, id, parents) {
+    const k = hash(id, Math.floor(this.s.seed * 7919) % 1e6, 3631);
+    return (k < 0.45 && this.who(parents[k < 0.225 ? 0 : 1])?.knack) || own;
+  }
   #person(home, folk, age, parents = []) {
     const { s } = this,
       id = s.next++,
@@ -275,7 +280,7 @@ export class World {
       home,
       folk,
       job: age < 14 ? 'child' : 'farmer',
-      knack: this.#one('births', WORTH),
+      knack: this.#knack(this.#one('births', WORTH), id, parents),
       bold: like('bold'),
       kind: like('kind'),
       greed: like('greed'),

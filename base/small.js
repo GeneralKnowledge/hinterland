@@ -741,7 +741,7 @@ export class Small {
       z = Math.round(p.z),
       at = { x: p.x + 6, z: p.z - 4, r: 1.5 },
       kind = hash(x, z, 1041) < 0.7 ? 'vole' : 'shrew';
-    return Array.from({ length: 2 + Math.floor(3 * hash(x, z, 1042)) }, () => this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, in: R(0, 6), goal: null, size: R(0.9, 1.15) })); // prettier-ignore
+    return Array.from({ length: 2 + Math.floor(3 * hash(x, z, 1042)) }, () => this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, in: R(0, 6), goal: null, size: R(0.9, 1.15) * (kind === 'shrew' ? 0.65 : 1) })); // prettier-ignore
   }
   // Who keeps to the woods round a sett: roe at the edge, and more rarely the others. [how likely, how many, from how near it looks up, when it goes, how fast]
   #roes(p) {
@@ -802,7 +802,7 @@ export class Small {
     return Array.from({ length: n }, (_, i) => {
       const bx = at.x + R(-1.5, 1.5),
         bz = at.z + R(-1.5, 1.5);
-      return this.#beast(kind, bx, this.land.h(bx, bz), bz, R(0, 6.28), { p: at, goal: null, fly: null, fold: 1, size: R(0.92, 1.06), coat: kind === 'pheasant' && i ? 1 : 0, low: 1 }); // prettier-ignore
+      return this.#beast(kind, bx, this.land.h(bx, bz), bz, R(0, 6.28), { p: at, goal: null, fly: null, fold: 1, size: R(0.9, 1.08) * (kind === 'pheasant' ? 0.85 : 0.72), coat: kind === 'pheasant' && i ? 1 : 0, low: 1 }); // prettier-ignore
     });
   }
   #bird(b, group, dt, who, dark, threat, out) {
@@ -914,7 +914,11 @@ export class Small {
     // out from the bank into the water, a little way
     const a = p.yaw ?? 0,
       at = { x: p.x - Math.sin(a) * 0.6, z: p.z - Math.cos(a) * 0.6 };
-    return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.8, 1.2) });
+    return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), {
+      p: at,
+      goal: null,
+      size: R(0.8, 1.2) * (kind === 'newt' ? 0.65 : 0.85),
+    });
   }
   #creep(b, dt, who, out) {
     const near = far(b, who) < 2.2;
@@ -943,7 +947,11 @@ export class Small {
       z = Math.round(p.z);
     if (hash(x, z, 1063) > 0.3) return null;
     const at = { x: p.x + 4, z: p.z + 5 };
-    return this.#beast('hedgehog', at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.85, 1.15) });
+    return this.#beast('hedgehog', at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), {
+      p: at,
+      goal: null,
+      size: R(0.72, 0.98),
+    });
   }
   #hedgehog(b, dt, who, dark, out) {
     if (dark < 0.5 || this.land.winter?.()) return; // asleep under the leaves
@@ -999,7 +1007,7 @@ export class Small {
       r = hash(x, z, 1091);
     const kind = p.dry ? r < 0.12 && 'scorpion' : r < 0.1 ? 'snail' : r < 0.2 && 'beetle';
     if (!kind) return null;
-    return this.#beast(kind, p.x + 0.4, this.land.h(p.x + 0.4, p.z), p.z, R(0, 6.28), { p: { x: p.x + 0.4, z: p.z }, goal: null, size: R(0.85, 1.2), coat: kind === 'beetle' ? Math.floor(3 * hash(x, z, 1092)) : 0 }); // prettier-ignore
+    return this.#beast(kind, p.x + 0.4, this.land.h(p.x + 0.4, p.z), p.z, R(0, 6.28), { p: { x: p.x + 0.4, z: p.z }, goal: null, size: R(0.85, 1.2) * (kind === 'scorpion' ? 0.68 : 1), coat: kind === 'beetle' ? Math.floor(3 * hash(x, z, 1092)) : 0 }); // prettier-ignore
   }
   #crawl(b, dt, dark, warm, out) {
     if (b.kind === 'scorpion' ? dark < 0.5 : warm < 0.1 && b.kind === 'beetle') return;
@@ -1026,7 +1034,7 @@ export class Small {
       z = Math.round(p.z * 3);
     if (hash(x, z, 1093) > 0.03) return null;
     const at = { x: p.x + (p.r ?? 0.3) + 0.2, y: this.land.h(p.x, p.z) + 1.7, z: p.z };
-    return Array.from({ length: 12 }, () => this.#beast('wasp', at.x, at.y, at.z, 0, { p: at, size: 1.6, turn: R(0, 6.28), rate: R(2, 5), r: R(0.1, 0.7) })); // prettier-ignore
+    return Array.from({ length: 12 }, () => this.#beast('wasp', at.x, at.y, at.z, 0, { p: at, size: 1.4, turn: R(0, 6.28), rate: R(2, 5), r: R(0.1, 0.7) })); // prettier-ignore
   }
   #buzz(b, who, out) {
     const a = b.turn + this.t * b.rate;

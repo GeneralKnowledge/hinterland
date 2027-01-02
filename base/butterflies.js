@@ -8,7 +8,7 @@ import { wingV, wingF } from './glsl-insects.js';
 
 // broods: when in the year (0..1 from spring) there are most of them, and for how long; wood: 0 open meadow .. 1 under trees; holds: how many males keep a place; rival: seconds
 // such a round lasts; dance: 'spiral' both upwards, 'loop' he round her as she flies on, 'hover' over her where she sits; yes: how often she is willing; pace: metres a second;
-// high: how far up it goes; sips: how often it stops at a flower; size: half as wide as it is, in metres, and drawn a third larger than in life, or nobody would see it; eye, dull: marks on the wing, and how grey it is underneath.
+// high: how far up it goes; sips: how often it stops at a flower; size: half as wide as it is, in metres, as in life; eye, dull: marks on the wing, and how grey it is underneath.
 export const KINDS = {
   orangetip: { a: [0.55, 0.53, 0.44], b: [0.55, 0.2, 0.02], hers: [0.12, 0.11, 0.1], broods: [[0.14, 0.12]], wood: 0.4, holds: 0, rival: 3, dance: 'hover', yes: 0.3, pace: 1.7, high: 1.0, sips: 0.35, size: 0.026, dull: 0.5 },
   brimstone: { a: [0.5, 0.47, 0.1], b: [0.46, 0.44, 0.12], hers: [0.42, 0.44, 0.3], broods: [[0.08, 0.14], [0.42, 0.14]], wood: 0.45, holds: 0, rival: 4, dance: 'spiral', yes: 0.35, pace: 2.1, high: 1.6, sips: 0.4, size: 0.031, dull: 0.1 },
@@ -67,7 +67,7 @@ export class Butterflies {
   add(kind, x, z, o = {}) {
     const k = KINDS[kind],
       her = o.her ?? Math.random() < 0.45,
-      f = { kind, k, her, x, z, y: this.land.h(x, z) + 0.8, hx: x, hz: z, keeps: !her && Math.random() < k.holds, does: 'roams', t: 0, for: 0, way: R(0, 6.28), up: 0, sits: 0, v: 0, luck: R(0, 60), size: k.size * R(1.2, 1.5), calm: R(4, 14), ...o }; // prettier-ignore
+      f = { kind, k, her, x, z, y: this.land.h(x, z) + 0.8, hx: x, hz: z, keeps: !her && Math.random() < k.holds, does: 'roams', t: 0, for: 0, way: R(0, 6.28), up: 0, sits: 0, v: 0, luck: R(0, 60), size: k.size * R(0.9, 1.15), calm: R(4, 14), ...o }; // prettier-ignore
     this.list.push(f);
     return f;
   }

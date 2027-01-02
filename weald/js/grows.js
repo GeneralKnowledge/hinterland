@@ -14,7 +14,19 @@ import {
 } from 'base/trees.js';
 import { among } from 'base/niche.js';
 import { where as map } from 'base/where.js';
-import { Cover, blades, fronds, bush, shrub, leaves, twigs, trefoils, FINE, BROAD } from 'base/plants.js';
+import {
+  HAY,
+  Cover,
+  blades,
+  fronds,
+  bush,
+  shrub,
+  leaves,
+  twigs,
+  trefoils,
+  FINE,
+  BROAD,
+} from 'base/plants.js';
 import { beds } from 'base/flowers.js';
 import { KINDS_NEAR } from 'base/glsl-green.js';
 import { noise, hash, smooth, lerp } from 'base/random.js';
@@ -172,7 +184,8 @@ export function growing(stage) {
   // Grass and reeds can do with little rain, as long as they have water; everything else in here belongs to a forest.
   const g = o => new Cover(stage, { head: KINDS_NEAR, ...o, grows: DAMP + o.grows + (o.hardy ? '' : 'want*=smoothstep(.6,.88,rainAt(rel));') }), // prettier-ignore
     light =
-      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);tint=mix(tint,1.25,.85*smoothstep(.95,.5,rainAt(rel)));';
+      'want=smoothstep(.70,.82,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.15,.5,wet))*mix(1.,.22,smoothstep(.35,.8,wood))*(1.-.7*be*deep)*(1.-.6*fi*deep);tall=(.6+.9*m.x)*mix(1.,.55,smoothstep(.3,.7,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);tint=mix(tint,1.25,.85*smoothstep(.95,.5,rainAt(rel)));' +
+      HAY;
   // Under trees and in the light where a wood was cut: what waited there, one kind after the other. In the open: what a meadow has.
   const wood = ['windflower', 'primrose', 'bluebell', 'campion', 'foxglove'],
     LEVEL = 'want=smoothstep(.76,.86,ny)*(1.-smoothstep(.02,.15,rock+wet))*',
@@ -180,7 +193,8 @@ export function growing(stage) {
   return {
     grass: g({
       hardy: true,
-      geometry: blades({ n: 9, w: 0.022, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
+      turfy: true,
+      geometry: blades({ n: 10, w: 0.03, lean: 0.75, r: 0.46, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 170,
       reach: [0, 0, 11, 17],
@@ -190,16 +204,18 @@ export function growing(stage) {
     // Low and fine, between the tall ones, for whoever kneels: only a few steps far.
     sward: g({
       hardy: true,
+      turfy: true,
       geometry: blades({ n: 16, w: 0.036, lean: 0.8, r: 0.8, joints: 1, seed: 0.77, least: 0.4 }),
       cell: 4,
       per: 210,
       reach: [0, 0, 3, 5],
       size: [0.12, 0.3, 1, -0.01],
       grows: light + 'tall=1.;tint=.15+.5*r2.w;',
-      petal: 'alb=mix(vec3(.058,.100,.024),vec3(.150,.200,.055),h*.8+vC.x*.25);',
+      petal: 'alb=mix(vG*.85,vG*1.5,h*.8+vC.x*.2);',
     }),
     mid: g({
       hardy: true,
+      turfy: true,
       geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }),
       cell: 8,
       per: 170,

@@ -1,5 +1,5 @@
 // What grows where. Meadow by the water, ferns under the trees, reeds with wet feet, forest up the sides until it gets too high.
-import { Cover, blades, fronds, bush, FINE, BROAD, NEEDLE } from 'base/plants.js';
+import { HAY, Cover, blades, fronds, bush, FINE, BROAD, NEEDLE } from 'base/plants.js';
 import { beds } from 'base/flowers.js';
 import { Grove, KINDS as ANY, HIGH, OAK, BEECH, SPRUCE, BIRCH, ALDER as BY_WATER } from 'base/trees.js';
 import { among } from 'base/niche.js';
@@ -146,10 +146,12 @@ export function growing(stage) {
     meadow =
       'want=smoothstep(.72,.84,ny)*(1.-smoothstep(.07,.17,rock))*(1.-smoothstep(.12,.45,wet))*mix(1.,.30,smoothstep(.25,.6,wood));tall=(.55+.95*m.x)*mix(1.,.62,smoothstep(.2,.6,wood));tint=smoothstep(.35,.75,textureLod(tN,W/257.,0.).x*.7+m2.y*.35);' +
       UP +
-      'tall*=mix(1.,.36,smoothstep(640.,860.,hi));want*=1.-.92*smoothstep(960.,1140.,hi);tint=mix(tint,.75+.25*m2.x,.7*smoothstep(700.,900.,hi));';
+      'tall*=mix(1.,.36,smoothstep(640.,860.,hi));want*=1.-.92*smoothstep(960.,1140.,hi);tint=mix(tint,.75+.25*m2.x,.7*smoothstep(700.,900.,hi));' +
+      HAY;
   const L = {
     grass: g({
-      geometry: blades({ n: 9, w: 0.022, lean: 0.55, r: 0.42, joints: 2, seed: 0.31 }),
+      turfy: true,
+      geometry: blades({ n: 10, w: 0.03, lean: 0.75, r: 0.46, joints: 2, seed: 0.31 }),
       cell: 4,
       per: 190,
       reach: [0, 0, 11, 17],
@@ -158,15 +160,17 @@ export function growing(stage) {
     }),
     // Low and fine, between the tall ones, for whoever kneels: only a few steps far.
     sward: g({
+      turfy: true,
       geometry: blades({ n: 16, w: 0.036, lean: 0.8, r: 0.8, joints: 1, seed: 0.77, least: 0.4 }),
       cell: 4,
       per: 210,
       reach: [0, 0, 3, 5],
       size: [0.12, 0.3, 1, -0.01],
       grows: meadow + 'tall=1.;tint=.15+.5*r2.w;',
-      petal: 'alb=mix(vec3(.058,.100,.024),vec3(.150,.200,.055),h*.8+vC.x*.25);',
+      petal: 'alb=mix(vG*.85,vG*1.5,h*.8+vC.x*.2);',
     }),
     mid: g({
+      turfy: true,
       geometry: blades({ n: 8, w: 0.075, lean: 0.5, r: 0.62, joints: 1, seed: 0.52 }),
       cell: 8,
       per: 190,
@@ -176,6 +180,7 @@ export function growing(stage) {
       tell: 0.3,
     }),
     wide: g({
+      turfy: true,
       geometry: blades({ n: 7, w: 0.2, lean: 0.45, r: 0.95, joints: 1, seed: 0.77 }),
       cell: 16,
       per: 170,

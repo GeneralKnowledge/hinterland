@@ -434,11 +434,20 @@ export function grow(k, seed = 0.3) {
       r = k.trunk * (1 - 0.8 * t) * 0.45;
     const L = limb(p, d, len, r, 1, 0.12 * t);
     if (k.cone) {
-      for (let q = 1; q <= k.sprays; q++) {
-        const c = L[0].clone().lerp(L[3], (q + 0.25) / (k.sprays + 0.5));
-        c.y -= len * 0.1 * q;
-        leaves.push([c, Math.min(k.spray, len * 0.95 + 0.7), a, 0.4]);
-      }
+      // One long bough, and on the longer limbs one to either side of it: [way from the trunk to the tip, half as wide].
+      const end = L[3].clone().add(V(0, -len * k.droop * 1.6, 0)),
+        way = t => L[0].clone().lerp(L[2], 2 * t * (1 - t)).lerp(end, t * t), // prettier-ignore
+        main = [0.1, 0.4, 0.72, 1.06].map(way),
+        wide = Math.min(k.spray, len * 0.62 + 0.5);
+      leaves.push([way(0.6), wide, a, 0.4 * R(), main]);
+      if (len > 2.2)
+        for (const s of [-1, 1]) {
+          const from = way(0.26 + 0.16 * R()),
+            b = a + s * (0.62 + 0.25 * R()),
+            l = len * (0.46 + 0.16 * R()),
+            to = u => from.clone().add(V(Math.cos(b) * l * u, (d.y - 0.1) * l * u - l * (0.1 + k.droop) * u * u, Math.sin(b) * l * u)); // prettier-ignore
+          leaves.push([to(0.5), wide * 0.72, b, 0.5 * R(), [to(0.05), to(0.5), to(1)]]);
+        }
       continue;
     }
     const subs = k.turns > 2 ? 3 : 2;
@@ -634,6 +643,40 @@ export function flesh({ k, wood, leaves, blades }, fine = 1, seed = 0.5) {
     });
     leaves = [];
   }
+  // Boughs of needles: a strip along the limb, folded down on either side of it like a roof, so that it has a body from wherever one looks.
+  if (k.cone) {
+    const few = fine < 1;
+    leaves.forEach(([, size, a, old, way], i) => {
+      if (few && (way.length < 4 || i % 2)) return;
+      const pts = few ? [way[0], way[2], way[3]] : way,
+        side = V(-Math.sin(a), 0, Math.cos(a)),
+        w = (size / 2) * (few ? 1.5 : 1),
+        rows = pts.map((p, j) => {
+          const t = j / (pts.length - 1);
+          return [-1, 0, 1].map(q => {
+            const at = p.clone().addScaledVector(side, q * w).add(V(0, -Math.abs(q) * w * (0.5 + 0.2 * t), 0)), // prettier-ignore
+              o = V((at.x - mid.x) / wide, (at.y - mid.y) / half, (at.z - mid.z) / wide),
+              deep = Math.min(
+                1,
+                Math.hypot(at.x, at.z) / (0.6 + wide * (1.04 - 0.96 * smooth(0, 1, at.y / hi))),
+              ); // how far out from the trunk, where a cone is that wide
+            return push(
+              at,
+              V(Math.cos(a) * 0.45, 0.75, Math.sin(a) * 0.45)
+                .addScaledVector(side, q * 0.7)
+                .addScaledVector(o, 0.3)
+                .normalize(),
+              [q * 0.5 + 0.5, t, k.layer, 0.14 + 0.4 * deep * t],
+              [Math.min(1, 0.2 + 0.55 * deep + 0.25 * t - 0.1 * Math.abs(q)), old],
+            );
+          });
+        });
+      for (let j = 1; j < rows.length; j++)
+        for (const q of [0, 1])
+          I.push(rows[j - 1][q], rows[j][q], rows[j - 1][q + 1], rows[j - 1][q + 1], rows[j][q], rows[j][q + 1]); // prettier-ignore
+    });
+    leaves = [];
+  }
   const every = Math.round(1 / fine),
     big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;
   leaves.forEach(([c, size, a, old], i) => {
@@ -641,10 +684,7 @@ export function flesh({ k, wood, leaves, blades }, fine = 1, seed = 0.5) {
     const s = (size * big) / 2,
       X = V(1, 0, 0),
       Y = V(0, 1, 0);
-    if (k.cone) {
-      X.set(-Math.sin(a), 0, Math.cos(a));
-      Y.set(-Math.cos(a) * 0.93, 0.36, -Math.sin(a) * 0.93);
-    } else if (k.hang) {
+    if (k.hang) {
       X.set(Math.cos(a), 0, Math.sin(a));
     } else {
       const e = new THREE.Euler((R() - 0.5) * 2.2, a, (R() - 0.5) * 2.2);
@@ -671,11 +711,24 @@ export function flesh({ k, wood, leaves, blades }, fine = 1, seed = 0.5) {
       return push(
         p,
         n,
-        [u * 0.5 + 0.5, k.cone || k.hang ? 0.5 - v * 0.5 : v * 0.5 + 0.5, k.layer, 0.18 + 0.5 * deep * deep],
+        [u * 0.5 + 0.5, k.hang ? 0.5 - v * 0.5 : v * 0.5 + 0.5, k.layer, 0.18 + 0.5 * deep * deep],
         [Math.min(1, 0.18 + 0.82 * deep ** 1.7 * (0.62 + (0.38 * (p.y - lo)) / (hi - lo + 1))), old],
       );
     });
-    I.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+    if (fine < 1 || k.hang) return void I.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+    // Close by it is no flat plate but hollow like a hand, its middle further out than its rim.
+    const out = c.clone().sub(mid),
+      e = X.clone().cross(Y),
+      m = c.clone().addScaledVector(e, (e.dot(out) < 0 ? -1 : 1) * s * 0.42),
+      at = k => [k * 3, k * 3 + 1, k * 3 + 2],
+      N4 = q.map(i => V(...at(i).map(j => N[j]))),
+      c4 = push(
+        m,
+        N4[0].add(N4[1]).add(N4[2]).add(N4[3]).normalize(),
+        [0.5, 0.5, k.layer, F[q[0] * 4 + 3]],
+        [Math.min(1, Math.max(...q.map(i => T[i * 2])) + 0.05), old],
+      );
+    for (let i = 0; i < 4; i++) I.push(q[i], q[(i + 1) % 4], c4);
   });
   const f = (d, n) => new THREE.BufferAttribute(new Float32Array(d), n),
     g = new THREE.BufferGeometry();

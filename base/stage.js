@@ -269,6 +269,8 @@ export class Stage extends Frame {
       uEmber: u(new THREE.Vector4()),
       uDim: u(new THREE.Vector3(1, 1, 1)),
       uMan: u(new THREE.Vector4()),
+      tTrod: u(null), // trod.js, for a game that has it: where grass has been pushed and trodden down
+      uTrod: u(new THREE.Vector3()), // 1 / how wide that is, how far from the eye it goes, whether anything lies
       uRoof: u(null), // roofs.js, for a game that has it: how high the roof is, and where: corner x, z, cells in a metre, cells
       uRoofAt: u(new THREE.Vector4(0, 0, 0, 0)),
       uGrazed: u(Array.from({ length: 5 }, () => new THREE.Vector3())), // x, z and how wide: where beasts keep the grass short

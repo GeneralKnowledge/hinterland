@@ -3,6 +3,7 @@
 //   g.snow.at(x, z, y)    0..1, how much lies there; g.snow.soft(x, z): 'snow', 'mud' or null
 import { snows, lying, chill } from 'base/snow.js';
 import { Marks } from 'base/marks.js';
+import { Trod } from 'base/trod.js';
 import { Clods } from 'base/clods.js';
 import { smooth } from 'base/random.js';
 import { sample, water, out } from './map.js';
@@ -14,7 +15,16 @@ export class Snow {
   constructor(g) {
     this.g = g;
     this.marks = new Marks(g.stage, (x, z) => this.soft(x, z));
+    this.trod = new Trod(g.stage);
     g.stage.hooves = new Clods(g.stage, (x, y, z) => this.under(x, y, z));
+    // Every hoof and paw that comes down says so to the clods it throws up; the grass hears of it there too.
+    const { hooves } = g.stage,
+      step = hooves.step.bind(hooves);
+    hooves.step = (x, y, z, how) => {
+      step(x, y, z, how);
+      const { yaw = 0, tall = 1, down } = how;
+      if (Math.abs(y - sample(x, z)) < 0.4) this.trod.press(x, z, -Math.sin(yaw), -Math.cos(yaw), { r: (down ? 0.35 : 0.14) + 0.2 * tall, k: 0.9 }); // prettier-ignore
+    };
     this.now = snows(g.date(), g.st.seed);
     this.here = 0;
     this.t = 0;
@@ -72,16 +82,22 @@ export class Snow {
     this.wet = U.uTurf.value.z = Math.max(U.uTurf.value.z, 0.75 * drip);
     marks.update(dt * rate, now.falling * g.skies.cold > 0.3 ? 5 : this.here < 0.1 && this.was > 0.1 ? 400 : 0.8 + 3 * air.rain); // prettier-ignore
     g.stage.hooves.update(dt);
+    if (!inside) this.trod.update(dt * rate);
     if (this.t <= 0) this.was = this.here;
     if (inside || (this.t -= dt) > 0) return;
     this.t = EVERY;
     const close = o => Math.abs(o.x - eye.x) < NEAR && Math.abs(o.z - eye.z) < NEAR;
+    const { st, body } = g;
+    if (body.ground && !g.weather.held) this.trod.go('you', st.x, st.z, g.horses?.on ? 'hoof' : 'foot');
     let k = 0;
     for (const p of g.folk()) {
       k++;
       const { crowd, carts } = p.people;
       for (const [id, o] of crowd.known)
-        if (o.seen === crowd.tick && o.go > 0.1 && close(o)) marks.go(`${k} ${id}`, o.x, o.z);
+        if (o.seen === crowd.tick && o.go > 0.1 && close(o)) {
+          marks.go(`${k} ${id}`, o.x, o.z);
+          this.trod.go(`${k} ${id}`, o.x, o.z);
+        }
       (carts ?? []).forEach((c, i) => this.#cart(`${k} cart ${i}`, c, close));
     }
     (g.roads.carts ?? []).forEach((c, i) => c.litter || this.#cart(`road ${i}`, c, close));
@@ -91,6 +107,10 @@ export class Snow {
     if (!close(c)) return;
     id = c.id ?? id; // one that comes or goes changes the places of the others in the list
     this.marks.go(id, c.x, c.z, 'cart');
-    if (c.beast && !c.beast.rest) this.marks.go(id + ' beast', c.beast.x, c.beast.z, 'hoof');
+    this.trod.go(id, c.x, c.z, 'cart');
+    if (c.beast && !c.beast.rest) {
+      this.marks.go(id + ' beast', c.beast.x, c.beast.z, 'hoof');
+      this.trod.go(id + ' beast', c.beast.x, c.beast.z, 'hoof');
+    }
   }
 }

@@ -20,7 +20,7 @@ export class Crops {
       uFieldD: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // how it is bent (strips.js)
       uStand: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // for each course, and for a field left alone: how tall, how ripe, how thick
     });
-    const ear = { n: 7, w: 0.022, lean: 0.22, r: 0.16, joints: 2, seed: 0.37, least: 0.8, head: 0.05 },
+    const ear = { n: 12, w: 0.022, lean: 0.24, r: 0.27, joints: 2, seed: 0.37, least: 0.8, ear: 0.17 },
       kind = {
         cell: 8,
         per: 230,
@@ -29,15 +29,15 @@ export class Crops {
         uniforms: F,
         head: `uniform vec4 uFieldA[4],uFieldB[4],uFieldD[4],uStand[4];uniform vec2 uFieldC[4];float patch_;${COURSE}${BENT}`,
         grows:
-          'want=0.;patch_=.5;float ripe=0.;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uFieldD[i]);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6&&(uFieldD[i].x==0.||B.x+B.y-abs(q.x)-abs(q.y)>7.)){float w=uFieldC[i].x,s=uFieldC[i].y,u=(q.x+B.x)/max(w,.01),n=0.;if(w>0.){if(abs(fract(u)-.5)*w>w*.5-.4)continue;n=floor(u);}patch_=fract(n*.37+.21*max(s,0.));vec4 S=s<0.?uStand[3]:uStand[int(courseOf(n,s)+.5)];want=B.w*S.z;tall=B.z*S.x*(.85+.3*patch_);ripe=S.y;if(fract(q.x/.95)>.42+.3*S.y)want=0.;}}tint=ripe*(1.+.5*patch_)+ripe*.5;',
+          'want=0.;patch_=.5;float ripe=0.;for(int i=0;i<4;i++){vec4 A=uFieldA[i],B=uFieldB[i];if(B.x<=0.)continue;vec2 q=rel-A.xy;q=vec2(q.x*A.z-q.y*A.w,q.x*A.w+q.y*A.z);q=bent(q,B.xy,uFieldD[i]);if(abs(q.x)<B.x-.6&&abs(q.y)<B.y-.6&&(uFieldD[i].x==0.||B.x+B.y-abs(q.x)-abs(q.y)>7.)){float w=uFieldC[i].x,s=uFieldC[i].y,u=(q.x+B.x)/max(w,.01),n=0.;if(w>0.){if(abs(fract(u)-.5)*w>w*.5-.4)continue;n=floor(u);}patch_=fract(n*.37+.21*max(s,0.));vec4 S=s<0.?uStand[3]:uStand[int(courseOf(n,s)+.5)];want=B.w*S.z;tall=B.z*S.x*(.85+.3*patch_);ripe=S.y;if(fract(q.x/.95)>.68+.2*S.y)want=0.;}}tint=ripe*(1.+.5*patch_)+ripe*.5;',
         petal:
-          'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.20,.14,.05),vec3(.56,.42,.17),h);alb=mix(gr,rp,smoothstep(.95,1.5,vC.x+.2*h));',
+          'vec3 gr=mix(vec3(.030,.058,.014),vec3(.10,.165,.040),h),rp=mix(vec3(.17,.11,.035),vec3(.38,.255,.080),h);float rip=smoothstep(.95,1.5,vC.x+.2*h);alb=mix(gr,rp,rip);if(vU.z>.5)alb=mix(vec3(.125,.180,.050),vec3(.43,.265,.070),rip)*(.72+.45*vU.y);',
       };
     // Every ear with its grain close by; from there on they have four corners, for there are fifty thousand of them.
     this.cover = new Cover(stage, { ...kind, geometry: blades(ear), reach: [0, 0, 13, 20] });
     this.far = new Cover(stage, {
       ...kind,
-      geometry: blades({ ...ear, n: 4, w: 0.036, joints: 1, plain: true }), // fewer and wider: as much corn, half the triangles
+      geometry: blades({ ...ear, n: 5, w: 0.05, ear: 0.2, joints: 1, plain: true }), // fewer and wider: as much corn, a third of the triangles
       reach: [12, 19, 60, 95],
     });
     // Only where there is a field with something standing on it: anywhere else the squares would be worked out for nothing. From further off,

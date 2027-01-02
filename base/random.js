@@ -76,6 +76,8 @@ export const smooth = (a, b, x) => {
   return x * x * (3 - 2 * x);
 };
 export const lerp = (a, b, t) => a + (b - a) * t;
+// How far the edge of a trodden way strays from where a ruler would have it, in metres: in long bends, in tongues, and in tufts that hold on.
+export const strays = (x, z, s) => 0.7 * noise(x / 5, z / 5, s) + 0.62 * noise(x / 1.9, z / 1.9, s + 9000) + 0.42 * noise(x / 0.8, z / 0.8, s + 9001); // prettier-ignore
 // The same in three directions, for rock.
 export function noise3(x, y, z, s) {
   const i = Math.floor(x),

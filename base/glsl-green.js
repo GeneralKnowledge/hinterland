@@ -22,6 +22,18 @@ vec3 turned(vec3 alb,float own,float spot,float warm){
 // Whether a dot of a spray has already come down: each spray (old, own: see layerNow) thins out before its last leaves go.
 bool shed(vec2 uv,float old,float own){if(uYear.y<=0.)return false;float k=sat((uYear.y-fract(old*7.31+own*3.7)+.4)/.4)*smoothstep(0.,.12,uYear.y);return texture2D(tN,uv*1.4+old*3.).y<.18+k*.52&&k>0.;}
 vec3 paled(vec3 alb,float k){return mix(alb,dot(alb,vec3(.42,.52,.06))*vec3(1.62,1.20,.52),k);}`;
+// Where grass gives way to trodden earth it does so in tongues and tufts, never along a line. b: how bare the ground is said to be. The blades ask the same.
+export const FRAYED = /* glsl */ `
+float frayed(float b,vec2 w,float d){
+  if(b<=.004||b>=.30)return b;float k=smoothstep(.004,.05,b)*(1.-.7*smoothstep(.145,.16,b))*(1.-smoothstep(70.,170.,d));if(k<=0.)return b;
+  return max(.0045,b+(textureLod(tN,w/4.,0.).x*.55+textureLod(tN,w+.4,0.).y*.45-.5)*.42*k);
+}`;
+// What colour a meadow is there: the ground wears it, and the grass on it, so that one grows out of the other.
+export const MEAD = /* glsl */ `
+vec3 meadow(vec4 n0,vec4 n1,vec4 n2,vec4 big){ // from blue green in the hollows to straw on the dry rises
+  vec3 m=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));
+  return mix(m,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55)*(.70+.60*n2.x);
+}`;
 // Light on a leaf: it is thin, so half of what falls on the far side comes through, greener.
 export const LEAF = /* glsl */ `
 vec3 leafLight(vec3 alb,vec3 n,vec3 V,float sun,float ao,float thin){
@@ -63,6 +75,8 @@ ${SEASON}
 ${LITTER}
 #endif
 ${ROOF}
+${FRAYED}
+${MEAD}
 uniform vec4 uTurf; // plants drawn on top this far out; snow line; how wet everything is; how far the crops are: 0 bare, 1 green, above 1 ripe
 // fields near enough to be told apart: [middle, turn], [half as wide, half as deep, how wide a strip, its number or -1]; for each course [green, straw, bare, weeds]
 uniform vec4 uPlotA[12],uPlotB[12],uPlotC[12],uSoil[4]; // C: how it is bent
@@ -71,12 +85,11 @@ varying vec3 vP;
 void main(){
   vec2 rel=vP.xz;float d=length(vP);vec3 V=-vP/d;vec4 a=clipTex(tA,rel);
   vec3 n=normalize(vec3(a.x,sqrt(max(.04,1.-a.x*a.x-a.y*a.y)),a.y));
-  float wet=sat(-a.z),bare1=sat(a.z),wood=a.w,y=vP.y+uCam.y;vec2 w=uCamMod+rel,W=uCam.xz+rel;
+  float wet=sat(-a.z),bare1=sat(a.z),wood=a.w,given=bare1,y=vP.y+uCam.y;vec2 w=uCamMod+rel,W=uCam.xz+rel;
+  bare1=frayed(bare1,w,d);
   vec4 n0=texture2D(tN,w/256.),n1=texture2D(tN,astray(w/64.,n0,.3)),n2=texture2D(tN,astray(w/8.,n0,1.1)),n3=texture2D(tN,astray(w/2.,n1,1.1));vec4 big=texture2D(tN,W/1900.);
   n1=mix(n1,texture2D(tN,W/870.),smoothstep(250.,1300.,d));n2=mix(n2,texture2D(tN,W/210.+.2),smoothstep(90.,600.,d)); // nothing repeats in sight
-  // meadow: from blue green in the hollows to straw on the dry rises
-  vec3 mead=mix(vec3(.052,.092,.026),vec3(.125,.150,.042),smoothstep(.25,.8,n0.x*.6+n1.y*.4));mead=mix(mead,vec3(.205,.190,.070),smoothstep(.62,.95,n1.x*.55+big.x*.5)*.55);
-  mead*=.70+.60*n2.x;mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d));
+  vec3 mead=meadow(n0,n1,n2,big);mead*=mix(1.,.62+.76*n3.y,1.-smoothstep(10.,60.,d))*(.72+.28*smoothstep(8.,34.,d)); // in the shade of its own blades, where those are drawn
   #ifdef LITTER
   if(uRain.x<.97)mead=mix(mead,paled(mead,1.)*vec3(1.12,1.,.85),.85*smoothstep(.95,.5,rainAt(rel))*(.6+.6*n1.x));
   #endif
@@ -118,6 +131,8 @@ void main(){
       #endif
       can=mix(can,mix(turned(can,c2.y,c1.x,.2+.25*c1.w),vec3(.085,.070,.056)*(.55+.8*c2.x),uYear.y*.85),1.-fir);}alb=mix(alb,can,k);bump=mix(bump,(c1.zw-.5)*1.5+(c2.zw-.5)*1.9*(1.-smoothstep(900.,3000.,d)),k);
   }
+  // beside a way the grass is trodden thin and pale
+  {float verge=smoothstep(.006,.10,given)*(1.-smoothstep(.27,.33,given));if(verge>0.)alb=mix(alb,mix(alb,mix(vec3(.120,.096,.050),vec3(.165,.150,.066),n3.y),.75)*(.75+.5*n3.x),verge*smoothstep(.30,.62,n2.y*.4+n3.x*.3+verge*.45)*(1.-shadeW*.5));}
   // soil shows where it is steep or worn
   float steep=smoothstep(.80,.66,n.y+(n2.x-.5)*.12);
   vec3 soil=mix(vec3(.085,.058,.034),vec3(.150,.105,.062),n2.y)*(.6+.8*g4.x);alb=mix(alb,soil,steep*.55);
@@ -188,7 +203,12 @@ ${SNOW_V}
 ${WIND}
 ${ROOF}
 uniform float uHorizon,uCell,uTell;uniform int uPer;uniform vec4 uReach,uSize; // reach: gone before, full from, thinning from, gone | size: least, most, width, lift
-uniform sampler2D tTile;uniform vec3 uGrazed[5];
+uniform sampler2D tTile;uniform vec3 uGrazed[5];uniform sampler2D tTrod;uniform vec3 uTrod;
+${FRAYED}
+#ifdef TURFY
+${MEAD}
+uniform vec4 uYear;varying vec3 vG;
+#endif
 uniform float uAsk;attribute float aWhich; // which tile and which place in it; uAsk above 0: nothing is drawn, only asked which places have a plant (rooted.js)
 attribute vec4 aBlade; // how much it bends, how light it is, which way out of the middle it leans, layer
 varying vec3 vP,vN;varying vec4 vU;varying vec4 vC;varying float vSn;
@@ -201,7 +221,7 @@ void main(){
   vec4 r=rnd(ivec2(T.zw),k);vec2 rel=T.xy+r.xy*uCell;float d=length(rel);
   vec4 r2=rnd(ivec2(T.zw)+77,k);
   float g=groundAt(rel,int(lodAt(rel)))-uCam.y;vec4 a=clipTex(tA,rel);float ny=sqrt(max(0.,1.-a.x*a.x-a.y*a.y));
-  float wood=max(a.w,0.),wet=max(0.,-a.z),rock=max(0.,a.z);vec2 w=uCamMod+rel,W=uCam.xz+rel; // below 0 is sand, on a map that has both
+  float wood=max(a.w,0.),wet=max(0.,-a.z),rock=max(0.,a.z);vec2 w=uCamMod+rel,W=uCam.xz+rel;float given=rock;rock=frayed(rock,w,d); // below 0 is sand, on a map that has both; given: how bare it is before its edge is frayed
   float want=1.,tint=.5,tall=1.;
   vec4 m=textureLod(tN,w/64.,0.),m2=textureLod(tN,w/16.,0.);
   GROWS
@@ -218,9 +238,21 @@ void main(){
   // slope, wind, and whoever pushes through
   vec3 up=normalize(vec3(a.x,ny,a.y));p.xz+=up.xz*p.y*.5;p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;
   float gu=gustAt(w),b=aBlade.x*s;vec2 lean=uBreeze.xy*(gu*1.1-.12)*uBreeze.z+vec2(sin(uTime*(2.1+r2.y)+r.x*40.),cos(uTime*(1.7+r2.z)+r.y*40.))*.07*(.4+uBreeze.z);
-  vec2 off=rel-uMan.xz;float dm=length(off);if(uMan.w>0.&&dm<1.1)lean+=off/max(dm,.05)*1.5*(1.-smoothstep(.15,1.1,dm))*step(abs(g-uMan.y),1.5);
+  float laid=0.;vec2 off=rel-uMan.xz;float dm=length(off);if(uMan.w>0.&&dm<1.1)lean+=off/max(dm,.05)*1.5*(1.-smoothstep(.15,1.1,dm))*step(abs(g-uMan.y),1.5);
+  // what was walked through lies, and the heads of the blades point the way the walker went
+  if(uTrod.z>0.&&max(abs(rel.x),abs(rel.y))<uTrod.y){vec4 q=textureLod(tTrod,W*uTrod.x,0.);if(q.z>.01){float f=q.z*(.86+.14*r2.y);
+    #ifdef STIFF
+    f*=1.-smoothstep(.9,1.6,s);
+    #else
+    f=smoothstep(0.,.8,f);
+    #endif
+    laid=f;float y=max(p.y,0.);p.y-=y*.88*f;p.xz+=(q.xy-.502)*2.*y*.95*f;lean*=1.-f;}}
   p.xz+=lean*b;p.y-=dot(lean,lean)*b*.35;
-  vP=vec3(rel.x,g+uSize.w*s,rel.y)+p;vN=normalize(mix(up,nn,uTell));vU=vec4(uv,aBlade.w,aBlade.y);vC=vec4(tint,wood,mix(1.,.5,smoothstep(.2,.6,wood)),wet);
+  #ifdef TURFY
+  {vec4 n0=textureLod(tN,w/256.,0.),n1=textureLod(tN,astray(w/64.,n0,.3),0.);vG=meadow(n0,n1,textureLod(tN,astray(w/8.,n0,1.1),0.),textureLod(tN,W/1900.,0.));
+    vG=mix(vG,dot(vG,vec3(.42,.52,.06))*vec3(1.62,1.20,.52),uYear.z*(.35+.6*n1.x));}
+  #endif
+  vP=vec3(rel.x,g+uSize.w*s,rel.y)+p;vN=normalize(mix(up,nn,uTell));vU=vec4(uv,aBlade.w,aBlade.y);vC=vec4(tint,wood,mix(1.,.5,smoothstep(.2,.6,wood))*(1.+.5*laid),wet); // laid flat it shines
   vec4 mv=viewMatrix*vec4(vP,1.);gl_Position=projectionMatrix*mv;
 }`;
 // Blades and flowers have no picture on them; the sun is looked up once a corner, not once a dot.
@@ -233,14 +265,21 @@ ${FRAG}
 ${SEASON}
 ${LEAF}
 varying vec3 vP,vN;varying vec4 vU,vC;varying float vS,vSn;
+#ifdef TURFY
+varying vec3 vG;
+#endif
 void main(){
-  vec3 V=-normalize(vP),n=normalize(vN);float h=vU.w;
+  vec3 V=-normalize(vP),n=normalize(vN);float h=vU.w,low=.35;
   vec3 lo=mix(vec3(.022,.042,.012),vec3(.042,.055,.018),vC.x),hi=mix(vec3(.076,.132,.036),vec3(.205,.200,.080),vC.x);
   vec3 alb=mix(lo,hi,h);alb=mix(alb,mix(vec3(.05,.10,.03),vec3(.16,.21,.07),h),vC.w);
   alb=paled(alb,uYear.z*mix(.55+.4*vC.x,1.25,smoothstep(.02,.1,vC.w)));
+  #ifdef TURFY
+  // at its foot it is the colour of the ground it stands in, and only its upper half its own
+  alb=mix(vG*.80,mix(vG*1.25,alb*1.05,.55),smoothstep(.05,.85,h));low=.62;
+  #endif
   PETAL
   alb=mix(alb,vec3(.54,.58,.65),vSn*(.25+.6*h));
-  gl_FragColor=vec4(film(air(leafLight(alb,n,V,vS,(.35+.65*h)*vC.z,.9),vP)),1.);
+  gl_FragColor=vec4(film(air(leafLight(alb,n,V,vS,(low+(1.-low)*h)*vC.z,.9),vP)),1.);
 }`;
 
 // Anything with leaves painted on it. The paint: r light and dark, g towards yellow, a the shape.

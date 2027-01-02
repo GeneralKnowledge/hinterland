@@ -34,7 +34,7 @@ export class Bound {
     this.crowd = null;
   }
   get s() {
-    return (this.court.c.bound ??= { n: { bound: 0, all: 1 }, care: 0.5, word: WORDS[Math.floor(this.r() * WORDS.length)], law: null, land: {}, sour: 0, told: {} }); // prettier-ignore
+    return (this.court.c.bound ??= { n: { bound: 0, all: 1 }, care: 0.5, word: WORDS[0], law: null, land: {}, sour: 0, told: {} }); // prettier-ignore
   }
   r() {
     return this.court.trade.r('bound');
@@ -66,12 +66,7 @@ export class Bound {
   of(h) {
     if (!h?.lord) return null;
     const { houses } = this.court.c;
-    if (!houses[h.lord]) {
-      const o = most(this.court.houses, o => o.coin);
-      if (!o) return null;
-      h.lord = o.id;
-    }
-    return houses[h.lord];
+    return houses[h.lord] ?? most(this.court.houses, o => o.coin); // written down at midnight: asking changes nothing
   }
   // id: as somebody is in the book of everybody (meridian:701). The great house they belong to, or null: they are their own, or not of this city.
   lord(id) {
@@ -228,6 +223,7 @@ export class Bound {
       own.add(h);
       n += h.f.length;
     }
+    for (const [, h] of homes) if (h.lord) h.lord = this.of(h)?.id ?? h.lord;
     for (const [id, h] of homes) {
       if (
         (+id + day) % WEEK ||
@@ -237,10 +233,8 @@ export class Bound {
         this.#spared(h)
       )
         continue;
-      if (h.lord) {
-        void this.of(h);
-        this.#kept(h, W, law);
-      } else this.#falls(h, { W, hunger, share, law, above: own.has(h) });
+      if (h.lord) this.#kept(h, W, law);
+      else this.#falls(h, { W, hunger, share, law, above: own.has(h) });
     }
     this.#count();
     this.#earns(trade);
@@ -316,7 +310,10 @@ export class Bound {
       { N } = court,
       L = court.lord,
       { share } = this;
-    if (s.old === undefined) s.old = this.r() < 0.12;
+    if (s.old === undefined) {
+      s.old = this.r() < 0.12;
+      s.word = WORDS[Math.floor(this.r() * WORDS.length)];
+    }
     if (s.old && !s.filled && !s.law) s.law = { by: null, name: null, since: this.day - Math.round(YEAR * (30 + 60 * this.r())) }; // prettier-ignore
     // how they are kept: by what the houses are like, and by what there is to eat
     const heads = court.houses.map(h => court.head(h)).filter(Boolean),

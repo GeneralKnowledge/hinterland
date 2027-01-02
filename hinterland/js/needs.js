@@ -10,6 +10,7 @@ import { D, any, wind, seat } from './asking.js';
 import { says } from './turns.js';
 import { disarm } from './wares.js';
 import { residents } from './residents.js';
+import { annals } from './annals.js';
 import { Sheds } from './sheds.js';
 import { Strays } from './strays.js';
 import { Troubled } from './troubles.js';
@@ -169,6 +170,7 @@ export class Wants {
     if (N && !N.asked) {
       N.asked = true;
       residents(this.g, this.trade);
+      annals(this.g, this.trade);
       const V = this.g.village;
       N.from('animals', n => this.g.yard?.makes(n.id));
       N.from('bees', n => this.g.bees?.makes(n.id));

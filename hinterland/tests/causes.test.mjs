@@ -36,7 +36,6 @@ test('one chain crosses four systems, and no one link is most of what happens', 
 
 test('what comes to an end starts something, now and then: each line of follows.js has been seen to act, and to come to nothing', () => {
   const want = {
-      'road given up': ['set out'],
       stripped: ['sent', 'price set'],
       rivals: ['made up'],
       'bread stolen': ['bread refused'],
@@ -44,7 +43,7 @@ test('what comes to an end starts something, now and then: each line of follows.
     acted = new Set(),
     idle = new Set();
   // a stolen sack that is held against somebody is seldom: once in five worlds or so
-  for (let seed = 1; seed <= 36 && (acted.size < 4 || idle.size < 4); seed++) {
+  for (let seed = 1; seed <= 36 && (acted.size < 3 || idle.size < 3); seed++) {
     const R = of(seed),
       next = new Map();
     for (const e of R.all) for (const id of whys(e)) (next.get(id) ?? next.set(id, []).get(id)).push(e);
@@ -55,6 +54,29 @@ test('what comes to an end starts something, now and then: each line of follows.
   }
   assert.deepEqual([...acted].sort(), Object.keys(want).sort(), 'acted');
   assert.deepEqual([...idle].sort(), Object.keys(want).sort(), 'came to nothing');
+});
+test('the seat is told that nobody dares a road, now and then, and only where it is known who robs there', () => {
+  // somebody gives a road up about three times in a world, and seldom knows whose doing it was: so it is said here again and again, of one cart
+  let n = 0;
+  for (let seed = 1; seed <= 8 && !n; seed++) {
+    const { w } = run(seed, 1 / 2),
+      M = w.ledger.deeds({ kind: 'robbed' }, 60).find(e => w.gang(e.by) && w.node[e.node]?.kind === 'town' && w.s.nodes[e.node].folk >= 8); // prettier-ignore
+    if (!M) continue;
+    const at = w.node[M.node],
+      says = why => {
+        delete w.s.nodes[at.id].asked2;
+        w.s.jobs.list = [];
+        const e = w.note('road given up', at, { by: at.id, to: at.id, name: 'Somebody', w: 1, why }),
+          o = w.ledger.deeds({ kind: 'set out', by: at.id }, 1)[0];
+        return !!o && whys(o).includes(e.id);
+      };
+    for (let k = 0; k < 60; k++) {
+      n += says([M.id]);
+      assert.ok(!says([]), 'nobody knows whose doing it was');
+    }
+    if (n) assert.ok(n < 40, `${n} of 60`);
+  }
+  assert.ok(n > 0);
 });
 test('bread that was promised and never came is asked about at the seat, or only waited for', () => {
   // it is seldom that none comes at all, so it is said here of every town of one world, again and again

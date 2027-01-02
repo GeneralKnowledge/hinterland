@@ -44,6 +44,7 @@ import { Traps } from './traps.js';
 import { Angling } from './angling.js';
 import { Skins } from './skins.js';
 import { Hound } from './hound.js';
+import { Breeding } from './breeding.js';
 import { Riding } from './horses.js';
 import { Evening } from './evening.js';
 import { Journal } from './journal.js';
@@ -86,6 +87,7 @@ import { START, stops, scenes, tour, anywhere } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Cabinet } from './cabinet.js';
 import { Smalls } from './wilds.js';
 import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
@@ -100,6 +102,7 @@ import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Surgeons } from './surgeons.js';
+import { Sores } from './sores.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
@@ -129,6 +132,7 @@ import { Wild } from './wild.js';
 import { Watch } from './watch.js';
 import { Law } from './law.js';
 import { Thieving } from './thieving.js';
+import { Waifs } from './waifs.js';
 import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { Teach } from './game/teach.js';
@@ -349,6 +353,7 @@ join(g, { angling: new Angling(g) }); // a rod and a line, for whoever has made 
 join(g, { skins: new Skins(g) }); // hides, and what large birds leave behind
 join(g, { hound: new Hound(g) }); // a dog that goes hunting with the traveller
 join(g, { horses: new Riding(g) }); // wild ones, one's own, and everybody else's
+join(g, { breeding: new Breeding(g) }); // which of them have young with which, and what comes of it
 join(g, { journal: new Journal(g) }); // what one has drawn
 join(g, { artists: new Artists(g) }); // and what others have
 join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way
@@ -382,6 +387,7 @@ join(g, {
 }); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
+join(g, { sores: new Sores(g) }); // a leg that drags after a fight, and who sees to it
 join(g, { wants: new Wants(g) }); // how long ago they ate and slept, how cold they are, and who asks them in
 join(g, { life: new Life(g) });
 air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)
@@ -391,7 +397,9 @@ join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
+join(g, { cabinet: new Cabinet(g) }); // small creatures caught and kept, and whoever else keeps them
 join(g, { thieving: new Thieving(g) }); // creeping, purses, and other people's chests
+join(g, { waifs: new Waifs(g) }); // the children of the streets, and a hand in one's own purse
 join(g, { company: new Company(g) }); // the thieves of a city, if there are any
 news(g);
 join(g, saving(g));

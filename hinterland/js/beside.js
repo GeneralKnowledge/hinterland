@@ -29,7 +29,8 @@ export class Beside {
     g.yard.farm.guests.push(near(false));
     g.rovers.guests.push(near(true));
   }
-  put(id, { kind, size = 1, x, z, coat = 0 }) {
+  // and whatever else there is to its looks (base/strain.js): pattern, pied, patch, shade, warm, girth; pace: how quick it is beside others of its kind
+  put(id, { kind, size = 1, x, z, coat = 0, ...look }) {
     let b = this.all.get(id);
     if (!b) {
       const s = own(id, 21);
@@ -37,7 +38,7 @@ export class Beside {
       this.all.set(id, b);
     }
     b.size = size;
-    return b;
+    return Object.assign(b, look);
   }
   get(id) {
     return this.all.get(id) ?? null;
@@ -75,7 +76,7 @@ export class Beside {
       b.calm = 0;
       b.doing = null;
       const v = min(
-        H.run * (0.6 + 0.4 * min(1, b.size)),
+        H.run * (b.pace ?? 1) * (0.6 + 0.4 * min(1, b.size)),
         b.job?.v ?? 99,
         0.5 + 0.95 * max(0, d - stop + 0.4),
       );

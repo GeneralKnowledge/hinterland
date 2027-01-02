@@ -15,6 +15,8 @@ import { SHED } from './shed.js';
 import { AtWork, holding } from './atwork.js';
 import { Touch } from './touch.js';
 import { Worn } from './sheathed.js';
+import { Aid } from './aids.js';
+import { NEAR as IRON_NEAR } from './suited.js';
 import { BODY, shoulder, rot } from './atwork.js';
 import { Pictures, SIDES, ACROSS } from './pictures.js';
 import { WIDE, apart, bends, body, hangs, write as bloods } from './gore.js';
@@ -1163,6 +1165,7 @@ export class Crowd {
     this.open.clear();
     let bloody = false;
     this.held?.begin();
+    this.suits?.begin();
     for (const { thing, T } of this.also ?? []) this.held?.add(thing, T); // things of the world that move with them, such as doors (doorway.js)
     this.#lie(dt);
     this.base = { x: eye.x, y: eye.y, z: eye.z };
@@ -1318,6 +1321,19 @@ export class Crowd {
                 k.worn.bend(M, a, { BODY, shoulder, rot, turn: (...l) => k.busy.arm(...l) });
                 k.worn.shut.forEach((v, i) => v && (k.busy.shut[i] = true));
               }
+              // a crutch, a wooden leg (aids.js)
+              if (k.p.aids || k.aid) {
+                const q = k.p;
+                (k.aid ??= new Aid(q.id)).bend(M, a, dt, q.aids, {
+                  free: !q.fray && !q.down && !(k.sit > 0.3) && !k.has && !(m.busy > 0) && !m.player?.full && !((q.gear ?? -1) >= 0 && !q.calm), // prettier-ignore
+                  go: k.go * 1.35,
+                  BODY,
+                  shoulder,
+                  put: (i, g, w) => k.busy.arm(M, a, i, g, w),
+                });
+                k.aid.shut.forEach((v, i) => v && (k.busy.shut[i] = true));
+                if (!q.aids && !k.aid.list.length) k.aid = null;
+              }
             };
             k.mover.second = (M, a, dt, out, o) => k.busy.second(M, a, dt, out, o, k.p, k.mover);
           }
@@ -1356,10 +1372,12 @@ export class Crowd {
           (hangs(this.pose, n * PARTS * 8, p.gore.open), bends(this.pose, n * PARTS * 8, p.gore.broken));
         if (this.bleeds(n, p.gore)) bloody = true;
         if (held) this.#things(k, tall, D, H, n);
+        if (p.plate && (p.d ?? 0) < IRON_NEAR) this.suits?.puts(k, tall, this.pose, n * PARTS * 8, p); // suited.js
       }
       this.n++;
     }
     this.held?.end();
+    this.suits?.end();
     for (const { g, lots } of this.layers)
       if (!lots) g.setDrawRange(0, wild ? Infinity : rich ? g.userData.plain : g.userData.poor);
     if (this.moves) this.poses.needsUpdate = true;
@@ -1444,7 +1462,7 @@ export class Crowd {
       if (this.lying.length > 24) this.lying.shift();
       B.left = null;
     }
-    for (const { thing, T } of k.mover.props ?? []) {
+    for (const { thing, T } of k.aid ? [...(k.mover.props ?? []), ...k.aid.list] : (k.mover.props ?? [])) {
       const at = way(T.at);
       this.held.add(thing, { at: [k.x + at[0], k.y + at[1], k.z + at[2]], X: way(T.X), Y: way(T.Y), Z: way(T.Z) }, 1, 0); // prettier-ignore
     }

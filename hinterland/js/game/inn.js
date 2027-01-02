@@ -3,6 +3,7 @@
 import { Leaf } from 'base/leaf.js';
 import { hash } from 'base/random.js';
 import { pot } from '../fromsea.js';
+import { pubnight } from './pubnight.js';
 
 const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'],
   show = l => l.map(n => FACE[n]).join(' ');
@@ -27,6 +28,14 @@ export function inn(g) {
     };
     return leaf;
   };
+  const night = pubnight(g, page),
+    drinks = () => {
+      st.ale = Math.min(6, (st.ale ?? 0) + 1);
+      st.hp = Math.min(1, st.hp + 0.03);
+      g.wants.eats(0.08);
+      small = '';
+      line = ['Thin, and warm, and very welcome.', 'It tastes of the cask, and of smoke.', 'The noise in the room has become friendlier.', 'You explain something to somebody. They agree, you think.', 'Everybody in here is your friend. Nearly everybody.'][Math.min(4, st.ale - 1)]; // prettier-ignore
+    };
   // ---- at the counter
   const counter = page(
     () => at.title ?? 'The tavern',
@@ -44,15 +53,11 @@ export function inn(g) {
             small = '';
             if (no === 'dry') line = 'The last cask is empty. The next one has to be brought first.';
             else if (no) line = '“And what were you going to pay with?”';
-            else {
-              st.ale = Math.min(6, (st.ale ?? 0) + 1);
-              st.hp = Math.min(1, st.hp + 0.03);
-              g.wants.eats(0.08);
-              line = ['Thin, and warm, and very welcome.', 'It tastes of the cask, and of smoke.', 'The noise in the room has become friendlier.', 'You explain something to somebody. They agree, you think.', 'Everybody in here is your friend. Nearly everybody.'][Math.min(4, st.ale - 1)]; // prettier-ignore
-            }
+            else drinks();
           }),
         ],
       });
+      l.push(...night.lines(at, counter.again, drinks, said => ((line = said), (small = ''))));
       const dish = pot(g.roads.trade, at.at?.id ?? at.city.name, id => g.roads.name1(id)) ??
         at.dish ?? {
           name: 'Bread and something hot',
@@ -187,6 +192,8 @@ export function inn(g) {
       if (Object.keys(T().s.you.owes).length) small = 'Somebody at the dice looks up when you come in.';
       shell.aside(counter);
     },
+    room: places => night.room(places),
+    label: places => night.label(places),
     dice(places) {
       at = places;
       who = null;

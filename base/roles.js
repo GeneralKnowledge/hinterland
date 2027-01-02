@@ -19,6 +19,15 @@ const WHO = 'soul/name', // whoever `name` is
       'went off|helped themselves|raised the alarm|odd|befriended|told a dream|planted|first crop|ate it|set out for it|saying|saying at court|ill luck|lost their luck|set out for a word',
     ],
     ['actor=by/name place=node gets=mind/of', 'came to light'],
+    // those who collect small creatures (collectors.js)
+    ['actor=by/name place=node', 'began a collection|found a rare one|bought one for the shelf'],
+    ['actor=by/name gets=to/of place=node', 'swapped'],
+    ['actor=by/name hit=to/of place=node', 'would not swap'],
+    ['actor=by gets=to/name place=node', 'was given one for the shelf|swapped with you'],
+    [
+      'actor=by/name owner=/of place=node',
+      'kept the collection|had the collection after them|put the collection out',
+    ],
     ['actor=soul/who place=node', 'pit recruit'],
     ['hit=soul/who place=node', 'pit fighter hurt'],
     ['actor=soul/name place=node', 'came among them'],
@@ -31,6 +40,10 @@ const WHO = 'soul/name', // whoever `name` is
       'actor=by/name gets=to/of place=node',
       'gave their word|kept their word|broke their word|fetched elsewhere|robbed a shed|fetched it themselves',
     ],
+    ['actor=by/name gets=to/of place=node', 'the slate was full|threw in together'],
+    ['actor=by/name place=node', 'out on the street|found a room|knew nothing else|their beer is free'],
+    ['actor=to/of hit=by/name place=node', 'left at the door'],
+    ['actor=to/of gets=by/name place=node', 'given a bed|put to a trade'],
     ['actor=by/name owner=mind/of place=node', 'known by it|had it from elsewhere|grew like them'],
     [
       'actor=by/name gets=mind|to/of place=node',

@@ -49,7 +49,10 @@ test('each sets out as it is thought there, and a driver of many years thinks li
       t.known.clear();
       if (t.route(a.id, b.id).map(String).join() !== r.map(String).join()) {
         turned++;
-        const back = t.route(b.id, a.id).map(([i]) => i).sort();
+        const back = t
+          .route(b.id, a.id)
+          .map(([i]) => i)
+          .sort();
         assert.deepEqual(back, r.map(([i]) => i).sort(), 'where nobody has told them, they go as ever');
         const young = W.fears(a.id, r, { trips: 0 }),
           old = W.fears(a.id, r, { trips: 20 });
@@ -64,14 +67,19 @@ test('each sets out as it is thought there, and a driver of many years thinks li
 test('over some years a road is given up in one place and not in another, and some drive all the same', () => {
   const n = {};
   let differs = 0;
-  for (let seed = 1; seed <= 6 && !(n['road given up'] && n['drove all the same'] && differs); seed++) {
+  for (let seed = 1; seed <= 16 && !(n['road given up'] && n['drove all the same'] && differs); seed++) {
     const t = begun(seed);
     t.ledger.hears('test', e => (n[e.kind] = (n[e.kind] ?? 0) + 1));
     for (let d = 1; d <= 200; d++) {
       t.advance(300 + d);
-      const l = Object.values(t.s.nodes).map(N => N.bad).filter(Boolean);
+      const l = Object.values(t.s.nodes)
+        .map(N => N.bad)
+        .filter(Boolean);
       if (l.length && l.length < t.set.nodes.length) differs++;
     }
   }
-  assert.ok(n['road given up'] && n['drove all the same'] && differs, JSON.stringify([n['road given up'], n['drove all the same'], differs]));
+  assert.ok(
+    n['road given up'] && n['drove all the same'] && differs,
+    JSON.stringify([n['road given up'], n['drove all the same'], differs]),
+  );
 });

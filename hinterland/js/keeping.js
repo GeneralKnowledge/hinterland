@@ -1,7 +1,7 @@
 // The animals people keep, in every village that is awake (g.yard): whose each one is, what the traveller can do with it, those that have got out,
 // and those that go along with somebody. How they look and move is in base/farmyard.js. Which there are is known to Birchholt and Ashcote themselves
 // (village/stock.js), and to base/herds.js for everybody else. Kept here, in the ledger, is only what is away from home: st.book.yard.
-//   away  [{ id, kind, what, young, coat, mark, name, x, z, yours, led: 'you' or null, since, from: { key, owner, person, folk, stolen } }]
+//   away  [{ id, kind, as: a mule or a camel, which the books have as a donkey, what, young, coat, mark, name, genes, she, x, z, yours, led: 'you' or null, since, from: { key, owner, person, folk, stolen } }]
 //         An animal that has only got out is still in the books of its place; one that was sold or taken is not (yours).
 //   gone  { id: { day, how: 'sold', 'killed', 'died' or 'lost', by } }   those that will not come back
 import { Farmyard } from 'base/farmyard.js';
@@ -12,6 +12,7 @@ import { hash, smooth } from 'base/random.js';
 import { TOUCH } from 'base/stage.js';
 import { YEAR } from 'base/world.js';
 import { Leaf } from 'base/leaf.js';
+import { bred, found, merit, sheIs, traits } from 'base/strain.js';
 import { pulls } from './wayfarers.js';
 import { Pens } from './pens.js';
 import { PRICE } from 'lives/animals.js';
@@ -52,7 +53,14 @@ export class Keeping {
         wet: (x, z) => water(x, z) > sample(x, z) - 0.1,
         // in the sands most of what carries is a camel; elsewhere one donkey in four is a mule
         // and here and there one of the cats is a ferret, kept against the rats
-        breed: (o, x, z) => (o.kind === 'cat' ? own(o.id, 28) < 0.07 && 'ferret' : o.kind !== 'donkey' ? null : shares(x, z)[ERG] > 0.5 ? own(o.id, 27) < 0.7 && 'camel' : own(o.id, 27) < 0.25 && 'mule') || null,
+        breed: (o, x, z) =>
+          (o.kind === 'cat'
+            ? own(o.id, 28) < 0.07 && 'ferret'
+            : o.kind !== 'donkey'
+              ? null
+              : shares(x, z)[ERG] > 0.5
+                ? own(o.id, 27) < 0.7 && 'camel'
+                : own(o.id, 27) < 0.25 && 'mule') || null,
       },
       { share: TOUCH ? 0.6 : 1, say: (what, b) => this.#say(what, b) },
     );
@@ -245,7 +253,7 @@ export class Keeping {
     }
     s.day = today;
     for (const k in s.gone) if (today - s.gone[k].day > YEAR) delete s.gone[k];
-    for (const k in s.had) if (s.had[k] < today) delete s.had[k];
+    for (const l of [s.had, s.cut ?? {}]) for (const k in l) if (l[k] < today) delete l[k];
     if (s.away.filter(o => !o.yours).length >= 3) return;
     for (const p of this.places()) {
       if (hash(today, Math.round(p.h.x + p.h.z), 982 + (seed % 97)) > 0.05) continue;
@@ -338,17 +346,31 @@ export class Keeping {
       .filter(o => (!state || o.state === state) && Math.hypot(o.x - near.x, o.z - near.z) < within)
       .sort((a, b) => Math.hypot(a.x - near.x, a.z - near.z) - Math.hypot(b.x - near.x, b.z - near.z));
   }
+  // What it is, whatever the books call it, what it was born with (base/strain.js), and whether it is a she.
+  as(o) {
+    return o.as ?? this.farm.find(o.id)?.kind ?? o.kind;
+  }
+  she(o) {
+    return o.she ?? sheIs(this.as(o), o.id, o.bull);
+  }
+  genes(o) {
+    const kind = this.as(o);
+    return o.genes ?? found(kind, o.id, { coat: kind === o.kind ? o.coat : undefined, she: this.she(o) });
+  }
   word(o) {
     if (!o) return 'an animal';
-    const young = { cow: 'calf', goat: 'kid', sheep: 'lamb' }[o.kind],
-      w = o.young ? young : o.bull ? 'bull' : (this.farm.find(o.id)?.kind ?? o.kind);
+    const young = { cow: 'calf', goat: 'kid', sheep: 'lamb', dog: 'puppy', wolf: 'puppy', cat: 'kitten', pig: 'piglet', goose: 'gosling', hen: 'chick', cock: 'chick', donkey: 'foal', mule: 'foal', camel: 'foal' }[this.as(o)], // prettier-ignore
+      w = (o.young && young) || (o.bull ? 'bull' : this.as(o));
     return `${o.name ? `${o.name}, ` : ''}${w === 'ox' ? 'an' : 'a'} ${w}`;
   }
   #the(o) {
     return o.name ?? `the ${this.word(o).replace(/^an? /, '')}`;
   }
   worth(o) {
-    return Math.max(1, Math.round((PRICE[o.kind] ?? 3) * (o.young ? 0.4 : 1)));
+    return Math.max(1, Math.round((PRICE[this.as(o)] ?? 3) * (o.young ? 0.4 : 1) * this.#merit(o)));
+  }
+  #merit(o) {
+    return bred(this.as(o)) ? merit(this.as(o), this.genes(o)) : 1;
   }
 
   // ---- doing. All but put() and lead() say whether it came to anything.
@@ -361,7 +383,10 @@ export class Keeping {
         id: o.id,
         kind: o.kind,
         young: o.young || 0,
+        ...(b && b.kind !== o.kind && { as: b.kind }),
         coat: b?.coat ?? o.coat,
+        ...(o.genes && { genes: o.genes }),
+        ...(o.she !== undefined && { she: o.she }),
         mark: o.mark,
         ...(o.name && { name: o.name }),
         ...(o.bull && { bull: true }),
@@ -433,8 +458,12 @@ export class Keeping {
     this.s.away.push(o);
     this.#changed();
   }
+  // How many more the traveller can look after.
+  get free() {
+    return MOST - this.s.away.filter(o => o.yours).length;
+  }
   #room() {
-    if (this.s.away.filter(o => o.yours).length < MOST) return true;
+    if (this.free > 0) return true;
     this.g.hint('You have more animals already than you can look after.', 5);
     return false;
   }
@@ -517,10 +546,10 @@ export class Keeping {
     if (world.kept[id]) {
       const { L, b, stock } = village,
         to = person ?? (b.is(o.from.person ?? 'p0') ? o.from.person : null) ?? stock.buyer(village.at(id), o.kind, o.young)?.[0] ?? L.head(b.members(village.at(id)).find(h => b.members(h).length)); // prettier-ignore
-      return stock.comes(to, o, coin, how);
+      return stock.comes(to, { ...o, genes: this.genes(o), she: this.she(o) }, coin, how);
     }
     const q = world.s.places[id];
-    gain(world, id, { id: o.id.startsWith(p.key + '/') ? o.id.slice(p.key.length + 1) : o.id, kind: o.kind });
+    gain(world, id, { id: o.id.startsWith(p.key + '/') ? o.id.slice(p.key.length + 1) : o.id, kind: o.kind, ...(o.genes && { genes: o.genes, she: this.she(o) }), ...(o.as && { as: o.as }) }); // prettier-ignore
     q.coin -= Math.min(q.coin, coin);
     if (!coin) world.wrong(q.folk, Math.min(0.15, this.worth(o) / 400));
     this.pens.keep(id);
@@ -536,7 +565,7 @@ export class Keeping {
       { name } = world.set.places[id],
       stolen = o.from.stolen && o.from.key === p.key;
     if (world.kept[id]) {
-      const b = village.ready && village.stock.buyer(village.at(id), o.kind, o.young);
+      const b = village.ready && village.stock.buyer(village.at(id), o.kind, o.young, this.#merit(o));
       return b ? { p, name: village.b.get(b[0]).name, person: b[0], coin: stolen ? 0 : b[1] } : null;
     }
     if (world.you(q.folk) < -0.3) return null;
@@ -566,7 +595,7 @@ export class Keeping {
     const l = [],
       { g } = this;
     for (const b of this.farm.shown) {
-      const d = Math.hypot(b.x - st.x, b.z - st.z) - b.H.wide * 0.8;
+      let d = Math.hypot(b.x - st.x, b.z - st.z) - b.H.wide * 0.8;
       if (d > 1.9 || b.kind === 'mouse') continue;
       if (b.fall) {
         if (b.meat) l.push({ d: Math.max(0.3, d), label: 'Take the meat', act: () => {
@@ -581,6 +610,7 @@ export class Keeping {
       if (b.kind === 'chick') continue;
       const o = this.#away(b.id) ?? this.#at(b.id);
       if (!o) continue;
+      if (o.young && o.born !== undefined && o.led !== 'you') d += 0.5; // its mother first
       const mine = o.led === 'you',
         pet = ['dog', 'cat'].includes(o.kind) && !mine && !(this.last?.id === b.id && this.last.n > 1);
       l.push({
@@ -642,6 +672,7 @@ export class Keeping {
         text: `${up(it)} belongs to ${who.name}${who.name === name ? '' : `, here in ${up(name)}`}.`,
         small: `Worth about ${coins(this.worth(o))}.${o.mark >= 0 ? ' The colour on its back says whose it is.' : ''}`,
       });
+      this.#over(l, o);
       if (asleep) l.push({ text: 'Everybody is asleep. There is nobody to ask.' });
       else {
         this.#wares(l, o, place, kept, cold);
@@ -702,6 +733,7 @@ export class Keeping {
     } else {
       l.push({ text: `${up(it)} is yours.${o.from.stolen ? ` It was ${whose(who)} once, and ${who.name} would know it.` : ''}`, small: `Worth about ${coins(this.worth(o))}.` }); // prettier-ignore
       this.#yields(l, o);
+      this.#over(l, o);
       const b = this.#buyer(o);
       if (b?.coin)
         act(
@@ -740,6 +772,27 @@ export class Keeping {
     else act(held ? `Pick ${it} up` : `Take ${it} along`, () => done(this.lead(o.id, 'you') ? null : ''));
     return l;
   }
+  // What it is like, and what it could have (breeding.js).
+  #over(l, o) {
+    const { breeding } = this.g;
+    if (breeding && bred(this.as(o))) l.push({ act: ['Look it over', () => breeding.look(breeding.card(o))], quiet: true }); // prettier-ignore
+  }
+  // Coin that the traveller pays to whoever keeps the animals of a place, for something other than one of them.
+  pays(o, coin) {
+    const { h } = this.#place(o.key),
+      { world, id } = h;
+    this.g.st.bag.coin -= coin;
+    if (!world.kept[id]) return void (world.s.places[id].coin += coin);
+    const { L, b } = this.g.village,
+      to = b.get(o.h).holds;
+    to.coin = (to.coin ?? 0) + coin;
+    L.rest.coin += coin;
+  }
+  // Those of a place near by, as they stand in its books.
+  kept(within = 48) {
+    const { st } = this.g;
+    return this.places().filter(p => Math.hypot(p.h.x - st.x, p.h.z - st.z) < within).flatMap(p => this.#home(p)); // prettier-ignore
+  }
   // Eggs and milk that a household has over.
   #wares(l, o, place, kept, cold) {
     const { g } = this,
@@ -765,17 +818,36 @@ export class Keeping {
   }
   // What the traveller's own give them, once a day.
   #yields(l, o) {
-    if (this.s.had[o.id] === this.today || o.young || o.bull) return;
+    if (this.s.had[o.id] === this.today || o.young || !this.she(o)) return;
     const winter = (this.today % YEAR) / 24 >= 3,
       [label, what, n, food] =
         { hen: ['Look for eggs', 'eggs', 1, 0.5], goat: ['Milk her', 'milk', 2, 1], cow: ['Milk her', 'milk', 6, 3] }[o.kind] ?? []; // prettier-ignore
     if (!label) return;
     if (winter && o.kind !== 'cow') return void l.push({ text: 'There is nothing to be had from her in winter.' }); // prettier-ignore
+    // Who gives more eats more. What grows where she stands is enough for an ordinary one; for the rest of it somebody has to go and cut grass, and in winter for all of it.
+    const t = traits(this.as(o), this.genes(o)),
+      grass = winter ? 0.33 : 1,
+      cut = this.s.cut?.[o.id] === this.today,
+      gives = cut ? t.milk * (winter ? 0.7 : 1) : Math.min(t.milk, grass / Math.max(0.6, t.feed) ** 0.5),
+      extra = t.milk * (winter ? 0.7 : 1) - gives;
     l.push({ act: [label, () => {
       this.s.had[o.id] = this.today;
-      this.#got(what, winter ? n / 3 : n, winter ? food / 3 : food);
+      // a part of an egg is there on some days and not on others
+      this.#got(what, Math.floor(n * gives + hash(this.today, Math.round(1e4 * own(o.id, 44)), 986)), food * gives);
+      // and what stands overnight is cheese, where there is enough cream on it
+      const rich = o.kind === 'hen' ? 0 : (t.cream - 0.75) * gives * (o.kind === 'cow' ? 0.5 : 0.2);
+      if (hash(this.today, Math.round(1e4 * own(o.id, 45)), 987) < rich) {
+        this.#got('cheese', 1, 2);
+        this.g.hint(t.cream > 1.2 ? 'The cream stands a hand deep on it. There is a cheese in that as well.' : 'There is enough cream on it for a cheese.', 5); // prettier-ignore
+      }
       this.leaf.start();
     }] }); // prettier-ignore
+    if (extra > 0.12 && o.kind !== 'hen')
+      l.push({ act: [`Cut grass for ${this.#the(o)} first`, () => {
+        (this.s.cut ??= {})[o.id] = this.today;
+        this.g.st.T += 0.012 * t.feed;
+        this.leaf.start();
+      }] }, { text: '', small: `She could give ${extra > 0.5 * gives ? 'far' : 'some'} more than what grows here makes of her. It takes a while.` }); // prettier-ignore
   }
   // Into the pack: as what it is, where the game keeps small goods apart (g.needs), and as food where it does not.
   #got(what, n, food) {

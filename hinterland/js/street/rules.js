@@ -127,6 +127,7 @@ export class Street {
           to: s.houses[own] ? this.head(s.houses[own]).id : null,
           w: 3,
         });
+        if (what === 'fire') this.set.burned?.(h.folk.map(i => s.people[i]).filter(p => this.age(p) >= 14));
         h.home = null;
         h.late = 0;
         const o = this.empty().find(o => s.doors[o.i]); // not one with a seal on it: that gets a household of its own when it is opened

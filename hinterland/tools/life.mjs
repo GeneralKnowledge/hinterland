@@ -172,7 +172,7 @@ async function fishing() {
     };
   });
   say(mate.name && mate.alone === null, `at home: ${mate.say.join(' / ')}`);
-  // to the town on foot, as the crow flies, and a little to one side whenever something is in the way
+  // to the town on foot, as the crow flies, and with the shore or the wall at one hand whenever something is in the way; half way through with the other
   await p.evaluate(() => game.visit(game.life.now.start()));
   await p.keyboard.down('KeyW');
   const way = await p.evaluate(() => {
@@ -181,13 +181,13 @@ async function fishing() {
       D = () => Math.hypot(st.x - f.store().x, st.z - f.store().z);
     let n = 0,
       off = 0;
-    for (; n < 700 && D() > 8; n++) {
+    for (; n < 1400 && D() > 8; n++) {
       const x = st.x,
         z = st.z;
-      st.yaw = Math.atan2(st.x - f.store().x, st.z - f.store().z) + off;
+      st.yaw = Math.atan2(st.x - f.store().x, st.z - f.store().z) + (n < 700 ? off : -off);
       run(15);
-      off = Math.hypot(st.x - x, st.z - z) < 0.3 ? (off || 0.4) * -1.5 : off * 0.6;
-      if (Math.abs(off) > 3) off = 0.5;
+      off = Math.hypot(st.x - x, st.z - z) < 0.3 ? off + 0.5 : Math.max(0, off - 0.3);
+      if (off > 5) off = 0;
     }
     return { left: D(), min: n / 120 };
   });

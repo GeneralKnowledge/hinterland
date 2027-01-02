@@ -85,10 +85,12 @@ export class StreetLife {
       lives: () => city.trade?.lives,
       // the wounds of those who live here, and who sees to them (../surgeons.js); the years before the game are not its business
       wounds: () => (city.trade && !this.before() ? city.g.surgeons?.street(city.name) : null),
+      burned: l => !this.before() && city.g.surgeons?.fire(city.name, l, this.street),
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
       preacher: () => (this.before() ? null : (city.trade?.court(city.side)?.dear?.lead ?? null)),
+      crowd: () => (city.trade && !this.before() ? city.thousand.astray : null),
       // the court, the hall and the papers of the city (../offices.js); the years before the game are not their business
       offices: () => (city.trade && !this.before() ? city.offices.gives() : null),
       you: () => !!this.you?.(),

@@ -141,6 +141,7 @@ export class Bearers {
   }
   has(m, D) {
     if (m.job !== 'carrier' && m.job !== 'child' && !(m.i >= 640 && m.i < 672)) return null;
+    if (this.city.thousand?.astray?.at(m.i)) return null; // who has no door carries nobody's water
     this.#plan(D);
     const o = this.who.get(m.i);
     if (!o) return null;

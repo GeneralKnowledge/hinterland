@@ -103,14 +103,14 @@ export function lose(world, id, beast) {
   return true;
 }
 // One more, which keeps its name: sold to them, given, or brought back. A name from somewhere else has a / in it, so that no two are alike.
-export function gain(world, id, { id: name, kind }) {
+export function gain(world, id, { id: name, kind, ...more }) {
   const q = world.s.places[id],
     n = Math.max(1, Math.min(10, q.houses)),
     back = Object.keys(q.lost ?? {}).find(k => k === name && q.lost[k][0] !== null);
   if (back) delete q.lost[back];
   else {
     q.got = (q.got ?? []).slice(-11);
-    q.got.push({ id: name, kind, house: Math.floor(text(name, 15) * n) });
+    q.got.push({ id: name, kind, ...more, house: Math.floor(text(name, 15) * n) });
   }
   stale(world, id);
 }

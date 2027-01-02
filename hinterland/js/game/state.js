@@ -16,6 +16,7 @@ export const fresh = () => ({
   high: 0,
   hp: 1,
   wants: null, // how long since they ate and slept, how cold and wet they are, and who has taken them in: js/wants.js, rules in base/wants.js
+  sores: null, // what a bad blow has left in a leg or an arm, and whether they go on a crutch: js/sores.js
   sword: 2, // what is in the hand: 0 nothing, or one of ARMS in base/arms.js
   arms: [2], // which of those are owned
   shield: 0,
@@ -34,6 +35,7 @@ export const fresh = () => ({
   evil: 0,
   kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
   bag: { food: 0, wood: 0, coin: 0, goods: {}, fish: {}, fresh: 0, skins: [], plumes: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js; fish: js/angling.js; skins, plumes: js/skins.js
+  caught: [], // small creatures in jars and folded leaves, as base/cabinet.js has them: js/cabinet.js
   herds: {}, // the day of each gazelle or wild goat killed, by oasis or herd: js/watering.js, js/ibex.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js

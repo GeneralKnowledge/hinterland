@@ -15,6 +15,7 @@
 // One that is tied pulls with its hunger and its fear against what it is tied with. The knot and the branch have only so much in them (HOLD).
 import { YEAR } from './world.js';
 import { because } from './ledger.js';
+import { ofHorse, traits, young } from './strain.js';
 
 const { hypot, atan2, cos, sin, min, max, floor, round, exp, PI } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
@@ -36,6 +37,7 @@ const { hypot, atan2, cos, sin, min, max, floor, round, exp, PI } = Math,
 export const HOLD = { slip: 0.35, hitch: 1.6, sound: 5 };
 export const NAMES = ['Bramble', 'Ash', 'Thistle', 'Moth', 'Barley', 'Cinder', 'Wren', 'Tallow', 'Juniper', 'Rook', 'Sorrel', 'Pepper', 'Fennel', 'Burdock', 'Clover', 'Hazel', 'Soot', 'Linnet', 'Marl', 'Teasel', 'Copper', 'Dapple', 'Gorse', 'Plum', 'Quill', 'Sedge', 'Tansy', 'Umber', 'Vetch', 'Yarrow']; // prettier-ignore
 
+const EATS = new WeakMap();
 export class Horses {
   constructor(trade) {
     this.trade = trade;
@@ -129,6 +131,26 @@ export class Horses {
     h.pz = h.z;
     this.l.push(h);
     return h;
+  }
+  // One that has its mother and its father in it. dad: a horse, or what only is known of one, { genes }.
+  #foal(mum, dad, o) {
+    const h = this.#new({ ...o, mum: mum.id }),
+      genes = young(ofHorse(mum), ofHorse(dad), `horse ${h.seed}`);
+    for (const k of ['bold', 'strong']) h[k] = clamp(0.5 * (mum[k] + (dad[k] ?? 0.5)) + 0.5 * (h[k] - 0.5));
+    h.genes = genes;
+    return h;
+  }
+  // A foal of a mare of the traveller's, where she stands. It grows up in a good half of a year, as all do that somebody feeds by hand.
+  foals(mare, dad) {
+    const h = this.#foal(mare, dad, { x: mare.x, z: mare.z, born: floor(this.trade.day), owner: 'you', name: this.#name(), trust: 0.45, reared: true, state: 'kept', home: [...(mare.home?.[2] === 'you' ? mare.home : [mare.x, mare.z, 'you'])], hay: 0, water: 0 }); // prettier-ignore
+    this.trade.note('foal born', h, { by: 'you', name: h.name, of: mare.name, w: 1 });
+    return h;
+  }
+  // What it eats beside an ordinary one: who is big or quick eats more.
+  #eats(h) {
+    let n = EATS.get(h);
+    if (!n) EATS.set(h, (n = traits('horse', ofHorse(h)).feed));
+    return n;
   }
   #begin() {
     const { trade } = this,
@@ -225,6 +247,8 @@ export class Horses {
   }
   // In a pen of the traveller's: what they put into the trough is what there is.
   #shut(h) {
+    const mum = h.mum && this.age(h) < 1 && this.get(h.mum);
+    if (mum && D(mum, h) < 12) return void Object.assign(h, { dry: mum.dry, empty: mum.empty }); // it has what she has
     h.dry += STEP;
     h.empty += STEP;
     if (h.water > 0) {
@@ -232,7 +256,7 @@ export class Horses {
       h.dry = 0;
     }
     if (h.hay > 0) {
-      h.hay = max(0, h.hay - STEP);
+      h.hay = max(0, h.hay - STEP * this.#eats(h));
       h.empty = 0;
     }
     const need = this.need(h);
@@ -636,6 +660,7 @@ export class Horses {
       { day } = trade,
       season = floor(((day % YEAR) / YEAR) * 4);
     for (const h of [...this.l]) {
+      if (h.reared && this.age(h) < 3) h.born -= 5;
       if (h.asked && day >= h.asked.day && h.state === 'kept') this.#askedAfter(h);
       if (this.age(h) > OLD + 6 * h.strong && h.state !== 'ridden' && h.state !== 'led') {
         trade.note('horse died', h, { to: h.owner, name: h.name, what: 'age', w: 0 });
@@ -668,7 +693,8 @@ export class Horses {
           ) {
             // prettier-ignore
             m.foaled = floor(day / YEAR);
-            this.#new({ x: H.x, z: H.z, state: 'herd', herd: H.id, wild: true, born: d, mum: m.id });
+            const sire = l.filter(o => !o.mare && this.age(o) > 3).sort((a, b) => a.born - b.born)[0];
+            this.#foal(m, sire, { x: H.x, z: H.z, state: 'herd', herd: H.id, wild: true, born: d });
           }
       // two stallions are one too many: the younger goes, alone, until he finds others
       const men = l.filter(o => !o.mare && this.age(o) > 3 && !o.owner).sort((a, b) => a.born - b.born);

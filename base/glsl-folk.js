@@ -51,7 +51,10 @@ export const homeV = /* glsl */ `
 ${COMMON}
 uniform float uHorizon;attribute vec4 aFace,aMat;varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
 #ifdef COATS
-attribute vec4 aCoat;varying vec4 vS;flat varying vec4 vC; // an animal: where its colours begin, how much of it is pied, whose mark it wears (0: nobody's), a number of its own
+varying vec4 vS;flat varying vec4 vC; // an animal: where its colours begin and its own shade, how much of it is pied, whose mark it wears (0: nobody's) and how broad it is, where its patches are
+#ifndef BONES
+attribute vec4 aCoat;
+#endif
 #endif
 ${BENT}
 ${BOWED}
@@ -300,7 +303,7 @@ void main(){
   #ifdef COATS
   else{ // hide, wool and feathers
     // which of its colours: where one meets another, hair of both, not the edge of a triangle
-    int slot=int(id-9.5),k=int(vC.x+.5);vec4 sh=smoothstep(vec4(.26),vec4(.74),vS+(n3.y-.5)*.3*step(.01,vS)*step(vS,vec4(.99)))+vS*.02;float s0=1.-dot(vS,vec4(1.));s0=smoothstep(.26,.74,s0)+max(s0,0.)*.02+1e-4;
+    int slot=int(id-9.5),k=int(vC.x);vec4 sh=smoothstep(vec4(.26),vec4(.74),vS+(n3.y-.5)*.3*step(.01,vS)*step(vS,vec4(.99)))+vS*.02;float s0=1.-dot(vS,vec4(1.));s0=smoothstep(.26,.74,s0)+max(s0,0.)*.02+1e-4;
     float hh=floor(vC.y/16.),mk=floor(vC.y-hh*16.),pd=fract(vC.y);alb=uFolk[k];vec4 h1=texture2D(tN,uv*PIED+vC.w*vec2(7.3,3.1));if(pd>0.)alb=mix(alb,uFolk[k+1],smoothstep(.0,MEETS,(pd-.5)*.6-.6+h1.x*.8+h1.y*.4));
     alb=alb*s0+uFolk[k+1]*sh.x+uFolk[k+2]*sh.y+uFolk[k+3]*sh.z;if(vS.w>0.)alb+=uFolk[k+max(slot,4)]*sh.w;alb/=s0+dot(sh,vec4(1.));
     if(hh>0.){ // one of the four-legged: its markings, where they are on it as it stands, and then what every animal has of its own
@@ -310,16 +313,17 @@ void main(){
         else if(mk<4.5){m=smoothstep(.45,.85,sin(q.z*36.+q.y*7.+r*40.))*step(.2,q.y)*.66;to=own*.28;}
         else if(mk<5.5){m=smoothstep(.60,.68,texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x);to=vec3(.022,.017,.013);}
         else if(mk<6.5){m=max(max(face,smoothstep(.36,.26,q.y+r)),max(smoothstep(.68,.76,q.z+r),step(1.22,q.y)*step(q.z,-.5)));to=own*.16;}
-        else if(mk<7.5)m=smoothstep(.21,.17,abs(q.z-.02)+r*.5)*step(.3,q.y);
+        else if(mk<7.5)m=smoothstep(.04,.0,abs(q.z+.06-.16*vC.w)-.11-.09*fract(vC.w*3.)+r*.5)*step(.3,q.y);
         else if(mk<8.5){m=smoothstep(.66,.76,q.y+r*2.)*smoothstep(.12,.0,abs(q.z-.08)-.36+r);to=own*.18;}
         else if(mk<9.5){m=max(max(step(q.z,-.8)*step(.6,q.y),smoothstep(.36,.29,q.y+r)),step(q.z,-.36)*step(.4,q.y)*step(q.y,.76)*smoothstep(.11,.07,abs(q.x)+r));to=vec3(.24,.115,.035);}
         else if(mk<10.5){m=smoothstep(.06,.2,q.z+r*2.)*smoothstep(.55,.68,q.y+r*2.);to=mix(to,vec3(.03,.02,.016),smoothstep(.57,.66,texture2D(tN,uv*3.1+vC.w*5.3).x));}
         else if(mk<11.5)m=smoothstep(-.55,-.45,q.z+r*2.)*smoothstep(.66,.56,q.z+r*2.);
         if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5)alb=vec3(.02,.015,.012);
       }
-      if(!wet){alb*=mix(vec3(.86,.84,.83),vec3(1.12,1.10,1.07),fract(vC.w*13.7));alb=mix(alb,vec3(.09,.065,.04),smoothstep(.6,.05,q.y+r*4.)*.6*fract(vC.w*7.1));alb=min(alb*.95+.008,vec3(.55));} // mud and dust: nothing is pure white or black
+      if(!wet){alb=mix(alb,vec3(.09,.065,.04),smoothstep(.6,.05,q.y+r*4.)*.6*fract(vC.w*7.1));alb=min(alb*.95+.008,vec3(.55));} // mud and dust: nothing is pure white or black
     }
-    if(vC.z>.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z-.5)]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
+    if(vM.y<.5||vM.y>1.5){float n0=floor((fract(vC.x)-.05)/.9*256.);alb*=mix(.82,1.16,floor(n0/16.)/15.)*mix(vec3(.95,.995,1.07),vec3(1.06,1.,.91),mod(n0,16.)/15.);} // its own shade
+    if(vC.z>=1.&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z)-1]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
     alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;
     if(vM.y>1.5){float tip=vF.z-90.;alb*=.72+.75*tip;soft=.6+1.4*tip;}else if(vM.y>.5)glint=1.;} // the ends of its hair are lighter; eyes and noses are wet
   #else

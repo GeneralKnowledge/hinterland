@@ -25,7 +25,8 @@ import {
 } from 'base/ownroom.js';
 import { home, holds } from 'base/chambers.js';
 import { furnish } from 'base/household.js';
-import { GOODS, SMALL } from 'base/everyday.js';
+import { GOODS, SMALL, some } from 'base/everyday.js';
+import { dug } from 'base/showcase.js';
 import { because } from 'base/ledger.js';
 import { hash } from 'base/random.js';
 import { OPEN } from 'base/ruin.js';
@@ -75,7 +76,7 @@ export class OwnRoom {
 
   // ------------------------------------------------------------------ how it is seen
   sig(o) {
-    return [+!!o.warm, ...o.has.map(p => [p.kind[1], p.x, p.z, p.yaw.toFixed(2), +!!p.ajar, +!!p.laid, p.kind === 'chest' ? Math.ceil(full(p.holds) / 8) : 0])].join(); // prettier-ignore
+    return [+!!o.warm, ...o.has.map(p => [p.kind[1], p.x, p.z, p.yaw.toFixed(2), +!!p.ajar, +!!p.laid, p.kind === 'chest' ? Math.ceil(full(p.holds) / 8) : 0, p.keeps?.length ?? 0, dug(p), +!!p.colony])].join(); // prettier-ignore
   }
   // What stands in it, as household.js draws it. lives: whoever has moved in has their own things round it.
   plan(o, room, who, lives) {
@@ -122,22 +123,33 @@ export class OwnRoom {
       go = f => () => (shell.play(), f());
     for (const [kind, P] of Object.entries(PIECES)) {
       if (kind === 'hearth' && (o.plan?.hearth || o.has?.some(p => p.kind === kind))) continue; // one chimney is enough
-      const words = `${cap(P.name)}, ${P.wood} wood`;
-      l.push(bag.wood >= P.wood ? { act: [words, go(() => this.takes(o, kind))] } : { text: words });
+      const words = `${cap(P.name)}, ${P.wood} wood${Object.keys(P.also ?? {}).map(k => ` and ${some(k, P.also[k])}`).join('')}`; // prettier-ignore
+      l.push(this.#can(P) ? { act: [words, go(() => this.takes(o, kind))] } : { text: words });
       l.push({ text: '', small: P.small });
     }
     if (o.has?.length) l.push({ head: 'What stands here' });
     for (const p of o.has ?? []) {
-      const name = PIECES[p.kind].name.replace(/^a /, '');
+      const name = PIECES[p.kind].name.replace(/^an? /, '');
       l.push({ act: [`Move the ${name}`, go(() => this.takes(o, p.kind, p))] });
       l.push(
-        full(p.holds)
+        p.keeps?.length || p.colony
+          ? { text: '', small: 'As long as somebody lives or lies in it, it stays in one piece.' }
+          : full(p.holds)
           ? { text: '', small: `There is ${say(p.holds)} in it, which stays in it.` }
           : { act: [`Break up the ${name}, for the wood`, this.page.again(() => this.breaks(o, p))], quiet: true }, // prettier-ignore
       );
     }
     l.push({ head: 'Something else' }, { act: ['Build outside, draw or whittle', () => shell.aside(this.g.plans)] }); // prettier-ignore
     return l;
+  }
+  #can(P) {
+    const { needs, st } = this.g;
+    return st.bag.wood >= P.wood && Object.entries(P.also ?? {}).every(([k, n]) => needs.have(k) >= n);
+  }
+  // What is in one of the pieces is not what it was (cabinet.js).
+  changed(o) {
+    this.#touch();
+    this.#show(o);
   }
   takes(o, kind, from = null) {
     this.drops();
@@ -181,8 +193,9 @@ export class OwnRoom {
       P = PIECES[kind],
       p = from ?? { kind, k, day: floor(this.g.date()) };
     if (!from) {
-      if (st.bag.wood < P.wood) return this.drops();
+      if (!this.#can(P)) return this.drops();
       st.bag.wood -= P.wood;
+      for (const k in P.also) this.g.needs.take(k, P.also[k]);
       (o.has ??= []).push(p);
       if (!this.g.friends) st.T += 0.012 * P.wood;
       one.play('hammering', { arms: true });
@@ -192,7 +205,7 @@ export class OwnRoom {
     this.drops();
     this.#touch();
     this.#show(o);
-    if (!from) this.hint({ bed: 'Four posts and a heap of straw. Nobody has slept in it yet.', chest: 'It smells of fresh boards. What you put in it stays here when you go.', table: 'It rocks a little. Every table does, at first.', chair: 'You try it. It holds.', hearth: 'The last stone goes on. Now it wants wood, and somebody to come home to it.' }[kind], 5); // prettier-ignore
+    if (!from) this.hint({ bed: 'Four posts and a heap of straw. Nobody has slept in it yet.', chest: 'It smells of fresh boards. What you put in it stays here when you go.', table: 'It rocks a little. Every table does, at first.', chair: 'You try it. It holds.', case: 'Linen, drawn tight. It looks very empty.', box: 'You put a finger through the grid, and take it out again. It will do.', ants: 'Earth, and nobody in it. There is a hill beside a fir or an oak somewhere. In it is a queen.', hearth: 'The last stone goes on. Now it wants wood, and somebody to come home to it.' }[kind], 5); // prettier-ignore
   }
   breaks(o, p) {
     o.has.splice(o.has.indexOf(p), 1);
@@ -205,7 +218,7 @@ export class OwnRoom {
   offers() {
     const c = this.carry;
     if (!c) return null;
-    const name = PIECES[c.kind].name.replace(/^a /, 'the ');
+    const name = PIECES[c.kind].name.replace(/^an? /, 'the ');
     return { take: c.spot?.ok ? `Put ${name} here` : 'It does not fit here', push: 'Turn it', make: c.from ? 'Leave it where it was' : 'Leave it' }; // prettier-ignore
   }
 
@@ -230,6 +243,8 @@ export class OwnRoom {
       if (p.kind === 'chest') add('Open the chest', () => this.opens(o, p));
       if (p.kind === 'table' && (bag.food >= 1 || this.#snack()))
         add(this.#chair(o, p) ? 'Sit down and eat' : 'Eat standing up', () => this.eats(o, p));
+      const keeps = this.g.cabinet?.word(p);
+      if (keeps) add(keeps, () => this.g.cabinet.opens(o, p));
       if (p.kind === 'chair' && !this.sits) add('Sit down', () => this.#sit(o, p), 0.15);
     }
     return l;

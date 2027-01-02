@@ -215,7 +215,8 @@ export class Cases {
   }
   // What the judge is told, and what follows. Somebody just wants to be sure; somebody greedy hears those better who can pay. pays(id, coin) takes a fine and
   // says how much there was.
-  sits(day, { lean = () => 0, pays = () => 0, open = false } = {}) {
+  // young(id): a child, who is not stood in the square or sent away for it, but put to somebody ('bound').
+  sits(day, { lean = () => 0, pays = () => 0, open = false, young = () => false } = {}) {
     const { s, judge } = this,
       { name: by } = judge ?? {};
     for (const c of s.open.filter(c => c.brought !== undefined && c.brought < day && c.thinks !== 'you')) {
@@ -237,8 +238,9 @@ export class Cases {
         due = Math.round(c.worth * 10) / 10 + (v.kind === 'warned' ? 0 : v.fine * 0.25), // of somebody who lives by the penny
         paid = pays(who, due, c.to, Math.min(due, c.worth));
       if (v.kind === 'fined' && paid < 0.5 * due) v.kind = 'shamed'; // whoever cannot pay stands in the square for it
+      if (['shamed', 'banished'].includes(v.kind) && young(who)) v.kind = 'bound';
       this.#writes(who, { day, w: v.w, e: c.id });
-      this.#suffers(c, who, day, { warned: 0.2, fined: 0.3, shamed: 0.6, banished: 0.8 }[v.kind]);
+      this.#suffers(c, who, day, { warned: 0.2, fined: 0.3, bound: 0.3, shamed: 0.6, banished: 0.8 }[v.kind]);
       if (v.kind === 'shamed') this.lives.happened({ day, who: [who], thing: 'the square', did: 'stood', seen: 0.8, well: -0.9, place: this.city, keep: 9 }); // prettier-ignore
       c.sentence = v.kind;
       this.#ends(c, who === c.by ? v.kind : 'wronged', day);

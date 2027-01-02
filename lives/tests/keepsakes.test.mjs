@@ -34,7 +34,20 @@ test('what somebody left is kept, and not sold while there is bread', () => {
   const kept = all('keptafter');
   assert.ok(kept.length > 2, `${kept.length} kept`);
   for (const [L, e] of kept) assert.ok(L.b.get(e.more.thing).own.some(s => s.who === e.more.of || s.who[0] === 'h')); // prettier-ignore
-  assert.ok(all('wouldnotsell').length + all('soldkept').length > 0, 'somebody wanted it');
+  // it is seldom that somebody asks for it: in a world of its own everybody has coin, and whoever could want it does
+  const asked = L => of(L, 'wouldnotsell').length + of(L, 'soldkept').length;
+  let met = 0;
+  for (let s = 1; s < 16 && !met; s++) {
+    const L = run(s, 3, null, { all: true }),
+      K = L.keepsakes,
+      c = K.c.bind(K);
+    if (!Object.keys(K.r.dear).length) continue;
+    for (const h of L.rest.homes) if (L.b.members(h).length) L.gain(h, 'coin', 200);
+    K.c = what => (what === 'wanted' ? 0.005 : c(what));
+    for (let i = 0; i < 20 && !asked(L); i++) L.step();
+    met += asked(L);
+  }
+  assert.ok(met, 'nobody wanted it');
 });
 test('to know it again is not to know how it came there', () => {
   const l = all('knewwhose');

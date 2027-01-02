@@ -245,7 +245,7 @@ export class Cadgers {
     if (a.known) return;
     if (a.n >= KNOWN && day - a.since > 40) {
       a.known = day;
-      this.trade.note('known for it', this.tavern.at, { node: this.tavern.works.node, by: p && !this.tavern.who ? null : id, name, what, w: 1 }); // prettier-ignore
+      this.trade.note('their beer is free', this.tavern.at, { node: this.tavern.works.node, by: p && !this.tavern.who ? null : id, name, what, w: 1 }); // prettier-ignore
     }
   }
 

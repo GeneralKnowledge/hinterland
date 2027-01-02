@@ -31,6 +31,10 @@ const WHO = 'soul/name', // whoever `name` is
       'actor=by/name gets=to/of place=node',
       'gave their word|kept their word|broke their word|fetched elsewhere|robbed a shed|fetched it themselves',
     ],
+    ['actor=by/name gets=to/of place=node', 'the slate was full|threw in together'],
+    ['actor=by/name place=node', 'out on the street|found a room|knew nothing else|their beer is free'],
+    ['actor=to/of hit=by/name place=node', 'left at the door'],
+    ['actor=to/of gets=by/name place=node', 'given a bed|put to a trade'],
     ['actor=by/name owner=mind/of place=node', 'known by it|had it from elsewhere|grew like them'],
     [
       'actor=by/name gets=mind|to/of place=node',

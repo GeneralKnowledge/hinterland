@@ -680,6 +680,18 @@ Reuben: "Gentle needs", no bars, and social: people invite you to eat.
 - Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
 - Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
 
+## Small lives in the two great cities (Reuben, 2 January 2027)
+
+His wish: begging, shoe shiners, children who steal and run from the orphanage, tricks for pints, people who buddy up for a beer, tabs, things sold in the pub. In the cities only, because there nobody can find these people, "or they can".
+
+- **Nobody is a street child by lot.** The house for those who have nobody is full, somebody ran from it, there was one too many at the table, or somebody came along the road alone. That reason goes with them, and is what they say when asked.
+- **It ends, in more than one way:** home again, taken in by family or by whoever they stole from, a trade, a bed, a room one of them pays for, or grown up with nothing else learned.
+- **Mostly nobody knows who it was.** Two of three who lose something have nobody in mind. The others think of somebody they have seen about, and that may be the wrong one. A child is never stood in the square or sent out of the gate: the judge has them put to a master or given a bed.
+- **Brothers and sisters are not parted.**
+- **No coin out of nothing.** A coin for a beggar is in that child's purse, a mug on the slate is out of the cask, and a comb bought in the tavern was really taken from somebody, who knows it again when they see it.
+- **One is asked before one is judged.** Whoever catches a child with a hand in their purse can take it back, let it go, ask why, call the guard, or find them a bed or a master.
+- What happens to children stays small and is never shown being cruel.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

@@ -19,6 +19,7 @@ import { PUPILS } from 'base/pupils.js';
 import { Households, GROWN } from 'base/households.js';
 import { DESKS } from './desks.js';
 import { Shops, shopAt } from './shops.js';
+import { Astray } from './astray.js';
 import { households, lodge } from './lodgings.js';
 
 export const PEOPLE = 1000,
@@ -71,7 +72,7 @@ export class Thousand {
       roof: () => this.#roof(),
       crowd: () => max(0, min(1, (this.houses.of.size / PEOPLE - 1.05) / 0.6)),
       earns: p => this.place(p) >= 0 && jobOf(this.place(p)) !== 'child',
-      orphans: () => this.#orphans(),
+      orphans: id => (this.orphanage === null ? null : this.astray.takes(this.orphanage, id)),
       ends: (id, h, to) => this.#ends(id, h, to),
       bound: p => this.shops.learns(p) && !this.shops.done(p),
       keeps: p => shopAt(this.place(p)),
@@ -79,6 +80,7 @@ export class Thousand {
       born: () => this.N && (this.N.folk += 1),
     });
     this.shops = new Shops(this);
+    this.astray = new Astray(this); // the children who have no door to go in by
   }
   get s() {
     const T = this.tradeOf(),
@@ -446,6 +448,21 @@ export class Thousand {
   #free(fits) {
     return Object.keys(this.s.dead).map(Number).filter(i => fits(i) && !this.office(i) && !LEARN.has(i)); // prettier-ignore
   }
+  // Those of the faithful who are here.
+  get faithful() {
+    return Array.from({ length: 90 }, (_, k) => this.who(330 + k)).filter(p => p && this.houses.has(p));
+  }
+  // Is that one of the places children have?
+  small(i) {
+    return jobOf(i) === 'child';
+  }
+  seats(p) {
+    this.#grows(p);
+  }
+  // Rooms for a house that has none yet.
+  rooms(h) {
+    return this.#room(h, h.of ?? []);
+  }
   #grows(p) {
     if (this.place(p) >= 0) return;
     const [i] = this.#free(i => i >= KIDS[0] && i < KIDS[1]);
@@ -494,7 +511,8 @@ export class Thousand {
     const { list } = homes(this.look);
     return max(0.1, min(1, 3.2 - (2.2 * Object.keys(this.hold.homes).length) / list.length));
   }
-  #orphans() {
+  // The number of the house for children who have nobody, or null.
+  get orphanage() {
     const { homes: l } = this.hold;
     return Object.keys(l).map(Number).find(k => l[k].k === 'orphans') ?? null; // prettier-ignore
   }
@@ -580,6 +598,7 @@ export class Thousand {
     void this.hold;
     this.houses.step(floor(day));
     this.shops.step(floor(day));
+    this.astray.step(floor(day));
     const hunger = min(1, this.N.hunger ?? 0);
     for (const i of this.#free(i => !shopAt(i) && day - s.dead[i] > this.#soon(i))) {
       if (!(i in s.dead)) continue;
@@ -636,6 +655,7 @@ export class Thousand {
       doors = new Map([...made.use].map(([d, o]) => [d, { kind: o.kind, folk: [], homes: 0 }]));
     if (!made.beds.length) return made;
     for (const h of Object.values(this.hold.homes)) {
+      if (h.k === 'street') continue; // behind none of them
       const d = made.beds[list[h.at].folk[0]],
         o = doors.get(d.i);
       o.homes++;

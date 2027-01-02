@@ -107,6 +107,7 @@ export function having(g) {
         .filter(([bit]) => owns(st, bit))
         .map(([bit, name]) => act(big(name), () => (st.wear & bit ? doff : don)(st, bit), !!(st.wear & bit))),
       ...g.thieving.lines(),
+      ...g.waifs.holds(),
       ...down(),
     ];
   });

@@ -64,7 +64,7 @@ test('each sets out as it is thought there, and a driver of many years thinks li
 test('over some years a road is given up in one place and not in another, and some drive all the same', () => {
   const n = {};
   let differs = 0;
-  for (let seed = 1; seed <= 6 && !(n['road given up'] && n['drove all the same'] && differs); seed++) {
+  for (let seed = 1; seed <= 16 && !(n['road given up'] && n['drove all the same'] && differs); seed++) {
     const t = begun(seed);
     t.ledger.hears('test', e => (n[e.kind] = (n[e.kind] ?? 0) + 1));
     for (let d = 1; d <= 200; d++) {

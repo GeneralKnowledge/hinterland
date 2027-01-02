@@ -8,7 +8,9 @@ const { sin, cos, PI, max, min, hypot, abs, sqrt } = Math,
   A0 = 0.07,
   Z = 0.03;
 
-export function saddle(rig) {
+// What lies on an animal's skin, for a saddle or any other load. on(a, z, off): a place `off` from its skin, a: the angle from straight up, to either side; net, cord:
+// a surface and a cord; leaf: a piece of leather that hangs at a side, hem: a seam or a rolled edge round it. Everything ends up in P, N, M, I.
+export function tack(rig) {
   const P = [],
     N = [],
     M = [],
@@ -106,6 +108,11 @@ export function saddle(rig) {
       return at;
     },
     hem = (slot, at, off, r, inset = 1) => cord(slot, [...[0.1, 0.4, 0.7, 0.9].map(v => at(-inset, v * inset, off)), ...[-0.85, -0.5, 0, 0.5, 0.85].map(t => at(t * inset, inset, off)), ...[0.9, 0.7, 0.4, 0.1].map(v => at(inset, v * inset, off))], r); // prettier-ignore
+  return { P, N, M, I, Y, on, net, cord, leaf, hem, both };
+}
+
+export function saddle(rig) {
+  const { P, N, M, I, on, net, cord, leaf, hem, both } = tack(rig);
 
   // ---- the cloth
   const A = 1.62,

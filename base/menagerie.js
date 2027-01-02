@@ -436,8 +436,8 @@ const horse = equine({
     // the feather: long hair from the knee down, over the hoof
     { n: 460, long: 0.085, lie: [0, -1, 0.12], where: (p, b) => (/cannon|shank/.test(b) ? 0.35 + 0.65 * soft(0.3, 0.16, p.y) - 0.35 * soft(0.3, 0.34, p.y) : 0), thin: 0.2, up: 0.13, only: [0.25, 1] }, // prettier-ignore
     // a mane that hangs to the shoulder, and a tail to the ground
-    { n: 230, long: 0.2, lie: [0.25, -1, 0.12], where: (p, b) => (/neck|nape/.test(b) && p.x > 0.015 ? soft(-0.06, 0, p.y - 1.1 - 0.8 * (-p.z - 0.5)) : 0), thin: 0.13, up: 0.12, only: [0.2, 0.9], dye: 3 }, // prettier-ignore
-    { n: 150, long: 0.19, lie: [0, -1, 0.15], where: (p, b) => (/^tail[23]/.test(b) ? 1 : 0), thin: 0.12, up: 0.1, only: [0.2, 0.9], dye: 3 }, // prettier-ignore
+    { n: 230, long: 0.2, lie: [0.25, -1, 0.12], where: (p, b) => (/neck|nape/.test(b) && p.x > 0.015 ? soft(-0.06, 0, p.y - 1.1 - 0.8 * (-p.z - 0.5)) * soft(0.37, 0.45, -p.z) : 0), thin: 0.13, up: 0.12, only: [0.2, 0.9], dye: 3 }, // prettier-ignore
+    { n: 150, long: 0.19, lie: [0, -1, 0.15], where: (p, b) => (/^tail[23]/.test(b) && p.y > 0.42 ? 1 : 0), thin: 0.12, up: 0.1, only: [0.2, 0.9], dye: 3 }, // prettier-ignore
     // and a winter coat under the belly
     { n: 240, long: 0.06, lie: [0, -1, 0.5], where: (p, b) => (/chest|loin/.test(b) && p.y < 0.6 ? 0.8 : 0), thin: 0.16, up: 0.2, only: [0.55, 1] }, // prettier-ignore
   ],

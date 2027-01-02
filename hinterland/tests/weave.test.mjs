@@ -110,3 +110,37 @@ test('five who were all put on one spot stand round it, slowly, and stand still 
   for (const [i, a] of was.entries()) for (const b of was.slice(0, i)) assert.ok(D(a, b) > 0.48, `${a} and ${b}`);
   assert.ok(Math.abs(D(w.of(0), w.of(1)) - 0.36) < 0.02);
 });
+test('nobody stands or walks midway through a table, however it is turned: who stands in it steps out, who comes along goes round', () => {
+  for (const yaw of [0, 0.5, 1.2]) {
+    const box = { x: 0, z: 5, c: Math.cos(yaw), s: Math.sin(yaw), x0: -0.9, x1: 0.9, z0: -0.35, z1: 0.35 },
+      inside = ([x, z], by = 0) => {
+        const a = x - box.x,
+          b = z - box.z;
+        return Math.abs(a * box.c - b * box.s) < box.x1 - by && Math.abs(a * box.s + b * box.c) < box.z1 - by;
+      },
+      w = new Weave({ low: () => [box] });
+    let deep = 0;
+    for (let t = 0; t < 12; t += 1 / 30) {
+      w.begin(t);
+      w.put('stands', 0.3, 5.1, { going: true });
+      w.put('walks', -0.2, t * 1.2, { going: true });
+      w.step();
+      deep += inside(w.of('walks'), 0.1);
+    }
+    assert.ok(!inside(w.of('stands')), `${yaw}: ${w.of('stands')}`);
+    assert.ok(deep < 6, `${yaw}: ${deep} of 360 pictures`);
+    assert.ok(D(w.of('walks'), [-0.2, 14.4]) < 0.9);
+  }
+});
+test('who stands where a donkey comes through is out of its way before it is there', () => {
+  const w = new Weave();
+  let near = 9;
+  for (let t = 0; t < 12; t += 1 / 30) {
+    w.begin(t);
+    w.put('stands', 0.1, 7, { going: true });
+    w.put('donkey', 0, t * 1.2, { r: 0.42, beast: true });
+    w.step();
+    near = Math.min(near, D(w.of('stands'), [0, t * 1.2]));
+  }
+  assert.ok(near > 0.55, `${near}`);
+});

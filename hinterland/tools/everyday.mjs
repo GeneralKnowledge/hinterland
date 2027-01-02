@@ -125,7 +125,6 @@ await p.evaluate(
           run(live * 12, 1 / 12);
           const o2 = L.walk.find(e => e.m === m)?.o,
             b = o2 && !o2.hid && (C.people.list.find(e => e.p === m.p) ?? o2);
-          if (TOLD) for (const e of C.people.list) if (e.seat && !e.hid && Math.hypot(e.x - b.x, e.z - b.z) < 9) log(`sits: ${e.p.name} ${e.p.job} ${e.seat} ${e.act} ${JSON.stringify(e.more ?? null)} ${e.plays?.name}`);
           log(`${w[5].task} ${S.s.people[id]?.name} ${!!o2} ${o2?.hid} ${o2?.go} ${!!b}`);
           if (!b) continue;
           window.again = () => look(b, FAR);

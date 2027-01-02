@@ -111,14 +111,19 @@ export class Haulage {
   }
   // What people walk round: donkeys and their carts.
   get about() {
-    return [...this.#with].flatMap(([id, b]) =>
-      b.near
-        ? [
-            { id: `haul ${id}`, x: b.x, z: b.z, r: 0.6 },
-            ...(b.cart ? [{ id: `load ${id}`, x: b.cart.x, z: b.cart.z, r: 0.8 }] : []),
-          ]
-        : [],
-    );
+    const l = [];
+    // two rounds for each: a donkey is three times as long as it is wide
+    const put = (id, b, half, r) => {
+      const sx = Math.sin(b.yaw) * half,
+        sz = Math.cos(b.yaw) * half;
+      l.push({ id: `${id} a`, x: b.x - sx, z: b.z - sz, r, beast: true }, { id: `${id} b`, x: b.x + sx, z: b.z + sz, r, beast: true }); // prettier-ignore
+    };
+    for (const [id, b] of this.#with)
+      if (b.near) {
+        put(`haul ${id}`, b, 0.5, 0.42);
+        if (b.cart) put(`load ${id}`, b.cart, 0.4, 0.65);
+      }
+    return l;
   }
   has(id) {
     return this.#with.has(id);

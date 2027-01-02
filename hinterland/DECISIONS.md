@@ -946,3 +946,7 @@ What is done, what it waits for and what is left: the checklist in the document 
   goes while the city is in uproar. A guard of a street sleeps after a night with the lantern and stands at the gate afterwards; of more than two, whoever has slept longest goes out. Whoever is played has the hours of `js/life/`.
 - **Nobody is inside anybody else** (Reuben, 2 January 2027: "people walking through other people or carts walking through people"). Walkers were already drawn round each other; those who stand were not, and 8 of 100 stood or sat in
   somebody. Now whoever comes last stands a step beside (`base/weave.js`), only as it is drawn: where somebody is for the simulation does not change. `tools/weave.mjs living` counts it on the real street.
+- Nor midway through a table, a stall or a board (Reuben, 2 January 2027), nor inside a donkey or its cart: `stage.low` in `js/game/country.js` says where such things are, and `weave.js`
+  takes whoever stands in one out of it and whoever walks round it. Only what is between a step and somebody's chest in height; walls were minded before. Whoever stands where a donkey
+  comes through steps to the nearer side before it is there. Not never, but seldom: `tools/weave.mjs living beasts tables` counts all three. A page without pictures has no spare time,
+  so such a tool has to move the streets on by hand (`keep()`): the first counts were of a street that stood still.

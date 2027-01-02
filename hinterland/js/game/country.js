@@ -83,6 +83,38 @@ export function country(g) {
     }
     return v;
   };
+  // Tables, stalls, boards and casks near a place: what is higher than a step and no higher than somebody's chest. By squares of two metres, kept as long.
+  const tables = new Map(),
+    NONE = [];
+  let laid = 0;
+  stage.low = (x, z, y) => {
+    if (Math.abs(stage.frame - laid) > 300) {
+      tables.clear();
+      laid = stage.frame;
+    }
+    const X = Math.floor(x / 2),
+      Z = Math.floor(z / 2),
+      k = X * 2 ** 22 + Z;
+    let l = tables.get(k);
+    if (!l) {
+      l = NONE;
+      for (const e of g.walls(X * 2 + 1, Z * 2 + 1, 2))
+        if (!e.tree && e.solids)
+          for (const q of e.solids) {
+            if (q.hi[1] - q.lo[1] < 0.02 || q.hi[1] + e.d.y < y + 0.4 || q.hi[1] + e.d.y > y + 1.4 || q.lo[1] + e.d.y > y + 1.1) continue; // prettier-ignore
+            const c = Math.cos(e.d.yaw),
+              s = Math.sin(e.d.yaw),
+              mx = (q.lo[0] + q.hi[0]) / 2,
+              mz = (q.lo[2] + q.hi[2]) / 2,
+              far = Math.hypot(q.hi[0] - q.lo[0], q.hi[2] - q.lo[2]) / 2 + 1.7;
+            if (Math.hypot(e.d.x + mx * c + mz * s - X * 2 - 1, e.d.z - mx * s + mz * c - Z * 2 - 1) > far) continue;
+            if (l === NONE) l = [];
+            l.push({ x: e.d.x, z: e.d.z, c, s, x0: q.lo[0], x1: q.hi[0], z0: q.lo[2], z1: q.hi[2] });
+          }
+      tables.set(k, l);
+    }
+    return l;
+  };
 
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;

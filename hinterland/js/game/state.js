@@ -16,6 +16,7 @@ export const fresh = () => ({
   high: 0,
   hp: 1,
   wants: null, // how long since they ate and slept, how cold and wet they are, and who has taken them in: js/wants.js, rules in base/wants.js
+  sores: null, // what a bad blow has left in a leg or an arm, and whether they go on a crutch: js/sores.js
   sword: 2, // what is in the hand: 0 nothing, or one of ARMS in base/arms.js
   arms: [2], // which of those are owned
   shield: 0,

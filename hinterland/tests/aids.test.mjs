@@ -124,3 +124,10 @@ test('a small blow leaves nothing in whoever is played, a bad one stays until so
   assert.ok(bare.jog < 0.4 && bare.walk < 0.75 && helped.walk > bare.walk + 0.1);
   assert.deepEqual(sores.legs({}, 0), { jog: 1, walk: 1 });
 });
+
+test('a bad leg and the crutch are still there when a game is opened again', async () => {
+  const state = await import('hinterland/js/game/state.js'),
+    st = state.fresh();
+  state.restore(st, JSON.parse(JSON.stringify({ ...st, sores: { leg: { deep: 0.5, side: 1, day: 3, care: 0, fest: 0 }, crutch: true } }))); // prettier-ignore
+  assert.ok(st.sores?.crutch && st.sores.leg.deep === 0.5);
+});

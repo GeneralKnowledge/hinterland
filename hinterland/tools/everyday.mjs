@@ -1,4 +1,4 @@
-// Pictures of ordinary days in the game itself: node hinterland/tools/everyday.mjs <folder> [street|village|watch] [task,task,...]
+// Pictures of ordinary days in the game itself: node hinterland/tools/everyday.mjs <folder> [street|village|town|watch] [task,task,...]
 // For each task (base/ordinary.js) the next time somebody does it, from close by, and what they say when one asks. Without tasks: every one that turns up within two weeks.
 // FAR=3.4 metres, SIZE=844x475, SCALE=2 for pictures somebody else will see, MORE=1: a second picture a little later.
 import path from 'node:path';
@@ -193,7 +193,16 @@ await p.evaluate(
       };
     } else {
       const V = game.village,
-        h = () => game.woods.villages.find(v => V.at(v.id));
+        lands = [game.woods, game.vale, game.sands].filter(l => l?.villages?.length),
+        // the village whose people are known by name from birth, or a town away from there
+        town = lands.flatMap(l => l.villages).filter(v => !V.at(v.id) && v.world?.at(v.id).length > 9)[+(new URLSearchParams(location.search).get('n') ?? 0)], // prettier-ignore
+        h = () => (where === 'town' ? town : lands.flatMap(l => l.villages).find(v => V.at(v.id)));
+      if (where === 'town') {
+        log(`town: ${town.id}, ${town.world.at(town.id).length} people`);
+        game.set({ x: town.x, z: town.z });
+        game.tend(0, true);
+        run(10);
+      }
       window.next = async (tries = 14) => {
         for (; tries > 0; tries--) {
           settle();
@@ -219,7 +228,10 @@ await p.evaluate(
           game.set({ x: t.x + 3, z: t.z + 3 });
           game.tend(0, true);
           run(30 * 30);
-          const o = game.woods.people.list.find(o => o.p?.id === id);
+          const o = lands
+            .filter(l => l.villages.includes(v))
+            .flatMap(l => l.people.list)
+            .find(o => o.p?.id === id);
           if (!o) continue;
           window.again = () => look(o, FAR);
           again();
@@ -230,6 +242,7 @@ await p.evaluate(
             doing: o?.doing,
             act: o?.act,
             says: o?.says,
+            off: +Math.hypot(o.x - t.x, o.z - t.z).toFixed(2), // metres from where it is to be done
             u: +(game.date() % 1).toFixed(3),
           };
         }

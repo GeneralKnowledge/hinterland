@@ -395,6 +395,7 @@ const working = city => {
     new Clerks(city),
     new Barracks(city),
     city.crewlife,
+    new Barracks(city),
     water,
     city.feeders,
     new Urchins(city, (m, D) => water.has(m, D)?.[0].till),

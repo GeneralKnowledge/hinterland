@@ -1064,6 +1064,9 @@ What is done, what it waits for and what is left: the checklist in the document 
   takes whoever stands in one out of it and whoever walks round it. Only what is between a step and somebody's chest in height; walls were minded before. Whoever stands where a donkey
   comes through steps to the nearer side before it is there. Not never, but seldom: `tools/weave.mjs living beasts tables` counts all three. A page without pictures has no spare time,
   so such a tool has to move the streets on by hand (`keep()`): the first counts were of a street that stood still.
+- **The other towns reckon their day when somebody comes near** (`js/towndays.js`), and keep nothing. There nobody has a purse or a household's book, so reasons come from what is known: who is kin to whom, who is ill,
+  who has died or come lately, the store, the season. What would need a memory (when was it swept last?) is a round of days from the person's number. So a quarrel is there about bread and never about coin.
+- **A chore lasts as long as the walk to it and then some.** A day in a village is cut into pieces of a minute, and whoever has something to do spends up to most of the first one walking: a chore done alone has two.
 
 ## Sworn brothers (2 January 2027)
 

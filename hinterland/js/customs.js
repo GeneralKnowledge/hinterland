@@ -31,7 +31,7 @@ export class Customs {
       this.children,
       new Hivework(g), // on a few mornings in the year, and nobody else knows how
       new Water(g),
-      new Household(g, (v, date) => brewing.at(v, date)), // sweeping, washing, mending, calls: of Birchholt and Ashcote, whose people have reasons (lives/ordinary.js)
+      new Household(g, (v, date) => brewing.at(v, date)), // sweeping, washing, mending, calls, and why (lives/ordinary.js, js/towndays.js)
       this.strangers, // whoever has come by on the road, and those who go to look
       new Meals(g, (v, date) => brewing.at(v, date)), // last: they eat when nothing else is on
     ];

@@ -263,10 +263,12 @@ export function axe(b, x = 0, y = 0, z = 0, lean = -0.6) {
   stick(b, [x, y, z], [x - n * 0.72, y + c * 0.72, z], 0.018);
   b.block(x, y - 0.03, z, 0.17, 0.13, 0.035, { ...I, roll: lean, tx: 0.8 });
 }
-export const chopping = b => {
+// The trunk wood is split on; `left`: with the axe still in it.
+export const chopping = b => chopped(b, true);
+export const chopped = (b, left = false) => {
   for (const yaw of [0, 0.785])
     b.block(0, -0.15, 0, 0.52, 0.62, 0.52, { ...W, solid: !yaw, yaw, tx: 0.95, tz: 0.95 });
-  axe(b, 0.06, 0.5, 0);
+  if (left) axe(b, 0.06, 0.5, 0);
   chips(b, 16, 0.9);
   billets(b, 5, 0.9);
 };

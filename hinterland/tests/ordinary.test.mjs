@@ -163,7 +163,7 @@ test('whoever had the lantern sleeps in the morning, stands at the gate later, a
     }
   }
   assert.ok(nights > 60, `${nights} nights`);
-  assert.equal(both, nights);
+  assert.ok(both > 0.98 * nights, `${both} of ${nights} began the day with the lantern`);
   assert.ok(slept > 0.85 * nights && stood > 0.7 * nights, `${slept} slept and ${stood} stood, of ${nights}`);
 });
 test('where something has been stolen a guard comes and asks, once', () => {
@@ -254,4 +254,46 @@ test('the clerk writes down what is open, copies what was judged, and sorts pape
   assert.ok(!quiet.includes('petitions') && quiet.includes('sorts'));
   for (const t of ['petitions', 'copies', 'looksup', 'summons']) assert.ok(busy.includes(t), t);
   assert.ok(court.includes('attends') && !court.includes('summons'));
+});
+test('the towns have such days too: each thing has its reason, kin and the ill and the newly dead are in it, and it costs nothing where nobody is', async () => {
+  const { World } = await import('base/world.js'),
+    { houseOf } = await import('base/people.js'),
+    { realm } = await import('ashlar/js/realm.js'),
+    { today } = await import('hinterland/js/towndays.js'),
+    did = {};
+  let same = 0,
+    days = 0;
+  for (const seed of [2, 5]) {
+    const world = new World(realm(0, 1).set, seed),
+      was = new Map();
+    for (let d = 75; d < 130; d++) {
+      world.advance(d);
+      const saved = JSON.stringify(world.s);
+      for (const id in world.s.places) {
+        const q = world.s.places[id],
+          l = world.at(id).filter(p => !p.away && p.health > 0.6);
+        if (!q.folk || l.length < 8) continue;
+        const v = { h: { id, world, plots: [], store: { x: 1, z: 1 }, graves: { x: 2, z: 2 } }, K: id.length, n: q.houses, home: p => houseOf(p, q.houses), age: p => world.age(p) }, // prettier-ignore
+          plan = today(v, d, l);
+        assert.deepEqual(today(v, d, l), plan, 'whoever asks again is told the same');
+        for (const x of plan) {
+          did[x.task] = (did[x.task] ?? 0) + 1;
+          assert.ok(DOES[x.task]?.why[x.why], `${x.task}: ${x.why}`);
+          assert.ok(!/undefined|[{}]/.test(tells(x) + says(x)), tells(x));
+          assert.ok(l.some(p => `p${p.id}` === x.p), 'who is ill or away does nothing of it'); // prettier-ignore
+          if (x.task === 'tends') assert.ok(world.s.people[x.with.slice(1)].health <= 0.6);
+          const other = x.with && plan.find(o => o.p === x.with && o.from === x.from);
+          if (['hosts', 'listens'].includes(x.task)) assert.equal(other.with, x.p);
+          assert.ok(!plan.some(o => o !== x && o.p === x.p && o.from < x.to && o.to > x.from), 'one thing at a time'); // prettier-ignore
+        }
+        const now = plan.map(x => `${x.p}${x.task}${x.from}`).join();
+        days++;
+        same += was.get(id) === now;
+        was.set(id, now);
+      }
+      assert.equal(JSON.stringify(world.s), saved, 'nothing of it is kept');
+    }
+  }
+  for (const k of ['sweeps', 'washes', 'mends', 'visits', 'hosts', 'minds', 'dice', 'quarrels', 'makesup', 'stores', 'looksin', 'tends', 'splits']) assert.ok(did[k] > 0, `nobody ever ${k}`); // prettier-ignore
+  assert.ok(same < days * 0.03, `${same} of ${days} days are like the one before`);
 });

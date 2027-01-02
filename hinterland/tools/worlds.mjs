@@ -24,6 +24,7 @@ if (what === 'add') {
     await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 }); // prettier-ignore
     text = await p.evaluate(async ([t, hours]) => {
       const g = window.game;
+      window.requestAnimationFrame = () => 0; // nobody looks, and a picture takes longer than a day
       g.recall(JSON.parse(t));
       g.living.settle();
       g.roads.trade.near = () => false;

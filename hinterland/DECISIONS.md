@@ -881,8 +881,8 @@ Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twen
 "We should also pre-generate some worlds to use as templates or starting points."
 
 - **A whole game is kept, not a seed.** A seed gives the same world only as long as no rule changes, and rules change every day; the found stories of the Watch menu were lost that way. A game that was put away goes on by whatever rules there are now.
-- **It costs about 1.2 MB each** and is fetched only by whoever chooses it. A new `VERSION` leaves them behind: then they are looked for again, which takes an hour for twenty worlds.
-- **Chosen for being unlike each other**, out of worlds that lived twelve years with nobody in them; the day can be picked, for the same rules lead to the same day. Nothing in them was changed by hand.
+- **It costs about 1.6 MB each** and is fetched only by whoever chooses it. A new `VERSION` leaves them behind: then they are looked for again, which takes an hour for twenty worlds.
+- **Chosen for being unlike each other**, out of worlds that lived twelve years with nobody in them; the day can be picked (`longrun.mjs` with `AT`), for the same rules from the same beginning lead to the same day. Nothing in them was changed by hand.
 - **What is said of each is out of its own book.** The page tells what anybody there could know, and not what will come: with the traveller in it, it may go another way.
 - **Anybody can be lived there:** the same lives as in "Choose a life yourself", begun in this world and not in the one with the best story for them.
 

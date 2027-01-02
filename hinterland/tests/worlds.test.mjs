@@ -7,7 +7,7 @@ const { WORLDS, opened, fitting } = await import('hinterland/js/worlds.js'),
   { VERSION, sound } = await import('hinterland/js/game/state.js'),
   home = new URL('../worlds/', import.meta.url),
   // words that begin a sentence, or belong to no one
-  PLAIN = new Set('After Both Yesterday Nineteen Something A An And At All As Before Behind But By Everybody For Four From Half He His Hardly In It Most Nobody No None Not Nothing Now Of On One Only Others She Since Six Some Somebody Ten That The Their Then There They This Those Three To Twice Two What When Whoever Whose With You Birchholt Ashcote Meridian Hartholm Saltwick'.split(' ')); // prettier-ignore
+  PLAIN = new Set('Until Thirty After Both Yesterday Nineteen Something A An And At All As Before Behind But By Everybody For Four From Half He His Hardly In It Most Nobody No None Not Nothing Now Of On One Only Others She Since Six Some Somebody Ten That The Their Then There They This Those Three To Twice Two What When Whoever Whose With You Birchholt Ashcote Meridian Hartholm Saltwick'.split(' ')); // prettier-ignore
 
 test('every world that is kept has its words, and every file is spoken of', () => {
   assert.deepEqual(fs.readdirSync(home).filter(f => f.endsWith('.json')).sort(), WORLDS.map(w => w.id + '.json').sort()); // prettier-ignore

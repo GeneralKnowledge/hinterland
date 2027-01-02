@@ -53,6 +53,10 @@ export class Bandit {
   static score() {
     return trade => best(trade)?.v ?? -1;
   }
+  // A world that has lived for years may have no robbers left in it.
+  static can(g) {
+    return g.roads.trade.s.gangs.length > 0;
+  }
   static begin(g) {
     const { trade } = g.roads,
       { G, town } = best(trade) ?? {

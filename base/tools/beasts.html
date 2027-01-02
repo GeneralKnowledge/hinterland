@@ -183,7 +183,7 @@
       return [c.toDataURL('image/jpeg', 0.92).split(',')[1], said.join(' ')];
     },
     // Frames of one of them doing something. look: so many moments in one strip, or film: pictures a second
-    show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, herd = 1, young = 0.45, breed }) { // prettier-ignore
+    show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, load, herd = 1, young = 0.45, breed }) { // prettier-ignore
       Object.assign(lay, { slope, pool });
       stage.settle(0);
       for (const k in sets) sets[k].draw([]);
@@ -207,7 +207,7 @@
           for (const p of ['low', 'lie', 'look', 'tip']) ease(q, p, how[p], dt);
           go(q, q.v + (how.v - q.v) * (1 - Math.exp(-dt * 5)), dt);
         },
-        drawn = () => all.draw(gear ? [b, { ...b, on: b, kind: gear }] : [b, ...rest, ...(kid ? [kid] : [])]);
+        drawn = () => all.draw(gear ? [b, { ...b, on: b, kind: gear, load }] : [b, ...rest, ...(kid ? [kid] : [])]);
       if (film) cols = 1;
       c.width = w * cols;
       c.height = film ? H : H * Math.ceil(n / cols);

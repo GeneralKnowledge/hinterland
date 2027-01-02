@@ -8,6 +8,7 @@ import { washtub } from 'base/housework.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
 import { rough, heap as earth } from 'base/handmade.js';
+import { herbs, awning, pot, cloth, hanging, cheese, shoe, fish } from 'base/awning.js';
 import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
 import { cask, woven } from 'base/stores.js';
@@ -28,11 +29,14 @@ void main(){
   vec2 bp=(b.zw-.5)*.30+(e.zw-.5)*.22;vec3 n=normalize(vec3(bp.x*wet,1.,bp.y*wet));
   float s=softSand(vP.xz,vP.y+uCam.y);if(s>0.)s*=builtShadow(vP,vec3(0.,1.,0.));
   vec3 mire=mix(vec3(.050,.038,.022),vec3(.030,.030,.014),b.y),soil=vec3(.085,.062,.040)*(.6+.7*e.y);
+  // how far it has stood at its worst: dark and a little green next to it, then lighter, with the rims where it dried
+  float far=w+.34+.50*a.z+.22*b.x,stain=1.-smoothstep(far*.45,far,q+(e.y-.5)*.12),rim=smoothstep(.09,.0,abs(q-far*.80+(b.w-.5)*.16))*.55;
+  soil=mix(mix(vec3(.056,.047,.032),vec3(.034,.040,.018),smoothstep(.45,.65,b.z)*smoothstep(far,w,q)),soil,mud);
   float bits=smoothstep(.66,.74,e.x*.6+b.y*.45)*uFoul;mire=mix(mire,vec3(.16,.13,.07),bits);
   vec3 c=mix(soil,mire,wet)*(uAmbUp*.9+uLightCol*s*max(uLight.y,.05));
   float fr=.03+.6*pow(1.-max(dot(n,V),.02),5.);vec3 r=reflect(-V,n);r.y=abs(r.y);
   c+=wet*(1.-bits)*(skyAt(normalize(r))*fr*.8+uLightCol*s*pow(sat(dot(r,uLight)),220.)*1.1);
-  gl_FragColor=vec4(film(air(c,vP)),max(wet*.96,mud*(.35+.4*uFoul)));
+  gl_FragColor=vec4(film(air(c,vP)),max(max(wet*.96,mud*(.45+.4*uFoul)),max(stain*.62,rim*.5)*(.75+.5*e.x)));
 }`;
 
 const foul = (stage, uFoul) =>
@@ -44,31 +48,32 @@ const loaf = (b, x, y, z, yaw) => {
 };
 const WARES = {
   weaver(b) {
-    for (let i = 0; i < 7; i++)
-      b.block(
-        -1 + i * 0.33,
-        0.86,
-        ((i % 2) - 0.5) * 0.3,
-        0.28,
-        0.17,
-        0.62,
-        rag([3, 7, 0, 2, 5, 12, 4][i], { yaw: 0.1 * (i % 3) }),
-      );
-    for (let i = 0; i < 3; i++) b.block(-0.7 + i * 0.7, 1.35, 0.86, 0.5, 0.95, 0.04, rag([4, 0, 3][i]));
+    for (let i = 0; i < 7; i++) cloth(put(b, -1 + i * 0.33, 0.86, ((i % 2) - 0.5) * 0.2, 0.1 * (i % 3)), hash(i, 5, 971), [3, 7, 0, 2, 5, 12, 4][i], { long: 0.6, rolled: i % 3 === 1 }); // prettier-ignore
+    for (let i = 0; i < 3; i++)
+      hanging(put(b, -0.7 + i * 0.7, 2.3, 0.9), 0.1 + 0.3 * i, [4, 0, 3][i], 0.52, 0.95);
+    stick(b, [-1.25, 2.3, 0.9], [1.25, 2.3, 0.9], 0.016);
   },
   cobbler(b) {
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) b.block(-1.05 + i * 0.3 + s * 0.055, 0.86, (i % 2) * 0.35 - 0.2, 0.09, 0.09, 0.25, { ...w, tz: 0.7, seed: 0.1 * i }); // prettier-ignore
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) shoe(put(b, -1.05 + i * 0.3 + s * 0.06, 0.86, (i % 2) * 0.35 - 0.2, 0.08 * s + 0.2 * (hash(i, 6, 971) - 0.5)), 0.1 * i, s, rag([11, 8, 11, 13][i % 4])); // prettier-ignore
   },
   potter(b) {
-    for (let i = 0; i < 11; i++) {
-      const x = -1.1 + (i % 6) * 0.43,
-        z = i > 5 ? 0.22 : -0.25,
-        k = 0.75 + 0.5 * hash(i, 3, 971);
-      b.block(x, 0.86, z, 0.17 * k, 0.17 * k, 0.17 * k, { mat: 19, ...no, tx: 1.45, tz: 1.45 }).block(x, 0.86 + 0.17 * k, z, 0.25 * k, 0.15 * k, 0.25 * k, { mat: 19, ...no, tx: 0.6, tz: 0.6 }); // prettier-ignore
-    }
+    // the tall ones behind, where nobody knocks against them; the largest stand on the ground, in straw
+    for (let i = 0; i < 6; i++) pot(put(b, -1.07 + i * 0.42 + 0.06 * hash(i, 1, 971), 0.86, 0.24), hash(i, 3, 971), { form: ['jug', 'crock', 'jug', 'cook', 'jug', 'crock'][i], size: 1.05 }); // prettier-ignore
+    for (let i = 0; i < 6; i++) pot(put(b, -1.0 + i * 0.4 + 0.08 * hash(i, 2, 971), 0.86, -0.2), hash(i, 4, 971), { form: ['bowls', 'beaker', 'cook', 'bowls', 'beaker', 'pan'][i], size: 0.95 }); // prettier-ignore
+    for (const x of [-0.72, 0.5]) pot(put(b, x, 0.86, -0.36), x + 1, { form: 'beaker' });
+    for (let i = 0; i < 3; i++) pot(put(b, 1.72 + 0.1 * (i % 2), 0.03, -0.5 + i * 0.5), 0.2 + i * 0.23, { form: i % 2 ? 'jug' : 'crock', size: 1.8 }); // prettier-ignore
+    for (let i = 0; i < 14; i++) { const [u, v] = [1.45 + 0.7 * hash(i, 5, 971), -0.75 + 1.5 * hash(i, 6, 971)]; stick(b, [u, 0.02, v], [u + 0.3 * (hash(i, 7, 971) - 0.5), 0.03 + 0.03 * (i % 2), v + 0.3 * (hash(i, 8, 971) - 0.5)], 0.007, { mat: STRAW, ...no }); } // prettier-ignore
   },
   chandler(b) {
-    for (let i = 0; i < 16; i++) b.block(-1.1 + i * 0.145, 1.3, 0.1, 0.035, 0.3, 0.035, rag(5));
+    for (let i = 0; i < 16; i++)
+      b.round(
+        [-1.1 + i * 0.145, 1.28 + 0.02 * (i % 3), 0.1],
+        [-1.1 + i * 0.145, 1.6, 0.1],
+        0.019,
+        0.008,
+        { ...rag(5), caps: 1 },
+        6,
+      );
     stick(b, [-1.25, 1.62, 0.1], [1.25, 1.62, 0.1], 0.015);
     for (let i = 0; i < 5; i++) b.block(-0.8 + i * 0.4, 0.86, -0.2, 0.2, 0.14, 0.2, rag(14, { yaw: i }));
   },
@@ -95,26 +100,10 @@ Object.assign(WARES, {
     }
   },
   cheese(b) {
-    for (let i = 0; i < 9; i++)
-      b.block(
-        -1 + (i % 5) * 0.48 + (i > 4 ? 0.24 : 0),
-        i > 4 ? 0.99 : 0.86,
-        0,
-        0.36,
-        0.13,
-        0.36,
-        rag(i % 3 ? 5 : 14, { yaw: 0.78 * i, tx: 0.9, tz: 0.9 }),
-      );
+    for (let i = 0; i < 9; i++) cheese(put(b, -1 + (i % 5) * 0.48 + (i > 4 ? 0.24 : 0), 0.86, i > 4 ? -0.24 : 0.16), hash(i, 7, 971), 0.15 + 0.05 * hash(i, 8, 971)); // prettier-ignore
   },
   fish(b) {
-    for (let i = 0; i < 12; i++)
-      b.block(-1.05 + i * 0.19, 0.86, (i % 2) * 0.16 - 0.1, 0.09, 0.05, 0.46, {
-        mat: IRON,
-        ...no,
-        yaw: 0.12 * ((i % 3) - 1),
-        tx: 0.5,
-        tz: 0.8,
-      });
+    for (let i = 0; i < 12; i++) fish(put(b, -1.05 + i * 0.19, 0.86, (i % 2) * 0.16 - 0.1, 0.3 * (hash(i, 9, 971) - 0.5)), hash(i, 10, 971), { mat: IRON, ...no }); // prettier-ignore
     cask(put(b, 1.75, 0, 0), 0.3, { holds: 'fish', solid: false });
     woven(put(b, -1.7, 0, 0.1), 0.5, { form: 'creel' });
   },
@@ -136,6 +125,7 @@ const CLOTH = {
   chandler: 14,
   cooper: 2,
 };
+const BOARDED = ['fish', 'cooper', 'eggs']; // whoever has wood, or stands there in the rain as well
 // A table on trestles with a cloth over it, that can be gone in five minutes. Its front is towards -z, the seller stands at +z.
 function stall(b, trade) {
   for (const x of [-1, 1])
@@ -145,16 +135,7 @@ function stall(b, trade) {
     stick(b, [x, 0, -0.62], [x, 2.15, -0.62], 0.03);
     stick(b, [x, 0, 0.95], [x, 2.5, 0.95], 0.03);
   }
-  for (let i = 0; i < 6; i++)
-    b.block(
-      -1.25 + i * 0.5,
-      2.28 + 0.03 * (i % 2),
-      0.12,
-      0.51,
-      0.03,
-      2.0,
-      rag(i % 2 ? 5 : CLOTH[trade], { pitch: -0.2 }),
-    );
+  awning(b, b, hash(trade.length * 7 + trade.charCodeAt(0), 1, 979), { x0: -1.45, x1: 1.45, z0: -0.9, z1: 1.15, y0: 2.12, y1: 2.5, dyes: [CLOTH[trade], 5], kind: BOARDED.includes(trade) ? 'boards' : 'cloth' }); // prettier-ignore
   WARES[trade](b);
 }
 
@@ -212,12 +193,22 @@ export class Look {
       for (const x of [-0.2, 0.07])
         p.block(x, 0.06, 0, 0.24, 0.05, 2.3, { ...w, yaw: 0.05 * x, seed: hash(i, 2, 972) });
     }
+    // raked out of it to either side, long the way the street runs, with what people throw out still in it
     for (let i = 0; i < 3 * B; i++) {
-      const [x, z] = along.at(hash(i, 3, 972) * long, (i % 2 ? 1 : -1) * (0.75 + 0.7 * hash(i, 4, 972))),
-        k = 0.5 + 0.9 * hash(i, 5, 972),
-        p = put(heap, x, this.y(x, z), z, i);
-      earth(p, 0, 0, 0, 0.55 * k, 0.24 * k, hash(i, 6, 972));
-      for (let j = 0; j < 4; j++) p.block((hash(i, j, 973) - 0.5) * k, 0.12 * k, (hash(i, j, 974) - 0.5) * 0.7 * k, 0.2, 0.05, 0.08, { mat: [STRAW, WOOD, 15, 20][j], ...no, yaw: j * 1.3, roll: 0.4 }); // prettier-ignore
+      const Q = n => hash(i, n, 972),
+        [x, z, dx, dz] = along.at(Q(3) * long, (i % 2 ? 1 : -1) * (0.85 + 0.7 * Q(4)), true),
+        k = 0.5 + 0.9 * Q(5),
+        p = put(heap, x, this.y(x, z), z, -Math.atan2(dz, dx) + 0.5 * (Q(6) - 0.5)),
+        long1 = 1.2 + 0.7 * Q(7);
+      earth(p, 0, 0, 0, 0.5 * k, 0.2 * k, Q(6), { long: long1, course: 1, n: 18 });
+      for (let j = 0; j < 7; j++) {
+        const q = n => hash(i * 8 + j, n, 973),
+          a = 6.28 * q(1),
+          r = k * (0.15 + 0.5 * q(2)),
+          [u, v] = [Math.cos(a) * r * long1, Math.sin(a) * r];
+        if (j < 4) stick(p, [u, 0.02 + 0.1 * k * (1 - r / k), v], [u + 0.3 * (q(3) - 0.5), 0.05 + 0.13 * k * (1 - r / k), v + 0.3 * (q(4) - 0.5)], 0.006, { mat: STRAW, ...no }); // prettier-ignore
+        else p.block(u, -0.02, v, 0.05 + 0.06 * q(5), 0.05 + 0.03 * q(6), 0.05 + 0.05 * q(7), { mat: EARTH, course: 1, ...no, yaw: a, tx: 0.6, tz: 0.6 }); // prettier-ignore
+      }
     }
     this.still = this.mesh(b, this.at);
     this.heaps = this.mesh(heap, { ...this.at });
@@ -315,7 +306,7 @@ export class Look {
             0.05,
             i,
           );
-        p.block(-1.0, 0, -0.55, 0.5, 0.35, 0.5, { mat: 19, ...no, tx: 1.2, tz: 1.2 }).block(-1.0, 0.35, -0.55, 0.45, 0.3, 0.45, { mat: 12, ...no, tx: 0.6, tz: 0.6 }); // prettier-ignore
+        pot(put(p, -1.0, 0, -0.55), 0.4, { form: 'crock', size: 1.9 }), herbs(put(p, -1.0, 0.48, -0.55), o.i * 0.37, 0.27, 0.3, 12); // prettier-ignore
       } else if (rank === 'tenant')
         p.block(1.7, 0.4, -0.45, 1.3, 0.07, 0.35, w)
           .block(1.2, 0, -0.45, 0.08, 0.4, 0.3, w)
@@ -359,9 +350,17 @@ export class Look {
         p.block(1.9, 0.82, -1.25, 2.3, 0.07, 0.75, w);
         for (const x of [0.9, 2.9])
           stick(p, [x, 0, -1.25], [x, 0.82, -1.25], 0.05).block?.(0, 0, 0, 0.01, 0.01, 0.01, no);
-        for (let i = 0; i < 5; i++)
-          p.block(0.9 + i * 0.5, 2.35, -0.85, 0.51, 0.03, 1.7, rag(i % 2 ? 5 : 0, { pitch: 0.2 }));
-        for (const x of [0.7, 3.1]) stick(p, [x, 0, -1.65], [x, 2.2, -1.65], 0.035);
+        awning(p, p, 0.3, {
+          x0: 0.6,
+          x1: 3.2,
+          z0: -1.75,
+          z1: 0,
+          y0: 2.22,
+          y1: 2.6,
+          dyes: [0, 5],
+          kind: 'cloth',
+        });
+        for (const x of [0.7, 3.1]) stick(p, [x, 0, -1.65], [x, 2.15, -1.65], 0.035);
         for (let i = 0; i < 12; i++)
           p.block(3.9 + 0.17 * (i % 4), 0.16 * Math.floor(i / 4), -0.4, 0.15, 0.15, 0.6, {
             ...w,

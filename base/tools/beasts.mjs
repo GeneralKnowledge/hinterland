@@ -1,6 +1,6 @@
 // Pictures and films of the animals of bodies.js, for looking at after a change to how they are made or how they move:
 //   node base/tools/beasts.mjs [only=deer,deer+1,wolf] [views=side,front,half,face,mug,quarter,back] [pic=360x300] [cols=1] [out=/tmp/beasts]     one sheet; deer+1 is the second head
-//   node base/tools/beasts.mjs only=deer do=walk [look=8] [cols=4] [long=3 from=0 seconds] [side=90] [v=2 metres a second] [slope=0.3] [pool=1] [herd=7 of them, each its own way] [gear=saddle] [film=30, needs ffmpeg]
+//   node base/tools/beasts.mjs only=deer do=walk [look=8] [cols=4] [long=3 from=0 seconds] [side=90] [v=2 metres a second] [slope=0.3] [pool=1] [herd=7 of them, each its own way] [gear=saddle, or gear=pack load=0.4 for the second of three ways] [film=30, needs ffmpeg]
 //   node base/tools/beasts.mjs only=deer,nanny do=suckles young=0.5 long=20      a mother and her young one
 //   do is a name from DO in beasts.html or from DOINGS in base/doings.js
 //   node base/tools/beasts.mjs ring=cocks (or dogs) seed=7 [from=0 to=8 look=12 cols=4 side=90 size=1.4] [act=flies: from when one of them does that]      two in the pit (beastfight.js)
@@ -44,7 +44,7 @@ else if (o.kin) {
 } else if (o.do)
   for (const kind of only)
     for (const what of o.do.split(',')) {
-      const how = { w, h, ...Object.fromEntries(['look', 'film', 'long', 'from', 'side', 'size', 'slope', 'pool', 'cols', 'v', 'herd', 'young'].map(k => [k, n(k)])), gear: o.gear, breed: o.breed }, // prettier-ignore
+      const how = { w, h, ...Object.fromEntries(['look', 'film', 'long', 'from', 'side', 'size', 'slope', 'pool', 'cols', 'v', 'herd', 'young', 'load'].map(k => [k, n(k)])), gear: o.gear, breed: o.breed }, // prettier-ignore
         jpg = await p.evaluate(([k, d, q]) => bench.show(k, d, q), [kind, what, how]),
         name = path.join(out, o.name ?? `${kind}-${what}`);
       if (o.film)

@@ -58,6 +58,10 @@ export function put(b, x, y, z, yaw = 0) {
         );
         return o;
       },
+      sheet(at, nu, nv, m) {
+        b.sheet((s, t) => P(...at(s, t)), nu, nv, m);
+        return o;
+      },
       // something from forms.js
       skin(g) {
         const { position: p, normal: m } = g.attributes;

@@ -12,6 +12,7 @@ import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
 import { spare } from './spare.js';
 import { stored, known } from './shapes.js';
+import { BURDEN, lading } from './burden.js';
 import { saddle } from './saddle.js';
 
 const NONE = new THREE.BufferGeometry();
@@ -1758,59 +1759,7 @@ export const KINDS = {
   },
   swan: swan(false),
   busk: swan(true), // with its wings raised over its back, against somebody
-  // What it wears, drawn at the same place as the animal itself. A wooden saddle with two baskets and a sack:
-  pack: {
-    worn: ['loin', 'chest'], // the bones it lies on
-    tall: 0.72,
-    wide: 0.24,
-    trunk: [
-      egg([0, 1.13, 0.02], [0.17, 0.05, 0.25]),
-      ...both(s => [
-        cap([s * 0.13, 1.2, -0.13], [s * 0.02, 1.27, -0.13], 0.022, 0.022),
-        cap([s * 0.13, 1.2, 0.17], [s * 0.02, 1.27, 0.17], 0.022, 0.022),
-        egg([s * 0.36, 0.95, 0.02], [0.13, 0.19, 0.23]),
-        egg([s * 0.36, 1.1, 0.02], [0.14, 0.03, 0.24]),
-      ]),
-      cap([0, 1.29, -0.16], [0, 1.31, 0.24], 0.1, 0.12),
-    ],
-    neck: [0, 0, 0],
-    up: 0,
-    down: 0,
-    legs: [0, 0, 0],
-    heads: [],
-    cell: 0.045,
-    melt: 0.02,
-    far: 160,
-    mark: p => (Math.abs(p[0]) > 0.2 ? (p[1] > 1.06 ? 2 : 0) : p[1] > 1.2 && p[1] < 1.45 ? 1 : 2),
-  },
-  // and a collar with a girth, for shafts:
-  collar: {
-    worn: 'chest',
-    tall: 0.72,
-    wide: 0.24,
-    trunk: [
-      ...Array.from({ length: 12 }, (_, i) => {
-        const at = a => [0.165 * Math.sin(a), 0.95 + 0.215 * Math.cos(a), -0.5 - 0.06 * Math.cos(a)];
-        return cap(at((i / 12) * 6.2832), at(((i + 1) / 12) * 6.2832), 0.036, 0.036);
-      }),
-      egg([0, 1.13, 0.0], [0.15, 0.035, 0.1]),
-      ...Array.from({ length: 12 }, (_, i) => {
-        const at = a => [0.245 * Math.sin(a), 0.87 + 0.265 * Math.cos(a), 0];
-        return cap(at((i / 12) * 6.2832), at(((i + 1) / 12) * 6.2832), 0.018, 0.018);
-      }),
-      ...both(s => [cap([s * 0.2, 0.9, -0.5], [s * 0.34, 0.76, -0.1], 0.014, 0.014)]),
-    ],
-    neck: [0, 0, 0],
-    up: 0,
-    down: 0,
-    legs: [0, 0, 0],
-    heads: [],
-    cell: 0.032,
-    melt: 0.012,
-    far: 120,
-    mark: p => (p[2] < -0.38 ? 0 : 2),
-  },
-  // a horse's (saddle.js)
+  // What a beast of burden wears is in burden.js. A horse's saddle (saddle.js), which is stiff and drawn at the same place as the animal itself:
   saddle: {
     worn: ['loin', 'chest'],
     tall: 1.0,
@@ -2793,8 +2742,9 @@ export class Bodies {
     this.named = new Map();
     this.rowOf = new Map();
     this.cutOf = new WeakMap();
+    this.loads = new Map(); // what they carry (burden.js): `name kind head which`: { near, far }
     this.uniforms = uniforms;
-    for (const k in coats) if (!MENAGERIE[k]) this.#make(k);
+    for (const k in coats) if (!MENAGERIE[k] && !BURDEN[k]) this.#make(k);
     const rows = Object.keys(coats).reduce((n, k) => n + (MENAGERIE[k] ? this.#many(k) : 0), 0);
     if (rows) this.#bones(rows);
     this.m = new THREE.Matrix4();
@@ -2957,7 +2907,7 @@ export class Bodies {
         if (down || (p.trod >> (4 + i)) & 1) hooves.step(x, y, z, { v: o.v ?? 0, yaw: o.yaw, tall: f.rig.H * (o.size ?? 1), down: !!down }); // prettier-ignore
       }
     this.rowOf.set(o, row);
-    if (own) this.cutOf.set(o, own.rig);
+    if (own) this.cutOf.set(o, own);
     else this.cutOf.delete(o);
     const at = row * COUNT * 8,
       { bones } = this;
@@ -2995,6 +2945,44 @@ export class Bodies {
       M.coat.setXYZW(M.count++, ...coat);
     }
   }
+  // What one of them carries moves with the very bones of whoever wears it, `o.on`, drawn a moment ago; how it is laden follows from which animal it is.
+  #wears(o, d, zoom) {
+    const row = this.rowOf.get(o.on),
+      f = this.bent[o.on.kind]?.forms[o.on.head ?? 0];
+    if (row === undefined || !f) return;
+    const B = BURDEN[o.kind],
+      mine = o.load ?? part((o.seed ?? 0) * 7.9),
+      which = Math.floor(mine * B.many) % B.many,
+      key = `${o.kind} ${o.on.kind} ${o.on.head ?? 0} ${which}`,
+      n = this.#many(o.kind);
+    let L = this.loads.get(key);
+    if (!L) this.loads.set(key, (L = { near: null, far: null }));
+    const close = d * zoom <= FAR * 0.7 * o.size;
+    for (const what of ['far', 'near']) {
+      // sewn a piece at a time, while there is time; only behind a title at once
+      if (L[what] || !this.stage.shade || (what === 'near' && !(close && L.far))) continue;
+      const work = ((L.work ??= {})[what] ??= lading(o.kind, f.rig, which, { coarse: what === 'far' })),
+        step = () => {
+          const { done, value } = work.next();
+          if (done) L[what] = this.#skin(value, n, what === 'far');
+          return done;
+        };
+      if (this.drawn < 3)
+        while (!step()); // prettier-ignore
+      else spare.work('loads', 4, step);
+    }
+    const coats = this.coats[o.kind].length,
+      own = this.cutOf.get(o.on),
+      at =
+        this.first[o.kind] +
+        (Math.floor(part((o.seed ?? 0) * 23.3) * coats) % coats) * this.slots(o.kind) +
+        tint(o);
+    for (const M of [(close && L.near) || L.far, L.far?.shade]) {
+      if (!M || M.count >= n) continue;
+      M.row.setX(M.count, row + (own ? (own.row + 1) / 256 : 0));
+      M.coat.setXYZW(M.count++, at, 0, broad(o), 0);
+    }
+  }
   // Where a bone of somebody drawn a moment ago is, and how it is turned: for a saddle, a rider, a rope. A matrix that takes what is measured on the animal as it
   // stands at ease into the picture's numbers (add `at` for the world's). name: a bone of rig.js, or two, for what lies between them. Nothing for who is not drawn.
   bone(o, name, into = new THREE.Matrix4()) {
@@ -3009,7 +2997,7 @@ export class Bodies {
       this.p.lerp(this.v.fromArray(B, l[1] + 4), 0.5);
     }
     into.compose(this.p, this.q, this.s.setScalar(B[l[0] + 7]));
-    const S = this.cutOf.get(o)?.S,
+    const S = this.cutOf.get(o)?.rig.S,
       [a, b = a] = [name].flat(),
       c = S && S[a].map((v, i) => (v + S[b][i]) / 2);
     return c
@@ -3177,18 +3165,23 @@ export class Bodies {
       this.bent[k].used = 0;
       for (const f of this.bent[k].forms) for (const M of [f.fine, f.far, f.far?.shade]) if (M) M.count = 0;
     }
+    for (const L of this.loads.values()) for (const M of [L.near, L.far, L.far?.shade]) if (M) M.count = 0;
     this.rows = 0;
     this.rowOf.clear();
     const time = this.stage.U?.uTime.value ?? now / 1000;
     const { eye, frustum, cam } = this.stage,
       zoom = cam ? Math.tan((cam.fov * Math.PI) / 360) / 0.7 : 1; // through a long lens what is far is near
     for (const o of list) {
-      const { K } = this.sets[o.kind] ?? this.bent[o.kind],
+      const { K } = this.sets[o.kind] ?? this.bent[o.kind] ?? {},
         d = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z);
       // behind the walker's back only those are drawn whose shadow might be seen
       BALL.center.set(o.x - eye.x, o.y - eye.y, o.z - eye.z);
       BALL.radius = 12 + 2 * o.size + 0.15 * d; // and room for a quick turn
       if (frustum && !this.into && !frustum.intersectsSphere(BALL)) continue;
+      if (BURDEN[o.kind]) {
+        if (o.on) this.#wears(o, d, zoom);
+        continue;
+      }
       if (this.bent[o.kind]) {
         this.#bend(o, d, zoom, time);
         continue;
@@ -3420,15 +3413,15 @@ export class Bodies {
     return true;
   }
   #show() {
-    for (const k in this.bent)
-      for (const f of this.bent[k].forms)
-        for (const M of [f.fine, f.far, f.far?.shade]) {
-          if (!M) continue;
-          M.mesh.visible = M.count > 0;
-          M.q.instanceCount = M.count;
-          handed(M.row, M.count);
-          handed(M.coat, M.count);
-        }
+    const skins = [...this.loads.values()].flatMap(L => [L.near, L.far, L.far?.shade]);
+    for (const k in this.bent) for (const f of this.bent[k].forms) skins.push(f.fine, f.far, f.far?.shade);
+    for (const M of skins) {
+      if (!M) continue;
+      M.mesh.visible = M.count > 0;
+      M.q.instanceCount = M.count;
+      handed(M.row, M.count);
+      handed(M.coat, M.count);
+    }
     if (this.rows) this.table.needsUpdate = true;
   }
   #meshes(k) {

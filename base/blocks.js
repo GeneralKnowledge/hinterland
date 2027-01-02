@@ -335,6 +335,47 @@ export class Mason {
       }
     return this;
   }
+  // Cloth, with no thickness and two sides: at(s, t) gives the point for s and t from 0 to 1, in nu by nv pieces that one does not see. w, h: how large it is laid flat,
+  // so that its hem is where it ends.
+  sheet(at, nu, nv, { mat = PALE, course = 0, seed = this.r(), w = 1, h = 1 } = {}) {
+    const P = (i, j) => (this.bent ? this.bent(at(i / nu, j / nv)) : at(i / nu, j / nv)),
+      all = [];
+    for (let j = 0; j <= nv; j++)
+      for (let i = 0; i <= nu; i++) {
+        const [a, b, c, d] = [P(i - 1, j), P(i + 1, j), P(i, j - 1), P(i, j + 1)],
+          u = b.map((v, k) => v - a[k]),
+          v = d.map((v, k) => v - c[k]),
+          n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+          l = Math.hypot(...n) || 1;
+        all.push([P(i, j), n.map(k => k / l), [(i / nu - 0.5) * w, (j / nv) * h, w / 2, h]]);
+      }
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const k = j * (nu + 1) + i;
+        for (const [e, s] of [
+          k,
+          k + 1,
+          k + nu + 2,
+          k,
+          k + nu + 2,
+          k + nu + 1,
+          k,
+          k + nu + 2,
+          k + 1,
+          k,
+          k + nu + 1,
+          k + nu + 2,
+        ].map((e, i) => [e, i < 6 ? 1 : -1])) {
+          // prettier-ignore
+          const [p, n, f] = all[e];
+          this.p.push(...p);
+          this.n.push(n[0] * s, n[1] * s, n[2] * s);
+          this.f.push(...f);
+          this.m.push(mat, course, seed, 0);
+        }
+      }
+    return this;
+  }
   // A block standing on (x, y, z). tx and tz narrow its top; dx and dz push the top sideways.
   block(x, y, z, w, h, d, o = {}) {
     const { yaw = 0, pitch = 0, roll = 0, tx = 1, tz = 1, dx = 0, dz = 0 } = o,
@@ -506,7 +547,8 @@ export class Mason {
   }
   // A round thing with no edges on it, like a haystack: rows of points from the foot up, each row going round the same way and the last joining the first.
   // above: it is low and seen from above, so its pattern lies flat on it instead of going round. A last row that is all one point closes it smoothly.
-  loft(rows, { mat = PALE, course = 0, seed = this.r(), above = false } = {}) {
+  // thrown: on a wheel (see round).
+  loft(rows, { mat = PALE, course = 0, seed = this.r(), above = false, thrown = false } = {}) {
     const { bent } = this,
       n = rows[0].length,
       at = rows.map(r => (bent ? r.map(bent) : r)),
@@ -524,7 +566,11 @@ export class Mason {
         if (i) u += Math.hypot(...way(P(1, i - 1), P(1, i)));
         const q = cross(way(P(j, i - 1), P(j, i + 1)), way(P(j - 1, i), P(j + 1, i))),
           l = Math.hypot(...q) * out || 1;
-        return [P(j, i), q.map(k => k / l), above ? [P(j, i)[0], P(j, i)[2], 90, 90] : [u, v, 90, 90]];
+        return [
+          P(j, i),
+          q.map(k => k / l),
+          above ? [P(j, i)[0], P(j, i)[2], 90, 90] : thrown ? [u, v, 80, 200] : [u, v, 90, 90],
+        ];
       });
     });
     // a last row drawn together in one point looks the way those round it do, on the whole

@@ -210,6 +210,7 @@ function layout(node, land, ways) {
   o.trod = o.lanes.flatMap(legs);
   return { o, road, free, flat };
 }
+const CART = 10;
 function strips(L, want) {
   const { o, road, free, flat } = L,
     { k } = o;
@@ -224,6 +225,13 @@ function strips(L, want) {
       f = { x, z, w, d: (o.estate ? 196 : 138) / w, c: Math.cos(yaw), s: Math.sin(yaw), yaw };
     f.bow = [(1.6 + 1.2 * hash(k, i, 1622)) * (hash(k, i, 1623) < 0.5 ? 1 : -1), 2 * hash(k, i, 1624) - 1, 0.34 * (hash(k, i, 1625) - 0.5), 0.36 * (hash(k, i, 1626) - 0.5)]; // prettier-ignore
     const big = Math.hypot(f.w, f.d) * 0.9;
+    // nobody digs right up to somebody's doorstep: the others have to get past there with a cart
+    const close = p => {
+      const X = p.x - Math.sin(p.yaw) * (p.d / 2 + 2) - o.x - x,
+        Z = p.z - Math.cos(p.yaw) * (p.d / 2 + 2) - o.z - z;
+      return Math.hypot(Math.max(0, Math.abs(X * f.c - Z * f.s) - f.w), Math.max(0, Math.abs(X * f.s + Z * f.c) - f.d)) < CART; // prettier-ignore
+    };
+    if (o.plots.some(close)) continue;
     if (road(o.x + x, o.z + z) < big + 1 || !free(o.x + x, o.z + z, big) || !flat(o.x + x, o.z + z, f.w, 4))
       continue;
     o.fields.push({ ...f, strips: o.estate ? 0 : 4.6, seed: hash(k, i, 1609), used: true });

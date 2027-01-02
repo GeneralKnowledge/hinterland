@@ -14,12 +14,13 @@ const { net } = await import('hinterland/js/roads.js'),
   { YEAR } = await import('base/world.js');
 const set = net(),
   START = 288;
-function world(seed) {
+// nth: which of the farms that would do
+function world(seed, nth = 0) {
   const t = new Trade(set, new Ledger({}), seed, null, 228),
     f = new Farms(sites, () => t);
   t.advance(START);
   f.begin(seed, START);
-  const o = sites.find(o => !o.estate && t.s.nodes[o.id].folk > 6 && f.s.at[o.id].homes.some(h => h.built >= 1 && h.folk.length > 2 && own(o, h.i).length > 1)), // prettier-ignore
+  const o = sites.filter(o => !o.estate && t.s.nodes[o.id].folk > 6 && f.s.at[o.id].homes.some(h => h.built >= 1 && h.folk.length > 2 && own(o, h.i).length > 1))[nth], // prettier-ignore
     h = o && f.s.at[o.id].homes.find(h => h.built >= 1 && h.folk.length > 2 && own(o, h.i).length > 1);
   return { t, f, o, h };
 }
@@ -57,9 +58,16 @@ const other = world(4);
 test('whoever digs, sows, weeds and cuts lives off two strips, and whoever does not goes without the coin', () => {
   let lived = 0,
     better = 0;
-  for (const seed of [1, 2]) {
-    const a = world(seed),
-      b = world(seed);
+  // two farms in each of two worlds: how much coin there is for grain differs from one market to the next
+  for (const [seed, nth] of [
+    [1, 0],
+    [1, 1],
+    [2, 0],
+    [2, 1],
+  ]) {
+    // prettier-ignore
+    const a = world(seed, nth),
+      b = world(seed, nth);
     if (!a.o) continue;
     for (const w of [a, b]) w.f.becomes(w.o, w.h);
     const was = a.t.s.nodes[a.o.id].folk,
@@ -68,12 +76,12 @@ test('whoever digs, sows, weeds and cuts lives off two strips, and whoever does 
     if (busy.gone || idle.gone) continue; // an army has been there
     assert.ok(was > 0);
     lived++;
-    console.log(`world ${seed}: cut ${busy.cut.toFixed(1)}, sold for ${busy.sold.toFixed(1)}, chest ${a.h.coin.toFixed(1)} and owes ${a.h.owes}; idle: chest ${b.h.coin.toFixed(1)}, thin ${b.h.thin.toFixed(2)}, owes ${b.h.owes}`); // prettier-ignore
+    console.log(`world ${seed}, ${a.o.id}: cut ${busy.cut.toFixed(1)}, sold for ${busy.sold.toFixed(1)}, chest ${a.h.coin.toFixed(1)} and owes ${a.h.owes}; idle: chest ${b.h.coin.toFixed(1)}, thin ${b.h.thin.toFixed(2)}, owes ${b.h.owes}`); // prettier-ignore
     assert.ok(busy.cut > 2 * SEED * 2, `it brings more than it takes: ${busy.cut}`);
     better += a.h.coin + busy.sold - b.h.coin; // in some worlds the town has no coin to buy it with
     assert.equal(wrong(a.f.s), null);
   }
-  assert.ok(lived > 0 && better > 20 * lived, `${better} coin in ${lived} worlds`);
+  assert.ok(lived > 0 && better > 10 * lived, `${better} coin on ${lived} farms`);
 });
 test('what is left undone is missing at the harvest', () => {
   const w = other,

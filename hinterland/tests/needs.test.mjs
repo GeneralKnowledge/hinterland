@@ -14,6 +14,13 @@ const set = net(),
     t.advance(days);
     return t;
   },
+  // One where somebody is known in the smallest of the villages by then.
+  peopled = (seed, days) => {
+    for (; ; seed++) {
+      const t = world(seed, days);
+      if (t.needs.people.at('vale:oxlow').length || seed > 20) return t;
+    }
+  },
   // A town with two people in it who are nothing to each other, and a shed of one of them.
   pair = (t, holds, n, more) => {
     const F = t.needs.people,
@@ -121,7 +128,7 @@ test('what is stolen turns up in the shed of whoever stole it, and goes back', (
   assert.ok(p.gone);
 });
 test('what somebody does with an animal they have found, or could sell, follows from how they are', () => {
-  const t = world(2, 10),
+  const t = peopled(2, 10),
     F = t.needs.people,
     N = 'vale:oxlow',
     [p] = F.at(N),
@@ -160,7 +167,7 @@ test('several things may say what a place makes, and what they say is added up',
   assert.equal(wrong(needs.s), null);
 });
 test('a lost animal is asked for until its time is over, and saved like the rest', () => {
-  const t = world(2, 10),
+  const t = peopled(2, 10),
     [p] = t.needs.people.at('vale:oxlow'),
     a = t.needs.raise('vale:oxlow', 'stray', 7, { animal: 'x', beast: 'goat', pay: 4, seen: {} }, p);
   t.advance(14);

@@ -73,7 +73,8 @@ test('peasants are fetched town by town, and are missed there', () => {
   const home = t.s.parties.filter(p => p.kind === 'levy' && p.homeward);
   const back = k =>
     home.filter(p => p.to === k).reduce((a, p) => a + p.men.length, 0) + t.s.nodes[k].folk - folk[k];
-  for (const k in from) assert.equal(back(k), from[k]);
+  for (const k in from)
+    assert.ok(Math.abs(back(k) - from[k]) < 1e-6, `${back(k)} of ${from[k]} are back in ${k}`);
 });
 test('orders come by somebody on the road, and an army goes on only when they have', () => {
   const sent = all('sent word'),

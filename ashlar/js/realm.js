@@ -6,7 +6,7 @@ import { bare, out as dune } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
 import { township, acre } from 'base/township.js';
 import { settle, households } from 'base/worth.js';
-import { wind, around } from 'base/winding.js';
+import { tread, around } from 'base/winding.js';
 import { origin, fits, holds, where as map } from 'base/where.js';
 
 export const SIZE = 3200;
@@ -589,13 +589,9 @@ export function realm(i, j) {
   }
   // Where they were laid roughly, people have walked for a thousand years: round the high dunes, the bare rock and what stands about.
   const stood = around(ruins.map(q => ({ x: q.x, z: q.z, r: (q.r ?? 12) + 7 }))),
-    trodden = new Set();
-  for (const l of lines) {
-    const others = around(places.filter(p => p !== l.a && p !== l.b).map(p => ({ x: p.x, z: p.z, r: 78 })), 4), // prettier-ignore
-      stony = () => 2.5 * Math.max(0, dune.rock - 0.4), // where raw() was asked last, which is there
-      hard = (x, z) => stony() + stood(x, z) + others(x, z);
-    l.way.splice(0, 1e9, ...wind(l.way, { height: raw, hard, trodden }));
-  }
+    others = l => around(places.filter(p => p !== l.a && p !== l.b).map(p => ({ x: p.x, z: p.z, r: 78 })), 4), // prettier-ignore
+    hard = (x, z) => 2.5 * Math.max(0, dune.rock - 0.4) + stood(x, z); // where raw() was asked last, which is there
+  tread(lines.map(l => ({ way: l.way, keep: others(l) })), { height: raw, hard, rounds: 3 }).forEach((way, k) => lines[k].way.splice(0, 1e9, ...way)); // prettier-ignore
   // And the towns on them, each house where it suited somebody. Those who want nothing from anybody live as they always have.
   const lanes = [];
   for (const p of places) {

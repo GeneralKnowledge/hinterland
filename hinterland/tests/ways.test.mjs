@@ -3,7 +3,7 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { stroll, stray, wind, long } = await import('base/winding.js'),
+const { stroll, stray, wind, tread, long, STEEP } = await import('base/winding.js'),
   { sample, water } = await import('hinterland/js/map.js'),
   { net, FORDS } = await import('hinterland/js/roads.js'),
   { spansNear, deck } = await import('hinterland/js/bridges.js'),
@@ -62,6 +62,64 @@ test('a way goes round what is hard to cross', () => {
   assert.deepEqual([l[0], l.at(-1)], [[0, 0], [400, 0]]); // prettier-ignore
   for (const q of steps(l)) assert.ok(Math.hypot(q[0] - 200, q[1]) > 35, q);
   assert.ok(long(l) < 560);
+});
+// How steep it is along a way, over each 24 m of it, the steepest left out.
+const grades = (way, height) => {
+  const y = [...steps(way, 3)].map(q => height(...q)),
+    l = y.slice(8).map((h, i) => Math.abs(h - y[i]) / 24);
+  return l.sort((a, b) => a - b)[Math.floor(l.length * 0.9)];
+};
+test('up a steep hillside a way goes aslant and turns back on itself; up a gentle one it just goes up', () => {
+  const up = g => (x, z) => g * x,
+    a = [0, 0],
+    b = [240, 0], // prettier-ignore
+    turns = l =>
+      l.filter((q, i) => i > 1 && Math.sign(q[1] - l[i - 1][1]) !== Math.sign(l[i - 1][1] - l[i - 2][1]))
+        .length,
+    hill = wind([a, b], { height: up(0.5) }),
+    slope = wind([a, b], { height: up(0.1) });
+  assert.ok(grades(hill, up(0.5)) < 1.5 * STEEP, `${grades(hill, up(0.5))} where the hill has 0.5`);
+  assert.ok(turns(hill) >= 1);
+  assert.ok(long(hill) > 1.5 * 240 && long(hill) < 3.5 * 240, `${long(hill)} m`);
+  assert.ok(long(slope) < 1.12 * 240, `${long(slope)} m`);
+});
+test('a way goes round a knoll and not over it', () => {
+  const height = (x, z) => 45 * Math.exp(-((x - 250) ** 2 + (z - 8) ** 2) / (2 * 50 ** 2)),
+    l = wind([[0, 0], [500, 0]], { height }); // prettier-ignore
+  assert.ok(Math.max(...[...steps(l)].map(q => height(...q))) < 20);
+  assert.ok(long(l) < 620);
+});
+test('where two ways lead to one place people wear one path, whichever of them is asked first', () => {
+  const way = a => ({ way: [a, [600, 0]] }),
+    o = { height: () => 0, rounds: 4 },
+    both = [[0, -70], [0, 70]], // prettier-ignore
+    shared = ([p, q]) =>
+      [...steps(p)].filter(a => q.some((b, i) => i && near(a, q[i - 1], b) < 6)).length * 2,
+    near = (p, a, b) => {
+      const d = [b[0] - a[0], b[1] - a[1]],
+        t = Math.max(
+          0,
+          Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1)),
+        );
+      return D(p, [a[0] + d[0] * t, a[1] + d[1] * t]);
+    };
+  const l = tread(both.map(way), o),
+    r = tread([...both].reverse().map(way), o).reverse();
+  assert.ok(shared(l) > 200, `${shared(l)} m`);
+  assert.deepEqual(l, r);
+});
+test('no road is too steep to walk, but for the banks of brooks', () => {
+  let steep = 0,
+    all = 0;
+  for (const { way } of N.roads) {
+    const p = [...steps(way, 4)];
+    for (let i = 3; i < p.length; i++) {
+      all++;
+      if (water(...p[i]) > sample(...p[i]) - 3 || water(...p[i - 3]) > sample(...p[i - 3]) - 3) continue;
+      if (Math.abs(sample(...p[i]) - sample(...p[i - 3])) / 12 > 0.3) steep++;
+    }
+  }
+  assert.ok(steep / all < 0.004, `${steep} of ${all}`);
 });
 test('somebody walking begins and ends where they should, goes no great way round, and never jumps', () => {
   for (const d of [3, 12, 60, 400])

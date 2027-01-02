@@ -246,13 +246,37 @@ const load = async seed => {
       });
     }
   };
+  // The same for wood and iron in every store: by the line that put it there or took it, for tools/measures.mjs
+  let goods = {};
+  const weighed = () => {
+    for (const { stock } of Object.values(T().s.nodes))
+      for (const k of ['wood', 'iron']) {
+        let n = stock[k] ?? 0;
+        if (Object.getOwnPropertyDescriptor(stock, k)?.set) continue;
+        Object.defineProperty(stock, k, {
+          enumerable: true,
+          configurable: true,
+          get: () => n,
+          set(v) {
+            const d = v - n;
+            n = v;
+            if (!d) return;
+            const by = new Error().stack.split('\n').slice(2).find(l => !/ set |\[as \w+\]|\.set \(/.test(l)),
+              c = ((goods[k] ??= {})[/([\w-]+\.js:\d+):\d+\)?$/.exec(by)?.[1] ?? '?'] ??= [0, 0]);
+            c[d > 0 ? 0 : 1] += Math.abs(d);
+          },
+        });
+      }
+  };
+  weighed();
   counted();
   let size = null;
   const stands = (ms, most) => {
     const t = T().s,
       V = g.village.b?.w,
       r = x => Math.round(x * 100) / 100,
-      alive = V?.people.filter(p => p.dead == null) ?? [],
+      // who lives there: whoever went away for good is in the book as well, and not dead
+      alive = V?.people.filter(p => p.dead == null && g.village.L?.home(p.id)) ?? [],
       K = g.village.L?.kin,
       old = p => g.village.L.age(p.id);
     put('s', {
@@ -330,9 +354,11 @@ const load = async seed => {
       again: Object.fromEntries(T().set.nodes.map(n => [n.id, t.nodes[n.id].again]).filter(([, q]) => q?.last || q?.wards?.length).map(([k, q]) => [k, [q.last, q.since, (q.wards ?? []).map(w => [w.from, w.n])]])), // prettier-ignore
       size,
       crowds,
+      goods,
     });
     size = null;
     crowds = {};
+    goods = {};
   };
   // what is no number any more, and where
   const odd = o => {
@@ -428,6 +454,7 @@ const load = async seed => {
           g.recall(JSON.parse(JSON.stringify(g.shell.state())));
           T().near = () => false;
           counted();
+          weighed();
         } catch (e) {
           fault(g.date(), 'read back', e);
         }

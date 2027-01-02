@@ -262,7 +262,7 @@ export class Annals {
         const o = this.#write(at, dead ? 'died' : 'went', { h, who: who.map(([id, q]) => (q.length > 1 ? q : this.#who(id, q[0]))), to: dead ? undefined : to, c, src: r?.src, e: e ?? undefined, ...b, all: all || undefined }); // prettier-ignore
         this.#after(o, P, h);
         lines.push(o);
-        if (!dead) for (const [id] of who) s.off[id] = [h, at, o.n, this.day];
+        if (!dead) for (const [id] of who) s.off[id] = [h, at, o.n, this.day, all ? 0 : 1];
       }
       if (next[key]) continue;
       // the household is no more. Whoever is left lives with others of the same place; and if they have all gone together, it goes on somewhere else, or may
@@ -291,21 +291,22 @@ export class Annals {
       const [, [c, e, at, , , , to]] = l[0],
         was = l.map(([id]) => s.off[id] ?? s.town[id]).find(Boolean),
         h = was?.[0] ?? s.house++,
-        o = this.#write(at, 'went', { h, who: l.map(([id, g]) => [id, g[3], g[4]]), to, c: c ?? undefined, e: e ?? undefined, ...this.#back(at, { e }), all: true }); // prettier-ignore
+        ids = new Set(l.map(([id]) => id)),
+        // those of theirs who stay in the town are that household still, and whoever went from home alone never was all of it
+        alone = !!was?.[4] || Object.entries(s.town).some(([id, t]) => t[0] === h && t[1] === at && !ids.has(id)), // prettier-ignore
+        o = this.#write(at, 'went', { h, who: l.map(([id, g]) => [id, g[3], g[4]]), to, c: c ?? undefined, e: e ?? undefined, ...this.#back(at, { e }), all: !alone || undefined }); // prettier-ignore
       this.#count(at, 'went', l.length);
       if (s.town[l[0][0]] && !o.why) o.after = was[2];
       for (const [id] of l) {
-        s.off[id] = [h, at, o.n, this.day];
+        s.off[id] = [h, at, o.n, this.day, +alone];
         delete s.town[id];
       }
-      // those of theirs who stay in the town are that household still
-      if (Object.values(s.town).some(t => t[0] === h && t[1] === at)) delete o.all;
     }
     for (const [id, [at, name, born, why]] of Object.entries(s.in)) if (!lives[id] && !this.#kept(at)) (on[`${at}|${s.off[id]?.[2]}`] ??= []).push([id, name, born, why]); // prettier-ignore
     for (const [k, l] of Object.entries(on)) {
       const at = k.slice(0, k.lastIndexOf('|')),
         who = l.map(q => q.slice(0, 3)),
-        [h = s.house++, from, n] = s.off[who[0][0]] ?? [];
+        [h = s.house++, from, n, , alone = 0] = s.off[who[0][0]] ?? [];
       const o = this.#write(at, 'came', {
         h,
         who,
@@ -316,7 +317,7 @@ export class Annals {
       this.#count(at, 'came', who.length);
       for (const [id] of who) {
         delete s.off[id];
-        s.town[id] = [h, at, o.n, this.day];
+        s.town[id] = [h, at, o.n, this.day, alone];
       }
     }
   }

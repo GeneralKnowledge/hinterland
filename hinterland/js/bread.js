@@ -58,7 +58,7 @@ export class Bread extends Story {
     for (const n of set.nodes) {
       const N = s.nodes[n.id];
       if (n.kind !== 'town' || N.folk < 8 || N.hunger < 0.2 || !s.war.of.includes(N.side)) continue;
-      if (day - (N.told ?? -99) < 50) continue;
+      if (day - (N.pleaded ?? -99) < 50) continue;
       const foe = s.war.of.find(o => o !== N.side),
         y = trade.nearNode(n, q => q.kind === 'town' && s.nodes[q.id].side === foe && s.nodes[q.id].stock.food >= 20 && !!trade.route(q.id, n.id)); // prettier-ignore
       if (!y || D(y, n) > 4500) continue;
@@ -81,7 +81,7 @@ export class Bread extends Story {
       if (S.men > 14) at.captain = sit(n, y, { from: 300, to: 1200, best: 420 });
       if (at.captain) S.men -= 3;
       const N = s.nodes[n.id];
-      N.told = Math.floor(day);
+      N.pleaded = Math.floor(day); // (`told` is for stores() in base/trade.js)
       if (at.captain) N.sat = day + PATIENCE + 1; // nobody storms what is about to open by itself
       const names = [n.name, y.name];
       for (let i = 0; i < 4; i++) names.push(trade.name('errands', names));

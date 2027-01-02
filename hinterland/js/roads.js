@@ -14,6 +14,7 @@ import { settle, sites, dens } from './steading.js';
 import { loneNear } from './lone.js';
 import { lead } from './lead.js';
 import { settle as lodge, fresh } from './crossings.js';
+import { settle as walls } from './schoolplots.js';
 import { worth } from 'base/worth.js';
 import { ranges } from './ranges.js';
 import { HAVEN, reaches } from './coast.js';
@@ -67,6 +68,7 @@ function draw() {
       side: c.id === 'meridian' ? 'throne' : 'free',
       r: 370,
       pit: c.pit, // whether there is a house where people box for money (base/pit.js)
+      school: c.school, // 'stands': whether there has always been a house that keeps fighters (base/school.js); elsewhere one may begin
     });
   for (const [land, R] of [
     ['sand', realm(0, 1)],
@@ -448,6 +450,12 @@ function draw() {
       !loneNear(x, z, 70).length &&
       Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 45 &&
       Math.hypot(x - RING.x, z - RING.z) > RING.wide + 40,
+  });
+  // And near each great city the house that keeps fighters.
+  walls(nodes, kept, {
+    ground: sample,
+    water,
+    free: (x, z) => !stones(x, z) && !across(x, z) && old(x, z) > 12 && !loneNear(x, z, 60).length && CITIES.every(c => Math.hypot(x - c.x, z - c.z) > 330), // prettier-ignore
   });
   // ways through a wet hollow, for whoever is on foot
   const cuts = new Set();

@@ -30,6 +30,10 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['actor=soul/who place=node', 'pit recruit'],
     ['hit=soul/who place=node', 'pit fighter hurt'],
+    ['actor=soul/who gets=mind/of place=node', 'school opened|school passed|school guests'],
+    ['actor=soul/who place=node', 'school whip|school freed|school show|school shut'],
+    ['hit=soul/who place=node', 'school bought'],
+    ['actor=soul/who hit=mind/of place=node', 'school fight|school lesson|school rising'],
     ['actor=soul/name place=node', 'came among them|settled'],
     // a few things that stay the same thing (kept.js)
     ['actor=by/name gets=mind/other place=node', 'sold it on'],
@@ -85,7 +89,7 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['actor=who/name owner=of place=node', 'took over the boat'],
     ['actor=/who hit=/of place=node', 'tavern fight|rivals|made up|pit fight|pit beasts'],
-    ['hit=who|mind place=node actor=by/of', 'pit death|pit order'],
+    ['hit=who|mind place=node actor=by/of', 'pit death|pit order|school death'],
     ['hit=who/name place=node', 'thrown'],
     ['hit=who/name place=node|to actor=by', 'rider found|word came'],
     ['hit=who/of place=to', 'empty saddle'],
@@ -228,7 +232,7 @@ const WHO = 'soul/name', // whoever `name` is
     [`hit=${WHO} actor=by/other about=mind/of place=to`, 'their name was cleared'],
   ],
   // whoever it happened to is dead after it
-  DIES = new Set('trader killed|never came back|killed a stranger|killed the beaten|clawed|it was a man|put to death|beasts took|died out there|died alone|the first is dead|died waiting|died|died of wounds|condemned|burnt in the market|slain|fell in battle|fell avenging|boat lost|pit death|pit order|murdered|killed|killed alone|killed at an inn|wild one killed|lost to the wolf'.split('|')), // prettier-ignore
+  DIES = new Set('trader killed|never came back|killed a stranger|killed the beaten|clawed|it was a man|put to death|beasts took|died out there|died alone|the first is dead|died waiting|died|died of wounds|condemned|burnt in the market|slain|fell in battle|fell avenging|boat lost|pit death|pit order|school death|murdered|killed|killed alone|killed at an inn|wild one killed|lost to the wolf'.split('|')), // prettier-ignore
   SPEC = new Map(),
   PERSON =
     /^(p\d+|farm:\d+|(court|man|road|gate|rider|port|guest|who|lads?):.+|[a-z]+:\d+|[a-z]+:h\d+|.+#\d+)$/,

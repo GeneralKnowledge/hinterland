@@ -99,7 +99,7 @@ test('a place is careful for a while after somebody of theirs fell, if anybody c
       return w.s.fell[e];
     },
     bands = { calm: 0, wary: 0 };
-  for (let seed = 1; seed <= 8; seed++) {
+  for (let seed = 1; seed <= 20; seed++) { // it halves them (287 and 589 in sixty worlds), but eight worlds have only some forty
     for (const how of ['calm', 'wary']) {
       const w = begun(set, seed, 20),
         { s } = w,

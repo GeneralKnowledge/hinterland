@@ -1071,6 +1071,7 @@ What is done, what it waits for and what is left: the checklist in the document 
 - **The crowd has reasons only when asked** (`js/crowdreasons.js`): out of what their household has, who is at home and whom they stand with. Nobody of the thousand has a plan for it, and nothing is kept.
 - **The record house, the scribe, the hall and the post have a day like the clerk's** (`js/clerks.js`), made of what has come in: letters in the box and off the cart, judgements, the dead of the street,
   rain on the papers, what will be asked in the hall. The one with the spear at the court stands guard and stays there.
+- **Men under arms in camp, and a trade in a village that waits for custom, say why** (`bivouac.js` `because`, `village.js` `#abouts`). The wild bands have a working day of their own (`base/campday.js`).
 - **Those who already had a day of their own got words, not a second day**: water carriers, errands, trays, beggars, gangs and the pigeon keeper (`cityday.js`), and those who live alone (`offland.js`,
   reasons in `js/lonereasons.js`). People on the road say what they want already (`wayfarers.js`), so nothing was added there.
 - **An activity has one name.** In `DOES` a second one of the same name silently takes the place of the first; `lonereasons.test.mjs` counts them.

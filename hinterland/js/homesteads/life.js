@@ -306,9 +306,13 @@ export class Farms {
   }
   // Trade says how many there are. Whoever is too many or too few here comes or goes, one after another, for a reason.
   #people(o, A, N, day) {
-    const want = this.#folk(o),
-      all = () => A.homes.reduce((n, h) => n + h.folk.length, 0);
+    let want = this.#folk(o);
+    const all = () => A.homes.reduce((n, h) => n + h.folk.length, 0);
     let now = all();
+    if (want === 0 && A.homes.some(h => h.mine)) {
+      N.folk = 1; // whoever is played stays until they go themselves; a farm that is burnt has been cleared already
+      want = 1;
+    }
     if (want === 0) {
       // it has come to nothing, and each house goes somewhere
       if (A.homes.length && !this.trade()?.residents.flee(o.id, null, 'empty')) this.clears(o.id);

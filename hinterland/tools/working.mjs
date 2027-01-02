@@ -159,6 +159,7 @@ const all = {
       run(10);
       const sleep = hand(/sleep/)?.label;
       const notes = f.notes();
+      if (!f.h) return { lost: f.s.lost, notes, seed: game.st.seed, day: game.st.T, why: game.ledger.deeds({ to: f.o.id, since: game.st.T - 60 }, 20).map(e => `${e.kind} ${e.day}`) };
       const line = f.h.line,
         o = f.o;
       game.farms.talk({ name: f.mate.name, at: { o, h: f.h, who: f.mate } });
@@ -168,6 +169,7 @@ const all = {
       return { sleep, notes, life: game.st.life, next: next?.folk[0].name, mine: !!next?.mine };
     });
     console.log(end);
+    if (end.notes && 'lost' in end) return say(!!end.lost?.why && end.lost.why !== 'gone', 'the farm was lost, and for a reason');
     say(end.life === null && end.next && !end.mine, `${end.next} has the farm now`);
     const again = await p.evaluate(async () => {
       const { sites } = await import('./js/steading.js'),

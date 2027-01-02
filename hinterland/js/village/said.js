@@ -211,6 +211,7 @@ export class Said {
       case 'sentoff': return `somebody was sent away from ${e.more.town}`;
       case 'wandered': return `${S} went on to another wood`;
       case 'broke': return `${S} broke a promise to ${O}`;
+      case 'gavehands': return `${O1} could not pay, and ${their(O1)} household belongs to the house of ${e.more.house} now`;
       case 'handeddown': return `${S} told ${O} that ${this.what(me, b.get(e.why[0])) ?? 'there was something once'}${e.more.no ? `, and ${O1} would not hear it` : ''}`;
       case 'undone': if (e.to === me) return 'it was too much for me, and I would rather not say what I did';
     }
@@ -251,7 +252,7 @@ export class Said {
   news(me, most = 4) {
     const { L, b } = this,
       { you } = L,
-      size = { framed: 4, eloped: 4, clearedname: 4, heldover: 3, keptall: 2.8, forbadematch: 2.4, brokefaith: 2.4, buried: 2.4, passedover: 2, warnedof: 2, rivals: 1.8, refusedhand: 1.6, feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, provided: 0.9, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, shutshop: 2, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4, reached: 0.5, spokeofit: 0.5, thoughtit: 0.4, mendedit: 0.4, damaged: 0.8, gaveway: 0.7, keptquiet: 0.3, laughedat: 0.7, threw: 1.5, cheated: 2.2, affair: 2.6, livedwith: 1.6, leftthem: 3, knewagain: 1.8, confessed: 3.6, spokeup: 3.6, brokeseal: 3.6, losteye: 3.4, shutup: 4, suspected: 2.2, sentmen: 3.4, searched: 2.2, foundher: 3.4, escaped: 3, gone: 2.4 }; // prettier-ignore
+      size = { framed: 4, eloped: 4, clearedname: 4, heldover: 3, keptall: 2.8, forbadematch: 2.4, brokefaith: 2.4, buried: 2.4, passedover: 2, warnedof: 2, rivals: 1.8, refusedhand: 1.6, feast: 2, hunted: 2.2, emptyhanded: 1.4, stinted: 2, provided: 0.9, present: 0.8, offered: 0.8, swore: 1.4, keptword: 1.4, brokeword: 2.4, newway: 1.2, theft: 3, killed: 6, struck: 3, squeezed: 3, spared: 2.5, seemed: 2.6, founded: 3, forbade: 3, wentwild: 4, cameback: 3, shunned: 2.6, blamed: 1.6, split: 2, custom: 0, darksun: 4, redmoon: 2.2, saidso: 1.4, raised: 4, tookover: 3.4, fellempty: 2, reopened: 2, stayed: 2, arrived: 1.4, sign: 1.1, claimed: 0.8, tried: 0.7, stricter: 0.7, rain: 0.9, drought: 0.9, tookroad: 2, slighted: 2, dismissed: 3, punished: 2.5, died: 3, stood: 4, soldcow: 2, calved: 1.8, lostcow: 2.4, fox: 1.2, strayed: 2.6, envies: 0.8, keptkey: 2, lostkey: 0.9, wed: 2.5, born: 1.6, healed: 1.7, lostone: 3, withdrew: 1.6, accused: 1.6, leader: 2.5, quarrel: 1.6, hushed: 2, tookback: 2.5, takenin: 2.5, bound: 1.5, beat: 1.8, shown: 0.4, ranhome: 2.4, sentback: 2.4, learned: 1.8, tookshop: 2.6, shutshop: 2, tookon: 1.6, camebegging: 1.3, fed: 0.6, wenton: 0.8, goeswith: 0.8, wentaway: 0.6, gathered: 2.2, bribed: 3, lifted: 2, ousted: 3.4, ruled: 4, unruled: 4, foretold: 0.8, cametrue: 2.2, notcome: 0.9, banished: 5, pardoned: 3.5, refusedhome: 2.4, unbidden: 2.4, broughtout: 1.4, reached: 0.5, spokeofit: 0.5, thoughtit: 0.4, mendedit: 0.4, damaged: 0.8, gaveway: 0.7, keptquiet: 0.3, laughedat: 0.7, threw: 1.5, cheated: 2.2, affair: 2.6, livedwith: 1.6, leftthem: 3, knewagain: 1.8, confessed: 3.6, spokeup: 3.6, brokeseal: 3.6, losteye: 3.4, shutup: 4, suspected: 2.2, sentmen: 3.4, searched: 2.2, foundher: 3.4, escaped: 3, gone: 2.4, landlost: 3.6, landfree: 5, madesteward: 2, gavehands: 3, workedoff: 2.2, boughtfree: 3.4, letoffdues: 1 }; // prettier-ignore
     return L.known(me)
       .filter(k => b.day - k.day < 70 && b.get(k.of).day > b.day - YEAR && !L.silent(me, k, you))
       .filter(
@@ -287,6 +288,43 @@ export class Said {
       return `We owe ${who} ${n ? many(n, 'coin') : 'a good turn'}. You think twice before you say no to somebody like that.`; // prettier-ignore
     }
     return under > 1 ? `${under === 2 ? 'Two houses here owe' : `${under} houses here owe`} us something. People remember that when we ask.` : null; // prettier-ignore
+  }
+  // Whose land they live on, if it is somebody's in the city (lives/lords.js), and what that is like: as one who belongs to them, who fetches it, or who pays. n: which of the things
+  // they might say about it.
+  lord(me, n = this.b.day) {
+    const { L, b } = this,
+      A = L.lords?.of(me);
+    if (!A || L.age(me) < 12 || L.poor.is(me)) return null;
+    const mine = L.lords.bound(me),
+      h = L.home(me),
+      s = L.lords.steward(b.place(me)),
+      S = s && this.name(me, s, 'by'),
+      it = s && (b.get(s).sex ? 'she' : 'he'),
+      f = s && s !== me ? L.feel(me, s) : 0,
+      say = (...l) => { const o = l.filter(Boolean); return o[Math.floor(hash(+me.slice(1), n, 2084) * o.length)]; }; // prettier-ignore
+    if (me === s)
+      return say(
+        `I fetch what is owed to the house of ${A.name}. Somebody has to. That is what I say at every door.`,
+        'They used to ask me in. Now they have it ready on the sill.',
+        L.temper(me).kind > 0.5 ? 'If I write down a little more than I was given, it is my neck. If I do not, it is theirs.' : 'I do not make them owe it. I only count.', // prettier-ignore
+        `I have never seen ${A.name}. I have seen the one who comes for the sack.`,
+      );
+    if (s && L.home(s) === h) return say(`${up(S)} goes round for the house of ${A.name}. We pay nothing. Nobody has said anything to us about it, and that is the trouble.`); // prettier-ignore
+    if (mine)
+      return say(
+        `This house and everybody in it belongs to the house of ${A.name}. You can see it by the arms.`,
+        mine.how === 'born' ? `My people have always been ${A.word === 'breadfolk' ? 'breadfolk' : 'theirs'}. I do not know what one would do instead.` : `We could not pay three times. It was ${this.ago(mine.since)}. Before that it was our own door.`, // prettier-ignore
+        A.care < 0.4 ? 'There is bread at noon, if you are quick. Yesterday I was not quick.' : 'There is bread when there is none left. They do not let us starve. I have thought about why.', // prettier-ignore
+        A.law ? 'My children will belong to them, and theirs. It was cried in the city. Nobody came out here to cry it.' : mine.owes > 0 && `They say we still owe them ${many(Math.ceil(mine.owes), 'coin')}. They write down the bread as well.`, // prettier-ignore
+        s && (f < -0.25 ? `${up(S)} takes it to the last grain. I knew ${it === 'she' ? 'her' : 'him'} when ${it} had no shoes.` : `${up(S)} comes for it every eighth day. ${up(it)} does not look at us.`), // prettier-ignore
+      );
+    const short = L.lords.r.miss[h];
+    return say(
+      `The ground belongs to the house of ${A.name}. What grows on it is ours, after they have had theirs.`,
+      s &&
+        `${up(S)} comes every eighth day for what is due. That is ${many(L.lords.due(h), 'coin')} from us.${A.rate > 1.5 ? ' It was less last year, and less than that before.' : ''}`,
+      short ? `We could not pay ${short > 1 ? 'twice now' : 'last time'}. ${A.law ? 'After the second time' : 'After the third time'} they do not ask for coin any more.` : L.lords.houses(b.place(me)).some(x => L.lords.bound(x)) && 'You will see some here with coloured arms. They could not pay. One counts one’s coins differently when they walk past.', // prettier-ignore
+    );
   }
   // What they do for rain, or for the sick, or no longer do; what they think of those who do; and whom they blame. The world itself never says who is right.
   creed(me) {
@@ -634,6 +672,8 @@ export class Said {
     if (r.ill) l.push('I am not well. Do not come too close.');
     const been = L.graves.on && L.graves.yard(b.place(me))?.graves.find(o => o.last?.[0] === me && b.day - o.last[1] < 3); // prettier-ignore
     if (been) l.push(`I was at the grave of ${this.name(me, been.p)}${b.day === been.last[1] ? ' today' : ''}. ${L.temper(me).open > 0.5 ? 'I tell them what has happened. Then I go home.' : 'It is quiet there.'}`); // prettier-ignore
+    const lord = this.lord(me);
+    if (lord) l.push(lord);
     l.push(...this.learns(me), ...this.mice(me));
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
     l.push(...this.heavy(me, 1));

@@ -510,7 +510,9 @@ export function told(e, name, when) {
     case 'taken for it':
       return up(`the house of ${e.by} took ${e.n} people of ${to} for its own. They were not asked.`);
     case 'land taken':
-      return up(`the house of ${e.by} owns the land of ${to} now. The family may stay, and pays for it.`);
+      return up(
+        `the house of ${e.by} owns the land of ${to} now. ${/^wood:/.test(e.to) ? 'Everybody' : 'The family'} may stay, and pays for it.`,
+      );
     case 'ran from their lord':
       return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} others` : ''} went out of ${to} by night. They belonged to the house of ${e.of}.`); // prettier-ignore
     case 'fetched back':

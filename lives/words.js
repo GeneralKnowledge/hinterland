@@ -61,7 +61,7 @@ export const WORDS = {
           'S',
           ` went on alone where the master had died, and still knows how ${TRADE[e.what] ?? 'it is done'}`,
         ],
-  wentoff: e => ['S', { levy: ' was taken for the army, and looked back once at the last house', wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again', nowelcome: ' packed up and went on, because nobody here would have it otherwise', 'the road': ' went on down the road, to see what is behind the next hill' }[e.what] ?? ' went away for good'], // prettier-ignore
+  wentoff: e => ['S', { levy: ' was taken for the army, and looked back once at the last house', wild: ' went away to live in the wild', shame: ' packed in the night and went, for shame', afraid: ' moved away, out of fear', 'a trade': ' went to find a place where there was work for somebody with a trade', 'a master': ' ran away from the master, and was not seen again', nowelcome: ' packed up and went on, because nobody here would have it otherwise', 'the road': ' went on down the road, to see what is behind the next hill', 'their lord': ' went by night, and belongs to nobody now' }[e.what] ?? ' went away for good'], // prettier-ignore
   tookagain: e => ['S', ' took ', 'O', ` back in, to go on learning how ${TRADE[e.what] ?? 'it is done'}`],
   openedup: e => ['S', ` has begun for themselves, and knows how ${TRADE[e.what] ?? 'it is done'}`],
   homeword: e => ['S', { held: ' was glad to have ', 'was told the truth by': ' heard where they had been from ', 'got no answer from': ' could not get a straight answer from ', 'would not have back': ' would not have back ', 'was turned away by': ' did not find a door with ', 'found in their house': ' found others in the old house: ', 'has the place of': ' has lost their place to ' }[e.what] ?? ' has not forgotten ', 'O'], // prettier-ignore
@@ -340,4 +340,14 @@ Object.assign(WORDS, {
   letthem: e => ['S', ' let ', 'O', ` have ${PET[e.what]}`],
   saidno: e => ['S', ' would not let ', 'O', ` have ${PET[e.what]}`],
   broughthome: e => ['S', ` came home with ${PET[e.what]} all the same, and `, 'O', ' had said no'],
+}); // prettier-ignore
+// Whose the land is, and who belongs to them (lords.js).
+Object.assign(WORDS, {
+  landlost: e => [`the land here belongs to the house of ${e.more.house}${e.more.other ? ' now, and no longer to the other one' : ', in the city. Everybody may stay, and pays for it'}`],
+  madesteward: e => ['O', ` was asked to fetch what is owed to the house of ${e.more.house}${e.more.old ? ', after the last one' : ''}, and did not say no`],
+  letoffdues: () => ['S', ' let ', 'O', ' off what was due to the lord, and wrote something else down'],
+  gavehands: e => ['O', ` could not pay, and that whole household belongs to the house of ${e.more.house} now`],
+  workedoff: e => ['S', ` owed the house of ${e.more.house} nothing any more, and had it said twice`],
+  boughtfree: e => ['S', ' paid for ', 'O', `, who had belonged to the house of ${e.more.house}`],
+  landfree: e => [`the land here belongs to nobody in the city any more${e.n ? `, nor do ${e.n > 1 ? `the ${e.n} houses` : 'the one house'} that did` : ''}`],
 }); // prettier-ignore

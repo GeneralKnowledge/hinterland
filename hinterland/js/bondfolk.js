@@ -2,11 +2,10 @@
 // forearms in the colour of their house. At noon they get their bread at its door, all of them at once, and eat it where they stand; they carry and sweep where
 // others stand about, and do not sit before their door in the evening. Where nearly everybody is like that, the few who are not look it. Nothing is kept here: who belongs to
 // whom is asked of the court every midnight, and the doors of the great houses are the best ones that the city has.
+import { hue } from 'base/bound.js';
 import { hash } from 'base/random.js';
 
 const { hypot, floor, min } = Math,
-  // madder, weld, woad, alder, a green out of two pots, and what is left in the last one
-  COLOURS = [0x7c3a2a, 0x8f7434, 0x3d4f6c, 0x38302c, 0x4a5f3e, 0x62405a],
   NOON = [0.29, 0.37],
   LATE = [0.52, 0.68],
   LONG = 8, // metres along the street to either side of a door where they stand and eat
@@ -31,7 +30,7 @@ export class Bondfolk {
     const { strict } = B,
       ids = Object.keys(B.court.c.houses);
     let n = 0;
-    this.hues = new Map(ids.map(id => [id, COLOURS[(parseInt(id.slice(1)) * 7) % COLOURS.length]]));
+    this.hues = new Map(ids.map(id => [id, hue(id)]));
     for (const m of city.folk) {
       if (m.role) continue;
       const p = T.who(m.i),

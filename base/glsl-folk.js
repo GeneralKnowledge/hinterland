@@ -318,7 +318,9 @@ void main(){
         else if(mk<9.5){m=max(max(step(q.z,-.8)*step(.6,q.y),smoothstep(.36,.29,q.y+r)),step(q.z,-.36)*step(.4,q.y)*step(q.y,.76)*smoothstep(.11,.07,abs(q.x)+r));to=vec3(.24,.115,.035);}
         else if(mk<10.5){m=smoothstep(.06,.2,q.z+r*2.)*smoothstep(.55,.68,q.y+r*2.);to=mix(to,vec3(.03,.02,.016),smoothstep(.57,.66,texture2D(tN,uv*3.1+vC.w*5.3).x));}
         else if(mk<11.5)m=smoothstep(-.55,-.45,q.z+r*2.)*smoothstep(.66,.56,q.z+r*2.);
-        if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5)alb=vec3(.02,.015,.012);
+        else if(mk>13.5){m=smoothstep(.0,.9,sin(q.z*105.+q.y*26.+h1.x*16.+n3.y*3.)+(n2.y-.5)*2.4)*smoothstep(.1,.3,q.y)*.7;to=own*.2;}
+        else if(mk>12.5){m=smoothstep(-.84,-.91,q.z+r);to=vec3(.022,.017,.013);}
+        if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5&&mk<12.5)alb=vec3(.02,.015,.012);
       }
       if(!wet){alb=mix(alb,vec3(.09,.065,.04),smoothstep(.6,.05,q.y+r*4.)*.6*fract(vC.w*7.1));alb=min(alb*.95+.008,vec3(.55));} // mud and dust: nothing is pure white or black
     }

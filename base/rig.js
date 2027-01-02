@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 // The bones, and how they hang together. Legs: right (0), then left (1).
 export const BONES = ['loin', 'pelvis', 'chest', 'neck', 'nape', 'head', 'jaw', 'tail', 'tail2', 'tail3'];
 for (const s of [0, 1]) for (const n of ['blade', 'arm', 'fore', 'cannon', 'hoof', 'thigh', 'shin', 'shank', 'toe', 'ear']) BONES.push(n + s); // prettier-ignore
+BONES.push('snout'); // the front of the face, for those whose muzzle can be longer or shorter (shape.js)
 export const AT = Object.fromEntries(BONES.map((n, i) => [n, i])),
   COUNT = BONES.length;
 
@@ -223,6 +224,7 @@ export function* skinning(rig, { coarse = false } = {}) {
     tint.push(...w);
     face.push(p[2] + p[0] * 0.7, p[1], 90 + tip, 90);
     mat.push(DYE + slot, gloss, 0.4, 0);
+    if (rig.muzzle) k = [...k].flatMap(q => { const u = q[0] === AT.head ? rig.muzzle(p) : 0; return u ? [[q[0], q[1] * (1 - u)], [AT.snout, q[1] * u]] : [q]; }); // prettier-ignore
     const l = [...k].sort((a, b) => b[1] - a[1]).slice(0, 4),
       sum = l.reduce((a, q) => a + q[1], 0) || 1;
     for (let i = 0; i < 4; i++) {
@@ -634,14 +636,16 @@ const listed = (g, c) => {
 };
 
 // How a point of the skin gets to where its bones are. Each bone is two dots of tBone, in the row of whoever it belongs to: how it is turned, and where, and how big.
+// Behind the point of aRow stands which row of tShape is theirs, in 256ths, if they are of another shape than the kind (shape.js): one dot for what is done to each bone.
 export const BENT = /* glsl */ `
 #ifdef BONES
-uniform highp sampler2D tBone;attribute vec4 aBone,aMuch,aTint;attribute float aRow;attribute vec4 aCoat;
+uniform highp sampler2D tBone,tShape;attribute vec4 aBone,aMuch,aTint;attribute float aRow;attribute vec4 aCoat;
 void bent(inout vec3 p,inout vec3 n){
   float fat=mix(.7+.6*fract(aCoat.z),1.,smoothstep(.42,.62,-p.z/(floor(aCoat.y/16.)*.01)));p.x*=fat;n.x/=fat; // how broad it is, its head aside
-  vec3 P=vec3(0.),N=vec3(0.);int row=int(aRow+.5);
+  vec3 P=vec3(0.),N=vec3(0.);int row=int(aRow),own=int(fract(aRow)*256.+.5)-1;
   for(int i=0;i<4;i++){float w=aMuch[i];if(w<=0.)continue;int c=int(aBone[i]+.5)*2;vec4 q=texelFetch(tBone,ivec2(c,row),0),t=texelFetch(tBone,ivec2(c+1,row),0);
-    P+=w*(t.w*(p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p))+t.xyz);N+=w*(n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n));}
+    vec3 a=p,b=n;if(own>=0){vec4 s=texelFetch(tShape,ivec2(c/2,own),0);a=vec3(s.x*p.x,s.y*p.y+s.z*p.z,s.z*p.y+s.w*p.z);b=normalize(vec3(n.x/s.x,vec2(s.w*n.y-s.z*n.z,s.y*n.z-s.z*n.y)/(s.y*s.w-s.z*s.z)));}
+    P+=w*(t.w*(a+2.*cross(q.xyz,cross(q.xyz,a)+q.w*a))+t.xyz);N+=w*(b+2.*cross(q.xyz,cross(q.xyz,b)+q.w*b));}
   p=P;n=normalize(N);
 }
 #endif`;

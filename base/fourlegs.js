@@ -405,6 +405,7 @@ export class Gait {
     } else (S.adj *= exp(-dt * 1.5)), (S.deep *= exp(-dt * 2.5));
     const jaw = max(o.jaw ?? 0, A.jaw);
     child('jaw', 'head', mul(Q[AT.head], qx(-jaw * (rig.open ?? 0.55))));
+    child('snout', 'head', Q[AT.head]);
     // ---- ears: back at a run, each for itself otherwise
     for (const i of [0, 1]) {
       const s1 = i ? -1 : 1,
@@ -576,13 +577,14 @@ export class Gait {
   // into the picture's own numbers: two dots for each bone. x, y, z: where the animal is, measured from where the picture's numbers begin.
   write(out, at, o, x, y, z) {
     const { Q, P, grow } = this,
-      { J } = this.rig,
+      { J, at: lies = J, turn } = this.rig, // shape.js has the last two
       q0 = qy(this.yaw), // of the one posed last
       k = o.size ?? 1;
     for (let b = 0; b < COUNT; b++) {
-      const q = mul(q0, Q[b]),
+      const own = turn?.[NAMES[b]],
+        q = own ? mul(mul(q0, Q[b]), own) : mul(q0, Q[b]),
         g = grow[b] ?? 1,
-        r = turned(q, J[NAMES[b]]),
+        r = turned(q, lies[NAMES[b]]),
         p = turned(q0, P[b]),
         i = at + b * 8;
       out[i] = q[0];

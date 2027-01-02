@@ -671,8 +671,10 @@ export class Small {
       b.run = { from: near, left: R(45, 80) };
       b.goal = null;
     }
+    // it cannot do that for long either: after a hundred metres and more it is no faster than a good dog
+    b.spent = Math.max(0, (b.spent ?? 0) + dt * (b.run ? b.v : -6));
     if (b.run) {
-      v = 19;
+      v = 19 - Math.min(5, b.spent / 60);
       yaw = way(b, b.run.from) + Math.PI + 0.9 * Math.sign(Math.sin(t * 2.3 + b.seed * 9)) * +(Math.sin(t * 4.1 + b.seed * 20) > 0); // prettier-ignore
       low = 0;
       if ((b.run.left -= v * dt) < 0) {
@@ -1253,13 +1255,21 @@ export class Small {
     else if (who.kind === 'crocodile') who.off = 4;
     return who;
   }
+  // What a quick dog might run after: the nearest rabbit or hare that is out, or null. And when it has it: kill(b).
+  quarry(at, r) {
+    let best = null;
+    for (const b of this.shown)
+      if ((b.kind === 'rabbit' || b.kind === 'hare') && !b.fall && !b.in && !b.noose && far(b, at) < r) ((best = b), (r = far(b, at))); // prettier-ignore
+    return best;
+  }
   kill(b) {
-    Object.assign(b, { fall: b.kind === 'crocodile' ? 0.001 : 0.01, gone: 0, v: 0, tip: 0, hop: 0, lie: 0, lunge: 0, meat: b.kind === 'rabbit' ? 1 : 9, y: this.land.h(b.x, b.z) }); // prettier-ignore
+    Object.assign(b, { fall: b.kind === 'crocodile' ? 0.001 : 0.01, gone: 0, v: 0, tip: 0, hop: 0, lie: 0, lunge: 0, meat: b.kind === 'rabbit' ? 1 : b.kind === 'hare' ? 2 : 9, y: this.land.h(b.x, b.z) }); // prettier-ignore
     for (const w of this.near.values())
       if (w?.list.includes(b)) {
         w.list = w.list.filter(q => q !== b);
         this.land.lost?.(w.id);
       }
+    for (const [k, l] of this.hares) if (l.includes(b)) this.hares.set(k, l.filter(q => q !== b)); // prettier-ignore
     this.dead.push(b);
   }
 }

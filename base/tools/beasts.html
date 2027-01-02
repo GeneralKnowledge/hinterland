@@ -124,24 +124,26 @@
     },
     // Two of them at each other (beastfight.js): so many moments of it, from one second to another, from the side of whoever is the first
     // A family: mother, father and young ones of theirs (strain.js). with: the father's kind, if it is another. kin: who of all there might be these two are.
-    kin(kind, { w, h: H, cols = 4, many = 8, kin = 1, mate = kind, view = 300 }) {
+    kin(kind, { w, h: H, cols = 4, many = 8, kin = 1, mate = kind, view = 300, breed, by, wide = 2.9, mix }) {
       const c = document.createElement('canvas'),
         x = c.getContext('2d'),
         said = [];
       c.width = w * cols;
       c.height = H * Math.ceil(many / cols);
-      const mother = strain.found(kind, `kin ${kin}`), father = strain.found(mate, `mate ${kin}`); // prettier-ignore
+      const mother = strain.found(kind, `kin ${kin}`, { breed }), father = strain.found(mate, `mate ${kin}`, { breed: by }); // prettier-ignore
       for (let i = 0; i < many; i++) {
         for (const k in sets) sets[k].draw([]);
         now += 5;
-        const g = i > 1 ? strain.young(mother, father, `child ${i}`) : [mother, father][i],
-          k = i === 1 ? mate : kind,
+        const half = n => strain.young(mother, father, `half ${n}`),
+          // mix=steps: from the one to the other in five steps; mix=second: young of two that are half and half themselves
+          g = mix === 'steps' ? [mother, strain.young(mother, half(1), 'a 2'), half(1), strain.young(half(2), father, 'b 4'), father][i % 5] : mix === 'second' ? strain.young(half(1), half(2), `second ${i}`) : i > 1 ? strain.young(mother, father, `child ${i}`) : [mother, father][i], // prettier-ignore
+          k = i === 1 && !mix ? mate : kind,
           as = bloodOf(k) === 'dog' ? (g.wolf >= 0.5 ? 'wolf' : 'dog') : k,
           p = strain.paint(k, g, i % 2 === 0),
           b = beast(as, { ...p, coat: as === 'wolf' ? p.coat + 1 : p.coat, size: strain.traits(k, g).size * (strain.body(k).high / strain.body(as).high), seed: i * 0.13 });
         for (let j = 0; j < 2; j++) (of(as).draw([b]), (now += 0.03));
         const big = Math.max(strain.body(kind).high, 1.05 * strain.body(mate).high);
-        eye(0, big * 0.9, 0, big * 2.5, view, 0.05, w / H);
+        eye(0, big * 0.9, 0, big * wide, view, 0.05, w / H);
         of(as).draw([b]);
         shot();
         x.drawImage(stage.renderer.domElement, (i % cols) * w, Math.floor(i / cols) * H, w, H);
@@ -181,12 +183,13 @@
       return [c.toDataURL('image/jpeg', 0.92).split(',')[1], said.join(' ')];
     },
     // Frames of one of them doing something. look: so many moments in one strip, or film: pictures a second
-    show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, herd = 1, young = 0.45 }) { // prettier-ignore
+    show(kind, what, { w, h: H, look = 8, film, long: T = 3, from = 0, side = 270, size, slope = 0, pool = 0, cols = 4, v, gear, herd = 1, young = 0.45, breed }) { // prettier-ignore
       Object.assign(lay, { slope, pool });
       stage.settle(0);
       for (const k in sets) sets[k].draw([]);
       const [k, head] = kind.split('+'),
-        b = beast(k, { head: +(head ?? 0), v: 0 }),
+        bred = breed && strain.found(k, 'kin 1', { breed }),
+        b = beast(k, { head: +(head ?? 0), v: 0, ...(bred && { ...strain.paint(k, bred), size: strain.traits(k, bred).size }) }),
         K = KINDS[k],
         n = film ? Math.round((T - from) * film) : look,
         c = document.createElement('canvas'),

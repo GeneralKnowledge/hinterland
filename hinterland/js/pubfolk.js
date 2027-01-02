@@ -28,7 +28,8 @@ export function company(tavern, T) {
   };
   C.sellers = () => {
     void T.hold;
-    const l = T.astray.loot.map(o => ({ ...one(T.ref(o.hands.at(-1)[0])), what: o.what, kept: o.id })); // prettier-ignore
+    // whoever took it may have died or gone away since
+    const l = T.astray.loot.filter(o => T.ref(o.hands.at(-1)[0])).map(o => ({ ...one(T.ref(o.hands.at(-1)[0])), what: o.what, kept: o.id })); // prettier-ignore
     for (const i in T.shops.s) {
       const what = MADE[T.shops.craft(+i)],
         p = what && T.who(+i);

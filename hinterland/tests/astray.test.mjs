@@ -170,3 +170,18 @@ test('every trick has its words, and whoever plays has a slate too', () => {
     'old',
   );
 });
+test('what somebody took who has gone away since is offered to nobody', async () => {
+  const { company } = await import('hinterland/js/pubfolk.js'),
+    { T } = worlds[0],
+    tavern = { cadgers: {} };
+  company(tavern, T);
+  const took = (p, id) => ({ id, what: 'comb', hands: [[T.id(p), 'somebody', T.name, 0, 'taken']] }),
+    at = T.hold && [...T.houses.of.keys()][0],
+    { grown } = T.astray.s;
+  T.astray.s.grown = [at, 'h999999'];
+  Object.defineProperty(T.astray, 'T', { configurable: true, value: { kept: { all: [took(at, 1), took('h999999', 2)] } } }); // prettier-ignore
+  const l = tavern.cadgers.sellers().filter(o => o.kept);
+  delete T.astray.T;
+  T.astray.s.grown = grown;
+  assert.deepEqual(l.map(o => o.kept), [1]); // prettier-ignore
+});

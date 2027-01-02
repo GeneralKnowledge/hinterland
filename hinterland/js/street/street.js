@@ -90,6 +90,7 @@ export class StreetLife {
       cases: () => city.trade?.cases[city.name],
       crowd: () => (city.trade && !this.before() ? city.thousand.astray : null),
       // the court, the hall and the papers of the city (../offices.js); the years before the game are not their business
+      past: () => this.before(),
       offices: () => (city.trade && !this.before() ? city.offices.gives() : null),
       you: () => !!this.you?.(),
       // the days before the game are not news any more

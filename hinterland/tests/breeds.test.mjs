@@ -26,7 +26,7 @@ const SHAPES = [
   ...L(3, i => paint('dog', mast(i)).shape),
   ...L(4, i => paint('dog', half(i)).shape),
   ...L(6, i => paint('dog', found('dog', `y${i}`)).shape),
-  ...L(24, i => coded(Object.fromEntries(['legs', 'muzzle', 'ears', 'tail', 'chest', 'heavy'].map((k, j) => [k, ((i * 7 + j * 11 + i * j) % 5) / 2 - 1])))),
+  ...L(24, i => coded(Object.fromEntries(['legs', 'muzzle', 'ears', 'tail', 'chest', 'heavy', 'hair'].map((k, j) => [k, ((i * 7 + j * 11 + i * j) % 5) / 2 - 1])))),
 ]; // prettier-ignore
 
 test('an ordinary dog is as it was drawn, and every other stands on its feet as high as it', () => {
@@ -142,11 +142,18 @@ test('whatever its shape, it walks, runs, lies down and drinks as a dog does', (
   }
 });
 
+test('a shaggy one is shaggy and a smooth one smooth, out of the same skin', () => {
+  const hair = g => shaped(MENAGERIE.dog[0], paint('dog', g).shape).hair,
+    l = b => L(40, i => hair(found('dog', `${b}${i}`, { breed: b })));
+  assert.ok(mean(l('sheepdog')) > 0.9 && mean(l('terrier')) > 0.4 && Math.max(...l('greyhound')) < 0.05);
+  // what comes of a smooth and a shaggy one is neither
+  const m = mean(L(60, i => hair(young(grey(i), found('dog', `s${i}`, { breed: 'sheepdog' }), `x${i}`))));
+  assert.ok(m > 0.03 && m < 0.6, String(m));
+});
+
 test('a breed breeds true; of two of them come young between them, and in the next litter all sorts', () => {
-  for (const [name, one] of [
-    ['greyhound', grey],
-    ['mastiff', mast],
-  ]) {
+  for (const name in BREEDS) {
+    const one = i => found('dog', `${name}${i}`, { breed: name });
     // prettier-ignore
     const l = L(60, i => young(one(i), one(i + 60), `p${i}`));
     assert.ok(l.every(g => likeness(g)[0]?.[0] === name && likeness(g)[0][1] > 0.84 && !likeness(g)[1]), name); // prettier-ignore
@@ -170,6 +177,12 @@ test('they are what the books say, and each has its catch', () => {
   assert.ok(of(mast, 'high') > 0.7 && of(mast, 'weight') > 54 && of(mast, 'weight') < 100);
   assert.ok(of(grey, 'top') > 17 && of(mast, 'top') < 10.5);
   assert.ok(of(grey, 'wind') < 0.8 && of(mast, 'feed') > 1.8);
+  const t = (b, k) => of(i => found('dog', `${b}${i}`, { breed: b }), k);
+  assert.ok(
+    t('scent hound', 'nose') > 1.6 && t('scent hound', 'calm') < 0.45 && t('scent hound', 'weight') > 22,
+  );
+  assert.ok(t('sheepdog', 'herds') > 0.85 && t('sheepdog', 'calm') > 0.75 && t('sheepdog', 'weight') < 25);
+  assert.ok(t('terrier', 'high') < 0.37 && t('terrier', 'weight') < 9 && t('terrier', 'feed') < 0.5);
   // a strand from before there were breeds says nothing of its shape: then it is an ordinary one
   const old = { a: found('dog', 'x').a.slice(0, 29), b: found('dog', 'x').b.slice(0, 29), wolf: 0, gen: 1 };
   assert.ok(['legs', 'muzzle', 'ears', 'tail', 'chest'].every(k => Math.abs(decoded(paint('dog', old).shape)[k]) < 0.06)); // prettier-ignore
@@ -233,4 +246,70 @@ test('wolves think better of a mastiff, and not of a greyhound; and it eats for 
 });
 test('there are breeds, and each says where it stands on a strand', () => {
   for (const [name, b] of Object.entries(BREEDS)) for (const v of Object.values(b.is)) assert.ok(v >= 0 && v <= 1, name); // prettier-ignore
+});
+
+test('a small one goes down after rabbits and for rats; it has some, and nobody else tries', () => {
+  let down = 0,
+    had = 0;
+  for (let n = 0; n < 12; n++) {
+    const w = walk('terrier', n, { places: 'burrow' });
+    w.g.smalls.land.places = kind => (kind === 'burrow' ? [{ id: 'f', x: 12, z: 0 }] : []);
+    w.g.date = () => 40 + n;
+    const g = w.go(25);
+    down += +!!g.st.seen['hound earth'];
+    had += g.smalls.dead.filter(b => b.kind === 'rabbit' && b.meat === 1).length;
+    w.done();
+  }
+  assert.ok(down > 8 && had > 0 && had < 12, `${down} went down, ${had} rabbits`);
+  const w = walk('scent hound', 1, { places: 'burrow' }).go(20);
+  assert.ok(!w.st.seen['hound earth']);
+  const r = walk('terrier', 3, { places: 'rats' });
+  r.g.smalls.land.places = kind =>
+    kind === 'rats' ? L(6, i => ({ id: `r${i}`, x: 6 + i, z: 3 * (i % 2), r: 2.5 })) : [];
+  r.g.smalls.land.dark = () => 1;
+  r.go(40);
+  assert.ok(
+    r.g.smalls.dead.some(b => b.kind === 'rat' && !b.meat),
+    'no rats',
+  );
+  r.done();
+});
+test('one that reads sheep fetches what has strayed, once, and leaves alone what somebody has put there', () => {
+  const brings = (breed, more) => {
+    const w = walk(breed, 2),
+      { g } = w,
+      { yard } = g,
+      o = { id: 'ewe', kind: 'sheep', x: 30, z: 8, led: null, since: 0, ...more },
+      b = { x: 30, z: 8, v: 0 };
+    let who = null;
+    yard.s.away.push(o);
+    yard.lead = (id, f) => (assert.equal(id, 'ewe'), (who = f), true);
+    const { get } = yard.farm.loose;
+    yard.farm.loose.get = id => (id === 'ewe' ? b : get.call(yard.farm.loose, id));
+    const own = yard.s.away.filter(o => o.id !== 'ewe');
+    for (let i = 0; i < 60 * 30; i++) {
+      yard.farm.update(1 / 30, g.st, 0, [], own.map(o => ({ ...o, led: () => ({ x: 0, z: 0, yaw: 0, y: 0 }) }))); // prettier-ignore
+      const to = who?.();
+      if (to) {
+        assert.ok(to.driven);
+        const d = Math.hypot(b.x, b.z);
+        b.x -= (b.x / d) * 0.05;
+        b.z -= (b.z / d) * 0.05;
+      }
+      g.hound.update(1 / 30);
+    }
+    w.done();
+    return { at: Math.hypot(b.x, b.z), who, said: g.said.filter(s => /brought you a sheep/.test(s)).length };
+  };
+  const a = brings('sheepdog');
+  assert.ok(a.at < 5.5 && !a.who && a.said === 1, JSON.stringify(a));
+  assert.ok(brings('sheepdog', { held: true }).at > 25);
+  assert.ok(brings('greyhound').at > 25);
+});
+test('a nose is worth a long way', () => {
+  const reach = breed => {
+    const w = walk(breed, 4).go(0.2);
+    return w.hound.reach({ x: 0, z: 0 }, { x: 5, z: 5 });
+  };
+  assert.ok(reach('scent hound') > 1.4 * reach() && reach('greyhound') < 0.8 * reach());
 });

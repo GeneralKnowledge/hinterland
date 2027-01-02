@@ -1,10 +1,10 @@
 // Breeding in the real game (js/breeding.js): a she-wolf and a dog, their young, a mare and a foal, a cow that gives more than the grass she stands in. LOOK=folder keeps pictures.
-//   node hinterland/tools/breeding.mjs [dogs,horses,cows,village]
+//   node hinterland/tools/breeding.mjs [dogs,breeds,horses,cows,village]
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const { LOOK, SIZE = '960x600', SCALE = 1 } = process.env,
-  only = process.argv[2]?.split(',') ?? ['dogs', 'horses', 'cows', 'village'],
+  only = process.argv[2]?.split(',') ?? ['dogs', 'breeds', 'horses', 'cows', 'village'],
   [width, height] = SIZE.split('x').map(Number),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
@@ -126,6 +126,38 @@ if (only.includes('dogs')) {
   console.log(JSON.stringify(u[0]));
   await heard();
   await look('wolfdogs', { ...u[1], yaw: 0.3, d: 5 });
+}
+if (only.includes('breeds')) {
+  // a greyhound, a mastiff and a cross of the two beside each other, and what the page says of the first two
+  const r = await run(async () => {
+    const S = await import('base/strain.js'),
+      [a, b] = [S.found('dog', 'kin 11', { breed: 'greyhound' }), S.found('dog', 'mate 11', { breed: 'mastiff' })],
+      l = [a, S.young(a, b, 'half 1'), b].map((genes, i) => own('dog', ['Swift', 'Both', 'Bear'][i], i !== 2, 1.5 * (i - 1), -5, { genes, coat: S.paint('dog', genes).coat })); // prettier-ignore
+    goes(1);
+    const c = l.map(o => game.breeding.card(o));
+    Object.assign(window, { c, l });
+    game.breeding.look(c[2]);
+    const pages = [page()];
+    game.breeding.look(c[0]);
+    pages.push(page());
+    return {
+      pages,
+      guard: ((l[2].led = 'you'), goes(1), game.hound.guard),
+      at: { x: game.st.x, z: game.st.z - 5 },
+    };
+  });
+  console.log(r.pages.join('\n\n'), '\n', r.guard);
+  say(/A mastiff, as anybody/.test(r.pages[0]) && /A greyhound, as anybody/.test(r.pages[1]), 'one sees what they are'); // prettier-ignore
+  say(r.guard > 0.5, 'and wolves do as well');
+  await sheet('page-greyhound');
+  await run(() => {
+    l[2].led = null;
+    game.shell.play();
+    l.forEach((o, i) =>
+      Object.assign(game.yard.farm.find(o.id), { x: game.st.x + 1.5 * (i - 1), z: game.st.z - 5, yaw: 1.2 }),
+    );
+  });
+  await look('breeds', { ...r.at, yaw: 0.2, d: 4.2, pitch: -0.16 });
 }
 if (only.includes('horses')) {
   const r = await run(() => {

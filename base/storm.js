@@ -20,7 +20,9 @@ const { sin, cos, hypot, atan2, min, max, abs, sqrt, floor, ceil } = Math,
   GAP = 1.35, // from one on a ladder to the next
   POURS = 2.4,
   STROKE = 2.5; // from one blow of the ram to the next
-const clamp = (v, a, b) => max(a, min(b, v));
+const clamp = (v, a, b) => max(a, min(b, v)),
+  // how far towards the teeth somebody can stand: their shoulder is against the stone, and not in it
+  lip = R => R.out - 0.64;
 
 export class Storm {
   constructor(battle, { up, ground, inside, runs, gate }) {
@@ -109,7 +111,7 @@ export class Storm {
   }
   // Up there, to look after so much of it.
   holds(m, run, u) {
-    const p = this.at(run, u, run.out - 0.55);
+    const p = this.at(run, u, lip(run) - 0.1);
     Object.assign(m, {
       ...p,
       yaw: atan2(-run.nx, -run.nz),
@@ -398,7 +400,7 @@ export class Storm {
       if (foes.length && !(m.dares > 0)) {
         v = 0;
         m.climbs = 0;
-        if (battle.r() < dt * (0.22 + 0.4 * m.skill) * (foes.some(q => q.stun > 0 || q.lands > 0) ? 2 : 1))
+        if (battle.r() < dt * (0.34 + 0.5 * m.skill) * (foes.some(q => q.stun > 0 || q.lands > 0) ? 2 : 1))
           m.dares = 1.6;
       } else v *= 1.25;
     }
@@ -406,7 +408,7 @@ export class Storm {
     m.k = min(m.k + v * dt, room);
     if (m.k >= 1 && !(foes.length > 2 && !(m.dares > 0))) {
       // over the edge, and on his feet among them
-      const p = this.at(run, L.u, run.out - 0.75);
+      const p = this.at(run, L.u, lip(run) - 0.1 - 0.5 * battle.r());
       Object.assign(m, { ladder: null, top: run, x: p.x, z: p.z, lift: 0, k: 0, tilt: 0, climbs: 0, storms: { kind: 'holds', run, u: L.u, ours: true }, next: 0.1, heart: max(m.heart, 0.75) }); // prettier-ignore
       this.count.over++;
       this.onOver?.(m);
@@ -606,12 +608,12 @@ export class Storm {
       }
       // to the ladder that is nearest, if anybody comes up it; otherwise to their own place at the edge
       let u = S.u,
-        v = S.run.out - 0.55,
+        v = lip(S.run) - 0.08,
         best = 9;
       for (const L of this.ladders) {
         if (L.run !== S.run || (L.state !== 'stands' && L.state !== 'rises')) continue;
         const d = abs(L.u - S.u);
-        if (d < best) ((best = d), (u = L.u + clamp(S.u - L.u, -1, 1) * 0.75), (v = S.run.out - 0.45));
+        if (d < best) ((best = d), (u = L.u + clamp(S.u - L.u, -1, 1) * 0.75), (v = lip(S.run)));
       }
       const p = this.at(S.run, u, v);
       goes(p.x, p.z, 2, atan2(-S.run.nx, -S.run.nz));
@@ -676,9 +678,9 @@ export class Storm {
       const thrown = m.back > 0 || m.flat > 0 || m.stun > 0.3 || m.fire?.much > 0.3;
       if (v < R.in && (thrown || v < R.in - 0.6)) return this.#lets(m, [-R.nx * 1.9, 0.5, -R.nz * 1.9]);
       // on the outside there are teeth, and low places between them
-      if (v > R.out && (m.back > 0 || m.fire?.much > 0.4) && this.battle.r() < 0.12) return this.#lets(m, [R.nx * 2.1, 1.1, R.nz * 2.1]); // prettier-ignore
+      if (v > lip(R) + 0.04 && (m.back > 0 || m.fire?.much > 0.4) && this.battle.r() < 0.12) return this.#lets(m, [R.nx * 2.1, 1.1, R.nz * 2.1]); // prettier-ignore
       const a = clamp(u, 0.4, R.L - 0.4),
-        b = clamp(v, R.in + 0.04, R.out - 0.04);
+        b = clamp(v, R.in + 0.04, lip(R));
       if (a !== u || b !== v) Object.assign(m, this.at(R, a, b));
       // whoever runs goes down by the tower at the end of it
       if (m.mode === 'flee' && (u < 1.6 || u > R.L - 1.6)) m.mode = 'gone';

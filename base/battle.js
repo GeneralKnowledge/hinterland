@@ -884,6 +884,7 @@ export class Battle {
     }
     m.x += m.vx * dt;
     m.z += m.vz * dt;
+    if (this.blocks && !m.ladder && !m.top && !m.sails && !m.serves) this.blocks.keep(m, this.up(m.x, m.z), dt, { goes: !held && !(m.back > 0) }); // prettier-ignore
     if (m.mode !== 'fight' || held) return;
     const foe = this.foe(m);
     if (m.lands > 0) {

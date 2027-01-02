@@ -381,6 +381,7 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
 - Whoever is seen walking steps round trunks and rocks: `base/aside.js`, which `People` in `base/people.js` asks for everybody near, in a fight too. What stands in the way
   is `stage.inWay` in `js/game/country.js`. A band with somewhere to be (`goal` in `base/trade.js`) takes the way `js/lead.js` finds, by the road where that is quicker: on one they make
   1.2 of their pace, in the wood 0.8. It is looked for only when somebody is near enough to see them.
+- Nobody who fights, is shoved or falls goes through a wall: `base/stops.js`, which gets what stands there from `stage.walls` (`js/game/country.js`). On top of a city wall `keep()` in `base/storm.js` does it.
 - And they weave through each other: `base/weave.js`, only in how they are drawn, up to 1.5 m beside their place by the hour. `stage.others` in `js/game/country.js` says who else is about
   (the traveller, donkeys, carts, the people of other parts). The packed street under "Try the fighting" is `js/throngs.js`; `tools/weave.mjs` measures how straight everybody walks and how often
   through somebody. Whoever must be on their exact spot while they move has `exact: true`.

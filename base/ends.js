@@ -51,6 +51,7 @@ export class Topples {
       ring = [],
       flung = null,
       floor = null,
+      stops = null,
     } = {},
   ) {
     const v = [hit?.dx ?? 0, (hit?.dy ?? 0) * 0.4, hit?.dz ?? 0],
@@ -58,7 +59,7 @@ export class Topples {
       n = (1.5 + 1.9 * min(1.7, weight)) / l,
       part = hit?.part === 'leg' ? (hit.side > 0 ? 'legR' : 'legL') : hit?.part === 'head' || hit?.part === 'neck' ? 'head' : 'body'; // prettier-ignore
     // flung: by more than a blow, [x, y, z] metres a second, all of them at once; floor(x, z): how high the ground is there, against where they stood
-    this.T = new Tumble(pose, at, flung ? { part: 'whole', to: flung, low: hit.part === 'leg', tone, awake, who, ring, floor } : { part, to: v.map(e => e * n), vx, vz, tone, awake, who, ring }); // prettier-ignore
+    this.T = new Tumble(pose, at, flung ? { part: 'whole', to: flung, low: hit.part === 'leg', tone, awake, who, ring, floor, stops } : { part, to: v.map(e => e * n), vx, vz, tone, awake, who, ring, stops }); // prettier-ignore
     this.#says();
   }
   #says() {

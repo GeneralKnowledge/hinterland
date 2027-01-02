@@ -252,6 +252,15 @@ export class Tumble {
         const m = (blow.half - (blow.wide ?? 0.1)) / this.tall;
         for (let i = 0; i < N * 3; i++) if (i % 3 !== 1) p[i] = max(-m, min(m, p[i]));
       }
+      // nor through a wall: stops(x, y, z), in metres, gives how far out of it that point has to come (stops.js)
+      if (blow.stops)
+        for (let i = 0; i < N; i++) {
+          const q = blow.stops(p[i * 3] * this.tall, p[i * 3 + 1] * this.tall, p[i * 3 + 2] * this.tall, [
+            o[i * 3] * this.tall,
+            o[i * 3 + 2] * this.tall,
+          ]);
+          if (q) ((p[i * 3] += q[0] / this.tall), (p[i * 3 + 2] += q[1] / this.tall));
+        }
       // nobody falls through whoever stands there
       for (const O of blow.ring ?? [])
         for (let i = 0; i < N; i++) {

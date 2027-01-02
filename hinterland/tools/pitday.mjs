@@ -1,6 +1,6 @@
 // An ordinary day behind a fighting pit, from the second morning on, with everything in it that is done with one's own hands: whether each of them can be begun, goes on, comes
 // to its end and leaves something behind, and what it looks like.
-//   node hinterland/tools/pitday.mjs [seed] [which, which]     which: wash, straw, bread, ring, sand, water, pot, sack, dummy, stones, rope, rounds, noon, bath; all of them unless said
+//   node hinterland/tools/pitday.mjs [seed] [which, which]     which: wash, straw, bread, ring, sand, water, pot, sack, dummy, stones, rope, rounds, noon, bath, and with somebody else: light, feet, drill, hard; all of them unless said
 // WHO=phone: on an upright telephone. LOOK=folder keeps pictures. DAYS=n: first lives so many days in which nothing is done, and says what has come of it.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -84,8 +84,16 @@ await p.evaluate(
       return !!b;
     };
     window.wait = ms => new Promise(r => setTimeout(r, ms));
+    // by the stick, as far as the boxing is concerned
+    const walks = pit.walks.bind(pit);
+    pit.walks = (dt, want) => {
+      const on = walks(dt, want);
+      if (on && pit.mat && window.steers) [pit.you.does.on, pit.you.does.by] = steers;
+      return on;
+    };
+    window.pages = (await import('./js/game/behind.js')).behind(game, pit.behind);
     window.morning = async () => {
-      (await import('./js/game/behind.js')).behind(game, pit.behind).sleeps();
+      pages.sleeps();
       await wait(900);
       for (let i = 0; i < 4 && shell.sheet; i++) {
         window.woke = document.querySelector('.leaf:not([hidden])')?.innerText;
@@ -95,7 +103,8 @@ await p.evaluate(
     };
     window.you = () => {
       const { you, work } = pit.rules.back;
-      return { hour: +pit.hour.toFixed(3), coin: st.bag.coin, skill: you.skill, strong: you.strong, tough: you.tough, quick: you.quick, worn: you.worn, today: you.today, had: you.had, left: { ...work.left }, who: { ...work.who }, by: { ...work.s.by }, favour: work.favour }; // prettier-ignore
+      const { knows } = pit.rules.back;
+      return { knows: { ...knows }, with: JSON.stringify(pit.rules.back.s.with ?? {}), hurt: { ...you.hurt }, hour: +pit.hour.toFixed(3), coin: st.bag.coin, skill: you.skill, strong: you.strong, tough: you.tough, quick: you.quick, worn: you.worn, today: you.today, had: you.had, left: { ...work.left }, who: { ...work.who }, by: { ...work.s.by }, favour: work.favour }; // prettier-ignore
     };
     // at work in a place that is walked about in: straight there, as if it had been walked
     window.sweeps = async what => {
@@ -132,6 +141,12 @@ const todo = {
   rope: [() => (at(S().rope.x, S().rope.z), act(/rope/))],
   rounds: [() => (at(S().sand[0], S().sand[2] + 1.5), act(/Run/))],
   noon: [() => (at(S().table[2].x, S().table[2].z), act(/^Sit down and eat/)), 8, 34, () => act(/Get up/)],
+  ...Object.fromEntries([['light', /Lightly/], ['feet', /Only the feet/], ['drill', /show you/], ['hard', /evening/]].map(([name, like]) => [name, [new Function(`const id = pit.rules.back.lives.find(id => id !== 'you' && pit.rules.fit(pit.rules.man(id))), o = pit.behind.is.get(id);
+    pit.rules.back.turns(id, 'you', 0.4);
+    at(S().sand[0], S().sand[2] + 1.2);
+    pit.behind.callers.clear(60);
+    pages.sand(id);
+    return null;`), 0, 0, new Function(`return page(${like})`)]])), // prettier-ignore
   bath: [() => (at(S().bath.x + 0.9, S().bath.z + 0.6), act(/tub/)), 6, 20],
 };
 await p.evaluate(() => {
@@ -146,7 +161,7 @@ for (const [name, [begin, mid = 0, rest = 0, end]] of Object.entries(todo)) {
       said.length = 0;
       if (name === 'noon') game.st.T = Math.floor(game.st.T) + 0.29;
       if (name === 'pot' && pit.hour < 0.16) game.st.T = Math.floor(game.st.T) + 0.17;
-      if (/sack|stones|rope|rounds/.test(name)) pit.rules.back.you.today = 0;
+      if (/sack|stones|rope|rounds|light|feet|drill|hard/.test(name)) pit.rules.back.you.today = 0;
       pit.behind.callers.clear(30);
       window.was = you();
       return (0, eval)(`(${f})`)();
@@ -195,7 +210,21 @@ for (const [name, [begin, mid = 0, rest = 0, end]] of Object.entries(todo)) {
               if (T.full) (at((q.x + S().butt.x) / 2, pit.behind.plan.door[1] - 0.8), goes(0.2));
             }
           } else if (name === 'pot') goes(4, t => void pit.strike());
-          else if (/sack|dummy/.test(name)) {
+          else if (/light|feet|drill|hard/.test(name)) {
+            let c = 0;
+            goes(4.3, () => {
+              const { does, man: M } = pit.you ?? {};
+              if (!M || !pit.mat) return false;
+              const { kind, what } = pit.mat.L,
+                want = kind === 'feet' ? 1.2 : ({ hooks: 0.72, reach: 1, kicks: 1.14 }[what] ?? 0.9),
+                D = M.D ?? 2;
+              window.steers = [Math.max(-1, Math.min(1, (D - want) * 3)), 0.1];
+              steers[1] =
+                kind === 'feet' && (Math.max(Math.abs(M.x), Math.abs(M.z)) > 1.7 || D < 1.1) ? 0.8 : 0.1;
+              if (kind !== 'feet' && --c < 0 && D < want + 0.12 && M.wind > 0.3)
+                ((c = 12), what === 'kicks' ? (does.next = 'frontkick') : pit.strike());
+            });
+          } else if (/sack|dummy/.test(name)) {
             let c = 0;
             goes(4.3, () => {
               const { does, man: M } = pit.you ?? {};

@@ -1,5 +1,6 @@
 // Those who come up to whoever plays in the yard behind a fighting pit (base/pitcalls.js says who has a reason to, and what becomes of it): how they walk there, what they
 // call out, what they say when they are heard out, and what one can answer. One at a time, and not while anything else is going on.
+import { LACKS } from './pitwords.js';
 import { behind } from './game/behind.js';
 
 const { hypot, atan2 } = Math,
@@ -37,6 +38,18 @@ function words(c, { calls, name, bag, spars }) {
         ['You know how it is done', () => (calls.had('shows'), '“Good,” they say, and do not believe a word. “The sack is over there. So is the priest, if you want one.”')], // prettier-ignore
       ],
       off: '“Later, then. It will not get easier.”',
+    }),
+    again: () => ({
+      hail: c.n > 6 ? '“Well?”' : c.n > 3 ? '“The sand is free. Come on.”' : '“The same again as yesterday?”',
+      says: [
+        { spars: `${n} has wound the rags round both hands already, and holds out two for you. ${c.n > 4 ? 'They have stopped asking whether you want to. They ask whether you are ready.' : '“Not hard. I want to try something.”'}`, hard: `“Nobody pays either of us tonight,” says ${n}. “So let us do it properly for once. I will not be offended.”`, feet: `“${LACKS.feet}” ${n} says it kindly. “Nobody hits. Only the feet. Come.”`, drill: `“${c.lacks === c.what ? LACKS[c.what] : 'You are not as bad as you were.'}” ${n} has thought about it. “I will show you something. The same thing, until you hate it.”` }[c.how], // prettier-ignore
+      ],
+      ways: [
+        ['Go with them', () => (calls.had('again'), spars(c.id, c.how, c.what))],
+        ...(c.how === 'hard' ? [['“Not so hard.”', () => (calls.had('again'), spars(c.id, 'spars'))]] : []),
+        ['“Not today.”', () => (calls.had('again'), calls.back.puts(c.id), c.n > 4 ? `${n} unwinds the rags again, slowly, so that you can see it.` : `“Then I shall hit the sack,” says ${n}. “It talks less.”`)], // prettier-ignore
+      ],
+      off: '“Tomorrow, then.”',
     }),
     turn: () => ({
       hail: { water: '“The butt is empty. It is your turn.”', sand: '“You have the broom today.”', ring: '“The ring. It is your turn, and it was not a tidy night.”', pot: '“You are at the pot today. Before noon, if you please.”' }[c.what], // prettier-ignore
@@ -163,7 +176,7 @@ export class Callers {
       const c = P.calls.next(house.hour);
       if (!c || (this.sent?.[c.kind] ?? -9) > g.date() - 0.05) return;
       const name = id => P.name(id).replace(/,.*$/, '').replace(/^./, a => a.toUpperCase()); // prettier-ignore
-      this.now = { c, id: c.id, t: 0, x, z, w: words(c, { calls: P.calls, name, bag: g.st.bag, spars: (id, kind) => void this.#sand(id, kind) }) }; // prettier-ignore
+      this.now = { c, id: c.id, t: 0, x, z, w: words(c, { calls: P.calls, name, bag: g.st.bag, spars: (id, kind, what) => void this.#sand(id, kind, what) }) }; // prettier-ignore
       return;
     }
     if (!this.#free()) return;
@@ -251,7 +264,7 @@ export class Callers {
     if (saw && saw.first !== !!g.st.first) g.view(saw.first);
   }
   // On to the sand with them, and what is said when it is over.
-  #sand(id, kind) {
+  #sand(id, kind, what) {
     const { house, yard } = this,
       { g, rules: P } = house,
       n = P.name(id).replace(/,.*$/, '');
@@ -259,6 +272,6 @@ export class Callers {
     this.rest = QUIET * 0.7;
     g.shell.play();
     this.#sees();
-    yard.onSand(id, kind, n);
+    yard.onSand(id, kind, n, what);
   }
 }

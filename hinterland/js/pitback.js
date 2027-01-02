@@ -1,5 +1,7 @@
 // The yard behind a fighting pit (base/pityard.js), as one sees it: who lives there (base/pitlife.js), what each of them does at this hour, and what whoever plays can do
 // there. The great room in front is pit.js; this is asked by it, each frame, for whom to draw and what is in reach. Where they are matters to nobody but the eye.
+import { ENOUGH } from 'base/practice.js';
+import { GIVES, GROWN, LACKS } from './pitwords.js';
 import { lifted } from 'base/acts.js';
 import { Bout } from 'base/boxing.js';
 import { KIT } from 'base/clothes.js';
@@ -466,17 +468,29 @@ export class Behind {
     const over = (_, { men: [me] }) => {
       const { hurt } = back.you;
       if (me.hurt.handR > 0.1) hurt.handR = max(hurt.handR ?? 0, me.hurt.handR);
-      if (L.landed > 4) this.trained('sack', L.well, n(L));
+      if (L.landed > 4) this.trained('sack', L.well, n(L), me.did);
     };
     if (!house.spars(null, kind, over, { ring }, does => (L = new BagWork({ seed, you: house.yours(), from, bag: this.bag, does, fixed })))) return false; // prettier-ignore
     house.mat.at = q;
     return true;
   }
   // What came of it: a little, or a little more.
-  trained(what, well, words) {
+  trained(what, well, words, did) {
     const { back, g } = this;
-    if (back.trains(what, null, well) && words) g.hint(words + (back.you.today === 3 ? ' That is enough for one day.' : ''), 6); // prettier-ignore
+    if (back.trains(what, null, well)) {
+      if (did) back.does(did, 0.8); // nobody hits back
+      this.#came(words);
+    }
     g.life.now?.told?.(`Trained (${what}), ${Math.round(well * 100)} of 100`);
+  }
+  // What came of an hour of it, and what of that one notices.
+  #came(words) {
+    const { back, g } = this,
+      { you, grown } = back,
+      best = [...grown].sort((a, b) => b.step - a.step)[0];
+    if (words) g.hint(words + (you.today === ENOUGH ? ' That is enough for one day.' : ''), 6);
+    if (best) g.hint(GROWN[best.what][best.step - 1], 7);
+    if (you.strained) g.hint(GIVES[you.strained], 7);
   }
   // One piece of work is done, and somebody has looked at it.
   paid(got, words) {
@@ -484,12 +498,20 @@ export class Behind {
     g.hint(`${words} ${got?.coin ? 'A coin is put into your hand' : 'They will owe you the coin, they say'}${got?.off ? ', and a thumb goes over your name on the slate' : ''}.`, 7); // prettier-ignore
     g.life.now?.told?.(`Worked; the house thinks ${Math.round(back.work.favour * 100)} of 100`);
   }
+  #after(kind, n, over, L, times) {
+    if (over.how === 'down') return over.won ? `${n} sits there, and laughs, and spits something into the sand. “Good. GOOD. Do that in the evening.”` : `You look at the roof. ${n}’s face comes into it. “Too hard?” they ask, and hold out a hand.`; // prettier-ignore
+    if (kind === 'feet') return L.well > 0.85 ? `“I have been running after you the whole time,” says ${n}. “That is the idea.”` : L.well > 0.4 ? `“Half of it you were where you should be,” says ${n}. “That is half of it more than most.”` : `“I could have had you whenever I wanted,” says ${n}. “Again tomorrow.”`; // prettier-ignore
+    if (kind === 'drill') return L.well > 0.9 ? `“Now you have got it. Now forget it again, and do it.” ${n} rubs their arms.` : `“It will come,” says ${n}. “Or it will not. It came to me, and I am stupid.”`; // prettier-ignore
+    if (kind === 'hard')
+      return `You are both bleeding somewhere. ${n} leans against you for a moment, or you against ${n}.`;
+    return times > 5 ? `You have both known beforehand what the other one would do, half of the time. ${n} nods, and goes to get water for two.` : `${n} has hit you where you leave yourself open, and then again, and then has told you why. “${LACKS[this.back.lacks]}”`; // prettier-ignore
+  }
   // On to the sand with one of them: they show how it is done, or it is for practice, or it is meant (lesson.js). n: their name
-  onSand(id, kind, n) {
+  onSand(id, kind, n, what) {
     const { house, back, g } = this,
       { calls } = house.rules,
       foe = calls.foe();
-    return house.spars(id, kind, (over, bout) => {
+    const done = (over, bout, lesson) => {
       const [me] = bout.men;
       // they stand where it has left them
       const o = this.is.get(id),
@@ -501,12 +523,22 @@ export class Behind {
         g.hint(over.won ? `${n} sits up, and feels for a tooth. Somebody from the house has come running with a bucket. “Not for NOTHING,” they shout. “Tonight! When they have PAID!”` : `You look at the roof for a while. “That was for nothing,” says somebody from the house, and pours a bucket over you. “Do it again tonight, and you get coin for it.”`, 8); // prettier-ignore
         return;
       }
-      if (over.how !== 'left') back.trains('spars', id);
+      if (over.how !== 'left' && kind === 'shows') back.trains('spars', id);
       back.turns(id, 'you', 0.06);
+      if (kind !== 'shows' && over.how !== 'left') {
+        if (kind === 'hard') {
+          // as if it were evening: what it has left is still there tomorrow
+          back.you.worn = Math.max(back.you.worn, Math.round(70 * me.worn) / 100);
+          for (const k in me.hurt) if (me.hurt[k] > 0.15) back.you.hurt[k] = Math.max(back.you.hurt[k] ?? 0, Math.round(60 * me.hurt[k]) / 100); // prettier-ignore
+        }
+        back.spars(id, lesson.did, { spars: 'light', drill: 'shown' }[kind] ?? kind, lesson.well);
+        return this.#came(this.#after(kind, n, over, lesson, back.partner(id).n));
+      }
       if (kind !== 'shows') return g.hint(over.how === 'left' ? '“As you like,” says ' + n + '.' : `${n} has hit you where you leave yourself open, and then again, and then has told you why.`, 6); // prettier-ignore
       const f = foe && foe !== id && house.rules.name(foe).replace(/,.*$/, '');
       g.hint(`“You are not hopeless,” says ${n}.${f ? ` “It is ${f} tonight, and you two are the first.` : ' “'} Until the lamps are lit the day is yours: the sack, the stones, the rope. Three times, more does not help. And eat something.”`, 11); // prettier-ignore
-    });
+    };
+    return house.spars(id, kind, done, { what });
   }
   // An hour goes by there, or a night: whoever plays is where they were, and everybody else is somewhere.
   passes(to, words) {

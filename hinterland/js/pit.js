@@ -692,7 +692,7 @@ export class PitHouse {
     this.mat = null;
     this.you = this.signed ?? null;
     g.life.now?.told?.(`On the sand (${L.kind}): ${L.over.how}`);
-    mat.done?.(L.over, bout);
+    mat.done?.(L.over, bout, L);
   }
   // In place of walking, and of the buttons. want: { x: to the right, z: backwards }. Returns whether it was for the ring.
   walks(dt, want) {
@@ -729,7 +729,8 @@ export class PitHouse {
     if (this.toil) return true;
     if (!this.boxing) return false;
     const { does, man: M } = this.you;
-    does.next = M.o.style === 'sticks' ? 'stick' : (M.D ?? 2) < 0.8 ? 'uppercut' : 'swing';
+    // with the stick back it is a foot into the belly, to one side one into the thigh
+    does.next = M.o.style === 'sticks' ? 'stick' : does.on < -0.45 ? 'frontkick' : abs(does.by) > 0.55 ? 'legkick' : (M.D ?? 2) < 0.8 ? 'uppercut' : 'swing'; // prettier-ignore
     return true;
   }
   guard(on) {

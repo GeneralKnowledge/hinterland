@@ -95,7 +95,7 @@ test('whoever is born in a village has the blood of both, and it is kept', () =>
   assert.ok(all.every(p => Number.isInteger(p.hues)));
 });
 test('in a city a child takes after the two it lives with, and whoever comes by the road stays as they are', () => {
-  const T = new Thousand({ name: 'x', trade: () => null, called: () => 'A', door: () => null }),
+  const T = new Thousand({ name: 'x', trade: () => null, called: () => 'A' }),
     f = homes(0).list.find(h => h.kind !== 'orphans' && h.folk.some(i => jobOf(i) === 'child')),
     kid = f.folk.find(i => jobOf(i) === 'child'),
     [a, b] = f.folk.slice(0, 2).map(i => T.hues(i));
@@ -103,6 +103,7 @@ test('in a city a child takes after the two it lives with, and whoever comes by 
   const k = T.hues(kid);
   assert.equal(has(a, k >> 12), k >> 12); // every dark place of a strand is in the parent it came from
   assert.equal(has(b, k & 4095), k & 4095);
-  T.s.hues[3] = 77;
-  assert.equal(T.hues(3), 77);
+  const p = T.houses.comes({ name: 'B', age: 30, sex: 0, hues: 77 }, 1);
+  T.moves(p, 700);
+  assert.equal(T.hues(700), 77);
 });

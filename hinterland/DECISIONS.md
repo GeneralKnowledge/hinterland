@@ -654,6 +654,17 @@ Reuben: "not everyone should welcome somebody home".
 A reaction used to hear a deed for two days and four kilometres, so nobody who was away ever heard what had happened to their own. Now each line of `base/follows.js` keeps which deeds it has answered. What is somebody's own (`OWN`) has
 no limit of time or distance, and waits until they are home. What a whole place answers still has to be near and soon: nobody holds a funeral procession a year late.
 
+## Households and shops that outlive their people (Reuben, 1 January 2027)
+
+His order: no two thousand people simulated in full, but the household as what goes on, and succession before any new craft.
+
+- **A household is a line in a book, not a mind.** Who is in it, who is married to whom, when they were born, what they work at, and the last things that happened to it. It is looked at once in eight days. Thirty years of one city take some ten seconds. Whoever something happens to is made real from there, as before, and is the same person, with the same people.
+- **One name for life.** A place in the city (a bench, a bed in the barracks) is not a person any more. Whoever dies leaves it, and a grown child of the city has it next, or somebody from a road, and only then a stranger.
+- **One rule for every shop.** The nearest who can do the work and wants it, with chance: partner, child, apprentice, widow or widower, family, buyer. Nobody has a shop who is a child or cannot do the work. Not every shop goes on, and after a while somebody begins there with whatever is missing. So a town's trades change.
+- **What speaks against always letting it go on:** a town in which nothing ever closes has no news, and a young person who has learned something would never find a door.
+- **An apprentice who takes over owes the family for it**, in `trade.owns`; a buyer pays at once. No coin is made.
+- **Nobody of a city is counted twice.** A city grows by births here. There is no limit, but the more crowded it is, the later they marry and the more often they fall ill; otherwise one grew by 3% a year for ever.
+
 ## Tired, cold and hungry (1 January 2027)
 
 Reuben: "Gentle needs", no bars, and social: people invite you to eat.
@@ -693,6 +704,50 @@ The chosen world is saved whole. The game never runs the generator, neither whil
   hidden something worse: the desert bought more from beyond the map than it sold there, and a place off the roads took coin and never spent it. Without the credit the towns were dry after six years.
 - **Beyond the map there is only the coin that was spent there.** The more has gone out, the more they pay and ask (`World.#beyond`), so it comes back by itself. Only for countries counted together with the roads.
 
+## A place learns from a death on the road (1 January 2027)
+
+Proposed after 161 village deaths were looked at one by one: 91 of them were fights on the forest road, and nobody ever went out less for it. The coordinator said to build it while
+Reuben was away. All of it is in `base/world.js`. The same evening Reuben asked for more: see the next part, which took the place of what was said here about merchants.
+
+- Whoever comes home from a fight in which one of theirs fell brings it along (`c.fell`), and the place is careful of it for `WARY` = 30 days (`wary(id)`, 0 to 1: a half for one dead, less
+  every day): fewer go out looking, more of them at once, not near to where it happened; a merchant goes far only for more gain, with a guard or two. What nobody came home to tell
+  changes nothing.
+- Whoever has a child younger than `SMALL` = 12 goes out to look about, trade, patrol or bring help only where there are not enough others. War and raids take whoever can fight, as before.
+- Nothing forbids a fight or keeps anybody alive: a careful place can still lose everybody. To take it back, `WARY = 0.001` and `SMALL = 0`.
+
+## A road that kills people, and what they do about it (Reuben, 1 January 2027)
+
+"A failure of the world to respond to a repeated danger", not a question of how strong anybody is. "The game shouldn't just make the road safer after enough deaths. It should let people try to make it safer, with
+varying degrees of success." And: tell a dangerous road from one where the game only keeps making people meet. It was mostly the second: seven parties of strangers in the wood at any time, each replaced as soon as it was
+gone, and three of the ten places where they stop (halfway along a road, always the same tree) had two thirds of all fights: 93 fights to 100 journeys, three dead. All of it is in `base/perils.js`; its numbers are in `PERIL`.
+
+- **There is no number for how dangerous a road is.** "Not a universal danger score that everybody knows, but a collection of local beliefs" (Reuben, the same evening). Each of them knows what they know (`s.people[id].fears`): they were
+  there, or lost somebody there, or were told. It goes from mouth to mouth, in the house at once and in the village within weeks, and whoever tells it makes it more or less. Only what somebody came home to tell; where nobody does, those who
+  wait for them know which road it was. It fades after a year and a half for who was told, after three for who was there, and never for who lost somebody. Who moves away takes it along.
+- **Whoever has come and goes for years with nothing happening** (`walked`) thinks little of it, and says so in front of those who are afraid. If it goes wrong afterwards, that is what it is put down to. Who lost somebody there is talked out of
+  it by nothing: they will not take that road, somebody else has to, and if there is nobody else the cart stays at home until there is need.
+- **The same out in the land**, between the towns (`base/roadword.js`): one number for each road, which every cart knew at once, is gone. A town knows what befell its own carts once they are home, what was found near by, and what carts from
+  elsewhere tell, who make it less. So one town goes round for weeks and the next drives straight into it. A driver who has come home often goes against what is said (`drove all the same`), and a driver says it once, not every week.
+- **On the way** whoever comes in is told at the inn what has happened round there, by one who knows, and tells it at home; two who meet on the road do the same. Never at third hand.
+- **A cart** goes by what its merchant thinks: round a dreaded road if there is another, with up to half as much on it, with guards or a second cart. Those at home who are afraid for them ask somebody by name to go along, who may say no.
+  Or they are paid, and the cart has that much less to spend. Or it waits for company, five to ten days, and then goes all the same.
+- **What a place does, a third of it pushes through**: those who are most afraid. Where only one or two know of it, nothing is done. Who knows too little to be afraid sets out as ever.
+- **Guards** are asked of whoever is strongest near by and does not hate them, and paid if there is coin. The answer hangs on what they think of each other, how greedy the leader is, whether they know that road as bad too,
+  and hunger. A no is remembered.
+- **Their own watch** goes and lies there for some hours: guards, and whoever else has the heart. It may beat somebody, find nobody, come home fewer, or not at all. Often nobody will go. What they believe at home afterwards need not be so.
+- **Nothing makes a road safer by itself.** Strangers know how they fared at each place (`s.folks[id].haunt`): where a robbery paid they come again, where they were beaten they keep off, and half of that is forgotten in 40 days.
+  Those who were beaten all over come less often, and nobody is sent in their stead. On a road they stop anywhere along it.
+- **Strangers come as they come** (`COME` in `base/world.js`, by season), and nobody is replaced: 0 to 9 parties, in the whole game about three, where there were always seven or more. That was the accident in it, and is no answer of anybody's.
+  At 0.8 it is as before.
+- Who fights whom, and how a fight ends, is as it was. Pedlars and pilgrims still fight by chance: that is Reuben's to decide.
+- Look with `node hinterland/tools/roads.mjs <folder of longrun.mjs>`, which also says what became of a place after a watch had been there. `measures.mjs` says how many know what.
+
+**What outlives the people it began with** (Reuben, the same evening: "institutional continuity") is counted once a year (`tools/institutions.mjs`, shown by `measures.mjs`): families with a third generation, shops that go on in other hands, trades
+still followed, places lived in again, customs held to by people who were not there when they began, offices that stay in a family, and how long weighty things are known, at first hand or by hearsay.
+
+**Wrongs that could be put right** (Reuben, 1 January 2027: "unresolved known contradictions") are counted in every long run since (`tools/wrongs.mjs`, shown by `measures.mjs`): somebody was punished for what another did, somebody alive
+knows better, nobody has said so, and they are still thought guilty. It shows whether the world can correct itself. It need not always: the number is there to be looked at, not to be brought to nothing.
+
 ## Places that empty and are lived in again (Reuben, 1 January 2027)
 
 - **A town may be given up, seldom and for a reason.** It takes a blow (hunger, fire, cold, fear) to a place that has already lost more than a third of its people. Only one at a time in the land, three years between two,
@@ -706,6 +761,18 @@ The chosen world is saved whole. The game never runs the generator, neither whil
 - **Several styles in one place are the exception, repairs are the rule** (Reuben, 1 January 2027). At first both cities always had such parts, a fifth of all houses, and 33 of 40 worlds began with a town of several styles. Now one city in
   eight has one (`MIXED` in `js/parts.js`), and one world in ten such a town; who follows the first settlers is mostly from where they were from. Patches, new daub and boards over old ones are on most ordinary houses, and stay.
 - What they keep of home besides their houses (customs, food, words) is `ways` in a ward, in the form of `base/faraway.js` (strangers from far lands). It is still empty here.
+
+## Villages that people leave (Reuben, 1 January 2027)
+
+Reuben: not by raising birth rates. "The important thing is to make village survival emerge from ordinary life."
+
+- **What was measured first.** (A first report said the villages grew old. That was a fault in the counting: whoever had left was still counted as there.) In the two villages together about one child a year turns 17, and about as many of 17 to 29 left for good. Three times as many people left as died,
+  and most often they went to live in the wild with nothing wrong at all. Of those who left, one in five left a husband or wife behind, and nobody who was left behind ever married again.
+- **It is people who leave, and not places.** The chance that somebody goes off to the wild used to be the same for a village of nine and a town of ninety (`base/bands.js`). Now it goes by how many live there.
+- **Nobody walks out on a husband or a wife because of a story.** Hunger, grief or a war can still part two people; then whoever has nobody goes first.
+- **Nobody waits for ever.** Whoever was left waits one and a half to five years, longer the more they love and the more they keep to what is right, and is free then
+  (`lives/suitors.js`, 'nolonger'). Whoever comes back after that finds it so.
+- Births are as they were. Look at it with `node hinterland/tools/lifecycle.mjs 1,2 6`: who is unmarried and what stands in the way.
 
 ## The first half hour (1 January 2027)
 

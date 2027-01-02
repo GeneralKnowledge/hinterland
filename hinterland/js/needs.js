@@ -317,7 +317,8 @@ export class Wants {
     for (const n of this.here ?? []) for (const a of this.needs.s.asks) if (comes(a, n) && a.toAt) yield { key: 'takes' + a.id, at: a.toAt, a, n, role: 'takes' }; // prettier-ignore
     for (const a of this.asks) {
       if (a.dead || !a.at || this.g.happens?.wolves.feared(a.node)) continue; // nobody stands about with a wolf there
-      if (this.needs.people.person(a.who)?.gone) continue;
+      const p = this.needs.people.person(a.who);
+      if (p ? p.gone : a.kind !== 'who') continue; // nobody knows them any more; a foe may be somebody who was never written down
       if (!this.#since(a, a.who)) yield { key: a.kind + a.id, at: a.at, a, n: this.node(a), role: a.kind };
       if (a.kind === 'spite' && a.foeAt && !this.#since(a, a.foeId))
         yield { key: 'foe' + a.id, at: a.foeAt, a, n: this.node(a), role: 'foe' };

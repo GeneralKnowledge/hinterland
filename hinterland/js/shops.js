@@ -1,0 +1,411 @@
+// The shops of a city's thousand (thousand.js): benches, stalls on the market, and the three houses everybody needs, the tavern, the smithy and the stable. Each belongs to a place
+// in the city and outlives whoever works there. When they die, leave or are too old, it goes to somebody who works with them as an equal, a child, one who learned there, whoever they
+// were married to, somebody else of the family, or whoever pays for it (base/succession.js); and when nobody wants it, or nobody who wants it can do the work, it closes. Then
+// after a while somebody begins there with whatever the city has too little of. So the trades of a city change, and no shop is there for ever.
+// Kept in trade.s.thousand[city].shops: { place: { c: what is made there, since, from: [[who had it before, how it went on from them, day]], p: a partner, ap: [[who learns there, since, the day they
+//   knew it or null, the house they come from]], shut: the day it closed, was: who had it then } }
+import { LONG, custom, follows, lacks } from 'base/succession.js';
+import { because } from 'base/ledger.js';
+import { hash } from 'base/random.js';
+
+const { floor, max, min } = Math,
+  YEAR = 96,
+  WEEK = 8,
+  BEFORE = 4, // how many of those who had it are remembered
+  // what a city makes, and how many of each it wants for a hundred people
+  KINDS = { carpenter: 1.3, cooper: 0.9, weaver: 1.5, potter: 0.9, mason: 1, cobbler: 1.5, fletcher: 0.5, smith: 1, butcher: 1.1, spinner: 1, cook: 1.3, mercer: 0.9 }, // prettier-ignore
+  STALL = { stall: 9.6 },
+  // whose work the city cannot do without: if nobody follows, somebody comes
+  HOUSES = { 700: 'innkeeper', 702: 'smith', 704: 'ostler' },
+  PUPIL = { 700: 'tavern', 702: 'smithy' };
+export const MAKERS = Object.keys(KINDS);
+export const shopAt = i => (i >= 104 && i < 330) || i in HOUSES;
+const made = i => i >= 200 && i < 330;
+
+export class Shops {
+  constructor(city) {
+    this.city = city;
+  }
+  get s() {
+    void this.city.hold;
+    return this.city.s.shops;
+  }
+  get houses() {
+    return this.city.houses;
+  }
+  get day() {
+    return floor(this.city.day);
+  }
+  r() {
+    return this.city.r();
+  }
+  begin() {
+    const { city } = this;
+    city.s.shops = {};
+    for (let i = 104; i < 705; i++) if (shopAt(i)) city.s.shops[i] = { c: HOUSES[i] ?? (made(i) ? MAKERS[floor(city.dice(i)(13) * MAKERS.length)] : 'stall') }; // prettier-ignore
+    // the years before count too: some have been learning for a while
+    const { houses } = this,
+      fits = p => houses.lives(houses.house(p)) && houses.house(p).f.length > 2,
+      young = [...houses.of.keys()].filter(p => houses.age(p) >= 14 && houses.age(p) < 19 && !houses.wed(p) && fits(p) && !shopAt(city.place(p))); // prettier-ignore
+    for (let i = 200; i < 330 && young.length; i++) {
+      if (this.r() > 0.25 || !this.#room(i)) continue;
+      const [p] = young.splice(floor(this.r() * young.length), 1);
+      this.#binds(i, p, this.day - floor(this.r() * LONG));
+    }
+  }
+  // What is made or sold there, or null where it is shut.
+  craft(i) {
+    const o = this.s?.[i];
+    return o && o.shut === undefined ? o.c : null;
+  }
+  // How many there are of each, those that are open.
+  get count() {
+    const n = {};
+    for (const i in this.s) if (this.s[i].shut === undefined) n[this.s[i].c] = (n[this.s[i].c] ?? 0) + 1;
+    return n;
+  }
+  get folk() {
+    return this.houses.of.size;
+  }
+  // How much there is to do in such a shop, 0 to 1: fewer of them, and a city with coin and bread.
+  custom(c, more = 0) {
+    const { city } = this,
+      T = city.tradeOf(),
+      has = this.count;
+    if (has[c]) has[c] += more - 1;
+    return custom(c, { ...KINDS, ...STALL }, has, this.folk) * (0.55 + 0.6 * min(1, T?.purses.ease({ id: city.name, kind: 'city' }) ?? 0.6)) * (1 - 0.6 * min(1, city.N?.hunger ?? 0)); // prettier-ignore
+  }
+  price(c) {
+    return c === 'stall' ? 6 : 10;
+  }
+
+  // ---- who learns
+  // Where somebody learns or works for somebody else: [the place, their entry], or null.
+  #with(p) {
+    for (const i in this.s) {
+      const o = this.s[i].ap?.find(o => o[0] === p);
+      if (o) return [+i, o];
+    }
+    return null;
+  }
+  learns(p) {
+    return !!this.#with(p);
+  }
+  done(p) {
+    return this.#with(p)?.[1][2] != null;
+  }
+  // How well somebody knows what is done there. A child of the house picks it up; who is married to it knows some of it; the others have to have learned it.
+  skill(p, i) {
+    const { c } = this.s[i],
+      knows = this.city.tradeOf()?.lives.knows(this.city.id(p))[c] ?? 0;
+    if (c === 'stall' || c === 'ostler') return max(knows, 0.6);
+    const a = this.s[i].ap?.find(o => o[0] === p),
+      age = this.houses.age(p),
+      master = this.city.who(i),
+      quick = 0.7 + 0.6 * hash(+p.replace(/\D/g, ''), 11, 971);
+    return min(1, max(knows, a ? (quick * (this.day - a[1])) / LONG : 0, master && this.houses.of.get(p) === this.houses.of.get(master) && !a ? min(0.9, (quick * 0.55 * max(0, age - 12) * YEAR) / LONG) * (this.houses.wed(p) === master ? 0.6 : 1) : 0)); // prettier-ignore
+  }
+  #room(i) {
+    const o = this.s[i],
+      m = this.city.who(i),
+      h = m && this.houses.house(m);
+    return made(i) && o.shut === undefined && h && this.houses.age(m) < 66 && h.f.length < 8 && (o.ap ?? []).filter(a => a[2] === null).length < 1 && this.custom(o.c) > 0.15; // prettier-ignore
+  }
+  // Somebody of fourteen or so looks for something to learn. True: they have it, and want no other work.
+  seeks(p, h, age) {
+    // at home there is a shop already, and not too many of them for it
+    const own = h.f.map(k => this.city.place(k)).find(i => i >= 0 && shopAt(i));
+    if (own !== undefined) {
+      const l = h.f.filter(k => k !== p && this.houses.age(k) >= 14 && this.houses.age(k) < this.houses.age(p) && this.houses.person(k).parents?.length); // prettier-ignore
+      if (age < 30 && !l.length && made(own)) return true;
+    }
+    if (age >= 18 || this.r() > 0.35) return false;
+    const l = Object.keys(this.s).map(Number).filter(i => this.#room(i)); // prettier-ignore
+    if (!l.length) return false;
+    this.#binds(l[floor(this.r() * l.length)], p, this.day);
+    return true;
+  }
+  #binds(i, p, since) {
+    const o = this.s[i],
+      m = this.city.who(i),
+      from = this.houses.of.get(p);
+    (o.ap ??= []).push([p, since, null, from]);
+    this.houses.joins(p, this.houses.of.get(m));
+    this.houses.notes(this.houses.house(m), 'apprentice', this.houses.person(p).name, o.c);
+  }
+  // What they have learned goes along, wherever they go.
+  takes(p) {
+    const w = this.#with(p),
+      i = w?.[0] ?? this.city.place(p),
+      c = i >= 0 && this.s[i]?.c,
+      T = this.city.tradeOf();
+    if (!T || !c || c === 'stall') return;
+    const now = T.lives.knows(this.city.id(p))[c] ?? 0,
+      n = (w ? this.skill(p, i) : 1) - now;
+    if (n > 0.1) T.lives.learns(this.city.id(p), c, n);
+  }
+  forgets(p) {
+    for (const i in this.s) {
+      const o = this.s[i];
+      if (o.p === p) delete o.p;
+      if (o.ap?.some(a => a[0] === p)) o.ap = o.ap.filter(a => a[0] !== p);
+      if (o.ap && !o.ap.length) delete o.ap;
+    }
+  }
+
+  // ---- who follows
+  // Everybody who could go on there, while whoever has it can still be asked what they think of them.
+  #could(i, p, kin) {
+    const { city, houses } = this,
+      T = city.tradeOf(),
+      o = this.s[i],
+      feels = q => T?.lives.feels(city.id(p), city.id(q)) ?? 0,
+      l = [],
+      add = (as, q, more = {}) => {
+        if (q === p || l.some(c => c.p === q) || !houses.has(q)) return;
+        const at = city.place(q);
+        if (at >= 0 && shopAt(at)) return; // has one
+        l.push({ as, p: q, age: houses.age(q), skill: this.skill(q, i), feels: feels(q), wants: at < 0 ? 0.3 : -0.1, ...more }); // prettier-ignore
+      },
+      hand = (o.ap ?? []).some(a => a[2] !== null) || (o.p && houses.has(o.p));
+    if (o.p) add('partner', o.p);
+    for (const q in kin) if (kin[q] === 'child') add('child', q);
+    for (const a of o.ap ?? []) add('apprentice', a[0]);
+    for (const q in kin) if (kin[q] === 'wed') add('spouse', q, { hand, wants: 0.2 });
+    for (const q in kin) if (kin[q] === 'sibling' || kin[q] === 'house') add('kin', q);
+    return l;
+  }
+  // Called before they are gone: how: 'died', 'gone', 'retired'.
+  left(i, p, how, kin) {
+    if (!this.s || this.s[i].shut !== undefined) return null;
+    return { p, how, name: this.houses.person(p).name, house: this.houses.of.get(p), list: this.#could(i, p, kin) }; // prettier-ignore
+  }
+  // And after.
+  follows(i, was) {
+    const o = this.s[i];
+    if (!was || o.shut !== undefined) return;
+    const c = this.#chosen(i, was);
+    if (c) return void this.#has(i, c, was);
+    this.#shuts(i, was, was.list.length ? 'nobody could' : 'nobody');
+  }
+  #chosen(i, was, buyers = true) {
+    const o = this.s[i],
+      price = this.price(o.c),
+      list = was.list.filter(c => this.houses.has(c.p));
+    // of those who know the work and have no bench of their own, one may have heard of it
+    if (buyers)
+      for (const c of this.#hands(o.c, i).slice(0, 2)) if (!list.some(q => q.p === c.p)) list.push(c);
+    const pupil = this.#pupil(i);
+    if (pupil) list.push(pupil);
+    return follows(list, { custom: HOUSES[i] ? 1 : this.custom(o.c, 0), price, r: () => this.r() });
+  }
+  // Who has learned something and waits for a bench.
+  #hands(c, not) {
+    const l = [];
+    for (const i in this.s)
+      if (+i !== not && this.s[i].c === c)
+        for (const a of this.s[i].ap ?? [])
+          if (a[2] !== null && this.houses.has(a[0])) l.push({ as: 'buyer', p: a[0], from: +i, age: this.houses.age(a[0]), skill: 1, coin: this.city.of(this.city.id(a[0]))?.coin ?? 0, wants: 0.4 }); // prettier-ignore
+    return l;
+  }
+  // Who has learned behind the counter or at the fire of the city's own houses (base/pupils.js).
+  #pupil(i) {
+    const P = this.city.tradeOf()?.works?.[this.city.name]?.pupils,
+      kind = PUPIL[i],
+      q = kind && P?.of(kind);
+    return q && (q.done || q.skill > 0.6) ? { as: 'apprentice', pupil: kind, age: q.age, skill: q.skill, wants: 0.5 } : null; // prettier-ignore
+  }
+  #has(i, c, was) {
+    const { city, houses } = this,
+      T = city.tradeOf(),
+      o = this.s[i];
+    if (c.pupil) {
+      const P = T.works[city.name].pupils,
+        q = P.of(c.pupil),
+        p = houses.comes({ name: q.name, age: q.age, sex: q.sex, hues: T.residents.person(P.mind(c.pupil))?.hues }); // prettier-ignore
+      houses.found([p]);
+      T.lives.becomes(P.mind(c.pupil), city.id(p));
+      P.all[c.pupil] = null;
+      city.N.folk += 1;
+      c = { ...c, p };
+    }
+    const { p } = c,
+      { name } = houses.person(p),
+      home = houses.homes[was.house],
+      // whoever is left of the old house is paid: now, or in the years to come
+      left = home && c.as !== 'child' && c.as !== 'spouse' && c.as !== 'kin' ? houses.grown(home).filter(q => q !== p)[0] : null; // prettier-ignore
+    if (was.how === 'retired') this.city.moves(was.p, -1);
+    this.forgets(p);
+    city.moves(p, i);
+    o.from = [...(o.from ?? []), [was.name, c.as, this.day]].slice(-BEFORE);
+    o.since = this.day;
+    for (const a of o.ap ?? []) if (houses.has(a[0]) && houses.of.get(a[0]) !== houses.of.get(p) && c.as === 'buyer') houses.joins(a[0], houses.of.get(p)); // prettier-ignore
+    houses.notes(houses.house(p), 'shop', name, o.c);
+    const e = this.#note('took over the shop', { by: city.id(p), name, what: o.c, as: c.as, of: was.name, how: was.how, w: made(i) ? 1 : 2 }); // prettier-ignore
+    if (left && T) {
+      const n = this.price(o.c);
+      if (c.as === 'buyer') {
+        const a = city.real(p),
+          b = city.real(left),
+          k = min(n, max(0, a.coin));
+        a.coin -= k;
+        b.coin += k;
+      } else T.owns?.promises(T.residents.person(city.id(p)), T.residents.person(city.id(left)), { what: 'coin', n: floor(n / 2), days: YEAR, why: because(e) }); // prettier-ignore
+    }
+    return p;
+  }
+  #shuts(i, was, why) {
+    const { houses } = this,
+      o = this.s[i],
+      learn = o.ap ?? [];
+    o.shut = this.day;
+    o.was = was.name;
+    delete o.p;
+    delete o.ap;
+    for (const [p, , , from] of learn) if (houses.has(p) && houses.homes[from]?.f.length && houses.of.get(p) !== from) houses.joins(p, from); // prettier-ignore
+    if (HOUSES[i]) return; // there is somebody there again within days, and nobody makes anything of it
+    this.#note('closed the shop', { name: was.name, what: o.c, how: was.how, for: why, w: 1 });
+  }
+  // Too old for it.
+  retires(i, p) {
+    const was = this.left(i, p, 'retired', this.houses.kin(p, true));
+    if (!was) return void this.city.moves(p, -1);
+    const age = this.houses.age(p),
+      c = this.#chosen(i, was, age > 66);
+    if (c) return void this.#has(i, c, was);
+    if (age < 72) return; // they go on, for who else would
+    this.city.moves(p, -1);
+    this.#shuts(i, was, was.list.length ? 'nobody could' : 'nobody');
+  }
+  #note(kind, o) {
+    const T = this.city.tradeOf(),
+      n = T?.node[this.city.name];
+    return n ? T.note(kind, n, { node: n.id, ...o }) : null;
+  }
+
+  // ---- a day
+  step(day) {
+    for (const k of Object.keys(this.s)) {
+      const i = +k;
+      if (HOUSES[i] && this.s[i].shut !== undefined) this.#again(i, day);
+      else if ((i + day) % WEEK === 0)
+        this.s[i].shut !== undefined ? this.#again(i, day) : this.#week(i, day);
+    }
+  }
+  #week(i, day) {
+    const { city, houses } = this,
+      o = this.s[i],
+      m = city.who(i),
+      part = WEEK / YEAR;
+    if (!m || !houses.has(m)) return void (o.shut = day);
+    for (const a of [...(o.ap ?? [])]) {
+      if (!houses.has(a[0])) this.forgets(a[0]);
+      else if (a[2] === null) {
+        if (this.skill(a[0], i) >= 1) {
+          a[2] = day;
+          this.takes(a[0]);
+        } else if (this.r() < 0.05 * part) this.#home(a); // it was not for them
+      } else if (!o.p && day - a[2] > YEAR && this.r() < 0.4 * part * (0.3 + this.custom(o.c))) {
+        o.p = a[0]; // as good as the one who taught them
+        houses.notes(houses.house(m), 'partner', houses.person(a[0]).name, o.c);
+      } else if (day - a[2] > YEAR && o.p !== a[0] && this.r() < 0.35 * part) city.goes(city.id(a[0]), 'a trade'); // prettier-ignore
+    }
+    // there is not enough to do for all of them
+    const c = this.custom(o.c);
+    if (HOUSES[i] || day - (o.since ?? -YEAR) < YEAR / 2) return;
+    if (this.r() > (0.01 + 0.5 * max(0, 0.22 - c)) * part) return;
+    const was = { p: m, how: 'no custom', name: houses.person(m).name, house: houses.of.get(m), list: [] };
+    city.moves(m, -1);
+    this.#shuts(i, was, 'no custom');
+  }
+  #home([p, , , from]) {
+    this.forgets(p);
+    if (this.houses.homes[from]?.f.length) this.houses.joins(p, from);
+  }
+  // It has been shut for a while, and somebody begins there: one who has learned something and has no bench, somebody from a road who knows something, or whoever has heard that there is need.
+  #again(i, day) {
+    const { city, houses } = this,
+      T = city.tradeOf(),
+      o = this.s[i],
+      shut = day - o.shut,
+      want = c => this.custom(c, 1);
+    if (shut < (HOUSES[i] ? 3 : 20)) return;
+    const part = HOUSES[i] ? 1 : WEEK / YEAR;
+    if (this.r() > 2.2 * part) return;
+    const begins = (p, c) => {
+        o.c = c;
+        o.from = [...(o.from ?? []), [o.was, 'shut', o.shut]].slice(-BEFORE);
+        o.since = day;
+        delete o.shut;
+        delete o.was;
+        this.forgets(p);
+        city.moves(p, i);
+        houses.notes(houses.house(p), 'shop', houses.person(p).name, c);
+        if (!HOUSES[i]) this.#note('opened a shop', { by: city.id(p), name: houses.person(p).name, what: c, w: 1 }); // prettier-ignore
+      },
+      kinds = i in HOUSES ? [HOUSES[i]] : made(i) ? MAKERS : ['stall'];
+    const q = this.#pupil(i);
+    if (q) {
+      const c = o.c;
+      delete o.shut;
+      return void (this.#has(i, q, { name: o.was, how: 'gone', house: null, list: [] }), (o.c = c));
+    }
+    // somebody of the city
+    const all = made(i) ? kinds.flatMap(c => this.#hands(c, i).map(q => [q.p, c, want(c)])).filter(q => q[2] > 0.2) : []; // prettier-ignore
+    if (all.length) {
+      const [p, c] = all.sort((x, y) => y[2] - x[2])[0];
+      return begins(p, c);
+    }
+    if (kinds[0] === 'stall') {
+      // a stall is for anybody with something to sell, and no other work
+      const l = [...houses.of.keys()].filter(p => city.place(p) < 0 && houses.age(p) >= 18 && houses.age(p) < 50 && !this.learns(p) && houses.lives(houses.house(p))); // prettier-ignore
+      if (l.length) return begins(l[floor(this.r() * l.length)], 'stall');
+    }
+    const knows = m => kinds.find(c => (T.lives.knows(m.folk[0].mind)[c] ?? 0) > 0.55 && want(c) > 0.15),
+      c = lacks(Object.fromEntries(kinds.map(c => [c, KINDS[c] ?? 9.6])), this.count, this.folk, () => this.r()); // prettier-ignore
+    let found = null;
+    const p =
+      city.comes(null, { knows: m => !!(found = knows(m)), stranger: false }) ??
+      (HOUSES[i] || want(c) > 0.2 ? city.comes(null) : null);
+    if (p && !shopAt(city.place(p))) begins(p, found ?? c);
+  }
+  // [[the shop, whose it is]], of those that are open (base/owns.js).
+  owned() {
+    const { city } = this,
+      l = [];
+    for (const i in this.s) {
+      const p = this.s[i].shut === undefined && city.who(+i);
+      if (p) l.push([`${city.name}:${i}`, city.id(p)]);
+    }
+    return l;
+  }
+  // What whoever works there says of it, if there is something to say. m: { i, name }, n: how often they were spoken to.
+  says({ i }, n) {
+    const o = n % 3 === 0 && this.craft(i) && this.tells(i);
+    if (!o?.of || hash(i, o.since ?? 0, 2411) > 0.75) return null;
+    const any = l => l[floor(hash(i, o.since ?? 0, 2413) * l.length)],
+      was = o.of,
+      years = floor((this.day - (o.from.at(-1)[2] ?? this.day)) / YEAR),
+      ago = years < 1 ? 'this year' : years === 1 ? 'a year ago' : `${years} years ago`,
+      before = o.from.at(-2)?.[0],
+      pupil = o.ap?.find(a => this.houses.has(a[0]));
+    if (n % 6 === 3 && pupil) return `That is ${this.houses.person(pupil[0]).name}, who learns here. ${pupil[2] !== null ? 'Knows it all by now, and knows that too.' : 'Sweeps well. We will see about the rest.'}`; // prettier-ignore
+    if (n % 6 === 3 && before && before !== was) return `Before ${was} it was ${before}. I don’t know who was before that. Nobody does.`; // prettier-ignore
+    if (n % 6) return null;
+    return {
+      child: any([`This was ${was}’s. My parent, yes. People still ask for ${was}.`, `I have had it since ${ago}. Before me it was ${was}, and I sat under this table.`]), // prettier-ignore
+      spouse: any([`${was} and I were married. Now it is me and the shop. The shop talks less.`, `It was ${was}’s. I had watched for so long that my hands knew it already.`]), // prettier-ignore
+      kin: `It was ${was}’s. We are family, a little. It was enough.`,
+      apprentice: any([`I came here to sweep for ${was}. That was before ${ago === 'this year' ? 'this year' : 'all this'}.`, `${was} taught me. I still put the tools back where ${was} wants them.`]), // prettier-ignore
+      partner: `${was} and I worked here side by side. I have not moved the other stool.`,
+      buyer: any([`I bought it, ${ago}. They still call it ${was}’s place.`, `It was ${was}’s. I paid for it, and everybody tells me how ${was} did it.`]), // prettier-ignore
+      shut: `It stood shut for a good while. Before that ${was} was here. I found a shoe.`,
+      gone: `${was} went away one day, and somebody had to open the shutters.`,
+    }[o.as]; // prettier-ignore
+  }
+  // For whoever asks: { c, since, from, name }.
+  tells(i) {
+    const o = this.s?.[i];
+    return o ? { ...o, as: o.from?.at(-1)?.[1] ?? null, of: o.from?.at(-1)?.[0] ?? null } : null;
+  }
+}

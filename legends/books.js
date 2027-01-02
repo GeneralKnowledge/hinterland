@@ -412,7 +412,7 @@ export class Library {
             until: y.until === null ? null : S.year(y.until),
           })),
       );
-    const W = { theft: 5, punished: 2, banished: 6, pardoned: 3, stood: 6, leader: 5, founded: 5, raised: 5, wentwild: 5, takenin: 4, bound: 3, beat: 2, ranhome: 4, sentback: 4, learned: 3, tookshop: 5, withdrew: 5, shunned: 6, wed: 3, split: 5, found: 5, seized: 6, camp: 6, rift: 5, lone: 3, build: 4, ruled: 5, keptkey: 3, killed: 6, hushed: 4, bribed: 3, camebegging: 5, died: 9, claim: 4, mixed: 3, tookover: 4, cametrue: 1, lostone: 3, ousted: 5, blamed: 3, dismissed: 1, forbade: 3, farm: 1, fishery: 1 }, // prettier-ignore
+    const W = { theft: 5, punished: 2, banished: 6, pardoned: 3, stood: 6, leader: 5, founded: 5, raised: 5, wentwild: 5, takenin: 4, bound: 3, beat: 2, ranhome: 4, sentback: 4, learned: 3, tookshop: 5, shutshop: 4, withdrew: 5, shunned: 6, wed: 3, split: 5, found: 5, seized: 6, camp: 6, rift: 5, lone: 3, build: 4, ruled: 5, keptkey: 3, killed: 6, hushed: 4, bribed: 3, camebegging: 5, died: 9, claim: 4, mixed: 3, tookover: 4, cametrue: 1, lostone: 3, ousted: 5, blamed: 3, dismissed: 1, forbade: 3, farm: 1, fishery: 1 }, // prettier-ignore
       seen = {},
       ev = (met ? S.events(p) : S.w.events.filter(e => e.by === p || e.to === p)).filter(e => W[e.kind] && !(e.who.includes(p) && ![e.by, e.to].includes(p) && !['takenin', 'wentwild'].includes(e.kind)) && !(e.kind === 'leader' && e.day > 0)),
       best = ev.map(e => ({ e, v: W[e.kind] - 1.5 * ((seen[e.kind] = (seen[e.kind] ?? 0) + 1) - 1) })).sort((x, y) => y.v - x.v).slice(0, 10).map(x => x.e).sort((x, y) => x.day - y.day), // prettier-ignore

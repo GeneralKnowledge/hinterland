@@ -20,10 +20,18 @@ function begin(seed = 7, day = 300) {
   trade.residents.add('towns', C.residents);
   trade.advance(day);
   world.advance(day);
-  for (const id in world.s.places) if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
+  for (const id in world.s.places)
+    if (trade.book('sand:' + id)) world.share(id, () => trade.book('sand:' + id));
   const clock = new Clock([{ hour: d => trade.advance(d) }, { hour: d => world.advance(d) }]);
   clock.begin(day);
-  return { trade, C, world, clock, R: trade.residents, town: Object.keys(world.books).find(id => world.at(id).length > 20) };
+  return {
+    trade,
+    C,
+    world,
+    clock,
+    R: trade.residents,
+    town: Object.keys(world.books).find(id => world.at(id).length > 20),
+  };
 }
 test('everybody in a town can be asked for by name, and what they are given goes where they live', () => {
   const { trade, world, R, town } = begin(),
@@ -48,7 +56,7 @@ test('whoever is killed is remembered by their own, and whoever goes away is the
   world.strike(wed, 2);
   assert.ok(wed.dead);
   assert.ok(trade.lives.own(C.mind(world, widow)).some(m => m.thing === name && m.did === 'buried'));
-  assert.equal(R.person(C.mind(world, wed)).gone, 'gone');
+  assert.ok(!R.person(C.mind(world, wed)));
   const p = R.at(node).find(q => q.free),
     was = p.name,
     folk = trade.s.nodes[node].folk;
@@ -58,7 +66,11 @@ test('whoever is killed is remembered by their own, and whoever goes away is the
   clock.advance(303);
   assert.ok(trade.s.nodes[node].folk < folk);
   const m = trade.s.road.find(m => m.folk[0].name === was);
-  if (m) assert.ok(trade.lives.own(m.folk[0].mind).some(m => m.thing === 'the fire'), 'and remembers it on the road');
+  if (m)
+    assert.ok(
+      trade.lives.own(m.folk[0].mind).some(m => m.thing === 'the fire'),
+      'and remembers it on the road',
+    );
 });
 test('some of those who went away from one town come to live in another', () => {
   const { trade, world, clock } = begin(9),

@@ -753,7 +753,7 @@ class Lodge extends Places {
       act: [
         'Ask how the road is',
         act(() => {
-          const bad = W.trade.inns.bad(),
+          const bad = W.trade.inns.bad(st),
             g = W.w.seen;
           return [
             bad.length

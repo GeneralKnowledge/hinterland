@@ -37,7 +37,7 @@ import { PublicHouses } from './offices.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
 import { Panic, onlooker } from './panic.js';
-import { PEOPLE, Thousand, homes, jobOf, lodgings } from './thousand.js';
+import { PEOPLE, Thousand, jobOf, lodgings } from './thousand.js';
 import { Rampart } from './rampart.js';
 import { AGE } from './fabric.js';
 import { taken, pack, unpack } from './districts.js';
@@ -328,17 +328,17 @@ export const SLOT = 0.06;
 const FAR_OFF = 50; // metres: nobody sees there whether a step is a tenth of a second old
 const FAR = 1.15; // how much faster than they like people go on a long way
 // Each one: { p, tall, home (a door), job, spot(k) } where a spot is { x, z, h, act, yaw, gear, in, via }.
-// dice(i): what each is made with, and name(i): whoever has come by the road brings their own (thousand.js).
-export function* settle(homes, kind, dice, name = () => null, hues = () => undefined) {
+// dice(i): what each is made with, who(i): { name, age, sex, hues, stock } as it is known (thousand.js).
+export function* settle(homes, kind, dice, who = () => ({})) {
   const l = [];
   for (let i = 0; i < PEOPLE; i++) {
-    l.push(one(i, homes[i], kind, dice?.(i), name(i), hues(i)));
+    l.push(one(i, homes[i], kind, dice?.(i), who(i)));
     if (i % 250 === 249) yield;
   }
   return l;
 }
 export const called = q => A[Math.floor(q(5) * A.length)] + B[Math.floor(q(6) * B.length)];
-function one(i, home, { dyes, look, def }, q, name, hues) {
+function one(i, home, { dyes, look, def }, q, { name, age, sex, hues, stock = 0 }) {
   const born = n => hash(i + look, n, 946), // whoever comes after somebody has their bed, too
     job = jobOf(i),
     child = job === 'child';
@@ -361,13 +361,14 @@ function one(i, home, { dyes, look, def }, q, name, hues) {
       home: 'city',
       health: 1,
       bold: job === 'guard' ? 1 : 0.2 * q(7),
-      born: child ? -9 : -30 - 30 * q(8),
+      born: -(age ?? (child ? 9 : 30 + 30 * q(8))),
+      ...(sex !== undefined && { sex }),
       dye: job === 'guard' ? def.dye : job === 'faithful' ? 5 : dyes[Math.floor(q(2) * dyes.length)],
       grudge: {},
       parents: [],
       grows: blood(
         i + look + (q === born ? 0 : Math.floor(1e5 * q(12))),
-        [1e5, 2e5].map(n => blood(n + homes(look).of[i])),
+        [1e5, 2e5].map(n => blood(n + stock)),
       ), // one household, one family
       hues,
       thin: job === 'guard' ? 0 : Math.max(0, 0.7 * q(11) - 0.35),
@@ -386,21 +387,6 @@ const working = city => {
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
 const by = (site, p, u, v, act, o = {}) => at(...site.from(p, u, v), act, { yaw: p.yaw + PI, ...o });
-// who works before a door
-const MAKERS = [
-  'carpenter',
-  'cooper',
-  'weaver',
-  'potter',
-  'mason',
-  'cobbler',
-  'fletcher',
-  'smith',
-  'butcher',
-  'spinner',
-  'cook',
-  'mercer',
-];
 const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 // Where somebody is during one stretch of the day.
 function spot(m, k, city, from) {
@@ -473,7 +459,7 @@ function spot(m, k, city, from) {
   if (job === 'maker') {
     if (h(4) < 0.25) return city.crowd(h);
     const shop = m.shop ?? home,
-      trade = MAKERS[floor(q(13) * MAKERS.length)],
+      trade = city.thousand.shops.craft(i) ?? 'weaver', // (shops.js)
       [x, z] = (shop.bench ??= city.beside(...(shop.by ?? shop.via?.[0] ?? site.from(shop, 1.6, 0.2)), shop));
     return at(x, z, atWork(trade, h(8)), { gear: GEAR.none, yaw: h(6) * TAU, via: shop.by ? shop.via : undefined }); // prettier-ignore
   }
@@ -648,7 +634,6 @@ export class City extends Part {
       sand: this.kind.sand,
       called,
       trade: () => this.trade,
-      door: i => this.#door(i),
     });
     this.thousand.onNew = i => this.#another(i);
     this.thousand.onDead = i => this.folk?.[i] && (this.folk[i].p.dead = true);
@@ -981,23 +966,16 @@ export class City extends Part {
   get dead() {
     return this.thousand.s.dead;
   }
-  // The number of the door one of the thousand lives behind, or null for one whose place somebody of the street has.
-  #door(i) {
-    return this.doors?.length && !this.#given(i) ? this.beds[i].i : null;
+  #who(i) {
+    const { name, sex, hues, from } = this.thousand.person(i);
+    return { name, sex, hues, stock: from, age: this.thousand.age(i) };
   }
   // Somebody else has come to be the i-th of them.
   #another(i) {
     const m = this.folk[i];
     if (!m) return;
     const { home } = m,
-      { p, q, pace, tone, hood } = one(
-        i,
-        home,
-        this.kind,
-        this.thousand.dice(i),
-        this.thousand.s.name[i],
-        this.thousand.hues(i),
-      );
+      { p, q, pace, tone, hood } = one(i, home, this.kind, this.thousand.dice(i), this.#who(i));
     Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
     this.world.s.people[p.id] = p;
     this.people.fits.delete(this.people.id(this.world, p));
@@ -1102,9 +1080,8 @@ export class City extends Part {
     this.folk = yield* settle(
       this.beds,
       this.kind,
-      i => (this.thousand.s.gen[i] ? this.thousand.dice(i) : undefined),
-      i => this.thousand.s.name[i],
-      i => this.thousand.hues(i),
+      i => (this.thousand.first(i) ? undefined : this.thousand.dice(i)),
+      i => this.#who(i),
     );
     for (const i in this.dead) if (this.folk[i]) this.folk[i].p.dead = true;
     this.#walls();
@@ -1168,6 +1145,10 @@ export class City extends Part {
   #resettle() {
     this.doors = this.quarter.list;
     this.#clear();
+    this.#rehouse();
+  }
+  // And so do those who have married, been born or moved in with somebody.
+  #rehouse() {
     const { beds } = this;
     for (const m of this.folk) {
       if (m.home?.i !== beds[m.i].i) m.k = NaN;
@@ -1194,7 +1175,10 @@ export class City extends Part {
   // Behind which door each of the thousand lives, and what each house is for (lodgings.js).
   get lodging() {
     if (this.made?.of !== this.doors) this.made = { of: this.doors, l: lodgings(this.doors, this.kind.look, d => !!this.street?.has(d.i), d => !d.via && this.quarter.even(d.i)) }; // prettier-ignore
-    return this.made.l;
+    const { thousand } = this;
+    if (this.slept?.of !== this.made.l || this.slept.turn !== thousand.changes)
+      this.slept = { of: this.made.l, l: thousand.lodges(this.made.l), turn: thousand.changes }; // who they are changes, the houses stay as they are
+    return this.slept.l;
   }
   get beds() {
     return this.lodging.beds;
@@ -1588,7 +1572,9 @@ export class City extends Part {
   // Every midnight, whether anybody is near or not (living.js).
   goes(day) {
     this.quarter.goes(day);
+    const { changes } = this.thousand;
     this.thousand.goesOn(day, i => i in ROLES);
+    if (this.folk?.length && changes !== this.thousand.changes) this.#rehouse();
   }
   // Whoever was struck by the traveller remembers it, and so does whoever stood there: each for themselves, whatever the city as a whole makes of it.
   get minds() {
@@ -1774,7 +1760,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

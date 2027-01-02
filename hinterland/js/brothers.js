@@ -21,6 +21,7 @@ const { floor, hypot, sin, cos, atan2, min, max, ceil, abs } = Math,
   SORTS = ['coin', 'food', 'wood'], // what one can have in a bag
   CALL = { coin: 'coin', food: 'food', wood: 'wood' },
   of = (n, k) => (k === 'coin' ? `${n} coin` : `${n} of ${CALL[k]}`),
+  WANTS = { strong: 'somebody young, with a strong back', land: 'somebody who has worked the land', craft: 'somebody who can make things with their hands' }, // prettier-ignore
   any = (l, a, b = 0) => l[floor(hash(a, b, 2117) * l.length)];
 export class Brothers {
   constructor(g) {
@@ -292,6 +293,7 @@ export class Brothers {
             hungry: `“There was nothing at ${from} that winter. They had bread. You do not ask for the rest of it until you have eaten.”`,
             burnt: `“We had a farm at ${from}. It burnt. Here there is a wall, so here I am.”`,
             born: '“I was born behind that wall. My mother came for bread, they say, so I am theirs as well.”',
+            sold: '“Somebody took coin for me at that gate. I was told that there was a bed here. There is a bed here.”',
             nothing: `“I had nothing at ${from}. Now I have nothing here, but they have written it down.”`,
           }[m.why],
           m.why === 'born'
@@ -312,10 +314,9 @@ export class Brothers {
       replies.push(['“Come with me. I know a way.”', () => {
         if (seen) return `“Not so loud.” ${seen.name} has turned round, and is looking at you both.`;
         if (m.woe < 0.15) return '“And then? There I am in the wood, with you. No. But thank you for asking.”';
-        const to = this.sworn.serfs.runs(o, m, 'you');
-        p.health = 1;
-        this.g.roads.bodies.delete(p.id);
-        return `They put down what they are holding, very carefully, as if it could call out. “${this.#name(to)}. If anybody asks you, I am at the well.”`; // prettier-ignore
+        if (!this.trade.brought.room) return '“There are three behind you already. One sees you from here to the road.”';
+        this.g.along.from(p, this.sworn.serfs.leads(o, m, 'ran'));
+        return 'They put down what they are holding, very carefully, as if it could call out. “You go first. If a white cloak looks at us, I have never seen you.”'; // prettier-ignore
       }]); // prettier-ignore
       return { name: `${p.name}, who belongs to ${o.name}`, text, replies };
     });
@@ -414,6 +415,26 @@ export class Brothers {
       text.push(`${o.seat.serfs.length === 1 ? 'One person belongs' : `${o.seat.serfs.length} people belong`} to this place, with what they grow.`); // prettier-ignore
       if ((bag.coin ?? 0) >= SEAT.price) replies.push([`Pay ${SEAT.price} coin, so that ${m.n} may go home`, () => (sworn.serfs.frees(o, m, 'you'), (bag.coin -= SEAT.price), `“${m.n}? That one is always looking at the trees.” They cross out a line in a book. It is a very full book.`)]); // prettier-ignore
     }
+    if (o.seat && o.seat.node === h.node) {
+      if (o.seat.serfs.length && (bag.coin ?? 0) >= SEAT.price && trade.brought.room) {
+        const m = o.seat.serfs.reduce((a, q) => (q.woe > a.woe ? q : a));
+        replies.push([`Pay ${SEAT.price} coin, and take ${m.n} with you`, () => (this.g.along.from(null, sworn.serfs.leads(o, m, 'bought')), (bag.coin -= SEAT.price), `${m.n} comes out with what they have, which is a blanket. “Is that all? One line in a book?”`)]); // prettier-ignore
+      }
+      // those who walk with whoever is playing: nobody who is not grown is ever asked about
+      for (const m of trade.brought.list) {
+        const n = min(sworn.serfs.pays(o, m), floor(h.coin));
+        if (!trade.brought.grown(m) || n < 1 || o.seat.serfs.length >= SEAT.most) continue;
+        replies.push([m.of === o.id ? `Give ${m.n} back to them, for ${n} coin` : `Leave ${m.n} with them, for ${n} coin`, () => {
+          if (!trade.brought.sells(m, o, n)) return '“Not today.”';
+          bag.coin += n;
+          this.g.along.sold();
+          return m.of === o.id ? `${m.n} looks at you the whole way through the gate. “Everybody will have to come and watch,” says ${p.name}. “We do not like it either.”`
+            : m.said === 'bound' ? `They write ${m.n} into a book. ${m.n} asks where the kitchen is.`
+            : `“You said you knew a place,” says ${m.n}. Nobody answers. ${p.name} counts ${n} coin into your hand, and the gate goes shut.`; // prettier-ignore
+        }]); // prettier-ignore
+      }
+    }
+    if (o.seat?.want) text.push(`“We are looking for ${WANTS[o.seat.want.what]}. Whoever brings one to ${o.seat.node === h.node ? 'this gate' : `our own place, near ${this.#name(o.seat.node)},`} has ${SEAT.pays[1]} coin from us.”`); // prettier-ignore
     replies.push(ask);
     return { name, text, replies };
   }

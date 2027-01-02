@@ -339,6 +339,17 @@ const TABLE = {
     hush(T, n, 2, 0.25, 'dread');
     T.lives.happened({ who: T.some(n.id, 6), to: e.what, thing: e.what, did: 'led somebody away', loss: 0.35, danger: 0.3, living: 1, place: n.name }); // prettier-ignore
   },
+  // it gets about who does such things, and who does the other
+  'was sold to them'(T, e, n) {
+    if (e.how === 'knew') return;
+    T.lives.happened({ who: T.some(n.id, 4), thing: e.by, did: 'sold somebody', wrong: 0.4, living: 1, facts: { name: e.name }, place: n.name }); // prettier-ignore
+  },
+  'sold them at a door'(T, e, n) {
+    T.lives.happened({ who: T.some(n.id, 4), thing: e.by, did: 'sold somebody', wrong: 0.5, living: 1, facts: { name: e.name }, place: n.name }); // prettier-ignore
+  },
+  'found them a place'(T, e, n) {
+    T.lives.happened({ who: T.some(n.id, 2), thing: e.by, did: 'helped somebody', good: 0.3, living: 1, facts: { name: e.name }, place: n.name }); // prettier-ignore
+  },
   'rose against the order'(T, e, n, N, S) {
     if (S)
       ((S.fear = clamp((S.fear ?? 0) + 0.06)), (S.uproar = clamp((S.uproar ?? 0) + (e.won ? 0.06 : 0.02))));

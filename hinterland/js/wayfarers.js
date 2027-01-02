@@ -620,6 +620,7 @@ export class Wayfarers extends Part {
       return dead;
     }
     if (b?.bound) return this.g.brothers.struck(p, b.bound, hurt);
+    if (b?.along) return this.g.along.struck(p, b.along, hurt);
     if (!b || !b.party) {
       p.health -= hurt;
       world.wrong(p.folk, -0.25);
@@ -1124,6 +1125,11 @@ export class Wayfarers extends Part {
             'was fetched back',
             'rose against the order',
             'ran from the order',
+            'is looking for somebody',
+            'found them a place',
+            'left them standing there',
+            'was sold to them',
+            'sold them at a door',
             'the order was seized',
             'the order is no more',
             'took to the road they had kept',

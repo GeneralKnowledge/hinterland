@@ -216,6 +216,7 @@ export function taking(g) {
       ...g.papermaps.hands(st),
       ...g.bounties.hands(st),
       ...g.brothers.hands(st),
+      ...g.along.hands(st),
       ...g.finds.hands(st),
       ...g.quarry.hands(st),
       ...g.drives.hands(st),

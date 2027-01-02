@@ -195,7 +195,7 @@ export function frame(g) {
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
     if (playing && !inside()) g.feastday.hears();
-    if (playing && !inside()) g.following.update(dt);
+    if (playing && !inside()) (g.along.update(dt), g.following.update(dt));
     g.crows.update(dt * Math.min(rate, 4), how);
     g.starlings.update(dt * Math.min(rate, 4), how);
     g.hawks.update(dt * Math.min(rate, 4), how);

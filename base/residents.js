@@ -230,6 +230,7 @@ export class Residents {
       };
     for (const k in p) if (p[k] === undefined) delete p[k];
     lives.hails(id, p);
+    trade.annals?.left([[id, name, p.born]], from, why);
     const near = Object.keys(self?.kin ?? {}).filter(k => CLOSE.has(self.kin[k]) && !(k in (o.kin ?? {})) && !this.#own(k)); // prettier-ignore
     if (near.length) lives.happened({ who: near, thing: name, did: 'watched', loss: 0.35, place: trade.node[from]?.name, facts: { how: why ?? undefined } }); // prettier-ignore
     return p;
@@ -261,12 +262,14 @@ export class Residents {
       N = trade.s.nodes[node],
       past = lives.past(id);
     if (!N) return (lives.forget(id), null);
+    const called = o.name ?? past?.name;
     const was = past && [[past.home, past.was], ...(past.before ?? [])].find(([n]) => n === node)?.[1],
       age = past?.born !== undefined ? (trade.day - past.born) / YEAR : (o.age ?? 18 + 20 * hash(num(id), 5, 2061)), // prettier-ignore
       q = { kin: {}, ...past, ...o, id, age, was, own: past?.home === node ? past.own : undefined, coin: o.coin ?? 0 }; // prettier-ignore
     for (const { at } of this.from) {
       const to = at.takes?.(node, q);
       if (!to) continue;
+      trade.annals?.into(id, node, called, past?.born, o.why);
       lives.becomes(id, to);
       trade.mail?.settled(id, to);
       this.known.delete(to);
@@ -285,6 +288,7 @@ export class Residents {
       return null;
     }
     if (q.coin) trade.purses.put(node, q.coin);
+    if (called) trade.annals?.into(id, node, called, trade.day - q.age * YEAR, o.why);
     N.folk += 1;
     lives.forget(id);
     return null;
@@ -373,6 +377,7 @@ export class Residents {
       }),
     };
     road.push(m);
+    trade.annals?.left(m.folk.map(p => [p.mind, p.name, p.born]), o.from, o.why, o.e, o.to);
     while (road.length > MOST || (road.length && day - road[0].day > GONE)) {
       const o = road.shift();
       trade.purses.put(o.to ?? o.from, o.coin); // they are one of many where they wanted to be; the others have spent it on the way
@@ -396,6 +401,7 @@ export class Residents {
       );
     if (i < 0) return null;
     const [m] = road.splice(i, 1);
+    for (const p of m.folk) trade.annals?.into(p.mind, node, p.name, p.born);
     // wherever they end up, it is known what brought them there
     const n = trade.node[node];
     if (m.e && n) trade.note('came to live', n, { node, from: m.from, name: m.folk[0].name, soul: m.folk[0].mind, n: m.folk.length, why: [m.e], w: 1 }); // prettier-ignore

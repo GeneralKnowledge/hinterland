@@ -128,6 +128,7 @@ export function residents(g, trade) {
         N = o && trade.s.nodes[o.node];
       if (!o) return;
       N.folk = Math.max(0, N.folk - 1);
+      trade.annals?.died(id, how);
       farms().killed(farms().site[o.node], o.p.id, how);
     },
     hurt,

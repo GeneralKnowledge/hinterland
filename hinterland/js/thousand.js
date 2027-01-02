@@ -329,6 +329,7 @@ export class Thousand {
       near = Object.keys(kin).filter(k => houses.age(k) >= 6),
       shop = shopAt(i) && this.shops.left(i, p, 'died', kin);
     houses.notes(h, 'died', name, how);
+    T?.annals?.died(id, how, null, name, houses.person(p).born);
     if (houses.age(p) >= 5 || i >= 0) {
       if (T && near.length) {
         if (by || how === 'violence') this.real(near[0]);

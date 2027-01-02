@@ -834,3 +834,18 @@ discovering and responding to the stories that have already happened." And: the 
 - **It shuts** for want of custom, for want of anybody, and where there is no wood or iron to work with.
 - **Something else may begin there,** after weeks or after years, by somebody who knows it and finds too little of it in the city.
 - **The name sticks.** Whoever had it for eight years is whose place it is in everybody's mouth, until somebody has had it for longer.
+
+## The life history of every place (2 January 2027)
+
+Reuben: "settlement continuity should be the next investigation, not yet the next implementation project", and first "a single account of how people, households and livelihoods move through the world", in which the
+events are linked.
+
+- **It records and decides nothing.** `base/annals.js` is asked nothing by the game and draws no chance. A world goes the same way to the last coin with it and without it (`SAME=1 node hinterland/tools/annals.mjs run …`).
+- **It looks, nobody has to tell it.** Each morning it compares every household with the morning before. So who came, was born, died and went always adds up to who is there, and a new way of leaving cannot be forgotten.
+  Only what nobody can see in the morning is told as it happens: who was called what, who is on the road and why, who died of what.
+- **A household has one number for life** and keeps it on the road and in the next place, if they all went together. Whoever goes alone and begins a house somewhere else begins a new household, which knows which one it came from.
+- **Every line says what it came of**: the lines before it, or in a word what the place's own book gives as the reason. What only happened before it is kept apart (`after`): it is not said to be the reason.
+- **Of the crowds of the two cities** only households and shops have lines; births, deaths and who moves next door are counted by the year.
+- **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
+- **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
+- **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.

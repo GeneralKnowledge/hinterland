@@ -1010,7 +1010,10 @@ Reuben: the jobs must not be half baked; no minigame for each trade but one foun
 - **Coin is always somebody's.** An inn at a busy fork took in forty coin a day where a guard has half a coin; the walls of the played one belong to somebody, and three of four coin go there until they are bought.
 - **An empty till must not be the end of a shop.** Bakers and weavers who began in a poor week never bought anything again. So the granary lets them owe six coin, as it would.
 - **Wool is shorn in spring** in the towns and comes with the carts. Before, each city made a cloth a day out of nothing.
-- Only bakers and weavers have books so far. The other crafts still live by the old estimate of their custom.
+- **A smith's customers are those whose tools are blunt.** Every carpenter, mason, butcher and so on of the city needs a new edge every 48 days and goes to a smith for it; where no smith has one they go on with the blunt one and get less done. Farms that need a plough buy it from a smith of their city who has one standing there. In a war the city wants spears. The iron is the same iron the city used before, not more on top.
+- **Nobody loses a farm without a word.** Armies burn farms, also the one somebody plays on: in 3 of 40 worlds within a year, and always in a war. They say it once before they do it (`N.warned`, `base/trade.js`), it is told the moment it happens, and a farmer no longer begins where there is a war. `node hinterland/tools/farmlost.mjs 1 10` counts it.
+- **A carpenter is sent for when something has happened.** A wedding in the city's thousand needs a chest, a birth a cradle and a death a coffin (`needs` in `js/shops.js`). They go the day after, so that whoever plays can be asked first, and after some days they do without. What farms save for now comes from somebody too: the plough from a smith, cart and loom from a carpenter, clothes from a weaver.
+- Only bakers, weavers, smiths and carpenters have books so far. The other crafts still live by the old estimate of their custom.
 ## Ordinary days (Reuben, 2 January 2027)
 
 Reuben: "every activity should have a reason", "don't make every day interesting", and one should be able to "follow one person for an entire day and never feel that they're waiting for the next event to happen".

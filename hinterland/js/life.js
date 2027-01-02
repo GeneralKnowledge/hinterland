@@ -21,6 +21,8 @@ import { Guard } from './life/guard.js';
 import { Innkeeper } from './life/innkeeper.js';
 import { Baker } from './life/baker.js';
 import { Weaver } from './life/weaver.js';
+import { Smith } from './life/smith.js';
+import { Carpenter } from './life/carpenter.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
@@ -29,20 +31,7 @@ import { Village } from './village.js';
 import { WORLDS, kept, fitting } from './worlds.js';
 import { VERSION } from './game/state.js';
 
-const KINDS = [
-    Farmer,
-    Hunter,
-    Guard,
-    Innkeeper,
-    Baker,
-    Weaver,
-    Fisher,
-    Merchant,
-    Keeper,
-    Bandit,
-    Boxer,
-    King,
-  ], // each begins in the best of many worlds
+const KINDS = [Farmer, Hunter, Guard, Innkeeper, Baker, Weaver, Smith, Carpenter, Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -361,10 +350,7 @@ export class Life {
     return !!this.now?.strike?.();
   }
   hands(st) {
-    return [
-      ...(this.now?.hands?.(st) ?? []),
-      ...(this.free ? [Guard, Innkeeper, Baker, Weaver].flatMap(K => K.joins(this.g, st)) : []),
-    ];
+    return [...(this.now?.hands?.(st) ?? []), ...(this.free ? [Guard, Innkeeper, Baker, Weaver, Smith, Carpenter].flatMap(K => K.joins(this.g, st)) : [])];
   }
   says(...of) {
     return this.now?.says?.(...of) ?? null;

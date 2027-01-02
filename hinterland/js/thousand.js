@@ -81,6 +81,7 @@ export class Thousand {
       keeps: p => shopAt(this.place(p)),
       wedded: (p, q) => this.#wedded(p, q),
       born: () => this.N && (this.N.folk += 1),
+      noted: (h, what, name) => this.shops?.needs(h, what, name),
     });
     this.shops = new Shops(this);
     this.astray = new Astray(this); // the children who have no door to go in by

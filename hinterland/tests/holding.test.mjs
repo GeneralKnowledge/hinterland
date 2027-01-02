@@ -10,6 +10,7 @@ const { net } = await import('hinterland/js/roads.js'),
   { price } = await import('hinterland/js/life/goods.js'),
   { Trade } = await import('base/trade.js'),
   { Ledger } = await import('base/ledger.js'),
+  { residents } = await import('hinterland/js/residents.js'),
   { YEAR } = await import('base/world.js');
 const set = net(),
   START = 288;
@@ -134,4 +135,22 @@ test('a farm that was given up is one again when somebody settles there, and doe
   }
   assert.equal(got.h.built, 1);
   assert.ok(STROKES > 0);
+});
+test('soldiers say it once before they burn a farm somebody plays on, and then the house is gone', () => {
+  const w = [1, 2, 3, 4, 5, 6].map(world).find(w => w.h),
+    { t, f, o, h } = w,
+    N = t.s.nodes[o.id],
+    side = Object.keys(t.s.sides).find(a => a !== N.side),
+    host = () => ({ kind: 'host', side, x: o.node.x ?? o.x, z: o.node.z ?? o.z, load: {}, stale: { foe: N.side } }),
+    there = () => f.s.at[o.id].homes.includes(h);
+  residents({ st: { bag: {} }, cities: [], farms: { life: f } }, t);
+  f.becomes(o, h);
+  step(w, START + 1);
+  // as many times as it takes one who burns to come by
+  for (let i = 0; i < 60 && !N.warned; i++) (delete N.foraged, t.forages(host()));
+  assert.ok(N.warned && there(), 'they have said it, and the farm stands');
+  assert.equal(N.foraged, N.warned);
+  for (let i = 0; i < 60 && there(); i++) (delete N.foraged, t.forages(host()));
+  assert.ok(!there(), 'and the next time they do it');
+  assert.ok(f.freeAt(o), 'there is ground to begin again on');
 });

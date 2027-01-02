@@ -40,20 +40,20 @@ export class Farmer extends Worker {
       T = trade.s.nodes[o.node.to];
     if (N.folk < 6 || N.burnt || T.folk < 12) return 0;
     const near = trade.s.gangs.filter(G => D(G, o) < 1500).length;
-    return 1 + min(1, T.hunger * 2) + min(1, 0.4 * near) + (trade.s.war ? 0.4 : 0) + 0.02 * N.folk - (trade.s.sick?.[o.id] ? 1 : 0); // prettier-ignore
+    return 1 + min(1, T.hunger * 2) + min(1, 0.4 * near) - (trade.s.war ? 0.6 : 0) + 0.02 * N.folk - (trade.s.sick?.[o.id] ? 1 : 0); // prettier-ignore
+  }
+  // The farm it would be, and the house on it: { o, h }, or undefined.
+  static finds(trade, life) {
+    const fits = h => h.built >= 1 && h.folk.length > 2 && h.folk.length < 7;
+    return sites
+      .filter(free)
+      .sort((a, b) => Farmer.#worth(trade, b) - Farmer.#worth(trade, a))
+      .map(o => ({ o, h: life.s.at[o.id].homes.find(h => fits(h) && own(o, h.i).length > 1) }))
+      .find(q => q.h);
   }
   static begin(g) {
-    const { trade } = g.roads,
-      { life } = g.farms,
-      fits = h => h.built >= 1 && h.folk.length > 2 && h.folk.length < 7 && own(o, h.i).length > 1;
-    let o;
-    const found = sites
-        .filter(free)
-        .sort((a, b) => Farmer.#worth(trade, b) - Farmer.#worth(trade, a))
-        .map(
-          q => ((o = q), life.s.at[q.id].homes.find(fits)) && { o: q, h: life.s.at[q.id].homes.find(fits) },
-        )
-        .find(Boolean),
+    const { life } = g.farms,
+      found = Farmer.finds(g.roads.trade, life),
       at = life.becomes(found.o, found.h);
     dress(g.st, 'cloak', 'wool');
     dress(g.st, 'head', 'straw');
@@ -513,6 +513,23 @@ export class Farmer extends Worker {
     ][day % 3];
   }
   // ---- what goes on without one
+  // What comes at any hour, and is said at once: soldiers who have been at the farm, or that there is none any more.
+  update(dt, how) {
+    super.update(dt, how);
+    const { s, h } = this,
+      N = this.trade.s.nodes[s.site];
+    if (!h) {
+      if (!s.lost) this.#lost(floor(this.g.date()));
+      return;
+    }
+    if (!(N.foraged > (s.foraged ?? s.day))) return;
+    s.foraged = N.foraged;
+    const n = floor(max(0, h.mine.grain - 4) / 2);
+    h.mine.grain -= n;
+    this.tell(
+      `Soldiers were at the farm. ${n ? `They took ${n1(n, 'sack')} of ours with the rest.` : 'They took what there was of the others, and looked at ours.'}${N.warned === N.foraged ? ' One of them had a torch with him. Next time, he said.' : ''}`,
+    );
+  }
   daily(day) {
     const { s, h, o } = this;
     if (!h) {
@@ -547,6 +564,7 @@ export class Farmer extends Worker {
       e = g.ledger.deeds({ to: s.site, since: day - 4 }, 12).find(e => /burn|raid|empty|sack/.test(e.kind));
     s.lost = { day, why: e?.kind ?? 'gone' };
     s.w.owes = 0;
+    if (/burnt/.test(s.lost.why)) return g.hint(`Soldiers have burnt the farm. Whoever got out is on the way to ${this.market.name}. The ground is still there, for whoever builds on it.`, 12); // prettier-ignore
     g.hint(A.homes.length ? 'Your house stands empty. Whoever was in it has gone.' : `The farm is given up. ${e && /burn/.test(e.kind) ? 'They burnt it. ' : ''}Whoever lived there has taken to the road.`, 9); // prettier-ignore
   }
   over() {
@@ -580,7 +598,7 @@ export class Farmer extends Worker {
     const { s, h, o } = this;
     if (!h)
       return [
-        `You are ${s.name}. You had a farm near ${this.market.name} once. There is ground elsewhere that nobody has.`,
+        `You are ${s.name}. You had a farm near ${this.market.name} once.${/burnt/.test(s.lost?.why) ? ' Soldiers burnt it. Your people are in the town.' : ''} There is ground elsewhere that nobody has.`,
         ...this.ledger(),
       ];
     return [

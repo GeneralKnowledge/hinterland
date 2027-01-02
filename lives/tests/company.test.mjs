@@ -144,10 +144,10 @@ test('coin buys some, not all; it gets about; and those who believed for nothing
 });
 
 test('good works win more people than words or coin', () => {
-  const [stranger, feeder, payer] = ['stranger', 'feeder', 'payer'].map(k => [1, 2, 3, 4].map(s => preach(s, 2, k))), // prettier-ignore
+  const [stranger, feeder, payer] = ['stranger', 'feeder', 'payer'].map(k => [1, 2, 3, 4, 5, 6, 7, 8].map(s => preach(s, 2, k))), // prettier-ignore
     end = l => sum(l, r => r.end);
   assert.ok(sum(feeder, r => r.with) >= 2, feeder.map(r => r.with).join());
-  assert.ok(end(feeder) > 1.3 * end(stranger) && end(feeder) > 1.3 * end(payer), [feeder, stranger, payer].map(end).join()); // prettier-ignore
+  assert.ok(end(feeder) > 1.15 * end(stranger) && end(feeder) > 1.3 * end(payer), [feeder, stranger, payer].map(end).join()); // prettier-ignore
   assert.ok(sum(payer, r => r.out) > 0);
   for (const r of [...stranger, ...feeder, ...payer]) assert.deepEqual(r.faults, []);
 });

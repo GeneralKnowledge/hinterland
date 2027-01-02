@@ -5,7 +5,7 @@
 //   Where it gets too much for too many at once, and most of the brothers are out on the road, they rise. That can end either way.
 // Kept in the order (trade.s.sworn): seat: { x, z, node: the town it is nearest to, since, walls: 0 to 1, hard: 0 to 1, grain: what they have of their own, serfs: [serf], e },
 //   runs: [{ i, n, born, from, day, to, now, free }]  those who have got away: to: the place they live in, now: who they are there
-//   serf: { i: their number in the book, n: name, born: a day, from: a node, since, woe: 0 to 1, why: 'hungry' | 'burnt' | 'nothing', back: how often they were fetched }
+//   serf: { i: their number in the book, n: name, born: a day, from: a node, since, woe: 0 to 1, why: 'hungry' | 'burnt' | 'nothing' | 'born' there, back: how often they were fetched }
 // The men of the order's house in that town are those at the seat.
 import { YEAR } from './world.js';
 import { because } from './ledger.js';
@@ -53,12 +53,12 @@ export class Serfs {
       towns = set.nodes.filter(
         n => n.kind === 'town' && !this.sworn.at(n.id) && this.trade.route(from, n.id),
       ),
-      l = set.lairs
+      l = (set.seats ?? set.lairs)
         .filter(([x, z]) => !this.near(x, z, 600) && s.gangs.every(g => hypot(g.x - x, g.z - z) > 320))
         .map(([x, z]) => {
           const at = { x, z },
             n = towns.reduce((a, b) => (!a || D(b, at) < D(a, at) ? b : a), null);
-          return n && D(n, at) < 1300 ? [D(node[from], at) + D(n, at), x, z, n] : null;
+          return n && D(n, at) < 1500 ? [D(node[from], at) + D(n, at), x, z, n] : null;
         })
         .filter(Boolean)
         .sort((a, b) => a[0] - b[0]);
@@ -78,8 +78,10 @@ export class Serfs {
     const k = 7 + floor(6 * this.r());
     for (let i = 0; i < k; i++) {
       const m = this.trade.man(1),
-        why = ['hungry', 'burnt', 'nothing'][floor(3 * this.r())];
-      o.seat.serfs.push({ i: m.i, n: m.n, born: floor(this.trade.day - (18 + 26 * this.r()) * YEAR), from: o.seat.node, since: floor(o.since + YEAR * (1 + this.r())), woe: round(40 * this.r()) / 100, why, back: 0 }); // prettier-ignore
+        born = floor(this.trade.day - (18 + 26 * this.r()) * YEAR),
+        came = o.since + YEAR * (1 + 12 * this.r()),
+        why = came < born + 9 * YEAR ? 'born' : ['hungry', 'burnt', 'nothing'][floor(3 * this.r())];
+      o.seat.serfs.push({ i: m.i, n: m.n, born, from: o.seat.node, since: floor(max(came, born)), woe: round(40 * this.r()) / 100, why, back: 0 }); // prettier-ignore
     }
     return at;
   }
@@ -121,6 +123,16 @@ export class Serfs {
     }
     for (const m of all) m.woe = max(0, min(1, m.woe + 0.0045 * seat.hard + (hungry ? 0.02 : 0) + (seat.walls < 1 ? 0.001 : 0) - 0.0028)); // prettier-ignore
     this.#comes(o, day);
+    // and whoever is born there belongs there: they are counted from the day on which they are sent out into the strips
+    if (
+      day - seat.since > 14 * YEAR &&
+      all.length > 3 &&
+      all.length < SEAT.most &&
+      this.r() < 0.0006 * all.length
+    ) {
+      const m = trade.man(1);
+      all.push({ i: m.i, n: m.n, born: floor(day - 14 * YEAR), from: seat.node, since: floor(day - 14 * YEAR), woe: 0.1, why: 'born', back: 0 }); // prettier-ignore
+    }
     for (const m of [...all]) {
       const age = (day - m.born) / YEAR;
       if (this.r() < (age > 50 ? 0.0009 * (age - 49) : 0.00012) * (hungry ? 4 : 1))
@@ -185,6 +197,7 @@ export class Serfs {
     const home = trade.s.nodes[m.from]?.folk > 4 && this.r() < 0.5 ? m.from : trade.nearNode(seat, n => n.kind === 'city').id, // prettier-ignore
       q = trade.residents.enters(m.i, home, { name: m.n, why: 'ran away', age: (trade.day - m.born) / YEAR });
     if (!q) trade.s.nodes[home].folk += 1;
+    if (q && helped) trade.lives.happened({ who: [q.id], thing: helped, living: 1, did: 'led away by', good: 0.7, relief: 0.6, place: trade.node[home].name }); // prettier-ignore
     (o.runs ??= []).push({ i: m.i, n: m.n, born: m.born, from: m.from, day: floor(trade.day), to: home, now: q?.id ?? null, back: m.back, why: m.why, e: e?.id }); // prettier-ignore
     return home;
   }
@@ -228,7 +241,13 @@ export class Serfs {
       home = trade.s.nodes[m.from]?.folk > 0 ? m.from : o.seat.node;
     o.seat.serfs = o.seat.serfs.filter(q => q !== m);
     if (h) h.coin += SEAT.price;
-    if (!trade.residents.enters(m.i, home, { name: m.n, why: 'set free', age: (trade.day - m.born) / YEAR })) trade.s.nodes[home].folk += 1; // prettier-ignore
+    const q = trade.residents.enters(m.i, home, {
+      name: m.n,
+      why: 'set free',
+      age: (trade.day - m.born) / YEAR,
+    });
+    if (!q) trade.s.nodes[home].folk += 1;
+    else trade.lives.happened({ who: [q.id], thing: by, living: 1, did: 'bought free by', good: 0.8, relief: 0.8, place: trade.node[home].name }); // prettier-ignore
     return this.#note('was bought free', o, { by, to: m.i, name: m.n, ...trade.residents.soul(m), of: o.name, node: home, n: SEAT.price, w: 2, why: because(m.e) }); // prettier-ignore
   }
 

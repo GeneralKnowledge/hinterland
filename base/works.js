@@ -32,6 +32,8 @@ import { count } from './traps.js';
 import { remnant } from './leftovers.js';
 import { span } from './spans.js';
 import { outhouse } from './outhouse.js';
+import { fort, plot, W as FW, D as FD, PLOT } from './stronghold.js';
+import { hut as shanty } from './shanty.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -61,6 +63,10 @@ export function logs(b, x, z, n, yaw = 0) {
 }
 // Each kind: wood it takes, how much room it needs, and how it looks when it is `k` done. h(x, z): how high the ground is there, from where it stands.
 export const WORKS = {
+  // the seat of sworn brothers, and what belongs to it: nobody builds these by hand
+  fort: { name: 'a fort', wood: 99, room: 20, w: 2 * FW, d: 2 * FD, draw: fort },
+  plot: { name: 'strips', wood: 9, room: 12, w: PLOT.w, d: PLOT.d, draw: plot },
+  shanty: { name: 'a hut', wood: 9, room: 3, w: 3.2, d: 2.8, draw: (b, k, o, h) => void shanty(b, { W: 3.2, D: 2.8, seed: o.seed, years: o.years }, h) }, // prettier-ignore
   fire: {
     name: 'a fire',
     wood: 1,

@@ -117,6 +117,21 @@ const SIGNS = [
 ];
 const N = 22,
   SIDE = 0.53;
+// The squares of the sign of a faith, as strips across: [from, to, height], all 0 to 1 from the lower left, and the dye it is painted in.
+export function signOf(to) {
+  const s = Math.max(0, Object.keys(TO).indexOf(to)),
+    l = [];
+  for (let j = 0; j < N; j++) {
+    const row = parseInt(SIGNS[s].slice(j * 5, j * 5 + 5), 36);
+    for (let i = 0; i < N; i++) {
+      if (!((row >> (N - 1 - i)) & 1)) continue;
+      const from = i;
+      while (i < N && (row >> (N - 1 - i)) & 1) i++;
+      l.push([from / N, i / N, j / N]);
+    }
+  }
+  return { strips: l, one: 1 / N, dye: Object.values(TO)[s].dye };
+}
 // s: which of them, in which dye; on: that of the boards
 SIGNS.forEach((rows, s) => {
   for (const [name, on] of [

@@ -41,7 +41,8 @@ export const KINDS = {
   waits: 'nobody has come to live there; c: what stood in the way most of the time, what: days',
 };
 // What befalls a whole place, by the deed that says so.
-const LAND = new Set(['burnt', 'left empty', 'settled', 'sacked', 'taken', 'many died', 'bad harvest', 'house given up', 'new homestead', 'torn down', 'opened its gate', 'came among them']); // prettier-ignore
+const LAND = new Set(['burnt', 'foraged', 'left empty', 'settled', 'sacked', 'taken', 'many died', 'bad harvest', 'burnt down', 'new homestead', 'torn down', 'opened its gate', 'came among them', 'others live there']), // prettier-ignore
+  COUNTED = { 'house built': 'built', 'house mended': 'mended', 'house given up': 'given up' }; // one of many houses, where nobody knows whose: so many a year
 
 const BURNT = new Set(['burnt', 'sacked', 'left empty']);
 // Deeds by which somebody goes, or dies, and that say who it was.
@@ -166,9 +167,10 @@ export class Annals {
     if (o.k === 'land' && o.e != null) this.map.set(o.e, o.n);
   }
   #deed(e) {
-    if (!LAND.has(e.kind)) return;
+    if (!LAND.has(e.kind) && !COUNTED[e.kind]) return;
     const at = [e.to, e.node].find(id => this.trade.node?.[id]);
     if (!at) return;
+    if (COUNTED[e.kind]) return this.#count(at, COUNTED[e.kind]);
     const b = this.#back(at, { e: null }),
       why = [].concat(e.why ?? []).map(q => this.#back(at, { e: q }));
     for (const q of why) for (const k of ['why', 'of']) b[k].push(...q[k]);

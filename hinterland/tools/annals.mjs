@@ -2,7 +2,7 @@
 //   node hinterland/tools/annals.mjs run <folder> [worlds: 1-4 or 3,7] [years=4] [at once=3]
 //       writes <folder>/<world>.json every year: the book as it is kept, what the places are called, how large the save is, and whether everything in it adds up.
 //       SAME=1 plays each world a second time without the book and says whether the rest of the save is the same to the last coin.
-//   node hinterland/tools/annals.mjs tell <folder>/<world>.json [place or part of its name | h<number of a household> | n<number of a line>]
+//   node hinterland/tools/annals.mjs tell <folder>/<world>.json [place or part of its name | h<number of a household> | n<number of a line> | journeys]
 //       the life of that place, of that household wherever it went, or all that line came of, in words. Without anything: what there is, place by place.
 import fs from 'node:fs';
 import path from 'node:path';

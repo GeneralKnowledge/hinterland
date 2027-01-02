@@ -84,10 +84,17 @@ export class Telling {
     return `${this.place(at).padEnd(34)} ${String(l[0] ?? '').padStart(5)} to ${String(l.at(-1) ?? '').padStart(5)} people; born ${n('born')}, came ${n('came')}, died ${n('died')}, went ${n('went')}; households begun ${n('began')}, ended ${n('ended')}, moved on ${n('moved on')}`; // prettier-ignore
   }
 }
+// The households that have lived in the most places, and those that came back to a place they had left: [[h, [places]]].
+export function journeys(T) {
+  const at = {};
+  for (const o of T.all) if (o.h !== undefined && ['there', 'came', 'went', 'began'].includes(o.k)) { const l = (at[o.h] ??= []); if (l.at(-1) !== o.at) l.push(o.at); } // prettier-ignore
+  return Object.entries(at).filter(([, l]) => l.length > 2).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]); // prettier-ignore
+}
 export function tells(o, what) {
   const T = new Telling(o),
     n = /^([hn])(\d+)$/.exec(what ?? '');
   if (!what) return Object.keys(o.book.at).map(at => T.years(at)).join('\n'); // prettier-ignore
+  if (what === 'journeys') return journeys(T).map(([h, l]) => `h${h} ${T.calls[h] ?? ''}: ${l.map(at => T.place(at)).join(' > ')}${new Set(l).size < l.length ? '   (came back)' : ''}`).join('\n'); // prettier-ignore
   if (n?.[1] === 'h') return T.life(+n[2]).map(l => T.line(l, true)).join('\n'); // prettier-ignore
   if (n) return [...T.back(T.of.get(+n[2])), T.of.get(+n[2])].map(l => T.line(l, true)).join('\n'); // prettier-ignore
   return Object.keys(o.book.at)

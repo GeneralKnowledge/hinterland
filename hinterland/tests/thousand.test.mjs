@@ -181,6 +181,8 @@ test('a city read back goes on as if it had never been put away', () => {
   two.trade.s = JSON.parse(JSON.stringify(two.trade.s));
   // the book of what happened to whom hangs on the same saved state
   const again = new Thousand({ name: 'meridian', trade: () => two.trade, called: two.T.called });
+  // and whoever asks for somebody by name asks the one that has been read back
+  residents({ st: { bag: {} }, cities: [{ name: 'meridian', side: two.trade.s.nodes.meridian.side, thousand: again }] }, two.trade); // prettier-ignore
   years(again, two.trade, 151, 260);
   assert.equal(JSON.stringify(two.trade.s.thousand), JSON.stringify(one.trade.s.thousand));
 });

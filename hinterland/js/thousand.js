@@ -363,7 +363,7 @@ export class Thousand {
     this.onDead?.(i);
   }
   // Which places have such work: { place: what it is }, shops aside.
-  at(jobs) {
+  working(jobs) {
     const l = new Map();
     for (let i = 0; i < PEOPLE; i++) if (jobs.includes(jobOf(i)) && !shopAt(i)) l.set(i, jobOf(i));
     return l;

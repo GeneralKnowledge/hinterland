@@ -484,7 +484,7 @@ export class Shops {
     }
   }
   get walkers() {
-    return (this.walks ??= this.city.at(WORN.cobbler.for));
+    return (this.walks ??= this.city.working(WORN.cobbler.for));
   }
   // Those who have to have something new of that craft: [{ i, c: what they do, id, name, since }], whoever has waited longest first.
   lacking(c) {

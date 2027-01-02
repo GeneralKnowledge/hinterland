@@ -19,7 +19,7 @@ const world = seed => {
     residents({ st: { bag: {} }, cities: [{ name: 'meridian', side: trade.s.nodes.meridian.side, thousand: T }] }, trade); // prettier-ignore
     return { trade, T };
   },
-  goods = N => JSON.stringify(N.stock);
+  goods = ({ stock: { clay, stone, ...l } }) => JSON.stringify(l); // clay and stone are dug every day
 // the whole of it once, for every question below
 const { trade, T } = world(7),
   N = trade.s.nodes.meridian,

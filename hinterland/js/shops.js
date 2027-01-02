@@ -16,19 +16,45 @@ const { floor, max, min } = Math,
   WEEK = 8,
   BEFORE = 4, // how many of those who had it are remembered
   STICKS = 8, // years somebody has to have had it until the place is called after them, whoever works there by then
-  NEEDS = { carpenter: 'wood', cooper: 'wood', fletcher: 'wood', smith: 'iron', cobbler: 'hides', potter: 'clay', mason: 'stone', mercer: 'wares' }, // what cannot be made out of nothing
+  NEEDS = {
+    carpenter: 'wood',
+    cooper: 'wood',
+    fletcher: 'wood',
+    smith: 'iron',
+    cobbler: 'hides',
+    potter: 'clay',
+    mason: 'stone',
+    mercer: 'wares',
+  }, // what cannot be made out of nothing
   USED = { smith: 'smithed', carpenter: 'hewn' }, // where it is written down how much of the city's iron and wood they have had
   DUG = { clay: 0.0007, stone: 0.0009 }, // a day for everybody who lives there, out of the ground before the gates, and nothing while it is frozen
   HEAP = 25,
   // What comes to a house with what happens there: [of which craft, what, how many pieces that is, for how many days they wait until they do without, how many of ten want it]
   NEEDED = {
-    died: [['carpenter', 'a coffin', 2, 4, 10], ['cook', 'supper for afterwards', 4, 5, 6], ['mason', 'a stone with a name on it', 2, 40, 3]],
-    wed: [['carpenter', 'a chest', 3, 24, 10], ['butcher', 'a pig', 4, 6, 7], ['potter', 'bowls for two', 4, 20, 10], ['mercer', 'ribbons', 3, 8, 7], ['cobbler', 'shoes to be married in', 1, 12, 8]],
-    born: [['carpenter', 'a cradle', 1, 16, 10], ['spinner', 'wool for a shawl', 1, 16, 7]],
+    died: [
+      ['carpenter', 'a coffin', 2, 4, 10],
+      ['cook', 'supper for afterwards', 4, 5, 6],
+      ['mason', 'a stone with a name on it', 2, 40, 3],
+    ],
+    wed: [
+      ['carpenter', 'a chest', 3, 24, 10],
+      ['butcher', 'a pig', 4, 6, 7],
+      ['potter', 'bowls for two', 4, 20, 10],
+      ['mercer', 'ribbons', 3, 8, 7],
+      ['cobbler', 'shoes to be married in', 1, 12, 8],
+    ],
+    born: [
+      ['carpenter', 'a cradle', 1, 16, 10],
+      ['spinner', 'wool for a shawl', 1, 16, 7],
+    ],
   },
   // What is worn out by somebody's work: for whom, after how many days, how many pieces. Until they have it they get less done.
   WORN = {
-    smith: { for: ['carpenter', 'cooper', 'mason', 'cobbler', 'butcher', 'cook', 'fletcher'], days: 48, n: 1 },
+    smith: {
+      for: ['carpenter', 'cooper', 'mason', 'cobbler', 'butcher', 'cook', 'fletcher'],
+      days: 48,
+      n: 1,
+    },
     cooper: { for: ['butcher', 'baker', 'cobbler', 'potter'], days: 60, n: 1 },
     potter: { for: ['cook', 'baker', 'butcher'], days: 32, n: 3 },
     mason: { for: ['baker', 'potter', 'smith'], days: 96, n: 2 },
@@ -378,7 +404,8 @@ export class Shops {
     const purse = this.#purse,
       ease = T.purses.ease({ id: city.name, kind: 'city' });
     let eaten = 0;
-    if ((day % YEAR) / YEAR < 0.78) for (const k in DUG) N.stock[k] = min(HEAP, (N.stock[k] ?? USUAL[k]) + DUG[k] * N.folk);
+    if ((day % YEAR) / YEAR < 0.78)
+      for (const k in DUG) N.stock[k] = min(HEAP, (N.stock[k] ?? USUAL[k]) + DUG[k] * N.folk);
     N.stock.hides ??= USUAL.hides;
     this.#wears(day);
     for (const c in TRADES) {
@@ -479,7 +506,8 @@ export class Shops {
         if (l.includes(o.c) && made(+k) && o.shut === undefined && !((+k * 7 + day) % days)) (o.lacks ??= {})[c] ??= day; // prettier-ignore
       }
       if (c !== 'cobbler') continue;
-      for (const [i, as] of this.walkers) if (!((i * 7 + day) % days) && city.who(i)) (bare[i] ??= {})[c] ??= day;
+      for (const [i, as] of this.walkers)
+        if (!((i * 7 + day) % days) && city.who(i)) (bare[i] ??= {})[c] ??= day;
       for (const i in bare) if (!city.who(+i) || day - bare[i][c] > days / 2) delete bare[i]; // they have tied something round them
     }
   }
@@ -490,7 +518,8 @@ export class Shops {
   lacking(c) {
     const l = [];
     for (const k in this.s) if (this.s[k].lacks?.[c] !== undefined && this.s[k].shut === undefined) l.push([+k, this.s[k].c, this.s[k].lacks[c]]); // prettier-ignore
-    if (c === 'cobbler') for (const i in this.city.s.bare) l.push([+i, this.walkers.get(+i), this.city.s.bare[i][c]]);
+    if (c === 'cobbler')
+      for (const i in this.city.s.bare) l.push([+i, this.walkers.get(+i), this.city.s.bare[i][c]]);
     return l.filter(([i]) => this.city.who(i)).map(([i, as, since]) => ({ i, c: as, id: this.city.id(this.city.who(i)), name: this.city.nameOf(i), n: WORN[c].n, since })).sort((a, b) => a.since - b.since); // prettier-ignore
   }
   fitted(i, c) {

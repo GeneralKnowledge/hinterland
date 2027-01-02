@@ -41,7 +41,21 @@ import { Village } from './village.js';
 import { WORLDS, kept, fitting } from './worlds.js';
 import { VERSION } from './game/state.js';
 
-export const CRAFTS = [Baker, Weaver, Smith, Carpenter, Cobbler, Cooper, Potter, Butcher, Cook, Fletcher, Mason, Spinner, Mercer],
+export const CRAFTS = [
+    Baker,
+    Weaver,
+    Smith,
+    Carpenter,
+    Cobbler,
+    Cooper,
+    Potter,
+    Butcher,
+    Cook,
+    Fletcher,
+    Mason,
+    Spinner,
+    Mercer,
+  ],
   KINDS = [Farmer, Hunter, Guard, Innkeeper, ...CRAFTS, Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   CRAFT = 'Somebody with a craft',
   ALL = [Villager, ...KINDS];
@@ -229,8 +243,12 @@ export class Life {
         act: ['Somebody of Birchholt or Ashcote', () => this.#cast(best(g.village.L), o, back)],
         icon: 'nobody',
       },
-      ...can.filter(K => !CRAFTS.includes(K)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })),
-      ...(crafts.length ? [{ act: [CRAFT, () => this.#crafts(crafts, K => this.#is(K, o), back)], icon: 'smith' }] : []),
+      ...can
+        .filter(K => !CRAFTS.includes(K))
+        .map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })),
+      ...(crafts.length
+        ? [{ act: [CRAFT, () => this.#crafts(crafts, K => this.#is(K, o), back)], icon: 'smith' }]
+        : []),
       { act: ['Nobody in particular', () => this.#passes(w, o)], quiet: true, icon: 'nobody' },
       { text: '', small: 'A cloak, an axe, and every road there is.' },
     ]);
@@ -373,7 +391,12 @@ export class Life {
     return !!this.now?.strike?.();
   }
   hands(st) {
-    return [...(this.now?.hands?.(st) ?? []), ...(this.free ? [...[Guard, Innkeeper].flatMap(K => K.joins(this.g, st)), ...Maker.joins(this.g, st, CRAFTS)] : [])];
+    return [
+      ...(this.now?.hands?.(st) ?? []),
+      ...(this.free
+        ? [...[Guard, Innkeeper].flatMap(K => K.joins(this.g, st)), ...Maker.joins(this.g, st, CRAFTS)]
+        : []),
+    ];
   }
   says(...of) {
     return this.now?.says?.(...of) ?? null;

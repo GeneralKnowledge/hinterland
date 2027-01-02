@@ -123,7 +123,10 @@ test('one craft lives off another: skins for the cobbler, yarn for the weaver, a
   for (const c of ['cobbler', 'butcher', 'spinner', 'weaver', 'fletcher']) assert.ok(of(c).length, c);
   for (const o of of('cobbler')) Object.assign(o.b, { shelf: 0, mat: 0 });
   days(8);
-  assert.ok(of('cobbler').reduce((n, o) => n + o.b.shelf + o.b.sold, 0) > 0.5, 'shoes out of what the butchers had left');
+  assert.ok(
+    of('cobbler').reduce((n, o) => n + o.b.shelf + o.b.sold, 0) > 0.5,
+    'shoes out of what the butchers had left',
+  );
   // no spinner has anything: the weavers go on, with less
   for (const o of of('spinner')) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
   days(12);
@@ -134,9 +137,14 @@ test('one craft lives off another: skins for the cobbler, yarn for the weaver, a
   for (const o of of('weaver')) o.b.till += 5;
   for (const o of of('spinner')) (delete o.b.yours, (o.b.shelf = 8));
   days(1);
-  assert.ok(shops.lacking('spinner').length < lack && of('weaver').reduce((n, o) => n + o.b.mat, 0) > mat, 'and then it comes');
+  assert.ok(
+    shops.lacking('spinner').length < lack && of('weaver').reduce((n, o) => n + o.b.mat, 0) > mat,
+    'and then it comes',
+  );
   // who marries wants a pig, and nobody has one lying there until it is asked for
-  const h = Object.values(T.houses.homes).filter(h => h.k !== 'office' && h.f.length > 1).slice(0, 12);
+  const h = Object.values(T.houses.homes)
+    .filter(h => h.k !== 'office' && h.f.length > 1)
+    .slice(0, 12);
   for (const o of h) T.houses.notes(o, 'wed', 'Pim');
   const pigs = () => shops.waiting('butcher').filter(q => q.who === 'Pim').length,
     asked = pigs();
@@ -152,7 +160,8 @@ test('one craft lives off another: skins for the cobbler, yarn for the weaver, a
 });
 test('whoever walks for a living needs shoes after a while, and is known to whoever makes them', () => {
   const { shops } = T;
-  for (const o of Object.values(T.s.shops)) if (o.c === 'cobbler' && o.b) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
+  for (const o of Object.values(T.s.shops))
+    if (o.c === 'cobbler' && o.b) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
   days(6);
   const l = shops.lacking('cobbler');
   assert.ok(l.length > 2 && l.every(o => ['guard', 'carrier'].includes(o.c) && o.name));

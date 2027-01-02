@@ -485,15 +485,17 @@ const all = {
       const { water, sample } = await import('./js/map.js'),
         q = game.roads.trade.node[city.name];
       const wet = (x, z) => water(x, z) - sample(x, z) > 0.15;
-      for (let r = 100; r < 2500 && !out.clay; r += 15) for (let a = 0; a < 6.28 && !out.clay; a += 0.1) {
-        const x = q.x + r * Math.sin(a), z = q.z + r * Math.cos(a);
-        if (wet(x, z) || !wet(x, z - 3)) continue;
-        go(x, z);
-        const h = hand(/Dig for clay/);
-        if (!h) continue;
-        h.act();
-        out.clay = game.st.bag.clay ?? 'frozen';
-      }
+      for (let r = 100; r < 2500 && !out.clay; r += 15)
+        for (let a = 0; a < 6.28 && !out.clay; a += 0.1) {
+          const x = q.x + r * Math.sin(a),
+            z = q.z + r * Math.cos(a);
+          if (wet(x, z) || !wet(x, z - 3)) continue;
+          go(x, z);
+          const h = hand(/Dig for clay/);
+          if (!h) continue;
+          h.act();
+          out.clay = game.st.bag.clay ?? 'frozen';
+        }
       return out;
     });
     console.log(r);

@@ -31,7 +31,14 @@ for (let d = 289; d <= 288 + 96 * years; d++) {
     const N = t.s.nodes[T.name],
       K = N.stock,
       n = (v, k = 0) => (v ?? 0).toFixed(k);
-    console.log(d, T.name, `folk ${N.folk | 0} hunger ${n(N.hunger, 2)} arms ${n(t.s.sides[N.side].arms)} |`, Object.entries(K).map(([k, v]) => `${k} ${n(v)}`).join(' '));
+    console.log(
+      d,
+      T.name,
+      `folk ${N.folk | 0} hunger ${n(N.hunger, 2)} arms ${n(t.s.sides[N.side].arms)} |`,
+      Object.entries(K)
+        .map(([k, v]) => `${k} ${n(v)}`)
+        .join(' '),
+    );
     console.log('   ', Object.keys(TRADES).map(c => {
       const l = Object.values(T.s.shops).filter(o => o.c === c && o.shut === undefined && o.b).map(o => o.b), // prettier-ignore
         sum = k => l.reduce((n, b) => n + b[k], 0);

@@ -44,10 +44,14 @@ export const runs = (m, up = 0) =>
 export class Line {
   // pace: how fast they mean to go, metres a second; from: how many metres before the others they begin to run (until then they walk).
   // keeps: 0 to 1, how well they have learnt to stay beside each other.
-  constructor(battle, men, { x, z, yaw, form = 'line', pace = 4.4, from = 30, keeps = 0.6, waits = false, stays = false }) {
+  constructor(
+    battle,
+    men,
+    { x, z, yaw, form = 'line', pace = 4.4, from = 30, keeps = 0.6, waits = false, stays = false },
+  ) {
     // waits: held back until the others have met, then sent to where their own give way
     this.waits = waits;
-    Object.assign(this, { battle, men, x, z, yaw, pace, from, keeps, v: 0, met: 0 });
+    Object.assign(this, { battle, men, x, z, yaw, pace, from, keeps, stays, v: 0, met: 0 });
     // whoever is the best of them stands in front
     // in front go those with a shield, and the bravest and best of them
     if (stays) {
@@ -99,8 +103,13 @@ export class Line {
     // they turn towards them while they are still far off
     if (foes.length && least > 12) this.yaw += clamp(wrap(atan2(this.x - fx, this.z - fz) - this.yaw), -0.25 * dt, 0.25 * dt); // prettier-ignore
     const X = -sin(this.yaw),
-      Z = -cos(this.yaw),
-      up = this.battle.steep(this.x, this.z, X, Z),
+      Z = -cos(this.yaw);
+    // on foot nobody rides through and comes round again: when the line has got to where the others are, it is everybody for themselves
+    if (this.stays && foes.length && (fx - this.x) * X + (fz - this.z) * Z < 1) {
+      for (const m of l) m.line = null;
+      return void (this.done = true);
+    }
+    const up = this.battle.steep(this.x, this.z, X, Z),
       all = l.map(m => runs(m, up)).sort((a, b) => a - b),
       // those who keep together go as fast as the slow ones, the others as fast as the quick ones
       can = all[floor(all.length * (0.75 - 0.65 * this.keeps))];

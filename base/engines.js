@@ -187,7 +187,8 @@ export class Engines {
     this.flying = []; // stones on their way, or still rolling
     this.lying = []; // and those that have come to rest: { x, z, r, yaw }
     this.thrown = []; // people who are in the air, or sliding
-    this.count = { thrown: 0, struck: 0, bowled: 0 };
+    this.count = { thrown: 0, struck: 0, bowled: 0 }; // people, each of them once
+    this.had = new WeakSet();
     this.fires = null; // ablaze.js, if anything burns
   }
   // yaw: which way it throws. pin: how flat (0.1) or high (0.8) they want it to go. ready: seconds until the first one.
@@ -413,12 +414,16 @@ export class Engines {
       return 'stops';
     }
     if (q.mode === 'dead') return;
-    this.count.struck++;
+    this.#counts(q, 'struck');
     if (q.wall)
       ((q.wall.hit = (q.wall.hit ?? 0) + 1), (q.wall.hitAt = battle.t), (q.wall.stunned = battle.t + 3.2));
     battle.tale?.met();
     this.onStruck?.(q, o, gives);
     this.throws(q, to, { part, side, gives, by: o.by });
+  }
+  #counts(q, how) {
+    if (!this.had.has(q)) this.count[how]++;
+    this.had.add(q);
   }
   // A stone as large as a fist: a helmet or a shield may be enough.
   #pelts(o, q, v, part, ux, uz) {
@@ -428,7 +433,7 @@ export class Engines {
     if (q.mode === 'dead') return;
     const from = abs(wrap(atan2(ux, uz) - q.yaw));
     if (battle.boarded(q) && from < 1.1 && q.mode === 'fight' && !(q.flat > 0) && r() < (q.wear & WEAR.tall ? 0.8 : 0.5)) hit.part = 'shield'; // prettier-ignore
-    this.count.struck++;
+    this.#counts(q, 'struck');
     // (a good blow with a sword is 1: about 70 joules)
     battle.struck(q, hit, { weight: min(2.2, (0.5 * o.mass * v * v) / 190), blunt: true, by: o.by, arrow: hit.part === 'shield' }); // prettier-ignore
   }
@@ -487,7 +492,7 @@ export class Engines {
           dz = o.z - q.z;
         if (dx * A.vx + dz * A.vz < 0) continue;
         A.met.add(o);
-        this.count.bowled++;
+        this.#counts(o, 'bowled');
         // half of it, and then they have hold of each other
         const k = (0.62 * weighs(q)) / (weighs(q) + weighs(o)) + 0.1;
         if (v * k > 2.9)

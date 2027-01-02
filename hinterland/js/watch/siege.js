@@ -144,8 +144,8 @@ const about = (S, B, t, far, high, turn) => {
 export const MARCH = [
   {
     // low before the spears, and out along them to those who come
-    eye: (S, t) => P(S, -9 + t * 0.5, -20.6 + t * 0.12, 1.25),
-    look: (S, t) => P(S, 2 + t * 0.9, -24 + 0.5 * t, 1.5),
+    eye: (S, t) => P(S, -13 + t * 0.5, -19.2 + t * 0.1, 1.5),
+    look: (S, t) => P(S, -2 + t * 0.9, -23 + 0.6 * t, 1.25),
     wide: 44,
     till: (S, t) => t > 7,
     say: 'A village has been told that the Order is coming. They have cut long spears, and stand.',
@@ -160,7 +160,7 @@ export const MARCH = [
   {
     // from behind them, over their heads
     eye: (S, t) => P(S, -5 + 0.3 * t, front(S) + 13 - 0.2 * t, 3.9),
-    look: S => P(S, 1, -24, 0.9),
+    look: S => P(S, 1, front(S), 1.6),
     wide: 40,
     till: (S, t, B) => S.e.t >= 0 || t > 60,
     say: 'Eighty of them, against sixty-four who have never fought.',
@@ -174,22 +174,17 @@ export const MARCH = [
     say: 'And nobody in the ranks has looked to the side.',
   },
   {
-    // the stone, from before the ranks, as it comes in upon them along their front
-    eye: S => P(S, S.side * 0.5, front(S) - 9, 2.9),
-    look: (S, t, B) => {
-      const o = stone(B),
-        p = P(S, S.side * 4.5, front(S) + 1.2, 1.2);
-      return o && o.y - B.up(o.x, o.z) > 5 && t < 1.6 ? mix([o.x, o.y - B.up(o.x, o.z), o.z], p, 0.6) : p;
-    },
-    wide: 50,
+    // the stone, from the other end of their front, as it comes in over the far end of it
+    eye: S => P(S, S.side * -6, front(S) - 5.5, 2.4),
+    look: S => P(S, S.side * 7, front(S) + 1.2, 3.1),
+    wide: 54,
     till: (S, t, B) => (S.hit ? B.t > S.hit + 0.04 : t > 6),
     say: '',
   },
   {
-    cut: false,
-    over: 0.8,
+    // and from close by, slowly
     slow: 0.28,
-    eye: (S, t) => P(S, S.side * (0.5 - 0.3 * t), (S.low ??= front(S)) - 9 + 0.2 * t, 2.9 - 0.15 * t),
+    eye: (S, t) => P(S, S.side * (1.5 - 0.3 * t), (S.low ??= front(S)) - 7 + 0.2 * t, 2.5 - 0.15 * t),
     look: (S, t) => P(S, S.side * (4.5 - 1.1 * t), (S.low ??= front(S)) + 1.5, 0.9),
     wide: 50,
     till: (S, t) => t > 4.2,
@@ -201,7 +196,8 @@ export const MARCH = [
     look: S => P(S, 0, S.low + 0.5, 0.6),
     wide: 46,
     till: (S, t, B) => t > 5.5,
-    say: (S, t, B) => `${B.engines.count.struck + B.engines.count.bowled} of them went down with one stone.`,
+    say: (S, t, B) =>
+      `One stone, and ${B.engines.count.struck + B.engines.count.bowled} of them were thrown off their feet.`,
   },
   {
     // and then they run
@@ -258,7 +254,7 @@ const W = (S, i, along, out, high) => {
 export const STORM = [
   {
     // from above the gate, down upon those who come
-    eye: (S, t) => P(S, -19 + 0.5 * t, 62 - 0.4 * t, 9),
+    eye: (S, t) => P(S, S.place.before[0] * (1 - 0.02 * t), S.place.before[1] - 0.4 * t, 9),
     look: S => P(S, 0, 16, 4),
     wide: 52,
     till: (S, t) => t > 7,
@@ -336,10 +332,11 @@ export const STORM = [
     say: (S, t, B) => standing(B),
   },
   {
+    // and from higher up, for as long as it goes on there
     cut: false,
     over: 5,
-    eye: (S, t) => P(S, -24 + 0.3 * t, 34, 13),
-    look: S => P(S, 0, 4, 3),
+    eye: (S, t) => P(S, S.place.behind[0] * (1 - 0.012 * min(t, 60)), S.place.behind[1], 8.5),
+    look: S => P(S, 0, -8, 0.6),
     wide: 56,
     till: (S, t, B) => t > 90 || (B.over !== null && t > 16),
     say: (S, t, B) => (B.over === null ? standing(B) : S.says()),

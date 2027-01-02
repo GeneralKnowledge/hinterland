@@ -447,7 +447,11 @@ export class Moves {
     }
     const d = new Float32Array(rows.length * PARTS * 8);
     rows.forEach(([n, t], i) => {
-      if (n.pose) return void this.write(n.pose(this, t, d, i * PARTS * 8), d, i * PARTS * 8, n.level ?? 0);
+      if (n.pose) {
+        this.write(n.pose(this, t, d, i * PARTS * 8), d, i * PARTS * 8, n.level ?? 0);
+        if (n.lays) this.lay(d, i * PARTS * 8, n.lays); // which way what they hold points
+        return;
+      }
       const a = this.sample(n, t);
       if (/^walk/.test(n)) this.stretch(a, 1.25);
       this.write(a, d, i * PARTS * 8, /^polearm/.test(n) ? 0 : 1);

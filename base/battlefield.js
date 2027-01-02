@@ -50,6 +50,8 @@ const TURN = new THREE.Matrix4(),
     'two-handed-overhead-slam',
     'punch-cross',
     'hit-chest',
+    // a pike held out
+    { name: 'hedge', long: 2, pose: (M, t) => M.sample('spear-thrust', 0.22 + 0.05 * Math.sin(Math.PI * t)), lays: [0, 0.2, -1] }, // prettier-ignore
     behind('wall', 'idle-sword', 2.042),
     behind('wall-walks', 'walk', 1.625),
     behind('wall-strikes', 'spear-thrust', 1.333),
@@ -492,8 +494,7 @@ export class Battlefield {
         ) - m.lands;
       if (at < 0) at = 0;
     } else if (m.stung > 0) clip = 'hit-chest';
-    else if (gear === GEAR.pike && m.post && v < 0.5)
-      ((clip = 'spear-thrust'), (at = 0.2 + 0.05 * Math.sin(t)));
+    else if (gear === GEAR.pike && m.post && v < 0.5) ((clip = 'hedge'), (at = t + m.hand * 2));
     else if (m.post && gear !== GEAR.pike) clip = v > 0.35 ? 'wall-walks' : 'wall';
     else if (v > 0.5)
       clip =

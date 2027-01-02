@@ -399,7 +399,7 @@ const all = {
     console.log(end);
     say(end.life === null && end.open && !end.own, `${end.host.name} has the inn now`);
   },
-  ...Object.fromEntries([['baker', 'Baker', 0.92, 2], ['weaver', 'Weaver', 0.1, 0.5], ['smith', 'Smith', 0.1, 1]].map(([id, K, at, mat]) => [id, async () => {
+  ...Object.fromEntries([['baker', 'Baker', 0.92, 2], ['weaver', 'Weaver', 0.1, 0.5], ['smith', 'Smith', 0.1, 1], ['carpenter', 'Carpenter', 0.1, 1]].map(([id, K, at, mat]) => [id, async () => {
     console.log(await p.evaluate(([id, K]) => begin(id, K), [id, K]));
     await look(id + '-start');
     const r = await p.evaluate(([at, mat]) => {

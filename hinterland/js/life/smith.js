@@ -1,5 +1,5 @@
 // A smith: iron from the mines, charcoal from the wood, and customers who are all known. Whoever in the city works with something sharp comes when it is blunt, farms come for a plough,
-// and when there is a war the city itself comes, for spears. What a shop is, is in maker.js; who needs what, in js/shops.js (edges, ploughs).
+// and when there is a war the city itself comes, for spears. What a shop is, is in maker.js; who needs what, in js/shops.js (edges, sells).
 import { TRADES } from 'base/counter.js';
 import { ceil, floor, min, n1, round } from './worker.js';
 import { Maker } from './maker.js';
@@ -80,12 +80,8 @@ export class Smith extends Maker {
     const S = this.trade.s.sides[this.side];
     S.arms = min(170, S.arms + o.n);
   }
-  daily(day) {
-    const { b } = this,
-      came = b?.came ?? [];
-    if (b) delete b.came;
-    super.daily(day);
-    for (const o of came.slice(-2)) this.tell(o.c === 'plough' ? `${o.name} was here, from a farm, and has taken a plough with them. ${o.coin} coin. They walked round it twice.` : `${o.name} was here, and wanted ${NEEDS[o.c][0]}.`); // prettier-ignore
+  came(o) {
+    return o.c === 'farm' ? super.came(o) : `${o.name} was here, and wanted ${NEEDS[o.c][0]}.`;
   }
   // Where it is dug, iron costs half of what it costs in the city; but one has to make it hot all the same.
   hands(st) {

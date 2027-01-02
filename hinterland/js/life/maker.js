@@ -9,6 +9,7 @@ import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { Parley } from 'base/parley.js';
 import { D, wind } from '../asking.js';
+import { shopAt } from '../shops.js';
 import { dress } from '../wares.js';
 import { Worker, cap, ceil, floor, max, min, n1, round } from './worker.js';
 
@@ -309,12 +310,13 @@ export class Maker extends Worker {
       name: o.name,
       text: [text, `${o.coin} coin for it, when it is there.`],
       replies: done ? [] : [
-        ['Say that it will be there', () => ((done = true), (s.order = o), `“In ${days} days,” says ${o.name}, and counts them on one hand, slowly, so that you can see it.`)],
+        ['Say that it will be there', () => ((done = true), (s.order = o), this.promised(o), `“In ${days} days,” says ${o.name}, and counts them on one hand, slowly, so that you can see it.`)],
         ['Say that you can’t', () => ((done = true), 'It is better to say so. They go round the corner.')],
       ],
     }); // prettier-ignore
   }
-  // What comes of it, for a craft that has something to say about that.
+  // What comes of it, for a craft that has something to say about that: it has been promised, and it has been brought.
+  promised() {}
   given() {}
   #hands_over() {
     const { s, b, people } = this,
@@ -451,7 +453,9 @@ export class Maker extends Worker {
   #asks() {
     const { people, s } = this,
       { houses, shops } = people,
-      l = [...houses.of.keys()].filter(p => houses.age(p) >= 13 && houses.age(p) < 20 && !houses.wed(p) && houses.house(p).f.length > 2 && people.place(p) < 0 && !shops.learns(p)); // prettier-ignore
+      young = [...houses.of.keys()].filter(p => houses.age(p) >= 13 && houses.age(p) < 20 && !houses.wed(p) && houses.house(p).f.length > 2 && !shops.learns(p) && !shopAt(people.place(p))), // prettier-ignore
+      idle = young.filter(p => people.place(p) < 0),
+      l = idle.length ? idle : young; // or else one who carries things for somebody, and would rather not
     if (!l.length) return 'Everybody of that age is learning something already, or says so.';
     const p = l[floor(hash(s.i, this.day, 3401) * l.length)],
       name = houses.person(p).name;
@@ -468,9 +472,15 @@ export class Maker extends Worker {
   }
 
   // ---------------------------------------------------------------- the days
+  // Somebody who came because they needed it, as it is told at home. o: as js/shops.js writes it down (#came)
+  came(o) {
+    return `${o.name} was here, from a farm, and has taken ${o.what} with them. ${o.coin} coin. They walked round it twice.`;
+  }
   daily(day) {
     const { s, b, people, larder, T, trade } = this;
     if (!b || people.who(s.i) !== s.p) return this.#lost();
+    for (const o of (b.came ?? []).slice(-2)) this.tell(this.came(o));
+    delete b.came;
     // candles, shoes, somebody's tooth: a household costs something, and that goes round
     const n = min(larder.coin, KEEPS * (1 + 0.3 * this.kin.length));
     larder.coin -= n;

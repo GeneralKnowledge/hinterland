@@ -1,7 +1,7 @@
 // The roof over whoever sells in the open, and the pots they sell. Everybody puts a roof up again every market day, or leaves it until it falls in, so it is
 // poles first, tied where they cross, and over them cloth that hangs between one pole and the next, or boards laid like tiles.
 //   awning(b, f, k, { x0, x1, z0, z1, y0, y1, dyes, drop, kind })   drop: how far the cloth hangs down in front; z0 the low side at y0, z1 the high side at y1; kind: 'cloth' or 'boards'.
-//     b: what is seen from afar, f: the small things. It stands on no posts of its own: posts(…) gives where they go.
+//     b: what is seen from afar, f: the small things, and f.close, if there is one, the smallest. It stands on no posts of its own: posts(…) gives where they go.
 //   cloth, hanging, cheese, shoe, fish: what others sell (below)
 //   pot(b, k, { form, plain })   on y 0: 'jug', 'crock', 'bowls', 'cook', 'beaker', 'pan'; plain: with fewer sides, where there are many
 import { hash } from './random.js';
@@ -19,7 +19,8 @@ export function awning(
   k,
   { x0, x1, z0, z1, y0, y1, dyes = [5, 9], drop = 0.17, kind = q(k, 1) < 0.68 ? 'cloth' : 'boards' } = {},
 ) {
-  const W = x1 - x0,
+  const c = f.close ?? f,
+    W = x1 - x0,
     D = z1 - z0,
     n = max(2, round(W / 0.75)), // rafters, less one
     way = z1 > z0 ? 1 : -1,
@@ -33,12 +34,12 @@ export function awning(
   for (let i = 0; i <= n; i++) {
     const t = (e, j) => (i + e * (q(k, 20 + i * 4 + j) - 0.5)) / n,
       e = 0.03 + 0.05 * q(k, 21 + i * 4);
-    stick(b, at(t(0.1, 0), -e, -0.028), at(t(0.1, 2), 1.02, -0.028), 0.026, { ...w, seed: q(k, 22 + i * 4) });
-    for (const v of i % n ? [0.06] : [0.06, 0.94]) f.block(...at(i / n, v, -0.105), 0.07, 0.085, 0.078, { ...w, course: 0.85, seed: 0.4, yaw: 0.2 * i }); // prettier-ignore
+    stick(f, at(t(0.1, 0), -e, -0.028), at(t(0.1, 2), 1.02, -0.028), 0.026, { ...w, seed: q(k, 22 + i * 4) });
+    for (const v of i % n ? [0.06] : [0.06, 0.94]) c.block(...at(i / n, v, -0.105), 0.07, 0.085, 0.078, { ...w, course: 0.85, seed: 0.4, yaw: 0.2 * i }); // prettier-ignore
   }
   if (kind === 'boards') {
     // from the low side up, each row over the one below it, no two boards as long or as old; one has slipped
-    const rows = max(4, round(abs(D) / 0.3)),
+    const rows = max(3, round(abs(D) / 0.32)),
       deep = (abs(D) / rows) * 1.28,
       pitch = -Math.atan2(y1 - y0, abs(D)) * way;
     for (let j = 0; j < rows; j++)
@@ -53,11 +54,11 @@ export function awning(
       }
     // laths that hold them down, and a stone on it where the wind has been
     for (const u of [0.14, 0.86]) stick(b, at(u, 0.0, 0.06), at(u + 0.02, 1, 0.065), 0.022, w);
-    f.block(...at(0.3 + 0.4 * q(k, 9), 0.5, 0.055), 0.2, 0.11, 0.16, { mat: 0, ...no, tx: 0.7, tz: 0.7, yaw: 1 + k, pitch }); // prettier-ignore
+    c.block(...at(0.3 + 0.4 * q(k, 9), 0.5, 0.055), 0.2, 0.11, 0.16, { mat: 0, ...no, tx: 0.7, tz: 0.7, yaw: 1 + k, pitch }); // prettier-ignore
     return;
   }
   // cloth: breadths sewn side by side, hanging between the rafters, pulled tight where it is tied
-  const m = max(2, round(W / 0.58)),
+  const m = max(2, round(W / 0.72)),
     two = dyes[0] !== dyes[1] && q(k, 4) < 0.75,
     lax = 0.05 + 0.05 * q(k, 5),
     sag = (u, v) => {
@@ -70,17 +71,17 @@ export function awning(
   for (let i = 0; i < m; i++) {
     const o = rag(dyes[two && i % 2 ? 1 : 0], { seed: q(k, 50 + i) }),
       u = s => (i + s) / m;
-    b.sheet((s, t) => at(u(s), t * 1.03, sag(u(s), t)), 5, 6, { ...o, w: W / m, h: abs(D) });
+    b.sheet((s, t) => at(u(s), t * 1.03, sag(u(s), t)), 3, 3, { ...o, w: W / m, h: abs(D) });
     // what hangs down in front, cut round, and moved a little by the wind when it was last seen to
     const low = drop * (1 + 0.3 * q(k, 6));
-    b.sheet((s, t) => { const p = at(u(s), 0, sag(u(s), 0)); return [p[0], p[1] - low * t * (0.55 + 0.45 * sin(PI * s)), p[2] - way * (0.03 * sin(t * 2) + 0.018 * sin(s * 9 + i * 2) * t)]; }, 5, 2, { ...o, w: W / m, h: low }); // prettier-ignore
+    b.sheet((s, t) => { const p = at(u(s), 0, sag(u(s), 0)); return [p[0], p[1] - low * t * (0.55 + 0.45 * sin(PI * s)), p[2] - way * (0.03 * sin(t * 2) + 0.018 * sin(s * 9 + i * 2) * t)]; }, 3, 1, { ...o, w: W / m, h: low }); // prettier-ignore
   }
   // a patch of something else, and the cords at its corners
   if (q(k, 7) < 0.7) {
     const [u, v] = [0.15 + 0.6 * q(k, 8), 0.3 + 0.4 * q(k, 10)];
-    f.sheet((s, t) => at(u + (s * 0.34) / W, v + (t * 0.3) / abs(D), sag(u + (s * 0.34) / W, v + (t * 0.3) / abs(D)) + 0.008), 2, 2, { ...rag(14), seed: 0.7, w: 0.34, h: 0.3 }); // prettier-ignore
+    c.sheet((s, t) => at(u + (s * 0.34) / W, v + (t * 0.3) / abs(D), sag(u + (s * 0.34) / W, v + (t * 0.3) / abs(D)) + 0.008), 2, 2, { ...rag(14), seed: 0.7, w: 0.34, h: 0.3 }); // prettier-ignore
   }
-  for (const u of [0, 1]) stick(f, at(u, 0.0, -0.01), at(u + (u ? 0.05 : -0.05) / W, 0.05, -0.34), 0.005, { ...w, course: 0.85 }); // prettier-ignore
+  for (const u of [0, 1]) stick(c, at(u, 0.0, -0.01), at(u + (u ? 0.05 : -0.05) / W, 0.05, -0.34), 0.005, { ...w, course: 0.85 }); // prettier-ignore
 }
 
 // ------------------------------------------------------------------ pots

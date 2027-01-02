@@ -32,6 +32,7 @@ import { PitHouse } from './pit.js';
 import { KEEPER } from 'base/pigeons.js';
 import { atWork } from 'base/trades.js';
 import { Keeper } from './pigeons.js';
+import { Feeders } from './feeders.js';
 import { DESKS } from './desks.js';
 import { PublicHouses } from './offices.js';
 import { Hall, COURT } from './court.js';
@@ -380,7 +381,8 @@ function one(i, home, { dyes, look, def }, q, name, hues) {
 // Who has work of their own by the clock (cityday.js). Children who fetched water in the morning do something else afterwards.
 const working = city => {
   const water = new Bearers(city);
-  return [water, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
+  city.feeders = new Feeders(city);
+  return [water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
 };
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.

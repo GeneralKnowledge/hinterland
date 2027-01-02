@@ -31,7 +31,7 @@ function counter(f, x, W, q, dyes, what) {
   awning(f, f, q(2), { x0: x - W / 2 - 0.05, x1: x + W / 2 + 0.05, z0: -0.85, z1: -0.02, y0: 1.9, y1: 2.15, dyes: [dyes[floor(q(2) * dyes.length)], 5], drop: 0.09, kind: cloth ? 'cloth' : 'boards' }); // prettier-ignore
   const n = max(2, floor(W / 0.42));
   for (let i = 0; i < n; i++) {
-    const p = put(f, x - W / 2 + ((i + 0.5) * W) / n, 0.94, -0.25, 0.6 * (q(50 + i) - 0.5));
+    const p = put(f.close ?? f, x - W / 2 + ((i + 0.5) * W) / n, 0.94, -0.25, 0.6 * (q(50 + i) - 0.5));
     if (q(60 + i) < 0.15) continue;
     if (what === 'food')
       woven(p, q(70 + i), { form: ['punnet', 'flat', 'trug'][floor(3 * q(75 + i))], holds: FRUIT.autumn[floor(3 * q(80 + i))], size: 0.75, plain: true }); // prettier-ignore

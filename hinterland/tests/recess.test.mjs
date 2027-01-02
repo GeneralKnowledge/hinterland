@@ -40,15 +40,19 @@ const first = (P, o, d) => {
 test('a door stands back in its wall, and nowhere can one look through a house', () => {
   const f = new Fabric(2, cities.hartholm).grow();
   let back = 0,
-    n = 0;
+    n = 0,
+    far = 0,
+    near = 0;
   for (const h of f.s.houses
     .filter(h => h.state === 'stands' && h.kind === 'house' && !h.up && !h.grand)
     .slice(0, 120)) {
     const b = new Mason(h.look),
-      g = new Mason(h.look);
+      g = new Mason(h.look),
+      c = (g.close = new Mason(h.look));
     raise(b, g, h, f.near(h));
-    whole(b);
-    whole(g);
+    for (const m of [b, g, c]) whole(m);
+    far += (b.p.length + g.p.length) / 9;
+    near += c.p.length / 9;
     const d = f.door(h),
       S = sides(h.out).map((s, i) => [s, i]).reduce((a, c) => (c[0][0] * h.fx + c[0][1] * h.fz > a[0][0] * h.fx + a[0][1] * h.fz ? c : a)), // prettier-ignore
       [s, i] = S,
@@ -60,6 +64,8 @@ test('a door stands back in its wall, and nowhere can one look through a house',
     if (t > off + 0.05) back++;
   }
   assert.ok(back > 0.6 * n, `${back} of ${n} doors stand back`);
+  // what is drawn of every house as far as the street goes, and what only of those one stands before (quarter.js, CLOSE)
+  assert.ok(far / n < 560 && near > 0.3 * far, `${far / n} triangles in a house, and ${near / n} close by`);
 });
 
 test('heaps, roofs and pots are whole, and there may be many of them', () => {

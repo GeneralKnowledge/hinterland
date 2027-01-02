@@ -140,7 +140,7 @@ const DRAW = {
     const what = floor(q(3) * 5),
       n = floor(L / 0.42);
     for (let i = 0; i < n; i++) {
-      const p = put(f, -L / 2 + 0.3 + i * 0.42, 0.82, z + 0.15 * (q(10 + i) - 0.5), q(20 + i));
+      const p = put(f.close ?? f, -L / 2 + 0.3 + i * 0.42, 0.82, z + 0.15 * (q(10 + i) - 0.5), q(20 + i));
       if (what === 0)
         woven(p, q(50 + i), { form: ['market', 'punnet', 'flat', 'trug'][floor(4 * q(60 + i))], holds: FRUIT[dry ? 'sand' : i % 2 ? 'autumn' : 'winter'][floor(3 * q(70 + i))], size: 0.85, plain: true }); // prettier-ignore
       else if (what === 1) cloth(p, q(30 + i), dyes[floor(q(40 + i) * dyes.length)], { long: 0.46 });
@@ -167,7 +167,7 @@ const DRAW = {
     awning(f, f, q(4), { x0: 0.1 - e, x1: e - 0.1, z0: z1 + 0.72, z1, y0: 1.9, y1: 2.14, dyes: [dyes[floor(q(4) * dyes.length)], 5], drop: 0.09, kind: 'cloth' }); // prettier-ignore
     // one kind of thing at a booth: pots, cloth rolled and folded, or what grows
     for (let i = 0, what = floor(3 * q(20)); i < 4; i++) {
-      const p = put(f, (i - 1.5) * (wide / 5), 0.95, z1 + 0.2, 0.5 * (q(25 + i) - 0.5));
+      const p = put(f.close ?? f, (i - 1.5) * (wide / 5), 0.95, z1 + 0.2, 0.5 * (q(25 + i) - 0.5));
       if (what === 0) pot(p, q(10 + i), { plain: true, size: 0.9 });
       else if (what === 1)
         woven(p, q(10 + i), { form: ['flat', 'punnet', 'trug', 'market'][i], holds: FRUIT[dry ? 'sand' : 'autumn'][i % 3], size: 0.75, plain: true }); // prettier-ignore
@@ -214,7 +214,7 @@ const DRAW = {
       for (const x of [-1, 1]) b.block(x * L * 0.4, -0.3, -d + 0.28, 0.12, 0.7, 0.28, { mat: q(1) < 0.5 ? STONE : WOOD }); // prettier-ignore
     }
     if (q(2) < 0.5)
-      pot(put(f, a - 0.25, 0, -d + 0.3), q(4), { form: 'crock', size: 1.5, plain: true }), herbs(put(f, a - 0.25, 0.38, -d + 0.3), q(5), 0.22, 0.26, 15); // prettier-ignore
+      pot(put(f, a - 0.25, 0, -d + 0.3), q(4), { form: 'crock', size: 1.5, plain: true }), herbs(put(f.close ?? f, a - 0.25, 0.38, -d + 0.3), q(5), 0.22, 0.26, 15); // prettier-ignore
     else bucket(put(f, a - 0.25, 0, -d + 0.35), q(3) < 0.3);
   },
   yard(b, f, { a, d, q, y, dyes }) {

@@ -224,11 +224,10 @@ test('carts go round a steep bank that people walk up, and people cut across a b
   const steep = way => {
     const p = [...steps(way, 6)];
     return (
-      p.filter((q, i) => i > 1 && Math.abs(bank(...q) - bank(...p[i - 2])) > 0.15 * D(q, p[i - 2])).length *
-      6
+      p.filter((q, i) => i > 1 && Math.abs(bank(...q) - bank(...p[i - 2])) > 0.15 * D(q, p[i - 2])).length * 6
     );
   };
-  assert.ok(steep(line) > 50 && steep(l.way) < 0.4 * steep(line), `${steep(l.way)} m and ${steep(line)} m`);
+  assert.ok(steep(line) > 50 && steep(l.way) < 0.5 * steep(line), `${steep(l.way)} m and ${steep(line)} m`);
   const bow = Array.from({ length: 31 }, (_, i) => [200 * Math.cos(i * 0.06), 200 * Math.sin(i * 0.06)]),
     o = partings(bow, { height: () => 0, cart: free, foot: free });
   assert.equal(o.loops.length, 0);

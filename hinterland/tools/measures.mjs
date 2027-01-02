@@ -23,11 +23,22 @@ export function measured(lines) {
     M = { years };
   M['faults'] = lines.filter(o => o.k === 'x').length;
   M['people in all'] = each(o => Object.values(o.nodes).reduce((n, q) => n + q[0], 0));
-  M['Birchholt'] = each(o => o.village.alive['the people of Birchholt'] ?? 0);
-  M['Ashcote'] = each(o => o.village.alive['the people of Ashcote'] ?? 0);
-  M['villages: children under 10'] = each(o => o.village.ages?.[0] ?? 0);
-  M['villages: 10 to 39'] = each(o => (o.village.ages ?? []).slice(1, 4).reduce((a, b) => a + b, 0));
-  M['villages: 60 and more'] = each(o => (o.village.ages ?? []).slice(6).reduce((a, b) => a + b, 0));
+  // who lives in the two villages: by the book the roads keep, and by age from the yearly record of everybody's life. Whoever went away for good is in the village's own book
+  // too, and not dead: counted there, villages that were emptying seemed to grow and to be full of old people (until 1 January 2027)
+  M['Birchholt'] = each(o => o.nodes['wood:-1,1:2']?.[0] ?? 0);
+  M['Ashcote'] = each(o => o.nodes['wood:-1,1:3']?.[0] ?? 0);
+  const ages = lines.filter(o => o.k === 'i' && o.lives).slice(1).map(({ lives }) => {
+    const day = Math.max(...lives.flatMap(p => [p[2], ...p[7].flat().filter(x => typeof x === 'number')])),
+      l = Array(9).fill(0);
+    for (const p of lives) if (p[3] === null && p[7].some(h => h[2] === null)) l[Math.min(8, Math.floor((day - p[2]) / YEAR / 10))]++;
+    return l;
+  }); // prettier-ignore
+  if (ages.length) {
+    M['villages: children under 10'] = ages.map(l => l[0]);
+    M['villages: 10 to 39'] = ages.map(l => l[1] + l[2] + l[3]);
+    M['villages: 40 to 59'] = ages.map(l => l[4] + l[5]);
+    M['villages: 60 and more'] = ages.map(l => l[6] + l[7] + l[8]);
+  }
   M['villages: households'] = each(o => o.village.houses);
   // how many of the households that were there at the beginning are there still
   const lasts = (from, ids) => each(o => { const now = new Set(ids(o)), then = ids(from); return Math.round((100 * then.filter(i => now.has(i)).length) / (then.length || 1)); }); // prettier-ignore
@@ -37,7 +48,8 @@ export function measured(lines) {
   M['villages: deaths'] = T.length;
   for (const k of new Set(['fights with strangers', ...T.map(why)])) M[`  of ${k}`] = T.filter(t => why(t) === k).length;
   M['villages: births'] = D.filter(o => o.at === 'village' && o.e.kind === 'born' && o.e.day >= 144).length;
-  M['villages: left for good'] = deeds('village', ['left', 'wentoff']);
+  M['villages: left for good'] = deeds('village', ['wentoff']); // ('left' is a present at somebody's door)
+  M['villages: beggars who went on'] = deeds('village', ['wandered', 'wenton']);
   for (const c of Object.keys(S[0].streets)) {
     M[`${c} street: people`] = each(o => o.streets[c].people);
     M[`${c} street: coin in the houses`] = each(o => Math.round(o.streets[c].coin));

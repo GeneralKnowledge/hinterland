@@ -5,7 +5,9 @@
 //                               style: 'kicker' | 'elbows' | 'brawler' for whoever does more than box (STYLES in blows.js), who: any number, their own way of doing it
 //   b.step(dt)                  goes on; b.men[0].look is what the crowd is told of the first: { x, z, yaw, plays | act, go, seat }, from the middle of the ring
 //                               wind, worn: how much breath they come with and how beaten up, 0 to 1, hurt: what is already the matter with them (see HURT)
+//                               knows: { reach, hooks, kicks, sets, feet, breath, tired }, each 0 to 1, for whoever has trained for just that (practice.js); nobody needs to have
 //                               hides: 'knuckles' (a bar of brass in the rag round the right hand) | 'club' (a short one in the belt). See HIDDEN
+//   b.men[0].did                how much of each of those they have done in it, for practice.js
 //   b.men[0].bars               how much breath is left, in tenths (BARS); every blow costs so many of them (PUNCHES[..].bars), and they come back at a steady rate
 //   b.men[0].hurt, .wounds      where they have been hurt, and what of it is open and bleeds: [{ place, side: -1 left | 1 right | 0, much, t }]
 //   level(skill)                'nobody', 'beginner', 'medium', 'expert' or 'champion' (LEVELS)
@@ -61,6 +63,10 @@ const NEEDS = { parry: [0.08, 0.1], shell: [0.09, 0.1], block: [0.1, 0.1], low: 
   // they have seen that much, it is over.
   HIDDEN = { knuckles: { hard: 1.3, shows: 0.05 }, club: { hard: 1, shows: 0.4 } },
   FLIES = 11; // a thrown knife, in metres a second
+const NEW = { reach: 0, hooks: 0, kicks: 0, sets: 0, feet: 0, breath: 0, tired: 0 },
+  ROW = 0.95, // seconds, no more than that between two that belong together
+  // what somebody has to know for it
+  sort = P => (P.act && !/punch|hand/.test(P.act) ? 'kicks' : P.arc === 'straight' ? 'reach' : 'hooks');
 const CORNERS = [[-1, -1], [1, 1], [-1, 1], [1, -1]], // prettier-ignore
   STOOL = HALF - 0.38,
   FAR = 1.32, // how far apart they are when nobody is trying anything
@@ -221,6 +227,9 @@ class Boxer {
     this.knife = null; // one that stays in them: { at, way } on somebody at rest
     this.bleeds = o.bleeds ?? 0; // out of what a blade has opened: so much worn a second
     this.count = { thrown: 0, landed: 0, blocked: 0, missed: 0, downs: 0 };
+    this.knows = { ...NEW, ...o.knows };
+    this.did = { ...NEW };
+    this.row = { n: 0, t: -9 }; // blows that were there, one after the other
     this.#stance();
     this.q.set(this.to);
     this.places();
@@ -231,7 +240,9 @@ class Boxer {
   // How well everything still goes: 1 fresh, less when out of breath or dazed.
   get fresh() {
     return (
-      clamp(0.42 + 0.58 * this.wind, 0, 1) * (1 - 0.4 * min(1, this.daze)) * (1 - 0.28 * min(1, this.worn))
+      clamp(0.42 + 0.07 * this.knows.tired + (0.58 - 0.07 * this.knows.tired) * this.wind, 0, 1) *
+      (1 - 0.4 * min(1, this.daze)) *
+      (1 - 0.28 * min(1, this.worn))
     );
   }
   get bars() {
@@ -249,7 +260,9 @@ class Boxer {
   }
   // So many bars. Whoever knows how needs less for the same.
   #costs(bars) {
-    return (bars / BARS) * (1.3 - 0.4 * this.o.skill) * (1.15 - 0.3 * this.o.tough);
+    return (
+      (bars / BARS) * (1.3 - 0.4 * this.o.skill) * (1.15 - 0.3 * this.o.tough) * (1 - 0.05 * this.knows.breath)
+    );
   }
   spends(bars) {
     this.#spends(bars);
@@ -259,6 +272,7 @@ class Boxer {
   }
   #spends(bars) {
     this.wind = max(0, this.wind - this.#costs(bars));
+    this.did.breath += bars;
     this.spent = 0;
   }
   // ---- how somebody stands who is waiting for the other: chin down, sideways on, on bent knees that never keep quite still
@@ -345,7 +359,8 @@ class Boxer {
       max(this.wind, this.#most),
       this.wind +
         dt *
-          (this.mode === 'corner' ? 0.03 : (this.spent < 0.7 ? 0.026 : 0.085) * (0.8 + 0.4 * this.o.tough)),
+          (this.mode === 'corner' ? 0.03 : (this.spent < 0.7 ? 0.026 : 0.085) * (0.8 + 0.4 * this.o.tough)) *
+          (1 + 0.12 * this.knows.breath),
     );
     const { hurt: H } = this;
     // blood runs into the eye, until somebody wipes it off
@@ -617,9 +632,15 @@ class Boxer {
     this.punch.answer = !!p;
     return true;
   }
+  // How well they know a blow like that.
+  #own(P) {
+    return P.tool ? 0 : this.knows[sort(P)];
+  }
   // Seconds until one of theirs is there.
   #lasts(P) {
-    return (P.lands * (1.16 - 0.2 * this.o.quick - 0.12 * this.o.skill)) / (0.55 + 0.45 * this.fresh);
+    const own = this.#own(P),
+      again = this.row.n && this.t - this.row.t < ROW ? 0.08 * this.knows.sets : 0;
+    return ((P.lands * (1.16 - 0.2 * this.o.quick - 0.12 * this.o.skill)) / (0.55 + 0.45 * this.fresh)) * (1 - 0.06 * own) * (1 - again); // prettier-ignore
   }
   #next(D) {
     const name = this.list[0],
@@ -649,9 +670,9 @@ class Boxer {
       hand = this.#hand(P),
       lands = this.#lasts(P);
     if (this.#iron(P, hand)) this.count.foul = (this.count.foul ?? 0) + 1;
-    this.punch = { name, P, hand, t: 0, lands, back: lands * 0.75, from: [...this.hands[hand].p], to: null, off: [0, 1, 2].map(() => (r() - 0.5) * (P.wild ? 0.2 : 0.17 - 0.13 * o.skill)) }; // prettier-ignore
+    this.punch = { name, P, hand, t: 0, lands, back: lands * 0.75, from: [...this.hands[hand].p], to: null, off: [0, 1, 2].map(() => (r() - 0.5) * (P.wild ? 0.2 : 0.17 - 0.13 * o.skill) * (1 - 0.3 * this.#own(P))) }; // prettier-ignore
     if (P.act) this.#sets(this.punch);
-    this.#spends(P.bars);
+    this.#spends(P.bars * (P.act ? 1 - 0.25 * this.#own(P) : 1));
     this.count.thrown++;
     this.def = null;
     this.punch.by = this;
@@ -824,7 +845,7 @@ class Boxer {
       iron = this.#iron(P, p.hand),
       fist = !iron && !P.tool && (!P.act || /punch|knifehand/.test(P.act)),
       K = p.hand ? 'handR' : 'handL',
-      force = P.force * (0.6 + 0.8 * this.o.strong) * (0.5 + 0.5 * this.fresh) * (fist && this.hurt[K] > BROKEN ? 0.35 : 1) * (iron ? HIDDEN.knuckles.hard : 1); // prettier-ignore
+      force = P.force * (0.6 + 0.8 * this.o.strong) * (0.5 + 0.5 * this.fresh) * (fist && this.hurt[K] > BROKEN ? 0.35 : 1) * (iron ? HIDDEN.knuckles.hard : 1) * (1 + 0.07 * this.#own(P)) * (1 - 0.75 * (this.bout.how.soft ?? 0)); // prettier-ignore
     p.iron = iron || !!P.belt;
     // bone on bone: the top of a head and the point of an elbow are harder than a hand
     const hard = p.caught ? 0.5 : !P.body && !P.leg && d < 0.13 ? (h[1] - a[1] > 0.02 ? 1 : 0.3) : 0;
@@ -837,6 +858,7 @@ class Boxer {
         this.bout.tells('broken', this, 1, 'hand');
       }
     }
+    if (p.caught || d < 0.13) this.#there(P, (p.caught ? 0.6 : 1) * min(1.2, force / (0.3 + 0.5 * P.force)));
     if (p.caught) {
       p.back *= 1.2;
       this.count.blocked++;
@@ -849,6 +871,8 @@ class Boxer {
       if (p.iron) this.#fouls(P.belt ? 'club' : 'knuckles', clean);
     } else {
       p.missed = true;
+      this.row.n = 0;
+      if (O.def && O.def.kind !== 'shell') O.did.feet += 2.5; // it was not luck
       this.count.missed++;
       p.back *= P.wild ? 2 : 1.45; // there was nothing to stop it: it takes a moment to be back
       this.#spends(0.15);
@@ -856,6 +880,16 @@ class Boxer {
       this.bout.tells('missed', this, 0, part(P));
       if (P.wild) this.v[TURN] += (p.hand ? -1 : 1) * 240; // it takes them round with it
     }
+  }
+  // One of theirs was there: what they have learnt by that.
+  #there(P, much) {
+    const { did, row } = this;
+    // from too near it is not distance that is learnt
+    if (!P.tool) did[sort(P)] += sort(P) === 'reach' && this.D < 0.84 ? 0.3 * much : much;
+    row.n = this.t - row.t < ROW ? row.n + 1 : 1;
+    row.t = this.t;
+    if (row.n > 1) did.sets += 0.5 * much;
+    if (this.wind < 0.35) did.tired += much;
   }
   // The same for a movement of the whole body: it can be brought a hand's breadth or two from where it was recorded to go.
   #strides(p) {
@@ -1290,7 +1324,7 @@ class Boxer {
       O = this.other;
     let on = 0;
     if (this.knee) return this.#go(dt, 0, 0);
-    if (this.you) return this.#go(dt, this.you.on * 1.5, this.you.by * 1.3);
+    if (this.you) return this.#go(dt, this.you.on * 1.5 * (1 + 0.16 * this.knows.feet), this.you.by * 1.3 * (1 + 0.16 * this.knows.feet)); // prettier-ignore
     if (this.away > 0) {
       this.away -= dt;
       on = -1.1;
@@ -1335,6 +1369,7 @@ class Boxer {
       k = 1 - exp(-dt * (this.reel > 0 ? 4.5 : 8));
     this.vx += (x - this.vx) * k;
     this.vz += (z - this.vz) * k;
+    this.did.feet += 0.12 * hypot(this.vx, this.vz) * dt;
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     // never through each other
@@ -1764,7 +1799,7 @@ export class Bout {
   // how: { rounds: the most there are before somebody stops it, throws: { who, round }: that one has been paid to go down in that round, and stay there,
   // with: [who stands beside the first, beside the second], either may be null: then there are no rounds, and whoever goes down is out of it,
   // last: it is over when one of them cannot get up, not before, and then whoever stands may go on to the end (finishes),
-  // once: whoever goes down has lost, wall: 'people' when there are no ropes, knife: { who, round, after }: whom somebody in the crowd throws one at, and when: so many seconds into that round }
+  // once: whoever goes down has lost, soft: 0 to 1, for practice: how much of each blow is held back, wall: 'people' when there are no ropes, knife: { who, round, after }: whom somebody in the crowd throws one at, and when: so many seconds into that round }
   constructor(seed, a, b, how = {}) {
     this.how = { rounds: 14, ...how };
     this.r = rng(hash(seed, 7, 3301)); // any number will do

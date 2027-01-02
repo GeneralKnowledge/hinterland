@@ -8,6 +8,7 @@
 //     'back'              they did not go down: whoever paid them wants it back, { n }. 'pays': they did, and here is the rest
 //     'turn'              whose turn it is with the water, the sand or the pot is known to everybody: { what } (pitday.js)
 //     'did'               it was theirs, and somebody else has done it: { what }
+//     'again'             somebody with whom they have practised a few times wants to, again: { how: 'spars' | 'hard' | 'feet' | 'drill', what: for a drill (practice.js), n: how often they have }
 //     'after'             whoever they have boxed tonight: { won: whether whoever plays has, how: 'hand' | 'spits' | 'laughs' }
 //   settled(b)            their bout is over (pit.js)
 //   had(kind)             it has been said. falls(yes), gives(), stays(), moves(), beat(id, won), hand(id, yes): and what was answered
@@ -89,6 +90,9 @@ export class Calls {
     const mine = JOBS.find(j => work.who[j] === 'you' && work.left[j] > 0.5);
     if (mine && hour > 0.055 && hour < WORK[mine].due - 0.03 && !work.hands && free('turn') && best) return { kind: 'turn', id: this.#sorted(-1).find(well) ?? best, what: mine }; // prettier-ignore
     if (best && back.likes(best, 'you') > 0.25 && !s.had.shows && back.you.worn < 0.6 && hour < 0.44 && well(best)) return { kind: 'shows', id: best }; // prettier-ignore
+    const P =
+      hour > 0.235 && hour < 0.43 && !back.enough && !back.spent && free('again') && this.#partner(foe);
+    if (P) return P;
     if (worst && hour > 0.24 && back.likes(worst, 'you') < -0.25 && this.#since('place') > 2 && well(worst)) return { kind: 'place', id: worst }; // prettier-ignore
     if (open && foe && hour > 0.3 && !s.deal && this.#since('falls') > 3) {
       const T = this.#pays();
@@ -171,6 +175,19 @@ export class Calls {
     return false;
   }
   // Somebody has done their work, and is told what that is worth: a coin, a word, or nothing.
+  // Who comes to fetch them: whoever has done it most often with them, and not today, and has not been sent away too often. What for: if there is something that they do badly and the
+  // other one does well, for that; hard if neither of them boxes tonight and they can take it from each other
+  #partner(foe) {
+    const { back, pit } = this,
+      { you } = back,
+      id = back.lives.filter(id => id !== 'you' && id !== foe && back.s.with?.[id]?.n >= 2 && back.partner(id).last < this.day && back.partner(id).off < 3 && back.likes(id, 'you') > 0.1 && pit.fit(pit.man(id))).sort((a, b) => back.partner(b).n - back.partner(a).n)[0]; // prettier-ignore
+    if (!id) return null;
+    const { n } = back.partner(id),
+      what = back.teaches(id),
+      busy = !!foe || pit.s.night?.bouts.some(b => b.won === undefined && pit.stand(b).flat().includes(id)),
+      how = n > 2 && (n % 3 === 0 || back.lacks === what) ? (what === 'feet' ? 'feet' : 'drill') : !busy && you.worn < 0.25 && back.likes(id, 'you') > 0.25 ? 'hard' : 'spars'; // prettier-ignore
+    return { kind: 'again', id, how, what, n, lacks: back.lacks };
+  }
   owns(id, how) {
     const { back, pit } = this,
       p = pit.person(id);

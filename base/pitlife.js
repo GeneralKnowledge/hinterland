@@ -8,12 +8,16 @@
 //   bets(T, b, side, n, purse), pays(b): when it is over
 //   keeps(id) / drops()    whoever plays pays for somebody's bread and lessons, and has a share of what they win
 //   you                    { worn, hurt, sick, skill, strong, tough, quick, today: how much training there has been }: rests over night. trains(what, with), eats(purse), bathes()
+//   knows, used            what their body has learnt and when it last did it (practice.js); does(did, well): an hour of something that taught it
+//   spars(id, did, how)    they have boxed with somebody for practice, 'light', 'hard', 'feet' or what was shown: who has done that with them is remembered (s.with)
+//   partner(id)            { n: how often, last: day, off: how often they said no }; teaches(id): what can be learnt from that one; lacks: what they want most
 //   clears(n)              so much of s.you.debt is paid
 //   news                   what whoever plays wakes up to: [{ what, by, to, stopped }], until it is read
 //   work                   what there is to do there every day, and who does it (pitday.js). washes(), eats(hour), tidies(): a morning, as far as it is worth anything
 // In s.back (Pit), plain data.
 import { hash } from './random.js';
 import { Chores, FOUL } from './pitday.js';
+import { ENOUGH, OTHER, fades, learns, shows, strains, wants } from './practice.js';
 
 const { min, max, floor, exp, round } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
@@ -89,6 +93,7 @@ export class Back {
         s.likes[k] = round((s.likes[k] + 0.03 * (to - s.likes[k])) * 1000) / 1000;
       }
     }
+    for (const id in s.with) if (!known.has(id)) delete s.with[id];
     if (s.sworn && !(known.has(s.sworn) && this.likes(s.sworn, 'you') > 0)) s.sworn = null;
     for (const p of s.plans) this.#comes(p, day);
     s.barred = false;
@@ -193,7 +198,7 @@ export class Back {
     const { you: y } = this,
       // bread that is paid for and has not been eaten is of no use to anybody
       fed = !y.ate || (y.had && !y.had.length) ? 0.12 : 0;
-    return { skill: y.skill, strong: y.strong, tough: y.tough, quick: y.quick, heart: 0.75, bold: 0.6, tall: 1, worn: min(0.9, y.worn + 0.25 * y.sick + fed), wind: clamp(1 - 0.35 * y.sick - 0.1 * y.today - fed), hurt: { ...y.hurt } }; // prettier-ignore
+    return { skill: y.skill, strong: y.strong, tough: y.tough, quick: y.quick, heart: 0.75, bold: 0.6, tall: 1, worn: min(0.9, y.worn + 0.25 * y.sick + fed), wind: clamp(1 - 0.35 * y.sick - 0.1 * y.today - fed), hurt: { ...y.hurt }, knows: { ...y.knows } }; // prettier-ignore
   }
   // What a bout has left of them. m: one of Bout.men
   comes(m) {
@@ -201,6 +206,7 @@ export class Back {
     y.worn = min(1.2, m.worn);
     y.hurt = Object.fromEntries(Object.entries(m.hurt).filter(e => e[1] > 0.05).map(([k, v]) => [k, round(v * 100) / 100])); // prettier-ignore
     y.skill = min(TOPS.skill, y.skill + 0.012); // nothing teaches as that does
+    if (m.did) this.does(m.did, 1.3);
   }
   #body() {
     const { you: y, s } = this,
@@ -215,9 +221,9 @@ export class Back {
           well *
           (/cut|brow|cheek/.test(k) ? +clean : 1)) < 0.05
       )
-        // prettier-ignore
         delete y.hurt[k];
     y.sick = max(0, y.sick - 0.6);
+    fades(this.knows, this.used, floor(this.pit.day));
     // what they paid for yesterday; without coin there is bread anyway, and it is written down
     if (this.pit.s.you.lives) {
       y.ate = this.purse?.coin >= BOARD;
@@ -230,7 +236,47 @@ export class Back {
   // Whether there is anything in them for today: what trains() would say no to.
   get spent() {
     const { you: y } = this;
-    return y.sick > 0.5 ? 'sick' : y.worn > 0.8 ? 'worn' : y.today >= 3 ? 'enough' : null;
+    return y.sick > 0.5 ? 'sick' : y.worn > 0.8 ? 'worn' : null;
+  }
+  // They have done as much as helps. More can be done, and is paid for.
+  get enough() {
+    return this.you.today >= ENOUGH;
+  }
+  get knows() {
+    return (this.you.knows ??= {});
+  }
+  get used() {
+    return (this.you.used ??= {});
+  }
+  // An hour in which something was done that the body keeps. Gives what has come to be theirs by it: [{ what, step }]
+  does(did, well = 1) {
+    const { you: y, used } = this;
+    for (const k in did) if (did[k] > 1) used[k] = floor(this.pit.day);
+    return (this.grown = learns(this.knows, did, { well, fed: y.ate, worn: y.worn, over: y.today - ENOUGH }));
+  }
+  get lacks() {
+    return wants(this.knows, this.knows);
+  }
+  teaches(id) {
+    return shows(this.pit.dials(id));
+  }
+  partner(id) {
+    return ((this.s.with ??= {})[id] ??= { n: 0, last: -99, off: 0 });
+  }
+  // how: 'light', 'hard', 'feet', or 'shown' for what they are good at. Returns { by, grown }, by: 0 if nothing came of it
+  spars(id, did, how = 'light', well = 1) {
+    const q = this.partner(id),
+      day = floor(this.pit.day),
+      by = this.trains('spars', id, well * ({ hard: 1.35, feet: 0.5, shown: 0.7 }[how] ?? 1)),
+      // whoever knows somebody sees what they do wrong
+      grown = by ? this.does(did, (how === 'hard' ? 1.25 : 1) * (1 + 0.05 * min(6, q.n))) : [];
+    if (by) Object.assign(q, { n: q.n + 1, last: day, off: 0 });
+    return { by, grown };
+  }
+  // They were asked, and said no. Somebody who is told so again and again stops asking.
+  puts(id) {
+    this.partner(id).off++;
+    this.turns(id, 'you', -0.02);
   }
   // An hour or two of it. what: one of LEARNS; with: somebody to spar with; well: how it went, 1 as it does for most, 0 as if they had not been there.
   // Returns how much came of it, 0 if they have had enough for today.
@@ -238,15 +284,30 @@ export class Back {
     const { you: y } = this,
       [k, n] = LEARNS[what];
     if (this.spent) return 0;
+    const much = strains(y.today, y.worn),
+      over = this.enough;
     y.today++;
+    // whoever does not stop pays for it: tired into the next day, and sooner or later something gives
+    y.strained = null;
+    if (much) {
+      y.worn = round(100 * (y.worn + 0.5 * much)) / 100;
+      if (much > 0.25) {
+        const where = { sack: 'handR', stones: 'ribL', rope: 'handL', sand: 'legL', spars: 'ribR' }[what];
+        y.hurt[where] = round(100 * min(0.7, (y.hurt[where] ?? 0) + much)) / 100;
+        y.strained = where;
+      }
+    }
     const by =
       n *
       (y.ate ? 1 : 0.5) *
+      (over ? 0.25 : 1) *
       (1 - y[k] / TOPS[k]) *
       1.8 *
       (id ? 0.7 + 0.6 * this.pit.dials(id).skill : 1) *
       clamp(well, 0, 1.5);
     y[k] = round(min(TOPS[k], y[k] + by) * 1000) / 1000;
+    this.grown = [];
+    if (OTHER[what]) this.does(OTHER[what](well));
     if (id) {
       this.turns(id, 'you', 0.04);
       const m = this.pit.man(id);

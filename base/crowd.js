@@ -1284,7 +1284,14 @@ export class Crowd {
       if (this.held && (p.calm || k.worn)) {
         const boards = wear & (WEAR.shield | WEAR.tall);
         k.worn ??= new Worn(p.id);
-        if (k.worn.step(dt, { gear, board: boards, calm: p.calm, hurry: p.hurry ? 2 : p.fray && k.mover?.busy > 0 })) {
+        if (
+          k.worn.step(dt, {
+            gear,
+            board: boards,
+            calm: p.calm,
+            hurry: p.hurry ? 2 : p.fray && k.mover?.busy > 0,
+          })
+        ) {
           if (k.worn.t < 1) gear = -1;
           if (k.worn.s < 1) wear -= boards;
         }

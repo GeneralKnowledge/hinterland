@@ -254,7 +254,7 @@ const W = (S, i, along, out, high) => {
     const p = S.F.at(l.run, l.u + along, out);
     return [p.x, S.F.ground(...Object.values(S.F.at(l.run, l.u, 5))) + high - S.F.up(p.x, p.z), p.z];
   },
-  standing = B => `${ups(B, 0).length} brothers are on their feet before the city, and ${B.count(1)} people hold it.`; // prettier-ignore
+  standing = B => `${B.men.filter(m => m.side === 0 && m.mode === 'fight' && !B.engines.list.includes(m.serves)).length} brothers are on their feet, and ${B.count(1)} people hold the city against them.`; // prettier-ignore
 export const STORM = [
   {
     // from above the gate, down upon those who come
@@ -329,7 +329,7 @@ export const STORM = [
   },
   {
     // behind it, where they are waited for
-    eye: (S, t) => P(S, -6.5, -17 - 0.1 * t, 3),
+    eye: (S, t) => P(S, S.place.behind[0], S.place.behind[1] - 0.05 * t, 2.9),
     look: S => P(S, 0.5, -5, 1.4),
     wide: 58,
     till: (S, t, B) => t > 24 || B.over !== null,

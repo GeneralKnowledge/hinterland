@@ -92,6 +92,8 @@ export class Storm {
   // x, z: where it stands; over: the place under which it comes down; y: how high its rim is.
   pot({ x, z, over, stands = [] }) {
     const P = { x, z, y: this.up(x, z), over, t: -1, wait: 2, full: 3, crew: [], stands, K: { crew: stands.length } }; // prettier-ignore
+    // how long it is on its way down
+    P.falls = sqrt((2 * max(0.5, P.y + 0.85 - this.ground(...over))) / G);
     P.looks = () => (P.t >= 0 ? { hefts: { hands: [[-0.2, 1.1 - 0.1 * min(1, P.t), -0.5], [0.2, 1.1 - 0.1 * min(1, P.t), -0.5]], lean: 0.3 } } : {}); // prettier-ignore
     this.pots.push(P);
     return P;
@@ -455,11 +457,11 @@ export class Storm {
       up = P.crew.filter(m => m.serves === P && m.mode === 'fight' && !(m.flat > 0)).length;
     if (P.t >= 0) {
       P.t += dt;
-      if (P.t > 0.5 && P.t < POURS && (P.drip = (P.drip ?? 0) - dt) < 0) {
+      if (P.t > 0.45 + P.falls && P.t < POURS + P.falls && (P.drip = (P.drip ?? 0) - dt) < 0) {
         P.drip = 0.14;
         this.#scalds(P);
       }
-      if (P.t > POURS + 1) Object.assign(P, { t: -1, wait: 24, full: P.full - 1, torch: P.full > 1 || r() < 0.8 ? 0.6 + 1.4 * r() : null }); // prettier-ignore
+      if (P.t > POURS + P.falls + 0.6) Object.assign(P, { t: -1, wait: 24, full: P.full - 1, torch: P.full > 1 || r() < 0.8 ? 0.6 + 1.4 * r() : null }); // prettier-ignore
       return;
     }
     if (P.torch != null && (P.torch -= dt) < 0) {

@@ -9,7 +9,9 @@ const { Trade } = await import('base/trade.js'),
   set = net(),
   P = [['Ser', 'Mar', 'Dav', 'Cal', 'Tam', 'Hel', 'Nur', 'Zev'], ['ana', 'ek', 'is', 'ou', 'eth', 'ian', 'or', 'a', 'ina', 'us', 'el', 'ara', 'im', 'ede']]; // prettier-ignore
 export const city = (seed, from = 300, kept = null) => {
-  const trade = kept ? new Trade(set, new Ledger(kept.ledger), 0, kept.s) : new Trade(set, new Ledger({}), seed, null, from),
+  const trade = kept
+      ? new Trade(set, new Ledger(kept.ledger), 0, kept.s)
+      : new Trade(set, new Ledger({}), seed, null, from),
     T = new Thousand({ name: 'meridian', look: 5, trade: () => trade, called: q => P[0][Math.floor(q(5) * 8)] + P[1][Math.floor(q(6) * 14)] }), // prettier-ignore
     step = trade.s.t / trade.day,
     C = trade.cases.meridian;

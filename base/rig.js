@@ -21,7 +21,8 @@ export class Loft {
       at = i => S[max(0, min(S.length - 1, i))],
       L = (this.l = []);
     for (let i = 0; i < S.length - 1; i++)
-      for (let k = 0; k < this.fine; k++) L.push(this.#mid(at(i - 1), at(i), at(i + 1), at(i + 2), k / this.fine, i));
+      for (let k = 0; k < this.fine; k++)
+        L.push(this.#mid(at(i - 1), at(i), at(i + 1), at(i + 2), k / this.fine, i));
     L.push({ p: [...S.at(-1)], u: S.length - 1 });
     // which way it goes at each step, and what is `a` there
     L.forEach((q, i) => {
@@ -83,7 +84,10 @@ export class Loft {
         m = h < w ? h : w,
         out = t0 < 0 || t0 > 1,
         over = out ? abs(t0 - t) * this.long[i] : 0,
-        e = max(1e-4, (out ? (i === 0 && t0 < 0 ? this.ends[0] : i === n - 1 && t0 > 1 ? this.ends[1] : 1) : 1) * m),
+        e = max(
+          1e-4,
+          (out ? (i === 0 && t0 < 0 ? this.ends[0] : i === n - 1 && t0 > 1 ? this.ends[1] : 1) : 1) * m,
+        ),
         E = N[i],
         k = E === 2 ? sqrt((dx * dx) / (w * w) + (s * s) / (h * h) + (over * over) / (e * e)) : (abs(dx / w) ** E + abs(s / h) ** E + (over ? (over / e) ** E : 0)) ** (1 / E), // prettier-ignore
         // from "how many times its own size" to metres, by the size in that direction
@@ -153,7 +157,10 @@ export class Loft {
     for (const q of all) ring(q, 1, 0);
     for (const c of end) ring(...c);
     const N = P.length;
-    P.push({ p: mean(P, rings[0], n), u: l[0].u, a: 0 }, { p: mean(P, rings.at(-1), n), u: l.at(-1).u, a: 0 });
+    P.push(
+      { p: mean(P, rings[0], n), u: l[0].u, a: 0 },
+      { p: mean(P, rings.at(-1), n), u: l.at(-1).u, a: 0 },
+    );
     for (let r = 0; r < rings.length - 1; r++)
       for (let j = 0; j < n; j++) {
         const a = rings[r] + j,
@@ -340,15 +347,22 @@ function* hull(lofts, all, { melt, H, coarse }) {
     for (const q of L) {
       const [a, b] = q.box,
         w = far + (q.melt ?? melt);
-      if (x < a[0] - w || y < a[1] - w || z < a[2] - w || x > b[0] + w || y > b[1] + w || z > b[2] + w) continue;
+      if (x < a[0] - w || y < a[1] - w || z < a[2] - w || x > b[0] + w || y > b[1] + w || z > b[2] + w)
+        continue;
       const e = q.d(x, y, z);
       // squashed parts are measured roughly, so leave some room
       if (e > (far + (q.melt ?? melt)) * 1.4) continue;
       close.push(q);
       d = min(d, e);
-      if (abs(e) < far * 1.5) want = min(want, sqrt(q.t * H * 0.02) * (coarse ? 4.4 : 1.6) * (q.crisp ?? 1), coarse ? 1e9 : 1.25 * q.t); // never wider than what it has to show
+      if (abs(e) < far * 1.5)
+        want = min(
+          want,
+          sqrt(q.t * H * 0.02) * (coarse ? 4.4 : 1.6) * (q.crisp ?? 1),
+          coarse ? 1e9 : 1.25 * q.t,
+        ); // never wider than what it has to show
     }
-    if (!close.length || d > far * 1.4 + melt * 0.3 || d < -far * 2.2 - melt) return { n, o: [i, j, k], L, v: -1 };
+    if (!close.length || d > far * 1.4 + melt * 0.3 || d < -far * 2.2 - melt)
+      return { n, o: [i, j, k], L, v: -1 };
     if ((s > want || s > size / 9) && n > 1) {
       const h = n / 2,
         kids = [];
@@ -358,7 +372,8 @@ function* hull(lofts, all, { melt, H, coarse }) {
     }
     // the middle of where its edges are crossed, then onto the skin
     const at = [];
-    for (let c = 0; c < 8; c++) at.push(value(i + (c & 1) * n, j + ((c >> 1) & 1) * n, k + (c >> 2) * n, close));
+    for (let c = 0; c < 8; c++)
+      at.push(value(i + (c & 1) * n, j + ((c >> 1) & 1) * n, k + (c >> 2) * n, close));
     let m = 0,
       p = [0, 0, 0];
     for (let c = 0; c < 8; c++)
@@ -419,7 +434,8 @@ function* hull(lofts, all, { melt, H, coarse }) {
       if (!a.kids && !b.kids) return;
       const u = (d + 1) % 3,
         v = (d + 2) % 3;
-      for (const x of [0, 1]) for (const y of [0, 1]) face(kid(a, d, 1, u, x, v, y), kid(b, d, 0, u, x, v, y), d);
+      for (const x of [0, 1])
+        for (const y of [0, 1]) face(kid(a, d, 1, u, x, v, y), kid(b, d, 0, u, x, v, y), d);
       for (const [e, o] of [[u, v], [v, u]]) // prettier-ignore
         for (const h of [0, 1])
           edge([0, 1, 2, 3].map(j => { const [s, r] = (e + 1) % 3 === d ? [j & 1, j >> 1] : [j >> 1, j & 1]; return kid(s ? b : a, d, 1 - s, o, r, e, h); }), e); // prettier-ignore
@@ -430,8 +446,13 @@ function* hull(lofts, all, { melt, H, coarse }) {
       for (let d = 0; d < 3; d++) {
         const u = (d + 1) % 3,
           v = (d + 2) % 3;
-        for (const x of [0, 1]) for (const y of [0, 1]) face(kid(q, d, 0, u, x, v, y), kid(q, d, 1, u, x, v, y), d);
-        for (const h of [0, 1]) edge([0, 1, 2, 3].map(j => kid(q, u, j & 1, v, j >> 1, d, h)), d);
+        for (const x of [0, 1])
+          for (const y of [0, 1]) face(kid(q, d, 0, u, x, v, y), kid(q, d, 1, u, x, v, y), d);
+        for (const h of [0, 1])
+          edge(
+            [0, 1, 2, 3].map(j => kid(q, u, j & 1, v, j >> 1, d, h)),
+            d,
+          );
       }
     };
   cell(yield* grow(0, 0, 0, N, lofts));
@@ -478,11 +499,24 @@ function hairs(fur, G) {
         m = mix(nor).normalize(),
         l = long * where(p, BONES[bone[t[0] * 4]]) * (0.6 + 0.8 * rnd());
       if (!(l > long * 0.12)) continue;
-      const d = way.clone().addScaledVector(m, -way.dot(m)).normalize().addScaledVector(m, up * (0.6 + 0.8 * rnd())),
-        side = d.clone().cross(m).normalize().multiplyScalar(l * thin),
+      const d = way
+          .clone()
+          .addScaledVector(m, -way.dot(m))
+          .normalize()
+          .addScaledVector(m, up * (0.6 + 0.8 * rnd())),
+        side = d
+          .clone()
+          .cross(m)
+          .normalize()
+          .multiplyScalar(l * thin),
         o = pos.length / 3;
       p.addScaledVector(m, -0.1 * l);
-      for (const [q, tip] of [[p.clone().sub(side), 0], [p.clone().add(side), 0], [p.clone().addScaledVector(d, l), 1]]) { // prettier-ignore
+      for (const [q, tip] of [
+        [p.clone().sub(side), 0],
+        [p.clone().add(side), 0],
+        [p.clone().addScaledVector(d, l), 1],
+      ]) {
+        // prettier-ignore
         pos.push(q.x, q.y, q.z);
         nor.push(m.x, m.y, m.z);
         face.push(q.z + q.x * 0.7, q.y, 90 + tip, 90);
@@ -527,7 +561,10 @@ export const BEAD = {
       const v = w.clone().cross(u);
       for (let j = 0; j < n; j++) {
         const a = (j / n) * 2 * PI,
-          q = u.clone().multiplyScalar(cos(a)).addScaledVector(v, sin(a) * flat),
+          q = u
+            .clone()
+            .multiplyScalar(cos(a))
+            .addScaledVector(v, sin(a) * flat),
           r = points[i][3] * (ridge ? ridge(i / (l.length - 1)) : 1);
         P.push(p.clone().addScaledVector(q, r).toArray());
         N.push(q.normalize().toArray());
@@ -539,7 +576,14 @@ export const BEAD = {
     return { bone, slot, wet: false, fine, P, N, I };
   },
   // An ear, a cup with an inside: root, tip, half its width, which way it opens, how far it is rolled up (0 flat, 1 half a tube), its shape: where along it is widest
-  ear(root, tip, wide, open, bone, { roll = 0.55, wides = 0.4, sharp = 1, slot = 0, inside = 1, n = 6, base = 0.45 } = {}) {
+  ear(
+    root,
+    tip,
+    wide,
+    open,
+    bone,
+    { roll = 0.55, wides = 0.4, sharp = 1, slot = 0, inside = 1, n = 6, base = 0.45 } = {},
+  ) {
     const A = new THREE.Vector3(...root),
       Y = new THREE.Vector3(...tip).sub(A),
       Z = new THREE.Vector3(...open).addScaledVector(Y, -Y.dot(new THREE.Vector3(...open)) / Y.lengthSq()).normalize(),

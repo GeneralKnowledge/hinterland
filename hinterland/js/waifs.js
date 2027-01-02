@@ -28,7 +28,11 @@ export class Waifs {
     this.g = g;
     this.clock = this.wait = 0;
     this.runs = null; // somebody who has one's coin: { city, p: the place they have, who, n, t }
-    this.leaf = new Leaf({ title: () => this.title ?? '', lines: () => this.lines(), onShut: () => this.#shut() });
+    this.leaf = new Leaf({
+      title: () => this.title ?? '',
+      lines: () => this.lines(),
+      onShut: () => this.#shut(),
+    });
   }
   get kept() {
     return (this.g.st.book.waifs ??= {});
@@ -81,7 +85,10 @@ export class Waifs {
     kept.last = g.date();
     kept.lost = { city: c.name, who: c.thousand.id(who), n, day: floor(g.date()), ...(felt && { knows: 1 }) };
     if (!felt) return void (this.felt = { n, t: this.clock + LATE });
-    g.hint(`Something pulls at your belt, very lightly. ${m.p.name} has ${coins(n)} of yours, and is running.`, 6);
+    g.hint(
+      `Something pulls at your belt, very lightly. ${m.p.name} has ${coins(n)} of yours, and is running.`,
+      6,
+    );
     this.runs = { city: c, m, who, n, t: 0 };
     this.#sends(c, m, o, RUNS);
   }
@@ -279,7 +286,8 @@ export class Waifs {
       { name } = m.p,
       no = A.nobed(who),
       w = A.master(who);
-    if (no === 'full') l.push({ text: '', small: 'In the house for those who have nobody there is no bed free today.' });
+    if (no === 'full')
+      l.push({ text: '', small: 'In the house for those who have nobody there is no bed free today.' });
     if (!no && st.bag.coin >= BED)
       act(`Bring ${name} to the house for those who have nobody, and leave ${BED} coin there`, () => {
         st.bag.coin -= BED;
@@ -288,11 +296,14 @@ export class Waifs {
         ends(`It takes a while until somebody opens. They look at ${name}, and at the coin, and step aside.`, 'You can hear beds being counted.'); // prettier-ignore
       });
     if (w && st.bag.coin >= WORD)
-      act(`Ask ${w.name} the ${w.craft === 'stall' ? 'stallkeeper' : w.craft} to take ${name} on, ${WORD} coin`, () => {
-        st.bag.coin -= WORD;
-        A.spokenfor(who, w, WORD);
-        ends(`${w.name} turns both of ${name}’s hands over, as one does with a fish. “They will do. Tomorrow, when it is light. And washed.”`); // prettier-ignore
-      });
+      act(
+        `Ask ${w.name} the ${w.craft === 'stall' ? 'stallkeeper' : w.craft} to take ${name} on, ${WORD} coin`,
+        () => {
+          st.bag.coin -= WORD;
+          A.spokenfor(who, w, WORD);
+          ends(`${w.name} turns both of ${name}’s hands over, as one does with a fish. “They will do. Tomorrow, when it is light. And washed.”`); // prettier-ignore
+        },
+      );
   }
   // It may have been. Somebody who did not see it has nothing but a feeling.
   #blames(lost) {
@@ -318,8 +329,10 @@ export class Waifs {
     if (!by) return null;
     const o = A.tells(c.thousand.who(m.i)),
       l = [...SAYS[by]];
-    if (o.small) l.push(`Something for ${o.small}. ${o.small} is over there. Do not wave, or they will wave all day.`);
-    if (o.why === 'bread') l.push('I go past our window in the evening, to see whether they have lit the lamp.');
+    if (o.small)
+      l.push(`Something for ${o.small}. ${o.small} is over there. Do not wave, or they will wave all day.`);
+    if (o.why === 'bread')
+      l.push('I go past our window in the evening, to see whether they have lit the lamp.');
     if (o.why === 'ran') l.push('If anybody asks you whether you have seen me, you have not.');
     if (o.n > 2) l.push(`There are ${o.n + 1} of us. I am the one who counts.`);
     return l[floor(hash(m.i, n + floor(c.now), 2298) * l.length)];

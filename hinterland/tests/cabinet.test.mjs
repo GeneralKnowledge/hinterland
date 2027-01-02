@@ -162,7 +162,7 @@ test('a butterfly lets whoever creeps come within reach of a net, and nobody els
     assert.equal(g.st.sword, 2);
     const [c] = g.st.caught;
     assert.equal(c.k, 'peacock');
-    assert.equal(c.mm, Math.round((66 * 0.045) / 0.032 / 1.35));
+    assert.equal(c.mm, Math.round((66 * 0.045) / 0.032 / 1.025));
     assert.equal(c.at, 'near Ashcote');
     assert.ok(!g.butterflies.list.includes(f));
   }

@@ -35,7 +35,10 @@ export const COATS = {
   polecat: [[0x2a1d14, 0xb8a47e, 0x1a120c, 0x0a0806]],
   stoat: [[0x7a4a22, 0xe0d4b0, 0x2a1a10, 0x0c0806], [0xc8c4b6, 0xd4d0c2, 0x8a8478, 0x0c0806]], // prettier-ignore
   weasel: [[0x8a5424, 0xe4d8b8, 0x3a2414, 0x0c0806]],
-  crayfish: [[0x3c2a18, 0x8a6a40, 0, 0x0c0806], [0x1c3c78, 0x4a78a8, 0, 0x060a10]], // one in a great many is blue
+  crayfish: [
+    [0x3c2a18, 0x8a6a40, 0, 0x0c0806],
+    [0x1c3c78, 0x4a78a8, 0, 0x060a10],
+  ], // one in a great many is blue
   hedgehog: [[0x3a2e20, 0x9a8462, 0xc4b290, 0x0c0906]],
   toad: [[0x4a3a22, 0x8a7a52, 0xa8741a, 0x080806]],
   newt: [[0x2a2416, 0xc8701a, 0x14100a, 0x0a0906]],
@@ -47,7 +50,10 @@ export const COATS = {
   woodpecker: [[0x151312, 0xd8d2c2, 0xa81c12, 0x0a0908]],
   jackal: [[0x9a7a44, 0xd0bc94, 0x5a4428, 0x0e0a08]],
   dog: KEPT.dog,
-  crab: [[0x6a2e14, 0xa8603a, 0, 0x0a0806], [0x3a4426, 0x8a7a52, 0, 0x0a0806]],
+  crab: [
+    [0x6a2e14, 0xa8603a, 0, 0x0a0806],
+    [0x3a4426, 0x8a7a52, 0, 0x0a0806],
+  ],
   spider: [[0x1c140e], [0x5a4426]],
   moth: [[0xa89c82], [0x6a5c46]],
   turtle: [[0x5a3c1c, 0x9a8458, 0, 0x0a0806]],
@@ -75,7 +81,56 @@ const WOODS = {
   lynx: [0.03, 1, 35, 18, 11],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, crab: 24, spider: 16, moth: 60, turtle: 14, dolphin: 6, whale: 1, stork: 10, cormorant: 6, dog: 24, cat: 24, squirrel: 6, fox: 2, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
+const MANY = {
+  rabbit: 14,
+  frog: 8,
+  lizard: 6,
+  dragonfly: 6,
+  fly: 18,
+  crocodile: 15,
+  rat: 24,
+  hare: 8,
+  badger: 6,
+  otter: 4,
+  roe: 6,
+  vole: 12,
+  shrew: 8,
+  pheasant: 6,
+  partridge: 16,
+  adder: 4,
+  grassnake: 4,
+  polecat: 3,
+  stoat: 3,
+  weasel: 4,
+  crayfish: 12,
+  hedgehog: 4,
+  toad: 4,
+  newt: 6,
+  marten: 2,
+  wildcat: 2,
+  lynx: 2,
+  elk: 6,
+  auroch: 8,
+  woodpecker: 2,
+  crab: 24,
+  spider: 16,
+  moth: 60,
+  turtle: 14,
+  dolphin: 6,
+  whale: 1,
+  stork: 10,
+  cormorant: 6,
+  dog: 24,
+  cat: 24,
+  squirrel: 6,
+  fox: 2,
+  jackal: 4,
+  peacock: 4,
+  scorpion: 8,
+  snail: 16,
+  beetle: 12,
+  wasp: 24,
+};
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),
@@ -181,7 +236,9 @@ export class Small {
       this.#keep(this.crays, ['bank'], who, 16, p => (land.empty?.(p.id) ? null : this.#cray(p)));
       this.#keep(this.hogs, ['forms', 'burrow'], who, 45, p => this.#hog(p), family);
       this.#keep(this.peckers, ['trunk'], who, 30, p => this.#pecker(p));
-      this.#keep(this.crawlers, ['bask', 'reeds', 'burrow', 'dunes'], who, 14, p => (land.empty?.(p.id) ? null : this.#crawler(p)));
+      this.#keep(this.crawlers, ['bask', 'reeds', 'burrow', 'dunes'], who, 14, p =>
+        land.empty?.(p.id) ? null : this.#crawler(p),
+      );
       this.#keep(this.lawns, ['lawn'], who, 90, p => this.#muster(p));
       this.#keep(this.nests, ['trunk'], who, 18, p => this.#wasps(p));
       this.#fliers(who, dark, warm);
@@ -191,13 +248,16 @@ export class Small {
     for (const f of this.frogs.values()) if (f) this.#frog(f, dt, who, speed, dark, out);
     for (const l of this.lizards.values()) if (l) this.#lizard(l, dt, who, dark, warm, out);
     for (const l of this.crocs.values()) if (l) for (const c of l) this.#lurk(c, l, dt, who, dark, out);
-    for (const l of this.rats.values()) if (l) for (const b of l) this.#rat(b, dt, who, speed, dark, threat, out);
+    for (const l of this.rats.values())
+      if (l) for (const b of l) this.#rat(b, dt, who, speed, dark, threat, out);
     for (const l of this.hares.values()) for (const b of l) this.#hare(b, l, dt, who, dark, threat, out);
     for (const l of this.setts.values()) for (const b of l) this.#badger(b, dt, who, dark, threat, out);
     for (const b of this.otters.values()) if (b) this.#otter(b, dt, who, dark, out);
     for (const l of this.roes.values()) if (l) for (const b of l) this.#roe(b, dt, who, threat, out);
-    for (const l of this.voles.values()) for (const b of l) this.#rat(b, dt, who, speed, Math.max(dark, 0.4), threat, out);
-    for (const l of this.game.values()) if (l) for (const b of l) this.#bird(b, l, dt, who, dark, threat, out);
+    for (const l of this.voles.values())
+      for (const b of l) this.#rat(b, dt, who, speed, Math.max(dark, 0.4), threat, out);
+    for (const l of this.game.values())
+      if (l) for (const b of l) this.#bird(b, l, dt, who, dark, threat, out);
     for (const b of this.snakes.values()) if (b) this.#slide(b, dt, who, warm, out);
     for (const b of this.hunting.values()) if (b) this.#scurry(b, dt, who, dark, threat, out);
     for (const b of this.crays.values()) if (b) this.#creep(b, dt, who, out);
@@ -205,7 +265,8 @@ export class Small {
     for (const b of this.peckers.values()) if (b) this.#drum(b, dt, who, dark, out);
     for (const b of this.crawlers.values()) if (b) this.#crawl(b, dt, dark, warm, out);
     for (const l of this.lawns.values()) for (const b of l) this.#bird(b, l, dt, who, dark, threat, out);
-    for (const l of this.nests.values()) if (l && warm > 0.3 && dark < 0.4) for (const b of l) this.#buzz(b, who, out);
+    for (const l of this.nests.values())
+      if (l && warm > 0.3 && dark < 0.4) for (const b of l) this.#buzz(b, who, out);
     this.#fly(dt, out);
     for (const b of this.dead) {
       b.gone += dt;
@@ -771,7 +832,7 @@ export class Small {
     const x = Math.round(p.x),
       z = Math.round(p.z),
       // jackals on the open sand, in ones and twos
-      kind = p.dry ? (hash(x, z, 1043) < 0.25 && 'jackal') : pickOf(hash(x, z, 1043));
+      kind = p.dry ? hash(x, z, 1043) < 0.25 && 'jackal' : pickOf(hash(x, z, 1043));
     if (!kind) return null;
     const [, n] = WOODS[kind],
       many = 1 + Math.floor(n * hash(x, z, 1044));
@@ -833,7 +894,8 @@ export class Small {
     const near = !b.fly && threat.find(t => far(b, t) < 5 + Math.min(6, t.speed ?? 0));
     if (near)
       for (const o of group)
-        if (!o.fly && far(o, b) < 6) o.fly = { yaw: way(o, near) + Math.PI + R(-0.4, 0.4), t: 0, long: R(3.5, 5.5) };
+        if (!o.fly && far(o, b) < 6)
+          o.fly = { yaw: way(o, near) + Math.PI + R(-0.4, 0.4), t: 0, long: R(3.5, 5.5) };
     let v = 0,
       yaw = b.yaw;
     if (b.fly) {
@@ -858,7 +920,11 @@ export class Small {
     b.fold = to(b.fold, b.fly ? 0 : 1, dt * 14);
     b.flap = b.fly && u < 0.6 ? 1 : 0; // a whirr of wings, then a glide
     b.beat = (b.beat ?? 0) + dt * 42;
-    b.low = to(b.low, b.fly ? 0 : b.goal ? 0.2 : 0.5 + 0.5 * Math.sign(Math.sin(this.t * 2.3 + b.seed * 9)), dt * 8);
+    b.low = to(
+      b.low,
+      b.fly ? 0 : b.goal ? 0.2 : 0.5 + 0.5 * Math.sign(Math.sin(this.t * 2.3 + b.seed * 9)),
+      dt * 8,
+    );
     out.push(b);
   }
   // A snake lies on a warm stone, and is gone under the grass before one is close. Not many stones have one.
@@ -872,7 +938,8 @@ export class Small {
   #slide(b, dt, who, warm, out) {
     const d = far(b, who);
     if (b.gone > 0) {
-      if ((b.gone -= dt) <= 0 && d > 12) Object.assign(b, { x: b.p.x, z: b.p.z, y: b.p.y ?? this.land.h(b.p.x, b.p.z), v: 0 });
+      if ((b.gone -= dt) <= 0 && d > 12)
+        Object.assign(b, { x: b.p.x, z: b.p.z, y: b.p.y ?? this.land.h(b.p.x, b.p.z), v: 0 });
       else if (b.gone <= 0) b.gone = 5;
       return;
     }
@@ -902,12 +969,14 @@ export class Small {
   }
   #scurry(b, dt, who, dark, threat, out) {
     if (b.gone > 0) {
-      if ((b.gone -= dt) <= 0) Object.assign(b, { x: b.p.x, z: b.p.z, gone: far(b.p, who) > 15 ? 0 : 5, goal: null });
+      if ((b.gone -= dt) <= 0)
+        Object.assign(b, { x: b.p.x, z: b.p.z, gone: far(b.p, who) > 15 ? 0 : 5, goal: null });
       return;
     }
     if (b.kind === 'polecat' && dark < 0.4) return; // out by night
     const near = threat.find(t => far(b, t) < 7);
-    if (near && !b.flee) Object.assign(b, { flee: { x: b.x + (b.x - near.x) * 3, z: b.z + (b.z - near.z) * 3 }, goal: null });
+    if (near && !b.flee)
+      Object.assign(b, { flee: { x: b.x + (b.x - near.x) * 3, z: b.z + (b.z - near.z) * 3 }, goal: null });
     let v = 0;
     if (b.flee) {
       v = 5;
@@ -1101,7 +1170,8 @@ export class Small {
       yaw = way(b, c);
       v = near ? (d > 3.2 ? 0.75 : 0) : far(b, b.p) > (b.p.r ?? 12) * 0.5 ? 0.4 : 0;
       if (v && wet(b.x - Math.sin(yaw) * 1.5, b.z - Math.cos(yaw) * 1.5) < 0.25) v = 0;
-      if (near && !b.off && d < 4.6 * b.size + 0.8 && !group.some(o => o.lunge > 0)) { // one at a time
+      if (near && !b.off && d < 4.6 * b.size + 0.8 && !group.some(o => o.lunge > 0)) {
+        // one at a time
         b.lunge = 0.9;
         b.off = R(5, 8);
         this.onCroc?.('comes', b);
@@ -1141,7 +1211,11 @@ export class Small {
       slope = Math.atan2(this.#lies(b.x + fx, b.z + fz, b.size) - this.#lies(b.x - fx, b.z - fz, b.size), 2 * half), // prettier-ignore
       afloat = Math.max(0, Math.min(1, (depth - 0.2) / 0.3));
     b.pitch = to(b.pitch ?? slope, Math.max(-0.4, Math.min(0.4, slope)) + 0.1 * afloat, dt * 3);
-    b.y = to(b.y, this.#lies(b.x, b.z, b.size) + (swims && b.lunge > 0 ? 0.25 : 0), dt * (b.lunge > 0 ? 12 : 3));
+    b.y = to(
+      b.y,
+      this.#lies(b.x, b.z, b.size) + (swims && b.lunge > 0 ? 0.25 : 0),
+      dt * (b.lunge > 0 ? 12 : 3),
+    );
     b.lie = to(b.lie ?? 0, swims ? 0 : lie, dt * 2);
     b.jaw = b.lunge > 0 ? jaw : to(b.jaw ?? 0, jaw, dt * 1.5);
     b.step += Math.abs(b.v) * dt * 5;

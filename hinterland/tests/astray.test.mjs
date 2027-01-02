@@ -49,13 +49,17 @@ test('there are some of them out there, not many, and never for no reason', () =
     for (const e of deeds.filter(e => e.kind === 'out on the street')) assert.ok(['full', 'ran', 'bread', 'road'].includes(e.for)); // prettier-ignore
     for (const p of T.astray.all) if (T.houses.age(p) < GROWN) assert.ok(T.astray.s.folk[p].e !== undefined);
   }
-  const why = new Set(worlds.flatMap(w => w.deeds.filter(e => e.kind === 'out on the street').map(e => e.for)));
+  const why = new Set(
+    worlds.flatMap(w => w.deeds.filter(e => e.kind === 'out on the street').map(e => e.for)),
+  );
   assert.ok(why.size >= 2, [...why].join());
 });
 test('it goes on from there in more than one way, and they do not all stay', () => {
   const kinds = new Set(worlds.flatMap(w => w.deeds.map(e => e.kind)));
   assert.ok(kinds.size >= 5, [...kinds].join());
-  const off = worlds.flatMap(w => w.deeds.filter(e => ['given a bed', 'put to a trade', 'found a room'].includes(e.kind)));
+  const off = worlds.flatMap(w =>
+    w.deeds.filter(e => ['given a bed', 'put to a trade', 'found a room'].includes(e.kind)),
+  );
   assert.ok(off.length > 6, `${off.length}`);
 });
 test('somebody is found out, somebody is not, and now and then it is the wrong one', () => {
@@ -148,7 +152,21 @@ test('every trick has its words, and whoever plays has a slate too', () => {
   const mine = { coin: 5 },
     sum = () => mine.coin + K.s.folk.reduce((a, p) => a + p.coin, 0),
     was = sum();
-  for (let i = 0; i < 6; i++) C.yours('egg', 0.5, K.s.folk.map(p => p.i), mine);
+  for (let i = 0; i < 6; i++)
+    C.yours(
+      'egg',
+      0.5,
+      K.s.folk.map(p => p.i),
+      mine,
+    );
   assert.ok(Math.abs(sum() - was) < 1e-9, 'it is all out of somebody else’s purse');
-  assert.equal(C.yours('egg', 1, K.s.folk.map(p => p.i), mine).went, 'old');
+  assert.equal(
+    C.yours(
+      'egg',
+      1,
+      K.s.folk.map(p => p.i),
+      mine,
+    ).went,
+    'old',
+  );
 });

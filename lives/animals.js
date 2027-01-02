@@ -25,7 +25,7 @@ const MADE = new Map();
 export const cowGenes = t =>
   t.more.genes ?? found('cow', `cow ${t.id} ${t.name}`, { coat: t.more.coat, she: !t.more.bull });
 const milks = t => {
-  const k = `${t.id} ${t.name} ${t.more.coat} ${t.more.genes ?? ""}`;
+  const k = `${t.id} ${t.name} ${t.more.coat} ${t.more.genes ?? ''}`;
   if (!MADE.has(k)) {
     if (MADE.size > 500) MADE.clear();
     MADE.set(k, traits('cow', cowGenes(t)).milk);

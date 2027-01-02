@@ -80,7 +80,10 @@ export class Urchins {
       if (as === 'hawk') o.ware = WARES[floor(hash(m.i, 2, 2732) * WARES.length)];
       this.who.set(m.i, o);
     }
-    this.#teams(kids.filter(m => this.who.get(m.i).as !== 'out'), D);
+    this.#teams(
+      kids.filter(m => this.who.get(m.i).as !== 'out'),
+      D,
+    );
   }
   // Where whoever reads a board aloud stands, and which way: with their back to it.
   #before(b) {
@@ -218,7 +221,12 @@ export class Urchins {
       by = site.place('tavern') ?? site.place('market'),
       l = [];
     for (const p of site.places.filter(p => !p.out && p.wide > 3).sort((a, b) => near(a, by) - near(b, by))) {
-      for (const [u, v, long] of [[-1, 0, p.deep], [1, 0, p.deep], [0, -1, p.wide]]) // prettier-ignore
+      for (const [u, v, long] of [
+        [-1, 0, p.deep],
+        [1, 0, p.deep],
+        [0, -1, p.wide],
+      ])
+        // prettier-ignore
         for (let k = 0.8 - long / 2; k < long / 2 - 0.5 && l.length < 40; k += 0.9) {
           const at = d => site.from(p, u * (p.wide / 2 + d) + (v && k), v * (p.deep / 2 + d) + (u && k)),
             [x, z] = at(0.8),

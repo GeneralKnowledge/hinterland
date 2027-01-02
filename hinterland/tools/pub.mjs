@@ -21,10 +21,14 @@ for (let y = 0, d = 1, left = nights; y < years; y++) {
       if (!N || N.seen) continue;
       N.seen = true;
       adds(o, 'guests', N.who.length);
-      adds(o, 'slate', Object.values(N.slate).reduce((a, b) => a + b, 0));
+      adds(
+        o,
+        'slate',
+        Object.values(N.slate).reduce((a, b) => a + b, 0),
+      );
       adds(o, 'bought for', N.stands.length);
       if (N.trick) adds(o, `trick ${N.trick.went}`), adds(o, 'for tricks', N.trick.n), N.trick.by === null && adds(o, 'from outside'); // prettier-ignore
-      if (N.sells) adds(o, N.sells.kept ? 'stolen offered' : 'offered'), N.sells.gone && adds(o, 'sold');
+      if (N.sells) (adds(o, N.sells.kept ? 'stolen offered' : 'offered'), N.sells.gone && adds(o, 'sold'));
       if (N.trick && left-- > 0) console.log(d, n, JSON.stringify(N.trick), JSON.stringify(N.sells ?? null));
     }
   }

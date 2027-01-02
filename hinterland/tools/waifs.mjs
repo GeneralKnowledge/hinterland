@@ -16,14 +16,21 @@ const BY = ['beg', 'shine', 'horses', 'rags', 'tumble'],
     if (!ok) process.exitCode = 1;
   },
   p = await (await b.newContext({ viewport: { width, height } })).newPage(),
-  look = async name => LOOK && (await p.evaluate(() => (document.querySelector('.leaf:not([hidden])') || game.shell.play(), game.draw(false))), await p.screenshot({ path: path.join(LOOK, name + '.png') }));
+  look = async name =>
+    LOOK &&
+    (await p.evaluate(
+      () => (document.querySelector('.leaf:not([hidden])') || game.shell.play(), game.draw(false)),
+    ),
+    await p.screenshot({ path: path.join(LOOK, name + '.png') }));
 p.on('pageerror', e => say(false, e.stack));
 p.on('console', m => m.type() === 'error' && say(false, m.text().slice(0, 900)));
 await p.addInitScript(() => {
   window.BASE_TEST = true;
 });
 await p.goto(s.url + 'hinterland/index.html');
-await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 90000 });
+await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+  timeout: 90000,
+});
 await p.evaluate(n => {
   document.getElementById('title').hidden = true;
   window.C = game.cities[+n];
@@ -49,11 +56,14 @@ await p.evaluate(n => {
     run(40);
   };
   window.press = words => {
-    const b = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(b => b.textContent.includes(words));
+    const b = [...document.querySelectorAll('.leaf:not([hidden]) button')].find(b =>
+      b.textContent.includes(words),
+    );
     b?.click();
     return !!b;
   };
-  window.reads = () => document.querySelector('.leaf:not([hidden])')?.innerText.replace(/\s*\n\s*/g, ' | ') ?? '';
+  window.reads = () =>
+    document.querySelector('.leaf:not([hidden])')?.innerText.replace(/\s*\n\s*/g, ' | ') ?? '';
 }, CITY);
 if (!only.length || only.some(k => k !== 'pub')) {
   const kids = await p.evaluate(() => {
@@ -73,7 +83,9 @@ if (!only.length || only.some(k => k !== 'pub')) {
   if (only.length && !only.includes('street')) BY.length = 0;
   for (const by of BY) {
     const r = await p.evaluate(by => {
-      const i = C.thousand.astray.all.map(q => C.thousand.place(q)).find(i => i >= 0 && C.thousand.astray.at(i) === by);
+      const i = C.thousand.astray.all
+        .map(q => C.thousand.place(q))
+        .find(i => i >= 0 && C.thousand.astray.at(i) === by);
       if (i === undefined) return null;
       const m = C.folk[i],
         o = {};
@@ -93,7 +105,10 @@ if (!only.length || only.some(k => k !== 'pub')) {
     if (!r.hands.length) continue;
     const t = await p.evaluate(() => {
       const c = game.st.bag.coin;
-      game.waifs.hands(game.st).sort((a, b) => a.d - b.d)[0].act();
+      game.waifs
+        .hands(game.st)
+        .sort((a, b) => a.d - b.d)[0]
+        .act();
       const one = reads();
       press('1 coin') || press('Give a coin');
       const two = reads();
@@ -186,7 +201,10 @@ if (!only.length || only.includes('pub')) {
   });
   await look('5-pub');
   console.log(JSON.stringify(t));
-  say(t.hands.some(h => /^(Watch|Look round)/.test(h)), t.hands.join());
+  say(
+    t.hands.some(h => /^(Watch|Look round)/.test(h)),
+    t.hands.join(),
+  );
   const pages = await p.evaluate(() => {
     const out = [];
     game.inn.counter(C.places);
@@ -211,10 +229,18 @@ if (!only.length || only.includes('pub')) {
     const { trade } = C,
       k = C.people.list.find(k => k.p.id <= 1000 && !k.dead),
       id = C.mind(k.p);
-    trade.kept.add({ what: 'comb', of: { id, name: k.p.name, node: C.name }, to: { id: 'meridian:601', name: 'Somebody', node: C.name }, how: 'taken' });
+    trade.kept.add({
+      what: 'comb',
+      of: { id, name: k.p.name, node: C.name },
+      to: { id: 'meridian:601', name: 'Somebody', node: C.name },
+      how: 'taken',
+    });
     const o = trade.kept.all.at(-1);
     trade.kept.goes(o.id, { id: 'you', name: 'you', node: C.name }, 'sold');
-    const had = game.waifs.holds().map(l => l.text ?? l.head).join(' ');
+    const had = game.waifs
+      .holds()
+      .map(l => l.text ?? l.head)
+      .join(' ');
     game.set({ x: k.x + 0.8, z: k.z + 0.8 });
     const h = game.waifs.hands(game.st).sort((a, b) => a.d - b.d)[0];
     h?.act();

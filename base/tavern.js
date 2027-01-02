@@ -84,7 +84,8 @@ export class Tavern {
       { purses } = this.works.trade;
     // a day's wages, and what a household needs out of them
     for (const p of s.folk) {
-      if (!this.cadgers?.idles(p, day)) purses.gives(at, p, Math.min(2 + Math.floor(3 * this.r()), Math.floor(purses.of(at)))); // whole coins, also when there is hardly anything left
+      if (!this.cadgers?.idles(p, day))
+        purses.gives(at, p, Math.min(2 + Math.floor(3 * this.r()), Math.floor(purses.of(at)))); // whole coins, also when there is hardly anything left
       if (p.coin > 9) purses.gives(at, p, -Math.min(p.coin - 9, 1 + Math.floor(p.coin / 5))); // rent, shoes, a cousin's wedding
       p.know = p.know.filter(k => day - k[2] < OLD).slice(-5);
       for (const j in p.grudge) if ((p.grudge[j] *= 0.94) < 0.08) delete p.grudge[j];
@@ -121,7 +122,12 @@ export class Tavern {
   #evening(day) {
     const { s, r } = this,
       S = this.store,
-      who = s.folk.filter(p => p.hurt <= day && (p.coin >= PRICE || this.cadgers?.lets(p)) && r() < p.thirst * (this.works.comes ?? 1)),
+      who = s.folk.filter(
+        p =>
+          p.hurt <= day &&
+          (p.coin >= PRICE || this.cadgers?.lets(p)) &&
+          r() < p.thirst * (this.works.comes ?? 1),
+      ),
       N = (s.night = { day, who: who.map(p => p.i), beer: {}, dice: [], throws: [], fight: null });
     for (const p of who) {
       const n = this.draw(Math.min(p.coin, 1 + Math.floor(4 * p.thirst * r() + r())));

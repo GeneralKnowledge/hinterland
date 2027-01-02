@@ -133,7 +133,17 @@ test('a bad leg and the crutch are still there when a game is opened again', asy
 });
 test('a hook or a fork for a hand does not take the name of another thing people hold', async () => {
   const own = Object.keys((await import('base/aids.js')).THINGS);
-  for (const n of ['farmtools', 'housework', 'camptools', 'mealtools', 'streettools', 'onroad', 'crafttools', 'sheathed', 'doorway']) {
+  for (const n of [
+    'farmtools',
+    'housework',
+    'camptools',
+    'mealtools',
+    'streettools',
+    'onroad',
+    'crafttools',
+    'sheathed',
+    'doorway',
+  ]) {
     const { THINGS } = await import(`base/${n}.js`);
     for (const k of own) assert.ok(!THINGS[k], `${n}: ${k}`);
   }

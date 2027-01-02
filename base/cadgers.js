@@ -165,7 +165,9 @@ export class Cadgers {
   }
   // Beside whoever has most in front of them, and does not mind them yet.
   #hangs(N, p, who, S, cross) {
-    const l = who.filter(q => q !== p && q.coin >= 3 && !(q.grudge[p.i] > 0.3)).sort((a, b) => b.coin - a.coin),
+    const l = who
+        .filter(q => q !== p && q.coin >= 3 && !(q.grudge[p.i] > 0.3))
+        .sort((a, b) => b.coin - a.coin),
       q = l[this.r() < 0.7 ? 0 : floor(this.r() * l.length)];
     if (!q || !this.#buys(N, q, p, 1 + +(q.coin > 7), S)) return false;
     const n = ((p.stood ??= {})[q.i] = (p.stood[q.i] ?? 0) + 1);
@@ -179,7 +181,12 @@ export class Cadgers {
   // ---------------------------------------------------------------- somebody shows something
   #act(broke, day) {
     const l = broke
-      .map(p => ({ p, id: String(this.tavern.who?.(p.i) ?? p.i), name: this.tavern.name(p.i), wit: this.nature(p.i).wit }))
+      .map(p => ({
+        p,
+        id: String(this.tavern.who?.(p.i) ?? p.i),
+        name: this.tavern.name(p.i),
+        wit: this.nature(p.i).wit,
+      }))
       .filter(o => o.wit > 0.55 && (!this.tavern.who || this.#person(o.p.i)));
     // who has a stool here comes whether they need it or not
     if (this.r() < 0.6) for (const o of this.idle(day)) l.push({ ...o, wit: 0.56 + 0.4 * this.r() });
@@ -201,7 +208,15 @@ export class Cadgers {
     a.last = day;
     a.name = name;
     a.k = min(1, a.k + 0.02);
-    const T = (N.trick = { by: p?.i ?? null, id, name, what, went, at: 0.56 + floor(90 * this.r()) / 1000, n: 0 });
+    const T = (N.trick = {
+      by: p?.i ?? null,
+      id,
+      name,
+      what,
+      went,
+      at: 0.56 + floor(90 * this.r()) / 1000,
+      n: 0,
+    });
     // a mug before them first, and after that it is coin
     const gives = (q, n) => {
       for (; n > 0 && q.coin >= PRICE; n--) {
@@ -305,7 +320,16 @@ export class Cadgers {
       C = this.trade.cases[this.tavern.works.node];
     if (!(you.bill > 0) || you.late || day - you.billed < 3 * WAITS || !k || !C) return;
     you.late = 1;
-    C.done({ kind: 'defaulted', by: 'you', to: k.id, what: 'what was owed', worth: you.bill, saw: [k.id], place: this.tavern.works.node, day });
+    C.done({
+      kind: 'defaulted',
+      by: 'you',
+      to: k.id,
+      what: 'what was owed',
+      worth: you.bill,
+      saw: [k.id],
+      place: this.tavern.works.node,
+      day,
+    });
   }
   // The traveller shows them something they have learned. k: how good they are at it. Gives { went, n: what it came to, mark }; n is coin or mugs, out of the others' purses.
   yours(what, k, who, purse) {

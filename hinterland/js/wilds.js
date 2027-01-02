@@ -228,9 +228,21 @@ export class Smalls extends Small {
           return !winter();
         },
         places: (kind, x, z, r) =>
-          kind === 'rats' ? this.#holes(x, z, r) : kind === 'forms' ? this.#open(x, z, r) : kind === 'sett' ? this.#woods(x, z, r) : kind === 'trunk' ? this.#trunks(x, z, r) : kind === 'dunes' ? this.#sand(x, z, r) : kind === 'lawn' ? this.#lawns(x, z, r) : (g.habitats?.near(kind, x, z, r) ?? [])
-            .map(p => (p.pool ? { ...p, ...p.pool } : p))
-            .concat(this.#shore(kind, x, z, r)),
+          kind === 'rats'
+            ? this.#holes(x, z, r)
+            : kind === 'forms'
+              ? this.#open(x, z, r)
+              : kind === 'sett'
+                ? this.#woods(x, z, r)
+                : kind === 'trunk'
+                  ? this.#trunks(x, z, r)
+                  : kind === 'dunes'
+                    ? this.#sand(x, z, r)
+                    : kind === 'lawn'
+                      ? this.#lawns(x, z, r)
+                      : (g.habitats?.near(kind, x, z, r) ?? [])
+                          .map(p => (p.pool ? { ...p, ...p.pool } : p))
+                          .concat(this.#shore(kind, x, z, r)),
         hunters: () => g.rovers?.threats() ?? [],
         fewer: id => this.#gone(id).n,
         lost: id => {
@@ -294,7 +306,12 @@ export class Smalls extends Small {
             free =
               hash(i, j, 1016) < 0.3 &&
               water(X, Z) < sample(X, Z) - 0.2 &&
-              [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => Math.abs(sample(X + a, Z + b) - sample(X, Z)) < 1.2) && // on the level
+              [
+                [6, 0],
+                [-6, 0],
+                [0, 6],
+                [0, -6],
+              ].every(([a, b]) => Math.abs(sample(X + a, Z + b) - sample(X, Z)) < 1.2) && // on the level
               !g.grove.around(X, Z, 18).length &&
               !(g.cities ?? []).some(c => Math.hypot(c.at.x - X, c.at.z - Z) < c.at.wide) &&
               !(g.yard?.places() ?? []).some(q => Math.hypot(q.h.x - X, q.h.z - Z) < 70);

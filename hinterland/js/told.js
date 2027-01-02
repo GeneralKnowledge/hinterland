@@ -278,7 +278,9 @@ export function told(e, name, when) {
       return up(`you went back to ${e.name} of ${name(e.node)}, who had once had you in, with something for the table.`); // prettier-ignore
     case 'brought it back':
       if (!e.house)
-        return up(`${e.by === 'you' ? 'you' : e.name} brought ${e.of} of ${name(e.node)} ${e.kept ? piece(e) : goods(e)} back.`);
+        return up(
+          `${e.by === 'you' ? 'you' : e.name} brought ${e.of} of ${name(e.node)} ${e.kept ? piece(e) : goods(e)} back.`,
+        );
       return up(
         `${e.name} of ${name(e.node)} went out to a cabin and put ${holds(e.took, i => ARMS[i].name)} back into the chest there.`,
       );

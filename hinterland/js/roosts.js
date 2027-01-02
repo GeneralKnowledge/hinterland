@@ -23,8 +23,7 @@ export function web(seed) {
     },
     p = [];
   for (let i = 0; i < N; i++) p.push(0, 0, 0, ...at(i, 0.52));
-  for (let r = 0.07; r < 0.46; r += 0.06)
-    for (let i = 0; i < N; i++) p.push(...at(i, r), ...at(i + 1, r));
+  for (let r = 0.07; r < 0.46; r += 0.06) for (let i = 0; i < N; i++) p.push(...at(i, r), ...at(i + 1, r));
   return p;
 }
 
@@ -154,7 +153,16 @@ export function perch(c) {
 export class Roosts {
   // g: { st, date(), smalls, grove, cities, folk(), ledger, roads, air, sound, edge.stage, sky }
   constructor(g, land = { h: sample, water }) {
-    Object.assign(this, { g, land, t: 0, look: 0, moths: new Map(), webs: new Map(), storks: null, birds: null });
+    Object.assign(this, {
+      g,
+      land,
+      t: 0,
+      look: 0,
+      moths: new Map(),
+      webs: new Map(),
+      storks: null,
+      birds: null,
+    });
   }
   #make(kind, x, y, z, o = {}) {
     return this.g.smalls.put(kind, x, y, z, R(0, 6.28), { size: 1, coat: 0, seed: random(), ...o });
@@ -178,7 +186,9 @@ export class Roosts {
     for (const c of g.cities ?? []) for (const [x, y, z, size] of c.lamps ?? []) if (size < 5 && hypot(c.at.x + x - who.x, c.at.z + z - who.z) < 24) l.push({ x: c.at.x + x, y: (c.at.y ?? 0) + y, z: c.at.z + z }); // prettier-ignore
     const fires = [...(g.roads?.fires ?? []), ...(g.ledger?.made(who.x, who.z, 24, 'fire') ?? []).filter(o => o.lit !== false), ...(g.folk?.() ?? []).flatMap(p => p.people.camps ?? [])]; // prettier-ignore
     for (const f of fires) if (hypot(f.x - who.x, f.z - who.z) < 24) l.push({ x: f.x, y: (f.y ?? this.land.h(f.x, f.z)) + 0.9, z: f.z }); // prettier-ignore
-    return l.sort((a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z)).slice(0, LIGHTS);
+    return l
+      .sort((a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z))
+      .slice(0, LIGHTS);
   }
   #moths(dt, on) {
     for (const l of this.moths.values())
@@ -287,7 +297,9 @@ export class Roosts {
   #storks(dt, who, date) {
     const season = floor((((date % YEAR) + YEAR) % YEAR) / (YEAR / 4)),
       part = date - floor(date),
-      c = season < 2 && (this.g.cities ?? []).find(c => hypot(c.at.x - who.x, c.at.z - who.z) < c.at.wide + 200),
+      c =
+        season < 2 &&
+        (this.g.cities ?? []).find(c => hypot(c.at.x - who.x, c.at.z - who.z) < c.at.wide + 200),
       top = c && perch(c);
     if (!top) return this.#leave();
     if (this.storks?.c !== c) {

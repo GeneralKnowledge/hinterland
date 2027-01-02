@@ -19,7 +19,10 @@ export const KINDS = {
 }; // prettier-ignore
 // How many of a kind there are at a time of year, 0..1: none, then more every day, and gone again when they have laid their eggs.
 export const about = (k, year) =>
-  Math.min(1, k.broods.reduce((s, [at, wide]) => s + Math.max(0, 1 - ((year - at) / wide) ** 2), 0));
+  Math.min(
+    1,
+    k.broods.reduce((s, [at, wide]) => s + Math.max(0, 1 - ((year - at) / wide) ** 2), 0),
+  );
 
 const PINS = 36, // so many more can be drawn in cases
   R = (a, b) => a + Math.random() * (b - a),
@@ -82,7 +85,10 @@ export class Butterflies {
       wood = land.place(x, z);
     if (wood == null) return;
     const year = land.year(),
-      l = Object.entries(KINDS).map(([n, k]) => [n, about(k, year) * Math.max(0.04, 1 - 1.6 * Math.abs(k.wood - wood))]),
+      l = Object.entries(KINDS).map(([n, k]) => [
+        n,
+        about(k, year) * Math.max(0.04, 1 - 1.6 * Math.abs(k.wood - wood)),
+      ]),
       all = l.reduce((s, [, w]) => s + w, 0);
     if (all < 0.05) return;
     let u = Math.random() * Math.max(all, 0.7); // few kinds about means few of them
@@ -123,12 +129,28 @@ export class Butterflies {
           secs = f.k.rival * R(0.5, 1.4) * (f.keeps || o.keeps ? 1 : 0.4),
           pair = { x: (f.x + o.x) / 2, z: (f.z + o.z) / 2, y: (f.y + o.y) / 2, turn: 0 };
         Object.assign(f, { does: 'rival', with: o, pair, side: 0, t: 0, for: secs, wins: mine, sits: 0 });
-        Object.assign(o, { does: 'rival', with: f, pair, side: 3.1416, t: 0, for: secs, wins: !mine, sits: 0 });
+        Object.assign(o, {
+          does: 'rival',
+          with: f,
+          pair,
+          side: 3.1416,
+          t: 0,
+          for: secs,
+          wins: !mine,
+          sits: 0,
+        });
         return;
       }
       if (o.had) continue; // once is enough for her
       Object.assign(f, { does: 'courts', with: o, t: 0, for: R(7, 13), sits: 0, turn: 0 });
-      Object.assign(o, { does: 'courted', with: f, t: 0, for: f.for, sits: f.k.dance === 'hover' ? 2 : 0, up0: o.y });
+      Object.assign(o, {
+        does: 'courted',
+        with: f,
+        t: 0,
+        for: f.for,
+        sits: f.k.dance === 'hover' ? 2 : 0,
+        up0: o.y,
+      });
       if (f.k.dance === 'hover') o.y = Math.max(this.land.h(o.x, o.z) + 0.25, o.y - 0.4);
       return;
     }
@@ -172,7 +194,8 @@ export class Butterflies {
         if (f.t > f.for) {
           const won = f.wins;
           this.#free(f, won ? 5 : 16);
-          if (won) (f.then = { does: 'rests', for: R(8, 20), sits: 2 }), this.#go(f, f.hx, f.hz, 0.5 * k.high);
+          if (won)
+            ((f.then = { does: 'rests', for: R(8, 20), sits: 2 }), this.#go(f, f.hx, f.hz, 0.5 * k.high));
           else {
             // away, and he does not come back
             const a = R(0, 6.28);
@@ -199,7 +222,11 @@ export class Butterflies {
         const a = f.t * (k.dance === 'loop' ? 5.2 : k.dance === 'spiral' ? 6.5 : 3.4),
           p =
             k.dance === 'loop'
-              ? { x: o.x + sin(o.way) * cos(a) * 0.42, y: o.y + sin(a) * 0.34, z: o.z + cos(o.way) * cos(a) * 0.42 } // under her, up before her, and back over her
+              ? {
+                  x: o.x + sin(o.way) * cos(a) * 0.42,
+                  y: o.y + sin(a) * 0.34,
+                  z: o.z + cos(o.way) * cos(a) * 0.42,
+                } // under her, up before her, and back over her
               : k.dance === 'spiral'
                 ? { x: o.x + sin(a) * 0.24, y: o.y - 0.06, z: o.z + cos(a) * 0.24 }
                 : { x: o.x + sin(a) * 0.2, y: o.y + 0.17 + 0.06 * sin(f.t * 9), z: o.z + cos(a) * 0.2 },
@@ -248,7 +275,8 @@ export class Butterflies {
     if (f.does !== 'roams') return;
     // never straight: it tumbles along, less so in the last half metre
     const loose = Math.min(1, d / 0.7);
-    f.way = Math.atan2(dx, dz) + loose * (0.8 * sin(this.t * 4.6 + f.luck) + 0.5 * sin(this.t * 7.9 + f.luck * 2));
+    f.way =
+      Math.atan2(dx, dz) + loose * (0.8 * sin(this.t * 4.6 + f.luck) + 0.5 * sin(this.t * 7.9 + f.luck * 2));
     f.v += (Math.min(k.pace, 0.35 + d * 1.4) - f.v) * Math.min(1, dt * 3);
     f.x += sin(f.way) * f.v * dt;
     f.z += cos(f.way) * f.v * dt;

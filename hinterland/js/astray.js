@@ -174,7 +174,9 @@ export class Astray {
         need = (1 - h.rich) * (0.12 * max(0, hunger - 0.3) + (big < 2 ? 0.16 * small : small > 2 ? 0.045 * (small - 2) : 0)); // prettier-ignore
       if (this.r() > need) continue;
       // the smallest is laid on the step of the house with the beds, by night; the biggest is told that they are big
-      const [baby] = h.f.filter(p => H.age(p) < LITTLE - 1).sort((a, b) => H.person(b).born - H.person(a).born);
+      const [baby] = h.f
+        .filter(p => H.age(p) < LITTLE - 1)
+        .sort((a, b) => H.person(b).born - H.person(a).born);
       if (baby && home !== null && (!kids.length || this.r() < 0.4)) {
         const by = H.head(h);
         this.#note('left at the door', baby, { of: H.person(by).name, to: city.id(by) });
@@ -398,7 +400,8 @@ export class Astray {
   // A shop that would take them, if somebody put in a word: { i, name, craft }, or null.
   master(p) {
     const { city } = this,
-      i = this.H.age(p) >= 10 && this.H.age(p) < GROWN ? city.shops.place(() => this.#dice(p, this.day)) : null;
+      i =
+        this.H.age(p) >= 10 && this.H.age(p) < GROWN ? city.shops.place(() => this.#dice(p, this.day)) : null;
     return i === null ? null : { i, name: city.nameOf(i), craft: city.shops.craft(i) };
   }
   // n: what whoever has the shop gets for it.
@@ -414,7 +417,10 @@ export class Astray {
     const e = this.s.folk[p];
     if (!e || this.H.age(p) < 7 || this.T.lives.feels(this.city.id(p), 'you') > 0.1) return 0;
     const { bold, kind } = this.nature(p);
-    return max(0, min(1, 0.15 + 0.12 * min(4, e.thin) + 0.35 * bold - 0.25 * kind - 0.15 * min(2, this.#record(p))));
+    return max(
+      0,
+      min(1, 0.15 + 0.12 * min(4, e.thin) + 0.35 * bold - 0.25 * kind - 0.15 * min(2, this.#record(p))),
+    );
   }
   // They have had it out of that purse. Gives { n, felt }.
   lifts(p, bag) {
@@ -450,7 +456,12 @@ export class Astray {
     if (h.f.length + l.length > 9) return false;
     const by = q ?? H.head(h);
     this.#note('given a bed', p, { for: how, n: l.length, of: H.person(by).name, to: city.id(by), w: how === 'let' ? 2 : 1 }); // prettier-ignore
-    this.#felt(l, { did: 'was brought', thing: how === 'home' ? 'home' : H.person(by).name, good: 0.8, relief: 0.9 });
+    this.#felt(l, {
+      did: 'was brought',
+      thing: how === 'home' ? 'home' : H.person(by).name,
+      good: 0.8,
+      relief: 0.9,
+    });
     for (const k of l) H.joins(k, id);
     H.notes(h, 'taken in', H.person(p).name);
     return true;
@@ -465,7 +476,14 @@ export class Astray {
       from = homes[e.from],
       hunger = min(1, city.N.hunger ?? 0);
     // there is bread at home again
-    if (e.why === 'bread' && from && hunger < 0.15 && H.grown(from).length && day - e.day > 12 && this.r() < 0.0025)
+    if (
+      e.why === 'bread' &&
+      from &&
+      hunger < 0.15 &&
+      H.grown(from).length &&
+      day - e.day > 12 &&
+      this.r() < 0.0025
+    )
       return this.#in(p, e.from, 'home');
     // somebody of theirs has a roof now
     if (this.r() < 0.0025) {

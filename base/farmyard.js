@@ -95,7 +95,17 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 
   },
   VOICE = { cock: 'hen', ox: 'cow', mule: 'donkey', camel: 'cow' },
   // whose ways each has, in atease.js
-  WAY = { ox: 'cow', horse: 'donkey', mule: 'donkey', camel: 'donkey', sheep: 'goat', hen: 'fowl', cock: 'fowl', chick: 'fowl', ferret: 'cat' },
+  WAY = {
+    ox: 'cow',
+    horse: 'donkey',
+    mule: 'donkey',
+    camel: 'donkey',
+    sheep: 'goat',
+    hen: 'fowl',
+    cock: 'fowl',
+    chick: 'fowl',
+    ferret: 'cat',
+  },
   OPEN = 135; // from here on a yard is worth thinking about
 
 // What each looks like is in its blood (strain.js). Markings (glsl-folk.js): 1 blaze, 2 socks, 3 both, 4 stripes, 5 spots, 6 dark face,
@@ -207,7 +217,15 @@ export class Farmyard {
         !land.trunks(y.x + x, y.z + z, 5).length,
       from =
         own(y.key, 31) * 6.28 +
-        (kind === 'goat' ? 1.1 : ['donkey', 'mule', 'camel'].includes(kind) ? 2.2 : kind === 'pig' ? 3.3 : kind === 'cow' ? 0.4 : 0);
+        (kind === 'goat'
+          ? 1.1
+          : ['donkey', 'mule', 'camel'].includes(kind)
+            ? 2.2
+            : kind === 'pig'
+              ? 3.3
+              : kind === 'cow'
+                ? 0.4
+                : 0);
     let at = null;
     for (const room of [6, 3])
       for (let i = 0; i < 60 && !at; i++) {

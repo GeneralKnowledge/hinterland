@@ -217,7 +217,8 @@ export class Households {
         this.#out(p, id);
         this.joins(p, into, true);
       }
-      if (this.homes[into].k !== 'street') this.notes(this.homes[into], 'taken in', ...kids.slice(0, 2).map(p => this.person(p).name));
+      if (this.homes[into].k !== 'street')
+        this.notes(this.homes[into], 'taken in', ...kids.slice(0, 2).map(p => this.person(p).name));
     }
     at.ends?.(id, h, to ?? null);
     delete this.homes[id];

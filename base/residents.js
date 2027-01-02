@@ -377,7 +377,13 @@ export class Residents {
       }),
     };
     road.push(m);
-    trade.annals?.left(m.folk.map(p => [p.mind, p.name, p.born]), o.from, o.why, o.e, o.to);
+    trade.annals?.left(
+      m.folk.map(p => [p.mind, p.name, p.born]),
+      o.from,
+      o.why,
+      o.e,
+      o.to,
+    );
     while (road.length > MOST || (road.length && day - road[0].day > GONE)) {
       const o = road.shift();
       trade.purses.put(o.to ?? o.from, o.coin); // they are one of many where they wanted to be; the others have spent it on the way

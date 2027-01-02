@@ -9,7 +9,12 @@ const { floor, min } = Math,
   SHOW = {
     cups: ['three cups, a pea, and a great deal of talking', 'The pea is under none of them. It is in the beer of whoever was surest.', 'The pea rolls off the table. Everybody watches it go.', 'A mug that you cannot say where it is.'], // prettier-ignore
     hat: ['a full mug with a hat on top of it', '“I shall drink that and not touch the hat.” There is a long noise of swallowing. Somebody lifts the hat to see, and the mug is picked up and drunk.', 'Nobody lifts the hat. It gets late. The beer gets warm.', 'A mug that I drink without touching the hat.'], // prettier-ignore
-    egg: ['an egg', 'It stands. There is a little salt under it that nobody is told about.', 'It does not stand, and it was not boiled.', 'A mug that it stands on its end.'],
+    egg: [
+      'an egg',
+      'It stands. There is a little salt under it that nobody is told about.',
+      'It does not stand, and it was not boiled.',
+      'A mug that it stands on its end.',
+    ],
     three: ['three cups, two of them the wrong way up', 'Two at a time, three times, and all of them stand upright. Now somebody else. Nobody else can do it, all evening.', 'They turn two, and two, and two, and look at it, and turn two more.', 'A mug that you cannot do that.'], // prettier-ignore
     ear: ['an empty hand, both sides', 'It is behind an ear, a whole coin. Its owner asks for it back, and is asked how they would have got at it.', 'It falls out of the sleeve. It makes the noise that a coin makes.'], // prettier-ignore
     knot: ['a piece of string', 'A knot, a good one, anybody may pull at it. Then a breath, and it was only ever string.', 'It is a very good knot. In the end somebody lends a knife.'], // prettier-ignore
@@ -167,7 +172,12 @@ export function pubnight(g, page) {
             if (S.kept) C().sold(S, to);
             else {
               S.gone = 1;
-              trade.kept.add({ what: S.what, of: { id: S.id, name: S.name, node: at.city.name }, to, how: 'sold' });
+              trade.kept.add({
+                what: S.what,
+                of: { id: S.id, name: S.name, node: at.city.name },
+                to,
+                how: 'sold',
+              });
               likes(S.id, 0.3);
             }
             says(`It is yours. ${S.kept ? `When you look up there is nobody there any more.` : `${S.name} tells you how one looks after it, at some length.`}`); // prettier-ignore

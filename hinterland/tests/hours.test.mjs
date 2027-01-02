@@ -127,7 +127,8 @@ for (const id of ['meridian', 'hartholm'])
         if (hypot(o.x - b.x, o.z - b.z) < 6) heard.add(m.i);
       }
       if (as === 'echo' && o.act === 'cry') told.add(m.i);
-      if (u > 0.54 && u < 0.56 && m.job === 'child') !(m.i in OUT) && (n++, m.does.to?.live && !o.hid && play++);
+      if (u > 0.54 && u < 0.56 && m.job === 'child')
+        !(m.i in OUT) && (n++, m.does.to?.live && !o.hid && play++);
     });
     const many = Object.fromEntries(Object.entries(does).map(([k, s]) => [k, s.size]));
     if (process.env.SAY) console.log(id, many, heard.size, told.size, (play / n).toFixed(2), kids.games.map(g => g.name + g.o.n).join(' '), c.stand.filter(s => s.what === 'spit').length); // prettier-ignore

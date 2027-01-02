@@ -22,7 +22,10 @@ export const LAID = 16; // days in the sand
 
 export class Shore {
   // g: { st, date(), smalls, habitats?, sound }. land: { h, near(kind, x, z, r), level(date), shore, last } for a test.
-  constructor(g, land = { h: sample, near: (...a) => sea.near?.(...a) ?? [], level: d => sea.level(d), shore, last: LAST }) {
+  constructor(
+    g,
+    land = { h: sample, near: (...a) => sea.near?.(...a) ?? [], level: d => sea.level(d), shore, last: LAST },
+  ) {
     Object.assign(this, { g, land, t: 0, look: 0, places: new Map(), pod: null, whale: null });
     this.next = { pod: 8, whale: 40 };
   }
@@ -43,7 +46,15 @@ export class Shore {
   }
   // what is on one stretch of the shore
   #settle(p) {
-    const s = { p, all: [], crabs: [], birds: [], turtle: null, young: [], beach: p.id.startsWith('bank') && own(p.id, 3401) < 0.12 };
+    const s = {
+      p,
+      all: [],
+      crabs: [],
+      birds: [],
+      turtle: null,
+      young: [],
+      beach: p.id.startsWith('bank') && own(p.id, 3401) < 0.12,
+    };
     const [ax, az] = seaward(p.yaw + PI / 2, 1);
     const n = 3 + floor(5 * own(p.id, 3402));
     for (let i = 0; i < n; i++) {
@@ -133,7 +144,8 @@ export class Shore {
       b.z = b.perch.z + dz * u;
       b.y = b.perch.y * (1 - u) + water * u + sin(u * PI) * 1.2;
       b.yaw = b.do === 'out' ? s.p.yaw : s.p.yaw + PI;
-      if (b.t < 0) Object.assign(b, b.do === 'out' ? { do: 'swim', t: R(8, 25) } : { do: 'perch', t: R(15, 60) });
+      if (b.t < 0)
+        Object.assign(b, b.do === 'out' ? { do: 'swim', t: R(8, 25) } : { do: 'perch', t: R(15, 60) });
     } else {
       // afloat, and now and then gone under after a fish
       b.under = (b.under ?? 0) - dt;
@@ -141,7 +153,8 @@ export class Shore {
       b.y = water - 0.13 - (b.under > 0 ? 2 : 0);
       b.x += sin(this.t * 0.3 + b.seed * 7) * dt * 0.3;
       b.z += cos(this.t * 0.27 + b.seed * 5) * dt * 0.3;
-      if (b.t < 0 && far(b.perch, who) > 9) Object.assign(b, { do: 'in', t: 2.5, x: b.perch.x + dx, z: b.perch.z + dz });
+      if (b.t < 0 && far(b.perch, who) > 9)
+        Object.assign(b, { do: 'in', t: 2.5, x: b.perch.x + dx, z: b.perch.z + dz });
     }
   }
   // The turtle's night, and the nights the young come out.
@@ -172,7 +185,8 @@ export class Shore {
       const heave = max(0, sin(this.t * 2.2));
       Object.assign(b, { x: at.x, z: at.z, y: at.y + (h.does === 'lay' ? -0.07 : 0.02 * heave), yaw: s.p.yaw + (h.does === 'back' ? 0 : PI), pitch: h.does === 'lay' ? 0.06 * sin(this.t * 4) : 0.04 * heave, wag: h.does === 'lay' ? 0.1 * sin(this.t * 1.7) : 0.05 * sin(this.t * 2.2) }); // prettier-ignore
     }
-    const hatch = night >= 0.15 && night <= 0.75 && lays(day - LAID) && floor((((day - LAID) % YEAR) / YEAR) * 4) === 1;
+    const hatch =
+      night >= 0.15 && night <= 0.75 && lays(day - LAID) && floor((((day - LAID) % YEAR) / YEAR) * 4) === 1;
     if (hatch && !s.young.length)
       for (let i = 0; i < 12; i++) {
         const b = this.#make('turtle', s.p.x, s.p.y, s.p.z, { size: 0.07, i });
@@ -237,9 +251,17 @@ export class Shore {
       const at = this.#offshore(who, 220, 500);
       if (!at) return;
       const way = random() < 0.5 ? 1 : -1;
-      w = this.whale = { t: 0, at, way, all: [this.#make('whale', at.x, -999, at.z, { fly: true, calf: 0 })] };
-      if (random() < 0.4) w.all.push(this.#make('whale', at.x + 9, -999, at.z, { fly: true, calf: 1, size: 0.45 }));
-      w.spray = Array.from({ length: 10 }, () => this.#make('moth', at.x, -999, at.z, { fly: true, size: 14 }));
+      w = this.whale = {
+        t: 0,
+        at,
+        way,
+        all: [this.#make('whale', at.x, -999, at.z, { fly: true, calf: 0 })],
+      };
+      if (random() < 0.4)
+        w.all.push(this.#make('whale', at.x + 9, -999, at.z, { fly: true, calf: 1, size: 0.45 }));
+      w.spray = Array.from({ length: 10 }, () =>
+        this.#make('moth', at.x, -999, at.z, { fly: true, size: 14 }),
+      );
       w.all.push(...w.spray);
     }
     w.t += dt;
@@ -250,7 +272,12 @@ export class Shore {
         dive = max(0, t - 11) / 4;
       b.x = w.at.x + b.calf * 9;
       b.z = w.at.z + w.way * t * 1.6;
-      b.y = this.level - 1.7 * b.size + min(1, t / 2.5) * 1.6 * b.size - dive * 5 + max(0, sin(min(1, dive) * PI)) * 3 * b.size;
+      b.y =
+        this.level -
+        1.7 * b.size +
+        min(1, t / 2.5) * 1.6 * b.size -
+        dive * 5 +
+        max(0, sin(min(1, dive) * PI)) * 3 * b.size;
       b.yaw = w.way > 0 ? PI : 0;
       b.pitch = -min(1, dive) * 0.9;
     }
@@ -277,7 +304,10 @@ export class Shore {
     this.level = land.level(date);
     if ((this.look -= dt) < 0) {
       this.look = 1;
-      const near = [...land.near('bank', who.x, who.z, 55), ...land.near('ledge', who.x, who.z, 55)].slice(0, 7);
+      const near = [...land.near('bank', who.x, who.z, 55), ...land.near('ledge', who.x, who.z, 55)].slice(
+        0,
+        7,
+      );
       for (const p of near) if (!this.places.has(p.id)) this.places.set(p.id, this.#settle(p));
       for (const [id, s] of this.places)
         if (far(s.p, who) > 90) {

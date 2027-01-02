@@ -93,7 +93,9 @@ export class Bees {
     if ((this.hum -= dt) < 0) {
       this.hum = 0.9;
       const angry = this.bees.find(b => b.after),
-        n = [...this.swarms, ...this.nests].filter(n => !n.empty && far(n, who) < 16).sort((a, b) => far(a, who) - far(b, who))[0];
+        n = [...this.swarms, ...this.nests]
+          .filter(n => !n.empty && far(n, who) < 16)
+          .sort((a, b) => far(a, who) - far(b, who))[0];
       if (angry) this.say('buzz', angry, true);
       else if (n && land.warm() > 0.05) this.say('buzz', { x: n.x, z: n.z, seed: n.seed ?? 0.5 }, false);
     }
@@ -107,10 +109,12 @@ export class Bees {
     if (!c) return;
     c.begin();
     c.warm.value = land.warm();
-    for (const b of this.bees) c.put(b.x, b.y, b.z, b.seed, b.yaw, b.big ? 0.05 * b.size : 0.034 * b.size, 1, DOES.told);
+    for (const b of this.bees)
+      c.put(b.x, b.y, b.z, b.seed, b.yaw, b.big ? 0.05 * b.size : 0.034 * b.size, 1, DOES.told);
     for (const s of this.swarms) {
       if (far(s, who) > 60) continue;
-      if (s.gone) for (let i = 0; i < 150 * share; i++) c.put(s.x, s.y, s.z, (0.3 + i * 0.61803) % 1, 0, 0.036, 2.6, DOES.flies); // prettier-ignore
+      if (s.gone)
+        for (let i = 0; i < 150 * share; i++) c.put(s.x, s.y, s.z, (0.3 + i * 0.61803) % 1, 0, 0.036, 2.6, DOES.flies); // prettier-ignore
       else c.hang(s, s.long, Math.round(130 * share));
     }
     const busy = land.busy?.() ?? 1;
@@ -143,7 +147,12 @@ export class Bees {
   // The nearest nest, swarm or bee on a flower, for a film: what is 'nest', 'swarm' or 'flower'.
   nearest(what, x, z) {
     const at = { x, z },
-      l = what === 'nest' ? this.nests : what === 'swarm' ? this.swarms : this.bees.filter(b => !b.nest && b.rest > 0);
+      l =
+        what === 'nest'
+          ? this.nests
+          : what === 'swarm'
+            ? this.swarms
+            : this.bees.filter(b => !b.nest && b.rest > 0);
     return [...l].sort((a, b) => far(a, at) - far(b, at))[0] ?? null;
   }
   #bloom(who, a, b) {

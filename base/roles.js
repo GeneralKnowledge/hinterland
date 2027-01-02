@@ -24,7 +24,10 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=by/name gets=to/of place=node', 'swapped'],
     ['actor=by/name hit=to/of place=node', 'would not swap'],
     ['actor=by gets=to/name place=node', 'was given one for the shelf|swapped with you'],
-    ['actor=by/name owner=/of place=node', 'kept the collection|had the collection after them|put the collection out'],
+    [
+      'actor=by/name owner=/of place=node',
+      'kept the collection|had the collection after them|put the collection out',
+    ],
     ['actor=soul/who place=node', 'pit recruit'],
     ['hit=soul/who place=node', 'pit fighter hurt'],
     ['actor=soul/name place=node', 'came among them'],

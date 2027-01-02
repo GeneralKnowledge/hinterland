@@ -33,7 +33,7 @@ const { sin, cos, hypot, min, max, floor, round, atan2, asin, PI } = Math,
   cap = s => s[0].toUpperCase() + s.slice(1),
   coins = n => `${n} ${n === 1 ? 'coin' : 'coins'}`,
   // how large a body is drawn beside how large it is for its kind
-  DRAWN = { spider: 2.2 },
+  DRAWN = { spider: 0.85, newt: 0.65, crayfish: 0.85, scorpion: 0.68, butterfly: 1.025 },
   MISSED = { butterfly: 'Over the hedge, and not even in a hurry.', dragonfly: 'It was there. Then it was somewhere else, looking at you.', lizard: 'You have a handful of warm stone.', frog: 'Plop.', toad: 'Plop, but slower.', moth: 'It goes round you once, and back to the light.' }; // prettier-ignore
 
 export class Cabinet {
@@ -78,7 +78,7 @@ export class Cabinet {
     const { g } = this,
       n = g.roads.trade.nearNode(g.st),
       far = n ? hypot(n.x - g.st.x, n.z - g.st.z) : Infinity,
-      size = b.k?.broods ? b.size / b.k.size / 1.35 : b.kind === 'moth' ? 0.88 + 0.24 * (b.seed ?? 0.5) : (b.size ?? 1) / (DRAWN[b.kind] ?? 1); // prettier-ignore
+      size = b.k?.broods ? b.size / b.k.size / DRAWN.butterfly : b.kind === 'moth' ? 0.88 + 0.24 * (b.seed ?? 0.5) : (b.size ?? 1) / (DRAWN[b.kind] ?? 1); // prettier-ignore
     return caught(k, {
       size,
       her: b.her,
@@ -444,7 +444,7 @@ export class Cabinet {
   #body(c, [x, y, z], yaw, o) {
     const K = CREATURES[c.k],
       coat = c.odd && K.body === 'adder' ? 2 : c.odd && K.body === 'crayfish' ? 1 : K.coat,
-      b = this.g.smalls.put(K.body, x, y, z, yaw, { size: (c.mm / K.mm) * (DRAWN[K.body] ? 1.6 : 1), coat, pitch: 0, low: 0, seed: 0.5, ...o }); // prettier-ignore
+      b = this.g.smalls.put(K.body, x, y, z, yaw, { size: (c.mm / K.mm) * (DRAWN[K.body] ?? 1), coat, pitch: 0, low: 0, seed: 0.5, ...o }); // prettier-ignore
     this.puts.push(b);
     return b;
   }
@@ -453,7 +453,7 @@ export class Cabinet {
       const K = CREATURES[c.k],
         [x, y, z] = to(...pin(i));
       if (K.body === 'butterfly')
-        this.g.butterflies.pins.push({ kind: c.k, her: c.her, odd: c.odd, x, y, z, way: yaw, up: LEAN, sits: 3, luck: i, size: 1.55 * (c.mm / K.mm) * { orangetip: 0.026, brimstone: 0.031, speckled: 0.024, fritillary: 0.034, blue: 0.02, peacock: 0.032 }[c.k] }); // prettier-ignore
+        this.g.butterflies.pins.push({ kind: c.k, her: c.her, odd: c.odd, x, y, z, way: yaw, up: LEAN, sits: 3, luck: i, size: 1.18 * (c.mm / K.mm) * { orangetip: 0.026, brimstone: 0.031, speckled: 0.024, fritillary: 0.034, blue: 0.02, peacock: 0.032 }[c.k] }); // prettier-ignore
       else
         this.#body(c, [x, y, z], yaw + PI, {
           pitch: LEAN,

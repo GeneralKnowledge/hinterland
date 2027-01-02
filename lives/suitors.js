@@ -16,6 +16,7 @@ Object.assign(DEEDS, {
   eloped: 0,
   passedover: -0.12,
   helpedflee: 0.2,
+  nolonger: -0.1,
 });
 
 export class Suitors {
@@ -226,5 +227,18 @@ export class Suitors {
         !now(b.get(s.q).wed) &&
         b.day - (s.off ?? s.last) < 2 * YEAR,
     );
+    for (const p of this.L.grown()) this.#waits(p);
+  }
+  // Whoever was left by the one they are married to waits for them: the longer the more they love them and the more they keep to what is right, one and a half to five
+  // years. Then they are free, and say so. Somebody who comes back after that finds it so (days.js comesHome).
+  #waits(p) {
+    const { L, b } = this,
+      q = L.kin.wed(p);
+    if (!q || q === L.rest.you || !b.is(q) || L.home(q)) return;
+    const since = b.get(q).homes.at(-1)?.until ?? null,
+      long = (1.5 + 2 * L.temper(p).dutiful + 1.5 * max(0, L.feel(p, q))) * YEAR;
+    if (since === null || b.day - since < long) return;
+    const e = this.#tell('nolonger', { by: p, to: q, n: Math.round((b.day - since) / YEAR), w: 2 }, p, b.members(L.home(p))); // prettier-ignore
+    b.part(p, e);
   }
 }

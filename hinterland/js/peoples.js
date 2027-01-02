@@ -290,23 +290,33 @@ export class Valley extends Part {
   }
   // Its people were here long before the others are looked at, so their days are counted from further back.
   get ready() {
-    return this.world.s.hour >= Math.floor(this.g.date() * 24);
+    return this.until(this.now);
+  }
+  // As far as the one clock has come, and no further: whoever looks must not live an hour before the others have (living.js).
+  get now() {
+    return this.g.living?.day || this.g.date();
+  }
+  until(day) {
+    return this.world.s.hour >= Math.floor(day * 24);
   }
   // The years behind them; from then on it goes by the clock (living.js). True when they have caught up.
-  lives(ms = Infinity) {
-    const { world, g } = this,
+  lives(ms = Infinity, day = this.now) {
+    const { world } = this,
       end = performance.now() + ms;
     // one that was read back is counted by others already, and that goes before its next hour
     if (villages.some(h => world.s.places[h.id].count != null)) this.#shares();
-    while (!this.ready) {
-      world.advance(Math.min(g.date(), world.s.hour / 24 + 4));
+    while (!this.until(day)) {
+      world.advance(Math.min(day, world.s.hour / 24 + 4));
       if (performance.now() > end) break;
     }
-    if (!this.ready) return false;
+    if (!this.until(day)) return false;
     this.#shares();
     return true;
   }
-  // The books of its villages are the ones the roads keep too (base/trade.js).
+  // The books of its villages are the ones the roads keep too (base/trade.js), and that has to be so before its next hour.
+  get shared() {
+    return villages.every(h => this.world.books[h.id] || !this.g.roads?.trade?.book('vale:' + h.id));
+  }
   #shares() {
     const { trade } = this.g.roads ?? {};
     for (const h of villages)

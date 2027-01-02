@@ -918,7 +918,13 @@ export function shire(i, j) {
     for (const [k, f] of p.fields.entries())
       had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + (p.port ? 45 : 8), p.port ? 90 : 26) ?? f); // a harbour keeps them behind its houses
   }
-  set.roam.spots.push(...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])));
+  // along: which of the spots stand for a whole road. Strangers are met anywhere on it
+  set.roam.along = {};
+  for (const l of lines)
+    if (l.way.length > 4) {
+      set.roam.along[set.roam.spots.length] = l.way;
+      set.roam.spots.push(l.way[l.way.length >> 1]);
+    }
   const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'],
     where = (a, b) => COMPASS[Math.round(Math.atan2(b.z - a.z, b.x - a.x) / 0.7854 + 8) % 8],
     ago = d => (d < 350 ? 'a short walk' : d < 1000 ? 'half a morning' : 'a long day');

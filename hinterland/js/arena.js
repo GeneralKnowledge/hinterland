@@ -325,9 +325,11 @@ export class Arena extends Part {
       let n = 0;
       for (const r of [0, 14, 28])
         for (let i = 0; i < (r ? 6 : 1); i++) n += g.walls(o.x + Math.cos(i * 1.05) * r, o.z + Math.sin(i * 1.05) * r, 7).length; // prettier-ignore
-      // where somebody stands and waits no rock may lie in their rows
+      // where they stand and where they march nothing may lie in their rows
       if (sets)
-        for (const u of [-12, -4, 4, 12]) n += 2 * g.walls(o.x + Math.cos(o.yaw) * u - Math.sin(o.yaw) * 23, o.z - Math.sin(o.yaw) * u - Math.cos(o.yaw) * 23, 5).length; // prettier-ignore
+        for (const u of [-13, -4.5, 4.5, 13])
+          for (let b = -25; b < 42; b += 8.5)
+            n += g.walls(o.x + Math.cos(o.yaw) * u + Math.sin(o.yaw) * b, o.z - Math.sin(o.yaw) * u + Math.cos(o.yaw) * b, 4.5).length; // prettier-ignore
       const v = bad + n * 4;
       if (!best || v < best.v) best = { v, o };
       if (n < 2) break;

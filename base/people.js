@@ -2,6 +2,7 @@
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
 import { livery } from './livery.js';
 import { Aside } from './aside.js';
+import { Stops } from './stops.js';
 import { Weave } from './weave.js';
 import { Makeway } from './makeway.js';
 import { Stir } from './stir.js';
@@ -125,6 +126,8 @@ export class People {
     this.brawls = this.crowd.moves ? new Brawl(this) : null;
     // stage.inWay(x, z, r), given by a game that wants it: the things there that whoever walks goes round (aside.js)
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
+    // stage.walls(x, z, r), given by a game that wants it: whatever stands there, as walker.js has it, so that nobody fights, falls or is shoved through it (stops.js)
+    this.blocks = stage.walls ? new Stops(stage.walls) : null;
     // stage.others(people), given by a game that wants it: who and what else is about, [{ id, x, z, r }]. Then everybody finds their way through the others
     // (weave.js). stage.inWall(x, y, z): something stands there that whoever steps aside must not step into.
     // stage.low(x, z, y): tables and stalls near a place, as weave.js wants them.
@@ -841,6 +844,7 @@ export class People {
   #round(list, dt) {
     const { aside } = this;
     this.clock += dt;
+    if (this.blocks) this.blocks.now = this.clock;
     if (!aside) return;
     for (const o of list) {
       if (o.d > ROUND || o.seat || o.hauls || o.dead || o.lift || o.floor) continue;
@@ -922,6 +926,7 @@ export class People {
       const [x, z, turn] = weave.of(o.id),
         p = { x, z };
       if (!o.floor) this.aside?.off(p);
+      if (!o.floor && this.blocks && Math.hypot(p.x - o.x, p.z - o.z) > 0.02) this.#steps(o, p);
       const dx = p.x - o.x,
         dz = p.z - o.z,
         rise = this.land.up(p.x, p.z) - this.land.up(o.x, o.z);
@@ -1457,6 +1462,7 @@ export class People {
         f.x += dx * go;
         f.z += dz * go;
         this.aside?.off(f);
+        this.blocks?.keep(f, o.y, dt, { goes: true });
         if (f.mode !== 'fight') f.yaw = Math.atan2(-dx, -dz);
       }
       o.x = f.x;
@@ -1467,6 +1473,16 @@ export class People {
       o.fray = f.mode;
       if (f.mode !== 'fight') o.work = 0;
     }
+  }
+  // Whoever steps aside from where they would be steps against a wall, and not into it.
+  #steps(o, p) {
+    const q = { x: p.x, z: p.z, walled: { x: o.x, z: o.z, free: true, side: 0, hugs: 0, stuck: 0 } },
+      { blocks } = this;
+    // (somebody who stands in a doorway or behind a stall is not moved about by it)
+    if (blocks.in(o.x, o.y, o.z)) return;
+    blocks.keep(q, o.y, 0);
+    p.x = q.x;
+    p.z = q.z;
   }
   // Those who hunt together (`pack` in what their people are like) are moved together. Comes back as a list of them, and whether their leap has just arrived.
   packs(at, dt, st) {

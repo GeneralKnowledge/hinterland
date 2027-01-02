@@ -85,6 +85,7 @@ export class Battlefield {
     this.most = near;
     this.look = 0;
     battle.things = people.pieces.list;
+    battle.blocks = people.blocks; // whoever is too far off for a body goes round houses as well
     battle.onDrop = (m, it, hit) => this.#drops(m, it, hit);
     // an arrow has come down on somebody who can be seen
     battle.onShot = (m, hit, o) => {
@@ -334,7 +335,7 @@ export class Battlefield {
       pose = o && people.crowd.posed(m.id);
     if (!pose) return;
     const y0 = battle.up(m.x, m.z) + (m.lift ?? 0);
-    m.ends = new Topples(pose, { x: m.x, z: m.z, yaw: m.yaw, tall: o.tall }, hit, { flung: hit.flung, tone: 0.12, who: m.hand, floor: (x, z) => battle.up(x, z) - y0 }); // prettier-ignore
+    m.ends = new Topples(pose, { x: m.x, z: m.z, yaw: m.yaw, tall: o.tall }, hit, { flung: hit.flung, tone: 0.12, who: m.hand, floor: (x, z) => battle.up(x, z) - y0, stops: people.blocks && ((x, y, z, was) => people.blocks.out(x, y + y0, z, was)) }); // prettier-ignore
     m.lift = 0;
   }
   #falls(m, dt) {

@@ -45,6 +45,8 @@ export function country(g) {
       [sands, woods, edge].flatMap(p => p.things.around(x, z, r)),
       edge.habitats.around(x, z, r),
     );
+  // And what nobody gets through who fights or is shoved (base/stops.js), houses too.
+  stage.walls = (x, z, r) => g.walls(x, z, r);
   stage.laid = true; // whoever dies stays where they fell: js/fallen.js
   // And who is about besides people, whom they find their way round as they do round each other (base/weave.js): whoever is playing, and carts.
   // What each is called there is put together once, not in every picture.

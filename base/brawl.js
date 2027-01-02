@@ -498,7 +498,7 @@ export class Brawl {
     if (!pose) return null;
     const ring = [];
     for (const g of this.people.fray.values()) if (g !== f && g.mode !== 'down' && !(g.flat > 0) && Math.hypot(g.x - f.x, g.z - f.z) < 3) ring.push({ x: g.x, z: g.z, r: 0.2 }); // prettier-ignore
-    return new Topples(pose, { x: f.x, z: f.z, yaw: f.yaw, tall: o.tall }, hit, { ...how, vx: f.vx, vz: f.vz, who: chance(), ring }); // prettier-ignore
+    return new Topples(pose, { x: f.x, z: f.z, yaw: f.yaw, tall: o.tall }, hit, { ...how, vx: f.vx, vz: f.vz, who: chance(), ring, stops: this.people.blocks && ((x, y, z, was) => this.people.blocks.out(x, y + o.y, z, was)) }); // prettier-ignore
   }
   // Dragged forwards off their feet, by what they would not let go of.
   pulledOver(o, dx, dz) {
@@ -945,7 +945,22 @@ export class Brawl {
     }
     if (f.mode !== 'down') people.aside?.off(f); // trunks and rocks
     f.y = o.y;
-    f.keep?.(f); // walls, where there are any
+    f.keep?.(f); // the pit's ring, and the top of a city wall
+    const T = f.over?.E?.T; // while they come down tumble.js sees to every part of them
+    if (people.blocks && !f.ladder && !f.top && !f.sails && !f.serves && !(f.lift > 0) && !T?.loose) {
+      const thrown = f.back > 0,
+        flat = f.mode === 'down' || f.flat > 0,
+        met = people.blocks.keep(f, o.y, dt, { goes: !thrown && !flat && !f.tug, flat });
+      if (T && met) ((T.x = f.x), (T.z = f.z));
+      // knocked against a wall: it stops them, and it takes them a moment
+      if (met && thrown && (f.bx * met.nx + f.bz * met.nz) * (f.push ?? 2.6) < -0.9) {
+        f.back = 0;
+        f.stun = Math.max(f.stun ?? 0, 0.35 + 0.12 * (f.push ?? 2.6));
+        f.jolt = { part: 'chest', side: 0, dx: met.nx, dz: met.nz, force: 0.5 };
+        f.next = Math.max(f.next, f.stun + 0.15);
+        people.onWall?.(o, f.push ?? 2.6);
+      }
+    }
     const w = f.mode === 'fight' && !(f.flat > 0);
     Object.assign(o, {
       x: f.x,
@@ -1540,7 +1555,8 @@ export class Brawl {
       : Math.max(0.6, Math.min(1.45, speed(s) / 19)) * (A.heavy ? 1.08 : 1);
   }
   #land(o, f, foe, at, how, st) {
-    const hit = this.#meets(o, f, foe, at, how, st),
+    const walled = this.people.blocks?.between(f, foe, o.y + 1.2), // with a wall between them it meets the wall
+      hit = walled ? null : this.#meets(o, f, foe, at, how, st),
       { D, A } = how,
       weight =
         A.weight *

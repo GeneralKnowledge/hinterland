@@ -27,7 +27,7 @@ export const CONQUERED = {
   'marched on the horde': (e, { by, to }) => `${e.n} soldiers of ${by} have gone into the wood after ${to}.${e.king ? ` ${e.name} rides in front, crown and all.` : ''}`, // prettier-ignore
   'the horde marches': (e, { by, to }) => `${by} are on the road, ${e.n} in all, with ${e.name} in front. They are going to ${to}, and do not hide.`, // prettier-ignore
   'stormed the city': (e, { by, to }) =>
-    `${by} ran at the walls of ${to}, ${e.n} of them${e.opened === 'house' ? `, and ${e.name ?? 'somebody from a great house'} had a gate opened for them` : e.opened === 'people' ? ', and somebody from the poor streets had drawn the bolts' : e.opened === 'guard' ? ', and the watch at one gate looked the other way' : e.ladders ? ', with ladders somebody had taught them to build' : ''}.`, // prettier-ignore
+    `${by} ran at the walls of ${to}, ${e.n} of them${e.opened === 'house' ? `, and ${e.name ?? 'somebody from a great house'} had a gate opened for them` : e.opened === 'people' ? ', and somebody from the poor streets had drawn the bolts' : e.opened === 'guard' ? ', and the watch at one gate looked the other way' : e.trebuchet || e.ram || e.throws ? `, with ${[e.ladders && 'ladders', e.ram && 'a ram', (e.trebuchet || e.throws) && 'stones from behind'].filter(Boolean).join(' and ')}` : e.ladders ? (e.ladders > 1 ? ', with ladders' : ', with ladders somebody had taught them to build') : ''}.`, // prettier-ignore
   'the horde is no more': (e, { by, to }) =>
     ({
       broke: `${e.name} were beaten${e.by === e.to ? ` by ${to}` : ''}, and ${e.n ? `${e.n} ran back into the trees` : 'nobody ran away'}.`,

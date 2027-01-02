@@ -9,6 +9,7 @@ import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
 import { Reel, MARCH, STORM } from './siege.js';
+import { SETTLED } from '../settled.js';
 import { fallen } from 'base/snow.js';
 import { pomp } from 'base/pomp.js';
 
@@ -541,6 +542,12 @@ const MOMENTS = [
     title: 'The Order marches on a hedge of spears',
     about: 'Ranks in white, a village with long spears, and a trebuchet that nobody has seen.',
     flow: g => new Reel(g, 'order', MARCH),
+  },
+  {
+    id: 'settled',
+    title: 'Two armies settle it with one fight',
+    about: 'One from each side, two spears and a sword, and everybody else looks on.',
+    flow: g => new Reel(g, 'settled', SETTLED),
   },
   {
     id: 'storm',

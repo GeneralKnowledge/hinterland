@@ -100,6 +100,33 @@ export const ACTS = {
     { t: 2.8, drop: 1, hips: [0, 0.14, 0.82], up: [0, 0.03, 1], front: [0, -1, 0.02], bend: [0, 0, 0], head: [0, 0, 44], footL: [-0.14, 0.05, -0.04], footR: [0.14, 0.05, -0.05], handL: [-0.44, 0, 1.2], handR: [0.32, 0, 1.0] },
     { t: 3.4, hips: [0, 0.13, 0.82], up: [0, 0.03, 1], front: [0, -1, 0.02], head: [4, 0, 50] },
   ] },
+  // a point in the neck from above: a jerk, a hand at it, two steps that do not know where they go, the knees, and the face
+  chokes: { in: 0.07, stays: true, ends: 'prone', keys: [
+    { t: 0.1, hips: [0, 0.89, -0.05], up: [0.03, 0.99, 0.1], bend: [18, 10, 6], head: [16, 14, 0], footL: [-0.1, 0, 0], footR: [0.11, 0, -0.04], handL: [-0.3, 1.2, 0.3], handR: 'free' },
+    { t: 0.55, hips: [0, 0.93, -0.06], up: [0, 1, -0.03], bend: [2, 4, 0], head: [-8, 8, 0], footL: [-0.1, 0, 0], footR: [0.12, 0, -0.24], handL: [0.03, 1.44, 0.14], handR: 'free' },
+    { t: 1.15, hips: [0.1, 0.9, 0.16], up: [0.08, 1, 0.08], bend: [10, 8, -8], head: [10, 10, -6], footL: [-0.06, 0, 0.3], footR: [0.12, 0, -0.24], handL: [0.1, 1.38, 0.34], handR: 'free' },
+    { t: 1.7, hips: [0.16, 0.89, 0.3], up: [-0.04, 1, 0.05], bend: [10, -8, 6], head: [18, -6, 0], footL: [-0.06, 0, 0.3], footR: [0.3, 0, 0.3], handL: [0.14, 1.34, 0.46], handR: 'free' },
+    { t: 2.15, drop: 1, hips: [0.14, 0.5, 0.52], up: [0, 1, 0.03], bend: [8, 0, 0], head: [18, 0, 0], footL: [0, 0.05, 0.08], footR: [0.28, 0.05, 0.1], handL: [0.1, 0.98, 0.72], handR: 'free' },
+    { t: 2.85, hips: [0.14, 0.48, 0.52], up: [0, 1, -0.03], bend: [4, 4, 0], head: [-12, 6, 0], footL: [0, 0.05, 0.08], footR: [0.28, 0.05, 0.1], handL: 'free', handR: 'free' },
+    { t: 3.45, drop: 1, hips: [0.14, 0.14, 0.92], up: [0, 0.03, 1], front: [0, -1, 0.02], bend: [0, 0, 0], head: [0, 0, 44], footL: [0, 0.05, 0.06], footR: [0.28, 0.05, 0.05], handL: [-0.3, 0, 1.3], handR: [0.48, 0, 1.06] },
+    { t: 4, hips: [0.14, 0.13, 0.92], up: [0, 0.03, 1], front: [0, -1, 0.02], head: [4, 0, 50] },
+  ] },
+  // off one foot and through the air with something in the right hand, which whoever strikes with it moves (leap.js)
+  leaps: { aloft: true, in: 0.07, out: 0.1, keys: [
+    { t: 0, hips: [0, 0.9, 0], up: [0, 1, 0.16], bend: [10, 0, 0], head: [-10, 0, 0], footL: [-0.1, 0.2, 0.3], footR: [0.1, -0.02, -0.34], handL: [-0.34, 1.2, 0.3], handR: 'free' },
+    { t: 0.16, hips: [0, 0.96, 0], up: [0, 1, 0.06], bend: [-6, 0, 12], head: [4, 0, -8], footL: [-0.1, 0.48, 0.26], footR: [0.1, 0.1, -0.52], handL: [-0.46, 1.5, 0.34], handR: 'free' },
+    { t: 0.36, hips: [0, 0.96, 0], up: [0, 1, 0.1], bend: [0, 0, 10], head: [8, 0, -8], footL: [-0.1, 0.46, 0.24], footR: [0.1, 0.26, -0.5], handL: [-0.5, 1.42, 0.2], handR: 'free' },
+    { t: 0.56, hips: [0, 0.94, 0], up: [0, 1, 0.16], bend: [20, 0, -10], head: [6, 0, 0], footL: [-0.1, 0.1, 0.34], footR: [0.1, 0.24, -0.42], handL: [-0.5, 1.18, -0.1], handR: 'free' },
+    { t: 0.7, hips: [0, 0.86, 0], up: [0, 1, 0.14], bend: [22, 0, -8], head: [0, 0, 0], footL: [-0.1, 0, 0.3], footR: [0.1, 0.16, -0.36], handL: [-0.48, 1.0, -0.06], handR: 'free' },
+  ] },
+  // and down again, still going: the legs run it off
+  alights: { only: 'up', in: 0.05, out: 0.3, keys: [
+    { t: 0, bend: [24, 0, -8], head: [-4, 0, 0] }, { t: 0.14, bend: [36, 0, -4], head: [-14, 0, 0] }, { t: 0.5, bend: [12, 0, 0], head: [-4, 0, 0] }, { t: 0.75, bend: [0, 0, 0], head: [0, 0, 0] },
+  ] },
+  // the head, and as much of the rest as has to go with it, out of the way of something, to their right
+  slips: { only: 'up', in: 0.05, out: 0.2, keys: [
+    { t: 0, bend: [0, 0, 0], head: [0, 0, 0] }, { t: 0.13, bend: [8, 30, -16], head: [2, 20, 10] }, { t: 0.3, bend: [8, 31, -18], head: [2, 20, 12] }, { t: 0.55, bend: [0, 0, 0], head: [0, 0, 0] },
+  ] },
   // from the shoulder down: it turns them round, and they go over backwards with their arms out
   spins: { in: 0.08, stays: true, ends: 'supine', keys: [
     { t: 0.1, hips: [0.02, 0.9, -0.08], up: [0.1, 0.98, -0.1], bend: [12, 12, 26], head: [14, 10, 12], footL: [-0.1, 0, 0.02], footR: [0.11, 0, 0], handL: [-0.36, 1.36, 0.36], handR: [0.62, 1.34, 0.1] },

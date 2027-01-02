@@ -4,6 +4,7 @@
 //   roll(side)       [{ id, n: name, born, won, fought, lost: [{ what, side, day, at }], medals: [{ day, at }], by: who taught them, knows: 0 to 1 }]
 //   leads(p)         a band sets out: whoever has done it before goes in front
 //   over(won, lost)  a fight is over, before the dead are taken out of it
+//   stood(won, lost, m, l, f)   m stood alone for all of them and beat l
 //   skill(p)         what it is worth to have such a one in front: 1 and a little
 //   raises(court)    somebody from the ranks, as a person of the court, for a guard that has no commander
 // Kept in trade.s.sides[id].roll, plain data. What they have done is told by two notes, 'maimed' and 'led to victory', and by 'honoured' for a medal.
@@ -110,6 +111,21 @@ export class Honours {
       trade.note('led to victory', f, { mind: v.id, by: p.side, to: lost.gang ?? lost.side, name: v.n, place, n: v.won, ...(m.chief && { rank: 'commander' }), ...(was && { what: was.what, why: [was.e].filter(Boolean) }), w: 2 }); // prettier-ignore
       this.#medal(p.side, v, f, place, n);
     }
+  }
+  // One stood for all of them and won (champions.js); the other did not. Who won is known from now on.
+  stood(won, lost, m, l, f) {
+    const { trade } = this,
+      known = p => trade.s.sides[p.side] && !p.gang;
+    if (known(lost) && !(l.hp > 0)) this.dies(lost.side, l, f, won.side);
+    if (!known(won)) return null;
+    const v = m.chief ? trade.s.sides[won.side].chief : this.#adds(won.side, m);
+    if (!v) return null;
+    v.fought++;
+    v.won++;
+    v.knows = min(1, v.knows + 0.25);
+    v.stood = (v.stood ?? 0) + 1; // so many times alone
+    this.#medal(won.side, v, f, trade.nearNode(f, () => true)?.name, 0, 0.8);
+    return v;
   }
   // One of them is dead, there or in bed some days later.
   dies(side, m, at, by) {

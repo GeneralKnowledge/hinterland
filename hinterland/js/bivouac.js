@@ -25,7 +25,7 @@ export function fires(p, at, n = p.count ?? p.men.length) {
 }
 // The tents, for base/works.js: only where they stay longer than a night. They come down one after the other.
 export function tents(p, at, day) {
-  if (p.kind !== 'muster' && p.stands === undefined) return [];
+  if (p.kind !== 'muster' && p.stands === undefined && !p.works) return [];
   const gone = packing(p, day),
     l = [];
   fires(p, at).forEach((f, i) => {

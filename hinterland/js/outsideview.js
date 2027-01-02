@@ -34,7 +34,7 @@ export class Outside {
   // changed(x, z, r): what grows there has to be planted again
   // villages(): every one that is awake; book(id): { folk, huts, since }, who lives there by now
   constructor(homes, { ways, free, date, changed, book, villages = () => [] }) {
-    Object.assign(this, { homes, ways, free, date, changed, book, villages, towns: new Map(), work: new Map(), shown: new Map() }); // prettier-ignore
+    Object.assign(this, { homes, ways, free, date, changed, book, villages, towns: new Map(), work: new Map(), shown: new Map(), felled: new Map() }); // prettier-ignore
     this.state = structuredClone(NOW);
     cleared.at = (x, z) => this.cleared(x, z);
   }
@@ -160,6 +160,28 @@ export class Outside {
           this.shown.delete(k);
         }
   }
+  // An army has lain before this gate (besieged.js), and has felled whatever stood between it and the wall: for its engines, its fires, and so that it could see.
+  // gate: { x, z, nx, nz }, its middle and which way is out.
+  fells({ x, z, nx, nz }) {
+    const k = `${round(x)},${round(z)}`;
+    if (this.felled.has(k)) return;
+    this.felled.set(k, { x, z, nx, nz });
+    this.changed(x + nx * 68, z + nz * 68, 92);
+  }
+  // Whether it has been felled there.
+  stumps(x, z) {
+    return this.felled.size > 0 && this.#stumps(x, z) > 0.4;
+  }
+  #stumps(x, z) {
+    let much = 0;
+    for (const f of this.felled.values()) {
+      const u = abs(-(x - f.x) * f.nz + (z - f.z) * f.nx),
+        v = (x - f.x) * f.nx + (z - f.z) * f.nz;
+      if (v < -6 || v > 142 || u > 56) continue;
+      much = max(much, min(1, (v + 6) / 6, (142 - v) / 16, (56 - u) / 12));
+    }
+    return much;
+  }
   // Who has been taken into the city: whoever stood before its gates when there were n of them.
   settled(c, { n, day }) {
     const { place, state } = this.#place(c),
@@ -217,6 +239,13 @@ export class Outside {
     return { x0, z0, w, h, a };
   }
   cleared(x, z) {
+    if (this.felled.size) {
+      const k = this.#stumps(x, z);
+      if (k > 0) return max(k, this.#doors(x, z));
+    }
+    return this.#doors(x, z);
+  }
+  #doors(x, z) {
     for (const t of this.towns.values()) {
       const b = t.bare;
       if (!b) continue;

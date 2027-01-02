@@ -249,6 +249,7 @@ export class Stormery {
       frame.object.rotation.set(Math.atan(fore), R.yaw, 0);
       Object.assign(beam.at, { x: R.x - s * p, y: y + 1.3 + 0.2 * p * p - p * fore, z: R.z - c * p });
       beam.object.rotation.set(Math.atan(fore), R.yaw, 0);
+      beam.object.visible = !(R.made < 0.6);
       this.stage.dirty();
     });
     this.shock = max(0, (this.shock ?? 0) - dt * 2.2);

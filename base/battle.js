@@ -364,7 +364,7 @@ export class Battle {
   }
   count(side, mode = 'fight') {
     let n = 0;
-    for (const m of this.men) if (m.side === side && m.mode === mode && !m.aid && !m.serves) n++;
+    for (const m of this.men) if (m.side === side && m.mode === mode && !m.aid && (!m.serves || m.serves.fights)) n++; // prettier-ignore
     return n;
   }
   foe(m) {

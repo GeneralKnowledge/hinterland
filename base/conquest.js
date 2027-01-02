@@ -545,7 +545,9 @@ export class Conquest {
     d.homeward = true;
     d.garrison = true;
     // whoever stands on a wall is hard to get at, unless the gate is open, or those below have been told what a ladder is
-    const wall = open ? 1 : 1.55 - 0.4 * trade.bands.learning.much(b, 'builder');
+    // (sieges.js: how much harder, and what those who know what a ladder is have brought with them)
+    const wall = trade.sieges.wall({ built: trade.sieges.brings(p) }, { open: !!open }) ** 2;
+    d.wall = wall;
     for (const m of d.men) m.hp *= wall;
     trade.fight(p, d);
   }

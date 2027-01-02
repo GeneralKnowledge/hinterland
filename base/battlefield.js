@@ -241,6 +241,7 @@ export class Battlefield {
         !m.held &&
         !m.hangs &&
         !m.ladder &&
+        !m.beholds &&
         !this.#idles(m);
       const near = up && m.body;
       if (near && !m.near) {
@@ -410,6 +411,7 @@ export class Battlefield {
         gear: GEAR.none,
       };
     if (m.held || m.hangs) return {};
+    if (m.beholds) return m.beholds(); // they only look on (lookon.js)
     const mark = Math.floor(m.hand * 65000);
     if (m.pulls && m.mode === 'fight') return { ...m.pulls.look, bare: true, boarded: true };
     if (m.helps && m.mode === 'fight') return m.helps.looks?.[1] ?? runs(mark, { board: m.wear > 0 });

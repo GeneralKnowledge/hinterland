@@ -189,6 +189,11 @@ const WHO = 'soul/name', // whoever `name` is
     [`actor=${WHO} aim=to about=/of place=by`, 'would not pay'],
     ['actor=by hit=/name about=/of', 'kept both'],
     [`hit=${WHO}<to actor=by place=to`, 'the heir came home'],
+    [
+      'actor=by hit=to place=node',
+      'laid siege|joined the siege|built for the siege|siege given up|came out at them',
+    ],
+    ['actor=by gets=to place=node', 'opened to them'],
     ['actor=by hit=to place=by', 'marched on the horde|the city rose'],
     ['hit=by', 'the horde is no more'],
     [
@@ -229,7 +234,8 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['hit=soul/name place=node', 'closed the shop'],
     ['actor=who|by owner=to place=node', 'taken up|arms found'],
-    [`actor=mind|${WHO}<by hit=to`, 'led to victory'],
+    [`actor=mind|${WHO}<by hit=to`, 'led to victory|settled by two'],
+    ['actor=by hit=to', 'would not settle it|would not abide by it'],
     [`actor=by hit=${WHO}`, 'carried in the wounded'],
     ['from=from place=node', 'sat out the storm|came spoilt'],
     // at court, and among those who set the manners: `by` is what they are called there

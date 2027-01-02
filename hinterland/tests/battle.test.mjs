@@ -110,3 +110,14 @@ test('of two walls that meet, the one that is losing runs before all of it is de
   }
   assert.ok(ran > 9, `${ran} ran`);
 });
+test('whoever is struck down while they are falling over still lies somewhere', () => {
+  const b = new Battle({ seed: 3 });
+  for (let i = 0; i < 30; i++) {
+    const m = b.add({ id: i + 1, side: 0, x: i * 9, z: 0, yaw: 0, heart: 1, home: [0, 50] });
+    m.over = { t: 0, name: 'pulledover', long: 1, lies: 2 }; // how brawl.js keeps a fall
+    b.fell(m, { part: 'chest', dx: 0, dz: 1 }, 0.9, null);
+    Object.assign(m, { health: 0.9, bleeds: 0, look: 99, moves: true, lies: 'back' });
+  }
+  for (let i = 0; i < 30 * 40; i++) b.update(1 / 30);
+  for (const m of b.men) assert.ok(Number.isFinite(m.x + m.z + m.yaw));
+});

@@ -699,6 +699,13 @@ test('a city has cats that gather on its wall towards evening, and a stray that 
   g.st.x = g.st.z = -50;
   for (let i = 0; i < 600; i++) pets.update(0.1);
   assert.ok(pets.cats.every(b => Math.hypot(b.x - 70, b.z - 60) < 2 && b.y === 7), pets.cats.map(b => `${b.x.toFixed()},${b.z.toFixed()},${b.y}`).join(' ')); // prettier-ignore
+  // one that was only ever curious about somebody, slept on it, and wakes with nowhere it was going
+  for (const b of pets.cats) Object.assign(b, { do: 'curious', goal: null, t: 9 });
+  for (const at of [0.9, 0.03]) {
+    part = at;
+    for (let i = 0; i < 20; i++) pets.update(0.1);
+  }
+  assert.ok(pets.cats.every(b => b.do && b.do !== 'sleep' && b.y > -900));
   const s = pets.strays[0];
   s.begged = 9;
   g.st.x = s.x + 1;

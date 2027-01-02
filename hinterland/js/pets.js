@@ -215,7 +215,7 @@ export class CityPets {
     const up = (x, z) => c.up(x, z),
       fed = this.#knows(b);
     if (fed?.due) return this.#feed(b, fed, dt, who, up);
-    if (b.do === 'fed') Object.assign(b, { do: null, low: 0 });
+    if (b.do === 'fed' || b.do === 'sleep') Object.assign(b, { do: null, low: 0 }); // what it was about before is over
     if (part > 0.5 && part < 0.72) {
       // the gathering: each to its own place, a little apart, and up onto it at the last
       const a = own(b.id, 3) * 6.28,

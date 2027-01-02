@@ -107,6 +107,29 @@ const BAGS = {
     beggar: { wallet: 30, cloth: 20, roll: 12 },
     faithful: { cloth: 15, pilgrim: 8 },
     post: { scrip: 100 },
+    // of the streets of a city, where somebody is always on the way with something
+    maker: { scrip: 12, cloth: 14 },
+    smith: { scrip: 10 },
+    labourer: { wallet: 20, cloth: 14 },
+    raker: { wallet: 12 },
+    weaver: { cloth: 20 },
+    spinner: { cloth: 26, wallet: 8 },
+    tanner: { wallet: 12 },
+    cobbler: { scrip: 20, cloth: 10 },
+    potter: { cloth: 12, wallet: 12 },
+    chandler: { scrip: 14, cloth: 12 },
+    cooper: { scrip: 16, wallet: 10 },
+    landlord: { scrip: 20 },
+    townsman: { scrip: 12, cloth: 14, wallet: 8, roll: 2 },
+  },
+  // How many of a hundred have something on their back for the day in a city, and how many a basket on their arm
+  TOWN = {
+    porter: [60, 0],
+    labourer: [24, 10],
+    hawker: [14, 20],
+    spinner: [4, 34],
+    weaver: [10, 26],
+    potter: [20, 14],
   },
   ROAD = { cloth: 26, scrip: 24, wallet: 20, roll: 17, pilgrim: 13 };
 // Which of them it is, for q from 0 to 1.
@@ -120,15 +143,33 @@ export function onTheRoad(id) {
   const back = hash(id, 86, 1561) < 0.4;
   return [back, back ? BAG.none : picked(ROAD, hash(id, 87, 1561))];
 }
+// Somebody of a city on a day of it: 'pack', 'basket' or null. The same from morning to evening, so that nothing comes or goes before one's eyes.
+export function inTown(id, trade, day) {
+  const [pack, basket] = TOWN[trade] ?? [10, 20],
+    q = 100 * hash(id, Math.floor(day), 1563);
+  return q < pack ? 'pack' : q < pack + basket ? 'basket' : null;
+}
 const bagOf = kit => Math.floor(kit / KIT.bag) % 8;
-// The same clothes with something else at their side. fit: as outfit() gives it. What comes back is kept, so it may be asked for in every frame.
+// A headcloth that hangs to the shoulders is cut through by whatever lies on them that is thicker than a strap: whoever wears one has a cloth satchel instead.
+const bound = kit =>
+  kit & KIT.kerchief && (bagOf(kit) === BAG.wallet || bagOf(kit) === BAG.roll)
+    ? kit + (BAG.cloth - bagOf(kit)) * KIT.bag
+    : kit;
+// The same clothes with something else at their side. fit: as outfit() gives it; back: they carry something on their back, where no cloak, shawl or
+// headcloth can hang. What comes back is kept, so it may be asked for in every frame.
 const slung = new WeakMap();
-export function withBag(fit, bag) {
-  if (!fit || bag === undefined || bagOf(fit[0]) === bag || fit[0] & (KIT.cloak | KIT.shawl | KIT.stripped))
-    return fit;
+export function withBag(fit, bag, back = false) {
+  if (!fit || fit[0] & KIT.stripped) return fit;
+  let kit = fit[0];
+  if (back) {
+    if (kit & KIT.kerchief) kit += (kit & KIT.coif ? 0 : KIT.coif) - KIT.kerchief;
+    kit -= kit & (KIT.cloak | KIT.shawl);
+  }
+  if (bag !== undefined && !(kit & (KIT.cloak | KIT.shawl))) kit = bound(kit + (bag - bagOf(kit)) * KIT.bag);
+  if (kit === fit[0]) return fit;
   let l = slung.get(fit);
-  if (!l) slung.set(fit, (l = []));
-  return (l[bag] ??= [fit[0] + (bag - bagOf(fit[0])) * KIT.bag, ...fit.slice(1)]);
+  if (!l) slung.set(fit, (l = {}));
+  return (l[kit] ??= [kit, ...fit.slice(1)]);
 }
 // What kind of hat somebody has who has one, by what they do all day, [kind, how many of a hundred of them]. Whoever is left over keeps the plain cap.
 // city: only where a hatter lives, in a city. Their shapes are in tailoring.js.
@@ -383,6 +424,7 @@ export function outfit(
   // under a cloak nobody would see it, and a strap does not go over a court's finery
   if (!armed && !young && !grand && !law && !suit && !(kit & (KIT.cloak | KIT.shawl)) && !(pieces & (FINERY.mantle | FINERY.chain | FINERY.sash)))
     kit += KIT.bag * picked(BAGS[office] ?? BAGS[trade] ?? { cloth: 6, scrip: 5 }, h(86)); // prettier-ignore
+  kit = bound(kit);
   if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
   const o = {

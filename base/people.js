@@ -501,7 +501,7 @@ export class People {
       wear,
       tone: this.tone(world, p, o),
       // bag: what they have at their side instead of what they mostly have (bags.js)
-      fit: withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag), // prettier-ignore
+      fit: withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag, gear === GEAR.pack), // prettier-ignore
     };
   }
   // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.

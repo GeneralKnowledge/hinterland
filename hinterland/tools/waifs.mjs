@@ -94,6 +94,10 @@ if (!only.length || only.some(k => k !== 'pub')) {
       run(20);
       const q = C.people.list.find(k => k.p === m.p);
       if (q) go([q.x + 1.2, q.z + 1.1], [q.x, q.z]);
+      // somebody who is on their way has gone on meanwhile: one step after them
+      const now = C.people.list.find(k => k.p === m.p);
+      if (now && Math.hypot(now.x - game.st.x, now.z - game.st.z) > 1.8)
+        game.set({ x: now.x + 1, z: now.z + 1 });
       const h = game.waifs.hands(game.st),
         was = game.st.bag.coin;
       game.st.bag.coin = 20;

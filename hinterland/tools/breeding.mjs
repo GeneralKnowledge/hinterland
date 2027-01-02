@@ -142,7 +142,7 @@ if (only.includes('breeds')) {
     pages.push(page());
     return {
       pages,
-      guard: ((l[2].led = 'you'), goes(1), game.hound.guard),
+      guard: (Object.assign(l[2], { led: 'you', held: false }), goes(1), game.hound.guard),
       at: { x: game.st.x, z: game.st.z - 5 },
     };
   });
@@ -154,7 +154,11 @@ if (only.includes('breeds')) {
     Object.assign(l[2], { led: null, held: true });
     game.shell.play();
     l.forEach((o, i) =>
-      Object.assign(game.yard.farm.find(o.id), { x: game.st.x + 1.5 * (i - 1) + 2.4, z: game.st.z - 5, yaw: 1.2 }),
+      Object.assign(game.yard.farm.find(o.id), {
+        x: game.st.x + 1.5 * (i - 1) + 2.4,
+        z: game.st.z - 5,
+        yaw: 1.2,
+      }),
     );
   });
   await look('breeds', { ...r.at, yaw: 0.2, d: 4.2, pitch: -0.16 });

@@ -837,3 +837,23 @@ test('the old feed the strays and the pigeons, less when the city is hungry, and
   v.update(0.1, feed, 0.9, far);
   assert.equal(l.size, 0);
 });
+
+test('strays bed down clear of anything solid, and a pair side by side', async () => {
+  const { CityPets } = await import('hinterland/js/pets.js');
+  let part = 0.3;
+  const city = { at: { id: 'x', x: 0, z: 0, y: 0, wide: 100 }, doors: Array.from({ length: 30 }, (_, i) => ({ x: (i % 6) * 8, z: Math.floor(i / 6) * 8 })), up: () => 0 }; // prettier-ignore
+  // a wall runs along every door, just behind the step
+  const inWall = (x, y, z) => ((z % 8) + 8) % 8 > 7.2 || ((z % 8) + 8) % 8 < 0.3;
+  const g = { st: { x: 0, z: 0, book: {} }, date: () => 5 + part, cities: [city], edge: {}, stage: { inWall }, smalls: { put: (kind, x, y, z, yaw, o) => ({ kind, x, y, z, yaw, v: 0, step: 0, ...o }), take() {} } }; // prettier-ignore
+  const pets = new CityPets(g);
+  pets.update(0.1);
+  part = 0.9;
+  g.st = { x: 20, z: 16, book: {} };
+  for (let i = 0; i < 50; i++) pets.update(0.1);
+  const dogs = pets.strays.filter(b => b.bed.made);
+  assert.ok(dogs.length >= 4);
+  for (const a of dogs) {
+    assert.ok([-0.5, 0, 0.5].every(u => !inWall(a.x - Math.sin(a.yaw) * u, 0, a.z - Math.cos(a.yaw) * u)), `${a.x} ${a.z}`);
+    for (const b of dogs) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 0.54);
+  }
+});

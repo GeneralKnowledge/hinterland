@@ -176,6 +176,8 @@ export class Farmyard {
       lie: 0,
       full: T.size, // when it is grown
       pace: T.pace,
+      top: T.top ?? 11,
+      from: T.from ?? 6,
       size: (o.young || 1) * T.size,
       ...looks(kind, o.id, kind === o.kind ? o.coat : undefined, c, genes, she),
       mark: o.mark ?? -1,
@@ -652,7 +654,7 @@ export class Farmyard {
     }
     const small = b.H.wide < 0.2;
     if (v > 0.1 || Math.abs(b.v) > 0.1) b.yaw += wrap(to - b.yaw) * (1 - Math.exp(-dt * (small ? 7 : v > 2 ? 4 : 2.2))); // prettier-ignore
-    b.v += (v - b.v) * (1 - Math.exp(-dt * (small ? 9 : 4)));
+    b.v = Math.min(b.v + (v - b.v) * (1 - Math.exp(-dt * (small ? 9 : 4))), b.v + (b.from ?? 9) * dt);
     if (b.v < 0.02) b.v = 0;
     b.x -= Math.sin(b.yaw) * b.v * dt;
     b.z -= Math.cos(b.yaw) * b.v * dt;
@@ -799,7 +801,7 @@ export class Farmyard {
           // a dog that stands has to turn on the spot
           if (!go) b.yaw += wrap(at - b.yaw) * (1 - Math.exp(-dt * 3));
         } else
-          this.#move(b, dt, d > near ? cap((d - near) * 2.4, 0.4, 11 * b.pace) : 0, Math.atan2(b.x - lead.x, b.z - lead.z), d < near + 0.5 && b.v < 0.2 && GRAZE.has(b.kind) ? 0.9 : 0, y); // prettier-ignore
+          this.#move(b, dt, d > near ? cap((d - near) * 2.4, 0.4, b.top) : 0, Math.atan2(b.x - lead.x, b.z - lead.z), d < near + 0.5 && b.v < 0.2 && GRAZE.has(b.kind) ? 0.9 : 0, y); // prettier-ignore
         b.wag = b.kind === 'dog' && d < 3 && !b.job ? 0.07 * Math.sin(performance.now() / 60) : 0;
       } else {
         b.home = [o.x, o.z];

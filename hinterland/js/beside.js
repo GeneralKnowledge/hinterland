@@ -29,7 +29,7 @@ export class Beside {
     g.yard.farm.guests.push(near(false));
     g.rovers.guests.push(near(true));
   }
-  // and whatever else there is to its looks (base/strain.js): pattern, pied, patch, shade, warm, girth; pace: how quick it is beside others of its kind
+  // and whatever else there is to its looks (base/strain.js): pattern, pied, patch, shade, warm, girth; pace: how quick it is beside others of its kind, top: in metres a second, from: how soon
   put(id, { kind, size = 1, x, z, coat = 0, ...look }) {
     let b = this.all.get(id);
     if (!b) {
@@ -76,7 +76,7 @@ export class Beside {
       b.calm = 0;
       b.doing = null;
       const v = min(
-        H.run * (b.pace ?? 1) * (0.6 + 0.4 * min(1, b.size)),
+        (b.top ?? H.run * (b.pace ?? 1)) * (0.6 + 0.4 * min(1, b.size)),
         b.job?.v ?? 99,
         0.5 + 0.95 * max(0, d - stop + 0.4),
       );
@@ -112,7 +112,7 @@ export class Beside {
       to += b.turn ?? 0;
     }
     if (v > 0.1 || b.v > 0.1 || turns) b.yaw += wrap(to - b.yaw) * (1 - exp(-dt * (v > 2 ? 6 : 4)));
-    b.v += (v - b.v) * (1 - exp(-dt * 5));
+    b.v = min(b.v + (v - b.v) * (1 - exp(-dt * 5)), b.v + (b.from ?? 8) * dt);
     if (b.v < 0.02) b.v = 0;
     b.x -= sin(b.yaw) * b.v * dt;
     b.z -= cos(b.yaw) * b.v * dt;

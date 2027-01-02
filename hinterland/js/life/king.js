@@ -120,6 +120,10 @@ export class King {
   get side() {
     return this.s.side;
   }
+  // whoever rules carries nothing: there are others for that
+  get bare() {
+    return true;
+  }
   get trade() {
     return this.g.roads.trade;
   }

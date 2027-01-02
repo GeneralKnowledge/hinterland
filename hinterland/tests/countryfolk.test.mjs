@@ -88,3 +88,70 @@ test('some of those who went away from one town come to live in another', () => 
   assert.ok(came > 0, `${came} came, ${trade.s.road.length} on the road`);
   for (const n of names) assert.ok(typeof n === 'string' && n.length > 1);
 });
+// Two parents, their two small ones and a grown one, who have to leave a house in the country, all at once.
+function burnt({ trade, R }, node) {
+  const folk = [['Ada', 1, 38], ['Ben', 0, 40], ['Cal', 0, 17], ['Dee', 1, 9], ['Eli', 0, 3]].map(([name, sex, age], i) => ({ name, sex, age, mind: 'hut:' + i })), // prettier-ignore
+    is = (i, k) => (i < 2 && k < 2 ? 'wed' : k < 2 ? 'parent' : i < 2 ? 'child' : 'sibling');
+  let there = true;
+  R.add('huts', {
+    at: n => (n === 'hut' ? (there ? folk.map(p => p.mind) : []) : null),
+    of: id => (there && folk.some(p => p.mind === id) ? { name: folk[+id.slice(4)].name, node: 'hut', house: 'hut', coin: 1, bread: 1 } : null), // prettier-ignore
+    self: id => (/^hut:/.test(id) && there ? { age: folk[+id.slice(4)].age, sex: folk[+id.slice(4)].sex, kin: Object.fromEntries(folk.filter(p => p.mind !== id).map(p => [p.mind, is(+id.slice(4), +p.mind.slice(4))])) } : null), // prettier-ignore
+    houses: n => (n === 'hut' ? [{ coin: 10, folk }] : null),
+    clears: () => (there = false),
+  });
+  trade.residents.flee('hut', node, 'raid');
+  return folk.map(p => p.name);
+}
+const mine = (world, town) => world.at(town).filter(p => p.flock),
+  names = l => l.map(p => p.name).sort();
+test('a family burnt off its farm is one family in the town, and whoever of them looks for work does so with all the others', () => {
+  const t = begin(),
+    { world, trade, R, town, clock } = t,
+    all = burnt(t, 'sand:' + town),
+    l = mine(world, town);
+  assert.deepEqual(names(l), all);
+  assert.equal(new Set(l.map(p => p.flock.id)).size, 1);
+  const by = n => l.find(p => p.name === n);
+  assert.equal(by('Ada').partner, by('Ben').id);
+  assert.ok(!R.person(t.C.mind(world, by('Dee'))).free, 'no child of theirs goes away alone');
+  const n = trade.s.nodes['sand:' + town].folk;
+  world.parts(by('Cal'), 'work');
+  assert.equal(mine(world, town).length, 0);
+  const m = trade.s.road.at(-1);
+  assert.deepEqual(names(m.folk), all);
+  clock.advance(302.5);
+  assert.ok(trade.s.nodes['sand:' + town].folk < n + 1, 'and the town has as many fewer');
+  // whoever wants one has room for one, unless they say that a family may come whole
+  trade.s.road = [{ ...m, day: m.day - 3 }];
+  const other = 'vale:bridgeend';
+  assert.equal(R.comes(other, { most: 1 }), null);
+  assert.deepEqual(names(R.comes(other, { most: 1, whole: 9 }).folk), all);
+});
+test('after some years a grown child of theirs may go alone, but who is at the head of them takes the small ones along', () => {
+  const t = begin(),
+    { world, town } = t;
+  burnt(t, 'sand:' + town);
+  for (const p of mine(world, town)) p.flock = { ...p.flock, day: p.flock.day - 2.5 * 96 };
+  const by = n => mine(world, town).find(p => p.name === n);
+  assert.deepEqual(names(world.family(by('Cal'))), ['Cal']);
+  assert.deepEqual(names(world.family(by('Ada'))), ['Ada', 'Ben', 'Dee', 'Eli']);
+});
+test('a town that wanted one more has all of a family that keeps together, and sends none of them off again the same day', () => {
+  const t = begin(),
+    { world, trade, town, clock } = t,
+    all = burnt(t, 'sand:' + town),
+    other = Object.keys(world.books).find(id => id !== town && world.at(id).length > 10);
+  world.parts(mine(world, town)[0], 'work');
+  for (const m of trade.s.road) m.day -= 5;
+  trade.s.road = trade.s.road.filter(m => m.flock);
+  // nobody there is of an age to have a child, so that it has to be somebody from the road
+  for (const p of world.at(other)) p.partner = null;
+  for (const id in world.books) if (id !== other) for (const p of world.at(id)) p.partner = null;
+  trade.s.nodes['sand:' + other].folk = world.at(other).length + 1;
+  clock.advance(301.2);
+  const at = Object.keys(world.books).filter(id => mine(world, id).length);
+  assert.equal(at.length, 1);
+  assert.deepEqual(names(mine(world, at[0])), all);
+  assert.ok(Math.abs(trade.s.nodes['sand:' + at[0]].folk - world.at(at[0]).length) < 1.5);
+});

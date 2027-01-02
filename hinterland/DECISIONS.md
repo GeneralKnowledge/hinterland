@@ -1024,6 +1024,17 @@ events are linked.
 - **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.
 
+## Families burnt off a farm try to stay together (2 January 2027)
+
+Reuben: "Families burnt off farms should try to stay together." Before, the town they fled to let them go again one at a time, the boldest first: in three worlds of thirty years, four years after the fire only a
+quarter of the families were in one place, and nearly half of their small children were somewhere without anybody grown of theirs.
+
+- **They carry a mark that they belong together** (`flock`: a number and the day of the fire), on the road and in every town. Cities, their gates and farms keep households anyway and need none.
+- **For two years they go together or not at all.** After that a grown child may go their own way, but whoever is at the head of the family takes the small and the old along, and no child under sixteen leaves without them.
+- **Only what sends people looking for a living is done together.** Into the wild, to robbers or under arms everybody goes by themselves, as before: they try to stay together, nothing holds them.
+- **Whoever wants one of them has to take all.** A town that looked for one more person takes the whole family and counts them all (`whole` in `comes`); else a family of five would wait on the road until everybody had forgotten it.
+- **Not decided: whether they have a claim to the land they were burnt off.** Nobody asks them when it is settled again.
+
 ## Work one can live by (2 January 2027)
 
 Reuben: the jobs must not be half baked; no minigame for each trade but one foundation, and the player is not special.

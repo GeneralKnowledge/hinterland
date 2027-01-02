@@ -599,6 +599,7 @@ export class Thousand {
       old = q => (T.day - q.born) / YEAR,
       m = T.residents.comes(this.name, {
         most: 6,
+        whole: 9,
         fits: m =>
           m.why !== 'to learn' && m.folk.some(q => old(q) > 16 && old(q) < 60) && (!knows || knows(m)),
       });

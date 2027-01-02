@@ -49,20 +49,22 @@ export class Countryfolk {
       // what people call the place somebody came from, or null for one nobody has heard of
       called: id => this.trade?.node[id]?.name ?? (/^far /.test(id) ? far(id).said : null),
       // for good, and by the road
-      leaves: (p, place, why) => {
-        const id = mind(p);
-        if (!id || !this.trade || !this.told(world)) return;
-        this.trade.residents.leaves({ from: this.node(world, place), why, coin: this.trade.purses.take(this.node(world, place), 1 + 4 * hash(p.id, 3, 2401)), folk: [{ name: p.name, sex: this.sex(p), age: world.age(p), kind: p.kind, bold: p.bold, hues: p.hues, mind: id }] }); // prettier-ignore
+      // all: everybody who goes, p among them
+      leaves: (p, place, why, all = [p]) => {
+        const l = all.filter(mind);
+        if (!mind(p) || !this.trade || !this.told(world)) return;
+        this.trade.residents.leaves({ from: this.node(world, place), why, flock: p.flock, coin: this.trade.purses.take(this.node(world, place), l.reduce((n, q) => n + (q === p || world.age(q) > GROWN ? 1 + 4 * hash(q.id, 3, 2401) : 0), 0)), folk: l.map(q => ({ name: q.name, sex: this.sex(q), age: world.age(q), kind: q.kind, bold: q.bold, hues: q.hues, mind: mind(q) })) }); // prettier-ignore
       },
-      // [whoever comes], one or a family, no more than `most`; bound: of those who have set out for this very place
-      comes: (place, most, bound) => {
+      // [whoever comes], one or a family, no more than `most`, or `whole` of those who keep together; bound: of those who have set out for this very place
+      comes: (place, most, bound, whole) => {
         const node = this.node(world, place),
-          m = this.told(world) && this.trade?.residents.comes(node, { most, bound, fits: m => m.why !== 'to learn' && m.folk.some(p => (this.trade.day - p.born) / 96 > 15) }); // prettier-ignore
+          m = this.told(world) && this.trade?.residents.comes(node, { most, whole, bound, fits: m => m.why !== 'to learn' && m.folk.some(p => (this.trade.day - p.born) / 96 > 15) }); // prettier-ignore
         if (!m) return null;
         this.trade.purses.put(node, m.coin);
         return m.folk.map(q => ({
           ...q,
           from: m.from,
+          flock: m.flock,
           settles: p => this.trade.residents.settles(q, mind(p)),
           kin: p => this.ties(world, this.trade.lives.past(mind(p))?.kin),
         }));
@@ -150,6 +152,7 @@ export class Countryfolk {
         return (
           !!p &&
           p.job !== 'leader' &&
+          !world.minded(p) &&
           !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12)
         );
       },
@@ -209,6 +212,7 @@ export class Countryfolk {
           p = world.takes(place, { ...q, own: rest, ...this.ties(world, q.kin), id: own ? +q.was.slice(world.land.length + 1) : undefined }); // prettier-ignore
         if (!p) return null;
         p.came = q.home && q.home !== node ? q.home : null;
+        if (q.flock) p.flock = q.flock;
         if (q.sex !== undefined && this.sex(p) !== q.sex) p.sex = q.sex;
         if (q.coin) this.trade.purses.put(node, q.coin);
         return this.mind(world, p);

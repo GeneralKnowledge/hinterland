@@ -345,11 +345,15 @@ export class Farms {
         // more than one at once: somebody has come with a family, and begins with a peg and a string
         const h = this.#home(o, A, day, Math.min(3, want - now), day, 0);
         h.coin = this.#paid(o, h.coin); // saved in the town they come from
-        const m = this.trade()?.residents.comes(o.id, { most: 3, fits: m => m.folk.some(p => (day - p.born) / YEAR > 17) && m.why !== 'to learn' }); // prettier-ignore
+        const m = this.trade()?.residents.comes(o.id, { most: 3, whole: 6, fits: m => m.folk.some(p => (day - p.born) / YEAR > 17) && m.why !== 'to learn' }); // prettier-ignore
         // a family that is on the road already, before one nobody has heard of
         if (m) {
           h.coin += m.coin;
           h.folk = m.folk.map(q => this.#settles(o, q, day));
+          // a family that keeps together may be more than there was room for
+          const more = Math.max(0, now + h.folk.length - want);
+          N.folk += more;
+          want += more;
         }
         A.homes.push(h);
         now += h.folk.length - 1;

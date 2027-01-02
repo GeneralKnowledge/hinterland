@@ -37,6 +37,7 @@ import { THINGS as CRAFT } from './crafttools.js';
 import { THINGS as BOWS } from './archery.js';
 import { THINGS as DOORS } from './doorway.js';
 import { THINGS as WORN } from './sheathed.js';
+import { THINGS as AIDS } from './aids.js';
 import { handed } from './handed.js';
 
 const no = { solid: false },
@@ -384,6 +385,7 @@ export const THINGS = {
   ...CRAFT,
   ...BOWS,
   ...WORN,
+  ...AIDS,
   ...DOORS,
 };
 

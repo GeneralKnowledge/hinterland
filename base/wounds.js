@@ -5,9 +5,9 @@
 // How it goes on from there is the same sum for everybody, day by day (#goes): a wound that is open and dirty may fester, all the more the deeper it is; whoever
 // is in good health fights it off, and whoever is washed, sewn and bound (tend) has it easier. It ends closed, or in a fever that kills, and nobody knows which
 // beforehand: hope() is what somebody who knows about these things would say.
-//   list   [{ key, deep, worst, day, how: 'cut' | 'stab' | 'blunt' | 'crush', dirt, fest: how far it has festered, 0 to 1, care: how well it was seen to, 0 to 1, luck }]
+//   list   [{ key, deep, worst, day, how: 'cut' | 'stab' | 'blunt' | 'crush' | 'burn', dirt, fest: how far it has festered, 0 to 1, care: how well it was seen to, 0 to 1, luck }]
 //   frail.fever   0 to 1, from the worst of them
-//   lost   [{ what: 'arm' | 'leg' | 'head' | 'eye' | 'ear' | 'finger' | 'scar', side: -1 left | 1 right, part: where a scar is, n: how many fingers, low: at the elbow or the knee and not further up, day }]
+//   lost   [{ what: 'arm' | 'leg' | 'head' | 'eye' | 'ear' | 'finger' | 'scar' | 'burn', side: -1 left | 1 right, part: where a scar is, or which of frail was burned, n: how many fingers, low: at the elbow or the knee and not further up, day }]
 import { WEAR } from './crowd.js';
 import { hash } from './random.js';
 
@@ -18,9 +18,10 @@ const { min, max, exp, abs } = Math,
 // How much has to be behind an edge for it to go right through, where 1 is a good blow with something of one kilogram; see force in brawl.js.
 const THROUGH = { arm: [0.8, 0.7], neck: [0.75, 0.75], leg: [1.15, 0.9] }, // the upper part of it, and the lower
   HEALS = 7, // days in which two thirds of it get better
+  SLOW = 2.4, // times as long, where the skin is gone
   STAYS = 0.28, // of a bad wound, for life
   CROOKED = 0.55, // the same of a limb that was crushed (crushed.js): nobody could put all of that back where it was
-  SOIL = { stab: 0.75, cut: 0.55, blunt: 0, crush: 0.2 }, // what gets in with it: a blade is not clean, and a point takes a piece of the shirt with it
+  SOIL = { stab: 0.75, cut: 0.55, blunt: 0, crush: 0.2, burn: 0.6 }, // what gets in with it: a blade is not clean, and a point takes a piece of the shirt with it
   WORSE = { belly: 1.75, back: 1.15, head: 1.05 }, // there it goes further in than anybody can wash
   WONDER = 0.3, // of those nobody gives a chance to, the best hands there are bring back so many, once each
   LUCK = [0.3, 1.7], // who fights it off and who does not: nobody can tell beforehand
@@ -89,8 +90,18 @@ export class Wounds {
     this.#sums(q);
     return q.frail[key];
   }
+  // Fire has had them there, down to the flesh: it heals slowly, and is to be seen for as long as they live.
+  burns(p, key, deep) {
+    this.add(p, key, deep, 'burn');
+    const side = key.endsWith('L') ? -1 : key.endsWith('R') ? 1 : this.#luck(p, key, 2507) < 0.5 ? -1 : 1;
+    this.lose(p, { what: 'burn', side, part: key });
+  }
   lose(p, l) {
     const q = this.#its(p);
+    if (l.what === 'burn') {
+      if (!q.lost.some(o => o.what === 'burn' && o.part === l.part)) q.lost.push({ day: this.day, ...l });
+      return q;
+    }
     if (
       q.lost.some(
         o => o.what === l.what && o.side === l.side && !/scar|finger/.test(l.what) && (!o.low || l.low),
@@ -108,7 +119,7 @@ export class Wounds {
   }
   #now(w, day = this.day) {
     const stays = w.worst > 0.6 ? w.worst * (w.how === 'crush' ? CROOKED : STAYS) * (1 - 0.35 * w.care) : 0;
-    return stays + max(0, w.deep - stays) * exp(-max(0, day - w.day) / HEALS);
+    return stays + max(0, w.deep - stays) * exp(-max(0, day - w.day) / (w.how === 'burn' ? HEALS * SLOW : HEALS)); // prettier-ignore
   }
   // How much of what a barber knows is of use here: what is deep in the body nobody can reach.
   #helps(w, open, care) {
@@ -182,7 +193,7 @@ export class Wounds {
     const q = this.get(p);
     if (!q?.lost.length) return null;
     let sum = 0;
-    for (const l of q.lost) if (this.day - l.day > 0.5) sum += { eye: 0.4, arm: 0.45, leg: 0.35, ear: 0.2, finger: 0.12, scar: l.part === 'head' || l.part === 'neck' ? 0.25 : 0.12 }[l.what] ?? 0; // prettier-ignore
+    for (const l of q.lost) if (this.day - l.day > 0.5) sum += { eye: 0.4, arm: 0.45, leg: 0.35, ear: 0.2, finger: 0.12, burn: 0.15, scar: l.part === 'head' || l.part === 'neck' ? 0.25 : 0.12 }[l.what] ?? 0; // prettier-ignore
     return sum ? { knows: 1 - exp(-1.1 * sum), grim: 1 - exp(-1.3 * sum), lost: q.lost } : null;
   }
   // ---- seeing to them
@@ -232,7 +243,7 @@ export class Wounds {
         w.care = skill;
         w.dirt *= 1 - 0.4 * this.#helps(w, open, skill);
         w.fest *= 1 - 0.2 * skill;
-        did.push({ key: w.key, did: w.how === 'blunt' || w.how === 'crush' ? 'set' : open > 0.3 && skill > 0.5 ? 'sewn' : 'bound' }); // prettier-ignore
+        did.push({ key: w.key, did: w.how === 'blunt' || w.how === 'crush' ? 'set' : open > 0.3 && skill > 0.5 && w.how !== 'burn' ? 'sewn' : 'bound' }); // prettier-ignore
       }
     }
     if (poor && did.length) {

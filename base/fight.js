@@ -857,6 +857,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.reel = Math.max(this.reel ?? 0, 0.25);
     this.aims = null;
     if (hit.part === 'leg') this.limp = Math.min(9, (this.limp ?? 0) + 4);
+    this.#stays(hit, 1.4 * o.hurt);
     one.play(hit.part === 'head' ? 'hit-head' : 'hit-chest', { arms: true });
     this.sore = 1;
     this.#lose(o.hurt * Math.min(2.2, reaches(hit.part, st.wear, false)), o.by);
@@ -1064,7 +1065,9 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       one.play(hit.part === 'head' ? 'hit-head' : 'hit-chest', { arms: true });
       if (hit.part === 'leg') this.limp = Math.min(9, (this.limp ?? 0) + 3.5);
       this.sore = 1;
-      this.#lose(n * reaches(hit.part, st.wear, blunt), o);
+      const harm = n * reaches(hit.part, st.wear, blunt);
+      this.#stays(hit, harm);
+      this.#lose(harm, o);
       return { stopped: false };
     }
     if (through < 1) {
@@ -1081,6 +1084,10 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     this.#ring(st.x, st.z, st.wear ? 0.9 : 0.4);
     this.#lose(n * (st.wear & 32 ? 0.5 : 1) * (st.wear & 16 ? 0.75 : 1), o);
     return null;
+  }
+  // A game may keep what is left of it in a leg or an arm: onSore(part, n, side).
+  #stays(hit, n) {
+    if (hit.part === 'leg' || hit.part === 'arm') this.onSore?.(hit.part, n, hit.side || 1);
   }
   #lose(n, o) {
     const { st } = this;

@@ -17,6 +17,11 @@
   import { outfit } from 'base/clothes.js';
   import { Gore } from 'base/gore.js';
   import { Drops } from 'base/drops.js';
+  import { helps } from 'base/aids.js';
+  import { Fight } from 'base/fight.js';
+  import { Traveller } from 'base/traveller.js';
+  import { Suited } from 'base/suited.js';
+  import { FRAG } from 'base/glsl.js';
   const out = { h: 0, rock: 0.2, hue: 0.5 },
     sample = () => ((out.rock = 0.2), (out.hue = 0.5), (out.h = 0)),
     stage = new Stage(document.getElementById('view'), { sample, out });
@@ -65,6 +70,30 @@
     ),
     veteran: { does: (g, p) => g.shows(p, [], [{ what: 'eye', side: 1, day: 0 }, { what: 'scar', side: 1, part: 'head', day: 1 }, { what: 'scar', side: -1, part: 'head', day: 5 }]) },
     veteran2: { does: (g, p) => g.shows(p, [], [{ what: 'scar', side: -1, part: 'head', day: 2 }, { what: 'scar', side: 1, part: 'head', day: 9 }]) },
+    // what they go about with afterwards (aids.js), standing and walking. id: for whom it is a wooden leg, and not the crutch
+    ...Object.fromEntries(
+      Object.entries({
+        crutch: { frail: { legL: 0.7 } },
+        crutches: { frail: { legL: 0.7, legR: 0.6 } },
+        onecrutch: { lost: [{ what: 'leg', side: 1, low: true, day: 95 }], frail: {} },
+        cane: { old: 0.9, aids: { stick: 1, bad: [-1] } },
+        peg: { lost: [{ what: 'leg', side: 1, low: true, day: 0 }], aids: { peg: 1 } },
+        hook: { lost: [{ what: 'arm', side: 1, low: true, day: 0 }], aids: { hand: { side: 1, kind: 'hook' } } },
+        woodenhand: { lost: [{ what: 'arm', side: -1, low: true, day: 0 }], aids: { hand: { side: -1, kind: 'woodenhand' } } },
+        fork: { lost: [{ what: 'arm', side: 1, low: true, day: 0 }], aids: { hand: { side: 1, kind: 'fork' } } },
+      }).flatMap(([k, c]) => [0, 1].map(go => [k + (go ? 'walk' : ''), { does: () => {}, go: go * 0.9, ...c, aids: c.aids ?? helps({ frail: c.frail, lost: c.lost ?? [] }, 100, c.id ?? 5, { old: c.old }) }])), // prettier-ignore
+    ),
+    ...Object.fromEntries(
+      Object.entries({
+        burn: [['head', 0.8], ['armR', 0.9], ['legL', 0.9]],
+        burnbody: [['back', 0.9], ['armL', 0.7]],
+        burnbound: [['head', 0.8, 0.6], ['armR', 0.9, 0.6]],
+        burnold: [['head', 0], ['armR', 0]],
+      }).map(([k, l]) => [k, { does: (g, p) => g.shows(p, l.filter(w => w[1]).map(([key, deep, care = 0]) => ({ key, deep, worst: deep, how: 'burn', care, fest: 0.1 })), l.map(([part]) => ({ what: 'burn', part, side: /L$/.test(part) ? -1 : 1, day: 0 }))) }]), // prettier-ignore
+    ),
+    helmet: { wear: WEAR.helmet + WEAR.plates, does: (g, p) => { g.struck(p, { part: 'head', edge: true, side: 1 }, { at: [0.03, 1.7, -0.09], way: [0.5, -0.8, 0], n: 0.2 }); g.struck(p, { part: 'chest', edge: true }, { at: [-0.04, 1.28, -0.11], way: [1, -0.7, 0], n: 0.24 }); } },
+    plate: { gear: 4, wear: WEAR.plates, plate: true, does: () => {} },
+    platewalk: { gear: 4, wear: WEAR.plates, plate: true, go: 0.9, fray: true, does: () => {} },
     dried: { gear: 5, does: (g, p) => { for (const k of ['chest', 'foreR', 'armR', 'belly']) g.on(p, k, 0.45); g.on(p, 'weapon', 0.6); } },
   };
   window.bench = {
@@ -75,8 +104,12 @@
       const C = CASES[n],
         i = Object.keys(CASES).indexOf(n),
         p = {},
-        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, down: act !== 'idle-a', folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, lost: C.lost, frail: C.frail, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
+        o = { id: 11 + i * 7, p, x: 0, y: 0, z: 0, d: 2, yaw: Math.PI, tall: 1, down: act !== 'idle-a', folk: i % 4, tone: (0.13 + i * 0.29) % 1, hood: 0, stoop: 0, work: 0, sit: 0, gear: C.gear ?? -1, wear: C.wear ?? 0, act, plate: C.plate, fray: C.fray, aids: C.aids, manner: C.old ? { old: C.old } : undefined, lost: C.lost, frail: C.frail, fit: outfit(11 + i * 7, { trade: 'farmer', rank: 0.3, age: 30 }).fit }; // prettier-ignore
       if (!C.wear) o.fit = [0, ...[...o.fit].slice(1)]; // nothing over the tunic, so that one can see it
+      if (C.plate) {
+        crowd.suits ??= new Suited(stage, new Fight(stage, { list: [], lying: [], hunted: 0, fray: new Map(), struck: () => null }, { sword: 0, wear: 0, x: 0, y: 0, z: 0, yaw: 0 }, new Traveller(stage), { frag: FRAG, sound: {} }).mesh.material); // prettier-ignore
+        o.fit = crowd.suits.fit;
+      }
       const c = document.createElement('canvas'),
         x = c.getContext('2d'),
         dt = 1 / 60,
@@ -86,6 +119,7 @@
       const go = t => {
         for (let k = 0; k < t / dt; k++) {
           stage.U.uTime.value += dt;
+          if (C.go) o.z += C.go * dt;
           gore.update(dt, [o], { up: () => 0, at });
           o.gore = gore.get(p);
           crowd.show([o], dt);
@@ -96,6 +130,7 @@
       go(after);
       if (n === 'dried') gore.get(p).wet = 0;
       go(0.05);
+      const Z = o.z;
       stage.cam.fov = 24;
       stage.cam.updateProjectionMatrix();
       stage.draw(0, { full: true });
@@ -105,7 +140,7 @@
           d = size / 2 / Math.tan((fov * Math.PI) / 360);
         // close to, one looks at the cut itself
         const c = size < 0.7 && gore.get(p)?.open[0],
-          m = (c && at(o.id, { arm: c.h[1] > 1.13 ? 6 : 8, hand: 12, leg: c.h[1] > 0.47 ? 2 : 4, skull: 9 }[c.group] - (c.side < 0) || 10, c.h)) || { x: 0, y: high, z: 0 }; // prettier-ignore
+          m = (c && at(o.id, { arm: c.h[1] > 1.13 ? 6 : 8, hand: 12, leg: c.h[1] > 0.47 ? 2 : 4, skull: 9 }[c.group] - (c.side < 0) || 10, c.h)) || { x: 0, y: high, z: Z }; // prettier-ignore
         Object.assign(stage.eye, { x: m.x - Math.sin(a) * d, y: m.y + 0.15 * d, z: m.z - Math.cos(a) * d, yaw: a + Math.PI, pitch: -0.15 });
         stage.cam.fov = fov;
         stage.cam.updateProjectionMatrix();

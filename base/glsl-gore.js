@@ -135,6 +135,18 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
     if(N.w<0.)continue; // that one is open
     #endif
     N.w=abs(N.w);bool arm=b>4.5&&b<8.5||b>44.5&&b<48.5;if(abs(d.x)>.34||I.w<2.99&&arm!=(abs(A.x)>.185&&A.y>.75)||d.x*A.x<-.2||arm&&p.x*A.x<0.)continue;
+    if(I.w>6.99){ // fire has been there: raw and black while it is new, and the cloth with it; later skin that has drawn together
+      bool there=abs(A.x)>.185&&A.y>.75,leg=!there&&A.y<.9,hd=A.y>1.5;if(iron||arm!=there||leg&&(p.x*A.x<0.||p.y>.95)||hd&&p.y<1.46||!hd&&p.y>1.52)continue;
+      vec3 t1=texture2D(tN,p.xy*3.1+p.z*2.3+sd).xyz,t2=texture2D(tN,p.xy*11.+p.z*8.).xyz,t3=texture2D(tN,(p.xy+p.zz)*37.).xyz;
+      float e=length(vec2(length(d.xz)/N.w,d.y/A.w))+.9*(t1.x-.5)+.35*(t2.x-.5),M=1.-smoothstep(.72,.86,e);bool skin=id>1.5&&id<2.5;if(M<.01&&e>1.1)continue;
+      if(I.w>7.99){ // healed: pale, pink and shining, in ropes; hair does not come back
+        if(!skin&&!(hd&&p.y>1.6))continue;float rope=smoothstep(.38,.62,t2.y*.6+t1.y*.4);vec3 s=mix(vec3(.335,.125,.095),vec3(.43,.225,.17),rope);s=mix(s,vec3(.20,.06,.05),smoothstep(.56,.66,t2.z)*.6);
+        alb=mix(alb,s*(.75+.5*dot(alb,vec3(.5))+.2*t3.x),M*.85);n=normalize(n+(vec3(t2.y,t2.z,t1.y)-.5)*.8*M);glint=max(glint,.32*M);continue;}
+      float deepest=1.-smoothstep(.15,.62,e+.5*(t2.y-.5)),crack=1.-smoothstep(.0,.055,abs(t2.x-.5)+.25*abs(t3.x-.5));
+      vec3 raw=mix(vec3(.21,.022,.016),vec3(.36,.085,.055),t2.z);raw=mix(raw,vec3(.42,.27,.17),smoothstep(.60,.68,t3.y*.5+t2.x*.5)*.7);raw=mix(raw,mix(vec3(.012,.009,.008),vec3(.17,.012,.008),crack),deepest*.93); // raw, skin that hangs loose, and charred where it was worst
+      if(skin||hd&&p.y>1.5){alb=mix(alb,alb*vec3(1.1,.55,.5),(1.-smoothstep(.8,1.15,e))*.7);alb=mix(alb,raw,M);open=max(open,M);glint=mix(glint,.45*(1.-deepest)+.1,M);n=normalize(n+(t2-.5)*.9*M);}
+      else{alb=mix(alb,alb*vec3(.30,.22,.16),1.-smoothstep(.78,1.18,e));alb=mix(alb,vec3(.010,.009,.008),M);float hole=(1.-smoothstep(.30,.36,e+.5*(t2.z-.5)));alb=mix(alb,raw,hole);glint*=1.-M;open=max(open,M);} // the cloth has burned away over it
+      continue;}
     if(I.w>4.99){ // long healed: a pale line, or an eye that is not there any more
       if(!(id>1.5&&id<2.5||I.w>5.99&&b<9.5)||iron||dot(d,I.xyz)>.05)continue;vec3 T=cross(N.xyz,I.xyz);float nz=texture2D(tN,p.xy*6.).x-.5,s=dot(d,N.xyz)+.006*nz,l=dot(d,T);
       if(I.w<5.99){float x=1.-l*l/(A.w*A.w),e=x>0.?abs(s)/(N.w*(.35+.65*sqrt(x))):9.;alb=mix(alb,alb*.62,(1.-smoothstep(1.2,2.6,e))*.6);alb=mix(alb,alb*1.35+vec3(.05,.025,.02),1.-smoothstep(.6,1.2,e));}
@@ -147,6 +159,8 @@ void bloody(float id,float b,vec3 p,inout vec3 alb,inout vec3 n,vec3 V,inout flo
         li=mix(li,mix(vec3(.20,.10,.05),vec3(.105,.012,.008),smoothstep(.35,.8,ro)),ro*.92);alb=mix(alb,li,cov);open=max(open,cov);glint*=1.-.8*cov;}
       continue;}
     float kind=floor(I.w),ran=fract(I.w),deep=dot(d,I.xyz),j=texture2D(tN,p.xy*9.+p.z*7.).x-.5,j2=texture2D(tN,(p.xy+p.zz)*31.).x-.5;
+    if(iron&&kind<2.5){vec3 T=cross(N.xyz,I.xyz);float l=dot(d,T);if(deep<.095)alb=mix(alb,alb*1.9+.03,(1.-smoothstep(.0012,.0028,abs(dot(d,N.xyz))))*(1.-smoothstep(A.w*.4,A.w*.5,abs(l)))*(kind<1.5?1.:0.));continue;} // iron is only scratched
+    if(kind>2.5&&A.y<1.3&&abs(A.x)>.185&&!arm)continue; // the end of a forearm is not on the hip beside it
     if(kind>2.5){float e=(p.y-A.y)*N.x-.035+.03*j;if(length(d.xz)<.12&&e<.10&&e>-.11){open=max(open,1.-smoothstep(.0,.012,e));vec3 m=mix(vec3(.22,.014,.010),vec3(.09,.004,.003),smoothstep(-.1,.15,j2+j));float bn=1.-smoothstep(.016,.021,length(d.xz)+.01*j2);alb=mix(alb,mix(m,vec3(.55,.46,.32),bn),1.-smoothstep(.0,.012,e));B=max(B*(1.-open),(1.-smoothstep(.0,.10,e+.12*j))*(1.-open));}continue;}
     if(deep>.095)continue;
     vec3 T=cross(N.xyz,I.xyz);float s=dot(d,N.xyz)+.006*j+.003*j2,l=dot(d,T),w=N.w,e;

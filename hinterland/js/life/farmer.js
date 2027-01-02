@@ -18,7 +18,12 @@ const LOAD = 8, // sacks on one back
   DAYS = 10, // that a neighbour comes for
   TO = { plough: 'dig', sow: 'sow', weed: 'weed', reap: 'cut' },
   DID = { plough: 'dug', sow: 'sown', weed: 'weeded', reap: 'cut' },
-  MOVE = { plough: ['shovel-dig', 'hoe'], sow: ['farm-plantseed'], weed: ['fixing-kneeling', 'hoe'], reap: ['farm-harvest', 'sickle'] };
+  MOVE = {
+    plough: ['shovel-dig', 'hoe'],
+    sow: ['farm-plantseed'],
+    weed: ['fixing-kneeling', 'hoe'],
+    reap: ['farm-harvest', 'sickle'],
+  };
 const free = o => !o.estate;
 
 export class Farmer extends Worker {
@@ -45,7 +50,9 @@ export class Farmer extends Worker {
     const found = sites
         .filter(free)
         .sort((a, b) => Farmer.#worth(trade, b) - Farmer.#worth(trade, a))
-        .map(q => ((o = q), life.s.at[q.id].homes.find(fits)) && { o: q, h: life.s.at[q.id].homes.find(fits) })
+        .map(
+          q => ((o = q), life.s.at[q.id].homes.find(fits)) && { o: q, h: life.s.at[q.id].homes.find(fits) },
+        )
         .find(Boolean),
       at = life.becomes(found.o, found.h);
     dress(g.st, 'cloak', 'wool');
@@ -80,7 +87,11 @@ export class Farmer extends Worker {
     if (was) s.name = name;
     if (was?.kind === 'farmer') {
       s.w.tools = was.s.w.tools;
-      g.roads.trade.lives.learns(s.w.who, 'farmer', max(0, (g.roads.trade.lives.knows(was.s.w.who).farmer ?? 0) - 0.15));
+      g.roads.trade.lives.learns(
+        s.w.who,
+        'farmer',
+        max(0, (g.roads.trade.lives.knows(was.s.w.who).farmer ?? 0) - 0.15),
+      );
     } else s.w.tools = { hoe: 0.5, sickle: 0.5 }; // they were still hanging behind the door
     return s;
   }
@@ -148,7 +159,9 @@ export class Farmer extends Worker {
   // The same as a sentence, or nothing.
   get #needs() {
     const l = this.#what();
-    return l.length ? `There ${this.todo.length > 1 && !l[0].startsWith('one') ? 'are' : 'is'} ${l.join(' and ')}.` : '';
+    return l.length
+      ? `There ${this.todo.length > 1 && !l[0].startsWith('one') ? 'are' : 'is'} ${l.join(' and ')}.`
+      : '';
   }
   opening() {
     const { h, o, s, mate, market, N, day } = this,
@@ -200,10 +213,23 @@ export class Farmer extends Worker {
         d = Math.hypot(x - st.x, z - st.z),
         part = g.date() % 1;
       if (d < 3.4 && h.built >= 1) {
-        if (st.bag.wood >= 1) l.push({ d: 1.1, label: 'Stack your wood by the door', act: () => this.#wood() });
-        if ((g.wants?.hungry ?? 0) > 0.14) l.push({ d: 0.9, label: 'Go in and eat', act: () => this.#eats() });
-        if (part > 0.5) l.push({ d: 0.7, label: 'Go in and sleep', act: () => (this.#eats(true), g.sleep(true, this.#morning())) });
-        if (!this.family.length || !this.mate) l.push({ d: 1.3, label: 'See to the house', stay: true, act: () => g.farms.about(() => this.page()) });
+        if (st.bag.wood >= 1)
+          l.push({ d: 1.1, label: 'Stack your wood by the door', act: () => this.#wood() });
+        if ((g.wants?.hungry ?? 0) > 0.14)
+          l.push({ d: 0.9, label: 'Go in and eat', act: () => this.#eats() });
+        if (part > 0.5)
+          l.push({
+            d: 0.7,
+            label: 'Go in and sleep',
+            act: () => (this.#eats(true), g.sleep(true, this.#morning())),
+          });
+        if (!this.family.length || !this.mate)
+          l.push({
+            d: 1.3,
+            label: 'See to the house',
+            stay: true,
+            act: () => g.farms.about(() => this.page()),
+          });
       }
       const led = this.#led(),
         [px, pz] = turn(p, PEN.x, PEN.z);
@@ -230,7 +256,13 @@ export class Farmer extends Worker {
     const cut = q.work === 'reap';
     g.hint(cut ? `That strip is cut. ${round(s.cut)} sacks of corn are in the loft from it.` : `That strip is ${DID[q.work]}.${this.todo.length ? '' : ' There is no more to do out here for now.'}`, 6); // prettier-ignore
     if (cut) {
-      g.ledger.note('brought in', this.day, o.x, o.z, { by: 'you', to: o.id, n: round(s.cut), name: s.name, w: 1 });
+      g.ledger.note('brought in', this.day, o.x, o.z, {
+        by: 'you',
+        to: o.id,
+        n: round(s.cut),
+        name: s.name,
+        w: 1,
+      });
       this.s.best = max(this.s.best ?? 0, s.cut);
       s.cut = 0;
     }
@@ -250,9 +282,18 @@ export class Farmer extends Worker {
       bare = h.thin > 0.7;
     if (F.food >= 1) F.food -= 0.5;
     else if (h.mine.grain >= 0.5) h.mine.grain -= 0.5;
-    else return quiet ? undefined : g.hint('There is nothing on the table, and nobody says anything about it.', 5);
+    else
+      return quiet
+        ? undefined
+        : g.hint('There is nothing on the table, and nobody says anything about it.', 5);
     g.wants.eats(bare ? 0.6 : 0.9, true);
-    if (!quiet) g.hint(bare ? 'Bread, and water with an onion in it.' : 'Bread, and whatever was in the garden this morning.', 4);
+    if (!quiet)
+      g.hint(
+        bare
+          ? 'Bread, and water with an onion in it.'
+          : 'Bread, and whatever was in the garden this morning.',
+        4,
+      );
   }
   #morning() {
     return `Morning. ${this.#needs || 'Nothing has to be done in the fields today.'}`;
@@ -265,7 +306,10 @@ export class Farmer extends Worker {
     h.mine.beasts.push(o.kind);
     g.yard.settled(o.id);
     g.farms.looking = 0;
-    g.hint(`The ${o.kind} is in the pen. ${o.kind === 'cow' || o.kind === 'goat' || o.kind === 'sheep' ? 'There will be more milk. ' : ''}In winter it has to be fed from the loft.`, 6);
+    g.hint(
+      `The ${o.kind} is in the pen. ${o.kind === 'cow' || o.kind === 'goat' || o.kind === 'sheep' ? 'There will be more milk. ' : ''}In winter it has to be fed from the loft.`,
+      6,
+    );
   }
 
   // ---- across the counter
@@ -278,7 +322,9 @@ export class Farmer extends Worker {
     if (s.sacks) {
       const n = floor(s.sacks),
         [all, sell] = this.offers('food', n, 'corn');
-      text.push(`${cap(n1(n, 'sack'))} of corn. ${N.hunger > 0.2 ? 'Put them down before somebody sees them.' : 'It is dry, at least.'} ${all ? `I can give you ${all} for it.` : 'But there is no coin in this place to buy it with.'}`);
+      text.push(
+        `${cap(n1(n, 'sack'))} of corn. ${N.hunger > 0.2 ? 'Put them down before somebody sees them.' : 'It is dry, at least.'} ${all ? `I can give you ${all} for it.` : 'But there is no coin in this place to buy it with.'}`,
+      );
       if (all)
         replies.push([`Sell all of it for ${all}`, () => {
           N.hunger = max(0, N.hunger - 0.008 * n);
@@ -286,7 +332,12 @@ export class Farmer extends Worker {
           const had = sell();
           return `${had}. It will be bread by tomorrow.`;
         }]); // prettier-ignore
-    } else text.push(h ? 'You have brought nothing. Then you want something.' : `I heard about the farm. I am sorry, ${s.name.split(' ')[0]}.`);
+    } else
+      text.push(
+        h
+          ? 'You have brought nothing. Then you want something.'
+          : `I heard about the farm. I am sorry, ${s.name.split(' ')[0]}.`,
+      );
     if (h && N.stock.food > 9) {
       const [coin, take] = this.buys('food', 3, 'seed and corn');
       if (bag.coin >= coin && s.sacks + 3 <= this.most)
@@ -299,7 +350,11 @@ export class Farmer extends Worker {
     replies.push(...this.mending());
     replies.push(['Ask what is new', () => this.g.roads.news(Math.floor(Math.random() * 7))]);
     text.push(`You have ${bag.coin} in coin.`);
-    return { name: market.kind === 'city' ? `A corn dealer in ${market.name}` : `The store in ${market.name}`, text, replies };
+    return {
+      name: market.kind === 'city' ? `A corn dealer in ${market.name}` : `The store in ${market.name}`,
+      text,
+      replies,
+    };
   }
   // ---- at home, with one of one's own (js/homesteads.js). again(text): say that, and show the page again
   page(p, again = null) {
@@ -307,13 +362,30 @@ export class Farmer extends Worker {
       { mine } = h,
       l = [],
       say = (text, small) => l.push({ text, ...(small && { small }) }),
-      does = (label, f) => l.push({ act: [label, () => ((this.said = f()), (again ?? (() => this.g.farms.about(() => this.page())))(this.said))] });
+      does = (label, f) =>
+        l.push({
+          act: [
+            label,
+            () => ((this.said = f()), (again ?? (() => this.g.farms.about(() => this.page())))(this.said)),
+          ],
+        });
     if (p && farm.age(p) < 12) {
-      l.push({ text: this.said ?? ['Can I come out to the strips? I will only look.', 'The goat has eaten something of yours. I am not saying what.', 'Are we rich?'][p.id % 3] });
+      l.push({
+        text:
+          this.said ??
+          [
+            'Can I come out to the strips? I will only look.',
+            'The goat has eaten something of yours. I am not saying what.',
+            'Are we rich?',
+          ][p.id % 3],
+      });
       this.said = null;
       return l;
     }
-    say(this.said ?? this.#greets(), `${n1(h.folk.length, 'person', 'people')} in the house, ${round(h.coin)} coin in the chest, ${floor(mine.grain)} sacks in the loft, wood for ${n1(floor(mine.wood * 3), 'night')}.`);
+    say(
+      this.said ?? this.#greets(),
+      `${n1(h.folk.length, 'person', 'people')} in the house, ${round(h.coin)} coin in the chest, ${floor(mine.grain)} sacks in the loft, wood for ${n1(floor(mine.wood * 3), 'night')}.`,
+    );
     this.said = null;
     const most = this.most,
       n = min(most - s.sacks, floor(mine.grain));
@@ -331,7 +403,9 @@ export class Farmer extends Worker {
       const k = min(10, floor(h.coin));
       does(`Take ${k} coin out of the chest`, () => {
         this.#chest(-k);
-        return h.coin < DUE ? 'Then there is nothing in it for the dues.' : 'I have counted it. So that one of us has.';
+        return h.coin < DUE
+          ? 'Then there is nothing in it for the dues.'
+          : 'I have counted it. So that one of us has.';
       });
     }
     if (bag.coin >= 1) {
@@ -348,11 +422,14 @@ export class Farmer extends Worker {
     }); // prettier-ignore
     l.push({ head: 'The ground' });
     say(this.#needs || 'Nothing out there needs us just now.', this.#how());
-    if (mine.help) say(`${mine.help.name} comes every day for another ${n1(max(1, mine.help.till - this.day), 'day')}.`);
+    if (mine.help)
+      say(`${mine.help.name} comes every day for another ${n1(max(1, mine.help.till - this.day), 'day')}.`);
     else if (A.homes.length > 1 && h.coin >= PAY * 2)
       does(`Ask next door for help, ${DAYS} days at ${PAY} coin a day`, () => {
         const who = farm.helps(o, h, DAYS, PAY);
-        return who ? `${who} is coming, and will begin with whatever cannot wait.` : 'They have their hands full themselves, this week.';
+        return who
+          ? `${who} is coming, and will begin with whatever cannot wait.`
+          : 'They have their hands full themselves, this week.';
       });
     const bare = this.#spare();
     if (bare && (mine.more?.length ?? 0) < 2)
@@ -362,11 +439,20 @@ export class Farmer extends Worker {
       });
     l.push({ head: 'The house' });
     for (const w of WANTS) {
-      if (h.has.includes(w.id)) say(`${cap(w.name.replace(/^an? |^new /, 'the '))} will do for another ${n1(max(1, round(((h.worn?.[w.id] ?? this.day + YEAR) - this.day) / (YEAR / 4))), 'season')}.`);
-      else if (h.coin >= w.cost) does(`Buy ${w.name} out of the chest, ${w.cost} coin`, () => (farm.buys(o, h, w) ? 'It will be here tomorrow. I have waited long enough for it.' : 'There is none to be had, for any coin. Nobody has what it is made of.'));
+      if (h.has.includes(w.id))
+        say(
+          `${cap(w.name.replace(/^an? |^new /, 'the '))} will do for another ${n1(max(1, round(((h.worn?.[w.id] ?? this.day + YEAR) - this.day) / (YEAR / 4))), 'season')}.`,
+        );
+      else if (h.coin >= w.cost)
+        does(`Buy ${w.name} out of the chest, ${w.cost} coin`, () =>
+          farm.buys(o, h, w)
+            ? 'It will be here tomorrow. I have waited long enough for it.'
+            : 'There is none to be had, for any coin. Nobody has what it is made of.',
+        );
       else say(`We have no ${w.name.replace(/^an? |^new /, '')}. That would be ${w.cost} coin.`);
     }
-    if (h.owes > 0.5) say(`We still owe ${ceil(h.owes)} of the dues. If it goes on they will take something for it.`);
+    if (h.owes > 0.5)
+      say(`We still owe ${ceil(h.owes)} of the dues. If it goes on they will take something for it.`);
     l.push({ head: 'Leaving' });
     say(this.#heirs());
     if (this.sure) does('Yes. Go, and do not come back to it', () => this.#goes());
@@ -400,21 +486,31 @@ export class Farmer extends Worker {
   }
   #heirs() {
     const l = this.family.filter(p => this.farm.age(p) > 15);
-    return l.length ? `If you went, ${l.length > 1 ? 'one of us would have it' : `${l[0].name} would have it`}. It would go on. It went on before you.` : 'There is nobody here who could go on with it. It would stand empty, until somebody comes by who wants it.';
+    return l.length
+      ? `If you went, ${l.length > 1 ? 'one of us would have it' : `${l[0].name} would have it`}. It would go on. It went on before you.`
+      : 'There is nobody here who could go on with it. It would stand empty, until somebody comes by who wants it.';
   }
   #greets() {
     const { h, day } = this,
       { mine } = h,
       u = season(day).u,
       q = this.todo[0];
-    if (mine.cold > 1) return 'We burnt the stool last night. I thought you should know before you look for it.';
-    if (h.thin > 0.7) return 'The children do not ask what there is any more. They look at the pot, and then they go out.';
-    if (q?.work === 'reap' && q.days > 5) return 'The corn has been ripe for days. I can hear it falling from here.';
+    if (mine.cold > 1)
+      return 'We burnt the stool last night. I thought you should know before you look for it.';
+    if (h.thin > 0.7)
+      return 'The children do not ask what there is any more. They look at the pot, and then they go out.';
+    if (q?.work === 'reap' && q.days > 5)
+      return 'The corn has been ripe for days. I can hear it falling from here.';
     if (q?.work === 'reap') return 'It is ripe. If it rains now, I will go out and talk to it myself.';
     if (q?.work === 'sow') return 'The ground is open. Everybody else is sowing.';
-    if (u > 0.6 && mine.wood < 5) return 'There is not enough wood by the door for a winter. I have counted it, and then I counted it again.';
+    if (u > 0.6 && mine.wood < 5)
+      return 'There is not enough wood by the door for a winter. I have counted it, and then I counted it again.';
     if (h.owes > 0.5) return 'I thought it was them again, for the dues.';
-    return ['You have mud up to here. So it was a good day.', 'Sit down for a moment. It will all still be out there.', 'The neighbours are saying it will be a wet month. They always say that.'][day % 3];
+    return [
+      'You have mud up to here. So it was a good day.',
+      'Sit down for a moment. It will all still be out there.',
+      'The neighbours are saying it will be a wet month. They always say that.',
+    ][day % 3];
   }
   // ---- what goes on without one
   daily(day) {
@@ -440,9 +536,11 @@ export class Farmer extends Worker {
     s.chest = h.coin;
     // A child who goes out with them learns it by looking, and then by doing.
     if ((s.did ?? -9) >= day - 2)
-      for (const p of this.family) if (this.farm.age(p) >= 11) this.trade.lives.learns('farm:' + p.id, 'farmer', 0.005);
+      for (const p of this.family)
+        if (this.farm.age(p) >= 11) this.trade.lives.learns('farm:' + p.id, 'farmer', 0.005);
     if (h.born?.day === day) this.tell(`${h.born.name} is born.`);
-    if (o.node.to && day % (YEAR / 4) === YEAR / 4 - 4) this.tell(`In four days it is ${SEASONS[(season(day).k + 1) % 4]}, and they come for the dues.`);
+    if (o.node.to && day % (YEAR / 4) === YEAR / 4 - 4)
+      this.tell(`In four days it is ${SEASONS[(season(day).k + 1) % 4]}, and they come for the dues.`);
   }
   #lost(day) {
     const { s, g, A } = this,
@@ -468,15 +566,23 @@ export class Farmer extends Worker {
       at = p.at;
     if (!h || at?.o !== this.o || n % 2) return null;
     if (at.h === h) return this.#greets();
-    const late = this.todo.find(q => q.work === 'reap' && q.days > 4) ?? this.todo.find(q => q.work === 'sow' && q.days > 3);
-    return late ? `Your strip ${late.work === 'reap' ? 'is ripe, neighbour. It will not cut itself' : 'is still bare. You know that, I suppose'}.` : null;
+    const late =
+      this.todo.find(q => q.work === 'reap' && q.days > 4) ??
+      this.todo.find(q => q.work === 'sow' && q.days > 3);
+    return late
+      ? `Your strip ${late.work === 'reap' ? 'is ripe, neighbour. It will not cut itself' : 'is still bare. You know that, I suppose'}.`
+      : null;
   }
   loads() {
     return this.s.sacks >= 1 ? [`${n1(floor(this.s.sacks), 'sack')} of corn`] : [];
   }
   notes() {
     const { s, h, o } = this;
-    if (!h) return [`You are ${s.name}. You had a farm near ${this.market.name} once. There is ground elsewhere that nobody has.`, ...this.ledger()];
+    if (!h)
+      return [
+        `You are ${s.name}. You had a farm near ${this.market.name} once. There is ground elsewhere that nobody has.`,
+        ...this.ledger(),
+      ];
     return [
       `You are ${s.name}, and you farm ${n1(own(o, h.i, h.mine.more).length, 'strip')} near ${this.market.name}.`,
       this.#needs || 'Nothing has to be done in the fields today.',
@@ -490,7 +596,15 @@ export class Farmer extends Worker {
     if (!h) return [];
     const p = this.plot;
     return [
-      { x: p.x, z: p.z, name: 'Home', mark: 'home', note: this.mate ? `${this.mate.name} is there` : '', m: 60, dot: 60 },
+      {
+        x: p.x,
+        z: p.z,
+        name: 'Home',
+        mark: 'home',
+        note: this.mate ? `${this.mate.name} is there` : '',
+        m: 60,
+        dot: 60,
+      },
       ...own(o, h.i, h.mine.more).slice(0, 1).map(q => ({ x: o.x + q.f.x, z: o.z + q.f.z, name: 'Your strips', mark: 'farm', m: 40, dot: 60 })), // prettier-ignore
     ];
   }

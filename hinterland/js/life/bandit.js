@@ -4,7 +4,7 @@ import { hash } from 'base/random.js';
 import { dress } from '../wares.js';
 import { D, wind } from '../asking.js';
 import { WORTH } from 'base/purses.js';
-const LOAD = { food: 'food', wood: 'wood', iron: 'iron', wares: 'city goods' },
+const LOAD = { food: 'food', wood: 'wood', iron: 'iron', wares: 'city goods', wool: 'wool' },
   THERE = 0.35, // what one gets of it for having been there, and for having stayed at the fire
   AWAY = 0.1,
   BOSS = 0.45,

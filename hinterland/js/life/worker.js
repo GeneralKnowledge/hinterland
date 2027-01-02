@@ -8,7 +8,21 @@
 import { follows } from 'base/succession.js';
 import { Parley } from 'base/parley.js';
 import { YEAR } from 'base/world.js';
-import { TOOLS, dues, earns, eats, edge, good, reckoning, settles, spends, step, STEPS, turns, worked } from 'base/livelihood.js';
+import {
+  TOOLS,
+  dues,
+  earns,
+  eats,
+  edge,
+  good,
+  reckoning,
+  settles,
+  spends,
+  step,
+  STEPS,
+  turns,
+  worked,
+} from 'base/livelihood.js';
 import { price } from './goods.js';
 import { D } from '../asking.js';
 
@@ -138,7 +152,10 @@ export class Worker {
     return l;
   }
   tools() {
-    return Object.entries(this.s.w.tools).map(([k, v]) => `${TOOLS[k].one.replace(/^an? /, 'your ')} is ${edge(v)}`);
+    return Object.entries(this.s.w.tools).map(
+      ([k, v]) =>
+        `${TOOLS[k].one.replace(/^an? /, 'your ')} ${/ and a |s$/.test(TOOLS[k].one) ? 'are' : 'is'} ${edge(v)}`,
+    );
   }
   // Where a town keeps its food, and buys: by the store, or in its middle when it can't be seen yet.
   store(market = this.market) {
@@ -185,7 +202,10 @@ export class Worker {
     const { g } = this,
       said = this.over();
     g.st.life = null;
-    g.st.was = [...(g.st.was ?? []), { kind: this.s.kind, name: this.s.name, since: this.s.w.since, till: this.day }].slice(-6);
+    g.st.was = [
+      ...(g.st.was ?? []),
+      { kind: this.s.kind, name: this.s.name, since: this.s.w.since, till: this.day },
+    ].slice(-6);
     return said;
   }
   // ---- the page about oneself
@@ -251,7 +271,8 @@ export class Housed extends Worker {
       u = (((day % YEAR) + YEAR) % YEAR) / YEAR;
     house.larder = round(1e3 * (house.larder - had)) / 1e3;
     const lean = eats(s.w, n, had);
-    if (house.folk.length && lean === 2) this.tell('There is nothing in the larder. I have looked behind everything.');
+    if (house.folk.length && lean === 2)
+      this.tell('There is nothing in the larder. I have looked behind everything.');
     if (house.folk.length && lean > 5) {
       const p = house.folk.at(-1);
       this.sends(p, 'hunger');
@@ -282,7 +303,8 @@ export class Housed extends Worker {
   }
   eatsHere(quiet) {
     const { g, house } = this;
-    if (house.larder < EAT) return quiet || g.hint('The larder is empty. Something will have to be put in it first.', 5);
+    if (house.larder < EAT)
+      return quiet || g.hint('The larder is empty. Something will have to be put in it first.', 5);
     house.larder -= EAT;
     g.wants.eats(0.9, true);
     if (!quiet) g.hint('You eat at your own table. It does not take long, and it is warm.', 4);
@@ -301,7 +323,11 @@ export class Housed extends Worker {
   }
   opens() {
     const { g } = this;
-    this.sheet ??= new Parley({ title: () => cap(this.homely()), onShut: () => g.shell.play(), lines: () => this.page() });
+    this.sheet ??= new Parley({
+      title: () => cap(this.homely()),
+      onShut: () => g.shell.play(),
+      lines: () => this.page(),
+    });
     this.said = null;
     this.sure = false;
     g.shell.aside(this.sheet);
@@ -327,7 +353,8 @@ export class Housed extends Worker {
       const n = floor(bag.wood);
       does(`Stack your wood, ${n} of it`, () => ((bag.wood -= n), (house.wood += n), house.wood > 8 ? 'That is a winter.' : 'It is a beginning.')); // prettier-ignore
     }
-    if (house.larder >= 1) does('Take food along, for a day', () => ((house.larder -= 1), (bag.food += 1), null));
+    if (house.larder >= 1)
+      does('Take food along, for a day', () => ((house.larder -= 1), (bag.food += 1), null));
     if (house.folk.length) {
       l.push({ head: 'Who lives here' });
       for (const p of house.folk) {
@@ -338,7 +365,8 @@ export class Housed extends Worker {
     }
     l.push({ head: 'Leaving' });
     say(house.folk.some(p => this.knows(p) >= 0.3 && this.age(p) > 15) ? `If you went, ${house.folk.length > 1 ? 'one of the others' : house.folk[0].name} could go on with it.` : 'If you went, there is nobody here who could go on with it.'); // prettier-ignore
-    if (this.sure) does('Yes. Go, and leave it', () => {
+    if (this.sure)
+      does('Yes. Go, and leave it', () => {
       const said = this.gives();
       g.shell.play();
       for (const t of said) g.hint(t, 9);

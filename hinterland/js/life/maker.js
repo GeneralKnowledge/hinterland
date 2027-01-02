@@ -1,0 +1,551 @@
+// A craft in a city, as base/counter.js has it for every shop of its kind: material out of the city's stores, goods on the shelf, a till, and a name. Whoever plays has one of those
+// shops, with the people who live behind it (js/thousand.js) and the others of the same craft round the corner, who buy the same grain and want the same customers. Nobody makes
+// anything there unless they do, or whoever learns from them. A craft says only what is different about it: baker.js, weaver.js.
+//   s.i  the place among the thousand     s.slate [{ id, name, n, day }]     s.order { id, name, n, coin, due }     s.thin: it has been made to go further
+//   static trade { craft, tool, hours: [from, till] when it is made, move, time, rounds: how many a day are any good, home(), ... } and words for what happens
+import { TRADES, USUAL, costs, makes } from 'base/counter.js';
+import { lives } from 'base/livelihood.js';
+import { YEAR } from 'base/world.js';
+import { hash } from 'base/random.js';
+import { Parley } from 'base/parley.js';
+import { D, wind } from '../asking.js';
+import { dress } from '../wares.js';
+import { Worker, cap, ceil, floor, max, min, n1, round } from './worker.js';
+
+const RENT = 5, // coin a season
+  OWED = 16,
+  KEY = 14, // coin, for a bench that stands empty
+  SERVE = 0.03,
+  KEEPS = 0.45, // coin a day, what a household like that spends besides bread
+  one = (l, n) => l[((n % l.length) + l.length) % l.length],
+  clamp = v => max(0, min(1, v));
+
+// Every shop of that craft in both cities: [{ city, i }], those with people behind them first.
+const shops = (g, craft) =>
+  g.cities.flatMap(city => {
+    const T = city.thousand;
+    void T.hold;
+    return Object.keys(T.s.shops ?? {})
+      .map(Number)
+      .filter(
+        i => i >= 200 && i < 330 && T.shops.craft(i) === craft && T.who(i) && T.age(i) > 19 && T.age(i) < 46,
+      )
+      .map(i => ({ city, i, folk: T.family(i).length, age: T.age(i) }));
+  });
+
+export class Maker extends Worker {
+  static score() {
+    const { craft } = this.trade;
+    return trade => {
+      const N = Object.values(trade.s.thousand ?? {}).filter(o => o.shops);
+      const hungry = trade.sides.map(id => trade.s.nodes[trade.set.sides[id].seat].hunger);
+      return (
+        1 +
+        min(0.6, N.length * 0.1) +
+        (craft === 'baker' ? 1.5 * max(...hungry) : 0.4 * (trade.s.war ? 1 : 0))
+      );
+    };
+  }
+  static begin(g) {
+    const l = shops(g, this.trade.craft).sort((a, b) => b.folk - a.folk || a.age - b.age);
+    return l.length ? this.has(g, l[0].city, l[0].i, 0.45) : null;
+  }
+  static has(g, city, i, knows) {
+    const { trade } = g.roads,
+      T = city.thousand,
+      { craft, tool } = this.trade,
+      who = `${craft}:you`,
+      day = floor(g.date()),
+      b = T.shops.book(i);
+    trade.lives.learns(who, craft, max(0, knows - (trade.lives.knows(who)[craft] ?? 0)));
+    T.real(T.who(i)); // from now on it is written down what they have at home
+    Object.assign(b, { yours: true, there: day, dear: 1 });
+    dress(g.st, 'head', 'bare');
+    return {
+      kind: this.id,
+      name: T.nameOf(i),
+      city: city.name,
+      i,
+      p: T.who(i),
+      day,
+      made: 0,
+      slate: [],
+      w: lives({ craft, who, day, tools: [tool] }),
+    };
+  }
+  // A bench that stands empty, in a city: who has the coin may begin there.
+  static joins(g, st) {
+    const c = g.cities.find(c => D(c.at, st) < 300);
+    if (!c?.folk?.length || !c.founded) return [];
+    const T = c.thousand,
+      i = [...c.lodging.shops].map(([d, i]) => [i, c.doors.find(o => o.i === d)]).find(([i, d]) => d && i >= 200 && i < 330 && T.s.shops?.[i]?.shut !== undefined && D(step(c, d), st) < 4)?.[0]; // prettier-ignore
+    if (i === undefined) return [];
+    const { craft, place, begins } = this.trade;
+    return [{ d: 2.6, label: `Look at the empty ${place}`, act: () => g.errands.talk(() => ({
+      name: 'An empty shop',
+      text: [`It was ${T.s.shops[i].was ?? 'somebody'}’s. The bench is still there, because it would not go through the door. The neighbours want ${KEY} coin for the key.`],
+      replies: st.bag.coin < KEY || g.life.now ? [] : [[begins, () => {
+        const p = T.comes(null);
+        if (!p || !T.shops.opens(i, craft, p)) return 'The key does not turn.';
+        st.bag.coin -= KEY;
+        c.trade.purses.put(c.name, KEY);
+        g.life.takes(this.has(g, c, i, 0.08));
+        return `You sweep until it is dark. ${T.nameOf(i)}, it says over the door by then.`;
+      }]],
+    })) }]; // prettier-ignore
+  }
+  constructor(g, s) {
+    super(g, s);
+    this.market = this.trade.node[s.city];
+  }
+  get T() {
+    return this.constructor.trade;
+  }
+  get city() {
+    return this.g.cities.find(c => c.name === this.s.city);
+  }
+  get people() {
+    return this.city.thousand;
+  }
+  get b() {
+    return this.people.s.shops?.[this.s.i]?.b;
+  }
+  get shop() {
+    return this.people.s.shops?.[this.s.i];
+  }
+  get R() {
+    return TRADES[this.T.craft];
+  }
+  // What they have at home behind the shop: { coin, bread }, the household's own.
+  get larder() {
+    return this.people.real(this.s.p);
+  }
+  away(city, i) {
+    return city === this.s.city && i === this.s.i;
+  }
+  // Its door, once the city knows where its doors are.
+  get home() {
+    const { city, s, market } = this;
+    if (!city.founded) return { x: market.x, z: market.z };
+    if (this.door?.of === city.doors) return this.door;
+    const n = [...city.lodging.shops].find(([, i]) => i === s.i)?.[0],
+      d = city.doors.find(o => o.i === (n ?? city.beds[s.i]?.i)) ?? city.doors[0],
+      q = step(city, d);
+    return (this.door = { ...q, yaw: d.yaw, of: city.doors });
+  }
+  start() {
+    this.city.lives(); // its streets have to be there before one of them is home
+    const { x, z, yaw } = this.home;
+    return { x, z, yaw: yaw ?? 0, pitch: 0 };
+  }
+  get kin() {
+    return this.people.family(this.s.i).filter(i => i !== this.s.i);
+  }
+  get boys() {
+    return (this.shop?.ap ?? []).map(a => ({
+      p: a[0],
+      since: a[1],
+      done: a[2] !== null,
+      name: this.people.houses.person(a[0]).name,
+    }));
+  }
+  get others() {
+    return max(0, (this.people.shops.count[this.T.craft] ?? 1) - 1);
+  }
+  get cost() {
+    return costs(this.T.craft, this.N.stock[this.R.of] ?? 0, USUAL[this.R.of]);
+  }
+  opening() {
+    const { s, market, kin, people, T, b } = this;
+    return [
+      `You are ${s.name}. ${T.mine} in ${market.name}, and the ${T.place} has been there longer than you.`,
+      `${kin.length ? `${kin.map(i => people.nameOf(i)).slice(0, 3).join(', ')}${kin.length > 3 ? ' and some more' : ''} ${kin.length > 1 ? 'live' : 'lives'} behind it with you, and ${kin.length > 1 ? 'eat' : 'eats'} what comes in.` : 'Nobody lives behind it but you.'}`, // prettier-ignore
+      `${this.others ? `${cap(n1(this.others, 'other'))} in the city ${this.others === 1 ? 'does' : 'do'} the same, and people can walk.` : 'Nobody else in the city does it, which people do not thank you for.'} ${b.fame > 0.6 ? 'So far they walk to you.' : 'Some of them walk past.'}`,
+      T.how(this),
+      `It is ${RENT} coin a season for the walls.`,
+    ];
+  }
+
+  // ---------------------------------------------------------------- what one does
+  hands(st) {
+    const l = [],
+      { home, T, b, s } = this;
+    if (!b || !this.city.founded || D(home, st) > 4.5) return l;
+    const h = this.g.date() % 1,
+      [from, till] = T.hours,
+      works = from > till ? h >= from || h < till : h >= from && h < till;
+    if (works && this.rounds < T.rounds)
+      l.push({ d: 0.1, label: T.verb, stay: true, act: () => this.makes() });
+    if (h > 0.02 && h < 0.66 && b.shelf >= 0.05) l.push({ d: 0.3, label: 'Stand behind the counter', stay: true, act: () => this.serves() }); // prettier-ignore
+    l.push({ d: 0.5, label: `See to the ${T.place}`, stay: true, act: () => this.opens() });
+    if (h > 0.6)
+      l.push({
+        d: 0.4,
+        label: 'Go in and sleep',
+        act: () => (this.#eats(true), this.g.sleep(true, T.wakes)),
+      });
+    else if ((this.g.wants?.hungry ?? 0) > 0.14)
+      l.push({ d: 0.45, label: 'Go in and eat', act: () => this.#eats() });
+
+    return l;
+  }
+  // Which day's work it is: what is done before the night is over counts for the morning after.
+  get shift() {
+    const [from, till] = this.T.hours;
+    return floor(this.g.date() + (from > till ? 1 - from : 0));
+  }
+  get rounds() {
+    return this.s.round?.day === this.shift ? this.s.round.n : 0;
+  }
+  makes() {
+    const { b, R, T, s, g } = this,
+      n = R.a_day / T.rounds;
+    if (b.mat < n * R.per * 0.5) return g.hint(T.none, 6);
+    if (!this.works(T.move, T.tool, { time: T.time })) return;
+    const v = this.good(T.tool) * (s.thin ? 0.72 : 1),
+      got = makes(b, T.craft, n * (0.55 + 0.6 * this.good(T.tool)) * (s.thin ? 1.18 : 1), min(1, v));
+    if (s.thin) b.mat += got * R.per * 0.15; // that is what it was done for
+    s.round = { day: this.shift, n: this.rounds + 1 };
+    s.made += got;
+    b.there = max(b.there, this.day);
+    this.learned(3, T.tool);
+    for (const a of this.boys) this.trade.lives.learns(this.people.id(a.p), T.craft, 0.01);
+    g.hint(T.made(got, v, s.round.n), 6);
+  }
+  get purse() {
+    const { purses } = this.trade,
+      id = this.market.id;
+    return { take: n => purses.take(id, n), put: n => purses.put(id, n) };
+  }
+  sells(n) {
+    const { b, R } = this,
+      price = R.price * (b.dear ?? 1),
+      got = this.purse.take(min(n, b.shelf) * price) / price;
+    b.shelf -= got;
+    b.till += got * price;
+    return got;
+  }
+  serves() {
+    const { b, s, g, T } = this;
+    if (!this.works(null, undefined, { time: SERVE })) return;
+    b.there = this.day;
+    b.fame = clamp(b.fame + 0.006 * (1 - b.fame) * 2);
+    const n = this.sells(this.R.a_day * 0.12 * (0.4 + b.fame) * (2 - (b.dear ?? 1))),
+      e = this.#comes();
+    if (e) return g.errands.talk(e);
+    g.hint(n > 0.01 ? one(T.sold, this.day + round(10 * b.shelf)) : one(['Nobody. You move everything a little to the left.', 'Somebody looks in, and says they will come back. They say it as people do.'], s.made | 0), 6); // prettier-ignore
+  }
+  // ---- who comes, and wants more than what is on the shelf
+  #comes() {
+    const { s, trade } = this,
+      r = trade.r('livelihoods');
+    if (s.thin && r < 0.16) return this.#caught();
+    if (r < 0.3) return this.#poor();
+    if (r < 0.5 && !s.order) return this.#orders();
+    if (r < 0.58 && (s.heard ?? -9) < this.day - 1) return ((s.heard = this.day), this.#news());
+    return null;
+  }
+  #any(fits, tries = 14) {
+    const { people, trade, s } = this;
+    for (let k = 0; k < tries; k++) {
+      const id = people.any(trade.r('livelihoods'), false),
+        o = id && id !== people.id(s.p) ? people.of(id) : null;
+      if (o && fits(o, id)) return { id, o };
+    }
+    return null;
+  }
+  #poor() {
+    const { s, people, trade, T, b, R, market } = this,
+      q = this.#any((o, id) => o.coin < 1.5 && !s.slate.some(d => d.id === id));
+    if (!q || b.shelf < T.some) return null;
+    const { id, o } = q,
+      n = max(1, round(T.some * R.price * b.dear));
+    let done = false;
+    const gives = () => ((done = true), (b.shelf -= T.some), T.craft === 'baker' && people.feed(id, 1));
+    return () => ({
+      name: o.name,
+      text: [T.asks(o.name)],
+      replies: done ? [] : [
+        ['Write it down', () => {
+          gives();
+          s.slate.push({ id, name: o.name, n, day: this.day });
+          b.fame = clamp(b.fame + 0.01);
+          trade.lives.happened({ who: [id], to: 'you', living: 1, did: 'helped', good: 0.3, relief: 0.3, place: market.name });
+          return `${o.name} watches you write it, and asks what it says.`;
+        }],
+        ['Give it to them', () => {
+          gives();
+          b.fame = clamp(b.fame + 0.025);
+          trade.lives.happened({ who: [id], to: 'you', living: 1, did: 'shared', good: 0.7, relief: 0.4, place: market.name });
+          return 'They are out of the door with it before you can change your mind. Tomorrow there will be two of them.';
+        }],
+        ['“When you have the coin”', () => ((done = true), `“Yes,” says ${o.name}, and looks at the shelf a little longer, which costs nothing.`)],
+      ],
+    }); // prettier-ignore
+  }
+  // Somebody who can pay wants more than one, by a day.
+  #orders() {
+    const { s, T, R, b } = this,
+      q = this.#any(o => o.coin > T.order * R.price * 1.1);
+    if (!q) return null;
+    const { id, o } = q,
+      coin = ceil(T.order * R.price * b.dear * 1.25),
+      due = this.day + T.days;
+    let done = false;
+    return () => ({
+      name: o.name,
+      text: [T.wants(o.name, due - this.day), `${coin} coin for it, when it is there.`],
+      replies: done ? [] : [
+        ['Say that it will be there', () => ((done = true), (s.order = { id, name: o.name, n: T.order, coin, due }), `“In ${T.days} days,” says ${o.name}, and counts them on one hand, slowly, so that you see it.`)],
+        ['Say that you can’t', () => ((done = true), 'It is better to say so. They go round the corner.')],
+      ],
+    }); // prettier-ignore
+  }
+  #hands_over() {
+    const { s, b, people } = this,
+      o = s.order,
+      p = people.of(o.id);
+    if (b.shelf < o.n) return 'There is not enough of it on the shelf yet.';
+    const got = min(o.coin, floor(p?.coin ?? 0));
+    b.shelf -= o.n;
+    people.pay(o.id, -got);
+    b.till += got;
+    b.fame = clamp(b.fame + 0.05);
+    s.order = null;
+    return got >= o.coin ? `${o.name} looks at every side of it, and then at you, and pays.` : `${o.name} looks at every side of it. “I have ${got},” and that is all there is to be had.`; // prettier-ignore
+  }
+  #caught() {
+    const { s, b, T } = this;
+    s.thin = false;
+    b.fame = clamp(b.fame - 0.22);
+    const fine = min(floor(b.till), 4);
+    b.till -= fine;
+    this.trade.courts[this.side].c.chest += fine;
+    return () => ({ name: 'Somebody from the hall', text: [T.found, `It is ${n1(fine, 'coin', 'coin')}, and it is said in front of everybody, which is the more expensive part.`], replies: [] }); // prettier-ignore
+  }
+  #news() {
+    const q = this.#any(() => true, 3),
+      line = this.g.roads.news(floor(99 * this.trade.r('livelihoods')));
+    return q && line
+      ? () => ({
+          name: q.o.name,
+          text: [`${q.o.name} has come for something, and has forgotten what.`, line],
+          replies: [],
+        })
+      : null;
+  }
+
+  // ---------------------------------------------------------------- the page of the shop
+  opens() {
+    const { g } = this;
+    this.sheet ??= new Parley({
+      title: () => `The ${this.T.place}`,
+      onShut: () => g.shell.play(),
+      lines: () => this.page(),
+    });
+    this.said = null;
+    this.sure = false;
+    g.shell.aside(this.sheet);
+  }
+  greets() {
+    const { b, T, larder } = this;
+    if (larder?.bread < 1)
+      return 'They have eaten what there was, at the back, and nobody says anything about it.';
+    if (b.mat < this.R.per * this.R.a_day * 0.3) return T.none;
+    if (b.fame < 0.3)
+      return 'People go past the door, and look at the other side of the street while they do it.';
+    return one(T.lines, this.day);
+  }
+  page() {
+    const { g, b, bag, s, T, R, N, people, larder, kin } = this,
+      l = [],
+      say = (text, small) => l.push({ text, ...(small && { small }) }),
+      does = (label, f) => l.push({ act: [label, () => ((this.said = f() ?? null), g.shell.sheet === this.sheet && this.sheet.start())] }), // prettier-ignore
+      days = floor((10 * b.mat) / (R.per * R.a_day)) / 10;
+    say(
+      this.said ?? this.greets(),
+      `${T.stuff(b.mat, days)} ${T.shelf(b.shelf)} ${floor(b.till)} coin in the till.`,
+    );
+    this.said = null;
+    l.push({ head: 'To make it of' });
+    say(T.price(this.cost, N.stock[R.of] ?? 0));
+    for (const k of [1, 3]) {
+      const n = round(100 * k * T.lot) / 100,
+        coin = ceil(n * this.cost);
+      if (b.till + max(0, 6 - b.owes) >= coin && (N.stock[R.of] ?? 0) > n + 1) does(`Have ${T.lots(k)} brought, ${coin} coin${b.till >= coin ? ' out of the till' : ', some of it later'}`, () => (people.shops.fetches(s.i, n), T.brought)); // prettier-ignore
+    }
+    if (b.owes >= 0.5)
+      say(
+        `${n1(ceil(b.owes), 'coin', 'coin')} of what came before is not paid. Half of what is in the till in the evening goes there.`,
+      );
+    const own = T.own(this);
+    if (own) does(...own);
+    if (!s.thin) does(T.thins, () => ((s.thin = true), T.thinned));
+    else does(T.honest, () => ((s.thin = false), 'Nobody will notice. That is the trouble with it.'));
+    l.push({ head: 'Over the counter' });
+    say(`${b.fame > 0.75 ? 'People come from the other end of the city' : b.fame > 0.5 ? 'People come' : b.fame > 0.3 ? 'Those come who live next door' : 'Hardly anybody comes'}. ${T.yesterday(b.sold)} ${this.others ? `There ${this.others === 1 ? 'is one other' : `are ${this.others} others`}.` : ''}`); // prettier-ignore
+    for (const [v, as] of [
+      [0.85, 'less than the others'],
+      [1, 'what the others want'],
+      [1.2, 'more than the others'],
+    ])
+      if (Math.abs(v - b.dear) > 0.01)
+        does(`Ask for ${as}`, () => ((b.dear = v), 'You say it once aloud, to hear what it sounds like.'));
+    if (b.till >= 5)
+      does('Take 5 coin out of the till', () => ((b.till -= 5), this.earn('the shop', 5), null));
+    if (bag.coin >= 5)
+      does('Put 5 coin into the till', () => ((b.till += 5), this.spend('the shop', 5), null));
+    if (s.order) {
+      say(`${s.order.name} waits for ${T.ordered}, until ${s.order.due - this.day > 1 ? `${s.order.due - this.day} days from now` : 'tomorrow'}. ${s.order.coin} coin.`); // prettier-ignore
+      if (b.shelf >= s.order.n) does(`Send it to ${s.order.name}`, () => this.#hands_over());
+    }
+    for (const o of s.slate) say(`${o.name} owes ${n1(o.n, 'coin', 'coin')}.`);
+    if (s.w.owes >= 1 && bag.coin >= 1) {
+      const n = min(bag.coin, ceil(s.w.owes));
+      does(
+        `Pay ${n} coin for the walls`,
+        () => (this.pays(n, 'for the walls'), 'It is written down. You would like to see where.'),
+      );
+    }
+    for (const [label, f] of this.mending()) does(label, f);
+    l.push({ head: 'Behind the shop' });
+    say(kin.length ? `${kin.map(i => `${people.nameOf(i)}, ${floor(people.age(i))}`).join('. ')}.` : 'Nobody but you.', `${floor(larder.coin)} coin in the house, and bread for ${n1(floor(larder.bread), 'day')}.`); // prettier-ignore
+    if (b.till >= 3)
+      does(
+        'Give them 3 coin for the house',
+        () => ((b.till -= 3), (larder.coin += 3), 'It is gone into a jar, and the jar behind another jar.'),
+      );
+    if (T.craft === 'baker' && b.shelf >= 2) does('Put bread on your own table', () => ((b.shelf -= 2), (larder.bread = min(12, larder.bread + 2)), 'Yesterday’s is for the house. Today it is today’s.')); // prettier-ignore
+    for (const a of this.boys) say(`${a.name} learns it here${a.done ? ', and has nothing more to learn' : ''}. ${this.day - a.since > YEAR ? `That is ${n1(floor((this.day - a.since) / YEAR), 'year')} now.` : ''}`); // prettier-ignore
+    if (this.boys.length < 2) does('Ask round for somebody who wants to learn it', () => this.#asks());
+    l.push({ head: 'Leaving' });
+    say(this.boys.length || kin.length ? 'If you went, somebody of them might go on with it. That is decided by who can, and who wants to.' : 'If you went, the shutters would stay down until somebody wants them open.'); // prettier-ignore
+    if (this.sure)
+      does('Yes. Go, and leave it', () => {
+      const said = this.gives();
+      g.shell.play();
+      for (const t of said) g.hint(t, 9);
+    }); // prettier-ignore
+    else does('Give it up', () => ((this.sure = true), 'You would only have to say it once more.'));
+    return l;
+  }
+  // Somebody of fourteen or so, out of a house with too many in it.
+  #asks() {
+    const { people, s } = this,
+      { houses, shops } = people,
+      l = [...houses.of.keys()].filter(p => houses.age(p) >= 13 && houses.age(p) < 20 && !houses.wed(p) && houses.house(p).f.length > 2 && people.place(p) < 0 && !shops.learns(p)); // prettier-ignore
+    if (!l.length) return 'Everybody of that age is learning something already, or says so.';
+    const p = l[floor(hash(s.i, this.day, 3401) * l.length)],
+      name = houses.person(p).name;
+    shops.binds(s.i, p);
+    return `${name}, ${floor(houses.age(p))} years old, comes with a bundle, and a parent who does not want to go again. There is a place to sleep under the ${this.T.under}.`; // prettier-ignore
+  }
+  #eats(quiet) {
+    const { larder, g } = this;
+    if (larder.bread < 0.5)
+      return quiet || g.hint('There is nothing on the table. They look at you when you come in.', 5);
+    larder.bread -= 0.5;
+    g.wants?.eats(0.9, true);
+    if (!quiet) g.hint('You eat with the others, and nobody talks about work for as long as it takes.', 5);
+  }
+
+  // ---------------------------------------------------------------- the days
+  daily(day) {
+    const { s, b, people, larder, T, trade } = this;
+    if (!b || people.who(s.i) !== s.p) return this.#lost();
+    // candles, shoes, somebody's tooth: a household costs something, and that goes round
+    const n = min(larder.coin, KEEPS * (1 + 0.3 * this.kin.length));
+    larder.coin -= n;
+    this.purse.put(n);
+    const lean = eatsAt(s, larder.bread);
+    if (lean === 2) this.tell('There is no bread in the house. In some houses that would be nobody’s fault.');
+    if (b.there < day - 2 && day % 3 === 0)
+      this.tell('People have been at the door. They went away again. Some of them went round the corner.');
+    if (b.there < day - 3) b.fame = clamp(b.fame - 0.015);
+    if (s.order && day > s.order.due) {
+      b.fame = clamp(b.fame - 0.12);
+      this.tell(
+        `${s.order.name} was here for what you had promised, and stood there for a while, and told it to everybody who came in.`,
+      );
+      s.order = null;
+    }
+    for (const o of [...s.slate]) {
+      if (day - o.day < 7) continue;
+      const p = people.of(o.id);
+      if (!p || day - o.day > 50) s.slate = s.slate.filter(q => q !== o);
+      else if (p.coin > o.n + 1 && trade.r('livelihoods') < 0.2) {
+        people.pay(o.id, -o.n);
+        b.till += o.n;
+        s.slate = s.slate.filter(q => q !== o);
+        this.tell(`${o.name} was here and paid, ${n1(o.n, 'coin', 'coin')}.`);
+      }
+    }
+    const done = this.boys.find(a => a.done);
+    if (done && s.knew !== done.p) {
+      s.knew = done.p;
+      this.tell(
+        `${done.name} can do it now as well as you. They have not said so. They have said it to the others.`,
+      );
+    }
+    if (day % (YEAR / 4) === 0) {
+      this.falls(RENT);
+      if (s.w.owes > OWED * 1.5)
+        return this.#lost(
+          'Somebody came with a paper, and two others to carry. The walls were never yours, and now the rest is not either.',
+        );
+      this.tell(s.w.owes > OWED ? 'They were here about the walls. They were polite, and looked at the bench as if it were for sale.' : `It is ${RENT} coin for the walls, this season.`); // prettier-ignore
+    }
+  }
+  #lost(
+    line = 'Somebody else stands at your bench. It is a long story, and they are telling it to the customers.',
+  ) {
+    if (this.g.st.life !== this.s) return;
+    this.gives();
+    this.g.life.moment(`The ${this.T.place}`, line);
+  }
+  over() {
+    const { s, b, people, T } = this,
+      o = this.shop;
+    if (b) {
+      for (const k of ['yours', 'there', 'dear']) delete b[k];
+    }
+    if (people.who(s.i) === s.p) people.goes(people.id(s.p), 'work'); // from here it goes as it does with every shop (js/shops.js)
+    const open = o && o.shut === undefined,
+      name = open ? people.nameOf(s.i) : null;
+    return [open && people.who(s.i) ? `${name} has the ${T.place} now. People will go on calling it ${s.name}’s for years, and ${name} will go on telling them.` : `Nobody wanted it. You put the shutters up yourself, and turn the key, and then stand there with a key.`]; // prettier-ignore
+  }
+  // ---------------------------------------------------------------- what one knows of oneself
+  teller() {
+    const [i] = this.kin.filter(i => this.people.age(i) > 9);
+    return i === undefined ? (this.boys[0]?.name ?? null) : this.people.nameOf(i);
+  }
+  notes() {
+    const { s, market, T, b, larder } = this;
+    if (!b) return [];
+    return [
+      `You are ${s.name}, ${T.a} in ${market.name}.`,
+      `${floor(b.till)} coin in the till, ${floor(larder.coin)} in the house. ${b.fame > 0.6 ? 'Your name is good.' : b.fame > 0.35 ? 'People know where you are.' : 'People know where you are, and go elsewhere.'}`, // prettier-ignore
+      ...(s.order
+        ? [`${s.order.name} waits for ${T.ordered}, ${n1(max(0, s.order.due - this.day), 'day')} more.`]
+        : []),
+      ...this.boys.map(a => `${a.name} learns it from you.`),
+      ...this.ledger(),
+    ];
+  }
+  marks() {
+    const { home, T } = this;
+    return [{ x: home.x, z: home.z, name: `Your ${T.place}`, mark: 'home', note: '', m: 40, dot: 40 }];
+  }
+  // By what road the material comes, for whoever wants to fetch it themselves.
+  where(k) {
+    const n = this.trade.set.nodes.filter(n => n.kind === 'town' && (this.trade.s.nodes[n.id].stock[k] ?? 0) > 4).sort((a, b) => D(a, this.market) - D(b, this.market))[0]; // prettier-ignore
+    return n ? `${n.name}, ${wind(this.market, n)} of here` : null;
+  }
+}
+// How many days there has been nothing to eat at home.
+const eatsAt = (s, bread) => (s.w.lean = bread < 0.3 ? s.w.lean + 1 : 0);
+// Before a door, in the world.
+function step(city, d) {
+  const [x, z] = d.by ?? d.via?.[0] ?? city.site.from(d, 0, 1.4);
+  return { x: city.at.x + x, z: city.at.z + z };
+}

@@ -20,7 +20,9 @@ await p.addInitScript(() => {
   window.BASE_DETAIL = 64;
 });
 await p.goto(s.url + 'hinterland/index.html');
-await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 200000 });
+await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
+  timeout: 200000,
+});
 await p.evaluate(() => {
   document.getElementById('title').hidden = true;
   Object.assign(window, {
@@ -136,7 +138,14 @@ const all = {
       h?.act();
       const text = words(),
         ok = reply(/Sell all of it/);
-      return { text, ok, had, now: game.st.bag.coin, whole, left: game.roads.trade.s.nodes[f.market.id].coin };
+      return {
+        text,
+        ok,
+        had,
+        now: game.st.bag.coin,
+        whole,
+        left: game.roads.trade.s.nodes[f.market.id].coin,
+      };
     });
     console.log(sold.text);
     say(sold.ok && sold.now > sold.had, `corn is sold: ${sold.had} to ${sold.now}`);
@@ -172,7 +181,9 @@ const all = {
       const q = o.plots[h.i];
       go(q.x, q.z - q.d);
       let w;
-      for (let a = 0; a < 6.3 && !w; a += 0.5) (go(q.x + Math.sin(a) * (q.d / 2 + 2.5), q.z + Math.cos(a) * (q.d / 2 + 2.5)), (w = hand(/Look at the/)));
+      for (let a = 0; a < 6.3 && !w; a += 0.5)
+        (go(q.x + Math.sin(a) * (q.d / 2 + 2.5), q.z + Math.cos(a) * (q.d / 2 + 2.5)),
+          (w = hand(/Look at the/)));
       w?.act();
       const text = words(),
         ok = reply(/Take it over/);
@@ -210,7 +221,12 @@ const all = {
     const sold = await p.evaluate(() => {
       const f = me();
       // somebody on the road who is looking for work
-      game.roads.trade.residents.leaves({ from: 'wood:-1,1:0', why: 'work', coin: 0, folk: [{ name: 'Tam', sex: 0, age: 15 }] });
+      game.roads.trade.residents.leaves({
+        from: 'wood:-1,1:0',
+        why: 'work',
+        coin: 0,
+        folk: [{ name: 'Tam', sex: 0, age: 15 }],
+      });
       game.set({ T: game.st.T + 3 });
       run(60);
       let q = f.store();
@@ -238,6 +254,8 @@ const all = {
         out = { s: { ...f.s }, pages: [], at: [] },
         { trade } = game.roads;
       for (const what of ['gate', 'rounds', 'post', 'gate', 'rounds', 'gate']) {
+        game.set({ T: Math.floor(game.st.T) + 1.1 });
+        run(40);
         f.plan(f.day, what);
         f.s.duty.from = 0;
         f.s.duty.till = 1;
@@ -281,16 +299,29 @@ const all = {
       hand(/Go out/)?.act();
       const q = f.party;
       run(40);
-      return { text, got, took: purse - f.N.coin, out: men - f.S.men, party: q && { men: q.men.length, to: q.to }, on: f.s.on, notes: f.notes(), marks: f.marks() };
+      return {
+        text,
+        got,
+        took: purse - f.N.coin,
+        out: men - f.S.men,
+        party: q && { men: q.men.length, to: q.to },
+        on: f.s.on,
+        notes: f.notes(),
+        marks: f.marks(),
+      };
     });
     console.log(pay);
-    say(pay.got >= 0 && pay.out > 0, `paid ${pay.got} out of the city's purse, and ${pay.out} go out on the road`);
+    say(
+      pay.got >= 0 && pay.out > 0,
+      `paid ${pay.got} out of the city's purse, and ${pay.out} go out on the road`,
+    );
     await look('guard-armoury');
     const end = await p.evaluate(() => {
       const f = me(),
         told = [];
       f.s.on = null;
-      for (let i = 1; i < 16 && game.st.life; i++) (f.daily(f.day + i), told.push(...(f.s.news ?? [])), (f.s.news = []));
+      for (let i = 1; i < 16 && game.st.life; i++)
+        (f.daily(f.day + i), told.push(...(f.s.news ?? [])), (f.s.news = []));
       return { told, life: game.st.life?.kind ?? null, was: game.st.was, page: words() };
     });
     console.log(end);
@@ -298,7 +329,9 @@ const all = {
     const again = await p.evaluate(() => {
       game.shell.play();
       game.set({ T: Math.floor(game.st.T) + 1.2 });
-      const c = game.cities.find(c => c.name === game.st.was?.at(-1)?.city) ?? game.cities.find(c => Math.hypot(c.at.x - game.st.x, c.at.z - game.st.z) < 400);
+      const c =
+        game.cities.find(c => c.name === game.st.was?.at(-1)?.city) ??
+        game.cities.find(c => Math.hypot(c.at.x - game.st.x, c.at.z - game.st.z) < 400);
       run(10);
       hand(/need somebody/)?.act();
       const text = words(),
@@ -308,6 +341,116 @@ const all = {
     console.log(again);
     say(again.life === 'guard', 'asked at the armoury, and taken');
   },
+  async innkeeper() {
+    console.log(await p.evaluate(() => begin('innkeeper', 'Innkeeper')));
+    await look('inn-start');
+    const r = await p.evaluate(() => {
+      const f = me(),
+        out = { pages: [] },
+        q = f.spots,
+        { w } = f.inn,
+        at = (h, x) => (game.set({ T: Math.floor(game.st.T) + h }), go(x.x, x.z));
+      out.spots = Object.values(q).map(o => [o.x - f.home.x, o.z - f.home.z].map(Math.round));
+      w.own.there = -1;
+      at(0.2, q.counter);
+      const press = like => { const h = hand(like); h?.act(); return !!h; }; // prettier-ignore
+      out.opened = press(/Open up/) && w.own.there === f.day;
+      w.store.grain = 2;
+      const n = w.brew.length;
+      go(q.pans.x, q.pans.z);
+      out.brews = (press(/^Brew/), w.brew.length - n);
+      w.kept = 0.5;
+      go(q.rooms.x, q.rooms.z);
+      out.mends = (press(/Sweep/), w.kept);
+      at(0.5, q.counter);
+      w.own.there = f.day;
+      const was = w.store.coin;
+      for (let i = 0; i < 6; i++) {
+        game.shell.play();
+        run(2);
+        if (!press(/Serve whoever/)) { out.pages.push('no hand ' + (game.date() % 1)); break; } // prettier-ignore
+        if (game.shell.sheet) (out.pages.push(words()), reply(/Write it down|Pay on the way|put outside|one on the house|in front of everybody/) && out.pages.push(words().split('\n').slice(2, 5).join(' '))); // prettier-ignore
+      }
+      out.sold = w.store.coin - was;
+      game.shell.play();
+      press(/See to the house/);
+      out.page = words();
+      out.dear = reply(/Make it dear/) && w.own.dear;
+      out.took = reply(/Take 10 coin/);
+      out.notes = f.notes();
+      return out;
+    });
+    console.log(r);
+    say(r.opened && r.brews === 1 && r.mends > 0.5, 'opened up, brewed and mended');
+    say(r.sold > 0, `${r.sold} coin over the counter`);
+    say(r.dear > 1, 'it costs more now');
+    await look('inn-page');
+    const end = await p.evaluate(() => {
+      const f = me(),
+        { inn } = f;
+      for (let i = 1; i < 30; i++) f.daily(f.day + i);
+      const news = f.s.news;
+      game.shell.play();
+      const said = f.gives();
+      return { news, said, host: inn.w.host, own: inn.w.own, open: inn.open, life: game.st.life };
+    });
+    console.log(end);
+    say(end.life === null && end.open && !end.own, `${end.host.name} has the inn now`);
+  },
+  ...Object.fromEntries([['baker', 'Baker', 0.92, 2], ['weaver', 'Weaver', 0.1, 0.5]].map(([id, K, at, mat]) => [id, async () => {
+    console.log(await p.evaluate(([id, K]) => begin(id, K), [id, K]));
+    await look(id + '-start');
+    const r = await p.evaluate(([at, mat]) => {
+      const f = me(),
+        out = { pages: [], door: [f.home.x - f.market.x, f.home.z - f.market.z].map(Math.round) };
+      game.set({ T: Math.floor(game.st.T) + at });
+      go(f.home.x, f.home.z);
+      f.b.mat = mat;
+      const was = f.b.shelf;
+      let n = 0;
+      for (let i = 0; i < 6; i++) { game.shell.play(); run(1); const h = hand(new RegExp(f.T.verb)); if (!h) break; h.act(); n++; } // prettier-ignore
+      out.rounds = n;
+      out.made = f.b.shelf - was;
+      game.set({ T: Math.floor(game.st.T) + 1.25 });
+      go(f.home.x, f.home.z);
+      if (f.b.shelf < 1) f.b.shelf = 5;
+      const till = f.b.till;
+      for (let i = 0; i < 9; i++) {
+        game.shell.play();
+        run(1);
+        const h = hand(/behind the counter/);
+        if (!h) { out.pages.push('no hand at ' + (game.date() % 1)); break; } // prettier-ignore
+        h.act();
+        if (game.shell.sheet) (out.pages.push(words()), reply(/Write it down|will be there/) && out.pages.push(words().split('\n').slice(2, 5).join(' '))); // prettier-ignore
+      }
+      out.sold = f.b.till - till;
+      game.shell.play();
+      hand(/See to the/)?.act();
+      const t = [];
+      for (const c of [null, ...document.querySelectorAll('.leaf:not([hidden]) .chips button')]) (c?.click(), t.push(words()));
+      out.page = t.join('\n-----\n');
+      out.learns = reply(/wants to learn it/) && f.boys;
+      out.notes = f.notes();
+      return out;
+    }, [at, mat]);
+    console.log(r);
+    say(r.rounds >= 2 && r.made > 0, `${r.rounds} rounds of work, ${r.made.toFixed(2)} on the shelf`);
+    say(r.sold > 0, `${r.sold.toFixed(1)} coin into the till`);
+    say(r.learns?.length > 0, `${r.learns?.[0]?.name} learns it`);
+    await look(id + '-page');
+    const end = await p.evaluate(() => {
+      const f = me(),
+        { i, p, name } = f.s,
+        T = f.people;
+      for (let d = 1; d < 25; d++) f.daily(f.day + d);
+      const news = f.s.news;
+      game.shell.play();
+      if (game.st.life) f.gives();
+      return { news, name, now: T.who(i) && T.nameOf(i), same: T.who(i) === p, shop: { ...T.s.shops[i] }, life: game.st.life, fame: f.b?.fame };
+    });
+    console.log(end);
+    say(end.life === null && !end.same && !end.shop.b?.yours, `${end.now} has the shop now`);
+  }])), // prettier-ignore
   // the hunter's other half, at the hut alone
   async hunterleaves() {
     await p.evaluate(() => begin('hunter', 'Hunter'));
@@ -330,10 +473,22 @@ const all = {
       reply(/Yes. Go/);
       run(5);
       const e = game.edge.lone.get(f.s.hut);
-      return { notes, text, name, owes: f.s.w.owes, life: game.st.life, who: e && game.edge.loners?.who(e, 0, game.date())?.name, huts: game.st.book.huts, was: game.st.was };
+      return {
+        notes,
+        text,
+        name,
+        owes: f.s.w.owes,
+        life: game.st.life,
+        who: e && game.edge.loners?.who(e, 0, game.date())?.name,
+        huts: game.st.book.huts,
+        was: game.st.was,
+      };
     });
     console.log(end);
-    say(end.life === null && Object.values(end.huts)[0].name === end.name, `${end.name} learned it and has the hut now`);
+    say(
+      end.life === null && Object.values(end.huts)[0].name === end.name,
+      `${end.name} learned it and has the hut now`,
+    );
   },
 };
 for (const k of only.length ? only : Object.keys(all)) await all[k]();

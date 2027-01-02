@@ -43,7 +43,13 @@ export class Guard extends Worker {
       city = trade.node[trade.set.sides[id].seat];
     if (!S || S.men < 20 || !S.commander) return -1;
     const gangs = trade.s.gangs.filter(G => D(G, city) < 3500).length;
-    return 1 + min(1.2, 0.4 * gangs) + 1.2 * (S.uproar ?? 0) + (trade.s.war ? 0.5 : 0) + min(0.6, 0.1 * (trade.courts[id]?.c.unpaid ?? 0));
+    return (
+      1 +
+      min(1.2, 0.4 * gangs) +
+      1.2 * (S.uproar ?? 0) +
+      (trade.s.war ? 0.5 : 0) +
+      min(0.6, 0.1 * (trade.courts[id]?.c.unpaid ?? 0))
+    );
   }
   static begin(g, side) {
     const { trade } = g.roads;
@@ -147,7 +153,10 @@ export class Guard extends Worker {
       T = people;
     s.pals = s.pals.filter(p => {
       const ok = T.at(p.id) >= 0;
-      if (!ok) this.tell(`${p.name} is not in the next bed any more, and somebody has already taken the good blanket.`);
+      if (!ok)
+        this.tell(
+          `${p.name} is not in the next bed any more, and somebody has already taken the good blanket.`,
+        );
       return ok;
     });
     for (let k = 1; s.pals.length < 2 && k < 60; k++) {
@@ -183,7 +192,8 @@ export class Guard extends Worker {
       const k = r(5) < 0.5 ? 'seat' : 'granary',
         q = W(k);
       o.at = [[q.x, q.z, k === 'seat' ? 'the door of the seat' : 'the door of the granary']];
-    } else if (what === 'rounds') o.at = [['church', 'the church'], ['granary', 'the granary'], ['seat', 'the seat'], ['armoury', 'the armoury']].map(([k, name]) => ((k = W(k)), [k.x, k.z, name])); // prettier-ignore
+    } else if (what === 'rounds')
+      o.at = [['church', 'the church'], ['granary', 'the granary'], ['seat', 'the seat'], ['armoury', 'the armoury']].map(([k, name]) => ((k = W(k)), [k.x, k.z, name])); // prettier-ignore
     else if (what === 'road') {
       const to = trade.set.nodes.filter(n => n.kind === 'town' && trade.s.nodes[n.id].side === this.side && D(n, market) < 4500 && trade.route(market.id, n.id)).sort((a, b) => D(a, market) - D(b, market))[floor(3 * r(6))]; // prettier-ignore
       if (!to) return this.plan(day, 'gate');
@@ -206,21 +216,32 @@ export class Guard extends Worker {
       post: () => `You stand at ${o.at[0][2]}, ${when}.`,
       rounds: () => `You go round, ${when}: ${o.at.map(q => q[2]).join(', ')}.`,
       road: () => o.done ? `You are on the road with the others, to ${to}.` : `Four go out to ${to} today, and you are one of them. They leave from the armoury.`, // prettier-ignore
-      rest: () => ((this.g.st.hp ?? 1) < 0.55 ? 'Nobody wants to see you at a gate like that. Lie down.' : 'Today you have nothing to do. Somebody else is standing there.'),
+      rest: () =>
+        (this.g.st.hp ?? 1) < 0.55
+          ? 'Nobody wants to see you at a gate like that. Lie down.'
+          : 'Today you have nothing to do. Somebody else is standing there.',
     }[o.what]();
   }
   opening() {
     const { s, market, S, court, day } = this,
       [a, b] = this.pals(),
-      near = this.trade.s.gangs.filter(G => D(G, market) < 3500).sort((p, q) => D(p, market) - D(q, market))[0],
+      near = this.trade.s.gangs
+        .filter(G => D(G, market) < 3500)
+        .sort((p, q) => D(p, market) - D(q, market))[0],
       unpaid = court?.c.unpaid ?? 0;
     if (!s.duty) this.plan(day);
     return [
       `You are ${s.name}. The spear belongs to ${market.name}, and so does the bed.`,
       `${this.boss} commands here. ${unpaid > 2 ? `Nobody has been paid for ${n1(unpaid, 'day')}, and it is being talked about at night.` : `It is ${WAGE} coin a day, and it is handed out every ${PAYDAY} days.`}`,
       `${a?.name ?? 'Nobody'} sleeps on your left${b ? ` and ${b.name} on your right` : ''}. They would say they had seen you, once or twice.`,
-      ...(near ? [`${near.name} have been seen ${wind(market, near)} of here. Some of them come into the city to buy bread, like anybody.`] : []),
-      ...((S.uproar ?? 0) > 0.25 ? ['There is shouting in the streets these days. It stops when you come round the corner.'] : []),
+      ...(near
+        ? [
+            `${near.name} have been seen ${wind(market, near)} of here. Some of them come into the city to buy bread, like anybody.`,
+          ]
+        : []),
+      ...((S.uproar ?? 0) > 0.25
+        ? ['There is shouting in the streets these days. It stops when you come round the corner.']
+        : []),
       `${this.order()} Whoever is not there is missed.`,
     ];
   }
@@ -229,7 +250,9 @@ export class Guard extends Worker {
   get on() {
     const { duty } = this.s,
       h = this.g.date() % 1;
-    return !!duty && duty.day === this.day && duty.what !== 'rest' && !duty.done && h >= duty.from && h < duty.till;
+    return (
+      !!duty && duty.day === this.day && duty.what !== 'rest' && !duty.done && h >= duty.from && h < duty.till
+    );
   }
   hands(st) {
     const { s, home } = this,
@@ -241,9 +264,11 @@ export class Guard extends Worker {
       if (d < 7) l.push({ d: min(1, d * 0.2), label: duty.what === 'rounds' ? `Look round ${name}` : 'Keep watch', stay: true, act: () => this.stands() }); // prettier-ignore
     }
     if (D(home, st) < 5) {
-      if (this.on && duty.what === 'road') l.push({ d: 0.6, label: 'Go out with the others', act: () => this.#sets() });
+      if (this.on && duty.what === 'road')
+        l.push({ d: 0.6, label: 'Go out with the others', act: () => this.#sets() });
       l.push({ d: 1, label: 'Go into the armoury', act: () => this.g.errands.talk(() => this.#inside()) });
-      if (this.g.date() % 1 > 0.6 && !this.on) l.push({ d: 0.8, label: 'Lie down in the guardroom', act: () => this.#lies() });
+      if (this.g.date() % 1 > 0.6 && !this.on)
+        l.push({ d: 0.8, label: 'Lie down in the guardroom', act: () => this.#lies() });
     }
     return l;
   }
@@ -272,12 +297,19 @@ export class Guard extends Worker {
     const { S, court, N, s, trade } = this,
       [p] = s.pals,
       l = [];
-    if ((court?.c.unpaid ?? 0) > 2) l.push(`“${court.c.unpaid} days,” says somebody further along the wall. Nobody asks what.`);
+    if ((court?.c.unpaid ?? 0) > 2)
+      l.push(`“${court.c.unpaid} days,” says somebody further along the wall. Nobody asks what.`);
     if (N.hunger > 0.2) l.push('There is a queue before the baker, and it is very quiet.');
-    if ((S.uproar ?? 0) > 0.25) l.push('Somebody has written something on the wall, and somebody else has wiped half of it away.');
+    if ((S.uproar ?? 0) > 0.25)
+      l.push('Somebody has written something on the wall, and somebody else has wiped half of it away.');
     if (trade.s.war) l.push('Everybody who comes in is asked about the war, and nobody has seen it.');
-    if (this.s.duty.from === DUTY.night[0]) l.push('A cat goes over the street as if it had an appointment.', 'A light, two floors up. It goes out.');
-    else l.push('A child looks at your spear, then at you, and is not impressed.', 'Nobody, and then nobody.');
+    if (this.s.duty.from === DUTY.night[0])
+      l.push(
+        'A cat goes over the street as if it had an appointment.',
+        'A light, two floors up. It goes out.',
+      );
+    else
+      l.push('A child looks at your spear, then at you, and is not impressed.', 'Nobody, and then nobody.');
     if (p) l.push(`${p.name} tells you about a dream with a horse in it. It is a long one.`);
     return one(l, s.stood);
   }
@@ -291,10 +323,16 @@ export class Guard extends Worker {
     if (duty.what === 'rounds') return r < 0.5 ? this.#thief() : r < 0.62 ? this.#shop() : null;
     if (duty.what === 'post') return r < 0.3 ? this.#asks() : null;
     // at the gate
-    const G = r < 0.3 && this.g.bounties?.wanted(this.city).find(o => D(o.G, market) < 3800 && !seen[o.G.id] && o.G.men.length > 2);
+    const G =
+      r < 0.3 &&
+      this.g.bounties
+        ?.wanted(this.city)
+        .find(o => D(o.G, market) < 3800 && !seen[o.G.id] && o.G.men.length > 2);
     if (G) return ((seen[G.G.id] = this.day), this.#known(G));
-    const p = trade.s.parties.find(p => p.kind === 'cart' && p.to === market.id && !p.fight && !seen[p.id] && D(p, market) < SEEN);
-    if (p) return ((seen[p.id] = this.day), this.#cart(p));
+    const p = trade.s.parties.find(
+      p => p.kind === 'cart' && p.to === market.id && !p.fight && !seen[p.id] && D(p, market) < SEEN,
+    );
+    if (p && r < 0.7) return ((seen[p.id] = this.day), this.#cart(p));
     const m = trade.residents.road?.find(m => !m.home && !seen[m.id] && m.no !== market.id && m.from !== market.id && trade.day - m.day > 1 && (!m.to || m.to === market.id)); // prettier-ignore
     if (m && r < 0.75) return ((seen[m.id] = this.day), this.#stranger(m));
     return r > 0.85 ? this.#asks() : null;
@@ -423,11 +461,13 @@ export class Guard extends Worker {
     for (let k = 0; k < 14; k++) {
       const q = people.any(trade.r('livelihoods'), false),
         v = q && q !== people.mind(this.s.i) ? people.of(q) : null;
-      if (v && !v.post && v.bread + 0.5 * v.coin < 2.2 && (!o || v.bread + v.coin < o.bread + o.coin)) ((id = q), (o = v));
+      if (v && !v.post && v.bread + 0.5 * v.coin < 2.2 && (!o || v.bread + v.coin < o.bread + o.coin))
+        ((id = q), (o = v));
     }
     if (!o) return null;
     let done = false;
-    const felt = (did, v) => trade.lives.happened({ who: [id], to: 'you', living: 1, did, place: market.name, ...v });
+    const felt = (did, v) =>
+      trade.lives.happened({ who: [id], to: 'you', living: 1, did, place: market.name, ...v });
     return () => ({
       name: o.name,
       text: [`${o.name} comes round a corner quickly, sees you, and then walks slowly. There is a loaf under that shirt. At home there is ${o.bread < 1 ? 'nothing' : 'not much'}, if you know the house, and you do.`],
@@ -532,7 +572,10 @@ export class Guard extends Worker {
     duty.n = 1;
     if (!p) {
       duty.done = true;
-      return g.hint('There are not enough of you to send anybody. You sit on the steps until somebody says so.', 7);
+      return g.hint(
+        'There are not enough of you to send anybody. You sit on the steps until somebody says so.',
+        7,
+      );
     }
     duty.party = p.id;
     duty.done = true;
@@ -562,11 +605,15 @@ export class Guard extends Worker {
     if (on.far && !on.fought) {
       this.#trust(-0.22);
       for (const q of s.pals) q.like = clamp(q.like - 0.15);
-      return this.tell('They were set upon out there, and you were not with them. Everybody here knows how far away you were, and it gets further every time.');
+      return this.tell(
+        'They were set upon out there, and you were not with them. Everybody here knows how far away you were, and it gets further every time.',
+      );
     }
     if (was < 0.35) {
       this.#trust(-0.12);
-      return this.tell('You set out with them, and they came to the town without you. They waited at the first bridge, they say.');
+      return this.tell(
+        'You set out with them, and they came to the town without you. They waited at the first bridge, they say.',
+      );
     }
     s.back += 2; // whoever goes out has something more for it
     this.#trust(on.fought ? 0.14 : 0.05);
@@ -578,12 +625,16 @@ export class Guard extends Worker {
   #lies() {
     const { g, s } = this;
     this.#pot(true);
-    g.sleep(true, s.duty?.day > this.day ? 'Morning. Somebody is banging on a pan.' : 'Morning, and forty people cough.');
+    g.sleep(
+      true,
+      s.duty?.day > this.day ? 'Morning. Somebody is banging on a pan.' : 'Morning, and forty people cough.',
+    );
   }
   // The common pot, out of the city's grain.
   #pot(quiet) {
     const { N, g } = this;
-    if (N.stock.food < 1) return quiet ? null : 'The pot is there. It has been washed, which is not a good sign.';
+    if (N.stock.food < 1)
+      return quiet ? null : 'The pot is there. It has been washed, which is not a good sign.';
     N.stock.food -= 0.3;
     g.wants?.eats(0.8, true);
     return 'Beans, and something that was there before the beans. It is hot.';
@@ -591,10 +642,13 @@ export class Guard extends Worker {
   #pay() {
     const { s, trade, court, market } = this,
       n = floor(s.back);
-    if ((court?.c.unpaid ?? 0) > 1) return `“There is none. ${n1(court.c.unpaid, 'day')} now. Do you think I have been paid?”`;
+    if ((court?.c.unpaid ?? 0) > 1)
+      return `“There is none. ${n1(court.c.unpaid, 'day')} now. Do you think I have been paid?”`;
     const had = trade.purses.coins(market.id, n);
     s.back -= this.earn('pay', had);
-    return had < n ? `${had}, instead of ${n}. “The rest later,” and it is written down, slowly.` : `${had} coin. You sign for it with a cross.`;
+    return had < n
+      ? `${had}, instead of ${n}. “The rest later,” and it is written down, slowly.`
+      : `${had} coin. You sign for it with a cross.`;
   }
   #inside() {
     const { s, bag, g, court, day, S } = this,
@@ -626,11 +680,22 @@ export class Guard extends Worker {
       return n > 6 ? `${this.boss} looks at you for a while. In the afternoon two people carry a box across the court, and it is not empty.` : `${this.boss} looks at you for a while. “So does everybody,” and that was the truth.`;
     }]); // prettier-ignore
     if (s.rank) {
-      for (const [what, as] of [['gate', 'the gate'], ['rounds', 'the rounds'], ['road', 'the road']])
-        if (s.next !== what) replies.push([`Put yourself down for ${as} tomorrow`, () => ((s.next = what), 'You write it on the board yourself. You have chalk now.')]);
+      for (const [what, as] of [
+        ['gate', 'the gate'],
+        ['rounds', 'the rounds'],
+        ['road', 'the road'],
+      ])
+        if (s.next !== what)
+          replies.push([
+            `Put yourself down for ${as} tomorrow`,
+            () => ((s.next = what), 'You write it on the board yourself. You have chalk now.'),
+          ]);
       if (!s.boy) replies.push(['Take one of the new ones along', () => this.#boy()]);
     }
-    for (const p of s.pals) text.push(`${p.name} ${p.like > 0.7 ? 'moves over, without being asked, so that you can sit' : p.like > 0.35 ? 'nods' : 'goes on polishing something that is clean'}.`);
+    for (const p of s.pals)
+      text.push(
+        `${p.name} ${p.like > 0.7 ? 'moves over, without being asked, so that you can sit' : p.like > 0.35 ? 'nods' : 'goes on polishing something that is clean'}.`,
+      );
     if (bag.coin < 99) text.push(`You have ${bag.coin} in coin.`);
     replies.push(['Ask what is new', () => g.roads.news(floor(Math.random() * 7))], [this.sure ? 'Yes. Put the spear down' : 'Say that you want to leave', () => {
       if (!this.sure) return ((this.sure = true), '“You would have to say it twice,” says somebody. “Most only say it once.”');
@@ -648,7 +713,10 @@ export class Guard extends Worker {
     }
     if (!to) return 'There are no new ones. They are all old and know everything.';
     s.boy = { id: to.id, name: to.name, since: this.day };
-    return `${to.name}, ${floor(to.age)} years old, holds the spear like a broom. From tomorrow it stands next to you.`.replace('it stands', 'they stand');
+    return `${to.name}, ${floor(to.age)} years old, holds the spear like a broom. From tomorrow it stands next to you.`.replace(
+      'it stands',
+      'they stand',
+    );
   }
 
   // ---------------------------------------------------------------- the days
@@ -674,7 +742,9 @@ export class Guard extends Worker {
       if (pays) {
         people.pay(s.lent.id, -s.lent.n);
         this.earn('given back', s.lent.n);
-        this.tell(`${s.lent.name} gave you back the two coin, and was louder about it than when they were lent.`);
+        this.tell(
+          `${s.lent.name} gave you back the two coin, and was louder about it than when they were lent.`,
+        );
         s.lent = null;
       } else if (day - s.lent.day > 30) s.lent = null;
     }
@@ -685,17 +755,28 @@ export class Guard extends Worker {
     if (s.boy && !s.boy.ready && (this.trade.lives.knows(s.boy.id).guard ?? 0) > 0.5) {
       s.boy.ready = true;
       this.#trust(0.06);
-      this.tell(`${s.boy.name} stood at the gate alone today, and sent a cart back, and was right. You have nothing more to say to them.`);
+      this.tell(
+        `${s.boy.name} stood at the gate alone today, and sent a cart back, and was right. You have nothing more to say to them.`,
+      );
     }
-    if (!s.rank && s.trust > 0.78 && day - s.w.since > 20 && (this.trade.lives.knows(s.w.who).guard ?? 0) > 0.45) {
+    if (
+      !s.rank &&
+      s.trust > 0.78 &&
+      day - s.w.since > 20 &&
+      (this.trade.lives.knows(s.w.who).guard ?? 0) > 0.45
+    ) {
       s.rank = 1;
-      this.tell(`${this.boss} has given you the chalk. From now on you write on the board who stands where, and it is ${MORE} coin a day.`);
+      this.tell(
+        `${this.boss} has given you the chalk. From now on you write on the board who stands where, and it is ${MORE} coin a day.`,
+      );
     }
     this.plan(day, s.next);
     delete s.next;
     if (s.duty.what !== 'rest') this.tell(this.order());
-    else if (s.back >= 1) this.tell(`${this.order()} They are handing out the pay at the armoury${(this.court?.c.unpaid ?? 0) > 1 ? ', or say that they would if they could' : ''}.`);
-
+    else if (s.back >= 1)
+      this.tell(
+        `${this.order()} They are handing out the pay at the armoury${(this.court?.c.unpaid ?? 0) > 1 ? ', or say that they would if they could' : ''}.`,
+      );
   }
   #missed(duty) {
     const { s } = this,
@@ -704,12 +785,19 @@ export class Guard extends Worker {
     if (far >= 0.75) return;
     if (p?.like > 0.58) {
       p.like = clamp(p.like - 0.2);
-      return this.tell(`${p.name} says they saw you there yesterday. They say it again, so that you know what it was worth.`);
+      return this.tell(
+        `${p.name} says they saw you there yesterday. They say it again, so that you know what it was worth.`,
+      );
     }
     s.missed++;
     this.#trust(-0.14 * (1 - far));
-    if (s.trust < 0.12 || s.missed > 4) return this.#out(`“There is somebody else in your bed,” says ${this.boss}. “They turn up.”`, 0);
-    this.tell(s.missed > 2 ? `${this.boss} has asked who you are. That is not a good question, here.` : 'You were missed yesterday. Somebody else stood there, for twice as long.');
+    if (s.trust < 0.12 || s.missed > 4)
+      return this.#out(`“There is somebody else in your bed,” says ${this.boss}. “They turn up.”`, 0);
+    this.tell(
+      s.missed > 2
+        ? `${this.boss} has asked who you are. That is not a good question, here.`
+        : 'You were missed yesterday. Somebody else stood there, for twice as long.',
+    );
   }
   // They do not want one any more.
   #out(line, coin) {
@@ -726,7 +814,13 @@ export class Guard extends Worker {
     if (g.st.sword === spear) g.st.sword = g.st.arms[0] ?? 0;
     // the place is there, and somebody will have it: the one who was taught, if there is one (js/thousand.js)
     const to = s.boy && people.at(s.boy.id) >= 0 ? s.boy : null;
-    g.ledger.note('left the guard', day, market.x, market.z, { by: 'you', node: market.id, name: s.name, ...(to && { heir: to.name }), w: 1 });
+    g.ledger.note('left the guard', day, market.x, market.z, {
+      by: 'you',
+      node: market.id,
+      name: s.name,
+      ...(to && { heir: to.name }),
+      w: 1,
+    });
     return [to ? `${to.name} has your place at the gate now, and has already found out which wall keeps the wind off.` : 'You put the spear with the others. Before you are at the corner somebody has moved it a little to the left.']; // prettier-ignore
   }
   update(dt, how) {
@@ -754,12 +848,23 @@ export class Guard extends Worker {
   }
   marks() {
     const { s, home, party } = this,
-      l = [{ x: home.x, z: home.z, name: 'The armoury', mark: 'home', note: 'You sleep here', m: 60, dot: 60 }];
+      l = [
+        { x: home.x, z: home.z, name: 'The armoury', mark: 'home', note: 'You sleep here', m: 60, dot: 60 },
+      ];
     if (this.on && s.duty.what !== 'road') {
       const [x, z, name] = s.duty.at[s.duty.n % s.duty.at.length];
       l.push({ x, z, name: cap(name), mark: 'home', note: 'Where you are to stand today', m: 40, dot: 40 });
     }
-    if (party && s.on) l.push({ x: party.x, z: party.z, name: 'The others', mark: 'home', note: 'On the road', m: 60, dot: 60 });
+    if (party && s.on)
+      l.push({
+        x: party.x,
+        z: party.z,
+        name: 'The others',
+        mark: 'home',
+        note: 'On the road',
+        m: 60,
+        dot: 60,
+      });
     return l;
   }
 }

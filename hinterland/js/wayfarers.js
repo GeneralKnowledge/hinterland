@@ -46,7 +46,7 @@ const { hypot } = Math,
       hoods: true,
     },
   };
-const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' },
+const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots', wool: 'wool' },
   any = (l, a, b) => l[Math.floor(hash(a, b, 971) * l.length)];
 export const WEIGHT = { food: 'food', wood: 'wood', coin: 'coin' };
 // Which carts a donkey pulls: seven in ten, and one's own only when one has a donkey for it (p.beast).

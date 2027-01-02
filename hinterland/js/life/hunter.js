@@ -204,15 +204,28 @@ export class Hunter extends Housed {
     if (house.cold) return 'It is as cold in here as it is outside, only darker.';
     if (g.skins.raw) return 'The hides want scraping, by a fire, before they turn.';
     if (thin) return 'You have not seen the tracks of the near herd for days. It is smaller than it was.';
-    return ['Something was at the door in the night. It has left hair on the post.', 'It is quiet. That is what it is for.', 'The knife, the rope, the ash tub. Everything is where it was.'][this.day % 3];
+    return [
+      'Something was at the door in the night. It has left hair on the post.',
+      'It is quiet. That is what it is for.',
+      'The knife, the rope, the ash tub. Everything is where it was.',
+    ][this.day % 3];
   }
   own(l, say, does) {
     const { s, g } = this;
-    if (g.skins.raw) does('Scrape the hides and hang them in the smoke', () => (g.skins.dry(), this.learned(1), 'Now they will keep.'));
+    if (g.skins.raw)
+      does(
+        'Scrape the hides and hang them in the smoke',
+        () => (g.skins.dry(), this.learned(1), 'Now they will keep.'),
+      );
     l.push({ head: 'The wood' });
     for (const q of this.herds().slice(0, 4))
-      say(`A herd ${wind(this.hut, q)}, ${q.left > 0.85 ? 'as many as the grass feeds' : q.left > 0.5 ? 'fewer than there were' : q.left > 0.15 ? 'hardly any left' : 'gone'}.`);
-    if (s.w.owes >= 1) say(`${n1(ceil(s.w.owes), 'coin', 'coin')} for the right to hunt is not paid. It can be paid in ${this.market.name}.`);
+      say(
+        `A herd ${wind(this.hut, q)}, ${q.left > 0.85 ? 'as many as the grass feeds' : q.left > 0.5 ? 'fewer than there were' : q.left > 0.15 ? 'hardly any left' : 'gone'}.`,
+      );
+    if (s.w.owes >= 1)
+      say(
+        `${n1(ceil(s.w.owes), 'coin', 'coin')} for the right to hunt is not paid. It can be paid in ${this.market.name}.`,
+      );
   }
   daily(day) {
     super.daily(day);
@@ -223,7 +236,10 @@ export class Hunter extends Housed {
       if (s.w.owes > OWED) {
         trade.want(this.side, 'you', 0.7, hut.x, hut.z);
         this.tell('Two men with a dog were here. They say whoever does not pay for the deer is stealing them, and that somebody has written it down.'); // prettier-ignore
-      } else this.tell(`The season has turned. It is ${RIGHT} coin for the right to hunt, to be paid in ${this.market.name}.`);
+      } else
+        this.tell(
+          `The season has turned. It is ${RIGHT} coin for the right to hunt, to be paid in ${this.market.name}.`,
+        );
     }
     // somebody who shares the hut brings something home as well, when they know how
     for (const p of this.folk) {

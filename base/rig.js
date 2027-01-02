@@ -647,3 +647,7 @@ void bent(inout vec3 p,inout vec3 n){
 #endif`;
 export const bentShade = /* glsl */ `${BENT}
 void main(){vec3 p=position,n=normal;bent(p,n);gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.);}`;
+// Where the shield sits on the left forearm at rest, facing outwards; crowd.js draws it there.
+export const BOARD = { at: [-0.3, 1.0, 0], out: [-1, 0, 0], r: 0.33 };
+// A tall one hangs there across the arm: how far it goes up and down from the middle of the arm when that is held in front, and half its width.
+export const TALL = { up: 0.36, low: 0.76, wide: 0.33 };

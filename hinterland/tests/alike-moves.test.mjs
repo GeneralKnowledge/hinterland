@@ -80,7 +80,7 @@ test('nobody is pushed over, stumbles or lies there like the next one, and nothi
   for (const name of Object.keys(ACTS)) {
     const actors = {},
       A = ACTS[name];
-    if (A.clock || SCENE.has(name)) continue; // done together, or a hand has to arrive on somebody
+    if (A.clock || A.covered || SCENE.has(name)) continue; // done together, a hand has to arrive on somebody, or there is a cover over it
     const all = six((id, t) => {
       if (A.loop && !A.ends) return { act: name };
       const a = (actors[id] ??= new Actor(name, { x: 0, z: 0, yaw: 0 }));

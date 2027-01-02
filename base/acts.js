@@ -173,7 +173,7 @@ export const ACTS = {
     { t: 1.5, hips: [0.02, 0.13, 0], up: [-0.03, 0.02, 1], front: [0.42, 0.9, 0.02], bend: [8, 0, -8], head: [4, 0, 34], footL: [0.02, 0.04, -0.78], footR: [0.42, 0.04, -0.66], handL: [-0.36, 0, 0.36], handR: [0.5, 0, 0.36] },
   ] },
   // on the back, hands on the belly: whoever lies under a cover, with nothing that sticks out at the sides
-  abed: { in: 0.01, stays: true, ends: 'supine', keys: [
+  abed: { in: 0.01, stays: true, ends: 'supine', covered: true, keys: [
     { t: 0.02, hips: [0, 0.13, 0], up: [0, 0.02, -1], front: [0, 1, 0], bend: [2, 0, 0], head: [6, 0, 10], footL: [0.09, 0.05, 0.86], footR: [-0.1, 0.05, 0.84], handL: [0.05, 0.22, -0.2], handR: [-0.07, 0.23, -0.14] },
     { t: 0.1, hips: [0, 0.13, 0], up: [0, 0.02, -1], front: [0, 1, 0], bend: [2, 0, 0], head: [6, 0, 10], footL: [0.09, 0.05, 0.86], footR: [-0.1, 0.05, 0.84], handL: [0.05, 0.22, -0.2], handR: [-0.07, 0.23, -0.14] },
   ] },

@@ -22,7 +22,7 @@ const { max, min, hypot, exp } = Math,
   GRIP = 0.86, // how high the hand is on a crutch
   TOP = 0.45, // and how far above that the bar under the arm
   STICK = 0.84;
-export const KINDS = ['hook', 'woodenhand', 'fork'];
+export const KINDS = ['hook', 'woodenhand', 'handfork'];
 
 export const THINGS = {
   // a forked ash pole, a bar for the hand, and one wound in rag for under the arm. The hand is at 0
@@ -81,7 +81,7 @@ export const THINGS = {
     end: [0, -0.4, 0],
   },
   // two tines, to hold down what the other hand works on
-  fork: {
+  handfork: {
     build(b) {
       cuff(b);
       stick(b, [0, -0.28, 0], [0, -0.23, 0], 0.011, I);
@@ -237,5 +237,3 @@ export class Aid {
     }
   }
 }
-// How much of a walk somebody still has with what they go about with: a part of what it was, for those who ask frail.js.
-export const carries = aids => (aids?.peg ? 0.72 : aids?.crutch?.length > 1 ? 0.45 : aids?.crutch ? 0.55 : aids?.stick ? 0.85 : 0); // prettier-ignore

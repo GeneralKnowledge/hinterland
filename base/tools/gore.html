@@ -80,7 +80,7 @@
         peg: { lost: [{ what: 'leg', side: 1, low: true, day: 0 }], aids: { peg: 1 } },
         hook: { lost: [{ what: 'arm', side: 1, low: true, day: 0 }], aids: { hand: { side: 1, kind: 'hook' } } },
         woodenhand: { lost: [{ what: 'arm', side: -1, low: true, day: 0 }], aids: { hand: { side: -1, kind: 'woodenhand' } } },
-        fork: { lost: [{ what: 'arm', side: 1, low: true, day: 0 }], aids: { hand: { side: 1, kind: 'fork' } } },
+        fork: { lost: [{ what: 'arm', side: 1, low: true, day: 0 }], aids: { hand: { side: 1, kind: 'handfork' } } },
       }).flatMap(([k, c]) => [0, 1].map(go => [k + (go ? 'walk' : ''), { does: () => {}, go: go * 0.9, ...c, aids: c.aids ?? helps({ frail: c.frail, lost: c.lost ?? [] }, 100, c.id ?? 5, { old: c.old }) }])), // prettier-ignore
     ),
     ...Object.fromEntries(

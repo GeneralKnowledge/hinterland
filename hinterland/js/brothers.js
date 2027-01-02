@@ -21,6 +21,7 @@ const { floor, hypot, sin, cos, atan2, min, max, ceil, abs } = Math,
   SORTS = ['coin', 'food', 'wood'], // what one can have in a bag
   CALL = { coin: 'coin', food: 'food', wood: 'wood' },
   of = (n, k) => (k === 'coin' ? `${n} coin` : `${n} of ${CALL[k]}`),
+  ARMS = [0x7c3a2a, 0x8f7434, 0x3d4f6c, 0x38302c, 0x4a5f3e, 0x62405a],
   WANTS = { strong: 'somebody young, with a strong back', land: 'somebody who has worked the land', craft: 'somebody who can make things with their hands' }, // prettier-ignore
   any = (l, a, b = 0) => l[floor(hash(a, b, 2117) * l.length)];
 export class Brothers {
@@ -242,7 +243,12 @@ export class Brothers {
       const b = roads.body({ id: `bound ${o.id}`, side: 'free', kind: 'helpers' }, { i: m.i, n: m.n, tier: 0, hp: m.hp ?? 1 }); // prettier-ignore
       b.party = null;
       b.bound = { o: o.id, m };
-      Object.assign(b.p, { dye: [8, 9, 11][m.i % 3], born: floor(m.born / YEAR), bound: o.id });
+      Object.assign(b.p, {
+        dye: [8, 9, 11][m.i % 3],
+        born: floor(m.born / YEAR),
+        bound: ARMS[floor(hash(o.faith.node?.length ?? 1, floor(o.since), 2160) * ARMS.length)],
+        order: o.id,
+      });
       let at;
       if (dark || rest) {
         const a = f.hut.yaw + 1.1 * ((i % SEAT.to) - 1.5);
@@ -315,10 +321,14 @@ export class Brothers {
         if (seen) return `“Not so loud.” ${seen.name} has turned round, and is looking at you both.`;
         if (m.woe < 0.15) return '“And then? There I am in the wood, with you. No. But thank you for asking.”';
         if (!this.trade.brought.room) return '“There are three behind you already. One sees you from here to the road.”';
-        this.g.along.from(p, this.sworn.serfs.leads(o, m, 'ran'));
+        this.g.along.from(p, this.trade.belongs.leads(m.i, 'ran'));
         return 'They put down what they are holding, very carefully, as if it could call out. “You go first. If a white cloak looks at us, I have never seen you.”'; // prettier-ignore
       }]); // prettier-ignore
-      return { name: `${p.name}, who belongs to ${o.name}`, text, replies };
+      return {
+        name: `${p.name}, one of ${this.trade.belongs.of(m.i)?.word ?? 'breadfolk'} of ${o.name}`,
+        text,
+        replies,
+      };
     });
   }
 
@@ -335,7 +345,7 @@ export class Brothers {
       l.push({ d: d * 0.5, label: `Talk to ${q.p.name}, of ${o.name}`, act: () => this.talk(o, q.lodge ? this.sworn.at(q.lodge)?.[1] : null, q.p) }); // prettier-ignore
     }
     for (const q of g.roads.people.list) {
-      if (!q.p.bound || q.dead || q.fray) continue;
+      if (!q.p.order || q.dead || q.fray) continue;
       const d = hypot(q.x - st.x, q.z - st.z),
         b = d < 3 && g.roads.bodies.get(q.p.id)?.bound,
         o = b && this.sworn.of(b.o);
@@ -412,20 +422,21 @@ export class Brothers {
     // and whoever belongs to them has a price
     if (o.seat?.node === h.node && o.seat.serfs.length) {
       const m = o.seat.serfs.reduce((a, q) => (q.woe > a.woe ? q : a));
-      text.push(`${o.seat.serfs.length === 1 ? 'One person belongs' : `${o.seat.serfs.length} people belong`} to this place, with what they grow.`); // prettier-ignore
+      text.push(`${o.seat.serfs.length === 1 ? 'One person belongs' : `${o.seat.serfs.length} people belong`} to this place, with what they grow. They are called ${trade.belongs.of(m.i)?.word ?? 'breadfolk'}.`); // prettier-ignore
       if ((bag.coin ?? 0) >= SEAT.price) replies.push([`Pay ${SEAT.price} coin, so that ${m.n} may go home`, () => (sworn.serfs.frees(o, m, 'you'), (bag.coin -= SEAT.price), `“${m.n}? That one is always looking at the trees.” They cross out a line in a book. It is a very full book.`)]); // prettier-ignore
     }
     if (o.seat && o.seat.node === h.node) {
       if (o.seat.serfs.length && (bag.coin ?? 0) >= SEAT.price && trade.brought.room) {
         const m = o.seat.serfs.reduce((a, q) => (q.woe > a.woe ? q : a));
-        replies.push([`Pay ${SEAT.price} coin, and take ${m.n} with you`, () => (this.g.along.from(null, sworn.serfs.leads(o, m, 'bought')), (bag.coin -= SEAT.price), `${m.n} comes out with what they have, which is a blanket. “Is that all? One line in a book?”`)]); // prettier-ignore
+        replies.push([`Pay ${SEAT.price} coin, and take ${m.n} with you`, () => (this.g.along.from(null, trade.belongs.leads(m.i, 'bought')), (bag.coin -= SEAT.price), `${m.n} comes out with what they have, which is a blanket. “Is that all? One line in a book?”`)]); // prettier-ignore
       }
       // those who walk with whoever is playing: nobody who is not grown is ever asked about
       for (const m of trade.brought.list) {
-        const n = min(sworn.serfs.pays(o, m), floor(h.coin));
-        if (!trade.brought.grown(m) || n < 1 || o.seat.serfs.length >= SEAT.most) continue;
+        const L = trade.belongs.lords().find(l => l.kind === 'order' && l.id === o.id),
+          n = trade.belongs.pays(m, L);
+        if (n < 1) continue;
         replies.push([m.of === o.id ? `Give ${m.n} back to them, for ${n} coin` : `Leave ${m.n} with them, for ${n} coin`, () => {
-          if (!trade.brought.sells(m, o, n)) return '“Not today.”';
+          if (!trade.belongs.sells(m, L)) return '“Not today.”';
           bag.coin += n;
           this.g.along.sold();
           return m.of === o.id ? `${m.n} looks at you the whole way through the gate. “Everybody will have to come and watch,” says ${p.name}. “We do not like it either.”`
@@ -448,7 +459,7 @@ export class Brothers {
 
   // ---------------------------------------------------------------- what they say
   sighs(o, n) {
-    const S = this.sworn.of(o.p.bound);
+    const S = this.sworn.of(o.p.order);
     return any(
       this.#watched(S ?? {}, o)
         ? ['Good day. I am working.', 'It is a good place. Good day.', 'Not now. Please.']

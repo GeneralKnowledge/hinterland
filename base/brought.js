@@ -58,7 +58,7 @@ export class Brought {
     return m;
   }
   // A name in a place. Whoever ran is looked for there (serfs.js).
-  #enters(m, node, why, o) {
+  enters(m, node, why, o) {
     const { trade } = this,
       q = trade.residents.enters(m.i, node, { name: m.n, age: this.age(m), why, e: m.e, ...o });
     this.#parts(m);
@@ -69,7 +69,7 @@ export class Brought {
   home(m) {
     const { trade } = this,
       to = trade.s.nodes[m.from]?.folk > 0 ? m.from : trade.nearNode(trade.node[m.from], () => true).id,
-      q = this.#enters(m, to, 'set free');
+      q = this.enters(m, to, 'set free');
     if (q && m.how !== 'asked') this.#felt(q.id, 'let go by', { good: 0.7, relief: 0.7, place: trade.node[to].name }); // prettier-ignore
     return to;
   }
@@ -78,7 +78,7 @@ export class Brought {
     const { trade } = this,
       n = trade.node[node];
     if (how !== 'place' && !this.grown(m)) return null;
-    const q = this.#enters(m, node, how === 'place' ? 'work' : 'alone', more),
+    const q = this.enters(m, node, how === 'place' ? 'work' : 'alone', more),
       e = this.#note({ place: 'found them a place', street: 'left them standing there', sold: 'sold them at a door' }[how], m, n, { node, w: how === 'street' ? 1 : 2 }); // prettier-ignore
     if (q) {
       if (how === 'place') this.#felt(q.id, 'found a place by', { good: 0.9, relief: 0.8, place: n.name });
@@ -86,6 +86,14 @@ export class Brought {
       else this.#felt(q.id, 'left behind by', { wrong: m.said === 'bound' ? 0.3 : 0.6, loss: 0.6, alone: 1, place: n.name }); // prettier-ignore
     }
     return { q, e };
+  }
+  // Somebody belongs to others from now on, and had it from the traveller. Who knew what it was is not the worst off; who was told something else does not forget it.
+  sold(id, knew, name, node) {
+    const { trade } = this,
+      place = trade.node[node].name;
+    this.#felt(id, knew ? 'brought here by' : 'sold by', { loss: knew ? 0.3 : 0.8, ...(knew ? { relief: 0.4 } : { wrong: 0.9 }), place }); // prettier-ignore
+    const near = knew ? [] : trade.residents.whose(id).filter(k => k.p && k.is !== 'house').map(k => k.id); // prettier-ignore
+    if (near.length) trade.lives.happened({ who: near, thing: 'you', living: 1, did: 'had somebody sold by', loss: 0.6, wrong: 0.7, facts: { name } }); // prettier-ignore
   }
   sells(m, o, n) {
     const { trade } = this,

@@ -504,12 +504,25 @@ const TABLE = {
     (e.inn ? T.inns?.get(e.inn) : T.works[e.node])?.tavern?.sours(e);
     if (T.needs && T.r('sea follows') < 0.4) T.needs.turn(e);
   },
+  // Who belongs to whom (bound.js). Where the other ruler is just, they think less of a city that does it; and where there are such people too, they hear how it ended
+  'born to it'(T, e, n, N) {
+    hush(T, n, 3, 0.35, 'dread');
+    T.lives.happened({ who: T.some(n.id, 5), thing: 'what was cried in the market', did: 'heard', wrong: 0.5, loss: 0.4, place: n.name }); // prettier-ignore
+    for (const side of T.sides) if (side !== N.side && (T.court(side).lord?.just ?? 0) > 0.55) T.regard(side, N.side, -0.08); // prettier-ignore
+  },
+  'land taken': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'their own land', did: 'lost', loss: 0.5, wrong: 0.4, place: n.name }), // prettier-ignore
+  unbound: (T, e, n, N) => loosed(T, e, n, N, 0.1),
+  'bonds broken': (T, e, n, N) => loosed(T, e, n, N, 0.25),
   ...AFTER, // small things that came to one person (happens.js)
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },
 };
 const small = T => T.r('larders');
+function loosed(T, e, n, N, by) {
+  T.lives.happened({ who: T.some(n.id, 6), thing: 'nobody', did: 'belonged to', relief: 0.8, good: 0.5, place: n.name }); // prettier-ignore
+  for (const side of T.sides) if (side !== N.side) T.court(side).bound.hears(by);
+}
 const someone = (T, id) => (id && T.residents.person(id) && !T.residents.person(id).gone ? [id] : []);
 // Was the traveller seen at it, where that one lives?
 const seen = (T, id) => (T.owns.r() < (T.needs?.people.watched(T.residents.person(id)?.node) ?? 0.4) ? someone(T, id) : []); // prettier-ignore

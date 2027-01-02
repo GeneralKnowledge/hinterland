@@ -322,6 +322,12 @@ export class King {
         p = all.find(p => C.post(p)) ?? all[0];
       if (p) l.push({ kind: 'plea', key: `plea${P.since}${p.id}`, also: 'plea', since: P.since, name: p.name, of: p.id, w: 1.6 + P.pressed }); // prettier-ignore
     }
+    // Those who have a third of the city working for their bread would like it to be for good; and where it is, whoever judges has to hear about it (base/bound.js)
+    const B = C.bound,
+      rich = C.houses.filter(h => h.id !== C.ruler?.house).sort((a, b) => b.coin - a.coin)[0],
+      asks = B.s.law ? C.holder('judge') : rich && C.head(rich);
+    if (asks && (B.s.law ? B.s.sour > 0.3 : B.share > 0.3) && fresh('bonds', 40))
+      l.push({ kind: 'bonds', key: 'bonds', law: !!B.s.law, name: asks.name, of: asks.id, w: 2 });
     if (G && !s.gift && day - s.since >= 1)
       l.push({ kind: 'gift', key: 'gift', name: G.name, n: Math.round(8 + S.men * 0.12), w: 2.2 });
     const T = c.told;
@@ -537,16 +543,60 @@ export class King {
           text: [
             R.over === 'bread'
               ? 'They have come for the bread. It is not that they are hungry today. It is that they had got used to not being hungry.'
-              : 'They are down there, and there are more of them than there were.',
-            M ? `They are shouting ${M}. I do not think that ${M} asked them to.` : 'They are shouting your name. It is not meant kindly.', // prettier-ignore
+              : R.over === 'bonds'
+                ? 'They have put everything down, where they stood, and come up here. All of them, with their arms in four colours. I did not know that there were so many. Nobody has ever seen them in one place.'
+                : 'They are down there, and there are more of them than there were.',
+            R.over === 'bonds' ? 'They are not shouting. I would rather they did.' : M ? `They are shouting ${M}. I do not think that ${M} asked them to.` : 'They are shouting your name. It is not meant kindly.', // prettier-ignore
           ],
           replies: [
             this.K.food > 20 && ['Open the granary', () => did[soft.calms('bread')] ?? ''],
+            R.over === 'bonds' && [
+              'Tell them that they are free to go',
+              () => {
+                this.C.bound.ends();
+                R.heat = 0.05;
+                return 'You say it. Nobody moves. Then somebody at the back asks where to, and somebody else laughs, and then they are all talking. By evening five great houses have had to light their own fires.';
+              },
+            ],
             ['Go out and speak to them', () => did[soft.calms('words')] ?? ''],
             S.men > 5 && ['Send the guard', () => did[soft.calms('guard')] ?? ''],
             ['Shut the door, and wait', () => ((R.asked = 1), 'You wait. One can hear it through the door, and later one can hear that it has stopped.')], // prettier-ignore
           ],
         };
+      }
+      case 'bonds': {
+        const { bound: B } = this.C,
+          n = Math.round(100 * B.share),
+          h = this.C.who(q.of) && this.C.house(this.C.who(q.of));
+        if (!!B.s.law !== q.law) return { who: q.name, text: ['It has been settled, I hear.'], replies: [['It has', () => `${q.name} nods, and would like to have been asked.`]] }; // prettier-ignore
+        return q.law
+          ? {
+              who: `${q.name}, who has to judge in it`,
+              text: [
+                `Three came back with the guard this week. I am to say what is done with them. They are ${B.s.word}, so they cannot be fined. They have nothing.`,
+                `It is ${n} in a hundred now. I do not say anything against it. I say only that it is ${n}, and that they can count as well.`,
+              ],
+              replies: [
+                ['Let them all go. Have it cried', () => (B.ends(), 'It is cried at noon, when they stand before the doors for their bread. Most of them stay for the bread. That evening no great house in the city has anybody to light its lamps.')], // prettier-ignore
+                ['They are to be fed better', () => ((B.s.eased = this.C.trade.day + 90), (B.s.sour = Math.max(0, B.s.sour - 0.1)), (h && this.C.angers(h, 0.05)), 'It is written down. The houses say that they have always done so.')], // prettier-ignore
+                [
+                  'They are where they belong',
+                  () => `“As you say,” says ${q.name}, and writes it down, and looks at it.`,
+                ],
+              ],
+            }
+          : {
+              who: `${q.name}, of the house of ${h?.name}`,
+              text: [
+                `${n} in a hundred of your people eat at our doors. We do not complain. We have taken them in when they had nothing. Somebody had to.`,
+                'But they go, when it suits them. One feeds a family for three years, and then there is an empty bed. It would be tidier if it were for good. And for the children. It would be for their own good, the children.',
+              ],
+              replies: [
+                ['Have it cried', () => (B.decrees(), `It is cried in the market. You had thought that there would be a noise. ${q.name} sends a goose.`)], // prettier-ignore
+                ['No', () => (h && this.C.angers(h, 0.15), `“It was only a thought,” says ${q.name}. There are five houses where it was only a thought.`)], // prettier-ignore
+                ['Nobody belongs to anybody. Let them go', () => (B.ends(), `${q.name} does not understand at first. Then ${q.name} does. By evening there are people standing in the lanes with a blanket each, looking at the sky.`)], // prettier-ignore
+              ],
+            };
       }
       case 'plea': {
         const { soft } = this.C,

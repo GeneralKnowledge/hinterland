@@ -569,13 +569,36 @@ export function told(e, name, when) {
     case 'no more bread':
       return up(`${e.empty ? `${to} had no more bread to give away` : `${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} stopped the bread for the poor of ${to}`}${e.name && e.name !== 'you' ? `, which had been the doing of ${e.name}` : ''}.`); // prettier-ignore
     case 'riot':
-      return up(`the streets of ${to} were full of people who ${e.over === 'bread' ? 'wanted their bread' : 'had had enough'}${e.name && e.name !== 'you' ? `, and shouted the name of ${e.name}` : ''}.`); // prettier-ignore
+      return up(`the streets of ${to} were full of people who ${{ bread: 'wanted their bread', bonds: 'belong to somebody else’s house, and had put down what they were carrying' }[e.over] ?? 'had had enough'}${e.name && e.name !== 'you' ? `, and shouted the name of ${e.name}` : ''}.`); // prettier-ignore
+    // who belongs to whom (base/bound.js)
+    case 'gave their hands':
+      return up(`${e.name} of ${to}${e.n > 1 ? `, and the ${e.n - 1} who live with them,` : ''} ${{ debt: 'owed more than they had', hunger: 'had nothing left to eat', roof: 'had nowhere to sleep' }[e.what] ?? 'had no choice'}, and belong${e.n > 1 ? '' : 's'} to the house of ${e.by} now. They get bread there, and a roof.`); // prettier-ignore
+    case 'most are bound':
+      return up(`somebody in ${to} counted, and more than half of the city works for bread and a roof in the great houses. They are called ${e.what}. Nobody had decided it.`); // prettier-ignore
+    case 'born to it':
+      return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} had it cried in ${to} that the ${e.what.replace(/^the /, '')} belong to their houses for good, and their children after them.`); // prettier-ignore
+    case 'taken for it':
+      return up(`the house of ${e.by} took ${e.n} people of ${to} for its own. They were not asked.`);
+    case 'land taken':
+      return up(`the house of ${e.by} owns the land of ${to} now. The family may stay, and pays for it.`);
+    case 'ran from their lord':
+      return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} others` : ''} went out of ${to} ${e.helped === 'you' ? 'behind you' : 'by night'}. They belonged to the house of ${e.of}.`); // prettier-ignore
+    case 'fetched back':
+      return up(`${e.name} had run from the house of ${e.of} in ${to}, and was fetched back before noon.`);
+    case 'bought out':
+      return up(`${e.by === 'you' ? 'you' : e.by === e.soul ? 'they themselves' : 'somebody'} paid the house of ${e.of} in ${to}, and ${e.name} ${e.n > 1 ? 'and everybody they live with are their' : 'is their'} own master${e.n > 1 ? 's' : ''} again.`); // prettier-ignore
+    case 'unbound':
+      return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} had it cried in ${to} that nobody belongs to anybody. ${e.n} people stood about, and did not know where to go.`); // prettier-ignore
+    case 'bonds broken':
+      return up(`the guard of ${to} stood aside, and ${e.n} people who had belonged to the great houses went in and ate at their tables. Nobody belongs to anybody there now.`); // prettier-ignore
     case 'gave them bread':
       return up(
         `${e.by === 'you' ? 'you' : e.by} had the granary of ${to} opened for the crowd, and it went home.`,
       );
     case 'would not strike':
-      return up(`${e.by}, who commands the guard of ${to}, would not strike people who wanted bread.`);
+      return up(
+        `${e.by}, who commands the guard of ${to}, would not strike ${e.over === 'bonds' ? 'them. Some of them were family' : 'people who wanted bread'}.`,
+      );
     case 'put down':
       return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} sent the guard into the crowd in ${to}. ${e.n === 1 ? 'One of them did not get up' : `${e.n} did not get up`}.`); // prettier-ignore
     case 'spoke against':

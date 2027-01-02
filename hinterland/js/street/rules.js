@@ -1639,7 +1639,7 @@ export class Street {
   // have a room of their own, o, and its first rent; 'street': neither; 'lantern': see bawdy.js }. Gives back their number, or null.
   settles(q) {
     const { s } = this,
-      { how, h: into, o: room } = q.street,
+      { how, h: into, o: room, sold } = q.street,
       to = how === 'hand' ? s.houses[into] : null;
     if (how === 'lantern') return this.bawdy.brought(q);
     if (how === 'hand' && !this.hires(q.age).includes(to)) return null;
@@ -1653,8 +1653,7 @@ export class Street {
     if (to) p.guest = true;
     else Object.assign(h, { coin: q.coin * PENCE, bread: how === 'street' ? 0 : 4 });
     h.likes.you = cap((h.likes.you ?? 0) + (how === 'street' ? (sold ? -1 : -0.6) : to ? 0.1 : 0.6), -1, 1);
-    const { sold } = q.street,
-      e = this.tell(sold ? 'walked out of there' : how === 'street' ? 'left here' : 'brought here', { by: p.id, to: to ? this.head(to).id : undefined, place: h.home, what: h.trade, w: how === 'street' ? 3 : 2 }); // prettier-ignore
+    const e = this.tell(sold ? 'walked out of there' : how === 'street' ? 'left here' : 'brought here', { by: p.id, to: to ? this.head(to).id : undefined, place: h.home, what: h.trade, w: how === 'street' ? 3 : 2 }); // prettier-ignore
     if (how === 'street') h.fell = e;
     else if (!to) h.came = e;
     this.#arrives(p, sold && s.houses[sold]);

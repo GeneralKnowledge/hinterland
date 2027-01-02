@@ -51,6 +51,7 @@ import { Driven } from './driven.js';
 import { Collectors } from './collectors.js';
 import { Sworn } from './sworn.js';
 import { Brought } from './brought.js';
+import { Belongs } from './belongs.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
@@ -166,6 +167,7 @@ export class Trade {
       renamed: (a, b) => Object.values(ledger?.s.made ?? {}).forEach(o => o.owner === a && (o.owner = b)),
     }); // cabins and what else was built by hand (ledger.js) // prettier-ignore
     this.brought = new Brought(this); // who walks with whoever is playing, and has no other place (brought.js)
+    this.belongs = new Belongs(this); // everybody who belongs to somebody, be it a great house or an order (belongs.js)
     this.sworn = new Sworn(this); // an order of some faith that keeps the roads, and coin (sworn.js)
     this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
     this.owns.add('kept', (this.kept = new Kept(this, THINGS)).owned); // a few things that stay the same thing, whoever has them (kept.js)

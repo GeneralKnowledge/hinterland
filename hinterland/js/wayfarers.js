@@ -1018,7 +1018,7 @@ export class Wayfarers extends Part {
     if (r && this.strangers) return this.strangers.says(r, n);
     const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
-    if (o.p.bound && !this.minds.afraid(o.p)) return this.g.brothers.sighs(o, n);
+    if (o.p.order && !this.minds.afraid(o.p)) return this.g.brothers.sighs(o, n);
     return this.minds.talk(
       o.p,
       n,
@@ -1160,6 +1160,13 @@ export class Wayfarers extends Part {
             'sent from court',
             'no more bread',
             'riot',
+            'most are bound',
+            'born to it',
+            'taken for it',
+            'land taken',
+            'ran from their lord',
+            'unbound',
+            'bonds broken',
             'gave them bread',
             'would not strike',
             'put down',

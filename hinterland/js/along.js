@@ -39,6 +39,7 @@ export class Along {
     b.bound = null;
     b.along = m;
     delete b.p.bound;
+    delete b.p.order;
     Object.assign(b.p, { dye: [8, 9, 11][m.i % 3], born: floor(m.born / YEAR) });
     return b;
   }

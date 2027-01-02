@@ -47,6 +47,8 @@ export function residents(g, trade) {
     trade.sworn.also = () => village.L ? followings(village, { [village.L.at.town]: OWN[0], [village.L.at.village]: OWN[1] }) : []; // prettier-ignore
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
   for (const c of g.cities ?? []) c.pit?.tells(trade.works[c.name]?.pit);
+  // the court has to know the households before its first day, for some of them may belong to somebody (base/bound.js)
+  for (const c of g.cities ?? []) void c.thousand?.bonds;
   // who comes into the tavern without a coin, and with something under their coat
   for (const c of g.cities ?? []) {
     const W = trade.works[c.name];
@@ -211,6 +213,7 @@ export function residents(g, trade) {
       takes(node, q) {
         if (node !== city.name) return null;
         if (!q.street) return city.thousand?.takes(q) ?? null;
+        if (q.street.how === 'bound') return city.thousand?.handed(q) ?? null;
         const id = S()?.settles(q);
         return id ? `${city.name}:${BODY + id}` : null;
       },

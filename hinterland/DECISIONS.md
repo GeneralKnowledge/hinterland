@@ -944,3 +944,20 @@ all trade goods", "work as a brotherhood and fight as a team", and whose places 
 - **Both are true.** The same order keeps people alive on the road and holds people who may not go. The game takes no side: villagers see both, each by what they were there for.
 - **It can end.** Where it is too much for too many and most brothers are out, they rise, and either win or do not. A crown that owes an order too much may seize its houses instead of paying.
 - **The traveller** may leave things with them, trade, pay so that one of the bound goes home, or show one the way out while no brother is near enough to see it. Killing one of them, or one of theirs, closes their doors for a year.
+
+## People who belong to a house (Reuben, 2 January 2027)
+
+Reuben: "a very strict class system there where lots of the jobs are kind of paid in food, essentially, food and housing", a ruling and a middle class of "small percent, 10, 20% of the population, everybody else,
+plebs, who kind of live this servitude lifestyle, especially in the cities, but also maybe even in the rural areas, because the really high class people would probably own all that land".
+
+- **No city is made like that; it becomes like that.** Everywhere a few families have given their hands to a great house for bread and a roof, and mostly work it off. Where the ruler and the great houses are greedy and not
+  just, more are taken than let go, and the more there are the less anybody thinks of it (`#falls` and `#kept` in `base/bound.js`). From a third on somebody may have it cried that it is for good, and for the children.
+  One city in eight has been like that for as long as anybody knows, so that one can come to one. In twenty years about one in five is or becomes so; most never do.
+- **Three kinds of people:** the five great houses; about a fifth who are their own masters (who guards, counts, buys and sells for them); and four fifths who belong to somebody.
+- **They are not called slaves,** because Reuben was not sure. Each city has its own word: breadfolk, the kept, house people, the bound. It is one list, `WORDS`.
+- **The mark is cloth, not iron:** undyed wool, and the forearms in the colour of their house. One sees from across the market whose somebody is, and how many of them there are.
+- **They earn no coin.** What their work brings pays their bread, and the little that is over is the house's. So the great houses grow rich on it, slowly, and nothing is made out of nothing.
+- **The land goes the same way.** A great house buys a farm under the family that works it, who stay and pay. Land that falls to the other side in a war is lost to them.
+- **It can end four ways:** they work it off or are bought free, they run, whoever rules lets them all go, or they stand up at once and the guard will not strike, because by then half of the guard has family among them. Mostly the guard does strike.
+- **Whoever plays the ruler decides for themselves,** and is asked. Children are never shown being hurt by it, and sexual violence is not in it.
+- Not there yet: villages (Birchholt, Ashcote) and the two full streets know nothing of it.

@@ -17,6 +17,7 @@
 //            of them at the end }]  everybody who ever ruled here, the last one last; to and went are missing for whoever rules now
 //   soft    who is loved, who has whose ear, bread for the poor and riots (softly.js)
 //   style   what they wear and whose taste it is (fashion.js)
+//   bound   how many belong to the great houses, whose land is whose, and the law about it (bound.js)
 //   ways    what is done there as in a far land somebody came from, and how far down that goes (manners.js)
 //   backers anybody else who has a say when a ruler is chosen, as `#backers` lists them: a faith, a guild, whoever is playing
 // Chance comes from the stream 'court'. Events are in the ledger; `quiet` marks what happened behind a door, and is not talked about.
@@ -29,6 +30,7 @@ import { Manners } from './manners.js';
 import { Softly } from './softly.js';
 import { sexOf } from './clothes.js';
 import { Dear } from './dear.js';
+import { Bound } from './bound.js';
 import { because } from './ledger.js';
 
 export const POSTS = {
@@ -59,6 +61,7 @@ export class Court {
     this.soft = new Softly(this); // alms, friendships, who is talked round, and the crowd
     const begun = this.S.court;
     this.ways = new Manners(this);
+    this.bound = new Bound(this); // who works for a great house for bread and a roof
     this.S.court ?? this.#begin();
     this.fashion = new Fashion(this);
     if (!begun) this.ways.begin();
@@ -284,6 +287,7 @@ export class Court {
     this.fashion.dawn();
     this.ways.dawn();
     this.dear.dawn();
+    this.bound.dawn();
   }
   #lives() {
     const { c, S } = this;

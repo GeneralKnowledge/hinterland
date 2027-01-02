@@ -124,9 +124,7 @@ export class Serfs {
     this.#in(o, m);
     const d = this.#note('was sold to them', o, { by: 'you', to: i, name: n, ...trade.residents.soul(m), what: o.name, how: knew ? 'knew' : 'did not know', n: pays, w: knew ? 1 : 2, why: because(e) }); // prettier-ignore
     m.e = d?.id;
-    trade.lives.happened({ who: [i], thing: 'you', living: 1, did: knew ? 'brought here by' : 'sold by', loss: knew ? 0.3 : 0.8, ...(knew ? { relief: 0.4 } : { wrong: 0.9 }), place: trade.node[seat.node].name }); // prettier-ignore
-    const near = knew ? [] : trade.residents.whose(i).filter(k => k.p && k.is !== 'house').map(k => k.id); // prettier-ignore
-    if (near.length) trade.lives.happened({ who: near, thing: 'you', living: 1, did: 'had somebody sold by', loss: 0.6, wrong: 0.7, facts: { name: n } }); // prettier-ignore
+    trade.brought.sold(i, knew, n, seat.node);
     return d;
   }
   // One of their own, who had got away. n: what whoever brought them has for it.

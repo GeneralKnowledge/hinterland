@@ -6,6 +6,7 @@
 //   new Households(at)   at: what the place says and does:
 //     s() the saved part, r() chance, day(), made(ref) => { name, born, sex, hues } of those who were there from the beginning, called(r) a name for somebody new,
 //     blood(ref, parents) => hues, hunger() 0 to 1, dies(ref, how), grows(ref, house): a child who can have a place among the children, works(ref, house): somebody who wants work,
+//     orphans(id): which house takes the children of that one, who have nobody left; one of the kind 'street' has no rooms (hinterland/js/astray.js);
 //     rests(ref, house): somebody who is getting too old for theirs; roof() 0 to 1: how likely two who marry find rooms, crowd() 0 to 1: how much too many there are for the place (they marry later and fall ill sooner), earns(ref): have they work; room(house): which rooms a new house of their people gets, ends(house, heir)
 //   begin([{ folk: [ref], at, kind, rich }]) once. ref: under which name somebody is known there: for good, whatever they come to do.
 //   step(day)            every day
@@ -125,6 +126,10 @@ export class Households {
     this.seen = null;
     for (const [id, h] of Object.entries(s.homes)) {
       if (!this.lives(h)) continue;
+      if (h.k === 'orphans') {
+        h.line = this.person(h.f[0]).name;
+        continue; // they are nobody's there, and not each other's brothers and sisters
+      }
       const l = h.f.filter(p => this.age(p) >= 17);
       // two of them, if there are two who could be
       for (const a of l)
@@ -201,18 +206,18 @@ export class Households {
     const { at } = this,
       h = this.homes[id];
     if (!h) return;
-    if (h.f.length && this.grown(h).length) return;
+    if (h.f.length && (h.k === 'street' || this.grown(h).length)) return; // who has no roof has nobody to lose
     const kids = [...h.f],
       kin = this.near(id).filter(k => this.grown(this.homes[k]).length && this.lives(this.homes[k])),
       to = kin.find(k => this.homes[k].f.length < 9) ?? kin[0];
     if (kids.length) {
-      const into = to ?? at.orphans();
+      const into = to ?? at.orphans(id);
       if (into === undefined || into === null || into === id || !this.homes[into]) return; // they stay together as they are
       for (const p of kids) {
         this.#out(p, id);
         this.joins(p, into, true);
       }
-      this.notes(this.homes[into], 'taken in', ...kids.slice(0, 2).map(p => this.person(p).name));
+      if (this.homes[into].k !== 'street') this.notes(this.homes[into], 'taken in', ...kids.slice(0, 2).map(p => this.person(p).name));
     }
     at.ends?.(id, h, to ?? null);
     delete this.homes[id];

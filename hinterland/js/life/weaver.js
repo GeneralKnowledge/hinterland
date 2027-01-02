@@ -1,5 +1,5 @@
 // A weaver: a piece takes days and keeps for years, so what counts is what the wool cost and who wants a coat. What a shop is, is in maker.js.
-import { ceil, floor, min, n1, round } from './worker.js';
+import { floor, n1, round } from './worker.js';
 import { Maker } from './maker.js';
 
 export class Weaver extends Maker {
@@ -24,6 +24,7 @@ export class Weaver extends Maker {
     order: 1,
     days: 12,
     lot: 1,
+    from: { of: 'wool', as: 'wool', coin: 1.3, low: 5, one: 'a bale of wool', said: 'It is light for its size, and it is a large size.' },
     wakes: 'Morning. There is light enough to see a thread.',
     none: 'There is no wool. The loom stands there like a bed nobody sleeps in.',
     thins: 'Leave out every sixth thread',
@@ -48,20 +49,4 @@ export class Weaver extends Maker {
       return n > 0 && [`Carry your ${n1(n, 'bale')} of wool in`, () => ((o.b.mat += n), (o.bag.wool = 0), 'Now it smells of the village in here.')];
     },
   }; // prettier-ignore
-  // Where sheep are, wool costs half of what it costs in the city.
-  hands(st) {
-    const l = super.hands(st),
-      n = this.here,
-      K = n?.kind === 'town' && this.trade.s.nodes[n.id].stock;
-    if (K && (K.wool ?? 0) >= 1 && (this.bag.wool ?? 0) < 4) {
-      const coin = ceil(1.3 * (K.wool < 5 ? 1.4 : 1));
-      if (this.bag.coin >= coin) l.push({ d: 1.1, label: `Buy a bale of wool, ${coin} coin`, act: () => {
-        K.wool -= 1;
-        this.trade.purses.put(n.id, this.spend('wool', coin));
-        this.bag.wool = min(4, (this.bag.wool ?? 0) + 1);
-        this.g.hint('It is light for its size, and it is a large size.', 5);
-      } }); // prettier-ignore
-    }
-    return l;
-  }
 }

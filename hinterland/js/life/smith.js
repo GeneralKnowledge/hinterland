@@ -1,5 +1,5 @@
 // A smith: iron from the mines, charcoal from the wood, and customers who are all known. Whoever in the city works with something sharp comes when it is blunt, farms come for a plough,
-// and when there is a war the city itself comes, for spears. What a shop is, is in maker.js; who needs what, in js/shops.js (edges, sells).
+// and when there is a war the city itself comes, for spears. What a shop is, is in maker.js; who needs what, in js/shops.js (WORN, lacking, sells).
 import { TRADES } from 'base/counter.js';
 import { ceil, floor, min, n1, round } from './worker.js';
 import { Maker } from './maker.js';
@@ -38,6 +38,8 @@ export class Smith extends Maker {
     order: 2,
     days: 8,
     lot: BAR,
+    lacks: NEEDS,
+    from: { of: 'iron', as: 'iron', coin: 1.2, low: 6, one: 'a bar of iron', said: 'You know at once why everybody else lets it come on a cart.' },
     wakes: 'Morning. Under the ash it is still red.',
     none: 'There is no iron, or nothing to make it hot with. You could hit the anvil, and it would sound like work.',
     thins: 'Fold old iron into the new',
@@ -61,42 +63,18 @@ export class Smith extends Maker {
       return n > 0 && [`Carry your ${n1(n, 'bar')} of iron in`, () => ((o.b.mat += n), (o.bag.iron = 0), 'It falls where it always falls. There is a hole in the floor by now.')];
     },
   }; // prettier-ignore
-  // Who wants something by a day is somebody who needs it: the city in a war, or whoever has gone on with something blunt. Only then whoever has the coin.
+  // In a war the city itself comes first.
   asked() {
-    const { b, trade, side, people, s, market } = this,
-      price = TRADES.smith.price,
-      due = this.day + 8;
+    const { trade, side, s, market } = this;
     if (trade.s.war && trade.sides.some(o => o !== side && trade.atWar(side, o)) && (s.armed ?? -99) < this.day - 16)
-      return { id: null, name: 'Somebody from the armoury', n: SPEARS, coin: ceil(SPEARS * price * 1.2), due, arms: true, what: 'four spears', text: `“Four spears,” says the one from the armoury. “In eight days. ${market.name} pays. Ask anybody.”` }; // prettier-ignore
-    const o = people.shops.blunt.find(o => o.i !== s.i && (people.of(o.id)?.coin ?? 0) >= price);
-    if (!o) return super.asked();
-    const [what, says] = NEEDS[o.c];
-    return { id: o.id, i: o.i, name: o.name, n: 1, coin: ceil(price * b.dear * 1.1), due, what, text: `“${says}” ${o.name} wants ${what}.` }; // prettier-ignore
+      return { id: null, name: 'Somebody from the armoury', n: SPEARS, coin: ceil(SPEARS * TRADES.smith.price * 1.2), due: this.day + 8, arms: true, what: 'four spears', text: `“Four spears,” says the one from the armoury. “In eight days. ${market.name} pays. Ask anybody.”` }; // prettier-ignore
+    return super.asked();
   }
   given(o) {
-    if (o.i !== undefined) this.people.shops.sharp(o.i);
+    super.given(o);
     if (!o.arms) return;
     this.s.armed = this.day;
     const S = this.trade.s.sides[this.side];
     S.arms = min(170, S.arms + o.n);
-  }
-  came(o) {
-    return o.c === 'farm' ? super.came(o) : `${o.name} was here, and wanted ${NEEDS[o.c][0]}.`;
-  }
-  // Where it is dug, iron costs half of what it costs in the city; but one has to make it hot all the same.
-  hands(st) {
-    const l = super.hands(st),
-      n = this.here,
-      K = n?.kind === 'town' && this.trade.s.nodes[n.id].stock;
-    if (K && (K.iron ?? 0) >= 2 && (this.bag.iron ?? 0) < 4) {
-      const coin = ceil(1.2 * (K.iron < 6 ? 1.5 : 1));
-      if (this.bag.coin >= coin) l.push({ d: 1.1, label: `Buy a bar of iron, ${coin} coin`, act: () => {
-        K.iron -= 1;
-        this.trade.purses.put(n.id, this.spend('iron', coin));
-        this.bag.iron = min(4, (this.bag.iron ?? 0) + 1);
-        this.g.hint('You know at once why everybody else lets it come on a cart.', 5);
-      } }); // prettier-ignore
-    }
-    return l;
   }
 }

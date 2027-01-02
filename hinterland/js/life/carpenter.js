@@ -1,7 +1,7 @@
 // A carpenter: timber that comes on the carts or off one's own shoulder, and houses in which something has happened. Who marries needs a chest, who is born a cradle, and who has died a
 // coffin, and that one can't wait. Farms come for carts and looms. What a shop is, is in maker.js; who needs what, in js/shops.js (needs, waiting, sells).
 import { TRADES } from 'base/counter.js';
-import { ceil, floor, max, min, n1, round } from './worker.js';
+import { floor, min, n1, round } from './worker.js';
 import { Maker } from './maker.js';
 
 const LOG = 0.1, // of what the bench counts in, out of one armful of one's own wood
@@ -39,6 +39,8 @@ export class Carpenter extends Maker {
     order: 2,
     days: 8,
     lot: 1,
+    events: ASKS,
+    came: CAME,
     wakes: 'Morning. It smells of resin, and so do you.',
     none: 'There is not a board left that is longer than your arm.',
     thins: 'Use green wood',
@@ -63,25 +65,4 @@ export class Carpenter extends Maker {
       return n > 0 && [`Saw ${n1(n, 'armful')} of your own wood into boards`, () => ((o.bag.wood -= n), (o.b.mat += n * LOG), 'It is still wet, and cries when the saw goes in. In a week it will not.')];
     },
   }; // prettier-ignore
-  // Houses in which something has happened ask first, those with the least time before the others.
-  asked() {
-    const { b, people } = this,
-      o = people.shops.waiting.find(o => o.name && (people.of(o.id)?.coin ?? 0) >= 2);
-    if (!o) return super.asked();
-    const coin = min(ceil(o.n * TRADES.carpenter.price * b.dear), floor(people.of(o.id).coin)),
-      left = max(1, o.k === 'died' ? min(3, o.left) : 8);
-    return { id: o.id, name: o.name, n: o.n, coin, due: this.day + left, what: o.what, k: o.k, q: o.q, text: ASKS[o.k](o, n1(left, 'day')) }; // prettier-ignore
-  }
-  promised(o) {
-    if (!o.q) return;
-    this.people.shops.promised(o.q);
-    delete o.q;
-  }
-  given(o) {
-    if (o.k !== 'died') return;
-    this.trade.lives.happened({ who: [o.id], to: 'you', living: 1, did: 'helped', good: 0.4, relief: 0.4, place: this.market.name }); // prettier-ignore
-  }
-  came(o) {
-    return CAME[o.c]?.(o) ?? super.came(o);
-  }
 }

@@ -34,10 +34,15 @@ const { Trade } = await import('base/trade.js'),
   };
 
 test('somebody can live out there alone, and it may stay so, end or grow', () => {
-  // three worlds, and if none of it went one of the two ways there, some more
+  // three worlds, and if one of the ways it can go is missing there, some more
   const both = () => {
     const l = worlds.flatMap(w => Object.values(w.most));
-    return l.some(n => n === 1) && l.some(n => n > 2);
+    return (
+      l.some(n => n === 1) &&
+      l.some(n => n > 2) &&
+      worlds.some(w => w.t.bands.list.some(b => b.first && b.men.length === 1 && t0(b) > 40)) &&
+      worlds.some(w => w.all.some(e => e.kind === 'lives with'))
+    );
   };
   for (let seed = 4; seed <= 9 && !both(); seed++) worlds.push(live(seed));
   const grew = worlds.flatMap(w => Object.values(w.most)),

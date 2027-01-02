@@ -23,6 +23,16 @@ import { Baker } from './life/baker.js';
 import { Weaver } from './life/weaver.js';
 import { Smith } from './life/smith.js';
 import { Carpenter } from './life/carpenter.js';
+import { Cobbler } from './life/cobbler.js';
+import { Cooper } from './life/cooper.js';
+import { Potter } from './life/potter.js';
+import { Butcher } from './life/butcher.js';
+import { Cook } from './life/cook.js';
+import { Fletcher } from './life/fletcher.js';
+import { Mason } from './life/mason.js';
+import { Spinner } from './life/spinner.js';
+import { Mercer } from './life/mercer.js';
+import { Maker } from './life/maker.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
@@ -31,22 +41,9 @@ import { Village } from './village.js';
 import { WORLDS, kept, fitting } from './worlds.js';
 import { VERSION } from './game/state.js';
 
-export const KINDS = [
-    Farmer,
-    Hunter,
-    Guard,
-    Innkeeper,
-    Baker,
-    Weaver,
-    Smith,
-    Carpenter,
-    Fisher,
-    Merchant,
-    Keeper,
-    Bandit,
-    Boxer,
-    King,
-  ], // each begins in the best of many worlds
+export const CRAFTS = [Baker, Weaver, Smith, Carpenter, Cobbler, Cooper, Potter, Butcher, Cook, Fletcher, Mason, Spinner, Mercer],
+  KINDS = [Farmer, Hunter, Guard, Innkeeper, ...CRAFTS, Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
+  CRAFT = 'Somebody with a craft',
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -89,15 +86,23 @@ export class Life {
       [
         { act: [Villager.title, () => this.people(o)], icon: 'nobody' },
         { text: '', small: Villager.about },
-        ...KINDS.flatMap(K => [
+        ...KINDS.filter(K => !CRAFTS.includes(K)).flatMap(K => [
           { act: [K.title, () => this.begin(K, o)], icon: K.id },
           { text: '', small: K.about },
-        ]),
+          ...(K === Innkeeper ? [{ act: [CRAFT, () => this.#crafts(CRAFTS, K => this.begin(K, o), () => this.choose(o))], icon: 'smith' }, { text: '', small: 'A bench, a shelf and a till in a city, and people who need what you make. There are thirteen of them, from baker to mercer.' }] : []),
+        ]), // prettier-ignore
         { act: ['Nobody in particular', () => (this.#forget(), o.nobody())], quiet: true, icon: 'nobody' },
         { text: '', small: 'A cloak, an axe, and every road there is.' },
       ],
       () => (this.#forget(), o.back?.()),
     );
+  }
+  // Those who make something and sell it: too many for the first page.
+  #crafts(l, begins, back) {
+    this.#page(CRAFT, [
+      ...l.flatMap(K => [{ act: [K.title, () => begins(K)], icon: K.id }, { text: '', small: K.about }]),
+      { act: ['Somebody else', back], quiet: true, icon: 'nobody' },
+    ]); // prettier-ignore
   }
   // Somebody waits, and is told so.
   moment(title, text) {
@@ -215,14 +220,17 @@ export class Life {
   }
   #inhabit(w, o) {
     const { g } = this,
-      back = () => this.#inhabit(w, o);
+      back = () => this.#inhabit(w, o),
+      can = KINDS.filter(K => !w.not?.includes(K.id) && (K.can?.(g) ?? true)),
+      crafts = can.filter(K => CRAFTS.includes(K));
     this.#page(w.title, [
       ...w.tells.map(text => ({ text })),
       {
         act: ['Somebody of Birchholt or Ashcote', () => this.#cast(best(g.village.L), o, back)],
         icon: 'nobody',
       },
-      ...KINDS.filter(K => !w.not?.includes(K.id) && (K.can?.(g) ?? true)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })), // prettier-ignore
+      ...can.filter(K => !CRAFTS.includes(K)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })),
+      ...(crafts.length ? [{ act: [CRAFT, () => this.#crafts(crafts, K => this.#is(K, o), back)], icon: 'smith' }] : []),
       { act: ['Nobody in particular', () => this.#passes(w, o)], quiet: true, icon: 'nobody' },
       { text: '', small: 'A cloak, an axe, and every road there is.' },
     ]);
@@ -365,12 +373,7 @@ export class Life {
     return !!this.now?.strike?.();
   }
   hands(st) {
-    return [
-      ...(this.now?.hands?.(st) ?? []),
-      ...(this.free
-        ? [Guard, Innkeeper, Baker, Weaver, Smith, Carpenter].flatMap(K => K.joins(this.g, st))
-        : []),
-    ];
+    return [...(this.now?.hands?.(st) ?? []), ...(this.free ? [...[Guard, Innkeeper].flatMap(K => K.joins(this.g, st)), ...Maker.joins(this.g, st, CRAFTS)] : [])];
   }
   says(...of) {
     return this.now?.says?.(...of) ?? null;

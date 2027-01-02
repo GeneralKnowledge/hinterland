@@ -19,7 +19,7 @@ const world = seed => {
     residents({ st: { bag: {} }, cities: [{ name: 'meridian', side: trade.s.nodes.meridian.side, thousand: T }] }, trade); // prettier-ignore
     return { trade, T };
   },
-  goods = N => JSON.stringify(N.stock);
+  goods = ({ stock: { clay, stone, ...l } }) => JSON.stringify(l); // clay and stone are dug every day
 // the whole of it once, for every question below
 const { trade, T } = world(7),
   N = trade.s.nodes.meridian,
@@ -30,7 +30,7 @@ const { trade, T } = world(7),
   trade.s.t = step * 300;
   void T.hold;
   // nothing for the crafts that keep books (base/counter.js): what they use up in a day is not what is asked here
-  for (const k of ['food', 'wool', 'iron', 'wood']) N.stock[k] = 0.5;
+  for (const k of ['food', 'wool', 'iron', 'wood', 'wares', 'hides', 'clay', 'stone']) N.stock[k] = 0.5;
   trade.ledger.hears('test', e => {
     deeds.push(e);
     if (/the shop$|a shop$/.test(e.kind)) moves.push([e, goods(N), trade.purses.all]);

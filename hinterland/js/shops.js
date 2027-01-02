@@ -6,7 +6,7 @@
 //   knew it or null, the house they come from]], shut: the day it closed, was: who had it then, k: how good whoever has it is, where that is not
 //   yet all there is to know, called: [whose name has stuck to it, for how many years they had it] } }
 import { FIT, LONG, custom, does, follows, lacks } from 'base/succession.js';
-import { TRADES, book, draws, fills, gets, makes, share, works } from 'base/counter.js';
+import { TRADES, USUAL, book, costs, draws, fills, gets, makes, share, works } from 'base/counter.js';
 import { HOUSEHOLD, RECIPES } from 'base/workshops.js';
 import { because } from 'base/ledger.js';
 import { hash } from 'base/random.js';
@@ -16,12 +16,26 @@ const { floor, max, min } = Math,
   WEEK = 8,
   BEFORE = 4, // how many of those who had it are remembered
   STICKS = 8, // years somebody has to have had it until the place is called after them, whoever works there by then
-  NEEDS = { carpenter: 'wood', cooper: 'wood', fletcher: 'wood', smith: 'iron' }, // what cannot be made out of nothing
-  EDGED = ['carpenter', 'cooper', 'mason', 'cobbler', 'butcher', 'cook', 'fletcher'], // whose work wants iron tools
-  EDGE = 48, // days one of them lasts
+  NEEDS = { carpenter: 'wood', cooper: 'wood', fletcher: 'wood', smith: 'iron', cobbler: 'hides', potter: 'clay', mason: 'stone', mercer: 'wares' }, // what cannot be made out of nothing
   USED = { smith: 'smithed', carpenter: 'hewn' }, // where it is written down how much of the city's iron and wood they have had
-  // what comes to a house with what happens there: what it needs of a carpenter, how many pieces that is, and for how many days they wait until they do without
-  NEEDED = { died: ['a coffin', 2, 4], wed: ['a chest', 3, 24], born: ['a cradle', 1, 16] },
+  DUG = { clay: 0.0007, stone: 0.0009 }, // a day for everybody who lives there, out of the ground before the gates, and nothing while it is frozen
+  HEAP = 25,
+  // What comes to a house with what happens there: [of which craft, what, how many pieces that is, for how many days they wait until they do without, how many of ten want it]
+  NEEDED = {
+    died: [['carpenter', 'a coffin', 2, 4, 10], ['cook', 'supper for afterwards', 4, 5, 6], ['mason', 'a stone with a name on it', 2, 40, 3]],
+    wed: [['carpenter', 'a chest', 3, 24, 10], ['butcher', 'a pig', 4, 6, 7], ['potter', 'bowls for two', 4, 20, 10], ['mercer', 'ribbons', 3, 8, 7], ['cobbler', 'shoes to be married in', 1, 12, 8]],
+    born: [['carpenter', 'a cradle', 1, 16, 10], ['spinner', 'wool for a shawl', 1, 16, 7]],
+  },
+  // What is worn out by somebody's work: for whom, after how many days, how many pieces. Until they have it they get less done.
+  WORN = {
+    smith: { for: ['carpenter', 'cooper', 'mason', 'cobbler', 'butcher', 'cook', 'fletcher'], days: 48, n: 1 },
+    cooper: { for: ['butcher', 'baker', 'cobbler', 'potter'], days: 60, n: 1 },
+    potter: { for: ['cook', 'baker', 'butcher'], days: 32, n: 3 },
+    mason: { for: ['baker', 'potter', 'smith'], days: 96, n: 2 },
+    spinner: { for: ['weaver'], days: 8, n: 2 }, // or they have to spin it themselves, in the evening
+    cobbler: { for: ['guard', 'carrier'], days: 192, n: 1 }, // who walks for a living
+  },
+  WALL = { days: 4, n: 1, war: 3, arms: 1 }, // sheaves of arrows for the city's own, and how much an armoury is the better for one
   // what a city makes, and how many of each it wants for a hundred people
   KINDS = { carpenter: 1.3, cooper: 0.9, baker: 1, weaver: 0.7, potter: 0.9, mason: 1, cobbler: 1.5, fletcher: 0.5, smith: 1, butcher: 1.1, spinner: 1, cook: 1.3, mercer: 0.9 }, // prettier-ignore
   STALL = { stall: 9.6 },
@@ -30,7 +44,8 @@ const { floor, max, min } = Math,
   PUPIL = { 700: 'tavern', 702: 'smithy' };
 export const MAKERS = Object.keys(KINDS);
 export const shopAt = i => (i >= 104 && i < 330) || i in HOUSES;
-const made = i => i >= 200 && i < 330;
+const made = i => i >= 200 && i < 330,
+  need = q => NEEDED[q.k].find(n => n[0] === q.c);
 
 export class Shops {
   constructor(city) {
@@ -92,12 +107,14 @@ export class Shops {
   busy(i) {
     const o = this.s[i],
       g = NEEDS[o.c],
-      has = g ? (this.city.N?.stock?.[g] ?? 99) : 99, // the city's own, from which its workshops live (trade.js)
-      got = min(1, 0.2 + has / 12);
-    return [
-      this.custom(o.c) * does(o.k ?? 1) * got * (this.day - o.blunt > 2 ? 0.8 : 1),
-      got < 0.6 ? g : null,
-    ];
+      has = g ? (this.city.N?.stock?.[g] ?? USUAL[g]) : 99, // the city's own, from which its workshops live (trade.js)
+      got = min(1, 0.2 + has / (0.5 * (USUAL[g] ?? 24)));
+    return [this.custom(o.c) * does(o.k ?? 1) * got * this.#hindered(o), got < 0.6 ? g : null];
+  }
+  // How much less gets done with something worn out.
+  #hindered(o) {
+    for (const c in o.lacks) if (this.day - o.lacks[c] > 2) return 0.8;
+    return 1;
   }
   // Whose name the place has, if that is not whoever works there: somebody who had it for a good part of their life. It takes somebody who has it for longer to change that.
   #named(i, was) {
@@ -306,6 +323,7 @@ export class Shops {
     o.was = was.name;
     if (o.b) this.#purse.put(o.b.till);
     delete o.b;
+    delete o.lacks;
     delete o.k;
     delete o.p;
     delete o.ap;
@@ -359,9 +377,13 @@ export class Shops {
     (T.crafts ??= {})[city.name] = this; // whom a farm asks for a plough or a cart
     const purse = this.#purse,
       ease = T.purses.ease({ id: city.name, kind: 'city' });
-    let baked = 0;
+    let eaten = 0;
+    if ((day % YEAR) / YEAR < 0.78) for (const k in DUG) N.stock[k] = min(HEAP, (N.stock[k] ?? USUAL[k]) + DUG[k] * N.folk);
+    N.stock.hides ??= USUAL.hides;
+    this.#wears(day);
     for (const c in TRADES) {
       const l = [];
+      let more = this.waiting(c).reduce((n, o) => n + (day - o.q.day > 1 ? o.n : 0), 0); // whoever can do it makes it
       for (const k in this.s) {
         const b = this.s[k].c === c && this.book(+k);
         if (!b) continue;
@@ -373,20 +395,30 @@ export class Shops {
             of = TRADES[c].per * TRADES[c].a_day * 0.3 * n;
           if (n) makes(b, c, of / TRADES[c].per, max(0.3, b.fame - 0.1));
         } else if (p) {
-          const got = works(b, c, { hands: does(o.k ?? 1) * (1 + 0.3 * (o.ap?.length ?? 0) + (o.p ? 0.5 : 0)), good: 0.3 + 0.3 * does(o.k ?? 1) + 0.4 * city.dice(+k)(17), stock: N.stock, purse });
-          if (c === 'baker') baked += got;
+          const got = works(b, c, { hands: this.#hindered(o) * does(o.k ?? 1) * (1 + 0.3 * (o.ap?.length ?? 0) + (o.p ? 0.5 : 0)), good: 0.3 + 0.3 * does(o.k ?? 1) + 0.4 * city.dice(+k)(17), more: o.k === undefined ? more : 0, stock: N.stock, purse });
+          if (o.k === undefined) more = 0;
+          if (TRADES[c].of === 'food') eaten += got;
           if (USED[c]) N[USED[c]] = (N[USED[c]] ?? 0) + got;
         } // prettier-ignore
+        if (b.side) {
+          // somebody fetches the skins, and pays for them
+          const [k] = TRADES[c].gives,
+            coin = purse.take(b.side * costs('cobbler', N.stock[k], USUAL[k]) * 0.7);
+          N.stock[k] = min(HEAP, N.stock[k] + b.side);
+          b.till += coin;
+          b.side = 0;
+        }
         l.push({ b, open: b.yours ? b.there >= day - 1 : !!p });
       }
-      if (c === 'smith') this.#edges(l, day, purse);
-      if (c === 'carpenter') this.#fits(l, day, purse);
+      this.#fits(c, l, day, purse);
+      if (WORN[c]) this.#mends(c, l, day, purse);
+      if (c === 'fletcher') this.#arms(l, day, T);
       const house = c === 'smith' && this.#house(); // the smithy has the same customers as the benches
       if (house) l.push(house);
       const { sold, want } = share(l, c, N.folk, { purse, ease, stock: N.stock });
       if (house) this.#sold(house.b);
       // who finds no bread boils the grain, and needs more of it for that
-      if (c === 'baker') baked -= 0.06 * TRADES.baker.per * max(0, want - sold);
+      if (c === 'baker') eaten -= 0.06 * TRADES.baker.per * max(0, want - sold);
       for (const k in this.s) {
         const b = this.s[k].c === c && this.s[k].b,
           p = b && !b.yours && city.who(+k);
@@ -397,7 +429,7 @@ export class Shops {
         else purse.put(n);
       }
     }
-    N.baked = baked + (this.fetched ?? 0);
+    N.baked = eaten + (this.fetched ?? 0);
     this.fetched = 0;
   }
   // ---- who needs what, and why
@@ -408,18 +440,19 @@ export class Shops {
       return b && this.city.who(+k) ? [{ b, open: !b.yours || b.there >= this.day - 1 }] : [];
     });
   }
-  // Something has happened in a house (base/households.js), and something has to be made for it. Kept in the city's `wants`: [{ k: what happened, of: whose house, name, day }].
+  // Something has happened in a house (base/households.js), and something has to be made for it. Kept in the city's `wants`: [{ k: what happened, c: whose work, of: whose house, name, day }].
   needs(h, k, name) {
     if (!NEEDED[k] || !this.city.s.shops || h.k === 'office') return;
     const of = k === 'died' ? h.f.find(p => this.houses.person(p).name !== name && this.houses.age(p) > 14) : h.f[0]; // prettier-ignore
-    if (of !== undefined) (this.city.s.wants ??= []).push({ k, of, name, day: this.day });
+    if (of === undefined) return;
+    for (const [c, , , , part] of NEEDED[k]) if (hash(of.replace(/\D/g, '') | 0, this.day, c.length * 7 + c.charCodeAt(0)) * 10 < part) (this.city.s.wants ??= []).push({ k, c, of, name, day: this.day }); // prettier-ignore
   }
   // They go to whoever has one standing there, the day after, or wait, and after a while they do without.
-  #fits(l, day, purse) {
+  #fits(c, l, day, purse) {
     this.city.s.wants = (this.city.s.wants ?? []).filter(q => {
-      if (day - q.day < 2) return true;
-      const [what, n, waits] = NEEDED[q.k],
-        coin = n * TRADES.carpenter.price,
+      if (q.c !== c || day - q.day < 2) return true;
+      const [, what, n, waits] = need(q),
+        coin = n * TRADES[c].price,
         got = purse.take(coin),
         b = got >= coin && this.houses.has(q.of) ? gets(l, n, got, this.r()) : null;
       if (b) this.#came(b, { name: this.houses.person(q.of).name, c: q.k, who: q.name, what, n, coin });
@@ -427,30 +460,84 @@ export class Shops {
       return !b && day - q.day < waits && this.houses.has(q.of);
     });
   }
-  // Those who still wait for it: [{ k, id, name: who asks, who: for whom, what, n, left: days }], whoever has least time first.
-  get waiting() {
-    return (this.city.s.wants ?? []).filter(q => this.houses.has(q.of)).map(q => ({ q, k: q.k, id: this.city.id(q.of), name: this.houses.person(q.of).name, who: q.name, what: NEEDED[q.k][0], n: NEEDED[q.k][1], left: q.day + NEEDED[q.k][2] - this.day })).filter(o => o.left > 0).sort((a, b) => a.left - b.left); // prettier-ignore
+  // Those who still wait for something of that craft: [{ q, k, id, name: who asks, who: for whom, what, n, left: days }], whoever has least time first.
+  waiting(c) {
+    return (this.city.s.wants ?? []).filter(q => q.c === c && this.houses.has(q.of)).map(q => ({ q, k: q.k, id: this.city.id(q.of), name: this.houses.person(q.of).name, who: q.name, what: need(q)[1], n: need(q)[2], left: q.day + need(q)[3] - this.day })).filter(o => o.left > 0).sort((a, b) => a.left - b.left); // prettier-ignore
   }
   // Somebody has said that they will make it.
   promised(q) {
     this.city.s.wants = this.city.s.wants.filter(o => o !== q);
   }
-  // Whoever works with something sharp needs a new one after a while, and comes for it themselves. Where no smith has any they go on with the blunt one (o.blunt: since when).
-  #edges(l, day, purse) {
-    const coin = TRADES.smith.price;
-    for (const k in this.s) {
-      const o = this.s[k];
-      if (!EDGED.includes(o.c) || o.shut !== undefined || !made(+k)) continue;
-      if (o.blunt === undefined) {
-        if (!((+k * 7 + day) % EDGE)) o.blunt = day; // they go tomorrow, or ask somebody today
+  // What each place works with wears out, and it is written down there since when: `lacks` of a shop, and for those who have none `bare` of the city, { place: { craft: day } }.
+  #wears(day) {
+    const { city } = this,
+      bare = (city.s.bare ??= {});
+    for (const c in WORN) {
+      const { for: l, days } = WORN[c];
+      for (const k in this.s) {
+        const o = this.s[k];
+        if (l.includes(o.c) && made(+k) && o.shut === undefined && !((+k * 7 + day) % days)) (o.lacks ??= {})[c] ??= day; // prettier-ignore
+      }
+      if (c !== 'cobbler') continue;
+      for (const [i, as] of this.walkers) if (!((i * 7 + day) % days) && city.who(i)) (bare[i] ??= {})[c] ??= day;
+      for (const i in bare) if (!city.who(+i) || day - bare[i][c] > days / 2) delete bare[i]; // they have tied something round them
+    }
+  }
+  get walkers() {
+    return (this.walks ??= this.city.working(WORN.cobbler.for));
+  }
+  // Those who have to have something new of that craft: [{ i, c: what they do, id, name, since }], whoever has waited longest first.
+  lacking(c) {
+    const l = [];
+    for (const k in this.s) if (this.s[k].lacks?.[c] !== undefined && this.s[k].shut === undefined) l.push([+k, this.s[k].c, this.s[k].lacks[c]]); // prettier-ignore
+    if (c === 'cobbler') for (const i in this.city.s.bare) l.push([+i, this.walkers.get(+i), this.city.s.bare[i][c]]);
+    return l.filter(([i]) => this.city.who(i)).map(([i, as, since]) => ({ i, c: as, id: this.city.id(this.city.who(i)), name: this.city.nameOf(i), n: WORN[c].n, since })).sort((a, b) => a.since - b.since); // prettier-ignore
+  }
+  fitted(i, c) {
+    const o = this.s[i]?.lacks ?? this.city.s.bare?.[i];
+    if (o) delete o[c];
+    if (this.city.s.bare?.[i]) delete this.city.s.bare[i];
+  }
+  // And they come for it themselves, and pay out of their own till, if they have one. Who finds nobody that has any goes on with what there is.
+  #mends(c, l, day, purse) {
+    for (const o of this.lacking(c)) {
+      if (o.since >= day) continue; // they go tomorrow, or ask somebody today
+      const till = this.book(o.i),
+        coin = WORN[c].n * TRADES[c].price,
+        got = till ? (till.till >= coin ? coin : 0) : purse.take(coin),
+        b = got >= coin && gets(l, WORN[c].n, got, this.r());
+      if (!b) {
+        if (!till) purse.put(got);
         continue;
       }
-      const got = purse.take(coin),
-        b = got >= coin && gets(l, 1, got, this.r());
-      if (b) this.#came(b, { name: this.city.nameOf(+k), c: o.c, n: 1, coin });
-      else purse.put(got);
-      if (b) delete o.blunt;
+      this.#came(b, { name: o.name, c: o.c, n: WORN[c].n, coin });
+      if (till) till.till -= got;
+      if (till?.yours) till.bought = [...(till.bought ?? []), { c, n: WORN[c].n, coin }].slice(-3);
+      if (c === 'spinner' && till) till.mat += WORN[c].n * TRADES.spinner.per;
+      this.fitted(o.i, c);
     }
+  }
+  // The wall needs arrows, and more of them in a war. Whoever rules there pays.
+  get arrows() {
+    const T = this.city.tradeOf(),
+      { side } = this.city.N;
+    return T.s.war && T.sides.some(o => o !== side && T.atWar(side, o)) ? WALL.war : WALL.n;
+  }
+  #arms(l, day, T) {
+    if (day % WALL.days) return;
+    const n = this.arrows,
+      coin = n * TRADES.fletcher.price,
+      { side } = this.city.N,
+      { c } = T.courts[side],
+      b = c.chest >= coin && gets(l, n, coin, this.r());
+    if (!b) return;
+    c.chest -= coin;
+    this.#came(b, { name: 'Somebody from the wall', c: 'wall', n, coin });
+    this.armed(n);
+  }
+  armed(n) {
+    const S = this.city.tradeOf().s.sides[this.city.N.side];
+    S.arms = min(170, S.arms + n * WALL.arms);
   }
   // Somebody from a farm wants a plough, a cart or a loom: n pieces of such a craft. Whether there was one; they pay whoever made it.
   sells(craft, n, coin, who) {
@@ -461,13 +548,6 @@ export class Shops {
   // Whoever plays hears who it was.
   #came(b, o) {
     if (b.yours) b.came = [...(b.came ?? []), o].slice(-4);
-  }
-  // The shops that go on with something blunt: [{ i, c, id, name, since }], those who have waited longest first.
-  get blunt() {
-    return Object.keys(this.s).filter(k => this.s[k].blunt !== undefined && this.s[k].shut === undefined && this.city.who(+k)).map(k => ({ i: +k, c: this.s[k].c, id: this.city.id(this.city.who(+k)), name: this.city.nameOf(+k), since: this.s[k].blunt })).sort((a, b) => a.since - b.since); // prettier-ignore
-  }
-  sharp(i) {
-    delete this.s[i].blunt;
   }
   // The great smithy's tools for the house and the field (base/workshops.js), as one more counter among the others.
   #house() {

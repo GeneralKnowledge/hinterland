@@ -407,7 +407,7 @@ const all = {
     console.log(end);
     say(end.life === null && end.open && !end.own, `${end.host.name} has the inn now`);
   },
-  ...Object.fromEntries([['baker', 'Baker', 0.92, 2], ['weaver', 'Weaver', 0.1, 0.5], ['smith', 'Smith', 0.1, 1], ['carpenter', 'Carpenter', 0.1, 1]].map(([id, K, at, mat]) => [id, async () => {
+  ...Object.fromEntries([['baker', 'Baker', 0.92, 2], ['weaver', 'Weaver', 0.1, 0.5], ['smith', 'Smith', 0.1, 1], ['carpenter', 'Carpenter', 0.1, 1], ['cobbler', 'Cobbler', 0.1, 1], ['cooper', 'Cooper', 0.1, 1], ['potter', 'Potter', 0.1, 1], ['butcher', 'Butcher', 0.05, 2], ['cook', 'Cook', 0.05, 2], ['fletcher', 'Fletcher', 0.1, 1], ['mason', 'Mason', 0.1, 2], ['spinner', 'Spinner', 0.1, 1], ['mercer', 'Mercer', 0.1, 1]].map(([id, K, at, mat]) => [id, async () => {
     console.log(await p.evaluate(([id, K]) => begin(id, K), [id, K]));
     await look(id + '-start');
     const r = await p.evaluate(([at, mat]) => {
@@ -461,6 +461,45 @@ const all = {
     console.log(end);
     say(end.life === null && !end.same && !end.shop.b?.yours, end.now ? `${end.now} has the shop now` : 'nobody there knows enough yet: it is shut until somebody takes it');
   }])), // prettier-ignore
+  // a bench that stands empty, taken by somebody who had no work, and clay from a bank
+  async empty() {
+    await p.evaluate(() => begin('mason', 'Mason'));
+    const r = await p.evaluate(async () => {
+      const f = me(),
+        { city, people: T, home } = f,
+        { i } = f.s,
+        out = {};
+      f.gives();
+      game.shell.play();
+      // the one that has just been left, as if nobody had wanted it
+      Object.assign(T.s.shops[i], { shut: 1, was: 'Tam' });
+      go(home.x, home.z);
+      game.st.bag.coin = 20;
+      out.label = hand(/empty shop/)?.label;
+      hand(/empty shop/)?.act();
+      out.text = words();
+      for (let n = 0; n < 4 && !(out.took = reply(/as a potter/)); n++) reply(/Something else/);
+      run(20);
+      out.life = game.st.life?.kind;
+      out.coin = game.st.bag.coin;
+      const { water, sample } = await import('./js/map.js'),
+        q = game.roads.trade.node[city.name];
+      const wet = (x, z) => water(x, z) - sample(x, z) > 0.15;
+      for (let r = 100; r < 2500 && !out.clay; r += 15) for (let a = 0; a < 6.28 && !out.clay; a += 0.1) {
+        const x = q.x + r * Math.sin(a), z = q.z + r * Math.cos(a);
+        if (wet(x, z) || !wet(x, z - 3)) continue;
+        go(x, z);
+        const h = hand(/Dig for clay/);
+        if (!h) continue;
+        h.act();
+        out.clay = game.st.bag.clay ?? 'frozen';
+      }
+      return out;
+    });
+    console.log(r);
+    say(r.took && r.life === 'potter' && r.coin === 6, 'an empty shop is taken, by a potter');
+    say(r.clay === 1, 'who digs clay by the water');
+  },
   // the hunter's other half, at the hut alone
   async hunterleaves() {
     await p.evaluate(() => begin('hunter', 'Hunter'));

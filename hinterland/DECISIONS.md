@@ -1036,7 +1036,10 @@ Reuben: the jobs must not be half baked; no minigame for each trade but one foun
 - **A smith's customers are those whose tools are blunt.** Every carpenter, mason, butcher and so on of the city needs a new edge every 48 days and goes to a smith for it; where no smith has one they go on with the blunt one and get less done. Farms that need a plough buy it from a smith of their city who has one standing there. In a war the city wants spears. The iron is the same iron the city used before, not more on top.
 - **Nobody loses a farm without a word.** Armies burn farms, also the one somebody plays on: in 3 of 40 worlds within a year, and always in a war. They say it once before they do it (`N.warned`, `base/trade.js`), it is told the moment it happens, and a farmer no longer begins where there is a war. `node hinterland/tools/farmlost.mjs 1 10` counts it.
 - **A carpenter is sent for when something has happened.** A wedding in the city's thousand needs a chest, a birth a cradle and a death a coffin (`needs` in `js/shops.js`). They go the day after, so that whoever plays can be asked first, and after some days they do without. What farms save for now comes from somebody too: the plough from a smith, cart and loom from a carpenter, clothes from a weaver.
-- Only bakers, weavers, smiths and carpenters have books so far. The other crafts still live by the old estimate of their custom.
+- **The crafts live off one another.** All thirteen have books now. A butcher's skins go to the cobblers, a spinner's yarn to the weavers, a mason puts ovens right, a cooper's barrels stand with everybody who keeps something wet, and cooks break bowls. Whoever can't get it goes on without and gets less done. Guards and carriers wear out shoes, and the wall buys arrows out of the ruler's chest.
+- **What is bad by tomorrow is made by what went yesterday.** Bakers used to fill the shelf every night and throw half of it away. With butchers and cooks doing the same one city began to starve, so they all make a quarter more than was sold, and what has been ordered.
+- **Merchants stop buying when the stores are full.** Before, they paid for goods that vanished.
+- **One empty shop, one question.** It offers every craft, first those the city has too few of, and not a label for each.
 
 ## Ordinary days (Reuben, 2 January 2027)
 

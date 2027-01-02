@@ -1,6 +1,6 @@
 // What fills the gaps between the houses of a city (base/townfill.js, gaps): what somebody put there because the corner was free. Each is drawn in its
 // own frame, its front towards +z, no wider and no deeper than its gap. b: what is seen from far off and bumped into, f: what only matters near by.
-import { awning, pot } from 'base/awning.js';
+import { herbs, awning, pot, cloth, cheese } from 'base/awning.js';
 import { cages, pens } from 'base/pigeontools.js';
 import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, cart, windowOf } from 'base/homes.js';
 import { put, stick, bucket, sack, stool, rag, chopping } from 'base/goods.js';
@@ -143,11 +143,10 @@ const DRAW = {
       const p = put(f, -L / 2 + 0.3 + i * 0.42, 0.82, z + 0.15 * (q(10 + i) - 0.5), q(20 + i));
       if (what === 0)
         woven(p, q(50 + i), { form: ['market', 'punnet', 'flat', 'trug'][floor(4 * q(60 + i))], holds: FRUIT[dry ? 'sand' : i % 2 ? 'autumn' : 'winter'][floor(3 * q(70 + i))], size: 0.85, plain: true }); // prettier-ignore
-      else if (what === 1)
-        p.block(0, 0, 0, 0.3, 0.12 + 0.2 * q(30 + i), 0.42, rag(dyes[floor(q(40 + i) * dyes.length)])); // prettier-ignore
+      else if (what === 1) cloth(p, q(30 + i), dyes[floor(q(40 + i) * dyes.length)], { long: 0.46 });
       else if (what === 2)
         for (let j = 0; j < 2; j++) pot(put(p, 0.1 * (q(30 + i) - 0.5), 0, 0.19 - 0.36 * j), q(40 + i + 17 * j), { plain: true, size: j ? 1.1 : 0.8, form: j ? (q(50 + i) < 0.6 ? 'jug' : 'crock') : undefined }); // prettier-ignore
-      else if (what === 3) p.block(0, 0, 0, 0.32, 0.12, 0.32, rag(5, { tx: 0.9, tz: 0.9 }));
+      else if (what === 3) cheese(p, q(30 + i));
       else sack(p, dye);
     }
   },
@@ -165,16 +164,15 @@ const DRAW = {
     for (const s of [-1, 1]) b.box(s * e - 0.16, s * e + 0.16, 0.9, 1.95, z1 - 0.14, z1, o);
     b.box(-e, e, -0.6, H + 0.4, z - deep / 2, z1 - 0.6, o);
     f.block(0, 0.9, z1 + 0.22, wide - 0.35, 0.05, 0.5, w);
-    f.block(
-      0,
-      1.95,
-      z1 + 0.32,
-      wide - 0.2,
-      0.05,
-      0.75,
-      rag(dyes[floor(q(4) * dyes.length)], { pitch: 0.35 }),
-    );
-    for (let i = 0; i < 4; i++) f.block((i - 1.5) * (wide / 5), 0.95, z1 + 0.2, 0.2, 0.08 + 0.16 * q(10 + i), 0.22, { mat: [STRAW, DAUB, WOOD, 10 + dyes[i % dyes.length]][floor(4 * q(20 + i))], ...no, yaw: i }); // prettier-ignore
+    awning(f, f, q(4), { x0: 0.1 - e, x1: e - 0.1, z0: z1 + 0.72, z1, y0: 1.9, y1: 2.14, dyes: [dyes[floor(q(4) * dyes.length)], 5], drop: 0.09, kind: 'cloth' }); // prettier-ignore
+    // one kind of thing at a booth: pots, cloth rolled and folded, or what grows
+    for (let i = 0, what = floor(3 * q(20)); i < 4; i++) {
+      const p = put(f, (i - 1.5) * (wide / 5), 0.95, z1 + 0.2, 0.5 * (q(25 + i) - 0.5));
+      if (what === 0) pot(p, q(10 + i), { plain: true, size: 0.9 });
+      else if (what === 1)
+        woven(p, q(10 + i), { form: ['flat', 'punnet', 'trug', 'market'][i], holds: FRUIT[dry ? 'sand' : 'autumn'][i % 3], size: 0.75, plain: true }); // prettier-ignore
+      else cloth(p, q(10 + i), dyes[floor(q(30 + i) * dyes.length)], { long: 0.38 });
+    }
     const R = [[-e - 0.2, H + 0.02, z1 + 0.3], [e + 0.2, H + 0.02, z1 + 0.3], [e + 0.2, H + 0.42, z - deep / 2 - 0.1], [-e - 0.2, H + 0.42, z - deep / 2 - 0.1]]; // prettier-ignore
     b.hex([...R, ...R.map(p => [p[0], p[1] + 0.1, p[2]])], { mat: dry ? DAUB : WOOD, seed: q(5) });
   },
@@ -216,7 +214,7 @@ const DRAW = {
       for (const x of [-1, 1]) b.block(x * L * 0.4, -0.3, -d + 0.28, 0.12, 0.7, 0.28, { mat: q(1) < 0.5 ? STONE : WOOD }); // prettier-ignore
     }
     if (q(2) < 0.5)
-      pot(put(f, a - 0.25, 0, -d + 0.3), q(4), { form: 'crock', size: 1.5, plain: true }), f.block(a - 0.25, 0.4, -d + 0.3, 0.34, 0.3, 0.34, { mat: 15, ...no, tx: 0.5, tz: 0.5 }); // prettier-ignore
+      pot(put(f, a - 0.25, 0, -d + 0.3), q(4), { form: 'crock', size: 1.5, plain: true }), herbs(put(f, a - 0.25, 0.38, -d + 0.3), q(5), 0.22, 0.26, 15); // prettier-ignore
     else bucket(put(f, a - 0.25, 0, -d + 0.35), q(3) < 0.3);
   },
   yard(b, f, { a, d, q, y, dyes }) {

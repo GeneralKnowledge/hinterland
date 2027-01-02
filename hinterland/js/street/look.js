@@ -8,7 +8,7 @@ import { washtub } from 'base/housework.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
 import { rough, heap as earth } from 'base/handmade.js';
-import { awning, pot } from 'base/awning.js';
+import { herbs, awning, pot, cloth, hanging, cheese, shoe, fish } from 'base/awning.js';
 import { THINGS } from 'base/held.js';
 import { hash } from 'base/random.js';
 import { cask, woven } from 'base/stores.js';
@@ -48,20 +48,13 @@ const loaf = (b, x, y, z, yaw) => {
 };
 const WARES = {
   weaver(b) {
-    for (let i = 0; i < 7; i++)
-      b.block(
-        -1 + i * 0.33,
-        0.86,
-        ((i % 2) - 0.5) * 0.3,
-        0.28,
-        0.17,
-        0.62,
-        rag([3, 7, 0, 2, 5, 12, 4][i], { yaw: 0.1 * (i % 3) }),
-      );
-    for (let i = 0; i < 3; i++) b.block(-0.7 + i * 0.7, 1.35, 0.86, 0.5, 0.95, 0.04, rag([4, 0, 3][i]));
+    for (let i = 0; i < 7; i++) cloth(put(b, -1 + i * 0.33, 0.86, ((i % 2) - 0.5) * 0.2, 0.1 * (i % 3)), hash(i, 5, 971), [3, 7, 0, 2, 5, 12, 4][i], { long: 0.6, rolled: i % 3 === 1 }); // prettier-ignore
+    for (let i = 0; i < 3; i++)
+      hanging(put(b, -0.7 + i * 0.7, 2.3, 0.9), 0.1 + 0.3 * i, [4, 0, 3][i], 0.52, 0.95);
+    stick(b, [-1.25, 2.3, 0.9], [1.25, 2.3, 0.9], 0.016);
   },
   cobbler(b) {
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) b.block(-1.05 + i * 0.3 + s * 0.055, 0.86, (i % 2) * 0.35 - 0.2, 0.09, 0.09, 0.25, { ...w, tz: 0.7, seed: 0.1 * i }); // prettier-ignore
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) shoe(put(b, -1.05 + i * 0.3 + s * 0.06, 0.86, (i % 2) * 0.35 - 0.2, 0.08 * s + 0.2 * (hash(i, 6, 971) - 0.5)), 0.1 * i, s, rag([11, 8, 11, 13][i % 4])); // prettier-ignore
   },
   potter(b) {
     // the tall ones behind, where nobody knocks against them; the largest stand on the ground, in straw
@@ -72,7 +65,15 @@ const WARES = {
     for (let i = 0; i < 14; i++) { const [u, v] = [1.45 + 0.7 * hash(i, 5, 971), -0.75 + 1.5 * hash(i, 6, 971)]; stick(b, [u, 0.02, v], [u + 0.3 * (hash(i, 7, 971) - 0.5), 0.03 + 0.03 * (i % 2), v + 0.3 * (hash(i, 8, 971) - 0.5)], 0.007, { mat: STRAW, ...no }); } // prettier-ignore
   },
   chandler(b) {
-    for (let i = 0; i < 16; i++) b.block(-1.1 + i * 0.145, 1.3, 0.1, 0.035, 0.3, 0.035, rag(5));
+    for (let i = 0; i < 16; i++)
+      b.round(
+        [-1.1 + i * 0.145, 1.28 + 0.02 * (i % 3), 0.1],
+        [-1.1 + i * 0.145, 1.6, 0.1],
+        0.019,
+        0.008,
+        { ...rag(5), caps: 1 },
+        6,
+      );
     stick(b, [-1.25, 1.62, 0.1], [1.25, 1.62, 0.1], 0.015);
     for (let i = 0; i < 5; i++) b.block(-0.8 + i * 0.4, 0.86, -0.2, 0.2, 0.14, 0.2, rag(14, { yaw: i }));
   },
@@ -99,26 +100,10 @@ Object.assign(WARES, {
     }
   },
   cheese(b) {
-    for (let i = 0; i < 9; i++)
-      b.block(
-        -1 + (i % 5) * 0.48 + (i > 4 ? 0.24 : 0),
-        i > 4 ? 0.99 : 0.86,
-        0,
-        0.36,
-        0.13,
-        0.36,
-        rag(i % 3 ? 5 : 14, { yaw: 0.78 * i, tx: 0.9, tz: 0.9 }),
-      );
+    for (let i = 0; i < 9; i++) cheese(put(b, -1 + (i % 5) * 0.48 + (i > 4 ? 0.24 : 0), 0.86, i > 4 ? -0.24 : 0.16), hash(i, 7, 971), 0.15 + 0.05 * hash(i, 8, 971)); // prettier-ignore
   },
   fish(b) {
-    for (let i = 0; i < 12; i++)
-      b.block(-1.05 + i * 0.19, 0.86, (i % 2) * 0.16 - 0.1, 0.09, 0.05, 0.46, {
-        mat: IRON,
-        ...no,
-        yaw: 0.12 * ((i % 3) - 1),
-        tx: 0.5,
-        tz: 0.8,
-      });
+    for (let i = 0; i < 12; i++) fish(put(b, -1.05 + i * 0.19, 0.86, (i % 2) * 0.16 - 0.1, 0.3 * (hash(i, 9, 971) - 0.5)), hash(i, 10, 971), { mat: IRON, ...no }); // prettier-ignore
     cask(put(b, 1.75, 0, 0), 0.3, { holds: 'fish', solid: false });
     woven(put(b, -1.7, 0, 0.1), 0.5, { form: 'creel' });
   },
@@ -321,7 +306,7 @@ export class Look {
             0.05,
             i,
           );
-        pot(put(p, -1.0, 0, -0.55), 0.4, { form: 'crock', size: 1.9 }), p.block(-1.0, 0.45, -0.55, 0.45, 0.3, 0.45, { mat: 12, ...no, tx: 0.6, tz: 0.6 }); // prettier-ignore
+        pot(put(p, -1.0, 0, -0.55), 0.4, { form: 'crock', size: 1.9 }), herbs(put(p, -1.0, 0.48, -0.55), o.i * 0.37, 0.27, 0.3, 12); // prettier-ignore
       } else if (rank === 'tenant')
         p.block(1.7, 0.4, -0.45, 1.3, 0.07, 0.35, w)
           .block(1.2, 0, -0.45, 0.08, 0.4, 0.3, w)

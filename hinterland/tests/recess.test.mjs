@@ -9,7 +9,7 @@ const { cities } = await import('../js/cities.js'),
   { Mason } = await import('base/blocks.js'),
   { put } = await import('base/goods.js'),
   { heap } = await import('base/handmade.js'),
-  { awning, pot, POTS } = await import('base/awning.js'),
+  { herbs, awning, pot, POTS, cloth, hanging, cheese, shoe, fish } = await import('base/awning.js'),
   whole = m =>
     assert.ok([m.p, m.n, m.f, m.m].every(l => l.every(Number.isFinite)) && m.p.length === m.n.length);
 
@@ -75,6 +75,16 @@ test('heaps, roofs and pots are whole, and there may be many of them', () => {
     const high = Math.max(...b.p.filter((_, i) => i % 3 === 1));
     assert.ok(high > 0.2 && high < 0.45, `${high} m high`);
     for (const form of POTS) assert.ok(made(b => pot(b, k, { form, plain: true })).p.length / 9 < 440, form);
+    for (const draw of [
+      b => cloth(b, k, 3, { rolled: k > 0.5 }),
+      b => hanging(b, k, 3, 0.5, 0.9),
+      b => cheese(b, k),
+      b => shoe(b, k),
+      b => herbs(b, k, 0.2, 0.3, 2),
+      b => fish(b, k, { mat: 7 }),
+    ])
+      // prettier-ignore
+      assert.ok(made(draw).p.length / 9 < 340);
     for (const kind of ['cloth', 'boards']) {
       const b = made(b => awning(b, b, k, { x0: -1.4, x1: 1.4, z0: -0.9, z1: 1.1, y0: 2.1, y1: 2.5, kind }));
       assert.ok(b.p.length / 9 < 1300, `${b.p.length / 9} in one of ${kind}`);

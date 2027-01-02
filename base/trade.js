@@ -923,6 +923,7 @@ export class Trade {
       N.stock.food = 0;
       if (this.r('forage') < 0.3 + 0.4 * (s.sides[p.side].commander?.bold ?? 0.5)) {
         const T = s.nodes[n.to];
+        this.onBurnt?.(n); // for a game that knows who was still inside
         // however close they have to lie there
         const own = this.node[n.to].own;
         if (!this.residents.flee(n.id, own ? null : n.to, 'raid') && !own) T.folk += N.folk;

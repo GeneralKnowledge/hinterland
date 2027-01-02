@@ -1,6 +1,7 @@
 // Full plate: a suit of steel over the whole of somebody, one piece for each part of the body that moves, so that nothing of it ever bends. Each is made
 // around the joint it hangs from (JOINT in moves.js), as somebody stands at rest with -z ahead. staged.js puts them on: dress: { him: { suit: suit() } }.
 import * as THREE from './vendor/three.module.min.js';
+import { outfit, KIT } from './clothes.js';
 
 const { sin, cos, PI, abs, max, hypot, round } = Math;
 class Plates {
@@ -161,4 +162,10 @@ export function suit(steel = [0.105, 0.108, 0.118]) {
     o = { chest, hips, head };
   for (const [n, l] of Object.entries({ arm, fore, hand, thigh, shin, foot })) [o[n + 'L'], o[n + 'R']] = l;
   return (made = Object.fromEntries(Object.entries(o).map(([n, b]) => [n, b.done()])));
+}
+// What somebody has on beneath the plate: dark, all of it.
+export function under() {
+  const o = outfit(11, { trade: 'hunter', sex: 0, rank: 0.3 }),
+    dark = [0x23, 0x22, 0x27].reduce((s, v) => s * 256 + v, 0);
+  return [KIT.leather, dark, dark, o.fit[3]];
 }

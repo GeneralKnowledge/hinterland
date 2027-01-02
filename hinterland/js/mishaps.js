@@ -5,7 +5,8 @@
 import { draw } from 'base/random.js';
 
 // a day, for one person
-const RISK = { mill: 1 / 700, farm: 1 / 16000, street: 1 / 14000 };
+const RISK = { mill: 1 / 700, farm: 1 / 16000, street: 1 / 14000 },
+  ASLEEP = 0.25; // of those whose house burns at night, so many wake too late
 // [how often, which part, how it is hurt, how deep, what did it, how it is told: %n has a name, %p is a part of the body]
 export const KINDS = {
   mill: [
@@ -17,11 +18,13 @@ export const KINDS = {
     [3, 'leg', 'crush', [0.6, 1], 'a cart', 'a loaded cart rolled back over %n’s %p'],
     [2, 'arm', 'crush', [0.6, 0.95], 'a tree', 'a tree fell the wrong way, and %n’s %p was under it'],
     [2, 'leg', 'cut', [0.5, 0.9], 'a scythe', 'somebody turned round with a scythe, and it went into %n’s %p'],
+    [1, 'arm', 'burn', [0.5, 0.95], 'the bread oven', 'the fire came out of the oven at %n, and had the %p'],
   ],
   street: [
     [2, 'leg', 'crush', [0.6, 0.95], 'a barrel', 'a full barrel came down the ramp on to %n’s %p'],
     [2, 'arm', 'crush', [0.6, 1], 'a beam', 'a beam came off the hoist, and %n’s %p was under it'],
     [1, 'head', 'blunt', [0.4, 0.8], 'a roof tile', 'a roof tile came down on %n’s %p'],
+    [1, 'leg', 'burn', [0.5, 0.9], 'boiling pitch', 'a pot of boiling pitch went over, and %n stood in it with the %p'],
   ],
 }; // prettier-ignore
 const HEAVY = { cooper: 3, labourer: 3, porter: 2.5, smith: 2, landlord: 1.5, chandler: 0.6, spinner: 0.3, guard: 0.3 }, // whose work has heavy things in it
@@ -72,6 +75,20 @@ export class Mishaps {
       this.befalls(o);
     }
   }
+  // A house has burned, by night as like as not. Most of them are out in time; one or the other wakes when the straw over them is alight, and goes through it.
+  // l: who slept there, as all() has them.
+  burned(l) {
+    for (const o of l) {
+      if (this.r() > ASLEEP || this.surgeons.ails(o.id)) continue;
+      const all = ['armL', 'armR', 'legL', 'legR', 'back', 'head'],
+        n = 1 + Math.floor(2.6 * this.r() ** 1.5),
+        main = all.splice(Math.floor(this.r() * all.length), 1)[0],
+        e = this.befalls(o, [1, main, 'burn', [0.45, 1], 'the fire', '%n woke when the roof was alight, and ran out through it. The %p will never be the same']); // prettier-ignore
+      // that is seldom all of it
+      for (let i = 1; i < n; i++) this.surgeons.hurts(o.id, all.splice(Math.floor(this.r() * all.length), 1)[0], 0.25 + 0.4 * this.r(), 'burn'); // prettier-ignore
+      if (e) this.last = e;
+    }
+  }
   #warned(o) {
     return (o.seat && this.surgeons.book.warned?.[o.seat]) || 0;
   }
@@ -80,10 +97,10 @@ export class Mishaps {
       l = KINDS[o.sort];
     let u = this.r() * l.reduce((n, k) => n + k[0], 0);
     const [, part, how, [a, b], by, says] = kind ?? l.find(k => (u -= k[0]) < 0) ?? l[0],
-      key = /arm|leg/.test(part) ? part + (this.r() < 0.5 ? 'L' : 'R') : part,
+      key = /^(arm|leg)$/.test(part) ? part + (this.r() < 0.5 ? 'L' : 'R') : part,
       name = o.name ?? trade.residents.person(o.id)?.name ?? 'somebody',
       place = trade.nearNode(o, () => true)?.name;
-    surgeons.wounds.add({ id: o.id }, key, a + (b - a) * this.r(), how, how === 'crush' ? 0.5 : undefined);
+    surgeons.hurts(o.id, key, a + (b - a) * this.r(), how);
     const e = trade.note('accident', o, { mind: o.id, name, what: key, how: by, place, says: says.replace('%n', name).replace('%p', PART[key]), w: 1 }); // prettier-ignore
     trade.lives.happened({ who: [o.id], thing: by, did: 'held', hurt: 0.9, danger: 0.7, place, facts: { what: PART[key] } }); // prettier-ignore
     trade.lives.learns(o.id, 'the cogs', 0.5);

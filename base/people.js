@@ -19,6 +19,7 @@ import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
+import { helps } from './aids.js';
 import { Pieces } from './pieces.js';
 import { Doorways } from './doorway.js';
 import { shares, round as ring, lane } from './together.js';
@@ -479,6 +480,7 @@ export class People {
     // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
     if (o.skin) wear |= SKINS[o.skin] ?? 0;
     wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
+    if (o.plate) wear = (wear | WEAR.plates) & ~WEAR.helmet; // a whole suit of iron, whose helmet goes on when it has to (suited.js)
     const hood = p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
       id = (world.tag ?? 0) * 1e5 + p.id;
     return {
@@ -745,7 +747,7 @@ export class People {
       if (w)
         ((o.frail = w.frail),
           (o.lost = w.lost.length ? w.lost : null),
-          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null));
+          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null, day));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -753,6 +755,13 @@ export class People {
           for (const q of l) this.wounds.lose(o.p, q);
           o.lost = l;
         }
+      }
+      // and what they go about with because of it, once they are up again (aids.js); old people have a stick
+      const old = o.manner?.old ?? 0;
+      if ((w || old > 0.5) && !o.dead && !o.piece && o.d < 60) {
+        const late = !w || w.lost.length || w.list.some(q => q.care > 0.25 || day - q.day > 0.5);
+        o.aids = late ? helps(w, day, o.p.id ?? o.id, { old, free: !o.fray && !o.down }) : null;
+        if (o.aids?.crutch && (o.gear === GEAR.tool || o.gear === GEAR.basket)) o.gear = GEAR.none;
       }
     }
     this.pieces.update(dt, up, this.stops, list);

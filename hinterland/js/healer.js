@@ -359,9 +359,10 @@ export class Healing {
       name = p => b.get(p).name,
       l = [],
       day = Math.floor(g.date());
-    if (st.hp < 0.95)
+    if (st.hp < 0.95 || g.sores.open)
       l.push({ act: ['Ask to have your wounds seen to', () => {
         st.hp = 1;
+        g.sores.tended(0.9);
         again('Sit. Hold this. It will sting, and then it will not. There. Try not to do that again.');
       }] }); // prettier-ignore
     const got = mine.flowers + mine.mushrooms;

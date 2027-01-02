@@ -88,6 +88,8 @@ export class Owns {
     this.trade.evidence?.renamed(a, b);
     this.trade.annals?.renamed(a, b);
     this.trade.follows?.renamed(a, b);
+    // and it is the same bad leg (wounds.js)
+    for (const o of [this.trade.s.bodies?.of, this.trade.s.bodies?.by]) if (o?.[a]) ((o[b] ??= o[a]), delete o[a]); // prettier-ignore
     const { s } = this;
     for (const w of s.words) for (const f of ['by', 'to']) if (w[f] === a) w[f] = b;
     for (const o of s.sore ?? []) for (const f of ['by', 'to']) if (o[f] === a) o[f] = b;

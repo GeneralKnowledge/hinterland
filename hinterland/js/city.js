@@ -12,6 +12,7 @@ import { Homes, IRON } from 'base/homes.js';
 import { TOUCH } from 'base/stage.js';
 import { People } from 'base/people.js';
 import { Throng, GEAR, WEAR } from 'base/crowd.js';
+import { Suited, NEAR } from 'base/suited.js';
 import { bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { blood, stature } from 'base/stature.js';
@@ -1423,7 +1424,8 @@ export class City extends Part {
     this.street?.each(show);
     this.funerals.each(day, show); // those who have come in for a great funeral
     near.sort((a, b) => a[0] - b[0]);
-    const most = 78 * share;
+    const most = 78 * share,
+      suits = (people.crowd.suits ??= new Suited(this.stage, this.g.fight.mesh.material));
     near.forEach(([, m, q, off], i) => {
       off ||= i >= most;
       if (!off || (i < most + 8 && throng.lingers(m))) {
@@ -1438,6 +1440,8 @@ export class City extends Part {
           hood: m.hood,
           // on the day of a great funeral some of them come in the same cloth (funerals.js)
           ...(q.cloth !== undefined && { fit: inOne(m.i, people.fit(W, m.p, { x: q.x, z: q.z, hood: m.hood }), q.cloth) }), // prettier-ignore
+          // whoever commands has the one whole suit of iron there is in the city, and nobody has ever seen them sit down in it
+          ...(m.role === 'commander' && { plate: true, ...(hypot(q.x - st.x, q.z - st.z) < NEAR && { fit: suits.fit }) }), // prettier-ignore
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
         });

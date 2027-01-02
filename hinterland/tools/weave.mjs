@@ -1,5 +1,5 @@
 // How do people walk, as they are drawn? For a city's street, the grown quarter, a village and the wood: how much of the way is dead
-// straight, and how often somebody walks through somebody else. node hinterland/tools/weave.mjs [city] [quarter] [village] [wood] [street]
+// straight, and how often somebody walks through somebody else. node hinterland/tools/weave.mjs [city] [quarter] [village] [wood] [street] [living]
 // street: the packed one of the arena. TRACKS=file keeps where everybody went, to draw it.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -17,10 +17,10 @@ await p.addInitScript(() => {
   window.BASE_TEST = true;
   window.BASE_DETAIL = 64;
 });
-await p.addInitScript(`window.STIFF = ${!!process.env.STIFF}; window.MARCH = ${!!process.env.MARCH}`); // the packed street without base/weave.js
-await p.goto(s.url + 'hinterland/index.html');
+await p.addInitScript(`window.STIFF = ${!!process.env.STIFF}; window.EACH = ${!!process.env.EACH}; window.MARCH = ${!!process.env.MARCH}`); // the packed street without base/weave.js
+await p.goto(s.url + 'hinterland/index.html', { waitUntil: 'commit' });
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
-  timeout: 200000,
+  timeout: 400000,
 });
 await p.evaluate(() => {
   const g = game;
@@ -135,6 +135,54 @@ const scenes = {
       Object.assign(game.st, { x: w.x + 5, z: w.z + 5 });
     });
   },
+  // The street people live on, at four times of an ordinary day: who goes through whom, and what those were at. Somebody who sits or stands at a tub is wider than somebody who walks.
+  living: () => {
+    const c = game.cities[0],
+      L = c.street,
+      mid = L.along.at(L.along.long * 0.5, 0),
+      there = () => Object.assign(game.st, { x: c.at.x + mid[0], z: c.at.z + mid[1] }),
+      n = { walks: 0, through: 0, stands: 0, same: 0, beasts: 0, trampled: 0 },
+      by = {},
+      each = [];
+    there();
+    noon(0.24);
+    game.update(1 / 30);
+    while (!c.built) c.tend(0, true);
+    const wide = o => (o.seat || o.sit ? 0.45 : /^(rub|treads)$/.test(o.act) ? 0.55 : 0.25),
+      say = o => `${o.go ? 'walks' : o.seat ? 'sits' : 'stands'} ${o.act ?? ''}`;
+    for (const h of [0.24, 0.34, 0.47, 0.6]) {
+      noon(h);
+      there();
+      for (let i = 0; i < 30 * 23; i++) {
+        game.update(1 / 30);
+        // whatever was in the middle of somebody when the clock was put on has had time to go on
+        if (i < 240 || i % 6) continue;
+        const l = c.people.list.filter(o => !o.dead && !o.hid && o.d < 45);
+        for (const [i, a] of l.entries()) {
+          n[a.go ? 'walks' : 'stands']++;
+          for (const b of l.slice(i + 1)) {
+            if (Math.abs(a.y - b.y) > 1 || Math.hypot(a.x - b.x, a.z - b.z) > wide(a) + wide(b) - 0.05) continue;
+            if (/hugs|shakes/.test(a.act) || /hugs|shakes/.test(b.act)) continue;
+            n[a.go || b.go ? 'through' : 'same']++;
+            const k = [say(a), say(b)].sort().join(' + ');
+            by[k] = (by[k] ?? 0) + 1;
+            if (window.EACH && k.includes('walks') && Math.random() < 0.15) each.push([h, i, k, +a.d.toFixed(0), a.p.name, b.p.name, a.exact, b.exact, a.ox, +Math.hypot(a.x - b.x, a.z - b.z).toFixed(2), ...[a, b].map(o => (o.more ? 'street ' + (o.more.task ?? '') : 'city') + ' ' + (o.p.job ?? '') + ' ' + [o.x, o.z].map(v => v.toFixed(1)))]);
+          }
+        }
+        for (const q of game.haulage.about) {
+          if (Math.hypot(q.x - game.st.x, q.z - game.st.z) > 45) continue;
+          n.beasts++;
+          for (const a of l)
+            if (Math.hypot(a.x - q.x, a.z - q.z) < q.r * 0.7 + 0.15) {
+              n.trampled++;
+              const k = `${q.id.slice(0, 4)} + ${say(a)}`;
+              by[k] = (by[k] ?? 0) + 1;
+            }
+        }
+      }
+    }
+    return { n, each, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 25) };
+  },
   street: () => {
     noon();
     game.arena.start(window.MARCH ? 'march' : 'street');
@@ -150,6 +198,12 @@ for (const n of only.length ? only : all) {
   const r = await p.evaluate(`(${scenes[n]})()`);
   if (!r) {
     console.log(n, 'nobody');
+    continue;
+  }
+  if (r.by) {
+    console.log(n, JSON.stringify(r.n));
+    for (const e of r.each) console.log('      ', JSON.stringify(e));
+    for (const [k, v] of r.by) console.log('   ', v, k);
     continue;
   }
   kept[n] = r.tracks;

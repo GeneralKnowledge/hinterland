@@ -110,7 +110,8 @@ test('whoever has lost somebody goes to the grave in the weeks after it, and not
     others = 0,
     near = 0,
     far = 0;
-  for (let seed = 1; seed <= 3; seed++) {
+  // in some years nobody dies who is missed
+  for (let seed = 1; seed <= 20 && (seed < 4 || near < 300); seed++) {
     const S = street(seed);
     for (let d = 1; d <= YEAR; d++) {
       S.advance(d + 0.001);
@@ -123,7 +124,7 @@ test('whoever has lost somebody goes to the grave in the weeks after it, and not
     }
   }
   assert.ok(soon > 0, 'somebody goes');
-  assert.ok(soon / near > 5 * (others / far), `${soon} of ${near}, ${others} of ${far}`);
+  assert.ok(soon / near > 5 * (others / (far || 1)), `${soon} of ${near}, ${others} of ${far}`);
 });
 test('a dirty house is swept, and a house that nobody can sweep gets dirty', () => {
   const S = street(6);
@@ -133,6 +134,79 @@ test('a dirty house is swept, and a house that nobody can sweep gets dirty', () 
     for (const id in S.s.way) n += S.s.way[id].some(w => w[5]?.task === 'sweeps' && w[5].why === 'dirt');
   }
   assert.ok(n > 10, `${n} sweepings`);
+});
+test('whoever had the lantern sleeps in the morning, stands at the gate later, and is out again after the bell', () => {
+  let nights = 0,
+    slept = 0,
+    stood = 0,
+    both = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const S = street(seed);
+    for (let d = 1; d <= 40; d++) {
+      const was = S.s.watch ?? [];
+      S.advance(d + 0.001);
+      for (const id of was) {
+        const p = S.s.people[id];
+        if (!p || p.ill > 0 || S.of(p).trade !== 'guard') continue;
+        const l = S.s.way[id].map(w => w[5]?.task);
+        nights++;
+        slept += l.includes('sleeps');
+        stood += l.includes('guards') || l.includes('patrols');
+        both += l[0] === 'watches';
+      }
+      for (const id of S.s.watch) assert.equal(S.s.way[id].at(-1)[5].task, 'watches');
+      for (const id in S.s.way) S.s.way[id].reduce((a, w) => (assert.ok(w[0] >= a[1] - 1e-4 && w[1] >= w[0], `${id}: ${a} then ${w}`), w)); // prettier-ignore
+    }
+  }
+  assert.ok(nights > 60, `${nights} nights`);
+  assert.equal(both, nights);
+  assert.ok(slept > 0.85 * nights && stood > 0.7 * nights, `${slept} slept and ${stood} stood, of ${nights}`);
+});
+test('where something has been stolen a guard comes and asks, once', () => {
+  let asked = 0,
+    of = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const S = street(seed);
+    S.advance(20.5);
+    const guard = S.houses.find(h => h.trade === 'guard' && h.home !== null && h.folk.length),
+      h = S.houses.find(h => h.home !== null && h !== guard && h.trade !== 'guard');
+    if (!guard || !h) continue;
+    of++;
+    const by = S.head(h);
+    S.tell('something is missing', { by: by.id, what: 'bread', n: 1, w: 1 });
+    let n = 0;
+    for (let d = 21; d < 26; d++) {
+      S.advance(d + 0.001);
+      for (const q of S.fit(guard)) n += S.s.way[q.id].filter(w => w[5]?.task === 'inquires' && w[5].of === by.name).length;
+    }
+    assert.ok(n <= 1, `${n} times`);
+    asked += n;
+  }
+  assert.ok(of > 2 && asked > of / 2, `${asked} of ${of}`);
+});
+test('whoever has houses to let collects on rent day and only then, and what is broken is mended by those who are kind', () => {
+  const n = { on: 0, off: 0 },
+    mended = { kind: 0, not: 0 };
+  for (let seed = 1; seed <= 4; seed++) {
+    const S = street(seed);
+    for (let d = 1; d <= YEAR; d++) {
+      S.advance(d + 0.001);
+      for (const id in S.s.way)
+        for (const w of S.s.way[id]) {
+          const x = w[5];
+          if (x?.task === 'collects' && x.why === 'rent') n[d % 8 === S.RENTDAY ? 'on' : 'off']++;
+        }
+      const l = S.s.todo.filter(t => t[1] === 'did' && t[3] === 'looksat').map(([u, , id, , x]) => ({ u, p: S.s.people[id], q: S.s.houses[x.slice(1)] })); // prettier-ignore
+      for (const { u, p, q } of l) {
+        const had = q.due.broke;
+        S.advance(d + u + 0.0001);
+        if (had && !q.due.broke) mended[p.kind > 0.45 ? 'kind' : 'not']++;
+      }
+    }
+  }
+  assert.ok(n.on > 40 && n.off === 0, `${n.on} and ${n.off}`);
+  assert.ok(mended.kind > 0, 'somebody has it mended');
+  assert.ok(mended.kind > 3 * mended.not, `${mended.kind} and ${mended.not}`);
 });
 test('a street that was saved in the middle of a day goes on with its ordinary days as if nothing had been', () => {
   const a = street(7);

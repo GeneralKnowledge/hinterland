@@ -915,3 +915,7 @@ What is done, what it waits for and what is left: the checklist in the document 
 - **A whole day with the shutters down** is a day off for whoever keeps a shop, and not for the baker.
 - **Nobody near is no reason.** All of it is laid out each morning whether or not anybody looks; only the movements are for who is there. In the years before the game it is left out: nobody will ask about those lunches.
 - **What one hears first is what they are at and why**, before what they think of the world.
+- **Guards are relieved.** Each of the hundred and four of a city has a quarter of the day off, another one every day, never more than every fourth at a gate. The unmarried eat and throw dice before the watch house, the others go home. Nobody
+  goes while the city is in uproar. A guard of a street sleeps after a night with the lantern and stands at the gate afterwards; of more than two, whoever has slept longest goes out. Whoever is played has the hours of `js/life/`.
+- **Nobody is inside anybody else** (Reuben, 2 January 2027: "people walking through other people or carts walking through people"). Walkers were already drawn round each other; those who stand were not, and 8 of 100 stood or sat in
+  somebody. Now whoever comes last stands a step beside (`base/weave.js`), only as it is drawn: where somebody is for the simulation does not change. `tools/weave.mjs living` counts it on the real street.

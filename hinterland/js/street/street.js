@@ -4,6 +4,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
 import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
+import { swerves } from '../haulage.js';
 import { DOES } from 'base/ordinary.js';
 import { carrying } from 'base/trades.js';
 import { beside } from 'base/townplan.js';
@@ -473,6 +474,7 @@ export class StreetLife {
         due: !!next,
         full: next?.at === 1,
         up: (x, z) => city.up(x, z),
+        beside: () => (s.u >= d.from && s.u < d.to && m ? swerves(city, m) : [0, 0]),
         at: o => {
           const [x, z] = d.tie;
           return s.u >= d.from && s.u < d.to && m

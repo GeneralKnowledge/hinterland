@@ -45,6 +45,9 @@ export function set(b, p) {
   if (b.cart) Object.assign(b.cart, { x: b.x + s * POLE, z: b.z + c * POLE, yaw: b.yaw });
 }
 
+// How far beside their way somebody of a city is drawn just now (base/weave.js).
+export const swerves = (city, m) => (m && city.people?.weave?.aside(city.world.tag * 1e5 + m.p.id)) || [0, 0];
+
 export class Haulage {
   carts = []; // for homes.js, which draws them
   who = [];
@@ -90,6 +93,7 @@ export class Haulage {
           at: o => city.where(city.folk[i], city.now, o),
         });
     }
+    for (const q of l) q.beside = () => swerves(city, city.folk[q.id.split(' ')[1]]);
     return l;
   }
   // What people walk round: donkeys and their carts.
@@ -113,7 +117,11 @@ export class Haulage {
     for (const f of this.who)
       for (const q of f()) {
         const p = q.at((this.o ??= {})),
+          [dx, dz] = q.beside?.() ?? [0, 0],
           far = Math.hypot(p.x - st.x, p.z - st.z);
+        // it goes after them where they are seen, and with them round whoever is in the way
+        p.x += dx;
+        p.z += dz;
         let b = this.#with.get(q.id);
         if (!b) {
           // it is there before anybody comes, and does not appear out of the air

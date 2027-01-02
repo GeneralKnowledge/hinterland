@@ -1,4 +1,4 @@
-// Pictures of ordinary days in the game itself: node hinterland/tools/everyday.mjs <folder> [street|village] [task,task,...]
+// Pictures of ordinary days in the game itself: node hinterland/tools/everyday.mjs <folder> [street|village|watch] [task,task,...]
 // For each task (base/ordinary.js) the next time somebody does it, from close by, and what they say when one asks. Without tasks: every one that turns up within two weeks.
 // FAR=3.4 metres, SIZE=844x475, SCALE=2 for pictures somebody else will see, MORE=1: a second picture a little later.
 import path from 'node:path';
@@ -114,14 +114,18 @@ await p.evaluate(
             greets = o.n?.[5]?.greets;
           todo.delete(w[5].task);
           const u = greets ? o.n[1] + 1.6 / C.secs : w[1] + Math.min(0.002, ((o.n?.[0] ?? 1) - w[1]) / 2);
-          st.T += u - S.s.u;
+          // the last ten seconds go by as they do in play, so that whoever comes by has had time to go round them
+          const live = greets ? 0 : 10;
+          st.T += u - live / C.secs - S.s.u;
           settle();
           const m = L.members.find(m => m.id === id);
           game.set({ x: C.at.x + w[2] + 3, z: C.at.z + w[3] + 3 });
           game.tend(0, true);
           run(6);
-          const b = L.walk.find(e => e.m === m)?.o;
-          if (!b || b.hid) continue;
+          run(live * 12, 1 / 12);
+          const o2 = L.walk.find(e => e.m === m)?.o,
+            b = o2 && !o2.hid && (C.people.list.find(e => e.p === m.p) ?? o2);
+          if (!b) continue;
           window.again = () => look(b, FAR);
           again();
           run(3);
@@ -132,6 +136,47 @@ await p.evaluate(
             to: L.says(m.p, 1),
             u: +S.s.u.toFixed(3),
           };
+        }
+        return null;
+      };
+    } else if (where === 'watch') {
+      // guards who have been relieved (js/barracks.js), in front of a watch house
+      const at = C.folk.find(m => m.i < 104 && m.job === 'guard').home;
+      game.set({ x: C.at.x + at.x, z: C.at.z + at.z });
+      settle();
+      while (!C.built) C.tend(0, true);
+      game.shell.play();
+      game.tend(0, true);
+      run(5);
+      const { Barracks } = await import('/hinterland/js/barracks.js'),
+        B = C.hours.sorts.find(q => q instanceof Barracks),
+        steps = [0, 1, 2, 3, 4, 5, 6].flatMap(d => [1, 2].flatMap(q => [0.05, 0.08, 0.095, 0.11, 0.125].map(t => [d, q, t]))),
+        first = Math.floor(C.now) + 1;
+      // only those who have hours off by daylight are asked, a few moments of each: their ways are looked for one by one
+      window.next = () => {
+        while (steps.length) {
+          const [d, q, t] = steps.shift(),
+            D = first + d,
+            off = C.folk.filter(m => !m.p.dead && B.has(m, D)?.[0].from === -0.06 + q * 0.235);
+          st.T += D - 0.06 + q * 0.235 + t - C.now;
+          settle();
+          C.hours.left = 1e9;
+          for (const m of off) {
+            const o = {};
+            if (!C.hours.at(m, C.now, o) || o.hid || o.go || !todo.has(m.does?.to?.task)) continue;
+            const { task } = m.does.to;
+            game.set({ x: o.x + 3, z: o.z + 3 });
+            game.tend(0, true);
+            run(70, 1 / 12);
+            const b = C.people.list.find(e => e.p === m.p && !e.hid);
+            if (!b) continue;
+            todo.delete(task);
+            steps.unshift([d, q, t]);
+            window.again = () => look(b, FAR);
+            again();
+            run(3);
+            return { task, name: m.p.name, yaw: typeof m.home.yaw, says: C.hours.says(m, 0), u: +(C.now % 1).toFixed(3) };
+          }
         }
         return null;
       };

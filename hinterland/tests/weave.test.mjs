@@ -82,3 +82,31 @@ test('the round on the packed street has no gap in it', () => {
     was = p;
   }
 });
+test('nobody stands in somebody else: whoever comes to a place that is taken stays beside it, and whoever was there does not move', () => {
+  const w = new Weave();
+  for (let t = 0; t < 14; t += 1 / 30) {
+    w.begin(t);
+    w.put('had it', 0, 6.5, { going: true });
+    w.put('comes', 0, Math.min(t, 5) * 1.3, { going: true });
+    w.step();
+  }
+  assert.ok(D(w.of('had it'), [0, 6.5]) < 0.02, `${w.of('had it')}`);
+  assert.ok(D(w.of('comes'), w.of('had it')) > 0.48, `${w.of('comes')}`);
+  assert.ok(D(w.of('comes'), [0, 6.5]) < 1.25);
+});
+test('five who were all put on one spot stand round it, slowly, and stand still then; two in each other’s arms stay', () => {
+  const w = new Weave(),
+    l = ['a', 'b', 'c', 'd', 'e'];
+  let was = null;
+  for (let t = 0; t < 20; t += 1 / 30) {
+    w.begin(t);
+    for (const i of l) w.put(i, 2, 2, { going: true });
+    for (const i of [0, 1]) w.put(i, 9 + 0.36 * i, 9, { going: true, close: true });
+    w.step();
+    const now = l.map(i => w.of(i));
+    if (was) for (const [i, a] of now.entries()) assert.ok(D(a, was[i]) < (t > 15 ? 0.003 : 1 / 30), `${t}: ${D(a, was[i])}`);
+    was = now;
+  }
+  for (const [i, a] of was.entries()) for (const b of was.slice(0, i)) assert.ok(D(a, b) > 0.48, `${a} and ${b}`);
+  assert.ok(Math.abs(D(w.of(0), w.of(1)) - 0.36) < 0.02);
+});

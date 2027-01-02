@@ -8,7 +8,8 @@
 //   of     { person: { beard, hair, show: what they wear now; hue, two, motif, form, metal, cares; from: { what: whose it was }, turn: { beard, hue, from, why } } }
 //   pomp   0..1, how grand whoever rules can afford to be      crown  { form, day, by }: it goes from one ruler to the next, unless it is sold or made anew
 //   lead   { id, since }: whom the others look at              ruler  whom all of this was last worked out for
-//   city   { beard, hair, guard, hues: { hue: 0..1 }, forms: { form: 0..1 } }: how far it has got in the streets. Slow, and never everybody
+//   city   { beard, hair, guard, hues: { hue: 0..1 }, forms: { form: 0..1 }, suits }: how far it has got in the streets. Slow, and never everybody.
+//          suits: how many of those who live by money have had a suit made (clothes.js). No ruler's taste, only how much coin goes round in the city
 //   law    { beard: { kind, by, name, since, firm }, hue: { ... } }: kind is 'shaven', 'bearded guard' ... as LAWS has them
 // Chance comes from the stream 'style', so that nothing else in the world falls differently for it.
 import { YEAR } from './world.js';
@@ -391,6 +392,7 @@ export class Fashion {
       rate = 0.004 + 0.012 * pull;
     C.beard = step(C.beard, (A?.beard ?? 0) * 0.85 * pull, rate);
     C.hair = step(C.hair, (A?.hair ?? 0) * 0.7 * pull, rate);
+    C.suits = step(C.suits ?? 0, clamp((court.trade.purses.of(court.seat) / Math.max(1, court.N.folk) - 0.8) / 3.2), 0.006); // prettier-ignore
     const G = court.holder('guard');
     C.guard = step(C.guard, G ? this.wears(G).beard * 0.6 : 0, 0.02); // soldiers look at whoever leads them
     for (const [l, k] of [
@@ -413,6 +415,7 @@ export class Fashion {
       beard: C.beard,
       hair: C.hair,
       guard: C.guard,
+      suits: C.suits ?? 0,
       form: forms ? +forms[0] : 0,
       many: forms?.[1] ?? 0,
       hues: Object.entries(C.hues).map(([i, v]) => [DYES[i][1], v]).sort((a, b) => b[1] - a[1]), // prettier-ignore
@@ -475,6 +478,7 @@ export class Fashion {
       hue: DYES[W.hue][1],
       colour: DYES[W.two][1],
       rich,
+      ...(post === 'judge' && { office: 'judge' }), // the wig and the robe belong to the post, not to them
       ...(court.ways?.wears(p) && { far: court.ways.wears(p) }),
     };
   }

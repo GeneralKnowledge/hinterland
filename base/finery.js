@@ -24,6 +24,11 @@ const ROUND = [[0.9, 0.166, 0.13], [0.98, 0.156, 0.117], [1.06, 0.15, 0.111], [1
       }
     }
   };
+// Just before the cloth there, off metres from it.
+export const before = (x, y, off = 0.006) => {
+  const [w, d] = body(y);
+  return -d * Math.sqrt(max(0, 1 - (x / w) ** 2)) - off;
+};
 
 // A crown by itself, for somebody who is not of a crowd (traveller.js): about the middle of the head, forward is z.
 export function crown(form) {
@@ -48,10 +53,10 @@ export function crown(form) {
   return out;
 }
 
-export function finery(tube, o, fine) {
-  const { P, N, S, I } = o,
-    n = fine ? 20 : 12;
-  // A net of points at(u, v), u and v from 0 to 1. mark: a number the drawing can go by.
+// For laying a net, a cord or a ball into a shape: o holds its points, normals, marks and triangles.
+export function draws(o) {
+  const { P, N, S, I } = o;
+  // A net of points at(u, v), u and v from 0 to 1. mark: a number the drawing can go by, or one for each u.
   const net = (bone, mat, across, up, at, { mark = 0, out = null } = {}) => {
       const b = P.length / 3,
         w = across + 1;
@@ -73,7 +78,7 @@ export function finery(tube, o, fine) {
             s = q[0] * to[0] + q[1] * to[1] + q[2] * to[2] < 0 ? -1 : 1;
           P.push(...p);
           N.push(...q.map(v => (s * v) / l));
-          S.push(bone, mat, mark, p[1]);
+          S.push(bone, mat, mark.call ? mark(u) : mark, p[1]);
         }
       for (let j = 0; j < up; j++)
         for (let i = 0; i < across; i++) {
@@ -111,7 +116,14 @@ export function finery(tube, o, fine) {
         }
     },
     ball = (bone, mat, [x, y, z], r, mark = 0, k = 5) =>
-      cord(bone, mat, [[x, y + r, z, 0.15 * r], [x, y + 0.5 * r, z, 0.87 * r], [x, y - 0.5 * r, z, 0.87 * r], [x, y - r, z, 0.15 * r]], k, mark), // prettier-ignore
+      cord(bone, mat, [[x, y + r, z, 0.15 * r], [x, y + 0.5 * r, z, 0.87 * r], [x, y - 0.5 * r, z, 0.87 * r], [x, y - r, z, 0.15 * r]], k, mark); // prettier-ignore
+  return { net, cord, ball };
+}
+
+export function finery(tube, o, fine) {
+  const { P, N, S, I } = o,
+    n = fine ? 20 : 12,
+    { net, cord, ball } = draws(o),
     both = f => [-1, 1].forEach(f);
 
   // ---- a crown. What glsl-folk.js makes of its marks: 0 the band, 1 its points, 2 balls on them, 3 a cap inside
@@ -164,19 +176,15 @@ export function finery(tube, o, fine) {
   }
 
   // ---- badges on the left breast, a ribbon and a star each. Their mark is how many one must have for this one to be there
-  const front = (x, y, off = 0.006) => {
-    const [w, d] = body(y);
-    return -d * Math.sqrt(max(0, 1 - (x / w) ** 2)) - off;
-  };
   [
     [-0.075, 1.375, 1.25],
     [-0.115, 1.355, 0.9],
     [-0.04, 1.335, 0.8],
     [-0.09, 1.295, 0.8],
   ].forEach(([x, y, k], i) => {
-    net(63, COURT, 1, 1, (u, v) => { const X = x + (u - 0.5) * 0.024 * k, Y = y + (0.034 * v + 0.004) * k; return [X, Y, front(X, Y, 0.007)]; }, { mark: i }); // prettier-ignore
+    net(63, COURT, 1, 1, (u, v) => { const X = x + (u - 0.5) * 0.024 * k, Y = y + (0.034 * v + 0.004) * k; return [X, Y, before(X, Y, 0.007)]; }, { mark: i }); // prettier-ignore
     const m = 16,
-      z = front(x, y - 0.014 * k, 0.013),
+      z = before(x, y - 0.014 * k, 0.013),
       b = P.length / 3;
     P.push(x, y - 0.014 * k, z - 0.006);
     N.push(0, 0, -1);
@@ -198,10 +206,10 @@ export function finery(tube, o, fine) {
       a = abs(s),
       y = 1.478 - 0.2 * (1 - a ** 1.7),
       x = Math.sign(s) * 0.128 * a ** 0.62;
-    ball(64, i % 4 === 2 ? JEWEL : GILT, [x, y, front(x, y, 0.009) * (1 - 0.75 * max(0, a - 0.75) * 4)], 0.0125, 0, fine ? 6 : 4); // prettier-ignore
+    ball(64, i % 4 === 2 ? JEWEL : GILT, [x, y, before(x, y, 0.009) * (1 - 0.75 * max(0, a - 0.75) * 4)], 0.0125, 0, fine ? 6 : 4); // prettier-ignore
   }
   {
-    const z = front(0, 1.24, 0.012);
+    const z = before(0, 1.24, 0.012);
     cord(64, GILT, [[0, 1.24, z + 0.008, 0.012], [0, 1.24, z, 0.034], [0, 1.24, z - 0.006, 0.03], [0, 1.24, z - 0.009, 0.004]], 9); // prettier-ignore
     ball(64, JEWEL, [0, 1.24, z - 0.008], 0.012);
   }
@@ -307,7 +315,7 @@ export function finery(tube, o, fine) {
     for (let i = 0; i < 6; i++) {
       const y = 1.455 - 0.032 * i,
         [d, e] = i % 2 ? [0.013, 0.003] : [0.003, 0.012];
-      const z = front(-0.055, y, 0.016);
+      const z = before(-0.055, y, 0.016);
       cord(71, IRON, Array.from({ length: 7 }, (_, j) => [-0.055 + d * sin((j / 6) * TURN), y + 0.021 * cos((j / 6) * TURN), z - e * sin((j / 6) * TURN), 0.0052]), 4); // prettier-ignore
     }
   }
@@ -315,7 +323,7 @@ export function finery(tube, o, fine) {
   {
     const strip = (x, y, z, long, wide, lean, mat, k) => net(72, mat, 2, 5, (u, v) => {
       const t = v * long, w = wide * (1 - 0.35 * v * (k % 2)), X = x + lean * t + (u - 0.5) * w, Y = y - t - 0.03 * v * abs(u - 0.5 + 0.2 * (k % 3)), over = Y > 0.92 && Y < 1.46;
-      return [X, Y, over ? (z < 0 ? front(X, Y, 0.014 + 0.004 * (k % 3)) : -front(X, Y, 0.014 + 0.004 * (k % 3))) : z * (1 + 0.25 * v) + 0.008 * sin(5 * v + k)];
+      return [X, Y, over ? (z < 0 ? before(X, Y, 0.014 + 0.004 * (k % 3)) : -before(X, Y, 0.014 + 0.004 * (k % 3))) : z * (1 + 0.25 * v) + 0.008 * sin(5 * v + k)];
     }, { mark: k }); // prettier-ignore
     for (let i = 0; i < 5; i++) {
       const mat = i % 2 ? SECOND : COURT;
@@ -352,7 +360,7 @@ export function finery(tube, o, fine) {
   }
   both(s => {
     cord(73, TIMBER, [[s * 0.1, 0.98, 0.15, 0.012], [s * 0.115, 1.2, 0.15, 0.012], [s * 0.13, 1.5, 0.165, 0.01]], 5); // prettier-ignore
-    cord(73, BOOT, [[s * 0.115, 1.42, 0.14, 0.012], [s * 0.125, 1.484, 0.03, 0.014], [s * 0.12, 1.42, front(0.12, 1.42, 0.012), 0.013], [s * 0.125, 1.26, front(0.125, 1.26, 0.012), 0.012], [s * 0.165, 1.08, -0.05, 0.012], [s * 0.13, 1.05, 0.13, 0.012]], 5); // prettier-ignore
+    cord(73, BOOT, [[s * 0.115, 1.42, 0.14, 0.012], [s * 0.125, 1.484, 0.03, 0.014], [s * 0.12, 1.42, before(0.12, 1.42, 0.012), 0.013], [s * 0.125, 1.26, before(0.125, 1.26, 0.012), 0.012], [s * 0.165, 1.08, -0.05, 0.012], [s * 0.13, 1.05, 0.13, 0.012]], 5); // prettier-ignore
   });
   for (const y of [1.05, 1.42])
     cord(
@@ -369,16 +377,16 @@ export function finery(tube, o, fine) {
   for (let i = 0; i < 6; i++) {
     const y = 1.4 - 0.052 * i,
       w = 0.142 - 0.007 * abs(i - 2);
-    both(s => cord(74, WHITE, [0.06, 0.3, 0.55, 0.8, 1].map((k, j) => { const x = s * w * k, Y = y - 0.024 * k * k + 0.004 * ((i * 3 + s) % 3); return [x, Y, front(x, Y, 0.013), [0.013, 0.0095, 0.0085, 0.009, 0.011][j]]; }), 5)); // prettier-ignore
+    both(s => cord(74, WHITE, [0.06, 0.3, 0.55, 0.8, 1].map((k, j) => { const x = s * w * k, Y = y - 0.024 * k * k + 0.004 * ((i * 3 + s) % 3); return [x, Y, before(x, Y, 0.013), [0.013, 0.0095, 0.0085, 0.009, 0.011][j]]; }), 5)); // prettier-ignore
   }
   cord(
     74,
     BOOT,
-    [1.45, 1.36, 1.25, 1.12, 1.06].map(y => [0, y, front(0, y, 0.02), 0.006]),
+    [1.45, 1.36, 1.25, 1.12, 1.06].map(y => [0, y, before(0, y, 0.02), 0.006]),
     4,
   );
-  both(s => cord(74, BOOT, [[s * 0.012, 1.44, front(0, 1.44, 0.014), 0.006], [s * 0.1, 1.492, -0.03, 0.007], [s * 0.1, 1.47, 0.085, 0.007]], 4)); // prettier-ignore
-  ball(74, WHITE, [0, 1.055, front(0, 1.055, 0.03)], 0.03, 0, 6);
+  both(s => cord(74, BOOT, [[s * 0.012, 1.44, before(0, 1.44, 0.014), 0.006], [s * 0.1, 1.492, -0.03, 0.007], [s * 0.1, 1.47, 0.085, 0.007]], 4)); // prettier-ignore
+  ball(74, WHITE, [0, 1.055, before(0, 1.055, 0.03)], 0.03, 0, 6);
   // two boards before the face, and one looks out between them
   for (const [y0, y1, k] of [[1.545, 1.652, 1], [1.676, 1.775, 1]])
     net(75, TIMBER, 6, 2, (u, v) => { const a = (u - 0.5) * 1.75, y = y0 + (y1 - y0) * v; return [sin(a) * 0.112 * k, y - 0.012 * abs(u - 0.5), -cos(a) * 0.13 - 0.012 + (y < 1.6 ? 0.1 * (1.6 - y) : 0)]; }); // prettier-ignore
@@ -395,9 +403,9 @@ export function finery(tube, o, fine) {
   );
   for (const y of [1.625, 1.72]) cord(75, BOOT, Array.from({ length: 9 }, (_, i) => { const a = PI / 2 + 0.2 + (i / 8) * (-PI - 0.4); return [sin(a) * 0.1, y, 0.0 + cos(a) * 0.108 * (cos(a) < 0 ? 1 : 1), 0.006]; }).map(([x, y, z, r]) => [x, y, abs(z), r]), 4); // prettier-ignore
   // something on a string
-  both(s => cord(76, BOOT, [[s * 0.085, 1.5, 0.03, 0.005], [s * 0.088, 1.45, front(s * 0.088, 1.45, 0.008), 0.005], [s * 0.012, 1.31, front(0, 1.31, 0.01), 0.005]], 4)); // prettier-ignore
+  both(s => cord(76, BOOT, [[s * 0.085, 1.5, 0.03, 0.005], [s * 0.088, 1.45, before(s * 0.088, 1.45, 0.008), 0.005], [s * 0.012, 1.31, before(0, 1.31, 0.01), 0.005]], 4)); // prettier-ignore
   {
-    const z = front(0, 1.27, 0.02);
+    const z = before(0, 1.27, 0.02);
     cord(76, WHITE, [[0, 1.315, z, 0.008], [0.006, 1.285, z - 0.004, 0.02], [0, 1.25, z - 0.004, 0.024], [-0.008, 1.215, z, 0.013], [-0.004, 1.19, z, 0.004]], 6); // prettier-ignore
     both(s => cord(76, TIMBER, [[s * 0.014, 1.312, z, 0.006], [s * 0.04, 1.285, z, 0.008], [s * 0.046, 1.25, z + 0.002, 0.004]], 4)); // prettier-ignore
   }
@@ -405,7 +413,7 @@ export function finery(tube, o, fine) {
   for (const [i, x, y, r, d] of [[0, 0.17, 1.5, 0.072, 0.082], [1, 0.2, 1.46, 0.072, 0.084], [2, 0.218, 1.41, 0.066, 0.078]])
     tube(77, IRON, [[x - 0.012, y + 0.022, 0, 0.02, 0.024], [x - 0.006, y + 0.016, 0, r * 0.7, d * 0.7], [x, y - 0.012, 0, r, d], [x + 0.004, y - 0.055, 0, r + 0.006, d + 0.007], [x + 0.004, y - 0.058, 0, r - 0.004, d - 0.003]].map(q => (i ? q : q)), n); // prettier-ignore
   for (let i = 0; i < 3; i++) cord(77, IRON, [[0.165 + 0.026 * i, 1.518 - 0.014 * i, -0.036 + 0.036 * i, 0.011], [0.185 + 0.036 * i, 1.578 - 0.02 * i, -0.044 + 0.044 * i, 0.0015]], 5); // prettier-ignore
-  both(s => cord(77, BOOT, [[0.15, 1.46, s * 0.085, 0.012], [0.05, 1.37, -s * front(0.05, 1.37, 0.012) * 1, 0.012], [-0.08, 1.26, -s * front(-0.08, 1.26, 0.012), 0.012], [-0.17, 1.19, s * 0.04, 0.012]].map(([x, y, z, r]) => [x, y, z, r]), 5)); // prettier-ignore
+  both(s => cord(77, BOOT, [[0.15, 1.46, s * 0.085, 0.012], [0.05, 1.37, -s * before(0.05, 1.37, 0.012) * 1, 0.012], [-0.08, 1.26, -s * before(-0.08, 1.26, 0.012), 0.012], [-0.17, 1.19, s * 0.04, 0.012]].map(([x, y, z, r]) => [x, y, z, r]), 5)); // prettier-ignore
   // sticks out of the fire, tied round the head
   for (let i = 0; i < 11; i++) {
     const a = (i / 11) * TURN + 0.15,

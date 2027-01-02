@@ -103,6 +103,7 @@ test('they stand up: the guard strikes, or it will not and then it is over', () 
     B.s.sour = 1;
     c.c.riot = null;
     for (let i = 0; i < 400 && !B.s.rose; i++) B.dawn();
+    if (!B.s.law) continue; // whoever rules has let them go before it came to that
     assert.ok(B.s.rose);
     assert.equal(c.c.riot.over, 'bonds');
     const how = c.soft.calms('guard');

@@ -2,7 +2,13 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const tag = () => ({ style: {}, append() {}, setAttribute() {}, addEventListener() {}, replaceChildren() {} });
+const tag = () => ({
+  style: {},
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  replaceChildren() {},
+});
 globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
 globalThis.addEventListener ??= () => {};
 await import('hinterland/js/lands.js');
@@ -23,7 +29,7 @@ const lived = seed => {
   while (!v.lives(50));
   return v;
 };
-const V = [11, 12, 13].map(n => lived(n * 7919));
+const V = [11, 12, 13, 14, 15].map(n => lived(n * 7919));
 // The same world once more, with p in the traveller's shoes.
 const again = (v, p) => {
   const L = new Lives(new Book(structuredClone(v.b.w)));
@@ -32,7 +38,8 @@ const again = (v, p) => {
   return { L, x: { said: new Said(L), t: 0.1, bag: { coin: 30, food: 3 }, kit: {}, s: {}, has: () => false, arm() {}, fish: 'in the water 90 steps north of here' } }; // prettier-ignore
 };
 const whole = s => assert.ok(!/undefined|null|NaN|\bp\d+\b|\bh\d+\b|\.\.|  /.test(s) && /^[A-Z0-9…]/.test(s) && /[.?!…)a-z’]$/.test(s), s); // prettier-ignore
-const coin = (L, x) => Math.round(L.rest.homes.reduce((a, h) => a + (L.b.is(h) ? L.has(h, 'coin') : 0), 0) + x.bag.coin);
+const coin = (L, x) =>
+  Math.round(L.rest.homes.reduce((a, h) => a + (L.b.is(h) ? L.has(h, 'coin') : 0), 0) + x.bag.coin);
 
 test('whoever comes has a reason that is in the record, and every answer goes back into it', () => {
   const seen = {};

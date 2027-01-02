@@ -30,6 +30,7 @@ import { cities } from './cities.js';
 import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
+import { swept as walled } from './schoolplots.js';
 import { ground as cover, FOOT } from './shade.js';
 import { tell } from 'base/surely.js';
 import { forest, growing, floorOf } from './grows.js';
@@ -211,6 +212,7 @@ const sound = new Sound(),
       CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345 && cities[c.id].outside(x - c.x, z - c.z) < 20) ||
       tidy(x, z) ||
       swept(x, z, 3) ||
+      walled(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||
       hallowed(x, z) ||
       lain(x, z),

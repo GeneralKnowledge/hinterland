@@ -267,7 +267,7 @@ export function stops(g) {
             [`${c.title}, inside the stable`, 'in stable'],
           ]
             .map(([n, k]) => [n, () => c.front(k)])
-            .concat(c.clubs.stops(), c.pit.stops()),
+            .concat(c.clubs.stops(), c.pit.stops(), g.schools.stops(c)),
         ),
         ['A farm that could use a hand', () => errands.go('hire') ?? START()],
         ['Where somebody needs help', () => errands.go() ?? START()],

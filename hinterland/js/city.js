@@ -395,6 +395,8 @@ const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 function spot(m, k, city, from) {
   const goes = city.funerals?.spot(m, from ?? k * SLOT) ?? city.funerals?.listens(m, k);
   if (goes) return at(goes.x, goes.z, goes.act, goes);
+  // whoever belongs to the house that keeps fighters is not met in the streets; and when its gate is open, some have gone there to look
+  if (m.home && city.g?.schools?.holds(city, m.i, ((k * SLOT) % 1 + 1) % 1)) return at(m.home.x, m.home.z, 'in', { in: true, via: m.home.via, h: m.home.h, home: m.home }); // prettier-ignore
   const own = city.hours.spot(m, k);
   if (own) return own;
   if (m.role) return office(m, k, city);

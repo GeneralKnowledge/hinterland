@@ -936,7 +936,11 @@ plebs, who kind of live this servitude lifestyle, especially in the cities, but 
   just, more are taken than let go, and the more there are the less anybody thinks of it (`#falls` and `#kept` in `base/bound.js`). From a third on somebody may have it cried that it is for good, and for the children.
   One city in eight has been like that for as long as anybody knows, so that one can come to one. In twenty years about one in five is or becomes so; most never do.
 - **Three kinds of people:** the five great houses; about a fifth who are their own masters (who guards, counts, buys and sells for them); and four fifths who belong to somebody.
-- **They are not called slaves,** because Reuben was not sure. Each city has its own word: breadfolk, the kept, house people, the bound. It is one list, `WORDS`.
+- **They are breadfolk or the bound,** never slaves. Each place has one of the two words (`base/bonds.js`).
+- **They are a people of a kind, with something they believe** (Reuben, 2 January 2027, 07:01: "It makes them more like a type of person with a belief system and something that they're going along with, like a cultural thing"). For breadfolk bread is a promise:
+  whoever has eaten at a door belongs behind it, and at noon nobody eats before the first piece lies on the step. The bound say that everybody is tied to somebody and only they know to whom; they wear a rope, and stand together in the evening when somebody ties the knot
+  for another year. How many hold with it is `faith`: it grows slowly where they are kept well and have been for long, and is gone fast where they go hungry. Those who hold with it hardly run or rise, and when they are let go some of them stay. The others do the same and think their part.
+- **One system for everybody who belongs to somebody** (Reuben, 2 January 2027, 07:01): cities, villages and the forts of the sworn brothers share the words, the clothes and the beliefs of `base/bonds.js`. Who belongs where stays in the list of whoever keeps them.
 - **The mark is cloth, not iron:** undyed wool, and the forearms in the colour of their house. One sees from across the market whose somebody is, and how many of them there are.
 - **They earn no coin.** What their work brings pays their bread, and the little that is over is the house's. So the great houses grow rich on it, slowly, and nothing is made out of nothing.
 - **The land goes the same way.** A great house buys a farm under the family that works it, who stay and pay. Land that falls to the other side in a war is lost to them.

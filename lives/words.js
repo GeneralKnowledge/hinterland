@@ -348,6 +348,6 @@ Object.assign(WORDS, {
   letoffdues: () => ['S', ' let ', 'O', ' off what was due to the lord, and wrote something else down'],
   gavehands: e => ['O', ` could not pay, and that whole household belongs to the house of ${e.more.house} now`],
   workedoff: e => ['S', ` owed the house of ${e.more.house} nothing any more, and had it said twice`],
-  boughtfree: e => ['S', ' paid for ', 'O', `, who had belonged to the house of ${e.more.house}`],
+  boughtfree: e => ['S', e.n ? ' paid for ' : ' saw to it that nobody holds ', 'O', `, who had belonged to the house of ${e.more.house}`],
   landfree: e => [`the land here belongs to nobody in the city any more${e.n ? `, nor do ${e.n > 1 ? `the ${e.n} houses` : 'the one house'} that did` : ''}`],
 }); // prettier-ignore

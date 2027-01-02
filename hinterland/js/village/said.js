@@ -2,6 +2,7 @@
 // themselves (lives/days.js, silent) is not said either.
 import { now } from 'record/form.js';
 import { YEAR } from 'lives/days.js';
+import { creed } from 'base/bonds.js';
 import { hash } from 'base/random.js';
 import { tells } from 'base/dwelt.js';
 import { FOR, words, asks, odd } from 'base/rites.js';
@@ -312,8 +313,10 @@ export class Said {
     if (s && L.home(s) === h) return say(`${up(S)} goes round for the house of ${A.name}. We pay nothing. Nobody has said anything to us about it, and that is the trouble.`); // prettier-ignore
     if (mine)
       return say(
+        creed(A.word, A.faith, hash(+me.slice(1), 3, 2085), hash(+me.slice(1), n, 2086)),
+        creed(A.word, A.faith, hash(+me.slice(1), 3, 2085), hash(+me.slice(1), n, 2087)),
         `This house and everybody in it belongs to the house of ${A.name}. You can see it by the arms.`,
-        mine.how === 'born' ? `My people have always been ${A.word === 'breadfolk' ? 'breadfolk' : 'theirs'}. I do not know what one would do instead.` : `We could not pay three times. It was ${this.ago(mine.since)}. Before that it was our own door.`, // prettier-ignore
+        mine.how === 'born' ? `We are ${A.word}, and were before anybody can say. It is not something one stops being.` : `We could not pay three times. It was ${this.ago(mine.since)}. Before that it was our own door.`, // prettier-ignore
         A.care < 0.4 ? 'There is bread at noon, if you are quick. Yesterday I was not quick.' : 'There is bread when there is none left. They do not let us starve. I have thought about why.', // prettier-ignore
         A.law ? 'My children will belong to them, and theirs. It was cried in the city. Nobody came out here to cry it.' : mine.owes > 0 && `They say we still owe them ${many(Math.ceil(mine.owes), 'coin')}. They write down the bread as well.`, // prettier-ignore
         s && (f < -0.25 ? `${up(S)} takes it to the last grain. I knew ${it === 'she' ? 'her' : 'him'} when ${it} had no shoes.` : `${up(S)} comes for it every eighth day. ${up(it)} does not look at us.`), // prettier-ignore

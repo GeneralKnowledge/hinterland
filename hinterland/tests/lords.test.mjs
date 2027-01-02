@@ -34,7 +34,7 @@ function game(seed = 5) {
   Object.assign(g.bound.s, { old: false, law: null, land: {} });
   return g;
 }
-const LORD = { house: 'h1', name: 'Morcant', word: 'the bound', law: false, care: 0.5, wants: 0, hue: 1 },
+const LORD = { house: 'h1', name: 'Morcant', word: 'the bound', faith: 0.5, law: false, care: 0.5, wants: 0, hue: 1 },
   // one day of fetching, whatever day it is
   fetch = L => { do L.step(); while (L.b.day % 8); }, // prettier-ignore
   poor = (L, h) => { for (const k of ['coin', 'grain']) if (L.has(h, k)) L.leaves(h, k, L.has(h, k)); }; // prettier-ignore

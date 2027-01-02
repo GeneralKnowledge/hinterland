@@ -520,7 +520,7 @@ export function told(e, name, when) {
     case 'bought out':
       return up(`${e.by === 'you' ? 'you' : e.by === e.soul ? 'they themselves' : 'somebody'} paid the house of ${e.of} in ${to}, and ${e.name} ${e.n > 1 ? 'and everybody they live with are their' : 'is their'} own master${e.n > 1 ? 's' : ''} again.`); // prettier-ignore
     case 'unbound':
-      return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} had it cried in ${to} that nobody belongs to anybody. ${e.n} people stood about, and did not know where to go.`); // prettier-ignore
+      return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} had it cried in ${to} that nobody belongs to anybody. ${e.n} people stood about, and did not know where to go.${e.stay ? ` ${e.stay} of them went back in by the same door. They said that it was theirs.` : ''}`); // prettier-ignore
     case 'bonds broken':
       return up(`the guard of ${to} stood aside, and ${e.n} people who had belonged to the great houses went in and ate at their tables. Nobody belongs to anybody there now.`); // prettier-ignore
     case 'gave them bread':

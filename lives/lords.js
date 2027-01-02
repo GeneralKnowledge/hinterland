@@ -4,11 +4,12 @@
 // time it gives its hands: what it earns and reaps above its bread is the lord's, and bread comes from the lord where there is none. That bread is
 // written down as well. Where there is no law about it they can work it off; where there is, they are born to it. They may be bought free, they may run, and they are let go
 // when the city lets its people go. Nobody here ever sees the lord.
-//   at    { place: { house, name, word, law, care, wants, hue, since, rate, steward, soft, e } }     whose land it is; care: 0..1, how well that house keeps its people;
+//   at    { place: { house, name, word, faith, law, care, wants, hue, since, rate, steward, soft, e } }     whose land it is; care: 0..1, how well that house keeps its people;
 //         wants: how much those up there want it, about -0.4 .. 0.4; rate: how many times what was asked at first, which a greedy house puts up a little every season
 //   hands { household: { since, owes, how } }   the bound                      miss { household: how often in a row they could not pay }
 //   sent  { house: { coin, grain } }   what has been fetched and is not yet counted in the city   let { household: the day they were last let off }
 // Kept in rest.lords, only after begin(). set(place, lord) is told every morning how things stand in the city.
+import { restless } from '../base/bonds.js';
 import { now } from '../record/form.js';
 
 export const WEEK = 8,
@@ -73,7 +74,7 @@ export class Lords {
   }
 
   // ---- what is settled in the city
-  // lord: { house, name, word, law, care, wants, hue, old }, or null: the land is nobody's but theirs. old: it was always so, as far as anybody knows.
+  // lord: { house, name, word, faith, law, care, wants, hue, old }, or null: the land is nobody's but theirs. old: it was always so, as far as anybody knows.
   set(place, lord) {
     const { r, L } = this;
     if (!r) return;
@@ -269,9 +270,17 @@ export class Lords {
     for (const p of this.#all(place)) {
       const age = L.age(p);
       if (!r.hands[L.home(p)] || age < 16 || age > 40 || now(b.get(p).wed) || b.get(p).ill) continue;
-      if (this.c() > 0.012 * (1.2 - A.care) * L.temper(p).bold) continue;
+      if (this.c() > 0.012 * restless(A.faith) * (1.2 - A.care) * L.temper(p).bold) continue;
       if (L.goesOff(p, 'their lord', A.e ? [A.e] : [])) return;
     }
+  }
+  // They are let go, for nothing. by: whoever saw to it, an id.
+  frees(h, by) {
+    const A = this.of(h);
+    if (!A || !this.r.hands[h]) return null;
+    delete this.r.hands[h];
+    delete this.r.miss[h];
+    return this.#tell('boughtfree', { by, to: this.L.head(h), place: this.b.place(h), n: 0, w: 3, more: { house: A.name } }, this.#all(this.b.place(h))); // prettier-ignore
   }
   // Somebody pays for them: the coin goes to the lord. by: an id. Returns the event, or null.
   buys(h, by, coin) {

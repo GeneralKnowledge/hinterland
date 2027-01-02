@@ -1,4 +1,4 @@
-// A village whose land belongs to a great house (lives/lords.js), as one sees it: LOOK=folder node hinterland/tools/lordlook.mjs [noon] [round] [talk]
+// A village whose land belongs to a great house (lives/lords.js), as one sees it: LOOK=folder node hinterland/tools/lordlook.mjs [step] [noon] [knot] [round] [talk]
 // Birchholt is made to have been like that always. PLACE=3: Ashcote. SIZE=1280x720.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -43,7 +43,8 @@ const made = await p.evaluate(PLACE => {
   window.at = PLACE === '2' ? L.at.town : L.at.village;
   window.id = '-1,1:' + PLACE;
   // to the hour u of a day on which the steward goes round, or not; then seen from a little above, where most of them are
-  window.before = (u, due, who) => {
+  window.before = (u, due, who, word) => {
+    if (word) B.s.word = word;
     const { st } = game,
       stand = (x, z, yaw = 0, pitch = 0) => {
         game.set({ x, z, yaw, pitch });
@@ -88,13 +89,15 @@ const look = async name => {
   await p.evaluate(() => (game.update(0.001), game.draw(true)));
   await p.screenshot({ path: path.join(LOOK, name + '.jpg'), type: 'jpeg', quality: 88 });
 };
-for (const [name, u, due, who] of [
-  ['noon', 0.32, false, 'bound'],
+for (const [name, u, due, who, word] of [
+  ['step', 0.309, false, 'bound', 'breadfolk'],
+  ['noon', 0.335, false, 'bound', 'breadfolk'],
+  ['knot', 0.614, false, 'bound', 'the bound'],
   ['round', 0.2, true, 'steward'],
 ]) {
   if (!wants(name)) continue;
-  const r = await p.evaluate(a => before(...a), [u, due, who]);
-  say(name !== 'noon' || r.bound > 4, `${name}: ${JSON.stringify(r)}`);
+  const r = await p.evaluate(a => before(...a), [u, due, who, word]);
+  say(who !== 'bound' || r.bound > 4, `${name}: ${JSON.stringify(r)}`);
   await look(name);
 }
 if (wants('talk')) {

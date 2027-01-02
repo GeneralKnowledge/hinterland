@@ -21,13 +21,14 @@ import { Stock } from './village/stock.js';
 import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
 import { FROM } from './feastday.js';
-import { hue } from 'base/bound.js';
+import { hue, way } from 'base/bonds.js';
 import { hash } from 'base/random.js';
 import { RATION } from 'base/trade.js';
 import { GEAR } from 'base/crowd.js';
 
 const KEY = '-1,1',
-  NOON = [0.29, 0.34],
+  NOON = [0.28, 0.34],
+  DUSK = [0.585, 0.615], // as long as somebody keeps to one thing (SLOT in base/people.js)
   PRACTICE = { staff: 'spear-thrust', wrestle: 'fighting-idle', dance: 'dance', sitstill: 'sit-ground-idle' };
 export const TOWN = KEY + ':2',
   FARM = KEY + ':3'; // where they are, as weald/js/shire.js numbers its places
@@ -251,7 +252,7 @@ export class Village {
         court = trade.court?.(trade.s.nodes[node]?.side),
         B = court?.bound,
         o = B?.farm(node);
-      L.lords.set(s, o ? { house: o.id, name: o.name, word: B.s.word, law: !!B.s.law, care: B.s.care, wants: Math.round(100 * B.wants) / 100, hue: hue(o.id), old: B.always(node) } : null); // prettier-ignore
+      L.lords.set(s, o ? { house: o.id, name: o.name, word: B.s.word, faith: B.s.faith ?? 0.2, law: !!B.s.law, care: B.s.care, wants: Math.round(100 * B.wants) / 100, hue: hue(o.id), old: B.always(node) } : null); // prettier-ignore
       for (const id in sent) {
         const h = court?.c.houses[id],
           { coin, grain } = sent[id];
@@ -563,9 +564,13 @@ export class Village {
       const h = l[Math.floor(((t - 0.06) / 0.5) * l.length)];
       return { doing: 'at the door', to: L.rest.house?.[place]?.[h] ?? 0 };
     }
-    if (t < NOON[0] || t > NOON[1] || !L.lords.bound(p) || L.age(p) < 6) return null;
+    if (!L.lords.bound(p) || L.age(p) < 6) return null;
+    // what they do together (base/bonds.js): breadfolk stand at noon until the first piece lies on the step, the bound stand together in the evening for the knot
+    const dusk = way(L.lords.of(p).word).rite === 'knot' && t > DUSK[0] && t < DUSK[1],
+      still = dusk || (way(L.lords.of(p).word).rite === 'step' && t < NOON[0] + 0.03);
+    if (!dusk && (t < NOON[0] || t > NOON[1])) return null;
     const { x, z, yaw, rough } = this.door(L.home(s));
-    return rough ? null : { doing: 'gathering', round: [x - 2.2 * Math.sin(yaw), z - 2.2 * Math.cos(yaw)], side: (+p.slice(1) * 0.618) % 1, wide: 1.6 + 1.5 * ((+p.slice(1) * 0.37) % 1) }; // prettier-ignore
+    return rough ? null : { doing: 'gathering', round: [x - 2.2 * Math.sin(yaw), z - 2.2 * Math.cos(yaw)], side: (+p.slice(1) * 0.618) % 1, wide: 1.6 + 1.5 * ((+p.slice(1) * 0.37) % 1), ...(still && { act: 'bowed' }) }; // prettier-ignore
   }
   // Who goes to see whom today, and when: two people at one door, for whoever is looking.
   #visits() {

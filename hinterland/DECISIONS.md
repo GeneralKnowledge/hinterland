@@ -838,6 +838,12 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
 - Young ones are born and grow in days, not in the time it really takes (a year here has 96 days): dogs 6 and 18, cows 20 and 40, horses 24 and 48.
 - Village cows give milk by what they were born with, and calves and wild foals take after both parents. On the mean nothing has changed for them.
+- Breeds are families, not kinds (Reuben, 2 January: "multiple dog breeds ... crossbreed them and kind of morph between the animals"). A greyhound is a dog whose strands say
+  nearly the same thing twice; legs, muzzle, ears, tail and chest are on the strands like everything else, so a cross stands between its parents, its own young are all sorts, and
+  whoever breeds back to the look of a greyhound has one. The page says what an animal looks like, not who its fathers were. All are one skin with its bones drawn out (`base/shape.js`).
+- What a breed is good for follows from what it was born with, never from its name (`js/hound.js`): whatever does more than 52 km/h runs after hares and has about half of them on open
+  grass, whatever weighs more than 40 kg gives wolves second thoughts, up to three packs in four at 68 kg, and eats out of the bag as well. Greyhound and mastiff first, for Reuben to
+  look at; the other dogs and the horses wait for that. For now only hunters have such a pup, one in three; later each belongs somewhere.
 - People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
 - Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
 

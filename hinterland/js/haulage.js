@@ -58,6 +58,9 @@ export function set(b, p) {
   if (b.cart) Object.assign(b.cart, { x: b.x + s * POLE, z: b.z + c * POLE, yaw: b.yaw });
 }
 
+// How far beside their way somebody of a city is drawn just now (base/weave.js).
+export const swerves = (city, m) => (m && city.people?.weave?.aside(city.world.tag * 1e5 + m.p.id)) || [0, 0];
+
 export class Haulage {
   carts = []; // for homes.js, which draws them
   who = [];
@@ -103,18 +106,24 @@ export class Haulage {
           at: o => city.where(city.folk[i], city.now, o),
         });
     }
+    for (const q of l) q.beside = () => swerves(city, city.folk[q.id.split(' ')[1]]);
     return l;
   }
   // What people walk round: donkeys and their carts.
   get about() {
-    return [...this.#with].flatMap(([id, b]) =>
-      b.near
-        ? [
-            { id: `haul ${id}`, x: b.x, z: b.z, r: 0.6 },
-            ...(b.cart ? [{ id: `load ${id}`, x: b.cart.x, z: b.cart.z, r: 0.8 }] : []),
-          ]
-        : [],
-    );
+    const l = [];
+    // two rounds for each: a donkey is three times as long as it is wide
+    const put = (id, b, half, r) => {
+      const sx = Math.sin(b.yaw) * half,
+        sz = Math.cos(b.yaw) * half;
+      l.push({ id: `${id} a`, x: b.x - sx, z: b.z - sz, r, beast: true }, { id: `${id} b`, x: b.x + sx, z: b.z + sz, r, beast: true }); // prettier-ignore
+    };
+    for (const [id, b] of this.#with)
+      if (b.near) {
+        put(`haul ${id}`, b, 0.5, 0.42);
+        if (b.cart) put(`load ${id}`, b.cart, 0.4, 0.65);
+      }
+    return l;
   }
   has(id) {
     return this.#with.has(id);
@@ -126,7 +135,11 @@ export class Haulage {
     for (const f of this.who)
       for (const q of f()) {
         const p = q.at((this.o ??= {})),
+          [dx, dz] = q.beside?.() ?? [0, 0],
           far = Math.hypot(p.x - st.x, p.z - st.z);
+        // it goes after them where they are seen, and with them round whoever is in the way
+        p.x += dx;
+        p.z += dz;
         let b = this.#with.get(q.id);
         if (!b) {
           // it is there before anybody comes, and does not appear out of the air

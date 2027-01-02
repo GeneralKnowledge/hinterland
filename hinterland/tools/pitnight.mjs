@@ -1,5 +1,6 @@
 // The first day and night behind a fighting pit, lived the way a patient somebody would, with the clock beside it: what is said and asked, and when, and whether anything is missing.
 //   node hinterland/tools/pitnight.mjs [seed] [answers]     answers: for each kind of caller which one of the answers is taken, as place=2,falls=0 (2 is the third)
+// DAYS=n: so many days, one after the other.
 // WHO=phone: on an upright telephone. LOOK=folder keeps pictures. WINS=1: the other one tonight can hardly stand, so that whoever plays wins, WINS=0 so bad that they lose.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import { createRequire } from 'node:module';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const { devices } = createRequire(import.meta.url)('playwright'),
   [seed = 4711, ways = ''] = process.argv.slice(2),
-  { LOOK, WHO, WINS } = process.env,
+  { LOOK, WHO, WINS, DAYS = 1 } = process.env,
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser();
 if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
@@ -65,7 +66,8 @@ await p.evaluate(
     };
     let trained = 0,
       gate = 0,
-      straw = 0;
+      straw = 0,
+      today = 0;
     const act = like => {
       const h = pit.within(st).find(h => like.test(h.label));
       if (h) (say('does', h.label), h.act());
@@ -91,7 +93,7 @@ await p.evaluate(
           }
           const c = pit.behind.callers.now?.c,
             b = [...document.querySelectorAll('.leaf:not([hidden]) button:not(.shut)')].filter(e => e.getClientRects().length); // prettier-ignore
-          const k = Math.min(b.length - 1, +(answers[l.length > 2 && c ? c.kind : /In the night/.test(s) ? 'night' : ''] ?? 0)); // prettier-ignore
+          const k = /^How was it/.test(s) ? b.length - 1 : Math.min(b.length - 1, +(answers[l.length > 2 && c ? c.kind : /In the night/.test(s) ? 'night' : ''] ?? 0)); // prettier-ignore
           say('answers', b[k].textContent);
           b[k].click();
           await new Promise(r => setTimeout(r, 420));
@@ -110,7 +112,10 @@ await p.evaluate(
         if (pit.behind.callers.now) continue;
         const { spots } = pit.now.V.yard,
           h = pit.hour,
-          { last, had } = pit.rules.calls.s;
+          { had } = pit.rules.calls.s,
+          last = pit.rules.calls.s.last?.day === Math.floor(game.date()) ? pit.rules.calls.s.last : null;
+        if (today !== Math.floor(game.date()))
+          ((today = Math.floor(game.date())), (trained = gate = straw = 0));
         if (h > 0.24 && h < 0.45 && trained < 2 && had.shows && (trained++, at(spots.sack.x, spots.sack.z - 0.2), !act(/sack/))) say('FAULT', 'no sack'); // prettier-ignore
         if (h > 0.5 && !last) {
           const [x, y, z] = pit.now.V.spots.gate[1];
@@ -135,19 +140,16 @@ await p.evaluate(
 );
 let n = 0,
   done = 0;
-for (let k = 0; k < 400; k++) {
+for (let k = 0; k < 400 * +DAYS; k++) {
   const is = await p.evaluate(() => goes(12));
   const l = await p.evaluate(() => log.splice(0));
   for (const [t, h, k, s] of l) console.log(`${String(Math.floor(t / 60)).padStart(3)}:${String(Math.floor(t % 60)).padStart(2, '0')}  ${h}  ${k.padEnd(9)} ${s}`); // prettier-ignore
   if (is || k % 8 === 7) await look(`${String(n++).padStart(2, '0')}-${is || 'goes'}`);
-  if (is === 'over') {
-    done = 1;
-    break;
-  }
+  if (is === 'over' && ++done >= +DAYS) break;
 }
 console.log(
-  done
-    ? 'fine  one day, one night, and a morning'
+  done >= +DAYS
+    ? `fine  ${done} times a day, a night, and a morning`
     : ((process.exitCode = 1), 'FAULT it has not come to a morning'),
 );
 await b.close();

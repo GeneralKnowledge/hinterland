@@ -20,7 +20,7 @@ import { hash } from './random.js';
 import { marks, wants, stirred, strain, breaks } from './lived.js';
 
 // Why somebody goes who is not on the road then, because something else has them in its care: a band, robbers, an army (residents.js).
-export const KEPT = new Set(['wild', 'robber', 'levy']);
+export const KEPT = new Set(['wild', 'robber', 'levy', 'sworn', 'bound']);
 // What somebody is afraid of or longs for, for whoever says it aloud: a person is in the book by a number or a name only the book knows.
 export const word = t => (typeof t === 'number' || /^p\d+$|[#:]\d/.test(t) ? 'somebody' : t);
 

@@ -216,7 +216,21 @@ export class Pit {
     return this.s.men.filter(m => !m.she && !m.guest && this.fit(m, day));
   }
   has(id) {
-    return !!this.man(id) || this.s.regs.some(q => q.id === id);
+    return !!this.man(id) || this.s.regs.some(q => q.id === id) || !!this.works.school?.has(id);
+  }
+  // One of them is bought by the house that keeps fighters (school.js). Gives back what they have done so far.
+  leaves(id) {
+    const m = this.man(id);
+    if (!m || this.order?.s?.friend === id) return null;
+    this.s.men = this.s.men.filter(o => o !== m);
+    if (this.s.champ?.id === id) this.s.champ = null;
+    return { won: m.won, lost: m.lost, had: m.had, hurt: m.hurt };
+  }
+  // And one of theirs, now that there is no such house any more: whoever likes it boxes here from now on, the others go home.
+  returns(m) {
+    if (this.dials(m.id).bold < 0.45) return null;
+    const o = this.takes(m.id, 'glory');
+    return o && Object.assign(o, { won: m.won, lost: m.lost, had: round(m.had), hurt: m.hurt });
   }
   // The house looks about the street for somebody who will get into the ring.
   #finds() {
@@ -240,7 +254,7 @@ export class Pit {
   takes(id, why, coin = 0, by, e) {
     const { s, trade } = this,
       p = this.person(id);
-    if (!p || this.man(id)) return null;
+    if (!p || this.man(id) || this.works.school?.has(id)) return null;
     const q = s.regs.find(q => q.id === id),
       // some have done it before, in a yard behind a brewhouse
       had = floor(9 * hash(num(id), 5, 2333) ** 2),
@@ -260,7 +274,9 @@ export class Pit {
     const { s } = this,
       ok = id => {
         const p = this.person(id);
-        return !!p && !p.gone && (!!this.man(id) || (!p.post && this.fits(id)));
+        return (
+          !!p && !p.gone && !this.works.school?.has(id) && (!!this.man(id) || (!p.post && this.fits(id)))
+        );
       };
     if (!s.begun || s.grudge || a === b || !ok(a) || !ok(b)) return false;
     for (const id of [a, b]) if (!this.man(id)) this.takes(id, 'grudge', 0, undefined, e);
@@ -477,7 +493,7 @@ export class Pit {
       s.you.stands = { day, k: s.night.bouts.length - 1, side: 'a' };
       return;
     }
-    if (!b) return void (s.great = day + 2); // not tonight: everybody lies at home
+    if (!a || !b) return void (s.great = day + 2); // not tonight: everybody lies at home
     const rest = l.filter(m => m !== a && m !== b),
       bouts = rest.length > 1 ? [this.#bout(0, rest[0].id, rest[1].id)] : [];
     bouts.push({ ...this.#bout(bouts.length, a.id, b.id), title: true, ...(far && { guest: far.from }) });
@@ -580,6 +596,7 @@ export class Pit {
       for (let i = 0; i < 4; i++) this.#regular();
       return this.dawn();
     }
+    this.back.work.tick(h);
     if (this.seen) return; // everything else waits for the two in the ring
     if (night && night.day < day) for (const b of night.sport ? [...night.bouts, night.sport] : night.bouts) this.settle(b); // prettier-ignore
     if (s.late) {
@@ -795,6 +812,7 @@ export class Pit {
       L = ids[1 - e.won],
       [w, l] = [W, L].map(id => this.man(id));
     Object.assign(b, { won: e.won, how: e.how, round: e.round });
+    if (e.how !== 'did not come') this.back.work.spills();
     // the purse: more for whoever is known, little for whoever was picked up in the street, and what is owed comes off first
     const purse = (id, m, n) => {
       const paid = min(n, floor(house.coin)),
@@ -859,6 +877,7 @@ export class Pit {
     }
     this.counts(b, e.won, e.how);
     this.calls.settled(b);
+    this.back.name.after(b, e, W, L);
     if (b.guest) {
       // at home it is known by the evening of the next day
       const at = this.trade.works[b.guest]?.pit,
@@ -997,6 +1016,7 @@ export class Pit {
       id = [b.a, b.b][b.throws.who],
       m = this.man(id);
     s.sold = { day: s.night?.day ?? floor(this.day), id };
+    this.back.name.whispers(id);
     // they want their coin back, and they want him
     for (const [who, side, n] of b.bets) {
       const p = side === b.throws.who && this.person(who);

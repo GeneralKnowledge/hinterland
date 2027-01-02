@@ -6,7 +6,8 @@
 //                     door: where they are before and afterwards, if that is not behind their own: a stop, out in the street
 //     next(n, o)      the nth stop, or null when they go home. o: { t: seconds since they set out, at: the part of the day, left: seconds until `till`, was: the stop before }
 //     a stop: { x, z, h, via: as every spot in city.js has them, stay: seconds, or until: a part of the day; act, yaw or look: [x, z]; carry: what is in their
-//               hands on the way there, pace: metres a second, in: indoors, live(day): where they are by the hour while they stay (base/games.js) }
+//               hands on the way there, pace: metres a second, in: indoors, live(day): where they are by the hour while they stay (base/games.js);
+//               round: a movement that is over in a moment begins again after so many seconds; seat: what they sit on (seat.js) }
 import { GEAR } from 'base/crowd.js';
 import { smooth } from 'base/random.js';
 
@@ -152,7 +153,10 @@ export class CityDay {
         if (f < 1) return this.#put(o, { x: s.x + (q.x - s.x) * f, z: s.z + (q.z - s.z) * f, yaw: q.yaw }, { go: q.going || far(q, s) > 0.7 ? 1.2 : 0, act: q.act }); // prettier-ignore
         return this.#put(o, q, { go: q.going ? (q.pace ?? 2.2) : 0, act: q.act });
       }
-      return this.#put(o, s, { act: s.act });
+      this.#put(o, s, { act: s.act });
+      o.seat = s.seat;
+      if (s.round) o.time = (t - since) % s.round; // over in a moment, and done again after a while
+      return true;
     }
     return this.#put(o, door, { hid: true });
   }
@@ -176,7 +180,7 @@ export class CityDay {
   }
   #put(o, p, { go = 0, act = null, hid = false }) {
     const { city } = this;
-    o.plays = o.cloth = o.torch = o.unarmed = o.ranks = o.seat = o.high = undefined;
+    o.plays = o.cloth = o.torch = o.unarmed = o.ranks = o.seat = o.high = o.time = undefined;
     o.x = city.at.x + p.x;
     o.z = city.at.z + p.z;
     o.y = city.up(o.x, o.z) + (p.h ?? 0);

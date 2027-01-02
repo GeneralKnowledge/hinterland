@@ -7,6 +7,7 @@ import { CROPS } from 'base/garden.js';
 import { draw } from 'base/random.js';
 import { KEPT } from 'base/memory.js';
 import { TOWN, FARM } from './village.js';
+import { followings } from './faiths.js';
 
 const OWN = ['wood:' + TOWN, 'wood:' + FARM]; // the two villages (village.js)
 export const BODY = 3000; // street/street.js: a body in the city has the number of its person and this
@@ -41,8 +42,13 @@ export function residents(g, trade) {
       catches: node => OWN.includes(node) && !!trade.s.sick?.[node] && (trade.s.sick[node].brought = true),
       hurt,
     });
+  // and what some of them believe, where it has a name by now (base/sworn.js)
+  if (village?.resident && trade.sworn)
+    trade.sworn.also = () => village.L ? followings(village, { [village.L.at.town]: OWN[0], [village.L.at.village]: OWN[1] }) : []; // prettier-ignore
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
   for (const c of g.cities ?? []) c.pit?.tells(trade.works[c.name]?.pit);
+  // the court has to know the households before its first day, for some of them may belong to somebody (base/bound.js)
+  for (const c of g.cities ?? []) void c.thousand?.bonds;
   // who comes into the tavern without a coin, and with something under their coat
   for (const c of g.cities ?? []) {
     const W = trade.works[c.name];

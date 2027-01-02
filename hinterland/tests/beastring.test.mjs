@@ -77,6 +77,8 @@ test('nobody leaves the ring, stands in the other or hits what is not there', ()
 test('they are somebody’s, there is coin on them, and none of it comes from nowhere', () => {
   const kinds = {};
   let bets = 0,
+    whose = 0,
+    nobody = 0,
     shut = 0;
   for (const seed of [6, 7]) {
     const t = begun(seed, 2),
@@ -105,11 +107,13 @@ test('they are somebody’s, there is coin on them, and none of it comes from no
           b.price.join(),
         );
         assert.ok(!pit.s.night.great);
-        for (const q of pit.s.beasts) assert.ok(pit.person(q.of), 'whose is it?');
+        // whoever left in the course of the day is missed at dawn
+        for (const q of pit.s.beasts) pit.person(q.of) ? whose++ : nobody++;
       }
     }
     assert.ok(Math.abs(t.purses.all - was) < 120, `${t.purses.all} of ${was}`);
   }
+  assert.ok(nobody < 0.03 * whose, `${nobody} of ${whose} are nobody’s`);
   assert.ok(kinds.cocks > 5 && kinds.dogs > 2, JSON.stringify(kinds));
   assert.ok(bets > 20 && shut > 5, `${bets} bets, ${shut} over the same evening`);
 });

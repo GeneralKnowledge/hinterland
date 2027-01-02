@@ -86,11 +86,15 @@ export class Tumble {
     this.p = new Float64Array(at.flat());
     this.o = new Float64Array(N * 3); // where they were one step ago
     const v = at.map(() => [vx / tall, 0, vz / tall]);
-    for (const [i, k] of DRIVES[part] ?? DRIVES.head)
-      for (let c = 0; c < 3; c++) v[i][c] += (to[c] * k * (0.9 + 0.2 * this.h(i))) / tall;
+    // thrown as a whole: what was hit goes first, and that turns them over
+    if (part === 'whole')
+      for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) v[i][c] += (to[c] * (1 + (blow.low ? -0.35 : 0.3) * (at[i][1] - 0.9)) * (0.92 + 0.16 * this.h(i))) / tall; // prettier-ignore
+    else
+      for (const [i, k] of DRIVES[part] ?? DRIVES.head)
+        for (let c = 0; c < 3; c++) v[i][c] += (to[c] * k * (0.9 + 0.2 * this.h(i))) / tall;
     // a foot that stands does not go along at once
     for (const i of [ANKLE, TOE, ANKLE + R, TOE + R])
-      if (!/leg/.test(part)) for (let c = 0; c < 3; c++) v[i][c] *= 0.25;
+      if (!/leg|whole/.test(part)) for (let c = 0; c < 3; c++) v[i][c] *= 0.25;
     for (let i = 0; i < N * 3; i++) this.o[i] = this.p[i] - v[(i / 3) | 0][i % 3] * STEP;
     // how each part was turned against what it is carried by
     this.q = Array.from({ length: 15 }, (_, i) => one(times(turn, taken(a, i))));
@@ -144,22 +148,36 @@ export class Tumble {
       this.#go();
     }
     this.#writes();
-    if (this.t > LONG || (this.t > 0.7 && this.#still())) this.#rests();
+    if (this.t > (this.blow.part === 'whole' ? 5 : LONG) || (this.t > 0.7 && this.#still())) this.#rests();
     return this;
+  }
+  // How high the ground is under each point, against where they stood when it began; off an edge it is suddenly far down.
+  #sills() {
+    const s = (this.under ??= new Float64Array(N)),
+      { floor } = this.blow,
+      { p, tall } = this;
+    if (floor) for (let i = 0; i < N; i++) s[i] = floor(p[i * 3] * tall, p[i * 3 + 2] * tall) / tall;
+    return s;
+  }
+  // and under the middle of them: what a pose says is always over the ground they are on
+  get sill() {
+    return this.blow.floor ? this.blow.floor(this.x, this.z) / this.tall : 0;
   }
   #still() {
     const { p, o } = this;
     let most = 0;
     for (let i = 0; i < N * 3; i += 3) most = max(most, hypot(p[i] - o[i], p[i + 1] - o[i + 1], p[i + 2] - o[i + 2])); // prettier-ignore
-    return most / STEP < 0.12 && p[HIP * 3 + 1] < 0.3;
+    return most / STEP < 0.12 && p[HIP * 3 + 1] - this.sill < 0.3;
   }
   #go() {
     const { p, o, blow } = this,
+      sill = this.#sills(),
+      most = blow.part === 'whole' ? 0.17 : 0.09,
       t = (this.gone = (this.gone ?? 0) + STEP),
       keep = exp(-0.9 * STEP),
       fall = (9.8 * STEP * STEP) / this.tall;
     for (let i = 0; i < N * 3; i++) {
-      const v = max(-0.09, min(0.09, (p[i] - o[i]) * keep));
+      const v = max(-most, min(most, (p[i] - o[i]) * keep));
       o[i] = p[i];
       p[i] += v - (i % 3 === 1 ? fall : 0);
     }
@@ -229,7 +247,7 @@ export class Tumble {
           for (const [l, m, k] of [[[SHOULDER, SHOULDER + 1, 18], c, -by], [[HIP, HIP + 1, 17], h, by]]) for (const i of l) shove(cross(u, sub(this.#at(i), m)), k, [i, 1]); // prettier-ignore
         }
       }
-      for (let i = 0; i < N; i++) if (p[i * 3 + 1] < THICK[i]) p[i * 3 + 1] = THICK[i];
+      for (let i = 0; i < N; i++) if (p[i * 3 + 1] < THICK[i] + sill[i]) p[i * 3 + 1] = THICK[i] + sill[i];
       if (blow.half) {
         const m = (blow.half - (blow.wide ?? 0.1)) / this.tall;
         for (let i = 0; i < N * 3; i++) if (i % 3 !== 1) p[i] = max(-m, min(m, p[i]));
@@ -247,7 +265,7 @@ export class Tumble {
     // sand holds what lies on it, and gives nothing back
     for (let i = 0; i < N; i++) {
       const a = i * 3;
-      if (p[a + 1] > THICK[i] + 0.004) continue;
+      if (p[a + 1] > THICK[i] + sill[i] + 0.004) continue;
       const foot = t < 0.35 && (i % R === ANKLE % R || i % R === TOE % R) && i > ELBOW ? 0.2 : 0.55;
       o[a] = p[a] - (p[a] - o[a]) * foot;
       o[a + 2] = p[a + 2] - (p[a + 2] - o[a + 2]) * foot;
@@ -273,7 +291,7 @@ export class Tumble {
     this.x = m[0] * tall;
     this.z = m[2] * tall;
     a[0] = a[2] = 0;
-    a[1] = m[1] - JOINT[0][1];
+    a[1] = m[1] - JOINT[0][1] - this.sill;
     for (let i = 0; i < 15; i++) put(a, i, times(turn, q[i]));
   }
   // It is over: from here on they are somebody again.

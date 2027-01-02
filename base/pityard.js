@@ -5,7 +5,7 @@
 //   { door: [x, z], spots, lamps, far }, with spots
 //   cells  six of { x, z: the middle, way: [x, z] before its opening, bed: { x, y, z, yaw }, sits: { ... } on the straw }
 //   sack, dummy, stones, rope: where one stands to use it; lifts: where the stone lies; sand: [x, y, z] the middle of the sand; bath: in the tub; wash: beside it
-//   hangs: [x, z] of the sack; table: six seats; pot, slate; leans: against the walls
+//   hangs: [x, z] of the sack, hook: [x, y, z] what it hangs from; butt: for the water, `is` where it stands, from and to how high the water can be; broom; table: six seats; pot, slate; leans: against the walls
 import { DAUB, WOOD, IRON, OLD, STRAW, EARTH, GLOW } from './stuff.js';
 import { hash } from './random.js';
 import { put, stick, rag } from './goods.js';
@@ -88,13 +88,11 @@ export function yard(b, { k = 0.4, m = 1, z: z0 }) {
   {
     const x = m * 4.7,
       z = mid + 1.2;
-    drum(b, [x, 0.62, z], [x, 1.62, z], 0.21, { ...rag(9), seed: 0.4 }, 11);
-    b.solidOnly([[x - 0.16, 0.5, z - 0.16], [x + 0.16, 0.5, z - 0.16], [x + 0.16, 0.5, z + 0.16], [x - 0.16, 0.5, z + 0.16], [x - 0.16, 1.7, z - 0.16], [x + 0.16, 1.7, z - 0.16], [x + 0.16, 1.7, z + 0.16], [x - 0.16, 1.7, z + 0.16]]); // prettier-ignore
-    for (const y of [0.7, 1.05, 1.42]) drum(b, [x, y, z], [x, y + 0.03, z], 0.217, { ...rag(11) }, 11);
-    b.block(x + 0.12, 1.15, z - 0.18, 0.2, 0.17, 0.06, { ...rag(5), roll: 0.2 }); // where it burst
-    for (let y = 1.64; y < HIGH - 0.2; y += 0.1) b.block(x, y, z, 0.035, 0.085, 0.02, { ...iron, yaw: ((y * 10) % 2) * 1.57 }); // prettier-ignore
+    // the sack itself moves, so it is drawn by whoever shows the people (`punchbag` in held.js)
+    b.block(x, HIGH - 0.27, z, 0.1, 0.06, 0.1, iron);
     spots.sack = at(x - m * 0.72, z - 0.32, x, z);
     spots.hangs = [x, z];
+    spots.hook = [x, HIGH - 0.25, z];
   }
   // ---- stones, each a little heavier than the last one, and nobody has ever lifted that one
   for (let i = 0; i < 5; i++) {
@@ -123,6 +121,17 @@ export function yard(b, { k = 0.4, m = 1, z: z0 }) {
     for (const y of [0.1, 0.46]) for (let i = 0; i < 18; i++) { const a = (i / 18) * 2 * PI; b.block(x + cos(a) * (R + 0.03), y, z + sin(a) * (R + 0.03), 0.3, 0.035, 0.012, { ...iron, yaw: PI / 2 - a }); } // prettier-ignore
     drum(b, [x, 0, z], [x, 0.05, z], R, planks(110), 18);
     drum(b, [x, 0.44, z], [x, 0.47, z], R - 0.03, { ...rag(8), seed: 0.7 }, 18); // it was clean at noon
+    // and the butt beside it, out of which everybody washes, drinks and cooks. How full it is changes (pitday.js)
+    const X = -m * (WIDE - 0.52),
+      Z = z0 + 2.62;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * 2 * PI;
+      b.block(X + cos(a) * 0.34, 0, Z + sin(a) * 0.34, 0.165, 0.86 + 0.02 * q(k, 94 + i), 0.045, { mat: WOOD, seed: q(k, 95 + i), yaw: PI / 2 - a, ...no }); // prettier-ignore
+    }
+    for (const y of [0.12, 0.66]) drum(b, [X, y, Z], [X, y + 0.035, Z], 0.375, iron, 14);
+    drum(b, [X, 0, Z], [X, 0.06, Z], 0.33, planks(112), 14);
+    b.solidOnly([[X - 0.34, 0, Z - 0.34], [X + 0.34, 0, Z - 0.34], [X + 0.34, 0, Z + 0.34], [X - 0.34, 0, Z + 0.34], [X - 0.34, 0.86, Z - 0.34], [X + 0.34, 0.86, Z - 0.34], [X + 0.34, 0.86, Z + 0.34], [X - 0.34, 0.86, Z + 0.34]]); // prettier-ignore
+    spots.butt = at(X + m * 0.82, Z + 0.12, X, Z, { is: [X, Z], from: 0.1, to: 0.8 });
     F.bucket(put(b, x + m * 1.15, 0, z - 0.45));
     F.bucket(put(b, x + m * 1.35, 0, z + 0.25));
     F.stool(put(b, x + m * 1.1, 0, z + 0.85), k);
@@ -161,6 +170,9 @@ export function yard(b, { k = 0.4, m = 1, z: z0 }) {
     spots.slate = at(x, z0 + 0.85, x, z0);
     for (let i = 0; i < 23; i++) b.block(-m * (2.2 + 0.075 * (i % 12)), 1.25 - 0.17 * floor(i / 12), z0 + 0.064, 0.014, 0.11, 0.008, { ...iron, roll: off(k, 190 + i, 0.16) }); // prettier-ignore
   }
+
+  // ---- a broom, against the wall where whoever comes in sees it first
+  spots.broom = at(m * (WIDE - 0.72), z0 + 1.7, m * WIDE, z0 + 1.7, { is: [m * (WIDE - 0.14), z0 + 1.7], lean: m }); // prettier-ignore
 
   // ---- the rooms: boards on both sides that stop short of the roof, an opening, straw
   const W = (2 * WIDE) / ROOMS;

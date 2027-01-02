@@ -288,6 +288,18 @@ const TABLE = {
     if (g && T.r('follows') < 0.2 + 0.6 * (N.loyal ?? 0.5))
       T.want(N.side, g.id, 0.3, M?.x ?? e.x, M?.z ?? e.z, e.id);
   },
+  // the house that keeps fighters (school.js): an afternoon everybody talks of, and a night on which nobody in the streets round it slept
+  'school show': (T, e, n) => T.lives.happened({ who: T.some(n.id, 5), thing: 'the yard', did: 'cheered', good: 0.25, danger: e.what === 'dead' ? 0.15 : 0, place: n.name }), // prettier-ignore
+  'school freed': (T, e, n) => T.lives.happened({ who: [...T.residents.kin(e.soul).map(p => p.id), ...T.some(n.id, 2)], thing: 'the yard', did: 'saw somebody walk out', relief: 0.4, good: 0.4, place: n.name }), // prettier-ignore
+  'school bought': (T, e, n) => { const who = T.residents.kin(e.soul).map(p => p.id); if (who.length && e.what !== 'glory') T.lives.happened({ who, thing: 'the yard', did: 'lost somebody to it', loss: 0.5, wrong: 0.5, place: n.name }); }, // prettier-ignore
+  'school rising'(T, e, n, N, S) {
+    hush(T, n, 3, 0.35, 'dread');
+    if (S) {
+      S.fear = clamp((S.fear ?? 0) + 0.06 + 0.01 * e.out);
+      S.uproar = clamp((S.uproar ?? 0) + 0.04); // some would have opened the gate for them
+    }
+    T.lives.happened({ who: T.some(n.id, 5), thing: 'the yard', did: 'heard it in the night', danger: 0.5, wonder: 0.4, place: n.name }); // prettier-ignore
+  },
   // the city where somebody went down in the pit: one of their family goes to the judge over it (cases.js), or bears it
   'pit death'(T, e, n, N, S) {
     if (S) S.uproar = clamp(S.uproar + 0.01);
@@ -377,6 +389,58 @@ const TABLE = {
     T.driven.freed(e.to, e);
   },
   // a band that was robbed by a town, or had something taken from it: they know where that is (bands.js, #sets)
+  // ---- sworn brothers (sworn.js)
+  'took a vow'(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) - 0.06);
+    T.lives.happened({
+      who: T.some(n.id, 6),
+      thing: e.what,
+      did: 'watched',
+      wonder: 0.5,
+      relief: 0.3,
+      place: n.name,
+    });
+  },
+  'opened a house'(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) - 0.08);
+    T.lives.happened({
+      who: T.some(n.id, 4),
+      thing: e.name,
+      did: 'watched',
+      relief: 0.35,
+      wonder: 0.2,
+      place: n.name,
+    });
+  },
+  // somebody who had begun to live among them is led away, before everybody
+  'was fetched back'(T, e, n, N, S) {
+    if (e.w < 2) return;
+    hush(T, n, 2, 0.25, 'dread');
+    T.lives.happened({ who: T.some(n.id, 6), to: e.what, thing: e.what, did: 'led somebody away', loss: 0.35, danger: 0.3, living: 1, place: n.name }); // prettier-ignore
+  },
+  'rose against the order'(T, e, n, N, S) {
+    if (S)
+      ((S.fear = clamp((S.fear ?? 0) + 0.06)), (S.uproar = clamp((S.uproar ?? 0) + (e.won ? 0.06 : 0.02))));
+    T.lives.happened({ who: T.some(n.id, 5), thing: e.name, did: e.won ? 'saw fall' : 'feared', wonder: 0.4, danger: e.won ? 0.1 : 0.4, place: n.name }); // prettier-ignore
+  },
+  // people see who it was done to, and who is richer for it
+  'the order was seized'(T, e, n, N, S) {
+    hush(T, n, 4, 0.35, 'dread');
+    const c = T.courts[N.side]?.c;
+    if (c) c.trust = clamp(c.trust - 0.07);
+    if (S) ((S.uproar = clamp((S.uproar ?? 0) + 0.08)), (S.fear = clamp((S.fear ?? 0) + 0.08)));
+    T.lives.happened({
+      who: T.some(n.id, 5),
+      thing: e.what,
+      did: 'saw taken',
+      loss: 0.3,
+      danger: 0.3,
+      place: n.name,
+    });
+  },
+  'the order is no more'(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.12);
+  },
   'hides stolen': (T, e) => sore(T, e),
   'took it back': (T, e) => sore(T, e),
   // somebody waited for the traveller, who had said that they would come
@@ -508,12 +572,25 @@ const TABLE = {
     (e.inn ? T.inns?.get(e.inn) : T.works[e.node])?.tavern?.sours(e);
     if (T.needs && T.r('sea follows') < 0.4) T.needs.turn(e);
   },
+  // Who belongs to whom (bound.js). Where the other ruler is just, they think less of a city that does it; and where there are such people too, they hear how it ended
+  'born to it'(T, e, n, N) {
+    hush(T, n, 3, 0.35, 'dread');
+    T.lives.happened({ who: T.some(n.id, 5), thing: 'what was cried in the market', did: 'heard', wrong: 0.5, loss: 0.4, place: n.name }); // prettier-ignore
+    for (const side of T.sides) if (side !== N.side && (T.court(side).lord?.just ?? 0) > 0.55) T.regard(side, N.side, -0.08); // prettier-ignore
+  },
+  'land taken': (T, e, n) => T.lives.happened({ who: T.some(n.id, 3), thing: 'their own land', did: 'lost', loss: 0.5, wrong: 0.4, place: n.name }), // prettier-ignore
+  unbound: (T, e, n, N) => loosed(T, e, n, N, 0.1),
+  'bonds broken': (T, e, n, N) => loosed(T, e, n, N, 0.25),
   ...AFTER, // small things that came to one person (happens.js)
   cold(T, e, n, N, S) {
     if (S && n.kind === 'city') S.uproar = clamp(S.uproar + 0.06);
   },
 };
 const small = T => T.r('larders');
+function loosed(T, e, n, N, by) {
+  T.lives.happened({ who: T.some(n.id, 6), thing: 'nobody', did: 'belonged to', relief: 0.8, good: 0.5, place: n.name }); // prettier-ignore
+  for (const side of T.sides) if (side !== N.side) T.court(side).bound.hears(by);
+}
 const someone = (T, id) => (id && T.residents.person(id) && !T.residents.person(id).gone ? [id] : []);
 // Was the traveller seen at it, where that one lives?
 const seen = (T, id) => (T.owns.r() < (T.needs?.people.watched(T.residents.person(id)?.node) ?? 0.4) ? someone(T, id) : []); // prettier-ignore

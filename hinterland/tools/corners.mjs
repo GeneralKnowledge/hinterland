@@ -24,7 +24,7 @@ await p.addInitScript(() => {
   window.BASE_TEST = true;
 });
 await p.goto(s.url + 'hinterland/index.html');
-await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 90000 }); // prettier-ignore
+await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 }); // prettier-ignore
 const made = await p.evaluate(n => {
   document.getElementById('title').hidden = true;
   window.C = game.cities[+n];

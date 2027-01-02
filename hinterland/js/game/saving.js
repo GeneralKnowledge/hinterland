@@ -71,6 +71,7 @@ export function saving(g) {
     g.gallery.clear();
     g.papermaps.clear();
     g.bounties.clear();
+    g.brothers.clear();
     g.quarry.clear();
     g.drives.end();
     vale.load(l.verdure);

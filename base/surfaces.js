@@ -18,6 +18,8 @@ vec3 cells(vec2 u,float n,float s){vec2 p=u*n,i=floor(p),f=p-i;float a=9.,b=9.,i
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),c=mod(i+o,n)+s*31.7;vec2 q=o+vec2(h2(c),h2(c+7.7))*.86+.07-f;float d=dot(q,q);if(d<a){b=a;a=d;id=h2(c+3.1);}else if(d<b)b=d;}
   return vec3(sqrt(a),sqrt(b),id);}
 float dome(vec3 c,float r){return sqrt(max(0.,1.-c.x*c.x/(r*r)))*r;}
+// a stone with a worn flat top, cut off straight where it lies against the next
+float slab(vec3 c,float r){return min(min(dome(c,r),r*.62+.10*c.x),max(c.y-c.x,0.)*1.5);}
 vec2 surf(vec2 u){
   if(uL==0){ // sand from above: grains, small hummocks, a few pebbles
     vec3 g=cells(u,128.,1.),p=cells(u,17.,2.);float h=fb(u,vec2(6.),1.)*.55+(1.-g.x)*.16+vn(u,vec2(300.),3.)*.10;
@@ -36,8 +38,9 @@ vec2 surf(vec2 u){
     vec3 c=cells(u*vec2(1.,1.)+vec2(0.,.03*r),9.,3.);float br=smoothstep(.0,.16,c.y-c.x);
     float n=fb(u,vec2(8.),6.);return vec2(led*.62+n*.62+br*.26+vn(u,vec2(9.,140.),8.)*.10,.36+.5*r*led+.3*n-.25*(1.-br));}
   // stones lying close on swept ground
-  vec3 a=cells(u,15.,1.),b=cells(u,38.,2.),c=cells(u,90.,3.);float n=fb(u,vec2(5.),4.);
-  float A=a.z>.45?dome(a,.22+.24*fract(a.z*23.)):0.,B=b.z>.3?dome(b,.30+.16*fract(b.z*29.))*.42:0.,C=dome(c,.42)*.16;float h=max(max(A,B),C)+n*.12;
+  vec2 v=u+(vec2(fb(u,vec2(24.),8.),fb(u,vec2(24.),9.))-.5)*.030; // broken, not rolled round
+  vec3 a=cells(v,15.,1.),b=cells(v,38.,2.),c=cells(v,90.,3.);float n=fb(u,vec2(5.),4.);
+  float A=a.z>.45?slab(a,.22+.24*fract(a.z*23.)):0.,B=b.z>.3?slab(b,.30+.16*fract(b.z*29.))*.42:0.,C=dome(c,.42)*.16;float h=max(max(A,B),C)+n*.12;
   float id=A>=B&&A>=C?a.z:B>=C?b.z:c.z;return vec2(h*1.35,(.24+.55*fract(id*51.))*step(.03,max(A,max(B,C)))+.62*(1.-step(.03,max(A,max(B,C)))));
 }
 void main(){float e=1.4/uN;vec2 s=surf(vU);float x=surf(vU+vec2(e,0.)).x-surf(vU-vec2(e,0.)).x,y=surf(vU+vec2(0.,e)).x-surf(vU-vec2(0.,e)).x;

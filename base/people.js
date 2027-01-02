@@ -248,7 +248,7 @@ export class People {
       // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
       // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
       // live: instead of at and turns, for those who do something together: live(day, secs) says where they are at that very moment, { x, z, yaw, act,
-      // look, seat, going }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
+      // look, seat, going, exact, time: how many seconds they have been at the act, where two have to keep together }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -409,6 +409,7 @@ export class People {
       says: there ? at.says : undefined,
       lift: n?.up,
       exact: n?.exact,
+      time: n?.time,
       low: door < 1.5 ? LINTEL : undefined,
       under: smooth(1.5, 0.6, door),
     };

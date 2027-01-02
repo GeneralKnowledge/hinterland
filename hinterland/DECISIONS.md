@@ -938,3 +938,19 @@ events are linked.
 - **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
 - **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.
+
+## Ordinary days (Reuben, 2 January 2027)
+
+Reuben: "every activity should have a reason", "don't make every day interesting", and one should be able to "follow one person for an entire day and never feel that they're waiting for the next event to happen".
+What is done, what it waits for and what is left: the checklist in the document "Ordinary days in Hinterland".
+
+- **One list for everybody** (`DOES` in `base/ordinary.js`): each thing somebody can be at, with the movement, what one sees them do, why, and what they say of it. No occupation has a timetable of its own. Streets, villages,
+  farms and the clerk each decide when; the list says what it is. A new activity is a line there and one place that wants it.
+- **What presses most is done** (`best`), among what there is still time for before the next thing that has an hour. How much it presses comes from what is there: dirt on the floor, washing, a cold oven, an ill child,
+  an empty shelf, a friend not seen for a week. It is taken down only when it has really been done, so whoever is called away finds it there tomorrow, and somebody else does it when they are ill.
+- **Each has a leaning** for some of it and against some, for life. So two neighbours with the same trade do not have the same day.
+- **Nothing ordinary goes into the book of events.** That somebody swept is no story. What is kept is a few numbers with the household (`due`), and who somebody has lost.
+- **A quarrel, a visit, a handshake change little**: a hair of liking, no more. Otherwise a hundred quiet days would outweigh one deed.
+- **A whole day with the shutters down** is a day off for whoever keeps a shop, and not for the baker.
+- **Nobody near is no reason.** All of it is laid out each morning whether or not anybody looks; only the movements are for who is there. In the years before the game it is left out: nobody will ask about those lunches.
+- **What one hears first is what they are at and why**, before what they think of the world.

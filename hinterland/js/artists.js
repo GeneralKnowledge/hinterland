@@ -7,7 +7,7 @@
 import { tinted } from 'base/hues.js';
 import { hash } from 'base/random.js';
 import { outfit, sexOf, KIT } from 'base/clothes.js';
-import { FINERY, CUT } from 'base/looks.js';
+import { FINERY, CUT, HAT } from 'base/looks.js';
 import { sort } from 'base/stateroom.js';
 import { drawing } from 'base/sitters.js';
 import { scribble } from 'base/scribble.js';
@@ -61,6 +61,8 @@ export function sitter(world, p, age = world.age?.(p) ?? 30) {
     o = outfit(id, { trade: age < 13 ? 'child' : (p.trade ?? p.job), rank: p.rank, sex: she, age, family, hood: !!p.hood, mode: style?.mode, set: style?.set?.[p.id] }),
     // clothes.js calls the length of a coat `cut` too
     [hair] = o.fit.slice(4),
+    // and what has no drawing of its own is drawn as what comes nearest to it
+    as = o.hat === HAT.felt ? 'straw' : o.hat === HAT.steeple ? 'kerchief' : o.hat ? 'cap' : null,
     hat = { [KIT.kerchief]: 'kerchief', [KIT.straw]: 'straw', [KIT.cap]: 'cap', [KIT.coif]: 'coif' }; // prettier-ignore
   return {
     she: +!!she,
@@ -68,7 +70,7 @@ export function sitter(world, p, age = world.age?.(p) ?? 30) {
     cut: hair & 7 || CUT.short,
     beard: o.beard ?? 0,
     grey: o.grey ?? 0,
-    hat: hat[Object.keys(hat).find(b => o.kit & b)] ?? null,
+    hat: hat[Object.keys(hat).find(b => o.kit & b)] ?? as,
     glasses: +!!((o.pieces ?? 0) & FINERY.glasses),
     shawl: +!!(o.kit & KIT.shawl),
     gown: +!!(o.kit & KIT.gown),

@@ -8,6 +8,7 @@ import * as THREE from 'base/vendor/three.module.min.js';
 import { HOLD } from 'base/horses.js';
 import { paceOf, sped } from 'base/paces.js';
 import { habit } from 'base/atease.js';
+import { ofHorse, paint, traits } from 'base/strain.js';
 import { Prints } from 'base/prints.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
@@ -16,7 +17,7 @@ import { WIND } from 'base/dunes.js';
 import { WORKS } from 'base/works.js';
 import { sample, water, out } from './map.js';
 
-const { hypot, atan2, sin, cos, min, max, abs, exp, floor, PI } = Math,
+const { hypot, atan2, sin, cos, min, max, abs, exp, floor, round, PI } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
   wrap = a => a - 2 * PI * Math.round(a / (2 * PI)),
   D = (a, b) => hypot(a.x - b.x, a.z - b.z),
@@ -119,17 +120,20 @@ export class Riding {
     let b = this.beasts.get(h.id);
     if (!b) {
       const seed = hash(h.seed, 1, 3301),
-        years = max(0, this.sim.age(h));
+        years = max(0, this.sim.age(h)),
+        T = traits('horse', ofHorse(h)),
+        P = paceOf('horse', seed);
       this.beasts.set(
         h.id,
         (b = {
           id: `horse ${h.id}`, kind: 'horse', horse: h.id, h, seed, x, z, y: sample(x, z), yaw: 6.28 * hash(h.seed, 2, 3301), v: 0, step: 9 * seed, low: 0, lie: 0, look: 0, hop: 0, bank: 0, tip: 0,
-          size: (0.46 + 0.54 * smooth(0, 3, years)) * (0.95 + 0.1 * hash(h.seed, 3, 3301)), coat: floor(4 * hash(h.seed, 4, 3301)), pied: 0, o: {}, H: { wide: 0.6, meat: 12, high: 1.3 }, hp: 2.4, mark: -1, fear: 0, tempo: 0.8 + 0.5 * hash(h.seed, 5, 3301),
+          full: T.size, size: (0.46 + 0.54 * smooth(0, 3, years)) * T.size, ...paint('horse', ofHorse(h), h.mare), pace: { ...P, top: P.top * T.pace, trot: P.trot * (1 + T.pace) / 2 }, lasts: T.wind, o: {}, H: { wide: 0.6 * T.size * T.girth, meat: round(12 * T.size ** 3 * T.girth), high: 1.3 }, hp: 2.4 * T.size ** 2, mark: -1, fear: 0, tempo: 0.8 + 0.5 * hash(h.seed, 5, 3301),
         }), // prettier-ignore
       );
     }
     if (typeof b.fear === 'object') this.#struck(h, b); // farmyard.js, whatever has been struck
     b.h = h;
+    if (h.reared || h.mum) b.size = (0.46 + 0.54 * smooth(0, 3, this.sim.age(h))) * b.full; // it grows
     b.held = this.on?.h === h; // whoever sits on it does not hit it by mistake
     b.gear = h.saddle > 0 && (h.state !== 'kept' || h.owner === 'you') ? 'saddle' : undefined; // at home it hangs on a peg
     b.seenAt = this.t;
@@ -775,7 +779,7 @@ export class Riding {
     this.book.ridden = (this.book.ridden ?? 0) + went;
     h.broke = clamp(h.broke + went / 30000);
     h.trust = clamp(h.trust + went / 45000);
-    on.wind = clamp(on.wind + (b.v > 8 ? -0.012 * (b.v / 12) : b.v > 3 ? 0.006 : 0.02) * dt);
+    on.wind = clamp(on.wind + (b.v > 8 ? (-0.012 * (b.v / 12)) / b.lasts : b.v > 3 ? 0.006 : 0.02) * dt);
     if (on.wind < 0.12 && want.jog && !this.#told(h, `wind ${floor(this.g.date() * 8)}`)) this.#say(`${h.name} is blowing. Let it walk for a while.`, 4); // prettier-ignore
     Object.assign(b, { x: st.x, z: st.z, y: st.y });
     b.step += dt * b.v * (b.v > 5 ? 2.2 : 4.4);
@@ -1161,6 +1165,7 @@ export class Riding {
           });
       }
       if (yours && h.trust > SITS) add(h.broke < 0.35 ? 'Get on its back' : 'Get on', () => (g.shell.play(), this.#up(h, b), '')); // prettier-ignore
+      if (yours && g.breeding) add('Look it over', () => (g.breeding.look(g.breeding.horse(h)), ''));
       if (h.bags) add('Look in the bags', () => this.#opens(h));
       if (kept || h.state === 'tied') add('Lead it out', () => (this.#leadOut(h, b), g.shell.play(), ''));
       else if (yours) add('Let it go', () => (this.#frees(h, b), g.shell.play(), ''));

@@ -14,7 +14,8 @@ import { book as known } from './minds.js';
 const HOME = 0.28, // how well somebody in the family binds it: not so well that nobody has to look at it any more (hope().needs)
   SENT = 0.6, // how well somebody does it who had to come a long way
   FEE = 2, // coins, for that
-  LAME = 0.6;
+  LAME = 0.6,
+  VILLAGE = 50000; // the number of a body there is that of its person and this (village.js)
 
 export class Surgeons {
   constructor(g) {
@@ -34,6 +35,7 @@ export class Surgeons {
     const { g, wounds, book } = this,
       give = (w, id) => w && w.book?.s !== book && w.keeps(book, id);
     give(wounds, p => p.id);
+    this.trade.onBurnt = n => this.mishaps.burned((g.farms?.life?.grown(n.id) ?? []).map(id => ({ id, x: n.x, z: n.z, sort: 'farm' }))); // prettier-ignore
     for (const c of g.cities ?? [])
       give(c.people?.wounds, p => {
         if (p.home !== 'city') return null;
@@ -43,6 +45,15 @@ export class Surgeons {
       });
     give(g.farms?.people?.wounds, p => (p.at?.who ? 'farm:' + p.id : null));
     give(g.edge?.loners?.people?.wounds, p => (p.of ? null : known(p)));
+    // the two villages
+    give(g.woods?.people?.wounds, p =>
+      p.id >= VILLAGE && p.id < VILLAGE + 9999 ? 'p' + (p.id - VILLAGE) : null,
+    );
+    // whoever is on the road, or out in the wild, brings along what they had when they still lived somewhere
+    give(g.roads?.people?.wounds, p => {
+      const i = p.m?.i ?? g.roads.minds?.mind(p);
+      return i != null && this.book.of[i] ? i : null;
+    });
   }
   named(city, i) {
     return `${city}:${BODY + i}`;
@@ -65,11 +76,21 @@ export class Surgeons {
       ails: i => this.ails(id(i)),
       tends: (i, skill, by) => this.tends(id(i), skill, by),
       hurts: (i, key, deep, how) => {
-        this.#opens();
-        this.wounds.day = this.g.date();
-        this.wounds.add({ id: id(i) }, key, deep, how);
+        this.hurts(id(i), key, deep, how);
       },
     };
+  }
+  // Something has happened to somebody, whether anybody saw it or not.
+  hurts(id, key, deep, how) {
+    this.#opens();
+    this.wounds.day = this.g.date();
+    if (how === 'burn') this.wounds.burns({ id }, key, deep);
+    else this.wounds.add({ id }, key, deep, how, how === 'crush' ? 0.5 : undefined);
+  }
+  // The house of some of those on a street has burned. l: their numbers.
+  fire(name, l, S) {
+    const n = this.trade?.node[name];
+    if (n) this.mishaps.burned(l.map(p => ({ id: this.named(name, p.id), name: p.name, x: n.x, z: n.z, sort: 'street', street: [S, p] }))); // prettier-ignore
   }
   ails(id) {
     const q = this.trade && this.book.of[id];
@@ -183,7 +204,8 @@ export class Surgeons {
   }
   // At the barber's door. life: the street (street/street.js). Returns [{ d, label, act }].
   hands(life, st) {
-    const { street, city } = life,
+    const { g } = this,
+      { street, city } = life,
       b = street.barber.who,
       l = [];
     if (!b || !life.today || b.ill > 0 || b.held || street.s.u < 0.17 || street.s.u > 0.8) return l;
@@ -194,13 +216,14 @@ export class Surgeons {
     const { gore } = city.people,
       price = st.hp < 0.45 ? 3 : 1,
       bloody = gore.mine && gore.sum(gore.mine)[0] > 0.12;
-    if (st.hp < 0.95 && st.bag.coin >= price)
+    if ((st.hp < 0.95 || g.sores.open) && st.bag.coin >= price)
       l.push({ d: d * 0.6, label: `Have your wounds sewn up, ${price === 1 ? '1 coin' : `${price} coins`}`, act: () => {
         st.bag.coin -= price;
         h.coin += price * 4;
         st.hp = Math.min(1, st.hp + 0.45 + 0.6 * street.barber.skill);
         gore.washes();
         gore.closes(undefined);
+        g.sores.tended(street.barber.skill);
         city.g.hint(street.barber.skill > 0.65 ? `${b.name} has done this before. You can tell by how little they look at it.` : `${b.name} threads the needle at the third attempt. It holds.`, 6);
       } }); // prettier-ignore
     else if (bloody)

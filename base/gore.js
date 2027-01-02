@@ -26,7 +26,7 @@ const N = 14,
   CUTS = 5, // that many are drawn; after that the smallest makes room
   DRIES = 240, // seconds until what is on somebody no longer shines
   HOURS = 40, // hours until two thirds of it have worn off, if nobody washes
-  KIND = { slash: 1, stab: 2, stump: 3, bound: 4, scar: 5, eye: 6 };
+  KIND = { slash: 1, stab: 2, stump: 3, bound: 4, scar: 5, eye: 6, burn: 7, burnt: 8 };
 const BROKEN = 6 + CUTS * 3 + MOST * TEXELS;
 export const WIDE = BROKEN + crushed.MOST * crushed.TEXELS; // texels to a row
 
@@ -317,22 +317,34 @@ export class Gore {
     const g = this.all.get(p);
     if (g)
       ((g.broken = []),
-        (g.cuts = g.cuts.filter(c => /stump|scar|eye/.test(c.kind))),
+        (g.cuts = g.cuts.filter(c => /stump|scar|eye|burnt/.test(c.kind))),
         (g.open = []),
         (g.guts = 0));
   }
   // What somebody has had for longer, as wounds.js keeps it (list): open where nobody has seen to it yet, and under a strip of linen, that lets some of it through,
   // where somebody has. Asked every frame, and only done when something is different.
   // lost: what they carry for good, as wounds.js has it: scars, an eye.
-  shows(p, list, lost = null) {
-    let sig = list.length + (lost ? 31 * lost.filter(l => l.what === 'scar' || l.what === 'eye').length : 0);
+  // day: so that blood from days ago is dry and mostly gone.
+  shows(p, list, lost = null, day = 0) {
+    let sig =
+      list.length +
+      (lost ? 31 * lost.filter(l => l.what === 'scar' || l.what === 'eye' || l.what === 'burn').length : 0);
     for (const w of list) sig += (w.care > 0.25 ? 7 : 1) * (w.key.charCodeAt(0) + w.key.charCodeAt(3) / 7) + Math.round(w.fest * 5) / 9; // prettier-ignore
     let g = this.all.get(p);
     if ((g?.sig ?? 0) === sig) return;
     g = this.of(p);
     const fresh = g.sig === undefined && !g.cuts.length;
     g.sig = sig;
-    g.cuts = g.cuts.filter(c => c.kind !== 'bound' || c.what);
+    g.cuts = g.cuts.filter(c => (c.kind !== 'bound' || c.what) && c.kind !== 'burn');
+    // whoever comes round the corner with it has it on their clothes too
+    if (fresh)
+      for (const w of list) {
+        if (w.how === 'blunt' || w.how === 'burn' || w.deep < 0.12) continue;
+        const was = exp((-24 * max(0, day - (w.day ?? day))) / HOURS),
+          k = w.deep * (w.care > 0.25 ? 0.7 * was : max(was, 0.35));
+        if (k > 0.03) this.#runs(g, { bel: 'belly', bac: 'chest', hea: 'head' }[w.key.slice(0, 3)] ?? w.key, k); // prettier-ignore
+        g.wet = was > 0.8 ? 0.6 : 0;
+      }
     for (const w of list) {
       const was = w.how === 'crush' && /^(arm|leg)/.exec(w.key)?.[0];
       if (was && !g.broken.some(c => c.what === was && c.side === (w.key.endsWith('R') ? 1 : -1))) {
@@ -345,9 +357,10 @@ export class Gore {
         if (c) ((c.t = 999), (c.set = w.care > 0.25 || w.deep < 0.6));
       }
       if (w.deep < 0.12) continue;
+      if (w.how === 'burn') this.#scorched(g, w.key, w.worst, lost);
       const side = w.key.endsWith('R') ? 1 : -1,
         limb = /^(arm|leg)/.test(w.key),
-        mine = g.cuts.filter(c => region(c.at) === w.key && c.kind !== 'scar' && c.kind !== 'eye');
+        mine = g.cuts.filter(c => region(c.at) === w.key && !/scar|eye|burn/.test(c.kind));
       if (w.care > 0.25) {
         const end = mine.find(c => c.kind === 'stump' || c.what),
           y = end?.at[1] ?? mine[0]?.at[1] ?? { arm: 1.02 + 0.26 * g.seed, leg: 0.3 + 0.35 * g.seed, bel: 1.06, bac: 1.26, hea: 1.71 }[w.key.slice(0, 3)]; // prettier-ignore
@@ -355,22 +368,24 @@ export class Gore {
         if (w.key === 'belly') g.guts = 0;
         // sewn, or bound tight: it is where it was
         g.open = g.open.filter(c => (c.group === 'shoulder' ? !(limb && w.key[0] === 'a' && c.side === side) && w.key !== 'back' : region(c.h) !== w.key)); // prettier-ignore
-        g.cuts.push({ kind: 'bound', what: end && (end.what ?? w.key), side, at: [limb ? (w.key[0] === 'a' ? 0.224 : 0.09) * side : 0, w.key === 'head' ? 1.71 : y, 0], long: 0.2, wide: limb ? (end ? 0.1 : 0.062) : w.key === 'head' ? 0.026 : 0.085, I: mine[0]?.I && !end ? mine[0].I : [0, 0, 1], N: [0, 1, 0], ran: min(1, 0.25 + 0.5 * w.deep + 0.5 * w.fest), t: 999, flows: 0 }); // prettier-ignore
+        g.cuts.push({ kind: 'bound', what: end && (end.what ?? w.key), side, at: [limb ? (w.key[0] === 'a' ? 0.224 : 0.09) * side : 0, w.key === 'head' ? 1.71 : y, 0], long: 0.2, wide: limb ? (end ? 0.1 : w.how === 'burn' ? 0.115 : 0.062) : w.key === 'head' ? 0.026 : 0.085, I: mine[0]?.I && !end ? mine[0].I : [0, 0, 1], N: [0, 1, 0], ran: min(1, 0.25 + 0.5 * w.deep + 0.5 * w.fest), t: 999, flows: 0 }); // prettier-ignore
         while (g.cuts.length > CUTS) g.cuts.shift();
         for (const c of g.broken) if (limb && c.what[0] === w.key[0] && c.side === side) c.set = true; // to a stick
-      } else if (fresh && !mine.length && w.how !== 'blunt' && w.how !== 'crush') {
+      } else if (fresh && !mine.length && !/blunt|crush|burn/.test(w.how)) {
         const at = skin({ arm: [0.224 * side, 1 + 0.35 * g.seed, -0.05], leg: [0.09 * side, 0.5 + 0.3 * g.seed, -0.08], bel: [0.1 * (g.seed - 0.5), 1.05, -0.11], bac: [0.2 * (g.seed - 0.5), 1.28, -0.11], hea: [0.05 * (g.seed - 0.5), 1.68, -0.08] }[w.key.slice(0, 3)]); // prettier-ignore
         const c = this.cut(p, { at, way: [0.6, -0.6 + g.seed, 0.5], kind: w.how === 'stab' ? 'stab' : 'slash', long: 0.05 + 0.12 * w.worst, wide: 0.004 + 0.012 * w.deep }); // prettier-ignore
         ((c.t = 999), (c.ran = 0.7));
       }
     }
-    if (lost) this.#marks(g, lost);
+    if (lost) this.#marks(g, lost, list);
     g.any = true;
   }
   // What has healed and will always be there: a pale line where an edge went, an eye that has closed over nothing.
-  #marks(g, lost) {
-    g.cuts = g.cuts.filter(c => c.kind !== 'scar' && c.kind !== 'eye');
+  #marks(g, lost, list) {
+    g.cuts = g.cuts.filter(c => !/scar|eye|burnt/.test(c.kind));
     const put = c => g.cuts.length < CUTS && g.cuts.push({ ran: 0.5, t: 999, flows: 0, ...c });
+    for (const l of lost)
+      if (l.what === 'burn' && !list.some(w => w.key === l.part && w.how === 'burn')) this.#scorched(g, l.part, 0.8, lost, 'burnt'); // prettier-ignore
     lost.forEach((l, i) => {
       const r = k => (((g.seed * 977 + l.day * 7.31 + i * 3.17) * (k + 1.7)) % 1 + 1) % 1; // prettier-ignore
       if (l.what === 'eye') put({ kind: 'eye', at: [0.031 * l.side, 1.667, -0.086], long: 0.03, wide: 0.014, I: [0, 0, 1], N: [0.2 * (r(1) - 0.5), 1, 0] }); // prettier-ignore
@@ -379,6 +394,20 @@ export class Gore {
         at = [0.04 * l.side * (0.4 + r(3)), 1.62 + 0.09 * r(4), -0.085];
       put({ kind: 'scar', at, long: 0.03 + 0.045 * r(5), wide: 0.002 + 0.0022 * r(6), I: [0, 0, 1], N: [Math.cos(a), Math.sin(a), 0] }); // prettier-ignore
     });
+  }
+  // Where fire has had them: a patch with no clear edge, one side of a face, an arm all the way round.
+  #scorched(g, key, much, lost, kind = 'burn') {
+    const side = key.endsWith('R') ? 1 : key.endsWith('L') ? -1 : (lost?.find(l => l.what === 'burn' && l.part === key)?.side ?? 1), // prettier-ignore
+      r = (g.seed * 7.3) % 1,
+      [at, long, wide] = {
+        arm: [[0.224 * side, 1.06 + 0.1 * r, 0], 0.27, 0.16],
+        leg: [[0.09 * side, 0.42 + 0.14 * r, 0], 0.34, 0.2],
+        bel: [[0.09 * side, 1.02, -0.06], 0.16, 0.2],
+        bac: [[0.1 * side, 1.3, -0.05 + 0.1 * Math.round(r)], 0.2, 0.2],
+        hea: [[0.062 * side, 1.655, -0.03], 0.13, 0.105],
+      }[key.slice(0, 3)];
+    if (g.cuts.length >= CUTS) return;
+    g.cuts.push({ kind, at, long: long * (0.6 + 0.5 * much), wide: wide * (0.6 + 0.5 * much), I: [0, 0, 1], N: [0, 1, 0], ran: 0.3 + 0.65 * much, t: 999, flows: 0 }); // prettier-ignore
   }
   save(p) {
     const g = this.all.get(p);

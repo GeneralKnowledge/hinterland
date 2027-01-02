@@ -19,10 +19,10 @@ const no = { solid: false },
   F = { mat: GLOW, ...no },
   { sin, cos, PI } = Math,
   q = (k, i) => hash(Math.floor(k * 7919) + i, i * 3 + 1, 1951),
-  off = (k, i, by) => (q(k, i) - 0.5) * 2 * by,
-  // a box to be bumped into, without drawing it
-  bump = (b, x0, x1, y0, y1, z0, z1) =>
-    b.solidOnly([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]); // prettier-ignore
+  off = (k, i, by) => (q(k, i) - 0.5) * 2 * by;
+// A box to be bumped into, without drawing it.
+export const bump = (b, x0, x1, y0, y1, z0, z1) =>
+  b.solidOnly([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]); // prettier-ignore
 // Legs from the corners of a seat or top at height h, splayed by s. One in four pieces has had a leg put right: a strip of wood bound to it with a rag.
 function legs(b, k, at, h, r, s = 0.04) {
   const mended = q(k, 91) < 0.25 ? Math.floor(q(k, 92) * at.length) : -1;

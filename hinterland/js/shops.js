@@ -142,6 +142,14 @@ export class Shops {
     this.#binds(l[floor(this.r() * l.length)], p, this.day);
     return true;
   }
+  // One that would have somebody to teach, or null. Somebody puts p there.
+  place(r) {
+    const l = Object.keys(this.s).map(Number).filter(i => this.#room(i)); // prettier-ignore
+    return l.length ? l[floor(r() * l.length)] : null;
+  }
+  binds(i, p) {
+    this.#binds(i, p, this.day);
+  }
   #binds(i, p, since) {
     const o = this.s[i],
       m = this.city.who(i),

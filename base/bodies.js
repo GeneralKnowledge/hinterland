@@ -2086,9 +2086,20 @@ const gamebird = (k, tail) => {
     neck: v([0, 0.108, -0.066]),
     hip: [0.06 * k, 0],
     legs: [0.014 * k, 0, 0],
-    heads: [[egg(v([0, 0.014, -0.006]), v([0.019, 0.019, 0.022])), cap(v([0, 0.012, -0.026]), v([0, 0.008, -0.04]), 0.006 * k, 0.001 * k)]],
+    heads: [
+      [
+        egg(v([0, 0.014, -0.006]), v([0.019, 0.019, 0.022])),
+        cap(v([0, 0.012, -0.026]), v([0, 0.008, -0.04]), 0.006 * k, 0.001 * k),
+      ],
+    ],
     beads: [on => eyes(on, 0.016 * k, -0.014 * k, 0.0032 * k, { lid: -1 })],
-    wings: { ...b.wings, at: v(b.wings.at), out: b.wings.out * k, near: b.wings.near.map(v), tip: b.wings.tip.map(v) },
+    wings: {
+      ...b.wings,
+      at: v(b.wings.at),
+      out: b.wings.out * k,
+      near: b.wings.near.map(v),
+      tip: b.wings.tip.map(v),
+    },
     cell: 0.0088 * k,
     fine: 0.0062 * k,
     melt: 0.011 * k,
@@ -2096,8 +2107,14 @@ const gamebird = (k, tail) => {
   };
 };
 // the cock pheasant: a dark head, a white ring, copper all over; the partridge is round, brown and short in the tail
-KINDS.pheasant = { ...gamebird(2.6, 0.2), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : p[1] > 0.262 && p[2] < -0.12 ? 2 : 0) };
-KINDS.partridge = { ...gamebird(1.8, 0.035), mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : +(n[1] < -0.4)) };
+KINDS.pheasant = {
+  ...gamebird(2.6, 0.2),
+  mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : p[1] > 0.262 && p[2] < -0.12 ? 2 : 0),
+};
+KINDS.partridge = {
+  ...gamebird(1.8, 0.035),
+  mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? 1 : +(n[1] < -0.4)),
+};
 // Snakes lie in loose curves. An adder has a dark zigzag down its back; a grass snake a pale collar behind its head.
 const snake = (long, r, mark) => {
   const at = u => [0.07 * long * Math.sin(u * 7.2), r, (u - 0.5) * long];
@@ -2128,13 +2145,17 @@ KINDS.crayfish = {
   wide: 0.025,
   trunk: [
     egg([0, 0.02, -0.01], [0.018, 0.016, 0.034]),
-    ...[0, 1, 2, 3].map(i => egg([0, 0.017, 0.024 + i * 0.015], [0.015 - i * 0.0015, 0.012 - i * 0.001, 0.01])),
+    ...[0, 1, 2, 3].map(i =>
+      egg([0, 0.017, 0.024 + i * 0.015], [0.015 - i * 0.0015, 0.012 - i * 0.001, 0.01]),
+    ),
     egg([0, 0.012, 0.09], [0.022, 0.004, 0.014]),
     ...both(s => [
       cap([s * 0.012, 0.018, -0.035], [s * 0.032, 0.014, -0.058], 0.005, 0.005),
       egg([s * 0.033, 0.015, -0.076], [0.01, 0.007, 0.022]),
       cap([s * 0.004, 0.026, -0.042], [s * 0.04, 0.03, -0.1], 0.0014, 0.0008),
-      ...[0, 1, 2, 3].map(i => cap([s * 0.013, 0.014, -0.02 + i * 0.012], [s * 0.038, 0.002, -0.026 + i * 0.018], 0.0032, 0.002)),
+      ...[0, 1, 2, 3].map(i =>
+        cap([s * 0.013, 0.014, -0.02 + i * 0.012], [s * 0.038, 0.002, -0.026 + i * 0.018], 0.0032, 0.002),
+      ),
     ]),
   ],
   neck: [0, 0, 0],
@@ -2161,9 +2182,17 @@ KINDS.hedgehog = {
         r = Math.sqrt(1 - u * u * 0.9),
         d = [Math.sin(a) * r, u * 0.95, Math.cos(a) * r],
         from = [d[0] * 0.064, 0.062 + d[1] * 0.05, 0.012 + d[2] * 0.092];
-      return cap(from, [from[0] + d[0] * 0.024, from[1] + d[1] * 0.024, from[2] + d[2] * 0.012 + 0.016], 0.0045, 0.0008);
+      return cap(
+        from,
+        [from[0] + d[0] * 0.024, from[1] + d[1] * 0.024, from[2] + d[2] * 0.012 + 0.016],
+        0.0045,
+        0.0008,
+      );
     }),
-    ...both(s => [egg([s * 0.035, 0.012, -0.05], [0.012, 0.012, 0.018]), egg([s * 0.04, 0.012, 0.06], [0.012, 0.012, 0.018])]),
+    ...both(s => [
+      egg([s * 0.035, 0.012, -0.05], [0.012, 0.012, 0.018]),
+      egg([s * 0.04, 0.012, 0.06], [0.012, 0.012, 0.018]),
+    ]),
   ],
   neck: [0, 0, 0],
   up: 0,
@@ -2174,7 +2203,16 @@ KINDS.hedgehog = {
   cell: 0.009,
   melt: 0.004,
   far: 45,
-  mark: p => (p[2] < -0.07 ? (p[2] < -0.128 ? 3 : 1) : p[1] < 0.03 ? 1 : Math.hypot(p[0] / 0.07, (p[1] - 0.062) / 0.056, (p[2] - 0.012) / 0.098) > 1.22 ? 2 : 0),
+  mark: p =>
+    p[2] < -0.07
+      ? p[2] < -0.128
+        ? 3
+        : 1
+      : p[1] < 0.03
+        ? 1
+        : Math.hypot(p[0] / 0.07, (p[1] - 0.062) / 0.056, (p[2] - 0.012) / 0.098) > 1.22
+          ? 2
+          : 0,
 };
 KINDS.marten = { ...KINDS.donkey, tall: 0.16, wide: 0.07, neck: [0, 0.15, -0.13] };
 KINDS.wildcat = { ...KINDS.cat, tall: KINDS.cat.tall * 1.25 };
@@ -2193,12 +2231,16 @@ KINDS.scorpion = {
   wide: 0.02,
   trunk: [
     egg([0, 0.012, 0], [0.016, 0.008, 0.028]),
-    ...[0, 1, 2, 3, 4].map(i => egg([0, 0.014 + i * i * 0.0035, 0.03 + i * 0.012 - i * i * 0.0018], [0.007, 0.006, 0.008])),
+    ...[0, 1, 2, 3, 4].map(i =>
+      egg([0, 0.014 + i * i * 0.0035, 0.03 + i * 0.012 - i * i * 0.0018], [0.007, 0.006, 0.008]),
+    ),
     cap([0, 0.072, 0.048], [0, 0.064, 0.03], 0.005, 0.001),
     ...both(s => [
       cap([s * 0.01, 0.012, -0.022], [s * 0.03, 0.012, -0.036], 0.0035, 0.0035),
       egg([s * 0.031, 0.012, -0.048], [0.008, 0.005, 0.014]),
-      ...[0, 1, 2, 3].map(i => cap([s * 0.012, 0.01, -0.012 + i * 0.01], [s * 0.034, 0.001, -0.02 + i * 0.017], 0.0022, 0.0015)),
+      ...[0, 1, 2, 3].map(i =>
+        cap([s * 0.012, 0.01, -0.012 + i * 0.01], [s * 0.034, 0.001, -0.02 + i * 0.017], 0.0022, 0.0015),
+      ),
     ]),
   ],
   neck: [0, 0, 0],
@@ -2236,7 +2278,11 @@ KINDS.beetle = {
   trunk: [
     egg([0, 0.009, 0.005], [0.009, 0.007, 0.013]),
     egg([0, 0.008, -0.011], [0.0055, 0.005, 0.006]),
-    ...both(s => [0, 1, 2].map(i => cap([s * 0.006, 0.006, -0.006 + i * 0.007], [s * 0.016, 0.001, -0.012 + i * 0.012], 0.0013, 0.001))),
+    ...both(s =>
+      [0, 1, 2].map(i =>
+        cap([s * 0.006, 0.006, -0.006 + i * 0.007], [s * 0.016, 0.001, -0.012 + i * 0.012], 0.0013, 0.001),
+      ),
+    ),
   ],
   neck: [0, 0, 0],
   up: 0,
@@ -2250,7 +2296,7 @@ KINDS.beetle = {
 };
 KINDS.wasp = KINDS.fly;
 // Things of the shore, the sea and the night. None of them has legs that walk as a beast's do.
-const small = (o) => ({ neck: [0, 0, 0], up: 0, down: 0, legs: [0, 0, 0], heads: [], mark: () => 0, ...o });
+const small = o => ({ neck: [0, 0, 0], up: 0, down: 0, legs: [0, 0, 0], heads: [], mark: () => 0, ...o });
 KINDS.crab = small({
   tall: 0.05,
   wide: 0.08,
@@ -2277,7 +2323,12 @@ KINDS.spider = small({
   trunk: [
     egg([0, 0.012, 0.009], [0.01, 0.008, 0.013]),
     egg([0, 0.011, -0.006], [0.0065, 0.0055, 0.007]),
-    ...both(s => [0, 1, 2, 3].flatMap(i => [cap([s * 0.004, 0.011, -0.006 + i * 0.003], [s * 0.016, 0.019, -0.014 + i * 0.009], 0.0026, 0.0022), cap([s * 0.016, 0.019, -0.014 + i * 0.009], [s * 0.028, 0.002, -0.024 + i * 0.016], 0.0022, 0.0017)])),
+    ...both(s =>
+      [0, 1, 2, 3].flatMap(i => [
+        cap([s * 0.004, 0.011, -0.006 + i * 0.003], [s * 0.016, 0.019, -0.014 + i * 0.009], 0.0026, 0.0022),
+        cap([s * 0.016, 0.019, -0.014 + i * 0.009], [s * 0.028, 0.002, -0.024 + i * 0.016], 0.0022, 0.0017),
+      ]),
+    ),
   ],
   cell: 0.0028,
   melt: 0.0018,
@@ -2286,7 +2337,10 @@ KINDS.spider = small({
 KINDS.moth = small({
   tall: 0.012,
   wide: 0.025,
-  trunk: [egg([0, 0, 0], [0.004, 0.004, 0.012]), ...both(s => [egg([s * 0.016, 0.001, 0.001], [0.015, 0.0018, 0.01])])],
+  trunk: [
+    egg([0, 0, 0], [0.004, 0.004, 0.012]),
+    ...both(s => [egg([s * 0.016, 0.001, 0.001], [0.015, 0.0018, 0.01])]),
+  ],
   cell: 0.0045,
   melt: 0.003,
   far: 25,
@@ -2319,7 +2373,10 @@ KINDS.dolphin = small({
     cap([0, -0.04, -0.8], [0, -0.07, -1.15], 0.09, 0.04),
     egg([0, 0.04, -0.68], [0.15, 0.17, 0.2]),
     cap([0, 0.22, 0], [0, 0.48, 0.22], 0.07, 0.015),
-    ...both(s => [cap([s * 0.18, -0.12, -0.35], [s * 0.46, -0.28, -0.15], 0.06, 0.015), egg([s * 0.2, 0.02, 1.2], [0.2, 0.02, 0.1])]),
+    ...both(s => [
+      cap([s * 0.18, -0.12, -0.35], [s * 0.46, -0.28, -0.15], 0.06, 0.015),
+      egg([s * 0.2, 0.02, 1.2], [0.2, 0.02, 0.1]),
+    ]),
   ],
   cell: 0.06,
   melt: 0.05,
@@ -2334,7 +2391,10 @@ KINDS.whale = small({
     egg([0, -0.2, -4.4], [1.3, 1.1, 2]),
     cap([0, 0, 2.5], [0, 0.2, 6.6], 1.1, 0.25),
     cap([0, 1.35, 1.6], [0, 1.9, 2.2], 0.28, 0.06),
-    ...both(s => [egg([s * 1.3, 0.25, 7.1], [1.4, 0.12, 0.65]), cap([s * 1.3, -0.8, -2.6], [s * 3.2, -1.6, -1.2], 0.35, 0.1)]),
+    ...both(s => [
+      egg([s * 1.3, 0.25, 7.1], [1.4, 0.12, 0.65]),
+      cap([s * 1.3, -0.8, -2.6], [s * 3.2, -1.6, -1.2], 0.35, 0.1),
+    ]),
   ],
   cell: 0.35,
   melt: 0.3,
@@ -2344,9 +2404,22 @@ KINDS.whale = small({
 // the stork: a heron's shape, white with black wings and red bill and legs
 KINDS.stork = {
   ...KINDS.heron,
-  mark: (p, n, part) => (part === 'leg' ? 2 : part === 'head' ? (p[2] < -0.105 ? 2 : 0) : p[2] > 0.1 || Math.abs(p[0]) > 0.07 ? 1 : 0),
+  mark: (p, n, part) =>
+    part === 'leg'
+      ? 2
+      : part === 'head'
+        ? p[2] < -0.105
+          ? 2
+          : 0
+        : p[2] > 0.1 || Math.abs(p[0]) > 0.07
+          ? 1
+          : 0,
 };
-KINDS.cormorant = { ...KINDS.duck, tall: 0.13, mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[2] < -0.054 ? 2 : 0) : p[2] > 0.1 ? 3 : 0) };
+KINDS.cormorant = {
+  ...KINDS.duck,
+  tall: 0.13,
+  mark: (p, n, part) => (part === 'leg' ? 3 : part === 'head' ? (p[2] < -0.054 ? 2 : 0) : p[2] > 0.1 ? 3 : 0),
+};
 // An owlet in its down: as round as a ball of wool, barred, with no tail yet and wings too short to carry it.
 {
   const { owl } = KINDS,
@@ -2677,6 +2750,16 @@ export function bowed([front, back, mid], bow, y, z, into = new THREE.Matrix4())
 }
 const EULER = new THREE.Euler(),
   STRAIGHT = [0, 0, 0, 0];
+// What every animal has of its own, in the fractions of two numbers the card gets anyway: how light and how warm its colour is, and how broad it is. Where nobody
+// says (strain.js does, for those that can be bred), it follows from its seed: no two alike, the wild ones neither.
+const part = v => v - Math.floor(v),
+  tint = o => {
+    const s = o.seed,
+      a = o.shade ?? (s === undefined ? 0.5 : part(s * 13.7)),
+      b = o.warm ?? (s === undefined ? 0.5 : part(s * 29.3));
+    return 0.05 + (0.9 * (Math.floor(Math.min(0.999, a) * 16) * 16 + Math.floor(Math.min(0.999, b) * 16) + 0.5)) / 256;
+  },
+  broad = o => Math.min(0.99, Math.max(0.01, ((o.girth ?? (o.seed === undefined ? 1 : 0.94 + 0.12 * part(o.seed * 5.1))) - 0.7) / 0.6)); // prettier-ignore
 const HALF = 18, // metres: from here on legs move for every second picture while the game is thrifty, as with people (crowd.js)
   FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
   BALL = new THREE.Sphere();
@@ -2868,11 +2951,11 @@ export class Bodies {
       } else p.kept = null;
     }
     const coat = [
-      this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
+      this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind) + tint(o),
       // how much is patched (under 1), which markings, and how tall its kind stands, by which the markings are placed
       Math.min(0.99, o.pied ?? 0) + (o.pattern ?? 0) + 16 * Math.round(MENAGERIE[o.kind][0].H * 100),
-      (o.mark ?? -1) + 1,
-      o.seed ?? 0,
+      (o.mark ?? -1) + 1 + broad(o),
+      o.patch ?? o.seed ?? 0, // where its patches are
     ];
     const plain = this.#want(o.kind, f, true),
       fine = far ? null : this.#want(o.kind, f, false);
@@ -3043,7 +3126,11 @@ export class Bodies {
   }
   #paint(list) {
     this.list = list;
-    room(list, k => MENAGERIE[k]?.[0].H, o => Math.abs(o.x - this.stage.eye.x) > 90 || Math.abs(o.z - this.stage.eye.z) > 90);
+    room(
+      list,
+      k => MENAGERIE[k]?.[0].H,
+      o => Math.abs(o.x - this.stage.eye.x) > 90 || Math.abs(o.z - this.stage.eye.z) > 90,
+    );
     const { at, m, b: B, w: W, q, q2, e, p, s, h } = this,
       now = performance.now();
     at.x = Math.round(this.stage.eye.x);
@@ -3092,7 +3179,7 @@ export class Bodies {
             o.z - at.z,
           ),
           q.setFromEuler(e.set(sl, o.yaw + (o.wag ?? 0), 1.5 * o.fall)),
-          s.setScalar(o.size),
+          s.set(o.size * (o.girth ?? 1), o.size, o.size),
         );
       else
         B.compose(
@@ -3100,7 +3187,7 @@ export class Bodies {
           q.setFromEuler(
             e.set(o.pitch ?? sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw + (o.wag ?? 0), o.bank ?? 0),
           ),
-          s.setScalar(o.size),
+          s.set(o.size * (o.girth ?? 1), o.size, o.size),
         );
       if (o.flat) B.scale(this.v.set(1, o.flat, 1));
       if (tip) {
@@ -3118,7 +3205,7 @@ export class Bodies {
         B.multiply(W.makeTranslation(0, -K.spine[2], 0));
       }
       const level = o.climb ? 0 : tip,
-        coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0], // prettier-ignore
+        coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind) + tint(o), o.pied ?? 0, (o.mark ?? -1) + 1, o.patch ?? o.seed ?? 0], // prettier-ignore
         put = (M, j) => {
           M.setMatrixAt(j, m);
           M.geometry.attributes.aCoat.setXYZW(j, coat[0], coat[1], M === S.body ? coat[2] : 0, coat[3]);

@@ -131,6 +131,7 @@ aside and not written over. A state with a hole in it never replaces a good one.
 | New peoples | Come out of the simulation and vary; none is placed or named by hand (Reuben, 28 December 2026, about the Wolfmen). What is made by hand is the pieces: signs, skins, rites, calls |
 | A day in a wild camp | Told, not simulated: a pure function of the band and the day (`base/campday.js`), so it costs nothing far away and is the same for a friend. Only what comes of it is kept: hides, wood, food, who has clothes. Which band does what follows from its `ways` |
 | Clothes | Everybody's are made by hand and their own (Reuben, 28 December 2026). They follow from who somebody is and their number (`base/clothes.js`), so nothing is saved. A people's colour shows on its guards, and on hoods, hems and shawls of the rest |
+| Suits and wigs | Hinterland is medieval and these are not (Reuben, 2 January 2027). They belong to certain people: three-piece suits to merchants, lenders and landlords in the two cities, the more coin goes round there the more of them; whoever is ruined goes on in the old one. Wig and robe belong to the office of the judge and the clerk, not to whoever holds it. Villages and the road have neither |
 | Courts and fashions | Not every king is grand (Reuben, 29 December 2026). A crown, a mantle and a court in brocade follow from a full chest, years on the seat and a ruler who cares for it, and are sold again. A taste belongs to a person: from birth, upbringing and what happened to them. Others take up one thing at a time out of hope, fondness or fear, and those who cannot stand the ruler wear the opposite, so a court is alike and nobody the same. A strong opinion becomes an order about beards or a colour; some do not follow it. The period does not matter: glasses, sabres and medals are fine. |
 | Finding the way | Roads as a net for carts and soldiers, and they wind (Reuben, 28 December 2026: nothing like a spider web; only the kings' roads fairly straight). The rest go across country with bends of their own, round lakes and cities. Nobody finds a way round a house on their own |
 | Speed | A square of country: about 1.5 ms a day. All trade: under 3 ms a day. Six years pass in one and a half seconds |
@@ -287,7 +288,11 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Whether a wound festers is one sum for everybody: how dirty, how deep, where, who sees to it and how soon. Out of a hundred with a very deep wound and nobody to help, about half die of an arm and four
   in five of a belly; a barber on the next day saves nearly every arm and more than half of the bellies.
 - The barber-surgeon is whoever on the street has the nerve for it, and gets better with every wound. The healer in the wood stays what they are.
-- Not in it: those at court (their deaths belong to `base/court.js`), and wounds of the traveller by limb.
+- Not in it: those at court (their deaths belong to `base/court.js`).
+- Injuries last and show (Reuben, 2 January 2027): a crutch for a leg that does not carry, a wooden leg for some who lost one while others keep the crutch, a hook, a fork or a wooden hand, burns, linen and bloody clothes.
+  Which of them somebody has is never written down: it follows from the wounds and who they are, so nothing can disagree with the book.
+- Whoever plays has no list of limbs (Reuben, the same day: lightweight, not the same as for the people). A bad leg or arm stays until somebody has seen to it, is told in words, and with a bad leg one cuts oneself a crutch or hobbles.
+- A wound has the name of whoever has it, and goes along when that name changes (`renamed` in `base/owns.js`).
 - Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he
@@ -676,6 +681,18 @@ Reuben: "Gentle needs", no bars, and social: people invite you to eat.
 - Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
 - Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
 
+## Small lives in the two great cities (Reuben, 2 January 2027)
+
+His wish: begging, shoe shiners, children who steal and run from the orphanage, tricks for pints, people who buddy up for a beer, tabs, things sold in the pub. In the cities only, because there nobody can find these people, "or they can".
+
+- **Nobody is a street child by lot.** The house for those who have nobody is full, somebody ran from it, there was one too many at the table, or somebody came along the road alone. That reason goes with them, and is what they say when asked.
+- **It ends, in more than one way:** home again, taken in by family or by whoever they stole from, a trade, a bed, a room one of them pays for, or grown up with nothing else learned.
+- **Mostly nobody knows who it was.** Two of three who lose something have nobody in mind. The others think of somebody they have seen about, and that may be the wrong one. A child is never stood in the square or sent out of the gate: the judge has them put to a master or given a bed.
+- **Brothers and sisters are not parted.**
+- **No coin out of nothing.** A coin for a beggar is in that child's purse, a mug on the slate is out of the cask, and a comb bought in the tavern was really taken from somebody, who knows it again when they see it.
+- **One is asked before one is judged.** Whoever catches a child with a hand in their purse can take it back, let it go, ask why, call the guard, or find them a bed or a master.
+- What happens to children stays small and is never shown being cruel.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
@@ -789,6 +806,39 @@ Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twen
 - **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
 - **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
 
+## Small creatures, caught and kept (Reuben, 2 January 2027)
+
+Reuben: "We could have ant farms, collect butterflies, collect basically everything collectible, snakes, spiders, all that."
+
+- **What one sees is what one catches.** No creature is made up for the net. The one that sat there is lifted out of the world, with its size and its colour, and its place stays empty for twelve days.
+- **No dice.** The net comes down after a third of a second where the creature was. If it is still there, it is in it. Whoever walks up to it finds it gone; whoever creeps gets near.
+- **A hand does for most of them.** Not for an adder or a scorpion: that hurts, and never kills. Without a net the button is only there for somebody who creeps, or it would be there at every pond.
+- **No list of what is missing.** There is no album and no count. What a case holds is seen in the case. Where a kind lives is told by people who collect.
+- **Dry ones keep, live ones have to be fed.** What is forgotten in the box gets out; it does not die in there. Ants dwindle to their queen and begin again.
+- **Ants dig by themselves.** Their ways follow from the box, and how much of them there is from how long and how well they were fed, counted from what is written down, so it is the same however often one looks.
+- **Other people do it too**, at most one or two in a place and out of its own people, without anybody playing: they find what lives round them at that time of year, swap, refuse one another, pay for what
+  they have not got out of their own purse, and it goes to somebody after them, or out. That is where a collection is worth something; no shop buys a beetle.
+- **The healer** takes adders and toads for what is in them, and lets them go.
+- Left out: thieves who go for a collection; cases on the walls of those who collect, seen from inside; birds' eggs, fish and anything with fur, which have their own ways of being kept.
+
+## Animals that are born with something (Reuben, 2 January 2027)
+
+Reuben: raise a wolf puppy, breed it with a dog, and so on down to an eighth of a wolf or up to seven; the same with horses, cows and the rest; no two animals alike in
+height, width, colour or patches; and "its trade-offs, because I would imagine if a cow produces more milk than another cow, it needs more calories to do that".
+
+- Two strands, as with people (`hues.js`), not a mean of the parents: a black mare and a grey stallion have black foals and grey ones, about half and half, and what neither
+  shows can come back in the grandchildren. Colours follow what is known of the real animals, shortened to a few places (`base/strain.js` says which and from where).
+- An animal nobody has bred has its strands from its name, so nothing has to be saved for it, and the animals of one house are of one line and look it.
+- Nothing is only good. More milk is thinner milk and a hungrier cow: what grows where she stands is enough for an ordinary one, and for the rest somebody cuts grass. A quick
+  horse is out of breath sooner and is harder to hold. Brother and sister bring out what is wrong with the family (`weak`).
+- How much of a wolf is a share, halved at every birth. Half and more is kept and drawn as a wolf (`wolf.js`): it takes to people sooner the less of a wolf it is, towns mind it
+  later, and under six tenths it leaves hens alone. Less than half is a dog in the yard.
+- Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
+- Young ones are born and grow in days, not in the time it really takes (a year here has 96 days): dogs 6 and 18, cows 20 and 40, horses 24 and 48.
+- Village cows give milk by what they were born with, and calves and wild foals take after both parents. On the mean nothing has changed for them.
+- People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
+- Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
+
 ## What is on the screen
 
 Reuben, 1 January 2027: the screen and the menus have been neglected.
@@ -846,3 +896,18 @@ discovering and responding to the stories that have already happened." And: the 
   They ask again, and after enough of it a bold child simply comes home with one.
 - **Nobody has a cat for show.** A cat a house gets is the same cat that lies in the yard, and a cat that is lost leaves the house open to mice again.
 - In Birchholt and Ashcote it is lived day by day (`lives/pests.js`); everywhere else it is a small thing that comes to one person (`mice` and `begs` in `base/happens.js`), with the same end.
+
+## The life history of every place (2 January 2027)
+
+Reuben: "settlement continuity should be the next investigation, not yet the next implementation project", and first "a single account of how people, households and livelihoods move through the world", in which the
+events are linked.
+
+- **It records and decides nothing.** `base/annals.js` is asked nothing by the game and draws no chance. A world goes the same way to the last coin with it and without it (`SAME=1 node hinterland/tools/annals.mjs run …`).
+- **It looks, nobody has to tell it.** Each morning it compares every household with the morning before. So who came, was born, died and went always adds up to who is there, and a new way of leaving cannot be forgotten.
+  Only what nobody can see in the morning is told as it happens: who was called what, who is on the road and why, who died of what.
+- **A household has one number for life** and keeps it on the road and in the next place, if they all went together. Whoever goes alone and begins a house somewhere else begins a new household, which knows which one it came from.
+- **Every line says what it came of**: the lines before it, or in a word what the place's own book gives as the reason. What only happened before it is kept apart (`after`): it is not said to be the reason.
+- **Of the crowds of the two cities** only households and shops have lines; births, deaths and who moves next door are counted by the year.
+- **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
+- **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
+- **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.

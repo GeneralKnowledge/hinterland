@@ -3,6 +3,7 @@
 // goes back to it, so that the one hands over to the other while nobody sees them. Nothing is kept: who does what follows from who they are and the date.
 //   a sort of work (bearers.js, urchins.js):
 //     has(m, D)       [{ from, till, next, says }] what somebody has on that day: parts of the day (from may be a little below 0: before it is light), or null
+//                     door: where they are before and afterwards, if that is not behind their own: a stop, out in the street
 //     next(n, o)      the nth stop, or null when they go home. o: { t: seconds since they set out, at: the part of the day, left: seconds until `till`, was: the stop before }
 //     a stop: { x, z, h, via: as every spot in city.js has them, stay: seconds, or until: a part of the day; act, yaw or look: [x, z]; carry: what is in their
 //               hands on the way there, pace: metres a second, in: indoors, live(day): where they are by the hour while they stay (base/games.js) }
@@ -50,8 +51,10 @@ export class CityDay {
   }
   // Where they are in the kth stretch of the day, for city.js: at home behind the door, from just before they set out until they are back.
   spot(m, k) {
-    const { home } = m;
-    return this.#on(m, k) ? { x: home.x, z: home.z, h: home.h, via: home.via, home, act: 'in', in: true, gear: GEAR.none, yaw: undefined } : null; // prettier-ignore
+    const { home } = m,
+      w = this.#on(m, k);
+    if (w?.door) return { gear: GEAR.none, ...w.door };
+    return w ? { x: home.x, z: home.z, h: home.h, via: home.via, home, act: 'in', in: true, gear: GEAR.none, yaw: undefined } : null; // prettier-ignore
   }
   now(m, day) {
     const k = floor((day + this.off(m)) / this.slot),
@@ -71,7 +74,7 @@ export class CityDay {
       long = (w.k1 - w.k0) * this.slot * secs,
       t = (day - start) * secs,
       { home } = m,
-      door = { x: home.x, z: home.z, h: home.h, via: home.via, home, in: true, act: 'in' };
+      door = w.door ?? { x: home.x, z: home.z, h: home.h, via: home.via, home, in: true, act: 'in' };
     let r = m.does;
     if (!r || r.w !== w || t < r.t0) r = m.does = { w, n: 0, t0: 0, was: door, to: null, way: null };
     for (let guard = 0; guard < 400; guard++) {

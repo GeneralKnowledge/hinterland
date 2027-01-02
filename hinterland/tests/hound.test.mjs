@@ -37,9 +37,30 @@ test('a hunter has one too many, now and then, and it costs coin or a hide', () 
     g.page.replies[0][1]();
     assert.equal(g.st.bag.coin, 11);
     assert.ok(g.hound.dog && g.hound.name !== 'The dog');
-    assert.deepEqual(g.hound.hands(g.st), []); // one is enough
+    g.hound.hands(g.st)[0].act();
+    assert.equal(g.page.replies.length, 0); // this one had only the one to give
   }
   assert.ok(n > 10 && n < 35, String(n));
+});
+test('three dogs are enough to breed from, and nobody sells the same one twice', () => {
+  const g = game(),
+    ask = name => {
+      g.crowd.list = [{ p: { name, trade: 'hunter' }, x: 1, z: 0 }];
+      g.st.bag.coin = 20;
+      const h = g.hound.hands(g.st)[0];
+      if (!h) return null;
+      h.act();
+      g.page.replies[0]?.[1]();
+      return g.page.replies.length;
+    },
+    who = Array.from({ length: 40 }, (_, i) => 'Hunter' + i).filter(name => g.hound.offers({ name }));
+  ask(who[0]);
+  ask(who[1]);
+  assert.ok(!g.hound.offers({ name: who[0] }) && !g.hound.offers({ name: who[1] }));
+  ask(who[2]);
+  const dogs = g.yard.s.away;
+  assert.equal(new Set(dogs.map(o => o.id)).size, 3);
+  assert.equal(ask(who[3]), null);
 });
 test('it smells what the wind brings, and points at it without going too near', () => {
   const g = game();

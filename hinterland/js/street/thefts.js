@@ -14,6 +14,13 @@ export class Thefts {
   get cases() {
     return this.street.set.cases?.() ?? null;
   }
+  // Those of the city who are not of this street, and the children among them who have no door (../astray.js).
+  get crowd() {
+    return this.street.set.crowd?.() ?? null;
+  }
+  #ours(id) {
+    return id === 'you' || !!this.street.s.people[this.local(id)];
+  }
   r() {
     return this.street.r('thefts');
   }
@@ -34,10 +41,12 @@ export class Thefts {
         open: !!street.offices.on,
         lean: id => this.#lean(id),
         pays: (id, coin, to, back) => this.#pays(id, coin, to, back),
+        young: id => !!this.crowd?.young(id),
       });
   }
   // Who might have been there: those near, those without a door, and whoever is playing, if they have been about.
   #around(id) {
+    if (!this.#ours(id)) return this.crowd?.around(id) ?? [];
     const { street } = this,
       you = street.set.you?.() ? ['you'] : [],
       p = street.s.people[this.local(id)],
@@ -60,7 +69,7 @@ export class Thefts {
       { s } = street,
       p = s.people[this.local(id)],
       q = s.people[this.local(to)];
-    if (!p) return 0;
+    if (!p) return this.crowd?.pays(id, coin, to, back) ?? 0;
     const h = street.of(p),
       n = Math.min(Math.max(0, h.coin), coin * PENCE),
       first = Math.min(n, back * PENCE);
@@ -106,6 +115,8 @@ export class Thefts {
 
   // ---- what the street hears
   #heard(kind, { c, by, who, judge, end, wrong }) {
+    if (c.thinks && !this.#ours(c.thinks)) this.crowd?.heard(kind, { c, by, who, end });
+    if (!this.#ours(c.to) && !(c.thinks && this.#ours(c.thinks))) return; // nobody here knows either of them
     const { street } = this,
       { s } = street,
       is = id => (id === 'you' ? { id } : s.people[this.local(id)]),

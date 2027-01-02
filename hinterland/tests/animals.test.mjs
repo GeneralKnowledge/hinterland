@@ -23,7 +23,9 @@ const land = (days = 130, state, seed = calm) => {
 let calm = 0;
 for (let same = false; !same && calm < 40;) {
   calm++;
-  same = [null, () => ALL].map(f => ((herding.of = f), JSON.stringify(land().s))).every((t, i, l) => t === l[0]);
+  same = [null, () => ALL]
+    .map(f => ((herding.of = f), JSON.stringify(land().s)))
+    .every((t, i, l) => t === l[0]);
 }
 herding.of = null;
 const busy = w => Object.keys(w.s.places).filter(id => herd(w, id).length > 4);
@@ -220,16 +222,18 @@ test('every kind that is drawn has what drawing it needs', () => {
   }
 });
 
-const { looks, LOOKS, COATS } = await import('base/farmyard.js');
+const { looks, COATS } = await import('base/farmyard.js'),
+  { bred, COLOURS } = await import('base/strain.js');
 test('an animal always looks the same, and the striking ones are the fewer', () => {
-  for (const kind of Object.keys(LOOKS)) {
+  for (const kind of Object.keys(COATS).filter(bred)) {
     const n = {};
-    for (const [, c] of LOOKS[kind]) assert.ok(COATS[kind][c], `${kind} has no colour ${c}`);
+    if (COLOURS[kind])
+      assert.equal(COLOURS[kind].length, COATS[kind].length, `${kind}: every colour has a name`);
     for (let i = 0; i < 400; i++) {
       const a = looks(kind, `${kind}${i}`, undefined, COATS[kind].length);
       assert.deepEqual(looks(kind, `${kind}${i}`, a.coat, COATS[kind].length).coat, a.coat);
       assert.deepEqual(a, looks(kind, `${kind}${i}`, undefined, COATS[kind].length));
-      n[`${a.coat}/${a.pattern}/${a.pied > 0}`] = 1;
+      n[`${a.coat}/${a.pattern}/${a.pied > 0}/${a.shade}`] = 1;
     }
     assert.ok(Object.keys(n).length >= 4, kind);
   }
@@ -588,7 +592,13 @@ test('roe bound off, game birds burst up, and a snake slips away from whoever co
 });
 
 test('weasels dash off, a crayfish flicks away, and a hedgehog stops where it is', () => {
-  const many = k => Array.from({ length: 80 }, (_, i) => ({ id: `${k}${i}`, x: (i % 10) * 3, z: Math.floor(i / 10) * 3, y: 0 })),
+  const many = k =>
+      Array.from({ length: 80 }, (_, i) => ({
+        id: `${k}${i}`,
+        x: (i % 10) * 3,
+        z: Math.floor(i / 10) * 3,
+        y: 0,
+      })),
     places = { forms: many('f'), bank: many('b') };
   const s = new Small(null, null, { h: () => 0, dark: () => 0.9, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say() {}, ring() {} }); // prettier-ignore
   const run = (secs, who) => {
@@ -609,7 +619,9 @@ test('weasels dash off, a crayfish flicks away, and a hedgehog stops where it is
 });
 
 test('a woodpecker drums on its trunk, and goes round the back of it from whoever comes', () => {
-  const places = { trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: i % 14, z: Math.floor(i / 14), r: 0.3 })) };
+  const places = {
+    trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: i % 14, z: Math.floor(i / 14), r: 0.3 })),
+  };
   const said = [];
   const s = new Small(null, null, { h: () => 0, dark: () => 0, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say: w => said.push(w) }); // prettier-ignore
   const run = (secs, who) => {
@@ -624,8 +636,18 @@ test('a woodpecker drums on its trunk, and goes round the back of it from whoeve
 
 test('on the sand there are jackals and, at night, scorpions; wasps go round their tree', () => {
   const places = {
-    dunes: Array.from({ length: 100 }, (_, i) => ({ id: `d${i}`, x: i % 10, z: Math.floor(i / 10), dry: true })),
-    trunk: Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, x: 40 + (i % 14), z: Math.floor(i / 14), r: 0.3 })),
+    dunes: Array.from({ length: 100 }, (_, i) => ({
+      id: `d${i}`,
+      x: i % 10,
+      z: Math.floor(i / 10),
+      dry: true,
+    })),
+    trunk: Array.from({ length: 200 }, (_, i) => ({
+      id: `t${i}`,
+      x: 40 + (i % 14),
+      z: Math.floor(i / 14),
+      r: 0.3,
+    })),
   };
   const s = new Small(null, null, { h: () => 0, dark: () => 0.9, warm: () => 1, places: (kind, x, z, r) => (places[kind] ?? []).filter(p => Math.hypot(p.x - x, p.z - z) < r) }, { bodies: { draw() {} }, say() {} }); // prettier-ignore
   s.update(0.1, { x: 5, z: 5 }, 0);
@@ -650,10 +672,23 @@ test('a dog goes out with its person, a dog waits by a grave, a cat hunts and ri
     door: (y, house) => [house * 8, 0],
     h: () => 0,
   };
-  const beast = (kind, id) => ({ kind, o: { id, house: 0 }, H: { walk: 1, run: 6 }, x: 0, z: 0, yaw: 0, v: 0, lie: 0 });
-  const find = (kind, want) => Array.from({ length: 400 }, (_, i) => `${kind}${i}`).find(id => want(nature(id)));
+  const beast = (kind, id) => ({
+    kind,
+    o: { id, house: 0 },
+    H: { walk: 1, run: 6 },
+    x: 0,
+    z: 0,
+    yaw: 0,
+    v: 0,
+    lie: 0,
+  });
+  const find = (kind, want) =>
+    Array.from({ length: 400 }, (_, i) => `${kind}${i}`).find(id => want(nature(id)));
   // ahead of whoever is walking, and never left behind
-  const dog = beast('dog', find('dog', n => !n.heel && !n.chaser)),
+  const dog = beast(
+      'dog',
+      find('dog', n => !n.heel && !n.chaser),
+    ),
     man = { id: 1, house: 0, x: 0, z: 0 };
   let ahead = 0,
     worst = 0;
@@ -664,10 +699,16 @@ test('a dog goes out with its person, a dog waits by a grave, a cat hunts and ri
     worst = Math.max(worst, man.x - dog.x);
   }
   assert.ok(ahead > 4 && worst < 12, `${ahead} ${worst}`);
-  const mourner = beast('dog', find('dog', n => n.mourns));
+  const mourner = beast(
+    'dog',
+    find('dog', n => n.mourns),
+  );
   for (let i = 0; i < 400; i++) pets(F, 0.1, mourner, { graves: [{ x: 20, z: 0 }] }, 0.3);
   assert.ok(Math.hypot(mourner.x - 20, mourner.z) < 2 && mourner.lie > 0.9);
-  const cat = beast('cat', find('cat', n => n.rider)),
+  const cat = beast(
+      'cat',
+      find('cat', n => n.rider),
+    ),
     cart = { id: 'c', x: 5, y: 0, z: 0, yaw: 0 };
   let rode = false;
   for (let i = 0; i < 3000 && !rode; i++) {
@@ -687,10 +728,20 @@ test('a city has cats that gather on its wall towards evening, and a stray that 
     st: { x: 0, z: 0, book: {} },
     date: () => 5 + part,
     cities: [city],
-    edge: { middens: { at: new Map([['a', null], ['b', { x: 3, z: 3 }]]) } },
+    edge: {
+      middens: {
+        at: new Map([
+          ['a', null],
+          ['b', { x: 3, z: 3 }],
+        ]),
+      },
+    },
     stage: {},
     yard: { adopt: o => (taken = o) },
-    smalls: { put: (kind, x, y, z, yaw, o) => (put.push({ kind, x, y, z, yaw, v: 0, step: 0, ...o }), put.at(-1)), take() {} },
+    smalls: {
+      put: (kind, x, y, z, yaw, o) => (put.push({ kind, x, y, z, yaw, v: 0, step: 0, ...o }), put.at(-1)),
+      take() {},
+    },
   };
   const pets = new CityPets(g);
   for (let i = 0; i < 50; i++) pets.update(0.1);
@@ -724,10 +775,16 @@ test('in the houses that have one, the cat lies by the fire and at night on a be
   const g = { st: { x: 0, z: 0, book: {} }, date: () => 5 + part, cities: [], stage: {}, indoors: { inside: true, now: { h: { id, d: { x: 0, y: 1, z: 0, yaw: 0 }, room: {} }, parts: [{ plan }] } }, smalls: { put: (kind, x, y, z, yaw, o) => { const b = { kind, x, y, z, ...o }; out.add(b); return b; }, take: b => out.delete(b) } }; // prettier-ignore
   const pets = new CityPets(g);
   pets.update(0.1);
-  assert.deepEqual([...out].map(b => [b.kind, b.lie, b.y < 1.1]), [['cat', 1, true]]);
+  assert.deepEqual(
+    [...out].map(b => [b.kind, b.lie, b.y < 1.1]),
+    [['cat', 1, true]],
+  );
   part = 0.8;
   pets.update(0.1);
-  assert.deepEqual([...out].map(b => b.y > 1.5), [true]);
+  assert.deepEqual(
+    [...out].map(b => b.y > 1.5),
+    [true],
+  );
   g.indoors.inside = false;
   pets.update(0.1);
   assert.equal(out.size, 0);
@@ -735,7 +792,19 @@ test('in the houses that have one, the cat lies by the fire and at night on a be
 
 test('animals take notice of one another: a dog goes after a cat and gives up, a goose stands, a hedgehog shuts', async () => {
   const { meet } = await import('base/meet.js');
-  const beast = (kind, x, o = {}) => ({ kind, x, y: 0, z: 0, yaw: 0, v: 0, step: 0, lie: 0, look: 0, seed: 0.4, ...o });
+  const beast = (kind, x, o = {}) => ({
+    kind,
+    x,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    v: 0,
+    step: 0,
+    lie: 0,
+    look: 0,
+    seed: 0.4,
+    ...o,
+  });
   const run = (l, secs, heard = []) => {
     for (let t = 0; t < secs; t += 0.05) meet(l, 0.05, w => heard.push(w));
     return heard;
@@ -779,7 +848,10 @@ test('animals take notice of one another: a dog goes after a cat and gives up, a
 test('the shore has crabs that dig in, turtles haul up by night, and the night has moths, webs and storks', async () => {
   const { Shore, hauled, nightly } = await import('hinterland/js/shore.js');
   const { Roosts, web } = await import('hinterland/js/roosts.js');
-  assert.deepEqual([hauled(0.15).does, hauled(0.5).does, hauled(0.85).does, hauled(-1)], ['crawl', 'lay', 'back', null]);
+  assert.deepEqual(
+    [hauled(0.15).does, hauled(0.5).does, hauled(0.85).does, hauled(-1)],
+    ['crawl', 'lay', 'back', null],
+  );
   assert.ok(nightly(0.5) < 0 && nightly(0.8) > 0 && nightly(0.02) > nightly(0.9));
   assert.equal(web('x').length % 6, 0);
   const smalls = () => {
@@ -789,7 +861,13 @@ test('the shore has crabs that dig in, turtles haul up by night, and the night h
   let date = 100.3;
   const place = { id: 'bank:1,1', x: -10, y: 0.2, z: 0, yaw: Math.PI / 2 },
     g = { st: { x: -8, z: 3 }, date: () => date, smalls: smalls() },
-    shore = new Shore(g, { h: x => 0.1 * (x + 12), near: k => (k === 'bank' ? [place] : []), level: () => 0, shore: () => 0, last: 0 });
+    shore = new Shore(g, {
+      h: x => 0.1 * (x + 12),
+      near: k => (k === 'bank' ? [place] : []),
+      level: () => 0,
+      shore: () => 0,
+      last: 0,
+    });
   for (let i = 0; i < 100; i++) shore.update(0.1);
   const crabs = [...g.smalls.l].filter(b => b.kind === 'crab');
   assert.ok(crabs.length >= 3 && crabs.some(b => b.size < 0.7));
@@ -816,8 +894,20 @@ test('the shore has crabs that dig in, turtles haul up by night, and the night h
 test('the old feed the strays and the pigeons, less when the city is hungry, and the healer feeds the wood', async () => {
   const { Feeders, rounds, MANY } = await import('hinterland/js/feeders.js');
   assert.deepEqual([rounds(0).length, rounds(0.4).length, rounds(0.8).length], [2, 1, 0]);
-  const folk = Array.from({ length: 60 }, (_, i) => ({ i, job: i % 7 ? 'weaver' : 'guard', home: { x: i, z: 2 }, p: { born: i % 3 ? -30 : -55 } }));
-  const city = { name: 'x', at: { x: 100, z: 0 }, folk, site: { place: () => ({}), from: (p, u, v) => [u, v] }, trade: { s: { nodes: { x: { hunger: 0 } } } }, hours: { at: () => false } };
+  const folk = Array.from({ length: 60 }, (_, i) => ({
+    i,
+    job: i % 7 ? 'weaver' : 'guard',
+    home: { x: i, z: 2 },
+    p: { born: i % 3 ? -30 : -55 },
+  }));
+  const city = {
+    name: 'x',
+    at: { x: 100, z: 0 },
+    folk,
+    site: { place: () => ({}), from: (p, u, v) => [u, v] },
+    trade: { s: { nodes: { x: { hunger: 0 } } } },
+    hours: { at: () => false },
+  };
   const f = new Feeders(city);
   assert.equal(f.who.length, MANY);
   assert.ok(f.who.every(m => m.p.born <= -50 && m.job !== 'guard'));
@@ -860,7 +950,10 @@ test('strays bed down clear of anything solid, and a pair side by side', async (
   const dogs = pets.strays.filter(b => b.bed.made);
   assert.ok(dogs.length >= 4);
   for (const a of dogs) {
-    assert.ok([-0.5, 0, 0.5].every(u => !inWall(a.x - Math.sin(a.yaw) * u, 0, a.z - Math.cos(a.yaw) * u)), `${a.x} ${a.z}`);
+    assert.ok(
+      [-0.5, 0, 0.5].every(u => !inWall(a.x - Math.sin(a.yaw) * u, 0, a.z - Math.cos(a.yaw) * u)),
+      `${a.x} ${a.z}`,
+    );
     for (const b of dogs) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 0.54);
   }
 });

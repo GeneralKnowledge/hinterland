@@ -23,8 +23,7 @@ export function web(seed) {
     },
     p = [];
   for (let i = 0; i < N; i++) p.push(0, 0, 0, ...at(i, 0.52));
-  for (let r = 0.07; r < 0.46; r += 0.06)
-    for (let i = 0; i < N; i++) p.push(...at(i, r), ...at(i + 1, r));
+  for (let r = 0.07; r < 0.46; r += 0.06) for (let i = 0; i < N; i++) p.push(...at(i, r), ...at(i + 1, r));
   return p;
 }
 
@@ -154,7 +153,16 @@ export function perch(c) {
 export class Roosts {
   // g: { st, date(), smalls, grove, cities, folk(), ledger, roads, air, sound, edge.stage, sky }
   constructor(g, land = { h: sample, water }) {
-    Object.assign(this, { g, land, t: 0, look: 0, moths: new Map(), webs: new Map(), storks: null, birds: null });
+    Object.assign(this, {
+      g,
+      land,
+      t: 0,
+      look: 0,
+      moths: new Map(),
+      webs: new Map(),
+      storks: null,
+      birds: null,
+    });
   }
   #make(kind, x, y, z, o = {}) {
     return this.g.smalls.put(kind, x, y, z, R(0, 6.28), { size: 1, coat: 0, seed: random(), ...o });
@@ -178,7 +186,9 @@ export class Roosts {
     for (const c of g.cities ?? []) for (const [x, y, z, size] of c.lamps ?? []) if (size < 5 && hypot(c.at.x + x - who.x, c.at.z + z - who.z) < 24) l.push({ x: c.at.x + x, y: (c.at.y ?? 0) + y, z: c.at.z + z }); // prettier-ignore
     const fires = [...(g.roads?.fires ?? []), ...(g.ledger?.made(who.x, who.z, 24, 'fire') ?? []).filter(o => o.lit !== false), ...(g.folk?.() ?? []).flatMap(p => p.people.camps ?? [])]; // prettier-ignore
     for (const f of fires) if (hypot(f.x - who.x, f.z - who.z) < 24) l.push({ x: f.x, y: (f.y ?? this.land.h(f.x, f.z)) + 0.9, z: f.z }); // prettier-ignore
-    return l.sort((a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z)).slice(0, LIGHTS);
+    return l
+      .sort((a, b) => hypot(a.x - who.x, a.z - who.z) - hypot(b.x - who.x, b.z - who.z))
+      .slice(0, LIGHTS);
   }
   #moths(dt, on) {
     for (const l of this.moths.values())
@@ -219,8 +229,22 @@ export class Roosts {
     mesh.add(lines, R0.stick);
     mesh.rotation.y = a + PI / 2;
     const placed = this.g.edge.stage.put(mesh, at, false);
-    const spider = this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(1.8, 2.6), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
+    const spider = this.g.cabinet?.empty(key) ? null : this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(0.7, 1), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
     return { at, mesh, lines, stick: R0.stick, placed, spider, a: a + PI / 2, fly: R(8, 30), to: null };
+  }
+  // For whoever catches them: [body], and one of them is gone. An empty web hangs there for a while yet.
+  within(x, z, r) {
+    return [...[...this.moths.values()].flat(), ...[...this.webs.values()].map(w => w.spider)].filter(b => b && hypot(b.x - x, b.z - z) < r); // prettier-ignore
+  }
+  lift(b) {
+    for (const l of this.moths.values()) if (l.includes(b)) l.splice(l.indexOf(b), 1);
+    for (const [key, w] of this.webs)
+      if (w.spider === b) {
+        w.spider = null;
+        this.g.cabinet?.emptied(key);
+      }
+    this.g.smalls.take(b);
+    return true;
   }
   #unhang(w) {
     this.g.edge.stage.take(w.placed);
@@ -237,6 +261,7 @@ export class Roosts {
     const lit = this.#light();
     w.stick.material.color.setScalar(lit);
     w.lines.material.color.setScalar(0.85 * lit);
+    if (!b) return;
     // where in the web it is: [along, up] from the middle
     let u = 0,
       v = 0;
@@ -272,7 +297,9 @@ export class Roosts {
   #storks(dt, who, date) {
     const season = floor((((date % YEAR) + YEAR) % YEAR) / (YEAR / 4)),
       part = date - floor(date),
-      c = season < 2 && (this.g.cities ?? []).find(c => hypot(c.at.x - who.x, c.at.z - who.z) < c.at.wide + 200),
+      c =
+        season < 2 &&
+        (this.g.cities ?? []).find(c => hypot(c.at.x - who.x, c.at.z - who.z) < c.at.wide + 200),
       top = c && perch(c);
     if (!top) return this.#leave();
     if (this.storks?.c !== c) {

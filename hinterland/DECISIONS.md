@@ -939,5 +939,8 @@ up the ladders".
 - **Oil is kept until enough people stand under it.** A torch goes after it.
 - **Storming is dear.** The numbers were set so that both ends happen: with 110 in iron before a gate and 60 behind it, it is seldom clear before the last minute who has won, and it costs the Order between twenty
   and eighty people.
+- **An army waits four seconds for one of its own who has a tree before them, and then goes on.** It used to wait for ever.
+- **The film goes where something happens.** A shot can say when there is something to see (`when`); the storming ends on top of the wall because the last of it is mostly fought there, once the gate is down and the
+  Order comes up through the towers.
 - **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
 - Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.

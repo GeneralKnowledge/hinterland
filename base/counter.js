@@ -111,7 +111,8 @@ export function share(l, craft, folk, { purse, ease = 1, stock }) {
     b.till -= back;
     purse.put(back);
     b.shelf *= 1 - T.spoils;
-    for (const k of ['mat', 'shelf', 'till', 'fame', 'sold', 'owes']) b[k] = tidy(b[k]);
+    // (coin is never rounded: it would be lost)
+    for (const k of ['mat', 'shelf', 'fame', 'sold']) b[k] = tidy(b[k]);
   }
   return { sold, want };
 }

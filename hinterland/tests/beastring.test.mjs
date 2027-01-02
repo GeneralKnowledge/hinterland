@@ -81,6 +81,7 @@ test('they are somebody’s, there is coin on them, and none of it comes from no
   for (const seed of [6, 7]) {
     const t = begun(seed, 2),
       was = t.purses.all,
+      alone = new Set(),
       note = t.note.bind(t);
     t.note = (k, at, o) => {
       if (k === 'pit beasts') {
@@ -105,7 +106,12 @@ test('they are somebody’s, there is coin on them, and none of it comes from no
           b.price.join(),
         );
         assert.ok(!pit.s.night.great);
-        for (const q of pit.s.beasts) assert.ok(pit.person(q.of), 'whose is it?');
+        // somebody may have died in the street today; by the next morning the beast is nobody's and gone
+        for (const q of pit.s.beasts) {
+          if (pit.person(q.of)) continue;
+          assert.ok(!alone.has(q.id + pit.node), 'whose is it?');
+          alone.add(q.id + pit.node);
+        }
       }
     }
     assert.ok(Math.abs(t.purses.all - was) < 120, `${t.purses.all} of ${was}`);

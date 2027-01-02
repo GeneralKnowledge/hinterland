@@ -23,6 +23,15 @@ function straight(way) {
     }
   return most;
 }
+const beside = (way, [x, z]) => {
+  let d = 1e9;
+  for (let i = 1; i < way.length; i++) {
+    const [[a, b], [u, v]] = [way[i - 1], way[i]],
+      k = Math.max(0, Math.min(1, ((x - a) * (u - a) + (z - b) * (v - b)) / ((u - a) ** 2 + (v - b) ** 2 || 1))); // prettier-ignore
+    d = Math.min(d, Math.hypot(x - a - (u - a) * k, z - b - (v - b) * k));
+  }
+  return d;
+};
 const steps = function* (way, by = 2) {
   for (let i = 1; i < way.length; i++) {
     const [a, b] = [way[i - 1], way[i]],
@@ -152,7 +161,7 @@ test('carts keep to the bends of the road between two steps', () => {
       const o = t.on(p.on[0], p.on[1]);
       if (q.still || Math.hypot(o.x - p.px, o.z - p.pz) > 1) continue; // through a place, from one road to the next
       seen++;
-      assert.ok(t.nearest(q.x, q.z).d < 0.5);
+      assert.ok(t.nearest(q.x, q.z).d < 0.5 || N.loops.some(l => beside(l.way, [q.x, q.z]) < 0.5)); // or on the carts' own way
     }
   }
   assert.ok(seen > 50, seen + ' seen');
@@ -182,7 +191,7 @@ test('people on foot cut through, and carts do not', () => {
     saves = i => { let l = 0; for (let k = i; k < i + 8; k++) l += D(long[k], long[k + 1]); return l / D(long[i], long[i + 8]); }, // prettier-ignore
     [i] = long.slice(1, -9).map((_, k) => k + 1).sort((a, b) => saves(b) - saves(a)), // prettier-ignore
     [{ way }] = N.cuts.length ? N.cuts : [{ way: [0, 0.25, 0.5, 0.75, 1].map(u => [0, 1].map(k => long[i][k] + (long[i + 8][k] - long[i][k]) * u)) }], // prettier-ignore
-    t = new Trade({ ...N, cuts: [{ way }] }, null, 5),
+    t = new Trade({ ...N, loops: [], cuts: [{ way }] }, null, 5),
     a = t.nearest(...way[0]),
     b = t.nearest(...way.at(-1)),
     mid = way[way.length >> 1],
@@ -200,4 +209,103 @@ test('people on foot cut through, and carts do not', () => {
     };
   assert.ok(least('walker') < 3);
   assert.ok(least('cart') > 9);
+});
+
+const { partings, aside, paces, NEVER } = await import('base/partings.js');
+test('carts go round a steep bank that people walk up, and people cut across a bend', () => {
+  const bank = (x, z) => 14 * Math.max(0, Math.min(1, (x - 200) / 70)),
+    free = () => 0,
+    line = Array.from({ length: 21 }, (_, i) => [i * 24, 0]),
+    { loops, cuts } = partings(line, { height: bank, cart: free, foot: free });
+  assert.equal(loops.length, 1);
+  assert.equal(cuts.length, 0);
+  const [l] = loops;
+  assert.ok(long(l.way) > 1.15 * (l.to - l.from));
+  const steep = way => {
+    const p = [...steps(way, 6)];
+    return (
+      p.filter((q, i) => i > 1 && Math.abs(bank(...q) - bank(...p[i - 2])) > 0.15 * D(q, p[i - 2])).length * 6
+    );
+  };
+  assert.ok(steep(line) > 50 && steep(l.way) < 0.5 * steep(line), `${steep(l.way)} m and ${steep(line)} m`);
+  const bow = Array.from({ length: 31 }, (_, i) => [200 * Math.cos(i * 0.06), 200 * Math.sin(i * 0.06)]),
+    o = partings(bow, { height: () => 0, cart: free, foot: free });
+  assert.equal(o.loops.length, 0);
+  assert.ok(o.cuts.length === 1 && long(o.cuts[0].way) < 0.91 * (o.cuts[0].to - o.cuts[0].from));
+  assert.equal(partings(bow, { height: () => 0, cart: free, foot: (x, z) => (Math.hypot(x, z) < 190 ? NEVER : 0) }).cuts.length, 0); // prettier-ignore
+});
+test('whoever takes a way of their own is as far along the road as that way is long', () => {
+  const list = [{ from: 100, to: 200, way: [[100, 0], [150, 150], [200, 0]] }], // prettier-ignore
+    all = long(list[0].way);
+  assert.equal(paces(list, 0, 90), 90);
+  assert.ok(Math.abs(paces(list, 50, 50 + all + 10) - 210) < 1e-6);
+  assert.ok(Math.abs(paces(list, 210, -(10 + all / 2)) - 150) < 1e-6);
+  assert.equal(paces(undefined, 5, 7), 12);
+  const q = aside(list, 150);
+  assert.ok(D([q.x, q.z], [150, 150]) < 1e-6 && aside(list, 90) === null);
+});
+test('in the land the carts have ways of their own round what is too steep, and people short ones, all of them dry and clear', async () => {
+  const { sites } = await import('hinterland/js/steading.js'),
+    t = new Trade(N, null, 1),
+    ends = ({ way }) => [way[0], way.at(-1)].map(q => t.nearest(...q)),
+    climb = way => {
+      // metres of it that go up by more than one in eight
+      const p = [...steps(way, 6)],
+        y = p.map(q => sample(...q));
+      return p.filter((_, i) => i > 1 && i < p.length - 2 && Math.abs(y[i + 2] - y[i - 2]) > D(p[i - 2], p[i + 2]) * 0.125).length * 6; // prettier-ignore
+    };
+  assert.ok(N.loops.length > 5 && N.cuts.length > 3, `${N.loops.length} and ${N.cuts.length}`);
+  let was = 0,
+    is = 0;
+  for (const l of [...N.loops, ...N.cuts]) {
+    const [a, b] = ends(l);
+    assert.ok(a.i === b.i && a.d < 1 && b.d < 1, 'from a road back to the same road');
+    for (const q of steps(l.way)) {
+      const y = sample(...q);
+      assert.ok(water(...q) < y || deck(...q, y) > water(...q), `wet at ${q}`);
+      assert.ok(
+        sites.every(o => o.plots.every(p => D([p.mx, p.mz], q) > 9)),
+        `through somebody's yard at ${q}`,
+      );
+    }
+    const far = Math.abs(a.m - b.m);
+    if (N.cuts.includes(l)) assert.ok(long(l.way) < 0.96 * far);
+    else {
+      const road = t.ways[a.i],
+        [m, n] = [Math.min(a.m, b.m), Math.max(a.m, b.m)];
+      was += climb(Array.from({ length: Math.ceil((n - m) / 6) }, (_, i) => Object.values(t.on(a.i, m + i * 6)))); // prettier-ignore
+      is += climb(l.way);
+      assert.ok(road);
+    }
+  }
+  assert.ok(is < 0.4 * was, `${is} m too steep instead of ${was}`);
+});
+test('a cart takes longer over its own way, and somebody on foot is there sooner', () => {
+  const t = new Trade(N, null, 3),
+    went = (kind, l) => {
+      // how far along the road one gets in a step that begins where they part, and how near to their own way
+      const a = t.nearest(...l.way[0]),
+        b = t.nearest(...l.way.at(-1)),
+        r = t.ways[a.i],
+        on = b.m > a.m;
+      const p = { id: 7, kind },
+        was = on ? a.m : r.long - a.m,
+        gone = t.onward(p, [a.i, on], was, long(l.way) / 2),
+        m = on ? gone : r.long - gone,
+        [q, e] = [t.on(a.i, a.m), t.on(a.i, m)];
+      Object.assign(p, { on: [a.i, a.m, m], px: q.x, pz: q.z, x: e.x, z: e.z });
+      const own = { ...p, ...Object.fromEntries(['x', 'z'].map(k => [k, l.way.at(-1)[k === 'x' ? 0 : 1]])), on: [a.i, a.m, b.m] }; // prettier-ignore
+      const w = t.where(own, (t.s.t + 0.5) / 96);
+      return { far: (gone - was) / Math.abs(b.m - a.m), off: beside(l.way, [w.x, w.z]), road: t.nearest(w.x, w.z).d }; // prettier-ignore
+    };
+  for (const [kind, list] of [
+    ['cart', N.loops],
+    ['walker', N.cuts],
+  ])
+    // prettier-ignore
+    for (const l of list) {
+      const { far, off } = went(kind, l);
+      assert.ok(Math.abs(far - 0.5) < 0.02 && off < 0.5, `${kind}: ${far} of the way, ${off} m beside it`);
+    }
+  assert.ok(N.loops.filter(l => went('walker', l).road < 0.5).length > N.loops.length / 2, 'people on foot stay on the steep path, unless there is a wet hollow to cut through'); // prettier-ignore
 });

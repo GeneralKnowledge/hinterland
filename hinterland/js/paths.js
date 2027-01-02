@@ -3,6 +3,7 @@
 // The traveller's are kept with the game. Everybody else's are said again whenever their house is near.
 import { fensNear } from 'weald/js/shire.js';
 import { treads, today } from './map.js';
+import { net } from './roads.js';
 import { trodden } from './offland.js';
 import { trodden as farmed } from './homesteads/work.js';
 
@@ -79,10 +80,15 @@ export class Paths {
         this.laid.delete(key);
       }
   }
-  // Through a wet hollow instead of round it.
+  // Through a wet hollow instead of round it, and across the bend of a road where the land itself has no path (apart() in roads.js).
   #short(day) {
     const { st } = this.g,
-      l = fensNear(st.x, st.z, 260).filter(f => f.short);
+      l = [
+        ...fensNear(st.x, st.z, 260).filter(f => f.short),
+        ...net()
+          .cuts.filter(c => c.grass && Math.hypot(c.way[0][0] - st.x, c.way[0][1] - st.z) < 400)
+          .map(c => ({ id: `bog ${c.way[0].map(Math.round)}`, short: c.way })),
+      ];
     for (const id of this.laid.keys())
       if (id.startsWith('bog ') && !l.some(f => f.id === id)) {
         treads.lay(id, null, 0, day);

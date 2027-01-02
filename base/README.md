@@ -202,6 +202,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `standing.js` | What great powers make of the player, and of the player's friends |
 | `doer.js`, `homestead.js`, `splash.js` | Somebody watched from close by, with a face and things in the hand (`DOES`: what they can do); a cabin in stages, landing stage, garden, brewing, baskets, tools; rings and drops on water |
 | `winding.js` | Roads that wind over the easiest ground (`wind`), somebody's bent walk from one place to another (`stroll`), and straying on a long march (`stray`) |
+| `partings.js` | Where a road parts in two: a gentler way round for carts where it is too steep for them, a narrow one across a bend for people on foot; and how far whoever takes one has come (`aside`, `paces`) |
 | `spans.js` | Small bridges of trunks, planks or slabs, and boards through wet ground, each different |
 | `works.js` | Things built by hand, in stages: fire, cabin, a building of any outline, a place to brew, a shrine, farm, house, bridge; and camps, wrecks and stumps |
 | `salvage.js`, `leftovers.js` | What becomes of things of wood or iron left lying, by how many live near and how busy the road is, as a rule without state: a good part of them stays for good and grows over (`staying`), the rest is fetched after so many days (`things.js` uses it when a game sets `passing`; off otherwise). Only kinds in `SORT` are ever touched, so nothing made for its own sake disappears. How such a thing looks picked over, overgrown, half in the sand, or with a birch up through it; a rubbish heap |

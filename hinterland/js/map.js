@@ -139,6 +139,13 @@ function found(x, z) {
   W.hard = c;
   return h;
 }
+// The same for whoever looks for a way of their own later (partings in roads.js): the height, and in `hard.k` how hard it is there.
+export const hard = { k: 0 };
+export function firstly(x, z) {
+  const h = found(x, z);
+  hard.k = W.hard;
+  return h;
+}
 // The two cities lie on the ground as it is there (cities.js). Their roads leave towards whoever lives round them: the first to the other city, and
 // then one to every place that is not already on the way to a nearer one.
 const SITES = new Map(
@@ -361,6 +368,15 @@ const border = (x, z, r) => {
     return Math.abs(U - 12800 * Math.round(U / 12800)) < r || Math.abs(V - 12800 * Math.round(V / 12800)) < r;
   }, // bent as much as this, a border may be nearer than it counts
   linked = (x, z) => border(x, z, 1300) || (x > -2700 && x < 5300 && z > 900 && z < 6500); // where any can be
+// A path across the bend of one of the roads, for feet. false: the ground is not ours to change there.
+export const footpath = way => [links, weald.lanes, ashlar.lanes].some(l => l.add(way, 0.7, true));
+// Where carts and feet part (partings in base/partings.js, for a road of roads.js): the road is narrower there, and the carts have their own way beside it.
+// false: nobody here draws that road.
+export function parted(road, { from, to, way }, use = 0.85) {
+  let put = false;
+  for (const l of [links, weald.lanes, ashlar.lanes]) if (l.narrow(road, from, to)) put ||= l.add(way, use);
+  return put;
+}
 export const linkWays = (x, z, r) => (linked(x, z) ? links.ways(x, z, r) : []);
 export const linkRoad = (x, z) => (linked(x, z) ? links.road(x, z) : 99);
 const L = { k: 0, worn: 0, off: 99 };

@@ -13,7 +13,7 @@ export const lived = new Map(); // for each clearing that is open now: { wild: 0
 const DRY = { f: null, c: null, e: 1e9 },
   FIELD = 0.16,
   TROD = 0.24;
-const lanes = new Lanes({
+export const lanes = new Lanes({
   near: shiresNear,
   raw,
   pads(r, x, z, e) {

@@ -3,18 +3,19 @@
 import { CITIES, LAKE, RING, shares, ERG, ASHLAR, WEALD } from './lands.js'; // first, because it tells the lands where they lie
 import { hash } from 'base/random.js';
 import { realm, realmsNear } from 'ashlar/js/realm.js';
-import { shire, shiresNear, meresNear, fensNear, brook } from 'weald/js/shire.js';
-import { waysNear as woodWays } from 'weald/js/land.js';
+import { shire, shiresNear, meresNear, fensNear, fen, copse, brook } from 'weald/js/shire.js';
+import { waysNear as woodWays, field as acres } from 'weald/js/land.js';
 import { waysNear as sandWays } from 'ashlar/js/land.js';
 import { sites as ruins } from 'valley/js/land.js';
 import { glade } from 'weald/js/land.js';
 import { setting as vale, homes as villages } from 'valley/js/folk.js';
-import { sample, out, water, home } from './map.js';
-import { settle, sites, dens } from './steading.js';
+import { partings, NEVER } from 'base/partings.js';
+import { sample, out, water, home, firstly, hard, parted, footpath } from './map.js';
+import { settle, sites, dens, stood, G as stead } from './steading.js';
 import { loneNear } from './lone.js';
 import { lead } from './lead.js';
-import { settle as lodge, fresh } from './crossings.js';
-import { settle as walls } from './schoolplots.js';
+import { settle as lodge, lodged, fresh } from './crossings.js';
+import { settle as walls, levelled } from './schoolplots.js';
 import { worth } from 'base/worth.js';
 import { ranges } from './ranges.js';
 import { faiths } from './faiths.js';
@@ -396,7 +397,7 @@ function draw() {
   const trail = o => (o.trail ?? []).slice(1).map((p, i) => [...o.trail[i], ...p]);
   const paths = (x, z, r) => {
     const w = [...shares(x, z)];
-    return [...loneNear(x, z, 460).flatMap(trail), ...(w[WEALD] > 0 ? woodWays(x, z, r) : []), ...(w[ASHLAR] > 0 ? sandWays(x, z, r).filter(s => !s[7]) : [])]; // prettier-ignore
+    return [...loneNear(x, z, 460).flatMap(trail), ...(w[WEALD] > 0 ? woodWays(x, z, r) : []), ...(w[ASHLAR] > 0 ? sandWays(x, z, r).filter(s => !s[7] || s[8]) : [])]; // prettier-ignore
   };
   // How far it is to the nearest of the valley's ruins: its aqueduct goes right across.
   const old = (x, z) =>
@@ -489,9 +490,11 @@ function draw() {
       if (i % 4 === 0 && shares(...q)[WEALD] > 0.5)
         for (const f of fensNear(...q, 90)) if (f.short && r.way.some(p => D(p, f.from) < 1)) cuts.add(f);
     });
+  const own = apart(kept, old);
   return {
     fords: FORDS,
-    cuts: [...cuts].map(f => ({ way: f.short })), // where whoever is on foot leaves the road and comes back to it further on
+    cuts: [...[...cuts].map(f => ({ way: f.short })), ...own.cuts], // where whoever is on foot leaves the road and comes back to it further on
+    loops: own.loops, // and where the carts do, because it is too steep for them
     crossings,
     glades,
     wet: waters,
@@ -528,4 +531,49 @@ function draw() {
     faiths, // what is prayed to in the two cities, for an order that grows out of it (base/sworn.js)
     ports: [{ node: port.id, boats: BOATS, sands: GLEANERS, tables: SALTERS, fire: 1, trip }],
   };
+}
+
+// Where carts and feet part (base/partings.js). Looked for last, when everybody has their place, so nothing in the land makes way for it.
+function apart(roads, old) {
+  const kept = { loops: [], cuts: [] },
+    fields = (x, z) => shares(x, z)[WEALD] > 0.3 && acres(x, z) < 3,
+    // somebody's ground, or something that stands there
+    taken = (x, z) => {
+      stead.clear = stead.worn = 0;
+      stood(x, z, 0);
+      lodged(x, z, 0, stead);
+      levelled(x, z, 0, stead);
+      if (stead.clear > 0.02 || stead.worn > 0.02) return true;
+      if (CITIES.some(c => Math.hypot(x - c.x, z - c.z) < 345) || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 24 || Math.hypot(x - RING.x, z - RING.z) < RING.wide + 6) return true; // prettier-ignore
+      if (old(x, z) < 7 || loneNear(x, z, 16).length) return true;
+      return [...realmsNear(x, z, 120), ...shiresNear(x, z, 120)].some(
+        o => o.ruins.some(q => Math.hypot(q.x - x, q.z - z) < (q.hidden ? 62 : (q.r ?? 12) + 5)) || o.places.some(p => Math.hypot(p.x - x, p.z - z) < p.R + 8),
+      ); // prettier-ignore
+    },
+    known = new Map(), // the two of them often ask about the same place
+    worse = most => (x, z) => {
+      if (hard.k >= most) return NEVER;
+      const k = hard.k,
+        key = x * 8192 + z;
+      let no = known.get(key);
+      if (no === undefined) {
+        no = water(x, z) > sample(x, z) - 0.25 || fields(x, z) || taken(x, z);
+        if (!no && shares(x, z)[WEALD] > 0.3) {
+          const f = fen(x, z);
+          no = f.f && f.e < f.f.r + 7;
+          const c = copse(x, z);
+          no ||= c.c && c.e < c.c.r + 5;
+        }
+        known.set(key, no);
+      }
+      return no ? NEVER : k;
+    },
+    [cart, foot] = [worse(4.5), worse(5.5)];
+  for (const r of roads) {
+    if (r.lane) continue;
+    const { loops, cuts } = partings(r.way, { height: firstly, cart, foot });
+    for (const l of loops) if (parted(r.way, l)) kept.loops.push({ way: l.way });
+    for (const l of cuts) kept.cuts.push({ way: l.way, grass: !footpath(l.way) }); // grass: only trodden (paths.js)
+  }
+  return kept;
 }

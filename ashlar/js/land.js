@@ -5,7 +5,7 @@ import { Lanes } from 'base/lanes.js';
 import { realmsNear, raw } from './realm.js';
 import { laid } from 'base/where.js';
 export { out };
-const lanes = new Lanes({
+export const lanes = new Lanes({
   near: realmsNear,
   raw,
   pads(r, x, z, R) {

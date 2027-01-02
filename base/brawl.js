@@ -28,6 +28,8 @@ import { Piles } from './piles.js';
 import { Refuge } from './refuge.js';
 import { open as openings, flow } from './flows.js';
 import { mangles } from './crushed.js';
+import { Leaps, errs } from './leap.js';
+import { lays } from './flight.js';
 import { burden, fresh, costs, comes, notices, means, WAYS } from './wits.js';
 
 const HURL = ACTS.throws.flings,
@@ -86,6 +88,7 @@ export class Brawl {
     this.grips = new Grapples(this);
     this.piles = new Piles(people); // who has whoever is playing by the arms
     this.refuge = new Refuge(people); // where those go who run away
+    this.leaps = new Leaps(this); // what champions do about spears, and how they come at somebody
   }
   get moves() {
     return this.people.crowd.moves;
@@ -187,14 +190,14 @@ export class Brawl {
     const { secs, spare, x, z, high, side, by, s, weight } = f.notes,
       left = secs - f.notes.at,
       board = this.shielded(o, f),
-      bare = f.gear === GEAR.none;
+      bare = f.gear === GEAR.none || f.fetch > 0;
     f.notes = null;
     if (f.mode !== 'fight' || f.stun > 0 || f.flat > 0 || f.tug) return;
     if (f.lands > 0 && f.lands < left + 0.04) return; // their own is there first, or as soon
     f.lands = 0;
     f.blow = null;
     // what is too heavy for a blade, or for an arm that is tired out, is better not there; and whoever is quick would rather have it miss
-    const room = !f.post && !f.battle && !(f.kneel || f.lame) && left > 0.2;
+    const room = !f.post && !f.battle && !(f.kneel || f.lame) && left > (f.fetch > 0 ? 0.12 : 0.2);
     if (
       room &&
       (bare || (!board && (weight > 1 || (f.tired ?? 0) > 0.6)) || (f.means === 'circles' && spare > 0.03))
@@ -659,6 +662,7 @@ export class Brawl {
       else if (people.throwers && !f.battle && f.gear === GEAR.spear && hash(o.p.id, 11, 897) < people.throwers) f.darts = 2; // prettier-ignore
       f.vx = f.vz = 0;
       f.way = chance() < 0.5 ? -1 : 1;
+      if (f.champion) this.leaps.begins(f);
       this.#legs(o, f);
     }
     f.tired = Math.max(0, (f.tired ?? 0) - dt * 0.16);
@@ -676,7 +680,10 @@ export class Brawl {
     for (const k of ['stun', 'open', 'sees', 'stung', 'hold', 'hop', 'shy']) if (f[k] > 0) f[k] -= dt;
     if (this.refuge.moves(id, f, o, st, dt)) return;
     // whoever was hit up there comes down
-    if (f.lift > 0 && !f.battle) f.lift = Math.max(0, f.lift - (f.sinks = (f.sinks ?? 0) + 9.8 * dt) * dt);
+    if (f.lift > 0 && !f.battle) {
+      f.lift = Math.max(0, f.lift - (f.sinks = (f.sinks ?? 0) + 9.8 * dt) * dt);
+      if (!f.lift) f.sinks = 0;
+    }
     if (this.packs.has(f)) return this.#hunts(f, o, this.packs.get(f), land);
     let foe = this.#foe(f, st, at);
     if (f.pick && !f.tug && f.mode === 'fight' && (!foe || (f.look = (f.look ?? 0) - dt) < 0)) {
@@ -747,9 +754,11 @@ export class Brawl {
     else if (f.mode === 'fight') {
       if (!foe || D > reach || f.t > f.end || (f.foe === 'you' && st.out)) {
         if (!f.pick) f.mode = 'back';
+      } else if (f.champion && (led = this.leaps.step(o, f, foe, D, at, dt))) {
+        [vx, vz] = led;
       } else if (f.darts > 0 || f.hurl) {
         if (f.foe === 'you') people.hunted++;
-        [vx, vz] = this.#hurls(o, f, foe, D, dt);
+        [vx, vz] = this.#hurls(o, f, foe, D, at, dt);
       } else if (f.gear === GEAR.bow && !f.spares) {
         if (f.foe === 'you') people.hunted++;
         o.gear = f.gear;
@@ -951,6 +960,7 @@ export class Brawl {
       points: f.points,
       bow: w ? f.bow : null,
       once: f.mode === 'down' ? null : f.once,
+      sheathed: !!f.sheathed,
       ward: w ? (f.steps ? f.steps.look.ward : f.ward) : null,
       ducks: w && f.steps ? f.steps.look.ducks : null,
       kneel: w &&
@@ -963,17 +973,19 @@ export class Brawl {
     if (f.close) this.#close(o, f, foe, at, dt);
   }
   // Somebody by themselves with throwing spears: up to where they can hardly miss, and whatever else they have when there is no time for it any more.
-  #hurls(o, f, foe, D, dt) {
+  #hurls(o, f, foe, D, at, dt) {
     const { people } = this,
       to = Math.atan2(f.x - foe.x, f.z - foe.z),
       ux = (foe.x - f.x) / (D || 1),
       uz = (foe.z - f.z) / (D || 1);
     f.yaw += Math.max(-7 * dt, Math.min(7 * dt, wrap(to - f.yaw)));
     f.cast = (f.cast ?? between(0.1, 0.9)) - dt;
+    // a champion throws from as far as it will carry, and keeps the last one until it can hardly miss
+    const from = !f.manner ? 13 : f.darts > 1 ? f.manner.first : f.manner.last;
     f.ward = f.blow = null;
     f.lands = 0;
     o.gear = f.gear;
-    const done = () => ((f.darts = 0), (f.hurl = null), (f.gear = f.own ?? f.gear));
+    const done = () => ((f.darts = 0), (f.hurl = null), (f.gear = f.own ?? f.gear), f.champion && (f.fetch = 0.45 + 0.5 * (1 - this.skill(o)) + 0.25 * chance()));
     if (f.stun > 0 || f.flat > 0) return ((f.hurl = null), [0, 0]);
     if (f.hurl) {
       f.hurl.t += dt;
@@ -981,24 +993,35 @@ export class Brawl {
       if (!f.hurl.gone && f.hurl.t > HURL.lets) {
         const v = 17,
           t = D / v,
-          s = 0.02 + 0.045 * (1 - this.skill(o)),
+          s = (0.02 + 0.045 * (1 - this.skill(o))) * (f.champion ? 0.5 : 1),
+          g = people.fray.get(f.foe),
+          // what has been stopped by a shield goes at the face once that is gone
+          high = f.champion && f.darts < 2 && g && !(Math.max(0, at.get(f.foe)?.wear ?? 0) & BOARDS) ? 1.6 : 1.15,
           wide = () => (chance() + chance() - 1) * s * D,
           from = { x: f.x + ux * 0.5, y: o.y + 1.75, z: f.z + uz * 0.5 },
           v0 = f.foe === 'you' ? (this.v ?? [0, 0]) : [foe.vx ?? 0, foe.vz ?? 0];
         f.hurl.gone = true;
         f.darts--;
-        people.onLoose?.(o, from, { x: foe.x + v0[0] * t * 0.7 + wide(), y: (foe.y ?? o.y) + 1.15 + wide() * 0.6, z: foe.z + v0[1] * t * 0.7 + wide() }, { speed: v, hurt: 0.34, kind: 'dart' }); // prettier-ignore
+        const to = { x: foe.x + v0[0] * t * 0.7 + wide(), y: (foe.y ?? o.y) + high + wide() * 0.6, z: foe.z + v0[1] * t * 0.7 + wide() }; // prettier-ignore
+        people.onLoose?.(o, from, to, { speed: v, hurt: 0.34, kind: 'dart' });
+        // whoever has put all of themselves into a throw stands open for a moment, and somebody good sees where it goes
+        if (g?.champion) {
+          const q = at.get(f.foe);
+          f.open = Math.max(f.open ?? 0, 0.95 - 0.4 * this.skill(o));
+          g.flung = { ...from, ...lays(from, to, v, { kind: 'dart' }), kind: 'dart', t: 0, err: errs(q ? this.skill(q) : 0.5) }; // prettier-ignore
+        }
       }
       if (f.hurl.gone) o.gear = GEAR.none;
       if (f.hurl.t < HURL.long) return [ux * 0.5, uz * 0.5];
       f.hurl = null;
-      f.cast = between(0.5, 1.4);
+      f.cast = f.champion ? between(0.05, 0.5) : between(0.5, 1.4);
       if (!(f.darts > 0)) done();
       return [0, 0];
     }
     if (D < 3.4) return (done(), [0, 0]);
-    const free = f.cast < 0 && D < 13 && Math.abs(wrap(to - f.yaw)) < 0.25 && !blocked(people.fray, f, [f.x, o.y + 1.7, f.z], [foe.x, (foe.y ?? o.y) + 1.2, foe.z]); // prettier-ignore
+    const free = f.cast < 0 && D < from && Math.abs(wrap(to - f.yaw)) < 0.25 && !blocked(people.fray, f, [f.x, o.y + 1.7, f.z], [foe.x, (foe.y ?? o.y) + 1.2, foe.z]); // prettier-ignore
     if (free) f.hurl = { t: 0 };
+    if (f.champion && foe.champion) return [0, 0]; // let them come
     return D > 10 ? [ux * 3.6, uz * 3.6] : [ux * 0.9, uz * 0.9];
   }
   // One of many (battle.js), which says where they want to be. What they strike, and what stops it, is as real as anywhere.
@@ -1160,6 +1183,18 @@ export class Brawl {
   #dares(f) {
     return !!f.hole || f.kneel || !f.means || (f.held ?? 9) > WAYS[f.means].holds * (f.holds ?? 1);
   }
+  // For leap.js.
+  swings(...a) {
+    this.#swung(...a, this.st, this.skill(a[0]));
+  }
+  arms(gear) {
+    return armed(gear);
+  }
+  // Something heavy has stuck in the shield of f: how long until they let go of it. Who knows what it means does not wait.
+  laden(f) {
+    f.ditch = Math.min(f.ditch > 0 ? f.ditch : 9, f.champion ? between(0.16, 0.3) : 0.5 + 1.6 * chance());
+    if (f.champion) this.leaps.count.shed++;
+  }
   // A blow under way.
   #swung(o, f, foe, at, { D, A, off }, dt, st, s) {
     f.lands -= dt;
@@ -1176,7 +1211,7 @@ export class Brawl {
       f.vx = f.vz = 0;
     }
     // until it is let go it follows whom it is meant for
-    if (S && f.lands > S.lands - S.from) {
+    if (S && f.lands > S.lands - S.from && f.meant.name !== 'leaps') {
       const q = f.foe === 'you' ? null : at.get(f.foe);
       follow(
         f.meant,
@@ -1480,6 +1515,12 @@ export class Brawl {
           h = s?.shield && new Solid({ caps: [], shield: s.shield }).blow(going, 0.03, way?.at);
         if (h && !(hit && hit.when <= h.when)) hit = h;
       }
+    // head and chest meet above and below the neck, and hide it from whatever does not come quite level: what goes in there from above goes through it all the same
+    if (f.meant?.name === 'leaps' && hit && /^(chest|head)$/.test(hit.part)) {
+      const neck = solid.caps.find(c => c.part === 'neck'),
+        only = new Solid({ caps: [neck] }).blow(going, 0.045, way?.at);
+      if (only) hit = { ...only, square: 1 };
+    }
     return hit;
   }
   // How much more, or less, than usual there is behind it: a cut by how fast the weapon comes, a thrust by how much of them they put into it.
@@ -1632,7 +1673,9 @@ export class Brawl {
   deep(q, hit, weight, wear, blunt = false) {
     hit.crush = blunt ? mangles(hit, weight * biting(hit.square ?? 1), wear) : null;
     hit.deep = blunt ? null : this.#opens(q, hit, weight, wear);
-    return hit.crush ? 1.35 + 0.4 * hit.crush.much : (DEEP[hit.deep] ?? 1);
+    // a point that goes into a neck does not come out of it again to any good
+    hit.pierced = !blunt && hit.edge === false && hit.part === 'neck' && weight > 0.6 && biting(hit.square ?? 1) === 1;
+    return hit.crush ? 1.35 + 0.4 * hit.crush.much : hit.pierced ? 4 : (DEEP[hit.deep] ?? 1);
   }
   #opens(q, hit, weight, wear) {
     const e = this.#place(q, hit);
@@ -1816,7 +1859,8 @@ export class Brawl {
     f.fell = Math.abs(wrap(a - f.yaw)) < 1.9 ? 'front' : 'behind';
     const id = f.p && this.people.id(f.world, f.p),
       o = id !== null && this.people.list.find(o => o.id === id),
-      E = hit && o && this.#topples(o, f, hit, { weight: hit.weight ?? 1, tone: f.p.dead ? 0.05 : 0.1 + 0.4 * chance(), awake: !f.p.dead && hit.part !== 'head' }); // prettier-ignore
+      // a point in the neck throws nobody anywhere: they stand, and then it goes out of them
+      E = hit?.pierced && !f.fists ? this.#sinks(f) : hit && o && this.#topples(o, f, hit, { weight: hit.weight ?? 1, tone: f.p.dead ? 0.05 : 0.1 + 0.4 * chance(), awake: !f.p.dead && hit.part !== 'head' }); // prettier-ignore
     if (E) return void ((f.ends = E), this.#daunts(f));
     f.yaw = f.fell === 'front' ? a : a + Math.PI;
     const way = hit && !f.fists && f.p && this.#way(hit, f.fell, f.yaw, true);
@@ -1826,6 +1870,12 @@ export class Brawl {
       f.lies = way.lies;
     }
     this.#daunts(f);
+  }
+  #sinks(f) {
+    const E = new Down({ name: 'chokes', lies: 'belly' }, { x: f.x, z: f.z, yaw: f.yaw });
+    f.fell = 'behind';
+    f.lies = 'belly';
+    return E;
   }
   // Those of their own who see it draw back a moment.
   #daunts(f) {

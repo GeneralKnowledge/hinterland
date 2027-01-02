@@ -29,7 +29,7 @@ import { Village } from './village.js';
 import { WORLDS, kept, fitting } from './worlds.js';
 import { VERSION } from './game/state.js';
 
-const KINDS = [
+export const KINDS = [
     Farmer,
     Hunter,
     Guard,

@@ -74,7 +74,7 @@ export class Institutions {
       const by = new Map(b.w.events.filter(e => e.w === 3).map(e => [e.id, [Math.floor((b.day - e.day) / YEAR), 0, 0]]));
       for (const k of b.w.knows) {
         const e = by.get(k.of);
-        if (e && b.is(k.who)) (e[1]++, k.how === 'saw' && e[2]++);
+        if (e && b.is(k.who) && L.home(k.who)) (e[1]++, k.how === 'saw' && e[2]++);
       }
       o.known = tally([...by.values()].map(([y, n, saw]) => [y, n > 0, n > 0 && !saw]));
     }

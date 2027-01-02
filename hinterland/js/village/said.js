@@ -145,11 +145,13 @@ export class Said {
       case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
       case 'takenin': return `${S} took in ${e.who.map(x => this.b.get(x).name).join(' and ')}, who had nobody left`;
       case 'leader': return `${S} became ${e.place ? `the one who speaks for ${this.b.get(e.place).name}` : 'leader'}`;
-      case 'setupon': return e.more.began ? `${O} and the others fell out with ${foe(e)} on the forest road` : `${foe(e, true)} set upon ${O} on the forest road`; // prettier-ignore
+      case 'setupon':
+        if (/raid|war/.test(e.what)) return e.more.began ? `${O} went with the others to attack ${foe(e)}` : `${foe(e, true)} came with others ${e.what === 'raid' ? 'to rob the place' : 'to take the place'}, and ${O} stood in their way`; // prettier-ignore
+        return e.more.began ? `${O} and the others fell out with ${foe(e)} on the forest road` : `${foe(e, true)} set upon ${O} on the forest road`; // prettier-ignore
       case 'died': {
         // by whom, if whoever tells it knows
         const f = e.what === 'violence' && e.why.map(i => this.b.get(i)).find(x => x.kind === 'setupon' && (!me || this.b.knows(me, x.id)));
-        if (f) return `${this.name(me, e.to, 'by')} was killed by ${foe(f)}, on the forest road`; // prettier-ignore
+        if (f) return `${this.name(me, e.to, 'by')} was killed by ${foe(f)}, ${/raid|war/.test(f.what) ? (f.more.began ? 'in an attack on them' : `when ${f.what === 'raid' ? 'the place was robbed' : 'the place was attacked'}`) : 'on the forest road'}`; // prettier-ignore
         return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth', fall: ' of a fall', war: ' in the war', 'something in the night': ' of something that came in the night' }[e.what] ?? ''}`;
       }
       case 'trade': return `${this.name(me, e.who[0], 'by')} began to bake`;
@@ -583,6 +585,19 @@ export class Said {
       ? [`${up(other)} was here again. Or I was there. It is hard to keep count.`]
       : [];
   }
+  // Mice in the house, the cat that has come because of them, and who begs for one (lives/pests.js).
+  mice(me) {
+    const { L, b } = this,
+      h = L.home(me),
+      o = h && L.pests?.of(h),
+      g = h && L.pests?.beg(h);
+    if (o && L.has(h, 'cat'))
+      return [`We have a cat now. There are fewer ${o.kind} every morning, and the cat does not say how.`];
+    if (o) return [o.traps ? `I set traps for the ${o.kind}. They eat round them.` : `We have ${o.kind} in the ${L.has(h, 'grain') > 3 ? 'grain' : 'bread'}. What we need is a cat.`]; // prettier-ignore
+    if (!g) return [];
+    if (g.p === me) return [g.due !== undefined ? `I want a ${g.what}. You have not said no yet.` : `I want a ${g.what}. ${up(this.name(me, g.to, 'by'))} ${g.to === L.rest.you ? 'have' : 'has'} said no. I will ask again.`]; // prettier-ignore
+    return g.to === me && g.n ? [`${up(this.name(me, g.p, 'by'))} wants a ${g.what}, and asks me every other day. I am running out of ways to say no.`] : []; // prettier-ignore
+  }
   // What they know of the house they live in, and those who lived in it before them.
   walls(me) {
     const { L, b } = this,
@@ -602,7 +617,7 @@ export class Said {
     if (L.age(me) < 12) {
       if (L.poor.is(me)) return ['Have you got something to eat?', L.poor.orphan(me) ? 'There is only me.' : 'We are going to stay here, if they let us.', ...(L.company.of(me) === L.rest.you ? ['Where are we going?'] : [])]; // prettier-ignore
       const old = L.kin.parents(me).filter(p => b.is(p));
-      return [L.played ? `Good day, ${b.get(L.you).name}.` : 'Are you from the lake?', `I am ${r.name}. I am ${Math.floor(L.age(me))}.`, ...(old.length ? [`${up(this.name(me, old[0], 'by'))} says I am not to talk to you.`].filter(() => !L.played) : [])]; // prettier-ignore
+      return [L.played ? `Good day, ${b.get(L.you).name}.` : 'Are you from the lake?', `I am ${r.name}. I am ${Math.floor(L.age(me))}.`, ...(old.length ? [`${up(this.name(me, old[0], 'by'))} says I am not to talk to you.`].filter(() => !L.played) : []), ...this.mice(me)]; // prettier-ignore
     }
     const cold = L.feel(me, L.you) < -0.3,
       l = [this.hail(me)];
@@ -619,7 +634,7 @@ export class Said {
     if (r.ill) l.push('I am not well. Do not come too close.');
     const been = L.graves.on && L.graves.yard(b.place(me))?.graves.find(o => o.last?.[0] === me && b.day - o.last[1] < 3); // prettier-ignore
     if (been) l.push(`I was at the grave of ${this.name(me, been.p)}${b.day === been.last[1] ? ' today' : ''}. ${L.temper(me).open > 0.5 ? 'I tell them what has happened. Then I go home.' : 'It is quiet there.'}`); // prettier-ignore
-    l.push(...this.learns(me));
+    l.push(...this.learns(me), ...this.mice(me));
     l.push(...wants.slice(0, 1), ...this.news(me, 1).map(x => x.text));
     l.push(...this.heavy(me, 1));
     l.push(...this.suit(me));

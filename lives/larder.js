@@ -63,10 +63,13 @@ export class Larder {
     }
     return n + to;
   }
-  // What nobody eats or sells in more than a year the mice have.
+  // What nobody eats or sells in more than a year the mice have, and the fewer houses there keep a cat, the more of it.
   mice() {
     const { L } = this,
       over = L.has(L.at.town, 'grain') - DAILY * YEAR * 1.3;
-    if (over > 100) L.lose(L.at.town, 'grain', Math.ceil(over * 0.012));
+    if (over <= 100) return;
+    const homes = L.b.members(L.at.town).filter(h => L.b.members(h).length),
+      cats = homes.filter(h => L.has(h, 'cat')).length / Math.max(1, homes.length);
+    L.lose(L.at.town, 'grain', Math.ceil(over * (0.018 - 0.012 * cats)));
   }
 }

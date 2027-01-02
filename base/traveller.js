@@ -3,6 +3,7 @@
 // the legs reach for them, the rest of the body answers, and the cloak is cloth.
 // Heading: yaw 0 looks along -z. Forward is (-sin, -cos), right is (cos, -sin), as for the eye.
 import { Player } from './acting.js';
+import { keeps } from './bags.js';
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as SH from './glsl.js';
 import { smooth, lerp } from './random.js';
@@ -1124,6 +1125,7 @@ export class Traveller {
       solid(a[0], a[1], 0.075, 0.065);
       solid(a[1], a[3], 0.065, 0.06);
     }
+    const under = this.load?.length ? keeps(S, this.load) : []; // what they carry lies on it
     const pins = top.map((c, k) =>
       add(
         add(add(S.neck, S.cr, c[0]), S.cf, -c[2] + (k < W ? 0.01 : 0) - thick * Math.max(0, c[2] * 7)),
@@ -1183,6 +1185,16 @@ export class Traveller {
         let X = x[a],
           Y = x[a + 1],
           Z = x[a + 2];
+        for (const { c, n, a: A, b: B, l, w } of under) {
+          const dx = X - c[0],
+            dy = Y - c[1],
+            dz = Z - c[2],
+            out = dx * n[0] + dy * n[1] + dz * n[2];
+          if (out < 0 || out > 0.45 || Math.abs(dx * A[0] + dy * A[1] + dz * A[2]) > l || Math.abs(dx * B[0] + dy * B[1] + dz * B[2]) > w) continue; // prettier-ignore
+          X -= n[0] * out;
+          Y -= n[1] * out;
+          Z -= n[2] * out;
+        }
         for (let b = 0; b < nb; b += 9) {
           const px = X - body[b],
             py = Y - body[b + 1],

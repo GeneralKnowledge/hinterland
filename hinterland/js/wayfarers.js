@@ -457,6 +457,7 @@ export class Wayfarers extends Part {
     }
     this.g.bounties?.show(put);
     this.g.brothers?.show(put, day, add);
+    this.g.following?.more(add);
     this.#lurkers(put, day);
     // those of them who are staying in a village are not on any road
     this.strangers?.show(

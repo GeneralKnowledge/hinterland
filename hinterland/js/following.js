@@ -23,8 +23,11 @@ export class Following {
   show(add) {
     const { world } = this.g.village;
     if (world) for (const o of this.at.values()) if (!o.world) add(world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following' }); // prettier-ignore
-    for (const o of this.at.values()) if (o.world) add(o.world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following', armed: false, gear: 0 }); // prettier-ignore
     this.g.life?.now?.callers?.show(add); // and whoever comes to the traveller of their own accord (life/callers.js)
+  }
+  // The others, who are drawn with those on the roads (wayfarers.js).
+  more(add) {
+    for (const o of this.at.values()) if (o.world) add(o.world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following', armed: false, gear: 0 }); // prettier-ignore
   }
   update(dt) {
     const { village, st, woods } = this.g,

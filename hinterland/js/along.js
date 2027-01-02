@@ -101,7 +101,7 @@ export class Along {
       const o = g.following.at.get(`along ${m.i}`),
         d = o && hypot(o.x - st.x, o.z - st.z);
       // behind whoever leads, so they only answer where nothing else is in reach
-      if (d < 3) l.push({ d: d + 1.2, label: `Talk to ${m.n}`, act: () => this.talk(m) });
+      if (d < 4.2) l.push({ d: d + 1.2, label: `Talk to ${m.n}`, act: () => this.talk(m) });
     }
     if (!this.brought.room) return l;
     for (const c of g.cities ?? []) {

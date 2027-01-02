@@ -163,6 +163,22 @@ export const WORDS = {
       take: { do: w => `Take it on yourself, for ${w.other}`, tell: w => `Take it on yourself. ${w.other} will know.`, says: w => `“I had onions,” you say. ${w.other} says nothing at all, and later there is a very large piece of cake in front of you.` }, // prettier-ignore
     },
   },
+  mice: {
+    asks: w => [`We have ${w.what}. I heard them in the wall, and then I heard them in the bread.`, 'They leave the crust. Somebody has brought them up well.'], // prettier-ignore
+    ways: {
+      cat: { tell: 'Get a cat.', says: 'A cat. Yes. One lets in something that sleeps all day, so that something else does not eat all night.' }, // prettier-ignore
+      traps: { tell: 'Set traps.', says: w => `I will set traps. I have set them before. The ${w.what} know where they are, and I do not.` }, // prettier-ignore
+      leave: { tell: 'Leave them. They eat very little.', says: 'Each of them, yes.' },
+    },
+  },
+  begs: {
+    asks: w => [`${w.Other} wants ${w.pet}. It was the first thing that was said this morning, and it was the last thing last night.`, w.mice ? `And we have ${w.mice}, so I have run out of reasons. I had three.` : w.child ? 'I said that we would see. That was a mistake. Now we are seeing every day.' : 'I married somebody who did not like animals. I do not know where that one has gone.'], // prettier-ignore
+    ways: {
+      yes: { tell: w => `Let ${w.other} have it.`, says: w => `And who will feed it? ${w.Other} will feed it. Yes. For four days ${w.other} will feed it.` }, // prettier-ignore
+      later: { tell: 'Say that you will see in a while.', says: 'In a while. That is good. Nobody can say when that is.' }, // prettier-ignore
+      no: { tell: 'Say no.', says: w => `No. I shall say it as you said it. You have not seen how ${w.other} can look at one.` }, // prettier-ignore
+    },
+  },
 };
 // How it is with one that has been decided, as the one it came to would say it to anybody who stops.
 export const GOES = {
@@ -174,6 +190,11 @@ export const GOES = {
   'copied ignore': w => `Do not turn round. Is ${w.other} standing like this? I thought so.`,
   'craving ask': w => `If you should come by ${w.single}. Only one.`,
   'craving plant': w => `They are coming up. ${w.Many}. I go out at night and stand beside them.`,
+  'mice cat': w => `It sat down before the wall, and has not moved since yesterday. In the wall it is quiet.`,
+  'mice traps': w => `I have caught two ${w.what} and one thumb.`,
+  'mice leave': w => `The ${w.what} are well, thank you.`,
+  'begs later': w => `Do not say “${w.name}” when you see ${w.other}. Say nothing that has four legs.`,
+  'begs no': w => `I have said no to ${w.other} ${w.n === 1 ? 'once' : `${w.n} times`} now. It was the same question every time.`, // prettier-ignore
   'charm carry': () => 'I had a good day. I have a stone. I am only saying that there is a stone, and that there was a day.', // prettier-ignore
   'gift answer': w => `There was something on the step again. ${w.n} times now. We have never spoken. I should not know what to say to somebody like that.`, // prettier-ignore
   'judge first': w => `${w.other} still does not greet me. I said that it was bigger. It was a vegetable.`,

@@ -101,11 +101,11 @@ export class Callers {
         b = woods.people.list.find(q => q.world === village.world && q.p.id === n && !q.dead && !q.party);
       if (b?.fray || b?.down || g.following.at.has(n)) continue;
       // somebody of one's own house comes out after one; others from where they are, or out of their own door
-      const from = o.kind === 'table' && D(own, st) < 30 ? { ...village.door(life.h) } : b ? { x: b.x, z: b.z } : village.door(village.L.home(o.p)); // prettier-ignore
+      const from = ['table', 'begs'].includes(o.kind) && D(own, st) < 30 ? { ...village.door(life.h) } : b ? { x: b.x, z: b.z } : village.door(village.L.home(o.p)); // prettier-ignore
       if (from.rough || D(from, st) > FAR) continue;
       const body = b?.p ?? village.world.s.people[n];
       if (!body) continue;
-      if (!b && D(from, st) < 14 && o.kind !== 'table') continue; // not out of thin air
+      if (!b && D(from, st) < 14 && !['table', 'begs'].includes(o.kind)) continue; // not out of thin air
       s.had.push(o.kind, o.p);
       s.n++;
       s.next = this.#gap();

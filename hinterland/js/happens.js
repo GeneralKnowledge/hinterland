@@ -67,6 +67,7 @@ export class Happenings {
       one = CREATURES[h.what]?.one ?? THINGS[h.what]?.one,
       G = GOODS[h.what];
     if (KINDS[h.kind].road) return called(h, this.trade, this.trade.node[h.node]);
+    if (h.kind === 'begs') return { ...h, name: h.what, pet: `a ${h.what}`, Other: cap(h.other) };
     if (h.kind === 'odd') return { ...h, thing: h.m.one, name: bare(h.m.one), coin: h.m.coin };
     return {
       ...h,

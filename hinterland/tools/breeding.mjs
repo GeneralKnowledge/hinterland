@@ -151,10 +151,10 @@ if (only.includes('breeds')) {
   say(r.guard > 0.5, 'and wolves do as well');
   await sheet('page-greyhound');
   await run(() => {
-    l[2].led = null;
+    Object.assign(l[2], { led: null, held: true });
     game.shell.play();
     l.forEach((o, i) =>
-      Object.assign(game.yard.farm.find(o.id), { x: game.st.x + 1.5 * (i - 1), z: game.st.z - 5, yaw: 1.2 }),
+      Object.assign(game.yard.farm.find(o.id), { x: game.st.x + 1.5 * (i - 1) + 2.4, z: game.st.z - 5, yaw: 1.2 }),
     );
   });
   await look('breeds', { ...r.at, yaw: 0.2, d: 4.2, pitch: -0.16 });

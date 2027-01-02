@@ -31,7 +31,7 @@ const { floor, round, hypot, max, min } = Math,
   }, // prettier-ignore
   // what each is kept for is what is written about it: [which, its name, is more of it better: 1, or -1]
   SHOWN = {
-    speed: [['pace', 'How fast it is', 1], ['wind', 'How long it lasts', 1], ['pull', 'How strong it is', 1]],
+    speed: [['pace', 'How fast it is', 1], ['wind', 'How long it lasts', 1], ['pull', 'How strong it is', 1], ['amble', 'How softly it goes', 1]],
     work: [['pace', 'How fast it is', 1], ['wind', 'How long it lasts', 1], ['pull', 'How strong it is', 1], ['nose', 'How good its nose is', 1], ['herds', 'How well it reads sheep', 1]],
     milk: [['milk', 'How much milk', 1], ['cream', 'How much cream is on it', 1]],
     wool: [['milk', 'How much wool', 1]],
@@ -41,8 +41,8 @@ const { floor, round, hypot, max, min } = Math,
     mice: [['pace', 'How fast it is', 1]],
   }, // prettier-ignore
   // what one may be the best of
-  BEST = { horse: ['pace', 'high'], cow: ['milk', 'cream', 'high'], goat: ['milk', 'cream'], dog: ['pace', 'high', 'nose', 'herds'], pig: ['weight'], sheep: ['milk'], hen: ['milk'], cat: ['high'] },
-  SAID = { pace: 'the fastest', high: 'the tallest', milk: 'the one that gives most', cream: 'the one with the best cream', weight: 'the heaviest', nose: 'the one with the best nose', herds: 'the best with sheep' },
+  BEST = { horse: ['pace', 'high', 'pull'], cow: ['milk', 'cream', 'high'], goat: ['milk', 'cream'], dog: ['pace', 'high', 'nose', 'herds'], pig: ['weight'], sheep: ['milk'], hen: ['milk'], cat: ['high'] },
+  SAID = { pace: 'the fastest', high: 'the tallest', milk: 'the one that gives most', cream: 'the one with the best cream', weight: 'the heaviest', pull: 'the strongest', nose: 'the one with the best nose', herds: 'the best with sheep' },
   num = s => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 999983, 7),
   parts = (v, one) => (v > 0.45 * one ? 'far more than most' : v > 0.15 * one ? 'more than most' : v > -0.15 * one ? 'as most do' : v > -0.45 * one ? 'less than most' : 'far less than most'); // prettier-ignore
 
@@ -289,7 +289,7 @@ export class Breeding {
           1,
           max(
             -1,
-            (k === 'herds' ? 1.2 * (t.herds - 0.5) : t[k] - 1) /
+            (k === 'herds' || k === 'amble' ? 1.2 * (t[k] - 0.5) : t[k] - 1) /
               (k === 'pace'
                 ? t.pace > 1
                   ? range(c.kind, c.genes.wolf).best / range(c.kind, c.genes.wolf).usual - 1
@@ -324,7 +324,7 @@ export class Breeding {
     const { genes: G } = c,
       t = traits(c.kind, G),
       dogs = bloodOf(c.kind) === 'dog',
-      kin = dogs && G.wolf < 0.5 ? likeness(G) : [],
+      kin = dogs ? (G.wolf < 0.5 ? likeness(G) : []) : likeness(G, c.kind),
       breed = !kin.length ? '' : kin[0][1] > 0.84 && kin.length < 2 ? `A ${kin[0][0]}, as anybody can see.` : kin[0][1] > 0.64 ? `Nearly a ${kin[0][0]}.` : `There is something of a ${kin.map(k => k[0]).join(' and of a ')} in it.`, // prettier-ignore
       blood = [breed, dogs && wolfish(G.wolf) && `It is ${wolfish(G.wolf)}.`, G.gen && (G.gen === 1 ? 'You bred it yourself.' : `The ${NTH[G.gen] ?? G.gen + 'th'} generation of your own breeding.`), t.weak && 'There is a fault in it that its father and its mother both carried. It is smaller than it should be, and soon out of breath.'].filter(Boolean); // prettier-ignore
     if (this.told) l.push({ text: this.told });

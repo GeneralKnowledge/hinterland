@@ -847,6 +847,9 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
   somebody has put where it stands. What is no higher than 40 cm goes for rats and down after rabbits. So a cross can do a little of both, and nothing has to be written for it.
 - Greyhound and mastiff came first, for Reuben to look at ("Looks good"). Now scent hound, sheepdog and terrier as well. How hairy a dog is is one more figure: the hair is on the one
   skin already, and folded away on whoever has none (`only` in `base/rig.js`). Hunters have such a pup one time in two; where a village keeps sheep its dog is mostly a sheepdog.
+- Horses the same way: courser (fast, startles at everything, soon out of breath), warhorse (broad, pushes, eats for one and a third), palfrey (ambles: quicker than a trot, hardly shakes
+  whoever sits on it, and does not bolt), cart horse (half as strong again, slow) and hill pony (small, eats three quarters). Who rides what follows from what they are
+  (`#suits` in `base/horses.js`), soldiers on the march have warhorses, and every second wild herd are ponies. Most horses are still just horses.
 - People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
 - Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
 

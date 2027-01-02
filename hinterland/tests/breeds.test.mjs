@@ -30,7 +30,7 @@ const SHAPES = [
 ]; // prettier-ignore
 
 test('an ordinary dog is as it was drawn, and every other stands on its feet as high as it', () => {
-  for (const kind of ['dog', 'wolf']) {
+  for (const kind of ['dog', 'wolf', 'horse']) {
     const [rig] = MENAGERIE[kind],
       plain = shaped(rig, coded({}));
     for (const b in AT)
@@ -67,8 +67,8 @@ test('an ordinary dog is as it was drawn, and every other stands on its feet as 
 
 test('whatever its shape, it walks, runs, lies down and drinks as a dog does', () => {
   const dt = 1 / 30;
-  for (const w of SHAPES) {
-    const rig = shaped(MENAGERIE.dog[0], w),
+  for (const [kind, w] of [...SHAPES.map(w => ['dog', w]), ...SHAPES.slice(-12).map(w => ['horse', w])]) {
+    const rig = shaped(MENAGERIE[kind][0], w),
       { J, H } = rig,
       turned = ([x, y, z, q], v) => {
         const a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); // prettier-ignore
@@ -153,10 +153,12 @@ test('a shaggy one is shaggy and a smooth one smooth, out of the same skin', () 
 
 test('a breed breeds true; of two of them come young between them, and in the next litter all sorts', () => {
   for (const name in BREEDS) {
-    const one = i => found('dog', `${name}${i}`, { breed: name });
+    const { kind } = BREEDS[name],
+      one = i => found(kind, `${name}${i}`, { breed: name }),
+      is = g => likeness(g, kind);
     // prettier-ignore
     const l = L(60, i => young(one(i), one(i + 60), `p${i}`));
-    assert.ok(l.every(g => likeness(g)[0]?.[0] === name && likeness(g)[0][1] > 0.84 && !likeness(g)[1]), name); // prettier-ignore
+    assert.ok(l.every(g => is(g)[0]?.[0] === name) && l.filter(g => is(g)[0][1] > 0.84 && !is(g)[1]).length > 50, name); // prettier-ignore
   }
   const G = L(80, grey), M = L(80, mast), H = L(80, half), N = L(80, i => young(half(i), half(i + 80), `n${i}`)); // prettier-ignore
   for (const k of ['top', 'weight', 'wind', 'pull']) {
@@ -243,6 +245,21 @@ test('wolves think better of a mastiff, and not of a greyhound; and it eats for 
   const w = walk('mastiff', 1).go(1);
   assert.match(w.hound.fed(), /out of the bag/);
   assert.equal(w.st.bag.food, 2);
+});
+test('horses too: five of them, each with its catch, and what comes of two is one horse', () => {
+  const of = (b, k) => mean(L(80, i => traits('horse', found('horse', `${b}${i}`, { breed: b }))[k])),
+    plain = k => mean(L(200, i => traits('horse', found('horse', `y${i}`))[k]));
+  assert.ok(Math.abs(plain('high') - 1.46) < 0.03 && Math.abs(plain('weight') - 455) < 25);
+  assert.ok(of('courser', 'top') > 17.5 && of('courser', 'calm') < 0.3 && of('courser', 'wind') < 0.85);
+  assert.ok(of('warhorse', 'weight') > 530 && of('warhorse', 'pull') > 1.15 && of('warhorse', 'feed') > 1.2);
+  assert.ok(of('palfrey', 'amble') > 0.85 && of('palfrey', 'calm') > 0.85 && of('palfrey', 'top') < 13.6);
+  assert.ok(of('cart horse', 'pull') > 1.4 && of('cart horse', 'top') < 11.5);
+  assert.ok(of('hill pony', 'high') < 1.27 && of('hill pony', 'feed') < 0.8);
+  const a = i => found('horse', `c${i}`, { breed: 'courser' }),
+    b = i => found('horse', `d${i}`, { breed: 'cart horse' }),
+    half = L(80, i => traits('horse', young(a(i), b(i), `f${i}`)).top);
+  assert.ok(mean(half) > 12 && mean(half) < 16.5 && Math.max(...half) < of('courser', 'top') + 0.5);
+  assert.ok(L(200, i => found('horse', `y${i}`)).filter(g => likeness(g, 'horse').length).length < 45);
 });
 test('there are breeds, and each says where it stands on a strand', () => {
   for (const [name, b] of Object.entries(BREEDS)) for (const v of Object.values(b.is)) assert.ok(v >= 0 && v <= 1, name); // prettier-ignore

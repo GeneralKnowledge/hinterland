@@ -769,7 +769,7 @@ export class Brawl {
         o.gear = f.gear;
         vx = ((to.x - f.x) / l) * v;
         vz = ((to.z - f.z) / l) * v;
-        f.yaw += Math.max(-8 * dt, Math.min(8 * dt, wrap(Math.atan2(-vx, -vz) - f.yaw)));
+        f.yaw += Math.max(-8 * dt, Math.min(8 * dt, wrap((to.yaw ?? Math.atan2(-vx, -vz)) - f.yaw)));
       } else {
         if (f.shot && D > 9) {
           f.gear = GEAR.bow;

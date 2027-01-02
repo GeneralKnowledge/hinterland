@@ -503,7 +503,7 @@ export class People {
       gear,
       wear,
       tone: this.tone(world, p, o),
-      ...(own && { hood }),
+      ...(own && { hood, slung: own.slung }),
       fit: own?.fit ?? o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
     };
   }

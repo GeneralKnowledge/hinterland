@@ -1461,6 +1461,8 @@ export class Crowd {
         (part, q) => moved(this.pose, o, part, q),
         k.worn.board === WEAR.tall,
         p.folk,
+        {},
+        p.slung,
       )) {
         // prettier-ignore
         const at = way(T.at);

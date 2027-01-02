@@ -310,6 +310,58 @@ const TABLE = {
     T.driven.freed(e.to, e);
   },
   // a band that was robbed by a town, or had something taken from it: they know where that is (bands.js, #sets)
+  // ---- sworn brothers (sworn.js)
+  'took a vow'(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) - 0.06);
+    T.lives.happened({
+      who: T.some(n.id, 6),
+      thing: e.what,
+      did: 'watched',
+      wonder: 0.5,
+      relief: 0.3,
+      place: n.name,
+    });
+  },
+  'opened a house'(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) - 0.08);
+    T.lives.happened({
+      who: T.some(n.id, 4),
+      thing: e.name,
+      did: 'watched',
+      relief: 0.35,
+      wonder: 0.2,
+      place: n.name,
+    });
+  },
+  // somebody who had begun to live among them is led away, before everybody
+  'was fetched back'(T, e, n, N, S) {
+    if (e.w < 2) return;
+    hush(T, n, 2, 0.25, 'dread');
+    T.lives.happened({ who: T.some(n.id, 6), to: e.what, thing: e.what, did: 'led somebody away', loss: 0.35, danger: 0.3, living: 1, place: n.name }); // prettier-ignore
+  },
+  'rose against the order'(T, e, n, N, S) {
+    if (S)
+      ((S.fear = clamp((S.fear ?? 0) + 0.06)), (S.uproar = clamp((S.uproar ?? 0) + (e.won ? 0.06 : 0.02))));
+    T.lives.happened({ who: T.some(n.id, 5), thing: e.name, did: e.won ? 'saw fall' : 'feared', wonder: 0.4, danger: e.won ? 0.1 : 0.4, place: n.name }); // prettier-ignore
+  },
+  // people see who it was done to, and who is richer for it
+  'the order was seized'(T, e, n, N, S) {
+    hush(T, n, 4, 0.35, 'dread');
+    const c = T.courts[N.side]?.c;
+    if (c) c.trust = clamp(c.trust - 0.07);
+    if (S) ((S.uproar = clamp((S.uproar ?? 0) + 0.08)), (S.fear = clamp((S.fear ?? 0) + 0.08)));
+    T.lives.happened({
+      who: T.some(n.id, 5),
+      thing: e.what,
+      did: 'saw taken',
+      loss: 0.3,
+      danger: 0.3,
+      place: n.name,
+    });
+  },
+  'the order is no more'(T, e, n, N, S) {
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.12);
+  },
   'hides stolen': (T, e) => sore(T, e),
   'took it back': (T, e) => sore(T, e),
   // somebody waited for the traveller, who had said that they would come

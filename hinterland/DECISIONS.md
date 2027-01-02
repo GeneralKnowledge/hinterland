@@ -1173,3 +1173,13 @@ plebs, who kind of live this servitude lifestyle, especially in the cities, but 
 - **They get bread when there is none left, and it is written down.** Without a law it goes on what they owe, so a hard house keeps them longer. What is left to them each time is enough to buy bread from each other, or the whole village stops trading.
 - The steward's round and the bread at noon are only where people stand; nothing depends on anybody seeing it. Whoever runs turns up on the roads under their own name.
 - Not there yet: the two full streets know nothing of it.
+
+## Walls are in everybody's way (2 January 2027)
+
+Reuben: "people can walk through walls, especially in a fight, and also when you're punching them, you can punch them into a wall and just phase right through it".
+
+- **One place decides it** (`base/stops.js`), after everybody has been moved, whatever moved them. Until then only trunks and rocks were asked for in a fight.
+- **A wall ends a shove.** Whoever is knocked against one is dazed a moment longer. It does them no further harm.
+- **They go round it**, along the wall and always the same way, not by a planned route: a fight is short, and somebody angry does not think. In a yard with one way out they may take a while.
+- **Whoever begins in the middle of something** (behind a stall, in a house nobody can look into) is left alone until they are out of it. Otherwise they would jump.
+- **On top of a city wall people stand a shoulder's width behind the stones.** Storms with ladders alone became a little harder by it, and are still within what `wall()` in `base/sieges.js` reckons with.

@@ -907,6 +907,7 @@ export class Trade {
         // however close they have to lie there
         const own = this.node[n.to].own;
         if (!this.residents.flee(n.id, own ? null : n.to, 'raid') && !own) T.folk += N.folk;
+        N.moved = (N.moved ?? 0) + N.folk; // gone, and not dead (follows.js counts those)
         N.folk = 0;
         N.left = N.burnt = this.day;
         this.note('burnt', n, { by: p.side, to: n.id, node: n.to, w: 2 });

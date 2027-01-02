@@ -121,7 +121,10 @@ export class Champions {
     if (!T) return void delete f.duel;
     const k =
       T.x.hp > 0 && T.y.hp > 0 ? odds(this.prowess(T.a, T.x), this.prowess(T.b, T.y)) : T.x.hp > 0 ? 1 : 0;
-    this.ends(f, this.r() < k ? T.a : T.b);
+    const won = this.r() < k ? T.a : T.b,
+      m = won === T.a ? T.x : T.y;
+    m.hp = max(min(0.3, m.hp), m.hp - 0.35 * this.r()); // nobody comes out of it without a scratch
+    this.ends(f, won);
   }
   ends(f, won, dies = this.r() >= YIELDS) {
     const { trade } = this,
@@ -141,7 +144,6 @@ export class Champions {
       trade.slays(lost, l);
       dies = true;
     }
-    if (w.hp > 0) w.hp = max(0.3, w.hp - 0.35 * this.r());
     const place = trade.nearNode(f, () => true),
       v = trade.honours.stood(won, lost, w, l, f),
       e = trade.note('settled by two', f, {

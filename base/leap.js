@@ -42,6 +42,7 @@ export class Leaps {
   }
   // One step of it: how fast they want to go, [x, z], or null where it is a fight like any other.
   step(o, f, foe, D, at, dt) {
+    f.saw = { x: foe.x, z: foe.z, mode: 'down' }; // where they were last
     if (f.leap) return this.#flies(o, f, foe, at, dt);
     // whoever has just thrown the last one has to get at their sword first
     if (f.fetch > 0 && !(f.stun > 0)) {
@@ -262,6 +263,10 @@ export class Leaps {
     const to = atan2(f.x - foe.x, f.z - foe.z);
     f.yaw += clamp(wrap(to - f.yaw), -1.6 * dt, 1.6 * dt);
     return [0, 0];
+  }
+  // The same, when nobody has the other one among those who fight any more.
+  after(o, f, dt) {
+    return f.leap ? this.#flies(o, f, (f.saw ??= { x: f.x, z: f.z, mode: 'down' }), new Map(), dt) : this.#done(o, f, (f.saw ??= { x: f.x, z: f.z }), dt); // prettier-ignore
   }
 }
 // How far off what was thrown goes from where somebody thinks it goes, who is that good at seeing it.

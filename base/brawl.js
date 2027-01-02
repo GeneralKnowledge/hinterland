@@ -751,6 +751,8 @@ export class Brawl {
       if (f.flat < 1.05 && f.once?.stay) f.once = { name: 'laytoidle', from: 0.08, rate: 1.4 };
       if (f.flat <= 0) f.once = null;
     } else if (f.battle) [vx, vz] = this.#ranks(o, f, foe, at, { D, A }, dt, st);
+    else if (f.mode === 'fight' && f.champion && !foe)
+      [vx, vz] = this.leaps.after(o, f, dt); // it is over, and they have what they have left
     else if (f.mode === 'fight') {
       if (!foe || D > reach || f.t > f.end || (f.foe === 'you' && st.out)) {
         if (!f.pick) f.mode = 'back';

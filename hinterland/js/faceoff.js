@@ -11,7 +11,8 @@ import { TIERS } from 'base/trade.js';
 
 const { PI, hypot, min, max, sin, cos, atan2, ceil, floor, sign } = Math,
   FRONT = 17, // metres from the middle to each front rank
-  LONGEST = 80, // seconds the two have for it
+  LONGEST = 50, // seconds the two have for it
+  left = q => q.m.hp / TIERS[q.m.tier].hp,
   turn = (a, b, k) => a + (b - a - 2 * PI * Math.round((b - a) / (2 * PI))) * k;
 
 // Open and level, as near as there is such a place.
@@ -126,22 +127,34 @@ export class Faceoff {
       this.#to('steps');
     } else if (this.stage === 'steps' && this.t > 7) this.#begins();
     else if (this.stage === 'fight') {
-      const down = two.findIndex(q => !(q.m.hp > 0));
+      let down = two.findIndex(q => !(q.m.hp > 0));
+      // with nothing in their hands any more, and hit: nobody has to die of that
+      if (down < 0) {
+        for (const q of two) {
+          const F = people.fray.get(q.id);
+          // on the ground, or running: that is an answer too
+          const lies = F?.mode === 'down' || F?.mode === 'flee';
+          q.empty = lies || (F && F.gear === GEAR.none && !F.sheathed && !F.leap) ? (q.empty ?? 0) + dt : 0;
+          q.lies = lies;
+        }
+        down = two.findIndex(q => q.empty > 3.5 && (q.lies || left(q) < 0.95));
+        // they have gone at each other for so long that whoever is worse off says so
+        if (down < 0 && this.t > LONGEST) down = left(two[0]) < left(two[1]) ? 0 : 1;
+        if (down >= 0) ((this.yields = true), this.#rests());
+      }
       if (down >= 0) {
         this.won = 1 - down;
         this.#to('over');
-      } else if (this.t > LONGEST) {
-        this.#rests();
-        this.over = true;
-        trade.round(f);
       }
     } else if (this.stage === 'over' && this.t > 7) {
       this.#rests();
       const won = two[this.won].p;
       this.#to('home');
-      trade.champions.ends(f, won, true);
+      trade.champions.ends(f, won, !this.yields);
       // they would not have it: the others are already running
-      if (trade.s.fights.includes(f)) this.over = true;
+      const on = trade.s.fights.includes(f);
+      roads.onNews?.(on ? 'They gave their word, and now they come all the same.' : `${two[this.won].m.n} has won. The others are going home.`); // prettier-ignore
+      if (on) this.over = true;
     } else if (this.stage === 'home' && (this.t > 45 || !this.at.size)) this.over = true;
   }
   #slow() {
@@ -206,6 +219,10 @@ export class Faceoff {
       yaw: q.yaw,
       ...(stands && beholds(m.i, mood, this.stage === 'over' ? max(0, this.t - 3.5) : this.t, s.off, {})),
       ...(two?.kit && !home && { ...two.kit, armed: true, sheathed: two.runs && this.stage !== 'fight' && this.stage !== 'over', ...(two.darts && this.stage !== 'fight' && this.stage !== 'over' && { gear: GEAR.spear }) }), // prettier-ignore
+      ...(two &&
+        this.yields &&
+        this.stage === 'over' &&
+        s.i !== this.won && { kneel: true, gear: GEAR.none }),
       ...(two && { tall: two.runs ? 0.98 : 1.08 }),
     };
   }

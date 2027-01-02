@@ -33,7 +33,7 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=by/name about=/of', 'took to the road they had kept'],
     // and those who belong to them (serfs.js)
     ['actor=by/name place=node', 'began to build'],
-    ['actor=soul/name gets=to/what place=by', 'gave themselves up'],
+    ['actor=soul/name gets=to/what place=by', 'went to them for bread'],
     ['actor=soul/name about=to/what place=node', 'ran from the order'],
     ['actor=by/what hit=soul/name place=node', 'was fetched back'],
     ['actor=soul/name about=/of place=node', 'a year and a day'],

@@ -169,7 +169,7 @@ export class Serfs {
       N(from.id).folk -= 1;
     }
     seat.serfs.push(m);
-    const d = this.#note('gave themselves up', o, { by: from.id, node: from.id, to: o.id, name: m.n, ...trade.residents.soul(m), what: o.name, how: why, w: 1, why: because(e?.id, o.e) }); // prettier-ignore
+    const d = this.#note('went to them for bread', o, { by: from.id, node: from.id, to: o.id, name: m.n, ...trade.residents.soul(m), what: o.name, how: why, w: 1, why: because(e?.id, o.e) }); // prettier-ignore
     m.e = d?.id;
     trade.lives.happened({ who: [m.i], thing: o.name, did: 'belongs to', loss: 0.6, relief: why === 'nothing' ? 0 : 0.5, place: trade.node[seat.node].name }); // prettier-ignore
   }

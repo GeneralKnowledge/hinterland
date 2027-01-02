@@ -19,6 +19,7 @@ import { dials, hold, hops, frail, lacks } from './frail.js';
 import { drags, carries, grip, ducks } from './heaves.js';
 import { climbs, hefts } from './rungs.js';
 import { BOARDS, clears } from './boards.js';
+import { Shielded, holds as both } from './shielded.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -1152,7 +1153,8 @@ export class Mover {
     this.lie ??= [0, 1, 0];
     for (let i = 0; i < 3; i++) this.lie[i] += (to[i] - this.lie[i]) * (thrust ? 1 - Math.exp(-dt * 30) : k);
     const l = this.lays;
-    moves.lay(out, o, [this.lie[0] * l, this.lie[1] * l + 1 - l, this.lie[2] * l]);
+    const way = [this.lie[0] * l, this.lie[1] * l + 1 - l, this.lie[2] * l];
+    moves.lay(out, o, this.parts ? this.parts.spear(way, dt) : way);
   }
   // p may also say: blow { name, lands }, a new one each time they strike; act once { name, rate, from, to, stay }; jolt { part, side, dx, dz, force }, a blow
   // they have felt; blow { swing, lands }: one of swing.js; caught { back }, their own blow has met something, and with back it was turned aside; ward { shield, both, side, high }, what they hold up;
@@ -1241,6 +1243,7 @@ export class Mover {
     }
     this.felt = p.jolt;
     this.met = p.caught;
+    if (p.blow && p.blow !== this.struck) this.blows = (this.blows ?? 0) + 1;
     this.struck = p.blow;
     this.wound = !!p.wind;
     this.stung = !!p.stung;
@@ -1353,8 +1356,25 @@ export class Mover {
     if (this.player || p.plays || p.mixes || p.act in ACTS || p.act in MEDLEYS)
       (this.player ??= new Player()).bend(moves, a, p, dt, time, v);
     if (!p.plays?.whole) this.broken?.joins(a, dt);
+    const carries = (p.wear ?? -1) > 0 && p.wear & BOARDS && !this.slung && !lacks(p, 'arm', -1),
+      guards = carries && !p.cut && both(p) && (p.fray === 'fight' || !!p.ward || this.shields?.w > 0.01),
+      tall = !!(p.wear & 8388608),
+      blown = this.busy > 0 && !!p.blow && this.now === p.blow.name; // a recorded blow
+    if (guards)
+      (this.shields ??= new Shielded(this.id)).weapon(moves, a, dt, out, o, {
+        on: (p.fray === 'fight' || !!p.ward) && !(this.busy > 0 && !blown),
+        busy: this.busy > 0,
+        wall: !!p.ward?.tall,
+        strokes: this.blows ?? 0,
+        spear: p.gear === SPEAR,
+      });
+    else this.shields = null;
     this.jolts?.bend(moves, a, dt);
     const struck = this.sw && this.#swings(moves, a, p, dt, out, o);
+    if (guards) {
+      const S = this.sw;
+      this.shields.shield(moves, a, dt, out, o, { blow: S ? S.s : blown, left: S ? S.s.lands - S.t : (LANDS[this.now] ?? 0.3) - this.t, ward: this.sw || blown ? 0 : this.wards, tall }); // prettier-ignore
+    }
     if (p.fray || p.down) (this.broken ??= new Broken()).keeps(a, p.yaw);
     else this.broken = null;
     if (this.roar > 0.02 && !p.down) {
@@ -1415,10 +1435,12 @@ export class Mover {
     } else this.tugged = null;
     const busy = this.pulls > 0.3 && this.tug.some(T => (T.holds && !T.right) || T.owns === 'shield'); // that hand is somewhere else
     // and whatever all that has come to, a shield does not go through them
-    const board = (p.wear ?? -1) > 0 && p.wear & BOARDS && !this.slung && !busy && !lacks(p, 'arm', -1);
+    const board = carries && !busy;
     if (board && (!p.down || this.cleared?.w > 0))
       clears(moves, a, out, o, (this.cleared ??= { w: 0, up: 0, off: [0, 0, 0] }), dt, p.down);
     else this.cleared = null;
+    this.parts = board && !p.down ? (this.shields ?? (this.apart ??= new Shielded(this.id))) : null;
+    if (this.parts) this.parts.clear(moves, a, dt, out, o, { gear: p.gear, tall }); // prettier-ignore
     moves.write(a, out, o, this.level);
     const hurls = p.plays?.name === 'throws',
       spear = p.gear === SPEAR && !hurls && (p.fray === 'fight' || this.lays > 0.01);
@@ -1428,7 +1450,10 @@ export class Mover {
       moves.write(a, out, o, this.level);
       if (spear) this.#spear(moves, a, p, 0, out, o);
     }
-    if (struck && p.gear === SPEAR) moves.lay(out, o, [0, 1, 2].map(i => this.lie?.[i] * (1 - struck.w) + struck.blade[i] * struck.w)); // prettier-ignore
+    if (struck && p.gear === SPEAR) {
+      const way = [0, 1, 2].map(i => this.lie?.[i] * (1 - struck.w) + struck.blade[i] * struck.w);
+      moves.lay(out, o, this.parts ? this.parts.spear(way, dt) : way);
+    }
     if (this.player?.shaft && p.gear === SPEAR) moves.lay(out, o, this.player.shaft);
     if (p.cut) moves.cut(out, o, p.cut > 0 ? 1 : 0);
     if (p.lost) for (const l of p.lost) moves.lacks(out, o, l);

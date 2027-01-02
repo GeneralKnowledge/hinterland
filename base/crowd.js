@@ -487,7 +487,10 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     sheet(IRON, 0.036, -wide, e - wide, -up, low, 1, 1);
     sheet(IRON, 0.036, wide - e, wide, -up, low, 1, 1);
     const mid = (low - up) / 2;
+    // the boss stands on the boards: its rim is on them, its middle further out
+    const boss = P.length / 3;
     sheet(IRON, 0.07, -0.06, 0.06, mid - 0.06, mid + 0.06, 2, 2);
+    for (let i = 0; i < 9; i++) if (i !== 4) P[(boss + i) * 3] += 0.034;
   }
   tube(
     20,
@@ -591,7 +594,7 @@ function garments(tube, o, fine) {
   tube(50, CLOTH, [[0, 1.0, 0, 0.152, 0.112], [0, 0.88, 0, 0.18, 0.142], [0, 0.72, 0, 0.21, 0.178], [0, 0.54, 0, 0.234, 0.208], [0, 0.34, 0, 0.256, 0.234], [0, 0.11, 0, 0.276, 0.258]], n); // prettier-ignore
   wrapped(o, 51, APRON, [[1.33, 0, 0.17, 0.134, 0.5], [1.16, 0, 0.172, 0.138, 0.6], [1.03, 0, 0.166, 0.13, 0.95], [0.9, 0, 0.19, 0.158, 1.0], [0.74, 0, 0.218, 0.19, 1.0], [0.56, 0, 0.242, 0.216, 0.95], [0.44, 0, 0.254, 0.228, 0.9]], fine ? 9 : 5, -1); // prettier-ignore
   wrapped(o, 52, SECOND, [[1.53, 0.0, 0.075, 0.08, 2.5], [1.49, 0.0, 0.19, 0.13, 2.2], [1.4, 0.0, 0.275, 0.158, 1.9], [1.2, 0.0, 0.262, 0.18, 1.55], [0.96, 0.01, 0.262, 0.2, 1.4], [0.72, 0.02, 0.272, 0.225, 1.3], [0.48, 0.03, 0.282, 0.245, 1.2], [0.36, 0.03, 0.286, 0.25, 1.15]], n); // prettier-ignore
-  tube(52, IRON, [[0.05, 1.475, -0.128, 0.004, 0.004], [0.05, 1.468, -0.136, 0.018, 0.008], [0.05, 1.446, -0.142, 0.018, 0.008], [0.05, 1.438, -0.138, 0.004, 0.004]], 6); // prettier-ignore
+  tube(52, IRON, [[0.05, 1.475, -0.098, 0.004, 0.004], [0.05, 1.468, -0.106, 0.018, 0.008], [0.05, 1.446, -0.114, 0.018, 0.008], [0.05, 1.438, -0.11, 0.004, 0.004]], 6); // prettier-ignore
   tube(53, SECOND, [[0, 1.535, 0.008, 0.075, 0.08], [0, 1.5, 0.006, 0.145, 0.11], [0, 1.43, 0, 0.226, 0.132], [0, 1.33, 0, 0.246, 0.14], [0, 1.24, 0.01, 0.246, 0.142], [0, 1.235, 0.01, 0.2, 0.12]], n); // prettier-ignore
   // On the head. What goes round the face is open in front as far down as the brow, and closed over the crown.
   wrapped(o, 54, LINEN, [[1.565, 0.0, 0.09, 0.1, 1.55], [1.62, 0.0, 0.102, 0.116, 1.6], [1.7, 0.0, 0.106, 0.122, 1.75], [1.742, 0.0, 0.102, 0.118, 3.1416], [1.785, 0.002, 0.078, 0.092, 3.1416], [1.812, 0.004, 0.02, 0.024, 3.1416]], n); // prettier-ignore
@@ -1358,6 +1361,8 @@ export class Crowd {
                 if (!k.p.touch && !k.touch.still) k.touch = null;
               }
               if (k.worn) {
+                // with nothing else to do, the left hand lies on the hilt
+                k.worn.rests(dt, !k.has && !k.p.touch && !m.player?.full && !(m.busy > 0) && !k.p.down && k.sit < 0.1 && (!k.p.act || /^(idle-(a|subtle)|walk|march)/.test(k.p.act))); // prettier-ignore
                 k.worn.bend(M, a, { BODY, shoulder, rot, turn: (...l) => k.busy.arm(...l) });
                 k.worn.shut.forEach((v, i) => v && (k.busy.shut[i] = true));
               }

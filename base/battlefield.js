@@ -4,7 +4,8 @@ import { runs, waits } from './relief.js';
 import { Rescues } from './rescues.js';
 import { GEAR, WEAR, Throng } from './crowd.js';
 import * as THREE from './vendor/three.module.min.js';
-import { ward, PART } from './moves.js';
+import { ward, PART, PARTS } from './moves.js';
+import { Shielded } from './shielded.js';
 import { armed, rings } from './brawl.js';
 import { Down, Topples, wayDown } from './ends.js';
 import { suit, under } from './suit.js';
@@ -26,6 +27,12 @@ const TURN = new THREE.Matrix4(),
     pose: (M, t) => {
       const a = M.sample(clip, t);
       ward(M, a, 1, WALL, 0, 0);
+      // and the sword beside it or over it, not through it
+      const S = new Shielded(0),
+        out = (M.spare ??= new Float32Array(PARTS * 8)),
+        how = { on: true, busy: clip === 'spear-thrust', wall: true, strokes: 0 };
+      S.weapon(M, a, 9, out, 0, how);
+      S.clear(M, a, 9, out, 0, { gear: 4, tall: true });
       return a;
     },
   }),

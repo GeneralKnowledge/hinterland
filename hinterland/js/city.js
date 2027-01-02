@@ -1058,8 +1058,8 @@ export class City extends Part {
   }
   *build() {
     const { at: CITY } = this;
-    this.founding ??= this.#found();
     while (!this.founded) {
+      this.founding ??= this.#found(); // a game that is taken up meanwhile begins it anew (load)
       this.founding.next();
       yield;
     }

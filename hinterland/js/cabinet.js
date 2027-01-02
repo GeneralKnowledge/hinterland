@@ -34,6 +34,7 @@ const { sin, cos, hypot, min, max, floor, round, atan2, asin, PI } = Math,
   coins = n => `${n} ${n === 1 ? 'coin' : 'coins'}`,
   // how large a body is drawn beside how large it is for its kind
   DRAWN = { spider: 0.85, newt: 0.65, crayfish: 0.85, scorpion: 0.68, butterfly: 1.025 },
+  NEAR = { spider: 1.6, newt: 1.3, snail: 1.3 }, // so much larger than life in the box, or nobody would see them in there
   MISSED = { butterfly: 'Over the hedge, and not even in a hurry.', dragonfly: 'It was there. Then it was somewhere else, looking at you.', lizard: 'You have a handful of warm stone.', frog: 'Plop.', toad: 'Plop, but slower.', moth: 'It goes round you once, and back to the light.' }; // prettier-ignore
 
 export class Cabinet {
@@ -469,10 +470,11 @@ export class Cabinet {
     p.keeps.forEach((c, i) => {
       const long = isSnake(c.k),
         pace = { snail: 0.004, spider: 0.05, lizard: 0.25, frog: 0.3, toad: 0.05 }[c.k] ?? 0.05,
-        room = { x: long ? 0.1 : pen.x, z: pen.z * (long ? 0.5 : 0.7) },
-        spot = n => [room.x * (2 * hash(i + 7 * n, round(p.k * 999), 2101) - 1), room.z * (2 * hash(round(p.k * 999), i + 7 * n, 2102) - 1)], // prettier-ignore
+        room = { x: long ? 0.1 : pen.x, z: long ? 0.06 : 0.09 }, // before the dish, the wood and the heap of earth, not in them
+        spot = n => [room.x * (2 * hash(i + 7 * n, round(p.k * 999), 2101) - 1), room.z * (2 * hash(round(p.k * 999), i + 7 * n, 2102) - 1) - 0.06], // prettier-ignore
         s = { n: 0, at: spot(0), to: spot(1), rest: 1 + 3 * i, yaw: long ? PI / 2 : 6.28 * hash(i, 3, 2103) },
         b = this.#body(c, to(s.at[0], pen.y, s.at[1]), yaw + s.yaw, {});
+      b.size *= NEAR[b.kind] ?? 1;
       if (winter) return void (b.low = 1);
       this.live.push(dt => {
         if ((s.rest -= dt) > 0) return void (b.v = 0);

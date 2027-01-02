@@ -15,7 +15,8 @@ import { City } from '../city.js';
 import { Wayfarers } from '../wayfarers.js';
 import { Homesteads } from '../homesteads.js';
 import { tidy } from '../steading.js';
-import { swept as yarded } from '../crossings.js';
+import { swept as innyard } from '../crossings.js';
+import { swept as walled } from '../schoolplots.js';
 import { pastured } from '../homesteads/bounds.js';
 import { cities as sites } from '../cities.js';
 import { FUEL } from 'base/gathered.js';
@@ -23,9 +24,11 @@ import { felled, carried } from '../grows.js';
 import { Ripples } from 'base/ripples.js';
 import { Outskirts, nobody, taken } from '../outskirts.js';
 import { Arena } from '../arena.js';
+import { Schoolyards } from '../schoolyard.js';
 import { within } from 'base/blocks.js';
 
 export const FAR = TOUCH ? [1500, 620] : [1900, 900]; // how far off trees are drawn, in the valley and elsewhere
+const yarded = (x, z, by) => innyard(x, z, by) || walled(x, z, by);
 const WAIT = 900; // metres to a city beyond which nobody waits for it when a game begins
 const LOW = 1500; // higher up than this, houses and whoever lives in them are too small to be seen
 
@@ -83,6 +86,39 @@ export function country(g) {
     }
     return v;
   };
+  // Tables, stalls, boards and casks near a place: what is higher than a step and no higher than somebody's chest. By squares of two metres, kept as long.
+  const tables = new Map(),
+    NONE = [];
+  let laid = 0;
+  stage.low = (x, z, y) => {
+    if (Math.abs(stage.frame - laid) > 300) {
+      tables.clear();
+      laid = stage.frame;
+    }
+    const X = Math.floor(x / 2),
+      Z = Math.floor(z / 2),
+      k = X * 2 ** 22 + Z;
+    let l = tables.get(k);
+    if (!l) {
+      l = NONE;
+      for (const e of g.walls(X * 2 + 1, Z * 2 + 1, 2))
+        if (!e.tree && e.solids)
+          for (const q of e.solids) {
+            if (q.hi[1] - q.lo[1] < 0.02 || q.hi[1] + e.d.y < y + 0.4 || q.hi[1] + e.d.y > y + 1.4 || q.lo[1] + e.d.y > y + 1.1) continue; // prettier-ignore
+            const c = Math.cos(e.d.yaw),
+              s = Math.sin(e.d.yaw),
+              mx = (q.lo[0] + q.hi[0]) / 2,
+              mz = (q.lo[2] + q.hi[2]) / 2,
+              far = Math.hypot(q.hi[0] - q.lo[0], q.hi[2] - q.lo[2]) / 2 + 1.7;
+            if (Math.hypot(e.d.x + mx * c + mz * s - X * 2 - 1, e.d.z - mx * s + mz * c - Z * 2 - 1) > far)
+              continue;
+            if (l === NONE) l = [];
+            l.push({ x: e.d.x, z: e.d.z, c, s, x0: q.lo[0], x1: q.hi[0], z0: q.lo[2], z1: q.hi[2] });
+          }
+      tables.set(k, l);
+    }
+    return l;
+  };
 
   const ring = new StormRing(stage, { ...RING, y: sample(RING.x, RING.z) }, { bolts: weather.bolts, sound });
   air.ring = ring;
@@ -97,7 +133,8 @@ export function country(g) {
     edge = new Outskirts(g, villages, DAY),
     farms = new Homesteads(g, { day: DAY, roads }),
     arena = new Arena(g, edge.homes, DAY),
-    peopled = [sands, vale, woods, ...cities, roads, edge, farms, arena],
+    schools = new Schoolyards(g, edge.homes, DAY), // the houses that keep fighters, before the cities
+    peopled = [sands, vale, woods, ...cities, roads, edge, farms, arena, schools],
     folk = () => peopled.filter(here),
     inside = () => old.deep || vale.rooms.now,
     lift = () => (g.flight?.on ? g.flight.lift : 0);
@@ -136,11 +173,12 @@ export function country(g) {
     [edge, () => lift() < 700],
     [farms, () => lift() < 700],
     [arena, () => arena.on],
+    [schools, () => lift() < LOW && schools.close],
     [ring, () => Math.hypot(eye.x - RING.x, eye.z - RING.z) < 5000 + 2 * lift()],
   ]);
   const lands = [...near.keys()];
   counted.of = id => roads.trade?.s.nodes[id]?.folk ?? null;
-  felled.test = (x, z, r) => edge.outside.test(x, z, r) || g.fallen?.holds(x, z);
+  felled.test = (x, z, r) => edge.outside.test(x, z, r) || g.brothers?.test(x, z, r) || g.fallen?.holds(x, z);
   taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4) || g.fallen?.holds(x, z);
   swept.test = (x, z, kind) =>
     (FUEL.has(kind) && carried(x, z)) ||
@@ -451,6 +489,7 @@ export function country(g) {
     farms,
     habitats: edge.habitats, // near(kind, x, z, r): where an animal of some kind could live
     arena,
+    schools,
     lands,
     peopled,
     here,

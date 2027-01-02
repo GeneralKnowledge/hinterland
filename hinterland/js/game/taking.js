@@ -73,12 +73,14 @@ export function taking(g) {
             : null,
     );
     if (inside()) {
+      const toil = g.vale.rooms.now?.club?.toil;
+      g.shell.offer('strike', toil ? toil.word : 'Strike', toil?.word ? 'hook' : ICON[st.sword]);
       if (g.vale.rooms.now?.club?.boxing) {
         g.shell.offer('block', 'Cover up');
         g.shell.offer('swap', null);
         g.shell.offer('push', 'Swing');
         g.shell.offer('make', null);
-      }
+      } else if (toil) for (const k of ['block', 'swap', 'push', 'make']) g.shell.offer(k, null);
       // whoever lives in a cave can be spoken to there
       const club = g.vale.rooms.now?.club, // or in a cellar behind a pub
         [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort(
@@ -215,6 +217,7 @@ export function taking(g) {
       ...g.artists.hands(st),
       ...g.papermaps.hands(st),
       ...g.bounties.hands(st),
+      ...g.brothers.hands(st),
       ...g.finds.hands(st),
       ...g.quarry.hands(st),
       ...g.drives.hands(st),

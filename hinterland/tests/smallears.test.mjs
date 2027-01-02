@@ -168,7 +168,8 @@ test('now and then one is caught, goes before the judge, and may say who it was 
 test('somebody else who pays is one of the city, for a reason, and wants something', () => {
   const seen = new Set();
   let bought = 0;
-  for (const seed of [1, 2]) {
+  // not every boss ever pays for silence
+  for (let seed = 1; seed <= 2 || (!bought && seed <= 8); seed++) {
     const w = out(seed, 6, { likes: false }),
       { E, T, trade } = w;
     for (let d = 0; d < 5 * 96; d++) {

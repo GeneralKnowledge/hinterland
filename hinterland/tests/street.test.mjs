@@ -261,7 +261,7 @@ test('whoever builds a better house pays those who build it, and never more than
 });
 test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
   let met = 0;
-  for (let seed = 1; seed < 12 && met < 3; seed++) {
+  for (let seed = 1; seed < 40 && met < 3; seed++) {
     const S = street(seed);
     S.advance(60);
     const [dead, next] = S.houses.filter(

@@ -1,5 +1,5 @@
 // What ordinary days look like: who does what, when and why, with nobody playing.
-//   node hinterland/tools/ordinary.mjs day [who=shop|plain|baker|hand] [world=1] [day=40] [days=1]   one person of a street, hour by hour
+//   node hinterland/tools/ordinary.mjs day [who=shop|plain|baker|hand|guard|landlord|reckoner|raker] [world=1] [day=40] [days=1]   one person of a street, hour by hour
 //   node hinterland/tools/ordinary.mjs years [worlds=1-3] [years=4]                                 how varied the days of each kind are, and what changes them
 //   node hinterland/tools/ordinary.mjs changes [worlds=1-3] [years=2]                               what somebody does more and less of when something has happened to them
 // The street is alone here, without its city (js/street/rules.js), 24 doors. Pictures of it in the game: everyday.mjs.
@@ -26,6 +26,7 @@ const { Street, CRAFTS, YEAR } = await import('../js/street/rules.js'),
     baker: (S, p) => S.of(p).trade === 'baker' && S.head(S.of(p)) === p,
     plain: (S, p) => S.age(p) >= 14 && S.of(p).home !== null && !p.learns && (S.of(p).trade === 'spinner' || S.head(S.of(p)) !== p), // prettier-ignore
     hand: (S, p) => ['porter', 'labourer', 'hawker'].includes(S.of(p).trade) && S.head(S.of(p)) === p,
+    ...Object.fromEntries(['guard', 'landlord', 'reckoner', 'raker'].map(t => [t, (S, p) => S.of(p).trade === t && S.head(S.of(p)) === p])), // prettier-ignore
   },
   // what somebody is at in a stretch, in one word
   does = ([, , , , act, more]) => more?.task ?? (more?.in ? 'at home' : act);

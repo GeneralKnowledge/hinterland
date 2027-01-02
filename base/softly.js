@@ -477,13 +477,24 @@ export class Softly {
     const G = court.holder('guard');
     if (
       G &&
-      this.r() < 0.9 * G.just + 0.35 * (R.over === 'bread' ? this.poor : 0.2) - 0.45 * G.greed - 0.25
+      this.r() <
+        0.9 * G.just +
+          0.35 * (R.over === 'bread' ? this.poor : R.over === 'bonds' ? 0.9 * court.bound.share : 0.2) -
+          0.45 * G.greed -
+          0.25
     ) {
       // Half of the guards have a sister who is standing there
-      this.#note('would not strike', { by: G.name, name: by, why: [R.e].filter(Boolean), w: 2 });
+      this.#note('would not strike', {
+        by: G.name,
+        name: by,
+        over: R.over,
+        why: [R.e].filter(Boolean),
+        w: 2,
+      });
       court.dear.moved(G, 0.2);
       S.sour = clamp((S.sour ?? 0) + 0.12, 0, 0.6);
       court.angers(court.house(G), 0.15, R.e);
+      if (R.over === 'bonds') court.bound.answered('refused');
       return 'refused';
     }
     const n = Math.max(1, Math.round(R.heat * 14 * (0.4 + this.r())));
@@ -493,6 +504,7 @@ export class Softly {
     S.fear = Math.min(1, S.fear + 0.2);
     c.trust = tidy(clamp(c.trust - 0.16));
     if (L) court.dear.moved(L, -0.2);
+    if (R.over === 'bonds') court.bound.answered('dead');
     return 'dead';
   }
 }

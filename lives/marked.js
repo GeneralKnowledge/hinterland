@@ -9,7 +9,7 @@ import { marks, wants, stirred, strain, breaks, DID } from '../base/lived.js';
 const YEAR = 96,
   MUCH = 1.8, // how much of somebody is what happened to them, against how they were born
   EVERY = 3, // days between two looks at the same person
-  KINDNESS = { fed: 0.8, takenin: 0.9, healed: 0.6, shown: 0.4, ranhome: 0.8, helped: 0.7, gave: 0.6, tookon: 0.7, brought: 0.6, foundkey: 0.5, forgave: 0.5, lent: 0.3, lentcow: 0.5, broughtout: 0.8, pardoned: 0.7, sat: 0.6 }, // prettier-ignore
+  KINDNESS = { fed: 0.8, takenin: 0.9, healed: 0.6, shown: 0.4, ranhome: 0.8, helped: 0.7, gave: 0.6, tookon: 0.7, brought: 0.6, foundkey: 0.5, forgave: 0.5, lent: 0.3, lentcow: 0.5, broughtout: 0.8, pardoned: 0.7, sat: 0.6, letoffdues: 0.5, boughtfree: 1 }, // prettier-ignore
   TAKEN = {
     keptit: 0.35,
     broke: 0.3,
@@ -75,6 +75,7 @@ export class Marked {
       return is(who, { did: to === p ? one(['stood', 'kept quiet', 'ran', 'wept'], p, 6) : 'watched', living: true, hurt: to === p ? 0.45 : 0, danger: to === p ? 0.45 : 0.1, seen: 0.3, well: to === p ? -0.4 : 0 }); // prettier-ignore
     }
     if (kind === 'bound') return who === p ? is('home', { did: 'left', loss: 0.3, alone: 1, place: undefined }) : null; // prettier-ignore
+    if (kind === 'gavehands') return ours(to) ? is('home', { did: one(['kept quiet', 'stood', 'wept'], p, 7), loss: 0.5, wrong: 0.3, seen: 0.4, well: -0.5 }) : null; // prettier-ignore
     if (kind === 'learned' || kind === 'tookshop') return who === p ? is('the trade', { did: 'held', good: 0.6, seen: 0.6, well: 0.8 }) : null; // prettier-ignore
     if (TAKEN[kind]) {
       if (who === p) return is(d.what ?? 'coin', { did: 'kept quiet', wrong: round(TAKEN[kind] * (0.5 + (b.get(p).temper.dutiful ?? 0.5))), to }); // prettier-ignore

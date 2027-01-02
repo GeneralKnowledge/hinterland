@@ -110,3 +110,29 @@ test('of two walls that meet, the one that is losing runs before all of it is de
   }
   assert.ok(ran > 9, `${ran} ran`);
 });
+test('whoever is struck down while they are falling over still lies somewhere', () => {
+  const b = new Battle({ seed: 3 });
+  for (let i = 0; i < 30; i++) {
+    const m = b.add({ id: i + 1, side: 0, x: i * 9, z: 0, yaw: 0, heart: 1, home: [0, 50] });
+    m.over = { t: 0, name: 'pulledover', long: 1, lies: 2 }; // how brawl.js keeps a fall
+    b.fell(m, { part: 'chest', dx: 0, dz: 1 }, 0.9, null);
+    Object.assign(m, { health: 0.9, bleeds: 0, look: 99, moves: true, lies: 'back' });
+  }
+  for (let i = 0; i < 30 * 40; i++) b.update(1 / 30);
+  for (const m of b.men) assert.ok(Number.isFinite(m.x + m.z + m.yaw));
+});
+test('one of them behind a tree does not stop all the others for ever', () => {
+  const b = new Battle({ seed: 3 }),
+    l = Array.from({ length: 24 }, (_, i) => b.add({ id: i, side: 0, x: i - 12, z: 0, skill: 0.7, heart: 1, yaw: 0 })); // prettier-ignore
+  const those = [0, 1, 2, 3].map(i => b.add({ id: 90 + i, side: 1, x: i, z: -90, skill: 0.5, heart: 1, yaw: Math.PI })); // prettier-ignore
+  b.wall(those, { x: 0, z: -90, yaw: Math.PI, goes: false });
+  const w = b.wall(l, { x: 0, z: 0, yaw: 0, ranks: 3, pace: 0.95 }),
+    tree = { x: w.slots[4].x, z: -12 };
+  for (let t = 0; t < 60; t += 1 / 30) {
+    b.update(1 / 30);
+    // somebody in front of whom the trunk is: it keeps them where they are
+    const m = l[0];
+    if (Math.hypot(m.x - tree.x, m.z - tree.z) < 3) m.z = Math.max(m.z, tree.z + 0.5);
+  }
+  assert.ok(w.z < -30, `they stood still at ${w.z.toFixed(1)}`);
+});

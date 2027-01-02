@@ -56,3 +56,59 @@ test('whoever is sent on at a gate goes somewhere else', () => {
   assert.equal(t.residents.comes('hartholm', { fits }), null);
   assert.ok(t.residents.comes('saltwick', { fits }));
 });
+test('whoever works with something sharp goes to a smith when it is blunt, and goes on badly where there is none', () => {
+  const { shops } = T,
+    benches = () => Object.values(T.s.shops).filter(o => o.c === 'smith' && o.b);
+  days(1);
+  assert.ok(benches().length > 1);
+  const M = t.works.hartholm.store.smithy,
+    all = t.purses.all;
+  for (const o of benches()) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
+  days(50);
+  const l = shops.blunt;
+  assert.ok(l.length > 3, `${l.length} have something blunt`);
+  const w = shops.busy(l[0].i)[0];
+  shops.sharp(l[0].i);
+  assert.ok(shops.busy(l[0].i)[0] > w, 'it goes better with a new one');
+  assert.equal(shops.sells('smith', 3, 18, { name: 'Tam' }), false);
+  for (const o of benches()) (delete o.b.yours, (o.b.shelf = 6));
+  const { b } = benches()[0],
+    till = benches().reduce((n, o) => n + o.b.till, 0);
+  assert.equal(shops.sells('smith', 3, 18, { name: 'Tam' }), true);
+  assert.ok(Math.abs(benches().reduce((n, o) => n + o.b.till, 0) - till - 18) < 0.01);
+  t.purses.take('hartholm', 18); // the one from the farm brought it
+  days(10);
+  assert.ok(shops.blunt.length < l.length / 2, 'and now they have come for theirs');
+  assert.ok(b && M.coin >= 0);
+  assert.ok(Math.abs(t.purses.all - all) < 0.05 * all, 'no coin is made of it');
+});
+test('who dies, marries or is born in the city needs something of a carpenter, and is asked for it', () => {
+  const { shops, houses } = T;
+  days(1);
+  const benches = Object.values(T.s.shops).filter(o => o.c === 'carpenter' && o.b),
+    h = Object.values(houses.homes).find(
+      h => h.k !== 'office' && h.f.filter(p => houses.age(p) > 20).length > 1,
+    ),
+    p = h.f.find(p => houses.age(p) > 20),
+    { name } = houses.person(p),
+    asks = () => shops.waiting.find(q => q.who === name);
+  for (const o of benches) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
+  T.dies(p, 'illness');
+  const q = asks();
+  assert.equal(q.what, 'a coffin');
+  assert.notEqual(q.name, name, 'somebody else of the house asks');
+  days(2);
+  assert.ok(asks(), 'they wait');
+  days(4);
+  assert.ok(!asks(), 'but not for long');
+  const r = h.f.find(k => houses.has(k) && houses.age(k) > 14);
+  houses.notes(h, 'born', 'Pim');
+  for (const o of benches) (delete o.b.yours, (o.b.shelf = 5));
+  days(3);
+  assert.ok(r && !shops.waiting.some(q => q.who === 'Pim'), 'there is a cradle now');
+  const till = () => benches.reduce((n, o) => n + o.b.till, 0),
+    had = till();
+  for (const o of benches) o.b.shelf = 5;
+  assert.ok(shops.sells('carpenter', 5, 34, { name: 'Tam' }), 'and a cart for whoever comes from a farm');
+  assert.ok(Math.abs(till() - had - 34) < 0.01);
+});

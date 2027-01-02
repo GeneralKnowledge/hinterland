@@ -538,6 +538,7 @@ export class Street {
     this.plain = []; // who has a day that is theirs to fill
     for (const h of this.houses) this.#rest(h);
     this.daily.lay(this.plain, { go: (...a) => this.#go(...a), in: (...a) => this.#in(...a), at: (...a) => this.#at(...a), long: (...a) => this.#long(...a) }); // prettier-ignore
+    this.#bell();
     this.bawdy.evening((...a) => this.#go(...a), (...a) => this.#in(...a), (...a) => this.#at(...a)); // prettier-ignore
     this.#evening();
     if (set.haul) this.#at(0.168, 'hauls');
@@ -587,7 +588,7 @@ export class Street {
         this.houses.find(h => h.home === null && this.fit(h).length);
     if (!full.length || !who) return;
     const p = this.fit(who)[0],
-      more = { night: true, slow: 0.95 };
+      more = { night: true, slow: 0.95, task: 'empties', why: 'pits' };
     let u = 0.008;
     for (const h of full.sort(
       (a, b) => this.far(this.door(b), this.set.gate) - this.far(this.door(a), this.set.gate),
@@ -714,7 +715,7 @@ export class Street {
       s.busy[p.id] = 1;
       let u = 0.2;
       for (let i = 0; i < 9; i++) {
-        u = this.#go(p, u, this.on(0.95, set.along.long * (0.95 - i * 0.1)), 'rake', { yaw: 'gutter', barrow: true, slow: 0.9 }); // prettier-ignore
+        u = this.#go(p, u, this.on(0.95, set.along.long * (0.95 - i * 0.1)), 'rake', { yaw: 'gutter', barrow: true, slow: 0.9, task: 'rakes', why: 'foul' }); // prettier-ignore
         this.#at(u + 0.012, 'rake', p.id);
         u += 0.026;
       }
@@ -869,11 +870,19 @@ export class Street {
     let u = 0.19;
     s.party = [p.id, ...men.map(m => m.id)];
     for (const q of l) {
-      const v = this.#go(p, u, this.front(q, 2.1), 'idle-talking', { yaw: this.face(q, true) });
+      const v = this.#go(p, u, this.front(q, 2.1), 'idle-talking', {
+        yaw: this.face(q, true),
+        task: 'collects',
+        why: 'wall',
+        of: this.head(q).name,
+      });
       men.forEach((m, i) =>
         this.#go(m, u, this.front(q, 3.1, i ? 1.1 : -1.1), 'idle-a', {
           yaw: this.face(q, true),
           gear: 'spear',
+          task: 'escorts',
+          why: 'count',
+          of: p.name,
         }),
       );
       this.#at(v + 0.004, 'count', q.id);
@@ -882,41 +891,44 @@ export class Street {
     for (const q of [p, ...men]) this.#in(q, u);
     this.#at(u, 'counted');
   }
-  // Whoever has houses to let walks the street before noon, and stops where rent is owed.
+  // Whoever has houses to let goes before noon to those who owe the rent. What else there is to do about the houses is in ordinary.js.
   #lords() {
-    const { s, set } = this;
+    const { s } = this;
     for (const h of this.houses) {
       const l = this.fit(h).filter(p => this.free(p));
       if (h.home === null || this.rank(h) !== 'seat' || !l.length) continue;
+      const late = this.owns(h)
+        .filter(q => q !== h && q.late > 0)
+        .slice(0, 3);
+      if (!late.length) continue;
       const p = l[0];
       s.busy[p.id] = 2;
       let u = 0.24 + 0.1 * this.r('days');
-      const late = this.houses
-        .filter(q => q.late > 0 && q.home !== null && s.doors[q.home] === h.id)
-        .slice(0, 3);
       for (const q of late) {
-        u = this.#go(p, u, this.front(q, 1.9), 'idle-talking', { yaw: this.face(q, true), slow: 1 });
+        u = this.#go(p, u, this.front(q, 1.9), 'idle-talking', { yaw: this.face(q, true), slow: 1, task: 'duns', why: 'rent', of: this.head(q).name }); // prettier-ignore
         this.#at(u + 0.006, 'asks', h.id, q.id);
         u += 0.014;
       }
-      u = this.#go(p, u, this.on(-1.3, set.along.long * (0.2 + 0.6 * this.r('days'))), 'idle-foldarms', { slow: 0.95 }); // prettier-ignore
-      u = this.#go(p, u + 0.02, this.town(this.r('days')), 'idle-talking', { slow: 1 });
-      this.#in(p, 0.55 + 0.1 * this.r('days'));
+      this.#in(p, u);
     }
   }
-  // Two with a lantern from the bell until dawn, along the street and back.
+  // Two with a lantern from the bell until dawn, along the street and back: of more than two, whoever has slept the longest.
+  // What is left of last night comes first, then their day (ordinary.js lays it out), and after it they go out again.
   #watch(ends) {
-    const { s, set } = this,
-      l = this.houses.filter(h => h.trade === 'guard').map(h => this.fit(h).find(p => !s.busy[p.id] || s.party?.includes(p.id))).filter(Boolean); // prettier-ignore
-    s.watch = l.slice(0, 2).map(p => p.id);
-    l.slice(0, 2).forEach((p, i) => {
+    const { s } = this,
+      theirs = h => this.fit(h).find(p => !s.busy[p.id] || s.party?.includes(p.id)),
+      l = this.houses
+        .filter(h => h.trade === 'guard')
+        .map(theirs)
+        .filter(Boolean);
+    this.nights = Object.keys(ends).map(i => s.people[i]).filter(p => p && s.way[p.id] && p.ill <= 0 && !p.held); // prettier-ignore
+    this.nights.forEach((p, i) => {
       const w = s.way[p.id],
-        end = k => this.on(i ? 1.7 : -1.7, k % 2 ? set.along.long - 5 : 5),
-        more = { light: true, gear: 'spear', slow: 1 };
-      const day = w.splice(1);
-      w[0] = [0, 0, ...(ends[p.id] && s.way[p.id] ? ends[p.id].slice(2, 4) : end(i)), 'idle-a', more];
+        day = w.splice(1),
+        more = this.#rounds();
+      w[0] = [0, 0, ...(ends[p.id]?.slice(2, 4) ?? this.#end(i)), 'idle-a', more];
       let u = 0.004;
-      for (let k = i + 1; u < 0.1; k++) u = this.#go(p, u + 0.006, end(k), 'idle-a', more);
+      for (let k = i + 1; u < 0.1; k++) u = this.#go(p, u + 0.006, this.#end(i, k), 'idle-a', more);
       this.#in(p, u);
       // what they had to do by day comes after that
       for (const [j, e] of day.entries()) {
@@ -924,23 +936,47 @@ export class Street {
         if (e[0] <= last[1]) continue;
         // where some of it is left out they come from somewhere else, and set out in time
         if (w.length > 1 && last !== day[j - 1]) {
-          const from = e[1] - this.#long(p.id, last, e.slice(2, 4)) / (1.25 * set.secs);
+          const from = e[1] - this.#long(p.id, last, e.slice(2, 4)) / (1.25 * this.set.secs);
           if (from <= last[1]) continue;
           e[0] = Math.min(e[0], Math.round(from * 1e5) / 1e5);
         }
         w.push(e);
       }
-      u = BELL - 0.015;
-      if (w.at(-1)[1] > u) return;
+    });
+    const last = p => p.stood ?? -9;
+    s.watch = l
+      .sort((a, b) => last(a) - last(b) || a.id - b.id)
+      .slice(0, 2)
+      .map(p => p.id);
+    this.#at(BELL + 0.02, 'moved on');
+    s.party = null;
+  }
+  #end(i, k = i) {
+    return this.on(i ? 1.7 : -1.7, k % 2 ? this.set.along.long - 5 : 5);
+  }
+  // What one sees of them, and why they look twice tonight.
+  #rounds() {
+    const e = this.s.log.findLast(e => e.kind === 'something is missing' && this.s.d - e.day < 4);
+    return { light: true, gear: 'spear', slow: 1, task: 'watches', why: e ? 'theft' : 'night' };
+  }
+  #bell() {
+    const { s } = this;
+    s.watch = s.watch.filter(id => {
+      const p = s.people[id],
+        w = s.way[id],
+        i = s.watch.indexOf(id),
+        more = this.#rounds();
+      let u = Math.max(BELL - 0.015, w.at(-1)[1]);
+      if (u > 0.95) return false;
+      p.stood = s.d;
       for (let k = i; u < 0.985; k++) {
-        const v = this.#go(p, u + 0.006, end(k), 'idle-a', more);
+        const v = this.#go(p, u + 0.006, this.#end(i, k), 'idle-a', more);
         if (v > 0.996) w.pop();
         u = v;
       }
-      s.busy[p.id] = 1;
+      s.busy[id] = 1;
+      return true;
     });
-    this.#at(BELL + 0.02, 'moved on');
-    s.party = null;
   }
   // What everybody does who has nothing in particular to do.
   #rest(h) {

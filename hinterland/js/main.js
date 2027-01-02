@@ -30,6 +30,7 @@ import { cities } from './cities.js';
 import { Paving } from './paving.js';
 import { tidy } from './steading.js';
 import { swept } from './crossings.js';
+import { swept as walled } from './schoolplots.js';
 import { ground as cover, FOOT } from './shade.js';
 import { tell } from 'base/surely.js';
 import { forest, growing, floorOf } from './grows.js';
@@ -52,6 +53,7 @@ import { Artists } from './artists.js';
 import { Gallery } from './gallery.js';
 import { PaperMaps } from './papermaps.js';
 import { Bounties } from './bounties.js';
+import { Brothers } from './brothers.js';
 import { Lying } from './lying.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
@@ -213,6 +215,7 @@ const sound = new Sound(),
       CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 345 && cities[c.id].outside(x - c.x, z - c.z) < 20) ||
       tidy(x, z) ||
       swept(x, z, 3) ||
+      walled(x, z, 3) ||
       loneNear(x, z, 10).length > 0 ||
       hallowed(x, z) ||
       lain(x, z),
@@ -360,6 +363,7 @@ join(g, { artists: new Artists(g) }); // and what others have
 join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way
 join(g, { gallery: new Gallery(g) }); // what that looks like
 join(g, { bounties: new Bounties(g) }); // who is wanted, and what to do about it
+join(g, { brothers: new Brothers(g) }); // the houses of sworn brothers, and what one leaves with them
 join(g, { evening: new Evening(g) }); // one's own fire, and whoever happens upon it
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together

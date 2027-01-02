@@ -23,6 +23,8 @@ export const TOOLS = {
   spear: { one: 'a spear', coin: 8, mend: 2, iron: 1 },
   pans: { one: 'pans and a spit', coin: 8, mend: 3, iron: 1 },
   peel: { one: 'a peel and a trough', coin: 7, mend: 2, iron: 0 },
+  hammer: { one: 'a hammer and tongs', coin: 7, mend: 2, iron: 1 },
+  saw: { one: 'a saw and a plane', coin: 8, mend: 2, iron: 1 },
   loom: { one: 'a loom', coin: 26, mend: 4, iron: 0 },
 };
 export const edge = v => (v > 0.7 ? 'good' : v > 0.35 ? 'worn' : v > 0 ? 'nearly done for' : 'broken');

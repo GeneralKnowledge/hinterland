@@ -115,6 +115,7 @@ export class Purses {
       sum(s.kept ?? []) +
       sum(s.gangs) +
       sum(s.pedlars?.list ?? []) +
+      (this.trade.sworn?.coin ?? 0) + // in the chests of sworn brothers (sworn.js)
       sum(s.road ?? []);
     for (const N of Object.values(s.nodes)) {
       const { tavern, smithy, stable } = N.works?.store ?? {};
@@ -122,7 +123,8 @@ export class Purses {
         sum(N.edge?.homes ?? []) +
         sum([tavern, smithy, stable]) +
         sum(N.works?.inn?.folk ?? []) +
-        (N.pit ? N.pit.house.coin + N.pit.you.due : 0);
+        (N.pit ? N.pit.house.coin + N.pit.you.due : 0) +
+        (N.school ? (N.school.house?.coin ?? 0) + (N.school.you.due ?? 0) : 0);
     }
     // and in the tills (counter.js)
     for (const o of Object.values(s.thousand ?? {}))

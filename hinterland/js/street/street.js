@@ -4,6 +4,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { smooth, lerp, hash } from 'base/random.js';
 import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
+import { DOES } from 'base/ordinary.js';
 import { carrying } from 'base/trades.js';
 import { beside } from 'base/townplan.js';
 import { halfOf } from 'base/townfill.js';
@@ -27,6 +28,8 @@ const TAU = Math.PI * 2,
   many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const WHAT = { grain: 'a sack of grain', wood: 'firewood', yarn: 'a bale of yarn', leather: 'hides', clay: 'a sack of clay', tallow: 'tallow', staves: 'staves' }; // prettier-ignore
 
+// Where in a house somebody is who is at something indoors (`room` in ordinary.js), as base/athome.js calls it.
+const ROOM = { cook: 'cook', table: 'table', hearth: 'hearth', sleep: 'hearth', does: 'does' };
 export class StreetLife {
   // gate: which of the city's, along: the street from it (Site.street in ../cities.js), names: what people are called
   constructor(city, { gate, along, names }) {
@@ -427,7 +430,10 @@ export class StreetLife {
       if (w) Object.assign(o, w);
     }
     o.exact = false;
-    o.time = !go && more?.toss ? (u - t1) * city.secs : undefined; // so that the arm and what flies keep together
+    // so that the arm and what flies keep together, and two who greet each other do it at once; and what is over in a moment is done again after a while
+    const round = !go && more?.task && DOES[more.task]?.act === act && DOES[more.task].round;
+    o.time = !go && (more?.toss || more?.greets) ? (u - t1) * city.secs : round ? ((u - t1) * city.secs) % round : undefined; // prettier-ignore
+    o.seat = (!go && more?.seat) || undefined;
     o.go = go;
     o.act = go ? null : act;
     o.gear = { spear: GEAR.spear, tool: GEAR.tool }[more?.gear] ?? GEAR.none;
@@ -444,6 +450,7 @@ export class StreetLife {
     else if (more?.light) o.act = 'lantern';
     else if (go && (more?.barrow || more?.night)) o.act = 'barrow';
     else if (go && more?.bucket) o.act = 'bucket';
+    else if (go && more?.carries) o.act = more.carries;
     o.hid = (!go && !!more?.in) || p.held > 0 || (!go && more?.toss === 'window' && !this.slops.window(p));
     o.more = more;
     return o;
@@ -549,18 +556,19 @@ export class StreetLife {
   // Behind the door that is open those are to be seen who are at home, at what the hour has them do.
   #home(l) {
     const { city, street, u } = this,
-      now = city.g.indoors?.now,
+      inn = city.g.indoors?.now,
       t = street.now * city.secs,
       dt = Math.max(0, Math.min(0.2, t - (this.saw ?? t))),
-      [name, i] = now?.h.id.split(':') ?? [];
+      [name, i] = inn?.h.id.split(':') ?? [];
     this.saw = t;
     const h = name === city.name ? this.owner(+i)?.house : null;
     if (!h) return;
     const meal = (u > DAWN && u < 0.19) || (u > 0.7 && u < 0.79),
       e = new Map(l.filter(e => h.folk.includes(e.m.id) && this.home(e.m.id)).map(e => [e.m.id, e])),
+      now = id => street.s.way[id]?.findLast(w => w[0] <= street.s.u)?.[5],
       cook = [...e.keys()].find(i => street.age(street.s.people[i]) > 13),
-      at = [...e.keys()].map(id => ({ id, at: this.sleeps(id) ? 'sleep' : u > 0.64 && u < 0.7 && id === cook ? 'cook' : meal ? 'table' : 'hearth', secs: 99, eats: !h.hungry })); // prettier-ignore
-    for (const { id, ...q } of this.inside.update(now, dt, at)) {
+      at = [...e.keys()].map(id => ({ id, does: now(id), secs: 99, eats: !h.hungry })).map(q => ({ ...q, at: this.sleeps(q.id) ? 'sleep' : ROOM[q.does?.room] ?? (u < DAWN + 0.012 ? 'does' : u > 0.64 && u < 0.7 && q.id === cook ? 'cook' : meal ? 'table' : 'hearth'), act: q.does?.room === 'does' ? DOES[q.does.task].act : u < DAWN + 0.012 ? 'dresses' : undefined })); // prettier-ignore
+    for (const { id, ...q } of this.inside.update(inn, dt, at)) {
       const { o } = e.get(id);
       Object.assign(o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { hid: false, exact: true }); // prettier-ignore
       e.get(id).load = null;

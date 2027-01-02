@@ -94,6 +94,7 @@ export class Village {
     this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
+    this.L.ordinary.begin(); // what they do on any day, and why (lives/ordinary.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     more(this.L, { past }); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home, somebody from a far land (lives/more.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
@@ -331,6 +332,7 @@ export class Village {
     const { L, b, world } = this,
       { at, rest } = L;
     this.done = b.day;
+    this.g.edge?.customs?.anew(); // what they are at today is known now
     this.#tidings();
     this.#known();
     if (!rest.house) this.#housed(true);

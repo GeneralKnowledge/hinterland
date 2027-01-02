@@ -9,10 +9,12 @@
 import { Leaf } from 'base/leaf.js';
 import { hash } from 'base/random.js';
 import { YEAR } from 'base/world.js';
+import { range } from 'base/paces.js';
 import { LITTER, body, bloodOf, bred, colour, crossed, found, hopes, merit, ofHorse, paint, sheIs, traits, wolfish, young } from 'base/strain.js'; // prettier-ignore
 
 const { floor, round, hypot, max, min } = Math,
   up = s => s[0].toUpperCase() + s.slice(1),
+  kmh = v => round(3.6 * v),
   REACH = 40, // metres within which two of them are together
   WINTER = new Set(['horse', 'donkey', 'camel', 'goat', 'sheep', 'goose']), // nothing comes of it then
   ROUND = new Set(['cow', 'sheep', 'goat', 'pig', 'goose', 'donkey', 'camel']),
@@ -281,7 +283,22 @@ export class Breeding {
     const t = traits(c.kind, c.genes),
       l = (SHOWN[body(c.kind).gives] ?? []).filter(([k]) => c.she || !['milk', 'cream'].includes(k));
     return [
-      ...l.map(([k, text]) => ({ text, mark: min(1, max(-1, (t[k] - 1) / (k === 'pace' ? 0.2 : 0.6))) })),
+      ...l.map(([k, text]) => ({
+        text,
+        mark: min(
+          1,
+          max(
+            -1,
+            (t[k] - 1) /
+              (k === 'pace'
+                ? t.pace > 1
+                  ? range(c.kind, c.genes.wolf).best / range(c.kind, c.genes.wolf).usual - 1
+                  : 0.3
+                : 0.6),
+          ),
+        ),
+      })),
+      ...(l.some(([k]) => k === 'pace') ? [{ text: `Flat out it does ${kmh(t.top)} km/h. Most do ${kmh(range(c.kind, c.genes.wolf).usual)}, and none was ever known to do more than ${kmh(range(c.kind, c.genes.wolf).best)}.` }] : []), // prettier-ignore
       { text: 'How easy it is to handle', mark: min(1, max(-1, 2 * t.calm - 1)) },
       { text: `It eats ${parts(t.feed - 1, 0.6)}.` },
     ];
@@ -347,7 +364,7 @@ export class Breeding {
       near = H.colours.slice(0, 5).map(([w, k]) => `${w} (${k > 0.9 ? 'nearly all' : k > 0.6 ? 'most' : k > 0.4 ? 'about half' : k > 0.18 ? 'about a quarter' : k > 0.07 ? 'one in ten' : 'hardly ever'})`); // prettier-ignore
     l.push({ text: `${o.name ? `${o.name}. ` : ''}${this.says(o)}` }, ...this.#bars(o));
     l.push({ head: 'What may come of it' });
-    l.push({ text: `${kind === 'mule' ? 'A mule. ' : ''}Between ${cm(H.high[0])} and ${cm(H.high[1])} cm at the shoulder. ${up(near.join(', '))}.${H.wolf && bloodOf(kind) === 'dog' ? ` ${up(wolfish(H.wolf))}.` : ''}`, small: `After ${LITTER[she.kind].carry} days. Each of them gets half of what it is from either side, and no two the same half.` }); // prettier-ignore
+    l.push({ text: `${kind === 'mule' ? 'A mule. ' : ''}Between ${cm(H.high[0])} and ${cm(H.high[1])} cm at the shoulder${(SHOWN[body(kind).gives] ?? []).some(([k]) => k === 'pace') ? `, and ${kmh(H.top[0])} to ${kmh(H.top[1])} km/h flat out` : ''}. ${up(near.join(', '))}.${H.wolf && bloodOf(kind) === 'dog' ? ` ${up(wolfish(H.wolf))}.` : ''}`, small: `After ${LITTER[she.kind].carry} days. Each of them gets half of what it is from either side, and no two the same half.` }); // prettier-ignore
     if (kin) l.push({ text: kin });
     if (fee > this.g.st.bag.coin) l.push({ text: 'You have not got that much.' });
     else

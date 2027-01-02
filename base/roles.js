@@ -43,6 +43,12 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=by/name gets=to/of place=node', 'the slate was full|threw in together'],
     ['actor=by/name place=node', 'out on the street|found a room|knew nothing else|their beer is free'],
     ['actor=to/of hit=by/name place=node', 'left at the door'],
+    // children who are paid to look and listen (hinterland/js/smallears.js)
+    ['actor=by/name place=node', 'pays the street children|pays them no longer|has children in pay'],
+    ['actor=by hit=to/name place=node', 'emptied by night|sung in the streets'],
+    ['actor=by/name hit=to/of place=node', 'child was caught at it'],
+    ['hit=by/name gets=to place=node', 'paid to keep it quiet'],
+    ['actor=by/name gets=to about=about/of place=node', 'a child came back'],
     ['actor=to/of gets=by/name place=node', 'given a bed|put to a trade'],
     ['actor=by/name owner=mind/of place=node', 'known by it|had it from elsewhere|grew like them'],
     [

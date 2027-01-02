@@ -706,6 +706,18 @@ His wish: begging, shoe shiners, children who steal and run from the orphanage, 
 - **One is asked before one is judged.** Whoever catches a child with a hand in their purse can take it back, let it go, ask why, call the guard, or find them a bed or a master.
 - What happens to children stays small and is never shown being cruel.
 
+## Children who look and listen (Reuben, 2 January 2027)
+
+His wish: bribe the street children to spy, find things out and steal; one child for one thing, or in time an army of them for something elaborate; somebody in the city who does this, as a spymaster would.
+
+- **What they bring is so.** Who stole what, who takes from the treasury, what a letter said before it was changed: all of it stood in the books already, and can be used where it could be used before (at court, with the judge, with whoever did it). A child may come back with nothing, because it was afraid, or because somebody else pays it as well.
+- **Coin is not trust.** A child one has never given anything does not go. One who has been treated well says less when it is caught, and tells one when another has been bought.
+- **Many can do what one cannot:** empty a house in a night, sing a true thing about somebody at court until the judge has to hear it, be seen everywhere so that the guards look in the wrong place. Those with a bed in the orphanage come too, by the window.
+- **It goes on while one is away,** for as long as they are paid.
+- **The other one who pays is nobody invented.** It is somebody who slept behind the ovens as a child and has coin now, or whoever keeps the ruler's door. They want coin from those with something to hide, or to be somebody who knows. They play by the same rules, can find out what one has done oneself, and one can pay, join or show them.
+- **Anybody with a purse can send a child** (`employs`), so that gangs and houses need no second set of spies.
+- A caught child goes before the judge as any other child does: a master or a bed, nothing worse.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

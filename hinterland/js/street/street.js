@@ -5,6 +5,7 @@ import { smooth, lerp, hash } from 'base/random.js';
 import { wet } from 'base/climate.js';
 import { AtHome } from 'base/athome.js';
 import { carrying } from 'base/trades.js';
+import { inTown } from 'base/clothes.js';
 import { beside } from 'base/townplan.js';
 import { halfOf } from 'base/townfill.js';
 import { spare } from 'base/spare.js';
@@ -443,6 +444,15 @@ export class StreetLife {
     else if (more?.light) o.act = 'lantern';
     else if (go && (more?.barrow || more?.night)) o.act = 'barrow';
     else if (go && more?.bucket) o.act = 'bucket';
+    // and whoever has both hands free may have a basket on their arm or something on their back that day
+    const hands = o.act === null || /^(idle|talk|head|listen)/.test(o.act);
+    if (hands && o.gear === GEAR.none && !more?.begs && !more?.night && m.rank !== 'seat') {
+      const h = street.of(p);
+      if (h && h.trade !== 'guard' && street.age(p) > 13) {
+        const has = inTown(FIRST + m.id, h.trade, street.now);
+        if (has && (has === 'pack' || o.act !== 'idle-foldarms')) o.gear = GEAR[has];
+      }
+    }
     o.hid = (!go && !!more?.in) || p.held > 0 || (!go && more?.toss === 'window' && !this.slops.window(p));
     o.more = more;
     return o;

@@ -796,6 +796,7 @@ export class Pit {
       L = ids[1 - e.won],
       [w, l] = [W, L].map(id => this.man(id));
     Object.assign(b, { won: e.won, how: e.how, round: e.round });
+    if (e.how !== 'did not come') this.back.work.spills();
     // the purse: more for whoever is known, little for whoever was picked up in the street, and what is owed comes off first
     const purse = (id, m, n) => {
       const paid = min(n, floor(house.coin)),
@@ -860,6 +861,7 @@ export class Pit {
     }
     this.counts(b, e.won, e.how);
     this.calls.settled(b);
+    this.back.name.after(b, e, W, L);
     if (b.guest) {
       // at home it is known by the evening of the next day
       const at = this.trade.works[b.guest]?.pit,
@@ -998,6 +1000,7 @@ export class Pit {
       id = [b.a, b.b][b.throws.who],
       m = this.man(id);
     s.sold = { day: s.night?.day ?? floor(this.day), id };
+    this.back.name.whispers(id);
     // they want their coin back, and they want him
     for (const [who, side, n] of b.bets) {
       const p = side === b.throws.who && this.person(who);

@@ -7,6 +7,11 @@
 //     'knows'             a friend, about tonight's other one: { foe, of: [what is so about them] }
 //     'back'              they did not go down: whoever paid them wants it back, { n }. 'pays': they did, and here is the rest
 //     'turn'              whose turn it is with the water, the sand or the pot is known to everybody: { what } (pitday.js)
+//     'loan'              somebody who likes them and has nothing left asks for { n } (pitkeep.js)
+//     'corner'            somebody who boxes tonight would like to have them behind them
+//     'dares'             somebody has chalked up their name beside that of whoever plays: { why: 'sore' | 'name' } (pitname.js)
+//     'gift'              somebody had coin on them and has won by it: { n }. 'patron': somebody would pay for their bread as long as they win
+//     'brass'             a friend has something for them that goes under the rag, because tonight's other one is so much better
 //     'did'               it was theirs, and somebody else has done it: { what }
 //     'again'             somebody with whom they have practised a few times wants to, again: { how: 'spars' | 'hard' | 'feet' | 'drill', what: for a drill (practice.js), n: how often they have }
 //     'after'             whoever they have boxed tonight: { won: whether whoever plays has, how: 'hand' | 'spits' | 'laughs' }
@@ -50,6 +55,8 @@ export class Calls {
   // How whoever they have boxed comes up to them.
   #how(id) {
     if (!this.s.last?.won) return 'laughs';
+    // nobody takes the hand of somebody who had brass in it
+    if (this.back.name.of('you').fair < -0.2) return 'spits';
     return this.pit.dials(id).bold > 0.55 && this.back.likes(id, 'you') < 0 ? 'spits' : 'hand';
   }
   #since(kind) {
@@ -81,6 +88,9 @@ export class Calls {
     if (last && !last.said && this.day - last.day < 2 && pit.man(last.foe)) {
       return { kind: 'after', id: last.foe, won: last.won, how: this.#how(last.foe) };
     }
+    const { name } = back;
+    if (hour > 0.5 && name.gift && free('gift')) return { kind: 'gift', ...name.gift };
+    if (hour > 0.5 && last?.won && this.day - last.day < 1 && this.#since('patron') > 3 && name.offers) return { kind: 'patron', id: name.offers }; // prettier-ignore
     if (hour > 0.47) return null;
     const { work } = back;
     if (work.s.missed && free('did')) {
@@ -88,13 +98,44 @@ export class Calls {
       if (well(id)) return { kind: 'did', id, what: work.s.missed };
     }
     const mine = JOBS.find(j => work.who[j] === 'you' && work.left[j] > 0.5);
-    if (mine && hour > 0.055 && hour < WORK[mine].due - 0.03 && !work.hands && free('turn') && best) return { kind: 'turn', id: this.#sorted(-1).find(well) ?? best, what: mine }; // prettier-ignore
+    if (mine && hour > 0.055 && hour < WORK[mine].due - 0.03 && !work.hands && !work.errand && free('turn') && best) return { kind: 'turn', id: this.#sorted(-1).find(well) ?? best, what: mine }; // prettier-ignore
     if (best && back.likes(best, 'you') > 0.25 && !s.had.shows && back.you.worn < 0.6 && hour < 0.44 && well(best)) return { kind: 'shows', id: best }; // prettier-ignore
     const P =
       hour > 0.235 && hour < 0.43 && !back.enough && !back.spent && free('again') && this.#partner(foe);
     if (P) return P;
-    if (worst && hour > 0.24 && back.likes(worst, 'you') < -0.25 && this.#since('place') > 2 && well(worst)) return { kind: 'place', id: worst }; // prettier-ignore
-    if (open && foe && hour > 0.3 && !s.deal && this.#since('falls') > 3) {
+    const { keep } = back;
+    if (hour > 0.25 && hour < 0.44 && this.#since('loan') > 3 && keep.asks) return { kind: 'loan', ...keep.asks }; // prettier-ignore
+    if (hour > 0.37 && free('corner')) {
+      const id = keep.calls();
+      if (id) return { kind: 'corner', id, foe: [keep.bout(id).a, keep.bout(id).b].find(o => o !== id) };
+    }
+    if (worst && hour > 0.24 && back.likes(worst, 'you') < -0.25 && this.#since('place') > 2 && well(worst)) return { kind: 'place', id: worst, friend: this.#sorted(-1).find(id => id !== worst && back.likes(id, 'you') > 0.45 && well(id)) }; // prettier-ignore
+    if (hour > 0.27 && hour < 0.43 && !b && this.#since('dares') > 2 && name.challenger) return { kind: 'dares', id: name.challenger, why: back.likes(name.challenger, 'you') < -0.2 ? 'sore' : 'name' }; // prettier-ignore
+    if (
+      open &&
+      foe &&
+      hour > 0.32 &&
+      this.#since('brass') > 4 &&
+      !b.with &&
+      !b.hides?.[this.#side(b)] &&
+      name.of('you').fair > -0.2 &&
+      pit.dials(foe).skill > back.you.skill + 0.12
+    ) {
+      const id = this.#sorted(-1).find(
+        id => id !== foe && back.likes(id, 'you') > 0.2 && name.of(id).fair < 0.2,
+      );
+      if (id && this.#h(id, 4) < 0.35) return { kind: 'brass', id, foe };
+    }
+    // whoever is known to have done it is asked again, and whoever is known for not doing it is left alone
+    const N = name.of('you');
+    if (
+      open &&
+      foe &&
+      hour > 0.3 &&
+      !s.deal &&
+      N.fair < 0.35 &&
+      this.#since('falls') > (N.sold > 0.2 ? 1 : 3)
+    ) {
       const T = this.#pays();
       if (T) return { kind: 'falls', ...T };
     }
@@ -103,6 +144,9 @@ export class Calls {
       if (id) return { kind: 'knows', id, foe, of: this.sees(foe) };
     }
     return null;
+  }
+  #side(b) {
+    return [b.a, b.b].indexOf('you');
   }
   // Somebody who could lose more on them than it costs to be sure: one of those who bet there, and has it.
   #pays() {
@@ -113,7 +157,7 @@ export class Calls {
     return id ? { id, n: 2 * floor(min(16, max(6, coin(id) / 3)) / 2) } : null;
   }
   // What one can know about somebody who boxes, if one has seen them do it: what matters most first.
-  sees(id) {
+  sees(id, most = 2) {
     const d = this.pit.dials(id),
       m = this.pit.man(id);
     return [
@@ -132,7 +176,7 @@ export class Calls {
     ]
       .filter(e => e[1] > 0.25)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
+      .slice(0, most)
       .map(e => e[0]);
   }
 
@@ -148,6 +192,12 @@ export class Calls {
     this.s.deal = { by: id, got, rest: n - got, day: this.day };
     return got;
   }
+  // What a friend has put into their hand: it is seen sometimes, and then everybody has seen it (boxing.js).
+  takes({ id }) {
+    const b = this.bout;
+    this.back.turns(id, 'you', 0.06);
+    return !!b && this.pit.hides(b, 'knuckles');
+  }
   // They went down, and somebody keeps a promise.
   pays() {
     const { deal } = this.s,
@@ -155,6 +205,8 @@ export class Calls {
       n = min(deal.rest, floor(p?.coin ?? 0));
     if (p) p.coin -= n;
     this.back.purse.coin += n;
+    // three of those who were told had each told only one
+    if (this.#h(deal.by, 5) < 0.35) this.back.name.whispers('you');
     this.s.deal = null;
     return n;
   }
@@ -201,8 +253,10 @@ export class Calls {
     work.gives(what);
   }
   // Somebody wants their place at the table. Whoever stays has made one enemy more of an enemy, and the others have seen it.
-  stays(id) {
-    this.back.turns(id, 'you', -0.12);
+  // friend: somebody has got up behind them.
+  stays(id, friend) {
+    if (friend) this.back.turns(id, friend, -0.1);
+    this.back.turns(id, 'you', friend ? -0.05 : -0.12);
     for (const o of this.back.lives) if (o !== 'you' && o !== id && this.back.likes(o, id) < 0.1) this.back.turns(o, 'you', 0.1); // prettier-ignore
   }
   moves(id) {
@@ -219,6 +273,7 @@ export class Calls {
     const { back, s } = this,
       meant = yes && this.#how(id) !== 'spits';
     back.turns(id, 'you', yes ? 0.34 : -0.15);
+    yes ? back.name.shook('you') : back.name.refused('you');
     // whoever has meant it does not come the same night; whoever has spat still may
     if (!meant) return;
     s.shook = { id, day: this.day };

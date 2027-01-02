@@ -261,7 +261,10 @@ class Boxer {
   // So many bars. Whoever knows how needs less for the same.
   #costs(bars) {
     return (
-      (bars / BARS) * (1.3 - 0.4 * this.o.skill) * (1.15 - 0.3 * this.o.tough) * (1 - 0.05 * this.knows.breath)
+      (bars / BARS) *
+      (1.3 - 0.4 * this.o.skill) *
+      (1.15 - 0.3 * this.o.tough) *
+      (1 - 0.05 * this.knows.breath)
     );
   }
   spends(bars) {
@@ -1821,6 +1824,21 @@ export class Bout {
   }
   tells(what, who, hard = 0, part) {
     if (this.news.length < 80) this.news.push({ what, who: who?.i, hard, part, t: this.t });
+  }
+  // Somebody at the corner of the ith, between two rounds: 'water', 'wipes' what runs into the eyes, 'shuts' what is open, or a word, 'waits' or 'goes', which lasts for the
+  // next round. Returns false if nobody sits there just now.
+  helps(i, what) {
+    const m = this.men[i],
+      H = m?.hurt;
+    if (!m || this.stage !== 'rests' || m.mode !== 'corner') return false;
+    m.bold ??= m.o.bold;
+    if (what === 'water') m.wind = min(1, m.wind + 0.16);
+    else if (what === 'wipes') for (const k of ['eyeL', 'eyeR']) H[k] = max(min(H[k], 0.1), H[k] - 0.18);
+    else if (what === 'shuts') {
+      for (const k of ['browL', 'browR']) H[k] *= 0.6;
+      m.bleeds *= 0.4;
+    } else m.o.bold = clamp(m.bold + { waits: -0.3, goes: 0.3 }[what], 0, 1);
+    return true;
   }
   // Goes on by dt seconds, in steps that are always the same.
   step(dt) {

@@ -13,10 +13,14 @@
 //   partner(id)            { n: how often, last: day, off: how often they said no }; teaches(id): what can be learnt from that one; lacks: what they want most
 //   clears(n)              so much of s.you.debt is paid
 //   news                   what whoever plays wakes up to: [{ what, by, to, stopped }], until it is read
+//   keep                  the house and the others, besides boxing: loans, things, whoever lies there, the evening's work (pitkeep.js)
+//   name                   what is said of each of them, who has called whom out, who pays for whoever wins (pitname.js)
 //   work                   what there is to do there every day, and who does it (pitday.js). washes(), eats(hour), tidies(): a morning, as far as it is worth anything
 // In s.back (Pit), plain data.
 import { hash } from './random.js';
 import { Chores, FOUL } from './pitday.js';
+import { Keep } from './pitkeep.js';
+import { Name } from './pitname.js';
 import { ENOUGH, OTHER, fades, learns, shows, strains, wants } from './practice.js';
 
 const { min, max, floor, exp, round } = Math,
@@ -33,6 +37,7 @@ const HOUSE = 0.08, // what the house keeps (CUT in pit.js)
   LEARNS = { sack: ['skill', 0.012], stones: ['strong', 0.014], sand: ['tough', 0.014], rope: ['quick', 0.014], spars: ['skill', 0.022] }, // prettier-ignore
   TOPS = { skill: 0.88, strong: 0.85, tough: 0.85, quick: 0.85 };
 
+const pitfit = (pit, id) => pit.fit(pit.man(id));
 export class Back {
   constructor(pit) {
     this.pit = pit;
@@ -46,6 +51,8 @@ export class Back {
       you: null,
     };
     this.work = new Chores(this);
+    this.keep = new Keep(this);
+    this.name = new Name(this);
   }
   r() {
     return this.pit.r();
@@ -99,6 +106,8 @@ export class Back {
     s.barred = false;
     this.#body();
     this.work.dawn(day, pit.s.night?.bouts.length ?? 2);
+    this.keep.dawn(day);
+    this.name.dawn(day);
     this.#kept(day);
     this.#takers();
     // and what somebody lies awake over tonight
@@ -197,14 +206,19 @@ export class Back {
   get dials() {
     const { you: y } = this,
       // bread that is paid for and has not been eaten is of no use to anybody
-      fed = !y.ate || (y.had && !y.had.length) ? 0.12 : 0;
-    return { skill: y.skill, strong: y.strong, tough: y.tough, quick: y.quick, heart: 0.75, bold: 0.6, tall: 1, worn: min(0.9, y.worn + 0.25 * y.sick + fed), wind: clamp(1 - 0.35 * y.sick - 0.1 * y.today - fed), hurt: { ...y.hurt }, knows: { ...y.knows } }; // prettier-ignore
+      fed = this.keep.has('meat') ? -0.05 : !y.ate || (y.had && !y.had.length) ? 0.12 : 0;
+    return { skill: y.skill, strong: y.strong, tough: y.tough, quick: y.quick, heart: 0.75, bold: 0.6, tall: 1, worn: max(0, min(0.9, y.worn + 0.25 * y.sick + fed)), wind: clamp(1 - 0.35 * y.sick - 0.1 * y.today - fed), hurt: { ...y.hurt }, knows: { ...y.knows } }; // prettier-ignore
   }
   // What a bout has left of them. m: one of Bout.men
   comes(m) {
     const { you: y } = this;
     y.worn = min(1.2, m.worn);
-    y.hurt = Object.fromEntries(Object.entries(m.hurt).filter(e => e[1] > 0.05).map(([k, v]) => [k, round(v * 100) / 100])); // prettier-ignore
+    // whoever had something decent wound round them has more of their hands left
+    const had = { ...y.hurt },
+      rags = this.keep.uses('rags'),
+      kept = (k, v) =>
+        rags && /hand/.test(k) && v > (had[k] ?? 0) ? (had[k] ?? 0) + 0.55 * (v - (had[k] ?? 0)) : v;
+    y.hurt = Object.fromEntries(Object.entries(m.hurt).filter(e => e[1] > 0.05).map(([k, v]) => [k, round(kept(k, v) * 100) / 100])); // prettier-ignore
     y.skill = min(TOPS.skill, y.skill + 0.012); // nothing teaches as that does
     if (m.did) this.does(m.did, 1.3);
   }
@@ -212,14 +226,20 @@ export class Back {
     const { you: y, s } = this,
       well = y.ate ? 1 : 0.5,
       // what is open closes sooner on whoever has washed, and later where the sand is foul. had: undefined on a day that nobody has lived through
+      friend = Object.values(y.hurt).some(v => v > 0.35) && this.allies('you').find(id => pitfit(this.pit, id)), // prettier-ignore
+      salve = Object.keys(y.hurt).some(k => /cut|brow|cheek/.test(k)) && this.keep.uses('salve') ? 1.5 : 1, // prettier-ignore
       clean = !y.had || (y.washed ? 1.15 : 0.75) * (this.work.sand > FOUL ? 0.75 : 1);
-    y.worn = round(100 * y.worn * (1 - (y.tidy ? 0.68 : 0.6) * well)) / 100;
+    y.worn =
+      round(100 * y.worn * (1 - ((y.tidy ? 0.68 : 0.6) + (this.keep.has('blanket') ? 0.07 : 0)) * well)) /
+      100;
+    if (friend) s.news.push({ what: 'nursed', by: friend, to: 'you' });
     for (const k in y.hurt)
       if (
         (y.hurt[k] -=
           (/hand/.test(k) ? 0.13 : /eye/.test(k) ? 0.35 : 0.24) *
-          well *
-          (/cut|brow|cheek/.test(k) ? +clean : 1)) < 0.05
+            well *
+            (/cut|brow|cheek/.test(k) ? clean * salve : 1) +
+          (friend ? 0.05 : 0)) < 0.05
       )
         delete y.hurt[k];
     y.sick = max(0, y.sick - 0.6);

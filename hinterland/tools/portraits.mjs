@@ -8,7 +8,7 @@ const [dir, which, until] = process.argv.slice(2),
   BEGAN = 300,
   year = day => Math.floor((day - BEGAN) / YEAR) + 1,
   // told whenever they happen, as often as it may be
-  GREAT = 'war,peace,taken,crowned,overthrown,slain,regent,riot,put down,left empty,settled,came among them,came to court,bad harvest,had a crown made,became a town,went over,sacked,burnt,fell upon,was made one,toppled,put to death,killed the beast,figure,decreed,became a hamlet,a prophet came'.split(','), // prettier-ignore
+  GREAT = 'war,laid siege,stormed the city,siege given up,opened to them,is the law now,settled by two,school rising,it was a man,made a claw,rose against them,torn down,opened a house,joined the horde,it was settled,peace,taken,crowned,overthrown,slain,regent,riot,put down,left empty,settled,came among them,came to court,bad harvest,had a crown made,became a town,went over,sacked,burnt,fell upon,was made one,toppled,put to death,killed the beast,figure,decreed,became a hamlet,a prophet came'.split(','), // prettier-ignore
   files = fs.readdirSync(dir).filter(f => /^\d+\.jsonl$/.test(f)).sort((a, b) => parseInt(a) - parseInt(b)), // prettier-ignore
   W = files.map(f => {
     const w = { seed: +f.split('.')[0], d: [], s: [], t: [] };

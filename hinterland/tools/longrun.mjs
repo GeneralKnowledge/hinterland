@@ -5,6 +5,7 @@
 //       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was), or is in two places (`w`): tools/persons.mjs reads those
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
 //   Instead of numbers, names of worlds that were kept to begin in (js/worlds.js): then they go on from there, and only what is new is written down.
+//   AT=<day> as well: that morning too, as <folder>/<world>-day<day>.json.gz, and the run ends there. Living on from the end of a year may come out otherwise than the run did, so this is the sure way
 //   KEEP=<folder> puts the whole game away as well at the end of every year, as <folder>/<world>-<year>.json.gz: one can go on from there, or walk into it (tools/worlds.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ const [dir, a = '1-8', years = '4', once = '3'] = process.argv.slice(2),
   seeds = Object.keys(ids).length ? Object.keys(ids).map(Number) : to ? Array.from({ length: to - from + 1 }, (_, i) => from + i) : a.split(',').map(Number), // prettier-ignore
   s = await serve(path.resolve(import.meta.dirname, '../..'));
 if (Object.keys(ids).length && Object.keys(ids).length < a.split(',').length) throw new Error('two of these are the same world at different times, and would be written into one file'); // prettier-ignore
-const { KEEP } = process.env;
+const { KEEP, AT } = process.env;
 fs.mkdirSync(dir, { recursive: true });
 if (KEEP) fs.mkdirSync(KEEP, { recursive: true });
 
@@ -514,11 +515,16 @@ await Promise.all(
         await p.goto(s.url + 'hinterland/index.html', { timeout: 240000 });
         await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 }); // prettier-ignore
         await p.evaluate(load, [seed, ids[seed]]);
-        for (let d = 24; d <= +years * 96; d += 24) {
-          fs.appendFileSync(file, await p.evaluate(() => window.longrun(24), null));
-          if (KEEP && d % 96 === 0)
-            fs.writeFileSync(path.join(KEEP, `${seed}-${d / 96}.json.gz`), gzipSync(await p.evaluate(() => JSON.stringify(window.game.shell.state())))); // prettier-ignore
+        const put = async name =>
+            fs.writeFileSync(path.join(KEEP, `${seed}-${name}.json.gz`), gzipSync(await p.evaluate(() => JSON.stringify(window.game.shell.state())))), // prettier-ignore
+          lives = async n => fs.appendFileSync(file, await p.evaluate(n => window.longrun(n), n)),
+          last = AT ? AT - Math.floor(await p.evaluate(() => window.game.date())) : years * 96;
+        for (let d = 24; d <= last; d += 24) {
+          await lives(24);
+          if (KEEP && d % 96 === 0) await put(d / 96);
         }
+        if (last % 24) await lives(last % 24);
+        if (KEEP && AT) await put('day' + AT);
         console.log(`world ${seed}: ${years} years in ${Math.round((Date.now() - t) / 1000)} s`);
       } catch (e) {
         console.log(`world ${seed}: stopped after ${Math.round((Date.now() - t) / 1000)} s: ${e.message}`);

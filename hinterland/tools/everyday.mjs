@@ -125,6 +125,8 @@ await p.evaluate(
           run(live * 12, 1 / 12);
           const o2 = L.walk.find(e => e.m === m)?.o,
             b = o2 && !o2.hid && (C.people.list.find(e => e.p === m.p) ?? o2);
+          if (TOLD) for (const e of C.people.list) if (e.seat && !e.hid && Math.hypot(e.x - b.x, e.z - b.z) < 9) log(`sits: ${e.p.name} ${e.p.job} ${e.seat} ${e.act} ${JSON.stringify(e.more ?? null)} ${e.plays?.name}`);
+          log(`${w[5].task} ${S.s.people[id]?.name} ${!!o2} ${o2?.hid} ${o2?.go} ${!!b}`);
           if (!b) continue;
           window.again = () => look(b, FAR);
           again();
@@ -160,7 +162,9 @@ await p.evaluate(
             off = C.folk.filter(m => !m.p.dead && B.has(m, D)?.[0].from === -0.06 + q * 0.235);
           st.T += D - 0.06 + q * 0.235 + t - C.now;
           settle();
+          run(1); // the city looks at the clock again
           C.hours.left = 1e9;
+          log(`${q} ${t}: ${off.length} off`);
           for (const m of off) {
             const o = {};
             if (!C.hours.at(m, C.now, o) || o.hid || o.go || !todo.has(m.does?.to?.task)) continue;

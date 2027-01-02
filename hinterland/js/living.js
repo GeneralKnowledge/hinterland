@@ -17,7 +17,10 @@ export function living(g) {
     });
   return new Clock([
     // Who really lives where and makes what, before anybody goes anywhere: also in the first hour after a game is opened.
-    { name: 'who', ready: () => (g.roads.trade && void g.needs?.needs, true) },
+    {
+      name: 'who',
+      ready: () => (g.roads.trade && (void g.needs?.needs, cities.forEach(c => c.thousand?.known())), true),
+    },
     // On a feast day the villages sit down before anybody's hour goes on, as they do under the eyes of somebody who stands there: whoever leaves them later that day has been there.
     { name: 'tables', hour: d => woods.village.sits(d) },
     // The streets first: whoever is seen lives by the minute (street/street.js, tend), and is through with the hour when the clock comes to it. If the others only

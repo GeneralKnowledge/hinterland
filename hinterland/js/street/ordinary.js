@@ -510,7 +510,7 @@ export class Daily {
       w = s.way[id]?.findLast(w => w[1] <= s.u);
     if (!h || !S.able(id) || w?.[5]?.task !== task) return;
     const d = this.due(h),
-      saw = () => ((p.been ??= {})[x] = s.d);
+      saw = () => x != null && ((p.been ??= {})[x] = s.d); // nobody in particular is not kept: it would be another key once it has been saved
     switch (task) {
       case 'sweeps':
         d.dirt = 0;

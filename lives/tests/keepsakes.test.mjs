@@ -5,8 +5,17 @@ import { WORDS } from '../words.js';
 import { check } from '../../record/form.js';
 import { run } from '../tools/afar.mjs';
 
-// five villages over six years
-const worlds = [1, 2, 3, 4, 5].map(s => run(s, 6, null, { all: true })),
+// five villages over six years. Who tells how a thing came there is looked at the same day, for small things are forgotten later.
+const made = new Set();
+function told(L) {
+  const { w } = L.b;
+  for (let i = w.events.length; i-- && w.events[i].day > L.b.day - 2;) {
+    const e = w.events[i];
+    if (e.kind === 'saidwhence' && e.more.how && !made.has(e) && !w.knows.some(k => k.of === e.why[1]))
+      made.add(e);
+  }
+}
+const worlds = [1, 2, 3, 4, 5].map(s => run(s, 6, told, { all: true })),
   of = (L, kind) => L.b.w.events.filter(e => e.kind === kind),
   all = kind => worlds.flatMap(L => of(L, kind).map(e => [L, e]));
 
@@ -58,5 +67,5 @@ test('to know it again is not to know how it came there', () => {
   );
   const said = all('saidwhence');
   assert.ok(said.length > 0 && said.length < l.length, 'and not all of them do');
-  for (const [L, e] of said) if (e.more.how) assert.ok(L.b.w.knows.some(k => k.of === e.why[1]) || !L.b.is(e.by), 'nobody tells what nobody knows'); // prettier-ignore
+  assert.deepEqual([...made], [], 'nobody tells what nobody knows');
 });

@@ -166,7 +166,8 @@ export class Daily {
       meets = this.meets[p.id] ?? [],
       done = new Set(),
       baker = h.trade === 'baker' && works,
-      last = baker ? 0.795 : min(HOME, 0.66 + 0.07 * hash(p.id, 5, 6103) + 0.03 * this.r()), // who works long hours does so every day
+      late = S.bawdy.works(p.id), // whoever works under the red lantern has eaten before it is lit
+      last = late ? 0.6 : baker ? 0.795 : min(HOME, 0.66 + 0.07 * hash(p.id, 5, 6103) + 0.03 * this.r()), // who works long hours does so every day
       pos = () => s.way[p.id].at(-1),
       home = (u, long, task, why) => this.#does(p, u, S.door(h), long, task, why, { in: true, room: { supper: 'table', sleeps: 'sleep' }[task] ?? 'hearth' }); // prettier-ignore
     s.busy[p.id] = 1;
@@ -183,7 +184,7 @@ export class Daily {
         if (m.u + m.long > u) u = this.#kept(p, h, max(u, m.u - 0.004), m);
         continue;
       }
-      const gap = (m ? m.u : works ? last + 0.02 : 0.84) - u,
+      const gap = (m ? m.u : works || late ? last + 0.02 : 0.84) - u,
         l = this.#wants(p, h, u, { works, stuff, baker, done, expects: m, last }),
         o = best(l, gap);
       if (!o) {
@@ -207,7 +208,7 @@ export class Daily {
     this.carry = null;
     this.knows = null;
     // the evening
-    if (u < HOME && !baker) {
+    if (u < HOME && !baker && !late) {
       const o = this.#evening(p, h, u);
       if (o) u = o;
     }

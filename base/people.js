@@ -9,7 +9,7 @@ import { task } from './fieldwork.js';
 import { round as rounds, bring, pace } from './rounds.js';
 import { Crowd, GEAR, WEAR, SKINS } from './crowd.js';
 import { colours } from './homes.js';
-import { outfit, sexOf } from './clothes.js';
+import { onTheRoad, outfit, sexOf, withBag } from './clothes.js';
 import { stature, ducks } from './stature.js';
 import { tinted, found } from './hues.js';
 import { hunt } from './pack.js';
@@ -505,7 +505,8 @@ export class People {
       gear,
       wear,
       tone: this.tone(world, p, o),
-      fit: o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }),
+      // bag: what they have at their side instead of what they mostly have (bags.js)
+      fit: withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag), // prettier-ignore
     };
   }
   // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.
@@ -681,13 +682,16 @@ export class People {
           }
           const back = i * 1.7 + (cart && i > 0 ? 2.4 : 0) + (donkey ? (i ? LONG : 0.35) : 0),
             out = (i % 2 ? 0.55 : -0.35) + 0.8 * side + (donkey && !i ? LEADS : 0),
+            [loaded, bag] = onTheRoad(p.id),
             armed = c.kind === 'raid' || c.kind === 'war' || c.kind === 'patrol' || c.kind === 'band';
           add(world, p, {
             x: w.x - fx * back - fz * out,
             z: w.z - fz * back + fx * out,
             yaw: w.yaw,
             armed,
-            gear: armed || p.job === 'guard' ? GEAR.spear : cart && i === 0 ? GEAR.none : GEAR.pack,
+            gear:
+              armed || p.job === 'guard' ? GEAR.spear : loaded && !(cart && i === 0) ? GEAR.pack : GEAR.none,
+            bag: armed || p.job === 'guard' || cart ? undefined : bag,
             party: c,
             doing: c.kind,
             hauls: i === 0 && !donkey ? rig : null, // the hands are on its shafts, where no donkey is between them

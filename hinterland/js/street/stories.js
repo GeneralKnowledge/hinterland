@@ -16,6 +16,7 @@ import { Lives, REPORT, WRONG } from 'lives/days.js';
 import { OFTEN } from 'lives/more.js';
 import { Said } from '../village/said.js';
 import { PENCE } from './rules.js';
+import { TRADE as RED } from './bawdy.js';
 
 const YEAR = 96,
   HARVEST = YEAR / 2, // a book's year begins with the harvest, the street's in spring
@@ -193,7 +194,12 @@ export class Stories extends Lives {
     const world = (street.s.stories ??= first(street));
     super(new StreetBook(world, street));
     this.street = street;
-    Object.defineProperty(this.rest, 'homes', { get: () => this.b.members(CITY), set() {}, enumerable: false });
+    this.never = h => street.s.houses[h]?.trade === RED; // nobody young is ever kept or hidden in that house
+    Object.defineProperty(this.rest, 'homes', {
+      get: () => this.b.members(CITY),
+      set() {},
+      enumerable: false,
+    });
     this.kin = {
       of: (p, q) => this.#kin(p, q),
       blood: (p, q) => this.#kin(p, q),
@@ -381,18 +387,19 @@ export class Stories extends Lives {
       is = this.#names();
     w.clock.day = street.s.d + HARVEST;
     b.pairs.clear();
-    for (const [p, name] of this.was) if (!is.has(p)) (rest.gone[p] = name), b.seen.delete(p);
+    for (const [p, name] of this.was) if (!is.has(p)) ((rest.gone[p] = name), b.seen.delete(p));
     this.was = is;
     for (const t of w.things) {
       const o = t.end === null && now(t.own);
       if (o && !b.is(o)) (b.pass(t.id, 'own', null), (t.end = b.day));
     }
-    for (const h of rest.homes) if (!rest.has[h]) (rest.has[h] = 1), this.slots.furnish(h);
+    for (const h of rest.homes) if (!rest.has[h]) ((rest.has[h] = 1), this.slots.furnish(h));
     for (const h in rest.has) if (!b.is(h)) delete rest.has[h];
     const { name = null } = b.court ?? {};
     if (rest.judge !== name) {
       rest.judge = name;
-      for (const r of w.ties) if (r.a === JUDGE || r.b === JUDGE) Object.assign(r, { v: 0, trust: 0.45, why: [] });
+      for (const r of w.ties)
+        if (r.a === JUDGE || r.b === JUDGE) Object.assign(r, { v: 0, trust: 0.45, why: [] });
       this.forgets(k => k.who === JUDGE);
     }
   }
@@ -468,7 +475,11 @@ export class Stories extends Lives {
       const what = b.tell('theft', { by, to: this.home(from), what: c.what, n: Math.ceil(c.worth), place: CITY, w: 2, more: { worth: c.worth } }); // prettier-ignore
       for (const i of Object.keys(c.knows)) if (this.local(i)) this.hear(this.local(i), what);
       this.hear(by, what);
-      this.hear(from, what, { how: 'worked out', sure: Math.max(0.5, c.sure), as: to === by ? null : { by: to } });
+      this.hear(from, what, {
+        how: 'worked out',
+        sure: Math.max(0.5, c.sure),
+        as: to === by ? null : { by: to },
+      });
       const e = b.tell('accused', { by: from, to, place: CITY, why: [what], w: 2 });
       for (const q of [from, to]) this.hear(q, e);
       of = rest.trials[c.id] = [what, b.day, e];
@@ -495,7 +506,9 @@ export class Stories extends Lives {
     old(rest.slots.threw, YEAR);
     // small likings and small grudges have to be fed
     if (street.s.d % 24 === 0) for (const r of w.ties) (r.v = part(r.v * 0.85)), (r.trust = part(0.45 + (r.trust - 0.45) * 0.9)); // prettier-ignore
-    w.ties = w.ties.filter(r => b.is(r.a) && b.is(r.b) && (Math.abs(r.v) > 0.05 || Math.abs(r.trust - 0.45) > 0.08));
+    w.ties = w.ties.filter(
+      r => b.is(r.a) && b.is(r.b) && (Math.abs(r.v) > 0.05 || Math.abs(r.trust - 0.45) > 0.08),
+    );
     this.ties(w.ties);
     const names = v => JSON.stringify(v).match(/\be\d+\b/g) ?? [],
       kept = new Set(names([rest, w.knows.map(k => k.of), w.debts, w.things.filter(t => t.end === null)]));

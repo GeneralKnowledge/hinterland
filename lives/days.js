@@ -472,7 +472,17 @@ export class Lives {
     this.dealings.step();
     this.marked.step();
     this.#month();
-    for (const k of ['missing', 'slots', 'ripples', 'houses', 'suitors', 'plots', 'afar', 'keepsakes'])
+    for (const k of [
+      'missing',
+      'slots',
+      'ripples',
+      'houses',
+      'suitors',
+      'plots',
+      'afar',
+      'keepsakes',
+      'pests',
+    ])
       this[k]?.step(); // each only where it was begun (lives/more.js)
     this.ordinary.step(); // last: by now it is known what sort of day it is
     this.rest.homes = this.rest.homes.filter(

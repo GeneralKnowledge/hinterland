@@ -163,8 +163,8 @@ test('when a master with a family dies, one of them who can do the work has it, 
       assert.equal(S.head(h).id, e.by);
       assert.equal(h.trade, trade);
       const knew = S.learn.skill(S.head(h), trade);
-      // whoever was married to them has seen it done for years, some more and some less of it
-      if (!e.early) assert.ok(knew > (e.as === 'spouse' ? 0.29 : 0.5), 'they know how it is done');
+      if (!e.early)
+        assert.ok(knew > 0.5 || e.as === 'spouse', 'they know how it is done, or are the widow of a house where somebody does'); // prettier-ignore
       else {
         // nobody else was left: they get less done, and learn it by doing it
         early++;

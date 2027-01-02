@@ -80,7 +80,9 @@ test('stories: over some years they are of many kinds, have words, make no coin,
       assert(near(coin(c), n), 'coin that nobody had');
       for (const x of L.rest.missing.open) if (L.b.is(x.p)) assert(!c.S.able(+x.p.slice(1)), 'who is missing is not to be seen'); // prettier-ignore
     };
-    c.go(190);
+    c.go(182);
+    const lately = new Set(Object.keys(c.S.s.people).map(i => 'p' + i)); // what somebody knew is let go of every eighth day, so not yet for all who went since
+    c.go(8);
     for (const e of c.told) {
       kinds.add(e.kind);
       if (WORDS[e.kind]) assert(!/undefined|null/.test(WORDS[e.kind](e).join('')), e.kind);
@@ -88,7 +90,7 @@ test('stories: over some years they are of many kinds, have words, make no coin,
     }
     const { w } = L.b,
       is = new Set(w.events.map(e => e.id));
-    for (const k of w.knows) assert(is.has(k.of) && L.b.is(k.who), k.id);
+    for (const k of w.knows) assert(is.has(k.of) && (L.b.is(k.who) || lately.has(k.who)), k.id);
     for (const e of w.events) for (const y of e.why) assert(is.has(y), `${e.id} because of ${y}`);
     for (const t of w.things)
       assert(t.end !== null || t.own.at(-1).until !== null || L.b.is(t.own.at(-1).who));

@@ -75,6 +75,7 @@ const made = await p.evaluate(n => {
     K.s.today = x ? [x] : [];
     C.crewlife.anew();
     f();
+    if (x) delete x.done; // a night may have gone by on the way there
     K.s.laid = {};
     K.s.today = x ? [x] : [];
     C.crewlife.anew();

@@ -164,7 +164,9 @@ export class Crews {
       free = HUES.map((_, i) => i).filter(i => !hues.has(i)),
       kinds = HOW.filter(h => !hows.has(h)),
       hue = this.one(free),
-      how = this.one(kinds.length ? kinds : HOW),
+      // black on black hair is no mark at all
+      seen = (kinds.length ? kinds : HOW).filter(h => h !== 'brow' || HUES[hue][0] !== 'Black'),
+      how = this.one(seen.length ? seen : ['sleeve']),
       c = { id: `${city.name}:c${s.next++}`, name: `the ${HUES[hue][0]} ${NAMES[how]}`, how, hue, q, head, men: l, coin: 0, grain: 0, since: this.day, e: null, dear: 0.2, fear: 0.1, heat: 0, beef: {} }; // prettier-ignore
     for (const p of l) {
       const o = city.real(p),
@@ -632,6 +634,7 @@ export class Crews {
   // ---------------------------------------------------------------- a day
   step(day) {
     if (!this.T || !this.court) return;
+    this.T.ledger.hears(`crews of ${this.city.name}`, e => this.heard(e));
     const { s } = this;
     for (const x of s.today) this.settles(x);
     s.today = [];

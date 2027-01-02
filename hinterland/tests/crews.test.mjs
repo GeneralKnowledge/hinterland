@@ -111,6 +111,13 @@ test('how a fight went when somebody saw it is how it was', () => {
     e = w.trade.ledger.deeds({ kind: 'fought in the street', since: 0 }, 1)[0];
   assert.equal(e.crew, b.name);
 });
+test('a child who was sent after the others comes back, and then they know where those drink', () => {
+  const c = crews.find(c => c.list.length > 1),
+    [a, b] = c.list,
+    { T, city } = c;
+  T.note('a child came back', T.node[city.name], { node: city.name, by: 'x', name: 'Somebody', to: a.id, k: 'life', about: city.id(b.head), w: 0 }); // prettier-ignore
+  assert.equal(a.knows?.id, b.id);
+});
 test('what is kept can be written down and read again', () => {
   for (const c of crews) assert.deepEqual(JSON.parse(JSON.stringify(c.s)), c.s);
   assert.equal(SIDES.length, 6);

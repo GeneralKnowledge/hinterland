@@ -443,7 +443,8 @@ export class Worn {
     if (P && !this.plain && q < DIRKS.length) {
       const { part, at, way } = DIRKS[Math.floor(q)],
         f = frame(way, part === PART.chest || way[0] < -0.5 ? [0, 0, 1] : [1, 0, 0]);
-      l.push({ thing: 'dirk', T: fixed(part, at, f.X, f.Y, f.Z), open: 0 });
+      // never across the sign of sworn brothers
+      if (!sign || part !== PART.chest) l.push({ thing: 'dirk', T: fixed(part, at, f.X, f.Y, f.Z), open: 0 });
     }
     if (this.board && s < 1) {
       const w = along(smooth(0.2, TAKEN, s)),

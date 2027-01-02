@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { STONE, WOOD, BURNT, THATCH, IRON, OLD } from 'base/stuff.js';
-import { put, stick, rock, barrel, basket, rag, billets } from 'base/goods.js';
+import { put, stick, rock, barrel, basket, rag, billets, stool } from 'base/goods.js';
 import { board } from 'base/handmade.js';
 import { smack, DRAFT } from 'base/ships.js';
 import { GEAR } from 'base/crowd.js';
@@ -14,7 +14,7 @@ import { HAVEN, MEAN, shelter } from '../coast.js';
 import { says } from 'base/ordinary.js';
 import { because } from './reasons.js';
 import { sample } from '../map.js';
-import { BOATS, GLEANERS, SALTERS, BERTHS, HUT, boat, hand, gleaner, salter, keeper, burns, table, tells } from './fleet.js'; // prettier-ignore
+import { bench, BOATS, GLEANERS, SALTERS, BERTHS, HUT, boat, hand, gleaner, salter, keeper, burns, table, tells } from './fleet.js'; // prettier-ignore
 
 const { hypot, sin, cos, max, min, floor, atan2, PI, round } = Math,
   Q = HAVEN.quay,
@@ -249,6 +249,11 @@ function yard(b) {
   racks(b, 22, 47, 0.2, 5, 1);
   racks(b, 23.5, 55, 0.12, 4, 2);
   racks(b, 25, 62, 0.25, 4, 4);
+  for (let k = 0; k < BOATS; k++)
+    for (const i of [0, 1]) {
+      const [x, z] = bench(k, i);
+      stool(put(b, x - AT.x, sample(x, z) - MEAN, z - AT.z, PI / 2));
+    }
   for (let i = 0; i < SALTERS; i++) {
     const [x, z] = table(i),
       o = put(b, x + 0.75 - AT.x, sample(x + 0.75, z) - MEAN, z - AT.z);

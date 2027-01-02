@@ -123,11 +123,13 @@ const by = (k, i) => {
   const b = BERTHS[k];
   return k < 5 ? [Q.x - 0.2, b.z + 0.5 - 1.2 * i] : [b.x + 5.6, b.z + 1.2 + 1.2 * i];
 };
+// Where each of them mends nets: a stool of their own before the huts.
+export const bench = (k, i) => [Q.x + 14.6 - 1.4 * i, Q.from + 7 + k * 8.4 + 1.1 * i];
 // One day of whoever belongs to a boat (i: which of the two) as a list of places: { t: when they set off for it, p, act, does: what it is (reasons.js), ... }; away: nobody sees them.
 function plan(k, i, day, stay) {
   const h = q => hash(k * 17 + i * 7 + q, day, 2945),
     both = q => hash(k * 17 + q, day, 2949),
-    seat = [Q.x + 14.6 - 1.4 * i, Q.from + 7 + k * 8.4 + 1.1 * i],
+    seat = bench(k, i),
     rise = 0.02 + 0.05 * both(1) + 0.004 * i,
     l = [{ t: 0, p: TOWN, away: true }],
     rests = 0.585 + 0.04 * both(2) + 0.004 * i,
@@ -146,7 +148,7 @@ function plan(k, i, day, stay) {
               : u < 0.84
                 ? {
                     ...at,
-                    p: [Q.x + 11, Q.from + 9.5 + k * 8.4 + 1.3 * i],
+                    p: [Q.x + 7.5, Q.from + 9.5 + k * 8.4 + 1.3 * i],
                     act: 'idle-talking',
                     yaw: i ? 0 : PI,
                     does: 'chats',

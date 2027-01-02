@@ -891,7 +891,7 @@ export class Trade {
     }
     if (p.kind === 'hunters' || p.kind === 'gang' || p.kind === 'flight' || light || p.dark) {
       if (p.after) this.#track(p);
-      if (p.kind === 'host') this.#forage(p);
+      if (p.kind === 'host') this.forages(p);
       const you =
         p.after === 'you' && this.you && !p.homeward && Math.hypot(this.you.x - p.x, this.you.z - p.z) < 170;
       this.#walk(p, you ? 62 : this.borne.pace(p, slow));
@@ -915,7 +915,7 @@ export class Trade {
     ].filter(Boolean);
   }
   // An army eats what it walks past. What it cannot carry it may burn, and whoever lived there goes to the nearest town, which has to feed them.
-  #forage(p) {
+  forages(p) {
     const { s } = this;
     for (const n of this.set.nodes) {
       const N = s.nodes[n.id];
@@ -925,7 +925,10 @@ export class Trade {
       const n0 = N.stock.food;
       p.load.food = Math.min(60, (p.load.food ?? 0) + n0);
       N.stock.food = 0;
-      if (this.r('forage') < 0.3 + 0.4 * (s.sides[p.side].commander?.bold ?? 0.5)) {
+      const burns = this.r('forage') < 0.3 + 0.4 * (s.sides[p.side].commander?.bold ?? 0.5),
+        warns = burns && N.yours && !(this.day - N.warned < 96); // where somebody who plays lives they say it once before they do it, in a year
+      if (warns) N.warned = this.day;
+      if (burns && !warns) {
         const T = s.nodes[n.to];
         this.onBurnt?.(n); // for a game that knows who was still inside
         // however close they have to lie there

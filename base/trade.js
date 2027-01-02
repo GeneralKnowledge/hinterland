@@ -44,6 +44,7 @@ import { Inns } from './inns.js';
 import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
 import { HomeAgain } from './homeagain.js';
+import { Annals } from './annals.js';
 import { Evidence } from './evidence.js';
 import { Kept } from './kept.js';
 import { Driven } from './driven.js';
@@ -163,6 +164,7 @@ export class Trade {
     }); // cabins and what else was built by hand (ledger.js) // prettier-ignore
     this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
     this.owns.add('kept', (this.kept = new Kept(this, THINGS)).owned); // a few things that stay the same thing, whoever has them (kept.js)
+    this.annals = new Annals(this); // the book of every place: its households, and what became of them (annals.js)
     this.evidence = new Evidence(this); // who is blamed for what another did, and whether it comes out (evidence.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
     this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
@@ -890,6 +892,19 @@ export class Trade {
       p.pz = p.z;
     }
     p.camp = !light && !p.dark && !['hunters', 'gang', 'flight'].includes(p.kind);
+  }
+  // What stands in the way of somebody coming to live on land that lies empty, in a word each; none: it is only a matter of time. Null where somebody lives there.
+  untaken(n) {
+    const N = this.s.nodes[n.id],
+      T = this.s.nodes[n.to];
+    if (!N || N.folk >= 2) return null;
+    return [
+      !(this.day - N.left > 30) && 'too soon',
+      !(T.folk > 30) && 'too few in the town',
+      this.node[n.to].own && 'the town keeps its own people',
+      !(T.hunger < 0.1) && 'hunger in the town',
+      !((this.s.sides[N.side]?.fear ?? 0) < 0.35) && 'fear in the land',
+    ].filter(Boolean);
   }
   // An army eats what it walks past. What it cannot carry it may burn, and whoever lived there goes to the nearest town, which has to feed them.
   #forage(p) {
@@ -1950,14 +1965,7 @@ export class Trade {
           K.food = 0;
           this.note('left empty', n, { to: n.id, w: 2 });
         }
-        if (
-          this.day - N.left > 30 &&
-          T0.folk > 30 &&
-          !this.node[n.to].own &&
-          T0.hunger < 0.1 &&
-          (side?.fear ?? 0) < 0.35 &&
-          this.r('places') < 0.04
-        ) {
+        if (!this.untaken(n).length && this.r('places') < 0.04) {
           N.folk = 4;
           T0.folk -= 4;
           T0.moved = (T0.moved ?? 0) + 4;

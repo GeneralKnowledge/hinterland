@@ -65,7 +65,7 @@ test('other events make other peoples, and all of them can be drawn', async () =
     seen.add([parts.edge, parts.homes, parts.fire, parts.hang, parts.out, parts.gait].join());
     let n = 0;
     const b = {};
-    for (const k of ['block', 'pillar', 'hex', 'round'])
+    for (const k of ['block', 'pillar', 'hex', 'round', 'loft'])
       b[k] = (...v) => (n++, v.flat(9).forEach(x => typeof x === 'number' && assert.ok(Number.isFinite(x), name)), b); // prettier-ignore
     built(b, parts, { many: 9 }, () => 0);
     assert.ok(n > 200, name);

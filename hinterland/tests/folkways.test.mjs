@@ -80,7 +80,7 @@ test('what a people is known by is worn by all of them, looks like something, an
       if (s.rose) assert.equal(s.badge, 'collar');
       let n = 0;
       const see = (...v) => (v.flat(9).forEach(x => typeof x === 'number' && assert.ok(Number.isFinite(x), s.badge)), n++, m), // prettier-ignore
-        m = { block: see, pillar: see, hex: see, round: see };
+        m = { block: see, pillar: see, hex: see, round: see, loft: see };
       customs(m, s, () => 0);
       if (s.rose || s.fights || s.badge === 'pot') assert.ok(n > 10, 'nothing of it can be seen');
     }

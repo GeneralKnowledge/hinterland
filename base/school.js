@@ -160,12 +160,12 @@ export class School {
     return this.court.c.houses[h.lord.house] ?? { coin: 0, trust: 0 };
   }
   // Somebody sees the crowd in the pit and thinks of a better one. It takes a head of a great house with coin and a wish for more.
-  #begins(day) {
+  #begins(day, sure = false) {
     const { s, court } = this,
       pit = this.works.pit;
     if (s.shut !== null && day - s.shut < 40) return;
     // in some cities there has been one for as long as anybody remembers: where the set of the places says so
-    const old = s.shut === null && !s.asked && this.at.school === 'stands';
+    const old = sure || (s.shut === null && !s.asked && this.at.school === 'stands');
     s.asked = true;
     if (!old && (this.r() > 0.02 || !pit?.s.men.some(m => m.won > 3))) return;
     const l = court.houses
@@ -684,8 +684,8 @@ export class School {
   // ---------------------------------------------------------------- for whoever only wants to have a look
   begins() {
     for (let i = 0; i < 40 && !this.s.house; i++) {
-      Object.assign(this.s, { shut: null, asked: false });
-      this.#begins(floor(this.day));
+      this.s.shut = null;
+      this.#begins(floor(this.day), true);
     }
     return !!this.s.house;
   }

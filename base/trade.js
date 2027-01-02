@@ -45,6 +45,7 @@ import { Pedlars } from './pedlars.js';
 import { Ports } from './ports.js';
 import { HomeAgain } from './homeagain.js';
 import { Driven } from './driven.js';
+import { Collectors } from './collectors.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
@@ -162,6 +163,7 @@ export class Trade {
     this.homeagain = new HomeAgain(this); // who comes home after years, and what those at home make of it (homeagain.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
     this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
+    if (set.needs) this.owns.add('shelf', (this.collectors = new Collectors(this)).owned); // who keeps beetles and butterflies (collectors.js)
     if (set.needs) {
       this.carried = new Carried(this); // small goods that go from place to place (carried.js)
       this.kitchens = new Kitchens(this); // what is in the pot of every inn (kitchens.js)
@@ -1844,6 +1846,7 @@ export class Trade {
     this.driven.dawn();
     this.homeagain.dawn();
     this.owns.dawn();
+    this.collectors?.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();
     this.happens?.dawn();

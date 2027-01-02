@@ -121,7 +121,16 @@ function graded(l, raw) {
     ),
   );
   for (const p of P) p.bank = bank;
-  return P;
+  return l.slim ? (l.pieces = P.map(p => part(p, 0, 1, true))) : P;
+}
+// A piece of a piece, from u to v of it. slim: only feet go there.
+const SLIM = 0.8; // so much nearer its edge lies on either side
+function part(p, u, v, slim) {
+  const k = v - u,
+    a = [p.a[0] + p.dx * u, p.a[1] + p.dz * u],
+    [dx, dz, q] = [p.dx * k, p.dz * k, p.q * k],
+    wide = (1.5 + 1.1 * p.use) * (slim ? 0.42 : 1);
+  return { ...p, a, dx, dz, q, o: 1 / (q * q), y0: p.y0 + p.dy * u, dy: p.dy * k, u: p.u + p.q * u, slim: slim || p.slim, row: [...a, a[0] + dx, a[1] + dz, wide, p.row[5], p.u + p.q * u, slim || p.slim ? 1 : 0, 'road'] }; // prettier-ignore
 }
 
 export class Lanes {
@@ -130,6 +139,7 @@ export class Lanes {
   constructor({ near, raw, pads = () => [], wide = 260 }) {
     Object.assign(this, { near, raw, pads, wide });
     this.tiles = new Map();
+    this.more = []; // ways that came later: add()
     this.by = { off: 1e9, y: 0, use: 0 };
     this.x = this.z = 1e9;
     this.last = null;
@@ -144,16 +154,74 @@ export class Lanes {
       z = (tz + 0.5) * TILE,
       R = TILE * 0.71;
     t = { pads: [], ways: [] };
+    const put = l => {
+      for (const p of graded(l, this.raw)) {
+        const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o));
+        if (Math.hypot(p.a[0] + p.dx * m - x, p.a[1] + p.dz * m - z) < R + 24) t.ways.push(p);
+      }
+    };
     for (const r of this.near(x, z, this.wide)) {
       t.pads.push(...this.pads(r, x, z, R));
-      for (const l of r.lanes ? [...r.lines, ...r.lanes] : r.lines)
-        for (const p of graded(l, this.raw)) {
-          const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o));
-          if (Math.hypot(p.a[0] + p.dx * m - x, p.a[1] + p.dz * m - z) < R + 24) t.ways.push(p);
-        }
+      for (const l of r.lanes ? [...r.lines, ...r.lanes] : r.lines) put(l);
     }
+    for (const l of this.more) if (Math.hypot(l.x - x, l.z - z) < l.r + R + 24) put(l);
     tiles.set(key, t);
     return t;
+  }
+  // add() and narrow(): for whoever finds out later that some people go another way; before the ground is drawn.
+  // One more way, from one place on a road to another ([[x, z], ...]): it begins and ends as high as the road lies there.
+  // slim: only for feet. false: it does not begin and end on roads of these.
+  add(way, use, slim = false) {
+    if ([way[0], way.at(-1)].some(q => this.nearest(...q).off > 2)) return false;
+    const [a, b] = [way[0], way.at(-1)].map(([x, z]) => ({ x, z, y: this.nearest(x, z).y })),
+      x = (a.x + b.x) / 2,
+      z = (a.z + b.z) / 2;
+    this.more.push({
+      a,
+      b,
+      way,
+      use,
+      slim,
+      x,
+      z,
+      r: Math.max(...way.map(q => Math.hypot(q[0] - x, q[1] - z))),
+    });
+    this.#anew();
+    return true;
+  }
+  // From `from` to `to` metres along a way only people on foot go now, and it is as narrow as that. false: it is none of the roads here.
+  narrow(way, from, to) {
+    const lines = new Set(),
+      lies = new Map(); // where along the way each of its points is
+    let m = 0;
+    way.forEach((q, i) => {
+      if (i) m += Math.hypot(q[0] - way[i - 1][0], q[1] - way[i - 1][1]);
+      lies.set(q.join(), m);
+      if (m > from - 60 && m < to + 60) for (const r of this.near(...q, this.wide)) for (const l of r.lines) lines.add(l); // prettier-ignore
+    });
+    let any = false;
+    for (const l of lines) {
+      const P = graded(l, this.raw),
+        out = [];
+      for (const p of P) {
+        const b = [p.row[2], p.row[3]],
+          [s, e] = [lies.get(p.a.join()), lies.get(b.join())],
+          [u, v] = [from, to].map(q => Math.max(0, Math.min(1, (q - s) / (e - s)))).sort((i, j) => i - j);
+        if (!(v - u > 0.01)) {
+          out.push(p);
+          continue;
+        }
+        any = true;
+        for (const [i, j] of [[0, u], [u, v], [v, 1]]) if (j - i > 0.01) out.push(part(p, i, j, i === u && j === v)); // prettier-ignore
+      }
+      l.pieces = out;
+    }
+    if (any) this.#anew();
+    return any;
+  }
+  #anew() {
+    this.tiles.clear();
+    this.x = this.z = 1e9;
   }
   at(x, z) {
     if (far.on) return NONE;
@@ -171,6 +239,7 @@ export class Lanes {
     const R = this.by;
     let best = 1e18,
       bank = false,
+      slim = false,
       sum = 0,
       all = 0;
     for (const p of this.at(x, z).ways) {
@@ -185,6 +254,7 @@ export class Lanes {
         R.y = p.y0 + p.dy * m;
         R.use = p.use;
         bank = p.bank;
+        slim = p.slim;
       }
       if (p.bank && d < 900) {
         const w = 1 / (0.3 + d) ** 2;
@@ -192,7 +262,7 @@ export class Lanes {
         all += w;
       }
     }
-    R.off = Math.sqrt(best);
+    R.off = Math.sqrt(best) + (slim ? SLIM : 0);
     if (bank && all > 0) R.y = sum / all;
     return R;
   }

@@ -1,5 +1,5 @@
 // Small things lying about over endless land: the same one always lies in the same place, until somebody picks it up.
-// kinds: { name: { can: what one can take it as, far: seen from further off, low: flat enough to lie in the road itself (with verge), wide: needing room beside it, make(mason) } }. choose(i, j, x, z, h): what lies in one
+// kinds: { name: { can: what one can take it as, far: seen from further off, low: flat enough to lie in the road itself (with verge), wide: needing room beside it, long: half its length along z, if it must not lie across a road, make(mason) } }. choose(i, j, x, z, h): what lies in one
 // square of 22 m, [n, k => the name of the k-th], or null; h is that square's own luck. road, waysNear: see lanes.js.
 // ok(x, z), if given: whether anything may lie just there. verge, 0..1: how many of the things within reach of a road lie right beside it.
 import * as THREE from './vendor/three.module.min.js';
@@ -135,6 +135,15 @@ export class Things {
         if (Math.abs(flat - y) > 0.3) continue;
         y = Math.min(y, flat) - 0.05;
       } // what is wide lies on the ground all round, or not at all
+      // what is long and has come down across a road has been turned out of the way
+      let yaw = h(6) * 6.283;
+      if (o.long) {
+        const over = a => [-1, -0.6, 0.6, 1].some(u => road(x + Math.sin(a) * o.long * u, z + Math.cos(a) * o.long * u) < 2.4); // prettier-ignore
+        let n = 0;
+        while (n < 8 && over(yaw + n * 0.3927)) n++;
+        if (n === 8) continue;
+        yaw += n * 0.3927;
+      }
       const bury = o.wide ? 0 : o.far ? 0.35 * h(5) ** 2 : 0.05 * h(5);
       c.push({
         id: key + ':' + k + (t ? '~' + t.turn : ''),
@@ -143,11 +152,11 @@ export class Things {
         x,
         z,
         y: y - bury,
-        yaw: h(6) * 6.283,
+        yaw,
         slope,
         can: o.can,
         far: !!o.far,
-        d: { x, y: y - bury, z, yaw: h(6) * 6.283 },
+        d: { x, y: y - bury, z, yaw },
       });
     }
     return c;

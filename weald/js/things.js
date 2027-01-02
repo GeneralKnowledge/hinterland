@@ -32,6 +32,7 @@ const skull = (b, x, y, z, yaw) =>
 const KINDS = {
   fallen: {
     far: 1,
+    long: 7.5,
     make: b => {
       log(b, 15, 0.5, 0.2);
       for (let i = 0; i < 9; i++) {
@@ -66,6 +67,7 @@ const KINDS = {
   },
   fallen2: {
     far: 1,
+    long: 4.5,
     make: b => {
       log(b, 9, 0.34, 0.24, 0.1);
       log(b, 5, 0.2, 0.12, 0, 1.5);

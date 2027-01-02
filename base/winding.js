@@ -11,8 +11,10 @@ const { hypot, abs, min, max, round, floor } = Math,
 // Climbing costs more the steeper it is, and not evenly: up to about one metre in five it is quickest to go straight on, and on anything steeper a longer
 // way aslant is less work. That is the whole reason for a bend in a hill path.
 export const STEEP = 0.21;
-const climb = g => 1 + (g / STEEP) ** 2, // what a metre costs that rises by g
-  hill = g => (g < STEEP ? climb(g) : (2 * g) / STEEP); // the same for who may go to and fro on the way, as climbs() lets them
+// A loaded cart is stuck long before that: nobody drives one up more than about one metre in nine if there is a longer way round.
+export const CART = 0.085;
+const climb = (g, s = STEEP) => 1 + (g / s) ** 2, // what a metre costs that rises by g
+  hill = (g, s = STEEP) => (g < s ? climb(g, s) : (2 * g) / s); // the same for who may go to and fro on the way, as climbs() lets them
 export const long = l =>
   l.reduce((v, q, i) => v + (i ? hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
 // What is too small for the land to show: a root, a bush, a soft place. -1..1.
@@ -205,7 +207,7 @@ export function climbs(l, { height, hard = () => 0, keep = () => 0, fine = new M
   }
   return out;
 }
-function even(l, step) {
+export function even(l, step) {
   const out = [l[0]],
     n = max(1, round(long(l) / step)),
     by = long(l) / n;
@@ -221,14 +223,29 @@ function even(l, step) {
   out.push(l.at(-1));
   return out;
 }
-function aslant(line, { height, hard, keep, fine }) {
-  const s = SMALL,
+// steep: what is too much for them. room: how far to either side they may go. wide: how much worse a turn is for them than for feet. Nobody goes where
+// it is as hard as `never`.
+export function aslant(
+  line,
+  {
+    height,
+    hard,
+    keep = () => 0,
+    fine = new Map(),
+    steep = STEEP,
+    room = ROOM,
+    wide = 1,
+    never = 1e9,
+    step = SMALL,
+  },
+) {
+  const s = step,
     xs = line.map(q => q[0]),
     zs = line.map(q => q[1]),
-    I = floor((min(...xs) - ROOM) / s),
-    J = floor((min(...zs) - ROOM) / s),
-    W = floor((max(...xs) + ROOM) / s) - I + 1,
-    H = floor((max(...zs) + ROOM) / s) - J + 1,
+    I = floor((min(...xs) - room) / s),
+    J = floor((min(...zs) - room) / s),
+    W = floor((max(...xs) + room) / s) - I + 1,
+    H = floor((max(...zs) + room) / s) - J + 1,
     off = beside(thin(line, 4, 1e9)),
     Y = new Float32Array(W * H).fill(NaN),
     C = new Float32Array(W * H),
@@ -237,8 +254,9 @@ function aslant(line, { height, hard, keep, fine }) {
         x = (I + i) * s,
         z = (J + (n - i) / W) * s,
         d = off(x, z);
-      Y[n] = d > ROOM ? 0 : height(x, z);
-      C[n] = d > ROOM ? 0 : (1 + max(0, hard(x, z)) + keep(x, z)) * (1 + 0.9 * (d / ROOM) ** 2) * (fine.get(key(I + i, J + (n - i) / W)) ?? 1); // prettier-ignore
+      Y[n] = d > room ? 0 : height(x, z);
+      const bad = d > room ? never : max(0, hard(x, z)) + keep(x, z);
+      C[n] = bad >= never ? 0 : (1 + bad) * (1 + 0.9 * (d / room) ** 2) * (fine.get(key(I + i, J + (n - i) / W)) ?? 1); // prettier-ignore
     },
     best = new Float64Array(W * H * A).fill(1e18),
     from = new Int32Array(W * H * A).fill(-1),
@@ -248,7 +266,7 @@ function aslant(line, { height, hard, keep, fine }) {
     [ex, ez] = [e % W, floor(e / W)],
     left = n => {
       const d = s * hypot((n % W) - ex, floor(n / W) - ez);
-      return d && 1.1 * d * hill(abs(Y[n] - Y[e]) / d); // no way from there is less work than that
+      return d && 1.1 * d * hill(abs(Y[n] - Y[e]) / d, steep); // no way from there is less work than that
     },
     open = new Heap();
   look(a);
@@ -280,9 +298,18 @@ function aslant(line, { height, hard, keep, fine }) {
       if (done[q]) continue;
       if (Y[m] !== Y[m]) look(m);
       if (!C[m]) continue;
+      if (far > 1.5 && never < 1e9) {
+        // nor over what lies between two steps
+        const k = i + round(u / 2) + (j + round(v / 2)) * W;
+        if (Y[k] !== Y[k]) look(k);
+        if (!C[k]) continue;
+      }
       const l = far * s,
         up = abs(Y[m] - Y[n]) / l,
-        c = best[o] + l * ((C[n] + C[m]) / 2) * (climb(up) + 30 * max(0, up - 1.25 * STEEP)) + TURN[h][g];
+        c =
+          best[o] +
+          l * ((C[n] + C[m]) / 2) * (climb(up, steep) + 30 * max(0, up - 1.25 * steep)) +
+          wide * TURN[h][g];
       if (c < best[q]) {
         best[q] = c;
         from[q] = o;

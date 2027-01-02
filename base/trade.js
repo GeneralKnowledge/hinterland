@@ -22,6 +22,7 @@ import { easiest } from './easiest.js';
 import { Lies } from './lies.js';
 import { Horses } from './horses.js';
 import { stray, stroll } from './winding.js';
+import { aside, paces } from './partings.js';
 import { YEAR } from './world.js';
 import { crop } from './climate.js';
 import { draw } from './random.js';
@@ -664,8 +665,8 @@ export class Trade {
       if (!L) return this.#arrive(p);
       const w = this.ways[L[0]];
       const was = p.gone;
-      p.gone += far;
-      const q = this.on(L[0], L[1] ? p.gone : w.long - p.gone);
+      p.gone = this.onward(p, L, was, far);
+      const q = this.#going(p, L[0], L[1] ? p.gone : w.long - p.gone);
       p.on = [L[0], ...[was, p.gone].map(m => (L[1] ? m : w.long - m))]; // the piece of road they are on now, for where()
       p.x = q.x;
       p.z = q.z;
@@ -779,26 +780,34 @@ export class Trade {
     }
     return this.s.t >= to;
   }
-  // A way through where a cart has to go round (set.cuts: [{ way }], each beginning and ending on a road): where somebody on foot is who has come m along that road.
-  #short(i, m) {
-    this.cuts ??= (this.set.cuts ?? []).flatMap(({ way }) => {
-      const [a, b] = [way[0], way.at(-1)].map(q => this.nearest(...q));
-      if (a.i !== b.i || a.d > 2 || b.d > 2) return []; // a farm stands between
-      const d = [0];
-      way.forEach((q, k) => k && d.push(d[k - 1] + Math.hypot(q[0] - way[k - 1][0], q[1] - way[k - 1][1])));
-      return [{ i: a.i, a: a.m, b: b.m, way, d }];
+  // Where carts and feet part (base/partings.js): set.cuts are short ways for whoever is on foot, set.loops longer ones for carts, each { way } that begins
+  // and ends on a road. Those of a road which somebody like p takes, as [{ from, to, way }].
+  #own(p, i) {
+    this.apart ??= ['cuts', 'loops'].map(k => {
+      const by = {};
+      for (const { way } of this.set[k] ?? []) {
+        const [a, b] = [way[0], way.at(-1)].map(q => this.nearest(...q));
+        if (a.i !== b.i || a.d > 2 || b.d > 2) continue; // a farm stands between
+        (by[a.i] ??= []).push(a.m < b.m ? { from: a.m, to: b.m, way } : { from: b.m, to: a.m, way: [...way].reverse() }); // prettier-ignore
+      }
+      return by;
     });
-    for (const c of this.cuts) {
-      const u = (m - c.a) / (c.b - c.a);
-      if (c.i !== i || u <= 0 || u >= 1) continue;
-      const g = u * c.d.at(-1);
-      let k = 1;
-      while (k < c.d.length - 1 && c.d[k] < g) k++;
-      const t = (g - c.d[k - 1]) / (c.d[k] - c.d[k - 1] || 1),
-        [A, B] = [c.way[k - 1], c.way[k]];
-      return { x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t };
-    }
-    return null;
+    return p.kind === 'walker'
+      ? this.apart[0][i]
+      : p.kind === 'cart' || p.wagon
+        ? this.apart[1][i]
+        : undefined;
+  }
+  // How far somebody like p has come along a road ([which, whether from its a to its b]) who was `was` along it and goes `far` metres more, some of them perhaps on a way of their own.
+  onward(p, [i, on], was, far) {
+    const own = this.#own(p, i),
+      { long } = this.ways[i];
+    return !own ? was + far : on ? paces(own, was, far) : long - paces(own, long - was, -far);
+  }
+  // Where somebody is who has come m along a road.
+  #going(p, i, m) {
+    const own = this.#own(p, i);
+    return (own && aside(own, m)) || this.on(i, m);
   }
   // How far between the last step and this one a moment is, for whoever draws it.
   part(day) {
@@ -814,13 +823,13 @@ export class Trade {
       // along the road with all its bends, as long as that is where they are going
       const [i, a, b] = p.on,
         near = (m, x, z) => {
-          const o = this.on(i, m);
+          const o = this.#going(p, i, m);
           return Math.hypot(o.x - x, o.z - z) < 1;
         };
       if (this.ways[i] && near(a, p.px, p.pz) && near(b, p.x, p.z)) {
         const m = a + (b - a) * u,
           e = 2 * Math.sign(b - a),
-          at = m => (p.kind === 'walker' && this.#short(i, m)) || this.on(i, m),
+          at = m => this.#going(p, i, m),
           c = at(m - e),
           d = at(m + e);
         q = { ...at(m), dx: d.x - c.x, dz: d.z - c.z };

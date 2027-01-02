@@ -398,6 +398,7 @@ export class Residents {
     const { trade, road } = this,
       i = road.findIndex(
         m =>
+          m.no !== node && // somebody at its gate has sent them on
           !m.home && // they are on their way to their own people (homeagain.js)
           (bound
             ? m.to === node

@@ -26,7 +26,8 @@ const CLOAK = 0,
   LIPS = 9,
   TEETH = 10,
   GOLD = 11,
-  STONE = 12;
+  STONE = 12,
+  BAND = 13;
 const THIGH = 0.44,
   SHIN = 0.43,
   HIP = 0.967,
@@ -173,6 +174,9 @@ export class Traveller {
         uDust: { value: new THREE.Vector3(...dust) },
         uSkin: { value: new THREE.Vector3(...FAIR) },
         uHair: { value: new THREE.Vector3(...DARK) },
+        uBand: { value: new THREE.Vector3() },
+        uBent: (this.uBent = { value: new THREE.Vector4() }),
+        uSwing: (this.uSwing = { value: new THREE.Vector3() }),
       };
     this.outside = stage.mat(SH.builtV, SH.figF, worn, o);
     this.within = stage.mat(SH.builtV, SH.figF, { ...worn, ...stage.deepU }, { ...o, defines: { DEEP: 1 } });
@@ -209,6 +213,15 @@ export class Traveller {
     )
       return;
     this.worn = { cloak, head, body, beard, hair: locks };
+    this.g.dispose();
+    this.#build();
+  }
+  // A strip of cloth by which others know whom they belong to, as in clothes.js (banded): how: 0 upper arms, 1 wrists, 2 brow, 3 neck, null: none; hue: 0xrrggbb.
+  ties(how = null, hue = 0) {
+    const is = how === null ? null : `${how}/${hue}`;
+    if (is === (this.band?.is ?? null)) return;
+    this.band = is && { is, how };
+    this.outside.uniforms.uBand.value.set(...[16, 8, 0].map(k => 0.75 * (((hue >> k) & 255) / 255) ** 2)); // prettier-ignore
     this.g.dispose();
     this.#build();
   }
@@ -1275,10 +1288,33 @@ export class Traveller {
   #draw() {
     this.n = 0;
     this.#shape();
+    this.#creases();
     this.aP.needsUpdate = this.aN.needsUpdate = true;
   }
+  // What pulls at the clothes now, for ruffle.js.
+  #creases() {
+    const { legs, arms, F, Up } = this.J,
+      half = (a, b) => Math.sqrt(Math.max(0, 1 - dot(a, b)) / 2),
+      lifts = arms.map(([sh, e]) => unit(sub(e, sh))),
+      { home, trod } = this,
+      far = trod ? Math.hypot(home.x - trod.x, home.z - trod.z) : 0;
+    this.uBent.value.set(
+      ...arms.map(([, e, h], i) => half(lifts[i], unit(sub(h, e)))),
+      ...lifts.map(l =>
+        half(
+          l,
+          Up.map(v => -v),
+        ),
+      ),
+    );
+    this.trod = { x: home.x, z: home.z };
+    this.uSwing.value.set(
+      ...legs.map(([h, k]) => dot(unit(sub(k, h)), F) / 2),
+      (this.uSwing.value.z + (far < 1 ? far / 0.75 : 0)) % 64,
+    );
+  }
   // One point of the skin and which way it faces (made one long here). The first time through it also notes what it is made of.
-  #v(x, y, z, nx, ny, nz, u, v, mat, seed) {
+  #v(x, y, z, nx, ny, nz, u, v, mat, seed, part = 0, round = 0) {
     const { P, N, home } = this,
       k = this.n++ * 3,
       l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
@@ -1289,13 +1325,13 @@ export class Traveller {
     N[k + 1] = ny * l;
     N[k + 2] = nz * l;
     if (this.building) {
-      this.fixed.f.push(u, v, 9, 9);
+      this.fixed.f.push(u, v, part, round);
       this.fixed.m.push(mat, 0, seed, 0);
     }
   }
   // Rings along a line of points: [centre, half width, half depth]. right says which way width is. clear: capsules
-  // [from, along, 1 / length squared, radius] the skin is kept out of, from a little below its top.
-  #tube(rings, right, mat, { seg = SEG, clear } = {}) {
+  // [from, along, 1 / length squared, radius] the skin is kept out of, from a little below its top. part: which creases it gets (figF in glsl.js).
+  #tube(rings, right, mat, { seg = SEG, clear, part } = {}) {
     const n0 = this.n,
       m = rings.length,
       turn = round(seg);
@@ -1361,7 +1397,20 @@ export class Traveller {
           nz = bz * k + az * l + gz,
           at = this.n * 3;
         if (building) {
-          this.#v(x, y, z, nx, ny, nz, ((s / seg) * 6.28 * (rx + rz)) / 2, along, mat, 0.2 + mat * 0.13);
+          this.#v(
+            x,
+            y,
+            z,
+            nx,
+            ny,
+            nz,
+            ((s / seg) * 6.28 * (rx + rz)) / 2,
+            along,
+            mat,
+            0.2 + mat * 0.13,
+            part,
+            (s / seg) * 2 * Math.PI,
+          );
           continue;
         }
         const u = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
@@ -1444,7 +1493,7 @@ export class Traveller {
       ],
       unit(mix(S.hr, cr, 0.6)),
       TUNIC,
-      { seg: 16 },
+      { seg: 16, part: 1 },
     );
     this.#tube(
       [
@@ -1485,6 +1534,7 @@ export class Traveller {
       });
     this.#tube(skirt, side > 0.3 ? unit(mix(S.hr, apart, lap)) : S.hr, TUNIC, {
       seg: 20,
+      part: 2,
       clear: legs.flatMap(l =>
         [
           [l[0], l[1], 0.1],
@@ -1509,12 +1559,13 @@ export class Traveller {
         ],
         S.cr,
         TUNIC,
-        { seg: 10 },
+        { seg: 10, part: 3 + arm },
       );
       this.#hand(arm, h, unit(sub(tip, h)), S.arms[arm][5] ?? S.cr);
     }
     this.#over(S);
     const hd = (y, z) => add(add(head, Hu, y), hf, z);
+    if (this.band) this.#band(S, hd);
     const { cloak, head: on, beard } = this.worn;
     this.#tube(
       [
@@ -1585,7 +1636,7 @@ export class Traveller {
       );
     if (!cloak) return;
     if (on === 'hood') this.#hood(head, Hu, hf, hR);
-    this.#sheet(this.cloth.x, W, H, CLOAK, 0.085);
+    this.#sheet(this.cloth.x, W, H, CLOAK, 0.085, 5);
   }
   // A ready-made piece at `at`, its x, y and z along X, Y and Z. laugh: 0 to 1. to, k: the same piece in another shape, and how far it is on the way there.
   #solid({ P, N, G, M, I }, at, X, Y, Z, laugh = 0, to, k = 0) {
@@ -1655,6 +1706,17 @@ export class Traveller {
       c[arm],
     );
   }
+  #band(S, hd) {
+    const { how } = this.band,
+      round = (l, r, seg = 12) => this.#tube(l, r, BAND, { seg });
+    if (how < 2)
+      for (const [sh, e, h] of S.arms)
+        round(how ? [[mix(e, h, 0.66), 0.049, 0.051], [mix(e, h, 0.68), 0.058, 0.06], [mix(e, h, 0.92), 0.06, 0.062], [mix(e, h, 0.94), 0.05, 0.052]] : [[mix(sh, e, 0.4), 0.054, 0.058], [mix(sh, e, 0.43), 0.063, 0.067], [mix(sh, e, 0.7), 0.061, 0.065], [mix(sh, e, 0.73), 0.05, 0.054]], S.cr); // prettier-ignore
+    else if (how === 2) {
+      const o = this.worn.head === 'hood' ? 0.02 : 0;
+      round([[hd(0.03, -0.004), 0.083 + o, 0.103 + o], [hd(0.034, -0.004), 0.094 + o, 0.114 + o], [hd(0.07, -0.006), 0.09 + o, 0.11 + o], [hd(0.074, -0.006), 0.078 + o, 0.097 + o]], S.hR, 16); // prettier-ignore
+    } else round([[add(S.neck, S.Up, -0.05), 0.1, 0.098], [add(S.neck, S.Up, -0.02), 0.086, 0.09], [add(S.neck, S.Hu, 0.035), 0.068, 0.073], [add(S.neck, S.Hu, 0.05), 0.05, 0.053]], S.hR); // prettier-ignore
+  }
   // What is worn over the tunic: a leather jerkin, a shirt of rings down to the thigh, or plates on chest and shoulders.
   #over(S) {
     const { body } = this.worn;
@@ -1722,7 +1784,7 @@ export class Traveller {
     this.#sheet(g, A + 1, B + 1, CLOAK, 0.021);
   }
   // A net of points, w across and h down, as one flat list.
-  #sheet(g, w, h, mat, size) {
+  #sheet(g, w, h, mat, size, part = 0) {
     const n0 = this.n;
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
@@ -1748,6 +1810,8 @@ export class Traveller {
           j * size,
           mat,
           0.31,
+          part,
+          (i / (w - 1) - 0.5) * 4.1,
         );
       }
     if (this.building)

@@ -517,7 +517,10 @@ export class Street {
       const h = this.of(p);
       s.way[p.id] = [[0, 0, ...(h.home === null ? this.nook(h) : this.door(h))  .map(near2), h.home === null ? 'sit-ground-idle' : 'in', h.home === null ? null : { in: true }]]; // prettier-ignore
       if (p.ill > 0) p.ill--;
-      else if (this.r('ills') < 0.0011 + 0.0045 * this.foul ** 2 + (h.hungry > 3 ? 0.006 : 0) + (h.due?.dirt > 12 ? 0.002 : 0)) {
+      else if (
+        this.r('ills') <
+        0.0011 + 0.0045 * this.foul ** 2 + (h.hungry > 3 ? 0.006 : 0) + (h.due?.dirt > 12 ? 0.002 : 0)
+      ) {
         this.falls(p.id, h.hungry > 3 ? [] : s.brim ? [s.brim] : []);
       }
     }
@@ -633,7 +636,12 @@ export class Street {
       u = this.#toss(h, p, u + 0.06 * this.r('slops'));
     else if (!pit) {
       const o = this.home[h.home];
-      u = this.#go(p, u, this.on(sign(o.side) * 1.1, o.s), 'interact', { yaw: 'gutter', bucket: true, task: 'slops', why: 'morning' });
+      u = this.#go(p, u, this.on(sign(o.side) * 1.1, o.s), 'interact', {
+        yaw: 'gutter',
+        bucket: true,
+        task: 'slops',
+        why: 'morning',
+      });
       this.#at(u + 0.003, 'slop', h.id);
       u = this.#in(p, u + 0.007);
     }

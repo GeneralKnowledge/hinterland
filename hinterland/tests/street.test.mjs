@@ -121,7 +121,7 @@ test('six years: everybody lives somewhere, and every number is one', () => {
     const people = Object.keys(S.s.people).length;
     assert.ok(people > 45 && people < 130, `${people} people`);
     all += poor;
-    assert.ok(text(S.s).length < 160000);
+    assert.ok(text(pack(S.s)).length < 140000, 'as it is saved, with a whole day of everybody laid out'); // about 90 to 116 thousand
   }
   assert.ok(all > 3 * YEAR, 'somebody is without a door for a good part of the time');
 });

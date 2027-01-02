@@ -10,7 +10,7 @@ import { GateLife } from './gatefolk.js';
 import { TOUCH } from 'base/stage.js';
 import { AtHome } from 'base/athome.js';
 import { GEAR } from 'base/crowd.js';
-import { bearing } from 'base/world.js';
+import { YEAR, bearing } from 'base/world.js';
 import { hash, lerp } from 'base/random.js';
 import { sample, water } from './map.js';
 import { stroll } from 'base/winding.js';
@@ -198,6 +198,9 @@ export class Loners {
     // in the hut of whoever is playing there is only the other one
     const own = this.g.life?.lives(e.o.id, i);
     if (own === null) return null;
+    // or whoever has it from somebody who was played and has left it: { name, born, left: the day }, without a name nobody yet
+    const heir = !own && this.g.st.book.huts?.[`${e.o.id}/${i}`];
+    if (heir && !heir.name && day - heir.left < EMPTY) return null;
     const dead = this.g.ledger.deeds({ kind: 'killed alone', to: e.o.id + '/' + i }, 9),
       last = dead[0];
     if (last && day - last.day < EMPTY) return null;
@@ -221,6 +224,7 @@ export class Loners {
       };
     p.spot ??= [Math.round(e.o.x), Math.round(e.o.z)];
     if (own) Object.assign(p, own);
+    else if (heir?.name && !n) Object.assign(p, { name: heir.name, born: heir.born - day / YEAR });
     return p;
   }
   pair(e) {

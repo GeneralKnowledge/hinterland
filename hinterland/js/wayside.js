@@ -333,6 +333,7 @@ class Lodge extends Places {
       return yardly({ x: q[0], z: q[1], yaw: 6.28 * hash(k, i, 1987), act: 'idle-listening' });
     }
     if (i === HOST) {
+      if (w.own) return null; // whoever plays is the host (life/innkeeper.js)
       if (late) return null;
       const { sun, tend } = this.of.tavern.plan.spots;
       // an hour in the sun, among her herbs
@@ -818,9 +819,10 @@ class Lodge extends Places {
       at = (kind, x, z) => this.world(this.of[kind], x, z),
       T = this.of.tavern.plan.spots;
     if (h < SHUT || h > 1 - MORNING) {
-      near(...this.part(this.of.tavern, 3.45, 0.35), 2.1, `Talk to ${w.host.name}`, () =>
-        g.inn.counter(this),
-      );
+      if (!w.own)
+        near(...this.part(this.of.tavern, 3.45, 0.35), 2.1, `Talk to ${w.host.name}`, () =>
+          g.inn.counter(this),
+        );
       const N = W.tavern.s.night;
       if (h > OPEN && N?.dice.length && Math.floor(now) === N.day && !this.fight && !this.barred(st))
         near(...at('tavern', T.dice.reduce((v, q) => v + q.x / T.dice.length, 0), T.dice.reduce((v, q) => v + q.z / T.dice.length, 0)), 2.2, 'Sit down to the dice', () => g.inn.dice(this)); // prettier-ignore
@@ -849,7 +851,7 @@ class Lodge extends Places {
         g.hint(this.#whet(st), 6);
       });
     // the bed one has paid for
-    const mine = w.you?.bed && w.you.day === Math.floor(now + 0.8) ? w.you.bed : null;
+    const mine = !w.own && w.you?.bed && w.you.day === Math.floor(now + 0.8) ? w.you.bed : null;
     if (mine && (h > 0.4 || h < MORNING)) {
       const [x, z] = { fine: this.part(this.of.rooms, -3.6, 0.4), bed: this.part(this.of.rooms, 0.4, 0.4), barn: this.straw, shed: this.shed }[mine]; // prettier-ignore
       near(x, z, 2.6, 'Lie down', () => this.#night(st, mine));

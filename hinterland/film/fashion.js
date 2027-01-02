@@ -139,7 +139,7 @@ export const shots = [
       one: g => {
         const city = g.cities.find(c => c.title === 'Hartholm');
         city.offices.today = () => 'court';
-        for (const m of city.folk) m.k = NaN;
+        for (const m of city.folk) Object.assign(m, { k: NaN, kept: null });
         return () => {
           const o = {};
           city.where(city.folk[987], city.now, o);
@@ -148,7 +148,7 @@ export const shots = [
         };
       },
     },
-    cam: move.orbit({ on: 'one', part: 'chest', size: 3.4, side: 180, by: 12, rise: 6, fov: 38 }),
+    cam: move.orbit({ on: 'one', part: 'chest', size: 3.4, side: 0, by: 12, rise: 6, fov: 38 }),
   },
   {
     // somebody who trades in Hartholm, in the suit that this has paid for
@@ -168,7 +168,7 @@ export const shots = [
               (city.people.fit(city.world, m.p, { x: 126, z: 2000, hood: m.hood })?.[7] ?? 0) / 16384,
             ) % 4,
           l = city.folk.filter(m => m.job === 'trader' && suited(m)),
-          m = l[0];
+          m = l.find(m => m.i === 124) ?? l[0]; // one with room around the stall
         console.log(`${l.length} of those who trade there have a suit`);
         return () => {
           const o = {};
@@ -178,7 +178,7 @@ export const shots = [
         };
       },
     },
-    cam: move.orbit({ on: 'one', part: 'chest', size: 3, side: 195, by: 12, rise: 6, fov: 38 }),
+    cam: move.orbit({ on: 'one', part: 'chest', size: 3, side: 20, by: 12, rise: 6, fov: 38 }),
   },
   {
     // a crown of one's own

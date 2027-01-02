@@ -326,6 +326,7 @@ A fault that got past the checks earns a new check in `check.mjs`, so that it ca
 | `wear.js` | What becomes of things nobody comes for: `wear('iron', days)` says how rusted, sunk and overgrown something is and when nothing is left; also wood, cloth, straw, bone and stone. Draws nothing |
 | `worn.js` | Stairs hollowed on one side, chipped doorways, walls taken apart for their stone |
 | `ways.js` | Packed ground and wheel ruts drawn in the sand |
+| `trod.js` | Grass and corn that part round whoever goes through them, lie where somebody walked and get up again in a few minutes: `new Trod(stage)`, then `go(id, x, z, 'foot' \| 'hoof' \| 'cart')` for everybody near and `update(dt)` once a frame. One picture of 64 m round the eye, one look for each blade; a game without one pays nothing |
 | `plants.js`, `trees.js`, `climbers.js`, `glsl-green.js` | Undergrowth, trees, ivy and roots, and how living ground is drawn |
 | `farwood.js` | The forest behind the last single tree, as far as 6.5 km: a stand of trees at a time, two triangles each, put together from the photographs of the trees and planted by the same rule. On with `beyond: true` for a `Grove`; `grove.beyond` |
 | `ripples.js` | Rings, wakes and the white behind stones as real waves near the eye, which the current carries along: `stage.ripples = new Ripples(stage)`; `drop`, `body`, `rocks`. Switched off unless a game makes one. `stage.glass = 1` lets water show its real bed and banks |

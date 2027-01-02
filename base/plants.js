@@ -70,11 +70,21 @@ function paint(n) {
         const a = R(0, 6.28);
         twig(256, 256, 256 + Math.cos(a) * 190, 256 + Math.sin(a) * 190, 4);
       }
-      for (let i = 0; i < N; i++) {
-        const a = R(0, 6.28),
-          d = Math.sqrt(r()) * 205;
-        P.push([256 + Math.cos(a) * d * R(0.8, 1), 256 + Math.sin(a) * d * R(0.8, 1), a + R(-1.1, 1.1)]);
+      // No round plate: a few clumps of unlike size that overlap, thin at their edges, with sky between them.
+      const clumps = L === IVY ? [[0, 0, 212]] : [[0, 0, 120]];
+      for (let i = 0; L !== IVY && i < 6; i++) {
+        const a = i * 1.047 + R(-0.35, 0.35),
+          d = R(85, 135);
+        clumps.push([Math.cos(a) * d, Math.sin(a) * d, R(52, 100)]);
       }
+      const room = clumps.reduce((s, c) => s + c[2] ** 2, 0);
+      for (const [u, v, c] of clumps)
+        for (let i = 0; i < (N * c * c) / room; i++) {
+          const a = R(0, 6.28),
+            d = Math.sqrt(r()) * c * R(0.8, 1.05);
+          P.push([256 + u + Math.cos(a) * d, 256 + v + Math.sin(a) * d, Math.atan2(v + Math.sin(a) * d, u + Math.cos(a) * d) + R(-1.1, 1.1), r()]); // prettier-ignore
+        }
+      P.sort((a, b) => a[3] - b[3]);
       P.forEach(([x, y, a], i) =>
         leaf(
           x - Math.cos(a) * ln * 0.5,
@@ -82,7 +92,7 @@ function paint(n) {
           a,
           ln * R(0.75, 1.15),
           ln * (L === FINE ? 0.24 : L === IVY ? 0.36 : 0.25),
-          0.22 + (0.62 * i) / N + R(-0.1, 0.12),
+          0.22 + (0.62 * i) / P.length + R(-0.1, 0.12),
           R(0.1, 0.75),
           L === IVY,
         ),
@@ -359,6 +369,7 @@ export function blades({
   seed = 0.3,
   least = 0.55,
   head = 0,
+  ear = 0, // as long as that, an ear of corn that nods at the top
   plain = false, // a flower that is only seen from afar: four corners, no petals
 }) {
   const R = rng(seed),
@@ -386,8 +397,8 @@ export function blades({
         y = h * (u - 0.12 * u * u * lean),
         ox = x + Math.cos(o) * k * u * u,
         oz = z + Math.sin(o) * k * u * u,
-        q = head ? 0.7 : 1 - u * 0.85,
-        tip = j === joints && !head;
+        q = head || ear ? 0.7 : 1 - u * 0.85,
+        tip = j === joints && !head && !ear;
       for (const s of tip ? [0] : [-1, 1]) {
         P.push(ox + s * wx * q, y, oz + s * wz * q);
         N.push(nx + (s * 0.4 * wx) / w, 0.35, nz);
@@ -397,8 +408,35 @@ export function blades({
     }
     for (let j = 0; j < joints; j++) {
       const q = base + j * 2;
-      if (j === joints - 1 && !head) I.push(q, q + 1, q + 2);
+      if (j === joints - 1 && !head && !ear) I.push(q, q + 1, q + 2);
       else I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+    }
+    if (ear) {
+      // a spindle that leans on the way its stalk does; close by a second one across it, so that it is never seen edge on
+      const c = Math.cos(o),
+        s = Math.sin(o),
+        nod = 0.35 + 0.5 * R(),
+        up = Math.sqrt(1 - nod * nod),
+        e = ear * (0.8 + 0.4 * R()),
+        y0 = h * (1 - 0.12 * lean) - 0.1 * e;
+      for (let i = 0; i < (plain ? 1 : 2); i++) {
+        const m = P.length / 3,
+          side = i ? [c * up, -nod, s * up] : [-s, 0, c];
+        for (const [u, v] of [
+          [0, 0],
+          [0.38, 1],
+          [0.38, -1],
+          [1, 0],
+        ]) {
+          // prettier-ignore
+          const g = v * e * (plain ? 0.13 : 0.1);
+          P.push(x + c * (k + u * e * nod) + side[0] * g, y0 + u * e * up + side[1] * g, z + s * (k + u * e * nod) + side[2] * g); // prettier-ignore
+          N.push(side[0] * v * 0.6 + c * 0.2, 0.7, side[2] * v * 0.6 + s * 0.2);
+          U.push(0.5 + v / 2, u);
+          B.push(h, 1, 0, 1);
+        }
+        I.push(m, m + 1, m + 2, m + 1, m + 3, m + 2);
+      }
     }
     if (head) {
       const X = x + Math.cos(o) * k,
@@ -699,6 +737,9 @@ export function asks(grows) {
     return [less ? v => sum(v) < +b + KIND : v => sum(v) > +a - KIND];
   });
 }
+// For a meadow's `grows`: mostly short turf, and in between whole stands of hay as high as one's hips, which keep away from ways and from under trees.
+export const HAY =
+  'float hay=smoothstep(.46,.60,textureLod(tN,W/173.+.21,0.).x*.6+m.y*.4)*(1.-smoothstep(.0,.07,given))*(1.-.7*smoothstep(.2,.5,wood));tall*=mix(.62,1.5+.4*m2.x,hay);tall*=1.-.45*smoothstep(.004,.06,given);want*=mix(.8,1.,hay);tint=mix(tint,max(tint,.55+.4*m2.x),.5*hay);';
 const V4 = [0, 0, 0, 0],
   LOOKS = { frame: -1, left: 0 };
 
@@ -732,6 +773,7 @@ export class Cover {
       sand = false, // whether it also grows on sand, where nothing else does
       every = [1, 0], // only each so many-th of the places in a tile, from which on: kinds that share the ground between them (flowers.js)
       also = '', // more for the head of the shader, beside `head`
+      turfy = false, // grass in a meadow: its foot has the colour of the ground
       bend = '', // a line that moves p, once it stands and before the wind
     },
   ) {
@@ -774,7 +816,7 @@ export class Cover {
           'uniform float uAsk;void main(){if(uAsk>0.){gl_FragColor=vec4(vP,1.);return;}',
         ),
       u,
-      { side: THREE.DoubleSide, alphaToCoverage: false, defines: { ...(ragged && { RAGGED: 1 }), ...(sheds && { SHEDS: 1 }) } }, // prettier-ignore
+      { side: THREE.DoubleSide, alphaToCoverage: false, defines: { ...(ragged && { RAGGED: 1 }), ...(sheds && { SHEDS: 1 }), ...(turfy && { TURFY: 1 }), ...(leaves && { STIFF: 1 }) } }, // prettier-ignore
     );
     this.g = geometry;
     this.mesh = new THREE.Mesh(geometry, m);

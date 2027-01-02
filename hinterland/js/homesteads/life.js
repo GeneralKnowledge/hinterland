@@ -306,6 +306,8 @@ export class Farms {
         p = old ?? h.folk.find(p => this.age(p) > 16 && p !== h.folk[0]) ?? h.folk.at(-1);
       if (!old && this.age(p) > 16) this.#sets(o, h, p, want < now - 1 ? 'hunger' : null);
       if (old) marked((A.past ??= {}), h.i, 'age', day, p.name);
+      if (old) this.trade()?.annals?.died('farm:' + p.id, 'age');
+      else if (this.age(p) <= 16) this.trade()?.annals?.left([['farm:' + p.id, p.name, p.born]], o.id, 'one too many'); // prettier-ignore
       this.#gone(o, A, h, p, old ? 'died' : 'went away');
       now--;
     }

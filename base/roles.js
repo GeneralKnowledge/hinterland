@@ -68,7 +68,7 @@ const WHO = 'soul/name', // whoever `name` is
     [`actor=${WHO}<by place=to`, 'came past|set out|sent word|bread stolen'],
     [
       `actor=${WHO}<by place=by`,
-      'came home|came home empty|road given up|kept away|took the cart|made a claw|took up the claw|a prophet came|grew up|raised a hand',
+      'came home|came home empty|road given up|drove all the same|kept away|took the cart|made a claw|took up the claw|a prophet came|grew up|raised a hand',
     ],
     [`actor=${WHO}<by hit=to`, 'sworn|fetched|joined them'],
     [`actor=${WHO}<by gets=to`, 'married out'],

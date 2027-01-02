@@ -356,6 +356,8 @@ export function told(e, name, when) {
       );
     case 'hungry':
       return up(`${name(e.to)} was going hungry.`);
+    case 'drove all the same':
+      return up(`everybody in ${name(e.by)} said the road was bad, and ${e.name} drove all the same.${e.trips > 9 ? ` They had done it ${e.trips} times.` : ''}`);
     case 'road given up':
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'sickness':

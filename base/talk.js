@@ -158,6 +158,76 @@ function tell(w, p, e) {
     case 'skirmish':
     case 'fight at the crossing':
       return `There was a fight ${w.set.words?.roads?.[e.road] ? 'at ' + road(e.road) : e.road ? 'on the road' : 'out in the open'} ${t}. ${e.road || e.w > 1 ? 'Someone has piled stones where it was.' : e.folk === us || e.against === us ? (e.won === us ? 'They ran.' : 'We did not win it.') : 'We heard it from here.'}`;
+    // a road that has killed somebody, and what was tried (perils.js)
+    case 'warned':
+      if (e.who?.[0] === p.id) return `I tell whoever comes through what happened ${t}. What they do with it is their affair.`;
+      if (e.who?.[1] === p.id) return `${n(e.who[0])} at ${place(e.from)} took me by the sleeve and told me what is out there. I had not asked.`;
+      return here ? `They told us at ${place(e.from)} what happened to ${e.n > 1 ? 'their people' : 'one of theirs'} out there. We tell our carts.` : e.from === p.home ? `We told them at ${place(e.place)}. You would want to be told.` : null; // prettier-ignore
+    case 'cart waits':
+      return e.who[0] === p.id
+        ? `I am not taking that cart out by myself.${e.held ? ` ${n(e.who[1])} will not hear of it either.` : ''}`
+        : e.who[1] === p.id
+          ? `I told ${n(e.who[0])}: with somebody, or not at all.`
+          : here
+            ? `The cart for ${place(e.to)} stood here for days. Nobody would take it alone.`
+            : null;
+    case 'will not take that road':
+      return e.who[0] === p.id
+        ? e.lost
+          ? `I do not go that way any more. ${e.who[1] ? `${n(e.who[1])} can take the cart.` : 'The cart can stand there until it rots.'}`
+          : `Not that road. I said so to everybody, and I will say it to you.${e.who[1] ? ` ${n(e.who[1])} thinks it is nothing.` : ''}`
+        : here
+          ? `${n(e.who[0])} will not go to ${place(e.to)} now.${e.lost ? ' Nobody asks why. We know why.' : ` Afraid of the road${e.who[1] === p.id ? ', so I go' : ''}.`}`
+          : null;
+    case 'swears it is safe':
+      return e.who[0] === p.id
+        ? `${n(e.who[1])} says I will be killed on that road. I have gone up and down it for years, and what has it ever done to me?`
+        : e.who[1] === p.id
+          ? `${n(e.who[0])} says the road is as safe as a bed. People die in bed, I said.`
+          : here
+            ? `Ask ${n(e.who[0])} about the road and you will hear that there is nothing wrong with it. Ask anybody else.`
+            : null;
+    case 'asked to go along':
+      return e.who[0] === p.id
+        ? `${e.child ? `${n(e.who[2])} is young to be out there alone` : `I do not want ${n(e.who[2])} out there alone`}. I asked ${n(e.who[1])} to go along. ${e.yes ? 'There was no need to ask twice.' : 'It was not a good day to ask, it seems.'}`
+        : e.who[1] === p.id
+          ? e.yes
+            ? `${n(e.who[0])} asked me to walk beside ${n(e.who[2])}. So I walked.`
+            : `${n(e.who[0])} wanted me to go along with ${n(e.who[2])}. On that road. I had things to do.`
+          : e.who[2] === p.id && e.yes
+            ? `${n(e.who[0])} sent ${n(e.who[1])} along with me. I do not need a nurse. It was good to have one.`
+            : null;
+    case 'paid to go along':
+      return e.who[0] === p.id
+        ? `I gave ${n(e.who[1])}${e.went > 1 ? ' and the others' : ''} ${e.n} coin to walk behind the cart. Dear, for a walk.`
+        : e.who[1] === p.id
+          ? `They paid ${e.went > 1 ? 'us' : 'me'} ${e.n} coin to go along to ${place(e.to)}. I hope it is easily earned.`
+          : null;
+    case 'road feared':
+      if (e.who?.[0] === p.id) return 'I have told them until they were sick of me: go round. Now most of them do.';
+      return here ? 'Our people go round that stretch now, if they go at all. You know the one. Or you will.' : `At ${place(e.place)} they are afraid of their own road.`; // prettier-ignore
+    case 'nobody would go':
+      return here ? `Somebody should go out there and put an end to it. We all said so ${t}. Then everybody looked at the floor.` : null;
+    case 'guards refused':
+      return here ? `We asked ${place(e.to)} for a few spears ${t}. They were sorry to hear of our trouble.` : e.to === p.home ? `${place(e.place)} wanted guards from us. We have our own roads to look after.` : null; // prettier-ignore
+    case 'guards lent':
+      return here ? `${place(e.to)} sent people to look after the road.${e.n ? ` It cost us ${e.n} coin.` : ' They asked nothing for it.'}` : e.to === p.home ? `Some of ours went out for ${place(e.place)} ${t}. It is our road too.` : null; // prettier-ignore
+    case 'watch set out':
+      return e.who.includes(p.id) ? 'We went out there together, to see who it was.' : null;
+    case 'watch came home':
+      return !here && e.from !== p.home
+        ? null
+        : e.n > e.lost
+          ? `They found them, out there. ${e.dead ? 'Not all of ours came back, but the others ran.' : 'They ran like hares.'} It may be quiet for a while.`
+          : e.n
+            ? 'They fought out there more than once. Some of it went well. I would not call it finished.'
+            : e.lost
+            ? e.dead
+              ? 'They went out to clear the road, and came home fewer.'
+              : 'They went out to clear the road, and were chased home. They do not like to be asked about it.'
+            : 'They lay out there two nights and saw nobody. So it is safe, or they were seen first.';
+    case 'watch never came home':
+      return here ? `They went out to clear the road ${t}. None of them has come back.` : null;
     case 'gates shut':
       return e.folk === us
         ? `We do not sell to ${folk(e.against)}. Not since ${t}. ${why ? 'They know why.' : ''}`
@@ -285,6 +355,22 @@ function parted(w, p, h) {
     l.push([1.8, `There are ${few} of us, in a place for ${A.old * 5}. At night one hears how big it is.`]);
   return l;
 }
+// What somebody carries about with them about a road (perils.js): they were there, or lost somebody, or were told, or never saw a thing.
+function dreads(w, p) {
+  const l = Object.entries(p.fears ?? {}).filter(([e]) => w.s.fell?.[e]),
+    [e, [how, much]] = l.sort((a, b) => a[1][0] - b[1][0] || b[0] - a[0])[0] ?? [null, []];
+  if (e) {
+    const f = w.s.fell[e],
+      t = ago(f.day, w.day);
+    return how === 1
+      ? [[3, `We lost one of ours out there ${t}. I know what the place looks like, and I have never been.`]]
+      : how === 0
+        ? [[2, f.n ? `I was there ${t}. Some came home. You keep counting, afterwards, and it is never enough.` : `They robbed us out there ${t}. I hear them in every bush now.`]]
+        : [[1, !f.n ? `Somebody was robbed on the road ${t}. Or so I was told.` : much > 1.1 ? `You have not heard what they did on that road ${t}? Dozens of them, I was told. Dozens.` : much < 0.5 ? `Something happened on the road ${t}. Not as bad as they make it.` : `They say people were killed on the road ${t}. I was not there. I do not want to be.`]]; // prettier-ignore
+  }
+  const n = Math.max(0, ...Object.values(p.walked ?? {}));
+  return n > 7 ? [[1, `That road? I have been up and down it ${n} times and met nobody worse than you.`]] : [];
+}
 export function talk(w, o, n) {
   w0 = w;
   const p = o.p,
@@ -363,6 +449,7 @@ export function talk(w, o, n) {
     else if (w.days(p.home) > 70) add(1, 'It was a good year. The store is full to the door.');
     if (q.sick) add(4, 'Do not come close. Half of them are in bed.');
     for (const [v, t] of parted(w, p, h)) add(v, t);
+    for (const [v, t] of dreads(w, p)) add(v, t);
     if (p.folk !== q.folk && w.age(p) > 14)
       add(
         3,

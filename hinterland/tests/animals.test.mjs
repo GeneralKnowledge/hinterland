@@ -14,11 +14,18 @@ const { World } = await import('base/world.js'),
   { Village } = await import('hinterland/js/village.js');
 const ALL = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'dog', 'cat'],
   { set } = shire(-1, 1);
-const land = (days = 130, state) => {
-  const w = new World(set, 4, state, 0); // a world in which nobody goes hungry in the first 130 days
+const land = (days = 130, state, seed = calm) => {
+  const w = new World(set, seed, state, 0);
   if (!state) w.advance(days);
   return w;
 };
+// a world in which nobody goes hungry in the first 130 days: whether they have animals or not, it is the same
+let calm = 0;
+for (let same = false; !same && calm < 40;) {
+  calm++;
+  same = [null, () => ALL].map(f => ((herding.of = f), JSON.stringify(land().s))).every((t, i, l) => t === l[0]);
+}
+herding.of = null;
 const busy = w => Object.keys(w.s.places).filter(id => herd(w, id).length > 4);
 const village = (seed = 5, day = 260) => {
   const g = { day, date: () => g.day, st: { seed, bag: { food: 3, wood: 0, coin: 400 } }, shell: { aside: l => l.start(), play() {} }, woods: { people: { list: [] } } }; // prettier-ignore

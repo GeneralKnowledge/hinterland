@@ -621,6 +621,7 @@ export function realm(i, j) {
       }),
       ...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])),
     ],
+    along: Object.fromEntries(lines.filter(l => l.way.length > 4).map((l, i) => [ruins.length + i, l.way])), // which of them stand for a whole road
     solid: [...ruins.map(q => [q.x, q.z, (q.r ?? 12) + 5]), ...places.map(p => [p.x, p.z, 66])],
   };
   const t = 0.55 * hash(a, b, 303) + 0.25;

@@ -13,7 +13,12 @@ import { TOUCH } from 'base/stage.js';
 import { Air } from 'base/flight.js';
 import { Part } from './part.js';
 import { START } from './visit.js';
+import { livery } from 'base/livery.js';
 import { Throngs, ALL } from './throngs.js';
+import { marches, gateOf, stormed } from './sieges.js';
+import { Enginery } from 'base/enginery.js';
+import { din } from 'base/din.js';
+import { PART, JOINT } from 'base/moves.js';
 
 const TAG = 931,
   FAR = 75, // whoever walks further off has had enough
@@ -128,6 +133,10 @@ export const BOUTS = {
   // one man whom iron does not stop (base/plated.js)
   plate: { name: 'Watch the man in plate against fifty', many: { plate: 50 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   plates: { name: 'Watch the man in plate against a hundred', many: { plate: 100 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
+  // a stone among people who march in ranks (sieges.js)
+  order: { name: 'Watch the Order march on a hedge of spears', many: { sets: 'order' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
+  // the gate of a real city, with everybody in it indoors
+  storm: { name: 'Watch a city gate being stormed', many: { sets: 'storm' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // how a crowd goes through itself (throngs.js), and what it does when whoever is playing lays hands on one of them (base/stir.js)
   street: { name: 'Walk in a packed street', street: true, arms: { sword: 0, shield: 0 }, sizes: [0, 0] },
   // two lines who run at each other, set up on a page (lines.js)
@@ -149,7 +158,9 @@ export const BOUTS = {
   },
   raid: { name: 'Watch soldiers search a street', street: true, troops: 'raid', watch: true, sizes: [0, 0] },
 };
-const { hypot } = Math;
+const { hypot } = Math,
+  // where on a body a flame sits
+  SPOT = { legL: 'thighL' };
 export class Arena extends Part {
   constructor(g, homes, day) {
     super();
@@ -224,7 +235,7 @@ export class Arena extends Part {
     this.people = new People(
       this.stage,
       homes,
-      { up: (x, z) => this.throng?.city.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true },
+      { up: (x, z) => (this.throng?.city ?? this.stormed)?.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true }, // prettier-ignore
       { day, max: Math.max(160, ALL) },
     );
     g.shut = (x, z) => !!this.on && !!this.throng?.raided?.shut(x, z);
@@ -268,12 +279,13 @@ export class Arena extends Part {
       .map(([, X, Z]) => [X, Z]);
   }
   // Where two lines can meet: level, or sloping one way, and open. From the middle, blue goes along yaw.
-  #lay(to) {
+  #lay(to, sets) {
     const { g } = this,
-      { hill } = this.lines,
+      hill = sets ? 0 : this.lines.hill,
       { x, z } = START(),
       l = [],
-      kept = (this.fields ??= {})[hill]; // found once, and kept
+      is = sets ?? hill,
+      kept = (this.fields ??= {})[is]; // found once, and kept
     if (kept) {
       this.ground = kept;
       return void to((this.at = [kept.x, kept.z]));
@@ -306,21 +318,66 @@ export class Arena extends Part {
       l.push([bad, { x: X, z: Z, yaw }]);
     }
     let best = null;
-    for (const [bad, o] of l.sort((a, b) => a[0] - b[0]).slice(0, 4)) {
+    for (const [bad, o] of l.sort((a, b) => a[0] - b[0]).slice(0, sets ? 9 : 4)) {
       this.ground = o;
       this.at = [o.x, o.z];
       to(this.at);
       let n = 0;
       for (const r of [0, 14, 28])
         for (let i = 0; i < (r ? 6 : 1); i++) n += g.walls(o.x + Math.cos(i * 1.05) * r, o.z + Math.sin(i * 1.05) * r, 7).length; // prettier-ignore
+      // where they stand and where they march nothing may lie in their rows
+      if (sets)
+        for (const u of [-13, -4.5, 4.5, 13])
+          for (let b = -25; b < 42; b += 8.5)
+            n += g.walls(o.x + Math.cos(o.yaw) * u + Math.sin(o.yaw) * b, o.z - Math.sin(o.yaw) * u + Math.cos(o.yaw) * b, 4.5).length; // prettier-ignore
       const v = bad + n * 4;
       if (!best || v < best.v) best = { v, o };
       if (n < 2) break;
     }
-    this.fields[hill] = best.o;
+    this.fields[is] = best.o;
     if (best.o === this.ground) return;
     this.ground = best.o;
     this.at = [best.o.x, best.o.z];
+    to(this.at);
+  }
+  // Before the gate of a city that can best be stormed.
+  #before(to) {
+    const { g } = this;
+    this.place = null;
+    for (const city of g.cities) {
+      to((this.at = [city.at.x, city.at.z]));
+      while (!city.built) city.tend(0, true);
+      city.rampart.look(true);
+      const place = gateOf(city, {
+        ground: (x, z) => this.stage.clip.h(x, z),
+        clear: (x, z) => 2 * g.walls(x, z, 2.5).length + (g.water(x, z) > g.sample(x, z) - 0.1 ? 20 : 0),
+      });
+      if (place && (!this.place || place.bad < this.place.bad)) Object.assign(this, { place, stormed: city });
+      if (place?.bad < 12) break; // as good as it gets: the others need not be built for it
+    }
+    this.stormed.cleared = true;
+    g.edge.outside.flee(this.stormed.name);
+    // a place behind the gate from where one can see those who wait there, with no house in between
+    const { at } = this.place;
+    this.place.behind = [-5, 5, -2, 2, -8, 8, 0]
+      .flatMap(u => [-20, -23, -17, -26].map(v => [u, v]))
+      .find(([u, v]) =>
+        [0, 0.25, 0.5, 0.75].every(k => {
+          const q = at(u * (1 - k), v + (-8 - v) * k);
+          return !g.walls(q.x, q.z, k ? 0.5 : 1.2).length;
+        }),
+      ) ?? [0, -15];
+    // and one before it, over those who come, with no tree in the way
+    this.place.before = [-19, 19, -14, 14, -9, 9, -25, 25, -4, 4]
+      .flatMap(u => [62, 56, 50].map(v => [u, v]))
+      .find(([u, v]) =>
+        [0, 0.2, 0.4, 0.6, 0.8].every(k => {
+          const q = at(u * (1 - k), v + (16 - v) * k);
+          return !g.walls(q.x, q.z, 3.2).length;
+        }),
+      ) ?? [-19, 62];
+    const p = at(0, 30);
+    this.at = [p.x, p.z];
     to(this.at);
   }
   // To the side of where they will meet, looking along the front.
@@ -391,7 +448,8 @@ export class Arena extends Part {
     this.#clears();
     this.over = true; // nobody has won while nobody is there yet
     this.wait = 1e9;
-    if (BOUTS[kind].lines) this.#lay(to);
+    if (many?.sets === 'storm') this.#before(to);
+    else if (BOUTS[kind].lines || many?.sets) this.#lay(to, many?.sets);
     else if (this.at) to(this.at);
     else
       // what stands about there is only known once one is there
@@ -487,7 +545,13 @@ export class Arena extends Part {
     this.field?.stop();
     if (this.throng) this.at = null; // the fights want open ground
     this.throng?.gives();
-    this.battle = this.field = this.throng = null;
+    this.engines?.end();
+    this.battle = this.field = this.throng = this.engines = this.scene = null;
+    if (this.stormed && BOUTS[this.bout]?.many?.sets !== 'storm') {
+      this.stormed.cleared = false;
+      this.g.edge.outside.flee(null);
+      this.stormed = this.at = null;
+    }
   }
   // Two sides who mean it. Everybody is somebody new each time.
   #musters(many) {
@@ -503,10 +567,11 @@ export class Arena extends Part {
     this.battle = new Battle({
       seed: this.round * 7919,
       wet: this.g.air?.rain ?? 0,
-      up: (x, z) => this.stage.clip.h(x, z),
+      up: (x, z) => this.stormed?.up(x, z) ?? this.stage.clip.h(x, z),
       air: new Air(this.stage),
     });
     if (BOUTS[this.bout].lines) return this.#lines();
+    if (many.sets) return this.#sets(many);
     if (many.plate) return this.#plate(many.plate);
     if (many.grind) return this.#grind(many.grind);
     uprising(this.battle, {
@@ -569,6 +634,40 @@ export class Arena extends Part {
       remember(this.lines, battle);
       this.g.hint(ended(battle), 8);
     };
+  }
+  // What sieges.js sets up. What is heavy, and what burns, is drawn by base/enginery.js.
+  #sets({ near = TOUCH ? 48 : 110 }) {
+    const { battle, people, world, g, ground } = this,
+      who = (side, i, as) => {
+        const id = this.round * 2000 + side * 1000 + i,
+          p = (world.s.people[id] = { id, name: NAMES[id % NAMES.length], folk: SIDES[side].id, job: side ? 'farmer' : 'guard', trade: side ? ['farmer', 'woodcutter', 'digger', 'gatherer'][i % 4] : undefined, home: null, health: 1, bold: 0.6, born: -18 - 30 * hash(id, 4, 1601), grudge: {}, parents: [] }); // prettier-ignore
+        if (as === 'brother') {
+          p.livery = { to: 'sun', white: true };
+          p.sex = 'm';
+          const { kit } = livery(p.livery);
+          return { id: people.id(world, p), p, world, gear: kit.gear, wear: kit.wear + WEAR.plates };
+        }
+        return { id: people.id(world, p), p, world };
+      },
+      // level, dry and with nothing standing on it
+      level = ({ x, z }) => {
+        const h = g.sample(x, z);
+        let bad = g.walls(x, z, 9).length * 3;
+        for (let i = 0; i < 8; i++) {
+          const p = x + Math.cos(i * 0.785) * 7,
+            q = z + Math.sin(i * 0.785) * 7,
+            y = g.sample(p, q);
+          bad += Math.abs(y - h) + (g.water(p, q) > y - 0.1 ? 20 : 0);
+        }
+        return bad;
+      };
+    this.scene = this.stormed ? stormed(battle, this.place, who) : marches(battle, ground, who, { level });
+    this.field = new Battlefield(people, battle, { near });
+    this.engines = new Enginery(this.stage, this.homes.mat, battle, {
+      sound: din(g.sound, () => this.stage.eye),
+      at: (m, part) => ((part = SPOT[part] ?? part), people.atPart?.(m.id, PART[part], JOINT[PART[part]])),
+    });
+    battle.onOver = () => g.hint(this.scene.says(), 10);
   }
   // Equally many and equally good.
   #grind(n) {
@@ -707,6 +806,7 @@ export class Arena extends Part {
     if (this.throng) this.throng.update(dt);
     else if (this.field) {
       this.field.update(dt);
+      this.engines?.update(dt);
       if (BOUTS[this.bout].lines) {
         const T = this.battle.tale;
         if (T.told && !this.told && this.battle.t > T.at + 7)

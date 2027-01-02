@@ -58,6 +58,7 @@ export const HELD = {
     [0.23, 0.84, -0.68],
   ],
 };
+HELD[15] = [[0.25, -0.35, -0.03], [0.25, 3.95, -0.03]]; // a pike
 for (const [k, { from, to }] of Object.entries(SHED)) HELD[k] = [[0.23, 0.84, -from], [0.23, 0.84, -to]]; // prettier-ignore
 // A point of a part, moved as the part is. d, o: a pose as Moves.write leaves it.
 export function moved(d, o, part, p, out = [0, 0, 0]) {

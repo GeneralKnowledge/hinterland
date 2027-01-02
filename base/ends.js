@@ -41,13 +41,14 @@ export class Topples {
     pose,
     at,
     hit,
-    { weight = 1, tone = 0.2, awake = false, who = 0, vx = 0, vz = 0, ring = [] } = {},
+    { weight = 1, tone = 0.2, awake = false, who = 0, vx = 0, vz = 0, ring = [], flung = null, floor = null } = {},
   ) {
     const v = [hit?.dx ?? 0, (hit?.dy ?? 0) * 0.4, hit?.dz ?? 0],
       l = hypot(...v) || 1,
       n = (1.5 + 1.9 * min(1.7, weight)) / l,
       part = hit?.part === 'leg' ? (hit.side > 0 ? 'legR' : 'legL') : hit?.part === 'head' || hit?.part === 'neck' ? 'head' : 'body'; // prettier-ignore
-    this.T = new Tumble(pose, at, { part, to: v.map(e => e * n), vx, vz, tone, awake, who, ring });
+    // flung: by more than a blow, [x, y, z] metres a second, all of them at once; floor(x, z): how high the ground is there, against where they stood
+    this.T = new Tumble(pose, at, flung ? { part: 'whole', to: flung, low: hit.part === 'leg', tone, awake, who, ring, floor } : { part, to: v.map(e => e * n), vx, vz, tone, awake, who, ring }); // prettier-ignore
     this.#says();
   }
   #says() {
@@ -58,6 +59,10 @@ export class Topples {
     this.T.step(dt);
     this.#says();
     return this;
+  }
+  // How high over the ground the middle of them is, when it is more than somebody who lies there.
+  get high() {
+    return Math.max(0, this.T.a[1] + 0.75);
   }
   // As what medley.js knows them from here on, and which way they then face: those on their back have the head behind them.
   get kind() {

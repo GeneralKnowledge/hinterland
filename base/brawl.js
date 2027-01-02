@@ -39,6 +39,7 @@ const HURL = ACTS.throws.flings,
     [GEAR.none]: { long: 0, near: 1.15, weight: 0.55, blunt: true, rest: [0.5, 1.3] },
     [GEAR.tool]: { long: 0.8, near: 1.45, weight: 1.15, both: true, heavy: true, rest: [1, 2] },
     [GEAR.spear]: { long: 1.4, near: 2.2, weight: 0.8, both: true, pierces: true, rest: [0.8, 1.7] },
+    [GEAR.pike]: { long: 3.1, near: 3.5, weight: 0.85, both: true, pierces: true, rest: [0.9, 1.9] },
     [GEAR.sword]: { long: 0.93, near: 1.65, weight: 0.8, point: true, rest: [0.7, 1.6] },
     [GEAR.mace]: { long: 0.68, near: 1.45, weight: 1.25, blunt: true, heavy: true, rest: [1, 1.9] },
   },
@@ -416,11 +417,11 @@ export class Brawl {
       const you = f.foe === 'you' && this.v ? { x: this.px, z: this.pz } : null,
         up = [...this.people.fray.values()].filter(q => q !== f && q.mode === 'fight' && Math.abs(q.x - f.x) < 4 && Math.abs(q.z - f.z) < 4), // prettier-ignore
         by = up.filter(q => q.p?.folk !== o.p.folk);
-      f.over = near(f, you ? [...by, you] : by, 3.4);
+      f.looms = near(f, you ? [...by, you] : by, 3.4);
       f.sees = up.length > by.length;
     }
     f.plight ??= new Plight(f, o.p.id ?? 0);
-    f.plight.step(dt, { strength: 0.1 + life * 1.5, foe: f.over, help: f.sees });
+    f.plight.step(dt, { strength: 0.1 + life * 1.5, foe: f.looms, help: f.sees });
     f.fell = f.falls;
     M.kind = f.rolls ? 'curled' : f.lies;
     M.behind = M.kind === 'curled' && (f.rolls ? (LIES[f.rolls.to].ahead ? -1 : 1) * (f.rolls.half ? 1 : -1) : headOf(f)) > 0; // prettier-ignore
@@ -644,7 +645,8 @@ export class Brawl {
       if (comes && !((people.me?.().gear ?? GEAR.none) > GEAR.none)) f.fists = true;
       f.gear = f.fists
         ? GEAR.none
-        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
+        : [GEAR.spear, GEAR.pike, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) ||
+            o.gear in SHED
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear
@@ -947,6 +949,7 @@ export class Brawl {
       jolt: f.jolt,
       blow: f.blow,
       caught: f.caught,
+      points: f.points,
       bow: w ? f.bow : null,
       once: f.mode === 'down' ? null : f.once,
       ward: w ? (f.steps ? f.steps.look.ward : f.ward) : null,
@@ -1018,8 +1021,8 @@ export class Brawl {
       const off = Math.abs(wrap(Math.atan2(f.x - foe.x, f.z - foe.z) - f.yaw));
       this.#blows(o, f, foe, at, { D, A, off }, dt, st);
     } else if (!(f.hold > 0)) f.ward = null;
-    // in a pause some let it sink
-    if (f.post && !(f.open > 0) && !f.tug && !(f.wall?.rests && f.hand > 0.45))
+    // in a pause some let it sink; and who has a pike in both hands holds that out instead
+    if (f.post && !f.points && !(f.open > 0) && !f.tug && !(f.wall?.rests && f.hand > 0.45))
       f.ward ??= { shield: true, through: true, tall: true, side: 0, high: 0 };
     if (f.hop > 0) return [f.hx * 3.4, f.hz * 3.4];
     if (f.stun > 0) return [0, 0];

@@ -1079,3 +1079,21 @@ all trade goods", "work as a brotherhood and fight as a team", and whose places 
 - **Both are true.** The same order keeps people alive on the road and holds people who may not go. The game takes no side: villagers see both, each by what they were there for.
 - **It can end.** Where it is too much for too many and most brothers are out, they rise, and either win or do not. A crown that owes an order too much may seize its houses instead of paying.
 - **The traveller** may leave things with them, trade, pay so that one of the bound goes home, or show one the way out while no brother is near enough to see it. Killing one of them, or one of theirs, closes their doors for a year.
+
+## Trebuchets, rams, oil and ladders (2 January 2027)
+
+Reuben: "The effect of the giant boulder hitting them all side on, and that sideways hit would be devastating", and for castles rams, hot oil, ladders, people falling off and "setting people on fire when they come
+up the ladders".
+
+- **Nobody is told to fall.** The stone is a body of some ninety kilos with a speed. Whoever is in its way takes some of it, flies off with that, and knocks over whoever they fly into. How many it is depends on how the ranks
+  stand when it comes.
+- **A rank that has been torn open stands for two or three seconds** before anybody closes it. Without that the hole was gone before one had seen it. Then they run at the spears, for they will not wait for another.
+- **A ladder can be pushed off only while there is little weight on it**, so it pays to climb quickly and close together, and that is when oil and fire do most harm.
+- **Oil is kept until enough people stand under it.** A torch goes after it.
+- **Storming is dear.** The numbers were set so that both ends happen: with 110 in iron before a gate and 60 behind it, it is seldom clear before the last minute who has won, and it costs the Order between twenty
+  and eighty people.
+- **An army waits four seconds for one of its own who has a tree before them, and then goes on.** It used to wait for ever.
+- **The film goes where something happens.** A shot can say when there is something to see (`when`); the storming ends on top of the wall because the last of it is mostly fought there, once the gate is down and the
+  Order comes up through the towers.
+- **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
+- Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.

@@ -287,7 +287,11 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - Whether a wound festers is one sum for everybody: how dirty, how deep, where, who sees to it and how soon. Out of a hundred with a very deep wound and nobody to help, about half die of an arm and four
   in five of a belly; a barber on the next day saves nearly every arm and more than half of the bellies.
 - The barber-surgeon is whoever on the street has the nerve for it, and gets better with every wound. The healer in the wood stays what they are.
-- Not in it: those at court (their deaths belong to `base/court.js`), and wounds of the traveller by limb.
+- Not in it: those at court (their deaths belong to `base/court.js`).
+- Injuries last and show (Reuben, 2 January 2027): a crutch for a leg that does not carry, a wooden leg for some who lost one while others keep the crutch, a hook, a fork or a wooden hand, burns, linen and bloody clothes.
+  Which of them somebody has is never written down: it follows from the wounds and who they are, so nothing can disagree with the book.
+- Whoever plays has no list of limbs (Reuben, the same day: lightweight, not the same as for the people). A bad leg or arm stays until somebody has seen to it, is told in words, and with a bad leg one cuts oneself a crutch or hobbles.
+- A wound has the name of whoever has it, and goes along when that name changes (`renamed` in `base/owns.js`).
 - Boots, knees and a sword turned out of a hand (`#closes`, `#wrests` in `base/brawl.js`) need their moment: somebody reeling or without a weapon at arm's length, somebody getting up, a much better swordsman. They
   are never done to whoever is playing, because nothing warns of them yet.
 - The man in plate (Reuben: "basically indestructible") has no rule that he wins. A blow on plate is nearly always stopped, and it costs him breath; a gap is found more easily when several hang on to him or he

@@ -13,7 +13,14 @@ const LABEL = {
 // Which of ARMS it is that somebody has let fall.
 const FELL = { [GEAR.sword]: SWORD, [GEAR.spear]: SPEAR, [GEAR.mace]: MACE };
 
-const MAKE = { fire: 'Light a fire', tent: 'Pitch your tent', whittle: 'Whittle', any: 'Build' };
+const MAKE = {
+  fire: 'Light a fire',
+  tent: 'Pitch your tent',
+  whittle: 'Whittle',
+  any: 'Build',
+  binds: 'Bind it up',
+  crutch: 'Cut a crutch',
+};
 export function taking(g) {
   const { stage, st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
   let hand = null,
@@ -240,12 +247,18 @@ export function taking(g) {
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
     if (g.ownroom.here) g.shell.offer('make', 'Furnish');
-    else g.shell.offer('make', !g.life.aboard && !g.life.now?.early && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
+    else
+      g.shell.offer(
+        'make',
+        !g.life.aboard && !g.life.now?.early && !crowd.hunted && !g.traps.carve.on && MAKE[making()],
+      );
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
   // What the Build button does: after dark a fire at once, the tent beside one, or something for the hands; by day whatever there is wood for.
   function making() {
-    const wood = st.bag.wood > 0;
+    const wood = st.bag.wood > 0,
+      sore = g.sores.does; // a strip of the shirt, a forked branch
+    if (sore) return sore;
     if (craft.dark() <= 0.4) return wood || st.tent ? 'any' : null;
     if (wood && craft.fire(st.x, st.z) > 11) return 'fire';
     return st.tent ? 'tent' : wood && g.traps.byFire() ? 'whittle' : null;
@@ -257,6 +270,7 @@ export function taking(g) {
     if (g.ownroom.here) return g.shell.aside(g.ownroom.page);
     const what = making();
     if (!what) return;
+    if (what === 'binds' || what === 'crutch') return g.sores.act(what);
     if (what === 'whittle') return g.traps.open();
     if (what !== 'any') {
       const p = craft.plans().find(q => q.kind === what);

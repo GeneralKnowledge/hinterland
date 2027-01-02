@@ -100,6 +100,7 @@ import { butterfliesOf } from './butterflies.js';
 import { Paths } from './paths.js';
 import { Healing } from './healer.js';
 import { Surgeons } from './surgeons.js';
+import { Sores } from './sores.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
 import { Churchyard } from './churchyard.js';
@@ -380,6 +381,7 @@ join(g, {
 }); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities
 join(g, pages(g));
+join(g, { sores: new Sores(g) }); // a leg that drags after a fight, and who sees to it
 join(g, { wants: new Wants(g) }); // how long ago they ate and slept, how cold they are, and who asks them in
 join(g, { life: new Life(g) });
 air.skies.course = () => heaven(g.date(), st.seed); // one weather for the sky, the fields, the villages and what people say of it (base/climate.js)

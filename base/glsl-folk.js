@@ -453,6 +453,8 @@ bool pose(out vec3 P,out vec3 N){
     float form=bits(aLook.x,10.,3.);if(b<60.5&&(aSkin.z>1.5&&aSkin.z<2.5&&mod(floor(form/2.),2.)<.5||aSkin.z>2.5&&form<3.5))return false; // no two crowns are alike
   }else if(b>49.5&&b<59.5){if(bits(aFit.x,b-50.,1.)<.5)return false;} // clothes.js
   else if(b>95.5){if(bits(aLook.w,20.,1.)<.5)return false;} // a dress
+  else if(b>11.5&&b<12.5){float h=fract(aDo.w*83.1);if(floor(aSkin.z)!=(h<.34?1.:h<.6?2.:h<.78?3.:4.))return false;} // bags.js: what sort of thing is on the back
+  else if(b>92.5){float bag=bits(aFit.x,15.,3.),m=floor(aSkin.z);if(b<93.5?(m<1.5?bag!=1.&&bag!=5.:m<2.5?bag!=2.:bag!=5.):m!=bag||g>1.5&&g<2.5)return false;}
   else if(b>83.5&&b<89.5){ // tailoring.js: the mark says for whom it is
     float m=floor(aSkin.z),hat=bits(aLook.w,10.,4.),suit=bits(aLook.w,14.,2.),wig=bits(aLook.w,16.,2.),robe=bits(aLook.w,18.,2.);
     if(b<85.5?m!=hat:b<86.5?suit<.5||m>suit:b<87.5?wig<.5||m>.5&&m!=wig:b<88.5?m>robe:m<1.5?suit<.5:m-1.>robe)return false;
@@ -485,7 +487,7 @@ bool pose(out vec3 P,out vec3 N){
     if(bits(aLook.w,14.,2.)>.5)l=.9;if(gown)l=2.1;
     #endif
     if(l<.5)p.xz*=1.-.30*smoothstep(.95,.60,p.y);p.y=.95-(.95-p.y)*l;}
-  if(b<8.5&&aSkin.y<2.5)p+=n*aHow.w*(b<.5?.03:.014);else if(b>95.5)p+=n*aHow.w*.032;else if(b>59.5)p+=n*aHow.w*(b<61.5||b>64.5&&b<65.5||b>66.5&&b<67.5||b>68.5&&b<85.5||b>86.5&&b<87.5||b>88.5?0.:.03);else if(b>49.5)p+=n*aHow.w*(b<53.5?.032:0.);else if(b>19.5&&b<39.5&&(b<22.5||b>30.5))p+=n*aHow.w*(b>37.5?.014:.03); // lean or stout
+  if(b<8.5&&aSkin.y<2.5)p+=n*aHow.w*(b<.5?.03:.014);else if(b>95.5)p+=n*aHow.w*.032;else if(b>59.5)p+=n*aHow.w*(b>92.5?.03:b<61.5||b>64.5&&b<65.5||b>66.5&&b<67.5||b>68.5&&b<85.5||b>86.5&&b<87.5||b>88.5?0.:.03);else if(b>49.5)p+=n*aHow.w*(b<53.5?.032:0.);else if(b>19.5&&b<39.5&&(b<22.5||b>30.5))p+=n*aHow.w*(b>37.5?.014:.03); // lean or stout
   #ifdef TABLE
   int row=int(aHow.y+.5);
   #else
@@ -675,11 +677,14 @@ void main(){
   if(id>6.5&&id<9.5)alb=id<7.5?vec3(.42,.39,.34):id<8.5?mix(vec3(.05,.032,.02),vec3(.09,.12,.13),vFlesh.w):mix(vFlesh.rgb,vec3(.21,.06,.05),.5);
   if(id>7.5&&id<8.5&&vL.y<1.63)alb=vec3(.022,.009,.008); // inside the mouth
   float kind=vM.z,glint=0.;
-  if(id>10.5&&id<11.5)alb=vTwo.rgb;
+  if(id>10.5&&id<11.5)alb=vOne.w>0.?vTwo.rgb:folk*.8;if(id>11.5&&id<13.5)alb=vec3(.33,.27,.17)*(.8+.4*n2.x);
   if(id>14.5){ // finery.js: metal, white fur, the court's own cloth, stones
     if(id<15.5)alb=metal();
     else if(id<16.5){vec2 q=vec2(atan(vL.x,vL.z)*4.6,vL.y*13.);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q)-.5;alb=vec3(.60,.57,.50)*(.8+.35*n2.x);alb=mix(alb,vec3(.03),step(abs(f.x)*1.6+abs(f.y)*.5,.13)*step(f.y,.24));}
     else if(id<17.5)alb=vRich.rgb*(.86+.28*n1.x);
+    else if(id>22.5)alb=mix(vec3(.155,.092,.05),vec3(.075,.046,.028),fract(tone*9.1))*(.55+.9*n1.x)*(.9+.2*n2.y); // tanned hide (bags.js)
+    else if(id>21.5){ // withies going in and out of the upright ones
+      vec2 q=vec2(atan(vL.x,vL.z-.24)*4.5,vL.y*46.);float r=floor(q.y),f=abs(sin((q.x+.5*mod(r,2.))*3.1416)),g=sin(fract(q.y)*3.1416);alb=mix(vec3(.25,.165,.08),vec3(.34,.25,.13),fract(r*.618+tone*7.))*mix(.62,.30+.45*f+.35*g,NEARBY);}
     else if(id>20.5){ // horsehair: rolls of it above each other, every hair of them going round
       float r=vL.y*34.+.9*sin(atan(vL.x,vL.z)*5.)+n1.x*.8,c=abs(fract(r)-.5)*2.;alb=vec3(.60,.585,.54)*(1.-.48*smoothstep(.45,1.,c)*(NEARBY)-.16*step(.5,fract(atan(vL.x,vL.z)*26.+r*.7))*(NEARBY));}
     else if(id>19.5)alb=hatted(vec3(.026,.024,.024),vRich.w,vTwo.rgb,fract(vF.w*7.13));

@@ -24,6 +24,7 @@ import { together } from './handed.js';
 import { spare } from './spare.js';
 import { cross, unit } from './grips.js';
 import { Held, THINGS } from './held.js';
+import { bags } from './bags.js';
 const CLOTH = 0,
   HOSE = 1,
   SKIN = 2,
@@ -333,27 +334,30 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
     ],
     5,
   );
-  tube(
-    12,
-    WOOD,
-    [
-      [0, 0.98, 0.2, 0.1, 0.06],
-      [0, 1.02, 0.22, 0.17, 0.11],
-      [0, 1.32, 0.23, 0.18, 0.13],
-      [0, 1.5, 0.21, 0.13, 0.09],
-      [0, 1.53, 0.21, 0.02, 0.02],
-    ],
-    9,
-  );
-  tube(
-    12,
-    BOOT,
-    [
-      [-0.24, 1.48, 0.21, 0.055, 0.055],
-      [0.24, 1.48, 0.21, 0.055, 0.055],
-    ].map(([x, y, z, a]) => [x, y + 0.05, z, a, 0.05]),
-    6,
-  );
+  if (!moved) {
+    // the plain walker has a sack; for everybody else see bags.js
+    tube(
+      12,
+      WOOD,
+      [
+        [0, 0.98, 0.2, 0.1, 0.06],
+        [0, 1.02, 0.22, 0.17, 0.11],
+        [0, 1.32, 0.23, 0.18, 0.13],
+        [0, 1.5, 0.21, 0.13, 0.09],
+        [0, 1.53, 0.21, 0.02, 0.02],
+      ],
+      9,
+    );
+    tube(
+      12,
+      BOOT,
+      [
+        [-0.24, 1.48, 0.21, 0.055, 0.055],
+        [0.24, 1.48, 0.21, 0.055, 0.055],
+      ].map(([x, y, z, a]) => [x, y + 0.05, z, a, 0.05]),
+      6,
+    );
+  }
   // the grip is leather, thin enough for the fingers to go round; the guard lies in line with the edges, above and below the hand
   tube(
     14,
@@ -544,6 +548,7 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
   const poor = I.length;
   if (moved && !far) finery(tube, { P, N, S, I }, fine);
   if (moved && !far) tailoring({ P, N, S, I }, fine);
+  if (moved && !far) bags({ P, N, S, I }, { fine });
   const plain = I.length;
   if (moved && !far) worn(tube, { P, N, S, I }, fine);
   const g = new THREE.InstancedBufferGeometry(),
@@ -904,6 +909,9 @@ function carried(P, S) {
     else if (b === 51) q = [PART.hips, PART.chest, r(0.98, 1.32, y)];
     if (b === 97) q = [PART.hips, PART.chest, r(0.98, 1.32, y)];
     if (b === 98) q = [PART.armL + R, PART.chest, r(1.33, 1.47, y) * 0.45];
+    // what hangs at the side goes with the hips, its strap with the back
+    if (b === 93) q = y < 0.96 ? [PART.hips, x > 0 ? PART.thighR : PART.thighL, r(0.95, 0.7, y) * 0.25] : [PART.chest, PART.hips, r(1.25, 0.98, y)]; // prettier-ignore
+    if (b === 94) q = [PART.chest, PART.hips, r(1.25, 0.98, y)];
     if (b > 53 && b < 58) q = [PART.head, PART.chest, r(1.56, 1.44, y)];
     if (b === 58) q = [PART.hips, PART.thighL, 0.3];
     if (b === 38) q = [y > 0.8 ? PART.foreL + R : PART.shinL + R, 0, 0];

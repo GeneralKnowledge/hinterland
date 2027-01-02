@@ -24,6 +24,7 @@ export const LOTS = [
   [85, 86, 89], // the hats of a city, its coats, and sleeves
   [87, 88], // wigs and robes
   [96, 97, 98], // a dress: skirt, bodice, sleeves
+  [93, 94], // satchels, wallets, rolled-up blankets (bags.js)
 ];
 const { floor } = Math,
   BODY = 9.5, // up to there everybody has it
@@ -67,6 +68,10 @@ export function has(b, o, look = fract(o.seed * 57.31), q = fract(o.seed * 131.7
       suit = bits(rich, 14, 2),
       robe = bits(rich, 18, 2);
     return b === 84 ? hat > 0 && hat < 6 : b === 85 ? hat > 5 : b === 86 ? suit > 0 : b === 87 ? bits(rich, 16, 2) > 0 : b === 88 ? robe > 0 : suit + robe > 0; // prettier-ignore
+  }
+  if (b > 92) {
+    const bag = bits(fit, 15, 3);
+    return b === 93 ? bag === 1 || bag === 2 || bag === 5 : (bag === 3 || bag === 4) && gear !== 2;
   }
   const wild = hood > 4.5,
     cowl = (hood > 0.5 && hood < 1.5) || (hood > 3.5 && hood < 4.5),

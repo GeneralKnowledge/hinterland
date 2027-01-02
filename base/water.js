@@ -2,6 +2,8 @@
 // hangs a sheet where it falls, and raises the spray.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
+import { stirred } from './ripples.js';
+import { iced } from './frost.js';
 
 const attr = (g, name, d, n) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(d), n));
 function strip(rows, cols) {
@@ -46,7 +48,8 @@ function glass(stage) {
   o.visible = false;
   stage.scene.add(o);
   stage.before.push(() => {
-    const k = stage.glass ?? 0;
+    let k = stage.glass ?? 0;
+    if (k > 0 && (stage.U.uUnder.value.x || !inSight(stage))) k = 0; // no water to be seen, no picture to be kept
     o.visible = k > 0;
     const c = stage.cam;
     m.how.value.set(c.aspect, 1, k, 1 / Math.tan((c.fov * Math.PI) / 360));
@@ -54,14 +57,28 @@ function glass(stage) {
   return m;
 }
 
+const BALL = new THREE.Sphere();
+function inSight({ stirring, frustum }) {
+  for (const { object: o } of stirring?.waters ?? []) {
+    if (!o.parent || !o.visible) continue;
+    const { center, radius } = o.geometry.boundingSphere;
+    BALL.center.copy(center).add(o.position);
+    BALL.radius = radius;
+    if (!frustum || frustum.intersectsSphere(BALL)) return true;
+  }
+  return false;
+}
+
 export class Water {
   constructor(stage) {
     this.stage = stage;
     this.trees = { value: new THREE.Vector2(0.16, 0) };
+    this.freezes = { value: 0 }; // 1: it can turn to ice (frost.js)
+    const stir = (this.stir = stirred(stage));
     this.mat = stage.mat(
       G.waterV,
       G.waterF,
-      { uTrees: this.trees, tGlass: glass(stage).tex, uGlass: glass(stage).how },
+      { uTrees: this.trees, tGlass: glass(stage).tex, uGlass: glass(stage).how, tStir: stir.tex, uStir: stir.how, uDrops: stir.rain, uIce: iced(stage).how, uHoles: iced(stage).holes, uFreeze: this.freezes }, // prettier-ignore
       { transparent: true, depthWrite: true, side: THREE.DoubleSide },
     );
     this.sheet = stage.mat(
@@ -81,7 +98,9 @@ export class Water {
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat);
     m.renderOrder = order;
-    return this.stage.put(m, at, false);
+    const e = this.stage.put(m, at, false);
+    if (mat === this.mat) this.stir.waters.add(e);
+    return e;
   }
   // path: rows of { x, z, y(side), half, dx, dz, speed, white(side) }: side runs from -half to half across it.
   ribbon(rows, cols = 11, over = 4) {
@@ -89,7 +108,11 @@ export class Water {
       P = [],
       F = [],
       R = [];
+    let run = 0,
+      last = rows[0];
     for (const r of rows) {
+      run += Math.hypot(r.x - last.x, r.z - last.z);
+      last = r;
       const l = Math.hypot(r.dx, r.dz) || 1,
         fx = r.dx / l,
         fz = r.dz / l;
@@ -100,7 +123,7 @@ export class Water {
           s = Math.max(0, 1 - (u / (r.half + 1)) ** 2);
         P.push(x - at.x, r.y(u) - at.y, z - at.z);
         F.push(fx, fz, r.speed * (0.25 + 0.75 * s), r.white?.(u) ?? 0);
-        R.push(u, 0);
+        R.push(u, run);
       }
     }
     return this.#mesh(P, F, R, strip(rows.length, cols), at, this.mat, 7);
@@ -121,7 +144,7 @@ export class Water {
           Z = Math.sin(a) * q;
         P.push(X, 0, Z);
         F.push(Math.cos(a), Math.sin(a), 0.5, white(X, Z));
-        R.push(0, 0);
+        R.push(X, Z);
       }
     for (let j = 0; j < n; j++)
       for (let i = 0; i < k; i++) {
@@ -167,7 +190,8 @@ export class Water {
 
 // Soft white shapes: spray under a fall, mist on a river, clouds hanging against a hillside.
 export class Puffs {
-  constructor(stage, max, order = 9) {
+  // soot: 0 mist or steam .. 1 the smoke of something that ought not to burn
+  constructor(stage, max, order = 9, soot = 0) {
     this.stage = stage;
     this.max = max;
     this.list = [];
@@ -183,7 +207,7 @@ export class Puffs {
     g.instanceCount = 0;
     this.mesh = new THREE.Mesh(
       g,
-      stage.mat(G.puffV, G.puffF, { uFrom: this.from }, { transparent: true, depthWrite: false }),
+      stage.mat(G.puffV, G.puffF, { uFrom: this.from, uSoot: { value: soot } }, { transparent: true, depthWrite: false }),
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;

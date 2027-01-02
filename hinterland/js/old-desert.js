@@ -10,7 +10,7 @@ import { Strider } from 'desert/js/strider.js';
 import { Riser } from 'desert/js/riser.js';
 import { Slabs } from 'desert/js/slabs.js';
 import { INSIDE } from 'desert/js/insides.js';
-import { clock } from './map.js';
+import { clock, dunesOn } from './map.js';
 
 const wave = (t, s) => {
   const i = Math.floor(t),
@@ -225,7 +225,7 @@ export class OldDesert {
     st.z = p[1];
     this.#turn(Math.PI);
     if (st.night === null) st.T = Math.floor(st.T) + (f < 0.62 ? 0.79 : 1.03);
-    clock.T = st.T;
+    clock.T = dunesOn(st.T);
     this.weather.clear();
     main.eye.x = st.x;
     main.eye.z = st.z;

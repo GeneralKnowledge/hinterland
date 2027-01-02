@@ -29,6 +29,7 @@ const fishToy = kind => {
 
 export class Water {
   // o: { at() the lake { x, z, r }, y its level, s what is kept, caught(kind), say(line, seconds), blocked(x, z) }
+  // and for other water than a lake (js/angling.js): level() instead of y, shoals() [{ kind, x, z }], least: how deep it must be, far: as in bites(), casts: how far to try
   constructor(g, o) {
     Object.assign(this, {
       g,
@@ -82,12 +83,13 @@ export class Water {
     return this.o.s.boat;
   }
   get level() {
-    return this.o.y;
+    return this.o.level?.() ?? this.o.y;
   }
   show(on) {
     this.stage.show(on);
   }
   ring(x, z, size = 1) {
+    if (this.stage.ripples?.drop(x, z, size)) return;
     const r = this.rings.reduce((a, b) => (b.t > a.t ? b : a));
     Object.assign(r, { t: 0, size });
     r.at.x = x;
@@ -152,19 +154,20 @@ export class Water {
       boat.yaw = wrap(boat.yaw + turn * 1.05 * dt);
       A.v += (Math.max(0, Math.cos(off)) * push * (want.jog ? 3.4 : 2.2) - A.v) * (1 - Math.exp(-dt * 1.1));
     } else A.v *= Math.exp(-dt * 0.55);
-    const x = boat.x - Math.sin(boat.yaw) * A.v * dt,
-      z = boat.z - Math.cos(boat.yaw) * A.v * dt;
-    // aground: only the way out is open
-    if (
-      this.#afloat(x, z, boat.yaw) ||
-      (!this.#afloat(boat.x, boat.z, boat.yaw) && deep(x, z) > deep(boat.x, boat.z))
-    ) {
-      boat.x = x;
-      boat.z = z;
-    } else {
+    // aground: only the way out is open. Against the landing stage or a shallow it slides along, as a boat does.
+    const free = this.#afloat(boat.x, boat.z, boat.yaw),
+      way = [0, 0.6, -0.6, 1.2, -1.2].find(a => {
+        const x = boat.x - Math.sin(boat.yaw + a) * A.v * Math.cos(a) * dt,
+          z = boat.z - Math.cos(boat.yaw + a) * A.v * Math.cos(a) * dt;
+        if (!this.#afloat(x, z, boat.yaw) && (free || deep(x, z) <= deep(boat.x, boat.z))) return false;
+        boat.x = x;
+        boat.z = z;
+        return true;
+      });
+    if (way === undefined) {
       if (A.v > 0.8) this.g.sound.thud(0.25);
       A.v = 0;
-    }
+    } else if (way) A.v *= Math.exp(-dt * 0.9);
     const before = Math.floor(this.stroke);
     if (push > 0.1) this.stroke += dt * (want.jog ? 0.85 : 0.6);
     if (Math.floor(this.stroke) !== before) {
@@ -183,6 +186,13 @@ export class Water {
     const aim = this.line ? this.line.yaw : boat.yaw;
     one.yaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, wrap(aim - one.yaw)));
   }
+  // The middle thwart, as base/seat.js has it.
+  get chair() {
+    if (!this.aboard) return null;
+    const [x, z] = this.#spot(0, 0.25),
+      y = this.aboard.y - 0.12;
+    return { x, y: y + 0.405, z, lip: 0.12, floor: y + 0.02 };
+  }
   // A place in the boat's own measure: right, and back from the middle.
   #spot(u, v) {
     const { x, z, yaw } = this.boat,
@@ -195,17 +205,17 @@ export class Water {
   cast() {
     const { st, one } = this.g;
     if (count(this.o.s.fish) >= BASKET) return this.o.say('There is no room for another fish.', 4);
-    // a little to the right, or one's own back is in the way of seeing the float
-    const yaw = st.yaw - (st.first ? 0.05 : 0.3);
-    for (const d of [CAST, 5.5, 4]) {
-      const x = st.x - Math.sin(yaw) * d,
-        z = st.z - Math.cos(yaw) * d;
-      if (deep(x, z) < 0.45 || this.o.blocked(x, z)) continue;
-      this.line = { x, z, yaw, state: 'fly', t: 0 };
-      if (!this.aboard) one.play('interact', { arms: true });
-      this.g.sound.swish();
-      return true;
-    }
+    // a little to the right, or one's own back is in the way of seeing the float; straight ahead where the water is narrow
+    for (const yaw of [st.yaw - (st.first ? 0.05 : 0.3), st.yaw])
+      for (const d of this.o.casts ?? [CAST, 5.5, 4]) {
+        const x = st.x - Math.sin(yaw) * d,
+          z = st.z - Math.cos(yaw) * d;
+        if (deep(x, z) < (this.o.least ?? 0.45) || this.o.blocked(x, z)) continue;
+        this.line = { x, z, yaw, state: 'fly', t: 0 };
+        if (!this.aboard) one.play('interact', { arms: true });
+        this.g.sound.swish();
+        return true;
+      }
     return this.o.say('There is no water deep enough there.', 3);
   }
   reel() {
@@ -292,7 +302,7 @@ export class Water {
         }
         return;
       }
-      const { rate, of } = bites(l.x, l.z, this.shoal, s.lake, day, rain);
+      const { rate, of } = bites(l.x, l.z, this.shoal, s.lake, day, rain, this.o.far);
       if (Math.random() < 1 - Math.exp(-rate * dt)) {
         l.kind = which(of, Math.random());
         l.next = 0.5 + 0.8 * Math.random();
@@ -324,7 +334,7 @@ export class Water {
       lake = this.o.at();
     if ((this.look -= dt) < 0) {
       this.look = 1;
-      this.shoal = shoals(lake, this.o.s.lake, day, (x, z) => deep(x, z) > 0.6);
+      this.shoal = this.o.shoals?.() ?? shoals(lake, this.o.s.lake, day, (x, z) => deep(x, z) > 0.6);
     }
     if (line && playing) rate > 3 ? this.reel() : this.#fish(dt, day, rain);
     // what gives them away: rings where they feed, and now and then a whole fish

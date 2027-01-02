@@ -20,9 +20,12 @@ import {
 import { Crops } from 'base/crops.js';
 import { build } from 'base/ruins.js';
 import { overgrow } from 'base/climbers.js';
+import { put } from 'base/goods.js';
+import { crooked } from 'base/handmade.js';
 import { hash, smooth } from 'base/random.js';
 import { YEAR } from 'base/world.js';
-import { sample, road, lived } from './land.js';
+import { strike } from 'base/wells.js';
+import { sample, road, water, lived } from './land.js';
 import { shiresNear } from './shire.js';
 
 export const stead = (p, world, r) => {
@@ -35,13 +38,15 @@ export const stead = (p, world, r) => {
     world,
     sort: r.folks[p.folk]?.sort,
     wild: p.folk ? 0 : 1,
+    open: p.port?.open, // (x, z) => true where it never puts up a fence
     fields: p.fields.map(f => ({ ...f, used: false })),
   };
   h.spots = [{ x: 0, z: 0, r: 6 }];
-  h.big =
-    h.sort === 'brothers' || h.sort === 'hold'
-      ? { x: -h.side * 17, z: 6, yaw: h.side * 1.45 }
-      : { x: h.side * 13, z: -13, yaw: 0.6 };
+  // on any side of the fire, looking at it from where it stands
+  const a0 = 6.283 * hash(Math.round(h.x), Math.round(h.z), 823),
+    r0 = 17 + 3 * hash(Math.round(h.z), Math.round(h.x), 823),
+    set = a => ({ x: Math.cos(a) * r0, z: Math.sin(a) * r0, yaw: Math.atan2(Math.cos(a), Math.sin(a)) });
+  h.big = set(a0);
   for (
     let k = 0;
     k < 40 &&
@@ -50,10 +55,11 @@ export const stead = (p, world, r) => {
     k++
   ) {
     const a = Math.atan2(h.big.z, h.big.x) + 0.35;
-    h.big = { x: Math.cos(a) * 18, z: Math.sin(a) * 18, yaw: Math.atan2(Math.cos(a), Math.sin(a)) };
+    h.big = set(a);
   }
   h.spots.push({ x: h.big.x, z: h.big.z, r: 7 });
-  layOut(h, road, 9);
+  layOut(h, road, p.plots ?? 9, p.homes);
+  strike(h, { ground: sample, water, road });
   return h;
 };
 const at = (b, p) => {
@@ -184,6 +190,12 @@ const BIG = {
     o(4.6, 0.6, -2.6, 0.05, 0.7, 0.05, { mat: WOOD, roll: 0.5, solid: false });
   }, // where they burn charcoal
 };
+const SIZE = {
+  brothers: { W: 6.2, D: 17, H: 3.5, top: 7.6 },
+  hold: { W: 7.6, D: 15, H: 2.9, top: 8.1 },
+  wood: { W: 6, D: 6, H: 6 },
+  free: { W: 10, D: 6, H: 2 },
+};
 const MAKE = {
   stones(b, q, g) {
     for (let i = 0; i < 13; i++) {
@@ -299,14 +311,22 @@ export class Steads extends Homes {
     this.crops = new Crops(stage, () => this.list);
     this.ruins = new Map();
   }
-  home(h, q, world, away) {
-    super.home(h, q, world, away);
+  home(h, q, world, away, A) {
+    super.home(h, q, world, away, A);
     const id = h.id + ':big',
       s = h.sort;
     this.drop(id);
     if (!s || !BIG[s] || (away >= 0 && !this.shown.has(h.id))) return;
     const b = new Mason(0.4 + hash(Math.round(h.x), 3, 932) * 0.4);
-    BIG[s](b, h.big, world, q.folk ?? Object.keys(world.s.folks)[0]);
+    // built by many hands at once, so better than most, but not by a mason
+    const { W, D, H, top } = SIZE[s],
+      draw = () => BIG[s](b, h.big, world, q.folk ?? Object.keys(world.s.folks)[0]),
+      seed = hash(Math.round(h.x), 4, 932);
+    crooked(
+      put(b, h.big.x, 0, h.big.z, h.big.yaw),
+      { seed, years: 0.7, means: 0.5, W, D, H, top, turned: true },
+      draw,
+    );
     this.thing(id, { x: h.x, y: h.y, z: h.z, yaw: 0 }, b, {
       reach: 34,
       green:

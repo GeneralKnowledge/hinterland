@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 const root = new URL('../../', import.meta.url).href;
 registerHooks({
   resolve: (s, c, next) =>
-    /^(base|desert|ashlar|valley|weald|record|lives|history|hinterland)\//.test(s)
+    /^(base|desert|ashlar|valley|weald|record|lives|history|legends|hinterland)\//.test(s)
       ? { url: root + s, shortCircuit: true }
       : next(s, c),
 });
@@ -19,3 +19,9 @@ export function wrong(o, at = '') {
   return null;
 }
 export const copy = o => JSON.parse(JSON.stringify(o));
+// The same luck each time. base/ and js/ take `random` out of Math when they are loaded, so call this once before importing them, and again to begin anew.
+let q = 4711;
+export function luck(seed = 4711) {
+  q = seed;
+  Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+}

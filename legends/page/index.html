@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hinterland family legends</title>
+<meta name="claude:search" content="A pile of old books from one generated game world: one for each family, one for the town and one for strangers. Tap a book to read its chapters, a family tree, feuds, nicknames and hidden thefts, and tap a name for that person's life. Vellum pages with red headings, like a medieval chronicle or a Dwarf Fortress legends browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="book.css">
+<style>html,body{margin:0;min-height:100%;background:#24170f}</style>
+</head>
+<body>
+<main id="books"><p style="color:#f0dfb8;padding:24px">Opening the books…</p></main>
+<script type="module">
+import { books } from './book.js';
+const world = await (await fetch('./books.json')).json(),
+  root = document.getElementById('books'),
+  dark = matchMedia('(prefers-color-scheme: dark)'),
+  light = () => root.classList.toggle('night', (document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light')) === 'dark');
+light();
+dark.addEventListener('change', light);
+new MutationObserver(light).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+let mine = null;
+const b = books(root, { ...world, open: id => world.books[id], person: id => world.people[id] ?? null }, {
+    changed(id, n) {
+      mine = id ? `#${id.toLowerCase()}${n === null ? '' : `-${n + 1}`}` : '#shelf';
+      if (location.hash !== mine && (id || location.hash)) location.hash = mine;
+    },
+  }),
+  go = () => {
+    if (location.hash === mine) return;
+    const [, id, n] = location.hash.match(/^#([a-z]+)(?:-(\d+))?$/) ?? [];
+    b.show(world.shelf.find(x => x.id.toLowerCase() === id)?.id ?? null, n ? n - 1 : null);
+  };
+go();
+if (!root.querySelector('.table,.open')) b.show();
+addEventListener('hashchange', go);
+addEventListener('keydown', e => !e.ctrlKey && !e.metaKey && !e.altKey && b.key(e.key) && e.preventDefault());
+</script>
+</body>
+</html>

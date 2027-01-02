@@ -36,3 +36,21 @@ export function seat(g, trade, at, towards, { from, to, best: want, off = 6.5, n
     }
   return best && { x: best.x, z: best.z, yaw: best.yaw };
 }
+// Dry, level ground with nothing on it, `from` to `to` metres off, ahead of the traveller (way 0), behind (PI), or to a side.
+export function open(g, from, to, way) {
+  const { st } = g;
+  for (let i = 0; i < 24; i++) {
+    const a = g.facing() + way + (Math.random() - 0.5) * (0.8 + i * 0.12),
+      r = from + (to - from) * Math.random(),
+      x = st.x - Math.sin(a) * r,
+      z = st.z - Math.cos(a) * r;
+    if (
+      g.water(x, z) > g.sample(x, z) - 0.1 ||
+      Math.abs(g.sample(x, z) - g.sample(st.x, st.z)) > 5 + r * 0.06
+    )
+      continue;
+    if (Math.abs(g.sample(x + 1, z) - g.sample(x - 1, z)) > 0.9 || g.grove.around(x, z, 1).length) continue;
+    return { x, z, yaw: a };
+  }
+  return null;
+}

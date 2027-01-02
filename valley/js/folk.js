@@ -1,30 +1,16 @@
 // Who lives in the valley and how it is laid out for them: the setting that base/world.js runs on. The names are starting points.
 // Nobody here built the old stones, and nobody knows who did.
-import { middle, river, half, sample, lived } from './land.js';
+import { middle, river, sample, lived } from './land.js';
 import { hash } from 'base/random.js';
 import { layOut } from 'base/homes.js';
-const E = (z, d = 0) => [river(z) + half(z) + d, z],
-  W = (z, d = 0) => [river(z) - half(z) - d, z],
-  road = (f, z0, z1, d, n = Math.ceil(Math.abs(z1 - z0) / 28)) =>
-    Array.from({ length: n + 1 }, (_, i) => {
-      const t = i / n,
-        z = z0 + (z1 - z0) * t;
-      return f(z, typeof d === 'function' ? d(t) : d);
-    });
-export const FORD = -225;
-const at = {
-  mouth: E(980, 70),
-  oxlow: E(120, 95),
-  bridgeend: W(372, 62),
-  cinder: W(-395, 80),
-  underbough: W(-845, 62),
-  stair: E(-715, 88),
-  bridge: E(318, 22),
-  far: W(318, 22),
-  ford: E(FORD, 20),
-  fordfar: W(FORD, 20),
-};
+import { at, villages, roads, lanes, field, FORD } from './settling.js';
+export { FORD };
 export const spots = at;
+// How many a place has a living for goes by how many households its spot feeds (settling.js).
+const living = id => {
+  const { at, plots } = villages[id];
+  return { at, room: Math.max(10, Math.round(plots * 2.2)) };
+};
 export const setting = {
   mouth: 'mouth',
   most: 50,
@@ -117,126 +103,57 @@ export const setting = {
     mouth: { name: 'the lower valley', at: at.mouth },
     oxlow: {
       name: 'Oxlow',
-      at: at.oxlow,
+      ...living('oxlow'),
       folk: 'freeholds',
       people: 16,
       soil: 1,
       woods: 0.6,
       herbs: 0.4,
       fields: 11,
-      room: 22,
     },
     cinder: {
       name: 'Cinder',
-      at: at.cinder,
+      ...living('cinder'),
       folk: 'compact',
       people: 14,
       soil: 0.32,
       woods: 0.9,
       herbs: 0.3,
       fields: 5,
-      room: 20,
       forge: 1,
     },
     underbough: {
       name: 'Underbough',
-      at: at.underbough,
+      ...living('underbough'),
       folk: 'covenant',
       people: 12,
       soil: 0.42,
       woods: 1,
       herbs: 1,
       fields: 5,
-      room: 18,
       forge: 0.2,
     },
     bridgeend: {
       name: 'Bridge End',
-      at: at.bridgeend,
+      ...living('bridgeend'),
       soil: 0.8,
       woods: 0.7,
       herbs: 0.5,
       fields: 6,
-      room: 14,
       crossing: true,
       forge: 0.4,
     },
     stair: {
       name: 'the Stair',
-      at: at.stair,
+      ...living('stair'),
       soil: 0.6,
       woods: 0.9,
       herbs: 0.8,
       fields: 4,
-      room: 12,
       forge: 0.4,
     },
   },
-  roads: [
-    {
-      id: 'low',
-      a: 'mouth',
-      b: 'bridge',
-      way: [at.mouth, ...road(E, 940, 345, t => 70 - 38 * t), at.bridge],
-    },
-    {
-      id: 'meadow',
-      a: 'bridge',
-      b: 'oxlow',
-      way: [at.bridge, ...road(E, 295, 150, t => 26 + 50 * t), at.oxlow],
-    },
-    {
-      id: 'bridge',
-      a: 'bridge',
-      b: 'far',
-      near: 'bridge',
-      crossing: 'bridge',
-      gate: E(318, 14),
-      way: [at.bridge, E(318, 6), [river(318), 318], W(318, 6), at.far],
-    },
-    { id: 'end', a: 'far', b: 'bridgeend', way: [at.far, W(345, 40), at.bridgeend] },
-    {
-      id: 'west',
-      a: 'far',
-      b: 'fordfar',
-      way: [at.far, ...road(W, 290, FORD + 25, t => 26 + 22 * Math.sin(Math.PI * t)), at.fordfar],
-    },
-    {
-      id: 'east',
-      a: 'oxlow',
-      b: 'ford',
-      way: [at.oxlow, ...road(E, 90, FORD + 25, t => 80 - 58 * t), at.ford],
-    },
-    {
-      id: 'ford',
-      a: 'ford',
-      b: 'fordfar',
-      near: 'ford',
-      crossing: 'ford',
-      weak: 0,
-      rough: 6,
-      gate: E(FORD, 10),
-      way: [at.ford, [river(FORD), FORD], at.fordfar],
-    },
-    {
-      id: 'works',
-      a: 'fordfar',
-      b: 'cinder',
-      way: [at.fordfar, ...road(W, FORD - 25, -370, t => 24 + 46 * t), at.cinder],
-    },
-    {
-      id: 'high',
-      a: 'cinder',
-      b: 'underbough',
-      way: [at.cinder, ...road(W, -430, -815, t => 70 - 14 * t), at.underbough],
-    },
-    {
-      id: 'stairway',
-      a: 'ford',
-      b: 'stair',
-      way: [at.ford, ...road(E, FORD - 25, -685, t => 24 + 58 * t), at.stair],
-    },
-  ],
+  roads,
   ruins: {
     head: { at: [river(-610) + 74, -610], iron: 45 },
     aqueduct: { at: [middle(20) - 160, 20], iron: 70 },
@@ -247,7 +164,7 @@ export const setting = {
 };
 // The ground they live on. side: which way is away from the river. Fields lie on that side, behind the houses.
 const segs = new Map();
-for (const r of setting.roads)
+for (const r of [...setting.roads, ...lanes])
   if (!r.crossing)
     for (let i = 1; i < r.way.length; i++) {
       const [a, b] = [r.way[i - 1], r.way[i]];
@@ -273,28 +190,16 @@ lived.road = (x, z) => {
     }
   return best;
 };
-export const homes = Object.entries(setting.places)
-  .filter(([id]) => id !== setting.mouth)
-  .map(([id, P]) => {
-    const [x, z] = P.at,
-      side = Math.sign(x - river(z)),
-      n = Math.ceil(P.fields / 3),
-      fields = Array.from({ length: n }, (_, i) => {
-        const yaw = (hash(i, id.length, 801) - 0.5) * 0.25;
-        return {
-          x: side * (45 + 5 * hash(i, id.length, 802)),
-          z: (i - (n - 1) / 2) * 31,
-          yaw,
-          c: Math.cos(yaw),
-          s: Math.sin(yaw),
-          w: 14 + 3 * hash(i, id.length, 803),
-          d: 12.5,
-          strips: 4.4, // each family has its own
-          used: false,
-        };
-      });
-    return { id, x, z, y: sample(x, z), side, pad: 44, soft: 34, wild: 1, fields };
-  });
-for (const h of homes) layOut(h, lived.road);
+export const homes = Object.values(villages).map(p => {
+  const { id, x, z, side } = p,
+    fields = [];
+  for (let i = 0; i < Math.ceil(setting.places[id].fields / 3); i++) {
+    const yaw = 3.1416 * hash(i, id.length, 801),
+      f = field(p, { yaw, c: Math.cos(yaw), s: Math.sin(yaw), w: 14 + 3 * hash(i, id.length, 803), d: 12.5 }, i, fields); // prettier-ignore
+    if (f) fields.push({ ...f, strips: 4.4, used: false }); // each family has its own
+  }
+  return { id, x, z, y: sample(x, z), side, pad: p.R, soft: 34, wild: 1, homes: p.homes, fields };
+});
+for (const h of homes) layOut(h, lived.road, h.homes.length, h.homes);
 lived.homes.push(...homes);
 lived.ford = FORD;

@@ -142,6 +142,9 @@ export class Fisher {
   get aboard() {
     return this.water.aboard;
   }
+  get chair() {
+    return this.water.chair;
+  }
   end() {
     if (this.aboard) this.water.leave();
     this.water.show(false);
@@ -262,7 +265,7 @@ export class Fisher {
     if (e && day % 1 > 0.5) {
       const [x, z] = e.to(...e.end.door);
       if (Math.hypot(x - st.x, z - st.z) < 1.8)
-        l.push({ d: 0.5, label: 'Go in and sleep', act: () => this.g.sleep(true) });
+        l.push({ d: 0.5, label: 'Go in and sleep', act: () => (this.g.wants.eats(0.5), this.g.sleep(true)) });
     }
     const at = this.store();
     if (at && D(at, st) < at.r)

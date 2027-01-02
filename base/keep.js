@@ -1,20 +1,25 @@
 // Where a game is kept between visits: one place in the browser's storage, with the number of the way it was written down. What is found there is
 // never thrown away unread and never written over by something worse, and whoever plays is told when keeping fails. shell.js uses it for every game.
+import { loosen, squeeze } from './squeeze.js';
+const LONG = 4000; // letters: what is shorter is kept as it is
 export const WORDS = {
   full: 'This browser has no room left for this game, so it is not being kept any more. What was kept before is still there.',
   shut: 'This browser keeps nothing for this page, so this game will be gone when the page is closed.',
   wrong: 'Something is wrong with this game, so it is not being kept. What was kept before is still there.',
   unread:
     'The game that was kept here could not be read. It has been put aside, not deleted, and a new one begins.',
+  older:
+    'The game that was kept here belongs to an older land than this one. It has been put aside, not deleted, and a new one begins.',
   newer:
     'The game that was kept here comes from a newer version of this page. It has been put aside, not deleted, and a new one begins.',
 };
 
 export class Keep {
   // version: how the game writes itself down now. steps: steps[n] makes a state of version n into one of version n + 1; a state without a number is 0.
+  // since: the oldest version that is still brought up; what is older is put aside.
   // sound: is this a state one could go on with? Asked of what is read and of what is about to be written. store: anything like localStorage.
-  constructor({ id, version = 0, steps = [], sound = () => true, store }) {
-    Object.assign(this, { id, version, steps, sound });
+  constructor({ id, version = 0, steps = [], since = 0, sound = () => true, store }) {
+    Object.assign(this, { id, version, steps, since, sound });
     try {
       this.store = store ?? localStorage;
     } catch {
@@ -32,9 +37,10 @@ export class Keep {
     }
     if (text === null) return null;
     try {
-      let s = JSON.parse(text);
+      let s = JSON.parse(loosen(text));
       const from = s.version ?? 0;
       if (from > this.version) return this.aside('newer');
+      if (from < this.since) return this.aside('older');
       for (let v = from; v < this.version; v++) s = this.steps[v]?.(s) ?? s;
       s.version = this.version;
       return this.sound(s) ? s : this.aside();
@@ -64,7 +70,8 @@ export class Keep {
       const s = { ...state(), version: this.version };
       if (!this.sound(s)) this.trouble = 'wrong';
       else {
-        const text = JSON.stringify(s);
+        let text = JSON.stringify(s);
+        if (text.length > LONG) text = squeeze(text);
         try {
           this.store.setItem(this.id, text); // all of it or nothing: what was there stays if this fails
         } catch (e) {

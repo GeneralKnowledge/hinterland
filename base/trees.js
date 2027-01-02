@@ -2,8 +2,12 @@
 // off, a plainer tree with a tenth of the parts; far away, a photograph of the first one, taken from eight sides when the game starts.
 import * as THREE from 'base/vendor/three.module.min.js';
 import * as G from './glsl-green.js';
-import { BROAD, FINE, NEEDLE, WILLOW } from './plants.js';
+import { BROAD, FINE, FROND, IVY, LARCH, NEEDLE, WILLOW } from './plants.js';
 import { hash, rng, lerp, smooth } from './random.js';
+import { FarWood } from './farwood.js';
+import { handed } from './handed.js';
+import { spare } from './spare.js';
+import { MOST, trunkOf, wedges, bare } from './notch.js';
 
 export const KINDS = [
   {
@@ -94,6 +98,207 @@ export const COPPICE = {
   droop: 0,
   tint: [0x1f3510, 0x7d9a3c],
 };
+// A date palm: one bare trunk and a head of `fronds`, each `long`, the youngest upright and the oldest hanging down dead.
+export const PALM = {
+  name: 'palm',
+  high: 11,
+  trunk: 0.24,
+  fronds: 40,
+  long: 3.7,
+  wide: 1.5,
+  limbs: 0,
+  layer: FROND,
+  tint: [0x1c2a14, 0x7d8a48],
+  bark: [1.5, 1.25, 1.0],
+};
+// Four that stand high up in the mountains: larch, bare in winter, and stone pine as the last trees; above them mountain pine, all boughs
+// and no trunk, and green alder, whose stems lie down under the snow and get up again.
+export const HIGH = [
+  {
+    name: 'larch',
+    high: 23,
+    trunk: 0.42,
+    bare: 0.16,
+    limbs: 44,
+    out: [1.3, 1.7],
+    reach: 0.21,
+    turns: 1,
+    layer: LARCH,
+    spray: 3.0,
+    sprays: 2,
+    droop: 0.07,
+    cone: true,
+    tint: [0x2c4417, 0x93a84a],
+  },
+  {
+    name: 'stone pine',
+    high: 15,
+    trunk: 0.5,
+    bare: 0.14,
+    limbs: 26,
+    out: [0.6, 1.25],
+    reach: 0.21,
+    turns: 2,
+    layer: NEEDLE,
+    spray: 2.3,
+    sprays: 4,
+    droop: 0,
+    tint: [0x12221a, 0x4a6a48],
+  },
+  {
+    name: 'mountain pine',
+    high: 2.3,
+    trunk: 0.13,
+    cut: { at: 0.1, rods: 17, long: 2.5, lean: 1.25, thick: 0.05 },
+    limbs: 0,
+    layer: NEEDLE,
+    spray: 1.15,
+    sprays: 6,
+    droop: 0,
+    tint: [0x12240f, 0x4d6e30],
+  },
+  {
+    name: 'green alder',
+    high: 3.6,
+    trunk: 0.15,
+    cut: { at: 0.1, rods: 15, long: 3.7, lean: 0.95, thick: 0.045 },
+    limbs: 0,
+    layer: BROAD,
+    spray: 1.25,
+    sprays: 6,
+    droop: 0,
+    tint: [0x1d3a12, 0x6f9638],
+  },
+];
+// An umbrella thorn: short bare trunk, limbs that lean far out, and all its leaf in one flat roof at the height where nothing can reach it.
+// `roof`: how thick that is, in metres; the sprays of a kind that has one all end up there.
+export const ACACIA = {
+  name: 'acacia',
+  high: 5.4,
+  trunk: 0.23,
+  bare: 0.42,
+  limbs: 9,
+  out: [0.85, 1.2],
+  reach: 0.66,
+  turns: 3,
+  layer: FINE,
+  spray: 1.7,
+  sprays: 5,
+  droop: 0,
+  roof: 0.8,
+  tint: [0x2c3a18, 0x8d9650],
+  bark: [1.15, 0.95, 0.8],
+};
+// The rest of what niche.js knows, each as it looks where it does well.
+const [BROADLEAF, , FIR] = KINDS;
+export const OAK = {
+  ...BROADLEAF,
+  name: 'oak',
+  roots: 7,
+  high: 21,
+  trunk: 0.66,
+  bare: 0.27,
+  limbs: 10,
+  reach: 0.48,
+  tint: [0x15260c, 0x5f7c2e],
+  bark: [0.62, 0.62, 0.62],
+};
+export const BEECH = {
+  ...KINDS[1],
+  name: 'beech',
+  roots: 8,
+  high: 31,
+  trunk: 0.5,
+  bare: 0.46,
+  limbs: 14,
+  reach: 0.22,
+  tint: [0x1d3410, 0x86983e],
+  bark: [0.86, 0.95, 0.98],
+};
+export const SPRUCE = { ...FIR, roots: 5, high: 32, bare: 0.2, bark: [0.66, 0.56, 0.5] };
+export const BIRCH = {
+  ...BEECH,
+  name: 'birch',
+  roots: 4,
+  high: 17,
+  trunk: 0.19,
+  bare: 0.34,
+  limbs: 13,
+  reach: 0.19,
+  spray: 2.2,
+  sprays: 4,
+  droop: 0.05,
+  tint: [0x2a3f14, 0x9aa94a],
+  bark: [3.2, 3.6, 3.7],
+};
+// Scots pine: a tall bare trunk, foxy red, and a flat broken crown on top of it.
+export const PINE = {
+  name: 'pine',
+  roots: 5,
+  high: 24,
+  trunk: 0.36,
+  bare: 0.56,
+  limbs: 13,
+  out: [0.8, 1.35],
+  reach: 0.21,
+  turns: 2,
+  layer: NEEDLE,
+  spray: 2.3,
+  sprays: 4,
+  droop: 0,
+  tint: [0x16281a, 0x587a4a],
+  bark: [1.4, 0.93, 0.66],
+};
+// Alder: a narrow dark tree with its feet in the water, often from an old stool, and still green when the others turn.
+export const ALDER = {
+  name: 'alder',
+  roots: 5,
+  high: 16,
+  trunk: 0.27,
+  bare: 0.2,
+  limbs: 15,
+  out: [0.7, 1.25],
+  reach: 0.2,
+  turns: 2,
+  layer: BROAD,
+  spray: 2.1,
+  sprays: 4,
+  droop: 0,
+  tint: [0x12240c, 0x4a6c26],
+  bark: [0.5, 0.5, 0.48],
+};
+// Holm oak: low and round, grey-green, and never bare. The picture of ivy is small, dark and stays all year, as its leaves do.
+export const HOLM = {
+  name: 'holm oak',
+  roots: 5,
+  high: 8.5,
+  trunk: 0.42,
+  bare: 0.24,
+  limbs: 11,
+  out: [0.6, 1.3],
+  reach: 0.52,
+  turns: 3,
+  layer: IVY,
+  spray: 1.9,
+  sprays: 5,
+  droop: 0.02,
+  tint: [0x1c2716, 0x74804e],
+  bark: [0.7, 0.66, 0.6],
+};
+// Tamarisk: many thin stems out of one foot and leaves like feathers, where there is water under the sand.
+export const TAMARISK = {
+  name: 'tamarisk',
+  high: 4.6,
+  trunk: 0.16,
+  cut: { at: 0.12, rods: 13, long: 4.6, lean: 1.0, thick: 0.05 },
+  limbs: 0,
+  layer: WILLOW,
+  spray: 1.25,
+  sprays: 8,
+  droop: 0.03,
+  tint: [0x333f2a, 0x8a9670],
+  bark: [1.2, 0.85, 0.7],
+};
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   UP = V(0, 1, 0);
 // The bones of a tree: pieces of wood [from, to, thick, thin, order, sway] and sprays of leaves [middle, size, heading].
@@ -120,7 +325,7 @@ export function grow(k, seed = 0.3) {
         t0 = i / n,
         t1 = (i + 1) / n,
         // a tree that has been cut again and again ends in a swollen fist
-        f = t => (k.cut && !order ? r * (1 - 0.14 * t + 0.42 * smooth(0.6, 1, t)) : r * (1 - 0.82 * t));
+        f = t => (k.fronds ? r * (1 - 0.3 * t) : k.cut && !order ? r * (1 - 0.14 * t + 0.42 * smooth(0.6, 1, t)) : r * (1 - 0.82 * t)); // prettier-ignore
       wood.push([
         a.clone(),
         b.clone(),
@@ -162,6 +367,27 @@ export function grow(k, seed = 0.3) {
         i = Math.floor(x);
       return trunk[i].clone().lerp(trunk[i + 1], x - i);
     };
+  if (k.fronds) {
+    const blades = [];
+    for (let i = 0; i < k.fronds; i++) {
+      const a = i * 2.39996 + 0.3 * R(),
+        u = (i + 0.5) / k.fronds, // how old it is
+        len = k.long * (0.82 + 0.3 * R()) * (0.75 + 0.25 * Math.sin(Math.PI * Math.min(1, 0.25 + u))),
+        p = trunk[7].clone().add(V(0, 0.15 - 0.3 * u, 0)),
+        pts = [p.clone()];
+      let el = lerp(1.35, -0.75, u ** 1.15) + 0.2 * (R() - 0.5);
+      for (let j = 0; j < 6; j++) {
+        p.add(
+          V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).multiplyScalar(len / 6),
+        );
+        pts.push(p.clone());
+        el = Math.max(-1.45, el - (0.13 + 0.05 * j) * (0.8 + 0.4 * R()));
+      }
+      blades.push({ pts, a, old: u > 0.86 ? 1 : 0.5 * u });
+      leaves.push([pts[3], k.long, a, u]);
+    }
+    return { k, wood, leaves, blades };
+  }
   if (k.cut) {
     // straight poles out of the place where it was last cut, all of one age
     const { rods, long, lean, thick } = k.cut;
@@ -252,10 +478,23 @@ export function grow(k, seed = 0.3) {
         R() * 6.28,
         R(),
       ]);
+  if (k.roof) {
+    // The further out, the more everything has come up to one height.
+    const all = leaves.reduce((r, [c]) => Math.max(r, Math.hypot(c.x, c.z)), 1),
+      up = (p, thick) => {
+        const u = smooth(0.08, 0.62, Math.hypot(p.x, p.z) / all);
+        p.y = lerp(p.y, H * 0.93 - 0.35 * u * u + thick * (Math.min(1, p.y / H) - 0.7), u);
+      };
+    for (const [c] of leaves) {
+      up(c, k.roof);
+      c.y = Math.max(c.y, H * 0.8);
+    }
+    for (const w of wood) if (w[4]) { up(w[0], k.roof); up(w[1], k.roof); } // prettier-ignore
+  }
   return { k, wood, leaves };
 }
 // Bones to a mesh. fine 1: all of it; less: that share of the sprays, each larger, and only the stouter wood.
-export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
+export function flesh({ k, wood, leaves, blades }, fine = 1, seed = 0.5) {
   const P = [],
     N = [],
     F = [],
@@ -312,6 +551,88 @@ export function flesh({ k, wood, leaves }, fine = 1, seed = 0.5) {
       }
     for (let i = 0; i < sides; i++)
       I.push(row[i], row[i + sides + 1], row[i + 1], row[i + 1], row[i + sides + 1], row[i + sides + 2]);
+  }
+  // Roots that run out from the foot along the ground and dive under it. Only for kinds that say how many.
+  const own = rng(seed + 0.23); // luck of their own, or the leaves would change with them
+  if (k.roots && fine >= 1)
+    for (let q = 0; q < k.roots; q++) {
+      const a = ((q + 0.25 + 0.5 * own()) / k.roots) * 6.2832,
+        len = k.trunk * (3.2 + 3.4 * own()),
+        bend = (own() - 0.5) * 1.3,
+        thick = k.trunk * (0.2 + 0.1 * own()),
+        rows = [0, 0.1, 0.24, 0.42, 0.68, 1].map(u => {
+          const e = a + bend * u * u + 0.035 * Math.sin(u * 8 + q * 2),
+            d = k.trunk * 0.7 + len * u,
+            w = thick * (1.5 * (1 - u) ** 6 + 1 - 0.75 * u),
+            y = k.trunk * 0.75 * (1 - u) ** 5 + 0.28 - 0.3 * u * u, // a tree stands 0.28 m deep
+            c = V(Math.cos(e), 0, Math.sin(e)),
+            side = V(-c.z, 0, c.x);
+          return [-1.25, -0.72, 0, 0.72, 1.25].map(s =>
+            push(
+              c
+                .clone()
+                .multiplyScalar(d)
+                .addScaledVector(side, s * w)
+                .setY(y + w * (0.4 - 0.95 * s * s)),
+              side
+                .clone()
+                .multiplyScalar(s * 0.9)
+                .add(V(c.x * 0.3, 0.75, c.z * 0.3))
+                .normalize(),
+              [0.07 * s + q * 0.31, 0, -1, 0],
+              [0.6, 0],
+            ),
+          );
+        });
+      for (let i = 0; i < rows.length - 1; i++)
+        for (let s = 0; s < 4; s++)
+          I.push(
+            rows[i][s],
+            rows[i][s + 1],
+            rows[i + 1][s],
+            rows[i][s + 1],
+            rows[i + 1][s + 1],
+            rows[i + 1][s],
+          );
+    }
+  // Fronds: a strip along a curve, folded down a little on either side of its rib.
+  if (blades) {
+    const step = fine < 1 ? 2 : 1;
+    blades.forEach(({ pts, a, old }, i) => {
+      if (fine < 1 && i % 3 === 1) return;
+      const side = V(-Math.sin(a), 0, Math.cos(a)),
+        rows = [];
+      for (let j = 0; j < pts.length; j += step) {
+        const t = j / (pts.length - 1),
+          w = (k.wide / 2) * (fine < 1 ? 1.35 : 1);
+        rows.push(
+          [-1, 0, 1].map(q =>
+            push(
+              pts[j]
+                .clone()
+                .addScaledVector(side, q * w)
+                .add(V(0, -0.3 * w * Math.abs(q), 0)),
+              V(Math.cos(a) * 0.35 * t, 1, Math.sin(a) * 0.35 * t)
+                .addScaledVector(side, q * 0.45)
+                .normalize(),
+              [q * 0.5 + 0.5, 1 - t, k.layer, 0.15 + 0.7 * t * t],
+              [0.45 + 0.55 * t, old],
+            ),
+          ),
+        );
+      }
+      for (let j = 1; j < rows.length; j++)
+        for (const q of [0, 1])
+          I.push(
+            rows[j - 1][q],
+            rows[j][q],
+            rows[j - 1][q + 1],
+            rows[j - 1][q + 1],
+            rows[j][q],
+            rows[j][q + 1],
+          );
+    });
+    leaves = [];
   }
   const every = Math.round(1 / fine),
     big = fine < 1 ? Math.sqrt(every) * 0.74 : 1;
@@ -374,7 +695,8 @@ export class Grove {
   // plant(x, z): null, or { kind, size, y } for a tree at that place. spacing: metres between places tried.
   // also(x, z, size): trees that stand in that square come what may, each { x, z, y, s: how big, kind }.
   // stands(x, z), if a game lets trees be cut (felling.js): 1 for a whole tree, 0 for none, or how far it has grown back.
-  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS }) {
+  // beyond: whether the wood goes on behind the last of its trees, as far as one can see (farwood.js).
+  constructor(stage, { plant, also, stands, spacing = 7.5, far = 1900, kinds = KINDS, beyond = false }) {
     Object.assign(this, {
       stage,
       plant,
@@ -448,6 +770,7 @@ export class Grove {
     this.shadows = this.#distant(stage.shade, { SHADE: 1 }, 1);
     this.toSun = { value: stage.sky.light };
     this.shadows.mesh.material.uniforms.uToSun = this.toSun;
+    if (beyond) this.beyond = new FarWood(this, spacing);
     stage.shadeFor = i => this.#shade(i);
     stage.before.push(full => this.update(full));
     this.box = new THREE.Box3();
@@ -463,6 +786,8 @@ export class Grove {
         uTintA: { value: null },
         uTintB: { value: null },
         uBark: { value: new THREE.Vector3(1, 1, 1) },
+        tN: stage.U.tN,
+        uYear: { value: new THREE.Vector4() },
       },
       mat = new THREE.ShaderMaterial({
         vertexShader: G.photoV,
@@ -480,25 +805,30 @@ export class Grove {
         w = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z);
       return new THREE.Vector4(w, b.max.y + 1, -0.6, 0);
     });
-    const was = r.getClearAlpha(),
-      col = r.getClearColor(new THREE.Color());
-    this.photos = [0, 1].map(what => {
-      const rt = new THREE.WebGLRenderTarget(n * 8, n * kinds.length, {
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        magFilter: THREE.LinearFilter,
-        anisotropy: 4,
-      });
-      u.uWhat.value = what;
-      r.setRenderTarget(rt);
+    this.photos = [0, 1].map(
+      () =>
+        new THREE.WebGLRenderTarget(n * 8, n * kinds.length, {
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+          magFilter: THREE.LinearFilter,
+          anisotropy: 4,
+        }),
+    );
+    // One kind from its eight sides, as it looks at this time of year. Whichever is taken last makes the small copies of the picture.
+    this.shoot = (i, last) => {
+      const was = r.getClearAlpha(),
+        col = r.getClearColor(new THREE.Color()),
+        k = kinds[i],
+        q = this.shape[i];
+      if (stage.U.uYear) u.uYear.value.copy(stage.U.uYear.value);
+      mesh.geometry = this.close[i];
+      u.uTintA.value = new THREE.Color(k.tint[0]);
+      u.uBark.value.set(...(k.bark ?? [1, 1, 1]));
+      u.uTintB.value = new THREE.Color(k.tint[1]);
       r.setClearColor(0, 0);
-      r.clear();
-      kinds.forEach((k, i) => {
-        const q = this.shape[i];
-        mesh.geometry = this.close[i];
-        u.uTintA.value = new THREE.Color(k.tint[0]);
-        u.uBark.value.set(...(k.bark ?? [1, 1, 1]));
-        u.uTintB.value = new THREE.Color(k.tint[1]);
+      this.photos.forEach((rt, what) => {
+        u.uWhat.value = what;
+        rt.scissorTest = true;
         cam.left = -q.x;
         cam.right = q.x;
         cam.bottom = q.z;
@@ -510,17 +840,38 @@ export class Grove {
           cam.lookAt(0, 0, 0);
           cam.updateMatrixWorld();
           rt.viewport.set(v * n, i * n, n, n);
+          rt.scissor.copy(rt.viewport);
+          rt.texture.generateMipmaps = last && v === 7;
           r.setRenderTarget(rt);
+          r.clear();
           mat.uniformsNeedUpdate = true;
           r.render(scene, cam);
         }
+        rt.viewport.set(0, 0, n * 8, n * kinds.length);
+        rt.scissorTest = false;
       });
-      rt.viewport.set(0, 0, n * 8, n * kinds.length);
-      return rt;
-    });
-    r.setRenderTarget(null);
-    r.setClearColor(col, was);
-    mat.dispose();
+      r.setRenderTarget(null);
+      r.setClearColor(col, was);
+    };
+    for (const rt of this.photos) r.initRenderTarget?.(rt);
+    kinds.forEach((k, i) => this.shoot(i, i === kinds.length - 1));
+    this.shot = stage.U.uYear ? stage.U.uYear.value.clone() : null;
+    this.album = [];
+  }
+  // As leaves turn, the photographs of far trees are taken again: one kind in a frame, and only when it has come to show.
+  #season(all) {
+    const { shot, album, kinds } = this,
+      now = this.stage.U.uYear?.value;
+    if (!shot) return;
+    if (!album.length && Math.max(Math.abs(now.x - shot.x), Math.abs(now.y - shot.y), 0.4 * Math.abs(now.w - shot.w)) > 0.06) {
+      shot.copy(now);
+      kinds.forEach((k, i) => [NEEDLE, IVY, FROND].includes(k.layer) || album.push(i));
+    } // prettier-ignore
+    while (album.length) {
+      this.shoot(album.pop(), true);
+      if (!album.length) this.beyond?.shoot();
+      if (!all) return;
+    }
   }
   #distant(to, defines, thin) {
     const g = new THREE.InstancedBufferGeometry(),
@@ -656,16 +1007,18 @@ export class Grove {
         }
       this.queue.sort((p, q) => q[0] - p[0]);
     }
-    const t = performance.now();
     let did = 0;
-    while (
-      this.queue.length &&
-      (all || performance.now() - t < 1.6 || this.queue[this.queue.length - 1][0] < 2.2)
-    ) {
-      const q = this.queue.pop();
-      this.#cell(q[1], q[2]);
-      did++;
-    }
+    const one = () => {
+        const q = this.queue.pop();
+        this.#cell(q[1], q[2]);
+        did++;
+      },
+      left = () => this.queue.length;
+    // those right in front of somebody can't wait
+    spare.takes(() => {
+      while (left() && (all || this.queue[left() - 1][0] < 2.2)) one();
+    });
+    if (left()) spare.work('trees', 1.6, () => (one(), !left()));
     if (did) this.stage.dirty();
   }
   #put(g, t, z, w) {
@@ -689,6 +1042,8 @@ export class Grove {
     const { stage, base, near, mid, box, kinds } = this,
       { eye, frustum } = stage;
     this.#tend(all);
+    this.#season(all);
+    this.beyond?.update(this.far, all);
     this.from.value.set(base.x - eye.x, base.y - eye.y, base.z - eye.z);
     for (const g of [...this.A, ...this.B]) g.instanceCount = 0;
     const lists = this.fars.map(() => 0),
@@ -723,7 +1078,7 @@ export class Grove {
           box.min.set(dx - r, t.y - eye.y - 1, dz - r);
           box.max.set(dx + r, t.y - eye.y + h + 2, dz + r);
           if (d > r && !frustum.intersectsBox(box)) continue;
-          if (d < near) this.#put(this.A[t.kind], t, 0, near);
+          if (d < near && !t.alone) this.#put(this.A[t.kind], t, 0, near);
           if (d > near - 6) this.#put(this.B[t.kind], t, near - 6, mid);
         }
       if (d1 > mid - 6 && d0 < this.far) {
@@ -740,9 +1095,7 @@ export class Grove {
       f.tex.needsUpdate = true;
       f.mesh.visible = lists[i] > 0;
     });
-    for (const g of [...this.A, ...this.B]) {
-      g.at.needsUpdate = g.how.needsUpdate = true;
-    }
+    for (const g of [...this.A, ...this.B]) for (const a of [g.at, g.how]) handed(a, g.instanceCount);
   }
   // What throws shadows: near by, plain trees; beyond, their photographs turned to the sun.
   #shade(i) {
@@ -768,7 +1121,7 @@ export class Grove {
     S.g.instanceCount = n * per;
     S.tex.needsUpdate = true;
     S.mesh.visible = i > 0;
-    for (const g of this.S) g.at.needsUpdate = g.how.needsUpdate = true;
+    for (const g of this.S) for (const a of [g.at, g.how]) handed(a, g.instanceCount);
   }
   // Trunks near a place, as things the walker bumps into.
   around(x, z, r) {
@@ -789,7 +1142,7 @@ export class Grove {
     planes.push([0, 1, 0, 9], [0, -1, 0, 1]);
     return {
       tree: true,
-      d: { x: t.x, y: t.y, z: t.z, yaw: 0 },
+      d: { x: t.x, y: t.y, z: t.z, yaw: 0, girth: r },
       solids: [{ planes, lo: [-r, -1, -r], hi: [r, 9, r] }],
     };
   }
@@ -869,42 +1222,155 @@ export class Grove {
     this.#send(c.row);
     this.stage.dirty();
   }
-  // One tree by itself, whole, as a mesh that can be laid over.
+  // One tree by itself, as a mesh that can be cut into (carve) and laid over. While t.alone is set the forest leaves it out close by.
   single(t) {
     const k = this.kinds[t.kind],
+      v4 = () => new THREE.Vector4(0, 0, 1e6, 0),
       m = new THREE.Mesh(
         this.close[t.kind],
-        ((this.lone ??= {})[t.kind] ??= this.stage.mat(
+        this.stage.mat(
           G.treeV,
           G.treeF,
           {
             uTintA: { value: new THREE.Color(k.tint[0]) },
             uTintB: { value: new THREE.Color(k.tint[1]) },
+            uOwn: { value: new THREE.Vector2(t.tone ?? 0.5, t.s) },
+            uCut: { value: Array.from({ length: MOST }, v4) },
+            uOpen: { value: Array.from({ length: MOST }, () => new THREE.Vector3()) },
+            uWood: { value: new THREE.Vector4(0, 0, k.trunk, 0) },
+            uFoot: { value: -9 },
             ...(k.bark && { uBark: { value: new THREE.Vector3(...k.bark) } }),
           },
-          { side: THREE.DoubleSide, defines: k.bark ? { BARK: 1 } : {} },
-        )),
+          { side: THREE.DoubleSide, defines: k.bark ? { BARK: 1, CUT: 1 } : { CUT: 1 } },
+        ),
       );
     m.scale.setScalar(t.s);
-    m.frustumCulled = false;
+    m.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.yaw);
     m.renderOrder = 1;
     return m;
   }
+  // Makes the program for such a tree ready beforehand, or the picture would stand still at the first blow.
+  readies(t) {
+    const k = this.kinds[t.kind].bark ? 1 : 0;
+    if ((this.ready ??= [])[k]) return false;
+    this.compiles((this.ready[k] = this.single(t)));
+    return true;
+  }
+  compiles(mesh) {
+    const { renderer: r, scene, cam, target } = this.stage,
+      was = r.getRenderTarget();
+    r.setRenderTarget(target ?? null); // a program is made for where it draws to
+    r.compileAsync(mesh, cam, scene).catch(() => {});
+    r.setRenderTarget(was);
+  }
+  // Whether there is a trunk to cut into at y metres over its foot. What has been cut down to the ground before has only its poles.
+  stem(t, y) {
+    return this.bones[t.kind].wood[6][1].y * t.s > y + 0.35;
+  }
+  // Cuts a tree that stands by itself: cuts as in notch.js, but each dir is an angle in the world and y in metres; old: 0 fresh, 1 grey.
+  carve(m, t, cuts, old = 0) {
+    const { bones, close } = this,
+      { wood, leaves, k } = bones[t.kind],
+      u = m.material.uniforms,
+      trunk = ((this.trunks ??= [])[t.kind] ??= trunkOf(close[t.kind].attributes.position)),
+      turned = a => [Math.sin(a - t.yaw), Math.cos(a - t.yaw)],
+      share = cuts.reduce((v, c) => v + c.share, 0),
+      ends = [];
+    let w = { mid: [0, 0], list: [] };
+    if (cuts.length && this.stem(t, cuts[0].y)) {
+      w = wedges(trunk, cuts.map(c => ({ ...c, dir: turned(c.dir), y: c.y / t.s })), t.s); // prettier-ignore
+      w.list.forEach((c, i) => {
+        u.uCut.value[i].set(c.x, c.z, c.e, c.y);
+        u.uOpen.value[i].set(c.up, c.down, c.out);
+      });
+      u.uWood.value.set(...w.mid, Math.max(...w.list.map(c => c.out)), old);
+    } else if (k.cut && cuts.length) {
+      // pole after pole, those first that somebody at that side can reach
+      const [x, z] = turned(cuts[0].dir),
+        { rods } = k.cut,
+        per = (wood.length - 7) / rods,
+        by = Array.from({ length: rods }, (_, i) => i).sort((a, b) => { const p = wood[7 + a * per][0], q = wood[7 + b * per][0]; return q.x * x + q.z * z - p.x * x - p.z * z; }), // prettier-ignore
+        off = new Set(by.slice(0, Math.min(rods, Math.ceil(share * rods)))),
+        left = {
+          k,
+          wood: wood.slice(0, 7),
+          leaves: leaves.filter((_, i) => !off.has(Math.floor(i / k.sprays))),
+        };
+      for (let i = 0; i < rods; i++) {
+        const l = wood.slice(7 + i * per, 7 + (i + 1) * per);
+        if (!off.has(i)) left.wood.push(...l);
+        else {
+          const [a, b, r0, r1, ...more] = l[0],
+            h = Math.min(0.9, (0.16 + 0.16 * hash(i, 3, 507)) / a.distanceTo(b)),
+            p = a.clone().lerp(b, h);
+          left.wood.push([a, p, r0, r0 + (r1 - r0) * h, ...more]);
+          ends.push({ at: [p.x, p.y, p.z], r: r0 * 1.02 });
+        }
+      }
+      if (m.own) m.geometry.dispose();
+      m.own = true;
+      m.geometry = flesh(left, 1);
+      u.uWood.value.set(0, 0, k.trunk, old);
+    }
+    const [a, b, , , , s0, s1] = wood[0],
+      g = bare(trunk, w, {
+        ends,
+        sway: y => s0 + (s1 - s0) * Math.max(0, Math.min(1, (y - a.y) / (b.y - a.y))),
+      });
+    if (m.bare) {
+      m.bare.geometry.dispose();
+      m.bare.geometry = g;
+    } else {
+      m.bare = new THREE.Mesh(g, m.material);
+      m.bare.renderOrder = 1;
+      m.add(m.bare);
+    }
+  }
+  // What was made for that one alone is given back.
+  uncarve(m) {
+    m.bare?.geometry.dispose();
+    if (m.own) m.geometry.dispose();
+  }
+  // Where a crown ends against the sky: the upper side of every spray that has none above it, the highest first.
+  #outside(kind) {
+    this.edges ??= [];
+    if (this.edges[kind]) return this.edges[kind];
+    const { leaves, wood, k } = this.bones[kind],
+      up = leaves.map(([m, size]) => ({ x: m.x, y: m.y + size * 0.34, z: m.z, r: size * 0.3 })),
+      l = up
+        .filter(p => !up.some(q => q !== p && q.y > p.y && Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.r))
+        .sort((a, b) => b.y - a.y)
+        .filter((p, i) => i < 24 && p.y > k.high * 0.72);
+    return (this.edges[kind] = l.length && !k.fronds ? l : [wood[Math.min(6, wood.length - 1)][1]]);
+  }
+  // Places for n birds in the tops of a few trees near there, several to a tree and the higher ones first, each with room for itself: { x, y, z }.
   tops(x, z, r, n, rand = Math.random) {
     const L = [];
     for (const c of this.cells.values())
       if (Math.abs((c.i + 0.5) * CELL - x) < r + 48 && Math.abs((c.j + 0.5) * CELL - z) < r + 48)
         for (const t of c.list) if (Math.hypot(t.x - x, t.z - z) < r) L.push(t);
     const o = [];
-    for (let i = 0; i < n && L.length; i++) {
-      const t = L[Math.floor(rand() * L.length)],
-        a = rand() * 6.28,
-        w = this.shape[t.kind].x * t.s * 0.45 * rand();
-      o.push({
-        x: t.x + Math.cos(a) * w,
-        y: t.y + this.kinds[t.kind].high * t.s * (0.97 - 0.1 * rand()),
-        z: t.z + Math.sin(a) * w,
-      });
+    if (!L.length) return o;
+    const high = t => t.y + this.kinds[t.kind].high * t.s,
+      few = [];
+    // whichever is the tallest of a handful, a tree for every five or six of them
+    for (let k = 0; k < Math.ceil(n / 5.5); k++) {
+      let best = null;
+      for (let i = 0; i < 5; i++) {
+        const t = L[Math.floor(rand() * L.length)];
+        if (!best || high(t) > high(best)) best = t;
+      }
+      few.push(best);
+    }
+    for (let i = 0; i < n; i++) {
+      const t = few[i % few.length],
+        l = this.#outside(t.kind);
+      let p = null;
+      for (let k = 0; k < 8; k++) {
+        p = this.#place(t, l[Math.floor(rand() ** 1.6 * l.length)]);
+        if (!o.some(q => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.55)) break;
+      }
+      o.push(p);
     }
     return o;
   }

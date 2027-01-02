@@ -15,28 +15,37 @@ export const fresh = () => ({
   back: 6.5,
   high: 0,
   hp: 1,
+  wants: null, // how long since they ate and slept, how cold and wet they are, and who has taken them in: js/wants.js, rules in base/wants.js
   sword: 2, // what is in the hand: 0 nothing, or one of ARMS in base/arms.js
   arms: [2], // which of those are owned
   shield: 0,
+  weak: -1, // until when they are not themselves again after guards had them (beaten.js)
+  shots: 0, // how many arrows they have shot, for the hand gets steadier with it (base/fight.js)
   axe: 1,
   wear: 0, // helmet and armour: WEAR in base/crowd.js
+  spare: 0, // the same, what is in the pack and not worn
   dress: { cloak: 'red', tunic: 'linen', head: 'hood' }, // see wares.js
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
+  tent: 1, // whether a tent is on the back, not standing somewhere
+  pack: 1, // how the pack looks: 1 with the tent on it, 2 without (craft.js sees to it)
   cult: false,
   fame: {},
   evil: 0,
-  cityDead: {},
-  bag: { food: 0, wood: 0, coin: 0, goods: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js
+  kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
+  bag: { food: 0, wood: 0, coin: 0, goods: {}, fish: {}, fresh: 0, skins: [], plumes: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js; fish: js/angling.js; skins, plumes: js/skins.js
+  herds: {}, // the day of each gazelle or wild goat killed, by oasis or herd: js/watering.js, js/ibex.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js
   task: null,
   blade: null,
+  savage: null, // which people of the wild they have become one of, since when, and how those live: js/wild.js
   coat: null,
   night: null, // the day on which it stays night, if it does
   alone: 0, // how long and how far somebody has walked in the old desert
   far: 0,
   seen: {},
+  heard: [], // what was said on the screen lately, { t, d: the day }, to be read again (pages.js)
   stir: {},
   open: {},
   taken: { ashlar: {}, weald: {} },
@@ -66,33 +75,8 @@ export function restore(st, saved) {
   return fill(st, o);
 }
 
-// ---- how a game is written down. Whenever that changes: VERSION one up, one more step at the end of STEPS, and a test in tests/state.test.mjs
-// that an older game is still taken up. base/keep.js counts the steps through.
-export const VERSION = 4;
-export const STEPS = [
-  // 0, everything before 28 December 2026
-  s => {
-    if (!s.axe) s.sword = 2; // from before there was anything to hold but the axe
-    s.axe = 1;
-    if (s.task && !Array.isArray(s.task)) s.task = [{ ...s.task, kind: 'waiting' }]; // there was only one errand once
-    s.seed ??= 1;
-    return s;
-  },
-  // 1, when there was nothing to own but one sword
-  s => {
-    s.arms = s.sword === 1 ? [2, 1] : [2];
-    return s;
-  },
-  // 2, when everybody was nobody in particular
-  s => {
-    s.life = null;
-    return s;
-  },
-  // 3, when nobody grew anything but corn
-  s => {
-    s.bag = { food: 0, wood: 0, coin: 0, ...s.bag, goods: s.bag?.goods ?? {} };
-    return s;
-  },
-];
+// ---- how a game is written down. Whenever that changes, or the land does (other towns, other roads): VERSION one up. While the land is still being
+// made, older games are not brought up to it: base/keep.js puts them aside and a new one begins.
+export const VERSION = 30;
 // Can somebody go on from here?
 export const sound = s => ['x', 'z', 'T', 'era', 'seed', 'played'].every(k => Number.isFinite(s[k]));

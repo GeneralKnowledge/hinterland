@@ -3,9 +3,8 @@
 import { hash } from 'base/random.js';
 import { dress } from '../wares.js';
 import { D, wind } from '../asking.js';
-
-const WORTH = { food: 0.7, wood: 0.6, iron: 1.3, wares: 2.2 },
-  LOAD = { food: 'food', wood: 'wood', iron: 'iron', wares: 'city goods' },
+import { WORTH } from 'base/purses.js';
+const LOAD = { food: 'food', wood: 'wood', iron: 'iron', wares: 'city goods' },
   THERE = 0.35, // what one gets of it for having been there, and for having stayed at the fire
   AWAY = 0.1,
   BOSS = 0.45,
@@ -77,6 +76,22 @@ export class Bandit {
       warned: [],
       got: 0,
     };
+  }
+
+  // Or let in by those who were there before (bounties.js), as the last of them.
+  static joins(g, G) {
+    const { trade } = g.roads,
+      town = trade.nearNode(G, n => n.kind === 'town');
+    return { kind: 'bandit', name: trade.name('life'), gang: G.id, town: town.id, cousin: null, trust: 0, boss: false, out: null, read: g.ledger.deeds({}, 1)[0]?.id ?? 0, men: G.men.map(m => m.n), day: Math.floor(g.date()), fed: 0, warned: [], got: 0 }; // prettier-ignore
+  }
+
+  // Not chosen at the beginning, but come to: those at one fire who said yes, with whoever is playing as their boss (outcasts.js).
+  static gathers(g, at, names) {
+    const { trade } = g.roads,
+      name = trade.name('life'),
+      G = trade.joinUp(at, name, names),
+      town = trade.nearNode(at, n => n.kind === 'town');
+    return { kind: 'bandit', name, gang: G.id, town: town.id, cousin: null, trust: 1, boss: true, out: null, read: g.ledger.deeds({}, 1)[0]?.id ?? 0, men: [...names], day: Math.floor(g.date()), fed: 0, warned: [], got: 0 }; // prettier-ignore
   }
 
   constructor(g, s) {
@@ -353,8 +368,10 @@ export class Bandit {
         s.read = e.id;
         if (s.raid) s.raid.got = true;
         const load = party?.load ?? {},
-          all = Object.keys(WORTH).reduce((v, k) => v + WORTH[k] * (load[k] ?? 0), 0),
-          coin = Math.max(1, Math.round(all * (s.boss ? BOSS : this.there ? THERE : AWAY)));
+          share = s.boss ? BOSS : this.there ? THERE : AWAY,
+          all = Object.keys(WORTH).reduce((v, k) => v + 0.7 * WORTH[k] * (load[k] ?? 0), party?.coin ?? 0), // and what the cart was paid
+          coin = Math.max(1, Math.round(all * share));
+        if (party?.coin) party.coin *= 1 - share;
         st.bag.coin += coin;
         s.got += coin;
         if (this.there) s.trust++;

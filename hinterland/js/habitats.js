@@ -8,19 +8,25 @@
 //   bank    low mud beside still water, looking at it       bask    a flat stone in the sun: sun 0..1; water: whether it is at the water's edge
 //   marsh   a whole marsh, y its water, with a pool over a metre deep in it: pool { x, z, r }
 //   burrow  one hole, looking out of it; `warren` is the same for all that belong together
+//   colony  one hole of a family of marmots on a mountain meadow, `warren` as for burrow
 //   hollow  a hole in a dead trunk, y how high              glade   a clearing with cover round it
 //   fallow  tall growth where something small lies hidden   stream  a rock in running water, y its top
 //   pool    deep slow water at the head of a step in a brook, y its surface       fall    where it drops into the next, y the water above
 //   log     a trunk lying over a brook, to be walked on, along its yaw's side      roots   an undercut bank with roots hanging in the water
+//   nest    where a blackbird would build, y the top of the stool it stands on
 //   copse   a worked wood, all of it (copsesNear in weald/js/shire.js)
 // bask, bank and marsh have `warm`, 0..1: how near the desert is.
 import { Things } from 'base/things.js';
 import { KINDS, PADS, DOOR, SPAN } from 'base/goods.js';
 import { hash, noise } from 'base/random.js';
-import { brook, copse, copsesNear, fen, fensNear, mere } from 'weald/js/shire.js';
-import { shares, ERG, ASHLAR, WEALD, LAKE } from './lands.js';
+import { high } from 'base/foliage.js';
+import { brook, copse, copsesNear, fen, fensNear, mere, tide } from 'weald/js/shire.js';
+import { belt, HILLS } from 'valley/js/grows.js';
+import { shares, ERG, ASHLAR, WEALD, VERDURE, LAKE } from './lands.js';
 import { sample, out, water } from './map.js';
 import { loneNear } from './lone.js';
+import { pool } from './oasis.js';
+import { held } from './beavers/pond.js';
 
 const CELL = 22, // as things.js has it
   FIVE = 5, // so many cells to a side of what is looked for more widely: warrens, hollow trees, glades
@@ -34,7 +40,7 @@ export function still(x, z) {
   const m = mere(x, z);
   if (m.m && m.e < m.m.r + 12) return true;
   const f = fen(x, z);
-  return !!f.f && f.e < f.f.r + 4;
+  return (!!f.f && f.e < f.f.r + 4) || pool(x, z) > -1e6 || held(x, z) !== null;
 }
 // How near the sand is: 1 at the desert's edge, 0 from some three kilometres on.
 const warmth = new Map();
@@ -73,6 +79,12 @@ class Places extends Things {
     this.o = o;
     this.found = new Map(); // what each cell offers
     this.regions = new Map();
+    this.green = true; // lilies die down to their roots when the cold comes
+  }
+  afresh(green) {
+    this.green = green;
+    this.cells.clear();
+    this.found.clear();
   }
   spots(i, j) {
     this.cell(i, j);
@@ -94,7 +106,7 @@ class Places extends Things {
     if (!this.o.busy(X, Z)) this.#small(it, i, j, X, Z);
     for (const p of this.#region(Math.floor(i / FIVE), Math.floor(j / FIVE)))
       if (Math.floor(p.x / CELL) === i && Math.floor(p.z / CELL) === j) {
-        if (p.mesh) this.#put(it, p.mesh, p.x, p.y, p.z, p.yaw);
+        if (p.mesh) this.#put(it, p.mesh, p.x, p.y, p.z, p.yaw, p.slope);
         if (p.kind) it.f.push(this.#spot(p));
       }
     return c;
@@ -112,8 +124,8 @@ class Places extends Things {
       d: { x, y, z, yaw },
     });
   }
-  #spot({ mesh, up = 0, ...p }) {
-    void mesh;
+  #spot({ mesh, slope, up = 0, ...p }) {
+    void [mesh, slope];
     return { ...p, y: p.y + up };
   }
   #offer(it, kind, x, y, z, more) {
@@ -143,7 +155,7 @@ class Places extends Things {
           continue;
         }
         // Lilies root in the mud and reach up: not in the shallowest, not in the deep, in drifts, and out of the shade.
-        if (d > 0.3 && d < 2 && noise(x / 15, z / 15, 1611) > -0.05 && free(x, z, 3.4)) {
+        if (this.green && d > 0.3 && d < 2 && noise(x / 15, z / 15, 1611) > -0.05 && free(x, z, 3.4)) {
           // room for all of its leaves
           if (
             [0, 1, 2, 3, 4, 5, 6, 7].some(
@@ -163,7 +175,7 @@ class Places extends Things {
             this.#offer(it, 'reeds', x, level, z, { r: 4 });
           }
           const f = fen(x, z);
-          if (f.f && f.e < f.f.r && h(k, 6) < 0.11 && free(x, z, 5))
+          if (f.f && !f.f.short && f.e < f.f.r && h(k, 6) < 0.11 && free(x, z, 5))
             // drowned when the water rose
             this.#put(it, h(k, 7) < 0.6 ? 'snag1' : 'snag2', x, level - d, z, h(k, 8) * 6.283);
         }
@@ -272,6 +284,7 @@ class Places extends Things {
   }
   // Where a worked wood was cut last: the stools, and poles waiting for the cart.
   #cut(it, i, j, h, free) {
+    let nest = false;
     for (let k = 0; k < 16; k++) {
       const x = (i + h(k, 50)) * CELL,
         z = (j + h(k, 51)) * CELL,
@@ -282,7 +295,12 @@ class Places extends Things {
         slope = lie(x, z);
       if (h(k, 52) < 0.09 && Math.hypot(...slope) < 0.2)
         this.#put(it, 'poles', x, y, z, h(k, 53) * 6.283, slope);
-      else this.#put(it, 'stool', x, y, z, h(k, 53) * 6.283, slope);
+      else {
+        this.#put(it, 'stool', x, y, z, h(k, 53) * 6.283, slope);
+        if (!nest && h(k, 54) < 0.12)
+          this.#offer(it, 'nest', x, y + 0.275, z, { yaw: h(k, 53) * 6.283, r: 0.3 });
+        nest ||= h(k, 54) < 0.12;
+      }
     }
   }
   #slab(it, x, y, z, k, slope, sun, wet) {
@@ -292,6 +310,7 @@ class Places extends Things {
       r: 0.75,
       sun,
       water: wet,
+      sand: (w => w[ERG] + w[ASHLAR])(shares(x, z)),
       warm: warm(x, z),
     });
   }
@@ -346,10 +365,33 @@ class Places extends Things {
             [gx, gz] = lie(x, z, 1);
           if (Math.abs(out.rock) > 0.05 || out.hue > 0.75 || Math.hypot(gx, gz) < 0.05) continue;
           if (holes.some(o => Math.hypot(o.x - x, o.z - z) < 2.4) || road(x, z) < 9) continue;
-          holes.push({ id: `burrow ${key}:${k}`, kind: 'burrow', mesh: 'hole', warren: 'warren ' + key, x, y, z, yaw: Math.atan2(gx, gz), r: 0.15 }); // prettier-ignore
+          holes.push({ id: `burrow ${key}:${k}`, kind: 'burrow', mesh: 'hole', warren: 'warren ' + key, x, y, z, yaw: Math.atan2(gx, gz), slope: [gx, gz], r: 0.15 }); // prettier-ignore
         }
         if (holes.length > 2) l.push(...holes);
       }
+    }
+    // Marmots want deep earth on an open slope above the last trees, with a view all round.
+    if (w[VERDURE] > 0.95 && h(0, 2) < 0.8) {
+      const level = (x, z) => Math.hypot(...lie(x, z, 3)),
+        s = look(14, 16, (x, y, z, hue) => {
+          if (y < HILLS || hue > 0.1 || level(x, z) > 0.42) return false;
+          const b = belt(x, z, y);
+          return b > 2.9 && b < 4.5;
+        });
+      const set = [];
+      if (s)
+        for (let k = 0, n = 0; k < 30 && n < 5; k++) {
+          const a = k * 2.4 + h(2, 5) * 6,
+            d = 1 + 13 * h(k, 16),
+            x = s.x + Math.cos(a) * d,
+            z = s.z + Math.sin(a) * d,
+            y = sample(x, z),
+            [gx, gz] = lie(x, z, 1);
+          if (Math.abs(out.rock) > 0.08 || Math.hypot(gx, gz) > 0.6) continue;
+          if (set.some(o => Math.hypot(o.x - x, o.z - z) < 4)) continue;
+          set.push({ id: `colony ${key}:${n++}`, kind: 'colony', mesh: 'hole', warren: 'marmots ' + key, x, y, z, yaw: Math.atan2(gx, gz), slope: [gx, gz], r: 0.2 }); // prettier-ignore
+        }
+      if (set.length > 2) l.push(...set);
     }
     // Hollow trunks: old wood, where one of the great ones died standing.
     if (h(0, 1) < 0.6) {
@@ -385,10 +427,11 @@ export class Habitats {
   // o: { road(x, z), busy(x, z): whether people have the place }
   constructor(stage, mat, o) {
     this.things = new Places(stage, mat, o);
+    this.year = o.year; // () => 0..1, the time of year; without it marshes stay as they are and lilies green
   }
   near(kind, x, z, r) {
     if (kind === 'marsh')
-      return fensNear(x, z, r).map(f => ({ id: f.id, kind, x: f.x, y: f.y, z: f.z, yaw: 0, r: f.r, pool: f.pools[0], warm: warm(f.x, f.z) })); // prettier-ignore
+      return fensNear(x, z, r).map(f => ({ id: f.id, kind, x: f.x, y: f.y + tide.y, z: f.z, yaw: 0, r: f.r, pool: f.pools[0], warm: warm(f.x, f.z) })); // prettier-ignore
     if (kind === 'copse')
       return copsesNear(x, z, r).map(c => ({
         id: c.id,
@@ -409,7 +452,18 @@ export class Habitats {
   around(x, z, r) {
     return this.things.around(x, z, r);
   }
+  // The water in the marshes goes up and down with the year, a few centimetres at a time, and all that stands in it is looked for again.
+  #turn() {
+    const u = this.year(),
+      y = Math.round(high(u) * 25) / 25,
+      green = u < 0.7;
+    if (y === tide.y && green === this.things.green) return false;
+    tide.y = y;
+    this.things.afresh(green);
+    return true;
+  }
   update(all) {
+    if (this.year && this.#turn()) all = true;
     this.things.update(all);
   }
 }

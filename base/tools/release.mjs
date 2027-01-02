@@ -84,7 +84,7 @@ try {
         stdio: ['ignore', 'pipe', 'inherit'],
       });
   // Unfinished work was checked where it was made; here it is what goes out that counts.
-  const c = run('check.mjs', '--full');
+  const c = run('check.mjs', ...send.map(g => g.name), '--full');
   console.log(c.stdout.trim());
   if (c.status) {
     process.exitCode = 1;

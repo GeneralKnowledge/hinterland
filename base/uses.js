@@ -4,6 +4,8 @@
 // USES.name = {
 //   long     seconds once round; it goes on for ever, and nobody is quite in step with anybody else
 //   clip     the recorded movement underneath (moves.js), which has the legs and the head; 'idle-a' unless said. walks: also done on the move
+//   once     begun at its first moment and not begun again
+//   together everybody takes just as long for it; whoever wants them in step says `time`
 //   seat     they sit on something 0.45 m high
 //   rests    a share of the time now and then in which they stop: the things stay where the first moment has them
 //   high     the height of what they work at, in metres, for uses that can be done at another height
@@ -15,17 +17,37 @@
 //               hit: true if it stops dead there (a blow), open: how far shears are open, slide: [how far each hand is moved along its handle] }]
 //            Places are [to their right, up from the ground, in front of them], metres, for somebody 1.8 m tall.
 //            What a key leaves out is as in the key before. On a long handle the second hand is as near to `from` as it can be, unless there is a slide
+//     tied   it hangs from the end of that one of the things, by number: only which way it points is told, from `from` to `end`
+//     still  in a use with a mouth: this one stays where it is. level: it goes to the mouth without being tipped, like a spoon
+//     fixed  it stands on the ground, and does not come along when they sit higher or lower
+//     when   [from, until]: it is only there between these moments
+//     rolls  it turns forwards as they go; its radius in metres
 //     hang   it only hangs from the hand and swings a little; no keys }]
-//   mouth    { u: [from, there, leaves, gone] }: the end goes to the mouth between these moments
+//   meets    for two who hand something over: so far ahead of each it changes hands; a person's `reach` says how far apart they really are
+//   mouth    [from, there, leaves, gone]: the end goes to the mouth between these moments, and is tipped there like a mug
 // }
 import { THINGS } from './held.js';
 import { add, sub, dot, mix, unit, arm, spot, turned, handle, nearest, curl, second } from './grips.js';
-import { smooth, noise } from './random.js';
+import { smooth, noise, hash } from './random.js';
+import { USES as FARM } from './farmtools.js';
+import { USES as HOUSE } from './housework.js';
+import { USES as THATCHER } from './thatching.js';
+import { USES as CAMP } from './camptools.js';
+import { USES as TOYS } from './playthings.js';
+import { USES as DRILL } from './drill.js';
+import { USES as MEALS } from './mealtools.js';
+import { USES as BEES } from './beetools.js';
+import { USES as PIGEONS } from './pigeontools.js';
+import { USES as POSING } from './posing.js';
+import { USES as STREET } from './streettools.js';
+import { USES as ROAD } from './onroad.js';
+import { USES as CRAFT } from './crafttools.js';
 
 const FWD = [0, 0, 1],
   DOWN = [0, -1, 0],
   { sin, cos, max, min, hypot } = Math;
 
+export const TOSS = 2.5; // seconds until it flies
 export const USES = {
   sweep: { long: 1.9, lean: 0.06, things: [{ thing: 'broom', keys: [
     { u: 0, end: [0.55, 0.01, 0.6], from: [-0.1, 1.13, 0.3], face: [0, -0.3, 1] },
@@ -120,6 +142,11 @@ export const USES = {
   drink: { long: 6.5, seat: true, clip: 'sitting-idle', high: 0.72, mouth: [0.18, 0.32, 0.55, 0.7], things: [{ thing: 'mug', hands: [1], keys: [
     { u: 0, end: [0.12, 0.83, 0.36], from: [0.12, 0.2, 0.36], face: FWD },
   ] }] }, // prettier-ignore
+  // the same on their feet: held before the chest, and now and then a long pull
+  quaff: { long: 8, mouth: [0.3, 0.4, 0.52, 0.62], things: [{ thing: 'mug', hands: [1], keys: [
+    { u: 0, end: [0.17, 1.1, 0.34], from: [0.17, 0.5, 0.34], face: FWD },
+    { u: 0.8, end: [0.14, 1.13, 0.36], from: [0.14, 0.5, 0.36] },
+  ] }] }, // prettier-ignore
   fish: { long: 7, seat: true, clip: 'sitting-idle', things: [{ thing: 'rod', keys: [
     { u: 0, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28], face: DOWN },
     { u: 0.5, end: [-0.12, 1.75, 3.0], from: [0.13, 0.7, 0.28] },
@@ -139,9 +166,55 @@ export const USES = {
     { u: 0.45, end: [0, 0.96, 0.62], from: [0, 1.04, 0.1] },
     { u: 0.75, end: [0, 0.96, 0.62], from: [0, 1.08, 0.1] },
   ] }] }, // prettier-ignore
+  // a pail let down into a basin that comes up to one's waist, held under and lifted out full; dip: the same into a brook, from the bank
+  ...Object.fromEntries([['scoop', 0.78, 0.86, 0.34], ['dip', 0.34, 0.72, 0.85]].map(([name, y, z, lean]) => [name, { long: 4.6, lean, high: y, most: 0.9, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, y + 0.34, 0.5], from: [0, 0.2, 0.42], face: FWD },
+    { u: 0.22, end: [0, y + 0.12, z], from: [0, y + 0.3, 0.3] },
+    { u: 0.42, end: [0, y, z], from: [0, y + 0.05, 0.3] },
+    { u: 0.62, end: [0, y + 0.1, z], from: [0, y - 0.6, z - 0.1] },
+    { u: 0.82, end: [0, y + 0.36, 0.48], from: [0, 0.2, 0.42] },
+  ] }] }])), // prettier-ignore
+  // flung out with a swing: held, drawn back, thrown at 0.55, shaken out
+  toss: { long: TOSS / 0.55, once: true, lean: 0.12, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.16, 0.36], from: [0, 0.3, 0.33], face: FWD },
+    { u: 0.3, end: [0, 1.18, 0.38], from: [0, 0.3, 0.36] },
+    { u: 0.45, end: [0.1, 1.12, 0.22], from: [0.08, 0.5, 0.42] },
+    { u: 0.55, end: [0, 1.3, 0.78], from: [0, 1.1, 0.2] },
+    { u: 0.68, end: [0, 1.08, 0.84], from: [0, 1.4, 0.3] },
+    { u: 0.9, end: [0, 1.06, 0.7], from: [0, 1.36, 0.24] },
+    { u: 1, end: [0, 1.06, 0.68], from: [0, 1.36, 0.24] },
+  ] }] }, // prettier-ignore
+  // a bucketful over the ground in front of them, to wash something away: low, and with a sweep to the side
+  swill: { long: TOSS / 0.55, once: true, lean: 0.24, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.0, 0.36], from: [0, 0.2, 0.33], face: FWD },
+    { u: 0.3, end: [0.04, 0.98, 0.36], from: [0.03, 0.2, 0.36] },
+    { u: 0.45, end: [0.2, 0.92, 0.26], from: [0.18, 0.3, 0.36] },
+    { u: 0.55, end: [0.02, 0.84, 0.74], from: [0.03, 0.96, 0.16] },
+    { u: 0.68, end: [-0.12, 0.72, 0.72], from: [-0.06, 1.16, 0.3] },
+    { u: 0.9, end: [-0.06, 0.74, 0.66], from: [-0.03, 1.16, 0.26] },
+    { u: 1, end: [-0.06, 0.74, 0.64], from: [-0.03, 1.16, 0.26] },
+  ] }] }, // prettier-ignore
+  // the first of these leaning out of a window. sill: they lie on it, and their legs are in the room behind them, where nobody sees them
+  tossdown: { long: TOSS / 0.55, once: true, sill: true, lean: 0.62, most: 0.75, things: [{ thing: 'bucket',
+    grips: [{ at: [0.125, -0.27, 0], way: [1, 0, 0], flat: true }, { at: [-0.05, -0.44, 0], way: [0, -1, 0], flat: true }], keys: [
+    { u: 0, end: [0, 1.36, 0.72], from: [0, 0.5, 0.7], face: FWD },
+    { u: 0.3, end: [0, 1.38, 0.74], from: [0, 0.5, 0.72] },
+    { u: 0.45, end: [0.06, 1.38, 0.62], from: [0.05, 0.7, 0.72] },
+    { u: 0.55, end: [0, 1.32, 1.06], from: [0, 1.34, 0.5] },
+    { u: 0.68, end: [0, 1.1, 1.02], from: [0, 1.6, 0.66] },
+    { u: 0.9, end: [0, 1.1, 0.96], from: [0, 1.6, 0.6] },
+    { u: 1, end: [0, 1.1, 0.95], from: [0, 1.6, 0.6] },
+  ] }] }, // prettier-ignore
   // ---- carried
   bucket: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }] },
   buckets: { walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'bucket', hands: [-1], hang: true }] }, // prettier-ignore
+  // a bucket in one hand and a broom over the other shoulder
+  cleaner: { long: 1, walks: true, things: [{ thing: 'bucket', hands: [1], hang: true }, { thing: 'broom', hands: [-1], keys: [
+    { u: 0, end: [-0.3, 1.86, -0.42], from: [-0.2, 1.12, 0.3], face: [0, 1, 0] },
+  ] }] }, // prettier-ignore
   basket: { walks: true, things: [{ thing: 'basket', hands: [1], hang: true }] },
   catch: { walks: true, things: [{ thing: 'catch', hands: [1], hang: true }] },
   water: { walks: true, things: [{ thing: 'can', hands: [1], hang: true }] },
@@ -168,6 +241,19 @@ export const USES = {
   beg: { long: 4, clip: 'sit-ground-idle', things: [], on: [{ at: [0.24, 0.62, 0.34], flat: DOWN }] },
   // between the shafts of a cart that stands or rolls where it does: a person says where, holds: { x, y, z, yaw }
   pull: { walks: true, lean: 0.1, things: [{ thing: 'cart', stands: true }] },
+  ...FARM,
+  ...HOUSE,
+  ...THATCHER,
+  ...CAMP,
+  ...TOYS,
+  ...DRILL,
+  ...MEALS,
+  ...BEES,
+  ...PIGEONS,
+  ...POSING,
+  ...STREET,
+  ...ROAD,
+  ...CRAFT,
 };
 
 // What a recorded movement is done with. The recorded right hand leads, the thing is in it, and the left hand finds the other handle.
@@ -206,7 +292,7 @@ function ready(o) {
 }
 function sample(o, u) {
   const { rows, U, into, out, gap, n, now } = ready(o);
-  if (n < 2) return rows[0];
+  if (n < 2) return rows[0].slice();
   let i = n - 1;
   while (i > 0 && U[i] > u) i--;
   if (U[i] > u) u += 1;
@@ -224,9 +310,30 @@ function sample(o, u) {
   return now;
 }
 
+// The same with the stroke as it is this time. What stops dead stops where it did, and what is on the ground stays there.
+function differs(o, v, [x, y, z, k, a, b]) {
+  if (o.fixed) return v;
+  if (k && o.keys.length > 1) {
+    o.mid ??= (() => {
+      const hit = o.keys.findIndex(q => q.hit),
+        { rows } = o.track;
+      return hit >= 0 ? rows[hit].slice(0, 3) : [0, 1, 2].map(i => (i === 1 ? Math.min(...rows.map(r => r[1])) : rows.reduce((s, r) => s + r[i], 0) / rows.length)); // prettier-ignore
+    })();
+    for (let i = 0; i < 3; i++) v[i] += (v[i] - o.mid[i]) * k;
+  }
+  v[0] += x;
+  v[2] += z;
+  v[1] += y;
+  v[3] += x + a;
+  v[4] += y;
+  v[5] += z + b;
+  return v;
+}
+
 // ---- one body at work. The caller says where its shoulders are and draws the result; everything is in the body's own space: x to its right, y up
 // from the ground, z behind it, 1.8 m tall.
-const own = p => [p[0], p[1], -p[2]];
+const own = p => [p[0], p[1], -p[2]],
+  mix2 = (Y, Z, c, s) => Y.map((v, i) => v * c + Z[i] * s);
 export class Worker {
   constructor(id = 0) {
     this.id = id;
@@ -237,20 +344,23 @@ export class Worker {
     this.swing = [0, 0];
     this.lean = this.turn = 0;
     this.name = null;
+    this.round = 0;
+    this.list = [];
+    this.hung = [];
   }
   // name: of USES. dt; o: { high: the height of what they work at, stands: where a cart is, in this space, as { at, X, Y, Z }, mouth: a point,
-  // by: how far seat.js has moved them, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
+  // by: how far seat.js has moved them, v: metres a second, ground(x, z): how high the ground is there over their feet, time: seconds into it, if that is told }.
   // Leaves in `list` what there is and where ([{ thing, T, open }]), and in `want` what each hand holds, [left, right].
   begin(name, dt, o = {}) {
     const U = USES[name];
     if (name !== this.name) {
       this.name = name;
-      this.t = U.rests || U.mouth ? 0 : this.t % 1;
+      this.t = U.rests || U.mouth || U.once ? 0 : this.t % 1;
       this.arms = [null, null];
       this.round = 0;
     }
-    const long = (U.long ?? 1) * (0.94 + 0.12 * ((this.id * 0.618) % 1));
-    if (o.time !== undefined) this.t = (o.time / long) % 1;
+    const long = U.once || U.together ? U.long : (U.long ?? 1) * this.#pace();
+    if (o.time !== undefined) this.t = U.once ? min(0.999, o.time / long) : (o.time / long) % 1;
     else if (dt > 0) {
       // now and then a breath, before the next one is begun
       const rest = U.rests && this.t === 0 && noise(this.round * 0.77, this.id, 1951) > 0.72 - U.rests * 0.3;
@@ -258,6 +368,7 @@ export class Worker {
       else {
         this.stop = 0;
         this.t += dt / long;
+        if (U.once) this.t = min(this.t, 0.999);
         if (this.t >= 1) {
           this.t = U.rests ? 0 : this.t % 1;
           this.round++;
@@ -268,17 +379,20 @@ export class Worker {
       by = (U.seat && o.by) || [0, 0, 0], // whoever sits elsewhere than the movement has them takes their work along
       lift = U.high && o.high ? o.high - U.high : by[1];
     this.use = U;
+    this.low = o.low ?? 0;
     this.want = [null, null];
     this.list = [];
     this.hung = [];
+    const own1 = this.#stroke(U);
     for (const p of U.things) {
       const K = THINGS[p.thing],
-        grips = p.grips ?? K.grips,
+        grips = p.grips ?? K.grips ?? [],
         hands = p.hands ?? [1, -1];
       if (p.hang) {
         this.hung.push([p.thing, hands[0] > 0 ? 1 : 0]);
         continue;
       }
+      if (p.when && (u < p.when[0] || u > p.when[1])) continue;
       let T,
         slide = [0, 0],
         open = 0;
@@ -286,22 +400,41 @@ export class Worker {
         if (!o.stands) continue;
         T = o.stands;
       } else {
-        const v = sample(p, u),
-          end = [v[0] + by[0], v[1] + lift, v[2] - by[2]],
-          from = [v[3] + by[0], v[4] + lift, v[5] - by[2]];
+        const v = differs(p, sample(p, u), own1),
+          [x, y, z] = p.fixed ? [0, 0, 0] : [by[0], lift, by[2]],
+          end = [v[0] + x, v[1] + y, v[2] - z],
+          from = [v[3] + x, v[4] + y, v[5] - z];
+        if (U.meets && o.reach) {
+          // two who stand farther apart than the movement has them, or nearer: both reach for the middle
+          const k = (o.reach / 2 - U.meets) * smooth(0.02, 0.4, u) * (1 - smooth(0.6, 0.95, u));
+          ((end[2] += k), (from[2] += k));
+        }
+        if (o.low && U.walks) {
+          // on its way up from the ground before their feet
+          const y = 0.06,
+            [dy, dz] = [(y - end[1]) * o.low, (0.42 - end[2]) * o.low];
+          ((end[1] += dy), (from[1] += dy), (end[2] += dz), (from[2] += dz));
+        }
         if (o.ground && !U.high && end[1] < 0.3) end[1] += o.ground(end[0], -end[2]);
         T = turned(own(sub(end, from)), own([v[6], v[7], v[8]]));
-        if (U.mouth && o.mouth) {
+        if (U.mouth && o.mouth && !p.still) {
           // lifted to the mouth and tipped
           const [a, b, c, d] = U.mouth,
             m = smooth(a, b, u) * (1 - smooth(c, d, u)),
             tip = smooth(b - 0.06, b + 0.05, u) * (1 - smooth(c - 0.04, c + 0.05, u));
-          T = turned([0, 1 - 0.55 * tip, 0.8 * tip], [0, 0, -1]);
+          if (!p.level) T = turned([0, 1 - 0.55 * tip, 0.8 * tip], [0, 0, -1]);
           const e = own(end),
             to = add(o.mouth, [0, -0.012, -0.012]);
           for (let i = 0; i < 3; i++) end[i] = e[i] + (to[i] - e[i]) * m;
           end[2] *= -1;
           this.sip = tip;
+        }
+        if (p.rolls) {
+          // as far round as it has come
+          const a = (this.gone = ((this.gone ?? 0) + ((o.v ?? 0) * dt) / p.rolls) % 6.2832),
+            { Y, Z } = T;
+          T.Y = mix2(Y, Z, cos(a), -sin(a));
+          T.Z = mix2(Y, Z, sin(a), cos(a));
         }
         T.at = [0, 0, 0];
         T.at = sub(own(end), spot(T, K.end));
@@ -311,7 +444,7 @@ export class Worker {
           const q = nearest(T, grips[1], own(from));
           slide = [max(grips[0].free[0], min(grips[0].free[1], q)), q];
         }
-        this.list.push({ thing: p.thing, T, open });
+        this.list.push({ thing: p.thing, T, open, to: p.tied === undefined ? null : this.list[p.tied] });
       }
       hands.forEach((s, i) => {
         if (s) this.want[s > 0 ? 1 : 0] = { T, h: grips[i], slide: slide[i], fast: p.stands };
@@ -321,6 +454,24 @@ export class Worker {
       if (q) this.want[i ? 0 : 1] = { rest: { at: own([q.at[0], q.at[1] + lift, q.at[2]]), way: own(q.flat), flat: true, r: 0 } }; // prettier-ignore
     });
     return this;
+  }
+  // Nobody works at just the same speed as another, nor at the same speed all the time.
+  #pace() {
+    const h = i => hash(this.id, i, 5605) - 0.5,
+      r = this.round + smooth(0.7, 1, this.t);
+    return 1 + 0.26 * h(1) + 0.2 * noise(r * 0.9, this.id, 1953);
+  }
+  // How this stroke differs from how the work is written down: [aside, up, ahead, how much larger, how the handle is held aside and ahead], in metres.
+  // All they hold goes along, so that a knife stays on its stick. It goes over from one stroke to the next at the end of the first.
+  #stroke(U) {
+    const h = (i, n) => hash(this.id * 13 + n, i, 5606) - 0.5,
+      k = smooth(0.75, 1, this.t),
+      r = this.round ?? 0,
+      way = [1, 2, 3, 4, 5, 6].map(i => 1.3 * h(i, -1) + h(i, r) + (h(i, r + 1) - h(i, r)) * k),
+      // at a bench, an anvil or a mouth there is less room for it
+      near = U.high || U.mouth || U.things.some(p => p.fixed || p.stands) ? 0.35 : 1;
+    const much = [0.07 * near, U.seat ? 0.025 : 0, 0.08 * near, U.things.length === 1 && !U.mouth ? 0.24 : 0, 0.06 * near, 0.05 * near]; // prettier-ignore
+    return way.map((v, i) => v * much[i]);
   }
   // How far the back has to bend and turn for both hands to get there. hinge: where it bends; S: the shoulders, left and right, when it is straight;
   // reach: how long an arm is. Leaves it in `lean` and `turn`.
@@ -342,7 +493,10 @@ export class Worker {
         if (p) short = max(short, hypot(...sub(p, bent(S[i], hinge, lean, turn))) - reach * 0.93);
       });
       if (short < 0.004) break;
-      lean = min(this.use.most ?? (this.use.walks || this.use.seat ? 0.35 : 0.8), lean + short * 1.5);
+      lean = min(
+        this.low > 0.05 ? 1.3 : (this.use.most ?? (this.use.walks || this.use.seat ? 0.35 : 0.8)),
+        lean + short * 1.5,
+      );
     }
     const e = dt > 0 && this.set ? 1 - Math.exp(-dt * 14) : 1;
     this.set = true;
@@ -377,6 +531,7 @@ export class Worker {
       T.at = add(T.at, this.arms[i].off);
       for (const j of [0, 1]) if (this.want[j]?.T === T) hold(j);
     }
+    for (const { T, to } of this.list ?? []) if (to) T.at = spot(to.T, THINGS[to.thing].end);
     for (const i of [0, 1]) {
       let on = 0;
       if (this.want[i]) {

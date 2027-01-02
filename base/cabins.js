@@ -2,7 +2,7 @@
 // cabin with everything a hunter leaves round it. Each is drawn in its own frame, front to -z, the yard at y 0.
 // g(x, z): how high the ground is there, from the yard.
 import { hash } from './random.js';
-import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, THATCH } from './homes.js';
+import { STONE, DAUB, WOOD, BURNT, GLOW, STRAW, IRON, EARTH, THATCH, windowOf } from './homes.js';
 import {
   put,
   stick,
@@ -11,9 +11,7 @@ import {
   horse,
   hide,
   antlers,
-  barrel,
   bucket,
-  basket,
   stool,
   bench,
   twigs,
@@ -25,6 +23,8 @@ import {
   wheel,
   rock,
 } from './goods.js';
+import { CARVED } from './whittle.js';
+import { cask, woven } from './stores.js';
 
 const no = { solid: false },
   w = { mat: WOOD, ...no },
@@ -33,7 +33,7 @@ const no = { solid: false },
   I = { mat: IRON, ...no },
   B = { mat: DAUB, ...no };
 // Two slopes from eaves to ridge, of boards or of thatch. Their eaves run along x.
-function roof(b, W1, D, y, r, o = {}) {
+export function roof(b, W1, D, y, r, o = {}) {
   const { over = 0.45, th = 0.16, mat = WOOD, boards = 1 } = o,
     k = r / (D / 2);
   for (const e of [-1, 1])
@@ -61,15 +61,18 @@ function roof(b, W1, D, y, r, o = {}) {
     [-W1 / 2, y + r, 0.1],
   ]);
 }
-const door = (b, x, z, h = 1.75) => {
+export const door = (b, x, z, h = 1.75) => {
   b.block(x, 0, z, 0.86, h, 0.1, w);
   for (const y of [0.35, 1.3]) b.block(x, y, z - 0.05, 0.8, 0.09, 0.05, w);
   b.block(x + 0.3, 0.85, z - 0.08, 0.05, 0.14, 0.05, I);
   for (const e of [-1, 1]) b.block(x + e * 0.5, 0, z, 0.13, h + 0.1, 0.16, w);
   b.block(x, h + 0.02, z, 1.2, 0.14, 0.18, w);
 };
-const pane = (b, x, y, z, s = 0.42) => {
-  b.block(x, y, z, s, s, 0.08, { mat: GLOW, ...no });
+export const pane = (b, x, y, z, s = 0.42) => {
+  b.block(x, y, z, s, s, 0.08, {
+    ...windowOf(hash(Math.round(x * 100), Math.round(z * 100), 985), 0.3),
+    ...no,
+  });
   b.block(x, y + s / 2 - 0.02, z - 0.02, s + 0.04, 0.04, 0.1, w);
   b.block(x, y, z - 0.02, 0.04, s, 0.1, w);
   b.block(x, y - 0.07, z - 0.03, s + 0.2, 0.07, 0.16, w);
@@ -115,7 +118,7 @@ function net(b, L, g) {
   }
 }
 // Fish split and hung on poles over the smoke.
-const drying = (b, k) => {
+export const drying = (b, k) => {
   for (const x of [-1.1, 1.1])
     for (const e of [-1, 1]) stick(b, [x, -0.1, e * 0.55], [x, 1.75, -e * 0.08], 0.035, W);
   for (const [y, z] of [
@@ -149,6 +152,29 @@ const pots = b => {
 }; // eel pots, woven
 
 // shore: how far in front the water begins; level: how high it stands; k: which of them this is.
+// What is behind the doors of these, for whoever lets somebody in (within.js): the walls' length and depth, how high floor, eaves and ridge are, how
+// thick the walls, and where door and window are along the front. The same numbers as in the drawings below.
+export const INNER = {
+  fish(k) {
+    const L = 4.2 + 0.8 * hash(k, 1, 1310);
+    return { L, D: 3.3, floor: 0.34, high: 2.29, top: 3.55, thick: 0.1, door: -L * 0.18, pane: L * 0.27 };
+  },
+  hunt(k) {
+    const L = 5.2 + 0.9 * hash(k, 1, 1320);
+    return { L, D: 4.1, floor: 0.09, high: 2.32, top: 3.9, thick: 0.28, door: -L * 0.2, pane: L * 0.24 };
+  },
+  heal(k) {
+    const L = 4.6 + 0.5 * hash(k, 1, 1335);
+    return { L, D: 3.7, floor: 0.26, high: 1.98, top: 3.8, thick: 0.16, door: -L * 0.16, pane: L * 0.24 };
+  },
+  // crag.js: of stone, and a step down into it
+  crag(k) {
+    const L = 5 + 0.6 * hash(k, 1, 1720);
+    return { L, D: 4, floor: 0.06, high: 2.06, top: 3.15, thick: 0.5, door: -L * 0.17, pane: L * 0.24 };
+  },
+  // the watermill of oldways.js
+  wheel: () => ({ L: 6.4, D: 4.6, floor: 0.36, high: 2.48, top: 4.6, thick: 0.12, door: -0.5, pane: 1.75 }),
+};
 export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
   const h = q => hash(k, q, 1310),
     L = 4.2 + 0.8 * h(1),
@@ -204,9 +230,9 @@ export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
   net(Q(side * (L / 2 + 3.2), -1.6, 0.35 * side), 4.4, () => 0);
   drying(Q(-side * (L / 2 + 2.5), -0.4, 1.2), k);
   pots(Q(side * (L / 2 + 0.8), 1.2, 0.6));
-  barrel(Q(-side * (L / 2 + 0.5), 1.1));
+  cask(Q(-side * (L / 2 + 0.5), 1.1), h(4), { holds: 'fish' });
   bucket(Q(-L * 0.18 + 0.95, -D / 2 - 1.7));
-  basket(Q(-side * (L / 2 + 1.6), -2.2));
+  woven(Q(-side * (L / 2 + 1.6), -2.2), h(5), { form: 'creel', holds: 'fish' });
   bench(Q(L * 0.2, -D / 2 - 1.75));
   const home = {
     half: L / 2,
@@ -295,7 +321,7 @@ export function fisherman(b, { g, shore, level, k = 0, landing = true }) {
     w,
   );
   bucket(put(b, X + 0.38, y + 0.05, z1 + 1.1));
-  basket(put(b, X - 0.36, y + 0.05, z1 + 2.7));
+  woven(put(b, X - 0.36, y + 0.05, z1 + 2.7), 0.35, { form: 'creel' });
   const E = { ...T, thin: 1 };
   for (let i = 0; i < 8; i++) {
     const a = i * 0.785;
@@ -375,7 +401,7 @@ export function boat(b, { out = false, bare = false, k = 0 } = {}) {
     b.block(0, 0.36, z, a * 2, 0.045, 0.24, w);
   stick(b, [0, 0.0, -2.2], [0, 0.86, -2.36], 0.04);
   b.block(-0.2, 0.15, 0.85, 0.5, 0.12, 0.4, { ...T, tx: 0.7, tz: 0.7 });
-  basket(put(b, 0.18, 0.15, -0.5));
+  woven(put(b, 0.18, 0.15, -0.5), 0.6, { form: 'creel', holds: 'fish' });
   bucket(put(b, -0.22, 0.15, -1.35));
   if (out) {
     stick(b, [0.5, 0.5, -0.15], [2.6, 1.65, -0.55], 0.016, { ...w, thin: 0.35 });
@@ -400,76 +426,79 @@ export function boat(b, { out = false, bare = false, k = 0 } = {}) {
 }
 
 // ------------------------------------------------------------------ in the woods
-export function hunter(b, { g, k = 0 }) {
+// house: { L, back, pipe } if another house than this one stands there already, its front in the same place; then only the yard is drawn.
+export function hunter(b, { g, k = 0, house }) {
   const h = q => hash(k, q, 1320),
-    L = 5.2 + 0.9 * h(1),
+    L = house?.L ?? 5.2 + 0.9 * h(1),
     D = 4.1,
     r = 0.15,
     rows = 8,
     c = put(b, 0, 0, 0),
+    H = 0.22 + rows * 0.265 - 0.02,
+    X = -L * 0.2,
+    F = -D / 2 - r - 0.02,
+    C = L / 2 + 0.5,
     low = Math.min(g(-L / 2, -D / 2), g(L / 2, -D / 2), g(-L / 2, D / 2), g(L / 2, D / 2));
-  c.block(0, low - 0.6, 0, L + 0.25, 0.68 - low, D + 0.25, { mat: STONE });
-  for (let j = 0; j < rows; j++)
-    for (const e of [-1, 1]) {
-      const y = 0.22 + j * 0.265;
-      for (const [p, q] of [
-        [
-          [-L / 2 - 0.32, y, (e * D) / 2],
-          [L / 2 + 0.32, y, (e * D) / 2],
-        ],
-        [
-          [(e * L) / 2, y + 0.13, -D / 2 - 0.32],
-          [(e * L) / 2, y + 0.13, D / 2 + 0.32],
-        ],
-      ])
-        stick(c, p, q, r, { ...w, thin: 0.94, seed: hash(j, e + 3 + k, 1321) });
-    }
-  const H = 0.22 + rows * 0.265 - 0.02;
-  c.solidOnly([
-    [-L / 2 - 0.1, 0, -D / 2 - 0.1],
-    [L / 2 + 0.1, 0, -D / 2 - 0.1],
-    [L / 2 + 0.1, 0, D / 2 + 0.1],
-    [-L / 2 - 0.1, 0, D / 2 + 0.1],
-    [-L / 2 - 0.1, H, -D / 2 - 0.1],
-    [L / 2 + 0.1, H, -D / 2 - 0.1],
-    [L / 2 + 0.1, H, D / 2 + 0.1],
-    [-L / 2 - 0.1, H, D / 2 + 0.1],
-  ]);
-  for (const e of [-1, 1])
-    for (let i = 0; i < 6; i++) {
-      const y = H + i * 0.27,
-        z = (D / 2) * (1 - (i + 0.5) / 6);
-      stick(c, [(e * L) / 2, y, -z], [(e * L) / 2, y, z], r * 0.92, { ...w, thin: 1, seed: h(30 + i) });
-    }
-  roof(c, L, D, H, 1.62, { over: 0.7, th: 0.07, boards: 19 });
-  for (let i = 0; i < 9; i++) {
-    const t = h(50 + i),
-      e = i % 2 ? 1 : -1,
-      z = e * (0.4 + 1.6 * h(60 + i));
-    c.block((t - 0.5) * L, H + 1.62 * (1 - Math.abs(z) / (D / 2)) + 0.05, z, 0.9 + 0.5 * t, 0.09, 0.6, {
-      mat: EARTH,
-      ...no,
-      pitch: e * 0.67,
-      tx: 0.7,
-      tz: 0.7,
-    });
-  } // sods where it leaked
-  const X = -L * 0.2,
-    F = -D / 2 - r - 0.02;
-  door(put(c, 0, 0.08, 0), X, F);
-  pane(c, L * 0.24, 1.0, F, 0.44);
-  antlers(put(c, -L / 2 - 0.2, 0, 0, Math.PI / 2), 0, 2.75, -0.06);
-  c.block(X, -0.2, F - 0.5, 1.3, 0.28, 0.6, W);
-  const C = L / 2 + 0.5;
-  c.block(C, -0.6, 0.2, 0.95, 2.6, 1.3, { mat: STONE, course: 0.3, tx: 0.72, tz: 0.72 }).block(
-    C - 0.06,
-    1.95,
-    0.2,
-    0.62,
-    2.35,
-    0.7,
-    { mat: STONE, course: 0.3, tx: 0.92, tz: 0.92 },
-  ); // the chimney
+  if (!house) {
+    c.block(0, low - 0.6, 0, L + 0.25, 0.68 - low, D + 0.25, { mat: STONE });
+    for (let j = 0; j < rows; j++)
+      for (const e of [-1, 1]) {
+        const y = 0.22 + j * 0.265;
+        for (const [p, q] of [
+          [
+            [-L / 2 - 0.32, y, (e * D) / 2],
+            [L / 2 + 0.32, y, (e * D) / 2],
+          ],
+          [
+            [(e * L) / 2, y + 0.13, -D / 2 - 0.32],
+            [(e * L) / 2, y + 0.13, D / 2 + 0.32],
+          ],
+        ])
+          stick(c, p, q, r, { ...w, thin: 0.94, seed: hash(j, e + 3 + k, 1321) });
+      }
+    c.solidOnly([
+      [-L / 2 - 0.1, 0, -D / 2 - 0.1],
+      [L / 2 + 0.1, 0, -D / 2 - 0.1],
+      [L / 2 + 0.1, 0, D / 2 + 0.1],
+      [-L / 2 - 0.1, 0, D / 2 + 0.1],
+      [-L / 2 - 0.1, H, -D / 2 - 0.1],
+      [L / 2 + 0.1, H, -D / 2 - 0.1],
+      [L / 2 + 0.1, H, D / 2 + 0.1],
+      [-L / 2 - 0.1, H, D / 2 + 0.1],
+    ]);
+    for (const e of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const y = H + i * 0.27,
+          z = (D / 2) * (1 - (i + 0.5) / 6);
+        stick(c, [(e * L) / 2, y, -z], [(e * L) / 2, y, z], r * 0.92, { ...w, thin: 1, seed: h(30 + i) });
+      }
+    roof(c, L, D, H, 1.62, { over: 0.7, th: 0.07, boards: 19 });
+    for (let i = 0; i < 9; i++) {
+      const t = h(50 + i),
+        e = i % 2 ? 1 : -1,
+        z = e * (0.4 + 1.6 * h(60 + i));
+      c.block((t - 0.5) * L, H + 1.62 * (1 - Math.abs(z) / (D / 2)) + 0.05, z, 0.9 + 0.5 * t, 0.09, 0.6, {
+        mat: EARTH,
+        ...no,
+        pitch: e * 0.67,
+        tx: 0.7,
+        tz: 0.7,
+      });
+    } // sods where it leaked
+    door(put(c, 0, 0.08, 0), X, F);
+    pane(c, L * 0.24, 1.0, F, 0.44);
+    antlers(put(c, -L / 2 - 0.2, 0, 0, Math.PI / 2), 0, 2.75, -0.06);
+    c.block(X, -0.2, F - 0.5, 1.3, 0.28, 0.6, W);
+    c.block(C, -0.6, 0.2, 0.95, 2.6, 1.3, { mat: STONE, course: 0.3, tx: 0.72, tz: 0.72 }).block(
+      C - 0.06,
+      1.95,
+      0.2,
+      0.62,
+      2.35,
+      0.7,
+      { mat: STONE, course: 0.3, tx: 0.92, tz: 0.92 },
+    ); // the chimney
+  }
   const Q = (x, z, yaw = 0) => put(b, x, g(x, z), z, yaw),
     e = h(3) < 0.5 ? -1 : 1;
   stacked(Q(-L / 2 - 0.62, 0.1, 1.5708), 3.0, 1.3);
@@ -487,8 +516,13 @@ export function hunter(b, { g, k = 0 }) {
   horse(Q(-L / 2 - 3.6, -1.2, 1.1));
   hide(Q(L / 2 + 1.2, -3.6, -0.5));
   hide(Q(L / 2 + 3.3, -2.9, -0.8));
-  bench(Q(L * 0.24, F - 0.35));
-  barrel(Q(L / 2 - 0.1, F - 0.5));
+  const seat = Q(L * 0.24, F - 0.35),
+    made = ['bear', 'bird', 'cup', 'horse', 'spoon'].filter((_, i) => h(80 + i) < 0.45); // long evenings, and a knife
+  bench(seat);
+  made.forEach((k, i) =>
+    CARVED[k](put(seat, -0.62 + 0.17 * i, 0.44, 0.08 * (h(85 + i) - 0.5), h(90 + i) * 3)),
+  );
+  cask(Q(L / 2 - 0.1, F - 0.5), h(94), { holds: 'water' });
   bucket(Q(L / 2 - 0.75, F - 0.75));
   spade(Q(X - 0.85, F - 0.12), 0.1);
   stool(Q(0.3, -5.2, 0.6));
@@ -532,7 +566,8 @@ export function hunter(b, { g, k = 0 }) {
     chop: [-L / 2 - 0.9, -5.0],
     hideAt: [L / 2 + 1.2, -3.6],
     hide: [L / 2 + 0.75, -4.4],
-    pipe: [C, 4.35, 0.2],
+    back: house?.back,
+    pipe: house ? house.pipe : [C, 4.35, 0.2],
   }; // where whoever lives here stands and sits
 }
 
@@ -672,9 +707,9 @@ export function healer(b, { g, k = 0 }) {
       ...no,
     }); // jars
   stacked(Q(0.2, D / 2 + 0.55), 2.4, 0.9);
-  barrel(Q(L / 2 - 0.05, F - 0.5));
+  cask(Q(L / 2 - 0.05, F - 0.5), h(94), { holds: 'water' });
   bucket(Q(px + 1.1, pz - 0.5));
-  for (const [x, z] of [[X + 1.05, F - 0.8], [rx + 1.5, rz - 0.7], [bx - 1.7, bz + 1.6]]) basket(Q(x, z)); // prettier-ignore
+  for (const [x, z] of [[X + 1.05, F - 0.8], [rx + 1.5, rz - 0.7], [bx - 1.7, bz + 1.6]]) woven(Q(x, z), h(95 + x), { form: 'trug' }); // prettier-ignore
   mushrooms(put(b, rx + 1.5, g(rx + 1.5, rz - 0.7) + 0.24, rz - 0.7), 1, 7, 0.12);
   for (let i = 0; i < 5; i++) {
     const a = h(90 + i) * 6.283,

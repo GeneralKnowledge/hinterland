@@ -25,7 +25,7 @@ test('the hands stay within 2 cm of the handles, all the way round', () => {
   for (const [name, U] of Object.entries(USES)) {
     if (name === 'pull') continue; // the cart says where it is
     const w = new Worker(3),
-      down = U.seat ? 0.4 : name === 'beg' ? 0.75 : 0,
+      down = U.seat ? 0.4 : U.clip === 'sit-ground-idle' ? 0.75 : U.clip === 'fixing-kneeling' ? 0.4 : 0,
       hinge = [0, 1.0 - down, 0],
       S = [-1, 1].map(s => [s * 0.185, 1.42 - down, 0]);
     for (let t = 0; t < (U.long ?? 1) * 1.1; t += 1 / 30) {
@@ -47,4 +47,20 @@ test('a second hand does not jump along a shaft while it is on it', () => {
     then = second(at, [0, 0.2, -0.98], spans, 0.015, [0.1, 1, 0.2], S, BODY, first, 1);
   assert.ok(first.miss < 0.01);
   assert.equal(then.span, first.span);
+});
+test('what is closed in a fist is thin enough not to come out between the fingers, and no weapon burns', async () => {
+  const { ARMS, STRINGS, shape } = await import('base/arms.js');
+  for (const [i, arm] of ARMS.entries()) {
+    const g = shape(i);
+    if (!g || arm.over) continue; // worn over the hand, and meant to stand out between the fingers
+    const { array: P } = g.attributes.position;
+    // whatever crosses the 8 cm a hand is wide, by its ends
+    for (let t = 0; t < P.length; t += 9) {
+      const y = [P[t + 1], P[t + 4], P[t + 7]];
+      if (Math.max(...y) < -0.03 || Math.min(...y) > 0.03) continue;
+      if (STRINGS[i] && Math.min(...y) > -0.03 && Math.max(...y) > 0.055) continue;
+      for (let k = t; k < t + 9; k += 3) assert.ok(Math.hypot(P[k], P[k + 2]) < 0.0185, `${arm.name} is ${Math.hypot(P[k], P[k + 2]).toFixed(3)} thick in the hand`); // prettier-ignore
+    }
+    assert.ok(Math.max(...g.attributes.aCol.array) < 1, `${arm.name} glows`);
+  }
 });

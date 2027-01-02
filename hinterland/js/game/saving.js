@@ -1,5 +1,5 @@
 // Keeping a game and going on with it; beginning a new one; and setting one aside while something else is tried out.
-import { HISTORY } from '../peoples.js';
+import { START } from '../peoples.js';
 import { begin, restore } from './state.js';
 
 export function saving(g) {
@@ -38,6 +38,9 @@ export function saving(g) {
     cities: cities.map(c => c.save()),
     roads: roads.save(),
     farms: g.farms.save(),
+    paths: g.paths.save(),
+    fallen: g.fallen.save(),
+    stains: g.clearing.save(),
   });
   shell.state = () => ({ ...saved(), worlds: worlds() });
   // Every part of the world is given what it had, or begins anew. In this order: the roads and the standing need the ledger, and what
@@ -48,18 +51,45 @@ export function saving(g) {
       p.load(l[p.name]);
     }
     g.healing.clear();
+    g.horses.clear();
+    g.creed.was = g.creed.draft = g.creed.omen = g.creed.then = null;
+    g.creed.offers = {};
+    g.following.clear();
+    g.churchyard.clear();
+    g.feastday.clear();
+    g.wayside.clear();
+    g.traps.clear();
+    g.angling.clear();
+    g.skins.clear();
+    g.hound.clear();
+    g.happens.clear();
+    g.encounters.clear();
+    g.evening.clear();
+    g.artists.clear();
+    g.gallery.clear();
+    g.papermaps.clear();
+    g.bounties.clear();
+    g.quarry.clear();
+    g.drives.end();
     vale.load(l.verdure);
     if (!vale.world) vale.begin(seed);
     cities.forEach((c, i) => c.load(l.cities?.[i]));
     standing.begin();
     ledger.take(st.book);
     roads.begin(st.seed, l.roads);
+    g.fields.begin();
     g.farms.begin(st.seed, l.farms);
+    g.edge.outside.begin(st.seed);
+    g.paths.load(l.paths);
     craft.begin();
     hush();
+    g.fallen.load(l.fallen);
+    g.clearing.load(l.stains);
+    g.living.begin(g.date());
   }
-  function afresh(seed, valley) {
-    begin(st, { seed, era: HISTORY * 2 });
+  // era: the date on which it begins, if it is another one than always
+  function afresh(seed, valley, era = START) {
+    begin(st, { seed, era });
     settle({}, valley);
     weather.n = 0;
   }
@@ -98,5 +128,5 @@ export function saving(g) {
       document.body.classList.add('play');
     };
   }
-  return { saved, worlds, afresh, recall, keep, era0: HISTORY * 2 };
+  return { saved, worlds, afresh, recall, keep, era0: START };
 }

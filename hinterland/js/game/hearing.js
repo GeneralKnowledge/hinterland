@@ -1,7 +1,8 @@
 // What is heard: the wind, the water, the leaves, the animals and the people, as loud as they are from here.
 // base/nature.js plays them; this file says what there is. Until its recordings are there, base/sound.js makes something like them itself.
-import { smooth, hash } from 'base/random.js';
+import { smooth, hash, lerp } from 'base/random.js';
 import { Nature } from 'base/nature.js';
+import { voices } from '../nerve.js';
 import { sample } from '../map.js';
 import { ERG, ASHLAR, VERDURE, WEALD, LAKE } from '../lands.js';
 
@@ -34,6 +35,10 @@ export function hearing(g) {
   // Where somebody who calls could be just now.
   scene.place = kind => {
     if (kind === 'owl' && woods.wild.caller) return woods.wild.caller;
+    if (kind === 'frog') {
+      const f = g.smalls.croaker;
+      if (f) return f;
+    }
     if (kind === 'song' || kind === 'owl') {
       const r = kind === 'owl' ? 110 : 55,
         [t] = grove.tops(st.x, st.z, r, 1);
@@ -51,12 +56,13 @@ export function hearing(g) {
   // What there is round the traveller, looked at twice a second. deep, room: as frame.js has them.
   function around(deep, room) {
     const { share } = g,
-      sun = g.sky.sun.y,
+      sun = lerp(g.sky.sun.y, -0.12, g.stage.eclipse), // when it goes dark at noon, birds fall silent and crickets begin
       day = smooth(-0.08, 0.06, sun),
       low = 1 - smooth(0.12, 0.45, sun), // morning and evening, when birds sing most
       dry = 1 - 0.95 * Math.min(1, air.rain * 1.4),
       green = share[VERDURE] + share[WEALD],
       out = !deep && !room,
+      year = voices(g.date()),
       down = 1 - smooth(25, 160, g.lift()), // from high up there is only the wind
       spots = [];
     shore = null;
@@ -70,6 +76,7 @@ export function hearing(g) {
         const f = !room && p.homes?.fire;
         if (f) spots.push({ kind: 'fire', x: f[0], y: f[1], z: f[2], loud: Math.min(1, f[3] ?? 1) });
       }
+    if (!deep && !room) spots.push(...g.edge.spots()); // the water going over at a mill
     if (out) {
       const dx = st.x - LAKE.x,
         dz = st.z - LAKE.z,
@@ -96,17 +103,19 @@ export function hearing(g) {
           loud: smooth(1.5, 16, n) * (0.4 + 0.6 * day),
         });
     }
-    const wood = out ? green * down : 0;
+    const wood = out ? green * down * (1 - 0.85 * g.sea.near(st.x, st.z)) : 0;
     Object.assign(scene, {
       spots,
       leaves: wood * Math.min(1, 0.3 + 0.7 * look.shade),
-      insects: out ? (1 - day) * dry * down * (green + 0.35 * share[ASHLAR]) * (1 - ring.dark) : 0,
+      insects: out
+        ? (1 - day) * dry * (1 - g.sea.near(st.x, st.z)) * down * (green + 0.35 * share[ASHLAR]) * (1 - ring.dark) * year.insects
+        : 0,
       calls: {
-        song: wood * day * dry * (0.45 + 0.55 * low),
-        cricket: out ? 0.7 * day * (1 - low) * dry * down * (green + 0.5 * share[ASHLAR]) : 0,
-        owl: here(woods) ? wood * share[WEALD] * (1 - day) * dry : 0,
+        song: wood * day * dry * (0.45 + 0.55 * low) * year.song,
+        cricket: out ? 0.7 * day * (1 - low) * dry * (1 - g.sea.near(st.x, st.z)) * down * (green + 0.5 * share[ASHLAR]) * year.insects : 0,
+        owl: here(woods) ? wood * share[WEALD] * (1 - day) * dry * year.owl : 0,
         wolf: here(woods) && woods.beasts.pack ? wood * (1 - day) : 0,
-        frog: shore ? wood * (1 - smooth(-0.02, 0.12, sun)) : 0,
+        frog: shore ? wood * (1 - smooth(-0.02, 0.12, sun)) * year.croak : 0,
         wave: shore ? down * Math.min(1, 0.35 + 0.65 * skies.now.wind) : 0,
       },
     });
@@ -117,7 +126,7 @@ export function hearing(g) {
     clock += dt;
     for (const o of crowd.list) {
       if (o.d > 75) continue;
-      const kind = o.act === 'hammering' ? 'hammer' : /^chop/.test(o.act ?? '') ? 'chop' : null;
+      const kind = /^(hammer|smith|carves|shoes|hoop)/.test(o.act ?? '') ? 'hammer' : /^(chop-|hews)/.test(o.act ?? '') ? 'chop' : null;
       if (!kind || o.dead) continue;
       const own = hash(String(o.id).length, o.p?.born ?? 0, 78),
         beat = (kind === 'hammer' ? 0.85 : 2.1) * (0.9 + 0.3 * own);
@@ -153,7 +162,7 @@ export function hearing(g) {
       still = 1 - 0.85 * ring.calm,
       wet = air.rain * (1 + 0.8 * air.wild),
       high = smooth(30, 400, g.lift());
-    sound.outdoors({ river, fall, leaves, rain: real || inside() ? 0 : wet });
+    sound.outdoors({ river, fall, leaves, rain: real || inside() ? 0 : wet, ...g.sea.heard(deep ? 0 : inside() ? 0.25 : 1) });
     Object.assign(scene.ear, { x: g.eye.x, y: g.eye.y, z: g.eye.z, yaw: g.eye.yaw });
     nature.update(dt, {
       ...scene,
@@ -162,7 +171,7 @@ export function hearing(g) {
       rain: inside() ? 0 : Math.min(1, 0.6 * wet),
       inside: room || deep ? 0 : look.inside,
     });
-    sound.burn(st.sword === 2 && !g.flight.on ? 0.8 : 0);
+    sound.burn(g.flight.on ? 0 : 0.8 * (g.fight.lit ?? 0));
     sound.update({
       gust: Math.max((air.gust * air.dry + green * (1 - air.dry)) * still, 0.8 * ring.roar),
       storm: Math.max(Math.max(air.storm, air.roar * 0.8) * still, 0.55 * ring.roar ** 2),

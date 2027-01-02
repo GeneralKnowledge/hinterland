@@ -2,9 +2,12 @@
 // them. All of it comes from the square's own numbers, so there is no edge, and going back finds the same realm.
 // realm(i, j) is the lie of the land and is cheap enough to ask for the neighbours too. What has happened to the people is in base/world.js.
 import { hash, rng } from 'base/random.js';
-import { bare } from 'base/dunes.js';
+import { bare, out as dune } from 'base/dunes.js';
 import { route } from 'base/lanes.js';
-import { origin, fits, holds } from 'base/where.js';
+import { township, acre } from 'base/township.js';
+import { settle, households } from 'base/worth.js';
+import { wind, around } from 'base/winding.js';
+import { origin, fits, holds, where as map } from 'base/where.js';
 
 export const SIZE = 3200;
 const cache = new Map(),
@@ -270,25 +273,49 @@ export function realm(i, j) {
         m = Math.max(m, Math.abs(h(u + a, v + b) - h(u, v)));
       return m;
     };
-  // places: the flattest spots, well apart
-  const spots = [];
+  // Places: nobody has said where. There were ways across the sand first, round the dunes, and people stayed where the ways meet, on level ground, and
+  // where a well needn't be dug deep. Water stands at much the same height under all of it, so that is wherever the land lies low.
+  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)],
+    ways = [route(H, N, CELL, X, Z, gates[0], gates[1]), route(H, N, CELL, X, Z, gates[2], gates[3])],
+    grid = (x, z) => h(Math.round((x - X) / CELL), Math.round((z - Z) / CELL)),
+    under = (u, v) => {
+      let low = 1e9;
+      for (let a = -5; a <= 5; a += 5) for (let b = -5; b <= 5; b += 5) low = Math.min(low, h(u + a, v + b));
+      return low;
+    },
+    spots = [];
   for (let v = 6; v <= N - 6; v += 1)
-    for (let u = 6; u <= N - 6; u += 1)
-      spots.push([steep(u, v) + 5 * r() + (first ? Math.hypot(u - 16, v - 16) * 0.2 : 0), u, v]);
-  spots.sort((a, b) => a[0] - b[0]);
+    for (let u = 6; u <= N - 6; u += 1) {
+      const s = steep(u, v),
+        luck = 0.6 * r() - 0.03 * s - (first ? Math.hypot(u - 16, v - 16) * 0.03 : 0);
+      if (map.taken?.(X + u * CELL, Z + v * CELL, 160)) continue; // nor under the walls of a city
+      spots.push([X + u * CELL, Z + v * CELL, s > 34 ? luck - 3 : luck]);
+    }
   const want = first ? 6 : 4 + Math.floor(3 * r()),
-    places = [];
-  for (const [s, u, v] of spots) {
-    if (places.length >= want) break;
-    if (s > 34 && places.length > 2) break;
-    const x = X + u * CELL + 30 * (r() - 0.5),
-      z = Z + v * CELL + 30 * (r() - 0.5);
-    if (places.every(p => Math.hypot(p.x - x, p.z - z) > 640)) places.push({ x, z });
-  }
+    places = settle(
+      want,
+      spots,
+      {
+        height: grid,
+        wet: () => 0,
+        water: (x, z) => {
+          const u = Math.round((x - X) / CELL),
+            v = Math.round((z - Z) / CELL);
+          return 45 + 14 * (h(u, v) - under(u, v)); // as long a way as it is to dig
+        },
+        ways,
+      },
+      { r: 50, apart: 680, good: -1, cares: { fork: 1.6 } },
+    ).map(({ x, z, why, from }) => ({
+      x: x + 30 * (r() - 0.5),
+      z: z + 30 * (r() - 0.5),
+      why,
+      from,
+    }));
   while (places.length < 3) {
     const x = X + (0.25 + 0.5 * r()) * SIZE,
       z = Z + (0.25 + 0.5 * r()) * SIZE;
-    if (places.every(p => Math.hypot(p.x - x, p.z - z) > 500)) places.push({ x, z });
+    if (places.every(p => Math.hypot(p.x - x, p.z - z) > 500)) places.push({ x, z, why: {}, from: [] });
   }
   // who: people always, and then whoever else has ended up here. The first realm has one of each.
   const sorts = first
@@ -341,6 +368,7 @@ export function realm(i, j) {
   const set = {
       key,
       names: parts(r, tongue(r)),
+      sun: 0.9, // what people look like there: base/hues.js
       folks,
       places: {},
       roads: [],
@@ -371,6 +399,7 @@ export function realm(i, j) {
           ? word(r, 2, f.tongue)
           : pick(r, PLACE[0]) + ' ' + cap(pick(r, PLACE[1]));
     p.R = s === 'old' ? 34 : 46;
+    p.plots = s === 'old' ? 3 : households(p.why, 4, 13, hash(i - I0, j - J0, 330 + k)); // so many houses the place has a living for
     const human = !s || s === 'human' || s === 'zealot';
     p.fields = human ? 1 + Math.floor(3 * r()) : 0;
     set.places[p.id] = {
@@ -382,19 +411,18 @@ export function realm(i, j) {
           ? 3 + Math.floor(3 * r())
           : s === 'machine'
             ? 8 + Math.floor(6 * r())
-            : 11 + Math.floor(9 * r())
+            : Math.round(1.6 * p.plots) + Math.floor(4 * r())
         : 0,
       soil: k === 0 ? 0.95 : 0.5 + 0.45 * r(),
       woods: 0.45 + 0.4 * r(),
       herbs: 0.3 + 0.6 * r(),
       fields: 5 + p.fields * 3,
-      room: s === 'old' ? 6 : 22,
+      room: s === 'old' ? 6 : Math.max(15, 2.4 * p.plots),
       forge: s === 'machine' ? 1 : 0.35,
     };
   });
   // roads: the shortest net that joins everybody, one loop more, and a way out on every side
-  const gates = [gateX(i, j), gateX(i + 1, j), gateZ(i, j), gateZ(i, j + 1)],
-    lines = [],
+  const lines = [],
     D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
     join = (a, b, use) => {
       const way = route(H, N, CELL, X, Z, a, b);
@@ -559,6 +587,29 @@ export function realm(i, j) {
     }
     folks[id] = f;
   }
+  // Where they were laid roughly, people have walked for a thousand years: round the high dunes, the bare rock and what stands about.
+  const stood = around(ruins.map(q => ({ x: q.x, z: q.z, r: (q.r ?? 12) + 7 }))),
+    trodden = new Set();
+  for (const l of lines) {
+    const others = around(places.filter(p => p !== l.a && p !== l.b).map(p => ({ x: p.x, z: p.z, r: 78 })), 4), // prettier-ignore
+      stony = () => 2.5 * Math.max(0, dune.rock - 0.4), // where raw() was asked last, which is there
+      hard = (x, z) => stony() + stood(x, z) + others(x, z);
+    l.way.splice(0, 1e9, ...wind(l.way, { height: raw, hard, trodden }));
+  }
+  // And the towns on them, each house where it suited somebody. Those who want nothing from anybody live as they always have.
+  const lanes = [];
+  for (const p of places) {
+    if (!p.old) lanes.push(...township(p, lines, { height: raw, wet: () => 999 }, { most: 64, use: 0.45, small: { w: [4.9, 6.8], d: [4, 5.1], h: [1.9, 2.4] } })); // prettier-ignore
+    // What they water by hand lies where it is level and out of the way, one plot long, another nearly square.
+    p.acres = [];
+    const own = (q, k) => hash(Math.round(p.x) + q, Math.round(p.z), k);
+    for (let q = 0; q < p.fields && p.homes; q++) {
+      const yaw = 3.1416 * own(q, 702),
+        w = 9 + 7 * own(q, 704),
+        f = acre(p, { w, d: 170 / w, yaw, c: Math.cos(yaw), s: Math.sin(yaw) }, q, [...lines, ...lanes].map(l => l.way), p.acres); // prettier-ignore
+      if (f) p.acres.push(f);
+    }
+  }
   set.roam = {
     box: [X, Z, SIZE],
     folks: pass.map(k => 'x' + k),
@@ -570,7 +621,8 @@ export function realm(i, j) {
       }),
       ...lines.flatMap(l => (l.way.length > 4 ? [l.way[l.way.length >> 1]] : [])),
     ],
-    solid: [...ruins.map(q => [q.x, q.z, (q.r ?? 12) + 5]), ...places.map(p => [p.x, p.z, 56])],
+    along: Object.fromEntries(lines.filter(l => l.way.length > 4).map((l, i) => [ruins.length + i, l.way])), // which of them stand for a whole road
+    solid: [...ruins.map(q => [q.x, q.z, (q.r ?? 12) + 5]), ...places.map(p => [p.x, p.z, 66])],
   };
   const t = 0.55 * hash(a, b, 303) + 0.25;
   const o = {
@@ -583,6 +635,7 @@ export function realm(i, j) {
     places,
     ruins,
     lines,
+    lanes,
     folks,
     old: [0.3 + 0.12 * t, 0.2 + 0.09 * hash(a, b, 304), 0.105 + 0.075 * hash(a, b, 304)],
   };

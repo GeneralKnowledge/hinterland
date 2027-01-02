@@ -1,7 +1,8 @@
 // Whatever lies or stands within reach, and the one button that does something with it; and the other that builds.
 import { GEAR, WEAR } from 'base/crowd.js';
-import { ARMS, SWORD, SPEAR } from 'base/arms.js';
-import { CLOTHES, arm, dress, cloakLike } from '../wares.js';
+import { ARMS, SWORD, SPEAR, MACE, DARTS, SHEAF } from 'base/arms.js';
+import { ICON } from '../life.js';
+import { CLOTHES, arm, dress, owns, cloakLike } from '../wares.js';
 
 const LABEL = {
   sword: 'Take the sword',
@@ -9,9 +10,12 @@ const LABEL = {
   helmet: 'Take the helmet',
   armour: 'Take the armour',
 };
+// Which of ARMS it is that somebody has let fall.
+const FELL = { [GEAR.sword]: SWORD, [GEAR.spear]: SPEAR, [GEAR.mace]: MACE };
 
+const MAKE = { fire: 'Light a fire', tent: 'Pitch your tent', whittle: 'Whittle', any: 'Build' };
 export function taking(g) {
-  const { st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
+  const { stage, st, sound, sands, woods, roads, cities, here, inside, crowd, craft, errands } = g;
   let hand = null,
     grasp = 0; // how long until the next look round
   function within(dt) {
@@ -19,19 +23,72 @@ export function taking(g) {
     if ((grasp -= dt) > 0) return;
     grasp = 0.2;
     hand = null;
-    const { shot, short } = ARMS[st.sword];
-    g.shell.offer('block', shot ? null : 'Block');
-    g.shell.offer('swap', st.arms.length > 1 && !g.life.aboard ? short : null);
-    if (inside()) return g.shell.offer('take', null);
+    if (g.journal.sight) {
+      // a sheet of paper is held up, and that takes both of them
+      for (const k of ['block', 'swap', 'push']) g.shell.offer(k, null);
+      hand = { kind: 'do', label: 'Draw this', act: () => g.journal.draw() };
+      g.shell.offer('take', hand.label);
+      return g.shell.offer('make', 'Put it away');
+    }
+    const sets = g.ownroom.offers();
+    if (sets) {
+      // both hands are full of something that is to stand somewhere
+      for (const k of ['block', 'swap']) g.shell.offer(k, null);
+      hand = { kind: 'do', label: sets.take, act: () => g.ownroom.sets() };
+      for (const k in sets) g.shell.offer(k, sets[k]);
+      return;
+    }
+    const { shot } = ARMS[st.sword];
+    if (st.savage) {
+      // hands and teeth: nothing that was made is of any use
+      for (const k of ['block', 'swap', 'push']) g.shell.offer(k, null);
+      const [o] = [...g.wild.hands(st), ...(g.needs?.troubled.found(st) ?? [])].sort((a, b) => a.d - b.d);
+      hand = o ? { kind: 'do', ...o } : null;
+      g.shell.offer('take', o?.label ?? null);
+      return g.shell.offer('make', 'Howl');
+    }
+    g.shell.offer('block', shot && !shot.throws ? null : g.fight.burden >= 1 ? 'Let go' : 'Block');
+    // what one would hold next
+    const l = [...st.arms].sort((a, b) => a - b),
+      next = l[(l.indexOf(st.sword) + 1) % l.length] ?? 0;
+    g.shell.offer('swap', l.length > 1 && !g.life.aboard ? ARMS[next].short : null, ICON[next]);
+    const { on, beside } = g.horses;
+    g.shell.offer(
+      'push',
+      on
+        ? on.fear > 0.2
+          ? 'Calm it'
+          : null
+        : !g.life.aboard && g.fight.shovable()
+          ? 'Push'
+          : beside
+            ? 'See to it'
+            : null,
+    );
+    if (inside()) {
+      if (g.vale.rooms.now?.club?.boxing) {
+        g.shell.offer('block', 'Cover up');
+        g.shell.offer('swap', null);
+        g.shell.offer('push', 'Swing');
+        g.shell.offer('make', null);
+      }
+      // whoever lives in a cave can be spoken to there
+      const club = g.vale.rooms.now?.club, // or in a cellar behind a pub
+        [o] = (club?.within(st) ?? (g.caves.lodgers.now ? g.outcasts.hands(st) : [])).sort(
+          (a, b) => a.d - b.d,
+        );
+      hand = o ? { kind: 'do', ...o } : null;
+      return g.shell.offer('take', o?.label ?? null);
+    }
     const want = k =>
       k === 'sword'
         ? !st.arms.includes(SWORD)
         : k === 'spear'
           ? !st.arms.includes(SPEAR)
           : k === 'helmet'
-            ? !(st.wear & WEAR.helmet)
+            ? !owns(st, WEAR.helmet)
             : k === 'armour'
-              ? !(st.wear & WEAR.plates)
+              ? !owns(st, WEAR.plates)
               : false;
     let best = 2.4;
     for (const { things } of [sands, woods].filter(here))
@@ -64,6 +121,7 @@ export function taking(g) {
           act: () => {
             if (k === 'sword' || k === 'spear') h.gear = GEAR.none;
             else h.wear -= k === 'helmet' ? WEAR.helmet : WEAR.plates;
+            l.of.people.laid?.again(l);
           },
         };
       } else if (!k && d < best) {
@@ -82,38 +140,128 @@ export function taking(g) {
         };
       }
     }
+    // what was struck out of a hand, one's own too
+    for (const { of, it } of crowd.dropped) {
+      const d = Math.hypot(it.x - st.x, it.z - st.z) - (it.own ? 0.6 : 0),
+        k = it.own ?? FELL[it.gear];
+      if (d >= best || (it.wear ? st.shield : !k || st.arms.includes(k))) continue;
+      best = d;
+      hand = {
+        kind: 'do',
+        label: it.wear ? 'Take the shield' : `Take ${it.own ? 'your' : 'the'} ${ARMS[k].short.toLowerCase()}`,
+        act: () => {
+          if (!of.take(it)) return;
+          sound.clang(0.4);
+          if (it.wear) ((st.shield = 1), stage.stuck?.bares(it));
+          else arm(st, k);
+        },
+      };
+    }
+    // a throwing spear that stands or lies about, or is stuck in a shield that does
+    const store = stage.stuck,
+      dart = (st.arms.includes(DARTS) ? st.darts : 0) < SHEAF && store?.near('dart', st.x, st.z, Math.min(best, 1.9)); // prettier-ignore
+    if (dart) {
+      best = dart.d;
+      hand = {
+        kind: 'do',
+        label: dart.o.piece ? 'Pull the spear out' : 'Take the throwing spear',
+        act: () => {
+          const { piece } = dart.o;
+          if (!store.take(dart.o)) return;
+          // the shield is of use again
+          if (piece && !store.list.some(o => o.piece === piece && o.kind === 'dart')) piece.broken = piece.keeps = false; // prettier-ignore
+          sound.knock?.(0.4);
+          arm(st, DARTS, 1);
+        },
+      };
+    }
+    // one's own shield, with a spear in it
+    if (g.fight.burden >= 0.5) {
+      const fights = crowd.hunted > 0;
+      best = 0.3;
+      hand = {
+        kind: 'do',
+        label: fights ? 'Throw the shield down' : 'Pull the spear out of your shield',
+        act: () => {
+          if (fights) return g.fight.sheds();
+          const n = g.fight.frees();
+          if (st.arms.includes(DARTS) || n) arm(st, DARTS, n);
+        },
+      };
+    }
     for (const o of [
       ...roads.hands(st),
+      ...g.indoors.hands(st),
+      ...g.salvage.hands(st),
+      ...g.lying.hands(st),
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
+      ...g.ownroom.hands(st),
+      ...g.wants.hands(st),
+      ...g.traps.hands(st),
+      ...g.angling.hands(st),
+      ...g.skins.hands(st),
+      ...g.hound.hands(st),
+      ...g.horses.hands(st),
+      ...g.evening.hands(st),
+      ...g.artists.hands(st),
+      ...g.papermaps.hands(st),
+      ...g.bounties.hands(st),
+      ...g.finds.hands(st),
+      ...g.quarry.hands(st),
+      ...g.drives.hands(st),
       ...errands.hands(st),
       ...g.life.hands(st),
+      ...g.letters.hands(st),
+      ...g.offices.hands(st),
       ...g.village.hands(st),
+      ...g.law.hands(st),
+      ...g.thieving.hands(st),
+      ...g.company.hands(st),
+      ...g.outcasts.hands(st),
+      ...g.healing.brews(st),
       ...g.farms.hands(st),
-      ...(here(g.edge) ? g.healing.hands(st) : []),
+      ...(here(g.edge)
+        ? [
+            ...g.healing.hands(st),
+            ...g.edge.hands(st),
+            ...g.churchyard.hands(st),
+            ...g.fields.hands(st),
+            ...g.fallen.hands(st),
+          ]
+        : []),
+      ...g.creed.hands(st),
       ...g.yard.hands(st),
+      ...g.wild.hands(st),
+      ...g.bees.hands(st),
     ])
       if (o.d < best) {
         best = o.d;
         hand = { kind: 'do', label: o.label, act: o.act, stay: o.stay };
       }
-    g.shell.offer(
-      'make',
-      st.bag.wood > 0 &&
-        !g.life.aboard &&
-        !crowd.hunted &&
-        (craft.dark() > 0.4 && craft.fire(st.x, st.z) > 11
-          ? 'Light a fire'
-          : craft.dark() > 0.4
-            ? null
-            : 'Build'),
-    );
+    if (g.ownroom.here) g.shell.offer('make', 'Furnish');
+    else g.shell.offer('make', !g.life.aboard && !g.life.now?.early && !crowd.hunted && !g.traps.carve.on && MAKE[making()]);
     g.shell.offer('take', hand && (hand.label ?? LABEL[hand.kind]));
   }
-  // What the Build button does: after dark a fire at once, by day whatever there is wood for.
+  // What the Build button does: after dark a fire at once, the tent beside one, or something for the hands; by day whatever there is wood for.
+  function making() {
+    const wood = st.bag.wood > 0;
+    if (craft.dark() <= 0.4) return wood || st.tent ? 'any' : null;
+    if (wood && craft.fire(st.x, st.z) > 11) return 'fire';
+    return st.tent ? 'tent' : wood && g.traps.byFire() ? 'whittle' : null;
+  }
   function make() {
-    const l = craft.plans();
-    if (craft.dark() > 0.4) return l[0].why ? g.shell.hint(l[0].why, 4) : l[0].act();
+    if (g.journal.sight) return g.journal.lower();
+    if (st.savage) return g.wild.call();
+    if (g.ownroom.carry) return g.ownroom.drops();
+    if (g.ownroom.here) return g.shell.aside(g.ownroom.page);
+    const what = making();
+    if (!what) return;
+    if (what === 'whittle') return g.traps.open();
+    if (what !== 'any') {
+      const p = craft.plans().find(q => q.kind === what);
+      return p.why ? g.shell.hint(p.why, 4) : p.act();
+    }
     g.shell.aside(g.plans);
   }
   function pick() {

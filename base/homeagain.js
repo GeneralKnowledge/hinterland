@@ -178,7 +178,9 @@ export class HomeAgain {
       { residents } = trade;
     for (const m of residents.road.filter(m => m.home <= trade.day)) {
       residents.road.splice(residents.road.indexOf(m), 1);
-      m.folk.forEach((q, i) => residents.enters(q.mind, m.to, { name: q.name, why: 'homesick', coin: i ? 0 : m.coin, e: m.e })); // prettier-ignore
+      // a family before houses where nobody is left goes on together
+      if (m.flock && residents.at(m.to)?.length === 0) residents.leaves({ from: m.to, why: 'homesick', e: m.e, flock: m.flock, coin: m.coin, folk: m.folk.map(({ born, ...q }) => ({ ...q, age: (trade.day - born) / YEAR })) }); // prettier-ignore
+      else m.folk.forEach((q, i) => residents.enters(q.mind, m.to, { name: q.name, why: 'homesick', coin: i ? 0 : m.coin, e: m.e, ...(m.flock && { flock: m.flock }) })); // prettier-ignore
     }
   }
   // ---- their own people

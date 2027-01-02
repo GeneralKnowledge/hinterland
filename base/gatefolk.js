@@ -73,7 +73,7 @@ export class GateFolk {
   // ---- who comes
   #comes(day, past = 0) {
     const { trade, edge } = this,
-      m = past ? null : trade.residents.comes(this.id, { most: 5, out: true }),
+      m = past ? null : trade.residents.comes(this.id, { most: 5, whole: 9, out: true }),
       person = (name, sex, age) => ({
         id: (edge.next = (edge.next ?? 0) + 1),
         name,

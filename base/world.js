@@ -16,6 +16,7 @@ import { Perils } from './perils.js';
 import { herding, gain, lack, spend } from './herds.js';
 export const GOODS = { grain: 1, timber: 1.2, tools: 5, cures: 3 };
 export const YEAR = 96,
+  WHOLE = 9, // so many of one family may come where one is wanted, if they keep together
   SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const HOURS = 24,
   WORTH = Object.keys(GOODS),
@@ -42,7 +43,7 @@ export class World {
     // from: the day it all begins. over: the number of the sky it lies under (climate.js), if that is over other places too
     this.set = setting;
     this.books = {}; // towns that are counted elsewhere too, and where: share()
-    this.tells = null; // whoever keeps a book of people for the whole game: { hurt(p, hurt, dead), dies(p, of, by), leaves(p, place, why), comes(place, bound), called(id) }
+    this.tells = null; // whoever keeps a book of people for the whole game: { hurt(p, hurt, dead), dies(p, of, by), leaves(p, place, why, all), comes(place, most, bound, whole), called(id) }
     // what people do about a road that kills them
     this.perils = new Perils(this, {
       roll: () => this.#r('perils'),
@@ -888,12 +889,14 @@ export class World {
     const bare = () => b.again && b.again.last !== null && b.again.since === null,
       here = bare() ? this.at(id) : [];
     if (here.length) b.found(Math.round(b.folk), id, this.#kin(id, here[0].folk));
-    const want = bare() ? 0 : Math.round(b.folk);
+    let want = bare() ? 0 : Math.round(b.folk);
     if (!want) {
       // they do not stop being anybody: each of them is on the road
       for (const p of this.at(id)) {
-        if (!first && this.age(p) > 12) this.tells?.leaves(p, id, b.again ? 'left empty' : 'empty');
-        this.#gives(p);
+        if (p.home !== id || s.people[p.id] !== p) continue; // gone already, with theirs
+        const all = this.family(p);
+        if (!first && (all.length > 1 || this.age(p) > 12)) this.tells?.leaves(p, id, b.again ? 'left empty' : 'empty', all); // prettier-ignore
+        for (const o of all) this.#gives(o);
       }
       q.count = 0;
       return this.#empty(id);
@@ -904,7 +907,12 @@ export class World {
       q.since = this.day;
     }
     let l = this.at(id);
-    if (l.length < want) this.#comers(id, want - l.length, first);
+    if (l.length < want) {
+      this.#comers(id, want - l.length, first);
+      // there was room for one, and a family came that keeps together
+      const more = this.at(id).length - want;
+      if (more > 0 && !first) ((b.folk += more), (want += more));
+    }
     while ((l = this.at(id)).length > want) this.#leaver(id, l, first);
     if (b.again) this.#parted(id, b.again, l);
     q.count = want;
@@ -978,11 +986,12 @@ export class World {
   // One, or a family, who have names already, from where they lived before: how many they are.
   // bound: of those who have set out for this very place.
   #known(id, f, most, bound) {
-    const l = this.tells?.comes(id, most, bound) ?? [];
+    const l = this.tells?.comes(id, most, bound, WHOLE) ?? [];
     for (const o of l) {
       const p = (o.p = this.#person(id, f, o.age));
       for (const k of ['name', 'sex', 'kind', 'bold', 'hues']) if (o[k] !== undefined) p[k] = o[k];
       p.came = o.from ?? null;
+      if (o.flock) p.flock = o.flock;
       o.settles(p);
     }
     for (const o of l) Object.assign(o.p, o.kin?.(o.p));
@@ -1033,9 +1042,27 @@ export class World {
     const free = l.filter(p => p.job !== 'leader' && this.age(p) > 15),
       go = p => p.bold + (p.partner ? 0 : 0.6) - Math.abs(this.age(p) - 22) * 0.03,
       p = free.length ? free.reduce((a, o) => (go(o) > go(a) ? o : a)) : l[0];
-    if (!quiet) this.#log('left', { place: id, who: [p.id], n: 1 }, [q.why.hunger, q.why.raid], 0);
-    if (!quiet) this.tells?.leaves(p, id, q.why.raid ? 'raid' : q.hunger > 0.3 ? 'hunger' : 'work');
-    this.#gives(p);
+    const all = quiet ? [p] : this.family(p);
+    if (!quiet) this.#log('left', { place: id, who: all.map(o => o.id), n: all.length }, [q.why.hunger, q.why.raid], 0); // prettier-ignore
+    if (!quiet) this.tells?.leaves(p, id, q.why.raid ? 'raid' : q.hunger > 0.3 ? 'hunger' : 'work', all);
+    for (const o of all) this.#gives(o);
+  }
+  // Whoever goes when p goes, p first. Those who had to leave their home together (p.flock, base/residents.js) try to stay together: for two years all of them; after that
+  // a grown child may go their own way, but whoever is at the head of the family takes the small and the old along, and no small child goes alone.
+  family(p) {
+    const at = p.flock ? this.at(p.home) : [],
+      own = at.filter(o => o.flock?.id === p.flock.id),
+      l = at.filter(o => o !== p && (own.includes(o) || own.some(q => q.partner === o.id || o.parents.includes(q.id)))); // prettier-ignore
+    if (!l.length || this.day - p.flock.day < 2 * YEAR) return [p, ...l];
+    const small = o => this.age(o) < 16,
+      heads = [p, ...l].filter(o => !small(o)).sort((a, b) => a.born - b.born);
+    return !small(p) && (heads.indexOf(p) < 2 || l.some(o => small(o) && o.parents.includes(p.id)))
+      ? [p, ...l.filter(o => small(o) || o.id === p.partner || this.age(o) > 62)]
+      : [p];
+  }
+  // A child of such a family, who does not go anywhere without them.
+  minded(p) {
+    return !!p.flock && this.age(p) < 16 && this.at(p.home).some(o => o.flock?.id === p.flock.id && this.age(o) >= 16); // prettier-ignore
   }
   // Somebody is gone for a reason that lies elsewhere: 'dead', or away for good, with whoever why says or by the road.
   // How many of a place lie ill, 0 to 1; and somebody has brought it there.
@@ -1056,9 +1083,11 @@ export class World {
         p,
         { illness: 'sickness', cold: 'sickness', hunger: 'hunger' }[how] ?? 'violence',
       );
-    if (!KEPT.has(why)) this.tells?.leaves(p, p.home, why);
-    this.#log('left', { place: p.home, who: [p.id], n: 1 }, [], 0);
-    this.#gives(p);
+    // with robbers, in the wild or under arms one is by oneself
+    const all = KEPT.has(why) ? [p] : this.family(p);
+    if (!KEPT.has(why)) this.tells?.leaves(p, p.home, why, all);
+    this.#log('left', { place: p.home, who: all.map(o => o.id), n: all.length }, [], 0);
+    for (const o of all) this.#gives(o);
   }
   // Somebody comes to live in a place, now, from outside this country: one of its own again (o.id), or somebody new. o: { name, age, kind, bold, hues, folk, own
   // (self), partner, parents: ids here }. Null where nobody lives any more.

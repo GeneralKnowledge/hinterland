@@ -11,7 +11,8 @@
 // a name there too, and the book of what happened to whom keeps whose they are and where they lived (memory.js past): sets() writes it when they leave,
 // enters() takes them into a place, as the same one where they lived before, with whoever of theirs is still there. Whoever takes somebody in or
 // lets them go counts them (`folk` of the place) themselves: whoever asks for it never does.
-// Those on the road are kept, in trade.s.road, plain data: { id, day, from (node), why, e (a deed), coin, folk: [{ name, sex, born, kind, bold, hues, mind }] }. A family goes together.
+// Those on the road are kept, in trade.s.road, plain data: { id, day, from (node), why, e (a deed), coin, flock, folk: [{ name, sex, born, kind, bold, hues, mind }] }. A family goes together.
+// flock: { id, day } of a family that had to leave its home at once: wherever they come to live, the place knows that they belong together, and tries to let them go on together.
 import { hash } from './random.js';
 import { YEAR } from './world.js';
 
@@ -297,22 +298,28 @@ export class Residents {
   }
   // Everybody of a place has to go at once, house by house: to another place, now, or wherever they are wanted. False where nobody is known by name.
   flee(node, to, why, e) {
+    // where everybody has gone there is nobody to take them in, and they go on, each house together
+    if (to && this.at(to)?.length === 0) to = undefined;
     for (const { at } of this.from) {
       const houses = at.houses?.(node);
       if (!houses) continue;
       for (const h of houses) {
         if (!to) {
-          this.leaves({ from: node, why, e, ...h });
+          this.leaves({ from: node, why, e, flock: this.#flock(h), ...h });
           continue;
         }
         this.trade.purses.put(to, h.coin);
         this.#together(h.folk, node, why);
-        for (const p of h.folk) this.enters(p.mind, to, { name: p.name, why });
+        const flock = this.#flock(h);
+        for (const p of h.folk) this.enters(p.mind, to, { name: p.name, why, ...(flock && { flock }) });
       }
       at.clears(node);
       return houses.length > 0;
     }
     return false;
+  }
+  #flock(h) {
+    return h.folk.length > 1 ? { id: this.trade.s.next++, day: Math.floor(this.trade.day) } : undefined;
   }
   // Whoever goes together belongs together.
   #together(folk, from, why) {
@@ -367,6 +374,7 @@ export class Residents {
       why: o.why ?? null,
       ...(o.to && { to: o.to }), // they know where they are going
       ...(o.e && { e: o.e }), // the deed they left because of
+      ...(o.flock && o.folk.length > 1 && { flock: o.flock }),
       coin: o.coin ?? 0,
       folk: o.folk.map(({ age, mind, ...p }, i) => {
         const to = `road:${id}:${i}`,
@@ -396,7 +404,8 @@ export class Residents {
   // Somebody new is wanted in a place: whoever has been on the road longest, and fits. Null if there is nobody. most: how many there is room for.
   // Ages are in years; whoever takes them in tells settles() under which name each is in the book from now on.
   // bound: only whoever has set out for that very place, and they are there already.
-  comes(node, { most = 9, fits = () => true, out = false, bound = false } = {}) {
+  // whole: a family that keeps together (flock) may be as many as this, for whoever wants one of them has room for theirs, and counts them all.
+  comes(node, { most = 9, whole = most, fits = () => true, out = false, bound = false } = {}) {
     const { trade, road } = this,
       i = road.findIndex(
         m =>
@@ -405,7 +414,7 @@ export class Residents {
           (bound
             ? m.to === node
             : (m.to ? m.to === node && !out : m.from !== node) && trade.day - m.day >= 2) &&
-          m.folk.length <= most &&
+          m.folk.length <= (m.flock ? Math.max(most, whole) : most) &&
           fits(m),
       );
     if (i < 0) return null;

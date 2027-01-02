@@ -173,6 +173,13 @@ const WHO = 'soul/name', // whoever `name` is
       'rose and lost|struck|struck again|lost their hold|put down|it was settled',
     ],
     ['actor=by/by gets=soul/name', 'gave them bread'],
+    // who belongs to whom (bound.js): `by` is the great house or whoever rules, as they are called, and `soul` who it is about
+    ['actor=by/by hit=soul/name place=to', 'gave their hands|fetched back'],
+    ['actor=by/by place=to', 'born to it|unbound|taken for it'],
+    ['actor=by/by place=node', 'land taken'],
+    ['actor=soul/name place=to', 'ran from their lord'],
+    ['actor=by gets=soul/name place=to', 'bought out'],
+    ['place=to', 'most are bound|bonds broken'],
     ['actor=soul/name', 'held back|opened the granary|all are to|need not any more|done here now|live apart'],
     ['hit=soul/name', 'not paid|left behind|threw stones'],
     ['actor=of gets=mind/name place=node', 'never to be paid'],

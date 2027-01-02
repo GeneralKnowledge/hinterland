@@ -509,6 +509,7 @@ export class People {
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // p.bound: the colour of the house they belong to (bound.js), if they do.
   // p.office: what they are in a court of law or at the post, if it has clothes of its own.
   // p.made: the means they had when their clothes were made, if a game remembers it. world.style: the fashion there, { mode, own, set: { id: ... } } as outfit()
   // takes it, own being whoever guards the ruler; another object means that something about it has changed.
@@ -530,6 +531,7 @@ export class People {
       f.mode === style?.mode &&
       f.set === style?.set[p.id] &&
       f.brought === p.brought &&
+      f.bound === p.bound &&
       f.office === p.office
     )
       return f.fit;
@@ -545,9 +547,10 @@ export class People {
       mode: style?.mode,
       set: style?.set[p.id],
       brought: p.brought,
+      bound: p.bound,
       office: p.office,
     });
-    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, bound: p.bound, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
   }
   // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
   // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and

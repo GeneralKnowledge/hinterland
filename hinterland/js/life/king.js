@@ -55,7 +55,8 @@ export class King {
   }
   static begin(g) {
     const { trade } = g.roads,
-      side = [...trade.sides].sort(
+      free = trade.sides.filter(id => !trade.conquest?.yoke(id)), // where a band from the wood sits on the seat, nobody is handed it
+      side = [...(free.length ? free : trade.sides)].sort(
         (a, b) => King.#trouble(trade.set, trade, g.ledger, b) - King.#trouble(trade.set, trade, g.ledger, a),
       )[0],
       S = trade.s.sides[side],

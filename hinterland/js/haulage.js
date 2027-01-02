@@ -9,16 +9,29 @@ const CART = new Set(['hay', 'grain', 'wood', 'casks']),
   NEAR = 130, // from how far off anybody looks
   LEAD = 1.65, // how far behind whoever leads it its middle is
   POLE = 1.65, // from there to the middle of the cart
+  GAP = 2.3, // and how close the next donkey comes to the middle of whatever goes before it
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 
-// b, a donkey { x, z, yaw, cart: { x, z, yaw } or null }, goes after p, and the cart is dragged after it.
-export function follow(b, p, dt) {
+// How much room there is before a donkey, 0 none to 1 enough, for those on the same way: two who set out together go one behind the other, not through each other.
+export function room(b, all) {
+  const fx = -Math.sin(b.yaw),
+    fz = -Math.cos(b.yaw);
+  let k = 1;
+  for (const a of all) {
+    if (a === b || Math.abs(wrap(a.yaw - b.yaw)) > 1 || (a.x - b.x) * fx + (a.z - b.z) * fz <= 0) continue;
+    for (const q of a.cart ? [a, a.cart] : [a])
+      k = Math.min(k, Math.max(0, (Math.hypot(q.x - b.x, q.z - b.z) - GAP) / 0.8));
+  }
+  return k;
+}
+// b, a donkey { x, z, yaw, cart: { x, z, yaw } or null }, goes after p, and the cart is dragged after it. free: how much room it has to do so, 0 to 1.
+export function follow(b, p, dt, free = 1) {
   const dx = p.x - b.x,
     dz = p.z - b.z,
     d = Math.hypot(dx, dz);
   if (d > 12) return set(b, p);
   if (d > LEAD) {
-    const v = Math.min((d - LEAD) * 4, (p.go || 0) * 1.4 + 0.8),
+    const v = Math.min((d - LEAD) * 4, (p.go || 0) * 1.4 + 0.8) * free,
       turn = wrap(Math.atan2(-dx, -dz) - b.yaw);
     b.yaw += turn * (1 - Math.exp(-dt * (1 + 3 * v)));
     const go = Math.min(v * dt, d - LEAD);
@@ -121,6 +134,23 @@ export class Haulage {
           const cart = CART.has(q.what) ? { x: 0, z: 0, yaw: 0 } : null;
           this.#with.set(q.id, (b = { x: 0, z: 0, yaw: 0, cart, what: q.what }));
           set(b, p);
+          // not where another one stands already
+          const all = [...this.#with.values()].filter(a => a !== b);
+          for (
+            let i = 1;
+            i < 6 &&
+            all.some(
+              a =>
+                Math.min(
+                  ...[b, b.cart ?? b].flatMap(m =>
+                    [a, a.cart ?? a].map(q => Math.hypot(m.x - q.x, m.z - q.z)),
+                  ),
+                ) < GAP,
+            );
+            i++
+          )
+            // prettier-ignore
+            set(b, { x: p.x + Math.sin(p.yaw ?? 0) * 1.6 * i, z: p.z + Math.cos(p.yaw ?? 0) * 1.6 * i, yaw: p.yaw });
         }
         const from = Math.hypot(b.x - st.x, b.z - st.z);
         if (!q.due && from > 60) continue; // done, and out of sight
@@ -128,7 +158,7 @@ export class Haulage {
         b.near = from < NEAR;
         if (p.hid) {
           if (from > 60) set(b, p);
-        } else follow(b, p, dt);
+        } else follow(b, p, dt, room(b, this.#with.values()));
         b.beast = { id: `haul ${q.id}`, x: b.x, y: q.up(b.x, b.z), z: b.z, yaw: b.yaw, gear: b.cart ? 'collar' : 'pack', rest: !p.go }; // prettier-ignore
         if (b.cart) Object.assign(b.cart, { y: q.up(b.cart.x, b.cart.z), empty: !q.full });
       }

@@ -131,3 +131,10 @@ test('a bad leg and the crutch are still there when a game is opened again', asy
   state.restore(st, JSON.parse(JSON.stringify({ ...st, sores: { leg: { deep: 0.5, side: 1, day: 3, care: 0, fest: 0 }, crutch: true } }))); // prettier-ignore
   assert.ok(st.sores?.crutch && st.sores.leg.deep === 0.5);
 });
+test('a hook or a fork for a hand does not take the name of another thing people hold', async () => {
+  const own = Object.keys((await import('base/aids.js')).THINGS);
+  for (const n of ['farmtools', 'housework', 'camptools', 'mealtools', 'streettools', 'onroad', 'crafttools', 'sheathed', 'doorway']) {
+    const { THINGS } = await import(`base/${n}.js`);
+    for (const k of own) assert.ok(!THINGS[k], `${n}: ${k}`);
+  }
+});

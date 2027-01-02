@@ -563,7 +563,7 @@ export function told(e, name, when) {
     case 'found taking':
       return up(`${e.by} found out what ${e.name}, ${e.what} of ${to}, had been taking.`);
     case 'embezzled':
-      return up(`${e.name}, ${e.what} of ${to}, had been taking what was not theirs${e.of === 'you' ? ', and you said so' : ''}.`); // prettier-ignore
+      return up(`${e.name}, ${e.what} of ${to}, had been taking what was not theirs${{ you: ', and you said so', 'the children': ', and every child in the street could say how much' }[e.of] ?? ''}.`); // prettier-ignore
     case 'dismissed':
       return up(
         `${e.name} is no longer ${e.what} of ${to}${e.gone ? ', and is not to be seen there again' : ''}.`,
@@ -1318,6 +1318,23 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
         you: `${l} in ${at} ${e.n > 1 ? 'have' : 'has'} a bed in the house for those who have nobody. Somebody on foot brought them to the door.`,
       }[e.for] ?? `${e.of} in ${at} had walked past ${l} every day for a year, and one day did not.`); // prettier-ignore
     }
+    // and those who pay them to look and listen (smallears.js)
+    case 'has children in pay':
+      return up(`there are children in ${name(e.node)} who have coin and do not say whose.`);
+    case 'pays the street children':
+      return up(e.for === 'grown' ? `${e.name} slept behind the ovens in ${name(e.node)} as a child, and has coin now. The children who sleep there bring ${e.name} what they hear.` : `${e.name}, who keeps the ruler’s door in ${name(e.node)}, pays the children in the street to say who else goes where.`); // prettier-ignore
+    case 'pays them no longer':
+      return up(`nobody comes any more to pay the children of ${name(e.node)} for what they have heard. It was ${e.name} who did${e.years > 0 ? `, for ${e.years === 1 ? 'a year' : `${e.years} years`}` : ''}.`); // prettier-ignore
+    case 'sung in the streets':
+      return up(`the children of ${name(e.node)} had a new song, and ${e.name}, the ${e.what}, was in it, with what had been taken, to the coin: ${e.n}.`); // prettier-ignore
+    case 'emptied by night':
+      return up(`the house of ${e.name}, the ${e.what} in ${name(e.node)}, was ${e.n} in coin lighter one morning. No door had been opened. There is a window over the larder, and nobody had ever thought that it was big enough for anybody.`); // prettier-ignore
+    case 'paid to keep it quiet':
+      return up(`${e.name} in ${name(e.node)} gave somebody ${e.n} in coin, and was not asked for what.`);
+    case 'child was caught at it':
+      return up(`${e.name} was found in ${name(e.node)} where no child ought to have been${e.of ? `, and ${e.of} was the reason` : ''}. ${e.says ? `Before anybody had asked twice ${e.name} had said who it was for: ${e.says}` : `${e.name} did not say who it was for`}.`); // prettier-ignore
+    case 'a child came back':
+      return up(`${e.name} had something to tell in ${name(e.node)}, and told it to whoever had paid for it.`);
     case 'put to a trade':
       return up(`${e.name} is with ${e.of} the ${e.what === 'stall' ? 'stallkeeper' : e.what} in ${name(e.node)} now, to learn it. ${{ judge: 'The judge said so', you: 'Somebody on foot had put in a word' }[e.for] ?? `${e.of} had seen them stand at the same corner every day`}.`); // prettier-ignore
     case 'found a room':

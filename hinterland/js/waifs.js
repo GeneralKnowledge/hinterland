@@ -194,6 +194,7 @@ export class Waifs {
   }
   #kind(good = 0.4) {
     const { c, who } = this.at;
+    c.thousand.ears.gave(who, good > 0.5 ? 3 : 1);
     c.trade.lives.happened({ who: [c.thousand.id(who)], to: 'you', living: 1, did: 'shared', good, relief: 0.4, place: c.name }); // prettier-ignore
   }
   lines() {

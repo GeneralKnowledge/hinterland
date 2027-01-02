@@ -9,7 +9,7 @@
 // One Bound for each Court (trade.court(side).bound), plain data in its c.bound:
 //   n      { bound, all }: how many, as counted last midnight            care   0..1, how well they are kept: fed, housed, not beaten
 //   word   what they are called there (WORDS)                            law    { by, name, since } or null: born to it, and nobody may go
-//   land   { farm: [house, day] }                                        sour   0..1, how near they are to standing up
+//   land   { farm: [house, day, true: always] }                          sour   0..1, how near they are to standing up
 //   told   { what: day }, so that the same is not said every week        old    true: it was so before anybody can remember
 // Whose somebody is, is written with their household (base/households.js): h.lord: the id of the great house, h.hands: [the day, how they came to it]. So it goes where the
 // household goes, and there is no second list. Nobody else keeps a field for who is free and who is not: ask lord(id), change it with binds() and frees().
@@ -17,6 +17,10 @@
 // Chance comes from the stream 'bound'.
 import { YEAR } from './world.js';
 import { because } from './ledger.js';
+
+// What a house has given out: madder, weld, woad, alder, a green out of two pots, and what is left in the last one. id: of the house.
+const COLOURS = [0x7c3a2a, 0x8f7434, 0x3d4f6c, 0x38302c, 0x4a5f3e, 0x62405a];
+export const hue = id => COLOURS[(parseInt(String(id).slice(1)) * 7) % COLOURS.length];
 
 export const WEEK = 8,
   WORDS = ['breadfolk', 'the kept', 'house people', 'the bound'],
@@ -84,6 +88,10 @@ export class Bound {
   }
   farm(node) {
     return this.court.c.houses[this.s.land[node]?.[0]] ?? null;
+  }
+  // Whether it has been theirs as long as anybody knows.
+  always(node) {
+    return !!this.s.land[node]?.[2];
   }
   // How much those up there want it, about -0.4 .. 0.4: whoever decides counts for half of it, and the heads of the great houses for the other.
   get wants() {
@@ -374,7 +382,9 @@ export class Bound {
     const { court, s } = this,
       { trade, side } = court,
       W = this.wants,
-      mine = n => n.kind === 'farm' && trade.s.nodes[n.id].side === side && trade.s.nodes[n.id].folk > 1;
+      // n.own: a place where every house has a purse of its own, and pays by itself (lives/lords.js)
+      mine = n =>
+        (n.kind === 'farm' || n.own) && trade.s.nodes[n.id].side === side && trade.s.nodes[n.id].folk > 1;
     for (const id in s.land) {
       const n = trade.node[id],
         [was] = s.land[id];
@@ -388,7 +398,7 @@ export class Bound {
         else continue;
       }
       const o = court.c.houses[s.land[id][0]];
-      o.coin += trade.purses.take(id, trade.purses.of(id) * RENT);
+      if (!n.own) o.coin += trade.purses.take(id, trade.purses.of(id) * RENT);
     }
     if (!s.law && !(this.share > 0.2 && W > 0.05)) return;
     const l = trade.set.nodes.filter(n => mine(n) && !s.land[n.id]);
@@ -396,7 +406,7 @@ export class Bound {
     // where it was always so, it is so out there as well, but for a farm here and there
     if (s.old && !s.fields) {
       s.fields = true;
-      for (const n of l) if (this.r() < 0.8) s.land[n.id] = [this.#taker()?.id, this.day];
+      for (const n of l) if (this.r() < 0.8) s.land[n.id] = [this.#taker()?.id, this.day, true];
       return;
     }
     if (this.r() > 0.012 * (0.4 + 2 * Math.max(0, W))) return;

@@ -106,7 +106,13 @@ export class Inn {
       return;
     }
     // too dear, or nobody at the door: then it is not far to the next place
-    if (w.own && (r() < 1.4 * (w.own.dear - 1) || r() > 0.1 + 1.25 * w.kept || (!w.help && w.own.there < Math.floor(trade.day) - 1))) return;
+    if (
+      w.own &&
+      (r() < 1.4 * (w.own.dear - 1) ||
+        r() > 0.1 + 1.25 * w.kept ||
+        (!w.help && w.own.there < Math.floor(trade.day) - 1))
+    )
+      return;
     p.inn = this.id;
     trade.sickness.sleeps(p, this.id);
     p.camp = false;

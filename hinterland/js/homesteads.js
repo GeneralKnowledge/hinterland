@@ -489,7 +489,9 @@ export class Homesteads extends Part {
       o = this.near?.find(o => String(o.id) === id),
       h = o && this.life.s.at[o.id].homes.find(h => h.i === +i);
     if (!h) return;
-    const who = new Map(h.folk.filter(q => this.life.age(q) >= 3 && q.id !== h.mine?.who).map(q => [q.id, q])),
+    const who = new Map(
+        h.folk.filter(q => this.life.age(q) >= 3 && q.id !== h.mine?.who).map(q => [q.id, q]),
+      ),
       l = [...who.values()].flatMap(q => {
         const at = this.days.inside(o, h, q, day);
         return at ? [{ id: q.id, at: at.act, secs: (day - Math.floor(day) - at.since) * this.secs }] : [];
@@ -538,7 +540,9 @@ export class Homesteads extends Part {
           const B = BEDS[i],
             d = 0.7 + Math.max(0, Math.abs(x - B.x) - B.w / 2) + Math.max(0, Math.abs(z - B.z) - B.d / 2);
           if (d > 1.6) return;
-          const act = h.mine ? this.#own(h, b) : this.#bed(o, h, b, you, job?.site === o.id && job.i === h.i && job);
+          const act = h.mine
+            ? this.#own(h, b)
+            : this.#bed(o, h, b, you, job?.site === o.id && job.i === h.i && job);
           if (act) out.push({ d, ...act });
         });
         if (you && h.built < 1 && Math.abs(x) < p.w / 2 + 2 && Math.abs(z) < p.d / 2 + 2)

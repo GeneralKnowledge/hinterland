@@ -10,6 +10,8 @@
   { "imports": { "base/": "../" } }
 </script>
 <script type="module">
+  import { outfit } from 'base/clothes.js';
+  import { Traveller } from 'base/traveller.js';
   import * as THREE from 'base/vendor/three.module.min.js';
   import { Stage } from 'base/stage.js';
   import { Moves, Mover, PARTS } from 'base/moves.js';
@@ -62,7 +64,7 @@
     wains = [2, 5].map(i => mesh(b => sickcart(b, i))),
     put = (m, w) => { m.visible = !!w; if (w) { Object.assign(m.userData.at, { x: w.x, y: w.y ?? 0, z: w.z }); m.rotation.set(0, w.yaw, 0); } };
   const man = (id, o) => ({ id, y: 0, x: 0, z: 0, yaw: 0, tall: 1, folk: id % 4, tone: 0.4, hood: 0, stoop: 0, work: 0, sit: 0, gear: -1, wear: 0, act: 'idle-a', ...o }); // prettier-ignore
-  let list, tick, after, coffinAt = 0;
+  let me = null, list, tick, after, coffinAt = 0;
   // name of a movement, of a scene, or 'trample' and 'over'
   const begin = n => {
     crowd.known.clear();
@@ -422,11 +424,32 @@
       tick = dt => list.forEach(m => (m.z -= dt * 1.1));
       return { long: 1, size: 3, side: 25, high: 0.95, tilt: 0.12, wait: 1.5, follow: true };
     }
+    // the one who plays, in cloak and tunic; 'walk-me-bare' without the cloak
+    if (me) me.mesh.visible = n.startsWith('walk-me');
+    if (n.startsWith('walk-me')) {
+      if (!me) {
+        me = new Traveller(stage);
+        stage.scene.add(me.mesh);
+        stage.before.push(() => me.mesh.position.set(me.home.x - stage.eye.x, me.home.y - stage.eye.y, me.home.z - stage.eye.z));
+      }
+      me.dress({ cloak: n === 'walk-me', head: n === 'walk-me' ? 'hood' : 'bare' });
+      const at = { x: 0, y: 0, z: 0 },
+        body = { vx: 0, vz: -1.5, strideNow: 0.8, due: 0.8, side: 1, slide: 0 }; // what a Walker knows of their steps
+      me.place(at, 0);
+      list = [];
+      tick = dt => {
+        at.z -= 1.5 * dt;
+        if ((body.due -= 1.5 * dt) < 0) (body.due += 0.8), (body.side *= -1);
+        me.update(dt, at, body, { under: () => 0 });
+      };
+      after = () => (coffinAt = at.z);
+      return { long: 1.1, size: 2.1, side: 150, high: 0.95, tilt: 0.12, wait: 1.5, follow: 'box' };
+    }
     // sixteen who go somewhere, everybody in their own way; 'walk-drunk': all of them drunk
     if (/^(walk|run)\b/.test(n)) {
       const go = kind === 'run' ? 3 : 1.25;
       list = Array.from({ length: more === 'one' ? 1 : 12 }, (_, i) =>
-        man(40 + i, { x: ((i % 6) - 2.5) * 0.95, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, manner: more && more !== 'all' ? { [more]: 1 } : undefined }),
+        man(40 + i, { x: ((i % 6) - 2.5) * 0.95, z: i > 5 ? -1 : 1.2, yaw: 0, exact: true, fit: more === 'dressed' ? outfit(40 + i, { rank: i / 11 }).fit : undefined, manner: more && !/all|dressed/.test(more) ? { [more]: 1 } : undefined }),
       ); // prettier-ignore
       if (more === 'all') list.forEach((m, i) => (m.manner = { [dialsOf('walk')[i + 1]]: 1 }));
       tick = dt => list.forEach(m => (m.z -= dt * go));
@@ -488,8 +511,10 @@
   eye(0, 0, 3, 1, 0);
   stage.settle(0);
   window.bench = {
-    names: ['door', 'lifts-crate', 'lifts-sack', 'lifts-armful', 'deals', 'has-woodcutter', 'has-digger', 'has-farmer', 'has-reaper', 'draws-sword', 'draws-sword-shield', 'draws-none-tall', 'draws-mace', 'draws-bow', 'coffin', 'coffin-down', 'trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'fours-on', 'elbow-on', 'sits-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
+    names: ['door', 'lifts-crate', 'lifts-sack', 'lifts-armful', 'deals', 'has-woodcutter', 'has-digger', 'has-farmer', 'has-reaper', 'draws-sword', 'draws-sword-shield', 'draws-none-tall', 'draws-mace', 'draws-bow', 'coffin', 'coffin-down', 'trample', ...['shoulders', 'arms', 'arm', 'legs', 'leg', 'both', 'lift', 'one', 'two'].map(k => 'haul-' + k), ...['swap', 'waits', 'runs', 'alone', 'two'].map(k => 'line-' + k), ...['litter', 'cart', 'way', 'ride'].map(k => 'borne-' + k), ...['arm', 'leg', 'head', 'weapon'].map(k => 'bears-' + k), ...Object.keys(SCENES), ...Object.keys(ACTS), ...Object.keys(MEDLEYS), 'back-on', 'belly-on', 'fours-on', 'elbow-on', 'sits-on', 'back-gone', 'curled-gone', 'swing:180', 'swing:0', 'swing:270:1.55', 'swing:225:1.4', 'swing:315:1.3', 'swing:120:1', 'swing:180:0.45', 'swing:thrust', 'swing:270:1.5:0.9:0', ...Object.keys(FLOWS).map(k => 'flow-' + k), 'walk', 'walk-all', 'walk-dressed', 'walk-me', 'walk-me-bare', 'run', ...SPELLS, ...BLOWS, 'chop-tree', 'hammering', ...['sitting-idle', 'sitting-talking', 'sit-ground-idle', 'pray', 'sleeping', 'death-a', 'greeting', 'dance-simple', 'sweep', 'hoe', 'drink', 'sup', 'whittle', 'pitch'].map(n => 'does-' + n), 'frail-legL', 'frail-belly', 'frail-armL', 'frail-armR', 'lost-leg', ...dialsOf('walk').map(d => 'walk-' + d)],
     crowd,
+    stage,
+    get me() { return me; },
     show(n, look, { side, w, h, size, from = 0, to, film }) {
       const s = begin(n),
         c = document.createElement('canvas'),

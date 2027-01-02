@@ -18,6 +18,7 @@
 // the X chromosome, so that tortoiseshells are female; cattle, Olson 1999, Genetics of colour variation. Milk against fat, and feed with weight^0.75: Kleiber 1932.
 import { hash } from './random.js';
 import { range } from './paces.js';
+import { coded } from './shape.js';
 
 const { floor, min, max, round } = Math,
   clamp = (v, a, b) => max(a, min(b, v)),
@@ -31,7 +32,18 @@ const { floor, min, max, round } = Math,
     calm: [11, 12],
     shade: [13, 14],
     warm: [15, 16],
+    // how it is built, for those whose bones can be drawn out and thickened (shape.js)
+    legs: [29, 30],
+    muzzle: [31, 32],
+    ears: [33, 34],
+    tail: [35, 36],
+    chest: [37, 38],
+    hair: [39, 40],
+    // what it is good for, if it is a dog: a nose, and an eye for sheep
+    nose: [41, 42],
+    herds: [43, 44],
   },
+  SUMS = new Set(Object.values(AT).flat()),
   K = 17, // the ground colour
   A = 18, // and what may lie over it
   B = 19,
@@ -43,7 +55,7 @@ const { floor, min, max, round } = Math,
   Q = 25, // how much of it is patched
   P = 26, // two places: where the patches are
   F = 28, // a fault: 0 none, 1 to 9 different ones, which show only where both strands have the same one
-  SIZE = 29,
+  SIZE = 45,
   FAULTY = 0.12;
 
 // ---- how often each is so among animals nobody has chosen: [[figure, weight] ...], the rest 0
@@ -51,7 +63,7 @@ const FARM = { S: [[0, 7], [1, 3]], M: [[0, 8], [2, 1], [1, 1]] }, // prettier-i
   POOLS = {
     horse: { K: [[1, 6], [0, 4]], A: [[1, 5], [0, 5]], D: [[0, 9], [1, 1]], W: [[0, 92], [1, 8]], S: [[0, 97], [1, 3]], M: [[0, 78], [1, 9], [2, 10], [5, 1.2], [10, 1.2], [12, 1.5]] }, // prettier-ignore
     cow: { K: [[0, 5], [1, 2.4], [2, 4]], D: [[0, 8], [1, 2]], S: [[0, 5.5], [1, 4.5]], M: [[0, 90], [7, 3], [3, 4], [4, 3]] },
-    dog: { K: [[0, 8], [1, 2]], A: [[1, 4], [0, 4], [2, 3]], B: [[0, 7], [1, 3]], D: [[0, 7.5], [1, 2.5]], E: [[0, 6.5], [1, 3.5]], S: [[0, 5.5], [1, 4.5]], M: [[0, 86], [4, 5], [5, 2], [8, 7]] }, // prettier-ignore
+    dog: { K: [[0, 8], [1, 2]], A: [[1, 4], [0, 4], [2, 3]], B: [[0, 7], [1, 3]], D: [[0, 7.5], [1, 2.5]], E: [[0, 6.5], [1, 3.5]], S: [[0, 5.5], [1, 4.5]], M: [[0, 86], [4, 5], [5, 2], [8, 7], [13, 3]] }, // prettier-ignore
     wolf: { K: [[0, 96], [1, 4]], A: [[0, 10]], B: [[0, 10]], D: [[0, 9.6], [1, 0.4]], E: [[0, 9.3], [1, 0.7]], S: [[0, 10]], M: [[0, 10]] }, // the black ones have it from dogs, long ago
     cat: { K: [[0, 5.5], [1, 4.5]], A: [[0, 7.8], [1, 2.2]], D: [[0, 7], [1, 3]], E: [[0, 8.8], [1, 1.2]], W: [[0, 97.5], [1, 2.5]], S: [[0, 6.5], [1, 3.5]], M: [[4, 7.5], [5, 2.5]] }, // prettier-ignore
     // the rest: K is the colour itself, and the one named first in OVER shows over the others
@@ -86,6 +98,74 @@ const FARM = { S: [[0, 7], [1, 3]], M: [[0, 8], [2, 1], [1, 1]] }, // prettier-i
     hen: { high: 0.42, kg: 1.9, mid: 1.0, span: 0.3, gives: 'eggs' },
     goose: { high: 0.74, kg: 5, mid: 1.0, span: 0.2, gives: 'eggs' },
   }; // prettier-ignore
+// A breed is nothing but a family that people have bred one way for a long time: its strands say nearly the same thing twice, so its young are like it, and whoever
+// crosses two of them gets something between, each of a litter another mixture. is: where on each strand they stand, 0 to 1 (0.5 is an ordinary dog).
+//   greyhound   68 to 76 cm, 27 to 40 kg, the fastest dog there is: long legs, deep breast, hardly a belly. It is done after a minute, and does not frighten anybody
+//   mastiff     70 cm and up, 54 kg and up: thick bones, a broad head and a short deep muzzle. It holds whatever it has got hold of, it is slow, and eats for two
+//   scent hound 52 to 64 cm: long ears, a deep voice and the best nose there is, and for hours on end. It goes where the nose goes, and hears nobody meanwhile
+//   sheepdog    48 to 56 cm, shaggy. It reads sheep, and people too; nobody is afraid of it
+//   terrier     26 to 36 cm, rough-haired, short in the leg: it goes down the hole after whatever lives there
+// Height and weight: the standards of the FCI (158 and 264) and of the American Kennel Club.
+//   courser     1.50 m, light and quick: what messengers and hunting lords ride. It sees a leaf, and is somewhere else
+//   warhorse    1.52 m, not so much tall as broad: short back, thick neck, all push. Nobody puts it before a cart, and it eats accordingly
+//   palfrey     1.42 m: it ambles, for a whole day, and nobody on it spills anything
+//   cart horse  1.60 m and 700 kg, with hair over its hooves: it pulls what two others pull, and never hurries
+//   hill pony   1.22 m: thick-haired, sure of its feet, lives on what others leave
+// In their own time most warhorses stood under 1.47 m, and 1.52 m was a tall one (Ameen and others 2021, Int. J. Osteoarchaeol. 31): these are the better ones. The cart horse is a later one.
+export const BREEDS = {
+  greyhound: {
+    kind: 'dog',
+    is: { size: 0.74, girth: 0.1, pace: 0.94, calm: 0.66, legs: 0.93, muzzle: 0.96, ears: 0.68, tail: 0.92, chest: 0.96, hair: 0.3, nose: 0.14 },
+    pool: { K: [[0, 7], [1, 3]], A: [[1, 7], [0, 3]], B: [[0, 1]], S: [[0, 6], [1, 4]], M: [[0, 5], [4, 5]] },
+  },
+  mastiff: {
+    kind: 'dog',
+    is: { size: 0.82, girth: 0.96, pace: 0.14, calm: 0.74, warm: 0.38, legs: 0.36, muzzle: 0.06, ears: 0.46, tail: 0.6, chest: 0.24, hair: 0.3, nose: 0.44 },
+    pool: { K: [[0, 1]], A: [[1, 1]], B: [[0, 1]], E: [[0, 1]], S: [[0, 9], [1, 1]], M: [[13, 8], [4, 2]] },
+  },
+  'scent hound': {
+    kind: 'dog',
+    is: { size: 0.53, girth: 0.64, pace: 0.38, calm: 0.3, warm: 0.74, legs: 0.5, muzzle: 0.5, ears: 0.0, tail: 0.74, chest: 0.66, hair: 0.34, nose: 0.97, herds: 0.2 },
+    pool: { K: [[0, 1]], A: [[2, 8], [1, 2]], B: [[0, 1]], D: [[0, 1]], E: [[0, 1]], S: [[0, 8], [1, 2]], M: [[0, 1]] },
+  },
+  sheepdog: {
+    kind: 'dog',
+    is: { size: 0.43, girth: 0.44, pace: 0.6, calm: 0.95, legs: 0.5, muzzle: 0.4, ears: 0.7, tail: 0.9, chest: 0.5, hair: 0.97, nose: 0.5, herds: 0.97 },
+    pool: { K: [[1, 8], [0, 2]], A: [[1, 1]], B: [[0, 9], [1, 1]], D: [[0, 1]], E: [[0, 1]], S: [[1, 9], [0, 1]], M: [[0, 1]] },
+  },
+  terrier: {
+    kind: 'dog',
+    is: { size: 0.1, girth: 0.56, pace: 0.42, calm: 0.3, legs: 0.14, muzzle: 0.3, ears: 0.93, tail: 0.1, chest: 0.5, hair: 0.8, nose: 0.64, herds: 0.3 },
+    pool: { K: [[0, 1]], A: [[1, 6], [2, 4]], B: [[0, 1]], D: [[0, 1]], E: [[0, 7], [1, 3]], S: [[0, 8], [1, 2]], M: [[0, 1]] },
+  },
+  courser: {
+    kind: 'horse',
+    is: { size: 0.6, girth: 0.2, pace: 0.9, calm: 0.34, legs: 0.94, muzzle: 0.6, chest: 0.84, tail: 0.5, hair: 0.3, herds: 0.4 },
+    pool: { K: [[1, 6], [0, 4]], D: [[0, 1]], W: [[0, 1]], S: [[0, 1]], M: [[0, 7], [1, 2], [2, 1]] },
+  },
+  warhorse: {
+    kind: 'horse',
+    is: { size: 0.6, girth: 0.86, pace: 0.66, calm: 0.4, legs: 0.5, muzzle: 0.36, chest: 0.92, tail: 0.86, hair: 0.76, herds: 0.2 },
+    pool: { K: [[1, 1]], A: [[0, 8], [1, 2]], D: [[0, 1]], S: [[0, 1]] },
+  },
+  palfrey: {
+    kind: 'horse',
+    is: { size: 0.44, girth: 0.46, pace: 0.42, calm: 0.97, legs: 0.56, muzzle: 0.54, chest: 0.46, tail: 0.8, hair: 0.4, herds: 0.97 },
+    pool: { W: [[0, 6], [1, 4]], D: [[0, 6], [1, 4]], S: [[0, 1]], M: [[0, 7], [1, 1], [2, 2]] },
+  },
+  'cart horse': {
+    kind: 'horse',
+    is: { size: 0.7, girth: 0.97, pace: 0.06, calm: 0.84, legs: 0.42, muzzle: 0.34, chest: 0.2, tail: 0.3, hair: 0.97, herds: 0.3 },
+    pool: { K: [[1, 7], [0, 3]], A: [[1, 1]], D: [[0, 1]], S: [[0, 1]], M: [[3, 1], [1, 4], [2, 6]] },
+  },
+  'hill pony': {
+    kind: 'horse',
+    is: { size: 0.14, girth: 0.72, pace: 0.34, calm: 0.5, legs: 0.2, muzzle: 0.3, chest: 0.24, tail: 0.86, hair: 0.86, herds: 0.5 },
+    pool: { K: [[1, 9], [0, 1]], A: [[1, 9], [0, 1]], D: [[0, 5], [1, 5]], S: [[0, 1]], M: [[0, 1]] },
+  },
+}; // prettier-ignore
+// Those whose bones are drawn out one way or the other (shape.js).
+const SHAPED = new Set(['dog', 'horse']);
 BODY.cock = { ...BODY.hen, mid: 1.03 };
 BODY.chick = BODY.hen;
 // Whose blood it is: a wolf and a dog are one kind, and so are an ox and a cow.
@@ -100,16 +180,18 @@ const num = s => {
   return (n >>> 0) % 999983;
 };
 // One strand of somebody nobody knows. n: the first or the second. line: whoever they come of together.
-function strand(kind, id, n, line, salt) {
+function strand(kind, id, n, line, salt, breed) {
   const h = k => hash(id, k + 60 * n, 3600 + (k >= AT.shade[0] && k !== F ? salt : 0)), // what it is known to look like says nothing of its size
     of = k => hash(line, k, 3599),
-    pool = POOLS[kind] ?? {},
+    pool = { ...POOLS[kind], ...breed?.pool },
     out = [];
   for (let i = 0; i < SIZE; i++) out.push(0);
-  for (const l of Object.values(AT))
+  for (const [k, l] of Object.entries(AT))
     for (const i of l)
       out[i] = clamp(
-        round(2.6 + 3.8 * of(i) + 5.4 * (0.5 * h(i) + 0.5 * hash(id, i + 60 * n + 7, 3598) - 0.5)),
+        breed?.is[k] !== undefined
+          ? round(9 * breed.is[k] + 2.6 * (hash(id, i + 60 * n + 7, 3598) - 0.5))
+          : round(2.6 + 3.8 * of(i) + 5.4 * (0.5 * h(i) + 0.5 * hash(id, i + 60 * n + 7, 3598) - 0.5)),
         0,
         9,
       ); // the line, and in the midst of it each its own
@@ -143,16 +225,21 @@ const memo = new Map();
 export function found(
   kind,
   id,
-  { coat, pattern, she, wolf = bloodOf(kind) === 'dog' ? +(kind === 'wolf') : 0 } = {},
+  { coat, pattern, she, breed, wolf = bloodOf(kind) === 'dog' ? +(kind === 'wolf') : 0 } = {},
 ) {
-  const key = `${kind} ${id} ${coat ?? ''} ${pattern ?? ''}`;
+  const key = `${kind} ${id} ${coat ?? ''} ${pattern ?? ''} ${breed ?? ''}`;
   let g = memo.get(key);
   if (g) return g;
   const blood = kind === 'wolf' ? 'wolf' : bloodOf(kind),
     n = num(id),
     line = num(lineOf(id) + blood);
   for (let salt = 0; salt < 400; salt++) {
-    g = { a: strand(blood, n, 0, line, salt), b: strand(blood, n, 1, line, salt), wolf, gen: 0 };
+    g = {
+      a: strand(blood, n, 0, line, salt, BREEDS[breed]),
+      b: strand(blood, n, 1, line, salt, BREEDS[breed]),
+      wolf,
+      gen: 0,
+    };
     if (coat === undefined) break;
     const p = paint(kind, g, she);
     if (p.coat === coat && (pattern === undefined || p.pattern === pattern)) break;
@@ -161,6 +248,8 @@ export function found(
   memo.set(key, g);
   return g;
 }
+// What an older strand does not say is ordinary.
+const figure = (s, i) => (i < s.length ? parseInt(s[i], 16) : 4 + (i % 2));
 // One strand out of a parent's two: a stretch of this one, then of that one, as they really cross over; what stands side by side mostly stays together.
 function handed(g, id, n) {
   const h = k => hash(id, k + 70 * n, 3607);
@@ -168,9 +257,9 @@ function handed(g, id, n) {
     s = '';
   for (let i = 0; i < SIZE; i++) {
     if (i && i !== P + 1 && h(i) < (i < K ? 0.5 : 0.45)) on = !on;
-    let c = parseInt((on ? g.a : g.b)[i], 16);
+    let c = figure(on ? g.a : g.b, i);
     // now and then something that neither of them had
-    if (i < K && h(i + 35) < 0.02) c = clamp(c + (h(i + 36) < 0.5 ? -1 : 1) * 2, 0, 9);
+    if (SUMS.has(i) && h(i + 35) < 0.02) c = clamp(c + (h(i + 36) < 0.5 ? -1 : 1) * 2, 0, 9);
     s += c.toString(16);
   }
   return s;
@@ -180,7 +269,7 @@ export function young(mother, father, id) {
   return { a: handed(mother, n, 0), b: handed(father, n, 1), wolf: (mother.wolf + father.wolf) / 2, gen: 1 + min(mother.gen ?? 0, father.gen ?? 0) }; // prettier-ignore
 }
 
-const at = (g, i) => [parseInt(g.a[i], 16), parseInt(g.b[i], 16)],
+const at = (g, i) => [figure(g.a, i), figure(g.b, i)],
   both = (g, i, v = 1) => at(g, i).every(x => x === v),
   one = (g, i, v = 1) => at(g, i).includes(v),
   many = (g, i, v = 1) => at(g, i).filter(x => x === v).length,
@@ -202,7 +291,8 @@ export function traits(kind, g, { grown = 1 } = {}) {
     girth = 1 + 0.15 * v('girth'),
     big = high / usual,
     most = dogs ? (1 - g.wolf) * BODY.dog.kg * BODY.dog.mid ** 3 + g.wolf * BODY.wolf.kg : O.kg * O.mid ** 3, // what an ordinary one weighs
-    weight = most * (big * luck) ** 3 * girth ** 1.4,
+    lank = SHAPED.has(bloodOf(kind)) ? v('legs') : 0, // long in the leg and with hardly a belly, or the other way
+    weight = most * (big * luck) ** 3 * girth ** 1.4 * (1 - 0.17 * lank),
     milks = ['milk', 'eggs', 'wool'].includes(O.gives),
     y = v('yield'),
     fast = v('pace'),
@@ -219,10 +309,13 @@ export function traits(kind, g, { grown = 1 } = {}) {
     pace: top / R.usual, // beside an ordinary one
     from: R.from * (1 + 0.15 * fast + 0.8 * (girth - 1)) * (weak ? 0.88 : 1), // how soon it is fast, metres a second each second: a broad one pushes harder
     wind: clamp(1 - 0.35 * fast - 0.25 * (girth - 1), 0.5, 1.5) * (weak ? 0.7 : 1),
-    pull: big ** 2 * girth * (weak ? 0.8 : 1),
+    pull: big ** 2 * girth * (1 - 0.3 * lank) * (weak ? 0.8 : 1),
     milk: (1 + 0.65 * y) * big ** 1.2 * (weak ? 0.75 : 1), // or eggs, or wool
     cream: clamp(1 + 0.55 * v('cream') - 0.4 * y, 0.35, 1.9),
     calm: clamp(0.5 + 0.5 * v('calm') - 0.2 * fast - 0.45 * g.wolf * +dogs, 0, 1),
+    nose: clamp(1 + v('nose'), 0.2, 2), // how far it smells something, and how long it stays on it
+    amble: sum(g, AT.herds), // the same place on a horse's strands: whether it trots, and shakes whoever sits on it, or ambles. From 0.7 on nobody spills anything
+    herds: sum(g, AT.herds), // 0 to 1: what it does when it sees a sheep go its own way. From 0.7 on it brings it back
     feed: (weight / most) ** 0.75 * (1 + (milks ? 0.4 * y : 0) + 0.15 * fast),
   };
 }
@@ -256,11 +349,11 @@ export function crossed(a, b) {
 export function merit(kind, g) {
   const t = traits(kind, g),
     { gives } = BODY[kind] ?? BODY.goat,
-    of = { speed: 1 + 3.4 * (t.pace - 1) + 0.5 * (t.wind - 1) + 0.4 * (t.pull - 1), work: 1 + 2 * (t.pace - 1) + 0.9 * (t.calm - 0.5), milk: 1 + 0.9 * (t.milk - 1) + 0.6 * (t.cream - 1), eggs: 1 + 0.9 * (t.milk - 1), wool: 1 + 0.9 * (t.milk - 1), meat: 0.4 + 0.6 * t.pull ** 1.4, loads: 0.45 + 0.55 * t.pull, mice: 1 + (t.pace - 1) }[gives]; // prettier-ignore
+    of = { speed: 1 + 3.4 * (t.pace - 1) + 0.5 * (t.wind - 1) + 0.4 * (t.pull - 1) + 0.6 * max(0, t.amble - 0.6) + 0.3 * (t.calm - 0.5), work: 1 + 2 * max(-0.1, t.pace - 1) + 0.9 * (t.calm - 0.5) + 0.5 * max(0, t.pull - 1.2) + 0.6 * max(0, t.nose - 1.2) + 1.2 * max(0, t.herds - 0.6), milk: 1 + 0.9 * (t.milk - 1) + 0.6 * (t.cream - 1), eggs: 1 + 0.9 * (t.milk - 1), wool: 1 + 0.9 * (t.milk - 1), meat: 0.4 + 0.6 * t.pull ** 1.4, loads: 0.45 + 0.55 * t.pull, mice: 1 + (t.pace - 1) }[gives]; // prettier-ignore
   return clamp(of * (1 + 0.06 * min(6, g.gen ?? 0)) * (t.weak ? 0.5 : 1), 0.4, 4);
 }
 // A horse is a record of its own (horses.js); the first ones have their strands from their number.
-export const ofHorse = h => h.genes ?? found('horse', `horse ${h.seed}`, { she: h.mare });
+export const ofHorse = h => h.genes ?? found('horse', `horse ${h.seed}`, { she: h.mare, breed: h.breed });
 
 // ---- how it looks
 const DOG = { wolfgrey: 9, blackwolf: 10 };
@@ -271,16 +364,25 @@ function dog(g) {
     black = one(g, K),
     warm = sum(g, AT.warm) > 0.5,
     white = many(g, S),
-    m = [5, 4, 8].find(v => one(g, M, v)) ?? 0;
+    m = [5, 4, 13, 8].find(v => one(g, M, v)) ?? 0;
   let coat, pattern = 0; // prettier-ignore
   if (red) coat = brown || blue || !warm ? 4 : 5;
   else if (black || (!one(g, A, 0) && !one(g, A, 1))) {
-    coat = brown ? 6 : blue ? 8 : g.wolf > 0.6 ? DOG.blackwolf : white === 2 ? 7 : 1;
+    coat = brown
+      ? 6
+      : blue
+        ? 8
+        : white === 2 && g.wolf <= 0.6
+          ? 7
+          : black || g.wolf > 0.6
+            ? DOG.blackwolf
+            : 1;
     if (!black) pattern = 9; // tan about the face and on the legs
   } else if (one(g, A, 1) && !(g.wolf > 0.6)) coat = blue ? 3 : warm && g.wolf < 0.35 ? 5 : 2;
   else coat = blue ? 3 : g.wolf > 0.2 ? DOG.wolfgrey : 0;
   if (m === 5 && !red && g.wolf < 0.9) pattern = 5;
-  else if (m === 4 && !red && !black && !pattern) pattern = 4;
+  else if (m === 4 && !red && !black && !pattern) pattern = 14;
+  else if (m === 13 && !red && !black && !pattern) pattern = 13;
   else if (m === 8 && !red && !black && coat !== DOG.wolfgrey && !pattern) pattern = 8;
   if (white === 1 && !pattern && at(g, Q)[0] > 4) pattern = 2; // white feet are all it takes along
   return { coat, pattern, much: white === 2 ? 1 : 0 };
@@ -326,6 +428,7 @@ function mule(g) {
   return { coat: v < 0.4 ? 1 : one(g, K, 1) ? 0 : 2, pattern: 0, much: 0 };
 }
 const PAINTS = { dog, wolf: dog, horse, cow, ox: (g, o) => { const c = cow(g, o); return { ...c, coat: [0, 0, 1, 1, 0][c.coat] }; }, cat, mule }; // prettier-ignore
+const shape = g => coded(Object.fromEntries(['legs', 'muzzle', 'ears', 'tail', 'chest', 'heavy', 'hair'].map(k => [k, 2 * sum(g, AT[k === 'heavy' ? 'girth' : k]) - 1]))); // prettier-ignore
 export function paint(kind, g, she) {
   const blood = bloodOf(kind),
     p = PAINTS[kind]?.(g, she) ?? { coat: (OVER[blood] ?? [0]).find(v => one(g, K, v)) ?? 0, pattern: at(g, M).find(v => v) && (one(g, M, 0) ? blood === 'sheep' ? 0 : max(...at(g, M)) : max(...at(g, M))) || 0, much: +both(g, S) }, // prettier-ignore
@@ -341,11 +444,42 @@ export function paint(kind, g, she) {
     shade: clamp(sum(g, AT.shade), 0, 1),
     warm: clamp(sum(g, AT.warm), 0, 1),
     girth: traits(kind, g).girth,
+    ...(SHAPED.has(bloodOf(kind)) && { shape: shape(g) }),
   };
+}
+// Which breeds it looks like, whatever is written in its blood: [[name, how much of its looks, 0 to 1] ...], the most first. Nobody is told who the fathers were; whoever
+// breeds back to the look of a greyhound has a greyhound. Found as the mixture of breeds that comes nearest to where it differs from an ordinary dog.
+const LOOKS = [
+  'size',
+  'girth',
+  'pace',
+  'legs',
+  'muzzle',
+  'ears',
+  'tail',
+  'chest',
+  'hair',
+  'nose',
+  'herds',
+  'calm',
+];
+export function likeness(g, kind = 'dog') {
+  const names = Object.keys(BREEDS).filter(b => BREEDS[b].kind === kind),
+    l = names.map(b => BREEDS[b]).map(({ is }) => LOOKS.map(k => (is[k] ?? 0.5) - 0.5)),
+    dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0),
+    left = LOOKS.map(k => sum(g, AT[k]) - 0.5),
+    much = l.map(() => 0);
+  for (let n = 0; n < 24; n++)
+    l.forEach((b, j) => {
+      const was = much[j];
+      much[j] = max(0, was + dot(left, b) / dot(b, b));
+      b.forEach((v, i) => (left[i] -= (much[j] - was) * v));
+    });
+  return names.map((name, j) => [name, min(1, much[j]), much[j] * dot(l[j], l[j]) ** 0.5]).filter(e => e[1] > 0.33 && e[2] > 0.36).map(e => e.slice(0, 2)).sort((a, b) => b[1] - a[1]); // prettier-ignore
 }
 // Colours as somebody would say them, for paint().coat.
 export const COLOURS = {
-  dog: ['brown', 'black', 'sandy', 'grey', 'cream', 'red', 'liver brown', 'black and white', 'blue', 'wolf grey', 'black'],
+  dog: ['brown', 'black and tan', 'sandy', 'grey', 'cream', 'red', 'liver brown', 'black and white', 'blue', 'wolf grey', 'black'],
   horse: ['bay', 'black', 'grey', 'chestnut', 'dun', 'dark brown', 'white', 'golden', 'bay and white', 'black and white', 'chestnut and white'],
   cow: ['brown', 'black', 'dun', 'grey', 'red'],
   ox: ['brown', 'pale'],
@@ -363,7 +497,8 @@ export const COLOURS = {
 export function colour(kind, p) {
   const k = kind === 'wolf' ? 'dog' : kind === 'cock' || kind === 'chick' ? 'hen' : kind,
     c = k === 'cat' && p.coat === 1 && p.pattern === 5 ? 'tortoiseshell' : (COLOURS[k]?.[p.coat] ?? 'brown');
-  return p.pied && !/white/.test(c) ? `${c} and white` : c;
+  // the patches of a dog are white only where it is black
+  return p.pied && !/white/.test(c) ? `${c} and ${k === 'dog' ? 'pale' : 'white'}` : c;
 }
 // How much of a wolf, in words: eighths as long as it comes out even, and after that about.
 const PART = [

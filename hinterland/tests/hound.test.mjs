@@ -9,7 +9,7 @@ const w = Math.hypot(...WIND),
   up = d => ({ x: (-WIND[0] / w) * d, z: (-WIND[1] / w) * d });
 const game = () => {
   const g = {
-    st: { x: 0, z: 0, seen: {}, bag: { coin: 20 }, book: {} },
+    st: { x: 0, z: 0, seen: {}, bag: { coin: 40, food: 3 }, book: {} },
     date: () => 40,
     said: [],
     barks: 0,
@@ -34,8 +34,9 @@ test('a hunter has one too many, now and then, and it costs coin or a hide', () 
     g.hound.hands(g.st)[0].act();
     if (!g.page.replies.length) continue;
     n++;
+    const price = +g.page.replies[0][0].match(/\d+/)[0];
     g.page.replies[0][1]();
-    assert.equal(g.st.bag.coin, 11);
+    assert.equal(g.st.bag.coin, 40 - price);
     assert.ok(g.hound.dog && g.hound.name !== 'The dog');
     g.hound.hands(g.st)[0].act();
     assert.equal(g.page.replies.length, 0); // this one had only the one to give
@@ -46,7 +47,7 @@ test('three dogs are enough to breed from, and nobody sells the same one twice',
   const g = game(),
     ask = name => {
       g.crowd.list = [{ p: { name, trade: 'hunter' }, x: 1, z: 0 }];
-      g.st.bag.coin = 20;
+      g.st.bag.coin = 40;
       const h = g.hound.hands(g.st)[0];
       if (!h) return null;
       h.act();

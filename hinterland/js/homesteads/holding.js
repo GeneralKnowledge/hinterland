@@ -97,7 +97,8 @@ export function daily(farms, o, A, h, day, sky) {
     } else {
       mine.cold = (mine.cold ?? 0) + 1;
       h.thin = min(1, h.thin + 0.05);
-      if (mine.cold % 4 === 1) said.push('There is no wood in the house. We went to bed with the sun, and in our coats.');
+      if (mine.cold % 4 === 1)
+        said.push('There is no wood in the house. We went to bed with the sun, and in our coats.');
     }
     // whatever was bought beside what has always stood there has to be fed
     for (const [i, kind] of [...mine.beasts].entries()) {

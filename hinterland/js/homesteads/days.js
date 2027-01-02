@@ -725,7 +725,9 @@ export class Days {
   // A place is worked out again when somebody has come or gone, or a house is finished.
   place(o, date) {
     const { homes } = this.farms.s.at[o.id],
-      sig = homes.map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id) + (h.mine?.who ?? '')).join(),
+      sig = homes
+        .map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id) + (h.mine?.who ?? ''))
+        .join(),
       old = this.kept.get(o.id);
     if (old && old.date === date && old.sig === sig) return old.all;
     const { all, house } = new Place(this, o, date);

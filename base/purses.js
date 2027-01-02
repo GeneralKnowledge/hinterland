@@ -125,7 +125,8 @@ export class Purses {
         (N.pit ? N.pit.house.coin + N.pit.you.due : 0);
     }
     // and in the tills (counter.js)
-    for (const o of Object.values(s.thousand ?? {})) for (const i in o.shops ?? {}) n += o.shops[i].b?.till ?? 0;
+    for (const o of Object.values(s.thousand ?? {}))
+      for (const i in o.shops ?? {}) n += o.shops[i].b?.till ?? 0;
     for (const id in this.trade.courts) {
       const { c } = this.trade.courts[id];
       n += c.chest + sum(Object.values(c.houses));
@@ -134,6 +135,6 @@ export class Purses {
       if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
     for (const P of this.trade.ports?.all.values() ?? []) n += P.coin;
     const { folk = {}, sheds = [] } = s.needs ?? {};
-    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => Object.values(c.homes ?? {}))); // prettier-ignore
+    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => [...Object.values(c.homes ?? {}), ...(c.crews?.list ?? []), ...(c.crews?.list ?? []).map(o => ({ coin: o.you?.owed ?? 0 }))])); // prettier-ignore
   }
 }

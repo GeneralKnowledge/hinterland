@@ -26,13 +26,13 @@ export const COATS = {
   pack: [[0x8a6d42, 0x9b8b6a, 0x4b3421, 0x1a120c]],
   // bay, black, grey, chestnut
   horse: [[0x5a3420, 0x5a3420, 0x2a1a12, 0x120c0a], [0x241c19, 0x2a211d, 0x1a1412, 0x0c0908], [0x9a958c, 0xb8b3a8, 0x5e5a55, 0x2a2624], [0x7a4424, 0x8a5430, 0x5a3018, 0x4a2814], [0x8f7146, 0x9a7c50, 0x4a3420, 0x140e0a], [0x33211a, 0x452d20, 0x241a14, 0x0e0a08], [0xaaa496, 0xbcb6a8, 0x8a817a, 0x6a645c], [0x8d5c28, 0x9a6a34, 0x6a4a2a, 0xbfa572], [0x5a3420, 0xc0b8a4, 0x2a1a12, 0x120c0a], [0x241c19, 0xc0b8a4, 0x1a1412, 0x0c0908], [0x7a4424, 0xc0b8a4, 0x5a3018, 0x4a2814]], // prettier-ignore
-  saddle: [[0x4a2c1a, 0x7a1f1c, 0x2a1d14, 0x1a120c]],
+  saddle: [[0x6e4526, 0x6a4034, 0x38221a, 0xa2937a]],
   collar: [[0x3a2618, 0x3a2618, 0x2a1d14, 0x1a120c]],
   ox: [[0x7a4a28, 0xb8a88c, 0xb9a58a, 0x1a1410], [0xa89a80, 0xcfc6b2, 0x8f7f68, 0x2a221a]], // prettier-ignore
   pig: [[0x6b4a38, 0x8d6a55, 0xa8766a, 0x17110e], [0xa98470, 0xb9968a, 0xb98078, 0x3a2a24], [0x35302c, 0x5a4c44, 0x6a4c46, 0x120f0d]], // prettier-ignore
   goose: [[0xd2cdbf, 0xbcb6a6, 0xb8762a, 0x15120f], [0x8d867a, 0x6c665c, 0xb8762a, 0x15120f]], // prettier-ignore
   sheep: [[0xc9c0a8, 0xb5aa90, 0x5d5345, 0x1f1b18], [0xb8ab8e, 0xa69a7c, 0x5d5345, 0x6b5c48], [0x4b4036, 0x5a4d40, 0x5d5345, 0x1a1613]], // prettier-ignore
-  dog: [[0x5a4027, 0x94795a, 0, 0x0d0b0a], [0x1d1b1a, 0x8d7455, 0, 0x0d0b0a], [0x857256, 0xb3a283, 0, 0x0d0b0a], [0x55524c, 0x8f897c, 0, 0x0d0b0a], [0xbcb5a4, 0xc6c0b0, 0, 0x0d0b0a], [0x7a2e12, 0x96502a, 0, 0x120b08], [0x4a2414, 0xbdb5a2, 0, 0x140c08], [0x161413, 0xbdb6a6, 0, 0x080706], [0x4c5158, 0x8a7a62, 0, 0x0d0b0a], [0x3b3a38, 0x857d6e, 0, 0x0b0a09], [0x171615, 0x3a3733, 0, 0x080706]], // prettier-ignore
+  dog: [[0x5a4027, 0x94795a, 0, 0x0d0b0a], [0x1d1b1a, 0x8d7455, 0, 0x0d0b0a], [0x857256, 0xb3a283, 0, 0x0d0b0a], [0x55524c, 0x8f897c, 0, 0x0d0b0a], [0xbcb5a4, 0xc6c0b0, 0, 0x0d0b0a], [0x7c4522, 0x9a6a3e, 0, 0x120b08], [0x4a2414, 0xbdb5a2, 0, 0x140c08], [0x161413, 0xbdb6a6, 0, 0x080706], [0x4c5158, 0x8a7a62, 0, 0x0d0b0a], [0x3b3a38, 0x857d6e, 0, 0x0b0a09], [0x171615, 0x3a3733, 0, 0x080706]], // prettier-ignore
   cat: [[0x6b5a44, 0xa89a82, 0x8b9a2c, 0x111111], [0x9a5a24, 0xc8a884, 0x8b9a2c, 0x111111], [0x1c1a19, 0x2c2927, 0xa8a02c, 0x0a0a0a], [0x77736b, 0xb9b3a6, 0x8b9a2c, 0x111111], [0xbab4a6, 0xc4beb0, 0x8b9a2c, 0x111111], [0x53575e, 0x7c808a, 0xb08a20, 0x111111], [0xb3a284, 0xbfb094, 0x3a6a9a, 0x14100e], [0x9c6c2a, 0xc2a064, 0x8b9a2c, 0x111111]], // prettier-ignore
   hen: [[0x7a3a18, 0x5a2a14, 0xa81c12, 0xb98a34, 0x120e0b], [0xc9c2b2, 0xaaa294, 0xa81c12, 0xb98a34, 0x120e0b], [0x2a2522, 0x3d352e, 0xa81c12, 0x8a7440, 0x120e0b], [0xa9825a, 0x84603c, 0xa81c12, 0xb98a34, 0x120e0b]], // prettier-ignore
   cock: [
@@ -110,7 +110,7 @@ const GRAZE = new Set(['cow', 'goat', 'sheep', 'donkey', 'mule', 'camel', 'ox', 
 
 // What each looks like is in its blood (strain.js). Markings (glsl-folk.js): 1 blaze, 2 socks, 3 both, 4 stripes, 5 spots, 6 dark face,
 // ears, legs and tail, 7 a band round the middle, 8 a dark saddle, 9 tan muzzle, chest and legs, 10 a spotted blanket on
-// the rump, 11 colour on head and tail only, 12 a pale mane (its eyes stay dark).
+// the rump, 11 colour on head and tail only, 12 a pale mane (its eyes stay dark), 13 a black muzzle, up to the eyes, 14 fine broken streaks.
 // The same animal always looks the same. coat: its colour, where that is already known. genes: what it has from its parents, if anybody knows them.
 export function looks(kind, id, coat, colours = 4, genes, she = sheIs(kind, id)) {
   if (!bred(kind)) return { coat: coat ?? Math.floor(own(id, 23) * colours), pattern: 0, pied: 0 };
@@ -260,7 +260,7 @@ export class Farmyard {
   // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, led(o, t): [x, z] where somebody
   // has taken them at that hour, or nothing; pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
-  // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
+  // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest, breed }]: they are put where they are told, and only their legs are their own.
   // Or with `body`: all of a beast as #beast() makes them, for whoever moves it by themselves.
   time = 0;
   update(dt, who, speed, yards, loose = [], team = []) {
@@ -736,7 +736,7 @@ export class Farmyard {
       if (!b)
         this.team.set(
           o.id,
-          (b = this.#beast({ id: String(o.id), kind: o.kind ?? 'donkey', house: 0 }, o.x, o.z)),
+          (b = this.#beast({ id: String(o.id), kind: o.kind ?? 'donkey', house: 0, ...(o.breed && { genes: found(o.kind, String(o.id), { breed: o.breed }) }) }, o.x, o.z)), // prettier-ignore
         );
       const d = Math.hypot(o.x - b.x, o.z - b.z),
         v = d > 3 || !dt ? b.v : Math.min(6, d / dt);
@@ -792,12 +792,12 @@ export class Farmyard {
           b.z = lead.z + Math.cos(lead.yaw) * 4;
           b.y = this.land.h(b.x, b.z);
         } else if (b.job) {
-          // it has something to do of its own (job: { x, z, stop, v, look: { x, z }, points }), and comes back when that is over
+          // it has something to do of its own (job: { x, z, stop, v, look: { x, z }, points, runs: flat out to the last }), and comes back when that is over
           const { job } = b,
             to = Math.hypot(job.x - b.x, job.z - b.z),
             go = to > job.stop + (b.v > 0.3 ? 0 : 0.8),
             at = job.look ? Math.atan2(b.x - job.look.x, b.z - job.look.z) : b.yaw;
-          this.#move(b, dt, go ? cap((to - job.stop) * 1.8, 0.5, job.v * b.pace) : 0, go ? Math.atan2(b.x - job.x, b.z - job.z) : at, job.points && !go ? 0.22 : 0, y); // prettier-ignore
+          this.#move(b, dt, go ? (job.runs ? b.top : cap((to - job.stop) * 1.8, 0.5, job.v * b.pace)) : 0, go ? Math.atan2(b.x - job.x, b.z - job.z) : at, job.points && !go ? 0.22 : 0, y); // prettier-ignore
           // a dog that stands has to turn on the spot
           if (!go) b.yaw += wrap(at - b.yaw) * (1 - Math.exp(-dt * 3));
         } else
@@ -829,7 +829,13 @@ export class Farmyard {
     at.z = this.bodies.at.z;
     for (const b of this.loose.values()) {
       const l = !b.held && GRAZE.has(b.kind) && b.o.led?.();
-      if (!l || n >= 8 * 12 || Math.hypot(l.x - b.x, l.z - b.z) > 9) continue;
+      if (
+        !l ||
+        l.driven || // a dog brings it
+        n >= 8 * 12 ||
+        Math.hypot(l.x - b.x, l.z - b.z) > 9
+      )
+        continue;
       const K = KINDS[b.kind],
         c = this.bodies.chin(b),
         a = c ? c.toArray() : [b.x - Math.sin(b.yaw) * -K.neck[2] * 1.15, b.y + K.neck[1] * (1 - 0.25 * b.low), b.z - Math.cos(b.yaw) * -K.neck[2] * 1.15], // prettier-ignore

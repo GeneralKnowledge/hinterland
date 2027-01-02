@@ -238,7 +238,7 @@ export class Daily {
       return e;
     }
     const at = { unloads: [1.4, -1.9], serves: [1.1, -1.2], refuses: [1.1, -1.2] }[m.task] ?? [1, 0.9];
-    return this.#does(p, u, S.front(h, ...at), m.long, m.task, m.why, { yaw: S.face(h), ...of });
+    return this.#does(p, u, S.front(h, ...at), m.long, m.task, m.why, { yaw: S.face(h), ...of }, m.x); // whoever listened has heard it
   }
   // Everything somebody could do now, and how much it presses. Nobody is the same: each has a leaning for some of it and against some, and keeps it.
   #wants(p, h, u, { works, stuff, baker, done, expects, last }) {

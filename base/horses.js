@@ -164,7 +164,8 @@ export class Horses {
       for (let i = 0; i < n; i++) {
         // one stallion, his mares, and what has not been sent away yet
         const years = i === 0 ? 7 + 6 * this.r() : i < n - 2 ? 3 + 12 * this.r() : 0.4 + 1.6 * this.r();
-        this.#new({ x, z, state: 'herd', herd: H.id, wild: true, mare: i > 0 && (i < n - 2 || this.r() < 0.5), born: trade.day - years * YEAR }); // prettier-ignore
+        // every second herd are ponies, which is what becomes of horses that nobody has fed for a few hundred years
+        this.#new({ x, z, state: 'herd', herd: H.id, wild: true, ...(range % 2 && { breed: 'hill pony' }), mare: i > 0 && (i < n - 2 || this.r() < 0.5), born: trade.day - years * YEAR }); // prettier-ignore
       }
     });
   }
@@ -742,13 +743,35 @@ export class Horses {
       id = own && !own.gone ? idle.owner : trade.some(n.id, 1)[0], // not one who is dead or has moved away
       who = id ? trade.residents.person(id) : null;
     if (!trade.residents.at(n.id) && trade.s.nodes[n.id].folk < 5) return;
-    const h = idle ?? this.#new({ x: n.x, z: n.z, state: 'kept', born: day - (4 + 8 * this.r()) * YEAR, trust: 0.35 + 0.6 * this.r(), broke: 0.6 + 0.4 * this.r(), name: this.#name() }), // prettier-ignore
+    const h = idle ?? this.#new({ x: n.x, z: n.z, state: 'kept', born: day - (4 + 8 * this.r()) * YEAR, trust: 0.35 + 0.6 * this.r(), broke: 0.6 + 0.4 * this.r(), name: this.#name(), ...this.#suits(who, n) }), // prettier-ignore
       q = { id: id ?? `rider:${h.id}`, name: who?.name ?? trade.name('horses'), node: n.id, horse: h.id, goes: day + 1 + floor(4 * this.r()) }; // prettier-ignore
     if (this.riders.some(o => o.id === q.id)) return;
     h.owner = q.id;
     h.name ??= this.#name();
     h.home = [n.x, n.z, n.id];
     this.riders.push(q);
+  }
+
+  // What somebody like that rides, or nothing for a horse like other horses.
+  #suits(who, n) {
+    const r = this.r(),
+      does = `${who?.trade ?? ''} ${who?.job ?? ''} ${who?.rank ?? ''}`,
+      breed = /king|queen|prince|lord|lady|minister|captain|knight|landlord/.test(does)
+        ? r < 0.5
+          ? 'warhorse'
+          : 'courser'
+        : /guard|soldier/.test(does)
+          ? r < 0.6 && 'warhorse'
+          : /courier|messenger/.test(does)
+            ? 'courser'
+            : /healer|priest|merchant|trader|clerk|judge|elder|innkeeper/.test(does)
+              ? r < 0.6 && 'palfrey'
+              : /farmer|miller|carter|carrier|smith/.test(does)
+                ? (r < 0.4 && 'cart horse') || (r < 0.65 && 'hill pony')
+                : n.kind === 'city'
+                  ? (r < 0.25 && 'palfrey') || (r < 0.4 && 'courser')
+                  : (r < 0.25 && 'hill pony') || (r < 0.4 && 'cart horse');
+    return breed ? { breed } : {};
   }
 
   // ---------------------------------------------------------------- for whoever is playing (hinterland/js/horses.js), as the deeds they are

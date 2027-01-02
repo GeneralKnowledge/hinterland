@@ -36,14 +36,15 @@ const WITHOUT = {
   clamp = v => max(0, min(1, v));
 
 // Every shop of that craft in both cities: [{ city, i }], those with people behind them first.
-const shops = (g, craft) =>
+const shops = (g, craft, most = 46) =>
   g.cities.flatMap(city => {
     const T = city.thousand;
     void T.hold;
     return Object.keys(T.s.shops ?? {})
       .map(Number)
       .filter(
-        i => i >= 200 && i < 330 && T.shops.craft(i) === craft && T.who(i) && T.age(i) > 19 && T.age(i) < 46,
+        i =>
+          i >= 200 && i < 330 && T.shops.craft(i) === craft && T.who(i) && T.age(i) > 19 && T.age(i) < most,
       )
       .map(i => ({ city, i, folk: T.family(i).length, age: T.age(i) }));
   });
@@ -79,8 +80,14 @@ export class Maker extends Worker {
       );
     };
   }
+  // Is there such a shop in this world at all? One that is kept (worlds.js) may have none, and then it isn't offered.
+  static can(g) {
+    return shops(g, this.trade.craft, 66).length > 0;
+  }
   static begin(g) {
-    const l = shops(g, this.trade.craft).sort((a, b) => b.folk - a.folk || a.age - b.age);
+    const { craft } = this.trade,
+      young = shops(g, craft),
+      l = (young.length ? young : shops(g, craft, 66)).sort((a, b) => b.folk - a.folk || a.age - b.age);
     return l.length ? this.has(g, l[0].city, l[0].i, 0.45) : null;
   }
   static has(g, city, i, knows) {

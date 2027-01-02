@@ -91,7 +91,8 @@ export class Craft {
       this.more?.(add, day);
     };
     beasts.hunt = {
-      brave: pack => nerve(Math.floor((g.date() % YEAR) / (YEAR / 4)), g.st.bag.food > 0, pack),
+      brave: pack =>
+        nerve(Math.floor((g.date() % YEAR) / (YEAR / 4)), g.st.bag.food > 0, pack, g.hound?.guard),
       fire: (x, z) => this.fire(x, z),
       off: () => !!g.st.out || g.lift() > 0 || g.busy() || g.wild.spared(),
       smell: () => g.st.bag.food > 0,

@@ -127,7 +127,7 @@ export class Riding {
         h.id,
         (b = {
           id: `horse ${h.id}`, kind: 'horse', horse: h.id, h, seed, x, z, y: sample(x, z), yaw: 6.28 * hash(h.seed, 2, 3301), v: 0, step: 9 * seed, low: 0, lie: 0, look: 0, hop: 0, bank: 0, tip: 0,
-          full: T.size, size: (0.46 + 0.54 * smooth(0, 3, years)) * T.size, ...paint('horse', ofHorse(h), h.mare), pace: { ...P, top: T.top, from: T.from, trot: P.trot * (1 + T.pace) / 2 }, lasts: T.wind, o: {}, H: { wide: 0.6 * T.size * T.girth, meat: round(12 * T.size ** 3 * T.girth), high: 1.3 }, hp: 2.4 * T.size ** 2, mark: -1, fear: 0, tempo: 0.8 + 0.5 * hash(h.seed, 5, 3301),
+          full: T.size, size: (0.46 + 0.54 * smooth(0, 3, years)) * T.size, ...paint('horse', ofHorse(h), h.mare), pace: { ...P, top: T.top, from: T.from, trot: P.trot * (1 + T.pace) / 2 * (1 + 0.5 * max(0, T.amble - 0.5)) }, lasts: T.wind, amble: T.amble, calm: T.calm, o: {}, H: { wide: 0.6 * T.size * T.girth, meat: round(12 * T.size ** 3 * T.girth), high: 1.3 }, hp: 2.4 * T.size ** 2, mark: -1, fear: 0, tempo: 0.8 + 0.5 * hash(h.seed, 5, 3301),
         }), // prettier-ignore
       );
     }
@@ -740,7 +740,7 @@ export class Riding {
       // What the turn, the stop and the slope do to somebody who is not part of it yet
       const side = (dy / max(dt, 1e-3)) * b.v,
         stop = max(0, (was - b.v) / max(dt, 1e-3) - 4),
-        shakes = (0.05 * abs(side) + 0.09 * stop + (b.v > 6 ? 0.1 : 0) + (bolts ? 0.22 : 0)) * (1.25 - 1.1 * s) * (h.saddle > 0 ? 1 : 1.5); // prettier-ignore
+        shakes = (0.05 * abs(side) + 0.09 * stop + (b.v > 6 ? 0.1 : 0) + (bolts ? 0.22 : 0)) * (1.25 - 1.1 * s) * (h.saddle > 0 ? 1 : 1.5) * (1.3 - 0.6 * (b.amble ?? 0.5)); // prettier-ignore
       on.sway = clamp(on.sway + (shakes - 0.42 - 0.3 * s) * dt, 0, 1.2);
       on.lean += (clamp(-side * 0.03, -0.3, 0.3) - on.lean) * (1 - exp(-dt * 5));
       if (on.sway > 0.55 && !on.said) {
@@ -784,7 +784,11 @@ export class Riding {
     Object.assign(b, { x: st.x, z: st.z, y: st.y });
     b.step += dt * b.v * (b.v > 5 ? 2.2 : 4.4);
     const run = smooth(3, 8, b.v);
-    on.bob = on.bucks ? 0 : (0.018 + 0.05 * run) * sin(b.step * (run > 0.5 ? 1 : 2)) * smooth(0.2, 1.5, b.v);
+    on.bob = on.bucks
+      ? 0
+      : (0.018 * (1 - run) * (1.8 - 1.6 * (b.amble ?? 0.5)) + 0.06 * run) *
+        sin(b.step * (run > 0.5 ? 1 : 2)) *
+        smooth(0.2, 1.5, b.v);
     if (!on.bucks) this.#ease(b, dt, { low: b.v ? 0.1 - 0.12 * run : 0.3, look: clamp(-off, -0.5, 0.5) * 0.6, bank: on.lean * 0.5 }); // prettier-ignore
     b.sweats = 1 - on.wind;
     one.mount = this.eye;
@@ -889,7 +893,7 @@ export class Riding {
       on.look = 0.3;
       on.dread = this.dread(b);
     }
-    const k = on.dread * (1 - 0.85 * h.war) * (1.2 - 0.5 * h.trust);
+    const k = on.dread * (1 - 0.85 * h.war) * (1.2 - 0.5 * h.trust) * (1.25 - 0.5 * (b.calm ?? 0.5)); // and some are born seeing wolves in every bush
     if (on.bolts > this.t) return;
     on.fear = clamp(on.fear + (k > 0.12 ? 0.55 * k : -0.12) * dt, 0, 1.1);
     // it was near it, and somebody sat still on its back

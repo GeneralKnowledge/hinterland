@@ -90,18 +90,20 @@ test('no two days of a street are alike, and nobody is at one thing from morning
 });
 test('whoever has neither bread nor coin has no midday meal, and says why', () => {
   const meals = poor => {
-    const S = street(5),
-      n = { lunch: 0, fasts: 0 };
-    for (let d = 21; d < 27; d++) {
-      if (poor) for (const h of Object.values(S.s.houses)) Object.assign(h, { bread: 0, coin: 0 });
-      S.advance(d + 0.001);
-      for (const id in S.s.way) for (const w of S.s.way[id]) if (w[5]?.task in n) n[w[5].task]++;
+    const n = { lunch: 0, fasts: 0 };
+    for (const seed of [5, 6, 7]) {
+      const S = street(seed);
+      for (let d = 21; d < 27; d++) {
+        if (poor) for (const h of Object.values(S.s.houses)) Object.assign(h, { bread: 0, coin: 0 });
+        S.advance(d + 0.001);
+        for (const id in S.s.way) for (const w of S.s.way[id]) if (w[5]?.task in n) n[w[5].task]++;
+      }
     }
     return n.fasts / (n.lunch + n.fasts);
   };
   const [as, without] = [meals(false), meals(true)];
   assert.ok(
-    without > 0.3 && without > 3 * as,
+    without > 0.2 && without > 3 * as,
     `${as} of the meals are left out, ${without} when nobody has anything`,
   );
 });

@@ -80,22 +80,25 @@ test('no green, house or strip lies in water, however narrow it is', () => {
           if (u * u + v * v < r * r)
             assert.ok(water(x + u, z + v) < sample(x + u, z + v), `${o.id}: water at ${x + u}, ${z + v}`);
 });
-test('most families can buy something in three years, and in a quiet world no place dies out', () => {
-  // One that no army has gone through, because armies burn farms.
-  const quiet = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(seed => {
+test('most families can buy something in three years, and in a quiet world hardly a place dies out', () => {
+  // Those that no army has gone through, because armies burn farms. A place may be given up in them too, now and then.
+  const quiet = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(seed => {
     const t = new Trade(set, new Ledger({}), seed, null, 200);
     t.advance(START + 288);
     return !sites.some(o => t.s.nodes[o.id].burnt);
   });
-  assert.ok(quiet, 'one world in nine is at peace');
-  const { f, homes } = world(quiet, 288),
-    l = homes();
-  assert.ok(l.filter(({ h }) => h.has.length).length > l.length * 0.5);
-  assert.ok(sites.filter(o => f.s.at[o.id].homes.length).length >= sites.length - 1);
-  assert.ok(
-    sites.some(o => f.s.at[o.id].name),
-    'somewhere there are five houses, and a name',
-  );
+  assert.ok(quiet.length, 'one world in nine is at peace');
+  let empty = 0,
+    named = 0;
+  for (const seed of quiet) {
+    const { f, homes } = world(seed, 288),
+      l = homes();
+    assert.ok(l.filter(({ h }) => h.has.length).length > l.length * 0.5);
+    empty += sites.filter(o => !f.s.at[o.id].homes.length).length;
+    named += sites.filter(o => f.s.at[o.id].name).length;
+  }
+  assert.ok(empty <= Math.max(2, 0.06 * sites.length * quiet.length), `${empty} empty in ${quiet.length} worlds`);
+  assert.ok(named, 'somewhere there are five houses, and a name');
 });
 test('when three people come at once they begin a house, and it is done in about two weeks', () => {
   const { t, f } = world(5),

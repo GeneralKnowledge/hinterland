@@ -15,10 +15,15 @@ const no = { solid: false },
 export const rag = (dye, o) => ({ mat: 10 + dye, glyph: -1, ...no, ...o });
 // The same Mason with everything moved to (x, y, z) and turned. Goods can then be put down anywhere in something larger.
 export function put(b, x, y, z, yaw = 0) {
+  let near;
   const c = Math.cos(yaw),
     n = Math.sin(yaw),
     P = (u, v, t) => [x + u * c + t * n, y + v, z - u * n + t * c],
     o = {
+      // the same place in what is only drawn close by, where whoever builds keeps that apart
+      get close() {
+        return b.close && (near ??= put(b.close, x, y, z, yaw));
+      },
       block(u, v, t, a, h, d, m = {}) {
         b.block(...P(u, v, t), a, h, d, { ...m, yaw: yaw + (m.yaw ?? 0) });
         return o;

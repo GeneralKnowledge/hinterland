@@ -111,7 +111,7 @@ test('what they do every day can be seen: where it is done, and by whom', () => 
   const drawn = s => {
     let n = 0;
     const see = (...v) => (v.flat(9).forEach(x => typeof x === 'number' && assert.ok(Number.isFinite(x), JSON.stringify(s))), n++, m), // prettier-ignore
-      m = { block: see, pillar: see, hex: see, round: see };
+      m = { block: see, pillar: see, hex: see, round: see, loft: see };
     customs(m, s, (x, z) => 0.05 * x - 0.03 * z);
     return n;
   };

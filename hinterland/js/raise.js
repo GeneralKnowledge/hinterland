@@ -300,14 +300,15 @@ const patch = (m, p, q, S, u0, u1, y0, y1, z, o, skew = 0) => {
     };
   face(m, up(at(u0), y0), up(at(u1), y0), up(at(u1 + skew), y1), up(at(u0 + skew), y1), [S[0], 0, S[1]], o);
 };
+const LAP = 0.004; // pieces of one wall lie over one another by this much, or light shines through where a long edge meets short ones
 const BACK = 0.16; // how far a door is set back into its wall; a window a little less
 // A beam that stands out of the wall and has edges to be seen.
 const beam = (m, p, q, S, u0, u1, y0, y1, z, seed, mat = WOOD) =>
   patch(m, p, q, S, u0, u1, y0, y1, z, { mat, seed });
 
 // A wall with holes in it: [{ u0, u1, v0, v1, deep }], metres along it and up. The stones or boards run on behind them as if it were one piece; each has its
-// reveals, as deep as it is set back, in f: from where that is no longer drawn they are narrower than a hair. z: how far before the wall all this lies. No two of them share a stretch of it.
-function holed(m, f, p, q, S, y0, y1, o, holes, z = 0) {
+// reveals, as deep as it is set back, in f, and the lowest, which the sill hides, in c: from where those are no longer drawn they are narrower than a hair. z: how far before the wall all this lies. No two of them share a stretch of it.
+function holed(m, f, c, p, q, S, y0, y1, o, holes, z = 0) {
   const L = hypot(q[0] - p[0], q[1] - p[1]),
     H = y1 - y0,
     { mat, course = 0, seed = 0.5, glyph = 0 } = o,
@@ -325,22 +326,40 @@ function holed(m, f, p, q, S, y0, y1, o, holes, z = 0) {
     },
     way = [(q[0] - p[0]) / L, 0, (q[1] - p[1]) / L],
     back = way.map(v => -v);
-  let u = 0;
-  for (const { u0, u1, v0, v1, deep: d } of [...holes].sort((a, b) => a.u0 - b.u0)) {
-    part(u, u0, y0, y1);
-    part(u0, u1, y0, v0);
-    part(u0, u1, v1, y1);
-    u = u1;
+  // as few pieces as will do: from one door to the next, one strip under a row of windows, one over it, and what stands between them
+  const all = [...holes].sort((a, b) => a.u0 - b.u0);
+  for (let i = 0, u = 0; i <= all.length;) {
+    const g = all[i];
+    let j = i + 1;
+    while (g && all[j] && all[j].v0 === g.v0 && all[j].v1 === g.v1) j++;
+    const row = all.slice(i, j),
+      end = all[j]?.u0 ?? L;
+    if (!g) {
+      part(u, L, y0, y1);
+      break;
+    }
+    const [l, r] = [u && u - LAP, end < L ? end + LAP : L];
+    part(l, r, y0, g.v0);
+    part(l, r, g.v1, y1);
+    for (const { u0, u1 } of row) {
+      part(u, u0, max(y0, g.v0 - LAP), min(y1, g.v1 + LAP));
+      u = u1;
+    }
+    part(u, end, max(y0, g.v0 - LAP), min(y1, g.v1 + LAP));
+    u = end;
+    i = j;
+    if (i >= all.length) break;
+  }
+  for (const { u0, u1, v0, v1, deep: d } of all) {
     if (!d) continue;
     face(f, at(u0, v0), at(u0, v0, d), at(u0, v1, d), at(u0, v1), way, o);
     face(f, at(u1, v0), at(u1, v0, d), at(u1, v1, d), at(u1, v1), back, o);
     face(f, at(u0, v1), at(u1, v1), at(u1, v1, d), at(u0, v1, d), [0, -1, 0], o);
-    face(f, at(u0, v0), at(u1, v0), at(u1, v0, d), at(u0, v0, d), [0, 1, 0], o);
+    face(c, at(u0, v0), at(u1, v0), at(u1, v0, d), at(u0, v0, d), [0, 1, 0], o);
   }
-  part(u, L, y0, y1);
 }
-// A beam with sides to it, from z0 to z1 before the wall.
-function bar(m, p, q, S, u0, u1, y0, y1, z0, z1, o) {
+// A beam with sides to it, from z0 to z1 before the wall: its front in m, its sides in c.
+function bar(m, c, p, q, S, u0, u1, y0, y1, z0, z1, o) {
   const L = hypot(q[0] - p[0], q[1] - p[1]),
     at = (u, v, z) => [
       p[0] + ((q[0] - p[0]) * u) / L + S[0] * z,
@@ -349,8 +368,8 @@ function bar(m, p, q, S, u0, u1, y0, y1, z0, z1, o) {
     ],
     way = [(q[0] - p[0]) / L, 0, (q[1] - p[1]) / L];
   face(m, at(u0, y0, z1), at(u1, y0, z1), at(u1, y1, z1), at(u0, y1, z1), [S[0], 0, S[1]], o);
-  for (const [u, e] of [[u0, -1], [u1, 1]]) face(m, at(u, y0, z0), at(u, y0, z1), at(u, y1, z1), at(u, y1, z0), way.map(v => v * e), o); // prettier-ignore
-  for (const [y, e] of [[y0, -1], [y1, 1]]) face(m, at(u0, y, z0), at(u1, y, z0), at(u1, y, z1), at(u0, y, z1), [0, e, 0], o); // prettier-ignore
+  for (const [u, e] of [[u0, -1], [u1, 1]]) face(c, at(u, y0, z0), at(u, y0, z1), at(u, y1, z1), at(u, y1, z0), way.map(v => v * e), o); // prettier-ignore
+  for (const [y, e] of [[y0, -1], [y1, 1]]) face(c, at(u0, y, z0), at(u1, y, z0), at(u1, y, z1), at(u0, y, z1), [0, e, 0], o); // prettier-ignore
 }
 
 // A board nailed on where something broke: l long, w wide, its middle u along the wall and y up, turned a little.
@@ -545,36 +564,36 @@ export function roomOf(h, near, thick, l = 0) {
   return { pts, door, windows: wins, high: storey(h) * (l ? 0.94 : 1) - 0.12 };
 }
 // A chimney at A, from y up through the roof, whose ridge is at top: wider where it comes out of it, so that the rain runs off; narrower above; and at its end
-// whatever keeps the rain out and the draught up.
-function chimney(b, f, [x, z], y, top, o, q) {
+// whatever keeps the rain out and the draught up. From afar it is a shaft; what is in f must look whole without what is in c.
+function chimney(b, f, c, [x, z], y, top, o, q) {
   const H = top + 0.72,
     kind = q(0),
     plain = { ...o, course: 0 };
   f.block(x, y, z, 0.94, top + 0.1 - y, 0.94, { ...o, tx: 0.95, tz: 0.95 });
-  f.block(x, top + 0.1, z, 0.9, 0.12, 0.9, { ...plain, tx: 0.78, tz: 0.78 });
-  b.block(x, y, z, 0.69, H - y, 0.69, { ...o, tx: 0.95, tz: 0.95 });
+  c.block(x, top + 0.1, z, 0.9, 0.12, 0.9, { ...plain, tx: 0.78, tz: 0.78 });
+  b.block(x, y, z, 0.69, H + 0.1 - y, 0.69, { ...o, tx: 0.95, tz: 0.95 });
   // two rows of stones that stand out, the upper one further
-  f.block(x, H - 0.02, z, 0.76, 0.1, 0.76, plain);
-  b.block(x, H + 0.08, z, 0.88, 0.1, 0.88, { ...plain, tx: 0.96, tz: 0.96, seed: q(1) }); // prettier-ignore
+  c.block(x, H - 0.02, z, 0.76, 0.1, 0.76, plain);
+  f.block(x, H + 0.08, z, 0.88, 0.1, 0.88, { ...plain, tx: 0.96, tz: 0.96, seed: q(1) }); // prettier-ignore
   const Y = H + 0.18;
   if (kind < 0.4) {
     // a slab on four stones, with the smoke coming out under it
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.block(x + i * 0.25, Y, z + j * 0.25, 0.17, 0.22, 0.17, { ...plain, seed: q(2 + i + 3 * j) }); // prettier-ignore
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) c.block(x + i * 0.25, Y, z + j * 0.25, 0.17, 0.22, 0.17, { ...plain, seed: q(2 + i + 3 * j) }); // prettier-ignore
     f.block(x, Y, z, 0.3, 0.2, 0.3, { mat: BURNT, solid: false });
-    b.block(x, Y + 0.2, z, 0.84, 0.1, 0.84, {
+    f.block(x, Y + 0.2, z, 0.84, 0.1, 0.84, {
       ...plain,
       roll: 0.05 * (q(7) - 0.5),
       yaw: 0.1 * (q(8) - 0.5),
     });
   } else {
     // pots of clay, black at the mouth, one of them never quite straight
-    f.block(x, Y, z, 0.62, 0.07, 0.62, { mat: DAUB, solid: false, tx: 0.7, tz: 0.7 });
+    c.block(x, Y, z, 0.62, 0.07, 0.62, { mat: DAUB, solid: false, tx: 0.7, tz: 0.7 });
     for (const e of kind < 0.72 ? [0] : [-1, 1]) {
       const [X, h, r] = [x + e * 0.17, 0.32 + 0.16 * q(9 + e), e ? 0.1 : 0.14],
         tip = 0.06 * (q(12 + e) - 0.5);
-      b.round([X, Y + 0.03, z], [X + tip, Y + h, z], r, r * 0.84, { mat: DAUB, course: 1, seed: q(15 + e), caps: 0 }, 7); // prettier-ignore
-      f.round([X + tip, Y + h - 0.02, z], [X + tip, Y + h + 0.05, z], r * 1.08, r * 1.08, { mat: DAUB, course: 1, seed: q(15 + e), caps: 0 }, 7); // prettier-ignore
-      f.round([X + tip, Y + h, z], [X + tip, Y + h + 0.035, z], r, r, { mat: BURNT, caps: 2 }, 7);
+      f.round([X, Y, z], [X + tip, Y + h, z], r, r * 0.84, { mat: DAUB, course: 1, seed: q(15 + e), caps: 0 }, 7); // prettier-ignore
+      c.round([X + tip, Y + h - 0.02, z], [X + tip, Y + h + 0.05, z], r * 1.08, r * 1.08, { mat: DAUB, course: 1, seed: q(15 + e), caps: 0 }, 7); // prettier-ignore
+      c.round([X + tip, Y + h, z], [X + tip, Y + h + 0.035, z], r, r, { mat: BURNT, caps: 2 }, 7);
     }
   }
 }
@@ -696,6 +715,7 @@ function abroad(h, by, q) {
 }
 export function raise(b, f, h, near, high) {
   const q = i => hash(floor(h.look * 1e6), i, 963),
+    tiny = f.close ?? f, // what only matters to whoever stands before it
     o = h.out.map(p => [p[0] - h.mid[0], p[1] - h.mid[1]]),
     n = o.length,
     S = sides(o);
@@ -821,7 +841,8 @@ export function raise(b, f, h, near, high) {
         holes = [];
       if (!raw && !fronted) {
         if (d !== null && Y + 1.98 < y1 - 0.05) holes.push({ u0: a, u1: a + wide, v0: Y, v1: Y + 1.98, deep: BACK, door: true }); // prettier-ignore
-        if (!tight)
+        if (!tight && air > 2.2)
+          // and not over a neighbour's roof either, where nobody stands before it
           for (const o of lights) {
             const k = { u0: o.u - o.w / 2, u1: o.u + o.w / 2, v0: y + o.sill, v1: y + o.sill + o.t, deep: BACK * 0.85 }; // prettier-ignore
             if (k.u0 < 0.05 || k.u1 > L - 0.05 || k.v1 > y1 - 0.05 || holes.some(g => g.u0 < k.u1 + 0.02 && g.u1 > k.u0 - 0.02)) continue; // prettier-ignore
@@ -835,7 +856,7 @@ export function raise(b, f, h, near, high) {
       if (!l && y0)
         face(b, up(p, deep), up(e, deep), up(e, y0), up(p, y0), to, { mat: OLD, seed: q(1), course: 0.36 });
       const low = l || y0 ? y : deep;
-      if (holes.length) holed(b, f, p, e, s, low, y1, look, holes);
+      if (holes.length) holed(b, f, tiny, p, e, s, low, y1, look, holes);
       else if (!raw) face(b, up(p, low), up(e, low), up(e, y1), up(p, y1), to, look);
       if (!l && h.foot && look.mat !== OLD && look.mat !== STONE)
         for (const [u0, u1] of inner ? [[-0.04, a - 0.14], [a + wide + 0.14, L + 0.04]] : [[-0.04, L + 0.04]])
@@ -883,11 +904,14 @@ export function raise(b, f, h, near, high) {
         beam(b, p, e, s, a, a + wide, Y, Y + 1.98, z + 0.01, q(20));
         if (inner) {
           // what it hangs in: posts that stand out of the wall, a heavy piece over them, and a strip inside for it to shut against
-          bar(f, p, e, s, a - 0.17, a + wide + 0.17, Y + 1.95, Y + 2.19, 0, 0.12, { ...hewn, seed: q(21) });
-          for (const u of [a - 0.14, a + wide - 0.02]) bar(f, p, e, s, u, u + 0.16, Y, Y + 1.96, -0.02, 0.085, { ...hewn, seed: q(22) + 0.1 * (u > a) }); // prettier-ignore
-          for (const u of [a + 0.02, a + wide - 0.08]) bar(f, p, e, s, u, u + 0.06, Y, Y + 1.97, z, z + 0.05, { mat: WOOD, seed: q(23) }); // prettier-ignore
+          bar(f, tiny, p, e, s, a - 0.17, a + wide + 0.17, Y + 1.95, Y + 2.19, 0, 0.12, {
+            ...hewn,
+            seed: q(21),
+          });
+          for (const u of [a - 0.14, a + wide - 0.02]) bar(f, tiny, p, e, s, u, u + 0.16, Y, Y + 1.96, -0.02, 0.085, { ...hewn, seed: q(22) + 0.1 * (u > a) }); // prettier-ignore
+          for (const u of [a + 0.02, a + wide - 0.08]) bar(tiny, tiny, p, e, s, u, u + 0.06, Y, Y + 1.97, z, z + 0.05, { mat: WOOD, seed: q(23) }); // prettier-ignore
           const u = a + (q(29) < 0.5 ? 0.16 : wide - 0.2); // the ring one pulls it shut by
-          bar(f, p, e, s, u, u + 0.04, Y + 0.92, Y + 1.06, z, z + 0.05, { mat: IRON, seed: q(29) });
+          bar(tiny, tiny, p, e, s, u, u + 0.04, Y + 0.92, Y + 1.06, z, z + 0.05, { mat: IRON, seed: q(29) });
         } else {
           beam(f, p, e, s, a - 0.16, a + wide + 0.16, Y + 1.95, Y + 2.16, 0.12, q(21), hewn.mat);
           for (const u of [a - 0.14, a + wide]) beam(f, p, e, s, u, u + 0.14, Y, Y + 2, 0.11, q(22));
@@ -911,7 +935,7 @@ export function raise(b, f, h, near, high) {
       }
       // limewash with colour in it, from above the splashes to under the next floor, and nobody's brush goes into the corners
       if (!raw && h.paint && look === wall && open)
-        holed(f, f, p, e, s, y + 0.75, y1 - 0.14, { ...h.paint, seed: q(92) }, holes.map(g => ({ ...g, v0: max(g.v0, y + 0.75), v1: min(g.v1, y1 - 0.14), deep: 0 })), 0.012); // prettier-ignore
+        holed(f, f, f, p, e, s, y + 0.75, y1 - 0.14, { ...h.paint, seed: q(92) }, holes.map(g => ({ ...g, v0: max(g.v0, y + 0.75), v1: min(g.v1, y1 - 0.14), deep: 0 })), 0.012); // prettier-ignore
       const Q = v => q(700 + v + 11 * i + 37 * l);
       if (open && L > 1.6) {
         // where the mud fell off it has been done again, and where a plank split there is another over it
@@ -948,13 +972,16 @@ export function raise(b, f, h, near, high) {
             o = { mat: stone && h.means > 0.3 ? OLD : WOOD, seed: q(40) };
           patch(b, p, e, s, u0, u1, sill, y2, 0.005 - back, pane);
           // the piece over it, the sill the rain runs off, and between them two posts
-          bar(f, p, e, s, u0 - 0.13, u1 + 0.13, y2 - 0.01, y2 + 0.13, 0, 0.075, o);
-          bar(f, p, e, s, u0 - 0.15, u1 + 0.15, sill - 0.1, sill + 0.015, -0.03, 0.12, { ...o, seed: q(38) });
+          bar(f, tiny, p, e, s, u0 - 0.13, u1 + 0.13, y2 - 0.01, y2 + 0.13, 0, 0.075, o);
+          bar(f, tiny, p, e, s, u0 - 0.15, u1 + 0.15, sill - 0.1, sill + 0.015, -0.03, 0.12, {
+            ...o,
+            seed: q(38),
+          });
           for (const x of [u0 - 0.09, u1 - 0.01])
-            bar(f, p, e, s, x, x + 0.1, sill + 0.01, y2, -0.02, 0.055, o);
+            bar(tiny, tiny, p, e, s, x, x + 0.1, sill + 0.01, y2, -0.02, 0.055, o);
           // what the glass or the horn is held in
-          for (const x of [u0, u1 - 0.045]) patch(f, p, e, s, x, x + 0.045, sill, y2, 0.03 - back, { mat: WOOD, seed: q(39) }); // prettier-ignore
-          for (const y of [sill, y2 - 0.045]) patch(f, p, e, s, u0, u1, y, y + 0.045, 0.028 - back, { mat: WOOD, seed: q(39) }); // prettier-ignore
+          for (const x of [u0, u1 - 0.045]) patch(tiny, p, e, s, x, x + 0.045, sill, y2, 0.03 - back, { mat: WOOD, seed: q(39) }); // prettier-ignore
+          for (const y of [sill, y2 - 0.045]) patch(tiny, p, e, s, u0, u1, y, y + 0.045, 0.028 - back, { mat: WOOD, seed: q(39) }); // prettier-ignore
         } else {
           beam(f, p, e, s, u - w / 2 - 0.09, u + w / 2 + 0.09, sill - 0.1, sill + t + 0.1, T + 0.02, q(40));
           patch(f, p, e, s, u - w / 2, u + w / 2, sill, sill + t, T + 0.035, pane);
@@ -1020,7 +1047,7 @@ export function raise(b, f, h, near, high) {
               q(53) < 0.5 ? 0.14 : 0.86,
             )
           : [0, 0];
-      chimney(b, f, A, y - 0.5, top, { mat: h.means > 0.5 ? OLD : STONE, course: 0.3, solid: false, seed: q(54) }, k => q(55 + k)); // prettier-ignore
+      chimney(b, f, tiny, A, y - 0.5, top, { mat: h.means > 0.5 ? OLD : STONE, course: 0.3, solid: false, seed: q(54) }, k => q(55 + k)); // prettier-ignore
     }
     if (h.roof === 'slab' || h.roof === 'shingle') {
       /* stones laid on the boards against the wind */

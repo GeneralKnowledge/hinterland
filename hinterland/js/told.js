@@ -145,7 +145,7 @@ export function told(e, name, when) {
       return up(`you have a letter from ${e.name} for ${e.n}, and there is nobody any more to read it.`);
     case 'began to build':
       return up(`${e.name} are building a place of their own, with a wall round it, half an hour from ${name(e.node)}. It is under nobody’s crown.`); // prettier-ignore
-    case 'gave themselves up':
+    case 'went to them for bread':
       return up(`${e.name} of ${name(e.node)} ${e.how === 'burnt' ? 'had no roof any more' : e.how === 'hungry' ? 'had nothing left to eat' : 'had nothing'}, and went to ${e.what}. There is bread there, and nobody who goes may leave.`); // prettier-ignore
     case 'ran from the order':
       return up(

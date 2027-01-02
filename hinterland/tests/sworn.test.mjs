@@ -230,9 +230,9 @@ test('every one of those who belong to them is in one place, and nobody is at ho
       for (const g of t.s.gangs) assert.ok(hypot(g.x - o.seat.x, g.z - o.seat.z) > 300, 'robbers keep away');
       for (const q of o.runs ?? []) assert.ok(!l.some(m => m.i === q.i), 'gone, and there');
     }
-    came += deeds(t, ['gave themselves up']).length;
+    came += deeds(t, ['went to them for bread']).length;
     for (const e of deeds(t, [
-      'gave themselves up',
+      'went to them for bread',
       'ran from the order',
       'was fetched back',
       'died bound',

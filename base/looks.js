@@ -49,6 +49,11 @@ export const DYES = [
 // How the numbers are put together; hair and rich in glsl-folk.js take them apart in this order.
 export const HAIR = [['cut', 3], ['beard', 3], ['grey', 4], ['form', 3], ['on', 1]], // prettier-ignore
   RICH = [['motif', 3], ['metal', 2], ['thread', 3], ['marks', 2], ['hat', 4], ['suit', 2], ['wig', 2], ['robe', 2], ['dress', 1], ['band', 3]]; // prettier-ignore
+// The last number of a look without the hat (from bit 10) and the wig (from 16), for as long as there is a helmet on that head.
+export const topped = (rich, wear) =>
+  wear > 0 && wear & 16
+    ? rich - (Math.floor(rich / 1024) % 16) * 1024 - (Math.floor(rich / 65536) % 4) * 65536
+    : rich;
 // What kind of hat (tailoring.js has their shapes): 1 to 5 anybody's, from 6 on a city's or a rich house's.
 export const HAT = {
     flat: 1,

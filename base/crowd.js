@@ -9,6 +9,7 @@ import { hash } from './random.js';
 import { finery } from './finery.js';
 import { tailoring } from './tailoring.js';
 import { LOTS, lots, needs } from './wears.js';
+import { topped } from './looks.js';
 import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
 import { SHED } from './shed.js';
@@ -1311,7 +1312,7 @@ export class Crowd {
       );
       set(W, n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), k.look);
       set(F, n, fit[0] + Math.round(k.sit * 7) * SITS, fit[1], fit[2], fit[3]);
-      set(K, n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
+      set(K, n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, topped(fit[7] ?? 0, wear));
       k.row = n;
       k.pose = this.pose;
       k.p = p;
@@ -1386,6 +1387,7 @@ export class Crowd {
           k.owes += dt;
           this.pose.set(k.kept, o);
         } else {
+          k.mover.slung = k.worn?.s < 1; // the shield hangs on their back
           k.mover.show(
             this.moves,
             p,
@@ -1438,7 +1440,7 @@ export class Crowd {
     if (!own || k.p !== p) {
       set(W, n, p.folk, p.tone ?? 0.5, +(p.hood ?? 0), 0);
       set(F, n, fit[0], fit[1], fit[2], fit[3]);
-      set(K, n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
+      set(K, n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, topped(fit[7] ?? 0, p.wear));
     }
     set(H, n, p.yaw, q.holds ? (q.holds.side < 0 ? 1 : 2) : 0, 0, p.build ?? 0);
     set(D, n, 0, q.now * (0.35 + 0.35 * Math.sin(U.uTime.value * (2 + 2 * q.pace[0]) + p.id)), -1, (p.id * 0.618) % 1); // prettier-ignore
@@ -1818,7 +1820,7 @@ export class Throng {
     at.aDo.setXYZW(n, 0, 0, gear, tone);
     at.aWho.setXYZW(n, folk, tone, hood, 0);
     at.aFit.setXYZW(n, fit[0], fit[1], fit[2], fit[3]);
-    at.aLook.setXYZW(n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, fit[7] ?? 0);
+    at.aLook.setXYZW(n, fit[4] ?? 0, fit[5] ?? 0, fit[6] ?? 0, topped(fit[7] ?? 0, on));
     if (o !== this.flat) return void at.aHow.setXYZW(n, yaw, first + Math.floor(u * rows), 0, 0);
     const s = p.strips[Math.floor(u * p.strips.length)],
       away = yaw - Math.atan2(-X, -Z), // 0: they turn their back

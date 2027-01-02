@@ -519,10 +519,11 @@ export class SmallEars {
     const { s, city, court, H } = this,
       { astray } = city;
     if (astray.all.filter(p => this.fits(p)).length < 3 || this.r() > 0.12) return;
-    const old = Object.keys(astray.s.was)
+    const has = p => city.of(city.id(p))?.coin ?? 0, // only looked at: nothing is written down for it
+      old = Object.keys(astray.s.was)
         .concat(astray.s.grown)
-        .filter(p => H.has(p) && H.age(p) >= GROWN + 2 && !astray.is(p) && city.real(p).coin >= 6)
-        .sort((a, b) => city.real(b).coin - city.real(a).coin)[0],
+        .filter(p => H.has(p) && H.age(p) >= GROWN + 2 && !astray.is(p) && has(p) >= 6)
+        .sort((a, b) => has(b) - has(a))[0],
       q = court?.holder('ear'),
       can = q && !court.lord?.you && q.skill > 0.4 && q.greed + q.bold > 0.8 && court.house(q).coin > 15;
     if (!old && !can) return;

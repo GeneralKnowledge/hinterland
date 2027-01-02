@@ -15,6 +15,8 @@ import { spare } from 'base/spare.js';
 import { fill } from './gaps.js';
 import { storey } from './raise.js';
 import { noble } from './opulence.js';
+import { beside } from 'base/townplan.js';
+import { halfOf } from 'base/townfill.js';
 
 const { floor, min, max, hypot, cos, atan2 } = Math,
   no = { solid: false },
@@ -54,10 +56,16 @@ const THINGS = [
 //   y(x, z)      door(h, off): so far before its door, or null      kept: [[x, z, r]], where somebody stands or something is already      wells: [[x, z]]
 //   busy(h, i): whether there is work or a stair along side i of a house      inner(x, z): whether that is inside the wall
 //   fine(x, z): 0..1, how little of all this whoever rules allows there      around(x, z, r): the houses round there
+//   road(x, z): [how far it is to the middle of the nearest way, half of how wide that is]
 export function* clutter(b, { town: T, treads, houses, thing }) {
   const taken = [...T.kept],
     wells = [...T.wells],
     free = (x, z, r) => taken.every(t => hypot(t[0] - x, t[1] - z) > r + t[2]),
+    // the middle of a wide way stays clear, with the water that runs down it, however few have walked there so far
+    clear = (x, z, r) => {
+      const [d, half] = T.road(x, z);
+      return half < 1.5 || d > r + 1.1;
+    },
     place = (x, z, yaw, o, k) => {
       const y = T.y(x, z);
       o.draw(put(b, x, y, z, yaw), k);
@@ -123,7 +131,7 @@ export function* clutter(b, { town: T, treads, houses, thing }) {
           [X, Z] = spot(u + o.w / 2, o.d / 2 + 0.04),
           r = max(o.w, o.d) * 0.42;
         // not where people tread, except what leans on the wall
-        if (free(X, Z, r) && (o.d < 0.35 || treads.many(...spot(u + o.w / 2, o.d)) < 6)) {
+        if (free(X, Z, r) && clear(X, Z, r) && (o.d < 0.35 || treads.many(...spot(u + o.w / 2, o.d)) < 6)) {
           place(x, z, yaw, o, Q(3));
           taken.push([X, Z, r]);
         }
@@ -134,7 +142,8 @@ export function* clutter(b, { town: T, treads, houses, thing }) {
         wide = L > 2.5 ? deep(m) : 0;
       if (wide >= 3.5) {
         const [x, z] = spot(m, min(wide / 2, 2.6));
-        let room = treads.many(x, z) < 4 && free(x, z, 1.5);
+        const [d, half] = T.road(x, z);
+        let room = d > half + 1.4 && treads.many(x, z) < 4 && free(x, z, 1.5); // in a court, never in the way itself
         for (let a = 0; a < 6.3 && room; a += 0.7)
           room = treads.open(x + 1.8 * Math.sin(a), z + 1.8 * cos(a));
         if (room && q(9) < (town ? 0.75 : 0.3)) {
@@ -175,6 +184,11 @@ export function* clutter(b, { town: T, treads, houses, thing }) {
 
 // The same for a city of the game: square by square round whoever is there, as soon as its houses stand and it is known where people walk.
 const SQUARE = 32;
+// The middle of a square by its number (512 * i + j, and j may be below 0).
+const middle = k => {
+  const j = (((k % 512) + 768) % 512) - 256;
+  return [((k - j) / 512 + 0.5) * SQUARE, (j + 0.5) * SQUARE];
+};
 export class Clutter {
   constructor(city) {
     this.city = city;
@@ -230,7 +244,10 @@ export class Clutter {
     if (!this.job && --this.t < 0) {
       this.t = 15;
       const by = this.#sorted(f, quarter),
-        far = k => hypot((floor(k / 512) + 0.5) * SQUARE + at.x - eye.x, ((((k % 512) + 768) % 512) - 256 + 0.5) * SQUARE + at.z - eye.z); // prettier-ignore
+        far = k => {
+          const [x, z] = middle(k);
+          return hypot(x + at.x - eye.x, z + at.z - eye.z);
+        };
       let best = null,
         least = 95;
       for (const k of this.cells.keys()) if (far(k) > 130) this.#drop(k);
@@ -247,10 +264,11 @@ export class Clutter {
       { site, at, homes, stage, quarter } = city,
       b = new Mason(0.4),
       things = [],
-      mid = [(floor(key / 512) + 0.5) * SQUARE, ((((key % 512) + 768) % 512) - 256 + 0.5) * SQUARE],
+      mid = middle(key),
       by = (l, r) => l.filter(p => hypot(p[0] - mid[0], p[1] - mid[1]) < SQUARE + 9).map(p => [p[0], p[1], p[2] ?? r]), // prettier-ignore
       rich = f.rich,
-      doors = quarter.list;
+      doors = quarter.list,
+      ways = [...site.plan.ways, ...site.fill.alleys].map(w => ({ pts: w.pts, half: halfOf(w) })).filter(w => beside(w.pts, ...mid)[0] < SQUARE + 12); // prettier-ignore
     yield* clutter(b, {
       treads,
       houses,
@@ -277,6 +295,14 @@ export class Clutter {
         },
         inner: () => true,
         fine: (x, z) => min(1, 1.6 * noble(site, x, z, rich) * rich),
+        road: (x, z) => {
+          let b = [99, 0];
+          for (const w of ways) {
+            const [d] = beside(w.pts, x, z);
+            if (d - w.half < b[0] - b[1]) b = [d, w.half];
+          }
+          return b;
+        },
         around: (x, z, r) => [...f.plots.at(x, z, r)].flatMap(p => f.at(p.id)),
       },
     });

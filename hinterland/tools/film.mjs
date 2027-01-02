@@ -48,7 +48,7 @@ async function page() {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   });
-  await p.goto(`http://localhost:${srv.address().port}/hinterland/index.html`);
+  await p.goto(`http://localhost:${srv.address().port}/hinterland/index.html`, { timeout: 240000 });
   await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
     timeout: 240000,
   });

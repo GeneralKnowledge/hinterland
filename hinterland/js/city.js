@@ -55,6 +55,7 @@ import { streets } from './streets.js';
 import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
 import { Bearers } from './bearers.js';
+import { Barracks } from './barracks.js';
 import { Clerks } from './clerks.js';
 import { CrewLife } from './crewlife.js';
 import { Urchins } from './urchins.js';
@@ -391,6 +392,7 @@ const working = city => {
   city.crewlife = new CrewLife(city);
   return [
     new Clerks(city),
+    new Barracks(city),
     city.crewlife,
     water,
     city.feeders,
@@ -1217,7 +1219,7 @@ export class City extends Part {
   where(m, day, o) {
     if (this.funerals.at(m, day, o)) return o;
     if (this.hours.at(m, day, o)) return ((m.k = NaN), o);
-    o.plays = o.touch = o.cloth = o.torch = o.unarmed = o.ranks = undefined;
+    o.plays = o.touch = o.cloth = o.torch = o.unarmed = o.ranks = o.time = undefined;
     const CITY = this.at,
       off = m.q(21) * SLOT,
       k = floor((day + off) / SLOT);

@@ -14,6 +14,8 @@ const { cities } = await import('hinterland/js/cities.js'),
   { CityDay } = await import('hinterland/js/cityday.js'),
   { Urchins } = await import('hinterland/js/urchins.js'),
   { along } = await import('base/townplan.js'),
+  { Barracks, turn, TURNS } = await import('hinterland/js/barracks.js'),
+  { tells, says } = await import('base/ordinary.js'),
   { Bearers } = await import('hinterland/js/bearers.js'),
   { USES } = await import('base/uses.js');
 const { hypot, floor } = Math,
@@ -38,6 +40,7 @@ function town(id, sorts) {
       up: () => 0,
       g: { st: { seed: 3, kit: {}, hp: 1 }, edge: { outside: { towns: new Map([[id, { things: [{ kind: 'well', x: wx, z: wz, yaw: 0 }] }]]) } } }, // prettier-ignore
       path: City.prototype.path,
+      beside: City.prototype.beside,
     };
   c.stand = streets({ thing() {}, site, kind: c.kind });
   c.stalls = site.fill.gaps.filter(g => g.kind === 'stall' || g.kind === 'booth').map(g => ({ x: g.x, z: g.z, yaw: g.yaw, gap: g })); // prettier-ignore
@@ -55,9 +58,9 @@ function town(id, sorts) {
   return c;
 }
 // Everybody through day D: each(m, u, o, was) twice a second for whoever has something on.
-function live(c, D, each) {
+function live(c, D, each, till = 0.78) {
   const was = new Map();
-  for (let u = -0.09; u < 0.78; u += 0.5 / SECS) {
+  for (let u = -0.09; u < till; u += 0.5 / SECS) {
     c.now = D + u;
     for (const m of c.folk) {
       c.hours.left = 9;
@@ -79,7 +82,7 @@ const steps = (m, u, o, was, most = 2.6) => {
   );
   if (o.act && !o.go) assert.ok(o.act in USES || MOVES.test(o.act), o.act);
 };
-const MOVES = /^(sleeping|idle|sit|kneel|clapping|cheer|jump|dance|interact|pick-up|fixing)/;
+const MOVES = /^(sleeping|idle|sit|kneel|clapping|cheer|jump|dance|interact|pick-up|fixing|munch|throwsdice|whet|darns)/;
 for (const id of ['meridian', 'hartholm'])
   test(`${id}: water is carried in every morning and evening`, () => {
     const c = town(id, [Bearers]),
@@ -137,3 +140,57 @@ for (const id of ['meridian', 'hartholm'])
     assert.ok(slept.size > 3, `${slept.size} of them lie down by a wall when everybody else goes home`);
     assert.ok(play / n > 0.4, 'and then they play');
   });
+for (const id of ['meridian', 'hartholm'])
+  test(`${id}: the guards are relieved, eat, throw dice with whoever stands beside them, and sleep; no gate is left alone`, () => {
+    const c = town(id, [Barracks]),
+      did = {},
+      slept = new Map(),
+      dice = new Map(),
+      away = Array.from({ length: 4 }, () => 0);
+    c.now = 40;
+    let at = null,
+      now = null;
+    live(c, 40, (m, u, o, was) => {
+      steps(m, u, o, was);
+      if (u !== at) ((at = u), (now = new Set()));
+      if (m.i < 32) {
+        now.add(m.i);
+        const n = [...now].filter(i => i >> 3 === m.i >> 3).length;
+        away[m.i >> 3] = Math.max(away[m.i >> 3], n);
+      }
+      const s = m.does.to;
+      if (!s?.task || o.go) return;
+      (did[s.task] ??= new Set()).add(m.i);
+      for (const t of [tells(s), says(s)]) assert.ok(t && !/undefined|null|[{}]/.test(t), `${s.task}: ${t}`);
+      if (s.task === 'sleeps') slept.set(m.i, (slept.get(m.i) ?? 0) + 0.5);
+      if (s.task === 'dice') (dice.get(m.i) ?? dice.set(m.i, new Set()).get(m.i)).add(Math.round(u * SECS * 2));
+    }, 0.9); // prettier-ignore
+    const many = Object.fromEntries(Object.entries(did).map(([k, s]) => [k, s.size])),
+      long = [...slept.values()].sort((a, b) => a - b);
+    if (process.env.SAY) console.log(id, many, away, long[long.length >> 1]);
+    assert.ok(many.messes > 20 && many.messes + many.lunch > 90, `${many.messes} eat`);
+    assert.ok(many.sleeps > 90 && long[long.length >> 1] > 60, `${many.sleeps} sleep, ${long[long.length >> 1]} seconds`); // prettier-ignore
+    for (const n of away) assert.ok(n <= 4, `${n} of the eight at a gate are away at once`);
+    let together = 0;
+    for (const [i, l] of dice) together += [...dice].some(([j, k]) => j !== i && [...l].some(t => k.has(t)));
+    assert.ok(together > 0.9 * dice.size, `${together} of ${dice.size} do not throw dice alone`);
+  });
+test('a guard has another quarter of the day every day, and the two in front of a gate never the same', () => {
+  for (let i = 0; i < 104; i += 2)
+    for (let D = 0; D < 9; D++) {
+      assert.notEqual(turn(i, D), turn(i + 1, D));
+      assert.notEqual(turn(i, D), turn(i, D + 1));
+      assert.ok(turn(i, D) < TURNS);
+    }
+});
+test('nobody is relieved while the city is in uproar, and whoever is played has hours of their own', () => {
+  const c = { name: 'meridian', books: { uproar: 0.7 }, g: {} },
+    b = new Barracks(c),
+    m = { i: 40, job: 'guard' };
+  assert.equal(b.has(m, 3), null);
+  c.books.uproar = 0;
+  assert.ok(b.has(m, 3));
+  c.g.life = { now: { away: (city, i) => city === 'meridian' && i === 40 } };
+  assert.equal(b.has(m, 3), null);
+  assert.ok(b.has({ ...m, i: 41 }, 3));
+});

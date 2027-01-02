@@ -91,6 +91,7 @@ export class Daily {
     this.put = put;
     this.meets = {}; // who has somebody coming, or something that has to be at its time: [{ u, long, far, task, why, of }]
     this.open = new Map(l.map(q => [q.p.id, q])); // whose day is not laid out yet
+    this.asked = new Set(); // about which theft somebody is going to ask today
     this.called = new Set(); // children who have been called in
     for (const t of s.todo) {
       if (t[1] === 'asks') {
@@ -107,6 +108,7 @@ export class Daily {
     this.letters = s.log.filter(
       e => (e.kind === 'a letter came' || e.kind === 'a letter went') && s.d - floor(e.day) === 1,
     );
+    this.stolen = s.log.filter(e => e.kind === 'something is missing' && s.d - e.day < 4 && s.people[e.by]);
     this.sick = Object.values(s.people).filter(ill);
     this.stalls = S.spots().filter((q, i) => s.todo.some(t => t[1] === 'up' && t[3] === i));
     // what one can talk about: whatever has become of somebody since the day before yesterday, and whose house had a part in it
@@ -114,7 +116,9 @@ export class Daily {
       const l = [e.who, e.by, e.to].map(i => s.people[i]).filter(Boolean);
       return { id: e.id, name: e.name ?? l[0]?.name, in: l.map(q => q.home) };
     }).filter(e => e.name); // prettier-ignore
-    const order = q => (q.works ? 1 : 0) + hash(q.p.id, s.d, 6102);
+    // whoever goes from door to door is asked first, so that the others know who is coming
+    const calls = q => S.head(q.h) === q.p && (q.h.trade === 'guard' || S.rank(q.h) === 'seat'),
+      order = q => (q.works ? 1 : calls(q) ? -1 : 0) + hash(q.p.id, s.d, 6102);
     for (const q of l.sort((a, b) => order(a) - order(b))) {
       this.open.delete(q.p.id);
       this.#day(q);
@@ -162,14 +166,17 @@ export class Daily {
       meets = this.meets[p.id] ?? [],
       done = new Set(),
       baker = h.trade === 'baker' && works,
-      last = baker ? 0.795 : min(HOME, 0.66 + 0.07 * hash(p.id, 5, 6103) + 0.03 * this.r()), // who works long hours does so every day
+      late = S.bawdy.works(p.id), // whoever works under the red lantern has eaten before it is lit
+      last = late ? 0.6 : baker ? 0.795 : min(HOME, 0.66 + 0.07 * hash(p.id, 5, 6103) + 0.03 * this.r()), // who works long hours does so every day
       pos = () => s.way[p.id].at(-1),
-      home = (u, long, task, why) => this.#does(p, u, S.door(h), long, task, why, { in: true, room: task === 'supper' ? 'table' : 'hearth' }); // prettier-ignore
+      home = (u, long, task, why) => this.#does(p, u, S.door(h), long, task, why, { in: true, room: { supper: 'table', sleeps: 'sleep' }[task] ?? 'hearth' }); // prettier-ignore
     s.busy[p.id] = 1;
     u = max(u, pos()[1] + 0.008);
     if (works) {
       u = this.#does(p, u, S.front(h, 0.9, 0.4), 0.007, 'opens', 'morning', { yaw: S.face(h, true) });
     }
+    // whoever had the lantern last night goes to bed when the others get up
+    if (S.nights?.includes(p)) u = home(u, max(0.1, 0.33 + 0.05 * this.r() - u), 'sleeps', 'watch');
     for (let k = 0; k < 26 && u < last; k++) {
       const m = meets[0];
       if (m && m.u - u < 0.02) {
@@ -177,7 +184,7 @@ export class Daily {
         if (m.u + m.long > u) u = this.#kept(p, h, max(u, m.u - 0.004), m);
         continue;
       }
-      const gap = (m ? m.u : works ? last + 0.02 : 0.84) - u,
+      const gap = (m ? m.u : works || late ? last + 0.02 : 0.84) - u,
         l = this.#wants(p, h, u, { works, stuff, baker, done, expects: m, last }),
         o = best(l, gap);
       if (!o) {
@@ -201,7 +208,7 @@ export class Daily {
     this.carry = null;
     this.knows = null;
     // the evening
-    if (u < HOME && !baker) {
+    if (u < HOME && !baker && !late) {
       const o = this.#evening(p, h, u);
       if (o) u = o;
     }
@@ -273,11 +280,13 @@ export class Daily {
     if (u < 0.3 && !done.has('sick') && this.since(p, 'tavern') === 1 && hash(p.id, s.d, 6105) < 0.3) here('sick', 'ale', 1, 0.006, { at: [1.1, 1.5] }); // prettier-ignore
     // ---- noon
     if (u > NOON - 0.035 && u < NOON + 0.1 && !done.has('ate')) {
-      const poor = h.bread < h.folk.length * 0.5 && h.coin < 1.5,
+      const post = h.trade === 'guard' && done.has('gate') && h.bread >= 1,
+        poor = h.bread < h.folk.length * 0.5 && h.coin < 1.5,
         stalls = s.market && !s.shut && !works && h.coin > 8 && this.stalls.length,
         urge = 0.9,
         ate = o => l.push({ ...o, task: 'ate', urge });
       if (poor) ate({ long: 0.015, does: v => this.#does(p, v, front(1, 1.6), 0.015, 'fasts', 'poor', { yaw: face }) }); // prettier-ignore
+      else if (post) ate({ long: EAT, far: 0.01, does: v => this.#does(p, v, this.#post(), EAT, 'packed', 'post', { yaw: 'gutter', gear: 'none' }) }); // prettier-ignore
       else if (works && (baker || !others.some(q => !ill(q)) || (expects && expects.u - u < 0.06))) ate({ long: EAT, does: v => this.#does(p, v, front(0.8, -0.6), EAT, 'counter', expects && !baker ? 'customer' : 'alone', { yaw: face }) }); // prettier-ignore
       else if (stalls && this.r() < 0.4 + (h.bread < h.folk.length ? 0.3 : 0)) {
         const at = this.stalls[floor(this.r() * this.stalls.length)];
@@ -285,6 +294,8 @@ export class Daily {
       } else ate({ long: EAT + 0.01, does: v => this.#does(p, v, S.door(h), EAT + 0.01, 'lunch', 'hungry', { in: true, room: 'table' }) }); // prettier-ignore
     }
     // ---- the work
+    if (S.nights?.includes(p) || (h.trade === 'guard' && S.head(h) === p)) this.#guards(p, h, u, { l, done, there, here });
+    if (S.rank(h) === 'seat' && S.head(h) === p) this.#lets(p, h, { done, there, here });
     if (h.trade === 'weaver' && (d.made ?? 0) >= 2 && !done.has('treads'))
       here('treads', 'trade', 0.46, 0.03, { at: [1.2, -1.6] }); // what has come off the loom
     if (stuff && !baker) {
@@ -334,6 +345,67 @@ export class Daily {
       there('browses', 'market', 0.25 + 0.25 * this.#leans(p, 'browses'), near(at, 1.7, p.id + 1), 0.015, { yaw: look(at) }); // prettier-ignore
     }
     return l;
+  }
+  // Where the guard of a street stands by day: inside the gate, where everybody comes past.
+  #post() {
+    return this.S.within(7, 3);
+  }
+  // Somebody of the guard by day. Whoever was out all night stands there for an hour or two, the others until it gets dark; what has happened on the street comes before that.
+  #guards(p, h, u, { l, done, there, here }) {
+    const { S, s } = this,
+      spear = { gear: 'spear', yaw: 'any' },
+      tired = S.nights?.includes(p);
+    // one of them asks, and not every one who carries a spear
+    const asked = e => this.asked.has(e.id) || Object.values(s.people).some(o => o.been?.['t' + e.id]),
+      e = this.stolen.find(e => s.people[e.by].home !== h.id && !asked(e)),
+      q = e && S.of(s.people[e.by]);
+    if (tired && !done.has('reports') && this.stolen.some(e => s.d - e.day < 1.5)) there('reports', 'theft', 0.72, S.town(0.4), 0.014, spear); // prettier-ignore
+    if (q && q.home !== null && !done.has('inquires')) there('inquires', 'theft', 0.7, S.front(q, 1.9, 0.9), 0.016, { gear: 'spear', yaw: S.face(q, true), of: s.people[e.by].name }, 't' + e.id, v => this.asked.add(e.id) && this.#in(q) && this.#meet(this.#in(q), v, 0.016, 'answers', 'theft', p.name)); // prettier-ignore
+    const loud = !done.has('warns') && S.houses.find(q => q !== h && q.home !== null && q.due?.words === s.d - 1 && this.since(p, 'w' + q.id) > 20);
+    if (loud) there('warns', 'words', 0.5, S.front(loud, 1.9, 0.9), 0.01, { gear: 'spear', yaw: S.face(loud, true), of: S.head(loud).name }, 'w' + loud.id, v => this.#in(loud) && this.#meet(this.#in(loud), v, 0.01, 'answers', 'words', p.name)); // prettier-ignore
+    if (!done.has('oils') && this.since(p, 'oils') > 5) here('oils', 'rust', 0.48, 0.02, { at: [1, 1.5] }, 'oils'); // prettier-ignore
+    if (u > 0.72) return;
+    if (!done.has('patrols')) {
+      const why = this.stolen.length ? 'theft' : s.market && !s.shut ? 'market' : 'day',
+        side = hash(p.id, s.d, 6106) < 0.5 ? -1.7 : 1.7,
+        { long } = S.set.along;
+      l.push({ task: 'patrols', why, urge: why === 'day' ? 0.4 : 0.55, long: 0.03, far: 0.03, does: v => {
+        for (const k of [0.3, 0.6, 0.9, 0.5]) v = this.#does(p, v, S.on(side, long * k), 0.005, 'patrols', why, { ...spear, slow: 1 });
+        return v;
+      } }); // prettier-ignore
+    }
+    const n = tired ? 1 : 4;
+    if (!done.has('gate' + n)) {
+      const long = 0.06 + 0.05 * this.r();
+      l.push({ task: 'guards', again: true, urge: done.has('gate') ? 0.47 : 0.62, long: 0.03, far: 0.01, does: v => {
+        for (let i = 1; i <= n; i++) if (!done.has('gate' + i)) { done.add('gate' + i).add('gate'); break; }
+        return this.#does(p, v, this.#post(), max(0.03, min(long, v < NOON - 0.03 ? NOON - v : 1, 0.78 - v)), 'guards', s.market ? 'market' : 'gate', { gear: 'spear', yaw: 'gutter' });
+      } }); // prettier-ignore
+    }
+  }
+  // Whoever has houses to let, and the reckoner.
+  #lets(p, h, { done, there, here }) {
+    const { S, s } = this,
+      day = ((s.d % 8) + 8) % 8,
+      own = S.owns(h),
+      let_ = own.map(o => S.houses.find(q => q.home === o.i)).filter(q => q && q !== h);
+    if (h.trade === 'reckoner') {
+      if (!done.has('reports') && s.log.some(e => e.kind === 'counted' && floor(e.day) === s.d - 1)) there('reports', 'counted', 0.7, S.town(0.6), 0.03, { yaw: 'any' }); // prettier-ignore
+      if (!done.has('accounts') && this.since(p, 'accounts') > 1) here('accounts', 'wall', 0.58, 0.05, { in: true }, 'accounts'); // prettier-ignore
+    }
+    if (!let_.length) return;
+    // the day on which everybody who rents pays; what each owes is reckoned at night
+    if (day === S.RENTDAY) {
+      const q = let_.find(q => !(q.late > 0) && !done.has('rent' + q.id));
+      if (q && [...done].filter(k => k.startsWith('renth')).length < 6) there('collects', 'rent', 0.75, S.front(q, 1.9, 0.9), 0.007, { yaw: S.face(q, true), of: S.head(q).name }, null, v => { done.add('rent' + q.id).delete('collects'); const o = this.#in(q); if (o) this.#meet(o, v, 0.007, q.coin >= S.rent ? 'pays' : 'answers', 'rent', p.name); }); // prettier-ignore
+    } else if (!done.has('accounts') && day === (S.RENTDAY + 1) % 8) here('accounts', 'rents', 0.6, 0.03, { in: true }, 'accounts'); // prettier-ignore
+    // something is broken in one of them
+    const b = !done.has('looksat') && let_.find(q => q.due?.broke && this.since(p, 'b' + q.id) > 8);
+    if (b) there('looksat', 'broken', 0.56, S.front(b, 1.7, 1.5), 0.014, { yaw: S.face(b, true), of: S.head(b).name, it: b.due.broke }, 'b' + b.id, v => { const o = this.#in(b); if (o) this.#meet(o, v, 0.014, 'shows', 'broken', p.name, { x: null }); }); // prettier-ignore
+    // and one stands empty
+    const e = !done.has('views') && own.find(o => !S.sealed(o.i) && !S.houses.some(q => q.home === o.i) && this.since(p, 'e' + o.i) > 7); // prettier-ignore
+    if (e) there('views', 'empty', 0.52, S.front({ home: e.i }, 2, 0.5), 0.012, { yaw: S.face({ home: e.i }, true) }, 'e' + e.i); // prettier-ignore
+    if (!done.has('strolls') && hash(p.id, s.d, 6107) < 0.35) there('strolls', 'houses', 0.4, S.on(-1.3, S.set.along.long * (0.2 + 0.6 * this.r())), 0.02, { slow: 0.95, yaw: 'gutter' }); // prettier-ignore
   }
   #people(p, h, u, { done, own, there, works, others }) {
     const { S, s } = this,
@@ -548,6 +620,20 @@ export class Daily {
         q.coin -= n;
         break;
       }
+      // whoever is that sort has it mended, and pays for it
+      case 'looksat': {
+        const q = s.houses[x.slice(1)];
+        saw();
+        if (!q?.due?.broke) break;
+        const pays = p.kind > 0.45 && h.coin >= 6;
+        if (pays) S.spends(h, 1), delete q.due.broke; // prettier-ignore
+        q.likes[h.id] = max(-1, min(1, (q.likes[h.id] ?? 0) + (pays ? 0.06 : -0.03)));
+        break;
+      }
+      case 'inquires':
+      case 'warns':
+      case 'oils':
+      case 'views':
       case 'gossips':
       case 'listens':
         saw();

@@ -3066,12 +3066,17 @@ export class World {
           against: B,
           won: won ? c.folk : B,
           who: [A[0].id, D[0]?.id].filter(Boolean),
+          lines: [c.who.slice(), D.map(p => p.id)], // who stood there on either side
         },
         [...c.why, s.folks[c.folk].why[B]],
         take ? 3 : 2,
       );
     c.last = e;
-    const lost = [...this.#hurt(A, won ? 0.22 : 0.6, e, B), ...this.#hurt(D, won ? 0.5 : 0.2, e, c.folk)];
+    // where nobody can stand up to them nobody of theirs is hurt
+    const lost = [
+      ...(D.length ? this.#hurt(A, won ? 0.22 : 0.6, e, B) : []),
+      ...this.#hurt(D, won ? 0.5 : 0.2, e, c.folk),
+    ];
     for (const f of [c.folk, B]) s.folks[f].weary += 0.12 + 0.1 * lost.length;
     this.#regard(B, c.folk, war ? -0.4 : -0.28, e);
     if (A[0]) A[0].esteem += won ? 0.25 : -0.1;

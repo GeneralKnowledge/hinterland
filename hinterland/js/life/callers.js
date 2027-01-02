@@ -92,7 +92,8 @@ export class Callers {
     const { g, life, s } = this,
       { village, st, woods } = g,
       t = g.date() % 1;
-    if (t < 0.03 || t > 0.66 || (t > 0.385 && village.L.feasts.coming(village.b.place(life.me))?.in === 0)) return;
+    if (t < 0.03 || t > 0.66 || (t > 0.385 && village.L.feasts.coming(village.b.place(life.me))?.in === 0))
+      return;
     if (village.within(st.x, st.z, 260) !== village.b.place(life.me)) return;
     const own = life.home,
       l = business(life.L, life.me, this.x).filter(o => !s.had.includes(o.kind) && !s.had.includes(o.p));
@@ -101,15 +102,25 @@ export class Callers {
         b = woods.people.list.find(q => q.world === village.world && q.p.id === n && !q.dead && !q.party);
       if (b?.fray || b?.down || g.following.at.has(n)) continue;
       // somebody of one's own house comes out after one; others from where they are, or out of their own door
-      const from = o.kind === 'table' && D(own, st) < 30 ? { ...village.door(life.h) } : b ? { x: b.x, z: b.z } : village.door(village.L.home(o.p)); // prettier-ignore
+      const from = ['table', 'begs'].includes(o.kind) && D(own, st) < 30 ? { ...village.door(life.h) } : b ? { x: b.x, z: b.z } : village.door(village.L.home(o.p)); // prettier-ignore
       if (from.rough || D(from, st) > FAR) continue;
       const body = b?.p ?? village.world.s.people[n];
       if (!body) continue;
-      if (!b && D(from, st) < 14 && o.kind !== 'table') continue; // not out of thin air
+      if (!b && D(from, st) < 14 && !['table', 'begs'].includes(o.kind)) continue; // not out of thin air
       s.had.push(o.kind, o.p);
       s.n++;
       s.next = this.#gap();
-      this.now = { ...o, n, b: body, x: from.x, z: from.z, yaw: b?.yaw ?? from.yaw ?? 0, v: 0, t: 0, wait: WAITS };
+      this.now = {
+        ...o,
+        n,
+        b: body,
+        x: from.x,
+        z: from.z,
+        yaw: b?.yaw ?? from.yaw ?? 0,
+        v: 0,
+        t: 0,
+        wait: WAITS,
+      };
       return;
     }
     s.next = 15;
@@ -234,7 +245,14 @@ export function round(a, z, things) {
   if (free(a, z)) return z;
   // from z backwards, until somewhere is reached that can be seen from a
   const spots = l
-      .flatMap(o => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => o.out([i * (o.half[0] + 0.25), j * (o.half[1] + 0.25)]))) // prettier-ignore
+      .flatMap(o =>
+        [
+          [1, 1],
+          [1, -1],
+          [-1, -1],
+          [-1, 1],
+        ].map(([i, j]) => o.out([i * (o.half[0] + 0.25), j * (o.half[1] + 0.25)])),
+      ) // prettier-ignore
       .filter(p => !l.some(o => within(o, p)))
       .map(p => ({ p, v: Infinity, done: false })),
     from = { p: z, v: 0 };
@@ -245,7 +263,9 @@ export function round(a, z, things) {
       const v = now.v + far(now.p, s.p);
       if (!s.done && v < s.v && free(now.p, s.p)) s.v = v;
     }
-    now = spots.filter(s => !s.done && s.v < Infinity).sort((p, q) => p.v + far(a, p.p) - q.v - far(a, q.p))[0];
+    now = spots
+      .filter(s => !s.done && s.v < Infinity)
+      .sort((p, q) => p.v + far(a, p.p) - q.v - far(a, q.p))[0];
   }
   return z;
 }

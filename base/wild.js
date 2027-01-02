@@ -3,6 +3,7 @@
 // How they look is in bodies.js. Deer and wolves are in beasts.js. Off until a game makes one.
 import { Bodies } from './bodies.js';
 import { hash, smooth } from './random.js';
+import { within } from './paces.js';
 import { Owls } from './owls.js';
 import { Squirrels } from './squirrels.js';
 import { habit, begin, busy, drop, post } from './atease.js';
@@ -469,7 +470,7 @@ export class Wild {
       }
     } else if (b.mood === 'charge') {
       to_ = way(b, who);
-      v = b.off > 0 ? 0 : 7.6;
+      v = b.off > 0 ? 0 : 12; // nobody outruns one: 48 km/h, and it is at that after some twenty metres
       b.off = Math.max(0, (b.off ?? 0) - dt);
       up = b.off > 0.9 ? 0.7 : 0;
       low = 0.35;
@@ -732,7 +733,7 @@ export class Wild {
     const off = wrap(to_ + (v ? (b.turn ?? 0) : 0) - b.yaw);
     b.yaw += off * (1 - Math.exp(-dt * (v > 3 ? 4 : v ? 1.8 : 2.4)));
     b.bank = to(b.bank, v > 3 ? -off * 0.15 : 0, dt * 4);
-    b.v = to(b.v, v * (1 - 0.9 * (b.up ?? 0)), dt * 2.4);
+    b.v = within(b, to(b.v, v * (1 - 0.9 * (b.up ?? 0)), dt * 2.4), dt);
     b.x -= Math.sin(b.yaw) * b.v * dt;
     b.z -= Math.cos(b.yaw) * b.v * dt;
     b.y = to(b.y, land.h(b.x, b.z), dt * 14);

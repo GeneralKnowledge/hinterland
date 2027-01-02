@@ -157,6 +157,22 @@ function stall(b, trade) {
   WARES[trade](b);
 }
 
+// A quilt with two asleep under it, from the chin to past the feet: it lies over them in one piece, down both sides of the bed. Their heads are at +z.
+export function cover(b) {
+  const red = { ...rag(3), ...no },
+    X = [-0.56, -0.53, -0.4, -0.2, -0.07, 0, 0.07, 0.2, 0.4, 0.53, 0.56],
+    Z = [-1.02, -0.9, -0.65, -0.35, -0.05, 0.25, 0.48, 0.6],
+    along = [0.25, 0.31, 0.42, 0.44, 0.45, 0.42, 0.34, 0.27], // feet, knees, hips, hands, shoulders
+    high = (i, j) => (i % 10 === 0 ? -0.24 - 0.03 * (j % 2) : along[j] * [0, 0.45, 0.86, 1, 0.84, 0.74][i < 6 ? i : 10 - i] + 0.008 * ((i * 3 + j * 5) % 4)), // prettier-ignore
+    at = (i, j, up) => [X[i], high(i, j) + up, Z[j]];
+  for (let j = 0; j < Z.length - 1; j++)
+    for (let i = 0; i < X.length - 1; i++) {
+      const last = j === Z.length - 2, // the sheet, turned over it
+        q = up => [at(i, j, up), at(i + 1, j, up), at(i + 1, j + 1, up), at(i, j + 1, up)];
+      b.hex([...q(-0.03), ...q(last ? 0.014 : 0)], last ? { ...rag(5), ...no } : { ...red, seed: 0.3 });
+    }
+}
+
 export class Look {
   constructor(city, life) {
     Object.assign(this, { city, life });
@@ -165,7 +181,7 @@ export class Look {
     this.used = {};
     this.pools = {};
     this.stalls = {};
-    this.lamps = [0, 1, 2].map(() => [0, -99, 0, 0, 0]); // two lanterns and the oven's mouth, among the lamps of the city
+    this.lamps = [0, 1, 2].map(() => [0, -99, 0, 0, 0]); // two lanterns, and the oven's mouth or the red lantern, among the lamps of the city
     this.on = true;
     city.stage?.soon?.(new THREE.Mesh(new THREE.BufferGeometry(), foul(city.stage, this.uFoul)));
   }
@@ -250,7 +266,7 @@ export class Look {
       barber = S.set.wounds?.() ? S.barber.who?.home : null,
       sig = set.homes.map(o => {
         const h = S.houses.find(h => h.home === o.i);
-        return h ? S.rank(h)[0] + h.trade[0] + (S.owns(h).length > 0) + (h.id === barber) : '-';
+        return h ? S.rank(h)[0] + h.trade[0] + (S.owns(h).length > 0) + (h.id === barber) + (S.bawdy.is(h) ? 1 + S.bawdy.open : '') : '-'; // prettier-ignore
       });
     if (this.sig === sig.join()) return;
     this.sig = sig.join();
@@ -320,6 +336,23 @@ export class Look {
         for (const [x, z] of [[-1.4, -1.3], [-1.1, -1.3], [-1.4, -1.6], [-1.1, -1.6]]) stick(p, [x, 0, z], [x, 0.42, z], 0.022); // prettier-ignore
         bucket(put(p, -1.85, 0, -1.2), true);
       }
+      if (S.bawdy.is(h)) {
+        // the red lantern on its arm, two cloths beside the door, and a bench with a cushion for whoever waits for the evening
+        const iron = { mat: IRON, ...no },
+          X = 1.15,
+          Z = -0.85;
+        stick(p, [X, 2.85, 0], [X, 2.85, Z - 0.12], 0.024, iron);
+        stick(p, [X, 2.5, 0], [X, 2.84, Z * 0.7], 0.014, iron);
+        stick(p, [X, 2.85, Z], [X, 2.7, Z], 0.008, iron);
+        const lit = S.bawdy.open ? { mat: GLOW, course: 0.4, ...no } : rag(3);
+        p.block(X, 2.3, Z, 0.25, 0.34, 0.25, lit).block(X, 2.64, Z, 0.33, 0.04, 0.33, iron).block(X, 2.68, Z, 0.16, 0.05, 0.16, iron).block(X, 2.26, Z, 0.3, 0.04, 0.3, iron); // prettier-ignore
+        for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) p.block(X + i * 0.128, 2.3, Z + j * 0.128, 0.02, 0.34, 0.02, iron); // prettier-ignore
+        for (const i of [-1, 1]) {
+          p.block(i * 0.78, 1.95, -0.1, 0.3, 0.5, 0.07, rag(3)).block(i * 0.84, 0.7, -0.1, 0.17, 1.3, 0.07, rag(3, { seed: 0.3 })); // prettier-ignore
+        }
+        stick(p, [-1.05, 2.47, -0.12], [1.0, 2.47, -0.12], 0.018, w);
+        p.block(-2.0, 0.4, -0.5, 1.1, 0.06, 0.36, w).block(-2.4, 0, -0.5, 0.07, 0.4, 0.3, w).block(-1.6, 0, -0.5, 0.07, 0.4, 0.3, w).block(-2.1, 0.46, -0.5, 0.55, 0.09, 0.34, rag(3, { tx: 0.9 })); // prettier-ignore
+      }
       if (h.trade === 'baker') {
         // the board under a small roof, and wood for the oven
         p.block(1.9, 0.82, -1.25, 2.3, 0.07, 0.75, w);
@@ -363,7 +396,8 @@ export class Look {
     return [at.x + x, at.y + this.y(x, z) + up, at.z + z];
   }
   // people: [{ m, o, more, load, tall }] whoever of the street is out of doors, with where they are now; near: how far the eye is from the street.
-  show(people, near, u, dt) {
+  // abed: where two lie under one cover, if a door stands open behind which somebody does.
+  show(people, near, u, dt, abed) {
     const { life } = this,
       S = life.street,
       { s } = S,
@@ -383,6 +417,7 @@ export class Look {
       this.doors();
       this.#stalls(dt);
       this.#things(people, u);
+      if (abed) this.one('cover', cover, abed.x, abed.y, abed.z, abed.yaw);
     }
     for (const k in this.pools)
       this.pools[k].forEach((m, i) => (m.o.visible = on && i <= (this.used[k] ?? -1)));
@@ -439,6 +474,12 @@ export class Look {
           f = S.front(b, 0, 1.9);
         Object.assign(l, [f[0], this.y(...f) + 1.4, f[1], 0.7 + 0.05 * Math.sin(u * 9000), 0.6]);
       }
+    }
+    if (S.bawdy.open) {
+      const [x, z, yaw, y] = this.wall(S.home[S.bawdy.house.home]),
+        c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      Object.assign(this.lamps[2], [x + 1.15 * c - 0.95 * s, y + 2.2, z - 1.15 * s - 0.95 * c, 0.6, 0.55]);
     }
     S.houses.filter(h => h.home === null).forEach(h => this.one('bed', b => { b.block(0, 0, 0, 1.5, 0.12, 0.75, { mat: STRAW, ...no }).block(0.1, 0.1, 0, 1.2, 0.07, 0.7, rag(8, { yaw: 0.1 })); woven(put(b, 1.05, 0, 0.1), 0.3, { form: 'market' }); }, ...this.here(...S.nook(h)), S.nook(h)[0])); // prettier-ignore
     const lit = []; // lanterns that are carried

@@ -80,7 +80,13 @@ export class Wolves {
       const g = this.genes(w),
         p = paint('wolf', g, !!w.sex),
         t = traits('wolf', g);
-      this.#made.set(w, (m = { ...t, look: { ...p, coat: p.coat === GREY ? 0 : p.coat + 1, pace: t.pace } }));
+      this.#made.set(
+        w,
+        (m = {
+          ...t,
+          look: { ...p, coat: p.coat === GREY ? 0 : p.coat + 1, pace: t.pace, top: t.top, from: t.from },
+        }),
+      );
     }
     return m;
   }
@@ -238,7 +244,7 @@ export class Wolves {
         return;
       }
     }
-    b.job = { x: m.x, z: m.z, stop: 1, v: 9.2 * this.made(w).pace };
+    b.job = { x: m.x, z: m.z, stop: 1, v: this.made(w).top };
     if (D(m, b) < 2 && t - (this.bit.get(w.id) ?? -9) > BITES) {
       this.bit.set(w.id, t);
       const yaw = atan2(b.x - m.x, b.z - m.z);

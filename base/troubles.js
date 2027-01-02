@@ -187,7 +187,7 @@ export class Troubles {
     if (fact === 'held') {
       const p = this.one(this.folk(node));
       this.#asks(t, 'keeper', p, { owes: 4 + Math.floor(6 * this.r()) });
-      this.#note(t, 'held', { by: node, to: b.id, name: m.n });
+      this.#note(t, 'held', { by: node, to: b.id, name: m.n, soul: m.i });
     }
     return t;
   }
@@ -295,7 +295,7 @@ export class Troubles {
       if (late && !(t.fed > this.day)) return this.dies(t);
     }
     if (t.fact === 'held' && late) {
-      this.#note(t, 'let go', { by: t.node, to: b.id, name: m.n });
+      this.#note(t, 'let go', { by: t.node, to: b.id, name: m.n, soul: m.i });
       this.bands.shun(b, t.node, this.day + 40, { id: t.cause ?? t.e }); // for what began it, not a new reason each time
       return this.end(t, 'freed', t.node);
     }
@@ -348,7 +348,7 @@ export class Troubles {
   dies(t) {
     const b = this.band(t);
     b.men = b.men.filter(m => m.i !== t.i);
-    this.#note(t, 'died out there', { name: t.name });
+    this.#note(t, 'died out there', { name: t.name, soul: t.i });
     this.end(t, 'dead');
     this.trade.residents.mourns(t.i, 'the wild');
   }
@@ -358,7 +358,7 @@ export class Troubles {
       m = this.man(t);
     b.men = b.men.filter(o => o !== m);
     b.sure = clamp(b.sure - 0.05);
-    this.#note(t, 'came in from the wild', { to: m.from, name: m.n, what: 'homesick' });
+    this.#note(t, 'came in from the wild', { to: m.from, name: m.n, soul: m.i, what: 'homesick' });
     this.end(t, 'home', by);
     this.bands.back(m);
   }
@@ -445,7 +445,7 @@ export class Troubles {
       N.folk = Math.max(0, N.folk - 1);
     }
     b.men.push(m);
-    this.#note(t, 'gone wild', { by: t.node, to: b.id, name: p.name, n: 1, what: t.why === 'hungry' ? 'hungry' : 'followed' }); // prettier-ignore
+    this.#note(t, 'gone wild', { by: t.node, to: b.id, name: p.name, ...this.trade.residents.soul(m), n: 1, what: t.why === 'hungry' ? 'hungry' : 'followed' }); // prettier-ignore
     this.end(t, 'went', by);
   }
   // A place and a band come to terms: so much grain put out, and nothing taken.

@@ -141,7 +141,8 @@ test('what is told of it on the road is what happened, with everybody by name', 
 });
 test('when a master with a family dies, one of them who can do the work has it, or it is shut', () => {
   const as = {};
-  let shut = 0;
+  let shut = 0,
+    early = 0;
   for (let seed = 1; seed < 13; seed++) {
     const S = street(seed);
     live(S, YEAR * 3);
@@ -161,10 +162,21 @@ test('when a master with a family dies, one of them who can do the work has it, 
       as[e.as] = (as[e.as] ?? 0) + 1;
       assert.equal(S.head(h).id, e.by);
       assert.equal(h.trade, trade);
-      assert.ok(S.learn.skill(S.head(h), trade) > 0.5, 'they know how it is done');
+      const knew = S.learn.skill(S.head(h), trade);
+      if (!e.early) assert.ok(knew > 0.5, 'they know how it is done');
+      else {
+        // nobody else was left: they get less done, and learn it by doing it
+        early++;
+        assert.ok(knew >= 0.3 && knew < 0.55 && S.learn.done(h) < 1);
+        const { by } = e;
+        live(S, 20);
+        if (S.s.houses[h.id] && h.trade === trade && S.head(h)?.id === by)
+          assert.ok(S.learn.skill(S.head(h), trade) > knew);
+      }
     }
     live(S, 30);
   }
   assert.ok(Object.keys(as).length >= 2, JSON.stringify(as));
   assert.ok(shut > 2, `${shut} are shut`);
+  assert.ok(early > 0, 'somebody had to, too early');
 });

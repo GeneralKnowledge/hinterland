@@ -804,3 +804,34 @@ Reuben, 1 January 2027: the screen and the menus have been neglected.
 - Whatever changes hands does so on one kind of page (`base/exchange.js`): theirs on the left, yours on the right, prices in a column, and the coin always in sight. What costs
   something is opened before it is bought. What cannot be had is there all the same, pale, and says why. The shops, the merchant's cart and the chest at home use it; a new shop
   or chest should too.
+
+## What happened, what points to it, what is believed, what is known (1 January 2027)
+
+Reuben, 1 January 2027, after reading stories the world had made by itself: "Don't make Hinterland better at inventing stories. Make it better at remembering, misunderstanding,
+discovering and responding to the stories that have already happened." And: the truth must not always come out. Sometimes it never does.
+
+- **Somebody who dies is the one who went out.** A farm lost somebody, and the sentence took the first name of its list: so Alden died seven times and was seen in between. Whoever is met,
+  written down and missed is one person from the first word to the last, by id.
+- **Who was what stands in one table** (`base/roles.js`). `by`, `to` and `name` mean something else from one kind of deed to the next, and every reader used to guess.
+- **A deed is never changed.** Not by a second blow on the same day either: that it became a beating is a deed of its own that names the first. What is found out later is a later deed.
+- **Four things are kept apart** (`base/evidence.js`): the deeds, which nobody in the land can read; what somebody has seen or can count; what they believe, which may be wrong, and gets less sure
+  with every mouth; and what they know. Nobody can pass on what has not reached them. Where only whoever did it knows, it nearly always stays as it is.
+- **No detectives.** Somebody of the same house notices, or a neighbour stood near. They let it be, tell one other, say it to somebody's face, or stand up where it is believed and are not heard.
+  One who was there is mostly not enough against a whole place, and less when somebody is dead of it. Most give up.
+- **Whoever plays is one of them.** Somebody who knows asks them what to do, or tells them, and they may be disbelieved like anybody.
+
+## Things that stay the same thing (1 January 2027)
+
+- Most things are a number in a store, and stay one. A few have a past of their own: presents that lay on a step, something that was found, a sword with a name, and in the villages whatever is small
+  and somebody's. Those keep every hand they went through, with the deed by which they went on.
+- **To know it again is not to understand it.** Whoever sees it knows whose it was. How it came there they have to ask, and they hear what the other knows, which is often only "I paid for it".
+- **What was left by somebody is not for sale,** until there is no bread. One thing for each of the dead is enough, and only where somebody was fond of them.
+- A keepsake does not wear out. It may be lost, stolen or sold, and then that is a deed.
+
+## A shop that outlives its people: what Reuben asked of it (1 January 2027)
+
+- **Nothing comes or goes with the shop.** What a city has in store is the city's. What the one who has it owes stays with their house, and a buyer pays the family.
+- **Too early is possible.** With nobody else left, somebody who was still learning takes it, gets less done and learns it by doing it. While the master lives they wait.
+- **It shuts** for want of custom, for want of anybody, and where there is no wood or iron to work with.
+- **Something else may begin there,** after weeks or after years, by somebody who knows it and finds too little of it in the city.
+- **The name sticks.** Whoever had it for eight years is whose place it is in everybody's mouth, until somebody has had it for longer.

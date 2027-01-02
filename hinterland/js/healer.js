@@ -8,6 +8,7 @@ import { flowers, mushrooms } from 'base/cabins.js';
 import { hash } from 'base/random.js';
 import { grows, WANT } from 'lives/healer.js';
 import { hut } from './lone.js';
+import { Visitors } from './feeding.js';
 import { sample, water } from './map.js';
 import { morning } from './offland.js';
 
@@ -112,6 +113,13 @@ export class Healing {
       at = (p, look, act, gear) => ({ act, yaw: e.yawTo(p, look), gear });
     this.guest = null;
     this.reach = {};
+    // Morning and evening they throw out what they can spare for whatever lives round the hut (feeding.js). It comes whether they do or not.
+    const fed = spot([q.yard[0] - 1.6, q.yard[1] + 0.8]);
+    this.feed = { x: fed[0], z: fed[1], windows: [] };
+    const scatter = (from, long) => {
+      add(from, fed, { act: 'scatter', yaw: e.yawTo(fed, [fed[0] - 1, fed[1] + 1]) });
+      this.feed.windows.push([from, from + long]);
+    };
     if (this.g.village.b.get(sim.id).ill) return l;
     const { call, round } = sim.s;
     const early = morning(this.g.edge.loners, e);
@@ -145,6 +153,8 @@ export class Healing {
         t = go + 0.02;
       }
     } else {
+      scatter((t += 0.003), 0.03);
+      t += 0.03;
       add(t, yard, { gear: GEAR.basket });
       let was = yard;
       for (const i of round) {
@@ -185,6 +195,11 @@ export class Healing {
       if (t + 0.02 > 0.66) break;
       add((t += 0.003), p, o);
       t += long;
+    }
+    if (!call) {
+      t = Math.max(0.61, t + 0.003);
+      scatter(t, 0.04);
+      t += 0.04;
     }
     add(Math.max(0.67, t), seat, { act: 'sitting-idle', seat: 'bench', yaw: e.o.yaw });
     add(0.77, door, { in: true });
@@ -229,6 +244,8 @@ export class Healing {
     return o.ready <= this.g.village.b.day || (sim.s.round.includes(i) && part < (this.reach?.[i] ?? 0));
   }
   update(dt) {
+    // whatever they feed (feeding.js)
+    if (this.g.smalls && this.g.st) (this.visitors ??= new Visitors(this.g)).update(dt, this.sim && this.feed, this.g.date() % 1, this.g.st); // prettier-ignore
     if ((this.look -= dt) > 0) return;
     this.look = 0.5;
     const { g } = this,

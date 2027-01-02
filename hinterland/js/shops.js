@@ -3,8 +3,9 @@
 // were married to, somebody else of the family, or whoever pays for it (base/succession.js); and when nobody wants it, or nobody who wants it can do the work, it closes. Then
 // after a while somebody begins there with whatever the city has too little of. So the trades of a city change, and no shop is there for ever.
 // Kept in trade.s.thousand[city].shops: { place: { c: what is made there, since, from: [[who had it before, how it went on from them, day]], p: a partner, ap: [[who learns there, since, the day they
-//   knew it or null, the house they come from]], shut: the day it closed, was: who had it then } }
-import { LONG, custom, follows, lacks } from 'base/succession.js';
+//   knew it or null, the house they come from]], shut: the day it closed, was: who had it then, k: how good whoever has it is, where that is not
+//   yet all there is to know, called: [whose name has stuck to it, for how many years they had it] } }
+import { FIT, LONG, custom, does, follows, lacks } from 'base/succession.js';
 import { because } from 'base/ledger.js';
 import { hash } from 'base/random.js';
 
@@ -12,6 +13,8 @@ const { floor, max, min } = Math,
   YEAR = 96,
   WEEK = 8,
   BEFORE = 4, // how many of those who had it are remembered
+  STICKS = 8, // years somebody has to have had it until the place is called after them, whoever works there by then
+  NEEDS = { carpenter: 'wood', cooper: 'wood', fletcher: 'wood', smith: 'iron' }, // what cannot be made out of nothing
   // what a city makes, and how many of each it wants for a hundred people
   KINDS = { carpenter: 1.3, cooper: 0.9, weaver: 1.5, potter: 0.9, mason: 1, cobbler: 1.5, fletcher: 0.5, smith: 1, butcher: 1.1, spinner: 1, cook: 1.3, mercer: 0.9 }, // prettier-ignore
   STALL = { stall: 9.6 },
@@ -77,6 +80,20 @@ export class Shops {
   }
   price(c) {
     return c === 'stall' ? 6 : 10;
+  }
+  // And how much of it gets done by whoever has it now, with what there is to make it of: [0 to 1, what is missing].
+  busy(i) {
+    const o = this.s[i],
+      g = NEEDS[o.c],
+      has = g ? (this.city.N?.stock?.[g] ?? 99) : 99, // the city's own, from which its workshops live (trade.js)
+      got = min(1, 0.2 + has / 12);
+    return [this.custom(o.c) * does(o.k ?? 1) * got, got < 0.6 ? g : null];
+  }
+  // Whose name the place has, if that is not whoever works there: somebody who had it for a good part of their life. It takes somebody who has it for longer to change that.
+  #named(i, was) {
+    const o = this.s[i],
+      years = floor((this.day - (o.since ?? 300)) / YEAR);
+    if (years >= STICKS && years >= (o.called?.[1] ?? 0)) o.called = [was, years];
   }
 
   // ---- who learns
@@ -197,7 +214,12 @@ export class Shops {
       for (const c of this.#hands(o.c, i).slice(0, 2)) if (!list.some(q => q.p === c.p)) list.push(c);
     const pupil = this.#pupil(i);
     if (pupil) list.push(pupil);
-    return follows(list, { custom: HOUSES[i] ? 1 : this.custom(o.c, 0), price, r: () => this.r() });
+    return follows(list, {
+      custom: HOUSES[i] ? 1 : this.custom(o.c, 0),
+      price,
+      old: was.how === 'retired',
+      r: () => this.r(),
+    });
   }
   // Who has learned something and waits for a bench.
   #hands(c, not) {
@@ -234,14 +256,17 @@ export class Shops {
       home = houses.homes[was.house],
       // whoever is left of the old house is paid: now, or in the years to come
       left = home && c.as !== 'child' && c.as !== 'spouse' && c.as !== 'kin' ? houses.grown(home).filter(q => q !== p)[0] : null; // prettier-ignore
+    this.#named(i, was.name);
     if (was.how === 'retired') this.city.moves(was.p, -1);
     this.forgets(p);
     city.moves(p, i);
     o.from = [...(o.from ?? []), [was.name, c.as, this.day]].slice(-BEFORE);
     o.since = this.day;
+    if (c.skill < 1 && !c.hand) o.k = Math.round(100 * c.skill) / 100;
+    else delete o.k;
     for (const a of o.ap ?? []) if (houses.has(a[0]) && houses.of.get(a[0]) !== houses.of.get(p) && c.as === 'buyer') houses.joins(a[0], houses.of.get(p)); // prettier-ignore
     houses.notes(houses.house(p), 'shop', name, o.c);
-    const e = this.#note('took over the shop', { by: city.id(p), name, what: o.c, as: c.as, of: was.name, how: was.how, w: made(i) ? 1 : 2 }); // prettier-ignore
+    const e = this.#note('took over the shop', { by: city.id(p), name, what: o.c, as: c.as, of: was.name, how: was.how, ...(c.skill < FIT && c.as !== 'spouse' && { early: 1 }), w: made(i) ? 1 : 2 }); // prettier-ignore
     if (left && T) {
       const n = this.price(o.c);
       if (c.as === 'buyer') {
@@ -258,13 +283,22 @@ export class Shops {
     const { houses } = this,
       o = this.s[i],
       learn = o.ap ?? [];
+    this.#named(i, was.name);
     o.shut = this.day;
     o.was = was.name;
+    delete o.k;
     delete o.p;
     delete o.ap;
     for (const [p, , , from] of learn) if (houses.has(p) && houses.homes[from]?.f.length && houses.of.get(p) !== from) houses.joins(p, from); // prettier-ignore
     if (HOUSES[i]) return; // there is somebody there again within days, and nobody makes anything of it
-    this.#note('closed the shop', { name: was.name, what: o.c, how: was.how, for: why, w: 1 });
+    this.#note('closed the shop', {
+      name: was.name,
+      soul: this.city.id(was.p),
+      what: o.c,
+      how: was.how,
+      for: why,
+      w: 1,
+    });
   }
   // Too old for it.
   retires(i, p) {
@@ -311,12 +345,13 @@ export class Shops {
       } else if (day - a[2] > YEAR && o.p !== a[0] && this.r() < 0.35 * part) city.goes(city.id(a[0]), 'a trade'); // prettier-ignore
     }
     // there is not enough to do for all of them
-    const c = this.custom(o.c);
+    if (o.k !== undefined && (o.k = Math.round(100 * (o.k + (0.8 * WEEK) / LONG)) / 100) >= 1) delete o.k; // one learns it by doing it, too
+    const [c, none] = this.busy(i);
     if (HOUSES[i] || day - (o.since ?? -YEAR) < YEAR / 2) return;
     if (this.r() > (0.01 + 0.5 * max(0, 0.22 - c)) * part) return;
     const was = { p: m, how: 'no custom', name: houses.person(m).name, house: houses.of.get(m), list: [] };
     city.moves(m, -1);
-    this.#shuts(i, was, 'no custom');
+    this.#shuts(i, was, none ? 'nothing to work with' : 'no custom');
   }
   #home([p, , , from]) {
     this.forgets(p);
@@ -333,15 +368,17 @@ export class Shops {
     const part = HOUSES[i] ? 1 : WEEK / YEAR;
     if (this.r() > 2.2 * part) return;
     const begins = (p, c) => {
+        const old = o.c;
         o.c = c;
         o.from = [...(o.from ?? []), [o.was, 'shut', o.shut]].slice(-BEFORE);
         o.since = day;
+        delete o.k;
         delete o.shut;
         delete o.was;
         this.forgets(p);
         city.moves(p, i);
         houses.notes(houses.house(p), 'shop', houses.person(p).name, c);
-        if (!HOUSES[i]) this.#note('opened a shop', { by: city.id(p), name: houses.person(p).name, what: c, w: 1 }); // prettier-ignore
+        if (!HOUSES[i]) this.#note('opened a shop', { by: city.id(p), name: houses.person(p).name, what: c, ...(o.called && { called: o.called[0] }), ...(c !== old && { was: old }), ...(shut > YEAR && { years: floor(shut / YEAR) }), w: 1 }); // prettier-ignore
       },
       kinds = i in HOUSES ? [HOUSES[i]] : made(i) ? MAKERS : ['stall'];
     const q = this.#pupil(i);
@@ -390,6 +427,7 @@ export class Shops {
       before = o.from.at(-2)?.[0],
       pupil = o.ap?.find(a => this.houses.has(a[0]));
     if (n % 6 === 3 && pupil) return `That is ${this.houses.person(pupil[0]).name}, who learns here. ${pupil[2] !== null ? 'Knows it all by now, and knows that too.' : 'Sweeps well. We will see about the rest.'}`; // prettier-ignore
+    if (n % 6 === 3 && o.called && o.called[0] !== was && o.called[0] !== this.houses.person(this.city.who(i))?.name) return any([`Everybody says: at ${o.called[0]}’s. ${o.called[0]} had it for ${o.called[1]} years, and that is that.`, `They will tell you to go to ${o.called[0]}’s. That is here. ${o.called[0]} has not been here since before ${was}.`]); // prettier-ignore
     if (n % 6 === 3 && before && before !== was) return `Before ${was} it was ${before}. I don’t know who was before that. Nobody does.`; // prettier-ignore
     if (n % 6) return null;
     return {

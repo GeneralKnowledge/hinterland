@@ -210,6 +210,7 @@ test('what the judge says is written down for the land, small things lightly, an
   assert.deepEqual(deeds.at(-1), {
     kind: 'cleared',
     name: 'poor',
+    soul: 'poor',
     by: 'Odo',
     to: 'here',
     of: 'coin',

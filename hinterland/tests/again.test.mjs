@@ -75,7 +75,10 @@ test('a town that can take no more is given up once, lies there for long, and is
     assert.deepEqual(s.why, [e.id], 'they came because it was empty');
     assert.ok(!/undefined|null|NaN/.test(told(s, name(t), '')), told(s, name(t), ''));
     assert.equal(N.again.lots.length, N.houses);
-    assert.ok(N.houses < N.again.old, 'they do not fill it');
+    assert.ok(
+      N.houses < N.again.old || N.again.old < 6,
+      'they do not fill it, unless there was hardly anything of it',
+    );
     assert.ok(lodging(N.again, 0).first && lodging(N.again, 0).w.build.roof);
   }
   assert.ok(emptied >= 4, `${emptied} given up`);

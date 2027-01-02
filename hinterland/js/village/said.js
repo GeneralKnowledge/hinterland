@@ -214,7 +214,7 @@ export class Said {
     }
     // what passes between people (lives/words.js): whoever a sentence begins with is named as the one who does something
     const parts = WORDS[e.kind]?.(e);
-    if (parts) return parts.map((x, i) => (x === 'S' || x === 'O' ? this.name(me, x === 'S' ? e.by : e.to, i ? 'to' : 'by') : x)).join('').replace(/the (hands|house) of (me|us)\b/, (_, w, x) => `${x === 'me' ? 'my' : 'our'} ${w}`).replace(/ of (me|us)\b/, (_, x) => ` of ${x === 'me' ? 'mine' : 'ours'}`); // prettier-ignore
+    if (parts) return parts.map((x, i) => (x.who ? this.name(me, x.who) : x === 'S' || x === 'O' ? this.name(me, x === 'S' ? e.by : e.to, i ? 'to' : 'by') : x)).join('').replace(/the (hands|house) of (me|us)\b/, (_, w, x) => `${x === 'me' ? 'my' : 'our'} ${w}`).replace(/ of (me|us)\b/, (_, x) => ` of ${x === 'me' ? 'mine' : 'ours'}`); // prettier-ignore
     return null;
   }
   // What a verdict goes back to, as the end of a sentence.

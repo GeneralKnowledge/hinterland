@@ -11,7 +11,8 @@ function told(L) {
   const { w } = L.b;
   for (let i = w.events.length; i-- && w.events[i].day > L.b.day - 2;) {
     const e = w.events[i];
-    if (e.kind === 'saidwhence' && e.more.how && !made.has(e) && !w.knows.some(k => k.of === e.why[1])) made.add(e);
+    if (e.kind === 'saidwhence' && e.more.how && !made.has(e) && !w.knows.some(k => k.of === e.why[1]))
+      made.add(e);
   }
 }
 const worlds = [1, 2, 3, 4, 5].map(s => run(s, 6, told, { all: true })),

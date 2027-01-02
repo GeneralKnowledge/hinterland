@@ -79,7 +79,13 @@ const KINDS = {
   owed(L, me, x) {
     const h = L.home(me);
     return L.b.w.debts
-      .filter(d => d.end === null && d.what === 'coin' && ['money', 'goods'].includes(d.kind) && [me, h].includes(now(d.owes))) // prettier-ignore
+      .filter(
+        d =>
+          d.end === null &&
+          d.what === 'coin' &&
+          ['money', 'goods'].includes(d.kind) &&
+          [me, h].includes(now(d.owes)),
+      ) // prettier-ignore
       .flatMap(d => {
         const z = now(d.owed),
           q = z?.[0] === 'h' ? L.head(z) : z,
@@ -124,9 +130,31 @@ const KINDS = {
     if (x.s.word) return [];
     const { b } = L;
     return b.w.events
-      .filter(e => e.kind === 'quarrel' && b.day - e.day < 90 && b.day > e.day && !(L.rest.settled['made up ' + e.id] > b.day - 8)) // prettier-ignore
-      .flatMap(e => [[e.by, e.to, e], [e.to, e.by, e]]) // prettier-ignore
-      .filter(([p, r]) => r?.[0] === 'p' && b.is(p) && b.is(r) && r !== me && next(L, me, p) && next(L, me, r) && L.home(p) !== L.home(r) && L.feel(p, r) < 0.2 && L.feel(p, me) > -0.15 && L.age(p) > 15 && L.age(r) > 15) // prettier-ignore
+      .filter(
+        e =>
+          e.kind === 'quarrel' &&
+          b.day - e.day < 90 &&
+          b.day > e.day &&
+          !(L.rest.settled['made up ' + e.id] > b.day - 8),
+      ) // prettier-ignore
+      .flatMap(e => [
+        [e.by, e.to, e],
+        [e.to, e.by, e],
+      ]) // prettier-ignore
+      .filter(
+        ([p, r]) =>
+          r?.[0] === 'p' &&
+          b.is(p) &&
+          b.is(r) &&
+          r !== me &&
+          next(L, me, p) &&
+          next(L, me, r) &&
+          L.home(p) !== L.home(r) &&
+          L.feel(p, r) < 0.2 &&
+          L.feel(p, me) > -0.15 &&
+          L.age(p) > 15 &&
+          L.age(r) > 15,
+      ) // prettier-ignore
       .map(([p, r, e]) => {
         const d = open(L, 'favour', me, p),
           R = x.said.name(p, r),
@@ -227,7 +255,18 @@ const KINDS = {
     return b.w.events
       .filter(e => e.by === me && ['theft', 'tookback', 'squeezed'].includes(e.kind) && b.day - e.day < 90)
       .flatMap(e => L.grown().map(q => [e, q, b.knows(q, e.id)]))
-      .filter(([e, q, k]) => k && L.believed(k).by === me && next(L, me, q) && ![e.to, L.head(e.to) ?? ''].includes(q) && L.home(q) !== e.to && L.feel(q, me) < 0.2 && L.temper(q).greedy > 0.45 && !L.rest.settled[q + ' ' + L.root(e.id)] && !b.w.debts.some(d => d.kind === 'silence' && d.why === e.id)) // prettier-ignore
+      .filter(
+        ([e, q, k]) =>
+          k &&
+          L.believed(k).by === me &&
+          next(L, me, q) &&
+          ![e.to, L.head(e.to) ?? ''].includes(q) &&
+          L.home(q) !== e.to &&
+          L.feel(q, me) < 0.2 &&
+          L.temper(q).greedy > 0.45 &&
+          !L.rest.settled[q + ' ' + L.root(e.id)] &&
+          !b.w.debts.some(d => d.kind === 'silence' && d.why === e.id),
+      ) // prettier-ignore
       .map(([e, q, k]) => {
         const v = e.to[0] === 'h' ? L.head(e.to) : e.to,
           V = v ? b.get(v).name : 'them',
@@ -257,7 +296,11 @@ const KINDS = {
       .flatMap(q => [q, ...b.members(L.home(q))].flatMap(y => L.known(y).map(k => ({ q, y, k })))) // what is said at home, children hear
       .filter(({ k }) => b.day - b.get(k.of).day < 24 && !b.knows(me, k.of) && !DAILY.includes(b.get(k.of).kind) && L.believed(k).by !== me); // prettier-ignore
     const o = l
-      .map(o => { const e = L.believed(o.k), size = SPICE[e.kind] ?? Math.max(0, -(DEEDS[e.kind] ?? 0)) + (WRONG.includes(e.kind) ? 0.3 : 0); return { ...o, e, v: size < 0.3 ? 0 : size + 0.5 * (dear(e.by) + dear(e.to)) }; }) // prettier-ignore
+      .map(o => {
+        const e = L.believed(o.k),
+          size = SPICE[e.kind] ?? Math.max(0, -(DEEDS[e.kind] ?? 0)) + (WRONG.includes(e.kind) ? 0.3 : 0);
+        return { ...o, e, v: size < 0.3 ? 0 : size + 0.5 * (dear(e.by) + dear(e.to)) };
+      }) // prettier-ignore
       .sort((p, q) => q.v - p.v)[0];
     const what = o && o.v > 0.5 && x.said.what(o.q, o.e);
     if (!what) return [];
@@ -283,7 +326,9 @@ const KINDS = {
     const h = L.home(me),
       what = EATEN.find(k => L.has(h, k) >= 6);
     return L.grown()
-      .filter(q => next(L, me, q) && L.head(L.home(q)) === q && L.lasts(L.home(q)) < 3 && L.feel(q, me) > -0.3)
+      .filter(
+        q => next(L, me, q) && L.head(L.home(q)) === q && L.lasts(L.home(q)) < 3 && L.feel(q, me) > -0.3,
+      )
       .map(q => {
         const f = tonight(L, me, x.t),
           ways = [];

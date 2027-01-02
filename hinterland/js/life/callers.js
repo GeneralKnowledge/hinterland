@@ -92,7 +92,8 @@ export class Callers {
     const { g, life, s } = this,
       { village, st, woods } = g,
       t = g.date() % 1;
-    if (t < 0.03 || t > 0.66 || (t > 0.385 && village.L.feasts.coming(village.b.place(life.me))?.in === 0)) return;
+    if (t < 0.03 || t > 0.66 || (t > 0.385 && village.L.feasts.coming(village.b.place(life.me))?.in === 0))
+      return;
     if (village.within(st.x, st.z, 260) !== village.b.place(life.me)) return;
     const own = life.home,
       l = business(life.L, life.me, this.x).filter(o => !s.had.includes(o.kind) && !s.had.includes(o.p));
@@ -109,7 +110,17 @@ export class Callers {
       s.had.push(o.kind, o.p);
       s.n++;
       s.next = this.#gap();
-      this.now = { ...o, n, b: body, x: from.x, z: from.z, yaw: b?.yaw ?? from.yaw ?? 0, v: 0, t: 0, wait: WAITS };
+      this.now = {
+        ...o,
+        n,
+        b: body,
+        x: from.x,
+        z: from.z,
+        yaw: b?.yaw ?? from.yaw ?? 0,
+        v: 0,
+        t: 0,
+        wait: WAITS,
+      };
       return;
     }
     s.next = 15;
@@ -234,7 +245,14 @@ export function round(a, z, things) {
   if (free(a, z)) return z;
   // from z backwards, until somewhere is reached that can be seen from a
   const spots = l
-      .flatMap(o => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => o.out([i * (o.half[0] + 0.25), j * (o.half[1] + 0.25)]))) // prettier-ignore
+      .flatMap(o =>
+        [
+          [1, 1],
+          [1, -1],
+          [-1, -1],
+          [-1, 1],
+        ].map(([i, j]) => o.out([i * (o.half[0] + 0.25), j * (o.half[1] + 0.25)])),
+      ) // prettier-ignore
       .filter(p => !l.some(o => within(o, p)))
       .map(p => ({ p, v: Infinity, done: false })),
     from = { p: z, v: 0 };
@@ -245,7 +263,9 @@ export function round(a, z, things) {
       const v = now.v + far(now.p, s.p);
       if (!s.done && v < s.v && free(now.p, s.p)) s.v = v;
     }
-    now = spots.filter(s => !s.done && s.v < Infinity).sort((p, q) => p.v + far(a, p.p) - q.v - far(a, q.p))[0];
+    now = spots
+      .filter(s => !s.done && s.v < Infinity)
+      .sort((p, q) => p.v + far(a, p.p) - q.v - far(a, q.p))[0];
   }
   return z;
 }

@@ -207,12 +207,16 @@ export class Trade {
       wary: 0,
     };
   }
+  // Has whoever keeps the book of this place said lately what lies there? Only with a number that it lay at: a day alone is no book.
+  #kept(N) {
+    return this.day - N.told < 2 && Number.isFinite(N.lay);
+  }
   // Two books of one store, for a place whose people somebody else looks after (own): that one says, in meals, how much could be sold and for how many days
   // there is food (15 or more: enough). Says how many meals have come on carts up to this morning, or gone, since the last time: ask once a day. At which hour makes no difference.
   stores(id, { sale, days }) {
     const N = this.s.nodes[id],
       K = N.stock,
-      known = this.day - N.told < 2,
+      known = this.#kept(N),
       came = known ? (N.came ?? 0) / RATION : 0,
       lies = days < 15 ? days / 2 : Math.min(58, 8 + (sale + came) * RATION);
     // what has come or gone since this morning is told tomorrow
@@ -1882,7 +1886,7 @@ export class Trade {
       N = s.nodes[n.id],
       K = N.stock;
     if (!N) return;
-    if (n.own && this.day - N.told < 2) {
+    if (n.own && this.#kept(N)) {
       N.came = (N.came ?? 0) + K.food - N.lay; // stores()
       N.lay = K.food;
     }
@@ -2027,7 +2031,7 @@ export class Trade {
         }
         return;
       }
-      const told = n.own && this.day - N.told < 2, // somebody else keeps the book of who lives and eats there, and what is left (stores)
+      const told = n.own && this.#kept(N), // somebody else keeps the book of who lives and eats there, and what is left (stores)
         eat = N.folk * RATION,
         room = N.houses * HOME + N.huts * HUT,
         gone =

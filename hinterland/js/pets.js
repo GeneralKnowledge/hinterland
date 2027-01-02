@@ -21,7 +21,12 @@ export const CATS = 11,
 
 export class CityPets {
   // birds(ground): what draws the pigeons
-  constructor(g, birds = ground => (g.stage.scene ? new Birds(g.stage, { max: PIGEONS, ground, perches: () => [] }) : null)) { // prettier-ignore
+  constructor(
+    g,
+    birds = ground =>
+      g.stage.scene ? new Birds(g.stage, { max: PIGEONS, ground, perches: () => [] }) : null,
+  ) {
+    // prettier-ignore
     this.g = g;
     this.birdsOf = birds;
     this.birds = null;
@@ -106,7 +111,11 @@ export class CityPets {
     const stall = c.stalls?.[floor(r * 7 * c.stalls.length) % c.stalls.length],
       gate = c.site?.gates?.[floor(r * 97) % c.site.gates.length];
     // (a stall is three metres wide: against its end, not in under the counter)
-    if (stall && r < 0.4) return beside({ x: c.at.x + stall.x + 1.9 * cos(stall.yaw ?? 0), z: c.at.z + stall.z - 1.9 * sin(stall.yaw ?? 0) }, 0.5);
+    if (stall && r < 0.4)
+      return beside(
+        { x: c.at.x + stall.x + 1.9 * cos(stall.yaw ?? 0), z: c.at.z + stall.z - 1.9 * sin(stall.yaw ?? 0) },
+        0.5,
+      );
     if (gate && r < 0.7) {
       const [x, z] = gate.at(-2.5, (r < 0.55 ? 1 : -1) * (gate.half - 0.7));
       return beside({ x: c.at.x + x, z: c.at.z + z }, 0.5);
@@ -170,14 +179,51 @@ export class CityPets {
     b.low = s.here ? 0.35 + 0.3 * sin(performance.now() / 260 + own(b.id, 9) * 6) : 0;
     if (b.kind === 'dog') b.wag = s.here ? 0.1 * sin(performance.now() / 70) : 0;
   }
+  // Whether somebody can lie at p, turned so: nothing solid under any part of them, and nobody else's bed there.
+  #clear(b, p, up) {
+    const y = up(p.x, p.z) + 0.25,
+      long = b.kind === 'dog' ? 0.55 : 0.3,
+      [fx, fz] = [-sin(p.yaw), -cos(p.yaw)];
+    for (const u of [-1, -0.5, 0, 0.5, 1])
+      for (const v of [-0.22, 0, 0.22])
+        if (this.g.stage.inWall?.(p.x + fx * u * long - fz * v, y, p.z + fz * u * long + fx * v))
+          return false;
+    // side by side they may lie close; crosswise, not
+    return [...this.cats, ...this.strays].every(o => o === b || !o.bed?.made || o.bed.high || far(o.bed, p) >= (cos(o.bed.yaw - p.yaw) > 0.99 && Math.abs((p.x - o.bed.x) * fx + (p.z - o.bed.z) * fz) < 0.2 ? 0.55 : 2 * long)); // prettier-ignore
+  }
+  // The bed as chosen may be inside a wall or a heap of jars, which is only known once the place has been built, with somebody near: then the nearest clear
+  // spot is taken. The second of a pair tries first for the other's side.
+  #makeUp(b, up) {
+    const bed = b.bed,
+      nth = this.strays.indexOf(b),
+      other = nth % 2 === 1 ? this.strays[nth - 1].bed : null,
+      turn = own(b.id, 3306) * 6.28,
+      tries = function* () {
+        if (other?.made)
+          for (const s of [1, -1]) yield { x: other.x + cos(other.yaw) * 0.6 * s, z: other.z - sin(other.yaw) * 0.6 * s, yaw: other.yaw }; // prettier-ignore
+        for (const r of [0, 0.5, 1, 1.5, 2.2, 3])
+          for (let i = 0; i < (r ? 8 : 1); i++)
+            for (let k = 0; k < 8; k++)
+              yield { x: bed.x + sin(i * 0.785) * r, z: bed.z + cos(i * 0.785) * r, yaw: turn + k * 0.785 };
+      };
+    for (const p of tries())
+      if (this.#clear(b, p, up)) {
+        Object.assign(bed, p);
+        break;
+      }
+    bed.yaw ??= turn;
+    bed.made = true;
+  }
   // Night: to bed, and curled there. A dog lifts its head at whoever comes very close.
   #sleep(b, dt, who, up) {
     const bed = b.bed;
     b.do = 'sleep';
     b.hop = b.wag = b.low = b.pitch = 0;
+    if (!bed.high && !bed.made && far(bed, who) < 45) this.#makeUp(b, up);
     if (far(b, who) > 25 && far(bed, who) > 8) Object.assign(b, { x: bed.x, z: bed.z, y: up(bed.x, bed.z) });
     if (!this.#go(b, bed, 1, dt, up) && far(b, bed) > 0.6) return;
     if (bed.high) b.y = this.city.at.y + (this.city.rampart.walk(b.x - this.city.at.x, b.z - this.city.at.z) ?? up(b.x, b.z) - this.city.at.y); // prettier-ignore
+    if (bed.made && !bed.high) Object.assign(b, { x: bed.x, z: bed.z, y: up(bed.x, bed.z), yaw: bed.yaw });
     this.#rest(b, dt, far(b, who) < 1.5 ? 0.35 : 1);
   }
   taken(id) {
@@ -215,14 +261,15 @@ export class CityPets {
     const up = (x, z) => c.up(x, z),
       fed = this.#knows(b);
     if (fed?.due) return this.#feed(b, fed, dt, who, up);
-    if (b.do === 'fed') Object.assign(b, { do: null, low: 0 });
+    if (b.do === 'fed' || b.do === 'sleep') Object.assign(b, { do: null, low: 0 }); // what it was about before is over
     if (part > 0.5 && part < 0.72) {
       // the gathering: each to its own place, a little apart, and up onto it at the last
       const a = own(b.id, 3) * 6.28,
         to = { x: this.spot.x + sin(a) * 0.8, z: this.spot.z + cos(a) * 0.8 };
       b.do = 'gather';
       // (where nobody sees, it is there at once: no cat is watched climbing through houses)
-      if (hypot(b.x - who.x, b.z - who.z) > 25 && hypot(to.x - who.x, to.z - who.z) > 8) [b.x, b.z] = [to.x, to.z];
+      if (hypot(b.x - who.x, b.z - who.z) > 25 && hypot(to.x - who.x, to.z - who.z) > 8)
+        [b.x, b.z] = [to.x, to.z];
       if (this.#go(b, to, 1.4, dt, up) || far(b, to) < 1.2) {
         const y = this.spot.high ? c.at.y + (c.rampart.walk(b.x - c.at.x, b.z - c.at.z) ?? up(b.x, b.z) - c.at.y) : up(b.x, b.z); // prettier-ignore
         b.y = y;
@@ -230,15 +277,24 @@ export class CityPets {
       }
       return;
     }
-    if (b.do === 'gather') Object.assign(b, { do: null, x: b.home.x, z: b.home.z, y: up(b.home.x, b.home.z) });
+    if (b.do === 'gather')
+      Object.assign(b, { do: null, x: b.home.x, z: b.home.z, y: up(b.home.x, b.home.z) });
     if ((b.t -= dt) < 0 || !b.do) {
       const r = random(),
         heap = [...(this.g.edge?.middens?.at.values() ?? [])].find(m => m && far(m, b.home) < 30),
         box = c.stalls?.length ? c.stalls[floor(random() * c.stalls.length)] : null;
-      if (heap && r < 0.45) Object.assign(b, { do: 'hunt', goal: { x: heap.x + R(-3, 3), z: heap.z + R(-3, 3) }, t: R(12, 30) });
-      else if (box && r < 0.65) Object.assign(b, { do: 'box', goal: { x: c.at.x + box.x + 0.7, z: c.at.z + box.z + 0.5 }, t: R(30, 70) }); // prettier-ignore
-      else if (hypot(b.x - who.x, b.z - who.z) < 14 && r < 0.8) Object.assign(b, { do: 'curious', t: R(8, 16) });
-      else Object.assign(b, { do: 'door', goal: { x: b.home.x + R(-1, 1), z: b.home.z + R(-1, 1) }, t: R(20, 50) });
+      if (heap && r < 0.45)
+        Object.assign(b, { do: 'hunt', goal: { x: heap.x + R(-3, 3), z: heap.z + R(-3, 3) }, t: R(12, 30) });
+      else if (box && r < 0.65)
+        Object.assign(b, { do: 'box', goal: { x: c.at.x + box.x + 0.7, z: c.at.z + box.z + 0.5 }, t: R(30, 70) }); // prettier-ignore
+      else if (hypot(b.x - who.x, b.z - who.z) < 14 && r < 0.8)
+        Object.assign(b, { do: 'curious', t: R(8, 16) });
+      else
+        Object.assign(b, {
+          do: 'door',
+          goal: { x: b.home.x + R(-1, 1), z: b.home.z + R(-1, 1) },
+          t: R(20, 50),
+        });
     }
     if (b.do === 'curious') {
       const d = hypot(b.x - who.x, b.z - who.z);
@@ -255,7 +311,8 @@ export class CityPets {
         b.low = 0.5;
         if ((b.still = (b.still ?? R(1, 3)) - dt) < 0) Object.assign(b, { pounce: 0.5, still: R(2, 5), low: 0, goal: { x: b.goal.x + R(-2, 2), z: b.goal.z + R(-2, 2) } }); // prettier-ignore
       }
-    } else if (this.#go(b, b.goal, 0.8, dt, up)) this.#rest(b, dt, b.do === 'box' || own(b.id, 6) < 0.3 ? 1 : 0);
+    } else if (this.#go(b, b.goal, 0.8, dt, up))
+      this.#rest(b, dt, b.do === 'box' || own(b.id, 6) < 0.3 ? 1 : 0);
   }
   #stray(b, dt, c, who) {
     const up = (x, z) => c.up(x, z),
@@ -277,7 +334,8 @@ export class CityPets {
     }
     b.wag = 0;
     if (!brave && d < 6) return void this.#go(b, { x: b.x * 2 - who.x, z: b.z * 2 - who.z }, 3, dt, up);
-    if ((b.t -= dt) < 0 || !b.goal) Object.assign(b, { goal: { x: b.home.x + R(-9, 9), z: b.home.z + R(-9, 9) }, t: R(10, 30) });
+    if ((b.t -= dt) < 0 || !b.goal)
+      Object.assign(b, { goal: { x: b.home.x + R(-9, 9), z: b.home.z + R(-9, 9) }, t: R(10, 30) });
     if (this.#go(b, b.goal, 0.8, dt, up)) this.#rest(b, dt, 1);
   }
   // Dogs gone wild: a few in thick trees not too far from a village. They watch, and are gone if one comes near.
@@ -292,7 +350,12 @@ export class CityPets {
         for (let k = 0; k < 24; k++) {
           const x = v.x + (100 + 3 * k) * sin(k * 2.399),
             z = v.z + (100 + 3 * k) * cos(k * 2.399);
-          if (g.grove.around(x, z, 9).length < 4 || water(x, z) > sample(x, z) - 0.2 || far({ x, z }, who) < 45) continue;
+          if (
+            g.grove.around(x, z, 9).length < 4 ||
+            water(x, z) > sample(x, z) - 0.2 ||
+            far({ x, z }, who) < 45
+          )
+            continue;
           for (let i = 0; i < WILD; i++) {
             const b = this.#make('dog', `wild${floor(v.x)}-${i}`, x + i * 1.6, up(x + i * 1.6, z), z + i);
             b.home = { x, z };
@@ -305,7 +368,8 @@ export class CityPets {
       const near = far(b, who) < 18;
       if (near) this.#go(b, { x: b.x * 2 - who.x, z: b.z * 2 - who.z }, 5, dt, up);
       else {
-        if ((b.t -= dt) < 0 || !b.goal) Object.assign(b, { goal: { x: b.home.x + R(-14, 14), z: b.home.z + R(-14, 14) }, t: R(8, 25) });
+        if ((b.t -= dt) < 0 || !b.goal)
+          Object.assign(b, { goal: { x: b.home.x + R(-14, 14), z: b.home.z + R(-14, 14) }, t: R(8, 25) });
         if (this.#go(b, b.goal, 0.9, dt, up)) this.#rest(b, dt, far(b, who) > 35 ? 1 : 0);
       }
     }
@@ -354,7 +418,8 @@ export class CityPets {
     this.spots = c.feeders?.spots(g.date()) ?? [];
     for (const b of this.cats) {
       b.hidden = night && !b.bed;
-      if (b.hidden) b.y = -999; // in by somebody's fire
+      if (b.hidden)
+        b.y = -999; // in by somebody's fire
       else {
         if (b.y < -900) b.y = c.up(b.x, b.z);
         if (night) this.#sleep(b, dt, st, up);

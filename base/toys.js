@@ -3,10 +3,11 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { FRAG, builtV } from './glsl.js';
 
-const toyV = builtV
+export const toyV = builtV
   .replace('attribute vec4 aFace,aMat;', 'attribute vec4 aPaint;varying vec4 vC;')
   .replace('varying vec4 vF;flat varying vec4 vM;', '')
-  .replace('vF=aFace;vM=aMat;', 'vC=aPaint;');
+  .replace('vF=aFace;vM=aMat;', 'vC=aPaint;')
+  .replace('fract(aMat.z*7.31+aMat.x*.37)', 'fract(aPaint.x*7.31+aPaint.z*.37)'); // what is drawn in front where two share a plane
 const toyF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vC;uniform vec4 uTint;uniform float uGlow;

@@ -578,7 +578,7 @@ export class School {
   #happens(h, t) {
     t.done = true;
     const [a, b] = [this.man(t.who), this.man(t.of)];
-    if (!a || (t.of && !b)) return;
+    if (!a || (t.of && !b) || !this.#alive(t.who) || (b && !this.#alive(t.of))) return; // one of them may have died in the night
     if (b) {
       if (t.days) b.hurt = max(b.hurt, h.day.day + 1 + t.days);
       this.#ties(t.who, t.of, t.does === 'again' ? 0.12 : -0.18);

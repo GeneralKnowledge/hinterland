@@ -43,12 +43,15 @@ export class BeastRing {
   dawn(day) {
     const { pit, list } = this,
       { s } = pit;
-    s.beasts = list.filter(q => pit.person(q.of) && !pit.person(q.of).gone && !(q.lost > q.won + 3));
+    s.beasts = list.filter(
+      q =>
+        pit.person(q.of) && !pit.person(q.of).gone && !pit.works.school?.has(q.of) && !(q.lost > q.won + 3),
+    );
     for (const kind in WANT)
       for (let i = 0; i < 6 && this.list.filter(q => q.kind === kind).length < WANT[kind]; i++) {
         // those who are there every evening first; somebody who has no bread keeps no cock
         const p = this.r() < 0.6 && s.regs.length ? pit.person(s.regs[floor(this.r() * s.regs.length)].id) : pit.trade.residents.any(pit.node, this.r()); // prettier-ignore
-        if (!p || p.gone || p.coin < 4 || !(pit.fits(p.id) || pit.women(p.id)) || this.list.some(q => q.of === p.id && q.kind === kind)) continue; // prettier-ignore
+        if (!p || p.gone || p.coin < 4 || pit.works.school?.has(p.id) || !(pit.fits(p.id) || pit.women(p.id)) || this.list.some(q => q.of === p.id && q.kind === kind)) continue; // prettier-ignore
         const free = NAMES[kind].filter(n => !this.list.some(q => q.name === n)),
           u = () => round(100 * (0.15 + 0.8 * this.r())) / 100;
         s.bred = (s.bred ?? 0) + 1;

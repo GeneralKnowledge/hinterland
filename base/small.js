@@ -15,6 +15,8 @@ const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
   far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   way = (a, b) => Math.atan2(a.x - b.x, a.z - b.z); // the heading from a to b
 export const COATS = {
+  squirrel: [[0x6e4128, 0xb9a88c, 0, 0x0b0908], [0x4a3224, 0xb0a084, 0, 0x0b0908]], // prettier-ignore
+  fox: [[0x5e331a, 0xa9a090, 0x1a1412, 0x0c0a09]],
   rabbit: [[0x5c4c38, 0xb3a48c, 0x3a2c24, 0x0c0a08], [0x6b5a42, 0xb8aa92, 0x3a2c24, 0x0c0a08]], // prettier-ignore
   frog: [[0x3f4f1f, 0x9a9a62, 0xa88a2a, 0x080806], [0x5a4526, 0x9c8c62, 0xa88a2a, 0x080806]], // prettier-ignore
   lizard: [[0x5a5136, 0x8c8258, 0x2f2a1c, 0x0a0906], [0x46562a, 0x8a8c52, 0x26301a, 0x0a0906], [0x9a7a4c, 0xc4aa7c, 0x5a4428, 0x0a0906]], // prettier-ignore
@@ -73,7 +75,7 @@ const WOODS = {
   lynx: [0.03, 1, 35, 18, 11],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
-const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, crab: 24, spider: 16, moth: 60, turtle: 14, dolphin: 6, whale: 1, stork: 10, cormorant: 6, dog: 8, cat: 8, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
+const MANY = { rabbit: 14, frog: 8, lizard: 6, dragonfly: 6, fly: 18, crocodile: 15, rat: 24, hare: 8, badger: 6, otter: 4, roe: 6, vole: 12, shrew: 8, pheasant: 6, partridge: 16, adder: 4, grassnake: 4, polecat: 3, stoat: 3, weasel: 4, crayfish: 12, hedgehog: 4, toad: 4, newt: 6, marten: 2, wildcat: 2, lynx: 2, elk: 6, auroch: 8, woodpecker: 2, crab: 24, spider: 16, moth: 60, turtle: 14, dolphin: 6, whale: 1, stork: 10, cormorant: 6, dog: 24, cat: 24, squirrel: 6, fox: 2, jackal: 4, peacock: 4, scorpion: 8, snail: 16, beetle: 12, wasp: 24 };
 
 export class Small {
   // land: { h(x, z), dark(): 0..1, low(): 0..1 how low the sun stands, if anything says so, warm(): 0..1 how warm the day is, summer: true when insects fly, frogs(): how much there is of them, 0..1 (all, if left out),

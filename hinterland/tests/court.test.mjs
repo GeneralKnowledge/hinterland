@@ -246,11 +246,13 @@ test('what nobody saw counts for nothing, and what many saw is remembered longer
   c.owns();
   assert.ok(c.c.wrong < now);
 });
-test('blows to the same person on one day are one event, which says how badly and before how many', () => {
+test('blows to the same person on one day are one event, and that it became a beating is another that names the first', () => {
   const { t, c } = reigning(2);
   const { e } = c.wronged({ name: 'Bero', job: 'guard', hurt: 0.2, seen: 3 });
-  assert.equal(c.wronged({ name: 'Bero', job: 'guard', hurt: 0.2, seen: 7 }).e, undefined);
-  assert.deepEqual([e.by, e.name, e.hurt, e.seen], ['you', 'Bero', 0.4, 7]);
+  for (let i = 0; i < 4; i++) assert.equal(c.wronged({ name: 'Bero', job: 'guard', hurt: 0.2, seen: 7 }).e, undefined); // prettier-ignore
+  assert.deepEqual([e.by, e.name, e.hurt, e.seen], ['you', 'Bero', 0.2, 3], 'what is written stays');
+  const more = t.ledger.deeds({ kind: 'struck again' }, 9);
+  assert.deepEqual(more.map(m => [m.name, m.hurt, m.why]), [['Bero', 0.6, [e.id]]]); // prettier-ignore
   assert.equal(t.ledger.deeds({ kind: 'struck' }, 9).length, 1);
 });
 test('whoever goes on killing their own is put out by somebody who asked round first, sooner here and later there', () => {

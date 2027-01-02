@@ -268,7 +268,8 @@ export class Learning {
       }
       // those who grow up in it, or marry into it, see every day how it is done
       for (const p of own)
-        if (p !== s.shops[h].p && L.age(p) >= 12 && this.skill(p, t) < 1)
+        // and whoever had to take it over too early learns it by doing it
+        if (L.age(p) >= 12 && this.skill(p, t) < 1)
           this.#knows(p, t, this.skill(p, t) + (L.age(p) < 20 ? 0.8 : 0.4) * (0.7 + 0.6 * hash(+p.slice(1), 11, 971)) / LONG); // prettier-ignore
     }
     for (const h of Object.keys(s.shops)) this.#goesOn(h, s.shops[h]);
@@ -323,7 +324,7 @@ export class Learning {
       work = open ? cap(this.#work(o.t, b.place(h)) + 0.35) : 0.5,
       inside = open ? b.members(h).filter(p => p !== o.p) : [],
       hand = inside.some(p => this.skill(p, o.t) >= FIT);
-    let c = follows(inside.map(p => ({ ...can(p), hand })), { custom: work, r }); // prettier-ignore
+    let c = follows(inside.map(p => ({ ...can(p), hand })), { custom: work, old, r }); // prettier-ignore
     if (old && !c) return; // they go on, for who else would
     if (!c) {
       // somebody from another house, who knows it and has no shop

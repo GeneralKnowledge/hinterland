@@ -1,6 +1,6 @@
 // What becomes known beyond the place where it happened, of somebody who has a name. The streets of the cities (street/rules.js) and the two villages (lives/) write
 // down everything for themselves, down to who emptied which pit; only what people would still tell on the road goes from there into the one book of the whole
-// land (base/ledger.js), as { kind: 'word of', did, name, other, of, to: the place, id: who it is, under which name residents.js knows them,
+// land (base/ledger.js), as { kind: 'word of', did, name, other, of, to: the place, soul: who it is, under which name residents.js knows them,
 // src: the number of the event in the book it comes from }.
 // told.js puts it into words by TALES, and whoever meets a carter or sits in an inn may hear it.
 import { WAYS } from 'base/faraway.js';
@@ -80,7 +80,7 @@ function word(table, trade, node, e, name, id) {
     called = more.name ?? name(who),
     of = [].concat(e.why ?? []),
     before = of.length && trade.ledger ? trade.ledger.deeds({ kind: 'word of' }, 60).filter(d => of.includes(d.src) && book(d.to) === book(node)) : []; // prettier-ignore
-  return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, id: id(who), src: e.id, why: before.length ? before.map(d => d.id) : undefined }) : null; // prettier-ignore
+  return called ? trade.note('word of', trade.node[node], { w: 1, ...more, name: called, to: node, soul: id(who), src: e.id, why: before.length ? before.map(d => d.id) : undefined }) : null; // prettier-ignore
 }
 export const ofStreet = (...a) => word(STREET, ...a);
 export const ofStories = (...a) => word(STORIES, ...a);

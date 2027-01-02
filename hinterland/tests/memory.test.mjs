@@ -68,7 +68,8 @@ test('in the wild it comes from what happened there, is saved with the world, an
       assert.deepEqual(copy(c.s.lives), copy(t.s.lives));
     }
   }
-  assert.ok(broke > 4 && broke < 120, `${broke} in six worlds`);
+  // a world has anything from 5 to 30 of them in 400 days
+  assert.ok(broke > 4 && broke < 180, `${broke} in six worlds`);
 });
 
 test('a blow is remembered by both and by those who stood there, a beating only once; what is lost is lost for good', () => {

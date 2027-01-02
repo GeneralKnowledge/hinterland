@@ -89,7 +89,7 @@ export function course({
       seek = 3 + (kind === 'person' ? 34 : 16) * luck(60 + ++runs) ** 2 * (1 - 0.6 * worn) * (1 - 0.6 * snow);
     } else if (!flees && d < 30 - 18 * worn) flees = true;
     const turn = 0.9 * (luck(40 + Math.floor(t / 11)) - 0.5) + 0.5 * Math.sin(t / 17 + 6.28 * luck(39));
-    go(deer, d < 45 ? Math.atan2(near.x - deer.x, near.z - deer.z) + turn : way + 2 * turn, flees ? 9.8 : 0);
+    go(deer, d < 45 ? Math.atan2(near.x - deer.x, near.z - deer.z) + turn : way + 2 * turn, flees ? RUNNERS.deer.top : 0);
     const plan = relay(pack, deer, keep);
     if (!flees) seek -= DT;
     pack.forEach((w, i) =>

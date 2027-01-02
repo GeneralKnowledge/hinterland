@@ -193,7 +193,7 @@ export class Rovers {
     if (b.scared) {
       b.leap = null;
       if (b.mood !== 'home') b.mood = 'home';
-      v = 8.5;
+      v = 13;
       const home = way(b, e),
         off = b.from ? atan2(b.from.x - b.x, b.from.z - b.z) : home;
       yaw = b.from && far(b, b.from) < 22 && abs(wrap(home - off)) > 1.2 ? off : home;
@@ -249,7 +249,7 @@ export class Rovers {
       if (h.in || h.fall || h.held || b.t > 110) this.#plan(e, b);
       else if (b.rush || D < 7) {
         b.rush = true;
-        v = 7.5;
+        v = 11;
         if (D < 0.55) {
           b.rush = false;
           if (land.take?.(h) !== false) {
@@ -575,7 +575,7 @@ export class Rovers {
         how = null;
       const n = among(list, b, b.small ? { room: 0.5, hold: 2.5 } : HUDDLE);
       if (e.mood === 'charge' && !b.small && (b === lead || b.hurt)) {
-        v = 7.2;
+        v = 11;
         yaw = way(b, who);
         turn = 3.2; // it can't turn as sharply as a person can jump aside
         low = 0.35;
@@ -584,7 +584,7 @@ export class Rovers {
           Object.assign(e, { mood: 'run', t: 0 });
         }
       } else if (e.mood === 'run' || e.mood === 'charge') {
-        v = (b.small ? 5.6 : 6) * (0.9 + 0.2 * b.seed);
+        v = (b.small ? 7 : 12) * (0.9 + 0.2 * b.seed);
         const f = e.from ?? who,
           a = atan2(f.x - b.x, f.z - b.z);
         yaw = a + 0.25 * sin(b.seed * 9);

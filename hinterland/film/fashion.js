@@ -163,8 +163,11 @@ export const shots = [
     cast: {
       one: g => {
         const city = g.cities.find(c => c.title === 'Hartholm'),
-          { mode } = city.hall.court.fashion,
-          l = city.folk.filter(m => m.job === 'trader' && !m.hood && outfit(city.people.id(city.world, m.p), { trade: 'trader', age: 45, mode }).suit), // prettier-ignore
+          suited = m =>
+            Math.floor(
+              (city.people.fit(city.world, m.p, { x: 126, z: 2000, hood: m.hood })?.[7] ?? 0) / 16384,
+            ) % 4,
+          l = city.folk.filter(m => m.job === 'trader' && suited(m)),
           m = l[0];
         console.log(`${l.length} of those who trade there have a suit`);
         return () => {

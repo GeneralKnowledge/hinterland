@@ -111,7 +111,7 @@ export class BeastRing {
     b.prize = n + more;
     pit.tell([W.of], { did: 'won', good: 0.3, living: 1 });
     pit.tell([L.of], { did: 'lost', loss: e.how === 'dead' ? 0.4 : 0.2 });
-    const d = pit.note('pit beasts', { who: w?.name, of: l?.name, what: b.kind, how: e.how, name: W.name, other: L.name, n, w: e.how === 'dead' ? 1 : 0 }); // prettier-ignore
+    const d = pit.note('pit beasts', { who: w?.name, of: l?.name, roles: { actor: w?.id, hit: l?.id }, what: b.kind, how: e.how, name: W.name, other: L.name, n, w: e.how === 'dead' ? 1 : 0 }); // prettier-ignore
     if (e.how === 'dead') pit.s.beasts = this.list.filter(q => q !== L);
     pit.counts(b, e.won);
     return { won: W.id, lost: L.id, d };

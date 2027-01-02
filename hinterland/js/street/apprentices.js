@@ -7,7 +7,7 @@
 // they knew it, saves: pence of their own }. What somebody knows, and what they feel about each other, is in the one book of everybody (base/memory.js), and
 // goes with them wherever they go. Of the wishes and fears here none is drawn from a list of characters: they are asked of that book.
 import { hash } from 'base/random.js';
-import { FIT, follows } from 'base/succession.js';
+import { FIT, does, follows } from 'base/succession.js';
 
 const YEAR = 96, // as in rules.js
   LONG = 2.6 * YEAR, // days until somebody knows a trade, more or less
@@ -52,6 +52,10 @@ export class Apprentices {
   // How much more a workshop makes with them.
   helps(h) {
     return this.of(h).reduce((n, p) => n + (p.ill > 0 ? 0 : 0.35 * this.skill(p, p.learns.of)), 0);
+  }
+  // How much is done there of what there would be to do: less while whoever has it took it over too early. h.early: since they did, until they know it.
+  done(h) {
+    return h.early ? does(this.skill(this.street.head(h), h.trade)) : 1;
   }
   // Is there room for one more, and anything to live on?
   room(h) {
@@ -98,6 +102,11 @@ export class Apprentices {
       for (const p of l) if (s.people[p.id]) this.#one(h, p);
       // the last of them has run home, or has a door of their own
       if (s.houses[h.id] && !h.folk.length) street.without(h, null, null, l[0]?.name);
+      // whoever has it too early learns it by doing it
+      if (h.early && s.houses[h.id] && h.folk.length) {
+        const p = street.head(h);
+        if (!street.teaches(h) || this.lives.learns(this.mind(p), h.trade, 1 / LONG) >= FIT) delete h.early; // prettier-ignore
+      }
       // the children of the house pick it up by themselves
       if (street.teaches(h) && h.stuff > 0)
         for (const p of this.family(h)) {
@@ -317,7 +326,9 @@ export class Apprentices {
     }
     h.keeps = p.id;
     if (this.skill(p, h.trade) < c.skill) this.lives.learns(this.mind(p), h.trade, c.skill - this.skill(p, h.trade)); // prettier-ignore
-    this.tell('took over the workshop', { by: p.id, to: was.id, name: was.name, what: h.trade, as: c.as, w: 3, why }); // prettier-ignore
+    if (c.skill < FIT && c.as !== 'spouse') h.early = 1;
+    else delete h.early;
+    this.tell('took over the workshop', { by: p.id, to: was.id, name: was.name, what: h.trade, as: c.as, ...(h.early && { early: 1 }), w: 3, why }); // prettier-ignore
     this.alone(p, { thing: 'the workshop', did: 'held', good: 0.6, loss: 0.3 });
   }
   // Somebody is too old for it, and there is one in the house who can: they have it from now on.

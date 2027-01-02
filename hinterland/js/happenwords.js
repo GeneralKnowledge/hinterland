@@ -25,6 +25,39 @@ export const WORDS = {
       ask: { do: 'Ask round whose it is', tell: 'Ask whose it was.', says: 'You ask the first one you meet, and they will ask the next. It may take some days.' }, // prettier-ignore
     },
   },
+  // somebody knows, or thinks, that it was not the one they all say it was (base/evidence.js)
+  wrong: {
+    met: w => [
+      `“They will have told you about ${w.of},” says ${w.other}. “${w.there} is very sure of it.”`,
+      w.thinks
+        ? `“It was ${w.thinks}. ${w.how === 'saw' ? 'I was standing there. I had a bucket.' : 'I have not seen it. But I can count.'}”`
+        : '“It was not. I do not know who it was. I only know that much, and it does not let me sleep.”',
+    ],
+    asks: w => [
+      `They all say that it was ${w.of}. ${{ claw: 'The one that came at night.', rope: 'And now there is nobody left to ask.' }[w.about] ?? 'It has been decided.'}`,
+      w.thinks
+        ? `It was ${w.thinks}. ${w.how === 'saw' ? 'I saw it. Nobody has asked me whether I saw anything.' : 'I think that it was. I have thought so for some days now.'}`
+        : `It was not ${w.of}. More I do not know.`,
+    ],
+    ways: {
+      say: {
+        do: w => `Say so in ${w.there}`,
+        tell: 'Say it, in front of everybody.',
+        says: w => `You say it where there are most of them. It becomes quiet. Somebody asks who you are.`,
+      },
+      face: {
+        do: w => `Go to ${w.thinks}`,
+        tell: w => `Say it to ${w.thinks}.`,
+        says: w => `${w.thinks} is at home. You say it at the door, and you are not asked in.`,
+      },
+      leave: {
+        do: 'Leave it as it is',
+        tell: 'Leave it as it is.',
+        says: w =>
+          `${w.other ?? 'They'} ${w.other ? 'nods' : 'nod'}. It is easier. They were easier before, too.`,
+      },
+    },
+  },
   cousin: {
     met: w => [`${w.lost}! Do not say anything. It is the ears. ${w.lost}, after all this time, and you walk past as if I were a gate.`, `It is ${w.other}. From ${w.home}. We had the same grandmother.`], // prettier-ignore
     asks: w => [`Somebody from ${w.home} says that I am ${w.lost}. ${w.other}. They cried. I have never been to ${w.home}.`, 'They want to give me supper. I have not said anything yet.'], // prettier-ignore

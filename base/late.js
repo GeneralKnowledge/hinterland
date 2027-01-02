@@ -10,6 +10,7 @@ const { hypot, max, min, round } = Math,
 export class Late {
   constructor() {
     this.l = [];
+    this.head = null; // where they would be this very moment, which is later than the last place that is kept
   }
   get last() {
     return this.l.at(-1);
@@ -22,6 +23,7 @@ export class Late {
     const { l } = this,
       b = l.at(-1),
       { rig } = o;
+    this.head = { t, x: o.x, z: o.z, y: o.y, yaw: o.yaw };
     if (t - (b?.t ?? -9) < STEP) return;
     // whoever has got somewhere else all at once did not walk there
     if (b && !on && hypot(b.x - o.x, b.z - o.z) > 4) l.length = 0;
@@ -35,9 +37,15 @@ export class Late {
     return i;
   }
   at(t) {
-    const { l } = this,
+    const { l, head: h } = this,
       i = this.#i(t),
-      b = l[i],
+      e = l.at(-1);
+    if (h && t > e.t && h.t > e.t && hypot(h.x - e.x, h.z - e.z) < 4) {
+      const u = min(1, (t - e.t) / (h.t - e.t)),
+        f = k => e[k] + (h[k] - e[k]) * u;
+      return { x: f('x'), z: f('z'), y: f('y'), yaw: e.yaw + wrap(h.yaw - e.yaw) * u, item: e.item, rig: e.rig };
+    }
+    const b = l[i],
       a = l[max(0, i - 1)],
       u = b.t > a.t ? max(0, min(1, (t - a.t) / (b.t - a.t))) : 1,
       f = k => a[k] + (b[k] - a[k]) * u;

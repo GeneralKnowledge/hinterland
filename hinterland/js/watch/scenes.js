@@ -8,7 +8,7 @@ import { shire } from 'weald/js/shire.js';
 import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
-import { Reel, MARCH } from './siege.js';
+import { Reel, MARCH, STORM } from './siege.js';
 import { fallen } from 'base/snow.js';
 import { pomp } from 'base/pomp.js';
 
@@ -541,6 +541,12 @@ const MOMENTS = [
     title: 'The Order marches on a hedge of spears',
     about: 'Ranks in white, a village with long spears, and a trebuchet that nobody has seen.',
     flow: g => new Reel(g, 'order', MARCH),
+  },
+  {
+    id: 'storm',
+    title: 'The Order storms a city gate',
+    about: 'A ram, ladders and burning pitch from below; hot oil and long forks from above.',
+    flow: g => new Reel(g, 'storm', STORM),
   },
   {
     id: 'uprising',

@@ -899,3 +899,17 @@ events are linked.
 - **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
 - **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.
+
+## Trebuchets, rams, oil and ladders (2 January 2027)
+
+Reuben: "The effect of the giant boulder hitting them all side on, and that sideways hit would be devastating", and for castles rams, hot oil, ladders, people falling off and "setting people on fire when they come
+up the ladders".
+
+- **Nobody is told to fall.** The stone is a body of some ninety kilos with a speed. Whoever is in its way takes some of it, flies off with that, and knocks over whoever they fly into. How many it is depends on how the ranks
+  stand when it comes.
+- **A rank that has been torn open stands for two or three seconds** before anybody closes it. Without that the hole was gone before one had seen it. Then they run at the spears, for they will not wait for another.
+- **A ladder can be pushed off only while there is little weight on it**, so it pays to climb quickly and close together, and that is when oil and fire do most harm.
+- **Oil is kept until enough people stand under it.** A torch goes after it.
+- **Storming is dear.** The numbers were set so that both ends happen: with 150 before a gate and 26 behind it the wall holds about as often as it falls, and it costs the Order some twenty to a hundred people.
+- **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
+- Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.

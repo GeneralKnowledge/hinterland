@@ -59,8 +59,8 @@ function ram() {
   for (const z of [-0.9, 1.3]) drum(B, [0, 0, z - 0.05], [0, 0, z + 0.05], 0.29, iron, 10);
   return [F, B].map(m => given(m.geometry()));
 }
-// One leaf, hung at x = 0 and as wide as w; how: 0 as good as new, 1 broken through, planks gone.
-function leaf(w, h, e, how) {
+// One leaf, hung at x = 0 and as wide as w; how: 0 as good as new, 1 broken through, planks gone. arch: how far round the middle the vault goes over it, above h.
+function leaf(w, h, e, how, arch = 0) {
   const b = new Mason(0.47 + 0.01 * how),
     n = round(w / 0.33),
     r = (i, q) => hash(i * 3 + (e > 0), q, 613);
@@ -68,7 +68,7 @@ function leaf(w, h, e, how) {
     const x0 = (w * i) / n,
       x1 = (w * (i + 1)) / n - 0.015,
       gone = how && r(i, 1) < 0.34 + 0.5 * (i / n),
-      top = h * (1 - 0.01 * r(i, 2));
+      top = h * (1 - 0.01 * r(i, 2)) + (arch ? sqrt(max(0, arch ** 2 - (w - (x0 + x1) / 2 + 0.16) ** 2)) : 0);
     if (!gone) {
       b.box(e * x0, e * x1, 0.06, top, -0.07, 0.07, { ...wood, seed: r(i, 3) });
       continue;
@@ -138,9 +138,10 @@ export class Stormery {
     // the doors, where the inner face of the gate is
     this.low = F.ground(g.x, g.z);
     this.hung = [-1, 1].map(e => {
-      const p = { x: g.x - g.nz * e * g.half, z: g.z + g.nx * e * g.half, y: this.low - 0.05 },
+      const wide = g.wide ?? g.half,
+        p = { x: g.x - g.nz * e * wide, z: g.z + g.nx * e * wide, y: this.low - 0.05 },
         make = how => {
-          const m = this.#put(leaf(g.half, g.high, -e, how), { ...p });
+          const m = this.#put(leaf(wide, g.high, e, how, g.arch), { ...p });
           m.object.visible = !how;
           return m;
         };
@@ -206,11 +207,11 @@ export class Stormery {
       low = P.y + lip[1] - this.F.ground(P.over[0], P.over[1]),
       secs = sqrt((2 * low) / 9.8),
       v = (l - 0.75) / secs,
-      n = 210,
+      n = 620,
       drops = Array.from({ length: n }, (_, i) => {
         const a = r(i, 1) * 6.283,
-          s = 0.75 * sqrt(r(i, 2));
-        return { t: (i / n) * 1.9 + 0.05 * r(i, 3), p: lip, v: [(far[0] / l) * v + (cos(a) * s) / secs, 0, (far[1] / l) * v + (sin(a) * s) / secs], size: 0.035 + 0.05 * r(i, 4), lands: secs, stuff: STUFF.oil }; // prettier-ignore
+          s = 0.62 * sqrt(r(i, 2)) * (0.3 + 0.7 * (i % 3 > 0));
+        return { t: (i / n) * 1.9 + 0.05 * r(i, 3), p: lip, v: [(far[0] / l) * v + (cos(a) * s) / secs, 0, (far[1] / l) * v + (sin(a) * s) / secs], size: 0.014 + 0.026 * r(i, 4) ** 2, lands: secs, stuff: STUFF.oil }; // prettier-ignore
       }),
       at = { x: P.x, y: P.y, z: P.z };
     this.puffs.push({ t: -0.45, long: 90, v: new Spray(this.stage, at, drops) });
@@ -256,7 +257,7 @@ export class Stormery {
       const shakes = this.shock * sin(this.t * 60) * 0.05 * (1.4 - F.door);
       if (!F.open) {
         // it gives a little more with every blow
-        d.whole.object.rotation.set(0, yaw - d.e * (0.05 * (1 - F.door) + shakes), 0);
+        d.whole.object.rotation.set(0, yaw + d.e * (0.05 * (1 - F.door) + shakes), 0);
         continue;
       }
       // one leaf goes over flat, the other swings in and hangs there
@@ -267,7 +268,7 @@ export class Stormery {
       } else {
         d.w *= Math.exp(-dt * 1.3);
         d.turn = min(1.25, d.turn + d.w * 4 * dt);
-        d.split.object.rotation.set(0, yaw - d.e * d.turn, 0.05);
+        d.split.object.rotation.set(0, yaw + d.e * d.turn, 0.05);
       }
       this.stage.dirty();
     }

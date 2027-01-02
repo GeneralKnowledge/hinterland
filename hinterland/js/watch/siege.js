@@ -175,13 +175,13 @@ export const MARCH = [
   },
   {
     // the stone, from before the ranks, as it comes in upon them along their front
-    eye: S => P(S, -S.side * 15, front(S) - 7.5, 1.7),
+    eye: S => P(S, S.side * 0.5, front(S) - 9, 2.9),
     look: (S, t, B) => {
       const o = stone(B),
-        p = P(S, S.side * 7, front(S) + 1.2, 1.5);
+        p = P(S, S.side * 4.5, front(S) + 1.2, 1.2);
       return o && o.y - B.up(o.x, o.z) > 5 && t < 1.6 ? mix([o.x, o.y - B.up(o.x, o.z), o.z], p, 0.6) : p;
     },
-    wide: 42,
+    wide: 50,
     till: (S, t, B) => (S.hit ? B.t > S.hit + 0.04 : t > 6),
     say: '',
   },
@@ -189,9 +189,9 @@ export const MARCH = [
     cut: false,
     over: 0.8,
     slow: 0.28,
-    eye: (S, t) => P(S, -S.side * (14.6 - 0.25 * t), (S.low ??= front(S)) - 7.2, 1.6),
-    look: (S, t) => P(S, S.side * (4.5 - 1.2 * t), (S.low ??= front(S)) + 1.5, 1.2),
-    wide: 40,
+    eye: (S, t) => P(S, S.side * (0.5 - 0.3 * t), (S.low ??= front(S)) - 9 + 0.2 * t, 2.9 - 0.15 * t),
+    look: (S, t) => P(S, S.side * (4.5 - 1.1 * t), (S.low ??= front(S)) + 1.5, 0.9),
+    wide: 50,
     till: (S, t) => t > 4.2,
     say: '',
   },
@@ -231,5 +231,117 @@ export const MARCH = [
     wide: 48,
     till: (S, t, B) => t > 70 || (B.over !== null && t > 22),
     say: (S, t, B) => B.over === null ? `${ups(B, 0).length} brothers and ${ups(B, 1).length} villagers are still on their feet.` : S.says(), // prettier-ignore
+  },
+];
+
+// ---------------------------------------------------------------- a gate that is stormed
+// Along a piece of the wall, out from it, and how high over whatever is there.
+const W = (S, i, along, out, high) => {
+    const R = S.runs[i],
+      p = S.F.at(R, along, out);
+    return [p.x, high, p.z];
+  },
+  // the ladder on which there is most to see now, and which piece of wall it is at
+  busy = (S, t) => {
+    if (!S.sees || (t < 0.1 && S.seesAt !== S.F.t)) {
+      S.sees = [...S.F.ladders].sort((a, b) => b.on.length + (b.state === 'stands') - a.on.length - (a.state === 'stands'))[0]; // prettier-ignore
+      S.seesAt = S.F.t;
+    }
+    return S.sees;
+  },
+  // as W, but from the foot of a ladder; high counts from the ground before the wall, wherever it is
+  L = (S, l, along, out, high) => {
+    const p = S.F.at(l.run, l.u + along, out);
+    return [p.x, S.F.ground(...Object.values(S.F.at(l.run, l.u, 5))) + high - S.F.up(p.x, p.z), p.z];
+  },
+  standing = B => `${ups(B, 0).length} brothers are on their feet before the city, and ${B.count(1)} people hold it.`; // prettier-ignore
+export const STORM = [
+  {
+    // from above the gate, down upon those who come
+    eye: (S, t) => P(S, -19 + 0.5 * t, 62 - 0.4 * t, 9),
+    look: S => P(S, 0, 16, 4),
+    wide: 52,
+    till: (S, t) => t > 7,
+    say: 'The Holy Order is before the gate. They have brought ladders, and a tree to knock with.',
+  },
+  {
+    // beside the small engine as it lets go
+    eye: (S, t) => P(S, -25 + 0.3 * t, 62, 2.2),
+    look: S => P(S, -12, 46, 3.5),
+    wide: 50,
+    till: (S, t, B) => t > 7,
+    say: 'Two small engines throw over their heads: one burning pitch, the other a basket of stones.',
+  },
+  {
+    // the ladders go up
+    eye: (S, t) => W(S, 0, 3, 19 - 0.4 * t, 3),
+    look: (S, t) => W(S, 0, S.runs[0].L * 0.5, 4, 3.4),
+    wide: 56,
+    till: (S, t) => S.F.ladders.filter(l => l.run === S.runs[0]).every(l => l.state !== 'carried') ? t > 5 : t > 16, // prettier-ignore
+    say: 'Six carry each ladder. Two hold its foot, and the others go up.',
+  },
+  {
+    // from under it, up along those who climb
+    eye: (S, t) => L(S, busy(S, t), 3.4, 7.2, 1.3),
+    look: (S, t) => L(S, busy(S, t), 0, 2.2, 6.2),
+    wide: 58,
+    till: (S, t) => t > 9,
+    say: 'Whoever is up there has a fork to push it off with, and it takes two or three of them.',
+  },
+  {
+    // the ram
+    eye: (S, t) => P(S, -8.5, 15 - 0.15 * t, 2.1),
+    look: S => P(S, 0, 4.5, 2),
+    wide: 54,
+    till: (S, t) => (S.F.count.blows >= 2 && t > 8) || t > 22,
+    say: 'Twelve of them swing the ram.',
+  },
+  {
+    // from up there, as the oil goes over
+    eye: (S, t) => P(S, -3.5, 17, 7.5),
+    look: S => P(S, 0.5, 5, 2.5),
+    wide: 58,
+    till: (S, t) => (S.F.pots.some(p => p.t > 2.4) ? t > 6 : false) || t > 20,
+    say: 'Over the gate they have been heating oil since the morning.',
+  },
+  {
+    // on the top of the wall
+    eye: (S, t) => L(S, busy(S, t), 7, 0.2, busy(S, t).run.high + 2.1),
+    look: (S, t) => L(S, busy(S, t), 0, 0.3, busy(S, t).run.high + 0.9),
+    wide: 58,
+    till: (S, t) => t > 14,
+    say: (S, t, B) => standing(B),
+  },
+  {
+    eye: (S, t) => L(S, busy(S, t), -7, 15, 4.5),
+    look: (S, t) => L(S, busy(S, t), 0, 2, 5),
+    wide: 54,
+    till: (S, t) => t > 14,
+    say: (S, t, B) => `${S.F.count.fell} have fallen so far, and ${B.engines.fires.caught} have burned.`,
+  },
+  {
+    // the gate, until it gives way
+    eye: (S, t) => P(S, 7.5, 18, 3),
+    look: S => P(S, 0, 2, 2.6),
+    wide: 52,
+    till: (S, t, B) => (S.F.open ? S.F.t > S.F.broken + 6 : t > 50) || B.over !== null,
+    say: S => (S.F.open ? 'The gate is down.' : 'The gate gives a little more with every blow.'),
+  },
+  {
+    // behind it, where they are waited for
+    eye: (S, t) => P(S, -6.5, -17 - 0.1 * t, 3),
+    look: S => P(S, 0.5, -5, 1.4),
+    wide: 58,
+    till: (S, t, B) => t > 24 || B.over !== null,
+    say: (S, t, B) => standing(B),
+  },
+  {
+    cut: false,
+    over: 5,
+    eye: (S, t) => P(S, -24 + 0.3 * t, 34, 13),
+    look: S => P(S, 0, 4, 3),
+    wide: 56,
+    till: (S, t, B) => t > 90 || (B.over !== null && t > 16),
+    say: (S, t, B) => (B.over === null ? standing(B) : S.says()),
   },
 ];

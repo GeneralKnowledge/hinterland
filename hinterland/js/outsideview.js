@@ -149,6 +149,17 @@ export class Outside {
   gates(c) {
     return linesOf(cities[c.id]).at(-1).gates;
   }
+  // Everybody before the gates of a city has fled inside and their huts have been pulled down, so that nobody hides behind them: it is about to be stormed. The ground
+  // stays as bare as it was. id: of the city; null: all is as before.
+  flee(id) {
+    this.fled = id;
+    if (id)
+      for (const k of this.shown.keys())
+        if (k.startsWith(`outside ${id} `)) {
+          this.homes.drop(k);
+          this.shown.delete(k);
+        }
+  }
   // Who has been taken into the city: whoever stood before its gates when there were n of them.
   settled(c, { n, day }) {
     const { place, state } = this.#place(c),
@@ -270,7 +281,7 @@ export class Outside {
     const want = new Map();
     for (const c of this.#where(eye.x, eye.z, SEEN + 40)) {
       const t = this.town(c, all);
-      if (!t) continue;
+      if (!t || this.fled === c.id) continue;
       for (const [k, l] of t.parts) {
         const [a, b] = k.split(',').map(v => (+v + 0.5) * CHUNK);
         if (hypot(a + c.x - eye.x, b + c.z - eye.z) < SEEN) want.set(`outside ${c.id} ${k}`, [t, l, a, b]);

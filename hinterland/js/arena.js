@@ -15,8 +15,9 @@ import { Part } from './part.js';
 import { START } from './visit.js';
 import { livery } from 'base/livery.js';
 import { Throngs, ALL } from './throngs.js';
-import { marches } from './sieges.js';
+import { marches, gateOf, stormed } from './sieges.js';
 import { Enginery } from 'base/enginery.js';
+import { din } from 'base/din.js';
 import { PART, JOINT } from 'base/moves.js';
 
 const TAG = 931,
@@ -134,6 +135,8 @@ export const BOUTS = {
   plates: { name: 'Watch the man in plate against a hundred', many: { plate: 100 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // a stone among people who march in ranks (sieges.js)
   order: { name: 'Watch the Order march on a hedge of spears', many: { sets: 'order' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
+  // the gate of a real city, with everybody in it indoors
+  storm: { name: 'Watch a city gate being stormed', many: { sets: 'storm' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // how a crowd goes through itself (throngs.js), and what it does when whoever is playing lays hands on one of them (base/stir.js)
   street: { name: 'Walk in a packed street', street: true, arms: { sword: 0, shield: 0 }, sizes: [0, 0] },
   // two lines who run at each other, set up on a page (lines.js)
@@ -232,7 +235,7 @@ export class Arena extends Part {
     this.people = new People(
       this.stage,
       homes,
-      { up: (x, z) => this.throng?.city.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true },
+      { up: (x, z) => (this.throng?.city ?? this.stormed)?.up(x, z) ?? this.stage.clip.h(x, z), clear: () => true }, // prettier-ignore
       { day, max: Math.max(160, ALL) },
     );
     g.shut = (x, z) => !!this.on && !!this.throng?.raided?.shut(x, z);
@@ -331,6 +334,27 @@ export class Arena extends Part {
     this.at = [best.o.x, best.o.z];
     to(this.at);
   }
+  // Before the gate of a city that can best be stormed.
+  #before(to) {
+    const { g } = this;
+    this.place = null;
+    for (const city of g.cities) {
+      to((this.at = [city.at.x, city.at.z]));
+      while (!city.built) city.tend(0, true);
+      city.rampart.look(true);
+      const place = gateOf(city, {
+        ground: (x, z) => this.stage.clip.h(x, z),
+        clear: (x, z) => 2 * g.walls(x, z, 2.5).length + (g.water(x, z) > g.sample(x, z) - 0.1 ? 20 : 0),
+      });
+      if (place && (!this.place || place.bad < this.place.bad)) Object.assign(this, { place, stormed: city });
+      if (place?.bad < 12) break; // as good as it gets: the others need not be built for it
+    }
+    this.stormed.cleared = true;
+    g.edge.outside.flee(this.stormed.name);
+    const p = this.place.at(0, 30);
+    this.at = [p.x, p.z];
+    to(this.at);
+  }
   // To the side of where they will meet, looking along the front.
   #beside() {
     const { x, z, yaw } = this.ground,
@@ -399,7 +423,8 @@ export class Arena extends Part {
     this.#clears();
     this.over = true; // nobody has won while nobody is there yet
     this.wait = 1e9;
-    if (BOUTS[kind].lines || many?.sets) this.#lay(to, many?.sets);
+    if (many?.sets === 'storm') this.#before(to);
+    else if (BOUTS[kind].lines || many?.sets) this.#lay(to, many?.sets);
     else if (this.at) to(this.at);
     else
       // what stands about there is only known once one is there
@@ -497,6 +522,11 @@ export class Arena extends Part {
     this.throng?.gives();
     this.engines?.end();
     this.battle = this.field = this.throng = this.engines = this.scene = null;
+    if (this.stormed && BOUTS[this.bout]?.many?.sets !== 'storm') {
+      this.stormed.cleared = false;
+      this.g.edge.outside.flee(null);
+      this.stormed = this.at = null;
+    }
   }
   // Two sides who mean it. Everybody is somebody new each time.
   #musters(many) {
@@ -512,7 +542,7 @@ export class Arena extends Part {
     this.battle = new Battle({
       seed: this.round * 7919,
       wet: this.g.air?.rain ?? 0,
-      up: (x, z) => this.stage.clip.h(x, z),
+      up: (x, z) => this.stormed?.up(x, z) ?? this.stage.clip.h(x, z),
       air: new Air(this.stage),
     });
     if (BOUTS[this.bout].lines) return this.#lines();
@@ -606,9 +636,10 @@ export class Arena extends Part {
         }
         return bad;
       };
-    this.scene = marches(battle, ground, who, { level });
+    this.scene = this.stormed ? stormed(battle, this.place, who) : marches(battle, ground, who, { level });
     this.field = new Battlefield(people, battle, { near });
     this.engines = new Enginery(this.stage, this.homes.mat, battle, {
+      sound: din(g.sound, () => this.stage.eye),
       at: (m, part) => ((part = SPOT[part] ?? part), people.atPart?.(m.id, PART[part], JOINT[PART[part]])),
     });
     battle.onOver = () => g.hint(this.scene.says(), 10);

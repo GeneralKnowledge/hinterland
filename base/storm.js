@@ -23,9 +23,9 @@ const { sin, cos, hypot, atan2, min, max, abs, sqrt, floor, ceil } = Math,
 const clamp = (v, a, b) => max(a, min(b, v));
 
 export class Storm {
-  constructor(battle, place) {
+  constructor(battle, { up, ground, inside, runs, gate }) {
     // which of them is drawn how: battlefield.js asks each time
-    Object.assign(this, { battle, ladders: [], rams: [], pots: [], streams: [], t: 0, broken: null, door: 1, slick: [] }, place); // prettier-ignore
+    Object.assign(this, { battle, ladders: [], rams: [], pots: [], streams: [], t: 0, broken: null, door: 1, slick: [] }, { up, ground, inside, runs, gate }); // prettier-ignore
     battle.fort = this;
     this.count = { fell: 0, pushed: 0, scalded: 0, blows: 0, over: 0 };
   }
@@ -155,7 +155,8 @@ export class Storm {
     // when so many of them lie there that it is no use any more, somebody has it blown, and whoever can still get away does
     const side = this.rams[0]?.crew[0]?.side ?? this.side ?? 0;
     this.side = side;
-    if (battle.fallen[side] > battle.began[side] * 0.6 && !this.blown) {
+    const left = battle.men.reduce((n, m) => n + (m.side === side && m.mode === 'fight' && !this.E.list.includes(m.serves)), 0); // prettier-ignore
+    if ((battle.fallen[side] > battle.began[side] * 0.6 || left < battle.began[side] * 0.1) && !this.blown) {
       this.blown = this.t;
       this.onBlown?.();
       for (const m of battle.men)
@@ -170,9 +171,27 @@ export class Storm {
           battle.flees(m);
         }
     }
-    if (this.blown) return;
+    if (this.blown) {
+      // and a while after that those do too who had got in
+      if (this.t > this.blown + 14)
+        for (const m of battle.men)
+          if (m.side === side && m.mode === 'fight' && !m.ladder) {
+            m.serves = m.storms = null;
+            battle.flees(m);
+          }
+      return;
+    }
     if (this.open) {
+      // (nor does anybody hold the foot of a ladder any more that nobody is on)
+      for (const L of this.ladders) if (!L.on.length) for (const m of L.crew.splice(0)) if (m.serves === L && m.mode === 'fight') ((m.serves = null), free.push(m)); // prettier-ignore
       for (const m of free) m.storms = { kind: 'in', side: 1.6 * (m.hand * 2 - 1) };
+      // when nobody is left behind it who stands in their way they go up to those who are still on the wall
+      const held = this.runs.filter(R =>
+        battle.men.some(m => m.top === R && m.side !== side && m.mode === 'fight'),
+      );
+      if (held.length && !battle.men.some(m => m.side !== side && m.mode === 'fight' && !m.top && !m.serves))
+        for (const m of battle.men)
+          if (m.side === side && m.mode === 'fight' && !m.top && !m.ladder && !m.serves && !m.storms && this.inside(m.x, m.z)) m.storms = { kind: 'up', run: held[m.id % held.length] }; // prettier-ignore
       for (const R of this.rams) for (const m of R.crew.splice(0)) if (m.serves === R) ((m.serves = null), (m.storms = { kind: 'in', side: 1.6 * (m.hand * 2 - 1) })); // prettier-ignore
       return;
     }
@@ -252,7 +271,9 @@ export class Storm {
       } else if (L.t < -1) Object.assign(L, { state: 'carried', t: 0 });
       return;
     }
-    L.on = L.on.filter(m => m.ladder === L && m.mode === 'fight');
+    // whoever has been struck down on it does not hang on to it
+    for (const m of L.on) if (m.ladder === L && m.mode !== 'fight' && L.state !== 'falls') this.#lets(m, [run.nx * 1.4, 0.2, run.nz * 1.4]); // prettier-ignore
+    L.on = L.on.filter(m => m.ladder === L);
     if (L.state === 'stands') {
       L.on.sort((a, b) => b.k - a.k).forEach((m, i) => this.#climbs(L, m, L.on[i - 1], dt));
       // those at its upper end set a fork against it. What hangs on it holds it; the nearer to the top, the more
@@ -263,7 +284,7 @@ export class Storm {
       // (the forks have to be fetched and set first, and they are not equally quick about it everywhere)
       L.hard ??= 0.5 + r();
       L.push = clamp(
-        L.push + dt * (L.t > 4 && force > load * 0.8 ? 0.11 * L.hard * (force - load * 0.7) : -0.2),
+        L.push + dt * (L.t > 4 && force > load * 0.8 ? 0.19 * L.hard * (force - load * 0.7) : -0.2),
         0,
         1,
       );
@@ -491,7 +512,8 @@ export class Storm {
   }
   // ---- what those want who have something to do here: battle.js asks. True: that is all they want.
   wants(m, out, foe) {
-    const S = m.storms;
+    const S = m.storms,
+      { r } = this.battle;
     if (!S) return false;
     const goes = (x, z, v, yaw = null) => {
       const X = x - m.x,
@@ -539,9 +561,7 @@ export class Storm {
         const other = this.battle.men.filter(q => q.side !== m.side && q.top === m.top && q.mode === 'fight')
           .sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0]; // prettier-ignore
         const { run: R } = S,
-          d0 = hypot(R.x - this.gate.x, R.z - this.gate.z),
-          end = d0 < hypot(R.x + R.ux * R.L - this.gate.x, R.z + R.uz * R.L - this.gate.z) ? 0.5 : R.L - 0.5,
-          p = other ?? this.at(R, end, R.in * 0.3);
+          p = other ?? this.at(R, this.#near(R), R.in * 0.3);
         if (goes(p.x, p.z, 2.4) < 1 && !other) this.#down(m);
         return true;
       }
@@ -558,6 +578,18 @@ export class Storm {
       goes(p.x, p.z, 2, atan2(-S.run.nx, -S.run.nz));
       return true;
     }
+    if (S.kind === 'up') {
+      // in at the foot of the tower beside the gate, and out at the top of the wall a little later
+      const { gate: g } = this,
+        R = S.run,
+        e = this.#near(R),
+        q = this.at(R, e, 0),
+        side = (q.x - g.x) * -g.nz + (q.z - g.z) * g.nx > 0 ? 1 : -1,
+        d = goes(g.x - g.nx * 7 - g.nz * side * (g.half + 2), g.z - g.nz * 7 + g.nx * side * (g.half + 2), 3);
+      if (d < 1.6 && (m.stairs = (m.stairs ?? 6 + 9 * r()) - 1 / 30) < 0)
+        Object.assign(m, { top: R, lift: 0, stairs: null, storms: { kind: 'holds', run: R, u: e, ours: true }, ...this.at(R, e, 0) }); // prettier-ignore
+      return true;
+    }
     if (S.kind === 'in') {
       const { gate } = this,
         v = (m.x - gate.x) * gate.nx + (m.z - gate.z) * gate.nz,
@@ -571,6 +603,13 @@ export class Storm {
       return true;
     }
     return false;
+  }
+  // The end of a piece of the wall that is nearer to the gate: how far along it.
+  #near(R) {
+    const { gate: g } = this;
+    return hypot(R.x - g.x, R.z - g.z) < hypot(R.x + R.ux * R.L - g.x, R.z + R.uz * R.L - g.z)
+      ? 0.5
+      : R.L - 0.5;
   }
   // Down through the tower: in at the top, and out at its foot a little later.
   #down(m) {

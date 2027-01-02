@@ -227,7 +227,7 @@ void main(){
       if(vF.w<150.&&(vF.z>.6&&vF.w>.6||vF.w>2.6&&vF.z>.35)){ // a floor or a wall of boards: none is as long as the house, and each is nailed down at its ends
         float x=q.x/2.3+h*7.,l=(.5-abs(fract(x)-.5))*2.3,k=smoothstep(.0,.012,l);e=min(e,l/.21);bump.x+=(fract(x)>.5?1.:-1.)*smoothstep(.03,.0,l)*.8*fine;alb*=mix(.92,1.10,fract(h*31.+floor(x)*.37))*mix(1.,k,.6*fine);
         vec2 a=vec2(l-.055,(abs(p-.5)-.27)*.21);float na=smoothstep(.010,.006,length(a))*fine;alb=mix(alb,vec3(.045,.035,.030),na*.85);bump-=a*na*30.;}
-      else if(min(vF.z*2.,vF.w)>.07){float x=q.x/.16+n2.x*1.2+h;bump.x+=(fract(x)-.5)*.34*fine;alb*=1.-.13*fine*smoothstep(.86,1.,fract(x));} // squared with an adze, bite by bite
+      else if(min(vF.z*2.,vF.w)>.07){float x=q.x/.16+n2.x*1.2+h;bump.x+=sin(x*6.2831853)*.09*fine;alb*=1.-.05*fine*smoothstep(.6,1.,sin(x*6.2831853+1.6));} // squared with an adze, bite by bite: shallow dips that run into one another, for with sharp edges a plank looks shingled
     }
     if(in1>0.&&g.y>.9){float worn=smoothstep(.40,.66,n1.x*.7+n2.x*.3);alb*=mix(.80,1.16,worn);bump*=mix(1.,.72,worn);} // scrubbed and walked pale, but not in every corner
     #endif

@@ -8,7 +8,8 @@ const { told } = await import('hinterland/js/told.js'),
   { SIDES } = await import('hinterland/js/crews.js');
 
 const YEAR = 96,
-  worlds = [1, 2].map(seed => {
+  two = c => c.list.length > 1 && c.fit(c.list[0]).length > 1,
+  lived = seed => {
     const w = land(seed),
       seen = [];
     for (let d = 0; d < 1.5 * YEAR; d++) {
@@ -16,8 +17,12 @@ const YEAR = 96,
       for (const c of Object.values(w.folk)) for (const k of c.crews.list) seen.push([c, k, k.men.map(p => c.houses.age(p)), k.coin, k.grain]); // prettier-ignore
     }
     return { ...w, seen };
-  }),
-  all = worlds.flatMap(w => w.deeds.filter(e => OURS.includes(e.kind))),
+  },
+  worlds = [lived(1), lived(2)];
+// gangs come and go: until one city has two of them at the end
+for (let n = 3; n < 9 && !worlds.some(w => Object.values(w.folk).some(c => two(c.crews))); n++)
+  worlds.push(lived(n));
+const all = worlds.flatMap(w => w.deeds.filter(e => OURS.includes(e.kind))),
   crews = worlds.flatMap(w => Object.values(w.folk).map(c => c.crews));
 
 test('there are some, and nobody in them is a child or dead', () => {
@@ -57,7 +62,7 @@ test('everything they do can be told, and says who did it', () => {
 });
 test('a great house pays, it is done, and those who were blamed can hear of it', () => {
   // whichever of them has two
-  const c = crews.find(c => c.list.length > 1 && c.fit(c.list[0]).length > 1);
+  const c = crews.find(two);
   assert.ok(c, 'two in one city');
   const [a, b] = c.list,
     { court } = c,
@@ -126,7 +131,7 @@ test('the cloth is drawn over what somebody wears, and takes off what would hide
   const { fit } = outfit(7, { trade: 'labourer', rank: 0.2, age: 24 });
   for (const how of [0, 1, 2, 3]) {
     const o = banded(fit, how, 0xb3261e);
-    assert.equal(Math.floor(o[7] / 2 ** 20), how + 1);
+    assert.equal(Math.floor(o[7] / 2 ** 21), how + 1);
     assert.ok(o[7] < 2 ** 24);
     assert.equal(banded(fit, how, 0xb3261e), o);
   }

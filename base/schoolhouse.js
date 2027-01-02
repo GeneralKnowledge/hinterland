@@ -9,11 +9,13 @@ import { STONE, DAUB, WOOD, IRON, OLD, THATCH, EARTH, windowOf } from './stuff.j
 import { hash } from './random.js';
 import { put, stick, rag } from './goods.js';
 import { wall, frame, pitched, flat } from './hall.js';
+import { gallery, railing, drape } from './gallery.js';
+import { awning } from './awning.js';
 import { drum } from './homestead.js';
 import * as F from './furniture.js';
 import * as H from './homely.js';
 
-const { PI, floor, atan2 } = Math,
+const { PI, floor, atan2, abs } = Math,
   no = { solid: false },
   w = { mat: WOOD, ...no },
   iron = { mat: IRON, ...no },
@@ -33,6 +35,12 @@ export const SX = 13, // the sand, from its middle
   HALL = { x: 7.4, z: 18.2 }, // the room behind it
   CELLS = 5,
   SIZE = { x: X1 + 0.5, z0: Z0 - 2.4, z1: Z1 + 2.6 };
+// Where the posts stand along the two sides and along the back; and which stretch of each side stands out over the sand, for whoever pays more, and how far.
+const SIDE = [-SZ, -6.6, -2.2, 2.2, 6.6, SZ],
+  BACK = [-SX, -8.6, -4.3, 4.3, 8.6, SX],
+  BOX = { [-1]: 1, 1: 2 },
+  OUT = 0.8,
+  outAt = (e, z, by = 0) => (abs(z * -e - (SIDE[BOX[e]] + SIDE[BOX[e] + 1]) / 2) < 2.2 - by ? OUT : 0);
 const at = (x, z, X, Z, o) => ({ x, y: 0, z, yaw: atan2(x - X, z - Z), ...o });
 
 export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
@@ -59,33 +67,16 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
       tz: 0.94,
     });
     b.block(e * (X1 - 0.9), TOP + 1.7, Z0 + 0.9, 2.75, 0.28, 2.75, { ...w, seed: q(k, 9 + e) });
-    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1]]) b.block(e * (X1 - 0.9) + x * 1.05, TOP + 1.98, Z0 + 0.9 + z * 1.05, 0.5, 0.5, 0.5, { ...low, ...no, seed: q(k, 11 + x + z) }); // prettier-ignore
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1]]) b.block(e * (X1 - 0.9) + x * 1.05, TOP + 1.98, Z0 + 0.9 + z * 1.05, 0.5, 0.16 + 0.42 * q(k, 985 + 9 * e + 3 * x + z), 0.5, { ...low, ...no, seed: q(k, 11 + x + z), tx: 0.86 + 0.14 * q(k, 960 + x + 3 * z), yaw: off(k, 940 + x + 3 * z, 0.12) }); // prettier-ignore
   }
 
-  // ---- the floor over the walk, the posts under it, the rail
-  const deck = { mat: WOOD, seed: q(k, 12) };
-  for (const e of [-1, 1]) b.box(e > 0 ? SX - 0.15 : -X1 + th, e > 0 ? X1 - th : -SX + 0.15, UP - 0.22, UP, -SZ + 0.15, SZ, deck); // prettier-ignore
-  b.box(-X1 + th, X1 - th, UP - 0.22, UP, Z0 + th, -SZ + 0.15, { ...deck, seed: q(k, 13) });
-  const pillar = (x, z, i) => {
-    b.block(x, 0, z, 0.62, 0.5, 0.62, { mat: STONE, seed: q(k, 30 + i), tx: 0.86, tz: 0.86 });
-    b.block(x, 0.5, z, 0.3, UP - 0.72, 0.3, { ...post(i), tx: 0.88, tz: 0.88 });
-    b.block(x, UP - 0.46, z, 0.95, 0.24, 0.34, { ...w, seed: q(k, 60 + i), yaw: Math.abs(x) > SX - 0.5 && Math.abs(z) < SZ - 0.5 ? PI / 2 : 0 }); // prettier-ignore
-    // and on, as a thinner one, to the roof
-    b.block(x, UP, z, 0.17, TOP - UP, 0.17, { ...w, seed: q(k, 90 + i) });
-  };
-  let i = 0;
-  const sides = [-SZ, -6.6, -2.2, 2.2, 6.6],
-    fronts = [-8.6, -4.3, 4.3, 8.6];
-  for (const e of [-1, 1]) for (const z of sides) pillar(e * SX, z, i++);
-  for (const x of fronts) pillar(x, -SZ, i++);
-  // a beam from head to head, painted by somebody who had red and a ladder
+  // ---- the three sides where the city looks on: floor, posts, rail and roof, each stretch of them as it was put up (gallery.js)
+  const g = { up: UP, top: TOP, deep: WALK - th, k, dry: sand, dye };
+  for (const e of [-1, 1]) gallery(b, { ...g, x: e * SX, z: 0, yaw: (e * PI) / 2, posts: SIDE, corner: e > 0 ? [false, true] : [true, false], out: { [BOX[e]]: OUT }, high: { [BOX[e]]: 0.45 } }); // prettier-ignore
+  gallery(b, { ...g, x: 0, z: -SZ, yaw: PI, posts: BACK, corner: [false, false], high: { 2: 0.5 } });
+  for (const e of [-1, 1]) b.box(e > 0 ? SX : -X1 + th, e > 0 ? X1 - th : -SX, UP - 0.22, UP, Z0 + th, -SZ, { mat: WOOD, seed: q(k, 13) }); // prettier-ignore
+  // a band painted by somebody who had red and a ladder
   const band = { ...rag(dye), seed: q(k, 130) };
-  for (const e of [-1, 1]) {
-    b.box(e * SX - 0.17, e * SX + 0.17, UP - 0.24, UP + 0.02, -SZ, SZ, { ...w, seed: q(k, 131 + e) });
-    b.box(e * (SX - 0.18) - 0.012, e * (SX - 0.18) + 0.012, UP - 0.17, UP - 0.05, -SZ + 0.2, SZ, band);
-  }
-  b.box(-SX, SX, UP - 0.24, UP + 0.02, -SZ - 0.17, -SZ + 0.17, { ...w, seed: q(k, 134) });
-  b.box(-SX + 0.2, SX - 0.2, UP - 0.17, UP - 0.05, -SZ + 0.17, -SZ + 0.195, band);
   const rail = (x0, z0, x1, z1, y, k2) => {
     const L = Math.hypot(x1 - x0, z1 - z0),
       a = atan2(x1 - x0, z1 - z0),
@@ -95,8 +86,6 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
     for (let n = Math.round(L / 0.62), j = 0; j < n; j++) o.block(-L / 2 + ((j + 0.5) * L) / n, 0.1, 0, 0.055, 0.84, 0.055, { ...w, seed: q(k, k2 + j) }); // prettier-ignore
     o.solidOnly([[-L / 2, 0, -0.07], [L / 2, 0, -0.07], [L / 2, 0, 0.07], [-L / 2, 0, 0.07], [-L / 2, 1, -0.07], [L / 2, 1, -0.07], [L / 2, 1, 0.07], [-L / 2, 1, 0.07]]); // prettier-ignore
   };
-  for (const e of [-1, 1]) rail(e * SX, -SZ, e * SX, SZ - 0.1, UP, 140 + e);
-  rail(-SX, -SZ, SX, -SZ, UP, 150);
 
   // ---- two rows to sit on behind the rail, and room to stand behind those
   for (const e of [-1, 1])
@@ -105,35 +94,6 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
       b.box(e > 0 ? x0 : -X1 + th, e > 0 ? X1 - th : -x0, UP, UP + RISE * r, -SZ - 0.2, SZ - 1.3, { mat: WOOD, seed: q(k, 160 + r + 3 * e) }); // prettier-ignore
     }
   for (const e of [-1, 1]) b.box(e > 0 ? 2.2 : -SX - 1, e > 0 ? SX + 1 : -2.2, UP, UP + RISE, -SZ - 2.6, -SZ - 1.25, { mat: WOOD, seed: q(k, 170 + e) }); // prettier-ignore
-
-  // ---- a roof over them: boards and straw in the wet, striped cloth where there is only sun
-  const cover = (x0, x1, z0, z1, along, n, k2) => {
-    for (let j = 0; j < n; j++) {
-      const a = j / n,
-        c = (j + 1) / n,
-        m = sand
-          ? { ...rag(j % 2 ? 5 : dye), seed: q(k, k2 + j) }
-          : { mat: THATCH, ...no, seed: q(k, k2 + j) };
-      const [u0, u1, v0, v1] = along
-          ? [x0, x1, z0 + (z1 - z0) * a, z0 + (z1 - z0) * c]
-          : [x0 + (x1 - x0) * a, x0 + (x1 - x0) * c, z0, z1],
-        // lower over the sand than at the wall; cloth hangs through a little
-        y = (x, z) => TOP + 0.1 + 0.12 * (along ? Math.abs(x) - SX : -SZ - z) - (sand ? 0.05 * (j % 2) : 0),
-        T = sand ? 0.03 : 0.3,
-        A = [
-          [u0, v0],
-          [u1, v0],
-          [u1, v1],
-          [u0, v1],
-        ].map(([x, z]) => [x, y(x, z), z]);
-      b.hex([...A, ...A.map(p => [p[0], p[1] + T, p[2]])], { ...m, big: true });
-    }
-  };
-  for (const e of [-1, 1]) cover(e > 0 ? SX - 0.5 : -X1 - 0.3, e > 0 ? X1 + 0.3 : -SX + 0.5, -SZ, SZ, true, 14, 180 + e * 20); // prettier-ignore
-  cover(-SX + 0.5, SX - 0.5, Z0 - 0.3, -SZ + 0.5, false, 16, 230);
-  for (const e of [-1, 1]) for (const z of sides) b.block(e * (X1 - 0.25), UP + 1.8, z, 0.16, TOP - UP - 1.3, 0.16, { ...w, seed: q(k, 260 + z) }); // prettier-ignore
-  for (const x of fronts)
-    b.block(x, UP + 1.1, Z0 + 0.25, 0.16, TOP - UP - 0.75, 0.16, { ...w, seed: q(k, 270 + x) });
 
   // ---- outside: stairs up to them, on both sides of the gate
   for (const e of [-1, 1]) {
@@ -188,22 +148,26 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
     for (const y of [0.9, 1.6, 2.3]) b.block(e * (bx - 0.35), y, bz + 0.3, 0.47, 0.1, 0.47, rag(y > 1 && y < 2 ? 0 : dye)); // prettier-ignore
     b.block(e * (bx - 0.1), UP, bz + 0.1, 0.16, 2.75, 0.16, { ...w, seed: q(k, 344 + e) });
   }
-  rail(-bx, bz, bx, bz, UP, 350);
-  for (const e of [-1, 1]) rail(e * bx, bz, e * bx, SZ, UP, 360 + e);
-  for (let j = 0; j < 9; j++) {
-    // the cloth over it
-    const x0 = -bx - 0.25 + ((2 * bx + 0.5) * j) / 9, x1 = x0 + (2 * bx + 0.5) / 9, A = [[x0, UP + 2.72, bz - 0.35], [x1, UP + 2.72, bz - 0.35], [x1, UP + 3.05, SZ], [x0, UP + 3.05, SZ]]; // prettier-ignore
-    b.hex([...A, ...A.map(p => [p[0], p[1] + 0.03, p[2]])], rag(j % 2 ? 5 : dye, { seed: q(k, 370 + j) }));
-    b.block(
-      (x0 + x1) / 2,
-      UP + 2.45,
-      bz - 0.35,
-      x1 - x0,
-      0.28,
-      0.02,
-      rag(j % 2 ? dye : 5, { tx: 1, seed: 0.3 }),
-    );
+  // the boards of it run out over the beam, as long as they were; the rail is the best they had, in three pieces by three hands
+  for (let u = -bx, j = 0; u < bx - 0.05; j++) {
+    const l = Math.min(bx - u, 0.22 + 0.2 * q(k, 1000 + j));
+    b.box(u + 0.006, u + l - 0.006, UP - 0.08, UP + 0.006 * q(k, 1040 + j), bz - 0.05 - 0.2 * q(k, 1060 + j) ** 2, bz + 0.9, { ...w, seed: q(k, 1080 + j) }); // prettier-ignore
+    u += l;
   }
+  const own = (x0, z0, x1, z1, kind, i) =>
+    railing(b, x0, z0, x1, z1, UP, kind, m => q(k, 1100 + i * 140 + m), dye, true);
+  for (const [i, kind] of ['bars', 'cross', 'bars'].entries()) own(-bx + (i * 2 * bx) / 3, bz + (i === 1 ? -0.03 : 0.02), -bx + ((i + 1) * 2 * bx) / 3, bz + (i === 1 ? -0.03 : 0.02), kind, i); // prettier-ignore
+  own(-bx, SZ, -bx, bz, 'cross', 3);
+  own(bx, bz, bx, SZ, 'bars', 4);
+  // the cloth over it: good cloth, but it hangs as cloth hangs, and one corner has been let down against the sun
+  b.bend(
+    ([x, y, z]) => {
+      const u = x / (bx + 0.25),
+        v = Math.min(1, Math.max(0, (SZ - z) / (SZ - bz + 0.35)));
+      return [x, y - 0.2 * Math.sin(PI * v) * (1 - 0.3 * u * u) - v * (0.1 * (1 - u * u) + 0.16 * Math.max(0, u * (k > 0.5 ? 1 : -1))), z]; // prettier-ignore
+    },
+    o => awning(o, o, q(k, 370), { x0: -bx - 0.25, x1: bx + 0.25, z0: bz - 0.4, z1: SZ, y0: UP + 2.76, y1: UP + 3.12, dyes: [dye, 5], drop: 0.42, kind: 'cloth' }), // prettier-ignore
+  );
 
   // ---- the house. Three ways round a court; the one behind the balcony has the great room, up the stairs
   const hz = HALL.z,
@@ -268,11 +232,22 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
   }
 
   // ---- roofs
-  const wing = Z1 - hz;
+  const wing = Z1 - hz,
+    // a long roof does not stay level: it has sunk most between the walls that carry it
+    settled = ([x, y, z]) => {
+      const u = Math.min(1, Math.max(0, (y - UP - 3.2) / (sand ? 0.4 : 3)));
+      return [x, y - u * ((sand ? 0.07 : 0.2) * (1 + Math.sin(x * 0.55 + 9 * k)) + (sand ? 0.05 : 0.12) * Math.sin(z * 0.7 + 5 * k)), z]; // prettier-ignore
+    };
   if (sand) {
-    flat(put(b, 0, UP + 3.4, (SZ + hz) / 2), 2 * X1 + 0.2, hz - SZ, 0, k);
-    for (const e of [-1, 1]) flat(put(b, e * (X1 + HALL.x) / 2, UP + 3.4, (hz + Z1) / 2), X1 - HALL.x, wing, 0, k + 0.1 * e); // prettier-ignore
-    flat(put(b, 0, UP + 3.4, Z1 - 2.1), 2 * HALL.x, 4.2, 0, k + 0.3);
+    const tops = o => {
+      flat(put(o, 0, UP + 3.4, (SZ + hz) / 2), 2 * X1 + 0.2, hz - SZ, 0, k);
+      for (const e of [-1, 1]) flat(put(o, e * (X1 + HALL.x) / 2, UP + 3.4, (hz + Z1) / 2), X1 - HALL.x, wing, 0, k + 0.1 * e); // prettier-ignore
+      flat(put(o, 0, UP + 3.4, Z1 - 2.1), 2 * HALL.x, 4.2, 0, k + 0.3);
+    };
+    b.bend(settled, tops);
+    // the low wall round it, raised here and there, and worn round where it was not
+    for (const [x0, x1, z] of [[-X1, X1, SZ], [-X1, X1, Z1]]) for (let x = x0, j = 0; x < x1 - 0.5; j++) { const Q = m => q(k, 1900 + j * 5 + m + z * 40), l = Math.min(x1 - x, 0.9 + 2.6 * Q(0)); if (Q(1) < 0.66) b.block(x + l / 2, UP + 3.75, z, l, 0.16 + 0.34 * Q(2), 0.3, { ...high, ...no, seed: Q(3), tx: 0.82 + 0.15 * Q(4), tz: 0.8, big: true }); x += l + 0.02; } // prettier-ignore
+    for (const e of [-1, 1]) for (let z = SZ, j = 0; z < Z1 - 0.5; j++) { const Q = m => q(k, 2200 + j * 5 + m + e * 90), l = Math.min(Z1 - z, 0.9 + 2.6 * Q(0)); if (Q(1) < 0.6) b.block(e * (X1 + 0.1), UP + 3.75, z + l / 2, 0.3, 0.16 + 0.3 * Q(2), l, { ...high, ...no, seed: Q(3), tz: 0.82 + 0.15 * Q(4), tx: 0.8, big: true }); z += l + 0.02; } // prettier-ignore
     // and a room on top of it all for the evenings
     const o = put(b, 10.4, UP + 3.64, (SZ + hz) / 2);
     o.block(0, 0, 0, 5.6, 2.5, 4.6, { ...high, seed: q(k, 440), big: true });
@@ -280,9 +255,20 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
     o.block(0, 2.5, 0, 6, 0.2, 5, { ...w, seed: q(k, 444), big: true });
     o.block(0, 0.2, -2.33, 5.6, 0.14, 0.02, band);
   } else {
-    pitched(put(b, 0, UP + 3.4, (SZ + hz) / 2), 2 * X1, hz - SZ, 0, 3.2, k);
-    for (const e of [-1, 1]) pitched(put(b, e * (X1 + HALL.x) / 2, UP + 3.4, (hz + Z1) / 2 + 0.4, PI / 2), wing - 0.6, X1 - HALL.x, 0, 3, k + 0.1 * e); // prettier-ignore
-    pitched(put(b, 0, UP + 3.4, Z1 - 2.1), 2 * HALL.x - 0.6, 4.2, 0, 1.9, k + 0.3);
+    // laid length by length, over many years, each length by another hand; and the timber under it has given way where it is longest
+    const lengths = (o, x, z, yaw, W, D, rise, n, i) => {
+      for (let j = 0, u = -W / 2; j < n; j++) {
+        const l = j === n - 1 ? W / 2 - u : (W / n) * (0.8 + 0.4 * q(k, i + j)),
+          up = off(k, i + 20 + j, 0.07);
+        pitched(put(put(o, x, UP + 3.4, z, yaw), u + l / 2, 0, 0), l - 0.5 * (j > 0 && j < n - 1), D + off(k, i + 30 + j, 0.16), up, rise + off(k, i + 40 + j, 0.13), k + 0.37 * q(k, i + 50 + j)); // prettier-ignore
+        u += l;
+      }
+    };
+    b.bend(settled, o => {
+      lengths(o, 0, (SZ + hz) / 2, 0, 2 * X1, hz - SZ, 3.2, 6, 1900);
+      for (const e of [-1, 1]) lengths(o, (e * (X1 + HALL.x)) / 2, (hz + Z1) / 2 + 0.4, PI / 2, wing - 0.6, X1 - HALL.x, 3, 3, 2000 + 60 * e); // prettier-ignore
+      lengths(o, 0, Z1 - 2.1, 0, 2 * HALL.x - 0.6, 4.2, 1.9, 3, 2100);
+    });
     // timber over the plaster, as they build there
     for (let j = 0; j <= 12; j++) { const x = -X1 + (j * 2 * X1) / 12; if (Math.abs(x) > bx + 0.3) b.block(x, UP + 0.26, SZ - 0.02, 0.17, 3.1, 0.1, { ...w, seed: q(k, 450 + j) }); } // prettier-ignore
     for (const e of [-1, 1]) for (let j = 0; j < 8; j++) b.block(e * (X1 + 0.02), UP, SZ + 1 + j * 2.8, 0.1, 3.4, 0.18, { ...w, seed: q(k, 470 + j + e) }); // prettier-ignore
@@ -372,16 +358,17 @@ export function fit(b, { k = 0.4, sand = true, dye = 3, kept = true, show = fals
 
   // ---- cloth over the rails when everybody is to come
   if (show) {
-    for (const e of [-1, 1]) for (let i = 0; i < 5; i++) b.block(e * (SX - 0.1), UP - 0.5, -8.8 + i * 4.4, 0.02, 1.35, 1.5, { ...rag(i % 2 ? 0 : dye), seed: q(k, 920 + i), tz: 0.96 }); // prettier-ignore
+    const hang = (x, z, yaw, i, d) => drape(put(b, x, UP + 0.02 - 0.1 * q(k, 915 + i), z, yaw), 1.25 + 0.5 * q(k, 935 + i), 1.05 + 0.5 * q(k, 945 + i), q(k, 955 + i), d); // prettier-ignore
+    for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const z = -8.8 + i * 4.4; hang(e * (SX - 0.37 - outAt(e, z)), z + off(k, 925 + i + e, 0.5), (e * PI) / 2, i + 5 * e, i % 2 ? 0 : dye); } // prettier-ignore
     for (const x of [-10.8, -6.4, 6.4, 10.8])
-      b.block(x, UP - 0.5, -SZ + 0.1, 1.6, 1.35, 0.02, { ...rag(x > 0 ? dye : 0), seed: 0.4 });
+      hang(x + off(k, 970 + x, 0.4), -SZ + 0.37, PI, 12 + x, x > 0 ? dye : 0);
     for (const e of [-1, 1]) {
       stick(b, [e * (X1 - 0.9), TOP + 2.2, Z0 + 0.9], [e * (X1 - 0.9), TOP + 5.4, Z0 + 0.9], 0.05);
       b.block(e * (X1 - 0.9) + 0.75, TOP + 4, Z0 + 0.9, 1.45, 1.25, 0.02, { ...rag(dye), seed: 0.4 });
     }
   }
-  b.block(0, UP - 0.72, BAL.z - 0.1, 2.3, 1.55, 0.02, { ...rag(dye), glyph: 4, seed: 0.3 });
-  for (const e of [-1, 1]) b.block(e * 2.9, UP - 0.4, BAL.z - 0.1, 1.3, 1.25, 0.02, { ...rag(0), seed: 0.3 });
+  b.block(0, UP - 0.72, BAL.z - 0.34, 2.3, 1.55, 0.02, { ...rag(dye), glyph: 4, seed: 0.3 });
+  for (const e of [-1, 1]) drape(put(b, e * 2.95, UP + 0.84, BAL.z - 0.33), 1.25, 1.3, q(k, 980 + e), 0);
 
   // ---- the balcony: two chairs, a small table, something to drink
   for (const s of S.balcony.slice(0, 2)) chairOf(put(b, s.x, UP, s.z, s.yaw + PI), k, dye);
@@ -503,7 +490,15 @@ export function spots() {
     for (const e of [-1, 1])
       for (let i = 0, n = 31; i < n; i++) {
         const z = -SZ + 0.3 + ((SZ * 2 - 2.3) * (i + 0.5)) / n;
-        seats.push({ x: e * (SX + d), y, z, yaw: atan2(e, 0), row: r, ...o, far: Math.abs(z) + 3 * r });
+        seats.push({
+          x: e * (SX + d - (r ? 0 : outAt(e, z, 0.45))),
+          y,
+          z,
+          yaw: atan2(e, 0),
+          row: r,
+          ...o,
+          far: Math.abs(z) + 3 * r,
+        });
       }
     if (r < 2)
       for (let i = 0, n = 38; i < n; i++) {

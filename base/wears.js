@@ -23,6 +23,7 @@ export const LOTS = [
   [84], // hats (tailoring.js)
   [85, 86, 89], // the hats of a city, its coats, and sleeves
   [87, 88], // wigs and robes
+  [96, 97, 98], // a dress: skirt, bodice, sleeves
 ];
 const { floor } = Math,
   BODY = 9.5, // up to there everybody has it
@@ -59,6 +60,7 @@ export function has(b, o, look = fract(o.seed * 57.31), q = fract(o.seed * 131.7
   if (b < 40) return bits(wear, b - 20, 1) > 0;
   if (b > 59 && b < 80) return bits(fine, b - 60, 1) > 0;
   if (b > 49 && b < 60) return bits(fit, b - 50, 1) > 0;
+  if (b > 95 && b < 99) return bits(rich, 20, 1) > 0;
   if (b > 44 && b < 49) return true;
   if (b > 83 && b < 90) {
     const hat = bits(rich, 10, 4),

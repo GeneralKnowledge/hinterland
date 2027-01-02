@@ -73,10 +73,14 @@ export class Missing {
     const { L, b } = this,
       home = L.home(p),
       head = L.head(home),
-      mates = L.people().filter(q => q !== p && L.age(q) >= 8 && L.age(q) < 23 && L.home(q) !== home && b.place(q) === b.place(p) && L.feel(p, q) > -0.1).sort((x, y) => L.feel(p, y) - L.feel(p, x) || id(x, y)).slice(0, 1 + floor(3 * this.c())), // prettier-ignore
+      mates = L.people().filter(q => q !== p && L.age(q) >= 8 && L.age(q) < 23 && L.home(q) !== home && !L.never?.(L.home(q)) && b.place(q) === b.place(p) && L.feel(p, q) > -0.1).sort((x, y) => L.feel(p, y) - L.feel(p, x) || id(x, y)).slice(0, 1 + floor(3 * this.c())), // prettier-ignore
       // somebody who hates those at home, dares much and has little: that is rare, and it happens
       foe = this.#near(p).find(
-        q => L.home(q) !== home && L.feel(q, head) < -0.4 && L.temper(q).bold + L.temper(q).greedy > 1.1,
+        q =>
+          L.home(q) !== home &&
+          !L.never?.(L.home(q)) &&
+          L.feel(q, head) < -0.4 &&
+          L.temper(q).bold + L.temper(q).greedy > 1.1,
       ),
       x = { p, day: b.day, mates, at: null, missed: false, searched: false };
     if (foe && this.c() < 0.35) {

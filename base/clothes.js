@@ -1,7 +1,7 @@
 // What everybody wears, made at home and by hand: from who somebody is (their work, their means, their family, the weather where they live) and from their own
 // number, so that the same person is dressed the same wherever they are met. Nothing here draws: crowd.js has the pieces, glsl-folk.js the cloth.
 import { hash } from './random.js';
-import { FINERY, HAT, ROBE, SUIT, WIG, heeds, styled } from './looks.js';
+import { DYES, FINERY, HAT, ROBE, SUIT, WIG, heeds, styled } from './looks.js';
 
 // A piece each, or something about how one is coloured; one bit each. In crowd.js piece number i has bone 50 + i.
 export const KIT = {
@@ -170,6 +170,17 @@ export function inOne(id, fit, colour) {
 // Whether somebody is a woman, 1 or 0: said, or as their name has it.
 export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
 
+// What somebody puts on whose living it is to be looked at of an evening: dyed through, woven with a pattern, and for a woman a dress. Each has one of their own.
+const SHOWS = ['bawd'],
+  gala = (id, age) => {
+    const h = k => hash(id, k, 1567),
+      of = [0, 1, 2, 3, 6, 8], // crimson, blue, green, purple, sea green, rose
+      a = Math.floor(h(1) * of.length),
+      hue = DYES[of[a]][1],
+      other = DYES[of[(a + 1 + Math.floor(h(2) * (of.length - 1))) % of.length]][1];
+    return { rich: 0.5, hue, colour: h(3) < 0.35 ? 0xcfc8b8 : other, motif: 1 + Math.floor(h(4) * 7), metal: Math.floor(h(5) * 3), thread: 2 + Math.floor(h(6) * 5), hair: 1, beard: -1, pieces: age > 34 && h(7) < 0.6 ? FINERY.ruff : 0, dress: 1 }; // prettier-ignore
+  };
+
 // id: their own number. trade: what they do (NEEDS above; anything else is somebody of no trade in particular). rank: their means, 0 a beggar .. 1 a noble.
 // sex: 0 a man, 1 a woman. age in years. family: a number those of one household share: they dye in the same pots. warm: -1 where it freezes .. 1 a desert.
 // made: their means when the clothes were, if that has changed since: somebody put out of a good house goes on in a good coat, worn thin.
@@ -198,6 +209,7 @@ export function outfit(
     office = set?.office,
   } = {},
 ) {
+  if (!set && !armed && age >= 20 && SHOWS.includes(trade)) set = gala(id, age);
   if (set?.rich > 0.16 && !(set.pieces & FINERY.badge)) armed = false; // whoever carries a spear for show is not dressed for it
   const h = k => hash(id, k, 1561),
     f = k => hash(family, k, 1562),
@@ -291,7 +303,7 @@ export function outfit(
   }
   // What kind of hat it is. Where it freezes it is of fur, if they can pay for one
   let hat = 0;
-  if (!hood && !armed && !young && !law) {
+  if (!hood && !armed && !young && !law && !set?.dress && !SHOWS.includes(trade)) {
     const q = 100 * h(83),
       kinds = HATS[office] ?? HATS[trade] ?? { flat: 20, felt: 15 };
     if (suit) hat = h(84) < 0.5 * r ? HAT.tall : h(84) < 0.75 ? HAT.round : cold ? HAT.fur : 0;
@@ -341,6 +353,10 @@ export function outfit(
     kit &= ~(KIT.cloak | KIT.shawl | KIT.cowl);
   if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
+  if (SHOWS.includes(trade)) kit &= ~HEAD; // nothing over the hair of somebody who wants to be looked at
+  if (looks.dress) {
+    kit = (kit | KIT.gown) & ~(HEAD | KIT.cloak | KIT.shawl);
+  }
   const o = {
     worn: Math.round(worn * 15),
     // what a child has on was somebody's before

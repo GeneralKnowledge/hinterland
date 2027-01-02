@@ -31,6 +31,7 @@ test('somebody gets what they have on, and nothing they have not', () => {
   assert.ok(!wears(40, { wear: WEAR.helmet }), 'no hair under a helmet');
   assert.ok(wears(40, {}));
   assert.ok(wears(63, { fine: 8 }) && !wears(60, { fine: 8 }));
+  assert.ok(wears(96, { rich: 2 ** 20 }) && !wears(96, { rich: 2 ** 20 - 1 }));
   const rich = (hat, suit, wig, robe) => ({ rich: 1024 * (hat + 16 * suit + 64 * wig + 256 * robe) });
   assert.ok(wears(84, rich(3, 0, 0, 0)) && !wears(85, rich(3, 0, 0, 0)) && wears(85, rich(7, 0, 0, 0)));
   assert.ok(wears(86, rich(0, 1, 0, 0)) && wears(89, rich(0, 1, 0, 0)) && wears(87, rich(0, 0, 2, 2)));

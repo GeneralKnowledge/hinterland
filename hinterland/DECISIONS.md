@@ -681,6 +681,19 @@ Reuben: "Gentle needs", no bars, and social: people invite you to eat.
 - Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
 - Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
 
+## The house with the red lantern (2 January 2027)
+
+Reuben: "we're also missing the world's oldest profession. Obviously we're not going to animate that, we could just put two people underneath the covers", with the soliciting before it, and "old-timey, like fancy dresses".
+
+- **Everybody is grown, and the rule itself asks.** Twenty years, for whoever keeps the house, lives in it, works there or goes in, each time and not once. Somebody younger behind that door shuts it the same day.
+  `tests/bawdy.test.mjs` follows twelve worlds for three years. Whoever plays somebody younger is not offered anything there.
+- **The door shuts.** Nothing is shown or told of what is behind it: an hour later, or two asleep under one cover up to the chin. The words are about money, boots and the neighbours.
+- **A livelihood like the others.** Somebody with a door, little coin and the nerve for it begins; nobody is given the part. Rent, a landlord who is paid not to look, leave from the city, wine, a slate for guests. Who works there came because of something
+  (`why` of the deed), keeps three fifths, can say no to a guest, and goes when there is enough put by. Nobody is held there by a debt, or otherwise.
+- **The others have their own view.** A husband or wife hears of it through whoever was at a window; the church has its day on which it is dark; the hall can vote it down, and among those who vote are its guests and its landlord.
+- **Only on the two full streets.** The thousand of a city are not people enough to have a reason for it.
+- **The dress is one more piece of clothing** (`dress` in `base/looks.js`), for grown women, and for anybody at a court or a feast who is given one.
+
 ## Small lives in the two great cities (Reuben, 2 January 2027)
 
 His wish: begging, shoe shiners, children who steal and run from the orphanage, tricks for pints, people who buddy up for a beer, tabs, things sold in the pub. In the cities only, because there nobody can find these people, "or they can".

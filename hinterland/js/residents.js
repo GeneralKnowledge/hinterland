@@ -1,6 +1,7 @@
 // Who really lives where, for everything in the trade of the map that deals with "somebody from there" (base/residents.js): the people of the two villages
 // (village.js), the families of the homesteads (homesteads/life.js), in each city those of the street whose people are somebody (street/rules.js),
 // and the thousand, each of whom is somebody as soon as it matters (thousand.js).
+import { company } from './pubfolk.js';
 import { PENCE, YEAR } from './street/rules.js';
 import { CROPS } from 'base/garden.js';
 import { draw } from 'base/random.js';
@@ -41,6 +42,11 @@ export function residents(g, trade) {
     });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
   for (const c of g.cities ?? []) c.pit?.tells(trade.works[trade.set.sides[c.side].seat]?.pit);
+  // who comes into the tavern without a coin, and with something under their coat
+  for (const c of g.cities ?? []) {
+    const W = trade.works[trade.set.sides[c.side].seat];
+    if (W && c.thousand) company(W.tavern, c.thousand);
+  }
   // Whoever is playing, for those who have lost something and wonder (base/cases.js). They live nowhere in particular.
   R.add('you', {
     at: () => null,

@@ -352,7 +352,7 @@ export class StreetLife {
           made: MEANS[street.wore(h)],
           house: FIRST + parseInt(h.id.slice(1)),
         });
-        m.plain = { trade: m.p.trade, rank: m.p.rank, made: m.p.made };
+        m.plain = { trade: m.p.trade, rank: m.p.rank, made: m.p.made, hood: m.p.hood };
         m.dressed = undefined;
         city.world.s.people[m.p.id] = m.p;
         return m;
@@ -376,7 +376,8 @@ export class StreetLife {
   #dresses(m, on) {
     if (m.dressed === on) return;
     m.dressed = on;
-    Object.assign(m.p, on ? { trade: RED, rank: 0.8, made: 0.8 } : m.plain);
+    Object.assign(m.p, on ? { trade: RED, rank: 0.8, made: 0.8, hood: 0 } : m.plain);
+    m.hood = m.p.hood; // and nothing over their hair
   }
   // Where somebody is now: on the stretch of the day that rules.js laid out for them.
   where(m, o) {
@@ -455,7 +456,7 @@ export class StreetLife {
     else if (more?.light) o.act = 'lantern';
     else if (go && (more?.barrow || more?.night)) o.act = 'barrow';
     else if (go && more?.bucket) o.act = 'bucket';
-    if (m.red) this.#dresses(m, u > 0.74 && u < 0.97 && !!street.bawdy.s.lit);
+    if (m.red) this.#dresses(m, u > 0.69 && u < 0.97 && !!street.bawdy.s.lit);
     o.hid = (!go && !!more?.in) || p.held > 0 || (!go && more?.toss === 'window' && !this.slops.window(p));
     o.more = more;
     return o;
@@ -579,13 +580,19 @@ export class StreetLife {
     for (const [a, b] of pairs) {
       const two = [a, b].map(id => l.find(e => e.m.id === id));
       if (!two.every(Boolean)) continue;
-      at.unshift({ id: a, at: 'sleep', secs: 99 });
+      at.splice(0, Infinity, ...[a, b].map(id => ({ id, at: 'sleep', secs: 99 }))); // the room is theirs: the others of the house are not in it
       e.set(a, two[0]);
       this.cover = { a, b: two[1] };
     }
-    for (const { id, ...q } of this.inside.update(now, dt, at)) {
-      if (id === this.cover?.a) this.#abed(e.get(id), this.cover.b, q);
-
+    const there = this.inside.update(now, dt, at);
+    if (this.cover) {
+      // in the middle of a wide bed, or in one place of two that stand apart
+      const [{ id, ...q }, r] = there;
+      if (r && Math.hypot(r.x - q.x, r.z - q.z) < 1.1)
+        Object.assign(q, { x: (q.x + r.x) / 2, z: (q.z + r.z) / 2 });
+      return this.#abed(e.get(id), this.cover.b, q);
+    }
+    for (const { id, ...q } of there) {
       const { o } = e.get(id);
       Object.assign(o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { hid: false, exact: true }); // prettier-ignore
       e.get(id).load = null;
@@ -595,7 +602,7 @@ export class StreetLife {
   #abed(a, b, q) {
     const at = (e, k) => {
       this.#dresses(e.m, false);
-      Object.assign(e.o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { x: q.x + k * Math.cos(q.yaw), z: q.z - k * Math.sin(q.yaw), hid: false, exact: true }); // prettier-ignore
+      Object.assign(e.o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { x: q.x + k * Math.cos(q.yaw), z: q.z - k * Math.sin(q.yaw), act: 'abed', hid: false, exact: true }); // prettier-ignore
       e.load = null;
       e.m.p.kit = undefined;
     };

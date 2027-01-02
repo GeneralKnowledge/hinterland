@@ -17,7 +17,8 @@ import { sexOf } from 'base/clothes.js';
 
 export const ADULT = 20, // years, on the day, for everybody without exception
   TRADE = 'bawd',
-  OPENS = 0.79, // of the street's day, when the lantern is lit
+  OPENS = 0.71, // of the street's day, when the lantern is lit, in the last of the light
+  GUESTS = 0.79, // when those of the street have done their work
   LAST = 0.915, // and when nobody is let in any more
   QUIET = 0, // the day of the week on which the church would rather it stayed dark, and it does
   FEE = 5, // pence
@@ -115,7 +116,7 @@ export class Bawdy {
     for (const g of this.#guests(l.length)) {
       const i = free.indexOf(Math.min(...free)),
         p = l[i],
-        from = free[i] + 0.004 + 0.012 * this.r();
+        from = Math.max(free[i], GUESTS) + 0.004 + 0.012 * this.r();
       if (from > LAST - 0.01) break;
       S.busy[g.id] = 2;
       // across the street at first, because they were only going by
@@ -158,7 +159,7 @@ export class Bawdy {
         const p = this.person(i);
         if (!this.may(p) || p.ill > 0 || p.held || p.jail || p.learns || S.watch?.includes(p.id) || s.no[p.id] > S.d) continue; // prettier-ignore
         const w = S.way[p.id]?.at(-1);
-        if (!w?.[5]?.in || w[1] > OPENS + 0.01) continue;
+        if (!w?.[5]?.in || w[1] > GUESTS + 0.01) continue;
         const v = (this.mate(p) ? 0.04 : 0.13) + 0.05 * (0.5 - this.dutiful(p)) + 0.02 * (p.bold - 0.5) - (sexOf(p) ? 0.03 : 0) + (h.coin > 60 ? 0.02 : 0); // prettier-ignore
         if (this.r() < v) l.push(p);
       }

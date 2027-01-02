@@ -34,6 +34,28 @@ const say = (ok, what) => {
     await p.screenshot({ path: to, type: 'jpeg', quality: 90, timeout: 200000 });
     await p.evaluate(() => (window.SEES = false));
   };
+// A picture from a place of its own, without whoever plays in the way: from and to as [x, y, z] in the world.
+const see = async (name, from, to, light = 1) => {
+  if (!LOOK) return;
+  const jpg = await p.evaluate(
+    ([from, to, light]) => {
+      const { stage } = game,
+        [x, y, z] = to.map((v, i) => v - from[i]);
+      window.SEES = true;
+      game.update(0.001);
+      game.draw(true);
+      for (let k = 0; k < 3; k++) {
+        Object.assign(stage.eye, { x: from[0], y: from[1], z: from[2], yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) }); // prettier-ignore
+        stage.exposure = light;
+        stage.draw(game.landT, { full: true });
+      }
+      window.SEES = false;
+      return stage.renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1];
+    },
+    [from, to, light],
+  );
+  fs.writeFileSync(path.join(LOOK, `${name}.jpg`), Buffer.from(jpg, 'base64'));
+};
 p.on('pageerror', e => say(false, e.stack));
 p.on('console', m =>
   m.type() === 'error'
@@ -102,7 +124,7 @@ const at = await p.evaluate(city => {
   // the evening of a day that has been laid out with them in it, and it is not the one on which the house stays dark
   console.log(JSON.stringify([S.s.d, !!B.house, S.s.shut, B.there.map(p => p.name), B.house?.folk.length]));
   for (let n = 0; n < 9 && !(B.s.in.length && S.s.u < 0.5); n++) go(f(7, 2), f(0, 0), 0.3);
-  go(f(5.2, 1.5), f(0, 0.2), 0.806, 0.06);
+  go(f(6, 0), f(0, 0), 0.775);
   return {
     open: B.open,
     in: B.s.in,
@@ -116,13 +138,27 @@ const at = await p.evaluate(city => {
       .filter(e => /lantern/.test(e.kind))
       .slice(-4)
       .map(e => [e.day, e.kind, e.what]),
-    d: [f(3.2, 0), f(0, 0)],
+    // where the pictures are taken from: [metres before the door, metres aside, height], from and to
+    sees: [
+      [[4.6, 2.2, 1.6], [0, -0.6, 1.15]],
+      [[4, -2.6, 1.5], [1, 0.3, 1.1]],
+      [[3.9, -0.6, 1.6], [1.3, -3.1, 1.0]],
+      [[3.6, 0.9, 1.55], [1.2, 1.5, 1.1]],
+    ].map(l => l.map(([out, side, up]) => {
+      const [x, z] = f(out, side);
+      return [C.at.x + x, game.st.y + up, C.at.z + z];
+    })), // prettier-ignore
     u: S.s.u,
   };
 }, CITY);
-console.log(JSON.stringify(at));
+console.log(JSON.stringify({ ...at, sees: undefined }));
 say(at.open && at.in.length, 'open, and somebody will go in');
-await look('1-house');
+for (const [i, [from, to]] of at.sees.entries()) await see(`1-house-${i + 1}`, from, to);
+await p.evaluate(() => {
+  const h = L.street.bawdy.house,
+    f = (out, side) => L.street.front(h, out, side);
+  go(f(5.2, 1.5), f(0, 0.2), 0.806, 0.06);
+});
 const near = await p.evaluate(() => {
   const B = L.street.bawdy,
     l = L.walk.filter(e => e.m && !e.o.hid && e.o.more?.calls),
@@ -179,27 +215,17 @@ const abed = await p.evaluate(async () => {
   return { n, door: door?.label, pairs: B.pairs, cover: !!L.cover?.at, at: L.cover?.at && [L.cover.at.x, L.cover.at.y, L.cover.at.z, L.cover.at.yaw], spots: plan?.spots.map(s => s.act), seen: L.walk.filter(e => e.m && !e.o.hid && e.o.home).map(e => [e.m.p.name, e.o.act]) }; // prettier-ignore
 });
 console.log(JSON.stringify(abed));
-say(abed.cover, 'two under one cover');
-if (abed.at && LOOK) {
-  // from over the foot of the bed, as somebody would see it who had come in; whoever plays is not in the picture
-  const jpg = await p.evaluate(([x, y, z, yaw]) => {
-    const { stage } = game,
-      s = Math.sin(yaw),
-      c = Math.cos(yaw);
-    window.SEES = true;
-    game.update(0.001);
-    for (const k of [0, 1, 2]) {
-      // their heads are at +z of the bed
-      Object.assign(stage.eye, { x: x - 1.5 * s + 0.9 * c, y: y + 1.35, z: z - 1.5 * c - 0.9 * s });
-      const [dx, dy, dz] = [x + 0.25 * s - stage.eye.x, y + 0.1 - stage.eye.y, z + 0.25 * c - stage.eye.z];
-      Object.assign(stage.eye, { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) });
-      stage.exposure = 2.5 + 0 * k;
-      stage.draw(game.landT, { full: true });
-    }
-    window.SEES = false;
-    return stage.renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1];
-  }, abed.at);
-  fs.writeFileSync(path.join(LOOK, '5-abed.jpg'), Buffer.from(jpg, 'base64'));
+say(abed.cover && abed.seen.length === 2, 'two under one cover, and nobody else in the room');
+// from beside the bed, as somebody would see it who had come in
+if (abed.at) {
+  const [x, y, z, yaw] = abed.at,
+    [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  await see(
+    '5-abed',
+    [x + 0.2 * s + 1.15 * c, y + 1.5, z + 0.2 * c - 1.15 * s],
+    [x + 0.35 * s, y + 0.1, z + 0.35 * c],
+    2.5,
+  ); // their heads are at +z of the bed
 }
 await b.close();
 s.close?.();

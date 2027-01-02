@@ -7,7 +7,7 @@ const life = (g, n) => g.cities[n].street,
   market = d => d % 2 !== 0 && d % WEEK !== COUNT,
   counting = d => ((d % WEEK) + WEEK) % WEEK === COUNT;
 // who: (S, g) => [id, u] somebody and the moment of the street's day; or a moment alone. ok: which days will do. back: seconds before that moment.
-export const shot = (name, who, more) => ({
+const shot = (name, who, more) => ({
   name,
   seconds: 5,
   sky: 'clear',
@@ -51,7 +51,7 @@ export const shot = (name, who, more) => ({
         x: at.x,
         y: at.y,
         z: at.z,
-        yaw: more.faces ? L.turn(L.street.face(more.faces === 'red' ? L.street.bawdy.house : L.street.baker, true)) : at.yaw, // prettier-ignore
+        yaw: more.faces ? L.turn(L.street.face(L.street.baker, true)) : at.yaw,
       };
     }
   },
@@ -65,7 +65,7 @@ const place = (L, u, v) => {
   return { x, y: up.call(L.city, x, z), z, yaw: L.turn('along', u, v) + Math.PI };
 };
 // The stretch of somebody's day that fits, and the moment `k` of the way through it (0 to 1), or, with stay, so many seconds after they are there.
-export const when =
+const when =
   (fits, { k = 0.5, stay } = {}) =>
   (S, g, L) => {
     for (const [id, way] of Object.entries(S.s.way))

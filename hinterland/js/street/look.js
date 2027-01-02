@@ -162,7 +162,7 @@ export function cover(b) {
   const red = { ...rag(3), ...no },
     X = [-0.56, -0.53, -0.4, -0.2, -0.07, 0, 0.07, 0.2, 0.4, 0.53, 0.56],
     Z = [-1.02, -0.9, -0.65, -0.35, -0.05, 0.25, 0.48, 0.6],
-    along = [0.14, 0.27, 0.42, 0.42, 0.41, 0.39, 0.33, 0.27], // feet, knees, hips, hands, shoulders
+    along = [0.25, 0.31, 0.42, 0.44, 0.45, 0.42, 0.34, 0.27], // feet, knees, hips, hands, shoulders
     high = (i, j) => (i % 10 === 0 ? -0.24 - 0.03 * (j % 2) : along[j] * [0, 0.45, 0.86, 1, 0.84, 0.74][i < 6 ? i : 10 - i] + 0.008 * ((i * 3 + j * 5) % 4)), // prettier-ignore
     at = (i, j, up) => [X[i], high(i, j) + up, Z[j]];
   for (let j = 0; j < Z.length - 1; j++)

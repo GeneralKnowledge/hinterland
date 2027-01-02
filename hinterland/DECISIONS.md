@@ -899,3 +899,20 @@ events are linked.
 - **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
 - **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.
+
+## People who belong to a house (Reuben, 2 January 2027)
+
+Reuben: "a very strict class system there where lots of the jobs are kind of paid in food, essentially, food and housing", a ruling and a middle class of "small percent, 10, 20% of the population, everybody else,
+plebs, who kind of live this servitude lifestyle, especially in the cities, but also maybe even in the rural areas, because the really high class people would probably own all that land".
+
+- **No city is made like that; it becomes like that.** Everywhere a few families have given their hands to a great house for bread and a roof, and mostly work it off. Where the ruler and the great houses are greedy and not
+  just, more are taken than let go, and the more there are the less anybody thinks of it (`#falls` and `#kept` in `base/bound.js`). From a third on somebody may have it cried that it is for good, and for the children.
+  One city in eight has been like that for as long as anybody knows, so that one can come to one. In twenty years about one in five is or becomes so; most never do.
+- **Three kinds of people:** the five great houses; about a fifth who are their own masters (who guards, counts, buys and sells for them); and four fifths who belong to somebody.
+- **They are not called slaves,** because Reuben was not sure. Each city has its own word: breadfolk, the kept, house people, the bound. It is one list, `WORDS`.
+- **The mark is cloth, not iron:** undyed wool, and the forearms in the colour of their house. One sees from across the market whose somebody is, and how many of them there are.
+- **They earn no coin.** What their work brings pays their bread, and the little that is over is the house's. So the great houses grow rich on it, slowly, and nothing is made out of nothing.
+- **The land goes the same way.** A great house buys a farm under the family that works it, who stay and pay. Land that falls to the other side in a war is lost to them.
+- **It can end four ways:** they work it off or are bought free, they run, whoever rules lets them all go, or they stand up at once and the guard will not strike, because by then half of the guard has family among them. Mostly the guard does strike.
+- **Whoever plays the ruler decides for themselves,** and is asked. Children are never shown being hurt by it, and sexual violence is not in it.
+- Not there yet: villages (Birchholt, Ashcote) and the two full streets know nothing of it.

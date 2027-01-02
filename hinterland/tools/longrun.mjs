@@ -269,7 +269,10 @@ const load = async ([seed, id]) => {
             const d = v - n;
             n = v;
             if (!d) return;
-            const by = new Error().stack.split('\n').slice(2).find(l => !/ set |\[as \w+\]|\.set \(/.test(l)),
+            const by = new Error().stack
+                .split('\n')
+                .slice(2)
+                .find(l => !/ set |\[as \w+\]|\.set \(/.test(l)),
               c = ((goods[k] ??= {})[/([\w-]+\.js:\d+):\d+\)?$/.exec(by)?.[1] ?? '?'] ??= [0, 0]);
             c[d > 0 ? 0 : 1] += Math.abs(d);
           },
@@ -358,7 +361,9 @@ const load = async ([seed, id]) => {
         }),
       ),
       aged: g.cities.reduce((l, c) => (Object.values(c.street?.street?.s.people ?? {}).forEach(p => l[Math.max(0, Math.min(8, Math.floor(c.street.street.age(p) / 10)))]++), l), Array(9).fill(0)), // prettier-ignore
-      hearths: V?.households.filter(h => h.end == null).map(h => [h.id, alive.filter(p => g.village.L.home(p.id) === h.id).length]),
+      hearths: V?.households
+        .filter(h => h.end == null)
+        .map(h => [h.id, alive.filter(p => g.village.L.home(p.id) === h.id).length]),
       again: Object.fromEntries(T().set.nodes.map(n => [n.id, t.nodes[n.id].again]).filter(([, q]) => q?.last || q?.wards?.length).map(([k, q]) => [k, [q.last, q.since, (q.wards ?? []).map(w => [w.from, w.n])]])), // prettier-ignore
       size,
       crowds,
@@ -390,7 +395,10 @@ const load = async ([seed, id]) => {
   const wrongly = new Map();
   let wrongs = [];
   const judged = () => {
-    wrongs = [...(g.village.L ? inVillage(g.village) : []), ...Object.values(T().cases ?? {}).flatMap(C => inCity(C, wrongly))];
+    wrongs = [
+      ...(g.village.L ? inVillage(g.village) : []),
+      ...Object.values(T().cases ?? {}).flatMap(C => inCity(C, wrongly)),
+    ];
   };
   // what people in the forest know of a road that has killed somebody: who was there, who lost somebody, who was told (base/perils.js)
   const feared = () => {

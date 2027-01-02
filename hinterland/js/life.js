@@ -156,7 +156,9 @@ export class Life {
     this.#page(
       'A world with a past',
       [
-        { text: 'These have lived for years with nobody playing. Everything told of them happened there, and nobody wrote it.' },
+        {
+          text: 'These have lived for years with nobody playing. Everything told of them happened there, and nobody wrote it.',
+        },
         ...WORLDS.flatMap(w => [
           { act: [w.title, () => this.world(w.id, o)], icon: 'nobody' },
           { text: '', small: w.about },
@@ -191,7 +193,10 @@ export class Life {
       back = () => this.#inhabit(w, o);
     this.#page(w.title, [
       ...w.tells.map(text => ({ text })),
-      { act: ['Somebody of Birchholt or Ashcote', () => this.#cast(best(g.village.L), o, back)], icon: 'nobody' },
+      {
+        act: ['Somebody of Birchholt or Ashcote', () => this.#cast(best(g.village.L), o, back)],
+        icon: 'nobody',
+      },
       ...KINDS.filter(K => !w.not?.includes(K.id)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })), // prettier-ignore
       { act: ['Nobody in particular', () => this.#passes(w, o)], quiet: true, icon: 'nobody' },
       { text: '', small: 'A cloak, an axe, and every road there is.' },
@@ -268,10 +273,14 @@ export class Life {
   #cast(l, o, back) {
     const { L } = this.g.village,
       who = p => ({ act: [called(L, p), () => this.#as(p, o)] });
-    this.#page('Whose life?', [
-      ...l.flatMap(({ p, l }) => [who(p), { text: about(L, p), small: l.slice(0, 3).map(x => x.text).join(' ') }]), // prettier-ignore
-      { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]), back && (() => this.#cast(l, o, back)))], quiet: true }, // prettier-ignore
-    ], back);
+    this.#page(
+      'Whose life?',
+      [
+        ...l.flatMap(({ p, l }) => [who(p), { text: about(L, p), small: l.slice(0, 3).map(x => x.text).join(' ') }]), // prettier-ignore
+        { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]), back && (() => this.#cast(l, o, back)))], quiet: true }, // prettier-ignore
+      ],
+      back,
+    );
   }
   async #as(p, o, then) {
     if (this.busy && !then) return;

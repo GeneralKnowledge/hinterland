@@ -51,14 +51,19 @@ if (what === 'add') {
   if (LOOK) fs.mkdirSync(LOOK, { recursive: true });
   let now = '';
   const b = await browser(),
-    p = await (await b.newContext({ viewport: LOOK ? { width: 960, height: 600 } : { width: 320, height: 200 } })).newPage();
+    p = await (
+      await b.newContext({ viewport: LOOK ? { width: 960, height: 600 } : { width: 320, height: 200 } })
+    ).newPage();
   p.on('pageerror', e => say(false, `${now}: ${e.stack}`));
   p.on('console', m => m.type() === 'error' && say(false, `${now}: ${m.text()}`));
   await p.addInitScript(() => {
     window.BASE_TEST = true;
     window.BASE_DETAIL = 64;
     window.shown = () => [...document.querySelectorAll('button')].filter(e => e.getClientRects().length && !e.closest('[hidden]')); // prettier-ignore
-    window.press = t => shown().find(e => e.textContent.startsWith(t)).click();
+    window.press = t =>
+      shown()
+        .find(e => e.textContent.startsWith(t))
+        .click();
     window.page = () => [...document.querySelectorAll('.leaf')].find(e => !e.hidden)?.innerText ?? '';
   });
   await p.goto(s.url + 'hinterland/index.html', { timeout: 240000 });
@@ -85,12 +90,20 @@ if (what === 'add') {
       return { more: game.ledger.s.deeds.at(-1)?.id - before, coin: Number.isFinite(game.till.all) };
     });
     say(lived.more > 0 && lived.coin, `     ${lived.more} deeds in the ten days after`);
-    for (const who of await (await opens(), p.evaluate(() => shown().filter(e => e.closest('.leaf')).map(e => e.textContent)))) { // prettier-ignore
+    for (const who of await (await opens(),
+    p.evaluate(() =>
+      shown()
+        .filter(e => e.closest('.leaf'))
+        .map(e => e.textContent),
+    ))) {
+      // prettier-ignore
       if (/^(Close|Back|×|Somebody of)/.test(who) || !who.trim()) continue;
       await opens();
       await p.evaluate(t => press(t), who);
       if (!/^Nobody/.test(who)) {
-        await p.waitForFunction(() => shown().some(e => e.textContent === 'Begin'), null, { timeout: 200000 });
+        await p.waitForFunction(() => shown().some(e => e.textContent === 'Begin'), null, {
+          timeout: 200000,
+        });
         if (LOOK) console.log((await p.evaluate(() => page())).replace(/^/gm, '        '));
         await p.evaluate(() => press('Begin'));
       }

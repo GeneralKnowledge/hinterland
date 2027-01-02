@@ -151,7 +151,7 @@ export function inTown(id, trade, day) {
 }
 const bagOf = kit => Math.floor(kit / KIT.bag) % 8;
 // A headcloth that hangs to the shoulders is cut through by whatever lies on them that is thicker than a strap: whoever wears one has a cloth satchel instead.
-const bound = kit =>
+const laced = kit =>
   kit & KIT.kerchief && (bagOf(kit) === BAG.wallet || bagOf(kit) === BAG.roll)
     ? kit + (BAG.cloth - bagOf(kit)) * KIT.bag
     : kit;
@@ -165,7 +165,7 @@ export function withBag(fit, bag, back = false) {
     if (kit & KIT.kerchief) kit += (kit & KIT.coif ? 0 : KIT.coif) - KIT.kerchief;
     kit -= kit & (KIT.cloak | KIT.shawl);
   }
-  if (bag !== undefined && !(kit & (KIT.cloak | KIT.shawl))) kit = bound(kit + (bag - bagOf(kit)) * KIT.bag);
+  if (bag !== undefined && !(kit & (KIT.cloak | KIT.shawl))) kit = laced(kit + (bag - bagOf(kit)) * KIT.bag);
   if (kit === fit[0]) return fit;
   let l = slung.get(fit);
   if (!l) slung.set(fit, (l = {}));
@@ -460,7 +460,7 @@ export function outfit(
   // under a cloak nobody would see it, and a strap does not go over a court's finery
   if (!armed && !young && !grand && !law && !suit && !looks.dress && !SHOWS.includes(trade) && !(kit & (KIT.cloak | KIT.shawl)) && !(pieces & (FINERY.mantle | FINERY.chain | FINERY.sash)))
     kit += KIT.bag * picked(BAGS[office] ?? BAGS[trade] ?? { cloth: 6, scrip: 5 }, h(86)); // prettier-ignore
-  kit = bound(kit);
+  kit = laced(kit);
   if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
   if (SHOWS.includes(trade)) kit &= ~HEAD; // nothing over the hair of somebody who wants to be looked at

@@ -503,7 +503,7 @@ bool pose(out vec3 P,out vec3 N){
   if(gown&&skirt)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
-  if(b>13.5&&b<14.5&&aLook.w>2097151.5){p.z=p.z<-.05?-.05+(p.z+.05)*1.28:p.z*1.55;if(p.z<-.05)p.y=.84+(p.y-.84)*1.25;} // a sworn brother's sword is a big one (livery.js)
+  if(b>13.5&&b<14.5&&aLook.w>10485759.5){p.z=p.z<-.05?-.05+(p.z+.05)*1.28:p.z*1.55;if(p.z<-.05)p.y=.84+(p.y-.84)*1.25;} // a sworn brother's sword is a big one (livery.js)
   vec3 p0=p,n0=n;
   #ifdef GORE
   bool mash=texelFetch(tGore,ivec2(4,row),0).y>.5&&texelFetch(tGore,ivec2(3,row),0).w>.5&&(b<9.5||b>19.5);if(mash)mashed(row,aTwo.x,p0,p,n);
@@ -842,7 +842,7 @@ void main(){
     vHair=hatted(vHair,aLook.w,two,mine);if(bits(aLook.w,14.,2.)>.5)vHose=one*.85;
     if(mod(aLook.y,4.)>.5)vHair=vec3(.55,.37,.10); // a crown
     if(bits(aLook.y,8.,1.)>.5){vCloth=mix(vCloth,dyed(aLook.z),.12+.8*smoothstep(-.25,.6,aCell.w));}
-    if(bits(aLook.w,21.,1.)>.5){vec3 w=bits(aLook.w,22.,1.)>.5?vec3(.60,.58,.53):vec3(.085,.062,.046);vCloth=w;vHose=mix(vec3(.11),w,.45);vHair=vec3(.15,.155,.16);}
+    if(bits(aLook.w,21.,3.)>4.5){vec3 w=bits(aLook.w,21.,3.)>5.5?vec3(.60,.58,.53):vec3(.085,.062,.046);vCloth=w;vHose=mix(vec3(.11),w,.45);vHair=vec3(.15,.155,.16);}
   }else if(kind>4.5){float way=fract(me*77.7);vCloth=(way<.2?vec3(.27,.25,.21):way<.4?vec3(.09,.065,.05):way<.55?vec3(.24,.12,.06):way<.7?vec3(.16,.15,.10):vec3(.19,.135,.085))*.95;}
   else if(kind>3.5)vCloth=vHose=vHair=folk*(.88+.24*fract(tone*7.3));else if(kind>2.5)vCloth=mix(vec3(.42,.38,.31),folk,.25);
   if(mod(floor(wear/524288.),2.)>.5)vHair=mix(vec3(.26,.20,.125),folk,.8);

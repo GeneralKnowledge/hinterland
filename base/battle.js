@@ -1117,11 +1117,11 @@ export class Battle {
     if ((q.look -= dt) < 0) {
       q.look = 0.8;
       const by = this.men.filter(m => m.mode === 'fight' && m !== q.led && Math.abs(m.x - q.x) < 4.5 && Math.abs(m.z - q.z) < 4.5); // prettier-ignore
-      q.over = near(q, by.filter(m => m.side !== q.side), 3.4); // prettier-ignore
+      q.looms = near(q, by.filter(m => m.side !== q.side), 3.4); // prettier-ignore
       q.sees = by.length > 0;
     }
     q.plight ??= new Plight(q, Math.floor(q.hand * 1e6));
-    q.plight.step(dt, { strength: q.moves ? 0.12 + q.health * 1.4 : q.health, foe: q.over, help: q.sees, home: q.home, led: !!q.led }); // prettier-ignore
+    q.plight.step(dt, { strength: q.moves ? 0.12 + q.health * 1.4 : q.health, foe: q.looms, help: q.sees, home: q.home, led: !!q.led }); // prettier-ignore
   }
 
   // Which way somebody's head lies: 1 behind them, on their back, -1 in front, face down.

@@ -351,7 +351,17 @@ export class Arena extends Part {
     }
     this.stormed.cleared = true;
     g.edge.outside.flee(this.stormed.name);
-    const p = this.place.at(0, 30);
+    // a place behind the gate from where one can see those who wait there, with no house in between
+    const { at } = this.place;
+    this.place.behind = [-5, 5, -2, 2, -8, 8, 0]
+      .flatMap(u => [-20, -23, -17, -26].map(v => [u, v]))
+      .find(([u, v]) =>
+        [0, 0.25, 0.5, 0.75].every(k => {
+          const q = at(u * (1 - k), v + (-8 - v) * k);
+          return !g.walls(q.x, q.z, k ? 0.5 : 1.2).length;
+        }),
+      ) ?? [0, -15];
+    const p = at(0, 30);
     this.at = [p.x, p.z];
     to(this.at);
   }

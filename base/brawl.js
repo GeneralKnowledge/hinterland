@@ -417,11 +417,11 @@ export class Brawl {
       const you = f.foe === 'you' && this.v ? { x: this.px, z: this.pz } : null,
         up = [...this.people.fray.values()].filter(q => q !== f && q.mode === 'fight' && Math.abs(q.x - f.x) < 4 && Math.abs(q.z - f.z) < 4), // prettier-ignore
         by = up.filter(q => q.p?.folk !== o.p.folk);
-      f.over = near(f, you ? [...by, you] : by, 3.4);
+      f.looms = near(f, you ? [...by, you] : by, 3.4);
       f.sees = up.length > by.length;
     }
     f.plight ??= new Plight(f, o.p.id ?? 0);
-    f.plight.step(dt, { strength: 0.1 + life * 1.5, foe: f.over, help: f.sees });
+    f.plight.step(dt, { strength: 0.1 + life * 1.5, foe: f.looms, help: f.sees });
     f.fell = f.falls;
     M.kind = f.rolls ? 'curled' : f.lies;
     M.behind = M.kind === 'curled' && (f.rolls ? (LIES[f.rolls.to].ahead ? -1 : 1) * (f.rolls.half ? 1 : -1) : headOf(f)) > 0; // prettier-ignore

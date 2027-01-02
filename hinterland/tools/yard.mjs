@@ -36,7 +36,10 @@ const began = await p.evaluate(city => {
   };
   // the day as the calendar has it, which may be another part of it than st.T says
   window.hour = u => {
-    for (let i = 0; i < 2; i++) game.st.T += (((u - (game.date() % 1)) % 1) + 1) % 1;
+    for (let i = 0; i < 2; i++) {
+      const on = (((u - (game.date() % 1)) % 1) + 1) % 1;
+      if (on < 0.9999) game.st.T += on; // it is that hour already, give or take a hair
+    }
     game.living.advance(game.date());
   };
   // whoever plays stands at x, z of the yard
@@ -101,6 +104,8 @@ if (process.env.TIME)
 const shot = async (n, v) => {
   if (!LOOK) return;
   await p.evaluate(v => from(...v), v);
+  // the picture alone, without what is written over it
+  await p.addStyleTag({ content: 'body > *:not(#view) { visibility: hidden !important }' });
   await p.screenshot({ path: path.join(LOOK, n + '.png') });
 };
 const tell = async what =>
@@ -121,7 +126,19 @@ const tell = async what =>
     ),
   );
 const want = n => !views || views.includes(n);
-if (!began.house) say(false, 'nobody keeps fighters there today');
+// houses come and go: where there is none today, one begins
+if (!began.house)
+  say(
+    await p.evaluate(() => {
+      // somebody must have the coin for it, and there must be some who can be had: if not today, then some day soon
+      for (let i = 0; i < 40 && !Y.rules.begins(); i++) {
+        game.st.T += 1;
+        game.living.advance(game.date());
+      }
+      return !!Y.rules.s.house;
+    }),
+    'nobody keeps fighters there: somebody begins',
+  );
 // ---- a day of practice
 if (want('outside')) {
   await p.evaluate(() => { hour(0.2); stand(0, -24, Math.PI); run(20); }); // prettier-ignore
@@ -132,7 +149,7 @@ if (want('outside')) {
 }
 for (const [n, u, v, secs] of [
   ['posts', 0.08, [6, 1.7, -2, -8, 1, -7], 12],
-  ['pairs', 0.16, [9.5, 1.7, 7, -3, 1, -5], 16],
+  ['pairs', 0.2, [6.2, 1.9, 4.6, -3, 1, -5], 16],
   ['two', 0.33, [-12, 5, -12.5, 2, 0.5, 0], 16],
   ['mass', 0.41, [3.4, 5.1, 9.2, -1, 0.5, -5], 12],
   ['meal', 0.27, [11.4, 1.7, -1, 15, 0.9, 2], 8],
@@ -147,7 +164,7 @@ for (const [n, u, v, secs] of [
 }
 for (const [n, v] of [
   ['hall', [-6.5, 5, 17.3, 2, 4, 12]],
-  ['court', [-6.4, 1.9, 27.4, 3, 2.5, 19]],
+  ['court', [4.2, 2.6, 27.2, -3.5, 2.2, 18.5]],
   ['view', [0.3, 5, 11.6, 0, 0.5, -6]],
 ]) {
   if (!want(n)) continue;
@@ -157,15 +174,12 @@ for (const [n, v] of [
 // ---- an afternoon on which everybody may come in
 if (want('show')) {
   const ok = await p.evaluate(() => {
-    for (let i = 0; i < 4 && !Y.bout; i++) {
-      hour(0.29);
-      Y.rules.shows();
-      hour(0.33);
-      stand(10, 6, 0.8);
-      run(3);
-    }
-    for (let i = 0; i < 1500 && Y.bout?.state === 'comes'; i++) run(1);
-    run(150);
+    hour(0.29);
+    Y.rules.shows();
+    stand(10, 6, 0.8);
+    hour(0.322);
+    for (let i = 0; i < 2400 && Y.bout?.state !== 'fight'; i++) run(1);
+    run(90);
     return Y.bout?.state;
   });
   say(ok === 'fight', `on a show day they fight: ${ok}`);

@@ -139,6 +139,7 @@ export function schoolwords(g) {
     let best = null,
       least = 2.4;
     for (const a of yard.actors.values()) {
+      if (!a.m && a.id !== 'lord') continue; // guards and guests have nothing to say but what anybody says
       const d = hypot(a.x - x, a.z - z) + 2 * abs(a.y - y);
       if (d < least && !a.scene && !a.lies && a.want?.act !== 'sleeping') ((least = d), (best = a));
     }

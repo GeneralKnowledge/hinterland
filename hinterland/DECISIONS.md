@@ -831,6 +831,8 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - An animal nobody has bred has its strands from its name, so nothing has to be saved for it, and the animals of one house are of one line and look it.
 - Nothing is only good. More milk is thinner milk and a hungrier cow: what grows where she stands is enough for an ordinary one, and for the rest somebody cuts grass. A quick
   horse is out of breath sooner and is harder to hold. Brother and sister bring out what is wrong with the family (`weak`).
+- Speeds are real ones, in metres a second, and have an end (Reuben, 2 January: "We need the ranges"). An ordinary horse does 48 km/h and the quickest ever measured 70; about ten generations of the quick put to
+  the quick get there, and nobody gets past it. `base/paces.js` has both figures for every kind and `base/ANIMALS.md` where they are from. The page about an animal says them in km/h.
 - How much of a wolf is a share, halved at every birth. Half and more is kept and drawn as a wolf (`wolf.js`): it takes to people sooner the less of a wolf it is, towns mind it
   later, and under six tenths it leaves hens alone. Less than half is a dog in the yard.
 - Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.

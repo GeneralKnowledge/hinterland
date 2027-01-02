@@ -3,10 +3,23 @@
 import { Leaf } from 'base/leaf.js';
 import { OPEN, SHUT } from 'base/pit.js';
 import { ROOMS } from 'base/pitlife.js';
+import { KNOWS, steps } from 'base/practice.js';
+import { KNOWN, NAMED, SHOWS } from '../pitwords.js';
+import { SO } from '../pitcallers.js';
+import { bad } from '../pittoil.js';
+import { THINGS } from 'base/pitkeep.js';
 import { after } from './after.js';
 import { booth } from './booth.js';
 
-const made = new WeakMap(),
+const DUTY = { ring: 'the sand of the ring', sand: 'the yard, with the broom', water: 'the water, from the barrels by the bar to the butt', pot: 'the pot, before noon', market: 'the market, for barley' }, // prettier-ignore
+  NOT = {
+    sick: 'You get as far as the first breath, and are sick on the sand.',
+    worn: 'Your arms do not come up. Not today.',
+    hand: 'You take hold, and let go again. That hand holds nothing today.',
+    leg: 'After three steps you are standing on one leg.',
+    enough: 'You have done enough for one day. You could go on. Tomorrow you would know it, and sooner or later something would give.', // prettier-ignore
+  },
+  made = new WeakMap(),
   HOUR = 0.034; // of a day, for one thing done
 export function behind(g, yard) {
   if (!made.has(yard)) made.set(yard, pages(g, yard));
@@ -18,6 +31,8 @@ export function morning(o, name) {
     to = o.to && name(o.to);
   if (o.what === 'unpaid')
     return `There was no coin for ${by}’s bread. They have been told that it was you who stopped.`;
+  const lent = { paid: `${by} has put ${o.n} coin down beside your head, without waking you. That is what they owed`, owes: `${by} has gone round the table the other way again. They still owe you ${o.n} coin`, waits: `${by} has asked whether you slept well. You still owe them ${o.n} coin`, leaves: `There was no coin from ${by} this morning, and a servant who did not know where to look. It was ${o.n} in all`, alone: `${by} boxed last night, and looked round for you once. You had said that you would be there`, nursed: `${by} sat with you for a while in the dark, with a wet rag. You were not supposed to notice` }[o.what]; // prettier-ignore
+  if (lent) return `${lent}.`;
   if (o.by === 'you') {
     if (o.stopped)
       return `You stood over ${to}’s straw, and somebody else was awake. You have been seen, and hit, and everybody knows by now.`;
@@ -80,7 +95,19 @@ function pages(g, yard) {
         ['What you can take', y.tough],
         ['Quickness', y.quick],
       ].map(([text, v]) => ({ text, mark: Math.max(-1, Math.min(1, (v - 0.5) * 2)) })),
+      // and what it has learnt, by having done it
+      ...KNOWS.map(k => [B().knows[k] ?? 0, k]).filter(([v]) => steps(v)).sort((a, b) => b[0] - a[0]).map(([v, k]) => ({ text: KNOWN[k][steps(v) - 1] })), // prettier-ignore
     ];
+  };
+  // Whether there is a reason not to. They are told once that it is enough, and after that it is theirs to know.
+  let told = null;
+  const not = () => {
+    const b = B(),
+      day = Math.floor(g.date());
+    if (b.spent) return b.spent;
+    if (!b.enough || told === day) return null;
+    told = day;
+    return 'enough';
   };
   const thinks = id => {
     const v = B().likes(id, 'you');
@@ -148,39 +175,227 @@ function pages(g, yard) {
             ],
       );
     },
-    trains(what, id) {
-      const b = B(),
-        { you: y } = b;
+    // Something at which one trains by oneself: what of LEARNS; kind: 'dummy' for the straw man
+    trains(what, kind) {
+      const b = B();
       if (late()) return void g.hint('The lamps are being lit over there. It is too late for that.', 4);
-      const got = b.trains(what, id);
-      if (!got) return void g.hint(y.sick > 0.5 ? 'You get as far as the first breath, and are sick on the sand.' : y.worn > 0.8 ? 'Your arms do not come up. Not today.' : 'You have done enough for one day. More of it would only make you worse.', 5); // prettier-ignore
-      const words = {
-        sack: 'The sack hangs still again. It has learned nothing. You have, perhaps.',
-        stones: 'The third one went up today. It came down again as well.',
-        sand: 'Round and round, until somebody says that you are making them dizzy.',
-        rope: 'You have touched the beam. It is dusty up there, and quiet.',
-        spars: id && `${first(id)} has hit you where you leave yourself open, and then again, and then has told you why.`, // prettier-ignore
-      }[what];
-      yard.passes(st.T + HOUR, words + (y.today === 3 ? ' That is enough for one day.' : ''));
+      const no = (what === 'sand' ? bad(yard, 'legL', 'legR') && 'leg' : what === 'sack' ? bad(yard, 'handL') && bad(yard, 'handR') && 'hand' : bad(yard, 'handL', 'handR') && 'hand') || not(); // prettier-ignore
+      if (no) return void g.hint(NOT[no], 5);
+      if (what !== 'sack') return void yard.begins(what);
+      if (!b.you.hit) g.hint('It comes back. Hit it when it does, and go round it with the stick. Cover up does nothing: it is a sack.', 7); // prettier-ignore
+      b.you.hit = true;
+      yard.onSack(kind, L => (L.landed < 14 ? (kind === 'dummy' ? 'Its face has not changed.' : 'It hangs still again before you have got your breath back.') : L.rows > 4 ? 'Three, and three, and three. Somebody behind you has counted aloud without noticing.' : L.caught > 8 ? 'You have begun to know when it comes back. So will others, when they come forward.' : kind === 'dummy' ? 'There is straw on the floor, and it is not yours.' : 'The sack hangs still again. It has learned nothing. You have, perhaps.')); // prettier-ignore
     },
-    spars(id) {
-      const { you: y } = B();
+    // The work of the house: 'ring', 'sand', 'water' or 'pot'.
+    works(what) {
+      const { work } = B();
+      if (!work.takes(what)) return void g.hint(what === 'market' && work.left.market > 0.03 ? 'There is nothing in the box to buy it with. That has happened before.' : 'That has been done.', 3); // prettier-ignore
+      if (what === 'market') return void g.hint('Four coin are counted into your hand. “Barley. Where everything is sold, up in the middle of the town. You will be back before the lamps are lit.” It is not a question. The door to the street is through the great room.', 9); // prettier-ignore
+      if (what === 'pot' || what === 'water') return void yard.begins(what);
+      g.hint(what === 'ring' ? 'It is on the sand of the ring, where the lamps are at night. You know what it is.' : 'Where it is dark, and where the straw lies. Go there and sweep.', 6); // prettier-ignore
+      yard.begins('sweep', what);
+    },
+    // Something is left over from the market.
+    change() {
+      const { work } = B(),
+        n = work.errand.coin,
+        does = keeps => () => {
+          const got = work.delivers(keeps); // before the page is gone, or it would be taken for silence
+          shell.play();
+          yard.brought(got, keeps);
+        };
+      open('The sack', () => [
+        { text: 'They lift it with one hand, and put it down again. “Good. Was there anything left?”' },
+        { act: [`Give back the ${n} coin`, does(false)] },
+        { act: ['“No.”', does(true)] },
+      ]);
+    },
+    serves() {
+      const b = B();
+      if (b.keep.served >= 20) return void g.hint('“They have had enough,” says whoever stands at the barrels.', 4); // prettier-ignore
+      yard.begins('mugs');
+    },
+    // Whoever keeps the slate.
+    keeper(id) {
+      const n = first(id);
+      open(`${n}, who keeps the slate`, () => {
+        const { you, house } = P().s,
+          b = B(),
+          { work, keep } = b,
+          { favour: f } = work,
+          l = [],
+          h = yard.house.hour,
+          todo = Object.keys(DUTY).filter(j => h < OPEN - 0.02 && work.left[j] > 0.03 && !(j === 'market' && work.errand)), // prettier-ignore
+          { ran } = work.s;
+        l.push(said ? { text: said } : { text: ran && Math.floor(g.date()) - ran.day < 4 ? '“Look who it is. I sent you for barley once. Do you remember? I do.”' : f > 0.6 ? `${n} pushes a stool over with one foot, which they do for nobody.` : f > 0.3 ? '“You,” they say, and it sounds almost like a name.' : f > -0.1 ? `${n} goes on writing. They know who it is. They know everybody by their walk.` : f > -0.4 ? '“If you have nothing to do, I can find something.”' : `${n} looks at you as one looks at a leak.` }); // prettier-ignore
+        if (work.lame) l.push({ text: '“You cannot box like that. You can carry things like that. What you do here comes off the slate until you can.”' }); // prettier-ignore
+        for (const j of todo) l.push({ act: [yard.turn(j, { ring: 'Sweep the ring', sand: 'Sweep the yard', water: 'Carry water', pot: 'Stir the pot', market: 'Fetch barley from the market' }[j]), () => (shell.play(), this.works(j))] }); // prettier-ignore
+        if (!todo.length) l.push({ text: '', small: h < OPEN - 0.02 ? 'Everything is done that there is to do today. In the evening somebody is needed for the mugs.' : 'There are mugs to be carried over there.' }); // prettier-ignore
+        l.push({ head: 'What there is in the chest' });
+        for (const [k, label, yes] of [
+          ['rags', 'Linen for the hands', 'It has been a shirt, and then a sheet. It is wound twice round the thumb. Your hands will last longer in it.'], // prettier-ignore
+          ['salve', 'A pot of grease for what is open', 'It smells of sheep and of something worse. What is open will close sooner.'],
+          ['blanket', 'A blanket', 'Somebody has died in it, they say, but warm. You will get up less tired.'],
+          ['meat', 'A piece of meat, for today', 'You eat it standing, with your back to the others. Today you will have more in you.'],
+        ])
+          l.push(keep.has(k) ? { text: '', small: `${label}: you have that.` } : { act: [`${label}, ${THINGS[k].price} coin`, again(() => void (said = keep.buys(k) ? yes : '“With what?”'))] }); // prettier-ignore
+        const c = keep.credit;
+        l.push({ head: 'The slate' });
+        if (you.debt > 0) l.push({ text: `Over your name it says ${you.debt}.` });
+        if (c >= 3) for (const k of c > 8 ? [5, c] : [c]) l.push({ act: [`Borrow ${k} coin. ${k + Math.ceil(k / 5)} are written down`, again(() => void (said = keep.borrows(k) ? '“Everybody thinks it is for the last time,” they say, and count it out.' : '“No.”'))] }); // prettier-ignore
+        else l.push({ text: '', small: house.coin < 12 ? 'There is hardly anything in the box. They do not say so, but they keep a hand on it.' : '“I have lent you what I am going to lend you, for now.”' }); // prettier-ignore
+        return l;
+      });
+    },
+    broom() {
+      open('The broom', () => [
+        ...['sand', 'ring'].map(j => ({ act: [yard.turn(j, { sand: 'The yard', ring: 'The ring, on the other side' }[j]), () => (shell.play(), this.works(j))] })), // prettier-ignore
+        { text: '', small: 'A coin for either. Whoever does it for somebody else has done them a kindness, and is looked at for it.' }, // prettier-ignore
+      ]);
+    },
+    washes() {
+      const { spots } = yard.plan,
+        b = B();
+      if (b.work.water < 0.06) return void g.hint('There is a finger of water in the butt, and something lives in it. Somebody has to carry some.', 5); // prettier-ignore
+      const open_ = Object.keys(b.you.hurt).some(k => /cut|brow|cheek/.test(k));
+      yard.begins('moment', {
+        q: spots.wash,
+        long: 6.5,
+        bare: true,
+        body: t => (t < 5 ? { act: 'rub' } : { plays: { name: 'wipesbrow', t: t - 5 }, act: 'idle-subtle' }),
+        then: () => (b.washes(), g.hint(open_ ? 'It is red for a moment, and then only brown. What is open will close sooner.' : 'Cold, all the way to the elbows. Now it is a day.', 5)), // prettier-ignore
+      });
+    },
+    tidies() {
+      const { bed } = yard.cell('you'),
+        b = B();
+      yard.begins('moment', {
+        look: [0.5, -0.5, 0.35],
+        q: { x: bed.x, z: bed.z - 0.8 },
+        yaw: Math.PI,
+        long: 7,
+        body: t => ({ plays: { name: 'makesbed', t } }),
+        then: () => (
+          b.tidies(),
+          g.hint(
+            'It is straw again, and not a place where somebody has lain. You will sleep better on it.',
+            5,
+          )
+        ),
+      });
+    },
+    // At the table: there is something to eat, and there are others.
+    eats(seat) {
+      const b = B(),
+        h = yard.house.hour,
+        what = b.eats(h),
+        words = {
+          bread:
+            'Bread from yesterday, and something to dip it in. It is very quiet. Everybody is counting what hurts.',
+          hot: 'Barley, and something that was once a carrot, and it is hot. Nobody speaks until the second half of the bowl.', // prettier-ignore
+          cold: 'Nobody has stood at the pot today. It is what there was yesterday, and it has thought about it.',
+          thin: 'Water that a bone has been shown to. The barley is for those who have paid.',
+        }[what];
+      if (what) {
+        st.hp = Math.min(1, st.hp + 0.1);
+        g.wants.eats({ hot: 0.7, bread: 0.45, cold: 0.4, thin: 0.15 }[what], what === 'hot');
+      }
+      // one after the other, by whoever sits there by then
+      const had = new Set(),
+        next = () => {
+          // whoever says it: it is said once
+          const of = s => s?.slice(s.indexOf(':')),
+            s = yard.talk().find(s => !had.has(of(s)));
+          had.add(of(s));
+          return had.size < 5 ? s : null;
+        };
+      yard.begins('meal', { q: seat, seat: seat.seat, words: words ?? '', next });
+    },
+    // kind: 'spars', lightly; 'hard'; 'feet'; 'drill', and what
+    spars(id, kind = 'spars', what) {
       if (late()) return void g.hint('The lamps are being lit over there. It is too late for that.', 4);
-      if (y.today >= 3 || y.sick > 0.5 || y.worn > 0.8) return void g.hint('“Not like that,” they say, and push you back with one finger. It is enough.', 5); // prettier-ignore
-      yard.onSand(id, 'spars', first(id));
+      const no = not();
+      if (no) return void g.hint(no === 'enough' ? '“That is enough for today,” they say. “I know that face. If you want to all the same, say so again.”' : '“Not like that,” they say, and push you back with one finger.', 5); // prettier-ignore
+      yard.onSand(id, kind, first(id), what);
+    },
+    // How the two of them want to do it.
+    sand(id) {
+      const n = first(id),
+        b = B(),
+        q = b.partner(id),
+        v = b.likes(id, 'you'),
+        what = b.teaches(id),
+        go = (kind, what) => () => (shell.play(), this.spars(id, kind, what));
+      open(`On the sand with ${n}`, () => [
+        { text: q.n > 5 ? `You have stood here with ${n} so often that the sand has two hollows.` : q.n > 1 ? `You have done this before, you and ${n}.` : `“And how do you want it?” asks ${n}.` }, // prettier-ignore
+        { act: ['Lightly, as it comes', go('spars')] },
+        { act: ['Only the feet. Nobody hits', go('feet')] },
+        ...(what !== 'feet' ? [v > 0 || q.n > 1 ? { act: [`Let them show you ${SHOWS[what]}`, go('drill', what)] } : { text: '', small: `They know ${SHOWS[what]}. They do not show that to everybody.` }] : []), // prettier-ignore
+        { act: ['As if it were evening', go('hard')] },
+        { text: '', small: 'The last one is felt tomorrow. It is also the one that is remembered.' },
+      ]);
+    },
+    // From the wall, as long as it takes until one sees what they always do.
+    looks(id) {
+      const o = yard.is.get(id),
+        b = B(),
+        { st } = g,
+        { at } = g.vale.rooms.now;
+      if (!o) return;
+      const x = st.x - at.x,
+        z = st.z - at.z;
+      yard.begins('moment', {
+        q: { x, z },
+        yaw: Math.atan2(x - o.x, z - o.z),
+        look: [0.35, -0.08, 0.25],
+        long: 16,
+        body: () => ({ act: 'idle-foldarms' }),
+        hint: `You look at ${first(id)} as one looks at weather.`,
+        then: () => {
+          const was = b.name.seen(id);
+          b.name.saw(id, yard.works(id) ? 1 : 0.5);
+          const k = b.name.seen(id),
+            s = k > was && P().calls.sees(id, k).at(-1);
+          g.hint(s ? SO[s](first(id)) : 'They know that you are looking. It was not much.', 7);
+        },
+      });
+    },
+    // Somebody who cannot stand: on their own straw, and somebody else beside it.
+    nurses(id) {
+      const b = B(),
+        { sits, bed } = yard.cell(id),
+        o = yard.is.get(id) ?? sits;
+      if (b.work.water < 0.06)
+        return void g.hint('There is no water in the butt. Somebody has to carry some.', 4);
+      yard.begins('moment', {
+        q: { x: o.x, z: o.z - 0.75 },
+        yaw: Math.PI,
+        look: [0.7, -0.35, -0.1],
+        long: 9,
+        body: t => ({ plays: { name: 'scrubs', t }, act: 'idle-subtle' }),
+        hint: `${first(id)} says that it is nothing, and holds still.`,
+        then: () => g.hint(b.keep.nurses(id) ? `The water is brown. ${first(id)} has not made a sound, and your sleeve is torn where they held it. They will stand sooner for it.` : 'That has been done today.', 6), // prettier-ignore
+      });
     },
     bathes() {
-      if (!B().bathes()) return void g.hint('Once is a bath. Twice is soup.', 4);
-      yard.passes(
-        st.T + HOUR / 2,
-        'It is not warm any more, and not clean. You stay in until your fingers are old.',
-      );
+      const b = B(),
+        { spots } = yard.plan;
+      if (b.you.bathed) return void g.hint('Once is a bath. Twice is soup.', 4);
+      if (b.work.water < 0.25)
+        return void g.hint('There is not enough in the butt for that. Somebody has to carry some.', 4);
+      yard.begins('moment', {
+        q: spots.bath,
+        look: [2.4, -0.3, -0.2],
+        long: 22,
+        bare: true,
+        body: () => ({ act: 'sitting-idle', seat: [0.2, 0.1] }),
+        hint: 'It is not warm any more, and not clean. You stay in until your fingers are old.',
+        then: () => (b.bathes(), g.hint('You get out. Less of you hurts than went in.', 4)),
+      });
     },
     pot() {
       const { you: y } = B();
-      g.hint(y.ate ? 'Barley, and something that was once a carrot. There is enough of it. One coin a day, says a mark on the wall.' : 'Water that a bone has been shown to. The barley is for those who have paid.', 5); // prettier-ignore
-      st.hp = Math.min(1, st.hp + 0.06);
-      g.wants.eats(y.ate ? 0.6 : 0.15);
+      g.hint(!B().work.cooked ? 'A bone, and a ring of yesterday. Nobody has been at it yet.' : y.ate ? 'Barley, and something that was once a carrot. There is enough of it. Sit down at the table, and somebody will hand you a bowl.' : 'Water that a bone has been shown to. The barley is for those who have paid. One coin a day, says a mark on the wall.', 5); // prettier-ignore
     },
     bars() {
       B().bars();
@@ -283,8 +498,20 @@ function pages(g, yard) {
           : [{ text: ['Somebody coughs. Somebody tells them to stop. It is morning.', 'Nobody came. You lie there for a while and listen to that.', 'There is a line of light under the roof, and it is on the hand of whoever sleeps next to you.'][Math.floor(g.date()) % 3] }]), // prettier-ignore
         ahead,
         ...body(),
-        { act: ['Get up', () => shell.play()] },
+        ...(B().work.who && Object.values(B().work.who).includes('you') ? [{ text: '', small: `It is your turn today: ${DUTY[Object.keys(B().work.who).find(j => B().work.who[j] === 'you')]}. If you do not, somebody else has to.` }] : []), // prettier-ignore
+        { act: ['Get up', () => (shell.play(), this.rises())] },
       ]);
+    },
+    // Out of the straw, and into what there is to put on.
+    rises() {
+      const { bed } = yard.cell('you');
+      yard.begins('moment', {
+        q: { x: bed.x, z: bed.z - 0.85 },
+        yaw: 0,
+        look: [2.7, -0.1, 0.1],
+        long: 5.4,
+        body: t => (t < 2.6 ? { plays: { name: 'stretches', t }, act: 'idle-subtle' } : { plays: { name: 'dresses', t: t - 2.6 }, act: 'idle-subtle' }), // prettier-ignore
+      });
     },
     slate() {
       open('The slate by the door', () => {
@@ -303,6 +530,11 @@ function pages(g, yard) {
             act: ['Say when you want to box, and against how many', () => booth(g, yard.house).ring()],
           });
         }
+        const { dares } = b.name;
+        if (dares.length) l.push({ head: 'Chalked up beside it' });
+        for (const D of dares) l.push({ text: D.to === 'you' ? `${name(D.by)}, and under it you.${D.yes ? '' : ' Somebody has drawn a small hen beside your name.'}` : D.by === 'you' ? `You, and under it ${first(D.to)}.${D.yes ? '' : ` ${first(D.to)} has wiped at it with a thumb, and it can still be read.`}` : `${first(D.by)}, and under it ${first(D.to)}. Hard, so that the chalk broke.` }); // prettier-ignore
+        const mine = b.name.says('you');
+        if (mine) l.push({ text: '', small: NAMED.you[mine] });
         l.push({ head: `They sleep here, ${n} of ${ROOMS}` });
         for (const id of b.lives) {
           const m = id === 'you' ? you : men.find(m => m.id === id),
@@ -334,13 +566,38 @@ function pages(g, yard) {
         if (w?.from === id)
           l.push({ text: `They lean over. “${first(w.by)} has been asking how well you sleep.”` });
         if (!b.you.gave.includes(id)) l.push({ act: ['Share your bread, 1 coin', again(() => void (said = b.shares(id, st.bag) ? (b.likes(id, 'you') > 0.35 ? 'They break it, and give you the larger half back.' : 'They eat it quickly, with their back to the wall. “Why?” they ask.') : 'You have nothing to share.'))] }); // prettier-ignore
+        const { keep } = b,
+          L = keep.owed(id),
+          mine = keep.owing(id);
+        if (you.lives && m.hurt > g.date()) {
+          if (keep.s.nursed[id] === Math.floor(g.date()))
+            l.push({ text: '', small: 'You have sat with them today.' }); // prettier-ignore
+          else
+            l.push({
+              act: ['Fetch water and a rag, and see to them', () => (shell.play(), this.nurses(id))],
+            });
+        }
+        if (L) {
+          l.push({ text: `They owe you ${L.n} coin${L.late ? ', and have for some time' : ''}.` });
+          l.push({ act: ['Ask for it', again(() => void (said = { paid: 'They count it out, twice, in case it should be more than they owe.', 'not yet': '“I have not got it. Do you think I would sleep here if I had it?”', denies: '“What coin?” they say, and say it so that the others can hear.' }[keep.wants(id)]))] }); // prettier-ignore
+          l.push({ act: ['“Forget it.”', again(() => void (keep.lets(id), (said = 'They look at you for the trick in it. There is none. That troubles them more.')))], quiet: true }); // prettier-ignore
+        } else if (mine) l.push({ act: [`Give them back the ${mine} coin`, again(() => void (said = keep.gives(id) ? '“I had forgotten it,” they say. They had not.' : 'You have not got it.'))] }); // prettier-ignore
+        else if (you.lives && v > 0.25) l.push({ act: ['Ask them for 3 coin, until you have some', again(() => void (said = keep.from(id, 3) ? 'They turn away while they look for it, so that you do not see where it was.' : '“I have less than you,” they say.'))], quiet: true }); // prettier-ignore
         if (you.lives) {
-          l.push({ act: ['Go on to the sand with them', () => (shell.play(), this.spars(id))] });
+          l.push({ act: ['Go on to the sand with them', () => this.sand(id)] });
           if (v > 0.35 && b.s.sworn !== id) l.push({ act: ['Swear to look out for each other', again(() => void (said = b.swears(id) ? '“One of us sleeps, the other does not,” they say, and spit in their hand.' : '“No.”'))] }); // prettier-ignore
           if (b.s.sworn === id)
             l.push({ text: '', small: 'The two of you have sworn. When you sleep, they mostly do not.' });
           if (v > 0.1 && !P().s.wants) l.push({ act: ['Ask them to stand beside you tomorrow, two against two', again(() => void (said = P().asks('two', null, id) ? '“You take the big one,” they say.' : '“Not tomorrow.”'))], quiet: true }); // prettier-ignore
         }
+        // what one can know of them, by having looked
+        const N = b.name,
+          k = N.seen(id),
+          of = k ? P().calls.sees(id, k) : [];
+        if (NAMED.them[N.says(id)]) l.push({ text: '', small: NAMED.them[N.says(id)] });
+        if (k) l.push({ text: of.length ? `You have watched them. ${of.map(s => SO[s](first(id))).join(' ')}` : 'You have watched them. There is nothing in particular about them, and that is worth knowing as well.' }); // prettier-ignore
+        if (you.lives && !(N.s.seen[id] >= 4) && yard.is.has(id)) l.push({ act: ['Stand there and watch them for a while', () => (shell.play(), this.looks(id))], quiet: true }); // prettier-ignore
+        if (you.lives && !N.dares.some(D => [D.by, D.to].includes('you')) && !P().s.wants) l.push({ act: ['Chalk their name up under yours, for tomorrow', again(() => void (said = { true: '“Took you long enough,” they say.', false: 'They read it, and go on reading it. “I would rather not,” they say. It stays there all the same.', null: '“Not tomorrow,” says whoever keeps the slate.' }[N.writes(id)]))], quiet: true }); // prettier-ignore
         if (on && v > 0.4) l.push({ act: ['Ask them to go down tonight', again(() => void (said = b.lies(id, on) ? 'They say nothing for some time. “In the second round,” they say then. “And after that you owe me something that is not coin.”' : '“Do not ask me that.”'))], quiet: true }); // prettier-ignore
         const K = b.s.kept;
         if (K?.id === id)

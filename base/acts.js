@@ -230,6 +230,23 @@ export const ACTS = {
     { t: 1.5, bend: [0, 0, 0], head: [0, 0, 0] },
   ] },
   // the back of the right hand, or what is in it, across somebody's head
+  // a long whip: far back over the shoulder, and then the whole arm goes forwards and stops dead, which is what makes the noise
+  whips: { in: 0.2, out: 0.3, hits: 0.62, keys: [
+    { t: 0.1, hips: [0, 0.93, 0], up: AT, bend: [0, 0, 14], footL: [-0.12, 0, 0.14], footR: [0.14, 0, -0.16], handR: [0.42, 1.2, 0.1], handL: [-0.3, 1.0, 0.2] },
+    { t: 0.42, hips: [0.03, 0.91, -0.08], up: [0, 1, -0.1], bend: [-8, 6, 38], head: [0, 0, -30], handR: [0.46, 1.82, -0.42], handL: [-0.32, 1.2, 0.36] },
+    { t: 0.62, hips: [0, 0.9, 0.1], up: [0, 0.98, 0.16], bend: [12, 0, -22], head: [-4, 0, 14], footL: [-0.12, 0, 0.34], handR: [0.2, 1.36, 0.82], handL: [-0.38, 0.98, -0.06] },
+    { t: 0.95, hips: [0, 0.9, 0.1], up: [0, 0.98, 0.12], bend: [12, 0, -30], head: [0, 0, 20], handR: [-0.12, 0.98, 0.6], handL: [-0.36, 0.94, 0] },
+    { t: 1.45, hips: [0, 0.94, 0.02], up: AT, bend: [0, 0, 0], head: [0, 0, 0], footL: [-0.12, 0, 0.14], handR: [0.34, 1.0, 0.16], handL: [-0.28, 0.9, 0.1] },
+  ] },
+  // at a post with a stave: down on it from above, back, and across from the side
+  hitspost: { loop: true, in: 0.3, out: 0.3, keys: [
+    { t: 0, hips: [0, 0.92, 0], up: AT, bend: [0, 0, 20], footL: [-0.13, 0, 0.16], footR: [0.16, 0, -0.14], handR: [0.34, 1.42, 0.02], handL: [-0.2, 1.16, 0.34], shaft: [0.1, 0.9, -0.3] },
+    { t: 0.38, hips: [0.02, 0.91, -0.05], up: [0, 1, -0.06], bend: [-6, 0, 30], head: [0, 0, -24], handR: [0.3, 1.86, -0.22], handL: [-0.24, 1.3, 0.32], shaft: [0, 0.7, -0.7] },
+    { t: 0.58, hips: [0, 0.88, 0.1], up: [0, 0.97, 0.2], bend: [16, 0, -16], head: [-10, 0, 10], handR: [0.1, 1.24, 0.62], handL: [-0.26, 1.0, 0.16], shaft: [0, 0.25, 1] },
+    { t: 0.9, hips: [0, 0.91, 0], up: AT, bend: [4, 0, 26], head: [0, 0, -20], handR: [0.56, 1.3, -0.1], handL: [-0.2, 1.1, 0.36], shaft: [0.6, 0.6, -0.4] },
+    { t: 1.14, hips: [0, 0.89, 0.08], up: [0, 0.98, 0.14], bend: [10, 0, -34], head: [-4, 0, 26], handR: [-0.08, 1.2, 0.6], handL: [-0.34, 1.0, 0.0], shaft: [-0.4, 0.1, 0.9] },
+    { t: 1.7, hips: [0, 0.92, 0], up: AT, bend: [0, 0, 20], head: [0, 0, 0], handR: [0.34, 1.42, 0.02], handL: [-0.2, 1.16, 0.34], shaft: [0.1, 0.9, -0.3] },
+  ] },
   cuffs: { only: 'up', in: 0.2, out: 0.35, hits: 0.4, keys: [
     { t: 0.24, bend: [0, 0, -34], head: [0, 0, 16], handR: [-0.2, 1.42, 0.26] },
     { t: 0.4, bend: [6, 0, 6], handR: 'other.head' },

@@ -510,6 +510,32 @@ export class Sound {
     s.start(t, Math.random() * 5);
     s.stop(t + 0.8);
   } // a flame swung through the air
+  // The end of a whip: a breath, and then something dry that is over at once. v: how loud.
+  crack(v = 1) {
+    const c = this.ctx;
+    if (!c || v < 0.02) return;
+    const t = c.currentTime;
+    for (const [at, long, hz, loud] of [
+      [0, 0.11, 900, 0.1],
+      [0.1, 0.035, 3800, 0.9],
+      [0.13, 0.16, 1500, 0.16],
+    ]) {
+      // prettier-ignore
+      const s = c.createBufferSource(),
+        f = c.createBiquadFilter(),
+        g = c.createGain();
+      s.buffer = this.noise;
+      f.type = 'bandpass';
+      f.Q.value = 0.7;
+      f.frequency.value = hz;
+      g.gain.setValueAtTime(loud * v, t + at);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + at + long);
+      s.connect(f).connect(g).connect(this.out);
+      if (this.verb && hz > 3000) g.connect(this.verb);
+      s.start(t + at, Math.random() * 5);
+      s.stop(t + at + long + 0.02);
+    }
+  }
   // Somebody whistles through two fingers, twice, to be heard across a wood. v: how loud.
   whistle(v = 1) {
     const c = this.ctx;

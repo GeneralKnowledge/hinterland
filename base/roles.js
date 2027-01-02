@@ -19,6 +19,27 @@ const WHO = 'soul/name', // whoever `name` is
       'went off|helped themselves|raised the alarm|odd|befriended|told a dream|planted|first crop|ate it|set out for it|got a cat|rid of the mice|saying|saying at court|ill luck|lost their luck|set out for a word',
     ],
     ['actor=by/name place=node gets=mind/of', 'came to light'],
+    // sworn brothers (sworn.js): `by` or `to` is the order
+    ['actor=soul/name about=to/what place=by', 'took a vow|joined the order|was given the cloak'],
+    ['actor=soul/head about=by/name', 'leads the order now'],
+    ['actor=by/name place=node', 'opened a house|carried the coin|sold without a cart'],
+    ['actor=mind/of gets=by/name place=node', 'left coin with them'],
+    ['actor=by/name gets=mind/of place=node', 'paid on a letter'],
+    ['actor=by/name gets=to/who place=node', 'lent to the crown'],
+    ['actor=to/who gets=by/name place=node', 'the crown paid them back'],
+    ['actor=by/name hit=to/what place=node', 'the order was seized'],
+    ['hit=by/name', 'the order is no more'],
+    ['hit=mind/of about=by/name', 'a letter is worth nothing'],
+    ['actor=by/name about=/of', 'took to the road they had kept'],
+    // and those who belong to them (serfs.js)
+    ['actor=by/name place=node', 'began to build'],
+    ['actor=soul/name gets=to/what place=by', 'went to them for bread'],
+    ['actor=soul/name about=to/what place=node', 'ran from the order'],
+    ['actor=by/what hit=soul/name place=node', 'was fetched back'],
+    ['actor=soul/name about=/of place=node', 'a year and a day'],
+    ['actor=by gets=soul/name owner=/of place=node', 'was bought free'],
+    ['actor=by hit=soul/name owner=to/what place=node', 'died bound'],
+    ['hit=to/name place=node', 'rose against the order'],
     // those who collect small creatures (collectors.js)
     ['actor=by/name place=node', 'began a collection|found a rare one|bought one for the shelf'],
     ['actor=by/name gets=to/of place=node', 'swapped'],
@@ -30,7 +51,11 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['actor=soul/who place=node', 'pit recruit'],
     ['hit=soul/who place=node', 'pit fighter hurt'],
-    ['actor=soul/name place=node', 'came among them'],
+    ['actor=soul/who gets=mind/of place=node', 'school opened|school passed|school guests'],
+    ['actor=soul/who place=node', 'school whip|school freed|school show|school shut'],
+    ['hit=soul/who place=node', 'school bought'],
+    ['actor=soul/who hit=mind/of place=node', 'school fight|school lesson|school rising'],
+    ['actor=soul/name place=node', 'came among them|settled'],
     // a few things that stay the same thing (kept.js)
     ['actor=by/name gets=mind/other place=node', 'sold it on'],
     ['actor=by/name aim=mind/other about=/of place=node', 'would not sell it'],
@@ -41,8 +66,21 @@ const WHO = 'soul/name', // whoever `name` is
       'gave their word|kept their word|broke their word|fetched elsewhere|robbed a shed|fetched it themselves',
     ],
     ['actor=by/name gets=to/of place=node', 'the slate was full|threw in together'],
+    // those who go about a city with the same cloth on their arms (hinterland/js/crews.js)
+    ['actor=by/name place=node', 'wore the same cloth|speaks for them now|took off the cloth|bread in the quarter|sold it dear|paid for the music'], // prettier-ignore
+    ['actor=by/name gets=to/of place=node', 'came to an understanding|told them which cart|sacks by night|shook hands on it|went over to them'], // prettier-ignore
+    ['actor=by/name hit=to/of place=node', 'broke the shutters|took from their street|would not step aside|fought in the street|waited in the dark|set it on fire|stirred the street|it had been the others'], // prettier-ignore
+    ['actor=to/of gets=by/name place=node', 'took the coin'],
+    ['actor=by/name gets=to/of place=node', 'put on the cloth|gave back the cloth'],
+    ['actor=to/of hit=by/name place=node', 'fetched from their beds|nobody had seen them'],
     ['actor=by/name place=node', 'out on the street|found a room|knew nothing else|their beer is free'],
     ['actor=to/of hit=by/name place=node', 'left at the door'],
+    // children who are paid to look and listen (hinterland/js/smallears.js)
+    ['actor=by/name place=node', 'pays the street children|pays them no longer|has children in pay'],
+    ['actor=by hit=to/name place=node', 'emptied by night|sung in the streets'],
+    ['actor=by/name hit=to/of place=node', 'child was caught at it'],
+    ['hit=by/name gets=to place=node', 'paid to keep it quiet'],
+    ['actor=by/name gets=to about=about/of place=node', 'a child came back'],
     ['actor=to/of gets=by/name place=node', 'given a bed|put to a trade'],
     ['actor=by/name owner=mind/of place=node', 'known by it|had it from elsewhere|grew like them'],
     [
@@ -72,7 +110,7 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['actor=who/name owner=of place=node', 'took over the boat'],
     ['actor=/who hit=/of place=node', 'tavern fight|rivals|made up|pit fight|pit beasts'],
-    ['hit=who|mind place=node actor=by/of', 'pit death|pit order'],
+    ['hit=who|mind place=node actor=by/of', 'pit death|pit order|school death'],
     ['hit=who/name place=node', 'thrown'],
     ['hit=who/name place=node|to actor=by', 'rider found|word came'],
     ['hit=who/of place=to', 'empty saddle'],
@@ -129,6 +167,28 @@ const WHO = 'soul/name', // whoever `name` is
       'appointed|found taking|married|spoke against|talked round|no more bread|would not hear of it|said too much|looked at|regent|fought over the seat|word broken|torn down|burnt down|riot|order lifted|came to court|stood up|went over|joined the city',
     ],
     [`gets=${WHO} actor=by place=by`, 'crowned'],
+    // those from the wood who come for the crown, and those they fetch to learn from (conquest.js, learning.js): `by` is the band
+    [
+      `actor=by hit=${WHO}<to place=to`,
+      'took for what they know|took the heir|tried for the heir|judged their way',
+    ],
+    ['actor=by hit=to place=to', 'came for somebody|fed the horde|stormed the city|took the city'],
+    [`actor=${WHO}<to gets=by`, 'learned it'],
+    [`actor=${WHO}<by aim=to`, 'called the others|a horde gathers|the horde marches'],
+    ['actor=by gets=to', 'joined the horde|soldiers ran to them'],
+    [`actor=${WHO} gets=to about=/of place=by`, 'paid for the heir'],
+    [`actor=${WHO} aim=to about=/of place=by`, 'would not pay'],
+    ['actor=by hit=/name about=/of', 'kept both'],
+    [`hit=${WHO}<to actor=by place=to`, 'the heir came home'],
+    ['actor=by hit=to place=by', 'marched on the horde|the city rose'],
+    ['hit=by', 'the horde is no more'],
+    [
+      `actor=${WHO}<by hit=to place=to`,
+      'took the seat|a puppet on the seat|leads them now|is the law now|gathered in the square',
+    ],
+    [`actor=${WHO}<by aim=/of place=to`, 'fought for the lead'],
+    ['actor=by hit=to place=side', 'the yoke is broken'],
+    [`hit=${WHO} actor=/by`, 'killed with their house'],
     // beasts and things: `name` is what the beast is called, and `of` whose it is
     [
       'actor=by owner=to|mind/of thing=name place=node',
@@ -174,6 +234,13 @@ const WHO = 'soul/name', // whoever `name` is
       'rose and lost|struck|struck again|lost their hold|put down|it was settled',
     ],
     ['actor=by/by gets=soul/name', 'gave them bread'],
+    // who belongs to whom (bound.js): `by` is the great house or whoever rules, as they are called, and `soul` who it is about
+    ['actor=by/by hit=soul/name place=to', 'gave their hands|fetched back'],
+    ['actor=by/by place=to', 'born to it|unbound|taken for it'],
+    ['actor=by/by place=node', 'land taken'],
+    ['actor=soul/name place=to', 'ran from their lord'],
+    ['actor=by gets=soul/name place=to', 'bought out'],
+    ['place=to', 'most are bound|bonds broken'],
     ['actor=soul/name', 'held back|opened the granary|all are to|need not any more|done here now|live apart'],
     ['hit=soul/name', 'not paid|left behind|threw stones'],
     ['actor=of gets=mind/name place=node', 'never to be paid'],
@@ -194,7 +261,7 @@ const WHO = 'soul/name', // whoever `name` is
     [`hit=${WHO} actor=by/other about=mind/of place=to`, 'their name was cleared'],
   ],
   // whoever it happened to is dead after it
-  DIES = new Set('trader killed|never came back|killed a stranger|killed the beaten|clawed|it was a man|put to death|beasts took|died out there|died alone|the first is dead|died waiting|died|died of wounds|condemned|burnt in the market|slain|fell in battle|fell avenging|boat lost|pit death|pit order|murdered|killed|killed alone|killed at an inn|wild one killed|lost to the wolf'.split('|')), // prettier-ignore
+  DIES = new Set('trader killed|never came back|killed a stranger|killed the beaten|clawed|it was a man|put to death|beasts took|died out there|died alone|the first is dead|died waiting|died|died of wounds|condemned|burnt in the market|slain|fell in battle|fell avenging|boat lost|pit death|pit order|school death|murdered|killed|killed alone|killed at an inn|wild one killed|lost to the wolf'.split('|')), // prettier-ignore
   SPEC = new Map(),
   PERSON =
     /^(p\d+|farm:\d+|(court|man|road|gate|rider|port|guest|who|lads?):.+|[a-z]+:\d+|[a-z]+:h\d+|.+#\d+)$/,

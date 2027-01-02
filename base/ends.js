@@ -41,7 +41,17 @@ export class Topples {
     pose,
     at,
     hit,
-    { weight = 1, tone = 0.2, awake = false, who = 0, vx = 0, vz = 0, ring = [], flung = null, floor = null } = {},
+    {
+      weight = 1,
+      tone = 0.2,
+      awake = false,
+      who = 0,
+      vx = 0,
+      vz = 0,
+      ring = [],
+      flung = null,
+      floor = null,
+    } = {},
   ) {
     const v = [hit?.dx ?? 0, (hit?.dy ?? 0) * 0.4, hit?.dz ?? 0],
       l = hypot(...v) || 1,

@@ -269,13 +269,14 @@ function part(name) {
         let [x, y, z] = all.P.slice(j * 3, j * 3 + 3);
         const mat = all.S[j * 4 + 1],
           r = hypot(x, z) || 1,
-          // room for the cloak: further out below, where it hangs wide
-          more = off + 0.03 * smooth(1.1, 0.9, y) * (piece === 93 ? 1 : 0),
+          // room for the cloak: further out below, where it hangs wide, and over the shoulder, where it is held fast
+          more = off + (piece === 93 ? 0.03 * (smooth(1.1, 0.9, y) + smooth(1.28, 1.4, y)) : 0),
           // light and dark as of something that has been rained on and sat on, and threads that are not all alike
           k = 0.8 + 0.28 * hash(floor(x * 26), floor(y * 26), floor(z * 26) + mat) + 0.16 * (hash(j, mat, 1571) - 0.5); // prettier-ignore
         if (piece === 12 && z > 0.13) z += more;
         else ((x += (x / r) * more * (y > 1.47 ? 0.2 : 1)), (z += (z / r) * more));
-        if (y > 1.43) y += 0.02 * smooth(1.43, 1.49, y) * (piece === 12 && z > 0.13 ? 0 : 1);
+        if (y > 1.43)
+          y += (piece === 93 ? 0.035 : 0.02) * smooth(1.43, 1.49, y) * (piece === 12 && z > 0.13 ? 0 : 1);
         o.P.push(x, y, z);
         o.N.push(...all.N.slice(j * 3, j * 3 + 3));
         o.C.push(...DYED[mat].map(v => min(0.39, v * k)));
@@ -294,8 +295,10 @@ const KEEPS = {
     { c: [0.03, 1.2, 0.172], n: [0, 0, 1], a: [-0.42, 0.907, 0], l: 0.34, w: 0.1 },
     { c: [0.16, 0.95, 0.125], n: [0.7, 0, 0.714], a: [0, 1, 0], l: 0.13, w: 0.13, low: true },
   ],
+  // the strap is narrower than the cloak's threads are apart, so what is held in is broader than the strap
   satchel: [
-    { c: [0.03, 1.2, 0.172], n: [0, 0, 1], a: [-0.42, 0.907, 0], l: 0.34, w: 0.065 },
+    { c: [0.03, 1.2, 0.165], n: [0, 0, 1], a: [-0.42, 0.907, 0], l: 0.4, w: 0.12 },
+    { c: [0.15, 0.97, 0.12], n: [0.7, 0, 0.714], a: [0, 1, 0], l: 0.13, w: 0.13, low: true },
     { c: [0.135, 0.81, 0.195], n: [0.52, 0, 0.854], a: [0, 1, 0], l: 0.19, w: 0.16, low: true },
   ],
 };

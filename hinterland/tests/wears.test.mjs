@@ -52,10 +52,15 @@ test('fewer people on the road have something on their back than at their side, 
     const { fit } = outfit(id, { trade: 'farmer' });
     for (const b of Object.values(BAG)) {
       const now = withBag(fit, b);
+      const thick = b === BAG.wallet || b === BAG.roll,
+        has = fit[0] & KIT.kerchief && thick ? BAG.cloth : b; // nothing thick goes through a headcloth
       assert.equal(now[0] % KIT.bag, fit[0] % KIT.bag);
-      assert.equal(Math.floor(now[0] / KIT.bag), fit[0] & (KIT.cloak | KIT.shawl) ? 0 : b);
+      assert.equal(Math.floor(now[0] / KIT.bag), fit[0] & (KIT.cloak | KIT.shawl) ? 0 : has);
       assert.deepEqual(now.slice(1), fit.slice(1));
       assert.equal(withBag(fit, b), now, 'the same list each time');
     }
+    const loaded = withBag(fit, undefined, true);
+    assert.ok(!(loaded[0] & (KIT.cloak | KIT.shawl | KIT.kerchief)), 'nothing hangs where a pack is');
+    assert.equal(withBag(fit, undefined, true), loaded);
   }
 });

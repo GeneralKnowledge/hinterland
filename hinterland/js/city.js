@@ -37,6 +37,7 @@ import { Feeders } from './feeders.js';
 import { DESKS, WEARS } from './desks.js';
 import { PublicHouses } from './offices.js';
 import { Hall, COURT } from './court.js';
+import { Yoke } from './yoke.js';
 import { Garrison } from './garrison.js';
 import { Panic, onlooker } from './panic.js';
 import { PEOPLE, Thousand, jobOf, lodgings } from './thousand.js';
@@ -47,13 +48,17 @@ import { crooked, rough } from 'base/handmade.js';
 import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
 import { brook } from './brook.js';
-import { inOne } from 'base/clothes.js';
+import { inOne, inTown, banded } from 'base/clothes.js';
+import { Bondfolk } from './bondfolk.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
 import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
 import { Bearers } from './bearers.js';
+import { Barracks } from './barracks.js';
+import { Clerks } from './clerks.js';
+import { CrewLife } from './crewlife.js';
 import { Urchins } from './urchins.js';
 
 const BALL = new THREE.Sphere(),
@@ -385,7 +390,15 @@ function one(i, home, { dyes, look, def }, q, { name, age, sex, hues, stock = 0 
 const working = city => {
   const water = new Bearers(city);
   city.feeders = new Feeders(city);
-  return [water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
+  city.crewlife = new CrewLife(city);
+  return [
+    new Clerks(city),
+    new Barracks(city),
+    city.crewlife,
+    water,
+    city.feeders,
+    new Urchins(city, (m, D) => water.has(m, D)?.[0].till),
+  ];
 };
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
@@ -395,7 +408,9 @@ const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 function spot(m, k, city, from) {
   const goes = city.funerals?.spot(m, from ?? k * SLOT) ?? city.funerals?.listens(m, k);
   if (goes) return at(goes.x, goes.z, goes.act, goes);
-  const own = city.hours.spot(m, k);
+  // whoever belongs to the house that keeps fighters is not met in the streets; and when its gate is open, some have gone there to look
+  if (m.home && city.g?.schools?.holds(city, m.i, ((k * SLOT) % 1 + 1) % 1)) return at(m.home.x, m.home.z, 'in', { in: true, via: m.home.via, h: m.home.h, home: m.home }); // prettier-ignore
+  const own = city.yoke.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from ?? k * SLOT, at) ?? city.hours.spot(m, k);
   if (own) return own;
   if (m.role) return office(m, k, city);
   if (m.round) return aloft(m, k, city);
@@ -444,6 +459,8 @@ function spot(m, k, city, from) {
   }
   if ((night && h(0) < 0.93) || h(1) < 0.1)
     return at(home.x, home.z, 'in', { in: true, via: home.via, h: home.h, home });
+  const given = city.bonds.spot(m, k, part, at);
+  if (given) return given;
   const stand = STANDS[floor(h(3) * 4)],
     // somewhere about the streets, so many turns from a door
     about = (d, n, o = 10, pick = h) => {
@@ -663,9 +680,11 @@ export class City extends Part {
     this.things = [];
     this.places = new Places(this);
     this.clubs = new Clubs(this);
+    this.bonds = new Bondfolk(this);
     this.pit = new PitHouse(this);
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
+    this.yoke = new Yoke(this); // those from the wood, if they have it
     this.offices = new PublicHouses(this); // the courthouse, the hall where hands are counted, records and letters
     this.hours = new CityDay(this, { slot: SLOT, off: m => m.q(21) * SLOT, sorts: working(this) });
     this.grid = new Map();
@@ -708,7 +727,7 @@ export class City extends Part {
         },
         talk: (o, n) => this.#say(o, n),
         beaten: o => this.hunts() && this.#beaten(o),
-        calm: () => this.places.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
+        calm: () => this.places.brawling(this.g.st) || this.crewlife.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
         // Their own ruler has struck one of them, who: a guard keeps their weapon up and gives way, and now and then one who is fighting for their life does more
         // than that. The other guards do not know what to do, and everybody else would rather be somewhere else.
         get answers() {
@@ -729,6 +748,7 @@ export class City extends Part {
         },
         strike: (p, hurt) => {
           if (this.places.brawling(this.g.st)) return (this.places.punched(p), false);
+          if (this.crewlife.punched(p)) return false; // nor is one among those who stand at a corner
           if (!this.hunts()) return this.#wronged(p, hurt);
           const fresh = p.health,
             armed = p.job === 'guard';
@@ -979,7 +999,7 @@ export class City extends Part {
     if (!m) return;
     const { home } = m,
       { p, q, pace, tone, hood } = one(i, home, this.kind, this.thousand.dice(i), this.#who(i));
-    Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
+    Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null, own: false });
     this.world.s.people[p.id] = p;
     this.people.fits.delete(this.people.id(this.world, p));
   }
@@ -1171,6 +1191,7 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home;
       m.moved = this.#given(m.i);
     }
+    this.bonds.looks();
   }
   #given(i) {
     return !!this.street && !Places.has(i) && i !== KEEPER && !(i in DESKS) && this.street.mine({ i, home: this.beds[i], job: jobOf(i), role: ROLES[i] }); // prettier-ignore
@@ -1205,7 +1226,7 @@ export class City extends Part {
   where(m, day, o) {
     if (this.funerals.at(m, day, o)) return o;
     if (this.hours.at(m, day, o)) return ((m.k = NaN), o);
-    o.plays = o.touch = o.cloth = o.torch = o.unarmed = o.ranks = undefined;
+    o.plays = o.touch = o.cloth = o.torch = o.unarmed = o.ranks = o.time = undefined;
     const CITY = this.at,
       off = m.q(21) * SLOT,
       k = floor((day + off) / SLOT);
@@ -1263,6 +1284,8 @@ export class City extends Part {
     o.act = go ? (B.brings ?? null) : B.act;
     if (m.i === KEEPER && !go && !o.hid) o.act = this.pigeons.does(o) ?? o.act;
     o.gear = m.bow ? GEAR.bow : go || B.act !== 'in' ? B.gear : GEAR.none;
+    if (o.gear === GEAR.none && !B.brings && !B.seat && (m.job === 'maker' || m.job === 'carrier') && (go || /^idle-[als]/.test(B.act ?? '')))
+      o.gear = GEAR[inTown(m.p.id, m.job, this.now) ?? 'none']; // prettier-ignore
     o.hid = !go && B.in;
     o.seat = !go && B.seat;
     o.high = go ? undefined : B.high;
@@ -1379,9 +1402,17 @@ export class City extends Part {
         if (this.#seen(dx, k.y + 1 - eye.y, dz, d)) this.#afar(m, k);
         return true;
       };
-    const quiet = this.trade?.quiet(this.name) ?? 0;
+    const quiet = this.trade?.quiet(this.name) ?? 0,
+      own = this.g.life?.now;
     for (const m of this.folk) {
-      if (m.moved || m.gone || m.called || (reign && m.role === 'ruler')) continue;
+      if (
+        m.moved ||
+        m.gone ||
+        m.called ||
+        (own?.away?.(this.name, m.i) ?? false) ||
+        (reign && m.role === 'ruler')
+      )
+        continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1428,10 +1459,12 @@ export class City extends Part {
     near.sort((a, b) => a[0] - b[0]);
     const most = 78 * share,
       suits = (people.crowd.suits ??= new Suited(this.stage, this.g.fight.mesh.material));
+    let band = null;
     near.forEach(([, m, q, off], i) => {
       off ||= i >= most;
       if (!off || (i < most + 8 && throng.lingers(m))) {
-        const w = throng.bodied(m, off);
+        const w = throng.bodied(m, off),
+          wild = this.yoke.looks(m);
         q.from = throng.of(m);
         add(W, m.p, {
           ...q,
@@ -1442,10 +1475,13 @@ export class City extends Part {
           hood: m.hood,
           // on the day of a great funeral some of them come in the same cloth (funerals.js)
           ...(q.cloth !== undefined && { fit: inOne(m.i, people.fit(W, m.p, { x: q.x, z: q.z, hood: m.hood }), q.cloth) }), // prettier-ignore
+          // and those of a gang always go about in theirs (crews.js)
+          ...((band = q.cloth === undefined && this.thousand?.crews.mark(m.i)) && { fit: banded(people.fit(W, m.p, { x: q.x, z: q.z, hood: m.hood }), band.how, band.hue) }), // prettier-ignore
           // whoever commands has the one whole suit of iron there is in the city, and nobody has ever seen them sit down in it
           ...(m.role === 'commander' && { plate: true, ...(hypot(q.x - st.x, q.z - st.z) < NEAR && { fit: suits.fit }) }), // prettier-ignore
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
+          ...(wild ? { ...wild, gear: m.job === 'guard' && m.role !== 'ruler' && q.gear === undefined ? wild.gear : q.gear, armed: false, plain: true } : null), // prettier-ignore
         });
         if (off || w > 0) this.#afar(m, q, w);
       } else this.#afar(m, q);
@@ -1582,6 +1618,7 @@ export class City extends Part {
     const { changes } = this.thousand;
     this.thousand.goesOn(day, i => i in ROLES);
     if (this.folk?.length && changes !== this.thousand.changes) this.#rehouse();
+    else if (this.folk?.length) this.bonds.looks();
   }
   // Whoever was struck by the traveller remembers it, and so does whoever stood there: each for themselves, whatever the city as a whole makes of it.
   get minds() {
@@ -1681,7 +1718,7 @@ export class City extends Part {
     this.hours.hands(st, l);
     this.hall.tellable(st, l);
     this.minster?.hands(st, l);
-    if (d > 4 || B.arms < 4) return l;
+    if (d > 4 || B.arms < 4 || this.g.life?.now?.serves?.(this.name)) return l; // whoever serves there asks for what they need (life/guard.js)
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
       if (!g.length) return this.onNews?.('Nobody saw you. In the morning they will count.');
@@ -1732,12 +1769,14 @@ export class City extends Part {
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
-    const mourns = this.funerals.far(m, o),
+    const wild = this.yoke.looks(m),
+      mourns = this.funerals.far(m, o),
       q = throng.step(
         m,
         mourns ?? habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
         people.crowd.known.get(id)?.mover,
       );
+    const band = this.thousand?.crews.mark(m.i);
     // a little beside their place, as their body is (base/weave.js)
     const [dx, dz, turn] = people.weave?.far(m, id, o.x, o.z, o.yaw, o.go > 0.35) ?? [0, 0, 0];
     throng.add(
@@ -1750,9 +1789,15 @@ export class City extends Part {
       mourns?.[2] ?? q.t, // whoever does it together with others
       m.p.dye,
       people.tone(world, m.p, m),
-      m.hood,
-      guard ? GEAR.spear + WEAR.helmet : -1,
-      o.cloth === undefined ? fit : inOne(m.i, fit, o.cloth),
+      wild?.hood ?? m.hood,
+      wild ? (guard ? GEAR.spear : -1) + (wild.worn ?? 0) : guard ? GEAR.spear + WEAR.helmet : -1,
+      wild
+        ? wild.fit
+        : o.cloth !== undefined
+          ? inOne(m.i, fit, o.cloth)
+          : band
+            ? banded(fit, band.how, band.hue)
+            : fit,
       w,
     );
   }
@@ -1767,7 +1812,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.bonds.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1785,6 +1830,8 @@ export class City extends Part {
   #hears(m, n) {
     const { books: B, trade } = this;
     if (!B || this.world.you(FOLK) < -0.15) return null;
+    const wild = this.yoke.says(m, n);
+    if (wild) return wild;
     const other = this.kind.rival,
       war = trade.atWar('throne', 'free'),
       R = B.ruler,
@@ -1935,9 +1982,11 @@ export class City extends Part {
       }
     }
     this.hall.update(this.folk);
+    this.yoke.update();
     this.funerals.dress(this.folk[983]);
     this.#gate(dt, st, you, playing);
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
+    if (far < this.site.most + 60) this.crewlife.update(dt, day, st, playing);
     if (far < this.site.most + 60) this.clubs.update(dt);
     if (far < this.site.most + 460) this.pit.update(dt);
     this.minster?.update(dt, day);

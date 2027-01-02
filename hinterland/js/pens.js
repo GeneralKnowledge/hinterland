@@ -27,7 +27,7 @@ export const gone = { lacks: () => [], extra: () => [], taken: () => [] }; // ta
 export function inPen(o, h) {
   const pen = penOf(o, h),
     out = [...gone.lacks(pen), ...gone.taken(pen)];
-  return kinds(pen).filter((k, n) => !out.includes(n)).concat(gone.extra(h.folk.map(p => `farm:${p.id}`))); // prettier-ignore
+  return kinds(pen).filter((k, n) => !out.includes(n)).concat(h.mine?.beasts ?? [], gone.extra(h.folk.map(p => `farm:${p.id}`))); // prettier-ignore
 }
 export class Pens {
   constructor(g) {

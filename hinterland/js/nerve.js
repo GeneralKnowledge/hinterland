@@ -11,10 +11,11 @@ export const DARE = [
   [12, 28],
 ];
 // How quickly this pack comes closer, as base/beasts.js asks it. A pack is what it is for as long as it is there.
-export function nerve(season, meat, pack) {
+// guard: 0 to 1, how much of a dog somebody has with them (hound.js): of four packs that would have dared, three think better of a mastiff.
+export function nerve(season, meat, pack, guard = 0) {
   if (!pack) return -0.05;
   pack.temper ??= Math.random();
-  return pack.temper < DARE[season][+!!meat] / 100 ? 0.015 : -0.05;
+  return pack.temper < (DARE[season][+!!meat] / 100) * (1 - 0.75 * guard) ? 0.015 : -0.05;
 }
 
 // How much is heard of each through the year, 0..1, at the middle of eight parts of it, from early spring.

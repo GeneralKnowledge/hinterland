@@ -1,4 +1,5 @@
 // What the people of the street say, and what there is to read about them: only what is so, taken from rules.js. Whoever sits by the wall can say why.
+import { says } from 'base/ordinary.js';
 import { hash } from 'base/random.js';
 import { tells } from 'base/dwelt.js';
 import { OVER } from '../wordof.js';
@@ -203,6 +204,9 @@ export class Said {
       ]);
     }
     if (what?.light) return u > BELL || u < 0.1 ? any(['The bell has gone. Have you somewhere to be?', 'It is mostly cats.', 'You would not believe what people do at night, when they think it is dark.']) : null; // prettier-ignore
+    // what they are at, and why
+    const why = n === 0 && what?.task && !what.sells && !(s.shut && hash(id, 7, 961) < 0.4) && says(what);
+    if (why) return why;
     if (s.shut && n === 0) return { muster: 'No stalls today. They want the street clear for the men.', mourning: 'Shutters down, all day. Somebody has died up there.', sickness: 'Do not stand so near. There is fever in half the houses.', graves: 'We buried too many this week. Nobody has the heart to sell anything.' }[s.shut] ?? 'The street is closed today.'; // prettier-ignore
     const stall = Object.values(s.stalls).find(t => t.h === h.id);
     if (stall && what?.sells) {

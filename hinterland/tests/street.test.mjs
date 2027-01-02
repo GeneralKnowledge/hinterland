@@ -121,7 +121,7 @@ test('six years: everybody lives somewhere, and every number is one', () => {
     const people = Object.keys(S.s.people).length;
     assert.ok(people > 45 && people < 130, `${people} people`);
     all += poor;
-    assert.ok(text(S.s).length < 160000);
+    assert.ok(text(pack(S.s)).length < 140000, 'as it is saved, with a whole day of everybody laid out'); // about 90 to 116 thousand
   }
   assert.ok(all > 3 * YEAR, 'somebody is without a door for a good part of the time');
 });
@@ -261,7 +261,7 @@ test('whoever builds a better house pays those who build it, and never more than
 });
 test('a family whose house is gone does not move in behind a seal: no two households have one door', () => {
   let met = 0;
-  for (let seed = 1; seed < 12 && met < 3; seed++) {
+  for (let seed = 1; seed < 40 && met < 3; seed++) {
     const S = street(seed);
     S.advance(60);
     const [dead, next] = S.houses.filter(

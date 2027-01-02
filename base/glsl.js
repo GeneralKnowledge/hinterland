@@ -1,5 +1,6 @@
 // Everything the graphics card draws with.
 import { splatF } from './glsl-gore.js';
+import { RUFFLE } from './ruffle.js';
 import { LEVELS } from './ground.js';
 
 export const COMMON = /* glsl */ `
@@ -234,17 +235,23 @@ void main(){
   float sk=ph+.62*sin(ph),sk2=ph2+.6*sin(ph2);
   vec2 rd=normalize(vec2(.815,.579));
   float calm=(.30+1.15*smoothstep(.2,.8,n1.w)*smoothstep(.05,.45,n2.x+.25))*mix(.30,1.25,smoothstep(.34,.62,n0.y+.22*(n1.x-.5))); // smooth reaches, and reaches the wind has combed
-  vec2 bump=rd*cos(sk)*(1.+.62*cos(ph))*.24*r1f*calm+rd*cos(sk2)*(1.+.6*cos(ph2))*.14*r2f*(.4+n1.x);
+  vec2 bump=rd*cos(sk)*(1.+.62*cos(ph))*.34*r1f*calm+rd*cos(sk2)*(1.+.6*cos(ph2))*.14*r2f*(.4+n1.x);
   float close=1.-smoothstep(5.,34.,d);
   bump+=(g0.zw-.5)*.95*close*(1.-slip*.4);
   bump+=(n2.zw-.5)*(.18+.5*slip)*(1.-smoothstep(30.,140.,d))+(n1.zw-.5)*.34*(1.-smoothstep(150.,900.,d))+(n0.zw-.5)*.30;
   sand*=mix(1.,.62+.72*g0.y,close*.85);
-  sand*=.82+.36*n0.x;sand*=1.-.20*smoothstep(.0,-1.,sin(ph))*r1f*calm;               // heavy dark grains settle in the troughs
+  // humps and hollows a step or two wide, left by feet and wind: they lean in the light, and shade lies in them
+  float near3=(1.-smoothstep(25.,80.,d))*(1.-slip);
+  bump+=(n3.zw-.5)*.55*near3;sand*=1.+(.13*(n3.x-.5)+.16*(n2.x-.5))*near3;
+  sand*=.82+.36*n0.x;sand*=1.+(.07*smoothstep(.2,1.,sin(ph))-.26*smoothstep(.0,-1.,sin(ph)))*r1f*calm; // heavy dark grains settle in the troughs, pale ones on the crests
   float vein=texture2D(tN,vec2(dot(w,rd)/128.,dot(w,vec2(-rd.y,rd.x))/16.)).x;sand=mix(sand,sand*vec3(.80,.72,.68),smoothstep(.52,.85,vein)*.55*(1.-slip));
-  // swept ground, paved with stones
-  float gr=smoothstep(.04,.26,rock+(g3.x-.35)*.16+(n2.x-.5)*.10);
-  vec3 peb=mix(vec3(.30,.215,.155),vec3(.60,.47,.35),g3.y)*(.7+.6*g4.y);
-  float far3=1.-smoothstep(50.,170.,d);sand=mix(sand,mix(sand*vec3(.66,.60,.57),peb*(.55+.75*g3.x),far3),gr);
+  // swept ground, paved with stones: the sand lies between them, lower the more of them there are, and here and there a few come through where it is thin
+  float far3=1.-smoothstep(50.,170.,d),thin=smoothstep(.50,.66,n2.y*.55+n1.w*.45)*.13*(1.-slip),
+    lies=mix(.66,.24,smoothstep(0.,.20,rock+thin+(n2.x-.5)*.10*smoothstep(0.,.08,rock))),soft3=.035+.30*smoothstep(8.,70.,d);
+  float gr=max(smoothstep(lies-soft3,lies+soft3,g3.x),smoothstep(.07,.28,rock+(g3.x-.35)*.16+(n2.x-.5)*.10)); // stones first, and then the grit between them
+  sand*=1.-.34*smoothstep(lies-.16,lies,g3.x)*(1.-gr)*far3*(1.-smoothstep(.50,.64,lies));
+  vec3 peb=mix(vec3(.30,.215,.155),vec3(.60,.47,.35),g3.y)*(.7+.6*g4.y);peb=mix(peb,sand*(.62+.5*g3.y),.5*(1.-smoothstep(.04,.24,rock))); // a few alone are dusted over
+  sand=mix(sand,mix(sand*vec3(.66,.60,.57),peb*(.55+.75*g3.x),far3),gr);
   bump+=gr*((g3.zw-.5)*2.4*far3+(g4.zw-.5).yx*1.3*(1.-smoothstep(160.,500.,d)));
   // living rock, seen from whichever side it faces
   float cover=smoothstep(.36,.70,rock+(n2.x-.5)*.30+(1.-n.y)*.35-.08);
@@ -652,21 +659,26 @@ void main(){
 export const figF = /* glsl */ `
 ${FRAG}
 varying vec3 vP,vN,vL;varying vec4 vF;flat varying vec4 vM;
-uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth, 11 gold, 12 a red stone
+uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair,uBand; // 0 cloak, 1 tunic, 2 wrappings, 3 leather, 4 skin, 5 iron, 6 rings of iron, 7 hair, 8 straw, 9 lips, 10 teeth, 11 gold, 12 a red stone, 13 a strip of dyed cloth
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
+uniform vec4 uBent;uniform vec3 uSwing; // both elbows, both arms; both thighs, how many steps (ruffle.js)
+${RUFFLE}
 ${splatF}
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
   vec2 uv=vF.xy;vec4 n1=texture2D(tN,uv*1.3+vM.z),n2=texture2D(tN,uv*5.+vM.z*3.);
-  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):id<10.5?vec3(.42,.39,.32):id<11.5?vec3(.62,.39,.075):vec3(.45,.02,.03);
-  float iron=step(4.5,id)*step(id,6.5)+step(10.5,id);
+  vec3 alb=id<.5?uCloth:id<1.5?uTunic:id<2.5?vec3(.30,.245,.185):id<3.5?vec3(.095,.060,.040):id<4.5?uSkin:id<5.5?vec3(.21,.21,.205):id<6.5?vec3(.15,.15,.148):id<7.5?uHair:id<8.5?vec3(.42,.33,.16):id<9.5?mix(uSkin,vec3(.20,.055,.045),.55):id<10.5?vec3(.42,.39,.32):id<11.5?vec3(.62,.39,.075):id<12.5?vec3(.45,.02,.03):uBand;
+  float iron=step(4.5,id)*step(id,6.5)+step(10.5,id)*step(id,12.5);
   alb*=.72+.56*n1.x;alb*=.86+.28*n2.y;
   float hem=smoothstep(.75,.0,vL.y);alb=mix(alb,uDust,hem*(.30+.35*n1.y)*step(id,3.5)); // sand, or mud, gets into everything low down
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
   float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
+  {float q=vF.z,c=cos(vF.w),s=sin(vF.w),y=uv.y;vec3 px=dFdx(vP),py=dFdy(vP);float much=q>.5&&q<5.5?ruffleSeen(px,py):0.;vec2 h=vec2(0.); // vF.z: 1 the trunk, 2 the skirt, 3 4 the arms, 5 the cloak; .w: how far round
+  if(much>0.)h=q<1.5?ruffleAt(vec3(c*.16,.87+y,-s*.11),0.,uSwing.z,vec4(uSwing.xy,uBent.zw),.37):q<2.5?ruffleAt(vec3(c*.2,.95-y,s*.15),0.,uSwing.z,vec4(uSwing.xy,uBent.zw),.37):q<4.5?ruffleAt(vec3((q<3.5?-.225:.225)+c*.05,1.485-y,s*.05),q<3.5?5.:6.,uSwing.z+(q<3.5?.5:0.),q<3.5?vec4(uBent.xz,0.,0.):vec4(uBent.yw,0.,0.),.37):ruffleAt(vec3(s*.28,1.45-y,c*.24),52.,uSwing.z,vec4(uSwing.xy,uBent.zw),.61);
+  alb*=ruffleTurns(n,h,px,py,much);}
   float cloth=step(id,1.5),lustre=1.;splat(alb,uv,uGore.x*(id<.5?.6:1.),step(id,3.5),lustre);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
   if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));

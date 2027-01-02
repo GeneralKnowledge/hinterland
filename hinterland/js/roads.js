@@ -14,8 +14,10 @@ import { settle, sites, dens } from './steading.js';
 import { loneNear } from './lone.js';
 import { lead } from './lead.js';
 import { settle as lodge, fresh } from './crossings.js';
+import { settle as walls } from './schoolplots.js';
 import { worth } from 'base/worth.js';
 import { ranges } from './ranges.js';
+import { faiths } from './faiths.js';
 import { HAVEN, reaches } from './coast.js';
 import { BOATS, GLEANERS, SALTERS, trip } from './harbour/fleet.js';
 
@@ -67,6 +69,7 @@ function draw() {
       side: c.id === 'meridian' ? 'throne' : 'free',
       r: 370,
       pit: c.pit, // whether there is a house where people box for money (base/pit.js)
+      school: c.school, // 'stands': whether there has always been a house that keeps fighters (base/school.js); elsewhere one may begin
     });
   for (const [land, R] of [
     ['sand', realm(0, 1)],
@@ -365,6 +368,30 @@ function draw() {
     if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue;
     lairs.push([Math.round(x), Math.round(z)]);
   }
+  // Where a fort with farms round it could stand by itself (base/serfs.js): green land, level as far as its fields go, in sight of a road and of no place.
+  const seats = [];
+  for (let k = 0; k < 1600 && seats.length < 14; k++) {
+    const t = nodes[k % nodes.length],
+      a = hash(k, 5, 734) * 6.283,
+      d = 340 + 800 * hash(k, 6, 734),
+      x = Math.round(t.x + Math.sin(a) * d),
+      z = Math.round(t.z + Math.cos(a) * d);
+    if (
+      nodes.some(o => Math.hypot(o.x - x, o.z - z) < (o.kind === 'city' ? 620 : 320)) ||
+      lairs.some(l => D(l, [x, z]) < 330) ||
+      seats.some(l => D(l, [x, z]) < 420) ||
+      Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 110
+    )
+      continue;
+    const w = shares(x, z);
+    if (w[ERG] + w[ASHLAR] > 0.1) continue;
+    let e = 1e9;
+    for (const r of kept) for (const p of r.way) e = Math.min(e, D(p, [x, z]));
+    if (e < 85 || e > 340 || loneNear(x, z, 100).length || (w[WEALD] > 0.3 && brook(x, z).d < 75)) continue;
+    const y = sample(x, z);
+    if (level(x, z) > 2.2 || [0, 1, 2, 3, 4, 5, 6, 7].some(i => { const u = x + 46 * Math.sin(i * 0.785), v = z + 46 * Math.cos(i * 0.785); return Math.abs(sample(u, v) - y) > 5 || level(u, v) > 3.4; })) continue; // prettier-ignore
+    seats.push([x, z]);
+  }
   // Ways that were there before the farms: the forest's own tracks, the desert's, and the trail to a hut in the trees.
   const trail = o => (o.trail ?? []).slice(1).map((p, i) => [...o.trail[i], ...p]);
   const paths = (x, z, r) => {
@@ -449,6 +476,12 @@ function draw() {
       Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 45 &&
       Math.hypot(x - RING.x, z - RING.z) > RING.wide + 40,
   });
+  // And near each great city the house that keeps fighters.
+  walls(nodes, kept, {
+    ground: sample,
+    water,
+    free: (x, z) => !stones(x, z) && !across(x, z) && old(x, z) > 12 && !loneNear(x, z, 60).length && CITIES.every(c => Math.hypot(x - c.x, z - c.z) > 330), // prettier-ignore
+  });
   // ways through a wet hollow, for whoever is on foot
   const cuts = new Set();
   for (const r of kept)
@@ -474,6 +507,7 @@ function draw() {
     nodes,
     roads: kept,
     lairs,
+    seats,
     lead,
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],
@@ -491,6 +525,7 @@ function draw() {
     again: true, // places that emptied before the first day (base/again.js)
     leaks: true,
     needs: true,
+    faiths, // what is prayed to in the two cities, for an order that grows out of it (base/sworn.js)
     ports: [{ node: port.id, boats: BOATS, sands: GLEANERS, tables: SALTERS, fire: 1, trip }],
   };
 }

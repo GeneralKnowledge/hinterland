@@ -16,14 +16,20 @@ import { hut, churchyards } from './lone.js';
 import { Said, WORK } from './village/said.js';
 import { TRADE } from 'lives/words.js';
 import { begin as more } from 'lives/more.js';
+import { WEEK as DUES } from 'lives/lords.js';
 import { Stock } from './village/stock.js';
 import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
 import { FROM } from './feastday.js';
+import { hue, way } from 'base/bonds.js';
 import { hash } from 'base/random.js';
+import { KEPT } from 'base/memory.js';
+import { RATION } from 'base/trade.js';
 import { GEAR } from 'base/crowd.js';
 
 const KEY = '-1,1',
+  NOON = [0.28, 0.34],
+  DUSK = [0.585, 0.615], // as long as somebody keeps to one thing (SLOT in base/people.js)
   PRACTICE = { staff: 'spear-thrust', wrestle: 'fighting-idle', dance: 'dance', sitstill: 'sit-ground-idle' };
 export const TOWN = KEY + ':2',
   FARM = KEY + ':3'; // where they are, as weald/js/shire.js numbers its places
@@ -94,6 +100,7 @@ export class Village {
     this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
+    this.L.ordinary.begin(); // what they do on any day, and why (lives/ordinary.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     more(this.L, { past }); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home, somebody from a far land (lives/more.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
@@ -208,7 +215,7 @@ export class Village {
   #went() {
     const l = this.b.w.events,
       k = l.findLastIndex(e => e.day < this.b.day);
-    return l.slice(k + 1).filter(e => e.kind === 'wandered' || (e.kind === 'wentoff' && /^(a (trade|master)|nowelcome|the road)$/.test(e.what))); // prettier-ignore
+    return l.slice(k + 1).filter(e => e.kind === 'wandered' || (e.kind === 'wentoff' && /^(a (trade|master)|nowelcome|the road|their lord)$/.test(e.what))); // prettier-ignore
   }
   #from(e) {
     return 'wood:' + (e.place === this.L.at.village ? FARM : TOWN);
@@ -233,6 +240,33 @@ export class Village {
     if (trade.running) return void (this.owes = true); // it was the trade that asked: as soon as it is done
     trade.advance(day);
     for (const [place, s] of [[TOWN, this.L.at.town], [FARM, this.L.at.village]]) this.#told(place, this.b.members(s)); // prettier-ignore
+    this.#lords(trade);
+  }
+  // Whose the land of the two places is, as it stands in the city this morning (base/bound.js); and what the steward has fetched goes there (lives/lords.js).
+  #lords(trade) {
+    const { L } = this,
+      sent = L.lords.taken();
+    for (const [place, s] of [
+      [TOWN, L.at.town],
+      [FARM, L.at.village],
+    ]) {
+      const node = 'wood:' + place,
+        court = trade.court?.(trade.s.nodes[node]?.side),
+        B = court?.bound,
+        o = B?.farm(node);
+      L.lords.set(s, o ? { house: o.id, name: o.name, word: B.s.word, faith: B.s.faith ?? 0.2, law: !!B.s.law, care: B.s.care, wants: Math.round(100 * B.wants) / 100, hue: hue(o.id), old: B.always(node) } : null); // prettier-ignore
+      for (const id in sent) {
+        const h = court?.c.houses[id],
+          { coin, grain } = sent[id];
+        if (!h && s !== L.at.village) continue; // perhaps the other place has another ruler
+        delete sent[id];
+        if (!h) trade.purses.put(node, coin);
+        else {
+          h.coin += coin;
+          h.grain = Math.max(0, h.grain + grain * RATION);
+        }
+      }
+    }
   }
   // What the carters take along from here.
   #news(from = 0) {
@@ -277,7 +311,7 @@ export class Village {
         p.id >= FIRST && this.L ? f('p' + (p.id - FIRST), ...a) : null;
     const others = world.talk; // the other towns of that square (countryfolk.js)
     world.talk = (o, n) => (o.p.id >= FIRST ? mine(id => this.#line(id, n))(o.p) : others?.(o, n));
-    world.abouts = mine((id, day) => this.#abouts(id, day));
+    world.abouts = (p, day) => mine(id => this.#abouts(id, day, p))(p);
     world.onStruck = mine(id => this.b.is(id) && this.L.did('struck', id, { seen: 0.6 }));
     world.onDie = mine((id, of, by, e) => {
       if (!this.b.is(id)) return;
@@ -341,6 +375,7 @@ export class Village {
     const { L, b, world } = this,
       { at, rest } = L;
     this.done = b.day;
+    this.g.edge?.customs?.anew(); // what they are at today is known now
     this.#tidings();
     this.#known();
     if (!rest.house) this.#housed(true);
@@ -502,6 +537,7 @@ export class Village {
         partner: wed && wed !== L.rest.you ? id(wed) : null,
         parents: L.kin.parents(p).map(id),
         house: house[L.home(p)],
+        bound: L.lords.bound(p) ? L.lords.of(p).hue : undefined, // whose they are, by the arms
         dye: L.job(p) ? undefined : L.poor.is(p) ? [5, 8, 1][id(p) % 3] : (house[L.home(p)] * 5 + 3) % 16, // a household wears one colour; whoever has a post, that of the place
         hood: +(id(p) % 4 === 0),
         ill: !!r.ill,
@@ -519,6 +555,26 @@ export class Village {
     const { trade } = b.get(L.home(p));
     return trade === 'merchant' && L.head(L.home(p)) !== p ? 'idle' : (JOB[trade] ?? 'idle');
   }
+  // Every eighth day somebody goes from door to door for the lord, and at noon those who are the lord's stand before that door and wait for what there is.
+  #dues(p, t) {
+    const { L, b } = this,
+      place = b.place(p),
+      s = L.lords.steward(place);
+    if (!s) return null;
+    if (p === s) {
+      const l = b.day % DUES ? [] : L.lords.houses(place).filter(h => h !== L.home(s));
+      if (!l.length || t < 0.06 || t > 0.56 || (t > NOON[0] && t < NOON[1])) return null;
+      const h = l[Math.floor(((t - 0.06) / 0.5) * l.length)];
+      return { doing: 'at the door', to: L.rest.house?.[place]?.[h] ?? 0 };
+    }
+    if (!L.lords.bound(p) || L.age(p) < 6) return null;
+    // what they do together (base/bonds.js): breadfolk stand at noon until the first piece lies on the step, the bound stand together in the evening for the knot
+    const dusk = way(L.lords.of(p).word).rite === 'knot' && t > DUSK[0] && t < DUSK[1],
+      still = dusk || (way(L.lords.of(p).word).rite === 'step' && t < NOON[0] + 0.03);
+    if (!dusk && (t < NOON[0] || t > NOON[1])) return null;
+    const { x, z, yaw, rough } = this.door(L.home(s));
+    return rough ? null : { doing: 'gathering', round: [x - 2.2 * Math.sin(yaw), z - 2.2 * Math.cos(yaw)], side: (+p.slice(1) * 0.618) % 1, wide: 1.6 + 1.5 * ((+p.slice(1) * 0.37) % 1), ...(still && { act: 'bowed' }) }; // prettier-ignore
+  }
   // Who goes to see whom today, and when: two people at one door, for whoever is looking.
   #visits() {
     const { L, b } = this;
@@ -534,7 +590,7 @@ export class Village {
       for (const x of [who, host]) this.calls.set(x, { at, house, side: x === who ? 1 : -1 });
     }
   }
-  #abouts(p, day) {
+  #abouts(p, day, body) {
     const { L, b } = this,
       t = day - Math.floor(day),
       afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
@@ -555,6 +611,8 @@ export class Village {
     if (art) return { doing: 'gathering', to: +art.by.slice(1), side: art.side, wide: art.by === p ? 0.1 : 3.2, act: PRACTICE[art.way], ...(art.way === 'staff' && { gear: GEAR.spear }) }; // prettier-ignore
     const j = this.g.law?.crowd(p, t); // somebody stands in front of everybody
     if (j) return j;
+    const due = L.lords.of(p) && this.#dues(p, t); // the day on which the steward goes round
+    if (due) return due;
     const c = this.calls?.get(p);
     if (c && t > c.at && t < c.at + 0.075) return { doing: 'visiting', to: c.house, side: c.side };
     // Those who have nothing go from door to door, and sleep where there is a fire.
@@ -565,7 +623,8 @@ export class Village {
     if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
     const h = L.home(p),
       { trade } = b.get(h);
-    return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade)
+    // at their craft, but for what has to be done in the house between two pieces of work (customs/household.js)
+    return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade) && !this.world?.custom?.(body, day)?.task // prettier-ignore
       ? { doing: 'at the door', to: L.rest.house?.[b.place(h)]?.[h] ?? 0 }
       : null;
   }
@@ -611,6 +670,22 @@ export class Village {
     this.who_ = p;
     this.reply = null;
     this.g.shell.aside(this.leaf);
+  }
+  // Somebody can be paid for, by whoever has the coin.
+  #frees(p, again) {
+    const { L, g } = this,
+      h = L.home(p),
+      { bag } = g.st;
+    if (!L.lords.bound(h)) return [];
+    const n = L.lords.price(h),
+      all = this.b.members(h).length > 1;
+    if (bag.coin < n) return [{ text: `They could be paid for: ${n} coins${all ? ', for everybody in the house' : ''}.` }]; // prettier-ignore
+    return [{ act: [`Pay for ${all ? 'the whole house' : 'them'} (${n} of your ${Math.floor(bag.coin)} coins)`, () => {
+      if (L.lords.buys(h, L.you, n)) {
+        bag.coin -= n;
+        again(L.temper(p).bold > 0.5 ? 'You have bought us? … No. You have bought nobody. I see. Give me a moment.' : 'And whose are we now? … Nobody’s. I shall have to think what one does in the morning.'); // prettier-ignore
+      } else this.leaf.start();
+    }] }]; // prettier-ignore
   }
   #page() {
     const { L, b, said, who_: p, g } = this,
@@ -707,6 +782,8 @@ export class Village {
     if (work.length) l.push({ head: 'About the work' }, ...work.map(text => ({ text })));
     const weight = said.weight(p);
     if (weight) l.push({ head: 'Who owes whom' }, { text: weight });
+    const lord = said.lord(p);
+    if (lord) l.push({ head: 'Whose land it is' }, { text: lord }, ...this.#frees(p, again));
     const healer = said.healer(p);
     if (healer) l.push({ head: 'About the healer' }, healer);
     const others = said.others(p);
@@ -1000,7 +1077,7 @@ export class Village {
     const e =
       this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid', 'levy'].includes(why) ? why : null);
     const left = e && this.b.get(e);
-    if (left && why !== 'wild' && why !== 'levy') this.#gone(left);
+    if (left && !KEPT.has(why)) this.#gone(left);
     else if (left?.n) this.g.roads?.trade?.purses.put(this.#from(left), left.n); // there is nothing to buy out there: it goes on what one needs for it, and from there on the army feeds them
     this.done = -1;
   }

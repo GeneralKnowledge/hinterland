@@ -204,6 +204,7 @@ export class Hall {
         l.push(`${p.name} has had the roof done, in slate. Being ${POSTS[k].title} must be a fine thing.`);
       if (k !== 'guard' && p && court.ruler && p !== q && p.house === court.ruler.house) l.push(`${p.name} is ${POSTS[k].title} now. A cousin, or something like it. They looked everywhere, and there one was.`); // prettier-ignore
     }
+    this.city.yoke?.lines(l, m);
     talk(court, l);
     this.#seen(l);
     this.#far(l, m);
@@ -326,6 +327,18 @@ export class Hall {
       w = kept(court.ways.of(p)?.has, 0.3).find(w => o || !(court.ways.s.low[w] > 0.6));
     if (o || w) say(`${o ? (o.gen ? `One of ${p.name}'s family came from ${o.said}.` : `${p.name} came from ${o.said}, alone.`) : ''}${w ? ` ${court.ruler && !o && court.ways.much(court.ruler, w) ? `As ${court.ruler.name} does, ${p.name} is one of those who` : 'They are people who'} ${WAYS[w].seen}.` : ''}`.trim()); // prettier-ignore
     say(this.answer ?? `“${role === 'guard' ? 'You want something. Say it standing.' : this.says(role, 0)}”`);
+    // ---- somebody who belongs to their house
+    const M = this.city.bonds?.asked(h.id);
+    if (M && st.bag.coin >= M.price)
+      act(`Buy ${M.name} free${M.n > 1 ? `, and the ${M.n - 1} who live there too` : ''}: ${M.price}`, () => {
+        if (!court.bound.buys(M.id, 'you', M.price))
+          return `“${M.name}? There is nobody here of that name now.”`;
+        pay(M.price);
+        this.city.bonds.looks();
+        return `${p.name} has to ask who that is. Then it is written down, and sanded, and you are given the paper. “You will find that they come back,” says ${p.name}. “They do not know how to buy bread.”`;
+      });
+    else if (M)
+      say(`You ask what ${M.name} would cost. It is ${M.price}, and you have ${Math.floor(st.bag.coin)}.`);
     // ---- a letter
     const L = Y.letter;
     if (L?.to === p.id)

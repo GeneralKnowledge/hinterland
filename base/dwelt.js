@@ -25,7 +25,9 @@ export function dwells(book, i, who, day, why = null) {
     o.had.push({ ...left, until: day, ...(why && { why }) });
     while (o.had.length > 4) o.had.shift();
   }
-  o.now = who && { id: who.id, name: who.name, trade: who.trade ?? null, kids: who.kids ?? 0, from: day };
+  o.now = who
+    ? { id: who.id, name: who.name, trade: who.trade ?? null, kids: who.kids ?? 0, from: day }
+    : null;
 }
 export function marked(book, i, what, day, name = null) {
   const { marks } = at(book, i);

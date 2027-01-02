@@ -315,6 +315,7 @@ export const WENT = {
   faith: 'whoever believes as they do', banished: 'whoever was sent away', drowned: 'whoever lost their home to the water', cheated: 'whoever has been cheated by those they trusted',
   taken: 'whoever was brought there against their will', herds: 'whoever has never slept two nights in one place', ruins: 'whoever has lived among old walls',
   wed: 'whoever has gone out there to be with somebody', refused: 'whoever has been turned away by the others',
+  bound: 'whoever was bound to somebody and broke out',
 }; // prettier-ignore
 
 // What a deed anywhere may make of those it was done to: they leave over it, and this is what goes with them. kind: { why, thing, did, and what a moment has }.
@@ -324,6 +325,8 @@ export const LEAVES = {
   sickness: { why: 'sick', thing: 'the sickness', did: ['ran', 'hid', 'held'], danger: 0.6, loss: 0.3, relief: 0.5, admire: { cunning: 0.1 } },
   taken: { why: 'war', thing: 'soldiers', did: ['hid', 'ran', 'stood', 'watched'], danger: 0.85, loss: 0.7, admire: { force: 0.15 } },
   sacked: { why: 'war', thing: 'soldiers', did: ['hid', 'ran', 'struck'], danger: 0.95, loss: 0.9, admire: { force: 0.2, mercy: -0.1 } },
+  'took the city': { why: 'war', thing: 'those who sit on the seat now', did: ['ran', 'hid', 'watched', 'kept quiet'], danger: 0.8, loss: 0.6, admire: { force: 0.2, endure: 0.1 } },
+  'judged their way': { why: 'banished', thing: 'the new law', did: ['stood', 'kept quiet', 'ran'], danger: 0.6, loss: 0.5, admire: { order: -0.2, cunning: 0.15 } },
   burnt: { why: 'war', thing: 'fire', did: ['ran', 'watched', 'carried it'], danger: 0.7, loss: 0.8, admire: { endure: 0.1 } },
   broken: { why: 'deserted', thing: 'the battle', did: ['ran', 'stood', 'lay still', 'hid', 'struck'], danger: 0.95, relief: 0.5, loss: 0.4, army: true, admire: { force: 0.15, order: 0.15 } },
   'fell in battle': { why: 'deserted', thing: 'the battle', did: ['ran', 'stood', 'lay still'], danger: 0.95, relief: 0.5, loss: 0.5, army: true, admire: { force: 0.1, order: 0.1 } },
@@ -930,7 +933,17 @@ export class Folkways {
       bond: 0,
       does: this.#task(b),
     });
-    if (b.folk.kept.length > min(FEW, 2 * b.men.length)) this.bands.back(b.folk.kept.shift());
+    // whoever knows something is not the one they let go
+    if (b.folk.kept.length > min(FEW, 2 * b.men.length))
+      this.bands.back(
+        b.folk.kept.splice(
+          max(
+            0,
+            b.folk.kept.findIndex(m => !m.knows),
+          ),
+          1,
+        )[0],
+      );
   }
   // What they are kept for: what this band cannot, or will not, do for itself.
   #task(b) {
@@ -1000,8 +1013,9 @@ export class Folkways {
           from: m.from ?? b.from,
           why: 'taken',
           since: floor(day),
+          ...(m.knows && { knows: m.knows, half: true }), // learning.js
         });
-        note('one of them now', m);
+        note('one of them now', m, m.knows && { what: m.knows, w: 2 });
       }
     }
     // as many of them as of the others, and badly used: one night it is the other way round
@@ -1212,7 +1226,7 @@ export class Folkways {
       if (!b.men.length) this.bands.ends(b, side, o);
       return;
     }
-    if (!war || b.holds || b.seeks || b.men.length < 4 || this.bands.held(b)) return;
+    if (!war || b.holds || b.horde || b.seeks || b.men.length < 4 || this.bands.held(b)) return;
     // word of it reaches them after some days; and they ask themselves once, not every morning
     if (b.war !== war.since && day - war.since > 3 && this.r() < 0.2) {
       b.war = war.since;

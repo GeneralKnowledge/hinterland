@@ -28,6 +28,7 @@ import { word } from './memory.js';
 import { Folkways, LEAVES } from './folkways.js';
 import { Prowls } from './prowls.js';
 import { GROWN, Hermits, SMALL } from './hermits.js';
+import { Learning } from './learning.js';
 
 const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 'Linnet', 'Bram'],
   MOST = 6, // bands on the whole map, as long as nobody falls out with their own; whoever lives alone or with their own family has places beside those (hermits.js)
@@ -110,6 +111,7 @@ export class Bands {
     this.folkways = new Folkways(this);
     this.hermits = new Hermits(this); // those who are alone, and what may come of that
     this.prowls = new Prowls(this); // and whoever of them goes out alone at night
+    this.learning = new Learning(this); // what they learn from whom they have taken
   }
   get s() {
     return (this.trade.s.bands ??= this.#begin());
@@ -297,6 +299,22 @@ export class Bands {
     const n = this.#place(m.from);
     return !!n && this.hermits.room && !!this.#found(n, why, 1, day, { e, thing: 'the others', did: 'watched', loss: 0.6, hurt: 0.3 }, [{ ...m, why }]); // prettier-ignore
   }
+  // Some who were kept behind a gate are through it, and nobody in the town would hide them: the wood is all there is. ids: who, e: the deed of it. Gives back which of
+  // them went; whoever has small children does not, and alone nobody lasts.
+  breaksOut(node, ids, e, day = this.day) {
+    const n = this.#place(node),
+      { residents } = this.trade,
+      went = [];
+    if (!n || ids.length < 2 || !this.#free(n, null, 'bound')) return went;
+    const men = ids.flatMap(id => {
+      const p = residents.person(id),
+        m = p && !p.gone && p.adult ? this.fetches(p, 'bound') : null;
+      if (m) went.push(id);
+      return m ?? [];
+    });
+    if (men.length) this.#found(n, 'bound', men.length, day, { e, thing: 'the yard', did: ['struck', 'stood', 'ran'], danger: 0.8, loss: 0.4, hurt: 0.5, relief: 0.6, admire: { force: 0.15, order: -0.2 } }, men); // prettier-ignore
+    return went;
+  }
   #band(n, why, at, men, day) {
     return {
       id: 'w' + this.s.next++,
@@ -434,7 +452,7 @@ export class Bands {
       }
       return;
     }
-    if (b.raid) this.#returns(b);
+    if (b.raid && !b.raid.horde) this.#returns(b);
     if (!this.list.includes(b)) return;
     if (b.holds) this.#keeps(b, day);
     else if (!b.ways.ate) this.#plenty(b, day, season);
@@ -443,6 +461,7 @@ export class Bands {
     // a few may go on by themselves for as long as they like; now and then they would sooner not
     if (this.list.includes(b) && b.men.length < SMALL && day - b.since > 40 && this.r() < (b.first ? 0.0008 : 0.005)) this.#gives(b, day); // prettier-ignore
     if (this.list.includes(b)) this.prowls.day(b, day);
+    if (this.list.includes(b) && b.folk) this.learning.day(b, day);
     if (!this.list.includes(b) || this.held(b)) return;
     if (gathers(b.ways, this.sky(day)) && b.men.length > 7) this.#crowd(b);
     // whoever has a field stays by it
@@ -720,7 +739,7 @@ export class Bands {
             !trade.near(n.x, n.z),
         ) // prettier-ignore
         .sort((p, q) => D(p, b) - D(q, b) - 1500 * (!!this.#sore(b, p.id) - !!this.#sore(b, q.id)))[0];
-    if (b.holds) return;
+    if (b.holds || b.horde) return; // a horde eats out of other pots (conquest.js)
     if (!b.raid && !this.held(b) && this.r() < 0.45 && this.#sets(b)) return;
     if (n && !this.held(b) && this.#may(b, n) && this.r() < 0.25) return void this.takes(b, n);
     if (n && !this.held(b) && this.r() < 0.3) {
@@ -872,7 +891,7 @@ export class Bands {
     if (go.length < 4) return false;
     for (const m of go) m.out = 'raid'; // others may be out for something else: with an army (folkways.js), or lost (troubles.js)
     b.raided = this.day;
-    b.raid = { id: b.id, name: b.name, boss: go[0].n, x: b.x, z: b.z, loot: 0, coin: 0, bold: 1, to: n.id, men: go.map(m => ({ i: m.i, n: m.n, tier: 2, hp: 1.1 })) }; // prettier-ignore
+    b.raid = { id: b.id, name: b.name, boss: go[0].n, x: b.x, z: b.z, loot: 0, coin: 0, bold: 1, to: n.id, men: go.map(m => ({ i: m.i, n: m.n, tier: this.learning.can(b, 'smith') ? 3 : 2, hp: 1.1 })) }; // prettier-ignore
     const p = trade.out('gang', 'gang', { id: null, x: b.x, z: b.z }, { gang: b.id, wild: b.id, men: b.raid.men, goal: [n.x, n.z], pace: 38 }); // prettier-ignore
     p.from = null;
     p.why = this.#note(b, 'went raiding', {
@@ -1033,6 +1052,12 @@ export class Bands {
     const n = this.trade.node[m.from];
     return this.trade.residents.enters(m.i, m.from, { name: m.n, why, ...(m.age !== undefined && { age: m.age }), ...(n && { from: m.from }) }); // prettier-ignore
   }
+  // For conquest.js: they live in a city now, and the fire is out. Whoever they still held goes home; whoever is not grown comes with them.
+  comesIn(b, node, e) {
+    for (const c of b.young ?? []) this.trade.s.nodes[node].folk += 1 * !!c;
+    b.young = [];
+    this.#end(b, null, e, true);
+  }
   // For folkways.js: nobody of them is left.
   ends(b, by, why, told) {
     this.#end(b, by, why, told);
@@ -1057,7 +1082,7 @@ export class Bands {
   }
   // They pack up and make their fire in another glade. False if there is none, or somebody is with them.
   move(b) {
-    if (this.held(b) || b.holds || b.raid) return false;
+    if (this.held(b) || b.holds || b.raid || b.horde) return false;
     const at = site({
       near: [b.x, b.z],
       from: 300,
@@ -1075,7 +1100,7 @@ export class Bands {
   }
   // Too few to go on by themselves: they go to whoever else is out there and will have them, with what they know; or home.
   #gives(b, day) {
-    if (b.old || b.holds || b.away || [...b.men, ...(b.young ?? [])].some(m => m.out)) return; // nobody goes while a child is missing
+    if (b.old || b.holds || b.away || b.horde || [...b.men, ...(b.young ?? [])].some(m => m.out)) return; // nobody goes while a child is missing
     const o = this.list.filter(o => o !== b && !o.holds && D(o, b) < FAR && o.men.length + b.men.length < FULL && !['nobody', 'even', 'beats'].includes(o.folk?.says.belong?.is)).sort((p, q) => D(p, b) - D(q, b))[0], // prettier-ignore
       e = o && this.#note(b, 'came together', { by: b.id, to: o.id, n: b.men.length, w: 1 }, day);
     if (o) {
@@ -1092,6 +1117,7 @@ export class Bands {
       men.length === b.men.length ||
       (men.length < SMALL ? !this.hermits.room : this.#many >= OVER) ||
       b.holds ||
+      b.horde ||
       this.held(b) ||
       b.men.some(m => m.out)
     )
@@ -1102,7 +1128,7 @@ export class Bands {
   }
   // Too many round one fire. Some go, and take what they believe with them; from then on it is theirs to change.
   #split(b, many = 6) {
-    if (b.men.some(m => m.out)) return null; // they wait for whoever is away
+    if (b.horde || b.men.some(m => m.out)) return null; // they wait for whoever is away
     const at = this.#free(b, null, b.wet ? 'hungry' : undefined);
     if (!at) return null;
     const { s } = this,
@@ -1137,7 +1163,7 @@ export class Bands {
       o.ways.rite = this.#one(['ring', 'stamp', 'still']);
     }
     // what belongs to one of them goes where that one goes, and what was about to be done is done where it was settled
-    for (const k of ['due', 'away', 'seeks', 'first', 'birth', 'lone']) delete o[k];
+    for (const k of ['due', 'away', 'seeks', 'first', 'birth', 'lone', 'raid', 'raided']) delete o[k];
     if (men.length === 1) o.first = { i: men[0].i, n: men[0].n, since: o.since };
     if (b.claw) delete (men.some(m => m.i === b.claw.i) ? b : o).claw;
     this.folkways.splits(o);

@@ -10,6 +10,7 @@
 import { Tavern } from './tavern.js';
 import { Pupils } from './pupils.js';
 import { Pit } from './pit.js';
+import { School } from './school.js';
 
 // What a smith can make: how much iron it takes, what it costs, and who it is for. want: how many of them are on the shelf when nothing is lacking.
 export const RECIPES = {
@@ -26,6 +27,8 @@ export const RECIPES = {
   long: { iron: 2.2, coin: 36, want: 1, folk: 0.02 },
   plates: { iron: 5, coin: 42, want: 1, folk: 0.02 },
 };
+// What a house or a field needs, and not a fight. Where a city keeps the books of its smiths, those who buy them come from there (hinterland/js/shops.js).
+export const HOUSEHOLD = ['sickle', 'hoe', 'axe', 'pot'];
 const tidy = v => Math.round(v * 100) / 100,
   PACE = 2.2, // how much iron a smith and a striker get through in a day's work
   // where things come from, how much is one load, when more is asked for, and how much there is room for
@@ -69,6 +72,7 @@ export class Works {
     this.tavern = new Tavern(this);
     this.pupils = new Pupils(this); // who learns there
     this.pit = trade.node?.[node]?.pit ? new Pit(this) : null; // two people with their fists, where the set of the places says there is one
+    this.school = this.pit ? new School(this) : null; // and a house that keeps fighters, which may come of it
   }
   r() {
     return this.trade.r('works');
@@ -150,6 +154,7 @@ export class Works {
     }
     this.tavern.step();
     this.pit?.step();
+    this.school?.step();
   }
   // What of the day's use of a thing has already gone to the houses of work.
   spent(k) {
@@ -176,7 +181,9 @@ export class Works {
     const M = S.smithy;
     for (const k in RECIPES) {
       const R = RECIPES[k];
-      if (M.shelf[k] > 0 && this.r() < R.folk * 0.55) {
+      const by = this.r();
+      if (this.N.smithed !== undefined && HOUSEHOLD.includes(k)) continue;
+      if (M.shelf[k] > 0 && by < R.folk * 0.55) {
         M.shelf[k]--;
         this.trade.purses.gives(this.purse, M, R.coin);
       }
@@ -198,6 +205,7 @@ export class Works {
     }
     this.tavern.dawn();
     this.pit?.dawn();
+    this.school?.dawn();
     for (const id in S)
       for (const k in S[id]) if (k !== 'coin' && typeof S[id][k] === 'number') S[id][k] = tidy(S[id][k]);
   }

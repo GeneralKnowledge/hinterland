@@ -82,3 +82,68 @@ test('the round on the packed street has no gap in it', () => {
     was = p;
   }
 });
+test('nobody stands in somebody else: whoever comes to a place that is taken stays beside it, and whoever was there does not move', () => {
+  const w = new Weave();
+  for (let t = 0; t < 14; t += 1 / 30) {
+    w.begin(t);
+    w.put('had it', 0, 6.5, { going: true });
+    w.put('comes', 0, Math.min(t, 5) * 1.3, { going: true });
+    w.step();
+  }
+  assert.ok(D(w.of('had it'), [0, 6.5]) < 0.02, `${w.of('had it')}`);
+  assert.ok(D(w.of('comes'), w.of('had it')) > 0.48, `${w.of('comes')}`);
+  assert.ok(D(w.of('comes'), [0, 6.5]) < 1.25);
+});
+test('five who were all put on one spot stand round it, slowly, and stand still then; two in each other’s arms stay', () => {
+  const w = new Weave(),
+    l = ['a', 'b', 'c', 'd', 'e'];
+  let was = null;
+  for (let t = 0; t < 20; t += 1 / 30) {
+    w.begin(t);
+    for (const i of l) w.put(i, 2, 2, { going: true });
+    for (const i of [0, 1]) w.put(i, 9 + 0.36 * i, 9, { going: true, close: true });
+    w.step();
+    const now = l.map(i => w.of(i));
+    if (was)
+      for (const [i, a] of now.entries())
+        assert.ok(D(a, was[i]) < (t > 15 ? 0.003 : 1 / 30), `${t}: ${D(a, was[i])}`);
+    was = now;
+  }
+  for (const [i, a] of was.entries())
+    for (const b of was.slice(0, i)) assert.ok(D(a, b) > 0.48, `${a} and ${b}`);
+  assert.ok(Math.abs(D(w.of(0), w.of(1)) - 0.36) < 0.02);
+});
+test('nobody stands or walks midway through a table, however it is turned: who stands in it steps out, who comes along goes round', () => {
+  for (const yaw of [0, 0.5, 1.2]) {
+    const box = { x: 0, z: 5, c: Math.cos(yaw), s: Math.sin(yaw), x0: -0.9, x1: 0.9, z0: -0.35, z1: 0.35 },
+      inside = ([x, z], by = 0) => {
+        const a = x - box.x,
+          b = z - box.z;
+        return Math.abs(a * box.c - b * box.s) < box.x1 - by && Math.abs(a * box.s + b * box.c) < box.z1 - by;
+      },
+      w = new Weave({ low: () => [box] });
+    let deep = 0;
+    for (let t = 0; t < 12; t += 1 / 30) {
+      w.begin(t);
+      w.put('stands', 0.3, 5.1, { going: true });
+      w.put('walks', -0.2, t * 1.2, { going: true });
+      w.step();
+      deep += inside(w.of('walks'), 0.1);
+    }
+    assert.ok(!inside(w.of('stands')), `${yaw}: ${w.of('stands')}`);
+    assert.ok(deep < 6, `${yaw}: ${deep} of 360 pictures`);
+    assert.ok(D(w.of('walks'), [-0.2, 14.4]) < 0.9);
+  }
+});
+test('who stands where a donkey comes through is out of its way before it is there', () => {
+  const w = new Weave();
+  let near = 9;
+  for (let t = 0; t < 12; t += 1 / 30) {
+    w.begin(t);
+    w.put('stands', 0.1, 7, { going: true });
+    w.put('donkey', 0, t * 1.2, { r: 0.42, beast: true });
+    w.step();
+    near = Math.min(near, D(w.of('stands'), [0, t * 1.2]));
+  }
+  assert.ok(near > 0.55, `${near}`);
+});

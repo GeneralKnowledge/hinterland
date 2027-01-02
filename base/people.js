@@ -81,6 +81,10 @@ export const houseOf = (p, n) =>
 
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
   CLOSE = 60, // or through somebody else
+  // whoever sits has their knees before them, and whoever has a tub has the tub; two at these stand in each other's arms
+  LOW = /^(sit|kneel|darns|beg)/,
+  SPREAD = /^(rub|treads|sleeping)/,
+  PAIR = /^(hugs|shakeshands|armwrestles)/,
   THINKS = 3, // while the game is thrifty all is thought through for one picture in so many (#haste)
   APART = 60; // or whether anybody has moved in this very picture (#haste)
 let turns = 0;
@@ -123,8 +127,9 @@ export class People {
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
     // stage.others(people), given by a game that wants it: who and what else is about, [{ id, x, z, r }]. Then everybody finds their way through the others
     // (weave.js). stage.inWall(x, y, z): something stands there that whoever steps aside must not step into.
+    // stage.low(x, z, y): tables and stalls near a place, as weave.js wants them.
     this.weave = stage.others
-      ? new Weave({ shut: stage.inWall && ((x, z, y) => stage.inWall(x, y, z)) })
+      ? new Weave({ shut: stage.inWall && ((x, z, y) => stage.inWall(x, y, z)), low: stage.low })
       : null;
     // stage.marches(), given by a game that has them: the columns that go through a street just now, [{ id, way, head, tail, wide, cheer }], for whom
     // everybody makes way (makeway.js). Those of a column have `march: true`. this.trodden(o, column), if given, is told who has died under their feet.
@@ -249,7 +254,7 @@ export class People {
       // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
       // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
       // live: instead of at and turns, for those who do something together: live(day, secs) says where they are at that very moment, { x, z, yaw, act,
-      // look, seat, going }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
+      // look, seat, going, exact, time: how many seconds they have been at the act, where two have to keep together }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -410,6 +415,7 @@ export class People {
       says: there ? at.says : undefined,
       lift: n?.up,
       exact: n?.exact,
+      time: n?.time,
       low: door < 1.5 ? LINTEL : undefined,
       under: smooth(1.5, 0.6, door),
     };
@@ -503,9 +509,9 @@ export class People {
       gear,
       wear,
       tone: this.tone(world, p, o),
-      ...(own && { hood }),
+      ...(own && { hood, slung: own.slung }),
       // bag: what they have at their side instead of what they mostly have (bags.js)
-      fit: withBag(own?.fit ?? o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag), // prettier-ignore
+      fit: own?.fit ?? withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag, gear === GEAR.pack), // prettier-ignore
     };
   }
   // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.
@@ -514,6 +520,7 @@ export class People {
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // p.bound: the colour of the house they belong to (bound.js), if they do.
   // p.office: what they are in a court of law or at the post, if it has clothes of its own.
   // p.made: the means they had when their clothes were made, if a game remembers it. world.style: the fashion there, { mode, own, set: { id: ... } } as outfit()
   // takes it, own being whoever guards the ruler; another object means that something about it has changed.
@@ -535,6 +542,7 @@ export class People {
       f.mode === style?.mode &&
       f.set === style?.set[p.id] &&
       f.brought === p.brought &&
+      f.bound === p.bound &&
       f.office === p.office
     )
       return f.fit;
@@ -550,9 +558,10 @@ export class People {
       mode: style?.mode,
       set: style?.set[p.id],
       brought: p.brought,
+      bound: p.bound,
       office: p.office,
     });
-    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, bound: p.bound, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
   }
   // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
   // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and
@@ -870,8 +879,17 @@ export class People {
         minds = o.d < CLOSE,
         w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
           y: o.y,
-          r: o.rig ? 0.9 : o.rides ? 0.7 : o.sprawls ? 0.5 : 0.27,
+          r: o.rig
+            ? 0.9
+            : o.rides
+              ? 0.7
+              : o.sprawls || SPREAD.test(o.act)
+                ? 0.5
+                : o.sit || o.seat || LOW.test(o.act)
+                  ? 0.42
+                  : 0.27,
           going,
+          close: PAIR.test(o.act),
           of,
           heavy: !!o.rig,
           firm: !!o.march || (p => p.job === 'guard' && !o.party)(o.p),
@@ -885,7 +903,7 @@ export class People {
             oz: w.oz,
           });
     }
-    for (const { id, x, z, r } of this.stage.others(this)) weave.put(id, x, z, { r });
+    for (const { id, x, z, r, beast } of this.stage.others(this)) weave.put(id, x, z, { r, beast });
     for (const h of this.makeway?.carts ?? [])
       if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
     // nobody walks through the ring round a fight (stir.js)

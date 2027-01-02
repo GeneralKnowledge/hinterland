@@ -935,7 +935,18 @@ const FEW = 10, // how many have fingers at once
   SEEN = new THREE.Frustum(),
   VIEW = new THREE.Matrix4(),
   BALL = new THREE.Sphere();
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6, bow: 7, pike: 15 }, // (8 to 14: shed.js. A pike is a spear in every way, but for its length)
+export const GEAR = {
+    none: -1,
+    tool: 0,
+    spear: 1,
+    pack: 2,
+    basket: 3,
+    sword: 4,
+    mace: 5,
+    drum: 6,
+    bow: 7,
+    pike: 15,
+  }, // (8 to 14: shed.js. A pike is a spear in every way, but for its length)
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
   // no shirt, fresh wounds across the face or the chest, an old one.
   WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304, tall: 8388608 }, // prettier-ignore
@@ -1017,7 +1028,11 @@ export class Crowd {
         G.crowdF,
         {
           side: THREE.DoubleSide,
-          defines: { FOLKS: uFolk.value.length, ...(into && { DEEP: 1 }), ...(this.moves && { GORE: 1 }) },
+          defines: {
+            FOLKS: uFolk.value.length,
+            ...(into && { DEEP: 1 }),
+            ...(this.moves && { GORE: 1, RUFFLED: 1 }),
+          },
         },
       ],
       room = into ?? stage.scene, // a room of its own has no sun, and so no shadows of it
@@ -1030,7 +1045,7 @@ export class Crowd {
       split = body(fine);
       this.few = this.#layer(fine, FEW, see, room);
       this.off = this.#layer(shape(true, false, false, true), max, see, room);
-      this.dim = (!into || packed) && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
+      this.dim = (!into || packed) && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1, RUFFLED: false } }], room); // prettier-ignore
       this.shadow = !into && this.#layer(shape(true, false, false, true), max, dark, stage.shade);
       this.gloom = !into && this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
     } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
@@ -1178,7 +1193,7 @@ export class Crowd {
     this.#lie(dt);
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
-      rich = list.some(p => p.fit?.[5] > 0 || p.fit?.[7] >= 1024),
+      rich = list.some(p => p.fit?.[5] > 0 || p.fit?.[7] % 2 ** 21 >= 1024),
       set = (l, n, a, b, c, d) => (
         (l[n * 4] = a),
         (l[n * 4 + 1] = b),
@@ -1277,7 +1292,15 @@ export class Crowd {
       k.sit += ((p.sit || +!!p.seat) * still - k.sit) * e(3); // on a seat a gown goes with the knees
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       set(A, n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
-      set(H, n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
+      // how many steps they have taken: with each their clothes fall anew (RUFFLED in glsl-folk.js)
+      set(
+        H,
+        n,
+        k.yaw,
+        this.moves ? 0 : k.ph,
+        this.moves ? (k.ph / Math.PI) % 64 : k.go,
+        this.moves ? (p.build ?? 0) : (p.stoop ?? 0),
+      );
       set(
         D,
         n,
@@ -1481,6 +1504,8 @@ export class Crowd {
         (part, q) => moved(this.pose, o, part, q),
         k.worn.board === WEAR.tall,
         p.folk,
+        {},
+        p.slung,
       )) {
         // prettier-ignore
         const at = way(T.at);
@@ -1513,7 +1538,12 @@ export class Crowd {
       const o = n * PARTS * 8,
         [u, X, Y, Z] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.25 + a, 0.84 + b, c - 0.03]))), // prettier-ignore
         off = q => q.map((e, i) => (e - u[i]) / tall);
-      this.held.add('pike', { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(X), Y: off(Y), Z: off(Z) }, 1, 0);
+      this.held.add(
+        'pike',
+        { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(X), Y: off(Y), Z: off(Z) },
+        1,
+        0,
+      );
       D[n * 4 + 2] = -1;
     }
     let gear = D[n * 4 + 2];

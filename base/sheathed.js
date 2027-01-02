@@ -9,6 +9,7 @@
 //   bow      slides down the arm it hangs on, into that hand
 // Whoever draws people says for each whether they are at ease: `calm: true` in the crowd's list. What they own is `gear` and `wear` as ever.
 // The same sums serve any figure: a new weapon is an entry in PLACES. Everything here is [x, y, z] of a body 1.8 m tall that faces -z, its right hand at +x.
+import { TO } from './rites.js';
 import { PART, JOINT } from './moves.js';
 import { WOOD, IRON } from './stuff.js';
 import { stick, rag } from './goods.js';
@@ -31,7 +32,7 @@ const disc = (b, x0, x1, r0, r1, o, n = 14) => {
     b.hex([at(x0, r0, i), at(x0, r0, i + 1), at(x0, r0, i + 1 + n / 2), at(x0, r0, i + n / 2), at(x1, r1, i), at(x1, r1, i + 1), at(x1, r1, i + 1 + n / 2), at(x1, r1, i + n / 2)], o); // prettier-ignore
 };
 const board = build => ({ build, grips: [{ at: [0.05, 0, 0], r: 0.02 }], end: [0, 0, 0] }),
-  boards = b => (b.dye === undefined ? { ...w, seed: 0.4 } : rag(b.dye, { seed: 0.4 }));
+  boards = b => b.boards ?? (b.dye === undefined ? { ...w, seed: 0.4 } : rag(b.dye, { seed: 0.4 }));
 // The hand is at 0 and the point towards +y, an edge towards +z and one towards -z.
 export const THINGS = {
   sword: {
@@ -95,9 +96,74 @@ export const THINGS = {
       slab(-0.366, -0.34, 0.034, I);
       slab(0.74, 0.766, 0.034, I);
     }
-    disc(b, -0.03, -0.085, 0.09, 0.035, I, 8);
+    if (!b.boards) disc(b, -0.03, -0.085, 0.09, 0.035, I, 8);
   }),
 };
+// The signs of sworn brothers as 22 rows of 22 squares, five letters a row: what CREST in glsl-folk.js draws, in the same order, for a shield that hangs on a back.
+const SIGNS = [
+  '0000000000005xc01czk02pz405fy80avwg0avwg0avwg0m4g00m4g00m4g00mark0b2800b5ds0b7rc05m9c02t4001eio005xc0000000000',
+  '00000002dc002dc002dc04a4004x2o023xc00cg000p6o00p6o16u8u16u8u00p6o00p6o00cg0023xc04x2o04a40002dc002dc002dc00000',
+  '000000000000000006bs01d180gum40luxs0jon40000001d1802sfw0luxs0l41s0000000m5802sfw0mar80l41s05mgw000000000000000',
+  '0000000000000000068000p9c01bsg02gl40252w0534s04dxo04css0523004xcc02gss0e1lo01ee005y6002t800248000p6o0000000000',
+  '000000000000cg000cg000p6o00p6o01eio02t4005m9c05m9c05m9c05m9c02pk0002dc002dc002dc002dc002dc005xc00p6o018lc00000',
+  '0000000000000000mh300mh300mh3002go002go002go002go002go002go002go002go002go002go002go002go002go002go00000000000',
+  '000000000000000000sg002dc005j400buo00ohs00ow000p3401egw01eio01dr401ddc01ddc00o2o00mhs00mgw00cg0000000000000000',
+  '0000000000005xc00p6o02t4005ipc04zg009we009we00jqcc0mh300mh300jqcc09we009we004zg005ipc02t4000p6o005xc0000000000',
+  '00000000000000000pc00122o02go002n6o02t4002t40029uo02j1c02t4002t4001eio01eio00p6o00cg000cg0005xc002dc0000000000',
+  '0000002t5c02zo002zo01121i0ada005gc0018lc00j9c00a2o00a2o005xc005xc005xc005xc002dc002dc002dc00000000000000000000',
+  '0000000000000000000000mtc00p6o00mtc0a0jc09u0o09u0o00cg000p6o01eio02t4002t4001eio01eio00p6o005xc000000000000000',
+  '0000000000000000000000000002rk01bcw0b8jc18y6618y6612mk6005xc005xc005xc00cg000cg000cg000cg000cg000cg00000000000',
+  '00000000000000000cg001eio01eio02t4002t40026ao01gyo026ao02t4001c5c01c5c00p6o00p6o00lmo00lmo00lmo00lmo0000000000',
+];
+const N = 22,
+  SIDE = 0.53;
+// The squares of the sign of a faith, as strips across: [from, to, height], all 0 to 1 from the lower left, and the dye it is painted in.
+export function signOf(to) {
+  const s = Math.max(0, Object.keys(TO).indexOf(to)),
+    l = [];
+  for (let j = 0; j < N; j++) {
+    const row = parseInt(SIGNS[s].slice(j * 5, j * 5 + 5), 36);
+    for (let i = 0; i < N; i++) {
+      if (!((row >> (N - 1 - i)) & 1)) continue;
+      const from = i;
+      while (i < N && (row >> (N - 1 - i)) & 1) i++;
+      l.push([from / N, i / N, j / N]);
+    }
+  }
+  return { strips: l, one: 1 / N, dye: Object.values(TO)[s].dye };
+}
+// s: which of them, in which dye; on: that of the boards
+SIGNS.forEach((rows, s) => {
+  for (const [name, on] of [
+    ['sworn', rag(5, { seed: 0.4 })],
+    ['squire', { ...w, seed: 0.4 }],
+  ])
+    // prettier-ignore
+    THINGS[name + s] = {
+      ...THINGS.tallshield,
+      build(b) {
+        THINGS.tallshield.build(Object.assign(b, { boards: on }));
+        const o = rag(name === 'sworn' ? TO[Object.keys(TO)[s]].dye : 5, { seed: 0.2 }),
+          bow = v => 0.9 * v * v - 0.0335;
+        for (let j = 0; j < N; j++) {
+          const row = parseInt(rows.slice(j * 5, j * 5 + 5), 36),
+            z = 0.2 + (j / N - 0.5) * SIDE,
+            y = z + SIDE / N;
+          for (let i = 0; i < N; ) {
+            if (!((row >> (N - 1 - i)) & 1)) {
+              i++;
+              continue;
+            }
+            const from = i;
+            while (i < N && (row >> (N - 1 - i)) & 1 && i - from < 7) i++;
+            const u = (from / N - 0.5) * SIDE,
+              v = (i / N - 0.5) * SIDE;
+            b.hex([[bow(u), u, z], [bow(v), v, z], [bow(v), v, y], [bow(u), u, y], [bow(u) + 0.006, u, z], [bow(v) + 0.006, v, z], [bow(v) + 0.006, v, y], [bow(u) + 0.006, u, y]], o); // prettier-ignore
+          }
+        }
+      },
+    };
+});
 // painted for each people
 for (const n of ['roundshield', 'tallshield']) {
   const { build, ...rest } = THINGS[n];
@@ -349,7 +415,7 @@ export class Worn {
   }
   // Where the things are, once the pose is settled: moved(part, p) is where a point of the body at rest has got to. ends: where weapon and shield are when they
   // are out, and hands, left and right, for whoever holds them another way.
-  things(moved, tall = false, dye = 0, ends = {}) {
+  things(moved, tall = false, dye = 0, ends = {}, sign = undefined) {
     const l = (this.list = []),
       fixed = (part, at, X, Y, Z) => {
         const o = moved(part, at),
@@ -379,7 +445,8 @@ export class Worn {
     if (P && !this.plain && q < DIRKS.length) {
       const { part, at, way } = DIRKS[Math.floor(q)],
         f = frame(way, part === PART.chest || way[0] < -0.5 ? [0, 0, 1] : [1, 0, 0]);
-      l.push({ thing: 'dirk', T: fixed(part, at, f.X, f.Y, f.Z), open: 0 });
+      // never across the sign of sworn brothers
+      if (!sign || part !== PART.chest) l.push({ thing: 'dirk', T: fixed(part, at, f.X, f.Y, f.Z), open: 0 });
     }
     if (this.board && s < 1) {
       const w = along(smooth(0.2, TAKEN, s)),
@@ -404,7 +471,7 @@ export class Worn {
       }
       const q = between({ at: A.at, X: A.X, Y: A.Z }, { at: B.at, X: B.X, Y: B.Z }, k); // prettier-ignore
       l.push({
-        thing: (tall ? 'tallshield' : 'roundshield') + (dye % 24),
+        thing: sign ?? (tall ? 'tallshield' : 'roundshield') + (dye % 24),
         T: { at: q.at, X: q.X, Y: cross(q.Y, q.X), Z: q.Y },
         open: 0,
       });

@@ -24,13 +24,12 @@ test('the numbers for the graphics card hold everything, and hold it exactly', (
   const [c] = courts(1);
   for (const p of c.fashion.seen) {
     const how = { set: c.fashion.set(p), age: 50, rank: 1, she: false, sex: 0 },
-      o = outfit(7, how),
-      is = styled(7, how);
+      o = outfit(7, how);
     assert.equal(o.fit.length, 8);
     for (const v of o.fit) assert.ok(Number.isInteger(v) && v >= 0 && v < 2 ** 24, `${v}`);
-    for (const [n, l] of [
-      [o.fit[4], HAIR],
-      [o.fit[7], RICH],
+    for (const [n, l, is] of [
+      [o.fit[4], HAIR, styled(7, how)],
+      [o.fit[7], RICH, o], // what is made by a hatter or a tailor is for clothes.js to say
     ]) {
       // prettier-ignore
       let v = n;
@@ -141,4 +140,20 @@ test('nobody wears two things on their head, or a cloak under a mantle', () => {
     const { kit } = outfit(id, { set, rank: 1 });
     assert.ok(!(kit & (KIT.coif | KIT.kerchief | KIT.straw | KIT.cap | KIT.cloak)));
   }
+});
+test('the more coin goes round in a city, the more suits; and the judge has the wig of the office', () => {
+  const t = begun(3),
+    c = t.court(t.sides[0]),
+    F = c.fashion,
+    after = coin => {
+      for (let i = 0; i < 300; i++) {
+        c.N.coin = coin * c.N.folk;
+        F.dawn();
+      }
+      return F.s.city.suits;
+    };
+  assert.ok(after(0.5) === 0 && after(4) > 0.9);
+  const J = c.holder('judge');
+  assert.ok(J && F.set(J).office === 'judge');
+  for (const p of F.seen) if (p !== J) assert.equal(F.set(p).office, undefined);
 });

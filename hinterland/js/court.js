@@ -79,7 +79,7 @@ export class Hall {
     }
     return best;
   }
-  static spot(m, k, slot, make, { site, dole }) {
+  static spot(m, k, slot, make, { site, dole, offices }) {
     if (m.role === 'giver') {
       const part = (((k * slot) % 1) + 1) % 1,
         night = part > 0.66 && part < 0.97;
@@ -87,11 +87,18 @@ export class Hall {
     }
     const part = (((k * slot) % 1) + 1) % 1,
       [kind, u, v, act] = BY[m.role].at,
+      sits = m.role === 'judge' && offices?.today(part) === 'court' && offices.door('court'),
       night = part > 0.66 && part < 0.97,
       p = site.place(kind),
       G = site.gates[0],
       [x, z] = p ? site.from(p, u, v + (kind === 'seat' ? court(p).throne : p.deep / 2)) : G.at(v, u),
-      o = kind === 'seat' ? { via: [site.from(p, 0, p.deep / 2 + 0.8)], place: 'seat' } : {};
+      f = sits && offices.front('court');
+    // on the day on which people are heard, the judge is where they are heard, a step before the one who writes and the one with the spear
+    if (f) {
+      const [c, n] = [Math.cos(sits.yaw), Math.sin(sits.yaw)];
+      return make(f[0] - 0.28 * c + 0.55 * n, f[1] + 0.28 * n + 0.55 * c, 'idle-listening', { yaw: sits.yaw + Math.PI, via: sits.via }); // prettier-ignore
+    }
+    const o = kind === 'seat' ? { via: [site.from(p, 0, p.deep / 2 + 0.8)], place: 'seat' } : {};
     return make(x, z, night ? 'in' : act, { in: night, yaw: (p ?? G).yaw + Math.PI, ...o });
   }
   // Somebody who stands in the row for bread, in the first half of the day, while there is somebody who gives it. null for everybody else.
@@ -116,6 +123,7 @@ export class Hall {
       if (!m) continue;
       if (!m.post) {
         m.post = true;
+        if (role === 'judge') m.hood = 0; // there is a wig
         Object.assign(m.p, { rank: 1, trade: role === 'coin' || role === 'judge' ? 'reckoner' : 'landlord' }); // what they wear (base/clothes.js)
       }
       m.gone = !p;

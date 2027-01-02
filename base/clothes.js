@@ -1,7 +1,7 @@
 // What everybody wears, made at home and by hand: from who somebody is (their work, their means, their family, the weather where they live) and from their own
 // number, so that the same person is dressed the same wherever they are met. Nothing here draws: crowd.js has the pieces, glsl-folk.js the cloth.
 import { hash } from './random.js';
-import { FINERY, heeds, styled } from './looks.js';
+import { FINERY, HAT, ROBE, SUIT, WIG, heeds, styled } from './looks.js';
 
 // A piece each, or something about how one is coloured; one bit each. In crowd.js piece number i has bone 50 + i.
 export const KIT = {
@@ -89,6 +89,41 @@ const NEEDS = {
   reckoner: [0, 0, 0, 0, 0.7, 0.9, 0.45, 0, 0.8],
   child: [0.05, 0, 0.3, 0.12, 0.1, 0, 0, 0.1, 0.3],
 };
+// What kind of hat somebody has who has one, by what they do all day, [kind, how many of a hundred of them]. Whoever is left over keeps the plain cap.
+// city: only where a hatter lives, in a city. Their shapes are in tailoring.js.
+const HATS = {
+    hunter: { pointed: 75 },
+    woodcutter: { pointed: 25, felt: 35 },
+    farmer: { felt: 45 },
+    gatherer: { felt: 35 },
+    digger: { felt: 30, knit: 20 },
+    fisher: { knit: 80 },
+    carrier: { flat: 35, felt: 40 },
+    porter: { flat: 55, felt: 15 },
+    labourer: { flat: 45, felt: 20 },
+    raker: { felt: 50 },
+    maker: { flat: 60 },
+    smith: { flat: 30 },
+    cobbler: { flat: 70 },
+    cooper: { flat: 65 },
+    potter: { flat: 60 },
+    chandler: { flat: 55 },
+    weaver: { flat: 30, roll: 20 },
+    hawker: { felt: 30, flat: 35 },
+    trader: { felt: 20, roll: 15, city: { round: 40, cocked: 12, roll: 15 } },
+    merchant: { felt: 35, roll: 30, city: { round: 35, cocked: 25, roll: 15 } },
+    reckoner: { roll: 60, city: { round: 50, roll: 30 } },
+    landlord: { roll: 55, city: { tall: 45, roll: 35 } },
+    leader: { roll: 60 },
+    elder: { roll: 40, felt: 25 },
+    post: { cocked: 100 },
+  },
+  // Whoever lives by buying and selling, by lending or by rents has a suit made, where enough coin goes round for a tailor (fashion.js, suits).
+  TAILORED = new Set(['trader', 'merchant', 'reckoner', 'landlord']),
+  // What a tailor has on the shelf for it, and for the waistcoat under it, which is the only part anybody may enjoy
+  SUITING = [0x23242c, 0x232c42, 0x3b2c22, 0x24362c, 0x45444a, 0x3c2432, 0x54483a],
+  VESTS = [0x74302a, 0x86682a, 0x3a5068, 0x40584a, 0x583244, 0x8c8064, 0x565c64],
+  LAW = { scarlet: 0x8c1519, black: 0x1a181c };
 const BLUE = 0x2c4372,
   ANY = [0.12, 0, 0.2, 0.08, 0.22, 0.35, 0.1, 0.2, 0.42],
   SHE = /(a|wen|gifu|burh|ild|run|eth|ede)$/,
@@ -140,6 +175,7 @@ export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
 // made: their means when the clothes were, if that has changed since: somebody put out of a good house goes on in a good coat, worn thin.
 // hood: they wear one, up. armed: with whatever they fight in over it.
 // mode: the fashion where they live, own: they guard whoever rules; set: they are somebody at a court, and this is what they like (all three: looks.js).
+// office: 'judge' or 'clerk' of a court of law, or 'post': what goes with it is not theirs, and whoever has it next is handed it.
 // brought: what they have from a far land (faraway.js): 'wrapped', the coat laid over with a sash; 'wound', a cloth round the head; 'border', a pattern on the hem; 'oneblue'.
 // Comes back as { fit: [kit, colour, second colour, how, then the four of looks.js], what the graphics card gets, and in words: kit, main, trim, worn, cut, ... }.
 export function outfit(
@@ -159,6 +195,7 @@ export function outfit(
     own,
     set,
     brought,
+    office = set?.office,
   } = {},
 ) {
   if (set?.rich > 0.16 && !(set.pieces & FINERY.badge)) armed = false; // whoever carries a spear for show is not dressed for it
@@ -198,8 +235,13 @@ export function outfit(
     }
   }
   if (brought === 'oneblue' && !(set || armed)) main = BLUE;
-  const grand = set?.rich > 0.16;
+  const law = { judge: 'scarlet', clerk: 'black' }[office],
+    grand = set?.rich > 0.16 && !law,
+    // the same people are always the first to have one made; and whoever had one keeps it when the money is gone
+    suit = !law && !grand && !armed && !young && !brought && TAILORED.has(trade) && r > 0.58 && h(80) < (mode?.suits ?? 0) * (0.45 + 0.75 * r); // prettier-ignore
   if (grand) [main, trim] = [set.hue, set.colour];
+  if (suit) [main, trim] = [of(SUITING, h(81)), of(VESTS, h(82))];
+  if (law) main = LAW[law];
   // the same pot never gives the same colour twice, and a wash and a summer take some of it
   const worn = grand ? 0 : clamp(0.75 - 0.8 * now + 0.7 * (h(8) - 0.4) + (young ? 0.15 : 0)),
     shade = (c, k) => {
@@ -247,9 +289,29 @@ export function outfit(
     else
       kit |= q < straw ? KIT.straw : q < straw + cap ? KIT.cap : q > (age > 50 ? 0.8 : 0.92) ? KIT.coif : 0;
   }
+  // What kind of hat it is. Where it freezes it is of fur, if they can pay for one
+  let hat = 0;
+  if (!hood && !armed && !young && !law) {
+    const q = 100 * h(83),
+      kinds = HATS[office] ?? HATS[trade] ?? { flat: 20, felt: 15 };
+    if (suit) hat = h(84) < 0.5 * r ? HAT.tall : h(84) < 0.75 ? HAT.round : cold ? HAT.fur : 0;
+    else if (cold && kit & (KIT.cap | KIT.kerchief) && h(84) < 0.25 + 0.5 * r) hat = HAT.fur;
+    else if (she && r > 0.72 && h(84) < 0.45) hat = HAT.steeple;
+    else if (
+      kit & KIT.cap ||
+      office === 'post' ||
+      (!hot && !(kit & HEAD) && h(84) < (!HATS[trade] ? 0.08 : she ? 0.12 : 0.34))
+    ) {
+      let n = 0;
+      for (const [k, much] of Object.entries((mode && kinds.city) || kinds)) if (HAT[k] && !hat && q < (n += much)) hat = HAT[k]; // prettier-ignore
+    }
+    if (cold && hat === HAT.felt) hat = HAT.fur;
+    if (hat || suit) kit &= ~HEAD;
+  }
   // as it is done where their people came from, and nobody else here does it
   if (brought && !armed && !young) {
     if (brought === 'wrapped') kit = (kit & ~(KIT.apron | KIT.leather)) | KIT.rope;
+    if (brought === 'wound' && !hood) hat = 0;
     if (brought === 'wound' && !hood) kit = (kit & ~(KIT.coif | KIT.straw | KIT.cap)) | KIT.kerchief;
   }
   const looks = styled(id, {
@@ -262,8 +324,17 @@ export function outfit(
       armed,
       mode,
       set,
+      law: !!law,
+      hat,
+      suit: suit ? (r > 0.7 || h(85) < 0.3 ? SUIT.chain : SUIT.plain) : 0,
+      wig: law ? (office === 'judge' ? WIG.full : WIG.short) : 0,
+      robe: law ? ROBE[law] : 0,
     }),
     { pieces } = looks;
+  if (law) kit = KIT.gown;
+  if (suit)
+    kit &= ~(KIT.apron | KIT.leather | KIT.rope | KIT.strips | KIT.pouch | KIT.cowl | KIT.shawl | KIT.cloak);
+  if (suit && !she) kit &= ~KIT.gown;
   if (grand) kit &= ~(KIT.apron | KIT.leather | KIT.rope | KIT.strips | KIT.pouch | KIT.cowl | KIT.shawl);
   if (pieces & (FINERY.crown | FINERY.circlet | FINERY.plume)) kit &= ~HEAD;
   if (pieces & (FINERY.mantle | FINERY.chain | FINERY.badge | FINERY.sash | FINERY.braid))
@@ -287,12 +358,22 @@ export function outfit(
   };
   if (o.livery > 1) Object.assign(o, { cloth: 0, patches: Math.min(1, o.patches) });
   if (grand) Object.assign(o, { hem: 0, patches: 0, cloth: 0, sleeves: o.sleeves === 1 ? 1 : 0 });
-  if (grand) kit &= ~KIT.theirs;
+  if (grand || suit || law) kit &= ~KIT.theirs;
+  if (suit) Object.assign(o, { cloth: h(42) < 0.55 ? 0 : h(43) < 0.6 ? 1 : 2, hem: 0, sleeves: 0, patches: 0, livery: 0 }); // prettier-ignore
+  if (law)
+    Object.assign(o, {
+      cloth: 0,
+      hem: 0,
+      sleeves: 0,
+      patches: 0,
+      livery: 0,
+      worn: office === 'judge' ? 0 : 4,
+    });
   main = shade(main, 50);
   trim = shade(trim, 60);
   if (set?.far && grand)
     Object.assign(o, brought === 'wrapped' ? { shut: 3 } : brought === 'border' ? { hem: 3 } : {});
-  if (!grand && o.livery < 2) {
+  if (!grand && !law && o.livery < 2) {
     if (brought === 'wrapped') Object.assign(o, { shut: 3, sleeves: 0 });
     if (brought === 'border') o.hem = 3;
   }
@@ -305,7 +386,7 @@ export function outfit(
     main,
     trim,
     rank: now,
-    bare: !(kit & HEAD) && !hood,
+    bare: !(kit & HEAD) && !hood && !looks.hat && !law,
     fit: [kit, main, trim, how, hair, pieces, colour ? shade(set.colour, 80) : 0, rich],
   };
 }

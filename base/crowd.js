@@ -7,6 +7,7 @@ import { Mover, PART, PARTS, poses } from './moves.js';
 import { Solid, BOARD, TALL, moved } from './solid.js';
 import { hash } from './random.js';
 import { finery } from './finery.js';
+import { tailoring } from './tailoring.js';
 import { LOTS, lots, needs } from './wears.js';
 import { USES } from './uses.js';
 import { Seated, home } from './seat.js';
@@ -542,6 +543,7 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
   // What only the rich wear, and after it what only the wild do, come last, and are left out of the draw while nobody there has any of it.
   const poor = I.length;
   if (moved && !far) finery(tube, { P, N, S, I }, fine);
+  if (moved && !far) tailoring({ P, N, S, I }, fine);
   const plain = I.length;
   if (moved && !far) worn(tube, { P, N, S, I }, fine);
   const g = new THREE.InstancedBufferGeometry(),
@@ -821,7 +823,7 @@ function carried(P, S) {
             : y > 0.25
               ? [PART.thighL + R, PART.shinL + R, r(0.55, 0.4, y)]
               : [PART.shinL + R, PART.footL + R, r(0.13, 0.06, y)];
-    else if (b < 9)
+    else if (b < 9 || b === 89)
       q =
         y > 1.3
           ? [PART.armL + R, PART.chest, r(1.36, 1.46, y) * 0.85]
@@ -830,7 +832,7 @@ function carried(P, S) {
             : [PART.foreL + R, PART.handL + R, r(0.93, 0.86, y)];
     else if (b === OWN.open || b === OWN.shut) q = [PART.foreR, PART.handR, r(0.93, 0.88, y)];
     else if (b === OWN.openL || b === OWN.shutL) q = [PART.foreL, PART.handL, r(0.93, 0.88, y)];
-    else if ((b >= 40 && b < 50) || b >= 80) q = [PART.head, 0, 0];
+    else if ((b >= 40 && b < 50) || (b >= 80 && b < 88)) q = [PART.head, 0, 0];
     else if (b === 23 || b === 39) q = [PART.foreL, 0, 0];
     else if (b === 9) q = [PART.head, PART.chest, S[i * 4 + 1] === SKIN ? r(1.53, 1.47, y) * 0.7 : 0];
     else
@@ -857,10 +859,24 @@ function carried(P, S) {
       else if (on === 12 && y < 0.95) q = [PART.hips, PART.thighL + R, r(0.95, 0.6, y) * 0.6];
       else if (on !== 8) q = y > 1.36 && Math.abs(x) > 0.1 ? [PART.chest, PART.armL + R, 0.25] : [PART.hips, PART.chest, r(0.98, 1.32, y)]; // prettier-ignore
     }
-    if (b === 22 || b === 31 || b === 32 || b === 52 || b === 53 || b === 59 || b === 68) {
+    if (b === 85 && y < 1.7) q = [PART.head, PART.chest, r(1.7, 1.45, y)]; // what hangs down from a hat
+    if (b === 87 && y < 1.6) q = [PART.head, PART.chest, r(1.6, 1.46, y) * 0.8]; // a wig that lies on the shoulders
+    if (
+      b === 22 ||
+      b === 31 ||
+      b === 32 ||
+      b === 52 ||
+      b === 53 ||
+      b === 59 ||
+      b === 68 ||
+      b === 86 ||
+      b === 88
+    ) {
       // over the back it bends with it, at the shoulders with the arms, and what hangs lower goes with the legs
       const leg =
-        b === 22 || b === 52 || b === 68 ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x))) : 0;
+        b === 22 || b === 52 || b === 68 || b === 86
+          ? r(1.0, 0.7, y) * (0.45 + 0.35 * r(0, 0.1, Math.abs(x)))
+          : 0;
       q = leg
         ? [PART.hips, PART.thighL + R, leg]
         : y > 1.5
@@ -871,7 +887,7 @@ function carried(P, S) {
     }
     if (b === 33) q = [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.075, Math.abs(x)) * 0.92];
     // a gown: from the hips to the thighs, and below the knee to the shins. glsl-folk.js holds it back from following every step.
-    if (b === 50 || (b === 51 && y < 0.97))
+    if (b === 50 || ((b === 51 || b === 88) && y < 0.97))
       q =
         y > 0.5
           ? [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.06, Math.abs(x)) * 0.92]
@@ -1143,7 +1159,7 @@ export class Crowd {
     this.#lie(dt);
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
-      rich = list.some(p => p.fit?.[5] > 0),
+      rich = list.some(p => p.fit?.[5] > 0 || p.fit?.[7] >= 1024),
       set = (l, n, a, b, c, d) => (
         (l[n * 4] = a),
         (l[n * 4 + 1] = b),

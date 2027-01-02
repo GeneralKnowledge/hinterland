@@ -1,11 +1,11 @@
 // What is worn at a court, for looking at after a change to base/looks.js, finery.js, fashion.js or to how cloth is drawn:
-//   node hinterland/tools/film.mjs fashion look=2 only=court,behind,other,faces,heads,crowns
+//   node hinterland/tools/film.mjs fashion look=2 only=court,behind,other,faces,crowns,hats,suits,bench
 import { at, move } from '../js/director.js';
 import { sample } from '../js/map.js';
 import { Crowd } from 'base/crowd.js';
 import { stature } from 'base/stature.js';
 import { outfit } from 'base/clothes.js';
-import { DYES, FINERY as F } from 'base/looks.js';
+import { DYES, FINERY as F, HAT } from 'base/looks.js';
 
 const AT = { x: 126, z: 2560, yaw: 0 };
 let many;
@@ -72,6 +72,18 @@ const dye = i => DYES[i][1],
     return p;
   }),
   CROWNS = Array.from({ length: 8 }, (_, i) => one(51 + i, { trade: 'leader', age: 40, gap: 0.62 }, set(i, (i + 3) % 10, (i % 7) + 1, { pieces: i === 7 ? F.circlet : F.crown, crown: i, metal: i % 3 }))); // prettier-ignore
+// The ten kinds of hat on ten heads, as somebody of some trade would have them
+const hatted = (id, hat, o = {}) => {
+    const p = one(id, { trade: 'maker', age: 40, gap: 0.6, rank: 0.5, ...o });
+    p.fit = [0, ...p.fit.slice(1, 7), (p.fit[7] % 1024) + hat * 1024];
+    return p;
+  },
+  HATS = Object.values(HAT).map((h, i) => hatted(71 + i, h, { sex: +(h === HAT.steeple) })),
+  CITY = { beard: 0, hair: 0, guard: 0, suits: 1, form: 0, many: 0, hues: [], firm: 0 },
+  as = (id, o) => ({ ...one(id, { age: 45, ...o }), fit: outfit(id, { age: 45, sex: 0, mode: CITY, ...o }).fit }),
+  tailored = (id, o) => { while (!outfit(id, { age: 45, sex: 0, mode: CITY, ...o }).suit) id++; return as(id, o); }, // prettier-ignore
+  SUITS = [tailored(101, { trade: 'merchant', rank: 0.9 }), tailored(121, { trade: 'reckoner', rank: 0.8, age: 60 }), tailored(141, { trade: 'trader', rank: 0.72 }), tailored(161, { trade: 'landlord', rank: 1 }), tailored(181, { trade: 'merchant', rank: 0.85, sex: 1 }), tailored(201, { trade: 'trader', rank: 0.1, made: 0.9 })], // prettier-ignore
+  BENCH = [as(301, { office: 'judge', trade: 'reckoner', rank: 1, age: 62 }), as(302, { office: 'clerk', trade: 'townsman', rank: 0.5 }), as(303, { office: 'judge', trade: 'reckoner', rank: 1, sex: 1 }), as(304, { office: 'post', trade: 'townsman' })]; // prettier-ignore
 const wide = move.orbit({ on: 'all', part: 'chest', size: 2.6, side: 180, by: 8, rise: 2, fov: 34 });
 export const shots = [
   shot('court', () => COURT, wide),
@@ -79,8 +91,14 @@ export const shots = [
   shot('other', () => OTHER, wide),
   shot('faces', () => FACES, move.orbit({ on: 'all', part: 'face', size: 1.7, side: 180, by: 8, rise: 2, fov: 40 })), // prettier-ignore
   shot('crowns', () => CROWNS, move.orbit({ on: 'all', part: 'face', size: 1.7, side: 180, by: 8, rise: 2, fov: 40 })), // prettier-ignore
+  // the hats of anybody, and those of a city
+  ...[0, 1].flatMap(k => [false, true].map(side => shot(`hats${k ? '-city' : ''}${side ? '-side' : ''}`, () => HATS.slice(5 * k, 5 * k + 5).map(p => (side ? { ...p, yaw: Math.PI / 2 + 0.5 } : p)), move.orbit({ on: 'all', part: 'face', size: 1.9, side: 180, by: 8, rise: 4, fov: 40 })))), // prettier-ignore
+  shot('suits', () => SUITS, wide),
+  shot('suits-behind', () => SUITS, wide, true),
+  shot('bench', () => BENCH, move.orbit({ on: 'all', part: 'chest', size: 2.2, side: 180, by: 8, rise: 2, fov: 34 })), // prettier-ignore
+  shot('bench-behind', () => BENCH, wide, true),
   // the court of Hartholm in a good year, where it really stands
-  ...['ruler', 'coin', 'guard'].map(who => ({
+  ...['ruler', 'coin', 'guard', 'judge'].map(who => ({
     name: 'hartholm-' + who,
     seconds: 3,
     T: 0.42,
@@ -93,7 +111,7 @@ export const shots = [
       one: g => {
         const city = g.cities.find(c => c.title === 'Hartholm'),
           { fashion } = city.hall.court,
-          i = { ruler: 999, coin: 986, guard: 998 }[who];
+          i = { ruler: 999, coin: 986, guard: 998, judge: 987 }[who];
         fashion.s.pomp = 0.95;
         fashion.s.crown ??= { form: 5, day: 0, by: 'Ansa' };
         city.hall.now = null;
@@ -107,6 +125,61 @@ export const shots = [
     },
     cam: move.orbit({ on: 'one', part: 'chest', size: 2.4, side: 195, by: 12, rise: 6, fov: 38 }),
   })),
+  {
+    // the day on which people are heard: the judge before the courthouse of Hartholm, with who writes and who holds the spear
+    name: 'heard',
+    seconds: 3,
+    T: 0.42,
+    day: 5,
+    from: at('cities', 'Hartholm, the market'),
+    ease: 'even',
+    hand: 0,
+    stop: 6,
+    cast: {
+      one: g => {
+        const city = g.cities.find(c => c.title === 'Hartholm');
+        city.offices.today = () => 'court';
+        for (const m of city.folk) Object.assign(m, { k: NaN, kept: null });
+        return () => {
+          const o = {};
+          city.where(city.folk[987], city.now, o);
+          const q = city.people.list.find(q => q.p === city.folk[987].p) ?? o;
+          return { x: q.x, y: q.y, z: q.z, yaw: q.yaw ?? 0 };
+        };
+      },
+    },
+    cam: move.orbit({ on: 'one', part: 'chest', size: 3.4, side: 0, by: 12, rise: 6, fov: 38 }),
+  },
+  {
+    // somebody who trades in Hartholm, in the suit that this has paid for
+    name: 'market',
+    seconds: 3,
+    T: 0.42,
+    day: 5,
+    from: at('cities', 'Hartholm, the market'),
+    ease: 'even',
+    hand: 0,
+    stop: 6,
+    cast: {
+      one: g => {
+        const city = g.cities.find(c => c.title === 'Hartholm'),
+          suited = m =>
+            Math.floor(
+              (city.people.fit(city.world, m.p, { x: 126, z: 2000, hood: m.hood })?.[7] ?? 0) / 16384,
+            ) % 4,
+          l = city.folk.filter(m => m.job === 'trader' && suited(m)),
+          m = l.find(m => m.i === 124) ?? l[0]; // one with room around the stall
+        console.log(`${l.length} of those who trade there have a suit`);
+        return () => {
+          const o = {};
+          city.where(m, city.now, o);
+          const q = city.people.list.find(q => q.p === m.p) ?? o;
+          return { x: q.x, y: q.y, z: q.z, yaw: q.yaw ?? 0 };
+        };
+      },
+    },
+    cam: move.orbit({ on: 'one', part: 'chest', size: 3, side: 20, by: 12, rise: 6, fov: 38 }),
+  },
   {
     // a crown of one's own
     name: 'own',

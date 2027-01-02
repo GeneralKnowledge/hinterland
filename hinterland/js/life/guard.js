@@ -147,7 +147,7 @@ export class Guard extends Worker {
   start() {
     const { home } = this;
     this.pals();
-    if (!this.s.duty) this.plan(this.day);
+    if (!this.s.duty) this.plan(this.day, 'gate');
     return {
       x: home.x + 2.5 * Math.sin(home.yaw),
       z: home.z + 2.5 * Math.cos(home.yaw),
@@ -240,7 +240,7 @@ export class Guard extends Worker {
         .filter(G => D(G, market) < 3500)
         .sort((p, q) => D(p, market) - D(q, market))[0],
       unpaid = court?.c.unpaid ?? 0;
-    if (!s.duty) this.plan(day);
+    if (!s.duty) this.plan(day, 'gate');
     return [
       `You are ${s.name}. The spear belongs to ${market.name}, and so does the bed.`,
       `${this.boss} commands here. ${unpaid > 2 ? `Nobody has been paid for ${n1(unpaid, 'day')}, and it is being talked about at night.` : `It is ${WAGE} coin a day, and it is handed out every ${PAYDAY} days.`}`,

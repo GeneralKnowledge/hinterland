@@ -94,6 +94,7 @@ export class Village {
     this.L.feasts.begin(); // the four days a year that everybody keeps (lives/feasts.js)
     this.L.marked.begin(); // what all of it does to them (lives/marked.js)
     if (!this.L.dealings.r) this.L.dealings.begin(); // what they want of each other, and the ways they go about it (lives/dealings.js)
+    this.L.ordinary.begin(); // what they do on any day, and why (lives/ordinary.js)
     this.L.company.begin(); // who goes with whom, and what comes of it (lives/company.js)
     more(this.L, { past }); // things that turn up elsewhere, one small thing that leads to another, somebody young who is not at home, somebody from a far land (lives/more.js)
     const o = hut() ?? { x: set.places[TOWN].at[0] + 260, z: set.places[TOWN].at[1] };
@@ -271,7 +272,7 @@ export class Village {
         p.id >= FIRST && this.L ? f('p' + (p.id - FIRST), ...a) : null;
     const others = world.talk; // the other towns of that square (countryfolk.js)
     world.talk = (o, n) => (o.p.id >= FIRST ? mine(id => this.#line(id, n))(o.p) : others?.(o, n));
-    world.abouts = mine((id, day) => this.#abouts(id, day));
+    world.abouts = (p, day) => mine(id => this.#abouts(id, day, p))(p);
     world.onStruck = mine(id => this.b.is(id) && this.L.did('struck', id, { seen: 0.6 }));
     world.onDie = mine((id, of, by, e) => {
       if (!this.b.is(id)) return;
@@ -331,6 +332,7 @@ export class Village {
     const { L, b, world } = this,
       { at, rest } = L;
     this.done = b.day;
+    this.g.edge?.customs?.anew(); // what they are at today is known now
     this.#tidings();
     this.#known();
     if (!rest.house) this.#housed(true);
@@ -524,7 +526,7 @@ export class Village {
       for (const x of [who, host]) this.calls.set(x, { at, house, side: x === who ? 1 : -1 });
     }
   }
-  #abouts(p, day) {
+  #abouts(p, day, body) {
     const { L, b } = this,
       t = day - Math.floor(day),
       afoot = this.g.roads?.trade?.jobs?.afoot?.(); // who of them is on an errand, which base/trade.js keeps
@@ -555,7 +557,8 @@ export class Village {
     if (t < 0.05 || t > 0.58 || (t > 0.29 && t < 0.34) || L.age(p) < 13 || L.job(p)) return null;
     const h = L.home(p),
       { trade } = b.get(h);
-    return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade)
+    // at their craft, but for what has to be done in the house between two pieces of work (customs/household.js)
+    return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade) && !this.world?.custom?.(body, day)?.task // prettier-ignore
       ? { doing: 'at the door', to: L.rest.house?.[b.place(h)]?.[h] ?? 0 }
       : null;
   }

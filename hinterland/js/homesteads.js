@@ -92,7 +92,7 @@ export class Homesteads extends Part {
     // what the traveller has taken out of a pen gives no milk there either (pens.js, base/herds.js)
     gone.taken = pen => Object.entries(g.st.book.yard?.pens?.[pen]?.lost ?? {}).filter(([, l]) => l[0] !== null).map(([id]) => +id.split('.')[2]); // prettier-ignore
     this.life.onEnd = () => g.hint('Your year on the plot is over. Somebody else may want it now.', 8);
-    this.days = new Days(this.life, day);
+    this.days = new Days(this.life, day, g.st.seed);
     this.days.sick = who => g.surgeons?.ails(`farm:${who.id}`) ?? null; // whoever has a wound does not go to the field with it
     this.said = new Said(this.life, o => roads.name1(o.node.to));
     this.said.hurt = who => g.surgeons?.wants(`farm:${who.id}`) ?? null;
@@ -113,7 +113,7 @@ export class Homesteads extends Part {
       strike: (p, hurt) => this.#struck(p, hurt),
       talk: ({ p }, n) => {
         const { o, h, who } = p.at,
-          l = this.said.lines(o, h, who);
+          l = this.said.lines(o, h, who, this.days.where(o, h, who, g.date()));
         return this.minds.talk(
           p,
           n,

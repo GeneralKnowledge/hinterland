@@ -3,7 +3,8 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { WOOD, IRON, STRAW, EARTH, OLD, GLOW } from 'base/homes.js';
-import { put, stick, sack, bucket, rag } from 'base/goods.js';
+import { put, stick, sack, bucket, rag, stool } from 'base/goods.js';
+import { washtub } from 'base/housework.js';
 import { waterV } from 'base/glsl-green.js';
 import { FRAG } from 'base/glsl.js';
 import { rough, heap as earth } from 'base/handmade.js';
@@ -462,6 +463,9 @@ export class Look {
         lit.push([x, y + 0.1, z, 0.9, 1]);
       }
       if (more?.bucket && !o.go) this.one('bucket', b => bucket(b), ...at(0.3, 0.25, 0.5), o.yaw);
+      if (!o.go && o.act !== 'in' && more?.seat) this.one(more.seat, stool, o.x, o.y, o.z, o.yaw);
+      if (!o.go && ['washes', 'treads'].includes(more?.task))
+        this.one('washtub', washtub, ...at(0.42, 0, 0), o.yaw);
       if (more?.light) lit.push(at(0.64, 0.34, 2.0)); // where the flame of theirs is (base/held.js)
     }
     // the two nearest give light

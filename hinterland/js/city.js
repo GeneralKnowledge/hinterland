@@ -54,6 +54,7 @@ import { streets } from './streets.js';
 import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
 import { Bearers } from './bearers.js';
+import { Clerks } from './clerks.js';
 import { Urchins } from './urchins.js';
 
 const BALL = new THREE.Sphere(),
@@ -385,7 +386,7 @@ function one(i, home, { dyes, look, def }, q, { name, age, sex, hues, stock = 0 
 const working = city => {
   const water = new Bearers(city);
   city.feeders = new Feeders(city);
-  return [water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
+  return [new Clerks(city), water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
 };
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.

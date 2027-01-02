@@ -125,6 +125,22 @@ export const THINGS = {
     grips: [1, -1].map(q => ({ at: [q * 0.165, 0, 0], way: [q, -0.25, 0], flat: true })),
     end: [0, 0, 0],
   },
+  // a very small child, wrapped up as they all are: along x, the head at the left arm of whoever has it
+  swaddled: {
+    build(b) {
+      const l = { ...rag(5), thin: 0.86 };
+      drum(b, [-0.15, 0, 0], [0.24, -0.02, 0], 0.085, l, 8);
+      for (const x of [-0.05, 0.04, 0.13])
+        drum(b, [x, -0.004, 0], [x + 0.016, -0.006, 0], 0.088 - x * 0.05, { ...rag(0), thin: 1 }, 8);
+      drum(b, [-0.15, 0.0, 0], [-0.27, 0.012, 0], 0.074, { ...rag(14), thin: 0.8 }, 8);
+      drum(b, [-0.2, 0.03, 0.02], [-0.215, 0.07, 0.035], 0.045, { mat: DAUB, ...no, thin: 0.85 }, 8);
+    },
+    grips: [
+      { at: [0.1, -0.075, 0], way: [0, -1, 0.3], flat: true },
+      { at: [-0.16, -0.07, 0], way: [0, -1, 0.3], flat: true },
+    ],
+    end: [0, 0, 0],
+  },
   // the stick of a churn: the cross at its foot is in the cream
   dasher: {
     build(b) {
@@ -273,6 +289,11 @@ export const USES = {
     ] },
   ] }, // prettier-ignore
   washing: { long: 1, walks: true, lean: -0.05, things: both('washing', [{ u: 0, end: [0, 1.0, 0.36], from: [0, 0, 0.36], face: FWD }]) }, // prettier-ignore
+  // to and fro with the smallest of the house, standing or going about with it
+  cradles: { long: 2.3, walks: true, lean: 0.03, things: both('swaddled', [
+    { u: 0, end: [0.05, 1.13, 0.27], from: [0.05, 0, 0.27], face: FWD },
+    { u: 0.5, end: [-0.05, 1.15, 0.26], from: [-0.03, 0, 0.26] },
+  ]) }, // prettier-ignore
   cheese: { long: 1, walks: true, lean: -0.04, things: both('cheese', [{ u: 0, end: [0, 1.08, 0.36], from: [0, 0, 0.36], face: FWD }]) }, // prettier-ignore
 };
 
@@ -430,6 +451,14 @@ export const SHELF = 27; // how many wheels there is room for
 function table(b, L, Dp, H, k) {
   b.block(0, H - 0.05, 0, L, 0.05, Dp, { ...W, seed: k });
   for (const x of [-1, 1]) for (const z of [-1, 1]) stick(b, [x * (L / 2 - 0.05), -0.02, z * (Dp / 2 - 0.06)], [x * (L / 2 - 0.07), H - 0.04, z * (Dp / 2 - 0.08)], 0.026); // prettier-ignore
+}
+// A tub on a stand with a board in it, for one pair of hands (USES.rub): whoever washes stands at z = 0.4 and looks towards it.
+export function washtub(b) {
+  for (const [x, z] of [[-0.24, -0.2], [0.24, -0.2], [-0.24, 0.16], [0.24, 0.16]]) stick(b, [x * 1.15, 0, z * 1.15], [x, 0.44, z], 0.022); // prettier-ignore
+  drum(b, [0, 0.42, 0], [0, 0.72, 0], 0.33, { ...w, thin: 1.1 }, 12);
+  for (const y of [0.47, 0.64]) drum(b, [0, y, 0], [0, y + 0.025, 0], 0.335 + (y - 0.42) * 0.11, I, 12);
+  drum(b, [0, 0.67, 0], [0, 0.685, 0], 0.325, WATER, 12);
+  crumpled(put(b, -0.05, 0.68, -0.14), 3, 8, 0.15);
 }
 // A tall narrow tub with a lid; its stick is in the hands of whoever churns (USES.churn), or stands in it.
 export function churn(b, k = 0, busy = false) {

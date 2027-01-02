@@ -7,7 +7,7 @@
 //
 //   best(l, gap)     the one of several wants that comes first: [{ task, urge 0 to 1, long, far }], of those for which there is time. long, far: parts of a day
 //   tells(more), says(more)   in words, as others would say it and as they would. more: { task, why, of: name of whom it is about, it: a thing }
-// DOES[task] = { act, round: for a movement that is over once it is done: after how many seconds it begins again, they, why: { reason: in words }, me: { reason, or _ for any: what they say } }. A reason that is not in there is a fault, and tests/ordinary.test.mjs says so.
+// DOES[task] = { act, seat: what they sit on while they do it (seat.js), round: for a movement that is over once it is done: after how many seconds it begins again, they, why: { reason: in words }, me: { reason, or _ for any: what they say } }. A reason that is not in there is a fault, and tests/ordinary.test.mjs says so.
 
 export function best(l, gap) {
   let b = null;
@@ -26,14 +26,14 @@ export const DOES = {
   cooks: { they: 'cooks', why: { supper: 'the others want to eat when they come in' }, me: { _: 'If I stand here much longer it will burn.' } }, // prettier-ignore
   sweeps: { act: 'sweep', they: 'sweeps', why: { dirt: 'the floor has not been done for days', street: 'the street has come in at the door', closing: 'the work is done and the floor is full of it' }, me: { dirt: 'I did this three days ago. One would not think so.', street: 'What lies out there comes in. I put it back out.', closing: 'What I made today I have put away. What fell down I sweep up.' } }, // prettier-ignore
   washes: { act: 'rub', they: 'does the washing', why: { dirty: 'there is nothing clean left' }, me: { _: 'We were down to one clean shirt, and we were not agreed whose it was.' } }, // prettier-ignore
-  mends: { act: 'sew', they: 'mends clothes', why: { worn: 'something is through at the elbows' }, me: { _: 'It is more patch than coat. But it is our patch.' } }, // prettier-ignore
+  mends: { act: 'sew', seat: 'stool', they: 'mends clothes', why: { worn: 'something is through at the elbows' }, me: { _: 'It is more patch than coat. But it is our patch.' } }, // prettier-ignore
   repairs: { act: 'hammer', they: 'repairs {it}', why: { broken: 'it broke, and a new one costs money' }, me: { _: 'It is {it}. I have said for days that I would see to it.' } }, // prettier-ignore
   tends: { they: 'sits with {of}', why: { ill: '{of} is ill' }, me: { _: '{of} is lying in there, and I do not like the sound of it.' } }, // prettier-ignore
   rests: { act: 'sit-ground-idle', they: 'sits before the door', why: { old: 'the legs are not what they were', done: 'there is nothing that has to be done now', waits: 'somebody is expected' }, me: { old: 'At my age one sits down before one is tired. That is the whole secret.', done: 'I am sitting. Nobody can say that I did not do the rest first.', waits: 'Somebody is coming by, so there is no use in beginning anything.' } }, // prettier-ignore
   home: { they: 'goes home', why: { evening: 'it is getting dark', nothing: 'there is nothing more to do outside' }, me: { _: 'Home.' } }, // prettier-ignore
   hearth: { they: 'sits at home', why: { nothing: 'there is nothing that has to be done now' }, me: { _: 'I am sitting down. It has been known to happen.' } }, // prettier-ignore
   bed: { act: 'makesbed', they: 'makes the beds', why: { morning: 'they are all up' }, me: { _: 'Everybody gets up, and nobody has lain in it.' } }, // prettier-ignore
-  minds: { act: 'rocks', they: 'sees to {of}', why: { small: '{of} is too small to be left alone' }, me: { _: '{of} is asleep. If you wake {of} you can have {of}.' } }, // prettier-ignore
+  minds: { act: 'cradles', they: 'sees to {of}', why: { small: '{of} is too small to be left alone' }, me: { _: '{of} is asleep. If you wake {of} you can have {of}.' } }, // prettier-ignore
   // ---- others
   gossips: { act: 'whispers', they: 'whispers about {of}', why: { news: 'something has happened to {of}' }, me: { _: 'We were talking about the weather. And a little about {of}.' } }, // prettier-ignore
   listens: { act: 'idle-listening', they: 'hears about {of}', why: { news: 'something has happened to {of}' }, me: { _: 'I have not asked. I was told. That {of}, of all people.' } }, // prettier-ignore
@@ -46,7 +46,8 @@ export const DOES = {
   fetches: { act: 'idle-talking', they: 'calls {of} in', why: { evening: 'a small child should be home by now' }, me: { _: 'Time to come in, {of}! No. Now.' } }, // prettier-ignore
   grave: { they: 'goes to the grave of {of}', why: { lately: '{of} has not been dead for long', day: 'it was on this day that {of} died', misses: '{of} is still missed' }, me: { lately: 'I am going out to {of}. I do not know what I do there. I go.', day: 'It is the day. I go out to {of} every year, whatever the weather.', misses: 'I am going to look after the grave. {of} would have let it run wild.' } }, // prettier-ignore
   tavern: { they: 'goes to the tavern', why: { alone: 'there is nobody at home', poor: 'there is nobody at home, though there is hardly the money for it' }, me: { alone: 'It is warm there, and somebody talks.', poor: 'I can make one mug last until the bell. It is not the beer.' } }, // prettier-ignore
-  hides: { they: 'stays behind the door', why: { rent: 'the rent is owed, and {of} is in the street' }, me: { _: 'Not so loud. Is {of} gone?' } }, // prettier-ignore
+  hides: { act: 'holdsshut', they: 'stays behind the door', why: { rent: 'the rent is owed, and {of} is in the street' }, me: { _: 'Not so loud. Is {of} gone?' } }, // prettier-ignore
+  sick: { act: 'issick', round: 7, they: 'is sick before the door', why: { ale: 'it was late yesterday, at the tavern' }, me: { _: 'It was something I ate. With the sixth cup.' } }, // prettier-ignore
   answers: { act: 'idle-listening', they: 'answers {of}', why: { rent: 'the rent is owed' }, me: { _: 'I am telling {of} about next week. I told {of} about it last week, too.' } }, // prettier-ignore
   reads: { act: 'tiesletter', they: 'goes through a letter', why: { letter: 'it has come from {of}' }, me: { _: 'It is from {of}. I know it by heart, and I look again whether it still says so.' } }, // prettier-ignore
   posts: { act: 'idle-talking', they: 'takes a letter to the post', why: { letter: 'it is for {of}, who has gone away' }, me: { _: 'It is for {of}. I do not know whether the road is dry there.' } }, // prettier-ignore
@@ -63,6 +64,7 @@ export const DOES = {
   // ---- a shop
   opens: { act: 'opensshutters', round: 5, they: 'opens the shop', why: { morning: 'it is morning' }, me: { _: 'I am only just opening. Give me a moment.' } }, // prettier-ignore
   closes: { act: 'opensshutters', round: 5, they: 'closes the shop', why: { evening: 'the light is going', ill: '{of} is ill at home' }, me: { evening: 'Tomorrow. My eyes are done for today.', ill: 'I am shutting early. {of} is ill.' } }, // prettier-ignore
+  treads: { act: 'treads', they: 'treads cloth in the tub', why: { trade: 'new cloth is stiff and full of grease until it has been trodden' }, me: { _: 'It goes on until the cloth is soft or I am. Do not ask what is in the water.' } }, // prettier-ignore
   works: { they: 'works', why: { trade: 'there is something to work with, and it is what they live by', helps: 'the house can use a second pair of hands' }, me: { trade: 'I work, as you see. One is never finished, one only stops.', helps: 'I lend a hand here. It is not my trade. It is my supper.' } }, // prettier-ignore
   arranges: { act: 'pick-up', they: 'sets out what has been made', why: { made: 'enough is finished to be shown' }, me: { _: 'The good ones in front. And the other ones behind them, where you find them yourself.' } }, // prettier-ignore
   counts: { act: 'counts', they: 'counts what is left', why: { low: 'what they work with is running low', rent: 'the rent is due soon' }, me: { low: 'I count it again. It does not become more.', rent: 'I am counting whether it is enough for the rent. Do not talk to me before seven.' } }, // prettier-ignore
@@ -84,11 +86,22 @@ export const DOES = {
   attends: { act: 'idle-listening', they: 'writes for the judge', why: { court: 'the judge hears people today' }, me: { _: 'Today it is heard. Speak slowly, if it comes to that. I cannot write as fast as people are sorry.' } }, // prettier-ignore
   confers: { act: 'idle-talking', they: 'talks with the scribe', why: { copy: 'the scribe has the other copy', colleague: 'they have known each other for years' }, me: { copy: 'The scribe has the other copy. We hope that it says the same.', colleague: 'We talk about ink. Nobody else does.' } }, // prettier-ignore
   // ---- a farm
-  waters: { they: 'fetches water', why: { empty: 'the pails are empty' }, me: { _: 'The well does not come to us.' } },
+  waters: {
+    they: 'fetches water',
+    why: { empty: 'the pails are empty', trough: 'the trough is nearly dry' },
+    me: {
+      _: 'The well does not come to us.',
+      trough: 'A cow drinks more than all of us. She does not thank you either.',
+    },
+  },
   milks: { they: 'milks', why: { full: 'she has to be milked twice a day' }, me: { _: 'She does not wait. Come back when the pail is full.' } }, // prettier-ignore
-  feeds: { they: 'feeds the animals', why: { hungry: 'they have had nothing since last time' }, me: { _: 'They eat first. They would be louder about it.' } }, // prettier-ignore
-  fields: { they: 'works in the field', why: { season: 'it is the time of year for it' }, me: { _: 'It has to be done while the weather holds, and nobody knows how long that is.' } }, // prettier-ignore
+  feeds: { they: 'feeds the animals', why: { hungry: 'they have had nothing since last time', eggs: 'there are eggs to be looked for in the morning', hay: 'there is no grass at this time of year', dung: 'it has to go out of the pen, and later onto the field' }, me: { _: 'They eat first. They would be louder about it.', eggs: 'They hide them. Every day somewhere else, and always under the same board.', hay: 'The hay has to last until there is grass. I count it at night.', dung: 'It goes to the heap, and in autumn on the field, and then we eat it. Do not think about it.' } }, // prettier-ignore
+  fields: { they: 'works in the field', why: { season: 'it is the time of year for it', plough: 'it has to be turned before it can be sown', sow: 'what is not in the ground now will not be bread', reap: 'the corn is ripe' }, me: { _: 'If you leave it alone for a week, it is a meadow.', plough: 'They pull, I hold on. They know the way better than I do.', sow: 'One handful for us, one for the crows. They take theirs first.', reap: 'It has to come in while the weather holds, and nobody knows how long that is.' } }, // prettier-ignore
   threshes: { they: 'works at the threshing floor', why: { corn: 'there is corn that has not been threshed' }, me: { _: 'There is bread in there. One only has to hit it for long enough.' } }, // prettier-ignore
+  spins: { they: 'spins', why: { wool: 'a shirt begins with this, a year before' }, me: { _: 'I can do it in the dark, and I have done it in my sleep.' } }, // prettier-ignore
+  shuts: { they: 'shuts the hens in', why: { fox: 'there is a fox about at night' }, me: { _: 'Nine, ten. There is one missing. There is always one missing.' } }, // prettier-ignore
+  hives: { they: 'looks at the bees', why: { bees: 'they may swarm' }, me: { _: 'Stand still. They know me, and they do not know you.' } }, // prettier-ignore
+  dinner: { they: 'brings the others something to eat', why: { field: 'they are in the field and will not come home for it' }, me: { _: 'It is for those out there. I have only looked under the cloth.' } }, // prettier-ignore
   garden: { they: 'sees to the garden', why: { beds: 'there is always something in the beds' }, me: { _: 'One pulls out what one did not plant. That is all of gardening.' } }, // prettier-ignore
   wood: { they: 'sees to the firewood', why: { fire: 'the fire eats more than we do' }, me: { _: 'The fire eats more than all of us.' } }, // prettier-ignore
   bakes: { they: 'bakes', why: { turn: 'it is their turn at the oven' }, me: { _: 'It is our turn at the oven. If I talk, it burns.' } }, // prettier-ignore

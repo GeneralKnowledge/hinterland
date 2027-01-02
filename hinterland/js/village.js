@@ -141,6 +141,12 @@ export class Village {
     const d = m.d / 2 + 1.6;
     return { x: v.x + m.x - Math.sin(m.yaw) * d, z: v.z + m.z - Math.cos(m.yaw) * d, yaw: m.yaw };
   }
+  // The doors of the houses that have rats, for whoever draws them (js/wilds.js): a cat that has come has something to run after.
+  rats() {
+    const { L } = this;
+    if (!L?.pests?.r || !this.world) return [];
+    return Object.keys(L.pests.r.at).filter(h => L.pests.of(h)?.kind === 'rats' && this.b.is(h)).map(h => ({ id: h, ...this.door(h) })).filter(d => !d.rough); // prettier-ignore
+  }
   // Which of the two places somebody at x, z is at, by its number in the book, or null.
   within(x, z, far = 120) {
     if (!this.L) return null;
@@ -285,16 +291,20 @@ export class Village {
     const { world, b, L } = this,
       f = world.event(world.event(e)?.why[0]),
       me = FIRST + +id.slice(1);
-    if (!f?.sides) return null;
-    const ours = f.sides[0].includes(me) ? 0 : 1,
+    // on the road, or at home when others came for what the place has (`lines`)
+    const sides = f?.sides ?? f?.lines;
+    if (!sides) return null;
+    const ours = sides[0].includes(me) ? 0 : 1,
       of = l => l.map(i => world.s.people[i]).filter(Boolean),
-      foes = of(f.sides[1 - ours]),
+      foes = of(sides[1 - ours]),
       // the boldest of them who still stood, and the same one for all who fell that day
       foe = foes.sort((x, y) => !!x.dead - !!y.dead || y.bold - x.bold || x.id - y.id)[0],
-      mates = f.sides[ours].filter(i => i >= FIRST && i !== me).map(i => 'p' + (i - FIRST)).filter(p => b.w.people.some(o => o.id === p) && b.is(p)), // prettier-ignore
+      mates = sides[ours].filter(i => i >= FIRST && i !== me).map(i => 'p' + (i - FIRST)).filter(p => b.w.people.some(o => o.id === p) && b.is(p)), // prettier-ignore
       people = f.folk === foe?.folk || ours === 1 ? f.folk : f.against,
-      why = b.tell('setupon', { to: id, who: mates, what: f.kind === 'robbed' ? 'robbed' : 'fight', place: b.place(id), w: 3, more: { foe: foe?.id ?? null, name: foe?.name ?? null, of: world.def(people)?.name ?? null, began: ours === 0 } }); // prettier-ignore
-    if (mates.length) (L.rest.tidings ??= []).push({ e: why, mates, near: [...new Set([...b.members(L.home(id) ?? ''), L.kin.wed(id), ...L.kin.children(id), ...L.kin.parents(id)])].filter(p => p && p !== id && b.is(p)) }); // prettier-ignore
+      why = b.tell('setupon', { to: id, who: mates, what: f.kind === 'robbed' ? 'robbed' : f.sides ? 'fight' : f.kind === 'raid' ? 'raid' : 'war', place: b.place(id), w: 3, more: { foe: foe?.id ?? null, name: foe?.name ?? null, of: world.def(people)?.name ?? null, began: ours === 0 } }); // prettier-ignore
+    const near = [...new Set([...b.members(L.home(id) ?? ''), L.kin.wed(id), ...L.kin.children(id), ...L.kin.parents(id)])].filter(p => p && p !== id && b.is(p)), // prettier-ignore
+      saw = mates.length || f.sides || !ours ? mates : near.slice(); // at home their own people see it
+    if (saw.length) (L.rest.tidings ??= []).push({ e: why, mates: saw, near });
     return why;
   }
   // Whoever was there and is home again tells it in the house of the dead, and then it goes round like everything else.
@@ -677,7 +687,7 @@ export class Village {
       }] }); // prettier-ignore
     if (goods.length) l.push({ head: 'Give and buy' }, ...goods);
     if (L.age(p) < 12) {
-      l.push({ head: 'Family' }, { text: said.family(p) });
+      l.push({ head: 'Family' }, { text: said.family(p) }, ...said.mice(p).map(text => ({ text })));
       return l;
     }
     const f = L.feel(p, you);
@@ -691,6 +701,7 @@ export class Village {
       .slice(0, 2);
     const heavy = said.heavy(p);
     if (heavy.length) l.push({ head: 'What stays with them' }, ...heavy.map(text => ({ text })));
+    wants.unshift(...said.mice(p));
     if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
     const work = said.learns(p);
     if (work.length) l.push({ head: 'About the work' }, ...work.map(text => ({ text })));

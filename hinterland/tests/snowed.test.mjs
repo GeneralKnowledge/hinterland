@@ -34,7 +34,8 @@ function storms(see, over = () => {}) {
 }
 
 test('only those who really were near come in, each once, and they are let go when it clears', () => {
-  const most = new Map();
+  const most = new Map(),
+    came = new Map();
   let biggest = 0;
   const n = storms(
     (inn, t) => {
@@ -49,10 +50,12 @@ test('only those who really were near come in, each once, and they are let go wh
         assert.ok(g.far <= REACH);
       }
       biggest = Math.max(biggest, here.length);
+      came.set(inn, Math.max(came.get(inn) ?? 0, here.length));
       most.set(inn, all.map(g => g.party).filter(Boolean));
     },
     (inn, t) => {
-      assert.ok(inn.w.snowed.n > 0);
+      assert.ok(inn.w.snowed.n > 0 || !came.get(inn)); // a short one may find nobody there
+      came.delete(inn);
       for (const id of most.get(inn)) assert.ok(!t.party(id)?.inn || t.party(id).wait <= 1);
     },
   );

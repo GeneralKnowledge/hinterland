@@ -213,6 +213,7 @@ export class Keeping {
       this.wait = 3;
       this.#days();
       this.#pound();
+      this.#pets();
     }
   }
   hide() {
@@ -268,6 +269,16 @@ export class Keeping {
       const l = this.#home(p).filter(o => STRAYS.includes(o.kind) && !(o.kind === 'cow' && o.young));
       if (l.length) this.stray(l[Math.floor(hash(today, Math.round(p.h.x), 983) * l.length)].id);
       return;
+    }
+  }
+  // The cats and dogs that somebody of a place has got for the house (base/happens.js) are there to be seen from now on.
+  #pets() {
+    const pets = this.g.roads?.trade?.happens?.s.pets;
+    if (!pets) return;
+    for (const { h, key } of this.places()) {
+      if (!pets[key] || h.world.kept[h.id]) continue;
+      for (const o of pets[key]) gain(h.world, h.id, { id: `pet/${o.id}.${o.kind}`, kind: o.kind });
+      delete pets[key];
     }
   }
   // Half of those that got out are found by somebody after a night, and put in the walled pen that a village has for strays, until their owner pays.

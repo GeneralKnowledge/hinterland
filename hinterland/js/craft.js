@@ -1059,7 +1059,10 @@ export class Craft {
   // ---- every frame
   update(dt, { day, playing }) {
     // The pack is put down for as long as there is work in somebody's field.
-    this.g.st.pack = this.g.errands?.kinds.hire.t || this.g.life?.now?.light ? 0 : this.g.st.tent ? 1 : 2;
+    const { st, errands, life } = this.g,
+      bare = errands?.kinds.hire.t || life?.now?.bare;
+    st.pack = bare || life?.now?.light ? 0 : st.tent ? 1 : 2;
+    st.slung = bare ? 0 : 1;
     this.felling.update(dt, day);
     const now = Math.floor(day);
     if (this.trade && now > this.dayOf) {

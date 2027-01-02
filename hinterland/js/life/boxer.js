@@ -62,7 +62,7 @@ export class Boxer {
     Object.assign(this, { g, s, kind: 'boxer' });
   }
   // nothing on their back: it is all by the straw
-  get light() {
+  get bare() {
     return true;
   }
   get name() {

@@ -49,7 +49,7 @@ export function box(b, k, who, p) {
   const { W, D, y, H } = PEN;
   bump(b, -W / 2, W / 2, 0, y + H, -D / 2, D / 2);
   b.block(0, y - 0.03, 0, W, 0.03, D, { ...w, seed: q(k, 1) });
-  b.block(0, y, 0, W - 0.05, 0.03, D - 0.05, { mat: EARTH, solid: false, seed: q(k, 2) });
+  b.block(0, y, 0, W - 0.05, 0.03, D - 0.05, { mat: DAUB, solid: false, seed: q(k, 2) }); // pale clay: on dark earth a spider cannot be found
   b.block(0, y, D / 2 - 0.015, W, H, 0.03, { ...w, seed: q(k, 3) });
   for (const e of [-1, 1]) {
     b.block(e * (W / 2 - 0.015), y, 0, 0.03, H, D, { ...w, seed: q(k, 4 + e) });

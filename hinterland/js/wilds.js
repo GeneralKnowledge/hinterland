@@ -386,6 +386,11 @@ export class Smalls extends Small {
       const s = h.store && { x: h.x + h.store.x + 1.8, z: h.z + h.store.z };
       if (s && near(s)) l.push({ id: `store ${key}`, ...s, r: 2.5 });
     }
+    // and a house in the two villages that really has some (lives/pests.js)
+    for (const d of g.village?.rats?.() ?? []) {
+      const s = { x: d.x + 1.6 * Math.cos(d.yaw), z: d.z - 1.6 * Math.sin(d.yaw) };
+      if (near(s)) l.push({ id: `house ${d.id}`, ...s, r: 2.5, sure: true });
+    }
     for (const c of g.cities ?? []) {
       const at = c.at;
       if (Math.abs(x - at.x) > at.wide + r || Math.abs(z - at.z) > at.wide + r) continue;

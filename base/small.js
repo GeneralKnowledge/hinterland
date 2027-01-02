@@ -607,7 +607,7 @@ export class Small {
   #nest(p) {
     const x = Math.round(p.x),
       z = Math.round(p.z);
-    if (hash(x, z, 1001) > 0.75) return null;
+    if (!p.sure && hash(x, z, 1001) > 0.75) return null; // sure: there are some, and not only a hole
     return Array.from({ length: 2 + Math.floor(5 * hash(x, z, 1002)) }, (_, i) => this.#beast('rat', p.x, p.y ?? this.land.h(p.x, p.z), p.z, R(0, 6.28), { p, in: R(0, 6), goal: null, size: 0.75 + 0.45 * hash(x + i, z, 1003), coat: hash(x, z + i, 1004) < 0.65 ? 0 : hash(x, z + i, 1005) < 0.6 ? 1 : 2 })); // prettier-ignore
   }
   // Out after dusk, a few by day: a dash, a stop to sniff or to sit up, another dash, never far from the hole. Whoever comes near sends it home.

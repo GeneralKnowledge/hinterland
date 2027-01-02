@@ -21,12 +21,15 @@ const { hypot, min, max, floor, sin, cos, PI } = Math,
 const OF = { records: 772, scribe: 773, court: 774, hall: 776, post: 777 },
   TITLE = { court: 'The courthouse', hall: 'The hall', records: 'The record house', scribe: 'The scribe’s', post: 'The post' }, // prettier-ignore
   // what is to be decided in the hall
-  MATTER = { rent: 'that nobody is put out over the rent for three weeks', gutter: 'that every door pays two pence, and the gutter is raked', watch: 'that every door pays a penny, and more guards go round at night', bread: 'that the city opens its store for those who have nothing to eat' }, // prettier-ignore
+  MATTER = { rent: 'that nobody is put out over the rent for three weeks', gutter: 'that every door pays two pence, and the gutter is raked', watch: 'that every door pays a penny, and more guards go round at night', bread: 'that the city opens its store for those who have nothing to eat', lantern: 'that the red lantern comes down' }, // prettier-ignore
   LINES = {
     records: ['Everything is in here. That is what people like about it, and what they do not like about it.', 'Wash your hands first.', 'They all ask to see their own page. Then they ask to see somebody else’s.'], // prettier-ignore
     scribe: ['You say it, I write it. I do not say it back to you in the street.', 'I keep a copy of everything. Nobody has asked me why yet.', 'Most of them say the same three things. I put them differently each time.'], // prettier-ignore
     court: ['It is once a week. If you are early you wait, and if you are late it has been decided.', 'They all look at the floor on the way in. On the way out you can tell.'], // prettier-ignore
-    hall: ['One door, one hand. Whoever has no door can listen.', 'It used to be a barn. On some evenings one can still hear that.'],
+    hall: [
+      'One door, one hand. Whoever has no door can listen.',
+      'It used to be a barn. On some evenings one can still hear that.',
+    ],
     post: ['It goes when a cart goes. If the cart comes back, there is an answer. If the cart does not come back, there is that.', 'People press it into my hand as if it were an egg.'], // prettier-ignore
   };
 
@@ -264,7 +267,10 @@ export class Offices {
         [yes, no] = [1, -1].map(v => l.filter(o => o.up === v).length);
       text.push(`“${H.person(q.by)} wants ${MATTER[q.what]}. ${rules.weekday === HALL ? 'It is today, when the work is done.' : 'It will be asked tomorrow or the day after.'}”`); // prettier-ignore
       text.push(yes > no * 1.4 ? 'From what one hears in the lane, most of them are for it.' : no > yes ? 'From what one hears in the lane, it will not go through.' : 'From what one hears in the lane, it could go either way.'); // prettier-ignore
-      if (!rules.on.votes) text.push('“They can hold up as many hands as they have. Then somebody goes up to the seat with it.”');
+      if (!rules.on.votes)
+        text.push(
+          '“They can hold up as many hands as they have. Then somebody goes up to the seat with it.”',
+        );
       if (q.you) text.push(`You have said that you are ${q.you > 0 ? 'for' : 'against'} it.`);
       else
         for (const [v, label] of [[1, 'Say that you are for it'], [-1, 'Say that you are against it']]) replies.push([label, () => ((q.you = v), 'A few of them nod. Those who know you will think about it, and those who do not will ask who that was.')]); // prettier-ignore
@@ -355,8 +361,10 @@ export class Offices {
       ],
       replies = [],
       last = mail.log(c.name).at(-1);
-    if (last?.lost) text.push(`“The last cart from ${this.place(last.from)} did not get through. There was something on it for ${last.other}. I have not said so yet.”`); // prettier-ignore
-    else if (last?.there) text.push(`“Something came for ${last.other}, from ${last.name}. It was read out loud, on the step.”`);
+    if (last?.lost)
+      text.push(`“The last cart from ${this.place(last.from)} did not get through. There was something on it for ${last.other}. I have not said so yet.”`); // prettier-ignore
+    else if (last?.there)
+      text.push(`“Something came for ${last.other}, from ${last.name}. It was read out loud, on the step.”`);
     if (kept.carry) text.push(`You have one with you for ${kept.carry.other}, in ${this.place(kept.carry.to)}.`);
     else
       for (const l of box.slice(0, 3))

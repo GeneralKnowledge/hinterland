@@ -290,7 +290,8 @@ export class Arena extends Part {
       hill = sets ? 0 : this.lines.hill,
       { x, z } = START(),
       l = [],
-      kept = (this.fields ??= {})[hill]; // found once, and kept
+      is = sets ?? hill,
+      kept = (this.fields ??= {})[is]; // found once, and kept
     if (kept) {
       this.ground = kept;
       return void to((this.at = [kept.x, kept.z]));
@@ -323,18 +324,23 @@ export class Arena extends Part {
       l.push([bad, { x: X, z: Z, yaw }]);
     }
     let best = null;
-    for (const [bad, o] of l.sort((a, b) => a[0] - b[0]).slice(0, 4)) {
+    for (const [bad, o] of l.sort((a, b) => a[0] - b[0]).slice(0, sets ? 9 : 4)) {
       this.ground = o;
       this.at = [o.x, o.z];
       to(this.at);
       let n = 0;
       for (const r of [0, 14, 28])
         for (let i = 0; i < (r ? 6 : 1); i++) n += g.walls(o.x + Math.cos(i * 1.05) * r, o.z + Math.sin(i * 1.05) * r, 7).length; // prettier-ignore
+      // where they stand and where they march nothing may lie in their rows
+      if (sets)
+        for (const u of [-13, -4.5, 4.5, 13])
+          for (let b = -25; b < 42; b += 8.5)
+            n += g.walls(o.x + Math.cos(o.yaw) * u + Math.sin(o.yaw) * b, o.z - Math.sin(o.yaw) * u + Math.cos(o.yaw) * b, 4.5).length; // prettier-ignore
       const v = bad + n * 4;
       if (!best || v < best.v) best = { v, o };
       if (n < 2) break;
     }
-    this.fields[hill] = best.o;
+    this.fields[is] = best.o;
     if (best.o === this.ground) return;
     this.ground = best.o;
     this.at = [best.o.x, best.o.z];
@@ -367,6 +373,15 @@ export class Arena extends Part {
           return !g.walls(q.x, q.z, k ? 0.5 : 1.2).length;
         }),
       ) ?? [0, -15];
+    // and one before it, over those who come, with no tree in the way
+    this.place.before = [-19, 19, -14, 14, -9, 9, -25, 25, -4, 4]
+      .flatMap(u => [62, 56, 50].map(v => [u, v]))
+      .find(([u, v]) =>
+        [0, 0.2, 0.4, 0.6, 0.8].every(k => {
+          const q = at(u * (1 - k), v + (16 - v) * k);
+          return !g.walls(q.x, q.z, 3.2).length;
+        }),
+      ) ?? [-19, 62];
     const p = at(0, 30);
     this.at = [p.x, p.z];
     to(this.at);

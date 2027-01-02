@@ -3,6 +3,7 @@
 //   new Reel(g, kind, shots)     as watch.js asks a film; kind: one of arena.js BOUTS
 //   a shot: { eye, look: (S, t, B) → [x, y over the ground, z], t: seconds since it began; till: (S, t, B) → true once it is over;  say;  wide: of the lens, in degrees;
 //     slow: so fast does everything go by meanwhile;  cut: true, it is begun at once; left out, the camera goes over from where it was }
+//     when: (S, B) → false: nothing of it is to be seen now, and it is passed over
 //   S: what sieges.js gave, B: the battle
 import { Lens, RAYS, GRADES, blurOf } from 'base/lens.js';
 
@@ -38,7 +39,8 @@ export class Reel {
   }
   #next() {
     this.from = this.pose;
-    this.i++;
+    do this.i++;
+    while (this.shots[this.i]?.when?.(this.S, this.g.arena.battle) === false);
     this.t = 0;
     const q = this.shots[this.i];
     if (!q) return void (this.over = true);
@@ -146,8 +148,8 @@ const about = (S, B, t, far, high, turn) => {
 export const MARCH = [
   {
     // low before the spears, and out along them to those who come
-    eye: (S, t) => P(S, -9 + t * 0.5, -20.6 + t * 0.12, 1.25),
-    look: (S, t) => P(S, 2 + t * 0.9, -24 + 0.5 * t, 1.5),
+    eye: (S, t) => P(S, -13 + t * 0.5, -19.2 + t * 0.1, 1.5),
+    look: (S, t) => P(S, -2 + t * 0.9, -23 + 0.6 * t, 1.25),
     wide: 44,
     till: (S, t) => t > 7,
     say: 'A village has been told that the Order is coming. They have cut long spears, and stand.',
@@ -162,7 +164,7 @@ export const MARCH = [
   {
     // from behind them, over their heads
     eye: (S, t) => P(S, -5 + 0.3 * t, front(S) + 13 - 0.2 * t, 3.9),
-    look: S => P(S, 1, -24, 0.9),
+    look: S => P(S, 1, front(S), 1.6),
     wide: 40,
     till: (S, t, B) => S.e.t >= 0 || t > 60,
     say: 'Eighty of them, against sixty-four who have never fought.',
@@ -176,22 +178,17 @@ export const MARCH = [
     say: 'And nobody in the ranks has looked to the side.',
   },
   {
-    // the stone, from before the ranks, as it comes in upon them along their front
-    eye: S => P(S, S.side * 0.5, front(S) - 9, 2.9),
-    look: (S, t, B) => {
-      const o = stone(B),
-        p = P(S, S.side * 4.5, front(S) + 1.2, 1.2);
-      return o && o.y - B.up(o.x, o.z) > 5 && t < 1.6 ? mix([o.x, o.y - B.up(o.x, o.z), o.z], p, 0.6) : p;
-    },
-    wide: 50,
+    // the stone, from the other end of their front, as it comes in over the far end of it
+    eye: S => P(S, S.side * -6, front(S) - 5.5, 2.4),
+    look: S => P(S, S.side * 7, front(S) + 1.2, 3.1),
+    wide: 54,
     till: (S, t, B) => (S.hit ? B.t > S.hit + 0.04 : t > 6),
     say: '',
   },
   {
-    cut: false,
-    over: 0.8,
+    // and from close by, slowly
     slow: 0.28,
-    eye: (S, t) => P(S, S.side * (0.5 - 0.3 * t), (S.low ??= front(S)) - 9 + 0.2 * t, 2.9 - 0.15 * t),
+    eye: (S, t) => P(S, S.side * (1.5 - 0.3 * t), (S.low ??= front(S)) - 7 + 0.2 * t, 2.5 - 0.15 * t),
     look: (S, t) => P(S, S.side * (4.5 - 1.1 * t), (S.low ??= front(S)) + 1.5, 0.9),
     wide: 50,
     till: (S, t) => t > 4.2,
@@ -203,7 +200,8 @@ export const MARCH = [
     look: S => P(S, 0, S.low + 0.5, 0.6),
     wide: 46,
     till: (S, t, B) => t > 5.5,
-    say: (S, t, B) => `${B.engines.count.struck + B.engines.count.bowled} of them went down with one stone.`,
+    say: (S, t, B) =>
+      `One stone, and ${B.engines.count.struck + B.engines.count.bowled} of them were thrown off their feet.`,
   },
   {
     // and then they run
@@ -256,11 +254,30 @@ const W = (S, i, along, out, high) => {
     const p = S.F.at(l.run, l.u + along, out);
     return [p.x, S.F.ground(...Object.values(S.F.at(l.run, l.u, 5))) + high - S.F.up(p.x, p.z), p.z];
   },
+  // those who have come over the top, and where most of them are: on which piece of wall, and how far along it
+  tops = B => B.men.filter(m => m.top && m.side === 0 && m.mode === 'fight'),
+  crest = (S, B) => {
+    const l = tops(B),
+      c = S.crest,
+      most = R => l.filter(m => m.top === R).length,
+      R = [...S.runs].sort((a, b) => most(b) - most(a))[0];
+    if (!l.length || (c && c.at === S.F.t)) return c;
+    const on = l.filter(m => m.top === (c?.cut === S.cut && most(c.R) ? c.R : R)),
+      q = on[0].top,
+      u = on.reduce((n, m) => n + (m.x - q.x) * q.ux + (m.z - q.z) * q.uz, 0) / on.length;
+    // (it goes over to where they are now slowly, and stays on the side from which it began)
+    return (S.crest = c?.R === q && c.cut === S.cut ? Object.assign(c, { u: c.u + (u - c.u) * 0.02, at: S.F.t }) : { R: q, u, from: u > q.L / 2 ? -1 : 1, cut: S.cut, at: S.F.t }); // prettier-ignore
+  },
+  C = (S, B, along, out, high) => {
+    const { R, u, from } = crest(S, B),
+      p = S.F.at(R, max(0.5, min(R.L - 0.5, u + from * along)), out);
+    return [p.x, high, p.z];
+  },
   standing = B => `${B.men.filter(m => m.side === 0 && m.mode === 'fight' && !B.engines.list.includes(m.serves)).length} brothers are on their feet, and ${B.count(1)} people hold the city against them.`; // prettier-ignore
 export const STORM = [
   {
     // from above the gate, down upon those who come
-    eye: (S, t) => P(S, -19 + 0.5 * t, 62 - 0.4 * t, 9),
+    eye: (S, t) => P(S, S.place.before[0] * (1 - 0.02 * t), S.place.before[1] - 0.4 * t, 9),
     look: S => P(S, 0, 16, 4),
     wide: 52,
     till: (S, t) => t > 7,
@@ -311,15 +328,24 @@ export const STORM = [
     eye: (S, t) => L(S, busy(S, t), 7, 0.2, busy(S, t).run.high + 2.1),
     look: (S, t) => L(S, busy(S, t), 0, 0.3, busy(S, t).run.high + 0.9),
     wide: 58,
-    till: (S, t) => t > 14,
+    till: (S, t) => t > 8,
     say: (S, t, B) => standing(B),
   },
   {
     eye: (S, t) => L(S, busy(S, t), -7, 15, 4.5),
     look: (S, t) => L(S, busy(S, t), 0, 2, 5),
     wide: 54,
-    till: (S, t) => t > 14,
+    till: (S, t, B) => t > 14 || (t > 5 && tops(B).length > 0),
     say: (S, t, B) => `${S.F.count.fell} have fallen so far, and ${B.engines.fires.caught} have burned.`,
+  },
+  {
+    // the first of them over the top, alone among those who hold it
+    when: (S, B) => tops(B).length > 0,
+    eye: (S, t, B) => ((S.cut = 1), C(S, B, 5.5, -1, 2.2)),
+    look: (S, t, B) => C(S, B, 0, 0, 0.9),
+    wide: 56,
+    till: (S, t, B) => t > 12 || (t > 3 && !tops(B).length),
+    say: (S, t, B) => `${S.F.count.over} of them have come over the top.`,
   },
   {
     // the gate, until it gives way
@@ -338,12 +364,22 @@ export const STORM = [
     say: (S, t, B) => standing(B),
   },
   {
+    // and from higher up, for as long as it goes on there
     cut: false,
     over: 5,
-    eye: (S, t) => P(S, -24 + 0.3 * t, 34, 13),
-    look: S => P(S, 0, 4, 3),
+    eye: (S, t) => P(S, S.place.behind[0] * (1 - 0.012 * min(t, 60)), S.place.behind[1], 8.5),
+    look: S => P(S, 0, -8, 0.6),
     wide: 56,
-    till: (S, t, B) => t > 90 || (B.over !== null && t > 16),
+    till: (S, t, B) => t > 90 || (B.over !== null ? t > 16 : t > 6 && tops(B).length > 9),
+    say: (S, t, B) => (B.over === null ? standing(B) : S.says()),
+  },
+  {
+    // through the towers and up: the last of it is fought along the top of the wall
+    when: (S, B) => B.over === null && tops(B).length > 0,
+    eye: (S, t, B) => ((S.cut = 2), C(S, B, 9 + 0.03 * t, -1, 2.7)),
+    look: (S, t, B) => C(S, B, 0, 0, 0.8),
+    wide: 58,
+    till: (S, t, B) => t > 80 || (B.over !== null && t > 14),
     say: (S, t, B) => (B.over === null ? standing(B) : S.says()),
   },
 ];

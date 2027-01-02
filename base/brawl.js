@@ -1051,8 +1051,8 @@ export class Brawl {
       const off = Math.abs(wrap(Math.atan2(f.x - foe.x, f.z - foe.z) - f.yaw));
       this.#blows(o, f, foe, at, { D, A, off }, dt, st);
     } else if (!(f.hold > 0)) f.ward = null;
-    // in a pause some let it sink
-    if (f.post && !(f.open > 0) && !f.tug && !(f.wall?.rests && f.hand > 0.45))
+    // in a pause some let it sink; and who has a pike in both hands holds that out instead
+    if (f.post && !f.points && !(f.open > 0) && !f.tug && !(f.wall?.rests && f.hand > 0.45))
       f.ward ??= { shield: true, through: true, tall: true, side: 0, high: 0 };
     if (f.hop > 0) return [f.hx * 3.4, f.hz * 3.4];
     if (f.stun > 0) return [0, 0];

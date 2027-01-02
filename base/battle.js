@@ -208,9 +208,14 @@ export class Wall {
       this.yaw += clamp(a, -w * dt, w * dt);
     }
     const lag = Math.max(...this.slots.map(p => D(p, p.m))),
-      reach = 2 + (this.ring ? 9 : 0),
-      v =
-        !this.goes || this.ring || lag > 1.3 || this.to === null
+      reach = 2 + (this.ring ? 9 : 0);
+    // for somebody who has a tree before them they wait a while, and then go on: whoever it is comes round it and after them
+    this.waited = lag > 1.3 ? Math.min(9, (this.waited ?? 0) + dt) : 0;
+    const v =
+        !this.goes ||
+        this.ring ||
+        (lag > 1.3 && !(this.waited > 4 && this.least > reach + 6)) ||
+        this.to === null
           ? 0
           : this.close > 1
             ? 0.22

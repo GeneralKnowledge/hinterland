@@ -3,8 +3,9 @@
 // and not to another, and lives on what is left. Nothing is made out of nothing and no coin appears: it goes from the purse of the city into the till and back (purses.js).
 //   b = book()   { mat, shelf, till, fame: 0 to 1, sold: yesterday, owes: for material, there: the last day somebody opened, yours }
 //   TRADES[craft] { of: what of the city's stores, per: material for one piece, a day: pieces one good pair of hands makes, price, cost: of the material, wants: how many a day for a
-//                   thousand people, spoils: what part of the shelf is no good the next day, keeps: how many it would like on the shelf, over: the city's store that takes the rest }
-//   works(b, craft, { hands, stock, purse })   buys and makes; purse: { take(n), put(n) }. Gives how much material was used
+//                   thousand people, with: [another store, how much of it for one of the material], gives: [a store, how much for each piece] what is left over and somebody else
+//                   needs (b.side, until whoever keeps the books fetches it), spoils: what part of the shelf is no good the next day, keeps: how many it would like on the shelf, over: the city's store that takes the rest }
+//   works(b, craft, { hands, more, stock, purse })   buys and makes, more: what has been ordered besides; purse: { take(n), put(n) }. Gives how much material was used
 //   gets(l, n, coin, u)   somebody who needs n of them comes for them, and pays
 //   share(l, craft, folk, { poor })   a day's custom, over all of those shops: gives { sold, want } and writes what each has sold
 const { min, max } = Math,
@@ -58,15 +59,32 @@ export const TRADES = {
     keeps: 4,
     over: 'wares',
   },
-};
-const TICK = 6, // what somebody who sells them wool or grain lets them owe
+  // a piece is a dinner for four, and every beast has a skin
+  butcher: { of: 'food', gives: ['hides', 0.06], per: 0.1, a_day: 5, price: 0.5, cost: 1.2, wants: 20, spoils: 0.4, keeps: 6, over: null },
+  // hot, in a bowl, for whoever has no hearth
+  cook: { of: 'food', with: ['wood', 0.1], per: 0.08, a_day: 8, price: 0.5, cost: 1.4, wants: 22, spoils: 0.9, keeps: 8, over: null },
+  cobbler: { of: 'hides', per: 0.25, a_day: 0.9, price: 3.2, cost: 1.6, wants: 1.3, spoils: 0, keeps: 3, over: null },
+  // a barrel, or three buckets; the hoops are iron
+  cooper: { of: 'wood', with: ['iron', 0.1], per: 0.2, a_day: 0.9, price: 3, cost: 1.6, wants: 1.1, spoils: 0, keeps: 3, over: 'wares' },
+  potter: { of: 'clay', with: ['wood', 0.4], per: 0.05, a_day: 4, price: 1.1, cost: 1.4, wants: 6, spoils: 0, keeps: 12, over: null },
+  // a sheaf of arrows; a bow is five of them
+  fletcher: { of: 'wood', per: 0.05, a_day: 1.5, price: 1.6, cost: 1.5, wants: 1, spoils: 0, keeps: 5, over: null },
+  // a doorstep, a hearth put right; a stone with a name on it is two
+  mason: { of: 'stone', per: 0.4, a_day: 0.8, price: 3.4, cost: 0.9, wants: 1.1, spoils: 0, keeps: 3, over: null },
+  // a hank of yarn: two of them are a length of cloth
+  spinner: { of: 'wool', per: 0.25, a_day: 1.2, price: 1.5, cost: 2.4, wants: 0.4, spoils: 0, keeps: 4, over: null },
+  // needles, ribbon, a handbreadth of blue: what the workshops of everywhere have made, cut up small
+  mercer: { of: 'wares', per: 0.06, a_day: 4, price: 0.9, cost: 5, wants: 6, spoils: 0, keeps: 7, over: null },
+}; // prettier-ignore
+const FULL = 80, // of goods to send away: then merchants buy no more
+  TICK = 6, // what somebody who sells them wool or grain lets them owe
   FLOAT = 12; // coin a shop keeps to buy with
 
 export const book = () => ({ mat: 0, shelf: 0, till: 0, fame: 0.5, sold: 0, owes: 0 });
 // What the material costs here: dear where there is little of it. have: what the city has, usual: what it likes to have.
 export const costs = (craft, have, usual) =>
   TRADES[craft].cost * max(0.7, min(2.5, usual / max(0.5, have))) ** 0.5;
-export const USUAL = { food: 150, wool: 12, iron: 20, wood: 30 };
+export const USUAL = { food: 150, wool: 12, iron: 20, wood: 30, wares: 30, hides: 5, clay: 6, stone: 10 };
 
 // Buys so much, if it is there and can be paid. Gives how much it was.
 export function fills(b, craft, n, { stock, purse }) {
@@ -89,14 +107,17 @@ export function makes(b, craft, n, good = 1) {
     got = max(0, min(n, b.mat / T.per));
   b.mat = max(0, b.mat - got * T.per);
   b.shelf += got;
+  if (T.gives) b.side = (b.side ?? 0) + got * T.gives[1];
   // people notice in a week what it is like now
   if (got > 0) b.fame = min(1, max(0.05, b.fame + 0.12 * min(1, got / T.a_day) * (good - b.fame)));
   return got;
 }
-export function works(b, craft, { hands = 1, good = 1, stock, purse }) {
+export function works(b, craft, { hands = 1, good = 1, more = 0, stock, purse }) {
   const T = TRADES[craft],
     can = T.a_day * hands,
-    need = max(0, min(can, T.keeps * 1.5 - b.shelf)) * T.per;
+    // what will not be good tomorrow is made by what went yesterday, and a little more
+    aim = T.spoils > 0.3 ? min(T.keeps * 1.5, 1.25 * b.sold + 1) + more : T.keeps * 1.5,
+    need = max(0, min(can, aim - b.shelf)) * T.per;
   const got = b.mat < need * 2 ? fills(b, craft, need * 3 - b.mat, { stock, purse }) : 0;
   makes(b, craft, need / T.per, good);
   return got;
@@ -128,7 +149,7 @@ export function share(l, craft, folk, { purse, ease = 1, stock }) {
   for (const { b } of l) {
     if (T.over && !b.M && b.shelf > T.keeps) {
       // merchants take the rest, for less
-      const n = b.shelf - T.keeps,
+      const n = min(b.shelf - T.keeps, max(0, FULL - (stock[T.over] ?? 0))),
         coin = purse.take(n * T.price * 0.42);
       b.till += coin;
       b.shelf -= n;

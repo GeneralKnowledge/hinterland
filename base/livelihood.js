@@ -25,6 +25,14 @@ export const TOOLS = {
   peel: { one: 'a peel and a trough', coin: 7, mend: 2, iron: 0 },
   hammer: { one: 'a hammer and tongs', coin: 7, mend: 2, iron: 1 },
   saw: { one: 'a saw and a plane', coin: 8, mend: 2, iron: 1 },
+  cleaver: { one: 'a cleaver and block', coin: 8, mend: 2, iron: 1 },
+  awl: { one: 'an awl and last', coin: 6, mend: 2, iron: 1 },
+  drawknife: { one: 'a drawknife', coin: 7, mend: 2, iron: 1 },
+  wheel: { one: 'a wheel', coin: 12, mend: 3, iron: 0 },
+  feathers: { one: 'a knife for feathers', coin: 5, mend: 2, iron: 1 },
+  chisel: { one: 'a chisel and mallet', coin: 8, mend: 2, iron: 1 },
+  spindle: { one: 'a spindle and combs', coin: 5, mend: 2, iron: 0 },
+  shears: { one: 'a pair of shears', coin: 6, mend: 2, iron: 1 },
   loom: { one: 'a loom', coin: 26, mend: 4, iron: 0 },
 };
 export const edge = v => (v > 0.7 ? 'good' : v > 0.35 ? 'worn' : v > 0 ? 'nearly done for' : 'broken');

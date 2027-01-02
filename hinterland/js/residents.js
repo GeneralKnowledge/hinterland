@@ -41,10 +41,10 @@ export function residents(g, trade) {
       hurt,
     });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
-  for (const c of g.cities ?? []) c.pit?.tells(trade.works[trade.set.sides[c.side].seat]?.pit);
+  for (const c of g.cities ?? []) c.pit?.tells(trade.works[c.name]?.pit);
   // who comes into the tavern without a coin, and with something under their coat
   for (const c of g.cities ?? []) {
-    const W = trade.works[trade.set.sides[c.side].seat];
+    const W = trade.works[c.name];
     if (W && c.thousand) company(W.tavern, c.thousand);
   }
   // Whoever is playing, for those who have lost something and wonder (base/cases.js). They live nowhere in particular.

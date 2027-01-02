@@ -15,7 +15,7 @@ import { hash, smooth } from './random.js';
 const wrap = a => a - 6.2831853 * Math.round(a / 6.2831853),
   COATS = { gazelle: [[0xb0804c, 0xe6dac4, 0x2b221b, 0x33261b, 0x80542f]] },
   WALK = 1.05,
-  RUN = 12.5,
+  RUN = 20,
   SEEN = 330;
 // Early, before it is hot, and again late in the afternoon.
 export const thirsty = hour => (hour > 0.015 && hour < 0.115) || (hour > 0.37 && hour < 0.475);

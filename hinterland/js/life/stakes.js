@@ -40,6 +40,10 @@ const THREADS = {
     const kids = L.b.members(h).filter(q => L.age(q) < 14 && q !== p).length;
     return [{ when: 'now', push: 0.9 - 0.15 * days, who: [], text: `There is food in the house for ${days < 1 ? 'today and no longer' : many(Math.floor(days), 'day')}, and ${coin ? many(coin, 'coin') : 'no coin'}.${kids ? ` ${up(many(kids, 'child', 'children'))} will ask you what there is for supper.` : ''}`, ways: ['work for it', 'ask', 'borrow', 'hunt or fish', 'steal'] }]; // prettier-ignore
   },
+  mice(L, p, h) {
+    const o = L.pests?.of(h);
+    return o && !L.has(h, 'cat') ? [{ when: 'soon', push: 0.35 + Math.min(0.2, o.n / 100), who: [], text: `There are ${o.kind} in the house, and they eat what you have put by.`, ways: ['get a cat', 'set traps', 'leave them'] }] : []; // prettier-ignore
+  },
   ill(L, p, h) {
     return L.b.members(h).filter(q => q !== p && L.b.get(q).ill).map(q => ({ when: 'now', push: 0.75, who: [q], text: `${up(yours(L, p, q))} is ill at home.`, ways: ['fetch the healer', 'sit with them', 'see that there is food'] })); // prettier-ignore
   },

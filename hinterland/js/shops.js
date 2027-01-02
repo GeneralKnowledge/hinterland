@@ -400,7 +400,6 @@ export class Shops {
       T = city.tradeOf(),
       N = city.N;
     if (!T || !N) return;
-    (T.crafts ??= {})[city.name] = this; // whom a farm asks for a plough or a cart
     const purse = this.#purse,
       ease = T.purses.ease({ id: city.name, kind: 'city' });
     let eaten = 0;

@@ -646,12 +646,21 @@ export class Thousand {
   #soon(i) {
     return jobOf(i) === 'guard' ? GUARD : i === KEEPER || i in DESKS || (i >= 700 && i < 705) ? 4 : AGAIN;
   }
+  // Before anybody's first hour, and not only once their own day comes: whom a farm asks for a plough or a cart, and whose households the great houses look at.
+  // Else the day after a game is opened goes another way than it would have.
+  known() {
+    const T = this.tradeOf();
+    if (!T) return;
+    (T.crafts ??= {})[this.name] = this.shops;
+    void this.bonds;
+  }
   // Every midnight (living.js). office(i): somebody who is appointed, and not simply followed by the next.
   goesOn(day, office = this.office) {
     const { s } = this,
       T = this.tradeOf();
     if (!T) return;
     this.office = office;
+    this.known();
     void this.hold;
     this.houses.step(floor(day));
     this.shops.step(floor(day));

@@ -182,6 +182,7 @@ export const DOES = {
   stores: { act: 'counts', they: 'counts what is in the store', why: { low: 'there is not much left in it', week: 'it is done every few days, and the mice do not say what they take' }, me: { low: 'I have counted it twice. It is less than it should be, and it is not my counting.', week: 'I count the sacks. The mice count them too, and we do not agree.' } }, // prettier-ignore
   splits: { act: 'split', they: 'splits wood for the house', why: { cold: 'it is cold, and the fire eats', low: 'there is hardly any cut' }, me: { cold: 'It warms twice, they say. I am still waiting for the first time.', low: 'There are three logs left. I can count them from bed.' } }, // prettier-ignore
   // ---- a farm
+  helps: { they: 'does the work of {of}', why: { ill: '{of} is ill' }, me: { _: '{of} is in bed. The hens do not know that. I have done ours, so I do these as well.' } }, // prettier-ignore
   waters: {
     they: 'fetches water',
     why: { empty: 'the pails are empty', trough: 'the trough is nearly dry' },

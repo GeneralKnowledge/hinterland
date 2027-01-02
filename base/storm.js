@@ -618,15 +618,18 @@ export class Storm {
       return true;
     }
     if (S.kind === 'up') {
-      // in at the foot of the tower beside the gate, and out at the top of the wall a little later
+      // in at the foot of the tower beside the gate, and out at the top of the wall a little later. Whoever has houses in the way of that looks for the steps that are nearest
       const { gate: g } = this,
         R = S.run,
         e = this.#near(R),
         q = this.at(R, e, 0),
         side = (q.x - g.x) * -g.nz + (q.z - g.z) * g.nx > 0 ? 1 : -1,
-        d = goes(g.x - g.nx * 7 - g.nz * side * (g.half + 2), g.z - g.nz * 7 + g.nx * side * (g.half + 2), 3);
-      if (d < 1.6 && (m.stairs = (m.stairs ?? 6 + 9 * r()) - 1 / 30) < 0)
-        Object.assign(m, { top: R, lift: 0, stairs: null, storms: { kind: 'holds', run: R, u: e, ours: true }, ...this.at(R, e, 0) }); // prettier-ignore
+        far = (S.t = (S.t ?? 0) + 1 / 30) > 12,
+        u = clamp((m.x - R.x) * R.ux + (m.z - R.z) * R.uz, 2, R.L - 2),
+        to = far ? this.at(R, u, R.in - 1.5) : { x: g.x - g.nx * 7 - g.nz * side * (g.half + 2), z: g.z - g.nz * 7 + g.nx * side * (g.half + 2) }, // prettier-ignore
+        d = goes(to.x, to.z, 3);
+      if ((d < (far ? 4 : 1.6) || S.t > 40) && (m.stairs = (m.stairs ?? 6 + 9 * r()) - 1 / 30) < 0)
+        Object.assign(m, { top: R, lift: 0, stairs: null, storms: { kind: 'holds', run: R, u: far ? u : e, ours: true }, ...this.at(R, far ? u : e, 0) }); // prettier-ignore
       return true;
     }
     if (S.kind === 'in') {

@@ -255,6 +255,11 @@ export class Sieges {
       trade.drop(won);
     }
   }
+  // Whether they are so close to the city they are going to that they would be seen from the wall.
+  before(p) {
+    const L = p.legs?.[p.leg];
+    return !p.homeward && !!this.#city(p) && !!L && p.leg === p.legs.length - 1 && this.trade.ways[L[0]].long - p.gone <= BEFORE; // prettier-ignore
+  }
   // Where the road that they came by reaches the wall.
   gate(p) {
     const { trade } = this,

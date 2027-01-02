@@ -855,7 +855,9 @@ export class Trade {
         this.borne.lies(p);
         continue;
       }
-      this.#mind(p, light);
+      // they stop before the wall, and do not walk up to it in the order they came along the road
+      if (p.horde && this.sieges.before(p)) this.conquest.storms(p);
+      else this.#mind(p, light);
     }
     for (const f of [...s.fights])
       if (!this.near(f.x, f.z)) {

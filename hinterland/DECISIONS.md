@@ -846,4 +846,6 @@ events are linked.
 - **A household has one number for life** and keeps it on the road and in the next place, if they all went together. Whoever goes alone and begins a house somewhere else begins a new household, which knows which one it came from.
 - **Every line says what it came of**: the lines before it, or in a word what the place's own book gives as the reason. What only happened before it is kept apart (`after`): it is not said to be the reason.
 - **Of the crowds of the two cities** only households and shops have lines; births, deaths and who moves next door are counted by the year.
+- **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
+- **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.

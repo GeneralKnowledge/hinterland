@@ -1,6 +1,6 @@
 // The book of every place (base/annals.js) in words, for tools/annals.mjs and whoever else reads what that wrote.
 const YEAR = 96,
-  WAY = { raid: 'soldiers burnt it', levy: 'called to arms', wild: 'went to live in the wild', robber: 'joined robbers', empty: 'nothing was left there', work: 'looked for work', hunger: 'hunger', 'to learn': 'went to learn a trade', heardof: 'had heard of the place', takenin: 'is taken in', camebegging: 'came begging', backagain: 'is back', bound: 'to learn there', wed: 'is married', moved: 'moved on', wentoff: 'just went', camefar: 'from a far land', nowelcome: 'was not made welcome', shutshop: 'the workshop is shut', openedup: 'opens a workshop', tookshop: 'takes over the workshop', leftthem: 'was left for somebody else' }; // prettier-ignore
+  WAY = { raid: 'driven out by soldiers', levy: 'called to arms', wild: 'went to live in the wild', robber: 'joined robbers', empty: 'nothing was left there', work: 'looked for work', hunger: 'hunger', 'to learn': 'went to learn a trade', heardof: 'had heard of the place', takenin: 'is taken in', camebegging: 'came begging', backagain: 'is back', bound: 'to learn there', wed: 'is married', moved: 'moved on', wentoff: 'just went', camefar: 'from a far land', nowelcome: 'was not made welcome', shutshop: 'the workshop is shut', openedup: 'opens a workshop', tookshop: 'takes over the workshop', leftthem: 'was left for somebody else' }; // prettier-ignore
 
 export class Telling {
   constructor({ book, names }) {

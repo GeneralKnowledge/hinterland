@@ -43,7 +43,8 @@ export class Household {
     const { village: V } = this.g,
       L = V?.ready && V.L;
     if (L && v.h.world.kept?.[v.h.id]) {
-      const own = L.ordinary?.s && [L.at.town, L.at.village].includes(V.at(v.h.id)) && L.b.day + V.from === date,
+      const own =
+          L.ordinary?.s && [L.at.town, L.at.village].includes(V.at(v.h.id)) && L.b.day + V.from === date,
         house = L.rest.house[V.at(v.h.id)] ?? {};
       return own ? { plan: L.ordinary.s.plan, home: p => L.home(p), house: h => house[h], who: p => V.number(p) } : null; // prettier-ignore
     }
@@ -85,7 +86,8 @@ export class Household {
       const they = other && goes(other);
       if (other && !they) continue; // they have been called away, and one cannot talk alone
       const { p, t } = me,
-        host = other && (x.at ?? day.home(x.p)) === day.home(x.p) && x.task in OTHER && (x.at || x.p > x.with),
+        host =
+          other && (x.at ?? day.home(x.p)) === day.home(x.p) && x.task in OTHER && (x.at || x.p > x.with),
         place = AT[x.task] ?? AT[other?.task] ?? [0, 1],
         q = this.#elsewhere(v, x) ?? this.#spot(v, i, host ? [place[0], OTHER[x.task]] : place),
         facing =

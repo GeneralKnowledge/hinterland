@@ -151,7 +151,9 @@ await p.evaluate(
       run(5);
       const { Barracks } = await import('/hinterland/js/barracks.js'),
         B = C.hours.sorts.find(q => q instanceof Barracks),
-        steps = [0, 1, 2, 3, 4, 5, 6].flatMap(d => [1, 2].flatMap(q => [0.05, 0.08, 0.095, 0.11, 0.125].map(t => [d, q, t]))),
+        steps = [0, 1, 2, 3, 4, 5, 6].flatMap(d =>
+          [1, 2].flatMap(q => [0.05, 0.08, 0.095, 0.11, 0.125].map(t => [d, q, t])),
+        ),
         first = Math.floor(C.now) + 1;
       // only those who have hours off by daylight are asked, a few moments of each: their ways are looked for one by one
       window.next = () => {
@@ -178,7 +180,13 @@ await p.evaluate(
             window.again = () => look(b, FAR);
             again();
             run(3);
-            return { task, name: m.p.name, yaw: typeof m.home.yaw, says: C.hours.says(m, 0), u: +(C.now % 1).toFixed(3) };
+            return {
+              task,
+              name: m.p.name,
+              yaw: typeof m.home.yaw,
+              says: C.hours.says(m, 0),
+              u: +(C.now % 1).toFixed(3),
+            };
           }
         }
         return null;
@@ -220,7 +228,10 @@ await p.evaluate(
           game.set({ x: t.x + 3, z: t.z + 3 });
           game.tend(0, true);
           run(30 * 30);
-          const o = lands.filter(l => l.villages.includes(v)).flatMap(l => l.people.list).find(o => o.p?.id === id);
+          const o = lands
+            .filter(l => l.villages.includes(v))
+            .flatMap(l => l.people.list)
+            .find(o => o.p?.id === id);
           if (!o) continue;
           window.again = () => look(o, FAR);
           again();

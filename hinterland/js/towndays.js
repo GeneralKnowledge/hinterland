@@ -3,12 +3,22 @@
 // has happened there are what they are. Which floor is dirty today and who likes whom follows from who they are and the date. So nothing of it is kept, and a town costs nothing
 // on a day on which nobody is near enough to see it: js/customs.js asks once a day for those that are.
 //   today(v, date, free)   [{ p, from, to, task, why, of, it, at, with, x }] as there; p and with are `p12`, a house is `h3`
-import { Ordinary } from '../../lives/ordinary.js';
+import { Ordinary } from 'lives/ordinary.js';
 import { rng, hash } from 'base/random.js';
 
 const { floor, min, max } = Math,
   OUT = new Set(['farmer', 'woodcutter', 'digger', 'gatherer', 'guard', 'merchant', 'leader']),
-  NEWS = { born: 1, married: 1, left: 1, died: 1, newcomers: 1, 'came home': 1, feud: 1, leads: 1, 'took the creed': 1 }, // what is talked about
+  NEWS = {
+    born: 1,
+    married: 1,
+    left: 1,
+    died: 1,
+    newcomers: 1,
+    'came home': 1,
+    feud: 1,
+    leads: 1,
+    'took the creed': 1,
+  }, // what is talked about
   LATELY = 4, // days
   GRIEF = 14,
   FRESH = 8;
@@ -44,13 +54,19 @@ class Town extends Ordinary {
       b = {
         day: date,
         is: k => by.has(k) || !!world.who?.(+k.slice(1)),
-        get: k => (k[0] === 'h' ? { trade: 'none' } : { name: (get(k) ?? world.who(+k.slice(1))).name, ill: !here.has(k) }),
+        get: k =>
+          k[0] === 'h'
+            ? { trade: 'none' }
+            : { name: (get(k) ?? world.who(+k.slice(1))).name, ill: !here.has(k) },
         members: h => houses.get(h) ?? [],
         place: () => v.h.id,
         w: {
           events: (world.s.log ?? [])
             .slice(-400)
-            .filter(e => NEWS[e.kind] && e.place === v.h.id && e.who?.[0] !== undefined && world.day - e.day < LATELY)
+            .filter(
+              e =>
+                NEWS[e.kind] && e.place === v.h.id && e.who?.[0] !== undefined && world.day - e.day < LATELY,
+            )
             .map(e => ({ id: e.id, w: 2, day: date, by: `p${e.who[0]}`, kind: e.kind })),
         },
       },
@@ -71,7 +87,8 @@ class Town extends Ordinary {
         known: () => b.w.events.map(e => ({ of: e.id })),
         has: () => 9,
         // those of one blood, and here and there somebody else
-        feel: (x, y) => (kin(x, y) ? 0.75 : 1.9 * (hash(min(get(x).id, get(y).id), max(get(x).id, get(y).id), 2333) - 0.5)),
+        feel: (x, y) =>
+          kin(x, y) ? 0.75 : 1.9 * (hash(min(get(x).id, get(y).id), max(get(x).id, get(y).id), 2333) - 0.5),
       };
     super(L);
     Object.assign(this, { v, world, q, by, houses, date, was });
@@ -113,7 +130,9 @@ class Town extends Ordinary {
       cold = world.season === 3 || (world.season === 0 && world.s.sky?.cold > 1),
       graves = v.h.graves;
     // their own dead, of whom the world remembers who they were
-    const dead = (p.parents ?? []).map(i => world.who?.(i)).find(o => o?.dead !== undefined && o.dead !== null);
+    const dead = (p.parents ?? [])
+      .map(i => world.who?.(i))
+      .find(o => o?.dead !== undefined && o.dead !== null);
     if (dead && graves && (q.graves ?? 0) > 0) {
       const long = world.day - dead.dead;
       if (long < GRIEF) want('grave', 'lately', 0.55, 1, { of: dead.name });

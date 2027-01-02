@@ -1287,9 +1287,6 @@ export class Street {
   earns(h, n) {
     this.#earns(h, n);
   }
-  spends(h, n) {
-    this.#spends(h, n);
-  }
   brought(o, by) {
     const { s } = this,
       h = s.houses[o.to];

@@ -30,7 +30,7 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['actor=soul/who place=node', 'pit recruit'],
     ['hit=soul/who place=node', 'pit fighter hurt'],
-    ['actor=soul/name place=node', 'came among them'],
+    ['actor=soul/name place=node', 'came among them|settled'],
     // a few things that stay the same thing (kept.js)
     ['actor=by/name gets=mind/other place=node', 'sold it on'],
     ['actor=by/name aim=mind/other about=/of place=node', 'would not sell it'],

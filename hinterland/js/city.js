@@ -1681,7 +1681,7 @@ export class City extends Part {
     this.hours.hands(st, l);
     this.hall.tellable(st, l);
     this.minster?.hands(st, l);
-    if (d > 4 || B.arms < 4) return l;
+    if (d > 4 || B.arms < 4 || this.g.life?.now?.serves?.(this.name)) return l; // whoever serves there asks for what they need (life/guard.js)
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
       if (!g.length) return this.onNews?.('Nobody saw you. In the morning they will count.');

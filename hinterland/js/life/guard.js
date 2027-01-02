@@ -9,7 +9,8 @@ import { hash } from 'base/random.js';
 import { ARMS } from 'base/arms.js';
 import { cities } from '../cities.js';
 import { D, wind } from '../asking.js';
-import { dress } from '../wares.js';
+import { WEAR } from 'base/crowd.js';
+import { dress, owns, strip } from '../wares.js';
 import { Worker, cap, floor, max, min, n1, round } from './worker.js';
 
 const WAGE = 0.6, // coin a day, as everybody else there has it (js/thousand.js)
@@ -86,6 +87,8 @@ export class Guard extends Worker {
       pals: [],
       w: lives({ craft: 'guard', who, day, tools: ['spear'] }),
     };
+    // a helmet comes with it, and goes again
+    if (!owns(g.st, WEAR.helmet)) ((g.st.wear |= WEAR.helmet), (s.helmet = true));
     return s;
   }
   // Somebody asks at the armoury whether they need anybody.
@@ -134,6 +137,9 @@ export class Guard extends Worker {
   get wage() {
     return this.s.rank ? MORE : WAGE;
   }
+  serves(city) {
+    return city === this.s.city;
+  }
   // The one of the thousand whom nobody needs to draw, because they are the one who looks.
   away(city, i) {
     return city === this.s.city && i === this.s.i;
@@ -142,7 +148,12 @@ export class Guard extends Worker {
     const { home } = this;
     this.pals();
     if (!this.s.duty) this.plan(this.day);
-    return { x: home.x, z: home.z, yaw: home.yaw + Math.PI, pitch: 0 };
+    return {
+      x: home.x + 2.5 * Math.sin(home.yaw),
+      z: home.z + 2.5 * Math.cos(home.yaw),
+      yaw: home.yaw + 0.7,
+      pitch: 0,
+    };
   }
   #trust(n) {
     this.s.trust = round(1e3 * clamp(this.s.trust + n)) / 1e3;
@@ -810,6 +821,7 @@ export class Guard extends Worker {
   over() {
     const { s, g, day, people, market } = this,
       spear = ARMS.findIndex(a => a.short === 'Spear');
+    if (s.helmet) strip(g.st, WEAR.helmet);
     g.st.arms = g.st.arms.filter(i => i !== spear);
     if (g.st.sword === spear) g.st.sword = g.st.arms[0] ?? 0;
     // the place is there, and somebody will have it: the one who was taught, if there is one (js/thousand.js)

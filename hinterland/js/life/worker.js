@@ -38,6 +38,10 @@ export class Worker {
   get name() {
     return this.s.name;
   }
+  // Whoever lives where they work carries nothing on their back.
+  get light() {
+    return D(this.home, this.g.st) < 300;
+  }
   get trade() {
     return this.g.roads.trade;
   }

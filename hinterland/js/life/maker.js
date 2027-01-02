@@ -136,7 +136,7 @@ export class Maker extends Worker {
   start() {
     this.city.lives(); // its streets have to be there before one of them is home
     const { x, z, yaw } = this.home;
-    return { x, z, yaw: yaw ?? 0, pitch: 0 };
+    return { x, z, yaw: (yaw ?? 0) + Math.PI / 2, pitch: 0 };
   }
   get kin() {
     return this.people.family(this.s.i).filter(i => i !== this.s.i);

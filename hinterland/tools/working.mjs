@@ -491,6 +491,8 @@ const all = {
     );
   },
 };
+// SAID=1: only what is said at the beginning, and a picture of it.
+if (process.env.SAID) for (const k in all) all[k] = async () => (console.log(await p.evaluate(([id, K]) => begin(id, K), [k, k[0].toUpperCase() + k.slice(1)])), look(k + '-start')); // prettier-ignore
 for (const k of only.length ? only : Object.keys(all)) await all[k]();
 await b.close();
 s.close?.();

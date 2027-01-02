@@ -1,6 +1,7 @@
 // A body as something that can be hit: where its head, trunk, arms and legs are this moment, and the weapon and the shield it holds. A blow or an
 // arrow is followed along its real way (blow, line) and stops at the first of them it meets. Bodies come from a Crowd (Crowd.solid) or a
 // Traveller (Fight makes one of itself).
+import { BOARD, TALL } from './rig.js';
 import { SHED } from './shed.js';
 import { PART, LANDS } from './moves.js';
 
@@ -37,10 +38,7 @@ const ENDS = [
   ['leg', -1, PART.footL, [-0.09, 0.04, 0.02], [-0.09, 0.035, -0.15], 0.042],
   ['leg', 1, PART.footR, [0.09, 0.04, 0.02], [0.09, 0.035, -0.15], 0.042],
 ];
-// Where the shield sits on the left forearm at rest, facing outwards; crowd.js draws it there.
-export const BOARD = { at: [-0.3, 1.0, 0], out: [-1, 0, 0], r: 0.33 };
-// A tall one hangs there across the arm: how far it goes up and down from the middle of the arm when that is held in front, and half its width.
-export const TALL = { up: 0.36, low: 0.76, wide: 0.33 };
+export { BOARD, TALL };
 // The thing in the right hand at rest, by GEAR: from and to. A spear stands beside its owner, the others point the way the hand does.
 export const HELD = {
   0: [

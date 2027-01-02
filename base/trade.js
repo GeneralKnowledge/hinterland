@@ -1462,6 +1462,8 @@ export class Trade {
       N = s.nodes[p.from],
       T = N?.trader;
     if (!T || [...p.men, ...(down?.men ?? [])].some(m => m.n === T.name && m.hp > 0)) return;
+    // nor while they lie hurt in a bed somewhere and another drove: of that, only the bed can tell
+    if (this.ledger?.get(e?.id)?.kind !== 'died of wounds' && this.borne.misses(T.name)) return;
     N.folk = Math.max(1, N.folk - 1);
     N.trader = null;
     N.lost = { name: T.name, day: this.day, by: known ? by : null };

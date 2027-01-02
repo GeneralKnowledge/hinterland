@@ -1739,7 +1739,9 @@ export class Trade {
     const { s } = this;
     if (g.tip && !s_party(s, g) && g.men.length > 1) {
       // somebody has told them of a cart (letters.js)
-      const c = this.passing(g, 2000).find(c => c.p.to === g.tip.to && (c.p.relief || (g.tip.food && c.p.load.food > 8)));
+      const c = this.passing(g, 2000).find(
+        c => c.p.to === g.tip.to && (c.p.relief || (g.tip.food && c.p.load.food > 8)),
+      );
       if (c && this.raid(g, c.i, c.m)) {
         const L = this.lofts[c.p.side];
         if (L) L.post.s.smell = Math.min(1, L.post.s.smell + 0.2); // how did they know?

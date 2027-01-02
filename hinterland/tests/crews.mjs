@@ -11,7 +11,9 @@ const { Trade } = await import('base/trade.js'),
   P = [['Ser', 'Mar', 'Dav', 'Cal', 'Tam', 'Hel', 'Nur', 'Zev'], ['ana', 'ek', 'is', 'ou', 'eth', 'ian', 'or', 'a', 'ina', 'us', 'el', 'ara', 'im', 'ede']]; // prettier-ignore
 export const OURS = ['wore the same cloth', 'speaks for them now', 'took off the cloth', 'broke the shutters', 'came to an understanding', 'told them which cart', 'sacks by night', 'sold it dear', 'bread in the quarter', 'paid for the music', 'took from their street', 'would not step aside', 'fought in the street', 'went over to them', 'shook hands on it', 'took the coin', 'waited in the dark', 'set it on fire', 'stirred the street', 'it had been the others', 'nobody had seen them', 'fetched from their beds']; // prettier-ignore
 export const land = (seed, kept = null, cities = ['meridian', 'hartholm']) => {
-  const trade = kept ? new Trade(set, new Ledger(kept.ledger), 0, kept.s) : new Trade(set, new Ledger({}), seed),
+  const trade = kept
+      ? new Trade(set, new Ledger(kept.ledger), 0, kept.s)
+      : new Trade(set, new Ledger({}), seed),
     folk = Object.fromEntries(cities.map((name, k) => [name, new Thousand({ name, look: 5 + k, trade: () => trade, called: q => P[0][Math.floor(q(5) * 8)] + P[1][Math.floor(q(6) * 14)] })])), // prettier-ignore
     deeds = [];
   residents({ village: null, countryfolk: null, farms: null, st: { bag: {} }, cities: cities.map(name => ({ name, side: trade.s.nodes[name].side, thousand: folk[name] })) }, trade); // prettier-ignore

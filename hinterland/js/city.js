@@ -389,7 +389,13 @@ const working = city => {
   const water = new Bearers(city);
   city.feeders = new Feeders(city);
   city.crewlife = new CrewLife(city);
-  return [new Clerks(city), city.crewlife, water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
+  return [
+    new Clerks(city),
+    city.crewlife,
+    water,
+    city.feeders,
+    new Urchins(city, (m, D) => water.has(m, D)?.[0].till),
+  ];
 };
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
@@ -1766,7 +1772,13 @@ export class City extends Part {
       people.tone(world, m.p, m),
       wild?.hood ?? m.hood,
       wild ? (guard ? GEAR.spear : -1) + (wild.worn ?? 0) : guard ? GEAR.spear + WEAR.helmet : -1,
-      wild ? wild.fit : o.cloth !== undefined ? inOne(m.i, fit, o.cloth) : band ? banded(fit, band.how, band.hue) : fit,
+      wild
+        ? wild.fit
+        : o.cloth !== undefined
+          ? inOne(m.i, fit, o.cloth)
+          : band
+            ? banded(fit, band.how, band.hue)
+            : fit,
       w,
     );
   }

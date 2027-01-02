@@ -9,6 +9,7 @@ import { drought, dry } from 'base/climate.js';
 
 const { hypot, floor } = Math,
   POOR = 4, // coin in a house
+  BAKED = new Set(['pies', 'candles']), // what somebody at home can have made this morning
   WARES = ['thread', 'a needle', 'an onion', 'salt', 'candles', 'a pot', 'a strap', 'lamp oil'];
 
 export function reason(city, m) {
@@ -101,11 +102,13 @@ function busy(city, m, o) {
     case 'hawk':
       return any([
         poor && to('trays', 'poor'),
-        old && to('trays', 'made', old, o.ware.one),
-        to('trays', 'left', null, o.ware.one),
+        old && BAKED.has(o.ware.what) && to('trays', 'made', old, o.ware.one ?? 'some candles'),
+        to('trays', 'left', null, o.ware.one ?? 'some candles'),
       ]);
     case 'errand':
       return any([old && to('sentout', 'word', old), to('sentout', 'paid')]);
+    case 'play':
+      return to('plays', 'child');
     case 'echo':
       return to('retells', 'penny');
     case 'sweep':

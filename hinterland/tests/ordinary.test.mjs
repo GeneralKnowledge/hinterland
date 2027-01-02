@@ -255,6 +255,38 @@ test('the clerk writes down what is open, copies what was judged, and sorts pape
   for (const t of ['petitions', 'copies', 'looksup', 'summons']) assert.ok(busy.includes(t), t);
   assert.ok(court.includes('attends') && !court.includes('summons'));
 });
+test('the record house, the scribe, the hall and the post have a day out of what has come in', () => {
+  const D = 12,
+    made = (kind, { box = [], log = [], last = [], died = [], matter = null, weekday = 2 } = {}) => {
+      const rules = {
+          weekday,
+          on: true,
+          local: id => id,
+          s: { matter },
+          street: { s: { d: D, people: { p: { h: 1 } }, log: died }, of: () => ({ home: 0 }), home: [{}], front: () => [3, 3], face: () => 0 }, // prettier-ignore
+          cases: { s: { open: [], last }, is: id => (id ? { name: 'Marek' } : null), record: () => [], trade: { day: D, s: { seed: 3 }, mail: { box: () => box, log: () => log } } }, // prettier-ignore
+        },
+        l = new Clerks({ name: 'hartholm', secs: 2100, offices: { door: () => ({ yaw: 0 }), front: () => [0, 0], rules } }).desk(kind, D); // prettier-ignore
+      for (const s of l) known(s, kind);
+      assert.equal(l[0].task, 'opens');
+      assert.equal(l.at(-1).task, 'closes');
+      for (const s of l) assert.ok(s.stay > 0 || s.until > 0, `${s.task} has no end`);
+      return l.map(s => s.task);
+    },
+    letter = { name: 'Orsa', other: 'Ilana', by: 'o', whom: 'p', kind: 'asks', day: 5, there: 11.5 };
+  for (const kind of ['records', 'scribe', 'hall', 'post']) made(kind);
+  assert.ok(made('records', { last: [{ id: 2, done: 10, thinks: 'p' }] }).includes('files'));
+  assert.ok(made('records', { died: [{ kind: 'died', name: 'Orsa', day: 11 }] }).includes('files'));
+  assert.ok(
+    !made('scribe').includes('writesfor') &&
+      made('scribe', { box: [{ ...letter, day: 11 }] }).includes('writesfor'),
+  );
+  const post = made('post', { box: [letter], log: [letter] });
+  for (const t of ['sortsletters', 'takesletter', 'looksfor']) assert.ok(post.includes(t), t);
+  assert.ok(!made('post').includes('takesletter'));
+  assert.ok(made('hall', { matter: { what: 'rent' } }).includes('announces'));
+  assert.ok(made('hall', { matter: { what: 'rent' }, weekday: 1 }).includes('benches'));
+});
 test('the towns have such days too: each thing has its reason, kin and the ill and the newly dead are in it, and it costs nothing where nobody is', async () => {
   const { World } = await import('base/world.js'),
     { houseOf } = await import('base/people.js'),

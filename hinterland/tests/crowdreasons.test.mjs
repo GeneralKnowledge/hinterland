@@ -43,7 +43,7 @@ test('whoever has an hour of their own is asked about that, and the crier and th
     return c.folk.map(m => reason(c, m));
   };
   const well = { kind: 'well' },
-    ware = { one: 'a pie' };
+    ware = { what: 'pies', one: 'a pie' };
   for (const [o, task] of [
     [{ as: 'bearer', s: well }, 'carrieswater'],
     [{ as: 'hawk', ware }, 'trays'],

@@ -322,6 +322,8 @@ export function menu(g) {
             ['Rain', 'rain'],
             ['Thunderstorm', 'storm'],
             ['Misty', 'misty'],
+            ['Fog', 'fog'],
+            ['Low cloud', 'low'],
             ['Snowfall', 'snow'],
             ['Clear, after snow', 'white'],
           ].map(([n, k]) => [
@@ -332,6 +334,14 @@ export function menu(g) {
             },
             () => skies.held && skies.kind === k,
           ]),
+          [
+            'An eclipse',
+            () => {
+              if (!g.darkened && g.sky.sun.y < 0.3) clock1(0.3);
+              g.darken();
+            },
+            () => g.darkened,
+          ],
         ],
       },
       {

@@ -8,6 +8,7 @@ const REGULAR = 705, // the first of the tavern's guests among the thousand
   MADE = { carpenter: 'spoon', cooper: 'cup', potter: 'cup', weaver: 'ribbon', mercer: 'ribbon' };
 export function company(tavern, T) {
   tavern.who ??= i => T.mind(REGULAR + i);
+  tavern.names ??= i => T.nameOf(REGULAR + i);
   const { cadgers: C } = tavern;
   if (!C) return;
   const one = p => ({ id: T.id(p), name: T.houses.person(p).name });

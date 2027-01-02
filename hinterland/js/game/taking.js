@@ -217,6 +217,7 @@ export function taking(g) {
       ...g.village.hands(st),
       ...g.law.hands(st),
       ...g.thieving.hands(st),
+      ...g.waifs.hands(st),
       ...g.company.hands(st),
       ...g.outcasts.hands(st),
       ...g.healing.brews(st),

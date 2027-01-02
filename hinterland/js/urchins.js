@@ -1,19 +1,19 @@
 // The children of a city, and whoever cries the news there. Twice a day somebody stands before the board inside each gate and says aloud what is on it
 // (commons.js: only what has really happened). Children stand and listen, and run off to say it again in the streets behind, for whoever gives them
 // something. Others go round with a tray or a basket, run with what somebody has bought, sweep before a shop, turn the spit by the tavern, or sit where the
-// better people come by. What each of them does stays the same from day to day; towards the evening most of them are let off, and play (base/games.js) wherever a
+// better people come by. Whoever has no door to go in by (astray.js) begs, cleans shoes, holds horses, and sleeps by the wall of an oven. What each of the others does stays the same from day to day; towards the evening most of them are let off, and play (base/games.js) wherever a
 // street leaves them room. cityday.js moves them. That they repeat the crier for a coin is made up; the rest is as it was.
 import { GAMES } from 'base/games.js';
 import { hash } from 'base/random.js';
 
-const { hypot, floor, min, max, sin, cos, round, PI } = Math,
+const { hypot, floor, min, max, sin, cos, round, atan2, PI } = Math,
   CRY = [0.13, 0.41], // when the crier begins
   LONG = 0.028, // and for how long
   HEAR = 11, // who stop and listen, at each board
   PLAY = 0.47, // when they are let off
   HOME = 0.6,
   // what falls to how many of them
-  LOT = [['hawk', 0.27], ['errand', 0.24], ['echo', 0.17], ['sweep', 0.13], ['beg', 0.08], ['play', 1]], // prettier-ignore
+  LOT = [['hawk', 0.27], ['errand', 0.24], ['echo', 0.17], ['sweep', 0.13], ['play', 1]], // prettier-ignore
   // use: what it is carried in; food: what one gets for a coin, if one can eat it
   WARES = [
     { what: 'pies', one: 'a pie', use: 'tray', food: 1, cry: ['Pies! Hot when I left!', 'There is meat in it. My aunt says that there is meat in it.', 'I have eleven left. If I eat one I have to say that somebody took it.'] }, // prettier-ignore
@@ -25,7 +25,6 @@ const { hypot, floor, min, max, sin, cos, round, PI } = Math,
     errand: ['I cannot stop. If it is cold when I get there I get nothing.', 'Up the hill with it, and down with the empty one. Every house here is up the hill.', 'I know forty doors. I know which of them have a dog.', 'He gave me a farthing and said not to run. Then he said to be quick.'], // prettier-ignore
     sweep: ['I sweep it over there, and the one over there sweeps it back.', 'One farthing for the front and one for the yard. Nobody ever wants the yard.', 'You have walked over it. I had just done that.'], // prettier-ignore
     spit: ['If it stops it burns on one side, and I get the burnt side.', 'You can smell it for nothing. I have been smelling it since it was light.', 'I do not turn it with this arm any more. This arm is for tomorrow.'], // prettier-ignore
-    beg: ['Something for my brother. He is behind the wall there. He is very small.', 'You have a kind face. I say that to everybody, but with you I looked first.', 'They walk faster here than at the church. But they have more.'], // prettier-ignore
     play: ['You are it!', 'It is our street until the lamps are out.', 'We are not allowed on the market, because of last time.', 'I am nine. I have worked all day. Now I am a horse.'], // prettier-ignore
     crier: ['I do not make it up and I do not leave it out. I only say it loudly.', 'The voice goes first and the legs go after it. I give it six more years.', 'They pay me by the board. If nothing has happened, I get the same. I have thought about that.'], // prettier-ignore
     hears: ['Sh. I want to hear this.', 'They say it the same way every time, whether it is a wedding or a war.', 'My eyes are not what they were. I come here for the ears.'], // prettier-ignore
@@ -40,7 +39,7 @@ export class Urchins {
   #plan(D) {
     const { city } = this;
     if (this.day === D && this.doors === city.doors) return;
-    if (this.doors !== city.doors) this.open = this.#open();
+    if (this.doors !== city.doors) ((this.open = this.#open()), (this.walls = null));
     Object.assign(this, { day: D, doors: city.doors, who: new Map(), games: [] });
     this.live.clear();
     const { folk, site } = city,
@@ -66,6 +65,11 @@ export class Urchins {
       const q = hash(m.i, 1, 2732);
       let u = 0,
         as = LOT.find(([, k]) => q < (u += k))[0];
+      const out = city.thousand?.astray.at(m.i);
+      if (out) {
+        this.who.set(m.i, { as: 'out', by: out, n: 0 });
+        continue;
+      }
       const o = { as, n: 0 };
       const s = spits.findIndex(s => kids.every(k => near(k.home, s) >= near(m.home, s)));
       if (s >= 0) ((as = o.as = 'spit'), (o.at = spits.splice(s, 1)[0]));
@@ -76,7 +80,7 @@ export class Urchins {
       if (as === 'hawk') o.ware = WARES[floor(hash(m.i, 2, 2732) * WARES.length)];
       this.who.set(m.i, o);
     }
-    this.#teams(kids, D);
+    this.#teams(kids.filter(m => this.who.get(m.i).as !== 'out'), D);
   }
   // Where whoever reads a board aloud stands, and which way: with their back to it.
   #before(b) {
@@ -111,27 +115,33 @@ export class Urchins {
     if (g.at !== day) ((g.at = day), (g.l = g.play(g.o, (day - floor(day)) * this.city.secs)));
     return g.l;
   }
+  // (x, z, r) => is there so much room there, with nothing built or put down?
+  #clear() {
+    const { city } = this,
+      { site } = city,
+      stands = [...(city.stalls ?? []), ...city.stand];
+    return (x, z, r) => {
+      if (stands.some(s => hypot(s.x - x, s.z - z) < r + 1.7) || site.water(x, z, 1) !== null) return false;
+      if (site.outside(x, z) > 0) return false;
+      const boxes = [...site.places.filter(p => !p.out), ...site.fill.gaps];
+      for (const b of boxes) {
+        if (hypot(b.x - x, b.z - z) > r + 40) continue;
+        const [u, v] = site.to(b, x, z);
+        if (hypot(max(0, Math.abs(u) - b.wide / 2), max(0, Math.abs(v) - b.deep / 2)) < r) return false;
+      }
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * 2 * PI;
+        if (city.quarter.over(x + r * cos(a), z + r * sin(a))) return false;
+      }
+      return true;
+    };
+  }
   // Places in the streets where nobody has put anything: { x, z, r: how much room there is }.
   #open() {
     const { city } = this,
       { site } = city,
       l = [],
-      stands = [...(city.stalls ?? []), ...city.stand],
-      clear = (x, z, r) => {
-        if (stands.some(s => hypot(s.x - x, s.z - z) < r + 1.7) || site.water(x, z, 1) !== null) return false;
-        if (site.outside(x, z) > 0) return false;
-        const boxes = [...site.places.filter(p => !p.out), ...site.fill.gaps];
-        for (const b of boxes) {
-          if (hypot(b.x - x, b.z - z) > r + 40) continue;
-          const [u, v] = site.to(b, x, z);
-          if (hypot(max(0, Math.abs(u) - b.wide / 2), max(0, Math.abs(v) - b.deep / 2)) < r) return false;
-        }
-        for (let i = 0; i < 9; i++) {
-          const a = (i / 9) * 2 * PI;
-          if (city.quarter.over(x + r * cos(a), z + r * sin(a))) return false;
-        }
-        return true;
-      };
+      clear = this.#clear();
     for (const [i, k] of site.net.knots.entries()) {
       if (l.length > 44) break;
       const q = hash(i, city.kind.look, 2734);
@@ -159,6 +169,12 @@ export class Urchins {
     const q = k => hash(m.i, k + 40 * (D % 89), 2735);
     if (!child)
       return CRY.map(t => ({ from: t - 0.07, till: t + LONG + 0.08, next: n => (n ? null : this.#board(o, t)), o })); // prettier-ignore
+    if (o.as === 'out') {
+      // all day and all night, and asleep where a wall is warm
+      const door = this.#wall(m),
+        up = 0.01 + 0.04 * q(6);
+      return [{ from: -0.1, till: 0.9, o, door, next: (n, t) => (n ? this.#out(o, m, t, k => q(8 + 5 * n + k)) : { ...door, until: up }) }]; // prettier-ignore
+    }
     const play = this.live.get(m.i),
       games = (n, t) => {
         if (!play || t.was.live || t.at > HOME - 0.04) return null;
@@ -189,6 +205,53 @@ export class Urchins {
       [x, z] = at(0.75 + r * cos(a), r * sin(a));
     return { x, z, look: at(0.75, 0), act: ['idle-listening', 'idle-foldarms', 'idle-subtle'][n % 3], until: t + LONG + 0.004 * hash(n, 4, 2736) }; // prettier-ignore
   }
+  // Where somebody sleeps who has no door: along a wall with room before it, as near to the tavern's oven as there is any. Those who belong together lie together.
+  #wall(m) {
+    const { thousand } = this.city,
+      l = (this.walls ??= this.#walls()),
+      n = max(0, thousand.astray.all.indexOf(thousand.who(m.i)));
+    return { ...l[n % l.length], act: 'sleeping' };
+  }
+  #walls() {
+    const { site } = this.city,
+      clear = this.#clear(),
+      by = site.place('tavern') ?? site.place('market'),
+      l = [];
+    for (const p of site.places.filter(p => !p.out && p.wide > 3).sort((a, b) => near(a, by) - near(b, by))) {
+      for (const [u, v, long] of [[-1, 0, p.deep], [1, 0, p.deep], [0, -1, p.wide]]) // prettier-ignore
+        for (let k = 0.8 - long / 2; k < long / 2 - 0.5 && l.length < 40; k += 0.9) {
+          const at = d => site.from(p, u * (p.wide / 2 + d) + (v && k), v * (p.deep / 2 + d) + (u && k)),
+            [x, z] = at(0.8),
+            [a, b] = at(0);
+          if (clear(x, z, 0.5) && clear(...at(1.9), 1)) l.push({ x, z, look: [a, b], yaw: atan2(x - a, z - b) });
+        }
+      if (l.length >= 40) break;
+    }
+    return l.length ? l : [{ x: by.x, z: by.z, yaw: 0 }];
+  }
+  // Somebody without a door.
+  #out(o, m, t, q) {
+    const { city } = this,
+      { site } = city;
+    if (t.at > HOME - 0.07 + 0.04 * hash(m.i, 5, 2735)) return null;
+    const market = site.place('market');
+    if (o.by === 'beg') {
+      const p = city.holy?.length && q(0) < 0.5 ? city.holy[floor(q(1) * city.holy.length)] : null;
+      return p && !city.minster
+        ? { x: p.x, z: p.z, yaw: p.yaw + PI, act: 'beg', stay: 120 + 90 * q(2) }
+        : { ...this.#busy(q, market, 90), act: 'beg', stay: 90 + 90 * q(2) };
+    }
+    if (o.by === 'horses') {
+      const p = [site.place('tavern'), site.place('stable')][floor(2 * q(0))] ?? market,
+        [x, z] = site.from(p, (q(1) - 0.5) * p.wide * 0.7, p.deep / 2 + 1.2 + q(2));
+      return { x, z, look: site.from(p, 0, p.deep / 2 + 9), act: q(3) < 0.5 ? 'idle-listening' : 'idle-subtle', stay: 60 + 60 * q(4) }; // prettier-ignore
+    }
+    const p = this.#busy(q, o.by === 'rags' ? m.home : market, o.by === 'rags' ? 130 : 80);
+    if (o.by === 'rags') return { ...p, act: 'pick-up', stay: 6 + 8 * q(5), carry: 'sack', back: 'sack', pace: 1 }; // prettier-ignore
+    return o.by === 'shine'
+      ? { ...p, act: q(6) < 0.7 ? 'kneel' : 'sit-ground-idle', stay: 80 + 80 * q(5) }
+      : { ...p, act: ['dance-charleston', 'dance-simple', 'idle-subtle'][floor(3 * q(5))], stay: 30 + 40 * q(6), pace: 1.6 }; // prettier-ignore
+  }
   // The nth thing somebody does that day. q: chance.
   #work(o, m, n, t, q, games) {
     const { city } = this,
@@ -199,12 +262,6 @@ export class Urchins {
       if (n) return null;
       const [x, z] = site.from(o.at, -1.6, -0.07);
       return { x, z, look: site.from(o.at, 0, -0.07), act: 'turnspit', until: PLAY };
-    }
-    if (o.as === 'beg') {
-      const p = city.holy?.length && q(0) < 0.5 ? city.holy[floor(q(1) * city.holy.length)] : null;
-      return p && !city.minster
-        ? { x: p.x, z: p.z, yaw: p.yaw + PI, act: 'beg', stay: 120 + 90 * q(2) }
-        : { ...this.#busy(q, city.site.place('market'), 90), act: 'beg', stay: 90 + 90 * q(2) };
     }
     if (o.as === 'sweep') {
       // before three shops near their own door, the same every day
@@ -261,6 +318,7 @@ export class Urchins {
     const play = this.live.get(m.i),
       day = this.city.now;
     if (o.as === 'hawk') return o.ware.cry[n % o.ware.cry.length];
+    if (o.as === 'out') return this.city.g.waifs?.says(this.city, m, n) ?? null;
     const as = play && m.does?.to?.live ? 'play' : o.as,
       l = SAYS[as];
     // the crier says it for nothing, but only as long as it is time
@@ -304,11 +362,7 @@ export class Urchins {
             9,
           );
         });
-      } else if (o.as === 'beg')
-        pay(`Give ${m.p.name} a coin`, () => {
-          this.#kind(m);
-          g.hint(`${m.p.name} looks at it on both sides, and then runs.`, 4);
-        });
+      }
     }
   }
   // They remember it, as everybody does (base/memory.js).

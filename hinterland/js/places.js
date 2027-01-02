@@ -16,6 +16,7 @@ import { hash } from 'base/random.js';
 import { told } from './told.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1),
+  part = day => ((day % 1) + 1) % 1,
   // the nth of the city's thousand, and what they do there. Regulars of the tavern follow on from REGULAR.
   STAFF = { 700: ['tavern', 'keeper'], 701: ['tavern', 'server'], 702: ['smithy', 'smith'], 703: ['smithy', 'striker'], 704: ['stable', 'ostler'] }, // prettier-ignore
   LEARNS = Object.fromEntries(Object.entries(PUPILS).map(([kind, q]) => [q.is, kind])), // whose body it is, if there is somebody who learns
@@ -45,6 +46,8 @@ const WHY = {
   cheat: () => ['Show me those dice. Show me!', 'They are the same dice as yours!'],
   grudge: () => ['You again. I have not forgotten.', 'Then come and remind me.'],
   plate: () => ['That was the last of it. That was mine.', 'It was in my bowl when I looked!'],
+  sponger: () => ['That is the fifth one I have bought you. The fifth!', 'I was about to. I was getting up!'],
+  trick: () => ['You knew it would come out like that.', 'Of course I knew. That is what a trick is.'],
   beer: () => ['What did you say about my mother?', 'I have never met your mother!'],
 };
 
@@ -205,6 +208,10 @@ export class Places {
         kind === 'smithy' && !W.hot ? l.at(-1) : l[h(1) < 0.65 ? 0 : 1 + Math.floor(h(2) * (l.length - 1))];
       return this.#in(kind, q, kind === 'smithy' && !W.hot ? 'idle-foldarms' : q.act, { high: q.high });
     }
+    // somebody who has something to sell goes from table to table with it
+    const X = W.tavern.s.night?.sells;
+    if (X && part > 0.5 && part < SHUT && i < REGULAR && this.#seller(X) === i)
+      return this.#in('tavern', this.of.tavern.plan.spots.brawl[1], 'idle-talking');
     if (i >= REGULAR && i < REGULAR + W.tavern.s.folk.length) return this.#guest(m, i - REGULAR, part, h, W);
     // whoever carries something here today
     for (const l of W.w.loads)
@@ -235,12 +242,19 @@ export class Places {
       }
     return null;
   }
+  // Which place in the city whoever sells there tonight has, or -1.
+  #seller(X) {
+    if (this.sells !== X) ((this.sells = X), (this.sold = this.city.thousand?.at(X.id) ?? -1));
+    return this.sold;
+  }
   #guest(m, n, part, h, W) {
     const { s } = W.tavern,
       N = s.night,
       plan = this.of.tavern.plan.spots,
       by = N && part > 0.45 && part < SHUT && N.who.includes(n);
     if (by) {
+      // whoever shows something stands up for it, in the middle
+      if (N.trick?.by === n && part >= N.trick.at - 0.04 && part < N.trick.at + 0.03) return this.#in('tavern', plan.brawl[0], { song: 'singing', goose: 'dance-charleston' }[N.trick.what] ?? 'idle-talking'); // prettier-ignore
       const f = N.fight;
       if (f?.done && (f.won === f.a ? f.b : f.a) === n && part > f.at) return null; // they have been taken home
       const d = N.dice.indexOf(n),
@@ -538,6 +552,11 @@ export class Places {
       if (h > 0.46 && T.s.night?.dice.length && Math.floor(this.city.now) === T.s.night.day && !this.fight)
         reach('tavern', at.dice.reduce((v, q) => v + q.x / at.dice.length, 0), at.dice.reduce((v, q) => v + q.z / at.dice.length, 0), 2.2, 'Sit down to the dice', () => this.city.g.inn.dice(this)); // prettier-ignore
     }
+    if (this.near.kind === 'tavern' && !this.fight) {
+      const label = this.city.g.inn.label?.(this),
+        [q] = this.of.tavern.plan.spots.hearth;
+      if (label) reach('tavern', q.x, q.z, 2.4, label, () => this.city.g.inn.room(this));
+    }
     if (this.near.kind === 'smithy' && h < 0.62)
       reach('smithy', 4.4, 0, 2.6, 'See what the smith has', () => this.city.g.trade('smith', this.word('smithy'), this.counter())),
         reach('smithy', 0.2, -4.6, 1.8, 'See what the smith has', () => this.city.g.trade('smith', this.word('smithy'), this.counter())); // prettier-ignore
@@ -610,7 +629,12 @@ export class Places {
         return 'There is no beer. There is a cask on its way, they say. They have been saying it since noon.';
       const e = T.s.log.at(-1);
       if (e && W.trade.day - e.day < 4 && n % 2 === 0)
-        return `${T.name(e.a)} and ${T.name(e.b)} went at it ${W.trade.day - e.day < 1 ? 'tonight' : 'the other night'}. ${{ debt: 'Money.', cheat: 'Dice.', grudge: 'They have been at it for weeks.', beer: 'Nobody knows what about, least of all them.' }[e.why]} ${T.name(e.won)} walked home.`;
+        return `${T.name(e.a)} and ${T.name(e.b)} went at it ${W.trade.day - e.day < 1 ? 'tonight' : 'the other night'}. ${{ debt: 'Money.', cheat: 'Dice.', grudge: 'They have been at it for weeks.', plate: 'It was about the last bowl.', sponger: 'One of them never buys.', trick: 'It was a bet. It is always a bet.', beer: 'Nobody knows what about, least of all them.' }[e.why]} ${T.name(e.won)} walked home.`;
+      const N = T.s.night,
+        owes = T.s.folk.filter(p => p.slate > 3).sort((a, b) => b.slate - a.slate)[0];
+      if (T.s.you.bill > 2 && n % 3 === 0) return `There are ${T.s.you.bill} strokes here under “stranger”. I do not know many strangers.`; // prettier-ignore
+      if (owes && n % 3 === 1) return `${T.name(owes.i)} has ${owes.slate} on the slate. I have stopped saying it aloud. I point.`; // prettier-ignore
+      if (N?.trick?.went === 'well' && Math.floor(this.city.now) === N.day && n % 3 === 2 && part(this.city.now) > N.trick.at) return `Did you see ${N.trick.name}? I have seen it forty times. I still look.`; // prettier-ignore
       return one(LINES[job]);
     }
     if (job === 'smith' && !W.hot)
@@ -632,6 +656,7 @@ export class Places {
       top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
     if (you.owes[i] && n % 2 === 0) return `You owe me ${you.owes[i]}. I am only saying it.`;
     if (you.owed[i] && n % 2 === 0) return `I know, I know. ${you.owed[i]}. When I am paid.`;
+    if (p.slate > 2 && n % 4 === 3) return `I am drinking on the slate. It is the same beer. It only tastes of ${T.name(-5)}.`; // prettier-ignore
     const g = top(p.grudge),
       o = top(p.owes);
     if (n % 3 === 1 && g && g[1] > 0.3)

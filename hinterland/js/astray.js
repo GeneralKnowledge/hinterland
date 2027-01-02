@@ -375,8 +375,72 @@ export class Astray {
     }
     const home = city.orphanage;
     if (home === null || H.of.get(p) === home) return;
-    this.#note('taken in', p, { for: 'judge', of: null });
+    this.#note('given a bed', p, { for: 'judge', of: null });
     H.joins(p, home);
+  }
+  // ---- whoever is playing
+  // Is there a bed for them, and would they go: null, 'full', 'ran' (from there), 'none' (no such house), 'old'.
+  nobed(p) {
+    const { city } = this,
+      h = city.orphanage !== null && city.hold.homes[city.orphanage];
+    if (!h) return 'none';
+    if (this.H.age(p) >= GROWN) return 'old';
+    if (this.s.folk[p]?.why === 'ran') return 'ran';
+    return this.#beds(h) < 1 + this.#own(p).length ? 'full' : null;
+  }
+  // They are brought to that door.
+  brought(p) {
+    const l = [p, ...this.#own(p)];
+    this.#note('given a bed', p, { for: 'you', n: l.length, by: this.city.id(p), to: 'you', w: 1 });
+    this.#felt(l, { did: 'was brought', to: 'you', living: 1, thing: 'a bed', good: 0.8, relief: 0.9 });
+    for (const k of l) this.H.joins(k, this.city.orphanage);
+  }
+  // A shop that would take them, if somebody put in a word: { i, name, craft }, or null.
+  master(p) {
+    const { city } = this,
+      i = this.H.age(p) >= 10 && this.H.age(p) < GROWN ? city.shops.place(() => this.#dice(p, this.day)) : null;
+    return i === null ? null : { i, name: city.nameOf(i), craft: city.shops.craft(i) };
+  }
+  // n: what whoever has the shop gets for it.
+  spokenfor(p, { i, name, craft }, n) {
+    const { city } = this;
+    city.pay(city.mind(i), n);
+    this.#note('put to a trade', p, { what: craft, of: name, to: city.mind(i), for: 'you', w: 1 });
+    this.#felt([p], { did: 'was given', to: 'you', living: 1, thing: 'work', good: 0.8, relief: 0.8 });
+    city.shops.binds(i, p);
+  }
+  // Would they put a hand into the purse of somebody they do not know who is standing there? 0 to 1, for one day.
+  nerve(p) {
+    const e = this.s.folk[p];
+    if (!e || this.H.age(p) < 7 || this.T.lives.feels(this.city.id(p), 'you') > 0.1) return 0;
+    const { bold, kind } = this.nature(p);
+    return max(0, min(1, 0.15 + 0.12 * min(4, e.thin) + 0.35 * bold - 0.25 * kind - 0.15 * min(2, this.#record(p))));
+  }
+  // They have had it out of that purse. Gives { n, felt }.
+  lifts(p, bag) {
+    const { quick } = this.nature(p),
+      n = max(1, min(6, round(bag.coin * (0.06 + 0.1 * this.r())))),
+      felt = this.r() < 0.62 - 0.4 * quick - 0.02 * min(8, this.s.hand[p] ?? 0);
+    bag.coin -= n;
+    this.city.real(p).coin += n;
+    this.s.hand[p] = (this.s.hand[p] ?? 0) + 1;
+    if (this.s.folk[p]) this.s.folk[p].n++;
+    return { n, felt };
+  }
+  // What of it is still there.
+  back(p, n, bag) {
+    const o = this.city.real(p),
+      k = min(n, floor(o.coin));
+    o.coin -= k;
+    bag.coin += k;
+    return k;
+  }
+  // Somebody of them, as whoever stands before them sees it: { why, n: how many they are, small: the name of a little one with them, age, days }.
+  tells(p) {
+    const e = this.s.folk[p],
+      l = this.H.house(p)?.f.filter(k => k !== p) ?? [],
+      small = l.find(k => this.H.age(k) < 9);
+    return { why: e?.why ?? 'full', n: l.length, small: small ? this.H.person(small).name : null, age: floor(this.H.age(p)), days: this.day - (e?.day ?? this.day) }; // prettier-ignore
   }
   // Somebody has them in their house from now on, and those who belong to them if there is room. how: 'let', 'kin', 'home', 'heart'.
   #in(p, id, how, q) {
@@ -385,7 +449,7 @@ export class Astray {
       l = [p, ...this.#own(p)];
     if (h.f.length + l.length > 9) return false;
     const by = q ?? H.head(h);
-    this.#note('taken in', p, { for: how, n: l.length, of: H.person(by).name, to: city.id(by), w: how === 'let' ? 2 : 1 }); // prettier-ignore
+    this.#note('given a bed', p, { for: how, n: l.length, of: H.person(by).name, to: city.id(by), w: how === 'let' ? 2 : 1 }); // prettier-ignore
     this.#felt(l, { did: 'was brought', thing: how === 'home' ? 'home' : H.person(by).name, good: 0.8, relief: 0.9 });
     for (const k of l) H.joins(k, id);
     H.notes(h, 'taken in', H.person(p).name);
@@ -453,7 +517,7 @@ export class Astray {
     if (!h || this.#beds(h) < 1 || this.r() > 0.012 || this.T.purses.of(city.name) < 15) return;
     const p = this.all.filter(p => H.age(p) < 11 && this.s.folk[p]?.why !== 'ran').sort((a, b) => H.age(a) - H.age(b))[0]; // prettier-ignore
     if (!p) return;
-    this.#note('taken in', p, { for: 'bed' });
+    this.#note('given a bed', p, { for: 'bed' });
     for (const k of [p, ...this.#own(p)]) H.joins(k, id);
   }
   // Those who have grown up out there. Most of them find something to do. Some have been able to do something for years, and go on with it.

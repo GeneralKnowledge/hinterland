@@ -128,6 +128,7 @@ import { Wild } from './wild.js';
 import { Watch } from './watch.js';
 import { Law } from './law.js';
 import { Thieving } from './thieving.js';
+import { Waifs } from './waifs.js';
 import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { Teach } from './game/teach.js';
@@ -390,6 +391,7 @@ g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
 join(g, { thieving: new Thieving(g) }); // creeping, purses, and other people's chests
+join(g, { waifs: new Waifs(g) }); // the children of the streets, and a hand in one's own purse
 join(g, { company: new Company(g) }); // the thieves of a city, if there are any
 news(g);
 join(g, saving(g));

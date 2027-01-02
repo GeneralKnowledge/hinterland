@@ -57,7 +57,7 @@ function town(id, sorts) {
 // Everybody through day D: each(m, u, o, was) twice a second for whoever has something on.
 function live(c, D, each) {
   const was = new Map();
-  for (let u = -0.09; u < 0.68; u += 0.5 / SECS) {
+  for (let u = -0.09; u < 0.78; u += 0.5 / SECS) {
     c.now = D + u;
     for (const m of c.folk) {
       c.hours.left = 9;
@@ -79,7 +79,7 @@ const steps = (m, u, o, was, most = 2.6) => {
   );
   if (o.act && !o.go) assert.ok(o.act in USES || MOVES.test(o.act), o.act);
 };
-const MOVES = /^(idle|sit|kneel|clapping|cheer|jump|dance|interact|pick-up|fixing)/;
+const MOVES = /^(sleeping|idle|sit|kneel|clapping|cheer|jump|dance|interact|pick-up|fixing)/;
 for (const id of ['meridian', 'hartholm'])
   test(`${id}: water is carried in every morning and evening`, () => {
     const c = town(id, [Bearers]),
@@ -105,14 +105,19 @@ for (const id of ['meridian', 'hartholm'])
 for (const id of ['meridian', 'hartholm'])
   test(`${id}: children have work, hear the crier, and play in the evening`, () => {
     const c = town(id, [Bearers, Urchins]),
+      // some of them have no door to go in by (js/astray.js)
+      OUT = { 522: 'beg', 541: 'shine', 563: 'horses', 580: 'rags', 601: 'tumble', 619: 'beg' },
+      slept = new Set(),
       kids = c.hours.sorts[1],
       does = {},
       heard = new Set(),
       told = new Set();
     let play = 0,
       n = 0;
+    c.thousand = { astray: { at: i => OUT[i] ?? null, all: Object.keys(OUT) }, who: String };
     live(c, 40, (m, u, o, was) => {
-      steps(m, u, o, was, 4.6);
+      if (!(m.i in OUT) || (was && u > -0.05)) steps(m, u, o, was, 4.6); // (they are still there from the day before)
+      if (u > 0.66 && m.i in OUT && o.act === 'sleeping') slept.add(m.i);
       const w = c.hours.now(m, 40 + u),
         as = w.o.as;
       if (o.hid) return;
@@ -122,11 +127,12 @@ for (const id of ['meridian', 'hartholm'])
         if (hypot(o.x - b.x, o.z - b.z) < 6) heard.add(m.i);
       }
       if (as === 'echo' && o.act === 'cry') told.add(m.i);
-      if (u > 0.54 && u < 0.56 && m.job === 'child') (n++, m.does.to?.live && !o.hid && play++);
+      if (u > 0.54 && u < 0.56 && m.job === 'child') !(m.i in OUT) && (n++, m.does.to?.live && !o.hid && play++);
     });
     const many = Object.fromEntries(Object.entries(does).map(([k, s]) => [k, s.size]));
     if (process.env.SAY) console.log(id, many, heard.size, told.size, (play / n).toFixed(2), kids.games.map(g => g.name + g.o.n).join(' '), c.stand.filter(s => s.what === 'spit').length); // prettier-ignore
-    for (const [k, least] of Object.entries({ hawk: 12, errand: 12, echo: 8, sweep: 5, beg: 3, spit: 1, crier: 2, hears: 8 })) assert.ok(many[k] >= least, `${k}: ${many[k]}`); // prettier-ignore
+    for (const [k, least] of Object.entries({ hawk: 12, errand: 12, echo: 8, sweep: 5, out: 6, spit: 1, crier: 2, hears: 8 })) assert.ok(many[k] >= least, `${k}: ${many[k]}`); // prettier-ignore
     assert.ok(heard.size > 5 && told.size > 7, 'who was there says it again');
+    assert.ok(slept.size > 3, `${slept.size} of them lie down by a wall when everybody else goes home`);
     assert.ok(play / n > 0.4, 'and then they play');
   });

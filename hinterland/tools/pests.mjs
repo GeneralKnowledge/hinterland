@@ -11,7 +11,9 @@ const say = (ok, what) => {
   console.log(`${ok ? 'fine ' : 'FAULT'} ${what}`);
   if (!ok) process.exitCode = 1;
 };
-const p = await (await b.newContext({ viewport: { width: 800, height: 500 } })).newPage();
+const p = await (
+  await b.newContext({ viewport: { width: 800, height: 500 }, deviceScaleFactor: +(process.env.SCALE ?? 1) })
+).newPage();
 p.on('pageerror', e => say(false, e.stack));
 p.on('console', m => m.type() === 'error' && say(false, m.text()));
 // nothing is drawn but the pictures: the machine that tries this has no graphics card
@@ -102,8 +104,11 @@ say(await p.evaluate(h => game.life.now.L.has(h, 'cat') === 1, who.h), 'there is
 const cat = await p.evaluate(h => { const c = game.yard.farm.shown.find(b => b.kind === 'cat' && b.id?.startsWith(h + '.')); return c && { id: c.id, x: c.x, z: c.z }; }, who.h); // prettier-ignore
 say(!!cat, 'and in the yard to be seen');
 if (cat) {
-  await p.evaluate(({ x, z }) => { const a = 0.8, d = 2.6; game.st.first = true; game.set({ x: x + d * Math.sin(a), z: z + d * Math.cos(a), yaw: a, pitch: -0.45 }); run(1); }, cat); // prettier-ignore
-  await look('4-cat');
+  // from four sides, for something may stand before it
+  for (let i = 0; i < 4; i++) {
+    await p.evaluate(({ id, a }) => { const { x, z } = game.yard.farm.shown.find(b => b.id === id), d = 2.2; game.st.first = true; game.set({ x: x + d * Math.sin(a), z: z + d * Math.cos(a), yaw: a, pitch: -0.6 }); run(1); }, { id: cat.id, a: 0.8 + i * 1.57 }); // prettier-ignore
+    await look(`4-cat-${i}`);
+  }
 }
 const door = await p.evaluate(h => { const d = game.village.door(h); game.set({ x: d.x, z: d.z }); run(2); game.life.now.hands(game.st).find(o => /Your house/.test(o.label))?.act(); return page(); }, who.h); // prettier-ignore
 say(/The cat has found out/.test(door), 'the page of the house says so');

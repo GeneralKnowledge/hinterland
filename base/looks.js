@@ -46,7 +46,23 @@ export const DYES = [
 ];
 // How the numbers are put together; hair and rich in glsl-folk.js take them apart in this order.
 export const HAIR = [['cut', 3], ['beard', 3], ['grey', 4], ['form', 3], ['on', 1]], // prettier-ignore
-  RICH = [['motif', 3], ['metal', 2], ['thread', 3], ['marks', 2], ['free', 10], ['dress', 1]]; // prettier-ignore
+  RICH = [['motif', 3], ['metal', 2], ['thread', 3], ['marks', 2], ['hat', 4], ['suit', 2], ['wig', 2], ['robe', 2], ['dress', 1]]; // prettier-ignore
+// What kind of hat (tailoring.js has their shapes): 1 to 5 anybody's, from 6 on a city's or a rich house's.
+export const HAT = {
+    flat: 1,
+    felt: 2,
+    pointed: 3,
+    fur: 4,
+    knit: 5,
+    round: 6,
+    tall: 7,
+    roll: 8,
+    steeple: 9,
+    cocked: 10,
+  },
+  SUIT = { plain: 1, chain: 2 }, // coat, waistcoat and breeches; chain: with something on a chain in its pocket
+  WIG = { short: 1, full: 2 },
+  ROBE = { black: 1, scarlet: 2 };
 const pack = (l, o) => l.reduce(([v, at], [k, bits]) => [v + (o[k] ?? 0) * at, at * 2 ** bits], [0, 1])[0],
   clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   // who has to read or to see something small
@@ -70,10 +86,10 @@ export const heeds = (id, firm) => hash(id, 9, 2312) < 0.35 + 0.65 * firm;
 
 // id: their number. trade, rank, age, she: as in clothes.js. guard: they are one; own: of those who stand beside whoever rules.
 // mode: the fashion where they live, as Fashion.mode has it, or none. set: { beard, form, hair, pieces, colour, motif, metal, thread, marks, crown, cares, dress }: looks of
-// their own. Comes back as { look: [hair, pieces, colour, rich], what the graphics card gets, and cut, beard, grey, pieces in words' stead }.
+// their own. law: they are in the robe of a court; hat, suit, wig, robe: what clothes.js has given them of tailoring.js. Comes back as { look: [hair, pieces, colour, rich], what the graphics card gets, and cut, beard, grey, pieces in words' stead }.
 export function styled(
   id,
-  { trade, rank = 0.4, age = 30, she = false, guard = false, own = false, armed = false, mode, set } = {},
+  { trade, rank = 0.4, age = 30, she = false, guard = false, own = false, armed = false, mode, set, law = false, hat = 0, suit = 0, wig = 0, robe = 0 } = {}, // prettier-ignore
 ) {
   const h = k => hash(id, k, 2312),
     { grey, bald } = turning(id, { age, she, cares: set?.cares }),
@@ -102,6 +118,8 @@ export function styled(
     if (age < 20 && beard > 1) beard = 1;
   }
   let pieces = set?.pieces ?? 0;
+  if (law) pieces = 0; // the robe is enough
+  if (pieces & (FINERY.crown | FINERY.circlet | FINERY.plume)) hat = 0;
   const reads = READS[trade] ?? (rank > 0.7 ? 0.12 : 0);
   if (armed) pieces &= ~(FINERY.plume | FINERY.mantle | FINERY.ruff);
   if (!armed && rank > 0.4 && h(7) < reads * (age > 44 ? 1 : age > 25 ? 0.18 : 0)) pieces |= FINERY.glasses;
@@ -112,12 +130,15 @@ export function styled(
     form: set?.crown ?? 0,
     on: 1,
     pieces,
-    motif: set?.motif ?? 0,
+    motif: law ? 0 : (set?.motif ?? 0),
     metal: set?.metal ?? 0,
-    thread: set?.thread ?? 0,
+    thread: law ? 0 : (set?.thread ?? 0),
     marks: clamp(set?.marks ?? 0, 0, 3),
-    free: 0, // the hats and suits come there
-    dress: +(!!set?.dress && she && age >= 20 && !armed), // for grown women only, whatever `set` says
+    hat,
+    suit,
+    wig,
+    robe,
+    dress: +(!!set?.dress && she && age >= 20 && !armed && !law), // for grown women only, whatever `set` says
   };
   return { ...o, look: [pack(HAIR, o), pieces, set?.colour ?? 0, pack(RICH, o)] };
 }

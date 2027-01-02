@@ -169,6 +169,11 @@ test('a dress is for grown women, and everybody else there is dressed well too',
       girl = outfit(id, { trade: TRADE, sex: 1, age: 19, rank: 0.8 }),
       plain = outfit(id, { trade: 'spinner', sex: 1, age: 27 });
     assert.ok(she.dress && she.kit & KIT.gown && !(she.kit & KIT.apron) && she.worn === 0);
+    for (const o of [{}, { warm: -1 }, { mode: { suits: 1 } }])
+      for (const sex of [0, 1]) {
+        const { fit } = outfit(id, { trade: TRADE, sex, age: 27, rank: 0.8, ...o });
+        assert.equal(Math.floor(fit[7] / 1024) % 1024, 0, 'no hat, suit, wig or robe with it');
+      }
     assert.ok(!he.dress && he.motif && !girl.dress && !girl.motif && !plain.dress);
   }
   assert.equal(sexOf({ name: 'Ilana' }), 1);

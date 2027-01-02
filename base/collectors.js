@@ -73,7 +73,7 @@ export class Collectors {
       else {
         if (trade.node[p.node]) c.node = p.node; // they have moved, and it went with them on the cart
         c.kin = trade.residents.kin(id).slice(0, 5).map(k => k.id); // prettier-ignore
-        this.#finds(c, n, day);
+        this.#finds(id, c, n, day);
       }
     }
     const l = this.at(n.id);
@@ -89,7 +89,7 @@ export class Collectors {
     if (!l.length) return;
     const p = l[floor(this.r() * l.length)],
       c = (this.s[p.id] = { node: n.id, name: p.name, since: day, kin: [], has: {}, twice: {} });
-    for (let i = 0; i < 4; i++) this.#finds(c, n, day);
+    for (let i = 0; i < 4; i++) this.#finds(p.id, c, n, day);
     const first = Object.keys(c.has)[0];
     // nobody begins with nothing, and in winter there is nothing
     if (!first) return void delete this.s[p.id];
@@ -103,7 +103,7 @@ export class Collectors {
     if (n.land === 'sand') return (K.sand ?? 0) + 0.5 * (K.home ?? 0);
     return wood * (K.wood ?? 0) + (1 - wood) * (K.open ?? 0) + 0.4 * (K.wet ?? 0) + (K.home ?? 0);
   }
-  #finds(c, n, day) {
+  #finds(id, c, n, day) {
     const u = (((day % YEAR) + YEAR) % YEAR) / YEAR;
     for (const k of NAMES) {
       const K = CREATURES[k];
@@ -116,7 +116,7 @@ export class Collectors {
         day,
       });
       this.#puts(c, o);
-      if (o.odd) this.#note('found a rare one', c, n, { name: c.name, what: k, w: 1 });
+      if (o.odd) this.#note('found a rare one', c, n, { by: id, name: c.name, what: k, w: 1 });
     }
   }
   // On the shelf if it is the finest they have had; and what was there, or is no better, is there to be swapped.
@@ -169,7 +169,8 @@ export class Collectors {
       return;
     }
     const near = Object.entries(this.s).find(([k, o]) => this.is(k) && D(trade.node[o.node] ?? n, n) < GOES);
-    if (!near) return void this.#note('put the collection out', c, n, { name: heir?.name, ...say });
+    if (!near)
+      return void this.#note('put the collection out', c, n, { by: heir?.id, name: heir?.name, ...say });
     for (const o of [...Object.values(c.has), ...Object.values(c.twice)]) this.#puts(near[1], o);
     this.#note('had the collection after them', near[1], n, {
       by: near[0],

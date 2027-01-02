@@ -10,6 +10,7 @@ const C = await import('base/cabinet.js'),
   { KINDS, Butterflies } = await import('base/butterflies.js'),
   { Small } = await import('base/small.js'),
   { Cabinet } = await import('hinterland/js/cabinet.js'),
+  { known } = await import('base/roles.js'),
   { told } = await import('hinterland/js/told.js'),
   { CREATURES, NAMES, caught, fares, grow, refuses, tunnels, worth } = C,
   bad = s => /undefined|null|NaN|\[object/.test(s);
@@ -104,6 +105,7 @@ test('people collect by themselves: they find, swap, pay for what they lack, and
   assert.equal(end.length, 1, 'it is seen to once');
   assert.ok(!K.s[id]);
   for (const e of deeds.filter(e => /collection|shelf|swap|rare one/.test(e.kind))) assert.ok(!bad(told(e, name)), told(e, name)); // prettier-ignore
+  for (const kind of new Set(deeds.filter(e => /collection|shelf|swap|rare one/.test(e.kind)).map(e => e.kind))) assert.ok(known(kind), `who is who in “${kind}”`); // prettier-ignore
   const saved = copy(trade.s.shelves);
   assert.deepEqual(saved, trade.s.shelves, 'plain data');
 });

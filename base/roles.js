@@ -19,6 +19,12 @@ const WHO = 'soul/name', // whoever `name` is
       'went off|helped themselves|raised the alarm|odd|befriended|told a dream|planted|first crop|ate it|set out for it|saying|saying at court|ill luck|lost their luck|set out for a word',
     ],
     ['actor=by/name place=node gets=mind/of', 'came to light'],
+    // those who collect small creatures (collectors.js)
+    ['actor=by/name place=node', 'began a collection|found a rare one|bought one for the shelf'],
+    ['actor=by/name gets=to/of place=node', 'swapped'],
+    ['actor=by/name hit=to/of place=node', 'would not swap'],
+    ['actor=by gets=to/name place=node', 'was given one for the shelf|swapped with you'],
+    ['actor=by/name owner=/of place=node', 'kept the collection|had the collection after them|put the collection out'],
     ['actor=soul/who place=node', 'pit recruit'],
     ['hit=soul/who place=node', 'pit fighter hurt'],
     ['actor=soul/name place=node', 'came among them'],

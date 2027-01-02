@@ -1,6 +1,7 @@
 // What one sees from the street of the work done in the rooms between the houses (infill.js, USES): a counter let down, casks, wet cloth, a fire at the back.
 // Drawn against the front, in its own frame: x along the wall from one corner, z out of the street into the wall, the ground at 0. Nothing stands out
 // further than somebody's elbow, because the ways here have no room for more; what is wider hangs over people's heads.
+import { pot } from 'base/awning.js';
 import { WOOD, IRON, STRAW, DAUB, GLOW, BURNT } from 'base/homes.js';
 import { put, stick, sack, bucket, rag } from 'base/goods.js';
 import { cask, woven, FRUIT } from 'base/stores.js';
@@ -32,10 +33,13 @@ function counter(f, x, W, q, dyes, what) {
   for (let i = 0; i < n; i++) {
     const p = put(f, x - W / 2 + ((i + 0.5) * W) / n, 0.94, -0.25, 0.6 * (q(50 + i) - 0.5));
     if (q(60 + i) < 0.15) continue;
-    if (what === 'food') woven(p, q(70 + i), { form: ['punnet', 'flat', 'trug'][floor(3 * q(75 + i))], holds: FRUIT.autumn[floor(3 * q(80 + i))], size: 0.75, plain: true }); // prettier-ignore
-    else if (what === 'bread') p.block(0, 0, 0, 0.3, 0.13, 0.2, { ...rag(0), tx: 0.7, tz: 0.6 }).block(0.04, 0.12, 0.02, 0.26, 0.11, 0.18, { ...rag(14), tx: 0.6, tz: 0.6 }); // prettier-ignore
-    else if (q(3) < 0.5) p.block(0, 0, 0, 0.32, 0.08 + 0.18 * q(85 + i), 0.3, rag(dyes[floor(q(90 + i) * dyes.length)])); // prettier-ignore
-    else p.block(0, 0, 0, 0.17, 0.16 + 0.1 * q(85 + i), 0.17, { mat: DAUB, ...no, tx: 1.35, tz: 1.35 }).block(0, 0.16 + 0.1 * q(85 + i), 0, 0.22, 0.1, 0.22, { mat: DAUB, ...no, tx: 0.55, tz: 0.55 }); // prettier-ignore
+    if (what === 'food')
+      woven(p, q(70 + i), { form: ['punnet', 'flat', 'trug'][floor(3 * q(75 + i))], holds: FRUIT.autumn[floor(3 * q(80 + i))], size: 0.75, plain: true }); // prettier-ignore
+    else if (what === 'bread')
+      p.block(0, 0, 0, 0.3, 0.13, 0.2, { ...rag(0), tx: 0.7, tz: 0.6 }).block(0.04, 0.12, 0.02, 0.26, 0.11, 0.18, { ...rag(14), tx: 0.6, tz: 0.6 }); // prettier-ignore
+    else if (q(3) < 0.5)
+      p.block(0, 0, 0, 0.32, 0.08 + 0.18 * q(85 + i), 0.3, rag(dyes[floor(q(90 + i) * dyes.length)])); // prettier-ignore
+    else pot(p, q(85 + i), { plain: true, size: 0.9 });
   }
 }
 const DRAW = {
@@ -138,5 +142,6 @@ export function ply(b, f, { use, L, door, H, floors, q, dyes, k }) {
     what = USES[use];
   if (W < 0.75) return;
   DRAW[what]?.(b, f, { x: (x0 + x1) / 2, W, q, H, floors, dyes });
-  if (SIGNS[what] && (floors > 1 || H > 2.8) && q(400) < 0.4) sign(put(f, (door[0] + door[1]) / 2, 0, 0), SIGNS[what], 2.55, k);
+  if (SIGNS[what] && (floors > 1 || H > 2.8) && q(400) < 0.4)
+    sign(put(f, (door[0] + door[1]) / 2, 0, 0), SIGNS[what], 2.55, k);
 }

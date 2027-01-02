@@ -1,5 +1,6 @@
 // What fills the gaps between the houses of a city (base/townfill.js, gaps): what somebody put there because the corner was free. Each is drawn in its
 // own frame, its front towards +z, no wider and no deeper than its gap. b: what is seen from far off and bumped into, f: what only matters near by.
+import { awning, pot } from 'base/awning.js';
 import { cages, pens } from 'base/pigeontools.js';
 import { STONE, DAUB, WOOD, THATCH, STRAW, IRON, EARTH, OLD, cart, windowOf } from 'base/homes.js';
 import { put, stick, bucket, sack, stool, rag, chopping } from 'base/goods.js';
@@ -135,7 +136,7 @@ const DRAW = {
     b.block(0, 0, z, L, 0.82, 0.8, { mat: WOOD, seed: q(2) });
     for (const x of [-1, 1])
       for (const [e, h] of [[0.55, 2.05], [-0.95, 2.45]]) b.block((x * L) / 2, -0.2, z + e, 0.07, h + 0.2, 0.07, w); // prettier-ignore
-    b.block(0, 2.22, z - 0.2, L + 0.4, 0.05, 1.95, rag(dye, { pitch: 0.2, solid: false, plain: true }));
+    awning(b, f, q(4), { x0: -L / 2 - 0.16, x1: L / 2 + 0.16, z0: z + 0.76, z1: z - 1.15, y0: 2.12, y1: 2.5, dyes: [dye, 5] }); // prettier-ignore
     const what = floor(q(3) * 5),
       n = floor(L / 0.42);
     for (let i = 0; i < n; i++) {
@@ -145,7 +146,7 @@ const DRAW = {
       else if (what === 1)
         p.block(0, 0, 0, 0.3, 0.12 + 0.2 * q(30 + i), 0.42, rag(dyes[floor(q(40 + i) * dyes.length)])); // prettier-ignore
       else if (what === 2)
-        p.block(0, 0, 0, 0.18, 0.2, 0.18, { mat: DAUB, ...no, tx: 1.4, tz: 1.4 }).block(0, 0.2, 0, 0.25, 0.14, 0.25, { mat: DAUB, ...no, tx: 0.6, tz: 0.6 }); // prettier-ignore
+        for (let j = 0; j < 2; j++) pot(put(p, 0.1 * (q(30 + i) - 0.5), 0, 0.19 - 0.36 * j), q(40 + i + 17 * j), { plain: true, size: j ? 1.1 : 0.8, form: j ? (q(50 + i) < 0.6 ? 'jug' : 'crock') : undefined }); // prettier-ignore
       else if (what === 3) p.block(0, 0, 0, 0.32, 0.12, 0.32, rag(5, { tx: 0.9, tz: 0.9 }));
       else sack(p, dye);
     }
@@ -215,7 +216,7 @@ const DRAW = {
       for (const x of [-1, 1]) b.block(x * L * 0.4, -0.3, -d + 0.28, 0.12, 0.7, 0.28, { mat: q(1) < 0.5 ? STONE : WOOD }); // prettier-ignore
     }
     if (q(2) < 0.5)
-      f.block(a - 0.25, 0, -d + 0.3, 0.32, 0.4, 0.32, { mat: DAUB, ...no, tx: 1.2, tz: 1.2 }).block(a - 0.25, 0.4, -d + 0.3, 0.34, 0.3, 0.34, { mat: 15, ...no, tx: 0.5, tz: 0.5 }); // prettier-ignore
+      pot(put(f, a - 0.25, 0, -d + 0.3), q(4), { form: 'crock', size: 1.5, plain: true }), f.block(a - 0.25, 0.4, -d + 0.3, 0.34, 0.3, 0.34, { mat: 15, ...no, tx: 0.5, tz: 0.5 }); // prettier-ignore
     else bucket(put(f, a - 0.25, 0, -d + 0.35), q(3) < 0.3);
   },
   yard(b, f, { a, d, q, y, dyes }) {

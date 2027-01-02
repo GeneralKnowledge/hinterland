@@ -986,7 +986,9 @@ export class Wayfarers extends Part {
       got = [];
     const food = Math.round(load.food ?? 0),
       wood = Math.round(load.wood ?? 0),
-      c = Math.round(Math.max(0, coin) + 2 * (load.iron ?? 0) + 3 * (load.wares ?? 0));
+      c = Math.round(
+        Math.max(0, coin) + 2 * (load.iron ?? 0) + 1.6 * (load.wool ?? 0) + 3 * (load.wares ?? 0),
+      );
     bag.food += food;
     bag.wood += wood;
     bag.coin += c;

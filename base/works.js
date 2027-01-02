@@ -719,8 +719,8 @@ export const WORKS = {
     wood: 0,
     room: 1,
     draw(b, k, o) {
-      const { food = 0, wood = 0, wares = 0, iron = 0 } = o.goods ?? {},
-        n = food + wood + wares + iron;
+      const { food = 0, wood = 0, wares = 0, iron = 0, wool = 0 } = o.goods ?? {},
+        n = food + wood + wares + iron + wool;
       if (o.cart) cart(b, 0, 0, 0, 0, { load: Math.min(1, n / 25) });
       const at = o.cart ? 1.5 : 0,
         lies = (kind, n, x, z) => {
@@ -731,6 +731,7 @@ export const WORKS = {
         };
       if (food > 0.4)
         food < 5 ? KINDS.sack.make(put(b, at + 0.2, 0, 0.2, 0.4)) : lies('sacks', food, 0.45, 0.4);
+      if (wool > 0.4) lies('sacks', wool, -0.5, -0.9);
       if (wares > 0.4) lies('crate', wares * 1.5, -0.5, 0.4);
       if (wood > 0.4) lies('billets', wood, 0.5, -0.6);
       for (let i = 0; i < Math.min(5, Math.ceil(iron / 3)); i++) b.block(at - 0.6 + 0.1 * (i % 2), 0.07 * i, -0.5, 0.09, 0.07, 0.5, { mat: IRON, yaw: 0.25 * i, solid: false }); // prettier-ignore

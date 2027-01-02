@@ -137,6 +137,8 @@ export class Trade {
       state.seed ??= state.rnd; // a save from before chance had streams
       for (const p of state.parties) this.#join(p);
       for (const n of set.nodes) state.nodes[n.id] ??= this.#place(n);
+      // a ware that came into the game after this one began
+      for (const id in state.nodes) for (const k of GOODS) state.nodes[id].stock[k] ??= 0;
       if (state.net !== this.#net()) this.#relaid();
       this.purses.begin(); // for a place that is new
     } else this.#begin(seed, day);

@@ -11,6 +11,8 @@ import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { weighs } from '../fromsea.js';
 import { HAVEN, MEAN, shelter } from '../coast.js';
+import { says } from 'base/ordinary.js';
+import { because } from './reasons.js';
 import { sample } from '../map.js';
 import { BOATS, GLEANERS, SALTERS, BERTHS, HUT, boat, hand, gleaner, salter, keeper, burns, table, tells } from './fleet.js'; // prettier-ignore
 
@@ -476,6 +478,17 @@ export class Harbour {
     const y = sample(o.x, o.z);
     return { x: o.x, y: y + 0.42, z: o.z, lip: 0.16, floor: y };
   }
+  // Why they do what one sees them do (reasons.js).
+  #why(p, o) {
+    const [kind, k, , i] = p.slot,
+      { day, stay } = this,
+      does =
+        kind === 'b' ? hand(+k, +i, day, stay) : kind === 's' ? gleaner(+k, day) : kind === 't' ? salter(+k, day) : keeper(day); // prettier-ignore
+    return (
+      does &&
+      because(this.port, p.slot, { ...does, ...o, mate: kind === 'b' && hand(+k, 1 - i, day, stay)?.does })
+    );
+  }
   // What they say to whoever stops beside them.
   says(p, n) {
     const now = tells(this.day),
@@ -483,7 +496,8 @@ export class Harbour {
       { swell } = this.g.sea,
       night = this.day % 1 > 0.62,
       on = this.port ? weighs(this.port, p.slot, id => this.g.roads.name1(id)) : [],
-      L = [...on.slice(0, 3), now.text]; // first what weighs on them, then the sea
+      why = says(this.#why(p, { now, swell, out })),
+      L = [on[0], why, ...on.slice(1, 3), now.text].filter(Boolean); // first what weighs on them, then what they are doing and why, then the sea
     if (p.sea === 'boat') {
       const k = +p.slot[1],
         next = boat(k, this.day, this.stay).trip,

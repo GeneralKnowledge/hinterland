@@ -1068,6 +1068,9 @@ What is done, what it waits for and what is left: the checklist in the document 
   house is free brings it, or they go without. Whoever takes it while nobody looks leaves somebody hungry who says so. It is no case for the judge.
 - **Washing goes to the well** where there is one within 45 metres and the day has three pieces left for it, and lies on the grass until evening.
 - **What somebody leans to comes from the name of the activity** (`nth`), not from its place in the list: otherwise everybody became somebody else whenever something was added.
+- **The crowd has reasons only when asked** (`js/crowdreasons.js`): out of what their household has, who is at home and whom they stand with. Nobody of the thousand has a plan for it, and nothing is kept.
+- **The harbour's day stays the tide's.** It had what an ordinary day needs (when, what for, what comes of it: `harbour/fleet.js`, `base/ports.js`); `harbour/reasons.js` only lets them say it. The
+  two of one boat now do the same work at the same time, so that one who talks has somebody who answers, and they no longer stand on the same stone.
 
 ## Sworn brothers (2 January 2027)
 

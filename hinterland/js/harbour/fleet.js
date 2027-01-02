@@ -13,7 +13,9 @@ export const BOATS = 8,
   GLEANERS = 8,
   SALTERS = 3;
 // Where each boat lies: five along the quay, the others drawn up on the sand inside the long mole. yaw: its bow looks to (-sin, -cos).
-export const BERTHS = Array.from({ length: BOATS }, (_, k) =>
+export const BERTHS = Array.from(
+  { length: BOATS },
+  (_, k) =>
   k < 5
     ? { x: Q.x - 3.6, z: Q.from + 13 + k * 20.5 + 4 * hash(k, 1, 2940), yaw: hash(k, 2, 2940) < 0.5 ? 0 : PI, side: 1 }
     : { x: Q.x - 7.5 - 3 * hash(k, 3, 2940), z: 2958 + (k - 5) * 17 + 4 * hash(k, 1, 2940), yaw: -PI / 2 + 0.5 * (hash(k, 4, 2940) - 0.5), side: hash(k, 5, 2940) < 0.5 ? 1 : -1 }, // prettier-ignore
@@ -80,7 +82,8 @@ export function trip(k, date, stay = null) {
       off = h.date + 0.008 + 0.028 * hash(k, n, 2942),
       next = turn(h.date + 0.1, true),
       home = next.date - 0.045 + 0.05 * hash(k, n, 2943);
-    if ((part < 0.46 || part > 0.985) && hash(k, n, 2944) < 0.86 && stay?.(k, n) !== true && home > date) return { off, home, n };
+    if ((part < 0.46 || part > 0.985) && hash(k, n, 2944) < 0.86 && stay?.(k, n) !== true && home > date)
+      return { off, home, n };
     h = next;
   }
   return null;
@@ -115,36 +118,45 @@ export function boat(k, date, stay) {
 export const HUT = i => [Q.x + 19.6, Q.from + 9 + (i % 7) * 7.6 + 0.8],
   TOWN = [-4908, 2893],
   BEACH = [-4912, 3000];
-const by = k => {
-  // on the quay beside a boat, or on the sand beside it
+const by = (k, i) => {
+  // on the quay beside a boat, or on the sand beside it, and not both of them on the same stone
   const b = BERTHS[k];
-  return k < 5 ? [Q.x - 0.2, b.z + 0.5] : [b.x + 5.6, b.z + 1.2];
+  return k < 5 ? [Q.x - 0.2, b.z + 0.5 - 1.2 * i] : [b.x + 5.6, b.z + 1.2 + 1.2 * i];
 };
-// One day of whoever belongs to a boat (i: which of the two) as a list of places: { t: when they set off for it, p, act, ... }; away: nobody sees them.
+// One day of whoever belongs to a boat (i: which of the two) as a list of places: { t: when they set off for it, p, act, does: what it is (reasons.js), ... }; away: nobody sees them.
 function plan(k, i, day, stay) {
   const h = q => hash(k * 17 + i * 7 + q, day, 2945),
+    both = q => hash(k * 17 + q, day, 2949),
     seat = [Q.x + 14.6 - 1.4 * i, Q.from + 7 + k * 8.4 + 1.1 * i],
     rise = 0.02 + 0.05 * h(1),
     l = [{ t: 0, p: TOWN, away: true }],
     rests = 0.585 + 0.04 * h(2),
-    // what there is to do ashore, between two times
+    // what there is to do ashore, between two times: the two of a boat have the same work, so that one who talks has somebody who answers
     ashore = (a, b) => {
-      for (let t = a, n = 0; t < b - 0.03; n++) {
-        const u = h(10 + n);
+      for (let t = 0, n = 0, till; t < b - 0.03; t = till, n++) {
+        till = t + 0.05 + 0.07 * both(30 + n);
+        if (till < a + 0.02) continue;
+        const u = both(10 + n),
+          at = { t: max(t, a) };
         l.push(
-          u < 0.5
-            ? { t, p: seat, act: 'mend', yaw: PI / 2 + 0.6 * (i - 0.5), seat: true }
+          u < 0.5 || (u < 0.68 && i)
+            ? { ...at, p: seat, act: 'mend', yaw: PI / 2 + 0.6 * (i - 0.5), seat: true, does: 'mendsnet' }
             : u < 0.68
-              ? { t, p: by(k), act: 'interact', yaw: PI / 2 }
+              ? { ...at, p: by(k, i), act: 'interact', yaw: PI / 2, does: 'looksover' }
               : u < 0.84
-                ? { t, p: [Q.x + 11 + i, seat[1] + 2.5], act: 'idle-talking', yaw: i ? 0 : PI }
-                : { t, p: [Q.x + 17.6, seat[1]], act: 'bundle', yaw: -PI / 2 },
+                ? {
+                    ...at,
+                    p: [Q.x + 11, Q.from + 9.5 + k * 8.4 + 1.3 * i],
+                    act: 'idle-talking',
+                    yaw: i ? 0 : PI,
+                    does: 'chats',
+                  }
+                : { ...at, p: [Q.x + 17.6, seat[1]], act: 'bundle', yaw: -PI / 2, does: 'putsaway' },
         );
-        t += 0.05 + 0.07 * h(30 + n);
       }
     },
     trips = [];
-  for (let d = day; d < day + 1; ) {
+  for (let d = day; d < day + 1;) {
     const t = trip(k, d, stay);
     if (!t || t.off > day + 1) break;
     trips.push(t);
@@ -158,20 +170,27 @@ function plan(k, i, day, stay) {
     if (off > 0) {
       const ready = max(0, off - 0.042);
       if (ready > from + 0.03 && from < rests) {
-        l.push({ t: from, p: [Q.x + 9, seat[1]], act: 'idle-a' });
+        l.push({ t: from, p: [Q.x + 9, seat[1]], act: 'idle-a', does: 'looksup' });
         ashore(from + 0.02, min(ready, rests));
       }
-      l.push({ t: ready, p: by(k), act: 'pick-up', yaw: PI / 2, gear: 'pack' });
+      l.push({ t: ready, p: by(k, i), act: 'pick-up', yaw: PI / 2, gear: 'pack', does: 'setsout' });
     } else if (first) l.length = 0;
-    l.push({ t: max(0, off), p: by(k), aboard: true });
+    l.push({ t: max(0, off), p: by(k, i), aboard: true });
     first = false;
     if (home < 1) {
       // ashore with the fish, two or three times to the huts and back
       let u = home;
-      l.push({ t: u, p: by(k), act: 'pick-up', yaw: PI / 2 });
+      l.push({ t: u, p: by(k, i), act: 'pick-up', yaw: PI / 2, does: 'lands' });
       for (let n = 0; n < 2 + (i ? 1 : 0); n++) {
-        l.push({ t: (u += 0.007), p: [Q.x + 17.4, HUT(k)[1]], act: 'pick-up', gear: 'basket' });
-        if (n < 1 + (i ? 1 : 0)) l.push({ t: (u += k < 5 ? 0.016 : 0.05), p: by(k), act: 'pick-up', yaw: PI / 2 });
+        l.push({
+          t: (u += 0.007),
+          p: [Q.x + 17.4, HUT(k)[1] + 1.1 * i],
+          act: 'pick-up',
+          gear: 'basket',
+          does: 'lands',
+        });
+        if (n < 1 + (i ? 1 : 0))
+          l.push({ t: (u += k < 5 ? 0.016 : 0.05), p: by(k, i), act: 'pick-up', yaw: PI / 2, does: 'lands' });
         u += k < 5 ? 0.012 : 0.045;
       }
       from = u + 0.012;
@@ -190,8 +209,8 @@ function walked(l, part, pace = WALK) {
     far = D(w.p, s.p),
     u = far < 0.1 || w.aboard ? 1 : min(1, ((part - s.t) * SECS * pace) / far);
   if (s.aboard) return { aboard: true };
-  if (u >= 1) return s.away ? null : { x: s.p[0], z: s.p[1], yaw: s.yaw ?? atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]), act: s.act, sits: s.seat, gear: 'none' }; // prettier-ignore
-  return { x: lerp(w.p[0], s.p[0], u), z: lerp(w.p[1], s.p[1], u), yaw: atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]), gear: s.gear ?? 'none', goes: true }; // prettier-ignore
+  if (u >= 1) return s.away ? null : { x: s.p[0], z: s.p[1], yaw: s.yaw ?? atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]), act: s.act, sits: s.seat, gear: 'none', does: s.does }; // prettier-ignore
+  return { x: lerp(w.p[0], s.p[0], u), z: lerp(w.p[1], s.p[1], u), yaw: atan2(w.p[0] - s.p[0], w.p[1] - s.p[1]), gear: s.gear ?? 'none', goes: true, does: s.does }; // prettier-ignore
 }
 export function hand(k, i, date, stay) {
   const day = floor(date),
@@ -202,7 +221,8 @@ export function hand(k, i, date, stay) {
     l = plan(k, i, day, stay);
     // nobody sets off again before they have come to where they were going
     for (let q = 2; q < l.length; q++)
-      if (!l[q].aboard && !l[q - 2].aboard) l[q].t = max(l[q].t, l[q - 1].t + D(l[q - 2].p, l[q - 1].p) / WALK / SECS + 0.001);
+      if (!l[q].aboard && !l[q - 2].aboard)
+        l[q].t = max(l[q].t, l[q - 1].t + D(l[q - 2].p, l[q - 1].p) / WALK / SECS + 0.001);
     plans.set(key, l);
   }
   return walked(l, date - day);
@@ -245,7 +265,14 @@ export function gleaner(i, date) {
       was = spot(date - 26 / SECS),
       w = date - start > 26 / SECS ? walks([was[0], was[1]], [x, Z], u * 26) : { u: 1 };
     if (w.u < 1) return w;
-    return { x, z: Z, yaw: 1.2 + 0.7 * sin(i * 2.4), act: i % 3 ? 'pick-up' : 'rake', gear: 'none', gleans: true };
+    return {
+      x,
+      z: Z,
+      yaw: 1.2 + 0.7 * sin(i * 2.4),
+      act: i % 3 ? 'pick-up' : 'rake',
+      gear: 'none',
+      gleans: true,
+    };
   }
   const e = walks(spot(till - 1e-6), BEACH, (date - till) * SECS);
   return e.goes ? e : null;
@@ -272,7 +299,8 @@ export function keeper(date) {
     there = on + TAKES,
     goes = there + 0.03;
   if (part < on || part > goes + TAKES) return null;
-  const s = part < there ? (part - on) * SECS * WALK : part < goes ? LONG : LONG - (part - goes) * SECS * WALK;
+  const s =
+    part < there ? (part - on) * SECS * WALK : part < goes ? LONG : LONG - (part - goes) * SECS * WALK;
   let run = 0;
   for (let i = 1; i < OUT.length; i++) {
     const [a, b] = [OUT[i - 1], OUT[i]],

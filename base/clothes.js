@@ -305,6 +305,7 @@ export function outfit(
       let n = 0;
       for (const [k, much] of Object.entries((mode && kinds.city) || kinds)) if (HAT[k] && !hat && q < (n += much)) hat = HAT[k]; // prettier-ignore
     }
+    if (cold && hat === HAT.felt) hat = HAT.fur;
     if (hat || suit) kit &= ~HEAD;
   }
   // as it is done where their people came from, and nobody else here does it

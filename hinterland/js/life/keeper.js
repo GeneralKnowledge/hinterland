@@ -69,7 +69,7 @@ export class Keeper {
   opening() {
     const { trade } = this.g.roads,
       { loft: L, s } = this.post,
-      R = trade.s.sides[this.s.side].ruler,
+      R = trade.court(this.s.side).regent ?? trade.s.sides[this.s.side].ruler, // a child does not write
       ways = L.s.birds.filter(b => b.eats),
       hungry = people(trade, this.s.side).filter(n => trade.s.nodes[n.id].hunger > 0.25);
     return [

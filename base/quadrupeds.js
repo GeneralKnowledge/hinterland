@@ -112,6 +112,7 @@ export function make(o) {
     J.jaw = [0, J.head[1] + L * (-0.2 * s - 0.1 * c), J.head[2] + L * (-0.2 * c + 0.1 * s)];
     lofts.push(new Loft(face(h.jaw.map(([t, a, ...r]) => [t, max(a, 0.055), ...r])), { part: 'jaw', bind: u => { const t = soft(0, 1.1, u); return [['jaw', t], ['head', 1 - t]]; }, n: 14, crisp: 0.8, fine: 3, sq: 2.4, ends: [0.4, h.chin ?? 0.6], melt: 0.055 * L * H })); // prettier-ignore
   } else J.jaw = J.head;
+  J.snout = o.muzzle ? F(0.47).map(v => v / H) : J.head;
   for (const q of h.more ?? []) lofts.push(new Loft(face(q.at).map(p => [p[0] + (q.x ?? 0) * L * H, ...p.slice(1)]), { part: 'head', bind: () => [[q.bone ?? 'head', 1]], n: 10, fine: 2, melt: (q.melt ?? 0.08) * L * H, small: true, ...q.o })); // prettier-ignore
   // ---- legs
   const table = (l, muscle, thin) => l.map(([u, a, b, w]) => { const f = u < 2 ? lerp(muscle, lerp(muscle, thin, 0.4), ramp(1.2, 2, u)) : lerp(lerp(muscle, thin, 0.4), thin, ramp(2, 2.6, u)); return [u, a * f, b * f, w * f]; }), // prettier-ignore
@@ -120,7 +121,11 @@ export function make(o) {
     hindT = hindTable(o.hindT ?? (hoofed ? THICK.hoofHind : THICK.pawHind), o.haunch ?? flesh, bone);
   both((side, i) => {
     const names = [['blade', 'arm', 'fore', 'cannon', 'hoof'], ['thigh', 'shin', 'shank', 'toe']]; // prettier-ignore
-    for (const [front, joints, xs, thick] of [[true, fore, fx, foreT], [false, hind, hx, hindT]]) { // prettier-ignore
+    for (const [front, joints, xs, thick] of [
+      [true, fore, fx, foreT],
+      [false, hind, hx, hindT],
+    ]) {
+      // prettier-ignore
       const ns = names[front ? 0 : 1];
       ns.forEach((b, j) => (J[b + i] = [side * xs[j], ...joints[j]]));
       J[(front ? 'tipF' : 'tipH') + i] = [side * xs.at(-1), ...joints.at(-1)];
@@ -176,11 +181,13 @@ export function make(o) {
   // ---- tail: stations [y, z, thickness], its three bones share it
   const E = o.tail,
     m = E.length - 1;
-  for (const [i, b] of ['tail', 'tail2', 'tail3'].entries()) J[b] = [0, ...across(E, [0, 0.33, 0.66][i] * m).slice(0, 2)];
-  lofts.push(new Loft(E.map(([y, z, r, w = r]) => k([0, y, z, r, r, w])), { part: 'tail', sq: 2, n: o.tailN ?? 9, fine: 2, ends: [0, o.tailEnd ?? 0.8], melt: 0.02 * H, bind: u => { const t = u / m, a = soft(0.2, 0.46, t), b = soft(0.54, 0.8, t), z = 1 - soft(-0.05, 0.12, t); return [['pelvis', z], ['tail', (1 - z) * (1 - a)], ['tail2', (1 - z) * (a - b)], ['tail3', (1 - z) * b]].filter(q => q[1] > 0); } })); // prettier-ignore
+  for (const [i, b] of ['tail', 'tail2', 'tail3'].entries())
+    J[b] = [0, ...across(E, [0, 0.33, 0.66][i] * m).slice(0, 2)];
+  lofts.push(new Loft(E.map(([y, z, r, w = r]) => k([0, y, z, r, r, w])), { part: 'tail', apart: o.tailHair, sq: 2, n: o.tailN ?? 9, fine: 2, ends: [0, o.tailEnd ?? 0.8], melt: 0.02 * H, bind: u => { const t = u / m, a = soft(0.2, 0.46, t), b = soft(0.54, 0.8, t), z = 1 - soft(-0.05, 0.12, t); return [['pelvis', z], ['tail', (1 - z) * (1 - a)], ['tail2', (1 - z) * (a - b)], ['tail3', (1 - z) * b]].filter(q => q[1] > 0); } })); // prettier-ignore
   for (const q of o.more ?? []) lofts.push(new Loft(q.at.map(k), { part: q.part ?? 'more', bind: typeof q.bone === 'function' ? q.bone : () => [[q.bone, 1]], n: 12, fine: 2, melt: (q.melt ?? 0.05) * H, ...q.o })); // prettier-ignore
   // ears turn about their roots
-  for (const [i, side] of [1, -1].entries()) J['ear' + i] = F(...h.ear.at).map((v, j) => (v / H) * (j ? 1 : side));
+  for (const [i, side] of [1, -1].entries())
+    J['ear' + i] = F(...h.ear.at).map((v, j) => (v / H) * (j ? 1 : side));
   const scaled = Object.fromEntries(Object.entries(J).map(([b, p]) => [b, k(p)])),
     A = {
       F,
@@ -223,7 +230,8 @@ export function make(o) {
           d = r[2] * L * H * off;
         return BEAD.ball([Math.sign(x) * p[0], p[1] + d * s, p[2] + d * c], r.map(v => v * L * H), 'head', slot, { n, wet, up: [0, c, -s], out: [x * 1.5, -s, -c], fine: true }); // prettier-ignore
       },
-      nostrils: (up, x, r, slot = 3, off = 0.6) => both(side => [A.stuck(up, side * x, r, slot, false, 9, off)]),
+      nostrils: (up, x, r, slot = 3, off = 0.6) =>
+        both(side => [A.stuck(up, side * x, r, slot, false, 9, off)]),
       nose: (up, r, slot = 3, wet = true) => [{ ...A.stuck(up, 0, r, slot, wet, 14), fine: false }],
       // the line of the mouth, from one corner round to the other. at: how far along the corner is, and how high; front: how high in front
       mouth: ([t, up], front, r = 0.007) => {
@@ -238,7 +246,16 @@ export function make(o) {
         both((side, i) => {
           const e = h.ear,
             f = p => F(...p).map((v, j) => v * (j ? 1 : side));
-          return [BEAD.ear(f(e.at), f(e.tip), e.wide * L * H, [side * e.open[0], e.open[1], e.open[2]], 'ear' + i, e)];
+          return [
+            BEAD.ear(
+              f(e.at),
+              f(e.tip),
+              e.wide * L * H,
+              [side * e.open[0], e.open[1], e.open[2]],
+              'ear' + i,
+              e,
+            ),
+          ];
         }),
       horn: (points, slot = 2, q = {}) => both(side => [BEAD.tube(points.map(([t, up, x, r]) => [...F(t, up, x).map((v, j) => v * (j ? 1 : side)), r * L * H]), 'head', slot, q)]), // prettier-ignore
       claws: (slot, r = 1) => both((side, i) => [[J['tipF' + i], 'hoof' + i, 1.25], [J['tipH' + i], 'toe' + i, 0.85]].flatMap(([p, b, l]) => [-1.5, -0.5, 0.5, 1.5].map(x => { const w = (like === SOLE ? 1.5 : 1) * bone * (o.foot ?? 1) * (o.pad ?? 1), q = [p[0] + x * 0.0185 * w, 0.02, p[2] - 0.006 + (abs(x) > 1 ? 0.014 : 0)]; return BEAD.tube([[...q, 0.006 * r], [q[0], q[1] + 0.001, q[2] - 0.018 * r * l, 0.005 * r], [q[0], q[1] - 0.012, q[2] - 0.04 * r * l, 0.0006]].map(k), b, slot, { n: 5, fine: true }); }))), // prettier-ignore
@@ -255,11 +272,22 @@ export function make(o) {
     J: scaled,
     lofts,
     melt: (o.melt ?? 0.07) * H,
-    rough: o.rough && ((p, part) => o.rough(p.map(v => v / H), part) * H),
+    rough:
+      o.rough &&
+      ((p, part) =>
+        o.rough(
+          p.map(v => v / H),
+          part,
+        ) * H),
     paint: (p, nn, q) => o.paint(p.map(v => v / H), nn, { ...q, F: null }), // prettier-ignore
     beads: at => ((A.on = at), (o.face(A) ?? []).concat(A.ears())),
     fur: o.fur && [o.fur].flat().map(f => ({ ...f, long: f.long * H, where: f.where && ((p, b) => f.where(p.clone().divideScalar(H), b)) })), // prettier-ignore
     nose: F(1.02, -0.03),
+    // how much of a point of its face goes with its muzzle, for those that are born with longer and shorter ones
+    muzzle:
+      o.muzzle && (([, y, z]) => soft(0.36, 0.6, -((y / H - J.head[1]) * s + (z / H - J.head[2]) * c) / L)),
+    pricked: o.pricked,
+    varies: o.varies,
     dip: h.dip,
     like: hoofed ? 'hoof' : like === SOLE ? 'sole' : 'paw',
     keel: { chest: Math.min(...T.filter(q => q[0] < zc).map(q => q[2])) * H, belly: Math.min(...T.filter(q => q[0] > zc).map(q => q[2])) * H, low: low * H, wide: Math.max(...T.map(q => q[3])) * H, long: (ze - zb) * H }, // prettier-ignore
@@ -278,4 +306,5 @@ const GOES = {
 };
 const quads = {};
 export { quads as QUADS, HOOF, PAW, SOLE, both, ramp, soft, GOES };
-void sqrt; void PI; // prettier-ignore
+void sqrt;
+void PI; // prettier-ignore

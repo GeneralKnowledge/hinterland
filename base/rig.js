@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 // The bones, and how they hang together. Legs: right (0), then left (1).
 export const BONES = ['loin', 'pelvis', 'chest', 'neck', 'nape', 'head', 'jaw', 'tail', 'tail2', 'tail3'];
 for (const s of [0, 1]) for (const n of ['blade', 'arm', 'fore', 'cannon', 'hoof', 'thigh', 'shin', 'shank', 'toe', 'ear']) BONES.push(n + s); // prettier-ignore
+BONES.push('snout'); // the front of the face, for those whose muzzle can be longer or shorter (shape.js)
 export const AT = Object.fromEntries(BONES.map((n, i) => [n, i])),
   COUNT = BONES.length;
 
@@ -223,6 +224,7 @@ export function* skinning(rig, { coarse = false } = {}) {
     tint.push(...w);
     face.push(p[2] + p[0] * 0.7, p[1], 90 + tip, 90);
     mat.push(DYE + slot, gloss, 0.4, 0);
+    if (rig.muzzle) k = [...k].flatMap(q => { const u = q[0] === AT.head ? rig.muzzle(p) : 0; return u ? [[q[0], q[1] * (1 - u)], [AT.snout, q[1] * u]] : [q]; }); // prettier-ignore
     const l = [...k].sort((a, b) => b[1] - a[1]).slice(0, 4),
       sum = l.reduce((a, q) => a + q[1], 0) || 1;
     for (let i = 0; i < 4; i++) {
@@ -467,7 +469,8 @@ const cast = (f, far) => {
 // a colour's number, or how much of each: [1st, 2nd, 3rd, 4th]
 const tinted = s => (Array.isArray(s) ? s : [+(s === 1), +(s === 2), +(s === 3), +(s > 3)]);
 
-// Hair that stands off the skin. fur: a list of { n, long, lie: [x, y, z], where(p, bone): how long there, 0 to 1, thin }.
+// Hair that stands off the skin. fur: a list of { n, long, lie: [x, y, z], where(p, bone): how long there, 0 to 1, thin, only: [a, b], dye: its colour, if it is not that of the skin below }.
+// only: these are not on everybody: each has a figure between a and b, and is there on whoever is so hairy (0 to 1, shape.js) or more.
 function hairs(fur, G) {
   let s = 77;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647,
@@ -483,13 +486,23 @@ function hairs(fur, G) {
     b.copy(v(pos, index[i + 2])).sub(v(pos, index[i]));
     sum.push((all += mat[index[i] * 4 + 1] ? 0 : a.cross(b).length()));
   }
-  for (const { n, long, lie, where = () => 1, thin = 0.16, up = 0.25 } of [fur].flat()) {
-    const way = new THREE.Vector3(...lie);
+  for (const { n, long, lie, where = () => 1, thin = 0.16, up = 0.25, only, dye } of [fur].flat()) {
+    const way = new THREE.Vector3(...lie),
+      mid = i => [0, 1, 2].reduce((p, j) => p.addScaledVector(v(pos, index[i * 3 + j]), 1 / 3), new THREE.Vector3()); // prettier-ignore
+    // those that only some have are all put where they can be, so that none is worked out for nothing
+    let sums = sum,
+      most = all;
+    if (only) {
+      most = 0;
+      sums = sum.map(
+        (s, i) => (most += (s - (sum[i - 1] ?? 0)) * where(mid(i), BONES[bone[index[i * 3] * 4]])),
+      );
+    }
     for (let k = 0; k < n; k++) {
-      const r = rnd() * all;
+      const r = rnd() * most;
       let lo = 0,
-        hi = sum.length - 1;
-      while (lo < hi) sum[(lo + hi) >> 1] < r ? (lo = ((lo + hi) >> 1) + 1) : (hi = (lo + hi) >> 1);
+        hi = sums.length - 1;
+      while (lo < hi) sums[(lo + hi) >> 1] < r ? (lo = ((lo + hi) >> 1) + 1) : (hi = (lo + hi) >> 1);
       const t = [0, 1, 2].map(j => index[lo * 3 + j]);
       let x = rnd(),
         y = rnd();
@@ -499,6 +512,7 @@ function hairs(fur, G) {
         m = mix(nor).normalize(),
         l = long * where(p, BONES[bone[t[0] * 4]]) * (0.6 + 0.8 * rnd());
       if (!(l > long * 0.12)) continue;
+      const from = only ? max(1, floor(50 * (only[0] + (only[1] - only[0]) * rnd()) + 0.5)) / 50 : 0;
       const d = way
           .clone()
           .addScaledVector(m, -way.dot(m))
@@ -521,11 +535,11 @@ function hairs(fur, G) {
         nor.push(m.x, m.y, m.z);
         face.push(q.z + q.x * 0.7, q.y, 90 + tip, 90);
         for (let c = 0; c < 4; c++) {
-          tint.push(tint[t[0] * 4 + c]);
+          tint.push(dye === undefined ? tint[t[0] * 4 + c] : +(c === dye - 1));
           bone.push(bone[t[0] * 4 + c]);
           much.push(much[t[0] * 4 + c]);
         }
-        mat.push(mat[t[0] * 4], 2, 0.4, 0);
+        mat.push(mat[t[0] * 4], 2, 0.4, from);
       }
       index.push(o, o + 1, o + 2, o, o + 2, o + 1);
     }
@@ -634,16 +648,20 @@ const listed = (g, c) => {
 };
 
 // How a point of the skin gets to where its bones are. Each bone is two dots of tBone, in the row of whoever it belongs to: how it is turned, and where, and how big.
+// Behind the point of aRow stands which row of tShape is theirs, in 256ths, if they are of another shape than the kind (shape.js): one dot for what is done to each bone,
+// and a last one for how hairy it is. A hair that is not on everybody (the last figure of aMat) is folded up into nothing on all others.
 export const BENT = /* glsl */ `
 #ifdef BONES
-uniform highp sampler2D tBone;attribute vec4 aBone,aMuch,aTint;attribute float aRow;attribute vec4 aCoat;
+uniform highp sampler2D tBone,tShape;attribute vec4 aBone,aMuch,aTint;attribute float aRow;attribute vec4 aCoat;
 void bent(inout vec3 p,inout vec3 n){
   float fat=mix(.7+.6*fract(aCoat.z),1.,smoothstep(.42,.62,-p.z/(floor(aCoat.y/16.)*.01)));p.x*=fat;n.x/=fat; // how broad it is, its head aside
-  vec3 P=vec3(0.),N=vec3(0.);int row=int(aRow+.5);
+  vec3 P=vec3(0.),N=vec3(0.);int row=int(aRow),own=int(fract(aRow)*256.+.5)-1;
+  if(aMat.w>0.&&(own<0||texelFetch(tShape,ivec2(${COUNT},own),0).x<aMat.w)){p=vec3(0.);return;}
   for(int i=0;i<4;i++){float w=aMuch[i];if(w<=0.)continue;int c=int(aBone[i]+.5)*2;vec4 q=texelFetch(tBone,ivec2(c,row),0),t=texelFetch(tBone,ivec2(c+1,row),0);
-    P+=w*(t.w*(p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p))+t.xyz);N+=w*(n+2.*cross(q.xyz,cross(q.xyz,n)+q.w*n));}
+    vec3 a=p,b=n;if(own>=0){vec4 s=texelFetch(tShape,ivec2(c/2,own),0);a=vec3(s.x*p.x,s.y*p.y+s.z*p.z,s.z*p.y+s.w*p.z);b=normalize(vec3(n.x/s.x,vec2(s.w*n.y-s.z*n.z,s.y*n.z-s.z*n.y)/(s.y*s.w-s.z*s.z)));}
+    P+=w*(t.w*(a+2.*cross(q.xyz,cross(q.xyz,a)+q.w*a))+t.xyz);N+=w*(b+2.*cross(q.xyz,cross(q.xyz,b)+q.w*b));}
   p=P;n=normalize(N);
 }
 #endif`;
-export const bentShade = /* glsl */ `${BENT}
+export const bentShade = /* glsl */ `attribute vec4 aMat;${BENT}
 void main(){vec3 p=position,n=normal;bent(p,n);gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.);}`;

@@ -26,7 +26,8 @@ const CLOAK = 0,
   LIPS = 9,
   TEETH = 10,
   GOLD = 11,
-  STONE = 12;
+  STONE = 12,
+  BAND = 13;
 const THIGH = 0.44,
   SHIN = 0.43,
   HIP = 0.967,
@@ -173,6 +174,7 @@ export class Traveller {
         uDust: { value: new THREE.Vector3(...dust) },
         uSkin: { value: new THREE.Vector3(...FAIR) },
         uHair: { value: new THREE.Vector3(...DARK) },
+        uBand: { value: new THREE.Vector3() },
         uBent: (this.uBent = { value: new THREE.Vector4() }),
         uSwing: (this.uSwing = { value: new THREE.Vector3() }),
       };
@@ -214,6 +216,15 @@ export class Traveller {
     this.g.dispose();
     this.#build();
   }
+  // A strip of cloth by which others know whom they belong to, as in clothes.js (banded): how: 0 upper arms, 1 wrists, 2 brow, 3 neck, null: none; hue: 0xrrggbb.
+  ties(how = null, hue = 0) {
+    const is = how === null ? null : `${how}/${hue}`;
+    if (is === (this.band?.is ?? null)) return;
+    this.band = is && { is, how };
+    this.outside.uniforms.uBand.value.set(...[16, 8, 0].map(k => 0.75 * (((hue >> k) & 255) / 255) ** 2)); // prettier-ignore
+    this.g.dispose();
+    this.#build();
+  }
   // Which points and triangles there are follows from what is worn; where they are is worked out again each frame.
   #build() {
     this.fixed = { f: [], m: [], ix: [] };
@@ -243,7 +254,7 @@ export class Traveller {
     const t = i / (W - 1),
       a = (t - 0.5) * 2 * (j ? 2.05 : 2.3),
       q = Math.max(0, j - 1) / (H - 2),
-      rx = j ? 0.235 + 0.19 * q : 0.095,
+      rx = j ? 0.258 + 0.167 * q : 0.095,
       rz = j ? 0.15 + 0.23 * q : 0.1;
     return [
       Math.sin(a) * rx,
@@ -1120,13 +1131,28 @@ export class Traveller {
     solid(S.hip, S.neck, 0.15 + thick, 0.125 + thick);
     solid(S.waist, drop, 0.14, 0.215);
     for (const l of S.legs) {
-      solid(l[0], l[1], 0.1, 0.085);
-      solid(l[1], l[2], 0.085, 0.07);
+      solid(l[0], l[1], 0.115, 0.1);
+      solid(l[1], l[2], 0.1, 0.085);
     }
-    for (const a of S.arms) {
-      solid(a[0], a[1], 0.075, 0.065);
-      solid(a[1], a[3], 0.065, 0.06);
-    }
+    // Arms and legs are under it. A thread that lies over them goes outside them and nowhere else, or one that was once pressed in by a load or a gust would stay
+    // on the inner side with the sleeve sticking out through it. hangs: how far that holds for each half of a limb; one that is stretched out comes free.
+    const hangs = (this.hangs ??= new Float64Array(8)),
+      free = (p, q) => smooth(0.5, 0.8, -dot(unit(sub(q, p)), S.Up));
+    S.legs.forEach((l, i) => {
+      hangs[2 * i] = free(l[0], l[1]);
+      hangs[2 * i + 1] = hangs[2 * i] * smooth(0.1, 0.5, -dot(unit(sub(l[2], l[1])), S.Up));
+    });
+    S.arms.forEach((a, i) => {
+      solid(a[0], a[1], 0.075, 0.08);
+      solid(a[1], a[3], 0.08, 0.07);
+      hangs[2 * i + 4] = free(a[0], a[1]);
+      hangs[2 * i + 5] = hangs[2 * i + 4] * free(a[1], a[3]);
+    });
+    const round = (this.round ??= Array.from({ length: W }, () => [0, 0, 0]));
+    round.forEach((d, i) => {
+      const a = (i / (W - 1) - 0.5) * 4.1;
+      for (let k = 0; k < 3; k++) d[k] = S.cr[k] * Math.sin(a) - S.cf[k] * Math.cos(a);
+    });
     const under = this.load?.length ? keeps(S, this.load) : []; // what they carry lies on it
     const pins = top.map((c, k) =>
       add(
@@ -1187,7 +1213,13 @@ export class Traveller {
         let X = x[a],
           Y = x[a + 1],
           Z = x[a + 2];
+        const i = (a / 3) % W,
+          off = i - (W - 1) / 2,
+          side = Math.abs(off) > 2.5,
+          mine = off < 0 ? 6 : off > 0 ? 8 : 99, // the arm on its side
+          [rx, ry, rz] = round[i];
         for (const { c, n, a: A, b: B, l, w } of under) {
+          if (side) break; // what lies round the arms is not under it
           const dx = X - c[0],
             dy = Y - c[1],
             dz = Z - c[2],
@@ -1210,6 +1242,24 @@ export class Traveller {
             dz = pz - uz * m,
             dd = dx * dx + dy * dy + dz * dz,
             R = body[b + 7] + body[b + 8] * m;
+          const limb = b / 9,
+            k =
+              limb < 2 || (limb < 6 ? Math.abs(off) > 4 : limb !== mine && limb !== mine + 1)
+                ? 0
+                : hangs[limb - 2];
+          if (k > 0) {
+            const out = dx * rx + dy * ry + dz * rz,
+              past = R * R - (dd - out * out); // how much of the arm is before it, looking outwards
+            if (past > 0 && out > -0.3) {
+              const e = Math.min(0.12, Math.sqrt(past) - out) * k;
+              if (e > 0) {
+                X += rx * e;
+                Y += ry * e;
+                Z += rz * e;
+              }
+              if (k > 0.5) continue;
+            }
+          }
           if (dd < R * R && dd > 1e-10) {
             const d = Math.sqrt(dd),
               e = (R - d) / d;
@@ -1515,6 +1565,7 @@ export class Traveller {
     }
     this.#over(S);
     const hd = (y, z) => add(add(head, Hu, y), hf, z);
+    if (this.band) this.#band(S, hd);
     const { cloak, head: on, beard } = this.worn;
     this.#tube(
       [
@@ -1654,6 +1705,17 @@ export class Traveller {
       ready('shut' + s, () => hand(s, 1)),
       c[arm],
     );
+  }
+  #band(S, hd) {
+    const { how } = this.band,
+      round = (l, r, seg = 12) => this.#tube(l, r, BAND, { seg });
+    if (how < 2)
+      for (const [sh, e, h] of S.arms)
+        round(how ? [[mix(e, h, 0.66), 0.049, 0.051], [mix(e, h, 0.68), 0.058, 0.06], [mix(e, h, 0.92), 0.06, 0.062], [mix(e, h, 0.94), 0.05, 0.052]] : [[mix(sh, e, 0.4), 0.054, 0.058], [mix(sh, e, 0.43), 0.063, 0.067], [mix(sh, e, 0.7), 0.061, 0.065], [mix(sh, e, 0.73), 0.05, 0.054]], S.cr); // prettier-ignore
+    else if (how === 2) {
+      const o = this.worn.head === 'hood' ? 0.02 : 0;
+      round([[hd(0.03, -0.004), 0.083 + o, 0.103 + o], [hd(0.034, -0.004), 0.094 + o, 0.114 + o], [hd(0.07, -0.006), 0.09 + o, 0.11 + o], [hd(0.074, -0.006), 0.078 + o, 0.097 + o]], S.hR, 16); // prettier-ignore
+    } else round([[add(S.neck, S.Up, -0.05), 0.1, 0.098], [add(S.neck, S.Up, -0.02), 0.086, 0.09], [add(S.neck, S.Hu, 0.035), 0.068, 0.073], [add(S.neck, S.Hu, 0.05), 0.05, 0.053]], S.hR); // prettier-ignore
   }
   // What is worn over the tunic: a leather jerkin, a shirt of rings down to the thigh, or plates on chest and shoulders.
   #over(S) {

@@ -45,7 +45,7 @@ A new kind is one entry in `menagerie.js`, one in `paces.js`, and one in `KINDS`
 | hips and chest as two bouncing balls out of step, the head third | bob and pitch | gamedeveloper.com, Animating four-legged beasts |
 
 ## By eye
-All proportions of bodies and faces were set by eye from general knowledge of anatomy, not traced from photographs: picture sites could not be reached. So were the acceleration of every kind but dog and horse,
+All proportions of bodies and faces were set by eye from general knowledge of anatomy, not traced from photographs: picture sites could not be reached. The horse alone was drawn over a real one: the outline that scikit-image ships as an example (`data/horse.png`), with lengths of the bones and breadths measured on living horses (share of the height at the withers: croup 1.0, breastbone .53 to .57 above the ground, head .39, neck .54; PMC4343030, table 1; Revista Brasileira de Zootecnia, scielo.br/j/rbz/a/5MSVSPt4fRhmrG7Mh9zsKKC). So were the acceleration of every kind but dog and horse,
 how much one animal differs from the next (steps ± 9 %, top speed ± 12 %, one in 500 a fifth quicker), and all the poses in `doings.js`.
 Deer and wolves sprint at 61 and 56 km/h (`breath.js`), for five or six seconds: the quicker the sprint, the shorter it had to be for the hunt to stay as it was. People wear a deer down as often as with the old
 speeds (six hunts in ten, `base/chase.js`). Wolves kill 0.31 deer a day, by `node hinterland/tools/wild.mjs 24 walks`, and did 0.23 before; it is to stay under 0.4.
@@ -73,3 +73,5 @@ differs, and 0.05 % a year: Sharman and Wilson 2023, Heredity); here ten generat
 somebody has to choose.
 
 Slower than in life on purpose: whatever is kept in a yard only trots away from people there, a pack circles whoever it is after, and wild goats keep to 31 to 34 on their rocks.
+
+A horse's mane, forelock and tail are locks of hair of their own (`lock` in `menagerie.js`), not part of its skin. The tail hangs from a thin root and swings like a chain of three weights (`goes.hangs` in `fourlegs.js`): late, a little too far, and now and then flung at a fly. By eye.

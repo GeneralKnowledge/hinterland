@@ -12,7 +12,7 @@
 //   comes: { at, to, who }: somebody on foot, no: [bands that have left it alone] }, and in trade.s.kept what the guards of a city look after.
 import { WORTH } from './purses.js';
 
-const GOODS = ['wares', 'iron', 'food', 'wood'], // the best first
+const GOODS = ['wares', 'iron', 'wool', 'food', 'wood'], // the best first
   KEEP = 8,
   ALONE = 1.3,
   SEEN = 32, // metres from their way

@@ -202,7 +202,8 @@ export class Churchyard {
         gone = y.graves.find(x => x.n === v.n)?.p,
         near = gone && g.village.L.kin.of(p, gone)?.near >= 0.7,
         side = 0.35 * (hash(+p.slice(1), 3, 1802) - 0.5);
-      return { ...this.#beside(o, v.n, [q.x + side, q.z - (near ? 0.75 : 1.4)], [q.x, q.z + 1]), doing: near ? 'on their knees' : 'there' }; // prettier-ignore
+      const there = this.#beside(o, v.n, [q.x + side, q.z - (near ? 0.75 : 1.4)], [q.x, q.z + 1]);
+      return { ...there, ...(near ? { doing: 'on their knees' } : { act: 'crosses' }) };
     });
   }
   #beside(o, n, at, look) {

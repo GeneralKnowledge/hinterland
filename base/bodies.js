@@ -7,10 +7,12 @@ import { homeV, homeF, bowedShade } from './glsl-folk.js';
 import { MENAGERIE } from './menagerie.js';
 import { room } from './room.js';
 import { skinning, bentShade, COUNT, AT } from './rig.js';
+import { shaped } from './shape.js';
 import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
 import { spare } from './spare.js';
 import { stored, known } from './shapes.js';
+import { saddle } from './saddle.js';
 
 const NONE = new THREE.BufferGeometry();
 
@@ -1808,29 +1810,21 @@ export const KINDS = {
     far: 120,
     mark: p => (p[2] < -0.38 ? 0 : 2),
   },
-  // a horse's: a cloth, a saddle with a high back, and the girth
+  // a horse's (saddle.js)
   saddle: {
     worn: ['loin', 'chest'],
     tall: 1.0,
     wide: 0.28,
-    trunk: [
-      ...both(s => [
-        egg([s * 0.2, 1.36, 0.06], [0.1, 0.16, 0.36]),
-        egg([s * 0.275, 1.18, 0.06], [0.03, 0.2, 0.34]),
-      ]),
-      egg([0, 1.505, 0.06], [0.15, 0.04, 0.24]),
-      cap([-0.11, 1.56, 0.3], [0.11, 1.56, 0.3], 0.05, 0.05),
-      cap([-0.06, 1.57, -0.16], [0.06, 1.57, -0.16], 0.04, 0.04),
-    ],
+    made: () => {
+      const { P, N, M, I } = saddle(MENAGERIE.horse[0]);
+      return plain(P, N, M, I);
+    },
     neck: [0, 0, 0],
     up: 0,
     down: 0,
     legs: [0, 0, 0],
     heads: [],
-    cell: 0.045,
-    melt: 0.02,
     far: 160,
-    mark: p => (p[1] > 1.49 && Math.abs(p[0]) < 0.17 ? 0 : 1),
   },
   goat: {
     tall: 0.46,
@@ -2762,6 +2756,8 @@ const part = v => v - Math.floor(v),
   broad = o => Math.min(0.99, Math.max(0.01, ((o.girth ?? (o.seed === undefined ? 1 : 0.94 + 0.12 * part(o.seed * 5.1))) - 0.7) / 0.6)); // prettier-ignore
 const HALF = 18, // metres: from here on legs move for every second picture while the game is thrifty, as with people (crowd.js)
   FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
+  SHAPES = 120, // so many shapes of animals at once (shape.js); 255 would fit
+  WIDE = COUNT + 1, // what is written of each: every bone, and how hairy it is
   BALL = new THREE.Sphere();
 export class Bodies {
   // into: a room's own group, whose middle is 0, 0, 0 here: then they stand in the light of its lamps, and somebody else sees to it that they are drawn there.
@@ -2796,6 +2792,7 @@ export class Bodies {
     this.poses = new WeakMap();
     this.named = new Map();
     this.rowOf = new Map();
+    this.cutOf = new WeakMap();
     this.uniforms = uniforms;
     for (const k in coats) if (!MENAGERIE[k]) this.#make(k);
     const rows = Object.keys(coats).reduce((n, k) => n + (MENAGERIE[k] ? this.#many(k) : 0), 0);
@@ -2823,7 +2820,10 @@ export class Bodies {
     const { stage } = this;
     this.bones = new Float32Array(rows * COUNT * 8);
     this.table = new THREE.DataTexture(this.bones, COUNT * 2, rows, THREE.RGBAFormat, THREE.FloatType);
-    const uni = { tBone: { value: this.table } },
+    this.shapes = new Map(); // `kind form shape`: { row, gait, used }
+    this.cut = new THREE.DataTexture(new Float32Array(SHAPES * WIDE * 4), WIDE, SHAPES, THREE.RGBAFormat, THREE.FloatType); // prettier-ignore
+    this.cut.needsUpdate = true;
+    const uni = { tBone: { value: this.table }, tShape: { value: this.cut } },
       defines = { ...this.mat.defines, BONES: 1 };
     this.skin = stage.mat(homeV, homeF, { ...this.mat.uniforms, ...uni }, { defines, side: this.mat.side });
     this.dark = stage.mat(bentShade, 'void main(){gl_FragColor=vec4(1.);}', uni, { side: THREE.DoubleSide, defines: { BONES: 1 } }); // prettier-ignore
@@ -2835,6 +2835,32 @@ export class Bodies {
       if (!forms) continue;
       this.bent[k] = { K: KINDS[k], n: this.#many(k), used: 0, forms: forms.map(rig => ({ rig, gait: new Gait(rig, this.h), fine: null, far: null })) }; // prettier-ignore
     }
+  }
+  // Whoever is built otherwise than its kind was drawn has joints of its own, and a row in a table that is written once and then left alone.
+  #shape(f, kind, o) {
+    const key = `${kind} ${o.head ?? 0} ${o.shape}`;
+    let s = this.shapes.get(key);
+    if (!s) {
+      let row = this.shapes.size;
+      if (row >= SHAPES) {
+        // the one that has not been seen for longest, if there is one that is not here any more; asked once in a picture, or a whole army would change places every time
+        if (this.crowded === this.drawn) return null;
+        const [old, was] = [...this.shapes].reduce((a, b) => (b[1].used < a[1].used ? b : a));
+        if (this.drawn - was.used < 90) {
+          this.crowded = this.drawn;
+          return null; // all of them are here: then it looks like an ordinary one
+        }
+        row = was.row;
+        this.shapes.delete(old);
+      }
+      const rig = shaped(f.rig, o.shape);
+      for (const b in AT) this.cut.image.data.set(rig.S[b], (row * WIDE + AT[b]) * 4);
+      this.cut.image.data[(row * WIDE + COUNT) * 4] = rig.hair;
+      this.cut.needsUpdate = true;
+      this.shapes.set(key, (s = { row, rig, gait: new Gait(rig, this.h) }));
+    }
+    s.used = this.drawn;
+    return s;
   }
   // A skin is made when it is first wanted: `coarse` for whoever is far away, and for every shadow.
   // That takes a tenth of a second or more, so it is done a little in every picture, those that are wanted now before the others; only while the first
@@ -2901,6 +2927,8 @@ export class Bodies {
     const S = this.bent[o.kind];
     if (S.used >= S.n) return;
     const f = S.forms[o.head ?? 0] ?? S.forms[0],
+      own = o.shape ? this.#shape(f, o.kind, o) : null,
+      gait = own?.gait ?? f.gait,
       far = d * zoom > FAR * Math.max(0.35, S.K.tall) * o.size,
       row = this.rows++;
     S.used++;
@@ -2909,7 +2937,7 @@ export class Bodies {
       { kept } = known ?? {}, // while the game is thrifty (spare.js) whoever is further off is moved for every second picture only
       waits = spare.thrifty && d * zoom > HALF && kept && !kept.shown && kept.f === f && !o.fall && Math.hypot(o.x - kept.x, o.z - kept.z) < 0.6; // prettier-ignore
     if (waits) kept.shown = true;
-    const p = waits ? known : f.gait.pose(o, t, known);
+    const p = waits ? known : gait.pose(o, t, known);
     if (p !== known && o.id !== undefined) {
       if (this.named.size > 500) this.named.delete(this.named.keys().next().value);
       this.named.set(o.id, p);
@@ -2929,6 +2957,8 @@ export class Bodies {
         if (down || (p.trod >> (4 + i)) & 1) hooves.step(x, y, z, { v: o.v ?? 0, yaw: o.yaw, tall: f.rig.H * (o.size ?? 1), down: !!down }); // prettier-ignore
       }
     this.rowOf.set(o, row);
+    if (own) this.cutOf.set(o, own.rig);
+    else this.cutOf.delete(o);
     const at = row * COUNT * 8,
       { bones } = this;
     if (waits) {
@@ -2943,7 +2973,7 @@ export class Bodies {
         bones[i + 2] += z;
       }
     } else {
-      f.gait.write(bones, at, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
+      gait.write(bones, at, o, o.x - this.at.x, o.y - this.at.y, o.z - this.at.z);
       if (spare.thrifty && d * zoom > HALF) {
         const k = (p.kept ??= { l: new Float32Array(COUNT * 8) });
         k.l.set(bones.subarray(at, at + COUNT * 8));
@@ -2961,7 +2991,7 @@ export class Bodies {
       fine = far ? null : this.#want(o.kind, f, false);
     for (const M of [fine ?? plain, plain?.shade]) {
       if (!M) continue;
-      M.row.setX(M.count, row);
+      M.row.setX(M.count, row + (own ? (own.row + 1) / 256 : 0));
       M.coat.setXYZW(M.count++, ...coat);
     }
   }
@@ -2978,7 +3008,13 @@ export class Bodies {
       this.q.slerp(this.q2.fromArray(B, l[1]), 0.5);
       this.p.lerp(this.v.fromArray(B, l[1] + 4), 0.5);
     }
-    return into.compose(this.p, this.q, this.s.setScalar(B[l[0] + 7]));
+    into.compose(this.p, this.q, this.s.setScalar(B[l[0] + 7]));
+    const S = this.cutOf.get(o)?.S,
+      [a, b = a] = [name].flat(),
+      c = S && S[a].map((v, i) => (v + S[b][i]) / 2);
+    return c
+      ? into.multiply(this.g.set(c[0], 0, 0, 0, 0, c[1], c[2], 0, 0, c[2], c[3], 0, 0, 0, 0, 1))
+      : into;
   }
   // Under its chin, in the world: where a halter is tied. Nothing for who is not drawn, or has no bones.
   chin(o, into = new THREE.Vector3()) {
@@ -3057,7 +3093,7 @@ export class Bodies {
     this.sets[kind] = {
       K,
       n,
-      body: set(hung(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk')), n, K.spine),
+      body: set(K.made ? K.made() : hung(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk')), n, K.spine),
       leg: K.legs[0]
         ? set(
             foot(

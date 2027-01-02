@@ -91,7 +91,8 @@ export class Craft {
       this.more?.(add, day);
     };
     beasts.hunt = {
-      brave: pack => nerve(Math.floor((g.date() % YEAR) / (YEAR / 4)), g.st.bag.food > 0, pack),
+      brave: pack =>
+        nerve(Math.floor((g.date() % YEAR) / (YEAR / 4)), g.st.bag.food > 0, pack, g.hound?.guard),
       fire: (x, z) => this.fire(x, z),
       off: () => !!g.st.out || g.lift() > 0 || g.busy() || g.wild.spared(),
       smell: () => g.st.bag.food > 0,
@@ -199,6 +200,7 @@ export class Craft {
             bag.food += b.meat;
             one.play('pick-up', {});
             const hide = this.g.skins?.take(b);
+            this.g.life?.now?.took?.(b, !!hide);
             this.hint(`${b.meat} of meat. ${hide ?? 'Wolves can smell it on you.'}`, 5);
             b.meat = 0;
             b.gone = Math.max(b.gone, 840);

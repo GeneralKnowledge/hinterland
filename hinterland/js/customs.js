@@ -15,6 +15,7 @@ import { Hivework } from './customs/hives.js';
 import { Children } from './customs/children.js';
 import { Water } from './customs/water.js';
 import { Meals } from './customs/meals.js';
+import { Household } from './customs/household.js';
 import { Strangers } from './customs/strangers.js';
 
 const NEAR = TOUCH ? 170 : 230;
@@ -30,6 +31,7 @@ export class Customs {
       this.children,
       new Hivework(g), // on a few mornings in the year, and nobody else knows how
       new Water(g),
+      new Household(g, (v, date) => brewing.at(v, date)), // sweeping, washing, mending, calls: of Birchholt and Ashcote, whose people have reasons (lives/ordinary.js)
       this.strangers, // whoever has come by on the road, and those who go to look
       new Meals(g, (v, date) => brewing.at(v, date)), // last: they eat when nothing else is on
     ];
@@ -76,6 +78,10 @@ export class Customs {
     for (const [from, to, what] of this.day(v, Math.floor(day)).get(p.id) ?? [])
       if (t >= from && t < to) return what;
     return null;
+  }
+  // Somebody has made up their mind since.
+  anew() {
+    for (const v of this.known.values()) v.days.clear();
   }
   day(v, date) {
     let all = v.days.get(date);

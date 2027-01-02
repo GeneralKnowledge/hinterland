@@ -298,6 +298,8 @@ export class Annals {
         s.off[id] = [h, at, o.n, this.day];
         delete s.town[id];
       }
+      // those of theirs who stay in the town are that household still
+      if (Object.values(s.town).some(t => t[0] === h && t[1] === at)) delete o.all;
     }
     for (const [id, [at, name, born, why]] of Object.entries(s.in)) if (!lives[id] && !this.#kept(at)) (on[`${at}|${s.off[id]?.[2]}`] ??= []).push([id, name, born, why]); // prettier-ignore
     for (const [k, l] of Object.entries(on)) {

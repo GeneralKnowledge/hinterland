@@ -255,7 +255,7 @@ export class Borne {
   #buries(m, from, side, was, at, why) {
     const { trade } = this,
       N = trade.s.nodes[from];
-    if (m.mind !== undefined) return trade.falls(m);
+    if (m.mind !== undefined || m.sworn) return trade.falls(m);
     if (N?.trader?.name === m.n)
       trade.mourns({ side, from, men: [], kind: 'cart' }, null, { x: at.x, z: at.z }, false, why && { id: why }); // prettier-ignore
     else if (trade.node[from]?.kind === 'city' && was !== 'cart') trade.dies(from, 1, 'war');
@@ -274,6 +274,7 @@ export class Borne {
         this.#buries(b.m, b.from, b.side, b.was, n, e?.id);
         trade.honours.dies(b.side, b.m, n);
       } else {
+        if (b.m.sworn) return (trade.sworn.healed(b.m, n), false);
         const S = s.sides[b.side];
         // a soldier is a soldier again
         if (S && b.m.mind === undefined && ['patrol', 'hunters', 'host'].includes(b.was)) S.men++;

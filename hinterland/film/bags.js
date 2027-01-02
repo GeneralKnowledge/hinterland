@@ -3,7 +3,7 @@
 import { move } from '../js/director.js';
 import { sample } from '../js/map.js';
 import { Crowd, GEAR } from 'base/crowd.js';
-import { KIT, outfit } from 'base/clothes.js';
+import { KIT, outfit, withBag } from 'base/clothes.js';
 
 const AT = { x: 126, z: 2560, yaw: 0 };
 let many;
@@ -44,7 +44,12 @@ const mine = (name, load, side, part = 'chest') => ({
 });
 const PACKS = () => [1, 2, 3, 4, 5].map(i => one(200 + i, { gear: GEAR.pack, seed: i / 5 - 0.1 })),
   BAGS = () => [1, 2, 3, 4, 5].map(i => one(220 + i, { bag: i }));
+const CLOTHED = [1, 2, 3, 4, 5].map(i => one(230 + i, { bag: i, sex: 1 })),
+  clothed = back => CLOTHED.map((p, i) => ({ ...p, ...(back && { gear: GEAR.pack, seed: i / 5 + 0.1 }), fit: withBag([(p.fit[0] & ~(KIT.straw | KIT.cap | KIT.coif | KIT.cowl)) | KIT.kerchief, ...p.fit.slice(1, 4), 0, 0, 0, 0], back ? 0 : i + 1, back) })); // prettier-ignore
 export const shots = [
+  crowd('headcloths', () => clothed()),
+  crowd('headcloths-front', () => clothed(), { turn: 2.6 }),
+  crowd('headcloths-packs', () => clothed(true)),
   ...[['tent', 1], ['light', 2], ['village', 0]].flatMap(([n, k]) => [[170, ''], [95, '-left'], [-95, '-right'], [10, '-front']].map(([side, w]) => mine(n + w, k, side))), // prettier-ignore
   crowd('packs', PACKS),
   crowd('packs-side', PACKS, { turn: 1.1 }),

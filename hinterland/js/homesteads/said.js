@@ -1,5 +1,6 @@
 // What people on a homestead say, about their own house, their garden, whoever owns the land, and what they are saving for. Everything in it is so:
 // it comes out of life.js.
+import { says } from 'base/ordinary.js';
 import { CROPS, named } from 'base/garden.js';
 import { tells } from 'base/dwelt.js';
 import { hash } from 'base/random.js';
@@ -68,7 +69,16 @@ export class Said {
       );
     else {
       const next = WANTS.find(w => w === want);
-      l.push(`It is our own ground, the house and the strip out there.`);
+      // a great house of the city may have bought it under them (base/bound.js)
+      const T = this.farms.trade(),
+        side = T?.s.nodes[o.id]?.side,
+        great = side && T.courts[side]?.bound.farm(o.id);
+      if (great)
+        l.push(
+          `The ground was ours. It is the house of ${great.name}’s now, and we live on it as we did before. In the autumn somebody comes with a cart.`,
+          `If we cannot pay, we belong to them as well. They were quite friendly about it.`,
+        );
+      else l.push(`It is our own ground, the house and the strip out there.`);
       if (next) l.push(h.coin >= next.cost * 0.6 ? `A little more, and we can buy ${next.name}.` : `We put something by for ${next.name}, when anything is left.`); // prettier-ignore
     }
     if (h.thin > 0.6) l.push('There is bread. There has not been much beside it lately.');
@@ -92,9 +102,12 @@ export class Said {
     return l.join(' ');
   }
   // One thing after another, for somebody who only stands beside them.
-  lines(o, h, p) {
+  // at: what they are at just now (days.js), and that is the first thing one hears.
+  lines(o, h, p, at = null) {
     const l = [this.hail(o, h, p)];
     if (h.regard < -0.35 || this.farms.age(p) < 12) return l;
+    const why = at && says(at);
+    if (why) l.unshift(why);
     const bad = this.hurt?.(p); // js/surgeons.js
     if (bad) l.push(`It is ${bad.why}. ${o.way?.length > 2 ? 'I walk to town with it. There is somebody there who looks at such things, and it costs two coins to be told.' : 'I keep it clean. More than that nobody here can do.'}`); // prettier-ignore
     const all = [this.garden(o, h), ...this.house(o, h), this.place(o)],

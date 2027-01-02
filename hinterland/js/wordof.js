@@ -35,6 +35,9 @@ export const TALES = {
   eye: (e, at) => `${e.name} lost an eye in the square of ${at}, by something ${e.other} threw.`,
   knew: (e, at) => `${e.name} saw a ${e.of} in ${at}, in the hands of ${e.other}, and knew whose it was.`,
   leads: (e, at) => `they listen to ${e.name} now, in ${at}.`,
+  // where a great house owns the land (lives/lords.js)
+  hands: (e, at) => `${e.name} of ${at} could not pay the lord, and now the whole house is the lord’s. They wear the sleeves.`, // prettier-ignore
+  freed: (e, at) => `${e.other ? `${e.other} paid for ${e.name}` : `${e.name} has worked it off`} in ${at}, and the whole house belongs to itself again.`, // prettier-ignore
   // of those who come from far lands (lives/afar.js)
   camefar: (e, at) => `somebody has come to ${at} alone, from ${e.of}, they say. ${e.name} is the name, or what they make of it there.`, // prettier-ignore
   school: (e, at) => `there is somebody in ${at}, ${e.name}, who teaches ${e.of}. Nobody here had ever seen it, and now half the young ones go.`, // prettier-ignore
@@ -57,6 +60,9 @@ const STREET = {
     banished: e => ({ did: 'banished', who: e.to, of: { theft: 'stealing', struck: 'striking people', killed: 'a death', defaulted: 'what was owed' }[e.more?.for] }), // prettier-ignore
     pardoned: e => ({ did: 'pardoned', who: e.to }),
     leader: e => ({ did: 'leads', who: e.by }),
+    gavehands: e => ({ did: 'hands', who: e.to }),
+    boughtfree: (e, n) => ({ did: 'freed', who: e.to, other: n(e.by) ?? 'somebody' }),
+    workedoff: e => ({ did: 'freed', who: e.by }),
     camefar: e => ({ did: 'camefar', who: e.by, of: e.more.said }),
     openedschool: e => ({ did: 'school', who: e.by, of: WAYS[e.what].art }),
     wentoff: e => (e.what === 'nowelcome' ? { did: 'nowelcome', who: e.by } : null),

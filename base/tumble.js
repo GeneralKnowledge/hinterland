@@ -87,9 +87,11 @@ export class Tumble {
     this.o = new Float64Array(N * 3); // where they were one step ago
     const v = at.map(() => [vx / tall, 0, vz / tall]);
     // thrown as a whole: what was hit goes first, and that turns them over
-    if (part === 'whole') for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) v[i][c] += (to[c] * (1 + (blow.low ? -0.35 : 0.3) * (at[i][1] - 0.9)) * (0.92 + 0.16 * this.h(i))) / tall; // prettier-ignore
-    else for (const [i, k] of DRIVES[part] ?? DRIVES.head)
-      for (let c = 0; c < 3; c++) v[i][c] += (to[c] * k * (0.9 + 0.2 * this.h(i))) / tall;
+    if (part === 'whole')
+      for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) v[i][c] += (to[c] * (1 + (blow.low ? -0.35 : 0.3) * (at[i][1] - 0.9)) * (0.92 + 0.16 * this.h(i))) / tall; // prettier-ignore
+    else
+      for (const [i, k] of DRIVES[part] ?? DRIVES.head)
+        for (let c = 0; c < 3; c++) v[i][c] += (to[c] * k * (0.9 + 0.2 * this.h(i))) / tall;
     // a foot that stands does not go along at once
     for (const i of [ANKLE, TOE, ANKLE + R, TOE + R])
       if (!/leg|whole/.test(part)) for (let c = 0; c < 3; c++) v[i][c] *= 0.25;

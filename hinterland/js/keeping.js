@@ -116,9 +116,17 @@ export class Keeping {
     if (was?.raw === raw && was.turn === this.turn) return was.list;
     const away = new Set(this.s.away.map(o => o.id)),
       bad = !kept && h.world.you(h.world.s.places[h.id].folk) < -0.3,
+      flock = raw.filter(o => o.kind === 'sheep').length > 2,
       list = raw
         .map(o => ({
           ...o,
+          // where there are sheep, the dog is mostly one that can do something about them
+          ...(o.kind === 'dog' &&
+            !o.genes &&
+            flock &&
+            own(`${key}/${o.id}`, 47) < 0.7 && {
+              genes: found('dog', `${key}/${o.id}`, { breed: 'sheepdog' }),
+            }),
           id: kept || o.id.includes('/') ? o.id : `${key}/${o.id}`,
           key,
           raw: o,
@@ -495,6 +503,14 @@ export class Keeping {
     this.#with.delete(id);
     Object.assign(o, { x, z, led: null, held, since: this.today });
     this.farm.loose.delete(id);
+    return true;
+  }
+  // The traveller has put one of theirs into a pen of their own, and whoever keeps that pen counts it from now on.
+  settled(id) {
+    const o = this.#away(id);
+    if (!o?.yours) return false;
+    this.s.gone[id] = { day: this.today, how: 'kept', by: 'you' };
+    this.#off(o);
     return true;
   }
   // Who leads it just now: 'you', 'somebody', or null.

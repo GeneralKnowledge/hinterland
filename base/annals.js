@@ -47,7 +47,7 @@ const LAND = new Set(['burnt', 'foraged', 'left empty', 'settled', 'sacked', 'ta
 
 const BURNT = new Set(['burnt', 'sacked', 'left empty']);
 // Deeds by which somebody goes, or dies, and that say who it was.
-const TAKES = new Set(['gone wild', 'took somebody', 'levied', 'before the judge', 'thrown', 'clawed', 'pit death', 'went to the sea', 'cheat caught', 'set out for home', 'struck down', 'killed', 'hanged']); // prettier-ignore
+const TAKES = new Set(['gone wild', 'took somebody', 'levied', 'before the judge', 'thrown', 'clawed', 'pit death', 'school death', 'went to the sea', 'cheat caught', 'set out for home', 'struck down', 'killed', 'hanged']); // prettier-ignore
 
 export class Annals {
   constructor(trade) {

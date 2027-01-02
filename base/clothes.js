@@ -107,6 +107,29 @@ const BAGS = {
     beggar: { wallet: 30, cloth: 20, roll: 12 },
     faithful: { cloth: 15, pilgrim: 8 },
     post: { scrip: 100 },
+    // of the streets of a city, where somebody is always on the way with something
+    maker: { scrip: 12, cloth: 14 },
+    smith: { scrip: 10 },
+    labourer: { wallet: 20, cloth: 14 },
+    raker: { wallet: 12 },
+    weaver: { cloth: 20 },
+    spinner: { cloth: 26, wallet: 8 },
+    tanner: { wallet: 12 },
+    cobbler: { scrip: 20, cloth: 10 },
+    potter: { cloth: 12, wallet: 12 },
+    chandler: { scrip: 14, cloth: 12 },
+    cooper: { scrip: 16, wallet: 10 },
+    landlord: { scrip: 20 },
+    townsman: { scrip: 12, cloth: 14, wallet: 8, roll: 2 },
+  },
+  // How many of a hundred have something on their back for the day in a city, and how many a basket on their arm
+  TOWN = {
+    porter: [60, 0],
+    labourer: [24, 10],
+    hawker: [14, 20],
+    spinner: [4, 34],
+    weaver: [10, 26],
+    potter: [20, 14],
   },
   ROAD = { cloth: 26, scrip: 24, wallet: 20, roll: 17, pilgrim: 13 };
 // Which of them it is, for q from 0 to 1.
@@ -120,15 +143,33 @@ export function onTheRoad(id) {
   const back = hash(id, 86, 1561) < 0.4;
   return [back, back ? BAG.none : picked(ROAD, hash(id, 87, 1561))];
 }
+// Somebody of a city on a day of it: 'pack', 'basket' or null. The same from morning to evening, so that nothing comes or goes before one's eyes.
+export function inTown(id, trade, day) {
+  const [pack, basket] = TOWN[trade] ?? [10, 20],
+    q = 100 * hash(id, Math.floor(day), 1563);
+  return q < pack ? 'pack' : q < pack + basket ? 'basket' : null;
+}
 const bagOf = kit => Math.floor(kit / KIT.bag) % 8;
-// The same clothes with something else at their side. fit: as outfit() gives it. What comes back is kept, so it may be asked for in every frame.
+// A headcloth that hangs to the shoulders is cut through by whatever lies on them that is thicker than a strap: whoever wears one has a cloth satchel instead.
+const laced = kit =>
+  kit & KIT.kerchief && (bagOf(kit) === BAG.wallet || bagOf(kit) === BAG.roll)
+    ? kit + (BAG.cloth - bagOf(kit)) * KIT.bag
+    : kit;
+// The same clothes with something else at their side. fit: as outfit() gives it; back: they carry something on their back, where no cloak, shawl or
+// headcloth can hang. What comes back is kept, so it may be asked for in every frame.
 const slung = new WeakMap();
-export function withBag(fit, bag) {
-  if (!fit || bag === undefined || bagOf(fit[0]) === bag || fit[0] & (KIT.cloak | KIT.shawl | KIT.stripped))
-    return fit;
+export function withBag(fit, bag, back = false) {
+  if (!fit || fit[0] & KIT.stripped) return fit;
+  let kit = fit[0];
+  if (back) {
+    if (kit & KIT.kerchief) kit += (kit & KIT.coif ? 0 : KIT.coif) - KIT.kerchief;
+    kit -= kit & (KIT.cloak | KIT.shawl);
+  }
+  if (bag !== undefined && !(kit & (KIT.cloak | KIT.shawl))) kit = laced(kit + (bag - bagOf(kit)) * KIT.bag);
+  if (kit === fit[0]) return fit;
   let l = slung.get(fit);
-  if (!l) slung.set(fit, (l = []));
-  return (l[bag] ??= [fit[0] + (bag - bagOf(fit[0])) * KIT.bag, ...fit.slice(1)]);
+  if (!l) slung.set(fit, (l = {}));
+  return (l[kit] ??= [kit, ...fit.slice(1)]);
 }
 // What kind of hat somebody has who has one, by what they do all day, [kind, how many of a hundred of them]. Whoever is left over keeps the plain cap.
 // city: only where a hatter lives, in a city. Their shapes are in tailoring.js.
@@ -208,6 +249,23 @@ export function inOne(id, fit, colour) {
   return l.fit;
 }
 
+// The same clothes with a strip of cloth tied over them by which others know whom somebody belongs to. how: 0 round the upper arms, 1 round the wrists, 2 over the hair and
+// knotted behind, 3 round the neck; colour: 0xrrggbb. What would hide it stays at home. Kept like inOne's.
+const tied = new WeakMap(),
+  OVER = [KIT.cloak | KIT.shawl, KIT.cloak | KIT.shawl, KIT.coif | KIT.kerchief | KIT.straw | KIT.cap, KIT.shawl | KIT.cowl | KIT.kerchief]; // prettier-ignore
+export function banded(fit, how, colour) {
+  if (!fit || fit.length < 8) return fit;
+  let l = tied.get(fit);
+  if (l?.how === how && l.colour === colour) return l.fit;
+  const o = [...fit];
+  o[0] &= ~OVER[how];
+  o[6] = dyed(colour);
+  o[7] = (o[7] % 2 ** 21) + (how + 1) * 2 ** 21;
+  if (how === 2) o[7] -= (Math.floor(o[7] / 2 ** 10) % 16) * 2 ** 10; // no hat over it
+  tied.set(fit, (l = { how, colour, fit: o }));
+  return o;
+}
+
 // Whether somebody is a woman, 1 or 0: said, or as their name has it.
 export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
 
@@ -248,6 +306,7 @@ export function outfit(
     set,
     brought,
     office = set?.office,
+    bound, // 0xrrggbb: they belong to somebody's house (bound.js), and have on what is given out there: cloth as it was shorn, and their forearms in its colour
   } = {},
 ) {
   if (!set && !armed && age >= 20 && SHOWS.includes(trade)) set = gala(id, age);
@@ -291,7 +350,7 @@ export function outfit(
   const law = { judge: 'scarlet', clerk: 'black' }[office],
     grand = set?.rich > 0.16 && !law,
     // the same people are always the first to have one made; and whoever had one keeps it when the money is gone
-    suit = !law && !grand && !armed && !young && !brought && TAILORED.has(trade) && r > 0.58 && h(80) < (mode?.suits ?? 0) * (0.45 + 0.75 * r); // prettier-ignore
+    suit = bound === undefined && !law && !grand && !armed && !young && !brought && TAILORED.has(trade) && r > 0.58 && h(80) < (mode?.suits ?? 0) * (0.45 + 0.75 * r); // prettier-ignore
   if (grand) [main, trim] = [set.hue, set.colour];
   if (suit) [main, trim] = [of(SUITING, h(81)), of(VESTS, h(82))];
   if (law) main = LAW[law];
@@ -344,7 +403,7 @@ export function outfit(
   }
   // What kind of hat it is. Where it freezes it is of fur, if they can pay for one
   let hat = 0;
-  if (!hood && !armed && !young && !law && !set?.dress && !SHOWS.includes(trade)) {
+  if (!hood && !armed && !young && !law && bound === undefined && !set?.dress && !SHOWS.includes(trade)) {
     const q = 100 * h(83),
       kinds = HATS[office] ?? HATS[trade] ?? { flat: 20, felt: 15 };
     if (suit) hat = h(84) < 0.5 * r ? HAT.tall : h(84) < 0.75 ? HAT.round : cold ? HAT.fur : 0;
@@ -384,6 +443,12 @@ export function outfit(
       robe: law ? ROBE[law] : 0,
     }),
     { pieces } = looks;
+  const given = bound !== undefined && !armed && !grand && !law && !young;
+  if (given) {
+    kit = (kit & (KIT.gown | KIT.apron | KIT.strips | KIT.coif | KIT.kerchief)) | KIT.rope;
+    main = of(hot ? PALE : RAW, h(3));
+    trim = bound;
+  }
   if (law) kit = KIT.gown;
   if (suit)
     kit &= ~(KIT.apron | KIT.leather | KIT.rope | KIT.strips | KIT.pouch | KIT.cowl | KIT.shawl | KIT.cloak);
@@ -395,6 +460,7 @@ export function outfit(
   // under a cloak nobody would see it, and a strap does not go over a court's finery
   if (!armed && !young && !grand && !law && !suit && !looks.dress && !SHOWS.includes(trade) && !(kit & (KIT.cloak | KIT.shawl)) && !(pieces & (FINERY.mantle | FINERY.chain | FINERY.sash)))
     kit += KIT.bag * picked(BAGS[office] ?? BAGS[trade] ?? { cloth: 6, scrip: 5 }, h(86)); // prettier-ignore
+  kit = laced(kit);
   if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
   if (SHOWS.includes(trade)) kit &= ~HEAD; // nothing over the hair of somebody who wants to be looked at
@@ -418,7 +484,8 @@ export function outfit(
   };
   if (o.livery > 1) Object.assign(o, { cloth: 0, patches: Math.min(1, o.patches) });
   if (grand) Object.assign(o, { hem: 0, patches: 0, cloth: 0, sleeves: o.sleeves === 1 ? 1 : 0 });
-  if (grand || suit || law) kit &= ~KIT.theirs;
+  if (grand || suit || law || given) kit &= ~KIT.theirs;
+  if (given) Object.assign(o, { cloth: 0, hem: 0, sleeves: 1, livery: 0, worn: Math.max(6, o.worn) });
   if (suit) Object.assign(o, { cloth: h(42) < 0.55 ? 0 : h(43) < 0.6 ? 1 : 2, hem: 0, sleeves: 0, patches: 0, livery: 0 }); // prettier-ignore
   if (law)
     Object.assign(o, {
@@ -430,7 +497,7 @@ export function outfit(
       worn: office === 'judge' ? 0 : 4,
     });
   main = shade(main, 50);
-  trim = shade(trim, 60);
+  if (!given) trim = shade(trim, 60); // the one thing that is dyed again every year
   if (set?.far && grand)
     Object.assign(o, brought === 'wrapped' ? { shut: 3 } : brought === 'border' ? { hem: 3 } : {});
   if (!grand && !law && o.livery < 2) {

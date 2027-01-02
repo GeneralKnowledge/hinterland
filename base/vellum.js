@@ -13,7 +13,7 @@ const svg = (w, h, inner) =>
     `<path d='${d}' fill='none' stroke='#000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/>`,
   full = d => `<path d='${d}'/>`;
 // Drawn on 24 by 24.
-const ICONS = {
+export const ICONS = {
   hands: full(
     'M7 21c-2-3-3-5-3-8 0-2 2-2 2.500 0l.500 1V6c0-1.700 2.200-1.700 2.300 0l.300 4 .200-6c0-1.700 2.300-1.700 2.300 0l.200 6 .700-5c.200-1.600 2.300-1.400 2.200.200l-.300 6 .900-3c.500-1.400 2.200-.900 2 .600-.500 5-1 8-3 12z',
   ),
@@ -120,11 +120,30 @@ const ICONS = {
   king: full(
     'M2.500 7.500l4.800 4.200L11.800 3l5 8.500 4.700-4.300-2 11.300-15.300.200zM4.300 20.200l15.200-.200v2l-15.200.200z',
   ),
+  innkeeper:
+    full('M4 7.500c4-.700 8-.700 12 0l-.700 13.800c-3.500.700-7 .700-10.600 0z') +
+    line('M16 10c5-1.500 5.500 7.500-.500 7.500') +
+    full('M3.500 6.500c-.700-3 2-4 3.500-3 1.500-2 4.500-2 5.500-.200 2.500-.800 4.700.900 4 3.200z'),
+  weaver:
+    line('M4 21.500V3M20 21.500V3M2 4.500h20M7.500 4.500v9M10.500 4.500v9M13.500 4.500v9M16.500 4.500v9') +
+    full('M4.500 13.500c5 .500 10 .500 15 0v6c-5 .500-10 .500-15 0z'),
+  // an anvil, and a hammer over it
+  smith:
+    full(
+      'M1.500 11.500c3-.700 5-.700 7-1h12.500v3.200c-3 .300-5 1.800-5 4.300l3 1.500v2H6.500v-2l3-1.500c0-2.500-1.500-4-4-4.300-2-.300-3.500-1-4-2.200z',
+    ) +
+    line('M9 7.500l6-3') +
+    full('M14 1.500l3.500 5.500 3-2L17 0z'),
+  // a saw
+  carpenter:
+    full('M1.500 15.500L15 6.500l3.500 5L5 20.500l-.700-2-1 .300-.300-1.500-1.200.100z') +
+    line('M15.500 6.500c1-3 4-4.500 6-2.500s.500 5-2.500 6.500'),
   nobody: full(
     'M11 2l2-.500.500 21-3 .300zM13.500 4l5.500-.500 3 2.500-2.800 2.800-5.700-.300zM10.500 9.500l-6 .200L2 12.500l2.800 2.500 5.700-.500z',
   ),
   strike: line('M4 20L16 8') + full('M21.500 2.500l-2 7-5-5z'),
 };
+Object.assign(ICONS, { farmer: ICONS.crop, hunter: ICONS.bow, guard: ICONS.helmet, baker: ICONS.food });
 const HAND =
     "<path d='M1.500 6.500l8-1.500 1.500 14-9 1.500z' fill='#8f1d14' stroke='#24170e' stroke-width='1.200'/><path d='M10.500 7c3-2.500 6.500-2.800 9.500-1l17.500 2.300c2.600.500 2.600 3.700 0 3.900l-12.500.300c2.300.900 2.200 3.600-.200 3.800 1.300 1.600.200 3.500-2 3.300-3 1.900-8 1.700-11.300-.600z' fill='#ecdcb8' stroke='#24170e' stroke-width='1.500' stroke-linejoin='round'/><path d='M25 12.500l-5.500.300M24.800 16.300l-5.300 0M14 8.200c3-1 5 0 6 1.800' fill='none' stroke='#24170e' stroke-width='1.200' stroke-linecap='round'/>",
   STROKE = [
@@ -442,6 +461,7 @@ export function vellum() {
     f.load().catch(() => {}); // then the letters are plainer
   }
   const icons = Object.entries(ICONS).map(([k, d]) => `[data-icon=${k}]{--icon:${svg(24, 24, d)}}`);
+  icons.unshift(`[data-icon]{--icon:${svg(24, 24, ICONS.nobody)}}`); // without one of its own it would be a black square
   head.append(
     Object.assign(document.createElement('style'), { id: 'vellum-style', textContent: CSS + icons.join('') }),
   );

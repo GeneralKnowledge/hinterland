@@ -48,8 +48,8 @@ export class CityPets {
     return { x: c.at.x + d.x, z: c.at.z + d.z };
   }
   #make(kind, id, x, y, z) {
-    const look = looks(kind, id, undefined, kind === 'dog' ? 9 : 6);
-    return this.g.smalls.put(kind, x, y, z, R(0, 6.28), { id, coat: look.coat, pied: look.pied, size: R(0.85, 1.1), seed: own(id, 5), lie: 0, t: 0, goal: null, do: null }); // prettier-ignore
+    const look = looks(kind, id, undefined, kind === 'dog' ? 11 : 6);
+    return this.g.smalls.put(kind, x, y, z, R(0, 6.28), { ...look, id, size: R(0.85, 1.1), seed: own(id, 5), lie: 0, t: 0, goal: null, do: null }); // prettier-ignore
   }
   #drop(l) {
     for (const b of l) this.g.smalls.take(b);

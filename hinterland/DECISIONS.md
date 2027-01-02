@@ -467,6 +467,11 @@ Reuben asked for a review of how the simulations hang together, and then for the
 - **The first evening behind the pit is set, and everything after it is not** (Reuben, 1 January 2027: a slice of the pit that one can give to others to try, twenty to thirty minutes). A life that begins there
   begins with two names on the slate, a friend and somebody who is not one; who they are, who pays for a fall, who stands there at night and how the bout ends come out of who likes whom, who has
   coin and who boxes better. Whoever comes up to whoever plays has a reason that is so already (`base/pitcalls.js`), and says it out loud; there is no list of things to do.
+- **The pit is somewhere one lives and works, not a career of fights** (Reuben, 2 January 2027: an ordinary person who makes a living in and around a fighting house). A day has things that can be done and none that must be.
+  Whatever nobody does is done by somebody else, who remembers it, and the house pays out of its own purse. Training is done and not chosen from a list: what is learnt follows from what was in the blows, the stones, the rounds.
+  The coin in it is the house's, or somebody's who sleeps there, or a guest's: none is made. Sent to the market with a debt over one's name, one can run; it is remembered, and costs twice as much.
+  A bout in whose corner whoever plays stands is not decided beforehand, like one of their own: what is done there is worth something. A name is made by what was done before people, for
+  everybody there, and fades; it is said in words and never shown as a number. Nobody takes the hand of somebody who had brass in theirs.
 - **Judgement and paper** (Reuben, 30 December 2026: "Yes please", to step 3 of the plan for more buildings and jobs). Five houses that stood empty are the city's own: courthouse,
   hall, record house, scribe and post. They add no second record of anything. The debts, the doors and the judgements of a street *are* its papers, and only what is wrong with one is
   kept, with who paid for it; so a false deed really moves a house, and the copy really moves it back. Hands count only in a city that is ruled by many; elsewhere they are held up
@@ -724,6 +729,37 @@ His wish: begging, shoe shiners, children who steal and run from the orphanage, 
 - **One is asked before one is judged.** Whoever catches a child with a hand in their purse can take it back, let it go, ask why, call the guard, or find them a bed or a master.
 - What happens to children stays small and is never shown being cruel.
 
+## Children who look and listen (Reuben, 2 January 2027)
+
+His wish: bribe the street children to spy, find things out and steal; one child for one thing, or in time an army of them for something elaborate; somebody in the city who does this, as a spymaster would.
+
+- **What they bring is so.** Who stole what, who takes from the treasury, what a letter said before it was changed: all of it stood in the books already, and can be used where it could be used before (at court, with the judge, with whoever did it). A child may come back with nothing, because it was afraid, or because somebody else pays it as well.
+- **Coin is not trust.** A child one has never given anything does not go. One who has been treated well says less when it is caught, and tells one when another has been bought.
+- **Many can do what one cannot:** empty a house in a night, sing a true thing about somebody at court until the judge has to hear it, be seen everywhere so that the guards look in the wrong place. Those with a bed in the orphanage come too, by the window.
+- **It goes on while one is away,** for as long as they are paid.
+- **The other one who pays is nobody invented.** It is somebody who slept behind the ovens as a child and has coin now, or whoever keeps the ruler's door. They want coin from those with something to hide, or to be somebody who knows. They play by the same rules, can find out what one has done oneself, and one can pay, join or show them.
+- **Anybody with a purse can send a child** (`employs`), so that gangs and houses need no second set of spies.
+- A caught child goes before the judge as any other child does: a master or a bed, nothing worse.
+
+## Gangs in the two great cities, and what goes on underneath (Reuben, 2 January 2027)
+
+His wish: gangs who have street fights and wear something by which one sees whose they are, who begin to hate each other because they ran into each other; who are paid by political enemies to burn
+down houses, and to look like somebody else while they do it; who know the robbers on the road, take grain off a cart and sell it where there is none, and who pay for a feast and treat their own
+quarter well, so that the quarter stands behind them.
+
+- **A gang is not put there.** It is what happens where three people between fifteen and thirty-four of one quarter have no work, no wedding and not much else. In a good year there is one or none in
+  a city, in a hungry one there are four or five. It ends when there is nothing to share, or with the guard.
+- **Nothing they have is made up.** Coin comes from shops, from great houses and from the market; grain from a cart that was really robbed, out of the robbers' own hoard. What they give to the quarter is
+  the same bread.
+- **The quarter is their armour.** How well it thinks of them decides whether anybody has seen anything when the guard asks, and how many come out of their doors in a fight. So kindness and
+  calculation look the same from outside, and that is meant.
+- **One cloth, one colour, worn in one of four places**, no two gangs of a city in the same colour. Whoever is paid to be somebody else for a night wears theirs, and that can be seen. It may come out
+  years later, because seven people were there.
+- **A fight is a fight.** If somebody is there, it is fought with fists by the same rules as every other, and who is left standing has won. If nobody is there, it is reckoned at midnight. Whoever plays
+  can hit one of them without the guard being called, as in a tavern, and then has all of them who stand there.
+- **Children have no part in it.** Nobody under fifteen is in a gang, and nobody who is drawn as a child stands with them. A gang may pay children to listen, as anybody may (`js/smallears.js`), and no more.
+- In the code they are *crews*, because *gangs* was taken by the robbers on the roads.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.
@@ -837,6 +873,16 @@ Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twen
 - **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
 - **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
 
+## Worlds with a past (Reuben, 1 January 2027)
+
+"We should also pre-generate some worlds to use as templates or starting points."
+
+- **A whole game is kept, not a seed.** A seed gives the same world only as long as no rule changes, and rules change every day; the found stories of the Watch menu were lost that way. A game that was put away goes on by whatever rules there are now.
+- **It costs about 1.2 MB each** and is fetched only by whoever chooses it. A new `VERSION` leaves them behind: then they are looked for again, which takes an hour for twenty worlds.
+- **Chosen for being unlike each other**, out of worlds that lived twelve years with nobody in them; the day can be picked, for the same rules lead to the same day. Nothing in them was changed by hand.
+- **What is said of each is out of its own book.** The page tells what anybody there could know, and not what will come: with the traveller in it, it may go another way.
+- **Anybody can be lived there:** the same lives as in "Choose a life yourself", begun in this world and not in the one with the best story for them.
+
 ## Small creatures, caught and kept (Reuben, 2 January 2027)
 
 Reuben: "We could have ant farms, collect butterflies, collect basically everything collectible, snakes, spiders, all that."
@@ -869,8 +915,38 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
 - Young ones are born and grow in days, not in the time it really takes (a year here has 96 days): dogs 6 and 18, cows 20 and 40, horses 24 and 48.
 - Village cows give milk by what they were born with, and calves and wild foals take after both parents. On the mean nothing has changed for them.
+- Breeds are families, not kinds (Reuben, 2 January: "multiple dog breeds ... crossbreed them and kind of morph between the animals"). A greyhound is a dog whose strands say
+  nearly the same thing twice; legs, muzzle, ears, tail and chest are on the strands like everything else, so a cross stands between its parents, its own young are all sorts, and
+  whoever breeds back to the look of a greyhound has one. The page says what an animal looks like, not who its fathers were. All are one skin with its bones drawn out (`base/shape.js`).
+- What a breed is good for follows from what it was born with, never from its name (`js/hound.js`): whatever does more than 52 km/h runs after hares and has about half of them on open
+  grass, whatever weighs more than 40 kg gives wolves second thoughts, up to three packs in four at 68 kg, and eats out of the bag as well. A nose smells game up to half as far again and
+  stays on what was hit, but whoever has one mostly listens badly, goes further off and gives tongue. What reads sheep fetches anything that has strayed, without a rope, and never what
+  somebody has put where it stands. What is no higher than 40 cm goes for rats and down after rabbits. So a cross can do a little of both, and nothing has to be written for it.
+- Greyhound and mastiff came first, for Reuben to look at ("Looks good"). Now scent hound, sheepdog and terrier as well. How hairy a dog is is one more figure: the hair is on the one
+  skin already, and folded away on whoever has none (`only` in `base/rig.js`). Hunters have such a pup one time in two; where a village keeps sheep its dog is mostly a sheepdog.
+- Horses the same way: courser (fast, startles at everything, soon out of breath), warhorse (broad, pushes, eats for one and a third), palfrey (ambles: quicker than a trot, hardly shakes
+  whoever sits on it, and does not bolt), cart horse (half as strong again, slow) and hill pony (small, eats three quarters). Who rides what follows from what they are
+  (`#suits` in `base/horses.js`), soldiers on the march have warhorses, and every second wild herd are ponies. Most horses are still just horses.
 - People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
 - Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
+
+## The house that keeps fighters (Reuben, 2 January 2027)
+
+Reuben asked for a second style of fighting pit that can form by itself: a house where many train together, a trainer with a whip who is not free either, a balcony for
+whoever owns them, a villa, and the same yard as the arena on other days.
+
+- **The pit stays what it is.** Who boxes there goes home at night. Who fights here is kept. The one grows out of the other: a great house with coin sees the crowd in the pit
+  and thinks of a better one, buys those who owe, and starts with six to fourteen of them. It can fail, for want of coin or of fighters, and begin again years later.
+- **One yard for practice and for the crowd.** The places for the city lie on top of the rooms behind bars, round the same sand, so nobody builds twice. From below it is a
+  prison, from above it is an arena.
+- **Practice is real fighting, held back.** Two and two, two against two, and all of them in two lines with shields. The same rules of contact as everywhere (`mild`).
+- **Whoever has the whip is one of them**, mostly who has lasted longest, and owes like the others. They say who fights whom, stop who goes too far, and may stand in the gate
+  or open it when the others rise.
+- **Three ways out:** what is owed is paid off by winning, somebody buys them free, or they break out. Those who get away go to the wood, as a band (`bands.breaksOut`).
+- **Only grown people are kept there**, asked in the rule itself each time, and tested over several worlds. Nothing beyond fighting, hunger, the bars and the whip is shown or told.
+- **Whoever plays** may look on from the stairs for nothing, pay two coin to go in, practise, buy somebody free, leave the small door unbarred, or ask to be on the bill. If they
+  are called and do not come, they get nothing and are laughed at.
+- The feel of it is Rome's. The words, the people and the look are Hinterland's own.
 
 ## What is on the screen
 
@@ -945,6 +1021,65 @@ events are linked.
 - **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.
 
+## Work one can live by (2 January 2027)
+
+Reuben: the jobs must not be half baked; no minigame for each trade but one foundation, and the player is not special.
+
+- **One foundation.** Workplace, tools, material, production, customers, income, learning and who follows are the same rules for a farmer, a hunter, a guard, an innkeeper, a baker and a weaver. A trade says
+  only what is different about it. One learns by doing it; there are no points.
+- **The player is somebody who is there anyway.** Not a shop beside the shops: one of them, with its household, its apprentice, its competitors and its debts. Whoever leaves is followed by the rule for everybody.
+- **Nobody works for the player unseen.** At an inn nobody brews, in a shop nobody makes anything, on a strip nobody weeds unless they do, or somebody who lives there and learns it.
+- **A watch brings what is on the road.** Carts, people looking for a place, somebody with a price on their head: all of them are really there and go on from the gate to where they were going, or not.
+- **Coin is always somebody's.** An inn at a busy fork took in forty coin a day where a guard has half a coin; the walls of the played one belong to somebody, and three of four coin go there until they are bought.
+- **An empty till must not be the end of a shop.** Bakers and weavers who began in a poor week never bought anything again. So the granary lets them owe six coin, as it would.
+- **Wool is shorn in spring** in the towns and comes with the carts. Before, each city made a cloth a day out of nothing.
+- **A smith's customers are those whose tools are blunt.** Every carpenter, mason, butcher and so on of the city needs a new edge every 48 days and goes to a smith for it; where no smith has one they go on with the blunt one and get less done. Farms that need a plough buy it from a smith of their city who has one standing there. In a war the city wants spears. The iron is the same iron the city used before, not more on top.
+- **Nobody loses a farm without a word.** Armies burn farms, also the one somebody plays on: in 3 of 40 worlds within a year, and always in a war. They say it once before they do it (`N.warned`, `base/trade.js`), it is told the moment it happens, and a farmer no longer begins where there is a war. `node hinterland/tools/farmlost.mjs 1 10` counts it.
+- **A carpenter is sent for when something has happened.** A wedding in the city's thousand needs a chest, a birth a cradle and a death a coffin (`needs` in `js/shops.js`). They go the day after, so that whoever plays can be asked first, and after some days they do without. What farms save for now comes from somebody too: the plough from a smith, cart and loom from a carpenter, clothes from a weaver.
+- Only bakers, weavers, smiths and carpenters have books so far. The other crafts still live by the old estimate of their custom.
+
+## Ordinary days (Reuben, 2 January 2027)
+
+Reuben: "every activity should have a reason", "don't make every day interesting", and one should be able to "follow one person for an entire day and never feel that they're waiting for the next event to happen".
+What is done, what it waits for and what is left: the checklist in the document "Ordinary days in Hinterland".
+
+- **One list for everybody** (`DOES` in `base/ordinary.js`): each thing somebody can be at, with the movement, what one sees them do, why, and what they say of it. No occupation has a timetable of its own. Streets, villages,
+  farms and the clerk each decide when; the list says what it is. A new activity is a line there and one place that wants it.
+- **What presses most is done** (`best`), among what there is still time for before the next thing that has an hour. How much it presses comes from what is there: dirt on the floor, washing, a cold oven, an ill child,
+  an empty shelf, a friend not seen for a week. It is taken down only when it has really been done, so whoever is called away finds it there tomorrow, and somebody else does it when they are ill.
+- **Each has a leaning** for some of it and against some, for life. So two neighbours with the same trade do not have the same day.
+- **Nothing ordinary goes into the book of events.** That somebody swept is no story. What is kept is a few numbers with the household (`due`), and who somebody has lost.
+- **A quarrel, a visit, a handshake change little**: a hair of liking, no more. Otherwise a hundred quiet days would outweigh one deed.
+- **A whole day with the shutters down** is a day off for whoever keeps a shop, and not for the baker.
+- **Nobody near is no reason.** All of it is laid out each morning whether or not anybody looks; only the movements are for who is there. In the years before the game it is left out: nobody will ask about those lunches.
+- **What one hears first is what they are at and why**, before what they think of the world.
+- **Guards are relieved.** Each of the hundred and four of a city has a quarter of the day off, another one every day, never more than every fourth at a gate. The unmarried eat and throw dice before the watch house, the others go home. Nobody
+  goes while the city is in uproar. A guard of a street sleeps after a night with the lantern and stands at the gate afterwards; of more than two, whoever has slept longest goes out. Whoever is played has the hours of `js/life/`.
+- **Nobody is inside anybody else** (Reuben, 2 January 2027: "people walking through other people or carts walking through people"). Walkers were already drawn round each other; those who stand were not, and 8 of 100 stood or sat in
+  somebody. Now whoever comes last stands a step beside (`base/weave.js`), only as it is drawn: where somebody is for the simulation does not change. `tools/weave.mjs living` counts it on the real street.
+- Nor midway through a table, a stall or a board (Reuben, 2 January 2027), nor inside a donkey or its cart: `stage.low` in `js/game/country.js` says where such things are, and `weave.js`
+  takes whoever stands in one out of it and whoever walks round it. Only what is between a step and somebody's chest in height; walls were minded before. Whoever stands where a donkey
+  comes through steps to the nearer side before it is there. Not never, but seldom: `tools/weave.mjs living beasts tables` counts all three. A page without pictures has no spare time,
+  so such a tool has to move the streets on by hand (`keep()`): the first counts were of a street that stood still.
+
+## Sworn brothers (2 January 2027)
+
+Reuben: "someone like the Knights Templars, a religious-based warrior caste that could be used for one of our religions that is generated inside the game", who protect the road, move money for a percentage, "do the same with
+all trade goods", "work as a brotherhood and fight as a team", and whose places are "a single fortification, maybe some minor farms", with peasants who are "more like serfs".
+
+- **It comes from the road and from a faith that is there.** Somebody of that faith has lost people on a road that is not safe, and takes a vow. About half of all worlds have one within four years; some have had one for
+  a generation when the game begins. They have no colour of their own: the sign is that of the faith.
+- **A letter, not a cart.** What is left at one house can be had at another, less what they keep, which is more where the road is worse. A letter cannot be robbed. A house that has too little pays in part.
+- **Goods are set off before they are moved.** What one place has too much of is bought there, what another lacks is sold there, and only what is missing in the end goes on a wagon, from the nearest house that has it.
+  Nothing is made from nothing: every sack is in a store, a chest or on a cart.
+- **They fight as one.** Shoulder to shoulder, shields up, two on one, somebody over whoever has fallen, and nobody runs off after anybody. Contact decides, as everywhere.
+- **Their own place is nobody's.** One seat to an order: a fort by itself on green land near a road, no town, under neither crown. A city can shut their house and take its chest; it cannot take the seat.
+- **Those who work there gave themselves up** because they were hungry, burnt out or had nothing; whoever is born there belongs there. A larger part of what they grow is the order's. How much follows from who is at the
+  head of it. They may not leave. Some run, some are fetched back before everybody, and after a year and a day nobody can.
+- **Both are true.** The same order keeps people alive on the road and holds people who may not go. The game takes no side: villagers see both, each by what they were there for.
+- **It can end.** Where it is too much for too many and most brothers are out, they rise, and either win or do not. A crown that owes an order too much may seize its houses instead of paying.
+- **The traveller** may leave things with them, trade, pay so that one of the bound goes home, or show one the way out while no brother is near enough to see it. Killing one of them, or one of theirs, closes their doors for a year.
+
 ## Trebuchets, rams, oil and ladders (2 January 2027)
 
 Reuben: "The effect of the giant boulder hitting them all side on, and that sideways hit would be devastating", and for castles rams, hot oil, ladders, people falling off and "setting people on fire when they come
@@ -961,7 +1096,19 @@ up the ladders".
 - **The film goes where something happens.** A shot can say when there is something to see (`when`); the storming ends on top of the wall because the last of it is mostly fought there, once the gate is down and the
   Order comes up through the towers.
 - **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
-- Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.
+
+## Armies before a city (2 January 2027)
+
+In twenty wars armies took one town after another and not one of them ever went for a city. Now they do, with all that Reuben asked for.
+
+- **An army lies down before the gate first**, and builds what it has the people and the days for: ladders, a ram, something that throws, a trebuchet. Carts do not get in. Inside they eat what there is.
+  It ends as it comes: they storm it, somebody opens because there is nothing left to eat, those inside come out at them, or they have had enough and go home.
+- **How many it takes was counted, not thought up.** `tools/storms.mjs` lets real people storm a gate again and again: with ladders alone it is even at about 2.5 for each of those on the wall, with a ram at 1.8, with the gate
+  broken beforehand at 1.6. `wall()` in `base/sieges.js` says the same numbers, for armies and for those from the wood, so it makes no difference whether anybody watches. `tests/besieged.test.mjs` holds the two together.
+- **Where somebody is near, the bodies decide** (`js/besieged.js`), at the real gate and the real wall, and the trade is told who won and who was hurt.
+- **The wood before the gate is gone for five years** after a siege. That is what the engines were made of.
+- **Ladders go up where no wooden gallery hangs over the wall.** That is what such galleries were for.
+- Not done: whoever is playing cannot give orders in a siege, or carry a ladder; they can only walk into it and fight.
 
 ## One fight instead of a battle (2 January 2027)
 
@@ -977,3 +1124,30 @@ spear in the shield, the shield dropped, the second spear that goes by the head,
   a fight with swords.
 - **Where somebody can see it, the bodies decide**, and the trade is told who stood at the end. Where nobody does, a curve fitted to such fights does.
 - Not done: whoever is playing cannot step forward themselves yet.
+
+## People who belong to a house (Reuben, 2 January 2027)
+
+Reuben: "a very strict class system there where lots of the jobs are kind of paid in food, essentially, food and housing", a ruling and a middle class of "small percent, 10, 20% of the population, everybody else,
+plebs, who kind of live this servitude lifestyle, especially in the cities, but also maybe even in the rural areas, because the really high class people would probably own all that land".
+
+- **No city is made like that; it becomes like that.** Everywhere a few families have given their hands to a great house for bread and a roof, and mostly work it off. Where the ruler and the great houses are greedy and not
+  just, more are taken than let go, and the more there are the less anybody thinks of it (`#falls` and `#kept` in `base/bound.js`). From a third on somebody may have it cried that it is for good, and for the children.
+  One city in eight has been like that for as long as anybody knows, so that one can come to one. In twenty years about one in five is or becomes so; most never do.
+- **Three kinds of people:** the five great houses; about a fifth who are their own masters (who guards, counts, buys and sells for them); and four fifths who belong to somebody.
+- **They are breadfolk or the bound,** never slaves. Each place has one of the two words (`base/bonds.js`).
+- **They are a people of a kind, with something they believe** (Reuben, 2 January 2027, 07:01: "It makes them more like a type of person with a belief system and something that they're going along with, like a cultural thing"). For breadfolk bread is a promise:
+  whoever has eaten at a door belongs behind it, and at noon nobody eats before the first piece lies on the step. The bound say that everybody is tied to somebody and only they know to whom; they wear a rope, and stand together in the evening when somebody ties the knot
+  for another year. How many hold with it is `faith`: it grows slowly where they are kept well and have been for long, and is gone fast where they go hungry. Those who hold with it hardly run or rise, and when they are let go some of them stay. The others do the same and think their part.
+- **One system for everybody who belongs to somebody** (Reuben, 2 January 2027, 07:01): cities, villages and the forts of the sworn brothers share the words, the clothes and the beliefs of `base/bonds.js`. Who belongs where stays in the list of whoever keeps them.
+- **The mark is cloth, not iron:** undyed wool, and the forearms in the colour of their house. One sees from across the market whose somebody is, and how many of them there are.
+- **They earn no coin.** What their work brings pays their bread, and the little that is over is the house's. So the great houses grow rich on it, slowly, and nothing is made out of nothing.
+- **The land goes the same way.** A great house buys a farm under the family that works it, who stay and pay. Land that falls to the other side in a war is lost to them.
+- **It can end four ways:** they work it off or are bought free, they run, whoever rules lets them all go, or they stand up at once and the guard will not strike, because by then half of the guard has family among them. Mostly the guard does strike.
+- **Whoever plays the ruler decides for themselves,** and is asked. Children are never shown being hurt by it, and sexual violence is not in it.
+- **The villages too, where a great house owns their land** (`lives/lords.js`). Birchholt and Ashcote are bought like a farm is, or have always belonged to somebody where the city has always been so. Every eighth day each house
+  pays. Whoever fetches it is a neighbour, the steward, who pays nothing and keeps a tenth; nobody there ever sees the lord. So it is a person with friends and a temper: one lets somebody off, another does not, and the others hold it against them or do not.
+- **A greedy house asks for a little more every season.** That, and nothing else, is what makes a village bound: at first everybody can pay, after two or three years more and more cannot, and after the third time the household gives its hands. In quick
+  runs over 4 years a village under a greedy house with a law ends with about two houses in three bound; under one that is merely there, with a few or none.
+- **They get bread when there is none left, and it is written down.** Without a law it goes on what they owe, so a hard house keeps them longer. What is left to them each time is enough to buy bread from each other, or the whole village stops trading.
+- The steward's round and the bread at noon are only where people stand; nothing depends on anybody seeing it. Whoever runs turns up on the roads under their own name.
+- Not there yet: the two full streets know nothing of it.

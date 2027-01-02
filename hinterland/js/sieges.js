@@ -82,7 +82,7 @@ export function gateOf(city, { ground, clear = () => 0, near = null }) {
   for (const g of W.line.gates) {
     const at = (u, v) => ({ x: C.x + g.x + g.nx * v - g.nz * u, z: C.z + g.z + g.nz * v + g.nx * u });
     // the two long whole pieces of wall that are nearest to it and look the same way, more or less: a wall hardly ever goes on straight at its gate. Rather
-    // one without a wooden gallery, which would hang over the heads of those on the ladders
+    // one without a wooden gallery (rampart.js), which would hang over the heads of those on the ladders
     const runs = w.parts
       .filter(p => !p.breach && !p.fate && p.u1 - p.u0 > 18)
       .map(p => {
@@ -91,7 +91,7 @@ export function gateOf(city, { ground, clear = () => 0, near = null }) {
           u = (m[0] - g.x) * -g.nz + (m[1] - g.z) * g.nx,
           v = (m[0] - g.x) * g.nx + (m[1] - g.z) * g.nz,
           turned = 1 - s.nx * g.nx - s.nz * g.nz;
-        return { p, s, turned, far: Math.hypot(u, v) + 45 * turned + (p.hoard ? 30 : 0) };
+        return { p, s, turned, far: Math.hypot(u, v) + 45 * turned + (p.easy > 0.55 && (p.gate !== null || p.hoard) ? 30 : 0) };
       })
       .filter(o => o.turned < 0.6 && o.far < 90)
       .sort((a, b) => a.far - b.far)

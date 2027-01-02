@@ -2,7 +2,7 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { Haulage, follow, set } = await import('hinterland/js/haulage.js');
+const { Haulage, follow, room, set } = await import('hinterland/js/haulage.js');
 
 test('a donkey and its cart go where they are led, round corners too, and never fall apart', () => {
   const b = { cart: {} },
@@ -20,6 +20,27 @@ test('a donkey and its cart go where they are led, round corners too, and never 
   assert.ok(
     Math.abs(Math.cos(b.yaw - p.yaw) - 1) < 0.02 && Math.abs(Math.cos(b.cart.yaw - p.yaw) - 1) < 0.02,
   );
+});
+
+test('two who set out together go one behind the other, and the second still gets there', () => {
+  const p = { x: 0, z: 0, yaw: 0, go: 1.2 },
+    q = { x: 0.3, z: 0.8, yaw: 0, go: 1.2 },
+    l = [p, q].map(p => {
+      const b = { cart: {} };
+      set(b, p);
+      return b;
+    });
+  for (let i = 0; i < 1600; i++) {
+    for (const o of [p, q]) {
+      if (i > 1200) o.go = 0;
+      else o.z -= 1.2 * 0.05;
+    }
+    l.forEach((b, n) => follow(b, [p, q][n], 0.05, room(b, l)));
+    if (i < 200) continue;
+    for (const a of [l[0], l[0].cart])
+      for (const b of [l[1], l[1].cart]) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.6, `${i}`);
+  }
+  assert.ok(Math.hypot(l[1].x - q.x, l[1].z - q.z) < 7);
 });
 
 test('whoever has a load to fetch has a donkey, and it stays until nobody sees it go', () => {

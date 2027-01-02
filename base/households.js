@@ -7,7 +7,9 @@
 //     s() the saved part, r() chance, day(), made(ref) => { name, born, sex, hues } of those who were there from the beginning, called(r) a name for somebody new,
 //     blood(ref, parents) => hues, hunger() 0 to 1, dies(ref, how), grows(ref, house): a child who can have a place among the children, works(ref, house): somebody who wants work,
 //     orphans(id): which house takes the children of that one, who have nobody left; one of the kind 'street' has no rooms (hinterland/js/astray.js);
+//     suits(ref, ref): would they have each other at all; wedded(ref, ref, house, [what was written of each of their houses before]);
 //     rests(ref, house): somebody who is getting too old for theirs; roof() 0 to 1: how likely two who marry find rooms, crowd() 0 to 1: how much too many there are for the place (they marry later and fall ill sooner), earns(ref): have they work; room(house): which rooms a new house of their people gets, ends(house, heir)
+//     noted(house, what, ...who): something worth remembering has happened in one of them
 //   begin([{ folk: [ref], at, kind, rich }]) once. ref: under which name somebody is known there: for good, whatever they come to do.
 //   step(day)            every day
 // Kept: { day: when it began, next, homes: { id: { f: [ref], at: which rooms, k: kind, rich, line: after whom they are called, since, of: [houses they come from], w: [the two who
@@ -105,6 +107,7 @@ export class Households {
     return Object.keys(this.homes).map(Number).filter(k => k !== id && (h?.of?.includes(k) || this.homes[k].of?.includes(id) || this.homes[k].of?.some(q => h?.of?.includes(q)))); // prettier-ignore
   }
   notes(h, what, ...who) {
+    this.at.noted?.(h, what, ...who);
     (h.past ??= []).push([floor(this.at.day()), what, ...who]);
     // births and the like go first
     while (h.past.length > PAST)
@@ -302,7 +305,8 @@ export class Households {
         !this.free(q) ||
         (!(at.earns?.(p) ?? true) && !at.earns(q)) ||
         this.person(q).sex === me.sex ||
-        this.related(p, q)
+        this.related(p, q) ||
+        !(at.suits?.(p, q) ?? true)
       )
         continue;
       const v = 1 - abs(this.person(q).born - me.born) / (12 * YEAR);
@@ -317,7 +321,8 @@ export class Households {
         const h = this.homes[ids[i]];
         return h.k === 'family' && !h.w && h.f.length < 5 && (this.at.keeps?.([p, q][i]) || h.f.length === 1);
       }),
-      names = [p, q].map(k => this.person(k).name);
+      names = [p, q].map(k => this.person(k).name),
+      was = ids.map(k => ({ ...this.homes[k] })); // one of the two may be gone afterwards
     let id;
     if (stays === undefined)
       id = this.found([p, q], { rich: max(...ids.map(k => this.homes[k].rich)) * 0.9, w: [p, q] }); // prettier-ignore
@@ -329,7 +334,7 @@ export class Households {
       from.w = [p, q];
     }
     this.notes(this.homes[id], 'wed', ...names);
-    this.at.wedded?.(p, q, id);
+    this.at.wedded?.(p, q, id, was);
     return id;
   }
 }

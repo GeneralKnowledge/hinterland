@@ -32,6 +32,8 @@ import { count } from './traps.js';
 import { remnant } from './leftovers.js';
 import { span } from './spans.js';
 import { outhouse } from './outhouse.js';
+import { fort, plot, W as FW, D as FD, PLOT } from './stronghold.js';
+import { hut as shanty } from './shanty.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   part = (k, a, b) => clamp((k - a) / (b - a));
@@ -61,6 +63,10 @@ export function logs(b, x, z, n, yaw = 0) {
 }
 // Each kind: wood it takes, how much room it needs, and how it looks when it is `k` done. h(x, z): how high the ground is there, from where it stands.
 export const WORKS = {
+  // the seat of sworn brothers, and what belongs to it: nobody builds these by hand
+  fort: { name: 'a fort', wood: 99, room: 20, w: 2 * FW, d: 2 * FD, draw: fort },
+  plot: { name: 'strips', wood: 9, room: 12, w: PLOT.w, d: PLOT.d, draw: plot },
+  shanty: { name: 'a hut', wood: 9, room: 3, w: 3.2, d: 2.8, draw: (b, k, o, h) => void shanty(b, { W: 3.2, D: 2.8, seed: o.seed, years: o.years }, h) }, // prettier-ignore
   fire: {
     name: 'a fire',
     wood: 1,
@@ -719,8 +725,8 @@ export const WORKS = {
     wood: 0,
     room: 1,
     draw(b, k, o) {
-      const { food = 0, wood = 0, wares = 0, iron = 0 } = o.goods ?? {},
-        n = food + wood + wares + iron;
+      const { food = 0, wood = 0, wares = 0, iron = 0, wool = 0 } = o.goods ?? {},
+        n = food + wood + wares + iron + wool;
       if (o.cart) cart(b, 0, 0, 0, 0, { load: Math.min(1, n / 25) });
       const at = o.cart ? 1.5 : 0,
         lies = (kind, n, x, z) => {
@@ -731,6 +737,7 @@ export const WORKS = {
         };
       if (food > 0.4)
         food < 5 ? KINDS.sack.make(put(b, at + 0.2, 0, 0.2, 0.4)) : lies('sacks', food, 0.45, 0.4);
+      if (wool > 0.4) lies('sacks', wool, -0.5, -0.9);
       if (wares > 0.4) lies('crate', wares * 1.5, -0.5, 0.4);
       if (wood > 0.4) lies('billets', wood, 0.5, -0.6);
       for (let i = 0; i < Math.min(5, Math.ceil(iron / 3)); i++) b.block(at - 0.6 + 0.1 * (i % 2), 0.07 * i, -0.5, 0.09, 0.07, 0.5, { mat: IRON, yaw: 0.25 * i, solid: false }); // prettier-ignore

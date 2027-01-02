@@ -96,7 +96,16 @@ export class Column {
         };
       if (rides) {
         const bob = 0.02 * sin(d * 5.2 + i);
-        this.horses.push({ id: `${this.id} horse ${i}`, kind: 'horse', x, y, z, yaw, gear: 'saddle' });
+        this.horses.push({
+          id: `${this.id} horse ${i}`,
+          kind: 'horse',
+          x,
+          y,
+          z,
+          yaw,
+          gear: 'saddle',
+          breed: 'warhorse',
+        });
         Object.assign(o, { rides: true, act: 'rides', gear: GEAR.none, worn: WEAR.helmet | WEAR.plates, y: y + HIGH + bob }); // prettier-ignore
       } else {
         // it goes down the column like a wave

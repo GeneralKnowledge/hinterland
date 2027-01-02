@@ -1,7 +1,7 @@
 // The people of a house whose door stands open: who sits at which place at the table, who is at the fire, who sleeps in which bed. The room says where one
 // can do what (the spots of household.js), whoever keeps the people says what each is at, and from one to the next they walk round the furniture.
 //   const home = new AtHome();  home.update(now, dt, l) → [{ id, x, y, z, yaw, act, seat }, ...] in the world, for People (y: their floor)
-//   now: that of base/within.js; l: [{ id, at: 'cook', 'table', 'hearth', 'sleep' or 'leave', secs: how long ago they came in, eats: false when there is nothing on the table }]
+//   now: that of base/within.js; l: [{ id, at: 'cook', 'table', 'hearth', 'sleep' or 'leave', or 'does' for something they stand at: act, secs: how long ago they came in, eats: false when there is nothing on the table }]
 // Nothing of it is kept: when the door is shut for good they are where the hour has them.
 import { hash } from './random.js';
 import { toWorld } from './within.js';
@@ -19,6 +19,7 @@ const WALK = 1.05,
     table: [['sit', true], ['sit', false], ['floor'], ['work'], ['cook'], ['pray']],
     hearth: [['sit', false], ['sit', true], ['work'], ['floor'], ['cook'], ['pray']],
     sleep: [['sleep'], ['floor'], ['sit', false]],
+    does: [['floor'], ['work'], ['cook'], ['sit', false]], // something for which one stands
   };
 
 // Free floor where somebody can sit down who has found no seat: near the table or the fire, and with room about them.
@@ -78,7 +79,8 @@ export function seated(plan, l, had = new Map()) {
 }
 const n = id => (typeof id === 'number' ? id : [...String(id)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 1e6); // prettier-ignore
 // What somebody does in a place: { act, seat, up: how high over the floor they lie }
-export function doing({ spot: s, for: at }, id, eats = true) {
+export function doing({ spot: s, for: at }, id, eats = true, act = null) {
+  if (at === 'does' && act) return { act };
   const pick = l => l[Math.floor(hash(n(id), 1, 2041) * l.length)];
   if (s.act === 'sleep') return { act: 'sleeping', up: s.high, turn: PI };
   if (s.act === 'cook') return { act: at === 'cook' ? 'pot' : 'idle-subtle' };
@@ -133,7 +135,7 @@ export class AtHome {
       }
       if (k.way?.length) now.pass?.(k.x, k.z);
       const walks = k.way?.length > 0,
-        { act, seat, up = 0, turn = 0 } = walks || !g ? {} : doing(g, o.id, o.eats),
+        { act, seat, up = 0, turn = 0 } = walks || !g ? {} : doing(g, o.id, o.eats, o.act),
         [x, z] = toWorld(h.d, k.x, k.z);
       out.push({ id: o.id, x, z, y: h.d.y + up, yaw: (walks || !g ? k.yaw : g.spot.yaw + turn) + h.d.yaw, act, seat, home: true }); // prettier-ignore
     });

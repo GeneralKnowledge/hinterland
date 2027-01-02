@@ -200,7 +200,8 @@ export class Residents {
     if (!self && !old && !name) return null;
     const kin = { ...old?.kin };
     for (const [k, is] of Object.entries({ ...self?.kin, ...o.kin })) kin[k] = [is, self?.names?.[k] ?? this.person(k)?.name ?? kin[k]?.[1] ?? o.names?.[k]]; // prettier-ignore
-    const age = o.age ?? self?.age,
+    // whoever nobody has written down yet is as old as they look
+    const age = o.age ?? self?.age ?? (old?.born === undefined ? this.person(id)?.years : undefined),
       p = {
         home: from,
         was: id,
@@ -244,7 +245,8 @@ export class Residents {
   lets(p, to, why) {
     if (!p.free && this.#own(p.id)) return null;
     const { id, node } = p;
-    this.sets(id, node, why);
+    // one of a crowd has no day of birth in the book; from here on they need one
+    this.sets(id, node, why, this.#self(id)?.age === undefined ? { age: p.years } : {});
     this.trade.lives.becomes(id, to);
     p.gone = why;
     return this.trade.lives.past(to);
@@ -398,6 +400,7 @@ export class Residents {
     const { trade, road } = this,
       i = road.findIndex(
         m =>
+          m.no !== node && // somebody at its gate has sent them on
           !m.home && // they are on their way to their own people (homeagain.js)
           (bound
             ? m.to === node

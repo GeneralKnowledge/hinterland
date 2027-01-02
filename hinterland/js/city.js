@@ -37,6 +37,7 @@ import { Feeders } from './feeders.js';
 import { DESKS, WEARS } from './desks.js';
 import { PublicHouses } from './offices.js';
 import { Hall, COURT } from './court.js';
+import { Yoke } from './yoke.js';
 import { Garrison } from './garrison.js';
 import { Panic, onlooker } from './panic.js';
 import { PEOPLE, Thousand, jobOf, lodgings } from './thousand.js';
@@ -395,7 +396,7 @@ const STANDS = ['idle-a', 'idle-subtle', 'idle-foldarms', 'idle-listening'];
 function spot(m, k, city, from) {
   const goes = city.funerals?.spot(m, from ?? k * SLOT) ?? city.funerals?.listens(m, k);
   if (goes) return at(goes.x, goes.z, goes.act, goes);
-  const own = city.hours.spot(m, k);
+  const own = city.yoke.spot(m, k, (((k * SLOT) % 1) + 1) % 1, from ?? k * SLOT, at) ?? city.hours.spot(m, k);
   if (own) return own;
   if (m.role) return office(m, k, city);
   if (m.round) return aloft(m, k, city);
@@ -666,6 +667,7 @@ export class City extends Part {
     this.pit = new PitHouse(this);
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
+    this.yoke = new Yoke(this); // those from the wood, if they have it
     this.offices = new PublicHouses(this); // the courthouse, the hall where hands are counted, records and letters
     this.hours = new CityDay(this, { slot: SLOT, off: m => m.q(21) * SLOT, sorts: working(this) });
     this.grid = new Map();
@@ -1431,7 +1433,8 @@ export class City extends Part {
     near.forEach(([, m, q, off], i) => {
       off ||= i >= most;
       if (!off || (i < most + 8 && throng.lingers(m))) {
-        const w = throng.bodied(m, off);
+        const w = throng.bodied(m, off),
+          wild = this.yoke.looks(m);
         q.from = throng.of(m);
         add(W, m.p, {
           ...q,
@@ -1446,6 +1449,7 @@ export class City extends Part {
           ...(m.role === 'commander' && { plate: true, ...(hypot(q.x - st.x, q.z - st.z) < NEAR && { fit: suits.fit }) }), // prettier-ignore
           tone: m.tone,
           wear: m.role === 'ruler' ? undefined : q.wear,
+          ...(wild ? { ...wild, gear: m.job === 'guard' && m.role !== 'ruler' && q.gear === undefined ? wild.gear : q.gear, armed: false, plain: true } : null), // prettier-ignore
         });
         if (off || w > 0) this.#afar(m, q, w);
       } else this.#afar(m, q);
@@ -1732,7 +1736,8 @@ export class City extends Part {
       does = (this.does ??= { sit: 0, work: 0 });
     // the same choice their body makes
     Object.assign(does, { id, p: m.p, gear: guard && o.gear === undefined ? GEAR.spear : o.gear, act: o.act, tall: this.tall(m) }); // prettier-ignore
-    const mourns = this.funerals.far(m, o),
+    const wild = this.yoke.looks(m),
+      mourns = this.funerals.far(m, o),
       q = throng.step(
         m,
         mourns ?? habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
@@ -1750,9 +1755,9 @@ export class City extends Part {
       mourns?.[2] ?? q.t, // whoever does it together with others
       m.p.dye,
       people.tone(world, m.p, m),
-      m.hood,
-      guard ? GEAR.spear + WEAR.helmet : -1,
-      o.cloth === undefined ? fit : inOne(m.i, fit, o.cloth),
+      wild?.hood ?? m.hood,
+      wild ? (guard ? GEAR.spear : -1) + (wild.worn ?? 0) : guard ? GEAR.spear + WEAR.helmet : -1,
+      wild ? wild.fit : o.cloth === undefined ? fit : inOne(m.i, fit, o.cloth),
       w,
     );
   }
@@ -1785,6 +1790,8 @@ export class City extends Part {
   #hears(m, n) {
     const { books: B, trade } = this;
     if (!B || this.world.you(FOLK) < -0.15) return null;
+    const wild = this.yoke.says(m, n);
+    if (wild) return wild;
     const other = this.kind.rival,
       war = trade.atWar('throne', 'free'),
       R = B.ruler,
@@ -1935,6 +1942,7 @@ export class City extends Part {
       }
     }
     this.hall.update(this.folk);
+    this.yoke.update();
     this.funerals.dress(this.folk[983]);
     this.#gate(dt, st, you, playing);
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);

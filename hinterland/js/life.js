@@ -161,6 +161,8 @@ export class Life {
     const { g } = this;
     g.st.life = K.begin(g);
     const { now } = this;
+    if (!now)
+      return this.#page(K.title, [{ text: 'There is no place for one in this world.' }, { act: ['Choose somebody else', () => this.choose(o)] }]); // prettier-ignore
     g.visit(now.start(), { unseen: true, all: 'near' });
     now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
     g.visit(now.start(), { again: true, all: 'near' }); // the house stands now, so its door can be found
@@ -216,7 +218,7 @@ export class Life {
         act: ['Somebody of Birchholt or Ashcote', () => this.#cast(best(g.village.L), o, back)],
         icon: 'nobody',
       },
-      ...KINDS.filter(K => !w.not?.includes(K.id)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })), // prettier-ignore
+      ...KINDS.filter(K => !w.not?.includes(K.id) && (K.can?.(g) ?? true)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })), // prettier-ignore
       { act: ['Nobody in particular', () => this.#passes(w, o)], quiet: true, icon: 'nobody' },
       { text: '', small: 'A cloak, an axe, and every road there is.' },
     ]);

@@ -21,7 +21,7 @@ export const DOES = {
   lunch: { they: 'eats at home', why: { relieved: 'they have been relieved, and something has been kept warm for them', hungry: 'it is noon, and there is bread in the house' }, me: { relieved: 'They eat at their hours and I at mine. There is always something under the lid.', _: 'It is noon. Whatever it is, it can wait until the bread is gone.' } }, // prettier-ignore
   counter: { act: 'munch', they: 'eats beside the work', why: { alone: 'nobody else could mind the shop', customer: 'somebody is expected' }, me: { alone: 'I eat here. If I go in, that is when somebody comes.', customer: 'Do not mind me. Somebody is coming, and until then I chew.' } }, // prettier-ignore
   stall: { act: 'munch', they: 'eats something from a stall', why: { market: 'there is a market, and a penny to spare', bread: 'there is not enough bread at home' }, me: { market: 'A penny, and I did not have to cook it. That is what a market is for.', bread: 'There was not enough on the table for all of us, so I said I would eat out.' } }, // prettier-ignore
-  fasts: { act: 'idle-foldarms', they: 'goes without', why: { poor: 'there is no bread in the house and no coin to buy any' }, me: { _: 'The others are eating. I am looking at the weather.' } }, // prettier-ignore
+  fasts: { act: 'idle-foldarms', they: 'goes without', why: { poor: 'there is no bread in the house and no coin to buy any', forgot: 'their dinner is on the table at home', gone: 'somebody has taken their dinner' }, me: { forgot: 'It is on the table at home. I know exactly where. Next to the knife.', gone: 'It lay here. I was standing beside it. I am the guard.', _: 'The others are eating. I am looking at the weather.' } }, // prettier-ignore
   supper: { they: 'has supper at home', why: { hungry: 'the day is over' }, me: { _: 'Supper. Then bed.' } },
   cooks: { they: 'cooks', why: { supper: 'the others want to eat when they come in' }, me: { _: 'If I stand here much longer it will burn.' } }, // prettier-ignore
   sweeps: { act: 'sweep', they: 'sweeps', why: { dirt: 'the floor has not been done for days', street: 'the street has come in at the door', closing: 'the work is done and the floor is full of it' }, me: { dirt: 'I did this three days ago. One would not think so.', street: 'What lies out there comes in. I put it back out.', closing: 'What I made today I have put away. What fell down I sweep up.' } }, // prettier-ignore
@@ -73,7 +73,8 @@ export const DOES = {
   oils: { act: 'whet', they: 'rubs down the spear', why: { rust: 'it has not been done for a week, and it rusts' }, me: { _: 'It has never been in anybody. It rusts all the same.' } }, // prettier-ignore
   messes: { act: 'munch', they: 'eats out of the common pot', why: { pot: 'they have been relieved, and it is still warm', thin: 'they have been relieved, and there is not much in it' }, me: { pot: 'Beans. It was beans yesterday. I have asked about tomorrow.', thin: 'It is water that has been told about a bean.' } }, // prettier-ignore
   grumbles: { act: 'idle-talking', they: 'grumbles with {of}', why: { unpaid: 'they have not been paid' }, me: { _: 'We were talking about our pay, {of} and I. About where it might be.' } }, // prettier-ignore
-  packed: { act: 'munch', they: 'eats what they have brought along', why: { post: 'they cannot leave their post' }, me: { _: 'Bread from home. I may not go in for it, so it comes out with me.' } }, // prettier-ignore
+  packed: { act: 'munch', they: 'eats what they have brought along', why: { post: 'they cannot leave their post', forgot: 'it was forgotten, and has been brought after them' }, me: { forgot: 'I had left it on the table. I will hear about that this evening.', _: 'Bread from home. I may not go in for it, so it comes out with me.' } }, // prettier-ignore
+  brings: { act: 'serves', they: 'brings {of} the dinner', why: { forgot: 'it was left on the table at home' }, me: { _: 'This was on the table, and {of} was not. It is not the first time.' } }, // prettier-ignore
   escorts: { act: 'idle-a', they: 'goes along with {of}', why: { count: 'there is coin in the bag' }, me: { _: 'I stand behind {of}. It makes people better at sums.' } }, // prettier-ignore
   // ---- whoever has houses to let, and the reckoner
   duns: { act: 'idle-talking', they: 'asks {of} for the rent', why: { rent: 'it is owed' }, me: { _: 'I know that {of} is in there. Curtains do not move by themselves.' } }, // prettier-ignore
@@ -105,7 +106,7 @@ export const DOES = {
   sorts: { act: 'counts', they: 'puts the papers in order', why: { quiet: 'nothing has come in' }, me: { _: 'Nothing has come in today. So I make it look as if I could find something.' } }, // prettier-ignore
   summons: { act: 'idle-talking', they: 'takes word to {of}', why: { case: '{of} has to stand before the judge' }, me: { _: 'I am looking for {of}. It is nothing. They always ask whether it is nothing.' } }, // prettier-ignore
   looksup: { they: 'looks for an old paper in the record house', why: { record: '{of} has stood before the judge before' }, me: { _: '{of} has been here before. It is written down somewhere, and now I get to find out where.' } }, // prettier-ignore
-  awaits: { act: 'shadeseyes', they: 'waits for {of}', why: { absent: '{of} should be here and is not' }, me: { _: '{of} was told when. I can see to the end of the street, and there is nobody.' } }, // prettier-ignore
+  awaits: { act: 'shadeseyes', they: 'waits for {of}', why: { absent: '{of} should be here and is not', lunch: 'their dinner was left at home' }, me: { lunch: 'I have left my dinner at home. {of} will see it on the table. {of} always does.', _: '{of} was told when. I can see to the end of the street, and there is nobody.' } }, // prettier-ignore
   attends: { act: 'idle-listening', they: 'writes for the judge', why: { court: 'the judge hears people today' }, me: { _: 'Today it is heard. Speak slowly, if it comes to that. I cannot write as fast as people are sorry.' } }, // prettier-ignore
   confers: { act: 'idle-talking', they: 'talks with the scribe', why: { copy: 'the scribe has the other copy', colleague: 'they have known each other for years' }, me: { copy: 'The scribe has the other copy. We hope that it says the same.', colleague: 'We talk about ink. Nobody else does.' } }, // prettier-ignore
   // ---- a town away from the cities
@@ -143,6 +144,8 @@ export const DOES = {
   barber: { they: 'walks to town with a wound', why: { wound: 'it does not get better by itself' }, me: { _: 'It does not get better by itself. I have waited long enough to know.' } }, // prettier-ignore
   abed: { they: 'lies in bed', why: { ill: 'too ill to get up' }, me: { _: 'Not today.' } },
 };
+// A number for each thing there is to do, from its name: what somebody leans to must not change because something else has been added to the list.
+export const nth = task => [...task].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7);
 const fill = (t, { of = 'somebody', it = 'it' }) => t.replaceAll('{of}', of).replaceAll('{it}', it);
 export function tells(more) {
   const d = DOES[more?.task],

@@ -91,9 +91,14 @@ export function gateOf(city, { ground, clear = () => 0, near = null }) {
           u = (m[0] - g.x) * -g.nz + (m[1] - g.z) * g.nx,
           v = (m[0] - g.x) * g.nx + (m[1] - g.z) * g.nz,
           turned = 1 - s.nx * g.nx - s.nz * g.nz;
-        return { p, s, turned, far: Math.hypot(u, v) + 45 * turned + (p.easy > 0.55 && (p.gate !== null || p.hoard) ? 30 : 0) };
+        return {
+          p,
+          s,
+          turned,
+          far: Math.hypot(u, v) + 45 * turned + (p.easy > 0.55 && (p.gate !== null || p.hoard) ? 60 : 0),
+        };
       })
-      .filter(o => o.turned < 0.6 && o.far < 90)
+      .filter(o => o.turned < 0.6 && o.far < 150)
       .sort((a, b) => a.far - b.far)
       .slice(0, 2)
       .map(({ p, s, far }) => {
@@ -108,7 +113,7 @@ export function gateOf(city, { ground, clear = () => 0, near = null }) {
         const q = at(u, v);
         bad += clear(q.x, q.z) + 0.5 * max(0, Math.abs(ground(q.x, q.z) - y) - 0.06 * v);
       }
-    for (const r of runs) bad += max(0, r.far - 35) / 4;
+    for (const r of runs) bad += max(0, Math.min(r.far, 90) - 35) / 4;
     if (near) bad += 9 * Math.hypot(C.x + g.x - near.x, C.z + g.z - near.z);
     if (!best || bad < best.bad) best = { g, at, runs, bad };
   }
@@ -216,7 +221,12 @@ export function storms(battle, place, who, { us, them, door = 1, yard, from = ()
     };
   F.door = door;
   let n = 0;
-  const comes = o => add(0, n, { ...o, ...from(n++) }),
+  // whoever is seen somewhere sets out from there, unless that is under the wall or inside it
+  const stood = i => {
+    const o = from(i);
+    return o && (o.x - gate.x) * gate.nx + (o.z - gate.z) * gate.nz > 30 ? o : null;
+  };
+  const comes = o => add(0, n, { ...o, ...stood(n++) }),
     ladders = F.ladders,
     ram = F.rams[0],
     // those with the thrower strike at nobody, so only a large army can spare them
@@ -226,7 +236,7 @@ export function storms(battle, place, who, { us, them, door = 1, yard, from = ()
     const R = runs[E.list.indexOf(e) % 2];
     Object.assign(e, { shots: 1e9, load: us > 40 ? 'fire' : 'stones', pin: 0.55, aims: { ...F.at(R, R.L * 0.5, 0), high: 1 }, wait: 6 + 5 * r() }); // prettier-ignore
     e.yaw = Math.atan2(e.x - e.aims.x, e.z - e.aims.z);
-    E.serves(e, () => ({ ...who(0, n), ...from(n++) }), 5);
+    E.serves(e, () => ({ ...who(0, n), ...stood(n++) }), 5);
   }
   const left = us - n,
     rams = ram ? max(5, min(12, 2 * floor(left * 0.16))) : 0,

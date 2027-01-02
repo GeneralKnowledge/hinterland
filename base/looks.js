@@ -26,6 +26,8 @@ export const FINERY = {
   spaulder: 131072, // one shoulder of iron, from somebody who had two
   burnt: 262144, // a crown of charred sticks, still glowing at the tips
 };
+// What somebody has with them at their side or over a shoulder (bags.js), as three bits of `fit` from KIT.bag on. pilgrim: a scrip, and a gourd to drink from.
+export const BAG = { none: 0, scrip: 1, cloth: 2, wallet: 3, roll: 4, pilgrim: 5 };
 export const CUT = { short: 1, long: 2, ring: 3, thin: 4, none: 5 }, // ring: bald but for the sides; thin: it has begun to go
   BEARD = { none: 0, stubble: 1, full: 2, point: 3, lip: 4, great: 5 }, // lip: only that, great: down to the breast
   FORMS = ['full', 'point', 'lip', 'great'],
@@ -46,7 +48,7 @@ export const DYES = [
 ];
 // How the numbers are put together; hair and rich in glsl-folk.js take them apart in this order.
 export const HAIR = [['cut', 3], ['beard', 3], ['grey', 4], ['form', 3], ['on', 1]], // prettier-ignore
-  RICH = [['motif', 3], ['metal', 2], ['thread', 3], ['marks', 2], ['hat', 4], ['suit', 2], ['wig', 2], ['robe', 2]]; // prettier-ignore
+  RICH = [['motif', 3], ['metal', 2], ['thread', 3], ['marks', 2], ['hat', 4], ['suit', 2], ['wig', 2], ['robe', 2], ['dress', 1]]; // prettier-ignore
 // What kind of hat (tailoring.js has their shapes): 1 to 5 anybody's, from 6 on a city's or a rich house's.
 export const HAT = {
     flat: 1,
@@ -85,7 +87,7 @@ export function turning(id, { age = 30, she = false, cares = 0 } = {}) {
 export const heeds = (id, firm) => hash(id, 9, 2312) < 0.35 + 0.65 * firm;
 
 // id: their number. trade, rank, age, she: as in clothes.js. guard: they are one; own: of those who stand beside whoever rules.
-// mode: the fashion where they live, as Fashion.mode has it, or none. set: { beard, form, hair, pieces, colour, motif, metal, thread, marks, crown, cares }: looks of
+// mode: the fashion where they live, as Fashion.mode has it, or none. set: { beard, form, hair, pieces, colour, motif, metal, thread, marks, crown, cares, dress }: looks of
 // their own. law: they are in the robe of a court; hat, suit, wig, robe: what clothes.js has given them of tailoring.js. Comes back as { look: [hair, pieces, colour, rich], what the graphics card gets, and cut, beard, grey, pieces in words' stead }.
 export function styled(
   id,
@@ -138,6 +140,7 @@ export function styled(
     suit,
     wig,
     robe,
+    dress: +(!!set?.dress && she && age >= 20 && !armed && !law), // for grown women only, whatever `set` says
   };
   return { ...o, look: [pack(HAIR, o), pieces, set?.colour ?? 0, pack(RICH, o)] };
 }

@@ -80,7 +80,9 @@ test('stories: over some years they are of many kinds, have words, make no coin,
       assert(near(coin(c), n), 'coin that nobody had');
       for (const x of L.rest.missing.open) if (L.b.is(x.p)) assert(!c.S.able(+x.p.slice(1)), 'who is missing is not to be seen'); // prettier-ignore
     };
-    c.go(190);
+    c.go(182);
+    const lately = new Set(Object.keys(c.S.s.people).map(i => 'p' + i)); // what somebody knew is let go of every eighth day, so not yet for all who went since
+    c.go(8);
     for (const e of c.told) {
       kinds.add(e.kind);
       if (WORDS[e.kind]) assert(!/undefined|null/.test(WORDS[e.kind](e).join('')), e.kind);
@@ -88,13 +90,18 @@ test('stories: over some years they are of many kinds, have words, make no coin,
     }
     const { w } = L.b,
       is = new Set(w.events.map(e => e.id));
-    for (const k of w.knows) assert(is.has(k.of) && L.b.is(k.who), k.id);
+    for (const k of w.knows) assert(is.has(k.of) && (L.b.is(k.who) || lately.has(k.who)), k.id);
     for (const e of w.events) for (const y of e.why) assert(is.has(y), `${e.id} because of ${y}`);
-    for (const t of w.things) assert(t.end !== null || t.own.at(-1).until !== null || L.b.is(t.own.at(-1).who));
+    for (const t of w.things)
+      assert(t.end !== null || t.own.at(-1).until !== null || L.b.is(t.own.at(-1).who));
     assert(w.events.length < 500 && JSON.stringify(pack(c.S.s).stories).length < 170000, 'too much is kept');
     for (const h of c.S.houses) assert(h.folk.length && h.folk.every(i => c.S.s.people[i].home === h.id));
-    assert(Object.keys(c.S.s.people).some(i => L.says(i).length), 'and people tell of it');
-    for (const i in c.S.s.people) for (const t of L.says(i)) assert(!/undefined|null| of me\b/.test(t), t);
+    assert(
+      Object.keys(c.S.s.people).some(i => L.says(i).length),
+      'and people tell of it',
+    );
+    for (const i in c.S.s.people)
+      for (const t of L.says(i)) assert(!/undefined|null|(?<!believe it) of me\b/.test(t), t);
   }
   assert(kinds.size > 25, [...kinds].join(' '));
   for (const k of ['played', 'accused', 'punished', 'reached', 'gone', 'wasback', 'quarrel']) assert(kinds.has(k), k); // prettier-ignore

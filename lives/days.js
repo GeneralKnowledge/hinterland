@@ -470,7 +470,17 @@ export class Lives {
     this.dealings.step();
     this.marked.step();
     this.#month();
-    for (const k of ['missing', 'slots', 'ripples', 'houses', 'suitors', 'plots', 'afar', 'keepsakes'])
+    for (const k of [
+      'missing',
+      'slots',
+      'ripples',
+      'houses',
+      'suitors',
+      'plots',
+      'afar',
+      'keepsakes',
+      'pests',
+    ])
       this[k]?.step(); // each only where it was begun (lives/more.js)
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),

@@ -16,7 +16,7 @@ const WHO = 'soul/name', // whoever `name` is
     // somebody does something, by themselves
     [
       'actor=by/name place=node owner=mind/of',
-      'went off|helped themselves|raised the alarm|odd|befriended|told a dream|planted|first crop|ate it|set out for it|saying|saying at court|ill luck|lost their luck|set out for a word',
+      'went off|helped themselves|raised the alarm|odd|befriended|told a dream|planted|first crop|ate it|set out for it|got a cat|rid of the mice|saying|saying at court|ill luck|lost their luck|set out for a word',
     ],
     ['actor=by/name place=node gets=mind/of', 'came to light'],
     // sworn brothers (sworn.js): `by` or `to` is the order
@@ -68,7 +68,7 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=by/name owner=mind/of place=node', 'known by it|had it from elsewhere|grew like them'],
     [
       'actor=by/name gets=mind|to/of place=node',
-      'brought it back|lent for a boat|gifts on the step|no more on the step',
+      'brought it back|let them have it|came home with it|lent for a boat|gifts on the step|no more on the step',
     ],
     ['actor=mind/of hit=by/name place=node', 'blamed for it'],
     [

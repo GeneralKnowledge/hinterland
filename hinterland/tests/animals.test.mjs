@@ -871,7 +871,7 @@ test('the shore has crabs that dig in, turtles haul up by night, and the night h
   for (let i = 0; i < 100; i++) shore.update(0.1);
   const crabs = [...g.smalls.l].filter(b => b.kind === 'crab');
   assert.ok(crabs.length >= 3 && crabs.some(b => b.size < 0.7));
-  const c = crabs.find(b => b.size > 0.7);
+  const c = crabs.find(b => b.size > 0.4); // a grown one: the young do not dig
   for (let i = 0; i < 600 && !(c.dug > 0); i++) {
     g.st = { x: c.x + 0.5, z: c.z, speed: 3 }; // somebody who keeps after it
     shore.update(0.1);

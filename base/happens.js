@@ -7,7 +7,8 @@
 // whoever comes by before that may say what they would do. The one who is playing chooses for themselves, or lets it go by.
 // Nobody has the same kind twice. Most of what comes is in no list: the kind `odd` puts together what is in the world with what can be the matter (oddly.js).
 //
-// Kept in trade.s.happens: { next, live: [happening], had: { person: { kind: day } }, nick: { person: word }, luck: { person: -1 to 1 }, grows: { place: { good: a day } } }.
+// Kept in trade.s.happens: { next, live: [happening], had: { person: { kind: day } }, nick: { person: word }, luck: { person: -1 to 1 }, grows: { place: { good: a day } },
+//   pets: { place: [{ id, kind }] } }, the last cats and dogs that came to somebody there.
 // The traveller's own are kept in the ledger's store instead (mine), for they are no part of the world until something is done about them.
 //   a happening: { id, kind, who, name, node, day, by: the day they make up their mind, did: which way, since, over: the day it ended, how, e: its last deed, ... }
 import { YEAR } from './world.js';
@@ -560,6 +561,89 @@ export const KINDS = {
       },
     },
   },
+  // mice in what somebody has put by. A cat is the end of it; traps are not, and to leave it is to feed them
+  mice: {
+    fits(H, p, n) {
+      const { residents } = H.trade;
+      if (p.id === 'you' || residents.own(n.id) || p.bread < 1) return null; // the two villages have mice of their own (lives/pests.js)
+      return { k: H.day % YEAR < YEAR / 2 ? 0.9 : 0.4, what: n.kind !== 'farm' && H.r() < 0.4 ? 'rats' : 'mice', n: 6 }; // prettier-ignore
+    },
+    ways: {
+      cat: {
+        much: (H, h, p) => 0.35 + 0.4 * p.care,
+        does: (H, h, p) => H.tells(h, 'got a cat', p, { w: 0 }),
+      },
+      traps: { much: () => 0.45 },
+      leave: { much: (H, h, p) => 0.4 - 0.3 * H.temper(p).bold },
+    },
+    goes(H, h, p) {
+      p.bread -= min(p.bread, 0.012 * h.n);
+      if (h.did !== 'cat') {
+        h.n = h.did === 'traps' ? max(3, h.n - 1) : min(16, h.n + 0.5);
+        if (H.day - h.since < 14) return;
+        // in the end it is a cat after all
+        h.late = h.did;
+        h.did = 'cat';
+        h.since = H.day;
+        return void H.tells(h, 'got a cat', p, { w: 0 });
+      }
+      if (H.day - h.since < 2 || (h.n -= 2) > 0) return;
+      H.pet(h, 'cat');
+      H.tells(h, 'rid of the mice', p, { w: 1 });
+      H.ends(h, h.late ? 'rid at last' : 'rid of them');
+    },
+  },
+  // a child of theirs, or whoever they live with, would like a cat or a dog, and says so every day
+  begs: {
+    fits(H, p, n) {
+      const { residents } = H.trade;
+      if (p.id === 'you' || residents.own(n.id)) return null;
+      const same = q => q.id !== p.id && p.house != null && q.house === p.house,
+        kids = residents.young(n.id).filter(same),
+        l = [...kids, ...residents.kin(p.id).filter(q => same(q) && !kids.some(c => c.id === q.id))],
+        q = l.length ? H.one(l) : n.kind === 'town' && !p.real ? { name: H.trade.name('happens', [p.name]) } : null; // prettier-ignore
+      if (!q) return null;
+      const mice = H.r() < 0.4 ? (H.r() < 0.5 ? 'mice' : 'rats') : null;
+      return { k: 0.9, q: q.id ?? null, other: q.name, child: !q.id || kids.includes(q), mice, what: mice || H.r() < 0.5 ? 'cat' : 'dog', n: 1 }; // prettier-ignore
+    },
+    ways: {
+      yes: {
+        much: (H, h, p) => 0.2 + 0.6 * p.care + 0.3 * +!!h.mice - 0.3 * +H.hungry(p),
+        does(H, h, p) {
+          H.pet(h, h.what);
+          H.tells(h, 'let them have it', p, {
+            of: h.other,
+            mind: h.q,
+            ...(h.mice && { mice: h.mice }),
+            w: 0,
+          });
+          if (h.q) H.trade.lives.happened({ who: [h.q], to: p.id, thing: `the ${h.what}`, did: 'was given', good: 0.5 }); // prettier-ignore
+          H.ends(h, 'has it');
+        },
+      },
+      later: { much: () => 0.35 },
+      no: { much: (H, h, p) => 0.6 - 0.3 * p.care },
+    },
+    goes(H, h, p) {
+      if (H.day - h.since < (h.did === 'later' ? 12 : 3)) return;
+      // said too often to be forgotten
+      if (h.did === 'later') {
+        if (H.r() < 0.6) return KINDS.begs.ways.yes.does(H, h, p);
+        return H.ends(h, 'forgotten');
+      }
+      if (++h.n <= 4) {
+        h.since = H.day;
+        if (H.r() < 0.1 + 0.3 * p.care) KINDS.begs.ways.yes.does(H, h, p);
+        return;
+      }
+      if (h.child && H.r() < 0.5) {
+        H.pet(h, h.what);
+        H.tells(h, 'came home with it', p, { of: h.other, mind: h.q, ...(h.mice && { mice: h.mice }), w: 1 });
+        return H.ends(h, 'has it after all');
+      }
+      H.ends(h, 'asked no more');
+    },
+  },
 };
 
 // and all those that nobody has thought of
@@ -819,6 +903,8 @@ export class Happens {
         'stolen',
         'given up',
         'nobody came',
+        'rid of them',
+        'has it',
       ].includes(how)
     ) {
       const ill = ['found out', 'known', 'robbed', 'stolen'].includes(how);
@@ -837,6 +923,12 @@ export class Happens {
   }
   pays({ node }, p, n) {
     this.trade.purses.gives(node, p, n);
+  }
+  // From now on there is one more cat or dog in that place. Whoever draws the place fetches it from here (hinterland/js/keeping.js).
+  pet(h, kind) {
+    const l = ((this.s.pets ??= {})[h.node] ??= []);
+    l.push({ id: h.id, kind });
+    if (l.length > 3) l.shift();
   }
   // A name that sticks: the word before their own.
   calls(h, p, word) {

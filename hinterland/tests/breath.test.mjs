@@ -17,7 +17,7 @@ function chase({ warm = 0.5, snow = 0, stout = 1, lost = 0, pace = 6.6, who = 'p
       wait = lost;
     }
     if (runs && gap > 150 - 95 * tired(deer)) runs = false;
-    gap += 0.1 * run(deer, 0.1, runs ? 9.8 : 0.4, { warm, snow });
+    gap += 0.1 * run(deer, 0.1, runs ? 17 : 0.4, { warm, snow });
     gap -= 0.1 * run(after, 0.1, (wait -= 0.1) > 0 ? 0.5 : pace, { warm, snow: snow * 0.4 });
     if (gap < 1.5) return t;
   }
@@ -46,19 +46,19 @@ test('a wolf that sprints after a sound deer is out of breath long before the de
   const wolf = fresh('wolf'),
     deer = fresh('deer');
   for (let t = 0; t < 60; t += 0.1) {
-    run(wolf, 0.1, 9.4, { warm: 0.2 });
-    run(deer, 0.1, 9.8, { warm: 0.2 });
+    run(wolf, 0.1, 15.5, { warm: 0.2 });
+    run(deer, 0.1, 17, { warm: 0.2 });
   }
   assert.ok(best(deer) >= best(wolf));
   assert.ok(!spent(deer));
 });
 test('one that is spent stands until it has cooled, and a night makes it whole', () => {
   const q = fresh('deer');
-  for (let t = 0; t < 400 && !spent(q); t += 0.1) run(q, 0.1, 9.8, { warm: 1 });
+  for (let t = 0; t < 400 && !spent(q); t += 0.1) run(q, 0.1, 17, { warm: 1 });
   assert.ok(spent(q));
-  assert.ok(run(q, 0.1, 9.8) < 1);
+  assert.ok(run(q, 0.1, 17) < 1);
   for (let t = 0; t < 20; t += 0.1) run(q, 0.1, 0);
-  assert.ok(run(q, 0.1, 9.8) < 1, 'twenty seconds are not enough');
+  assert.ok(run(q, 0.1, 17) < 1, 'twenty seconds are not enough');
   rest(q, 1);
   assert.equal(tired(q), 0);
 });

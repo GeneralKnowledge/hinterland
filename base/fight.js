@@ -1,6 +1,7 @@
 // Fighting, for the one who is playing: striking, shooting and warding off with whatever is in the hand (arms.js), being hurt, being knocked out and waking up later. There is no dying and no
 // starting again: whoever falls wakes where they fell, or near it, some hours later and poorer. What it does to the world is the world's business (world.js).
 import { splatF } from './glsl-gore.js';
+import { Burden } from './bags.js';
 import { arm as armTo, second, curl, add, sub, mix, unit, dot, cross } from './grips.js';
 import { Worn, between } from './sheathed.js';
 import { slung, off } from './archery.js';
@@ -25,7 +26,6 @@ import {
   shape,
   scabbard,
   shield,
-  pack,
   brand,
   Cord,
 } from './arms.js';
@@ -73,6 +73,7 @@ const TIME = 0.55,
   ROLL = 0.72,
   wrap = a => a - 6.2831853 * Math.round(a / 6.2831853);
 const V = `attribute vec3 aCol;varying vec3 vP,vN,vC,vL;void main(){vL=position;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const LOADS = [[], ['frame'], ['roll'], ['satchel'], ['frame', 'satchel'], ['roll', 'satchel']];
 export class Fight {
   // people: People. st: where the player is; keeps hp (0 to 1), sword (which of ARMS), shield (whether there is one), blade: { hit } for a sword better than others, wear (helmet, plates),
   // coat: { soft }. one: Traveller. onOut(): goes dark; the game moves time on and calls wake(). stops(x, y, z): whether an arrow would be stuck in something there; without it nothing is shot.
@@ -112,8 +113,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
       };
     this.mesh = thing(shape(1));
     this.board = thing(shield());
-    this.pack = thing(pack());
-    this.packs = [this.pack.geometry]; // with the tent on it, and without
+    this.pack = new Burden(stage, mat);
     this.cord = new Cord();
     this.string = thing(this.cord.geometry);
     this.sheath = thing(scabbard());
@@ -145,8 +145,6 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     stage.put(this.sheath, (this.sheathAt = { x: 0, y: 0, z: 0 }));
     stage.carried.push(this.sheath);
     stage.put(this.board, (this.boardAt = { x: 0, y: 0, z: 0 }));
-    stage.put(this.pack, (this.packAt = { x: 0, y: 0, z: 0 }));
-    stage.carried.push(this.pack);
     people.onBlow = (o, n, way) => this.#hurt(o, n, way);
     // what is held up goes where the blow is coming: nobody has to steer that with a thumb
     people.onWind = b => this.warding && this.#covers(b.x, b.z) && (this.comes = { ...b, t: b.secs + 0.15 });
@@ -1655,26 +1653,11 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     X.crossVectors(a, z);
     board.quaternion.setFromRotationMatrix(this.M.makeBasis(X, a, z));
   }
-  // On the back, over the cloak. st.pack: 0 none, 1 with a tent rolled up on it, 2 without.
+  // On the back and at the side, over the cloak. st.pack: 0 nothing, 1 a frame with the tent on it, 2 a blanket rolled up; st.slung: with a satchel.
   #pack(J) {
-    const { st, one, pack: m, packAt, X, a } = this,
-      z = this.Z2;
-    m.visible = !!(st.pack && J?.chest && one.mesh.visible);
-    if (!m.visible) return;
-    m.geometry = this.packs[st.pack === 2 ? 1 : 0] ?? (this.packs[1] = pack(false));
-    const { chest, Up, cf } = J;
-    z.set(-cf[0], -cf[1], -cf[2]);
-    Object.assign(packAt, {
-      x: chest[0] + z.x * 0.185 + Up[0] * 0.02,
-      y: chest[1] + z.y * 0.185 + Up[1] * 0.02,
-      z: chest[2] + z.z * 0.185 + Up[2] * 0.02,
-    });
-    z.normalize();
-    a.set(...Up)
-      .addScaledVector(z, -(Up[0] * z.x + Up[1] * z.y + Up[2] * z.z))
-      .normalize();
-    X.crossVectors(a, z);
-    m.quaternion.setFromRotationMatrix(this.M.makeBasis(X, a, z));
+    const { st, one } = this;
+    one.load = LOADS[(st.pack ?? 0) + (st.slung ? 3 : 0)];
+    this.pack.put(J, one.load, one.mesh.visible);
   }
   // Which way a bow (its upper end) or a crossbow (its point) goes, into v; up: how far it is raised. Z: away from where a bow shoots.
   #hangs({ F, R, aim = F }, up) {

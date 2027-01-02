@@ -76,7 +76,8 @@ test('what happens in the streets is known on the roads, and the other way round
 });
 test('a town fares much the same whether somebody is near it or not', () => {
   const sum = { near: 0, far: 0 };
-  for (const seed of [3, 5, 8, 13]) {
+  for (const seed of [1, 2, 3, 4, 5, 8, 13, 21, 34]) {
+    // four worlds were too few: one town that goes another way weighed too much
     const o = both(seed, LANDS[0]),
       alone = new Trade(net(), new Ledger(), seed, null, FROM - 60);
     for (let d = FROM + 1; d <= FROM + YEAR; d++) {

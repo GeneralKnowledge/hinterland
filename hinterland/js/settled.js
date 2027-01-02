@@ -6,7 +6,7 @@ import { GEAR, WEAR } from 'base/crowd.js';
 import { Lookers } from 'base/lookon.js';
 import { from } from './sieges.js';
 
-const { PI, hypot, min, sin, cos } = Math,
+const { PI, hypot, max, min, sin, cos } = Math,
   FRONT = 24, // metres from the middle to the first rank
   OUT = -9; // and to where he waits
 export function parley({ people, ground, seed, up, who, n = 120 }) {
@@ -159,12 +159,12 @@ export const SETTLED = [
     say: 'He is still on his feet.',
   },
   {
-    // whoever won comes towards us, and behind them the other goes down
-    eye: S => ((S.low ??= by(S, S.two[1 - S.P.won], 1.1, S.P.won ? -4.9 : 4.9, 0.8)), S.low),
-    look: S => (
-      (S.down ??= by(S, S.two[1 - S.P.won], 0, 0, 1.05)),
-      [S.down[0], min(S.down[1], 1.05), S.down[2]]
-    ),
+    // from the front: whoever lost goes down, and behind them the other one walks on
+    eye: S => (S.low ??= by(S, S.two[1 - S.P.won], -1.7, S.P.won ? 4.5 : -4.5, 1.7)),
+    look: (S, t) => {
+      const [x, , z] = (S.down ??= by(S, S.two[1 - S.P.won], 0, 0, 0));
+      return [x, 1.15 - 0.75 * min(1, max(0, (t - 1.2) / 1.8)), z]; // and down with them
+    },
     wide: 44,
     till: (S, t, B) => B.age > 5.2,
     say: (S, t) => (t > 3.4 ? 'That was all of it.' : ''),

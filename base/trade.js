@@ -1195,7 +1195,7 @@ export class Trade {
     if (d > 60 && a.kind !== 'muster' && b.kind !== 'muster') return;
     const { s } = this,
       war = this.musters.believes(a, b.side) || this.musters.believes(b, a.side);
-    if (a.word?.to === b.id && this.day < a.word.until) return;
+    if (a.truce?.to === b.id && this.day < a.truce.until) return;
     if (!s.sides[a.side] || !s.sides[b.side]) return;
     if (war && (ARMED.has(a.kind) || ARMED.has(b.kind))) {
       const [x, y] = ARMED.has(a.kind) ? [a, b] : [b, a];
@@ -1336,7 +1336,7 @@ export class Trade {
       delete p.blames;
       p.men = p.men.filter(m => m.hp > 0);
       (p.eyed ??= []).push((p === won ? lost : won).id);
-      p.word = { to: (p === won ? lost : won).id, until: this.day + 4 }; // they let each other go
+      p.truce = { to: (p === won ? lost : won).id, until: this.day + 4 }; // they let each other go
     }
     s.parted = Math.max(s.parted ?? 0, this.day + 10);
     const node = won.siege ?? lost.siege;

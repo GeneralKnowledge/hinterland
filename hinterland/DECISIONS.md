@@ -899,3 +899,17 @@ events are linked.
 - **What an army was marching for when it burnt a farm** is the deed's `march`, not its `why`. Rules follow `why`: with it there, one world of three went another way from its nineteenth year.
 - **An id is not enough to follow somebody through the book**: people are renamed when they come to live elsewhere. First name and day of birth are, or the lines themselves, each of which names the one before.
 - **Why an empty farm stays empty** is asked of the rule itself every day (`untaken` in `base/trade.js`), and said once a year and when somebody comes.
+
+## Work one can live by (2 January 2027)
+
+Reuben: the jobs must not be half baked; no minigame for each trade but one foundation, and the player is not special.
+
+- **One foundation.** Workplace, tools, material, production, customers, income, learning and who follows are the same rules for a farmer, a hunter, a guard, an innkeeper, a baker and a weaver. A trade says
+  only what is different about it. One learns by doing it; there are no points.
+- **The player is somebody who is there anyway.** Not a shop beside the shops: one of them, with its household, its apprentice, its competitors and its debts. Whoever leaves is followed by the rule for everybody.
+- **Nobody works for the player unseen.** At an inn nobody brews, in a shop nobody makes anything, on a strip nobody weeds unless they do, or somebody who lives there and learns it.
+- **A watch brings what is on the road.** Carts, people looking for a place, somebody with a price on their head: all of them are really there and go on from the gate to where they were going, or not.
+- **Coin is always somebody's.** An inn at a busy fork took in forty coin a day where a guard has half a coin; the walls of the played one belong to somebody, and three of four coin go there until they are bought.
+- **An empty till must not be the end of a shop.** Bakers and weavers who began in a poor week never bought anything again. So the granary lets them owe six coin, as it would.
+- **Wool is shorn in spring** in the towns and comes with the carts. Before, each city made a cloth a day out of nothing.
+- Only bakers and weavers have books so far. The other crafts still live by the old estimate of their custom.

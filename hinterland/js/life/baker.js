@@ -23,7 +23,7 @@ export class Baker extends Maker {
     time: 0.045,
     move: 'pour',
     some: 1, // loaves, for somebody who can't pay
-    order: 14,
+    order: 6,
     days: 4,
     lot: SACK,
     wakes: 'It is still dark. That is when it begins.',
@@ -33,7 +33,7 @@ export class Baker extends Maker {
     honest: 'Bake with flour again, and nothing else',
     found: 'Somebody has broken a loaf of yours in two at the counter, and rubbed it between two fingers, and it did not sound like bread.',
     brought: 'Somebody from the granary brings it on his back and lets it fall, and for a while you cannot see each other.',
-    ordered: 'a whole board of loaves',
+    ordered: 'six loaves',
     sold: ['They take the dark ones first. They always take the dark ones first.', 'A loaf, and half a loaf, and somebody who wants to know whether it is from today.', 'For a while there are six people in the shop, and it holds four.'],
     lines: ['The oven ticks while it cools.', 'There is flour on everything, and on the cat.', 'Somebody has slept against your wall again, on the side where the oven is.'],
     how: o => `It has to be out of the oven when they get up, so you begin while it is dark. What is left in the evening nobody wants. ${o.N.hunger > 0.15 ? 'Grain is dear this year, and it is you they look at when it is.' : 'Grain comes from the granary, and is paid for.'}`,
@@ -44,7 +44,7 @@ export class Baker extends Maker {
     lots: k => n1(k, 'sack'),
     yesterday: n => `Yesterday ${n1(round(n), 'loaf', 'loaves')}.`,
     asks: name => `${name} stands at the end of the counter and waits until the others have gone. “Yesterday’s would do.”`,
-    wants: (name, n) => `“Fourteen loaves,” says ${name}. “In ${n} days. There is going to be a lot of family.”`,
+    wants: (name, n) => `“Six loaves,” says ${name}. “In ${n} days. There is going to be a lot of family.”`,
     // what one has brought in oneself, from a farm or a town where it is cheap
     own: o => {
       const n = floor(o.bag.food);

@@ -1,7 +1,7 @@
 // A craft in a city, as base/counter.js has it for every shop of its kind: material out of the city's stores, goods on the shelf, a till, and a name. Whoever plays has one of those
 // shops, with the people who live behind it (js/thousand.js) and the others of the same craft round the corner, who buy the same grain and want the same customers. Nobody makes
 // anything there unless they do, or whoever learns from them. A craft says only what is different about it: baker.js, weaver.js.
-//   s.i  the place among the thousand     s.slate [{ id, name, n, day }]     s.order { id, name, n, coin, due }     s.thin: it has been made to go further
+//   s.i  the place among the thousand     s.slate [{ id, name, n, day }]     s.order { id, name, n, coin, due, got: put aside }     s.thin: it has been made to go further
 //   static trade { craft, tool, hours: [from, till] when it is made, move, time, rounds: how many a day are any good, home(), ... } and words for what happens
 import { TRADES, USUAL, costs, makes } from 'base/counter.js';
 import { lives } from 'base/livelihood.js';
@@ -305,9 +305,7 @@ export class Maker extends Worker {
     const { s, b, people } = this,
       o = s.order,
       p = people.of(o.id);
-    if (b.shelf < o.n) return 'There is not enough of it on the shelf yet.';
     const got = min(o.coin, floor(p?.coin ?? 0));
-    b.shelf -= o.n;
     people.pay(o.id, -got);
     b.till += got;
     b.fame = clamp(b.fame + 0.05);
@@ -397,7 +395,11 @@ export class Maker extends Worker {
       does('Put 5 coin into the till', () => ((b.till += 5), this.spend('the shop', 5), null));
     if (s.order) {
       say(`${s.order.name} waits for ${T.ordered}, until ${s.order.due - this.day > 1 ? `${s.order.due - this.day} days from now` : 'tomorrow'}. ${s.order.coin} coin.`); // prettier-ignore
-      if (b.shelf >= s.order.n) does(`Send it to ${s.order.name}`, () => this.#hands_over());
+      const got = s.order.got ?? 0,
+        more = min(s.order.n - got, b.shelf);
+      // what is promised is taken off the shelf, or somebody else buys it
+      if (got >= s.order.n - 0.01) does(`Send it to ${s.order.name}`, () => this.#hands_over());
+      else if (more > 0.05) does(`Put ${more >= s.order.n - got ? 'it' : 'what there is of it'} aside for ${s.order.name}`, () => ((b.shelf -= more), (s.order.got = got + more), 'You put a cloth over it, and say whose it is.')); // prettier-ignore
     }
     for (const o of s.slate) say(`${o.name} owes ${n1(o.n, 'coin', 'coin')}.`);
     if (s.w.owes >= 1 && bag.coin >= 1) {

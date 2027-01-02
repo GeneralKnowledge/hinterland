@@ -55,6 +55,7 @@ import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
 import { Follows } from './follows.js';
 import { Honours } from './honours.js';
+import { Sieges } from './sieges.js';
 import { Champions } from './champions.js';
 import { Court, POSTS } from './court.js';
 import { Borne, lies } from './borne.js';
@@ -120,6 +121,7 @@ export class Trade {
     this.sickness = new Sickness(this);
     this.tales = new Tales(this); // what is told of a deed, place by place (set.tales)
     this.musters = new Musters(this); // how a city comes by an army, and how it is told what to do
+    this.sieges = new Sieges(this); // an army before a city with a wall
     this.champions = new Champions(this); // two who settle it for all of them
     this.honours = new Honours(this); // who came back from it, and with what
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
@@ -1062,6 +1064,7 @@ export class Trade {
       if (s.nodes[p.from] && p.kind === 'cart') s.nodes[p.from].out = 0;
       return this.#end(p);
     }
+    if (p.kind === 'cart' && N && !this.sieges.lets(p, n.id)) return this.back(p);
     if (p.kind === 'cart' && N) {
       let got = 0;
       const fed = p.load.food ?? 0,
@@ -1385,6 +1388,8 @@ export class Trade {
     if (lost.horse) lost.fellTo = { by: won.gang ?? won.side, lies: down?.men.some(m => m.hp > 0) };
     const fell = won.men.length - this.alive(won).length;
     won.men = this.alive(won);
+    // off the wall everybody is as easy to kill as anybody
+    for (const p of [won, lost]) if (p.wall) { for (const m of p.men) m.hp = Math.min(m.hp, TIERS[m.tier].hp); delete p.wall; } // prettier-ignore
     if (S) {
       S.fear = Math.min(1, S.fear + 0.12);
       S.weary += 0.011 * n;
@@ -1890,6 +1895,7 @@ export class Trade {
       d = Math.floor(this.day),
       season = Math.floor((d % YEAR) / (YEAR / 4));
     this.onDawn?.(d);
+    this.sieges.dawn();
     this.follows.dawn();
     this.sickness.dawn(season);
     this.tales.dawn();
@@ -2645,6 +2651,15 @@ export class Trade {
     this.musters.dawn(a, b);
     this.musters.dawn(b, a);
   }
+  // So many of a city's soldiers, where somebody comes for it.
+  garrison(id, n, k) {
+    const S = this.s.sides[id],
+      tier = S.arms > k ? 3 : 1;
+    k = Math.max(1, k);
+    S.men = Math.max(0, S.men - k);
+    S.arms = Math.max(0, S.arms - TIERS[tier].arms * k);
+    return this.#send('patrol', id, n, { men: Array.from({ length: k }, () => this.#man(tier)), to: n.id, goal: [n.x, n.z] }); // prettier-ignore
+  }
   #assault(p) {
     const { s } = this,
       N = s.nodes[p.to],
@@ -2663,13 +2678,7 @@ export class Trade {
       k = city
         ? Math.min(ready ? 28 : 24, Math.floor(S.men * (ready ? 0.75 : 0.6)))
         : (ready ? 8 : 5) + Math.floor(3 * this.r('fights')) + Math.round(N.guard ?? 0),
-      tier = (city && S.arms > k) || N.guard > 3 ? 3 : 1,
-      men = Array.from({ length: Math.max(1, k) }, () => this.#man(tier));
-    if (city) {
-      S.men -= k;
-      S.arms -= TIERS[tier].arms * k;
-    }
-    const d = this.#send('patrol', foe, n, { men, to: n.id, goal: [n.x, n.z] });
+      d = city ? this.garrison(foe, n, k) : this.#send('patrol', foe, n, { men: Array.from({ length: Math.max(1, k) }, () => this.#man(N.guard > 3 ? 3 : 1)), to: n.id, goal: [n.x, n.z] }); // prettier-ignore
     d.homeward = true;
     d.militia = !city; // people of the town, who go back to their houses; a city's men come out of its garrison and return to it
     p.siege = p.to;
@@ -2678,6 +2687,9 @@ export class Trade {
     this.fight(p, d);
   }
   // given: the deed by which it was given up, if nobody had to storm it (champions.js): then nothing burns and nobody is robbed.
+  taken(p, given) {
+    this.#taken(p, given);
+  }
   #taken(p, given) {
     const { s } = this,
       N = s.nodes[p.siege],

@@ -57,7 +57,7 @@ export class Musters {
     if (M.ready) return this.day >= M.ready.on && this.#marches(x, y);
     if (camp) return this.#arms(x, y, camp);
     if (!S.commander || S.uproar > 0.4 || trade.r('rulers') > 0.35 || this.hosts(x).length) return;
-    const to = this.#target(x, y),
+    const to = this.#target(x, y, undefined, S.men * 0.4),
       foe = trade.s.sides[y];
     // people are fetched from their houses when the garrison will not do, or by a ruler who wants to be sure
     const few = S.men < 26 || S.men < foe.men * 0.75,
@@ -70,7 +70,7 @@ export class Musters {
     M.ready = { to, on: this.day + 0.6 + n / 40, n, e: e?.id };
   }
   // Which place they are sent to: the nearest town that can be reached and is not about to open by itself, or the city.
-  #target(x, y, from = this.trade.set.sides[x].seat) {
+  #target(x, y, from = this.trade.set.sides[x].seat, n = 0) {
     const { trade } = this,
       { s } = trade,
       foe = trade.set.sides[y].seat,
@@ -84,6 +84,7 @@ export class Musters {
             trade.route(from, n.id),
         ) // prettier-ignore
         .sort((p, q) => D(p, at) - D(q, at));
+    if (trade.route(from, foe) && trade.sieges.would(x, y, n)) return foe;
     return towns.length && (s.sides[y].men > s.sides[x].men * 0.35 || trade.r('rulers') < 0.7)
       ? towns[0].id
       : foe;
@@ -318,7 +319,7 @@ export class Musters {
       K = M.knows;
     if (!K?.at || K.host !== host.id) return; // it is on its way, as far as they know
     if (s.parties.some(p => p.kind === 'rider' && p.host === host.id && p.order) || (M.asked && this.day - M.asked < LOST)) return; // prettier-ignore
-    const to = S.weary > 0.75 || S.uproar > 0.4 || (K.n ?? 9) < 10 ? null : this.#target(x, y, K.at);
+    const to = S.weary > 0.75 || S.uproar > 0.4 || (K.n ?? 9) < 10 ? null : this.#target(x, y, K.at, K.n);
     if (this.sends(x, host, to ? { what: 'march', to } : { what: 'home' }, K.at, K.e)) M.asked = this.day;
   }
   // Somebody sets out for them from the city. at: the place where they are thought to be, or be going.
@@ -422,6 +423,7 @@ export class Musters {
   }
   #army(p, day) {
     const { trade } = this;
+    if (trade.sieges.step(p)) return void (p.fight || this.#thirsts(p));
     if (p.homeward) return;
     if (p.stale && day - p.stale.day > 9) {
       delete p.stale; // somebody on the road has told them by now

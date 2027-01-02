@@ -20,6 +20,7 @@ export const LOTS = [
   [58, 59], // the rest of clothes.js
   [60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79], // finery.js
   [63], // badges, which whole armies have
+  [96, 97, 98], // a dress: skirt, bodice, sleeves
 ];
 const { floor } = Math,
   BODY = 9.5, // up to there everybody has it
@@ -49,13 +50,14 @@ export function lots(g) {
 }
 // Whether somebody has a piece. o: their numbers, as the attributes of the crowd have them.
 export function has(b, o, look = fract(o.seed * 57.31), q = fract(o.seed * 131.7)) {
-  const { gear, wear, hood, tall, fit, fitting, hair, fine } = o;
+  const { gear, wear, hood, tall, fit, fitting, hair, fine, rich } = o;
   if (b < BODY) return true;
   if (fit < -0.5) return b === 23 || b === 39 ? bits(wear, b - 20, 1) > 0 : false;
   if (b < 20) return b - 10 === gear;
   if (b < 40) return bits(wear, b - 20, 1) > 0;
   if (b > 59 && b < 80) return bits(fine, b - 60, 1) > 0;
   if (b > 49 && b < 60) return bits(fit, b - 50, 1) > 0;
+  if (b > 95 && b < 99) return bits(rich, 20, 1) > 0;
   if (b > 44 && b < 49) return true;
   const wild = hood > 4.5,
     cowl = (hood > 0.5 && hood < 1.5) || (hood > 3.5 && hood < 4.5),
@@ -90,6 +92,7 @@ export function read({ aAt, aDo, aWho, aFit, aLook }, i) {
   o.fitting = aFit[k + 3];
   o.hair = aLook[k];
   o.fine = aLook[k + 1];
+  o.rich = aLook[k + 3];
   return o;
 }
 export function needs(row, i) {

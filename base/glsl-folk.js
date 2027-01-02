@@ -250,7 +250,7 @@ void main(){
     c+=warm*much*fl*on*(.75+.5*n2.x)/max(1.,uExp*.55);
     c=mix(c,(uAmbUp*.55+uAmbSide*.6+uLightCol*(.03+.25*sat(-dot(g,uLight))))*(horn?vec3(.62,.50,.30)*(.8+.4*n2.x):vec3(.80,.86,.82)),in1);
     c=mix(c,lit(vec3(.035,.030,.026),n,g,vP,0.)*(1.-.6*in1),bar);gBlue*=1.-on*(1.-bar);gl_FragColor=vec4(film(air(c,vP)),1.);return;}
-  else if(id<5.5){vec3 c=vec3(1.,.46,.13)*(.55+.45*n2.x)*uHome*(.9+.1*sin(uTime*7.+sd*40.))*.55/max(1.,uExp*.55)+lit(vec3(.03),n,g,vP,0.);c+=in1*vec3(1.,.30,.045)*(.75+.5*n2.x)/uExp;gBlue=0.;gl_FragColor=vec4(film(air(c,vP)),1.);return;}
+  else if(id<5.5){vec3 c=(vM.y>.3?vec3(1.,.07,.035):vec3(1.,.46,.13))*(.55+.45*n2.x)*uHome*(.9+.1*sin(uTime*7.+sd*40.))*.55/max(1.,uExp*.55)+lit(vM.y>.3?vec3(.16,.012,.01):vec3(.03),n,g,vP,0.);c+=in1*vec3(1.,.30,.045)*(.75+.5*n2.x)/uExp;gBlue=0.;gl_FragColor=vec4(film(air(c,vP)),1.);return;}
   else if(id<6.5){alb=mix(vec3(.24,.18,.08),vec3(.46,.36,.17),n2.x*.6+n3.x*.4);bump=(n3.zw-.5)*.9*near;soft=.3;
     #ifndef COATS
     if(fine>0.&&vM.y<.75){
@@ -437,13 +437,14 @@ bool pose(out vec3 P,out vec3 N){
   #else
   float shut=aHow.y; // hands closed round something: 1 the left, 2 the right
   #endif
-  float she=bits(aFit.w,19.,2.);bool gown=mod(aFit.x,2.)>.5;
+  float she=bits(aFit.w,19.,2.);bool gown=mod(aFit.x,2.)>.5,skirt=b>49.5&&b<50.5||b>95.5&&b<96.5;
   if(aFit.x<-.5&&abs(b-23.)>.5&&abs(b-39.)>.5)return false; // pieces.js: nothing but the shield
   if(b>59.5&&b<79.5){ // finery.js
     if(bits(aLook.y,b-60.,1.)<.5)return false;
     if(b>62.5&&b<63.5&&aSkin.z>bits(aLook.w,8.,2.)+.5)return false; // so many badges
     float form=bits(aLook.x,10.,3.);if(b<60.5&&(aSkin.z>1.5&&aSkin.z<2.5&&mod(floor(form/2.),2.)<.5||aSkin.z>2.5&&form<3.5))return false; // no two crowns are alike
   }else if(b>49.5&&b<59.5){if(bits(aFit.x,b-50.,1.)<.5)return false;} // clothes.js
+  else if(b>95.5){if(bits(aLook.w,20.,1.)<.5)return false;} // a dress
   else if(b>39.5){ // what somebody has one kind of
     if(she>.5&&!wild&&!cowl)look=she>1.5?.7:look<.8?look*.625:.9;
     bool known=aLook.x>0.&&!wild;float cut=bits(aLook.x,0.,3.),chin=bits(aLook.x,3.,3.),top=cowl||cut>1.5&&cut<2.5?41.:cut<1.5?40.:cut<3.5?42.:cut<4.5?80.:0.;
@@ -455,7 +456,7 @@ bool pose(out vec3 P,out vec3 N){
   }else if(b>19.5&&mod(floor(wear/exp2(b-20.)),2.)<.5)return false;
   vec3 p=position,n=normal,q,m;
   #ifndef PLAIN
-  if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5||b>79.5||b>64.5&&b<65.5){ // nobody's face is quite like another's
+  if(b>8.5&&b<9.5&&p.y>1.53||b>39.5&&b<44.5||b>79.5&&b<83.5||b>64.5&&b<65.5){ // nobody's face is quite like another's
     vec3 c=p-vec3(0.,1.655,-.012);float j=fract(aDo.w*17.3)-.5,w=fract(aDo.w*29.7)-.5,t=fract(aDo.w*41.9)-.5,s=smoothstep(.0,-.09,c.y);
     c.x*=1.+.08*w+s*(.22*j-.05);c.y*=1.+.09*t;c.z-=smoothstep(.088,.108,-c.z)*(.5+w)*.007;if(b>40.5&&b<41.5&&cowl)c=c*vec3(1.1,1.06,1.1)+vec3(0.,0.,.006);
     if(aDo.y>.01){ // calling or roaring: the jaw drops, the dark line between the lips opens with it, and the brows come down
@@ -473,13 +474,13 @@ bool pose(out vec3 P,out vec3 N){
     if(gown)l=2.1;
     #endif
     p.y=.95-(.95-p.y)*l;}
-  if(b<8.5&&aSkin.y<2.5)p+=n*aHow.w*(b<.5?.03:.014);else if(b>59.5)p+=n*aHow.w*(b<61.5||b>64.5&&b<65.5||b>66.5&&b<67.5||b>68.5?0.:.03);else if(b>49.5)p+=n*aHow.w*(b<53.5?.032:0.);else if(b>19.5&&b<39.5&&(b<22.5||b>30.5))p+=n*aHow.w*(b>37.5?.014:.03); // lean or stout
+  if(b<8.5&&aSkin.y<2.5)p+=n*aHow.w*(b<.5?.03:.014);else if(b>95.5)p+=n*aHow.w*.032;else if(b>59.5)p+=n*aHow.w*(b<61.5||b>64.5&&b<65.5||b>66.5&&b<67.5||b>68.5?0.:.03);else if(b>49.5)p+=n*aHow.w*(b<53.5?.032:0.);else if(b>19.5&&b<39.5&&(b<22.5||b>30.5))p+=n*aHow.w*(b>37.5?.014:.03); // lean or stout
   #ifdef TABLE
   int row=int(aHow.y+.5);
   #else
   int row=int(aRow+.5);
   #endif
-  if(gown&&b>49.5&&b<50.5)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
+  if(gown&&skirt)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
   vec3 p0=p,n0=n;
@@ -498,8 +499,8 @@ bool pose(out vec3 P,out vec3 N){
   part(aTwo.x,row,p,n,q,m);if(aTwo.z>0.){vec3 q2,m2;SECOND(aTwo.y)part(aTwo.y,row,p3,n3,q2,m2);q=mix(q,q2,aTwo.z);m=mix(m,m2,aTwo.z);}
   #endif
   #ifndef PLAIN
-  if(p.y<.97&&(b>49.5&&b<51.5||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
-  float sat=gown&&b>49.5&&b<50.5&&p.y<.97?bits(aFit.x,18.,3.)/7.*smoothstep(.97,.62,p.y)*(1.-smoothstep(0.,.075,abs(p.x)))*smoothstep(.05,-.05,p.z)*smoothstep(.36,.52,p.y):0.;
+  if(p.y<.97&&(b>49.5&&b<51.5||skirt||b<.5&&(gown||bits(aFit.x,1.,1.)>.5))){vec3 q2,m2;part(0.,row,p,n,q2,m2);q=mix(q2,q,mix(gown?.62:.8,1.,bits(aFit.x,18.,3.)/7.));} // a step does not take the whole of a gown or an apron with it
+  float sat=gown&&skirt&&p.y<.97?bits(aFit.x,18.,3.)/7.*smoothstep(.97,.62,p.y)*(1.-smoothstep(0.,.075,abs(p.x)))*smoothstep(.05,-.05,p.z)*smoothstep(.36,.52,p.y):0.;
   if(sat>0.){vec3 l,r,m2;part(1.,row,p,n,l,m2);part(2.,row,p,n,r,m2);q=mix(q,.5*(l+r),sat);} // and between two knees it is stretched, not hung down
   #endif
   #ifdef GORE
@@ -624,6 +625,12 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
     if(vPart.y>1.5&&y>1.70)alb=metal();
     #endif
   }
+  else if(id>10.5&&id<11.5&&vPart.x>95.5){alb=two;float ax=abs(x);
+    if(vPart.x>96.5){if(vL.z<0.){ // laced up the front over a strip of linen, and a seam to each side
+        alb=mix(alb,vec3(.50,.46,.37),step(ax,.022+.03*smoothstep(1.02,1.36,y)));float w=.022+.03*smoothstep(1.02,1.36,y);alb*=1.-.45*near*step(abs(ax-w),.004);
+        alb=mix(alb,one*.6,near*step(ax,w)*step(abs(ax-w*abs(fract(y*19.)*2.-1.)),.0042));alb*=1.-.25*near*step(abs(ax-.10-.05*(y-1.)),.003);}
+      alb=mix(alb,metal(),step(abs(y-1.362),.007));}
+    else{float w=step(.5,fract(a*9.));alb*=.9+.1*w;alb=mix(alb,metal(),step(abs(y-.13),.008)+step(abs(y-.165),.003));}}
   else if(id>10.5&&id<11.5){alb=two*(vPart.x>51.5&&vPart.x<52.5?.82:1.);float k=vPart.x<52.5?y-.36:vPart.x<53.5?y-1.235:vPart.x<55.5?y-1.36:9.;if(hem>.5&&hem<1.5||hem>2.5)alb=mix(alb,one,step(k,.035)+step(abs(k-.055),.006));if(vPart.x>52.5&&vPart.x<55.5&&mine>.7)alb=mix(alb,one,.7*near*step(length(fract(vec2(a*2.6,y*24.))-.5),.2));alb*=1.+worn*.6*(n1.y-.5);}
   else if(id>11.5&&id<12.5)alb=mix(vec3(.33,.245,.11)*(.6+.55*fract(length(vL.xz)*70.+y*40.))*(.8+.4*n2.x),two,step(abs(y-1.768),.012));
   else if(id>12.5&&id<13.5)alb=vec3(.33,.295,.225)*mix(1.,.72,worn);

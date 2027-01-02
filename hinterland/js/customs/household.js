@@ -13,15 +13,15 @@ const { hypot, atan2, floor } = Math,
   // where: metres to the right of whoever comes out of the door, and out from the wall. Two who are there together stand there and there.
   AT = {
     sweeps: [0.5, 1.2],
-    washes: [-2.2, 1.5],
+    washes: [3.2, 1.5],
     mends: [1.7, 0.9],
     repairs: [2.3, 1.6],
     minds: [-0.9, 1.3],
     tends: [0, 0.6],
     rests: [1.5, 0.8],
-    visits: [-0.9, 2.3],
-    gossips: [-0.9, 2.2],
-    dice: [-0.9, 2.5],
+    visits: [-2.7, 2.3], // out of the way of whoever goes in and out
+    gossips: [-2.7, 2.2],
+    dice: [-2.7, 2.5],
     quarrels: [0.9, 2.4],
     makesup: [0.9, 1.9],
   },
@@ -61,7 +61,8 @@ export class Household {
       goes = x => {
         const p = by.get(V.number(x.p)),
           t = p && hours(p)(x);
-        return p && clear(p, ...t) ? { p, t } : null;
+        const c = V.calls?.get(x.p); // somebody is in the house with them then, or they are in somebody's (village.js)
+        return p && clear(p, ...t) && !(c && t[0] < c.at + 0.08 && t[1] > c.at - 0.005) ? { p, t } : null;
       };
     for (const x of today) {
       const me = goes(x),

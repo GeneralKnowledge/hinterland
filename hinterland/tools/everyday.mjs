@@ -1,11 +1,11 @@
 // Pictures of ordinary days in the game itself: node hinterland/tools/everyday.mjs <folder> [street|village] [task,task,...]
 // For each task (base/ordinary.js) the next time somebody does it, from close by, and what they say when one asks. Without tasks: every one that turns up within two weeks.
-// SIZE=844x475, SCALE=2 for pictures somebody else will see, MORE=1: a second picture a little later.
+// FAR=3.4 metres, SIZE=844x475, SCALE=2 for pictures somebody else will see, MORE=1: a second picture a little later.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const [dir, where = 'street', tasks = ''] = process.argv.slice(2),
-  { SIZE = '844x475', SCALE = 1, MORE } = process.env,
+  { SIZE = '844x475', SCALE = 1, MORE, FAR = 3.4 } = process.env,
   [width, height] = SIZE.split('x').map(Number),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
@@ -27,7 +27,7 @@ await p.waitForFunction(() => window.game && !document.getElementById('go').disa
 });
 took('begun');
 await p.evaluate(
-  async ([where, tasks, TOLD]) => {
+  async ([where, tasks, TOLD, FAR]) => {
     document.getElementById('title').hidden = true;
     const THREE = await import('/base/vendor/three.module.min.js'),
       { DOES } = await import('/base/ordinary.js'),
@@ -42,27 +42,33 @@ await p.evaluate(
       },
       // The camera before whoever it is, where nothing is in between; the traveller is out of the picture, behind it.
       ray = new THREE.Raycaster(),
+      hit = (from, d, far) => {
+        ray.set(from, d);
+        ray.near = 0.45;
+        ray.far = far;
+        ray.camera = game.stage.cam;
+        let q = far;
+        game.stage.scene.traverseVisible(m => {
+          if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry?.attributes?.position) return;
+          const l = [];
+          try {
+            m.raycast(ray, l);
+          } catch {}
+          for (const h of l) q = Math.min(q, h.distance);
+        });
+        return q;
+      },
       // o: where they are drawn { x, y, z, yaw }; far: how many metres
       look = (o, far) => {
-        const at = new THREE.Vector3(o.x, (o.y ?? game.sample(o.x, o.z)) + 1.05, o.z);
+        const at = new THREE.Vector3(o.x, (o.y ?? game.sample(o.x, o.z)) + 1.3, o.z);
         let best = null;
         for (const e of [0.55, -0.55, 1.1, -1.1, 0, 1.7, -1.7, 2.4, -2.4, 3.1]) {
           const a = o.yaw + Math.PI + e,
-            d = new THREE.Vector3(Math.sin(a), 0.17, Math.cos(a)).normalize();
-          ray.set(at, d);
-          ray.near = 0.5;
-          ray.far = far + 0.4;
-          ray.camera = game.stage.cam;
-          let q = far + 0.4;
-          game.stage.scene.traverseVisible(m => {
-            if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry?.attributes?.position)
-              return;
-            const l = [];
-            try {
-              m.raycast(ray, l);
-            } catch {}
-            for (const h of l) q = Math.min(q, h.distance);
-          });
+            d = new THREE.Vector3(Math.sin(a), 0.08, Math.cos(a)).normalize();
+          let q = hit(at, d, far + 0.4);
+          // not from under the eaves
+          if (q >= far && hit(at.clone().addScaledVector(d, far), new THREE.Vector3(0, 1, 0), 4) < 4)
+            q = far - 0.5;
           if (!best || q > best.q + 0.3) best = { q, d };
           if (q >= far) break;
         }
@@ -116,7 +122,7 @@ await p.evaluate(
           run(6);
           const b = L.walk.find(e => e.m === m)?.o;
           if (!b || b.hid) continue;
-          window.again = () => look(b, 3.4);
+          window.again = () => look(b, FAR);
           again();
           run(3);
           return {
@@ -148,16 +154,18 @@ await p.evaluate(
           const { id, q } = l[0],
             [from, , what] = q;
           todo.delete(what.task);
-          // greetings are at the beginning, and the rest is well under way in the middle
-          st.T += (what.live ? from + 0.0262 : q[1] - 0.006) - (day % 1);
+          // greetings are at the beginning, and the rest is well under way in the middle. The last half minute goes by as it does in play: nobody hurries after the clock then
+          const secs = 2100,
+            to = what.live ? from + 0.0262 : (from + 2 * q[1]) / 3,
+            t = what.live?.(Math.floor(day) + to, secs) ?? { x: what.at[0], z: what.at[1] };
+          st.T += to - 30 / secs - (day % 1);
           settle();
-          const t = what.live?.(game.date(), game.living.secs ?? 2100) ?? { x: what.at[0], z: what.at[1] };
           game.set({ x: t.x + 3, z: t.z + 3 });
           game.tend(0, true);
-          run(40); // until nobody is hurrying after the clock
+          run(30 * 30);
           const o = game.woods.people.list.find(o => o.p?.id === id);
           if (!o) continue;
-          window.again = () => look(o, 3.4);
+          window.again = () => look(o, FAR);
           again();
           run(3);
           return {
@@ -173,7 +181,7 @@ await p.evaluate(
       };
     }
   },
-  [where, tasks, !!process.env.TOLD],
+  [where, tasks, !!process.env.TOLD, +FAR],
 );
 took('there');
 const shot = async name => {
@@ -189,7 +197,10 @@ for (let o; (o = await p.evaluate(() => next()));) {
   console.log(JSON.stringify(o));
   await shot(`${where}-${o.task}`);
   if (MORE) {
-    await p.evaluate(() => run(36, 1 / 60));
+    await p.evaluate(() => {
+      run(90, 1 / 60);
+      again();
+    });
     await shot(`${where}-${o.task}-2`);
   }
 }

@@ -1,6 +1,6 @@
-// The children of the streets and an evening in the tavern of a great city, as somebody meets them: node hinterland/tools/waifs.mjs [street] [purse] [pub]
+// The children of the streets and an evening in the tavern of a great city, as somebody meets them: node hinterland/tools/waifs.mjs [street] [purse] [pay] [pub]
 // street: one child of each sort is found where it is, spoken to, paid. purse: one takes a purse and is run after; they lie down in the evening. pub: a slate, a trick, somebody who sits down
-// beside one, something to sell. LOOK=folder keeps pictures; CITY=1: Hartholm.
+// beside one, something to sell. pay: one of them is paid to listen, and some days later has something to tell. LOOK=folder keeps pictures; CITY=1: Hartholm.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
@@ -119,58 +119,113 @@ if (!only.length || only.some(k => k !== 'pub')) {
     say(t[3] === 1 && !/undefined|NaN|null/.test(t.join()), t.join('\n      '));
     await p.evaluate(() => press('Close'));
   }
-  // a hand in one's purse
-  const run = await p.evaluate(() => {
-    const A = C.thousand.astray,
-      lifts = A.lifts.bind(A);
-    Math.random = () => 0;
-    A.lifts = (p, bag) => ({ ...lifts(p, bag), felt: true });
-    game.waifs.kept.last = -99;
-    game.st.bag.coin = 30;
-    for (const q of A.all) {
-      const i = C.thousand.place(q),
-        m = C.folk[i],
-        w = {};
-      if (!m) continue;
-      C.trade.lives.feels = () => 0;
-      for (let n = 0; n < 9; n++) ((C.hours.left = 9), C.hours.at(m, C.now, w));
-      go([w.x + 1, w.z + 1], [w.x, w.z]);
-      const k = C.people.list.find(k => k.p === m.p);
-      if (!k) continue;
-      if (!game.waifs.runs) go([k.x + 1, k.z + 1], [k.x, k.z]);
-      window.run(50);
-      const R = game.waifs.runs;
-      if (!R) continue;
-      const at = () => C.people.list.find(k => k.p === R.m.p),
-        a = [at().x, at().z];
+  // one of them is paid to listen
+  if (!only.length || only.includes('pay')) {
+    const t = await p.evaluate(() => {
+      const A = C.thousand.astray,
+        E = C.thousand.ears,
+        open = () => {
+          for (const q of A.all) {
+            const m = C.folk[C.thousand.place(q)],
+              o = {};
+            if (!m) continue;
+            for (let n = 0; n < 9; n++) ((C.hours.left = 9), C.hours.at(m, C.now, o));
+            go([o.x + 1.2, o.z + 1.1], [o.x, o.z]);
+            const k = C.people.list.find(k => k.p === m.p);
+            if (k) go([k.x + 1.2, k.z + 1.1], [k.x, k.z]);
+            const h = game.waifs.hands(game.st).sort((a, b) => a.d - b.d)[0];
+            if (!h) continue;
+            h.act();
+            return game.waifs.at.who;
+          }
+        },
+        pages = [];
+      game.st.bag.coin = 120;
+      open();
+      const say = () => pages.push(reads());
+      say();
+      press('Ask what they could do');
+      say();
+      for (const q of A.all) E.gave(q, 4);
+      press('Something else');
+      press('Ask what they could do');
+      say();
+      press('Ask them to listen');
+      say();
+      press('alone, a week');
+      say();
+      press('Close');
+      for (const q of A.all) E.hires(q, game.st.bag);
+      for (let d = 0; d < 7; d++) {
+        game.st.T += 1;
+        game.living.advance(game.date());
+      }
+      open();
+      say();
+      press('found out');
+      say();
+      return { pages, mine: E.mine().length, coin: game.st.bag.coin };
+    });
+    await look('5-told');
+    say(t.mine > 1 && !/undefined|NaN|null/.test(t.pages.join()), `${t.mine} in pay, ${t.coin} left\n      ${t.pages.join('\n      ')}`); // prettier-ignore
+    await p.evaluate(() => press('Close'));
+  }
+  if (!only.length || only.includes('purse')) {
+    // a hand in one's purse
+    const run = await p.evaluate(() => {
+      const A = C.thousand.astray,
+        lifts = A.lifts.bind(A);
+      Math.random = () => 0;
+      A.lifts = (p, bag) => ({ ...lifts(p, bag), felt: true });
+      game.waifs.kept.last = -99;
+      game.st.bag.coin = 30;
+      for (const q of A.all) {
+        const i = C.thousand.place(q),
+          m = C.folk[i],
+          w = {};
+        if (!m) continue;
+        C.trade.lives.feels = () => 0;
+        for (let n = 0; n < 9; n++) ((C.hours.left = 9), C.hours.at(m, C.now, w));
+        go([w.x + 1, w.z + 1], [w.x, w.z]);
+        const k = C.people.list.find(k => k.p === m.p);
+        if (!k) continue;
+        if (!game.waifs.runs) go([k.x + 1, k.z + 1], [k.x, k.z]);
+        window.run(50);
+        const R = game.waifs.runs;
+        if (!R) continue;
+        const at = () => C.people.list.find(k => k.p === R.m.p),
+          a = [at().x, at().z];
+        window.run(60);
+        const o = at();
+        const far = Math.hypot(o.x - a[0], o.z - a[1]);
+        game.set({ x: o.x + 1, z: o.z + 0.6 });
+        game.update(0.001);
+        const h = game.waifs.hands(game.st).sort((a, b) => a.d - b.d)[0];
+        h?.act();
+        return { n: R.n, coin: game.st.bag.coin, far, label: h?.label, page: reads() };
+      }
+      return null;
+    });
+    await look('3-caught');
+    say(run && run.far > 2 && /Hold on/.test(run.label), JSON.stringify(run));
+    const end = await p.evaluate(
+      () => (press('Ask why'), press('Take it back'), [reads(), game.st.bag.coin]),
+    );
+    say(end[1] === 30, end.join(' '));
+    await p.evaluate(() => press('Close'));
+    // and at night
+    const night = await p.evaluate(() => {
+      const m = C.folk[C.thousand.place(C.thousand.astray.all[0])],
+        w = C.hours.windows(m, Math.floor(C.now))[0].door,
+        [u, v] = w.look;
+      go([C.at.x + w.x + 3.4 * (w.x - u), C.at.z + w.z + 3.4 * (w.z - v)], [C.at.x + w.x, C.at.z + w.z], 0.8);
+      game.set({ pitch: -0.35 });
       window.run(60);
-      const o = at();
-      const far = Math.hypot(o.x - a[0], o.z - a[1]);
-      game.set({ x: o.x + 1, z: o.z + 0.6 });
-      game.update(0.001);
-      const h = game.waifs.hands(game.st).sort((a, b) => a.d - b.d)[0];
-      h?.act();
-      return { n: R.n, coin: game.st.bag.coin, far, label: h?.label, page: reads() };
-    }
-    return null;
-  });
-  await look('3-caught');
-  say(run && run.far > 2 && /Hold on/.test(run.label), JSON.stringify(run));
-  const end = await p.evaluate(() => (press('Ask why'), press('Take it back'), [reads(), game.st.bag.coin]));
-  say(end[1] === 30, end.join(' '));
-  await p.evaluate(() => press('Close'));
-  // and at night
-  const night = await p.evaluate(() => {
-    const m = C.folk[C.thousand.place(C.thousand.astray.all[0])],
-      w = C.hours.windows(m, Math.floor(C.now))[0].door,
-      [u, v] = w.look;
-    go([C.at.x + w.x + 3.4 * (w.x - u), C.at.z + w.z + 3.4 * (w.z - v)], [C.at.x + w.x, C.at.z + w.z], 0.8);
-    game.set({ pitch: -0.35 });
-    window.run(60);
-    return C.people.list.filter(k => C.thousand.astray.at(k.p.id - 1)).map(k => [k.p.name, k.act ?? k.now, Math.hypot(k.x - game.st.x, k.z - game.st.z).toFixed(1)]); // prettier-ignore
-  });
-  await look('4-night');
-  say(night.length > 0, `asleep: ${JSON.stringify(night)}`);
+      return C.people.list.filter(k => C.thousand.astray.at(k.p.id - 1)).map(k => [k.p.name, k.act ?? k.now, Math.hypot(k.x - game.st.x, k.z - game.st.z).toFixed(1)]); // prettier-ignore
+    });
+    await look('4-night');
+    say(night.length > 0, `asleep: ${JSON.stringify(night)}`);
+  }
 }
 if (!only.length || only.includes('pub')) {
   const t = await p.evaluate(() => {

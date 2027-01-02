@@ -1334,7 +1334,9 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
     case 'child was caught at it':
       return up(`${e.name} was found in ${name(e.node)} where no child ought to have been${e.of ? `, and ${e.of} was the reason` : ''}. ${e.says ? `Before anybody had asked twice ${e.name} had said who it was for: ${e.says}` : `${e.name} did not say who it was for`}.`); // prettier-ignore
     case 'a child came back':
-      return up(`${e.name} had something to tell in ${name(e.node)}, and told it to whoever had paid for it.`);
+      return up(
+        `${e.name} had something to tell in ${name(e.node)}, and told it to whoever had paid for it.`,
+      );
     case 'put to a trade':
       return up(`${e.name} is with ${e.of} the ${e.what === 'stall' ? 'stallkeeper' : e.what} in ${name(e.node)} now, to learn it. ${{ judge: 'The judge said so', you: 'Somebody on foot had put in a word' }[e.for] ?? `${e.of} had seen them stand at the same corner every day`}.`); // prettier-ignore
     case 'found a room':

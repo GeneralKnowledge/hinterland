@@ -3,7 +3,7 @@
 // put aside (base/court.js), what was written before a bird carried it (base/letters.js), how somebody lives. Nothing is made up here, except by a child who is paid and was afraid to go.
 // It is the same for everybody who pays. Whoever plays may send one child once, or have many of them in pay, who go on while nobody looks; and somebody of the city may do it too, because
 // they slept behind the ovens themselves, or because they keep the ruler's door: then there are two who pay, and a child can count.
-// Nothing of this is asked of them in the houses nobody speaks of, and nothing is done to one who is caught but what the judge does with children (astray.js, bound).
+// Nothing is done to one who is caught but what the judge does with children (astray.js, bound).
 // Kept in trade.s.thousand[city].ears: { next, pay: { who: { for: 'you' or 'boss', since, until: the day it is paid to, also: 1 if the other one pays them as well } },
 //   jobs: [{ id, p, for, do: one of DOES, of: whom, name, n: how many go, back: the day }], told: [{ for, p, name, day, k, ... }] what has not been told yet, gave: { who: how much they have had
 //   from whoever plays, as far as they remember }, knew: [ids of cases
@@ -71,7 +71,8 @@ export class SmallEars {
   // What somebody who pays is called in the book of what people think.
   mind(who) {
     const b = this.s.boss;
-    if (who !== 'boss') return who === 'you' ? who : this.#crew(who) ? this.city.id(this.#crew(who).head) : who;
+    if (who !== 'boss')
+      return who === 'you' ? who : this.#crew(who) ? this.city.id(this.#crew(who).head) : who;
     return b?.k === 'court' ? `${this.side}:${b.id}` : b ? this.city.id(b.id) : null;
   }
   // Others of the city who keep a purse together and have children sent for them: { id, name, head, coin }.
@@ -231,7 +232,8 @@ export class SmallEars {
       b.seen = 1;
       return this.#tells('you', p, { k: 'boss', who: b.name });
     }
-    const two = this.likes(p) > 0.3 && !s.pay[p].also && this.mine().find(k => s.pay[k].also && !s.pay[k].told);
+    const two =
+      this.likes(p) > 0.3 && !s.pay[p].also && this.mine().find(k => s.pay[k].also && !s.pay[k].told);
     if (two && this.r() < 0.06) {
       s.pay[two].told = 1;
       return this.#tells('you', p, { k: 'turned', who: this.H.person(two).name, of: two });
@@ -385,7 +387,10 @@ export class SmallEars {
   #life(id, p) {
     const { lives } = this.T,
       q = this.city.ref(id),
-      l = [{ f: 'home', n: q ? this.H.house(q).f.length - 1 : null }, { f: 'coin', n: round(p.coin) }],
+      l = [
+        { f: 'home', n: q ? this.H.house(q).f.length - 1 : null },
+        { f: 'coin', n: round(p.coin) },
+      ],
       c = this.cases.s.open.find(c => c.by === id && c.sure < 0.9 && this.nameOf(c.to));
     if (c) l.push({ f: 'took', what: c.what, who: this.nameOf(c.to) });
     const m = lives.marks(id).filter(m => this.nameOf(m.about) && m.about !== id),
@@ -426,7 +431,12 @@ export class SmallEars {
       says = this.r() < 0.55 - 0.9 * max(0, this.likes(j.p, j.for)) + (this.H.age(j.p) < 9 ? 0.15 : 0),
       stole = o.k === 'coin' && o.to,
       whom = stole ? o.to : o.post ? court?.mind(court.holder(o.post)) : null,
-      who = j.for === 'you' ? 'somebody on foot' : j.for === 'boss' ? this.s.boss.name : (this.#crew(j.for)?.name ?? this.nameOf(j.for) ?? 'somebody');
+      who =
+        j.for === 'you'
+          ? 'somebody on foot'
+          : j.for === 'boss'
+            ? this.s.boss.name
+            : (this.#crew(j.for)?.name ?? this.nameOf(j.for) ?? 'somebody');
     const e = this.#note('child was caught at it', { by: id, name, of: o.who ?? null, for: j.do, n: 1 + (j.with?.length ?? 0), ...(says && { says: who }), ...(whom && { to: whom }), w: says ? 1 : 0 }); // prettier-ignore
     T.lives.happened({ who: [id], thing: 'being caught', did: 'was caught', danger: 0.5, hurt: 0.2, place: city.name }); // prettier-ignore
     if (j.for === 'you' && s.gave[j.p]) this.gave(j.p, -2);
@@ -494,7 +504,9 @@ export class SmallEars {
       if (p) s.pay[p].also = 1;
     }
     if (!b.with && !s.note && n && this.r() < min(0.6, 0.15 * n)) {
-      const c = this.cases.s.open.find(c => c.by === 'you' && c.sure < 0.5 && c.brought === undefined && !c.hush);
+      const c = this.cases.s.open.find(
+        c => c.by === 'you' && c.sure < 0.5 && c.brought === undefined && !c.hush,
+      );
       if (c) {
         c.hush = 1;
         s.note = { c: c.id, n: max(4, ceil(c.worth)), what: c.what, day };

@@ -97,7 +97,10 @@ test('what is fetched comes out of somebody’s house, and nothing is made', () 
     const coin = w.bag.coin;
     E.tells(w.bag);
     assert.ok(w.bag.coin > coin && w.bag.coin - coin <= Math.ceil((r.n * 2) / 3));
-    assert.ok(w.trade.cases.meridian.s.open.some(c => c.to === T.id(to)), 'somebody misses it');
+    assert.ok(
+      w.trade.cases.meridian.s.open.some(c => c.to === T.id(to)),
+      'somebody misses it',
+    );
   }
   assert.ok(got);
 });
@@ -127,7 +130,14 @@ test('all of them together: a house is emptied, and a song goes round that the j
   q.took = 20;
   const h = E.court.house(q),
     trust = h.trust;
-  assert.ok(E.sends(E.mine().find(p => !E.busy(p)), 'sing', 'coin', bag));
+  assert.ok(
+    E.sends(
+      E.mine().find(p => !E.busy(p)),
+      'sing',
+      'coin',
+      bag,
+    ),
+  );
   until(w, 12);
   const o = E.tells(bag).find(o => o.k === 'sung');
   if (!o) return assert.ok(w.deeds.some(e => e.kind === 'child was caught at it' || e.kind === 'sung in the streets')); // prettier-ignore
@@ -171,8 +181,14 @@ test('somebody else who pays is one of the city, for a reason, and wants somethi
       else assert.equal(E.court.holder('ear').id, b.id);
     }
     for (const e of w.deeds) {
-      assert.ok(told(e, id => id, trade), e.kind);
-      assert.ok(!/undefined|null|NaN/.test(told(e, id => id, trade)), told(e, id => id, trade));
+      assert.ok(
+        told(e, id => id, trade),
+        e.kind,
+      );
+      assert.ok(
+        !/undefined|null|NaN/.test(told(e, id => id, trade)),
+        told(e, id => id, trade),
+      );
       assert.ok(Object.keys(roles(e)).length, e.kind);
     }
     bought += w.deeds.filter(e => e.kind === 'paid to keep it quiet').length;
@@ -188,7 +204,15 @@ test('what the boss wants of whoever is playing is paid or goes to the judge; an
     who = [...T.houses.of.keys()].find(p => T.houses.age(p) > 20 && !T.astray.is(p) && T.place(p) >= 0);
   T.real(who).coin += trade.purses.take('meridian', 30);
   E.s.boss = { k: 'grown', id: who, name: T.houses.person(who).name, since: E.day };
-  const c = C.done({ day: E.day, by: 'you', to: T.id(w.l[0]), what: 'coin', worth: 5, saw: [], place: T.name });
+  const c = C.done({
+    day: E.day,
+    by: 'you',
+    to: T.id(w.l[0]),
+    what: 'coin',
+    worth: 5,
+    saw: [],
+    place: T.name,
+  });
   E.s.note = { c: c.id, n: 5, what: 'coin', day: E.day };
   const had = T.real(who).coin;
   assert.ok(E.answers(true, bag));
@@ -225,4 +249,68 @@ test('a game that is opened again goes on in the same way', () => {
   const again = city(5, Math.floor(w.trade.day), copy({ s: w.trade.s, ledger: w.trade.ledger.s }));
   for (let i = 0; i < 30; i++) (w.day(), again.day());
   assert.deepEqual(copy(again.T.s.ears), copy(w.T.s.ears));
+});
+
+test('whatever they say can be read, and every page they are asked on has something to press', async () => {
+  const { SmallPay } = await import('hinterland/js/smallpay.js'),
+    w = out(6, 8),
+    { E, T, trade } = w,
+    [p] = w.l,
+    st = { x: 0, z: 0, bag: { coin: 300 } },
+    other = [...T.houses.of.keys()].find(q => T.houses.age(q) > 20 && T.place(q) >= 0 && !T.astray.is(q)),
+    m = { p: { name: T.houses.person(p).name } },
+    c = { name: 'meridian', title: 'Meridian', side: E.side, thousand: T, trade, world: 1, people: { list: [{ x: 2, z: 0, world: 1, p: { name: 'Mara' } }] }, mind: () => T.id(other) }, // prettier-ignore
+    waifs = { kept: { lost: { city: 'meridian', who: T.id(other), n: 2, day: 1 } }, g: { st, cities: [c] }, at: { c, who: p, m } }, // prettier-ignore
+    P = new SmallPay(waifs),
+    page = view => {
+      const l = [],
+        does = {};
+      if (view) P.goes(view)();
+      P.lines(waifs.at, (label, f) => (l.push({ text: label }), (does[label] = f)), l);
+      const s = l.map(o => `${o.text} ${o.small ?? ''}`).join('\n');
+      assert.ok(!/undefined|NaN|\bnull\b|\[object/.test(s), s);
+      return { s, does, press: words => does[Object.keys(does).find(k => k.includes(words))]() };
+    };
+  E.court.holder('coin').took = 20;
+  E.court.yours.knows.push(E.court.holder('coin').id);
+  for (const q of w.l) E.hires(q, st.bag, { weeks: 4 });
+  trade.want(E.side, 'you', 2, 0, 0);
+  const work = page('work').s;
+  for (const k of ['my purse', 'who has taken', 'Go after', 'behind a door', 'pigeons', 'out of a pocket', 'small window', 'empty a house', 'sing in every', 'if a guard asks', 'paid']) assert.ok(work.includes(k), k); // prettier-ignore
+  assert.ok(page('pay').s.includes('All 8'));
+  assert.ok(page('sing').s.includes(E.court.holder('coin').name));
+  page('follow').press('Mara');
+  assert.equal(E.s.jobs.at(-1).do, 'follow');
+  assert.ok(page().s.includes('back'));
+  // everything there is to be told, and the same again when little is known
+  const told1 = [];
+  for (let i = 0; i < 6; i++) {
+    for (const q of E.mine()) for (const [k, of] of [['door', 'coin'], ['loft'], ['thefts'], ['follow', T.id(other)], ['pick', T.id(other)], ['house', 'judge']]) if (!E.busy(q) && st.bag.coin > 9 && (i + told1.length) % 2 === 0) E.sends(q, k, of, st.bag); // prettier-ignore
+    until(w);
+    told1.push(...E.tells(st.bag));
+  }
+  const more = [{ k: 'sung', who: 'Ana', post: 'coin', end: 'fined' }, { k: 'chaff' }, { k: 'left' }, { k: 'boss', who: 'Ana' }, { k: 'turned', who: 'Ana' }, { k: 'poor', who: 'Ana' }, { k: 'went', who: 'Ana' }, { k: 'paid', who: 'Ana', got: 1 }, { k: 'hand', who: 'Ana' }, { k: 'plots', who: 'Ana' }, { k: 'caught', who: 'Ana', of: 'Ser', says: 1, judge: 1 }, { k: 'life', who: 'Ana', l: [{ f: 'home', n: 0 }, { f: 'coin', n: 9 }, { f: 'took', what: 'coin', who: 'Ser' }, { f: 'not', who: 'Ser' }, { f: 'likes', who: 'Ser' }, { f: 'you' }] }]; // prettier-ignore
+  assert.ok(told1.length > 5);
+  for (const o of [...told1, ...more]) {
+    const s = P.words(c, o).filter(Boolean).join(' ');
+    assert.ok(s.length > 20 && !/undefined|NaN|\bnull\b/.test(s), `${o.k}: ${s}`);
+  }
+  assert.ok(P.holds().length);
+  // somebody else who pays: their note, their child, and what can be done about them
+  E.s.boss = { k: 'grown', id: other, name: T.houses.person(other).name, since: E.day, bled: { id: T.id(other), name: 'Ana', n: 3 } }; // prettier-ignore
+  E.s.note = { c: 1, n: 4, what: 'coin', day: E.day };
+  const had = st.bag.coin;
+  page('note').press('into the hand');
+  assert.equal(st.bag.coin, had - 4);
+  assert.equal(E.s.note, null);
+  E.s.jobs = [];
+  E.s.pay[p].for = 'boss';
+  page('work').press('Ask who that is');
+  assert.ok(page().s.includes(E.s.boss.name));
+  page('work').press('twice as much');
+  assert.equal(E.s.pay[p].for, 'you');
+  page('work').press('on the same side');
+  assert.equal(E.s.boss.with, 1);
+  page('work').press('Go to the judge');
+  assert.equal(E.s.boss, null);
 });

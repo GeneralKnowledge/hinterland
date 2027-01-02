@@ -412,7 +412,7 @@ export class People {
       task: B[6],
       act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : (there || now === 'gathering') && !n?.going ? at.act : undefined, // prettier-ignore
       seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
-      says: there ? at.says : undefined,
+      says: there || now === 'at the door' ? at.says : undefined, // why somebody stands at their door
       plain: (there && at.plain) || undefined,
       lift: n?.up,
       exact: n?.exact,

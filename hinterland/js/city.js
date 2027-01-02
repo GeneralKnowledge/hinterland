@@ -49,6 +49,7 @@ import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
 import { brook } from './brook.js';
 import { inOne, inTown, banded } from 'base/clothes.js';
+import { Bondfolk } from './bondfolk.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
@@ -458,6 +459,8 @@ function spot(m, k, city, from) {
   }
   if ((night && h(0) < 0.93) || h(1) < 0.1)
     return at(home.x, home.z, 'in', { in: true, via: home.via, h: home.h, home });
+  const given = city.bonds.spot(m, k, part, at);
+  if (given) return given;
   const stand = STANDS[floor(h(3) * 4)],
     // somewhere about the streets, so many turns from a door
     about = (d, n, o = 10, pick = h) => {
@@ -677,6 +680,7 @@ export class City extends Part {
     this.things = [];
     this.places = new Places(this);
     this.clubs = new Clubs(this);
+    this.bonds = new Bondfolk(this);
     this.pit = new PitHouse(this);
     this.pigeons = new Keeper(this);
     this.hall = new Hall(this);
@@ -995,7 +999,7 @@ export class City extends Part {
     if (!m) return;
     const { home } = m,
       { p, q, pace, tone, hood } = one(i, home, this.kind, this.thousand.dice(i), this.#who(i));
-    Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null });
+    Object.assign(m, { p, q, pace, tone, hood, home, k: NaN, way: null, own: false });
     this.world.s.people[p.id] = p;
     this.people.fits.delete(this.people.id(this.world, p));
   }
@@ -1187,6 +1191,7 @@ export class City extends Part {
       if (m.i & 1) m.pair = this.folk[m.i - 1].home;
       m.moved = this.#given(m.i);
     }
+    this.bonds.looks();
   }
   #given(i) {
     return !!this.street && !Places.has(i) && i !== KEEPER && !(i in DESKS) && this.street.mine({ i, home: this.beds[i], job: jobOf(i), role: ROLES[i] }); // prettier-ignore
@@ -1613,6 +1618,7 @@ export class City extends Part {
     const { changes } = this.thousand;
     this.thousand.goesOn(day, i => i in ROLES);
     if (this.folk?.length && changes !== this.thousand.changes) this.#rehouse();
+    else if (this.folk?.length) this.bonds.looks();
   }
   // Whoever was struck by the traveller remembers it, and so does whoever stood there: each for themselves, whatever the city as a whole makes of it.
   get minds() {
@@ -1806,7 +1812,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.bonds.says(m, n) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];

@@ -252,6 +252,9 @@ export class School {
     const p = this.trade.residents.any(this.node, this.r());
     if (!p || p.post || p.gone || !p.adult || this.has(p.id) || pit?.has(p.id) || !this.fits(p.id))
       return null;
+    // whoever belongs to another great house is not for sale here (bound.js)
+    const whose = this.court.bound?.lord(p.id);
+    if (whose && whose !== this.#court(h)) return null;
     const d = dials(p.id),
       poor = clamp(1 - p.coin / 12) + (p.bread < 2 ? 0.35 : 0),
       u = hash(num(p.id), floor(this.day / 3), 2391);

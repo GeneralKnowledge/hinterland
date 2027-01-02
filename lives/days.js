@@ -59,6 +59,7 @@ export const DEEDS = {
   did: 0.25, dealt: 0.12, kept: 0.15, keptlate: 0.05, forgot: -0.3, broke: -0.25, spoiled: -0.2, left: 0.35, owned: 0.1, pretended: -0.35, found: 0.2, sat: 0.3, together: 0.12, declined: -0.05,
   fed: 0.3, tookon: 0.3, bribed: -0.35, ousted: 0, // poor.js, company.js
   present: 0.1, stinted: -0.05, // feasts.js
+  gavehands: -0.35, letoffdues: 0.3, boughtfree: 0.5, // lords.js
   broughtout: 0.2, pardoned: 0.1, refusedhome: -0.1, // law.js
   struck: -0.6, killed: -1, gave: 0.35, brought: 0.4, // what only the stranger does
 }; // prettier-ignore
@@ -482,6 +483,7 @@ export class Lives {
       'afar',
       'keepsakes',
       'pests',
+      'lords',
     ])
       this[k]?.step(); // each only where it was begun (lives/more.js)
     this.ordinary.step(); // last: by now it is known what sort of day it is
@@ -1403,7 +1405,7 @@ export class Lives {
       h = this.home(p),
       to = b.place(h) === this.at.town ? this.at.village : this.at.town,
       kin = this.grown().filter(q => b.place(q) === to && this.home(q) !== h && this.kin.of(p, q)).sort((x, y) => this.feel(p, y) - this.feel(p, x) || id(x, y))[0]; // prettier-ignore
-    if (!this.#waited('leave ' + h, 20)) return false;
+    if (this.lords?.bound(h) || !this.#waited('leave ' + h, 20)) return false; // whoever is a lord's does not choose where they live
     const e = b.tell('moved', {
       by: p,
       to: kin ?? null,

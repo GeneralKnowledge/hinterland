@@ -69,7 +69,16 @@ export class Said {
       );
     else {
       const next = WANTS.find(w => w === want);
-      l.push(`It is our own ground, the house and the strip out there.`);
+      // a great house of the city may have bought it under them (base/bound.js)
+      const T = this.farms.trade(),
+        side = T?.s.nodes[o.id]?.side,
+        great = side && T.courts[side]?.bound.farm(o.id);
+      if (great)
+        l.push(
+          `The ground was ours. It is the house of ${great.name}’s now, and we live on it as we did before. In the autumn somebody comes with a cart.`,
+          `If we cannot pay, we belong to them as well. They were quite friendly about it.`,
+        );
+      else l.push(`It is our own ground, the house and the strip out there.`);
       if (next) l.push(h.coin >= next.cost * 0.6 ? `A little more, and we can buy ${next.name}.` : `We put something by for ${next.name}, when anything is left.`); // prettier-ignore
     }
     if (h.thin > 0.6) l.push('There is bread. There has not been much beside it lately.');

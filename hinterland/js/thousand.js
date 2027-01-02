@@ -18,6 +18,7 @@ import { KEEPER } from 'base/pigeons.js';
 import { PUPILS } from 'base/pupils.js';
 import { Households, GROWN } from 'base/households.js';
 import { DESKS } from './desks.js';
+import { YIELD } from 'base/bound.js';
 import { Shops, shopAt } from './shops.js';
 import { Astray } from './astray.js';
 import { Crews } from './crews.js';
@@ -79,7 +80,11 @@ export class Thousand {
       ends: (id, h, to) => this.#ends(id, h, to),
       bound: p => this.shops.learns(p) && !this.shops.done(p),
       keeps: p => shopAt(this.place(p)),
-      wedded: (p, q) => this.#wedded(p, q),
+      suits: (p, q) => this.bonds?.suits(this.houses.house(p), this.houses.house(q)) ?? true,
+      wedded: (p, q, id, was) => {
+        this.#wedded(p, q);
+        this.bonds?.weds(this.houses.homes[id], was);
+      },
       born: () => this.N && (this.N.folk += 1),
       noted: (h, what, name) => this.shops?.needs(h, what, name),
     });
@@ -118,6 +123,33 @@ export class Thousand {
   }
   get day() {
     return this.tradeOf()?.day ?? 300;
+  }
+  // Who of them belongs to one of the great houses (base/bound.js), and what it has to know of a household.
+  get bonds() {
+    const T = this.tradeOf(),
+      B = T?.courts[this.N?.side]?.bound;
+    if (B) B.crowd = this;
+    return B ?? null;
+  }
+  get homes() {
+    return this.hold.homes;
+  }
+  // 0 to 1: how well such a house is thought of. Somebody with a shop is somebody.
+  standing(h) {
+    return min(1, 0.75 * h.rich + (h.f.some(p => shopAt(this.place(p))) ? 0.25 : 0));
+  }
+  guards(h) {
+    return h.f.some(p => this.place(p) >= 0 && jobOf(this.place(p)) === 'guard');
+  }
+  works(h) {
+    return h.f.filter(p => this.place(p) >= 0 && jobOf(this.place(p)) !== 'child').length;
+  }
+  // What is known of their purse, or null.
+  coin(h) {
+    return this.purse(h.f[0])?.coin ?? null;
+  }
+  flees(h) {
+    this.#off([...h.f], 'fled');
   }
   r() {
     const T = this.tradeOf();
@@ -607,6 +639,7 @@ export class Thousand {
     this.astray.step(floor(day));
     this.crews.step(floor(day));
     this.ears.step(floor(day));
+    this.bonds?.goes(this, floor(day));
     const hunger = min(1, this.N.hunger ?? 0);
     for (const i of this.#free(i => !shopAt(i) && day - s.dead[i] > this.#soon(i))) {
       if (!(i in s.dead)) continue;
@@ -634,13 +667,19 @@ export class Thousand {
         delete s.homes[d];
         continue;
       }
-      const jobs = l.map(p => this.place(p));
-      o.coin += T.purses.take(this.name, jobs.reduce((n, i) => n + (i < 0 || s.shops?.[i]?.b ? 0 : EARNS[jobOf(i)]), 0)); // prettier-ignore
+      const jobs = l.map(p => this.place(p)),
+        lord = h.lord && this.bonds?.of(h); // they have bread from there, and no coin
+      if (!lord) o.coin += T.purses.take(this.name, jobs.reduce((n, i) => n + (i < 0 || s.shops?.[i]?.b ? 0 : EARNS[jobOf(i)]), 0)); // prettier-ignore
       // what they eat, dearer when there is little
       const price = 0.3 * (1 + 2 * min(1, N.hunger ?? 0)),
         eat = l.reduce((n, p) => n + (this.houses.age(p) < GROWN ? 0.5 : 1), 0);
       // the city pays for the children who have nobody, as long as it has anything
       if (h.k === 'orphans') o.coin += T.purses.take(this.name, max(0, eat * price - o.coin));
+      if (lord) {
+        // what their work brings pays for what they eat, and the little that is left over is the house's
+        o.coin += T.purses.take(this.name, max(0, eat * price * min(1, 0.7 + 0.5 * this.bonds.s.care)));
+        lord.coin += T.purses.take(this.name, YIELD * this.works(h));
+      }
       const buys = min(eat, o.coin / price);
       o.coin = max(0, o.coin - buys * price);
       T.purses.put(this.name, buys * price);

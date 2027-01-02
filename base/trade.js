@@ -67,8 +67,8 @@ const STEPS = 96,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const GOODS = ['food', 'wood', 'iron', 'wares', 'wool'];
+export const RATION = 0.11; // what one person eats in a day, of what a cart carries
 const SHEARS = 0.014, // of wool, a day of spring, for each of a town
-  RATION = 0.11, // what one person eats in a day, of what a cart carries
   HOME = 6, // how many a house holds, when they lie close
   HUT = 4, // and a hut at the edge
   ALIKE = { wood: ['timber', 4], iron: ['tools', 1] }; // how base/world.js calls and counts what a town makes to sell

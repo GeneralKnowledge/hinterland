@@ -141,6 +141,12 @@ export class Village {
     const d = m.d / 2 + 1.6;
     return { x: v.x + m.x - Math.sin(m.yaw) * d, z: v.z + m.z - Math.cos(m.yaw) * d, yaw: m.yaw };
   }
+  // The doors of the houses that have rats, for whoever draws them (js/wilds.js): a cat that has come has something to run after.
+  rats() {
+    const { L } = this;
+    if (!L?.pests?.r || !this.world) return [];
+    return Object.keys(L.pests.r.at).filter(h => L.pests.of(h)?.kind === 'rats' && this.b.is(h)).map(h => ({ id: h, ...this.door(h) })).filter(d => !d.rough); // prettier-ignore
+  }
   // Which of the two places somebody at x, z is at, by its number in the book, or null.
   within(x, z, far = 120) {
     if (!this.L) return null;
@@ -681,7 +687,7 @@ export class Village {
       }] }); // prettier-ignore
     if (goods.length) l.push({ head: 'Give and buy' }, ...goods);
     if (L.age(p) < 12) {
-      l.push({ head: 'Family' }, { text: said.family(p) });
+      l.push({ head: 'Family' }, { text: said.family(p) }, ...said.mice(p).map(text => ({ text })));
       return l;
     }
     const f = L.feel(p, you);
@@ -695,6 +701,7 @@ export class Village {
       .slice(0, 2);
     const heavy = said.heavy(p);
     if (heavy.length) l.push({ head: 'What stays with them' }, ...heavy.map(text => ({ text })));
+    wants.unshift(...said.mice(p));
     if (wants.length) l.push({ head: 'On their mind' }, ...wants.map(text => ({ text })));
     const work = said.learns(p);
     if (work.length) l.push({ head: 'About the work' }, ...work.map(text => ({ text })));

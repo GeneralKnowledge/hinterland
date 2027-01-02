@@ -900,6 +900,18 @@ discovering and responding to the stories that have already happened." And: the 
 - **Something else may begin there,** after weeks or after years, by somebody who knows it and finds too little of it in the city.
 - **The name sticks.** Whoever had it for eight years is whose place it is in everybody's mouth, until somebody has had it for longer.
 
+## Mice, and the cat somebody begs for (Reuben, 2 January 2027)
+
+"If somebody has a rat problem or a mouse problem and then they get a cat, it should solve the issue."
+
+- **The cat is what ends it, always.** With a cat in the house they become fewer every day until there are none, however the cat came there: given, bought, a stray, or brought along by
+  somebody who moved in. Traps only keep them from becoming more. There is no roll of dice for whether it works.
+- **They eat what is there.** What the mice take is out of the house's own grain and bread, so a full loft draws them and an empty one does not.
+- **Who begs is somebody of the house,** a child or whoever one is married to, because of the mice or for no reason but wanting one. Yes, no, or traps; silence is a no.
+  They ask again, and after enough of it a bold child simply comes home with one.
+- **Nobody has a cat for show.** A cat a house gets is the same cat that lies in the yard, and a cat that is lost leaves the house open to mice again.
+- In Birchholt and Ashcote it is lived day by day (`lives/pests.js`); everywhere else it is a small thing that comes to one person (`mice` and `begs` in `base/happens.js`), with the same end.
+
 ## The life history of every place (2 January 2027)
 
 Reuben: "settlement continuity should be the next investigation, not yet the next implementation project", and first "a single account of how people, households and livelihoods move through the world", in which the

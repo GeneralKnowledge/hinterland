@@ -299,3 +299,30 @@ test('whoever has come by on the road has a place of their own, and the village 
     assert.ok(st.bag.coin < 9);
   }
 });
+test('where there is a well the washing is carried there and back, and lies on the grass until it is taken in', () => {
+  const c = make(),
+    house = c.all.find(q => q.constructor.name === 'Household');
+  let carried = 0,
+    lay = 0;
+  for (const h of villages) {
+    h.well ??= { x: 3, z: 9 };
+    for (let date = 0; date < 40; date++)
+      for (const [, l] of c.day(c.known.get(h.id), date)) {
+        const w = l.filter(q => q[2].task === 'washes').sort((a, b) => a[0] - b[0]);
+        if (!w.some(q => q[2].carry)) continue;
+        carried++;
+        assert.deepEqual(w.slice(-2).map(q => [q[2].act, q[2].carry]), [['rub', 'washing'], ['pick-up', 'washing']]); // prettier-ignore
+        assert.ok(
+          w.every((q, i) => !i || Math.abs(q[0] - w[i - 1][1]) < 1e-5),
+          'one thing after the other',
+        );
+        const at = (t, what) => house.things(c.known.get(h.id), date + t).filter(q => q.id.startsWith(what));
+        assert.ok(at(w.at(-2)[1] - 0.01, 'washes').length, 'no tub at the well');
+        const l2 = at(w.at(-1)[1] + 0.001, 'dries');
+        assert.ok(l2.length, 'nothing on the grass');
+        lay += l2[0].make().b.geometry ? 1 : 0;
+        assert.equal(at(0.7, 'dries').length, 0, 'it is taken in before the night');
+      }
+  }
+  assert.ok(carried > 10 && lay === carried, `${carried} times carried, ${lay} times spread`);
+});

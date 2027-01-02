@@ -297,3 +297,37 @@ test('the towns have such days too: each thing has its reason, kin and the ill a
   for (const k of ['sweeps', 'washes', 'mends', 'visits', 'hosts', 'minds', 'dice', 'quarrels', 'makesup', 'stores', 'looksin', 'tends', 'splits']) assert.ok(did[k] > 0, `nobody ever ${k}`); // prettier-ignore
   assert.ok(same < days * 0.03, `${same} of ${days} days are like the one before`);
 });
+test('whoever stands guard has their dinner beside them until noon: it can be forgotten, and is mostly brought after them, or taken, and then they go without', () => {
+  const n = { packed: 0, forgot: 0, brings: 0, fasts: 0 };
+  for (let seed = 1; seed <= 6; seed++) {
+    const S = street(seed);
+    for (let d = 1; d <= 90; d++) {
+      S.advance(d + 0.001);
+      const ways = Object.values(S.s.way);
+      for (const l of ways)
+        for (const w of l) {
+          const { task, why, of } = w[5] ?? {};
+          if (task === 'packed') n[why === 'forgot' ? 'forgot' : 'packed']++;
+          if (task === 'fasts' && why === 'forgot') n.fasts++;
+          if (task !== 'brings') continue;
+          n.brings++;
+          const g = S.s.way[Object.keys(S.s.people).find(i => S.s.people[i].name === of && S.s.way[i]?.some(q => q[5]?.task === 'packed'))]; // prettier-ignore
+          const eats = g.find(q => q[5]?.why === 'forgot');
+          assert.ok(Math.hypot(eats[2] - w[2], eats[3] - w[3]) < 2, 'it is brought to where they stand');
+          assert.ok(Math.abs(eats[0] - w[1]) < 0.02, `brought at ${w[1]}, eaten at ${eats[0]}`);
+        }
+    }
+  }
+  assert.ok(n.packed > 100 && n.brings >= 3, JSON.stringify(n));
+  assert.ok(n.brings <= n.forgot && n.forgot + n.fasts < 0.15 * n.packed, JSON.stringify(n));
+  // and somebody comes by who takes it
+  const S = street(2);
+  let id;
+  for (let d = 20; d < 60 && !id; d++) {
+    S.advance(d + 0.35);
+    id = Object.keys(S.s.people).find(i => S.daily.lunch(i));
+  }
+  assert.ok(id && S.daily.robs(id) && !S.daily.lunch(id) && !S.daily.robs(id));
+  const w = S.s.way[id].find(w => w[5]?.why === 'gone');
+  assert.match(tells(w[5]), /taken/);
+});

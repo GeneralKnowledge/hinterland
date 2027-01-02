@@ -1064,6 +1064,10 @@ What is done, what it waits for and what is left: the checklist in the document 
 - **The other towns reckon their day when somebody comes near** (`js/towndays.js`), and keep nothing. There nobody has a purse or a household's book, so reasons come from what is known: who is kin to whom, who is ill,
   who has died or come lately, the store, the season. What would need a memory (when was it swept last?) is a round of days from the person's number. So a quarrel is there about bread and never about coin.
 - **A chore lasts as long as the walk to it and then some.** A day in a village is cut into pieces of a minute, and whoever has something to do spends up to most of the first one walking: a chore done alone has two.
+- **A dinner taken along is a thing** (`lunch`, `robs` in `js/street/ordinary.js`). Whoever stands at the gate carries it there, it stands beside them until noon, and one day in seventeen it is still on the table: whoever of the
+  house is free brings it, or they go without. Whoever takes it while nobody looks leaves somebody hungry who says so. It is no case for the judge.
+- **Washing goes to the well** where there is one within 45 metres and the day has three pieces left for it, and lies on the grass until evening.
+- **What somebody leans to comes from the name of the activity** (`nth`), not from its place in the list: otherwise everybody became somebody else whenever something was added.
 
 ## Sworn brothers (2 January 2027)
 

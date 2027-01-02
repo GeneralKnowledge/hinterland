@@ -507,6 +507,8 @@ export class Look {
       if (!o.go && o.act !== 'in' && more?.seat) this.one(more.seat, stool, o.x, o.y, o.z, o.yaw);
       if (!o.go && ['washes', 'treads'].includes(more?.task))
         this.one('washtub', washtub, ...at(0.42, 0, 0), o.yaw);
+      // the dinner of whoever may not go home for it stands beside them until noon
+      if (m && !o.go && !o.hid && more?.task === 'guards' && S.daily.lunch(m.id)) this.one('dinner', THINGS.dinner.build, ...at(-0.25, 0.5, 0.4 / tall), o.yaw + 1); // prettier-ignore
       if (more?.light) lit.push(at(0.64, 0.34, 2.0)); // where the flame of theirs is (base/held.js)
     }
     // the two nearest give light

@@ -2,8 +2,10 @@
 // other towns; here is where they stand, what they have in their hands, and what stands about for it. They say why when they are asked.
 import { Mason } from 'base/blocks.js';
 import { DOES, says } from 'base/ordinary.js';
-import { chopped, stool } from 'base/goods.js';
-import { washtub } from 'base/housework.js';
+import { chopped, put, stool } from 'base/goods.js';
+import { sheet, washtub } from 'base/housework.js';
+import { wellOf } from 'base/wells.js';
+import { ASHLAR, shares } from '../lands.js';
 import { seatOn } from 'base/seat.js';
 import { hash } from 'base/random.js';
 import { today } from '../towndays.js';
@@ -11,6 +13,8 @@ import { today } from '../towndays.js';
 const { hypot, atan2, floor } = Math,
   SLOT = 0.03, // a day there goes by in such pieces, for everybody a little shifted (base/people.js)
   GREETS = 5, // seconds
+  CARRIES = 45, // metres: so far somebody goes to the well with the washing; whoever lives further off washes before the door
+  DRY = 0.68, // and then it is taken in
   // where: metres to the right of whoever comes out of the door, and out from the wall. Two who are there together stand there and there.
   AT = {
     sweeps: [0.5, 1.2],
@@ -85,6 +89,13 @@ export class Household {
       if (!me || i === undefined || i >= v.n || i === this.busy(v, date)) continue;
       const they = other && goes(other);
       if (other && !they) continue; // they have been called away, and one cannot talk alone
+      if (x.task === 'washes') {
+        const w = this.#laundry(v, date, today, x, i, by.get(day.who(x.p)), clear);
+        if (w) {
+          out.push(...w);
+          continue;
+        }
+      }
       const { p, t } = me,
         host =
           other && (x.at ?? day.home(x.p)) === day.home(x.p) && x.task in OTHER && (x.at || x.p > x.with),
@@ -103,6 +114,7 @@ export class Household {
           act: act ?? 'idle-subtle',
           says: says(x),
           task: x.task,
+          plain: !['oils', 'looksin', 'grave'].includes(x.task), // whoever does the washing has hung up the helmet
         };
       if (seat) what.seat = this.#stool(v, q, what.look);
       if (x.task === 'visits' && x.x === 'food') what.carry = 'dinner';
@@ -123,6 +135,34 @@ export class Household {
     }
     return out;
   }
+  // The washing is carried to the well, washed there, carried back and spread on the grass: four pieces of a day, or three, if they have them. Otherwise nothing,
+  // and it is done before the door. What was settled is kept for the day, for things().
+  #laundry(v, date, l, x, i, p, clear) {
+    const { h } = v;
+    if (v.laundry?.date !== date) v.laundry = { date, l: [] };
+    if (!h.well) return null;
+    const mid = [h.x + h.well.x, h.z + h.well.z],
+      home = this.#spot(v, i, [4.3, 2.7]),
+      door = this.#spot(v, i, [0.6, 1.1]),
+      r = 1.7 + Math.max(...wellOf(h, shares(h.x, h.z)[ASHLAR] > 0.5).stands.map(([x, z]) => hypot(x - h.well.x, z - h.well.z))), // prettier-ignore
+      free = ([x, z]) => h.plots.every((m, j) => j === i || hypot(h.x + m.x - x, h.z + m.z - z) > m.r + 0.9),
+      tub = [0, 1, 2, 3, 4, 5].map(k => 1.047 * (k + hash(p.id, 2, 2354)) + 2.1 * i).map(a => [mid[0] + r * Math.sin(a), mid[1] + r * Math.cos(a)]).find(free), // prettier-ignore
+      n = [4, 3].find(n => {
+        const [a, b] = this.#hours(l, x, p.id, date, n);
+        return b - a > (n - 0.5) * SLOT && b < DRY - 0.02 && clear(p, a, b);
+      });
+    if (!n || !tub || !free(home.at) || hypot(tub[0] - home.at[0], tub[1] - home.at[1]) > CARRIES)
+      return null;
+    const [from] = this.#hours(l, x, p.id, date, n),
+      own = { says: says(x), task: x.task, plain: true },
+      part = (k, m, what) => [p, from + k * SLOT + 1e-6, from + m * SLOT, { ...own, ...what }];
+    v.laundry.l.push({ i, put: tub, mid, from: from + (n - 3) * SLOT, home });
+    return [
+      ...(n > 3 ? [part(0, 1, { at: door.at, look: door.wall, act: 'pick-up' })] : []),
+      part(n - 3, n - 1, { at: tub, look: mid, act: 'rub', carry: 'washing' }),
+      part(n - 1, n, { at: home.at, look: home.wall, act: 'pick-up', carry: 'washing' }),
+    ];
+  }
   // What is not done before a house: at the store, and at the graves, where each has a place of their own.
   #elsewhere(v, x) {
     const o = { stores: v.h.store, grave: v.h.graves }[x.task];
@@ -134,12 +174,12 @@ export class Household {
   }
   // When somebody really does it: the pieces of their day that are nearest to it, counted as base/people.js counts them, through all the days. They walk there in
   // the first of them, and that may take most of it; so whoever does something alone has a second one where nothing of their own comes after it.
-  #hours(l, x, id, date) {
+  #hours(l, x, id, date, long = x.with ? 1 : 2) {
     const off = hash(id, 1, 895) * SLOT + date,
       at = u => Math.round((u + off) / SLOT),
       a = at(x.from),
       next = Math.min(...l.filter(o => o.p === x.p && o.from > x.from).map(o => at(o.from)), Infinity),
-      n = Math.max(1, Math.min(next - a, Math.max(x.with ? 1 : 2, Math.round((x.to - x.from) / SLOT))));
+      n = Math.max(1, Math.min(next - a, Math.max(long, Math.round((x.to - x.from) / SLOT))));
     return [a * SLOT - off, (a + n) * SLOT - off];
   }
   #stool(v, q, look) {
@@ -151,27 +191,40 @@ export class Household {
       t = day - date,
       l = [],
       d = this.#today(v, date);
+    const stands = (id, at, [X, Z], look, ahead, build) => {
+      const yaw = atan2(X - look[0], Z - look[1]),
+        [u, w] = [X - Math.sin(yaw) * ahead, Z - Math.cos(yaw) * ahead];
+      l.push({
+        id: `${id} ${v.h.id} ${at}`,
+        sig: date,
+        make: () => {
+          const b = new Mason(hash(v.K, at, 2321));
+          build(b, { yaw, u, w });
+          return { at: { x: u, y: v.ground(u, w), z: w, yaw }, b, reach: 0.6 };
+        },
+      });
+    };
+    const out = v.laundry?.date === date ? v.laundry.l : [];
+    for (const o of out) {
+      if (t > o.from + 0.4 * SLOT && t < o.from + 2 * SLOT)
+        stands('washes', o.i, o.put, o.mid, 0.42, washtub);
+      if (t > o.from + 2.8 * SLOT && t < DRY) stands('dries', o.i, o.home.at, o.home.wall, 0.75, (b, { yaw, u, w }) => {
+        for (const k of [-1, 0, 1]) {
+          const X = 0.72 * k, // beside each other, each on the ground where it lies
+            y = v.ground(u + X * Math.cos(yaw), w - X * Math.sin(yaw)) - v.ground(u, w) - 0.03;
+          sheet(put(b, X, y, 0.1 * k), o.i + k + 1);
+        }
+      }); // prettier-ignore
+    }
     for (const x of d?.plan ?? []) {
       if (!SET[x.task] || t < x.from - 2 * SLOT || t > x.to + 2 * SLOT) continue;
       const [from, to] = this.#hours(d.plan, x, d.who(x.p), date);
       if (t < from + 0.4 * SLOT || t > to) continue; // they are on their way there first
       const i = d.house(d.home(x.p));
       if (i === undefined || i >= v.n || i === this.busy(v, date)) continue;
-      const q = this.#spot(v, i, AT[x.task]),
-        [X, Z] = q.at,
-        look = x.task === 'mends' ? q.away : q.wall,
-        [ahead, build] = SET[x.task],
-        yaw = atan2(X - look[0], Z - look[1]),
-        [u, w] = [X - Math.sin(yaw) * ahead, Z - Math.cos(yaw) * ahead];
-      l.push({
-        id: `${x.task} ${v.h.id} ${i}`,
-        sig: date,
-        make: () => {
-          const b = new Mason(hash(v.K, i, 2321));
-          build(b);
-          return { at: { x: u, y: v.ground(u, w), z: w, yaw }, b, reach: 0.6 };
-        },
-      });
+      if (x.task === 'washes' && out.some(o => o.i === i)) continue;
+      const q = this.#spot(v, i, AT[x.task]);
+      stands(x.task, i, q.at, x.task === 'mends' ? q.away : q.wall, ...SET[x.task]);
     }
     return l;
   }

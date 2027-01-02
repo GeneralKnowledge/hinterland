@@ -757,7 +757,7 @@ export class Street {
       else if (this.r('days') < 0.72) {
         // the wall always needs somebody
         s.idle.push(p.id);
-        u = this.#go(p, u, this.beyond, 'in', { in: true, task: 'wall', why: 'hired' });
+        u = this.#go(p, u, this.beyond, 'in', { in: true, ...(h.bread >= 1 ? { carries: 'dinner' } : {}), task: 'wall', why: 'hired' }); // prettier-ignore
         this.#at(0.6, 'hired', p.id);
         this.#in(p, 0.62 + 0.03 * this.r('days'));
       } else {

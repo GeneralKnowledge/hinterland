@@ -11,13 +11,14 @@
 // Little of it is written down: that somebody swept is no story. What is given is, as elsewhere on the street.
 import { hash } from 'base/random.js';
 import { atWork } from 'base/trades.js';
-import { best, DOES, tells } from 'base/ordinary.js';
+import { best, DOES, nth, tells } from 'base/ordinary.js';
 
 const { min, max, floor } = Math,
   YEAR = 96,
   NOON = 0.46,
   HOME = 0.77, // the sun goes down then
   EAT = 0.022,
+  FORGETS = 0.06, // on so many days what was to be taken along is still on the table
   // what wears out in a house, and who on a street makes another
   NEEDS = { weaver: 'cloth for a shirt', cobbler: 'new shoes', potter: 'a new pot', chandler: 'candles', cooper: 'a new bucket' }, // prettier-ignore
   GREETS = 0.0022, // not five seconds
@@ -222,6 +223,12 @@ export class Daily {
       of = m.of && { of: m.of };
     if (m.task === 'hides')
       return this.#does(p, u, S.door(h), m.long + 0.01, 'hides', m.why, { in: true, room: 'does', ...of });
+    if (m.at) {
+      // something has to be taken to somebody who cannot come for it
+      this.carry = m.carry;
+      const far = this.put.long(p.id, s.way[p.id].at(-1), m.at) / (1.25 * S.set.secs); // they may be nearer by now than the door is
+      return this.#does(p, max(u, m.by - far - 0.002), m.at, 0.006, m.task, m.why, { yaw: 'any', ...of });
+    }
     const w = m.with; // whoever has come, if they greet each other
     if (w) {
       const at = S.front(h, 1, 0.9),
@@ -280,13 +287,13 @@ export class Daily {
     if (u < 0.3 && !done.has('sick') && this.since(p, 'tavern') === 1 && hash(p.id, s.d, 6105) < 0.3) here('sick', 'ale', 1, 0.006, { at: [1.1, 1.5] }); // prettier-ignore
     // ---- noon
     if (u > NOON - 0.035 && u < NOON + 0.1 && !done.has('ate')) {
-      const post = h.trade === 'guard' && done.has('gate') && h.bread >= 1,
+      const post = s.way[p.id].at(-1)[5]?.task === 'guards' && (done.has('lunch') || done.has('forgot')), // whoever is at home by then eats there
         poor = h.bread < h.folk.length * 0.5 && h.coin < 1.5,
         stalls = s.market && !s.shut && !works && h.coin > 8 && this.stalls.length,
         urge = 0.9,
         ate = o => l.push({ ...o, task: 'ate', urge });
       if (poor) ate({ long: 0.015, does: v => this.#does(p, v, front(1, 1.6), 0.015, 'fasts', 'poor', { yaw: face }) }); // prettier-ignore
-      else if (post) ate({ long: EAT, far: 0.01, does: v => this.#does(p, v, this.#post(), EAT, 'packed', 'post', { yaw: 'gutter', gear: 'none' }) }); // prettier-ignore
+      else if (post) ate({ long: EAT, far: 0.01, does: v => this.#packed(p, h, v, done.has('forgot')) }); // prettier-ignore
       else if (works && (baker || !others.some(q => !ill(q)) || (expects && expects.u - u < 0.06))) ate({ long: EAT, does: v => this.#does(p, v, front(0.8, -0.6), EAT, 'counter', expects && !baker ? 'customer' : 'alone', { yaw: face }) }); // prettier-ignore
       else if (stalls && this.r() < 0.4 + (h.bread < h.folk.length ? 0.3 : 0)) {
         const at = this.stalls[floor(this.r() * this.stalls.length)];
@@ -351,6 +358,31 @@ export class Daily {
   #post() {
     return this.S.within(7, 3);
   }
+  // What somebody eats who may not go home for it. If it was forgotten, whoever of the house is free brings it; if nobody is, they go without.
+  #packed(p, h, v, forgot) {
+    const { S } = this,
+      at = this.#post(),
+      eats = (v, why) => this.#does(p, v, at, EAT, 'packed', why, { yaw: 'gutter', gear: 'none' });
+    if (!forgot) return eats(v, 'post');
+    const goes = (this.put.long(p.id, [0, 0, ...S.door(h)], at) * 1.05) / (1.25 * S.set.secs) + 0.004,
+      q = [...this.open.values()].find(o => o.h === h && !o.works && S.age(o.p) >= 8 && !ill(o.p) && !S.nights?.includes(o.p) && this.#meet(o.p, v + 0.006 - goes, goes + 0.008, 'brings', 'forgot', p.name, { at: [at[0] + 0.9, at[1] + 0.5], carry: 'dinner', by: v + 0.006 })); // prettier-ignore
+    if (!q) return this.#does(p, v, at, EAT, 'fasts', 'forgot', { yaw: 'gutter', gear: 'spear' });
+    return eats(this.#does(p, v, at, 0.01, 'awaits', 'lunch', { yaw: 'gutter', gear: 'spear', of: q.p.name }), 'forgot'); // prettier-ignore
+  }
+  // Whoever has their dinner beside them and has not eaten it yet: that stretch of their day, or nothing.
+  lunch(id) {
+    const { s } = this,
+      w = s.way[id]?.find(w => w[5]?.task === 'packed');
+    return w && w[5].why === 'post' && w[0] > s.u && s.way[id].findLast(w => w[1] <= s.u)?.[5]?.task === 'guards' ? w : null; // prettier-ignore
+  }
+  // Somebody has taken it.
+  robs(id) {
+    const w = this.lunch(id);
+    if (!w) return false;
+    w[4] = DOES.fasts.act;
+    Object.assign(w[5], { task: 'fasts', why: 'gone' });
+    return true;
+  }
   // Somebody of the guard by day. Whoever was out all night stands there for an hour or two, the others until it gets dark; what has happened on the street comes before that.
   #guards(p, h, u, { l, done, there, here }) {
     const { S, s } = this,
@@ -383,6 +415,8 @@ export class Daily {
     if (!done.has('gate' + n)) {
       const long = 0.06 + 0.05 * this.r();
       l.push({ task: 'guards', again: true, urge: done.has('gate') ? 0.47 : 0.62, long: 0.03, far: 0.01, does: v => {
+        // whoever stands there at noon has to take something along, and sometimes leaves it on the table
+        if (v < NOON - 0.05 && h.bread >= 1 && !done.has('gate')) hash(p.id, s.d, 6108) < FORGETS ? done.add('forgot') : (done.add('lunch'), this.carry = 'dinner');
         for (let i = 1; i <= n; i++) if (!done.has('gate' + i)) { done.add('gate' + i).add('gate'); break; }
         return this.#does(p, v, this.#post(), max(0.03, min(long, v < NOON - 0.03 ? NOON - v : 1, 0.78 - v)), 'guards', s.market ? 'market' : 'gate', { gear: 'spear', yaw: 'gutter' });
       } }); // prettier-ignore
@@ -573,7 +607,7 @@ export class Daily {
     return this.#does(p, max(u, 0.7), S.set.tavern?.() ?? S.town(0.77), 0.08, 'tavern', poor ? 'poor' : 'alone', { yaw: 'any', act: 'idle-listening' }, 1); // prettier-ignore
   }
   #leans(p, task) {
-    return hash(p.id, TASKS.indexOf(task), 6104);
+    return hash(p.id, nth(task), 6104);
   }
   get rainy() {
     return !!this.S.set.rain?.();
@@ -677,8 +711,7 @@ export class Daily {
     }
   }
 }
-const TASKS = Object.keys(DOES),
-  strip = ({ at, ...more } = {}) => (void at, more),
+const strip = ({ at, ...more } = {}) => (void at, more),
   // before a stall, on the side of those who buy
   near = ([x, z, yaw], out, n) => [x + Math.sin(yaw) * out + Math.cos(yaw) * 1.2 * (hash(n, 1, 6105) - 0.5), z + Math.cos(yaw) * out - Math.sin(yaw) * 1.2 * (hash(n, 1, 6105) - 0.5)], // prettier-ignore
   look = ([, , yaw]) => Math.round((yaw + Math.PI) * 100) / 100;

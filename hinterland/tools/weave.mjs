@@ -17,7 +17,9 @@ await p.addInitScript(() => {
   window.BASE_TEST = true;
   window.BASE_DETAIL = 64;
 });
-await p.addInitScript(`window.STIFF = ${!!process.env.STIFF}; window.EACH = ${!!process.env.EACH}; window.ONLY = ${process.env.ONLY ?? -1}; window.CITY = ${process.env.CITY ?? 0}; window.MARCH = ${!!process.env.MARCH}`); // the packed street without base/weave.js
+await p.addInitScript(
+  `window.STIFF = ${!!process.env.STIFF}; window.EACH = ${!!process.env.EACH}; window.ONLY = ${process.env.ONLY ?? -1}; window.CITY = ${process.env.CITY ?? 0}; window.MARCH = ${!!process.env.MARCH}`,
+); // the packed street without base/weave.js
 await p.goto(s.url + 'hinterland/index.html', { waitUntil: 'commit' });
 await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, {
   timeout: 400000,
@@ -109,7 +111,10 @@ await p.evaluate(async () => {
   // what there is of donkeys and carts as they are drawn: half as long and half as wide
   window.bodies = () => [
     ...g.haulage.carts.map(c => ({ x: c.x, z: c.z, yaw: c.yaw, long: 0.75, wide: 0.55, cart: true })),
-    ...g.yard.teams.flatMap(f => f()).filter(b => /^haul /.test(b.id)).map(b => ({ x: b.x, z: b.z, yaw: b.yaw, long: 0.85, wide: 0.25 })),
+    ...g.yard.teams
+      .flatMap(f => f())
+      .filter(b => /^haul /.test(b.id))
+      .map(b => ({ x: b.x, z: b.z, yaw: b.yaw, long: 0.85, wide: 0.25 })),
   ];
 });
 const scenes = {
@@ -170,8 +175,9 @@ const scenes = {
       noon(h);
       there();
       for (let i = 0; i < 30 * 23; i++) {
-        if (i % 30 === 0) keep(); // prettier-ignore
-          else for (const c of g.cities) c.street?.tend(true);
+        if (i % 30 === 0)
+          keep(); // prettier-ignore
+        else for (const c of g.cities) c.street?.tend(true);
         game.update(1 / 30);
         // whatever was in the middle of somebody when the clock was put on has had time to go on
         if (i < 240 || i % 6) continue;
@@ -180,7 +186,8 @@ const scenes = {
         for (const [i, a] of l.entries()) {
           n[a.go ? 'walks' : 'stands']++;
           for (const b of l.slice(i + 1)) {
-            if (Math.abs(a.y - b.y) > 1 || Math.hypot(a.x - b.x, a.z - b.z) > wide(a) + wide(b) - 0.05) continue;
+            if (Math.abs(a.y - b.y) > 1 || Math.hypot(a.x - b.x, a.z - b.z) > wide(a) + wide(b) - 0.05)
+              continue;
             if (/hugs|shakes/.test(a.act) || /hugs|shakes/.test(b.act)) continue;
             n[a.go || b.go ? 'through' : 'same']++;
             const k = [say(a), say(b)].sort().join(' + ');
@@ -190,7 +197,13 @@ const scenes = {
         }
       }
     }
-    return { n, each, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 25) };
+    return {
+      n,
+      each,
+      by: Object.entries(by)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 25),
+    };
   },
   // Beside the loads that go through the two streets: who is inside a donkey or its cart, as long and as wide as they are drawn.
   beasts: () => {
@@ -219,7 +232,8 @@ const scenes = {
         g.st.x += 900;
         g.haulage.update(0);
         for (let i = 0; i < 30 * 14; i++) {
-          if (i % 30 === 0) keep(); // prettier-ignore
+          if (i % 30 === 0)
+            keep(); // prettier-ignore
           else for (const c of g.cities) c.street?.tend(true);
           q.at(o);
           Object.assign(g.st, { x: o.x + 7, z: o.z + 7 });
@@ -234,17 +248,40 @@ const scenes = {
             for (const a of l) {
               const dx = a.x - b.x,
                 dz = a.z - b.z;
-              if (Math.abs(dx * s + dz * k) > b.long + 0.1 || Math.abs(dx * k - dz * s) > b.wide + 0.1) continue;
+              if (Math.abs(dx * s + dz * k) > b.long + 0.1 || Math.abs(dx * k - dz * s) > b.wide + 0.1)
+                continue;
               n[a.go ? 'walks' : a.seat || a.sit ? 'sits' : 'stands']++;
               const w = `${b.cart ? 'cart' : 'donkey'} + ${a.go ? 'walks' : a.seat ? 'sits' : 'stands'} ${a.act ?? ''} ${a.exact ? 'exact' : ''}`;
               by[w] = (by[w] ?? 0) + 1;
-              if (window.EACH) each.push([h, i, q.id, q.what, a.id, a.p.name, a.p.job, a.more?.task, +(dx * s + dz * k).toFixed(2), +(dx * k - dz * s).toFixed(2), +a.ox?.toFixed(2), +a.d.toFixed(1), Math.cos(a.yaw - b.yaw) > 0 ? 'same way' : 'against', +Math.hypot(a.x - o.x, a.z - o.z).toFixed(2)]);
+              if (window.EACH)
+                each.push([
+                  h,
+                  i,
+                  q.id,
+                  q.what,
+                  a.id,
+                  a.p.name,
+                  a.p.job,
+                  a.more?.task,
+                  +(dx * s + dz * k).toFixed(2),
+                  +(dx * k - dz * s).toFixed(2),
+                  +a.ox?.toFixed(2),
+                  +a.d.toFixed(1),
+                  Math.cos(a.yaw - b.yaw) > 0 ? 'same way' : 'against',
+                  +Math.hypot(a.x - o.x, a.z - o.z).toFixed(2),
+                ]);
             }
           }
         }
       }
     }
-    return { n, each, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 25) };
+    return {
+      n,
+      each,
+      by: Object.entries(by)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 25),
+    };
   },
   // Who stands or walks midway through a stall, a table, a cask or a wall, in the street and on the market of the first city.
   tables: () => {
@@ -274,16 +311,53 @@ const scenes = {
           for (const o of c.people.list) {
             if (o.dead || o.hid || o.d > 45 || o.seat || o.sit) continue;
             n[o.go ? 'walks' : 'stands']++;
-            const e = g.walls(o.x, o.z, 1).find(e => !e.tree && e.solids && [0.45, 0.7, 1].some(h => [[0, 0], [0.13, 0], [-0.13, 0], [0, 0.13], [0, -0.13]].some(([a, b]) => inSolid(e.solids, e.d, o.x + a, o.y + h, o.z + b))));
+            const e = g.walls(o.x, o.z, 1).find(
+              e =>
+                !e.tree &&
+                e.solids &&
+                [0.45, 0.7, 1].some(h =>
+                  [
+                    [0, 0],
+                    [0.13, 0],
+                    [-0.13, 0],
+                    [0, 0.13],
+                    [0, -0.13],
+                  ].some(([a, b]) => inSolid(e.solids, e.d, o.x + a, o.y + h, o.z + b)),
+                ),
+            );
             if (!e) continue;
             n[o.go ? 'through' : 'within']++;
             const w = `${k ? 'market' : 'street'}: ${o.go ? 'walks' : 'stands'} ${o.act ?? ''} in ${e.stall ? 'stall' : (e.kind ?? e.id ?? Object.keys(e).join())}${e.reach === 2 ? ' of the street' : ''}`;
             by[w] = (by[w] ?? 0) + 1;
-            if (window.EACH) each.push([h, i, w, o.id, o.p.name, o.exact, o.more?.task ?? null, +o.x.toFixed(2), +o.z.toFixed(2), e.solids.filter(q => inSolid([q], e.d, o.x, o.y + 0.5, o.z)).map(q => [q.lo, q.hi].map(l => l.map(v => +v.toFixed(2)))), e.R, e.d.kind, e.d.x - c.at.x, e.d.z - c.at.z]);
+            if (window.EACH)
+              each.push([
+                h,
+                i,
+                w,
+                o.id,
+                o.p.name,
+                o.exact,
+                o.more?.task ?? null,
+                +o.x.toFixed(2),
+                +o.z.toFixed(2),
+                e.solids
+                  .filter(q => inSolid([q], e.d, o.x, o.y + 0.5, o.z))
+                  .map(q => [q.lo, q.hi].map(l => l.map(v => +v.toFixed(2)))),
+                e.R,
+                e.d.kind,
+                e.d.x - c.at.x,
+                e.d.z - c.at.z,
+              ]);
           }
         }
       }
-    return { n, each, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 30) };
+    return {
+      n,
+      each,
+      by: Object.entries(by)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 30),
+    };
   },
   street: () => {
     noon();

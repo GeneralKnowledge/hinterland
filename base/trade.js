@@ -1333,8 +1333,10 @@ export class Trade {
       B = this.borne.able(b).length;
     if (!A || !B) return this.#over(f, A ? a : b, A ? b : a, !A && !B);
     if (a.beat || b.beat) return this.#over(f, a.beat ? b : a, a.beat ? a : b);
-    if (B / f.n[1] < 0.4 && y < x * 0.6 && (!b.wild || b.horde) && !this.sworn.stands(b, y, x)) return this.#over(f, a, b);
-    if (A / f.n[0] < 0.4 && x < y * 0.6 && (!a.wild || a.horde) && !this.sworn.stands(a, x, y)) return this.#over(f, b, a);
+    if (B / f.n[1] < 0.4 && y < x * 0.6 && (!b.wild || b.horde) && !this.sworn.stands(b, y, x))
+      return this.#over(f, a, b);
+    if (A / f.n[0] < 0.4 && x < y * 0.6 && (!a.wild || a.horde) && !this.sworn.stands(a, x, y))
+      return this.#over(f, b, a);
   }
   wound(p, m, n) {
     m.hp -= n;

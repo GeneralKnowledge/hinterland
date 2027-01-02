@@ -877,7 +877,15 @@ export class People {
         minds = o.d < CLOSE,
         w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
           y: o.y,
-          r: o.rig ? 0.9 : o.rides ? 0.7 : o.sprawls || SPREAD.test(o.act) ? 0.5 : o.sit || o.seat || LOW.test(o.act) ? 0.42 : 0.27,
+          r: o.rig
+            ? 0.9
+            : o.rides
+              ? 0.7
+              : o.sprawls || SPREAD.test(o.act)
+                ? 0.5
+                : o.sit || o.seat || LOW.test(o.act)
+                  ? 0.42
+                  : 0.27,
           going,
           close: PAIR.test(o.act),
           of,

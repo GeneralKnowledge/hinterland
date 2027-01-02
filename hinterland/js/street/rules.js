@@ -870,7 +870,12 @@ export class Street {
     let u = 0.19;
     s.party = [p.id, ...men.map(m => m.id)];
     for (const q of l) {
-      const v = this.#go(p, u, this.front(q, 2.1), 'idle-talking', { yaw: this.face(q, true), task: 'collects', why: 'wall', of: this.head(q).name });
+      const v = this.#go(p, u, this.front(q, 2.1), 'idle-talking', {
+        yaw: this.face(q, true),
+        task: 'collects',
+        why: 'wall',
+        of: this.head(q).name,
+      });
       men.forEach((m, i) =>
         this.#go(m, u, this.front(q, 3.1, i ? 1.1 : -1.1), 'idle-a', {
           yaw: this.face(q, true),
@@ -892,7 +897,9 @@ export class Street {
     for (const h of this.houses) {
       const l = this.fit(h).filter(p => this.free(p));
       if (h.home === null || this.rank(h) !== 'seat' || !l.length) continue;
-      const late = this.owns(h).filter(q => q !== h && q.late > 0).slice(0, 3);
+      const late = this.owns(h)
+        .filter(q => q !== h && q.late > 0)
+        .slice(0, 3);
       if (!late.length) continue;
       const p = l[0];
       s.busy[p.id] = 2;
@@ -910,7 +917,10 @@ export class Street {
   #watch(ends) {
     const { s } = this,
       theirs = h => this.fit(h).find(p => !s.busy[p.id] || s.party?.includes(p.id)),
-      l = this.houses.filter(h => h.trade === 'guard').map(theirs).filter(Boolean);
+      l = this.houses
+        .filter(h => h.trade === 'guard')
+        .map(theirs)
+        .filter(Boolean);
     this.nights = Object.keys(ends).map(i => s.people[i]).filter(p => p && s.way[p.id] && p.ill <= 0 && !p.held); // prettier-ignore
     this.nights.forEach((p, i) => {
       const w = s.way[p.id],
@@ -934,7 +944,10 @@ export class Street {
       }
     });
     const last = p => p.stood ?? -9;
-    s.watch = l.sort((a, b) => last(a) - last(b) || a.id - b.id).slice(0, 2).map(p => p.id);
+    s.watch = l
+      .sort((a, b) => last(a) - last(b) || a.id - b.id)
+      .slice(0, 2)
+      .map(p => p.id);
     this.#at(BELL + 0.02, 'moved on');
     s.party = null;
   }

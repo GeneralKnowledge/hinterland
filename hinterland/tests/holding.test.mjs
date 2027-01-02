@@ -141,7 +141,14 @@ test('soldiers say it once before they burn a farm somebody plays on, and then t
     { t, f, o, h } = w,
     N = t.s.nodes[o.id],
     side = Object.keys(t.s.sides).find(a => a !== N.side),
-    host = () => ({ kind: 'host', side, x: o.node.x ?? o.x, z: o.node.z ?? o.z, load: {}, stale: { foe: N.side } }),
+    host = () => ({
+      kind: 'host',
+      side,
+      x: o.node.x ?? o.x,
+      z: o.node.z ?? o.z,
+      load: {},
+      stale: { foe: N.side },
+    }),
     there = () => f.s.at[o.id].homes.includes(h);
   residents({ st: { bag: {} }, cities: [], farms: { life: f } }, t);
   f.becomes(o, h);

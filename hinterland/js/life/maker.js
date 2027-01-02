@@ -561,7 +561,9 @@ export class Maker extends Worker {
       `You are ${s.name}, ${T.a} in ${market.name}.`,
       `${floor(b.till)} coin in the till, ${floor(larder.coin)} in the house. ${b.fame > 0.6 ? 'Your name is good.' : b.fame > 0.35 ? 'People know where you are.' : 'People know where you are, and go elsewhere.'}`, // prettier-ignore
       ...(s.order
-        ? [`${s.order.name} waits for ${s.order.what ?? T.ordered}, ${n1(max(0, s.order.due - this.day), 'day')} more.`]
+        ? [
+            `${s.order.name} waits for ${s.order.what ?? T.ordered}, ${n1(max(0, s.order.due - this.day), 'day')} more.`,
+          ]
         : []),
       ...this.boys.map(a => `${a.name} learns it from you.`),
       ...this.ledger(),

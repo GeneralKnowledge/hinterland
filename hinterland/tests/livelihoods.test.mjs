@@ -86,7 +86,9 @@ test('who dies, marries or is born in the city needs something of a carpenter, a
   const { shops, houses } = T;
   days(1);
   const benches = Object.values(T.s.shops).filter(o => o.c === 'carpenter' && o.b),
-    h = Object.values(houses.homes).find(h => h.k !== 'office' && h.f.filter(p => houses.age(p) > 20).length > 1),
+    h = Object.values(houses.homes).find(
+      h => h.k !== 'office' && h.f.filter(p => houses.age(p) > 20).length > 1,
+    ),
     p = h.f.find(p => houses.age(p) > 20),
     { name } = houses.person(p),
     asks = () => shops.waiting.find(q => q.who === name);

@@ -82,7 +82,8 @@ const steps = (m, u, o, was, most = 2.6) => {
   );
   if (o.act && !o.go) assert.ok(o.act in USES || MOVES.test(o.act), o.act);
 };
-const MOVES = /^(sleeping|idle|sit|kneel|clapping|cheer|jump|dance|interact|pick-up|fixing|munch|throwsdice|whet|darns)/;
+const MOVES =
+  /^(sleeping|idle|sit|kneel|clapping|cheer|jump|dance|interact|pick-up|fixing|munch|throwsdice|whet|darns)/;
 for (const id of ['meridian', 'hartholm'])
   test(`${id}: water is carried in every morning and evening`, () => {
     const c = town(id, [Bearers]),

@@ -94,7 +94,10 @@ export class Shops {
       g = NEEDS[o.c],
       has = g ? (this.city.N?.stock?.[g] ?? 99) : 99, // the city's own, from which its workshops live (trade.js)
       got = min(1, 0.2 + has / 12);
-    return [this.custom(o.c) * does(o.k ?? 1) * got * (this.day - o.blunt > 2 ? 0.8 : 1), got < 0.6 ? g : null];
+    return [
+      this.custom(o.c) * does(o.k ?? 1) * got * (this.day - o.blunt > 2 ? 0.8 : 1),
+      got < 0.6 ? g : null,
+    ];
   }
   // Whose name the place has, if that is not whoever works there: somebody who had it for a good part of their life. It takes somebody who has it for longer to change that.
   #named(i, was) {

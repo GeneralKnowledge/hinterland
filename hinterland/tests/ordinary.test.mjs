@@ -179,7 +179,8 @@ test('where something has been stolen a guard comes and asks, once', () => {
     let n = 0;
     for (let d = 21; d < 26; d++) {
       S.advance(d + 0.001);
-      for (const q of S.fit(guard)) n += S.s.way[q.id].filter(w => w[5]?.task === 'inquires' && w[5].of === by.name).length;
+      for (const q of S.fit(guard))
+        n += S.s.way[q.id].filter(w => w[5]?.task === 'inquires' && w[5].of === by.name).length;
     }
     assert.ok(n <= 1, `${n} times`);
     asked += n;

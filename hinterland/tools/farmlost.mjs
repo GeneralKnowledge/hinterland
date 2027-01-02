@@ -1,7 +1,13 @@
 // How often a farm that somebody would be given to play is lost, and to what: node hinterland/tools/farmlost.mjs [first world] [last world] [days]
 // In every world the farm js/life/farmer.js would choose. Nothing is done there by whoever is played.
 import '../tests/hooks.mjs';
-const tag = () => ({ style: {}, append() {}, setAttribute() {}, addEventListener() {}, replaceChildren() {} });
+const tag = () => ({
+  style: {},
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  replaceChildren() {},
+});
 globalThis.document = { createElement: tag, getElementById: () => null, head: tag(), body: tag() };
 globalThis.addEventListener ??= () => {};
 const { net } = await import('hinterland/js/roads.js'),
@@ -34,8 +40,14 @@ for (let seed = from; seed <= to; seed++) {
   const goes = f.goes.bind(f),
     killed = f.killed.bind(f),
     clears = f.clears.bind(f);
-  f.goes = (id, why) => (id === who && (by = `goes ${why} ${new Error().stack.split('\n').slice(2, 7).join(' ')}`), goes(id, why));
-  f.killed = (o, id, how) => (id === who && (by = `killed ${how} ${new Error().stack.split('\n').slice(2, 7).join(' ')}`), killed(o, id, how));
+  f.goes = (id, why) => (
+    id === who && (by = `goes ${why} ${new Error().stack.split('\n').slice(2, 7).join(' ')}`),
+    goes(id, why)
+  );
+  f.killed = (o, id, how) => (
+    id === who && (by = `killed ${how} ${new Error().stack.split('\n').slice(2, 7).join(' ')}`),
+    killed(o, id, how)
+  );
   f.clears = node => (node === q.o.id && (by = 'everybody went'), clears(node));
   let d = BEGIN;
   f.advance(BEGIN + 1); // so that trade knows somebody plays there
@@ -44,7 +56,11 @@ for (let seed = from; seed <= to; seed++) {
     f.advance(d);
     if (!f.s.at[q.o.id].homes.some(h => h.mine?.who === who)) break;
   }
-  const why = t.ledger.deeds({ to: q.o.id, since: d - 3 }, 9).map(e => `${e.kind} by ${e.by} ${e.march?.what ?? e.why ?? ''}`);
+  const why = t.ledger
+    .deeds({ to: q.o.id, since: d - 3 }, 9)
+    .map(e => `${e.kind} by ${e.by} ${e.march?.what ?? e.why ?? ''}`);
   const N = t.s.nodes[q.o.id];
-  console.log(`world ${seed}: ${N.warned ? `warned on day ${N.warned - BEGIN}, ` : ''}score ${score.toFixed(2)}, war ${!!t.s.war}, ${d > BEGIN + days ? 'kept' : `LOST after ${d - BEGIN} days: ${why.join('; ') || 'nothing written'} (${by})`}`);
+  console.log(
+    `world ${seed}: ${N.warned ? `warned on day ${N.warned - BEGIN}, ` : ''}score ${score.toFixed(2)}, war ${!!t.s.war}, ${d > BEGIN + days ? 'kept' : `LOST after ${d - BEGIN} days: ${why.join('; ') || 'nothing written'} (${by})`}`,
+  );
 }

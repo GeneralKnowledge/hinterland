@@ -935,7 +935,18 @@ const FEW = 10, // how many have fingers at once
   SEEN = new THREE.Frustum(),
   VIEW = new THREE.Matrix4(),
   BALL = new THREE.Sphere();
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6, bow: 7, pike: 15 }, // (8 to 14: shed.js. A pike is a spear in every way, but for its length)
+export const GEAR = {
+    none: -1,
+    tool: 0,
+    spear: 1,
+    pack: 2,
+    basket: 3,
+    sword: 4,
+    mace: 5,
+    drum: 6,
+    bow: 7,
+    pike: 15,
+  }, // (8 to 14: shed.js. A pike is a spear in every way, but for its length)
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
   // no shirt, fresh wounds across the face or the chest, an old one.
   WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304, tall: 8388608 }, // prettier-ignore
@@ -1527,7 +1538,12 @@ export class Crowd {
       const o = n * PARTS * 8,
         [u, X, Y, Z] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.25 + a, 0.84 + b, c - 0.03]))), // prettier-ignore
         off = q => q.map((e, i) => (e - u[i]) / tall);
-      this.held.add('pike', { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(X), Y: off(Y), Z: off(Z) }, 1, 0);
+      this.held.add(
+        'pike',
+        { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(X), Y: off(Y), Z: off(Z) },
+        1,
+        0,
+      );
       D[n * 4 + 2] = -1;
     }
     let gear = D[n * 4 + 2];

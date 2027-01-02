@@ -110,7 +110,8 @@ export function country(g) {
               mx = (q.lo[0] + q.hi[0]) / 2,
               mz = (q.lo[2] + q.hi[2]) / 2,
               far = Math.hypot(q.hi[0] - q.lo[0], q.hi[2] - q.lo[2]) / 2 + 1.7;
-            if (Math.hypot(e.d.x + mx * c + mz * s - X * 2 - 1, e.d.z - mx * s + mz * c - Z * 2 - 1) > far) continue;
+            if (Math.hypot(e.d.x + mx * c + mz * s - X * 2 - 1, e.d.z - mx * s + mz * c - Z * 2 - 1) > far)
+              continue;
             if (l === NONE) l = [];
             l.push({ x: e.d.x, z: e.d.z, c, s, x0: q.lo[0], x1: q.hi[0], z0: q.lo[2], z1: q.hi[2] });
           }

@@ -47,4 +47,29 @@ A new kind is one entry in `menagerie.js`, one in `paces.js`, and one in `KINDS`
 ## By eye
 All proportions of bodies and faces were set by eye from general knowledge of anatomy, not traced from photographs: picture sites could not be reached. So were the acceleration of every kind but dog and horse,
 how much one animal differs from the next (steps ± 9 %, top speed ± 12 %, one in 500 a fifth quicker), and all the poses in `doings.js`.
-Deer and wolves in the game still run at the speeds the hunt is balanced for (`breath.js`, about 35 km/h), half of the real ones; only how soon they get there is from `paces.js`.
+Deer and wolves sprint at 61 and 56 km/h (`breath.js`), for five or six seconds: the quicker the sprint, the shorter it had to be for the hunt to stay as it was. People wear a deer down as often as with the old
+speeds (six hunts in ten, `base/chase.js`). Wolves kill 0.31 deer a day, by `node hinterland/tools/wild.mjs 24 walks`, and did 0.23 before; it is to stay under 0.4.
+
+## How fast, and how fast by breeding
+An ordinary one, the quickest ever measured of its kind, and where from. `paces.js` has both (`PACES`, `FASTEST`); how near one comes to the second is in its strands (`strain.js`). In km/h:
+
+| | ordinary | at most | source |
+| --- | --- | --- | --- |
+| horse | 48 | 70 | riding horses about 30 mph flat out (horseracingsense.com); Winning Brew, 70.35 over 402 m (Guinness World Records) |
+| dog | 41 | 68 | a 25 kg dog 67 (Garland 1983); trained greyhounds 19 m/s (Hudson and others 2012, J. Exp. Biol. 215) |
+| wolf | 61 | 67 | 64 (Garland 1983) |
+| camel | 40 | 65 | kept up, and in a sprint (scienceinsights.org) |
+| donkey | 38 | 48 | 20 to 30 mph (animals.mom.com) |
+| mule | 43 | 58 | by eye, between its parents |
+| cow | 27 | 40 | 17 and 25 mph (countryfile.com); Pamplona's bulls 25 on the mean over 875 m (sanfermin.com) |
+| cat | 40 | 48 | the most is the usual figure; the ordinary one by eye |
+| goat | 34 | 45 | wild goats 45 (Garland 1983); the ordinary one by eye |
+| sheep | 31 | 43 | bighorns 48 (Garland 1983); both by eye |
+| hen | 12 | 14 | 9 mph (biologyinsights.com) |
+| pig, ox, ferret, goose | 17, 23, 22, 12 | 27, 31, 27, 14 | pig 17 as often quoted, the rest by eye |
+
+Greyhounds gain 10 m/s each second and polo ponies 6 (Williams and others 2009); bred horses and dogs come near that and ordinary ones stay under it. Speed is handed down weakly in real thoroughbreds (0.12 of what
+differs, and 0.05 % a year: Sharman and Wilson 2023, Heredity); here ten generations do what took people centuries. Sprint and staying power go together a little in life (0.47) and against each other here, so that
+somebody has to choose.
+
+Slower than in life on purpose: whatever is kept in a yard only trots away from people there, a pack circles whoever it is after, and wild goats keep to 31 to 34 on their rocks.

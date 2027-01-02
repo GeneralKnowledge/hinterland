@@ -69,6 +69,28 @@ test('faster is not better at everything', () => {
   for (const k of ['wind', 'calm'])
     assert.ok(mean(fast.map(t => t[k])) < mean(slow.map(t => t[k])) - 0.03, k);
 });
+test('an ordinary one is as fast as in life, and breeding gets as far as the quickest ever measured and no further', async () => {
+  const { range } = await import('base/paces.js');
+  for (const kind of ['horse', 'dog', 'cat', 'camel', 'donkey', 'cow']) {
+    const { usual, best } = range(kind),
+      top = g => traits(kind, g).top;
+    let herd = L(24, i => found(kind, `h${i}/1.${kind}.0`));
+    assert.ok(Math.abs(mean(L(300, i => top(found(kind, `o${i}`)))) / usual - 1) < 0.05, kind);
+    const went = [mean(herd.map(top))];
+    for (let n = 0; n < 16; n++) {
+      const l = L(60, i => young(herd[i % herd.length], herd[(i * 5 + 1 + n) % herd.length], `${n} ${i}`));
+      herd = l.sort((a, b) => top(b) - top(a)).slice(0, 12);
+      went.push(mean(herd.map(top)));
+    }
+    // every few generations quicker than before, most of the way to the best there has been, and nobody past it
+    assert.ok(went[4] > went[0] && went[8] > went[4], `${kind} ${went.map(v => v.toFixed(1))}`);
+    assert.ok(went[16] > usual + 0.7 * (best - usual), `${kind} ${went.map(v => v.toFixed(1))}`);
+    assert.ok(
+      herd.every(g => top(g) <= best),
+      kind,
+    );
+  }
+});
 test('a wolf and a dog, and so on down to an eighth and up to seven', () => {
   const wolf = found('wolf', 'w1'), dog = found('dog', 'd1'); // prettier-ignore
   assert.equal(wolf.wolf, 1);

@@ -681,7 +681,7 @@ ${RUFFLE}
 // n: which way it faces; comes back turned as the folds turn it, and how much light gets in there. bare: 1 where there is skin and no cloth
 float ruffled(float id,float b,float bare,inout vec3 n){
   vec3 px=dFdx(vP),py=dFdy(vP);float much=ruffleSeen(px,py)*(1.-bare);vec2 h=vec2(0.);
-  if(b>53.5&&b<85.5||b>8.5&&b<49.5||b>86.5&&b<87.5||!(id<1.5||id>10.5&&id<11.5||id>12.5&&id<14.5||id>16.5&&id<17.5))much=0.;
+  if(b>53.5&&b<85.5||b>8.5&&b<49.5||b>86.5&&b<87.5||b>88.5&&b<95.5||b>97.5||!(id<1.5||id>10.5&&id<11.5||id>12.5&&id<14.5||id>16.5&&id<17.5))much=0.;
   if(much>0.)h=ruffleAt(vL,b,vSteps.x,vPull,vSteps.y);
   return ruffleTurns(n,h,px,py,much);
 }

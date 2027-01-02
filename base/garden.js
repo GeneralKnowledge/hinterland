@@ -177,7 +177,7 @@ void main(){
   vec4 at=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float d=length(at.xyz),show=1.-smoothstep(uReachG*.8,uReachG,d*(.85+.3*aHow.z));
   if(show<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
   vec3 p=(modelMatrix*instanceMatrix*vec4(position*show,1.)).xyz;vec2 w=uCamMod+at.xz;
-  p.xz+=(uBreeze.xy*(gustAt(w)*1.1-.12)*uBreeze.z+vec2(sin(uTime*2.3+aHow.z*40.),cos(uTime*1.9+aHow.z*60.))*.06*(.4+uBreeze.z))*aSway*.5*aHow.x;
+  p.xz+=(uBreeze.xy*bow(gustAt(w))*breath()+vec2(sin(uTime*2.3+aHow.z*40.),cos(uTime*1.9+aHow.z*60.))*.08*breath())*aSway*.5*aHow.x;
   vP=p;vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);vH=clamp(position.y*3.,0.,1.);
   vC=mix(aHue,vec3(.30,.22,.075)*(.4+dot(aHue,vec3(1.4))),aHow.y)*(.82+.36*aHow.z);
   float s0=softSand(vP.xz,vP.y+uCam.y);if(s0>0.)s0*=builtShadow(vP,vec3(0.,1.,0.));vS=s0;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);

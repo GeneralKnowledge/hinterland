@@ -55,6 +55,8 @@ import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
 import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
+import { reason } from './crowdreasons.js';
+import { says } from 'base/ordinary.js';
 import { Bearers } from './bearers.js';
 import { Barracks } from './barracks.js';
 import { Clerks } from './clerks.js';
@@ -459,7 +461,7 @@ function spot(m, k, city, from) {
     return at(p.x, p.z, 'idle-a', { gear: GEAR.spear, march: true }); // round and round
   }
   if ((night && h(0) < 0.93) || h(1) < 0.1)
-    return at(home.x, home.z, 'in', { in: true, via: home.via, h: home.h, home });
+    return at(home.x, home.z, 'in', { in: true, via: home.via, h: home.h, home, what: 'home' });
   const given = city.bonds.spot(m, k, part, at);
   if (given) return given;
   const stand = STANDS[floor(h(3) * 4)],
@@ -475,36 +477,44 @@ function spot(m, k, city, from) {
       s = l[(i * 5) % l.length],
       v = s.gap?.kind === 'booth' ? s.gap.deep / 2 + 0.75 : s.gap ? max(-s.gap.deep / 2 + 1.3, s.gap.deep / 2 - 0.9) - 0.85 : -0.05, // prettier-ignore
       u = s.gap?.kind === 'booth' ? s.gap.wide / 2 - 0.3 : (q(12) - 0.5) * 1.2;
-    return by(site, s, u, v, h(4) < 0.4 ? 'idle-talking' : stand);
+    return by(site, s, u, v, h(4) < 0.4 ? 'idle-talking' : stand, { what: 'trade' });
   }
   if (job === 'maker') {
-    if (h(4) < 0.25) return city.crowd(h);
+    if (h(4) < 0.25) return { ...city.crowd(h), what: 'market' };
     const shop = m.shop ?? home,
       trade = city.thousand.shops.craft(i) ?? 'weaver', // (shops.js)
       [x, z] = (shop.bench ??= city.beside(...(shop.by ?? shop.via?.[0] ?? site.from(shop, 1.6, 0.2)), shop));
-    return at(x, z, atWork(trade, h(8)), { gear: GEAR.none, yaw: h(6) * TAU, via: shop.by ? shop.via : undefined }); // prettier-ignore
+    return at(x, z, atWork(trade, h(8)), { gear: GEAR.none, yaw: h(6) * TAU, via: shop.by ? shop.via : undefined, what: 'trade' }); // prettier-ignore
   }
   if (job === 'faithful') {
     const p = city.holy[i % city.holy.length];
     if (h(4) < 0.7)
-      return at(p.x, p.z, ['pray', 'pray', 'sit-ground-idle', 'singing'][floor(h(5) * 4)], { yaw: p.yaw });
+      return at(p.x, p.z, ['pray', 'pray', 'sit-ground-idle', 'singing'][floor(h(5) * 4)], {
+        yaw: p.yaw,
+        what: 'holy',
+      });
     const o = about({ x: p.x, z: p.z }, 5);
-    return at(o.x, o.z, stand, { yaw: h(7) * TAU });
+    return at(o.x, o.z, stand, { yaw: h(7) * TAU, what: 'about' });
   }
   if (job === 'carrier') {
     // three stretches to bring it from a gate, for it is a long way, and three to go back
     const on = (((k + i) % 6) + 6) % 6 < 3,
       brings = on ? ['sack', 'sack', 'armful', 'hamper'][i % 4] : undefined;
-    if (!on && h(9) < 0.2) return { ...city.crowd(h), act: 'interact', gear: GEAR.basket };
+    if (!on && h(9) < 0.2) return { ...city.crowd(h), act: 'interact', gear: GEAR.basket, what: 'market' };
     const p = on ? site.place('granary') : null,
       g = site.gates[i % site.gates.length],
       [x, z] = p ? site.from(p, (h(5) - 0.5) * 5, p.deep / 2 + 0.6) : g.at(-16 - 14 * h(5), (h(6) - 0.5) * 4);
-    return at(x, z, p ? 'interact' : 'idle-subtle', { gear: on ? GEAR.none : GEAR.basket, brings });
+    return at(x, z, p ? 'interact' : 'idle-subtle', {
+      gear: on ? GEAR.none : GEAR.basket,
+      brings,
+      what: on ? 'load' : 'empty',
+    });
   }
   if (job === 'child') {
     const o = about(home, 3 + floor(6 * h(5)));
     return at(o.x, o.z, h(7) < 0.3 ? 'sit-ground-idle' : h(7) < 0.5 ? 'dance-simple' : 'idle-subtle', {
       yaw: h(8) * TAU,
+      what: 'about',
     });
   }
   // At noon many eat what they have beside their door, and when it gets cool they sit there and talk. The market is fullest in the morning.
@@ -513,16 +523,16 @@ function spot(m, k, city, from) {
   if (!(m.nth > 1) && ((noon && h(12) < 0.36) || (late && h(12) < 0.42))) {
     const [x, z] = home.by ?? home.via?.[0] ?? site.from(home, 1.4, 0.9),
       s = m.nth & 1 ? 0.55 : -0.55; // there is room for two
-    return at(x + s * cos(home.yaw) + 0.8 * sin(home.yaw), z - s * sin(home.yaw) + 0.8 * cos(home.yaw), noon ? 'munch' : h(13) < 0.5 ? 'sit-ground-idle' : 'idle-talking', { yaw: home.yaw + PI + 0.5 * s }); // prettier-ignore
+    return at(x + s * cos(home.yaw) + 0.8 * sin(home.yaw), z - s * sin(home.yaw) + 0.8 * cos(home.yaw), noon ? 'munch' : h(13) < 0.5 ? 'sit-ground-idle' : 'idle-talking', { yaw: home.yaw + PI + 0.5 * s, what: noon ? 'noon' : 'late' }); // prettier-ignore
   }
-  if (part > 0.03 && part < 0.2 && h(12) < 0.25) return city.crowd(h);
+  if (part > 0.03 && part < 0.2 && h(12) < 0.25) return { ...city.crowd(h), what: 'market' };
   // two by two, talking; round the players on the market; or just about
-  const w = h(4);
+  const w = hash(i >> 1, k, 954); // the two of a pair do the same sort of thing, or one of them would talk to nobody
   if (w < 0.34) {
     const c = i >> 1,
       s = i & 1 ? 1 : -1,
       o = about((i & 1 && m.pair) || home, 8 + floor(24 * hash(c, k, 961)), 962, n => hash(c, k, n));
-    return at(o.x + s * 0.5 * o.dx, o.z + s * 0.5 * o.dz, (i + floor(k)) & 1 ? 'idle-talking' : 'idle-listening', { yaw: atan2(s * o.dx, s * o.dz) }); // prettier-ignore
+    return at(o.x + s * 0.5 * o.dx, o.z + s * 0.5 * o.dz, (i + floor(k)) & 1 ? 'idle-talking' : 'idle-listening', { yaw: atan2(s * o.dx, s * o.dz), what: 'talks' }); // prettier-ignore
   }
   if (w < 0.5) {
     const c = city.squares[floor(q(14) * city.squares.length)],
@@ -533,12 +543,12 @@ function spot(m, k, city, from) {
       r = play ? 0.9 : ring,
       x = c.x + cos(b) * r,
       z = c.z + sin(b) * r;
-    if (city.quarter.over(x, z)) return city.crowd(h);
-    return at(x, z, play ? ['drumming', 'guitar-playing', 'singing'][j] : h(7) < 0.3 ? 'dance-simple' : h(7) < 0.65 ? 'clapping' : 'idle-listening', { yaw: play ? atan2(-cos(b), -sin(b)) : atan2(cos(b), sin(b)) }); // prettier-ignore
+    if (city.quarter.over(x, z)) return { ...city.crowd(h), what: 'market' };
+    return at(x, z, play ? ['drumming', 'guitar-playing', 'singing'][j] : h(7) < 0.3 ? 'dance-simple' : h(7) < 0.65 ? 'clapping' : 'idle-listening', { yaw: play ? atan2(-cos(b), -sin(b)) : atan2(cos(b), sin(b)), what: play ? 'plays' : 'music' }); // prettier-ignore
   }
-  if (w < 0.64) return city.crowd(h);
+  if (w < 0.64) return { ...city.crowd(h), what: 'market' };
   const o = about(home, 6 + floor(34 * h(8)));
-  return at(o.x, o.z, h(3) < 0.15 ? 'sit-ground-idle' : stand, { yaw: h(5) * TAU });
+  return at(o.x, o.z, h(3) < 0.15 ? 'sit-ground-idle' : stand, { yaw: h(5) * TAU, what: 'about' });
 }
 // Guards on the wall: half of them walk from tower to tower, the others stand where they can see something, looking out.
 function aloft(m, k, { site }) {
@@ -1813,7 +1823,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.bonds.says(m, n) ?? this.#hears(m, n); // prettier-ignore
+    const T = (n ? null : this.#why(m, true)) ?? this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.bonds.says(m, n) ?? (n ? null : this.#why(m)) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1826,6 +1836,12 @@ export class City extends Part {
     if (v > 0.45 && n === 0)
       return any(['You! They talk about you at the well.', 'Go where you like. Everyone knows you here.']);
     return any(SAY[m.job].concat(MORE[this.name][m.job] ?? []));
+  }
+  // What somebody is about just now, for whoever stops them: every other time, since there are other things to say.
+  // own: only if they have an hour of their own, which goes before what else they would say.
+  #why(m, own = false) {
+    if (this.world.you(FOLK) < -0.15 || m.k !== m.k || hash(m.i, m.k, 952) < 0.4) return null;
+    return !own || this.hours.now(m, this.now) || this.pigeons.keeps(m) ? says(reason(this, m)) : null;
   }
   // What the people of a city talk about, when there is something to talk about.
   #hears(m, n) {

@@ -23,6 +23,8 @@ import { ofVillage } from './wordof.js';
 import { FROM } from './feastday.js';
 import { hue, way } from 'base/bonds.js';
 import { hash } from 'base/random.js';
+import { says } from 'base/ordinary.js';
+import { season } from 'base/season.js';
 import { KEPT } from 'base/memory.js';
 import { RATION } from 'base/trade.js';
 import { GEAR } from 'base/crowd.js';
@@ -625,7 +627,14 @@ export class Village {
       { trade } = b.get(h);
     // at their craft, but for what has to be done in the house between two pieces of work (customs/household.js)
     return ['weaver', 'baker', 'smith', 'miller', 'innkeeper'].includes(trade) && !this.world?.custom?.(body, day)?.task // prettier-ignore
-      ? { doing: 'at the door', to: L.rest.house?.[b.place(h)]?.[h] ?? 0 }
+      ? {
+          doing: 'at the door',
+          to: L.rest.house?.[b.place(h)]?.[h] ?? 0,
+          says: says({
+            task: 'attrade',
+            why: season(day).name === 'summer' && +p.slice(1) % 3 === 0 ? 'harvest' : trade,
+          }),
+        }
       : null;
   }
 

@@ -3,6 +3,9 @@
 // before dark to chop wood. Nobody has to be watching: where each of them is follows from the hour alone.
 // outskirts.js has their houses and boats; here is only who lives in them.
 import { stage, WALK } from 'base/daily.js';
+import { says } from 'base/ordinary.js';
+import { season } from 'base/season.js';
+import { lonely } from './lonereasons.js';
 import { deck } from './bridges.js';
 import { People } from 'base/people.js';
 import { Minds, book } from './minds.js';
@@ -528,6 +531,17 @@ export class Loners {
       () => this.#own(p, n),
     );
   }
+  // What they are about just now and why (lonereasons.js), or null: behind their door, or not at home here.
+  why(p) {
+    const [, id, i] = /^(.*)\/([01])$/.exec(p.seat ?? '') ?? [],
+      e = id && id !== 'guest' && [...this.edge.lone.values()].find(e => String(e.o.id) === id),
+      day = this.g.date(),
+      date = Math.floor(day);
+    if (!e || this.who(e, +i, day) !== p) return null;
+    const { s } = stage(this.#plan(e, +i, date), day - date, this.secs),
+      mate = this.pair(e) && this.who(e, 1 - i, day);
+    return lonely(s, { kind: e.o.kind, i: +i, of: mate?.name, cold: season(day).cold > 0.5 });
+  }
   #own(p, n) {
     if (this.world.s.you.alone < -0.2) return 'Go away. Please.';
     const gone = this.g.ledger.deeds({ kind: 'killed alone', to: p.seat }, 1)[0];
@@ -535,7 +549,10 @@ export class Loners {
     if (caught) return caught;
     const lost = this.g.roads.trade?.lives.lost('alone:' + p.seat).find(l => /cogs|millstone/.test(l.how));
     if (lost && n < 2) return n ? 'Tie your sleeves. I say it to everybody who carries a sack in here. Nobody said it to me.' : `It took the ${lost.what === 'arm' ? 'hand' : 'foot'} and went on turning. We had flour that evening. Nobody would eat it.`; // prettier-ignore
-    if (gone && n === 0) return 'It stood empty when I came. There was still a cup on the table.';
+    if (gone && n === 0 && hash(p.id, 8, 1532) < 0.5)
+      return 'It stood empty when I came. There was still a cup on the table.';
+    const why = n ? null : says(this.why(p));
+    if (why) return why;
     const l = SAY[p.job];
     return l[(n + Math.floor(hash(p.id, 7, 1532) * l.length)) % l.length];
   }

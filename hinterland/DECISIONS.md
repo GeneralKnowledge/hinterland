@@ -1070,6 +1070,19 @@ What is done, what it waits for and what is left: the checklist in the document 
 - **The other towns reckon their day when somebody comes near** (`js/towndays.js`), and keep nothing. There nobody has a purse or a household's book, so reasons come from what is known: who is kin to whom, who is ill,
   who has died or come lately, the store, the season. What would need a memory (when was it swept last?) is a round of days from the person's number. So a quarrel is there about bread and never about coin.
 - **A chore lasts as long as the walk to it and then some.** A day in a village is cut into pieces of a minute, and whoever has something to do spends up to most of the first one walking: a chore done alone has two.
+- **A dinner taken along is a thing** (`lunch`, `robs` in `js/street/ordinary.js`). Whoever stands at the gate carries it there, it stands beside them until noon, and one day in seventeen it is still on the table: whoever of the
+  house is free brings it, or they go without. Whoever takes it while nobody looks leaves somebody hungry who says so. It is no case for the judge.
+- **Washing goes to the well** where there is one within 45 metres and the day has three pieces left for it, and lies on the grass until evening.
+- **What somebody leans to comes from the name of the activity** (`nth`), not from its place in the list: otherwise everybody became somebody else whenever something was added.
+- **The crowd has reasons only when asked** (`js/crowdreasons.js`): out of what their household has, who is at home and whom they stand with. Nobody of the thousand has a plan for it, and nothing is kept.
+- **The record house, the scribe, the hall and the post have a day like the clerk's** (`js/clerks.js`), made of what has come in: letters in the box and off the cart, judgements, the dead of the street,
+  rain on the papers, what will be asked in the hall. The one with the spear at the court stands guard and stays there.
+- **Men under arms in camp, and a trade in a village that waits for custom, say why** (`bivouac.js` `because`, `village.js` `#abouts`). The wild bands have a working day of their own (`base/campday.js`).
+- **Those who already had a day of their own got words, not a second day**: water carriers, errands, trays, beggars, gangs and the pigeon keeper (`cityday.js`), and those who live alone (`offland.js`,
+  reasons in `js/lonereasons.js`). People on the road say what they want already (`wayfarers.js`), so nothing was added there.
+- **An activity has one name.** In `DOES` a second one of the same name silently takes the place of the first; `lonereasons.test.mjs` counts them.
+- **The harbour's day stays the tide's.** It had what an ordinary day needs (when, what for, what comes of it: `harbour/fleet.js`, `base/ports.js`); `harbour/reasons.js` only lets them say it. The
+  two of one boat now do the same work at the same time, so that one who talks has somebody who answers, and they no longer stand on the same stone.
 
 ## Sworn brothers (2 January 2027)
 

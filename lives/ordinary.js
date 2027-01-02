@@ -8,14 +8,13 @@
 //   L.ordinary.of(p)      what somebody is at today besides their work: [{ p, from, to, task, why, of, it, at: a household, with: who is there too }]
 // from, to: parts of the day as base/world.js has them, 0 at sunrise and night at 0.63. hinterland/js/customs/household.js shows it. Nothing of it is written in the book.
 // Only where it was begun: the sixty of lives/ were measured without it. Chance comes from a stream of its own.
-import { best, DOES } from '../base/ordinary.js';
+import { best, DOES, nth } from '../base/ordinary.js';
 import { hash } from '../base/random.js';
 
 // The day in pieces as long as people there stay at one thing (SLOT in base/people.js): between water and noon, and between noon and the evening's water.
 const SLOT = 0.03,
   HOURS = [0.112, 0.145, 0.178, 0.211, 0.37, 0.403, 0.436, 0.469, 0.502],
   BREAKS = ['the gate', 'a chair', 'the door', 'a bench', 'the ladder', 'a bucket', 'the chicken coop'],
-  TASKS = Object.keys(DOES),
   // who is at home all day, and who only has an hour between two pieces of work
   AWAY = new Set(['farmer', 'woodcutter', 'fisher', 'merchant']),
   { min, round } = Math,
@@ -42,7 +41,7 @@ export class Ordinary {
     return this.b.get(p).name;
   }
   leans(p, task) {
-    return hash(+p.slice(1), TASKS.indexOf(task), 2311);
+    return hash(+p.slice(1), nth(task), 2311);
   }
   since(p, q, never = 20) {
     return this.b.day - (this.s.been[p + ' ' + q] ?? this.b.day - never);

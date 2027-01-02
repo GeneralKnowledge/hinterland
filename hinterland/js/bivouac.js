@@ -42,6 +42,18 @@ export function tents(p, at, day) {
   return l;
 }
 // What each of them does: a list like men, { x, z, yaw, act, sit, gear ... }. where: as trade.where gives it.
+// Why one of them is at that, for base/ordinary.js, or null. o: what doings() has them do; packs: whether they are leaving; far: metres from the middle; waits: for word.
+export function because(o, { packs, far, waits, bare }) {
+  const to = (task, why) => ({ task, why });
+  if (o.asleep) return null;
+  if (o.act === 'stir') return to('stirspot', 'many');
+  if (packs) return to('packsup', 'leaves');
+  if (o.act === 'mend') return to('patches', 'march');
+  if (o.act === 'fixing-kneeling') return to('blows', 'wet');
+  if (bare && (o.act === 'idle-listening' || o.act === 'spear-thrust')) return to('drills', 'new');
+  if (far > 20) return to('looksout', 'turn');
+  return o.sit ? to('sitsround', waits ? 'waits' : 'tired') : null;
+}
 export function doings(p, men, at, day) {
   const F = fires(p, at),
     hour = day % 1,

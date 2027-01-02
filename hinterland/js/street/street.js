@@ -720,6 +720,13 @@ export class StreetLife {
       const d = Math.hypot(o.x - st.x, o.z - st.z);
       if (d > 2.4) continue;
       if (s.trays[m.id]?.n >= 3) buy(d * 0.9, m.id);
+      if (!o.go && street.daily.lunch(m.id)) l.push({ d: d * 1.1, label: `Take ${m.p.name}’s dinner`, act: () => {
+        // whoever looks that way sees it
+        if (((st.x - o.x) * -Math.sin(o.yaw) + (st.z - o.z) * -Math.cos(o.yaw)) / d > 0.1) return hint(`${m.p.name} looks at your hand, and then at you. You scratch your knee with it.`);
+        if (!street.daily.robs(m.id)) return;
+        st.bag.food += 1;
+        hint('Bread, cheese, and an onion somebody has peeled for them. Nobody has turned round.');
+      } }); // prettier-ignore
       if (m.rank !== 'doorless') continue;
       if (st.bag.food >= 1) l.push({ d: d * 0.7, label: `Give ${m.p.name} bread`, act: () => {
         st.bag.food -= 1;

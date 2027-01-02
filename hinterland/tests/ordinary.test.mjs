@@ -255,6 +255,63 @@ test('the clerk writes down what is open, copies what was judged, and sorts pape
   for (const t of ['petitions', 'copies', 'looksup', 'summons']) assert.ok(busy.includes(t), t);
   assert.ok(court.includes('attends') && !court.includes('summons'));
 });
+test('where somebody of a farm lies ill, one of the neighbours does their work in the morning', () => {
+  let nights = 0,
+    helped = 0;
+  const t = new Trade(net(), new Ledger({}), 5, null, 200),
+    farms = new Farms(sites, () => t);
+  t.advance(260);
+  farms.begin(5, 260);
+  for (const o of sites) {
+    const homes = farms.s.at[o.id].homes.filter(
+      h => h.built >= 1 && h.folk.filter(p => farms.age(p) > 18).length > 1,
+    );
+    if (homes.length < 3) continue;
+    const days = new Days(farms, 2100, 5),
+      bad = homes[0].folk.find(p => farms.age(p) > 18);
+    days.sick = who => (who.id === bad.id ? { needs: true, lame: true } : null);
+    for (let d = 261; d < 273; d++) {
+      const who = homes.slice(1).flatMap(h => h.folk.filter(p => days.plan(o, h, p, d)?.some(s => s.task === 'helps' && s.of === bad.name))); // prettier-ignore
+      assert.ok(who.length < 2, 'two of them come');
+      nights++;
+      helped += who.length;
+    }
+    if (nights > 40) break;
+  }
+  assert.ok(nights && helped > nights / 2, `${helped} of ${nights}`);
+});
+test('the record house, the scribe, the hall and the post have a day out of what has come in', () => {
+  const D = 12,
+    made = (kind, { box = [], log = [], last = [], died = [], matter = null, weekday = 2 } = {}) => {
+      const rules = {
+          weekday,
+          on: true,
+          local: id => id,
+          s: { matter },
+          street: { s: { d: D, people: { p: { h: 1 } }, log: died }, of: () => ({ home: 0 }), home: [{}], front: () => [3, 3], face: () => 0 }, // prettier-ignore
+          cases: { s: { open: [], last }, is: id => (id ? { name: 'Marek' } : null), record: () => [], trade: { day: D, s: { seed: 3 }, mail: { box: () => box, log: () => log } } }, // prettier-ignore
+        },
+        l = new Clerks({ name: 'hartholm', secs: 2100, offices: { door: () => ({ yaw: 0 }), front: () => [0, 0], rules } }).desk(kind, D); // prettier-ignore
+      for (const s of l) known(s, kind);
+      assert.equal(l[0].task, 'opens');
+      assert.equal(l.at(-1).task, 'closes');
+      for (const s of l) assert.ok(s.stay > 0 || s.until > 0, `${s.task} has no end`);
+      return l.map(s => s.task);
+    },
+    letter = { name: 'Orsa', other: 'Ilana', by: 'o', whom: 'p', kind: 'asks', day: 5, there: 11.5 };
+  for (const kind of ['records', 'scribe', 'hall', 'post']) made(kind);
+  assert.ok(made('records', { last: [{ id: 2, done: 10, thinks: 'p' }] }).includes('files'));
+  assert.ok(made('records', { died: [{ kind: 'died', name: 'Orsa', day: 11 }] }).includes('files'));
+  assert.ok(
+    !made('scribe').includes('writesfor') &&
+      made('scribe', { box: [{ ...letter, day: 11 }] }).includes('writesfor'),
+  );
+  const post = made('post', { box: [letter], log: [letter] });
+  for (const t of ['sortsletters', 'takesletter', 'looksfor']) assert.ok(post.includes(t), t);
+  assert.ok(!made('post').includes('takesletter'));
+  assert.ok(made('hall', { matter: { what: 'rent' } }).includes('announces'));
+  assert.ok(made('hall', { matter: { what: 'rent' }, weekday: 1 }).includes('benches'));
+});
 test('the towns have such days too: each thing has its reason, kin and the ill and the newly dead are in it, and it costs nothing where nobody is', async () => {
   const { World } = await import('base/world.js'),
     { houseOf } = await import('base/people.js'),
@@ -296,4 +353,38 @@ test('the towns have such days too: each thing has its reason, kin and the ill a
   }
   for (const k of ['sweeps', 'washes', 'mends', 'visits', 'hosts', 'minds', 'dice', 'quarrels', 'makesup', 'stores', 'looksin', 'tends', 'splits']) assert.ok(did[k] > 0, `nobody ever ${k}`); // prettier-ignore
   assert.ok(same < days * 0.03, `${same} of ${days} days are like the one before`);
+});
+test('whoever stands guard has their dinner beside them until noon: it can be forgotten, and is mostly brought after them, or taken, and then they go without', () => {
+  const n = { packed: 0, forgot: 0, brings: 0, fasts: 0 };
+  for (let seed = 1; seed <= 6; seed++) {
+    const S = street(seed);
+    for (let d = 1; d <= 90; d++) {
+      S.advance(d + 0.001);
+      const ways = Object.values(S.s.way);
+      for (const l of ways)
+        for (const w of l) {
+          const { task, why, of } = w[5] ?? {};
+          if (task === 'packed') n[why === 'forgot' ? 'forgot' : 'packed']++;
+          if (task === 'fasts' && why === 'forgot') n.fasts++;
+          if (task !== 'brings') continue;
+          n.brings++;
+          const g = S.s.way[Object.keys(S.s.people).find(i => S.s.people[i].name === of && S.s.way[i]?.some(q => q[5]?.task === 'packed'))]; // prettier-ignore
+          const eats = g.find(q => q[5]?.why === 'forgot');
+          assert.ok(Math.hypot(eats[2] - w[2], eats[3] - w[3]) < 2, 'it is brought to where they stand');
+          assert.ok(Math.abs(eats[0] - w[1]) < 0.02, `brought at ${w[1]}, eaten at ${eats[0]}`);
+        }
+    }
+  }
+  assert.ok(n.packed > 100 && n.brings >= 3, JSON.stringify(n));
+  assert.ok(n.brings <= n.forgot && n.forgot + n.fasts < 0.15 * n.packed, JSON.stringify(n));
+  // and somebody comes by who takes it
+  const S = street(2);
+  let id;
+  for (let d = 20; d < 60 && !id; d++) {
+    S.advance(d + 0.35);
+    id = Object.keys(S.s.people).find(i => S.daily.lunch(i));
+  }
+  assert.ok(id && S.daily.robs(id) && !S.daily.lunch(id) && !S.daily.robs(id));
+  const w = S.s.way[id].find(w => w[5]?.why === 'gone');
+  assert.match(tells(w[5]), /taken/);
 });

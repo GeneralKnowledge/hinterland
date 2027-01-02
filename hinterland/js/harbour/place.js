@@ -3,7 +3,7 @@
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from 'base/blocks.js';
 import { STONE, WOOD, BURNT, THATCH, IRON, OLD } from 'base/stuff.js';
-import { put, stick, rock, barrel, basket, rag, billets } from 'base/goods.js';
+import { put, stick, rock, barrel, basket, rag, billets, stool } from 'base/goods.js';
 import { board } from 'base/handmade.js';
 import { smack, DRAFT } from 'base/ships.js';
 import { GEAR } from 'base/crowd.js';
@@ -11,8 +11,10 @@ import { TOUCH } from 'base/stage.js';
 import { hash, smooth, lerp } from 'base/random.js';
 import { weighs } from '../fromsea.js';
 import { HAVEN, MEAN, shelter } from '../coast.js';
+import { says } from 'base/ordinary.js';
+import { because } from './reasons.js';
 import { sample } from '../map.js';
-import { BOATS, GLEANERS, SALTERS, BERTHS, HUT, boat, hand, gleaner, salter, keeper, burns, table, tells } from './fleet.js'; // prettier-ignore
+import { bench, BOATS, GLEANERS, SALTERS, BERTHS, HUT, boat, hand, gleaner, salter, keeper, burns, table, tells } from './fleet.js'; // prettier-ignore
 
 const { hypot, sin, cos, max, min, floor, atan2, PI, round } = Math,
   Q = HAVEN.quay,
@@ -247,6 +249,11 @@ function yard(b) {
   racks(b, 22, 47, 0.2, 5, 1);
   racks(b, 23.5, 55, 0.12, 4, 2);
   racks(b, 25, 62, 0.25, 4, 4);
+  for (let k = 0; k < BOATS; k++)
+    for (const i of [0, 1]) {
+      const [x, z] = bench(k, i);
+      stool(put(b, x - AT.x, sample(x, z) - MEAN, z - AT.z, PI / 2));
+    }
   for (let i = 0; i < SALTERS; i++) {
     const [x, z] = table(i),
       o = put(b, x + 0.75 - AT.x, sample(x + 0.75, z) - MEAN, z - AT.z);
@@ -476,6 +483,17 @@ export class Harbour {
     const y = sample(o.x, o.z);
     return { x: o.x, y: y + 0.42, z: o.z, lip: 0.16, floor: y };
   }
+  // Why they do what one sees them do (reasons.js).
+  #why(p, o) {
+    const [kind, k, , i] = p.slot,
+      { day, stay } = this,
+      does =
+        kind === 'b' ? hand(+k, +i, day, stay) : kind === 's' ? gleaner(+k, day) : kind === 't' ? salter(+k, day) : keeper(day); // prettier-ignore
+    return (
+      does &&
+      because(this.port, p.slot, { ...does, ...o, mate: kind === 'b' && hand(+k, 1 - i, day, stay)?.does })
+    );
+  }
   // What they say to whoever stops beside them.
   says(p, n) {
     const now = tells(this.day),
@@ -483,7 +501,8 @@ export class Harbour {
       { swell } = this.g.sea,
       night = this.day % 1 > 0.62,
       on = this.port ? weighs(this.port, p.slot, id => this.g.roads.name1(id)) : [],
-      L = [...on.slice(0, 3), now.text]; // first what weighs on them, then the sea
+      why = says(this.#why(p, { now, swell, out })),
+      L = [on[0], why, ...on.slice(1, 3), now.text].filter(Boolean); // first what weighs on them, then what they are doing and why, then the sea
     if (p.sea === 'boat') {
       const k = +p.slot[1],
         next = boat(k, this.day, this.stay).trip,

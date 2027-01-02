@@ -1,11 +1,22 @@
 // Pictures of ordinary days in the game itself: node hinterland/tools/everyday.mjs <folder> [street|village|town|watch] [task,task,...]
 // For each task (base/ordinary.js) the next time somebody does it, from close by, and what they say when one asks. Without tasks: every one that turns up within two weeks.
 // FAR=3.4 metres, SIZE=844x475, SCALE=2 for pictures somebody else will see, MORE=1: a second picture a little later.
+// In a village or town also ACT=rub or ACT='pick-up washing': only that movement of a task that has several, WHEN=0.3: how much of it is over by then (0.67).
+// In a street BEFORE=0.44: only what begins before noon, NEXT=packed: only what that comes after.
 import path from 'node:path';
 import fs from 'node:fs';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const [dir, where = 'street', tasks = ''] = process.argv.slice(2),
-  { SIZE = '844x475', SCALE = 1, MORE, FAR = 3.4 } = process.env,
+  {
+    SIZE = '844x475',
+    SCALE = 1,
+    MORE,
+    FAR = 3.4,
+    ACT = '',
+    WHEN = 2 / 3,
+    BEFORE = 0.8,
+    NEXT = '',
+  } = process.env,
   [width, height] = SIZE.split('x').map(Number),
   s = await serve(path.resolve(import.meta.dirname, '../..')),
   b = await browser(),
@@ -27,7 +38,7 @@ await p.waitForFunction(() => window.game && !document.getElementById('go').disa
 });
 took('begun');
 await p.evaluate(
-  async ([where, tasks, TOLD, FAR]) => {
+  async ([where, tasks, TOLD, FAR, ACT, WHEN, BEFORE, NEXT]) => {
     document.getElementById('title').hidden = true;
     const THREE = await import('/base/vendor/three.module.min.js'),
       { DOES } = await import('/base/ordinary.js'),
@@ -101,7 +112,7 @@ await p.evaluate(
         for (; tries > 0; tries--) {
           const l = [];
           for (const id in S.s.way)
-            for (const [i, w] of S.s.way[id].entries()) if (todo.has(w[5]?.task) && !w[5].in && w[1] > S.s.u + 0.004 && w[1] < 0.8 && !S.off(S.home[S.of(S.s.people[id]).home] ?? S.gone)) l.push({ id: +id, w, n: S.s.way[id][i + 1] }); // prettier-ignore
+            for (const [i, w] of S.s.way[id].entries()) if (todo.has(w[5]?.task) && !w[5].in && w[1] > S.s.u + 0.004 && w[1] < BEFORE && (!NEXT || S.s.way[id][i + 1]?.[5]?.task === NEXT) && !S.off(S.home[S.of(S.s.people[id]).home] ?? S.gone)) l.push({ id: +id, w, n: S.s.way[id][i + 1] }); // prettier-ignore
           l.sort((a, b) => a.w[1] - b.w[1]);
           const o = l[0];
           if (!o) {
@@ -210,7 +221,7 @@ await p.evaluate(
             c = v && game.edge.customs.of(v),
             day = game.date(),
             all = c ? [...game.edge.customs.day(c, Math.floor(day))] : [],
-            l = all.flatMap(([id, x]) => x.filter(q => todo.has(q[2].task) && q[0] > (day % 1) + 0.001).map(q => ({ id, q }))).sort((a, b) => a.q[0] - b.q[0]); // prettier-ignore
+            l = all.flatMap(([id, x]) => x.filter(q => todo.has(q[2].task) && (!ACT || `${q[2].act} ${q[2].carry ?? ''}`.startsWith(ACT)) && q[0] > (day % 1) + 0.001).map(q => ({ id, q }))).sort((a, b) => a.q[0] - b.q[0]); // prettier-ignore
           if (!l.length) {
             st.T = Math.floor(st.T) + 1 + 0.09;
             run(3);
@@ -221,7 +232,7 @@ await p.evaluate(
           todo.delete(what.task);
           // greetings are at the beginning, and the rest is well under way in the middle. The last half minute goes by as it does in play: nobody hurries after the clock then
           const secs = 2100,
-            to = what.live ? from + 0.0262 : (from + 2 * q[1]) / 3,
+            to = what.live ? from + 0.0262 : from + WHEN * (q[1] - from),
             t = what.live?.(Math.floor(day) + to, secs) ?? { x: what.at[0], z: what.at[1] };
           st.T += to - 30 / secs - (day % 1);
           settle();
@@ -250,7 +261,7 @@ await p.evaluate(
       };
     }
   },
-  [where, tasks, !!process.env.TOLD, +FAR],
+  [where, tasks, !!process.env.TOLD, +FAR, ACT, +WHEN, +BEFORE, NEXT],
 );
 took('there');
 const shot = async name => {

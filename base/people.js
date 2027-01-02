@@ -254,7 +254,7 @@ export class People {
       }
       // Somewhere of a game's own: at, looking at look. way: the corners they pass on their way in from outside;
       // within: a name for what is inside, so that nobody goes out and in again to get from one spot in it to another.
-      // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
+      // act: what they do there; carry: what they bring; plain: without arms, for a guard at home; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
       // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
       // live: instead of at and turns, for those who do something together: live(day, secs) says where they are at that very moment, { x, z, yaw, act,
       // look, seat, going, exact, time: how many seconds they have been at the act, where two have to keep together }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
@@ -415,7 +415,8 @@ export class People {
       task: B[6],
       act: u < 1 ? (uses && ((there && at.carry) || bring([was, A[6]], [now, B[6]], r, hour))) || undefined : n?.act ? n.act : (there || now === 'gathering') && !n?.going ? at.act : undefined, // prettier-ignore
       seat: there && u >= 1 && !n?.going ? (n?.seat ?? at.seat) : undefined,
-      says: there ? at.says : undefined,
+      says: there || now === 'at the door' ? at.says : undefined, // why somebody stands at their door
+      plain: (there && at.plain) || undefined,
       lift: n?.up,
       exact: n?.exact,
       time: n?.time,

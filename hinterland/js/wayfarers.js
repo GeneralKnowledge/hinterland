@@ -19,7 +19,8 @@ import { shares, WEALD } from './lands.js';
 import { told, because } from './told.js';
 import { Wrecks } from './wrecks.js';
 import { Hurts } from './borne.js';
-import { camps, doings, fires as campfires, tents } from './bivouac.js';
+import { because as camped, camps, doings, fires as campfires, packing, tents } from './bivouac.js';
+import { says } from 'base/ordinary.js';
 import { clad } from 'base/camps.js';
 import { lies } from 'base/borne.js';
 import { LOAD as KIT, TRADE } from './customs/strangers.js';
@@ -386,7 +387,13 @@ export class Wayfarers extends Part {
           lie = doings(p, men, at, day),
           now = S ? S.works(men, lie, day) : lie;
         for (const f of campfires(p, at)) fires.push({ x: f.x, y: this.up(f.x, f.z), z: f.z });
-        men.forEach((m, i) => put(p, m, now[i]));
+        const packs = packing(p, day) > 0.02 && p.breaks !== undefined;
+        men.forEach((m, i) => {
+          const o = now[i];
+          // why, for whoever is near enough to be asked
+          if (o && Math.hypot(o.x - eye.x, o.z - eye.z) < 9) o.says = says(camped(o, { packs, far: Math.hypot(o.x - at.x, o.z - at.z), waits: p.stands !== undefined, bare: p.kind === 'muster' && m?.levy })) ?? undefined; // prettier-ignore
+          put(p, m, o);
+        });
         continue;
       }
       if (p.camp) {

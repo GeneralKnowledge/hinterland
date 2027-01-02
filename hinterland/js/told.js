@@ -79,6 +79,8 @@ export function cause(e, book) {
 const a = s => (/^[aeiou]/.test(s) ? 'an ' : 'a ') + s;
 const goods = ({ what, n = 1 }) =>
   what === 'coin' ? (n < 2 ? 'a coin' : `${n} coins`) : what === 'grain' ? `${n} measure${n === 1 ? '' : 's'} of grain` : GOODS[what] ? some(what, n) : a(what); // prettier-ignore
+// What one calls the place where that is done.
+const SHOP = c => ({ stall: 'stall', innkeeper: 'inn', smith: 'smithy', ostler: 'stable', weaver: 'weaving shop', mason: 'yard of stones', butcher: "butcher's shop", cook: 'cookshop', mercer: "mercer's shop", baker: 'bakehouse', miller: 'mill', builder: "builder's yard", woodcutter: "woodcutter's yard", fisher: 'boat and nets', reckoner: 'desk' })[c] ?? `${c}'s shop`; // prettier-ignore
 // The place somebody had, or has found (base/homeagain.js).
 const work = ({ what }) => ({ oar: ' at the oar', quay: ' on the quay', leader: ' at the head of it', guard: ' at the gate', merchant: ' behind the cart', 'the fields': ' in the fields' })[what] ?? (what ? ` with the ${what}` : ''); // prettier-ignore
 export function told(e, name, when) {
@@ -250,7 +252,7 @@ export function told(e, name, when) {
         `${e.for} is dead, and ${e.name} of ${name(e.node)} has to find ${goods(e)} that ${e.of} was promised.`,
       );
     case 'never to be paid':
-      return up(e.how === 'lender' ? `${e.of} of ${name(e.node)} is dead, and nobody is left to ask ${e.name} for ${goods(e)}.` : e.how === 'away' ? `${e.of} of ${name(e.node)} does not wait for ${e.name} and ${goods(e)} any longer.` : `${e.name} is dead, and ${e.of} of ${name(e.node)} will never see ${goods(e)}.`); // prettier-ignore
+      return up(e.how === 'one house' ? `${e.name} is dead, and ${e.of} of ${name(e.node)}, who was owed ${goods(e)}, has what there is.` : e.how === 'lender' ? `${e.of} of ${name(e.node)} is dead, and nobody is left to ask ${e.name} for ${goods(e)}.` : e.how === 'away' ? `${e.of} of ${name(e.node)} does not wait for ${e.name} and ${goods(e)} any longer.` : `${e.name} is dead, and ${e.of} of ${name(e.node)} will never see ${goods(e)}.`); // prettier-ignore
     case 'horse given back':
       return up(
         `${e.name ?? 'a horse'} is with ${e.of} of ${name(e.node)} again. Those who had it are no more.`,
@@ -351,6 +353,8 @@ export function told(e, name, when) {
       );
     case 'hungry':
       return up(`${name(e.to)} was going hungry.`);
+    case 'drove all the same':
+      return up(`everybody in ${name(e.by)} said the road was bad, and ${e.name} drove all the same.${e.trips > 9 ? ` They had done it ${e.trips} times.` : ''}`);
     case 'road given up':
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'sickness':
@@ -1209,6 +1213,13 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.name} gave ${e.of} of ${name(e.node)} ${e.n === 1 ? 'a coin' : `${e.n} coins`} for the ${e.what} that ${e.who} had a hand in.`); // prettier-ignore
     case 'would not answer for them':
       return up(`${e.name} would not pay ${e.of} of ${name(e.node)} for what ${e.who} had done.`);
+    // shops that outlive whoever works in them (shops.js, and street/rules.js by the same words)
+    case 'took over the shop':
+      return up(`${e.name} has the ${SHOP(e.what)} of ${e.of} in ${name(e.node)} now${{ child: ', as a child of the house', apprentice: ', and learned it there', partner: ', after years of working there side by side', spouse: ', and had been married to it all along', kin: ', being of the same family', buyer: ', and paid for it' }[e.as] ?? ''}${e.how === 'retired' ? `. ${e.of} sits by the door` : ''}.`); // prettier-ignore
+    case 'closed the shop':
+      return up(`the ${SHOP(e.what)} of ${e.name} in ${name(e.node)} is shut${{ 'no custom': '. There was not enough to do for it', nobody: '. There was nobody to go on with it', 'nobody could': '. Nobody who was left knew how it is done' }[e.for] ?? ''}.`); // prettier-ignore
+    case 'opened a shop':
+      return up(`${e.name} has opened ${a(SHOP(e.what))} in ${name(e.node)}.`);
     case 'took over the boat':
       return up(`${e.name} in ${name(e.node)} looks after ${e.of ? `the boat of ${e.of}, who is away` : 'a boat that nobody had any more'}${e.what ? ', or what the sea has left of it' : ''}.`); // prettier-ignore
     case 'left with the debt':

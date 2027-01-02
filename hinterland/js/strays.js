@@ -176,7 +176,8 @@ export class Strays {
       if (
         a.kind === 'stray' &&
         a.holdAt &&
-        !this.folk.person(a.holder)?.gone &&
+        this.folk.person(a.holder) &&
+        !this.folk.person(a.holder).gone &&
         (!a.over || this.w.day - a.over < 1.5)
       )
         yield { key: 'holder' + a.id, at: a.holdAt, a, n: this.w.node(a), role: 'holder' };

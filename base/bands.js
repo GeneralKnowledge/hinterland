@@ -33,6 +33,7 @@ const YOUNG = ['Wren', 'Pip', 'Ansel', 'Tilly', 'Moss', 'Edda', 'Robin', 'Hob', 
   MOST = 6, // bands on the whole map, as long as nobody falls out with their own; whoever lives alone or with their own family has places beside those (hermits.js)
   OVER = 8, // and when they do
   FULL = 15, // people in one
+  MANY = 60, // people in a place of the usual size: where there are fewer, fewer leave
   FAR = 2700, // how far somebody walks to find them
   BEFORE = 150, // days the first ones have been out there when the world begins
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
@@ -243,8 +244,10 @@ export class Bands {
       real = residents.at(node);
     let who = null;
     if (real) {
-      // one of those who live there: whoever has least to stay for
-      const l = real.filter(p => p.free && p.adult);
+      // one of those who live there: whoever has least to stay for. Nobody walks out on a husband or a wife because of a story, or because it is quiet there.
+      const all = real.filter(p => p.free && p.adult),
+        alone = all.filter(p => !p.tied),
+        l = alone.length || why === 'followed' || why === 'empty' ? alone : all;
       if (!l.length) return null;
       who = l.reduce((a, p) => (p.bread + p.coin / 8 < a.bread + a.coin / 8 ? p : a));
     }
@@ -343,7 +346,8 @@ export class Bands {
       // whatever else has happened there these last days, and somebody cannot get over
       over = this.trade.ledger ? this.#over(n) : null,
       go = 0.0006 + 0.02 * N.hunger + (robbed ? 0.01 : 0) + (few ? 0.004 : 0) + (heard ? 0.005 : 0) + (over ? 0.012 : 0); // prettier-ignore
-    if (N.folk < 4 || this.r() > go) return;
+    // it is people who leave, and not places: where a few live, fewer go
+    if (N.folk < 4 || this.r() > go * Math.min(1.5, N.folk / MANY)) return;
     const why =
         over && this.r() < 0.7
           ? over.why

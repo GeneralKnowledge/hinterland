@@ -20,10 +20,16 @@ export const num = id => [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt
 class Somebody {
   #o;
   #at;
-  constructor(id, at, o) {
+  #when;
+  constructor(id, at, o, when) {
     this.id = id;
     this.#at = at;
     this.#o = o;
+    this.#when = when;
+  }
+  // Whoever went away or died only just now can still be asked for by name; later nobody has them, as in a game that was put away and opened again.
+  get had() {
+    return !!this.#now || (this.left !== undefined && this.left === this.#when());
   }
   get real() {
     return true;
@@ -72,6 +78,7 @@ class Somebody {
   dies(how) {
     if (!this.#now) return;
     this.why = 'dead';
+    this.left = this.#when();
     this.#at.goes?.(this.id, 'dead', how);
   }
   // Eighteen or older, as far as anybody knows. Who is not is never the one something brutal is done to.
@@ -85,12 +92,17 @@ class Somebody {
   get free() {
     return !!this.#now && (this.#at.free?.(this.id) ?? true);
   }
+  // Is there a husband or a wife in the same house?
+  get tied() {
+    return !!this.#now && (this.#at.tied?.(this.id) ?? false);
+  }
   get gone() {
     return this.#now ? undefined : (this.why ?? 'gone');
   }
   set gone(why) {
     if (!this.#now) return;
     this.why = why;
+    this.left = this.#when();
     this.#at.goes?.(this.id, why);
   }
 }
@@ -106,7 +118,7 @@ export class Residents {
     this.known = new Map();
   }
   // at: { at(node) => the ids of the grown people there, or null if it knows nothing of the place; of(id) => { name, node, house, coin, bread, care?, post? } or
-  //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); hurt(id, how much): somebody has wronged them;
+  //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); tied(id): somebody they are married to lives with them; hurt(id, how much): somebody has wronged them;
   //   tie(id, id): 0 to 1; kin(id) => the ids of their household; own: true where the place has a life of its own, in which people hide things and
   //   steal by themselves;
   //   self(id) => what goes with them: { age, sex, kind, bold, hues, kin: { id: 'wed' | 'parent' | 'child' | 'sibling' | 'house' }, names: { id: what those of kin are called, if person() does not know all of them (children) }, own: whatever only that
@@ -118,11 +130,13 @@ export class Residents {
   }
   #is(id, at, o) {
     let p = this.known.get(id);
-    if (!p) this.known.set(id, (p = new Somebody(id, at, o)));
+    if (!p) this.known.set(id, (p = new Somebody(id, at, o, () => this.trade.s.t)));
     return p;
   }
   person(id) {
-    if (this.known.has(id)) return this.known.get(id);
+    const old = this.known.get(id);
+    if (old?.had) return old;
+    if (old) this.known.delete(id);
     for (const { at } of this.from) {
       const o = at.of(id);
       if (o) return this.#is(id, at, o);
@@ -302,7 +316,7 @@ export class Residents {
   #meets(id, node, past, again) {
     const { lives } = this.trade,
       place = this.trade.node[node]?.name,
-      here = Object.keys(past?.kin ?? {}).filter(k => k !== id && this.person(k)?.node === node);
+      here = Object.keys(past?.kin ?? {}).filter(k => k !== id && this.person(k)?.node === node && !this.person(k).gone); // prettier-ignore
     if (here.length) {
       const near = here.filter(k => CLOSE.has(past.kin[k][0]));
       for (const k of near.slice(0, 4)) if (!this.#own(k)) lives.happened({ who: [k], thing: past.name, did: 'held', came: 1, relief: 0.5, good: 0.4, place }); // prettier-ignore

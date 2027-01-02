@@ -295,12 +295,12 @@ export class Inns {
       else if (w.seen > ENOUGH && !this.near(e.at.x, e.at.z, APART) && trade.r('inns') < 0.04) this.#begin(e);
     }
   }
-  // Which roads have been bad lately, as people tell each other over a mug: the names of the places they lead past, the worst first.
-  bad() {
+  // Which roads have been bad lately, as people tell each other over a mug round there: the names of the places they lead past, the worst first.
+  bad(at) {
     const { trade } = this,
-      l = Object.entries(trade.s.risk ?? {})
-        .filter(([, v]) => v > 0.15)
-        .sort((a, b) => b[1] - a[1])
+      l = Object.entries(trade.roadword.at(trade.nearNode(at).id) ?? {})
+        .filter(([, v]) => v[0] > 0.15)
+        .sort((a, b) => b[1][0] - a[1][0])
         .map(([i]) => trade.nearNode(trade.on(+i, trade.ways[i].long / 2)).name);
     return [...new Set(l)].slice(0, 3);
   }

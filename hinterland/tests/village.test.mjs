@@ -285,7 +285,8 @@ test('the healer is spoken of as each of them sees it, and comes to them only wh
       if (/witch/.test(o.text)) assert.ok(L.feel(p, id) < 0);
       said.add(/witch/.test(o.text) ? 'witch' : 'healer');
     }
-    for (const e of b.w.events.filter(x => x.kind === 'healed'))
+    // that somebody was sent for is forgotten sooner than that it helped
+    for (const e of b.w.events.filter(x => x.kind === 'healed' && x.day > b.day - 24))
       assert.ok(b.w.events.some(x => x.kind === 'sentfor' && x.who.includes(e.to) && x.day <= e.day));
   }
   assert.equal(said.size, 2, [...said].join());

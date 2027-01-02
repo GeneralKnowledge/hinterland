@@ -14,6 +14,7 @@
 import { heaven } from './climate.js';
 import { Post } from './letters.js';
 import { hash } from './random.js';
+import { sits } from './households.js';
 
 const YEAR = 96,
   FAST = 34000, // metres in a day, about fifteen times a cart
@@ -61,8 +62,7 @@ export class Loft {
   }
   // Whoever has the work now: somebody else may have had it before them (js/thousand.js).
   get keeper() {
-    const g = this.trade.s.thousand?.[this.node]?.gen?.[KEEPER];
-    return `${this.node}:${KEEPER + 1}${g ? `.${g}` : ''}`;
+    return sits(this.trade, this.node, KEEPER);
   }
   get at0() {
     return this.trade.node[this.node];

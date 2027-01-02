@@ -35,6 +35,8 @@ export class Owns {
   constructor(trade) {
     Object.assign(this, { trade, from: {}, books: {} });
     trade.lives.renamed = (a, b) => this.renamed(a, b);
+    // what it was all about is not forgotten before it is settled
+    trade.ledger?.waits?.('owns', () => (trade.s.owns?.words ?? []).filter(w => w.what !== 'a kindness' && w.e != null).map(w => w.e)); // prettier-ignore
   }
   get s() {
     return (this.trade.s.owns ??= { words: [], stood: {}, left: {}, yours: [] });
@@ -408,7 +410,8 @@ export class Owns {
   }
   // p gives q their word. why: the deed it comes of.
   promises(p, q, { what, n, days, why }) {
-    const e = this.#note('gave their word', q, { by: p.id, name: p.name, to: q.id, of: q.name, what, n, w: 1, why }),
+    // remembered for as long as it can be owed, or nobody would know at the end what it was for
+    const e = this.#note('gave their word', q, { by: p.id, name: p.name, to: q.id, of: q.name, what, n, w: 2, why }),
       w = { by: p.id, to: q.id, what, n, until: floor(this.trade.day) + days, e: e?.id, name: p.name, of: q.name, node: q.node, house: q.house }; // prettier-ignore
     this.s.words.push(w);
     return w;
@@ -458,7 +461,7 @@ export class Owns {
     if (this.#dead(w.by)) {
       // and owed by those who are left, who have some days for it
       const k = this.#heir(w.by, ...(w.from ?? []));
-      if (!k || k.id === w.to) return void (out(), k || this.#ends(w, 'debtor'));
+      if (!k || k.id === w.to) return void (out(), this.#ends(w, k ? 'one house' : 'debtor'));
       const e = this.#note('has it to pay now', k, { who: k.id, name: k.name, mind: w.to, of: w.of, for: w.name, what: w.what, n: w.n, w: 1, why: because(w.e) }); // prettier-ignore
       return void Object.assign(w, { by: k.id, name: k.name, from: [k.house, k.node], until: max(w.until, day + 24), e: e?.id ?? w.e }); // prettier-ignore
     }
@@ -481,11 +484,11 @@ export class Owns {
     this.word(p.id, false, q.id);
   }
 
-  // Nobody will pay that any more. why: 'debtor' or 'lender' where one of them is dead and has left nobody, 'away' where it has been waited for long enough.
+  // Nobody will pay that any more. how: 'one house' where it is theirs now who were to have it, 'debtor' or 'lender' where one of them is dead and has left nobody, 'away' where it has been waited for long enough.
   #ends(w, how) {
     const { trade } = this,
       n = trade.node[w.node];
-    if (n) trade.note('never to be paid', n, { node: w.node, mind: w.to, name: w.name, of: w.of, how, what: w.what, n: w.n, w: how === 'lender' ? 0 : 1, why: because(w.e) }); // prettier-ignore
+    if (n) trade.note('never to be paid', n, { node: w.node, mind: w.to, name: w.name, of: w.of, how, what: w.what, n: w.n, w: how === 'lender' || how === 'one house' ? 0 : 1, why: because(w.e) }); // prettier-ignore
   }
 
   // ---------------------------------------------------------------- whoever is playing

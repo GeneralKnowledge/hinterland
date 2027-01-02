@@ -92,6 +92,10 @@ class Somebody {
   get free() {
     return !!this.#now && (this.#at.free?.(this.id) ?? true);
   }
+  // Is there a husband or a wife in the same house?
+  get tied() {
+    return !!this.#now && (this.#at.tied?.(this.id) ?? false);
+  }
   get gone() {
     return this.#now ? undefined : (this.why ?? 'gone');
   }
@@ -114,7 +118,7 @@ export class Residents {
     this.known = new Map();
   }
   // at: { at(node) => the ids of the grown people there, or null if it knows nothing of the place; of(id) => { name, node, house, coin, bread, care?, post? } or
-  //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); hurt(id, how much): somebody has wronged them;
+  //   null; pay(id, n) and feed(id, n): into their house, or out of it; goes(id, why); free(id); tied(id): somebody they are married to lives with them; hurt(id, how much): somebody has wronged them;
   //   tie(id, id): 0 to 1; kin(id) => the ids of their household; own: true where the place has a life of its own, in which people hide things and
   //   steal by themselves;
   //   self(id) => what goes with them: { age, sex, kind, bold, hues, kin: { id: 'wed' | 'parent' | 'child' | 'sibling' | 'house' }, names: { id: what those of kin are called, if person() does not know all of them (children) }, own: whatever only that

@@ -482,7 +482,9 @@ export class Ripples {
     const { L, b, r } = this;
     if (x.end || (b.day - x.day) % 8) return;
     if (x.place && !this.#houses(x.place).length) return void (x.end = true);
-    for (const q of this.#near(x.by && b.is(x.by) ? x.by : (L.judge() ?? x.folk[0]))) if (x.folk.length < 12 && !x.folk.includes(q) && this.c('settles') < 0.05) x.folk.push(q); // prettier-ignore
+    const among = x.by && b.is(x.by) ? x.by : (L.judge() ?? x.folk[0]);
+    if (!among) return void (x.end = true); // nobody is left who does it
+    for (const q of this.#near(among)) if (x.folk.length < 12 && !x.folk.includes(q) && this.c('settles') < 0.05) x.folk.push(q); // prettier-ignore
     x.folk = x.folk.filter(q => b.is(q));
     if (!x.stays && b.day - x.day > 40) {
       if (x.folk.length < 4) return void (x.end = true);

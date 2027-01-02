@@ -34,6 +34,7 @@ export function residents(g, trade) {
       pay: (id, n) => village.into(id, 'coin', n),
       feed: (id, n) => village.into(id, 'bread', n),
       free: id => village.L.mayGo(id),
+      tied: id => (q => !!q && village.L.home(q) === village.L.home(id))(village.L.kin.wed(id)),
       goes: (id, why, how) => village.goes(id, why, how),
       // as they have said it this morning, and from tomorrow on
       ails: node => (OWN.includes(node) ? (trade.s.sick?.[node]?.n ?? 0) : null),

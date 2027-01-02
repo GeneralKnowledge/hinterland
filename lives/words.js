@@ -298,6 +298,7 @@ Object.assign(WORDS, {
   rivals: () => ['S', ' and ', 'O', ' are after the same person, and both know it'],
   refusedhand: () => ['S', ' told ', 'O', ' to stop coming by'],
   forbadematch: e => ['S', ' forbade ', 'O', { 'the family': ' to marry into that family', 'the purse': ' to marry into a house with nothing in it' }[e.more?.for] ?? ' to marry somebody'], // prettier-ignore
+  nolonger: () => ['S', ' had waited long enough for ', 'O', ', and does not wait any more'],
   relented: () => ['S', ' gave way, and let ', 'O', ' marry after all'],
   eloped: () => ['S', ' and ', 'O', ' went off in the night and married, and asked nobody'],
   passedover: () => ['S', ' married somebody else, and ', 'O', ' had hoped for it'],

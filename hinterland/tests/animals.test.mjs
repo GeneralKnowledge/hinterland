@@ -14,11 +14,18 @@ const { World } = await import('base/world.js'),
   { Village } = await import('hinterland/js/village.js');
 const ALL = ['hen', 'cock', 'chick', 'cow', 'goat', 'sheep', 'dog', 'cat'],
   { set } = shire(-1, 1);
-const land = (days = 130, state) => {
-  const w = new World(set, 4, state, 0); // a world in which nobody goes hungry in the first 130 days
+const land = (days = 130, state, seed = calm) => {
+  const w = new World(set, seed, state, 0);
   if (!state) w.advance(days);
   return w;
 };
+// a world in which nobody goes hungry in the first 130 days: whether they have animals or not, it is the same
+let calm = 0;
+for (let same = false; !same && calm < 40;) {
+  calm++;
+  same = [null, () => ALL].map(f => ((herding.of = f), JSON.stringify(land().s))).every((t, i, l) => t === l[0]);
+}
+herding.of = null;
 const busy = w => Object.keys(w.s.places).filter(id => herd(w, id).length > 4);
 const village = (seed = 5, day = 260) => {
   const g = { day, date: () => g.day, st: { seed, bag: { food: 3, wood: 0, coin: 400 } }, shell: { aside: l => l.start(), play() {} }, woods: { people: { list: [] } } }; // prettier-ignore
@@ -671,7 +678,7 @@ test('a dog goes out with its person, a dog waits by a grave, a cat hunts and ri
 });
 
 test('a city has cats that gather on its wall towards evening, and a stray that can be taken in', async () => {
-  const { CityPets } = await import('hinterland/js/pets.js');
+  const { CityPets, CATS } = await import('hinterland/js/pets.js');
   const put = [];
   let part = 0.3,
     taken = null;
@@ -687,7 +694,7 @@ test('a city has cats that gather on its wall towards evening, and a stray that 
   };
   const pets = new CityPets(g);
   for (let i = 0; i < 50; i++) pets.update(0.1);
-  assert.equal(pets.cats.length, 6);
+  assert.equal(pets.cats.length, CATS);
   part = 0.6;
   g.st.x = g.st.z = -50;
   for (let i = 0; i < 600; i++) pets.update(0.1);
@@ -797,4 +804,36 @@ test('the shore has crabs that dig in, turtles haul up by night, and the night h
   date = 0.8;
   for (let i = 0; i < 20; i++) roost.update(0.1);
   assert.equal([...s.l].filter(b => b.kind === 'moth').length, 8);
+});
+
+test('the old feed the strays and the pigeons, less when the city is hungry, and the healer feeds the wood', async () => {
+  const { Feeders, rounds, MANY } = await import('hinterland/js/feeders.js');
+  assert.deepEqual([rounds(0).length, rounds(0.4).length, rounds(0.8).length], [2, 1, 0]);
+  const folk = Array.from({ length: 60 }, (_, i) => ({ i, job: i % 7 ? 'weaver' : 'guard', home: { x: i, z: 2 }, p: { born: i % 3 ? -30 : -55 } }));
+  const city = { name: 'x', at: { x: 100, z: 0 }, folk, site: { place: () => ({}), from: (p, u, v) => [u, v] }, trade: { s: { nodes: { x: { hunger: 0 } } } }, hours: { at: () => false } };
+  const f = new Feeders(city);
+  assert.equal(f.who.length, MANY);
+  assert.ok(f.who.every(m => m.p.born <= -50 && m.job !== 'guard'));
+  assert.equal(f.has(f.who[0]).length, 2);
+  assert.equal(f.has(folk[1]), null);
+  assert.equal(f.has(f.who[0])[0].next(0, {}).act, 'scatter');
+  // whoever is dead comes no more, and their place is still waited at
+  f.who[0].p.dead = true;
+  assert.equal(f.has(f.who[0]), null);
+  assert.ok(f.spots(3.55).length === MANY && f.spots(3.55).every(s => s.due && !s.here));
+  const { Visitors } = await import('hinterland/js/feeding.js');
+  const l = new Set(),
+    g = { smalls: { put: (kind, x, y, z, yaw, o) => { const b = { kind, x, y, z, yaw, ...o }; l.add(b); return b; }, take: b => l.delete(b) } }, // prettier-ignore
+    v = new Visitors(g, { h: () => 0 }, () => null),
+    feed = { x: 0, z: 0, windows: [[0.6, 0.64]] },
+    far = { x: 40, z: 0 };
+  v.update(0.1, feed, 0.3, far);
+  assert.equal(l.size, 0);
+  for (let i = 0; i < 400; i++) v.update(0.1, feed, 0.62, far);
+  const s = [...l].filter(b => b.kind === 'squirrel');
+  assert.ok(s.length === 3 && s.every(b => Math.hypot(b.x, b.z) < 2.5));
+  for (let i = 0; i < 20; i++) v.update(0.1, feed, 0.62, { x: 1, z: 0 });
+  assert.ok(s.every(b => Math.hypot(b.x - 1, b.z) > 3));
+  v.update(0.1, feed, 0.9, far);
+  assert.equal(l.size, 0);
 });

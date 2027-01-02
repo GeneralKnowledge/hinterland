@@ -106,3 +106,36 @@ test('ties: over several villages families hand things on, people are refused, a
   }
   for (const k of ['handeddown', 'rivals', 'plotted']) assert(n[k] > 0, k);
 });
+test('ties: whoever was left by a wife or a husband waits, for years, and not for ever', () => {
+  let n = 0;
+  for (let seed = 1; seed < 9 && n < 2; seed++) {
+    const L = village(seed),
+      { b } = L,
+      q = L.grown().find(q => L.kin.wed(q) && L.home(L.kin.wed(q)) === L.home(q) && L.mayGo(q)),
+      p = q && L.kin.wed(q);
+    if (!p || L.age(p) > 50) continue;
+    L.goesOff(q, 'wild');
+    for (let i = 0; i < 96; i++) L.step();
+    if (!b.is(p) || !L.home(p)) continue;
+    assert.equal(L.kin.wed(p), q, 'a year is not long enough');
+    for (let i = 0; i < 4.3 * 96 && b.is(p) && L.home(p) && L.kin.wed(p) === q; i++) L.step();
+    if (!b.is(p) || !L.home(p)) continue;
+    assert.notEqual(L.kin.wed(p), q);
+    const e = b.w.events.find(e => e.kind === 'nolonger' && e.by === p);
+    assert.ok(e && e.to === q && e.n >= 1);
+    assert.ok(WORDS.nolonger);
+    assert.ok(L.comesHome(q, L.at.town), 'and whoever comes back after that still finds a roof');
+    assert.deepEqual(check(b.w), []);
+    n++;
+  }
+  assert.ok(n > 0);
+});
+test('more: a custom ends once everybody who kept it is gone, and there is nobody who judges', () => {
+  const L = village(5),
+    { b } = L;
+  L.judge = () => null;
+  const x = { e: b.w.events[0].id, root: b.w.events[0].id, kind: 'roof', what: 'a rule', by: null, place: L.at.town, day: b.day, folk: [] }; // prettier-ignore
+  L.ripples.r.use.push(x);
+  for (let i = 0; i < 9; i++) L.step();
+  assert.ok(x.end);
+});

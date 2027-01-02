@@ -80,6 +80,10 @@ export const houseOf = (p, n) =>
 
 const ROUND = 120, // metres: further off nobody sees whether somebody goes round a tree
   CLOSE = 60, // or through somebody else
+  // whoever sits has their knees before them, and whoever has a tub has the tub; two at these stand in each other's arms
+  LOW = /^(sit|kneel|darns|beg)/,
+  SPREAD = /^(rub|treads|sleeping)/,
+  PAIR = /^(hugs|shakeshands|armwrestles)/,
   THINKS = 3, // while the game is thrifty all is thought through for one picture in so many (#haste)
   APART = 60; // or whether anybody has moved in this very picture (#haste)
 let turns = 0;
@@ -861,8 +865,9 @@ export class People {
         minds = o.d < CLOSE,
         w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
           y: o.y,
-          r: o.rig ? 0.9 : o.rides ? 0.7 : o.sprawls ? 0.5 : 0.27,
+          r: o.rig ? 0.9 : o.rides ? 0.7 : o.sprawls || SPREAD.test(o.act) ? 0.5 : o.sit || o.seat || LOW.test(o.act) ? 0.42 : 0.27,
           going,
+          close: PAIR.test(o.act),
           of,
           heavy: !!o.rig,
           firm: !!o.march || (p => p.job === 'guard' && !o.party)(o.p),

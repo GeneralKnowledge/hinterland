@@ -3,7 +3,9 @@
 //   const weave = new Weave({ shut })             shut(x, z, y): a wall is there
 //   weave.begin(now)
 //   weave.put(id, x, z, { r, going, of, heavy, minds, y })   everybody and everything near. going: may be moved, r: half as wide as they are,
+//                                                 close: two who are at something together, who may touch,
 //                                                 of: whose company they are in, firm: who steps aside for hardly anybody, as a guard does, heavy: a cart, minds: false for whoever is too far off to matter
+// Those who stand there do not stand in each other either: whoever came last, or was put there, keeps a step beside whoever was there before.
 //   weave.step() -> then weave.of(id) -> [x, z, turn]   for each that is going
 //
 // Two who will meet push each other aside the harder the sooner that is: not how near they are counts, but how long it is until they touch. That is
@@ -19,6 +21,7 @@ const { max, min, sqrt, exp, floor, atan2 } = Math,
   SOON = 3, // seconds before two touch from which on they mind it (their tau0)
   HARD = 1.5, // their k
   MOST = 1.5, // metres beside where they should be
+  ROOM = 1.2, // and so far to stand beside whoever is standing there already
   BACK = 1.1, // how strongly they are drawn there again
   LOOK = 9; // at most so many of the nearest are minded
 // How far to the right of a straight line somebody is who comes by here: up to some 40 cm, never the same as the one behind. The same place and the
@@ -55,7 +58,7 @@ export class Weave {
     id,
     x,
     z,
-    { r = 0.27, going = false, of = null, heavy = false, minds = true, firm = false, y = 0 } = {},
+    { r = 0.27, going = false, of = null, heavy = false, minds = true, firm = false, close = false, y = 0 } = {},
   ) {
     let o = this.who.get(id);
     const dt = o ? this.now - o.now : 0;
@@ -73,6 +76,9 @@ export class Weave {
           amp: 0,
           fx: 0,
           fz: 0,
+          rx: 0,
+          rz: 0,
+          still: null,
           turn: 0,
           px: x,
           pz: z,
@@ -94,6 +100,7 @@ export class Weave {
     o.heavy = heavy;
     o.minds = minds;
     o.firm = firm;
+    o.close = close;
     this.all.push(o);
     // where they are drawn is what the others see
     const i = floor((x + o.ox) / CELL) * 100003 + floor((z + o.oz) / CELL),
@@ -189,6 +196,41 @@ export class Weave {
     }
     return [ax, az];
   }
+  // Where somebody stands who would otherwise stand in somebody else: a little further off, and there they stay until they go on.
+  #stands(o, x, z, dt) {
+    const { D, Q } = this,
+      n = this.#near(o, x, z);
+    let ax = 0,
+      az = 0;
+    for (let m = 0; m < n; m++) {
+      const q = Q[m],
+        need = o.r + q.r + 0.03;
+      if (D[m] >= need || q.close || Math.abs(q.y - o.y) > 1) continue;
+      // whoever was there first stays; whoever only goes by is no reason to move
+      if (q.going && (q.still === null || q.still > o.still || (q.still === o.still && q.tag + q.r <= o.tag + o.r))) continue; // prettier-ignore
+      let dx = x - q.x - q.ox,
+        dz = z - q.z - q.oz;
+      if (D[m] < 0.02) ((dx = Math.cos(o.tag)), (dz = Math.sin(o.tag)));
+      const l = span(dx, dz) || 1,
+        k = min(1, (need - D[m]) * 4 + 0.15);
+      ax += (dx / l) * k;
+      az += (dz / l) * k;
+    }
+    if (!ax && !az) return;
+    const l = max(1, span(ax, az)),
+      rx = o.rx + (ax / l) * 0.5 * dt,
+      rz = o.rz + (az / l) * 0.5 * dt;
+    if (span(rx, rz) > ROOM || this.shut?.(o.x + rx, o.z + rz, o.y)) {
+      // no room on that side: round it
+      const t = o.tag % 2 ? 1 : -1,
+        sx = o.rx - (az / l) * t * 0.5 * dt,
+        sz = o.rz + (ax / l) * t * 0.5 * dt;
+      if (span(sx, sz) < ROOM && !this.shut?.(o.x + sx, o.z + sz, o.y)) ((o.rx = sx), (o.rz = sz));
+      return;
+    }
+    o.rx = rx;
+    o.rz = rz;
+  }
   step() {
     const dt = min(0.1, this.dt);
     if (dt <= 0) return;
@@ -206,6 +248,14 @@ export class Weave {
       const v = span(o.vx, o.vz),
         x = o.x + o.ox,
         z = o.z + o.oz;
+      if (v > 0.35) {
+        o.still = null;
+        o.rx *= max(0, 1 - 1.5 * dt);
+        o.rz *= max(0, 1 - 1.5 * dt);
+      } else if (v <= 0.25) {
+        o.still ??= this.now;
+        if (o.minds && !o.close && o.tag % 2 === this.turn) this.#stands(o, x, z, 2 * dt);
+      }
       // each looks about them every other time only
       if (v <= 0.25 || !o.minds) o.fx = o.fz = 0;
       else if (o.tag % 2 === this.turn) {
@@ -220,8 +270,8 @@ export class Weave {
       // nobody walks along a ruler: what draws them back is not the line, but a place that strays from side to side of it
       o.amp += ((v > 0.35 ? (o.heavy ? 0.4 : 1) : 0) - o.amp) * min(1, dt * 1.2);
       const by = o.amp > 0.01 ? (o.amp * drift(o.tag, o.x, o.z)) / (v || 1) : 0;
-      ax = ax * k - BACK * (o.ox + o.vz * by) - 2.1 * o.ux;
-      az = az * k - BACK * (o.oz - o.vx * by) - 2.1 * o.uz;
+      ax = ax * k - BACK * (o.ox - o.rx + o.vz * by) - 2.1 * o.ux;
+      az = az * k - BACK * (o.oz - o.rz - o.vx * by) - 2.1 * o.uz;
       o.ax = ax;
       o.az = az;
     }
@@ -305,6 +355,11 @@ export class Weave {
     o.z += o.oz;
     o.ox = o.oz = 0;
     return by;
+  }
+  // By how much somebody is drawn beside where they should be, for whatever follows them: [dx, dz].
+  aside(id) {
+    const o = this.who.get(id);
+    return o && this.now - o.now < 0.3 ? [o.ox, o.oz] : [0, 0];
   }
   // Anybody within r of a place.
   any(id, x, z, r) {

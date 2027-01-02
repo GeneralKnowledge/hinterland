@@ -214,7 +214,12 @@ export class Shops {
       for (const c of this.#hands(o.c, i).slice(0, 2)) if (!list.some(q => q.p === c.p)) list.push(c);
     const pupil = this.#pupil(i);
     if (pupil) list.push(pupil);
-    return follows(list, { custom: HOUSES[i] ? 1 : this.custom(o.c, 0), price, old: was.how === 'retired', r: () => this.r() });
+    return follows(list, {
+      custom: HOUSES[i] ? 1 : this.custom(o.c, 0),
+      price,
+      old: was.how === 'retired',
+      r: () => this.r(),
+    });
   }
   // Who has learned something and waits for a bench.
   #hands(c, not) {
@@ -286,7 +291,14 @@ export class Shops {
     delete o.ap;
     for (const [p, , , from] of learn) if (houses.has(p) && houses.homes[from]?.f.length && houses.of.get(p) !== from) houses.joins(p, from); // prettier-ignore
     if (HOUSES[i]) return; // there is somebody there again within days, and nobody makes anything of it
-    this.#note('closed the shop', { name: was.name, soul: this.city.id(was.p), what: o.c, how: was.how, for: why, w: 1 });
+    this.#note('closed the shop', {
+      name: was.name,
+      soul: this.city.id(was.p),
+      what: o.c,
+      how: was.how,
+      for: why,
+      w: 1,
+    });
   }
   // Too old for it.
   retires(i, p) {

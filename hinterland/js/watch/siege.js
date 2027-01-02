@@ -22,7 +22,7 @@ export class Reel {
     g.arena.start(kind);
     this.at = [...g.arena.at];
     // where a stone comes down the ground shakes for whoever stands near
-    const E = g.arena.battle.engines,
+    const E = g.arena.battle.engines ?? {},
       was = E.onLands;
     E.onLands = (o, down) => {
       was?.(o, down);
@@ -52,11 +52,13 @@ export class Reel {
       { arena, st } = g;
     if (dt) this.lens?.note();
     if (!arena.battle || this.over) return ((this.over = true), this.words);
-    this.pace += ((q.slow ?? 1) - this.pace) * (1 - exp(-dt * 7));
+    const slow = typeof q.slow === 'function' ? q.slow(this.S, this.t, arena.battle) : q.slow;
+    this.pace += ((slow ?? 1) - this.pace) * (1 - exp(-dt * 7));
     const secs = dt * this.pace,
       n = max(1, ceil(secs / 0.05 - 0.01));
     for (let i = 0; i < n; i++) {
-      Object.assign(st, { x: this.at[0], z: this.at[1], hp: 1, pitch: 0 });
+      const on = arena.scene?.aside ?? { x: this.at[0], z: this.at[1] }; // nobody runs through whoever is playing, even unseen
+      Object.assign(st, { x: on.x, z: on.z, hp: 1, pitch: 0 });
       g.update(secs / n);
     }
     this.t += dt;

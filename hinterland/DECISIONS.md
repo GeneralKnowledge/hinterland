@@ -962,3 +962,18 @@ up the ladders".
   Order comes up through the towers.
 - **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
 - Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.
+
+## One fight instead of a battle (2 January 2027)
+
+Reuben: "if two armies meet, they could possibly agree to a one-on-one fight between two people", "massively superior armies are much less likely to take that deal. Sometimes it would", and for how it looks the
+spear in the shield, the shield dropped, the second spear that goes by the head, the leap, the sword drawn in the air.
+
+- **Both have to want it.** Each side weighs how the battle would end against how the two would end, as it sees them, and what a battle would cost its own people. Just and tired rulers lean to it, hatred and numbers
+  against it. Over twelve worlds armies that were alike agreed about one time in three, armies twice as strong one in five, and among forty meetings of anything stronger than that it happened three times.
+- **A whole war hangs on it only when both are tired.** At first it did every time, and most wars were over in a week. Now one army goes home and the war goes on, until they have had enough.
+- **A town that loses it opens its gates**: nothing burns, less is taken. A city pays, and the war is over.
+- **Whoever could have won the battle may go back on it**, if they are strong and their ruler is not just. Every side thinks less of them for it.
+- **The leap is not a film.** It comes of a spear that flies, a shield that is really in its way and a blade that really gets there. Somebody less good is hit by the second spear, or does not get to leap, and then it is
+  a fight with swords.
+- **Where somebody can see it, the bodies decide**, and the trade is told who stood at the end. Where nobody does, a curve fitted to such fights does.
+- Not done: whoever is playing cannot step forward themselves yet.

@@ -801,7 +801,9 @@ export class People {
     // whoever has nobody to fight wears what they fight with (sheathed.js)
     for (const o of list)
       if (!o.piece)
-        o.calm = (!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act)));
+        o.calm =
+          (o.sheathed && 'blade') ||
+          ((!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act))));
     this.onPlaced?.(list, dt);
     if (spare.thrifty && !apart && !this.onDrawn && !this.shown && !this.fray.size)
       this.#drawn(list, dt, since);
@@ -996,7 +998,8 @@ export class People {
     if (!this.lying.some(l => l.how.p === p && l.how.world === world && !l.pose && !l.bones && !l.old))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
     // and whoever is still falling goes on falling
-    if (ends?.T && this.lying.at(-1)?.how.p === p) this.lying.at(-1).ends = ends;
+    if ((ends?.T || ends?.way?.name === 'chokes') && this.lying.at(-1)?.how.p === p)
+      this.lying.at(-1).ends = ends;
     // whoever has lain there for a while stays as they were, only that it goes out of them
     if (mixes && this.lying.at(-1)?.how.p === p)
       Object.assign(this.lying.at(-1).how, { flips, mixes: { ...mixes, kind: DROPS[mixes.kind] ?? mixes.kind, asks: 0, moves: 0, pang: 0 } }); // prettier-ignore
@@ -1242,7 +1245,10 @@ export class People {
     for (const o of this.brawls ? this.list : []) {
       if (o.dead || Math.abs(o.x - p[0]) > 2.5 || Math.abs(o.z - p[2]) > 2.5 || o.world.age(o.p) < 16)
         continue;
-      const hit = this.crowd.solid(o.id)?.line(p, q);
+      // they have moved since the last look too: somebody who runs at it could be past it otherwise, shield and all
+      const f = this.fray.get(o.id),
+        k = f ? (this.beat ?? 0) : 0,
+        hit = this.crowd.solid(o.id)?.line(k ? [p[0] + (f.vx ?? 0) * k, p[1], p[2] + (f.vz ?? 0) * k] : p, q);
       if (hit && hit.k < (best?.hit.k ?? 9)) best = { of: this, who: o, hit };
     }
     return best;
@@ -1260,8 +1266,7 @@ export class People {
   // Something has stuck in their shield. A throwing spear in it drags it down, and before long they let go of it.
   laden(who, kind) {
     const f = this.fray.get(who.id);
-    if (kind === 'dart' && f && !who.man)
-      f.ditch = Math.min(f.ditch > 0 ? f.ditch : 9, 0.5 + 1.6 * Math.random());
+    if (kind === 'dart' && f && !who.man) this.brawls.laden(f);
   }
   // Somebody throws themselves at mark, going that way. Whether they went down.
   tackled(mark, dx, dz) {
@@ -1308,6 +1313,7 @@ export class People {
         !this.friend?.(o)
       )
         this.rouse(o, 'fight');
+    this.beat = Math.min(0.06, dt);
     if (this.brawls) return this.brawls.update(list, dt, st);
     this.hunted = 0;
     const packs = this.packs(at, dt, st);

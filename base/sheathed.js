@@ -221,24 +221,26 @@ export class Worn {
     this.arms = [null, null];
     this.t = this.s = null; // how far weapon and shield are out: 0 worn, 1 in the hand
   }
-  // How far it is for somebody who is calm or not. hurry: a blow falls or comes, there is no time for grace. Returns whether anything is still worn.
+  // How far it is for somebody who is calm or not; calm 'blade': only the weapon is worn, the shield is on the arm. hurry: a blow falls or comes, there is no time for
+  // grace; 2: none at all. Returns whether anything is still worn.
   step(dt, { gear, board, calm, hurry, busy = false }) {
     const w = PLACES[gear] || gear === BOW,
       to = calm ? 0 : 1,
-      go = (v, takes, on) => {
+      arm = calm && calm !== 'blade' ? 0 : 1,
+      go = (v, takes, on, to) => {
         if (v === null) return to;
-        const d = (dt / takes) * (hurry ? 3 : 1);
+        const d = (dt / takes) * (hurry ? (hurry === 2 ? 4.2 : 3) : 1);
         return !on ? v : to ? min(1, v + d) : max(0, v - d / BACK);
       };
     // another weapon altogether; whoever had none a moment ago and needs one now draws it
     if (gear !== this.gear) this.t = this.gear === -1 && !calm ? 0 : null;
-    if (board !== this.board) this.s = this.board === 0 && !calm ? 0 : null;
+    if (board !== this.board) this.s = this.board === 0 && arm ? 0 : null;
     this.gear = gear;
     this.board = board;
     // the shield is on the arm before the hand goes to the sword, and goes back after it
     const was = this.t;
-    this.t = w ? go(this.t, TAKES, !to || !board || this.s === null || this.s > TAKEN + 0.04) : 1;
-    this.s = board ? go(this.s, ROUND, to || !w || was === 0) : 1;
+    this.t = w ? go(this.t, TAKES, !to || !board || this.s === null || this.s > TAKEN + 0.04, to) : 1;
+    this.s = board ? go(this.s, ROUND, arm || !w || was === 0, arm) : 1;
     this.left = busy || (!w && gear >= 0);
     return this.t < 1 || this.s < 1;
   }

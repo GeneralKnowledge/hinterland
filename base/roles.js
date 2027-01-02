@@ -182,7 +182,8 @@ const WHO = 'soul/name', // whoever `name` is
     ],
     ['hit=soul/name place=node', 'closed the shop'],
     ['actor=who|by owner=to place=node', 'taken up|arms found'],
-    [`actor=mind|${WHO}<by hit=to`, 'led to victory'],
+    [`actor=mind|${WHO}<by hit=to`, 'led to victory|settled by two'],
+    ['actor=by hit=to', 'would not settle it|would not abide by it'],
     [`actor=by hit=${WHO}`, 'carried in the wounded'],
     ['from=from place=node', 'sat out the storm|came spoilt'],
     // at court, and among those who set the manners: `by` is what they are called there

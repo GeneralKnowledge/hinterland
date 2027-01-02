@@ -538,6 +538,15 @@ export function told(e, name, when) {
       return up(`${e.name} lost ${LOSS[e.what] ?? `a ${e.what}`} ${e.how === 'a blade' ? `in the fighting near ${e.place}` : e.how === 'the barber' ? `under the saw in ${e.place}` : `to ${e.how} near ${e.place}`}, and lived.`); // prettier-ignore
     case 'led to victory':
       return up(`${e.rank ? 'Commander ' : ''}${e.name}${e.what ? `, who had lost ${LOSS[e.what]},` : ''} led the men of ${by} to victory over ${to} near ${e.place}.${e.n > 2 ? ` That makes ${e.n}.` : ''}`); // prettier-ignore
+    // one against one, for all of them (base/champions.js)
+    case 'settled by two': {
+      const end = e.dead ? `${e.name} killed ${e.of}` : `${e.name} beat ${e.of}, and let ${e.of} live`;
+      return up(`${by} and ${to} met near ${e.place}, and settled it with one fight. ${end}. ${{ war: 'That was the end of the war.', gate: 'The gates did not have to be stormed.' }[e.what] ?? `${up(to)} went home.`} ${e.n - (e.dead ?? 0)} people who stood there are alive.`); // prettier-ignore
+    }
+    case 'would not settle it':
+      return up(`${to} sent ${e.name} out to settle it one against one. ${up(by)} did not want to hear of it.`);
+    case 'would not abide by it':
+      return up(`${by} had given their word that one fight would settle it. ${e.name} won it, and they attacked all the same.`); // prettier-ignore
     case 'honoured':
       return up(`${e.from} hung a medal on ${e.name} for what happened near ${e.place}.`);
     case 'fell in battle':

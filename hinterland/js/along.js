@@ -8,6 +8,7 @@
 import { YEAR } from 'base/world.js';
 import { GROWN } from 'base/brought.js';
 import { hash } from 'base/random.js';
+import { creed, restless } from 'base/bonds.js';
 import { BODY } from './residents.js';
 
 const { floor, hypot, max } = Math,
@@ -113,7 +114,15 @@ export class Along {
         if (d < 2.4) this.#may(l, d, `${c.name}:${BODY + m.id}`, () => this.#poor(s, m.id));
       }
     }
-    for (const q of g.roads.people.list) {
+    // in a city, by the colour of their arms
+    for (const c of g.cities ?? [])
+      for (const q of (c.built && c.people?.list) || []) {
+        const d = q.p.bound === undefined || q.dead || q.fray ? 9 : hypot(q.x - st.x, q.z - st.z),
+          m = d < 2.4 && c.folk?.find(m => m.p === q.p),
+          id = m && c.thousand.mind(m.i);
+        if (id && trade.belongs.of(id)) l.push({ d: d + 0.3, label: `Ask ${q.p.name} whose they are`, act: () => g.errands.talk(() => this.#theirs(id, q.p.name)) }); // prettier-ignore
+      }
+    for (const q of g.edge?.people?.list ?? g.roads.people.list) {
       const at = q.p.at;
       if (!at?.G || q.dead || q.fray) continue;
       const d = hypot(q.x - st.x, q.z - st.z);
@@ -131,6 +140,49 @@ export class Along {
     const p = this.trade.residents.person(id);
     if (!p || p.gone || p.years < GROWN || !f()) return;
     l.push({ d: d + 0.35, label: `Ask ${p.name} to come with you`, act: () => this.g.errands.talk(() => this.#asked(p, f)) }); // prettier-ignore
+  }
+  // ---------------------------------------------------------------- those who belong to somebody
+  // id: as in the book. [[label, f]]: what whoever is playing can do for one of them, wherever they are met; f gives back what is said to it.
+  offers(id) {
+    const { trade } = this,
+      { belongs } = trade,
+      L = belongs.of(id),
+      p = L && trade.residents.person(id),
+      { bag } = this.g.st,
+      l = [];
+    if (!p || p.gone || p.years < 17 || !p.free || !this.brought.room) return l;
+    const { name } = p;
+    if ((bag.coin ?? 0) >= L.price)
+      l.push([`Pay ${L.price} coin for ${name} alone, and take them with you`, () => {
+        if (!belongs.leads(id, 'bought')) return '“They need me here.”';
+        bag.coin -= L.price;
+        this.was.clear();
+        return `${name} looks for something to carry, and there is nothing. “So I simply walk?”`;
+      }]); // prettier-ignore
+    l.push(['“Come with me. Now, while nobody is looking.”', () => {
+      const guard = this.#guard();
+      if (guard) return `“Not so loud.” ${guard} has stopped over there, and is looking at you both.`;
+      if (hash(floor(p.years * 97) + name.length, 5, 2172) > 0.55 * restless(L.faith)) return `“${creed(L.word, 1, 0, hash(name.length, floor(p.years), 2173))} You would not understand it. You belong to nobody.”`; // prettier-ignore
+      if (!belongs.leads(id, 'ran')) return '“I cannot. Not with the small ones here.”';
+      this.was.clear();
+      return `${name} rolls their sleeves up as far as they go, so that one does not see the colour. “Walk as if I were carrying something for you.”`;
+    }]); // prettier-ignore
+    return l;
+  }
+  #guard() {
+    const { st } = this.g;
+    for (const c of this.g.cities ?? [])
+      for (const q of c.people?.list ?? []) if (q.p.job === 'guard' && !q.p.bound && !q.dead && hypot(q.x - st.x, q.z - st.z) < 14) return q.p.name ?? 'A guard'; // prettier-ignore
+    return null;
+  }
+  #theirs(id, name) {
+    const L = this.trade.belongs.of(id);
+    if (!L) return { name, text: [`${name} is nobody’s now.`], replies: [] };
+    return {
+      name: `${name}, one of ${L.word} of ${L.name}`,
+      text: [`“${creed(L.word, L.faith, hash(name.length, 3, 2174), hash(name.length, floor(this.trade.day), 2175))}”`], // prettier-ignore
+      replies: this.offers(id),
+    };
   }
   // Somebody who has nothing. They come if it is bad enough, and if they have no reason not to trust this one.
   #asked(p, f) {

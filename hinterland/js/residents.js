@@ -45,6 +45,18 @@ export function residents(g, trade) {
   // and what some of them believe, where it has a name by now (base/sworn.js)
   if (village?.resident && trade.sworn)
     trade.sworn.also = () => village.L ? followings(village, { [village.L.at.town]: OWN[0], [village.L.at.village]: OWN[1] }) : []; // prettier-ignore
+  // whose land the two villages are on, and who belongs to that house (lives/lords.js), for base/belongs.js
+  if (village?.resident)
+    trade.belongs.add('village', {
+      of(id) {
+        const L = /^p\d+$/.test(id) && village.L,
+          o = L && L.b.is(id) && L.lords.bound(id) && L.lords.of(id),
+          node = o && OWN[L.b.place(id) === L.at.town ? 0 : 1],
+          side = o && trade.s.nodes[node].side,
+          h = o && trade.courts[side]?.c.houses[o.house];
+        return h ? { id: o.house, side, name: `the house of ${o.name}`, node, word: o.word, faith: o.faith, hue: o.hue, price: Math.ceil(L.lords.price(L.home(id)) / Math.min(2, L.b.members(L.home(id)).length)), pay: n => (h.coin += n) } : null; // prettier-ignore
+      },
+    });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
   for (const c of g.cities ?? []) c.pit?.tells(trade.works[c.name]?.pit);
   // the court has to know the households before its first day, for some of them may belong to somebody (base/bound.js)

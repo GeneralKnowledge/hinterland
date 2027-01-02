@@ -1,4 +1,4 @@
-// A city whose people belong to its great houses, as one sees it: LOOK=folder node hinterland/tools/bondlook.mjs [noon] [morning] [evening] [talk] [riot]
+// A city whose people belong to its great houses, as one sees it: LOOK=folder node hinterland/tools/bondlook.mjs [step] [noon] [morning] [evening] [knot] [talk] [riot]
 // The first city is made to have been like that always (base/bound.js). CITY=1: Hartholm. SIZE=1280x720. HOUSE=0,1: before which of the great houses.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -38,7 +38,8 @@ const made = await p.evaluate(CITY => {
   Object.assign(B.s, { old: true, filled: false, law: { by: null, name: null, since: -4000 } });
   B.goes(C.thousand, Math.floor(C.trade.day));
   // to the hour u of the city's day, before the door of a great house: far metres out, side to the side
-  window.before = (u, { far = 9, side = 3, n = 0, up = 0 } = {}) => {
+  window.before = (u, { word, far = 9, side = 3, n = 0, up = 0 } = {}) => {
+    if (word) B.s.word = word;
     const { st } = game,
       stand = (x, z, tx, tz) => {
         game.set({ x, z, yaw: Math.atan2(x - tx, z - tz), pitch: up });
@@ -82,10 +83,19 @@ const look = async name => {
   await p.evaluate(() => (game.update(0.001), game.draw(true)));
   await p.screenshot({ path: path.join(LOOK, name + '.jpg'), type: 'jpeg', quality: 88 });
 };
-for (const [name, u] of Object.entries({ morning: 0.15, noon: 0.33, evening: 0.6 })) {
+for (const [name, u] of Object.entries({
+  morning: 0.15,
+  step: 0.315,
+  noon: 0.365,
+  evening: 0.6,
+  knot: 0.639,
+})) {
   if (!wants(name)) continue;
   for (const n of HOUSES) {
-    const r = await p.evaluate(([u, n]) => before(u, { n }), [u, n]);
+    const r = await p.evaluate(
+      ([u, n, word]) => before(u, { n, word }),
+      [u, n, { step: 'breadfolk', knot: 'the bound' }[name]],
+    );
     say(name !== 'noon' || r.bound > 8, `${name}, house ${n}: ${JSON.stringify(r)}`);
     await look(`${name}-${n}`);
   }

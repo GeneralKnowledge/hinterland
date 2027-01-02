@@ -11,6 +11,7 @@ import { told } from './told.js';
 import { WORTH } from 'base/purses.js';
 import { SWORN, prays } from 'base/sworn.js';
 import { SEAT } from 'base/serfs.js';
+import { creed, hue } from 'base/bonds.js';
 import { YEAR } from 'base/world.js';
 import { W as FW, D as FD, PLOT, ripe } from 'base/stronghold.js';
 import { WORK } from 'base/fieldwork.js';
@@ -21,7 +22,6 @@ const { floor, hypot, sin, cos, atan2, min, max, ceil, abs } = Math,
   SORTS = ['coin', 'food', 'wood'], // what one can have in a bag
   CALL = { coin: 'coin', food: 'food', wood: 'wood' },
   of = (n, k) => (k === 'coin' ? `${n} coin` : `${n} of ${CALL[k]}`),
-  ARMS = [0x7c3a2a, 0x8f7434, 0x3d4f6c, 0x38302c, 0x4a5f3e, 0x62405a],
   WANTS = { strong: 'somebody young, with a strong back', land: 'somebody who has worked the land', craft: 'somebody who can make things with their hands' }, // prettier-ignore
   any = (l, a, b = 0) => l[floor(hash(a, b, 2117) * l.length)];
 export class Brothers {
@@ -246,7 +246,7 @@ export class Brothers {
       Object.assign(b.p, {
         dye: [8, 9, 11][m.i % 3],
         born: floor(m.born / YEAR),
-        bound: ARMS[floor(hash(o.faith.node?.length ?? 1, floor(o.since), 2160) * ARMS.length)],
+        bound: hue(o.id),
         order: o.id,
       });
       let at;
@@ -316,6 +316,7 @@ export class Brothers {
         : o.seat.hard > 0.55 ? '“Of three sheaves, two are theirs. Then they come and ask why there is so little in our pot.”'
         : m.woe > 0.4 ? '“I know how far it is to the trees. I have counted it. That is all, I have only counted it.”'
         : '“They leave us enough, and nobody burns anything down. I only may not go and see my sister.”']); // prettier-ignore
+      replies.push(['“What do you hold with, here?”', () => `“${creed(o.seat.word, seen ? 1 : (o.seat.faith ?? 0.2), hash(m.i, 1, 2161), hash(m.i, floor(this.trade.day), 2162))}”`]); // prettier-ignore
       replies.push(['“A year and a day?”', () => `“Whoever is gone for a year and a day is nobody’s. So they say. ${(o.runs ?? []).length ? `${o.runs.at(-1).n} is counting, wherever that is.` : 'I have not met anybody who is.'}”`]); // prettier-ignore
       replies.push(['“Come with me. I know a way.”', () => {
         if (seen) return `“Not so loud.” ${seen.name} has turned round, and is looking at you both.`;

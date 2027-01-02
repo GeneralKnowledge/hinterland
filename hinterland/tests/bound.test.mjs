@@ -147,7 +147,7 @@ test('what they have on: undyed, and the forearms in the colour of their house',
 
 test('every deed can be told, and says who was what in it', () => {
   const { t, B } = city(),
-    base = { id: 1, day: 3, to: 'throne', by: 'Bale', name: 'Mara', soul: 'meridian:3', of: 'Bale', n: 3, what: 'the kept', why: [], w: 1 }; // prettier-ignore
+    base = { id: 1, day: 3, to: 'throne', by: 'Bale', name: 'Mara', soul: 'meridian:3', of: 'Bale', n: 3, what: 'the bound', stay: 2, why: [], w: 1 }; // prettier-ignore
   for (const kind of [
     'gave their hands',
     'most are bound',
@@ -165,4 +165,28 @@ test('every deed can be told, and says who was what in it', () => {
     assert.ok(roles({ ...base, kind }));
   }
   assert.ok(t && B);
+});
+
+test('they are a people of a kind: well kept for long most of them hold with it, then few run and some stay when they may go', async () => {
+  const { WAYS, WORDS, believes, restless, stays, creed } = await import('base/bonds.js');
+  assert.deepEqual(WORDS, ['breadfolk', 'the bound']);
+  let good = 0.2,
+    bad = 0.7;
+  for (let d = 0; d < 2000; d++) {
+    good = believes(good, { care: 0.8, years: d / 96 });
+    bad = believes(bad, { care: 0.2, hungry: 0.5 });
+  }
+  assert.ok(good > 0.6 && bad < 0.1, `${good} ${bad}`);
+  assert.ok(restless(good) < 0.8 && restless(bad) > 1.1);
+  for (const w of WORDS) for (let i = 0; i < 1; i += 0.05) { assert.ok(WAYS[w].says.includes(creed(w, 1, i, i))); assert.ok(WAYS[w].doubts.includes(creed(w, 0, i, i))); } // prettier-ignore
+  assert.ok(stays(0.9, 0.1) && !stays(0.3, 0.01));
+  const { t, c, B, T } = city();
+  Object.assign(B.s, { old: true, law: { by: null, name: null, since: 0 } });
+  lives(t, 3);
+  const n = B.s.n.bound;
+  B.s.faith = 0.95;
+  const e = B.ends(c.lord ?? { name: 'Bale' });
+  assert.ok(e.stay > 0 && e.stay < n / 2, `${e.stay} of ${n}`);
+  assert.equal(all(T).filter(h => h.lord).reduce((n, h) => n + h.f.length, 0), e.stay); // prettier-ignore
+  assert.ok(!B.strict);
 });

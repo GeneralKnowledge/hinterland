@@ -1,17 +1,17 @@
 // Everybody who belongs to somebody else, whoever that is: the breadfolk and the bound of a great house in a city (bound.js), and those who work the strips of sworn brothers (serfs.js).
 // It is one and the same thing to those it happens to: bread and a roof for their work, no coin, and they may not leave. So there is one door to it for whoever asks, pays or hands
 // somebody over, and nobody else needs to know which of the two it is. Nothing is kept here: who belongs to a house is written with their household, who to an order in its seat.
-//   add(name, at)  whoever else keeps such people: at.of(id) => { id, side, name, node, word, price, pay(n) } or null. pay: coin for them, into the chest of whoever they belong to
-//   lords()        everybody who has people: [{ kind: 'house' | 'order', id, side, name, node, coin, word }]
+//   add(name, at)  whoever else keeps such people: at.of(id) => { id, side, name, node, word, faith, hue, price, pay(n) } or null. pay: coin for them, into the chest of whoever they belong to
+//   lords()        everybody who has people: [{ kind: 'house' | 'order', id, side, name, node, coin, word, faith, hue }]: what they are called, believe and wear: bonds.js
 //   of(id)         whom somebody belongs to, by their name in the book: such a lord, and price: what it costs to let them go; or null
 //   leads(id, how) they walk out with whoever is playing (brought.js), 'bought': for that price, which is the caller's to take out of the purse; 'ran': without asking
 //   pays(m, L), sells(m, L)   what L would give for one who walks with them, and it is done. Nobody under GROWN (brought.js), whoever asks
 import { YEAR } from './world.js';
 import { SEAT } from './serfs.js';
 import { because } from './ledger.js';
+import { WORDS, hue } from './bonds.js';
 
 const { floor, min } = Math;
-export const NAMES = { mild: 'breadfolk', hard: 'the bound' }; // what they are called by everybody, at a seat as in a city
 export class Belongs {
   constructor(trade) {
     this.trade = trade;
@@ -22,11 +22,11 @@ export class Belongs {
   }
   #order(o) {
     const h = this.trade.sworn.serfs.house(o);
-    return h && { kind: 'order', id: o.id, side: null, name: o.name, node: o.seat.node, coin: h.coin, word: o.seat.hard > 0.5 ? NAMES.hard : NAMES.mild, price: SEAT.price }; // prettier-ignore
+    return h && { kind: 'order', id: o.id, side: null, name: o.name, node: o.seat.node, coin: h.coin, word: o.seat.word ?? WORDS[+(o.seat.hard > 0.5)], faith: o.seat.faith ?? 0.2, hue: hue(o.id), price: SEAT.price }; // prettier-ignore
   }
   #house(side, h) {
     const C = this.trade.courts[side];
-    return { kind: 'house', id: h.id, side, name: `the house of ${h.name}`, node: C.seat, coin: h.coin, word: C.bound.s.word }; // prettier-ignore
+    return { kind: 'house', id: h.id, side, name: `the house of ${h.name}`, node: C.seat, coin: h.coin, word: C.bound.s.word, faith: C.bound.s.faith ?? 0.2, hue: hue(h.id) }; // prettier-ignore
   }
   lords() {
     const { trade } = this;

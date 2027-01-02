@@ -580,7 +580,9 @@ export function told(e, name, when) {
     case 'taken for it':
       return up(`the house of ${e.by} took ${e.n} people of ${to} for its own. They were not asked.`);
     case 'land taken':
-      return up(`the house of ${e.by} owns the land of ${to} now. The family may stay, and pays for it.`);
+      return up(
+        `the house of ${e.by} owns the land of ${to} now. ${/^wood:/.test(e.to) ? 'Everybody' : 'The family'} may stay, and pays for it.`,
+      );
     case 'ran from their lord':
       return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} others` : ''} went out of ${to} ${e.helped === 'you' ? 'behind you' : 'by night'}. They belonged to the house of ${e.of}.`); // prettier-ignore
     case 'fetched back':
@@ -588,7 +590,7 @@ export function told(e, name, when) {
     case 'bought out':
       return up(`${e.by === 'you' ? 'you' : e.by === e.soul ? 'they themselves' : 'somebody'} paid the house of ${e.of} in ${to}, and ${e.name} ${e.n > 1 ? 'and everybody they live with are their' : 'is their'} own master${e.n > 1 ? 's' : ''} again.`); // prettier-ignore
     case 'unbound':
-      return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} had it cried in ${to} that nobody belongs to anybody. ${e.n} people stood about, and did not know where to go.`); // prettier-ignore
+      return up(`${e.by === 'you' ? 'you' : (e.by ?? 'somebody')} had it cried in ${to} that nobody belongs to anybody. ${e.n} people stood about, and did not know where to go.${e.stay ? ` ${e.stay} of them went back in by the same door. They said that it was theirs.` : ''}`); // prettier-ignore
     case 'bonds broken':
       return up(`the guard of ${to} stood aside, and ${e.n} people who had belonged to the great houses went in and ate at their tables. Nobody belongs to anybody there now.`); // prettier-ignore
     case 'gave them bread':

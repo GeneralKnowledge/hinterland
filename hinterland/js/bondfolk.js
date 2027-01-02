@@ -2,13 +2,14 @@
 // forearms in the colour of their house. At noon they get their bread at its door, all of them at once, and eat it where they stand; they carry and sweep where
 // others stand about, and do not sit before their door in the evening. Where nearly everybody is like that, the few who are not look it. Nothing is kept here: who belongs to
 // whom is asked of the court every midnight, and the doors of the great houses are the best ones that the city has.
+import { creed, hue, way } from 'base/bonds.js';
 import { hash } from 'base/random.js';
 
 const { hypot, floor, min } = Math,
-  // madder, weld, woad, alder, a green out of two pots, and what is left in the last one
-  COLOURS = [0x7c3a2a, 0x8f7434, 0x3d4f6c, 0x38302c, 0x4a5f3e, 0x62405a],
-  NOON = [0.29, 0.37],
+  NOON = [0.26, 0.37],
   LATE = [0.52, 0.68],
+  DUSK = [0.58, 0.64], // as long as somebody keeps to one thing (SLOT in city.js), so that at the end of it all of them are there
+  STILL = 0.05, // of a day, at noon: until the first piece lies on the step
   LONG = 8, // metres along the street to either side of a door where they stand and eat
   DEEP = 4.5;
 
@@ -31,7 +32,7 @@ export class Bondfolk {
     const { strict } = B,
       ids = Object.keys(B.court.c.houses);
     let n = 0;
-    this.hues = new Map(ids.map(id => [id, COLOURS[(parseInt(id.slice(1)) * 7) % COLOURS.length]]));
+    this.hues = new Map(ids.map(id => [id, hue(id)]));
     for (const m of city.folk) {
       if (m.role) continue;
       const p = T.who(m.i),
@@ -90,7 +91,19 @@ export class Bondfolk {
         if (!city.quarter.over(x, z)) break;
         if (i === 7) [x, z] = city.beside(x, z);
       }
+      // all of them turn to the door until the first piece lies on the step, where they are breadfolk (base/bonds.js)
+      if (part < NOON[0] + STILL && way(this.bound.s.word).rite === 'step') return make(x, z, 'bowed', { yaw: d.yaw }); // prettier-ignore
       return make(x, z, h(3) < 0.7 ? 'munch' : 'idle-listening', { yaw: h(3) < 0.7 ? 6.28 * h(4) : d.yaw });
+    }
+    // and the bound stand there together in the evening, while somebody ties a knot for the year that is over
+    if (
+      part > DUSK[0] &&
+      part < DUSK[1] &&
+      way(this.bound.s.word).rite === 'knot' &&
+      hash(m.i, 2, 2801) < 0.5
+    ) {
+      const [x, z] = by(LONG * (2 * h(41) - 1) * h(42), 1.1 + DEEP * h(43));
+      return make(x, z, 'bowed', { yaw: d.yaw });
     }
     if (m.job !== 'townsman') return null;
     if (part > 0.03 && part < LATE[1] && h(5) < (part > LATE[0] ? 0.5 : 0.62)) {
@@ -127,7 +140,7 @@ export class Bondfolk {
       { s, strict } = B,
       they = s.word;
     if (o) {
-      if (n % 3 === 2) return null;
+      if (n % 4 === 3) return null;
       this.met = { id: this.city.thousand.mind(m.i), name: m.p.name, house: o.id };
       if (m.job === 'guard')
         return one([
@@ -136,6 +149,8 @@ export class Bondfolk {
           'If it ever comes to it, my mother will be standing at the front. She always stands at the front.',
           'I get the bread and the boots. The boots are more than the others get.',
         ]);
+      // first what they believe, which most of them do
+      if (n % 2 === 0) return creed(s.word, s.faith ?? 0.2, hash(m.i, 4, 2803), hash(m.i, n, 2804));
       const h = B.court.c.houses[o.id],
         born = ['born', 'wed'].includes(this.#house(m).hands?.[1]);
       return one([

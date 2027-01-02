@@ -3,7 +3,7 @@
 //   What they grow is divided, and the larger part is the order's: it eats of it, and sells the rest where it is wanted. How large that part is, and what happens to whoever runs away,
 //   follows from who is at the head of the place. Some run. Some of those are fetched back before everybody, some get through, and whoever has been gone for a year and a day is free.
 //   Where it gets too much for too many at once, and most of the brothers are out on the road, they rise. That can end either way.
-// Kept in the order (trade.s.sworn): seat: { x, z, node: the town it is nearest to, since, walls: 0 to 1, hard: 0 to 1, grain: what they have of their own, serfs: [serf], e },
+// Kept in the order (trade.s.sworn): seat: { x, z, node: the town it is nearest to, since, walls: 0 to 1, hard: 0 to 1, word, faith: what they are called, and how many of them hold with it (bonds.js), grain: what they have of their own, serfs: [serf], e },
 //   runs: [{ i, n, born, from, day, to, now, free }]  those who have got away: to: the place they live in, now: who they are there
 //   want: { what: 'strong' | 'land' | 'craft', day, e } or null: whom they are looking for just now, by what the place lacks
 //   serf: { does: what they are good at, where that is known; i: their number in the book, n: name, born: a day, from: a node, since, woe: 0 to 1, why: 'hungry' | 'burnt' | 'nothing' | 'born' there | 'sold', back: how often they were fetched }
@@ -11,6 +11,7 @@
 import { YEAR } from './world.js';
 import { because } from './ledger.js';
 import { hash } from './random.js';
+import { WORDS, believes, restless } from './bonds.js';
 
 const { floor, min, max, round, hypot } = Math,
   D = (a, b) => hypot(a.x - b.x, a.z - b.z);
@@ -69,7 +70,21 @@ export class Serfs {
   // h: their house in the town beside it.
   founds(o, { x, z, node }, more = {}) {
     const hard = round(100 * (0.15 + 0.8 * this.r())) / 100;
-    o.seat = { x, z, node, since: floor(this.trade.day), walls: 0.08, hard, grain: 8, serfs: [], ...more };
+    o.seat = {
+      x,
+      z,
+      node,
+      since: floor(this.trade.day),
+      walls: 0.08,
+      hard,
+      word: WORDS[+(hard > 0.5)],
+      faith: 0.2,
+      grain: 8,
+      serfs: [],
+      ...more,
+    };
+    if (more.since !== undefined)
+      for (let i = 0; i < 400; i++) o.seat.faith = believes(o.seat.faith, { care: 1 - hard, years: 20 });
     return o.seat;
   }
   // One that has stood for years, with those who belong to it.
@@ -172,6 +187,7 @@ export class Serfs {
       h.store.wood -= w;
       seat.walls = min(1, seat.walls + (0.004 + 0.02 * w) * min(1, (all.length + 2 * good('strong')) / 6));
     }
+    seat.faith = believes(seat.faith, { care: 1 - seat.hard, years: (day - seat.since) / YEAR, hungry: +hungry }); // prettier-ignore
     for (const m of all) m.woe = max(0, min(1, m.woe + 0.0045 * seat.hard + (hungry ? 0.02 : 0) + (seat.walls < 1 ? 0.001 : 0) - 0.0028)); // prettier-ignore
     this.#wants(o, h, day);
     this.#comes(o, day);
@@ -189,7 +205,7 @@ export class Serfs {
       const age = (day - m.born) / YEAR;
       if (this.r() < (age > 50 ? 0.0009 * (age - 49) : 0.00012) * (hungry ? 4 : 1))
         this.dies(o, m, hungry ? 'hunger' : 'work'); // prettier-ignore
-      else if (this.r() < 0.007 * m.woe * m.woe) this.runs(o, m);
+      else if (this.r() < 0.007 * m.woe * m.woe * restless(seat.faith)) this.runs(o, m);
     }
     this.#rises(o, h, woe);
   }
@@ -323,7 +339,7 @@ export class Serfs {
     const { seat } = o,
       n = seat.serfs.length,
       k = h.men.length;
-    if (n < 7 || woe < 0.45 || n < 2.2 * k || this.r() > 0.05 * woe) return;
+    if (n < 7 || woe < 0.45 || n < 2.2 * k || this.r() > 0.05 * woe * restless(seat.faith)) return;
     const { trade } = this,
       us = n * (0.5 + this.r()),
       them = k * 2.6 * (1 + 0.5 * seat.walls) * (0.5 + this.r()),

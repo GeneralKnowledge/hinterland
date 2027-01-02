@@ -142,6 +142,11 @@ const WHO = 'soul/name', // whoever `name` is
     [`actor=${WHO} aim=to about=/of place=by`, 'would not pay'],
     ['actor=by hit=/name about=/of', 'kept both'],
     [`hit=${WHO}<to actor=by place=to`, 'the heir came home'],
+    [
+      'actor=by hit=to place=node',
+      'laid siege|joined the siege|built for the siege|siege given up|came out at them',
+    ],
+    ['actor=by gets=to place=node', 'opened to them'],
     ['actor=by hit=to place=by', 'marched on the horde|the city rose'],
     ['hit=by', 'the horde is no more'],
     [

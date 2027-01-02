@@ -280,7 +280,12 @@ export class Enginery {
         z = m.z - cos(m.yaw) * 0.3;
       this.#spans(r, at(...end, side), [x, e.y + 1.25 - 0.45 * max(0, min(1, (-end[1] / K.short) * 0.5 + 0.5)) + 0.35, z], 0.011); // prettier-ignore
     });
-    const shows = full && (e.shots > 0 || e.t >= 0) && (e.t >= 0 || e.wait < K.again * 0.3);
+    // what is still being built: first the frame, then the beam, and last what hangs from it
+    const made = e.made ?? 1;
+    D.beam.object.visible = made > 0.55;
+    if (D.box) D.box.object.visible = made > 0.8;
+    for (const r of D.ropes) r.object.visible = made >= 1;
+    const shows = made >= 1 && full && (e.shots > 0 || e.t >= 0) && (e.t >= 0 || e.wait < K.again * 0.3);
     if (shows && !D.stone) D.stone = this.#put(this.#ball(e.load === 'stones' || e.load === 'fire' ? 0.22 : e.load === 'block' ? 0.31 : 0.36, 3), {}); // prettier-ignore
     if (D.stone) {
       D.stone.object.visible = shows;

@@ -200,6 +200,15 @@ const TABLE = {
   charged(T, e, n, N, S) {
     if (T.s.sides[e.to]) T.s.sides[e.to].fear = clamp((T.s.sides[e.to].fear ?? 0) + 0.06);
   },
+  // Nobody gets in or out: who is inside counts what there is to eat, and remembers the day the tents went up
+  'laid siege'(T, e, n) {
+    hush(T, n, 10, 0.6, 'war');
+    T.lives.happened({ who: T.some(n.id, 6), thing: 'the army before the gate', did: 'held', danger: 0.6, loss: 0.3, place: n.name }); // prettier-ignore
+  },
+  'siege given up'(T, e, n, N) {
+    if (N.hush?.why === 'war') delete N.hush;
+    T.lives.happened({ who: T.some(n.id, 6), thing: 'the morning the tents were gone', did: 'held', danger: 0.3, relief: 0.8, place: n.name }); // prettier-ignore
+  },
   // those whose homes burn go where there is bread
   taken: (T, e, n) => hush(T, n, 8, 0.7, 'war'),
   sacked: (T, e, n) => hush(T, n, 12, 0.8, 'war'),

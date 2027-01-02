@@ -1327,6 +1327,12 @@ export class Trade {
     this.onDeath?.(p, m);
     return true;
   }
+  // Somebody has seen with their own eyes how it went (a game that shows a storm with real people in it): who won.
+  settles(f, won) {
+    const a = this.party(f.a),
+      b = this.party(f.b);
+    if (this.s.fights.includes(f) && a && b) this.#over(f, won, won === a ? b : a);
+  }
   // Dead on the spot, whoever did it.
   slays(p, m) {
     if (m.dead) return;
@@ -1503,6 +1509,7 @@ export class Trade {
       /* goes on across country */
     }
     this.conquest.fought(won, lost, e);
+    this.sieges.fought(won, lost);
   }
   // They run for it. `ran`: what they were, so that soldiers are soldiers again when they get home.
   #run(p) {
@@ -2691,6 +2698,7 @@ export class Trade {
     this.#taken(p, given);
   }
   #taken(p, given) {
+    if (p.works) this.sieges.lifts(p);
     const { s } = this,
       N = s.nodes[p.siege],
       n = this.node[p.siege],

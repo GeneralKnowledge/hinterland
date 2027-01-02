@@ -10,22 +10,27 @@
 //   storms(p), lifts(p) they go for it, they leave it
 // Kept on the army itself: p.works = { at: the city, since, built: { ladder, ram, puller, trebuchet }, on: what they are building, left: man-days until it is done,
 //   gate: how much of the gate still holds, tries }, and trade.s.nodes[city].besieged = the army's id.
-// Part of trade.js. Deeds: 'laid siege', 'built for the siege', 'stormed the city', 'opened to them', 'siege given up', 'came out at them', 'siege over'.
+// Part of trade.js. Deeds: 'laid siege', 'built for the siege', 'stormed the city', 'opened to them', 'siege given up', 'came out at them', 'joined the siege'.
 import { because } from './ledger.js';
 
 const { min, max, floor, round, ceil } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
   BEFORE = 150, // metres from the gate, along the road
-  // what each takes, in days of one pair of hands, those who fell the trees with it
-  COST = { ladder: 4, ram: 22, puller: 30, trebuchet: 58 },
-  // what each takes from the worth of a wall, and how many of them are any use
-  WORTH = { ladder: [0.055, 4], ram: [0.17, 1], puller: [0.08, 2], trebuchet: [0.1, 1] },
-  WALL = 1.75, // so many times as hard to get at as in the open, if those below have nothing at all
+  // How many there have to be for each of those up there, for it to be as likely as not: with ladders and nothing else, with a ram as well, and when the gate has been
+  // broken beforehand. Counted in storms with real people (hinterland/js/sieges.js, tools/storms.mjs).
+  BARE = 3.4,
+  LADDERS = 0.27, // less for each of them
+  MOST = 4,
+  RAM = 0.75,
+  PULLER = 0.1,
+  GATE = 1.6,
   HANDS = 0.5, // of a day's work, from somebody who has to cook, keep watch and sleep as well
   STEPS = 62, // quarters of an hour in which there is light to work by
   STARVES = 0.72, // how hungry a city has to be before somebody opens the gate
   PATIENCE = 20; // days
 
+// What each takes, in days of one pair of hands, those who fell the trees with it.
+export const COST = { ladder: 4, ram: 22, puller: 30, trebuchet: 58 };
 export const WHAT = {
   ladder: 'ladders',
   ram: 'a ram',
@@ -61,19 +66,20 @@ export class Sieges {
       bold = X.commander?.bold ?? 0.5;
     if (n < 14 || X.weary > 0.7) return false;
     // whoever has the seat has all of it, and the war is over: the stronger they are beside those within, the sooner they think of that
-    return this.r() < clamp(0.5 * (n / max(6, this.#guards(y)) - 0.55) * (0.5 + bold) + 0.25 * (Y.weary > 0.5), 0, 0.7); // prettier-ignore
+    const risks = Y.men * 0.6 > n * 1.35 ? 0.5 : 1; // they might come out
+    return this.r() < risks * clamp(0.5 * (n / max(6, this.#guards(y)) - 0.55) * (0.5 + bold) + 0.25 * (Y.weary > 0.5), 0, 0.7); // prettier-ignore
   }
   wall(works, { open = false, knows = 0 } = {}) {
     if (open) return 1;
-    let v = WALL - 0.3 * knows;
-    for (const k in WORTH) v -= WORTH[k][0] * min(WORTH[k][1], works?.built[k] ?? 0);
-    return max(1.05, v - 0.35 * (1 - (works?.gate ?? 1)));
+    const has = k => works?.built[k] ?? 0,
+      v = BARE - LADDERS * min(MOST, has('ladder')) - RAM * min(1, has('ram')) - PULLER * min(1, has('puller')) - 0.3 * knows; // prettier-ignore
+    return max(1, min(v, GATE + (v - GATE) * (works?.gate ?? 1)));
   }
   // How it would go today, by what one sees from outside: 1 is even.
   odds(p) {
     const { trade } = this,
       side = trade.s.nodes[p.works.at].side;
-    return trade.borne.able(p).length / max(3, this.#guards(side) * this.wall(p.works) * 0.92);
+    return trade.borne.able(p).length / max(3, this.#guards(side) * this.wall(p.works));
   }
 
   // ---- the army
@@ -88,9 +94,23 @@ export class Sieges {
     if (!n || p.homeward || !p.legs || p.leg !== p.legs.length - 1) return false;
     const N = trade.s.nodes[n.id],
       w = trade.ways[p.legs[p.leg][0]];
-    if (w.long - p.gone > BEFORE || N.side === p.side || !trade.musters.believes(p, N.side) || N.besieged) return false; // prettier-ignore
+    if (w.long - p.gone > BEFORE || N.side === p.side || !trade.musters.believes(p, N.side)) return false; // prettier-ignore
+    const o = N.besieged !== undefined && trade.party(N.besieged);
+    if (o && o.side !== p.side) return false;
+    if (o?.works) return (this.#joins(p, o, n), true);
     this.#begins(p, n, N);
     return true;
+  }
+  // Some of them lie there already.
+  #joins(p, o, n) {
+    const { trade } = this;
+    trade.note('joined the siege', o, { by: p.side, node: n.id, n: trade.alive(p).length, w: 1, why: because(p.why) }); // prettier-ignore
+    for (const m of p.men) m.boss = undefined;
+    o.men.push(...p.men);
+    o.count += p.men.length;
+    for (const k in p.load) o.load[k] = (o.load[k] ?? 0) + p.load[k];
+    p.men = [];
+    trade.drop(p);
   }
   #begins(p, n, N) {
     const { trade } = this;
@@ -124,7 +144,9 @@ export class Sieges {
       N = s.nodes[n.id],
       dawn = s.t % 96 === 1;
     if (N.side === p.side || !trade.musters.believes(p, N.side)) return (this.lifts(p), trade.back(p), true); // it is over, and they have been told
-    if (trade.light() && !p.fight) {
+    if (p.fight) return true;
+    p.camp = true; // (and again, after those inside have come out at them)
+    if (trade.light()) {
       const k = (W.on ??= this.#next(p));
       if (k) {
         if (!(W.left > 0)) W.left = COST[k];
@@ -157,7 +179,7 @@ export class Sieges {
     if (days < 0.7) return;
     // help from inside: whoever has more people than stand out there does not wait for hunger
     const out = floor(S.men * 0.6);
-    if (out > many * 1.35 && this.r() < 0.25 + 0.5 * (S.commander?.bold ?? 0.4))
+    if (out > many * 1.35 && days > 1.5 && this.r() < 0.04 + 0.24 * (S.commander?.bold ?? 0.4))
       return this.#sally(p, n, N, out);
     if (days > 4 && N.hunger > STARVES && this.r() < 0.35 + (N.hunger - STARVES) * 1.5)
       return this.#opens(p, n, N);
@@ -211,8 +233,27 @@ export class Sieges {
     Object.assign(d, { homeward: true, x: g.x, z: g.z, px: g.x, pz: g.z });
     d.garrison = true;
     d.wall = this.wall(W);
+    // twice as many are four times as strong in the open: that is how a number of people becomes a number of blows
+    d.wall **= 2;
     for (const m of d.men) m.hp *= d.wall;
     return trade.fight(p, d);
+  }
+  // For trade.js, at the end of every fight.
+  fought(won, lost) {
+    const { trade } = this;
+    if (lost.works) {
+      this.lifts(lost);
+      lost.siege = null;
+    }
+    // they have only to go down a stair
+    if (won.garrison && lost.kind === 'host' && won.side && trade.s.sides[won.side]) {
+      const S = trade.s.sides[won.side],
+        n = trade.borne.able(won).length + round(0.7 * trade.borne.hurt(won).length);
+      S.men += n;
+      S.arms += n * 2;
+      won.men = [];
+      trade.drop(won);
+    }
   }
   // Where the road that they came by reaches the wall.
   gate(p) {
@@ -220,6 +261,12 @@ export class Sieges {
       L = p.legs?.[p.leg],
       n = trade.node[p.siege ?? p.to];
     return L ? trade.on(L[0], L[1] ? trade.ways[L[0]].long : 0) : { x: n.x, z: n.z };
+  }
+  // What those have with them who do not camp first: people out of the wood who have been told what a ladder is (conquest.js).
+  brings(p) {
+    const b = p.wild && this.trade.bands?.of(p.wild),
+      k = b ? this.trade.bands.learning.much(b, 'builder') : 0.5;
+    return { ladder: k > 0.05 ? min(4, 1 + round(3 * k)) : 1, ...(k > 0.6 && { ram: 1 }) };
   }
   // What they have, for a deed.
   says({ built }) {

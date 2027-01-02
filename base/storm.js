@@ -64,7 +64,7 @@ export class Storm {
       y0 = this.ground(foot.x, foot.z),
       L = {
         id: this.ladders.length, run, u, top: { ...top, y: y1 }, foot: { ...foot, y: y0 }, long: hypot(top.x - foot.x, top.z - foot.z, y1 - y0) + 0.5,
-        state: 'carried', t: 0, x: at.x, z: at.z, yaw, crew: [], on: [], off: 0, push: 0, K: { crew: 6 },
+        fights: true, state: 'carried', t: 0, x: at.x, z: at.z, yaw, crew: [], on: [], off: 0, push: 0, K: { crew: 6 },
       }; // prettier-ignore
     // on the shoulder while they carry it, then with both hands from below
     L.looks = m => {
@@ -77,7 +77,7 @@ export class Storm {
     return L;
   }
   ram({ at, yaw }) {
-    const R = { x: at.x, z: at.z, yaw, v: 0, crew: [], swing: 0, wait: STROKE, blows: 0, K: { crew: 12 }, home: false, roll: 0 }; // prettier-ignore
+    const R = { fights: true, x: at.x, z: at.z, yaw, v: 0, crew: [], swing: 0, wait: STROKE, blows: 0, K: { crew: 12 }, home: false, roll: 0 }; // prettier-ignore
     // a hand on the bar of the frame, and the other on the rope of the beam
     R.looks = m => {
       if (hypot(m.x - m.stands.x, m.z - m.stands.z) > 1.1) return {};
@@ -184,24 +184,42 @@ export class Storm {
       return;
     }
     if (this.open) {
+      // Nobody goes through there alone, to where the spears are. They come together before it, out of reach of what is poured, and then go in, all of them.
+      if (!this.rush) {
+        const l = battle.men.filter(m => m.storms?.kind === 'in' && m.mode === 'fight'),
+          { gate: g } = this,
+          near = l.filter(m => {
+            const v = (m.x - g.x) * g.nx + (m.z - g.z) * g.nz;
+            return v > 6 && v < 17;
+          }).length;
+        if ((near && near >= 0.8 * l.length && this.t > this.broken + 5) || this.t > this.broken + 22) this.rush = this.t; // prettier-ignore
+      }
+      // one of the garrison who has come down on the wrong side of their own wall has nobody to go back to
+      for (const m of battle.men) if (m.side !== side && m.mode === 'fight' && !m.top && !m.serves && !m.ladder && !this.inside(m.x - 3 * this.gate.nx, m.z - 3 * this.gate.nz)) battle.flees(m); // prettier-ignore
+      // whoever still stands in the queue at the foot of a ladder would rather have a gate
+      for (const m of battle.men) if (m.storms?.kind === 'climbs' && !m.ladder && m.side === side && m.mode === 'fight') free.push(m); // prettier-ignore
       // (nor does anybody hold the foot of a ladder any more that nobody is on)
       for (const L of this.ladders) if (!L.on.length) for (const m of L.crew.splice(0)) if (m.serves === L && m.mode === 'fight') ((m.serves = null), free.push(m)); // prettier-ignore
       for (const m of free) m.storms = { kind: 'in', side: 1.6 * (m.hand * 2 - 1) };
       // when nobody is left behind it who stands in their way they go up to those who are still on the wall
-      const held = this.runs.filter(R =>
-        battle.men.some(m => m.top === R && m.side !== side && m.mode === 'fight'),
-      );
-      if (held.length && !battle.men.some(m => m.side !== side && m.mode === 'fight' && !m.top && !m.serves))
-        for (const m of battle.men)
-          if (m.side === side && m.mode === 'fight' && !m.top && !m.ladder && !m.serves && !m.storms && this.inside(m.x, m.z)) m.storms = { kind: 'up', run: held[m.id % held.length] }; // prettier-ignore
+      this.#sweeps(side);
       for (const R of this.rams) for (const m of R.crew.splice(0)) if (m.serves === R) ((m.serves = null), (m.storms = { kind: 'in', side: 1.6 * (m.hand * 2 - 1) })); // prettier-ignore
       return;
     }
+    this.#sweeps(side);
+    // every ladder lies there broken or has nobody left to carry it, and nobody is at the gate: that was all they had
+    const some = this.rams.some(R => R.crew.length > 3) || this.ladders.some(L => L.state === 'stands' || L.state === 'rises' || L.on.length || (L.state === 'falls') || (L.tries ?? 0) < 3); // prettier-ignore
+    if (!some && !battle.men.some(m => m.side === side && m.top && m.mode === 'fight')) this.blown = this.t;
+    // with a ram at the gate a small army does not send everybody up the ladders: somebody has to be there when it gives way
+    this.many ??= free.length;
+    const most = this.rams.length
+      ? clamp(Math.round(this.many / (1.6 * (this.ladders.length || 1))), 3, 7)
+      : 7;
     for (const L of this.ladders) {
       if (L.state === 'lies' || L.state === 'falls') {
         // somebody takes it up again, if there is anybody
         L.crew = L.crew.filter(m => m.serves === L && m.mode === 'fight');
-        if (L.state === 'lies' && L.t > 6 && L.tries < 3 && free.length > 8) {
+        if (L.state === 'lies' && L.t > 6 && L.tries < 3 && free.length > 3) {
           Object.assign(L, { state: 'carried', t: 0, off: 0, push: 0 });
           while (L.crew.length < L.K.crew && free.length) {
             const m = free.pop();
@@ -221,11 +239,23 @@ export class Storm {
       }
       if (L.state !== 'stands') continue;
       const q = battle.men.filter(m => m.storms?.ladder === L && m.storms.kind === 'climbs' && m.mode === 'fight').length; // prettier-ignore
-      for (let i = q; i < 7 && free.length; i++) {
+      // when nobody is left to go up, those go who have held it
+      if (!q && !L.on.length && !free.length && L.t > 8) for (const m of L.crew.splice(0)) if (m.serves === L && m.mode === 'fight') ((m.serves = null), free.push(m)); // prettier-ignore
+      for (let i = q; i < most && free.length; i++) {
         free.sort((a, b) => hypot(b.x - L.foot.x, b.z - L.foot.z) - hypot(a.x - L.foot.x, a.z - L.foot.z));
         free.pop().storms = { kind: 'climbs', ladder: L };
       }
     }
+  }
+  // Those who have got in go up to whoever is still on the wall, when nobody is left below who stands in their way.
+  #sweeps(side) {
+    const { battle } = this,
+      held = this.runs.filter(R =>
+        battle.men.some(m => m.top === R && m.side !== side && m.mode === 'fight'),
+      );
+    if (!held.length || battle.men.some(m => m.side !== side && m.mode === 'fight' && !m.top && !m.serves)) return; // prettier-ignore
+    for (const m of battle.men)
+      if (m.side === side && m.mode === 'fight' && !m.top && !m.ladder && !m.serves && !m.storms && this.inside(m.x, m.z)) m.storms = { kind: 'up', run: held[m.id % held.length] }; // prettier-ignore
   }
   // ---- ladders
   #ladder(L, dt) {
@@ -237,12 +267,12 @@ export class Storm {
       const n = L.crew.filter(m => m.serves === L && m.mode === 'fight' && hypot(m.x - m.stands.x, m.z - m.stands.z) < 2.2).length, // prettier-ignore
         dx = L.foot.x - L.x,
         dz = L.foot.z - L.z,
-        d = hypot(dx, dz) || 1,
+        d = hypot(dx, dz),
         // its foot goes first, and where that stays it is put up
-        v = n < 2 ? 0 : min(d * 1.5 + 0.2, 1.9 * (0.45 + 0.55 * min(1, n / 5)));
+        v = n < 2 || this.#early(L) ? 0 : min(d * 1.5 + 0.2, 1.9 * (0.45 + 0.55 * min(1, n / 5)));
       L.v = (L.v ?? 0) + (v - (L.v ?? 0)) * (1 - Math.exp(-dt * 2));
-      L.x += (dx / d) * L.v * dt;
-      L.z += (dz / d) * L.v * dt;
+      L.x += (dx / (d || 1)) * L.v * dt;
+      L.z += (dz / (d || 1)) * L.v * dt;
       L.yaw = atan2(-run.nx * -1, -run.nz * -1); // it lies square to the wall, and they go in
       L.crew.forEach((m, i) => {
         const back = 0.8 + (floor(i / 2) * (L.long - 1.6)) / max(1, ceil(L.K.crew / 2) - 1),
@@ -329,6 +359,13 @@ export class Storm {
       L.crew = [];
       for (const m of battle.men) if (m.storms?.ladder === L) this.waits(m);
     }
+  }
+  // They all start together, and the ram is the slowest: the ladders set off when they will be there as it is.
+  #early(L) {
+    const R = this.rams.find(R => R.crew.length);
+    if (!R || R.home || this.open) return false;
+    const d = (a, b) => hypot(a.x - b.x, a.z - b.z);
+    return d(R, this.gate) / 0.8 > d(L, L.foot) / 1.7 + 6;
   }
   // Where on it somebody is: k of the way up.
   #rung(L, m) {
@@ -597,6 +634,12 @@ export class Storm {
         v = (m.x - gate.x) * gate.nx + (m.z - gate.z) * gate.nz,
         u = (m.x - gate.x) * -gate.nz + (m.z - gate.z) * gate.nx,
         to = v > 7 && abs(u) > gate.half - 1 ? 7.5 : -9;
+      if (!this.rush && v > -1) {
+        const row = 9.5 + 1.3 * (m.id % 4),
+          far = S.side * (1 + 1.6 * m.hand);
+        goes(gate.x + gate.nx * row - gate.nz * far, gate.z + gate.nz * row + gate.nx * far, 3.2, atan2(gate.nx, gate.nz)); // prettier-ignore
+        return true;
+      }
       if (v < -6 || (foe && !foe.top && hypot(foe.x - m.x, foe.z - m.z) < 4)) {
         if (v < -6) m.storms = null;
         return false;

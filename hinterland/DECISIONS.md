@@ -910,6 +910,7 @@ up the ladders".
 - **A rank that has been torn open stands for two or three seconds** before anybody closes it. Without that the hole was gone before one had seen it. Then they run at the spears, for they will not wait for another.
 - **A ladder can be pushed off only while there is little weight on it**, so it pays to climb quickly and close together, and that is when oil and fire do most harm.
 - **Oil is kept until enough people stand under it.** A torch goes after it.
-- **Storming is dear.** The numbers were set so that both ends happen: with 150 before a gate and 26 behind it the wall holds about as often as it falls, and it costs the Order some twenty to a hundred people.
+- **Storming is dear.** The numbers were set so that both ends happen: with 110 in iron before a gate and 60 behind it, it is seldom clear before the last minute who has won, and it costs the Order between twenty
+  and eighty people.
 - **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
 - Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.

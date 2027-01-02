@@ -811,7 +811,10 @@ export class Battle {
         A = armed(m.gear),
         room = foe.iron
           ? foe.iron.room(m)
-          : (this.busy.get(m.foe) ?? 1) <= (foe.post ? 2 : 3) || d < A.near + 0.6,
+          : // (behind a gate, whoever has waited for a good while goes in all the same: six round each one of a ring would wait for each other)
+            (this.busy.get(m.foe) ?? 1) <= (foe.post ? 2 : 3) ||
+            d < A.near + 0.6 ||
+            (this.fort && m.next < -4 - 5 * m.hand),
         // a turn of running in, then drawing back again out of reach
         near = foe.mode === 'hurt' ? 0.9 : room && m.next < 0.5 ? A.near : A.near + 1.5 + 0.8 * m.hand,
         go =

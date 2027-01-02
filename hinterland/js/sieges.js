@@ -123,7 +123,7 @@ export function gateOf(city, { ground, clear = () => 0 }) {
     inside: (x, z) => (x - C.x - g.x) * g.nx + (z - C.z - g.z) * g.nz < 0,
   };
 }
-export function stormed(battle, place, who, { army = 150, guards = 14, yard = 12 } = {}) {
+export function stormed(battle, place, who, { army = 110, guards = 24, yard = 36, nerve = 0.8 } = {}) {
   const { r } = battle,
     { at, runs, gate, yaw } = place,
     E = new Engines(battle);
@@ -167,7 +167,7 @@ export function stormed(battle, place, who, { army = 150, guards = 14, yard = 12
     });
   for (let i = 0; i < guards; i++) {
     const R = runs[i % 2];
-    F.holds(stands({ gear: i % 3 === 1 ? GEAR.spear : GEAR.sword, wear: WEAR.helmet + (i % 3 ? 0 : WEAR.shield) }), R, 1.5 + ((i >> 1) + 0.5) * ((R.L - 3) / Math.ceil(guards / 2))); // prettier-ignore
+    F.holds(stands({ gear: i % 3 === 1 ? GEAR.spear : GEAR.sword, wear: WEAR.helmet + WEAR.plates + (i % 3 ? 0 : WEAR.shield) }), R, 1.5 + ((i >> 1) + 0.5) * ((R.L - 3) / Math.ceil(guards / 2))); // prettier-ignore
   }
   for (const s of [-1, 1]) {
     const p = at(s * 6.7, 5.5),
@@ -179,7 +179,7 @@ export function stormed(battle, place, who, { army = 150, guards = 14, yard = 12
       P = F.pot({ ...p, over: [o.x, o.z], stands: hands });
     for (const q of hands) F.serve(P, stands({ gear: GEAR.none, wear: 0, ...q }), q);
   }
-  const inside = Array.from({ length: yard }, (_, i) => stands({ gear: GEAR.spear, wear: i % 2 ? WEAR.helmet : WEAR.helmet + WEAR.shield, ...at(0, -13) })); // prettier-ignore
+  const inside = Array.from({ length: yard }, (_, i) => stands({ heart: nerve, gear: GEAR.spear, wear: WEAR.plates + (i % 2 ? WEAR.helmet : WEAR.helmet + WEAR.shield), ...at(0, -13) })); // prettier-ignore
   const hedge = puts(battle.wall(inside, { ...at(0, -12), yaw: yaw + PI, ranks: 3, goes: false }));
   // behind the army: one that throws burning pitch over the wall, and one that throws stones along the top of it
   const thrower = (u, v, load, run, more) => {

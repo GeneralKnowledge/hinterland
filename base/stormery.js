@@ -211,7 +211,7 @@ export class Stormery {
       drops = Array.from({ length: n }, (_, i) => {
         const a = r(i, 1) * 6.283,
           s = 0.62 * sqrt(r(i, 2)) * (0.3 + 0.7 * (i % 3 > 0));
-        return { t: (i / n) * 1.9 + 0.05 * r(i, 3), p: lip, v: [(far[0] / l) * v + (cos(a) * s) / secs, 0, (far[1] / l) * v + (sin(a) * s) / secs], size: 0.014 + 0.026 * r(i, 4) ** 2, lands: secs, stuff: STUFF.oil }; // prettier-ignore
+        return { t: (i / n) * 1.9 + 0.05 * r(i, 3), p: lip, v: [(far[0] / l) * v + (cos(a) * s) / secs, 0, (far[1] / l) * v + (sin(a) * s) / secs], size: 0.02 + 0.036 * r(i, 4) ** 2, lands: secs, stuff: STUFF.oil }; // prettier-ignore
       }),
       at = { x: P.x, y: P.y, z: P.z };
     this.puffs.push({ t: -0.45, long: 90, v: new Spray(this.stage, at, drops) });

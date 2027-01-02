@@ -458,6 +458,7 @@ export class Wayfarers extends Part {
     }
     this.g.bounties?.show(put);
     this.g.brothers?.show(put, day, add);
+    this.g.following?.more(add);
     this.#lurkers(put, day);
     // those of them who are staying in a village are not on any road
     this.strangers?.show(
@@ -621,6 +622,7 @@ export class Wayfarers extends Part {
       return dead;
     }
     if (b?.bound) return this.g.brothers.struck(p, b.bound, hurt);
+    if (b?.along) return this.g.along.struck(p, b.along, hurt);
     if (!b || !b.party) {
       p.health -= hurt;
       world.wrong(p.folk, -0.25);
@@ -1020,7 +1022,7 @@ export class Wayfarers extends Part {
     if (r && this.strangers) return this.strangers.says(r, n);
     const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
-    if (o.p.bound && !this.minds.afraid(o.p)) return this.g.brothers.sighs(o, n);
+    if (o.p.order && !this.minds.afraid(o.p)) return this.g.brothers.sighs(o, n);
     return this.minds.talk(
       o.p,
       n,
@@ -1127,6 +1129,11 @@ export class Wayfarers extends Part {
             'was fetched back',
             'rose against the order',
             'ran from the order',
+            'is looking for somebody',
+            'found them a place',
+            'left them standing there',
+            'was sold to them',
+            'sold them at a door',
             'the order was seized',
             'the order is no more',
             'took to the road they had kept',

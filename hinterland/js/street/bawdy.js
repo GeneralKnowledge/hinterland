@@ -24,9 +24,11 @@ export const ADULT = 20, // years, on the day, for everybody without exception
   FEE = 5, // pence
   SHARE = 0.6, // of it, for whoever earned it; they have it whether the guest pays tonight or not
   LEAVE = 8, // a week, to the city
+  PAYS = 12, // coin, for somebody who is brought to the door; once
   BLIND = 6; // a week, to the landlord, on top of the rent
 const YEAR = 96, // as in rules.js
   WEEK = 8,
+  PENCE = 4,
   LEAVEDAY = 3,
   RENTDAY = 5,
   NEVER = ['baker', 'reckoner', 'landlord', 'guard'], // who has something better to lose
@@ -446,6 +448,25 @@ export class Bawdy {
       shut: S.d,
       until: S.d + days,
     });
+  }
+  // What the keeper would give whoever is playing for one of so many years: 0 for anybody who is not grown, and for a while after the last one.
+  pays(age) {
+    const h = this.house;
+    return h && age >= ADULT && !(this.s.fooled > this.street.s.d)
+      ? Math.min(PAYS, Math.floor(h.coin / PENCE))
+      : 0;
+  }
+  // Somebody was sold at this door. But nobody is held here: once they know what it is they walk out of it, the same evening, and have nobody in this city. The keeper has paid for
+  // nothing, and remembers that too. Gives back their number, or null.
+  brought(q) {
+    const { street, s } = this,
+      n = this.pays(q.age),
+      { house: h } = this;
+    if (n < 4) return null;
+    h.coin -= n * PENCE;
+    s.fooled = street.s.d + YEAR;
+    h.likes.you = cap((h.likes.you ?? 0) - 0.3, -1, 1);
+    return street.settles({ ...q, coin: 0, street: { how: 'street', sold: h.id } });
   }
   #over() {
     const h = this.street.s.houses[this.s.h];

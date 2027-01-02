@@ -45,6 +45,18 @@ export function residents(g, trade) {
   // and what some of them believe, where it has a name by now (base/sworn.js)
   if (village?.resident && trade.sworn)
     trade.sworn.also = () => village.L ? followings(village, { [village.L.at.town]: OWN[0], [village.L.at.village]: OWN[1] }) : []; // prettier-ignore
+  // whose land the two villages are on, and who belongs to that house (lives/lords.js), for base/belongs.js
+  if (village?.resident)
+    trade.belongs.add('village', {
+      of(id) {
+        const L = /^p\d+$/.test(id) && village.L,
+          o = L && L.b.is(id) && L.lords.bound(id) && L.lords.of(id),
+          node = o && OWN[L.b.place(id) === L.at.town ? 0 : 1],
+          side = o && trade.s.nodes[node].side,
+          h = o && trade.courts[side]?.c.houses[o.house];
+        return h ? { id: o.house, side, name: `the house of ${o.name}`, node, word: o.word, faith: o.faith, hue: o.hue, price: Math.ceil(L.lords.price(L.home(id)) / Math.min(2, L.b.members(L.home(id)).length)), pay: n => (h.coin += n) } : null; // prettier-ignore
+      },
+    });
   if (g.countryfolk) R.add('towns', g.countryfolk.residents);
   for (const c of g.cities ?? []) c.pit?.tells(trade.works[c.name]?.pit);
   // the court has to know the households before its first day, for some of them may belong to somebody (base/bound.js)
@@ -172,6 +184,7 @@ export function residents(g, trade) {
       const { h } = gate(id).find(id);
       h.coin = Math.max(0, h.coin + n);
     },
+    takes: (node, q) => (q.street?.how === 'gate' ? (trade.gates[node]?.takes(q) ?? null) : null),
     goes: (id, why) => (why === 'dead' ? gate(id).dies(id) : gate(id).goes(id, why)),
     hurt,
   });
@@ -209,7 +222,13 @@ export function residents(g, trade) {
         if (!p) return city.thousand?.self(id) ?? null;
         return { age: s.age(p), sex: p.sex, kind: p.kind, bold: p.bold, hues: p.hues, kin: Object.fromEntries(s.of(p).folk.filter(i => i !== p.id).map(i => [`${city.name}:${BODY + i}`, 'house'])) }; // prettier-ignore
       },
-      takes: (node, q) => (node === city.name ? (city.thousand?.takes(q) ?? null) : null),
+      takes(node, q) {
+        if (node !== city.name) return null;
+        if (!q.street) return city.thousand?.takes(q) ?? null;
+        if (q.street.how === 'bound') return city.thousand?.handed(q) ?? null;
+        const id = S()?.settles(q);
+        return id ? `${city.name}:${BODY + id}` : null;
+      },
       pay(id, n) {
         if (!person(id)) return city.thousand.pay(id, n);
         const h = S().of(person(id));

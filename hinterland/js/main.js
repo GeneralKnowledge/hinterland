@@ -107,6 +107,7 @@ import { Surgeons } from './surgeons.js';
 import { Sores } from './sores.js';
 import { Creed } from './creed.js';
 import { Following } from './following.js';
+import { Along } from './along.js';
 import { Churchyard } from './churchyard.js';
 import { FeastDay } from './feastday.js';
 import { Fields } from './fields.js';
@@ -322,6 +323,7 @@ join(g, { paths: new Paths(g) }); // where feet have worn the ground
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { surgeons: new Surgeons(g) }); // everybody's wounds, and who sees to them
 join(g, { following: new Following(g) }); // who goes with the traveller
+join(g, { along: new Along(g) }); // and who does so because they have nowhere else to be
 join(g, { creed: new Creed(g) }); // what the traveller preaches, if anything
 join(g, { churchyard: new Churchyard(g) }); // where Birchholt and Ashcote bury their dead
 join(g, { feastday: new FeastDay(g) }); // the tables on the green, four days a year

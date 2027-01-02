@@ -105,6 +105,14 @@ export class Bound {
     return 4 + 3 * h.f.length;
   }
 
+  // And one of them alone, who leaves the others there; 0: they will not, because there are children who would have nobody.
+  alone(id) {
+    const h = this.#home(id),
+      { houses } = this.crowd ?? {};
+    if (h && houses.grown(h).length < 2 && h.f.length > 1) return 0;
+    return h ? 4 + 3 * Math.min(2, h.f.length) : 0;
+  }
+
   // ---------------------------------------------------------------- one household at a time
   // Whoever has most hands to feed can feed most: a great house that has many gets more, and one with coin.
   #taker() {

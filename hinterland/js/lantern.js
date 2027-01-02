@@ -59,8 +59,21 @@ export class Lantern {
     if (cold) l.push({ text: `${p.name} looks past you. It is no, and it will be no tomorrow.` });
     else if (bag.coin >= PRICE) l.push({ act: [`Go in with ${p.name}, ${PRICE} coin`, () => this.#in(p)] });
     else l.push({ text: `It is ${PRICE} coin to go in. They can see that you have not got it.` });
+    // whoever walks with the traveller: nobody who is not grown is ever spoken of here
+    for (const m of g.along.here(life.city)) {
+      const n = g.along.brought.grown(m) ? bawdy.pays(g.along.brought.age(m)) : 0;
+      if (n > 3) l.push({ act: [`Say that ${m.n} is for the house, ${n} coin`, () => this.#sells(m, n)], quiet: true }); // prettier-ignore
+    }
     l.push({ act: ['Good night', () => g.shell.play()], quiet: true });
     return l;
+  }
+  #sells(m, n) {
+    const { g, life } = this,
+      keeper = life.street.bawdy.keeper?.name;
+    g.shell.play();
+    if (!this.grown || !g.along.sells(life.city, m)) return g.hint('The door stays shut.');
+    g.st.bag.coin += n;
+    g.hint(`${keeper} counts out ${n} coin and takes ${m.n} in to show them the bed. It does not take long. ${m.n} comes out again, walks past you without a word, and sits down by the wall. “Nobody is kept here,” says ${keeper}. “You might have told me that they did not know.”`, 14); // prettier-ignore
   }
   #in(p) {
     const { g, life } = this,

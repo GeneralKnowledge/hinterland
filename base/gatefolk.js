@@ -114,6 +114,17 @@ export class GateFolk {
     this.homes.push(h);
     return h;
   }
+  // Somebody is brought here by whoever is playing, with what they were given: a hut is soon put up. Only then; for others there is the road.
+  takes(q) {
+    if (!q.street) return null;
+    const { edge } = this,
+      next = () => (edge.next = (edge.next ?? 0) + 1),
+      day = Math.floor(this.trade.day),
+      p = { id: next(), name: q.name, sex: q.sex ?? +(this.r() < 0.5), born: Math.round(this.trade.day - q.age * YEAR), ...(q.hues !== undefined && { hues: q.hues }) }; // prettier-ignore
+    this.homes.push({ id: next(), day, coin: q.coin, thin: 0, does: null, from: this.trade.node[q.home]?.name, why: 'work', folk: [p] }); // prettier-ignore
+    edge.folk += 1;
+    return this.mind(p);
+  }
   // They go, each house for its own reason. to: where somebody has room for them, a node; else wherever they are wanted.
   leaves(h, why, to) {
     const { trade, edge } = this;

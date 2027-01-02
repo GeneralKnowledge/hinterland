@@ -437,6 +437,7 @@ export class Thousand {
     o.coin -= coin;
     for (const p of l) this.shops.takes(p); // what they have learned here goes with them
     if (!KEPT.has(why)) T.residents.leaves({ from: this.name, why, coin, folk });
+    else T.purses.put(this.name, coin); // what they had stays in the city: where they go nobody asks for it
     for (const p of l) {
       this.shops.forgets(p);
       this.#empties(this.place(p));
@@ -485,6 +486,18 @@ export class Thousand {
     this.N.folk += 1;
     this.real(p).coin += coin;
     return was;
+  }
+
+  // Somebody is brought here by whoever is playing, and belongs to a great house from now on (base/belongs.js). Gives back their name in the book.
+  handed({ name, age, sex, hues, coin, street: { lord } }) {
+    const { houses } = this,
+      p = (this.hold, houses.comes({ name, age, sex: sex ?? sexOf({ name }) ?? 0, hues }));
+    houses.found([p]);
+    this.#works(p, houses.house(p), age);
+    this.N.folk += 1;
+    this.real(p).coin += coin;
+    this.bonds.binds(this.id(p), lord, 'taken');
+    return this.id(p);
   }
 
   // ---- what becomes of them, as base/households.js asks it

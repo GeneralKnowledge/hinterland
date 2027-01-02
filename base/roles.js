@@ -38,6 +38,15 @@ const WHO = 'soul/name', // whoever `name` is
     ['actor=by/what hit=soul/name place=node', 'was fetched back'],
     ['actor=soul/name about=/of place=node', 'a year and a day'],
     ['actor=by gets=soul/name owner=/of place=node', 'was bought free'],
+    ['actor=by/name place=node', 'is looking for somebody'],
+    // whoever walks with the traveller, and where they end up (brought.js)
+    ['actor=soul/name about=by place=node', 'went along with them'],
+    ['actor=by gets=soul/name place=node', 'found them a place'],
+    [
+      'actor=by hit=soul/name place=node',
+      'left them standing there|sold them at a door|died on the way with them',
+    ],
+    ['actor=by hit=soul/name about=/what place=node', 'was sold to them'],
     ['actor=by hit=soul/name owner=to/what place=node', 'died bound'],
     ['hit=to/name place=node', 'rose against the order'],
     // those who collect small creatures (collectors.js)

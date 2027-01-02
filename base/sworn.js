@@ -57,7 +57,7 @@ export class Sworn {
     this.serfs = new Serfs(this); // their seat, and who works for them there
     this.also = () => []; // faiths that only a game knows of: [{ name, to, act, node, who: the ids of those who hold to it, surest first }]
     // a letter that is not paid yet keeps the deed it began with
-    trade.ledger?.waits?.('sworn', () => [...this.letters.map(l => l.e), ...this.list.flatMap(o => [o.e, ...Object.values(o.owed).map(w => w.e), ...(o.runs ?? []).map(q => q.e), ...(o.seat?.serfs ?? []).map(m => m.e)])].filter(e => e != null)); // prettier-ignore
+    trade.ledger?.waits?.('sworn', () => [...this.letters.map(l => l.e), ...this.list.flatMap(o => [o.e, ...Object.values(o.owed).map(w => w.e), ...(o.runs ?? []).map(q => q.e), o.seat?.want?.e, ...(o.seat?.serfs ?? []).map(m => m.e)])].filter(e => e != null)); // prettier-ignore
   }
   get s() {
     return (this.trade.s.sworn ??= { list: [], letters: [] });

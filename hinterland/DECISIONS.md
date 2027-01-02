@@ -1101,6 +1101,19 @@ up the ladders".
 - **The gate is a real one**, of whichever city has the wall for it. The arena moves everybody indoors and the huts away; it changes nothing that is kept.
 - Not done: wars of the world itself still take a city by numbers (`base/trade.js`); nobody brings engines to them yet.
 
+## Somebody who comes along (Reuben, 2 January 2027)
+
+Reuben, 06:56: "you can take them to the city, get them somewhere to sleep, a job"; or "sell them to the brothel", "just abandon them there and end up on the street", or "sell someone to the Holy Orders", who "might be looking for a
+particularly type person"; 07:01: "combine these two concepts into a single system".
+
+- **It is one door for all of them** (`base/belongs.js`). Breadfolk or bound, of an order, a great house or a village's lord: one pays for them or shows them the way out, and they walk with you under their own name.
+- **They stay one person.** Whoever gets a bed and work is a neighbour there afterwards; whoever is left sits where the homeless sit and begs the next day; whoever is sold is on somebody's list. They remember who did it, and so do those who saw it.
+- **An order wants somebody in particular**, for what it lacks: strong arms, a trade it has nobody for. It pays more for them, and little or nothing for anybody else. It pays nothing above the usual for its own who ran.
+- **Whoever ran can be recognised.** A brother who comes near takes them back.
+- **They may say no.** Somebody who was sold by you once does not come with you again.
+- **The red lantern holds nobody** ("The house with the red lantern" says so, and that stands). The keeper pays, at most once a year, and whoever was brought walks out the same evening, with no roof, and does not forget who brought them.
+- **Nobody under 20 is ever sold or left.** They can only be helped or sent home, and nobody leaves children behind who have nobody else. The rules ask this themselves; the page does not even offer it.
+
 ## People who belong to a house (Reuben, 2 January 2027)
 
 Reuben: "a very strict class system there where lots of the jobs are kind of paid in food, essentially, food and housing", a ruling and a middle class of "small percent, 10, 20% of the population, everybody else,

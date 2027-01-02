@@ -161,7 +161,21 @@ export function told(e, name, when) {
     case 'a year and a day':
       return up(`${e.name} has been at ${name(e.node)} for a year and a day, and belongs to nobody now. ${e.of} cannot ask for them any more.`); // prettier-ignore
     case 'was bought free':
-      return up(`${who(e.by, name)} paid ${e.n} coin to ${e.of}, and ${e.name} went home.`);
+      return up(`${who(e.by, name)} paid ${e.n} coin to ${e.of}, and ${e.name} ${e.how === 'along' ? 'walked out of the gate with them' : 'went home'}.`); // prettier-ignore
+    case 'is looking for somebody':
+      return up(`${e.name} are looking for ${{ strong: 'somebody young with a strong back', land: 'somebody who has worked the land', craft: 'somebody who can make things' }[e.what]}. They pay ${e.n} coin to whoever brings them one.`); // prettier-ignore
+    case 'went along with them':
+      return up(`${e.name} of ${name(e.node)} got up one day and walked off with ${who(e.by, name)}.`);
+    case 'found them a place':
+      return up(`${who(e.by, name)} found ${e.name} somewhere to sleep in ${name(e.node)}, and work.`);
+    case 'left them standing there':
+      return up(`${who(e.by, name)} brought ${e.name} to ${name(e.node)}, and went on without them.`);
+    case 'sold them at a door':
+      return up(`${who(e.by, name)} took coin for ${e.name} at the red lantern in ${name(e.node)}. ${e.name} walked out again the same evening. Everybody in that street knows who it was.`); // prettier-ignore
+    case 'died on the way with them':
+      return up(`${e.name} walked with ${who(e.by, name)}, and did not get where they were going.`);
+    case 'was sold to them':
+      return up(e.how === 'knew' ? `${who(e.by, name)} brought ${e.name} to ${e.what} for ${e.n} coin. ${e.name} had wanted it so.` : `${who(e.by, name)} sold ${e.name} to ${e.what} for ${e.n} coin. Nobody had told ${e.name}.`); // prettier-ignore
     case 'died bound':
       return up(`${e.name}, who belonged to ${e.what}, died${e.how === 'hunger' ? ' of hunger' : e.how === 'the rising' ? ' in the rising' : e.by === 'you' ? ' by your hand' : ''}.`); // prettier-ignore
     case 'rose against the order':
@@ -602,7 +616,7 @@ export function told(e, name, when) {
         `the house of ${e.by} owns the land of ${to} now. ${/^wood:/.test(e.to) ? 'Everybody' : 'The family'} may stay, and pays for it.`,
       );
     case 'ran from their lord':
-      return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} others` : ''} went out of ${to} by night. They belonged to the house of ${e.of}.`); // prettier-ignore
+      return up(`${e.name}${e.n > 1 ? ` and ${e.n - 1} others` : ''} went out of ${to} ${e.helped === 'you' ? 'behind you' : 'by night'}. They belonged to the house of ${e.of}.`); // prettier-ignore
     case 'fetched back':
       return up(`${e.name} had run from the house of ${e.of} in ${to}, and was fetched back before noon.`);
     case 'bought out':

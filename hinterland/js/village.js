@@ -685,7 +685,7 @@ export class Village {
         bag.coin -= n;
         again(L.temper(p).bold > 0.5 ? 'You have bought us? … No. You have bought nobody. I see. Give me a moment.' : 'And whose are we now? … Nobody’s. I shall have to think what one does in the morning.'); // prettier-ignore
       } else this.leaf.start();
-    }] }]; // prettier-ignore
+    }] }, ...(g.along?.offers(p) ?? []).map(([label, f]) => ({ act: [label, () => again(f())] }))]; // prettier-ignore
   }
   #page() {
     const { L, b, said, who_: p, g } = this,

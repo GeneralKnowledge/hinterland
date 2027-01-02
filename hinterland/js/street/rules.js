@@ -1653,7 +1653,7 @@ export class Street {
       p = s.people[id],
       h = p && this.of(p);
     if (!h || this.houses.length < 3) return false;
-    if (!this.grown(h).some(q => q !== p)) return this.#leaves(h, null, why);
+    if (!this.grown(h).some(q => q !== p)) return this.#leaves(h, null, why, told ? null : id);
     const e = this.tell('went away', { by: id, name: p.name, place: h.home, what: why, w: 2 });
     if (told) this.#sets(h, [p], told === true ? h.coin / (2 * h.folk.length) : told, why);
     const o = s.orders.find(o => o.id === s.loads[id]);
@@ -1686,6 +1686,48 @@ export class Street {
     if (!h.folk.length) this.#ends(h, q, null, p.name);
     else this.without(h, null, id, p.name);
   }
+  // Somebody is brought here by whoever is playing (../along.js), today. q: as of residents.js takes(), with street: { how: 'hand': into the house h, to work there and to sleep; 'room': they
+  // have a room of their own, o, and its first rent; 'street': neither; 'lantern': see bawdy.js }. Gives back their number, or null.
+  settles(q) {
+    const { s } = this,
+      { how, h: into, o: room, sold } = q.street,
+      to = how === 'hand' ? s.houses[into] : null;
+    if (how === 'lantern') return this.bawdy.brought(q);
+    if (how === 'hand' && !this.hires(q.age).includes(to)) return null;
+    if (how === 'room' && !this.rooms().some(o => o.i === room)) return null;
+    const h = to ?? this.house('labourer', how === 'room' ? room : null),
+      p = this.#born(h, q.age, q.name, q.hues);
+    p.born = s.d - Math.round(q.age * YEAR);
+    p.kind = q.kind ?? p.kind;
+    p.bold = q.bold ?? p.bold;
+    if (q.sex !== undefined) p.sex = q.sex;
+    if (to) p.guest = true;
+    else Object.assign(h, { coin: q.coin * PENCE, bread: how === 'street' ? 0 : 4 });
+    h.likes.you = cap((h.likes.you ?? 0) + (how === 'street' ? (sold ? -1 : -0.6) : to ? 0.1 : 0.6), -1, 1);
+    const e = this.tell(sold ? 'walked out of there' : how === 'street' ? 'left here' : 'brought here', { by: p.id, to: to ? this.head(to).id : undefined, place: h.home, what: h.trade, w: how === 'street' ? 3 : 2 }); // prettier-ignore
+    if (how === 'street') h.fell = e;
+    else if (!to) h.came = e;
+    this.#arrives(p, sold && s.houses[sold]);
+    return p.id;
+  }
+  // The day has been laid out already: until tomorrow they are at home, or sit where those sleep who have none.
+  // by: behind whose door they were first, for a while.
+  #arrives(p, by) {
+    const h = this.of(p),
+      out = h.home === null;
+    if (by) {
+      this.s.way[p.id] = [[0, 0, ...this.door(by).map(near2), 'in', { in: true }]];
+      return void this.#go(p, this.s.u + 0.012, this.nook(h), 'sit-ground-idle');
+    }
+    this.s.way[p.id] = [[0, 0, ...(out ? this.nook(h) : this.door(h)).map(near2), out ? 'sit-ground-idle' : 'in', out ? null : { in: true }]]; // prettier-ignore
+  }
+  // Who has work, bread and a corner to sleep in for one more, best first.
+  hires(age) {
+    return this.houses.filter(h => h.home !== null && !this.bawdy.is(h) && h.trade !== 'landlord' && h.trade !== 'guard' && h.folk.length < 6 && h.coin > 24 && !h.late && !h.hungry && (h.likes.you ?? 0) > -0.3 && age < 60).sort((a, b) => this.head(b).kind + b.coin / 200 - this.head(a).kind - a.coin / 200); // prettier-ignore
+  }
+  rooms() {
+    return this.empty().filter(o => this.s.houses[this.s.doors[o.i]]);
+  }
   // Nobody of this street any more. Their name stays with the stories they are in, from this hour on: whoever reads the game back tomorrow has nobody to ask.
   #out(id) {
     const { s } = this;
@@ -1712,16 +1754,14 @@ export class Street {
   }
   // Doors change hands, and empty houses do not stay empty.
   // A whole household goes to look for something better somewhere else.
-  #leaves(h, why, what) {
+  // but: one of them whom something else has in its care by now, and who is not on the road with the rest.
+  #leaves(h, why, what, but = null) {
     const { s } = this;
     this.learn.parts(h);
     this.tell('went away', { by: this.head(h).id, name: this.head(h).name, place: h.home, what, w: 2, why: why ? [why] : [] }); // prettier-ignore
-    this.#sets(
-      h,
-      h.folk.map(i => s.people[i]),
-      Math.max(0, h.coin),
-      what ?? (why ? 'debts' : null),
-    );
+    const l = h.folk.filter(i => i !== but).map(i => s.people[i]);
+    if (l.length) this.#sets(h, l, Math.max(0, h.coin), what ?? (why ? 'debts' : null));
+    else this.set.purse?.put(Math.max(0, h.coin));
     for (const i of h.folk) (this.#out(i), delete s.way[i]);
     h.folk = [];
     s.debts = s.debts.filter(d => d.owes !== h.id && d.owed !== h.id);

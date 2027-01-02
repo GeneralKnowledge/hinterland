@@ -129,7 +129,7 @@ export class Bondfolk {
       o = this.met,
       p = o?.house === house && B?.lord(o.id)?.id === house && this.city.thousand.ref(o.id),
       h = p && this.city.thousand.houses.house(p);
-    return h ? { ...o, n: h.f.length, price: B.price(h) } : null;
+    return h ? { ...o, n: h.f.length, price: B.price(h), alone: B.alone(o.id) } : null;
   }
   // What they say about it, and what the others say about them. n: how manieth time they are spoken to.
   says(m, n) {

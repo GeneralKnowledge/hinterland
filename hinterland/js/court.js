@@ -337,7 +337,26 @@ export class Hall {
         this.city.bonds.looks();
         return `${p.name} has to ask who that is. Then it is written down, and sanded, and you are given the paper. “You will find that they come back,” says ${p.name}. “They do not know how to buy bread.”`;
       });
-    else if (M)
+    if (M?.alone && trade.brought.room && st.bag.coin >= M.alone)
+      act(`Buy ${M.name}${M.n > 1 ? ' alone' : ''}, and take them with you: ${M.alone}`, () => {
+        if (!trade.belongs.leads(M.id, 'bought')) return `“${M.name} cannot be spared. There are children there.”`; // prettier-ignore
+        pay(M.alone);
+        this.city.bonds.looks();
+        this.g.along.sold();
+        return `“What do you want with them?” asks ${p.name}, and does not wait for it. ${M.name} is fetched, and has brought a spoon.`;
+      });
+    for (const m of this.g.along.here(this.city)) {
+      const L = trade.belongs.lords().find(l => l.kind === 'house' && l.id === h.id && l.side === court.side),
+        n = trade.belongs.pays(m, L);
+      if (n > 0)
+        act(`Leave ${m.n} with the house of ${h.name}, for ${n} coin`, () => {
+          if (!trade.belongs.sells(m, L)) return '“Not today.”';
+          st.bag.coin += n;
+          this.city.bonds.looks();
+          return m.said === 'bound' ? `“They can begin at noon,” says ${p.name}. “That is when there is bread.”` : `${m.n} looks from you to ${p.name} and back. “You said that you would find me something.” “They have,” says ${p.name}.`; // prettier-ignore
+        });
+    }
+    if (M && st.bag.coin < M.price)
       say(`You ask what ${M.name} would cost. It is ${M.price}, and you have ${Math.floor(st.bag.coin)}.`);
     // ---- a letter
     const L = Y.letter;

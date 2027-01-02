@@ -214,7 +214,7 @@ export class Look {
         k = 0.5 + 0.9 * Q(5),
         p = put(heap, x, this.y(x, z), z, -Math.atan2(dz, dx) + 0.5 * (Q(6) - 0.5)),
         long1 = 1.2 + 0.7 * Q(7);
-      earth(p, 0, 0, 0, 0.5 * k, 0.2 * k, Q(6), { long: long1, course: 1 });
+      earth(p, 0, 0, 0, 0.5 * k, 0.2 * k, Q(6), { long: long1, course: 1, n: 18 });
       for (let j = 0; j < 7; j++) {
         const q = n => hash(i * 8 + j, n, 973),
           a = 6.28 * q(1),

@@ -9,7 +9,9 @@ export const frail = p => p.frail ?? NONE;
 export const lacks = (p, what, side) =>
   !!p.lost?.some(l => l.what === what && (side === undefined || l.side === side));
 const arm = (p, side) => (lacks(p, 'arm', side) ? 1 : (frail(p)[side < 0 ? 'armL' : 'armR'] ?? 0)),
-  leg = (p, side) => (lacks(p, 'leg', side) ? 1 : (frail(p)[side < 0 ? 'legL' : 'legR'] ?? 0));
+  // a wooden one (aids.js) carries, and is stiff
+  leg = (p, side) =>
+    lacks(p, 'leg', side) ? (p.aids?.peg === side ? 0.3 : 1) : (frail(p)[side < 0 ? 'legL' : 'legR'] ?? 0);
 // How high an arm still goes, 0 to 1: at 1 over the head, at 0.5 to the shoulder. side: -1 left, 1 right.
 export const lifts = (p, side) => 1 - arm(p, side);
 // How much is behind a blow, as a part of what it was.

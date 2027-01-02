@@ -136,7 +136,8 @@ export class Barber {
     else if (saved && s.people[saved.to]) l.push(`${s.people[saved.to].name} should be in the ground. ${b?.name ?? 'The barber'} sat there for a night and a day, and will not say what was done.`); // prettier-ignore
     if (a?.needs || a?.fever > 0.12) {
       const part = LIMB[a.worst.key];
-      l.push(a.fever > 0.4 ? 'I am hot, and then I am cold. It smells, under the cloth. Do not look at it.' : a.fever > 0.12 ? `It throbs. My ${part}. It was only a cut, last week.` : `Look at that. My ${part}. I am not going to look at it myself.`); // prettier-ignore
+      if (a.worst.how === 'burn' && a.fever <= 0.4) l.push(`It pulls. My ${part}. They put goose fat on it, and linen on that, and every morning the linen has to come off again.`, 'I thought that I had dreamed the smoke. Then it was in my hair.'); // prettier-ignore
+      else l.push(a.fever > 0.4 ? 'I am hot, and then I am cold. It smells, under the cloth. Do not look at it.' : a.fever > 0.12 ? `It throbs. My ${part}. It was only a cut, last week.` : `Look at that. My ${part}. I am not going to look at it myself.`); // prettier-ignore
       if (b) l.push(`${b.name} sews. ${h.coin < 2 ? 'I have not got the pence for it, but they say one can owe.' : 'Badly, but they sew.'}`); // prettier-ignore
     } else if (a)
       l.push(`It has closed. ${b ? `${b.name} pulled the thread out with their teeth.` : 'It itches.'}`);

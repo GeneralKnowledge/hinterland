@@ -60,5 +60,7 @@ export function living(g) {
     ...cities.map(town),
     { name: 'wounds', hour: d => g.surgeons.goes(d) },
     { name: 'till', hour: () => g.till.goes() },
+    // Last of all, when everybody has lived that day: who is where now, and what became of whom (base/annals.js). It only looks.
+    { name: 'annals', day: () => roads.trade.annals.dawn() },
   ]);
 }

@@ -14,6 +14,9 @@ export const PIECES = {
   chest: { name: 'a chest', wood: 3, w: 0.98, d: 0.5, wall: true, draw: 'ownChest', small: 'For what you do not want to carry about. It holds only so much.' }, // prettier-ignore
   table: { name: 'a table', wood: 2, w: 1.05, d: 0.8, draw: 'ownTable', small: 'To eat at.' },
   chair: { name: 'a chair', wood: 1, w: 0.5, d: 0.5, draw: 'ownChair', small: 'A meal does more good sitting down.' }, // prettier-ignore
+  case: { name: 'a case', wood: 3, also: { wax: 1 }, w: 1.04, d: 0.64, wall: true, draw: 'ownCase', small: 'A tray with a lid, lined with linen and shut with wax. For butterflies, and for whatever else is dry and keeps.' }, // prettier-ignore
+  box: { name: 'a box with a grid', wood: 3, w: 1, d: 0.56, wall: true, draw: 'ownBox', small: 'For what is alive, and has to be fed. One snake, or three of anything else.' }, // prettier-ignore
+  ants: { name: 'an ant box', wood: 2, also: { wax: 1 }, w: 0.96, d: 0.36, wall: true, draw: 'ownAnts', small: 'Two panes with a finger of earth between them. It wants a queen, and she wants the rest of them.' }, // prettier-ignore
   hearth: { name: 'a hearth', wood: 3, w: 1.35, d: 1, wall: true, draw: 'smallFire', small: 'With stones from round about, and a chimney through the roof.' }, // prettier-ignore
 };
 // ------------------------------------------------------------------ where it can stand

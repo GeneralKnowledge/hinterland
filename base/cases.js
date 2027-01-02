@@ -215,7 +215,8 @@ export class Cases {
   }
   // What the judge is told, and what follows. Somebody just wants to be sure; somebody greedy hears those better who can pay. pays(id, coin) takes a fine and
   // says how much there was.
-  sits(day, { lean = () => 0, pays = () => 0, open = false } = {}) {
+  // young(id): a child, who is not stood in the square or sent away for it, but put to somebody ('bound').
+  sits(day, { lean = () => 0, pays = () => 0, open = false, young = () => false } = {}) {
     const { s, judge } = this,
       { name: by } = judge ?? {};
     for (const c of s.open.filter(c => c.brought !== undefined && c.brought < day && c.thinks !== 'you')) {
@@ -230,43 +231,48 @@ export class Cases {
         this.#suffers(c, who, day, 0.25);
         this.#ends(c, 'cleared', day);
         this.on('judged', { c, who, judge, end: 'cleared' });
-        this.#verdict(c, p.name, by, 'cleared');
+        this.#verdict(c, p.name, by, 'cleared', who);
         continue;
       }
       const v = tries({ cases: [{ kind: c.kind, worth: c.worth }], record: this.record(who), day, judge, lean: lean(who) }), // prettier-ignore
         due = Math.round(c.worth * 10) / 10 + (v.kind === 'warned' ? 0 : v.fine * 0.25), // of somebody who lives by the penny
         paid = pays(who, due, c.to, Math.min(due, c.worth));
       if (v.kind === 'fined' && paid < 0.5 * due) v.kind = 'shamed'; // whoever cannot pay stands in the square for it
+      if (['shamed', 'banished'].includes(v.kind) && young(who)) v.kind = 'bound';
       this.#writes(who, { day, w: v.w, e: c.id });
-      this.#suffers(c, who, day, { warned: 0.2, fined: 0.3, shamed: 0.6, banished: 0.8 }[v.kind]);
+      this.#suffers(c, who, day, { warned: 0.2, fined: 0.3, bound: 0.3, shamed: 0.6, banished: 0.8 }[v.kind]);
       if (v.kind === 'shamed') this.lives.happened({ day, who: [who], thing: 'the square', did: 'stood', seen: 0.8, well: -0.9, place: this.city, keep: 9 }); // prettier-ignore
       c.sentence = v.kind;
       this.#ends(c, who === c.by ? v.kind : 'wronged', day);
       const { name } = p;
       this.on('judged', { c, who, judge, end: v.kind, need: v.need });
-      this.#verdict(c, name, by, v.kind);
-      if (who !== c.by) this.#rues(c, day);
+      const e = this.#verdict(c, name, by, v.kind, who);
+      if (who !== c.by) this.#rues(c, day, e, name);
     }
   }
   // What the judge said, for the whole land to hear: what is done in front of everybody weighs more than a warning or a fine, and a name that was
   // cleared is talked about only for a while. Names what it came of (c.why), where that was a deed.
-  #verdict(c, name, by, end) {
-    const o = { name, by, to: this.city, of: c.what, ...((c.over || c.kind !== 'theft') && { over: c.over ?? c.kind }), why: because(c.why) }; // prettier-ignore
-    if (end === 'cleared') this.trade.note?.('cleared', this.trade.node[this.city], { ...o, w: 0 });
-    else this.trade.note?.('before the judge', this.trade.node[this.city], { ...o, what: end, w: end === 'shamed' || end === 'banished' ? 1 : 0 }); // prettier-ignore
+  #verdict(c, name, by, end, who) {
+    const o = { name, soul: who, by, to: this.city, of: c.what, ...((c.over || c.kind !== 'theft') && { over: c.over ?? c.kind }), why: because(c.why) }; // prettier-ignore
+    if (end === 'cleared') return this.trade.note?.('cleared', this.trade.node[this.city], { ...o, w: 0 });
+    return this.trade.note?.('before the judge', this.trade.node[this.city], { ...o, what: end, w: end === 'shamed' || end === 'banished' ? 1 : 0 }); // prettier-ignore
   }
   // Whoever is accused does not forget by whom, and the less so if it was not true.
   #suffers(c, who, day, k) {
     this.lives.happened({ day, who: [c.to], to: who, did: 'accused', living: 1, wrong: who === c.by ? 0.1 : 0.3 + 0.6 * k, hurt: who === c.by ? 0.4 * k : k, place: this.city, keep: 9 }); // prettier-ignore
   }
   // Somebody else has stood there for it. Some cannot bear that.
-  #rues(c, day) {
+  #rues(c, day, e, name) {
     if (!this.is(c.by)) return;
+    const { trade } = this;
+    // and somebody may know better: what they do about it is evidence.js. What is in the air already at the judge's is not waited for there
+    if (e && c.by !== 'you') trade.evidence?.blames({ kind: 'verdict', node: this.city, e, of: { id: c.thinks, name }, did: { id: c.by, name: this.is(c.by).name }, saw: this.#witnesses(c), good: c.what, case: c.id }); // prettier-ignore
     this.lives.happened({ day, who: [c.by], thing: c.thinks, living: 1, did: 'kept quiet', wrong: 0.7, place: this.city, keep: 9 }); // prettier-ignore
     if (c.by === 'you') return; // they answer for themselves
     if (this.r() > 0.7 * this.#kind(c.by) + 0.5 * this.lives.feels(c.by, c.thinks, day) - 0.25) return;
     this.lives.happened({ day, who: [c.by], to: c.thinks, did: 'shouted', living: 1, good: 0.7, relief: 0.8, danger: 0.5, place: this.city, keep: 9 }); // prettier-ignore
     this.on('owned up', { c });
+    trade.evidence?.settled(c.id, this.city);
     this.#turns(c, day);
   }
   // Somebody was sentenced for what another had done, and it has come out in front of everybody: nothing is held against them any more, and the judge

@@ -7,6 +7,7 @@
 //   log: [{ day, a, b, why, won, seen, e: the deed of it }], rivals: [{ a, b, day, e }] two whose grudge has grown too big, and the deed that said so }
 // Where a game knows who they are, who(i) gives the id residents.js has them under.
 import { because } from './ledger.js';
+import { Cadgers } from './cadgers.js';
 
 export const REGULARS = 24,
   OPEN = 0.46, // when people begin to come, and when they are sent home
@@ -43,6 +44,8 @@ export class Tavern {
       rivals: [],
     };
     this.s.rivals ??= []; // a game that is already running has none
+    // in a city there are those who come without a coin, and get their beer all the same
+    this.cadgers = trade.node?.[works.node]?.kind === 'city' && !works.at ? new Cadgers(this) : null;
   }
   get store() {
     return this.works.store.tavern;
@@ -81,7 +84,8 @@ export class Tavern {
       { purses } = this.works.trade;
     // a day's wages, and what a household needs out of them
     for (const p of s.folk) {
-      purses.gives(at, p, Math.min(2 + Math.floor(3 * this.r()), Math.floor(purses.of(at)))); // whole coins, also when there is hardly anything left
+      if (!this.cadgers?.idles(p, day))
+        purses.gives(at, p, Math.min(2 + Math.floor(3 * this.r()), Math.floor(purses.of(at)))); // whole coins, also when there is hardly anything left
       if (p.coin > 9) purses.gives(at, p, -Math.min(p.coin - 9, 1 + Math.floor(p.coin / 5))); // rent, shoes, a cousin's wedding
       p.know = p.know.filter(k => day - k[2] < OLD).slice(-5);
       for (const j in p.grudge) if ((p.grudge[j] *= 0.94) < 0.08) delete p.grudge[j];
@@ -91,6 +95,7 @@ export class Tavern {
     if (!this.works.keeps && S.coin > 120) purses.gives(at, S, -0.4 * (S.coin - 120)); // the brewer, the baker and the city have their share
     s.log = s.log.filter(e => day - e.day < 30).slice(-20);
     this.#hear(day);
+    this.cadgers?.dawn(day);
   }
   // Something has happened somewhere: sooner or later one of them hears of it, on the market or from whoever came with a cart.
   #hear(day) {
@@ -117,7 +122,12 @@ export class Tavern {
   #evening(day) {
     const { s, r } = this,
       S = this.store,
-      who = s.folk.filter(p => p.hurt <= day && p.coin >= PRICE && r() < p.thirst * (this.works.comes ?? 1)),
+      who = s.folk.filter(
+        p =>
+          p.hurt <= day &&
+          (p.coin >= PRICE || this.cadgers?.lets(p)) &&
+          r() < p.thirst * (this.works.comes ?? 1),
+      ),
       N = (s.night = { day, who: who.map(p => p.i), beer: {}, dice: [], throws: [], fight: null });
     for (const p of who) {
       const n = this.draw(Math.min(p.coin, 1 + Math.floor(4 * p.thirst * r() + r())));
@@ -144,7 +154,7 @@ export class Tavern {
         q = who[Math.floor(r() * who.length)];
       if (k && q !== p && !q.know.some(o => o[0] === k[0])) q.know.push([k[0], p.i, day]);
     }
-    this.#quarrel(N, who, day);
+    this.#quarrel(N, who, day, this.cadgers?.evening(N, who, day));
   }
   // Three dice each, the highest takes the pot. Coin only ever goes from one to another.
   #dice(N, who, day) {
@@ -207,7 +217,7 @@ export class Tavern {
       }
   }
   // Does anybody hit anybody tonight, and what about?
-  #quarrel(N, who, day) {
+  #quarrel(N, who, day, cross = []) {
     const { r } = this;
     let best = null;
     const ask = (a, b, why, w, n) => {
@@ -231,6 +241,7 @@ export class Tavern {
         }
       if (drunk > 0.7 && p.hot > 0.7) ask(p, who[Math.floor(r() * who.length)], 'beer', 0.3 * up);
     }
+    for (const { a, b, why, w, n } of cross) ask(a, b, why, w, n);
     // for some evenings after the cook has taken something off the fire for good, somebody says it was eaten by somebody else (follows.js)
     const S = this.s.sour;
     if (S && day - S.day > 4) delete this.s.sour;
@@ -276,7 +287,7 @@ export class Tavern {
     // a grudge is what is left of the last time these two fought
     const last = f.why === 'grudge' ? this.#fights(f.a, f.b).at(-1) : f.why === 'plate' ? f.e : null,
       n = this.at,
-      e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), what: f.why, ...(f.n ? { n: f.n } : {}), why: because(last), w: 0 }); // prettier-ignore
+      e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), roles: this.souls(W.i, L.i), what: f.why, ...(f.n ? { n: f.n } : {}), why: because(last), w: 0 }); // prettier-ignore
     if (e) for (const i of s.night.who) s.folk[i].know.push([e.id, -2, s.night.day]); // they were there
     s.log.push({ day: s.night.day, a: f.a, b: f.b, why: f.why, won: w, seen, e: e?.id });
     if (L.grudge[W.i] > RIVAL) this.#rivals(L, W, s.night.day);
@@ -297,7 +308,7 @@ export class Tavern {
     // in the list before it is written, for what follows of it is decided while it is being written; its number once it is
     const r = { a: a.i, b: b.i, day };
     s.rivals = [...s.rivals, r].slice(-6);
-    r.e = works.trade.note('rivals', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), n: this.#fights(a.i, b.i).length, why: because(...this.#fights(a.i, b.i).slice(-3)), w: 1 })?.id ?? null; // prettier-ignore
+    r.e = works.trade.note('rivals', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), roles: this.souls(a.i, b.i), n: this.#fights(a.i, b.i).length, why: because(...this.#fights(a.i, b.i).slice(-3)), w: 1 })?.id ?? null; // prettier-ignore
   }
   // the two of that deed: the one with that number, or the one that is being written now
   #pair(e) {
@@ -332,11 +343,15 @@ export class Tavern {
       delete p.grudge[q.i];
     }
     s.rivals = s.rivals.filter(o => o !== r);
-    return works.trade.note('made up', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), why: because(e.id), w: 1 }); // prettier-ignore
+    return works.trade.note('made up', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), roles: this.souls(a.i, b.i), why: because(e.id), w: 1 }); // prettier-ignore
   }
   // Names belong to the city, which says what each of them is called.
   name(i) {
     return this.names?.(i) ?? `a guest`;
+  }
+  // Two of them in a deed (roles.js). They come and go here and are in no other book, so they are the place and a number.
+  souls(a, b) {
+    return { actor: `guest:${this.works.node}:${a}`, hit: `guest:${this.works.node}:${b}` };
   }
 
   // ---------------------------------------------------------------- whoever is playing

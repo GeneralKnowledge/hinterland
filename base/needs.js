@@ -274,6 +274,8 @@ export class Needs {
   #wait(a) {
     const { trade } = this;
     if (a.taken) return this.day > a.until ? this.end(a, 'late') : null; // promised to the traveller: they wait as long as they can
+    // whoever asked has gone to sea since, or is dead: nobody is waiting for it any more
+    if (a.kind !== 'wild' && a.who && trade.residents.at(a.node) && !this.people.person(a.who)) return this.end(a, 'late'); // prettier-ignore
     if (a.kind === 'stray') {
       // the animal is a real one: whoever raised this knows how it does
     } else if (a.kind === 'dear') {

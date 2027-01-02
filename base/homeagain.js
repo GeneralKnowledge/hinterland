@@ -11,6 +11,7 @@
 //   feels(p, q), felt(kind, p, q, v, o)   where it keeps its own book of who thinks what of whom (lives/)
 // Kept: trade.s.home = [{ id, e: the deed, day, left: when they went, why, debt, harm: [deeds], todo: [what is still to come], met: [whom of theirs] }]
 import { because } from './ledger.js';
+import { concerns } from './roles.js';
 
 const { max, min, floor } = Math,
   YEAR = 96,
@@ -76,7 +77,7 @@ export class HomeAgain {
       harm = (past.with ?? []).flatMap(g => trade.ledger?.deeds({ kind: HARM, by: g, since: past.left }, 40) ?? []).filter(e => e.node === node || e.to === node).slice(0, 4), // prettier-ignore
       debt = trade.owns.s.words.find(w => w.by === id) ?? trade.ledger?.deeds({ kind: 'left with the debt', since: past.left }, 9).find(e => e.of === p.name && e.node === node), // prettier-ignore
       h = { id, node, day, went: past.left, why: past.why, harm: harm.map(e => e.id), ...(debt && { debt: debt.id ?? debt.e }), todo: ['kin', 'kin', 'kin', 'work', 'house', 'neighbour'], met: [] }; // prettier-ignore
-    const left = trade.ledger?.deeds({ since: past.left - 1 }, 4000).find(e => LEFT.includes(e.kind) && e.name === p.name && e.day <= past.left + 1); // prettier-ignore
+    const left = trade.ledger?.deeds({ since: past.left - 1 }, 4000).find(e => LEFT.includes(e.kind) && e.day <= past.left + 1 && (concerns(e, past.was) || (e.soul === undefined && e.name === p.name))); // prettier-ignore
     h.e = this.#note('home after all', h, p, {
       what: past.why,
       n: away,

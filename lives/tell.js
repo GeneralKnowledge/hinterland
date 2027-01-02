@@ -265,7 +265,7 @@ export class Teller {
         leave: () => ['People leave ', W(e.place), ' for ', W(e.to), '.'],
         sky: () => [e.what === 'drought' ? 'There is a drought.' : 'The summer is cold and wet.'],
       }[e.kind];
-    if (!s && WORDS[e.kind]) return [...WORDS[e.kind](e).map(x => (x === 'S' ? W(e.by) : x === 'O' ? W(e.to) : x)), '.'].filter(x => x !== ''); // prettier-ignore
+    if (!s && WORDS[e.kind]) return [...WORDS[e.kind](e).map(x => (x.who ? W(x.who) : x === 'S' ? W(e.by) : x === 'O' ? W(e.to) : x)), '.'].filter(x => x !== ''); // prettier-ignore
     return s ? s().filter(x => x !== '') : [e.kind, ...place, '.'];
   }
   // Why somebody decided as they did, from what they weighed at that moment.

@@ -13,7 +13,7 @@
   import { Stage } from 'base/stage.js';
   import { Homes } from 'base/homes.js';
   import { Bodies, KINDS } from 'base/bodies.js';
-  import { COATS as farm } from 'base/farmyard.js';
+  import { COATS as farm, WOLVES } from 'base/farmyard.js';
   import { COATS as wood } from 'base/beasts.js';
   import { COATS as wild } from 'base/wild.js';
   import { COATS as rove } from 'base/rovers.js';
@@ -22,11 +22,13 @@
   import { COATS as hole } from 'base/marmots.js';
   import { COATS as nest } from 'base/nests.js';
   import { COATS as shore } from 'base/seals.js';
+  import * as strain from 'base/strain.js';
+  import { bloodOf } from 'base/strain.js';
   import { habit } from 'base/atease.js';
   import { BeastFight, COATS as ring } from 'base/beastfight.js';
   import { COATS as dry } from 'base/drinkers.js';
 
-  const coats = { ...farm, ...ring, ...wild, ...rove, ...small, ...rock, ...hole, ...nest, ...shore, ...dry, ...wood },
+  const coats = { ...farm, ...ring, ...wild, ...rove, ...small, ...rock, ...hole, ...nest, ...shore, ...dry, ...wood, wolf: WOLVES(wood.wolf[0]) },
     out = { h: 0, rock: 0.2, hue: 0.5 },
     // level ground, a bank, and for wading a pool that falls away towards -z
     lay = { slope: 0, pool: 0 },
@@ -121,6 +123,32 @@
       return c.toDataURL('image/jpeg', 0.92).split(',')[1];
     },
     // Two of them at each other (beastfight.js): so many moments of it, from one second to another, from the side of whoever is the first
+    // A family: mother, father and young ones of theirs (strain.js). with: the father's kind, if it is another. kin: who of all there might be these two are.
+    kin(kind, { w, h: H, cols = 4, many = 8, kin = 1, mate = kind, view = 300 }) {
+      const c = document.createElement('canvas'),
+        x = c.getContext('2d'),
+        said = [];
+      c.width = w * cols;
+      c.height = H * Math.ceil(many / cols);
+      const mother = strain.found(kind, `kin ${kin}`), father = strain.found(mate, `mate ${kin}`); // prettier-ignore
+      for (let i = 0; i < many; i++) {
+        for (const k in sets) sets[k].draw([]);
+        now += 5;
+        const g = i > 1 ? strain.young(mother, father, `child ${i}`) : [mother, father][i],
+          k = i === 1 ? mate : kind,
+          as = bloodOf(k) === 'dog' ? (g.wolf >= 0.5 ? 'wolf' : 'dog') : k,
+          p = strain.paint(k, g, i % 2 === 0),
+          b = beast(as, { ...p, coat: as === 'wolf' ? p.coat + 1 : p.coat, size: strain.traits(k, g).size * (strain.body(k).high / strain.body(as).high), seed: i * 0.13 });
+        for (let j = 0; j < 2; j++) (of(as).draw([b]), (now += 0.03));
+        const big = Math.max(strain.body(kind).high, 1.05 * strain.body(mate).high);
+        eye(0, big * 0.9, 0, big * 2.5, view, 0.05, w / H);
+        of(as).draw([b]);
+        shot();
+        x.drawImage(stage.renderer.domElement, (i % cols) * w, Math.floor(i / cols) * H, w, H);
+        said.push(strain.colour(k, p));
+      }
+      return [c.toDataURL('image/jpeg', 0.92).split(',')[1], said.join(' | ')];
+    },
     ring(kind, seed, { w, h: H, from = 0, to = 8, look = 12, cols = 4, side = 90, size, high = 0.18, act }) {
       Object.assign(lay, { slope: 0, pool: 0 });
       stage.settle(0);

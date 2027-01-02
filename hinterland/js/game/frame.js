@@ -190,6 +190,7 @@ export function frame(g) {
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.skins.update(dt);
     if (!inside() && playing) g.hound.update(dt);
+    if (playing) g.breeding.update(dt);
     if (!inside()) g.angling.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();
@@ -209,11 +210,14 @@ export function frame(g) {
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.thieving.update(dt, playing && !g.flight.on && !inside());
+    g.waifs.update(dt, playing && !g.flight.on && !inside());
     g.company.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });
     craft.update(dt, { day: how.day, playing: playing && !g.flight.on && !inside() });
+    g.sores.update(dt, { playing });
     g.wants.update(dt, { playing: playing && !g.flight.on, v, rate });
     g.ownroom.update(dt, { playing: playing && !g.flight.on && !inside() });
+    g.cabinet.update(dt, { playing: playing && !g.flight.on && !inside() });
     g.traps.update(dt, { playing: playing && !g.flight.on && !inside() });
     g.bounties.update(dt, { playing: playing && !g.flight.on && !inside() });
     g.evening.update(dt, { playing: playing && !g.flight.on && !inside(), rate });
@@ -246,7 +250,7 @@ export function frame(g) {
       g.haulage.update(dt * Math.min(rate, 3));
       g.horses.update(dt * Math.min(rate, 3), v);
       g.yard.update(dt * Math.min(rate, 3), v);
-      g.smalls.update(dt * Math.min(rate, 3), st, v);
+      g.smalls.update(dt * Math.min(rate, 3), st, v, g.thieving.creeping);
       g.shoals.step(dt * Math.min(rate, 3), v);
       g.rovers.step(dt * Math.min(rate, 3), v);
       g.ibex.step(dt * Math.min(rate, 3), v);
@@ -259,7 +263,7 @@ export function frame(g) {
       g.fowl.step(dt * Math.min(rate, 3), v);
       g.beavers.step(dt * Math.min(rate, 3));
       g.bees.update(dt * Math.min(rate, 3), st, v);
-      g.butterflies.update(dt * Math.min(rate, 3), st);
+      g.butterflies.update(dt * Math.min(rate, 3), st, v, g.thieving.creeping);
       g.shore.update(Math.min(dt * rate, 0.2));
       g.roosts.update(Math.min(dt * rate, 0.2));
       // and what they all make of one another

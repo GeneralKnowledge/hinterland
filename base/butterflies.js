@@ -8,7 +8,7 @@ import { wingV, wingF } from './glsl-insects.js';
 
 // broods: when in the year (0..1 from spring) there are most of them, and for how long; wood: 0 open meadow .. 1 under trees; holds: how many males keep a place; rival: seconds
 // such a round lasts; dance: 'spiral' both upwards, 'loop' he round her as she flies on, 'hover' over her where she sits; yes: how often she is willing; pace: metres a second;
-// high: how far up it goes; sips: how often it stops at a flower; size: half as wide as it is, in metres, and drawn a third larger than in life, or nobody would see it; eye, dull: marks on the wing, and how grey it is underneath.
+// high: how far up it goes; sips: how often it stops at a flower; size: half as wide as it is, in metres, as in life; eye, dull: marks on the wing, and how grey it is underneath.
 export const KINDS = {
   orangetip: { a: [0.55, 0.53, 0.44], b: [0.55, 0.2, 0.02], hers: [0.12, 0.11, 0.1], broods: [[0.14, 0.12]], wood: 0.4, holds: 0, rival: 3, dance: 'hover', yes: 0.3, pace: 1.7, high: 1.0, sips: 0.35, size: 0.026, dull: 0.5 },
   brimstone: { a: [0.5, 0.47, 0.1], b: [0.46, 0.44, 0.12], hers: [0.42, 0.44, 0.3], broods: [[0.08, 0.14], [0.42, 0.14]], wood: 0.45, holds: 0, rival: 4, dance: 'spiral', yes: 0.35, pace: 2.1, high: 1.6, sips: 0.4, size: 0.031, dull: 0.1 },
@@ -19,9 +19,13 @@ export const KINDS = {
 }; // prettier-ignore
 // How many of a kind there are at a time of year, 0..1: none, then more every day, and gone again when they have laid their eggs.
 export const about = (k, year) =>
-  Math.min(1, k.broods.reduce((s, [at, wide]) => s + Math.max(0, 1 - ((year - at) / wide) ** 2), 0));
+  Math.min(
+    1,
+    k.broods.reduce((s, [at, wide]) => s + Math.max(0, 1 - ((year - at) / wide) ** 2), 0),
+  );
 
-const R = (a, b) => a + Math.random() * (b - a),
+const PINS = 36, // so many more can be drawn in cases
+  R = (a, b) => a + Math.random() * (b - a),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   { sin, cos } = Math;
 function wings() {
@@ -42,7 +46,8 @@ function wings() {
 export class Butterflies {
   // land: { h(x, z), warm(): 0..1, year(): 0..1, place(x, z): null where none may be, or how far it is under trees, 0..1 }
   constructor(stage, land, { many = 14, mesh = true } = {}) {
-    Object.assign(this, { stage, land, many, list: [], wait: 0, t: 0 });
+    // pins: those in a case, [{ kind, her, odd, x, y, z, way, up, size }], for whoever has one (hinterland/js/cabinet.js)
+    Object.assign(this, { stage, land, many, list: [], pins: [], wait: 0, t: 0, scare: 1.5 });
     if (!mesh) return;
     const s = wings(),
       g = new THREE.InstancedBufferGeometry();
@@ -51,7 +56,7 @@ export class Butterflies {
     g.setAttribute('aCol', new THREE.Float32BufferAttribute(s.C, 4));
     g.setIndex(s.I);
     for (const k of ['aAt', 'aHow', 'aTint', 'aEdge']) {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4);
+      const a = new THREE.InstancedBufferAttribute(new Float32Array((many + PINS) * 4), 4);
       a.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute(k, a);
     }
@@ -67,7 +72,7 @@ export class Butterflies {
   add(kind, x, z, o = {}) {
     const k = KINDS[kind],
       her = o.her ?? Math.random() < 0.45,
-      f = { kind, k, her, x, z, y: this.land.h(x, z) + 0.8, hx: x, hz: z, keeps: !her && Math.random() < k.holds, does: 'roams', t: 0, for: 0, way: R(0, 6.28), up: 0, sits: 0, v: 0, luck: R(0, 60), size: k.size * R(1.2, 1.5), calm: R(4, 14), ...o }; // prettier-ignore
+      f = { kind, k, her, x, z, y: this.land.h(x, z) + 0.8, hx: x, hz: z, keeps: !her && Math.random() < k.holds, does: 'roams', t: 0, for: 0, way: R(0, 6.28), up: 0, sits: 0, v: 0, luck: R(0, 60), size: k.size * R(0.9, 1.15), calm: R(4, 14), odd: Math.random() < 0.003, ...o }; // prettier-ignore
     this.list.push(f);
     return f;
   }
@@ -80,7 +85,10 @@ export class Butterflies {
       wood = land.place(x, z);
     if (wood == null) return;
     const year = land.year(),
-      l = Object.entries(KINDS).map(([n, k]) => [n, about(k, year) * Math.max(0.04, 1 - 1.6 * Math.abs(k.wood - wood))]),
+      l = Object.entries(KINDS).map(([n, k]) => [
+        n,
+        about(k, year) * Math.max(0.04, 1 - 1.6 * Math.abs(k.wood - wood)),
+      ]),
       all = l.reduce((s, [, w]) => s + w, 0);
     if (all < 0.05) return;
     let u = Math.random() * Math.max(all, 0.7); // few kinds about means few of them
@@ -121,12 +129,28 @@ export class Butterflies {
           secs = f.k.rival * R(0.5, 1.4) * (f.keeps || o.keeps ? 1 : 0.4),
           pair = { x: (f.x + o.x) / 2, z: (f.z + o.z) / 2, y: (f.y + o.y) / 2, turn: 0 };
         Object.assign(f, { does: 'rival', with: o, pair, side: 0, t: 0, for: secs, wins: mine, sits: 0 });
-        Object.assign(o, { does: 'rival', with: f, pair, side: 3.1416, t: 0, for: secs, wins: !mine, sits: 0 });
+        Object.assign(o, {
+          does: 'rival',
+          with: f,
+          pair,
+          side: 3.1416,
+          t: 0,
+          for: secs,
+          wins: !mine,
+          sits: 0,
+        });
         return;
       }
       if (o.had) continue; // once is enough for her
       Object.assign(f, { does: 'courts', with: o, t: 0, for: R(7, 13), sits: 0, turn: 0 });
-      Object.assign(o, { does: 'courted', with: f, t: 0, for: f.for, sits: f.k.dance === 'hover' ? 2 : 0, up0: o.y });
+      Object.assign(o, {
+        does: 'courted',
+        with: f,
+        t: 0,
+        for: f.for,
+        sits: f.k.dance === 'hover' ? 2 : 0,
+        up0: o.y,
+      });
       if (f.k.dance === 'hover') o.y = Math.max(this.land.h(o.x, o.z) + 0.25, o.y - 0.4);
       return;
     }
@@ -143,7 +167,7 @@ export class Butterflies {
     f.calm -= dt;
     if (o && !this.list.includes(o)) this.#free(f);
     const near = D(f, who);
-    if (f.sits && near < 1.5 && f.does !== 'pair') this.#free(f, 6); // up again before anybody can touch it
+    if (f.sits && near < this.scare && f.does !== 'pair') this.#free(f, 6); // up again before anybody can touch it
     switch (f.does) {
       case 'rests':
       case 'lays':
@@ -170,7 +194,8 @@ export class Butterflies {
         if (f.t > f.for) {
           const won = f.wins;
           this.#free(f, won ? 5 : 16);
-          if (won) (f.then = { does: 'rests', for: R(8, 20), sits: 2 }), this.#go(f, f.hx, f.hz, 0.5 * k.high);
+          if (won)
+            ((f.then = { does: 'rests', for: R(8, 20), sits: 2 }), this.#go(f, f.hx, f.hz, 0.5 * k.high));
           else {
             // away, and he does not come back
             const a = R(0, 6.28);
@@ -197,7 +222,11 @@ export class Butterflies {
         const a = f.t * (k.dance === 'loop' ? 5.2 : k.dance === 'spiral' ? 6.5 : 3.4),
           p =
             k.dance === 'loop'
-              ? { x: o.x + sin(o.way) * cos(a) * 0.42, y: o.y + sin(a) * 0.34, z: o.z + cos(o.way) * cos(a) * 0.42 } // under her, up before her, and back over her
+              ? {
+                  x: o.x + sin(o.way) * cos(a) * 0.42,
+                  y: o.y + sin(a) * 0.34,
+                  z: o.z + cos(o.way) * cos(a) * 0.42,
+                } // under her, up before her, and back over her
               : k.dance === 'spiral'
                 ? { x: o.x + sin(a) * 0.24, y: o.y - 0.06, z: o.z + cos(a) * 0.24 }
                 : { x: o.x + sin(a) * 0.2, y: o.y + 0.17 + 0.06 * sin(f.t * 9), z: o.z + cos(a) * 0.2 },
@@ -246,7 +275,8 @@ export class Butterflies {
     if (f.does !== 'roams') return;
     // never straight: it tumbles along, less so in the last half metre
     const loose = Math.min(1, d / 0.7);
-    f.way = Math.atan2(dx, dz) + loose * (0.8 * sin(this.t * 4.6 + f.luck) + 0.5 * sin(this.t * 7.9 + f.luck * 2));
+    f.way =
+      Math.atan2(dx, dz) + loose * (0.8 * sin(this.t * 4.6 + f.luck) + 0.5 * sin(this.t * 7.9 + f.luck * 2));
     f.v += (Math.min(k.pace, 0.35 + d * 1.4) - f.v) * Math.min(1, dt * 3);
     f.x += sin(f.way) * f.v * dt;
     f.z += cos(f.way) * f.v * dt;
@@ -259,7 +289,18 @@ export class Butterflies {
     const l = this.list.filter(f => !what || f.does === what).sort((a, b) => D(a, { x, z }) - D(b, { x, z }));
     return l[0] ? { x: l[0].x, y: l[0].y, z: l[0].z, kind: l[0].kind, does: l[0].does } : null;
   }
-  update(dt, who) {
+  // For whoever has a net: those near a place, and one of them is caught.
+  within(x, z, r) {
+    return this.list.filter(f => D(f, { x, z }) < r);
+  }
+  lift(f) {
+    const n = this.list.length;
+    this.list = this.list.filter(o => o !== f);
+    return this.list.length < n;
+  }
+  // speed: how fast whoever it is goes; soft: creeping, and what sits lets them come nearer.
+  update(dt, who, speed = 0, soft = false) {
+    this.scare = soft ? 1.1 : Math.min(2.6, 1.5 + 0.28 * speed);
     const { land, list } = this,
       warm = land.warm();
     this.t += dt;
@@ -274,12 +315,13 @@ export class Butterflies {
   #draw() {
     const { eye } = this.stage,
       a = this.mesh.geometry.attributes,
-      n = Math.min(this.many, this.list.length);
+      all = [...this.list.slice(0, this.many), ...this.pins.slice(0, PINS)],
+      n = all.length;
     for (let i = 0; i < n; i++) {
-      const f = this.list[i],
-        { k } = f;
+      const f = all[i],
+        k = f.k ?? KINDS[f.kind];
       a.aAt.setXYZW(i, f.x - eye.x, f.y - eye.y, f.z - eye.z, f.size);
-      a.aHow.setXYZW(i, f.way, f.sits, f.luck, f.up);
+      a.aHow.setXYZW(i, f.way, f.sits + (f.odd ? 0.25 : 0), f.luck, f.up);
       a.aTint.setXYZW(i, ...k.a, k.eye ?? 0);
       a.aEdge.setXYZW(i, ...((f.her && k.hers) || k.b), k.dull);
     }

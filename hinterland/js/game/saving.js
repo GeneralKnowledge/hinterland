@@ -60,8 +60,10 @@ export function saving(g) {
     g.wayside.clear();
     g.traps.clear();
     g.angling.clear();
+    g.cabinet.clear();
     g.skins.clear();
     g.hound.clear();
+    g.breeding.clear();
     g.happens.clear();
     g.encounters.clear();
     g.evening.clear();

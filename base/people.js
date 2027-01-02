@@ -19,6 +19,7 @@ import { cartAt, LEADS, LONG, lead } from './carts.js';
 import { talk } from './talk.js';
 import { Brawl, biting, through, rings } from './brawl.js';
 import { Wounds, severs } from './wounds.js';
+import { helps } from './aids.js';
 import { Pieces } from './pieces.js';
 import { Doorways } from './doorway.js';
 import { shares, round as ring, lane } from './together.js';
@@ -479,6 +480,7 @@ export class People {
     // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
     if (o.skin) wear |= SKINS[o.skin] ?? 0;
     wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
+    if (o.plate) wear = (wear | WEAR.plates) & ~WEAR.helmet; // a whole suit of iron, whose helmet goes on when it has to (suited.js)
     const hood = p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
       id = (world.tag ?? 0) * 1e5 + p.id;
     return {
@@ -507,6 +509,7 @@ export class People {
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // p.office: what they are in a court of law or at the post, if it has clothes of its own.
   // p.made: the means they had when their clothes were made, if a game remembers it. world.style: the fashion there, { mode, own, set: { id: ... } } as outfit()
   // takes it, own being whoever guards the ruler; another object means that something about it has changed.
   // This is asked for everybody in every frame, so whoever is known already must cost next to nothing.
@@ -526,7 +529,8 @@ export class People {
       f.sort === sort &&
       f.mode === style?.mode &&
       f.set === style?.set[p.id] &&
-      f.brought === p.brought
+      f.brought === p.brought &&
+      f.office === p.office
     )
       return f.fit;
     if (!f) {
@@ -534,8 +538,16 @@ export class People {
       this.fits.set(id, (f = { made: p.made ?? p.rank, more: this.stage.clothes(p, { x, z }) }));
     }
     const family = p.house ?? Math.min(p.id, p.partner ?? p.id, ...(p.parents ?? []));
-    Object.assign(f, { trade, rank, sort, mode: style?.mode, set: style?.set[p.id], brought: p.brought });
-    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, ...f.more }).fit); // prettier-ignore
+    Object.assign(f, {
+      trade,
+      rank,
+      sort,
+      mode: style?.mode,
+      set: style?.set[p.id],
+      brought: p.brought,
+      office: p.office,
+    });
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
   }
   // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
   // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and
@@ -745,7 +757,7 @@ export class People {
       if (w)
         ((o.frail = w.frail),
           (o.lost = w.lost.length ? w.lost : null),
-          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null));
+          o.d < 60 && this.gore.shows(o.p, w.list, w.lost.length ? w.lost : null, day));
       // what they lost long ago, for whoever keeps that: lostBy(o) gives it as wounds.js has it
       else if (!o.lost && this.lostBy) {
         const l = this.lostBy(o);
@@ -753,6 +765,13 @@ export class People {
           for (const q of l) this.wounds.lose(o.p, q);
           o.lost = l;
         }
+      }
+      // and what they go about with because of it, once they are up again (aids.js); old people have a stick
+      const old = o.manner?.old ?? 0;
+      if ((w || old > 0.5) && !o.dead && !o.piece && o.d < 60) {
+        const late = !w || w.lost.length || w.list.some(q => q.care > 0.25 || day - q.day > 0.5);
+        o.aids = late ? helps(w, day, o.p.id ?? o.id, { old, free: !o.fray && !o.down }) : null;
+        if (o.aids?.crutch && (o.gear === GEAR.tool || o.gear === GEAR.basket)) o.gear = GEAR.none;
       }
     }
     this.pieces.update(dt, up, this.stops, list);

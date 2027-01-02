@@ -113,8 +113,9 @@ test('whoever fights has a reason, and is not there while it heals', () => {
       });
     }
   }
-  // and now and then over what is in the pot ('plate', kitchens.js)
-  assert.ok(['beer', 'cheat', 'debt', 'grudge'].every(k => whys[k]) && Object.keys(whys).length <= 5, JSON.stringify(whys)); // prettier-ignore
+  const always = ['beer', 'cheat', 'debt', 'grudge'],
+    seldom = ['plate', 'sponger', 'trick']; // over what is in the pot (kitchens.js), over somebody who never buys, over a bet (cadgers.js)
+  assert.ok(always.every(k => whys[k]) && Object.keys(whys).every(k => always.includes(k) || seldom.includes(k)), JSON.stringify(whys)); // prettier-ignore
 });
 test('a grudge is the last fight of the same two, and two who fight too often are rivals, until they shake hands or it fades', () => {
   const n = { grudge: 0, rivals: 0, 'made up': 0 };

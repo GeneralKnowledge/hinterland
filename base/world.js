@@ -6,7 +6,7 @@
 // Any moment: where(person, day) works out what one person is doing, for a game that wants to show it. Nobody is spared because they are watched.
 import { easiest } from './easiest.js';
 import { stray, stroll } from './winding.js';
-import { draw } from './random.js';
+import { draw, hash } from './random.js';
 import { quarter } from './climate.js';
 import { blood, hungry } from './stature.js';
 import { hues } from './hues.js';
@@ -260,6 +260,11 @@ export class World {
   #hues(id, folk, parents) {
     return hues(id, parents.map(i => this.who(i)?.hues), { sun: this.set.sun, folk, salt: Math.floor(this.s.seed * 7919) % 1e6 }); // prettier-ignore
   }
+  // What somebody has a hand for: now and then it is what one of their parents had it for.
+  #knack(own, id, parents) {
+    const k = hash(id, Math.floor(this.s.seed * 7919) % 1e6, 3631);
+    return (k < 0.45 && this.who(parents[k < 0.225 ? 0 : 1])?.knack) || own;
+  }
   #person(home, folk, age, parents = []) {
     const { s } = this,
       id = s.next++,
@@ -275,7 +280,7 @@ export class World {
       home,
       folk,
       job: age < 14 ? 'child' : 'farmer',
-      knack: this.#one('births', WORTH),
+      knack: this.#knack(this.#one('births', WORTH), id, parents),
       bold: like('bold'),
       kind: like('kind'),
       greed: like('greed'),
@@ -396,7 +401,13 @@ export class World {
     const { fell } = this.s;
     if (!fell) return 0;
     const l = Object.keys(fell).filter(e => fell[e].of === id && this.day - fell[e].day < WARY);
-    return l.length && this.here(id).some(p => l.some(e => p.fears?.[e])) ? clamp(sum(l, e => 0.5 * fell[e].n * (1 - (this.day - fell[e].day) / WARY)), 0, 1) : 0;
+    return l.length && this.here(id).some(p => l.some(e => p.fears?.[e]))
+      ? clamp(
+          sum(l, e => 0.5 * fell[e].n * (1 - (this.day - fell[e].day) / WARY)),
+          0,
+          1,
+        )
+      : 0;
   }
   event(id) {
     return this.byId?.get(id) ?? (this.byId = new Map(this.s.log.map(e => [e.id, e]))).get(id);
@@ -415,7 +426,8 @@ export class World {
           if (this.stopped(r.id) || (!force && this.barred(r.id, folk))) continue;
           go(
             o,
-            this.ways.get(r.id).long * (r.rough ?? 1) * (wary ? 1 + 2 * this.perils.road(wary, r.id) : 1) + (q.holder && q.holder !== folk ? q.toll * 60 : 0),
+            this.ways.get(r.id).long * (r.rough ?? 1) * (wary ? 1 + 2 * this.perils.road(wary, r.id) : 1) +
+              (q.holder && q.holder !== folk ? q.toll * 60 : 0),
             r.id,
           );
         }
@@ -1676,7 +1688,10 @@ export class World {
     const h = c.from,
       f = c.folk,
       { s } = this;
-    c.path = this.way(c.at, h, f, true, c.kind === 'trade' || c.kind === 'aid' ? s.people[c.who[0]] : null) ?? this.way(c.at, h, f) ?? null;
+    c.path =
+      this.way(c.at, h, f, true, c.kind === 'trade' || c.kind === 'aid' ? s.people[c.who[0]] : null) ??
+      this.way(c.at, h, f) ??
+      null;
     if (!c.path) {
       c.wait = 6;
       c.path = [];
@@ -1833,9 +1848,20 @@ export class World {
     const { s, set } = this,
       at = set.places[id].at;
     if (!set.roam) {
-      const near = Object.keys(s.places).filter(q => q !== id && set.places[q].at && this.way(id, q, who[0].folk)),
+      const near = Object.keys(s.places).filter(
+          q => q !== id && set.places[q].at && this.way(id, q, who[0].folk),
+        ),
         far = q => Math.hypot(set.places[q].at[0] - stops[0][0], set.places[q].at[1] - stops[0][1]);
-      return near.length ? this.#send(kind, id, near.reduce((a, q) => (far(q) < far(a) ? q : a)), who, { ...o, went: who.length }, causes) : null;
+      return near.length
+        ? this.#send(
+            kind,
+            id,
+            near.reduce((a, q) => (far(q) < far(a) ? q : a)),
+            who,
+            { ...o, went: who.length },
+            causes,
+          )
+        : null;
     }
     const c = {
       id: s.next++,
@@ -2001,7 +2027,8 @@ export class World {
       R = set.roam;
     if (!R?.folks?.length) return;
     for (let k = 0; k < 4; k++) {
-      if (s.parties.filter(c => c.out).length >= (R.most ?? 9) || this.#r('roads') > COME[this.season]) continue;
+      if (s.parties.filter(c => c.out).length >= (R.most ?? 9) || this.#r('roads') > COME[this.season])
+        continue;
       const f = this.perils.comes(R.folks);
       if (!f) continue;
       const d = this.def(f),
@@ -2025,9 +2052,7 @@ export class World {
         p.job = d.arms > 0.3 ? 'guard' : 'merchant';
         who.push(p);
       }
-      const stops = Array.from({ length: 1 + Math.floor(this.#r('roads') * 3) }, () =>
-          this.perils.goes(f),
-        ),
+      const stops = Array.from({ length: 1 + Math.floor(this.#r('roads') * 3) }, () => this.perils.goes(f)),
         w = this.toward;
       if (w && this.#r('roads') < 0.6) {
         const b = this.#r('roads') * 6.283,
@@ -2157,9 +2182,31 @@ export class World {
     s.folks[c.folk].weary += 0.05 + 0.1 * lost.length;
     s.folks[B].weary += 0.05 + 0.1 * lost.length;
     if (lost.length) this.#mark('cairn', at, e, { n: lost.length });
-    for (const [o, l] of [[c, us], [other, them]]) {
+    for (const [o, l] of [
+      [c, us],
+      [other, them],
+    ]) {
       const n = l.filter(p => p.dead).length;
-      if (o && (n || (o === other && won && kind === 'robbed'))) (o.fell ??= []).push({ e, n, day: this.day, at: at.map(Math.round), kin: l.filter(p => p.dead).flatMap(p => this.living().filter(k => k.partner === p.id || p.partner === k.id || k.parents.includes(p.id) || p.parents.includes(k.id)).map(k => k.id)) }); // told at home by whoever gets there
+      if (o && (n || (o === other && won && kind === 'robbed')))
+        (o.fell ??= []).push({
+          e,
+          n,
+          day: this.day,
+          at: at.map(Math.round),
+          kin: l
+            .filter(p => p.dead)
+            .flatMap(p =>
+              this.living()
+                .filter(
+                  k =>
+                    k.partner === p.id ||
+                    p.partner === k.id ||
+                    k.parents.includes(p.id) ||
+                    p.parents.includes(k.id),
+                )
+                .map(k => k.id),
+            ),
+        }); // told at home by whoever gets there
       if (o?.watch) o.watch[(o === c) === won ? 'n' : 'lost']++;
       if (o) this.perils.fared(o.folk, at, (o === c) === won, kind === 'robbed', n);
     }

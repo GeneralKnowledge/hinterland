@@ -1,5 +1,7 @@
 // What a world never forgets. Squares of country are put away and grown again from their seed (realms.js), crowds are worked out afresh every
 // hour; whatever has really been changed is written here, once, as plain data, and is laid over the land again whenever anybody comes back.
+// What is written down is never changed afterwards. What comes out later, that it was somebody else, is a deed of its own that names this one. Who was what in a deed
+// says roles.js.
 //   store: an object the game saves with everything else. Everything in here lives in it:
 //   deeds  what happened: { id, day, kind, x, z, by, to, w, ... }. by, to: 'you', or whatever a game calls its people and powers.
 //          w is how much it matters: 0 gone in a season, 1 in two years, 2 in ten, 3 never.
@@ -24,6 +26,7 @@ export const because = (...ids) => {
 export const whys = e => [].concat(e.why ?? []);
 export class Ledger {
   ears = new Map(); // who wants to hear of what happens: { name: f }
+  with = new Map(); // what belongs to a deed besides, see notes()
   open = new Map(); // what somebody is still waiting for, see waits()
   constructor(store = {}) {
     this.take(store);
@@ -37,6 +40,7 @@ export class Ledger {
     store.made ??= {};
     store.lands ??= {};
     store.reused ??= {};
+    for (const e of store.deeds) Object.freeze(e);
     this.changed = 1;
     return this;
   }
@@ -48,10 +52,14 @@ export class Ledger {
   // ---- what happened
   note(kind, day, x, z, o = {}) {
     const { s } = this,
-      e = { id: s.next++, day, kind, x: Math.round(x), z: Math.round(z), w: 1, ...o };
+      id = s.next++,
+      // nothing in o may take the place of its number: it is found by it, and the list is in that order
+      e = Object.assign({ id, day, kind, x: Math.round(x), z: Math.round(z), w: 1 }, o, { id });
     // what is no longer in the book cannot be told as a reason either
     if (e.why !== undefined) e.why = whys(e).filter(id => this.get(id));
-    s.deeds.push(e);
+    // what else is known as it is written down (by night, mistaken for a beast), before it is closed for good
+    for (const f of this.with.values()) Object.assign(e, f(e));
+    s.deeds.push(Object.freeze(e));
     if (s.deeds.length > 700) this.#thin(day);
     for (const f of this.ears.values()) f(e);
     return e;
@@ -59,6 +67,10 @@ export class Ledger {
   // f(e) for everything that is written down from now on. Whoever comes again under the same name takes the place of the one before.
   hears(name, f) {
     this.ears.set(name, f);
+  }
+  // f(e) => what else belongs to a deed, or nothing: asked while it is being written, for it can't be added to later.
+  notes(name, f) {
+    this.with.set(name, f);
   }
   // f() => the ids of deeds something still hangs on, a debt or somebody's word: they stay for as long as that, however much has happened since.
   waits(name, f) {

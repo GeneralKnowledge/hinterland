@@ -5,10 +5,9 @@ import { Rescues } from './rescues.js';
 import { GEAR, WEAR, Throng } from './crowd.js';
 import * as THREE from './vendor/three.module.min.js';
 import { ward, PART } from './moves.js';
-import { outfit, KIT } from './clothes.js';
 import { armed, rings } from './brawl.js';
 import { Down, wayDown } from './ends.js';
-import { suit } from './suit.js';
+import { suit, under } from './suit.js';
 import { shape, LONG } from './arms.js';
 import { add, cross, dot, unit } from './grips.js';
 import { some } from './acting.js';
@@ -16,12 +15,6 @@ import { ROUND } from './medley.js';
 import { DROPS, LIES } from './plight.js';
 
 let UNDER = null;
-// What he has on beneath the plate: dark, all of it.
-function under() {
-  const o = outfit(11, { trade: 'hunter', sex: 0, rank: 0.3 }),
-    dark = [0x23, 0x22, 0x27].reduce((s, v) => s * 256 + v, 0);
-  return [KIT.leather, dark, dark, o.fit[3]];
-}
 const TURN = new THREE.Matrix4(),
   FALLS = 1.9, // seconds until somebody who was knocked down is only hurt
   BOARDS = WEAR.shield | WEAR.tall,

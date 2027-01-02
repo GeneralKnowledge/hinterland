@@ -886,6 +886,7 @@ export class Craft {
         }
         this.#weather(o, day, gone, r);
         g.ownroom.dawn(o, day, gone);
+        g.cabinet?.dawn(o, day);
         if (o.lives.length && o.owner === 'them') o.gift = Math.min(3, (o.gift ?? 0) + 0.04);
       }
       if (o.kind === 'farm') {

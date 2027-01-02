@@ -58,7 +58,16 @@ float dryness(){
       ['void main(){', `${PAVED}${by ? SHORED : ''}\nvoid sandy(){`],
       ['hue=a.w', 'hue=sat(-a.w-1.)'],
       ...streets(ASKS),
-      ...(by ? shore(1) : []),
+      ...(by
+        ? [
+            // a beach is levelled by the waves: no single stones stand out of it
+            [
+              '  float gr=max(',
+              '  lies+=.6*step(uCam.x+rel.x,uShoreX)*(1.-smoothstep(10.,20.,vP.y+uCam.y-uShore.w));\n  float gr=max(',
+            ],
+            ...shore(1),
+          ]
+        : []),
     ),
   turf = by =>
     change(

@@ -418,15 +418,42 @@ export class Gait {
     // ---- tail: each part follows the one before it
     const wind = still * (1 - dead) * sin(t * 1.9 + (o.seed ?? 0) * 21) * (K.swish ?? 0.3) + 0.22 * sway * 4 * cyc(0.25),
       [t0, t1] = K.tail ?? [0, 0.6],
-      raise = own.tail + lerp(t0, t1, S.tail) + run * (K.streams ?? 0.7) + A.tail;
-    S.swish += (wind - S.turn * 0.12 + A.sweep - S.swish) * (1 - exp(-dt * 5));
-    S.swish2 = (S.swish2 ?? 0) + (S.swish - (S.swish2 ?? 0)) * (1 - exp(-dt * 6));
-    S.swish3 = (S.swish3 ?? 0) + (S.swish2 - (S.swish3 ?? 0)) * (1 - exp(-dt * 6));
+      raise = own.tail * (K.hangs ? 0.35 : 1) + lerp(t0, t1, S.tail) + run * (K.streams ?? 0.7) + A.tail;
     const wave = (n, l) => 0.12 * run * sin(TAU * (ph - 0.1 * n)) * l;
-    // it hangs: what the hips do, it does not do with them
-    child('tail', 'pelvis', mul(mul(mul(Q[AT.pelvis], qx(-(arch * 0.7) - tip * 0.6)), qy(S.swish)), qx(-raise + wave(1, 1)))); // prettier-ignore
-    child('tail2', 'tail', mul(mul(Q[AT.tail], qy(S.swish2 * 0.9)), qx(-raise * (K.curl ?? 0.25) + wave(2, 1.3))));
-    child('tail3', 'tail2', mul(mul(Q[AT.tail2], qy(S.swish3 * 1.1)), qx(-raise * (K.curl ?? 0.25) + wave(3, 1.6))));
+    if (K.hangs && dt > 0) {
+      // long hair on a thin root: every part swings like something hung from the one above it, late and a little too far, by what the body does; and now and then it is
+      // flung at a fly, to one side and back
+      const T = (S.hang ??= [0, 1, 2].map(() => [0, 0, 0, 0])), // aside, how fast, behind, how fast
+        n = t * 0.45 + (o.seed ?? 0) * 57,
+        fly = soft(1.25, 1.6, sin(n) + sin(n * 1.618 + 1)) * (1 - run) * (1 - dead) * sin(t * 5.2) * 0.5,
+        steps = max(1, Math.ceil(dt * 30)),
+        h = dt / steps;
+      for (let r = 0; r < steps; r++)
+        for (const [i, q] of T.entries()) {
+          const w = (6.2 - i * 0.7) * quick,
+            up = i ? T[i - 1] : [(wind + A.sweep + fly) * 1.25 - S.turn * 0.22, 0, cap(-S.push * 0.025, -0.25, 0.25) + wave(1, 1.3), 0];
+          for (const j of [0, 2]) {
+            q[j + 1] += ((up[j] - q[j]) * w * w - 0.55 * w * q[j + 1]) * h;
+            q[j] = cap(q[j] + q[j + 1] * h, -1.1, 1.1);
+          }
+        }
+    }
+    if (K.hangs) {
+      const T = S.hang ?? [0, 0, 0].map(() => [0, 0, 0, 0]),
+        fall = raise * (K.curl ?? -0.2);
+      // aside is round the way it goes at its root, so that it swings out to the side also when it hangs straight down
+      child('tail', 'pelvis', mul(mul(mul(Q[AT.pelvis], qx(-(arch * 0.7) - tip * 0.6)), qz(T[0][0] * 0.6)), qx(-raise + T[0][2])));
+      child('tail2', 'tail', mul(mul(Q[AT.tail], qz(T[1][0] * 0.55)), qx(-fall + T[1][2] * 0.7)));
+      child('tail3', 'tail2', mul(mul(Q[AT.tail2], qz(T[2][0] * 0.6)), qx(-fall + T[2][2] * 0.8)));
+    } else {
+      S.swish += (wind - S.turn * 0.12 + A.sweep - S.swish) * (1 - exp(-dt * 5));
+      S.swish2 = (S.swish2 ?? 0) + (S.swish - (S.swish2 ?? 0)) * (1 - exp(-dt * 6));
+      S.swish3 = (S.swish3 ?? 0) + (S.swish2 - (S.swish3 ?? 0)) * (1 - exp(-dt * 6));
+      // it hangs: what the hips do, it does not do with them
+      child('tail', 'pelvis', mul(mul(mul(Q[AT.pelvis], qx(-(arch * 0.7) - tip * 0.6)), qy(S.swish)), qx(-raise + wave(1, 1)))); // prettier-ignore
+      child('tail2', 'tail', mul(mul(Q[AT.tail], qy(S.swish2 * 0.9)), qx(-raise * (K.curl ?? 0.25) + wave(2, 1.3))));
+      child('tail3', 'tail2', mul(mul(Q[AT.tail2], qy(S.swish3 * 1.1)), qx(-raise * (K.curl ?? 0.25) + wave(3, 1.6))));
+    }
 
     // ---- legs
     for (let i = 0; i < 4; i++) {

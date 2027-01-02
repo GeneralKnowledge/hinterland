@@ -73,3 +73,5 @@ differs, and 0.05 % a year: Sharman and Wilson 2023, Heredity); here ten generat
 somebody has to choose.
 
 Slower than in life on purpose: whatever is kept in a yard only trots away from people there, a pack circles whoever it is after, and wild goats keep to 31 to 34 on their rocks.
+
+A horse's mane, forelock and tail are locks of hair of their own (`lock` in `menagerie.js`), not part of its skin. The tail hangs from a thin root and swings like a chain of three weights (`goes.hangs` in `fourlegs.js`): late, a little too far, and now and then flung at a fly. By eye.

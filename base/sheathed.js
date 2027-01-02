@@ -20,6 +20,7 @@ const { min, max, sin, cos, hypot, PI } = Math,
   no = { solid: false },
   w = { mat: WOOD, ...no },
   I = { mat: IRON, ...no },
+  L = rag(8, { seed: 0.2 }), // as dark as leather
   smooth = (a, b, u) => ((u = max(0, min(1, (u - a) / (b - a)))), u * u * (3 - 2 * u));
 const SWORD = 4,
   MACE = 5,
@@ -51,9 +52,20 @@ export const THINGS = {
       b.hex([[-0.014, 0, -0.036], [0.014, 0, -0.036], [0.014, 0, 0.036], [-0.014, 0, 0.036], [-0.009, 0.87, -0.016], [0.009, 0.87, -0.016], [0.009, 0.87, 0.016], [-0.009, 0.87, 0.016]], { ...w, seed: 0.15 }); // prettier-ignore
       b.block(0, 0, 0, 0.034, 0.05, 0.08, I);
       b.block(0, 0.82, 0, 0.024, 0.07, 0.042, I);
+      // what the straps are sewn to
+      b.block(0, 0.055, 0, 0.031, 0.028, 0.074, L);
+      b.block(0, 0.215, 0, 0.029, 0.028, 0.068, L);
     },
     grips: [{ at: [0, 0.07, 0], r: 0.02 }],
     end: [0, 0.88, 0],
+  },
+  // from the belt to the scabbard: a metre long here, and stretched from one to the other
+  strap: {
+    build(b) {
+      b.block(0, 0, 0, 0.007, 1, 0.026, L);
+    },
+    grips: [{ at: [0, 0, 0], r: 0.02 }],
+    end: [0, 1, 0],
   },
   // the blade in its leather, only the handle to be seen
   dirk: {
@@ -176,9 +188,10 @@ export const PLACES = {
     thing: 'sword',
     in: 'scabbard',
     mouth: 0.055,
-    at: [-0.235, 1.05, -0.075],
+    at: [-0.228, 1.0, -0.095],
     way: [-0.1, -0.78, 0.62],
     ready: { at: [-0.17, 1.03, -0.22], way: [-0.22, -0.62, 0.75] },
+    slung: { at: [-0.228, 1.0, -0.105], way: [-0.15, -0.95, 0.2] }, // with a tall shield on the back
     hold: 0,
     free: 0.93,
     out: [0.33, 1.78, -0.42], // where the hand is when the point leaves
@@ -228,6 +241,12 @@ const DIRKS = [
   { part: PART.chest, at: [0.07, 1.2, -0.165], way: [-0.25, 0.95, 0.08] },
   { part: PART.shinR, at: [0.165, 0.46, -0.02], way: [-0.06, -1, 0.02] },
 ];
+// The two straps a scabbard hangs by: where on the belt, and how far below its mouth they meet it.
+const STRAPS = [
+  [[-0.118, 1.005, -0.135], 0.07],
+  [[-0.172, 1.005, 0.02], 0.23],
+];
+const TALL = 8388608; // WEAR.tall of crowd.js
 const HIPS = JOINT[0],
   FRONT = [0.35, 0.4, -0.85],
   TAKES = 1.05, // seconds for a weapon, and
@@ -287,6 +306,10 @@ export class Worn {
     this.arms = [null, null];
     this.t = this.s = null; // how far weapon and shield are out: 0 worn, 1 in the hand
   }
+  // on: whether the left hand may lie on the hilt of a sword that hangs at their side.
+  rests(dt, on) {
+    this.lies = (this.lies ?? +on) + ((on ? 1 : 0) - (this.lies ?? +on)) * (1 - Math.exp(-dt * 5));
+  }
   // How far it is for somebody who is calm or not; calm 'blade': only the weapon is worn, the shield is on the arm. hurry: a blow falls or comes, there is no time for
   // grace; 2: none at all. Returns whether anything is still worn.
   step(dt, { gear, board, calm, hurry, busy = false }) {
@@ -309,6 +332,11 @@ export class Worn {
     this.s = board ? go(this.s, ROUND, arm || !w || was === 0, arm) : 1;
     this.left = busy || (!w && gear >= 0);
     return this.t < 1 || this.s < 1;
+  }
+  // Where it hangs. A tall shield on the back leaves no room behind them: then it hangs straighter down.
+  #hangs(P) {
+    const k = P.slung && this.board === TALL && this.s < 1 ? 1 - smooth(0, 0.3, this.s) : 0;
+    return k ? { at: mix(P.at, P.slung.at, k), way: unit(mix(P.way, P.slung.way, k)) } : P;
   }
   // Bends the arms of somebody in the crowd. a: their pose; the rest is what atwork.js knows of arms.
   bend(M, a, { BODY, shoulder, rot, turn }) {
@@ -335,9 +363,10 @@ export class Worn {
     this.shut = [false, false];
     this.T = null;
     if (P && t < 1) {
-      const tip = smooth(0.03, 0.26, t) * (1 - smooth(0.66, 0.95, t)),
-        at0 = on(PART.hips, mix(P.at, P.ready.at, tip)),
-        way0 = unit(d(mix(P.way, P.ready.way, tip))),
+      const H = this.#hangs(P),
+        tip = smooth(0.03, 0.26, t) * (1 - smooth(0.66, 0.95, t)),
+        at0 = on(PART.hips, mix(H.at, P.ready.at, tip)),
+        way0 = unit(d(mix(H.way, P.ready.way, tip))),
         mouth = add(at0, way0, P.mouth),
         // one long pull: out of the scabbard by the middle of it, and round to the front in the same breath
         go = 2 * smooth(0.24, 1, t),
@@ -365,6 +394,11 @@ export class Worn {
           d([1, 0, 0.2]),
         ),
       };
+      const lies = gear === SWORD ? (this.lies ?? 0) * (1 - smooth(0, 0.06, t)) : 0;
+      if (lies > 0.01) {
+        put(0, { at: add(at0, way0, -0.045), way: way0, r: 0.017, pole: [-0.9, -0.2, 0.6], either: true }, lies); // prettier-ignore
+        this.shut[0] = lies > 0.5;
+      }
       const hold = P.hold * (1 - swing),
         T = { ...frame(way, d([1, 0, 0.2])) };
       T.at = add(fist, way, -hold);
@@ -437,8 +471,19 @@ export class Worn {
         }
         l.push({ thing: P.thing, T: q, open: 0 });
       } else if (P.in) {
-        const f = frame(P.way, [1, 0, 0.2]);
-        l.push({ thing: P.in, T: fixed(PART.hips, add(P.at, unit(P.way), P.mouth), f.X, f.Y, f.Z), open: 0 });
+        const H = this.#hangs(P),
+          f = frame(H.way, [1, 0, 0.2]);
+        l.push({ thing: P.in, T: fixed(PART.hips, add(H.at, unit(H.way), P.mouth), f.X, f.Y, f.Z), open: 0 });
+      }
+      // and what it hangs by goes with it
+      if (P === PLACES[SWORD]) {
+        const S = l.find(q => q.thing === P.in).T;
+        for (const [belt, down] of STRAPS) {
+          const from = moved(PART.hips, belt),
+            Y = sub(add(add(S.at, S.Y, down), S.X, 0.012), from), // its side towards the body
+            f = frame(Y, S.X);
+          l.push({ thing: 'strap', T: { at: from, X: f.X, Y, Z: f.Z }, open: 0 });
+        }
       }
     }
     const q = hash(this.id, 72, 8) * 2 * DIRKS.length;
@@ -450,14 +495,18 @@ export class Worn {
     }
     if (this.board && s < 1) {
       const w = along(smooth(0.2, TAKEN, s)),
-        at = tall ? add(w.at, w.top, -0.1) : w.at,
+        // a tall one stands off at the bottom, where the cloak is
+        back = tall ? 1 - smooth(0, 0.25, s) : 0,
+        top = unit(add(w.top, w.out, -0.24 * back)),
+        out = unit(add(w.out, w.top, 0.24 * back)),
+        at = tall ? add(add(w.at, w.top, -0.1), w.out, 0.045 * back) : w.at,
         // its face towards -x and its top towards -z
         A = fixed(
           PART.chest,
           at,
-          w.out.map(v => -v),
+          out.map(v => -v),
           w.aside,
-          w.top.map(v => -v),
+          top.map(v => -v),
         ),
         B = ends.arm ?? fixed(PART.foreL, [-0.3, 1, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
         k = smooth(TAKEN - 0.04, 0.84, s);

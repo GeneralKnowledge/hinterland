@@ -2,18 +2,21 @@
 //   node base/tools/staged.mjs 'base/tools/duelled.js?plate,3' from=0 to=6 look=12 at=4,1.5,0 see=0,0.9,0 [on=a] [out=/tmp/duel.jpg]
 import { Duel } from './duel.js';
 import { GEAR, WEAR } from '../crowd.js';
+import { livery } from '../livery.js';
 import { spun } from '../acting.js';
 
 const KINDS = {
   plain: [{ gear: GEAR.sword, skill: 0.7 }, { gear: GEAR.sword, skill: 0.6 }],
   plate: [{ gear: GEAR.sword, skill: 0.9 }, { gear: GEAR.mace, wear: WEAR.plates | WEAR.helmet, skill: 0.5 }],
   shield: [{ gear: GEAR.sword, wear: WEAR.shield, skill: 0.7 }, { gear: GEAR.sword, skill: 0.6 }],
+  tall: [{ gear: GEAR.sword, wear: WEAR.tall | WEAR.helmet, skill: 0.7, sworn: 'sun' }, { gear: GEAR.sword, skill: 0.6 }],
+  sworn: [{ gear: GEAR.sword, wear: WEAR.tall | WEAR.helmet, skill: 0.7, sworn: 'sun' }, { gear: GEAR.sword, wear: WEAR.tall, skill: 0.6, sworn: 'sun', squire: true }],
   mace: [{ gear: GEAR.sword, skill: 0.3 }, { gear: GEAR.mace, skill: 0.7 }],
 }; // prettier-ignore
 const [kind = 'plain', seed = 3] = decodeURIComponent(new URL(import.meta.url).search.slice(1)).split(','),
   WHO = KINDS[kind] ?? KINDS.plain,
   STEP = 1 / 60;
-export const DRESS = Object.fromEntries(['a', 'b'].map((k, i) => [k, { dye: 3 + 6 * i, gear: WHO[i].gear, wear: WHO[i].wear ?? 0 }])); // prettier-ignore
+export const DRESS = Object.fromEntries(['a', 'b'].map((k, i) => [k, { dye: 3 + 6 * i, gear: WHO[i].gear, wear: WHO[i].wear ?? 0, ...(WHO[i].sworn && (({ fit, dye }) => ({ fit, dye }))(livery({ to: WHO[i].sworn, white: !WHO[i].squire }))) }])); // prettier-ignore
 export function fight() {
   const D = new Duel(WHO, +seed),
     rows = [],

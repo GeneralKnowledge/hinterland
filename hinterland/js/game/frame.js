@@ -190,6 +190,7 @@ export function frame(g) {
     if (playing && !g.flight.on && !inside()) errands.update(dt);
     if (!inside()) g.skins.update(dt);
     if (!inside() && playing) g.hound.update(dt);
+    if (playing) g.breeding.update(dt);
     if (!inside()) g.angling.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (!inside()) g.life.update(dt, { ...how, playing: playing && !g.flight.on, rain: air.rain });
     if (playing && !inside()) g.creed.update();

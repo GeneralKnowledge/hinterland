@@ -3,7 +3,7 @@
 // fields of the villages by night, or stay under the trees, and where they were the ground is turned over. st.book.wild.rovers: { home: day }, which of them have been killed.
 import { Rovers, COATS } from 'base/rovers.js';
 import { COATS as WOOD } from 'base/beasts.js';
-import { COATS as FARM } from 'base/farmyard.js';
+import { COATS as FARM, WOLVES } from 'base/farmyard.js';
 import { Mason } from 'base/blocks.js';
 import { cry } from 'base/calls.js';
 import { hash, smooth } from 'base/random.js';
@@ -66,7 +66,10 @@ export class Foragers extends Rovers {
           this.killed[id] = floor(g.date());
         },
       },
-      { coats: { ...COATS, hen: FARM.hen, wolf: WOOD.wolf }, say: (what, b) => this.#say(what, b) },
+      {
+        coats: { ...COATS, hen: FARM.hen, wolf: WOLVES(WOOD.wolf[0]) },
+        say: (what, b) => this.#say(what, b),
+      },
     );
     this.g = g;
     this.told = {};

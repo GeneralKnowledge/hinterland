@@ -220,16 +220,18 @@ test('every kind that is drawn has what drawing it needs', () => {
   }
 });
 
-const { looks, LOOKS, COATS } = await import('base/farmyard.js');
+const { looks, COATS } = await import('base/farmyard.js'),
+  { bred, COLOURS } = await import('base/strain.js');
 test('an animal always looks the same, and the striking ones are the fewer', () => {
-  for (const kind of Object.keys(LOOKS)) {
+  for (const kind of Object.keys(COATS).filter(bred)) {
     const n = {};
-    for (const [, c] of LOOKS[kind]) assert.ok(COATS[kind][c], `${kind} has no colour ${c}`);
+    if (COLOURS[kind])
+      assert.equal(COLOURS[kind].length, COATS[kind].length, `${kind}: every colour has a name`);
     for (let i = 0; i < 400; i++) {
       const a = looks(kind, `${kind}${i}`, undefined, COATS[kind].length);
       assert.deepEqual(looks(kind, `${kind}${i}`, a.coat, COATS[kind].length).coat, a.coat);
       assert.deepEqual(a, looks(kind, `${kind}${i}`, undefined, COATS[kind].length));
-      n[`${a.coat}/${a.pattern}/${a.pied > 0}`] = 1;
+      n[`${a.coat}/${a.pattern}/${a.pied > 0}/${a.shade}`] = 1;
     }
     assert.ok(Object.keys(n).length >= 4, kind);
   }

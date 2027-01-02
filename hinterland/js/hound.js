@@ -134,7 +134,8 @@ export class Hound {
   }
   hands(st) {
     const { g } = this;
-    if (g.crowd.hunted || g.flight.on || this.s?.some(o => o.kind === 'dog' && o.yours)) return [];
+    if (g.crowd.hunted || g.flight.on || this.s?.filter(o => o.kind === 'dog' && o.yours).length > 2)
+      return []; // one may want a second, to breed from
     let best = null,
       least = 2.4;
     for (const o of g.crowd.list) {

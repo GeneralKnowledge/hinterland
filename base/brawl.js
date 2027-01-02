@@ -39,6 +39,7 @@ const HURL = ACTS.throws.flings,
     [GEAR.none]: { long: 0, near: 1.15, weight: 0.55, blunt: true, rest: [0.5, 1.3] },
     [GEAR.tool]: { long: 0.8, near: 1.45, weight: 1.15, both: true, heavy: true, rest: [1, 2] },
     [GEAR.spear]: { long: 1.4, near: 2.2, weight: 0.8, both: true, pierces: true, rest: [0.8, 1.7] },
+    [GEAR.pike]: { long: 3.1, near: 3.5, weight: 0.85, both: true, pierces: true, rest: [0.9, 1.9] },
     [GEAR.sword]: { long: 0.93, near: 1.65, weight: 0.8, point: true, rest: [0.7, 1.6] },
     [GEAR.mace]: { long: 0.68, near: 1.45, weight: 1.25, blunt: true, heavy: true, rest: [1, 1.9] },
   },
@@ -643,7 +644,7 @@ export class Brawl {
       if (comes && !((people.me?.().gear ?? GEAR.none) > GEAR.none)) f.fists = true;
       f.gear = f.fists
         ? GEAR.none
-        : [GEAR.spear, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
+        : [GEAR.spear, GEAR.pike, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear

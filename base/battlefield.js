@@ -6,7 +6,7 @@ import { GEAR, WEAR, Throng } from './crowd.js';
 import * as THREE from './vendor/three.module.min.js';
 import { ward, PART } from './moves.js';
 import { armed, rings } from './brawl.js';
-import { Down, wayDown } from './ends.js';
+import { Down, Topples, wayDown } from './ends.js';
 import { suit, under } from './suit.js';
 import { shape, LONG } from './arms.js';
 import { add, cross, dot, unit } from './grips.js';
@@ -103,6 +103,7 @@ export class Battlefield {
     };
     battle.onDown = (m, hit, by) => {
       if (!m.body || m.held) return;
+      if (hit?.flung) return this.#flung(m, hit);
       const way = wayDown({ hit, front: m.falls === 'front', yaw: m.yaw, thrust: !!hit?.arrow || !!armed(by?.gear ?? GEAR.none).pierces || by?.gear === GEAR.spear, weight: hit?.weight ?? 1, off: hit?.off, luck: (m.hand * 977) % 1 }); // prettier-ignore
       if (!way) return;
       m.lies = way.lies;
@@ -313,8 +314,23 @@ export class Battlefield {
     }
   }
   // They go down in a way of their own, and lie where that ends.
+  // Thrown, and nothing of theirs has any say in it until they lie there (tumble.js).
+  #flung(m, hit) {
+    const { people, battle } = this,
+      o = people.list.find(o => o.id === m.id),
+      pose = o && people.crowd.posed(m.id);
+    if (!pose) return;
+    const y0 = battle.up(m.x, m.z) + (m.lift ?? 0);
+    m.ends = new Topples(pose, { x: m.x, z: m.z, yaw: m.yaw, tall: o.tall }, hit, { flung: hit.flung, tone: 0.12, who: m.hand, floor: (x, z) => battle.up(x, z) - y0 }); // prettier-ignore
+    m.lift = 0;
+  }
   #falls(m, dt) {
     const E = m.ends.update(dt);
+    if (E.T && E.done) {
+      m.lies = E.kind;
+      m.falls = E.lies === 'belly' ? 'behind' : 'front';
+      m.came = E.look.plays.made; // as they came down: the dead stay like that
+    }
     m.x = E.x;
     m.z = E.z;
     if (!E.done && m.body && !m.led) return;
@@ -356,6 +372,7 @@ export class Battlefield {
     if (m.mode !== 'fight') return false;
     // back out of the first row, for as long as nobody presses: they get their breath
     if (m.wall?.rests && m.post?.row && m.breath < 0.85 && !m.steps && !m.gives && !m.tug && !(m.flat > 0)) return Math.hypot(m.post.x - m.x, m.post.z - m.z) < 0.4; // prettier-ignore
+    if (m.serves) return Math.hypot(m.vx, m.vz) < 0.4;
     if (!m.aid) return false;
     const { battle } = this,
       you = battle.you();
@@ -379,6 +396,7 @@ export class Battlefield {
     const mark = Math.floor(m.hand * 65000);
     if (m.pulls && m.mode === 'fight') return { ...m.pulls.look, bare: true, boarded: true };
     if (m.helps && m.mode === 'fight') return m.helps.looks?.[1] ?? runs(mark, { board: m.wear > 0 });
+    if (m.serves && m.mode === 'fight') return { bare: true, ...m.serves.looks?.(m) };
     if (!m.takes && m.mode === 'fight') return waits(mark, this.battle.t, m.aid ? {} : { tired: 1 });
     const { battle } = this,
       T = m.takes,
@@ -389,6 +407,7 @@ export class Battlefield {
     if (m.mode === 'dead') {
       m.went ??= battle.t;
       // whoever had lain there for a while stays as they were, only that it goes out of them
+      if (m.came && m.mode === 'dead') return { bare, cut, plays: { made: m.came } };
       if (m.lay || battle.t - m.went > STILL)
         return { bare, cut, flips, mixes: this.#mixes(m, this.#limp(m)) };
       return {
@@ -443,7 +462,7 @@ export class Battlefield {
     else if (up && m.lands > 0) {
       clip = m.post
         ? 'wall-strikes'
-        : gear === GEAR.spear
+        : gear === GEAR.spear || gear === GEAR.pike
           ? 'spear-thrust'
           : gear === GEAR.sword
             ? 'sword-regular-a'
@@ -457,10 +476,10 @@ export class Battlefield {
         ) - m.lands;
       if (at < 0) at = 0;
     } else if (m.stung > 0) clip = 'hit-chest';
-    else if (m.post) clip = v > 0.35 ? 'wall-walks' : 'wall';
+    else if (m.post && gear !== GEAR.pike) clip = v > 0.35 ? 'wall-walks' : 'wall';
     else if (v > 0.5)
-      clip = v > 2.2 ? (gear === GEAR.spear ? 'polearm-run' : v > 3.6 ? 'sprint' : 'jog') : 'walk';
-    else clip = gear === GEAR.spear ? 'polearm-idle' : gear === GEAR.none ? 'fighting-idle' : 'idle-sword';
+      clip = v > 2.2 ? (gear === GEAR.spear || gear === GEAR.pike ? 'polearm-run' : v > 3.6 ? 'sprint' : 'jog') : 'walk';
+    else clip = gear === GEAR.spear || gear === GEAR.pike ? 'polearm-idle' : gear === GEAR.none ? 'fighting-idle' : 'idle-sword';
     this.throng.add(
       m.x,
       people.land.up(m.x, m.z),
@@ -472,7 +491,7 @@ export class Battlefield {
       o.folk,
       o.tone,
       o.hood,
-      (gear > 7 ? GEAR.tool : gear) + wear,
+      (gear === GEAR.pike ? GEAR.spear : gear > 7 ? GEAR.tool : gear) + wear,
       o.fit ?? undefined,
       w,
     );

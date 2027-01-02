@@ -598,6 +598,7 @@ export function habit(p, v, t, uses) {
 }
 export const BLOWS = {
   [SPEAR]: ['spear-thrust'],
+  15: ['spear-thrust'], // a pike
   [SWORD]: ['sword-regular-a', 'sword-regular-b', 'sword-attack'],
   [MACE]: ['sword-regular-a', 'sword-regular-b', 'two-handed-overhead-slam'],
   [TOOL]: ['two-handed-overhead-slam', 'two-handed-horizontal-swing'],

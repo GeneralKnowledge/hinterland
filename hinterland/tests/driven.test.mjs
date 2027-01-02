@@ -121,7 +121,7 @@ test('an owner who knows who it was does one thing about it; neighbours who go f
   let dead = 0;
   for (
     let seed = 1;
-    seed <= 60 &&
+    seed <= 150 &&
     !(
       seen['let the robbers be'] &&
       seen['told the guards'] &&

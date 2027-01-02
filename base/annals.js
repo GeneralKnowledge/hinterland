@@ -174,7 +174,7 @@ export class Annals {
     if (!at) return;
     if (COUNTED[e.kind]) return this.#count(at, COUNTED[e.kind]);
     const b = this.#back(at, { e: null }),
-      why = [].concat(e.why ?? []).map(q => this.#back(at, { e: q }));
+      why = [].concat(e.why ?? e.march ?? []).map(q => this.#back(at, { e: q }));
     for (const q of why) for (const k of ['why', 'of']) b[k].push(...q[k]);
     this.#write(at, 'land', { c: e.kind, what: e.n ?? e.what, by: e.by === at ? undefined : e.by, e: e.id, ...b }); // prettier-ignore
   }

@@ -925,7 +925,8 @@ export class Trade {
         N.moved = (N.moved ?? 0) + N.folk; // gone, and not dead (follows.js counts those)
         N.folk = 0;
         N.left = N.burnt = this.day;
-        this.note('burnt', n, { by: p.side, to: n.id, node: n.to, why: because(p.why), w: 2 });
+        // what they were marching for is said beside `why`: other rules follow `why`, and nothing is to go otherwise for its being written down
+        this.note('burnt', n, { by: p.side, to: n.id, node: n.to, march: because(p.why), w: 2 });
         this.regard(N.side, p.side, -0.08);
       } else
         this.note('foraged', n, {
@@ -933,7 +934,7 @@ export class Trade {
           to: n.id,
           node: n.to,
           n: Math.round(n0),
-          why: because(p.why),
+          march: because(p.why),
           w: 0,
         });
       const T = s.nodes[n.to];

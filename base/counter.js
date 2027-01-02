@@ -46,6 +46,18 @@ export const TRADES = {
     keeps: 4,
     over: 'wares',
   },
+  // a piece is a stool, a shelf, or a door put back on its hinges; a chest is three of them and a cart five
+  carpenter: {
+    of: 'wood',
+    per: 0.15,
+    a_day: 1,
+    price: 3,
+    cost: 1.5,
+    wants: 1.6,
+    spoils: 0,
+    keeps: 4,
+    over: 'wares',
+  },
 };
 const TICK = 6, // what somebody who sells them wool or grain lets them owe
   FLOAT = 12; // coin a shop keeps to buy with
@@ -54,7 +66,7 @@ export const book = () => ({ mat: 0, shelf: 0, till: 0, fame: 0.5, sold: 0, owes
 // What the material costs here: dear where there is little of it. have: what the city has, usual: what it likes to have.
 export const costs = (craft, have, usual) =>
   TRADES[craft].cost * max(0.7, min(2.5, usual / max(0.5, have))) ** 0.5;
-export const USUAL = { food: 150, wool: 12, iron: 20 };
+export const USUAL = { food: 150, wool: 12, iron: 20, wood: 30 };
 
 // Buys so much, if it is there and can be paid. Gives how much it was.
 export function fills(b, craft, n, { stock, purse }) {

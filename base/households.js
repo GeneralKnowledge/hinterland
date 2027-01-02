@@ -8,6 +8,7 @@
 //     blood(ref, parents) => hues, hunger() 0 to 1, dies(ref, how), grows(ref, house): a child who can have a place among the children, works(ref, house): somebody who wants work,
 //     orphans(id): which house takes the children of that one, who have nobody left; one of the kind 'street' has no rooms (hinterland/js/astray.js);
 //     rests(ref, house): somebody who is getting too old for theirs; roof() 0 to 1: how likely two who marry find rooms, crowd() 0 to 1: how much too many there are for the place (they marry later and fall ill sooner), earns(ref): have they work; room(house): which rooms a new house of their people gets, ends(house, heir)
+//     noted(house, what, ...who): something worth remembering has happened in one of them
 //   begin([{ folk: [ref], at, kind, rich }]) once. ref: under which name somebody is known there: for good, whatever they come to do.
 //   step(day)            every day
 // Kept: { day: when it began, next, homes: { id: { f: [ref], at: which rooms, k: kind, rich, line: after whom they are called, since, of: [houses they come from], w: [the two who
@@ -105,6 +106,7 @@ export class Households {
     return Object.keys(this.homes).map(Number).filter(k => k !== id && (h?.of?.includes(k) || this.homes[k].of?.includes(id) || this.homes[k].of?.some(q => h?.of?.includes(q)))); // prettier-ignore
   }
   notes(h, what, ...who) {
+    this.at.noted?.(h, what, ...who);
     (h.past ??= []).push([floor(this.at.day()), what, ...who]);
     // births and the like go first
     while (h.past.length > PAST)

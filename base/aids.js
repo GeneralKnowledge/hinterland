@@ -52,7 +52,7 @@ export const THINGS = {
     build(b) {
       drum(b, [0, -0.13, 0], [0, 0.05, 0], 0.06, { ...w, seed: 0.7, thin: 1.15 }, 9);
       for (const y of [-0.015, 0.03])
-        drum(b, [0, y, 0], [0, y + 0.02, 0], 0.07, { ...rag(11), solid: false }, 9);
+        drum(b, [0, y, 0], [0, y + 0.02, 0], 0.07, { ...rag(8), solid: false }, 9);
       drum(b, [0, -0.2, 0], [0, -0.13, 0], 0.026, { ...w, seed: 0.7, thin: 2 }, 9);
       stick(b, [0, -0.45, 0], [0, -0.19, 0], 0.0215, { ...w, seed: 0.4 });
       stick(b, [0, -0.47, 0], [0, -0.44, 0], 0.025, I);
@@ -94,7 +94,7 @@ export const THINGS = {
 };
 // leather round what is left, and wood below it
 function cuff(b) {
-  drum(b, [0, -0.1, 0], [0, 0.045, 0], 0.045, { ...rag(11), solid: false, thin: 1.15 }, 9);
+  drum(b, [0, -0.1, 0], [0, 0.045, 0], 0.045, { ...rag(8), solid: false, thin: 1.15 }, 9);
   for (const y of [-0.06, 0.01]) drum(b, [0, y, 0], [0, y + 0.014, 0], 0.053, { ...w, seed: 0.1 }, 9);
   drum(b, [0, -0.24, 0], [0, -0.09, 0], 0.026, { ...w, seed: 0.45, thin: 1.4 }, 8);
 }

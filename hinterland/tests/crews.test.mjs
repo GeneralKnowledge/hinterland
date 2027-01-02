@@ -136,3 +136,12 @@ test('the cloth is drawn over what somebody wears, and takes off what would hide
     assert.equal(banded(fit, how, 0xb3261e), o);
   }
 });
+test('the cloth of a gang is never taken for the coat of a sworn brother', async () => {
+  const { livery } = await import('base/livery.js'),
+    { TO } = await import('base/rites.js');
+  for (const to of Object.keys(TO))
+    for (const white of [false, true]) {
+      const n = Math.floor(livery({ to, white }).fit[7] / 2 ** 21);
+      assert.equal(n, white ? 6 : 5); // glsl-folk.js reads 1 to 4 as the cloths
+    }
+});

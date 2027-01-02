@@ -7,8 +7,8 @@ import { hash } from './random.js';
 
 const { hypot, sin, cos, atan, atan2, sqrt, max, min, floor, PI } = Math;
 export const G = 9.8,
-  // how much the air holds them back, a metre: feathers and a thin shaft, a short thick bolt, a long spear with iron in front
-  DRAG = { shaft: 0.0021, bolt: 0.0015, dart: 0.0011 };
+  // how much the air holds them back, a metre: feathers and a thin shaft, a short thick bolt, a long spear with iron in front, a great stone, one that fits a hand
+  DRAG = { shaft: 0.0021, bolt: 0.0015, dart: 0.0011, stone: 0.0003, pebble: 0.0024 };
 // Twice what the earth turns in a second, as somebody in a green country notices it: a hand's breadth to the right over three hundred metres.
 const TURNS = 2 * 7.292e-5 * sin((48 * PI) / 180),
   STILL = [0, 0],

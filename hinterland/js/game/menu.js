@@ -133,7 +133,10 @@ export function menu(g) {
     book = vellum();
   // Two lines against each other: how, and what came of it the last time.
   // in the ring of a fighting pit the buttons are fists
-  const boxes = () => (g.vale.rooms.now?.club?.boxing ? g.vale.rooms.now.club : null);
+  const boxes = () => {
+    const club = g.vale.rooms.now?.club;
+    return club?.boxing || club?.toil ? club : null; // or what else is done there with one's hands
+  };
   const setup = new Leaf({
     title: 'Two lines',
     onShut: () => shell.play(),

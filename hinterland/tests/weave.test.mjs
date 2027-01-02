@@ -104,10 +104,13 @@ test('five who were all put on one spot stand round it, slowly, and stand still 
     for (const i of [0, 1]) w.put(i, 9 + 0.36 * i, 9, { going: true, close: true });
     w.step();
     const now = l.map(i => w.of(i));
-    if (was) for (const [i, a] of now.entries()) assert.ok(D(a, was[i]) < (t > 15 ? 0.003 : 1 / 30), `${t}: ${D(a, was[i])}`);
+    if (was)
+      for (const [i, a] of now.entries())
+        assert.ok(D(a, was[i]) < (t > 15 ? 0.003 : 1 / 30), `${t}: ${D(a, was[i])}`);
     was = now;
   }
-  for (const [i, a] of was.entries()) for (const b of was.slice(0, i)) assert.ok(D(a, b) > 0.48, `${a} and ${b}`);
+  for (const [i, a] of was.entries())
+    for (const b of was.slice(0, i)) assert.ok(D(a, b) > 0.48, `${a} and ${b}`);
   assert.ok(Math.abs(D(w.of(0), w.of(1)) - 0.36) < 0.02);
 });
 test('nobody stands or walks midway through a table, however it is turned: who stands in it steps out, who comes along goes round', () => {

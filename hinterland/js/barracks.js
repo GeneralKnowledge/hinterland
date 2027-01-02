@@ -59,7 +59,11 @@ export class Barracks {
       side = n & 1,
       u = (((n >> 1) % 5) - 2) * 1.9 + (side ? 0.55 : -0.55),
       v = 1.1 + 1.5 * (floor(n / 10) % 2),
-      [x, z] = this.city.beside(home.x + u * cos(yaw) + v * sin(yaw), home.z - u * sin(yaw) + v * cos(yaw), home);
+      [x, z] = this.city.beside(
+        home.x + u * cos(yaw) + v * sin(yaw),
+        home.z - u * sin(yaw) + v * cos(yaw),
+        home,
+      );
     return { x, z, h: home.h, via: home.h ? home.via : undefined, yaw: yaw + (side ? PI / 2 : -PI / 2) };
   }
   // What is left of it they sleep.
@@ -83,12 +87,14 @@ export class Barracks {
       thin = (this.city.trade?.s?.nodes?.[this.city.name]?.hunger ?? 0) > 0.6,
       l = [],
       does = (task, why, stay, more = {}) => l.push({ ...at, act: DOES[task].act ?? 'idle-subtle', gear: GEAR.none, seat: DOES[task].seat, round: DOES[task].round, stay, task, why, ...more }); // prettier-ignore
-    if (house.length < WATCH) does('lunch', 'relieved', 50, { x: m.home.x, z: m.home.z, in: true, via: m.home.via, act: 'in' }); // prettier-ignore
+    if (house.length < WATCH)
+      does('lunch', 'relieved', 50, { x: m.home.x, z: m.home.z, in: true, via: m.home.via, act: 'in' }); // prettier-ignore
     else {
       // neither of two who belong together is there alone
       does('messes', thin ? 'thin' : 'pot', 0, { stay: undefined, until: from + 0.068 + 0.01 * both(1) });
       if (mate) {
-        if ((this.court?.unpaid ?? 0) > 0 && both(2) < 0.6) does('grumbles', 'unpaid', 40, { of: mate.p.name });
+        if ((this.court?.unpaid ?? 0) > 0 && both(2) < 0.6)
+          does('grumbles', 'unpaid', 40, { of: mate.p.name });
         else if (both(2) < 0.55) does('dice', 'relief', 50 + 30 * both(3), { of: mate.p.name });
       }
     }

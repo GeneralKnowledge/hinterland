@@ -28,7 +28,7 @@ for (let d = 289; d <= 288 + 96 * years; d++) {
   if ((d - 288) % 48) continue;
   for (const T of all) {
     const N = t.s.nodes[T.name],
-      row = ['baker', 'weaver'].map(c => {
+      row = ['baker', 'weaver', 'smith', 'carpenter'].map(c => {
         const l = Object.values(T.s.shops).filter(o => o.c === c && o.shut === undefined && o.b).map(o => o.b); // prettier-ignore
         const sum = k => l.reduce((n, b) => n + b[k], 0);
         return `${c}s ${l.length}: sold ${sum('sold').toFixed(1)}, shelf ${sum('shelf').toFixed(1)}, mat ${sum('mat').toFixed(1)}, till ${(sum('till') / l.length).toFixed(1)}, fame ${(sum('fame') / l.length).toFixed(2)}`;
@@ -36,7 +36,7 @@ for (let d = 289; d <= 288 + 96 * years; d++) {
     console.log(
       d,
       T.name,
-      `folk ${N.folk | 0} hunger ${N.hunger.toFixed(2)} food ${N.stock.food | 0} wool ${(N.stock.wool ?? 0).toFixed(1)} wares ${N.stock.wares | 0} coin ${N.coin | 0}`,
+      `folk ${N.folk | 0} hunger ${N.hunger.toFixed(2)} food ${N.stock.food | 0} iron ${N.stock.iron | 0} arms ${t.s.sides[N.side].arms | 0} wood ${N.stock.wood | 0} blunt ${T.shops.blunt.length} waiting ${T.shops.waiting.map(o => o.k).join()} smithy ${JSON.stringify(t.works[T.name]?.store.smithy.shelf)} wool ${(N.stock.wool ?? 0).toFixed(1)} wares ${N.stock.wares | 0} coin ${N.coin | 0}`,
       '|',
       row.join(' | '),
     );

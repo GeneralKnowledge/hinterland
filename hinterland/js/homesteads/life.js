@@ -82,10 +82,10 @@ const FIRST = [
   STEAD = ['stead', 'garth', 'croft', 'ley', 'worthy', 'ton'];
 // What coin turns into, in the order they want it, and what it changes; for how many years, more or less; and what of it a town has to have.
 export const WANTS = [
-  { id: 'plough', name: 'a plough', cost: 18, lasts: 4, of: 'iron' }, // more from every bed: the strips take less of the day
-  { id: 'clothes', name: 'new clothes', cost: 12, lasts: 3, of: 'wares' },
-  { id: 'loom', name: 'a loom', cost: 26, lasts: 14, of: 'wood' },
-  { id: 'cart', name: 'a cart', cost: 34, lasts: 7, of: 'wood' }, // more gets to market
+  { id: 'plough', name: 'a plough', cost: 18, lasts: 4, of: 'iron', by: ['smith', 3] }, // more from every bed: the strips take less of the day
+  { id: 'clothes', name: 'new clothes', cost: 12, lasts: 3, of: 'wares', by: ['weaver', 1.5] },
+  { id: 'loom', name: 'a loom', cost: 26, lasts: 14, of: 'wood', by: ['carpenter', 4] },
+  { id: 'cart', name: 'a cart', cost: 34, lasts: 7, of: 'wood', by: ['carpenter', 5] }, // more gets to market
 ]; // prettier-ignore
 // What every house on its own ground gives, four times a year, to whoever rules there; and how much of it can be owed before something is taken for it.
 export const DUE = 2,
@@ -593,10 +593,17 @@ export class Farms {
     return [o.node.to, T.set.sides[T.s.nodes[o.id].side]?.seat].map(id => T.s.nodes[id]).find(N => N?.stock[want.of] >= 1) ?? null; // prettier-ignore
   }
   buys(o, h, want) {
-    const N = this.#stocks(o, want);
-    if (h.coin < want.cost || h.has.includes(want.id) || !N) return false;
-    if (N.stock) N.stock[want.of] -= 1;
-    this.#spend(o, h, want.cost);
+    if (h.coin < want.cost || h.has.includes(want.id)) return false;
+    // it comes from somebody of their city who makes such things and has one standing there, or else from wherever there is what it is made of
+    const T = this.trade(),
+      made = T?.crafts?.[T.set.sides[T.s.nodes[o.id].side]?.seat]?.sells(...want.by, want.cost, { name: `${h.folk[0].name} ${h.line}`, of: o.id, c: 'farm', what: want.name }); // prettier-ignore
+    if (made) h.coin -= want.cost;
+    else {
+      const N = this.#stocks(o, want);
+      if (!N) return false;
+      if (N.stock) N.stock[want.of] -= 1;
+      this.#spend(o, h, want.cost);
+    }
     h.has.push(want.id);
     h.bought = { what: want.name, day: this.s.day };
     return true;

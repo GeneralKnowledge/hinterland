@@ -70,6 +70,7 @@ leader, and whoever was not hurt by it goes there less than whoever was. Each ki
 `node lives/tools/network.mjs 1 4 3 all` counts which part of life leads into which (the tools there still begin them by hand, at 1).
 
 `keepsakes.js` makes something of it that a thing keeps its owners: one thing of whoever has died is kept and not sold, and somebody may know a thing again in other hands, and ask.
+`lords.js` is the land that belongs to somebody in a city: what every house pays for it, the neighbour who fetches it, and the households that cannot pay and belong to the lord.
 
 ## What families keep, who courts whom, and what is planned
 

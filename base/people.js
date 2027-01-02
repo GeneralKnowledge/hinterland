@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { livery } from './livery.js';
 import { Aside } from './aside.js';
 import { Weave } from './weave.js';
 import { Makeway } from './makeway.js';
@@ -482,19 +483,21 @@ export class People {
       if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet;
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
+    const own = p.livery && livery(o.plain || o.gear === GEAR.none ? { ...p.livery, bare: true } : p.livery); // a sworn brother: { to, white } (livery.js)
+    if (own) ({ gear, wear } = own.kit);
     if (p.kit) ({ gear, wear } = p.kit); // somebody whose things are settled
     // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
     if (o.skin) wear |= SKINS[o.skin] ?? 0;
     wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
     if (o.plate) wear = (wear | WEAR.plates) & ~WEAR.helmet; // a whole suit of iron, whose helmet goes on when it has to (suited.js)
-    const hood = p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
+    const hood = own ? 0 : (p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3))),
       id = (world.tag ?? 0) * 1e5 + p.id;
     return {
       id,
       p,
       world,
       tall,
-      folk: p.dye ?? colours(world, p.folk).dye,
+      folk: own?.dye ?? p.dye ?? colours(world, p.folk).dye,
       hood,
       // how they hold themselves and go: the dials of takes.js
       manner: kin === 'human' && a > 52 ? { old: 0.9 * smooth(52, 76, a) } : undefined,
@@ -506,8 +509,9 @@ export class People {
       gear,
       wear,
       tone: this.tone(world, p, o),
+      ...(own && { hood, slung: own.slung }),
       // bag: what they have at their side instead of what they mostly have (bags.js)
-      fit: withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag, gear === GEAR.pack), // prettier-ignore
+      fit: own?.fit ?? withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag, gear === GEAR.pack), // prettier-ignore
     };
   }
   // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.
@@ -516,6 +520,7 @@ export class People {
   }
   // What they have on (clothes.js): worked out once, and again if their work, their means or their age has moved on. stage.clothes(p, o), given by a game that
   // wants this: what else it knows of them, as outfit() takes it, asked when they are first met; so how warm it is there decides for good.
+  // p.bound: the colour of the house they belong to (bound.js), if they do.
   // p.office: what they are in a court of law or at the post, if it has clothes of its own.
   // p.made: the means they had when their clothes were made, if a game remembers it. world.style: the fashion there, { mode, own, set: { id: ... } } as outfit()
   // takes it, own being whoever guards the ruler; another object means that something about it has changed.
@@ -537,6 +542,7 @@ export class People {
       f.mode === style?.mode &&
       f.set === style?.set[p.id] &&
       f.brought === p.brought &&
+      f.bound === p.bound &&
       f.office === p.office
     )
       return f.fit;
@@ -552,9 +558,10 @@ export class People {
       mode: style?.mode,
       set: style?.set[p.id],
       brought: p.brought,
+      bound: p.bound,
       office: p.office,
     });
-    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
+    return (f.fit = outfit(id, { trade, rank: p.rank, made: f.made, sex: sexOf(p), age, family, hood: !!hood, armed: !!armed, mode: f.mode, own: style?.own.includes(p.id), set: f.set, brought: p.brought, bound: p.bound, ...(p.office && { office: p.office }), ...f.more }).fit); // prettier-ignore
   }
   // While the game is thrifty (spare.js) not everything is thought through for every picture. 'wait': nobody of them is near, and every third picture is enough
   // (at 60 metres a walker goes less than a dot in the time of three). 'glide': they are, and for two pictures out of three everybody only goes on, limbs and
@@ -870,7 +877,15 @@ export class People {
         minds = o.d < CLOSE,
         w = weave.put(o.id, f?.x ?? o.x, f?.z ?? o.z, {
           y: o.y,
-          r: o.rig ? 0.9 : o.rides ? 0.7 : o.sprawls || SPREAD.test(o.act) ? 0.5 : o.sit || o.seat || LOW.test(o.act) ? 0.42 : 0.27,
+          r: o.rig
+            ? 0.9
+            : o.rides
+              ? 0.7
+              : o.sprawls || SPREAD.test(o.act)
+                ? 0.5
+                : o.sit || o.seat || LOW.test(o.act)
+                  ? 0.42
+                  : 0.27,
           going,
           close: PAIR.test(o.act),
           of,

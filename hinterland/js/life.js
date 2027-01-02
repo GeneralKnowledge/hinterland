@@ -21,6 +21,8 @@ import { Guard } from './life/guard.js';
 import { Innkeeper } from './life/innkeeper.js';
 import { Baker } from './life/baker.js';
 import { Weaver } from './life/weaver.js';
+import { Smith } from './life/smith.js';
+import { Carpenter } from './life/carpenter.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
@@ -29,13 +31,15 @@ import { Village } from './village.js';
 import { WORLDS, kept, fitting } from './worlds.js';
 import { VERSION } from './game/state.js';
 
-const KINDS = [
+export const KINDS = [
     Farmer,
     Hunter,
     Guard,
     Innkeeper,
     Baker,
     Weaver,
+    Smith,
+    Carpenter,
     Fisher,
     Merchant,
     Keeper,
@@ -363,7 +367,9 @@ export class Life {
   hands(st) {
     return [
       ...(this.now?.hands?.(st) ?? []),
-      ...(this.free ? [Guard, Innkeeper, Baker, Weaver].flatMap(K => K.joins(this.g, st)) : []),
+      ...(this.free
+        ? [Guard, Innkeeper, Baker, Weaver, Smith, Carpenter].flatMap(K => K.joins(this.g, st))
+        : []),
     ];
   }
   says(...of) {

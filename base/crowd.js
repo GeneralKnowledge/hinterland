@@ -935,7 +935,18 @@ const FEW = 10, // how many have fingers at once
   SEEN = new THREE.Frustum(),
   VIEW = new THREE.Matrix4(),
   BALL = new THREE.Sphere();
-export const GEAR = { none: -1, tool: 0, spear: 1, pack: 2, basket: 3, sword: 4, mace: 5, drum: 6, bow: 7 },
+export const GEAR = {
+    none: -1,
+    tool: 0,
+    spear: 1,
+    pack: 2,
+    basket: 3,
+    sword: 4,
+    mace: 5,
+    drum: 6,
+    bow: 7,
+    pike: 15,
+  }, // (8 to 14: shed.js. A pike is a spear in every way, but for its length)
   // What is worn, one bit each: 16 * 2 ** (its piece in shape() - 20). dark, bare, face, chest and scar only colour what is there: a hide that is nearly black,
   // no shirt, fresh wounds across the face or the chest, an old one.
   WEAR = { helmet: 16, plates: 32, hide: 64, shield: 128, wolf: 256, antlers: 512, beak: 1024, dark: 2048, bear: 4096, feathers: 8192, skull: 16384, mantle: 32768, teeth: 65536, loins: 131072, bare: 262144, face: 524288, chest: 1048576, scar: 2097152, wraps: 4194304, tall: 8388608 }, // prettier-ignore
@@ -1192,6 +1203,7 @@ export class Crowd {
     const e = k => 1 - Math.exp(-dt * k);
     for (const p of list) {
       if (this.n >= this.max) break;
+      if (p.gear === GEAR.pike) ((p.gear = GEAR.spear), (p.pike = true));
       const n = this.n,
         { aAt: A, aHow: H, aDo: D, aWho: W, aFit: F, aLook: K } = this.row,
         fit = p.fit ?? NONE;
@@ -1492,6 +1504,8 @@ export class Crowd {
         (part, q) => moved(this.pose, o, part, q),
         k.worn.board === WEAR.tall,
         p.folk,
+        {},
+        p.slung,
       )) {
         // prettier-ignore
         const at = way(T.at);
@@ -1519,6 +1533,18 @@ export class Crowd {
         ].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.23 + a, 0.84 + b, c]))),
         off = q => q.map((e, i) => (e - u[i]) / tall);
       this.held.add(shed, { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(v), Y: off(w), Z: off(z) }, 1, 0); // prettier-ignore
+    }
+    if (p.pike && !p.down && p.gear === GEAR.spear) {
+      const o = n * PARTS * 8,
+        [u, X, Y, Z] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map(([a, b, c]) => way(moved(this.pose, o, PART.grip, [0.25 + a, 0.84 + b, c - 0.03]))), // prettier-ignore
+        off = q => q.map((e, i) => (e - u[i]) / tall);
+      this.held.add(
+        'pike',
+        { at: [k.x + u[0], k.y + u[1], k.z + u[2]], X: off(X), Y: off(Y), Z: off(Z) },
+        1,
+        0,
+      );
+      D[n * 4 + 2] = -1;
     }
     let gear = D[n * 4 + 2];
     // a hoe or a basket that is held for real, or was put away for now
@@ -1550,7 +1576,7 @@ export class Crowd {
         k.row * PARTS * 8,
         { x: k.x, y: k.y, z: k.z, yaw: k.yaw, tall: p.tall },
         {
-          gear: k.worn?.t < 1 ? -1 : p.gear,
+          gear: k.worn?.t < 1 ? -1 : p.pike ? GEAR.pike : p.gear,
           board: k.worn?.s < 1 ? false : wear & WEAR.tall ? 'tall' : !!(wear & WEAR.shield),
           guard: k.mover.wards ?? 0,
         },

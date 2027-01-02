@@ -43,7 +43,14 @@ export class Late {
     if (h && t > e.t && h.t > e.t && hypot(h.x - e.x, h.z - e.z) < 4) {
       const u = min(1, (t - e.t) / (h.t - e.t)),
         f = k => e[k] + (h[k] - e[k]) * u;
-      return { x: f('x'), z: f('z'), y: f('y'), yaw: e.yaw + wrap(h.yaw - e.yaw) * u, item: e.item, rig: e.rig };
+      return {
+        x: f('x'),
+        z: f('z'),
+        y: f('y'),
+        yaw: e.yaw + wrap(h.yaw - e.yaw) * u,
+        item: e.item,
+        rig: e.rig,
+      };
     }
     const b = l[i],
       a = l[max(0, i - 1)],

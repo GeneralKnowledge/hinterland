@@ -64,7 +64,17 @@ export class Weave {
     id,
     x,
     z,
-    { r = 0.27, going = false, of = null, heavy = false, minds = true, firm = false, close = false, beast = false, y = 0 } = {},
+    {
+      r = 0.27,
+      going = false,
+      of = null,
+      heavy = false,
+      minds = true,
+      firm = false,
+      close = false,
+      beast = false,
+      y = 0,
+    } = {},
   ) {
     let o = this.who.get(id);
     const dt = o ? this.now - o.now : 0;

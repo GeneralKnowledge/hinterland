@@ -294,7 +294,8 @@ export class Daily {
       } else ate({ long: EAT + 0.01, does: v => this.#does(p, v, S.door(h), EAT + 0.01, 'lunch', 'hungry', { in: true, room: 'table' }) }); // prettier-ignore
     }
     // ---- the work
-    if (S.nights?.includes(p) || (h.trade === 'guard' && S.head(h) === p)) this.#guards(p, h, u, { l, done, there, here });
+    if (S.nights?.includes(p) || (h.trade === 'guard' && S.head(h) === p))
+      this.#guards(p, h, u, { l, done, there, here });
     if (S.rank(h) === 'seat' && S.head(h) === p) this.#lets(p, h, { done, there, here });
     if (h.trade === 'weaver' && (d.made ?? 0) >= 2 && !done.has('treads'))
       here('treads', 'trade', 0.46, 0.03, { at: [1.2, -1.6] }); // what has come off the loom
@@ -361,7 +362,11 @@ export class Daily {
       q = e && S.of(s.people[e.by]);
     if (tired && !done.has('reports') && this.stolen.some(e => s.d - e.day < 1.5)) there('reports', 'theft', 0.72, S.town(0.4), 0.014, spear); // prettier-ignore
     if (q && q.home !== null && !done.has('inquires')) there('inquires', 'theft', 0.7, S.front(q, 1.9, 0.9), 0.016, { gear: 'spear', yaw: S.face(q, true), of: s.people[e.by].name }, 't' + e.id, v => this.asked.add(e.id) && this.#in(q) && this.#meet(this.#in(q), v, 0.016, 'answers', 'theft', p.name)); // prettier-ignore
-    const loud = !done.has('warns') && S.houses.find(q => q !== h && q.home !== null && q.due?.words === s.d - 1 && this.since(p, 'w' + q.id) > 20);
+    const loud =
+      !done.has('warns') &&
+      S.houses.find(
+        q => q !== h && q.home !== null && q.due?.words === s.d - 1 && this.since(p, 'w' + q.id) > 20,
+      );
     if (loud) there('warns', 'words', 0.5, S.front(loud, 1.9, 0.9), 0.01, { gear: 'spear', yaw: S.face(loud, true), of: S.head(loud).name }, 'w' + loud.id, v => this.#in(loud) && this.#meet(this.#in(loud), v, 0.01, 'answers', 'words', p.name)); // prettier-ignore
     if (!done.has('oils') && this.since(p, 'oils') > 5) here('oils', 'rust', 0.48, 0.02, { at: [1, 1.5] }, 'oils'); // prettier-ignore
     if (u > 0.72) return;

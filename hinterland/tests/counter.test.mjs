@@ -2,7 +2,7 @@
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { book, fills, share, works, draws, TRADES } = await import('base/counter.js');
+const { book, fills, gets, share, works, draws, TRADES } = await import('base/counter.js');
 const city = (coin, stock) => {
   const c = {
     coin,
@@ -40,4 +40,18 @@ test('an empty till can owe for material, but not for ever', () => {
   assert.ok(got > 0 && got < 10, `${got}`);
   assert.equal(fills(b, 'weaver', 40, c) > 0.01, false);
   assert.ok(b.owes > 5 && b.owes < 6.1);
+});
+test('a smith needs wood for the fire as well as iron, and whoever needs a plough gets it from one who has it', () => {
+  const c = city(50, { iron: 20, wood: 0.5 }),
+    b = { ...book(), till: 20 };
+  assert.equal(fills(b, 'smith', 2, c), 0, 'no fire');
+  c.stock.wood = 10;
+  const got = fills(b, 'smith', 2, c);
+  assert.ok(got > 1.9 && Math.abs(c.stock.wood - (10 - got / 2)) < 0.01);
+  const a = { ...book(), shelf: 2 },
+    d = { ...book(), shelf: 4 },
+    l = [a, d].map(b => ({ b, open: true }));
+  assert.equal(gets(l, 3, 18, 0.01), d);
+  assert.equal(d.till, 18);
+  assert.equal(gets(l, 3, 18, 0.5), null);
 });

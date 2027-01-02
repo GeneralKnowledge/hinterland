@@ -235,17 +235,23 @@ void main(){
   float sk=ph+.62*sin(ph),sk2=ph2+.6*sin(ph2);
   vec2 rd=normalize(vec2(.815,.579));
   float calm=(.30+1.15*smoothstep(.2,.8,n1.w)*smoothstep(.05,.45,n2.x+.25))*mix(.30,1.25,smoothstep(.34,.62,n0.y+.22*(n1.x-.5))); // smooth reaches, and reaches the wind has combed
-  vec2 bump=rd*cos(sk)*(1.+.62*cos(ph))*.24*r1f*calm+rd*cos(sk2)*(1.+.6*cos(ph2))*.14*r2f*(.4+n1.x);
+  vec2 bump=rd*cos(sk)*(1.+.62*cos(ph))*.34*r1f*calm+rd*cos(sk2)*(1.+.6*cos(ph2))*.14*r2f*(.4+n1.x);
   float close=1.-smoothstep(5.,34.,d);
   bump+=(g0.zw-.5)*.95*close*(1.-slip*.4);
   bump+=(n2.zw-.5)*(.18+.5*slip)*(1.-smoothstep(30.,140.,d))+(n1.zw-.5)*.34*(1.-smoothstep(150.,900.,d))+(n0.zw-.5)*.30;
   sand*=mix(1.,.62+.72*g0.y,close*.85);
-  sand*=.82+.36*n0.x;sand*=1.-.20*smoothstep(.0,-1.,sin(ph))*r1f*calm;               // heavy dark grains settle in the troughs
+  // humps and hollows a step or two wide, left by feet and wind: they lean in the light, and shade lies in them
+  float near3=(1.-smoothstep(25.,80.,d))*(1.-slip);
+  bump+=(n3.zw-.5)*.55*near3;sand*=1.+(.13*(n3.x-.5)+.16*(n2.x-.5))*near3;
+  sand*=.82+.36*n0.x;sand*=1.+(.07*smoothstep(.2,1.,sin(ph))-.26*smoothstep(.0,-1.,sin(ph)))*r1f*calm; // heavy dark grains settle in the troughs, pale ones on the crests
   float vein=texture2D(tN,vec2(dot(w,rd)/128.,dot(w,vec2(-rd.y,rd.x))/16.)).x;sand=mix(sand,sand*vec3(.80,.72,.68),smoothstep(.52,.85,vein)*.55*(1.-slip));
-  // swept ground, paved with stones
-  float gr=smoothstep(.04,.26,rock+(g3.x-.35)*.16+(n2.x-.5)*.10);
-  vec3 peb=mix(vec3(.30,.215,.155),vec3(.60,.47,.35),g3.y)*(.7+.6*g4.y);
-  float far3=1.-smoothstep(50.,170.,d);sand=mix(sand,mix(sand*vec3(.66,.60,.57),peb*(.55+.75*g3.x),far3),gr);
+  // swept ground, paved with stones: the sand lies between them, lower the more of them there are, and here and there a few come through where it is thin
+  float far3=1.-smoothstep(50.,170.,d),thin=smoothstep(.50,.66,n2.y*.55+n1.w*.45)*.13*(1.-slip),
+    lies=mix(.66,.24,smoothstep(0.,.20,rock+thin+(n2.x-.5)*.10*smoothstep(0.,.08,rock))),soft3=.035+.30*smoothstep(8.,70.,d);
+  float gr=max(smoothstep(lies-soft3,lies+soft3,g3.x),smoothstep(.07,.28,rock+(g3.x-.35)*.16+(n2.x-.5)*.10)); // stones first, and then the grit between them
+  sand*=1.-.34*smoothstep(lies-.16,lies,g3.x)*(1.-gr)*far3*(1.-smoothstep(.50,.64,lies));
+  vec3 peb=mix(vec3(.30,.215,.155),vec3(.60,.47,.35),g3.y)*(.7+.6*g4.y);peb=mix(peb,sand*(.62+.5*g3.y),.5*(1.-smoothstep(.04,.24,rock))); // a few alone are dusted over
+  sand=mix(sand,mix(sand*vec3(.66,.60,.57),peb*(.55+.75*g3.x),far3),gr);
   bump+=gr*((g3.zw-.5)*2.4*far3+(g4.zw-.5).yx*1.3*(1.-smoothstep(160.,500.,d)));
   // living rock, seen from whichever side it faces
   float cover=smoothstep(.36,.70,rock+(n2.x-.5)*.30+(1.-n.y)*.35-.08);

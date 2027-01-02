@@ -4,6 +4,7 @@
 // FINE=10 goes on by a tenth of an hour, as it is while somebody plays: then the roads are not at the hour either (js/wayfarers.js advance).
 //   node hinterland/tools/parked.mjs [days=5] [nowhere,meridian,hartholm,birchholt,desert,valley]
 // WAR=1 lets a war begin on the first day.
+// SWORN=1 has sworn brothers in it who have been there for a generation (base/sworn.js); then there is one more place, `seat`, before their gate.
 // Give it eight days or more after a change to the cities: only then have houses come and gone in both.
 import { serve, browser } from '../../base/tools/browser.mjs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ async function lives(where, n) {
   });
   console.error(where, 'opened');
   const out = await p.evaluate(
-    async ([where, days, fine, war]) => {
+    async ([where, days, fine, war, sworn]) => {
       document.getElementById('title').hidden = true;
       const g = window.game,
         { st } = g,
@@ -47,7 +48,17 @@ async function lives(where, n) {
         near = (n, d = 60) => ({ x: n.x + d, z: n.z + d });
       g.shell.play();
       T.near = () => false;
+      if (sworn) {
+        const W = T.sworn,
+          was = W.r;
+        let k = 0;
+        Object.assign(T.s.sworn, { list: [], letters: [], from: undefined });
+        W.r = () => (k++ ? 0.6 : 0);
+        W.dawn();
+        W.r = was;
+      }
       const spot = {
+        seat: () => near(T.s.sworn.list[0].seat, 30),
         nowhere: () => ({ x: st.x, z: st.z }),
         meridian: () => ({ x: M.at.x, z: M.at.z }),
         hartholm: () => ({ x: H.at.x, z: H.at.z }),
@@ -85,7 +96,7 @@ async function lives(where, n) {
       }
       return { ms: ms / days, most, first, date: g.date(), all: all() };
     },
-    [where, days, FINE, !!process.env.WAR],
+    [where, days, FINE, !!process.env.WAR, !!process.env.SWORN],
   );
   console.error(where, 'done');
   await p.context().close();

@@ -147,15 +147,17 @@ test('whoever had the lantern sleeps in the morning, stands at the gate later, a
     for (let d = 1; d <= 40; d++) {
       const was = S.s.watch ?? [];
       S.advance(d + 0.001);
-      for (const id of was) {
-        const p = S.s.people[id];
-        if (!p || p.ill > 0 || S.of(p).trade !== 'guard') continue;
-        const l = S.s.way[id].map(w => w[5]?.task);
-        nights++;
-        slept += l.includes('sleeps');
-        stood += l.includes('guards') || l.includes('patrols');
-        both += l[0] === 'watches';
-      }
+      if (d > 1)
+        // the street only begins on the first day
+        for (const id of was) {
+          const p = S.s.people[id];
+          if (!p || p.ill > 0 || S.of(p).trade !== 'guard') continue;
+          const l = S.s.way[id].map(w => w[5]?.task);
+          nights++;
+          slept += l.includes('sleeps');
+          stood += l.includes('guards') || l.includes('patrols');
+          both += l[0] === 'watches';
+        }
       for (const id of S.s.watch) assert.equal(S.s.way[id].at(-1)[5].task, 'watches');
       for (const id in S.s.way) S.s.way[id].reduce((a, w) => (assert.ok(w[0] >= a[1] - 1e-4 && w[1] >= w[0], `${id}: ${a} then ${w}`), w)); // prettier-ignore
     }

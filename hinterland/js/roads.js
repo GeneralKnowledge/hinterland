@@ -16,6 +16,7 @@ import { lead } from './lead.js';
 import { settle as lodge, fresh } from './crossings.js';
 import { worth } from 'base/worth.js';
 import { ranges } from './ranges.js';
+import { faiths } from './faiths.js';
 import { HAVEN, reaches } from './coast.js';
 import { BOATS, GLEANERS, SALTERS, trip } from './harbour/fleet.js';
 
@@ -491,6 +492,7 @@ function draw() {
     again: true, // places that emptied before the first day (base/again.js)
     leaks: true,
     needs: true,
+    faiths, // what is prayed to in the two cities, for an order that grows out of it (base/sworn.js)
     ports: [{ node: port.id, boats: BOATS, sands: GLEANERS, tables: SALTERS, fire: 1, trip }],
   };
 }

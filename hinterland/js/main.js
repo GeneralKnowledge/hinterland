@@ -52,6 +52,7 @@ import { Artists } from './artists.js';
 import { Gallery } from './gallery.js';
 import { PaperMaps } from './papermaps.js';
 import { Bounties } from './bounties.js';
+import { Brothers } from './brothers.js';
 import { Lying } from './lying.js';
 import { Salvage } from './salvage.js';
 import { Crows } from './crows.js';
@@ -358,6 +359,7 @@ join(g, { artists: new Artists(g) }); // and what others have
 join(g, { papermaps: new PaperMaps(g) }); // what they draw of the way
 join(g, { gallery: new Gallery(g) }); // what that looks like
 join(g, { bounties: new Bounties(g) }); // who is wanted, and what to do about it
+join(g, { brothers: new Brothers(g) }); // the houses of sworn brothers, and what one leaves with them
 join(g, { evening: new Evening(g) }); // one's own fire, and whoever happens upon it
 join(g, { quarry: new Quarry(g) }); // deer that are run down on foot, and their tracks
 join(g, { drives: new Drives(g) }); // nets, and hunters who drive deer together

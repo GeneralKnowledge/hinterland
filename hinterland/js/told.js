@@ -98,6 +98,7 @@ export const ACT = {
 const SHOP = c => ({ stall: 'stall', innkeeper: 'inn', smith: 'smithy', ostler: 'stable', weaver: 'weaving shop', mason: 'yard of stones', butcher: "butcher's shop", cook: 'cookshop', mercer: "mercer's shop", baker: 'bakehouse', miller: 'mill', builder: "builder's yard", woodcutter: "woodcutter's yard", fisher: 'boat and nets', reckoner: 'desk' })[c] ?? `${c}'s shop`; // prettier-ignore
 // The place somebody had, or has found (base/homeagain.js).
 const work = ({ what }) => ({ oar: ' at the oar', quay: ' on the quay', leader: ' at the head of it', guard: ' at the gate', merchant: ' behind the cart', 'the fields': ' in the fields' })[what] ?? (what ? ` with the ${what}` : ''); // prettier-ignore
+const SORT = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' };
 export function told(e, name, when) {
   const by = who(e.by, name),
     to = who(e.to, name),
@@ -107,6 +108,61 @@ export function told(e, name, when) {
     one = s => (e.one && e.by && s.startsWith(by + ' ') ? by + s.slice(by.length).replace(/^ (were|have|are|say)\b/, (_, v) => ' ' + ONE[v]) : s), // prettier-ignore
     up = s => ((s = one(s)), at + s[0].toUpperCase() + s.slice(1));
   switch (e.kind) {
+    // ---- sworn brothers (base/sworn.js)
+    case 'took a vow':
+      return up(`${e.name} of ${name(e.by)}${e.n > 1 ? ` and ${e.n === 2 ? 'one other' : `${e.n - 1} others`}` : ''} gave away what they had and swore to keep the road. They call themselves ${e.what}.`); // prettier-ignore
+    case 'joined the order':
+      return up(`${e.name} of ${name(e.by)} went to ${e.what}, and has not been home since.`);
+    case 'was given the cloak':
+      return up(`${e.name} was given the white cloak of ${e.what}.`);
+    case 'leads the order now':
+      return up(`${e.head} is at the head of ${e.name}.`);
+    case 'opened a house':
+      return up(`${e.name} have a house at ${name(e.node)} now.`);
+    case 'carried the coin':
+      return up(
+        `${e.name} took a chest from ${name(e.node)} to ${name(e.to)}, with ${e.k} of them round it.`,
+      );
+    case 'sold without a cart':
+      return up(`${name(e.node)} was short of ${SORT[e.goods?.[0]] ?? 'goods'}, and ${name(e.from)} had it. ${e.name} handed it out from their own store, and nothing went by road.`); // prettier-ignore
+    case 'left coin with them':
+      return up(`${e.of === 'you' ? 'you' : name(e.of)} left ${e.n} ${e.what === 'coin' ? 'coin' : `of ${e.what}`} with ${e.name} at ${name(e.node)}, and took a letter for it.`); // prettier-ignore
+    case 'paid on a letter':
+      return up(
+        e.lost
+          ? `the cart never came home to ${name(e.of)}. The coin did: it had stayed with ${e.name}, and they paid all ${e.n} of it.`
+          : `${e.name} at ${name(e.node)} read a letter from ${name(e.from)} and paid ${e.n}${e.what && e.what !== 'coin' ? ` of ${e.what}` : ' coin'} for it.`,
+      );
+    case 'lent to the crown':
+      return up(`${e.name} lent ${e.n} coin to ${e.who ?? to}.`);
+    case 'the crown paid them back':
+      return up(`${e.who ?? to} paid ${e.name} what was owed to them.`);
+    case 'the order was seized':
+      return up(`at first light there were soldiers at the door of ${e.what} in ${name(e.node)}. ${e.name ?? by} had owed them money, and has their chest now.`); // prettier-ignore
+    case 'the order is no more':
+      return up(`there is nobody left of ${e.name}.`);
+    case 'a letter is worth nothing':
+      return up(`you have a letter from ${e.name} for ${e.n}, and there is nobody any more to read it.`);
+    case 'began to build':
+      return up(`${e.name} are building a place of their own, with a wall round it, half an hour from ${name(e.node)}. It is under nobody’s crown.`); // prettier-ignore
+    case 'gave themselves up':
+      return up(`${e.name} of ${name(e.node)} ${e.how === 'burnt' ? 'had no roof any more' : e.how === 'hungry' ? 'had nothing left to eat' : 'had nothing'}, and went to ${e.what}. There is bread there, and nobody who goes may leave.`); // prettier-ignore
+    case 'ran from the order':
+      return up(
+        `${e.name} ran away from ${e.what} in the night${e.helped === 'you' ? '. You had shown them the way' : ''}.`,
+      );
+    case 'was fetched back':
+      return up(e.w > 1 ? `${e.what} came to ${name(e.node)} and led ${e.name} away by a rope, because ${e.name} belonged to them.` : `${e.name} did not get far. ${e.what} had them back by the evening${e.hard ? ', and everybody had to come and look on' : ''}.`); // prettier-ignore
+    case 'a year and a day':
+      return up(`${e.name} has been at ${name(e.node)} for a year and a day, and belongs to nobody now. ${e.of} cannot ask for them any more.`); // prettier-ignore
+    case 'was bought free':
+      return up(`${who(e.by, name)} paid ${e.n} coin to ${e.of}, and ${e.name} went home.`);
+    case 'died bound':
+      return up(`${e.name}, who belonged to ${e.what}, died${e.how === 'hunger' ? ' of hunger' : e.how === 'the rising' ? ' in the rising' : e.by === 'you' ? ' by your hand' : ''}.`); // prettier-ignore
+    case 'rose against the order':
+      return up(`the ${e.n} who worked for ${e.name} rose against them. ${e.dead} of them are dead and ${e.fell || 'none'} of the brothers, and ${e.won ? 'the place is empty now. They all went home.' : 'in the morning they were in the fields again.'}`); // prettier-ignore
+    case 'took to the road they had kept':
+      return up(`${e.name} and ${e.n - 1} others who had been ${e.of ? `with ${e.of}` : 'sworn to keep the road'} live off it now.`); // prettier-ignore
     case 'robbed':
       return up(
         e.by === 'you'

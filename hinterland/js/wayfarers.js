@@ -456,7 +456,7 @@ export class Wayfarers extends Part {
       });
     }
     this.g.bounties?.show(put);
-    this.g.brothers?.show(put, day);
+    this.g.brothers?.show(put, day, add);
     this.#lurkers(put, day);
     // those of them who are staying in a village are not on any road
     this.strangers?.show(
@@ -619,6 +619,7 @@ export class Wayfarers extends Part {
       if (dead) p.dead = this.g.date();
       return dead;
     }
+    if (b?.bound) return this.g.brothers.struck(p, b.bound, hurt);
     if (!b || !b.party) {
       p.health -= hurt;
       world.wrong(p.folk, -0.25);
@@ -1016,6 +1017,7 @@ export class Wayfarers extends Part {
     if (r && this.strangers) return this.strangers.says(r, n);
     const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
+    if (o.p.bound && !this.minds.afraid(o.p)) return this.g.brothers.sighs(o, n);
     return this.minds.talk(
       o.p,
       n,

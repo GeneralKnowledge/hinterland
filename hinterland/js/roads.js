@@ -366,6 +366,30 @@ function draw() {
     if (shares(x, z)[WEALD] > 0.5 && out.hue < 0.55) continue;
     lairs.push([Math.round(x), Math.round(z)]);
   }
+  // Where a fort with farms round it could stand by itself (base/serfs.js): green land, level as far as its fields go, in sight of a road and of no place.
+  const seats = [];
+  for (let k = 0; k < 1600 && seats.length < 14; k++) {
+    const t = nodes[k % nodes.length],
+      a = hash(k, 5, 734) * 6.283,
+      d = 340 + 800 * hash(k, 6, 734),
+      x = Math.round(t.x + Math.sin(a) * d),
+      z = Math.round(t.z + Math.cos(a) * d);
+    if (
+      nodes.some(o => Math.hypot(o.x - x, o.z - z) < (o.kind === 'city' ? 620 : 320)) ||
+      lairs.some(l => D(l, [x, z]) < 330) ||
+      seats.some(l => D(l, [x, z]) < 420) ||
+      Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 110
+    )
+      continue;
+    const w = shares(x, z);
+    if (w[ERG] + w[ASHLAR] > 0.1) continue;
+    let e = 1e9;
+    for (const r of kept) for (const p of r.way) e = Math.min(e, D(p, [x, z]));
+    if (e < 85 || e > 340 || loneNear(x, z, 100).length || (w[WEALD] > 0.3 && brook(x, z).d < 75)) continue;
+    const y = sample(x, z);
+    if (level(x, z) > 2.2 || [0, 1, 2, 3, 4, 5, 6, 7].some(i => { const u = x + 46 * Math.sin(i * 0.785), v = z + 46 * Math.cos(i * 0.785); return Math.abs(sample(u, v) - y) > 5 || level(u, v) > 3.4; })) continue; // prettier-ignore
+    seats.push([x, z]);
+  }
   // Ways that were there before the farms: the forest's own tracks, the desert's, and the trail to a hut in the trees.
   const trail = o => (o.trail ?? []).slice(1).map((p, i) => [...o.trail[i], ...p]);
   const paths = (x, z, r) => {
@@ -475,6 +499,7 @@ function draw() {
     nodes,
     roads: kept,
     lairs,
+    seats,
     lead,
     solid: [
       [LAKE.x, LAKE.z, LAKE.r + 20],

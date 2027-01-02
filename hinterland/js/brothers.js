@@ -3,12 +3,17 @@
 // robber who takes everything one carries leaves them where they are.
 //   post(h)          where a house is: beside the road, a little way outside the place
 //   standing, show   its tents, and those who are at home (wayfarers.js draws both)
+//   seat(o)          how their own place lies: the fort, and round it the huts and strips of those who belong to them (base/serfs.js, base/stronghold.js)
 //   hands, says      what one can do there, and what they say on the road
 import { hash } from 'base/random.js';
 import { GEAR } from 'base/crowd.js';
 import { told } from './told.js';
 import { WORTH } from 'base/purses.js';
 import { SWORN, prays } from 'base/sworn.js';
+import { SEAT } from 'base/serfs.js';
+import { YEAR } from 'base/world.js';
+import { W as FW, D as FD, PLOT, ripe } from 'base/stronghold.js';
+import { WORK } from 'base/fieldwork.js';
 
 const { floor, hypot, sin, cos, atan2, min, max, ceil, abs } = Math,
   SEEN = 300,
@@ -21,6 +26,8 @@ export class Brothers {
   constructor(g) {
     this.g = g;
     this.posts = new Map();
+    this.seats = new Map();
+    this.stood = '';
   }
   get trade() {
     return this.g.roads.trade;
@@ -30,12 +37,15 @@ export class Brothers {
   }
   clear() {
     this.posts.clear();
+    this.seats.clear();
   }
   #name(id) {
     return this.g.roads.name1(id);
   }
   // Beside the road that most leads to, where there is room for two tents. Asked only once somebody is near enough to see it.
   post(n) {
+    const own = this.sworn.at(n.id)?.[0];
+    if (own?.seat?.node === n.id) return this.seat(own).post;
     const was = this.posts.get(n.id),
       { st } = this.g,
       now = this.g.stage.U.uTime.value;
@@ -76,9 +86,52 @@ export class Brothers {
     if (best) this.posts.set(n.id, best);
     return best;
   }
+  // How it lies never changes as long as it stands. The gate looks to the nearest road.
+  seat(o) {
+    const { x, z, since } = o.seat,
+      key = `${o.id} ${since} ${x}`;
+    if (this.seats.has(key)) return this.seats.get(key);
+    const { g, trade } = this,
+      up = g.roads.up;
+    let a = trade.node[o.seat.node],
+      d = 1e9;
+    for (let i = 0; i < trade.ways.length; i++)
+      for (let m = 0; m < trade.ways[i].long; m += 30) {
+        const q = trade.on(i, m),
+          e = hypot(q.x - x, q.z - z);
+        if (e < d) ((d = e), (a = q));
+      }
+    const yaw = atan2(x - a.x, z - a.z),
+      y = up(x, z),
+      out = (turn, far) => ({ x: x - sin(yaw + turn) * far, z: z - cos(yaw + turn) * far, yaw: yaw + turn }),
+      level = (p, w, most) => [[-w, -w], [w, -w], [w, w], [-w, w]].every(([u, v]) => abs(up(p.x + u, p.z + v) - up(p.x, p.z)) < most) && abs(up(p.x, p.z) - y) < 7, // prettier-ignore
+      farms = [];
+    for (let i = 0; i < 10 && farms.length < ceil(SEAT.most / SEAT.to) + 1; i++) {
+      // alternately on one side and the other, and not before the gate
+      const turn = (i % 2 ? -1 : 1) * (0.72 + 0.58 * floor(i / 2)) + 0.08 * (hash(i, floor(x), 2150) - 0.5),
+        field = out(turn, 47 + 3 * hash(i, floor(z), 2151)),
+        hut = out(turn + 0.14, 31 + 2 * hash(i, floor(z), 2152));
+      if (level(field, 9, 2.6) && level(hut, 2, 1.1)) farms.push({ field, hut: { ...hut, yaw: hut.yaw + 0.5 * (hash(i, floor(x), 2153) - 0.5) } }); // prettier-ignore
+    }
+    const gate = out(0, FD + 1),
+      it = { x, z, yaw, farms, post: { ...gate, yaw, road: out(0, FD + 9), seat: true } };
+    this.seats.set(key, it);
+    return it;
+  }
+  // What is in use of it: as many farms as there are people for, and one is broken in before anybody comes.
+  #farms(o) {
+    return this.seat(o).farms.slice(0, max(1, this.sworn.serfs.farms(o.seat)));
+  }
+  // No tree is left standing there. r: how wide it is.
+  test(x, z, r = 0) {
+    for (const o of this.sworn?.serfs.seats ?? []) {
+      if (hypot(o.seat.x - x, o.seat.z - z) < 62 + r) return true; // nobody is to come near it unseen
+    }
+    return false;
+  }
   #near(at, r) {
     return (this.sworn?.lodges ?? [])
-      .filter(l => hypot(l.n.x - at.x, l.n.z - at.z) < r + 900)
+      .filter(l => hypot(l.n.x - at.x, l.n.z - at.z) < r + (l.o.seat?.node === l.n.id ? 1400 : 900))
       .map(l => ({ ...l, at: this.post(l.n) }))
       .filter(l => l.at && hypot(l.at.x - at.x, l.at.z - at.z) < r);
   }
@@ -87,13 +140,45 @@ export class Brothers {
     return { x: P.x + cos(P.yaw) * a + sin(P.yaw) * b, z: P.z - sin(P.yaw) * a + cos(P.yaw) * b };
   }
   standing(at) {
-    return this.#near(at, 420).flatMap(
-      ({ o, h, at: P }) =>
-      [-3.4, 3.4].slice(0, 1 + (h.men.length > 3)).map((a, i) => ({ id: `sworn ${o.id} ${h.node} ${i}`, kind: 'tent', ...this.#spot(P, a, 2.4), yaw: P.yaw - a * 0.05, done: 1, dye: 0 })), // prettier-ignore
-    );
+    const day = this.g.date();
+    this.#clears();
+    return this.#near(at, 420).flatMap(({ o, h, at: P }) => {
+      if (!P.seat)
+        return [-3.4, 3.4].slice(0, 1 + (h.men.length > 3)).map((a, i) => ({ id: `sworn ${o.id} ${h.node} ${i}`, kind: 'tent', ...this.#spot(P, a, 2.4), yaw: P.yaw - a * 0.05, done: 1, dye: 0 })); // prettier-ignore
+      const S = this.seat(o),
+        id = `seat ${o.id} ${o.seat.since}`;
+      return [
+        { id, kind: 'fort', x: S.x, z: S.z, yaw: S.yaw, wood: 24, done: o.seat.walls, to: o.faith.to },
+        ...this.#farms(o).flatMap(({ field, hut }, i) => [
+          {
+            id: `${id} f${i}`,
+            kind: 'plot',
+            ...field,
+            done: 1,
+            turn: i,
+            day: floor(day / 5) * 5,
+            sig: floor(day / 5),
+          },
+          { id: `${id} h${i}`, kind: 'shanty', ...hut, done: 1, seed: hash(i, floor(S.x), 2154), years: 0.3 + 0.7 * hash(i, 1, 2155) }, // prettier-ignore
+        ]),
+      ];
+    });
+  }
+  // The trees go when they come, and come back once nobody is there.
+  #clears() {
+    const now = this.sworn.serfs.seats.map(o => `${o.seat.x},${o.seat.z}`);
+    if (now.join(' ') === this.stood) return;
+    const was = this.stood.split(' ').filter(Boolean);
+    this.stood = now.join(' ');
+    for (const q of [...now.filter(q => !was.includes(q)), ...was.filter(q => !now.includes(q))]) {
+      const [x, z] = q.split(',').map(Number);
+      this.g.grove.renew(x, z, 70);
+    }
   }
   // Two stand before it and keep an eye on the road; the others mend, talk, and kneel when the sun comes up and goes down.
-  show(put, day) {
+  show(put, day, add) {
+    for (const o of this.sworn?.serfs.seats ?? [])
+      if (hypot(o.seat.x - this.g.st.x, o.seat.z - this.g.st.z) < SEEN) this.#bound(o, day, add);
     for (const { o, h, n, at: P } of this.#near(this.g.st, SEEN)) {
       const hour = day % 1,
         pray = hour < 0.06 || (hour > 0.6 && hour < 0.66),
@@ -102,8 +187,14 @@ export class Brothers {
         const turn = floor(day * 30 + 9 * hash(m.i, 1, 2119)),
           t = k => hash(m.i, turn, 2120 + k),
           door = i < (night ? 1 : 2),
-          [a, b] = door ? [i ? 1.1 : -1.1, -2.6] : [-4 + 2 * (i - 2) + t(1), 0.2 + 1.4 * t(2)],
-          s = this.#spot(P, a, b);
+          over = P.seat && i === 2 && hour > 0.1 && hour < 0.6, // one of them is out where the others work
+          [a, b] = door
+            ? [(i ? 1.1 : -1.1) * (P.seat ? 1.5 : 1), P.seat ? -1.8 : -2.6]
+            : P.seat
+              ? [-6 + 2.4 * (i - 2) + t(1), 5 + 8 * t(2)]
+              : [-4 + 2 * (i - 2) + t(1), 0.2 + 1.4 * t(2)],
+          F = over && this.#farms(P.seat && o)[floor(day * 6) % this.#farms(o).length].field,
+          s = F ? { x: F.x - sin(F.yaw) * (PLOT.d / 2 + 1.2), z: F.z - cos(F.yaw) * (PLOT.d / 2 + 1.2) } : this.#spot(P, a, b); // prettier-ignore
         if (night && !door && i % 3) return; // in the tent
         put(
           {
@@ -122,14 +213,112 @@ export class Brothers {
           m,
           {
             ...s,
-            yaw: P.yaw + (door ? 0 : pray ? 0 : 6.28 * t(3)),
+            yaw: F ? F.yaw + Math.PI : P.yaw + (door ? 0 : pray ? 0 : 6.28 * t(3)),
             lodge: h.node,
-            ...(door ? { act: undefined } : pray ? { act: 'pray', gear: GEAR.none } : { act: ['idle-talking', 'mend', 'idle-foldarms', 'fixing-kneeling'][floor(4 * t(4))], gear: GEAR.none }), // prettier-ignore
+            ...(door || F ? { act: F ? 'idle-foldarms' : undefined } : pray ? { act: 'pray', gear: GEAR.none } : { act: ['idle-talking', 'mend', 'idle-foldarms', 'fixing-kneeling'][floor(4 * t(4))], gear: GEAR.none }), // prettier-ignore
           },
         );
       });
       void n;
     }
+  }
+
+  // Those who belong to them: in the strips while it is light, stones for the wall as long as there is one to build, and in the huts when it is dark.
+  #bound(o, day, add) {
+    const { roads } = this.g,
+      hour = day % 1,
+      farms = this.#farms(o),
+      S = this.seat(o),
+      carries = o.seat.walls < 1;
+    if (!farms.length) return;
+    o.seat.serfs.forEach((m, i) => {
+      const f = farms[floor(i / SEAT.to) % farms.length],
+        turn = floor(day * 22 + 9 * hash(m.i, 1, 2156)),
+        t = k => hash(m.i, turn, 2157 + k),
+        dark = hour > 0.66 || hour < 0.02,
+        rest = !dark && hour > 0.57;
+      if (dark && (hour > 0.74 || i % 3)) return; // indoors
+      const b = roads.body({ id: `bound ${o.id}`, side: 'free', kind: 'helpers' }, { i: m.i, n: m.n, tier: 0, hp: m.hp ?? 1 }); // prettier-ignore
+      b.party = null;
+      b.bound = { o: o.id, m };
+      Object.assign(b.p, { dye: [8, 9, 11][m.i % 3], born: floor(m.born / YEAR), bound: o.id });
+      let at;
+      if (dark || rest) {
+        const a = f.hut.yaw + 1.1 * ((i % SEAT.to) - 1.5);
+        at = { x: f.hut.x - sin(a) * 3.4, z: f.hut.z - cos(a) * 3.4, yaw: a + Math.PI, act: ['sit-ground-idle', 'mend', 'sit-ground-idle', 'idle-subtle'][i % SEAT.to] }; // prettier-ignore
+      } else if (carries && i % 3 === 0) {
+        const [a, c] = [-7 + 14 * t(1), -FD - 1.6 - 2 * t(2)];
+        if (abs(a) < 4) return;
+        at = { x: S.x + cos(S.yaw) * a + sin(S.yaw) * c, z: S.z - sin(S.yaw) * a + cos(S.yaw) * c, yaw: S.yaw + Math.PI, act: t(3) < 0.5 ? 'pick-up' : 'fixing-kneeling' }; // prettier-ignore
+      } else {
+        const r = floor(6 * t(1)),
+          u = (r + 0.5) * (PLOT.w / 6) - PLOT.w / 2 + 1,
+          v = (0.8 * t(2) - 0.4) * PLOT.d,
+          { work } = ripe(day, floor(r / 2) + farms.indexOf(f)),
+          l = WORK[work] ?? WORK.plough,
+          { x, z, yaw } = f.field;
+        at = { x: x + cos(yaw) * u + sin(yaw) * v, z: z - sin(yaw) * u + cos(yaw) * v, yaw: yaw - Math.PI / 2, act: l[floor(l.length * t(4))] }; // prettier-ignore
+      }
+      add(roads.world, b.p, { armed: false, gear: GEAR.none, ...at });
+    });
+  }
+  // Somebody who belongs to them is hurt. To them that is damage.
+  struck(p, { o: id, m }, hurt) {
+    const { g, sworn } = this,
+      o = sworn.of(id);
+    m.hp = (m.hp ?? 1) - hurt;
+    p.health = max(0, m.hp);
+    g.roads.world.wrong(p.folk, m.hp <= 0.05 ? -0.25 : -0.1);
+    if (o && m.hp <= 0.05 && o.seat?.serfs.includes(m)) {
+      sworn.serfs.dies(o, m, 'killed', 'you');
+      o.cross = floor(this.trade.day);
+    }
+    if (m.hp > 0.05) return false;
+    p.dead = g.date();
+    return true;
+  }
+  // One of the brothers, near enough to see what is going on there.
+  #watched(o, at) {
+    return this.g.roads.people.list.find(q => q.p.livery && !q.dead && hypot(q.x - at.x, q.z - at.z) < 24 && this.g.roads.bodies.get(q.p.id)?.m.sworn === o.id)?.p; // prettier-ignore
+  }
+  tied(o, m, p) {
+    this.g.errands.talk(() => {
+      const from = this.#name(m.from),
+        here = o.seat?.serfs.includes(m),
+        seen = this.#watched(o, this.g.st),
+        years = floor((this.trade.day - m.since) / YEAR),
+        text = [
+          {
+            hungry: `“There was nothing at ${from} that winter. They had bread. You do not ask for the rest of it until you have eaten.”`,
+            burnt: `“We had a farm at ${from}. It burnt. Here there is a wall, so here I am.”`,
+            born: '“I was born behind that wall. My mother came for bread, they say, so I am theirs as well.”',
+            nothing: `“I had nothing at ${from}. Now I have nothing here, but they have written it down.”`,
+          }[m.why],
+          m.why === 'born'
+            ? `That is ${years} years now.`
+            : years > 0
+              ? `That was ${years === 1 ? 'a year' : `${years} years`} ago.`
+              : 'That was not long ago.',
+        ],
+        replies = [];
+      if (!here) return { name: p.name, text: ['“I do not belong here any more. Let me go past.”'], replies };
+      replies.push(['“What is it like?”', () =>
+        seen ? `They look at ${seen.name}. “It is good here. We are well looked after.”`
+        : m.back ? `“I have been outside for a day. They had horses. ${o.seat.hard > 0.5 ? 'Everybody had to come and watch, afterwards.' : 'They only looked at me, and that was enough.'}”`
+        : o.seat.hard > 0.55 ? '“Of three sheaves, two are theirs. Then they come and ask why there is so little in our pot.”'
+        : m.woe > 0.4 ? '“I know how far it is to the trees. I have counted it. That is all, I have only counted it.”'
+        : '“They leave us enough, and nobody burns anything down. I only may not go and see my sister.”']); // prettier-ignore
+      replies.push(['“A year and a day?”', () => `“Whoever is gone for a year and a day is nobody’s. So they say. ${(o.runs ?? []).length ? `${o.runs.at(-1).n} is counting, wherever that is.` : 'I have not met anybody who is.'}”`]); // prettier-ignore
+      replies.push(['“Come with me. I know a way.”', () => {
+        if (seen) return `“Not so loud.” ${seen.name} has turned round, and is looking at you both.`;
+        if (m.woe < 0.15) return '“And then? There I am in the wood, with you. No. But thank you for asking.”';
+        const to = this.sworn.serfs.runs(o, m, 'you');
+        p.health = 1;
+        this.g.roads.bodies.delete(p.id);
+        return `They put down what they are holding, very carefully, as if it could call out. “${this.#name(to)}. If anybody asks you, I am at the well.”`; // prettier-ignore
+      }]); // prettier-ignore
+      return { name: `${p.name}, who belongs to ${o.name}`, text, replies };
+    });
   }
 
   // ---------------------------------------------------------------- what one can do there
@@ -143,6 +332,13 @@ export class Brothers {
         o = d < 3.2 && this.sworn.of(g.roads.bodies.get(q.p.id)?.m.sworn);
       if (!o) continue;
       l.push({ d: d * 0.5, label: `Talk to ${q.p.name}, of ${o.name}`, act: () => this.talk(o, q.lodge ? this.sworn.at(q.lodge)?.[1] : null, q.p) }); // prettier-ignore
+    }
+    for (const q of g.roads.people.list) {
+      if (!q.p.bound || q.dead || q.fray) continue;
+      const d = hypot(q.x - st.x, q.z - st.z),
+        b = d < 3 && g.roads.bodies.get(q.p.id)?.bound,
+        o = b && this.sworn.of(b.o);
+      if (o) l.push({ d, label: `Talk to ${q.p.name}`, act: () => this.tied(o, b.m, q.p) });
     }
     return l;
   }
@@ -212,6 +408,12 @@ export class Brothers {
       if (n > 1 && pays > 0) replies.push([`Sell them ${of(n, w)} for ${pays} coin`, () => (sworn.buys(h, w, n, pays), (bag[w] -= n), (bag.coin += pays), '“It is wanted somewhere. We need not know where yet.”')]); // prettier-ignore
       if (m > 1) replies.push([`Buy ${of(m, w)} for ${costs} coin`, () => (sworn.buys(h, w, -m, -costs), (bag[w] = (bag[w] ?? 0) + m), (bag.coin -= costs), '“Somebody brought that in this week. It never had to go anywhere.”')]); // prettier-ignore
     }
+    // and whoever belongs to them has a price
+    if (o.seat?.node === h.node && o.seat.serfs.length) {
+      const m = o.seat.serfs.reduce((a, q) => (q.woe > a.woe ? q : a));
+      text.push(`${o.seat.serfs.length === 1 ? 'One person belongs' : `${o.seat.serfs.length} people belong`} to this place, with what they grow.`); // prettier-ignore
+      if ((bag.coin ?? 0) >= SEAT.price) replies.push([`Pay ${SEAT.price} coin, so that ${m.n} may go home`, () => (sworn.serfs.frees(o, m, 'you'), (bag.coin -= SEAT.price), `“${m.n}? That one is always looking at the trees.” They cross out a line in a book. It is a very full book.`)]); // prettier-ignore
+    }
     replies.push(ask);
     return { name, text, replies };
   }
@@ -224,6 +426,16 @@ export class Brothers {
   }
 
   // ---------------------------------------------------------------- what they say
+  sighs(o, n) {
+    const S = this.sworn.of(o.p.bound);
+    return any(
+      this.#watched(S ?? {}, o)
+        ? ['Good day. I am working.', 'It is a good place. Good day.', 'Not now. Please.']
+        : ['This row is theirs. The next row is theirs too. The third one is ours, and it is under the tree.', 'I came for a week. Until the spring, I said.', 'You can just walk in and out, can you? I was only asking.', 'They keep the road safe. I have not been on it since.'], // prettier-ignore
+      o.p.id,
+      n,
+    );
+  }
   says(o, n) {
     const p = o.net,
       S = this.sworn.of(p?.sworn ?? p?.with);

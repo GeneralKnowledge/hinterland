@@ -208,3 +208,113 @@ test('two go for the same one, nobody runs after somebody far away, and whoever 
     'somebody stands over him',
   );
 });
+
+// ---------------------------------------------------------------- their seat, and those who belong to it (base/serfs.js)
+const bound = t => t.sworn.serfs.seats.flatMap(o => o.seat.serfs),
+  deeds = (t, kind) => t.ledger.deeds({ kind }, 200);
+test('every one of those who belong to them is in one place, and nobody is at home as well', () => {
+  let came = 0;
+  for (const seed of [3, 8]) {
+    const t = old(seed),
+      [o] = t.sworn.list;
+    assert.ok(o.seat, 'an old order has a seat');
+    assert.ok(o.houses.some(h => h.node === o.seat.node));
+    for (const n of t.set.nodes)
+      assert.ok(hypot(n.x - o.seat.x, n.z - o.seat.z) > 300, 'it is no part of a town');
+    const c = t.purses.all;
+    for (let d = 0; d < 150; d++) {
+      t.advance(t.day + 1);
+      if (!o.seat) break; // they rose, and it is theirs no longer
+      const l = bound(t);
+      assert.equal(new Set(l.map(m => m.i)).size, l.length);
+      for (const g of t.s.gangs) assert.ok(hypot(g.x - o.seat.x, g.z - o.seat.z) > 300, 'robbers keep away');
+      for (const q of o.runs ?? []) assert.ok(!l.some(m => m.i === q.i), 'gone, and there');
+    }
+    came += deeds(t, ['gave themselves up']).length;
+    for (const e of deeds(t, [
+      'gave themselves up',
+      'ran from the order',
+      'was fetched back',
+      'died bound',
+    ])) {
+      const text = told(e, id => t.node[id]?.name ?? id);
+      assert.ok(text && !/undefined|NaN/.test(text), text);
+      assert.ok(Object.keys(roles(e)).length, e.kind);
+    }
+    assert.ok(abs(t.purses.all - c) < 4);
+    finite(t.s.sworn);
+  }
+  assert.ok(came > 0, 'nobody came');
+});
+test('whoever runs lives somewhere, can be fetched for a year and a day, and not after that', () => {
+  const t = old(5),
+    [o] = t.sworn.list,
+    S = t.sworn.serfs,
+    [m, k] = o.seat.serfs;
+  const to = S.runs(o, m, 'you');
+  assert.ok(t.node[to]);
+  assert.ok(!o.seat.serfs.includes(m));
+  const was = S.r;
+  S.r = () => 0;
+  S.looks(o, to);
+  assert.equal(o.runs.length, 0);
+  assert.ok(
+    o.seat.serfs.some(q => q.n === m.n && q.back === 1),
+    'led back',
+  );
+  assert.equal(deeds(t, ['was fetched back']).length, 1);
+  S.runs(o, k, 'you');
+  S.r = () => 0.99;
+  const days = t.day + 98;
+  S.dawn(o, days);
+  S.r = was;
+  assert.equal(o.runs.length, 0);
+  assert.equal(deeds(t, ['a year and a day']).length, 1);
+  assert.ok(!o.seat.serfs.some(q => q.n === k.n));
+});
+test('where it is too much they rise, and it can end either way', () => {
+  for (const won of [true, false]) {
+    const t = old(7),
+      [o] = t.sworn.list,
+      S = t.sworn.serfs,
+      h = S.house(o),
+      c = t.purses.all,
+      all = [...o.seat.serfs];
+    h.men.splice(won ? 1 : 3);
+    for (const m of all) m.woe = 0.95;
+    o.seat.grain = 90;
+    let n = 0;
+    const was = S.r;
+    for (let tries = 0; tries < 60 && !deeds(t, ['rose against the order']).length; tries++) {
+      n = 0;
+      // nobody dies or runs that morning; then they rise, and the two throws that weigh the sides
+      S.r = () => (
+        n++,
+        n <= 1 + o.seat.serfs.length * 2 + (tries % 3) ? 0.99 : n % 2 ? (won ? 0.99 : 0) : 0.001
+      );
+      for (const m of o.seat.serfs) m.woe = 0.95;
+      S.dawn(o, t.day);
+      if (!o.seat) break;
+    }
+    S.r = was;
+    const e = deeds(t, ['rose against the order'])[0];
+    assert.ok(e, 'they never rose');
+    if (e.won) assert.ok(!o.seat && !t.sworn.list.some(q => q.houses.includes(h)));
+    else assert.ok(o.seat && o.seat.serfs.length < all.length);
+    assert.ok(abs(t.purses.all - c) < 1e-6);
+  }
+});
+test('one of them can be bought free, and the coin is in their chest', () => {
+  const t = old(4),
+    [o] = t.sworn.list,
+    h = t.sworn.serfs.house(o),
+    c = h.coin,
+    [m] = o.seat.serfs;
+  t.sworn.serfs.frees(o, m, 'you');
+  assert.ok(!o.seat.serfs.includes(m));
+  assert.ok(h.coin > c);
+  assert.match(
+    told(deeds(t, ['was bought free'])[0], id => t.node[id]?.name ?? id),
+    /went home/,
+  );
+});

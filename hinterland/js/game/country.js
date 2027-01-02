@@ -140,7 +140,7 @@ export function country(g) {
   ]);
   const lands = [...near.keys()];
   counted.of = id => roads.trade?.s.nodes[id]?.folk ?? null;
-  felled.test = (x, z, r) => edge.outside.test(x, z, r) || g.fallen?.holds(x, z);
+  felled.test = (x, z, r) => edge.outside.test(x, z, r) || g.brothers?.test(x, z, r) || g.fallen?.holds(x, z);
   taken.test = (x, z) => tidy(x, z) || pastured(x, z) || yarded(x, z, 4) || g.fallen?.holds(x, z);
   swept.test = (x, z, kind) =>
     (FUEL.has(kind) && carried(x, z)) ||

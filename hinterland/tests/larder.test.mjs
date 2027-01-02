@@ -68,3 +68,15 @@ test('over a year the carts take what was too much, and nobody starves for it', 
     assert.ok(hungry < 5);
   }
 });
+
+test('a place nobody has told of yet is no book, whatever else marked a day on it', () => {
+  const trade = new Trade(net(), new Ledger({}), 8, null, 240),
+    N = trade.s.nodes[TOWN];
+  N.told = 240; // as the story of the bread did once
+  delete N.lay;
+  trade.advance(241);
+  trade.stores(TOWN, { sale: 900, days: 15 });
+  trade.advance(242);
+  trade.stores(TOWN, { sale: 900, days: 15 });
+  for (const x of [N.stock.food, N.lay, N.came]) assert.ok(Number.isFinite(x), `${x}`);
+});

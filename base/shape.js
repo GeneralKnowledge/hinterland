@@ -1,18 +1,19 @@
 // One kind, many shapes: a greyhound, a mastiff and whatever comes of the two are the same skin over the same bones, and every bone is drawn out or thickened in its
 // own way. So a breed costs no skin of its own and no picture of its own, and whatever stands between two breeds is a body as good as either.
 //
-//   coded({ legs, muzzle, ears, tail, chest, heavy })   each from -1 to 1, and 0 for the kind as it was drawn: the short word an animal carries as `shape`
+//   coded({ legs, muzzle, ears, tail, chest, heavy, hair })   each from -1 to 1, and 0 for the kind as it was drawn: the short word an animal carries as `shape`
 //   shaped(rig, word)                                   that rig (quadrupeds.js) with its joints where they then are, which is all fourlegs.js needs to walk it, and for the skin
 //     S: what is done to each bone's piece of skin, before it is turned: [aside, up, up with along, along], and at: where its joint then is, seen from there
 //     turn: bones that stand otherwise than they were drawn (an ear that hangs, or stands up)
 //
 //   legs: short or long      muzzle: short and deep, or long and narrow      ears: long and hanging, small and laid back, upright      tail: short and up, or long and low
 //   chest: a level belly, or a deep breast and a drawn-up loin      heavy: thin bones and a fine head, or thick ones, a thick neck and a broad head
+//   hair: up to 0 as it was drawn, then a fringe here and there, and at 1 as shaggy as it gets
 // It always stands as high at the withers as before (that is what `size` is for), and with the soles of its feet on the ground.
 import { AT } from './rig.js';
 
 const { min, max, round, hypot, sin, cos } = Math,
-  PARTS = ['legs', 'muzzle', 'ears', 'tail', 'chest', 'heavy'],
+  PARTS = ['legs', 'muzzle', 'ears', 'tail', 'chest', 'heavy', 'hair'],
   soft = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, // prettier-ignore
   // how much of it where it is less, and where it is more, than ordinary
   by = (v, less, more) => 1 + v * (v < 0 ? less : more);
@@ -33,12 +34,13 @@ const drawn = (a, b, along, thick, side = thick) => {
 
 export function shaped(rig, word) {
   const { J, H } = rig,
-    { legs, muzzle, ears, tail, chest, heavy } = decoded(word),
+    { legs, muzzle, ears, tail, chest, heavy, hair } = decoded(word),
     S = {},
     N = {},
     hang = (b, of) => (N[b] = plus(N[of], over(S[of], less(J[b], J[of]))));
   // ---- the trunk, from the back down: the breast deepens, the loin is drawn up
-  const wide = by(heavy, 0.1, 0.14);
+  const fur = soft(0.06, 0.85, hair), // there is more of a shaggy one than there is under it
+    wide = by(heavy, 0.1, 0.14) * (1 + 0.1 * fur);
   S.chest = [wide, by(chest, 0.1, 0.17) * by(heavy, 0.03, 0.08), 0, 1];
   S.loin = [
     wide * by(chest, -0.05, -0.12),
@@ -82,7 +84,7 @@ export function shaped(rig, word) {
     }
   }
   // ---- neck and head
-  const thick = by(heavy, 0.17, 0.42),
+  const thick = by(heavy, 0.17, 0.42) * (1 + 0.2 * fur),
     neck = by(legs, 0.2, 0.12) * by(heavy, -0.06, -0.08),
     head = by(heavy, 0.06, 0.24),
     skull = head * by(heavy, 0.12, 0.2) * by(muzzle, -0.06, -0.06);
@@ -103,7 +105,7 @@ export function shaped(rig, word) {
     end = (reach('snout') * far + (reach('jaw') - reach('snout')) * head) / reach('jaw');
   S.jaw = drawn(J.jaw, plus(J.jaw, less(rig.nose, J.snout)), end, deep, broad);
   // ---- ears: 0 as they were drawn, then small and laid back, and at last standing up
-  const ear = ears < 0 ? 1 - 0.55 * ears : 1 - 0.34 * soft(0, 0.5, ears) + 0.3 * soft(0.6, 1, ears),
+  const ear = ears < 0 ? 1 - 0.8 * ears : 1 - 0.34 * soft(0, 0.5, ears) + 0.3 * soft(0.6, 1, ears),
     up = 2.35 * soft(0.35, 0.95, ears),
     laid = 0.9 * soft(0.05, 0.45, ears) * (1 - soft(0.5, 0.8, ears)),
     turn = {};
@@ -118,7 +120,7 @@ export function shaped(rig, word) {
   }
   // ---- tail
   const l = by(tail, 0.45, 0.25),
-    t = by(heavy, 0.16, 0.2) * by(tail, -0.1, -0.22);
+    t = by(heavy, 0.16, 0.2) * by(tail, -0.1, -0.22) * (1 + 0.7 * fur);
   S.tail = drawn(J.tail, J.tail2, l, t);
   S.tail2 = drawn(J.tail2, J.tail3, l, t);
   S.tail3 = S.tail2;
@@ -142,6 +144,7 @@ export function shaped(rig, word) {
     at,
     turn,
     keel,
+    hair: fur,
     nose: plus(N.snout, over(S.snout, less(rig.nose, J.snout))),
     // a long tail is carried low
     goes: rig.goes.tail && !rig.pricked ? { ...rig.goes, tail: rig.goes.tail.map(v => v - 1.1 * max(0, tail)) } : rig.goes, // prettier-ignore

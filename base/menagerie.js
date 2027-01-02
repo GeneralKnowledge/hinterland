@@ -153,6 +153,17 @@ const dog = hound({
     ...A.nose(0.08, [0.078, 0.06, 0.05]),
     ...A.claws(3, 0.7),
   ],
+  // the one short-haired dog and the shaggy one are the same: these are only on those that are born with them
+  fur: [
+    // a plume of a tail
+    { n: 110, long: 0.16, lie: [0, -0.35, 1], where: (p, b) => (b.startsWith('tail') ? 1 : 0), thin: 0.14, up: 0.3, only: [0.05, 0.8] }, // prettier-ignore
+    // the fringes: behind the thighs and the forelegs, and the ruff
+    { n: 280, long: 0.16, lie: [0, -0.8, 1], where: (p, b) => (/neck|nape/.test(b) ? 0.9 : b === 'chest' && (p.z < -0.3 || p.y < 0.66) ? 0.9 : b === 'loin' && p.y < 0.66 ? 0.7 : b.startsWith('thigh') && p.z > 0.4 ? 0.9 : /arm|fore/.test(b) && p.z > -0.36 ? 0.5 : 0), thin: 0.15, up: 0.26, only: [0.1, 0.85] }, // prettier-ignore
+    // all over
+    { n: 700, long: 0.115, lie: [0, -0.8, 1], where: (p, b) => (/pelvis|loin|chest|neck|nape/.test(b) ? 1 : /thigh|blade|shin|arm/.test(b) ? 0.75 : 0), thin: 0.2, up: 0.24, only: [0.2, 1] }, // prettier-ignore
+    // brows, cheeks and a beard
+    { n: 120, long: 0.095, lie: [0, -1, 0.5], where: (p, b) => (b === 'jaw' ? 1 : b === 'snout' ? 0.45 : b === 'head' ? 0.75 : 0), thin: 0.16, up: 0.34, only: [0.3, 1] }, // prettier-ignore
+  ],
   paint: (p, n, q) => {
     if (q.part === 'paw') return mixed(0.7);
     if (q.part === 'fore' || q.part === 'hind') return mixed(soft(0.4, 0.2, p[1]) * 0.6);

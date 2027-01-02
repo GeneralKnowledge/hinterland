@@ -2764,6 +2764,7 @@ const part = v => v - Math.floor(v),
 const HALF = 18, // metres: from here on legs move for every second picture while the game is thrifty, as with people (crowd.js)
   FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
   SHAPES = 120, // so many shapes of animals at once (shape.js); 255 would fit
+  WIDE = COUNT + 1, // what is written of each: every bone, and how hairy it is
   BALL = new THREE.Sphere();
 export class Bodies {
   // into: a room's own group, whose middle is 0, 0, 0 here: then they stand in the light of its lamps, and somebody else sees to it that they are drawn there.
@@ -2827,7 +2828,7 @@ export class Bodies {
     this.bones = new Float32Array(rows * COUNT * 8);
     this.table = new THREE.DataTexture(this.bones, COUNT * 2, rows, THREE.RGBAFormat, THREE.FloatType);
     this.shapes = new Map(); // `kind form shape`: { row, gait, used }
-    this.cut = new THREE.DataTexture(new Float32Array(SHAPES * COUNT * 4), COUNT, SHAPES, THREE.RGBAFormat, THREE.FloatType); // prettier-ignore
+    this.cut = new THREE.DataTexture(new Float32Array(SHAPES * WIDE * 4), WIDE, SHAPES, THREE.RGBAFormat, THREE.FloatType); // prettier-ignore
     this.cut.needsUpdate = true;
     const uni = { tBone: { value: this.table }, tShape: { value: this.cut } },
       defines = { ...this.mat.defines, BONES: 1 };
@@ -2856,7 +2857,8 @@ export class Bodies {
         this.shapes.delete(old);
       }
       const rig = shaped(f.rig, o.shape);
-      for (const b in AT) this.cut.image.data.set(rig.S[b], (row * COUNT + AT[b]) * 4);
+      for (const b in AT) this.cut.image.data.set(rig.S[b], (row * WIDE + AT[b]) * 4);
+      this.cut.image.data[(row * WIDE + COUNT) * 4] = rig.hair;
       this.cut.needsUpdate = true;
       this.shapes.set(key, (s = { row, rig, gait: new Gait(rig, this.h) }));
     }

@@ -829,7 +829,13 @@ export class Farmyard {
     at.z = this.bodies.at.z;
     for (const b of this.loose.values()) {
       const l = !b.held && GRAZE.has(b.kind) && b.o.led?.();
-      if (!l || n >= 8 * 12 || Math.hypot(l.x - b.x, l.z - b.z) > 9) continue;
+      if (
+        !l ||
+        l.driven || // a dog brings it
+        n >= 8 * 12 ||
+        Math.hypot(l.x - b.x, l.z - b.z) > 9
+      )
+        continue;
       const K = KINDS[b.kind],
         c = this.bodies.chin(b),
         a = c ? c.toArray() : [b.x - Math.sin(b.yaw) * -K.neck[2] * 1.15, b.y + K.neck[1] * (1 - 0.25 * b.low), b.z - Math.cos(b.yaw) * -K.neck[2] * 1.15], // prettier-ignore

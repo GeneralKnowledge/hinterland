@@ -1255,21 +1255,45 @@ export class Small {
     else if (who.kind === 'crocodile') who.off = 4;
     return who;
   }
-  // What a quick dog might run after: the nearest rabbit or hare that is out, or null. And when it has it: kill(b).
-  quarry(at, r) {
+  // What a quick dog might run after: the nearest rabbit or hare that is out, or null; what: others. And when it has it: kill(b).
+  quarry(at, r, what = ['rabbit', 'hare']) {
     let best = null;
     for (const b of this.shown)
-      if ((b.kind === 'rabbit' || b.kind === 'hare') && !b.fall && !b.in && !b.noose && far(b, at) < r) ((best = b), (r = far(b, at))); // prettier-ignore
+      if (what.includes(b.kind) && !b.fall && !(b.in > 0) && !b.noose && far(b, at) < r) ((best = b), (r = far(b, at))); // prettier-ignore
     return best;
   }
+  // And for one that goes down after them: the nearest hole with somebody at home, { hole, b }. bolt(b): that one comes out of it as fast as it can.
+  earth(at, r) {
+    let best = null;
+    for (const w of this.near.values())
+      for (const b of w?.list ?? [])
+        if (b.in && !b.fall && far(b.hole, at) < r) ((best = { hole: b.hole, b }), (r = far(b.hole, at)));
+    return best;
+  }
+  bolt(b) {
+    const { x, z, yaw = b.yaw } = b.hole;
+    Object.assign(b, {
+      in: 0,
+      x,
+      z,
+      y: this.land.h(x, z),
+      yaw,
+      fear: 2,
+      goes: false,
+      goal: null,
+      sit: 0,
+      v: 0,
+    });
+  }
   kill(b) {
-    Object.assign(b, { fall: b.kind === 'crocodile' ? 0.001 : 0.01, gone: 0, v: 0, tip: 0, hop: 0, lie: 0, lunge: 0, meat: b.kind === 'rabbit' ? 1 : b.kind === 'hare' ? 2 : 9, y: this.land.h(b.x, b.z) }); // prettier-ignore
+    Object.assign(b, { fall: b.kind === 'crocodile' ? 0.001 : 0.01, gone: 0, v: 0, tip: 0, hop: 0, lie: 0, lunge: 0, meat: b.kind === 'rabbit' ? 1 : b.kind === 'hare' ? 2 : b.kind === 'rat' ? 0 : 9, y: this.land.h(b.x, b.z) }); // prettier-ignore
     for (const w of this.near.values())
       if (w?.list.includes(b)) {
         w.list = w.list.filter(q => q !== b);
         this.land.lost?.(w.id);
       }
     for (const [k, l] of this.hares) if (l.includes(b)) this.hares.set(k, l.filter(q => q !== b)); // prettier-ignore
+    for (const [k, l] of this.rats) if (l?.includes(b)) this.rats.set(k, l.filter(q => q !== b)); // prettier-ignore
     this.dead.push(b);
   }
 }

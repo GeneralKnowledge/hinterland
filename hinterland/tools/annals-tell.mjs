@@ -59,7 +59,7 @@ export class Telling {
       house: () => (o.to == null && o.from != null ? `${h} has no home any more (door ${o.from})` : `${h} has a home${o.to == null ? '' : ` (door ${o.to})`}${o.from == null ? '' : `, before that door ${o.from}`}`), // prettier-ignore
       trade: () => `${h}: ${o.from ?? 'no trade'}, now ${o.to ?? 'none'}`,
       blow: () => `${h}: ${WAY[o.c] ?? o.c}${o.what ? ` (${o.what})` : ''}${to}`,
-      land: () => `${this.place(o.at)}: ${o.c}${typeof o.what === 'number' ? ` (${o.what})` : ''}${o.by ? `, ${this.names[o.by]?.[0] ?? o.by}` : ''}`, // prettier-ignore
+      land: () => `${this.place(o.at)}: ${o.c}${typeof o.what === 'number' ? ` (${o.what})` : ''}${o.by && !/:\d+$/.test(o.by) ? `, ${this.names[o.by]?.[0] ?? o.by}` : ''}`, // prettier-ignore
       waits: () => `nobody has come to live here for ${o.what} days: ${Object.entries(o.no ?? {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} on ${n}`).join(', ') || 'only chance'}`, // prettier-ignore
     }[o.k]();
   }

@@ -245,3 +245,24 @@ test('whoever comes to a town where nobody is kept by name has their number stil
   const went = A.lines('far').find(o => o.k === 'went');
   assert.deepEqual([went.h, went.after], [h, came.n]);
 });
+test('one of a family who goes on alone from a town begins another household, and those who stay are the old one', () => {
+  const { at, A, next } = land();
+  at.a = [house(1, ben, ada)];
+  next();
+  const [{ h }] = A.lines('a');
+  at.a = [];
+  A.left([ben, ada], 'a', 'raid');
+  for (const q of [ben, ada]) A.into(q[0], 'far', q[1], q[2]);
+  next();
+  A.place('b').now = {};
+  A.left([ben], 'far', 'work');
+  next();
+  assert.ok(!A.lines('far').at(-1).all);
+  at.b = [house(5, ben)];
+  next();
+  const began = A.lines('b').find(o => o.k === 'began');
+  assert.deepEqual(began.from, [h]);
+  A.left([ada], 'far', 'work');
+  next();
+  assert.deepEqual([A.lines('far').at(-1).h, A.lines('far').at(-1).all], [h, true]);
+});

@@ -18,6 +18,7 @@ import { Throngs, ALL } from './throngs.js';
 import { marches, gateOf, stormed } from './sieges.js';
 import { Enginery } from 'base/enginery.js';
 import { din } from 'base/din.js';
+import { parley } from './settled.js';
 import { PART, JOINT } from 'base/moves.js';
 
 const TAG = 931,
@@ -135,6 +136,8 @@ export const BOUTS = {
   plates: { name: 'Watch the man in plate against a hundred', many: { plate: 100 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // a stone among people who march in ranks (sieges.js)
   order: { name: 'Watch the Order march on a hedge of spears', many: { sets: 'order' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
+  // two armies who let one from each side settle it (settled.js)
+  settled: { name: 'Watch two armies settle it with one fight', many: { sets: 'settled' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // the gate of a real city, with everybody in it indoors
   storm: { name: 'Watch a city gate being stormed', many: { sets: 'storm' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // how a crowd goes through itself (throngs.js), and what it does when whoever is playing lays hands on one of them (base/stir.js)
@@ -243,7 +246,10 @@ export class Arena extends Part {
     this.people.trodden = o => this.throng?.dies(o.id);
     this.people.more = add => {
       if (this.throng) return this.throng.show(add, this.world);
-      if (this.field) return this.field.show(add);
+      if (this.field) {
+        this.field.show(add);
+        return this.battle.two?.forEach(q => !q.p.dead && add(q.world, q.p, this.scene.shows(q)));
+      }
       for (const p of Object.values(s.people))
         if (!p.dead) add(this.world, p, { x: p.at[0], z: p.at[1], yaw: p.at[2], gear: p.kit.gear });
     };
@@ -556,6 +562,7 @@ export class Arena extends Part {
       air: new Air(this.stage),
     });
     if (BOUTS[this.bout].lines) return this.#lines();
+    if (many.sets === 'settled') return this.#settles();
     if (many.sets) return this.#sets(many);
     if (many.plate) return this.#plate(many.plate);
     if (many.grind) return this.#grind(many.grind);
@@ -653,6 +660,28 @@ export class Arena extends Part {
       at: (m, part) => ((part = SPOT[part] ?? part), people.atPart?.(m.id, PART[part], JOINT[PART[part]])),
     });
     battle.onOver = () => g.hint(this.scene.says(), 10);
+  }
+  // Two armies of whom only two fight, and those mean it.
+  #settles() {
+    const { people, world } = this;
+    this.battle = parley({
+      people,
+      ground: this.ground,
+      seed: this.round,
+      up: (x, z) => this.stage.clip.h(x, z),
+      who: (side, i, more) => {
+        const id = this.round * 2000 + side * 1000 + i,
+          p = (world.s.people[id] = { id, name: NAMES[id % NAMES.length], folk: SIDES[side].id, job: 'guard', home: null, health: 1, bold: 0.6, born: -18 - 25 * hash(id, 4, 1601), grudge: {}, parents: [], ...more }); // prettier-ignore
+        // whoever fights for all of them does not fight for show
+        return { id: people.id(world, p), p, world: more ? this.#real : world };
+      },
+    });
+    this.scene = this.battle.scene;
+    this.field = new Battlefield(people, this.battle, { near: TOUCH ? 56 : 120 });
+  }
+  get #real() {
+    const { world } = this;
+    return (this.earnest ??= Object.assign(Object.create(world), { harm: (p, n) => ((p.health = Math.max(0, p.health - n)), p.health < 0.03 && (p.dead = true)) })); // prettier-ignore
   }
   // Equally many and equally good.
   #grind(n) {

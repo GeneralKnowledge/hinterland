@@ -21,7 +21,7 @@ export class Reel {
     g.arena.start(kind);
     this.at = [...g.arena.at];
     // where a stone comes down the ground shakes for whoever stands near
-    const E = g.arena.battle.engines,
+    const E = g.arena.battle.engines ?? {},
       was = E.onLands;
     E.onLands = (o, down) => {
       was?.(o, down);

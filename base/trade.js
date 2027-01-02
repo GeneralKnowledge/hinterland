@@ -2132,7 +2132,10 @@ export class Trade {
     // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is what a winter takes and a little over, never the harvest of ten years
     const plenty = 1 + clamp((K.food - 600) / 300, 0, 3),
       need =
-        Math.max(0, (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0) - (N.baked ?? 0)) + // the bakers have had theirs (counter.js)
+        Math.max(
+          0,
+          (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0) - (N.baked ?? 0),
+        ) + // the bakers have had theirs (counter.js)
         this.courts[N.side].soft.given;
     this.#warm(n, N, season);
     const local = [5, 7, 9, 3][season] * s.sky * this.#fields(n); // from the fields under the walls

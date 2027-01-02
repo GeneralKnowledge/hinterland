@@ -819,9 +819,10 @@ class Lodge extends Places {
       at = (kind, x, z) => this.world(this.of[kind], x, z),
       T = this.of.tavern.plan.spots;
     if (h < SHUT || h > 1 - MORNING) {
-      if (!w.own) near(...this.part(this.of.tavern, 3.45, 0.35), 2.1, `Talk to ${w.host.name}`, () =>
-        g.inn.counter(this),
-      );
+      if (!w.own)
+        near(...this.part(this.of.tavern, 3.45, 0.35), 2.1, `Talk to ${w.host.name}`, () =>
+          g.inn.counter(this),
+        );
       const N = W.tavern.s.night;
       if (h > OPEN && N?.dice.length && Math.floor(now) === N.day && !this.fight && !this.barred(st))
         near(...at('tavern', T.dice.reduce((v, q) => v + q.x / T.dice.length, 0), T.dice.reduce((v, q) => v + q.z / T.dice.length, 0)), 2.2, 'Sit down to the dice', () => g.inn.dice(this)); // prettier-ignore

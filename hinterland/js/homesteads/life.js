@@ -468,7 +468,9 @@ export class Farms {
   // Somebody of a house goes to live in the wild: whoever could go without leaving it empty.
   mayGo(id) {
     const o = this.somebody(id);
-    return !!o && o.p.id !== o.h.mine?.who && o.h.folk.length > 1 && o.p !== o.h.folk[0] && this.age(o.p) > 16;
+    return (
+      !!o && o.p.id !== o.h.mine?.who && o.h.folk.length > 1 && o.p !== o.h.folk[0] && this.age(o.p) > 16
+    );
   }
   // why: by the road, and for that; else something else has them already.
   goes(id, why) {
@@ -566,7 +568,8 @@ export class Farms {
       if (!h.has.includes(w.id)) continue;
       // nothing lasts for ever: it is used every day, and then a town has to have another
       h.worn ??= {};
-      h.worn[w.id] ??= day + Math.round(w.lasts * YEAR * (0.75 + 0.5 * hash(h.i + h.since, WANTS.indexOf(w), 1641)));
+      h.worn[w.id] ??=
+        day + Math.round(w.lasts * YEAR * (0.75 + 0.5 * hash(h.i + h.since, WANTS.indexOf(w), 1641)));
       if (day < h.worn[w.id]) continue;
       h.has = h.has.filter(id => id !== w.id);
       delete h.worn[w.id];

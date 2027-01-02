@@ -125,7 +125,8 @@ export class Purses {
         (N.pit ? N.pit.house.coin + N.pit.you.due : 0);
     }
     // and in the tills (counter.js)
-    for (const o of Object.values(s.thousand ?? {})) for (const i in o.shops ?? {}) n += o.shops[i].b?.till ?? 0;
+    for (const o of Object.values(s.thousand ?? {}))
+      for (const i in o.shops ?? {}) n += o.shops[i].b?.till ?? 0;
     for (const id in this.trade.courts) {
       const { c } = this.trade.courts[id];
       n += c.chest + sum(Object.values(c.houses));

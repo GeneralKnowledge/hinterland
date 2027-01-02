@@ -26,6 +26,8 @@ export const RECIPES = {
   long: { iron: 2.2, coin: 36, want: 1, folk: 0.02 },
   plates: { iron: 5, coin: 42, want: 1, folk: 0.02 },
 };
+// What a house or a field needs, and not a fight. Where a city keeps the books of its smiths, those who buy them come from there (hinterland/js/shops.js).
+export const HOUSEHOLD = ['sickle', 'hoe', 'axe', 'pot'];
 const tidy = v => Math.round(v * 100) / 100,
   PACE = 2.2, // how much iron a smith and a striker get through in a day's work
   // where things come from, how much is one load, when more is asked for, and how much there is room for
@@ -176,7 +178,9 @@ export class Works {
     const M = S.smithy;
     for (const k in RECIPES) {
       const R = RECIPES[k];
-      if (M.shelf[k] > 0 && this.r() < R.folk * 0.55) {
+      const by = this.r();
+      if (this.N.smithed !== undefined && HOUSEHOLD.includes(k)) continue;
+      if (M.shelf[k] > 0 && by < R.folk * 0.55) {
         M.shelf[k]--;
         this.trade.purses.gives(this.purse, M, R.coin);
       }

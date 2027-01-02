@@ -2132,10 +2132,12 @@ export class Trade {
     K.food -= Math.min(K.food, need);
     N.hunger = clamp(N.hunger + (short > 0.12 ? 0.08 * short : -0.1), 0, 1);
     const forged = W ? Math.max(W.spent('iron'), W.spent('wood')) : 0,
-      made = Math.min(K.wood, K.iron, Math.max(0.6, 2.4 - forged));
+      smiths = N.smithed ?? 0, // what its smiths have had of it (counter.js): a part of the same work, and not more on top
+      made = Math.min(K.wood, K.iron, Math.max(0.3, 2.4 - forged - smiths));
     K.wood -= made;
     K.iron -= made;
-    S.arms = Math.min(170, S.arms + made * 0.9);
+    S.arms = Math.min(170, S.arms + (made + 0.6 * smiths) * 0.9);
+    N.smithed &&= 0;
     K.wares = Math.min(80, K.wares + made + (N.baked === undefined ? 1 : 0)); // where nobody keeps the books of its weavers they weave all the same
     N.baked &&= 0;
     S.men = clamp(S.men + (N.hunger > 0.4 ? -0.8 : 0.5) * (S.men < 95 || N.hunger > 0.4 ? 1 : 0), 6, 120);

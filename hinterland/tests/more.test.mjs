@@ -106,3 +106,12 @@ test('ties: over several villages families hand things on, people are refused, a
   }
   for (const k of ['handeddown', 'rivals', 'plotted']) assert(n[k] > 0, k);
 });
+test('more: a custom ends once everybody who kept it is gone, and there is nobody who judges', () => {
+  const L = village(5),
+    { b } = L;
+  L.judge = () => null;
+  const x = { e: b.w.events[0].id, root: b.w.events[0].id, kind: 'roof', what: 'a rule', by: null, place: L.at.town, day: b.day, folk: [] }; // prettier-ignore
+  L.ripples.r.use.push(x);
+  for (let i = 0; i < 9; i++) L.step();
+  assert.ok(x.end);
+});

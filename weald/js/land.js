@@ -1,5 +1,5 @@
 // The ground of the forest: one function of place gives its height, how wet or bare it is, and how thickly the trees stand.
-import { noise, smooth, lerp, hash } from 'base/random.js';
+import { noise, strays, smooth, lerp, hash } from 'base/random.js';
 import { Lanes, far } from 'base/lanes.js';
 import { balk } from 'base/strips.js';
 import { shiresNear, raw, beck, brook, mere, fen, tide, copse, glade } from './shire.js';
@@ -66,7 +66,7 @@ export function own(x, z) {
     h = lerp(h, by, (1 - smooth(2.2, 16, best)) * near);
     const n = noise(x / 5, z / 5, 33),
       k = smooth(2.0, 0.6, best + 0.7 * n) * (0.55 + 0.45 * use);
-    worn = TROD * k;
+    worn = best < 4 ? TROD * smooth(2.0, 0.6, best + strays(x, z, 33)) * (0.55 + 0.45 * use) : 0;
     h -= 0.1 * k;
     wood *= smooth(1.6, 5.2, best + n);
   } // a way sunk a little between its banks

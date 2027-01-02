@@ -1,7 +1,7 @@
 // The ground of the whole map: the four games' own grounds, run into each other at the borders, with the lake and the roads between them.
 import './lands.js';
 import { where } from 'base/where.js';
-import { noise, smooth, lerp } from 'base/random.js';
+import { noise, strays, smooth, lerp } from 'base/random.js';
 import { Lanes, far } from 'base/lanes.js';
 import { Treads } from 'base/treads.js';
 import { wind, around } from 'base/winding.js';
@@ -384,7 +384,7 @@ function road(x, z, h, sand) {
   if (best > 20) return h;
   const n = noise(x / 5, z / 5, 713),
     k = smooth(2.1, 0.7, best + 0.7 * n) * (0.55 + 0.45 * use);
-  L.worn = k;
+  L.worn = best < 4 ? smooth(2.1, 0.7, best + strays(x, z, 713)) * (0.55 + 0.45 * use) : 0;
   return lerp(h, y, 1 - smooth(2.4, 20, best)) - 0.09 * k;
 }
 

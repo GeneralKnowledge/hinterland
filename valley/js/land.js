@@ -1,7 +1,7 @@
 // The valley itself: one function of place gives the ground, and everything else (drawing, walking, planting) asks it.
 // Units are metres. The river runs towards +z, so upstream is the way the walker first faces.
 import { balk } from 'base/strips.js';
-import { hash, noise, smooth, lerp } from 'base/random.js';
+import { hash, noise, strays, smooth, lerp } from 'base/random.js';
 import { built } from 'base/township.js';
 import { laid, where } from 'base/where.js';
 const { end = Infinity, open } = where.more.verdure ?? {}; // on a larger map: where the river ends, and between which two lines the sides of the valley come down
@@ -309,8 +309,9 @@ export function own(x, z) {
     const q = lived.road(x, z);
     if (q < 7) {
       const n = noise(x / 5, z / 5, 43),
-        k = smooth(2.1, 0.7, q + 0.7 * n) * (0.75 + 0.25 * noise(x / 19, z / 19, 44));
-      worn = Math.max(worn, TROD * k);
+        use = 0.75 + 0.25 * noise(x / 19, z / 19, 44),
+        k = smooth(2.1, 0.7, q + 0.7 * n) * use;
+      if (q < 4) worn = Math.max(worn, TROD * smooth(2.1, 0.7, q + strays(x, z, 43)) * use);
       h -= 0.07 * k;
       wood *= smooth(2.5, 6.5, q);
     }

@@ -47,7 +47,7 @@ import { crooked, rough } from 'base/handmade.js';
 import { raising, court, THRONE } from './greats.js';
 import { fill } from './gaps.js';
 import { brook } from './brook.js';
-import { inOne } from 'base/clothes.js';
+import { inOne, banded } from 'base/clothes.js';
 import { halfOf } from 'base/townfill.js';
 import { along as onto, long as length } from 'base/townplan.js';
 import { streets } from './streets.js';
@@ -55,6 +55,7 @@ import { spare } from 'base/spare.js';
 import { CityDay } from './cityday.js';
 import { Bearers } from './bearers.js';
 import { Clerks } from './clerks.js';
+import { CrewLife } from './crewlife.js';
 import { Urchins } from './urchins.js';
 
 const BALL = new THREE.Sphere(),
@@ -386,7 +387,8 @@ function one(i, home, { dyes, look, def }, q, { name, age, sex, hues, stock = 0 
 const working = city => {
   const water = new Bearers(city);
   city.feeders = new Feeders(city);
-  return [new Clerks(city), water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
+  city.crewlife = new CrewLife(city);
+  return [new Clerks(city), city.crewlife, water, city.feeders, new Urchins(city, (m, D) => water.has(m, D)?.[0].till)];
 };
 const at = (x, z, act, o = {}) => ({ x, z, act, yaw: undefined, gear: GEAR.none, ...o });
 // Somebody at a place of the plan: u, v in its own frame, looking away from it unless told otherwise.
@@ -709,7 +711,7 @@ export class City extends Part {
         },
         talk: (o, n) => this.#say(o, n),
         beaten: o => this.hunts() && this.#beaten(o),
-        calm: () => this.places.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
+        calm: () => this.places.brawling(this.g.st) || this.crewlife.brawling(this.g.st), // a blow with the fist in a tavern is nobody else's business
         // Their own ruler has struck one of them, who: a guard keeps their weapon up and gives way, and now and then one who is fighting for their life does more
         // than that. The other guards do not know what to do, and everybody else would rather be somewhere else.
         get answers() {
@@ -730,6 +732,7 @@ export class City extends Part {
         },
         strike: (p, hurt) => {
           if (this.places.brawling(this.g.st)) return (this.places.punched(p), false);
+          if (this.crewlife.punched(p)) return false; // nor is one among those who stand at a corner
           if (!this.hunts()) return this.#wronged(p, hurt);
           const fresh = p.health,
             armed = p.job === 'guard';
@@ -1428,6 +1431,7 @@ export class City extends Part {
     near.sort((a, b) => a[0] - b[0]);
     const most = 78 * share,
       suits = (people.crowd.suits ??= new Suited(this.stage, this.g.fight.mesh.material));
+    let band = null;
     near.forEach(([, m, q, off], i) => {
       off ||= i >= most;
       if (!off || (i < most + 8 && throng.lingers(m))) {
@@ -1442,6 +1446,8 @@ export class City extends Part {
           hood: m.hood,
           // on the day of a great funeral some of them come in the same cloth (funerals.js)
           ...(q.cloth !== undefined && { fit: inOne(m.i, people.fit(W, m.p, { x: q.x, z: q.z, hood: m.hood }), q.cloth) }), // prettier-ignore
+          // and those of a gang always go about in theirs (crews.js)
+          ...((band = q.cloth === undefined && this.thousand?.crews.mark(m.i)) && { fit: banded(people.fit(W, m.p, { x: q.x, z: q.z, hood: m.hood }), band.how, band.hue) }), // prettier-ignore
           // whoever commands has the one whole suit of iron there is in the city, and nobody has ever seen them sit down in it
           ...(m.role === 'commander' && { plate: true, ...(hypot(q.x - st.x, q.z - st.z) < NEAR && { fit: suits.fit }) }), // prettier-ignore
           tone: m.tone,
@@ -1738,6 +1744,7 @@ export class City extends Part {
         mourns ?? habit(does, o.go ?? 0, this.stage.U.uTime.value, USES),
         people.crowd.known.get(id)?.mover,
       );
+    const band = this.thousand?.crews.mark(m.i);
     // a little beside their place, as their body is (base/weave.js)
     const [dx, dz, turn] = people.weave?.far(m, id, o.x, o.z, o.yaw, o.go > 0.35) ?? [0, 0, 0];
     throng.add(
@@ -1752,7 +1759,7 @@ export class City extends Part {
       people.tone(world, m.p, m),
       m.hood,
       guard ? GEAR.spear + WEAR.helmet : -1,
-      o.cloth === undefined ? fit : inOne(m.i, fit, o.cloth),
+      o.cloth !== undefined ? inOne(m.i, fit, o.cloth) : band ? banded(fit, band.how, band.hue) : fit,
       w,
     );
   }
@@ -1938,6 +1945,7 @@ export class City extends Part {
     this.funerals.dress(this.folk[983]);
     this.#gate(dt, st, you, playing);
     if (far < this.site.most + 60) this.places.update(dt, day, st, playing);
+    if (far < this.site.most + 60) this.crewlife.update(dt, day, st, playing);
     if (far < this.site.most + 60) this.clubs.update(dt);
     if (far < this.site.most + 460) this.pit.update(dt);
     this.minster?.update(dt, day);

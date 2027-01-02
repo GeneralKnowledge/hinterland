@@ -232,7 +232,7 @@ test('anybody else with a purse can send one of them, and it is written down for
   const w = out(4, 6, { likes: false }),
     { E, T } = w,
     crew = { id: 'meridian:c1', name: 'the Ovens', head: [...T.houses.of.keys()][0], coin: 40 };
-  T.crews = { list: [crew] };
+  T.crews = { list: [crew], step() {} }; // one that only pays: what gangs do by themselves is for crews.test.mjs
   for (const what of ['door', 'loft', 'house', 'thefts']) assert.ok(E.employs({ by: crew.id, purse: crew, what, of: ['door', 'house'].includes(what) ? E.posts[0] : null }), what); // prettier-ignore
   assert.equal(crew.coin, 40 - DOES.door.coin - DOES.loft.coin - DOES.house.coin - DOES.thefts.coin);
   until(w);

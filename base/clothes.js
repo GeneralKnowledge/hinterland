@@ -208,6 +208,23 @@ export function inOne(id, fit, colour) {
   return l.fit;
 }
 
+// The same clothes with a strip of cloth tied over them by which others know whom somebody belongs to. how: 0 round the upper arms, 1 round the wrists, 2 over the hair and
+// knotted behind, 3 round the neck; colour: 0xrrggbb. What would hide it stays at home. Kept like inOne's.
+const tied = new WeakMap(),
+  OVER = [KIT.cloak | KIT.shawl, KIT.cloak | KIT.shawl, KIT.coif | KIT.kerchief | KIT.straw | KIT.cap, KIT.shawl | KIT.cowl | KIT.kerchief]; // prettier-ignore
+export function banded(fit, how, colour) {
+  if (!fit || fit.length < 8) return fit;
+  let l = tied.get(fit);
+  if (l?.how === how && l.colour === colour) return l.fit;
+  const o = [...fit];
+  o[0] &= ~OVER[how];
+  o[6] = dyed(colour);
+  o[7] = (o[7] % 2 ** 21) + (how + 1) * 2 ** 21;
+  if (how === 2) o[7] -= (Math.floor(o[7] / 2 ** 10) % 16) * 2 ** 10; // no hat over it
+  tied.set(fit, (l = { how, colour, fit: o }));
+  return o;
+}
+
 // Whether somebody is a woman, 1 or 0: said, or as their name has it.
 export const sexOf = p => p.sex ?? (p.name ? +SHE.test(p.name) : undefined);
 

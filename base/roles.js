@@ -41,6 +41,13 @@ const WHO = 'soul/name', // whoever `name` is
       'gave their word|kept their word|broke their word|fetched elsewhere|robbed a shed|fetched it themselves',
     ],
     ['actor=by/name gets=to/of place=node', 'the slate was full|threw in together'],
+    // those who go about a city with the same cloth on their arms (hinterland/js/crews.js)
+    ['actor=by/name place=node', 'wore the same cloth|speaks for them now|took off the cloth|bread in the quarter|sold it dear|paid for the music'], // prettier-ignore
+    ['actor=by/name gets=to/of place=node', 'came to an understanding|told them which cart|sacks by night|shook hands on it|went over to them'], // prettier-ignore
+    ['actor=by/name hit=to/of place=node', 'broke the shutters|took from their street|would not step aside|fought in the street|waited in the dark|set it on fire|stirred the street|it had been the others'], // prettier-ignore
+    ['actor=to/of gets=by/name place=node', 'took the coin'],
+    ['actor=by/name gets=to/of place=node', 'put on the cloth|gave back the cloth'],
+    ['actor=to/of hit=by/name place=node', 'fetched from their beds|nobody had seen them'],
     ['actor=by/name place=node', 'out on the street|found a room|knew nothing else|their beer is free'],
     ['actor=to/of hit=by/name place=node', 'left at the door'],
     // children who are paid to look and listen (hinterland/js/smallears.js)

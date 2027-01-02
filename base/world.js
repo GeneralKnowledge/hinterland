@@ -3066,6 +3066,7 @@ export class World {
           against: B,
           won: won ? c.folk : B,
           who: [A[0].id, D[0]?.id].filter(Boolean),
+          lines: [c.who.slice(), D.map(p => p.id)], // who stood there on either side
         },
         [...c.why, s.folks[c.folk].why[B]],
         take ? 3 : 2,

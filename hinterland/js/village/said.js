@@ -145,11 +145,13 @@ export class Said {
       case 'moved': return `${S} moved to ${this.b.get(e.place).name}`;
       case 'takenin': return `${S} took in ${e.who.map(x => this.b.get(x).name).join(' and ')}, who had nobody left`;
       case 'leader': return `${S} became ${e.place ? `the one who speaks for ${this.b.get(e.place).name}` : 'leader'}`;
-      case 'setupon': return e.more.began ? `${O} and the others fell out with ${foe(e)} on the forest road` : `${foe(e, true)} set upon ${O} on the forest road`; // prettier-ignore
+      case 'setupon':
+        if (/raid|war/.test(e.what)) return e.more.began ? `${O} went with the others to attack ${foe(e)}` : `${foe(e, true)} came with others ${e.what === 'raid' ? 'to rob the place' : 'to take the place'}, and ${O} stood in their way`; // prettier-ignore
+        return e.more.began ? `${O} and the others fell out with ${foe(e)} on the forest road` : `${foe(e, true)} set upon ${O} on the forest road`; // prettier-ignore
       case 'died': {
         // by whom, if whoever tells it knows
         const f = e.what === 'violence' && e.why.map(i => this.b.get(i)).find(x => x.kind === 'setupon' && (!me || this.b.knows(me, x.id)));
-        if (f) return `${this.name(me, e.to, 'by')} was killed by ${foe(f)}, on the forest road`; // prettier-ignore
+        if (f) return `${this.name(me, e.to, 'by')} was killed by ${foe(f)}, ${/raid|war/.test(f.what) ? (f.more.began ? 'in an attack on them' : `when ${f.what === 'raid' ? 'the place was robbed' : 'the place was attacked'}`) : 'on the forest road'}`; // prettier-ignore
         return `${this.name(me, e.day > 0 ? e.to : e.by, 'by')} died${{ age: ' of old age', illness: ' of an illness', violence: ' by somebody’s hand', hunger: ' of hunger and cold', birth: ' in childbirth', fall: ' of a fall', war: ' in the war', 'something in the night': ' of something that came in the night' }[e.what] ?? ''}`;
       }
       case 'trade': return `${this.name(me, e.who[0], 'by')} began to bake`;

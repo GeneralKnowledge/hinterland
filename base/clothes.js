@@ -282,6 +282,7 @@ export function outfit(
     kit &= ~(KIT.cloak | KIT.shawl | KIT.cowl);
   if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
+  if (SHOWS.includes(trade)) kit &= ~HEAD; // nothing over the hair of somebody who wants to be looked at
   if (looks.dress) {
     kit = (kit | KIT.gown) & ~(HEAD | KIT.cloak | KIT.shawl);
   }

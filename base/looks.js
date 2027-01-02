@@ -116,6 +116,7 @@ export function styled(
     metal: set?.metal ?? 0,
     thread: set?.thread ?? 0,
     marks: clamp(set?.marks ?? 0, 0, 3),
+    free: 0, // the hats and suits come there
     dress: +(!!set?.dress && she && age >= 20 && !armed), // for grown women only, whatever `set` says
   };
   return { ...o, look: [pack(HAIR, o), pieces, set?.colour ?? 0, pack(RICH, o)] };

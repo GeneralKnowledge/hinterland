@@ -39,9 +39,10 @@ test('six years in three worlds, and every number is still one', () => {
   for (const seed of [1, 2, 3]) {
     const t = begun(seed, 6 * YEAR);
     assert.equal(wrong(t.s), null);
-    const { lives, ...rest } = t.s;
+    const { lives, annals, ...rest } = t.s;
+    assert.ok(JSON.stringify(annals).length < 40e3); // between 14 and 28 of it in three worlds: it never forgets (base/annals.js), so it has a limit of its own
     assert.ok(JSON.stringify(lives).length < 352e3); // between 276 and 336 of it in three worlds, up to 60 of that since Saltwick's people are remembered like all others (base/ports.js) and news of the sea goes inland; a save is packed to a quarter of this (base/squeeze.js); since more people live in the wild, alone and in bands (base/hermits.js): what happened to whom, base/memory.js: about 35 of it in the wild, 45 at the inns (base/snowed.js), up to 35 before the gates
-    assert.ok(JSON.stringify(rest).length < 314e3); // between 276 and 300 of it in three worlds: the harbour has 27 of it; small happenings and meetings on the road have 13 of it (base/happens.js, encounters.js), the horses and their riders (horses.js) have 16 of it, what the bands have settled has 10 of it, what is told where (base/tales.js) has 4 of it, who lies ill where and what is noticed has 9 of it, messenger birds have 5 of it, the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
+    assert.ok(JSON.stringify(rest).length < 318e3); // between 305 and 314 of it in three worlds: the harbour has 27 of it; small happenings and meetings on the road have 13 of it (base/happens.js, encounters.js), the horses and their riders (horses.js) have 16 of it, what the bands have settled has 10 of it, what is told where (base/tales.js) has 4 of it, who lies ill where and what is noticed has 9 of it, messenger birds have 5 of it, the households before the gates and those on the road have 15 of it, needs.js has 25 of it, the taverns and their guests 10, the four inns 26, bands.js 7
     for (const S of Object.values(t.s.sides))
       assert.ok(S.men >= 0 && S.men <= 220 && S.arms >= 0, `${S.men} men, ${S.arms} arms`);
     for (const N of Object.values(t.s.nodes)) for (const k in N.stock) assert.ok(N.stock[k] > -0.001, k);

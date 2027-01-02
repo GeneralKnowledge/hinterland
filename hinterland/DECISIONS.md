@@ -612,6 +612,24 @@ Reuben, the same day: one of them might become a leader or a king, and that "wou
 - **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`, when they still came more than twice as often, to see how it goes once there is one: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 168. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
 - Whoever went off and comes home again is still who they were, with all their ways (`lives/afar.js`).
 
+## When those from the wood take the crown (Reuben, 2 January 2027)
+
+Reuben: the barbarians or the Wolfmen, or any group that forms, could kidnap the king's son, kill the king, grow so big that they beat the army, and take over; the son could be a puppet, "king in title, but they
+would be ruling in reality". And they kidnap clever people from everywhere, turn them into half barbarians and learn from them, mad as they are.
+
+- **Nothing of it is a story somebody wrote.** A band that lives by force and has somebody worth following may call the others (`ambition`). After that every step can fail: nobody comes, they eat each other's
+  bread and go home, the ruler pays, sits there, or rides out and falls, the walls hold. Most hordes come to nothing.
+- **It is meant to be rare.** In sixteen worlds of eight years three had a horde, and two a city that fell, one of them with the ruler's child for a puppet; no world has two hordes within two years. Do not make
+  it more frequent so that a player meets it.
+- **What they know decides how far they get.** A smith gives them iron that holds, a builder ladders, a sergeant a line, a clerk the knowledge of who is who behind the walls: only a band that knows what a
+  seat is for thinks of putting the child on it and standing behind it. They learn it properly and do it in a way nobody else would (`odd`). Whoever taught them long enough paints their own face.
+- **What they impose is what they already do.** The answers their band has come to (`ASKS` in folkways.js: who eats first, what happens to whoever does wrong, what is done with the dead) become the law of the
+  city one after another. Nobody has listed "barbarian laws", so no two such cities are alike, and some of it does people good.
+- **It ends for reasons.** One of their own beats the chief; somebody of the court gets past the spears; the people rise, or the child does; another crown sacks the city; or nothing happens for so long
+  that they are a family with odd table manners. What did the city good is kept.
+- **What is shown.** Hides, paint and skulls on posts before the seat, a fire on the market. What happens to a child who is taken is not shown and not told beyond that they were there and came back; nobody
+  under eighteen is killed or judged by any of it.
+
 ## The same person everywhere (1 January 2027)
 
 Reuben: "A person should never become a population number simply because they move between simulation systems." Measured on six worlds of two years (`tools/longrun.mjs`, then

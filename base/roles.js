@@ -142,6 +142,28 @@ const WHO = 'soul/name', // whoever `name` is
       'appointed|found taking|married|spoke against|talked round|no more bread|would not hear of it|said too much|looked at|regent|fought over the seat|word broken|torn down|burnt down|riot|order lifted|came to court|stood up|went over|joined the city',
     ],
     [`gets=${WHO} actor=by place=by`, 'crowned'],
+    // those from the wood who come for the crown, and those they fetch to learn from (conquest.js, learning.js): `by` is the band
+    [
+      `actor=by hit=${WHO}<to place=to`,
+      'took for what they know|took the heir|tried for the heir|judged their way',
+    ],
+    ['actor=by hit=to place=to', 'came for somebody|fed the horde|stormed the city|took the city'],
+    [`actor=${WHO}<to gets=by`, 'learned it'],
+    [`actor=${WHO}<by aim=to`, 'called the others|a horde gathers|the horde marches'],
+    ['actor=by gets=to', 'joined the horde|soldiers ran to them'],
+    [`actor=${WHO} gets=to about=/of place=by`, 'paid for the heir'],
+    [`actor=${WHO} aim=to about=/of place=by`, 'would not pay'],
+    ['actor=by hit=/name about=/of', 'kept both'],
+    [`hit=${WHO}<to actor=by place=to`, 'the heir came home'],
+    ['actor=by hit=to place=by', 'marched on the horde|the city rose'],
+    ['hit=by', 'the horde is no more'],
+    [
+      `actor=${WHO}<by hit=to place=to`,
+      'took the seat|a puppet on the seat|leads them now|is the law now|gathered in the square',
+    ],
+    [`actor=${WHO}<by aim=/of place=to`, 'fought for the lead'],
+    ['actor=by hit=to place=side', 'the yoke is broken'],
+    [`hit=${WHO} actor=/by`, 'killed with their house'],
     // beasts and things: `name` is what the beast is called, and `of` whose it is
     [
       'actor=by owner=to|mind/of thing=name place=node',

@@ -2,6 +2,7 @@
 import { said } from 'base/legends.js';
 import { RANKS } from 'base/trade.js';
 import { LOSS } from 'base/honours.js';
+import { CONQUERED } from './conquered.js';
 import { OVER, TALES } from './wordof.js';
 import { GOODS, some } from 'base/everyday.js';
 import { CALLS, WAYS } from 'base/faraway.js';
@@ -14,6 +15,7 @@ import { CREATURES, THINGS } from 'base/happens.js';
 import { GIFTS as KEPT } from 'base/kept.js';
 import { whole } from 'base/oddly.js';
 import { land } from 'base/faraway.js';
+import { MINDS } from 'base/learning.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
   HEIR = {
     ruler: {
@@ -107,6 +109,8 @@ export function told(e, name, when) {
     ONE = { were: 'was', have: 'has', are: 'is', say: 'says' },
     one = s => (e.one && e.by && s.startsWith(by + ' ') ? by + s.slice(by.length).replace(/^ (were|have|are|say)\b/, (_, v) => ' ' + ONE[v]) : s), // prettier-ignore
     up = s => ((s = one(s)), at + s[0].toUpperCase() + s.slice(1));
+  const taken = CONQUERED[e.kind];
+  if (taken) return up(taken(e, { by, to, side: e.side && name(e.side) }).replace(/[.?!] [a-z]/g, s => s.toUpperCase())); // prettier-ignore
   switch (e.kind) {
     case 'robbed':
       return up(
@@ -883,6 +887,7 @@ export function told(e, name, when) {
     case 'set free':
       return up(`${by} cut ${e.name} loose, whom ${to} had kept.`);
     case 'one of them now':
+      if (MINDS[e.what]) return up(`${e.name}, ${MINDS[e.what].who} whom ${by} once took by force, could have gone long ago. They have painted their face, and teach the others, and laugh at the same things.`); // prettier-ignore
       return up(`${e.name}, whom ${by} once took by force, could have gone long ago, and has not.`);
     case 'rose against them':
       return up(

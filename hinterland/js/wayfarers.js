@@ -292,6 +292,7 @@ export class Wayfarers extends Part {
       carts = (this.carts = []),
       fires = (this.fires = []);
     if (!trade || !this.watching) return;
+    for (const c of this.g.cities ?? []) c.yoke?.fires(fires, day);
     const put = (party, m, o) => {
       if (!m || m.hp <= 0) return;
       const b = this.body(party, m);
@@ -1116,6 +1117,26 @@ export class Wayfarers extends Part {
             'crowned',
             'slain',
             'overthrown',
+            'took for what they know',
+            'learned it',
+            'a horde gathers',
+            'took the heir',
+            'would not pay',
+            'kept both',
+            'the heir came home',
+            'marched on the horde',
+            'the horde marches',
+            'stormed the city',
+            'the horde is no more',
+            'took the city',
+            'took the seat',
+            'a puppet on the seat',
+            'is the law now',
+            'judged their way',
+            'gathered in the square',
+            'fought for the lead',
+            'the city rose',
+            'the yoke is broken',
             'regent',
             'would be ruler',
             'rose and lost',

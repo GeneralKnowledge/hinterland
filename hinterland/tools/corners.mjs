@@ -104,7 +104,7 @@ if (does('marks')) {
     );
     game.st.first = true;
     today(null, () => go([q.x + 2.6 * q.dx, q.z + 2.6 * q.dz], [q.x, q.z], 0.35));
-    return C.people.list.filter(o => row.includes(o.p.id - 1)).map(o => [o.p.name, o.fit?.[7] >= 2 ** 20]);
+    return C.people.list.filter(o => row.includes(o.p.id - 1)).map(o => [o.p.name, o.fit?.[7] >= 2 ** 21]);
   });
   say(l.length > 1 && l.every(o => o[1]), JSON.stringify(l));
   await look('1-marks');

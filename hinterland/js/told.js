@@ -1134,6 +1134,14 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.of} came by night for ${GOODS[e.good].many}, and the ${e.what} of ${me(e, name)} woke the whole of ${name(e.node)}.`); // prettier-ignore
     case 'ate it':
       return up(`the ${e.what} that had taken to ${me(e, name)} was eaten there.`);
+    case 'got a cat':
+      return up(`${me(e, name)} got a cat, because of the ${e.what}.`);
+    case 'rid of the mice':
+      return up(`there are no ${e.what} any more at the house of ${me(e, name, false)}. There is a cat.`);
+    case 'let them have it':
+      return up(`${e.of} begged for a ${e.what} until ${me(e, name)} gave in${e.mice ? `, and the ${e.mice} are gone` : ''}.`); // prettier-ignore
+    case 'came home with it':
+      return up(`${me(e, name)} said no four times, and ${e.of} came home with a ${e.what} all the same${e.mice ? `. The ${e.mice} are gone` : ''}.`); // prettier-ignore
     case 'nicknamed':
       return up(`they call ${e.by === 'you' ? 'you' : `${e.name} of ${name(e.node)}`} ${e.called} now.`);
     case 'lost to the wolf':

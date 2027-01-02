@@ -571,29 +571,24 @@ test('who has ale, and who lives in which house, is the same whether anybody is 
   assert.equal(whole, 2);
 });
 
-test('whoever falls on the forest road fell by somebody, and only those who were there or were told of it can say by whom', () => {
+test('whoever falls on the forest road, or at home in a raid, fell by somebody, and only those who were there or were told of it can say by whom', () => {
   let fell = 0,
+    home = 0, // when others came to rob the place
     told = 0,
     dark = 0;
-  for (let seed = 1; seed < 12 && !(fell > 5 && told && dark); seed++) {
+  for (let seed = 1; seed < 16 && !(fell > 5 && told && dark && home); seed++) {
     const g = game(seed);
     g.village.who();
-    const world = g.wake(),
-      dies = world.onDie,
-      raided = new Set(); // whoever fell at home, when others came to rob the place, is not meant here
-    world.onDie = (p, of, by, e) => {
-      if (world.event(world.event(e)?.why[0])?.kind === 'raid') raided.add('p' + (p.id - 50000));
-      return dies(p, of, by, e);
-    };
+    g.wake();
     g.go(200);
     const { b, said } = g.village;
     for (const e of b.w.events.filter(e => e.kind === 'died' && e.day > 0 && e.what === 'violence')) {
-      if (raided.has(e.to)) continue;
       const f = e.why.map(i => b.get(i)).find(x => x.kind === 'setupon');
       assert.ok(f?.more.name && f.more.of, `world ${seed}, ${e.to}: a name, and whose they were`);
       assert.equal(f.to, e.to);
       assert.ok(said.what(null, e).includes(f.more.name));
       fell++;
+      if (f.what === 'raid') home++;
       for (const k of b.w.knows.filter(k => k.of === e.id && b.is(k.who))) {
         const knows = !!b.knows(k.who, f.id);
         assert.equal(said.what(k.who, e).includes(f.more.name), knows);
@@ -602,5 +597,5 @@ test('whoever falls on the forest road fell by somebody, and only those who were
     }
     assert.deepEqual(check(b.w), []);
   }
-  assert.ok(fell > 5 && told && dark, `${fell} ${told} ${dark}`);
+  assert.ok(fell > 5 && told && dark && home, `${fell} ${told} ${dark} ${home}`);
 });

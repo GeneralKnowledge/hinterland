@@ -186,18 +186,10 @@ export function skinned(rig, o) {
   const work = skinning(rig, o);
   for (;;) { const { done, value } = work.next(); if (done) return value; } // prettier-ignore
 }
-// The same a little at a time: it stops for breath every fraction of a millisecond or so, for whoever has a picture to draw meanwhile.
-export function* skinning(rig, { coarse = false } = {}) {
-  const { lofts, melt } = rig,
-    pos = [],
-    nor = [],
-    tint = [],
-    face = [],
-    mat = [],
-    bone = [],
-    much = [],
-    index = [];
-  let closed = 0; // how much of index is the one skin, without a gap (see the tests)
+// The skin of a whole rig as a field, for whatever has to lie on it (burden.js): all(L, x, y, z) how far a point is from the skin over the lofts L, grad which way
+// out is there, whose the bones that move it and its colours.
+export function fieldOf(rig) {
+  const { lofts, melt } = rig;
   const all = (L, x, y, z) => {
       let d = 1e9;
       for (const q of L) {
@@ -218,21 +210,6 @@ export function* skinning(rig, { coarse = false } = {}) {
         l = hypot(...g) || 1;
       return g.map(v => v / l);
     };
-  const put = (p, n, w, k, slot = 0, gloss = 0, tip = 0) => {
-    pos.push(...p);
-    nor.push(...n);
-    tint.push(...w);
-    face.push(p[2] + p[0] * 0.7, p[1], 90 + tip, 90);
-    mat.push(DYE + slot, gloss, 0.4, 0);
-    if (rig.muzzle) k = [...k].flatMap(q => { const u = q[0] === AT.head ? rig.muzzle(p) : 0; return u ? [[q[0], q[1] * (1 - u)], [AT.snout, q[1] * u]] : [q]; }); // prettier-ignore
-    const l = [...k].sort((a, b) => b[1] - a[1]).slice(0, 4),
-      sum = l.reduce((a, q) => a + q[1], 0) || 1;
-    for (let i = 0; i < 4; i++) {
-      bone.push(l[i]?.[0] ?? 0);
-      much.push((l[i]?.[1] ?? 0) / sum);
-    }
-    return pos.length / 3 - 1;
-  };
   // whose bones move a point, and how it is coloured: by every part whose skin it is on, more by the nearer. So two skins that run into one another agree.
   const whose = (L, x, y, z, n) => {
     const bones = new Map(),
@@ -251,6 +228,36 @@ export function* skinning(rig, { coarse = false } = {}) {
       all += w;
     }
     return { bones, colours: colours.map(t => t / all), slot };
+  };
+  return { all, grad, whose, lofts };
+}
+// The same a little at a time: it stops for breath every fraction of a millisecond or so, for whoever has a picture to draw meanwhile.
+export function* skinning(rig, { coarse = false } = {}) {
+  const { lofts, melt } = rig,
+    pos = [],
+    nor = [],
+    tint = [],
+    face = [],
+    mat = [],
+    bone = [],
+    much = [],
+    index = [];
+  let closed = 0; // how much of index is the one skin, without a gap (see the tests)
+  const { all, grad, whose } = fieldOf(rig);
+  const put = (p, n, w, k, slot = 0, gloss = 0, tip = 0) => {
+    pos.push(...p);
+    nor.push(...n);
+    tint.push(...w);
+    face.push(p[2] + p[0] * 0.7, p[1], 90 + tip, 90);
+    mat.push(DYE + slot, gloss, 0.4, 0);
+    if (rig.muzzle) k = [...k].flatMap(q => { const u = q[0] === AT.head ? rig.muzzle(p) : 0; return u ? [[q[0], q[1] * (1 - u)], [AT.snout, q[1] * u]] : [q]; }); // prettier-ignore
+    const l = [...k].sort((a, b) => b[1] - a[1]).slice(0, 4),
+      sum = l.reduce((a, q) => a + q[1], 0) || 1;
+    for (let i = 0; i < 4; i++) {
+      bone.push(l[i]?.[0] ?? 0);
+      much.push((l[i]?.[1] ?? 0) / sum);
+    }
+    return pos.length / 3 - 1;
   };
   // far away the seam where a leg goes into the body is not seen, and by themselves legs need far fewer corners
   const alone = q => q.apart || (coarse && ['fore', 'hind', 'paw', 'tail', 'mane'].includes(q.part)),

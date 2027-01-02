@@ -10,7 +10,7 @@ const PACE = 1.25,
 // u: the moment of the street's day; start: metres along it; side: metres beside its middle; dir: 1 or -1, which way
 const stroll = (
   name,
-  { city = 1, u = 0.36, start, side = 0.9, dir = 1, seconds = 12, busy, cart, cam, ...more },
+  { city = 1, u = 0.36, start, side = 0.9, dir = 1, seconds = 12, busy, cart, packs, cam, ...more },
 ) => {
   let L, f, at0;
   const at = d => {
@@ -50,7 +50,7 @@ const stroll = (
       while (!market(d)) d++;
       st.T = d + 0.0005 - 1 + BEGIN - off;
       lived(g, L);
-      // busy: wherever in that morning and along that street most can be seen who carry something, and with cart: a cart among them
+      // busy: wherever in that morning and along that street most can be seen who carry something, and with cart: a cart among them, or with packs as well a donkey that carries it on its back
       if (busy) {
         let best;
         const S = L.along.long;
@@ -68,7 +68,7 @@ const stroll = (
             for (const { at: a } of Object.values(L.street.s.stalls))
               l.push([L.along.near(a[0], a[1])[1], -1]);
             for (const q of L.hauls()) {
-              if (!q.full || !CARTS.includes(q.what)) continue;
+              if (!q.full || CARTS.includes(q.what) === !!packs) continue;
               const o = q.at({}),
                 [aside, s] = L.along.near(o.x - L.city.at.x, o.z - L.city.at.z);
               if (o.go && !o.hid && aside < 2.2) l.push([s, 9]);
@@ -124,6 +124,7 @@ const HIGH = { back: 0, ahead: 8, up: 2.3, at: 1.2, fov: 54 };
 export const shots = [
   stroll('busy', { busy: 9, seconds: 8, side: 0.4, cam: EYES }),
   stroll('cart', { busy: 13, cart: true, seconds: 8, side: 0.9, cam: HIGH }),
+  stroll('packs', { busy: 11, cart: true, packs: true, seconds: 8, side: 1.3, cam: EYES }),
   stroll('cart-behind', { busy: 13, cart: true, seconds: 8, side: -0.2, who: true, cam: BEHIND }),
   stroll('behind', { start: 40, who: true, cam: BEHIND }),
   stroll('eyes', { start: 70, dir: -1, side: 0.3, cam: EYES }),

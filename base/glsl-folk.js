@@ -325,9 +325,14 @@ void main(){
       if(!wet){alb=mix(alb,vec3(.09,.065,.04),smoothstep(.6,.05,q.y+r*4.)*.6*fract(vC.w*7.1));alb=min(alb*.95+.008,vec3(.55));} // mud and dust: nothing is pure white or black
     }
     if(vM.y<.5||vM.y>1.5){float n0=floor((fract(vC.x)-.05)/.9*256.);alb*=mix(.82,1.16,floor(n0/16.)/15.)*mix(vec3(.95,.995,1.07),vec3(1.06,1.,.91),mod(n0,16.)/15.);} // its own shade
-    if(vC.z>=1.&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z)-1]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
+    if(vC.z>=1.&&vM.y<2.5&&g.y>.1){float m=length(vec2(vL.x,vL.z-.33*vL.y))/(.17*vL.y);alb=mix(alb,uMarks[int(vC.z)-1]*1.25,(1.-smoothstep(.75,.95,m+.25*(n2.x-.5)))*.85);}
     alb*=.78+.26*n2.x+.2*n3.x;bump=(n3.zw-.5)*.5*near;soft=.6;
-    if(vM.y>1.5){float tip=vF.z-90.;alb*=.72+.75*tip;soft=.6+1.4*tip;}else if(vM.y>.5)glint=1.;} // the ends of its hair are lighter; eyes and noses are wet
+    if(vM.y>2.5){soft=0.;vec2 q=vF.xy; // what it carries (burden.js): 3 leather, 4 woven, 5 twisted or grown along its length
+      if(vM.y<3.5){float e=vF.z,rub=smoothstep(.42,.70,n1.x*.5+n2.y*.5);alb*=mix(.80,1.22,rub)*(1.-.30*smoothstep(.56,.72,texture2D(tN,q*vec2(3.1,1.3)+vC.x).y))*mix(.55,1.,smoothstep(.001,.008,e));
+        alb=mix(alb,vec3(.36,.29,.20),smoothstep(.0021,.0009,abs(e-.015))*step(.35,fract((q.x+q.y)*58.))*fine*.8);bump=(n3.zw-.5)*.35*near;bump+=(n2.zw-.5)*.5*near;glint=.45*(.5+rub);}
+      else if(vM.y<4.5){vec2 w=q/.009;float o=mod(floor(w.x)+floor(w.y),2.);w=fract(w)-.5;alb*=mix(1.,.70+.50*(o>.5?1.-abs(w.y)*1.3:1.-abs(w.x)*1.3),fine*(1.-smoothstep(2.,6.,d)));alb*=.80+.36*n2.y;bump=(n2.zw-.5)*.9*near;}
+      else{float w=fract(q.y*26.+q.x*16.)-.5,a=texture2D(tN,vec2(q.x*5.,q.y*.9)).x;bool rope=vS.z>.5;alb*=rope?1.-.5*fine*smoothstep(.2,.5,abs(w)):.62+.76*a;bump=rope?vec2(0.,w*.7*fine):vec2((a-.5)*1.3*near,0.);}}
+    else if(vM.y>1.5){float tip=vF.z-90.;alb*=.72+.75*tip;soft=.6+1.4*tip;}else if(vM.y>.5)glint=1.;} // the ends of its hair are lighter; eyes and noses are wet
   #else
   else{int k=int(id-9.5);float kf=vM.w>0.?vM.w-1.:float(k);alb=uFolk[k];vec2 q=uv/vF.zw*vec2(1.,2.)-vec2(0.,1.);q.y*=vF.w/vF.z*.5;
     #ifdef FLAG

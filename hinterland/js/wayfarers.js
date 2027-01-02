@@ -1111,6 +1111,8 @@ export class Wayfarers extends Part {
             'did not come home',
             'fought after the peace',
             'fell upon',
+            'settled by two',
+            'would not abide by it',
             'charged',
             'raided',
             'crowned',

@@ -6,7 +6,7 @@
 //   new Lookers(opts)                  the whole of it, in place of a Battle (battle.js) for Battlefield to draw: nobody of it fights, so its update() is only this
 //     P.ranks(side, who, { n, ranks, x, z, yaw, gear, wear })      they stand there; who(i) gives { id, p, world }
 //     P.sends(i, { p, world, gear, wear, ... })                      champion i, 0 or 1, in the gap before their own; the second one has spears to throw, or not
-//     P.update(dt)                    P.stage: 'waits', 'steps', 'fight', 'over', 'leaves';  P.at: seconds of it;  P.won: 0 or 1;  P.two: the champions, each with x, z, yaw, f
+//     P.update(dt)                    P.stage: 'waits', 'steps', 'fight', 'over', 'leaves';  P.age: seconds of it;  P.won: 0 or 1;  P.two: the champions, each with x, z, yaw, f
 import { Battle } from './battle.js';
 import { GEAR, WEAR } from './crowd.js';
 import { hash } from './random.js';
@@ -35,13 +35,13 @@ export function beholds(id, mood, since, off = 0, { board = false } = {}) {
 export class Lookers extends Battle {
   constructor(o) {
     super(o);
-    Object.assign(this, { stage: 'waits', at0: 0, now: 0, won: null, two: [], moods: ['loud', 'loud'], since: [0, 0], marches: [0, 0], lines: [], people: null }); // prettier-ignore
+    Object.assign(this, { stage: 'waits', at0: 0, now: 0, won: null, two: [], moods: ['loud', 'loud'], since: [0, 0], marches: [0, 0], rows: [], people: null }); // prettier-ignore
   }
   ranks(side, who, { n = 120, ranks = 4, x, z, yaw, arms = i => [GEAR.spear, i % 3 ? WEAR.shield : 0], gap = 3.2, apart = 0.95 }) {
     const row = Math.ceil(n / ranks),
       c = cos(yaw),
       s = sin(yaw);
-    this.lines[side] = { x, z, yaw };
+    this.rows[side] = { x, z, yaw };
     for (let i = 0; i < n; i++) {
       const w = who(i),
         h = k => hash(w.id, k, 2742) - 0.5,
@@ -59,7 +59,7 @@ export class Lookers extends Battle {
   sends(i, { x, z, yaw, ...o }) {
     return (this.two[i] = { i, side: i, x, z, yaw, from: { x, z }, ...o });
   }
-  get at() {
+  get age() {
     return this.now - this.at0;
   }
   #to(stage) {
@@ -73,28 +73,28 @@ export class Lookers extends Battle {
   }
   #does(m) {
     if (m.v > 0.2) return {};
-    const mid = this.fell ?? this.two[1 - m.side] ?? this.lines[m.side];
+    const mid = this.fell ?? this.two[1 - m.side] ?? this.rows[m.side];
     return beholds(m.id, this.moods[m.side], this.now - this.since[m.side], hypot(m.x - mid.x, m.z - mid.z) - 15, { board: !!(m.wear & BOARDS) }); // prettier-ignore
   }
-  // brings: gives the two to People's fighting, and what is then known of them (arena.js)
+  // matches: gives the two to People's fighting, and what is then known of them (arena.js)
   starts() {
     if (this.stage !== 'waits' && this.stage !== 'steps') return;
     this.#to('fight');
     this.feels(0, 'hushed');
     this.feels(1, 'hushed');
-    this.brings?.(this.two);
+    this.matches?.(this.two);
   }
   update(dt) {
     this.now += dt;
     this.t += dt;
     const { two, stage } = this;
-    if (stage === 'waits' && this.at > (this.talk ?? 6)) this.#to('steps');
+    if (stage === 'waits' && this.age > (this.talk ?? 6)) this.#to('steps');
     if (stage === 'steps') {
       // theirs walks out to where they will wait, and shows what they have
       const q = two[1],
         to = q.to,
         d = hypot(to.x - q.x, to.z - q.z);
-      q.v = d > 0.15 ? min(1.45, 0.4 + this.at) : 0;
+      q.v = d > 0.15 ? min(1.45, 0.4 + this.age) : 0;
       if (q.v) ((q.x += ((to.x - q.x) / d) * min(d, q.v * dt)), (q.z += ((to.z - q.z) / d) * min(d, q.v * dt)));
       else q.ready ??= this.now;
       if (q.ready && this.now - q.ready > (this.calls ?? 3.5)) this.starts();
@@ -113,23 +113,23 @@ export class Lookers extends Battle {
     if (stage === 'over') {
       const w = two[this.won];
       if (w.f) Object.assign(w, { x: w.f.x, z: w.f.z, yaw: w.f.yaw });
-      if (this.at > 3.9) this.feels(this.won, 'cheers'); // they have to see it fall first
-      if (this.at > 4.6) this.feels(1 - this.won, 'lost');
-      if (this.at > 9) ((this.leaves = 1 - this.won), this.#to('leaves'));
+      if (this.age > 3.9) this.feels(this.won, 'cheers'); // they have to see it fall first
+      if (this.age > 4.6) this.feels(1 - this.won, 'lost');
+      if (this.age > 9) ((this.leaves = 1 - this.won), this.#to('leaves'));
     }
     if (this.leaves !== undefined) this.#goes(this.leaves, dt);
-    this.over = this.stage === 'leaves' && this.at > 30 ? this.won : null;
+    this.over = this.stage === 'leaves' && this.age > 30 ? this.won : null;
     for (const m of this.men) m.t += dt;
   }
   // One side turns round and goes home, those at the back first, for they are in the way of the others.
   #goes(side, dt) {
-    const { yaw } = this.lines[side],
+    const { yaw } = this.rows[side],
       away = yaw + PI;
     for (const m of this.men) {
       if (m.side !== side) continue;
-      const back = (m.x - this.lines[side].x) * sin(yaw) + (m.z - this.lines[side].z) * cos(yaw),
+      const back = (m.x - this.rows[side].x) * sin(yaw) + (m.z - this.rows[side].z) * cos(yaw),
         late = max(0, 5 - back) * 0.7 + 2.5 * m.hand,
-        t = this.at - late;
+        t = this.age - late;
       if (t < 0) continue;
       const k = wrap(away - m.yaw) * (1 - Math.exp(-dt * 2.2));
       m.yaw += k;

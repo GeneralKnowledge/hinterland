@@ -21,7 +21,7 @@ export function parley({ people, ground, seed, up, who, n = 120 }) {
   P.sends(0, { ...a, ...at(0, FRONT - 1.6), yaw, tall: 0.97 });
   P.sends(1, { ...b, ...at(0, -FRONT + 1), yaw: yaw + PI, to: at(0, OUT), tall: 1.13, darts: 2 });
   Object.assign(P, { talk: 9, calls: 5 });
-  P.brings = two => {
+  P.matches = two => {
     two.forEach((q, i) => {
       const f = (q.f = { mode: 'fight', world: q.world, p: q.p, x: q.x, z: q.z, yaw: q.yaw, t: 0, next: 0.4, end: 1e9, reach: 99, foe: two[1 - i].id, champion: true, darts: q.darts }); // prettier-ignore
       people.fray.set(q.id, f);
@@ -40,7 +40,7 @@ export function parley({ people, ground, seed, up, who, n = 120 }) {
         { stage } = P;
       if (!q.f && q.darts) o.gear = GEAR.spear;
       if (!q.f && q.darts && q.ready && P.now > q.ready + 0.8) o.plays = { name: 'armraised', t: P.now - q.ready - 0.8 };
-      if (P.won === q.i && (stage === 'leaves' || P.at > 6.2)) o.plays = { name: 'armraised', t: stage === 'leaves' ? 2 + (P.at % 3) : P.at - 6.2 }; // prettier-ignore
+      if (P.won === q.i && (stage === 'leaves' || P.age > 6.2)) o.plays = { name: 'armraised', t: stage === 'leaves' ? 2 + (P.age % 3) : P.age - 6.2 }; // prettier-ignore
       return o;
     },
     says() {
@@ -54,7 +54,7 @@ export function parley({ people, ground, seed, up, who, n = 120 }) {
 // ---------------------------------------------------------------- where it is seen from
 // A place beside one of the two, as they stand towards each other: to the right of the line from the first to the second, along it, and how high.
 const by = (S, q, right, along, high) => {
-    const { yaw } = S.P.lines[0];
+    const { yaw } = S.P.rows[0];
     return [q.x + cos(yaw) * right - sin(yaw) * along, high, q.z - sin(yaw) * right - cos(yaw) * along];
   },
   P = (S, right, back, high) => {
@@ -90,7 +90,7 @@ export const SETTLED = [
     eye: (S, t) => by(S, S.two[0], 1.35 - 0.05 * t, 2.5 - 0.06 * t, 1.5),
     look: S => by(S, S.two[0], -0.1, 0, 1.38),
     wide: 36,
-    till: (S, t, B) => B.stage === 'fight' && B.at > 0.35,
+    till: (S, t, B) => B.stage === 'fight' && B.age > 0.35,
     say: 'The hill villages send Runa, who keeps sheep. She has left her sword where it is.',
   },
   {
@@ -124,7 +124,7 @@ export const SETTLED = [
     eye: S => ((S.stand ??= by(S, S.two[1], -4.3, -1.5, 0.75)), S.stand),
     look: S => ((S.sees ??= by(S, S.two[1], 0, -0.9, 1.4)), S.sees),
     wide: 50,
-    till: (S, t, B) => (S.two[0].f?.leap ? S.two[0].f.leap.t > 0.78 : t > 1.2) || done(B) && B.at > 0.25,
+    till: (S, t, B) => (S.two[0].f?.leap ? S.two[0].f.leap.t > 0.78 : t > 1.2) || done(B) && B.age > 0.25,
     say: '',
   },
   {
@@ -140,7 +140,7 @@ export const SETTLED = [
     eye: S => ((S.low ??= by(S, S.two[1 - S.P.won], 1.1, S.P.won ? -4.9 : 4.9, 0.8)), S.low),
     look: S => ((S.down ??= by(S, S.two[1 - S.P.won], 0, 0, 1.05)), [S.down[0], min(S.down[1], 1.05), S.down[2]]),
     wide: 44,
-    till: (S, t, B) => B.at > 5.2,
+    till: (S, t, B) => B.age > 5.2,
     say: (S, t) => (t > 3.4 ? 'That was all of it.' : ''),
   },
   {

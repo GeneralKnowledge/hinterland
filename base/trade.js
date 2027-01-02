@@ -54,6 +54,7 @@ import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
 import { Follows } from './follows.js';
 import { Honours } from './honours.js';
+import { Champions } from './champions.js';
 import { Court, POSTS } from './court.js';
 import { Borne, lies } from './borne.js';
 import { Mail } from './mail.js';
@@ -118,6 +119,7 @@ export class Trade {
     this.sickness = new Sickness(this);
     this.tales = new Tales(this); // what is told of a deed, place by place (set.tales)
     this.musters = new Musters(this); // how a city comes by an army, and how it is told what to do
+    this.champions = new Champions(this); // two who settle it for all of them
     this.honours = new Honours(this); // who came back from it, and with what
     this.borne = new Borne(this); // whoever is hurt on the road, and who carries them
     if (set.mail) this.mail = new Mail(this); // what people write to those who have left (mail.js)
@@ -1193,6 +1195,7 @@ export class Trade {
     if (d > 60 && a.kind !== 'muster' && b.kind !== 'muster') return;
     const { s } = this,
       war = this.musters.believes(a, b.side) || this.musters.believes(b, a.side);
+    if (a.word?.to === b.id && this.day < a.word.until) return;
     if (!s.sides[a.side] || !s.sides[b.side]) return;
     if (war && (ARMED.has(a.kind) || ARMED.has(b.kind))) {
       const [x, y] = ARMED.has(a.kind) ? [a, b] : [b, a];
@@ -1270,6 +1273,7 @@ export class Trade {
     a.lying = b.lying = false;
     a.camp = b.camp = false;
     this.s.fights.push(f);
+    this.champions.meets(f, a, b);
     this.onFight?.(f, a, b);
     return f;
   }
@@ -1278,6 +1282,7 @@ export class Trade {
     const a = this.party(f.a),
       b = this.party(f.b);
     if (!a || !b) return this.#over(f, a ?? b, null);
+    if (f.duel) return this.champions.round(f);
     const hit = (us, them, k) => {
       const foes = this.borne.able(them);
       for (const m of this.borne.able(us)) {
@@ -1312,6 +1317,48 @@ export class Trade {
     this.falls(m);
     this.onDeath?.(p, m);
     return true;
+  }
+  // Dead on the spot, whoever did it.
+  slays(p, m) {
+    if (m.dead) return;
+    m.dead = true;
+    m.hp = 0;
+    this.s.dead++;
+    this.falls(m);
+    this.onDeath?.(p, m);
+  }
+  // It has been settled by two of them (champions.js), and the others go as they came: nobody has lost what they carry. stake: 'war', 'gate' or 'day'.
+  parted(f, won, lost, e, stake) {
+    const { s } = this;
+    s.fights = s.fights.filter(o => o !== f);
+    won.fight = lost.fight = null;
+    for (const p of [won, lost]) {
+      delete p.blames;
+      p.men = p.men.filter(m => m.hp > 0);
+      (p.eyed ??= []).push((p === won ? lost : won).id);
+      p.word = { to: (p === won ? lost : won).id, until: this.day + 4 }; // they let each other go
+    }
+    s.parted = Math.max(s.parted ?? 0, this.day + 10);
+    const node = won.siege ?? lost.siege;
+    // home, all of them, and with their heads down
+    lost.after = lost.legs = null;
+    lost.siege = null;
+    if (lost.gang) this.back(lost);
+    else {
+      const h = this.nearNode(lost, q => s.nodes[q.id].side === lost.side && q.id !== node) ?? this.node[lost.from];
+      lost.goal = [h.x, h.z];
+      lost.to = h.id;
+      lost.homeward = true;
+    }
+    this.conquest?.fought?.(won, lost, e);
+    if (won.siege) this.#taken(won, e);
+    else if (stake === 'war' && this.atWar(won.side, lost.side)) {
+      this.back(won);
+      this.#peace(won.side, e, won);
+    } else if (won.gang) {
+      won.held = false;
+      this.back(won);
+    } else if (won.after) won.goal = null;
   }
   #over(f, won, lost, both) {
     const { s } = this;
@@ -2620,7 +2667,8 @@ export class Trade {
     p.pz = p.z;
     this.fight(p, d);
   }
-  #taken(p) {
+  // given: the deed by which it was given up, if nobody had to storm it (champions.js): then nothing burns and nobody is robbed.
+  #taken(p, given) {
     const { s } = this,
       N = s.nodes[p.siege],
       n = this.node[p.siege],
@@ -2632,7 +2680,12 @@ export class Trade {
       const L = s.sides[was],
         S = s.sides[p.side],
         arms = L.arms * 0.6;
-      this.purses.pay(n.id, this.set.sides[p.side].seat, this.purses.of(n.id) * 0.4);
+      this.purses.pay(n.id, this.set.sides[p.side].seat, this.purses.of(n.id) * (given ? 0.2 : 0.4));
+      if (given) {
+        L.weary = Math.max(0.9, L.weary);
+        this.back(p);
+        return this.#peace(p.side, given, p);
+      }
       L.arms -= arms;
       S.arms = Math.min(170, S.arms + arms);
       L.men *= 0.6;
@@ -2644,18 +2697,18 @@ export class Trade {
       return this.#peace(p.side, e, p);
     }
     N.side = p.side;
-    N.loyal = 0.35;
+    N.loyal = given ? 0.5 : 0.35;
     N.guard = 8 + Math.floor(4 * this.r('fights'));
-    N.hunger = Math.min(1, N.hunger + 0.2);
+    if (!given) N.hunger = Math.min(1, N.hunger + 0.2);
     // Whoever takes a town takes what is in its store; and a hard commander lets it burn.
     const hard = s.sides[p.side].commander?.bold ?? 0.5,
-      fire = Math.min(N.houses - 1, Math.floor(this.r('roofs') * (1 + 3 * hard)));
+      fire = given ? 0 : Math.min(N.houses - 1, Math.floor(this.r('roofs') * (1 + 3 * hard)));
     N.houses -= fire;
     N.burnt += fire;
-    N.stock.food *= 0.6;
-    if (!n.own) N.folk = Math.max(6, N.folk - (1 + fire) * this.r('roofs') * 2);
-    s.sides[was].fear = Math.min(1, s.sides[was].fear + 0.3);
-    const e = this.note('taken', n, { by: p.side, to: was, node: n.id, why: because(p.why), w: 3, ...(fire && { burnt: fire }) }); // prettier-ignore
+    N.stock.food *= given ? 0.85 : 0.6;
+    if (!n.own && !given) N.folk = Math.max(6, N.folk - (1 + fire) * this.r('roofs') * 2);
+    s.sides[was].fear = Math.min(1, s.sides[was].fear + (given ? 0.1 : 0.3));
+    const e = this.note('taken', n, { by: p.side, to: was, node: n.id, why: because(given?.id, p.why), w: 3, ...(fire && { burnt: fire }), ...(given && { given: true }) }); // prettier-ignore
     this.onTaken?.(n, p.side, was);
     this.musters.holds(p, 'taken', e?.id);
   }

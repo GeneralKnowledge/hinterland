@@ -200,7 +200,8 @@ export class Residents {
     if (!self && !old && !name) return null;
     const kin = { ...old?.kin };
     for (const [k, is] of Object.entries({ ...self?.kin, ...o.kin })) kin[k] = [is, self?.names?.[k] ?? this.person(k)?.name ?? kin[k]?.[1] ?? o.names?.[k]]; // prettier-ignore
-    const age = o.age ?? self?.age,
+    // whoever nobody has written down yet is as old as they look
+    const age = o.age ?? self?.age ?? (old?.born === undefined ? this.person(id)?.years : undefined),
       p = {
         home: from,
         was: id,

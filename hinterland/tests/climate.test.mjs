@@ -31,6 +31,28 @@ test('it rains when the day says so, and a dry spell is one', () => {
       }
     }
 });
+test('fog comes before dawn, mostly after a wet day, lifts before noon, and never falls in with rain', () => {
+  let after = 0,
+    other = 0,
+    wets = 0,
+    dries = 0;
+  for (const s of seeds.slice(0, 20))
+    for (const d of days) {
+      const damp = wet(d - 1, s).length > 0,
+        fog = heaven(d + 0.01, s) === 'fog';
+      damp ? wets++ : dries++;
+      if (fog) damp ? after++ : other++;
+      for (let f = 0.25; f < 0.88; f += 0.07) assert.notEqual(heaven(d + f, s), 'fog');
+      // once it has lifted it doesn't come back
+      let gone = false;
+      for (let f = 0; f < 0.3; f += 0.01) {
+        const is = heaven(d + f, s) === 'fog';
+        assert.ok(!(is && gone), `${d} ${s}`);
+        gone ||= !is && !/rain|storm/.test(heaven(d + f, s));
+      }
+    }
+  assert.ok(after / wets > 2.5 * (other / dries) && other > 0, `${after}/${wets} ${other}/${dries}`);
+});
 test('the days it snows are wet days', () => {
   for (const s of seeds.slice(0, 20))
     for (const d of days) if (snows(d + 0.5, s).falling > 0.5) assert.ok(wet(d, s).length, `${d} ${s}`);

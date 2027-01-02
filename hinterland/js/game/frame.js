@@ -47,14 +47,21 @@ export function frame(g) {
   // Whether the sun or the moon is covered now, by the sky of this game.
   let cycle = null,
     of = null,
-    told = null;
-  function shade(now) {
+    told = null,
+    asked = null; // seconds since somebody asked for one from the menu
+  function shade(now, dt) {
     if (of !== st.seed) cycle = eclipses((of = st.seed));
     const o = cycle.at(now),
       day = Math.floor(now);
+    if (asked !== null) {
+      asked += dt;
+      o.sun = Math.max(o.sun, smooth(0, 25, asked) * (1 - smooth(75, 100, asked)));
+      if (asked > 100) asked = null;
+      return o;
+    }
     if (o.sun > 0.25 && told !== day && g.shell.playing && !inside()) {
       told = day;
-      g.hint('The light is going, and there is no cloud.', 6);
+      g.hint('The light is going, and it is not the clouds.', 6);
     }
     return o;
   }
@@ -113,7 +120,7 @@ export function frame(g) {
       playing: playing && !inside() && rate < 3,
       lift: g.flight.lift,
     });
-    const dark = shade(now);
+    const dark = shade(now, dt);
     sky.red = dark.moon;
     g.snow.sky(dt);
     air.update(dt, {
@@ -341,6 +348,10 @@ export function frame(g) {
     update,
     draw,
     nightWalk,
+    darken: () => (asked = asked === null ? 0 : null), // the sun is covered now, out of its turn; again: no longer
+    get darkened() {
+      return asked !== null;
+    },
     jumped,
     dazzle,
     settled,

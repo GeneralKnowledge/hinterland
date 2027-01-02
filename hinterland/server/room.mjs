@@ -3,7 +3,7 @@
 import { timingSafeEqual } from 'crypto';
 export const DAY = 2100,
   RATE = 12; // seconds in a day, as in ../js/peoples.js; sendings a second
-const KINDS = ['storm', 'clear', 'fair', 'broken', 'rain', 'misty'],
+const KINDS = ['storm', 'clear', 'fair', 'broken', 'rain', 'misty', 'fog', 'low'],
   drift = r =>
     r < 0.22
       ? 'clear'
@@ -15,7 +15,11 @@ const KINDS = ['storm', 'clear', 'fair', 'broken', 'rain', 'misty'],
             ? 'rain'
             : r < 0.9
               ? 'storm'
-              : 'misty'; // as base/air.js drifts
+              : r < 0.94
+                ? 'misty'
+                : r < 0.97
+                  ? 'fog'
+                  : 'low'; // as base/air.js drifts
 const num = (v, most = 1e7) => Number.isFinite(v) && Math.abs(v) < most,
   same = (a, b) => {
     const p = Buffer.from(String(a ?? '')),

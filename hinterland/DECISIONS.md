@@ -188,6 +188,9 @@ Old saves need not open, and where two parts do one job the better one stays. Wh
 - **In the cities nobody ever stole anything, and the judge judged only the traveller.** The villages had a law; now the cities have it too, with the same rules (`base/law.js`) and one named judge, who has the
   post at court. Nobody is a thief by nature: hunger, no door, a grudge against whoever put them out, or having got away with it before. Whoever saw it tells, or likes the thief, or is afraid. If nobody
   tells, the one who was robbed thinks of somebody, and may be wrong. About one theft a season on a street, more after a bad year; some worlds hardly have any. A theft by the traveller in a city is not in it yet.
+- **An eclipse is night for a minute** (Reuben, 2 January 2027: it "doesn't get really dark"). The eyes used to get used to it, so it looked like a dull evening. Now they don't, the stars come out, fires glow as at night, and
+  there is an evening along the whole horizon. Before and after, while only part is covered, it dims slowly, as it really does.
+- **Fog has reasons.** It comes before dawn after a wet day, more often from the harvest on, and the sun lifts it within some hours; low cloud goes before and after rain. Never over sand.
 - **There were four weathers.** The sky over the traveller, the trade, the villages and the woods each threw dice of their own, so a village prayed for rain while it poured. Now there is one, `base/climate.js`,
   worked out from the date and the number of the world like the snow, and everybody asks it. Nothing of it is saved, and nothing anybody does changes it. About two years in ten are bad for the corn. A season in
   `base/world.js` still counts as a whole; the sand storms of the desert are still a matter of chance.

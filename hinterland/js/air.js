@@ -13,6 +13,7 @@ const DUST = [
   [0.7, 0.45, 0.25],
   [0.48, 0.55, 0.56],
 ];
+const AROUND = 12;
 export class Air {
   constructor(stage, sound, body, { wind, tall, under }) {
     Object.assign(this, { stage, body, dry: 0, over: 0, storm: 0, gust: 0.3, roar: 0, clear: true });
@@ -47,6 +48,26 @@ export class Air {
   }
   get mist() {
     return this.skies.mist * (1 - this.dry);
+  }
+  // How high the low ground about here lies: mist gathers there, and cloud hangs so far above it, whoever climbs a hill. One place is asked in a frame.
+  #low(dt) {
+    const { eye } = this.stage,
+      o = (this.ground ??= { l: [], n: 0, x: 1e9, z: 0, y: 0 }),
+      ask = () => {
+        const k = o.n++ % AROUND,
+          r = 50 + 130 * (k % 3);
+        o.l[k] = Math.max(
+          0,
+          this.stage.sample(eye.x + r * Math.cos(k * 2.4), eye.z + r * Math.sin(k * 2.4), 0),
+        );
+      },
+      far = Math.hypot(o.x - eye.x, o.z - eye.z) > 400;
+    for (let k = far ? AROUND : 1; k > 0; k--) ask();
+    o.x = eye.x;
+    o.z = eye.z;
+    const l = [...o.l].sort((a, b) => a - b),
+      y = (l[1] + l[2] + l[3]) / 3 + 1;
+    return (o.y = far ? y : o.y + (y - o.y) * (1 - Math.exp(-dt / 6)));
   }
   // share: how much of each land there is about here (lands.js). canopy: how thick the leaves are overhead.
   update(dt, { rate, now, playing, room, share, canopy, level, covered = 0 }) {
@@ -144,12 +165,16 @@ export class Air {
         share[2] * (15000 - 7000 * m) +
         share[3] * (5200 - 2600 * m);
     U.uHaze.value = 1 / L;
-    U.uMist.value.set(
-      lerp(0.0014, 0.001, share[2]) * this.mist,
-      level,
-      24,
-      0.1 + 0.22 * (1 - Math.min(1, sky.sun.y * 2.5)),
-    );
+    skies.lie({
+      thin: lerp(0.0014, 0.001, share[2]),
+      ground: share[2] > 0.5 ? level : this.#low(dt),
+      much: wet,
+      towards: 0.1 + 0.22 * (1 - Math.min(1, sky.sun.y * 2.5)),
+    });
+    if (wet > 0) {
+      const veil = stage.stars.material.uniforms.uVeil;
+      veil.value = Math.max(this.clear && !this.stormed ? 0 : veil.value, wet * Math.min(1, skies.now.fog + 1.4 * skies.now.low)); // prettier-ignore
+    }
     U.uFrost.value =
       dry * share[0] * (smooth(0.86, 0.985, f) + (1 - smooth(0, 0.035, f))) * (now < 1 && f < 0.5 ? 0.3 : 1);
     U.uHeat.value = dry * smooth(0.12, 0.3, f) * (1 - smooth(0.42, 0.58, f)) * (1 - stage.overcast);

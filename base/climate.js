@@ -106,10 +106,22 @@ export function heaven(date, seed = 0) {
     if (f >= r.from && f < r.to) return r.hard ? 'storm' : 'rain';
     near = min(near, f < r.from ? r.from - f : f - r.to);
   }
-  const p = hash(day * 7 + floor(f * 7), (seed % 9973) + 3, 1791);
-  if (near < 0.07) return 'broken';
-  if ((f < 0.12 || f > 0.94) && p < (wet(day - 1, seed).length ? 0.45 : 0.08)) return 'misty';
+  const p = hash(day * 7 + floor(f * 7), (seed % 9973) + 3, 1791),
+    chance = (d, q) => hash(d, (seed % 9973) + q, 1792),
+    cold = day - YEAR * floor(day / YEAR) >= half();
+  // cloud hangs low before and after rain
+  if (near < 0.07) return p < 0.5 ? 'low' : 'broken';
+  // On a still night after rain the ground gives up its wet: fog that the sun takes some hours to clear, mist after it, or mist alone. More of it from the harvest on.
+  const dawn = f > 0.5 ? day + 1 : day,
+    h = date - dawn,
+    damp = wet(dawn - 1, seed).length > 0,
+    fog = (damp ? 0.24 : 0.05) * (cold ? 1.5 : 0.7),
+    c = f < 0.5 && l.some(r => r.from < f) ? 1 : chance(dawn, 0), // rain since dawn has washed it away
+    lifts = 0.07 + 0.13 * chance(dawn, 1);
+  if (h > -0.1 && h < lifts + 0.06 && c < fog) return h < lifts ? 'fog' : 'misty';
+  if (h > -0.07 && h < 0.13 && c < fog + (damp ? 0.35 : 0.08)) return 'misty';
   if (drought(day, seed)) return p < 0.75 ? 'clear' : 'fair';
+  if (chance(day, 2) < (l.length ? 0.22 : 0.05) * (cold ? 1.5 : 0.7)) return 'low'; // a grey day
   return p < 0.25 ? 'clear' : p < (l.length ? 0.6 : 0.78) ? 'fair' : 'broken';
 }
 export function quarter(day, seed = 0) {

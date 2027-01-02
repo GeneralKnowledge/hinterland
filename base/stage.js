@@ -278,6 +278,7 @@ export class Stage extends Frame {
       uPond: u(0),
       uCover: u(new THREE.Vector4(0, 1400, 0, 0)),
       uMist: u(new THREE.Vector4(0, 0, 20, 0.2)),
+      uLow: u(new THREE.Vector4(0, 0, 40, 30)),
       uCloud: u(0),
       uStormy: u(0),
       uDusk: u(0),
@@ -660,8 +661,9 @@ export class Stage extends Frame {
     sky.update(T, first);
     const o = this.overcast,
       e = this.eclipse,
-      k = (1 - 0.8 * o) * (1 - 0.985 * e),
-      a = (1 - 0.62 * o) * (1 - 0.9 * e);
+      gone = smooth(0.8, 1, e), // all of it covered: for that minute it is night, whatever the hour
+      k = (1 - 0.8 * o) * (1 - 0.9 * e - 0.0997 * gone),
+      a = (1 - 0.62 * o) * (1 - 0.72 * e - 0.257 * gone);
     sky.lightCol.multiplyScalar(k);
     U.uDim.value.set(a, a * (1 - 0.03 * o), a * (1 - 0.05 * o + 0.1 * e));
     this.amb ??= [new THREE.Color(), new THREE.Color()];
@@ -692,11 +694,11 @@ export class Stage extends Frame {
       sky.lightCol.g *= 1 - 0.16 * dusk;
       sky.lightCol.b *= 1 - 0.4 * dusk;
     }
-    U.uNight.value = sky.night;
+    U.uNight.value = Math.max(sky.night, 0.72 * gone); // so fires, lamps and colours are as they are at night
     this.dome.material.uniforms.uMoonB.value = sky.moonBright;
     this.dome.material.uniforms.uEcl.value = e;
     this.dome.material.uniforms.uRed.value = sky.red;
-    this.stars.material.uniforms.uNight.value = Math.max(sky.night, 0.8 * smooth(0.85, 1, e)); // the brightest come out when the sun is covered
+    this.stars.material.uniforms.uNight.value = Math.max(sky.night, 0.8 * gone); // the brightest come out when the sun is covered
     this.tm.makeRotationAxis(this.wheel, T * Math.PI * 2 + (this.spin ?? 0));
     this.back.setFromMatrix4(this.tm);
     this.turn.copy(this.back).transpose();
@@ -707,7 +709,7 @@ export class Stage extends Frame {
       Math.min(7, (0.52 * (1 + 0.8 * sky.night)) / Math.pow(lum + 0.004, 0.66)) *
       this.gain *
       (1 - 0.38 * o) *
-      (1 - 0.45 * e);
+      (1 - 0.3 * e - 0.28 * gone); // it comes too fast for eyes to get used to it
     want *= (1 + 2 * inside * (1 - 0.6 * sky.night)) * (1 - 0.35 * storm);
     this.meteors.update(dt, sky.night * (1 - o) * (1 - storm));
     this.exposure = first ? want : this.exposure + (want - this.exposure) * (1 - Math.exp(-dt * this.eyes));

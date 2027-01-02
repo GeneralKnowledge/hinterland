@@ -15,13 +15,14 @@ import { King } from './life/king.js';
 import { Keeper } from './life/keeper.js';
 import { Bandit } from './life/bandit.js';
 import { Boxer } from './life/boxer.js';
+import { Farmer } from './life/farmer.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
 import { First, ERA } from './life/first.js';
 import { Village } from './village.js';
 
-const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
+const KINDS = [Farmer, Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -233,6 +234,16 @@ export class Life {
       ...now.opening().map(text => ({ text })),
       { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
     ]);
+  }
+  // Somebody takes up other work while the game goes on. s: what its kind of life has made of it, or null when it could not be.
+  takes(s) {
+    if (!s) return false;
+    this.g.st.life = s;
+    return !!this.now;
+  }
+  // Is there nothing that holds them, so that they could begin something?
+  get free() {
+    return !this.g.st.life || !!this.now?.landless;
   }
   // ---- what the rest of the game asks
   update(dt, how) {

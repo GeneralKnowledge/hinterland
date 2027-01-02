@@ -486,6 +486,14 @@ export class Keeping {
     this.farm.loose.delete(id);
     return true;
   }
+  // The traveller has put one of theirs into a pen of their own, and whoever keeps that pen counts it from now on.
+  settled(id) {
+    const o = this.#away(id);
+    if (!o?.yours) return false;
+    this.s.gone[id] = { day: this.today, how: 'kept', by: 'you' };
+    this.#off(o);
+    return true;
+  }
   // Who leads it just now: 'you', 'somebody', or null.
   led(id) {
     return this.#with.has(id) ? 'somebody' : (this.#away(id)?.led ?? null);

@@ -682,7 +682,7 @@ export class Days {
   }
   // Who of a house walks to market when it is its day: a grown one, and mostly the same.
   seller(h) {
-    const l = h.folk.filter(p => this.farms.age(p) > 15 && this.farms.age(p) < 66);
+    const l = h.folk.filter(p => this.farms.age(p) > 15 && this.farms.age(p) < 66 && p.id !== h.mine?.who);
     return l.length > 1 ? l[1] : l[0];
   }
   // A place is worked out again when somebody has come or gone, or a house is finished.

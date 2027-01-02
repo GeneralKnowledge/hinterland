@@ -4,6 +4,7 @@
 //
 // s: { day, seed, luck, next, job: what the traveller has said they would do, at: { [site id]: { name, purse, lord, homes: [home], you } } }
 // home: { i: which plot, line, since, built 0..1, coin, store: { crop: n }, has: [], thin, regard, milk, cheese: dairy.js, folk: [{ id, name, sex, born }], beds: [{ c, g }], seen }
+//   mine: this is the home of whoever is played (holding.js), and mine.who which of its folk they are; worn: { thing of has: the day it is used up }, owes: dues not paid
 // you: { i, since, till, built, wood, beds, name }: a plot the traveller rents
 import { kinds, penOf, gone } from '../pens.js';
 import { draw, hash } from 'base/random.js';
@@ -13,6 +14,7 @@ import { CROPS } from 'base/garden.js';
 import { dwells, marked, past, razed } from 'base/dwelt.js';
 import { BEDS } from '../steading.js';
 import { dairy } from './dairy.js';
+import { daily } from './holding.js';
 
 export const RENT = 8, // coin a year for a plot
   WAGE = 1, // coin a day for a grown worker on an estate
@@ -78,13 +80,17 @@ const FIRST = [
     'Yarrow',
   ],
   STEAD = ['stead', 'garth', 'croft', 'ley', 'worthy', 'ton'];
-// What coin turns into, in the order they want it, and what it changes.
+// What coin turns into, in the order they want it, and what it changes; for how many years, more or less; and what of it a town has to have.
 export const WANTS = [
-  { id: 'plough', name: 'a plough', cost: 18 }, // more from every bed: the strips take less of the day
-  { id: 'clothes', name: 'new clothes', cost: 12 },
-  { id: 'loom', name: 'a loom', cost: 26 },
-  { id: 'cart', name: 'a cart', cost: 34 }, // more gets to market
+  { id: 'plough', name: 'a plough', cost: 18, lasts: 4, of: 'iron' }, // more from every bed: the strips take less of the day
+  { id: 'clothes', name: 'new clothes', cost: 12, lasts: 3, of: 'wares' },
+  { id: 'loom', name: 'a loom', cost: 26, lasts: 14, of: 'wood' },
+  { id: 'cart', name: 'a cart', cost: 34, lasts: 7, of: 'wood' }, // more gets to market
 ]; // prettier-ignore
+// What every house on its own ground gives, four times a year, to whoever rules there; and how much of it can be owed before something is taken for it.
+export const DUE = 2,
+  OWED = 6,
+  LIVES = 0.07; // coin a day for each of a house: salt, shoes, a candle
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const count = store => Object.values(store).reduce((a, n) => a + n, 0);
 export const season = day => (((day % YEAR) + YEAR) % YEAR) / YEAR;
@@ -271,7 +277,10 @@ export class Farms {
       // What the cart brought home for the grain of the big fields: the landlord's, or shared by those whose fields they are.
       const own = A.homes.filter(h => h.built >= 1),
         paid = o.estate || own.length ? trade.purses.take(o.id, trade.purses.of(o.id)) : 0;
-      if (!o.estate) for (const h of own) h.coin += paid / own.length;
+      // the part that somebody who is played leaves to themselves (holding.js) is not in what the others sent
+      const part = h => (h.mine ? (0.5 * this.hands(h)) / (this.hands(h) + 1) : 1),
+        parts = own.reduce((n, h) => n + part(h), 0);
+      if (!o.estate) for (const h of own) h.coin += parts ? (paid * part(h)) / parts : 0;
       else A.purse += paid;
       if (A.purse > 40) {
         const n = (A.purse - 40) * 0.08; // a landlord spends it in the city
@@ -279,6 +288,12 @@ export class Farms {
         trade.purses.put(trade.set.sides[N.side].seat, n);
       }
       for (const h of A.homes) this.#household(o, A, h, day, sky);
+      if (!o.estate && day % (YEAR / 4) === 0) for (const h of own) this.#due(o, N, h);
+      const mine = A.homes.find(h => h.mine);
+      // whoever is played is one of the folk there, but what they do is not done by itself, nor what somebody does who works for them
+      if (mine) Object.assign(N, { slack: 1 + +!!mine.mine.help, yours: true });
+      else if (N.yours) (delete N.yours, delete N.slack);
+      if (mine) for (const line of daily(this, o, A, mine, day, sky)) this.onSaid?.(line);
       if (A.you) this.#yours(A, day, sky);
       if (!A.name && A.homes.filter(h => h.built >= 1).length > 4) {
         A.name = (A.homes[0].line + STEAD[Math.floor(hash(o.k, 3, 1631) * STEAD.length)]).replace(
@@ -301,9 +316,14 @@ export class Farms {
     }
     while (now > want) {
       // whoever is oldest, or else a grown child who goes to look for something else
-      const h = [...A.homes].sort((x, y) => y.folk.length - x.folk.length)[0],
-        old = h.folk.find(p => this.age(p) > 62),
-        p = old ?? h.folk.find(p => this.age(p) > 16 && p !== h.folk[0]) ?? h.folk.at(-1);
+      const h = [...A.homes].sort((x, y) => y.folk.length - +!!y.mine - x.folk.length + +!!x.mine)[0],
+        may = h.folk.filter(p => p.id !== h.mine?.who),
+        old = may.find(p => this.age(p) > 62),
+        p = old ?? may.find(p => this.age(p) > 16 && p !== h.folk[0]) ?? may.at(-1);
+      if (!p) {
+        N.folk = now; // whoever is played stays until they go themselves
+        break;
+      }
       if (!old && this.age(p) > 16) this.#sets(o, h, p, want < now - 1 ? 'hunger' : null);
       if (old) marked((A.past ??= {}), h.i, 'age', day, p.name);
       if (old) this.trade()?.annals?.died('farm:' + p.id, 'age');
@@ -429,7 +449,7 @@ export class Farms {
     return { age: this.age(p), sex: p.sex, hues: p.hues, kin: Object.fromEntries(h.folk.filter(q => q !== p).map(q => ['farm:' + q.id, is(q)])), own: { line: h.line, name: p.name, i: h.i } }; // prettier-ignore
   }
   houses(node) {
-    return this.s.at[node]?.homes.map(h => ({ coin: h.coin, folk: h.folk.map(p => ({ name: p.name, sex: p.sex, age: this.age(p), hues: p.hues, mind: 'farm:' + p.id })) })) ?? null; // prettier-ignore
+    return this.s.at[node]?.homes.map(h => ({ coin: h.coin, folk: h.folk.filter(p => p.id !== h.mine?.who).map(p => ({ name: p.name, sex: p.sex, age: this.age(p), hues: p.hues, mind: 'farm:' + p.id })) })) ?? null; // prettier-ignore
   }
   // Nobody is left there; what they had they have with them, or it has been put into the purse of the place.
   clears(node) {
@@ -444,7 +464,7 @@ export class Farms {
   // Somebody of a house goes to live in the wild: whoever could go without leaving it empty.
   mayGo(id) {
     const o = this.somebody(id);
-    return !!o && o.h.folk.length > 1 && o.p !== o.h.folk[0] && this.age(o.p) > 16;
+    return !!o && o.p.id !== o.h.mine?.who && o.h.folk.length > 1 && o.p !== o.h.folk[0] && this.age(o.p) > 16;
   }
   // why: by the road, and for that; else something else has them already.
   goes(id, why) {
@@ -471,7 +491,7 @@ export class Farms {
   }
   // The grown people of a homestead, and one of them by number, for whoever deals with them from outside (../residents.js).
   grown(node) {
-    return this.s.at[node]?.homes.flatMap(h => h.folk.filter(p => this.age(p) >= 14).map(p => 'farm:' + p.id)) ?? null; // prettier-ignore
+    return this.s.at[node]?.homes.flatMap(h => h.folk.filter(p => this.age(p) >= 14 && p.id !== h.mine?.who).map(p => 'farm:' + p.id)) ?? null; // prettier-ignore
   }
   somebody(id) {
     const { at } = this.s;
@@ -485,7 +505,7 @@ export class Farms {
     return o ?? null;
   }
   hands(h) {
-    return h.folk.filter(p => this.age(p) > 12 && this.age(p) < 68).length;
+    return h.folk.filter(p => this.age(p) > 12 && this.age(p) < 68 && p.id !== h.mine?.who).length;
   }
   #household(o, A, h, day, sky) {
     if (h.built < 1) {
@@ -536,17 +556,121 @@ export class Farms {
       cheeses = dairy(o, h, day, market, n => this.#paid(o, n));
     if (cheeses) this.onCheese?.(o.node.to, cheeses);
     if (market) this.#market(o, h);
-    const want = WANTS.find(w => !h.has.includes(w.id));
-    if (want && h.coin >= want.cost + 4) {
-      this.#spend(o, h, want.cost);
-      h.has.push(want.id);
-      h.bought = { what: want.name, day };
-    } else if (market && h.coin > 12) this.#spend(o, h, (h.coin - 12) * (want ? 0.12 : 0.3)); // whoever has everything lives a little better
-    if (h.coin > 20) this.#spend(o, h, (h.coin - 20) * 0.08); // tithe and tax, salt and shoes, all year round
+    const lacks = WANTS.filter(w => !h.has.includes(w.id)),
+      want = lacks.find(w => this.#stocks(o, w)) ?? lacks[0];
+    for (const w of WANTS) {
+      if (!h.has.includes(w.id)) continue;
+      // nothing lasts for ever: it is used every day, and then a town has to have another
+      h.worn ??= {};
+      h.worn[w.id] ??= day + Math.round(w.lasts * YEAR * (0.75 + 0.5 * hash(h.i + h.since, WANTS.indexOf(w), 1641)));
+      if (day < h.worn[w.id]) continue;
+      h.has = h.has.filter(id => id !== w.id);
+      delete h.worn[w.id];
+      h.broke = { what: w.name, day };
+      if (h.mine) this.onSaid?.(`We are without ${w.name} now. The old one is done for.`);
+    }
+    // what else becomes of it is for them to say; but what lies in a chest finds somebody who needs shoes
+    if (h.mine) this.#spend(o, h, Math.min(h.coin, LIVES * h.folk.length + Math.max(0, h.coin - 20) * 0.05));
+    else if (want && h.coin >= want.cost + 4 && this.#stocks(o, want)) this.buys(o, h, want);
+    else if (market && h.coin > 12) this.#spend(o, h, (h.coin - 12) * (want ? 0.12 : 0.3)); // whoever has everything lives a little better
+    if (h.coin > 20 && !h.mine) this.#spend(o, h, (h.coin - 20) * 0.08); // tithe and tax, salt and shoes, all year round
     // to the hundredth, and what is left over stays in the land: rounded up it was coin that nobody had
     const whole = Math.floor(h.coin * 100) / 100;
     this.trade()?.purses.put(o.id, h.coin - whole);
     h.coin = whole;
+  }
+  // Where there is one to be had: in the town they go to, or ordered from the city. Whoever makes it needs what it is made of. True where nobody keeps count.
+  #stocks(o, want) {
+    const T = this.trade();
+    if (!T) return true;
+    return [o.node.to, T.set.sides[T.s.nodes[o.id].side]?.seat].map(id => T.s.nodes[id]).find(N => N?.stock[want.of] >= 1) ?? null; // prettier-ignore
+  }
+  buys(o, h, want) {
+    const N = this.#stocks(o, want);
+    if (h.coin < want.cost || h.has.includes(want.id) || !N) return false;
+    if (N.stock) N.stock[want.of] -= 1;
+    this.#spend(o, h, want.cost);
+    h.has.push(want.id);
+    h.bought = { what: want.name, day: this.s.day };
+    return true;
+  }
+  // Quarter day. Whoever cannot pay owes it, and who owes for too long loses something for it, the newest first.
+  #due(o, N, h) {
+    const seat = this.trade().set.sides[N.side]?.seat;
+    h.owes = (h.owes ?? 0) + DUE;
+    const n = Math.min(h.owes, Math.max(0, h.coin));
+    h.coin -= n;
+    h.owes -= n;
+    this.trade().purses.put(seat, n);
+    if (h.mine && n) this.onPaid?.(n);
+    if (h.mine && h.owes > 0.5) this.onSaid?.(`They were here for the dues, and we owe ${Math.ceil(h.owes)} of it. They wrote it down.`); // prettier-ignore
+    if (h.owes <= OWED || !h.has.length) return;
+    const what = h.has.pop();
+    delete h.worn?.[what];
+    h.owes = 0;
+    const name = WANTS.find(w => w.id === what).name;
+    h.broke = { what: name, day: this.s.day, taken: true };
+    if (h.mine) this.onSaid?.(`They have taken ${name} out of the house for the dues. We owe nothing now.`);
+  }
+  // ---- whoever is played (holding.js)
+  // One of a house becomes them, and nobody notices: they have always lived there. Gives { o, h, p }, or null.
+  becomes(o, h) {
+    const p = h.folk.slice(0, 2).sort((a, b) => Math.abs(this.age(a) - 27) - Math.abs(this.age(b) - 27))[0];
+    if (!p || this.age(p) < 16) return null;
+    h.mine = { who: p.id, since: this.s.day, grain: 9, wood: 3, beasts: [], strips: {}, help: null };
+    return { o, h, p };
+  }
+  // Somebody from outside takes over a house that stands empty, or ground nobody has. A farm that was given up is one again from that day.
+  settlesAt(o, name) {
+    const A = this.s.at[o.id],
+      N = this.trade()?.s.nodes[o.id],
+      day = this.s.day;
+    if (o.estate || !N || !this.#room(o, A) || A.homes.some(h => h.mine)) return null;
+    const h = this.#home(o, A, day, 1, day, 0),
+      [p] = h.folk;
+    [p.name] = name.split(' ');
+    if (name.includes(' ')) h.line = name.split(' ').slice(1).join(' ');
+    h.coin = 0;
+    h.regard = 0.2;
+    h.mine = { who: p.id, since: day, grain: 0, wood: 0, beasts: [], strips: {}, help: null };
+    A.homes.push(h);
+    N.folk += 1;
+    N.yours = true;
+    N.slack = 1;
+    if (N.folk < 2) N.side = this.trade().s.nodes[o.node.to].side;
+    this.note?.('new homestead', o, { to: o.id, name: `${p.name} ${h.line}`, w: 2 });
+    return { o, h, p };
+  }
+  // Can the traveller have ground there? What it would be: the name of those who left the house, or bare ground.
+  freeAt(o) {
+    const A = this.s.at[o.id],
+      p = !o.estate && !A.homes.some(h => h.mine) && this.#room(o, A);
+    return p ? { i: p.i, line: A.empty?.[p.i]?.line ?? null, built: A.empty?.[p.i] ? 1 - 0.9 * this.fell(A, p.i) : 0 } : null; // prettier-ignore
+  }
+  // They leave it. Whoever is at home goes on with it; when nobody is, the house stands there for whoever comes. Gives who has it now, or null.
+  leaves(o, h) {
+    const A = this.s.at[o.id],
+      N = this.trade()?.s.nodes[o.id],
+      p = h.folk.find(q => q.id === h.mine.who);
+    if (N) {
+      N.stock.food = Math.min(60, (N.stock.food ?? 0) + h.mine.grain);
+      N.folk = Math.max(0, N.folk - 1);
+      delete N.slack;
+      delete N.yours;
+    }
+    delete h.mine;
+    this.#gone(o, A, h, p);
+    const next = h.folk.filter(q => this.age(q) > 15).sort((a, b) => Math.abs(this.age(a) - 32) - Math.abs(this.age(b) - 32))[0]; // prettier-ignore
+    if (next) h.folk = [next, ...h.folk.filter(q => q !== next)];
+    return next ?? null;
+  }
+  // Somebody of another house comes to help for some days. Gives their name, or null where nobody can be spared.
+  helps(o, h, days, pay) {
+    const from = this.s.at[o.id].homes.filter(q => q !== h && q.built >= 1 && this.hands(q) > 1).sort((a, b) => this.hands(b) - this.hands(a) || a.coin - b.coin)[0], // prettier-ignore
+      p = from?.folk.filter(q => this.age(q) > 13 && this.age(q) < 60).at(-1);
+    if (!p || from.regard < -0.3) return null;
+    h.mine.help = { i: from.i, name: p.name, till: this.s.day + days, pay };
+    return p.name;
   }
   #paid(o, n) {
     return this.trade()?.purses.take(o.node.to, n) ?? n;
@@ -563,7 +687,7 @@ export class Farms {
   }
   // Every fifth day somebody of each house walks to town with a basket.
   sells(h, day) {
-    return h.built >= 1 && (Math.floor(day) + h.i * 2) % 5 === 0;
+    return h.built >= 1 && (Math.floor(day) + h.i * 2) % 5 === 0 && (!h.mine || this.hands(h) > 0);
   }
   spare(h, c) {
     const keep = CROPS[c].feeds ? Math.ceil((h.folk.length * 1.2) / CROPS[c].feeds) : 1;

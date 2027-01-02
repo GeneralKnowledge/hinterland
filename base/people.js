@@ -126,8 +126,9 @@ export class People {
     this.aside = stage.inWay ? new Aside(stage.inWay) : null;
     // stage.others(people), given by a game that wants it: who and what else is about, [{ id, x, z, r }]. Then everybody finds their way through the others
     // (weave.js). stage.inWall(x, y, z): something stands there that whoever steps aside must not step into.
+    // stage.low(x, z, y): tables and stalls near a place, as weave.js wants them.
     this.weave = stage.others
-      ? new Weave({ shut: stage.inWall && ((x, z, y) => stage.inWall(x, y, z)) })
+      ? new Weave({ shut: stage.inWall && ((x, z, y) => stage.inWall(x, y, z)), low: stage.low })
       : null;
     // stage.marches(), given by a game that has them: the columns that go through a street just now, [{ id, way, head, tail, wide, cheer }], for whom
     // everybody makes way (makeway.js). Those of a column have `march: true`. this.trodden(o, column), if given, is told who has died under their feet.
@@ -885,7 +886,7 @@ export class People {
             oz: w.oz,
           });
     }
-    for (const { id, x, z, r } of this.stage.others(this)) weave.put(id, x, z, { r });
+    for (const { id, x, z, r, beast } of this.stage.others(this)) weave.put(id, x, z, { r, beast });
     for (const h of this.makeway?.carts ?? [])
       if (h.phase !== 'taken') weave.put(`${h.id} over`, h.x, h.z, { r: 1 });
     // nobody walks through the ring round a fight (stir.js)

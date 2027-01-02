@@ -163,7 +163,14 @@ export class Collectors {
       say = { of: c.name, n: kinds };
     if (!kinds) return;
     if (heir && this.r() < KEEPS) {
-      this.s[heir.id] = { ...c, node: heir.node, name: heir.name, since: floor(trade.day), kin: [], after: c.name };
+      this.s[heir.id] = {
+        ...c,
+        node: heir.node,
+        name: heir.name,
+        since: floor(trade.day),
+        kin: [],
+        after: c.name,
+      };
       delete this.s[heir.id].cold; // not left there as undefined: a save does not know that
       this.#note('kept the collection', this.s[heir.id], n, { by: heir.id, name: heir.name, w: 1, ...say });
       trade.lives.happened({ who: [heir.id], thing: 'the cases on the wall', did: 'kept', loss: 0.15, good: 0.2, place: n.name }); // prettier-ignore

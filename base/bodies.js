@@ -1815,7 +1815,10 @@ export const KINDS = {
     worn: ['loin', 'chest'],
     tall: 1.0,
     wide: 0.28,
-    made: () => { const { P, N, M, I } = saddle(MENAGERIE.horse[0]); return plain(P, N, M, I); },
+    made: () => {
+      const { P, N, M, I } = saddle(MENAGERIE.horse[0]);
+      return plain(P, N, M, I);
+    },
     neck: [0, 0, 0],
     up: 0,
     down: 0,

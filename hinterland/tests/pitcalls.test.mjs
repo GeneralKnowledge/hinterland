@@ -3,6 +3,7 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { begun } = await import('./thousands.mjs');
+const { JOBS, WORK } = await import('base/pitday.js');
 
 // Somebody who sleeps there and is on tonight's bill against somebody who cannot stand them, in the first world from there on where there are enough for it.
 function lodged(from = 3, coin = 20) {
@@ -138,4 +139,32 @@ test('whoever has won is worth more the next time, whoever they are', () => {
   L.b.won = undefined;
   ends(L, true);
   assert.ok(L.b.prize > first, `${first}, then ${L.b.prize}`);
+});
+test('whose turn it is is said before it is late, and whoever has done it for them says so afterwards, and not before', () => {
+  const { t, pit, back, calls } = lodged();
+  let day = Math.floor(t.day) + 1;
+  while (day % JOBS.length !== JOBS.indexOf('water')) day++;
+  t.advance(day + 0.04);
+  back.work.dawn(day);
+  const said = {};
+  for (let h = 0.04; h < 0.45; h += 0.01) {
+    t.advance(day + h);
+    back.work.tick(h);
+    const c = calls.next(h);
+    if (!c) continue;
+    said[c.kind] ??= { h, ...c };
+    if (c.kind === 'falls') calls.falls(c, false);
+    else calls.had(c.kind);
+  }
+  assert.equal(said.turn?.what, 'water');
+  assert.ok(said.turn.h < WORK.water.due);
+  assert.equal(said.did?.what, 'water');
+  assert.ok(said.did.h >= WORK.water.due);
+  const { id } = said.did,
+    p = pit.person(id),
+    all = back.purse.coin + p.coin,
+    was = back.likes(id, 'you');
+  calls.owns(id, 'coin');
+  assert.equal(back.purse.coin + p.coin, all);
+  assert.ok(back.likes(id, 'you') > was);
 });

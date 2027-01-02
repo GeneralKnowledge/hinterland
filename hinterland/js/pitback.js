@@ -8,9 +8,12 @@ import { OPEN, SHUT } from 'base/pit.js';
 import { way } from 'base/pityard.js';
 import { hash } from 'base/random.js';
 import { behind } from './game/behind.js';
+import { Bag, BagWork } from 'base/training.js';
 import { Callers } from './pitcallers.js';
+import { talk } from './pittalk.js';
+import { KINDS, heap, much, patches } from './pittoil.js';
 
-const { hypot, floor, sin, cos, abs, atan2, PI } = Math,
+const { hypot, floor, ceil, max, sin, cos, abs, atan2, PI } = Math,
   PACE = 1.15,
   LONG = 55, // seconds they stay at one thing
   BLOWS = ['jab', 'straight', 'jab', 'hook', 'jab', 'straight', 'uppercut', 'hook'];
@@ -21,6 +24,7 @@ export class Behind {
     this.is = new Map(); // of those who are there: { x, z, yaw, goal, path }
     this.spar = null;
     this.callers = new Callers(this);
+    this.bag = new Bag({ high: 3, long: 1.85 }); // the sack, which swings for everybody
     this.stands = null; // whoever stands before the straw of whoever plays, in the night
   }
   get g() {
@@ -51,6 +55,45 @@ export class Behind {
     const h = this.house.hour;
     return h > SHUT || h < 0.03 ? 'night' : h > OPEN - 0.02 ? 'evening' : h > 0.27 && h < 0.35 ? 'eats' : h < 0.27 ? 'trains' : 'rests'; // prettier-ignore
   }
+  // What somebody is at before the day has begun for them: each gets up when they do. i: their number there. Null once it has.
+  #rises(id, i, day) {
+    const { spots } = this.plan,
+      u = (this.house.hour - 0.03 - 0.03 * hash(i, day, 3336)) / 0.05,
+      cell = this.cell(id);
+    if (u > 1) return null;
+    if (u < 0.1) return { ...cell.bed, does: 'sleeps' };
+    if (u < 0.3) return { ...cell.sits, does: 'rises' };
+    // one after the other at the tub, and the others eat first
+    if (floor(((u - 0.3) / 0.7) * 6) === i && !this.#mine(spots.wash))
+      return { ...spots.wash, does: 'washes' };
+    const seat = spots.table[i % spots.table.length];
+    return this.#mine(seat) ? { ...spots.leans[i % 4], does: 'leans' } : { ...seat, does: 'bread' };
+  }
+  // Where somebody is who works: in the yard, or on the other side of the door.
+  #works(id, what) {
+    const { work } = this.back,
+      { spots, door } = this.plan,
+      q = (x, z, to, o) => ({ x, z, yaw: atan2(x - to[0], z - to[1]), ...o }),
+      out = [[door[0], door[1] + 0.7], [door[0], door[1] - 0.8]], // prettier-ignore
+      { V } = this.house.now;
+    if (what === 'pot') return { ...spots.pot, does: 'stirs' };
+    if (what === 'water') {
+      // back with two full ones, and there with two empty ones
+      const b = this.barrels;
+      return this.is.get(id)?.full ? q(spots.butt.x, spots.butt.z, spots.butt.is, { does: 'pours' }) : { ...b, y: 0, does: 'fills', via: out }; // prettier-ignore
+    }
+    const l = patches(what, floor(this.g.date()), this.plan, V.ring),
+      i = max(0, ceil(work.left[what] * l.length) - 1),
+      p = l[i],
+      a = 2.4 * i + 1;
+    return q(p.x + 0.75 * sin(a), p.z + 0.75 * cos(a), [p.x, p.z], what === 'ring' ? { y: V.ring[1], does: 'sweeps', via: [...out, ...V.spots.gate] } : { does: 'sweeps' }); // prettier-ignore
+  }
+  // The barrels with water in them, on the other side of the door: where one stands before them.
+  get barrels() {
+    const { door } = this.plan,
+      far = s => hypot(s.x - door[0], s.z - door[1]);
+    return this.house.now.V.spots.bar.reduce((a, s) => (far(s) < far(a) ? s : a));
+  }
   // What each of them does now, so that no two want the same place: Map of id to { x, y, z, yaw, act.. }.
   #wants(t) {
     const { spots } = this.plan,
@@ -59,7 +102,7 @@ export class Behind {
       out = new Map(),
       free = {
         eats: spots.table,
-        rests: [spots.bath, ...spots.table.slice(0, 3), ...spots.leans, spots.wash],
+        rests: [spots.bath, ...spots.table.slice(0, 4), ...spots.leans, spots.wash],
         trains: [spots.sack, spots.stones, spots.dummy, 'spar', 'spar', spots.leans[1], spots.leans[2], spots.rope], // prettier-ignore
         evening: [...spots.leans, ...spots.table],
       }[hour],
@@ -74,6 +117,12 @@ export class Behind {
     const lame = id => this.house.rules.man(id)?.hurt > this.g.date(),
       used = new Set();
     for (const [i, id] of l.entries()) {
+      const rises = this.#rises(id, i, day),
+        what = !rises && hour !== 'evening' && this.back.work.at(id, this.house.hour);
+      if (rises || what) {
+        out.set(id, rises ?? this.#works(id, what));
+        continue;
+      }
       if (lame(id)) {
         out.set(id, { ...this.cell(id).sits, does: 'sits' });
         continue;
@@ -85,6 +134,7 @@ export class Behind {
         if (used.has(j)) continue;
         used.add(j);
         const q = free[j];
+        if (this.#mine(q)) continue;
         out.set(id, q === 'spar' ? { does: 'spar' } : { ...q, does: q === spots.sack || q === spots.dummy ? 'hits' : q === spots.stones ? 'lifts' : q === spots.bath ? 'bathes' : q === spots.rope ? 'waits' : q === spots.wash ? 'waits' : q.seat ? 'table' : 'leans' }); // prettier-ignore
         break;
       }
@@ -93,6 +143,40 @@ export class Behind {
     const two = [...out].filter(e => e[1].does === 'spar');
     if (two.length === 1 || this.house.mat) two.forEach(([id], i) => out.set(id, { ...spots.leans[i ? 1 : 3], does: 'leans' })); // prettier-ignore
     return out;
+  }
+  // Whether whoever plays has that place.
+  #mine(q) {
+    const { toil: T, mat } = this.house,
+      o = T?.held ? T : mat?.L.alone ? mat.at : null;
+    return !!o && o.x === q.x && o.z === q.z;
+  }
+  // What lies, hangs and stands about there, and is not always the same.
+  #things() {
+    const { house, plan, back } = this,
+      { at } = this.g.vale.rooms.now,
+      { toil } = house,
+      { work } = back,
+      { spots } = plan,
+      put = (thing, [x, y, z], X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1]) => house.crowd.also.push({ thing, T: { at: [at.x + x, at.y + y, at.z + z], X, Y, Z } }), // prettier-ignore
+      { Y } = this.bag,
+      l = hypot(Y[0], Y[1]),
+      X = [Y[1] / l, -Y[0] / l, 0];
+    put('punchbag', spots.hook, X, Y, [X[1] * Y[2], -X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]);
+    const { is, from, to } = spots.butt;
+    put('waterround', [is[0], from + (to - from) * work.water, is[1]]);
+    for (const what of ['sand', 'ring'])
+      if (toil?.what !== what)
+        patches(what, floor(this.g.date()), plan, house.now.V.ring).forEach((p, i) => {
+          const n = much(work.left[what], i);
+          if (n > 0.05) heap(put, { ...p, n });
+        });
+    // the broom leans there unless somebody has it
+    if (!this.sweeps && !toil?.places) {
+      const q = spots.broom,
+        a = 0.16 * q.lean;
+      put('broom', [q.is[0] - 0.1 * q.lean, 0.64, q.is[1]], [cos(a), -sin(a), 0], [-sin(a), -cos(a), 0], [0, 0, -1]); // prettier-ignore
+    }
+    toil?.things(put);
   }
   // Those who are there, on l. look: how somebody of the city looks.
   people(l, look, dt, t) {
@@ -103,20 +187,24 @@ export class Behind {
       { sand } = this.plan.spots,
       wants = this.#wants(t),
       ring = new Set([...(now.bout ? (now.ids ?? []) : []), ...(house.mat?.ids ?? [])]);
+    if (house.mat?.L.kind !== 'sack') this.bag.step(dt);
+    this.sweeps = false;
     this.callers.update(dt);
     this.callers.wants(wants);
     for (const id of this.is.keys()) if (!wants.has(id)) this.is.delete(id);
     const two = [...wants].filter(e => e[1].does === 'spar').map(e => e[0]);
     if (two.length === 2) this.#spars(two, dt);
     else this.spar = null;
+    for (const q of wants.values()) this.sweeps ||= q.does === 'sweeps';
+    this.#things();
     for (const [id, q] of wants) {
       const m = city.folk[city.thousand.at(id)];
       if (!m || ring.has(id)) continue;
       let o = this.is.get(id);
       if (!o) this.is.set(id, (o = q.does === 'spar' ? { x: 0, z: sand[2], yaw: 0 } : { x: q.x, z: q.z, yaw: q.yaw })); // prettier-ignore
-      const bare = /spar|hits|lifts|bathes/.test(q.does),
+      const bare = /spar|hits|lifts|bathes|washes/.test(q.does),
         base = (o[bare] ??= bare ? this.#bare(look(m)) : look(m)),
-        put = more => l.push({ ...base, y: at.y, d: hypot(at.x + o.x - g.st.x, at.z + o.z - g.st.z), ...more, x: at.x + (more?.x ?? o.x), z: at.z + (more?.z ?? o.z), ...(bare && { wear: WEAR.bare }) }); // prettier-ignore
+        put = more => l.push({ ...base, y: at.y + (o.y ?? 0), d: hypot(at.x + o.x - g.st.x, at.z + o.z - g.st.z), ...more, x: at.x + (more?.x ?? o.x), z: at.z + (more?.z ?? o.z), ...(bare && { wear: WEAR.bare }) }); // prettier-ignore
       if (q.does === 'spar' && this.spar) {
         const M = this.spar.b.men[two.indexOf(id)],
           p = M.look;
@@ -129,21 +217,35 @@ export class Behind {
         continue;
       }
       const key = `${q.x},${q.z}`;
-      if (o.goal !== key) ((o.goal = key), (o.path = o.goal && hypot(o.x - q.x, o.z - q.z) > 0.1 ? way(this.plan, o, q) : [])); // prettier-ignore
+      if (o.goal !== key) ((o.goal = key), (o.path = o.goal && hypot(o.x - q.x, o.z - q.z) > 0.1 ? this.#way(o, q) : []), (o.since = 0)); // prettier-ignore
+      const has = { sweeps: 'has-broom', fills: 'buckets', pours: 'buckets' }[q.does];
       if (this.#walks(o, dt)) {
-        put({ yaw: o.yaw });
+        put({ yaw: o.yaw, ...(has && { act: has }) });
         continue;
       }
+      o.y = o.out ? (q.y ?? 0) : 0;
+      o.since += dt;
       const n = q.yaw - o.yaw;
       o.yaw += (n - 2 * PI * Math.round(n / (2 * PI))) * Math.min(1, 6 * dt);
       const u = t + 7 * hash(m.i, 3, 3333),
         y = at.y + (q.y ?? 0);
+      if (q.does !== 'pours' && q.does !== 'fills') o.full = false;
       if (q.does === 'sleeps') put({ act: 'sleeping', y, yaw: q.yaw });
-      else if (q.does === 'sits') put({ act: 'sit-ground-idle', y, yaw: q.yaw });
+      else if (q.does === 'rises')
+        put({ act: 'sit-ground-idle', y, yaw: q.yaw, ...(u % 9 < 3.6 && { plays: { name: u % 18 < 9 ? 'yawns' : 'stretches', t: u % 9 } }) }); // prettier-ignore
+      else if (q.does === 'washes') put({ act: 'rub', yaw: o.yaw });
+      else if (q.does === 'bread') put({ act: 'bread', seat: q.seat, yaw: q.yaw });
+      else if (q.does === 'sweeps') put({ act: 'sweep', yaw: o.yaw });
+      else if (q.does === 'stirs') put({ act: 'pot', yaw: o.yaw });
+      else if (q.does === 'fills' || q.does === 'pours') {
+        const fills = q.does === 'fills';
+        put({ act: fills ? 'scoop' : 'pour', time: o.since, yaw: o.yaw });
+        if (o.since > 4.5) o.full = fills;
+      } else if (q.does === 'sits') put({ act: 'sit-ground-idle', y, yaw: q.yaw });
       else if (q.does === 'bathes') put({ act: 'sitting-idle', seat: [0.2, 0.1], y, yaw: q.yaw });
       else if (q.does === 'table')
         put({
-          act: hash(m.i, floor(u / 6), 3334) < 0.45 ? 'drink' : 'sitting-idle',
+          act: this.hour() === 'eats' && hash(m.i, floor(u / 21), 3334) < 0.7 ? (this.back.work.cooked ? 'sup' : 'bread') : hash(m.i, floor(u / 6), 3334) < 0.45 ? 'drink' : 'sitting-idle', // prettier-ignore
           seat: q.seat,
           yaw: q.yaw,
         });
@@ -153,6 +255,7 @@ export class Behind {
         if (s < 0.95) put({ plays: { name, t: s }, yaw: o.yaw });
         else put({ plays: { name: 'boxguard', t: s }, yaw: o.yaw });
         const hit = s > 0.42 && s - dt <= 0.42;
+        if (hit && q.x === this.plan.spots.sack.x) this.bag.push(-sin(o.yaw), -cos(o.yaw), 0.45);
         if (hit && this.z > 0) g.sound.thud?.(0.22 / (1 + (hypot(at.x + o.x - g.st.x, at.z + o.z - g.st.z) / 4) ** 2)); // prettier-ignore
       } else if (q.does === 'lifts') {
         const [up, on] = lifted(u),
@@ -162,6 +265,19 @@ export class Behind {
       } else
         put({ act: { leans: 'idle-foldarms', says: 'idle-talking' }[q.does] ?? 'idle-subtle', yaw: o.yaw });
     }
+  }
+  // From where they are to where they want to be, and through the door if that is on the other side of it. via: [[x, z] or [x, y, z]]
+  #way(o, q) {
+    const [x, z] = this.plan.door,
+      inn = { x, z: z + 0.7 },
+      flat = l => l.map(p => (p.length > 2 ? [p[0], p[2], p[1]] : p));
+    if (!o.out && !q.via) return way(this.plan, o, q);
+    if (o.out && q.via) return [[q.x, q.z, q.y]];
+    if (q.via)
+      return ((o.out = q.via), [...way(this.plan, o, inn), ...flat(q.via.slice(1)), [q.x, q.z, q.y]]);
+    const back = flat(o.out.slice(1).reverse());
+    o.out = null;
+    return [...back, [inn.x, inn.z, 0], ...way(this.plan, inn, q)];
   }
   #bare(o) {
     const fit = [...(o.fit ?? [0, 0, 0, 0, 0, 0, 0, 0])];
@@ -174,8 +290,9 @@ export class Behind {
   #walks(o, dt) {
     let far = PACE * dt;
     while (o.path?.length) {
-      const [x, z] = o.path[0],
+      const [x, z, y = 0] = o.path[0],
         d = hypot(x - o.x, z - o.z);
+      o.y = (o.y ?? 0) + (y - (o.y ?? 0)) * Math.min(1, far / max(d, 0.01));
       if (d > 0.02) {
         const n = atan2(o.x - x, o.z - z) - o.yaw;
         o.yaw += (n - 2 * PI * Math.round(n / (2 * PI))) * Math.min(1, 7 * dt);
@@ -263,17 +380,35 @@ export class Behind {
       };
     this.callers.within(l);
     if (this.lives) {
-      for (const [what, q, label] of [
-        ['sack', spots.sack, 'Work at the sack'],
-        ['sack', spots.dummy, 'Hit the straw man'],
+      const { work, you } = back,
+        h = this.house.hour,
+        day = h < OPEN - 0.02,
+        todo = what => day && work.left[what] > 0.03;
+      for (const [what, q, label, kind] of [
+        ['sack', spots.sack, 'Work at the sack', 'sack'],
+        ['sack', spots.dummy, 'Hit the straw man', 'dummy'],
         ['stones', spots.stones, 'Lift the stones'],
         ['rope', spots.rope, 'Climb the rope'],
         ['sand', { x: spots.sand[0], z: spots.sand[2] }, 'Run round the sand'],
       ])
-        near(q, what === 'sand' ? 1.9 : 1.15, label, () => page.trains(what));
-      near(spots.wash, 1.3, 'Get into the tub', () => page.bathes());
-      near(spots.pot, 1.2, 'See what is in the pot', () => page.pot());
+        near(q, what === 'sand' ? 1.9 : 1.15, label, () => page.trains(what, kind));
+      if (!you.washed) near(spots.wash, 1.25, 'Wash', () => page.washes());
+      near(spots.bath, 1.45, 'Get into the tub', () => page.bathes());
+      if (todo('pot') && h > 0.15)
+        near(spots.pot, 1.3, this.turn('pot', 'Stir the pot'), () => page.works('pot'));
+      else near(spots.pot, 1.2, 'See what is in the pot', () => page.pot());
+      const seat = this.#seat();
+      // whoever has not eaten sits down before they talk
+      const full = you.had?.includes(h < 0.24 ? 'morning' : 'noon');
+      if (seat) near(seat, 1.5, full ? 'Sit down' : 'Sit down and eat', () => page.eats(seat), !full && { d: 0.3 * hypot(at.x + seat.x - st.x, at.z + seat.z - st.z) }); // prettier-ignore
+      if (todo('sand') || todo('ring')) {
+        const l = ['sand', 'ring'].filter(todo),
+          mine = l.find(j => work.who[j] === 'you');
+        near(spots.broom, 1.3, mine || l.length < 2 ? this.turn(mine ?? l[0], { sand: 'Sweep the yard', ring: 'Sweep the ring' }[mine ?? l[0]]) : 'Take the broom', () => (mine || l.length < 2 ? page.works(mine ?? l[0]) : page.broom())); // prettier-ignore
+      }
+      if (todo('water')) near(spots.butt, 1.3, this.turn('water', 'Carry water'), () => page.works('water'));
       const c = this.cell('you');
+      if (!you.tidy && day) near(c.bed, 1.25, 'Shake up your straw', () => page.tidies());
       near(c.bed, 1.3, 'Your straw', () => page.straw());
       if (!back.s.barred) near(c.into, 0.7, 'Put the bench before the opening', () => page.bars());
     }
@@ -284,6 +419,70 @@ export class Behind {
       if (d < 1.7 && d < (least?.d ?? 9)) least = { id, d };
     }
     if (least) l.push({ d: least.d * 0.45, label: `Talk to ${this.house.rules.name(least.id).replace(/,.*$/, '')}`, act: () => page.talks(least.id) }); // prettier-ignore
+  }
+  // What is offered, with whose turn it is.
+  turn(what, label) {
+    const id = this.back.work.who[what];
+    return id === 'you' ? `${label} (your turn)` : id ? `${label}, for ${this.house.rules.name(id).replace(/,.*$/, '')}` : label; // prettier-ignore
+  }
+  // A place at the table that nobody has, the nearest.
+  #seat() {
+    const { st } = this.g,
+      { at } = this.g.vale.rooms.now,
+      far = q => hypot(at.x + q.x - st.x, at.z + q.z - st.z),
+      taken = q => [...this.is.values()].some(o => hypot(o.x - q.x, o.z - q.z) < 0.4 || o.goal === `${q.x},${q.z}`); // prettier-ignore
+    return this.plan.spots.table.filter(q => !taken(q)).sort((a, b) => far(a) - far(b))[0];
+  }
+  // What those at the table have to say, as long as there is somebody.
+  talk() {
+    const P = this.house.rules,
+      seats = this.plan.spots.table.map(q => `${q.x},${q.z}`),
+      ids = [...this.is].filter(([, o]) => seats.includes(o.goal)).map(e => e[0]);
+    return talk(P, ids, floor(this.g.date()), id =>
+      P.name(id)
+        .replace(/,.*$/, '')
+        .replace(/^./, a => a.toUpperCase()),
+    );
+  }
+  // Begins something there (pittoil.js). what: one of KINDS
+  begins(what, ...o) {
+    const T = new KINDS[what](this, ...o);
+    this.house.toils(T);
+    return T;
+  }
+  // At the sack, or at the straw man: boxing, with somebody who does not hit back. n(L): what is said when it is over
+  onSack(kind, n) {
+    const { house, plan, back } = this,
+      { spots } = plan,
+      fixed = kind === 'dummy',
+      q = fixed ? spots.dummy : spots.sack,
+      { st } = this.g,
+      { at } = this.g.vale.rooms.now,
+      // where it hangs: the middle of what they box round
+      ring = fixed ? [q.x - 0.86 * sin(q.yaw), 0, q.z - 0.86 * cos(q.yaw)] : [spots.hangs[0], 0, spots.hangs[1]], // prettier-ignore
+      seed = floor(1e6 * hash(floor(this.g.date() * 977), 5, 3337)),
+      from = { x: st.x - at.x - ring[0], z: st.z - at.z - ring[2], yaw: st.yaw };
+    let L = null;
+    const over = (_, { men: [me] }) => {
+      const { hurt } = back.you;
+      if (me.hurt.handR > 0.1) hurt.handR = max(hurt.handR ?? 0, me.hurt.handR);
+      if (L.landed > 4) this.trained('sack', L.well, n(L));
+    };
+    if (!house.spars(null, kind, over, { ring }, does => (L = new BagWork({ seed, you: house.yours(), from, bag: this.bag, does, fixed })))) return false; // prettier-ignore
+    house.mat.at = q;
+    return true;
+  }
+  // What came of it: a little, or a little more.
+  trained(what, well, words) {
+    const { back, g } = this;
+    if (back.trains(what, null, well) && words) g.hint(words + (back.you.today === 3 ? ' That is enough for one day.' : ''), 6); // prettier-ignore
+    g.life.now?.told?.(`Trained (${what}), ${Math.round(well * 100)} of 100`);
+  }
+  // One piece of work is done, and somebody has looked at it.
+  paid(got, words) {
+    const { g, back } = this;
+    g.hint(`${words} ${got?.coin ? 'A coin is put into your hand' : 'They will owe you the coin, they say'}${got?.off ? ', and a thumb goes over your name on the slate' : ''}.`, 7); // prettier-ignore
+    g.life.now?.told?.(`Worked; the house thinks ${Math.round(back.work.favour * 100)} of 100`);
   }
   // On to the sand with one of them: they show how it is done, or it is for practice, or it is meant (lesson.js). n: their name
   onSand(id, kind, n) {

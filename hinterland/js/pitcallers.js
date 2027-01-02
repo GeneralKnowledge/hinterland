@@ -7,7 +7,7 @@ const { hypot, atan2 } = Math,
   WAITS = 40, // and for so long they stand there, or come after
   NEAR = 1.0;
 // What somebody is like in the ring, in the words of somebody who has stood there with them: and what is to be done about it. n: their name
-const SO = {
+export const SO = {
   hurt: n => `${n} is not right since the last one. You can see it when they turn. Hit there.`,
   kicks: n => `${n} kicks. Everybody steps back from a foot, and that is where it is made for. Step in.`,
   elbows: n => `${n} wants to be close, because of the elbows. Do not let them. Hit, and be gone.`,
@@ -37,6 +37,27 @@ function words(c, { calls, name, bag, spars }) {
         ['You know how it is done', () => (calls.had('shows'), '“Good,” they say, and do not believe a word. “The sack is over there. So is the priest, if you want one.”')], // prettier-ignore
       ],
       off: '“Later, then. It will not get easier.”',
+    }),
+    turn: () => ({
+      hail: { water: '“The butt is empty. It is your turn.”', sand: '“You have the broom today.”', ring: '“The ring. It is your turn, and it was not a tidy night.”', pot: '“You are at the pot today. Before noon, if you please.”' }[c.what], // prettier-ignore
+      says: [
+        `${n} says it as one says that it is raining. “Everybody does it. Nobody likes it. There is a coin in it for you, because you pay for your bread.”`,
+      ],
+      ways: [
+        ['“I will.”', () => `“${{ water: 'The barrels are on the other side, by the bar. Do not run', sand: 'The broom is by the door', ring: 'The broom is by the door. Do it before it dries', pot: 'Stir it. If it smells of burning, it is' }[c.what]},” says ${n}.`], // prettier-ignore
+        ['“Let somebody else do it.”', () => (calls.wont(c.what), `${n} looks at you for a moment, and then goes to tell whoever it will be.`)], // prettier-ignore
+      ],
+      off: '“You have heard me.”',
+    }),
+    did: () => ({
+      hail: { water: '“I have carried your water.”', sand: '“I have swept your sand.”', ring: '“I have been in the ring for you this morning. With a broom.”', pot: '“I have stood at your pot.”' }[c.what], // prettier-ignore
+      says: [`${n} does not say it loudly. It is only so that it has been said.`],
+      ways: [
+        ...(bag.coin >= 1 ? [['Give them the coin for it', () => (calls.owns(c.id, 'coin'), `${n} turns it over, and puts it away. “I would do it again,” they say. “Not every day.”`)]] : []), // prettier-ignore
+        ['“I owe you one.”', () => (calls.owns(c.id, 'word'), '“Everybody here owes somebody,” they say.')],
+        ['“Nobody asked you.”', () => (calls.owns(c.id), `“No,” says ${n}. “Nobody did.”`)],
+      ],
+      off: '“As you like.”',
     }),
     place: () => ({
       hail: '“You. That is my place.”',
@@ -124,7 +145,7 @@ export class Callers {
   #free() {
     const { house } = this,
       { shell } = house.g;
-    return shell.playing && !shell.sheet && !house.boxing && !house.mat && this.yard.z > 0.4;
+    return shell.playing && !shell.sheet && !house.boxing && !house.mat && !house.toil && this.yard.z > 0.4;
   }
   update(dt) {
     const { house, yard } = this,

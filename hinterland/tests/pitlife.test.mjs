@@ -68,7 +68,10 @@ test('a body: training adds up and tires, a bath helps, bad food does not, and a
   assert.ok(last < first / 2, 'the better one is the less one learns');
   assert.ok(purse.coin < 90, 'bread is paid for');
   y.worn = 0.8;
-  assert.ok(back.bathes() && !back.bathes());
+  back.work.left.water = 1;
+  assert.equal(back.bathes(), 'dry', 'nobody has carried any');
+  back.work.left.water = 0;
+  assert.ok(back.bathes() === true && !back.bathes());
   assert.ok(y.worn < 0.65);
   back.comes({ worn: 0.9, hurt: { handR: 0.9, eyeL: 0.5, nose: 0.01 } });
   let days = 0;

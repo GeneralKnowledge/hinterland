@@ -1,5 +1,6 @@
 // Everything the graphics card draws with.
 import { splatF } from './glsl-gore.js';
+import { RUFFLE } from './ruffle.js';
 import { LEVELS } from './ground.js';
 
 export const COMMON = /* glsl */ `
@@ -656,6 +657,8 @@ uniform float uShade;uniform vec3 uCloth,uTunic,uDust,uSkin,uHair,uBand; // 0 cl
 #ifdef DEEP
 uniform vec3 uDeepAmb,uLampP[3];uniform vec4 uDeepFog,uLampC[3];precision highp sampler3D;uniform sampler3D tLit,tBack;uniform vec3 uBakeAt,uBakeSize,uBake;
 #endif
+uniform vec4 uBent;uniform vec3 uSwing; // both elbows, both arms; both thighs, how many steps (ruffle.js)
+${RUFFLE}
 ${splatF}
 void main(){
   float d=length(vP),id=vM.x;vec3 V=-vP/d,n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 g=n;
@@ -667,6 +670,9 @@ void main(){
   if(id>1.5&&id<2.5){float b=fract(uv.y*13.+uv.x*1.6);alb*=.62+.38*smoothstep(0.,.22,b);}
   float weave=(1.-smoothstep(2.,7.,d))*step(id,2.5);alb*=1.+weave*.10*(sin(uv.x*900.)*sin(uv.y*900.));
   vec3 t=normalize(cross(vec3(0.,1.,.01),g)),b=cross(g,t);n=normalize(n+(t*(n1.z-.5)+b*(n1.w-.5))*.9+(t*(n2.z-.5)+b*(n2.w-.5))*.35);
+  {float q=vF.z,c=cos(vF.w),s=sin(vF.w),y=uv.y;vec3 px=dFdx(vP),py=dFdy(vP);float much=q>.5&&q<5.5?ruffleSeen(px,py):0.;vec2 h=vec2(0.); // vF.z: 1 the trunk, 2 the skirt, 3 4 the arms, 5 the cloak; .w: how far round
+  if(much>0.)h=q<1.5?ruffleAt(vec3(c*.16,.87+y,-s*.11),0.,uSwing.z,vec4(uSwing.xy,uBent.zw),.37):q<2.5?ruffleAt(vec3(c*.2,.95-y,s*.15),0.,uSwing.z,vec4(uSwing.xy,uBent.zw),.37):q<4.5?ruffleAt(vec3((q<3.5?-.225:.225)+c*.05,1.485-y,s*.05),q<3.5?5.:6.,uSwing.z+(q<3.5?.5:0.),q<3.5?vec4(uBent.xz,0.,0.):vec4(uBent.yw,0.,0.),.37):ruffleAt(vec3(s*.28,1.45-y,c*.24),52.,uSwing.z,vec4(uSwing.xy,uBent.zw),.61);
+  alb*=ruffleTurns(n,h,px,py,much);}
   float cloth=step(id,1.5),lustre=1.;splat(alb,uv,uGore.x*(id<.5?.6:1.),step(id,3.5),lustre);
   if(id>5.5&&id<6.5){vec2 q=uv*vec2(95.,80.);q.x+=.5*mod(floor(q.y),2.);float far=smoothstep(3.,9.,d);alb*=mix(.35+1.3*smoothstep(.16,.03,abs(length(fract(q)-.5)-.33)),1.,far);}
   if(id>7.5&&id<8.5)alb*=.7+.5*sin(length(vec2(uv.y,0.))*260.)*(1.-smoothstep(3.,8.,d));

@@ -1017,7 +1017,11 @@ export class Crowd {
         G.crowdF,
         {
           side: THREE.DoubleSide,
-          defines: { FOLKS: uFolk.value.length, ...(into && { DEEP: 1 }), ...(this.moves && { GORE: 1 }) },
+          defines: {
+            FOLKS: uFolk.value.length,
+            ...(into && { DEEP: 1 }),
+            ...(this.moves && { GORE: 1, RUFFLED: 1 }),
+          },
         },
       ],
       room = into ?? stage.scene, // a room of its own has no sun, and so no shadows of it
@@ -1030,7 +1034,7 @@ export class Crowd {
       split = body(fine);
       this.few = this.#layer(fine, FEW, see, room);
       this.off = this.#layer(shape(true, false, false, true), max, see, room);
-      this.dim = (!into || packed) && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1 } }], room); // prettier-ignore
+      this.dim = (!into || packed) && this.#layer(shape(true, 'armed'), max, [see[0], see[1], { ...see[2], defines: { ...see[2].defines, PLAIN: 1, RUFFLED: false } }], room); // prettier-ignore
       this.shadow = !into && this.#layer(shape(true, false, false, true), max, dark, stage.shade);
       this.gloom = !into && this.#layer(shape(true, 'armed'), max, [dark[0], dark[1], { ...dark[2], defines: { PLAIN: 1 } }], stage.shade); // prettier-ignore
     } else this.shadow = !into && this.#layer(shape(), max, dark, stage.shade);
@@ -1276,7 +1280,15 @@ export class Crowd {
       k.sit += ((p.sit || +!!p.seat) * still - k.sit) * e(3); // on a seat a gown goes with the knees
       k.look += (Math.max(-1.1, Math.min(1.1, p.look ?? 0)) - k.look) * e(4);
       set(A, n, k.x - eye.x, k.y - eye.y, k.z - eye.z, tall);
-      set(H, n, k.yaw, this.moves ? 0 : k.ph, k.go, this.moves ? (p.build ?? 0) : (p.stoop ?? 0));
+      // how many steps they have taken: with each their clothes fall anew (RUFFLED in glsl-folk.js)
+      set(
+        H,
+        n,
+        k.yaw,
+        this.moves ? 0 : k.ph,
+        this.moves ? (k.ph / Math.PI) % 64 : k.go,
+        this.moves ? (p.build ?? 0) : (p.stoop ?? 0),
+      );
       set(
         D,
         n,

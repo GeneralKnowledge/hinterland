@@ -22,6 +22,9 @@ export const TALES = {
   mercy: (e, at) =>
     `in ${at} nobody may be put out over the rent for a while. ${e.name} asked for it in the hall.`,
   store: (e, at) => `${e.name} stood up in the hall of ${at}, and the city’s store was opened for whoever had nothing.`, // prettier-ignore
+  // the house with the red lantern (street/bawdy.js)
+  lantern: (e, at) => `there is a red lantern over a door in ${at} now. ${e.name} keeps the house, and it has the best dresses in the city.`, // prettier-ignore
+  dark: (e, at) => `they held up their hands in the hall of ${at}, and the red lantern had to come down.`,
   // what goes on between the people of a street (street/stories.js)
   spoke: (e, at) => `${e.of} stood in the square of ${at} for something ${e.other} had done, until ${e.name} said so in front of everybody.`, // prettier-ignore
   confessed: (e, at) => `${e.of} stood in the square of ${at}, and ${e.name} came forward before everybody and said: it was me.`, // prettier-ignore
@@ -46,6 +49,8 @@ const STREET = {
     'found the copy': (e, n) => (e.what === 'page' || n(e.to) ? { did: 'copy', who: e.by, other: n(e.to), of: e.what } : null), // prettier-ignore
     'spoke up': (e, n) => (e.what === 'not them' && e.name ? { did: 'stoodup', who: e.by, name: n(e.by), other: e.name } : null), // prettier-ignore
     decided: e => ({ rent: { did: 'mercy', who: e.by }, bread: { did: 'store', who: e.by } })[e.what],
+    'lit the red lantern': e => ({ did: 'lantern', who: e.by }),
+    'put out the red lantern': e => (e.what === 'the hall' && e.by !== null ? { did: 'dark', who: e.by } : null), // prettier-ignore
     'owned up': (e, n) => ({ did: 'owned', who: e.by, other: n(e.to), of: e.what }),
   },
   VILLAGE = {

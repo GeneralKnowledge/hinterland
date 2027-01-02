@@ -562,16 +562,18 @@ export function shape(moved = false, far = false, fine = false, coarse = false) 
   if (moved) g.setAttribute('aTwo', a(carried(P, S), 3));
   return g;
 }
-// Cloth laid round somebody, open in front; or behind, for front = -1. rows: [y, how far back its middle is, half as wide, how deep, how far round it comes: 1.57 to the sides].
-function wrapped({ P, N, S, I }, bone, mat, rows, n, front = 1) {
+// Cloth laid round somebody, open in front; or behind, for front = -1. fold(a): how much further out it stands at that angle, if it lies in folds. rows: [y, how far back its middle is, half as wide, how deep, how far round it comes: 1.57 to the sides].
+function wrapped({ P, N, S, I }, bone, mat, rows, n, front = 1, fold) {
   const b = P.length / 3;
-  rows.forEach(([y, back, w, d, round]) => {
+  rows.forEach(([y, back, w, d, round], j) => {
     for (let i = 0; i <= n; i++) {
       const a = ((i / n) * 2 - 1) * round,
         x = Math.sin(a),
-        z = Math.cos(a) * front;
-      P.push(x * w, y, back + z * d);
-      N.push(x, 0.15, z);
+        z = Math.cos(a) * front,
+        k = fold && j ? 1 + (fold(a) - 1) * Math.min(1, j / 2) : 1,
+        t = fold && j ? (fold(a + 0.02) - fold(a - 0.02)) * 25 : 0; // how steeply the fold goes out there
+      P.push(x * w * k, y, back + z * d * k);
+      N.push(x - t * z * front, 0.15, z + t * x * front);
       S.push(bone, mat, a * w, y);
     }
   });
@@ -597,6 +599,13 @@ function garments(tube, o, fine) {
   tube(57, SECOND, [[0, 1.715, 0.004, 0.1, 0.116], [0, 1.72, 0.004, 0.11, 0.126], [0, 1.76, 0.004, 0.108, 0.124], [0, 1.765, 0.004, 0.102, 0.118], [0, 1.82, 0.01, 0.078, 0.088], [0, 1.845, 0.014, 0.014, 0.016]], n); // prettier-ignore
   tube(58, BOOT, [[-0.135, 1.03, -0.09, 0.02, 0.012], [-0.14, 0.99, -0.105, 0.045, 0.026], [-0.144, 0.92, -0.12, 0.056, 0.036], [-0.144, 0.88, -0.122, 0.044, 0.028], [-0.144, 0.87, -0.122, 0.01, 0.01]], 7); // prettier-ignore
   tube(59, SECOND, [[0, 1.545, 0.012, 0.072, 0.078], [0, 1.55, 0.016, 0.094, 0.1], [0, 1.515, 0.02, 0.118, 0.118], [0, 1.47, 0.006, 0.176, 0.122], [0, 1.39, 0, 0.226, 0.136], [0, 1.385, 0, 0.18, 0.11]], n); // prettier-ignore
+  // To be looked at in: a wide skirt in folds, open in front over the one below it, a bodice laced up the front, and sleeves that are full at the shoulder (`dress` in looks.js).
+  const fold = (round, deep, n) => a =>
+    1 + deep * Math.cos(a * n) * Math.min(1, Math.max(0, 1.15 * (round - Math.abs(a))));
+  wrapped(o, 96, SECOND, [[1.03, 0, 0.16, 0.125, 0.55], [0.9, 0, 0.215, 0.178, 0.62], [0.7, 0, 0.274, 0.245, 0.7], [0.45, 0, 0.318, 0.298, 0.75], [0.07, 0, 0.36, 0.342, 0.8]], fine ? 12 : 6, -1, fold(1.2, 0.03, 9)); // prettier-ignore
+  wrapped(o, 96, CLOTH, [[1.05, 0, 0.162, 0.126, 2.9], [0.97, 0, 0.212, 0.17, 2.78], [0.86, 0.005, 0.262, 0.222, 2.68], [0.68, 0.01, 0.31, 0.278, 2.6], [0.42, 0.02, 0.356, 0.332, 2.54], [0.05, 0.03, 0.4, 0.386, 2.5]], fine ? 46 : 22, 1, fold(3.2, 0.055, 11)); // prettier-ignore
+  tube(97, SECOND, [[0, 0.985, -0.004, 0.158, 0.122], [0, 1.0, -0.004, 0.17, 0.134], [0, 1.08, 0, 0.161, 0.127], [0, 1.2, 0, 0.172, 0.136], [0, 1.31, 0, 0.187, 0.146], [0, 1.37, 0, 0.186, 0.142], [0, 1.376, 0, 0.166, 0.118]], n); // prettier-ignore
+  for (const s of [-1, 1]) tube(98, CLOTH, [[s * 0.2, 1.475, 0, 0.05, 0.05], [s * 0.214, 1.465, 0, 0.082, 0.086], [s * 0.226, 1.41, 0, 0.097, 0.104], [s * 0.228, 1.33, 0, 0.092, 0.098], [s * 0.226, 1.262, 0, 0.066, 0.068], [s * 0.226, 1.25, 0, 0.05, 0.05]], n); // prettier-ignore
   tube(59, SECOND, [[0, 1.55, 0.09, 0.06, 0.03], [0, 1.5, 0.13, 0.085, 0.05], [0, 1.4, 0.15, 0.05, 0.036], [0, 1.31, 0.15, 0.01, 0.01]], 7); // prettier-ignore
 }
 // What people wear who live outside, and one thing they carry. Each is a piece of its own, there for whoever has its bit in `wear` (WEAR below).
@@ -892,12 +901,14 @@ function carried(P, S) {
     }
     if (b === 33) q = [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.075, Math.abs(x)) * 0.92];
     // a gown: from the hips to the thighs, and below the knee to the shins. glsl-folk.js holds it back from following every step.
-    if (b === 50 || ((b === 51 || b === 88) && y < 0.97))
+    if (b === 50 || b === 96 || ((b === 51 || b === 88) && y < 0.97))
       q =
         y > 0.5
           ? [PART.hips, PART.thighL + R, r(0.97, 0.62, y) * r(0, 0.06, Math.abs(x)) * 0.92]
           : [PART.thighL + R, PART.shinL + R, r(0.5, 0.34, y) * 0.8];
     else if (b === 51) q = [PART.hips, PART.chest, r(0.98, 1.32, y)];
+    if (b === 97) q = [PART.hips, PART.chest, r(0.98, 1.32, y)];
+    if (b === 98) q = [PART.armL + R, PART.chest, r(1.33, 1.47, y) * 0.45];
     // what hangs at the side goes with the hips, its strap with the back
     if (b === 93) q = y < 0.96 ? [PART.hips, x > 0 ? PART.thighR : PART.thighL, r(0.95, 0.7, y) * 0.25] : [PART.chest, PART.hips, r(1.25, 0.98, y)]; // prettier-ignore
     if (b === 94) q = [PART.chest, PART.hips, r(1.25, 0.98, y)];

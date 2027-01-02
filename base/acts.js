@@ -172,6 +172,11 @@ export const ACTS = {
     { t: 0.5, hips: [0, 0.15, 0], up: [-0.06, 0, 1], front: [0.95, 0.3, 0.05], bend: [34, 0, 0], head: [26, 0, 0], footL: [0.1, 0.05, -0.36], footR: [0.24, 0.12, -0.36], handL: [0.5, 0.02, 0.56], handR: [0.42, 0.12, 0.6] },
     { t: 1.5, hips: [0.02, 0.13, 0], up: [-0.03, 0.02, 1], front: [0.42, 0.9, 0.02], bend: [8, 0, -8], head: [4, 0, 34], footL: [0.02, 0.04, -0.78], footR: [0.42, 0.04, -0.66], handL: [-0.36, 0, 0.36], handR: [0.5, 0, 0.36] },
   ] },
+  // on the back, hands on the belly: whoever lies under a cover, with nothing that sticks out at the sides
+  abed: { in: 0.01, stays: true, ends: 'supine', covered: true, keys: [
+    { t: 0.02, hips: [0, 0.13, 0], up: [0, 0.02, -1], front: [0, 1, 0], bend: [2, 0, 0], head: [6, 0, 10], footL: [0.09, 0.05, 0.86], footR: [-0.1, 0.05, 0.84], handL: [0.05, 0.22, -0.2], handR: [-0.07, 0.23, -0.14] },
+    { t: 0.1, hips: [0, 0.13, 0], up: [0, 0.02, -1], front: [0, 1, 0], bend: [2, 0, 0], head: [6, 0, 10], footL: [0.09, 0.05, 0.86], footR: [-0.1, 0.05, 0.84], handL: [0.05, 0.22, -0.2], handR: [-0.07, 0.23, -0.14] },
+  ] },
   // up again: hands and knees, one foot, and standing
   getsup: { in: 0.35, out: 0.4, keys: [
     { t: 0.4, hips: [0, 0.16, 0], up: [0, 0.05, 1], front: [0, -1, 0.05], bend: [-8, 0, 0], head: [-20, 0, 0], handL: [-0.28, 0, 0.42], handR: [0.28, 0, 0.42], footL: [-0.12, 0.05, -0.74], footR: [0.12, 0.05, -0.74] },

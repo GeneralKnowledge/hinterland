@@ -18,7 +18,7 @@ export const COATS = {
     ],
     wolf: [[0x3b3a38, 0x857d6e, 0xb8912c, 0x0b0a09]],
   },
-  PACE = { deer: { walk: 0.9, run: 9.5 } },
+  PACE = { deer: { walk: 0.9, run: 17 } },
   ROUGH = 15, // nearer than this to wild boar, and deer go
   PATIENT = 420; // seconds they wait for rain to end
 export class Beasts {
@@ -793,7 +793,7 @@ export class Beasts {
     if (rush && !b.fall && near > 9) this.#relay(dt, b, out);
     else if (rush && !b.fall) {
       const prey = { x: b.x, z: b.z, vx: -Math.sin(b.yaw) * b.v, vz: -Math.cos(b.yaw) * b.v };
-      for (const w of this.#together(dt, prey, out, { run: 9.9, tires: true }))
+      for (const w of this.#together(dt, prey, out, { run: 15.5, tires: true }))
         // a stag is not taken from in front
         if (!b.fall && !(w.off > 0) && Math.random() < (b.role === 'stag' ? 0.03 : b.lame ? 0.16 : b.mum ? 0.12 : 0.06) + 0.2 * worn) this.kill(b); // prettier-ignore
     } else
@@ -1001,8 +1001,8 @@ export class Beasts {
         b.see = 0.15;
         let turn = 0;
         for (const t of land.trunks(
-          b.x - Math.sin(b.yaw) * 3,
-          b.z - Math.cos(b.yaw) * 3,
+          b.x - Math.sin(b.yaw) * Math.max(3, b.v * 0.35),
+          b.z - Math.cos(b.yaw) * Math.max(3, b.v * 0.35),
           v > 3 ? 4.5 : 1.8,
         )) {
           const a = wrap(Math.atan2(b.x - t.x, b.z - t.z) - b.yaw);

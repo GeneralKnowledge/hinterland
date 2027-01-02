@@ -6,6 +6,7 @@ import { COATS as KEPT } from './farmyard.js';
 import { Bodies } from './bodies.js';
 import { among, fright, calm, TEMPER, wrap } from './kin.js';
 import { hash } from './random.js';
+import { within } from './paces.js';
 import { own } from './herds.js';
 
 const cap = (v, a, b) => Math.min(b, Math.max(a, v)),
@@ -72,13 +73,13 @@ export const COATS = {
 };
 // share of the setts' woods, how many more than one, sees, flees, speed
 const WOODS = {
-  jackal: [0, 2, 26, 12, 10],
-  roe: [0.4, 2, 32, 16, 11],
-  elk: [0.07, 5, 45, 22, 9],
-  auroch: [0.06, 6, 24, 9, 8],
-  marten: [0.06, 1, 14, 7, 6],
-  wildcat: [0.05, 1, 18, 10, 9],
-  lynx: [0.03, 1, 35, 18, 11],
+  jackal: [0, 2, 26, 12, 13.5],
+  roe: [0.4, 2, 32, 16, 16],
+  elk: [0.07, 5, 45, 22, 14],
+  auroch: [0.06, 6, 24, 9, 11],
+  marten: [0.06, 1, 14, 7, 9],
+  wildcat: [0.05, 1, 18, 10, 12],
+  lynx: [0.03, 1, 35, 18, 16],
 };
 const pickOf = r => Object.keys(WOODS).find(k => (r -= WOODS[k][0]) < 0);
 const MANY = {
@@ -386,7 +387,7 @@ export class Small {
           b.goes = true;
           b.hole = w.holes.reduce((a, h) => (far(h, b) - 0.7 * far(h, who) < far(a, b) - 0.7 * far(a, who) ? h : a)); // prettier-ignore
         }
-        v = 8;
+        v = 12;
         yaw = way(b, b.hole) + (far(b, b.hole) > 4 ? 0.7 * Math.sign(Math.sin(this.t * 5 + b.seed * 9)) : 0);
         low = 0;
         if (far(b, b.hole) < 0.5) {
@@ -425,7 +426,7 @@ export class Small {
         sit = b.up ? 1 : 0;
         low = b.up ? 0 : 0.95 + 0.06 * Math.sin(this.t * 14 + b.seed * 9);
       }
-      b.v = to(b.v, v, dt * (v > 3 ? 7 : 12));
+      b.v = within(b, to(b.v, v, dt * (v > 3 ? 7 : 12)), dt);
       b.yaw += wrap(yaw - b.yaw) * (1 - Math.exp(-dt * (v > 3 ? 11 : 6)));
       b.x -= Math.sin(b.yaw) * b.v * dt;
       b.z -= Math.cos(b.yaw) * b.v * dt;
@@ -606,7 +607,7 @@ export class Small {
   #nest(p) {
     const x = Math.round(p.x),
       z = Math.round(p.z);
-    if (hash(x, z, 1001) > 0.75) return null;
+    if (!p.sure && hash(x, z, 1001) > 0.75) return null; // sure: there are some, and not only a hole
     return Array.from({ length: 2 + Math.floor(5 * hash(x, z, 1002)) }, (_, i) => this.#beast('rat', p.x, p.y ?? this.land.h(p.x, p.z), p.z, R(0, 6.28), { p, in: R(0, 6), goal: null, size: 0.75 + 0.45 * hash(x + i, z, 1003), coat: hash(x, z + i, 1004) < 0.65 ? 0 : hash(x, z + i, 1005) < 0.6 ? 1 : 2 })); // prettier-ignore
   }
   // Out after dusk, a few by day: a dash, a stop to sniff or to sit up, another dash, never far from the hole. Whoever comes near sends it home.
@@ -671,7 +672,7 @@ export class Small {
       b.goal = null;
     }
     if (b.run) {
-      v = 13;
+      v = 19;
       yaw = way(b, b.run.from) + Math.PI + 0.9 * Math.sign(Math.sin(t * 2.3 + b.seed * 9)) * +(Math.sin(t * 4.1 + b.seed * 20) > 0); // prettier-ignore
       low = 0;
       if ((b.run.left -= v * dt) < 0) {
@@ -707,7 +708,7 @@ export class Small {
       sit = b.alert ? 1 : 0;
       low = b.alert ? 0 : 0.95;
     }
-    b.v = to(b.v, v, dt * (v > 3 ? 6 : 10));
+    b.v = within(b, to(b.v, v, dt * (v > 3 ? 6 : 10)), dt);
     b.yaw += wrap(yaw - b.yaw) * (1 - Math.exp(-dt * (v > 3 ? 9 : 5)));
     b.x -= Math.sin(b.yaw) * b.v * dt;
     b.z -= Math.cos(b.yaw) * b.v * dt;

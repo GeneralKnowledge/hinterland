@@ -6,12 +6,15 @@
 //     'falls'             somebody with coin on the other one: { n } for going down tonight, half of it now
 //     'knows'             a friend, about tonight's other one: { foe, of: [what is so about them] }
 //     'back'              they did not go down: whoever paid them wants it back, { n }. 'pays': they did, and here is the rest
+//     'turn'              whose turn it is with the water, the sand or the pot is known to everybody: { what } (pitday.js)
+//     'did'               it was theirs, and somebody else has done it: { what }
 //     'after'             whoever they have boxed tonight: { won: whether whoever plays has, how: 'hand' | 'spits' | 'laughs' }
 //   settled(b)            their bout is over (pit.js)
 //   had(kind)             it has been said. falls(yes), gives(), stays(), moves(), beat(id, won), hand(id, yes): and what was answered
 //   lies down to sleep:   nightly(): whoever lost to them, or has heard the coin, makes up their mind. wakes(how): 'grabs' | 'shouts' | 'still': they have woken, and somebody stands there
 // In pit.s.calls, plain data; no chance but by who it is and which day.
 import { hash } from './random.js';
+import { JOBS, WORK } from './pitday.js';
 
 const { min, max, floor } = Math,
   num = id => [...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e6, 7),
@@ -78,6 +81,13 @@ export class Calls {
       return { kind: 'after', id: last.foe, won: last.won, how: this.#how(last.foe) };
     }
     if (hour > 0.47) return null;
+    const { work } = back;
+    if (work.s.missed && free('did')) {
+      const id = work.s.who[work.s.missed];
+      if (well(id)) return { kind: 'did', id, what: work.s.missed };
+    }
+    const mine = JOBS.find(j => work.who[j] === 'you' && work.left[j] > 0.5);
+    if (mine && hour > 0.055 && hour < WORK[mine].due - 0.03 && !work.hands && free('turn') && best) return { kind: 'turn', id: this.#sorted(-1).find(well) ?? best, what: mine }; // prettier-ignore
     if (best && back.likes(best, 'you') > 0.25 && !s.had.shows && back.you.worn < 0.6 && hour < 0.44 && well(best)) return { kind: 'shows', id: best }; // prettier-ignore
     if (worst && hour > 0.24 && back.likes(worst, 'you') < -0.25 && this.#since('place') > 2 && well(worst)) return { kind: 'place', id: worst }; // prettier-ignore
     if (open && foe && hour > 0.3 && !s.deal && this.#since('falls') > 3) {
@@ -159,6 +169,19 @@ export class Calls {
     const [by] = this.#sorted(1);
     if (by && !back.s.plans.some(q => q.to === 'you')) back.s.plans.push({ by, to: 'you', what: 'hand', for: deal.by }); // prettier-ignore
     return false;
+  }
+  // Somebody has done their work, and is told what that is worth: a coin, a word, or nothing.
+  owns(id, how) {
+    const { back, pit } = this,
+      p = pit.person(id);
+    back.work.s.missed = null;
+    if (how === 'coin' && p && back.purse.coin >= 1) ((back.purse.coin -= 1), (p.coin += 1));
+    back.turns(id, 'you', { coin: 0.14, word: 0.05 }[how] ?? -0.12);
+  }
+  // They say at once that they will not do it: then it is somebody else's from now on, and nobody has waited.
+  wont(what) {
+    const { work } = this.back;
+    work.gives(what);
   }
   // Somebody wants their place at the table. Whoever stays has made one enemy more of an enemy, and the others have seen it.
   stays(id) {

@@ -10,8 +10,10 @@
 //   you                    { worn, hurt, sick, skill, strong, tough, quick, today: how much training there has been }: rests over night. trains(what, with), eats(purse), bathes()
 //   clears(n)              so much of s.you.debt is paid
 //   news                   what whoever plays wakes up to: [{ what, by, to, stopped }], until it is read
+//   work                   what there is to do there every day, and who does it (pitday.js). washes(), eats(hour), tidies(): a morning, as far as it is worth anything
 // In s.back (Pit), plain data.
 import { hash } from './random.js';
+import { Chores, FOUL } from './pitday.js';
 
 const { min, max, floor, exp, round } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
@@ -39,6 +41,7 @@ export class Back {
       news: [],
       you: null,
     };
+    this.work = new Chores(this);
   }
   r() {
     return this.pit.r();
@@ -90,6 +93,7 @@ export class Back {
     for (const p of s.plans) this.#comes(p, day);
     s.barred = false;
     this.#body();
+    this.work.dawn(day, pit.s.night?.bouts.length ?? 2);
     this.#kept(day);
     this.#takers();
     // and what somebody lies awake over tonight
@@ -187,7 +191,8 @@ export class Back {
   // For boxing.js.
   get dials() {
     const { you: y } = this,
-      fed = y.ate ? 0 : 0.12;
+      // bread that is paid for and has not been eaten is of no use to anybody
+      fed = !y.ate || (y.had && !y.had.length) ? 0.12 : 0;
     return { skill: y.skill, strong: y.strong, tough: y.tough, quick: y.quick, heart: 0.75, bold: 0.6, tall: 1, worn: min(0.9, y.worn + 0.25 * y.sick + fed), wind: clamp(1 - 0.35 * y.sick - 0.1 * y.today - fed), hurt: { ...y.hurt } }; // prettier-ignore
   }
   // What a bout has left of them. m: one of Bout.men
@@ -199,10 +204,18 @@ export class Back {
   }
   #body() {
     const { you: y, s } = this,
-      well = y.ate ? 1 : 0.5;
-    y.worn = round(100 * y.worn * (1 - 0.6 * well)) / 100;
+      well = y.ate ? 1 : 0.5,
+      // what is open closes sooner on whoever has washed, and later where the sand is foul. had: undefined on a day that nobody has lived through
+      clean = !y.had || (y.washed ? 1.15 : 0.75) * (this.work.sand > FOUL ? 0.75 : 1);
+    y.worn = round(100 * y.worn * (1 - (y.tidy ? 0.68 : 0.6) * well)) / 100;
     for (const k in y.hurt)
-      if ((y.hurt[k] -= (/hand/.test(k) ? 0.13 : /eye/.test(k) ? 0.35 : 0.24) * well) < 0.05)
+      if (
+        (y.hurt[k] -=
+          (/hand/.test(k) ? 0.13 : /eye/.test(k) ? 0.35 : 0.24) *
+          well *
+          (/cut|brow|cheek/.test(k) ? +clean : 1)) < 0.05
+      )
+        // prettier-ignore
         delete y.hurt[k];
     y.sick = max(0, y.sick - 0.6);
     // what they paid for yesterday; without coin there is bread anyway, and it is written down
@@ -211,17 +224,28 @@ export class Back {
       if (y.ate) ((this.purse.coin -= BOARD), (this.pit.s.house.coin += BOARD));
       else this.pit.s.you.debt = (this.pit.s.you.debt ?? 0) + BOARD;
     }
-    Object.assign(y, { today: 0, gave: [], bathed: false });
+    Object.assign(y, { today: 0, gave: [], bathed: false, washed: false, tidy: false, had: [] });
     s.news = s.news.slice(-6);
   }
-  // An hour or two of it. what: one of LEARNS; with: somebody to spar with. Returns how much came of it, 0 if they have had enough for today.
-  trains(what, id) {
+  // Whether there is anything in them for today: what trains() would say no to.
+  get spent() {
+    const { you: y } = this;
+    return y.sick > 0.5 ? 'sick' : y.worn > 0.8 ? 'worn' : y.today >= 3 ? 'enough' : null;
+  }
+  // An hour or two of it. what: one of LEARNS; with: somebody to spar with; well: how it went, 1 as it does for most, 0 as if they had not been there.
+  // Returns how much came of it, 0 if they have had enough for today.
+  trains(what, id, well = 1) {
     const { you: y } = this,
       [k, n] = LEARNS[what];
-    if (y.today >= 3 || y.sick > 0.5 || y.worn > 0.8) return 0;
+    if (this.spent) return 0;
     y.today++;
     const by =
-      n * (y.ate ? 1 : 0.5) * (1 - y[k] / TOPS[k]) * 1.8 * (id ? 0.7 + 0.6 * this.pit.dials(id).skill : 1);
+      n *
+      (y.ate ? 1 : 0.5) *
+      (1 - y[k] / TOPS[k]) *
+      1.8 *
+      (id ? 0.7 + 0.6 * this.pit.dials(id).skill : 1) *
+      clamp(well, 0, 1.5);
     y[k] = round(min(TOPS[k], y[k] + by) * 1000) / 1000;
     if (id) {
       this.turns(id, 'you', 0.04);
@@ -230,12 +254,36 @@ export class Back {
     }
     return by;
   }
+  // Gives false if they have, or 'dry' if there is no water for it.
   bathes() {
     const { you: y } = this;
     if (y.bathed) return false;
-    y.bathed = true;
+    if (!this.work.draws(0.25)) return 'dry';
+    y.bathed = y.washed = true;
     y.worn = round(75 * y.worn) / 100;
     return true;
+  }
+  // Face, arms, and what is open. Gives the same.
+  washes() {
+    const { you: y } = this;
+    if (y.washed) return false;
+    if (!this.work.draws(0.06)) return 'dry';
+    return (y.washed = true);
+  }
+  // They sit down to eat. Once in the morning, out of what there was yesterday, and once from noon on. Gives null if they have, or what it was:
+  //   'bread' in the morning, 'hot', 'cold' when nobody has cooked, or 'thin' for whoever has not paid
+  eats(hour) {
+    const { you: y } = this,
+      when = hour < 0.24 ? 'morning' : 'noon';
+    y.had ??= [];
+    if (y.had.includes(when)) return null;
+    y.had.push(when);
+    return !y.ate ? 'thin' : when === 'morning' ? 'bread' : this.work.cooked ? 'hot' : 'cold';
+  }
+  // Their own straw shaken up, and what is under it put back.
+  tidies() {
+    const { you: y } = this;
+    return !y.tidy && (y.tidy = true);
   }
 
   // Of what whoever plays owes the house (s.you.debt), so much is paid. Returns what is left of it; at nothing the door to the street is a door.

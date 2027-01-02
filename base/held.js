@@ -19,7 +19,7 @@
 // }
 import * as THREE from 'base/vendor/three.module.min.js';
 import { Mason } from './blocks.js';
-import { WOOD, IRON, STRAW } from './homes.js';
+import { WOOD, IRON, STRAW, EARTH } from './homes.js';
 import { TOOLS, drum, wicker } from './homestead.js';
 import { stick, put, rag } from './goods.js';
 import { hash } from './random.js';
@@ -114,6 +114,43 @@ export const THINGS = {
       b.block(0, -0.12, 0, 0.32, 0.25, 0.27, { mat: 9, ...no, course: -1, seed: 0.4, tx: 0.78, tz: 0.8 });
     },
     grips: [{ at: [0, 0, 0], r: 0.0145 }],
+    end: [0, 0, 0],
+  },
+  // what hangs on a chain to be hit: the hook it hangs from is at 0, and the chain runs along y
+  punchbag: {
+    build(b) {
+      drum(b, [0, -2.42, 0], [0, -1.28, 0], 0.21, { ...rag(9), seed: 0.4, ...no }, 11);
+      for (const y of [-2.3, -1.95, -1.55])
+        drum(b, [0, y, 0], [0, y + 0.03, 0], 0.217, { ...rag(11), ...no }, 11);
+      b.block(0.12, -1.85, -0.18, 0.2, 0.17, 0.06, { ...rag(5), roll: 0.2, ...no }); // where it burst
+      for (let y = -1.28; y < 0; y += 0.1) b.block(0, y, 0, 0.035, 0.085, 0.02, { ...I, yaw: (Math.round(-y * 10) % 2) * 1.57 }); // prettier-ignore
+    },
+    grips: [],
+    end: [0, -1.8, 0],
+  },
+  // what is swept together: sand that has gone dark, straw, a tooth perhaps. Made smaller as there is less of it
+  sweepings: {
+    build(b) {
+      for (let i = 0; i < 9; i++) {
+        const h = q => hash(i, q, 1943),
+          a = i * 2.4,
+          r = 0.34 * Math.sqrt(i / 9);
+        drum(b, [Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * r, 0.014 + 0.014 * h(1), Math.sin(a) * r], 0.11 + 0.08 * h(2), { mat: EARTH, seed: 0.05 + 0.15 * h(3), ...no, thin: 0.6 }, 9); // prettier-ignore
+      }
+      for (let i = 0; i < 11; i++) {
+        const h = q => hash(i, q, 1944),
+          a = 6.3 * h(1),
+          r = 0.42 * h(2);
+        stick(b, [Math.cos(a) * r, 0.022, Math.sin(a) * r], [Math.cos(a) * r + 0.2 * (h(3) - 0.5), 0.034, Math.sin(a) * r + 0.2 * (h(4) - 0.5)], 0.005, { ...T, seed: h(5) }); // prettier-ignore
+      }
+    },
+    grips: [],
+    end: [0, 0, 0],
+  },
+  // water from above, as wide as a barrel
+  waterround: {
+    build: b => drum(b, [0, -0.02, 0], [0, 0, 0], 0.3, { ...rag(8), seed: 0.7, ...no }, 14),
+    grips: [],
     end: [0, 0, 0],
   },
   // for people who are not to be killed with it: as long as an arm, and wound in rag

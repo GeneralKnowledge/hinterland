@@ -580,6 +580,7 @@ export class Pit {
       for (let i = 0; i < 4; i++) this.#regular();
       return this.dawn();
     }
+    this.back.work.tick(h);
     if (this.seen) return; // everything else waits for the two in the ring
     if (night && night.day < day) for (const b of night.sport ? [...night.bouts, night.sport] : night.bouts) this.settle(b); // prettier-ignore
     if (s.late) {

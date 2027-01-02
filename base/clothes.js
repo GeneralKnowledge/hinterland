@@ -1,7 +1,7 @@
 // What everybody wears, made at home and by hand: from who somebody is (their work, their means, their family, the weather where they live) and from their own
 // number, so that the same person is dressed the same wherever they are met. Nothing here draws: crowd.js has the pieces, glsl-folk.js the cloth.
 import { hash } from './random.js';
-import { FINERY, HAT, ROBE, SUIT, WIG, heeds, styled } from './looks.js';
+import { BAG, FINERY, HAT, ROBE, SUIT, WIG, heeds, styled } from './looks.js';
 
 // A piece each, or something about how one is coloured; one bit each. In crowd.js piece number i has bone 50 + i.
 export const KIT = {
@@ -20,6 +20,7 @@ export const KIT = {
   strips: 4096, // of cloth wound round the shins
   theirs: 8192, // the second colour is that of their people
   stripped: 16384, // to the waist, for a fight
+  bag: 32768, // times one of BAG (bags.js), up to 7: what they have with them at their side or over a shoulder
 };
 // All of it as one number.
 export function told(o) {
@@ -89,6 +90,46 @@ const NEEDS = {
   reckoner: [0, 0, 0, 0, 0.7, 0.9, 0.45, 0, 0.8],
   child: [0.05, 0, 0.3, 0.12, 0.1, 0, 0, 0.1, 0.3],
 };
+// What somebody has at their side or over a shoulder on an ordinary day, [kind, how many of a hundred of them]; on the road more have something (onTheRoad below).
+const BAGS = {
+    gatherer: { cloth: 35, wallet: 8 },
+    woodcutter: { scrip: 12, cloth: 12 },
+    farmer: { cloth: 10, wallet: 8 },
+    carrier: { wallet: 20, cloth: 15, roll: 6 },
+    porter: { wallet: 12 },
+    trader: { scrip: 35, wallet: 10 },
+    merchant: { scrip: 45 },
+    hawker: { scrip: 25, wallet: 25 },
+    hunter: { scrip: 40, pilgrim: 12, roll: 8 },
+    fisher: { cloth: 22 },
+    healer: { scrip: 40, cloth: 35 },
+    reckoner: { scrip: 45 },
+    beggar: { wallet: 30, cloth: 20, roll: 12 },
+    faithful: { cloth: 15, pilgrim: 8 },
+    post: { scrip: 100 },
+  },
+  ROAD = { cloth: 26, scrip: 24, wallet: 20, roll: 17, pilgrim: 13 };
+// Which of them it is, for q from 0 to 1.
+const picked = (kinds, q) => {
+  let n = 0;
+  for (const k in kinds) if (100 * q < (n += kinds[k])) return BAG[k];
+  return BAG.none;
+};
+// Somebody who walks from one place to another: four of ten have it on their back, and the rest at their side. Comes back as [whether it is on the back, one of BAG].
+export function onTheRoad(id) {
+  const back = hash(id, 86, 1561) < 0.4;
+  return [back, back ? BAG.none : picked(ROAD, hash(id, 87, 1561))];
+}
+const bagOf = kit => Math.floor(kit / KIT.bag) % 8;
+// The same clothes with something else at their side. fit: as outfit() gives it. What comes back is kept, so it may be asked for in every frame.
+const slung = new WeakMap();
+export function withBag(fit, bag) {
+  if (!fit || bag === undefined || bagOf(fit[0]) === bag || fit[0] & (KIT.cloak | KIT.shawl | KIT.stripped))
+    return fit;
+  let l = slung.get(fit);
+  if (!l) slung.set(fit, (l = []));
+  return (l[bag] ??= [fit[0] + (bag - bagOf(fit[0])) * KIT.bag, ...fit.slice(1)]);
+}
 // What kind of hat somebody has who has one, by what they do all day, [kind, how many of a hundred of them]. Whoever is left over keeps the plain cap.
 // city: only where a hatter lives, in a city. Their shapes are in tailoring.js.
 const HATS = {
@@ -339,6 +380,9 @@ export function outfit(
   if (pieces & (FINERY.crown | FINERY.circlet | FINERY.plume)) kit &= ~HEAD;
   if (pieces & (FINERY.mantle | FINERY.chain | FINERY.badge | FINERY.sash | FINERY.braid))
     kit &= ~(KIT.cloak | KIT.shawl | KIT.cowl);
+  // under a cloak nobody would see it, and a strap does not go over a court's finery
+  if (!armed && !young && !grand && !law && !suit && !(kit & (KIT.cloak | KIT.shawl)) && !(pieces & (FINERY.mantle | FINERY.chain | FINERY.sash)))
+    kit += KIT.bag * picked(BAGS[office] ?? BAGS[trade] ?? { cloth: 6, scrip: 5 }, h(86)); // prettier-ignore
   if (pieces & FINERY.ruff) kit &= ~(KIT.cowl | KIT.shawl | KIT.kerchief);
   if (h(40) < (armed ? 0.6 : trade === 'leader' ? 0.7 : 0.38)) kit |= KIT.theirs;
   const o = {

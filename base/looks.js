@@ -26,6 +26,8 @@ export const FINERY = {
   spaulder: 131072, // one shoulder of iron, from somebody who had two
   burnt: 262144, // a crown of charred sticks, still glowing at the tips
 };
+// What somebody has with them at their side or over a shoulder (bags.js), as three bits of `fit` from KIT.bag on. pilgrim: a scrip, and a gourd to drink from.
+export const BAG = { none: 0, scrip: 1, cloth: 2, wallet: 3, roll: 4, pilgrim: 5 };
 export const CUT = { short: 1, long: 2, ring: 3, thin: 4, none: 5 }, // ring: bald but for the sides; thin: it has begun to go
   BEARD = { none: 0, stubble: 1, full: 2, point: 3, lip: 4, great: 5 }, // lip: only that, great: down to the breast
   FORMS = ['full', 'point', 'lip', 'great'],

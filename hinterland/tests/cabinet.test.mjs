@@ -74,18 +74,23 @@ test('their ways hang together, stay inside, and never run through one another',
   }
 });
 test('people collect by themselves: they find, swap, pay for what they lack, and leave it to somebody', () => {
-  const g = game(3, 30),
-    { trade } = g.roads,
-    K = trade.collectors,
-    deeds = [];
-  trade.ledger.hears('test', e => deeds.push(e));
-  trade.advance(260);
-  const all = Object.entries(K.s),
-    name = id => trade.node[id]?.name ?? 'somewhere';
-  assert.ok(all.length > 3 && all.length < 60, `${all.length} collect`);
-  assert.equal(wrong(K.s), null);
-  assert.ok(deeds.some(e => e.kind === 'began a collection'));
-  const [id, c] = all.find(([id]) => K.is(id)?.coin > 20 && K.lacks(id).length),
+  // a world in which one of them has coin to spare and still lacks something
+  let trade, K, deeds, found;
+  for (let seed = 3; seed < 15 && !found; seed++) {
+    ({ trade } = game(seed, 30).roads);
+    K = trade.collectors;
+    const l = (deeds = []);
+    trade.ledger.hears('test', e => l.push(e));
+    trade.advance(260);
+    const all = Object.entries(K.s);
+    assert.ok(all.length > 3 && all.length < 60, `${all.length} collect`);
+    assert.equal(wrong(K.s), null);
+    assert.ok(deeds.some(e => e.kind === 'began a collection'));
+    found = all.find(([id]) => K.is(id)?.coin > 20 && K.lacks(id).length);
+  }
+  assert.ok(found, 'nobody who collects has coin to spare');
+  const name = id => trade.node[id]?.name ?? 'somewhere',
+    [id, c] = found,
     p = K.is(id),
     k = K.lacks(id)[0],
     o = caught(k, { size: 1.1, day: 260 }),

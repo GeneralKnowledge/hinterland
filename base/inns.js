@@ -8,6 +8,9 @@
 //     well the house is looked after, help: 0..2 who serves and who sees to the animals, host: { name, age, since }, guards: [{ name, since, why }],
 //     store: { casks, beer, grain, wood, food, hay, coin }, brew: [day, ...], beds: { day, fine, bed, barn, shed }, took: { what: coin, lately }, inn: tavern.js's,
 //     storm, snowed: a night when it snows, and what is left of the last (snowed.js) }
+//     own: { dear: what it costs, 1 as everywhere, beer: how good hers is, there: the last day on which somebody opened up, folk: who works for a bed and no wages,
+//     last: what was in the box yesterday, share: what part of what is left over goes to whoever owns the walls }, only where
+//     whoever plays is the host. Then nobody brews or mends by themselves, and nobody sends the rest to a sister; everything else goes on by the same rules
 // Whoever has stopped there has p.inn: the crossing's id, until they go on. Nobody starts anything in her yard.
 import { Tavern } from './tavern.js';
 import { Snowed } from './snowed.js';
@@ -47,7 +50,11 @@ export class Inn {
   }
   // How much of a crowd there is in the evenings: drovers, pedlars and whoever else is on foot come where the carts come.
   get comes() {
-    return Math.min(1, 0.32 * this.w.seen);
+    const { own } = this.w,
+      n = Math.min(1, 0.32 * this.w.seen);
+    if (!own) return n;
+    const open = own.there >= Math.floor(this.trade.day) ? 1 : this.w.help ? 0.7 : 0; // somebody has to draw it
+    return Math.min(1, n * open * own.beer * (2 - own.dear));
   }
   get open() {
     return this.w.since !== null && this.w.shut === null;
@@ -55,6 +62,7 @@ export class Inn {
   // from: the place whose people pay it; without one somebody has already handed it over
   take(n, of, from) {
     const { w } = this;
+    n *= (from && w.own?.dear) || 1;
     if (from) n = this.trade.purses.gives(from, w.store, n);
     else w.store.coin += n;
     w.took[of] = (w.took[of] ?? 0) + n;
@@ -97,6 +105,8 @@ export class Inn {
       S.casks = Math.max(0, S.casks - Math.ceil(men / 15));
       return;
     }
+    // too dear, or nobody at the door: then it is not far to the next place
+    if (w.own && (r() < 1.4 * (w.own.dear - 1) || r() > 0.1 + 1.25 * w.kept || (!w.help && w.own.there < Math.floor(trade.day) - 1))) return;
     p.inn = this.id;
     trade.sickness.sleeps(p, this.id);
     p.camp = false;
@@ -148,7 +158,7 @@ export class Inn {
     // her own beer, three days in the barn
     S.casks += w.brew.filter(d => d <= day).length;
     w.brew = w.brew.filter(d => d > day);
-    if (S.grain >= 0.8 && S.wood >= 0.3 && S.casks + w.brew.length < 5) {
+    if (!w.own && S.grain >= 0.8 && S.wood >= 0.3 && S.casks + w.brew.length < 5) {
       S.grain -= 0.8;
       S.wood -= 0.2;
       w.brew.push(day + 3);
@@ -159,12 +169,12 @@ export class Inn {
     // hens, a garden, and whatever the guards bring home
     S.food = Math.min(3, S.food + (w.help ? [0.4, 0.6, 0.7, 0.35][season] : 0.2));
     // everybody's wages, and nails, candles and straw
-    const costs = 1.4 * w.guards.length + 1.6 * w.help + 1.8;
+    const costs = 1.4 * w.guards.length + 1.6 * Math.max(0, w.help - (w.own?.folk ?? 0)) + 1.8;
     if (S.coin >= costs) {
       trade.purses.gives(this.purse, S, -costs);
       w.lean = Math.max(0, w.lean - 2);
-      w.kept = Math.min(1, w.kept + 0.01);
-      if (w.help < 2 && S.coin > 30 && r() < 0.15) w.help++;
+      w.kept = w.own ? Math.max(0, w.kept - 0.012) : Math.min(1, w.kept + 0.01);
+      if (!w.own && w.help < 2 && S.coin > 30 && r() < 0.15) w.help++;
     } else {
       // The help goes first. Nobody has ever seen one of the guards ask for money.
       w.lean++;
@@ -172,11 +182,15 @@ export class Inn {
       trade.purses.gives(this.purse, S, -1);
       if (w.lean > 6 && w.help > 0 && r() < 0.2) w.help--;
     }
-    if (S.coin > 90) trade.purses.gives(this.purse, S, -0.2 * (S.coin - 90)); // a sister in the city has the rest
+    if (w.own) {
+      const more = S.coin - (w.own.last ?? S.coin);
+      if (more > 0) trade.purses.gives(this.purse, S, -(w.own.share ?? 0.75) * more);
+      w.own.last = S.coin;
+    } else if (S.coin > 90) trade.purses.gives(this.purse, S, -0.2 * (S.coin - 90)); // a sister in the city has the rest
     for (const k in w.took) w.took[k] *= 0.93;
     this.tavern.dawn();
     // years
-    if (day % YEAR === 0) {
+    if (day % YEAR === 0 && !w.own) {
       w.host.age++;
       if (w.host.age > 68 && r() < 0.05 * (w.host.age - 68)) this.#heir(day);
     }
@@ -192,12 +206,17 @@ export class Inn {
     if (who === 'host') return this.#heir(day);
     if (w.guards[who]) w.guards[who] = { name: trade.name('inns', w.guards.map(o => o.name)), since: day, why: WHY[Math.floor(WHY.length * trade.r('inns'))] }; // prettier-ignore
   }
-  #heir(day) {
+  // Somebody else is the host from today. to: { name, age }, or whoever is found.
+  passes(to) {
+    delete this.w.own;
+    this.#heir(Math.floor(this.trade.day), to);
+  }
+  #heir(day, to) {
     const { trade, w } = this,
       was = w.host.name;
     w.host = {
-      name: trade.name('inns', [was]),
-      age: 46 + Math.floor(10 * trade.r('inns')),
+      name: to?.name ?? trade.name('inns', [was]),
+      age: to?.age ?? 46 + Math.floor(10 * trade.r('inns')),
       since: day,
       after: was,
     };
@@ -207,6 +226,7 @@ export class Inn {
     const { trade, w } = this;
     w.shut = day;
     w.brew = [];
+    delete w.own;
     for (const o of [w.store, ...this.tavern.s.folk]) trade.purses.gives(this.purse, o, -o.coin);
     trade.note('inn shut', this.at, { who: w.host.name, what: this.name, w: 1 });
   }
@@ -249,6 +269,13 @@ export class Inns {
     e.inn = new Inn(trade, e.at, w);
     trade.purses.gives(e.inn.purse, w.store, 60);
     if (!ago) trade.note('inn opened', e.at, { who: w.host.name, what: e.at.name, w: 1 });
+  }
+  // Somebody takes the shutters down from a house that stands empty. Gives the inn, or null where there is none.
+  opens(id) {
+    const e = [...this.all.values()].find(e => e.at.id === id);
+    if (!e || e.inn?.open || e.w.since === null) return null;
+    this.#begin(e);
+    return e.inn;
   }
   // For whoever is on the road and wants a bed: every house that is open, { id, name, x, z, door: [x, z], free(kind), bed(kind, purse) }.
   get list() {

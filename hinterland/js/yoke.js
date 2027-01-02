@@ -75,7 +75,8 @@ export class Yoke {
     return this.city.squares?.[0];
   }
   gathers(day = this.city.now) {
-    return !!this.now && !!this.city.trade.conquest.gathers(this.city.side, day);
+    // not while a great funeral has the market
+    return !!this.now && !this.city.funerals?.R && !!this.city.trade.conquest.gathers(this.city.side, day);
   }
   // Where somebody is on such a night: theirs go round the fire, and some of the others stand behind them, because it was said that they should.
   spot(m, k, part, from, at) {

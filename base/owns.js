@@ -85,6 +85,7 @@ export class Owns {
     this.last = [a, b];
     for (const kind in this.from) this.from[kind].renamed?.(a, b);
     this.trade.homeagain?.renamed(a, b);
+    this.trade.evidence?.renamed(a, b);
     this.trade.follows?.renamed(a, b);
     // and it is the same bad leg (wounds.js)
     for (const o of [this.trade.s.bodies?.of, this.trade.s.bodies?.by]) if (o?.[a]) ((o[b] ??= o[a]), delete o[a]); // prettier-ignore

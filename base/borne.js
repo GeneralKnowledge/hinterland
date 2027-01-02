@@ -131,7 +131,7 @@ export class Borne {
     p.count = max(0, (p.count ?? 0) - l.length);
     p.wait = max(p.wait ?? 0, 1);
     trade.lies.sheds(p, TIERS);
-    const e = trade.note('carried in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, n: l.length, why: because(...l.map(m => m.why)), w: 1 }); // prettier-ignore
+    const e = trade.note('carried in', n, { by: m0(l).side ?? p.side, to: id, name: m0(l).n, soul: m0(l).mind ?? m0(l).i, n: l.length, why: because(...l.map(m => m.why)), w: 1 }); // prettier-ignore
     for (const m of l) this.#beds(p, m, id, e);
     return true;
   }
@@ -270,7 +270,7 @@ export class Borne {
       const n = trade.node[b.at];
       if (b.dies) {
         s.dead++;
-        const e = trade.note('died of wounds', n, { by: b.side, to: b.at, name: b.m.n, why: because(b.why), w: 1 }); // prettier-ignore
+        const e = trade.note('died of wounds', n, { by: b.side, to: b.at, name: b.m.n, soul: b.m.mind ?? b.m.i, why: because(b.why), w: 1 }); // prettier-ignore
         this.#buries(b.m, b.from, b.side, b.was, n, e?.id);
         trade.honours.dies(b.side, b.m, n);
       } else {

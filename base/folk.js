@@ -189,7 +189,14 @@ export class Folk {
       }
       for (const a of this.s.asks)
         if (a.kind === 'dear' && a.node === o.node && !a.over && this.needs.price(o.node, 'food') < 1.3) this.needs.end(a, by === 'you' ? 'you' : 'other'); // prettier-ignore
-      trade.note('hoard found', node, { by, to: o.node, name: owner?.name, why: because(o.e), w: 1 });
+      trade.note('hoard found', node, {
+        by,
+        to: o.node,
+        name: owner?.name,
+        soul: owner?.id,
+        why: because(o.e),
+        w: 1,
+      });
     } else if (o.holds === 'loot') {
       const q = this.person(o.from);
       if (q && !q.gone) q.coin += o.n;
@@ -205,7 +212,7 @@ export class Folk {
       }
       for (const a of this.s.asks) if (a.kind === 'who' && a.thief === o.who && !a.over) this.needs.end(a, by === 'you' ? 'you' : 'other'); // prettier-ignore
       if (owner) trade.owns.settles(owner.id, o.from);
-      trade.note('thief found', node, { by, to: o.node, name: owner?.name, w: 1 });
+      trade.note('thief found', node, { by, to: o.node, name: owner?.name, soul: owner?.id, w: 1 });
     }
     o.n = 0;
     o.holds = 'nothing';

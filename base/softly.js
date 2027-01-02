@@ -41,7 +41,7 @@ export class Softly {
   }
   #note(kind, o) {
     const { court } = this;
-    return court.trade.note(kind, court.trade.node[court.seat], { to: court.side, ...o });
+    return court.trade.note(kind, court.trade.node[court.seat], { to: court.side, ...court.names(o), ...o });
   }
 
   // How many go without, 0..1: those before the gates, and everybody when bread is dear.

@@ -110,10 +110,11 @@ export class Befalls {
     const woke = hands === 'took' && trade.happens?.wakes(from, p, g); // a goose, say (happens.js)
     if (woke) return woke;
     const seen = this.r() < needs.people.watched(from),
+      saw = hands === 'took' && seen ? trade.some(from, 1).filter(id => id !== p.id) : [],
       carry = hands === 'gave' && seen;
     needs.put(from, g, -n);
     if (!carry) needs.put(to, g, n);
-    return trade.note(hands === 'took' ? 'helped themselves' : 'gave away', trade.node[from], { node: from, to, what: g, n, by: p.id, name: p.name, ...(!seen && { quiet: true }), ...(carry && { carry: true }), why: because(why), w: 0 }); // prettier-ignore
+    return trade.note(hands === 'took' ? 'helped themselves' : 'gave away', trade.node[from], { node: from, to, what: g, n, by: p.id, name: p.name, ...(!seen && { quiet: true }), ...(saw.length && { saw }), ...(carry && { carry: true }), why: because(why), w: 0 }); // prettier-ignore
   }
   // p goes to another place for some, and pays for them there, as many as they can.
   buys(g, from, to, p, why = null, n = 3) {

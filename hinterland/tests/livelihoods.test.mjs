@@ -65,10 +65,10 @@ test('whoever works with something sharp goes to a smith when it is blunt, and g
     all = t.purses.all;
   for (const o of benches()) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
   days(50);
-  const l = shops.blunt;
+  const l = shops.lacking('smith');
   assert.ok(l.length > 3, `${l.length} have something blunt`);
   const w = shops.busy(l[0].i)[0];
-  shops.sharp(l[0].i);
+  shops.fitted(l[0].i, 'smith');
   assert.ok(shops.busy(l[0].i)[0] > w, 'it goes better with a new one');
   assert.equal(shops.sells('smith', 3, 18, { name: 'Tam' }), false);
   for (const o of benches()) (delete o.b.yours, (o.b.shelf = 6));
@@ -78,7 +78,7 @@ test('whoever works with something sharp goes to a smith when it is blunt, and g
   assert.ok(Math.abs(benches().reduce((n, o) => n + o.b.till, 0) - till - 18) < 0.01);
   t.purses.take('hartholm', 18); // the one from the farm brought it
   days(10);
-  assert.ok(shops.blunt.length < l.length / 2, 'and now they have come for theirs');
+  assert.ok(shops.lacking('smith').length < l.length / 2, 'and now they have come for theirs');
   assert.ok(b && M.coin >= 0);
   assert.ok(Math.abs(t.purses.all - all) < 0.05 * all, 'no coin is made of it');
 });
@@ -89,7 +89,7 @@ test('who dies, marries or is born in the city needs something of a carpenter, a
     h = Object.values(houses.homes).find(h => h.k !== 'office' && h.f.filter(p => houses.age(p) > 20).length > 1),
     p = h.f.find(p => houses.age(p) > 20),
     { name } = houses.person(p),
-    asks = () => shops.waiting.find(q => q.who === name);
+    asks = () => shops.waiting('carpenter').find(q => q.who === name);
   for (const o of benches) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
   T.dies(p, 'illness');
   const q = asks();
@@ -103,10 +103,57 @@ test('who dies, marries or is born in the city needs something of a carpenter, a
   houses.notes(h, 'born', 'Pim');
   for (const o of benches) (delete o.b.yours, (o.b.shelf = 5));
   days(3);
-  assert.ok(r && !shops.waiting.some(q => q.who === 'Pim'), 'there is a cradle now');
+  assert.ok(r && !shops.waiting('carpenter').some(q => q.who === 'Pim'), 'there is a cradle now');
   const till = () => benches.reduce((n, o) => n + o.b.till, 0),
     had = till();
   for (const o of benches) o.b.shelf = 5;
   assert.ok(shops.sells('carpenter', 5, 34, { name: 'Tam' }), 'and a cart for whoever comes from a farm');
   assert.ok(Math.abs(till() - had - 34) < 0.01);
+});
+test('one craft lives off another: skins for the cobbler, yarn for the weaver, arrows for the wall', () => {
+  const { shops } = T,
+    N = t.s.nodes.hartholm,
+    of = c => Object.values(T.s.shops).filter(o => o.c === c && o.shut === undefined && o.b);
+  days(1);
+  N.stock.food = 900;
+  N.stock.wool = 20;
+  N.stock.hides = 0;
+  for (const c of ['cobbler', 'butcher', 'spinner', 'weaver', 'fletcher']) assert.ok(of(c).length, c);
+  for (const o of of('cobbler')) Object.assign(o.b, { shelf: 0, mat: 0 });
+  days(8);
+  assert.ok(of('cobbler').reduce((n, o) => n + o.b.shelf + o.b.sold, 0) > 0.5, 'shoes out of what the butchers had left');
+  // no spinner has anything: the weavers go on, with less
+  for (const o of of('spinner')) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
+  days(12);
+  assert.ok(shops.lacking('spinner').length > 2, 'the weavers wait for yarn');
+  const mat = of('weaver').reduce((n, o) => n + o.b.mat, 0),
+    lack = shops.lacking('spinner').length;
+  N.stock.wool = 0;
+  for (const o of of('weaver')) o.b.till += 5;
+  for (const o of of('spinner')) (delete o.b.yours, (o.b.shelf = 8));
+  days(1);
+  assert.ok(shops.lacking('spinner').length < lack && of('weaver').reduce((n, o) => n + o.b.mat, 0) > mat, 'and then it comes');
+  // who marries wants a pig, and nobody has one lying there until it is asked for
+  const h = Object.values(T.houses.homes).filter(h => h.k !== 'office' && h.f.length > 1).slice(0, 12);
+  for (const o of h) T.houses.notes(o, 'wed', 'Pim');
+  const pigs = () => shops.waiting('butcher').filter(q => q.who === 'Pim').length,
+    asked = pigs();
+  assert.ok(asked > 3);
+  days(5);
+  assert.ok(pigs() < asked, 'some had theirs');
+  // whoever rules there pays for arrows
+  const { c } = t.courts[N.side];
+  c.chest += 50;
+  for (const o of of('fletcher')) Object.assign(o.b, { yours: true, there: 9999, shelf: 6, till: 0 });
+  days(5);
+  assert.ok(of('fletcher').some(o => o.b.came?.some(q => q.c === 'wall')));
+});
+test('whoever walks for a living needs shoes after a while, and is known to whoever makes them', () => {
+  const { shops } = T;
+  for (const o of Object.values(T.s.shops)) if (o.c === 'cobbler' && o.b) Object.assign(o.b, { yours: true, there: 0, shelf: 0 });
+  days(6);
+  const l = shops.lacking('cobbler');
+  assert.ok(l.length > 2 && l.every(o => ['guard', 'carrier'].includes(o.c) && o.name));
+  shops.fitted(l[0].i, 'cobbler');
+  assert.ok(!shops.lacking('cobbler').some(o => o.i === l[0].i));
 });

@@ -4,7 +4,7 @@
 //   s.i  the place among the thousand     s.slate [{ id, name, n, day }]     s.order { id, name, n, coin, due, got: put aside }     s.thin: it has been made to go further
 //   static trade { craft, tool, hours: [from, till] when it is made, move, time, rounds: how many a day are any good, home(), ... } and words for what happens
 import { TRADES, USUAL, costs, makes } from 'base/counter.js';
-import { lives } from 'base/livelihood.js';
+import { lives, spends } from 'base/livelihood.js';
 import { YEAR } from 'base/world.js';
 import { hash } from 'base/random.js';
 import { Parley } from 'base/parley.js';
@@ -13,7 +13,21 @@ import { shopAt } from '../shops.js';
 import { dress } from '../wares.js';
 import { Worker, cap, ceil, floor, max, min, n1, round } from './worker.js';
 
-const RENT = 5, // coin a season
+const WITHOUT = {
+    smith: 'What you cut with is blunt, and no smith has had anything for you. It goes slower.',
+    cooper: 'The barrel leaks. You stand in it while you work, and no cooper has another.',
+    potter: 'There is hardly a whole bowl left, and no potter has any.',
+    mason: 'There is a crack in the oven, and it takes twice the wood. No mason has had the stone for it.',
+    spinner: 'No spinner has any yarn. You spin it yourself, in the evening, and weave the less for it.',
+  },
+  BOUGHT = {
+    smith: 'A new edge for your tools, from the smith',
+    cooper: 'A new barrel, from the cooper',
+    potter: 'Bowls, from the potter',
+    mason: 'A mason has been here and has put the oven right',
+    spinner: 'Yarn, from the spinner',
+  },
+  RENT = 5, // coin a season
   OWED = 16,
   KEY = 14, // coin, for a bench that stands empty
   SERVE = 0.03,
@@ -33,6 +47,24 @@ const shops = (g, craft) =>
       )
       .map(i => ({ city, i, folk: T.family(i).length, age: T.age(i) }));
   });
+
+// What nearly every craft says in the same way. piece: what one makes, of: what it is made of, load: how that comes, few: how much there is in the city when there is hardly any.
+export const plain = (craft, { piece, pieces = piece + 's', of, load, few, lot = 1, less = `There is hardly any ${of} in the city.` }) => ({
+  lot,
+  days: 8,
+  order: 2,
+  stuff: mat => (mat < TRADES[craft].per / 2 ? `No ${of}.` : `${cap(of)} for ${n1(floor(mat / TRADES[craft].per + 0.01), piece, pieces)}.`),
+  shelf: n => (n < 0.05 ? 'Nothing is finished.' : n < 1 ? 'Something lies there that is not finished.' : `${n1(floor(n), piece, pieces)} on the shelf.`),
+  price: (v, has) => `A ${load} of ${of} is ${round(10 * v * lot) / 10} coin here. ${has < few ? less : 'There is enough in the city.'}`,
+  lots: k => n1(k, load),
+  yesterday: n => (n < 0.05 ? 'Yesterday nobody bought anything.' : n < 1.5 ? 'Yesterday somebody did.' : `Yesterday ${n1(round(n), piece, pieces)}.`),
+  own: () => null,
+}); // prettier-ignore
+// One's own wood, on one's own shoulder: n: how much of what the bench counts in there is in one armful.
+export const logs = (o, n, label, said, most = 10) => {
+  const k = min(most, floor(o.bag.wood ?? 0));
+  return k > 0 && [label(n1(k, 'armful')), () => ((o.bag.wood -= k), (o.b.mat += k * n), said)];
+};
 
 export class Maker extends Worker {
   static score() {
@@ -74,25 +106,31 @@ export class Maker extends Worker {
       w: lives({ craft, who, day, tools: [tool] }),
     };
   }
-  // A bench that stands empty, in a city: who has the coin may begin there.
-  static joins(g, st) {
+  // A bench that stands empty, in a city: who has the coin may begin there, with any craft of l. Those the city has too few of are named first.
+  static joins(g, st, l) {
     const c = g.cities.find(c => D(c.at, st) < 300);
     if (!c?.folk?.length || !c.founded) return [];
     const T = c.thousand,
       i = [...c.lodging.shops].map(([d, i]) => [i, c.doors.find(o => o.i === d)]).find(([i, d]) => d && i >= 200 && i < 330 && T.s.shops?.[i]?.shut !== undefined && D(step(c, d), st) < 4)?.[0]; // prettier-ignore
     if (i === undefined) return [];
-    const { craft, place, begins } = this.trade;
-    return [{ d: 2.6, label: `Look at the empty ${place}`, act: () => g.errands.talk(() => ({
-      name: 'An empty shop',
-      text: [`It was ${T.s.shops[i].was ?? 'somebody'}’s. The bench is still there, because it would not go through the door. The neighbours want ${KEY} coin for the key.`],
-      replies: st.bag.coin < KEY || g.life.now ? [] : [[begins, () => {
+    const all = l.map(K => [T.shops.custom(K.trade.craft, 1), K]).sort((a, b) => b[0] - a[0]).map(([, K]) => K), // prettier-ignore
+      begins = K => {
         const p = T.comes(null);
-        if (!p || !T.shops.opens(i, craft, p)) return 'The key does not turn.';
+        if (!p || !T.shops.opens(i, K.trade.craft, p)) return 'The key does not turn.';
         st.bag.coin -= KEY;
         c.trade.purses.put(c.name, KEY);
-        g.life.takes(this.has(g, c, i, 0.08));
-        return `You sweep until it is dark. ${T.nameOf(i)}, it says over the door by then.`;
-      }]],
+        g.life.takes(K.has(g, c, i, 0.08));
+        return `${K.trade.begins}. You sweep until it is dark. ${T.nameOf(i)}, it says over the door by then.`;
+      };
+    let from = 0,
+      done = false;
+    return [{ d: 2.6, label: 'Look at the empty shop', act: () => g.errands.talk(() => ({
+      name: 'An empty shop',
+      text: [`It was ${T.s.shops[i].was ?? 'somebody'}’s. The bench is still there, because it would not go through the door. The neighbours want ${KEY} coin for the key.`, `“${cap(all[0].trade.a)},” they say, “or ${all[1].trade.a}. That is what we have to walk for.”`],
+      replies: done || st.bag.coin < KEY || g.life.now ? [] : [
+        ...all.slice(from, from + 5).map(K => [`Begin there as ${K.trade.a}`, () => ((done = true), begins(K))]),
+        ['Something else', () => ((from = from + 5 < all.length ? from + 5 : 0), 'They wait. They have waited longer.')],
+      ],
     })) }]; // prettier-ignore
   }
   constructor(g, s) {
@@ -169,7 +207,7 @@ export class Maker extends Worker {
 
   // ---------------------------------------------------------------- what one does
   hands(st) {
-    const l = [],
+    const l = this.#buys(),
       { home, T, b, s } = this;
     if (!b || !this.city.founded || D(home, st) > 4.5) return l;
     const h = this.g.date() % 1,
@@ -190,6 +228,20 @@ export class Maker extends Worker {
 
     return l;
   }
+  // Where it comes from it costs half of what it costs in the city. T.from: { of: what a town has to have, as: what goes into the bag, coin, low: under so much it is dearer, one, said }
+  #buys() {
+    const { from } = this.T,
+      n = from && this.here,
+      K = n?.kind === 'town' && this.trade.s.nodes[n.id].stock;
+    if (!K || (K[from.of] ?? 0) < 2 || (this.bag[from.as] ?? 0) >= 4) return [];
+    const coin = ceil(from.coin * (K[from.of] < from.low ? 1.4 : 1));
+    return this.bag.coin < coin ? [] : [{ d: 1.1, label: `Buy ${from.one}, ${coin} coin`, act: () => {
+      if (from.as === from.of) K[from.of] -= 1;
+      this.trade.purses.put(n.id, this.spend(from.as, coin));
+      this.bag[from.as] = min(4, (this.bag[from.as] ?? 0) + 1);
+      this.g.hint(from.said, 5);
+    } }]; // prettier-ignore
+  }
   // Which day's work it is: what is done before the night is over counts for the morning after.
   get shift() {
     const [from, till] = this.T.hours;
@@ -204,7 +256,8 @@ export class Maker extends Worker {
     if (b.mat < n * R.per * 0.5) return g.hint(T.none, 6);
     if (!this.works(T.move, T.tool, { time: T.time })) return;
     const v = this.good(T.tool) * (s.thin ? 0.72 : 1),
-      got = makes(b, T.craft, n * (0.55 + 0.6 * this.good(T.tool)) * (s.thin ? 1.18 : 1), min(1, v));
+      lame = this.lacks.length ? 0.8 : 1,
+      got = makes(b, T.craft, lame * n * (0.55 + 0.6 * this.good(T.tool)) * (s.thin ? 1.18 : 1), min(1, v));
     if (s.thin) b.mat += got * R.per * 0.15; // that is what it was done for
     s.round = { day: this.shift, n: this.rounds + 1 };
     s.made += got;
@@ -212,6 +265,11 @@ export class Maker extends Worker {
     this.learned(3, T.tool);
     for (const a of this.boys) this.trade.lives.learns(this.people.id(a.p), T.craft, 0.01);
     g.hint(T.made(got, v, s.round.n), 6);
+  }
+  // What they have to do without, and do less for it: crafts that have made it the last time (js/shops.js, WORN).
+  get lacks() {
+    const l = this.shop?.lacks ?? {};
+    return Object.keys(l).filter(c => this.day - l[c] > 2);
   }
   get purse() {
     const { purses } = this.trade,
@@ -284,8 +342,27 @@ export class Maker extends Worker {
       ],
     }); // prettier-ignore
   }
-  // Somebody who can pay wants more than one, by a day: { id, name, n, coin, due, text, what } or null. A craft whose customers are known has others (smith.js).
+  // Somebody wants something by a day: { id, name, n, coin, due, text, what } or null. First those in whose house something has happened, then whoever can't go on with what they have
+  // (js/shops.js), and only then anybody who has the coin.
   asked() {
+    return this.#house() ?? this.#worn() ?? this.#anybody();
+  }
+  #house() {
+    const { b, people, T, R } = this,
+      o = people.shops.waiting(T.craft).find(o => o.name && (people.of(o.id)?.coin ?? 0) >= 2);
+    if (!o) return null;
+    const coin = min(ceil(o.n * R.price * b.dear), floor(people.of(o.id).coin)),
+      left = max(1, o.k === 'died' ? min(3, o.left) : min(8, o.left));
+    return { id: o.id, name: o.name, n: o.n, coin, due: this.day + left, what: o.what, k: o.k, q: o.q, text: T.events[o.k](o, n1(left, 'day')) }; // prettier-ignore
+  }
+  #worn() {
+    const { b, people, T, R, s } = this,
+      o = people.shops.lacking(T.craft).find(o => o.i !== s.i && T.lacks?.[o.c] && (people.of(o.id)?.coin ?? 0) >= R.price * o.n); // prettier-ignore
+    if (!o) return null;
+    const [what, says] = T.lacks[o.c];
+    return { id: o.id, i: o.i, name: o.name, n: o.n, coin: ceil(o.n * R.price * b.dear * 1.1), due: this.day + 8, what, text: `“${says}” ${o.name} wants ${what}.` }; // prettier-ignore
+  }
+  #anybody() {
     const { T, R, b } = this,
       q = this.#any(o => o.coin > T.order * R.price * 1.1);
     return (
@@ -315,9 +392,16 @@ export class Maker extends Worker {
       ],
     }); // prettier-ignore
   }
-  // What comes of it, for a craft that has something to say about that: it has been promised, and it has been brought.
-  promised() {}
-  given() {}
+  // What comes of it: it has been promised, and it has been brought.
+  promised(o) {
+    if (!o.q) return;
+    this.people.shops.promised(o.q);
+    delete o.q;
+  }
+  given(o) {
+    if (o.i !== undefined) this.people.shops.fitted(o.i, this.T.craft);
+    if (o.k === 'died') this.trade.lives.happened({ who: [o.id], to: 'you', living: 1, did: 'helped', good: 0.4, relief: 0.4, place: this.market.name }); // prettier-ignore
+  }
   #hands_over() {
     const { s, b, people } = this,
       o = s.order,
@@ -388,14 +472,15 @@ export class Maker extends Worker {
     for (const k of [1, 3]) {
       const n = round(100 * k * T.lot) / 100,
         coin = ceil(n * this.cost);
-      if (b.till + max(0, 6 - b.owes) >= coin && (N.stock[R.of] ?? 0) > n + 1) does(`Have ${T.lots(k)} brought, ${coin} coin${b.till >= coin ? ' out of the till' : ', some of it later'}`, () => (people.shops.fetches(s.i, n), T.brought)); // prettier-ignore
+      if (b.till + max(0, 6 - b.owes) >= coin && (N.stock[R.of] ?? 0) > n + 0.6) does(`Have ${T.lots(k)} brought, ${coin} coin${b.till >= coin ? ' out of the till' : ', some of it later'}`, () => (people.shops.fetches(s.i, n), T.brought)); // prettier-ignore
     }
     if (b.owes >= 0.5)
       say(
         `${n1(ceil(b.owes), 'coin', 'coin')} of what came before is not paid. Half of what is in the till in the evening goes there.`,
       );
     const own = T.own(this);
-    if (own) does(...own);
+    for (const o of !own ? [] : Array.isArray(own[0]) ? own : [own]) does(...o);
+    for (const c of this.lacks) say(WITHOUT[c]);
     if (!s.thin) does(T.thins, () => ((s.thin = true), T.thinned));
     else does(T.honest, () => ((s.thin = false), 'Nobody will notice. That is the trouble with it.'));
     l.push({ head: 'Over the counter' });
@@ -474,13 +559,24 @@ export class Maker extends Worker {
   // ---------------------------------------------------------------- the days
   // Somebody who came because they needed it, as it is told at home. o: as js/shops.js writes it down (#came)
   came(o) {
-    return `${o.name} was here, from a farm, and has taken ${o.what} with them. ${o.coin} coin. They walked round it twice.`;
+    const { T } = this;
+    return (
+      T.came?.[o.c]?.(o) ??
+      (o.what && o.who ? `${o.name} was here for ${o.what}.` : null) ??
+      (T.lacks?.[o.c] ? `${o.name} was here, and wanted ${T.lacks[o.c][0]}.` : null) ??
+      `${o.name} was here, from a farm, and has taken ${o.what ?? 'something'} with them. ${o.coin} coin. They walked round it twice.`
+    );
   }
   daily(day) {
     const { s, b, people, larder, T, trade } = this;
     if (!b || people.who(s.i) !== s.p) return this.#lost();
     for (const o of (b.came ?? []).slice(-2)) this.tell(this.came(o));
     delete b.came;
+    for (const o of b.bought ?? []) {
+      spends(s.w, 'tools and repairs', o.coin);
+      this.tell(`${BOUGHT[o.c]}. ${round(10 * o.coin) / 10} coin out of the till.`);
+    }
+    delete b.bought;
     // candles, shoes, somebody's tooth: a household costs something, and that goes round
     const n = min(larder.coin, KEEPS * (1 + 0.3 * this.kin.length));
     larder.coin -= n;
@@ -562,7 +658,7 @@ export class Maker extends Worker {
   }
   // What they carry for the shop.
   loads() {
-    return [['wool', 'bale'], ['iron', 'bar']].filter(([k]) => this.bag[k] >= 1).map(([k, one]) => `${n1(floor(this.bag[k]), one)} of ${k}`); // prettier-ignore
+    return [['wool', 'bale'], ['iron', 'bar'], ['clay', 'hod'], ['stone', 'load'], ['wares', 'bundle']].filter(([k]) => this.bag[k] >= 1).map(([k, one]) => `${n1(floor(this.bag[k]), one)} of ${k}`); // prettier-ignore
   }
   marks() {
     const { home, T } = this;

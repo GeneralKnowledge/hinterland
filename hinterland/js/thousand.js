@@ -358,6 +358,12 @@ export class Thousand {
     this.#turns();
     this.onDead?.(i);
   }
+  // Which places have such work: { place: what it is }, shops aside.
+  at(jobs) {
+    const l = new Map();
+    for (let i = 0; i < PEOPLE; i++) if (jobs.includes(jobOf(i)) && !shopAt(i)) l.set(i, jobOf(i));
+    return l;
+  }
   // Any of them, for whatever does not choose: u: 0 to 1. Those with an office are somebody's business of their own. Of the guards alone, in a war.
   any(u, guards, office = this.office) {
     const n = guards ? 104 : 990;

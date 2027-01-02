@@ -30,7 +30,7 @@ const { trade, T } = world(7),
   trade.s.t = step * 300;
   void T.hold;
   // nothing for the crafts that keep books (base/counter.js): what they use up in a day is not what is asked here
-  for (const k of ['food', 'wool', 'iron', 'wood']) N.stock[k] = 0.5;
+  for (const k of ['food', 'wool', 'iron', 'wood', 'wares', 'hides', 'clay', 'stone']) N.stock[k] = 0.5;
   trade.ledger.hears('test', e => {
     deeds.push(e);
     if (/the shop$|a shop$/.test(e.kind)) moves.push([e, goods(N), trade.purses.all]);

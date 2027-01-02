@@ -6,6 +6,7 @@ const { net } = await import('hinterland/js/roads.js'),
   { Ledger } = await import('base/ledger.js'),
   { Thousand } = await import('hinterland/js/thousand.js'),
   { residents } = await import('hinterland/js/residents.js');
+const { TRADES } = await import('base/counter.js');
 const [seed = 1, years = 2] = process.argv.slice(2).map(Number),
   t = new Trade(net(), new Ledger({}), seed, null, 228);
 const SYL = [
@@ -28,18 +29,14 @@ for (let d = 289; d <= 288 + 96 * years; d++) {
   if ((d - 288) % 48) continue;
   for (const T of all) {
     const N = t.s.nodes[T.name],
-      row = ['baker', 'weaver', 'smith', 'carpenter'].map(c => {
-        const l = Object.values(T.s.shops).filter(o => o.c === c && o.shut === undefined && o.b).map(o => o.b); // prettier-ignore
-        const sum = k => l.reduce((n, b) => n + b[k], 0);
-        return `${c}s ${l.length}: sold ${sum('sold').toFixed(1)}, shelf ${sum('shelf').toFixed(1)}, mat ${sum('mat').toFixed(1)}, till ${(sum('till') / l.length).toFixed(1)}, fame ${(sum('fame') / l.length).toFixed(2)}`;
-      });
-    console.log(
-      d,
-      T.name,
-      `folk ${N.folk | 0} hunger ${N.hunger.toFixed(2)} food ${N.stock.food | 0} iron ${N.stock.iron | 0} arms ${t.s.sides[N.side].arms | 0} wood ${N.stock.wood | 0} blunt ${T.shops.blunt.length} waiting ${T.shops.waiting.map(o => o.k).join()} smithy ${JSON.stringify(t.works[T.name]?.store.smithy.shelf)} wool ${(N.stock.wool ?? 0).toFixed(1)} wares ${N.stock.wares | 0} coin ${N.coin | 0}`,
-      '|',
-      row.join(' | '),
-    );
+      K = N.stock,
+      n = (v, k = 0) => (v ?? 0).toFixed(k);
+    console.log(d, T.name, `folk ${N.folk | 0} hunger ${n(N.hunger, 2)} arms ${n(t.s.sides[N.side].arms)} |`, Object.entries(K).map(([k, v]) => `${k} ${n(v)}`).join(' '));
+    console.log('   ', Object.keys(TRADES).map(c => {
+      const l = Object.values(T.s.shops).filter(o => o.c === c && o.shut === undefined && o.b).map(o => o.b), // prettier-ignore
+        sum = k => l.reduce((n, b) => n + b[k], 0);
+      return `${c} ${l.length}: sold ${n(sum('sold'), 1)} shelf ${n(sum('shelf'), 1)} till ${n(sum('till') / l.length, 1)} lack ${T.shops.lacking(c).length} wait ${T.shops.waiting(c).length}`;
+    }).join(' | ')); // prettier-ignore
   }
 }
 console.log('coin in all places', total() | 0);

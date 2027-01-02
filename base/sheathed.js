@@ -60,7 +60,7 @@ export const THINGS = {
     end: [0, 0.88, 0],
   },
   // from the belt to the scabbard: a metre long here, and stretched from one to the other
-  strap: {
+  hangstrap: {
     build(b) {
       b.block(0, 0, 0, 0.007, 1, 0.026, L);
     },
@@ -482,7 +482,7 @@ export class Worn {
           const from = moved(PART.hips, belt),
             Y = sub(add(add(S.at, S.Y, down), S.X, 0.012), from), // its side towards the body
             f = frame(Y, S.X);
-          l.push({ thing: 'strap', T: { at: from, X: f.X, Y, Z: f.Z }, open: 0 });
+          l.push({ thing: 'hangstrap', T: { at: from, X: f.X, Y, Z: f.Z }, open: 0 });
         }
       }
     }

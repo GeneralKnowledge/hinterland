@@ -68,7 +68,7 @@ test('at rest the scabbard hangs by two straps from the belt, clear of a tall sh
   const l = w.things(flat, true),
     S = l.find(q => q.thing === 'scabbard').T,
     B = l.find(q => q.thing.startsWith('tallshield')).T,
-    straps = l.filter(q => q.thing === 'strap'),
+    straps = l.filter(q => q.thing === 'hangstrap'),
     add = (a, b, k) => a.map((v, i) => v + b[i] * k);
   assert.equal(straps.length, 2);
   for (const { T } of straps) {

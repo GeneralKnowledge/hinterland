@@ -1549,7 +1549,7 @@ varying vec3 vP,vN,vC,vL;${splatF}void main(){vec3 n=normalize(vN),V=-normalize(
     }
     this.sheath.visible = false;
     for (const { thing, T } of worn.things(L.on, false, 0, ends)) {
-      if (thing === 'strap') continue;
+      if (thing === 'hangstrap') continue;
       if (thing === 'scabbard') {
         this.sheath.scale.set(1, st.sword === LONG ? 1.27 : st.sword === DAGGER ? 0.4 : 1, 1);
         set(this.sheath, this.sheathAt, T, T.Z, T.Y, T.X.map(v => -v)); // prettier-ignore

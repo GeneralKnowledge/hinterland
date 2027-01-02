@@ -705,6 +705,25 @@ His wish: bribe the street children to spy, find things out and steal; one child
 - **Anybody with a purse can send a child** (`employs`), so that gangs and houses need no second set of spies.
 - A caught child goes before the judge as any other child does: a master or a bed, nothing worse.
 
+## Gangs in the two great cities, and what goes on underneath (Reuben, 2 January 2027)
+
+His wish: gangs who have street fights and wear something by which one sees whose they are, who begin to hate each other because they ran into each other; who are paid by political enemies to burn
+down houses, and to look like somebody else while they do it; who know the robbers on the road, take grain off a cart and sell it where there is none, and who pay for a feast and treat their own
+quarter well, so that the quarter stands behind them.
+
+- **A gang is not put there.** It is what happens where three people between fifteen and thirty-four of one quarter have no work, no wedding and not much else. In a good year there is one or none in
+  a city, in a hungry one there are four or five. It ends when there is nothing to share, or with the guard.
+- **Nothing they have is made up.** Coin comes from shops, from great houses and from the market; grain from a cart that was really robbed, out of the robbers' own hoard. What they give to the quarter is
+  the same bread.
+- **The quarter is their armour.** How well it thinks of them decides whether anybody has seen anything when the guard asks, and how many come out of their doors in a fight. So kindness and
+  calculation look the same from outside, and that is meant.
+- **One cloth, one colour, worn in one of four places**, no two gangs of a city in the same colour. Whoever is paid to be somebody else for a night wears theirs, and that can be seen. It may come out
+  years later, because seven people were there.
+- **A fight is a fight.** If somebody is there, it is fought with fists by the same rules as every other, and who is left standing has won. If nobody is there, it is reckoned at midnight. Whoever plays
+  can hit one of them without the guard being called, as in a tavern, and then has all of them who stand there.
+- **Children have no part in it.** Nobody under fifteen is in a gang, and nobody who is drawn as a child stands with them. A gang may pay children to listen, as anybody may (`js/smallears.js`), and no more.
+- In the code they are *crews*, because *gangs* was taken by the robbers on the roads.
+
 ## Next
 
 1. The move. The game, its saves, tests and speed stay as they are; no simulation is changed on the way.

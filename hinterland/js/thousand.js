@@ -20,6 +20,7 @@ import { Households, GROWN } from 'base/households.js';
 import { DESKS } from './desks.js';
 import { Shops, shopAt } from './shops.js';
 import { Astray } from './astray.js';
+import { Crews } from './crews.js';
 import { SmallEars } from './smallears.js';
 import { households, lodge } from './lodgings.js';
 
@@ -82,6 +83,7 @@ export class Thousand {
     });
     this.shops = new Shops(this);
     this.astray = new Astray(this); // the children who have no door to go in by
+    this.crews = new Crews(this); // and those who go about together with the same cloth on their arms
     this.ears = new SmallEars(this); // and who pays them to look and listen
   }
   get s() {
@@ -601,6 +603,7 @@ export class Thousand {
     this.houses.step(floor(day));
     this.shops.step(floor(day));
     this.astray.step(floor(day));
+    this.crews.step(floor(day));
     this.ears.step(floor(day));
     const hunger = min(1, this.N.hunger ?? 0);
     for (const i of this.#free(i => !shopAt(i) && day - s.dead[i] > this.#soon(i))) {

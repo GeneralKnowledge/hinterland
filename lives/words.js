@@ -1,5 +1,5 @@
 // What passes between people, in words, for everything that tells of it: somebody who talks (hinterland/js/village/said.js), the page (tell.js), the books (legends/scribe.js).
-// Each gives the parts of a sentence without its full stop. 'S' is who did it, 'O' to whom; whoever tells it puts the names in.
+// Each gives the parts of a sentence without its full stop. 'S' is who did it, 'O' to whom, { who: id } anybody else; whoever tells it puts the names in.
 // Everything is in the past, so that it is right for 'I', for 'we' and for a name.
 import { WAYS } from '../base/faraway.js';
 
@@ -119,6 +119,35 @@ const a = w => `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`,
 Object.assign(WORDS, {
   // things that lie about, and where they turn up
   outofpocket: e => ['O', ` had paid for ${thing(e.what)} that was somebody else’s, and had to give it back`],
+  // and things that somebody keeps for whose they were (keepsakes.js)
+  keptafter: e => [
+    'S',
+    ` keeps ${thing(e.what)} that was once in the hands of `,
+    { who: e.more.of },
+    ', and will not part with it',
+  ],
+  wouldnotsell: e => [
+    'O',
+    ` would have paid well for ${thing(e.what)}. `,
+    'S',
+    ' said that it had been left by ',
+    { who: e.more.of },
+    ', and that it was not for sale',
+  ],
+  soldkept: e => [
+    'S',
+    ` sold ${thing(e.what)} to `,
+    'O',
+    ', because there was no bread, and had meant never to',
+  ],
+  knewwhose: e => ['S', ` saw ${thing(e.what)} in the hands of `, 'O', e.more?.mine ? ', and it was once their own' : ', and had last seen it with ', ...(e.more?.mine ? [] : [{ who: e.more.of }])], // prettier-ignore
+  saidwhence: e => ['S', ` was asked about ${thing(e.what)} by `, 'O', { sold: ', and said that it was bought', swapped: ', and said that it was swapped for something', given: ', and said that it was a present', left: ', and said that it had been left to them', found: ', and said that it was found', won: ', and said that it was won at dice', stolen: ', and looked at the floor' }[e.more?.how] ?? ', and did not know how it had come into the house'], // prettier-ignore
+  handedon: e => [
+    'S',
+    ` gave ${thing(e.what)} back to `,
+    'O',
+    ', who had it long ago, and wanted nothing for it',
+  ],
   knewagain: e => ['S', ` knew ${thing(e.what)} again, in the hands of `, 'O'],
   soldon: e => ['S', ` sold ${thing(e.what)} to `, 'O', e.more?.knew ? ', and knew where it came from' : ''],
   gavestolen: e => [
@@ -151,7 +180,10 @@ Object.assign(WORDS, {
   affair: e => [
     'S',
     e.more?.again ? ' went on seeing' : ' was seeing',
-    ' somebody else behind the back of ',
+    // `to` is who lives with the other one, and is wronged by it
+    ...(e.who?.[0]
+      ? [' ', { who: e.who[0] }, ', behind the back of ']
+      : [' somebody else, behind the back of ']),
     'O',
   ],
   livedwith: () => ['S', ' stayed with ', 'O', ' after all'],
@@ -161,7 +193,8 @@ Object.assign(WORDS, {
     'S',
     ` threw ${e.what === 'mud' ? 'mud' : a(e.what)} at `,
     'O',
-    e.more?.hit ? (e.more.where ? `, and hit the ${e.more.where}` : '') : ', and missed',
+    // whom it was meant for and whom it hit are two things
+    ...(!e.more?.hit ? [', and missed'] : e.more.hit !== e.to ? [', and hit ', { who: e.more.hit }, e.more.where ? ` on the ${e.more.where}` : ''] : [e.more.where ? `, and hit the ${e.more.where}` : '']), // prettier-ignore
   ],
   losteye: () => ['S', ' lost the sight of an eye, by something thrown by ', 'O'],
   calledso: e => ['O', ` has been called ${e.what} ever since`],
@@ -219,7 +252,7 @@ Object.assign(WORDS, {
   wasnobody: e => ['S', ` learned that nobody had taken the ${e.what}, and had thought it of `, 'O'],
   becameusual: e => [`${e.more?.with ?? 'a stopgap'} at ${the(e.what)} became the way it is done`],
   nobodyknows: e => [
-    `nobody knows any more why there is ${e.more?.with ?? 'that'} at ${the(e.what)}; people say: ${e.more?.says ?? 'it has always been so'}`,
+    `nobody knows any more why there ${/^ducks/.test(e.more?.with) ? 'are' : 'is'} ${e.more?.with ?? 'that'} at ${the(e.what)}; people say: ${e.more?.says ?? 'it has always been so'}`,
   ],
   // somebody young is not at home
   shutup: () => ['S', ' shut ', 'O', ' in'],

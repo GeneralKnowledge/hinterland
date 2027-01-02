@@ -91,7 +91,14 @@ export class Dealings {
         k = hear(p, e, how),
         ev = b.get(e);
       // what was told in confidence was told to them by whoever it is about: nothing comes out by that
-      if (ev.more?.quiet && ev.kind !== 'confided' && p === ev.to && was !== undefined && was !== ev.by && L.believed(k).by === ev.by)
+      if (
+        ev.more?.quiet &&
+        ev.kind !== 'confided' &&
+        p === ev.to &&
+        was !== undefined &&
+        was !== ev.by &&
+        L.believed(k).by === ev.by
+      )
         this.#out(p, ev, was);
       return k;
     };
@@ -405,7 +412,7 @@ export class Dealings {
     if (this.on('differ')) for (const k of SMALL) if (L.has(h, k) >= 5 && !L.has(o, k) && k !== like) { l.push({ kind: 'food', what: k, n: 3, v: 0.24, cost: 0.06 }); break; } // prettier-ignore
     if (L.lasts(o) < 5) for (const k of ['bread', 'flour', 'grain', 'meat']) if (L.has(h, k) > 12 + 4 * L.mouths(h)) { l.push({ kind: 'food', what: k, n: 6, v: 0.55, cost: 0.15 }); break; } // prettier-ignore
     // something that was once somebody's whom they miss
-    for (const t of [...this.things(p), ...this.things(h)]) if (t.own.some(s => s.until !== null && s.who[0] === 'p' && this.marked(q).some(m => m.about === s.who && m.grief > 0.2))) l.push({ kind: 'thing', thing: t.id, v: 0.6, cost: 0.2 + 0.2 * L.temper(p).greedy }); // prettier-ignore
+    for (const t of [...this.things(p), ...this.things(h)]) if (t.own.some(s => s.until !== null && s.who[0] === 'p' && this.marked(q).some(m => m.about === s.who && m.grief > 0.2))) l.push({ kind: 'thing', thing: t.id, v: 0.6, cost: 0.7 * (this.keeps?.dear(t.id, p) ?? 0) + 0.2 + 0.2 * L.temper(p).greedy }); // prettier-ignore
     for (const k of b.w.knows) if (k.who === p && !k.as) { const e = b.get(k.of); if (e.by === q && e.more?.quiet && ['broke', 'spoiled', 'keptit', 'theft'].includes(e.kind) && b.day - e.day < 60) { l.push({ kind: 'silence', of: e.id, v: 0.35 + 0.3 * this.proud(q), cost: 0.1 + 0.4 * L.temper(p).dutiful }); break; } } // prettier-ignore
     return l.sort((x, y) => y.v - y.cost - (x.v - x.cost));
   }
@@ -443,7 +450,7 @@ export class Dealings {
         mine = theirs && this.offers(p, r)[0];
       if (!mine || mine.kind === 'silence' || theirs.kind === 'silence') continue;
       const say = g => g.job?.what ?? g.what ?? b.get(g.thing).kind,
-        e = b.tell('round', { by: p, to: q, who: [r], what: get.job?.what ?? get.what, place: b.place(p), w: 1, more: { gets: say(get), gives: say(mine), theirs: say(theirs) } }); // prettier-ignore
+        e = b.tell('round', { by: p, to: q, who: [r], what: get.job?.what ?? get.what, place: b.place(p), w: 1, more: { gets: say(get), gives: say(mine), theirs: say(theirs), things: [get, mine, theirs].map(g => g.thing).filter(Boolean) } }); // prettier-ignore
       this.#hand(q, p, get, e);
       this.#hand(p, r, mine, e);
       this.#hand(r, q, theirs, e);
@@ -529,7 +536,7 @@ export class Dealings {
       e = L.known(p).map(k => b.get(k.of)).find(e => e.by === p && SORRY[e.kind] && b.day - e.day > 1 && b.day - e.day < 50 && !this.r.asked['sorry' + e.id]); // prettier-ignore
     if (!e) return false;
     const to = e.to?.[0] === 'h' ? L.head(e.to) : e.to;
-    if (!to || !b.is(to) || !L.home(to)) return false;
+    if (!to || to === p || !b.is(to) || !L.home(to)) return false; // it was their own
     // whom they think it was, and whether that is somebody dear
     const k = b.w.knows.find(k => k.who === to && k.of === e.id),
       other = k?.as?.by && k.as.by !== p ? k.as.by : null,
@@ -588,7 +595,7 @@ export class Dealings {
       if (what) b.take(h, L.home(to), what, min(4, L.has(h, what)));
       L.shift(to, p, 0.12 + 0.2 * L.temper(to).kind, x, 0.12);
       if (other && L.feel(other, p) > -0.3) L.shift(other, p, 0.08, x);
-    } else if (way === 'quiet' && what) this.#leaves(p, to, what, 4, e.id, 'made good');
+    } else if (way === 'quiet' && what && h !== L.home(to)) this.#leaves(p, to, what, 4, e.id, 'made good');
     else if (way === 'other') {
       const x = b.tell('letblame', { ...tell, who: [other], more: { quiet: true } });
       L.hear(p, x);

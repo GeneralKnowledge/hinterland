@@ -93,6 +93,8 @@ test('whoever asks for something really lives there, for a year in two worlds', 
         // whoever asked before the first day, and had their answer, may have gone to sea or to the army since
         if (a.kind === 'wild' || seen[a.id] || !trade.residents.at(a.node) || (a.over && a.day <= START))
           continue;
+        // and whoever asked may have left the same day: then it is over with the next morning
+        if (!F.person(a.who) && (a.over || Math.floor(trade.day) - a.day <= 1)) continue;
         seen[a.id] = a.node;
         assert.ok(a.who[0] !== '~', `${a.kind} in ${a.node} is asked by ${a.who}, who is made up`);
         assert.ok(a.name && F.person(a.who), a.who);

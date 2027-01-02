@@ -1331,7 +1331,7 @@ export class Street {
         if (h.trade in CRAFTS) {
           if (h.stuff > 0) {
             h.stuff -= 0.5;
-            this.#earns(h, CRAFTS[h.trade].earns * (0.45 + 0.4 * this.r('trade')) * (s.shut ? 0.5 : 1) * (1 + this.learn.helps(h))); // prettier-ignore
+            this.#earns(h, CRAFTS[h.trade].earns * (0.45 + 0.4 * this.r('trade')) * (s.shut ? 0.5 : 1) * (this.learn.done(h) + this.learn.helps(h))); // prettier-ignore
           }
         } else this.#earns(h, { landlord: 4, reckoner: 8, guard: 5.5, spinner: 3, porter: 0.8, labourer: 0.6, hawker: 1.4, raker: 1.6 }[h.trade] ?? 0); // prettier-ignore
         // a second pair of hands

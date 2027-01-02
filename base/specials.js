@@ -308,7 +308,7 @@ export const SPECIAL = {
           2,
         );
       if (!t || t.id === p.id || !b) return null;
-      return { k: 1, key: `rope ${e.id}`, from: e.id, good: e.what, n: e.n, sum: 2 + e.n, q: a.id, other: a.name, second: b.name, third: t.name, target: t.id, true: right, name2: right ? null : w.name, them: w.id, home: e.node, to: w.node, soft: (a.care + b.care) / 2 > 0.5 }; // prettier-ignore
+      return { k: 1, key: `rope ${e.id}`, from: e.id, good: e.what, n: e.n, sum: 2 + e.n, q: a.id, other: a.name, second: b.name, third: t.name, target: t.id, true: right, name2: right ? null : w.name, them: w.id, culprit: w.id, kin: H.trade.residents.kin(t.id).map(q => q.id).slice(0, 6), home: e.node, to: w.node, soft: (a.care + b.care) / 2 > 0.5 }; // prettier-ignore
     },
     ways: {
       ask: { stays: true, can: h => !h.asked, much: (H, h, p) => 0.5 + p.care, does: (H, h) => void (h.asked = true) }, // prettier-ignore
@@ -344,8 +344,14 @@ function goesHome(H, h, p, how) {
 function hangs(H, h, p, how) {
   const q = H.person(h.target);
   if (q) q.gone = 'dead';
-  writes(H, h, p, how, { of2: h.third, good: h.good, to: h.home, at2: h.to, them: h.target, lies: !h.true, ...(h.name2 && { name2: h.name2 }), w: 2 }); // prettier-ignore
+  const e = writes(H, h, p, how, { of2: h.third, good: h.good, to: h.home, at2: h.to, them: h.target, lies: !h.true, ...(h.name2 && { name2: h.name2 }), roles: { hit: h.target, about: h.culprit }, w: 2 }); // prettier-ignore
   H.ends(h, 'hanged');
+  if (h.true || !e) return;
+  // whoever did it knows. So does whoever saw them do it and was not asked, and perhaps the one who stood by and did not believe it
+  const was = H.trade.ledger?.get(h.from),
+    M = H.trade.evidence?.blames({ kind: 'rope', node: h.home, e, of: { id: h.target, name: h.third }, did: { id: h.culprit, name: h.name2 }, harm: [h.from], saw: was?.saw ?? [], kin: h.kin, good: h.good }); // prettier-ignore
+  if (M && p.id !== 'you' && (how === 'unheard' || H.r() < 0.4 * p.care))
+    H.trade.evidence.hears(p.id, M, 'near', { e: e.id });
 }
 
 // ---------------------------------------------------------------- what the others make of it
@@ -388,7 +394,6 @@ Object.assign(AFTER, {
     if (free) felt(T, [e.them], { to: e.by, thing: 'the rope', did: 'was saved from', living: 1, good: 0.9, relief: 1, danger: 0.6, place: place(T, e.to) }); // prettier-ignore
     // where they came from it is known who held the other end
     else felt(T, T.some(e.at2, 3), { to: e.mind, thing: e.of2, did: 'was hanged', loss: 0.8, wrong: e.lies ? 0.9 : 0.4, living: 1, place: place(T, e.to) }); // prettier-ignore
-    if (!free && e.lies && T.r('happens') < 0.6) T.note('on the road', T.node[e.to], { node: e.to, what: 'rope', did: 'came out', by: e.by, name: e.name, mind: e.mind, of: e.of, of2: e.of2, name2: e.name2, good: e.good, to: e.to, why: because(e.id), w: 2 }); // prettier-ignore
   },
 });
 

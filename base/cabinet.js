@@ -59,13 +59,28 @@ export function caught(k, { size = 1, u = 1, odd, her, day, at }) {
   return c;
 }
 export const size = c => c.mm / CREATURES[c.k].mm;
-export const worth = c => max(1, round(CREATURES[c.k].coin * max(0.5, 1 + 3 * (size(c) - 1)) * (c.odd ? 8 : 1)));
+export const worth = c =>
+  max(1, round(CREATURES[c.k].coin * max(0.5, 1 + 3 * (size(c) - 1)) * (c.odd ? 8 : 1)));
 // Which of two of a kind somebody would rather have.
 export const finer = (a, b) => (!b || !!a.odd !== !!b.odd ? !b || !!a.odd : a.mm > b.mm);
 
 // Measured with what everybody has with them.
 const QUARTERS = ['', ' and a quarter', ' and a half', ' and three quarters'],
-  COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  COUNT = [
+    'no',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve',
+  ];
 export function measure(c) {
   const [u, one, many] = c.mm >= 300 ? [300, 'foot', 'feet'] : [19, 'finger', 'fingers'],
     q = max(1, round((4 * c.mm) / u)),
@@ -89,7 +104,9 @@ export function says(c, now) {
 export function list(l) {
   const n = {};
   for (const c of l) n[c.k] = (n[c.k] ?? 0) + 1;
-  const w = Object.entries(n).map(([k, m]) => (m > 1 ? `${COUNT[m] ?? m} ${CREATURES[k].many}` : CREATURES[k].one));
+  const w = Object.entries(n).map(([k, m]) =>
+    m > 1 ? `${COUNT[m] ?? m} ${CREATURES[k].many}` : CREATURES[k].one,
+  );
   return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? 'nothing');
 }
 

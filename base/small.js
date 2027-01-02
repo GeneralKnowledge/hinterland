@@ -28,12 +28,12 @@ export const COATS = {
   shrew: [[0x38302a]],
   pheasant: [[0x70300f, 0x10301e, 0xc8c2b0, 0x6a5a3a, 0x080606], [0x8a6a44, 0x6a5238, 0xa89070, 0x6a5a3a, 0x080606]], // prettier-ignore
   partridge: [[0x6a5238, 0xa85a24, 0x8a7a68, 0x7a4a30, 0x080606]],
-  adder: [[0x6a5c46, 0x8a8068, 0, 0x17120c], [0x5a3a22, 0x8a6c4c, 0, 0x1c100a]], // prettier-ignore
+  adder: [[0x6a5c46, 0x8a8068, 0, 0x17120c], [0x5a3a22, 0x8a6c4c, 0, 0x1c100a], [0x100e0d, 0x1a1715, 0, 0x060505]], // prettier-ignore
   grassnake: [[0x3c4224, 0xc4b860, 0, 0x0e0e08]],
   polecat: [[0x2a1d14, 0xb8a47e, 0x1a120c, 0x0a0806]],
   stoat: [[0x7a4a22, 0xe0d4b0, 0x2a1a10, 0x0c0806], [0xc8c4b6, 0xd4d0c2, 0x8a8478, 0x0c0806]], // prettier-ignore
   weasel: [[0x8a5424, 0xe4d8b8, 0x3a2414, 0x0c0806]],
-  crayfish: [[0x3c2a18, 0x8a6a40, 0, 0x0c0806]],
+  crayfish: [[0x3c2a18, 0x8a6a40, 0, 0x0c0806], [0x1c3c78, 0x4a78a8, 0, 0x060a10]], // one in a great many is blue
   hedgehog: [[0x3a2e20, 0x9a8462, 0xc4b290, 0x0c0906]],
   toad: [[0x4a3a22, 0x8a7a52, 0xa8741a, 0x080806]],
   newt: [[0x2a2416, 0xc8701a, 0x14100a, 0x0a0906]],
@@ -82,6 +82,7 @@ export class Small {
   //     'sett' (a badgers' bank among trees), 'trunk' (r: how thick), 'dunes' (open sand), 'lawn' (where the great keep peacocks),
   //   level(x, z): how high the water stands there, reeks(): [{ x, y, z }] what flies like }
   //   hunters(): [{ x, z, speed }] whatever else rabbits fear
+  //   empty(id): whoever lived at that place was taken away not long ago (lift, below), emptied(id): is now }
   // say(what, beast): something is heard; ring(x, z, size): something breaks the water.
   // hunt, for a game where a crocodile hurts: { off(): not now, bite(b, n) }. onCroc(what, beast): 'seen', 'comes'.
   hunt = null;
@@ -148,10 +149,11 @@ export class Small {
       }
     for (const [k, e] of map) if (!seen.has(k) && !(e && far(e, who) < r * 1.3)) map.delete(k);
   }
-  // who: the walker { x, z }, and how fast it goes.
-  update(dt, who, speed) {
+  // who: the walker { x, z }, and how fast it goes. soft: it creeps, and what hears feet lets it come nearer.
+  update(dt, who, speed, soft = false) {
     dt = Math.min(dt, 0.1);
     this.t += dt;
+    this.soft = soft;
     const { land } = this,
       out = [...this.puts],
       dark = land.dark(),
@@ -162,8 +164,8 @@ export class Small {
       this.#keep(this.near, ['burrow'], who, 90, p => this.#warren(p), family); // prettier-ignore
       const many = 0.4 * (land.frogs?.() ?? 1);
       if (!many) this.frogs.clear(); // asleep in the mud
-      this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits(hash(Math.round(p.x * 3), Math.round(p.z * 3), 1071) < 0.22 ? 'toad' : 'frog', p) : null)); // prettier-ignore
-      this.#keep(this.lizards, ['bask'], who, 26, p => (p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
+      this.#keep(this.frogs, many ? ['pad', 'reeds', 'bank'] : [], who, 28, p => (!land.empty?.(p.id) && hash(Math.round(p.x * 7), Math.round(p.z * 7), 990) < many ? this.#sits(hash(Math.round(p.x * 3), Math.round(p.z * 3), 1071) < 0.22 ? 'toad' : 'frog', p) : null)); // prettier-ignore
+      this.#keep(this.lizards, ['bask'], who, 26, p => (!land.empty?.(p.id) && p.r < 2.5 && hash(Math.round(p.x * 7), Math.round(p.z * 7), 991) < 0.6 ? this.#sits('lizard', p) : null)); // prettier-ignore
       this.#keep(this.crocs, ['marsh'], who, 130, p => this.#croc(p));
       this.#keep(this.rats, ['rats'], who, 40, p => this.#nest(p));
       this.#keep(this.hares, ['forms'], who, 110, p => this.#form(p));
@@ -172,12 +174,12 @@ export class Small {
       this.#keep(this.roes, ['sett', 'dunes'], who, 140, p => this.#roes(p));
       this.#keep(this.voles, ['forms'], who, 25, p => this.#runs(p));
       this.#keep(this.game, ['forms'], who, 110, p => this.#covey(p));
-      this.#keep(this.snakes, ['bask'], who, 26, p => this.#snake(p));
+      this.#keep(this.snakes, ['bask'], who, 26, p => (land.empty?.(p.id) ? null : this.#snake(p)));
       this.#keep(this.hunting, ['forms', 'sett'], who, 60, p => this.#mustelid(p));
-      this.#keep(this.crays, ['bank'], who, 16, p => this.#cray(p));
+      this.#keep(this.crays, ['bank'], who, 16, p => (land.empty?.(p.id) ? null : this.#cray(p)));
       this.#keep(this.hogs, ['forms', 'burrow'], who, 45, p => this.#hog(p), family);
       this.#keep(this.peckers, ['trunk'], who, 30, p => this.#pecker(p));
-      this.#keep(this.crawlers, ['bask', 'reeds', 'burrow', 'dunes'], who, 14, p => this.#crawler(p));
+      this.#keep(this.crawlers, ['bask', 'reeds', 'burrow', 'dunes'], who, 14, p => (land.empty?.(p.id) ? null : this.#crawler(p)));
       this.#keep(this.lawns, ['lawn'], who, 90, p => this.#muster(p));
       this.#keep(this.nests, ['trunk'], who, 18, p => this.#wasps(p));
       this.#fliers(who, dark, warm);
@@ -211,6 +213,27 @@ export class Small {
     if (this.dead.length && (this.dead[0].gone > 600 || this.dead.length > 6)) this.dead.shift();
     this.bodies.draw(out);
     this.shown = out;
+  }
+
+  // For whoever catches them: those one could lay a hand on near a place, [body]; and one of them is gone. Its place stays empty until the land says otherwise.
+  within(x, z, r) {
+    const l = [];
+    for (const m of [this.frogs, this.lizards, this.snakes, this.crays, this.crawlers])
+      for (const b of m.values()) if (b && !b.leap && !(b.away > 0) && !(b.gone > 0) && this.shown.includes(b) && far(b, { x, z }) < r) l.push(b); // prettier-ignore
+    for (const b of this.dragons) if (far(b, { x, z }) < r) l.push(b);
+    return l;
+  }
+  lift(b) {
+    for (const m of [this.frogs, this.lizards, this.snakes, this.crays, this.crawlers])
+      for (const [id, o] of m)
+        if (o === b) {
+          m.set(id, null);
+          this.land.emptied?.(id);
+          return true;
+        }
+    const n = this.dragons.length;
+    this.dragons = this.dragons.filter(o => o !== b);
+    return this.dragons.length < n;
   }
 
   // How many a warren has: from its name, less what has been caught there.
@@ -381,7 +404,7 @@ export class Small {
       }
     } else {
       b.tip = 0.32 + 0.03 * Math.sin(t * 9 + b.seed * 9) * +(Math.sin(t * 0.6 + b.seed * 30) > 0); // its throat goes
-      if (d < (speed > 3 ? 3.4 : speed > 0.4 ? 2.3 : 0.7)) {
+      if (d < (this.soft ? 1.2 : speed > 3 ? 3.4 : speed > 0.4 ? 2.3 : 0.7)) {
         // away from whoever it is, and into the water if there is any that way
         let best = null;
         for (let i = 0; i < 9; i++) {
@@ -412,7 +435,7 @@ export class Small {
     }
     if (!sun) return void (b.away = 3);
     const edge = (b.p.r ?? 0.5) * 0.95;
-    if (d < 3 && !b.bolts) b.bolts = way(b, who) + Math.PI + R(-0.5, 0.5);
+    if (d < (this.soft ? 1.2 : 3) && !b.bolts) b.bolts = way(b, who) + Math.PI + R(-0.5, 0.5);
     if (b.bolts !== undefined && b.bolts !== null) {
       // so quick that one is only sure afterwards that there was one
       b.yaw += wrap(b.bolts - b.yaw) * (1 - Math.exp(-dt * 25));
@@ -842,7 +865,7 @@ export class Small {
       z = Math.round(p.z * 3);
     if (hash(x, z, 1047) > 0.07) return null;
     const kind = hash(x, z, 1048) < 0.5 ? 'adder' : 'grassnake';
-    return this.#beast(kind, p.x, p.y ?? this.land.h(p.x, p.z), p.z, 6.28 * hash(x, z, 1049), { p, gone: 0, size: R(0.85, 1.15), coat: kind === 'adder' && hash(x, z, 1050) < 0.4 ? 1 : 0 }); // prettier-ignore
+    return this.#beast(kind, p.x, p.y ?? this.land.h(p.x, p.z), p.z, 6.28 * hash(x, z, 1049), { p, gone: 0, size: R(0.85, 1.15), coat: kind !== 'adder' ? 0 : hash(x, z, 1050) < 0.4 ? 1 : hash(x, z, 1050) > 0.94 ? 2 : 0 }); // prettier-ignore
   }
   #slide(b, dt, who, warm, out) {
     const d = far(b, who);
@@ -852,7 +875,7 @@ export class Small {
       return;
     }
     if (warm < 0.2) return;
-    if (d < 2.6 && !b.v) {
+    if (d < (this.soft ? 1.2 : 2.6) && !b.v) {
       b.yaw = way(b, who) + Math.PI;
       b.v = 0.7;
       this.say('hiss', b);
@@ -912,10 +935,10 @@ export class Small {
     // out from the bank into the water, a little way
     const a = p.yaw ?? 0,
       at = { x: p.x - Math.sin(a) * 0.6, z: p.z - Math.cos(a) * 0.6 };
-    return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.8, 1.2) });
+    return this.#beast(kind, at.x, this.land.h(at.x, at.z), at.z, R(0, 6.28), { p: at, goal: null, size: R(0.8, 1.2), coat: +(kind === 'crayfish' && hash(x, z, 1063) < 0.03) }); // prettier-ignore
   }
   #creep(b, dt, who, out) {
-    const near = far(b, who) < 2.2;
+    const near = far(b, who) < (this.soft ? 1.1 : 2.2);
     let v = 0;
     if (near && (b.flick ?? 0) <= 0) Object.assign(b, { flick: 0.5, yaw: way(b, who) + Math.PI });
     if (b.flick > 0) {

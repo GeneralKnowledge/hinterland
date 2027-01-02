@@ -42,7 +42,8 @@ export class Collectors {
       p = this.is(b);
     if (!c || a === b) return;
     delete this.s[a];
-    if (this.s[b]) for (const o of [...Object.values(c.has), ...Object.values(c.twice)]) this.#puts(this.s[b], o);
+    if (this.s[b])
+      for (const o of [...Object.values(c.has), ...Object.values(c.twice)]) this.#puts(this.s[b], o);
     else this.s[b] = { ...c, name: p?.name ?? c.name, node: p?.node ?? c.node };
   }
   is(id) {
@@ -82,7 +83,9 @@ export class Collectors {
   // Whoever has bread in the house, and eyes for what is small.
   #begins(n, day) {
     const F = this.trade.needs.people,
-      l = [...F.at(n.id), ...this.trade.residents.young(n.id)].filter(p => !this.s[p.id] && F.hungry(p) < 0.5);
+      l = [...F.at(n.id), ...this.trade.residents.young(n.id)].filter(
+        p => !this.s[p.id] && F.hungry(p) < 0.5,
+      );
     if (!l.length) return;
     const p = l[floor(this.r() * l.length)],
       c = (this.s[p.id] = { node: n.id, name: p.name, since: day, kin: [], has: {}, twice: {} });
@@ -168,7 +171,12 @@ export class Collectors {
     const near = Object.entries(this.s).find(([k, o]) => this.is(k) && D(trade.node[o.node] ?? n, n) < GOES);
     if (!near) return void this.#note('put the collection out', c, n, { name: heir?.name, ...say });
     for (const o of [...Object.values(c.has), ...Object.values(c.twice)]) this.#puts(near[1], o);
-    this.#note('had the collection after them', near[1], n, { by: near[0], name: near[1].name, w: 1, ...say });
+    this.#note('had the collection after them', near[1], n, {
+      by: near[0],
+      name: near[1].name,
+      w: 1,
+      ...say,
+    });
   }
 
   // ------------------------------------------------------------------ for whoever comes with something
@@ -193,6 +201,21 @@ export class Collectors {
     this.#note(coin ? 'bought one for the shelf' : 'was given one for the shelf', c, n, { by: coin ? id : 'you', name: c.name, to: coin ? 'you' : id, what: o.k, odd: o.odd, w: o.odd || !coin ? 1 : 0 }); // prettier-ignore
     this.trade.lives.happened({ who: [id], thing: 'you', living: 1, did: coin ? 'bought something from' : 'was given something by', good: coin ? 0.12 : 0.35, wonder: o.odd ? 0.6 : 0.15, place: n.name }); // prettier-ignore
     return coin;
+  }
+  // What they have twice and would part with: [caught]; and one of those for one that they want. Gives theirs, or null.
+  spares(id) {
+    return Object.values(this.s[id]?.twice ?? {});
+  }
+  trades(id, k, o) {
+    const c = this.s[id],
+      gives = c?.twice[k];
+    if (!gives || o.k === k || !this.wants(id, o)) return null;
+    delete c.twice[k];
+    this.#puts(c, o);
+    const n = this.trade.node[c.node];
+    this.#note('swapped with you', c, n, { by: 'you', to: id, name: c.name, what: o.k, for: k, w: 0 });
+    this.trade.lives.happened({ who: [id], thing: 'you', living: 1, did: 'swapped with', good: 0.3, wonder: o.odd ? 0.6 : 0.2, place: n.name }); // prettier-ignore
+    return gives;
   }
   // What they lack most, for this time of year first.
   lacks(id) {

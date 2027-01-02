@@ -451,7 +451,7 @@ const all = {
       return { news, name, now: T.who(i) && T.nameOf(i), same: T.who(i) === p, shop: { ...T.s.shops[i] }, life: game.st.life, fame: f.b?.fame };
     });
     console.log(end);
-    say(end.life === null && !end.same && !end.shop.b?.yours, `${end.now} has the shop now`);
+    say(end.life === null && !end.same && !end.shop.b?.yours, end.now ? `${end.now} has the shop now` : 'nobody there knows enough yet: it is shut until somebody takes it');
   }])), // prettier-ignore
   // the hunter's other half, at the hut alone
   async hunterleaves() {

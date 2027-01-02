@@ -33,6 +33,7 @@ export const MAKES = {
   creel: { name: 'a fish trap', one: 'a fish trap', many: 'fish traps', wood: 2, n: 1, long: 9, says: 'A bottle of woven willow. Fish find the way in. It wants water to the knee or the waist.' },
   rod: { name: 'a fishing rod', one: 'a fishing rod', many: 'fishing rods', wood: 1, n: 1, long: 7, says: 'A long hazel stick, a line of twisted flax, a hook. Any water with fish in it will do.' },
   skep: { name: 'an empty hive', one: 'an empty hive', many: 'empty hives', wood: 2, n: 1, long: 12, says: 'Rope of dry grass, coiled up and sewn round with split bramble. For a swarm, in late spring.' },
+  net: { name: 'a net on a stick', one: 'a net on a stick', many: 'nets on sticks', wood: 2, n: 1, long: 9, says: 'A hazel hoop, and an old shirt that was past wearing. For what flies, and for what bites.' },
   spoon: { name: 'a spoon', one: 'a spoon', many: 'spoons', wood: 1, n: 1, long: 7, says: 'Everybody can make a spoon. Not everybody can make a second one like it.' },
   cup: { name: 'a cup', one: 'a cup', many: 'cups', wood: 1, n: 1, long: 8, says: 'With a handle, more or less.' },
   bird: { name: 'a small bird', one: 'a wooden bird', many: 'wooden birds', wood: 1, n: 1, long: 9, says: 'It sits well in the hand.' },
@@ -45,6 +46,7 @@ const DONE = {
     creel: 'You can get a hand in. You cannot get it out again. That is how it should be.',
     rod: 'It bends without breaking. Now for some water.',
     skep: 'It looks like a loaf. Bees are not particular.',
+    net: 'You swing it once at nothing, to see. Now creep: what is small hears feet.',
     spoon: 'A little thick at the neck, but it is a spoon.',
     cup: 'It leaks for a day, and then the wood swells.',
     bird: 'You cannot say which bird. It looks back at you all the same.',
@@ -591,7 +593,7 @@ export class Traps {
       if (to) l.push({ act: [`Give the ${k} to ${to.name}`, play(() => this.#give(k, to))] });
     }
     for (const [head, of] of [
-      ['For catching something', ['snare', 'box', 'rod', 'creel', 'skep']],
+      ['For catching something', ['snare', 'box', 'rod', 'net', 'creel', 'skep']],
       ['For no particular reason', Object.keys(CARVED)],
     ]) {
       l.push({ head });

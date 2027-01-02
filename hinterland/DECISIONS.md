@@ -805,6 +805,21 @@ Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twen
 - **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
 - **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
 
+## Small creatures, caught and kept (Reuben, 2 January 2027)
+
+Reuben: "We could have ant farms, collect butterflies, collect basically everything collectible, snakes, spiders, all that."
+
+- **What one sees is what one catches.** No creature is made up for the net. The one that sat there is lifted out of the world, with its size and its colour, and its place stays empty for twelve days.
+- **No dice.** The net comes down after a third of a second where the creature was. If it is still there, it is in it. Whoever walks up to it finds it gone; whoever creeps gets near.
+- **A hand does for most of them.** Not for an adder or a scorpion: that hurts, and never kills. Without a net the button is only there for somebody who creeps, or it would be there at every pond.
+- **No list of what is missing.** There is no album and no count. What a case holds is seen in the case. Where a kind lives is told by people who collect.
+- **Dry ones keep, live ones have to be fed.** What is forgotten in the box gets out; it does not die in there. Ants dwindle to their queen and begin again.
+- **Ants dig by themselves.** Their ways follow from the box, and how much of them there is from how long and how well they were fed, counted from what is written down, so it is the same however often one looks.
+- **Other people do it too**, at most one or two in a place and out of its own people, without anybody playing: they find what lives round them at that time of year, swap, refuse one another, pay for what
+  they have not got out of their own purse, and it goes to somebody after them, or out. That is where a collection is worth something; no shop buys a beetle.
+- **The healer** takes adders and toads for what is in them, and lets them go.
+- Left out: thieves who go for a collection; cases on the walls of those who collect, seen from inside; birds' eggs, fish and anything with fur, which have their own ways of being kept.
+
 ## What is on the screen
 
 Reuben, 1 January 2027: the screen and the menus have been neglected.

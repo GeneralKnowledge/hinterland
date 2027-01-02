@@ -5,6 +5,7 @@ import { standing } from 'base/homes.js';
 import { GEAR } from 'base/crowd.js';
 import { Mason } from 'base/blocks.js';
 import { flowers, mushrooms } from 'base/cabins.js';
+import { CREATURES, name as creature } from 'base/cabinet.js';
 import { hash } from 'base/random.js';
 import { grows, WANT } from 'lives/healer.js';
 import { hut } from './lone.js';
@@ -374,6 +375,13 @@ export class Healing {
         mine.brought = (mine.brought ?? 0) + got;
         mine.flowers = mine.mushrooms = 0;
         again(short ? 'I was nearly out of these. Somebody will sleep tonight because of you, and never know it.' : 'Good ones. You looked before you picked. Most people do not.');
+      }] }); // prettier-ignore
+    for (const c of g.cabinet?.cures() ?? [])
+      l.push({ act: [`Give ${creature(c)}`, () => {
+        g.cabinet.gives(c);
+        mine.credit += CREATURES[c.k].cures;
+        mine.brought = (mine.brought ?? 0) + CREATURES[c.k].cures;
+        again(c.k === 'toad' ? 'A toad. Good. I only want what is on its back. Then it can go home, and complain.' : 'You carried that here? In that? Well. It gives me three drops into a cup, and tomorrow it lies on its stone again. For the heart. One drop. Not two.');
       }] }); // prettier-ignore
     if (sim.spare()) {
       const take = () => {

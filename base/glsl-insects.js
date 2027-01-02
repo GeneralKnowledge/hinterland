@@ -48,18 +48,19 @@ varying vec3 vP,vN,vC;varying vec2 vS;
 void main(){vec3 n=normalize(vN),V=-normalize(vP);if(dot(n,V)<0.)n=-n;gl_FragColor=vec4(film(air(leafLight(vC,n,V,vS.x,1.,vS.y*.8),vP)),1.);}`;
 
 // Butterflies: where and how large | which way, how it holds itself, a number of its own, nose up | the colour inside | and at the edge.
-// How it holds itself: 0 in the air, 1 wings shut over its back, 2 spread out in the sun.
+// How it holds itself: 0 in the air, 1 wings shut over its back, 2 spread out in the sun, 3 pinned in a case. And a quarter more for one that is a male on one side and a female on the other.
 export const wingV = /* glsl */ `
 ${COMMON}
 attribute vec4 aCol,aAt,aHow,aTint,aEdge;varying vec3 vP,vN,vC;varying vec2 vS;
 void main(){
-  float up=aHow.y>1.5?.12+.22*max(0.,sin(uTime*.9+aHow.z)):aHow.y>.5?1.45+.06*sin(uTime*1.3+aHow.z):.35+1.05*sin(uTime*(24.+8.*fract(aHow.z*.37))+aHow.z*9.);
+  float up=aHow.y>2.5?.1:aHow.y>1.5?.12+.22*max(0.,sin(uTime*.9+aHow.z)):aHow.y>.5?1.45+.06*sin(uTime*1.3+aHow.z):.35+1.05*sin(uTime*(24.+8.*fract(aHow.z*.37))+aHow.z*9.);
   vec3 p=aCol.w>.5?position:vec3(aCol.y*aCol.x*cos(up),aCol.x*sin(up),position.z),n=aCol.w>.5?normal:normalize(vec3(-aCol.y*sin(up),cos(up),0.));
   float a=aHow.w,ca=cos(a),sa=sin(a),c=cos(aHow.x),s=sin(aHow.x);
   #define TURN(v) v=vec3(v.x,ca*v.y+sa*v.z,-sa*v.y+ca*v.z);v.xz=mat2(c,-s,s,c)*v.xz;
   TURN(p) TURN(n)
   float d=length(aAt.xyz);vP=aAt.xyz+p*aAt.w*clamp(d*.0044/aAt.w,1.,2.1);vN=n;
   float e=aCol.x+.12*aCol.z;vC=aCol.w>.5?vec3(.035,.026,.02):mix(aTint.rgb,aEdge.rgb,smoothstep(.62,.95,e));
+  if(fract(aHow.y)>.1&&aCol.y<0.)vC=mix(vC,vec3(dot(vC,vec3(.3)))*vec3(.9,.72,.5),.85);
   // some wear an eye on each wing
   if(aTint.w>0.&&aCol.w<.5)vC=mix(vC,vec3(.02,.03,.09),smoothstep(.10,.0,abs(e-.70)-.03)*aTint.w);
   if(aHow.y>.5&&aHow.y<1.5)vC=mix(vC,vec3(dot(vC,vec3(.35)))*vec3(1.1,1.,.75),aEdge.w); // the under side

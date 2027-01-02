@@ -219,8 +219,22 @@ export class Roosts {
     mesh.add(lines, R0.stick);
     mesh.rotation.y = a + PI / 2;
     const placed = this.g.edge.stage.put(mesh, at, false);
-    const spider = this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(1.8, 2.6), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
+    const spider = this.g.cabinet?.empty(key) ? null : this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(1.8, 2.6), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
     return { at, mesh, lines, stick: R0.stick, placed, spider, a: a + PI / 2, fly: R(8, 30), to: null };
+  }
+  // For whoever catches them: [body], and one of them is gone. An empty web hangs there for a while yet.
+  within(x, z, r) {
+    return [...[...this.moths.values()].flat(), ...[...this.webs.values()].map(w => w.spider)].filter(b => b && hypot(b.x - x, b.z - z) < r); // prettier-ignore
+  }
+  lift(b) {
+    for (const l of this.moths.values()) if (l.includes(b)) l.splice(l.indexOf(b), 1);
+    for (const [key, w] of this.webs)
+      if (w.spider === b) {
+        w.spider = null;
+        this.g.cabinet?.emptied(key);
+      }
+    this.g.smalls.take(b);
+    return true;
   }
   #unhang(w) {
     this.g.edge.stage.take(w.placed);
@@ -237,6 +251,7 @@ export class Roosts {
     const lit = this.#light();
     w.stick.material.color.setScalar(lit);
     w.lines.material.color.setScalar(0.85 * lit);
+    if (!b) return;
     // where in the web it is: [along, up] from the middle
     let u = 0,
       v = 0;

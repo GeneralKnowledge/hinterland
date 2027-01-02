@@ -48,6 +48,7 @@ import { Annals } from './annals.js';
 import { Evidence } from './evidence.js';
 import { Kept } from './kept.js';
 import { Driven } from './driven.js';
+import { Collectors } from './collectors.js';
 import { Owns } from './owns.js';
 import { Sickness } from './sickness.js';
 import { Tales } from './tales.js';
@@ -168,6 +169,7 @@ export class Trade {
     this.evidence = new Evidence(this); // who is blamed for what another did, and whether it comes out (evidence.js)
     if (set.horses) this.owns.add('horse', (this.horses = new Horses(this)).owned); // wild herds, and everybody's horse (horses.js)
     this.owns.add('beast', (this.driven = new Driven(this)).owned); // what robbers have driven off a farm (driven.js)
+    if (set.needs) this.owns.add('shelf', (this.collectors = new Collectors(this)).owned); // who keeps beetles and butterflies (collectors.js)
     if (set.needs) {
       this.carried = new Carried(this); // small goods that go from place to place (carried.js)
       this.kitchens = new Kitchens(this); // what is in the pot of every inn (kitchens.js)
@@ -1894,6 +1896,7 @@ export class Trade {
     this.evidence.dawn();
     this.kept.dawn();
     this.owns.dawn();
+    this.collectors?.dawn();
     this.carried?.dawn();
     this.kitchens?.dawn();
     this.happens?.dawn();

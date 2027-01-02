@@ -238,6 +238,8 @@ export class Smalls extends Small {
           (this.g.st.book.wild ??= {}).warrens = { ...this.g.st.book.wild.warrens, [id]: { n: w.n + 1, day: Math.floor(this.g.date()) } }; // prettier-ignore
         },
         reeks: () => this.#reeks(),
+        empty: id => g.cabinet?.empty(id),
+        emptied: id => g.cabinet?.emptied(id),
       },
       {
         share: TOUCH ? 0.6 : 1,

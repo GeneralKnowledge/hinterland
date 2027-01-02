@@ -204,6 +204,7 @@ export function taking(g) {
       ...cities.filter(here).flatMap(c => c.hands(st)),
       ...craft.hands(st, g.facing()),
       ...g.ownroom.hands(st),
+      ...g.cabinet.hands(st),
       ...g.wants.hands(st),
       ...g.traps.hands(st),
       ...g.angling.hands(st),

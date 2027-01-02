@@ -7,6 +7,7 @@ import { GOODS, some } from 'base/everyday.js';
 import { CALLS, WAYS } from 'base/faraway.js';
 import { ARMS } from 'base/arms.js';
 import { words as holds } from 'base/ownroom.js';
+import { CREATURES as SMALL, name as creature } from 'base/cabinet.js';
 import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { toldOf } from 'base/encounters.js';
 import { CREATURES, THINGS } from 'base/happens.js';
@@ -298,6 +299,26 @@ export function told(e, name, when) {
       return up(
         `${by} knew that ${e.name} of ${name(e.node)} had been at the chest, and let them keep ${holds(e.took, i => ARMS[i].name)}.`,
       );
+    case 'began a collection':
+      return up(`${e.name} of ${name(e.node)} put ${SMALL[e.what].one} on a shelf, and then another beside it.`); // prettier-ignore
+    case 'found a rare one':
+      return up(`${e.name} of ${name(e.node)} found ${creature({ k: e.what, odd: true })}, and showed it to everybody, twice.`); // prettier-ignore
+    case 'swapped':
+      return up(`${e.name} of ${name(e.node)} gave ${e.of} ${SMALL[e.what].one} for ${SMALL[e.for].one}. Both went home thinking they had the better of it.`); // prettier-ignore
+    case 'would not swap':
+      return up(`${e.of} wanted ${SMALL[e.what].one} that ${e.name} of ${name(e.node)} had twice, and did not get it.`); // prettier-ignore
+    case 'kept the collection':
+      return up(`${e.of} of ${name(e.node)} is gone. ${e.name} dusts what stood on the shelf, and has begun to look for what is missing.`); // prettier-ignore
+    case 'had the collection after them':
+      return up(`${e.of} of ${name(e.node)} is gone, and what stood on the shelf went to ${e.name}.`);
+    case 'put the collection out':
+      return up(`${e.of} of ${name(e.node)} is gone. ${e.name ?? 'Somebody'} put what stood on the shelf out with the ashes.`); // prettier-ignore
+    case 'swapped with you':
+      return up(`you gave ${e.name} of ${name(e.node)} ${SMALL[e.what].one}, and went away with ${SMALL[e.for].one}.`); // prettier-ignore
+    case 'bought one for the shelf':
+      return up(`${e.name} of ${name(e.node)} bought ${creature({ k: e.what, odd: e.odd })} from ${e.to === 'you' ? 'you' : 'a stranger'}.`); // prettier-ignore
+    case 'was given one for the shelf':
+      return up(`you gave ${e.name} of ${name(e.node)} ${creature({ k: e.what, odd: e.odd })}, for nothing.`);
     case 'moved in':
       return up(`${e.name} moved into an empty cabin.`);
     case 'given':

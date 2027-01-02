@@ -122,7 +122,8 @@ export class Purses {
         sum(N.edge?.homes ?? []) +
         sum([tavern, smithy, stable]) +
         sum(N.works?.inn?.folk ?? []) +
-        (N.pit ? N.pit.house.coin + N.pit.you.due : 0);
+        (N.pit ? N.pit.house.coin + N.pit.you.due : 0) +
+        (N.school ? (N.school.house?.coin ?? 0) + (N.school.you.due ?? 0) : 0);
     }
     for (const id in this.trade.courts) {
       const { c } = this.trade.courts[id];

@@ -315,6 +315,7 @@ export const WENT = {
   faith: 'whoever believes as they do', banished: 'whoever was sent away', drowned: 'whoever lost their home to the water', cheated: 'whoever has been cheated by those they trusted',
   taken: 'whoever was brought there against their will', herds: 'whoever has never slept two nights in one place', ruins: 'whoever has lived among old walls',
   wed: 'whoever has gone out there to be with somebody', refused: 'whoever has been turned away by the others',
+  bound: 'whoever was bound to somebody and broke out',
 }; // prettier-ignore
 
 // What a deed anywhere may make of those it was done to: they leave over it, and this is what goes with them. kind: { why, thing, did, and what a moment has }.

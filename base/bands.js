@@ -297,6 +297,22 @@ export class Bands {
     const n = this.#place(m.from);
     return !!n && this.hermits.room && !!this.#found(n, why, 1, day, { e, thing: 'the others', did: 'watched', loss: 0.6, hurt: 0.3 }, [{ ...m, why }]); // prettier-ignore
   }
+  // Some who were kept behind a gate are through it, and nobody in the town would hide them: the wood is all there is. ids: who, e: the deed of it. Gives back which of
+  // them went; whoever has small children does not, and alone nobody lasts.
+  breaksOut(node, ids, e, day = this.day) {
+    const n = this.#place(node),
+      { residents } = this.trade,
+      went = [];
+    if (!n || ids.length < 2 || !this.#free(n, null, 'bound')) return went;
+    const men = ids.flatMap(id => {
+      const p = residents.person(id),
+        m = p && !p.gone && p.adult ? this.fetches(p, 'bound') : null;
+      if (m) went.push(id);
+      return m ?? [];
+    });
+    if (men.length) this.#found(n, 'bound', men.length, day, { e, thing: 'the yard', did: ['struck', 'stood', 'ran'], danger: 0.8, loss: 0.4, hurt: 0.5, relief: 0.6, admire: { force: 0.15, order: -0.2 } }, men); // prettier-ignore
+    return went;
+  }
   #band(n, why, at, men, day) {
     return {
       id: 'w' + this.s.next++,

@@ -10,6 +10,7 @@
 import { Tavern } from './tavern.js';
 import { Pupils } from './pupils.js';
 import { Pit } from './pit.js';
+import { School } from './school.js';
 
 // What a smith can make: how much iron it takes, what it costs, and who it is for. want: how many of them are on the shelf when nothing is lacking.
 export const RECIPES = {
@@ -69,6 +70,7 @@ export class Works {
     this.tavern = new Tavern(this);
     this.pupils = new Pupils(this); // who learns there
     this.pit = trade.node?.[node]?.pit ? new Pit(this) : null; // two people with their fists, where the set of the places says there is one
+    this.school = this.pit ? new School(this) : null; // and a house that keeps fighters, which may come of it
   }
   r() {
     return this.trade.r('works');
@@ -150,6 +152,7 @@ export class Works {
     }
     this.tavern.step();
     this.pit?.step();
+    this.school?.step();
   }
   // What of the day's use of a thing has already gone to the houses of work.
   spent(k) {
@@ -198,6 +201,7 @@ export class Works {
     }
     this.tavern.dawn();
     this.pit?.dawn();
+    this.school?.dawn();
     for (const id in S)
       for (const k in S[id]) if (k !== 'coin' && typeof S[id][k] === 'number') S[id][k] = tidy(S[id][k]);
   }

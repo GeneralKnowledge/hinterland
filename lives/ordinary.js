@@ -53,7 +53,7 @@ export class Ordinary {
     this.s.plan = [];
     this.s.day = this.b.day;
     this.#gathers();
-    this.#plan();
+    this.lays();
   }
   #well(p) {
     return this.b.is(p) && !this.b.get(p).ill && !this.L.marked.low(p);
@@ -126,9 +126,9 @@ export class Ordinary {
   }
 
   // ---- who does what today
-  #plan() {
+  lays() {
     const { L, b, s } = this;
-    if (L.feasts.on && L.feasts.next.in === 0) return; // nobody mends a shirt on a feast day
+    if (L.feasts?.on && L.feasts.next.in === 0) return; // nobody mends a shirt on a feast day
     const people = this.homes().flatMap(h => b.members(h)),
       ill = people.filter(p => b.get(p).ill),
       well = people.filter(p => this.#well(p) && p !== L.rest.you && L.age(p) >= 14),
@@ -169,6 +169,8 @@ export class Ordinary {
     if (!['visits', 'gossips', 'quarrels', 'makesup', 'dice', 'minds', 'rests'].includes(task))
       this.did.add(this.L.home(p) + task); // one of a house is enough
   }
+  // What only some of them have to do: a smaller list of wants, for whoever makes this for another sort of place (hinterland/js/towndays.js).
+  own() {}
   #free(p, t, long) {
     const l = this.open.get(p);
     return !!l && l.length < 6 && l.every(x => x.to < t - 0.004 || x.from > t + long + 0.004);
@@ -223,14 +225,16 @@ export class Ordinary {
     const mate = b.members(h).find(q => q !== p && this.open.has(q) && L.age(q) > 17 && !L.kin.parents(q).includes(p) && !L.kin.parents(p).includes(q)); // prettier-ignore
     if (mate && this.#free(mate, t, 2 * SLOT)) {
       const hungry = L.rest.hungry[h] ?? 0,
-        poor = L.has(h, 'coin') < 2 || hungry > 1;
+        poor = L.has(h, 'coin') < 2 || hungry > 1,
+        lacks = L.counts === false ? 'hungry' : 'money'; // where nobody knows what a house has, there is only what the whole place has to eat
       if (d.words !== undefined) want('makesup', 'words', 0.2 + 0.3 * kind + 0.08 * (b.day - d.words), 2, { of: this.name(mate), with: mate, they: 'makesup' }); // prettier-ignore
-      else if ((poor || kind < 0.25) && this.since(h, 'words') > (poor ? 5 : 12)) want('quarrels', poor ? 'money' : 'temper', (poor ? 0.25 + 0.1 * min(3, hungry) : 0.15) + 0.3 * (1 - kind) * this.r(), 1, { of: this.name(mate), with: mate, they: 'quarrels' }); // prettier-ignore
+      else if ((poor || kind < 0.25) && this.since(h, 'words') > (poor ? 5 : 12)) want('quarrels', poor ? lacks : 'temper', (poor ? 0.25 + 0.1 * min(3, hungry) : 0.15) + 0.3 * (1 - kind) * this.r(), 1, { of: this.name(mate), with: mate, they: 'quarrels' }); // prettier-ignore
     }
     if (t > 0.45 && L.age(p) > 15 && this.leans(p, 'dice') > 0.6) {
       const q = [...this.open.keys()].find(q => near(q) && L.age(q) > 15 && this.leans(q, 'dice') > 0.6 && L.feel(p, q) > -0.1 && this.#free(q, t, 2 * SLOT)); // prettier-ignore
       if (q) want('dice', 'done', 0.25 + 0.3 * this.r(), 2, { of: this.name(q), with: q, at: L.home(q), they: 'dice' }); // prettier-ignore
     }
+    this.own(p, t, want, { h, out });
     if (old) want('rests', 'old', 0.34, 1);
     else if (!out) want('rests', 'done', 0.12 + 0.2 * this.r(), 1);
     return l;

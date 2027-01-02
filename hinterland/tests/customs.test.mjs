@@ -15,7 +15,8 @@ globalThis.matchMedia ??= () => ({ matches: false });
 const { Customs } = await import('hinterland/js/customs.js'),
   { aleplace, brewday } = await import('base/alehouse.js'),
   { USES } = await import('base/uses.js'),
-  { CLIPS } = await import('base/moves-data.js'),
+  { GESTURES } = await import('base/gestures.js'),
+  CLIPS = { ...(await import('base/moves-data.js')).CLIPS, ...GESTURES },
   { pace } = await import('base/rounds.js'),
   roofs = await import('base/homes.js'),
   { layOut } = roofs,
@@ -105,6 +106,18 @@ test('everybody has one thing to do at a time, that people know how to do, near 
         });
       }
   assert.ok(n > 500, `only ${n}`);
+});
+test('a chore begins with one of the pieces base/people.js cuts a day into, on any day: otherwise they set out late, and are gone before they arrive', () => {
+  let n = 0;
+  for (const h of villages)
+    for (const date of [1, 7, 130])
+      for (const [id, l] of customs.day(of(h), date))
+        for (const [from, to, what] of l.filter(q => q[2].task)) {
+          const at = (date + from + hash(id, 1, 895) * 0.03) / 0.03;
+          assert.ok(Math.abs(at - Math.round(at)) < 1e-3, `${what.task}: ${at}`);
+          n += to - from > 0.05;
+        }
+  assert.ok(n > 30, `only ${n} of them last longer than the walk there`);
 });
 test('ale is brewed in every village, by one house after another, and whoever asks again is told the same', () => {
   const again = make();

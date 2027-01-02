@@ -32,7 +32,7 @@ import { PitHouse } from './pit.js';
 import { KEEPER } from 'base/pigeons.js';
 import { atWork } from 'base/trades.js';
 import { Keeper } from './pigeons.js';
-import { DESKS } from './desks.js';
+import { DESKS, WEARS } from './desks.js';
 import { PublicHouses } from './offices.js';
 import { Hall, COURT } from './court.js';
 import { Garrison } from './garrison.js';
@@ -357,6 +357,7 @@ function one(i, home, { dyes, look, def }, q, name, hues) {
       folk: FOLK,
       job: job === 'guard' ? 'guard' : 'townsman',
       trade: child ? 'child' : job,
+      ...(WEARS[i] && { office: WEARS[i] }),
       home: 'city',
       health: 1,
       bold: job === 'guard' ? 1 : 0.2 * q(7),
@@ -374,7 +375,7 @@ function one(i, home, { dyes, look, def }, q, name, hues) {
     k: NaN,
     way: null,
     tone: q(9),
-    hood: job === 'faithful' ? 1 : +(q(10) < 0.25),
+    hood: job === 'faithful' ? 1 : WEARS[i] ? 0 : +(q(10) < 0.25),
   };
 }
 // Who has work of their own by the clock (cityday.js). Children who fetched water in the morning do something else afterwards.

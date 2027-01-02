@@ -79,7 +79,7 @@ export class Brought {
       n = trade.node[node];
     if (how !== 'place' && !this.grown(m)) return null;
     const q = this.enters(m, node, how === 'place' ? 'work' : 'alone', more),
-      e = this.#note({ place: 'found them a place', street: 'left them standing there', sold: 'sold them at a door' }[how], m, n, { node, w: how === 'street' ? 1 : 2 }); // prettier-ignore
+      e = this.#note({ place: 'found them a place', street: 'left them standing there', sold: 'sold them at a door' }[how], m, n, { node, w: how === 'street' ? 1 : 2, ...(q && { to: q.id, soul: q.id }) }); // prettier-ignore
     if (q) {
       if (how === 'place') this.#felt(q.id, 'found a place by', { good: 0.9, relief: 0.8, place: n.name });
       else if (how === 'sold') this.#felt(q.id, 'sold by', { wrong: 1, loss: 0.7, alone: 1, place: n.name });

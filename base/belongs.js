@@ -62,7 +62,7 @@ export class Belongs {
     if (q) return trade.sworn.serfs.leads(...q, how);
     const L = this.of(id),
       p = L && trade.residents.person(id);
-    if (!p || p.gone || p.years < 14) return null;
+    if (!p || p.gone || p.years < 14 || !L.price) return null;
     const { years, name, node } = p,
       man = trade.man(1, { n: name }),
       ran = how === 'ran';

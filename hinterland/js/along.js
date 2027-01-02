@@ -11,7 +11,7 @@ import { hash } from 'base/random.js';
 import { creed, restless } from 'base/bonds.js';
 import { BODY } from './residents.js';
 
-const { floor, hypot, max } = Math,
+const { floor, hypot, max, sin, cos } = Math,
   ROOM = 6, // coin: the first weeks of a room
   HUT = 4,
   SEES = 13, // metres from which a brother knows a face
@@ -101,8 +101,11 @@ export class Along {
     for (const m of this.brought.list) {
       const o = g.following.at.get(`along ${m.i}`),
         d = o && hypot(o.x - st.x, o.z - st.z);
-      // behind whoever leads, so they only answer where nothing else is in reach
-      if (d < 4.2) l.push({ d: d + 1.2, label: `Talk to ${m.n}`, act: () => this.talk(m) });
+      // they are behind whoever leads, and answer first only if one turns round to them
+      const before =
+        d < 4.2 && (-sin(st.yaw) * (o.x - st.x) - cos(st.yaw) * (o.z - st.z)) / max(d, 0.1) > 0.7;
+      if (d < 4.2)
+        l.push({ d: before ? 0.25 * d : d + 1.2, label: `Talk to ${m.n}`, act: () => this.talk(m) });
     }
     if (!this.brought.room) return l;
     for (const c of g.cities ?? []) {
@@ -122,18 +125,18 @@ export class Along {
           id = m && c.thousand.mind(m.i);
         if (id && trade.belongs.of(id)) l.push({ d: d + 0.3, label: `Ask ${q.p.name} whose they are`, act: () => g.errands.talk(() => this.#theirs(id, q.p.name)) }); // prettier-ignore
       }
-    for (const q of g.edge?.people?.list ?? g.roads.people.list) {
+    for (const q of g.edge?.loners?.people?.list ?? []) {
       const at = q.p.at;
       if (!at?.G || q.dead || q.fray) continue;
       const d = hypot(q.x - st.x, q.z - st.z);
-      if (d < 2.4 && at.h.folk.length === 1) this.#may(l, d, at.G.mind(at.q), () => ({ need: at.h.thin > 1 || at.h.does === 'beg' ? 1 : at.h.coin < 8 ? 0.6 : 0.2 })); // prettier-ignore
+      if (d < 2.4 && (at.h.folk.length === 1 || at.G.grown(at.h).length > 1)) this.#may(l, d, at.G.mind(at.q), () => ({ need: at.h.thin > 1 || at.h.does === 'beg' ? 1 : at.h.coin < 8 ? 0.6 : 0.2 })); // prettier-ignore
     }
     return l;
   }
   #poor(s, id) {
     const p = s.s.people[id],
       h = p && s.of(p);
-    if (!h || h.home !== null || h.folk.length > 1) return null;
+    if (!h || h.home !== null || (h.folk.length > 1 && s.grown(h).length < 2)) return null; // nobody leaves children behind who have nobody else
     return { need: h.coin < 12 ? 1 : 0.6, likes: h.likes.you ?? 0, does: h.trade in s.crafts ? 'craft' : undefined }; // prettier-ignore
   }
   #may(l, d, id, f) {
@@ -150,7 +153,7 @@ export class Along {
       p = L && trade.residents.person(id),
       { bag } = this.g.st,
       l = [];
-    if (!p || p.gone || p.years < 17 || !p.free || !this.brought.room) return l;
+    if (!p || p.gone || p.years < 17 || !p.free || !L.price || !this.brought.room) return l;
     const { name } = p;
     if ((bag.coin ?? 0) >= L.price)
       l.push([`Pay ${L.price} coin for ${name} alone, and take them with you`, () => {
@@ -239,7 +242,7 @@ export class Along {
     if (T?.life) {
       const s = T.life.street,
         door = h => `${s.head(h).name}, ${T.life.said.call(h)}`;
-      for (const h of s.hires(brought.age(m)).slice(0, 2)) replies.push([`Ask ${door(h)}, for a bed and work`, settle('place', { street: { how: 'hand', h: h.id } }, 0, `${s.head(h).name} looks at ${name}’s hands, and then at the back of them. “There is a corner behind the bench. We begin before it is light.” ${name} has stopped listening after the word corner.`)]); // prettier-ignore
+      for (const h of s.hires(brought.age(m)).slice(0, 2)) replies.push([`Ask ${door(h)}: a bed and work`, settle('place', { street: { how: 'hand', h: h.id } }, 0, `${s.head(h).name} looks at ${name}’s hands, and then at the back of them. “There is a corner behind the bench. We begin before it is light.” ${name} has stopped listening after the word corner.`)]); // prettier-ignore
       const [o] = s.rooms();
       if (o && grown && (bag.coin ?? 0) >= ROOM) replies.push([`Pay ${ROOM} coin for a room of their own`, settle('place', { street: { how: 'room', o: o.i } }, ROOM, `It has one window, and it does not shut. ${name} opens the door, goes in, and then comes out again to see whether it still opens from this side.`)]); // prettier-ignore
       if (grown) replies.push(['Leave them here', settle('street', { street: { how: 'street' } }, 0, `You say that you will be back in a moment. ${name} nods, and looks at the place where you said they should wait.`)]); // prettier-ignore

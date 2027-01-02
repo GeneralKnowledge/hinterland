@@ -336,7 +336,7 @@ export class Hall {
         this.city.bonds.looks();
         return `${p.name} has to ask who that is. Then it is written down, and sanded, and you are given the paper. “You will find that they come back,” says ${p.name}. “They do not know how to buy bread.”`;
       });
-    if (M && !M.young && trade.brought.room && st.bag.coin >= M.alone)
+    if (M?.alone && trade.brought.room && st.bag.coin >= M.alone)
       act(`Buy ${M.name}${M.n > 1 ? ' alone' : ''}, and take them with you: ${M.alone}`, () => {
         if (!trade.belongs.leads(M.id, 'bought')) return `“${M.name} cannot be spared. There are children there.”`; // prettier-ignore
         pay(M.alone);

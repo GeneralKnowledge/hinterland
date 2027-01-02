@@ -105,9 +105,11 @@ export class Bound {
     return 4 + 3 * h.f.length;
   }
 
-  // And one of them alone, who leaves the others there.
+  // And one of them alone, who leaves the others there; 0: they will not, because there are children who would have nobody.
   alone(id) {
-    const h = this.#home(id);
+    const h = this.#home(id),
+      { houses } = this.crowd ?? {};
+    if (h && houses.grown(h).length < 2 && h.f.length > 1) return 0;
     return h ? 4 + 3 * Math.min(2, h.f.length) : 0;
   }
 

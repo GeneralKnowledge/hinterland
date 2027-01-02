@@ -109,7 +109,7 @@ export class Serfs {
     return what === 'strong' ? age >= 20 && age < 36 : what === 'craft' ? m.does === 'craft' : m.does === 'land' || this.trade.node[m.from]?.kind !== 'city'; // prettier-ignore
   }
   pays(o, m) {
-    return SEAT.pays[+!!(o.seat?.want && this.fits(o.seat.want.what, m))];
+    return SEAT.pays[+!!(m.of !== o.id && o.seat?.want && this.fits(o.seat.want.what, m))];
   }
   #wants(o, h, day) {
     const { seat } = o,

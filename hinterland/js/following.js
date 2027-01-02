@@ -1,6 +1,8 @@
 // Those who go with the traveller (lives/company.js), as one sees them: one behind the other where the traveller has walked, for as long as it is
 // day or they are too far from home to turn back. Who they are is kept in the record of the village; only where they are just now is kept here.
 // And those who have nowhere else to be (along.js): they come along by night too, and are never lost, for nobody else would know where they are.
+import { GEAR } from 'base/crowd.js';
+
 const STEP = 0.5, // metres between two marks of where the traveller went
   LOST = 90; // from this far off nobody finds them again
 const cap = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -27,7 +29,7 @@ export class Following {
   }
   // The others, who are drawn with those on the roads (wayfarers.js).
   more(add) {
-    for (const o of this.at.values()) if (o.world) add(o.world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following', armed: false, gear: 0 }); // prettier-ignore
+    for (const o of this.at.values()) if (o.world) add(o.world, o.p, { x: o.x, z: o.z, yaw: o.yaw, exact: true, doing: 'following', armed: false, gear: GEAR.none }); // prettier-ignore
   }
   update(dt) {
     const { village, st, woods } = this.g,

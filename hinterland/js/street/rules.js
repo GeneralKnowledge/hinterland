@@ -37,8 +37,8 @@ import { Guild } from './guild.js';
 import { Barber } from './barber.js';
 import { Offices } from './offices.js';
 import { Stories } from './stories.js';
-import { Bawdy, TRADE as RED } from './bawdy.js';
 import { Daily } from './ordinary.js';
+import { Bawdy, TRADE as RED } from './bawdy.js';
 
 export const BEGIN = 0.86,
   RECKON = 0.93, // of the street's day: what the day has brought is counted, thieves are thought about, and those who leave go
@@ -84,8 +84,8 @@ export class Street {
     this.guild = new Guild(this);
     this.barber = new Barber(this);
     this.offices = new Offices(this);
-    this.bawdy = new Bawdy(this);
     this.daily = new Daily(this);
+    this.bawdy = new Bawdy(this);
     this.#homes(set.homes);
     if (state) {
       this.s = state;

@@ -75,7 +75,7 @@ function* calls(P, s) {
   s.called = true;
   if (!h) return false;
   const [x, z, a] = P.at.plots[h.i].yard,
-    to = h.folk.find(p => P.farms.age(p) > 15),
+    to = h.folk.find(p => P.farms.age(p) > 15 && p.id !== h.mine?.who),
     v = { name: s.who.name, at: [x, z, (a ?? 0) + Math.PI] };
   P.for(s, 'visits', 'friend', { of: to?.name });
   P.to(s, [x, z, a], 0.004, { act: 'idle-subtle' });

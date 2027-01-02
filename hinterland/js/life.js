@@ -15,6 +15,12 @@ import { King } from './life/king.js';
 import { Keeper } from './life/keeper.js';
 import { Bandit } from './life/bandit.js';
 import { Boxer } from './life/boxer.js';
+import { Hunter } from './life/hunter.js';
+import { Farmer } from './life/farmer.js';
+import { Guard } from './life/guard.js';
+import { Innkeeper } from './life/innkeeper.js';
+import { Baker } from './life/baker.js';
+import { Weaver } from './life/weaver.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
@@ -23,7 +29,7 @@ import { Village } from './village.js';
 import { WORLDS, kept, fitting } from './worlds.js';
 import { VERSION } from './game/state.js';
 
-const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
+const KINDS = [Farmer, Hunter, Guard, Innkeeper, Baker, Weaver, Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -305,6 +311,16 @@ export class Life {
       { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
     ]);
   }
+  // Somebody takes up other work while the game goes on. s: what its kind of life has made of it, or null when it could not be.
+  takes(s) {
+    if (!s) return false;
+    this.g.st.life = s;
+    return !!this.now;
+  }
+  // Is there nothing that holds them, so that they could begin something?
+  get free() {
+    return !this.g.st.life || !!this.now?.landless;
+  }
   // ---- what the rest of the game asks
   update(dt, how) {
     const { now, g } = this;
@@ -330,7 +346,7 @@ export class Life {
     return !!this.now?.strike?.();
   }
   hands(st) {
-    return this.now?.hands?.(st) ?? [];
+    return [...(this.now?.hands?.(st) ?? []), ...(this.free ? [Guard, Innkeeper, Baker, Weaver].flatMap(K => K.joins(this.g, st)) : [])];
   }
   says(...of) {
     return this.now?.says?.(...of) ?? null;

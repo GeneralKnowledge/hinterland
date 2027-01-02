@@ -17,7 +17,8 @@ import { hash, smooth } from 'base/random.js';
 import { sites, turn, inside, BEDS, PEN } from './steading.js';
 import { road } from './outskirts.js';
 import { Minds } from './minds.js';
-import { gone } from './pens.js';
+import { gone, kinds, penOf } from './pens.js';
+import { Farmer } from './life/farmer.js';
 import { Farms, pick, season, RENT, HOUSE } from './homesteads/life.js';
 import { Days } from './homesteads/days.js';
 import { AtHome } from 'base/athome.js';
@@ -457,7 +458,7 @@ export class Homesteads extends Part {
         if (d > 330 && !life.sells(h, day)) continue;
         const seller = life.sells(h, day) && this.days.seller(h);
         for (const who of h.folk) {
-          if (life.age(who) < 3 || (d > 330 && who !== seller)) continue;
+          if (life.age(who) < 3 || (d > 330 && who !== seller) || who.id === h.mine?.who) continue;
           const at = this.days.where(o, h, who, day);
           if (at) add(this.world, this.#body(o, h, who), { ...at, doing: at.market ? 'market' : 'farm' });
           for (const q of [at?.beast, at?.hens]) if (q) this.asked.push(q);
@@ -488,7 +489,7 @@ export class Homesteads extends Part {
       o = this.near?.find(o => String(o.id) === id),
       h = o && this.life.s.at[o.id].homes.find(h => h.i === +i);
     if (!h) return;
-    const who = new Map(h.folk.filter(q => this.life.age(q) >= 3).map(q => [q.id, q])),
+    const who = new Map(h.folk.filter(q => this.life.age(q) >= 3 && q.id !== h.mine?.who).map(q => [q.id, q])),
       l = [...who.values()].flatMap(q => {
         const at = this.days.inside(o, h, q, day);
         return at ? [{ id: q.id, at: at.act, secs: (day - Math.floor(day) - at.since) * this.secs }] : [];
@@ -526,6 +527,7 @@ export class Homesteads extends Part {
       if (d < 2.4 && !q.dead && !q.fray && !this.people.fray.has(q.id)) out.push({ d: d * 0.8 + (this.life.age(q.p.at.who) < 13 ? 0.7 : 0), // somebody grown, if there is one
           label: `Talk to ${q.p.name}`, stay: true, act: () => this.talk(q.p) }); // prettier-ignore
     }
+    this.#takes(st, out);
     for (const o of this.near ?? []) {
       if (D(o, st) > 80) break;
       const { job } = life.s;
@@ -536,7 +538,7 @@ export class Homesteads extends Part {
           const B = BEDS[i],
             d = 0.7 + Math.max(0, Math.abs(x - B.x) - B.w / 2) + Math.max(0, Math.abs(z - B.z) - B.d / 2);
           if (d > 1.6) return;
-          const act = this.#bed(o, h, b, you, job?.site === o.id && job.i === h.i && job);
+          const act = h.mine ? this.#own(h, b) : this.#bed(o, h, b, you, job?.site === o.id && job.i === h.i && job);
           if (act) out.push({ d, ...act });
         });
         if (you && h.built < 1 && Math.abs(x) < p.w / 2 + 2 && Math.abs(z) < p.d / 2 + 2)
@@ -555,12 +557,12 @@ export class Homesteads extends Part {
         shelf = dairy && stand(dairy, [0, 0.4]),
         k = shelf ? Math.hypot(shelf[0] - st.x, shelf[1] - st.z) : 9,
         whose = k < 2.3 && life.s.at[o.id].homes.filter(h => ripe(h, day)).sort((a, b) => ripe(b, day) - ripe(a, day))[0]; // prettier-ignore
-      if (whose) out.push({ d: k * 0.7, label: 'Take a cheese', act: () => {
+      if (whose) out.push({ d: k * 0.7, label: whose.mine ? 'Take one of your cheeses' : 'Take a cheese', act: () => {
         take(whose, day);
         this.looking = 0;
         g.one.play('pick-up', {});
         this.#cheese(1);
-        this.#stolen(o, whose, { what: 'cheese', n: 1 }, this.#watched());
+        if (!whose.mine) this.#stolen(o, whose, { what: 'cheese', n: 1 }, this.#watched());
       } }); // prettier-ignore
       if (job?.site === o.id && job.field && job.n < job.want) {
         const at = f => within(f, st.x - o.x - f.x, st.z - o.z - f.z),
@@ -576,6 +578,69 @@ export class Homesteads extends Part {
       }
     }
     return out;
+  }
+  // A bed behind one's own house: what is picked goes on the shelf, as it does when one of the others does it.
+  #own(h, b) {
+    if (!b.c) return this.#bed(null, h, b, true);
+    if (b.g >= 1)
+      return {
+        label: `Pick the ${b.c}`,
+        act: () => {
+          const got = pick(b);
+          this.g.one.play('pick-up', {});
+          this.looking = 0;
+          h.store[got.what] = (h.store[got.what] ?? 0) + got.n;
+          this.g.hint(`${named(got.what, got.n)}, for the house.`, 4);
+        },
+      };
+    return b.w
+      ? null
+      : {
+          label: `Weed and water the ${b.c}`,
+          stay: true,
+          act: () => ((b.w = 1), this.g.one.play('fixing-kneeling', {})),
+        };
+  }
+  // What stands in the pen of a house, in words.
+  keeps(o, h) {
+    const n = {};
+    for (const k of [...kinds(penOf(o, h)), ...(h.mine?.beasts ?? [])]) n[k] = (n[k] ?? 0) + 1;
+    return list(
+      Object.entries(n).map(([k, m]) =>
+        m === 1 ? `one ${k}` : `${m} ${k === 'sheep' ? k : k === 'ox' ? 'oxen' : k + 's'}`,
+      ),
+    );
+  }
+  // A page about one's own house, when there is nobody in it to talk to.
+  about(lines) {
+    this.#open('Your house', lines);
+  }
+  // Somebody with nothing to hold them, before a house where nobody lives.
+  #takes(st, out) {
+    const { g, life } = this;
+    if (!g.life?.free) return;
+    for (const o of this.near ?? []) {
+      if (D(o, st) > 80) break;
+      const f = life.freeAt(o),
+        p = f && o.plots[f.i];
+      if (!f?.built || Math.hypot(p.x - st.x, p.z - st.z) > p.d / 2 + 4) continue;
+      out.push({ d: 2, stay: true, label: `Look at the ${f.line ? f.line + 's’' : 'empty'} house`, act: () => this.#open('An empty house', () => this.#offers(o, f)) }); // prettier-ignore
+    }
+  }
+  #offers(o, f) {
+    return [
+      { text: `The ${f.line}s lived here. ${f.built > 0.9 ? 'The roof is sound.' : 'The roof wants mending, and that will take some days.'}`, small: `Two strips or so go with it, a garden, and the dues four times a year.${this.roads.trade.s.nodes[o.id].burnt ? ' There has been a fire here.' : ''}` }, // prettier-ignore
+      { act: ['Take it over, and live here', () => this.settle(o)] },
+      { text: '', small: 'You would be a farmer, and it would be your own. Seed can be bought in town.' },
+    ];
+  }
+  settle(o) {
+    const { g } = this;
+    if (!g.life.takes(Farmer.settles(g, o))) return g.hint('Somebody has just come who wants it too.', 5);
+    this.#ground();
+    this.looking = 0;
+    g.shell.play();
+    g.hint(`You live here now, near ${this.roads.name1(o.node.to)}. The strips out there are waiting for somebody.`, 8); // prettier-ignore
   }
   #did(job) {
     job.n++;
@@ -702,6 +767,7 @@ export class Homesteads extends Part {
       act = (label, f) => l.push({ act: [label, f] }),
       young = life.age(who) < 12,
       { job } = life.s;
+    if (h.mine && g.life.now?.h === h) return g.life.now.page(who, again);
     if (h.regard < -0.35) {
       if (st.bag.coin >= 6) act('Give 6 coin for what was taken', () => {
         st.bag.coin -= 6;
@@ -797,6 +863,7 @@ export class Homesteads extends Part {
             again('Then it is yours until this day next year. We will dig the beds over for you. The seed you bring yourself.');
           });
         else l.push({ text: `There is a plot nobody has. ${RENT} coin for the year, and you dig it yourself.` });
+        if (g.life.free) act('Ask to take it over for good, and live here', () => this.settle(o));
       } else if (A.you) l.push({ head: 'Ground of your own' }, { text: `You have the plot here for another ${many(A.you.till - life.s.day, 'day')}. A house on it takes ${HOUSE} wood.` }); // prettier-ignore
     }
     if (young) return l;
@@ -851,7 +918,7 @@ export class Homesteads extends Part {
         .map(h => {
           const p = o.plots[h.i],
             [x, z] = turn(p, PEN.x, PEN.z);
-          return { id: `${o.id}/${h.i}`, name: `the ${h.line}s`, x, z, yaw: p.yaw, w: PEN.w, d: PEN.d };
+          return { id: `${o.id}/${h.i}`, name: `the ${h.line}s`, x, z, yaw: p.yaw, w: PEN.w, d: PEN.d, ...(h.mine?.beasts.length && { keeps: [...kinds(penOf(o, h)), ...h.mine.beasts] }) }; // prettier-ignore
         }),
     );
   }

@@ -65,8 +65,9 @@ const STEPS = 96,
   WOOD = 0.8,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export const GOODS = ['food', 'wood', 'iron', 'wares'];
-const RATION = 0.11, // what one person eats in a day, of what a cart carries
+export const GOODS = ['food', 'wood', 'iron', 'wares', 'wool'];
+const SHEARS = 0.014, // of wool, a day of spring, for each of a town
+  RATION = 0.11, // what one person eats in a day, of what a cart carries
   HOME = 6, // how many a house holds, when they lie close
   HUT = 4, // and a hut at the edge
   ALIKE = { wood: ['timber', 4], iron: ['tools', 1] }; // how base/world.js calls and counts what a town makes to sell
@@ -196,6 +197,7 @@ export class Trade {
         wood: n.kind === 'city' ? 20 : 0,
         iron: n.kind === 'city' ? 20 : 0,
         wares: 0,
+        wool: n.kind === 'city' ? 14 : 0,
       },
       hunger: 0,
       out: 0,
@@ -1987,7 +1989,7 @@ export class Trade {
       };
     if (n.kind === 'farm') {
       const T0 = s.nodes[n.to];
-      if (N.folk < 2) {
+      if (N.folk < 2 && !N.yours) {
         if (N.folk > 0) {
           N.folk = 0;
           N.left = this.day;
@@ -2009,7 +2011,7 @@ export class Trade {
           [4, 5.4, 7.2, 2][season] *
             (n.size ?? 1) *
             s.sky *
-            Math.min(1.5, N.folk / (n.hands ?? 8)) *
+            Math.min(1.5, Math.max(0, N.folk - (N.slack ?? 0)) / (n.hands ?? 8)) * // slack: those of them whose work a game counts itself
             this.sickness.hands(n.id),
       );
       N.folk += K.food > 4 && N.folk < (n.room ?? 13) ? 0.012 : 0;
@@ -2086,6 +2088,8 @@ export class Trade {
         K.food += [1.5, 2.2, 3, 0.6][season] * s.sky * this.#fields(n);
       }
       if (n.craft) K[n.craft] = Math.min(60, K[n.craft] + 0.085 * N.folk * (1 - 0.6 * N.hunger) * this.sickness.hands(n.id) * (n.craft === 'wood' ? this.land.woods(n) : 1)); // prettier-ignore
+      // sheep are shorn in spring, and a town keeps what it wears itself
+      K.wool = Math.min(30, (K.wool ?? 0) + (season ? 0 : SHEARS * N.folk));
       this.#warm(n, N, season);
       if (!told) N.hunger = clamp(N.hunger + (K.food < 1 ? 0.1 : K.food < 8 ? 0.02 : -0.12), 0, 1);
       for (const k of ['wood', 'iron', 'wares']) if (k !== n.craft) K[k] *= 0.94; // what comes from elsewhere is used up
@@ -2108,6 +2112,7 @@ export class Trade {
         cart(this.set.sides[N.side].seat, {
           [n.craft]: Math.min(24, K[n.craft]),
           ...(K.food > 34 ? { food: Math.min(14, K.food - 30) } : {}),
+          ...(K.wool > 1 ? { wool: Math.min(6, K.wool) } : {}),
         });
       if (N.guard) N.guard = Math.max(0, N.guard - 0.08);
       this.#loyal(n, N, side);
@@ -2127,7 +2132,7 @@ export class Trade {
     // and a city that has plenty lives well: more beer, more pigs, more for the rats. So its store is what a winter takes and a little over, never the harvest of ten years
     const plenty = 1 + clamp((K.food - 600) / 300, 0, 3),
       need =
-        Math.max(0, (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0)) +
+        Math.max(0, (11 * tax * plenty * (N.folk + N.edge.folk)) / 1000 - (W?.spent('food') ?? 0) - (N.baked ?? 0)) + // the bakers have had theirs (counter.js)
         this.courts[N.side].soft.given;
     this.#warm(n, N, season);
     const local = [5, 7, 9, 3][season] * s.sky * this.#fields(n); // from the fields under the walls
@@ -2140,7 +2145,8 @@ export class Trade {
     K.wood -= made;
     K.iron -= made;
     S.arms = Math.min(170, S.arms + made * 0.9);
-    K.wares = Math.min(80, K.wares + made + 1);
+    K.wares = Math.min(80, K.wares + made + (N.baked === undefined ? 1 : 0)); // where nobody keeps the books of its weavers they weave all the same
+    N.baked &&= 0;
     S.men = clamp(S.men + (N.hunger > 0.4 ? -0.8 : 0.5) * (S.men < 95 || N.hunger > 0.4 ? 1 : 0), 6, 120);
     if (!N.out)
       for (const o of this.sides)

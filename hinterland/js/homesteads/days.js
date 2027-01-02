@@ -63,8 +63,9 @@ class Place {
     this.all = new Map();
     const who = homes.flatMap(h => {
       const p = o.plots[h.i],
-        grown = h.folk.filter(q => farms.age(q) >= 12 && farms.age(q) <= 62);
-      return h.folk
+        folk = h.folk.filter(q => q.id !== h.mine?.who), // whoever plays has a day of their own
+        grown = folk.filter(q => farms.age(q) >= 12 && farms.age(q) <= 62);
+      return folk
         .filter(q => farms.age(q) >= 3)
         .map(q => ({
           who: q,
@@ -718,13 +719,13 @@ export class Days {
   }
   // Who of a house walks to market when it is its day: a grown one, and mostly the same.
   seller(h) {
-    const l = h.folk.filter(p => this.farms.age(p) > 15 && this.farms.age(p) < 66);
+    const l = h.folk.filter(p => this.farms.age(p) > 15 && this.farms.age(p) < 66 && p.id !== h.mine?.who);
     return l.length > 1 ? l[1] : l[0];
   }
   // A place is worked out again when somebody has come or gone, or a house is finished.
   place(o, date) {
     const { homes } = this.farms.s.at[o.id],
-      sig = homes.map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id)).join(),
+      sig = homes.map(h => h.i + (h.built >= 1 ? 'b' : 'n') + h.folk.map(q => q.id) + (h.mine?.who ?? '')).join(),
       old = this.kept.get(o.id);
     if (old && old.date === date && old.sig === sig) return old.all;
     const { all, house } = new Place(this, o, date);

@@ -1392,9 +1392,10 @@ export class City extends Part {
         if (this.#seen(dx, k.y + 1 - eye.y, dz, d)) this.#afar(m, k);
         return true;
       };
-    const quiet = this.trade?.quiet(this.name) ?? 0;
+    const quiet = this.trade?.quiet(this.name) ?? 0,
+      own = this.g.life?.now;
     for (const m of this.folk) {
-      if (m.moved || m.gone || m.called || (reign && m.role === 'ruler')) continue;
+      if (m.moved || m.gone || m.called || (own?.away?.(this.name, m.i) ?? false) || (reign && m.role === 'ruler')) continue;
       if (m.p.dead) {
         if (
           m.role === 'ruler' || m.role === 'commander'
@@ -1699,7 +1700,7 @@ export class City extends Part {
     this.hours.hands(st, l);
     this.hall.tellable(st, l);
     this.minster?.hands(st, l);
-    if (d > 4 || B.arms < 4) return l;
+    if (d > 4 || B.arms < 4 || this.g.life?.now?.serves?.(this.name)) return l; // whoever serves there asks for what they need (life/guard.js)
     const caught = w => {
       const g = this.people.list.filter(o => o.p.job === 'guard' && !o.dead && o.d < 32);
       if (!g.length) return this.onNews?.('Nobody saw you. In the morning they will count.');

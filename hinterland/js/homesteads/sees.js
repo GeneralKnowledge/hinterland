@@ -52,7 +52,30 @@ export function* sees(P, s) {
     yield;
     return true;
   }
-  return yield* calls(P, s);
+  return (yield* helps(P, s)) || (yield* calls(P, s));
+}
+// Somebody of another house lies ill: one of the neighbours sees to the animals there and splits some wood, in the morning, before their own field.
+function* helps(P, s) {
+  if (s.helped || s.t > 0.27 || P.farms.age(s.who) < 16 || !P.days.sick) return false;
+  const all = (P.helped ??= new Map()),
+    ill = [...P.all.values()].find(q => q.h !== s.h && !all.has(q.h) && lies(P, q));
+  if (!ill || hash(s.who.id, ill.who.id, 2344) > 0.6) return ((s.helped = true), false);
+  all.set(ill.h, s.who.id);
+  s.helped = true;
+  const { pen, yard } = P.at.plots[ill.h.i],
+    of = ill.who.name;
+  P.for(s, 'helps', 'ill', { of });
+  P.to(s, pen, 0.012, { act: 'scatter', carry: 'bucket' });
+  yield;
+  P.for(s, 'helps', 'ill', { of });
+  P.to(s, yard, 0.02, { act: 'sweep' });
+  yield;
+  return true;
+}
+// As days.js has it: whoever stays in bed that day.
+function lies(P, q) {
+  const bad = P.days.sick(q.who);
+  return !!bad?.needs && (bad.lame || bad.fever > 0.6 || P.farms.age(q.who) < 12);
 }
 // Somebody of another house: they stand there until one of those has done with what they were at, or go home again.
 function* calls(P, s) {

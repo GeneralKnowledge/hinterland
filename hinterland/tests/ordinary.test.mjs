@@ -255,6 +255,31 @@ test('the clerk writes down what is open, copies what was judged, and sorts pape
   for (const t of ['petitions', 'copies', 'looksup', 'summons']) assert.ok(busy.includes(t), t);
   assert.ok(court.includes('attends') && !court.includes('summons'));
 });
+test('where somebody of a farm lies ill, one of the neighbours does their work in the morning', () => {
+  let nights = 0,
+    helped = 0;
+  const t = new Trade(net(), new Ledger({}), 5, null, 200),
+    farms = new Farms(sites, () => t);
+  t.advance(260);
+  farms.begin(5, 260);
+  for (const o of sites) {
+    const homes = farms.s.at[o.id].homes.filter(
+      h => h.built >= 1 && h.folk.filter(p => farms.age(p) > 18).length > 1,
+    );
+    if (homes.length < 3) continue;
+    const days = new Days(farms, 2100, 5),
+      bad = homes[0].folk.find(p => farms.age(p) > 18);
+    days.sick = who => (who.id === bad.id ? { needs: true, lame: true } : null);
+    for (let d = 261; d < 273; d++) {
+      const who = homes.slice(1).flatMap(h => h.folk.filter(p => days.plan(o, h, p, d)?.some(s => s.task === 'helps' && s.of === bad.name))); // prettier-ignore
+      assert.ok(who.length < 2, 'two of them come');
+      nights++;
+      helped += who.length;
+    }
+    if (nights > 40) break;
+  }
+  assert.ok(nights && helped > nights / 2, `${helped} of ${nights}`);
+});
 test('the record house, the scribe, the hall and the post have a day out of what has come in', () => {
   const D = 12,
     made = (kind, { box = [], log = [], last = [], died = [], matter = null, weekday = 2 } = {}) => {

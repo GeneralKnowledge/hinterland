@@ -5,6 +5,7 @@ import { Leaf } from 'base/leaf.js';
 import { because } from 'base/ledger.js';
 import { GIFTS } from 'base/kept.js';
 import { hash } from 'base/random.js';
+import { SmallPay } from './smallpay.js';
 
 const { floor, hypot, sin, cos } = Math,
   NEAR = 1.9, // so close one has to be
@@ -28,6 +29,7 @@ export class Waifs {
     this.g = g;
     this.clock = this.wait = 0;
     this.runs = null; // somebody who has one's coin: { city, p: the place they have, who, n, t }
+    this.pay = new SmallPay(this); // what one can have them do
     this.leaf = new Leaf({
       title: () => this.title ?? '',
       lines: () => this.lines(),
@@ -67,6 +69,7 @@ export class Waifs {
     }
     if ((this.wait += dt) < 1) return;
     this.wait = 0;
+    this.#nods(st);
     if (st.bag.coin < 4 || g.date() - (kept.last ?? -9) < REST || g.life.now?.kind === 'king') return;
     for (const c of g.cities) {
       if (!c.built || !c.thousand) continue;
@@ -75,6 +78,21 @@ export class Waifs {
         const k = this.#of(c, o);
         if (!k || Math.random() > 0.1 * c.thousand.astray.nerve(k.who)) continue;
         return this.#lifted(c, k);
+      }
+    }
+  }
+  // One of them stands near, and there is something to be told.
+  #nods(st) {
+    const { g } = this;
+    for (const c of g.cities) {
+      const E = c.built && c.thousand?.s.ears && c.thousand.ears;
+      if (!E || !(E.waiting || E.s.note) || this.nod === floor(g.date())) continue;
+      for (const o of c.people?.list ?? []) {
+        if (o.world !== c.world || hypot(o.x - st.x, o.z - st.z) > 6) continue;
+        const k = this.#of(c, o);
+        if (!k || E.s.pay[k.who]?.for === 'boss') continue;
+        this.nod = floor(g.date());
+        return g.hint(E.s.note ? `${o.p.name} looks at you, and at something in their hand, and at you again.` : `${o.p.name} looks at you, and then very hard at something else. There is something to be told.`, 6); // prettier-ignore
       }
     }
   }
@@ -148,7 +166,8 @@ export class Waifs {
   // For the page of what one has.
   holds() {
     const l = this.#mine;
-    return l.length ? [{ head: 'Small things' }, ...l.map(o => ({ text: `${GIFTS[o.what].one[0].toUpperCase()}${GIFTS[o.what].one.slice(1)}.`, small: `You have it from ${o.hands.at(-2)?.[1] ?? 'somebody'}.` }))] : []; // prettier-ignore
+    const ears = this.pay.holds();
+    return [...(ears.length ? [{ head: 'Who listens for you' }, ...ears] : []), ...(l.length ? [{ head: 'Small things' }, ...l.map(o => ({ text: `${GIFTS[o.what].one[0].toUpperCase()}${GIFTS[o.what].one.slice(1)}.`, small: `You have it from ${o.hands.at(-2)?.[1] ?? 'somebody'}.` }))] : [])]; // prettier-ignore
   }
   // Whoever lost it stands before one, and has seen it.
   #gives(st, l) {
@@ -172,6 +191,7 @@ export class Waifs {
       }
   }
   #meets(c, k) {
+    Object.assign(this.pay, { view: null, said: null });
     Object.assign(this, { at: { c, ...k }, caught: null, line: null, small: '', asked: false, over: false });
     this.title = `${k.m.p.name}, ${BY[k.by]}`;
     this.line = this.says(c, k.m, floor(this.g.date()));
@@ -194,6 +214,7 @@ export class Waifs {
   }
   #kind(good = 0.4) {
     const { c, who } = this.at;
+    c.thousand.ears.gave(who, good > 0.5 ? 3 : 1);
     c.trade.lives.happened({ who: [c.thousand.id(who)], to: 'you', living: 1, did: 'shared', good, relief: 0.4, place: c.name }); // prettier-ignore
   }
   lines() {
@@ -207,6 +228,10 @@ export class Waifs {
       l = [{ text: `You have ${st.bag.coin} in coin.` }, { text: this.line ?? '', small: this.small }],
       act = (label, f, quiet) => l.push({ act: [label, this.leaf.again(f)], quiet }),
       ends = (line, small = '') => Object.assign(this, { line, small, caught: null, over: true });
+    if (this.caught === null && T.houses.has(who) && (this.pay.view || this.pay.said)) {
+      l.length = 1; // the coin one has, and nothing of the first page
+      return this.pay.lines(at, act, l);
+    }
     if (this.over || !T.houses.has(who) || !A.is(who)) return l;
     if (this.caught !== null) {
       const n = this.caught;
@@ -230,7 +255,10 @@ export class Waifs {
         this.kept.lost = null;
         ends('A guard comes, and sighs, and takes the other sleeve. You have your coin back. The judge will hear it in the next days.', A.H.age(who) < 12 ? 'They look smaller between two people.' : ''); // prettier-ignore
       });
-    } else this.#pays(act, by, name);
+    } else {
+      this.#pays(act, by, name);
+      this.pay.first(at, act);
+    }
     if (!this.asked)
       act(
         this.caught !== null ? 'Ask why' : 'Ask where they sleep',

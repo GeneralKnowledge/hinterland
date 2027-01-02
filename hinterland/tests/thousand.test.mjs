@@ -12,7 +12,11 @@ const { Trade } = await import('base/trade.js'),
   set = net();
 const world = (seed = 4) => {
   const trade = new Trade(set, new Ledger({}), seed, null, 60);
-  const T = new Thousand({ name: 'meridian', trade: () => trade, called: q => `N${Math.floor(1e6 * q(5))}${q(6) < 0.5 ? 'a' : 'o'}` });
+  const T = new Thousand({
+    name: 'meridian',
+    trade: () => trade,
+    called: q => `N${Math.floor(1e6 * q(5))}${q(6) < 0.5 ? 'a' : 'o'}`,
+  });
   residents({ st: { bag: {} }, cities: [{ name: 'meridian', side: trade.s.nodes.meridian.side, thousand: T }] }, trade); // prettier-ignore
   return { trade, T, all: () => trade.purses.all };
 };
@@ -55,12 +59,20 @@ test('whoever is killed stays dead and is missed; whoever comes after them is so
 });
 test('far down the street they run from it, to a door that lies away from it, and come back when it is quiet', () => {
   const p = new Panic({
-      way: (a, b) => ({ L: [[a.x, a.z, b.x, b.z, 0, Math.hypot(a.x - b.x, a.z - b.z) || 0.1, 0, 0]], long: Math.hypot(a.x - b.x, a.z - b.z) || 0.1 }),
-      doors: () => Array.from({ length: 200 }, (_, i) => ({ x: (i % 20) * 9 - 90, z: Math.floor(i / 20) * 14 - 70 })),
+      way: (a, b) => ({
+        L: [[a.x, a.z, b.x, b.z, 0, Math.hypot(a.x - b.x, a.z - b.z) || 0.1, 0, 0]],
+        long: Math.hypot(a.x - b.x, a.z - b.z) || 0.1,
+      }),
+      doors: () =>
+        Array.from({ length: 200 }, (_, i) => ({ x: (i % 20) * 9 - 90, z: Math.floor(i / 20) * 14 - 70 })),
       up: () => 0,
       secs: 2100,
     }),
-    folk = Array.from({ length: 80 }, (_, i) => ({ p: { id: i + 1, born: -30 }, home: { i }, at: [(i % 10) * 6 - 27, Math.floor(i / 10) * 8 - 28] })),
+    folk = Array.from({ length: 80 }, (_, i) => ({
+      p: { id: i + 1, born: -30 },
+      home: { i },
+      at: [(i % 10) * 6 - 27, Math.floor(i / 10) * 8 - 28],
+    })),
     ran = new Set(),
     hid = new Set();
   let further = 0;
@@ -88,7 +100,10 @@ test('whoever goes away for good can begin anew on a farm', async () => {
   trade.residents.road.length = 0;
   for (let i = 700; i < 712; i++) T.goes(T.mind(i), 'work');
   const names = trade.residents.road.map(m => m.folk[0].name);
-  assert.ok(trade.residents.road.every(m => [0, 1].includes(m.folk[0].sex)), 'as everybody writes it');
+  assert.ok(
+    trade.residents.road.every(m => [0, 1].includes(m.folk[0].sex)),
+    'as everybody writes it',
+  );
   for (let d = 61; d < 110; d++) {
     for (const o of sites) trade.s.nodes[o.id].folk += 1;
     trade.advance(d);
@@ -142,8 +157,10 @@ test('in twelve years children grow up, work, marry and have houses and shops of
     }
     if (d % 96 === 0) whole(T);
   });
-  const grown = kids.filter(p => H.has(p) && H.age(p) >= 17);
-  assert.ok(grown.length > kids.length / 2, `${grown.length} of ${kids.length} are grown and still there`);
+  // of those who are old enough by then: the smallest are not seventeen yet
+  const due = kids.filter(p => 300 + 12 * 96 - born[p][1] >= 17 * 96),
+    grown = due.filter(p => H.has(p));
+  assert.ok(grown.length > due.length / 2, `${grown.length} of ${due.length} are grown and still there`);
   assert.ok(grown.filter(p => T.place(p) >= 0).length > 30, 'they work');
   assert.ok(grown.filter(p => H.wed(p)).length > 10, 'and marry');
   const passed = deeds.filter(e => e.kind === 'took over the shop');

@@ -96,7 +96,8 @@ export class Strays {
       { needs } = w,
       n = w.trade.node[c.place];
     if (!n || !c.owner?.id || needs.s.asks.some(a => a.animal === c.id)) return;
-    while (folk.at(n.id).length < 5) folk.join(n.id);
+    // nobody is made up where it is known who lives there, however few they are
+    while (!w.trade.residents.at(n.id) && folk.at(n.id).length < 5) folk.join(n.id);
     const busy = new Set(needs.s.asks.filter(a => !a.over).flatMap(a => [a.who, a.foeId, a.holder])),
       free = folk.at(n.id).filter(p => !busy.has(p.id) && !p.gone);
     if (!free.length) return;

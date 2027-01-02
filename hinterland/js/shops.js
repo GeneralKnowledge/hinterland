@@ -6,6 +6,7 @@
 //   knew it or null, the house they come from]], shut: the day it closed, was: who had it then, k: how good whoever has it is, where that is not
 //   yet all there is to know, called: [whose name has stuck to it, for how many years they had it] } }
 import { FIT, LONG, custom, does, follows, lacks } from 'base/succession.js';
+import { TRADES, book, draws, fills, makes, share, works } from 'base/counter.js';
 import { because } from 'base/ledger.js';
 import { hash } from 'base/random.js';
 
@@ -16,7 +17,7 @@ const { floor, max, min } = Math,
   STICKS = 8, // years somebody has to have had it until the place is called after them, whoever works there by then
   NEEDS = { carpenter: 'wood', cooper: 'wood', fletcher: 'wood', smith: 'iron' }, // what cannot be made out of nothing
   // what a city makes, and how many of each it wants for a hundred people
-  KINDS = { carpenter: 1.3, cooper: 0.9, weaver: 1.5, potter: 0.9, mason: 1, cobbler: 1.5, fletcher: 0.5, smith: 1, butcher: 1.1, spinner: 1, cook: 1.3, mercer: 0.9 }, // prettier-ignore
+  KINDS = { carpenter: 1.3, cooper: 0.9, baker: 1, weaver: 0.7, potter: 0.9, mason: 1, cobbler: 1.5, fletcher: 0.5, smith: 1, butcher: 1.1, spinner: 1, cook: 1.3, mercer: 0.9 }, // prettier-ignore
   STALL = { stall: 9.6 },
   // whose work the city cannot do without: if nobody follows, somebody comes
   HOUSES = { 700: 'innkeeper', 702: 'smith', 704: 'ostler' },
@@ -294,6 +295,8 @@ export class Shops {
     this.#named(i, was.name);
     o.shut = this.day;
     o.was = was.name;
+    if (o.b) this.#purse.put(o.b.till);
+    delete o.b;
     delete o.k;
     delete o.p;
     delete o.ap;
@@ -310,6 +313,7 @@ export class Shops {
   }
   // Too old for it.
   retires(i, p) {
+    if (this.s?.[i]?.b?.yours) return; // that is up to them
     const was = this.left(i, p, 'retired', this.houses.kin(p, true));
     if (!was) return void this.city.moves(p, -1);
     const age = this.houses.age(p),
@@ -325,8 +329,83 @@ export class Shops {
     return n ? T.note(kind, n, { node: n.id, ...o }) : null;
   }
 
+  // ---- what goes over the counter (base/counter.js), for those crafts that have books of their own
+  get #purse() {
+    const { city } = this,
+      T = city.tradeOf();
+    return { take: n => T.purses.take(city.name, n), put: n => T.purses.put(city.name, n) };
+  }
+  // The book of one shop, or null where none is kept.
+  book(i) {
+    const o = this.s?.[i];
+    if (!o || o.shut !== undefined || !TRADES[o.c] || !(i >= 200 && i < 330)) return null;
+    if (!o.b) ((o.b = book()), (o.b.till = this.#purse.take(8)), (o.b.fame = 0.4 + 0.3 * does(o.k ?? 1)));
+    return o.b;
+  }
+  #books(day) {
+    const { city } = this,
+      T = city.tradeOf(),
+      N = city.N;
+    if (!T || !N) return;
+    const purse = this.#purse,
+      ease = T.purses.ease({ id: city.name, kind: 'city' });
+    let baked = 0;
+    for (const c in TRADES) {
+      const l = [];
+      for (const k in this.s) {
+        const b = this.s[k].c === c && this.book(+k);
+        if (!b) continue;
+        const o = this.s[k],
+          p = city.who(+k);
+        if (b.yours) {
+          // whoever learns there goes on with it on a day when somebody has opened
+          const n = b.there >= day - 1 ? (o.ap?.length ?? 0) : 0,
+            of = TRADES[c].per * TRADES[c].a_day * 0.3 * n;
+          if (n) makes(b, c, of / TRADES[c].per, max(0.3, b.fame - 0.1));
+        } else if (p) {
+          const got = works(b, c, { hands: does(o.k ?? 1) * (1 + 0.3 * (o.ap?.length ?? 0) + (o.p ? 0.5 : 0)), good: 0.3 + 0.3 * does(o.k ?? 1) + 0.4 * city.dice(+k)(17), stock: N.stock, purse });
+          if (c === 'baker') baked += got;
+        } // prettier-ignore
+        l.push({ b, open: b.yours ? b.there >= day - 1 : !!p });
+      }
+      const { sold, want } = share(l, c, N.folk, { purse, ease, stock: N.stock });
+      // who finds no bread boils the grain, and needs more of it for that
+      if (c === 'baker') baked -= 0.06 * TRADES.baker.per * max(0, want - sold);
+      for (const k in this.s) {
+        const b = this.s[k].c === c && this.s[k].b,
+          p = b && !b.yours && city.who(+k);
+        if (!p) continue;
+        const n = draws(b),
+          home = city.purse(p);
+        if (home) home.coin += n;
+        else purse.put(n);
+      }
+    }
+    N.baked = baked + (this.fetched ?? 0);
+    this.fetched = 0;
+  }
+  // Somebody begins at a bench that stands empty, with a craft they have chosen.
+  opens(i, c, p) {
+    const o = this.s[i];
+    if (!o || o.shut === undefined) return null;
+    o.c = c;
+    o.from = [...(o.from ?? []), [o.was, 'shut', o.shut]].slice(-BEFORE);
+    o.since = this.day;
+    delete o.shut;
+    delete o.was;
+    this.city.moves(p, i);
+    return o;
+  }
+  // Whoever plays fetches material for theirs: so much, or what there is and can be paid. Gives how much.
+  fetches(i, n) {
+    const o = this.s[i],
+      got = fills(this.book(i), o.c, n, { stock: this.city.N.stock, purse: this.#purse });
+    if (TRADES[o.c].of === 'food') this.fetched = (this.fetched ?? 0) + got;
+    return got;
+  }
   // ---- a day
   step(day) {
+    this.#books(day);
     for (const k of Object.keys(this.s)) {
       const i = +k;
       if (HOUSES[i] && this.s[i].shut !== undefined) this.#again(i, day);
@@ -355,7 +434,7 @@ export class Shops {
     // there is not enough to do for all of them
     if (o.k !== undefined && (o.k = Math.round(100 * (o.k + (0.8 * WEEK) / LONG)) / 100) >= 1) delete o.k; // one learns it by doing it, too
     const [c, none] = this.busy(i);
-    if (HOUSES[i] || day - (o.since ?? -YEAR) < YEAR / 2) return;
+    if (HOUSES[i] || o.b?.yours || day - (o.since ?? -YEAR) < YEAR / 2) return;
     if (this.r() > (0.01 + 0.5 * max(0, 0.22 - c)) * part) return;
     const was = { p: m, how: 'no custom', name: houses.person(m).name, house: houses.of.get(m), list: [] };
     city.moves(m, -1);

@@ -819,7 +819,7 @@ export class Player {
     const want =
         p.plays ??
         (p.act in ACTS
-          ? { name: p.act }
+          ? { name: p.act, t: p.time } // time: how long they have been at it, where two have to keep together
           : p.mixes
             ? medley(p)
             : p.act in MEDLEYS && v < 0.3

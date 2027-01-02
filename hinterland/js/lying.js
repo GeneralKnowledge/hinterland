@@ -2,7 +2,7 @@
 // them: take what is there, or put something of their own down. Who comes and when is settled in lies.js, whether anybody watches or not.
 import { WORTH } from 'base/purses.js';
 
-const GOODS = ['wares', 'iron', 'food', 'wood'],
+const GOODS = ['wares', 'iron', 'wool', 'food', 'wood'],
   NEAR = 110, // somebody is really seen going there
   HANDS = 70, // and has to be this near to it already; else they come from further off (salvage.js)
   { hypot, round, floor } = Math,
@@ -37,12 +37,14 @@ export class Lying {
         continue;
       }
       if (this.sent.has(L.id) || D(L, st) > NEAR) continue;
-      if (L.by) this.#goes(L, g.roads, g.roads.people.list.filter(o => o.net?.id === L.by && !o.dead && !o.rides).sort((a, b) => D(a, L) - D(b, L))); // prettier-ignore
+      if (L.by)
+        this.#goes(L, g.roads, g.roads.people.list.filter(o => o.net?.id === L.by && !o.dead && !o.rides).sort((a, b) => D(a, L) - D(b, L))); // prettier-ignore
       else
         for (const [p, kind] of g.fallen.parts()) {
           if (kind === 'road' || !g.here(p)) continue;
           const l = g.fallen.able(p, L, HANDS);
-          if (kind === 'city') l.sort((a, b) => (b.p.job === 'guard') - (a.p.job === 'guard') || D(a, L) - D(b, L));
+          if (kind === 'city')
+            l.sort((a, b) => (b.p.job === 'guard') - (a.p.job === 'guard') || D(a, L) - D(b, L));
           if (this.#goes(L, p, l.slice(0, 3))) break;
         }
     }
@@ -74,7 +76,15 @@ export class Lying {
   visits(day, span) {
     return (this.lies?.list ?? [])
       .filter(L => L.comes && !this.sent.has(L.id) && Math.abs(L.comes.at / 96 - day) < span)
-      .map(L => ({ x: L.x, z: L.z, at: L.comes.at / 96, wood: (L.goods.wood ?? 0) > 1, finds: true, who: L.comes.who, guard: !L.comes.who }));
+      .map(L => ({
+        x: L.x,
+        z: L.z,
+        at: L.comes.at / 96,
+        wood: (L.goods.wood ?? 0) > 1,
+        finds: true,
+        who: L.comes.who,
+        guard: !L.comes.who,
+      }));
   }
 
   // ---- whoever is playing
@@ -87,7 +97,12 @@ export class Lying {
         const free = L.of === 'you' || lies.abandoned(L);
         return {
           d: 0.6 * D(L, st),
-          label: L.of === 'you' ? 'Pick it up again' : free ? 'Take what was left here' : 'Take it, though it is somebody’s',
+          label:
+            L.of === 'you'
+              ? 'Pick it up again'
+              : free
+                ? 'Take what was left here'
+                : 'Take it, though it is somebody’s',
           act: () => this.takes(L),
         };
       });
@@ -122,6 +137,9 @@ export class Lying {
       z = st.z - Math.cos(st.yaw) * 1.1;
     lies.leave(x, z, what === 'coin' ? { coin: n, of: 'you' } : { goods: { [what]: n }, of: 'you' });
     g.roads.works.wait = 0;
-    g.hint(n * (WORTH[what] ?? 1) > 1 ? 'It lies there. Do not go far if you want it to stay.' : 'It lies there.', 5);
+    g.hint(
+      n * (WORTH[what] ?? 1) > 1 ? 'It lies there. Do not go far if you want it to stay.' : 'It lies there.',
+      5,
+    );
   }
 }

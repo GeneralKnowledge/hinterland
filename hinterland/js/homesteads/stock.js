@@ -24,6 +24,7 @@ const turns = (P, s) => {
     : [];
 };
 function* water(P, s, c) {
+  P.for(s, 'waters', 'trough');
   P.to(s, P.at.well, 0.011, { act: 'draw', carry: 'yoke', use: 'well' });
   yield;
   P.to(s, c.trough, 0.008, { act: 'pour', carry: 'yoke' });
@@ -41,6 +42,7 @@ export function* milking(P, s) {
   const { o, date } = P,
     { h, home } = s;
   if (milk(o, h, date) < 0.8) return;
+  P.for(s, 'milks', 'full');
   const l = inPen(o, h).filter(k => YIELDS[k]),
     [x, z, yaw] = home.milk,
     // in plan: ahead of whoever sits there, and the way she looks
@@ -73,6 +75,7 @@ export function* milking(P, s) {
 // Grain or scraps thrown down before the door, and the hens come running to it.
 export function* hens(P, s) {
   if (!own(P, s).coop) return;
+  P.for(s, 'feeds', 'hungry');
   const [x, z, yaw] = s.home.yard;
   P.to(s, [x, z, yaw], 0.009, { act: 'scatter', carry: 'basket', hens: { key: `farm ${P.o.id}/${s.h.i}`, fowl: true, x: x - 1.1 * Math.sin(yaw), z: z - 1.1 * Math.cos(yaw), r: 0.75 } }); // prettier-ignore
   yield;
@@ -81,6 +84,7 @@ export function* hens(P, s) {
 export function* shut(P, s) {
   const { coop } = own(P, s);
   if (!coop) return;
+  P.for(s, 'shuts', 'fox');
   P.to(s, coop, 0.004, { act: 'interact' });
   yield;
 }
@@ -89,6 +93,7 @@ export function* morning(P, s) {
     { at } = P,
     lone = s.grown === 1;
   if (coop && (s.k === 1 || lone)) {
+    P.for(s, 'feeds', 'eggs');
     P.to(s, coop, 0.005, { act: 'pick-up', carry: 'basket' });
     yield;
     P.to(s, s.home.wash, 0.003, { act: 'pick-up', carry: 'basket' });
@@ -98,6 +103,7 @@ export function* morning(P, s) {
     // the grass does until the leaves fall, and after that they live on hay
     const hay = P.f > 0.7 || P.f < 0.08 ? (barn ?? at.rick) : null;
     if (hay && c.shed) {
+      P.for(s, 'feeds', 'hay');
       P.to(s, hay, 0.006, { act: 'pitch', use: barn ? undefined : 'rick' });
       yield;
       P.to(s, c.shed, 0.008, { act: 'pitch', carry: 'sheaf' });
@@ -106,6 +112,7 @@ export function* morning(P, s) {
     yield* water(P, s, c);
   }
   if (dung && (P.date + s.h.i) % 3 === 0 && (s.k === 2 || (s.grown < 3 && s.k === 0))) {
+    P.for(s, 'feeds', 'dung');
     P.to(s, s.home.pen, 0.014, { act: 'pitch' });
     yield;
     P.to(s, dung, 0.008, { act: 'pitch', carry: 'barrow' });
@@ -123,6 +130,7 @@ export function* idle(P, s) {
   const { bees } = own(P, s);
   if (!bees || s.bees || P.f < 0.1 || P.f > 0.6) return false;
   s.bees = true;
+  P.for(s, 'hives', 'bees');
   P.to(s, bees, 0.018, { act: 'idle-foldarms' });
   yield;
   return true;

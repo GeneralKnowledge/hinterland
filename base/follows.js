@@ -76,6 +76,21 @@ const TABLE = {
     hush(T, n, 14, 0.6, 'dread');
     if (S) S.fear = clamp((S.fear ?? 0) + 0.15);
   },
+  // two lots of them fight in the middle of a city (hinterland/js/crews.js), and whoever lives there shuts the lower half of the door
+  'fought in the street'(T, e, n, N, S) {
+    if (!e.dead) return;
+    hush(T, n, 1.5, 0.25, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.04);
+  },
+  'set it on fire'(T, e, n, N, S) {
+    hush(T, n, 2, 0.2, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.06);
+  },
+  // somebody gives out bread, and it is not whoever rules
+  'bread in the quarter'(T, e, n, N) {
+    const c = T.courts[N.side]?.c;
+    if (c && N.hunger > 0.2) c.trust = clamp(c.trust - 0.03);
+  },
   // they come in at the gate on carts and on foot, and everybody sees it. Fear first, then anger at whoever sent them, and a town that has to feed them
   'came home maimed'(T, e, n, N, S) {
     const k = clamp(e.n / 20);
@@ -93,6 +108,58 @@ const TABLE = {
       did: 'saw',
       danger: 0.6,
       loss: 0.5,
+      place: n.name,
+    });
+  },
+  // So many fires in the wood: whoever lives near them bars the door, and the city starts to count its soldiers (conquest.js)
+  'a horde gathers'(T, e, n, N, S) {
+    for (const o of T.set.nodes)
+      if (o.kind !== 'city' && hypot(o.x - e.x, o.z - e.z) < 3500 && T.s.nodes[o.id].side === e.to)
+        hush(T, o, 8, 0.4, 'dread');
+    const m = seat(T, e.to);
+    if (m)
+      T.lives.happened({
+        who: T.some(m.id, 4),
+        thing: 'the fires in the wood',
+        did: 'feared',
+        danger: 0.5,
+        place: m.name,
+      });
+  },
+  'the horde marches'(T, e) {
+    const m = seat(T, e.to);
+    if (!m) return;
+    hush(T, m, 4, 0.6, 'dread');
+    T.s.sides[e.to].fear = clamp((T.s.sides[e.to].fear ?? 0) + 0.2);
+  },
+  'fed the horde': (T, e, n) => hush(T, n, 5, 0.5, 'dread'),
+  'took for what they know'(T, e, n, N, S) {
+    hush(T, n, 3, 0.35, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.04);
+    T.lives.happened({
+      who: T.some(n.id, 3),
+      thing: 'the people in the wood',
+      did: 'feared',
+      danger: 0.4,
+      loss: 0.3,
+      place: n.name,
+    });
+  },
+  'took the heir': (T, e, n) => void T.lives.happened({ who: T.some(n.id, 4), thing: 'the one who did not ride home', did: 'feared', danger: 0.3, loss: 0.3, place: n.name }), // prettier-ignore
+  'took the city'(T, e, n, N, S) {
+    hush(T, n, 16, 0.75, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.3);
+    T.lives.happened({ who: T.some(n.id, 10), thing: 'the day they came up the steps', did: 'hid', danger: 0.9, loss: 0.5, place: n.name }); // prettier-ignore
+  },
+  'judged their way': (T, e, n) => void T.lives.happened({ who: T.some(n.id, 3), thing: 'the new law', did: 'had to look', danger: 0.5, wrong: 0.5, place: n.name }), // prettier-ignore
+  'the yoke is broken'(T, e, n, N) {
+    if (e.how === 'grew like them') return;
+    delete N.hush;
+    T.lives.happened({
+      who: T.some(n.id, 8),
+      thing: 'the day they were gone',
+      did: 'sang',
+      relief: 0.8,
       place: n.name,
     });
   },
@@ -480,6 +547,7 @@ function prowled(T, e, n, S, days, k, danger) {
   if (S) S.fear = clamp((S.fear ?? 0) + 0.08 * k);
   T.lives.happened({ who: T.some(n.id, 2 + round(4 * k)), thing: 'what comes at night', did: 'lay still', danger, wonder: 0.3, place: n.name, when: 'at night' }); // prettier-ignore
 }
+const seat = (T, id) => T.node[T.set.sides[id]?.seat];
 function hush(T, n, days, k, why) {
   const N = T.s.nodes[n.id],
     old = N.hush;

@@ -59,6 +59,7 @@ const round = (P, s, at, l, stay, o) =>
   P.to(s, stand(at, l.at(-1)), stay, { ...o, l: [s.at, ...l.map(p => stand(at, p).slice(0, 2))] });
 
 function* wash(P, s) {
+  P.for(s, 'washes', 'dirty');
   const { washing, linen } = P.at,
     H = note(P),
     A = AT.washplace,
@@ -135,6 +136,7 @@ function* wash(P, s) {
 }
 // In the afternoon it is dry, and whoever hung it up takes it home.
 function* fold(P, s) {
+  P.for(s, 'washes', 'dirty');
   const mine = note(P).cloths.filter(c => c.by === s.who.id);
   s.washed = false;
   for (const c of mine) {
@@ -149,6 +151,7 @@ function* fold(P, s) {
   yield;
 }
 function* cheese(P, s) {
+  P.for(s, 'dairy', 'milk');
   const { dairy } = P.at,
     H = note(P),
     A = AT.dairy;
@@ -171,6 +174,7 @@ function* cheese(P, s) {
 }
 // Every day each wheel is turned over and rubbed with salt.
 function* turned(P, s) {
+  P.for(s, 'dairy', 'milk');
   const { dairy } = P.at,
     H = note(P);
   (H.salted ??= {})[s.h.i] = true;
@@ -203,6 +207,7 @@ export function* chore(P, s) {
   }
   if (milk(P.o, h, date) > 1 && !H['butter' + h.i]) {
     H['butter' + h.i] = true;
+    P.for(s, 'dairy', 'milk');
     P.to(s, s.home.churn, 0.035, { act: 'churn' });
     yield;
     return true;
@@ -213,6 +218,7 @@ export function* chore(P, s) {
       [x, z, a] = near?.at ?? s.home.yard,
       e = near ? 1.3 : 0,
       p = near ? [x + e * cos(a + 0.4), z - e * sin(a + 0.4), a + 0.9] : [x, z, a];
+    P.for(s, 'spins', 'wool');
     P.to(s, p, 0.026, { act: 'spin', carry: 'spin' });
     if (!near) H.spins = { at: p, until: s.t };
     yield;

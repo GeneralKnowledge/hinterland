@@ -328,7 +328,7 @@ export class Again {
     if (ago < 7 && !A.wards.some(w => w.back)) l.push({ from: n.id, back: true, why: 'home', w: 0.35 - 0.04 * ago, n: () => 2 + floor(4 * this.r()), goes: k => this.#from(n, N, k) }); // prettier-ignore
     for (const b of (s.bands && trade.bands?.list) ?? []) {
       const m = b.men.length;
-      if (b.old || b.holds || b.in || b.raid || b.away || m < 3 || b.folk?.kept?.length || trade.bands.held(b) || [...b.men, ...(b.young ?? [])].some(o => o.out)) continue; // prettier-ignore
+      if (b.old || b.holds || b.in || b.raid || b.horde || b.away || m < 3 || b.folk?.kept?.length || trade.bands.held(b) || [...b.men, ...(b.young ?? [])].some(o => o.out)) continue; // prettier-ignore
       l.push({ from: b.men[0].from, band: b, why: 'wild', w: 0.5 * near(b) * (b.food < 2 ? 1.5 : 0.7), n: () => m + (b.young?.length ?? 0), goes: () => this.#band(b, n) }); // prettier-ignore
     }
     // and once in a while somebody from so far away that nobody knows the place

@@ -43,6 +43,10 @@ test('every camp can be drawn, on sloping ground too, and leaves the ways in ope
           see(p, q, r);
           return b;
         },
+        loft(rings) {
+          see(rings);
+          return b;
+        },
       }; // prettier-ignore
     draw(b, { many: 12, shore: { x: 12, z: 12, y: -1, out: 0.7 } }, (x, z) => 0.05 * x - 0.04 * z);
     assert.ok(n > 300, `${name} has only ${n} pieces`);

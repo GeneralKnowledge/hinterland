@@ -90,16 +90,25 @@ if (what === 'add') {
       return { more: game.ledger.s.deeds.at(-1)?.id - before, coin: Number.isFinite(game.till.all) };
     });
     say(lived.more > 0 && lived.coin, `     ${lived.more} deeds in the ten days after`);
-    for (const who of await (await opens(),
-    p.evaluate(() =>
-      shown()
-        .filter(e => e.closest('.leaf'))
-        .map(e => e.textContent),
-    ))) {
-      // prettier-ignore
+    const CRAFT = 'Somebody with a craft', // has a page of its own
+      reads = () => p.evaluate(() => shown().filter(e => e.closest('.leaf')).map(e => e.textContent)), // prettier-ignore
+      all = [];
+    await opens();
+    for (const who of await reads()) {
       if (/^(Close|Back|×|Somebody of)/.test(who) || !who.trim()) continue;
+      if (who !== CRAFT) {
+        all.push([who]);
+        continue;
+      }
       await opens();
       await p.evaluate(t => press(t), who);
+      for (const k of await reads())
+        if (!/^(Close|Back|×|Somebody else)/.test(k) && k.trim()) all.push([who, k]);
+    }
+    for (const way of all) {
+      const who = way.at(-1);
+      await opens();
+      for (const t of way) await p.evaluate(t => press(t), t);
       if (!/^Nobody/.test(who)) {
         await p.waitForFunction(() => shown().some(e => e.textContent === 'Begin'), null, {
           timeout: 200000,

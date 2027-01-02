@@ -177,7 +177,8 @@ export class Lords {
     if (!s || b.get(s).ill) return; // nobody comes, and nobody says a word about it
     for (const h of this.houses(place)) {
       const p = L.head(h);
-      if (!this.#mine(h, A) || L.age(p) < 14) continue;
+      // whoever gave their hands and speaks for the place since then goes on working it off
+      if (!(this.#mine(h, A) || r.hands[h]) || L.age(p) < 14) continue;
       if (A.law && !r.hands[h] && this.#born(h)) r.hands[h] = { since: b.day, owes: 0, how: 'born' };
       if (r.hands[h]) this.#takes(h, p, A);
       else this.#asks(h, p, A);

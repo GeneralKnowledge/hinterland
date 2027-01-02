@@ -7,7 +7,9 @@ import { ICE } from './frost.js';
 // The wind over a field: gusts travel, and everything that grows reads the same ones.
 export const WIND = /* glsl */ `
 uniform vec4 uBreeze; // which way, how strong, how far it has blown
-float gustAt(vec2 w){return textureLod(tN,(w-uBreeze.xy*uBreeze.w)/97.,0.).x*.7+textureLod(tN,(w-uBreeze.xy*uBreeze.w*1.35)/31.,0.).y*.5;}
+float gustAt(vec2 w){return textureLod(tN,(w-uBreeze.xy*uBreeze.w)/128.,0.).x*.7+textureLod(tN,(w-uBreeze.xy*uBreeze.w*1.35)/32.,0.).y*.5;} // divisors that go into 512, where w begins again
+float breath(){return .22+.78*uBreeze.z;} // on the stillest day something still stirs
+float bow(float gust){return (gust-.57)*2.4+.28;} // how far a gust bends what stands in it: .57 is the middle of them
 `;
 // What the time of year does to leaves and grass (foliage.js). own: 0..1, whose turn it is; warm: how light the leaf is, birch and beech
 // go yellow and copper where oak goes brown.
@@ -237,7 +239,12 @@ void main(){
   vec3 nn=normal;nn.xz=mat2(c,-q,q,c)*nn.xz;
   // slope, wind, and whoever pushes through
   vec3 up=normalize(vec3(a.x,ny,a.y));p.xz+=up.xz*p.y*.5;p.y-=dot(position.xz*uSize.z*s,a.xy)*.0;
-  float gu=gustAt(w),b=aBlade.x*s;vec2 lean=uBreeze.xy*(gu*1.1-.12)*uBreeze.z+vec2(sin(uTime*(2.1+r2.y)+r.x*40.),cos(uTime*(1.7+r2.z)+r.y*40.))*.07*(.4+uBreeze.z);
+  float gu=gustAt(w),b=aBlade.x*s,air_=breath();
+  // bent by the gust, swinging back and forth with what stands beside it, and each with a tremble of its own
+  vec2 lean=uBreeze.xy*(bow(gu)+.16*sin(uTime*1.9-dot(W,uBreeze.xy)*.9+r2.y*1.5))*air_+vec2(sin(uTime*(2.1+r2.y)+r.x*40.),cos(uTime*(1.7+r2.z)+r.y*40.))*.09*air_;
+  #ifdef STIFF
+  lean*=.6;
+  #endif
   float laid=0.;vec2 off=rel-uMan.xz;float dm=length(off);if(uMan.w>0.&&dm<1.1)lean+=off/max(dm,.05)*1.5*(1.-smoothstep(.15,1.1,dm))*step(abs(g-uMan.y),1.5);
   // what was walked through lies, and the heads of the blades point the way the walker went
   if(uTrod.z>0.&&max(abs(rel.x),abs(rel.y))<uTrod.y){vec4 q=textureLod(tTrod,W*uTrod.x,0.);if(q.z>.01){float f=q.z*(.86+.14*r2.y);
@@ -252,7 +259,7 @@ void main(){
   {vec4 n0=textureLod(tN,w/256.,0.),n1=textureLod(tN,astray(w/64.,n0,.3),0.);vG=meadow(n0,n1,textureLod(tN,astray(w/8.,n0,1.1),0.),textureLod(tN,W/1900.,0.));
     vG=mix(vG,dot(vG,vec3(.42,.52,.06))*vec3(1.62,1.20,.52),uYear.z*(.35+.6*n1.x));}
   #endif
-  vP=vec3(rel.x,g+uSize.w*s,rel.y)+p;vN=normalize(mix(up,nn,uTell));vU=vec4(uv,aBlade.w,aBlade.y);vC=vec4(tint,wood,mix(1.,.5,smoothstep(.2,.6,wood))*(1.+.5*laid),wet); // laid flat it shines
+  vP=vec3(rel.x,g+uSize.w*s,rel.y)+p;vN=normalize(mix(up,nn,uTell));vU=vec4(uv,aBlade.w,aBlade.y);vC=vec4(tint,wood,mix(1.,.5,smoothstep(.2,.6,wood))*(1.+.5*laid+(gu-.57)*air_),wet); // laid flat it shines, and where a gust runs through it
   vec4 mv=viewMatrix*vec4(vP,1.);gl_Position=projectionMatrix*mv;
 }`;
 // Blades and flowers have no picture on them; the sun is looked up once a corner, not once a dot.
@@ -341,7 +348,11 @@ vec3 stand(out float tone){
   #endif
   #endif
   float g=gustAt(w+position.y*.8),f=aLeaf.w;
-  p.xz+=uBreeze.xy*(g-.25)*uBreeze.z*f*s*.9;p+=vec3(sin(uTime*2.3+position.x*2.1+position.y),sin(uTime*3.1+position.z*2.7)*.6,cos(uTime*2.6+position.z*1.9))*.045*step(0.,aLeaf.z)*(.25+g*uBreeze.z)*s;
+  // (the numbers beside w go round whole times in 512 m) the whole tree swings slowly, each in its own time; its boughs rise and fall on it; its leaves tremble
+  float e=breath(),own=tone*6.28+dot(w,vec2(.1472622,.0981748)),far=f*s*e;
+  p.xz+=(uBreeze.xy*(bow(g)+.24*sin(uTime*1.25+own))+vec2(-uBreeze.y,uBreeze.x)*.13*sin(uTime*.83+own*1.7))*far*.9;
+  p.y+=.16*far*sin(uTime*1.55+own+position.x*.55+position.z*.4);
+  p+=vec3(sin(uTime*2.3+position.x*2.1+position.y),sin(uTime*3.1+position.z*2.7)*.6,cos(uTime*2.6+position.z*1.9))*.05*step(0.,aLeaf.z)*(.2+g*e)*s;
   vN=n;return p;
 }`;
 export const treeV = /* glsl */ `
@@ -461,7 +472,7 @@ void main(){
   #ifndef SHADE
   if(uLod.z>0.){vec3 v=normalize(at);up=normalize(mix(up,normalize(up-v*v.y),smoothstep(.2,.7,-v.y)));} // seen from above it leans back, or there would be nothing to see
   #endif
-  vP=at+(vR*q.x*K.x+up*(q.y*K.y+K.z))*aAt.w;vP.xz+=uBreeze.xy*(gustAt(uCamMod+at.xz)-.3)*uBreeze.z*q.y*q.y*.7*aAt.w;
+  vP=at+(vR*q.x*K.x+up*(q.y*K.y+K.z))*aAt.w;vP.xz+=uBreeze.xy*bow(gustAt(uCamMod+at.xz))*breath()*q.y*q.y*.5*aAt.w;
   vT=vec4(aHow.y,show,q.y,0.);
   #ifndef SHADE
   vT.w=snowOn(at.xz,at.y+uCam.y,1.);float y=at.y+K.y*.6*aAt.w;vS=softSand(at.xz,y+uCam.y);if(vS>0.)vS*=mix(1.,builtShadow(at+vec3(0.,K.y*.85*aAt.w,0.),vec3(0.,1.,0.)),.8);

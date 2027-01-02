@@ -16,6 +16,7 @@ import { pack, unpack } from './pack.js';
 import { Said } from './said.js';
 import { Look } from './look.js';
 import { Slops } from './slops.js';
+import { TRADE as RED } from './bawdy.js';
 
 const TAU = Math.PI * 2,
   FIRST = 3000, // their ids in the city begin here, far from its thousand
@@ -87,6 +88,7 @@ export class StreetLife {
       mind: id => `${city.name}:${FIRST + id}`,
       local: id => (String(id).startsWith(city.name + ':') ? +String(id).split(':')[1] - FIRST : null),
       cases: () => city.trade?.cases[city.name],
+      preacher: () => (this.before() ? null : (city.trade?.court(city.side)?.dear?.lead ?? null)),
       // the court, the hall and the papers of the city (../offices.js); the years before the game are not their business
       offices: () => (city.trade && !this.before() ? city.offices.gives() : null),
       you: () => !!this.you?.(),
@@ -317,6 +319,7 @@ export class StreetLife {
         const age = street.age(p),
           guard = h.trade === 'guard' && street.grown(h)[0] === p;
         m.rank = rank;
+        m.red = street.bawdy.works(p.id) || (h.trade === RED && street.bawdy.adult(p)); // for the evening they dress (#dresses)
         m.job = guard ? 'guard' : 'townsman';
         m.leg = -1;
         m.hood = rank === 'doorless' && m.q(10) < 0.5 ? 1 : 0;
@@ -331,17 +334,22 @@ export class StreetLife {
           dye: city.kind.def.dye, // their people's
           hood: m.hood,
           // what they have on follows from this; a guard's family has nothing of the guard's
-          trade: p.learns
-            ? h.trade
-            : age < 14
-              ? 'child'
-              : guard || h.trade !== 'guard'
+          trade:
+            h.trade === RED
+              ? 'spinner'
+              : p.learns
                 ? h.trade
-                : 'townsman',
+                : age < 14
+                  ? 'child'
+                  : guard || h.trade !== 'guard'
+                    ? h.trade
+                    : 'townsman',
           rank: MEANS[rank],
           made: MEANS[street.wore(h)],
           house: FIRST + parseInt(h.id.slice(1)),
         });
+        m.plain = { trade: m.p.trade, rank: m.p.rank, made: m.p.made };
+        m.dressed = undefined;
         city.world.s.people[m.p.id] = m.p;
         return m;
       });
@@ -359,6 +367,12 @@ export class StreetLife {
       : how === 'gutter' || how === 'along'
         ? Math.atan2(-dx, -dz)
         : k * TAU;
+  }
+  // Those who work under the red lantern have one good thing to wear, and have it on from before the lantern is lit until they go to bed.
+  #dresses(m, on) {
+    if (m.dressed === on) return;
+    m.dressed = on;
+    Object.assign(m.p, on ? { trade: RED, rank: 0.8, made: 0.8 } : m.plain);
   }
   // Where somebody is now: on the stretch of the day that rules.js laid out for them.
   where(m, o) {
@@ -437,6 +451,7 @@ export class StreetLife {
     else if (more?.light) o.act = 'lantern';
     else if (go && (more?.barrow || more?.night)) o.act = 'barrow';
     else if (go && more?.bucket) o.act = 'bucket';
+    if (m.red) this.#dresses(m, u > 0.74 && u < 0.97 && !!street.bawdy.s.lit);
     o.hid = (!go && !!more?.in) || p.held > 0 || (!go && more?.toss === 'window' && !this.slops.window(p));
     o.more = more;
     return o;
@@ -549,16 +564,40 @@ export class StreetLife {
     this.saw = t;
     const h = name === city.name ? this.owner(+i)?.house : null;
     if (!h) return;
+    const pairs = street.bawdy.is(h) ? street.bawdy.pairs.slice(0, 1) : [],
+      abed = new Set(pairs.flat());
     const meal = (u > DAWN && u < 0.19) || (u > 0.7 && u < 0.79),
-      e = new Map(l.filter(e => h.folk.includes(e.m.id) && this.home(e.m.id)).map(e => [e.m.id, e])),
+      e = new Map(l.filter(e => h.folk.includes(e.m.id) && !abed.has(e.m.id) && this.home(e.m.id)).map(e => [e.m.id, e])),
       cook = [...e.keys()].find(i => street.age(street.s.people[i]) > 13),
       at = [...e.keys()].map(id => ({ id, at: this.sleeps(id) ? 'sleep' : u > 0.64 && u < 0.7 && id === cook ? 'cook' : meal ? 'table' : 'hearth', secs: 99, eats: !h.hungry })); // prettier-ignore
+    // Two who have shut the door behind them: asleep, under one cover up to the chin. There is nothing else to see.
+    this.cover = null;
+    for (const [a, b] of pairs) {
+      const two = [a, b].map(id => l.find(e => e.m.id === id));
+      if (!two.every(Boolean)) continue;
+      at.unshift({ id: a, at: 'sleep', secs: 99 });
+      e.set(a, two[0]);
+      this.cover = { a, b: two[1] };
+    }
     for (const { id, ...q } of this.inside.update(now, dt, at)) {
+      if (id === this.cover?.a) this.#abed(e.get(id), this.cover.b, q);
+
       const { o } = e.get(id);
       Object.assign(o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { hid: false, exact: true }); // prettier-ignore
       e.get(id).load = null;
       e.get(id).m.p.kit = undefined;
     }
+  }
+  #abed(a, b, q) {
+    const at = (e, k) => {
+      this.#dresses(e.m, false);
+      Object.assign(e.o, { load: null, gear: GEAR.none, go: 0, more: null, time: undefined, high: undefined }, q, { x: q.x + k * Math.cos(q.yaw), z: q.z - k * Math.sin(q.yaw), hid: false, exact: true }); // prettier-ignore
+      e.load = null;
+      e.m.p.kit = undefined;
+    };
+    at(a, -0.2);
+    at(b, 0.2);
+    this.cover.at = q;
   }
   // Called once a frame, after the city has placed everybody.
   draw(dt) {
@@ -570,7 +609,7 @@ export class StreetLife {
       { you } = this.street.s;
     if (you)
       l.push({ o: { x: st.x, y: st.y, z: st.z, yaw: this.city.g.one.yaw, go: 1 }, load: you.what, tall: 1 });
-    this.look.show(l, near, this.u, dt);
+    this.look.show(l, near, this.u, dt, this.cover?.at);
     this.slops.show(near < 190, dt);
   }
   // Stalls can be bumped into.
@@ -602,6 +641,7 @@ export class StreetLife {
       hint = (t, s = 5) => city.g.hint(t, s);
     if (!street || !this.today) return l;
     if (city.g.surgeons) l.push(...city.g.surgeons.hands(this, st));
+    l.push(...(city.g.lantern?.hands(this, st) ?? []));
     const { s } = street,
       dist = ([x, z]) => Math.hypot(C.x + x - st.x, C.z + z - st.z);
     const buy = (d, id) => {

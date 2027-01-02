@@ -120,6 +120,7 @@ import { Quarry } from './quarry.js';
 import { Hunts } from './hunts.js';
 import { Drives } from './drives.js';
 import { inn } from './game/inn.js';
+import { Lantern } from './lantern.js';
 import { menu } from './game/menu.js';
 import { facing } from './game/facing.js';
 import { pages } from './game/pages.js';
@@ -376,6 +377,7 @@ join(g, having(g));
 join(g, facing(g)); // whom one talks to is looked in the face
 join(g, {
   inn: inn(g),
+  lantern: new Lantern(g),
   stables: { pens: () => [...g.cities.flatMap(c => c.places.pens()), ...g.wayside.pens()] },
 }); // the stalls are filled by whoever keeps the animals
 join(g, { haulage: new Haulage(g) }); // donkeys and carts for the loads in the cities

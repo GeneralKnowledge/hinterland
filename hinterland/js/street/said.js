@@ -35,14 +35,16 @@ const FELL = {
     gutter: 'Two pence a door, for the gutter.',
     watch: 'A penny a door, for more guards at night.',
     bread: 'That they open the store.',
+    lantern: 'That the red lantern comes down.',
   },
   DONE = {
     rent: 'Nobody is put out now, for three weeks. Then we will see.',
     gutter: 'We all pay, and one can cross the lane again in shoes.',
     watch: 'There are more of them about at night now. I sleep better, and I pay for it.',
     bread: 'They opened the store. It was three loaves each. I had forgotten the smell.',
+    lantern: 'The red lantern had to come down. Those who shouted for it loudest knew the way best.',
   },
-  CALL = { landlord: 'who has houses to let', reckoner: 'the reckoner', baker: 'the baker', guard: 'of the guard', porter: 'a porter', hawker: 'who sells bread in the street', labourer: 'who works by the day', raker: 'the raker', spinner: 'who spins', weaver: 'the weaver', cobbler: 'the cobbler', potter: 'the potter', chandler: 'the candle maker', cooper: 'the cooper' }; // prettier-ignore
+  CALL = { landlord: 'who has houses to let', reckoner: 'the reckoner', baker: 'the baker', guard: 'of the guard', porter: 'a porter', hawker: 'who sells bread in the street', labourer: 'who works by the day', raker: 'the raker', spinner: 'who spins', bawd: 'who keeps the red lantern', weaver: 'the weaver', cobbler: 'the cobbler', potter: 'the potter', chandler: 'the candle maker', cooper: 'the cooper' }; // prettier-ignore
 
 // What one takes in one's hand there, and what one learns first.
 const HOLD = { weaver: 'a shuttle', cobbler: 'an awl', potter: 'wet clay', chandler: 'a wick', cooper: 'a drawknife', baker: 'a peel', reckoner: 'a pen' }, // prettier-ignore
@@ -188,6 +190,10 @@ export class Said {
       return any(l);
     }
     if (s.trays[id]) return s.trays[id].n > 2 ? any([`Bread! This morning’s bread! ${s.trays[id].n} left.`, 'I pay for what I do not bring back. So buy something.']) : 'Sold out. Ask at the oven.'; // prettier-ignore
+    if (street.bawdy.works(id) || street.bawdy.is(h)) {
+      const t = what?.calls || n % 2 === 0 ? street.bawdy.calls(p, n) : null;
+      if (t) return t;
+    }
     const o = s.orders.find(o => o.id === s.loads[id]);
     if (o) {
       const to = s.houses[o.to];
@@ -239,7 +245,7 @@ export class Said {
       l.push(
         `${street.head(s.houses[c.owes])?.name} owes me ${Math.ceil(c.n)} pence. You would think that made me the happier one.`,
       );
-    l.push(...street.barber.says(p, h), ...this.house(h), ...this.stolen(p, h));
+    l.push(...street.barber.says(p, h), ...this.house(h), ...this.stolen(p, h), ...street.bawdy.says(p));
     l.push(...(street.stories?.says(p.id) ?? []));
     // what they are
     if (h.trade === 'baker')
@@ -282,7 +288,8 @@ export class Said {
     const { street } = this,
       { s } = street,
       l = [],
-      late = (kind, days, test = () => true) => s.log.findLast(e => e.kind === kind && s.d - e.day < days && test(e)),
+      late = (kind, days, test = () => true) =>
+        s.log.findLast(e => e.kind === kind && s.d - e.day < days && test(e)),
       n = i => this.name(i),
       m = s.offices?.matter,
       home = i => s.people[i]?.home === h.id;

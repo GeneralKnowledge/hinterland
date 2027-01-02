@@ -1,6 +1,7 @@
 // The furniture of somebody who keeps small creatures (cabinet.js): a case on legs for what is pinned, a box with a willow grid for what is alive, and two panes with earth between them for ants.
 // Here is the wood and the earth of them, drawn with a Mason as household.js draws the rest, and where in them everything has its place. What lives in them is not made of blocks: whoever
 // draws the creatures puts them where pin(), pen() and walk() say, in the frame of the piece, its back at +z.
+import { bump } from './furniture.js';
 import { put, rag, stick } from './goods.js';
 import { BURNT, DAUB, EARTH, STONE, WOOD } from './stuff.js';
 import { CASE, tunnels } from './cabinet.js';
@@ -22,6 +23,7 @@ export const pin = i => on(((i % ACROSS) - (ACROSS - 1) / 2) * 0.23, row(i), 0.0
 export function specimens(b, k, who, p) {
   const { W, D } = TRAY,
     board = (x, v, h, a, t, d, m) => b.block(...on(x, v, h), a, t, d, { ...m, pitch: -LEAN });
+  bump(b, -W / 2, W / 2, 0, TRAY.y, -D / 2, D / 2);
   board(0, 0, -0.03, W, 0.03, D, { ...w, seed: q(k, 1) });
   board(0, 0, 0, W - 0.07, 0.008, D - 0.07, rag(5, { seed: q(k, 2) })); // linen, washed often
   for (const e of [-1, 1]) {
@@ -45,6 +47,7 @@ const PEN = { W: 0.96, D: 0.52, y: 0.5, H: 0.26 };
 export const pen = { x: PEN.W / 2 - 0.1, z: PEN.D / 2 - 0.09, y: PEN.y + 0.035 };
 export function box(b, k, who, p) {
   const { W, D, y, H } = PEN;
+  bump(b, -W / 2, W / 2, 0, y + H, -D / 2, D / 2);
   b.block(0, y - 0.03, 0, W, 0.03, D, { ...w, seed: q(k, 1) });
   b.block(0, y, 0, W - 0.05, 0.03, D - 0.05, { mat: EARTH, solid: false, seed: q(k, 2) });
   b.block(0, y, D / 2 - 0.015, W, H, 0.03, { ...w, seed: q(k, 3) });
@@ -86,6 +89,7 @@ const SLAB = { W: 0.86, H: 0.56, y: 0.72, t: 0.07 },
 export const dug = p => (p.colony ? digs(p.k).filter(o => o.n < max(0.06, p.colony.dug)).length : 0);
 export function ants(b, k, who, p) {
   const { W, H, y, t } = SLAB;
+  bump(b, -W / 2, W / 2, 0, y + H, -0.17, 0.17);
   for (const e of [-1, 1]) {
     b.block(e * (W / 2 + 0.02), y - 0.04, 0, 0.04, H + 0.1, t + 0.04, { ...w, seed: q(k, 1 + e) });
     for (const v of [-1, 1]) stick(b, [e * (W / 2 - 0.03), 0, v * 0.15], [e * (W / 2 - 0.03), y - 0.03, v * 0.03], 0.024, { ...w, seed: q(k, 4 + e + 3 * v) }); // prettier-ignore

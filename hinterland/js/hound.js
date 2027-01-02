@@ -130,7 +130,11 @@ export class Hound {
   // A hunter has young ones one year in two, and one of them is over.
   offers(p) {
     const y = floor(this.g.date() / YEAR);
-    return hash(num(p.name), y, 3081) < 0.55 && this.g.st.book.pup !== `${p.name} ${y}`;
+    return hash(num(p.name), y, 3081) < 0.55 && !this.#had(y).includes(`${p.name} ${y}`);
+  }
+  // Everybody one has had a dog from this year: two hunters asked in turn are not to sell the same one twice.
+  #had(y) {
+    return (this.g.st.book.pup ?? '').split('|').filter(s => s.endsWith(` ${y}`));
   }
   hands(st) {
     const { g } = this;
@@ -189,8 +193,9 @@ export class Hound {
   }
   adopt(name, p, x = this.g.st.x, z = this.g.st.z) {
     const { g } = this,
-      day = floor(g.date());
-    g.st.book.pup = `${p.name} ${floor(day / YEAR)}`;
+      day = floor(g.date()),
+      y = floor(day / YEAR);
+    g.st.book.pup = [...this.#had(y), `${p.name} ${y}`].join('|');
     g.yard.adopt({ id: `hound/${day}/${num(p.name)}`, kind: 'dog', young: 0, coat: floor(4 * hash(num(p.name), day, 3083)), mark: -1, name, x: round(x + 1), z: round(z + 1), yours: true, led: 'you', since: day, from: { key: null, owner: p.name, person: null, folk: null, stolen: false } }); // prettier-ignore
   }
   clear() {

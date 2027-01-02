@@ -25,6 +25,7 @@ import { Standing } from 'base/standing.js';
 import { Ledger } from 'base/ledger.js';
 import { builtNear } from 'desert/js/world.js';
 import { waysNear } from 'ashlar/js/land.js';
+import { Ruts } from './ruts.js';
 import { sample, out, water, linkWays, home } from './map.js';
 import { cities } from './cities.js';
 import { Paving } from './paving.js';
@@ -320,6 +321,7 @@ join(g, { yard: new Keeping(g) }); // the animals people keep
 join(g, { bees: new Hives(g) }); // wild nests, straw hives, honey
 join(g, { butterflies: butterfliesOf(g) });
 join(g, { paths: new Paths(g) }); // where feet have worn the ground
+join(g, { ruts: new Ruts(g) }); // and wheels
 join(g, { healing: new Healing(g) }); // whoever lives in the wood and makes medicine
 join(g, { surgeons: new Surgeons(g) }); // everybody's wounds, and who sees to them
 join(g, { following: new Following(g) }); // who goes with the traveller

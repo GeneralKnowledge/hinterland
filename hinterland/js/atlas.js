@@ -10,6 +10,7 @@ import { sites, river, FALLS, SIDE, END } from 'valley/js/land.js';
 import { setting, homes as villages } from 'valley/js/folk.js';
 import { CITIES, LAKE, RING, shares, most, ERG, ASHLAR, VERDURE, WEALD } from './lands.js';
 import { sample, out, water, home, across } from './map.js';
+import { net } from './roads.js';
 import { EDGE, HAVEN, LAST, reaches } from './coast.js';
 
 const mix = (a, b, k) => a + (b - a) * k,
@@ -258,7 +259,13 @@ const names = [
 ].map(([x, z, name]) => ({ x, z, name, mark: 'land', m: 70, from: 9 }));
 // Everything inside a box. At most one new square of country is worked out for each call, so that nothing has to wait for it.
 export function things([x0, z0, x1, z1], m, fresh = 1) {
-  const lines = [...vale.lines],
+  // where carts and people on foot part, as soon as it can be made out
+  const { loops, cuts } = net(),
+    lines = [
+      ...vale.lines,
+      ...loops.map(l => ({ way: l.way, use: 0.6, m: 7 })),
+      ...cuts.map(l => ({ way: l.way, use: 0.1, m: 7 })),
+    ],
     places = [...names, ...vale.places];
   let more = false;
   if (m > 46) return { lines, places, more };

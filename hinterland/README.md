@@ -374,6 +374,10 @@ two parts that offer the same name. `g` is frozen once the game stands. What dec
   Only the kings' roads are fairly straight. Where one crosses a brook there is a small bridge, no two alike (`js/bridges.js`, drawn by `base/spans.js`), but for
   the two fords nearest Hartholm, which are the traveller's to bridge. `deck(x, z, y)` there gives the height of boards or a bridge over the ground. In some bends lies a small wet hollow
   (`bogOf` in `weald/js/shire.js`): carts go round it, people on foot go through on planks (`net().cuts`). Whoever walks over open ground goes by `stroll()` or `stray()`, never along a ruler.
+- Some roads part in two (`apart` in `js/roads.js`, from `base/partings.js`). Where one is steeper than a loaded cart can go, the steep piece is left to people on foot and
+  narrow, and carts have a longer, gentler way beside it (`net().loops`); where one bends a long way round, people have worn a narrow path across (`net().cuts`). `base/trade.js`
+  sends each its own way, and each takes as long as that way is. None of it moves a road, a farm or a fork: it is worked out from the net when that is done. Carts wear ruts
+  in places, more on soft and busy ground, with water in them after rain: `js/ruts.js` in the green lands, the ground itself (`base/ways.js`) in the sand. Where only feet go there are none.
 - Whoever is seen walking steps round trunks and rocks: `base/aside.js`, which `People` in `base/people.js` asks for everybody near, in a fight too. What stands in the way
   is `stage.inWay` in `js/game/country.js`. A band with somewhere to be (`goal` in `base/trade.js`) takes the way `js/lead.js` finds, by the road where that is quicker: on one they make
   1.2 of their pace, in the wood 0.8. It is looked for only when somebody is near enough to see them.

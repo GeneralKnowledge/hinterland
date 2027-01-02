@@ -101,6 +101,7 @@ export function frame(g) {
       g.teach(dt);
     }
     g.paths.update(dt, playing);
+    g.ruts.update(dt);
     g.finds.update(dt);
     g.wake(dt);
     const felt = old.on

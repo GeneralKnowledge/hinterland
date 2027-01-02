@@ -29,7 +29,8 @@ export const fresh = () => ({
   closet: { cloak: ['red'], tunic: ['linen'], head: ['hood', 'bare'] },
   soft: 1, // how much of a blow what is worn under the armour lets through
   tent: 1, // whether a tent is on the back, not standing somewhere
-  pack: 1, // how the pack looks: 1 with the tent on it, 2 without (craft.js sees to it)
+  pack: 1, // what is on the back: 1 a frame with the tent on it, 2 a rolled-up blanket, 0 nothing (craft.js sees to it)
+  slung: 1, // and whether there is a satchel at the side
   cult: false,
   fame: {},
   evil: 0,

@@ -366,7 +366,8 @@ export class Pedlars {
     const { trade } = this,
       B = BREWS[o.brew],
       name = trade.node[o.at]?.name,
-      l = (trade.residents.at(o.at) ?? []).filter(p => p.age === undefined || p.age > 12),
+      knows = id => !B.good && trade.lives.own(id).some(m => m.by === o.i && m.what === 'cheated'), // nobody buys chalk of the same one twice
+      l = (trade.residents.at(o.at) ?? []).filter(p => (p.age === undefined || p.age > 12) && !knows(p.id)),
       who = l.length ? l[floor(this.r() * l.length)] : null,
       r = this.of(o.by);
     if (B.good) {

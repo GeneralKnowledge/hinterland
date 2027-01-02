@@ -204,6 +204,7 @@ export class Hall {
         l.push(`${p.name} has had the roof done, in slate. Being ${POSTS[k].title} must be a fine thing.`);
       if (k !== 'guard' && p && court.ruler && p !== q && p.house === court.ruler.house) l.push(`${p.name} is ${POSTS[k].title} now. A cousin, or something like it. They looked everywhere, and there one was.`); // prettier-ignore
     }
+    this.city.yoke?.lines(l, m);
     talk(court, l);
     this.#seen(l);
     this.#far(l, m);

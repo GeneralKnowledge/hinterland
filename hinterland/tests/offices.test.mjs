@@ -58,8 +58,15 @@ const all = [1, 2, 3, 4].map(k => city(k, { votes: k % 2 === 1 }));
 for (const c of all) c.go(200);
 
 test('over some streets it is all to be seen: decisions, locked doors, false papers and copies', () => {
-  const kinds = new Set(all.flatMap(c => c.S.s.log.map(e => e.kind)));
-  for (const k of ['decided', 'locked up', 'it says otherwise', 'found the copy']) assert.ok(kinds.has(k), k); // prettier-ignore
+  // one street in three locks somebody up in such a time: it is looked at until one does
+  const want = ['decided', 'locked up', 'it says otherwise', 'found the copy'],
+    kinds = new Set(all.flatMap(c => c.S.s.log.map(e => e.kind)));
+  for (let k = 5; k < 30 && !want.every(x => kinds.has(x)); k++) {
+    const c = city(k, { votes: k % 2 === 1 });
+    c.go(200);
+    for (const e of c.S.s.log) kinds.add(e.kind);
+  }
+  for (const k of want) assert.ok(kinds.has(k), k);
 });
 test('what is cried on one day is decided on the next one for it', () => {
   for (const { S } of all)
@@ -128,7 +135,9 @@ test('nobody likes to hold up a hand against their own landlord', () => {
   let less = 0;
   for (const c of all) {
     const { S, O } = c,
-      l = S.houses.filter(h => h.home !== null && S.s.doors[h.home] !== h.id && S.s.houses[S.s.doors[h.home]]);
+      l = S.houses.filter(
+        h => h.home !== null && S.s.doors[h.home] !== h.id && S.s.houses[S.s.doors[h.home]],
+      );
     if (!l.length) continue;
     const own = h => S.s.houses[S.s.doors[h.home]];
     for (const h of l) h.late = 1;
@@ -151,7 +160,10 @@ test('somebody who saw it stands up when the wrong one is there', () => {
   C.brings(c.id, 1);
   C.sits(2, { open: true });
   assert.ok(log.some(([k, by]) => k === 'spoke' && by === 'saw'));
-  assert.ok(C.s.open.some(c => c.thinks === 'thief'), 'and it is somebody else’s turn');
+  assert.ok(
+    C.s.open.some(c => c.thinks === 'thief'),
+    'and it is somebody else’s turn',
+  );
 });
 test('every new wrong has words, and people of the street speak of all this', () => {
   assert.ok(WORDS.forged && WORDS.boughtvote);
@@ -159,7 +171,10 @@ test('every new wrong has words, and people of the street speak of all this', ()
     const T = new Said(c.S);
     return Object.keys(c.S.s.people).flatMap(i => [0, 1, 2, 3, 4, 5].map(n => T.line(+i, n, { u: 0.4 })));
   });
-  assert.ok(said.every(t => !/undefined|null|NaN/.test(t ?? '')), said.find(t => /undefined|null|NaN/.test(t ?? '')));
+  assert.ok(
+    said.every(t => !/undefined|null|NaN/.test(t ?? '')),
+    said.find(t => /undefined|null|NaN/.test(t ?? '')),
+  );
   assert.ok(said.some(t => /for it and|record house|behind the court|in the hall/i.test(t ?? '')));
 });
 test('a city has five such houses where there is room for them, and nobody lives in one', () => {

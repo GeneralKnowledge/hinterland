@@ -249,7 +249,7 @@ export class People {
       // act: what they do there; carry: what they bring; seat: what they sit on (seat.js); says: what they tell whoever stops beside them;
       // turns: a round they walk instead of staying, [{ x, z, stay, act, look, carry, fast, up }] as rounds.js has them, up: how high above the ground.
       // live: instead of at and turns, for those who do something together: live(day, secs) says where they are at that very moment, { x, z, yaw, act,
-      // look, seat, going }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
+      // look, seat, going, exact, time: how many seconds they have been at the act, where two have to keep together }. secs: how many seconds a day has. The same function for as long as it is the same thing they do.
       case 'there':
       case 'on their knees': {
         const own = ([x, z]) => [x - h.x, z - h.z];
@@ -410,6 +410,7 @@ export class People {
       says: there ? at.says : undefined,
       lift: n?.up,
       exact: n?.exact,
+      time: n?.time,
       low: door < 1.5 ? LINTEL : undefined,
       under: smooth(1.5, 0.6, door),
     };
@@ -505,7 +506,7 @@ export class People {
       tone: this.tone(world, p, o),
       ...(own && { hood, slung: own.slung }),
       // bag: what they have at their side instead of what they mostly have (bags.js)
-      fit: own?.fit ?? withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag), // prettier-ignore
+      fit: own?.fit ?? withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag, gear === GEAR.pack), // prettier-ignore
     };
   }
   // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.

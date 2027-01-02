@@ -15,6 +15,7 @@ const WORK = {
   fletcher: ['fletches', 'fletches', 'shaves'],
   bowyer: ['shaves', 'shaves', 'saw'],
   cook: ['chops', 'pounds', 'plucks', 'pot'],
+  baker: ['pounds', 'pounds', 'pot'],
   butcher: ['chops', 'chops', 'plucks'],
   mercer: ['measures', 'counts', 'measures'],
   spicer: ['weighs', 'pounds', 'weighs'],

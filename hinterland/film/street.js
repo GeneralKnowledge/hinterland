@@ -3,6 +3,12 @@
 import { move } from '../js/director.js';
 import { BEGIN, BELL, WEEK, COUNT } from '../js/street/rules.js';
 
+// Everything up to the hour it is made to be: a street goes no further than the rest of the world has come (js/living.js, StreetLife.tend).
+export function lived(g, L) {
+  g.living.settle();
+  g.living.advance(g.date());
+  L.tend(true);
+}
 const life = (g, n) => g.cities[n].street,
   market = d => d % 2 !== 0 && d % WEEK !== COUNT,
   counting = d => ((d % WEEK) + WEEK) % WEEK === COUNT;
@@ -32,14 +38,14 @@ const shot = (name, who, more) => ({
     for (let d = Math.floor(L.street.now) + 1; ; d++) {
       if (more.ok && !more.ok(d)) continue;
       st.T = d + 0.0005 - 1 + BEGIN - off;
-      L.tend(true);
+      lived(g, L);
       const e = typeof who === 'number' ? [null, who] : who(L.street, g, L);
       if (!e) continue;
       const u = e[1] - (more.back ?? 0) / L.city.secs;
       this.day = 0;
       this.T = [d + u - 1 + BEGIN - off, d + u - 1 + BEGIN - off + this.seconds / L.city.secs];
       st.T = this.T[0];
-      L.tend(true);
+      lived(g, L);
       this.id = e[0];
       const m = L.members.find(m => m.id === e[0]);
       if (m) L.where(m, o);

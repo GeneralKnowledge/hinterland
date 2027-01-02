@@ -210,6 +210,7 @@ export function frame(g) {
     g.outcasts.update(dt, playing && !g.flight.on && (!inside() || !!g.caves.lodgers.now));
     g.law.update(dt, playing && !g.flight.on && !inside());
     g.thieving.update(dt, playing && !g.flight.on && !inside());
+    g.corners.update();
     g.waifs.update(dt, playing && !g.flight.on && !inside());
     g.company.update(dt, playing && !g.flight.on && !inside());
     g.wild.update(dt, { ...how, playing: playing && !g.flight.on && !inside() });

@@ -388,6 +388,19 @@ const horse = equine({
     : q.part === 'fore' || q.part === 'hind' ? mixed(0, 0, soft(0.4, 0.27, p[1]) * 0.95)
     : q.part === 'head' ? mixed(0, soft(5.9, 7, q.u)) : q.part === 'jaw' ? mixed(0, soft(1.8, 3, q.u)) : 0, // prettier-ignore
   goes: { tail: [0.0, 0.8], swish: 0.35, streams: 0.8, curl: 0.12 },
+  // from a courser to a cart horse; heads are much the same
+  muzzle: true,
+  pricked: true,
+  varies: { legs: 1, muzzle: 0.4, ears: 0.3, tail: 0.4, chest: 0.7, heavy: 0.9 },
+  fur: [
+    // the feather: long hair from the knee down, over the hoof
+    { n: 460, long: 0.085, lie: [0, -1, 0.12], where: (p, b) => (/cannon|shank/.test(b) ? 0.35 + 0.65 * soft(0.3, 0.16, p.y) - 0.35 * soft(0.3, 0.34, p.y) : 0), thin: 0.2, up: 0.13, only: [0.25, 1] }, // prettier-ignore
+    // a mane that hangs to the shoulder, and a tail to the ground
+    { n: 230, long: 0.2, lie: [0.25, -1, 0.12], where: (p, b) => (/neck|nape/.test(b) && p.x > 0.015 ? soft(-0.06, 0, p.y - 1.07 - 0.72 * (-p.z - 0.5)) : 0), thin: 0.13, up: 0.12, only: [0.2, 0.9], dye: 3 }, // prettier-ignore
+    { n: 150, long: 0.19, lie: [0, -1, 0.15], where: (p, b) => (/^tail[23]/.test(b) ? 1 : 0), thin: 0.12, up: 0.1, only: [0.2, 0.9], dye: 3 }, // prettier-ignore
+    // and a winter coat under the belly
+    { n: 240, long: 0.06, lie: [0, -1, 0.5], where: (p, b) => (/chest|loin/.test(b) && p.y < 0.6 ? 0.8 : 0), thin: 0.16, up: 0.2, only: [0.55, 1] }, // prettier-ignore
+  ],
 });
 const donkey = equine({
   H: 1.08,

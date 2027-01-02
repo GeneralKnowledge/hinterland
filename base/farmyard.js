@@ -260,7 +260,7 @@ export class Farmyard {
   // who: the walker { x, z, yaw }, and how fast. yards: [{ key, x, z, plots, drawn, fields, spots, store, led(o, t): [x, z] where somebody
   // has taken them at that hour, or nothing; pen: { x, z, yaw, w, d } if they are shut in, or for a walled pasture { x, z, line: [[x, z], ...], blocks: [{ x, z, r, shed: true for one they may lie under }] }, list: [{ id, kind, house, coat, mark }] }], places
   // as homes.js lays them out. loose: [{ id, kind, x, z, led }]: led() says where whoever leads it is, { x, y, z, yaw }.
-  // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest }]: they are put where they are told, and only their legs are their own.
+  // team: donkeys at work, or whatever `kind` says, [{ id, kind, x, y, z, yaw, gear: 'collar', 'pack' or null, rest, breed }]: they are put where they are told, and only their legs are their own.
   // Or with `body`: all of a beast as #beast() makes them, for whoever moves it by themselves.
   time = 0;
   update(dt, who, speed, yards, loose = [], team = []) {
@@ -736,7 +736,7 @@ export class Farmyard {
       if (!b)
         this.team.set(
           o.id,
-          (b = this.#beast({ id: String(o.id), kind: o.kind ?? 'donkey', house: 0 }, o.x, o.z)),
+          (b = this.#beast({ id: String(o.id), kind: o.kind ?? 'donkey', house: 0, ...(o.breed && { genes: found(o.kind, String(o.id), { breed: o.breed }) }) }, o.x, o.z)), // prettier-ignore
         );
       const d = Math.hypot(o.x - b.x, o.z - b.z),
         v = d > 3 || !dt ? b.v : Math.min(6, d / dt);

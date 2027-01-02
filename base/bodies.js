@@ -2850,9 +2850,13 @@ export class Bodies {
     if (!s) {
       let row = this.shapes.size;
       if (row >= SHAPES) {
-        // the one that has not been seen for longest
+        // the one that has not been seen for longest, if there is one that is not here any more; asked once in a picture, or a whole army would change places every time
+        if (this.crowded === this.drawn) return null;
         const [old, was] = [...this.shapes].reduce((a, b) => (b[1].used < a[1].used ? b : a));
-        if (was.used === this.drawn) return null; // all of them are here: then it looks like an ordinary one
+        if (this.drawn - was.used < 90) {
+          this.crowded = this.drawn;
+          return null; // all of them are here: then it looks like an ordinary one
+        }
         row = was.row;
         this.shapes.delete(old);
       }
@@ -3012,7 +3016,9 @@ export class Bodies {
       this.p.lerp(this.v.fromArray(B, l[1] + 4), 0.5);
     }
     into.compose(this.p, this.q, this.s.setScalar(B[l[0] + 7]));
-    const c = this.cutOf.get(o)?.S[[name].flat()[0]];
+    const S = this.cutOf.get(o)?.S,
+      [a, b = a] = [name].flat(),
+      c = S && S[a].map((v, i) => (v + S[b][i]) / 2);
     return c
       ? into.multiply(this.g.set(c[0], 0, 0, 0, 0, c[1], c[2], 0, 0, c[2], c[3], 0, 0, 0, 0, 1))
       : into;

@@ -9,6 +9,7 @@
 //   legs: short or long      muzzle: short and deep, or long and narrow      ears: long and hanging, small and laid back, upright      tail: short and up, or long and low
 //   chest: a level belly, or a deep breast and a drawn-up loin      heavy: thin bones and a fine head, or thick ones, a thick neck and a broad head
 //   hair: up to 0 as it was drawn, then a fringe here and there, and at 1 as shaggy as it gets
+// A kind that differs less than dogs do says so: varies: { legs: 0.5 ... } in menagerie.js.
 // It always stands as high at the withers as before (that is what `size` is for), and with the soles of its feet on the ground.
 import { AT } from './rig.js';
 
@@ -34,7 +35,8 @@ const drawn = (a, b, along, thick, side = thick) => {
 
 export function shaped(rig, word) {
   const { J, H } = rig,
-    { legs, muzzle, ears, tail, chest, heavy, hair } = decoded(word),
+    { varies } = rig,
+    { legs, muzzle, ears, tail, chest, heavy, hair } = Object.fromEntries(Object.entries(decoded(word)).map(([k, v]) => [k, v * (varies?.[k] ?? 1)])), // prettier-ignore
     S = {},
     N = {},
     hang = (b, of) => (N[b] = plus(N[of], over(S[of], less(J[b], J[of]))));

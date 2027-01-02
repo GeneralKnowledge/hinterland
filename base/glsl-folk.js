@@ -311,7 +311,7 @@ void main(){
       if(mk>.5){
         if(mk<3.5){if(mk!=2.)m=step(q.z,-.68)*step(.75,q.y)*smoothstep(.038,.02,abs(q.x)+r*.5);if(mk>1.5)m=max(m,smoothstep(.35,.29,q.y+r));}
         else if(mk<4.5){m=smoothstep(.45,.85,sin(q.z*36.+q.y*7.+r*40.))*step(.2,q.y)*.66;to=own*.28;}
-        else if(mk<5.5){m=smoothstep(.60,.68,texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x);to=vec3(.022,.017,.013);}
+        else if(mk<5.5){m=smoothstep(.545,.6,.5*texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x+.5*texture2D(tN,mat2(.8,.6,-.6,.8)*uv*1.7+vC.w*vec2(5.1,2.3)).x);to=vec3(.022,.017,.013);}
         else if(mk<6.5){m=max(max(face,smoothstep(.36,.26,q.y+r)),max(smoothstep(.68,.76,q.z+r),step(1.22,q.y)*step(q.z,-.5)));to=own*.16;}
         else if(mk<7.5)m=smoothstep(.04,.0,abs(q.z+.06-.16*vC.w)-.11-.09*fract(vC.w*3.)+r*.5)*step(.3,q.y);
         else if(mk<8.5){m=smoothstep(.66,.76,q.y+r*2.)*smoothstep(.12,.0,abs(q.z-.08)-.36+r);to=own*.18;}

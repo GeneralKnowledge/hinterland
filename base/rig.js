@@ -469,7 +469,7 @@ const cast = (f, far) => {
 // a colour's number, or how much of each: [1st, 2nd, 3rd, 4th]
 const tinted = s => (Array.isArray(s) ? s : [+(s === 1), +(s === 2), +(s === 3), +(s > 3)]);
 
-// Hair that stands off the skin. fur: a list of { n, long, lie: [x, y, z], where(p, bone): how long there, 0 to 1, thin, only: [a, b] }.
+// Hair that stands off the skin. fur: a list of { n, long, lie: [x, y, z], where(p, bone): how long there, 0 to 1, thin, only: [a, b], dye: its colour, if it is not that of the skin below }.
 // only: these are not on everybody: each has a figure between a and b, and is there on whoever is so hairy (0 to 1, shape.js) or more.
 function hairs(fur, G) {
   let s = 77;
@@ -486,7 +486,7 @@ function hairs(fur, G) {
     b.copy(v(pos, index[i + 2])).sub(v(pos, index[i]));
     sum.push((all += mat[index[i] * 4 + 1] ? 0 : a.cross(b).length()));
   }
-  for (const { n, long, lie, where = () => 1, thin = 0.16, up = 0.25, only } of [fur].flat()) {
+  for (const { n, long, lie, where = () => 1, thin = 0.16, up = 0.25, only, dye } of [fur].flat()) {
     const way = new THREE.Vector3(...lie),
       mid = i => [0, 1, 2].reduce((p, j) => p.addScaledVector(v(pos, index[i * 3 + j]), 1 / 3), new THREE.Vector3()); // prettier-ignore
     // those that only some have are all put where they can be, so that none is worked out for nothing
@@ -535,7 +535,7 @@ function hairs(fur, G) {
         nor.push(m.x, m.y, m.z);
         face.push(q.z + q.x * 0.7, q.y, 90 + tip, 90);
         for (let c = 0; c < 4; c++) {
-          tint.push(tint[t[0] * 4 + c]);
+          tint.push(dye === undefined ? tint[t[0] * 4 + c] : +(c === dye - 1));
           bone.push(bone[t[0] * 4 + c]);
           much.push(much[t[0] * 4 + c]);
         }

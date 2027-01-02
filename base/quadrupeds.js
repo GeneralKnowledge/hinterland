@@ -264,6 +264,7 @@ export function make(o) {
     // how much of a point of its face goes with its muzzle, for those that are born with longer and shorter ones
     muzzle: o.muzzle && (([, y, z]) => soft(0.36, 0.6, -((y / H - J.head[1]) * s + (z / H - J.head[2]) * c) / L)),
     pricked: o.pricked,
+    varies: o.varies,
     dip: h.dip,
     like: hoofed ? 'hoof' : like === SOLE ? 'sole' : 'paw',
     keel: { chest: Math.min(...T.filter(q => q[0] < zc).map(q => q[2])) * H, belly: Math.min(...T.filter(q => q[0] > zc).map(q => q[2])) * H, low: low * H, wide: Math.max(...T.map(q => q[3])) * H, long: (ze - zb) * H }, // prettier-ignore

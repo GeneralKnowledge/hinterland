@@ -204,7 +204,7 @@ export function walking(g) {
           body.low,
         ) > 0.8;
     }
-    if (vale.rooms.now?.club?.boxing) stage.bodySeen = false; // one of the two who are drawn there
+    if (vale.rooms.now?.club?.boxing || vale.rooms.now?.club?.toil?.seen) stage.bodySeen = false; // one of the two who are drawn there
     one.mesh.visible = stage.bodySeen;
     if (inside()) g.fight.idle(dt);
     else g.fight.update(dt);

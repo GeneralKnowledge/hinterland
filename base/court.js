@@ -293,9 +293,9 @@ export class Court {
         this.dies(p);
         continue;
       }
-      if (age > GROWN && age < 50 && !p.mate && !p.you && this.r() < 0.3 / YEAR) {
+      if (age > GROWN && age < 50 && !p.mate && !p.you && !p.captive && this.r() < 0.3 / YEAR) {
         const q = most(
-          this.folk.filter(q => q.house !== p.house && !q.mate && !q.you && !this.kin(p, q) && Math.abs(this.age(q) - age) < 14 && this.age(q) > GROWN), // prettier-ignore
+          this.folk.filter(q => q.house !== p.house && !q.mate && !q.you && !q.captive && !this.kin(p, q) && Math.abs(this.age(q) - age) < 14 && this.age(q) > GROWN), // prettier-ignore
           q =>
             this.house(q).coin / 80 +
             this.tie(p.house, q.house) +
@@ -323,7 +323,8 @@ export class Court {
         delete c.houses[h.id];
         c.owed = c.owed.filter(o => o.to !== h.id && o.by !== h.id);
         for (const o of this.houses) delete o.ties[h.id];
-        const n = this.#house();
+        // where others have forced their way in there is no room for a new one
+        const n = this.houses.length < HOUSES ? this.#house() : most(this.houses, o => o.coin);
         this.#note('house ended', { name: h.name, by: n.name, why: because(h.last), w: 1 });
       }
     if (S.ruler && !this.ruler) S.ruler = null;
@@ -332,7 +333,7 @@ export class Court {
   #marry(p, q) {
     const a = this.house(p),
       b = this.house(q);
-    const [x, y] = [p, q].sort((m, n) => (this.S.ruler?.id === n.id) - (this.S.ruler?.id === m.id) || this.house(n).coin - this.house(m).coin); // prettier-ignore
+    const [x, y] = [p, q].sort((m, n) => (this.S.yoke?.chief === n.id) - (this.S.yoke?.chief === m.id) || (this.S.ruler?.id === n.id) - (this.S.ruler?.id === m.id) || this.house(n).coin - this.house(m).coin); // prettier-ignore
     y.mate = x.id;
     x.mate = y.id;
     y.house = x.house;
@@ -799,7 +800,7 @@ export class Court {
   candidates(k) {
     return this.folk.filter(p => {
       const a = this.age(p);
-      return a >= GROWN && a < 66 && !p.you && p.id !== this.S.ruler?.id && p.id !== this.c.regent && !this.post(p) && !(p.record?.at(-1)?.w > 1 && this.trade.day - p.record.at(-1).day < 2 * YEAR); // prettier-ignore
+      return a >= GROWN && a < 66 && !p.you && !p.captive && p.id !== this.S.ruler?.id && p.id !== this.c.regent && !this.post(p) && !(p.record?.at(-1)?.w > 1 && this.trade.day - p.record.at(-1).day < 2 * YEAR); // prettier-ignore
     });
   }
   #why(k, p, by) {
@@ -928,7 +929,7 @@ export class Court {
     const { c } = this,
       late = c.late,
       l = new Map(),
-      add = (p, blood) => p && !p.you && !but.includes(p.id) && l.set(p.id, { p, blood: Math.max(blood, l.get(p.id)?.blood ?? 0) }); // prettier-ignore
+      add = (p, blood) => p && !p.you && !p.captive && !but.includes(p.id) && l.set(p.id, { p, blood: Math.max(blood, l.get(p.id)?.blood ?? 0) }); // prettier-ignore
     if (late) {
       const line = late.line.map(i => this.who(i)).filter(Boolean).sort((a, b) => a.born - b.born); // prettier-ignore
       line.forEach((p, i) => add(p, i ? 0.6 : 1));
@@ -1079,6 +1080,7 @@ export class Court {
       was = S.ruler,
       R = this.ruler;
     if (!was) return null;
+    if (S.yoke && !trade.conquest.struck(this.side, by, why)) return null;
     this.#ends('overthrown', by.name);
     const e = this.#note('overthrown', { by: by.name, name: was.name, why: why ? [why] : [], w: 3 });
     c.late = { id: was.id, name: was.name, house: null, of: [], line: [] };
@@ -1097,10 +1099,124 @@ export class Court {
     return p;
   }
 
+  // ---------------------------------------------------------------- those who came from outside and took it (conquest.js)
+  // Somebody is not there any more to do what their post asks.
+  leaves(k) {
+    const { S, c, trade } = this;
+    if (k === 'guard') {
+      S.commander = null;
+      (S.empty ??= {}).commander = trade.day;
+    } else {
+      delete c.posts[k];
+      c.empty[k] = trade.day;
+    }
+  }
+  // p has the seat now, and nobody was asked.
+  sits(p, means, why) {
+    const { S, c, trade } = this,
+      k = this.post(p);
+    if (S.ruler && S.ruler.id !== p.id) this.#ends('overthrown', p.name);
+    if (k) this.leaves(k);
+    S.ruler = { id: p.id, name: p.name, age: this.age(p), bold: p.bold, just: p.just, greed: p.greed, skill: p.skill, since: trade.day }; // prettier-ignore
+    this.#reign({ means, e: why });
+    c.late = c.regent = c.behind = null;
+    this.#clean();
+  }
+  // A people from the wood is a great house from today on, whatever the others call it; whoever fought for the old ruler is gone, and the others bow or wait.
+  // o: { name, coin, chief, others: [as person() wants them], heir: who wears the crown for them, keeps: they leave the posts to those who know how, opened: the house that let them in, why }.
+  // Gives back { id, chief }.
+  conquered(o) {
+    const { S, c } = this,
+      was = this.ruler,
+      old = was?.house ?? c.late?.house,
+      h = { id: 'h' + c.next++, name: o.name, coin: Math.round(o.coin), grain: 0, trust: 0.05, mood: 0.8, ties: {}, why: null }; // prettier-ignore
+    if (was?.you) was.you = undefined;
+    c.houses[h.id] = h;
+    const come = [o.chief, ...o.others].map(({ name, age, i, n, ...q }) => this.person(h, age, { name: name ?? n, ...q, wild: true })), // prettier-ignore
+      [chief, ...others] = come;
+    for (const q of this.houses) {
+      if (q === h) continue;
+      const head = this.head(q),
+        bows = q.id === o.opened || (q.id !== old && (head?.greed ?? 0) - 0.5 * (head?.just ?? 0) > 0.2);
+      if (bows) {
+        q.mood = 0.3;
+        this.#tie(q.id, h.id, 0.35);
+      } else {
+        this.angers(q, 0.9, o.why);
+        this.#tie(q.id, h.id, -0.5);
+      }
+      const n = Math.floor(q.coin * (bows ? 0.1 : 0.4));
+      q.coin -= n;
+      h.coin += n;
+    }
+    // of the family that ruled nobody is left in the city but whoever is useful. Those who are not grown are taken away by somebody in time
+    for (const p of this.folk)
+      if (p.house === old && p !== o.heir && !(o.heir && this.kin(p, o.heir) && this.age(p) < GROWN)) {
+        const falls = this.age(p) >= GROWN && this.r() < 0.5;
+        if (o.heir && p.id !== was?.id && !falls) continue;
+        if (falls)
+          this.#note('killed with their house', {
+            by: chief.name,
+            name: p.name,
+            w: 1,
+            why: o.why ? [o.why] : [],
+          });
+        this.dies(p, falls ? 'slain' : 'gone');
+      }
+    for (const k in POSTS) {
+      const p = this.holder(k);
+      if (p && (k === 'guard' || (!o.keeps && others.length > 1) || this.house(p).mood < -0.5))
+        this.leaves(k);
+    }
+    // the spears first; then whatever those know who were taken once, and were somebody
+    const free = [...others],
+      take = (k, f) => {
+        const p = !this.holder(k) && most(free, f);
+        if (!p) return;
+        free.splice(free.indexOf(p), 1);
+        this.appoint(k, p.id, 'theirs');
+        c.grip[k] = 0.3;
+      };
+    take('guard', p => p.bold - (p.knows ? 1 : 0));
+    take('coin', p => p.skill);
+    take('ear', p => p.skill);
+    if (o.heir) {
+      this.sits(o.heir, 'puppet', o.why);
+      c.regent = chief.id;
+      c.reigns.at(-1).regent = chief.name;
+    } else this.sits(chief, 'conquest', o.why);
+    c.trust = 0.12;
+    c.owed = [];
+    c.held = null;
+    return { id: h.id, chief: chief.id };
+  }
+  // They are driven out again: whoever came with them goes, and whoever was born to them here. P: whoever wore the crown for them, and has it now.
+  delivered(Y, P, why) {
+    const { S, c, trade } = this,
+      rules = this.ruler && this.ruler.house !== Y.house && !(c.regent && !P) ? this.ruler : null;
+    for (const p of this.folk) if (p.house === Y.house && (p.wild || this.age(p) < GROWN || this.r() < 0.6)) this.dies(p, this.age(p) >= GROWN && this.r() < 0.6 ? 'slain' : 'gone'); // prettier-ignore
+    c.regent = null;
+    if (c.houses[Y.house]) c.houses[Y.house].mood = -0.8;
+    if (P) {
+      Object.assign(S.ruler, { bold: P.bold, just: P.just, greed: P.greed, skill: P.skill });
+      if (this.age(P) < AGE) this.#regency(P, null, why);
+      c.trust = 0.7;
+    } else if (!rules) {
+      if (this.ruler) this.#ends('overthrown');
+      S.ruler = null;
+      c.late = null;
+      this.choose({ why });
+      c.trust = Math.max(c.trust, 0.55);
+    }
+    for (const h of this.houses) h.mood = tidy(Math.max(h.mood, 0));
+    delete S.brews;
+    (S.empty ??= {}).ruler = trade.day;
+  }
+
   // ---------------------------------------------------------------- a child on the seat
   #regency(p, main, why) {
     const { c } = this,
-      fit = q => q && q !== p && this.age(q) >= GROWN && !q.you,
+      fit = q => q && q !== p && this.age(q) >= GROWN && !q.you && !q.captive,
       kin = this.members(this.house(p)).filter(fit),
       M = this.who(main?.b.id),
       l = [...kin, ...(fit(M) ? [M] : [])],
@@ -1116,6 +1232,7 @@ export class Court {
       R = this.ruler;
     if (!R) return;
     const q = this.regent;
+    if (this.S.yoke) return; // whoever wears it for somebody from the wood does not grow out of that by a birthday (conquest.js)
     if (this.age(R) < AGE) {
       if (!q) return this.#regency(R, null);
       // Year by year, places come free, and it is the regent who fills them

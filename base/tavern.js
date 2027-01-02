@@ -125,6 +125,7 @@ export class Tavern {
       who = s.folk.filter(
         p =>
           p.hurt <= day &&
+          !(p.out > day) && // they have been told to stay away
           (p.coin >= PRICE || this.cadgers?.lets(p)) &&
           r() < p.thirst * (this.works.comes ?? 1),
       ),

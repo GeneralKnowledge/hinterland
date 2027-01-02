@@ -133,6 +133,7 @@ import { Watch } from './watch.js';
 import { Law } from './law.js';
 import { Thieving } from './thieving.js';
 import { Waifs } from './waifs.js';
+import { Corners } from './corners.js';
 import { Company } from './guild.js';
 import { Outcasts } from './outcasts.js';
 import { Teach } from './game/teach.js';
@@ -400,6 +401,7 @@ join(g, { law: new Law(g) }); // what is known against the traveller, and what i
 join(g, { cabinet: new Cabinet(g) }); // small creatures caught and kept, and whoever else keeps them
 join(g, { thieving: new Thieving(g) }); // creeping, purses, and other people's chests
 join(g, { waifs: new Waifs(g) }); // the children of the streets, and a hand in one's own purse
+join(g, { corners: new Corners(g) }); // those who stand at a corner with the same cloth on
 join(g, { company: new Company(g) }); // the thieves of a city, if there are any
 news(g);
 join(g, saving(g));
@@ -564,6 +566,7 @@ async function begin() {
     others: choice
       ? [
           ['A night in the fighting pit', () => void starts('pit')],
+          ['A world with a past', () => (sound.start(), g.life.worlds({ ready: programs.then(() => quality.push()), done: () => shell.play(), back: () => shell.title() }))], // prettier-ignore
           [
             'Choose a life yourself',
             () =>

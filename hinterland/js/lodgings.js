@@ -18,6 +18,12 @@ const { max, min, floor, abs, hypot, ceil } = Math,
   OFFICES = ['court', 'hall', 'records', 'post', 'scribe'],
   known = new Map();
 
+// The part of the city a household lives in, as far as houses allow: 0 to QUARTERS - 1, going round from the north-west.
+export const QUARTERS = 6,
+  quarter = (id, look) => floor(QUARTERS * hash(id + look, 1, 2081));
+// And the one a door is in.
+export const side = d => min(QUARTERS - 1, floor((QUARTERS * (Math.atan2(d.z, d.x) + Math.PI)) / (2 * Math.PI))); // prettier-ignore
+const LIVES = 0.9; // how much that counts, where how well a house suits them is 0 to 2
 // jobOf: what each of them does, set: how many there are; both from thousand.js.
 export function households(look, jobOf, set) {
   const key = `${look}/${set}`;
@@ -113,11 +119,11 @@ export function lodge(doors, look, { list }, { taken = () => false, fits = () =>
   }
   for (const [kind, l] of crowds) enter(great.find(d => free.has(d)) ?? doors[0], kind, l);
   // Then as many houses as are needed, the larger ones rather than the smaller. What is left over is where people work.
-  const poor = of('poor'),
+  const poor = of('poor').sort((a, b) => quarter(a.id, look) - quarter(b.id, look)),
     many = ceil(poor.length / FULL.poor),
     lots = [
-      ...of('family').map(h => ({ kind: 'family', id: h.id, rich: h.rich, l: [h] })),
-      ...Array.from({ length: many }, (_, k) => ({ kind: 'shared', id: 5000 + k, rich: 0.2, l: poor.filter((_, i) => i % many === k) })), // prettier-ignore
+      ...of('family').map(h => ({ kind: 'family', id: h.id, rich: h.rich, l: [h], q: quarter(h.id, look) })), // prettier-ignore
+      ...Array.from({ length: many }, (_, k) => poor.slice(k * FULL.poor, (k + 1) * FULL.poor)).map((l, k) => ({ kind: 'shared', id: 5000 + k, rich: 0.2, l, q: quarter(l[0].id, look) })), // prettier-ignore
     ];
   // The city's own houses: large ones, the nearest to the middle of it, where there are far more houses than anybody lives in.
   if (free.size > lots.length + 80) {
@@ -134,7 +140,7 @@ export function lodge(doors, look, { list }, { taken = () => false, fits = () =>
   // Whichever two suit each other best first: so when a house is gone, only few others change theirs over it.
   const pairs = [];
   for (const o of lots)
-    for (const d of homes) pairs.push([hash(o.id + look, d.i, 947) - 2 * abs(o.rich - means(d)) + (o.kind === 'shared' ? min(1, size.get(d) / 60) : 0), o, d]); // prettier-ignore
+    for (const d of homes) pairs.push([hash(o.id + look, d.i, 947) - 2 * abs(o.rich - means(d)) + (o.kind === 'shared' ? min(1, size.get(d) / 60) : 0) + (d.x !== undefined && side(d) === o.q ? LIVES : 0), o, d]); // prettier-ignore
   pairs.sort((a, b) => b[0] - a[0]);
   const waits = new Set(lots);
   for (const [, o, d] of pairs) {

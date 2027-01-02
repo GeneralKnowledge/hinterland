@@ -21,6 +21,7 @@ import { Company } from './company.js';
 import { Feasts } from './feasts.js';
 import { Signs } from './signs.js';
 import { Omens } from './omens.js';
+import { Ordinary } from './ordinary.js';
 import { Marked } from './marked.js';
 import { Dealings } from './dealings.js';
 
@@ -107,6 +108,7 @@ export class Lives {
     this.dealings = new Dealings(this);
     this.law = new Law(this);
     this.graves = new Graves(this);
+    this.ordinary = new Ordinary(this);
     for (const f of MORE) f(this);
     if (!book.w.rest.lives) {
       at ??= choose(book);
@@ -482,6 +484,7 @@ export class Lives {
       'pests',
     ])
       this[k]?.step(); // each only where it was begun (lives/more.js)
+    this.ordinary.step(); // last: by now it is known what sort of day it is
     this.rest.homes = this.rest.homes.filter(
       h => b.is(h) && [this.at.town, this.at.village, ...(this.rest.wild ?? [])].includes(b.place(h)),
     );

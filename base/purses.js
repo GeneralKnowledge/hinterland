@@ -2,7 +2,7 @@
 // land at the start is what there is. Every place of trade.js has a purse, s.nodes[id].coin: what those have between them whom nobody knows one by one.
 // A cart that has sold takes the pay home in p.coin, and whoever robs it has that too, not only the goods. A game that knows its people pays them out of the
 // purse of the place they sell in (take), and what they spend goes back into one (put). So a town nobody buys from has nothing left to buy with.
-export const WORTH = { food: 1, wood: 1, iron: 1.5, wares: 3 }; // in coin, of what a cart carries
+export const WORTH = { food: 1, wood: 1, iron: 1.5, wares: 3, wool: 1.6 }; // in coin, of what a cart carries
 const HEAD = { farm: 3, town: 8, city: 5 }, // how much there is for each of them at the start
   DUES = 0.035, // of what a town has, a day, to whoever rules it, and more to somebody greedy; it goes with the next cart to the city
   OUT = { farm: 0.05, city: 0.01 }, // of what a place has, a day, spent in the town its food goes to, or in all the towns that bring something to the city
@@ -124,6 +124,9 @@ export class Purses {
         sum(N.works?.inn?.folk ?? []) +
         (N.pit ? N.pit.house.coin + N.pit.you.due : 0);
     }
+    // and in the tills (counter.js)
+    for (const o of Object.values(s.thousand ?? {}))
+      for (const i in o.shops ?? {}) n += o.shops[i].b?.till ?? 0;
     for (const id in this.trade.courts) {
       const { c } = this.trade.courts[id];
       n += c.chest + sum(Object.values(c.houses));
@@ -132,6 +135,6 @@ export class Purses {
       if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
     for (const P of this.trade.ports?.all.values() ?? []) n += P.coin;
     const { folk = {}, sheds = [] } = s.needs ?? {};
-    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => Object.values(c.homes ?? {}))); // prettier-ignore
+    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => [...Object.values(c.homes ?? {}), ...(c.crews?.list ?? []), ...(c.crews?.list ?? []).map(o => ({ coin: o.you?.owed ?? 0 }))])); // prettier-ignore
   }
 }

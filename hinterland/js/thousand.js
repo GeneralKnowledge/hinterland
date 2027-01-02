@@ -20,6 +20,8 @@ import { Households, GROWN } from 'base/households.js';
 import { DESKS } from './desks.js';
 import { Shops, shopAt } from './shops.js';
 import { Astray } from './astray.js';
+import { Crews } from './crews.js';
+import { SmallEars } from './smallears.js';
 import { households, lodge } from './lodgings.js';
 
 export const PEOPLE = 1000,
@@ -50,6 +52,7 @@ export const jobOf = i =>
 export const homes = look => households(look, jobOf, PEOPLE);
 export const lodgings = (doors, look, taken, fits) => lodge(doors, look, homes(look), { taken, fits, jobOf });
 export const beds = (doors, look) => lodgings(doors, look).beds;
+const plays = (T, p) => !!T.s.shops?.[T.place(p)]?.b?.yours; // the shop somebody who plays lives off (life/maker.js)
 export class Thousand {
   constructor({ name, trade, called, look = 0, sand = false }) {
     Object.assign(this, { name, tradeOf: trade, called, look, sand });
@@ -81,6 +84,8 @@ export class Thousand {
     });
     this.shops = new Shops(this);
     this.astray = new Astray(this); // the children who have no door to go in by
+    this.crews = new Crews(this); // and those who go about together with the same cloth on their arms
+    this.ears = new SmallEars(this); // and who pays them to look and listen
   }
   get s() {
     const T = this.tradeOf(),
@@ -321,7 +326,7 @@ export class Thousand {
     const { s, houses } = this,
       T = this.tradeOf();
     if (typeof p === 'number') p = this.who(p);
-    if (!p || (this.hold, !houses.has(p))) return;
+    if (!p || (this.hold, !houses.has(p)) || plays(this, p)) return; // whoever plays is not dead
     const i = this.place(p),
       id = this.id(p),
       { name } = houses.person(p),
@@ -367,7 +372,7 @@ export class Thousand {
   goes(id, why, how = 'violence') {
     const p = this.ref(id),
       T = this.tradeOf();
-    if (!p || !T) return;
+    if (!p || !T || plays(this, p)) return;
     if (why === 'dead') return this.dies(p, how);
     const { houses } = this,
       h = houses.house(p),
@@ -599,6 +604,8 @@ export class Thousand {
     this.houses.step(floor(day));
     this.shops.step(floor(day));
     this.astray.step(floor(day));
+    this.crews.step(floor(day));
+    this.ears.step(floor(day));
     const hunger = min(1, this.N.hunger ?? 0);
     for (const i of this.#free(i => !shopAt(i) && day - s.dead[i] > this.#soon(i))) {
       if (!(i in s.dead)) continue;
@@ -627,7 +634,7 @@ export class Thousand {
         continue;
       }
       const jobs = l.map(p => this.place(p));
-      o.coin += T.purses.take(this.name, jobs.reduce((n, i) => n + (i < 0 ? 0 : EARNS[jobOf(i)]), 0)); // prettier-ignore
+      o.coin += T.purses.take(this.name, jobs.reduce((n, i) => n + (i < 0 || s.shops?.[i]?.b ? 0 : EARNS[jobOf(i)]), 0)); // prettier-ignore
       // what they eat, dearer when there is little
       const price = 0.3 * (1 + 2 * min(1, N.hunger ?? 0)),
         eat = l.reduce((n, p) => n + (this.houses.age(p) < GROWN ? 0.5 : 1), 0);

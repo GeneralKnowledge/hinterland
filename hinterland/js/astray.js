@@ -415,7 +415,7 @@ export class Astray {
   // Would they put a hand into the purse of somebody they do not know who is standing there? 0 to 1, for one day.
   nerve(p) {
     const e = this.s.folk[p];
-    if (!e || this.H.age(p) < 7 || this.T.lives.feels(this.city.id(p), 'you') > 0.1) return 0;
+    if (!e || this.H.age(p) < 7 || this.city.ears.s.pay[p]?.for === 'you' || this.city.ears.likes(p) > 0.1) return 0; // prettier-ignore
     const { bold, kind } = this.nature(p);
     return max(
       0,

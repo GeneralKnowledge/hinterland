@@ -60,7 +60,8 @@ export class King {
       )[0],
       S = trade.s.sides[side],
       name = trade.name('life'),
-      was = S.ruler?.name ?? trade.name('life');
+      was = S.ruler?.name ?? trade.name('life'),
+      years = S.ruler ? S.ruler.age + (trade.day - (S.ruler.since ?? trade.day)) / YEAR : 99;
     g.st.sword = 0;
     dress(g.st, 'cloak', 'yellow');
     dress(g.st, 'head', 'bare');
@@ -69,7 +70,8 @@ export class King {
       name,
       side,
       was,
-      is: rand(g.st.seed) < 0.5 ? 'uncle' : 'aunt',
+      is: years < 14 ? 'cousin' : rand(g.st.seed) < 0.5 ? 'uncle' : 'aunt',
+      ...(years < 14 && { child: Math.floor(years) }),
       tax: 1,
       roads: 1,
       stance: 1,
@@ -192,7 +194,7 @@ export class King {
       { commander: C } = S,
       v = S.regard[this.rival],
       l = [
-        `You are ${s.name}, and since this morning you rule ${this.seat.name}. ${s.was}, your ${s.is}, had the seat before you and left it warm, and not much else: ${Math.floor(this.chest)} in coin, ${this.#bread()}, arms for ${Math.round(S.arms)}.`,
+        `You are ${s.name}, and since this morning you rule ${this.seat.name}. ${s.child === undefined ? `${s.was}, your ${s.is}, had the seat before you and left it warm, and not much else:` : `${s.was}, your cousin, had the seat before you, and is ${s.child || 'not yet one'}. Others did what was done. What they left is not much:`} ${Math.floor(this.chest)} in coin, ${this.#bread()}, arms for ${Math.round(S.arms)}.`,
         `${own.length} towns answer to you. ${
           hungry.length
             ? `${hungry.map(n => n.name).join(' and ')} ${hungry.length > 1 ? 'are' : 'is'} going hungry.`
@@ -216,7 +218,7 @@ export class King {
         `${T.name} keeps the coin and ${E.name} keeps the door${this.C.kin(T, E) ? ', and they are related' : ''}. They were here before you, and know where everything is.`,
       );
     l.push(
-      `${this.called(this.rival)} ${v < -0.4 ? 'is only waiting for a reason' : v < -0.15 ? 'does not like you, and did not like your ' + s.is : 'has sent nobody, which is polite'}.`,
+      `${this.called(this.rival)} ${v < -0.4 ? 'is only waiting for a reason' : v < -0.15 ? (s.child === undefined ? 'does not like you, and did not like your ' + s.is : 'does not like you, whoever you are') : 'has sent nobody, which is polite'}.`,
       'People come up in the morning. Sit, and hear them. What you order is done by carts and guards, on real roads, and may go wrong there.',
     );
     return l;
@@ -486,7 +488,7 @@ export class King {
         return {
           who: `${q.name}, who commands the guard`,
           text: [
-            `When somebody new sits down here, the guard drinks to them. It is an old custom. ${s.was} knew it.`,
+            `When somebody new sits down here, the guard drinks to them. It is an old custom. ${s.child === undefined ? `${s.was} knew it` : 'Somebody has to explain it to you'}.`,
             `It comes to ${q.n}. They stood very still for you, that morning. They could have stood somewhere else.`,
           ],
           replies: [
@@ -1518,7 +1520,7 @@ export class King {
         : s.tax === 2
           ? ['Your health. You have the rest.', 'Good day. I would bow lower, but the purse is not there to hold me down.']
           : s.tax === 0
-            ? ['Long may you sit.', `My mother says ${s.was} would have taken twice as much.`]
+            ? ['Long may you sit.', `My mother says ${s.child === undefined ? s.was : 'the last one'} would have taken twice as much.`]
             : ['Is it you? I mean: good day.', 'They said you walk about. I did not believe them.', 'I once came up to the seat. I forgot what I wanted to say.'], // prettier-ignore
     );
   }

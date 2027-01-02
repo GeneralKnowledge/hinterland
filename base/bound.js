@@ -8,8 +8,9 @@
 //
 // One Bound for each Court (trade.court(side).bound), plain data in its c.bound:
 //   n      { bound, all }: how many, as counted last midnight            care   0..1, how well they are kept: fed, housed, not beaten
-//   word   what they are called there (WORDS)                            law    { by, name, since } or null: born to it, and nobody may go
+//   word   what they are called there (bonds.js)                         law    { by, name, since } or null: born to it, and nobody may go
 //   land   { farm: [house, day, true: always] }                          sour   0..1, how near they are to standing up
+//   faith  0..1, how many of them hold with it (bonds.js)
 //   told   { what: day }, so that the same is not said every week        old    true: it was so before anybody can remember
 // Whose somebody is, is written with their household (base/households.js): h.lord: the id of the great house, h.hands: [the day, how they came to it]. So it goes where the
 // household goes, and there is no second list. Nobody else keeps a field for who is free and who is not: ask lord(id), change it with binds() and frees().
@@ -17,13 +18,10 @@
 // Chance comes from the stream 'bound'.
 import { YEAR } from './world.js';
 import { because } from './ledger.js';
-
-// What a house has given out: madder, weld, woad, alder, a green out of two pots, and what is left in the last one. id: of the house.
-const COLOURS = [0x7c3a2a, 0x8f7434, 0x3d4f6c, 0x38302c, 0x4a5f3e, 0x62405a];
-export const hue = id => COLOURS[(parseInt(String(id).slice(1)) * 7) % COLOURS.length];
+import { WORDS, believes, restless, stays } from './bonds.js';
+export { WORDS };
 
 export const WEEK = 8,
-  WORDS = ['breadfolk', 'the kept', 'house people', 'the bound'],
   OWN = 0.11, // of everybody, besides whoever sleeps at the watch: so many the great houses cannot do without, who have to be their own masters
   LAW = 0.33, // from this share on somebody may think of a law
   YIELD = 0.012, // coin a day that is left over from whoever works for nothing, when they have eaten
@@ -271,7 +269,7 @@ export class Bound {
       part = WEEK / YEAR;
     if (!law && this.r() < 0.3 * (1 - 1.8 * W) * part) return this.#lets(h);
     if (law && this.r() < 0.012 * part) return this.#lets(h); // in somebody's will
-    if (this.r() > 0.1 * (1.1 - s.care) * part * (h.f.length < 5 ? 1 : 0.3)) return;
+    if (this.r() > 0.1 * restless(s.faith) * (1.1 - s.care) * part * (h.f.length < 5 ? 1 : 0.3)) return;
     const o = this.of(h),
       p = crowd.houses.head(h),
       me = { name: crowd.houses.person(p).name, soul: crowd.id(p), of: o?.name, n: h.f.length },
@@ -296,6 +294,7 @@ export class Bound {
       all = this.#all().reduce((n, h) => n + h.f.length, 0);
     let n = 0;
     s.filled = true;
+    s.faith = 0.65;
     for (const h of l) {
       n += h.f.length;
       if (n < OWN * all * 1.15) continue;
@@ -328,7 +327,9 @@ export class Bound {
       mean = heads.reduce((n, p) => n + p.just - p.greed, 0) / Math.max(1, heads.length),
       care = clamp(0.5 + 0.35 * mean + (s.eased > this.day ? 0.25 : 0) - 0.6 * clamp(N.hunger));
     s.care = tidy(s.care + (care - s.care) * 0.03);
-    s.sour = tidy(clamp(s.sour + 0.006 * share * (0.62 - s.care) * (1.1 - clamp(court.S.fear ?? 0)) * (s.law ? 1.3 : 0.6) - 0.0012)); // prettier-ignore
+    // and how many of them hold with it (bonds.js): theirs is a way to live, and not only a debt
+    s.faith = believes(s.faith, { care: s.care, years: s.law ? (this.day - s.law.since) / YEAR : 0, hungry: clamp(N.hunger) }); // prettier-ignore
+    s.sour = tidy(clamp(s.sour + 0.006 * restless(s.faith) * share * (0.62 - s.care) * (1.1 - clamp(court.S.fear ?? 0)) * (s.law ? 1.3 : 0.6) - 0.0012)); // prettier-ignore
     this.#rents();
     if (share > 0.5 && !s.old && this.#says('most', 1e9)) this.#note('most are bound', { by: L?.name, name: L?.name, n: Math.round(100 * share), what: s.word, w: 2 }); // prettier-ignore
     if (share < 0.3) delete s.told.most;
@@ -357,15 +358,22 @@ export class Bound {
   ends(L = this.court.lord) {
     const { court, s } = this,
       n = s.n.bound,
-      e = this.#note('unbound', { by: L.you ? 'you' : L.name, name: L.you ? undefined : L.name, n, what: s.word, why: because(s.law?.e), w: 3 }); // prettier-ignore
-    this.#over();
+      why = because(s.law?.e);
+    this.#over(true);
+    // and some of them stay where they are, because they want to
+    const e = this.#note('unbound', { by: L.you ? 'you' : L.name, name: L.you ? undefined : L.name, n, ...(s.n.bound && { stay: s.n.bound }), what: s.word, why, w: 3 }); // prettier-ignore
     court.c.trust = tidy(clamp(court.c.trust + 0.25));
     for (const h of court.houses) if (h.id !== L.house) court.angers(h, 0.35, e?.id);
     return e;
   }
-  #over() {
+  // ask: they are let go, and may say that they would rather not.
+  #over(ask = false) {
     const { s } = this;
-    for (const h of this.#all()) if (h.lord) this.#lets(h);
+    for (const h of this.#all())
+      if (h.lord) {
+        if (ask && stays(s.faith, this.r())) h.hands = [this.day, 'stayed'];
+        else this.#lets(h);
+      }
     Object.assign(s, { law: null, land: {}, sour: 0, old: false });
     delete s.rose;
     this.#count();

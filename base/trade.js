@@ -925,9 +925,17 @@ export class Trade {
         N.moved = (N.moved ?? 0) + N.folk; // gone, and not dead (follows.js counts those)
         N.folk = 0;
         N.left = N.burnt = this.day;
-        this.note('burnt', n, { by: p.side, to: n.id, node: n.to, w: 2 });
+        this.note('burnt', n, { by: p.side, to: n.id, node: n.to, why: because(p.why), w: 2 });
         this.regard(N.side, p.side, -0.08);
-      } else this.note('foraged', n, { by: p.side, to: n.id, node: n.to, n: Math.round(n0), w: 0 });
+      } else
+        this.note('foraged', n, {
+          by: p.side,
+          to: n.id,
+          node: n.to,
+          n: Math.round(n0),
+          why: because(p.why),
+          w: 0,
+        });
       const T = s.nodes[n.to];
       T.stock.food *= 0.6; // nobody dares to bring anything in while they are about
     }

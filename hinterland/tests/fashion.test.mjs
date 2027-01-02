@@ -34,7 +34,7 @@ test('the numbers for the graphics card hold everything, and hold it exactly', (
       // prettier-ignore
       let v = n;
       for (const [k, bits] of l) {
-        assert.equal(v % 2 ** bits, is[k], k);
+        assert.equal(v % 2 ** bits, is[k] ?? 0, k); // nobody at court wears a gang's cloth
         v = Math.floor(v / 2 ** bits);
       }
     }

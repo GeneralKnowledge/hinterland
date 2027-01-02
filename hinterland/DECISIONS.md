@@ -612,6 +612,24 @@ Reuben, the same day: one of them might become a leader or a king, and that "wou
 - **Counted** with `node hinterland/tools/farkings.mjs 1-12 30`, when they still came more than twice as often, to see how it goes once there is one: 24 cities over 30 years. In 10 of them somebody from far away or of their blood ruled, 18 reigns of 168. In 5 reigns the whole city took up something, in 5 only those up there did, and in 8 it came to nothing much before they were gone.
 - Whoever went off and comes home again is still who they were, with all their ways (`lives/afar.js`).
 
+## When those from the wood take the crown (Reuben, 2 January 2027)
+
+Reuben: the barbarians or the Wolfmen, or any group that forms, could kidnap the king's son, kill the king, grow so big that they beat the army, and take over; the son could be a puppet, "king in title, but they
+would be ruling in reality". And they kidnap clever people from everywhere, turn them into half barbarians and learn from them, mad as they are.
+
+- **Nothing of it is a story somebody wrote.** A band that lives by force and has somebody worth following may call the others (`ambition`). After that every step can fail: nobody comes, they eat each other's
+  bread and go home, the ruler pays, sits there, or rides out and falls, the walls hold. Most hordes come to nothing.
+- **It is meant to be rare.** In sixteen worlds of eight years three had a horde, and two a city that fell, one of them with the ruler's child for a puppet; no world has two hordes within two years. Do not make
+  it more frequent so that a player meets it.
+- **What they know decides how far they get.** A smith gives them iron that holds, a builder ladders, a sergeant a line, a clerk the knowledge of who is who behind the walls: only a band that knows what a
+  seat is for thinks of putting the child on it and standing behind it. They learn it properly and do it in a way nobody else would (`odd`). Whoever taught them long enough paints their own face.
+- **What they impose is what they already do.** The answers their band has come to (`ASKS` in folkways.js: who eats first, what happens to whoever does wrong, what is done with the dead) become the law of the
+  city one after another. Nobody has listed "barbarian laws", so no two such cities are alike, and some of it does people good.
+- **It ends for reasons.** One of their own beats the chief; somebody of the court gets past the spears; the people rise, or the child does; another crown sacks the city; or nothing happens for so long
+  that they are a family with odd table manners. What did the city good is kept.
+- **What is shown.** Hides, paint and skulls on posts before the seat, a fire on the market. What happens to a child who is taken is not shown and not told beyond that they were there and came back; nobody
+  under eighteen is killed or judged by any of it.
+
 ## The same person everywhere (1 January 2027)
 
 Reuben: "A person should never become a population number simply because they move between simulation systems." Measured on six worlds of two years (`tools/longrun.mjs`, then
@@ -705,6 +723,37 @@ His wish: begging, shoe shiners, children who steal and run from the orphanage, 
 - **No coin out of nothing.** A coin for a beggar is in that child's purse, a mug on the slate is out of the cask, and a comb bought in the tavern was really taken from somebody, who knows it again when they see it.
 - **One is asked before one is judged.** Whoever catches a child with a hand in their purse can take it back, let it go, ask why, call the guard, or find them a bed or a master.
 - What happens to children stays small and is never shown being cruel.
+
+## Children who look and listen (Reuben, 2 January 2027)
+
+His wish: bribe the street children to spy, find things out and steal; one child for one thing, or in time an army of them for something elaborate; somebody in the city who does this, as a spymaster would.
+
+- **What they bring is so.** Who stole what, who takes from the treasury, what a letter said before it was changed: all of it stood in the books already, and can be used where it could be used before (at court, with the judge, with whoever did it). A child may come back with nothing, because it was afraid, or because somebody else pays it as well.
+- **Coin is not trust.** A child one has never given anything does not go. One who has been treated well says less when it is caught, and tells one when another has been bought.
+- **Many can do what one cannot:** empty a house in a night, sing a true thing about somebody at court until the judge has to hear it, be seen everywhere so that the guards look in the wrong place. Those with a bed in the orphanage come too, by the window.
+- **It goes on while one is away,** for as long as they are paid.
+- **The other one who pays is nobody invented.** It is somebody who slept behind the ovens as a child and has coin now, or whoever keeps the ruler's door. They want coin from those with something to hide, or to be somebody who knows. They play by the same rules, can find out what one has done oneself, and one can pay, join or show them.
+- **Anybody with a purse can send a child** (`employs`), so that gangs and houses need no second set of spies.
+- A caught child goes before the judge as any other child does: a master or a bed, nothing worse.
+
+## Gangs in the two great cities, and what goes on underneath (Reuben, 2 January 2027)
+
+His wish: gangs who have street fights and wear something by which one sees whose they are, who begin to hate each other because they ran into each other; who are paid by political enemies to burn
+down houses, and to look like somebody else while they do it; who know the robbers on the road, take grain off a cart and sell it where there is none, and who pay for a feast and treat their own
+quarter well, so that the quarter stands behind them.
+
+- **A gang is not put there.** It is what happens where three people between fifteen and thirty-four of one quarter have no work, no wedding and not much else. In a good year there is one or none in
+  a city, in a hungry one there are four or five. It ends when there is nothing to share, or with the guard.
+- **Nothing they have is made up.** Coin comes from shops, from great houses and from the market; grain from a cart that was really robbed, out of the robbers' own hoard. What they give to the quarter is
+  the same bread.
+- **The quarter is their armour.** How well it thinks of them decides whether anybody has seen anything when the guard asks, and how many come out of their doors in a fight. So kindness and
+  calculation look the same from outside, and that is meant.
+- **One cloth, one colour, worn in one of four places**, no two gangs of a city in the same colour. Whoever is paid to be somebody else for a night wears theirs, and that can be seen. It may come out
+  years later, because seven people were there.
+- **A fight is a fight.** If somebody is there, it is fought with fists by the same rules as every other, and who is left standing has won. If nobody is there, it is reckoned at midnight. Whoever plays
+  can hit one of them without the guard being called, as in a tavern, and then has all of them who stand there.
+- **Children have no part in it.** Nobody under fifteen is in a gang, and nobody who is drawn as a child stands with them. A gang may pay children to listen, as anybody may (`js/smallears.js`), and no more.
+- In the code they are *crews*, because *gangs* was taken by the robbers on the roads.
 
 ## Next
 
@@ -819,6 +868,16 @@ Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twen
 - **The player does nothing great by themselves:** no quarrel, present, peace or vow at table happens to them unless they choose it.
 - **The morning after says what came of it,** in words, and then asks a few questions. The answers are sent nowhere: whoever gave them can copy or share them.
 
+## Worlds with a past (Reuben, 1 January 2027)
+
+"We should also pre-generate some worlds to use as templates or starting points."
+
+- **A whole game is kept, not a seed.** A seed gives the same world only as long as no rule changes, and rules change every day; the found stories of the Watch menu were lost that way. A game that was put away goes on by whatever rules there are now.
+- **It costs about 1.2 MB each** and is fetched only by whoever chooses it. A new `VERSION` leaves them behind: then they are looked for again, which takes an hour for twenty worlds.
+- **Chosen for being unlike each other**, out of worlds that lived twelve years with nobody in them; the day can be picked, for the same rules lead to the same day. Nothing in them was changed by hand.
+- **What is said of each is out of its own book.** The page tells what anybody there could know, and not what will come: with the traveller in it, it may go another way.
+- **Anybody can be lived there:** the same lives as in "Choose a life yourself", begun in this world and not in the one with the best story for them.
+
 ## Small creatures, caught and kept (Reuben, 2 January 2027)
 
 Reuben: "We could have ant farms, collect butterflies, collect basically everything collectible, snakes, spiders, all that."
@@ -851,6 +910,18 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
 - Young ones are born and grow in days, not in the time it really takes (a year here has 96 days): dogs 6 and 18, cows 20 and 40, horses 24 and 48.
 - Village cows give milk by what they were born with, and calves and wild foals take after both parents. On the mean nothing has changed for them.
+- Breeds are families, not kinds (Reuben, 2 January: "multiple dog breeds ... crossbreed them and kind of morph between the animals"). A greyhound is a dog whose strands say
+  nearly the same thing twice; legs, muzzle, ears, tail and chest are on the strands like everything else, so a cross stands between its parents, its own young are all sorts, and
+  whoever breeds back to the look of a greyhound has one. The page says what an animal looks like, not who its fathers were. All are one skin with its bones drawn out (`base/shape.js`).
+- What a breed is good for follows from what it was born with, never from its name (`js/hound.js`): whatever does more than 52 km/h runs after hares and has about half of them on open
+  grass, whatever weighs more than 40 kg gives wolves second thoughts, up to three packs in four at 68 kg, and eats out of the bag as well. A nose smells game up to half as far again and
+  stays on what was hit, but whoever has one mostly listens badly, goes further off and gives tongue. What reads sheep fetches anything that has strayed, without a rope, and never what
+  somebody has put where it stands. What is no higher than 40 cm goes for rats and down after rabbits. So a cross can do a little of both, and nothing has to be written for it.
+- Greyhound and mastiff came first, for Reuben to look at ("Looks good"). Now scent hound, sheepdog and terrier as well. How hairy a dog is is one more figure: the hair is on the one
+  skin already, and folded away on whoever has none (`only` in `base/rig.js`). Hunters have such a pup one time in two; where a village keeps sheep its dog is mostly a sheepdog.
+- Horses the same way: courser (fast, startles at everything, soon out of breath), warhorse (broad, pushes, eats for one and a third), palfrey (ambles: quicker than a trot, hardly shakes
+  whoever sits on it, and does not bolt), cart horse (half as strong again, slow) and hill pony (small, eats three quarters). Who rides what follows from what they are
+  (`#suits` in `base/horses.js`), soldiers on the march have warhorses, and every second wild herd are ponies. Most horses are still just horses.
 - People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
 - Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
 
@@ -953,3 +1024,32 @@ plebs, who kind of live this servitude lifestyle, especially in the cities, but 
 - **They get bread when there is none left, and it is written down.** Without a law it goes on what they owe, so a hard house keeps them longer. What is left to them each time is enough to buy bread from each other, or the whole village stops trading.
 - The steward's round and the bread at noon are only where people stand; nothing depends on anybody seeing it. Whoever runs turns up on the roads under their own name.
 - Not there yet: the two full streets know nothing of it.
+
+## Work one can live by (2 January 2027)
+
+Reuben: the jobs must not be half baked; no minigame for each trade but one foundation, and the player is not special.
+
+- **One foundation.** Workplace, tools, material, production, customers, income, learning and who follows are the same rules for a farmer, a hunter, a guard, an innkeeper, a baker and a weaver. A trade says
+  only what is different about it. One learns by doing it; there are no points.
+- **The player is somebody who is there anyway.** Not a shop beside the shops: one of them, with its household, its apprentice, its competitors and its debts. Whoever leaves is followed by the rule for everybody.
+- **Nobody works for the player unseen.** At an inn nobody brews, in a shop nobody makes anything, on a strip nobody weeds unless they do, or somebody who lives there and learns it.
+- **A watch brings what is on the road.** Carts, people looking for a place, somebody with a price on their head: all of them are really there and go on from the gate to where they were going, or not.
+- **Coin is always somebody's.** An inn at a busy fork took in forty coin a day where a guard has half a coin; the walls of the played one belong to somebody, and three of four coin go there until they are bought.
+- **An empty till must not be the end of a shop.** Bakers and weavers who began in a poor week never bought anything again. So the granary lets them owe six coin, as it would.
+- **Wool is shorn in spring** in the towns and comes with the carts. Before, each city made a cloth a day out of nothing.
+- Only bakers and weavers have books so far. The other crafts still live by the old estimate of their custom.
+## Ordinary days (Reuben, 2 January 2027)
+
+Reuben: "every activity should have a reason", "don't make every day interesting", and one should be able to "follow one person for an entire day and never feel that they're waiting for the next event to happen".
+What is done, what it waits for and what is left: the checklist in the document "Ordinary days in Hinterland".
+
+- **One list for everybody** (`DOES` in `base/ordinary.js`): each thing somebody can be at, with the movement, what one sees them do, why, and what they say of it. No occupation has a timetable of its own. Streets, villages,
+  farms and the clerk each decide when; the list says what it is. A new activity is a line there and one place that wants it.
+- **What presses most is done** (`best`), among what there is still time for before the next thing that has an hour. How much it presses comes from what is there: dirt on the floor, washing, a cold oven, an ill child,
+  an empty shelf, a friend not seen for a week. It is taken down only when it has really been done, so whoever is called away finds it there tomorrow, and somebody else does it when they are ill.
+- **Each has a leaning** for some of it and against some, for life. So two neighbours with the same trade do not have the same day.
+- **Nothing ordinary goes into the book of events.** That somebody swept is no story. What is kept is a few numbers with the household (`due`), and who somebody has lost.
+- **A quarrel, a visit, a handshake change little**: a hair of liking, no more. Otherwise a hundred quiet days would outweigh one deed.
+- **A whole day with the shutters down** is a day off for whoever keeps a shop, and not for the baker.
+- **Nobody near is no reason.** All of it is laid out each morning whether or not anybody looks; only the movements are for who is there. In the years before the game it is left out: nobody will ask about those lunches.
+- **What one hears first is what they are at and why**, before what they think of the world.

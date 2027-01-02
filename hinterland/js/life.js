@@ -15,13 +15,34 @@ import { King } from './life/king.js';
 import { Keeper } from './life/keeper.js';
 import { Bandit } from './life/bandit.js';
 import { Boxer } from './life/boxer.js';
+import { Hunter } from './life/hunter.js';
+import { Farmer } from './life/farmer.js';
+import { Guard } from './life/guard.js';
+import { Innkeeper } from './life/innkeeper.js';
+import { Baker } from './life/baker.js';
+import { Weaver } from './life/weaver.js';
 import { Merchant } from './life/merchant.js';
 import { Villager, best, free, called, about } from './life/villager.js';
 import { seek, Ahead } from './life/seek.js';
 import { First, ERA } from './life/first.js';
 import { Village } from './village.js';
+import { WORLDS, kept, fitting } from './worlds.js';
+import { VERSION } from './game/state.js';
 
-const KINDS = [Fisher, Merchant, Keeper, Bandit, Boxer, King], // each begins in the best of many worlds
+const KINDS = [
+    Farmer,
+    Hunter,
+    Guard,
+    Innkeeper,
+    Baker,
+    Weaver,
+    Fisher,
+    Merchant,
+    Keeper,
+    Bandit,
+    Boxer,
+    King,
+  ], // each begins in the best of many worlds
   ALL = [Villager, ...KINDS];
 const TRIES = 4; // worlds that are looked at for somebody in the two villages: each means a year of theirs
 // What is drawn on the big button, by what is in the hand (base/arms.js).
@@ -130,18 +151,85 @@ export class Life {
       await new Promise(r => setTimeout(r, 60));
       await o.ready;
       g.afresh(best.seed);
-      g.st.life = K.begin(g);
-      const { now } = this;
-      g.visit(now.start(), { unseen: true, all: 'near' });
-      now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
-      g.visit(now.start(), { again: true, all: 'near' }); // the house stands now, so its door can be found
-      this.#page(now.name, [
-        ...now.opening().map(text => ({ text })),
-        { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
-      ]);
+      this.#is(K, o);
     } finally {
       this.busy = false;
     }
+  }
+  // Somebody of that kind, in the world as it stands.
+  #is(K, o) {
+    const { g } = this;
+    g.st.life = K.begin(g);
+    const { now } = this;
+    if (!now)
+      return this.#page(K.title, [{ text: 'There is no place for one in this world.' }, { act: ['Choose somebody else', () => this.choose(o)] }]); // prettier-ignore
+    g.visit(now.start(), { unseen: true, all: 'near' });
+    now.update?.(0, { day: g.date(), rain: 0, playing: false, rate: 1 });
+    g.visit(now.start(), { again: true, all: 'near' }); // the house stands now, so its door can be found
+    this.#page(now.name, [
+      ...now.opening().map(text => ({ text })),
+      { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
+    ]);
+  }
+  // ---- a world that has already lived for years (worlds.js): first which, then who one is in it. o as for choose(), and o.as: an id, to be there at once
+  worlds(o = {}) {
+    this.#forget();
+    this.#page(
+      'A world with a past',
+      [
+        {
+          text: 'These have lived for years with nobody playing. Everything told of them happened there, and nobody wrote it.',
+        },
+        ...WORLDS.flatMap(w => [
+          { act: [w.title, () => this.world(w.id, o)], icon: 'nobody' },
+          { text: '', small: w.about },
+        ]),
+      ],
+      () => o.back?.(),
+    );
+  }
+  async world(id, o = {}) {
+    if (this.busy) return;
+    this.busy = true;
+    const { g } = this,
+      w = WORLDS.find(w => w.id === id);
+    try {
+      this.#page(w.title, [{ text: 'A moment, while its people wake up.' }]);
+      const s = await kept(id);
+      if (!fitting(s, VERSION)) throw new Error(`world ${id} is of form ${s.version}`);
+      await o.ready;
+      await new Promise(r => setTimeout(r, 60));
+      g.recall(s);
+      while (!g.village.lives(30)) await new Promise(r => setTimeout(r));
+      this.#inhabit(w, o);
+    } catch (e) {
+      console.error(e);
+      this.#page(w.title, [{ text: 'This world could not be opened here.' }, { act: ['Choose another', () => this.worlds(o)] }]); // prettier-ignore
+    } finally {
+      this.busy = false;
+    }
+  }
+  #inhabit(w, o) {
+    const { g } = this,
+      back = () => this.#inhabit(w, o);
+    this.#page(w.title, [
+      ...w.tells.map(text => ({ text })),
+      {
+        act: ['Somebody of Birchholt or Ashcote', () => this.#cast(best(g.village.L), o, back)],
+        icon: 'nobody',
+      },
+      ...KINDS.filter(K => !w.not?.includes(K.id) && (K.can?.(g) ?? true)).map(K => ({ act: [K.title, () => this.#is(K, o)], icon: K.id })), // prettier-ignore
+      { act: ['Nobody in particular', () => this.#passes(w, o)], quiet: true, icon: 'nobody' },
+      { text: '', small: 'A cloak, an axe, and every road there is.' },
+    ]);
+  }
+  // Somebody who happens to come by, in sight of the place that is spoken of.
+  #passes(w, o) {
+    const { g } = this,
+      n = g.roads.trade.node[w.at],
+      q = g.foothold(n.x + n.r + 26, n.z + 12);
+    g.visit({ ...q, yaw: Math.atan2(q.x - n.x, q.z - n.z), pitch: 0 }, { all: 'near' });
+    o.done ? o.done() : g.shell.play();
   }
   // Somebody at once, and nothing to choose: whoever most is waiting for, on the morning of a feast (life/first.js). looks(): begin to search for them while the
   // title is still up, a little at a time.
@@ -203,13 +291,17 @@ export class Life {
       this.busy = false;
     }
   }
-  #cast(l, o) {
+  #cast(l, o, back) {
     const { L } = this.g.village,
       who = p => ({ act: [called(L, p), () => this.#as(p, o)] });
-    this.#page('Whose life?', [
-      ...l.flatMap(({ p, l }) => [who(p), { text: about(L, p), small: l.slice(0, 3).map(x => x.text).join(' ') }]), // prettier-ignore
-      { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]))], quiet: true }, // prettier-ignore
-    ]);
+    this.#page(
+      'Whose life?',
+      [
+        ...l.flatMap(({ p, l }) => [who(p), { text: about(L, p), small: l.slice(0, 3).map(x => x.text).join(' ') }]), // prettier-ignore
+        { act: ['Anybody else who lives there', () => this.#page('Whose life?', free(L).flatMap(p => [who(p), { text: '', small: about(L, p) }]), back && (() => this.#cast(l, o, back)))], quiet: true }, // prettier-ignore
+      ],
+      back,
+    );
   }
   async #as(p, o, then) {
     if (this.busy && !then) return;
@@ -233,6 +325,16 @@ export class Life {
       ...now.opening().map(text => ({ text })),
       { act: ['Begin', () => (o.done ? o.done() : g.shell.play())] },
     ]);
+  }
+  // Somebody takes up other work while the game goes on. s: what its kind of life has made of it, or null when it could not be.
+  takes(s) {
+    if (!s) return false;
+    this.g.st.life = s;
+    return !!this.now;
+  }
+  // Is there nothing that holds them, so that they could begin something?
+  get free() {
+    return !this.g.st.life || !!this.now?.landless;
   }
   // ---- what the rest of the game asks
   update(dt, how) {
@@ -259,7 +361,10 @@ export class Life {
     return !!this.now?.strike?.();
   }
   hands(st) {
-    return this.now?.hands?.(st) ?? [];
+    return [
+      ...(this.now?.hands?.(st) ?? []),
+      ...(this.free ? [Guard, Innkeeper, Baker, Weaver].flatMap(K => K.joins(this.g, st)) : []),
+    ];
   }
   says(...of) {
     return this.now?.says?.(...of) ?? null;

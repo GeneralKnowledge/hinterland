@@ -108,6 +108,7 @@ export function having(g) {
         .map(([bit, name]) => act(big(name), () => (st.wear & bit ? doff : don)(st, bit), !!(st.wear & bit))),
       ...g.thieving.lines(),
       ...g.waifs.holds(),
+      ...g.corners.holds(),
       ...g.cabinet.lines(act),
       ...down(),
     ];

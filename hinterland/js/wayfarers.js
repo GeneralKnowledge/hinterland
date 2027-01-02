@@ -46,7 +46,7 @@ const { hypot } = Math,
       hoods: true,
     },
   };
-const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots' },
+const LOAD = { food: 'grain', wood: 'timber', iron: 'iron', wares: 'cloth and pots', wool: 'wool' },
   any = (l, a, b) => l[Math.floor(hash(a, b, 971) * l.length)];
 export const WEIGHT = { food: 'food', wood: 'wood', coin: 'coin' };
 // Which carts a donkey pulls: seven in ten, and one's own only when one has a donkey for it (p.beast).
@@ -292,6 +292,7 @@ export class Wayfarers extends Part {
       carts = (this.carts = []),
       fires = (this.fires = []);
     if (!trade || !this.watching) return;
+    for (const c of this.g.cities ?? []) c.yoke?.fires(fires, day);
     const put = (party, m, o) => {
       if (!m || m.hp <= 0) return;
       const b = this.body(party, m);
@@ -985,7 +986,9 @@ export class Wayfarers extends Part {
       got = [];
     const food = Math.round(load.food ?? 0),
       wood = Math.round(load.wood ?? 0),
-      c = Math.round(Math.max(0, coin) + 2 * (load.iron ?? 0) + 3 * (load.wares ?? 0));
+      c = Math.round(
+        Math.max(0, coin) + 2 * (load.iron ?? 0) + 1.6 * (load.wool ?? 0) + 3 * (load.wares ?? 0),
+      );
     bag.food += food;
     bag.wood += wood;
     bag.coin += c;
@@ -1116,6 +1119,26 @@ export class Wayfarers extends Part {
             'crowned',
             'slain',
             'overthrown',
+            'took for what they know',
+            'learned it',
+            'a horde gathers',
+            'took the heir',
+            'would not pay',
+            'kept both',
+            'the heir came home',
+            'marched on the horde',
+            'the horde marches',
+            'stormed the city',
+            'the horde is no more',
+            'took the city',
+            'took the seat',
+            'a puppet on the seat',
+            'is the law now',
+            'judged their way',
+            'gathered in the square',
+            'fought for the lead',
+            'the city rose',
+            'the yoke is broken',
             'regent',
             'would be ruler',
             'rose and lost',

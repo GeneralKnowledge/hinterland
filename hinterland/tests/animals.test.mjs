@@ -217,7 +217,7 @@ test('an owl that is sent somewhere sits there', () => {
 });
 test('every kind that is drawn has what drawing it needs', () => {
   for (const [k, K] of Object.entries(KINDS)) {
-    assert.ok(K.tall > 0 && K.trunk.length && K.neck.length === 3 && K.legs.length === 3, k);
+    assert.ok(K.tall > 0 && (K.made || K.trunk.length) && K.neck.length === 3 && K.legs.length === 3, k);
     if (K.beads) assert.equal(K.beads.length, K.heads.length, k);
   }
 });

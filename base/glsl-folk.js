@@ -4,6 +4,7 @@ import { COMMON, FRAG, SIGNS, RANK } from './glsl.js';
 import { BENT } from './rig.js';
 import { EARTH } from './street-ground.js';
 import { goreV, goreF } from './glsl-gore.js';
+import { RUFFLE } from './ruffle.js';
 
 // An open hand, the fingers up: below 0 inside it. p: about -1 to 1.
 export const HAND = /* glsl */ `
@@ -311,14 +312,16 @@ void main(){
       if(mk>.5){
         if(mk<3.5){if(mk!=2.)m=step(q.z,-.68)*step(.75,q.y)*smoothstep(.038,.02,abs(q.x)+r*.5);if(mk>1.5)m=max(m,smoothstep(.35,.29,q.y+r));}
         else if(mk<4.5){m=smoothstep(.45,.85,sin(q.z*36.+q.y*7.+r*40.))*step(.2,q.y)*.66;to=own*.28;}
-        else if(mk<5.5){m=smoothstep(.60,.68,texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x);to=vec3(.022,.017,.013);}
+        else if(mk<5.5){m=smoothstep(.545,.6,.5*texture2D(tN,uv*2.7+vC.w*vec2(3.7,9.2)).x+.5*texture2D(tN,mat2(.8,.6,-.6,.8)*uv*1.7+vC.w*vec2(5.1,2.3)).x);to=vec3(.022,.017,.013);}
         else if(mk<6.5){m=max(max(face,smoothstep(.36,.26,q.y+r)),max(smoothstep(.68,.76,q.z+r),step(1.22,q.y)*step(q.z,-.5)));to=own*.16;}
         else if(mk<7.5)m=smoothstep(.04,.0,abs(q.z+.06-.16*vC.w)-.11-.09*fract(vC.w*3.)+r*.5)*step(.3,q.y);
         else if(mk<8.5){m=smoothstep(.66,.76,q.y+r*2.)*smoothstep(.12,.0,abs(q.z-.08)-.36+r);to=own*.18;}
-        else if(mk<9.5){m=max(max(step(q.z,-.8)*step(.6,q.y),smoothstep(.36,.29,q.y+r)),step(q.z,-.36)*step(.4,q.y)*step(q.y,.76)*smoothstep(.11,.07,abs(q.x)+r));to=vec3(.24,.115,.035);}
+        else if(mk<9.5){m=max(max(step(q.z,-.8)*step(.6,q.y)*smoothstep(.72,.4,g.y+r),smoothstep(.36,.29,q.y+r)),step(q.z,-.36)*step(.4,q.y)*smoothstep(.93,.74,q.y+r)*smoothstep(.11,.07,abs(q.x)+r));to=vec3(.24,.115,.035);}
         else if(mk<10.5){m=smoothstep(.06,.2,q.z+r*2.)*smoothstep(.55,.68,q.y+r*2.);to=mix(to,vec3(.03,.02,.016),smoothstep(.57,.66,texture2D(tN,uv*3.1+vC.w*5.3).x));}
         else if(mk<11.5)m=smoothstep(-.55,-.45,q.z+r*2.)*smoothstep(.66,.56,q.z+r*2.);
-        if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5)alb=vec3(.02,.015,.012);
+        else if(mk>13.5){m=smoothstep(.0,.9,sin(q.z*165.+q.y*52.+h1.x*38.+n2.x*7.)+(n2.y-.5)*2.2+(h1.y-.5)*3.)*smoothstep(.1,.3,q.y)*.6;to=own*.2;}
+        else if(mk>12.5){m=smoothstep(-.84,-.91,q.z+r);to=vec3(.022,.017,.013);}
+        if(!wet)alb=mix(alb,to,m*(1.-sh.z));else if(mk>11.5&&mk<12.5)alb=vec3(.02,.015,.012);
       }
       if(!wet){alb=mix(alb,vec3(.09,.065,.04),smoothstep(.6,.05,q.y+r*4.)*.6*fract(vC.w*7.1));alb=min(alb*.95+.008,vec3(.55));} // mud and dust: nothing is pure white or black
     }
@@ -551,10 +554,23 @@ export const crowdV =
 #else
 #define HOOD 1.
 #endif
+#ifdef RUFFLED
+flat varying vec4 vPull;flat varying vec2 vSteps;
+// How one part is turned against another: half the sine of it, round each axis; x above 0 swings what hangs forward
+vec3 against(vec4 a,int part,int row){vec4 b=texelFetch(tPose,ivec2(part*2,row),0);return (a.w*b.xyz-b.w*a.xyz-cross(a.xyz,b.xyz))*(dot(a,b)<0.?-1.:1.);}
+void pulled(){
+  float b=aSkin.x;int row=int(aRow+.5);bool limb=b>.5&&b<8.5;vPull=vec4(0.);vSteps=vec2(aHow.z+aDo.w*31.+(limb?mod(b,2.)*.5:.25),aDo.w);
+  if(limb){int k=int(b+.5),up=k>6?k-2:k<3||k>4?k:k-2;vec4 u=texelFetch(tPose,ivec2(up*2,row),0);vPull=vec4(length(against(u,up+2,row)),length(against(texelFetch(tPose,ivec2(up>4?20:0,row),0),up,row)),0.,0.);}
+  else if(b<9.5||b>49.5){vec4 h=texelFetch(tPose,ivec2(0,row),0),c=texelFetch(tPose,ivec2(20,row),0);vPull=vec4(against(h,1,row).x,against(h,2,row).x,length(against(c,5,row)),length(against(c,6,row)));}
+}
+#endif
 flat varying vec4 vOne,vTwo,vRich,vFlesh;flat varying vec3 vLocks;flat varying vec2 vPart;${HUED}vec3 dyed(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c;}
 void main(){vec3 P,N;if(!pose(P,N)){gl_Position=vec4(0.,0.,2.,1.);return;}
   #ifdef GORE
   vGore=texelFetch(tGore,ivec2(3,int(aRow+.5)),0).w>.5?aRow:-1.;
+  #endif
+  #ifdef RUFFLED
+  if(dot(P,P)<1600.)pulled();else vPull=vec4(0.),vSteps=vec2(0.);
   #endif
   vP=P;vN=N;vOne=vec4(dyed(aFit.y),aFit.w);vTwo=vec4(dyed(aFit.z),aFit.x);vPart=vec2(aSkin.x,bits(aLook.x,6.,4.)/15.+(aLook.y>0.&&aLook.y<4.||mod(aLook.y,4.)>.5?2.:0.));vRich=vec4(dyed(aLook.z),aLook.w);vF=vec4(aSkin.zw,fract(aWho.y),aDo.w);hued(aWho.y,vFlesh,vLocks);float w=floor((aDo.z+1.)/16.);vM=vec4(aSkin.y,aWho.x,aWho.z,HOOD+2.*mod(floor(w/32.),8.)+16.*mod(floor(w/16384.),16.));gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 export const crowdF = /* glsl */ `
@@ -661,6 +677,17 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
   return alb;
 }
 ${goreF}
+#ifdef RUFFLED
+flat varying vec4 vPull;flat varying vec2 vSteps; // ruffle.js: what pulls at the cloth; how many steps they have taken, their own number
+${RUFFLE}
+// n: which way it faces; comes back turned as the folds turn it, and how much light gets in there. bare: 1 where there is skin and no cloth
+float ruffled(float id,float b,float bare,inout vec3 n){
+  vec3 px=dFdx(vP),py=dFdy(vP);float much=ruffleSeen(px,py)*(1.-bare);vec2 h=vec2(0.);
+  if(b>53.5&&b<85.5||b>8.5&&b<49.5||b>86.5&&b<87.5||b>88.5&&b<95.5||b>97.5||!(id<1.5||id>10.5&&id<11.5||id>12.5&&id<14.5||id>16.5&&id<17.5))much=0.;
+  if(much>0.)h=ruffleAt(vL,b,vSteps.x,vPull,vSteps.y);
+  return ruffleTurns(n,h,px,py,much);
+}
+#endif
 void main(){
   #ifdef CLEFT
   gl_FragDepth=gl_FragCoord.z;int row0=int(vGore+.5),piece=int(fract(max(vGore,0.))*10.+.5),cuts=vGore<-.5?0:int(texelFetch(tGore,ivec2(4,row0),0).x+.5);float near=9.;
@@ -703,6 +730,9 @@ void main(){
     if(mod(floor(vM.w/128.),2.)>.5&&(flesh||arm)){float k=fract(me*53.)-.5,a=vL.y>1.5?abs(vL.x-.03*sign(k)+(vL.y-1.66)*.5)/.0045:abs(vL.x*.8+(vL.y-1.25)*sign(k))/.008;if(vL.z<0.&&(vL.y>1.5&&abs(vL.y-1.655)<.055||vL.y<1.42&&abs(vL.x)<.12))alb=mix(alb,skin*vec3(1.5,1.15,1.1)+vec3(.05,.02,.02),1.-smoothstep(.6,1.4,a));}
   }
   if(vOne.w>0.&&kind<4.5&&(kind<1.5||id>10.5))alb=clothes(alb,id,folk,vFlesh.rgb,step(.5,kind)*mod(vM.w,2.),NEARBY,n1,n2);
+  float band=bits(vRich.w,21.,3.); // a strip of cloth by which others know whom they belong to (banded in clothes.js)
+  if(band>.5&&kind<4.5&&id<4.5){bool arm=vPart.x>4.5&&vPart.x<8.5;float e=.004*(n1.x-.5),y=vL.y+e,on=band<1.5?(arm?step(1.185,y)*step(y,1.275):0.):band<2.5?(arm?step(.885,y)*step(y,.985):0.):band<3.5?step(1.690+.10*max(0.,-vL.z),y)*(vPart.x>8.5||id>1.5?1.:0.):step(1.425,y)*step(y,1.535)+(vL.z<0.&&abs(vL.x)<.115?step(1.30+1.05*abs(vL.x),y)*step(y,1.45):0.);
+    alb=mix(alb,vRich.rgb*(.56+.34*n1.x)*(.86+.14*sin(y*240.+vL.x*60.)),min(on,1.));}
   float torn=mod(floor(vM.w/32.),4.); // three claws have gone across the face, or the chest
   if(torn>.5&&vL.z<.02&&id<2.5){float up=step(1.5,vL.y),on=up>.5?mod(torn,2.):step(1.5,torn);vec2 q=up>.5?vec2(vL.x,vL.y-1.655)/.075:vec2(vL.x,vL.y-1.24)/.17;float c=dot(q,vec2(.78,.62)),l=dot(q,vec2(-.62,.78)),i=clamp(floor(c/.42+.5),-1.,1.),w=.115*(1.-smoothstep(.55,1.05,abs(l+.12*i)))*(.8+.5*n2.y),g=abs(c-i*.42+.05*l*l),cut=on*(1.-smoothstep(w*.6,w,g))*step(.01,w),run=on*(1.-smoothstep(.02,.10,g))*step(l,.2)*smoothstep(.45,.6,n1.x+.2);
     alb=mix(alb,vec3(.20,.008,.006),max(cut,.6*run*step(abs(l),1.1)));alb=mix(alb,vec3(.05,.002,.002),cut*(1.-smoothstep(w*.12,w*.35,g)));}
@@ -712,6 +742,10 @@ void main(){
   if(kind>3.5&&kind<4.5&&(id<1.5||id>2.5&&id<3.5&&vL.y>.6||id>4.5&&id<5.5)){alb=folk*(.88+.24*fract(tone*7.3));if(id<.5&&abs(vL.x)<.155&&vL.y>1.&&vL.y<1.45){float s=handSign(vec2(vL.x,vL.y-1.235)/.155);alb=mix(alb,vec3(.55,.50,.36),1.-smoothstep(-.04,.04,s));}} // everybody in the one colour, with the open hand on it
   if(kind>2.5&&kind<3.5){alb=id<.5?mix(vec3(.42,.38,.31),folk,.25):id>1.5&&id<2.5&&vL.y>1.3?vec3(.36,.24,.08):alb;if(id>1.5&&id<2.5)glint=1.;} // the old ones, in pale robes, with faces of gilded metal
   if(id>5.5&&id<6.5)glint=.8;if(id>14.5&&id<15.5||id>17.5&&id<19.5)glint=1.3;if(id>19.5&&id<20.5&&bits(vRich.w,10.,4.)==7.)glint=.35;alb*=(.72+.56*n1.x)*(.88+.24*n2.x);float hem=smoothstep(.6,0.,vL.y);alb=mix(alb,vec3(.13,.10,.065),hem*.45*step(id,3.5));
+  #ifdef RUFFLED
+  {float arm=step(4.5,vPart.x)*step(vPart.x,8.5),kit=vOne.w>0.?vTwo.w:0.,how=max(vOne.w,0.); // none where the skin shows
+  alb*=ruffled(id,vPart.x,kind>1.5&&(kind<3.5||kind>4.5)?1.:id<.5?max(bits(kit,14.,1.)*max(arm,step(.955,vL.y)),arm*step(vL.y,1.115)*(vOne.w>0.&&bits(how,11.,2.)==2.?1.:0.)):0.,n);}
+  #endif
   #ifdef GORE
   if(vGore>-.5)bloody(id,vPart.x,vL,alb,n,V,glint);
   #ifdef CLEFT

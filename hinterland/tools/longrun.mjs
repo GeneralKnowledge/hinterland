@@ -4,17 +4,24 @@
 //       the houses, ages and shops of the cities every year (`g`, tools/generations.mjs),
 //       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was), or is in two places (`w`): tools/persons.mjs reads those
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
+//   Instead of numbers, names of worlds that were kept to begin in (js/worlds.js): then they go on from there, and only what is new is written down.
+//   KEEP=<folder> puts the whole game away as well at the end of every year, as <folder>/<world>-<year>.json.gz: one can go on from there, or walk into it (tools/worlds.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { serve, browser } from '../../base/tools/browser.mjs';
 const [dir, a = '1-8', years = '4', once = '3'] = process.argv.slice(2),
   [from, to] = a.split('-').map(Number),
-  seeds = to ? Array.from({ length: to - from + 1 }, (_, i) => from + i) : a.split(',').map(Number),
+  ids = Object.fromEntries(a.split(',').filter(id => /[a-z]/.test(id)).map(id => [JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../worlds', id + '.json'))).seed, id])), // prettier-ignore
+  seeds = Object.keys(ids).length ? Object.keys(ids).map(Number) : to ? Array.from({ length: to - from + 1 }, (_, i) => from + i) : a.split(',').map(Number), // prettier-ignore
   s = await serve(path.resolve(import.meta.dirname, '../..'));
+if (Object.keys(ids).length && Object.keys(ids).length < a.split(',').length) throw new Error('two of these are the same world at different times, and would be written into one file'); // prettier-ignore
+const { KEEP } = process.env;
 fs.mkdirSync(dir, { recursive: true });
+if (KEEP) fs.mkdirSync(KEEP, { recursive: true });
 
 // Everything from here to the next line runs in the page.
-const load = async seed => {
+const load = async ([seed, id]) => {
   const { told } = await import('/hinterland/js/told.js'),
     { inVillage, inCity } = await import('/hinterland/tools/wrongs.mjs'),
     { Institutions } = await import('/hinterland/tools/institutions.mjs'),
@@ -53,11 +60,12 @@ const load = async seed => {
   });
   const FIRST = 50000; // as in village.js
   const began = performance.now();
-  g.afresh(seed);
+  if (id) g.recall(await (await import('/hinterland/js/worlds.js')).kept(id));
+  else g.afresh(seed);
   g.living.settle();
   g.shell.play();
   T().near = () => false;
-  put('b', { seed, day: g.date(), ms: performance.now() - began });
+  put('b', { seed, from: id, day: g.date(), ms: performance.now() - began });
   const name = id => T().node[id]?.name ?? g.roads.name1(id);
   // which file wrote a deed, and everybody it names whom somebody can go and see, with the house they live in: for tools/breadth.mjs
   Error.stackTraceLimit = 16;
@@ -261,7 +269,10 @@ const load = async seed => {
             const d = v - n;
             n = v;
             if (!d) return;
-            const by = new Error().stack.split('\n').slice(2).find(l => !/ set |\[as \w+\]|\.set \(/.test(l)),
+            const by = new Error().stack
+                .split('\n')
+                .slice(2)
+                .find(l => !/ set |\[as \w+\]|\.set \(/.test(l)),
               c = ((goods[k] ??= {})[/([\w-]+\.js:\d+):\d+\)?$/.exec(by)?.[1] ?? '?'] ??= [0, 0]);
             c[d > 0 ? 0 : 1] += Math.abs(d);
           },
@@ -350,7 +361,9 @@ const load = async seed => {
         }),
       ),
       aged: g.cities.reduce((l, c) => (Object.values(c.street?.street?.s.people ?? {}).forEach(p => l[Math.max(0, Math.min(8, Math.floor(c.street.street.age(p) / 10)))]++), l), Array(9).fill(0)), // prettier-ignore
-      hearths: V?.households.filter(h => h.end == null).map(h => [h.id, alive.filter(p => g.village.L.home(p.id) === h.id).length]),
+      hearths: V?.households
+        .filter(h => h.end == null)
+        .map(h => [h.id, alive.filter(p => g.village.L.home(p.id) === h.id).length]),
       again: Object.fromEntries(T().set.nodes.map(n => [n.id, t.nodes[n.id].again]).filter(([, q]) => q?.last || q?.wards?.length).map(([k, q]) => [k, [q.last, q.since, (q.wards ?? []).map(w => [w.from, w.n])]])), // prettier-ignore
       size,
       crowds,
@@ -382,7 +395,10 @@ const load = async seed => {
   const wrongly = new Map();
   let wrongs = [];
   const judged = () => {
-    wrongs = [...(g.village.L ? inVillage(g.village) : []), ...Object.values(T().cases ?? {}).flatMap(C => inCity(C, wrongly))];
+    wrongs = [
+      ...(g.village.L ? inVillage(g.village) : []),
+      ...Object.values(T().cases ?? {}).flatMap(C => inCity(C, wrongly)),
+    ];
   };
   // what people in the forest know of a road that has killed somebody: who was there, who lost somebody, who was told (base/perils.js)
   const feared = () => {
@@ -396,6 +412,12 @@ const load = async seed => {
   lasts.look();
   put('i', { day: g.date(), ...lasts.stands() });
   put('g', { day: g.date(), ...generations() });
+  if (id) {
+    const was = out;
+    out = [];
+    books();
+    out = was; // what was in the books already
+  }
   let day = 0;
   window.longrun = async days => {
     for (let d = 0, ms = 0, most = 0; d < days; d++) {
@@ -491,9 +513,12 @@ await Promise.all(
         fs.writeFileSync(file, '');
         await p.goto(s.url + 'hinterland/index.html', { timeout: 240000 });
         await p.waitForFunction(() => window.game && !document.getElementById('go').disabled, null, { timeout: 240000 }); // prettier-ignore
-        await p.evaluate(load, seed);
-        for (let d = 0; d < +years * 96; d += 24)
+        await p.evaluate(load, [seed, ids[seed]]);
+        for (let d = 24; d <= +years * 96; d += 24) {
           fs.appendFileSync(file, await p.evaluate(() => window.longrun(24), null));
+          if (KEEP && d % 96 === 0)
+            fs.writeFileSync(path.join(KEEP, `${seed}-${d / 96}.json.gz`), gzipSync(await p.evaluate(() => JSON.stringify(window.game.shell.state())))); // prettier-ignore
+        }
         console.log(`world ${seed}: ${years} years in ${Math.round((Date.now() - t) / 1000)} s`);
       } catch (e) {
         console.log(`world ${seed}: stopped after ${Math.round((Date.now() - t) / 1000)} s: ${e.message}`);

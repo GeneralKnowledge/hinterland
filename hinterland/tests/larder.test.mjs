@@ -102,7 +102,10 @@ test('a hungry village that a story has picked before its first morning still ha
     trade.advance(242);
     trade.stores(TOWN, { sale: 300, days: 15 });
     const N = s.nodes[TOWN];
-    assert.ok([N.stock.food, N.lay, N.came].every(Number.isFinite), JSON.stringify([N.stock.food, N.lay, N.came]));
+    assert.ok(
+      [N.stock.food, N.lay, N.came].every(Number.isFinite),
+      JSON.stringify([N.stock.food, N.lay, N.came]),
+    );
   }
   assert.ok(met, 'no war in which the town of our village is the hungry one');
 });

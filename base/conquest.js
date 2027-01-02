@@ -537,6 +537,7 @@ export class Conquest {
     H.e = p.why = e?.id;
     H.open = open;
     p.siege = at.id;
+    p.duel = false; // whoever has a wall does not come down from it to settle this between two (champions.js)
     p.px = p.x;
     p.pz = p.z;
     const d = trade.fitOut(H.side, S.men * 0.9, 3, 'patrol', at, { to: at.id, goal: [at.x, at.z] });

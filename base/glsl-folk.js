@@ -1,7 +1,7 @@
 // What people make and wear, and the people themselves when there are many of them.
 import { SNOW } from './snow.js';
 import { COMMON, FRAG, SIGNS, RANK } from './glsl.js';
-import { BENT } from './rig.js';
+import { BENT, BOARD, TALL } from './rig.js';
 import { EARTH } from './street-ground.js';
 import { goreV, goreF } from './glsl-gore.js';
 
@@ -496,6 +496,7 @@ bool pose(out vec3 P,out vec3 N){
   if(gown&&skirt)p+=n*.022*bits(aFit.x,18.,3.)/7.; // over knees the cloth lies loose
   if(p.y<.97&&(b<.5||b>32.5&&b<33.5)){vec4 h=texelFetch(tPose,ivec2(0,row),0);p.y=.97-(.97-p.y)*mix(.42,1.,smoothstep(.2,.8,1.-2.*(h.x*h.x+h.z*h.z)));} // on all fours, or on one's back, a skirt rides up
   if(aTwo.x>8.5&&aTwo.x<9.5&&aTwo.z<=0.)p=vec3(0.,1.5,.01)+(p-vec3(0.,1.5,.01))*clamp(pow(aAt.w,-.7),.88,1.5); // heads differ less than people do: a child's is big for it, a tall one's small
+  if(b>13.5&&b<14.5&&aLook.w>2097151.5){p.z=p.z<-.05?-.05+(p.z+.05)*1.28:p.z*1.55;if(p.z<-.05)p.y=.84+(p.y-.84)*1.25;} // a sworn brother's sword is a big one (livery.js)
   vec3 p0=p,n0=n;
   #ifdef GORE
   bool mash=texelFetch(tGore,ivec2(4,row),0).y>.5&&texelFetch(tGore,ivec2(3,row),0).w>.5&&(b<9.5||b>19.5);if(mash)mashed(row,aTwo.x,p0,p,n);
@@ -542,6 +543,44 @@ bool pose(out vec3 P,out vec3 N){
   p.y+=.022*w*abs(cos(ph))-.02*w-.50*S;if(D>0.){float a=1.45*D,c=cos(a),s=sin(a);p.yz=vec2(c*p.y-s*p.z,s*p.y+c*p.z);p.y+=.12*D;n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);}p*=aAt.w;float q=aHow.x,cy=cos(q),sy=sin(q);P=vec3(cy*p.x+sy*p.z,p.y,-sy*p.x+cy*p.z)+aAt.xyz+uFrom;N=vec3(cy*n.x+sy*n.z,n.y,-sy*n.x+cy*n.z);vL=p;return true;
 }
 #endif
+`;
+// The sign of each faith (rites.js TO, in that order), as sworn brothers have it on their shields and cloaks (livery.js). p: -1 to 1 up and across; below 0: on it.
+const CREST = `float bar(vec2 p,vec2 a,vec2 b,float w){vec2 q=p-a,v=b-a;return length(q-v*clamp(dot(q,v)/dot(v,v),0.,1.))-w;}
+float crest(vec2 p,float k){
+  float r=length(p),a=atan(p.x,p.y);vec2 m=vec2(abs(p.x),p.y);
+  if(k<.5)return max(r-.80,.64-length(p-vec2(.36,.16))); // moon
+  if(k<1.5)return min(r-.40,max(.52-r,r-.52-.40*pow(abs(cos(a*4.)),5.))); // sun
+  if(k<2.5){float w=.10*sin(p.x*7.);return max(min(min(abs(p.y-.48+w),abs(p.y+w)),abs(p.y+.48+w))-.11,abs(p.x)-.85);} // lake
+  if(k<3.5)return max(abs(fract(r/.42-a/6.2832)-.5)*.42-.11,r-.85); // wind
+  if(k<4.5)return min(min(min(length(m-vec2(0.,.52))-.34,length(m-vec2(.36,.12))-.30),max(m.x-.10,abs(p.y+.30)-.52)),bar(m,vec2(.06,-.72),vec2(.34,-.86),.07)); // tree
+  if(k<5.5)return min(max(abs(m.x-.44)-.15,abs(p.y+.18)-.60),max(m.x-.78,abs(p.y-.60)-.15)); // stone
+  if(k<6.5){float w=p.y+.25;vec2 q=vec2(p.x+.10*sin(p.y*5.),p.y);float o=max(length(vec2(q.x,min(w,0.)))-.52*(1.-smoothstep(-.1,1.12,w)),-9.);return max(o,.17*(1.-smoothstep(-.3,.45,w))-length(vec2(q.x,min(w+.25,0.)))-.02);} // fire
+  if(k<7.5)return min(abs(r-.66)-.13,max(min(abs(p.x),abs(p.y))-.11,r-.66)); // earth
+  if(k<8.5){float o=min(max(m.x*.9+max(-.1-p.y,0.)*.62-.52,max(p.y-.36,-p.y-.82)),max(abs(m.x-.38)+(p.y-.3)*.42-.21,max(.3-p.y,p.y-.86)));return max(o,-bar(m,vec2(.14,.02),vec2(.30,.12),.055));} // wolf
+  if(k<9.5){float o=bar(m,vec2(.05,-.15),vec2(.30,.30),.075);o=min(o,bar(m,vec2(.30,.30),vec2(.62,.50),.07));o=min(o,bar(m,vec2(.62,.50),vec2(.60,.86),.06));o=min(o,bar(m,vec2(.30,.30),vec2(.24,.80),.06));o=min(o,bar(m,vec2(.62,.50),vec2(.88,.62),.055));return min(o,max(m.x*1.5+max(-.15-p.y,0.)*.55-.34,abs(p.y+.47)-.37));} // stag
+  if(k<10.5){float o=length((p+vec2(0.,.30))*vec2(.82,1.05))-.42;o=min(o,length(m-vec2(.20,.48))-.17);return min(o,length(m-vec2(.58,.22))-.16);} // bear
+  if(k<11.5){float o=length((p+vec2(0.,.05))*vec2(1.9,.9))-.34;o=min(o,length(p-vec2(.06,.40))-.17);o=min(o,bar(p,vec2(.12,.42),vec2(.36,.34),.05));o=min(o,max(abs(p.y-.12-.50*m.x+.55*m.x*m.x)-.24+.13*m.x-.05*step(.5,fract(m.x*5.))*step(p.y,.2),m.x-.94));return min(o,max(m.x-.20+.14*p.y,abs(p.y+.55)-.27));} // raven
+  return max(min(length(p-vec2(0.,.18))-.58,max(m.x-.33,abs(p.y+.52)-.28)),-min(min(length(m-vec2(.25,.12))-.16,length(vec2(m.x*1.6,p.y+.17))-.10),max(abs(m.x-.11)-.035,abs(p.y+.64)-.16))); // the dead
+}
+`;
+// What sworn brothers have on: mail under a coat of one cloth, and over it the cloak; the sign on the chest, on the back and on the shield. Says how much it shines.
+const SWORN = `float sworn(inout vec3 alb,float id,vec3 folk,float d,vec2 uv,vec4 n1){
+  float k=floor(sqrt(vRich.r)*255.+.5),part=vPart.x,near=1.-smoothstep(5.,16.,d),y=vL.y,x=vL.x,lum=dot(folk,vec3(.33)),e=.02+d*.0022;bool white=bits(vRich.w,22.,1.)>.5;
+  bool arm=part>4.5&&part<8.5,body=part<.5;
+  vec3 cloth=(white?vec3(.66,.64,.585):vec3(.085,.062,.046))*(.86+.28*n1.x),ink=white?folk*(lum>.16?.16/lum:1.)*1.15:vec3(.56,.52,.43);
+  if(part>38.5&&part<39.5){vec2 q=vec2(uv.x*2.-1.,(${((TALL.low - TALL.up) / 2 + 1.2).toFixed(3)}-uv.y)/${TALL.wide.toFixed(3)});if(id>5.5&&id<6.5&&abs(vL.y-${BOARD.at[1].toFixed(3)})<.07&&abs(q.y)<.2)q.x=(vL.y-${BOARD.at[1].toFixed(3)})/${TALL.wide.toFixed(3)};else if(id<3.5||id>4.5)return .5;float s=crest(q/.80,k);alb=mix(cloth*(.93+.10*n1.y),ink,1.-smoothstep(-e,e,s));alb*=1.-.45*smoothstep(.66,.80,n1.x);return 0.;}
+  if(part>51.5&&part<52.5){if(id<10.5||id>11.5)return .8;alb=cloth;if(gl_FrontFacing){alb*=.7;return 0.;}float s=vL.z>.03?crest(vec2(x,y-1.02)/.24,k)*.24:crest(vec2(x+.17,y-1.27)/.065,k)*.065;alb=mix(alb,ink,1.-smoothstep(-.004-d*.0004,.004+d*.0004,s));return 0.;}
+  bool mail=arm&&id<.5||part>53.5&&part<54.5||id>.5&&id<1.5&&part>.5&&part<4.5;
+  #ifdef PLAIN
+  if(body&&id<.5&&vL.z>.02&&y>.36){alb=mix(cloth,ink,1.-smoothstep(-.02,.02,crest(vec2(x,y-1.02)/.24,k)*.24));return 0.;}
+  mail=mail||id>4.5&&id<5.5;
+  #endif
+  if(mail&&!arm&&part<4.5&&y>.5){alb=cloth*.6;return 0.;}
+  if(mail){vec2 q=vec2(part>50.?atan(x,-vL.z)*.11:atan(vL.z,abs(x)-(arm?.225:.09))*.06,y)/.0115;q.x+=.5*mod(floor(q.y),2.);float o=abs(length(fract(q)-.5)-.33);alb=vec3(.125,.13,.14)*(.75+.5*n1.x)*mix(1.,.35+1.5*smoothstep(.17,.04,o),near);return .55;}
+  if(body&&id<.5){alb=cloth;if(vL.z<0.)alb=mix(alb,ink,1.-smoothstep(-.003-d*.0005,.003+d*.0005,crest(vec2(x,y-1.235)/.115,k)*.115));
+    alb=mix(alb,vec3(.10,.055,.03),step(abs(y-1.0),.019));alb*=1.-.4*near*step(y,.96)*step(vL.z,0.)*step(abs(x),.006);if(y>1.445)alb=vec3(.125,.13,.14)*(.75+.5*n1.x);}
+  return 0.;
+}
 `;
 export const crowdV =
   POSE +
@@ -660,7 +699,7 @@ vec3 clothes(vec3 alb,float id,vec3 folk,vec3 skin,float hood,float near,vec4 n1
   else if(id>13.5&&id<14.5){alb=bits(kit,10.,1.)>.5?mix(vec3(.15,.085,.045),vec3(.24,.145,.075),mine):mix(vec3(.31,.27,.20),two,.55*step(.55,mine));alb*=1.-(.25+.45*worn)*smoothstep(.45,.75,n1.x*.6+n1.y*.4+.1*smoothstep(1.2,.6,y));}
   return alb;
 }
-${goreF}
+${CREST}${SWORN}${goreF}
 void main(){
   #ifdef CLEFT
   gl_FragDepth=gl_FragCoord.z;int row0=int(vGore+.5),piece=int(fract(max(vGore,0.))*10.+.5),cuts=vGore<-.5?0:int(texelFetch(tGore,ivec2(4,row0),0).x+.5);float near=9.;
@@ -703,6 +742,7 @@ void main(){
     if(mod(floor(vM.w/128.),2.)>.5&&(flesh||arm)){float k=fract(me*53.)-.5,a=vL.y>1.5?abs(vL.x-.03*sign(k)+(vL.y-1.66)*.5)/.0045:abs(vL.x*.8+(vL.y-1.25)*sign(k))/.008;if(vL.z<0.&&(vL.y>1.5&&abs(vL.y-1.655)<.055||vL.y<1.42&&abs(vL.x)<.12))alb=mix(alb,skin*vec3(1.5,1.15,1.1)+vec3(.05,.02,.02),1.-smoothstep(.6,1.4,a));}
   }
   if(vOne.w>0.&&kind<4.5&&(kind<1.5||id>10.5))alb=clothes(alb,id,folk,vFlesh.rgb,step(.5,kind)*mod(vM.w,2.),NEARBY,n1,n2);
+  if(kind<1.5&&bits(vRich.w,21.,1.)>.5)glint=sworn(alb,id,folk,d,vF.xy,n1);
   float torn=mod(floor(vM.w/32.),4.); // three claws have gone across the face, or the chest
   if(torn>.5&&vL.z<.02&&id<2.5){float up=step(1.5,vL.y),on=up>.5?mod(torn,2.):step(1.5,torn);vec2 q=up>.5?vec2(vL.x,vL.y-1.655)/.075:vec2(vL.x,vL.y-1.24)/.17;float c=dot(q,vec2(.78,.62)),l=dot(q,vec2(-.62,.78)),i=clamp(floor(c/.42+.5),-1.,1.),w=.115*(1.-smoothstep(.55,1.05,abs(l+.12*i)))*(.8+.5*n2.y),g=abs(c-i*.42+.05*l*l),cut=on*(1.-smoothstep(w*.6,w,g))*step(.01,w),run=on*(1.-smoothstep(.02,.10,g))*step(l,.2)*smoothstep(.45,.6,n1.x+.2);
     alb=mix(alb,vec3(.20,.008,.006),max(cut,.6*run*step(abs(l),1.1)));alb=mix(alb,vec3(.05,.002,.002),cut*(1.-smoothstep(w*.12,w*.35,g)));}
@@ -764,6 +804,7 @@ void main(){
     vHair=hatted(vHair,aLook.w,two,mine);if(bits(aLook.w,14.,2.)>.5)vHose=one*.85;
     if(mod(aLook.y,4.)>.5)vHair=vec3(.55,.37,.10); // a crown
     if(bits(aLook.y,8.,1.)>.5){vCloth=mix(vCloth,dyed(aLook.z),.12+.8*smoothstep(-.25,.6,aCell.w));}
+    if(bits(aLook.w,21.,1.)>.5){vec3 w=bits(aLook.w,22.,1.)>.5?vec3(.60,.58,.53):vec3(.085,.062,.046);vCloth=w;vHose=mix(vec3(.11),w,.45);vHair=vec3(.15,.155,.16);}
   }else if(kind>4.5){float way=fract(me*77.7);vCloth=(way<.2?vec3(.27,.25,.21):way<.4?vec3(.09,.065,.05):way<.55?vec3(.24,.12,.06):way<.7?vec3(.16,.15,.10):vec3(.19,.135,.085))*.95;}
   else if(kind>3.5)vCloth=vHose=vHair=folk*(.88+.24*fract(tone*7.3));else if(kind>2.5)vCloth=mix(vec3(.42,.38,.31),folk,.25);
   if(mod(floor(wear/524288.),2.)>.5)vHair=mix(vec3(.26,.20,.125),folk,.8);

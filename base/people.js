@@ -1,5 +1,6 @@
 // The people of a world as someone walking through sees them: where each one is this moment and what they are at. The world
 // (base/world.js) says who they are, where they live, what work they do and who is on the road. This only gives it a body.
+import { livery } from './livery.js';
 import { Aside } from './aside.js';
 import { Weave } from './weave.js';
 import { Makeway } from './makeway.js';
@@ -476,19 +477,21 @@ export class People {
       if (hash(p.id, 6, 897) < steel) wear += WEAR.helmet;
       if (hash(p.id, 7, 897) < steel - 0.2) wear += WEAR.plates;
     }
+    const own = p.livery && livery(o.plain || o.gear === GEAR.none ? { ...p.livery, bare: true } : p.livery); // a sworn brother: { to, white } (livery.js)
+    if (own) ({ gear, wear } = own.kit);
     if (p.kit) ({ gear, wear } = p.kit); // somebody whose things are settled
     // skin: a whole one of an animal; worn: more of WEAR; wound: 'face' or 'chest'
     if (o.skin) wear |= SKINS[o.skin] ?? 0;
     wear |= (o.worn ?? 0) | (o.wound ? WEAR[o.wound] : 0);
     if (o.plate) wear = (wear | WEAR.plates) & ~WEAR.helmet; // a whole suit of iron, whose helmet goes on when it has to (suited.js)
-    const hood = p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3)),
+    const hood = own ? 0 : (p.hood ?? (d.robe ? 4 : KIND[kin] || +(d.hoods || hash(p.id, 4, 897) < 0.3))),
       id = (world.tag ?? 0) * 1e5 + p.id;
     return {
       id,
       p,
       world,
       tall,
-      folk: p.dye ?? colours(world, p.folk).dye,
+      folk: own?.dye ?? p.dye ?? colours(world, p.folk).dye,
       hood,
       // how they hold themselves and go: the dials of takes.js
       manner: kin === 'human' && a > 52 ? { old: 0.9 * smooth(52, 76, a) } : undefined,
@@ -500,8 +503,9 @@ export class People {
       gear,
       wear,
       tone: this.tone(world, p, o),
+      ...(own && { hood }),
       // bag: what they have at their side instead of what they mostly have (bags.js)
-      fit: withBag(o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag), // prettier-ignore
+      fit: withBag(own?.fit ?? o.fit ?? this.fit(world, p, { ...o, hood: o.hood ?? hood, armed: arms || o.armed }), o.bag), // prettier-ignore
     };
   }
   // The colours of their skin, hair and eyes (hues.js), as the crowd takes them. Whose parents nobody knows looks like the people of the country they are met in.

@@ -1284,7 +1284,8 @@ export class City extends Part {
     this.asked = 0;
     this.hours.begin();
     throng.begin();
-    if (!this.built || this.asleep) {
+    // cleared: everybody is indoors, for its wall is being stormed (sieges.js)
+    if (!this.built || this.asleep || this.cleared) {
       throng.end();
       return;
     }

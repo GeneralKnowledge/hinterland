@@ -356,7 +356,12 @@ export class Stage extends Frame {
         solid: g[1],
         shade: g[2],
         on: true,
-        before: { push: f => this.before.push(full => p.on && f(full)) },
+        // as a list: whatever adds itself can take itself away again
+        before: Object.assign([], {
+          push: f => this.before.push(Object.assign(full => p.on && f(full), { of: f })),
+          indexOf: f => this.before.findIndex(o => o.of === f),
+          splice: (i, n) => this.before.splice(i, n),
+        }),
       });
     p.show = on => {
       if (p.on === on) return;

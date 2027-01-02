@@ -44,12 +44,22 @@ export const runs = (m, up = 0) =>
 export class Line {
   // pace: how fast they mean to go, metres a second; from: how many metres before the others they begin to run (until then they walk).
   // keeps: 0 to 1, how well they have learnt to stay beside each other.
-  constructor(battle, men, { x, z, yaw, form = 'line', pace = 4.4, from = 30, keeps = 0.6, waits = false }) {
+  constructor(battle, men, { x, z, yaw, form = 'line', pace = 4.4, from = 30, keeps = 0.6, waits = false, stays = false }) {
     // waits: held back until the others have met, then sent to where their own give way
     this.waits = waits;
     Object.assign(this, { battle, men, x, z, yaw, pace, from, keeps, v: 0, met: 0 });
     // whoever is the best of them stands in front
     // in front go those with a shield, and the bravest and best of them
+    if (stays) {
+      // from where they stand now
+      for (const m of men) {
+        const X = m.x - x,
+          Z = m.z - z;
+        m.line = this;
+        m.slot = [cos(yaw) * X - sin(yaw) * Z, sin(yaw) * X + cos(yaw) * Z];
+      }
+      return;
+    }
     const fit = m => m.heart + m.skill + (m.wear & (WEAR.shield | WEAR.tall) ? 0.4 : 0),
       l = [...men].sort((a, b) => fit(b) - fit(a));
     FORMS[form](men.length).forEach(([a, b], i) => {

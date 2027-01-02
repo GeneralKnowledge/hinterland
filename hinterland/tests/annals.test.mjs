@@ -266,3 +266,23 @@ test('one of a family who goes on alone from a town begins another household, an
   next();
   assert.deepEqual([A.lines('far').at(-1).h, A.lines('far').at(-1).all], [h, true]);
 });
+test('an apprentice who ran away does not carry the number of the master’s house on, also when that house is no more', () => {
+  const { at, A, next } = land();
+  at.a = [house(1, ben, ada)];
+  next();
+  const [{ h }] = A.lines('a');
+  at.a = [house(1, ben)];
+  A.left([ada], 'a', 'ran');
+  A.into(ada[0], 'far', ada[1], ada[2]);
+  next();
+  at.a = [];
+  next();
+  A.left([ada], 'far', 'work');
+  next();
+  A.place('b').now = {};
+  at.b = [house(5, ada)];
+  next();
+  const began = A.lines('b').find(o => o.k === 'began');
+  assert.notEqual(began.h, h);
+  assert.deepEqual(began.from, [h]);
+});

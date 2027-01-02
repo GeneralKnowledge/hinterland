@@ -86,6 +86,7 @@ import { START, stops, scenes, tour, anywhere } from './visit.js';
 import { fresh } from './game/state.js';
 import { join } from './game/join.js';
 import { country, FAR } from './game/country.js';
+import { Cabinet } from './cabinet.js';
 import { Smalls } from './wilds.js';
 import { Fishes } from './shoals.js';
 import { Foragers } from './rovers.js';
@@ -389,6 +390,7 @@ join(g, { wild: new Wild(g) });
 g.wild.troubles = g.needs.troubled;
 join(g, { outcasts: new Outcasts(g) }); // those who were sent away, at their fires
 join(g, { law: new Law(g) }); // what is known against the traveller, and what is done about it
+join(g, { cabinet: new Cabinet(g) }); // small creatures caught and kept, and whoever else keeps them
 join(g, { thieving: new Thieving(g) }); // creeping, purses, and other people's chests
 join(g, { company: new Company(g) }); // the thieves of a city, if there are any
 news(g);

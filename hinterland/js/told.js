@@ -299,6 +299,8 @@ export function told(e, name, when) {
       return up(`${e.of} of ${name(e.node)} is gone, and what stood on the shelf went to ${e.name}.`);
     case 'put the collection out':
       return up(`${e.of} of ${name(e.node)} is gone. ${e.name ?? 'Somebody'} put what stood on the shelf out with the ashes.`); // prettier-ignore
+    case 'swapped with you':
+      return up(`you gave ${e.name} of ${name(e.node)} ${SMALL[e.what].one}, and went away with ${SMALL[e.for].one}.`); // prettier-ignore
     case 'bought one for the shelf':
       return up(`${e.name} of ${name(e.node)} bought ${creature({ k: e.what, odd: e.odd })} from ${e.to === 'you' ? 'you' : 'a stranger'}.`); // prettier-ignore
     case 'was given one for the shelf':

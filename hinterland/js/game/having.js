@@ -44,7 +44,7 @@ export function having(g) {
   // What is in the bag and on the cart: what can be counted first, then whatever there is a word for, and then what can be put down here.
   const bag = () => {
     const { bag } = st,
-      rest = [g.farms, g.errands, g.life, g.healing, g.traps, g.angling, g.skins, g.fields].flatMap(o => o.loads()),
+      rest = [g.farms, g.errands, g.life, g.healing, g.traps, g.angling, g.cabinet, g.skins, g.fields].flatMap(o => o.loads()),
       l = [['Coin', bag.coin], ['Food', bag.food], ['Wood', bag.wood]].map(([k, n]) => ({ have: [k, n ? Math.floor(n) : 'none'] })); // prettier-ignore
     if (rest.length) l.push({ text: big(rest.join(', ')) + '.' });
     return l;
@@ -107,6 +107,7 @@ export function having(g) {
         .filter(([bit]) => owns(st, bit))
         .map(([bit, name]) => act(big(name), () => (st.wear & bit ? doff : don)(st, bit), !!(st.wear & bit))),
       ...g.thieving.lines(),
+      ...g.cabinet.lines(act),
       ...down(),
     ];
   });

@@ -34,6 +34,7 @@ export const fresh = () => ({
   evil: 0,
   kit: {}, // what has been made with a knife, to set or to keep: js/traps.js
   bag: { food: 0, wood: 0, coin: 0, goods: {}, fish: {}, fresh: 0, skins: [], plumes: {} }, // goods: { tea: 2, ... }, by the names in base/garden.js and base/needs.js; fish: js/angling.js; skins, plumes: js/skins.js
+  caught: [], // small creatures in jars and folded leaves, as base/cabinet.js has them: js/cabinet.js
   herds: {}, // the day of each gazelle or wild goat killed, by oasis or herd: js/watering.js, js/ibex.js
   book: {}, // what base/ledger.js keeps
   life: null, // whose life it is, and how it stands: js/life.js

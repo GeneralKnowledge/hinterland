@@ -112,6 +112,7 @@ export function make(o) {
     J.jaw = [0, J.head[1] + L * (-0.2 * s - 0.1 * c), J.head[2] + L * (-0.2 * c + 0.1 * s)];
     lofts.push(new Loft(face(h.jaw.map(([t, a, ...r]) => [t, max(a, 0.055), ...r])), { part: 'jaw', bind: u => { const t = soft(0, 1.1, u); return [['jaw', t], ['head', 1 - t]]; }, n: 14, crisp: 0.8, fine: 3, sq: 2.4, ends: [0.4, h.chin ?? 0.6], melt: 0.055 * L * H })); // prettier-ignore
   } else J.jaw = J.head;
+  J.snout = o.muzzle ? F(0.47).map(v => v / H) : J.head;
   for (const q of h.more ?? []) lofts.push(new Loft(face(q.at).map(p => [p[0] + (q.x ?? 0) * L * H, ...p.slice(1)]), { part: 'head', bind: () => [[q.bone ?? 'head', 1]], n: 10, fine: 2, melt: (q.melt ?? 0.08) * L * H, small: true, ...q.o })); // prettier-ignore
   // ---- legs
   const table = (l, muscle, thin) => l.map(([u, a, b, w]) => { const f = u < 2 ? lerp(muscle, lerp(muscle, thin, 0.4), ramp(1.2, 2, u)) : lerp(lerp(muscle, thin, 0.4), thin, ramp(2, 2.6, u)); return [u, a * f, b * f, w * f]; }), // prettier-ignore
@@ -260,6 +261,10 @@ export function make(o) {
     beads: at => ((A.on = at), (o.face(A) ?? []).concat(A.ears())),
     fur: o.fur && [o.fur].flat().map(f => ({ ...f, long: f.long * H, where: f.where && ((p, b) => f.where(p.clone().divideScalar(H), b)) })), // prettier-ignore
     nose: F(1.02, -0.03),
+    // how much of a point of its face goes with its muzzle, for those that are born with longer and shorter ones
+    muzzle: o.muzzle && (([, y, z]) => soft(0.36, 0.6, -((y / H - J.head[1]) * s + (z / H - J.head[2]) * c) / L)),
+    pricked: o.pricked,
+    varies: o.varies,
     dip: h.dip,
     like: hoofed ? 'hoof' : like === SOLE ? 'sole' : 'paw',
     keel: { chest: Math.min(...T.filter(q => q[0] < zc).map(q => q[2])) * H, belly: Math.min(...T.filter(q => q[0] > zc).map(q => q[2])) * H, low: low * H, wide: Math.max(...T.map(q => q[3])) * H, long: (ze - zb) * H }, // prettier-ignore

@@ -359,7 +359,8 @@ test('a band with more than it can eat, and no fear of strangers, carries food t
     t.ledger.on(['left food', 'made a gift'], e => heard.push({ ...e, ways: { ...t.bands.of(e.by)?.ways } }));
     t.advance(3 * 96);
     lands++;
-    const gift = heard.find(e => e.kind === 'made a gift' && e.ways.guests >= 0.2);
+    // a band that has come out of another may have learned it there, and given less often itself
+    const gift = heard.find(e => e.kind === 'made a gift' && e.ways.guests >= 0.2 && heard.filter(o => o.kind === 'left food' && o.by === e.by).length >= 3); // prettier-ignore
     if (gift) done = { t, heard, gift };
   }
   assert.ok(done, 'in forty lands over three years no band gave three times');

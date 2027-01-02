@@ -24,7 +24,7 @@ const { sin, cos, hypot, floor } = Math,
   CHANCE = 0.06, // sixteen times a day, once that has gone by
   SEEN = 170,
   NEAR = 420, // a village with somebody in it whom something has happened to
-  SEATED = new Set(['cousin', 'saying', 'charm', 'smell', 'judge']), // somebody by the road
+  SEATED = new Set(['cousin', 'wrong', 'saying', 'charm', 'smell', 'judge']), // somebody by the road
   PAIR = new Set(['judge', 'smell']),
   cap = s => s[0].toUpperCase() + s.slice(1),
   bare = s => s.replace(/^(an?|one) /, ''),
@@ -77,6 +77,7 @@ export class Happenings {
       where: WHERE[THINGS[h.what]?.in],
       Other: h.other && cap(h.other),
       home: h.home && place(h.home),
+      there: h.there && place(h.there),
       to: h.to && place(h.to),
       say: h.form && SAYINGS[h.form](h.about),
       many: G?.many,
@@ -176,7 +177,7 @@ export class Happenings {
     }
     if (h.seat && !h.called && D(h.seat, st) < 16) {
       h.called = true;
-      this.hint({ cousin: `“${w.lost}?” says somebody by the road. “${w.lost}!”`, judge: '“Ask that one,” says somebody by the road. “That one knows nobody here.”', saying: '“That is the one,” says somebody by the road.', odd: h.turn === 'taken' ? 'By the road, somebody has stopped talking.' : `“You there,” says somebody by the road. “It is about ${w.thing}.”`, smell: 'By the road, some people have stopped talking.', charm: '“You look like somebody who has had no luck,” says somebody by the road.' }[h.kind], 6); // prettier-ignore
+      this.hint({ wrong: '“You are not from here,” says somebody by the road. “That is good. One can tell you things.”', cousin: `“${w.lost}?” says somebody by the road. “${w.lost}!”`, judge: '“Ask that one,” says somebody by the road. “That one knows nobody here.”', saying: '“That is the one,” says somebody by the road.', odd: h.turn === 'taken' ? 'By the road, somebody has stopped talking.' : `“You there,” says somebody by the road. “It is about ${w.thing}.”`, smell: 'By the road, some people have stopped talking.', charm: '“You look like somebody who has had no luck,” says somebody by the road.' }[h.kind], 6); // prettier-ignore
     }
     if (h.need && h.left === 'tries') this.#tries(h);
     if (h.gift && h.gift !== h.seen) {
@@ -260,7 +261,7 @@ export class Happenings {
     if (!this.H) return;
     for (const h of this.own) {
       if (h.seat && (!h.did || h.kind === 'judge' || (h.need && h.left === 'tries')) && !h.gone) {
-        yield { key: `mine ${h.id}`, at: h.seat, name: ['cousin', 'charm', 'odd'].includes(h.kind) ? (h.other ?? this.#anybody(h)) : (h.one ?? this.#anybody(h)), h, n: h.node }; // prettier-ignore
+        yield { key: `mine ${h.id}`, at: h.seat, name: ['cousin', 'charm', 'odd', 'wrong'].includes(h.kind) ? (h.other ?? this.#anybody(h)) : (h.one ?? this.#anybody(h)), h, n: h.node }; // prettier-ignore
         if (h.seat2) yield { key: `other ${h.id}`, at: h.seat2, name: h.other, h, n: h.node };
       }
       if (h.kind === 'copied' && h.did !== 'send' && h.at) yield { key: `child ${h.id}`, at: h.at, name: h.other, h, n: h.node, child: true }; // prettier-ignore
@@ -304,7 +305,9 @@ export class Happenings {
   #slain({ h, n, them, name }) {
     if (h.over || h.gone) return;
     const N = this.trade.node[n],
-      p = this.trade.needs.people.person(them ? h.who : ['cousin', 'odd'].includes(h.kind) ? h.q : h.a);
+      p = this.trade.needs.people.person(
+        them ? h.who : ['cousin', 'odd', 'wrong'].includes(h.kind) ? h.q : h.a,
+      );
     h.gone = true;
     this.H.ends(h, 'gone');
     if (p) p.gone = 'dead';
@@ -581,6 +584,7 @@ export class Happenings {
         odd: h.kind === 'odd' && `${cap(whole(h, 'you'))}.`,
         fond: h.did ? `A ${w.name} goes with you. It eats a little of what you carry.` : `A ${w.name} has begun to follow you.`,
         found: h.did === 'keep' ? `You have ${w.thing} that was somebody’s.` : `You have asked round whose ${w.name} it is.`,
+        wrong: h.did ? null : `${w.other} says that it was not ${w.of}.`,
         cousin: h.did && `In ${w.home} they think that you are ${w.lost}.`,
         copied: h.did !== 'send' && `${w.other} does everything that you do.`,
         saying: `They have made a saying out of something you said: “${w.say}”`,

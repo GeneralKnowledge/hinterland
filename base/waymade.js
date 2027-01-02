@@ -13,6 +13,7 @@
 import { wet } from './climate.js';
 import { YEAR } from './world.js';
 import { GOODS } from './everyday.js';
+import { roles, somebody } from './roles.js';
 import { AFTER, ROAD, TOLD, felt, food, hands, mate, stranger, writes, you } from './encounters.js';
 
 const { floor, max, min } = Math,
@@ -102,8 +103,10 @@ function fact(H, e) {
     s = has({ tags: K[0] }, 'place') ? null : e.name,
     c = whole(K[2]);
   if ((K[1] && !place(at)) || /\?|undefined/.test(c) || (s !== null && typeof s !== 'string')) return null;
-  const G = typeof e.by === 'string' && has({ tags: K[0] }, 'by') ? trade.gang(e.kind === 'sworn' ? e.to : e.by) : null;
-  return { id: e.id, kind: e.kind, day: e.day, tags: K[0], c, s, at, where, mine: e.by === 'you' && has({ tags: K[0] }, 'by'), ...(K[3] && { o: whole(K[3]) }), ...(G && { gang: G.id, boss: G.boss }) }; // prettier-ignore
+  const o = roles(e),
+    p = [o.hit, o.actor, o.gets].find(x => x?.name === s && typeof x.id === 'string' && somebody(x.id))?.id,
+    G = typeof e.by === 'string' && has({ tags: K[0] }, 'by') ? trade.gang(e.kind === 'sworn' ? e.to : e.by) : null;
+  return { id: e.id, kind: e.kind, day: e.day, tags: K[0], c, s, ...(s && p && { p }), at, where, mine: e.by === 'you' && has({ tags: K[0] }, 'by'), ...(K[3] && { o: whole(K[3]) }), ...(G && { gang: G.id, boss: G.boss }) }; // prettier-ignore
 } // prettier-ignore
 // What somebody else is in it for: they have met before.
 function again(H, e, p) {
@@ -116,7 +119,11 @@ function again(H, e, p) {
 // ---------------------------------------------------------------- who comes
 // { k(f): how likely, who(H, p, n, f): { q, other, home } or null, and what else it brings along }
 const of = q => q && { q: q.id, other: q.name, home: q.node },
-  known = (H, f) => (f.at ? H.people(f.at) : []).find(q => q.name === f.s && !q.gone),
+  // by who they are, where the deed says so; two of a place may have the same name
+  known = (H, f) =>
+    (f.p !== undefined ? [H.person(f.p)] : f.at ? H.people(f.at) : []).find(
+      q => q && q.name === f.s && !q.gone,
+    ),
   not = (p, o) => o && o.q !== p.id && o;
 const ROLES = {
   // the one it happened to
@@ -692,6 +699,15 @@ const TRUTH = {
   'how poor': ['“They had all come out to the gate,” says {other}. “They looked into the cart. One of them looked underneath it, to be sure.”', '“I have been practising how one comes home,” says {other}. “One holds the head like this. But they look at the hands.”'],
   'how unheard': ['“There is a chair there on which one waits,” says {other}. “It has been sat on so much that one slides off. I think that is what it is for.”', '“They wrote it down,” says {other}. “I saw it when I went out. They had written: somebody was here.”'],
   'how blamed': ['“The thing is that I would have liked some,” says {other}. “I did not take it. But when they asked, I thought of that, and I went red.”'],
+  // the same, from somebody it did not happen to
+  'told hurt': ['“They carried {S} as one carries a cupboard,” says {other}. “Somebody said: mind the corner. There are no corners on a road.”', '“{S} says that it is nothing,” says {other}. “{S} says so every time, before I have asked.”'],
+  'told robbed': ['“{S} told me that they were quite polite,” says {other}. “{S} has told me that four times.”', '“What did they want with the spoon?” says {other}. “{S} understands about the coin. But there was a spoon.”'],
+  'told shame': ['“They all stood at their doors,” says {other}. “I stood at mine. I did not know where to look, and so I looked.”', '“{S} says good morning to each of them now,” says {other}. “Every day, every door. Nobody knows what to do about it.”'],
+  'told theft': ['“They have counted it twice,” says {other}. “{S} stood next to them while they counted. I saw that.”', '“{S} did not even want it, I think,” says {other}. “One goes past a thing three times, and then one has it.”'],
+  'told vow': ['“{S} said it in front of everybody,” says {other}. “There was bread, and somebody had just sat down. One cannot take it back then.”', '“{S} does not even know how one does it,” says {other}. “There is a knife. It has cut a good many onions.”'],
+  'told poor': ['“We had all come out to the gate,” says {other}. “We looked into the cart. I am the one who looked underneath it.”', '“{S} has been practising how one comes home,” says {other}. “I have seen it, behind the barn. One holds the head like this.”'],
+  'told unheard': ['“There is a chair there on which one waits,” says {other}. “{S} told me about the chair. About the rest {S} has not told me.”', '“They wrote it down,” says {other}. “It says there: somebody was here. That was {S}.”'],
+  'told blamed': ['“The thing is that {S} would have liked some,” says {other}. “That is all it was. And {S} went red, and they saw it.”'],
   none: ['“What more is there?” says {other}. They go through it once more, to see. “No,” they say. “That was all of it. It is not very much, is it?”', '“Nobody has asked me that,” says {other}. “They ask whether it hurt, and then they say what happened to their cousin.”', 'You ask how it was, and they tell you, and it is the same as before, only with the weather in it.'],
 }; // prettier-ignore
 
@@ -833,7 +849,7 @@ const openKey = h => (h.role === 'own' && has(h.f, 'alive') ? 'own alive' : h.ro
   wantKey = h =>
     h.want === 'coin' && has(h.f, 'dead') && h.role === 'own' ? 'coin dead' : h.want === 'word' && h.role === 'self' ? 'word self' : h.want === 'word' && h.role === 'like' ? 'word like' : h.want === 'know' && has(h.f, 'gone') ? 'know gone' : h.want === 'ear' && h.role === 'back' ? 'ear back' : h.want, // prettier-ignore
   // what comes out when one asks: what they were hiding, or else how such a thing is
-  truth = h => (h.hides === 'fault' && has(h.f, 'gone', 'ill') ? `fault ${has(h.f, 'ill') ? 'ill' : 'gone'}` : (h.hides ?? (['did', 'like', 'back', 'has', 'owes'].includes(h.role) ? 'none' : (h.f.tags.split(' ').map(t => `how ${t}`).find(t => t in TRUTH) ?? 'none')))), // prettier-ignore
+  truth = h => (h.hides === 'fault' && has(h.f, 'gone', 'ill') ? `fault ${has(h.f, 'ill') ? 'ill' : 'gone'}` : (h.hides ?? (['did', 'like', 'back', 'has', 'owes'].includes(h.role) ? 'none' : (h.f.tags.split(' ').map(t => (['own', 'saw'].includes(h.role) && `told ${t}` in TRUTH ? `told ${t}` : `how ${t}`)).find(t => t in TRUTH) ?? 'none')))), // prettier-ignore
   comes = h => (['back', 'has'].includes(h.role) ? h.role : h.stance),
   answer = (h, k) => SAYS[k][h.hides] ?? SAYS[k][h.role] ?? SAYS[k].says;
 // Every place where a sentence is drawn for h: [name, the sentences].

@@ -6,6 +6,7 @@
 // A line that makes something happen calls the door of whoever owns that, and passes the deed on, so that what follows names it (why). Each has a
 // chance, or a reason in the people concerned, to come to nothing; and each is bounded by what it calls (a plea in forty days, one trouble to a band).
 import { whys } from './ledger.js';
+import { roles } from './roles.js';
 import { AFTER } from './happens.js';
 const { min, max, round, hypot } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v));
@@ -285,7 +286,7 @@ const TABLE = {
   // gone from next door: those who lost them ask after them, or put up with it and think their own thoughts of the people there
   'helped themselves'(T, e, n) {
     if (T.needs && small(T) < 0.6) return void T.needs.turn(e);
-    const [id] = T.some(e.node, 1);
+    const id = e.saw?.[0] ?? T.some(e.node, 1)[0]; // whoever saw it minds it most
     if (T.owns.taken({ by: e.by, to: id, what: e.what, n: e.n, why: e.id, saw: e.quiet ? [] : [id] })) return;
     T.lives.happened({ who: T.some(e.node, 1), thing: 'what was taken', did: 'lost', loss: 0.15, wrong: 0.2, place: n.name }); // prettier-ignore
   },
@@ -392,6 +393,7 @@ const TABLE = {
     if (c.by !== e.by) {
       if (mover && !mover.gone && small(T) < 0.25 + 0.5 * mover.care)
         return void T.note('owned to it', n, { node: e.node, to: e.to, what: e.what, n: e.n, by: c.by, name: c.name, of: e.name, gift: c.kind === 'gave away', why: [e.id], w: 0 }); // prettier-ignore
+      T.evidence.blames({ kind: 'blame', node: e.node, e, of: { id: e.by, name: e.name }, did: { id: c.by, name: c.name }, harm: [c.id], saw: c.saw ?? [], good: e.what }); // prettier-ignore
       return void T.lives.happened({ who: [e.by], thing: `the ${e.what} from ${n.name}`, did: 'was blamed', wrong: 0.5, place: T.node[e.to]?.name }); // prettier-ignore
     }
     if (small(T) < 0.5) {
@@ -487,8 +489,8 @@ function hush(T, n, days, k, why) {
 
 const LATE = 2, // days after which a whole place makes nothing of a deed any more
   FAR = 4000, // metres
-  // the lines about what is somebody's own, and who it is in the deed
-  OWN = { 'horse stolen': 'to', 'horse killed': 'to', 'looked in the bags': 'to', 'never paid back': 'mind', 'paid back': 'mind', 'owned to it': 'by' }; // prettier-ignore
+  // the lines about what is somebody's own, and who of those in the deed (roles.js) it is
+  OWN = { 'horse stolen': 'owner', 'horse killed': 'owner', 'looked in the bags': 'owner', 'never paid back': 'gets', 'paid back': 'gets', 'owned to it': 'actor' }; // prettier-ignore
 export class Follows {
   constructor(trade) {
     this.trade = trade;
@@ -521,9 +523,10 @@ export class Follows {
   #hears(e) {
     const f = TABLE[e.kind],
       T = this.trade,
-      own = OWN[e.kind];
+      own = OWN[e.kind],
+      whose = own && roles(e)[own]?.id;
     if (!f) return;
-    if (own && T.owns?.away(e[own])) return this.waits(e[own], { e: { ...e } });
+    if (own && T.owns?.away(whose)) return this.waits(whose, { e: { ...e } });
     const done = (this.s.answered[e.kind] ??= []);
     if (done.includes(e.id) || (!own && e.day < T.day - LATE)) return;
     done.push(e.id);

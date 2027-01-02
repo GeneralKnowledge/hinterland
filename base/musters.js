@@ -181,7 +181,7 @@ export class Musters {
       p.men.push(...men);
       p.count = p.men.length;
       (p.took ??= {})[p.to] = k;
-      if (k) trade.note('taken for the army', n, { by: p.side, to: p.to, n: k, name: p.men.at(-1).n, why: because(p.why), w: 1 }); // prettier-ignore
+      if (k) trade.note('taken for the army', n, { by: p.side, to: p.to, n: k, name: p.men.at(-1).n, ...trade.residents.soul(p.men.at(-1)), why: because(p.why), w: 1 }); // prettier-ignore
       p.wait = 6; // they say goodbye
     }
     const next = p.asks.shift(),
@@ -297,7 +297,7 @@ export class Musters {
       lost = Object.entries(lives.s.past ?? {}).filter(([i, o]) => o.why === 'levy' && o.home === town && !o.at && !there.has(i)).slice(0, n); // prettier-ignore
     for (const [i] of lost) residents.mourns(i, 'war');
     trade.s.nodes[town].how = 'war';
-    trade.note('did not come home', trade.node[town], { by: p.side, to: town, n, k: back, name: lost[0]?.[1].name, why: because(p.why), w: n > 3 ? 3 : 2 }); // prettier-ignore
+    trade.note('did not come home', trade.node[town], { by: p.side, to: town, n, k: back, name: lost[0]?.[1].name, soul: lost[0]?.[1].was, why: because(p.why), w: n > 3 ? 3 : 2 }); // prettier-ignore
   }
   // Nobody of them is left, or they have run from a camp that is no more.
   lost(p) {
@@ -330,7 +330,7 @@ export class Musters {
     const p = trade.out('rider', x, seat, { men: [trade.man(2)], to: at, host: host.id, order, dark: true });
     if (!p) return null;
     S.men--;
-    p.why = trade.note('sent word', seat, { by: x, to: at, what: order.what, node: order.to, name: p.men[0].n, why: because(why ?? trade.s.war?.e), w: 1 })?.id; // prettier-ignore
+    p.why = trade.note('sent word', seat, { by: x, to: at, what: order.what, node: order.to, name: p.men[0].n, soul: p.men[0].i, why: because(why ?? trade.s.war?.e), w: 1 })?.id; // prettier-ignore
     return p;
   }
   // An army has come to the end of what it was told. It stands there, and one of them goes home to say so.

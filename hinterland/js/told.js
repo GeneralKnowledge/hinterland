@@ -10,6 +10,7 @@ import { words as holds } from 'base/ownroom.js';
 import { says, except, rule, WENT, SERVES, BADGES } from 'base/folkways.js';
 import { toldOf } from 'base/encounters.js';
 import { CREATURES, THINGS } from 'base/happens.js';
+import { GIFTS as KEPT } from 'base/kept.js';
 import { whole } from 'base/oddly.js';
 import { land } from 'base/faraway.js';
 const who = (id, name) => (id === 'you' ? 'you' : id ? name(id) : 'nobody knows who'),
@@ -325,6 +326,8 @@ export function told(e, name, when) {
       return up(
         `${by} struck ${e.name} in ${to}, ${e.seen ? 'in front of everybody' : 'where nobody saw it'}.`,
       );
+    case 'struck again':
+      return up(`${by} did not leave it at one blow, in ${to}. ${e.name} was beaten${e.seen ? ', and nobody stepped in' : ''}.`); // prettier-ignore
     case 'asked round':
       return up(`${e.by}, ${e.what} of ${to}, went to see the others, one at a time, about ${e.name}.`);
     case 'rose and lost':
@@ -354,7 +357,9 @@ export function told(e, name, when) {
     case 'hungry':
       return up(`${name(e.to)} was going hungry.`);
     case 'drove all the same':
-      return up(`everybody in ${name(e.by)} said the road was bad, and ${e.name} drove all the same.${e.trips > 9 ? ` They had done it ${e.trips} times.` : ''}`);
+      return up(
+        `everybody in ${name(e.by)} said the road was bad, and ${e.name} drove all the same.${e.trips > 9 ? ` They had done it ${e.trips} times.` : ''}`,
+      );
     case 'road given up':
       return up(`${e.name} of ${name(e.by)} would not take the road any more.`);
     case 'sickness':
@@ -587,7 +592,9 @@ export function told(e, name, when) {
         `in ${to} nobody has to do any more as people do who ${WAYS[e.what]?.seen ?? 'come from far away'}. ${e.name} does not care for it.`,
       );
     case 'hoard found':
-      return up(`${by} opened a shed in ${to}, and ${e.name} had been keeping grain in it.`);
+      return up(
+        `${by} opened a shed in ${to}, and ${e.name ?? 'somebody who is gone'} had been keeping grain in it.`,
+      );
     case 'thief found':
       return up(`${by} opened a shed in ${to}, and it was full of what ${e.name} had stolen.`);
     case 'arms missing':
@@ -767,7 +774,7 @@ export function told(e, name, when) {
         `${e.one ? `${by} ${e.was ? 'has thought better of it' : 'has settled it'}` : `among ${by} it is so from now on`}: ${says(e.what, { is: e.how, of: e.of, did: e.did })}.`,
       );
     case 'made an exception':
-      return up(`among ${by} there is now an exception, ${except(e.what, { but: { of: e.of, is: e.how }, of: e.of, did: e.did })}.`); // prettier-ignore
+      return up(`among ${by} there is now an exception ${except(e.what, { now: 1, but: { of: e.of, is: e.how }, of: e.of, did: e.did })}.`); // prettier-ignore
     case 'found it':
       return up(`${by} went looking for ${e.what}, for ${e.n} days, and found it.`);
     case 'never found it':
@@ -985,6 +992,34 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.name} of ${to} looked out in the night and saw something go over the wall.${e.looks?.length ? ` ${said(e.looks)}` : ''}`); // prettier-ignore
     case 'hit it':
       return up(`they sat up for it in ${to}, and ${e.name} hit it. It went down, and then it was gone.`);
+    // a few things that stay the same thing (base/kept.js)
+    case 'left to them':
+      return up(`${piece(e)} that was ${e.of}’s is with ${me(e, name)} now.`);
+    case 'still has it':
+      return up(`${me(e, name)} still has ${piece(e)}. ${e.how === 'left' ? `${e.of} left it behind` : `It was from ${e.of}`}${e.gone ? `, and ${e.of} has been gone for a good while` : ''}.`); // prettier-ignore
+    case 'would not sell it':
+      return up(`${e.other} offered ${me(e, name)} coin for ${piece(e)}. It had been ${e.of}’s, and it is where it was.`); // prettier-ignore
+    case 'sold it on':
+      return up(`${me(e, name)} sold ${piece(e)} to ${e.other}${e.dear ? `. It had been ${e.dear}’s, and there was nothing in the house` : ''}.`); // prettier-ignore
+    case 'knew it again':
+      return up(`${e.name}${e.from === e.node ? '' : ` of ${name(e.from)}`} saw ${piece(e)} at ${e.of}’s in ${name(e.node)}, and knew it: ${e.own ? 'it had been their own' : `it had been ${e.whose}’s`}. ${WHENCE[e.how]?.(e) ?? `${e.name} did not say anything.`}`); // prettier-ignore
+    // somebody is blamed for what another did, and what comes of that (base/evidence.js)
+    case 'laid at their door':
+      return up(`in ${to} they have counted, and put all of it down to ${e.name}: ${e.n === 1 ? 'one night' : `${e.n} nights`}${e.dead ? `, and ${e.dead === 1 ? 'one' : e.dead} dead` : ''}.`); // prettier-ignore
+    case 'doubted it':
+      return up(`${me(e, name)} ${you(e, 'say', 'says')} that it was not ${e.of}. ${DOUBTS[e.how]?.(e, e.by === 'you' ? 'You' : e.name) ?? DOUBTS.near(e, e.name)}`); // prettier-ignore
+    case 'asked about it':
+      return up(`${me(e, name)} went from door to door in ${to} and asked after ${e.of}. ${e.other ? `${e.other} knew something.` : 'Nobody had seen anything. They had a great deal to do that day.'}`); // prettier-ignore
+    case 'kept it to themselves':
+      return up(`${me(e, name)} ${you(e, 'know', 'knows')} that it was not ${e.of}, and ${{ dear: 'who it was, and has known them for a long time', fear: 'who it was, and bars the door now', rest: 'has decided that nobody has asked' }[e.how] ?? 'has not said so'}.`); // prettier-ignore
+    case 'said it to their face':
+      return up(`${me(e, name)} said to ${e.other === e.name ? `the other ${e.other}` : e.other} that it had been ${e.other} and not ${e.of}. ${{ owned: `${e.other} sat down.`, denied: `${e.other} asked who else had been told.`, wrong: `It had not been ${e.other} either.` }[e.did]}`); // prettier-ignore
+    case 'owned up to it':
+      return up(`${me(e, name)} said in ${to} that it had not been ${e.of}. ${e.by === 'you' ? 'You' : e.name} would know.`); // prettier-ignore
+    case 'would not hear it':
+      return up(`${me(e, name)} stood up in ${to} and said that it was not ${e.of}. They had settled that already.`); // prettier-ignore
+    case 'their name was cleared':
+      return up(`in ${to} they say now that it was not ${e.name}${OVER_IT[e.about]?.(e) ?? ''}. ${e.of ? `It was ${e.of}.` : 'Who it was, nobody can say.'}`); // prettier-ignore
     case 'it was a man':
       return up(`what came to ${to} at night lies dead, and it is a man. It is ${e.name}${e.from ? `, who left ${name(e.from)} for the forest` : ''}, with ${e.what} on a strip of leather round the hand.`); // prettier-ignore
     case 'made a claw':
@@ -1215,11 +1250,11 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
       return up(`${e.name} would not pay ${e.of} of ${name(e.node)} for what ${e.who} had done.`);
     // shops that outlive whoever works in them (shops.js, and street/rules.js by the same words)
     case 'took over the shop':
-      return up(`${e.name} has the ${SHOP(e.what)} of ${e.of} in ${name(e.node)} now${{ child: ', as a child of the house', apprentice: ', and learned it there', partner: ', after years of working there side by side', spouse: ', and had been married to it all along', kin: ', being of the same family', buyer: ', and paid for it' }[e.as] ?? ''}${e.how === 'retired' ? `. ${e.of} sits by the door` : ''}.`); // prettier-ignore
+      return up(`${e.name} has the ${SHOP(e.what)} of ${e.of} in ${name(e.node)} now${{ child: ', as a child of the house', apprentice: ', and learned it there', partner: ', after years of working there side by side', spouse: ', and had been married to it all along', kin: ', being of the same family', buyer: ', and paid for it' }[e.as] ?? ''}${e.early ? '. It is too early for it, and there was nobody else' : ''}${e.how === 'retired' ? `. ${e.of} sits by the door` : ''}.`); // prettier-ignore
     case 'closed the shop':
-      return up(`the ${SHOP(e.what)} of ${e.name} in ${name(e.node)} is shut${{ 'no custom': '. There was not enough to do for it', nobody: '. There was nobody to go on with it', 'nobody could': '. Nobody who was left knew how it is done' }[e.for] ?? ''}.`); // prettier-ignore
+      return up(`the ${SHOP(e.what)} of ${e.name} in ${name(e.node)} is shut${{ 'no custom': '. There was not enough to do for it', 'nothing to work with': '. There was nothing to be had to work with', nobody: '. There was nobody to go on with it', 'nobody could': '. Nobody who was left knew how it is done' }[e.for] ?? ''}.`); // prettier-ignore
     case 'opened a shop':
-      return up(`${e.name} has opened ${a(SHOP(e.what))} in ${name(e.node)}.`);
+      return up(`${e.name} has opened ${a(SHOP(e.what))} in ${name(e.node)}${e.called ? `, at ${e.called}’s, as they still say` : ''}${e.was ? `, where there was ${a(SHOP(e.was))}` : ''}${e.years ? `. It had been shut for ${e.years === 1 ? 'a year' : `${e.years} years`}` : ''}.`); // prettier-ignore
     case 'took over the boat':
       return up(`${e.name} in ${name(e.node)} looks after ${e.of ? `the boat of ${e.of}, who is away` : 'a boat that nobody had any more'}${e.what ? ', or what the sea has left of it' : ''}.`); // prettier-ignore
     case 'left with the debt':
@@ -1247,6 +1282,26 @@ return up(`${by} has asked ${to} to ${{ guard: 'stand guard there by night', bur
 // The one it came to: 'Hild of Oxlow', or 'Hild' where the place is said anyway.
 const me = (e, name, at = true) => (e.by === 'you' ? 'you' : at ? `${e.name} of ${name(e.node)}` : e.name),
   you = (e, a, b) => (e.by === 'you' ? a : b);
+// One of the few things that stay the same thing, and what whoever has it answers when they are asked where it is from: what they know, which is not much.
+const piece = e => (e.called ? `${e.called}, which is a sword,` : ((THINGS[e.what] ?? KEPT[e.what])?.one ?? 'something')), // prettier-ignore
+  WHENCE = {
+    given: e => `It had been a present, said ${e.of}.`,
+    left: e => `${e.of} had it from somebody who is dead, and had never asked.`,
+    sold: e => `${e.of} had paid for it, and knew no more than that.`,
+    found: e => `${e.of} had found it, and had wondered.`,
+    'brought back': e => `Somebody had brought it, said ${e.of}.`,
+    'nobody knows': e => `${e.of} could not say where it was from.`,
+  };
+// What makes somebody think that it was not the one who was blamed, and what it had been about.
+const DOUBTS = {
+    again: e => (e.n > 1 ? `It has come again since, ${e.n} times.` : 'It has come again since.'),
+    hit: (e, who) => `${who} struck it once and ${who === 'You' ? 'know' : 'knows'} where, and ${e.of} had no such mark.`,
+    saw: (e, who) => `${who} saw who it was.`,
+    near: (e, who) => `${who} stood near enough to see their face when they were asked.`,
+    told: () => 'Somebody said so who ought to know.',
+    asked: () => 'They have gone about and asked.',
+  },
+  OVER_IT = { rope: e => `, who was hanged over the ${e.good}`, verdict: e => `, over the ${e.good}`, blame: e => ` who had the ${e.good}`, claw: () => ' who came at night, or not every time' }; // prettier-ignore
 const of = (e, name, k = 'node') => `${e.name} of ${name(e[k])}`;
 function larder(e, name, up) {
   const many = GOODS[e.what].many,

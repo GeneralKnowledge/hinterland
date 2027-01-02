@@ -9,13 +9,20 @@ import { CUSTOMS } from '../lives/feasts.js';
 
 export const YEAR = 96;
 const SEASON = ['autumn', 'winter', 'spring', 'summer'],
-  SMALL = 'no one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+  SMALL =
+    'no one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
+      ' ',
+    );
 const TENS = ',,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',');
-export const num = n => SMALL[n] ?? (n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + SMALL[n % 10] : '') : String(n)),
+export const num = n =>
+    SMALL[n] ?? (n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + SMALL[n % 10] : '') : String(n)),
   many = (n, a, b = a + 's') => `${n === 1 ? (/^[aeiou]/.test(a) ? 'an' : 'a') : num(n)} ${n === 1 ? a : b}`,
   times = n => ({ 1: 'once', 2: 'twice' })[n] ?? `${num(n)} times`,
   up = s => s[0].toUpperCase() + s.slice(1),
-  join = l => l.flatMap((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', ...[x].flat()]).filter(x => x !== '');
+  join = l =>
+    l
+      .flatMap((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', ...[x].flat()])
+      .filter(x => x !== '');
 // The same answer for the same thing, always.
 export function lot(...of) {
   let h = 2166136261;
@@ -89,7 +96,8 @@ export class Scribe {
   name(p, line = null) {
     const r = this.get(p),
       two = (this.same.get(r.name) ?? []).filter(q => q !== p);
-    if (r.line && r.line !== line && this.met.has(p) && two.some(q => this.line(q) !== r.line)) return `${r.name} ${r.line}`;
+    if (r.line && r.line !== line && this.met.has(p) && two.some(q => this.line(q) !== r.line))
+      return `${r.name} ${r.line}`;
     const twin = two.filter(q => this.line(q) === r.line);
     if (twin.length) {
       const l = [...twin, p].sort((x, y) => this.get(x).born - this.get(y).born || +x.slice(1) - +y.slice(1));
@@ -104,7 +112,10 @@ export class Scribe {
   }
   head(h, day = this.b.day) {
     const l = this.w.people.filter(p => p.homes.some(x => x.who === h && x.from <= day && (x.until === null || x.until >= day))); // prettier-ignore
-    return l.sort((x, y) => (this.age(y.id, day) > 68) - (this.age(x.id, day) > 68) || x.born - y.born)[0]?.id ?? null;
+    return (
+      l.sort((x, y) => (this.age(y.id, day) > 68) - (this.age(x.id, day) > 68) || x.born - y.born)[0]?.id ??
+      null
+    );
   }
   // A household, or somebody, as the person it is about.
   person(id, day) {
@@ -313,7 +324,16 @@ export class Scribe {
       refusedhome: () => [s(e.to), ' asked again, and ', o(e.by), ' said no again'],
       theft: () => [S, ` took from `, O, ` again, ${this.what(e)} this time`],
     }; // prettier-ignore
-    return (again && AGAIN[e.kind]?.()) || (T[e.kind]?.() ?? WORDS[e.kind]?.(e).map((x, i) => (x === 'S' ? (i ? o(e.by) : S) : x === 'O' ? (i ? O : s(e.to)) : x)).filter(x => x !== '') ?? null);
+    return (
+      (again && AGAIN[e.kind]?.()) ||
+      (T[e.kind]?.() ??
+        WORDS[e.kind]?.(e)
+          .map((x, i) =>
+            x.who ? o(x.who) : x === 'S' ? (i ? o(e.by) : S) : x === 'O' ? (i ? O : s(e.to)) : x,
+          )
+          .filter(x => x !== '') ??
+        null)
+    );
   }
 }
 
@@ -381,7 +401,8 @@ export class Page {
     this.met.add(p);
     let text = S.name(p, this.line);
     if (!first) return [{ id: p, text }];
-    if (r.line && r.line !== this.line && S.met.has(p) && !text.endsWith(r.line)) text = `${r.name} ${r.line}`;
+    if (r.line && r.line !== this.line && S.met.has(p) && !text.endsWith(r.line))
+      text = `${r.name} ${r.line}`;
     const n = S.nicks(p, day)[0];
     return n && as === 's' ? [{ id: p, text }, `, whom they call ${n.text},`] : [{ id: p, text }];
   }

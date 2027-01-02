@@ -276,7 +276,7 @@ export class Tavern {
     // a grudge is what is left of the last time these two fought
     const last = f.why === 'grudge' ? this.#fights(f.a, f.b).at(-1) : f.why === 'plate' ? f.e : null,
       n = this.at,
-      e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), what: f.why, ...(f.n ? { n: f.n } : {}), why: because(last), w: 0 }); // prettier-ignore
+      e = works.trade.note('tavern fight', n, { node: works.node, who: this.name(W.i), of: this.name(L.i), roles: this.souls(W.i, L.i), what: f.why, ...(f.n ? { n: f.n } : {}), why: because(last), w: 0 }); // prettier-ignore
     if (e) for (const i of s.night.who) s.folk[i].know.push([e.id, -2, s.night.day]); // they were there
     s.log.push({ day: s.night.day, a: f.a, b: f.b, why: f.why, won: w, seen, e: e?.id });
     if (L.grudge[W.i] > RIVAL) this.#rivals(L, W, s.night.day);
@@ -297,7 +297,7 @@ export class Tavern {
     // in the list before it is written, for what follows of it is decided while it is being written; its number once it is
     const r = { a: a.i, b: b.i, day };
     s.rivals = [...s.rivals, r].slice(-6);
-    r.e = works.trade.note('rivals', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), n: this.#fights(a.i, b.i).length, why: because(...this.#fights(a.i, b.i).slice(-3)), w: 1 })?.id ?? null; // prettier-ignore
+    r.e = works.trade.note('rivals', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), roles: this.souls(a.i, b.i), n: this.#fights(a.i, b.i).length, why: because(...this.#fights(a.i, b.i).slice(-3)), w: 1 })?.id ?? null; // prettier-ignore
   }
   // the two of that deed: the one with that number, or the one that is being written now
   #pair(e) {
@@ -332,11 +332,15 @@ export class Tavern {
       delete p.grudge[q.i];
     }
     s.rivals = s.rivals.filter(o => o !== r);
-    return works.trade.note('made up', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), why: because(e.id), w: 1 }); // prettier-ignore
+    return works.trade.note('made up', this.at, { node: works.node, who: this.name(a.i), of: this.name(b.i), roles: this.souls(a.i, b.i), why: because(e.id), w: 1 }); // prettier-ignore
   }
   // Names belong to the city, which says what each of them is called.
   name(i) {
     return this.names?.(i) ?? `a guest`;
+  }
+  // Two of them in a deed (roles.js). They come and go here and are in no other book, so they are the place and a number.
+  souls(a, b) {
+    return { actor: `guest:${this.works.node}:${a}`, hit: `guest:${this.works.node}:${b}` };
   }
 
   // ---------------------------------------------------------------- whoever is playing

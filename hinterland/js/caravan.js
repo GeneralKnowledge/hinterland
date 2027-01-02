@@ -108,10 +108,10 @@ export class Caravan {
         G.men.length < 2 ||
         trade.jobs?.s.list.some(j => j.stage === 'yours' && j.gang === M.by) || // you have promised that pile to somebody (doers.js)
         s.nodes[n.id].folk < 6 ||
-        M.told ||
+        g.st.book.carts?.includes(M.id) ||
         (busy && !busy.over && Math.hypot(busy.wx - M.x, busy.wz - M.z) < 40)
       )
-        continue; // M.told: this cart has had its story; what is over does not come back
+        continue; // the last of it: this cart has had its story; what is over does not come back
       const w = shares(n.x, n.z);
       l.push([
         D(n, g.st) * (w[WEALD] > 0.6 || w[VERDURE] > 0.6 ? 1 : 1.5) + 90 * (this.day - M.day),
@@ -156,7 +156,8 @@ export class Caravan {
         him = men.at(-1);
       if (!him || !at.buyer) delete at.bandit;
       if (at.captain) S.men -= 3; // they stand here, so they do not stand anywhere else
-      M.told = true;
+      // a deed is never changed: which of them have had their story is a list of its own
+      g.st.book.carts = [...(g.st.book.carts ?? []), M.id].slice(-30);
       this.all.put('caravan', {
         id: M.id,
         k: M.id,

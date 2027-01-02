@@ -135,6 +135,7 @@ export class Snowed {
       trade.alive(p).forEach((m, k) => {
         const driver = !k && p.kind === 'cart',
           known = driver && seller === m.n && !s.all.some(g => g.id === `trader:${p.from}:${m.n}`); // the same trader comes by again and again, but is not here twice
+        if (!known && s.all.some(g => g.id === `man:${m.i}`)) return; // they sit here already, and have been sent for with another cart
         this.#add({
           i: s.all.reduce((v, g) => max(v, g.i), REGULARS - 1) + 1,
           id: known ? `trader:${p.from}:${m.n}` : `man:${m.i}`,
@@ -146,7 +147,10 @@ export class Snowed {
           far,
           from,
           due: this.day + (far * (1 + s.deep) * (1 + 0.12 * k)) / PACE,
-          coin: trade.purses.take(p.from ?? inn.purse, driver ? 8 + floor(9 * this.r()) : 2 + floor(5 * this.r())),
+          coin: trade.purses.take(
+            p.from ?? inn.purse,
+            driver ? 8 + floor(9 * this.r()) : 2 + floor(5 * this.r()),
+          ),
         });
         if (known) this.#before(p.from, m.n);
       });

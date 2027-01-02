@@ -49,7 +49,7 @@ export class Dear {
   }
   #note(kind, o) {
     const { trade, seat, side } = this.court;
-    return trade.note(kind, trade.node[seat], { to: side, ...o });
+    return trade.note(kind, trade.node[seat], { to: side, ...this.court.names(o), ...o });
   }
   // What somebody of the court is to the people: 'ruler', 'mate', 'child', 'post', 'loved', or null.
   what(p) {

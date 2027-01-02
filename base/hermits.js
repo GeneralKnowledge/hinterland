@@ -78,7 +78,7 @@ export class Hermits {
     b.young ??= [];
     for (let k = 0; k < kids && b.young.length < 5; k++)
       b.young.push({ i: this.#number(b, day + k), n: this.trade.name('bands'), age: 5 + floor(12 * this.r()), since: floor(day) }); // prettier-ignore
-    const e = this.#note('lives with', b, { to: from?.id, name: m.n, other: one.n, ...(kids && { n: kids }), w: b.men.length < 4 ? 2 : 1, why: because(b.folk?.known?.why ?? b.ways.because.guests) }, day); // prettier-ignore
+    const e = this.#note('lives with', b, { to: from?.id, name: m.n, soul: m.i, other: one.n, ...(kids && { n: kids }), w: b.men.length < 4 ? 2 : 1, why: because(b.folk?.known?.why ?? b.ways.because.guests) }, day); // prettier-ignore
     this.trade.lives.happened({ day, id: e?.id, who: [one.i, m.i], thing: 'company', did: 'shared', good: 0.8, relief: 0.4, place: 'the camp' }); // prettier-ignore
     // two have to agree now about what one alone has settled; and whoever comes from people with ways of their own brings some of those
     this.bands.folkways.weds(b, from && !from.kind ? from : null, e, day);
@@ -124,7 +124,7 @@ export class Hermits {
     this.trade.lives.forget(m.i);
     const left = b.men.length,
       kids = left ? 0 : (b.young?.length ?? 0),
-      e = this.#note(left ? 'the first is dead' : 'died alone', b, { to: b.from, name: m.n, what, n: left || kids, how: first ? 'first' : 'one', ago: floor((day - m.since) / YEAR), w: first || !left ? 2 : 1, why: because(b.ways.because.guests) }, day); // prettier-ignore
+      e = this.#note(left ? 'the first is dead' : 'died alone', b, { to: b.from, name: m.n, soul: m.i, what, n: left || kids, how: first ? 'first' : 'one', ago: floor((day - m.since) / YEAR), w: first || !left ? 2 : 1, why: because(b.ways.because.guests) }, day); // prettier-ignore
     if (!left) {
       // whoever is not grown is taken in where people are (bands.js #end)
       this.bands.ends(b, null, e, true);

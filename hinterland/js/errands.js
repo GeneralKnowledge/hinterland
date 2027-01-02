@@ -420,6 +420,8 @@ class Waiting {
       name: st.coat ? 'a coat' : t.blade,
       w: 3,
     });
+    // and it is that sword from now on, whoever has it (base/kept.js)
+    if (!st.coat) this.trade.kept.add({ what: 'sword', called: t.blade, of: { name: t.lost }, to: { id: 'you' }, how: 'given', dear: 1 }); // prettier-ignore
     t.next = this.day + 12;
   }
 

@@ -8,6 +8,7 @@ import { shire } from 'weald/js/shire.js';
 import { sites as hamlets } from '../steading.js';
 import { on, said, CALLED, HOST } from '../meetings.js';
 import { LAKE } from '../lands.js';
+import { Reel, MARCH } from './siege.js';
 import { fallen } from 'base/snow.js';
 import { pomp } from 'base/pomp.js';
 
@@ -534,6 +535,12 @@ const MOMENTS = [
       { T: (g, w) => w.it.m.at[0], secs: 54, who: caller, at: where, far: 5, high: 8, side: 75, say: (g, { it }) => { const s = said(it.m, it.part(), it.h.name, it.v.name); return s ? `${it[s.by].name}: “${s.text}”` : ''; } }, // prettier-ignore
       { T: (g, w) => w.it.m.at[1] + 0.001, secs: 18, who: caller, at: where, far: 7, side: 150, say: (g, { it }) => `That was all. ${it.v.name} goes on, and ${it.h.name} has work to do.` }, // prettier-ignore
     ],
+  },
+  {
+    id: 'march',
+    title: 'The Order marches on a hedge of spears',
+    about: 'Ranks in white, a village with long spears, and a trebuchet that nobody has seen.',
+    flow: g => new Reel(g, 'order', MARCH),
   },
   {
     id: 'uprising',

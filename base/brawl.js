@@ -644,7 +644,8 @@ export class Brawl {
       if (comes && !((people.me?.().gear ?? GEAR.none) > GEAR.none)) f.fists = true;
       f.gear = f.fists
         ? GEAR.none
-        : [GEAR.spear, GEAR.pike, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) || o.gear in SHED
+        : [GEAR.spear, GEAR.pike, GEAR.sword, GEAR.tool, GEAR.mace, GEAR.bow].includes(o.gear) ||
+            o.gear in SHED
           ? o.gear
           : o.p.kit
             ? o.p.kit.gear
@@ -947,6 +948,7 @@ export class Brawl {
       jolt: f.jolt,
       blow: f.blow,
       caught: f.caught,
+      points: f.points,
       bow: w ? f.bow : null,
       once: f.mode === 'down' ? null : f.once,
       ward: w ? (f.steps ? f.steps.look.ward : f.ward) : null,

@@ -238,6 +238,7 @@ export class Battlefield {
         !m.iron &&
         !m.held &&
         !m.hangs &&
+        !m.ladder &&
         !this.#idles(m);
       const near = up && m.body;
       if (near && !m.near) {
@@ -246,6 +247,7 @@ export class Battlefield {
         m.lands = 0;
       }
       m.near = near;
+      m.points = m.post && m.gear === GEAR.pike ? this.#points(m) : undefined;
       if (!near && m.pain) ((m.pain = null), (m.flat = Math.min(m.flat ?? 0, 1.5)));
       if (m.near) fray.set(m.id, m);
       else fray.delete(m.id);
@@ -267,6 +269,7 @@ export class Battlefield {
           x: m.x,
           z: m.z,
           yaw: m.yaw,
+          lift: m.lift || undefined,
           man: m,
           exact: true,
           armed: true,
@@ -368,11 +371,23 @@ export class Battlefield {
     return M;
   }
   // One of those who fetch the wounded, with nobody to fetch and no enemy at hand: they stand about, or go where they mean to wait, like anybody.
+  // A hedge of pikes: the first rank has the butt at the knee and the point at the height of a chest, those behind hold theirs level over the shoulders before them. None lies quite
+  // as the next one does, and none keeps still.
+  #points(m) {
+    const t = this.battle.t,
+      h = m.hand,
+      row = m.post.row;
+    return [
+      0.16 * (h * 2 - 1) + 0.03 * Math.sin(t * 0.9 + h * 40),
+      [0.3, 0.17, 0.1, 0.08][row] + 0.09 * (((h * 7.3) % 1) - 0.5) + 0.025 * Math.sin(t * 1.3 + h * 70),
+      -1,
+    ];
+  }
   #idles(m) {
     if (m.mode !== 'fight') return false;
     // back out of the first row, for as long as nobody presses: they get their breath
     if (m.wall?.rests && m.post?.row && m.breath < 0.85 && !m.steps && !m.gives && !m.tug && !(m.flat > 0)) return Math.hypot(m.post.x - m.x, m.post.z - m.z) < 0.4; // prettier-ignore
-    if (m.serves) return Math.hypot(m.vx, m.vz) < 0.4;
+    if (m.serves) return !!m.stands.v || Math.hypot(m.vx, m.vz) < 0.4;
     if (!m.aid) return false;
     const { battle } = this,
       you = battle.you();
@@ -396,6 +411,7 @@ export class Battlefield {
     const mark = Math.floor(m.hand * 65000);
     if (m.pulls && m.mode === 'fight') return { ...m.pulls.look, bare: true, boarded: true };
     if (m.helps && m.mode === 'fight') return m.helps.looks?.[1] ?? runs(mark, { board: m.wear > 0 });
+    if (m.ladder) return { climbs: { at: (m.k * m.ladder.long) / 0.33, tilt: m.tilt }, boarded: m.wear > 0, bare: true }; // prettier-ignore
     if (m.serves && m.mode === 'fight') return { bare: true, ...m.serves.looks?.(m) };
     if (!m.takes && m.mode === 'fight') return waits(mark, this.battle.t, m.aid ? {} : { tired: 1 });
     const { battle } = this,
@@ -476,13 +492,28 @@ export class Battlefield {
         ) - m.lands;
       if (at < 0) at = 0;
     } else if (m.stung > 0) clip = 'hit-chest';
+    else if (gear === GEAR.pike && m.post && v < 0.5)
+      ((clip = 'spear-thrust'), (at = 0.2 + 0.05 * Math.sin(t)));
     else if (m.post && gear !== GEAR.pike) clip = v > 0.35 ? 'wall-walks' : 'wall';
     else if (v > 0.5)
-      clip = v > 2.2 ? (gear === GEAR.spear || gear === GEAR.pike ? 'polearm-run' : v > 3.6 ? 'sprint' : 'jog') : 'walk';
-    else clip = gear === GEAR.spear || gear === GEAR.pike ? 'polearm-idle' : gear === GEAR.none ? 'fighting-idle' : 'idle-sword';
+      clip =
+        v > 2.2
+          ? gear === GEAR.spear || gear === GEAR.pike
+            ? 'polearm-run'
+            : v > 3.6
+              ? 'sprint'
+              : 'jog'
+          : 'walk';
+    else
+      clip =
+        gear === GEAR.spear || gear === GEAR.pike
+          ? 'polearm-idle'
+          : gear === GEAR.none
+            ? 'fighting-idle'
+            : 'idle-sword';
     this.throng.add(
       m.x,
-      people.land.up(m.x, m.z),
+      people.land.up(m.x, m.z) + (m.lift ?? 0),
       m.z,
       m.yaw,
       o.tall,

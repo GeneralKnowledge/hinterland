@@ -17,6 +17,7 @@ import { Own, Spell, spellOf, piece, has } from './takes.js';
 import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
 import { drags, carries, grip, ducks } from './heaves.js';
+import { climbs, hefts } from './rungs.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -1000,6 +1001,8 @@ const STEPS = /^walk(?!-backwards)|^jog|^sprint|-run$/,
 // One body going from one thing to the next. show() is called once a frame with what they do now.
 const HOLDS = [
   ['braced', braced],
+  ['climbs', climbs],
+  ['hefts', hefts],
   ['hurt', hurt],
   ['crawls', crawls],
   ['curls', curls],
@@ -1140,7 +1143,7 @@ export class Mover {
           ? [0.2, 0.93, -0.3]
           : thrust || g > 0.3
             ? hand
-            : [0, 0.3, -0.95];
+            : (p.points ?? [0, 0.3, -0.95]);
     this.lie ??= [0, 1, 0];
     for (let i = 0; i < 3; i++) this.lie[i] += (to[i] - this.lie[i]) * (thrust ? 1 - Math.exp(-dt * 30) : k);
     const l = this.lays;
@@ -1151,7 +1154,7 @@ export class Mover {
   // kneel, lame. drags, lifts, bears, ducks { deep }: heaves.js. See brawl.js. braced { high, far, give, at }, hurt { face, asks, at }, crawls { legs, limp, at }, curls { head, limp }, sits {}: the poses
   // above; whoever asks also moves them. plays { name, t, ... }: a movement of acts.js; an Actor (acting.js) makes it; or { made: a pose, whole: it goes on from the one before by itself }.
   // mixes { kind, sore, ... }: their own way through key poses, medley.js. cut: 1 their right arm ends at the elbow, -1 the left.
-  // highstep: 0 to 1, they lift their feet over something.
+  // points: which way a spear goes that is held out at nobody yet. highstep: 0 to 1, they lift their feet over something.
   show(moves, p, v, dt, time, out, o) {
     if (p.piece) return moves.piece(out, o, p.piece);
     const [name, rate, far, level, use] = habit(p, v, time, moves.uses);
@@ -1170,7 +1173,12 @@ export class Mover {
     // something has got through to them, or they have been turned about by it: whatever they were doing is over
     const hit = !!p.jolt && p.jolt !== this.felt && !/^(shield|blade)$/.test(p.jolt.part) && p.jolt.force > 0.12,
       about = this.broken?.last && (p.fray || p.down) && !this.player?.now && Math.abs(Math.sin((p.yaw - this.broken.yaw) / 2)) > 0.24; // prettier-ignore
-    if ((hit || about || falls) && !p.dead && !p.plays?.whole && this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)) {
+    if (
+      (hit || about || falls) &&
+      !p.dead &&
+      !p.plays?.whole &&
+      this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)
+    ) {
       this.sw = null;
       this.held = this.back = 0;
       if (!(this.stay && p.once === this.did)) this.busy = 0;

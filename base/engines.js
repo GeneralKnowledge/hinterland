@@ -86,7 +86,8 @@ export function swing(kind, { weight = KINDS[kind].most, pin = 0.7, load = 'boul
         w * (fx * p[0] + fy * p[1]),
         l * (-q * Sx * k[0] - q * (G + Sy) * k[1]),
       ];
-    if (out) ((B[0] -= (I + M * s * s) * a * 0.5), (B[1] -= M * w * w * b * 0.5), (B[2] -= q * l * l * c * 2));
+    if (out)
+      ((B[0] -= (I + M * s * s) * a * 0.5), (B[1] -= M * w * w * b * 0.5), (B[2] -= q * l * l * c * 2));
     let d = solve(A, B);
     if (rests) {
       // it slides along the trough for as long as it would otherwise sink through it
@@ -136,7 +137,15 @@ function solve(A, B) {
 }
 // How far it gets, and how long it is on its way, to something `up` metres higher than where the engine stands.
 export function carries(S, up = 0) {
-  const o = { x: 0, y: S.y, z: -S.x, vx: 0, vy: S.vy, vz: -S.vx, kind: LOADS[S.load].n > 9 ? 'pebble' : 'stone' },
+  const o = {
+      x: 0,
+      y: S.y,
+      z: -S.x,
+      vx: 0,
+      vy: S.vy,
+      vz: -S.vx,
+      kind: LOADS[S.load].n > 9 ? 'pebble' : 'stone',
+    },
     h = 1 / 60;
   for (let t = 0; t < 20; t += h) {
     const was = [o.y, o.z];
@@ -182,7 +191,19 @@ export class Engines {
     this.fires = null; // ablaze.js, if anything burns
   }
   // yaw: which way it throws. pin: how flat (0.1) or high (0.8) they want it to go. ready: seconds until the first one.
-  add({ kind = 'trebuchet', x, z, yaw = 0, side = 1, load = 'boulder', pin = 0.5, aims = null, marks = false, ready = 0, shots = 1e9 }) {
+  add({
+    kind = 'trebuchet',
+    x,
+    z,
+    yaw = 0,
+    side = 1,
+    load = 'boulder',
+    pin = 0.5,
+    aims = null,
+    marks = false,
+    ready = 0,
+    shots = 1e9,
+  }) {
     const e = { id: this.list.length, kind, K: KINDS[kind], x, z, y: this.battle.up(x, z), yaw, side, load, pin, aims, marks, wait: ready, t: -1, S: null, shots, crew: [] }; // prettier-ignore
     this.list.push(e);
     return e;
@@ -205,7 +226,9 @@ export class Engines {
     return e;
   }
   #manned(e) {
-    return !e.crew.length || e.crew.filter(m => m.mode === 'fight' && m.serves === e).length > e.crew.length * 0.4;
+    return (
+      !e.crew.length || e.crew.filter(m => m.mode === 'fight' && m.serves === e).length > e.crew.length * 0.4
+    );
   }
   update(dt) {
     for (const e of this.list) this.#works(e, dt);
@@ -252,18 +275,18 @@ export class Engines {
   // They have thrown at that spot before today, and know how long a stone takes to it. Whether those who come will be there by then.
   #comes(e) {
     const secs = e.S.lets + e.S.secs,
-      R = 2.2;
+      R = 1.9;
     let now = 0,
       n = 0,
-      most = 0;
+      then = 0;
     for (const m of this.battle.men) {
       if (m.side === e.side || m.mode !== 'fight') continue;
       n++;
       if (hypot(m.x + m.vx * secs - e.aims.x, m.z + m.vz * secs - e.aims.z) < R) now++;
+      if (hypot(m.x + m.vx * (secs + 0.5) - e.aims.x, m.z + m.vz * (secs + 0.5) - e.aims.z) < R) then++;
     }
-    // the best moment is when as many are there as there will ever be: when it begins to be fewer
-    most = e.most = max(e.most ?? 0, now);
-    return n && now >= 3 && (now < most || now >= 11);
+    // the best moment is when as many are there as there will ever be: a little later it would be fewer
+    return n && now >= 3 && then < now;
   }
   #lets(e) {
     const { r } = this.battle,
@@ -315,9 +338,18 @@ export class Engines {
       } else flies(o, h, battle.air, 9);
       o.turn += (hypot(o.vx, o.vz) * h) / o.r;
       // a wall, a gate
-      if (battle.fort?.stops(o, X, Z)) {
+      const wall = battle.fort?.stops(o, o.x, o.z);
+      if (wall && !o.past) {
         if (o.load === 'fire') return this.#bursts(o);
         if (o.mass < 9) return false;
+        // it falls back from it, and there is dust
+        const in_ = o.vx * wall.nx + o.vz * wall.nz;
+        o.x = X;
+        o.z = Z;
+        o.vx -= 1.16 * in_ * wall.nx;
+        o.vz -= 1.16 * in_ * wall.nz;
+        o.vy *= 0.5;
+        this.onLands?.(o, -in_, true);
       }
       const g = battle.up(o.x, o.z);
       if (!o.rolls && o.y - o.r < g) {
@@ -338,7 +370,8 @@ export class Engines {
         const d = hypot(q.x - o.x, q.z - o.z),
           lies = q.mode === 'hurt' || q.mode === 'dead' || q.flat > 0 || q.sails,
           low = o.y - o.r - battle.up(q.x, q.z);
-        if (d > o.r + (lies ? 0.4 : WIDE) || low > (q.sails ? q.sails.h + 1 : lies ? 0.3 : TALL) || low < -2) continue;
+        if (d > o.r + (lies ? 0.4 : WIDE) || low > (q.sails ? q.sails.h + 1 : lies ? 0.3 : TALL) || low < -2)
+          continue;
         o.met.add(q);
         if (o.load === 'fire') return this.#bursts(o);
         if (this.#meets(o, q, d, low) === 'stops') return false;
@@ -371,7 +404,8 @@ export class Engines {
       part = at > 1.45 ? 'head' : at > 0.95 ? (graze > 0.6 ? 'arm' : 'chest') : graze > 0.5 || at < 0.5 ? 'leg' : 'belly', // prettier-ignore
       k = gives / v,
       // aside as well, when it does not take them in the middle
-      to = [o.vx * k + uz * side * graze * gives * 0.6, min(5, max(0.6, o.vy * k * 0.3 + 0.16 * gives)), o.vz * k - ux * side * graze * gives * 0.6]; // prettier-ignore
+      off = (side * graze * 0.6 + 0.5 * (battle.r() - 0.5)) * gives,
+      to = [o.vx * k + uz * off, min(6.5, max(0.6, o.vy * k * 0.3 + (0.08 + 0.17 * battle.r()) * gives)), o.vz * k - ux * off]; // prettier-ignore
     o.vx -= (to[0] * M) / o.mass;
     o.vz -= (to[2] * M) / o.mass;
     if (o.mass < 9) {
@@ -380,7 +414,8 @@ export class Engines {
     }
     if (q.mode === 'dead') return;
     this.count.struck++;
-    if (q.wall) ((q.wall.hit = (q.wall.hit ?? 0) + 1), (q.wall.hitAt = battle.t));
+    if (q.wall)
+      ((q.wall.hit = (q.wall.hit ?? 0) + 1), (q.wall.hitAt = battle.t), (q.wall.stunned = battle.t + 3.2));
     battle.tale?.met();
     this.onStruck?.(q, o, gives);
     this.throws(q, to, { part, side, gives, by: o.by });
@@ -455,7 +490,8 @@ export class Engines {
         this.count.bowled++;
         // half of it, and then they have hold of each other
         const k = (0.62 * weighs(q)) / (weighs(q) + weighs(o)) + 0.1;
-        if (v * k > 2.9) this.throws(o, [A.vx * k, 0.7, A.vz * k], { part: battle.r() < 0.4 ? 'leg' : 'chest', side: battle.r() < 0.5 ? -1 : 1, gives: v * k }); // prettier-ignore
+        if (v * k > 2.9)
+          this.throws(o, [A.vx * k, 0.7, A.vz * k], { part: battle.r() < 0.4 ? 'leg' : 'chest', side: battle.r() < 0.5 ? -1 : 1, gives: v * k }); // prettier-ignore
         else {
           battle.flings(o, A.vx / v, A.vz / v, v * k);
           battle.falls(o, A.vx, A.vz);

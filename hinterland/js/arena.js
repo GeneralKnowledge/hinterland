@@ -13,7 +13,11 @@ import { TOUCH } from 'base/stage.js';
 import { Air } from 'base/flight.js';
 import { Part } from './part.js';
 import { START } from './visit.js';
+import { livery } from 'base/livery.js';
 import { Throngs, ALL } from './throngs.js';
+import { marches } from './sieges.js';
+import { Enginery } from 'base/enginery.js';
+import { PART, JOINT } from 'base/moves.js';
 
 const TAG = 931,
   FAR = 75, // whoever walks further off has had enough
@@ -128,6 +132,8 @@ export const BOUTS = {
   // one man whom iron does not stop (base/plated.js)
   plate: { name: 'Watch the man in plate against fifty', many: { plate: 50 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   plates: { name: 'Watch the man in plate against a hundred', many: { plate: 100 }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
+  // a stone among people who march in ranks (sieges.js)
+  order: { name: 'Watch the Order march on a hedge of spears', many: { sets: 'order' }, watch: true, arms: { sword: 0, shield: 0 } }, // prettier-ignore
   // how a crowd goes through itself (throngs.js), and what it does when whoever is playing lays hands on one of them (base/stir.js)
   street: { name: 'Walk in a packed street', street: true, arms: { sword: 0, shield: 0 }, sizes: [0, 0] },
   // two lines who run at each other, set up on a page (lines.js)
@@ -149,7 +155,9 @@ export const BOUTS = {
   },
   raid: { name: 'Watch soldiers search a street', street: true, troops: 'raid', watch: true, sizes: [0, 0] },
 };
-const { hypot } = Math;
+const { hypot } = Math,
+  // where on a body a flame sits
+  SPOT = { legL: 'thighL' };
 export class Arena extends Part {
   constructor(g, homes, day) {
     super();
@@ -268,9 +276,9 @@ export class Arena extends Part {
       .map(([, X, Z]) => [X, Z]);
   }
   // Where two lines can meet: level, or sloping one way, and open. From the middle, blue goes along yaw.
-  #lay(to) {
+  #lay(to, sets) {
     const { g } = this,
-      { hill } = this.lines,
+      hill = sets ? 0 : this.lines.hill,
       { x, z } = START(),
       l = [],
       kept = (this.fields ??= {})[hill]; // found once, and kept
@@ -391,7 +399,7 @@ export class Arena extends Part {
     this.#clears();
     this.over = true; // nobody has won while nobody is there yet
     this.wait = 1e9;
-    if (BOUTS[kind].lines) this.#lay(to);
+    if (BOUTS[kind].lines || many?.sets) this.#lay(to, many?.sets);
     else if (this.at) to(this.at);
     else
       // what stands about there is only known once one is there
@@ -487,7 +495,8 @@ export class Arena extends Part {
     this.field?.stop();
     if (this.throng) this.at = null; // the fights want open ground
     this.throng?.gives();
-    this.battle = this.field = this.throng = null;
+    this.engines?.end();
+    this.battle = this.field = this.throng = this.engines = this.scene = null;
   }
   // Two sides who mean it. Everybody is somebody new each time.
   #musters(many) {
@@ -507,6 +516,7 @@ export class Arena extends Part {
       air: new Air(this.stage),
     });
     if (BOUTS[this.bout].lines) return this.#lines();
+    if (many.sets) return this.#sets(many);
     if (many.plate) return this.#plate(many.plate);
     if (many.grind) return this.#grind(many.grind);
     uprising(this.battle, {
@@ -569,6 +579,39 @@ export class Arena extends Part {
       remember(this.lines, battle);
       this.g.hint(ended(battle), 8);
     };
+  }
+  // What sieges.js sets up. What is heavy, and what burns, is drawn by base/enginery.js.
+  #sets({ near = TOUCH ? 48 : 110 }) {
+    const { battle, people, world, g, ground } = this,
+      who = (side, i, as) => {
+        const id = this.round * 2000 + side * 1000 + i,
+          p = (world.s.people[id] = { id, name: NAMES[id % NAMES.length], folk: SIDES[side].id, job: side ? 'farmer' : 'guard', trade: side ? ['farmer', 'woodcutter', 'digger', 'gatherer'][i % 4] : undefined, home: null, health: 1, bold: 0.6, born: -18 - 30 * hash(id, 4, 1601), grudge: {}, parents: [] }); // prettier-ignore
+        if (as === 'brother') {
+          p.livery = { to: 'sun', white: true };
+          p.sex = 'm';
+          const { kit } = livery(p.livery);
+          return { id: people.id(world, p), p, world, gear: kit.gear, wear: kit.wear + WEAR.plates };
+        }
+        return { id: people.id(world, p), p, world };
+      },
+      // level, dry and with nothing standing on it
+      level = ({ x, z }) => {
+        const h = g.sample(x, z);
+        let bad = g.walls(x, z, 9).length * 3;
+        for (let i = 0; i < 8; i++) {
+          const p = x + Math.cos(i * 0.785) * 7,
+            q = z + Math.sin(i * 0.785) * 7,
+            y = g.sample(p, q);
+          bad += Math.abs(y - h) + (g.water(p, q) > y - 0.1 ? 20 : 0);
+        }
+        return bad;
+      };
+    this.scene = marches(battle, ground, who, { level });
+    this.field = new Battlefield(people, battle, { near });
+    this.engines = new Enginery(this.stage, this.homes.mat, battle, {
+      at: (m, part) => ((part = SPOT[part] ?? part), people.atPart?.(m.id, PART[part], JOINT[PART[part]])),
+    });
+    battle.onOver = () => g.hint(this.scene.says(), 10);
   }
   // Equally many and equally good.
   #grind(n) {
@@ -707,6 +750,7 @@ export class Arena extends Part {
     if (this.throng) this.throng.update(dt);
     else if (this.field) {
       this.field.update(dt);
+      this.engines?.update(dt);
       if (BOUTS[this.bout].lines) {
         const T = this.battle.tale;
         if (T.told && !this.told && this.battle.t > T.at + 7)

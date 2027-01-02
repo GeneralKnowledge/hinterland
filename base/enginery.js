@@ -7,16 +7,17 @@ import { Mason, given } from './blocks.js';
 import { WOOD, IRON, STONE, EARTH, STRAW } from './stuff.js';
 import { drum } from './homestead.js';
 import { COMMON, FRAG } from './glsl.js';
-import { Spray, Vapour } from './spray.js';
+import { Spray, Vapour, STUFF } from './spray.js';
 import { KINDS } from './engines.js';
 import { hash } from './random.js';
+import { Stormery } from './stormery.js';
 
 const { sin, cos, hypot, atan2, min, max, sqrt, PI, abs } = Math,
   no = { solid: false },
   wood = { mat: WOOD, ...no },
   iron = { mat: IRON, ...no },
   rope = { mat: STRAW, ...no };
-const between = (b, p, q, w, d = w, o = wood) => {
+export const between = (b, p, q, w, d = w, o = wood) => {
   // a squared beam from p to q
   const v = q.map((c, i) => c - p[i]),
     l = hypot(...v),
@@ -68,7 +69,8 @@ function parts(kind) {
       between(F, [e * half, 0.2, 5.4], [e * half, 1.2, 5.4], 0.24, 0.24);
       for (const a of [0.3, 1.87]) between(F, [e * half * 1.17, 0.95 + sin(a) * 0.95, 5.4 + cos(a) * 0.95], [e * half * 1.17, 0.95 - sin(a) * 0.95, 5.4 - cos(a) * 0.95], 0.08, 0.08); // prettier-ignore
     }
-    for (let i = 0; i < 6; i++) boulder(F, [3.4 + 0.75 * (i % 3) + 0.2 * hash(i, 1, 7), 0.28, 2.6 + 0.8 * (i > 2)], 0.33, i);
+    for (let i = 0; i < 6; i++)
+      boulder(F, [3.4 + 0.75 * (i % 3) + 0.2 * hash(i, 1, 7), 0.28, 2.6 + 0.8 * (i > 2)], 0.33, i);
   }
   drum(B, [-half - 0.35 * k, 0, 0], [half + 0.35 * k, 0, 0], 0.13 * k, iron, 8);
   // the beam gets thinner towards its long end, and is bound with rope all along
@@ -188,12 +190,18 @@ export class Enginery {
     this.lie = [];
     this.puffs = [];
     this.t = 0;
+    this.fort = battle.fort && new Stormery(stage, mat, battle, { sound });
     const { E } = this;
-    E.onLands = (o, down) => this.#lands(o, down);
-    E.onSwing = e => this.sound?.('groans', e);
-    E.onLets = e => this.sound?.('lets', e);
-    E.onStruck = (q, o, v) => this.sound?.('struck', o, v);
-    E.onBursts = o => this.sound?.('bursts', o);
+    // whoever asked before to be told of it still is
+    const also = (k, f) => {
+      const was = E[k];
+      E[k] = (...l) => (was?.(...l), f(...l));
+    };
+    also('onLands', (o, down) => this.#lands(o, down));
+    also('onSwing', e => this.sound?.('groans', e));
+    also('onLets', e => this.sound?.('lets', e));
+    also('onStruck', (q, o, v) => this.sound?.('struck', o, v));
+    also('onBursts', o => this.sound?.('bursts', o));
   }
   #put(g, at, casts = true) {
     const m = new THREE.Mesh(g, this.mat);
@@ -237,7 +245,9 @@ export class Enginery {
     if (S && e.t < 0) {
       const wound = max(0, min(1, 1 - (e.wait - 2) / (K.again - 6))),
         from = e.rest ?? [th, ps, ph];
-      [th, ps, ph] = S.at(0).map((v, i) => from[i] + (v - from[i]) * (e.rest ? wound * wound * (3 - 2 * wound) : 1));
+      [th, ps, ph] = S.at(0).map(
+        (v, i) => from[i] + (v - from[i]) * (e.rest ? wound * wound * (3 - 2 * wound) : 1),
+      );
     }
     const at = (x, y, side = 0) => [e.x + fx * x - fz * side, e.y + K.high + y, e.z + fz * x + fx * side],
       tip = [K.long * cos(th), K.long * sin(th)],
@@ -316,14 +326,18 @@ export class Enginery {
         const a = h(i) * 6.28,
           out = 1 + 3.4 * h(i + 100),
           up = min(7, 1.2 + down * 0.32 * (0.3 + h(i + 200)));
-        return { t: 0, p: [0, 0.05, 0], v: [cos(a) * out + ux * v * 0.28 * h(i + 300), up, sin(a) * out + uz * v * 0.28 * h(i + 300)], size: 0.025 + 0.075 * h(i + 400) ** 2, lands: (2 * up) / 9.8, stuff: 3 }; // prettier-ignore
+        return { t: 0, p: [0, 0.05, 0], v: [cos(a) * out + ux * v * 0.28 * h(i + 300), up, sin(a) * out + uz * v * 0.28 * h(i + 300)], size: 0.02 + 0.085 * h(i + 400) ** 2.5, lands: (2 * up) / 9.8, stuff: STUFF.earth }; // prettier-ignore
       }),
       dust = Array.from({ length: Math.round(15 * n) + 1 }, (_, i) => {
         const a = h(i + 500) * 6.28;
-        return { t: 0.02 * i, p: [cos(a) * 0.3, 0.2, sin(a) * 0.3], v: [cos(a) * 2.4 + ux * v * 0.2, 1.2 + 1.6 * h(i + 600), sin(a) * 2.4 + uz * v * 0.2], size: (1.1 + 1.5 * h(i + 700)) * sqrt(n), long: 2.2 + 2.2 * h(i + 800), much: 0.5 }; // prettier-ignore
+        return { t: 0.02 * i, p: [cos(a) * 0.3, 0.2, sin(a) * 0.3], v: [cos(a) * 2.4 + ux * v * 0.2, 1.2 + 1.6 * h(i + 600), sin(a) * 2.4 + uz * v * 0.2], size: (1.1 + 1.5 * h(i + 700)) * sqrt(n), long: 2.2 + 2.2 * h(i + 800), much: 0.42 }; // prettier-ignore
       }),
       at = { x: o.x, y: this.battle.up(o.x, o.z), z: o.z };
-    this.puffs.push({ t: 0, a: new Spray(this.stage, at, clods), b: new Vapour(this.stage, at, dust) });
+    this.puffs.push({
+      t: 0,
+      a: new Spray(this.stage, at, clods),
+      b: new Vapour(this.stage, at, dust, [0.34, 0.27, 0.19]),
+    });
     this.sound?.('lands', o, down);
   }
   // Somebody, or something, that burns.
@@ -363,7 +377,8 @@ export class Enginery {
       p.b.show(p.t);
       if (p.t > 6 && p.b.mesh) p.b.end();
     }
-    const l = this.#burning();
+    this.fort?.update(dt);
+    const l = this.#burning().concat(this.fort?.flames() ?? []);
     if (l.length && !this.blaze) this.blaze = new Blaze(this.stage);
     if (this.blaze) this.blaze.list = l;
   }
@@ -373,6 +388,7 @@ export class Enginery {
     for (const s of [...this.stones, ...this.lie]) stage.take(s);
     for (const p of this.puffs) (p.a.end(), p.b.end());
     this.blaze?.end();
+    this.fort?.end();
     this.drawn.clear();
   }
 }

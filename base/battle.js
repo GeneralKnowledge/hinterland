@@ -93,7 +93,12 @@ export class Wall {
         // the last rank stands in the middle if it is short; the ends of the first turn a little outwards
         at = (i % files) - (k - 1) / 2,
         end = row === 0 && k > 3 ? Math.max(0, Math.abs(at) - (k - 1) / 2 + 1) : 0;
-      l.push([at * APART + this.stagger * (row % 2), row * DEEP + 0.22 * end, -Math.sign(at) * 0.45 * end, row]);
+      l.push([
+        at * APART + this.stagger * (row % 2),
+        row * DEEP + 0.22 * end,
+        -Math.sign(at) * 0.45 * end,
+        row,
+      ]);
     }
     return l;
   }
@@ -141,7 +146,8 @@ export class Wall {
   update(dt) {
     const { battle } = this,
       men = this.up;
-    if (men.length !== this.count) this.places();
+    // nobody closes up in the first moments after something has gone through them (engines.js)
+    if (men.length !== this.count && !(battle.t < this.stunned)) this.places();
     if (men.length < 2) {
       // nobody left to stand beside
       for (const m of men) m.wall = m.post = null;
@@ -359,7 +365,7 @@ export class Battle {
   foe(m) {
     if (m.foe === 'you') return this.you();
     const f = this.at.get(m.foe);
-    return f && (f.mode === 'fight' || f.mode === 'flee' || f.mode === 'hurt') ? f : null;
+    return f && (f.mode === 'fight' || f.mode === 'flee' || f.mode === 'hurt') && (!this.fort || this.fort.meets(m, f)) ? f : null; // prettier-ignore
   }
   boarded(m) {
     return !!(m.wear & (WEAR.shield | WEAR.tall));
@@ -695,6 +701,7 @@ export class Battle {
     for (const q of this.men) {
       if (q.side === m.side || q.mode === 'dead' || q.mode === 'gone' || q.led) continue;
       if (q.aid && (m.post || D(q, m) > 6)) continue; // they do nobody any harm
+      if (this.fort && !this.fort.meets(m, q)) continue; // up on a wall, or behind it
       if (q.iron && !m.post) return q.id; // there is only the one
       let d = D(q, m);
       if (d > least + 1) continue;
@@ -735,13 +742,18 @@ export class Battle {
     }
     if (m.serves) {
       // at their place by the engine, until somebody comes for them
-      if (foe && D(foe, m) < 6) ((m.serves = null), (m.foe = foe.id));
+      if (foe && D(foe, m) < 6 && !m.stands.busy) ((m.serves = null), (m.foe = foe.id));
       const x = m.stands.x - m.x,
         z = m.stands.z - m.z,
         d = Math.hypot(x, z),
-        v = Math.min(1.5, d * 2);
+        v = Math.min(m.stands.v ?? 1.5, d * 2);
       if (d > 0.1) ((out[0] = (x / d) * v), (out[1] = (z / d) * v));
       out[2] = d > 0.5 ? Math.atan2(-x, -z) : m.stands.yaw;
+      return out;
+    }
+    if (m.storms && m.mode === 'fight' && this.fort.wants(m, out, foe)) {
+      if (m.stun > 0) out[3] = 1.5;
+      if (!m.ladder) this.apart(m, out);
       return out;
     }
     if (m.aid && !m.takes) {
@@ -749,7 +761,8 @@ export class Battle {
       out[0] = x;
       out[1] = z;
       out[2] = yaw;
-    } else if (m.mode === 'flee') {
+    } else if (m.mode === 'flee' && m.top) this.fort.away(m, out);
+    else if (m.mode === 'flee') {
       const h = m.home ?? [m.x + Math.sin(m.yaw), m.z + Math.cos(m.yaw)],
         a =
           Math.atan2(h[0] - m.x, h[1] - m.z) + 0.7 * (m.hand - 0.5) + 0.2 * Math.sin(m.t * 1.3 + m.hand * 9),
@@ -828,7 +841,7 @@ export class Battle {
       // whoever comes at speed has to begin sooner
       far =
         (m.post ? 0.75 : 0.35) + (foe.vx === undefined ? 0 : clamp(this.closing(m, foe) - 1.2, 0, 7) * 0.5);
-    if (m.gear === GEAR.bow) return false;
+    if (m.gear === GEAR.bow || (this.fort && !this.fort.meets(m, foe))) return false;
     if (m.post?.row > 0 && !(m.gear === GEAR.spear ? m.post.row < 2 : m.gear === GEAR.pike && m.post.row < 4)) return false; // prettier-ignore
     return (
       d < A.near + far + (m.post?.row && m.gear !== GEAR.pike ? DEEP : 0) &&

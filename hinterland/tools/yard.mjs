@@ -154,5 +154,28 @@ for (const [n, v] of [
   await p.evaluate(() => { hour(0.41); stand(0, 9.6, 0); run(200); }); // prettier-ignore
   await shot(n, v);
 }
+// ---- an afternoon on which everybody may come in
+if (want('show')) {
+  const ok = await p.evaluate(() => {
+    for (let i = 0; i < 4 && !Y.bout; i++) {
+      hour(0.29);
+      Y.rules.shows();
+      hour(0.33);
+      stand(10, 6, 0.8);
+      run(3);
+    }
+    for (let i = 0; i < 1500 && Y.bout?.state === 'comes'; i++) run(1);
+    run(150);
+    return Y.bout?.state;
+  });
+  say(ok === 'fight', `on a show day they fight: ${ok}`);
+  await tell('show');
+  const [x, z] = await p.evaluate(() => {
+    const l = [...Y.bout.b.a, ...Y.bout.b.b].map(i => Y.actors.get(i)).filter(Boolean);
+    return ['x', 'z'].map(k => l.reduce((n, a) => n + a[k] / l.length, 0));
+  });
+  await shot('show', [x + 4.5, 1.9, z + 4, x, 1.3, z, 64]);
+  await shot('show above', [3, 5.3, 9.6, x * 0.6, 1, z - 2, 72]);
+}
 await b.close();
 s.close();

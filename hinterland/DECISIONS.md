@@ -854,6 +854,24 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
 - Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
 
+## The house that keeps fighters (Reuben, 2 January 2027)
+
+Reuben asked for a second style of fighting pit that can form by itself: a house where many train together, a trainer with a whip who is not free either, a balcony for
+whoever owns them, a villa, and the same yard as the arena on other days.
+
+- **The pit stays what it is.** Who boxes there goes home at night. Who fights here is kept. The one grows out of the other: a great house with coin sees the crowd in the pit
+  and thinks of a better one, buys those who owe, and starts with six to fourteen of them. It can fail, for want of coin or of fighters, and begin again years later.
+- **One yard for practice and for the crowd.** The places for the city lie on top of the rooms behind bars, round the same sand, so nobody builds twice. From below it is a
+  prison, from above it is an arena.
+- **Practice is real fighting, held back.** Two and two, two against two, and all of them in two lines with shields. The same rules of contact as everywhere (`mild`).
+- **Whoever has the whip is one of them**, mostly who has lasted longest, and owes like the others. They say who fights whom, stop who goes too far, and may stand in the gate
+  or open it when the others rise.
+- **Three ways out:** what is owed is paid off by winning, somebody buys them free, or they break out. Those who get away go to the wood, as a band (`bands.breaksOut`).
+- **Only grown people are kept there**, asked in the rule itself each time, and tested over several worlds. Nothing beyond fighting, hunger, the bars and the whip is shown or told.
+- **Whoever plays** may look on from the stairs for nothing, pay two coin to go in, practise, buy somebody free, leave the small door unbarred, or ask to be on the bill. If they
+  are called and do not come, they get nothing and are laughed at.
+- The feel of it is Rome's. The words, the people and the look are Hinterland's own.
+
 ## What is on the screen
 
 Reuben, 1 January 2027: the screen and the menus have been neglected.

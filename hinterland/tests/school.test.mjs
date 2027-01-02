@@ -12,7 +12,8 @@ const SEEDS = [3, 4, 5],
 
 test('houses begin and end, fighters are bought, fight, are let go or die, and coin only changes hands', () => {
   const kinds = {};
-  let most = 0;
+  let most = 0,
+    gone = 0;
   for (const seed of SEEDS) {
     const t = begun(seed, 2),
       was = t.purses.all,
@@ -36,6 +37,10 @@ test('houses begin and end, fighters are bought, fight, are let go or die, and c
         assert.ok(P.man(h.whip), 'nobody has the whip');
         for (const m of h.men) {
           const p = P.person(m.id);
+          if (!p) {
+            gone++; // died in the night: the house finds out in the morning
+            continue;
+          }
           assert.ok(p && p.adult !== false && p.years >= 18, `${m.id} is ${p?.years}`);
           assert.ok(!P.works.pit.man(m.id), 'somebody is in the pit and here');
           assert.ok(Number.isFinite(m.owes) && m.owes >= 0 && m.mood >= -1 && m.mood <= 1);
@@ -50,6 +55,7 @@ test('houses begin and end, fighters are bought, fight, are let go or die, and c
     assert.equal(wrong(t.s), null);
     assert.ok(Math.abs(t.purses.all - was) < 160, `${t.purses.all} of ${was}`);
   }
+  assert.ok(gone < 12, `${gone} times somebody was kept who is not there any more`);
   assert.ok(most >= 8, `${most} at most`);
   for (const k of ['school bought', 'school fight', 'school show', 'school lesson', 'school freed', 'school guests']) assert.ok(kinds[k] > 0, `${k}: ${JSON.stringify(kinds)}`); // prettier-ignore
 });

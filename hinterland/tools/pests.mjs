@@ -81,7 +81,7 @@ const who = await p.evaluate(() => {
 console.log('     ', JSON.stringify(who));
 say(await p.evaluate(h => game.village.rats().some(o => o.id === h), who.h), 'the rats have their hole by the door'); // prettier-ignore
 await p.evaluate(() => run(90));
-say(await p.evaluate(() => [...game.smalls.small.rats.values()].flat().some(b => b)), 'and are there');
+say(await p.evaluate(() => [...game.smalls.rats.values()].flat().some(b => b)), 'and are there');
 const came = await p.evaluate(() => {
   const { callers } = game.life.now;
   for (let i = 0; i < 60 && !callers.now?.here; i++) run(30);
@@ -102,7 +102,7 @@ say(await p.evaluate(h => game.life.now.L.has(h, 'cat') === 1, who.h), 'there is
 const cat = await p.evaluate(h => { const c = game.yard.farm.shown.find(b => b.kind === 'cat' && b.id?.startsWith(h + '.')); return c && { id: c.id, x: c.x, z: c.z }; }, who.h); // prettier-ignore
 say(!!cat, 'and in the yard to be seen');
 if (cat) {
-  await p.evaluate(({ x, z }) => { const a = 0.8, d = 2.6; game.set({ x: x + d * Math.sin(a), z: z + d * Math.cos(a), yaw: a, pitch: -0.35 }); run(1); }, cat); // prettier-ignore
+  await p.evaluate(({ x, z }) => { const a = 0.8, d = 2.6; game.st.first = true; game.set({ x: x + d * Math.sin(a), z: z + d * Math.cos(a), yaw: a, pitch: -0.45 }); run(1); }, cat); // prettier-ignore
   await look('4-cat');
 }
 const door = await p.evaluate(h => { const d = game.village.door(h); game.set({ x: d.x, z: d.z }); run(2); game.life.now.hands(game.st).find(o => /Your house/.test(o.label))?.act(); return page(); }, who.h); // prettier-ignore

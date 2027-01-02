@@ -3,7 +3,7 @@ import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { begun } = await import('./thousands.mjs');
-const { JOBS, WORK } = await import('base/pitday.js');
+const { WORK } = await import('base/pitday.js');
 
 // Somebody who sleeps there and is on tonight's bill against somebody who cannot stand them, in the first world from there on where there are enough for it.
 function lodged(from = 3, coin = 20) {
@@ -143,9 +143,9 @@ test('whoever has won is worth more the next time, whoever they are', () => {
 test('whose turn it is is said before it is late, and whoever has done it for them says so afterwards, and not before', () => {
   const { t, pit, back, calls } = lodged();
   let day = Math.floor(t.day) + 1;
-  while (day % JOBS.length !== JOBS.indexOf('water')) day++;
   t.advance(day + 0.04);
   back.work.dawn(day);
+  while (back.work.who.water !== 'you') (t.advance(++day + 0.04), back.work.dawn(day));
   const said = {};
   for (let h = 0.04; h < 0.45; h += 0.01) {
     t.advance(day + h);

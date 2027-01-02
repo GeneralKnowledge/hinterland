@@ -13,14 +13,17 @@ import { behind } from './game/behind.js';
 import { Bag, BagWork } from 'base/training.js';
 import { Callers } from './pitcallers.js';
 import { talk } from './pittalk.js';
+import { EVENING } from './pitevening.js';
 import { KINDS, heap, much, patches } from './pittoil.js';
 
+const KEEPER = 737; // as in pit.js, which asks this one
 const { hypot, floor, ceil, max, sin, cos, abs, atan2, PI } = Math,
   PACE = 1.15,
   LONG = 55, // seconds they stay at one thing
   BLOWS = ['jab', 'straight', 'jab', 'hook', 'jab', 'straight', 'uppercut', 'hook'];
 
 export class Behind {
+  #does = null; // what each of them is at
   constructor(house) {
     this.house = house;
     this.is = new Map(); // of those who are there: { x, z, yaw, goal, path }
@@ -37,6 +40,12 @@ export class Behind {
   }
   get plan() {
     return this.house.now?.V.yard;
+  }
+  // Whoever keeps the slate, by the name they have in the city. In the evening they sit at the other one, in the great room.
+  get keeper() {
+    const { thousand, folk } = this.house.city,
+      i = KEEPER + 2;
+    return folk[i] && !folk[i].p.dead ? thousand.mind(i) : null;
   }
   get lives() {
     return !!this.house.rules?.s.you.lives;
@@ -79,6 +88,7 @@ export class Behind {
       out = [[door[0], door[1] + 0.7], [door[0], door[1] - 0.8]], // prettier-ignore
       { V } = this.house.now;
     if (what === 'pot') return { ...spots.pot, does: 'stirs' };
+    if (what === 'market') return q(0, 0.9, [0, 0], { y: 0, does: 'gone', via: out });
     if (what === 'water') {
       // back with two full ones, and there with two empty ones
       const b = this.barrels;
@@ -141,6 +151,15 @@ export class Behind {
         break;
       }
     }
+    // and whoever keeps the slate goes about among them, and has seen everything
+    const { keeper } = this;
+    if (keeper && this.house.hour > 0.07 && hour !== 'evening') {
+      const k = floor(hash(floor(t / 80), day, 3338) * 3),
+        { slate, pot, sand } = spots;
+      out.set(keeper, k ? { x: slate.x + 0.75 * Math.sign(sand[0] - slate.x || 1), z: slate.z + 0.25, yaw: slate.yaw + PI, does: k > 1 ? 'leans' : 'looks' } : { x: pot.x + 0.9 * Math.sign(sand[0] - pot.x || 1), z: pot.z + 0.5, yaw: PI, does: 'looks' }); // prettier-ignore
+    }
+    const { toil } = this.house;
+    if (toil?.what === 'shakes' && this.is.has(toil.id)) out.set(toil.id, toil.other);
     // nobody spars with nobody
     const two = [...out].filter(e => e[1].does === 'spar');
     if (two.length === 1 || this.house.mat) two.forEach(([id], i) => out.set(id, { ...spots.leans[i ? 1 : 3], does: 'leans' })); // prettier-ignore
@@ -166,12 +185,14 @@ export class Behind {
     put('punchbag', spots.hook, X, Y, [X[1] * Y[2], -X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]);
     const { is, from, to } = spots.butt;
     put('waterround', [is[0], from + (to - from) * work.water, is[1]]);
-    for (const what of ['sand', 'ring'])
+    for (const what of ['sand', 'ring', 'night'])
       if (toil?.what !== what)
-        patches(what, floor(this.g.date()), plan, house.now.V.ring).forEach((p, i) => {
-          const n = much(work.left[what], i);
-          if (n > 0.05) heap(put, { ...p, n });
-        });
+        patches(what === 'night' ? 'ring' : what, floor(this.g.date()), plan, house.now.V.ring).forEach(
+          (p, i) => {
+            const n = much(work.left[what], i);
+            if (n > 0.05) heap(put, { ...p, n });
+          },
+        );
     // the broom leans there unless somebody has it
     if (!this.sweeps && !toil?.places) {
       const q = spots.broom,
@@ -187,7 +208,7 @@ export class Behind {
       { now, city, g } = house,
       { at } = g.vale.rooms.now,
       { sand } = this.plan.spots,
-      wants = this.#wants(t),
+      wants = (this.#does = this.#wants(t)),
       ring = new Set([...(now.bout ? (now.ids ?? []) : []), ...(house.mat?.ids ?? [])]);
     if (house.mat?.L.kind !== 'sack') this.bag.step(dt);
     this.sweeps = false;
@@ -225,6 +246,7 @@ export class Behind {
         put({ yaw: o.yaw, ...(has && { act: has }) });
         continue;
       }
+      if (q.does === 'gone') continue; // out by the front, and back with a sack
       o.y = o.out ? (q.y ?? 0) : 0;
       o.since += dt;
       const n = q.yaw - o.yaw;
@@ -237,7 +259,10 @@ export class Behind {
         put({ act: 'sit-ground-idle', y, yaw: q.yaw, ...(u % 9 < 3.6 && { plays: { name: u % 18 < 9 ? 'yawns' : 'stretches', t: u % 9 } }) }); // prettier-ignore
       else if (q.does === 'washes') put({ act: 'rub', yaw: o.yaw });
       else if (q.does === 'bread') put({ act: 'bread', seat: q.seat, yaw: q.yaw });
-      else if (q.does === 'sweeps') put({ act: 'sweep', yaw: o.yaw });
+      else if (q.does === 'shakes') {
+        const { secs } = house.toil ?? {};
+        put({ act: 'idle-subtle', yaw: q.yaw, ...(secs > 0 && { plays: { name: 'shakeshands', t: secs } }) });
+      } else if (q.does === 'sweeps') put({ act: 'sweep', yaw: o.yaw });
       else if (q.does === 'stirs') put({ act: 'pot', yaw: o.yaw });
       else if (q.does === 'fills' || q.does === 'pours') {
         const fills = q.does === 'fills';
@@ -353,7 +378,14 @@ export class Behind {
       this.#says('“That is where they sleep. Nobody pays to see that.”');
     }
     const { order } = house.rules;
-    if (you.lives && (you.debt > 0 || order.on) && !house.boxing && st.z - at.z < 0.5) {
+    // sent for something: then there is a way out, and back
+    const E = !order.on && this.back.work.errand;
+    if (E && st.z - at.z < 0.5 && !this.let) this.#says(E.got ? 'They look at the sack, and then at you, and move aside.' : `The arm goes up. “Before the lamps are lit,” it says. “I have seen your face. I see it every day.”`); // prettier-ignore
+    this.let = !!E && st.z - at.z < 0.9;
+    // whoever goes off without saying a word has put it down beside the sack
+    if (E?.down && g.shell.playing && !g.shell.sheet) this.brought(this.back.work.delivers(), false);
+    else if (E?.got && !E.down && !house.toil && !house.boxing && !house.mat) this.begins('sack');
+    if (you.lives && (you.debt > 0 || order.on) && !E && !house.boxing && st.z - at.z < 0.5) {
       st.z = at.z + 0.5;
       this.#says(
         order.on
@@ -417,10 +449,46 @@ export class Behind {
     near(spots.slate, 1.3, 'Read the slate', () => page.slate());
     let least = null;
     for (const [id, o] of this.is) {
+      if (id === this.keeper && !this.lives) continue;
       const d = hypot(at.x + o.x - st.x, at.z + o.z - st.z);
       if (d < 1.7 && d < (least?.d ?? 9)) least = { id, d };
     }
-    if (least) l.push({ d: least.d * 0.45, label: `Talk to ${this.house.rules.name(least.id).replace(/,.*$/, '')}`, act: () => page.talks(least.id) }); // prettier-ignore
+    if (least) l.push({ d: least.d * 0.45, label: `Talk to ${this.house.rules.name(least.id).replace(/,.*$/, '')}`, act: () => (least.id === this.keeper ? page.keeper(least.id) : page.talks(least.id)) }); // prettier-ignore
+  }
+  // In the great room, for whoever lives there: what else there is to do in the evening than to look on. Pushes onto l.
+  evening(l) {
+    const { back, g, house } = this,
+      { now } = house,
+      { keep, work } = back,
+      { st } = g,
+      { at } = g.vale.rooms.now,
+      { V } = now,
+      page = behind(g, this),
+      near = (q, r, label, act) => {
+        const d = hypot(at.x + q.x - st.x, at.z + q.z - st.z);
+        if (d < r && abs(at.y + q.y - st.y) < 1.2) l.push({ d: d * 0.4, label, act });
+      };
+    if (house.you && (house.you.ready || now.asked)) return; // they are waited for
+    for (const q of V.spots.bar) near(q, 1.05, 'Carry mugs', () => page.serves());
+    const [x, y, z] = V.spots.gate[1],
+      gate = { x, y, z };
+    if (!now.bout && work.left.night > 0.03) near(gate, 1.9, 'Rake the sand, before the next two', () => this.begins('sweep', 'night')); // prettier-ignore
+    const id = this.behindWhom;
+    if (id) near(gate, 2.1, `Stand in ${this.house.rules.name(id).replace(/,.*$/, '')}’s corner`, () => this.begins('corner', id)); // prettier-ignore
+  }
+  // Whoever is in the ring, or is the next to be, and would like to have whoever plays behind them.
+  get behindWhom() {
+    const { back, house } = this,
+      { keep } = back,
+      N = house.rules.s.night,
+      b = house.now.b ?? N?.bouts.find(b => b.won === undefined);
+    if (!b || (house.now.bout && house.now.done)) return null;
+    const ids = [b.a, b.b].filter(id => id !== 'you' && back.lives.includes(id) && keep.bout(id) === b);
+    return ids.find(id => id === keep.corner?.id) ?? ids.filter(id => back.likes(id, 'you') > 0.1).sort((a, b) => back.likes(b, 'you') - back.likes(a, 'you'))[0] ?? null; // prettier-ignore
+  }
+  // Whether somebody is at something just now in which one sees how they box.
+  works(id) {
+    return !!this.#does?.get(id) && /spar|hits/.test(this.#does.get(id).does);
   }
   // What is offered, with whose turn it is.
   turn(what, label) {
@@ -448,7 +516,7 @@ export class Behind {
   }
   // Begins something there (pittoil.js). what: one of KINDS
   begins(what, ...o) {
-    const T = new KINDS[what](this, ...o);
+    const T = new (KINDS[what] ?? EVENING[what])(this, ...o);
     this.house.toils(T);
     return T;
   }
@@ -491,6 +559,31 @@ export class Behind {
     if (words) g.hint(words + (you.today === ENOUGH ? ' That is enough for one day.' : ''), 6);
     if (best) g.hint(GROWN[best.what][best.step - 1], 7);
     if (you.strained) g.hint(GIVES[you.strained], 7);
+  }
+  // The barley is where it belongs, and whoever keeps the slate comes over.
+  delivers() {
+    const { back, g } = this,
+      page = behind(g, this),
+      { errand: E } = back.work;
+    if (E?.coin > 0) return ((E.down = true), page.change());
+    this.brought(back.work.delivers(), false);
+  }
+  brought(got, keeps) {
+    const s = got.late ? 'They had sent somebody else by then. It is put with the other one, and nobody says thank you.' : 'It goes into the chest with the heavy lid.'; // prettier-ignore
+    this.g.hint(keeps && got.seen ? `${s} “What did they want for it?” You say: four. “Did they,” they say, and look at you, and write something down that is not a number.` : got.late ? s : `${s} ${got.coin ? 'A coin is put into your hand' : 'They will owe you the coin, they say'}${got.off ? ', and a thumb goes over your name on the slate' : ''}.`, 7); // prettier-ignore
+  }
+  // Between two rounds of whoever plays: a friend who has nothing better to do that evening is behind them.
+  helps(bout, i) {
+    const { back, house } = this,
+      P = house.rules,
+      ids = house.now.ids ?? [],
+      id = back.allies('you').find(id => !ids.includes(id) && P.fit(P.man(id)));
+    if (!id) return;
+    const H = bout.men[i].hurt,
+      n = P.name(id).replace(/,.*$/, '').replace(/^./, a => a.toUpperCase()); // prettier-ignore
+    bout.helps(i, 'water');
+    const shuts = Math.max(H.browL, H.browR) > 0.35 && bout.helps(i, 'shuts');
+    this.g.hint(shuts ? `${n} is behind you, with a thumb on your eyebrow. “It is nothing. It is a lot, but it is nothing.”` : `${n} is behind you, and holds the water. “${['Breathe. In. Now out', 'Let them come. They want to come', 'You are doing that well. Do it more often'][bout.round % 3]}.”`, 5); // prettier-ignore
   }
   // One piece of work is done, and somebody has looked at it.
   paid(got, words) {

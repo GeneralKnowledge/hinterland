@@ -18,8 +18,8 @@ function lodged(what = null, from = 3) {
     Object.assign(pit.s.you, { lives: true, known: 1 });
     if (back.lives.filter(id => id !== 'you' && pit.fit(pit.man(id))).length < 3) continue;
     let day = Math.floor(t.day) + 1;
-    while (what && JOBS[day % JOBS.length] !== what) day++;
     back.work.dawn(day);
+    while (what && back.work.who[what] !== 'you') back.work.dawn(++day);
     return { t, pit, back, work: back.work, day, all: () => pit.s.house.coin + back.purse.coin };
   }
   assert.fail('no such world');
@@ -37,7 +37,7 @@ test('by noon everything is done that somebody can do, each by whoever had to', 
   }
   for (const j of JOBS) {
     assert.equal(work.left[j], 0, j);
-    if (work.s.by[j] !== 'you') assert.deepEqual([...(at[j] ?? [])], [work.s.by[j]], `${j} is seen being done by them`); // prettier-ignore
+    if (work.s.by[j] !== 'you') assert.deepEqual([...(at[j] ?? [])], [work.s.by[j]].filter(Boolean), `${j} is seen being done by them`); // prettier-ignore
   }
   assert.ok(work.cooked);
 });

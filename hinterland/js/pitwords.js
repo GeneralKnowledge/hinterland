@@ -23,3 +23,50 @@ export const LACKS = { reach: 'You stand too near, all the time.', hooks: 'You o
 export const SHOWS = { reach: 'how to stay just out of reach', hooks: 'how they do that with the left', kicks: 'what they do with their legs', sets: 'how they get three in', feet: 'how they are never there', tired: 'how they can still hit in the fifth round' }; // prettier-ignore
 // What gives, when somebody does not stop.
 export const GIVES = { handR: 'Something in your right hand has given. You had been told.', handL: 'The rope has gone through your left hand, or the other way round.', ribL: 'There was a small noise in your side, and now it is there whenever you breathe.', ribR: 'You had nothing left to hold that one with, and it went into your ribs.', legL: 'Your left leg has had enough. It tells you so on every second step.' }; // prettier-ignore
+// What is said of whoever plays, and of somebody else there (base/pitname.js, says).
+export const NAMED = {
+  you: {
+    cheat: 'Beside your name somebody has drawn a fist with something in it.',
+    sold: 'Beside your name somebody has drawn a coin, lying down.',
+    loved: 'Your name has been gone over with the chalk so often that it stands out from the board.',
+    heart: 'Somebody has written “stays on their feet” after your name. In here that is a title.',
+    soft: 'Somebody has written “goes home early” after your name.',
+  },
+  them: {
+    cheat: 'People look at their hands first, and then at their face.',
+    sold: 'They are said to have lain down for coin. Nobody says it to them.',
+    loved: 'They shout for this one before the gate is open.',
+    heart: 'They are said to get up again. It is the best that is said of anybody in here.',
+    soft: 'They are said to have had enough early.',
+  },
+};
+// What one hears, going down through the gate.
+export const GREETS = {
+  cheat:
+    '“SHOW YOUR HANDS!” It comes from three sides, and then from everywhere. You hold them up. It does not help.',
+  sold: '“How much is it tonight?” somebody shouts, and there is laughing all the way up to the roof.',
+  loved:
+    'They have begun before you are through the gate. It is your name, or what they have made of it, and the boards shake.',
+  heart: '“That is the one who does not stay down,” says somebody by the gate to somebody smaller.',
+  soft: '“Good night!” somebody shouts as you climb in, and somebody yawns for everybody to hear.',
+};
+// And in the street, from somebody who was there.
+export const STREET = {
+  cheat: [
+    'I know those hands. I had four coin on the other one.',
+    'You are the one with the brass. My boy spits when he hears of you. I did not teach him that.',
+  ],
+  sold: [
+    'You fall very well. I have said so to everybody.',
+    'What does one get for that, lying down? I ask for myself.',
+  ],
+  loved: [
+    'It is you! Is it? I shouted for you until I had no voice left. I sell fish. I need it.',
+    'You had me standing on a bench. I am sixty-one.',
+  ],
+  heart: [
+    'You got up. I saw it. I would have stayed down there.',
+    'I lost by you, and I do not mind it. Well. I do.',
+  ],
+  soft: ['I have seen you box. It did not take long.'],
+};

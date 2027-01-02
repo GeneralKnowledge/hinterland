@@ -469,6 +469,9 @@ Reuben asked for a review of how the simulations hang together, and then for the
   coin and who boxes better. Whoever comes up to whoever plays has a reason that is so already (`base/pitcalls.js`), and says it out loud; there is no list of things to do.
 - **The pit is somewhere one lives and works, not a career of fights** (Reuben, 2 January 2027: an ordinary person who makes a living in and around a fighting house). A day has things that can be done and none that must be.
   Whatever nobody does is done by somebody else, who remembers it, and the house pays out of its own purse. Training is done and not chosen from a list: what is learnt follows from what was in the blows, the stones, the rounds.
+  The coin in it is the house's, or somebody's who sleeps there, or a guest's: none is made. Sent to the market with a debt over one's name, one can run; it is remembered, and costs twice as much.
+  A bout in whose corner whoever plays stands is not decided beforehand, like one of their own: what is done there is worth something. A name is made by what was done before people, for
+  everybody there, and fades; it is said in words and never shown as a number. Nobody takes the hand of somebody who had brass in theirs.
 - **Judgement and paper** (Reuben, 30 December 2026: "Yes please", to step 3 of the plan for more buildings and jobs). Five houses that stood empty are the city's own: courthouse,
   hall, record house, scribe and post. They add no second record of anything. The debts, the doors and the judgements of a street *are* its papers, and only what is wrong with one is
   kept, with who paid for it; so a false deed really moves a house, and the copy really moves it back. Hands count only in a city that is ruled by many; elsewhere they are held up

@@ -60,7 +60,10 @@ test('a body: training adds up and tires, a bath helps, bad food does not, and a
     last = back.trains('spars', mate);
     first ||= last;
     assert.ok(back.trains('stones') + back.trains('sack') >= 0);
-    assert.equal(back.trains('sand'), 0, 'three times a day is enough');
+    assert.ok(
+      back.trains('sand') < 0.005,
+      'three times a day is enough: after that hardly anything comes of it',
+    );
     goes();
     back.s.plans.length = 0;
   }

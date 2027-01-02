@@ -15,12 +15,14 @@ import { hash } from 'base/random.js';
 const { hypot, min, max, sin, cos, abs, floor, atan2, PI } = Math,
   clamp = (v, a = 0, b = 1) => max(a, min(b, v)),
   AWAY = 0.35; // so long the stick is pushed before somebody lets go of what they are at
-const turned = yaw => ({ X: [cos(yaw), 0, -sin(yaw)], Y: [0, 1, 0], Z: [sin(yaw), 0, cos(yaw)] });
+export const turned = yaw => ({ X: [cos(yaw), 0, -sin(yaw)], Y: [0, 1, 0], Z: [sin(yaw), 0, cos(yaw)] });
 
-class Toil {
+export class Toil {
   held = true;
   look = [0.55, -0.1, 0.2]; // from where it is seen: turned from behind them, how steeply, how high
-  word = null;
+  get word() {
+    return null;
+  }
   bare = false;
   constructor(yard) {
     this.yard = yard;
@@ -49,7 +51,7 @@ class Toil {
     if (!this.held) return false;
     const { g, at } = this,
       { st, body } = g;
-    Object.assign(st, { x: at.x + this.x, y: at.y, z: at.z + this.z });
+    Object.assign(st, { x: at.x + this.x, y: at.y + this.y, z: at.z + this.z });
     body.vx = body.vz = body.vy = 0;
     this.away = hypot(want.x, want.z) > 0.5 ? this.away + dt : 0;
     if (this.away > AWAY) this.ends();
@@ -226,7 +228,9 @@ class Sweeps extends Toil {
   constructor(yard, what = 'sand') {
     super(yard);
     this.what = what;
-    this.places = patches(what, floor(this.g.date()), yard.plan, this.house.now.V.ring).map((p, i) => ({ ...p, n: much(this.work.left[what], i) })); // prettier-ignore
+    // what the evening leaves lies where what is left of it in the morning will lie
+    this.ring = what !== 'sand';
+    this.places = patches(this.ring ? 'ring' : 'sand', floor(this.g.date()), yard.plan, this.house.now.V.ring).map((p, i) => ({ ...p, n: much(this.work.left[what], i) })); // prettier-ignore
     this.stroke = null;
   }
   get near() {
@@ -248,7 +252,11 @@ class Sweeps extends Toil {
     return !!this.stroke;
   }
   step(dt) {
-    const { stroke: S } = this;
+    const { stroke: S, house } = this;
+    if (this.what === 'night' && house.now.bout) {
+      this.hint('“Out of the ring!” Two are standing at the gate who want to get in.', 4);
+      return this.ends();
+    }
     if (!S) return;
     const was = S.t;
     S.t += dt;
@@ -280,7 +288,7 @@ class Sweeps extends Toil {
   }
   left(done) {
     this.work.drops();
-    if (done) this.yard.paid(this.got, this.what === 'ring' ? 'It is sand again. By tonight nobody will know, and by midnight everybody.' : 'It is as clean as it gets where seven people live.'); // prettier-ignore
+    if (done) this.yard.paid(this.got, this.what === 'night' ? 'You go over it twice. Somebody up there claps, and means it as a joke.' : this.what === 'ring' ? 'It is sand again. By tonight nobody will know, and by midnight everybody.' : 'It is as clean as it gets where seven people live.'); // prettier-ignore
   }
 }
 // One of them, as large as there is left of it.
@@ -298,14 +306,19 @@ export function heap(put, { x, y, z, turn, n }) {
 
 // Two buckets from the barrels in the great room to the butt behind. Whoever hurries leaves some of it on the way.
 const CARRIES = 0.36;
+// Whether a hand is fit to hold anything by.
+export const bad = (yard, ...of) => of.some(k => (yard.back.you.hurt[k] ?? 0) > 0.45);
 class Water extends Toil {
   held = false;
   what = 'water';
   constructor(yard) {
     super(yard);
     this.full = 0;
+    this.one = bad(yard, 'handL', 'handR');
     this.hint(
-      'Water is in the barrels by the bar, on the other side. Two buckets, and do not run with them.',
+      this.one
+        ? 'One bucket: the other hand does not close. It will be twice as far. The barrels are by the bar.'
+        : 'Water is in the barrels by the bar, on the other side. Two buckets, and do not run with them.',
       6,
     );
   }
@@ -342,7 +355,7 @@ class Water extends Toil {
         sound.step?.('splash', 1.1);
         if (D.what === 'fill') this.full = 1;
         else {
-          this.got = this.work.does('water', CARRIES * this.full);
+          this.got = this.work.does('water', CARRIES * this.full * (this.one ? 0.5 : 1));
           this.full = 0;
         }
       }
@@ -362,7 +375,7 @@ class Water extends Toil {
   }
   body() {
     const D = this.does;
-    return D ? { act: D.what === 'fill' ? 'scoop' : 'pour', time: D.t * (D.what === 'fill' ? 1 : 1.4), yaw: atan2(this.g.st.x - this.at.x - (D.q.is?.[0] ?? D.q.x), this.g.st.z - this.at.z - (D.q.is?.[1] ?? D.q.z)) } : { act: 'buckets' }; // prettier-ignore
+    return D ? { act: D.what === 'fill' ? 'scoop' : 'pour', time: D.t * (D.what === 'fill' ? 1 : 1.4), yaw: atan2(this.g.st.x - this.at.x - (D.q.is?.[0] ?? D.q.x), this.g.st.z - this.at.z - (D.q.is?.[1] ?? D.q.z)) } : { act: this.one ? 'bucket' : 'buckets' }; // prettier-ignore
   }
   within(l) {
     l.push({ d: 1.4, label: 'Put the buckets down', act: () => this.ends() });
@@ -437,7 +450,7 @@ class Meal extends Toil {
   constructor(yard, { q, seat, words, next }) {
     super(yard);
     this.stands(q);
-    Object.assign(this, { seat, next, word: null });
+    Object.assign(this, { seat, next });
     this.hint(words, 6);
     this.say = 4;
   }

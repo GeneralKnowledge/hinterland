@@ -212,6 +212,23 @@ export class Engines {
     if (this.flying.length) this.flying = this.flying.filter(o => this.#goes(o, dt));
     if (this.thrown.length) this.thrown = this.thrown.filter(q => this.#sails(q, dt));
     this.fires?.update(dt);
+    for (const w of this.battle.walls) if (w.hit >= 3 && !w.ring) this.#answers(w);
+  }
+  // Nobody who has had such a stone among them stands there until the next one. While they still have the heart for it they go at whoever is before them, and run.
+  #answers(w) {
+    const { battle } = this,
+      since = battle.t - w.hitAt,
+      l = w.up;
+    w.draws = 0; // they stop: everybody looks at what has happened
+    if (since < 2.6 || !l.length) return;
+    w.hit = 0;
+    w.draws = undefined;
+    if (l.reduce((n, m) => n + m.heart, 0) / l.length < 0.35 || !w.goes) return;
+    for (const m of l) m.wall = m.post = m.steps = null;
+    w.men = [];
+    w.slots = [];
+    const it = battle.line(l, { x: w.x, z: w.z, yaw: w.yaw, pace: 4.2, from: 400, keeps: 0.75, stays: true });
+    this.onCharge?.(it);
   }
   #works(e, dt) {
     if (e.t >= 0) {
@@ -255,8 +272,9 @@ export class Engines {
       fx = -sin(e.yaw),
       fz = -cos(e.yaw),
       // no two stones weigh the same, and no two lie in the sling the same way
-      off = (r() + r() - 1) * 0.008,
-      k = 1 + (r() + r() - 1) * 0.008;
+      care = e.marks ? 0.3 : 1, // whoever has tried out the distance has weighed the stones as well
+      off = (r() + r() - 1) * 0.008 * care,
+      k = 1 + (r() + r() - 1) * 0.008 * care;
     e.gone = true;
     this.count.thrown++;
     for (let i = 0; i < L.n; i++) {
@@ -362,6 +380,7 @@ export class Engines {
     }
     if (q.mode === 'dead') return;
     this.count.struck++;
+    if (q.wall) ((q.wall.hit = (q.wall.hit ?? 0) + 1), (q.wall.hitAt = battle.t));
     battle.tale?.met();
     this.onStruck?.(q, o, gives);
     this.throws(q, to, { part, side, gives, by: o.by });

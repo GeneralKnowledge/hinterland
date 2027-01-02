@@ -1,6 +1,7 @@
 // Many worlds for years with nobody playing, the whole game and not only its trade: what happens in them, what breaks, what dies out, what grows without end.
 //   node hinterland/tools/longrun.mjs <folder> [worlds: 1-8 or 3,7] [years=4] [at once=3]
 //       writes <folder>/<world>.jsonl, one thing a line: every deed, in words where there are any (`d`, with who wrote it and whom it names), who died in the villages and whom they leave (`t`), how things stand every 8 days (`s`), what threw (`x`),
+//       the houses, ages and shops of the cities every year (`g`, tools/generations.mjs),
 //       and whoever goes from one part of the game into another (`m`) or out of the book (`f`, with whose doing it was), or is in two places (`w`): tools/persons.mjs reads those
 // Every year the game is saved, read back and gone on with, as when somebody comes back to it. hinterland/tools/longread.mjs says what came of it all.
 import fs from 'node:fs';
@@ -15,6 +16,8 @@ fs.mkdirSync(dir, { recursive: true });
 // Everything from here to the next line runs in the page.
 const load = async seed => {
   const { told } = await import('/hinterland/js/told.js'),
+    { inVillage, inCity } = await import('/hinterland/tools/wrongs.mjs'),
+    { Institutions } = await import('/hinterland/tools/institutions.mjs'),
     g = window.game,
     T = () => g.roads.trade;
   document.getElementById('title').hidden = true;
@@ -27,6 +30,27 @@ const load = async seed => {
         return 'THREW ' + e.message;
       }
     };
+  // Once a year: the houses of the cities, how old who is, and every shop with who works in it. hinterland/tools/generations.mjs reads it.
+  const generations = () => ({
+    cities: Object.fromEntries(
+      g.cities.map(c => {
+        const H = (c.thousand.hold, c.thousand.houses),
+          ages = [0, 0, 0, 0, 0];
+        for (const p of H.of.keys()) ages[[14, 30, 50, 65, 999].findIndex(n => H.age(p) < n)]++;
+        const S = c.street?.street;
+        return [
+          c.name,
+          {
+            ages,
+            homes: Object.keys(H.homes).filter(h => H.homes[h].f.length),
+            shops: Object.fromEntries(Object.entries(c.thousand.shops.s).map(([i, o]) => [i, [o.shut === undefined ? o.c : null, c.thousand.who(+i), o.ap?.length ?? 0]])), // prettier-ignore
+            doors: S ? Object.fromEntries(S.houses.filter(h => S.teaches(h)).map(h => [h.id, [h.trade, S.head(h).id]])) : {}, // prettier-ignore
+          },
+        ];
+      }),
+    ),
+    village: Object.fromEntries(Object.entries(g.village.L?.learning.s?.shops ?? {}).map(([h, o]) => [h, [o.t, o.p]])), // prettier-ignore
+  });
   const FIRST = 50000; // as in village.js
   const began = performance.now();
   g.afresh(seed);
@@ -73,6 +97,9 @@ const load = async seed => {
       const V = g.village;
       newer('village', V.b?.w.events, e => words(() => V.said.what(null, e)));
       newer('valley', g.vale.world?.s.log);
+      newer('forest', g.village.world?.s.log);
+      if (trips.day != null) put('r', { ...trips });
+      trips = { day: null, hours: 0, strangers: 0, out: {} };
       for (const c of g.cities) {
         const S = c.street?.street?.s,
           nm = id => S.people[id]?.name ?? id;
@@ -85,6 +112,27 @@ const load = async seed => {
         newer(c.name + ' stories', S?.stories?.events);
       }
     };
+  // Who is on the forest's roads, hour by hour: how many parties of strangers, and how many of the villages' own set out for what. tools/roads.mjs reads it.
+  let trips = { day: null, hours: 0, strangers: 0, out: {} };
+  const travels = () => {
+    const w = g.village.world;
+    if (!w || w.counted) return;
+    w.counted = true;
+    const { advance } = w,
+      seen = new Set();
+    w.advance = d => {
+      const n = advance.call(w, d);
+      trips.day = w.day;
+      trips.hours++;
+      for (const c of w.s.parties)
+        if (c.out) trips.strangers++;
+        else if (!seen.has(c.id)) {
+          seen.add(c.id);
+          trips.out[c.kind] = (trips.out[c.kind] ?? 0) + 1;
+        }
+      return n;
+    };
+  };
   // Everybody who dies in the two villages, with what only this moment knows: who was left of the family, where they were, and what called for it.
   const mourns = () => {
     const { L, b, world } = g.village;
@@ -198,13 +246,37 @@ const load = async seed => {
       });
     }
   };
+  // The same for wood and iron in every store: by the line that put it there or took it, for tools/measures.mjs
+  let goods = {};
+  const weighed = () => {
+    for (const { stock } of Object.values(T().s.nodes))
+      for (const k of ['wood', 'iron']) {
+        let n = stock[k] ?? 0;
+        if (Object.getOwnPropertyDescriptor(stock, k)?.set) continue;
+        Object.defineProperty(stock, k, {
+          enumerable: true,
+          configurable: true,
+          get: () => n,
+          set(v) {
+            const d = v - n;
+            n = v;
+            if (!d) return;
+            const by = new Error().stack.split('\n').slice(2).find(l => !/ set |\[as \w+\]|\.set \(/.test(l)),
+              c = ((goods[k] ??= {})[/([\w-]+\.js:\d+):\d+\)?$/.exec(by)?.[1] ?? '?'] ??= [0, 0]);
+            c[d > 0 ? 0 : 1] += Math.abs(d);
+          },
+        });
+      }
+  };
+  weighed();
   counted();
   let size = null;
   const stands = (ms, most) => {
     const t = T().s,
       V = g.village.b?.w,
       r = x => Math.round(x * 100) / 100,
-      alive = V?.people.filter(p => p.dead == null) ?? [],
+      // who lives there: whoever went away for good is in the book as well, and not dead
+      alive = V?.people.filter(p => p.dead == null && g.village.L?.home(p.id)) ?? [],
       K = g.village.L?.kin,
       old = p => g.village.L.age(p.id);
     put('s', {
@@ -238,7 +310,8 @@ const load = async seed => {
         sick: Object.values(t.sick ?? {}).length,
       },
       owned: owned(),
-      roads: Object.keys(t.risk).length,
+      roads: new Set(Object.values(t.nodes).flatMap(o => Object.keys(o.bad ?? {}))).size,
+      word: Object.values(t.nodes).map(o => Object.keys(o.bad ?? {}).length),
       tally: { ...t.tally },
       village: {
         alive: Object.fromEntries(
@@ -268,11 +341,24 @@ const load = async seed => {
           return [c.name, { people: Object.keys(S?.people ?? {}).length, by, debts: S?.debts.length, log: S?.log.length, gutter: Math.round(S?.gutter ?? 0), coin: r(Object.values(S?.houses ?? {}).reduce((n, h) => n + h.coin, 0)), chest: r(S?.chest ?? 0) }]; // prettier-ignore
         }),
       ),
+      // for tools/measures.mjs: every household of the two streets ([id, trade, house, how many, age of whoever is the head]) and of the two villages ([id, how many]),
+      // how old the streets' people are, and every town that was given up or is lived in by others
+      homes: Object.fromEntries(
+        g.cities.map(c => {
+          const S = c.street?.street;
+          return [c.name, Object.values(S?.s.houses ?? {}).filter(h => h.folk.length).map(h => [h.id, h.trade, h.home, h.folk.length, Math.round(S.age(S.head(h)))])]; // prettier-ignore
+        }),
+      ),
+      aged: g.cities.reduce((l, c) => (Object.values(c.street?.street?.s.people ?? {}).forEach(p => l[Math.max(0, Math.min(8, Math.floor(c.street.street.age(p) / 10)))]++), l), Array(9).fill(0)), // prettier-ignore
+      hearths: V?.households.filter(h => h.end == null).map(h => [h.id, alive.filter(p => g.village.L.home(p.id) === h.id).length]),
+      again: Object.fromEntries(T().set.nodes.map(n => [n.id, t.nodes[n.id].again]).filter(([, q]) => q?.last || q?.wards?.length).map(([k, q]) => [k, [q.last, q.since, (q.wards ?? []).map(w => [w.from, w.n])]])), // prettier-ignore
       size,
       crowds,
+      goods,
     });
     size = null;
     crowds = {};
+    goods = {};
   };
   // what is no number any more, and where
   const odd = o => {
@@ -292,6 +378,24 @@ const load = async seed => {
     seen.set(t, n);
     if (n < 4 || n % 100 === 0) put('x', { day, where, n, stack: t });
   };
+  // whoever was punished for what another did, and who knows better: tools/wrongs.mjs. Read every day, because a city keeps only its last dozen cases
+  const wrongly = new Map();
+  let wrongs = [];
+  const judged = () => {
+    wrongs = [...(g.village.L ? inVillage(g.village) : []), ...Object.values(T().cases ?? {}).flatMap(C => inCity(C, wrongly))];
+  };
+  // what people in the forest know of a road that has killed somebody: who was there, who lost somebody, who was told (base/perils.js)
+  const feared = () => {
+    const w = g.village.world,
+      l = w?.living().filter(p => w.age(p) > 15) ?? [],
+      by = h => l.filter(p => Object.values(p.fears ?? {}).some(f => f[0] === h)).length;
+    return w && { grown: l.length, there: by(0), lost: by(1), told: by(2), sure: l.filter(p => Object.values(p.walked ?? {}).some(n => n > 7)).length, of: Object.entries(w.s.fell ?? {}).filter(([, f]) => f.n && w.day - f.day < 48).map(([e, f]) => [+e, Math.round(w.day - f.day), w.at(f.of).filter(p => w.age(p) > 15).length, w.at(f.of).filter(p => w.age(p) > 15 && p.fears?.[e]).length]) }; // prettier-ignore
+  };
+  // what outlives the people it began with: tools/institutions.mjs
+  const lasts = new Institutions(g);
+  lasts.look();
+  put('i', { day: g.date(), ...lasts.stands() });
+  put('g', { day: g.date(), ...generations() });
   let day = 0;
   window.longrun = async days => {
     for (let d = 0, ms = 0, most = 0; d < days; d++) {
@@ -306,6 +410,7 @@ const load = async seed => {
           fault(g.date(), 'hour', e);
         }
         mourns();
+        travels();
         most = Math.max(most, performance.now() - t);
       }
       ms += performance.now() - t0;
@@ -313,10 +418,17 @@ const load = async seed => {
       try {
         books();
         emptied();
+        judged();
       } catch (e) {
         fault(g.date(), 'books', e);
       }
       if (day % 8 === 0) {
+        try {
+          lasts.look();
+          if (day % 96 === 0) put('i', { day: g.date(), ...lasts.stands() });
+        } catch (e) {
+          fault(g.date(), 'institutions', e);
+        }
         if (day % 48 === 0) {
           const all = { book: g.ledger.s, ...g.worlds() },
             bad = odd(all);
@@ -325,6 +437,7 @@ const load = async seed => {
         }
         try {
           stands(ms / 8, most);
+          put('c', { day: g.date(), wrongs, feared: feared() });
         } catch (e) {
           fault(g.date(), 'stands', e);
         }
@@ -332,9 +445,16 @@ const load = async seed => {
       }
       if (day % 96 === 0)
         try {
+          put('g', { day: g.date(), ...generations() });
+        } catch (e) {
+          fault(g.date(), 'generations', e);
+        }
+      if (day % 96 === 0)
+        try {
           g.recall(JSON.parse(JSON.stringify(g.shell.state())));
           T().near = () => false;
           counted();
+          weighed();
         } catch (e) {
           fault(g.date(), 'read back', e);
         }

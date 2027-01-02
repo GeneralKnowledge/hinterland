@@ -139,3 +139,32 @@ test('what is told of it on the road is what happened, with everybody by name', 
   for (const e of notes) assert.ok(TALES[e.did] && !/undefined|null/.test(say(e)), say(e));
   assert.equal(ofStreet(trade, 'here', { kind: 'emptied', by: 1 }, () => 'x', id => id), null, 'nobody carries that along'); // prettier-ignore
 });
+test('when a master with a family dies, one of them who can do the work has it, or it is shut', () => {
+  const as = {};
+  let shut = 0;
+  for (let seed = 1; seed < 13; seed++) {
+    const S = street(seed);
+    live(S, YEAR * 3);
+    for (const h of [...S.houses]) {
+      const p = S.s.houses[h.id] && S.teaches(h) ? S.head(h) : null,
+        trade = h.trade;
+      if (!p || S.grown(h).length < 2) continue;
+      const from = S.s.log.at(-1).id;
+      S.dies(p.id, 'illness');
+      const e = S.s.log.find(e => e.id > from && ['took over the workshop', 'shut the workshop'].includes(e.kind) && e.name === p.name); // prettier-ignore
+      if (!e || !S.s.houses[h.id]) continue;
+      if (e.kind === 'shut the workshop') {
+        shut++;
+        assert.notEqual(h.trade, trade);
+        continue;
+      }
+      as[e.as] = (as[e.as] ?? 0) + 1;
+      assert.equal(S.head(h).id, e.by);
+      assert.equal(h.trade, trade);
+      assert.ok(S.learn.skill(S.head(h), trade) > 0.5, 'they know how it is done');
+    }
+    live(S, 30);
+  }
+  assert.ok(Object.keys(as).length >= 2, JSON.stringify(as));
+  assert.ok(shut > 2, `${shut} are shut`);
+});

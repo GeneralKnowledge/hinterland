@@ -153,6 +153,11 @@ export class Countryfolk {
           !world.at(p.home).some(c => c.parents.includes(p.id) && world.age(c) < 12)
         );
       },
+      tied: id => {
+        const { world, p } = this.#find(id) ?? {},
+          q = p && world.s.people[p.partner];
+        return !!q && !q.dead && q.home === p.home;
+      },
       goes: (id, why, how) => {
         const { world, p } = this.#find(id) ?? {};
         if (p) world.parts(p, why, how);

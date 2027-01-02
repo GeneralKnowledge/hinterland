@@ -1523,7 +1523,7 @@ export class Lives {
         this.poor.is(h)
           ? -0.5
           : b.members(h).length < 7
-            ? this.lasts(h) / 60 + this.has(h, 'coin') / 200 + 0.3
+            ? this.lasts(h) / 60 + this.has(h, 'coin') / 200 + 0.3 + (this.learning.keeps(h, p, q) ? 0.6 : 0)
             : -1,
       into = homes.sort((x, y) => room(y) - room(x) || id(x, y))[0];
     if (room(into) < 0 || (b.members(homes[0]).length > 3 && b.members(homes[1]).length > 3)) {
@@ -1533,7 +1533,7 @@ export class Lives {
             line: b.get(p).line,
             folk: b.get(p).folk,
             from,
-            trade: b.get(from).trade === 'baker' ? 'farmer' : b.get(from).trade,
+            trade: this.learning.lives(p, q, b.get(from).trade),
           },
           b.place(into),
           e,

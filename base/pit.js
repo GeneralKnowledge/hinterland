@@ -659,6 +659,7 @@ export class Pit {
     trade.purses.gives(this.node, house, round(night.in / (night.great ? 6 : 3.5))); // many of them have never paid for anything
     for (const q of who) {
       const p = this.person(q.id);
+      if (!p || p.gone) continue; // gone since this morning
       for (const b of night.sport ? [...night.bouts, night.sport] : night.bouts) {
         if (r() > q.dice) continue;
         // what they think of it: something of what is so, something of what is said, and beer
@@ -806,7 +807,7 @@ export class Pit {
         else house.coin += paid - off;
       } else you.due += paid;
       // whoever plays has paid for their bread
-      const part = m ? min(this.back.share(id, paid), floor(this.person(id)?.coin ?? 0)) : 0;
+      const part = m ? min(this.back.share(id, paid), floor(max(0, this.person(id)?.coin ?? 0))) : 0; // prettier-ignore
       if (part) ((this.person(id).coin -= part), (you.due += part));
       return paid;
     };

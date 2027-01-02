@@ -62,7 +62,7 @@ export class Realms {
     return !!(this.going.get(key) ?? this.live.get(key))?.ready;
   }
   // of(key): the square. Its past is lived a little at a time. True when all of them have caught up.
-  settle(of, ms = Infinity) {
+  settle(of, ms = Infinity, day = this.date()) {
     const end = performance.now() + ms;
     for (const key of this.always) {
       let e = this.going.get(key);
@@ -71,8 +71,8 @@ export class Realms {
         if (!e.fresh) this.#share(e); // before its next hour, or what its towns take in that hour is in no book
       }
       while (!e.ready) {
-        e.world.advance(Math.min(this.date(), e.world.s.hour / 24 + 2));
-        if (e.world.s.hour >= Math.floor(this.date() * 24)) this.#knows(e);
+        if (e.world.s.hour < Math.floor(day * 24)) e.world.advance(Math.min(day, e.world.s.hour / 24 + 2));
+        if (e.world.s.hour >= Math.floor(day * 24)) this.#knows(e);
         if (performance.now() > end) return this.always.every(k => this.going.get(k)?.ready);
       }
     }
@@ -93,11 +93,13 @@ export class Realms {
   }
   open(r) {
     // one of those that never stop is the same world however one comes to it
-    if (this.always.includes(r.key) && !this.going.has(r.key)) this.going.set(r.key, { r, ...this.#wakes(r), ready: false });
+    if (this.always.includes(r.key) && !this.going.has(r.key))
+      this.going.set(r.key, { r, ...this.#wakes(r), ready: false });
     const e = { ...(this.going.get(r.key) ?? this.#wakes(r)), r, ready: false };
     e.homes = r.places.map(p => this.home(p, e.world, r));
     this.live.set(r.key, e);
-    if (this.going.has(r.key)) e.fresh = false; // what is remembered of it is told to it once, in settle()
+    if (this.going.has(r.key))
+      e.fresh = false; // what is remembered of it is told to it once, in settle()
     else if (!e.fresh) this.#share(e);
     return e;
   }

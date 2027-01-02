@@ -25,7 +25,7 @@ const live = (L, n, f) => {
   }
   return L;
 };
-const KINDS = ['bound', 'beat', 'shown', 'ranhome', 'sentback', 'learned', 'tookshop'];
+const KINDS = ['bound', 'beat', 'shown', 'ranhome', 'sentback', 'learned', 'tookshop', 'shutshop', 'openedup'];
 
 test('children go to where something is made, live there, and know the trade after some years', () => {
   const n = {};
@@ -106,7 +106,7 @@ test('whoever leaves while they learn and comes back years later has a place aga
         then = first?.how === 'taken' ? S.returns(p, true) : null;
       (how[meanwhile] ??= []).push([first, then].filter(Boolean).map(o => o.how + (o.what === 'the fields' ? ' fields' : '')).join()); // prettier-ignore
       assert.ok(L.home(p));
-      if (first?.how === 'taken') assert.equal(first.by, q);
+      if (first?.how === 'taken') assert.equal(S.of(first.by)?.at, h);
       assert.deepEqual(check(b.w), []);
       const said = new Said(L);
       for (const e of b.w.events)

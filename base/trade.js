@@ -1975,7 +1975,7 @@ export class Trade {
       };
     if (n.kind === 'farm') {
       const T0 = s.nodes[n.to];
-      if (N.folk < 2) {
+      if (N.folk < 2 && !N.yours) {
         if (N.folk > 0) {
           N.folk = 0;
           N.left = this.day;
@@ -1997,7 +1997,7 @@ export class Trade {
           [4, 5.4, 7.2, 2][season] *
             (n.size ?? 1) *
             s.sky *
-            Math.min(1.5, N.folk / (n.hands ?? 8)) *
+            Math.min(1.5, Math.max(0, N.folk - (N.slack ?? 0)) / (n.hands ?? 8)) * // slack: those of them whose work a game counts itself
             this.sickness.hands(n.id),
       );
       N.folk += K.food > 4 && N.folk < (n.room ?? 13) ? 0.012 : 0;

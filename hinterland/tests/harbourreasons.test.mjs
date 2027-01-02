@@ -9,9 +9,13 @@ const { Trade } = await import('base/trade.js'),
   { because } = await import('hinterland/js/harbour/reasons.js'),
   F = await import('../js/harbour/fleet.js');
 
-const t = new Trade(net(), new Ledger(), 3);
-t.advance(20);
-const port = t.ports.of('saltwick'),
+// a harbour where somebody keeps the light just now
+const ports = [3, 4, 5, 6, 7, 8, 9].map(seed => {
+    const t = new Trade(net(), new Ledger(), seed);
+    t.advance(20);
+    return t.ports.of('saltwick');
+  }),
+  port = ports.find(p => p.at('f0')) ?? assert.fail('nobody keeps a light in seven worlds'),
   hours = function* (from, till, by) {
     for (let d = from; d < till; d += by) yield d;
   };

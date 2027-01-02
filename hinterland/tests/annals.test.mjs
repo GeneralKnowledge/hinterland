@@ -210,3 +210,38 @@ test('every line can be said', () => {
   const T = new Telling({ book: A.s, names: { a: ['Ashby', 'town', null], b: ['Birch', 'town', null] } });
   for (const o of T.all) assert.doesNotMatch(T.line(o, true), /undefined|null|NaN|\[object/);
 });
+test('of a household that comes apart on the way, the first to find a home has its number, and the others know where they come from', () => {
+  const { at, A, next } = land();
+  at.a = [house(1, ben, ada)];
+  next();
+  A.place('b').now = {};
+  at.a = [];
+  A.left([ben, ada], 'a', 'homesick');
+  next();
+  const h = A.lines('a')[0].h;
+  at.b = [house(5, ben)];
+  next();
+  at.a = [house(8, ada)];
+  next();
+  assert.equal(A.lines('b').find(o => o.k === 'came').h, h);
+  const began = A.lines('a').find(o => o.k === 'began');
+  assert.notEqual(began.h, h);
+  assert.deepEqual(began.from, [h]);
+});
+test('whoever comes to a town where nobody is kept by name has their number still when they go on', () => {
+  const { at, A, next } = land();
+  at.a = [house(1, ben)];
+  next();
+  const [{ h }] = A.lines('a');
+  at.a = [];
+  A.left([ben], 'a', 'work');
+  A.into('a:1', 'far', 'Ben', -3000);
+  next();
+  const came = A.lines('far').find(o => o.k === 'came');
+  assert.equal(came.h, h);
+  A.renamed('a:1', 'road:3');
+  A.left([['road:3', 'Ben', -3000]], 'far', 'hunger');
+  next();
+  const went = A.lines('far').find(o => o.k === 'went');
+  assert.deepEqual([went.h, went.after], [h, came.n]);
+});

@@ -65,6 +65,7 @@ export class Annals {
       gone: {},
       in: {},
       dead: {},
+      town: {},
     });
   }
   add(place, at) {

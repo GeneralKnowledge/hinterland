@@ -49,18 +49,7 @@ export function own(x, z) {
   const b = beck, // raw() has just asked for it here
     { d: bd, level, w, pool, cut } = b,
     t = lanes.at(x, z);
-  let best = 1e9,
-    by = 0,
-    use = 0;
-  for (const p of t.ways) {
-    const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o)),
-      d = Math.hypot(x - p.a[0] - p.dx * m, z - p.a[1] - p.dz * m);
-    if (d < best) {
-      best = d;
-      by = p.y0 + p.dy * m;
-      use = p.use;
-    }
-  }
+  const { off: best, y: by, use } = lanes.nearest(x, z);
   if (best < 16) {
     const near = smooth(w + 1, w + 14, bd);
     h = lerp(h, by, (1 - smooth(2.2, 16, best)) * near);

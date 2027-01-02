@@ -24,18 +24,7 @@ export const sample = (x, z) => laid('ashlar', x, z, own(x, z));
 export function own(x, z) {
   let h = raw(x, z);
   const t = lanes.at(x, z);
-  let best = 1e9,
-    by = 0,
-    use = 0;
-  for (const p of t.ways) {
-    const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o)),
-      d = Math.hypot(x - p.a[0] - p.dx * m, z - p.a[1] - p.dz * m);
-    if (d < best) {
-      best = d;
-      by = p.y0 + p.dy * m;
-      use = p.use;
-    }
-  }
+  const { off: best, y: by, use } = lanes.nearest(x, z);
   if (best < 24) {
     const w = 1 - smooth(2.6, 24, best),
       k = 1 - smooth(1.2, 3.4, best);

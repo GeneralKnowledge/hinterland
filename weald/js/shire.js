@@ -4,7 +4,7 @@ import { hash, rng, noise, smooth, lerp } from 'base/random.js';
 import { route } from 'base/lanes.js';
 import { township, acre } from 'base/township.js';
 import { settle, households } from 'base/worth.js';
-import { wind, around } from 'base/winding.js';
+import { tread, around } from 'base/winding.js';
 import { origin, fits, holds, where } from 'base/where.js';
 
 export const SIZE = 2560;
@@ -455,22 +455,16 @@ export function rough(x, z, known = false) {
 }
 const trouble = (places, ruins) => {
   const old = around(ruins.map(q => ({ x: q.x, z: q.z, r: q.hidden ? 62 : q.r + 7 })));
-  return ({ a, b }) => {
-    const others = around(
-      places.filter(p => p !== a && p !== b).map(p => ({ x: p.x, z: p.z, r: 78 })),
-      4,
-    );
-    return (x, z) => {
-      let c = rough(x, z, true) + old(x, z) + others(x, z);
-      for (const p of places)
-        if (Math.abs(p.x - x) < 90 && Math.abs(p.z - z) < 90)
-          for (const f of p.fields) {
-            const u = x - p.x - f.x,
-              v = z - p.z - f.z;
-            if (Math.abs(u * f.c - v * f.s) < f.w + 3 && Math.abs(u * f.s + v * f.c) < f.d + 3) c += 7;
-          }
-      return c;
-    };
+  return (x, z) => {
+    let c = rough(x, z, true) + old(x, z);
+    for (const p of places)
+      if (Math.abs(p.x - x) < 90 && Math.abs(p.z - z) < 90)
+        for (const f of p.fields) {
+          const u = x - p.x - f.x,
+            v = z - p.z - f.z;
+          if (Math.abs(u * f.c - v * f.s) < f.w + 3 && Math.abs(u * f.s + v * f.c) < f.d + 3) c += 7;
+        }
+    return c;
   };
 };
 // Where a hill can be that has a way down in it: a quarter of an hour from the clearing, off every road, with its mouth turned away. Nothing says that it is there.
@@ -651,12 +645,14 @@ export function shire(i, j) {
   if (port) places.push({ x: port.x, z: port.z, why: {}, from: [], port });
   while (places.length < 2) {
     const p = { x: X + (0.25 + 0.5 * r()) * SIZE, z: Z + (0.25 + 0.5 * r()) * SIZE };
-    if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125) && tideless(p.x, p.z) > 200) places.push({ ...p, why: {}, from: [] });
+    if (places.every(q => D(p, q) > 600) && ashore(p.x, p.z, 125) && tideless(p.x, p.z) > 200)
+      places.push({ ...p, why: {}, from: [] });
   }
   if (lake || port)
     for (let v = 0; v <= N; v++)
       for (let u = 0; u <= N; u++)
-        if (!ashore(X + u * CELL, Z + v * CELL, 48) || tideless(X + u * CELL, Z + v * CELL) < 20) H[v * (N + 1) + u] -= 90; // roads go round
+        if (!ashore(X + u * CELL, Z + v * CELL, 48) || tideless(X + u * CELL, Z + v * CELL) < 20)
+          H[v * (N + 1) + u] -= 90; // roads go round
   const sorts = first
       ? ['free', 'hold', 'brothers', 'wood']
       : ['free', 'hold', 'brothers', 'wood', 'free']
@@ -701,7 +697,17 @@ export function shire(i, j) {
                         : 0.1) -
           0.3 * r();
       }
-  const set = { key, names: ON, sun: 0, folks, places: {}, roads: [], ruins: {}, mouth: key + ':out', most: 44 };
+  const set = {
+    key,
+    names: ON,
+    sun: 0,
+    folks,
+    places: {},
+    roads: [],
+    ruins: {},
+    mouth: key + ':out',
+    most: 44,
+  };
   places.forEach((p, k) => {
     p.id = key + ':' + k;
     p.y = mild(p.x, p.z, 45);
@@ -893,10 +899,10 @@ export function shire(i, j) {
     }
   }
   // Only now, when everything is there that they go round, are the ways walked: through the glades, off the steep ground and round water.
-  const hard = trouble(places, ruins),
-    trodden = new Set();
-  for (const l of lines) {
-    const { way, over } = square(wind(l.way, { height: raw, hard: hard(l), trodden }));
+  const others = l => around(places.filter(p => p !== l.a && p !== l.b).map(p => ({ x: p.x, z: p.z, r: 78 })), 4), // prettier-ignore
+    walked = tread(lines.map(l => ({ way: l.way, keep: others(l) })), { height: raw, hard: trouble(places, ruins), rounds: 3 }); // prettier-ignore
+  for (const [k, l] of lines.entries()) {
+    const { way, over } = square(walked[k]);
     l.way.splice(0, 1e9, ...way);
     l.over = over; // where it crosses a brook, for whoever lays a bridge there
   }
@@ -916,7 +922,9 @@ export function shire(i, j) {
     const ways = [...lines, ...lanes].map(l => l.way),
       had = [];
     for (const [k, f] of p.fields.entries())
-      had.push(acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + (p.port ? 45 : 8), p.port ? 90 : 26) ?? f); // a harbour keeps them behind its houses
+      had.push(
+        acre(p, f, k, ways, had, (x, z, big) => wet(x, z) > big + (p.port ? 45 : 8), p.port ? 90 : 26) ?? f,
+      ); // a harbour keeps them behind its houses
   }
   // along: which of the spots stand for a whole road. Strangers are met anywhere on it
   set.roam.along = {};
@@ -1006,7 +1014,12 @@ export function fenOf(i, j) {
       if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + free + 60) continue;
       if (o.places.some(p => D(p, { x, z }) < free + 190)) continue;
       if (o.ruins.some(q => D(q, { x, z }) < free + q.r * 1.6 + 26)) continue;
-      if (tideless(x, z) < 350 + free || !fits('weald', x, z, free + 90) || where.taken?.(x, z, free) || where.crossed?.(x, z, free + 24))
+      if (
+        tideless(x, z) < 350 + free ||
+        !fits('weald', x, z, free + 90) ||
+        where.taken?.(x, z, free) ||
+        where.crossed?.(x, z, free + 24)
+      )
         continue;
       let y = 0,
         low = 1e9,
@@ -1088,7 +1101,13 @@ function bog(i, j, key) {
     if (o.places.some(p => D(p, { x, z }) < 110 + c / 2)) continue;
     if (o.ruins.some(q => D(q, { x, z }) < q.r * 1.6 + c / 2 + 10)) continue;
     if (lake && Math.hypot(lake.x - x, lake.z - z) < lake.r * 1.7 + c) continue;
-    if (tideless(x, z) < 350 + c || !fits('weald', x, z, c) || where.taken?.(x, z, c / 2) || where.crossed?.(x, z, r)) continue;
+    if (
+      tideless(x, z) < 350 + c ||
+      !fits('weald', x, z, c) ||
+      where.taken?.(x, z, c / 2) ||
+      where.crossed?.(x, z, r)
+    )
+      continue;
     let low = 1e9,
       high = -1e9;
     for (let q = 0; q < 8; q++) {
@@ -1191,7 +1210,13 @@ export function copsesOf(i, j) {
       if (o.places.some(q => D(q, { x, z }) < all + 60)) continue;
       if (p.fields.some(q => Math.hypot(p.x + q.x - x, p.z + q.z - z) < all + Math.hypot(q.w, q.d))) continue;
       if (o.ruins.some(q => D(q, { x, z }) < all + q.r * 1.6 + 26)) continue;
-      if (tideless(x, z) < 350 + all || !fits('weald', x, z, all + 60) || where.taken?.(x, z, all) || where.crossed?.(x, z, all)) continue;
+      if (
+        tideless(x, z) < 350 + all ||
+        !fits('weald', x, z, all + 60) ||
+        where.taken?.(x, z, all) ||
+        where.crossed?.(x, z, all)
+      )
+        continue;
       const way = w => w.some((q, m) => m && gap(w[m - 1], q, x, z) < all + 9);
       if (o.lines.some(q => way(q.way)) || o.ruins.some(q => q.way && way(q.way))) continue;
       const y = [0, 1, 2, 3, 4, 5].map(q => raw(x + Math.cos(q * 1.047) * r, z + Math.sin(q * 1.047) * r));

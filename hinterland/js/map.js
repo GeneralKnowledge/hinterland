@@ -4,7 +4,7 @@ import { where } from 'base/where.js';
 import { noise, smooth, lerp } from 'base/random.js';
 import { Lanes, far } from 'base/lanes.js';
 import { Treads } from 'base/treads.js';
-import { wind, around } from 'base/winding.js';
+import { wind, around, Wear } from 'base/winding.js';
 import * as erg from 'desert/js/world.js';
 import * as ashlar from 'ashlar/js/land.js';
 import * as verdure from 'valley/js/land.js';
@@ -113,7 +113,7 @@ const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // The land as whoever first walked there found it, and how hard going it is (base/winding.js). Not own() of the forest: that asks where marshes
 // are, and those are only looked for when the roads are known.
 const W = { hard: 0 },
-  gone = new Set(); // where one of the roads of this file goes already, the next one keeps to it
+  gone = new Wear(); // where one of the roads of this file goes already, the next one keeps to it
 function found(x, z) {
   const w = [...shares(x, z)];
   let h = 0,
@@ -368,18 +368,8 @@ function road(x, z, h, sand) {
   L.worn = 0;
   L.off = 99;
   if (!linked(x, z)) return h;
-  let best = 99,
-    y = 0,
-    use = 0;
-  for (const p of links.at(x, z).ways) {
-    const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o)),
-      d = Math.hypot(x - p.a[0] - p.dx * m, z - p.a[1] - p.dz * m);
-    if (d < best) {
-      best = d;
-      y = p.y0 + p.dy * m;
-      use = p.use;
-    }
-  }
+  const { off, y, use } = links.nearest(x, z),
+    best = Math.min(99, off);
   L.off = best;
   if (best > 20) return h;
   const n = noise(x / 5, z / 5, 713),

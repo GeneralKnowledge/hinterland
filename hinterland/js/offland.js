@@ -6,6 +6,7 @@
 import { Day } from 'base/daily.js';
 import { GEAR } from 'base/crowd.js';
 import { hash, noise } from 'base/random.js';
+import { climbs } from 'base/winding.js';
 import { sample, out, water } from './map.js';
 import { place, rim } from './millpond.js';
 
@@ -33,7 +34,9 @@ export function way(a, b, k = 0) {
       was = y;
       l.push(p);
     }
-    if (ok) return l;
+    // down a steep bank they go aslant, with a turn or two where it is high
+    if (ok)
+      return climbs(l, { height: sample, hard: (x, z) => (water(x, z) > sample(x, z) - 0.05 ? 40 : 0) });
   }
   return null;
 }

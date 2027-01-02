@@ -82,7 +82,13 @@ function graded(l, raw) {
     );
   y[0] = l.a.y ?? y[0];
   y[n - 1] = l.b.y ?? y[n - 1];
-  for (let k = 0; k < 3; k++) for (let i = 1; i < n - 1; i++) y[i] = (y[i - 1] + 2 * y[i] + y[i + 1]) / 4;
+  // Evened out between the one before and the one after, as far along as it lies: where a way turns, its points are close together.
+  const q = way.map((p, i) => (i ? Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]) : 0));
+  for (let k = 0; k < 6; k++)
+    for (let i = 1; i < n - 1; i++) {
+      const u = q[i] / (q[i] + q[i + 1] || 1);
+      y[i] = (y[i] + y[i - 1] * (1 - u) + y[i + 1] * u) / 2;
+    }
   const P = (l.pieces = []);
   let u = 0;
   for (let i = 1; i < n; i++) {
@@ -104,6 +110,17 @@ function graded(l, raw) {
     });
     u += q;
   }
+  // Where a way comes back above itself on a slope, each stretch lies at its own height, and the bank between them leads from one to the other.
+  const bank = P.some(p =>
+    P.some(
+      o =>
+        o.u - p.u > 45 &&
+        Math.hypot(o.a[0] + o.dx / 2 - p.a[0] - p.dx / 2, o.a[1] + o.dz / 2 - p.a[1] - p.dz / 2) <
+          34 + (o.q + p.q) / 2 &&
+        Math.abs(o.y0 - p.y0) > 1,
+    ),
+  );
+  for (const p of P) p.bank = bank;
   return P;
 }
 
@@ -113,6 +130,7 @@ export class Lanes {
   constructor({ near, raw, pads = () => [], wide = 260 }) {
     Object.assign(this, { near, raw, pads, wide });
     this.tiles = new Map();
+    this.by = { off: 1e9, y: 0, use: 0 };
     this.x = this.z = 1e9;
     this.last = null;
   }
@@ -148,13 +166,47 @@ export class Lanes {
     }
     return this.last;
   }
-  road(x, z) {
-    let b = 99;
+  // The piece of road nearest to a place, and how high it lies there: gives { off, y, use }, always the same object. off is 1e9 where there is none.
+  nearest(x, z) {
+    const R = this.by;
+    let best = 1e18,
+      bank = false,
+      sum = 0,
+      all = 0;
     for (const p of this.at(x, z).ways) {
-      const m = Math.max(0, Math.min(1, ((x - p.a[0]) * p.dx + (z - p.a[1]) * p.dz) * p.o));
-      b = Math.min(b, Math.hypot(x - p.a[0] - p.dx * m, z - p.a[1] - p.dz * m));
+      const u = x - p.a[0],
+        v = z - p.a[1],
+        m = Math.max(0, Math.min(1, (u * p.dx + v * p.dz) * p.o)),
+        e = u - p.dx * m,
+        f = v - p.dz * m,
+        d = e * e + f * f;
+      if (d < best) {
+        best = d;
+        R.y = p.y0 + p.dy * m;
+        R.use = p.use;
+        bank = p.bank;
+      }
+      if (p.bank && d < 900) {
+        const w = 1 / (0.3 + d) ** 2;
+        sum += w * (p.y0 + p.dy * m);
+        all += w;
+      }
     }
-    return b;
+    R.off = Math.sqrt(best);
+    if (bank && all > 0) R.y = sum / all;
+    return R;
+  }
+  road(x, z) {
+    let b = 99 * 99;
+    for (const p of this.at(x, z).ways) {
+      const u = x - p.a[0],
+        v = z - p.a[1],
+        m = Math.max(0, Math.min(1, (u * p.dx + v * p.dz) * p.o)),
+        e = u - p.dx * m,
+        f = v - p.dz * m;
+      b = Math.min(b, e * e + f * f);
+    }
+    return Math.sqrt(b);
   }
   // Pieces of road near a place, as ways.js wants them. extra: yards and paths that come and go, each { x, z, trodden }.
   ways(x, z, r, extra = []) {

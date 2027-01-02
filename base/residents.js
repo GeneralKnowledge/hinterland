@@ -245,7 +245,8 @@ export class Residents {
   lets(p, to, why) {
     if (!p.free && this.#own(p.id)) return null;
     const { id, node } = p;
-    this.sets(id, node, why);
+    // one of a crowd has no day of birth in the book; from here on they need one
+    this.sets(id, node, why, this.#self(id)?.age === undefined ? { age: p.years } : {});
     this.trade.lives.becomes(id, to);
     p.gone = why;
     return this.trade.lives.past(to);

@@ -7,6 +7,7 @@ import { Part } from './part.js';
 import { Homes } from 'base/homes.js';
 import { People } from 'base/people.js';
 import { GEAR } from 'base/crowd.js';
+import { Team } from 'base/team.js';
 import { cartAt, LEADS, LONG } from 'base/carts.js';
 import { Trade, TIERS, RANKS, GOODS } from 'base/trade.js';
 import { Works } from 'base/works.js';
@@ -93,7 +94,7 @@ export class Wayfarers extends Part {
         you: f => this.opinion(f),
         wrong: (f, by) => {
           you[f] = Math.max(-1, Math.min(1, (you[f] ?? 0) + by));
-          if (f !== 'gang') bearing.of?.done(DEF[f], by);
+          if (f !== 'gang') bearing.of?.done(DEF[f] ?? DEF.free, by);
         },
         // four guards whose own ruler strikes one of them: that one gives way, and the others look on
         answers: (o, who) =>
@@ -118,6 +119,9 @@ export class Wayfarers extends Part {
       () => this.trade?.lives,
     );
     this.hurts = new Hurts(this);
+    this.team = new Team(this.people); // sworn brothers
+    this.people.onRoused = (o, f) =>
+      o.net && o.p.livery && f.mode === 'fight' && this.team.joins(f, o.net.id);
     this.people.onPlaced = (list, dt) => this.hurts.placed(list, dt);
     this.people.onDrawn = () => this.hurts.drawn();
     this.people.more = (add, now) => this.#show(add, now);
@@ -208,7 +212,8 @@ export class Wayfarers extends Part {
     const { world, trade } = this,
       w =
         (world.s.you[f] ?? 0) +
-        (bearing.of?.sway(DEF[f]) ?? 0) -
+        (bearing.of?.sway(DEF[f] ?? DEF.free) ?? 0) -
+        (this.trade?.sworn.cross(f) ? 0.7 : 0) - // whoever has killed one of them
         (f === 'gang' ? 0 : Math.min(1.2, (trade?.heat(f) ?? 0) * 0.3));
     return Math.max(trade?.yours(f) ? 0 : -1, Math.min(1, w)); // nobody attacks their own ruler
   }
@@ -237,7 +242,10 @@ export class Wayfarers extends Part {
         p: {
           id: m.i,
           name: m.n,
-          folk: gang ? 'gang' : party.side,
+          folk: gang ? 'gang' : party.sworn ? 'free' : party.side,
+          ...(m.sworn && {
+            livery: { to: this.trade.sworn.of(m.sworn)?.faith.to ?? 'sun', white: !!m.white },
+          }),
           job: m.levy
             ? 'farmer'
             : m.tier
@@ -262,6 +270,7 @@ export class Wayfarers extends Part {
       this.world.s.people[m.i] = b.p;
     }
     b.party = party;
+    if (m.sworn) b.p.livery.white = !!m.white; // the day comes when they are given it
     if (party.rover) {
       const r = this.trade.pedlars.of(party.rover); // who may live by something else than last year
       if (r) ((b.p.job = r.kind), (b.p.trade = TRADE[r.kind]));
@@ -372,7 +381,7 @@ export class Wayfarers extends Part {
         if (wagon) carts.push(this.strangers.wagon(r, w, { up: this.up, camp: { x: cx + fz * side * 3.4, z: cz - fx * side * 3.4, yaw: w.yaw + 0.2 } })); // prettier-ignore
         continue;
       }
-      const cart = p.kind === 'cart' || wagon,
+      const cart = p.kind === 'cart' || wagon || p.wagon,
         rig = cart ? {} : null,
         water = p.kind === 'fetchers' ? (p.homeward ? 'buckets' : 'bucket') : undefined,
         donkey = wagon || (cart && pulls(p));
@@ -448,6 +457,7 @@ export class Wayfarers extends Part {
       });
     }
     this.g.bounties?.show(put);
+    this.g.brothers?.show(put, day, add);
     this.#lurkers(put, day);
     // those of them who are staying in a village are not on any road
     this.strangers?.show(
@@ -588,7 +598,7 @@ export class Wayfarers extends Part {
           done: 1,
           hoard: Object.values(g.hoard ?? {}).reduce((a, v) => a + v, 0),
         });
-    return l.concat(this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? [], this.g.lying?.standing(at) ?? []); // prettier-ignore
+    return l.concat(this.g.brothers?.standing(at) ?? [], this.g.wild?.standing(at) ?? [], this.g.outcasts?.standing(at) ?? [], this.g.lying?.standing(at) ?? []); // prettier-ignore
   }
   #wreck(x, z, p) {
     this.wrecks.leave(x + 2.6, z + 1.4, { of: p?.side, from: p?.from });
@@ -610,6 +620,7 @@ export class Wayfarers extends Part {
       if (dead) p.dead = this.g.date();
       return dead;
     }
+    if (b?.bound) return this.g.brothers.struck(p, b.bound, hurt);
     if (!b || !b.party) {
       p.health -= hurt;
       world.wrong(p.folk, -0.25);
@@ -664,7 +675,7 @@ export class Wayfarers extends Part {
     this.onNews?.(
       won.kind === 'cart'
         ? 'The driver looks at you for a while. “I will say who it was, when I get there.”'
-        : `The men of ${this.trade.set.sides[won.side].name} will remember that.`,
+        : `The men of ${this.name1(won.side)} will remember that.`,
     );
   }
   // Knocked out by one of them.
@@ -688,7 +699,7 @@ export class Wayfarers extends Part {
     trade.caught(party.side);
     (this.told ??= {})[party.side] = -1;
     bearing.of?.wicked(-0.15);
-    return `${trade.set.sides[party.side].name} counts it as paid, for the most part.`;
+    return `${this.name1(party.side)} counts it as paid, for the most part.`;
   }
   #done(E, seen) {
     this.busy.delete(E.party.id);
@@ -815,6 +826,7 @@ export class Wayfarers extends Part {
         )
           return;
         people.brawl(world, p, foe, o.x, o.z);
+        if (m.sworn) this.team.joins(people.fray.get(k), P.id);
       });
     go(A, B, a, b);
     go(B, A, b, a);
@@ -881,7 +893,7 @@ export class Wayfarers extends Part {
           this.onNews?.(
             p.feud
               ? `“You killed ${p.feud.of}. I am ${p.feud.name}. Remember it.”`
-              : `“That is the one.” ${RANKS[p.rank]?.name[0].toUpperCase()}${RANKS[p.rank]?.name.slice(1)} from ${trade.set.sides[p.side].name}.`,
+              : `“That is the one.” ${RANKS[p.rank]?.name[0].toUpperCase()}${RANKS[p.rank]?.name.slice(1)} from ${this.name1(p.side)}.`,
           );
       } else if (p.kind !== 'cart' && p.kind !== 'flight') go = v < -0.45 && d < 26;
       if (go && !E) {
@@ -1008,6 +1020,7 @@ export class Wayfarers extends Part {
     if (r && this.strangers) return this.strangers.says(r, n);
     const kept = (o.p.keeps || o.net?.kind === 'walker') && this.keeper?.(o, n);
     if (kept) return kept;
+    if (o.p.bound && !this.minds.afraid(o.p)) return this.g.brothers.sighs(o, n);
     return this.minds.talk(
       o.p,
       n,
@@ -1026,6 +1039,7 @@ export class Wayfarers extends Part {
         'Nobody chose this. Well, the boss did.',
         'There is a cart due. Do not be on the road when it comes.',
       ]);
+    if (p.sworn || o.p.livery) return this.g.brothers.says(o, n);
     const S = trade.s.sides[p.side],
       city = trade.set.sides[p.side].name;
     if (this.opinion(p.side) < -0.2)
@@ -1107,6 +1121,16 @@ export class Wayfarers extends Part {
         {
           kind: [
             'robbed',
+            'took a vow',
+            'opened a house',
+            'began to build',
+            'was fetched back',
+            'rose against the order',
+            'ran from the order',
+            'the order was seized',
+            'the order is no more',
+            'took to the road they had kept',
+            'sold without a cart',
             'war',
             'peace',
             'taken',

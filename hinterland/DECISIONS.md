@@ -1037,6 +1037,7 @@ Reuben: the jobs must not be half baked; no minigame for each trade but one foun
 - **Nobody loses a farm without a word.** Armies burn farms, also the one somebody plays on: in 3 of 40 worlds within a year, and always in a war. They say it once before they do it (`N.warned`, `base/trade.js`), it is told the moment it happens, and a farmer no longer begins where there is a war. `node hinterland/tools/farmlost.mjs 1 10` counts it.
 - **A carpenter is sent for when something has happened.** A wedding in the city's thousand needs a chest, a birth a cradle and a death a coffin (`needs` in `js/shops.js`). They go the day after, so that whoever plays can be asked first, and after some days they do without. What farms save for now comes from somebody too: the plough from a smith, cart and loom from a carpenter, clothes from a weaver.
 - Only bakers, weavers, smiths and carpenters have books so far. The other crafts still live by the old estimate of their custom.
+
 ## Ordinary days (Reuben, 2 January 2027)
 
 Reuben: "every activity should have a reason", "don't make every day interesting", and one should be able to "follow one person for an entire day and never feel that they're waiting for the next event to happen".
@@ -1060,3 +1061,21 @@ What is done, what it waits for and what is left: the checklist in the document 
   takes whoever stands in one out of it and whoever walks round it. Only what is between a step and somebody's chest in height; walls were minded before. Whoever stands where a donkey
   comes through steps to the nearer side before it is there. Not never, but seldom: `tools/weave.mjs living beasts tables` counts all three. A page without pictures has no spare time,
   so such a tool has to move the streets on by hand (`keep()`): the first counts were of a street that stood still.
+
+## Sworn brothers (2 January 2027)
+
+Reuben: "someone like the Knights Templars, a religious-based warrior caste that could be used for one of our religions that is generated inside the game", who protect the road, move money for a percentage, "do the same with
+all trade goods", "work as a brotherhood and fight as a team", and whose places are "a single fortification, maybe some minor farms", with peasants who are "more like serfs".
+
+- **It comes from the road and from a faith that is there.** Somebody of that faith has lost people on a road that is not safe, and takes a vow. About half of all worlds have one within four years; some have had one for
+  a generation when the game begins. They have no colour of their own: the sign is that of the faith.
+- **A letter, not a cart.** What is left at one house can be had at another, less what they keep, which is more where the road is worse. A letter cannot be robbed. A house that has too little pays in part.
+- **Goods are set off before they are moved.** What one place has too much of is bought there, what another lacks is sold there, and only what is missing in the end goes on a wagon, from the nearest house that has it.
+  Nothing is made from nothing: every sack is in a store, a chest or on a cart.
+- **They fight as one.** Shoulder to shoulder, shields up, two on one, somebody over whoever has fallen, and nobody runs off after anybody. Contact decides, as everywhere.
+- **Their own place is nobody's.** One seat to an order: a fort by itself on green land near a road, no town, under neither crown. A city can shut their house and take its chest; it cannot take the seat.
+- **Those who work there gave themselves up** because they were hungry, burnt out or had nothing; whoever is born there belongs there. A larger part of what they grow is the order's. How much follows from who is at the
+  head of it. They may not leave. Some run, some are fetched back before everybody, and after a year and a day nobody can.
+- **Both are true.** The same order keeps people alive on the road and holds people who may not go. The game takes no side: villagers see both, each by what they were there for.
+- **It can end.** Where it is too much for too many and most brothers are out, they rise, and either win or do not. A crown that owes an order too much may seize its houses instead of paying.
+- **The traveller** may leave things with them, trade, pay so that one of the bound goes home, or show one the way out while no brother is near enough to see it. Killing one of them, or one of theirs, closes their doors for a year.

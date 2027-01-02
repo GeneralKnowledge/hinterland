@@ -21,6 +21,7 @@ import { turn, cups } from './customs/brewing.js';
 import { ofVillage } from './wordof.js';
 import { FROM } from './feastday.js';
 import { hash } from 'base/random.js';
+import { KEPT } from 'base/memory.js';
 import { GEAR } from 'base/crowd.js';
 
 const KEY = '-1,1',
@@ -1003,7 +1004,7 @@ export class Village {
     const e =
       this.#is(id) && this.L.goesOff(id, ['wild', 'shame', 'afraid', 'levy'].includes(why) ? why : null);
     const left = e && this.b.get(e);
-    if (left && why !== 'wild' && why !== 'levy') this.#gone(left);
+    if (left && !KEPT.has(why)) this.#gone(left);
     else if (left?.n) this.g.roads?.trade?.purses.put(this.#from(left), left.n); // there is nothing to buy out there: it goes on what one needs for it, and from there on the army feeds them
     this.done = -1;
   }

@@ -115,6 +115,7 @@ export class Purses {
       sum(s.kept ?? []) +
       sum(s.gangs) +
       sum(s.pedlars?.list ?? []) +
+      (this.trade.sworn?.coin ?? 0) + // in the chests of sworn brothers (sworn.js)
       sum(s.road ?? []);
     for (const N of Object.values(s.nodes)) {
       const { tavern, smithy, stable } = N.works?.store ?? {};

@@ -7,6 +7,7 @@
 import { now } from 'record/form.js';
 import { DEEDS, WRONG, DAILY } from 'lives/days.js';
 import { good } from 'lives/words.js';
+import { PRICE } from 'lives/animals.js';
 import { BOW } from 'base/arms.js';
 
 const up = s => s[0].toUpperCase() + s.slice(1),
@@ -47,11 +48,44 @@ const KINDS = {
     ways.push(['They can manage without us this once', () => { L.shift(q, me, -0.06); return 'So we sit down at a table to which we brought nothing. As you like. I will be looking at my plate.'; }]); // prettier-ignore
     return [{ key: 'table', p: q, v: 3, hail: 'Wait a moment!', says: `Today is ${f.name}, and everybody brings something. ${share < 0.1 ? 'We have nothing to put on the table, nothing at all.' : share < 0.5 ? 'What we have put by would hardly do for two.' : 'We have a little put by, but it is not enough.'} ${L.age(q) < 14 ? 'The others will laugh at us!' : 'They will all see who brought what.'}`, ways, off: 'Then I will see to it myself, as always!' }]; // prettier-ignore
   },
+  // A child of the house, or a wife or husband, would like an animal; or there are mice, and somebody has to say so (lives/pests.js).
+  begs(L, me, x) {
+    const h = L.home(me),
+      g = L.pests?.beg(h),
+      o = L.pests?.of(h);
+    if (!g || g.to !== me || g.due === undefined || !met(L, me, g.p)) return [];
+    const kid = L.age(g.p) < 14,
+      A = `a ${g.what}`,
+      n = g.what === 'cat' ? 0 : PRICE[g.what],
+      purse = Math.floor(x.bag.coin),
+      mice = g.what === 'cat' && o?.kind,
+      ways = [],
+      gets = () => {
+        // out of one's own pocket, into the house's chest, out of which it is paid
+        if (n) {
+          x.bag.coin -= n;
+          L.brings(h, 'coin', n);
+        }
+        L.pests.yes(h);
+        return kid ? `${up(A)}! ${mice ? `The ${mice} do not know it yet. ` : ''}I will feed it. I will feed it every day! I will call it … I have to think about what I will call it!` : `I had two more reasons ready. I will keep them for the next one.${mice ? ` And the ${mice} can look for another house.` : ''}`; // prettier-ignore
+      };
+    if (purse >= n)
+      ways.push([n ? `Yes: here are ${coins(n)} for ${A}` : `Yes: see who has ${A} for us`, gets]);
+    if (mice && !L.pests.r.at[h]?.traps) ways.push(['Say that you will set traps instead', () => { L.pests.traps(h, me); L.pests.no(h); return kid ? 'A trap does not sit on your lap.' : 'You set traps last time, too. I have still got the thumb.'; }]); // prettier-ignore
+    ways.push(['Say no', () => { L.pests.no(h); return kid ? 'You always say no! I will ask again. I will ask every day!' : 'No. I see. We will talk about it again.'; }]); // prettier-ignore
+    return [{ key: `begs ${g.e}`, p: g.p, v: 1.4 + (mice ? 0.8 : 0) + 0.2 * g.n, hail: kid ? 'Can I ask you something? Please?' : 'I want to ask you something.', says: `${kid ? `Can we have ${A}? Please!` : `I would like us to have ${A}.`}${mice ? ` There are ${mice} in the ${L.has(h, 'grain') > 3 ? 'grain' : 'bread'}. ${kid ? `A cat would eat them all up!` : `I can hear them at night, and by now they can hear me.`}` : kid ? ` I would look after it all by myself. ${g.what === 'dog' ? 'It could sleep in my bed.' : 'It would hardly eat anything.'}` : ' The house is so quiet.'}${g.n > 1 ? ` ${kid ? 'You said no last time, but that was last time.' : 'I know what you said. I am asking all the same.'}` : ''}`, ways, off: kid ? 'You did not say no!' : 'I will take that for a maybe.' }]; // prettier-ignore
+  },
   // One owes them coin.
   owed(L, me, x) {
     const h = L.home(me);
     return L.b.w.debts
-      .filter(d => d.end === null && d.what === 'coin' && ['money', 'goods'].includes(d.kind) && [me, h].includes(now(d.owes))) // prettier-ignore
+      .filter(
+        d =>
+          d.end === null &&
+          d.what === 'coin' &&
+          ['money', 'goods'].includes(d.kind) &&
+          [me, h].includes(now(d.owes)),
+      ) // prettier-ignore
       .flatMap(d => {
         const z = now(d.owed),
           q = z?.[0] === 'h' ? L.head(z) : z,
@@ -96,9 +130,31 @@ const KINDS = {
     if (x.s.word) return [];
     const { b } = L;
     return b.w.events
-      .filter(e => e.kind === 'quarrel' && b.day - e.day < 90 && b.day > e.day && !(L.rest.settled['made up ' + e.id] > b.day - 8)) // prettier-ignore
-      .flatMap(e => [[e.by, e.to, e], [e.to, e.by, e]]) // prettier-ignore
-      .filter(([p, r]) => r?.[0] === 'p' && b.is(p) && b.is(r) && r !== me && next(L, me, p) && next(L, me, r) && L.home(p) !== L.home(r) && L.feel(p, r) < 0.2 && L.feel(p, me) > -0.15 && L.age(p) > 15 && L.age(r) > 15) // prettier-ignore
+      .filter(
+        e =>
+          e.kind === 'quarrel' &&
+          b.day - e.day < 90 &&
+          b.day > e.day &&
+          !(L.rest.settled['made up ' + e.id] > b.day - 8),
+      ) // prettier-ignore
+      .flatMap(e => [
+        [e.by, e.to, e],
+        [e.to, e.by, e],
+      ]) // prettier-ignore
+      .filter(
+        ([p, r]) =>
+          r?.[0] === 'p' &&
+          b.is(p) &&
+          b.is(r) &&
+          r !== me &&
+          next(L, me, p) &&
+          next(L, me, r) &&
+          L.home(p) !== L.home(r) &&
+          L.feel(p, r) < 0.2 &&
+          L.feel(p, me) > -0.15 &&
+          L.age(p) > 15 &&
+          L.age(r) > 15,
+      ) // prettier-ignore
       .map(([p, r, e]) => {
         const d = open(L, 'favour', me, p),
           R = x.said.name(p, r),
@@ -199,7 +255,18 @@ const KINDS = {
     return b.w.events
       .filter(e => e.by === me && ['theft', 'tookback', 'squeezed'].includes(e.kind) && b.day - e.day < 90)
       .flatMap(e => L.grown().map(q => [e, q, b.knows(q, e.id)]))
-      .filter(([e, q, k]) => k && L.believed(k).by === me && next(L, me, q) && ![e.to, L.head(e.to) ?? ''].includes(q) && L.home(q) !== e.to && L.feel(q, me) < 0.2 && L.temper(q).greedy > 0.45 && !L.rest.settled[q + ' ' + L.root(e.id)] && !b.w.debts.some(d => d.kind === 'silence' && d.why === e.id)) // prettier-ignore
+      .filter(
+        ([e, q, k]) =>
+          k &&
+          L.believed(k).by === me &&
+          next(L, me, q) &&
+          ![e.to, L.head(e.to) ?? ''].includes(q) &&
+          L.home(q) !== e.to &&
+          L.feel(q, me) < 0.2 &&
+          L.temper(q).greedy > 0.45 &&
+          !L.rest.settled[q + ' ' + L.root(e.id)] &&
+          !b.w.debts.some(d => d.kind === 'silence' && d.why === e.id),
+      ) // prettier-ignore
       .map(([e, q, k]) => {
         const v = e.to[0] === 'h' ? L.head(e.to) : e.to,
           V = v ? b.get(v).name : 'them',
@@ -229,7 +296,11 @@ const KINDS = {
       .flatMap(q => [q, ...b.members(L.home(q))].flatMap(y => L.known(y).map(k => ({ q, y, k })))) // what is said at home, children hear
       .filter(({ k }) => b.day - b.get(k.of).day < 24 && !b.knows(me, k.of) && !DAILY.includes(b.get(k.of).kind) && L.believed(k).by !== me); // prettier-ignore
     const o = l
-      .map(o => { const e = L.believed(o.k), size = SPICE[e.kind] ?? Math.max(0, -(DEEDS[e.kind] ?? 0)) + (WRONG.includes(e.kind) ? 0.3 : 0); return { ...o, e, v: size < 0.3 ? 0 : size + 0.5 * (dear(e.by) + dear(e.to)) }; }) // prettier-ignore
+      .map(o => {
+        const e = L.believed(o.k),
+          size = SPICE[e.kind] ?? Math.max(0, -(DEEDS[e.kind] ?? 0)) + (WRONG.includes(e.kind) ? 0.3 : 0);
+        return { ...o, e, v: size < 0.3 ? 0 : size + 0.5 * (dear(e.by) + dear(e.to)) };
+      }) // prettier-ignore
       .sort((p, q) => q.v - p.v)[0];
     const what = o && o.v > 0.5 && x.said.what(o.q, o.e);
     if (!what) return [];
@@ -255,7 +326,9 @@ const KINDS = {
     const h = L.home(me),
       what = EATEN.find(k => L.has(h, k) >= 6);
     return L.grown()
-      .filter(q => next(L, me, q) && L.head(L.home(q)) === q && L.lasts(L.home(q)) < 3 && L.feel(q, me) > -0.3)
+      .filter(
+        q => next(L, me, q) && L.head(L.home(q)) === q && L.lasts(L.home(q)) < 3 && L.feel(q, me) > -0.3,
+      )
       .map(q => {
         const f = tonight(L, me, x.t),
           ways = [];

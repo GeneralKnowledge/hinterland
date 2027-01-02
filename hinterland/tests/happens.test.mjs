@@ -48,7 +48,7 @@ test('it comes to people of the land, of many kinds, seldom, and never twice the
 test('every way of every kind can be gone, by somebody and by the traveller, and is put into words', () => {
   const gone = new Set(),
     all = HOME.flatMap(([k, K]) => Object.keys(K.ways).flatMap(w => [`${k} ${w}`, `${k} ${w} you`])),
-    left = () => all.filter(k => !gone.has(k) && k !== 'odd sneaks you' && !k.startsWith('wrong') && !k.startsWith('fine') && !k.startsWith('charm')); // prettier-ignore
+    left = () => all.filter(k => !gone.has(k) && k !== 'odd sneaks you' && !/^(mice|begs) .* you$/.test(k) && !k.startsWith('wrong') && !k.startsWith('fine') && !k.startsWith('charm')); // prettier-ignore
   for (let seed = 1; seed <= 15 && left().length; seed++) {
     const t = world(seed, 40),
       H = t.happens,

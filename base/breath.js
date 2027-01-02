@@ -24,14 +24,24 @@
 // those that legs are drawn at, so what counts is who is faster than whom, and for how long.
 import { smooth } from './random.js';
 
-// top: metres a second in a sprint; steady: what it can keep up; wind: seconds of sprint; heat: seconds at top speed until it can no longer, on a mild
-// day; cool: seconds to lose all of that standing still; sweat: how much of that goes on while it runs; worn: seconds at top speed until its strength is gone. sprints: it hunts by sprinting in turns; a person
+// top: metres a second in a sprint, as in life (paces.js); of: the speed the next figures are for; steady: what it can keep up; wind: seconds of sprint; heat: seconds at that speed until it can no longer, on a mild
+// day; cool: seconds to lose all of that standing still; sweat: how much of that goes on while it runs; worn: seconds at that speed until its strength is gone. sprints: it hunts by sprinting in turns; a person
 // keeps one pace and runs only at the very end.
 export const RUNNERS = {
-  deer: { top: 9.8, steady: 7, wind: 30, heat: 92, cool: 330, sweat: 0.1, worn: 330 },
-  calf: { top: 8.8, steady: 6, wind: 20, heat: 70, cool: 330, sweat: 0.1, worn: 200 },
-  wolf: { sprints: true, top: 9.4, steady: 6.6, wind: 30, heat: 190, cool: 150, sweat: 0.4, worn: 900 },
-  person: { top: 8, steady: 6.6, wind: 26, heat: 210, cool: 120, sweat: 0.75, worn: 1500 },
+  deer: { top: 17, of: 9.8, steady: 7, wind: 5.3, heat: 92, cool: 330, sweat: 0.1, worn: 330 },
+  calf: { top: 14, of: 8.8, steady: 6, wind: 4.5, heat: 70, cool: 330, sweat: 0.1, worn: 200 },
+  wolf: {
+    sprints: true,
+    top: 15.5,
+    of: 9.4,
+    steady: 6.6,
+    wind: 5.5,
+    heat: 190,
+    cool: 150,
+    sweat: 0.4,
+    worn: 900,
+  },
+  person: { top: 8, of: 8, steady: 6.6, wind: 26, heat: 210, cool: 120, sweat: 0.75, worn: 1500 },
 };
 export const fresh = (kind, { stout = 1 } = {}) => ({ kind, stout, wind: 1, heat: 0, worn: 0 });
 export const spent = q => q.heat >= 1 || q.worn >= 1;
@@ -56,8 +66,8 @@ export function run(q, dt, want, how = {}) {
     { warm = 0.5, snow = 0, wet = false, hurt = 0, load = 0 } = how,
     v = Math.min(want, best(q, how)),
     // the cost goes up faster than the speed does
-    work = (v / K.top) ** 1.4 * (1 + 0.7 * snow + 0.5 * load),
-    still = 1 - smooth(0.12 * K.top, 0.4 * K.top, v),
+    work = (v / K.of) ** 1.4 * (1 + 0.7 * snow + 0.5 * load),
+    still = 1 - smooth(0.12 * K.of, 0.4 * K.of, v),
     air = (wet ? 2.5 : 1) * (1.5 - warm);
   if (v > K.steady)
     q.wind = Math.max(0, q.wind - (((v - K.steady) / (K.top - K.steady)) * (dt / K.wind)) / q.stout);

@@ -127,7 +127,7 @@ export class Riding {
         h.id,
         (b = {
           id: `horse ${h.id}`, kind: 'horse', horse: h.id, h, seed, x, z, y: sample(x, z), yaw: 6.28 * hash(h.seed, 2, 3301), v: 0, step: 9 * seed, low: 0, lie: 0, look: 0, hop: 0, bank: 0, tip: 0,
-          full: T.size, size: (0.46 + 0.54 * smooth(0, 3, years)) * T.size, ...paint('horse', ofHorse(h), h.mare), pace: { ...P, top: P.top * T.pace, trot: P.trot * (1 + T.pace) / 2 }, lasts: T.wind, o: {}, H: { wide: 0.6 * T.size * T.girth, meat: round(12 * T.size ** 3 * T.girth), high: 1.3 }, hp: 2.4 * T.size ** 2, mark: -1, fear: 0, tempo: 0.8 + 0.5 * hash(h.seed, 5, 3301),
+          full: T.size, size: (0.46 + 0.54 * smooth(0, 3, years)) * T.size, ...paint('horse', ofHorse(h), h.mare), pace: { ...P, top: T.top, from: T.from, trot: P.trot * (1 + T.pace) / 2 }, lasts: T.wind, o: {}, H: { wide: 0.6 * T.size * T.girth, meat: round(12 * T.size ** 3 * T.girth), high: 1.3 }, hp: 2.4 * T.size ** 2, mark: -1, fear: 0, tempo: 0.8 + 0.5 * hash(h.seed, 5, 3301),
         }), // prettier-ignore
       );
     }
@@ -716,7 +716,7 @@ export class Riding {
     if (!this.on) return;
     const bolts = on.bolts > this.t,
       // whoever has only just learned to sit does not get out of it what is in it
-      top = P.top * 0.82 * (0.55 + 0.45 * sure) * (0.45 + 0.55 * smooth(0, 0.25, on.wind)) * loaded,
+      top = P.top * 0.95 * (0.55 + 0.45 * sure) * (0.45 + 0.55 * smooth(0, 0.25, on.wind)) * loaded,
       ask = bolts
         ? P.top * 0.8
         : on.bucks || m < 0.12

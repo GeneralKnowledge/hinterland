@@ -327,3 +327,17 @@ Object.assign(WORDS, {
   schoolended: e => [`nobody came any more to learn ${WAYS[e.what]?.art ?? 'it'}`],
   oursnow: e => [`so many here ${WAYS[e.what]?.seen ?? 'do it'} by now that nobody calls it strange`],
 }); // prettier-ignore
+// Mice, cats, and whoever begs for an animal (pests.js).
+const PET = { cat: 'a cat', dog: 'a dog' };
+Object.assign(WORDS, {
+  mice: e => ['O', ` had ${e.what} in what was put by`],
+  rid: e => ['O', ` had no more ${e.what}, since the cat came`],
+  gotcat: () => ['S', ' had a kitten from ', 'O'],
+  tookcat: () => ['S', ' took in a cat that belonged to nobody'],
+  catgone: () => ['O', ' lost the cat, which went out one evening and did not come back'],
+  settraps: e => ['S', ` set traps for the ${e.what}`],
+  begged: e => ['S', ' begged ', 'O', ` for ${PET[e.what]}${e.more?.for ? `, because of the ${e.more.for}` : ''}`],
+  letthem: e => ['S', ' let ', 'O', ` have ${PET[e.what]}`],
+  saidno: e => ['S', ' would not let ', 'O', ` have ${PET[e.what]}`],
+  broughthome: e => ['S', ` came home with ${PET[e.what]} all the same, and `, 'O', ' had said no'],
+}); // prettier-ignore

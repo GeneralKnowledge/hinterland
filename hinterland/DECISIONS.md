@@ -681,6 +681,19 @@ Reuben: "Gentle needs", no bars, and social: people invite you to eat.
 - Who asks a stranger in is a person of that place. It hangs on how much they care for others, on what their people think of the traveller, and on whether they have eaten themselves. What is in the bowl comes out of their bread. With none in the house one still gets the fire. It can be given back, and both are talked about.
 - Somebody who plays a king is fed, and somebody who has gone wild has ways of their own.
 
+## The house with the red lantern (2 January 2027)
+
+Reuben: "we're also missing the world's oldest profession. Obviously we're not going to animate that, we could just put two people underneath the covers", with the soliciting before it, and "old-timey, like fancy dresses".
+
+- **Everybody is grown, and the rule itself asks.** Twenty years, for whoever keeps the house, lives in it, works there or goes in, each time and not once. Somebody younger behind that door shuts it the same day.
+  `tests/bawdy.test.mjs` follows twelve worlds for three years. Whoever plays somebody younger is not offered anything there.
+- **The door shuts.** Nothing is shown or told of what is behind it: an hour later, or two asleep under one cover up to the chin. The words are about money, boots and the neighbours.
+- **A livelihood like the others.** Somebody with a door, little coin and the nerve for it begins; nobody is given the part. Rent, a landlord who is paid not to look, leave from the city, wine, a slate for guests. Who works there came because of something
+  (`why` of the deed), keeps three fifths, can say no to a guest, and goes when there is enough put by. Nobody is held there by a debt, or otherwise.
+- **The others have their own view.** A husband or wife hears of it through whoever was at a window; the church has its day on which it is dark; the hall can vote it down, and among those who vote are its guests and its landlord.
+- **Only on the two full streets.** The thousand of a city are not people enough to have a reason for it.
+- **The dress is one more piece of clothing** (`dress` in `base/looks.js`), for grown women, and for anybody at a court or a feast who is given one.
+
 ## Small lives in the two great cities (Reuben, 2 January 2027)
 
 His wish: begging, shoe shiners, children who steal and run from the orphanage, tricks for pints, people who buddy up for a beer, tabs, things sold in the pub. In the cities only, because there nobody can find these people, "or they can".
@@ -841,6 +854,8 @@ height, width, colour or patches; and "its trade-offs, because I would imagine i
 - An animal nobody has bred has its strands from its name, so nothing has to be saved for it, and the animals of one house are of one line and look it.
 - Nothing is only good. More milk is thinner milk and a hungrier cow: what grows where she stands is enough for an ordinary one, and for the rest somebody cuts grass. A quick
   horse is out of breath sooner and is harder to hold. Brother and sister bring out what is wrong with the family (`weak`).
+- Speeds are real ones, in metres a second, and have an end (Reuben, 2 January: "We need the ranges"). An ordinary horse does 48 km/h and the quickest ever measured 70; about ten generations of the quick put to
+  the quick get there, and nobody gets past it. `base/paces.js` has both figures for every kind and `base/ANIMALS.md` where they are from. The page about an animal says them in km/h.
 - How much of a wolf is a share, halved at every birth. Half and more is kept and drawn as a wolf (`wolf.js`): it takes to people sooner the less of a wolf it is, towns mind it
   later, and under six tenths it leaves hens alone. Less than half is a dog in the yard.
 - Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
@@ -894,6 +909,18 @@ discovering and responding to the stories that have already happened." And: the 
 - **It shuts** for want of custom, for want of anybody, and where there is no wood or iron to work with.
 - **Something else may begin there,** after weeks or after years, by somebody who knows it and finds too little of it in the city.
 - **The name sticks.** Whoever had it for eight years is whose place it is in everybody's mouth, until somebody has had it for longer.
+
+## Mice, and the cat somebody begs for (Reuben, 2 January 2027)
+
+"If somebody has a rat problem or a mouse problem and then they get a cat, it should solve the issue."
+
+- **The cat is what ends it, always.** With a cat in the house they become fewer every day until there are none, however the cat came there: given, bought, a stray, or brought along by
+  somebody who moved in. Traps only keep them from becoming more. There is no roll of dice for whether it works.
+- **They eat what is there.** What the mice take is out of the house's own grain and bread, so a full loft draws them and an empty one does not.
+- **Who begs is somebody of the house,** a child or whoever one is married to, because of the mice or for no reason but wanting one. Yes, no, or traps; silence is a no.
+  They ask again, and after enough of it a bold child simply comes home with one.
+- **Nobody has a cat for show.** A cat a house gets is the same cat that lies in the yard, and a cat that is lost leaves the house open to mice again.
+- In Birchholt and Ashcote it is lived day by day (`lives/pests.js`); everywhere else it is a small thing that comes to one person (`mice` and `begs` in `base/happens.js`), with the same end.
 
 ## The life history of every place (2 January 2027)
 

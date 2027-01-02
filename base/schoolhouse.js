@@ -9,7 +9,7 @@ import { STONE, DAUB, WOOD, IRON, OLD, THATCH, EARTH, windowOf } from './stuff.j
 import { hash } from './random.js';
 import { put, stick, rag } from './goods.js';
 import { wall, frame, pitched, flat } from './hall.js';
-import { gallery, railing, drape } from './gallery.js';
+import { gallery, railing, drape } from './stands.js';
 import { awning } from './awning.js';
 import { drum } from './homestead.js';
 import * as F from './furniture.js';
@@ -70,7 +70,7 @@ export function shell(b, { k = 0.4, sand = true, dye = 3 } = {}) {
     for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1]]) b.block(e * (X1 - 0.9) + x * 1.05, TOP + 1.98, Z0 + 0.9 + z * 1.05, 0.5, 0.16 + 0.42 * q(k, 985 + 9 * e + 3 * x + z), 0.5, { ...low, ...no, seed: q(k, 11 + x + z), tx: 0.86 + 0.14 * q(k, 960 + x + 3 * z), yaw: off(k, 940 + x + 3 * z, 0.12) }); // prettier-ignore
   }
 
-  // ---- the three sides where the city looks on: floor, posts, rail and roof, each stretch of them as it was put up (gallery.js)
+  // ---- the three sides where the city looks on: floor, posts, rail and roof, each stretch of them as it was put up (stands.js)
   const g = { up: UP, top: TOP, deep: WALK - th, k, dry: sand, dye };
   for (const e of [-1, 1]) gallery(b, { ...g, x: e * SX, z: 0, yaw: (e * PI) / 2, posts: SIDE, corner: e > 0 ? [false, true] : [true, false], out: { [BOX[e]]: OUT }, high: { [BOX[e]]: 0.45 } }); // prettier-ignore
   gallery(b, { ...g, x: 0, z: -SZ, yaw: PI, posts: BACK, corner: [false, false], high: { 2: 0.5 } });

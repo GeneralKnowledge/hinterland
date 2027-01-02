@@ -1,9 +1,9 @@
-// The gallery round a yard (base/gallery.js): each stretch of it is another, its straw has its outside outside, and what one walks on is level all the same.
+// The gallery round a yard (base/stands.js): each stretch of it is another, its straw has its outside outside, and what one walks on is level all the same.
 import './hooks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { Mason, floorAt } = await import('base/blocks.js'),
-  { gallery } = await import('base/gallery.js'),
+  { gallery } = await import('base/stands.js'),
   { THATCH } = await import('base/stuff.js');
 const posts = [-11, -6.6, -2.2, 2.2, 6.6, 11],
   build = (k, o) => gallery(new Mason(0.3), { x: 0, z: 0, posts, k, out: { 2: 0.8 }, ...o });

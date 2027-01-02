@@ -23,6 +23,7 @@ import { clad } from 'base/camps.js';
 import { lies } from 'base/borne.js';
 import { LOAD as KIT, TRADE } from './customs/strangers.js';
 import { Faceoff } from './faceoff.js';
+import { Besieged, stumps } from './besieged.js';
 
 const { hypot } = Math,
   SEEN = 250,
@@ -109,7 +110,15 @@ export class Wayfarers extends Part {
       sample: g.sample,
       smoke: 0.5,
     });
-    this.up = (x, z) => deck(x, z, stage.clip.h(x, z));
+    this.grown = new WeakSet(); // cities whose trees have been seen to
+    this.sieges = []; // armies before the gate of a city (besieged.js)
+    this.up = (x, z) => {
+      for (const S of this.sieges) {
+        const y = S.up(x, z);
+        if (y !== null) return y;
+      }
+      return deck(x, z, stage.clip.h(x, z));
+    };
     this.people = new People(stage, this.homes, { up: this.up, clear: () => true }, { day, max: 64 });
     this.people.throwers = 0.3;
     // whoever is on the road goes by a plain number in the book; one's own soldiers have it from the court
@@ -143,7 +152,9 @@ export class Wayfarers extends Part {
     this.wrecks = new Wrecks(this.g.ledger, t, this.g.salvage?.ways);
     if (this.g.salvage)
       Object.assign(t.lies.ways, { people: this.g.salvage.ways.people, busy: this.g.salvage.ways.busy });
-    t.near = (x, z) => this.watching && Math.hypot(x - this.g.st.x, z - this.g.st.z) < SEEN;
+    t.near = (x, z) =>
+      (this.watching && Math.hypot(x - this.g.st.x, z - this.g.st.z) < SEEN) ||
+      (this.watching && this.sieges.some(S => S.stage !== 'never' && hypot(x - S.p.x, z - S.p.z) < 200));
     t.advance(this.g.date());
     t.onDeath = (p, m) => {
       const b = this.bodies.get(m.i);
@@ -203,6 +214,8 @@ export class Wayfarers extends Part {
   }
   clear() {
     this.faces = [];
+    for (const S of this.sieges) S.end();
+    this.sieges = [];
     this.people.fray.clear();
     this.people.lying.length = 0;
   }
@@ -272,6 +285,9 @@ export class Wayfarers extends Part {
     b.p.health = Math.max(0, m.hp / TIERS[m.tier].hp);
     return b;
   }
+  dress(m, party) {
+    return this.#dress(m, party);
+  }
   #dress(m, party) {
     // those who live wild come as they are: there is no hiding what they have turned into (base/bands.js)
     if (party.wild && party.gang && !party.home) {
@@ -299,10 +315,11 @@ export class Wayfarers extends Part {
     const put = (party, m, o) => {
       if (!m || m.hp <= 0) return;
       const b = this.body(party, m),
-        F = this.faces.find(F => F.has(party));
+        F = this.faces.find(F => F.has(party)),
+        S = this.sieges.find(S => S.at.has(m.i));
       add(F?.world(m) ?? world, b.p, {
         ...this.#dress(m, party),
-        ...(F ? F.place(m, o, this.beat) : o),
+        ...(F ? F.place(m, o, this.beat) : S ? S.place(m, o, this.beat) : o),
         net: party,
         party: party.gang ? undefined : party,
         doing: party.kind,
@@ -311,7 +328,7 @@ export class Wayfarers extends Part {
     for (const p of trade.s.parties) {
       const w = trade.where(p, day),
         d = Math.hypot(w.x - eye.x, w.z - eye.z);
-      if (d > SEEN + 40) continue;
+      if (d > SEEN + 40 || this.sieges.some(S => S.has(p))) continue;
       const fx = -Math.sin(w.yaw),
         fz = -Math.cos(w.yaw),
         side = p.legs ? (hash(p.id, 1, 973) > 0.5 ? 1 : -1) : 0,
@@ -356,7 +373,9 @@ export class Wayfarers extends Part {
       }
       if (camps(p) && !p.fight) {
         const at = p.kind === 'muster' ? w : { x: w.x + fz * side * 34, z: w.z - fx * side * 34 },
-          now = doings(p, men, at, day);
+          S = this.sieges.find(S => S.p === p),
+          lie = doings(p, men, at, day),
+          now = S ? S.works(men, lie, day) : lie;
         for (const f of campfires(p, at)) fires.push({ x: f.x, y: this.up(f.x, f.z), z: f.z });
         men.forEach((m, i) => put(p, m, now[i]));
         continue;
@@ -451,6 +470,7 @@ export class Wayfarers extends Part {
         });
       });
     }
+    for (const S of this.sieges) S.show(add);
     this.g.bounties?.show(put);
     this.#lurkers(put, day);
     // those of them who are staying in a village are not on any road
@@ -768,8 +788,9 @@ export class Wayfarers extends Part {
     this.beat = dt;
     for (const F of this.faces) F.update(dt);
     this.faces = this.faces.filter(F => !F.over && trade.near(F.f.x, F.f.z));
+    this.#besieges(dt);
     for (const f of trade.s.fights) {
-      if (!trade.near(f.x, f.z)) continue;
+      if (!trade.near(f.x, f.z) || this.sieges.some(S => S.f === f && S.stage !== 'never')) continue;
       // one of each, and the others look on
       if (f.duel && trade.champions.two(f)) {
         if (this.faces.some(F => F.f === f)) continue;
@@ -810,6 +831,21 @@ export class Wayfarers extends Part {
           this.bodies.delete(i);
           delete world.s.people[i];
         }
+  }
+  // Armies before a gate, as far as they can be seen from here.
+  #besieges(dt) {
+    const { trade, eye, sieges } = this,
+      near = p => hypot(p.x - eye.x, p.z - eye.z) < SEEN + 130;
+    for (const c of this.g.cities ?? [])
+      if (c.built && !this.grown.has(c)) (this.grown.add(c), stumps(this, c));
+    for (const p of trade.s.parties)
+      if ((p.works || (p.horde && p.siege && p.fight)) && near(p) && !sieges.some(S => S.p === p && S.stage !== 'home'))
+        sieges.push(new Besieged(this, p)); // prettier-ignore
+    for (const S of sieges) {
+      if (!near(S.before?.gate ?? S.p) && S.stage !== 'home') S.end();
+      else S.update(dt);
+    }
+    this.sieges = sieges.filter(S => !S.over);
   }
   #clash(a, b) {
     const { people, world } = this,
@@ -1144,6 +1180,11 @@ export class Wayfarers extends Part {
             'the heir came home',
             'marched on the horde',
             'the horde marches',
+            'laid siege',
+            'built for the siege',
+            'came out at them',
+            'opened to them',
+            'siege given up',
             'stormed the city',
             'the horde is no more',
             'took the city',

@@ -1976,7 +1976,12 @@ export class City extends Part {
       // for whoever carries out the dead it goes up
       const { trips } = this.people.errands,
         dead = !!trips.size && [...trips.values()].some(t => t.team && t.leg !== 'go' && hypot(t.x - g.at.x, t.z - g.at.z) < 16); // prettier-ignore
-      g.want = you < -0.15 && d < 60 && (outside || you < -0.45) && !dead && !this.garrison.opens(g) ? 1 : 0;
+      // an army lies before this one (besieged.js)
+      const barred = this.barred && hypot(g.at.x - this.barred.x, g.at.z - this.barred.z) < 14;
+      g.want =
+        barred || (you < -0.15 && d < 60 && (outside || you < -0.45) && !dead && !this.garrison.opens(g))
+          ? 1
+          : 0;
       g.shut += Math.max(-dt * 0.5, Math.min(dt * 1.4, g.want - g.shut));
       g.at.y = g.low + 10.2 * (1 - g.shut);
       g.told = Math.max(0, g.told - dt);

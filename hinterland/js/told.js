@@ -544,7 +544,9 @@ export function told(e, name, when) {
       return up(`${by} and ${to} met near ${e.place}, and settled it with one fight. ${end}. ${{ war: 'That was the end of the war.', gate: 'The gates did not have to be stormed.' }[e.what] ?? `${up(to)} went home.`} ${e.n - (e.dead ?? 0)} people who stood there are alive.`); // prettier-ignore
     }
     case 'would not settle it':
-      return up(`${to} sent ${e.name} out to settle it one against one. ${up(by)} did not want to hear of it.`);
+      return up(
+        `${to} sent ${e.name} out to settle it one against one. ${up(by)} did not want to hear of it.`,
+      );
     case 'would not abide by it':
       return up(`${by} had given their word that one fight would settle it. ${e.name} won it, and they attacked all the same.`); // prettier-ignore
     case 'honoured':
@@ -669,6 +671,18 @@ export function told(e, name, when) {
       return up(`${e.n} marched out of ${by}, for ${name(e.node)}.`);
     case 'marched on':
       return up(`the ${e.n} from ${by} broke camp and went on, for ${name(e.node)}.`);
+    case 'laid siege':
+      return up(`${e.n} from ${by} have put up their tents before the gate of ${name(e.node)}. Nobody gets in or out.`); // prettier-ignore
+    case 'joined the siege':
+      return up(`${e.n} more from ${by} have come to those before ${name(e.node)}.`);
+    case 'built for the siege':
+      return up(`those before ${name(e.node)} have built ${{ ladder: 'ladders, out of the trees by the road', ram: 'a ram with a roof over it', puller: 'a thing with a long arm that throws stones the size of a loaf', trebuchet: 'a trebuchet. It throws stones that take two people to lift' }[e.what]}.`); // prettier-ignore
+    case 'opened to them':
+      return up(`after ${e.days} days there was nothing left to eat in ${name(e.node)}, and they opened the gate to ${to}.`); // prettier-ignore
+    case 'siege given up':
+      return up(`after ${e.days} day${e.days === 1 ? '' : 's'} ${by} took down their tents before ${name(e.node)} and went home.`); // prettier-ignore
+    case 'came out at them':
+      return up(`the gate of ${name(e.node)} went up, and ${e.n} came out at those who lay before it.`);
     case 'made ready':
       return up(`the garrison of ${by} was told to pack.`);
     case 'called the towns':

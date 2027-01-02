@@ -57,6 +57,10 @@ export class Hurts {
       people.brawls.drop(f, { dx: -x / l, dz: -z / l, part: 'chest', side: 1, weight: 1 });
     this.of.set(m.i, { ...this.#new(m, id), leg: 'lies', x: f.x, z: f.z, yaw: f.yaw });
   }
+  // Somebody lies there already, and how they came to was seen elsewhere (besieged.js).
+  lay(p, m, { x, z, yaw }) {
+    this.of.set(m.i, { ...this.#new(m, this.#id(p, m)), leg: 'lies', x, z, yaw });
+  }
   #new(m, id) {
     const h = n => hash(m.i, n, 7433);
     return {

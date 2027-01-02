@@ -271,7 +271,8 @@ export class GateLife {
     for (const c of CITIES) {
       const G = this.trade?.gates?.[c.id],
         t = G?.homes.length && this.edge.outside.towns.get(c.id);
-      if (!t || hypot(c.x - eye.x, c.z - eye.z) > 900) continue;
+      // (an army lies there: they are all inside, and their huts are gone)
+      if (!t || this.edge.outside.fled === c.id || hypot(c.x - eye.x, c.z - eye.z) > 900) continue;
       const huts = this.#huts(G, t);
       t.gates ??= this.edge.outside.gates(c);
       const l = [];

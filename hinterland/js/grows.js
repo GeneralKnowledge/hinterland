@@ -87,7 +87,8 @@ const rows = (x, z, size) =>
           .trees.filter(t => t.x >= x && t.x < x + size && t.z >= z && t.z < z + size)
           .map(t => ({ x: t.x, z: t.z, y: sample(t.x, t.z), s: t.s * 1.05, kind: o.node.land === 'wood' ? (t.seed < 0.6 ? BY.oak : BY.birch) : t.seed < 0.45 ? BY.willow : BY.oak, row: true })), // prettier-ignore
   );
-const old = (x, z, size) => [...rows(x, z, size), ...elder(x, z, size)];
+const old = (x, z, size) =>
+  [...rows(x, z, size), ...elder(x, z, size)].filter(t => !felled.test(t.x, t.z, 0.6));
 const elder = (x, z, size) => {
   const w = shares(x + size / 2, z + size / 2);
   if (w[ASHLAR] > 0.5) return [...palms(x, z, size), ...acacias(x, z, size)];

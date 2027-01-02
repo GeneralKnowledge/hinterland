@@ -17,6 +17,7 @@
 // Colours: horses, chestnut, bay and black, cream and grey, UC Davis Veterinary Genetics Laboratory (vgl.ucdavis.edu); dogs, dogcoatcolorgenetics.com; cats, the orange of
 // the X chromosome, so that tortoiseshells are female; cattle, Olson 1999, Genetics of colour variation. Milk against fat, and feed with weight^0.75: Kleiber 1932.
 import { hash } from './random.js';
+import { range } from './paces.js';
 
 const { floor, min, max, round } = Math,
   clamp = (v, a, b) => max(a, min(b, v)),
@@ -204,14 +205,19 @@ export function traits(kind, g, { grown = 1 } = {}) {
     weight = most * (big * luck) ** 3 * girth ** 1.4,
     milks = ['milk', 'eggs', 'wool'].includes(O.gives),
     y = v('yield'),
-    fast = v('pace');
+    fast = v('pace'),
+    // real metres a second: an ordinary one in the middle, and the quickest of its kind that was ever measured at the end (paces.js)
+    R = range(kind, dogs ? g.wolf : 0),
+    top = min(R.best, R.usual * (1 + (fast > 0 ? R.best / R.usual - 1 : 0.2) * fast - 0.22 * (girth - 1) + 0.1 * clamp(big - 1, -0.5, 0.3)) * (weak ? 0.88 : 1)); // prettier-ignore
   return {
     size: size * grown,
     girth,
     high: high * luck,
     weight,
     weak,
-    pace: (1 + 0.2 * fast - 0.22 * (girth - 1) + 0.1 * clamp(big - 1, -0.5, 0.3)) * (weak ? 0.88 : 1),
+    top,
+    pace: top / R.usual, // beside an ordinary one
+    from: R.from * (1 + 0.15 * fast + 0.8 * (girth - 1)) * (weak ? 0.88 : 1), // how soon it is fast, metres a second each second: a broad one pushes harder
     wind: clamp(1 - 0.35 * fast - 0.25 * (girth - 1), 0.5, 1.5) * (weak ? 0.7 : 1),
     pull: big ** 2 * girth * (weak ? 0.8 : 1),
     milk: (1 + 0.65 * y) * big ** 1.2 * (weak ? 0.75 : 1), // or eggs, or wool
@@ -383,16 +389,18 @@ export function wolfish(w) {
 // What two of them may have, out of so many tries: { high: [least, most], colours: [[words, share] ...], wolf, weak: share }
 export function hopes(kind, mother, father, tries = 48) {
   const n = {},
-    high = [];
+    high = [],
+    top = [];
   let weak = 0;
   for (let i = 0; i < tries; i++) {
     const g = young(mother, father, `hope ${i}`),
       t = traits(kind, g),
       c = colour(kind, paint(kind, g, i % 2 === 0));
     high.push(t.high);
+    top.push(t.top);
     n[c] = (n[c] ?? 0) + 1;
     weak += +t.weak;
   }
-  high.sort((a, b) => a - b);
-  return { high: [high[floor(tries * 0.08)], high[floor(tries * 0.92)]], colours: Object.entries(n).map(([c, k]) => [c, k / tries]).sort((a, b) => b[1] - a[1]), wolf: (mother.wolf + father.wolf) / 2, weak: weak / tries }; // prettier-ignore
+  for (const l of [high, top]) l.sort((a, b) => a - b);
+  return { high: [high[floor(tries * 0.08)], high[floor(tries * 0.92)]], top: [top[floor(tries * 0.08)], top[floor(tries * 0.92)]], colours: Object.entries(n).map(([c, k]) => [c, k / tries]).sort((a, b) => b[1] - a[1]), wolf: (mother.wolf + father.wolf) / 2, weak: weak / tries }; // prettier-ignore
 }

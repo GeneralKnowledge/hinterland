@@ -20,7 +20,7 @@ import { after } from '../game/after.js';
 const FISH = 5, // meals in a fish
   LOAF = 4, // of what the book counts as bread, in one piece of food in the bag
   POCKET = 8, // coins somebody takes along in the morning, if the house has them
-  TOLD = ['died', 'ill', 'wed', 'theft', 'tookback', 'accused', 'punished', 'cleared', 'spared', 'quarrel', 'madegood', 'moved', 'banished', 'appointed', 'born', 'defaulted', 'forgave', 'hushed', 'helped', 'lent', 'returned', 'madeup', 'turnedaway', 'slighted', 'dismissed', 'wentoff']; // prettier-ignore
+  TOLD = ['died', 'ill', 'wed', 'theft', 'tookback', 'accused', 'punished', 'cleared', 'spared', 'quarrel', 'madegood', 'moved', 'banished', 'appointed', 'born', 'defaulted', 'forgave', 'hushed', 'helped', 'lent', 'returned', 'madeup', 'turnedaway', 'slighted', 'dismissed', 'wentoff', 'mice', 'rid', 'catgone', 'broughthome']; // prettier-ignore
 const up = s => s[0].toUpperCase() + s.slice(1),
   coins = n => (n === 1 ? 'one coin' : `${n} coins`);
 
@@ -347,6 +347,17 @@ export class Villager {
     if (this.#food() && tonight(this.L, this.me, this.g.date() % 1)) l.push({ d: d + 0.4, label: 'Put it by for the feast', act: () => this.g.hint(`“${this.#lays()}”`, 6) }); // prettier-ignore
     return [...l, { d: d + 0.6, label: 'Your house', stay: true, act: () => this.g.shell.aside(this.leaf) }];
   }
+  // What one can do about mice. With a cat in the house there is nothing left to do but wait.
+  #mice(o, hint) {
+    const { L, h, me } = this,
+      cat = L.has(h, 'cat') > 0;
+    return [
+      { head: `There are ${o.kind} in the house` },
+      { text: cat ? 'The cat has found out where they live. It will not take long.' : o.traps ? 'The traps keep them down. They do not make an end of it.' : 'They eat a little every day, and every day there are more of them.' }, // prettier-ignore
+      ...(cat ? [] : [{ act: ['Look for a cat', () => { const e = L.b.get(L.pests.gets(h, me)); hint(e.to ? `${L.b.get(e.to).name} has kittens to give away. You come home with one in your sleeve.` : 'Behind the woodpile sits a cat that belongs to nobody. Now it belongs to you, or the other way round.'); }], quiet: true }]), // prettier-ignore
+      ...(cat || o.traps ? [] : [{ act: ['Set traps', () => (L.pests.traps(h, me), hint('You set four traps, and remember where three of them are.'))], quiet: true }]), // prettier-ignore
+    ];
+  }
   #house() {
     const { L, h, me, g } = this,
       { bag } = g.st,
@@ -368,7 +379,9 @@ export class Villager {
     } // prettier-ignore
     if (purse) mine.push({ id: 'coin', icon: 'coin', name: 'Coin', n: purse, acts: some('Put away', purse, coins, n => ((bag.coin -= n), L.brings(h, 'coin', n))) }); // prettier-ignore
     if (food) mine.push({ id: 'food', icon: 'food', name: 'Food', n: food, acts: some('Put on the shelf', food, meals, n => ((bag.food -= n), L.brings(h, 'bread', n * LOAF))) }); // prettier-ignore
-    const others = b.members(h).filter(q => q !== me);
+    const others = b.members(h).filter(q => q !== me),
+      pest = L.pests?.of(h),
+      hint = text => (g.shell.play(), g.hint(text, 7));
     return {
       title: 'Your house',
       say: days < 1 ? 'There is not enough in the house for today.' : days > 60 ? 'There is enough to eat for a long time.' : `There is food for ${days === 1 ? 'one day' : `${days} days`}.`, // prettier-ignore
@@ -377,6 +390,7 @@ export class Villager {
         { head: 'On you', items: mine, empty: 'You have nothing on you that belongs here.' },
       ],
       foot: [
+        ...(pest ? this.#mice(pest, hint) : []),
         ...(others.length ? [{ head: 'Who lives here' }] : []),
         ...others.map(q => ({ text: `${up(yours(L, me, q))}${b.get(q).ill ? ' is ill' : ''}`, small: `${Math.floor(L.age(q))} years old. ${feels(L.feel(q, me))}.` })), // prettier-ignore
         { act: ['Lie down until morning', () => (g.shell.play(), g.wants.eats(0.5), g.sleep(true, 'Morning, in your own bed.'))], quiet: true }, // prettier-ignore

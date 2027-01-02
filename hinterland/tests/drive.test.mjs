@@ -60,8 +60,10 @@ test('a line of people drives some of them into the net, and by no means always'
 });
 test('pressed against an edge some go over, and it is the end of them', () => {
   const l = Array.from({ length: 30 }, (_, k) => drive(k, { cliff: true })),
-    got = l.filter(r => r.dead).length;
-  assert.ok(got >= 6 && got <= 25, `${got} of 30`);
+    sum = f => l.reduce((n, r) => n + f(r), 0),
+    got = sum(r => r.dead) / sum(r => r.all.length);
+  assert.ok(l.filter(r => r.dead).length >= 6);
+  assert.ok(got > 0.1 && got < 0.6, `${got} of all of them`); // about half: 77 of 150 at the old speeds, 70 at the real ones
 });
 test('left to themselves they never go over it, nor into a net', () => {
   for (let k = 0; k < 6; k++) {

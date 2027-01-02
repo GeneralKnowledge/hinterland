@@ -33,7 +33,7 @@ test('nobody jumps from one place to another', () => {
   for (let t = 0; t < c.secs; t += 0.25)
     for (const f of [c.deer, s => c.runner(0, s)]) {
       const [a, b] = [f(t), f(t + 0.25)];
-      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 2.7);
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 4.6); // a deer at full speed does 4.3
     }
 });
 test('heat and snow help, and a strong deer on a cold day often gets away', () => {

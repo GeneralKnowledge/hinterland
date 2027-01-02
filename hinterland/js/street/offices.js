@@ -70,7 +70,12 @@ export class Offices {
         at = this.cases?.s.open.some(c => c.brought !== undefined && mine(c)) && on.at('court');
       if (at) return { from: 0.3, till: 0.44, at, act: 'idle-listening' };
     }
-    if (weekday === HALL && street.s.offices?.matter && street.of(p).home !== null && street.head(street.of(p)) === p) {
+    if (
+      weekday === HALL &&
+      street.s.offices?.matter &&
+      street.of(p).home !== null &&
+      street.head(street.of(p)) === p
+    ) {
       const at = on.at('hall');
       if (at) return { from: 0.52, till: 0.62, at, act: 'idle-talking' };
     }
@@ -120,6 +125,7 @@ export class Offices {
       gutter: street.foul > 0.35 && s.chest < 60 && { much: street.foul, for: h => 0.5 * street.foul + (h.over ? 0.3 : 0) - (h.coin < 5 ? 0.7 : 0) - (street.rank(h) === 'seat' ? -0.2 : 0) }, // prettier-ignore
       watch: thefts > 0 && { much: thefts / 4, for: h => min(0.7, h.coin / 80) - 0.05 - (h.coin < 8 ? 0.6 : 0) + (s.log.some(e => e.kind === 'something is missing' && s.people[e.by]?.home === h.id) ? 0.6 : 0) - (h.folk.some(i => this.cases.record(street.mind(i)).length) ? 0.5 : 0) }, // prettier-ignore
       bread: hungry.length > 1 && { much: hungry.length / 5, for: h => (h.hungry ? 1 : 0) + (h.coin < 15 ? 0.3 : -0.1) - (h.trade === 'baker' ? 1 : 0) - (street.rank(h) === 'seat' ? 0.6 : 0) }, // prettier-ignore
+      lantern: !!street.bawdy.house && { much: 0.12 + 0.15 * Object.keys(street.bawdy.s.no).length, for: h => street.bawdy.against(h) }, // prettier-ignore
     };
   }
   // Somebody says at the well that it cannot go on like this. The next day everybody knows what will be asked in the hall.
@@ -164,7 +170,11 @@ export class Offices {
     let bought = 0;
     const rich = against && street.head(against.h);
     if (on.votes && rich && rich.kind < 0.45 && this.r() < 0.6)
-      for (const o of l.filter(o => o.up > 0 && o.h.coin < 14 && !o.h.folk.includes(m.by)).sort((a, b) => a.h.coin - b.h.coin).slice(0, 3)) { // prettier-ignore
+      for (const o of l
+        .filter(o => o.up > 0 && o.h.coin < 14 && !o.h.folk.includes(m.by))
+        .sort((a, b) => a.h.coin - b.h.coin)
+        .slice(0, 3)) {
+        // prettier-ignore
         if (street.head(o.h).kind > 0.75) continue;
         against.h.coin -= 3;
         o.h.coin += 3;
@@ -185,7 +195,7 @@ export class Offices {
         b = street.of(by);
       a.likes[b.id] = cap((a.likes[b.id] ?? 0) - 0.12, -1, 1);
       b.likes[a.id] = cap((b.likes[a.id] ?? 0) - (good ? 0.05 : 0.2), -1, 1);
-      if (yes && no) street.stories?.quarrels(by.id, rich.id, { rent: 'the rent', gutter: 'the gutter', watch: 'the watch', bread: 'the bread' }[m.what]); // prettier-ignore
+      if (yes && no) street.stories?.quarrels(by.id, rich.id, { rent: 'the rent', gutter: 'the gutter', watch: 'the watch', bread: 'the bread', lantern: 'the red lantern' }[m.what]); // prettier-ignore
     }
   }
   #does(on, what, l) {
@@ -197,6 +207,7 @@ export class Offices {
         return sum + k;
       }, 0); // prettier-ignore
     if (what === 'rent') s.rent = S.d + HOLDS;
+    if (what === 'lantern') street.bawdy.shuts('the hall', 72);
     if (what === 'watch') {
       s.watch = S.d + HOLDS;
       const n = pays(1),
@@ -297,7 +308,8 @@ export class Offices {
     const { street, cases, s } = this;
     if (!s.wrong.includes(w)) return null;
     this.rights(w);
-    const to = w.to !== null && this.person(w.to) ? street.mind(w.to) : by === 'you' || !by ? w.keeper : by.id,
+    const to =
+        w.to !== null && this.person(w.to) ? street.mind(w.to) : by === 'you' || !by ? w.keeper : by.id,
       p = this.person(w.by),
       k = street.set.offices().keeper;
     street.tell('found the copy', { by: w.by, to: w.to, name: by === 'you' ? 'you' : (by?.name ?? null), what: w.kind, of: w.name, w: 2, why: w.e && street.event(w.e) ? [w.e] : [] }); // prettier-ignore

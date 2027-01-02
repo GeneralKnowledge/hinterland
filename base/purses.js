@@ -132,6 +132,6 @@ export class Purses {
       if (inn) n += inn.w.store.coin + sum(inn.tavern.s.folk) + sum(inn.w.storm?.all ?? []);
     for (const P of this.trade.ports?.all.values() ?? []) n += P.coin;
     const { folk = {}, sheds = [] } = s.needs ?? {};
-    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => Object.values(c.homes ?? {}))); // prettier-ignore
+    return n + sum(Object.values(folk)) + sheds.reduce((n, o) => n + (o.holds === 'grain' || o.over ? 0 : o.n), 0) + sum(Object.values(s.thousand ?? {}).flatMap(c => [...Object.values(c.homes ?? {}), ...(c.crews?.list ?? []), ...(c.crews?.list ?? []).map(o => ({ coin: o.you?.owed ?? 0 }))])); // prettier-ignore
   }
 }

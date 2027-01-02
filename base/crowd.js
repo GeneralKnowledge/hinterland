@@ -1159,7 +1159,7 @@ export class Crowd {
     this.#lie(dt);
     this.base = { x: eye.x, y: eye.y, z: eye.z };
     const wild = list.some(p => p.gear === GEAR.drum || (p.wear ?? 0) & FURS),
-      rich = list.some(p => p.fit?.[5] > 0 || p.fit?.[7] >= 1024),
+      rich = list.some(p => p.fit?.[5] > 0 || p.fit?.[7] % 2 ** 20 >= 1024),
       set = (l, n, a, b, c, d) => (
         (l[n * 4] = a),
         (l[n * 4 + 1] = b),

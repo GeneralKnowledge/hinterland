@@ -214,7 +214,17 @@ export class Quarter {
     const f = this.fabric;
     if (f && floor(day) > (f.s.day ?? -1e9)) f.advance(day, this.owner);
     if (f && this.#mixed()) this.#soil();
+    // somebody was paid to hold a torch to a house (crews.js): one of the better ones, and now and then the one beside it
+    const set = this.city.thousand?.crews.s.fires;
+    while (f && set?.length) this.#torched(set.shift());
     this.shows();
+  }
+  #torched({ day, by }) {
+    const f = this.fabric,
+      l = f.s.houses.filter(h => h.state === 'stands' && h.kind !== 'shed' && h.mid),
+      worth = h => (h.mat === 'stone' ? 1 : 0) + (h.floors ?? 1) * 0.4 - hypot(...h.mid) / 300 + 0.8 * hash(h.id, day, 2398), // prettier-ignore
+      h = l.sort((a, b) => worth(b) - worth(a))[0];
+    if (h) f.burn(h, by, 3);
   }
   get grown() {
     return !!this.fabric;

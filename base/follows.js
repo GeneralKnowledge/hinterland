@@ -76,6 +76,21 @@ const TABLE = {
     hush(T, n, 14, 0.6, 'dread');
     if (S) S.fear = clamp((S.fear ?? 0) + 0.15);
   },
+  // two lots of them fight in the middle of a city (hinterland/js/crews.js), and whoever lives there shuts the lower half of the door
+  'fought in the street'(T, e, n, N, S) {
+    if (!e.dead) return;
+    hush(T, n, 1.5, 0.25, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.04);
+  },
+  'set it on fire'(T, e, n, N, S) {
+    hush(T, n, 2, 0.2, 'dread');
+    if (S) S.fear = clamp((S.fear ?? 0) + 0.06);
+  },
+  // somebody gives out bread, and it is not whoever rules
+  'bread in the quarter'(T, e, n, N) {
+    const c = T.courts[N.side]?.c;
+    if (c && N.hunger > 0.2) c.trust = clamp(c.trust - 0.03);
+  },
   // they come in at the gate on carts and on foot, and everybody sees it. Fear first, then anger at whoever sent them, and a town that has to feed them
   'came home maimed'(T, e, n, N, S) {
     const k = clamp(e.n / 20);

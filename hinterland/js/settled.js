@@ -152,6 +152,7 @@ export const SETTLED = [
   },
   {
     // if that was not the end of it
+    when: (S, B) => !done(B),
     eye: (S, t) => [mid(S)[0] + 5.5 * sin(0.9 + t * 0.07), 1.7, mid(S)[2] + 5.5 * cos(0.9 + t * 0.07)],
     look: S => mid(S, 0.5, 1.05),
     wide: 44,

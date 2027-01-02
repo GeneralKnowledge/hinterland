@@ -12,6 +12,7 @@ import { Gait } from './fourlegs.js';
 import { handed } from './handed.js';
 import { spare } from './spare.js';
 import { stored, known } from './shapes.js';
+import { saddle } from './saddle.js';
 
 const NONE = new THREE.BufferGeometry();
 
@@ -1809,29 +1810,21 @@ export const KINDS = {
     far: 120,
     mark: p => (p[2] < -0.38 ? 0 : 2),
   },
-  // a horse's: a cloth, a saddle with a high back, and the girth
+  // a horse's (saddle.js)
   saddle: {
     worn: ['loin', 'chest'],
     tall: 1.0,
     wide: 0.28,
-    trunk: [
-      ...both(s => [
-        egg([s * 0.2, 1.36, 0.06], [0.1, 0.16, 0.36]),
-        egg([s * 0.275, 1.18, 0.06], [0.03, 0.2, 0.34]),
-      ]),
-      egg([0, 1.505, 0.06], [0.15, 0.04, 0.24]),
-      cap([-0.11, 1.56, 0.3], [0.11, 1.56, 0.3], 0.05, 0.05),
-      cap([-0.06, 1.57, -0.16], [0.06, 1.57, -0.16], 0.04, 0.04),
-    ],
+    made: () => {
+      const { P, N, M, I } = saddle(MENAGERIE.horse[0]);
+      return plain(P, N, M, I);
+    },
     neck: [0, 0, 0],
     up: 0,
     down: 0,
     legs: [0, 0, 0],
     heads: [],
-    cell: 0.045,
-    melt: 0.02,
     far: 160,
-    mark: p => (p[1] > 1.49 && Math.abs(p[0]) < 0.17 ? 0 : 1),
   },
   goat: {
     tall: 0.46,
@@ -3100,7 +3093,7 @@ export class Bodies {
     this.sets[kind] = {
       K,
       n,
-      body: set(hung(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk')), n, K.spine),
+      body: set(K.made ? K.made() : hung(hair(geo(K.trunk, K.cell ?? 0.055, 'trunk'), 'trunk')), n, K.spine),
       leg: K.legs[0]
         ? set(
             foot(

@@ -183,7 +183,7 @@ export function make(o) {
     m = E.length - 1;
   for (const [i, b] of ['tail', 'tail2', 'tail3'].entries())
     J[b] = [0, ...across(E, [0, 0.33, 0.66][i] * m).slice(0, 2)];
-  lofts.push(new Loft(E.map(([y, z, r, w = r]) => k([0, y, z, r, r, w])), { part: 'tail', sq: 2, n: o.tailN ?? 9, fine: 2, ends: [0, o.tailEnd ?? 0.8], melt: 0.02 * H, bind: u => { const t = u / m, a = soft(0.2, 0.46, t), b = soft(0.54, 0.8, t), z = 1 - soft(-0.05, 0.12, t); return [['pelvis', z], ['tail', (1 - z) * (1 - a)], ['tail2', (1 - z) * (a - b)], ['tail3', (1 - z) * b]].filter(q => q[1] > 0); } })); // prettier-ignore
+  lofts.push(new Loft(E.map(([y, z, r, w = r]) => k([0, y, z, r, r, w])), { part: 'tail', apart: o.tailHair, sq: 2, n: o.tailN ?? 9, fine: 2, ends: [0, o.tailEnd ?? 0.8], melt: 0.02 * H, bind: u => { const t = u / m, a = soft(0.2, 0.46, t), b = soft(0.54, 0.8, t), z = 1 - soft(-0.05, 0.12, t); return [['pelvis', z], ['tail', (1 - z) * (1 - a)], ['tail2', (1 - z) * (a - b)], ['tail3', (1 - z) * b]].filter(q => q[1] > 0); } })); // prettier-ignore
   for (const q of o.more ?? []) lofts.push(new Loft(q.at.map(k), { part: q.part ?? 'more', bind: typeof q.bone === 'function' ? q.bone : () => [[q.bone, 1]], n: 12, fine: 2, melt: (q.melt ?? 0.05) * H, ...q.o })); // prettier-ignore
   // ears turn about their roots
   for (const [i, side] of [1, -1].entries())

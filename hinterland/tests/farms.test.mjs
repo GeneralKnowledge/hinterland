@@ -97,7 +97,10 @@ test('most families can buy something in three years, and in a quiet world hardl
     empty += sites.filter(o => !f.s.at[o.id].homes.length).length;
     named += sites.filter(o => f.s.at[o.id].name).length;
   }
-  assert.ok(empty <= Math.max(2, 0.06 * sites.length * quiet.length), `${empty} empty in ${quiet.length} worlds`);
+  assert.ok(
+    empty <= Math.max(2, 0.06 * sites.length * quiet.length),
+    `${empty} empty in ${quiet.length} worlds`,
+  );
   assert.ok(named, 'somewhere there are five houses, and a name');
 });
 test('when three people come at once they begin a house, and it is done in about two weeks', () => {

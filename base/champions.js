@@ -57,7 +57,13 @@ export class Champions {
     return top && { m: top, k: most };
   }
   #may(p) {
-    return p.duel !== false && !p.job && !p.beast && (KINDS.has(p.kind) || p.wild) && this.trade.borne.able(p).length >= LEAST;
+    return (
+      p.duel !== false &&
+      !p.job &&
+      !p.beast &&
+      (KINDS.has(p.kind) || p.wild) &&
+      this.trade.borne.able(p).length >= LEAST
+    );
   }
   // How much one side would like to settle it so: above 0 they would.
   wants(p, o, mine, theirs, rough = 0) {
@@ -113,7 +119,8 @@ export class Champions {
   round(f) {
     const T = this.two(f);
     if (!T) return void delete f.duel;
-    const k = T.x.hp > 0 && T.y.hp > 0 ? odds(this.prowess(T.a, T.x), this.prowess(T.b, T.y)) : T.x.hp > 0 ? 1 : 0;
+    const k =
+      T.x.hp > 0 && T.y.hp > 0 ? odds(this.prowess(T.a, T.x), this.prowess(T.b, T.y)) : T.x.hp > 0 ? 1 : 0;
     this.ends(f, this.r() < k ? T.a : T.b);
   }
   ends(f, won, dies = this.r() >= YIELDS) {
@@ -153,7 +160,14 @@ export class Champions {
       });
     // They could have won it with what they have, and nobody among them is ashamed
     if (battle > 0.55 && this.r() < (battle - 0.4) * 1.3 * (1 - L.just) * (0.5 + 0.5 * L.bold)) {
-      trade.note('would not abide by it', f, { by: this.#who(lost), to: this.#who(won), name: w.n, place: place?.name, why: because(e?.id), w: 3 });
+      trade.note('would not abide by it', f, {
+        by: this.#who(lost),
+        to: this.#who(won),
+        name: w.n,
+        place: place?.name,
+        why: because(e?.id),
+        w: 3,
+      });
       return e;
     }
     trade.parted(f, won, lost, e, stake);

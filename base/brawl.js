@@ -985,7 +985,12 @@ export class Brawl {
     f.ward = f.blow = null;
     f.lands = 0;
     o.gear = f.gear;
-    const done = () => ((f.darts = 0), (f.hurl = null), (f.gear = f.own ?? f.gear), f.champion && (f.fetch = 0.45 + 0.5 * (1 - this.skill(o)) + 0.25 * chance()));
+    const done = () => (
+      (f.darts = 0),
+      (f.hurl = null),
+      (f.gear = f.own ?? f.gear),
+      f.champion && (f.fetch = 0.45 + 0.5 * (1 - this.skill(o)) + 0.25 * chance())
+    );
     if (f.stun > 0 || f.flat > 0) return ((f.hurl = null), [0, 0]);
     if (f.hurl) {
       f.hurl.t += dt;
@@ -996,7 +1001,8 @@ export class Brawl {
           s = (0.02 + 0.045 * (1 - this.skill(o))) * (f.champion ? 0.5 : 1),
           g = people.fray.get(f.foe),
           // what has been stopped by a shield goes at the face once that is gone
-          high = f.champion && f.darts < 2 && g && !(Math.max(0, at.get(f.foe)?.wear ?? 0) & BOARDS) ? 1.6 : 1.15,
+          high =
+            f.champion && f.darts < 2 && g && !(Math.max(0, at.get(f.foe)?.wear ?? 0) & BOARDS) ? 1.6 : 1.15,
           wide = () => (chance() + chance() - 1) * s * D,
           from = { x: f.x + ux * 0.5, y: o.y + 1.75, z: f.z + uz * 0.5 },
           v0 = f.foe === 'you' ? (this.v ?? [0, 0]) : [foe.vx ?? 0, foe.vz ?? 0];
@@ -1674,7 +1680,8 @@ export class Brawl {
     hit.crush = blunt ? mangles(hit, weight * biting(hit.square ?? 1), wear) : null;
     hit.deep = blunt ? null : this.#opens(q, hit, weight, wear);
     // a point that goes into a neck does not come out of it again to any good
-    hit.pierced = !blunt && hit.edge === false && hit.part === 'neck' && weight > 0.6 && biting(hit.square ?? 1) === 1;
+    hit.pierced =
+      !blunt && hit.edge === false && hit.part === 'neck' && weight > 0.6 && biting(hit.square ?? 1) === 1;
     return hit.crush ? 1.35 + 0.4 * hit.crush.much : hit.pierced ? 4 : (DEEP[hit.deep] ?? 1);
   }
   #opens(q, hit, weight, wear) {

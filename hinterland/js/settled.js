@@ -7,7 +7,7 @@ import { Lookers } from 'base/lookon.js';
 import { from } from './sieges.js';
 
 const { PI, hypot, min, sin, cos } = Math,
-  FRONT = 25, // metres from the middle to the first rank
+  FRONT = 24, // metres from the middle to the first rank
   OUT = -9; // and to where he waits
 export function parley({ people, ground, seed, up, who, n = 120 }) {
   const at = from(ground),
@@ -16,8 +16,20 @@ export function parley({ people, ground, seed, up, who, n = 120 }) {
     NAMES = ['Runa', 'Hakon'];
   P.ranks(0, i => who(0, i + 1), { n, ...at(0, FRONT), yaw, ranks: 4, arms: i => [[GEAR.spear, GEAR.tool, GEAR.spear, GEAR.sword][i % 4], i % 4 === 1 ? 0 : i % 3 ? WEAR.shield : 0] }); // prettier-ignore
   P.ranks(1, i => who(1, i + 1), { n, ...at(0, -FRONT), yaw: yaw + PI, ranks: 4, arms: i => [GEAR.spear, WEAR.helmet + (i % 5 ? WEAR.shield : 0)] }); // prettier-ignore
-  const a = who(0, 0, { name: NAMES[0], sex: 1, born: -27, skill: 0.96, kit: { gear: GEAR.sword, wear: WEAR.shield } }),
-    b = who(1, 0, { name: NAMES[1], sex: 0, born: -38, skill: 0.74, kit: { gear: GEAR.sword, wear: WEAR.helmet } });
+  const a = who(0, 0, {
+      name: NAMES[0],
+      sex: 1,
+      born: -27,
+      skill: 0.98,
+      kit: { gear: GEAR.sword, wear: WEAR.shield },
+    }),
+    b = who(1, 0, {
+      name: NAMES[1],
+      sex: 0,
+      born: -38,
+      skill: 0.74,
+      kit: { gear: GEAR.sword, wear: WEAR.helmet },
+    });
   P.sends(0, { ...a, ...at(0, FRONT - 1.6), yaw, tall: 0.97 });
   P.sends(1, { ...b, ...at(0, -FRONT + 1), yaw: yaw + PI, to: at(0, OUT), tall: 1.13, darts: 2 });
   Object.assign(P, { talk: 9, calls: 5 });
@@ -33,13 +45,15 @@ export function parley({ people, ground, seed, up, who, n = 120 }) {
     P,
     two: P.two,
     front: FRONT,
+    aside: at(-30, 0),
     n,
     // how one of the two is drawn while it is not the fight that says so
     shows(q) {
       const o = { x: q.x, z: q.z, yaw: q.yaw, tall: q.tall, sheathed: !q.darts && !q.f },
         { stage } = P;
       if (!q.f && q.darts) o.gear = GEAR.spear;
-      if (!q.f && q.darts && q.ready && P.now > q.ready + 0.8) o.plays = { name: 'armraised', t: P.now - q.ready - 0.8 };
+      if (!q.f && q.darts && q.ready && P.now > q.ready + 0.8)
+        o.plays = { name: 'armraised', t: P.now - q.ready - 0.8 };
       if (P.won === q.i && (stage === 'leaves' || P.age > 6.2)) o.plays = { name: 'armraised', t: stage === 'leaves' ? 2 + (P.age % 3) : P.age - 6.2 }; // prettier-ignore
       return o;
     },
@@ -66,9 +80,9 @@ const by = (S, q, right, along, high) => {
   done = B => B.won !== null;
 export const SETTLED = [
   {
-    eye: (S, t) => P(S, -37 + 0.5 * t, 9 - 0.5 * t, 7),
-    look: S => P(S, 2, 0, 0.8),
-    wide: 50,
+    eye: (S, t) => P(S, -31 + 0.6 * t, 3 - 0.3 * t, 5.2),
+    look: S => P(S, 6, -1, 0.6),
+    wide: 62,
     till: (S, t) => t > 6,
     say: S => `Two armies, ${2 * S.n} people. If they meet as they stand, half of them will not go home.`,
   },
@@ -111,7 +125,7 @@ export const SETTLED = [
   },
   {
     // past her head
-    slow: 0.45,
+    slow: S => (S.two[0].f?.bare && S.two[1].f?.hurl ? 0.38 : 1),
     eye: S => by(S, S.two[0], 1.5, -2.1, 1.62),
     look: S => mid(S, 0.32, 1.45),
     wide: 42,
@@ -124,7 +138,7 @@ export const SETTLED = [
     eye: S => ((S.stand ??= by(S, S.two[1], -4.3, -1.5, 0.75)), S.stand),
     look: S => ((S.sees ??= by(S, S.two[1], 0, -0.9, 1.4)), S.sees),
     wide: 50,
-    till: (S, t, B) => (S.two[0].f?.leap ? S.two[0].f.leap.t > 0.78 : t > 1.2) || done(B) && B.age > 0.25,
+    till: (S, t, B) => (S.two[0].f?.leap ? S.two[0].f.leap.t > 0.78 : t > 1.2) || (done(B) && B.age > 0.25),
     say: '',
   },
   {
@@ -138,7 +152,10 @@ export const SETTLED = [
   {
     // she comes towards us, and behind her he goes down
     eye: S => ((S.low ??= by(S, S.two[1 - S.P.won], 1.1, S.P.won ? -4.9 : 4.9, 0.8)), S.low),
-    look: S => ((S.down ??= by(S, S.two[1 - S.P.won], 0, 0, 1.05)), [S.down[0], min(S.down[1], 1.05), S.down[2]]),
+    look: S => (
+      (S.down ??= by(S, S.two[1 - S.P.won], 0, 0, 1.05)),
+      [S.down[0], min(S.down[1], 1.05), S.down[2]]
+    ),
     wide: 44,
     till: (S, t, B) => B.age > 5.2,
     say: (S, t) => (t > 3.4 ? 'That was all of it.' : ''),

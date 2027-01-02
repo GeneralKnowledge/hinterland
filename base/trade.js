@@ -1345,7 +1345,8 @@ export class Trade {
     lost.siege = null;
     if (lost.gang) this.back(lost);
     else {
-      const h = this.nearNode(lost, q => s.nodes[q.id].side === lost.side && q.id !== node) ?? this.node[lost.from];
+      const h =
+        this.nearNode(lost, q => s.nodes[q.id].side === lost.side && q.id !== node) ?? this.node[lost.from];
       lost.goal = [h.x, h.z];
       lost.to = h.id;
       lost.homeward = true;

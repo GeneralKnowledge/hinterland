@@ -14,7 +14,9 @@ import { hash } from './random.js';
 const { sin, cos, hypot, min, max, PI } = Math,
   wrap = a => a - 2 * PI * Math.round(a / (2 * PI)),
   BOARDS = WEAR.shield | WEAR.tall,
-  loops = (name, id, t) => ({ plays: { name, t: t * (0.9 + 0.2 * hash(id, 3, 2741)) + 3 * hash(id, 4, 2741) } });
+  loops = (name, id, t) => ({
+    plays: { name, t: t * (0.9 + 0.2 * hash(id, 3, 2741)) + 3 * hash(id, 4, 2741) },
+  });
 // loud: before it, and while theirs steps out; hushed: it has begun; stirs: something has just gone well; still: nobody has understood it yet; cheers; lost
 export const MOODS = ['waits', 'loud', 'hushed', 'stirs', 'still', 'cheers', 'lost'];
 export function beholds(id, mood, since, off = 0, { board = false } = {}) {
@@ -37,7 +39,20 @@ export class Lookers extends Battle {
     super(o);
     Object.assign(this, { stage: 'waits', at0: 0, now: 0, won: null, two: [], moods: ['loud', 'loud'], since: [0, 0], marches: [0, 0], rows: [], people: null }); // prettier-ignore
   }
-  ranks(side, who, { n = 120, ranks = 4, x, z, yaw, arms = i => [GEAR.spear, i % 3 ? WEAR.shield : 0], gap = 3.2, apart = 0.95 }) {
+  ranks(
+    side,
+    who,
+    {
+      n = 120,
+      ranks = 4,
+      x,
+      z,
+      yaw,
+      arms = i => [GEAR.spear, i % 3 ? WEAR.shield : 0],
+      gap = 3.2,
+      apart = 0.95,
+    },
+  ) {
     const row = Math.ceil(n / ranks),
       c = cos(yaw),
       s = sin(yaw);
@@ -51,7 +66,15 @@ export class Lookers extends Battle {
         u = k * apart + Math.sign(k || 1) * (gap / 2) + 0.28 * h(1),
         v = r * 1.15 + 0.4 * h(2) + 0.012 * u * u,
         [gear, wear] = arms(i, r),
-        m = this.add({ ...w, side, gear, wear, x: x + c * u + s * v, z: z - s * u + c * v, yaw: yaw + 0.3 * h(3) });
+        m = this.add({
+          ...w,
+          side,
+          gear,
+          wear,
+          x: x + c * u + s * v,
+          z: z - s * u + c * v,
+          yaw: yaw + 0.3 * h(3),
+        });
       m.beholds = () => this.#does(m);
       m.stood = m.yaw;
     }
@@ -95,7 +118,8 @@ export class Lookers extends Battle {
         to = q.to,
         d = hypot(to.x - q.x, to.z - q.z);
       q.v = d > 0.15 ? min(1.45, 0.4 + this.age) : 0;
-      if (q.v) ((q.x += ((to.x - q.x) / d) * min(d, q.v * dt)), (q.z += ((to.z - q.z) / d) * min(d, q.v * dt)));
+      if (q.v)
+        ((q.x += ((to.x - q.x) / d) * min(d, q.v * dt)), (q.z += ((to.z - q.z) / d) * min(d, q.v * dt)));
       else q.ready ??= this.now;
       if (q.ready && this.now - q.ready > (this.calls ?? 3.5)) this.starts();
     }

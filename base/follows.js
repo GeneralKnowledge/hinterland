@@ -131,7 +131,8 @@ const TABLE = {
   // one died there, or nobody, and it could have been all of them (champions.js)
   'settled by two'(T, e, n) {
     for (const [x, y] of [[e.by, e.to], [e.to, e.by]]) if (T.s.sides[x] && T.s.sides[y]) T.regard(x, y, 0.08); // prettier-ignore
-    for (const x of [e.by, e.to]) if (T.s.sides[x]) T.s.sides[x].fear = clamp((T.s.sides[x].fear ?? 0) - 0.05);
+    for (const x of [e.by, e.to])
+      if (T.s.sides[x]) T.s.sides[x].fear = clamp((T.s.sides[x].fear ?? 0) - 0.05);
     if (n) T.lives.happened({ who: T.some(n.id, 4), thing: 'the fight of the two', did: 'watched', relief: 0.5, wonder: 0.6, place: n.name }); // prettier-ignore
   },
   // whoever does that is not believed again, and not only by those it was done to

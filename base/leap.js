@@ -32,7 +32,12 @@ export class Leaps {
   // As they come: the sword stays where it is until it is needed.
   begins(f) {
     // nobody runs, waits or throws quite the same twice
-    f.manner = { run: RUN * between(0.93, 1.07), first: between(18, 24), last: between(8.4, 10.6), side: between(0.5, 0.64) };
+    f.manner = {
+      run: RUN * between(0.93, 1.07),
+      first: between(18, 24),
+      last: between(9, 11),
+      side: between(0.5, 0.64),
+    };
     if (f.gear === GEAR.sword && !(f.darts > 0)) [f.sheathed, f.gear] = [f.gear, GEAR.none];
   }
   // One step of it: how fast they want to go, [x, z], or null where it is a fight like any other.
@@ -58,7 +63,13 @@ export class Leaps {
     const spear = this.#spear(o, f, foe, s, dt);
     // is there a way in?
     const open = foe.hurl?.gone || foe.fetch > 0 || foe.open > 0.05 || foe.stun > 0 || foe.lands > 0 || (!foe.ward && s > this.#skill(foe, at) + 0.3); // prettier-ignore
-    if (D < LEAP.far && D > LEAP.far - 1 && !spear.busy && !(f.lame || f.kneel) && abs(wrap(to - f.yaw)) < 0.3) {
+    if (
+      D < LEAP.far &&
+      D > LEAP.far - 1 &&
+      !spear.busy &&
+      !(f.lame || f.kneel) &&
+      abs(wrap(to - f.yaw)) < 0.3
+    ) {
       if (open && s > 0.6) return this.#leaps(o, f, foe, at, s);
     }
     if (D < LEAP.far - 0.9) return this.#draws(f);
@@ -84,7 +95,8 @@ export class Leaps {
   #spear(o, f, foe, s, dt) {
     const F = f.flung,
       board = this.brawls.shielded(o, f);
-    if (f.slip && (f.slip.t += dt) < longOf('slips')) o.plays = { name: 'slips', mirror: f.slip.mirror, t: f.slip.t };
+    if (f.slip && (f.slip.t += dt) < longOf('slips'))
+      o.plays = { name: 'slips', mirror: f.slip.mirror, t: f.slip.t };
     else f.slip = null;
     if (F) F.t += dt;
     if (!F || F.past) {
@@ -100,7 +112,9 @@ export class Leaps {
       on = t => own([P.x, P.y, P.z], { x: f.x + vx * t, y: o.y, z: f.z + vz * t, tall: o.tall }, f.yaw),
       // whoever runs leans into it: in front of that, and not inside it
       chest = board && this.brawls.people.crowd.solid(o.id)?.caps.find(c => c.part === 'chest'),
-      ahead = chest ? min(-0.42, own(chest.b, { x: f.x, y: o.y, z: f.z, tall: o.tall }, f.yaw)[2] - 0.31) : -0.42,
+      ahead = chest
+        ? min(-0.42, own(chest.b, { x: f.x, y: o.y, z: f.z, tall: o.tall }, f.yaw)[2] - 0.31)
+        : -0.42,
       plane = board ? ahead : 0;
     let eta = 0,
       at = on(0);
@@ -153,7 +167,18 @@ export class Leaps {
       spot = [0, 1.5 * tall, 0],
       me = { x: f.x, y: o.y, z: f.z, tall: o.tall },
       S = swing({ at: own([foe.x, (q?.y ?? o.y) + spot[1], foe.z], me, f.yaw), thrust: true, long: 0.93, keeps: false, hard: 0.9, lands }); // prettier-ignore
-    f.leap = { t: 0, err: errs(s).map(v => v * 0.5), side, x: (tx - f.x) / far, z: (tz - f.z) / far, v, S, spot, of: f.foe, s };
+    f.leap = {
+      t: 0,
+      err: errs(s).map(v => v * 0.5),
+      side,
+      x: (tx - f.x) / far,
+      z: (tz - f.z) / far,
+      v,
+      S,
+      spot,
+      of: f.foe,
+      s,
+    };
     f.leapt = f.t;
     f.ward = f.blow = f.slip = null;
     f.lift = 0.001;
@@ -189,7 +214,14 @@ export class Leaps {
       f.blow = { swing: L.S, lands: L.S.lands };
     } else if (f.lands > 0) {
       this.#aims(o, f, foe, at);
-      brawls.swings(o, f, foe, at, { D: hypot(foe.x - f.x, foe.z - f.z), A: brawls.arms(f.gear), off: 0 }, dt);
+      brawls.swings(
+        o,
+        f,
+        foe,
+        at,
+        { D: hypot(foe.x - f.x, foe.z - f.z), A: brawls.arms(f.gear), off: 0 },
+        dt,
+      );
       if (!(f.lands > 0)) L.met = true;
     }
     if (!f.leap) return [0, 0];

@@ -110,7 +110,13 @@ export class Duel {
         flies(d, dt / 4, null);
         for (const m of this.men) {
           const { f } = m,
-            hit = m.o.id !== d.by && !m.p.dead && this.#solid(m.o.id)?.line([was[0] + (f.vx ?? 0) * dt, was[1], was[2] + (f.vz ?? 0) * dt], [d.x, d.y, d.z]);
+            hit =
+              m.o.id !== d.by &&
+              !m.p.dead &&
+              this.#solid(m.o.id)?.line(
+                [was[0] + (f.vx ?? 0) * dt, was[1], was[2] + (f.vz ?? 0) * dt],
+                [d.x, d.y, d.z],
+              );
           if (!hit) continue;
           const v = Math.hypot(d.vx, d.vy, d.vz),
             full = { ...hit, dx: d.vx / v, dy: d.vy / v, dz: d.vz / v },

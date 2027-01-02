@@ -22,6 +22,7 @@ import { camps, doings, fires as campfires, tents } from './bivouac.js';
 import { clad } from 'base/camps.js';
 import { lies } from 'base/borne.js';
 import { LOAD as KIT, TRADE } from './customs/strangers.js';
+import { Faceoff } from './faceoff.js';
 
 const { hypot } = Math,
   SEEN = 250,
@@ -63,6 +64,7 @@ export class Wayfarers extends Part {
     this.bodies = new Map();
     this.busy = new Map();
     this.camps = new Map();
+    this.faces = []; // two armies that settle it with one fight (faceoff.js)
     const you = {},
       world = (this.world = {
         tag: 921,
@@ -145,7 +147,7 @@ export class Wayfarers extends Part {
     t.advance(this.g.date());
     t.onDeath = (p, m) => {
       const b = this.bodies.get(m.i);
-      if (!b) return;
+      if (!b || b.p.dead) return; // (whoever fell in a fight of two lies there already)
       b.p.health = 0;
       b.p.dead = this.world.s.hour / 24 || 1;
       const o = this.people.list.find(q => q.p === b.p);
@@ -200,6 +202,7 @@ export class Wayfarers extends Part {
     this.trade.advance(this.g.date());
   }
   clear() {
+    this.faces = [];
     this.people.fray.clear();
     this.people.lying.length = 0;
   }
@@ -294,10 +297,11 @@ export class Wayfarers extends Part {
     if (!trade || !this.watching) return;
     const put = (party, m, o) => {
       if (!m || m.hp <= 0) return;
-      const b = this.body(party, m);
-      add(world, b.p, {
+      const b = this.body(party, m),
+        F = this.faces.find(F => F.has(party));
+      add(F?.world(m) ?? world, b.p, {
         ...this.#dress(m, party),
-        ...o,
+        ...(F ? F.place(m, o, this.beat) : o),
         net: party,
         party: party.gang ? undefined : party,
         doing: party.kind,
@@ -760,8 +764,20 @@ export class Wayfarers extends Part {
     this.watching = this.g.lift() < 400;
     trade.you = { x: st.x, z: st.z, armed: st.sword > 0 };
     if (this.g.living.day > day - 1 / 24) trade.advance(day, 160); // what is left of the hour
+    this.beat = dt;
+    for (const F of this.faces) F.update(dt);
+    this.faces = this.faces.filter(F => !F.over && trade.near(F.f.x, F.f.z));
     for (const f of trade.s.fights) {
       if (!trade.near(f.x, f.z)) continue;
+      // one of each, and the others look on
+      if (f.duel && trade.champions.two(f)) {
+        if (this.faces.some(F => F.f === f)) continue;
+        const F = new Faceoff(this, f);
+        this.faces.push(F);
+        if (F.stage !== 'never')
+          this.onNews?.('They are not going to fight, all of them. One from each side is.');
+        continue;
+      }
       f.next = (f.next ?? 1.2) - dt;
       const a = trade.party(f.a),
         b = trade.party(f.b);

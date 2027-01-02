@@ -801,7 +801,9 @@ export class People {
     // whoever has nobody to fight wears what they fight with (sheathed.js)
     for (const o of list)
       if (!o.piece)
-        o.calm = (o.sheathed && 'blade') || (!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act)));
+        o.calm =
+          (o.sheathed && 'blade') ||
+          ((!o.fray || o.fray === 'back') && !(o.bow?.up > 0 || o.blow || (o.act && ARMED.test(o.act))));
     this.onPlaced?.(list, dt);
     if (spare.thrifty && !apart && !this.onDrawn && !this.shown && !this.fray.size)
       this.#drawn(list, dt, since);
@@ -996,7 +998,8 @@ export class People {
     if (!this.lying.some(l => l.how.p === p && l.how.world === world && !l.pose && !l.bones && !l.old))
       this.lying.push({ how: this.look(world, p, { armed: p.job === 'guard' }), x, z, yaw, day: day + 0.0 });
     // and whoever is still falling goes on falling
-    if ((ends?.T || ends?.way?.name === 'chokes') && this.lying.at(-1)?.how.p === p) this.lying.at(-1).ends = ends;
+    if ((ends?.T || ends?.way?.name === 'chokes') && this.lying.at(-1)?.how.p === p)
+      this.lying.at(-1).ends = ends;
     // whoever has lain there for a while stays as they were, only that it goes out of them
     if (mixes && this.lying.at(-1)?.how.p === p)
       Object.assign(this.lying.at(-1).how, { flips, mixes: { ...mixes, kind: DROPS[mixes.kind] ?? mixes.kind, asks: 0, moves: 0, pang: 0 } }); // prettier-ignore

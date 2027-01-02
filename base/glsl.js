@@ -19,6 +19,7 @@ uniform vec4 uFlash; uniform vec3 uFlashCol; // lightning: which way, how bright
 uniform vec3 uDim; uniform float uCloud,uStormy,uDusk;
 uniform vec4 uCover;               // clouds that shade the ground: how much sky they take, how high they are, where the wind has carried them
 uniform vec4 uMist;                // mist lying low: how thick, from what height, how deep, how bright towards the sun
+uniform vec4 uLow;                 // cloud that hangs low: how thick, from what height up, over how many metres it thickens, how ragged it is below
 uniform vec4 uUnder;               // the eye is under water: 1, how high the surface stands, how far one sees, how bright it is
 uniform float uPond;                // 0: the clear blue of the sea, 1: the green and brown of a pond, which lets less light through
 uniform vec4 uMan;                  // where someone stands, and whether they are there to be seen: the ground under them is a little darker
@@ -120,6 +121,19 @@ vec3 flame(vec3 col,vec3 p,vec4 T){if(T.w<=0.)return col;vec3 q=p-T.xyz;float d=
 uniform vec4 uEmber; // a fire that stays where it is, for what does not know of fires by itself: ground, grass, trunks
 vec3 torch(vec3 col,vec3 p){return flame(flame(col,p,uTorch),p,uEmber);}
 #endif
+// What mist and low cloud look like that way; sun: how much of the sun gets there.
+// The thicker it is, the less blue.
+vec3 pale(vec3 v,float sun){
+  vec3 c=uAmbUp*.42+uAmbSide*.20+uLightCol*(.030+uMist.w*pow(sat(dot(v,uLight)*.5+.5),6.))*sun;
+  return mix(c,vec3(.97,1.,1.05)*dot(c,vec3(.3,.55,.15)),.75*sat(max(uLow.x*70.,uMist.x*60.-.6)));
+}
+// Low cloud seen from below it that way: its colour, and how closed it is there. The sky and the hills that go up into it ask the same.
+vec4 hung(vec3 v){
+  float h=uLow.y-uCam.y,up=max(v.y,.004),in1=1.-smoothstep(-uLow.z,0.,h);vec2 w=(uCam.xz+v.xz/up*max(h,8.))/620.+uTime*vec2(.0016,.0010);
+  float n=textureLod(tN,w*.5,0.).x*.6+textureLod(tN,w*1.9+.3,0.).y*.4,far=exp(-max(h,0.)/up/2600.);
+  return vec4(pale(v,.6)*mix(1.,.62+.76*(1.-smoothstep(.25,.75,n)),far*(1.-in1)),mix(smoothstep(.16,.44,n+.30*min(uLow.x*90.,1.)),1.,max(in1,1.-far)));
+}
+float into(float h){return h<=0.?0.:h<uLow.z?h*h/(2.*uLow.z):h-.5*uLow.z;} // how much cloud there is from its foot up to there
 vec3 air(vec3 col,vec3 p){
   #ifdef TORCH
   col=torch(col,p);
@@ -134,8 +148,13 @@ vec3 air(vec3 col,vec3 p){
   if(uMist.x>0.){ // thickness along the way, for mist that thins out upwards
     float y0=uCam.y-uMist.y,y1=p.y+uCam.y-uMist.y,H=uMist.z,dy=y1-y0,e0=exp(-max(y0,-H)/H),e1=exp(-max(y1,-H)/H);
     float m=abs(dy)<.5?.5*(e0+e1):H*(e0-e1)/dy;m*=.55+.9*textureLod(tN,(uCam.xz+p.xz*.7)/760.+uTime*vec2(.0011,.0007),0.).x;
-    float t=1.-exp(-uMist.x*m*max(d-6.,0.)),to=pow(sat(dot(v,uLight)*.5+.5),6.);
-    col=mix(col,uAmbUp*.42+uAmbSide*.20+uLightCol*(.030+uMist.w*to)*mix(1.,cloudSun(p.xz*.5,uCam.y),.6),t);
+    float t=1.-exp(-uMist.x*m*max(d-6.,0.));
+    col=mix(col,pale(v,mix(mix(1.,cloudSun(p.xz*.5,uCam.y),.6),.8,sat(uMist.x*60.-.6))),t);
+  }
+  if(uLow.x>0.){
+    float b=uLow.y+(textureLod(tN,(uCam.xz+p.xz)/620.+uTime*vec2(.0016,.0010),0.).x-.5)*uLow.w,h0=uCam.y-b,h1=h0+p.y;
+    float m=abs(p.y)<.5?sat(h1/uLow.z):(into(h1)-into(h0))/p.y;
+    if(m>0.){vec4 k=hung(v);col=mix(col,k.rgb,k.a*(1.-exp(-uLow.x*m*d)));}
   }
   float g=1.-exp(-d*uStorm*(1.+.35*sin(p.x*.03+uTime*.9)*sin(p.z*.021-uTime*.6)));
   return wallOf(mix(col,uDustCol,g),v,d);
@@ -577,7 +596,7 @@ void main(){
   // the river of stars
   vec3 s=uTurn*v;vec2 e=vec2(atan(s.z,s.x)/6.2831853+.5,acos(clamp(s.y,-1.,1.))/3.14159265);
   vec3 mw=textureLod(tMilky,e,0.).rgb;
-  c+=pow(mw,vec3(2.5))*vec3(.92,.96,1.12)*.20*(1.-.45*uMoonB*smoothstep(-.05,.3,uMoon.y))*uNight*smoothstep(-.02,.20,v.y);
+  c+=pow(mw,vec3(2.5))*vec3(.92,.96,1.12)*.20*(1.-.45*uMoonB*smoothstep(-.05,.3,uMoon.y))*uNight*(1.-uEcl)*smoothstep(-.02,.20,v.y);
   // the moon, lit from where the sun is
   float cm=dot(v,uMoon);
   if(cm>.9993&&uNight>0.){
@@ -593,6 +612,8 @@ void main(){
   if(uEcl>0.&&cs>.9){vec3 x=normalize(cross(vec3(0.,1.,0.),uSun)),y=cross(uSun,x);vec2 q=vec2(dot(v,x),dot(v,y));float r=length(q);
     float gap=smoothstep(.10,.34,abs(atan(q.x,-q.y)));float ray=textureLod(tN,vec2(atan(q.y,q.x)/6.2831853*3.,.3+uTime*.002),0.).x;
     c+=uEcl*vec3(1.,.93,.82)*(gap*(2.6*exp(-pow((r-.034)/.0028,2.))+.55*exp(-max(r-.034,0.)*(26.+60.*ray))*step(.034,r)));c*=1.-uEcl*smoothstep(.0325,.0315,r);}
+  // all round, far away, there is still day: an evening on every side at once
+  if(uEcl>.5)c+=smoothstep(.75,1.,uEcl)*vec3(.034,.0145,.0055)*exp(-max(v.y,0.)*9.);
   if(uAur>0.&&v.y>.03)c+=aurora(v);
   // clouds: thin and high on most days, a lid when a storm is coming
   if(uCloud>0.&&v.y>.0){
@@ -612,6 +633,14 @@ void main(){
       float lit=sat(1.05-.80*up+.35*(fine-.5)),thin=1.-smoothstep(.25,.95,den),to=pow(sat(cs*.5+.5),8.);
       vec3 cl=vec3(.90,.92,.96)*(uAmbUp*.50+uAmbSide*.20+uLightCol*(.050+.155*lit+to*(.06+.42*thin)));float far=v.y>.0?H/v.y:0.;cl=mix(cl,skyAt(normalize(vec3(v.x,.015,v.z))),1.-exp(-far/26000.));
       c=mix(c,cl,sat(den*1.25+.10*(fine-.5)*den)*edge);}
+  }
+  // the same low cloud and the same mist as air() lays over the land, out to where there is none
+  if(uLow.x>0.){
+    vec4 k=hung(v);c=mix(c,k.rgb,k.a*(1.-exp(-uLow.x*260./max(v.y,.004)))*smoothstep(-.01,.03,v.y+step(uLow.y,uCam.y)));
+  }
+  if(uMist.x>0.){
+    float e0=exp(-max(uCam.y-uMist.y,-uMist.z)/uMist.z);
+    c=mix(c,pale(v,.8),1.-exp(-uMist.x*min(uMist.z*e0/max(v.y,.003),9e3)));
   }
   float g=1.-exp(-uStorm*(v.y>0.?240./(v.y*3.+.10):2400.));
   c=mix(c,uDustCol,g);c=wallOf(c,v,3e4);

@@ -149,24 +149,29 @@ export class Flakes extends Rain {
   }
 }
 // Mild weather: how much cloud there is, whether it rains, how hard it blows. It drifts from one kind to the next by itself.
+// mist: lies low, thickest about sunrise; fog: thick at any hour, one sees a stone's throw; deep: how many metres up either reaches (24 if nothing is said);
+// low: cloud that hangs so low that hills and towers go up into it. What lie() is called for shows them.
 export const KINDS = {
   storm: { cloud: 1, dull: 0.92, rain: 1, wind: 1.15, mist: 1.1, storm: 1 },
   clear: { cloud: 0.16, dull: 0, rain: 0, wind: 0.35, mist: 0.35 },
   fair: { cloud: 0.46, dull: 0.03, rain: 0, wind: 0.55, mist: 0.45 },
   broken: { cloud: 0.72, dull: 0.22, rain: 0, wind: 0.8, mist: 0.6 },
-  rain: { cloud: 0.98, dull: 0.72, rain: 0.85, wind: 0.9, mist: 1.5 },
-  misty: { cloud: 0.55, dull: 0.3, rain: 0, wind: 0.2, mist: 2.6 },
+  rain: { cloud: 0.98, dull: 0.72, rain: 0.85, wind: 0.9, mist: 1.5, low: 0.3 },
+  misty: { cloud: 0.4, dull: 0.15, rain: 0, wind: 0.2, mist: 2.6, deep: 9 },
+  fog: { cloud: 0.6, dull: 0.65, rain: 0, wind: 0.1, mist: 1.5, fog: 1, deep: 50 },
+  low: { cloud: 0.95, dull: 0.85, rain: 0, wind: 0.5, mist: 1.1, low: 1 },
   // only when a game asks for them (snow.js)
   snow: { cloud: 0.95, dull: 0.6, rain: 0.85, wind: 0.35, mist: 1.3 },
   blue: { cloud: 0.03, dull: 0, rain: 0, wind: 0.3, mist: 0.35 }, // for a film: no cloud's shadow on what it came for
   white: { cloud: 0.3, dull: 0, rain: 0, wind: 0.3, mist: 0.5 },
 };
+const REST = { storm: 0, fog: 0, low: 0, deep: 24 }; // where a kind says nothing
 export class Skies {
   // storms: whether thunderstorms come by themselves, now and then. Give now.storm to Thunder.
   constructor(stage, { high = 1400, storms = false } = {}) {
     this.stage = stage;
     this.storms = storms;
-    this.now = { ...KINDS.fair, storm: 0 };
+    this.now = { ...KINDS.fair, ...REST };
     this.kind = 'fair';
     this.left = 260;
     this.wet = 0;
@@ -184,12 +189,27 @@ export class Skies {
     this.held = held;
   }
   jump() {
-    Object.assign(this.now, { storm: 0 }, KINDS[this.kind]);
+    Object.assign(this.now, REST, KINDS[this.kind]);
     this.wet = this.now.rain > 0.3 && this.cold < 0.5 ? 1 : 0;
   }
   fall(k) {
     this.rain.update(k * (1 - this.cold));
     this.flakes.update(k * this.cold);
+  }
+  // Lays mist, fog and low cloud over the land, for a game that wants them. thin: how thick a unit of mist is, in a metre; ground: how high the low ground
+  // about here lies; much: 0..1, less where the air is dry; towards: how bright mist is before the sun.
+  lie({ thin = 0.0014, ground, much = 1, towards = 0.1 }) {
+    const { now, stage } = this,
+      { uMist, uLow, uTime } = stage.U,
+      bank = 0.8 + 0.2 * Math.sin(uTime.value * 0.021) * Math.sin(uTime.value * 0.0083 + 1); // fog comes and goes a little
+    uMist.value.set(
+      much * (thin * this.mist * Math.sqrt(24 / now.deep) + 0.03 * now.fog * bank),
+      ground,
+      now.deep,
+      towards,
+    );
+    const low = now.low * much;
+    uLow.value.set(low < 0.02 ? 0 : 0.014 * Math.min(1, low * 2), ground + 300 - 245 * low, 45, 50);
   }
   update(dt, f) {
     // f: the time of day, 0..1 from dawn
@@ -216,7 +236,7 @@ export class Skies {
                 : 'misty';
       this.left = 180 + 260 * Math.random();
     }
-    for (const q in now) now[q] += ((to[q] ?? 0) - now[q]) * k;
+    for (const q in now) now[q] += ((to[q] ?? REST[q]) - now[q]) * k;
     this.wet +=
       ((now.rain > 0.3 && this.cold < 0.5 ? 1 : 0) - this.wet) *
       (1 - Math.exp(-dt / (now.rain > 0.3 ? 12 : 70)));

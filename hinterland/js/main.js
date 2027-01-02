@@ -554,6 +554,7 @@ async function begin() {
     others: choice
       ? [
           ['A night in the fighting pit', () => void starts('pit')],
+          ['A world with a past', () => (sound.start(), g.life.worlds({ ready: programs.then(() => quality.push()), done: () => shell.play(), back: () => shell.title() }))], // prettier-ignore
           [
             'Choose a life yourself',
             () =>

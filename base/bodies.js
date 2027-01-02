@@ -2677,6 +2677,16 @@ export function bowed([front, back, mid], bow, y, z, into = new THREE.Matrix4())
 }
 const EULER = new THREE.Euler(),
   STRAIGHT = [0, 0, 0, 0];
+// What every animal has of its own, in the fractions of two numbers the card gets anyway: how light and how warm its colour is, and how broad it is. Where nobody
+// says (strain.js does, for those that can be bred), it follows from its seed: no two alike, the wild ones neither.
+const part = v => v - Math.floor(v),
+  tint = o => {
+    const s = o.seed,
+      a = o.shade ?? (s === undefined ? 0.5 : part(s * 13.7)),
+      b = o.warm ?? (s === undefined ? 0.5 : part(s * 29.3));
+    return 0.05 + (0.9 * (Math.floor(Math.min(0.999, a) * 16) * 16 + Math.floor(Math.min(0.999, b) * 16) + 0.5)) / 256;
+  },
+  broad = o => Math.min(0.99, Math.max(0.01, ((o.girth ?? (o.seed === undefined ? 1 : 0.94 + 0.12 * part(o.seed * 5.1))) - 0.7) / 0.6)); // prettier-ignore
 const HALF = 18, // metres: from here on legs move for every second picture while the game is thrifty, as with people (crowd.js)
   FAR = 30, // so many times its own height away nobody can tell a plainer animal from a fine one
   BALL = new THREE.Sphere();
@@ -2868,11 +2878,11 @@ export class Bodies {
       } else p.kept = null;
     }
     const coat = [
-      this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind),
+      this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind) + tint(o),
       // how much is patched (under 1), which markings, and how tall its kind stands, by which the markings are placed
       Math.min(0.99, o.pied ?? 0) + (o.pattern ?? 0) + 16 * Math.round(MENAGERIE[o.kind][0].H * 100),
-      (o.mark ?? -1) + 1,
-      o.seed ?? 0,
+      (o.mark ?? -1) + 1 + broad(o),
+      o.patch ?? o.seed ?? 0, // where its patches are
     ];
     const plain = this.#want(o.kind, f, true),
       fine = far ? null : this.#want(o.kind, f, false);
@@ -3092,7 +3102,7 @@ export class Bodies {
             o.z - at.z,
           ),
           q.setFromEuler(e.set(sl, o.yaw + (o.wag ?? 0), 1.5 * o.fall)),
-          s.setScalar(o.size),
+          s.set(o.size * (o.girth ?? 1), o.size, o.size),
         );
       else
         B.compose(
@@ -3100,7 +3110,7 @@ export class Bodies {
           q.setFromEuler(
             e.set(o.pitch ?? sl * 0.9 + run * 0.16 * Math.cos(t), o.yaw + (o.wag ?? 0), o.bank ?? 0),
           ),
-          s.setScalar(o.size),
+          s.set(o.size * (o.girth ?? 1), o.size, o.size),
         );
       if (o.flat) B.scale(this.v.set(1, o.flat, 1));
       if (tip) {
@@ -3118,7 +3128,7 @@ export class Bodies {
         B.multiply(W.makeTranslation(0, -K.spine[2], 0));
       }
       const level = o.climb ? 0 : tip,
-        coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind), o.pied ?? 0, (o.mark ?? -1) + 1, o.seed ?? 0], // prettier-ignore
+        coat = [this.first[o.kind] + (o.coat ?? 0) * this.slots(o.kind) + tint(o), o.pied ?? 0, (o.mark ?? -1) + 1, o.patch ?? o.seed ?? 0], // prettier-ignore
         put = (M, j) => {
           M.setMatrixAt(j, m);
           M.geometry.attributes.aCoat.setXYZW(j, coat[0], coat[1], M === S.body ? coat[2] : 0, coat[3]);

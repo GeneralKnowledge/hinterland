@@ -219,7 +219,7 @@ export class Roosts {
     mesh.add(lines, R0.stick);
     mesh.rotation.y = a + PI / 2;
     const placed = this.g.edge.stage.put(mesh, at, false);
-    const spider = this.g.cabinet?.empty(key) ? null : this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(1.8, 2.6), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
+    const spider = this.g.cabinet?.empty(key) ? null : this.#make('spider', x, at.y, z, { coat: +(own(key, 3504) < 0.5), size: R(0.7, 1), pitch: -PI / 2, out: 0, fly: true }); // prettier-ignore
     return { at, mesh, lines, stick: R0.stick, placed, spider, a: a + PI / 2, fly: R(8, 30), to: null };
   }
   // For whoever catches them: [body], and one of them is gone. An empty web hangs there for a while yet.

@@ -50,7 +50,7 @@ export class Shore {
       const u = (own(p.id + i, 3403) - 0.5) * 14,
         home = { x: p.x + ax * u, z: p.z + az * u },
         young = i > n - 3;
-      const b = this.#make('crab', home.x, this.land.h(home.x, home.z), home.z, { home, size: young ? R(0.45, 0.6) : R(0.9, 1.4), coat: +(own(p.id + i, 3404) < 0.4), goal: null, t: R(0, 3), dug: 0 }); // prettier-ignore
+      const b = this.#make('crab', home.x, this.land.h(home.x, home.z), home.z, { home, size: young ? R(0.25, 0.33) : R(0.5, 0.76), coat: +(own(p.id + i, 3404) < 0.4), goal: null, t: R(0, 3), dug: 0 }); // prettier-ignore
       s.crabs.push(b);
       s.all.push(b);
     }
@@ -81,7 +81,7 @@ export class Shore {
       b.y = y() + 0.004 * sin(this.t * 22 + b.seed * 9) * min(1, v * 3);
     };
     if (d < 1.3 || (d < 2.5 && (who.speed ?? 0) > 2.5)) {
-      if (b.size > 0.7 && random() < dt * 0.5) b.dug = R(3, 7);
+      if (b.size > 0.4 && random() < dt * 0.5) b.dug = R(3, 7);
       return go((b.x - who.x) * ax + (b.z - who.z) * az > 0 ? 1 : -1, 0.9);
     }
     if (d < 3) {
@@ -159,7 +159,7 @@ export class Shore {
         return { x, z, y: max(this.land.h(x, z), water - 0.16) };
       },
       h = summer && night >= 0 && lays(night > 0.5 && part < 0.5 ? day - 1 : day) ? hauled(night) : null;
-    if (h && !s.turtle) s.all.push((s.turtle = this.#make('turtle', s.p.x, s.p.y, s.p.z, { size: 1.2 })));
+    if (h && !s.turtle) s.all.push((s.turtle = this.#make('turtle', s.p.x, s.p.y, s.p.z, { size: 1 })));
     if (!h && s.turtle) {
       this.g.smalls.take(s.turtle);
       s.all.splice(s.all.indexOf(s.turtle), 1);
@@ -175,7 +175,7 @@ export class Shore {
     const hatch = night >= 0.15 && night <= 0.75 && lays(day - LAID) && floor((((day - LAID) % YEAR) / YEAR) * 4) === 1;
     if (hatch && !s.young.length)
       for (let i = 0; i < 12; i++) {
-        const b = this.#make('turtle', s.p.x, s.p.y, s.p.z, { size: 0.16, i });
+        const b = this.#make('turtle', s.p.x, s.p.y, s.p.z, { size: 0.07, i });
         s.young.push(b);
         s.all.push(b);
       }

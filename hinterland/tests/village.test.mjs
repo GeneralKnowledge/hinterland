@@ -547,20 +547,28 @@ test('on a feast day everybody has a seat of their own, and what is said about i
   for (const e of f.what.concat(f.e)) assert.ok(g.village.said.what(null, b.get(e)), b.get(e).kind);
 });
 test('who has ale, and who lives in which house, is the same whether anybody is near or not', () => {
-  const a = game(),
-    b = game(),
-    of = ({ village: { L, b } }) => [Object.values(L.at).flatMap(s => b.members(s) ?? []).filter(h => L.has(h, 'ale') > 0), L.rest.house, L.rest.dwelt]; // prettier-ignore
-  a.wake();
-  b.village.who();
-  let some = 0;
-  for (let i = 0; i < 24; i++) {
-    a.go(1);
-    b.day++;
+  const of = ({ village: { L, b } }) => [Object.values(L.at).flatMap(s => b.members(s) ?? []).filter(h => L.has(h, 'ale') > 0), L.rest.house, L.rest.dwelt]; // prettier-ignore
+  let whole = 0;
+  for (let seed = 5; seed < 15 && whole < 2; seed++) {
+    const a = game(seed),
+      b = game(seed),
+      // Only where the forest is awake does anybody fall on its road, and from that day on the two are not the same village.
+      fell = () => a.village.b.w.events.some(e => e.kind === 'died' && e.day > 0 && e.what === 'violence');
+    a.wake();
     b.village.who();
-    assert.deepEqual(of(a), of(b), `day ${i}`);
-    some += of(a)[0].length;
+    let some = 0,
+      i = 0;
+    for (; i < 24; i++) {
+      a.go(1);
+      b.day++;
+      b.village.who();
+      if (fell()) break;
+      assert.deepEqual(of(a), of(b), `world ${seed}, day ${i}`);
+      some += of(a)[0].length;
+    }
+    if (i === 24 && some > 4) whole++;
   }
-  assert.ok(some > 4, `${some}`);
+  assert.equal(whole, 2);
 });
 
 test('whoever falls on the forest road fell by somebody, and only those who were there or were told of it can say by whom', () => {
@@ -570,10 +578,17 @@ test('whoever falls on the forest road fell by somebody, and only those who were
   for (let seed = 1; seed < 12 && !(fell > 5 && told && dark); seed++) {
     const g = game(seed);
     g.village.who();
-    g.wake();
+    const world = g.wake(),
+      dies = world.onDie,
+      raided = new Set(); // whoever fell at home, when others came to rob the place, is not meant here
+    world.onDie = (p, of, by, e) => {
+      if (world.event(world.event(e)?.why[0])?.kind === 'raid') raided.add('p' + (p.id - 50000));
+      return dies(p, of, by, e);
+    };
     g.go(200);
     const { b, said } = g.village;
     for (const e of b.w.events.filter(e => e.kind === 'died' && e.day > 0 && e.what === 'violence')) {
+      if (raided.has(e.to)) continue;
       const f = e.why.map(i => b.get(i)).find(x => x.kind === 'setupon');
       assert.ok(f?.more.name && f.more.of, `world ${seed}, ${e.to}: a name, and whose they were`);
       assert.equal(f.to, e.to);

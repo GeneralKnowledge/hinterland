@@ -572,7 +572,11 @@ export class Happenings {
     return h && h.seat && !h.did ? `Somebody by the road outside ${this.trade.node[h.node].name} was asking about you.` : null; // prettier-ignore
   }
   notes() {
-    return [...this.own.filter(h => h.met).map(h => this.#note(h)), ...this.wolves.notes()].filter(Boolean);
+    return [
+      ...this.own.filter(h => h.met).map(h => this.#note(h)),
+      ...this.wolves.notes(),
+      ...(this.g.breeding?.notes() ?? []),
+    ].filter(Boolean);
   }
   #note(h) {
     const w = this.words(h),

@@ -820,6 +820,24 @@ Reuben: "We could have ant farms, collect butterflies, collect basically everyth
 - **The healer** takes adders and toads for what is in them, and lets them go.
 - Left out: thieves who go for a collection; cases on the walls of those who collect, seen from inside; birds' eggs, fish and anything with fur, which have their own ways of being kept.
 
+## Animals that are born with something (Reuben, 2 January 2027)
+
+Reuben: raise a wolf puppy, breed it with a dog, and so on down to an eighth of a wolf or up to seven; the same with horses, cows and the rest; no two animals alike in
+height, width, colour or patches; and "its trade-offs, because I would imagine if a cow produces more milk than another cow, it needs more calories to do that".
+
+- Two strands, as with people (`hues.js`), not a mean of the parents: a black mare and a grey stallion have black foals and grey ones, about half and half, and what neither
+  shows can come back in the grandchildren. Colours follow what is known of the real animals, shortened to a few places (`base/strain.js` says which and from where).
+- An animal nobody has bred has its strands from its name, so nothing has to be saved for it, and the animals of one house are of one line and look it.
+- Nothing is only good. More milk is thinner milk and a hungrier cow: what grows where she stands is enough for an ordinary one, and for the rest somebody cuts grass. A quick
+  horse is out of breath sooner and is harder to hold. Brother and sister bring out what is wrong with the family (`weak`).
+- How much of a wolf is a share, halved at every birth. Half and more is kept and drawn as a wolf (`wolf.js`): it takes to people sooner the less of a wolf it is, towns mind it
+  later, and under six tenths it leaves hens alone. Less than half is a dog in the yard.
+- Three ways to a father: one's own, one that is kept in the village for a few coins, or the ram or bull that goes round the farms. A dog lent out earns the best of the litter.
+- Young ones are born and grow in days, not in the time it really takes (a year here has 96 days): dogs 6 and 18, cows 20 and 40, horses 24 and 48.
+- Village cows give milk by what they were born with, and calves and wild foals take after both parents. On the mean nothing has changed for them.
+- People had their height, looks and temper from their parents already. What somebody has a hand for now follows a parent in nearly half of them.
+- Sizes: crabs, web spiders, scorpions, newts, shrews, partridges, pheasants, hedgehogs, crayfish, bees and butterflies were too big, some of them twice, and are as in life now.
+
 ## What is on the screen
 
 Reuben, 1 January 2027: the screen and the menus have been neglected.

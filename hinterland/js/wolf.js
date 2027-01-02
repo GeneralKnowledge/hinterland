@@ -3,9 +3,12 @@
 // off; and nobody in a town ever quite believes again that it is a dog. Shutters go up, people have to be somewhere else, and after a while the guard comes.
 // So one lives outside with it, or tells it to wait in the trees, or goes in without. Now and then there were two cubs, and then, in spring, there are more.
 // None of that is a story that is kept somewhere. It eats, it grows, it is feared, it has young: each is a rule below.
-//   st.book.wolves   { list: [{ id, name, sex, born, fed, bond, wait: { x, z }, bore: year }], next, near: { place: how long it has been seen there today, in days }, on }
+// One that has a dog among its fathers or mothers (breeding.js) is here for as long as half of it or more is wolf. The less of a wolf it is, the sooner it takes to people,
+// the longer a town takes to mind it, and the less it thinks of hens; and it is no match for a wolf at running, nor at scaring.
+//   st.book.wolves   { list: [{ id, name, sex: 1 for a she, born, fed, bond, wait: { x, z }, bore: year, genes }], next, near: { place: how long it has been seen there today, in days }, on }
 // How it walks is beside.js.
 import { YEAR, bearing } from 'base/world.js';
+import { found, paint, traits, wolfish, young } from 'base/strain.js';
 import { D } from './asking.js';
 
 const { floor, min, max, atan2 } = Math,
@@ -14,6 +17,7 @@ const { floor, min, max, atan2 } = Math,
   FEARED = 0.5, // and before anybody minds
   STARVES = 3, // days without anything before it thinks about leaving
   PACK = 8,
+  GREY = 9, // a dog's coat of that number is a wolf's own (WOLVES in base/farmyard.js)
   SEES = 34, // metres to what it goes after
   BITES = 1.1, // seconds from one bite to the next
   PREY = new Set(['deer', 'gazelle', 'ibex', 'nanny', 'boarlet', 'fox', 'rabbit', 'hare', 'marmot']),
@@ -62,9 +66,31 @@ export class Wolves {
   keep() {
     return this.list.map(w => 'wolf ' + w.id);
   }
+  // What it was born with (base/strain.js), and how much of it is wolf: all, or down to half.
+  genes(w) {
+    return w.genes ?? found('wolf', `wolf ${w.id} ${w.name}`, { she: !!w.sex });
+  }
+  blood(w) {
+    return w.genes?.wolf ?? 1;
+  }
+  #made = new WeakMap();
+  made(w) {
+    let m = this.#made.get(w);
+    if (!m) {
+      const g = this.genes(w),
+        p = paint('wolf', g, !!w.sex),
+        t = traits('wolf', g);
+      this.#made.set(w, (m = { ...t, look: { ...p, coat: p.coat === GREY ? 0 : p.coat + 1, pace: t.pace } }));
+    }
+    return m;
+  }
+  get room() {
+    return max(0, PACK - this.list.length);
+  }
   body(w) {
     const { st } = this.g,
-      b = this.happens.beside.put('wolf ' + w.id, { kind: 'wolf', size: 0.34 + 0.66 * this.size(w), x: w.wait?.x ?? st.x + 2, z: w.wait?.z ?? st.z + 2, coat: w.id % 3 === 0 ? 1 : 0 }); // prettier-ignore
+      m = this.made(w),
+      b = this.happens.beside.put('wolf ' + w.id, { kind: 'wolf', ...m.look, size: (0.34 + 0.66 * this.size(w)) * m.size, x: w.wait?.x ?? st.x + 2, z: w.wait?.z ?? st.z + 2 }); // prettier-ignore
     b.with = () => (w.wait ? w.wait : { x: st.x, z: st.z, yaw: this.g.facing() });
     return b;
   }
@@ -79,9 +105,9 @@ export class Wolves {
       H.ends(h, 'raised');
     }
     const old = 3,
-      w = this.#comes({ born: this.day - old, x: h?.at?.x, z: h?.at?.z, name: of ? 'Stop' : null });
+      w = this.comes({ born: this.day - old, x: h?.at?.x, z: h?.at?.z, name: of ? 'Stop' : null });
     if (two) {
-      const o = this.#comes({ born: this.day - old, sex: 1 - w.sex, x: w.x, z: w.z });
+      const o = this.comes({ born: this.day - old, sex: 1 - w.sex, x: w.x, z: w.z });
       this.g.hint(
         `There is another one behind it. There were two all the time. You call them ${w.name} and ${o.name}.`,
         8,
@@ -89,10 +115,11 @@ export class Wolves {
     } else this.g.hint(`You call it ${w.name}. It does not look up. It is eating your bootlace.`, 7);
     return w;
   }
-  #comes({ born, sex = +(Math.random() < 0.5), x, z, name }) {
+  // One more of them, from wherever: found, or born.
+  comes({ born, sex = +(Math.random() < 0.5), x, z, name, genes }) {
     const { s } = this,
       free = NAMES.filter(n => n !== 'Stop' && !s.list.some(w => w.name === n)),
-      w = { id: s.next++, name: name ?? free[floor(Math.random() * free.length)] ?? 'Another', sex, born, fed: this.day, bond: 0.4 }; // prettier-ignore
+      w = { id: s.next++, name: name ?? free[floor(Math.random() * free.length)] ?? 'Another', sex, born, fed: this.day, bond: genes ? min(0.8, 0.85 - 0.4 * genes.wolf) : 0.4, ...(genes && { genes }) }; // prettier-ignore
     s.list.push(w);
     const b = this.body(w);
     if (x !== undefined) Object.assign(b, { x, z });
@@ -133,9 +160,9 @@ export class Wolves {
       const k = this.size(w);
       if (w.wait && k >= HUNTS) w.fed = this.day; // it sees to itself, out there
       const without = this.day - w.fed;
-      w.bond = min(1, w.bond + 0.03);
+      w.bond = min(1, w.bond + 0.03 + 0.05 * (1 - this.blood(w)));
       if (without > STARVES) {
-        w.bond -= 0.25;
+        w.bond -= 0.25 * this.blood(w); // a dog would starve beside its master
         if (w.bond <= 0) {
           this.#goes(w, `${w.name} is gone this morning. There was nothing to eat for days. The tracks go up into the trees, and they do not stop to look back.`); // prettier-ignore
           continue;
@@ -145,7 +172,7 @@ export class Wolves {
       if (today - w.born > 7 * YEAR) this.#goes(w, `${w.name} was old, and has not got up this morning. You sit there until noon.`); // prettier-ignore
       if (!w.big && k >= 1) {
         w.big = true;
-        this.g.hint(`${w.name} stands up, and goes on standing up. That is not a cub any more. Nobody is going to believe that it is a dog.`, 8); // prettier-ignore
+        this.g.hint(this.blood(w) < 0.8 ? `${w.name} is grown. From one side it is a dog, and from the other it is not.` : `${w.name} stands up, and goes on standing up. That is not a cub any more. Nobody is going to believe that it is a dog.`, 8); // prettier-ignore
       }
     }
     // a pack makes itself
@@ -155,6 +182,7 @@ export class Wolves {
       he = she && this.list.find(w => !w.sex && !w.wait && this.day - w.born > 60);
     if (
       he &&
+      !she.with &&
       year > 0.12 &&
       year < 0.4 &&
       this.list.length < PACK &&
@@ -166,7 +194,7 @@ export class Wolves {
         b = this.body(she),
         l = Array.from(
           { length: n },
-          () => this.#comes({ born: this.day, x: b.x + Math.random(), z: b.z + Math.random() }).name,
+          (_, i) => this.comes({ born: this.day, x: b.x + Math.random(), z: b.z + Math.random(), genes: young(this.genes(she), this.genes(he), `den ${she.id} ${she.bore}.${i}`) }).name, // prettier-ignore
         );
       this.g.hint(`${she.name} was not to be found all night. Now there are ${n} more, and they have no eyes yet, and ${he.name} will not let you near, and then does. ${l.join(', ')}.`, 10); // prettier-ignore
     }
@@ -206,16 +234,22 @@ export class Wolves {
       if (m) this.prey.set(w.id, { id: m.id });
       else {
         this.prey.delete(w.id);
-        if (hungry && k > 0.7 && !w.wait) this.#hen(w, b);
+        if (hungry && k > 0.7 && !w.wait && this.blood(w) > 0.6) this.#hen(w, b); // one that is half a dog has learned whose they are
         return;
       }
     }
-    b.job = { x: m.x, z: m.z, stop: 1, v: 9.2 };
+    b.job = { x: m.x, z: m.z, stop: 1, v: 9.2 * this.made(w).pace };
     if (D(m, b) < 2 && t - (this.bit.get(w.id) ?? -9) > BITES) {
       this.bit.set(w.id, t);
       const yaw = atan2(b.x - m.x, b.z - m.z);
       b.yaw = yaw;
-      g.crowd.struck({ x: b.x, z: b.z, y: b.y, yaw }, yaw, 2.4, (foe === m ? 0.16 : 0.34) * k, m);
+      g.crowd.struck(
+        { x: b.x, z: b.z, y: b.y, yaw },
+        yaw,
+        2.4,
+        (foe === m ? 0.16 : 0.34) * k * this.made(w).size ** 2,
+        m,
+      );
       if (foe === m)
         this.#once(
           'foe',
@@ -265,11 +299,12 @@ export class Wolves {
       n = w && this.#place(st);
     if (!n) return;
     const was = s.near[n.id] ?? 0,
-      now = (s.near[n.id] = was + 0.25 * (1 / 1800)),
+      now = (s.near[n.id] =
+        was + 0.25 * (1 / 1800) * (this.blood(w) < 0.95 ? max(0.1, 1.6 * this.blood(w) - 0.75) : 1)),
       { side } = this.happens.trade.s.nodes[n.id],
       past = d => was < d && now >= d;
     if (!was) {
-      bearing.of?.add(side, -0.02);
+      bearing.of?.add(side, -0.02 * this.blood(w));
       g.hint(`“Is that a dog?” says somebody in ${n.name}, and then a door shuts, and another.`, 6);
     }
     if (past(0.025)) g.hint(`${n.name} has gone very quiet. Behind one of the shutters somebody is counting ${w.name}’s teeth aloud.`, 6); // prettier-ignore
@@ -304,6 +339,7 @@ export class Wolves {
                 this.g.hint(`${w.name} lies down, with a sigh, and will be here.`, 5);
               } },
         ); // prettier-ignore
+      if (this.g.breeding) l.push({ d: 2.5, label: `Look ${w.name} over`, act: () => this.g.breeding.look(this.g.breeding.wolf(w)) }); // prettier-ignore
     }
     return l;
   }
@@ -311,7 +347,7 @@ export class Wolves {
     const { list } = this;
     if (!list.length) return [];
     if (list.length > 2) return [`You have a pack: ${list.map(w => w.name).join(', ')}.`];
-    return list.map(w => `${w.name}, ${this.size(w) < 0.4 ? 'a wolf cub' : this.size(w) < 1 ? 'a young wolf' : 'a wolf'}, ${w.wait ? 'is waiting for you' : 'goes with you'}${this.day - w.fed > 1 ? ', and is hungry' : ''}.`); // prettier-ignore
+    return list.map(w => `${w.name}, ${this.blood(w) < 1 ? wolfish(this.blood(w)) : this.size(w) < 0.4 ? 'a wolf cub' : this.size(w) < 1 ? 'a young wolf' : 'a wolf'}, ${w.wait ? 'is waiting for you' : 'goes with you'}${this.day - w.fed > 1 ? ', and is hungry' : ''}.`); // prettier-ignore
   }
   clear() {
     this.prey.clear();

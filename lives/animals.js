@@ -4,12 +4,13 @@
 // has half of her milk; who lends one to whom, and what they ask for it, is not decided here.
 // A world without `rest.animals` has none, and nothing here happens in it.
 import { now } from '../record/form.js';
+import { found, paint, traits, young } from '../base/strain.js';
 
 const YEAR = 96,
   cap = (v, a, b) => Math.min(b, Math.max(a, v)),
   id = (x, y) => +x.slice(1) - +y.slice(1);
 // What one is worth in coin.
-export const PRICE = { cow: 90, calf: 30, sheep: 14, lamb: 6, goat: 12, kid: 5, hen: 3, cock: 2, chick: 1, dog: 4, cat: 1, donkey: 45, ox: 75, pig: 16, goose: 4 }; // prettier-ignore
+export const PRICE = { cow: 90, calf: 30, sheep: 14, lamb: 6, goat: 12, kid: 5, hen: 3, cock: 2, chick: 1, dog: 4, cat: 1, donkey: 45, ox: 75, pig: 16, goose: 4, mule: 80, camel: 110, ferret: 6 }; // prettier-ignore
 export const GROWN = 1.5 * YEAR; // when a calf is a cow
 const YOUNG = { chick: 'hen', kid: 'goat', lamb: 'sheep' },
   // what each gives a day in autumn, winter, spring and summer, in meals
@@ -18,6 +19,19 @@ const YOUNG = { chick: 'hen', kid: 'goat', lamb: 'sheep' },
   MEAT = { hen: 2, chick: 1, goat: 10, sheep: 14, calf: 20, cow: 60 },
   NAMES = ['Daisy', 'Cowslip', 'Bramble', 'Primrose', 'Star', 'Rosy', 'Dun', 'Clover', 'Hazel', 'Blossom', 'Crumple', 'Sorrel', 'Tansy', 'Nettle', 'Buttercup', 'Mallow', 'Berry', 'Plum'], // prettier-ignore
   COATS = 4;
+
+// What a cow was born with (base/strain.js): hers if she was born here, and else what goes with her name.
+const MADE = new Map();
+export const cowGenes = t =>
+  t.more.genes ?? found('cow', `cow ${t.id} ${t.name}`, { coat: t.more.coat, she: !t.more.bull });
+const milks = t => {
+  const k = `${t.id} ${t.name} ${t.more.coat} ${t.more.genes ?? ""}`;
+  if (!MADE.has(k)) {
+    if (MADE.size > 500) MADE.clear();
+    MADE.set(k, traits('cow', cowGenes(t)).milk);
+  }
+  return MADE.get(k);
+};
 
 export class Animals {
   constructor(L) {
@@ -67,7 +81,7 @@ export class Animals {
   #hear(h, e) {
     for (const p of this.b.members(h)) if (this.L.age(p) > 5) this.L.hear(p, e);
   }
-  #calf(owner, keeper, born, { bull = false, why = null } = {}) {
+  #calf(owner, keeper, born, { bull = false, why = null, mum = null } = {}) {
     const { b } = this,
       took = new Set(this.all.map(t => t.name)),
       free = NAMES.filter(n => !took.has(n)),
@@ -80,6 +94,12 @@ export class Animals {
         why,
         more: { bull, coat: Math.floor(this.#chance('coats') * COATS), calved: null },
       });
+    if (mum) {
+      // the bull that goes round is the same for the whole place, and another after some years; or one that stands here
+      const sire = this.all.find(o => o.more.bull && this.grown(o) && o.place === mum.place);
+      t.more.genes = young(cowGenes(mum), sire ? cowGenes(sire) : found('cow', `${mum.place} bull.${Math.floor(b.day / (4 * YEAR))}`, { she: false }), `${t.id} ${t.name}`); // prettier-ignore
+      t.more.coat = paint('cow', t.more.genes, !bull).coat;
+    }
     b.pass(t.id, 'own', owner, why, why ? 'born' : null);
     b.join(t.id, 'live', keeper, why);
     return t;
@@ -158,10 +178,11 @@ export class Animals {
     for (const t of this.kept(h)) {
       if (t.more.bull || !this.grown(t)) continue;
       const o = now(t.own);
-      if (o === h || o[0] !== 'h') milk += MILK.cow[s];
+      const gives = MILK.cow[s] * milks(t);
+      if (o === h || o[0] !== 'h') milk += gives;
       else {
-        milk += MILK.cow[s] / 2; // half of it goes to whoever owns her
-        L.gain(o, 'milk', this.#whole(MILK.cow[s] / 2, 'milk'));
+        milk += gives / 2; // half of it goes to whoever owns her
+        L.gain(o, 'milk', this.#whole(gives / 2, 'milk'));
       }
     }
     L.gain(h, 'milk', this.#whole(milk, 'milk'));
@@ -194,7 +215,7 @@ export class Animals {
       // prettier-ignore
       more.calved = b.day;
       const e = b.tell('calved', { to: k, what: t.id, place: b.place(k), w: 2 });
-      this.#calf(o, k, b.day, { bull: this.#chance('cows') < 0.5, why: e });
+      this.#calf(o, k, b.day, { bull: this.#chance('cows') < 0.5, why: e, mum: t });
       this.#hear(k, e);
       if (o !== k && o[0] === 'h') this.#hear(o, e);
     }
@@ -402,7 +423,7 @@ export class Animals {
     return true;
   }
   // Sold to them, given, or brought back. Says what it is called from now on.
-  comes(h, { kind, name = null, coat = 0, age = 3 * YEAR, bull = false }, coin = 0, why = null) {
+  comes(h, { kind, name = null, coat = 0, age = 3 * YEAR, bull = false, genes }, coin = 0, why = null) {
     const { L, b } = this;
     coin = Math.min(coin, L.has(h, 'coin'));
     if (coin) {
@@ -413,6 +434,7 @@ export class Animals {
     const t = this.#calf(h, h, b.day - age, { bull, why });
     if (name) t.name = name;
     t.more.coat = coat;
+    if (genes) t.more.genes = genes;
     return t.id;
   }
 }

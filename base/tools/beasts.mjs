@@ -4,6 +4,7 @@
 //   node base/tools/beasts.mjs only=deer,nanny do=suckles young=0.5 long=20      a mother and her young one
 //   do is a name from DO in beasts.html or from DOINGS in base/doings.js
 //   node base/tools/beasts.mjs ring=cocks (or dogs) seed=7 [from=0 to=8 look=12 cols=4 side=90 size=1.4] [act=flies: from when one of them does that]      two in the pit (beastfight.js)
+//   node base/tools/beasts.mjs kin=horse [kins=3] [mate=wolf] [many=8 cols=4]      a mother, a father and their young ones (strain.js)
 //   node base/tools/beasts.mjs cost=1      how long each takes to make and to move
 import path from 'path';
 import fs from 'fs';
@@ -30,7 +31,13 @@ await Promise.race([
 const names = await p.evaluate(() => bench.names),
   only = o.only ? o.only.split(',') : names;
 if (o.cost) console.log(await p.evaluate(l => bench.cost(l), only));
-else if (o.ring) {
+else if (o.kin) {
+  for (const k of o.kin.split(',')) {
+    const [jpg, said] = await p.evaluate(([k, q]) => bench.kin(k, q), [k, { w, h, cols: n('cols'), many: n('many'), kin: o.kins, mate: o.mate, view: n('side') }]); // prettier-ignore
+    fs.writeFileSync(path.join(out, `kin-${k}.jpg`), Buffer.from(jpg, 'base64'));
+    console.log(k, said);
+  }
+} else if (o.ring) {
   const [jpg, said] = await p.evaluate(([k, s, q]) => bench.ring(k, s, q), [o.ring, n('seed') ?? 7, { w, h, act: o.act, ...Object.fromEntries(['from', 'to', 'look', 'cols', 'side', 'size', 'high'].map(k => [k, n(k)])) }]); // prettier-ignore
   fs.writeFileSync(path.join(out, (o.name ?? o.ring) + '.jpg'), Buffer.from(jpg, 'base64'));
   console.log(said);

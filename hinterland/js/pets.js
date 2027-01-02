@@ -170,14 +170,50 @@ export class CityPets {
     b.low = s.here ? 0.35 + 0.3 * sin(performance.now() / 260 + own(b.id, 9) * 6) : 0;
     if (b.kind === 'dog') b.wag = s.here ? 0.1 * sin(performance.now() / 70) : 0;
   }
+  // Whether somebody can lie at p, turned so: nothing solid under any part of them, and nobody else's bed there.
+  #clear(b, p, up) {
+    const y = up(p.x, p.z) + 0.25,
+      long = b.kind === 'dog' ? 0.55 : 0.3,
+      [fx, fz] = [-sin(p.yaw), -cos(p.yaw)];
+    for (const u of [-1, -0.5, 0, 0.5, 1])
+      for (const v of [-0.22, 0, 0.22])
+        if (this.g.stage.inWall?.(p.x + fx * u * long - fz * v, y, p.z + fz * u * long + fx * v)) return false;
+    // side by side they may lie close; crosswise, not
+    return [...this.cats, ...this.strays].every(o => o === b || !o.bed?.made || o.bed.high || far(o.bed, p) >= (cos(o.bed.yaw - p.yaw) > 0.99 && Math.abs((p.x - o.bed.x) * fx + (p.z - o.bed.z) * fz) < 0.2 ? 0.55 : 2 * long)); // prettier-ignore
+  }
+  // The bed as chosen may be inside a wall or a heap of jars, which is only known once the place has been built, with somebody near: then the nearest clear
+  // spot is taken. The second of a pair tries first for the other's side.
+  #makeUp(b, up) {
+    const bed = b.bed,
+      nth = this.strays.indexOf(b),
+      other = nth % 2 === 1 ? this.strays[nth - 1].bed : null,
+      turn = own(b.id, 3306) * 6.28,
+      tries = function* () {
+        if (other?.made)
+          for (const s of [1, -1]) yield { x: other.x + cos(other.yaw) * 0.6 * s, z: other.z - sin(other.yaw) * 0.6 * s, yaw: other.yaw }; // prettier-ignore
+        for (const r of [0, 0.5, 1, 1.5, 2.2, 3])
+          for (let i = 0; i < (r ? 8 : 1); i++)
+            for (let k = 0; k < 8; k++)
+              yield { x: bed.x + sin(i * 0.785) * r, z: bed.z + cos(i * 0.785) * r, yaw: turn + k * 0.785 };
+      };
+    for (const p of tries())
+      if (this.#clear(b, p, up)) {
+        Object.assign(bed, p);
+        break;
+      }
+    bed.yaw ??= turn;
+    bed.made = true;
+  }
   // Night: to bed, and curled there. A dog lifts its head at whoever comes very close.
   #sleep(b, dt, who, up) {
     const bed = b.bed;
     b.do = 'sleep';
     b.hop = b.wag = b.low = b.pitch = 0;
+    if (!bed.high && !bed.made && far(bed, who) < 45) this.#makeUp(b, up);
     if (far(b, who) > 25 && far(bed, who) > 8) Object.assign(b, { x: bed.x, z: bed.z, y: up(bed.x, bed.z) });
     if (!this.#go(b, bed, 1, dt, up) && far(b, bed) > 0.6) return;
     if (bed.high) b.y = this.city.at.y + (this.city.rampart.walk(b.x - this.city.at.x, b.z - this.city.at.z) ?? up(b.x, b.z) - this.city.at.y); // prettier-ignore
+    if (bed.made && !bed.high) Object.assign(b, { x: bed.x, z: bed.z, y: up(bed.x, bed.z), yaw: bed.yaw });
     this.#rest(b, dt, far(b, who) < 1.5 ? 0.35 : 1);
   }
   taken(id) {
@@ -215,7 +251,7 @@ export class CityPets {
     const up = (x, z) => c.up(x, z),
       fed = this.#knows(b);
     if (fed?.due) return this.#feed(b, fed, dt, who, up);
-    if (b.do === 'fed') Object.assign(b, { do: null, low: 0 });
+    if (b.do === 'fed' || b.do === 'sleep') Object.assign(b, { do: null, low: 0 }); // what it was about before is over
     if (part > 0.5 && part < 0.72) {
       // the gathering: each to its own place, a little apart, and up onto it at the last
       const a = own(b.id, 3) * 6.28,

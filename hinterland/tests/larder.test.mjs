@@ -80,3 +80,29 @@ test('a place nobody has told of yet is no book, whatever else marked a day on i
   trade.stores(TOWN, { sale: 900, days: 15 });
   for (const x of [N.stock.food, N.lay, N.came]) assert.ok(Number.isFinite(x), `${x}`);
 });
+
+test('a hungry village that a story has picked before its first morning still has a store that is a number', async () => {
+  const { Bread } = await import('hinterland/js/bread.js');
+  let met = 0;
+  for (let seed = 1; seed < 40 && !met; seed++) {
+    const trade = new Trade(net(), new Ledger({}), seed, null, 240),
+      { s, set } = trade,
+      at = trade.node[TOWN],
+      b = Object.create(Bread.prototype),
+      all = { book: [] };
+    for (const n of set.nodes) Object.assign(s.nodes[n.id], { hunger: n.id === TOWN ? 0.5 : 0 });
+    Object.assign(s.nodes[TOWN], { folk: 30 });
+    trade.declare(...trade.sides);
+    Object.assign(b, { all });
+    for (const [k, v] of Object.entries({ trade, g: { st: { x: at.x, z: at.z }, water: () => -1e3, sample: () => 0, grove: { around: () => [] }, roads: { trade, works: { near: [] } } }, day: trade.day, t: null })) Object.defineProperty(b, k, { value: v, writable: true }); // prettier-ignore
+    if (!b.find() || b.t.node !== TOWN) continue;
+    met++;
+    trade.advance(241);
+    trade.stores(TOWN, { sale: 300, days: 15 });
+    trade.advance(242);
+    trade.stores(TOWN, { sale: 300, days: 15 });
+    const N = s.nodes[TOWN];
+    assert.ok([N.stock.food, N.lay, N.came].every(Number.isFinite), JSON.stringify([N.stock.food, N.lay, N.came]));
+  }
+  assert.ok(met, 'no war in which the town of our village is the hungry one');
+});

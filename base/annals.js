@@ -17,7 +17,8 @@
 // A line: { n, day, k: one of KINDS, h: whose (a number for life, which goes with them), who: [[id, name, born]], from, to (a place, or a house: see KINDS), c: in a word why or how,
 //   what, e: the deed in the ledger, src: in the place's own book, why: [lines], of: [what else it came of, in a word], after: a line that only went before it }
 // Kept in trade.s.annals: { next, house: the next household's number, at: { place: { l: [line], now: { key: [h, home, trade, [[id, name, born]]] }, m, first: how many people there were when it began, y: { year: { born, died, .. } },
-//   lies: { since, no: { reason: days } } } }, off: { id: [h, place, line, day] }: who is between two places, was: { id: [id] }: who has another name since this morning,
+//   lies: { since, no: { reason: days } } } }, off: { id: [h, place, line, day] }: who is between two places, town: the same, of whoever is in a place that knows
+//   nobody by name, was: { id: [id] }: who has another name since this morning,
 //   gone: { id: [why, e, place, name, born, with whom, where to] }, in: { id: [place, name, born, why] }, dead: { id: [how, e, name, born] } }
 import { YEAR } from './world.js';
 
@@ -83,7 +84,7 @@ export class Annals {
     const first = s.was[a]?.[0] ?? a;
     delete s.was[a];
     s.was[b] = [first];
-    for (const k of ['off', 'gone', 'in'])
+    for (const k of ['off', 'gone', 'in', 'town'])
       if (s[k][a]) {
         s[k][b] = s[k][a];
         delete s[k][a];
@@ -203,14 +204,16 @@ export class Annals {
     for (const [b, [a]] of Object.entries(s.was)) now[a] = b;
     // those who leave are written down everywhere before anybody arrives, so that an arrival can point to it
     const plan = Object.entries(seen).map(([at, l]) => this.#looks(at, l, now, lives)),
-      here = new Set(plan.flatMap(p => Object.keys(p.had)));
+      here = new Set(plan.flatMap(p => Object.keys(p.had))),
+      // no number is in two houses: of a household that came apart on the way, whoever has a home first has it
+      taken = new Set(plan.flatMap(p => Object.keys(p.old).filter(k => p.next[k]).map(k => p.old[k][0]))); // prettier-ignore
     for (const p of plan) this.#goes(p, named);
     this.#others(here, lives);
-    for (const p of plan) this.#comes(p);
+    for (const p of plan) this.#comes(p, taken);
     for (const p of plan) this.#rests(p);
     this.#lies();
     for (const k of ['was', 'gone', 'in', 'dead']) s[k] = {};
-    for (const id in s.off) if (this.day - s.off[id][3] > FAR) delete s.off[id];
+    for (const l of [s.off, s.town]) for (const id in l) if (this.day - l[id][3] > FAR || lives[id]) delete l[id]; // prettier-ignore
   }
   #looks(at, l, now, lives) {
     const P = this.place(at),
@@ -285,17 +288,22 @@ export class Annals {
       if (!here.has(id) && !here.has(s.was[id]?.[0]) && this.trade.node?.[g[2]] && !this.#kept(g[2])) (off[g[5]] ??= []).push([id, g]); // prettier-ignore
     for (const l of Object.values(off)) {
       const [, [c, e, at, , , , to]] = l[0],
-        h = l.map(([id]) => s.off[id]?.[0]).find(h => h !== undefined) ?? s.house++,
+        was = l.map(([id]) => s.off[id] ?? s.town[id]).find(Boolean),
+        h = was?.[0] ?? s.house++,
         o = this.#write(at, 'went', { h, who: l.map(([id, g]) => [id, g[3], g[4]]), to, c: c ?? undefined, e: e ?? undefined, ...this.#back(at, { e }), all: true }); // prettier-ignore
       this.#count(at, 'went', l.length);
-      for (const [id] of l) s.off[id] = [h, at, o.n, this.day];
+      if (s.town[l[0][0]] && !o.why) o.after = was[2];
+      for (const [id] of l) {
+        s.off[id] = [h, at, o.n, this.day];
+        delete s.town[id];
+      }
     }
     for (const [id, [at, name, born, why]] of Object.entries(s.in)) if (!lives[id] && !this.#kept(at)) (on[`${at}|${s.off[id]?.[2]}`] ??= []).push([id, name, born, why]); // prettier-ignore
     for (const [k, l] of Object.entries(on)) {
       const at = k.slice(0, k.lastIndexOf('|')),
         who = l.map(q => q.slice(0, 3)),
         [h = s.house++, from, n] = s.off[who[0][0]] ?? [];
-      this.#write(at, 'came', {
+      const o = this.#write(at, 'came', {
         h,
         who,
         from: from ?? null,
@@ -303,16 +311,18 @@ export class Annals {
         why: n ? [n] : undefined,
       });
       this.#count(at, 'came', who.length);
-      for (const [id] of who) delete s.off[id];
+      for (const [id] of who) {
+        delete s.off[id];
+        s.town[id] = [h, at, o.n, this.day];
+      }
     }
   }
   #kept(node) {
     return Object.entries(this.from).some(([at, A]) => (A.node ?? at) === node);
   }
-  #comes({ at, P, A, first, old, next, had, lives, ends }) {
+  #comes({ at, P, A, first, old, next, had, lives, ends }, taken) {
     const { s } = this,
       on = {},
-      used = new Set(),
       names = {},
       lives0 = id => on[lives[id]?.[1]] ?? old[had[id]?.[0]]?.[0];
     for (const key in next) {
@@ -326,11 +336,11 @@ export class Annals {
         const off = came.map(([id]) => s.off[id]).filter(Boolean),
           roots = new Set([...off.map(o => o[0]), ...moved.map(([id]) => old[had[id][0]][0])]),
           [r] = roots,
-          same = roots.size === 1 && !used.has(r) && (off.length ? this.line(off[0][2])?.all : !next[had[moved[0][0]][0]]); // prettier-ignore
+          same = roots.size === 1 && !taken.has(r) && (off.length ? this.line(off[0][2])?.all : !next[had[moved[0][0]][0]]); // prettier-ignore
         h = same ? r : s.house++;
         names[key] = same ? null : [...roots];
       }
-      used.add(h);
+      taken.add(h);
       on[key] = h;
     }
     for (const [o, key] of ends) o.to = on[key];

@@ -761,6 +761,18 @@ knows better, nobody has said so, and they are still thought guilty. It shows wh
   eight has one (`MIXED` in `js/parts.js`), and one world in ten such a town; who follows the first settlers is mostly from where they were from. Patches, new daub and boards over old ones are on most ordinary houses, and stay.
 - What they keep of home besides their houses (customs, food, words) is `ways` in a ward, in the form of `base/faraway.js` (strangers from far lands). It is still empty here.
 
+## Villages that people leave (Reuben, 1 January 2027)
+
+Reuben: not by raising birth rates. "The important thing is to make village survival emerge from ordinary life."
+
+- **What was measured first.** (A first report said the villages grew old. That was a fault in the counting: whoever had left was still counted as there.) In the two villages together about one child a year turns 17, and about as many of 17 to 29 left for good. Three times as many people left as died,
+  and most often they went to live in the wild with nothing wrong at all. Of those who left, one in five left a husband or wife behind, and nobody who was left behind ever married again.
+- **It is people who leave, and not places.** The chance that somebody goes off to the wild used to be the same for a village of nine and a town of ninety (`base/bands.js`). Now it goes by how many live there.
+- **Nobody walks out on a husband or a wife because of a story.** Hunger, grief or a war can still part two people; then whoever has nobody goes first.
+- **Nobody waits for ever.** Whoever was left waits one and a half to five years, longer the more they love and the more they keep to what is right, and is free then
+  (`lives/suitors.js`, 'nolonger'). Whoever comes back after that finds it so.
+- Births are as they were. Look at it with `node hinterland/tools/lifecycle.mjs 1,2 6`: who is unmarried and what stands in the way.
+
 ## The first half hour (1 January 2027)
 
 Reuben, 1 January 2027: press Begin, be put into somebody's shoes, and have twenty to thirty minutes of things to do, so that people can play it and say what they think.

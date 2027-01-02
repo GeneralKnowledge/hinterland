@@ -17,6 +17,7 @@ import { Own, Spell, spellOf, piece, has } from './takes.js';
 import { Vary, bears, sprawl, turnOver } from './vary.js';
 import { dials, hold, hops, frail, lacks } from './frail.js';
 import { drags, carries, grip, ducks } from './heaves.js';
+import { BOARDS, clears } from './boards.js';
 
 // The parts, in the order they are stored in. Our bodies face -z, stand on y = 0 and are 1.8 m tall, with their arms hanging.
 export const PART = {
@@ -1169,7 +1170,12 @@ export class Mover {
     // something has got through to them, or they have been turned about by it: whatever they were doing is over
     const hit = !!p.jolt && p.jolt !== this.felt && !/^(shield|blade)$/.test(p.jolt.part) && p.jolt.force > 0.12,
       about = this.broken?.last && (p.fray || p.down) && !this.player?.now && Math.abs(Math.sin((p.yaw - this.broken.yaw) / 2)) > 0.24; // prettier-ignore
-    if ((hit || about || falls) && !p.dead && !p.plays?.whole && this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)) {
+    if (
+      (hit || about || falls) &&
+      !p.dead &&
+      !p.plays?.whole &&
+      this.broken?.breaks(p.yaw, this.jolts, falls ? 0.24 : 0.12)
+    ) {
       this.sw = null;
       this.held = this.back = 0;
       if (!(this.stay && p.once === this.did)) this.busy = 0;
@@ -1400,6 +1406,11 @@ export class Mover {
       for (const T of this.tug) tugs(moves, a, T, this.pulls, out, o, PART, (this.tugged ??= {}));
     } else this.tugged = null;
     const busy = this.pulls > 0.3 && this.tug.some(T => (T.holds && !T.right) || T.owns === 'shield'); // that hand is somewhere else
+    // and whatever all that has come to, a shield does not go through them
+    const board = (p.wear ?? -1) > 0 && p.wear & BOARDS && !this.slung && !busy && !lacks(p, 'arm', -1);
+    if (board && (!p.down || this.cleared?.w > 0))
+      clears(moves, a, out, o, (this.cleared ??= { w: 0, up: 0, off: [0, 0, 0] }), dt, p.down);
+    else this.cleared = null;
     moves.write(a, out, o, this.level);
     const hurls = p.plays?.name === 'throws',
       spear = p.gear === SPEAR && !hurls && (p.fray === 'fight' || this.lays > 0.01);

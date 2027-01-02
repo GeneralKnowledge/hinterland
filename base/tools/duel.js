@@ -7,6 +7,7 @@ import { Moves, Mover, PARTS } from '../moves.js';
 import { Solid } from '../solid.js';
 import { Brawl } from '../brawl.js';
 import { Wounds } from '../wounds.js';
+import { AtWork } from '../atwork.js';
 import { Gore } from '../gore.js';
 import { WEAR } from '../crowd.js';
 import { rng } from '../random.js';
@@ -61,7 +62,10 @@ export class Duel {
         o = { id, p, world, x, y: 0, z, yaw: a, tall: m.tall ?? 1, gear: p.kit.gear, wear: p.kit.wear, d: 3 },
         f = { mode: 'fight', world, p, x, z, y: 0, yaw: a, t: 0, end: 1e9, next: 0.6 + 0.5 * this.luck(), foe: m.foe ?? (id + 1) % men.length, reach: 99, keep }; // prettier-ignore
       fray.set(id, f);
-      return { o, f, p, mover: new Mover(id + 3), row: id };
+      const mover = new Mover(id + 3),
+        busy = new AtWork(id + 3); // their other hand, as crowd.js has it
+      mover.second = (M, a, dt, out, at) => busy.second(M, a, dt, out, at, o, mover);
+      return { o, f, p, mover, row: id };
     });
     this.people.list = this.men.map(m => m.o);
     this.brawls = new Brawl(this.people);

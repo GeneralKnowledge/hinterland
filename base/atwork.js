@@ -8,6 +8,7 @@ import { hold } from './archery.js';
 import { atHip } from './sheathed.js';
 import { hash } from './random.js';
 import { legOf, leg } from './seat.js';
+import { BOARDS } from './boards.js';
 
 const UPPER = [10, 9, 5, 6, 7, 8, 11, 12],
   HEAD = [9],
@@ -311,7 +312,8 @@ export class AtWork {
   // their body's shape (GRIP says where at rest). True if the arm was moved, and all has to be written again.
   second(M, a, dt, out, o, p, m) {
     const G = GRIP[p.gear],
-      free = p.braced || p.hurt || p.down || p.stung;
+      // with a shield on that arm the other hand is not to be had: even a spear is held in one
+      free = p.braced || p.hurt || p.down || p.stung || ((p.wear ?? -1) > 0 && p.wear & BOARDS && !m.slung);
     let k = 0,
       g;
     if (G && ((p.fray === 'fight' && !free) || this.k2 > 0.01)) {

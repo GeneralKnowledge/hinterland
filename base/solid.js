@@ -3,6 +3,7 @@
 // Traveller (Fight makes one of itself).
 import { SHED } from './shed.js';
 import { PART, LANDS } from './moves.js';
+import { BOARD } from './boards.js';
 
 // What each part is called by those who ask: 'head', 'chest', 'belly', 'arm', 'leg', and the things: 'shield', 'blade'.
 // [name, side (-1 left, 1 right, 0 middle), the part of moves.js that carries it, from, to (at rest), radius]
@@ -37,8 +38,7 @@ const ENDS = [
   ['leg', -1, PART.footL, [-0.09, 0.04, 0.02], [-0.09, 0.035, -0.15], 0.042],
   ['leg', 1, PART.footR, [0.09, 0.04, 0.02], [0.09, 0.035, -0.15], 0.042],
 ];
-// Where the shield sits on the left forearm at rest, facing outwards; crowd.js draws it there.
-export const BOARD = { at: [-0.3, 1.0, 0], out: [-1, 0, 0], r: 0.33 };
+export { BOARD };
 // A tall one hangs there across the arm: how far it goes up and down from the middle of the arm when that is held in front, and half its width.
 export const TALL = { up: 0.36, low: 0.76, wide: 0.33 };
 // The thing in the right hand at rest, by GEAR: from and to. A spear stands beside its owner, the others point the way the hand does.

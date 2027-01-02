@@ -41,7 +41,7 @@ test('whatever one sees them do there is a reason for, and words', () => {
     'mendsnet',
     'looksover',
     'putsaway',
-    'looksup',
+    'skies',
     'chats',
     'gleans',
     'salts',
@@ -51,7 +51,7 @@ test('whatever one sees them do there is a reason for, and words', () => {
       Object.keys(met).some(k => k.startsWith(`${s}:`)),
       `nobody ${s}: ${JSON.stringify(met)}`,
     );
-  assert.ok(met['mendsnet:rough'] && met['looksup:rough'], 'rough weather makes no difference');
+  assert.ok(met['mendsnet:rough'] && met['skies:rough'], 'rough weather makes no difference');
 });
 test('the two of a boat talk with each other, and never stand on one stone', () => {
   let talks = 0,

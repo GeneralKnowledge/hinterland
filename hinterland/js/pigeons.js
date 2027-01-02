@@ -97,6 +97,14 @@ export class Keeper {
       gear: 0,
     };
   }
+  keeps(m) {
+    return (
+      m.i === KEEPER &&
+      !!this.loft &&
+      m.B?.act !== undefined &&
+      ['scatter', 'interact', 'holdsbird'].includes(m.B.act)
+    );
+  }
   says(m, n) {
     const { loft: L, city } = this;
     if (m.i !== KEEPER || !L) return null;

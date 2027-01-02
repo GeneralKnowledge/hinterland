@@ -2,15 +2,19 @@
 // stops them and asks, out of what is so at that moment: what their household has, who is at home, whom they stand with, whether there is a war or nobody to rule. So it costs
 // nothing for all those nobody asks, and nothing of it is kept: whoever asks again in the same hour is told the same.
 // What there is to say is in base/ordinary.js, like everybody's.
+// Whoever has an hour of their own (cityday.js: water, errands, trays, the corner of a gang) is asked about that.
 //   reason(city, m)    { task, why, of?, it? } for somebody of city.folk, or null for whoever has work that speaks for itself
 import { hash } from 'base/random.js';
+import { drought, dry } from 'base/climate.js';
 
 const { hypot, floor } = Math,
   POOR = 4, // coin in a house
   WARES = ['thread', 'a needle', 'an onion', 'salt', 'candles', 'a pot', 'a strap', 'lamp oil'];
 
 export function reason(city, m) {
-  const { B, k } = m;
+  const { B, k } = m,
+    own = m.role ? null : (city.hours?.now?.(m, city.now)?.o ?? null);
+  if (own || city.pigeons?.keeps?.(m)) return busy(city, m, own);
   if (!B || m.role || m.job === 'guard') return null;
   const r = n => hash(m.i, k, 970 + n),
     T = city.thousand,
@@ -67,6 +71,51 @@ export function reason(city, m) {
     }
   }
   return null;
+}
+// Those with something to do at that hour: o is what cityday.js has for them, and nothing for whoever keeps the birds.
+function busy(city, m, o) {
+  const T = city.thousand,
+    day = floor(city.now),
+    has = T?.of?.(T.mind(m.i)) ?? null,
+    r = n => hash(m.i, day, 980 + n),
+    any = l => l.filter(Boolean)[floor(r(1) * l.filter(Boolean).length)],
+    big = (T?.family?.(m.i) ?? []).filter(i => i !== m.i).map(i => city.folk[i]).filter(q => q && !q.p.dead && q.job !== 'child'), // prettier-ignore
+    old = big[floor(r(2) * big.length)]?.p.name,
+    poor = has && (has.coin < POOR || has.bread < 2),
+    to = (task, why, of, it) => ({ task, why, ...(of && { of }), ...(it && { it }) });
+  if (!o) {
+    const { s } = city.pigeons.loft;
+    return to('keepsbirds', s.hungry ? 'eaten' : city.pigeons.loft.post.next ? 'letter' : 'fed');
+  }
+  if (m.does?.to?.live) return to('plays', 'child');
+  switch (o.as) {
+    case 'bearer':
+      return to(
+        'carrieswater',
+        city.g?.st && (dry(day, city.g.st.seed) || drought(day, city.g.st.seed))
+          ? 'dry'
+          : any([o.s.kind === 'out' && 'sweet', poor && 'poor', 'paid']),
+      );
+    case 'fetch':
+      return m.job === 'child' ? (old ? to('sentout', 'water', old) : null) : to('waters', 'empty');
+    case 'hawk':
+      return any([
+        poor && to('trays', 'poor'),
+        old && to('trays', 'made', old, o.ware.one),
+        to('trays', 'left', null, o.ware.one),
+      ]);
+    case 'errand':
+      return any([old && to('sentout', 'word', old), to('sentout', 'paid')]);
+    case 'echo':
+      return to('retells', 'penny');
+    case 'sweep':
+      return to('sweepsfor', poor ? 'poor' : 'penny');
+    case 'spit':
+      return to('turnsspit', 'bite');
+    case 'out':
+      return to('begs', any(['nobody', day % 2 && 'bread']) ?? 'nobody');
+  }
+  return o.c ? to('loiters', any(['ours', 'seen'])) : null; // a gang (crewlife.js); the crier and those who listen have something else to say
 }
 function nearest(city, m, at) {
   let b = null,

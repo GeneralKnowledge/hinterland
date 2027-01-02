@@ -37,3 +37,30 @@ test('what is so is in it: an empty chest, a war, nobody who rules, somebody who
   for (const x of all(c).filter((_, i) => i % 2 === 0))
     assert.ok(!x?.of || !c.folk.find(m => m.p.name === x.of).p.dead, tells(x));
 });
+test('whoever has an hour of their own is asked about that, and the crier and those who listen are left to it', () => {
+  const at = (o, more = {}) => {
+    const c = Object.assign(city(more), { hours: { now: () => ({ o }) } });
+    return c.folk.map(m => reason(c, m));
+  };
+  const well = { kind: 'well' },
+    ware = { one: 'a pie' };
+  for (const [o, task] of [
+    [{ as: 'bearer', s: well }, 'carrieswater'],
+    [{ as: 'hawk', ware }, 'trays'],
+    [{ as: 'errand' }, 'sentout'],
+    [{ as: 'echo' }, 'retells'],
+    [{ as: 'sweep' }, 'sweepsfor'],
+    [{ as: 'spit' }, 'turnsspit'],
+    [{ as: 'out' }, 'begs'],
+    [{ c: {}, n: 0 }, 'loiters'],
+  ])
+    // prettier-ignore
+    for (const x of at(o)) {
+      assert.equal(x.task, task);
+      for (const s of [says(x), tells(x)]) assert.ok(s && !/[{}]|undefined/.test(s), s);
+    }
+  const sent = at({ as: 'fetch', s: well });
+  assert.ok(sent.some(x => x?.task === 'sentout' && x.of) && sent.some(x => x?.task === 'waters'));
+  assert.ok(at({ as: 'hawk', ware }, { coin: 1 }).some(x => x.why === 'poor'));
+  for (const as of ['crier', 'hears']) assert.ok(at({ as }).every(x => x === null));
+});

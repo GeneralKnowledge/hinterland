@@ -128,9 +128,9 @@ function plan(k, i, day, stay) {
   const h = q => hash(k * 17 + i * 7 + q, day, 2945),
     both = q => hash(k * 17 + q, day, 2949),
     seat = [Q.x + 14.6 - 1.4 * i, Q.from + 7 + k * 8.4 + 1.1 * i],
-    rise = 0.02 + 0.05 * h(1),
+    rise = 0.02 + 0.05 * both(1) + 0.004 * i,
     l = [{ t: 0, p: TOWN, away: true }],
-    rests = 0.585 + 0.04 * h(2),
+    rests = 0.585 + 0.04 * both(2) + 0.004 * i,
     // what there is to do ashore, between two times: the two of a boat have the same work, so that one who talks has somebody who answers
     ashore = (a, b) => {
       for (let t = 0, n = 0, till; t < b - 0.03; t = till, n++) {
@@ -170,7 +170,7 @@ function plan(k, i, day, stay) {
     if (off > 0) {
       const ready = max(0, off - 0.042);
       if (ready > from + 0.03 && from < rests) {
-        l.push({ t: from, p: [Q.x + 9, seat[1]], act: 'idle-a', does: 'looksup' });
+        l.push({ t: from, p: [Q.x + 9, seat[1]], act: 'idle-a', does: 'skies' });
         ashore(from + 0.02, min(ready, rests));
       }
       l.push({ t: ready, p: by(k, i), act: 'pick-up', yaw: PI / 2, gear: 'pack', does: 'setsout' });

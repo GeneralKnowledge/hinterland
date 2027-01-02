@@ -1823,7 +1823,7 @@ export class City extends Part {
     );
   }
   #own(m, n) {
-    const T = this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.bonds.says(m, n) ?? (n ? null : this.#why(m)) ?? this.#hears(m, n); // prettier-ignore
+    const T = (n ? null : this.#why(m, true)) ?? this.hours.says(m, n) ?? this.places.says(m, n) ?? this.clubs.says(m, n) ?? this.pit.says(m, n) ?? this.pigeons.says(m, n) ?? this.offices.says(m, n) ?? this.thousand?.shops.says(m, n) ?? this.bonds.says(m, n) ?? (n ? null : this.#why(m)) ?? this.#hears(m, n); // prettier-ignore
     if (T) return T;
     const v = this.world.you(FOLK),
       any = l => l[Math.floor(hash(m.i, n, 947) * l.length)];
@@ -1838,9 +1838,10 @@ export class City extends Part {
     return any(SAY[m.job].concat(MORE[this.name][m.job] ?? []));
   }
   // What somebody is about just now, for whoever stops them: every other time, since there are other things to say.
-  #why(m) {
+  // own: only if they have an hour of their own, which goes before what else they would say.
+  #why(m, own = false) {
     if (this.world.you(FOLK) < -0.15 || m.k !== m.k || hash(m.i, m.k, 952) < 0.4) return null;
-    return says(reason(this, m));
+    return !own || this.hours.now(m, this.now) || this.pigeons.keeps(m) ? says(reason(this, m)) : null;
   }
   // What the people of a city talk about, when there is something to talk about.
   #hears(m, n) {

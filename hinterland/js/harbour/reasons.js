@@ -17,8 +17,8 @@ export function because(port, slot, o) {
   switch (slot[0]) {
     case 'b': {
       const mate = port.at(`b${k}.${1 - +slot[3]}`);
-      if (o.does === 'chats') return mate && o.mate === 'chats' ? to('chats', any([rough ? 'rough' : 'tide', 'weather']), mate.name) : to('looksup', rough ? 'rough' : 'wind'); // prettier-ignore
-      if (o.does === 'looksup') return to('looksup', rough ? 'rough' : 'wind');
+      if (o.does === 'chats') return mate && o.mate === 'chats' ? to('chats', any([rough ? 'rough' : 'tide', 'weather']), mate.name) : to('skies', rough ? 'rough' : 'wind'); // prettier-ignore
+      if (o.does === 'skies') return to('skies', rough ? 'rough' : 'wind');
       if (o.does === 'mendsnet')
         return to('mendsnet', rough ? 'rough' : any(['torn', !o.now.up && 'mud', h.owes && 'owes']));
       if (o.does === 'setsout') return to('setsout', thin ? 'thin' : h.owes ? 'owes' : 'tide', h.owes?.name);
